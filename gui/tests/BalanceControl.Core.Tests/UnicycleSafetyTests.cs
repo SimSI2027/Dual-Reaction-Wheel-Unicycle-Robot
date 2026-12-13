@@ -517,6 +517,14 @@ public sealed class UnicycleSafetyTests
             case "close": closing = rig.Safety.StopAndDisarmAsync("app closing", TimeSpan.FromSeconds(1)); break;
         }
 
+        if (closing is not null)
+        {
+            // The answer arrives on another thread. Wait for it in real time before the fake clock passes
+            // the one-second limit; the stop itself must be confirmed well within that second.
+            rig.Idle(500);
+            Assert.True(await closing.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
+        }
+
         if (moving)
         {
             rig.Advance(1000);
@@ -534,12 +542,6 @@ public sealed class UnicycleSafetyTests
         // Telemetry arrives every 200 ms and frames stay 200 ms apart; silence takes 600 ms to notice.
         Assert.InRange((stop.Time - from).TotalMilliseconds, 0, cause == "silence" ? 1000 : moving ? 550 : 450);
         Assert.True(rig.Safety.Status.StopConfirmed);
-        if (closing is not null)
-        {
-            Assert.True(closing.IsCompletedSuccessfully);
-            Assert.True(await closing);
-        }
-
         rig.AssertGaps();
     }
 

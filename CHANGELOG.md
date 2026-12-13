@@ -7,6 +7,12 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A unicycle safety test could fail on a slow machine: its fake clock ran past the limit before the stop's confirmation came
+  through. The app itself is unchanged. This stopped the 0.5.0 release workflow.
+- Release workflow: `SHA256SUMS.txt` has Unix line endings, so `sha256sum -c` can read it.
+
 ## [0.5.0] - 2026-12-13
 
 First public release.

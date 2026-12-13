@@ -5,7 +5,10 @@ Last update: 2026-12-13, first public release (0.5.0).
 
 ## 1. Current state
 
-**The project is paused at 0.5.0.**
+**The project is paused at 0.5.0**, the first public release:
+[v0.5.0](https://github.com/SimSI2027/STM32-Balance-Control/releases/tag/v0.5.0). Its files were built on a PC from the tag, because
+the release workflow stopped at a test with a timing problem. The test is fixed on `main`; the next tag is the first real try of that
+workflow's last two steps.
 
 **Bike.** Drives from the PC keyboard and from the app, and balances when it is let go at the right moment: 12 of 12 starts on the
 app's cue. Its settings were never changed. The app was last run on it as 0.3.0.
@@ -58,7 +61,7 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 ## 5. Next, in this order
 
 1. **Unicycle driving test.**
-2. **Unicycle firmware**: backup and a rebuild that works, then the rework.
+2. **Unicycle firmware**: backup and a rebuild that works, then one run for the firmware rework.
 3. **Bike battery and charger check.**
 
 Details: [roadmap](roadmap.md). Background: [development log](development-log.md), [tuning plan](devices/unicycle/tuning-plan.md).
