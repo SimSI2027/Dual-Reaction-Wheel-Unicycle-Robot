@@ -1,0 +1,180 @@
+using BalanceControl.Core.Devices.BalanceBike;
+using BalanceControl.Core.Protocol;
+using BalanceControl.Core.Safety;
+using BalanceControl.Core.Telemetry;
+
+namespace BalanceControl.Core.Devices.Unicycle;
+
+/// <summary>The module's Bluetooth LE side. FFE2 configures the module itself and is never opened.</summary>
+public static class UnicycleGatt
+{
+    public const string ModuleName = "JDY-31";
+
+    public static readonly Guid Service = new("0000ffe0-0000-1000-8000-00805f9b34fb");
+
+    /// <summary>Status notifications and command writes share this one characteristic.</summary>
+    public static readonly Guid Data = new("0000ffe1-0000-1000-8000-00805f9b34fb");
+}
+
+/// <summary>
+/// The flywheel unicycle: two bare flywheels keep it from falling sideways and turn it, a drive
+/// wheel balances it front to back. Start and joystick work on the robot (2026-12-13), but every run needs
+/// the owner next to it, so they stay supervised.
+/// <para>
+/// The app uses Bluetooth LE only. The classic Bluetooth fallback is <c>stm32bc uni drive COM6</c>:
+/// the app opens no serial port at all, because a byte on the bike's USB port freezes the bike.
+/// </para>
+/// </summary>
+public sealed class UnicycleProfile : IDeviceProfile
+{
+    public static UnicycleProfile Instance { get; } = new();
+
+    private UnicycleProfile()
+    {
+    }
+
+    public string Id => "flywheel-unicycle";
+
+    public string DisplayName => "Flywheel unicycle";
+
+    public string ShortName => "unicycle";
+
+    public string Summary => "Two flywheels and one drive wheel. Bluetooth LE. Experimental.";
+
+    public CommandSupport Commands => CommandSupport.Supervised;
+
+    public string? CommandNote =>
+        "Start and joystick work only in supervised verification, with you next to the robot. Switch it on again in each session.";
+
+    public BalanceHealthOptions? Health => null;
+
+    public StartupRules? Startup => null;
+
+    public TransportKind Transport => TransportKind.BluetoothLe;
+
+    public BleLayout? Ble { get; } = new(UnicycleGatt.Service, UnicycleGatt.Data, UnicycleGatt.Data);
+
+    public DeviceCaps Caps => UnicycleFrameCodec.Caps;
+
+    /// <summary>Zeros read off the robot's screen, limits from its own program (docs/devices/unicycle).</summary>
+    public BalanceRules Balance { get; } = new()
+    {
+        ZeroRoll = 3.0,
+        ZeroPitch = 1.0,
+        RunMinBattery = 23.0, // above the firmware's own warning at 22.9
+        CutoffBattery = 22.2,
+    };
+
+    BalanceRules? IDeviceProfile.Balance => Balance;
+
+    public DeviceSafetyRules Rules { get; } = new(
+        MinBattery: 24.0,
+        TelemetryMaxAge: TimeSpan.FromMilliseconds(600), // three lines; the longest gap seen was 0.24 s
+        MinFrameGap: TimeSpan.FromMilliseconds(200),
+        new AttitudeBands(UprightMin: -5, UprightMax: 11, HeldMin: -12, HeldMax: 18, Vertical: 3),
+        BenchActuatorLimit: 2,
+        BenchAttitudeDrift: 5);
+
+    public TelemetryLabels Labels { get; } = new("Sideways lean", "Drive wheel", "Flywheel A", "V (6 cells)");
+
+    public string TurnVerb => "Spin";
+
+    public IReadOnlyList<ModeInfo> Modes { get; } =
+    [
+        new(DriveMode.Supervised, "Supervised verification", "Start, stop and tiny moves, with you next to it.", Posture.Unknown,
+        [
+            "I can reach the power switch without a hand passing a flywheel.",
+            "It stands on a soft mat with 2 m clear all round, and nobody else is in the room.",
+            "Safety glasses are on; hair, sleeves and cables are away from the flywheels.",
+            "If anything goes wrong I let go, step back and let it fall. I never catch it.",
+            "I switch it off as soon as it is down. Only the switch is a sure stop.",
+        ]),
+    ];
+
+    /// <summary>
+    /// Key 2 first, because it switches the motors off; then the released stick, so that no direction
+    /// stays latched for the next start.
+    /// </summary>
+    public IReadOnlyList<DriveCommand> StopSequence { get; } = [DriveCommand.Stop, DriveCommand.Neutral];
+
+    public IReadOnlyList<string> TuningTags => UnicycleStatusDecoder.GainTags;
+
+    /// <summary>What key 8 steps through on this robot. Key 8 only changes which page is shown.</summary>
+    public static IReadOnlyList<TuningSnapshot> GainPages { get; } =
+    [
+        Page(700, 3, 33, 5, 25), // roll P, I, D; turn-rate P, I
+        Page(40, 8, 3, 1550, 3), // turn-rate D; flywheel speed P, I; pitch P, I
+        Page(50, 390, 100, 25, 30), // pitch D; drive speed P, I; heading P, I
+        Page(300, 100, 0, 0, 0), // the two zeros, times 100
+    ];
+
+    public TuningSnapshot? RecordedTuning => GainPages[0];
+
+    /// <summary>
+    /// The values that ran best on the robot up to 2026-12-13, all together in one run of 30 s. The owner
+    /// approved that the app sets them after each switch-on. A new value belongs here only after its own run
+    /// (docs/devices/unicycle/tuning-plan.md).
+    /// </summary>
+    public static IReadOnlyList<ApprovedGains> CalmGains { get; } =
+    [
+        new(GainPages[0], Page(700, 3, 33, 5, 13), DriveCommand.Gains(1), "turn-rate I 13"),
+        new(GainPages[1], Page(32, 9, 3, 1400, 3), DriveCommand.Gains(2), "turn-rate D 32, flywheel speed P 9, pitch P 1400"),
+        new(GainPages[2], Page(40, 390, 64, 25, 30), DriveCommand.Gains(3), "pitch D 40, drive speed I 64"),
+    ];
+
+    public IReadOnlyList<ApprovedGains> GoodGains => CalmGains;
+
+    public bool IsRecordedTuning(TuningSnapshot tuning) => GainPages.Contains(tuning) || IsGood(tuning);
+
+    /// <summary>
+    /// Turning the page is not a change; anything else is. Factory values where the approved ones were
+    /// is a change too: the robot restarted.
+    /// </summary>
+    public bool SameTuning(TuningSnapshot before, TuningSnapshot now) =>
+        before == now || (GainPages.Contains(before) && GainPages.Contains(now)) || (IsGood(before) && IsGood(now));
+
+    public string BatteryTag => UnicycleStatusDecoder.BatteryTag;
+
+    /// <summary>By name only: the service FFE0 is on every cheap serial module.</summary>
+    public bool Matches(DeviceAdvertisement advertisement) =>
+        advertisement.Transport == TransportKind.BluetoothLe
+        && advertisement.Name?.StartsWith(UnicycleGatt.ModuleName, StringComparison.OrdinalIgnoreCase) == true;
+
+    public ITelemetryDecoder CreateDecoder() => new UnicycleStatusDecoder();
+
+    /// <summary>One complete line; a connection uses <see cref="CreateDecoder"/>, which joins the pieces.</summary>
+    public TelemetryPacket ParseTelemetry(ReadOnlySpan<byte> packet) =>
+        new UnicycleStatusDecoder().Decode(packet).LastOrDefault() ?? new MalformedPacket(Convert.ToHexString(packet));
+
+    /// <summary>Both angles count: lying on its front, only the second one shows it.</summary>
+    public Posture Classify(double? attitude, double? second) => Balance.Lean(attitude, second) switch
+    {
+        null => Posture.Unknown,
+        var lean when lean <= Balance.StopLean => Posture.Upright,
+        var lean when lean <= Balance.CutoffLean => Posture.Tilted,
+        _ => Posture.Side,
+    };
+
+    public IHealthRules? CreateHealthRules(TimeProvider time) => new UnicycleHealth(Balance, Rules, time);
+
+    public bool MonitorsHealth => true;
+
+    public string FormatFrame(DriveCommand command)
+    {
+        var frame = UnicycleFrameCodec.Find(command);
+        return $"{frame.Name.Replace('_', ' ')} {string.Join(' ', frame.Bytes.Select(b => b.ToString("X2", System.Globalization.CultureInfo.InvariantCulture)))}";
+    }
+
+    public byte[] BuildFrame(DriveCommand command) => [.. UnicycleFrameCodec.Find(command).Bytes];
+
+    public string? ForbiddenReason(ReadOnlySpan<byte> frame) => UnicycleFrameCodec.ForbiddenReason(frame);
+
+    public string DescribeTag(string tag) => tag == BatteryTag ? "Battery" : $"Gain {tag}";
+
+    public int BatteryPercent(double reading) => LipoEstimate.Percent(reading / 6);
+
+    private static bool IsGood(TuningSnapshot tuning) => CalmGains.Any(g => g.Good == tuning) || tuning == GainPages[3];
+
+    private static TuningSnapshot Page(params int[] values) => new(UnicycleStatusDecoder.GainTags.Zip(
+        values, (tag, v) => new KeyValuePair<string, string>(tag, v.ToString(System.Globalization.CultureInfo.InvariantCulture))));
+}

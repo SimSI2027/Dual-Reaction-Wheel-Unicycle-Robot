@@ -1,0 +1,646 @@
+using System.Globalization;
+using System.Text;
+using BalanceControl.Core.Devices;
+using BalanceControl.Core.Devices.Unicycle;
+
+namespace BalanceControl.Simulator;
+
+/// <summary>What the transport needs from a simulated robot.</summary>
+public interface ISimulatedDevice : IDisposable
+{
+    string Name { get; }
+
+    ulong Address { get; }
+
+    bool InRange { get; }
+
+    IDeviceProfile Profile { get; }
+
+    event Action<byte[]>? PacketProduced;
+
+    event Action? LinkDropped;
+
+    void Receive(ReadOnlySpan<byte> data);
+}
+
+/// <summary>Where the simulated unicycle is.</summary>
+public enum UnicyclePosture
+{
+    /// <summary>On its front on the floor, as the real one rests (sideways 1.7°, front to back about -95°).</summary>
+    Lying,
+
+    /// <summary>In the owner's hands.</summary>
+    Held,
+
+    /// <summary>On its wheel, nobody touching it.</summary>
+    Free,
+
+    Falling,
+}
+
+/// <summary>The simulated unicycle's inside view, for the demo page and tests.</summary>
+public sealed record SimulatedUnicycleState(
+    UnicyclePosture Posture,
+    double Roll,
+    double Pitch,
+    double Volts,
+    double FlywheelA,
+    double FlywheelB,
+    double Drive,
+    bool Started,
+    int StickAngle,
+    bool ParserLocked,
+    bool ZeroMoved,
+    double MismatchRoll,
+    double MismatchPitch,
+    string? LastFrame,
+    TimeSpan? SinceLastFrame,
+    bool Powered,
+    bool InRange,
+    bool TelemetryPaused,
+    bool Garbling);
+
+/// <summary>
+/// A simulated flywheel unicycle that follows what its firmware is known to do
+/// (docs/devices/unicycle/protocol.md): the status line five times a second in pieces of 20 bytes,
+/// keys 1 and 2, the joystick angle as A + B with no timeout, the 15° cut-off, motors off below
+/// 22.2 V after 5 s, a start lying down that cancels itself, flywheels that run away when it is
+/// held or when its stored zero is not its balance point, a spin that stops itself above 160, a
+/// cut key frame that locks the parser, and a zero that rewrites itself after a fast run.
+/// The forces are simple and only shaped like the real ones; nothing here has been compared with a
+/// running robot.
+/// </summary>
+public sealed class SimulatedUnicycle : ISimulatedDevice
+{
+    public static readonly TimeSpan Period = TimeSpan.FromMilliseconds(20);
+    public static readonly TimeSpan LinkReadyTime = TimeSpan.FromSeconds(1);
+
+    private const int StatusEvery = 10; // 200 ms
+    private const int Piece = 20;
+    private const double LyingRoll = 1.7;
+    private const double LyingPitch = -95.0;
+    private const double StoredZeroRoll = 3.0;
+    private const double StoredZeroPitch = 1.0;
+    private const double Cutoff = 15.0;
+    private const double CutoffVolts = 22.2;
+    private const double FlywheelLimit = 180;
+    private const double SpinLimit = 160;
+
+    /// <summary>The flywheels can hold a zero that is this far off; beyond it they run away.</summary>
+    private const double HoldableMismatch = 2.5;
+
+    private readonly object _gate = new();
+    private readonly TimeProvider _time;
+    private readonly bool _quiet;
+    private readonly Random _random;
+    private readonly ITimer _timer;
+    private readonly List<string> _received = [];
+
+    private UnicyclePosture _posture = UnicyclePosture.Lying;
+    private double _roll = LyingRoll;
+    private double _pitch = LyingPitch;
+    private double _volts;
+    private double _lean; // flywheel speed that answers a sideways pull: A and B turn against each other
+    private double _turn; // flywheel speed that turns it: both the same way
+    private double _drive;
+    private bool _started;
+    private int _stick = 510;
+    private bool _spinBlocked;
+    private int _page;
+    private int[][] _pages = FactoryPages();
+    private bool _locked;
+    private double _zeroRoll = StoredZeroRoll;
+    private bool _zeroMoved;
+    private double _fastSeconds;
+    private double _lowSeconds;
+    private double _saturatedSeconds;
+    private double _fallSeconds;
+    private double _fallFromRoll;
+    private double _fallFromPitch;
+    private double _mismatchRoll;
+    private double _mismatchPitch;
+    private double _settle; // how far the angles are still off after switching on
+    private bool _powered = true;
+    private long _linkReadyAt;
+    private bool _away;
+    private long _outOfRangeUntil;
+    private long _pausedUntil;
+    private long _garbleUntil;
+    private string? _lastFrame;
+    private long _lastFrameAt;
+    private int _step;
+    private bool _disposed;
+
+    public SimulatedUnicycle(TimeProvider time, double volts = 24.9, bool quiet = false, int seed = 31, ulong address = 0x0A5E00000C31)
+    {
+        _time = time;
+        _volts = volts;
+        _quiet = quiet;
+        _random = new Random(seed);
+        Address = address;
+        _timer = time.CreateTimer(_ => Step(), null, Period, Period);
+    }
+
+    public event Action<byte[]>? PacketProduced;
+
+    public event Action? LinkDropped;
+
+    /// <summary>A write arrived, in hex, after it was applied.</summary>
+    public event Action<string>? FrameReceived;
+
+    public string Name => "JDY-31-SPP";
+
+    public ulong Address { get; }
+
+    public IDeviceProfile Profile => UnicycleProfile.Instance;
+
+    public bool InRange
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return InRangeLocked(_time.GetTimestamp());
+            }
+        }
+    }
+
+    /// <summary>Every write, in hex (tests).</summary>
+    public IReadOnlyList<string> ReceivedFrames
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _received];
+            }
+        }
+    }
+
+    public SimulatedUnicycleState State
+    {
+        get
+        {
+            lock (_gate)
+            {
+                var now = _time.GetTimestamp();
+                return new(_posture, _roll, _pitch, _volts, _turn + _lean, _turn - _lean, _drive, _started, _stick, _locked, _zeroMoved,
+                    _mismatchRoll, _mismatchPitch, _lastFrame, _lastFrame is null ? null : _time.GetElapsedTime(_lastFrameAt, now),
+                    _powered, InRangeLocked(now), now < _pausedUntil, now < _garbleUntil);
+            }
+        }
+    }
+
+    // ---- commands, as the firmware parses them ------------------------------------------------
+
+    public void Receive(ReadOnlySpan<byte> data)
+    {
+        var hex = string.Join(' ', data.ToArray().Select(b => b.ToString("X2", CultureInfo.InvariantCulture)));
+        lock (_gate)
+        {
+            if (!_powered)
+            {
+                return;
+            }
+
+            _received.Add(hex);
+            _lastFrame = hex;
+            _lastFrameAt = _time.GetTimestamp();
+            if (_locked)
+            {
+                return; // nothing is understood until it is switched off
+            }
+
+            if (data.Length == 5 && data[0] == 0x79 && data[1] == 0x62 && data[3] == 0x0A && data[4] == 0x0D)
+            {
+                KeyLocked(data[2]);
+            }
+            else if (data.Length == 6 && data[0] == 0x79 && data[1] == 0x64 && data[4] == 0x0A && data[5] == 0x0D)
+            {
+                _stick = data[2] + data[3];
+                _spinBlocked = false;
+            }
+            else if (data.Length >= 9 && data[0] == 0xAA && data[1] == 0xAF && data[^2] == 0x0A && data[^1] == 0x0D)
+            {
+                ParametersLocked(data);
+            }
+            else if (data.Length >= 2 && data[0] == 0x79 && data[1] == 0x62)
+            {
+                _locked = true; // a cut key frame
+            }
+        }
+
+        FrameReceived?.Invoke(hex);
+    }
+
+    private void KeyLocked(byte key)
+    {
+        switch (key)
+        {
+            case 1:
+                // Lying down the tilt check cancels it on the next control tick, within 5 ms.
+                _started = LeanLocked() <= Cutoff;
+                _fastSeconds = 0;
+                break;
+            case 2:
+                _started = false;
+                break;
+            case 8:
+                _page = (_page + 1) % _pages.Length;
+                break;
+        }
+    }
+
+    /// <summary>Five lengths, then five values in digits: they replace the page shown, except the zeros.</summary>
+    private void ParametersLocked(ReadOnlySpan<byte> data)
+    {
+        var values = new int[5];
+        var at = 7;
+        for (var i = 0; i < values.Length; i++)
+        {
+            int length = data[2 + i];
+            if (at + length > data.Length - 2 || !int.TryParse(data.Slice(at, length), NumberStyles.None, CultureInfo.InvariantCulture, out values[i]))
+            {
+                return;
+            }
+
+            at += length;
+        }
+
+        if (_page < 3 && !IgnoresSettings)
+        {
+            _pages[_page] = values;
+        }
+    }
+
+    /// <summary>A fault for tests: settings frames arrive but are not taken.</summary>
+    public bool IgnoresSettings { get; set; }
+
+    /// <summary>Settings as <c>stm32bc uni tune</c> would have left them; page 1 to 3 (tests).</summary>
+    public void SetPage(int page, params int[] values)
+    {
+        lock (_gate)
+        {
+            _pages[page - 1] = values;
+        }
+    }
+
+    private static int[][] FactoryPages() =>
+        [.. UnicycleProfile.GainPages.Select(p => p.Items.Select(i => int.Parse(i.Value, CultureInfo.InvariantCulture)).ToArray())];
+
+    private string GainsLocked() =>
+        string.Concat(UnicycleStatusDecoder.GainTags.Zip(_pages[_page], (tag, v) => tag + v.ToString(CultureInfo.InvariantCulture)));
+
+    // ---- the owner --------------------------------------------------------------------------------
+
+    public void PowerOff()
+    {
+        lock (_gate)
+        {
+            _powered = false;
+            _started = false;
+            _locked = false;
+            _stick = 510;
+            _zeroRoll = StoredZeroRoll; // the zeros come from the memory again
+            _zeroMoved = false;
+            _pages = FactoryPages(); // RAM only
+            _page = 0;
+        }
+
+        LinkDropped?.Invoke();
+    }
+
+    public void PowerOn()
+    {
+        lock (_gate)
+        {
+            if (_powered)
+            {
+                return;
+            }
+
+            _powered = true;
+            _linkReadyAt = Later(LinkReadyTime);
+            _settle = _quiet ? 0 : 2.0;
+            _lowSeconds = 0;
+        }
+    }
+
+    public void LayDown()
+    {
+        lock (_gate)
+        {
+            _posture = UnicyclePosture.Lying;
+            _roll = LyingRoll;
+            _pitch = LyingPitch;
+        }
+    }
+
+    /// <summary>Holds it at the angles the firmware balances to.</summary>
+    public void HoldAtZeros() => Hold(StoredZeroRoll, StoredZeroPitch);
+
+    /// <summary>Holds it where it feels weightless: its real balance point.</summary>
+    public void HoldAtBalancePoint()
+    {
+        lock (_gate)
+        {
+            HoldLocked(StoredZeroRoll + _mismatchRoll, StoredZeroPitch + _mismatchPitch);
+        }
+    }
+
+    public void Hold(double roll, double pitch)
+    {
+        lock (_gate)
+        {
+            HoldLocked(roll, pitch);
+        }
+    }
+
+    public void Release()
+    {
+        lock (_gate)
+        {
+            if (_posture == UnicyclePosture.Held)
+            {
+                _posture = UnicyclePosture.Free;
+                _lean *= 0.3; // most of the speed from being held is used up as it catches itself
+            }
+        }
+    }
+
+    // ---- faults ------------------------------------------------------------------------------------
+
+    /// <summary>The real balance point is this far from the stored zeros.</summary>
+    public void SetMismatch(double roll, double pitch)
+    {
+        lock (_gate)
+        {
+            _mismatchRoll = roll;
+            _mismatchPitch = pitch;
+        }
+    }
+
+    public void SetBattery(double volts)
+    {
+        lock (_gate)
+        {
+            _volts = volts;
+        }
+    }
+
+    /// <summary>Pushed over.</summary>
+    public void TipOver()
+    {
+        lock (_gate)
+        {
+            if (_posture is UnicyclePosture.Free or UnicyclePosture.Held)
+            {
+                FallLocked();
+            }
+        }
+    }
+
+    public void DropConnection(TimeSpan outage)
+    {
+        lock (_gate)
+        {
+            _outOfRangeUntil = Later(outage);
+        }
+
+        LinkDropped?.Invoke();
+    }
+
+    public void SetInRange(bool inRange)
+    {
+        lock (_gate)
+        {
+            _away = !inRange;
+        }
+
+        if (!inRange)
+        {
+            LinkDropped?.Invoke();
+        }
+    }
+
+    public void PauseTelemetry(TimeSpan duration)
+    {
+        lock (_gate)
+        {
+            _pausedUntil = Later(duration);
+        }
+    }
+
+    public void GarbleTelemetry(TimeSpan duration)
+    {
+        lock (_gate)
+        {
+            _garbleUntil = Later(duration);
+        }
+    }
+
+    // ---- simulation --------------------------------------------------------------------------------
+
+    private void Step()
+    {
+        List<byte[]>? pieces = null;
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            StepLocked(Period.TotalSeconds);
+            _step = (_step + 1) % StatusEvery;
+            var now = _time.GetTimestamp();
+            if (_step == 0 && _powered && now >= _linkReadyAt && now >= _pausedUntil)
+            {
+                pieces = [.. Encoding.ASCII.GetBytes(LineLocked()).Chunk(Piece)];
+                if (now < _garbleUntil)
+                {
+                    pieces.RemoveAt(1); // a notification lost on the way
+                }
+            }
+        }
+
+        foreach (var piece in pieces ?? [])
+        {
+            PacketProduced?.Invoke(piece);
+        }
+    }
+
+    private void StepLocked(double dt)
+    {
+        _settle *= 1 - (dt / 4);
+        var motors = _powered && _started;
+        if (motors)
+        {
+            _volts = Math.Max(20, _volts - (0.002 * dt));
+            _lowSeconds = _volts < CutoffVolts ? _lowSeconds + dt : 0;
+            if (_lowSeconds >= 5)
+            {
+                _started = motors = false;
+            }
+        }
+
+        if (motors && LeanLocked() > Cutoff)
+        {
+            _started = motors = false;
+        }
+
+        if (!motors)
+        {
+            // Coasting: bare flywheels take seconds to stand still, the drive wheel does not.
+            _lean = Coast(_lean, 1.2, dt);
+            _turn = Coast(_turn, 1.2, dt);
+            _drive = Coast(_drive, 0.15, dt);
+            if (_posture == UnicyclePosture.Free)
+            {
+                FallLocked();
+            }
+        }
+        else
+        {
+            StepMotorsLocked(dt);
+        }
+
+        switch (_posture)
+        {
+            case UnicyclePosture.Free:
+                var sway = _quiet ? 0 : 0.25;
+                _roll = _zeroRoll + (Gaussian() * sway);
+                _pitch = StoredZeroPitch + (Gaussian() * sway);
+                break;
+            case UnicyclePosture.Falling:
+                _fallSeconds += dt;
+                var t = Math.Min(1, _fallSeconds / 0.7);
+                _roll = _fallFromRoll + ((LyingRoll - _fallFromRoll) * t * t);
+                _pitch = _fallFromPitch + ((LyingPitch - _fallFromPitch) * t * t);
+                if (t >= 1)
+                {
+                    _posture = UnicyclePosture.Lying;
+                }
+
+                break;
+        }
+    }
+
+    private void StepMotorsLocked(double dt)
+    {
+        var held = _posture == UnicyclePosture.Held;
+        var pull = _mismatchRoll - (_zeroRoll - StoredZeroRoll);
+        if (held)
+        {
+            // Held: the speed feedback winds the flywheels up, whichever way the hand leans.
+            _lean += (pull >= 0 ? 1 : -1) * 110 * dt;
+        }
+        else if (Math.Abs(pull) > HoldableMismatch)
+        {
+            _lean += pull * 22 * dt; // runs away until it falls
+        }
+        else
+        {
+            _lean += ((pull * 14) - _lean) * dt / 0.5;
+        }
+
+        var (drive, turn) = StickLocked();
+        if (_spinBlocked)
+        {
+            turn = 0;
+        }
+
+        _turn += turn == 0 ? -_turn * dt / 0.6 : -turn * dt; // a left turn drives both negative
+        if (Math.Abs(_turn + _lean) > SpinLimit && turn != 0)
+        {
+            _spinBlocked = true;
+        }
+
+        var target = drive + (_mismatchPitch * 3) + (Math.Abs(_mismatchPitch) > HoldableMismatch ? _mismatchPitch * 12 : 0);
+        _drive += (target - _drive) * dt / 0.4;
+        _lean = Math.Clamp(_lean, -FlywheelLimit, FlywheelLimit);
+        _turn = Math.Clamp(_turn, -FlywheelLimit, FlywheelLimit);
+
+        var peak = Math.Abs(_lean) + Math.Abs(_turn);
+        _saturatedSeconds = !held && peak >= FlywheelLimit ? _saturatedSeconds + dt : 0;
+        if (_saturatedSeconds > 0.4 || (!held && Math.Abs(_mismatchPitch) > HoldableMismatch && Math.Abs(_drive) > 25))
+        {
+            FallLocked(); // nothing left to push with
+        }
+
+        _fastSeconds = peak > 100 && _stick == 510 ? _fastSeconds + dt : 0;
+        if (_fastSeconds >= 5)
+        {
+            _zeroRoll = _roll;
+            _zeroMoved = true;
+            _fastSeconds = 0;
+        }
+    }
+
+    /// <summary>The firmware's drive target and turning, from the joystick angle.</summary>
+    private (double Drive, double Turn) StickLocked() => _stick switch
+    {
+        510 => (0, 0),
+        < 20 or (>= 340 and < 360) => (0, -35),
+        < 70 => (-10, -28),
+        < 110 => (-12, 0),
+        < 160 => (-10, 28),
+        < 200 => (0, 35),
+        < 250 => (10, 28),
+        < 290 => (12, 0),
+        < 340 => (10, -28),
+        _ => (0, 0),
+    };
+
+    private void FallLocked()
+    {
+        _posture = UnicyclePosture.Falling;
+        _fallSeconds = 0;
+        _fallFromRoll = _roll;
+        _fallFromPitch = _pitch;
+        _saturatedSeconds = 0;
+    }
+
+    private void HoldLocked(double roll, double pitch)
+    {
+        _posture = UnicyclePosture.Held;
+        _roll = roll;
+        _pitch = pitch;
+    }
+
+    private double LeanLocked() => Math.Max(Math.Abs(_roll - _zeroRoll), Math.Abs(_pitch - StoredZeroPitch));
+
+    private string LineLocked()
+    {
+        var sag = _started ? 0.15 + (Math.Abs(_lean) * 0.002) : 0;
+        var tremble = _quiet || _posture == UnicyclePosture.Lying ? 0 : Gaussian() * 0.1;
+        var buzz = _quiet || !_started ? 0 : Gaussian() * 2;
+        return string.Create(CultureInfo.InvariantCulture,
+            $"  A:{_roll + _settle + tremble:0.0}B:{_pitch - _settle + tremble:0.0}C:{_volts - sag:0.00}VD:{Whole(_turn + _lean + buzz)}E:{Whole(_turn - _lean - buzz)}F:{Whole(_drive)}{GainsLocked()}; ");
+    }
+
+    private static int Whole(double value) => (int)Math.Round(value);
+
+    private static double Coast(double speed, double tau, double dt) => Math.Abs(speed) < 0.5 ? 0 : speed * (1 - (dt / tau));
+
+    private bool InRangeLocked(long now) => _powered && !_away && now >= _linkReadyAt && now >= _outOfRangeUntil;
+
+    private long Later(TimeSpan span) => _time.GetTimestamp() + (long)(span.TotalSeconds * _time.TimestampFrequency);
+
+    private double Gaussian()
+    {
+        var u1 = 1.0 - _random.NextDouble();
+        var u2 = _random.NextDouble();
+        return Math.Sqrt(-2.0 * Math.Log(u1)) * Math.Cos(2.0 * Math.PI * u2);
+    }
+
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            _disposed = true;
+        }
+
+        _timer.Dispose();
+    }
+}

@@ -1,0 +1,365 @@
+# Decisions
+
+Choices made while building Balance Control (the Windows app in `gui/`), most of them during
+the unattended overnight run of 2026-12-11. Each entry: what was decided, why, and what it
+means for the owner (the person next to the robot). Newest last; a later entry can replace an earlier one.
+
+## 1. Use the installed .NET 10 SDK
+
+The PC already has the .NET 10 SDK (10.0.201) installed system-wide, so `dotnet-install.ps1`
+was not needed. `gui/global.json` pins SDK 10.0.100 or a later 10.0.x feature band. The test
+projects use Microsoft.Testing.Platform (`global.json` `test.runner`), which the .NET 10 SDK
+requires for xUnit v3.
+
+## 2. Device profiles (owner's note, 2026-12-11)
+
+A second robot will follow: a self-balancing unicycle over classic Bluetooth SPP plus USB
+telemetry. So everything device-specific sits behind `IDeviceProfile`
+(`gui/src/BalanceControl.Core/Devices/`):
+
+| Part | Bike profile (`BalanceBikeProfile`) |
+|---|---|
+| Transport kind | Bluetooth LE (`TransportKind`; SPP and USB serial are declared, not implemented) |
+| Detection rule | name starts with `@`, or advertises service FFF0 |
+| GATT layout | FFF0 / FFF1 notify / FFF2 write |
+| Frame builder + validator | `f:<d.dd>s:<d.dd>`; tuning tags and anything else refused |
+| Caps | speed 7.00, steering 3.00 (2.00 until 2026-12-12), verified speed 6.00, offered speeds 5.25-7.00 in 0.25 steps |
+| Safety rules | battery 3.7, telemetry max age 300 ms, frame gap 50 ms, upright band 78-98°, held range 50-130°, on-its-side wheel limit 10 and roll drift 20° |
+| Telemetry parser | fast `dx\0` + roll/gyro/wheel; slow `bpx`…`bat` |
+| Read-only settings | the six PID gains, with the values recorded on 2026-12-11 |
+| Modes | Bench (on its side) and Floor (balancing), each with its checklist |
+| UI labels | Roll, Gyro rate, Reaction wheel, V per cell |
+
+The `SafetyController`, `ConnectionManager`, `TelemetryMonitor` and the pages read the profile
+of the connected device; nothing there names the bike. `ITransportProvider` returns a list of
+transports and the connection manager scans them all, so a unicycle needs a new profile, an
+SPP/USB transport implementing `IBikeTransport`/`IBikeLink`, and a registry entry in
+`DeviceProfiles`. The unicycle was **not** built. Names such as `IBikeLink` were kept because
+the work order uses them.
+
+Caveat for the unicycle: **any byte written to this bike's USB serial port freezes its
+firmware**. A USB transport must stay receive-only for the bike, and the source-guard test
+(`SourceGuardTests.No_serial_port_is_used_anywhere`) will have to be narrowed deliberately,
+per profile, when a serial transport is added.
+
+## 3. Only the verified speed by default
+
+CLAUDE.md rule 2 allows only the frames in `protocol/candidates.yaml`, which use speed 6.00.
+The Drive page has the requested speed slider (5.25-7.00), but the safety core sends only
+6.00 until **Settings → Allow unverified speeds** is switched on. With it on, speeds are
+5.25 to the speed limit (at most 7.00) in 0.25 steps. Steering is always 0 or 3.00 (2.00
+until 2026-12-12, decision 18); the gamepad stick is thresholded, not proportional. Switching it on needs
+the owner's approval and an update of rule 2 (see decision 4).
+
+## 4. A new transmit path needs a rule change first
+
+CLAUDE.md rule 2 says transmit only through `stm32bc send` or `stm32bc drive`. Balance
+Control is a third path. It mirrors the same rules (whitelisted shape and caps, live
+telemetry, battery, posture, PID watchdog, 50 ms gaps, dead-man, stop before disconnect),
+but CLAUDE.md was **not** edited overnight: the owner approved the new wording before the first
+live test (it is now quoted in `docs/safety.md`).
+
+## 5. Safety behaviour, where the work order left room
+
+- **Connecting is receive-only.** Nothing is sent until the operator arms or presses Stop.
+  Exception: after a link drop while the last stop was not confirmed, the first frame after
+  reconnecting is a stop (the firmware has no timeout, so the bike may still be driving).
+- **Release to move again.** After arming, an e-stop, a dead-man stop, focus loss or a pause,
+  movement needs a fresh "all keys released" report first. This is stricter than
+  `stm32bc drive`, which resumes when reports come back.
+- **Floor mode:** leaving the upright band but staying in the held range (leaning) sends stop
+  and pauses, still armed; lying down (outside 50-130°) or no reading sends stop and
+  disarms. **Bench mode:** not on its side, wheel value above 10, or roll drift above 20°
+  sends stop and disarms (the `transmit.py` watchdog).
+- **Garbled telemetry:** three or more unreadable packets within one second while armed
+  sends stop and disarms. New rule; unreadable packets are always logged.
+- **PID values:** if they differ from the values recorded on 2026-12-11 when connecting, the
+  app warns but allows arming. If they change during a connection, it sends stop, disarms
+  and blocks arming until a reconnect, and tells the owner to switch off and check after a
+  power cycle (rule 3).
+- **Resend while armed:** the current command, including stop, is resent every 200 ms
+  while armed, as `stm32bc drive` does. Nothing is sent while disarmed.
+
+## 6. Deterministic tests
+
+All timing goes through `TimeProvider`; tests use `FakeTimeProvider`, a quiet simulated bike
+(no noise, no delays) and the real `ConnectionManager` and `SafetyController`, so dead-man,
+resend and gap timings are exact and the tests are not flaky.
+
+## 7. Simulator assumptions
+
+The simulated rear wheel turns from 58 % duty upwards (between the verified 52 % hiss at
+5.00 and 62.5 % turning at 6.00), so 5.25 and 5.50 only "hiss" in the demo. Balancing is a
+lightly damped oscillation around 88° (the OLED's `Cen_SET`), roll stays within about ±2°.
+Battery drains slowly and sags under load. Values are illustrative, not measured.
+
+## 8. Address display
+
+Addresses are shown masked except the last four hex digits (`••:••:••:••:4E:5F`). They are
+never written to settings; the bike is found again by its detection rule.
+
+## 9. App input and stopping
+
+- **Keep-awake is always on while armed**, with no setting: a sleeping PC would stop the
+  resend loop, and the bike holds its last command.
+- **Space and Esc are the e-stop only while armed.** Disarmed, they keep their normal
+  meaning (press a button, close a dialog), so keyboard users are not surprised.
+- **While armed on the Drive page, the drive keys go only to driving**, so an arrow key
+  cannot also move focus or a slider.
+- **Leaving the Drive page disarms** (stop first). Driving needs the D-pad, the live frame
+  and the STOP button in view.
+- **The on-screen D-pad is not focusable.** Keyboard users drive with the arrow keys or their
+  bound keys; the pad is for mouse and touch (press and hold).
+- **The status bar STOP is always visible and always enabled.** With nothing connected it
+  does nothing harmful; hiding or greying it would teach people not to look for it.
+- **"STOP" is in capitals** on the stop buttons only; all other copy is sentence case.
+
+## 10. App structure
+
+- Pages and view models are DI singletons, so state survives navigation and the safety core
+  has one owner. Pages start and stop their timers when shown or hidden.
+- `LiveStatus` polls the safety core and telemetry at 20 Hz on the UI thread rather than
+  raising events from the BLE thread. It is simple, cannot deadlock and is cheap.
+- Safety alerts show in a banner above the status bar, so they never cover the page content
+  or the STOP button.
+- The arm dialog draws its own buttons: WPF UI hides a disabled primary button, and a
+  visible, greyed "Arm" shows that something is still missing.
+- Settings say "Allow untested speeds" (not "unverified"): plain words.
+- Telemetry charts share the window height and scroll only below a minimum height.
+- Screenshot mode (`--screenshots <folder>`) forces demo mode, uses a throw-away settings
+  file and refuses to run if the simulator is not active.
+
+## 11. Packaging
+
+- One self-contained, single-file `BalanceControl.exe` for win-x64 (about 79 MB, compressed),
+  so it runs without installing .NET. Release builds embed symbols in each assembly, so
+  crash logs have line numbers and no `.pdb` files sit next to the exe; source paths are
+  mapped to `/gui/`, so no local path is inside the binary.
+- `THIRD-PARTY-NOTICES.md` and SkiaSharp's native notice are copied next to the exe;
+  Settings > About opens the first.
+- ScottPlot.WPF pulls in OpenTK and GLFW (for its OpenGL control). The app does not use
+  them, but they ship inside the exe and are listed in the notices.
+
+## 12. Release cue (0.3.0, decided without the owner watching)
+
+- **Only inside the start guide.** A cue that fires on any power cycle would also fire when the
+  bike restarts lying on the floor. The owner starts the guide; without it there is no cue.
+- **The moment.** The control loop starts with the first fast packet after at least 1 s of
+  silence (`StartupRules.BootSilence`), or one carrying the start signature (roll within 0.5° of
+  the 88.0 centre with the wheel at exactly 0). Evidence: the 2026-12-11 start-up recordings
+  (`docs/findings.md`). If that packet shows the bike in the balance band (centre ± 2.5°) with a
+  calm wheel (|wheel| ≤ 45), the app says "Release now".
+- **After the cue.** A reading outside the band within 0.6 s means "not upright" (the bike was
+  held crooked). The cue cannot rule that out beforehand: the firmware's first packet reads
+  88.0 whatever the real angle, so a crooked bike gets the cue for a moment before the guide
+  corrects itself. Waiting for a second packet would close that gap at the cost of 40 ms; not
+  done until the bike shows how fast the reading settles (live test plan, 6a). Otherwise the app watches for 3 s: balancing, runaway (shows the Balance Health
+  fix) or fell. Connected too late to see the first packet: "Missed", no cue, try again.
+- **Receive only.** `StartupCoach` has no reference to the safety controller or a link; it reads
+  telemetry and connection state. The one thing it changes is the reconnect interval (0.5 s
+  instead of 2 s while it waits), so the link is back before the loop starts. To check on the
+  bike: that the link really is back within the roughly 2.5 s between power-on answering and the
+  first packet (`docs/live-test-plan.md`).
+- **Sound.** A generated rising tone on the cue and a falling one when a runaway is seen, on by
+  default, one setting, a Play button to try it. No system sound: those can be muted or replaced
+  by the Windows sound scheme. The screen always shows the same thing; the sound is never the
+  only signal.
+- **No "lay it down after 15 s" cue.** The polish note suggested one; it would be a timer the
+  bike does not need (a good start just keeps balancing). Left out.
+- **A guided restart clears "wound up".** The health monitor used to need 5 s of silence to
+  believe a restart. A guided restart can be quicker, so a first packet with the start signature
+  after `BootSilence` now also counts: that packet can only come from a fresh boot.
+
+## 13. Balance health (0.3.0)
+
+- **One quiet line when all is well** ("Balance health: No problems seen" / "Balancing
+  normally"), on the Dashboard, the Drive page and as a status bar pill, so silence is never
+  ambiguous. A robot whose profile has no health rules says so.
+- **A card per finding**: title, one sentence on the cause, numbered steps. Critical first.
+- **Acknowledge rules.** A finding that needs action now (runaway, wound up) has no "Got it":
+  it leaves when the cause does. The others can be acknowledged for one episode; they move to a
+  one-line "Acknowledged: …" and come back as a card if they happen again. Acknowledging changes
+  nothing in the safety core (battery lockout and arming checks do not read it).
+- **The fix for a runaway offers the start guide**, since the fix ends with a fresh start.
+
+## 14. More than one robot (0.3.0)
+
+- **No unicycle was added**: its documents (`docs/devices/unicycle/`, `protocol/devices/
+  unicycle.yaml`) do not exist, and inventing a protocol would be worse than nothing.
+- **What was done instead**: the profile now declares everything the pages need (names, summary,
+  telemetry labels and bands, modes and checklists, caps, health rules, start-up rules, whether
+  its commands are verified). Pages, view models and controls name no profile (a test fails if
+  one does); the only per-profile thing in the app is an optional icon.
+- **Proof**: demo mode has a second simulated robot with a different profile (`SIM-ROBOT-2`,
+  monitor only, no health rules, no start guide, no tuning values). It appears in the picker,
+  connects, and every page adapts with no page code for it. It is not in `DeviceProfiles.All`,
+  so real Bluetooth never matches it.
+- **Monitor only means no transmit path at all**: the frame encoder refuses the profile and the
+  safety controller never writes to the link, not even stop (nothing was ever sent, so nothing
+  is owed). STOP still disarms and logs. A new robot type starts here and gets commands only
+  after they are verified on the hardware and the owner extends the rules.
+- **Picker.** One robot found: connect at once, as before. More than one: a list, closest first,
+  with type, signal and masked address.
+
+## 15. Shell and polish choices (0.3.0)
+
+- Status bar pills are buttons that open the page that explains them.
+- The window opens where it was closed if that place is still on a screen.
+- The roll dial keeps the horizon level and leans the symbol (lying down now looks lying down).
+- Closing the app with the stop unconfirmed shows a blocking message ("If the robot is moving,
+  switch it off now") before the window closes. Stricter than before, which only logged it.
+- Motion: entrance fade/slide for banners and cards, a pulse on the release cue, a press scale
+  on STOP. All off when Windows has animations off, and in screenshot runs.
+- High contrast screenshots force the app's high contrast resources with the system colours of
+  the machine that ran them (normal colours, not a real high contrast theme). They show the
+  mapping and the layout; they are not a substitute for one look with a real contrast theme on.
+- Screenshots at 150 % and 200 % are taken in smaller windows (1100 × 740 and the minimum
+  960 × 640), as on a real display of the same size, so they also show the tightest layout.
+
+## 16. Audit fixes that changed behaviour (0.3.0, all stricter)
+
+See `docs/audit-2026-12.md`. In short: an exception anywhere in the safety tick now stops and
+disarms; an unconfirmed stop is retried every second for as long as the link is up, and
+reconnecting continues past its time limit while a stop is owed; a stop owed to one device is
+never sent to another; the arm checklist is cleared whenever the link drops; `stm32bc` bounds
+every stop attempt so a hung Bluetooth write cannot block the stop sequence.
+
+## 17. Changes from the first hardware test of 0.3.0 (2026-12-12)
+
+- **The cue waits for three packets in a row** inside the band with a calm wheel (`StartupRules.CuePackets`),
+  replacing "at once" in decision 12. On the bike the first packets arrive in a burst, so it costs 16-65 ms.
+- **After the cue, only the outcome counts.** The 0.6 s "not upright" check after the cue is gone: it failed a
+  start that went on to balance. No cue because of a tilt now says "Not upright", not "Released too late".
+- **The guide waits as long as the operator does.** While it waits for the bike to come back, reconnecting does not
+  stop after 30 s (`KeepReconnecting`), and the guide can begin with the bike already off. Receive only;
+  closing the guide restores the normal limit.
+- **A battery dip from before a restart is dropped** once a fresh start is seen.
+- **Contrast themes are read again 0.7 s after Windows changes them**, because the system colours change in steps.
+- **The operator arms and drives.** The arm checklist states things only the person next to the bike can see, so
+  it is not ticked by a script.
+
+## 18. Steering 3.00 (2026-12-12)
+
+The owner found the turns too wide and approved raising the cap and the one steering amount from 2.00 to 3.00.
+The servo pulse goes from 1.25 -/+ 0.12 ms to 1.25 -/+ 0.18 ms, well inside the usual 1-2 ms. It runs on
+the bike's side first; the floor only after that passes and the owner agrees. 4.00 (1.01-1.49 ms) needs a new approval.
+Still one fixed amount: no sweeps, no proportional steering.
+
+## 19. Unicycle access path (2026-12-12, session U2; the owner was away, best option taken)
+
+- **Its own module** (`uni_transmit.py`), not a family in the bike's whitelist. The bike's sender blocks every
+  `79 62` frame, and loosening that for another robot would weaken the bike's protection. The source-guard
+  tests now allow exactly two Bluetooth write calls, each tied to its own characteristic.
+- **The bytes are fixed in the code as well as in the profile.** Editing the YAML alone cannot add a frame.
+- **One frame per command, never repeated.** A cut key frame can lock this parser, so retries do not help.
+- **Telemetry counts as live up to 0.6 s** (bike: 0.3 s): the status line comes every 0.2 s and pieces get lost.
+- **Stop is allowed in any posture; neutral only while lying still.** Withholding a stop is less safe.
+- **No stop is sent when the watchdog trips.** The owner asked for "switch off at once", and the frame sent just
+  before may be the cause.
+- **"Balancing off" is inferred** from still wheels and a tilt past the cut-off. The status line has no start flag;
+  the screen does.
+- **The rules in CLAUDE.md and docs/safety.md changed** from "send nothing" to these two frames, as the work
+  order asked.
+- **A pass will be reported as access to the Bluetooth link**, because neither frame has a visible effect while the robot is
+  off. Key 3 would prove more, but it was not approved, so it is only proposed
+  ([first-contact.md](devices/unicycle/first-contact.md)).
+
+## 20. Unicycle first contact: what was not done (2026-12-12)
+
+- **Key 3 was never committed.** It was approved for one session, so it existed only in the working copy.
+- **Sending stopped when the owner had to leave.** The approval was for tests with the owner at the power switch, which is
+  the only dependable stop. The message "test away" does not replace that.
+- **`FFE2` was not tried** as another way in: on related modules it controls the module itself.
+- **Key 1 was not sent**: the source rules out motion while lying, but the robot runs a different build.
+
+## 21. The unicycle in the app (2026-12-13, session U4, unattended; best option taken)
+
+- **The same controller, a second path.** `SafetyController` stays the only transmitter. A device with `BalanceRules` in
+  its profile takes `SafetyController.Balance.cs`; stop, retry, reconnect and lockout are shared with the bike, whose
+  behaviour did not change.
+- **The gate is in three places:** the frame encoder refuses start and directions without it, arming needs it, and the
+  link switches it off. It is a switch of its own besides the arm checklist, because the checklist is about this run and
+  the switch is about frames nobody has verified.
+- **A stop is key 2, then released.** Key 2 goes first because it switches the motors off; the other order would cost 200 ms.
+- **Letting go of a direction ends the run and drops the robot.** The work order asks for "release -> joystick released +
+  stop". It is one flag (`StopOnRelease`); once stop and released are verified, released alone should do.
+- **Armed but not started sends nothing.** Stray bytes are this parser's weak point, and there is nothing to keep alive.
+- **Closing a connection that only watched sends no stop.** A stop would drop a robot started at its own button.
+- **Limits:** arm at 24.0 V and end a run at 23.0 V (firmware: warning 22.9, cut-off 22.2 after 5 s). Flywheels 60 as in
+  first-contact.md, but 100 while turning, because turning is done with the flywheels. 100 is an estimate: the first
+  spin may be cut short by it.
+- **Bluetooth LE only in the app.** Classic SPP would need a serial port, and the source guard bans serial ports from the app
+  because one byte freezes the bike. The fallback is `stm32bc uni drive COM6`.
+- **Recognised by the name `JDY-31`, not by service FFE0**, which many serial modules share. The first whole status line
+  proves the rest: without one it cannot be armed.
+- **Key 8 stays out of the app.** `stm32bc uni check` covers it.
+
+## 22. The unicycle simulator (2026-12-13, session U4)
+
+- **Its own class** next to the simulated bike, behind a small interface. The two robots share no physics or parser.
+- **Protocol and limits follow the robot's own program; the forces are invented.** It shows that the app reacts correctly. It
+  does not show how the real robot balances, so a run in demo mode is no evidence for the real one.
+- **The status line loses a piece on demand**, because that is what the real Bluetooth link does.
+
+## 23. The unicycle's controls (2026-12-13, session U4)
+
+- **One new panel, shown for every profile with `BalanceRules`.** It holds supervised verification, the balance point and
+  Start. No page names the unicycle; the words ("Spin left", "Flywheel A") come from its profile.
+- **Start needs its own press** (the button, Enter, or A on a controller) and never follows from a direction key. All three
+  end in `SafetyController.RequestStart`. Enter counts once per press and only while armed on the Drive page.
+- **Supervised verification asks first, and "Cancel" is the default.** A link that drops while the question is open
+  cancels the answer.
+- **Armed, the two set-up cards disappear**, so that Start and the direction pad are on screen together.
+- **The CSV has two new columns at the end** (`pitch`, `wheel_b`), so that older scripts keep working.
+- **Fixed on the way: screenshot mode crashed at start** since the contrast-theme fix of 2026-12-12, because the window
+  backdrop was changed while the window was loading. It is now set before the window is shown. A start with a Windows
+  contrast theme on takes the same code path; that was not tried.
+
+## 24. `stm32bc uni drive` (2026-12-13, session U4)
+
+- **A second fixed frame table, `SUPERVISED`,** next to the approved one. `uni send` still refuses start and joystick, and the
+  profile file cannot add frames to either.
+- **One run per call.** After a run the session ends, so the next start needs a new command and a new typed confirmation.
+- **The word `SUPERVISED` must be typed** after the five points. The app measures the balance point; here the owner
+  confirms having measured it.
+- **Another window in front ends a run** (no key report). The bike's controller reads that as "no key held"; here that would
+  mean "keep balancing".
+- **Frames on the COM port can no longer be cut.** Ctrl+C cancels the caller but not the writing thread, so the stop waits
+  for the last byte of the frame under way. A cut frame can lock the robot's parser.
+- **The limits are compared with the app's in a test**, through `protocol/test-vectors.json`.
+
+## 25. Balance point: 10 seconds per hold (2026-12-13, first time on the real robot)
+
+- **The first full round failed on its spread** (1.8°, limit 1.0°): a hand wobbles by about a degree, and each measurement
+  averaged only one second. Now it averages ten.
+- **The verdict limits did not change.** The wobble allowed inside a hold went from 0.8° to 5°, because it averages out; in
+  exchange a hold whose second half differs by more than 1° from its first is refused, and overlapping holds do not count.
+- Repeating the old measurement until three happened to agree was rejected: that proves nothing.
+
+## 26. The robot's own button counts as a start while armed (2026-12-13)
+
+- **The owner starts it with its button**, and the app's Start was out of reach: in 57 s of holding by hand the angles were never
+  within 1° for a whole second. Before this change the app did nothing for a run started at the robot: no time limit, no directions.
+- **Upright with a flywheel above 6 while armed** is taken as started. Being wrong is harmless: it sends "released", later stop.
+- The Start button's own condition (1° for 1 s) did not change. No new frame, and nothing changes while disarmed.
+
+## 27. Letting go of a direction keeps the unicycle balancing (2026-12-13, owner)
+
+- Replaces "release means stop" in number 21. The owner wants to drive it, and the stop from the PC had worked in all five runs.
+- The `StopOnRelease` flag is gone; nothing used the other setting any more.
+- All other ends of a run are unchanged, and a release is still sent as "released" within 0.2 s.
+
+## 28. Fewer repeats, and a record of every run (2026-12-13)
+
+- Frames stay at least 200 ms apart, and the app repeated the same one all the time, so each press and release waited up to 200 ms. An
+  unchanged command now goes out three times and then once a second. The bike keeps its 200 ms: there the repeat is part of the rules.
+- Every run gets a line "How it balanced" in the event log and a CSV file in `%LOCALAPPDATA%\BalanceControl\runs` (not in demo mode), so
+  that a change can be judged by numbers.
+
+## 29. Released every 200 ms again (2026-12-13, owner)
+
+- The owner saw it drive forward on its own right after a start. "Released" now follows the start at once and is repeated every 200 ms while
+  no direction is held, in the app and in `uni drive`. Replaces number 28 for "released"; a held direction keeps its slower rhythm.
+- Cost: a key press waits up to 200 ms again. A release still goes out at once.
+- It rules out an old joystick value. It does not cure the likelier causes, see
+  [findings](devices/unicycle/findings.md), "Why it can drive off right after a start".

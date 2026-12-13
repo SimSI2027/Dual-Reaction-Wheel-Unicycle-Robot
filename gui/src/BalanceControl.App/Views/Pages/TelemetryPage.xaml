@@ -1,0 +1,123 @@
+<Page
+    x:Class="BalanceControl.App.Views.Pages.TelemetryPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:BalanceControl.App.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:sp="clr-namespace:ScottPlot.WPF;assembly=ScottPlot.WPF"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:BalanceControl.App.ViewModels"
+    Title="Telemetry"
+    d:DataContext="{d:DesignInstance vm:TelemetryViewModel}"
+    ScrollViewer.CanContentScroll="False"
+    mc:Ignorable="d">
+    <Grid MaxWidth="{StaticResource Size.ContentMax}" Margin="{StaticResource Pad.Page}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBlock Style="{StaticResource Page.Title}" Text="Telemetry" />
+        <TextBlock Grid.Row="1" Style="{StaticResource Page.Subtitle}" Text="{Binding Live.RateText, StringFormat='Live readings from the robot: {0}.'}" />
+
+        <!-- Toolbar -->
+        <Grid Grid.Row="2" Margin="{StaticResource Gap.Below.L}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ui:Button x:Name="PauseButton" MinWidth="{StaticResource Size.Button.Min}" Margin="{StaticResource Gap.Right.S}" Command="{Binding TogglePauseCommand}" AutomationProperties.Name="Pause charts">
+                <StackPanel Orientation="Horizontal">
+                    <c:Glyph x:Name="PauseGlyph" Margin="{StaticResource Gap.Right.S}" Style="{StaticResource Text.IconInherit}" Text="{StaticResource Glyph.Pause}" />
+                    <TextBlock x:Name="PauseText" Text="Pause" />
+                </StackPanel>
+            </ui:Button>
+            <ComboBox Grid.Column="1" MinWidth="{StaticResource Size.Filter}" DisplayMemberPath="Label" ItemsSource="{Binding Windows}" SelectedItem="{Binding SelectedWindow}" AutomationProperties.Name="Time window" ToolTip="How much history the charts show" />
+            <CheckBox Grid.Column="2" Margin="{StaticResource Gap.Left.L}" HorizontalAlignment="Left" VerticalAlignment="Center" Content="Fit to data" IsChecked="{Binding FitToData}" ToolTip="Scale each chart to its own data instead of keeping the upright band in view" />
+            <StackPanel Grid.Column="3" Margin="{StaticResource Gap.Left.L}" VerticalAlignment="Center" Orientation="Horizontal" Visibility="{Binding Recorder.IsRecording, Converter={StaticResource VisibleWhen}}">
+                <c:Glyph Margin="{StaticResource Gap.Right.S}" c:Semantic.Tone="Critical" Style="{StaticResource Icon.Toned}" Text="{StaticResource Glyph.Record}" />
+                <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Recorder.FileName, StringFormat='Recording to {0}'}" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+            <TextBlock
+                Grid.Column="3"
+                Margin="{StaticResource Gap.Left.L}"
+                VerticalAlignment="Center"
+                c:Semantic.Tone="Critical"
+                Style="{StaticResource Text.Toned}"
+                Text="{Binding Recorder.Problem}"
+                TextWrapping="Wrap"
+                Visibility="{Binding Recorder.Problem, Converter={StaticResource VisibleWhen}}"
+                AutomationProperties.LiveSetting="Assertive" />
+            <ui:Button x:Name="RecordButton" Grid.Column="4" Command="{Binding ToggleRecordingCommand}" AutomationProperties.Name="Record to CSV" ToolTip="Save every telemetry packet to a CSV file">
+                <StackPanel Orientation="Horizontal">
+                    <c:Glyph Margin="{StaticResource Gap.Right.S}" Style="{StaticResource Text.IconInherit}" Text="{StaticResource Glyph.Record}" />
+                    <TextBlock x:Name="RecordText" Text="Record to CSV" />
+                </StackPanel>
+            </ui:Button>
+        </Grid>
+
+        <!--  Charts share the window height; below a minimum the stack scrolls instead of squashing.  -->
+        <ScrollViewer x:Name="ChartScroller" Grid.Row="3" Focusable="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <Grid MinHeight="{StaticResource Size.ChartStack}" Height="{Binding ViewportHeight, ElementName=ChartScroller}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+            <Border Grid.Row="0" Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="{Binding Live.Profile.Labels.Attitude, StringFormat='{}{0} chart'}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid>
+                        <TextBlock Style="{StaticResource Text.BodyStrong}" Text="{Binding Live.Profile.Labels.Attitude, StringFormat='{}{0} (°)'}" />
+                        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                            <TextBlock Margin="{StaticResource Gap.Right.L}" Style="{StaticResource Text.Mono}" Text="{Binding Live.PitchText, StringFormat='Front to back {0}'}" Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}" />
+                            <TextBlock Style="{StaticResource Text.Mono}" Text="{Binding Live.RollText}" />
+                        </StackPanel>
+                    </Grid>
+                    <sp:WpfPlot x:Name="RollPlot" Grid.Row="1" Focusable="False" />
+                </Grid>
+            </Border>
+            <Border Grid.Row="1" Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="{Binding Live.Profile.Labels.Rate, StringFormat='{}{0} chart'}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Text.BodyStrong}" Text="{Binding Live.Profile.Labels.Rate}" />
+                            <TextBlock Margin="{StaticResource Gap.Left.M}" VerticalAlignment="Center" Style="{StaticResource Text.Caption}" Text="{Binding Live.GyroRestText}" ToolTip="The reading while the robot lies still" />
+                        </StackPanel>
+                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource Text.Mono}" Text="{Binding Live.GyroText}" />
+                    </Grid>
+                    <sp:WpfPlot x:Name="GyroPlot" Grid.Row="1" Focusable="False" />
+                </Grid>
+            </Border>
+            <Border Grid.Row="2" Style="{StaticResource Card}" AutomationProperties.Name="{Binding Live.Profile.Labels.Actuator, StringFormat='{}{0} chart'}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Text.BodyStrong}" Text="{Binding Live.Profile.Labels.Actuator}" />
+                            <TextBlock Style="{StaticResource Text.BodyStrong}" Text=" and B (thin line)" Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}" />
+                        </StackPanel>
+                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource Text.Mono}" Text="{Binding Live.WheelsText}" />
+                    </Grid>
+                    <sp:WpfPlot x:Name="WheelPlot" Grid.Row="1" Focusable="False" />
+                </Grid>
+            </Border>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</Page>

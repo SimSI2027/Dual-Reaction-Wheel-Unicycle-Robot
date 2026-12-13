@@ -1,0 +1,92 @@
+<UserControl
+    x:Class="BalanceControl.App.Views.Dialogs.ArmDialogView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:BalanceControl.App.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:BalanceControl.App.ViewModels"
+    Width="{StaticResource Size.Dialog}"
+    d:DataContext="{d:DesignInstance vm:ArmDialogViewModel}"
+    mc:Ignorable="d">
+    <StackPanel>
+        <TextBlock Margin="{StaticResource Gap.Below.M}" Style="{StaticResource Text.Secondary}" Text="{Binding Intro}" />
+
+        <ItemsControl Margin="{StaticResource Gap.Below.L}" ItemsSource="{Binding Modes}" AutomationProperties.Name="Mode">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <UniformGrid Rows="1" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <RadioButton Margin="{StaticResource Gap.Right.S}" GroupName="ArmMode" IsChecked="{Binding IsSelected}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Summary}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Text.BodyStrong}" Text="{Binding Title}" />
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Summary}" />
+                        </StackPanel>
+                    </RadioButton>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!--  Checks and confirmations scroll, so the dialog and its buttons fit the smallest window.  -->
+        <ScrollViewer x:Name="Body" MaxHeight="{StaticResource Size.DialogBody}" Margin="{StaticResource Gap.Below.M}" Focusable="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.BodyStrong}" Text="Checks" />
+                <ItemsControl Margin="{StaticResource Gap.Below.L}" ItemsSource="{Binding Checks}" AutomationProperties.Name="Checks">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="{StaticResource Gap.Below.XS}" AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Detail}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="{StaticResource Column.Check}" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <c:Glyph x:Name="Mark" c:Semantic.Tone="{Binding Tone}" Style="{StaticResource Icon.Toned}" Margin="{StaticResource Gap.Right.S}" Text="{StaticResource Glyph.Check}" />
+                                <TextBlock Grid.Column="1" Style="{StaticResource Text.Body}" Text="{Binding Title}" />
+                                <TextBlock Grid.Column="2" Style="{StaticResource Text.Secondary}" Text="{Binding Detail}" />
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Passed}" Value="False">
+                                    <Setter TargetName="Mark" Property="Text" Value="{StaticResource Glyph.Cancel}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <TextBlock Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.BodyStrong}" Text="Confirm" />
+                <ItemsControl Margin="{StaticResource Gap.Below.M}" ItemsSource="{Binding SelectedMode.Checklist}" AutomationProperties.Name="Checklist">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <CheckBox Margin="{StaticResource Gap.Below.XS}" IsChecked="{Binding IsChecked}">
+                                <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Text}" />
+                            </CheckBox>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+        <TextBlock Margin="{StaticResource Gap.Below.L}" Style="{StaticResource Text.Caption}" Text="{Binding Summary}" AutomationProperties.LiveSetting="Polite" />
+
+        <!--  Own footer: the built-in one hides a disabled primary button; a visible, disabled Arm reads better.  -->
+        <UniformGrid Columns="2">
+            <ui:Button
+                Margin="{StaticResource Gap.Right.S}"
+                HorizontalAlignment="Stretch"
+                Appearance="Caution"
+                AutomationProperties.HelpText="Available once every check passes and each point is confirmed"
+                Click="OnArm"
+                Content="Arm"
+                IsEnabled="{Binding CanArm}" />
+            <ui:Button
+                HorizontalAlignment="Stretch"
+                Click="OnCancel"
+                Content="Cancel"
+                IsCancel="True"
+                IsDefault="True" />
+        </UniformGrid>
+    </StackPanel>
+</UserControl>

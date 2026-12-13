@@ -1,0 +1,41 @@
+# Vendor material is never published (any case)
+[Vv][Ee][Nn][Dd][Oo][Rr]/
+# Third-party tools and all decompiled output
+[Tt]ools/
+decompiled/
+*.apk
+*.dex
+*.jar
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# Local data (may contain device addresses)
+captures/*
+!captures/README.md
+reports/*
+!reports/README.md
+!reports/example-report.md
+
+# Local settings
+.claude/
+.env
+*.local.*
+
+# Balance Control (gui/): build output and the published exe
+gui/**/bin/
+gui/**/obj/
+gui/**/TestResults/
+gui/publish/
+*.user
+.vs/
+
+# Private archive: full history bundle, session notes, internal docs. Never pushed
+private/

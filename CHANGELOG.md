@@ -1,0 +1,231 @@
+# Changelog
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
+project uses [Semantic Versioning](https://semver.org/).
+
+**0.5.0 is the first public release.** The versions before it were internal steps.
+
+## [Unreleased]
+
+## [0.5.0] - 2026-12-13
+
+First public release.
+
+- **Balance Control**, a Windows app to watch and drive a self-balancing robot over Bluetooth: start guide, balance health,
+  telemetry charts, event log, and a demo mode that needs no hardware.
+- **`stm32bc`**, the Python toolkit that the protocols were found with.
+- **Self-balancing bicycle: verified** on the real bike (last run on it with 0.3.0).
+- **Flywheel unicycle: experimental.** It works with balance settings that the app puts into its RAM after each switch-on.
+
+**Read the warning in the README first.** The wheels are fast and bare, the firmware of both robots has no timeout, and the
+power switch is the only sure stop.
+
+The exe is not signed, so Windows may ask before the first start. The list below is against the internal version 0.4.0.
+
+### Fixed
+
+- Settings: the key names were black on dark in dark mode.
+- A second copy of the app (for example the demo) no longer leaves the first or second one without a log file.
+- Unicycle: after a fast run, switching it off and on was not always recognised, and arming stayed blocked.
+- Unicycle: no more "Battery low (0.0 V)" at every switch-on, and no repeated runaway warning while a flywheel hovers around the limit.
+- The app could not connect to the real unicycle ("Could not connect", 0x80070016): its Bluetooth module does not answer
+  when asked for a single service. The app now lists all services and picks the right one. Not yet retried on the bike.
+
+### Added
+
+- Unicycle: **calm settings by themselves**. After each switch-on, with the robot lying still, the app puts in the balance settings that
+  ran best, reads every page back and says so on the Drive page. RAM only; values set by hand for a test are left alone. If the robot
+  does not take them, nothing more is sent and arming is blocked.
+- Unicycle: arming waits until the angles stand still. After switching on they are up to 17° off and creep to the right value; a start on
+  them would be a tilted start.
+- Unicycle: **start by itself**. A switch, off in each session: once the robot was lying down after arming and is then held within 2°
+  of both zeros and still for 1 s, the app sends the start. Once per arming, within 2 minutes.
+- `stm32bc uni tune <address> <gain> <value>`: changes one of 13 balance gains in RAM, at most 20 % per step and within half to 1.5 times
+  the factory value, over the COM port or BLE, with a read-back. Replaces the two fixed damping values.
+- Unicycle: every run is saved as a CSV file, with a line in the event log that says how well it balanced. The file also has the 5 seconds
+  before the start and the distance from both zeros; the line says whether the drive wheel travelled.
+- The unicycle can be started with its own button while the app is armed. The app treats it as a run, with the same time limit,
+  stops and directions. Enter needs both angles within 1° for a second, which is hard to do by hand.
+- The balance-point holds are kept for 12 hours, so restarting the app does not cost another round.
+- The .NET runtime's own notice file is copied next to the exe.
+- GitHub Actions: build and tests on every push, and a release build of the exe on a version tag.
+- Code of conduct, issue and pull request templates, development log.
+
+### Changed
+
+- One version number for the app and `stm32bc`.
+- Unicycle: the app lets go of a turn by itself once a flywheel reaches 30 in the turn's direction or after 0.6 s, and waits until the keys are released.
+  A spin held 1.8 s ran the flywheels up to 112 on the robot (2026-12-13). Same in `stm32bc uni drive`.
+- Unicycle: a start needs 1.5 s instead of 1 s within 1° of the zeros, and the angles may change by at most 0.6° from one status line to the
+  next, so it cannot start while it tips through the zeros.
+- Unicycle: "joystick released" is sent right after the start and then every 200 ms while no direction is held, in the app and in `uni drive`.
+- Unicycle: letting go of a direction goes out faster. A held direction is repeated less often, so its release no longer waits for a repeat.
+- Unicycle: it says so when the robot runs while the app is not armed.
+- **Unicycle: letting go of a direction keeps it balancing** instead of stopping it, in the app and in `uni drive`. Several moves fit in
+  one run. Space, the time limit, a fast flywheel, a lean and lost focus still stop it.
+- Switching between demo mode and Bluetooth clears the balance-point holds, so simulated holds can no longer count for the real robot.
+- The balance-point check averages 10 seconds per hold instead of 1, refuses a creeping angle and counts one hold only once.
+  Its limits are the same: three holds within 1° of each other, no start beyond 2°.
+
+## [0.4.0] - 2026-12-13
+
+The unicycle part was built and tested against the simulator only; its start and joystick had not run on the
+real robot yet (`docs/devices/unicycle/first-start-plan.md`).
+
+### Added
+
+- **The flywheel unicycle as a device** in Balance Control: connection over BLE, both angles, two flywheels, drive wheel,
+  6-cell battery, health rules, a start guide, and start, stop and joystick from the screen, the keyboard or a controller.
+- **Supervised verification**: the unicycle's start and joystick frames can be sent only after a confirmation in each
+  session. Stop and released are always allowed. A run ends by itself after 3, 10 or 30 s.
+- **Balance-point check**: three measurements against the stored zeros; no start when they are more than 2° off.
+- **A simulated unicycle** with the limits of the robot's own program, its faults on the Simulator page.
+- `stm32bc uni drive`: keyboard fallback for the app, start and joystick only with `--supervised`.
+- Telemetry CSV: two new columns at the end, `pitch` and `wheel_b`.
+- `stm32bc uni check`, and `uni monitor` and `uni send` over the unicycle's outgoing Bluetooth COM port.
+- `stm32bc uni monitor` (unicycle status over BLE, read-only) and `stm32bc uni send` (the stop key
+  or the released joystick, once, with live telemetry; nothing else can be loaded).
+- `Start-BalanceControl.ps1` (starts the app, builds it first when needed, `-Demo`) and
+  `build.ps1` (`-Test` runs the C# tests first).
+
+### Changed
+
+- The demo button on the first screen says "Try demo".
+- Steering is 3.00 instead of 2.00, in the app and in `stm32bc` (owner approved).
+- The "Release now" cue waits for three upright packets in a row (16-65 ms later on the bike).
+
+### Fixed
+
+- The status bar pills had black text in dark mode.
+- Screenshot mode crashed at start.
+- `uni send` and `uni drive` can no longer leave a cut frame on the COM port after Ctrl+C.
+
+Found in the first hardware test of 0.3.0 (2026-12-12):
+
+- The start guide gave up about 40 s after the bike was switched off. It now waits, and can begin with
+  the bike already off.
+- A bike held crooked got a false "Release now" tone.
+- The guide said "Released too late" when the bike had been tilted, and "Not upright" for a start that
+  went on to balance.
+- A battery dip from before a restart stayed up over a good start.
+- Switching a Windows contrast theme on or off while the app was open left parts of it unreadable.
+
+## [0.3.0] - 2026-12-12
+
+Built and tested against the simulator only when it was made; it ran on the bike the same day
+(`docs/findings.md`).
+
+### Added
+
+- **Start guide with a "Release now" cue** (Dashboard and Drive page). Four steps: switch off,
+  hold upright and switch on, keep still, release. The app detects the control loop starting
+  (the first telemetry packet after the start) with the bike inside the balance band and shows
+  and sounds the cue. Outcomes: balancing, released too late (runaway, with the fix), not
+  upright, missed, fell, timed out. Receive only. `StartupCoach` in Core.
+- **Balance health cards**: one quiet line when all is well; a card per finding with the cause
+  and numbered steps; "Got it" for findings that need no action now (runaway and wound-up
+  cannot be dismissed); a status bar pill; a warning tone on a runaway.
+- **Robot picker and device profiles**: the profile now declares its summary, whether its
+  commands are verified, its health rules and its start-up rules. Pages name no profile. Demo
+  mode has a second, monitor-only robot to show a new type plugging in. A monitor-only robot
+  has no transmit path at all.
+- **Simulator**: power off and on with the real boot timing, hold and let go, runaway and fall
+  after a late release, a simulated owner that follows the guide (or lets go too late).
+- Settings: start cue and warning sounds (on by default) with a Play button.
+- Event log: compact rows; level pills. Telemetry: "Fit to data". Window position remembered.
+- `--screenshots <folder>` now captures every page and state in light, dark and high contrast
+  at 100 %, 150 % and 200 %, and writes the UI Automation tree with a list of unnamed or
+  unreachable controls (none).
+- `docs/audit-2026-12.md`: a safety audit of Core, BLE, the app lifecycle and the Python
+  transmit path.
+
+### Changed (all stricter)
+
+- An exception anywhere in the safety check now stops and disarms; a failing event log
+  listener can no longer skip the dead-man stop.
+- A stop that is not acknowledged is retried every second for as long as the link is up
+  (it used to give up after three tries), and reconnecting continues past its time limit
+  while a stop is owed.
+- A stop owed to one device is never sent to, or confirmed by, another.
+- The arm checklist is cleared whenever the link drops or changes.
+- Closing the app with the stop unconfirmed shows a blocking warning first.
+- `stm32bc`: every stop attempt has a time limit, so a hung Bluetooth write cannot block the
+  stop sequence.
+- Status bar pills are buttons that open their page; the navigation pane closes to icons in a
+  narrow window; the roll dial leans the symbol instead of the horizon; "Find robots" wording;
+  the arm dialog scrolls in a small window; many small layout and wording fixes.
+
+### Fixed
+
+- "Last frame sent" detail no longer truncates; the hint after focus loss says what to do;
+  the Drive page no longer jumps between Disarmed and Armed.
+- Screen readers: the caption and menu buttons and every list row now have plain names (rows
+  used to be announced with their internal field list).
+
+## [0.2.0] - 2026-12-11
+
+### Added
+
+- **Balance Control**, a Windows 11 desktop app (`gui/`, .NET 10, WPF with WPF UI):
+  Dashboard (connection, roll dial, motion, battery, read-only balance settings), Drive
+  (arm with a checklist, D-pad, keyboard, gamepad, live frame, large STOP), Telemetry
+  charts with CSV recording, Event log with filters and CSV export, Settings (theme, keys,
+  speed limit within the caps, demo mode, about and licences). Light, dark and high
+  contrast; full keyboard use; screen-reader names.
+- Safety core (`BalanceControl.Core`), unit-tested and the only path to the bike: whitelisted
+  frame shapes, hard caps (speed 7.00, steering 2.00), no tuning tags, Bench and Floor arming,
+  200 ms resend, 300 ms dead-man, e-stop, stop-then-disarm on any fault, keep-awake while
+  armed, reconnect lands disarmed.
+- Device profiles (`IDeviceProfile`), with the bike as the first profile, ready for a second
+  device type.
+- BLE transport (`BalanceControl.Ble`, WinRT), tested with fakes only.
+- Simulated bike and demo mode with fault injection (link drop, stale or garbled telemetry,
+  low battery, PID change, tipping over, failed writes).
+- Shared test vectors (`protocol/test-vectors.json`) used by the Python and C# tests.
+- Single-file `BalanceControl.exe` publish profile; `THIRD-PARTY-NOTICES.md`.
+- Docs: design decisions, live test plan, screenshots.
+- `stm32bc dump`: read-only STM32 ROM bootloader client (`bootloader.py`, AN3155/AN2606).
+  Sync, Get, Get Version, Get ID and Read Memory only; byte-level guard against any other
+  command; stops on readout protection; tries six DTR/RTS wirings; reads flash twice and
+  compares; always resets to run mode. Saves to `Vendor/firmware/` (gitignored).
+- Phase 3 safety rules.
+- `dump --sequence manual` (now the default): bootloader entered by hand with the BOOT0
+  jumper; DTR/RTS untouched.
+- Phase 3 results: firmware dumped (chip ID 0x410, 64 KB, no readout protection) and the
+  BLE command format reconstructed (`f:` drive frames, USART2 230400).
+- `firmware` family in `protocol/candidates.yaml` (rank 1, not yet sent); the loader
+  accepts `:`/`-` only in that exact frame shape, with speed and steering caps.
+- `scripts/ghidra/`: headless Ghidra pre/post scripts for STM32F103 raw images.
+- `stm32bc send`: the only transmit path. BLE `FFF2` only, frames only from
+  `protocol/candidates.yaml` (closed set of action names, settings-like frames rejected),
+  live-telemetry gate, battery and posture gates, 1 s dead-man stop, e-stop on Ctrl+C,
+  PID/telemetry/behaviour watchdog, TX and RX logged together.
+- `stm32bc monitor` (read-only live telemetry view) and `stm32bc candidates`.
+- `protocol/candidates.yaml`: three candidate command families with sources.
+- Tests with a fake BLE bike; the no-transmit test now pins the single BLE write site.
+- `send --upright`: hands-free held-upright tests. Two beeps = lift; arms only after the
+  bike was seen lying down and then held in the upright band for 1 s; one frame; LAY IT
+  DOWN banner and beeps; a movement stops at once when roll leaves the band.
+- Phase 2 live results: no candidate command family works; no setting changed.
+
+### Changed
+
+- Safety rules updated for Phase 2. USB serial remains receive-only.
+- The dead-man hold is counted from the movement write and leaves 0.1 s for the stop write.
+- New dependency: PyYAML.
+
+## [0.1.0] - 2026-12-10
+
+### Added
+
+- Listen-only CLI `stm32bc`: `ports`, `bt-info`, `ble-inspect`, `baud-scan`, `log`,
+  `diff`, `report`.
+- Safety layer that opens serial ports with DTR/RTS inactive, with tests proving there is
+  no transmit path.
+- Protocol notes from static analysis of the vendor App Inventor app.
+- Hardware, safety, pairing, methodology and roadmap documentation.
+- Decoder for the bike's BLE telemetry (roll, gyro, reaction wheel, PID gains, battery),
+  used by `diff` and `report`; `ble-inspect --label` saves a capture.
+
+[Unreleased]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/SimSI2027/STM32-Balance-Control/releases/tag/v0.5.0

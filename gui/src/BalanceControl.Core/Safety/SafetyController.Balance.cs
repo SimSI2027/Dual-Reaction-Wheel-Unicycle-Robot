@@ -1,0 +1,684 @@
+using System.Globalization;
+using BalanceControl.Core.Devices;
+using BalanceControl.Core.Journal;
+using BalanceControl.Core.Link;
+using BalanceControl.Core.Protocol;
+using BalanceControl.Core.Telemetry;
+using Microsoft.Extensions.Logging;
+
+namespace BalanceControl.Core.Safety;
+
+/// <summary>How a run ended: how long it lasted, and which safety rule ended it (null: planned).</summary>
+public sealed class RunEndedEventArgs(TimeSpan ran, string? fault) : EventArgs
+{
+    public TimeSpan Ran { get; } = ran;
+
+    public string? Fault { get; } = fault;
+}
+
+/// <summary>
+/// The second path of the safety controller, for a device that is started and stopped by command
+/// (docs/devices/unicycle/safety.md). In addition to everything the first path enforces:
+/// <list type="bullet">
+/// <item>start and movement need supervised verification, switched on again in every link session;</item>
+/// <item>while armed but not running nothing is sent at all;</item>
+/// <item>a start needs both angles near the zeros and held still (1.5 s; by itself 1 s), still wheels, a measured
+/// balance point, a charged battery and live telemetry;</item>
+/// <item>with <see cref="SetAutoStart"/> on, the start goes out by itself at that moment, once per
+/// arming, and only after the robot was seen lying down since then: somebody stood it up. Not later
+/// than <see cref="BalanceRules.AutoStartWindow"/> after arming;</item>
+/// <item>a robot started with its own button while armed counts as a run as well, with the same limits;</item>
+/// <item>right after a start, and every 200 ms for as long as no direction is held, the released stick is
+/// sent, so that no old joystick value can move it. A direction is sent three times 200 ms apart, then
+/// once a second, so that its release finds the line free. Letting go of a
+/// direction sends the released stick, and it balances on the spot. The run ends, stop
+/// first and then disarmed, at its time limit, without input for 300 ms,
+/// on focus loss, a lean, a fast flywheel, stale telemetry, a low battery or any of the other faults;</item>
+/// <item>a stop is key 2, then the released stick; it is confirmed when both were acknowledged. The
+/// telemetry is watched afterwards, because an acknowledged write does not prove a stopped robot.</item>
+/// </list>
+/// </summary>
+public sealed partial class SafetyController
+{
+    private static readonly TimeSpan StopWatchFor = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// For a held direction. The robot holds its last command, and frames stay 200 ms apart: repeating
+    /// without a pause makes the release wait for its turn. Two quick repeats cover a lost frame.
+    /// </summary>
+    private static readonly TimeSpan SteadyResend = TimeSpan.FromSeconds(1);
+    private const int QuickRepeats = 2;
+
+    private readonly BalancePointCheck? _balancePoint;
+    private bool _supervised;
+    private string? _startRequested;
+    private bool _autoStart;
+    private (double Roll, double Pitch, long Since)? _restAngles;
+    private bool _settled;
+    private long? _turnSince;
+    private bool _turnReleased; // the app ended a turn; waiting for the keys to be released
+    private bool _seenLying;
+    private long _armedAt;
+    private (long Line, double Roll, double Pitch)? _lastAngles;
+    private bool _running;
+    private long _runStartedAt;
+    private TimeSpan? _runLimit;
+    private int _stopIndex;
+    private long? _nearSince;
+    private long? _autoNearSince; // the same for the start by itself, which is wider
+    private string? _startGate;
+    private bool _restartNeeded;
+    private long? _linkDownAt;
+    private bool _firstReading;
+    private int _repeats;
+    private long? _stopWatch;
+    private string? _runFault;
+    private bool _startedEvent;
+    private RunEndedEventArgs? _endedEvent;
+
+    /// <summary>A start frame is on its way: the moment to let go.</summary>
+    public event EventHandler? RunStarted;
+
+    /// <summary>The run ended and the stop is on its way.</summary>
+    public event EventHandler<RunEndedEventArgs>? RunEnded;
+
+    /// <summary>
+    /// Switches supervised verification on or off. On only after the operator confirmed it; it goes
+    /// off again with the link. Switching it off while armed stops and disarms.
+    /// </summary>
+    public ArmResult SetSupervised(bool on, bool confirmed = false)
+    {
+        var result = new ArmResult(true, on ? "Supervised verification is on." : "Supervised verification is off.");
+        Run(_ =>
+        {
+            if (on == _supervised)
+            {
+                return;
+            }
+
+            if (!on)
+            {
+                if (_armed && _mode == DriveMode.Supervised)
+                {
+                    DisarmLocked("supervised verification off");
+                }
+
+                _supervised = false;
+                _autoStart = false;
+                _journal.Add(EventCategory.Safety, EventSeverity.Info, "Supervised verification off");
+                return;
+            }
+
+            if (_link is not { IsConnected: true, Profile.Commands: CommandSupport.Supervised } link)
+            {
+                result = new ArmResult(false, "Connect to a robot that needs it first.");
+                return;
+            }
+
+            if (!confirmed)
+            {
+                result = new ArmResult(false, "Confirm it first.");
+                return;
+            }
+
+            _supervised = true;
+            _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Supervised verification ON for this session", link.Profile.CommandNote);
+        });
+        return result;
+    }
+
+    /// <summary>One of the profile's run limits; any other value is refused.</summary>
+    public bool SetRunLimit(TimeSpan limit)
+    {
+        var accepted = false;
+        Run(_ =>
+        {
+            if (!_running && _link?.Profile.Balance?.RunLimits.Contains(limit) == true)
+            {
+                _runLimit = limit;
+                accepted = true;
+            }
+        });
+        return accepted;
+    }
+
+    /// <summary>The operator presses Start. It is sent at once or refused with the reason; never later.</summary>
+    public void RequestStart(string source)
+    {
+        Run(_ =>
+        {
+            if (_armed && !_running && _link?.Profile.Balance is not null)
+            {
+                _startRequested = source;
+            }
+        });
+    }
+
+    /// <summary>
+    /// The operator lets the app start the robot by itself as soon as it is held still at its balance
+    /// point. Off again with the link. Every gate of a normal start applies.
+    /// </summary>
+    public bool SetAutoStart(bool on)
+    {
+        var accepted = false;
+        Run(_ =>
+        {
+            if (_link?.Profile.Balance is null || (on && !_supervised))
+            {
+                return;
+            }
+
+            accepted = true;
+            if (_autoStart != on)
+            {
+                _autoStart = on;
+                _journal.Add(EventCategory.Safety, on ? EventSeverity.Warning : EventSeverity.Info,
+                    on ? "Start by itself ON for this session" : "Start by itself off");
+            }
+        });
+        return accepted;
+    }
+
+    // ---- evaluation -------------------------------------------------------------------------
+
+    private (IBikeLink Link, DriveFrame Frame, string Reason)? EvaluateBalanceLocked(
+        IBikeLink link, BalanceRules rules, long now, TelemetrySnapshot snapshot)
+    {
+        WatchRestLocked(rules, now, snapshot);
+        if (_armed)
+        {
+            WatchBalanceLocked(rules, now, snapshot);
+        }
+
+        if (!_armed)
+        {
+            _current = DriveCommand.Stop;
+            _startGate = null;
+            if (_stopRequested)
+            {
+                return StopDueLocked(now) ? PrepareLocked(link, NextStopLocked(link.Profile), _stopReason, now, snapshot) : null;
+            }
+
+            WatchSettlingLocked(now, snapshot);
+            return EvaluateGainsLocked(link, now, snapshot);
+        }
+
+        var fresh = _intentAt != 0 && _time.GetElapsedTime(_intentAt, now) <= SafetyLimits.InputTimeout;
+        if (fresh && _intent.IsNeutral)
+        {
+            _inputLocked = false;
+            _focusLost = false;
+            if (_turnReleased)
+            {
+                _turnReleased = false;
+                _pauseNote = null;
+            }
+        }
+
+        return _running
+            ? EvaluateRunLocked(link, rules, now, snapshot, fresh)
+            : EvaluateIdleLocked(link, rules, now, snapshot, fresh);
+    }
+
+    /// <summary>Armed, not started: silent until Start is pressed.</summary>
+    private (IBikeLink Link, DriveFrame Frame, string Reason)? EvaluateIdleLocked(
+        IBikeLink link, BalanceRules rules, long now, TelemetrySnapshot snapshot, bool fresh)
+    {
+        _current = DriveCommand.Stop;
+        if (snapshot.WheelPeak > rules.StartedWheel && snapshot.Lean <= rules.StopLean)
+        {
+            // Its own button started it: no start frame, but the run limit and every stop rule apply.
+            _startRequested = null;
+            BeginRunLocked(link, now, "Run started with the robot's own button");
+            return EvaluateRunLocked(link, rules, now, snapshot, fresh);
+        }
+
+        _startGate = StartGateLocked(rules, now, snapshot, fresh);
+        if (_autoStart)
+        {
+            _seenLying |= snapshot.IsLive && snapshot.Lean >= rules.LyingLean;
+            _startGate ??= AutoStartGateLocked(rules, now);
+            if (_startGate is null)
+            {
+                _startRequested ??= "held still, by itself";
+            }
+        }
+
+        if (_startRequested is not { } source)
+        {
+            return null;
+        }
+
+        _startRequested = null;
+        if (_startGate is { } why)
+        {
+            _pauseNote = why;
+            _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Start refused", why);
+            return null;
+        }
+
+        var send = PrepareLocked(link, DriveCommand.Start, $"start ({source})", now, snapshot);
+        if (send is null)
+        {
+            _pauseNote = "The last frame is still on its way. Press Start again.";
+            return null;
+        }
+
+        BeginRunLocked(link, now, "Run started");
+        return send;
+    }
+
+    /// <summary>What the start by itself needs on top of <see cref="StartGateLocked"/>, or null.</summary>
+    private string? AutoStartGateLocked(BalanceRules rules, long now) =>
+        !_seenLying ? "Lay it down first, then stand it up. It starts by itself."
+        : _time.GetElapsedTime(_armedAt, now) > rules.AutoStartWindow ? "The start by itself has expired. Disarm, lay it down and arm again."
+        : null;
+
+    private void BeginRunLocked(IBikeLink link, long now, string title)
+    {
+        _pauseNote = null;
+        _running = true;
+        _runStartedAt = now;
+        _repeats = 0;
+        _runFault = null;
+        _stopWatch = null;
+        _startGate = null;
+        _startedEvent = true;
+        _journal.Add(EventCategory.State, EventSeverity.Warning, title,
+            string.Create(CultureInfo.InvariantCulture, $"stops by itself after {RunLimitLocked(link.Profile).TotalSeconds:0} s"));
+    }
+
+    private (IBikeLink Link, DriveFrame Frame, string Reason)? EvaluateRunLocked(
+        IBikeLink link, BalanceRules rules, long now, TelemetrySnapshot snapshot, bool fresh)
+    {
+        if (!fresh)
+        {
+            var lost = _focusLost || _intentAt == 0;
+            FinishRunLocked(lost ? "input lost" : "dead-man", AlertLevel.Warning,
+                lost ? "The window lost focus, or the Drive page was left." : "No input for 300 ms (dead-man).");
+        }
+        else if (RunRemainingLocked() <= TimeSpan.Zero)
+        {
+            FinishRunLocked("time limit", AlertLevel.Info, null);
+        }
+
+        if (!_armed)
+        {
+            return StopDueLocked(now) ? PrepareLocked(link, NextStopLocked(link.Profile), _stopReason, now, snapshot) : null;
+        }
+
+        var settled = _time.GetElapsedTime(_runStartedAt, now) >= rules.SettleBeforeMove;
+        var desired = _inputLocked || _intent.IsNeutral || !settled
+            ? DriveCommand.Neutral
+            : _policy.CommandFor(_intent, link.Profile.Caps);
+        if (desired.Steering == 0)
+        {
+            _turnSince = null;
+        }
+        else if (TurnWheel(desired, snapshot) >= rules.TurnReleaseWheel
+            || _time.GetElapsedTime(_turnSince ??= now, now) >= rules.TurnMaxHold)
+        {
+            _turnSince = null;
+            desired = DriveCommand.Neutral;
+            _inputLocked = true; // until every direction is released
+            _turnReleased = true;
+            _pauseNote = "Turn released: turns are kept short, they speed up the flywheels. Let go of the keys.";
+            _journal.Add(EventCategory.Safety, EventSeverity.Info, "Turn released by the app",
+                $"flywheels {snapshot.Wheel} and {snapshot.WheelB}; a turn ends at {rules.TurnReleaseWheel} or after {rules.TurnMaxHold.TotalMilliseconds:0} ms");
+        }
+
+        _current = desired;
+        var changed = _lastSent != desired;
+        var pause = desired.IsNeutral || _repeats < QuickRepeats ? SafetyLimits.ResendInterval : SteadyResend;
+        if (!changed && _time.GetElapsedTime(_lastSendStart, now) < pause)
+        {
+            return null;
+        }
+
+        var send = PrepareLocked(link, desired, changed ? (desired.IsNeutral ? "balance" : "input") : "resend", now, snapshot);
+        if (send is not null)
+        {
+            _repeats = changed ? 0 : _repeats + 1;
+        }
+
+        return send;
+    }
+
+    /// <summary>
+    /// The faster flywheel in the direction this turn drives them, or null without a turn. A left turn drives
+    /// both negative, a right turn both positive; towards the back left the robot turns right.
+    /// </summary>
+    private static int? TurnWheel(DriveCommand command, TelemetrySnapshot snapshot)
+    {
+        if (command.Steering == 0 || snapshot.Wheel is not { } a || snapshot.WheelB is not { } b)
+        {
+            return null;
+        }
+
+        var left = command.Steering > 0 == command.Speed >= 0;
+        return left ? Math.Max(-a, -b) : Math.Max(a, b);
+    }
+
+    /// <summary>Why a start may not be sent now, or null.</summary>
+    private string? StartGateLocked(BalanceRules rules, long now, TelemetrySnapshot snapshot, bool fresh)
+    {
+        if (!_supervised)
+        {
+            return "Supervised verification is off.";
+        }
+
+        if (_lockout is not null)
+        {
+            return _lockout;
+        }
+
+        if (!fresh)
+        {
+            return "Click the Drive page first: no input arrives.";
+        }
+
+        if (_inputLocked || !_intent.IsNeutral)
+        {
+            return "Release all direction keys first.";
+        }
+
+        if (_balancePoint?.Evaluate().AllowsStart != true)
+        {
+            return "Measure the balance point first.";
+        }
+
+        if (snapshot.WheelPeak is not { } peak || peak > rules.StillWheel || Math.Abs(snapshot.Gyro ?? 0) > rules.StillWheel)
+        {
+            return "A wheel is still turning. Wait until all three stand still.";
+        }
+
+        if (_restartNeeded)
+        {
+            return "It ran fast before. Switch it off for 5 seconds first.";
+        }
+
+        var (tolerance, hold, near) = _autoStart
+            ? (rules.AutoStartTolerance, rules.AutoStartHold, _autoNearSince)
+            : (rules.StartTolerance, rules.StartHold, _nearSince);
+        if (snapshot.Lean is not { } lean || lean > tolerance)
+        {
+            return string.Create(CultureInfo.CurrentCulture,
+                $"Hold it within {tolerance:0}° of both zeros (now {snapshot.Lean ?? 0:0.0}° off).");
+        }
+
+        return near is not { } since || _time.GetElapsedTime(since, now) < hold
+            ? string.Create(CultureInfo.CurrentCulture, $"Hold it still there for {hold.TotalSeconds:0.0} seconds.")
+            : null;
+    }
+
+    private void WatchBalanceLocked(BalanceRules rules, long now, TelemetrySnapshot snapshot)
+    {
+        if (!snapshot.IsLive)
+        {
+            TripRunLocked("Telemetry stopped", $"No telemetry for {AgeMs(snapshot)} ms.");
+            return;
+        }
+
+        var lowest = _running ? rules.RunMinBattery : snapshot.Profile.Rules.MinBattery;
+        if (snapshot.Battery is not { } battery || battery < lowest)
+        {
+            TripRunLocked("Battery low", string.Create(CultureInfo.InvariantCulture,
+                $"The battery reads {snapshot.BatteryRaw ?? "nothing"} V, below {lowest:0.0}. Charge it."));
+            return;
+        }
+
+        if (_telemetry.RecentMalformed(TimeSpan.FromSeconds(1)) >= SafetyLimits.MalformedTripCount)
+        {
+            TripRunLocked("Telemetry garbled", "Several unreadable lines arrived.");
+            return;
+        }
+
+        if (!_running)
+        {
+            return;
+        }
+
+        var limit = _current.Steering != 0 ? rules.TurnStopWheel : rules.StopWheel;
+        if (snapshot.WheelPeak > limit)
+        {
+            TripRunLocked("Flywheel too fast", $"The flywheels read {snapshot.Wheel} and {snapshot.WheelB}; the limit is {limit}.");
+        }
+        else if (snapshot.Lean > rules.StopLean)
+        {
+            TripRunLocked("Leaning too far", string.Create(CultureInfo.InvariantCulture,
+                $"It is {snapshot.Lean:0.0}° away from its zeros; the limit is {rules.StopLean:0}°."));
+        }
+    }
+
+    /// <summary>Runs whether armed or not: near the zeros, spun up, and does it really stop.</summary>
+    private void WatchRestLocked(BalanceRules rules, long now, TelemetrySnapshot snapshot)
+    {
+        if (!snapshot.IsLive)
+        {
+            _nearSince = null;
+            _autoNearSince = null;
+            _lastAngles = null;
+            return;
+        }
+
+        if (_lastAngles?.Line != snapshot.FastCount && snapshot is { Roll: { } roll, Pitch: { } pitch })
+        {
+            if (_lastAngles is { } last && Math.Max(Math.Abs(BalanceRules.AngleChange(roll, last.Roll)), Math.Abs(BalanceRules.AngleChange(pitch, last.Pitch))) > rules.StartStep)
+            {
+                _nearSince = null; // tipping through the zeros is not holding it still
+                _autoNearSince = null;
+            }
+
+            _lastAngles = (snapshot.FastCount, roll, pitch);
+        }
+
+        if (_firstReading)
+        {
+            _firstReading = false;
+            if (snapshot.Battery == 0)
+            {
+                _restartNeeded = false; // it reads 0.00 V only in the first seconds after switching on
+            }
+        }
+
+        _restartNeeded |= snapshot.WheelPeak >= rules.RestartWheel;
+        _nearSince = snapshot.Lean <= rules.StartTolerance ? _nearSince ?? now : null;
+        _autoNearSince = snapshot.Lean <= rules.AutoStartTolerance ? _autoNearSince ?? now : null;
+
+        if (_stopWatch is not { } stoppedAt)
+        {
+            return;
+        }
+
+        var since = _time.GetElapsedTime(stoppedAt, now);
+        if (snapshot.WheelPeak <= rules.StillWheel || snapshot.Lean > rules.CutoffLean)
+        {
+            _stopWatch = null;
+            _journal.Add(EventCategory.Safety, EventSeverity.Info, "Telemetry after the stop: not balancing any more",
+                string.Create(CultureInfo.InvariantCulture, $"{since.TotalSeconds:0.0} s after it; flywheels {snapshot.Wheel} and {snapshot.WheelB}, {snapshot.Lean:0.0}° from the zeros"));
+        }
+        else if (since >= StopWatchFor && snapshot.Lean <= rules.StopLean)
+        {
+            _stopWatch = null;
+            _journal.Add(EventCategory.Safety, EventSeverity.Error, "Still upright with turning flywheels after the stop",
+                $"flywheels {snapshot.Wheel} and {snapshot.WheelB}");
+            RaiseAlertLocked(AlertLevel.Critical, "It may still be running",
+                $"The stop was acknowledged, but the {NameLocked()} is upright and its flywheels turn. Switch it off.");
+        }
+    }
+
+    private void TripRunLocked(string title, string message)
+    {
+        _runFault = message;
+        TripLocked(title, _running ? $"{message} Stopped and disarmed. Let it fall; switch it off." : $"{message} Disarmed.");
+    }
+
+    /// <summary>A planned end (the time limit) or the dead-man: stop, then disarm.</summary>
+    private void FinishRunLocked(string reason, AlertLevel level, string? fault)
+    {
+        var ran = _time.GetElapsedTime(_runStartedAt);
+        _runFault = fault;
+        DisarmLocked(reason);
+        _journal.Add(EventCategory.State, level == AlertLevel.Info ? EventSeverity.Info : EventSeverity.Warning, $"Run ended: {reason}",
+            string.Create(CultureInfo.InvariantCulture, $"after {ran.TotalSeconds:0.0} s; stop, then disarm"));
+        RaiseAlertLocked(level, "Run ended",
+            string.Create(CultureInfo.CurrentCulture, $"{(fault is null ? string.Empty : fault + " ")}Stopped after {ran.TotalSeconds:0.0} s. Wait until both flywheels stand still before you touch it."));
+    }
+
+    /// <summary>Called by every disarm: closes the run, if there is one.</summary>
+    private void EndRunLocked(string? fault = null)
+    {
+        _startRequested = null;
+        _startGate = null;
+        if (!_running)
+        {
+            return;
+        }
+
+        _running = false;
+        _endedEvent = new RunEndedEventArgs(_time.GetElapsedTime(_runStartedAt), fault ?? _runFault);
+        _runFault = null;
+    }
+
+    // ---- stop sequence ------------------------------------------------------------------------
+
+    private DriveCommand NextStopLocked(IDeviceProfile profile) =>
+        profile.StopSequence[Math.Min(_stopIndex, profile.StopSequence.Count - 1)];
+
+    /// <summary>True when this acknowledged frame completes a stop.</summary>
+    private bool StopCompleteLocked(IDeviceProfile profile, DriveFrame frame)
+    {
+        if (profile.StopSequence.Count == 1)
+        {
+            return frame.IsStop;
+        }
+
+        if (_armed || !_stopRequested || frame.Command != NextStopLocked(profile))
+        {
+            return false;
+        }
+
+        _stopFailures = 0;
+        return ++_stopIndex >= profile.StopSequence.Count;
+    }
+
+    /// <summary>A confirmed stop after a run: check in the telemetry that the robot really stopped.</summary>
+    private void WatchStopLocked(IDeviceProfile profile)
+    {
+        if (profile.Balance is not null && _stopReason != "closing")
+        {
+            _stopWatch = _time.GetTimestamp();
+        }
+    }
+
+    /// <summary>
+    /// For some time after switching on, the robot reports angles that are several degrees off and creep to the
+    /// right value (seen 2026-12-13: 17 degrees off at first, 2 after 9 s). A start on those would be a tilted start,
+    /// so arming waits until both angles stood still, once per connection, with the robot lying down.
+    /// </summary>
+    private void WatchSettlingLocked(long now, TelemetrySnapshot snapshot)
+    {
+        if (_settled || snapshot.Profile.Balance is not { } rules)
+        {
+            return;
+        }
+
+        if (!snapshot.IsLive || snapshot.Roll is not { } roll || snapshot.Pitch is not { } pitch || !(snapshot.Lean >= rules.LyingLean))
+        {
+            _restAngles = null;
+            return;
+        }
+
+        if (_restAngles is not { } rest
+            || Math.Abs(BalanceRules.AngleChange(roll, rest.Roll)) > rules.SettledChange
+            || Math.Abs(BalanceRules.AngleChange(pitch, rest.Pitch)) > rules.SettledChange)
+        {
+            _restAngles = (roll, pitch, now);
+            return;
+        }
+
+        _settled = _time.GetElapsedTime(rest.Since, now) >= rules.SettledFor;
+    }
+
+    private void ResetBalanceLocked(long now)
+    {
+        _running = false;
+        _startRequested = null;
+        _startGate = null;
+        _supervised = false;
+        _autoStart = false;
+        _seenLying = false;
+        _lastAngles = null;
+        _runLimit = null;
+        _nearSince = null;
+        _autoNearSince = null;
+        _stopWatch = null;
+        _stopIndex = 0;
+        _firstReading = true;
+        _restAngles = null;
+        _settled = false;
+        ResetGainsLocked();
+        if (_linkDownAt is not { } down || _link?.Profile.Balance is not { } rules || _time.GetElapsedTime(down, now) >= rules.PowerOffGap)
+        {
+            _restartNeeded = false;
+        }
+    }
+
+    // ---- readiness and helpers ------------------------------------------------------------------
+
+    private IEnumerable<ReadinessCheck> BalanceChecksLocked(DriveMode mode, BalanceRules rules, TelemetrySnapshot snapshot)
+    {
+        yield return new("Supervised verification", _supervised && mode == DriveMode.Supervised,
+            mode != DriveMode.Supervised ? $"{snapshot.Profile.DisplayName} has no {mode} mode."
+            : _supervised ? "On for this session." : "Switch it on first, on the Drive page.");
+        var still = snapshot.WheelPeak <= rules.StillWheel && Math.Abs(snapshot.Gyro ?? 0) <= rules.StillWheel;
+        yield return new("Wheels still", still, still ? "All three stand still." : "A wheel is turning. Wait until all three stand still.");
+        yield return new("Angles settled", _settled,
+            _settled ? "They stood still while it was lying." : "After switching on, the angles creep for 10 to 20 seconds. Leave it lying still.");
+        yield return new("No fast run before", !_restartNeeded,
+            _restartNeeded ? "It ran fast and may have moved its own zero. Switch it off for 5 seconds." : "Its zeros are as read at switch-on.");
+        if (_gainsState != GainsState.None)
+        {
+            yield return new("Balance settings", _gainsState is GainsState.Done or GainsState.Custom, GainsNoteLocked()!);
+        }
+
+        var point = _balancePoint?.Evaluate();
+        yield return new("Balance point measured", point?.AllowsStart == true, point?.Summary ?? "Not measured.");
+    }
+
+    private TimeSpan RunLimitLocked(IDeviceProfile profile) => _runLimit ?? profile.Balance?.RunLimits[0] ?? TimeSpan.Zero;
+
+    private TimeSpan RunRemainingLocked()
+    {
+        var left = RunLimitLocked(_link?.Profile ?? _telemetry.Profile) - _time.GetElapsedTime(_runStartedAt);
+        return left > TimeSpan.Zero ? left : TimeSpan.Zero;
+    }
+
+    private void RaiseRunEvents()
+    {
+        bool started;
+        RunEndedEventArgs? ended;
+        lock (_gate)
+        {
+            (started, _startedEvent) = (_startedEvent, false);
+            (ended, _endedEvent) = (_endedEvent, null);
+        }
+
+        try
+        {
+            if (started)
+            {
+                RunStarted?.Invoke(this, EventArgs.Empty);
+            }
+
+            if (ended is not null)
+            {
+                RunEnded?.Invoke(this, ended);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "A listener of the run failed");
+        }
+    }
+}

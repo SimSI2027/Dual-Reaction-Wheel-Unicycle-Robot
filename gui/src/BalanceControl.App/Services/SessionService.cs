@@ -1,0 +1,112 @@
+using BalanceControl.Core.Journal;
+using BalanceControl.Core.Link;
+using BalanceControl.Core.Safety;
+using Microsoft.Extensions.Logging;
+
+namespace BalanceControl.App.Services;
+
+/// <summary>
+/// Start-up options from the command line. <c>--screenshots &lt;folder&gt;</c> alone runs every theme
+/// and scale, one after the other, each in its own process started with <c>--shot &lt;theme&gt;-&lt;scale&gt;</c>.
+/// </summary>
+public sealed record StartupOptions(bool ForceDemo, string? ScreenshotFolder, string? Shot = null)
+{
+    public static StartupOptions Parse(IReadOnlyList<string> args)
+    {
+        string? shots = null;
+        string? shot = null;
+        var demo = false;
+        for (var i = 0; i < args.Count; i++)
+        {
+            if (string.Equals(args[i], "--demo", StringComparison.OrdinalIgnoreCase))
+            {
+                demo = true;
+            }
+            else if (string.Equals(args[i], "--screenshots", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Count)
+            {
+                shots = args[++i];
+                demo = true; // screenshots always use the simulator
+            }
+            else if (string.Equals(args[i], "--shot", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Count)
+            {
+                shot = args[++i];
+            }
+        }
+
+        return new StartupOptions(demo, shots, shots is null ? null : shot);
+    }
+}
+
+/// <summary>Demo mode switching and orderly shutdown (stop first, then disconnect).</summary>
+public sealed class SessionService(
+    AppTransportProvider transports,
+    ConnectionManager connection,
+    SafetyController safety,
+    SettingsStore settings,
+    BalancePointStore balancePoint,
+    EventJournal journal,
+    StartupOptions options,
+    ILogger<SessionService> logger)
+{
+    public bool DemoMode => transports.DemoMode;
+
+    public void Initialise()
+    {
+        transports.DemoMode = options.ForceDemo || settings.Current.DemoMode;
+        balancePoint.Reload();
+        safety.Policy = settings.Current.ToPolicy();
+        settings.Changed += (_, s) => safety.Policy = s.ToPolicy();
+        journal.Add(EventCategory.App, EventSeverity.Info, $"Balance Control {AppInfo.Version} started", transports.DemoMode ? "demo mode (simulated robots)" : "Bluetooth LE");
+    }
+
+    /// <summary>Switches between the simulated bike and Bluetooth. Disconnects first (stop, then close).</summary>
+    public async Task SetDemoModeAsync(bool on)
+    {
+        if (on == transports.DemoMode)
+        {
+            return;
+        }
+
+        connection.CancelScan();
+        connection.CancelReconnect();
+        if (connection.IsConnected || connection.Bike is not null)
+        {
+            await safety.DisconnectAsync(on ? "switching to demo mode" : "leaving demo mode").ConfigureAwait(true);
+        }
+
+        transports.DemoMode = on;
+        balancePoint.Reload();
+        if (!options.ForceDemo || !on)
+        {
+            settings.Update(s => s with { DemoMode = on });
+        }
+
+        journal.Add(EventCategory.App, EventSeverity.Info, on ? "Demo mode on (simulated robots)" : "Demo mode off (Bluetooth LE)");
+        logger.LogInformation("Demo mode {State}", on ? "on" : "off");
+    }
+
+    /// <summary>
+    /// App closing: stop and disarm, then disconnect. Returns false if the stop was not confirmed
+    /// (the link is gone or the device did not acknowledge): the caller must tell the operator
+    /// before the window goes away, because the device keeps its last command.
+    /// </summary>
+    public async Task<bool> ShutdownAsync()
+    {
+        connection.CancelScan();
+        var stopped = true;
+        if (connection.IsConnected || connection.Bike is not null)
+        {
+            stopped = await safety.DisconnectAsync("app closing").ConfigureAwait(true);
+        }
+
+        connection.CancelReconnect();
+        stopped = stopped && safety.Status.StopConfirmed;
+        if (!stopped)
+        {
+            journal.Add(EventCategory.Safety, EventSeverity.Error, "Closing with the stop not confirmed", "the operator is told to switch the robot off");
+            logger.LogError("Closing with the stop not confirmed");
+        }
+
+        return stopped;
+    }
+}

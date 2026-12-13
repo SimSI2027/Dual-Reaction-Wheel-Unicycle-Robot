@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Windows desktop app (WPF, WPF UI / Fluent). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>$(WindowsTargetFramework)</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>BalanceControl.App</RootNamespace>
+    <AssemblyName>BalanceControl</AssemblyName>
+    <AssemblyTitle>Balance Control</AssemblyTitle>
+    <Description>Connect to, monitor and drive a self-balancing robot.</Description>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\BalanceControl.ico</ApplicationIcon>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <!-- LibraryImport (SetThreadExecutionState) -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WPF-UI" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="ScottPlot.WPF" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BalanceControl.Core\BalanceControl.Core.csproj" />
+    <ProjectReference Include="..\BalanceControl.Ble\BalanceControl.Ble.csproj" />
+    <ProjectReference Include="..\BalanceControl.Simulator\BalanceControl.Simulator.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\*.png" />
+  </ItemGroup>
+  <!-- Licence notices sit next to the exe (Settings > About > View opens the first). -->
+  <ItemGroup>
+    <None Include="..\..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <!-- SkiaSharp's notice for its native libraries; update the version with the SkiaSharp package. -->
+    <None Include="$(NuGetPackageRoot)skiasharp.nativeassets.win32\3.119.0\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES-SkiaSharp.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
+  </ItemGroup>
+  <!-- The .NET runtime is inside the exe, so its own notice file goes next to it too. -->
+  <Target Name="CopyRuntimeNotices" AfterTargets="Publish" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <_RuntimeNotice Include="@(ResolvedRuntimePack->'%(PackageDirectory)\THIRD-PARTY-NOTICES.TXT')" Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
+    </ItemGroup>
+    <Error Condition="'@(_RuntimeNotice)' == ''" Text="The .NET runtime notice file was not found." />
+    <Copy SourceFiles="@(_RuntimeNotice)" DestinationFiles="$(PublishDir)THIRD-PARTY-NOTICES-dotnet.txt" />
+  </Target>
+</Project>

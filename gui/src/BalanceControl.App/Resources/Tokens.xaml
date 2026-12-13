@@ -1,0 +1,154 @@
+<!--
+  Design tokens: spacing (4 px grid), radii, sizes, elevation and motion.
+  Pages use these keys only; no literal sizes in page XAML.
+-->
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!-- Spacing scale (4 px grid) -->
+    <sys:Double x:Key="Space.XS">4</sys:Double>
+    <sys:Double x:Key="Space.S">8</sys:Double>
+    <sys:Double x:Key="Space.M">12</sys:Double>
+    <sys:Double x:Key="Space.L">16</sys:Double>
+    <sys:Double x:Key="Space.XL">24</sys:Double>
+    <sys:Double x:Key="Space.XXL">32</sys:Double>
+
+    <!-- Padding -->
+    <Thickness x:Key="Pad.Page">32,24,32,32</Thickness>
+    <Thickness x:Key="Pad.Card">16</Thickness>
+    <Thickness x:Key="Pad.CardLarge">24</Thickness>
+    <Thickness x:Key="Pad.Pill">8,2,10,2</Thickness>
+    <Thickness x:Key="Pad.Key">8,2</Thickness>
+    <Thickness x:Key="Pad.Button">12,6</Thickness>
+    <Thickness x:Key="Pad.Banner">16,12</Thickness>
+    <Thickness x:Key="Pad.StatusBar">16,8</Thickness>
+    <Thickness x:Key="Pad.Cue">24,20</Thickness>
+    <Thickness x:Key="Pad.AccentCard">20,16,16,16</Thickness>
+    <Thickness x:Key="Pad.Cell">12,6</Thickness>
+    <Thickness x:Key="Pad.Cell.Compact">12,2</Thickness>
+    <Thickness x:Key="Pad.IconNudge">0,2,0,0</Thickness>
+
+    <!-- Gaps (margins on the side facing the next element) -->
+    <Thickness x:Key="Gap.None">0</Thickness>
+    <Thickness x:Key="Gap.All.XS">4</Thickness>
+    <Thickness x:Key="Gap.All.S">8</Thickness>
+    <Thickness x:Key="Gap.Below.XS">0,0,0,4</Thickness>
+    <Thickness x:Key="Gap.Below.S">0,0,0,8</Thickness>
+    <Thickness x:Key="Gap.Below.M">0,0,0,12</Thickness>
+    <Thickness x:Key="Gap.Below.L">0,0,0,16</Thickness>
+    <Thickness x:Key="Gap.Below.XL">0,0,0,24</Thickness>
+    <Thickness x:Key="Gap.Above.XS">0,4,0,0</Thickness>
+    <Thickness x:Key="Gap.Above.S">0,8,0,0</Thickness>
+    <Thickness x:Key="Gap.Above.M">0,12,0,0</Thickness>
+    <Thickness x:Key="Gap.Above.L">0,16,0,0</Thickness>
+    <Thickness x:Key="Gap.Right.XS">0,0,4,0</Thickness>
+    <Thickness x:Key="Gap.Right.S">0,0,8,0</Thickness>
+    <Thickness x:Key="Gap.Right.M">0,0,12,0</Thickness>
+    <Thickness x:Key="Gap.Right.L">0,0,16,0</Thickness>
+    <Thickness x:Key="Gap.Right.XL">0,0,24,0</Thickness>
+    <Thickness x:Key="Gap.Left.S">8,0,0,0</Thickness>
+    <Thickness x:Key="Gap.Left.M">12,0,0,0</Thickness>
+    <Thickness x:Key="Gap.Left.L">16,0,0,0</Thickness>
+    <Thickness x:Key="Gap.Left.XL">24,0,0,0</Thickness>
+    <Thickness x:Key="Gap.Above.XL">0,24,0,0</Thickness>
+    <Thickness x:Key="Gap.Step">0,0,20,0</Thickness>
+    <!-- The pane's first item sits right under the toggle -->
+    <Thickness x:Key="Gap.Pane.Header">0,0,0,0</Thickness>
+    <!-- Card grid gutter: each card leaves room right and below -->
+    <Thickness x:Key="Gap.Card">0,0,16,16</Thickness>
+    <Thickness x:Key="Gap.Wrap">0,0,8,8</Thickness>
+    <Thickness x:Key="Gap.CardRow">0,0,0,16</Thickness>
+    <Thickness x:Key="Gap.Banner">16,0,16,8</Thickness>
+
+    <!-- Corner radii -->
+    <CornerRadius x:Key="Radius.Control">4</CornerRadius>
+    <CornerRadius x:Key="Radius.Card">8</CornerRadius>
+    <CornerRadius x:Key="Radius.Pill">12</CornerRadius>
+    <CornerRadius x:Key="Radius.Stop">8</CornerRadius>
+    <CornerRadius x:Key="Radius.AccentBar">8,0,0,8</CornerRadius>
+    <CornerRadius x:Key="Radius.Round">14</CornerRadius>
+
+    <!-- Strokes -->
+    <Thickness x:Key="Stroke.Hairline">1</Thickness>
+    <Thickness x:Key="Stroke.Strong">2</Thickness>
+    <Thickness x:Key="Stroke.Top">0,1,0,0</Thickness>
+    <Thickness x:Key="Stroke.Bottom">0,0,0,1</Thickness>
+    <Thickness x:Key="Stroke.Accent">3,0,0,0</Thickness>
+    <Thickness x:Key="Stroke.Key">1,1,1,2</Thickness>
+    <sys:Double x:Key="Stroke.Line">1.5</sys:Double>
+
+    <!-- Icon sizes -->
+    <sys:Double x:Key="Icon.S">12</sys:Double>
+    <sys:Double x:Key="Icon.M">16</sys:Double>
+    <sys:Double x:Key="Icon.L">20</sys:Double>
+    <sys:Double x:Key="Icon.XL">24</sys:Double>
+    <sys:Double x:Key="Icon.Hero">40</sys:Double>
+
+    <!-- Component sizes -->
+    <sys:Double x:Key="Size.ContentMax">1240</sys:Double>
+    <sys:Double x:Key="Size.TextMax">640</sys:Double>
+    <sys:Double x:Key="Size.SideColumn">320</sys:Double>
+    <sys:Double x:Key="Size.StatusBar">56</sys:Double>
+    <sys:Double x:Key="Size.Stop.Width">168</sys:Double>
+    <sys:Double x:Key="Size.Stop.Height">40</sys:Double>
+    <sys:Double x:Key="Size.StopLarge.Size">112</sys:Double>
+    <sys:Double x:Key="Size.Gauge">208</sys:Double>
+    <sys:Double x:Key="Size.Sparkline">44</sys:Double>
+    <sys:Double x:Key="Size.Meter">4</sys:Double>
+    <sys:Double x:Key="Size.DPad.Button">72</sys:Double>
+    <sys:Double x:Key="Size.Key">28</sys:Double>
+    <sys:Double x:Key="Size.Dot">8</sys:Double>
+    <sys:Double x:Key="Size.Slider">320</sys:Double>
+    <sys:Double x:Key="Size.Search">280</sys:Double>
+    <sys:Double x:Key="Size.Filter">160</sys:Double>
+    <sys:Double x:Key="Size.Dialog">560</sys:Double>
+    <!--  The arm dialog's checks scroll above this height, so it fits the minimum window (640).  -->
+    <!--  The arm dialog: its scrolling part is at least this tall, and the rest of the dialog and the window around it need Chrome.  -->
+    <sys:Double x:Key="Size.DialogBody">220</sys:Double>
+    <sys:Double x:Key="Size.DialogChrome">400</sys:Double>
+    <sys:Double x:Key="Size.Accent">4</sys:Double>
+    <sys:Double x:Key="Size.Step">28</sys:Double>
+    <sys:Double x:Key="Size.DeviceIcon">40</sys:Double>
+    <sys:Double x:Key="Size.DeviceIcon.Small">32</sys:Double>
+    <sys:Double x:Key="Size.Cue.Icon">56</sys:Double>
+    <sys:Double x:Key="Size.Row">36</sys:Double>
+    <sys:Double x:Key="Size.Row.Compact">26</sys:Double>
+    <sys:Double x:Key="Size.Readiness">24</sys:Double>
+    <!--  Three chart cards at a readable minimum (about 100 px of plot each); below this they scroll.  -->
+    <sys:Double x:Key="Size.ChartStack">480</sys:Double>
+    <sys:Double x:Key="Size.Column.Label">120</sys:Double>
+    <sys:Double x:Key="Size.Column.Value">96</sys:Double>
+    <sys:Double x:Key="Size.Button.Min">96</sys:Double>
+    <sys:Double x:Key="Size.TitleBar">48</sys:Double>
+    <sys:Double x:Key="Size.Pane">240</sys:Double>
+    <!--  Below this window width the navigation pane closes to icons, as in Windows Settings.  -->
+    <sys:Double x:Key="Size.Pane.Breakpoint">1200</sys:Double>
+    <!--  The "Now / Steering / Last frame" block next to the direction pad; it wraps below the pad in a narrow window.  -->
+    <sys:Double x:Key="Size.DriveInfo">200</sys:Double>
+    <sys:Double x:Key="Size.Window.Width">1280</sys:Double>
+    <sys:Double x:Key="Size.Window.Height">840</sys:Double>
+    <sys:Double x:Key="Size.Window.MinWidth">960</sys:Double>
+    <sys:Double x:Key="Size.Window.MinHeight">640</sys:Double>
+
+    <!-- Grid columns -->
+    <GridLength x:Key="Column.Side">320</GridLength>
+    <GridLength x:Key="Column.Label">120</GridLength>
+    <GridLength x:Key="Column.Check">176</GridLength>
+
+    <!-- Elevation (Fluent: borders first, soft shadows for raised surfaces only) -->
+    <DropShadowEffect x:Key="Elevation.Raised" BlurRadius="16" Direction="270" Opacity="0.14" ShadowDepth="4" />
+    <DropShadowEffect x:Key="Elevation.Stop" BlurRadius="12" Direction="270" Opacity="0.28" ShadowDepth="2" />
+
+    <!-- Motion (Fluent: fast in, gentle out) -->
+    <Duration x:Key="Motion.Fast">0:0:0.083</Duration>
+    <Duration x:Key="Motion.Normal">0:0:0.167</Duration>
+    <Duration x:Key="Motion.Slow">0:0:0.333</Duration>
+    <CubicEase x:Key="Motion.EaseOut" EasingMode="EaseOut" />
+    <!-- Entrance slide distance, the cue's low point, and the pressed STOP -->
+    <sys:Double x:Key="Motion.Offset">8</sys:Double>
+    <sys:Double x:Key="Opacity.Pulse">0.62</sys:Double>
+    <sys:Double x:Key="Opacity.Disabled">0.38</sys:Double>
+    <sys:Double x:Key="Scale.Pressed">0.97</sys:Double>
+</ResourceDictionary>

@@ -1,0 +1,54 @@
+# Development log
+
+What was done, in order, and what each step taught. Evidence: [findings](findings.md) (bike) and
+[unicycle findings](devices/unicycle/findings.md). "U9" and similar in other documents are the
+unicycle sessions below.
+
+## The bike
+
+| Date | Step | Result |
+|---|---|---|
+| 2026-12-10 | **Phase 1: listen only.** Vendor apps analysed, USB and Bluetooth observed | The bike streams telemetry over Bluetooth LE. USB is silent. The vendor's apps do not match this bike |
+| 2026-12-11 | **Phase 2: three known command families**, from a fixed whitelist | All accepted by the Bluetooth module, none did anything |
+| 2026-12-11 | **Phase 3: read-only firmware dump** through the ROM bootloader, analysed in Ghidra | The real command format: `f:<speed>s:<steer>`. Also: no command timeout, and one byte on USB freezes the firmware |
+| 2026-12-11 | **Phase 4: first drive commands**, then a keyboard controller | All frames verified on its side, then on the floor |
+| 2026-12-11 | **Balance Control 0.2.0**, the Windows app, first live test | Drives the bike. Four bugs found and fixed, one of them in a STOP button |
+| 2026-12-11 | **Why it often would not balance** | A held bike winds up its wheel-speed loop in about 1 s, and only a restart clears it. Let go the moment the control loop starts ([start-up procedure](startup-procedure.md)) |
+| 2026-12-12 | **0.3.0**: start guide with a "Release now" cue, balance health, [safety audit](audit-2026-12.md) | 12 of 12 starts on the cue balanced (4 of 6 by hand before). Five faults found and fixed |
+
+## The unicycle
+
+All on 2026-12-12 and 2026-12-13.
+
+| Session | Step | Result |
+|---|---|---|
+| U1 | Listen only, vendor source read | Status line decoded. The robot's firmware is **not** the published source |
+| U2 | First frames: stop, released joystick, key 3 | Accepted, but the expected sign on the robot's screen never came |
+| U3 | Classic Bluetooth, read-only copy of its own program | The U2 test could not have worked: key 3 does something else in this build. Key 8 (next page of gains) gives an answer the PC can read. **Commands proven to arrive** |
+| U4 | The unicycle in the app, with a simulator and supervised verification | Built without the robot |
+| U5 | First runs | Balances for 35 to 45 s. Stop from the PC works on the running robot |
+| U6 | Analysis only | Why a longer run would not trim the balance point by itself |
+| U7 | Forward and back, time limit | Both work on a hard floor. Back stalls on carpet. It jitters |
+| U8 | One run recorded at 200 Hz | The jitter is a 14 Hz vibration, kept going by the front-to-back damping gain |
+| U9 | Damping 50 to 40, RAM only | The shake did not come back. A second run fell because it was started while tipping |
+| U10 | Start by the app, spins ended by the app, one gain per run | Five full 30 s runs started by the app. It now puts the best gains in by itself after each switch-on |
+
+## What the work taught
+
+- **An acknowledged write proves nothing.** The Bluetooth module confirms every frame, also those
+  the controller ignores. A test needs an answer that comes from the controller itself.
+- **Check that a test can pass.** Two sessions waited for a number on a screen that this firmware
+  build clears within 5 ms.
+- **Published source is not the program on the robot.** Reading the robot's own program settled
+  what comparing documents could not.
+- **Sample fast enough.** Five readings a second showed a calm robot while its owner felt it shake.
+- **Prove which settings were in use.** The firmware's own formula, fed with the recorded angles, must
+  reproduce the recorded motor command. With the wrong gain it misses by far. The
+  board loses its tuning at every restart and shows that nowhere.
+- **One change per run, and one run is not proof.** More than one "improvement" was gone in the next run.
+- **Drop a model that predicts wrong.** A first simulation called a higher gain calmer; the robot
+  rocked twice as much. The next model had to reproduce the recordings first.
+- **The moment of letting go matters more than the gains.** On both robots most failed starts came from
+  holding on too long or starting tilted, so the app guides the bike's start and gates the unicycle's.
+- **Assume the link will drop.** Neither firmware has a command timeout. Every movement needs its own
+  stop, and the power switch stays the only sure one.

@@ -1,0 +1,132 @@
+using BalanceControl.Core.Devices;
+using BalanceControl.Core.Protocol;
+using BalanceControl.Core.Telemetry;
+
+namespace BalanceControl.Core.Safety;
+
+/// <summary>How the bike is placed while armed. Each mode has its own posture gate.</summary>
+public enum DriveMode
+{
+    /// <summary>Bike lying on its side, wheels free (the default test position).</summary>
+    Bench,
+
+    /// <summary>Bike balancing on the floor; moves only while roll is 78-98°.</summary>
+    Floor,
+
+    /// <summary>
+    /// A device with start and stop commands whose start and movement frames are still unverified.
+    /// Must be switched on in every session before it can be armed.
+    /// </summary>
+    Supervised,
+}
+
+/// <summary>The step after switching on that sets the approved balance settings.</summary>
+public enum GainsState
+{
+    /// <summary>Nothing to set on this device, or not connected.</summary>
+    None,
+
+    /// <summary>Not lying still yet.</summary>
+    Waiting,
+
+    Working,
+
+    /// <summary>Every page was read back with the approved values.</summary>
+    Done,
+
+    /// <summary>At least one page holds other values, set by hand for a test; those were left alone.</summary>
+    Custom,
+
+    /// <summary>The robot did not answer as expected. Nothing more is sent and arming is blocked.</summary>
+    Failed,
+}
+
+public sealed record ReadinessCheck(string Title, bool Passed, string Detail);
+
+/// <summary>Every condition that must hold before arming, with a plain explanation.</summary>
+public sealed record Readiness(DriveMode Mode, IReadOnlyList<ReadinessCheck> Checks)
+{
+    public bool CanArm => Checks.All(c => c.Passed);
+
+    public ReadinessCheck? FirstFailure => Checks.FirstOrDefault(c => !c.Passed);
+}
+
+public enum AlertLevel
+{
+    Info,
+    Warning,
+    Critical,
+}
+
+/// <summary>The message the UI shows prominently until it is dismissed or replaced.</summary>
+public sealed record SafetyAlert(AlertLevel Level, string Title, string Message, DateTimeOffset Time);
+
+/// <summary>The last transmitted frame and what happened to it.</summary>
+public sealed record TxRecord(string Text, string Hex, string Reason, DateTimeOffset Time, bool? Acknowledged);
+
+public sealed record ArmResult(bool Success, string Message);
+
+/// <summary>A consistent copy of the safety state for the UI.</summary>
+public sealed record SafetyStatus
+{
+    public bool IsConnected { get; init; }
+    public bool IsArmed { get; init; }
+    public DriveMode? Mode { get; init; }
+
+    /// <summary>The command being sent now (stop when idle or disarmed).</summary>
+    public DriveCommand Current { get; init; }
+
+    public DriveIntent Intent { get; init; }
+
+    /// <summary>True when the last acknowledged frame was a stop (or nothing was ever sent).</summary>
+    public bool StopConfirmed { get; init; } = true;
+
+    /// <summary>Movement is held off until every key is released.</summary>
+    public bool InputLocked { get; init; }
+
+    /// <summary>True when movement is locked because the window lost focus (click it, then release the keys).</summary>
+    public bool FocusLost { get; init; }
+
+    /// <summary>A device whose stop was never confirmed and that is no longer connected; null when none.</summary>
+    public string? Stranded { get; init; }
+
+    /// <summary>Why movement is paused right now, if it is (e.g. leaning in floor mode).</summary>
+    public string? PauseNote { get; init; }
+
+    public TuningSnapshot? Baseline { get; init; }
+
+    /// <summary>Set when the PID values changed: arming is blocked until reconnecting.</summary>
+    public string? Lockout { get; init; }
+
+    public SafetyAlert? Alert { get; init; }
+    public TxRecord? LastTx { get; init; }
+    public long TxCount { get; init; }
+    public DrivePolicy Policy { get; init; } = DrivePolicy.Default;
+
+    /// <summary>The operator switched supervised verification on in this link session.</summary>
+    public bool SupervisedOn { get; init; }
+
+    /// <summary>The app starts the robot by itself once it is held still at its balance point.</summary>
+    public bool AutoStart { get; init; }
+
+    /// <summary>Where the step that sets the approved balance settings is.</summary>
+    public GainsState Gains { get; init; }
+
+    /// <summary>The same for the operator; null when the device has no such step.</summary>
+    public string? GainsNote { get; init; }
+
+    /// <summary>Start was sent and no stop since: the device is balancing under the app's control.</summary>
+    public bool IsRunning { get; init; }
+
+    /// <summary>The run stops by itself after this long.</summary>
+    public TimeSpan RunLimit { get; init; }
+
+    /// <summary>Time left in the current run; null when not running.</summary>
+    public TimeSpan? RunRemaining { get; init; }
+
+    /// <summary>Why Start would be refused right now; null when it would be sent (or there is no start).</summary>
+    public string? StartGate { get; init; }
+
+    /// <summary>The profile of the connected device (or the default profile).</summary>
+    public IDeviceProfile Profile { get; init; } = DeviceProfiles.Default;
+}

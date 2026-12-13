@@ -1,0 +1,31 @@
+<#
+.SYNOPSIS
+    Starts Balance Control; builds it first if it is missing or older than its source.
+.PARAMETER Demo
+    Simulated robots only: nothing is sent over Bluetooth.
+.EXAMPLE
+    .\Start-BalanceControl.ps1 -Demo
+#>
+[CmdletBinding()]
+param([switch]$Demo)
+
+$ErrorActionPreference = 'Stop'
+$gui = Join-Path $PSScriptRoot 'gui'
+$exe = Join-Path $gui 'publish\BalanceControl.exe'
+
+$sources = @(Get-ChildItem (Join-Path $gui 'src') -Recurse -File |
+        Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
+$sources += Get-ChildItem $gui -File | Where-Object { $_.Extension -in '.props', '.json' }
+$newest = ($sources | Measure-Object LastWriteTime -Maximum).Maximum
+
+if (-not (Test-Path $exe)) {
+    Write-Host 'Balance Control is not built yet. Building...'
+    & (Join-Path $PSScriptRoot 'build.ps1')
+}
+elseif ((Get-Item $exe).LastWriteTime -lt $newest) {
+    Write-Host 'The source is newer than the app. Building...'
+    & (Join-Path $PSScriptRoot 'build.ps1')
+}
+
+if ($Demo) { Start-Process $exe -ArgumentList '--demo' }
+else { Start-Process $exe }

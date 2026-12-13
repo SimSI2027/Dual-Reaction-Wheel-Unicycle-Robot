@@ -1,0 +1,430 @@
+using BalanceControl.Core.Devices.Unicycle;
+using BalanceControl.Core.Journal;
+using BalanceControl.Core.Link;
+using BalanceControl.Core.Protocol;
+using BalanceControl.Core.Safety;
+using BalanceControl.Core.Telemetry;
+using BalanceControl.Simulator;
+using Microsoft.Extensions.Time.Testing;
+
+namespace BalanceControl.Core.Tests;
+
+/// <summary>The simulated unicycle on its own, and the whole Core against it.</summary>
+public sealed class SimulatedUnicycleTests
+{
+    private static readonly byte[] StartKey = [0x79, 0x62, 0x01, 0x0A, 0x0D];
+    private static readonly byte[] StopKey = [0x79, 0x62, 0x02, 0x0A, 0x0D];
+    private static readonly byte[] Released = [0x79, 0x64, 0xFF, 0xFF, 0x0A, 0x0D];
+
+    /// <summary>The simulator and the real Core, wired as in the app.</summary>
+    private sealed class World : IDisposable
+    {
+        public World(bool quiet = true)
+        {
+            Transport = new SimulatedTransport(Time, new SimulatorOptions
+            {
+                Quiet = quiet, ScanDelay = TimeSpan.Zero, ConnectDelay = TimeSpan.Zero, WriteLatency = TimeSpan.Zero, Unicycle = true,
+            });
+            Telemetry = new TelemetryMonitor(Time);
+            Journal = new EventJournal(Time);
+            Connection = new ConnectionManager(new Provider(Transport), Telemetry, Journal, Time);
+            Point = new BalancePointCheck(Telemetry);
+            Safety = new SafetyController(Connection, Telemetry, Journal, new RecordingKeepAwake(), Time, balancePoint: Point);
+            Health = new BalanceHealthMonitor(Telemetry, Time, Journal);
+        }
+
+        public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 13, 2, 0, 0, TimeSpan.Zero));
+
+        public SimulatedTransport Transport { get; }
+
+        public SimulatedUnicycle Robot => Transport.Unicycle!;
+
+        public TelemetryMonitor Telemetry { get; }
+
+        public EventJournal Journal { get; }
+
+        public ConnectionManager Connection { get; }
+
+        public BalancePointCheck Point { get; }
+
+        public SafetyController Safety { get; }
+
+        public BalanceHealthMonitor Health { get; }
+
+        public void Advance(int milliseconds)
+        {
+            for (var t = 0; t < milliseconds; t += 5)
+            {
+                Time.Advance(TimeSpan.FromMilliseconds(5));
+            }
+        }
+
+        public void Hold(DriveIntent intent, int milliseconds)
+        {
+            for (var t = 0; t < milliseconds; t += 25)
+            {
+                Safety.ReportInput(intent);
+                Advance(25);
+            }
+        }
+
+        public void Connect()
+        {
+            var found = Connection.ScanAsync().GetAwaiter().GetResult();
+            Assert.True(Connection.ConnectAsync(found.Single(d => d.Profile is UnicycleProfile)).GetAwaiter().GetResult());
+            Advance(1000);
+            for (var i = 0; i < 100 && Safety.Status.Gains is GainsState.Waiting or GainsState.Working; i++)
+            {
+                Advance(100); // lying still, it gets the approved settings first
+            }
+        }
+
+        public void Measure()
+        {
+            for (var i = 0; i < BalancePointCheck.Needed; i++)
+            {
+                Robot.HoldAtBalancePoint();
+                Advance(10500);
+                Assert.Null(Point.Record());
+            }
+        }
+
+        /// <summary>Through the whole procedure up to a running, released robot.</summary>
+        public void Run(int limitSeconds = 30)
+        {
+            Connect();
+            Measure();
+            Assert.True(Safety.SetSupervised(true, confirmed: true).Success);
+            Assert.True(Safety.SetRunLimit(TimeSpan.FromSeconds(limitSeconds)));
+            Robot.HoldAtZeros();
+            Advance(400);
+            var armed = Safety.Arm(DriveMode.Supervised, confirmed: true);
+            Assert.True(armed.Success, armed.Message);
+            Hold(DriveIntent.None, 1500);
+            Safety.RequestStart("test");
+            Hold(DriveIntent.None, 100);
+            Assert.True(Safety.Status.IsRunning, Safety.Status.PauseNote);
+            Robot.Release();
+        }
+
+        public void Dispose()
+        {
+            Safety.Dispose();
+            Health.Dispose();
+            Transport.Dispose();
+        }
+
+        private sealed class Provider(IBikeTransport transport) : ITransportProvider
+        {
+            public IReadOnlyList<IBikeTransport> Current { get; } = [transport];
+        }
+    }
+
+    private static (SimulatedUnicycle Robot, FakeTimeProvider Time) Alone()
+    {
+        var time = new FakeTimeProvider();
+        return (new SimulatedUnicycle(time, quiet: true), time);
+    }
+
+    private static void Advance(FakeTimeProvider time, double seconds)
+    {
+        for (var t = 0.0; t < seconds; t += 0.02)
+        {
+            time.Advance(TimeSpan.FromMilliseconds(20));
+        }
+    }
+
+    // ---- the robot by itself --------------------------------------------------------------------
+
+    [Fact]
+    public void The_status_line_looks_like_the_robots()
+    {
+        var (robot, time) = Alone();
+        using var _ = robot;
+        var pieces = new List<byte[]>();
+        robot.PacketProduced += pieces.Add;
+        Advance(time, 1.0);
+        Assert.All(pieces, p => Assert.InRange(p.Length, 1, 20));
+        var text = string.Concat(pieces.Select(System.Text.Encoding.ASCII.GetString));
+        Assert.StartsWith("  A:1.7B:-95.0C:24.90VD:0E:0F:0G700H3I33J5K25; ", text, StringComparison.Ordinal);
+        Assert.Equal(5, text.Count(c => c == ';'));
+    }
+
+    [Fact]
+    public void A_start_lying_down_cancels_itself()
+    {
+        var (robot, time) = Alone();
+        using var _ = robot;
+        robot.Receive(StartKey);
+        Advance(time, 0.1);
+        Assert.False(robot.State.Started);
+        Assert.Equal(0, robot.State.FlywheelA);
+    }
+
+    [Fact]
+    public void The_stick_has_no_timeout_and_released_clears_it()
+    {
+        var (robot, time) = Alone();
+        using var _ = robot;
+        robot.HoldAtZeros();
+        robot.Receive(StartKey);
+        robot.Release();
+        robot.Receive([0x79, 0x64, 0xFF, 0x0F, 0x0A, 0x0D]);
+        Advance(time, 10);
+        Assert.InRange(robot.State.Drive, 11.5, 12.5);
+        robot.Receive(Released);
+        Advance(time, 3);
+        Assert.InRange(robot.State.Drive, -0.5, 0.5);
+        Assert.True(robot.State.Started);
+        robot.Receive(StopKey);
+        Advance(time, 1);
+        Assert.Equal(UnicyclePosture.Lying, robot.State.Posture);
+    }
+
+    [Fact]
+    public void A_cut_key_frame_locks_the_parser_until_power_off()
+    {
+        var (robot, time) = Alone();
+        using var _ = robot;
+        robot.Receive([0x79, 0x62, 0x02]);
+        robot.HoldAtZeros();
+        robot.Receive(StartKey);
+        Assert.False(robot.State.Started);
+        robot.PowerOff();
+        robot.PowerOn();
+        Advance(time, 1.5);
+        robot.Receive(StartKey);
+        Assert.True(robot.State.Started);
+    }
+
+    [Fact]
+    public void Held_after_the_start_the_flywheels_run_away()
+    {
+        var (robot, time) = Alone();
+        using var _ = robot;
+        robot.HoldAtZeros();
+        robot.Receive(StartKey);
+        Advance(time, 1);
+        Assert.True(Math.Abs(robot.State.FlywheelA) > 100);
+        Assert.Equal(robot.State.FlywheelA, -robot.State.FlywheelB, 6);
+    }
+
+    [Fact]
+    public void Five_seconds_below_the_cut_off_voltage_drop_it()
+    {
+        var (robot, time) = Alone();
+        using var _ = robot;
+        robot.HoldAtZeros();
+        robot.Receive(StartKey);
+        robot.Release();
+        robot.SetBattery(22.0);
+        Advance(time, 4.5);
+        Assert.True(robot.State.Started);
+        Advance(time, 2);
+        Assert.False(robot.State.Started);
+        Assert.Equal(UnicyclePosture.Lying, robot.State.Posture);
+    }
+
+    [Fact]
+    public void A_spin_stops_itself_at_the_flywheel_limit()
+    {
+        var (robot, time) = Alone();
+        using var _ = robot;
+        robot.HoldAtZeros();
+        robot.Receive(StartKey);
+        robot.Release();
+        robot.Receive([0x79, 0x64, 0xB4, 0x00, 0x0A, 0x0D]);
+        var peak = 0.0;
+        for (var i = 0; i < 100; i++)
+        {
+            Advance(time, 0.1);
+            peak = Math.Max(peak, -robot.State.FlywheelA); // left drives both negative
+        }
+
+        Assert.InRange(peak, 155, 165);
+        Assert.True(Math.Abs(robot.State.FlywheelA) < 30);
+        Assert.Equal(UnicyclePosture.Free, robot.State.Posture);
+    }
+
+    // ---- the whole Core against it ----------------------------------------------------------------
+
+    [Fact]
+    public void A_good_run_balances_moves_and_stops()
+    {
+        using var world = new World(quiet: false);
+        world.Run();
+        world.Hold(DriveIntent.None, 2000);
+        Assert.Equal(HealthLevel.Ok, world.Health.Evaluate().Level);
+        Assert.Equal("Balancing normally", world.Health.Evaluate().Headline);
+        world.Hold(new DriveIntent(1, 0), 1000);
+        Assert.True(world.Robot.State.Drive > 5, $"drive {world.Robot.State.Drive}");
+        world.Hold(DriveIntent.None, 700);
+        Assert.True(world.Safety.Status.IsRunning); // let go: it balances on the spot
+        Assert.True(world.Robot.State.Started);
+        world.Safety.EmergencyStop("test");
+        world.Hold(DriveIntent.None, 700);
+        Assert.False(world.Safety.IsArmed);
+        Assert.False(world.Robot.State.Started);
+        Assert.Equal(["79 62 02 0A 0D", "79 64 FF FF 0A 0D"], world.Robot.ReceivedFrames.TakeLast(2));
+        world.Advance(6000);
+        Assert.Contains(world.Journal.Snapshot(), e => e.Message.StartsWith("Telemetry after the stop", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_spin_held_too_long_is_let_go_of_and_the_run_goes_on()
+    {
+        using var world = new World();
+        world.Run();
+        world.Hold(DriveIntent.None, 1600);
+        var peak = 0.0;
+        for (var i = 0; i < 25; i++)
+        {
+            world.Hold(new DriveIntent(0, 1), 200);
+            peak = Math.Max(peak, Math.Max(Math.Abs(world.Robot.State.FlywheelA), Math.Abs(world.Robot.State.FlywheelB)));
+        }
+
+        Assert.True(world.Safety.IsArmed);
+        Assert.True(world.Robot.State.Started);
+        Assert.InRange(peak, 10, 60);
+        Assert.Single(world.Journal.Snapshot(), e => e.Message == "Turn released by the app");
+    }
+
+    [Fact]
+    public void A_wrong_zero_is_caught_by_the_measurement()
+    {
+        using var world = new World();
+        world.Robot.SetMismatch(3.5, 0);
+        world.Connect();
+        world.Measure();
+        Assert.Equal(BalancePointVerdict.NoStart, world.Point.Evaluate().Verdict);
+        world.Safety.SetSupervised(true, confirmed: true);
+        Assert.False(world.Safety.Arm(DriveMode.Supervised, confirmed: true).Success);
+        Assert.DoesNotContain("79 62 01 0A 0D", world.Robot.ReceivedFrames);
+    }
+
+    [Fact]
+    public void A_runaway_the_measurement_missed_is_stopped_early()
+    {
+        using var world = new World();
+        world.Run();
+        world.Hold(DriveIntent.None, 1000);
+        world.Robot.SetMismatch(4, 0); // something shifted on the robot
+        world.Hold(DriveIntent.None, 2500);
+        Assert.Equal("Flywheel too fast", world.Safety.Status.Alert!.Title);
+        Assert.False(world.Robot.State.Started);
+        Assert.False(world.Robot.State.ZeroMoved);
+    }
+
+    [Fact]
+    public void Holding_on_after_the_start_is_stopped()
+    {
+        using var world = new World();
+        world.Run();
+        world.Robot.HoldAtZeros();
+        world.Hold(DriveIntent.None, 1500);
+        Assert.False(world.Robot.State.Started);
+        Assert.False(world.Safety.IsArmed);
+    }
+
+    [Fact]
+    public void A_low_battery_stops_the_run_before_the_firmware_drops_it()
+    {
+        using var world = new World();
+        world.Run();
+        world.Hold(DriveIntent.None, 1000);
+        world.Robot.SetBattery(23.0);
+        world.Hold(DriveIntent.None, 700);
+        Assert.Equal("Battery low", world.Safety.Status.Alert!.Title);
+        Assert.False(world.Robot.State.Started);
+    }
+
+    [Fact]
+    public void A_fall_disarms_and_is_reported()
+    {
+        using var world = new World();
+        world.Run();
+        world.Hold(DriveIntent.None, 1000);
+        world.Robot.TipOver();
+        world.Hold(DriveIntent.None, 1200);
+        Assert.Equal("Leaning too far", world.Safety.Status.Alert!.Title);
+        Assert.Contains(world.Health.Evaluate().Findings, f => f.Issue == HealthIssue.Fell);
+    }
+
+    [Fact]
+    public void A_dropped_link_leaves_it_running_until_the_reconnect_stops_it()
+    {
+        using var world = new World();
+        world.Run();
+        world.Hold(DriveIntent.None, 1600);
+        world.Hold(new DriveIntent(1, 0), 300);
+        world.Robot.DropConnection(TimeSpan.FromSeconds(4));
+        world.Advance(3000);
+        Assert.True(world.Robot.State.Started); // the firmware has no timeout
+        Assert.True(world.Robot.State.Drive > 5);
+        Assert.Equal(AlertLevel.Critical, world.Safety.Status.Alert!.Level);
+        for (var i = 0; i < 4000 && !world.Connection.IsConnected; i++)
+        {
+            world.Advance(5);
+        }
+
+        world.Advance(1000);
+        Assert.False(world.Robot.State.Started);
+        Assert.Equal(510, world.Robot.State.StickAngle);
+        Assert.False(world.Safety.IsArmed);
+        Assert.False(world.Safety.Status.SupervisedOn);
+        Assert.True(world.Safety.Status.StopConfirmed);
+    }
+
+    /// <summary>first-start-plan.md, step 6b: the power switch while it runs, then on again lying down.</summary>
+    [Fact]
+    public void Switched_off_during_a_run_it_lands_disarmed_and_stays_so_after_switching_on()
+    {
+        using var world = new World();
+        world.Run();
+        world.Hold(DriveIntent.None, 1000);
+        world.Robot.PowerOff();
+        world.Hold(DriveIntent.None, 3000);
+        Assert.False(world.Safety.IsArmed);
+        Assert.Equal(AlertLevel.Critical, world.Safety.Status.Alert!.Level);
+        Assert.Contains("witch it off", world.Safety.Status.Alert.Message, StringComparison.Ordinal);
+
+        world.Robot.LayDown();
+        world.Advance(6000);
+        world.Robot.PowerOn();
+        var before = world.Robot.ReceivedFrames.Count;
+        for (var i = 0; i < 8000 && !world.Connection.IsConnected; i++)
+        {
+            world.Advance(5);
+        }
+
+        Assert.True(world.Connection.IsConnected);
+        world.Advance(2000);
+        Assert.Equal(["79 62 02 0A 0D", "79 64 FF FF 0A 0D"], world.Robot.ReceivedFrames.Skip(before));
+        Assert.False(world.Safety.IsArmed);
+        Assert.False(world.Safety.Status.SupervisedOn);
+        Assert.True(world.Safety.Status.StopConfirmed);
+    }
+
+    [Fact]
+    public void Failing_writes_stop_it_as_soon_as_one_gets_through()
+    {
+        using var world = new World();
+        world.Run();
+        world.Hold(DriveIntent.None, 1000);
+        world.Transport.FailNextWrites = 3;
+        world.Hold(DriveIntent.None, 2500);
+        Assert.False(world.Robot.State.Started);
+        Assert.True(world.Safety.Status.StopConfirmed);
+    }
+
+    [Fact]
+    public async Task Every_robot_is_found_under_its_own_profile()
+    {
+        using var transport = new SimulatedTransport(
+            new FakeTimeProvider(), new SimulatorOptions { Quiet = true, ScanDelay = TimeSpan.Zero, SecondRobot = true, Unicycle = true });
+        var found = await transport.ScanAsync(TimeSpan.FromSeconds(1), null, TestContext.Current.CancellationToken);
+        Assert.Equal(["stm32-balance-bike", "flywheel-unicycle", "simulated-monitor-only"], found.Select(d => d.Profile.Id));
+        Assert.Same(UnicycleProfile.Instance, Devices.DeviceProfiles.Detect(
+            new Devices.DeviceAdvertisement(Devices.TransportKind.BluetoothLe, transport.Unicycle!.Name, [])));
+    }
+}

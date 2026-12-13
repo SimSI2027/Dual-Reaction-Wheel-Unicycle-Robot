@@ -1,0 +1,286 @@
+using System.Globalization;
+using BalanceControl.Core.Devices;
+
+namespace BalanceControl.Core.Telemetry;
+
+/// <summary>One fast sample with the time it arrived, in seconds since the monitor was reset.</summary>
+public readonly record struct TelemetrySample(double Time, double Roll, int Gyro, int Wheel, double? Pitch = null, int? WheelB = null);
+
+/// <summary>A consistent copy of the latest telemetry, safe to read from any thread.</summary>
+public sealed record TelemetrySnapshot
+{
+    public double? Roll { get; init; }
+    public int? Gyro { get; init; }
+    public int? Wheel { get; init; }
+
+    /// <summary>The second angle and the second flywheel, for devices that have them.</summary>
+    public double? Pitch { get; init; }
+    public int? WheelB { get; init; }
+
+    /// <summary>The faster of the two balancing actuators, without sign.</summary>
+    public int? WheelPeak => Wheel is { } a ? Math.Max(Math.Abs(a), Math.Abs(WheelB ?? 0)) : null;
+
+    /// <summary>Degrees away from the balance zeros (the larger direction); null without <see cref="BalanceRules"/>.</summary>
+    public double? Lean => Profile.Balance?.Lean(Roll, Pitch);
+
+    public double? Battery { get; init; }
+    public string? BatteryRaw { get; init; }
+    public TuningSnapshot? Tuning { get; init; }
+    public IReadOnlyDictionary<string, string> Tags { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Time since the last fast packet; <see cref="TimeSpan.MaxValue"/> before the first.</summary>
+    public TimeSpan Age { get; init; } = TimeSpan.MaxValue;
+
+    public double RateHz { get; init; }
+    public long FastCount { get; init; }
+    public long SlowCount { get; init; }
+    public long MalformedCount { get; init; }
+    public string? LastMalformedHex { get; init; }
+
+    /// <summary>True while the last fast packet is younger than the profile's maximum age (300 ms).</summary>
+    public bool IsLive { get; init; }
+
+    public Posture Posture { get; init; }
+
+    public IDeviceProfile Profile { get; init; } = DeviceProfiles.Default;
+
+    public int? BatteryPercent => Battery is { } volts ? Profile.BatteryPercent(volts) : null;
+}
+
+/// <summary>
+/// Latest telemetry plus a history for charts, fed one notification at a time from any thread.
+/// Receive only: nothing here can transmit.
+/// </summary>
+public sealed class TelemetryMonitor
+{
+    private readonly object _gate = new();
+    private readonly TimeProvider _time;
+    private readonly TelemetrySample[] _history;
+    private readonly Dictionary<string, string> _tags = new(StringComparer.Ordinal);
+    private readonly Queue<long> _recentMalformed = new();
+    private long _start;
+    private readonly object _decodeGate = new();
+    private IDeviceProfile _profile = DeviceProfiles.Default;
+    private ITelemetryDecoder _decoder = DeviceProfiles.Default.CreateDecoder();
+    private long? _lastFast;
+    private int _head;
+    private int _count;
+    private double? _roll;
+    private int? _gyro;
+    private int? _wheel;
+    private double? _pitch;
+    private int? _wheelB;
+    private long _fastCount;
+    private long _slowCount;
+    private long _malformedCount;
+    private string? _lastMalformed;
+
+    public TelemetryMonitor(TimeProvider time, int historyCapacity = 25 * 60 * 10)
+    {
+        _time = time;
+        _history = new TelemetrySample[historyCapacity];
+        _start = time.GetTimestamp();
+    }
+
+    /// <summary>Raised after each packet is decoded (on the thread that fed it).</summary>
+    public event EventHandler<TelemetryPacket>? PacketDecoded;
+
+    /// <summary>Raised after <see cref="Reset"/>, e.g. for a new connection.</summary>
+    public event EventHandler? Cleared;
+
+    /// <summary>Seconds since the last reset, on the same clock as sample times.</summary>
+    public double Now => _time.GetElapsedTime(Volatile.Read(ref _start)).TotalSeconds;
+
+    public IDeviceProfile Profile
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _profile;
+            }
+        }
+    }
+
+    /// <summary>Clears everything for a new connection to a device of <paramref name="profile"/>.</summary>
+    public void Reset(IDeviceProfile? profile = null)
+    {
+        lock (_gate)
+        {
+            _profile = profile ?? _profile;
+            _decoder = _profile.CreateDecoder(); // half a line from the old link must not join the new one
+            _start = _time.GetTimestamp();
+            _lastFast = null;
+            _head = 0;
+            _count = 0;
+            _roll = null;
+            _gyro = null;
+            _wheel = null;
+            _pitch = null;
+            _wheelB = null;
+            _tags.Clear();
+            _recentMalformed.Clear();
+            _fastCount = _slowCount = _malformedCount = 0;
+            _lastMalformed = null;
+        }
+
+        Cleared?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// One notification. It may complete no packet (a text line that spans several notifications) or
+    /// more than one. Returns the garbled one if there was any, else the last, else null.
+    /// </summary>
+    public TelemetryPacket? Feed(ReadOnlySpan<byte> data)
+    {
+        ITelemetryDecoder decoder;
+        lock (_gate)
+        {
+            decoder = _decoder;
+        }
+
+        IReadOnlyList<TelemetryPacket> packets;
+        lock (_decodeGate)
+        {
+            packets = decoder.Decode(data);
+        }
+
+        // One notification is recorded in one step: a reader never sees half a status line.
+        var now = _time.GetTimestamp();
+        lock (_gate)
+        {
+            foreach (var packet in packets)
+            {
+                RecordLocked(packet, now);
+            }
+        }
+
+        foreach (var packet in packets)
+        {
+            PacketDecoded?.Invoke(this, packet);
+        }
+
+        return packets.OfType<MalformedPacket>().FirstOrDefault() ?? packets.LastOrDefault();
+    }
+
+    private void RecordLocked(TelemetryPacket packet, long now)
+    {
+        switch (packet)
+        {
+            case FastPacket fast:
+                _fastCount++;
+                _lastFast = now;
+                _roll = fast.Roll;
+                _gyro = fast.Gyro;
+                _wheel = fast.Wheel;
+                _pitch = fast.Pitch;
+                _wheelB = fast.WheelB;
+                _history[_head] = new TelemetrySample(
+                    _time.GetElapsedTime(_start, now).TotalSeconds, fast.Roll, fast.Gyro, fast.Wheel, fast.Pitch, fast.WheelB);
+                _head = (_head + 1) % _history.Length;
+                _count = Math.Min(_count + 1, _history.Length);
+                break;
+            case SlowPacket slow:
+                _slowCount++;
+                _tags[slow.Tag] = slow.Raw;
+                break;
+            case MalformedPacket bad:
+                _malformedCount++;
+                _lastMalformed = bad.Hex;
+                _recentMalformed.Enqueue(now);
+                break;
+        }
+    }
+
+    public TelemetrySnapshot Snapshot()
+    {
+        lock (_gate)
+        {
+            var now = _time.GetTimestamp();
+            double? battery = null;
+            if (_tags.TryGetValue(_profile.BatteryTag, out var raw)
+                && double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var volts))
+            {
+                battery = volts;
+            }
+
+            var age = _lastFast is { } last ? _time.GetElapsedTime(last, now) : TimeSpan.MaxValue;
+
+            return new TelemetrySnapshot
+            {
+                Roll = _roll,
+                Gyro = _gyro,
+                Wheel = _wheel,
+                Pitch = _pitch,
+                WheelB = _wheelB,
+                Battery = battery,
+                BatteryRaw = raw,
+                Tuning = TuningSnapshot.From(_profile.TuningTags, _tags),
+                Tags = new Dictionary<string, string>(_tags, StringComparer.Ordinal),
+                Age = age,
+                IsLive = age < _profile.Rules.TelemetryMaxAge,
+                Posture = _profile.Classify(_roll, _pitch),
+                Profile = _profile,
+                RateHz = RateLocked(now),
+                FastCount = _fastCount,
+                SlowCount = _slowCount,
+                MalformedCount = _malformedCount,
+                LastMalformedHex = _lastMalformed,
+            };
+        }
+    }
+
+    /// <summary>Garbled packets received within the last <paramref name="window"/>.</summary>
+    public int RecentMalformed(TimeSpan window)
+    {
+        lock (_gate)
+        {
+            var now = _time.GetTimestamp();
+            while (_recentMalformed.Count > 0 && _time.GetElapsedTime(_recentMalformed.Peek(), now) > window)
+            {
+                _recentMalformed.Dequeue();
+            }
+
+            return _recentMalformed.Count;
+        }
+    }
+
+    /// <summary>Samples newer than <paramref name="window"/>, oldest first.</summary>
+    public IReadOnlyList<TelemetrySample> History(TimeSpan window)
+    {
+        lock (_gate)
+        {
+            var cutoff = _time.GetElapsedTime(_start).TotalSeconds - window.TotalSeconds;
+            var result = new List<TelemetrySample>(Math.Min(_count, 4096));
+            for (var i = 0; i < _count; i++)
+            {
+                var sample = _history[(_head - _count + i + _history.Length) % _history.Length];
+                if (sample.Time >= cutoff)
+                {
+                    result.Add(sample);
+                }
+            }
+
+            return result;
+        }
+    }
+
+    private double RateLocked(long now)
+    {
+        const double window = 2.0;
+        var cutoff = _time.GetElapsedTime(_start, now).TotalSeconds - window;
+        var n = 0;
+        for (var i = _count - 1; i >= 0; i--)
+        {
+            var sample = _history[(_head - _count + i + _history.Length) % _history.Length];
+            if (sample.Time < cutoff)
+            {
+                break;
+            }
+
+            n++;
+        }
+
+        return n / window;
+    }
+}

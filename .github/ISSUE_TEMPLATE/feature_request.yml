@@ -1,0 +1,23 @@
+name: Idea or new robot
+description: A feature, or notes about another robot's protocol
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: |
+        For another robot: the board, the Bluetooth module, what it sends, and how you found out.
+        Please do not attach vendor firmware, apps or source code.
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety
+      options:
+        - label: I have read docs/safety.md. This needs no weaker limit, no free-form bytes and no writing to a chip.

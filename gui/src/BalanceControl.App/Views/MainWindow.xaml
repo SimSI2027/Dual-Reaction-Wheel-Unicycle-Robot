@@ -1,0 +1,260 @@
+<ui:FluentWindow
+    x:Class="BalanceControl.App.Views.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:BalanceControl.App.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:pages="clr-namespace:BalanceControl.App.Views.Pages"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:BalanceControl.App.ViewModels"
+    Title="Balance Control"
+    Width="{StaticResource Size.Window.Width}"
+    Height="{StaticResource Size.Window.Height}"
+    MinWidth="{StaticResource Size.Window.MinWidth}"
+    MinHeight="{StaticResource Size.Window.MinHeight}"
+    d:DataContext="{d:DesignInstance vm:ShellViewModel}"
+    ExtendsContentIntoTitleBar="True"
+    FontFamily="{StaticResource Font.Text}"
+    WindowBackdropType="Mica"
+    WindowCornerPreference="Round"
+    WindowStartupLocation="CenterScreen"
+    mc:Ignorable="d">
+    <Grid x:Name="Root">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Title bar: app name and the demo badge -->
+        <ui:TitleBar x:Name="TitleBar" Title="Balance Control" Grid.Row="0" CloseWindowByDoubleClickOnIcon="False">
+            <ui:TitleBar.Icon>
+                <ui:ImageIcon Source="pack://application:,,,/BalanceControl;component/Assets/AppIcon-32.png" />
+            </ui:TitleBar.Icon>
+            <ui:TitleBar.TrailingContent>
+                <Border
+                    Margin="{StaticResource Gap.Right.L}"
+                    c:Semantic.Tone="Demo"
+                    AutomationProperties.Name="Demo mode: simulated robots, nothing is sent to a real device"
+                    Style="{StaticResource Pill}"
+                    ToolTip="Demo mode: the app talks to simulated robots. Nothing is sent over Bluetooth."
+                    Visibility="{Binding Live.IsDemo, Converter={StaticResource VisibleWhen}}">
+                    <StackPanel Orientation="Horizontal">
+                        <c:Glyph Style="{StaticResource Pill.Icon}" Text="{StaticResource Glyph.Simulator}" />
+                        <TextBlock Style="{StaticResource Pill.Text}" Text="Demo mode · simulated robots" />
+                    </StackPanel>
+                </Border>
+            </ui:TitleBar.TrailingContent>
+        </ui:TitleBar>
+
+        <ui:NavigationView
+            x:Name="Navigation"
+            Grid.Row="1"
+            IsBackButtonVisible="Collapsed"
+            IsPaneToggleVisible="True"
+            OpenPaneLength="{StaticResource Size.Pane}"
+            PaneDisplayMode="Left"
+            Transition="FadeInWithSlide">
+            <ui:NavigationView.MenuItems>
+                <ui:NavigationViewItem
+                    AutomationProperties.Name="Dashboard"
+                    Content="Dashboard"
+                    NavigationCacheMode="Required"
+                    TargetPageType="{x:Type pages:DashboardPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Dashboard}" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem
+                    AutomationProperties.Name="Drive"
+                    Content="Drive"
+                    NavigationCacheMode="Required"
+                    TargetPageType="{x:Type pages:DrivePage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Drive}" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem
+                    AutomationProperties.Name="Telemetry"
+                    Content="Telemetry"
+                    NavigationCacheMode="Required"
+                    TargetPageType="{x:Type pages:TelemetryPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Telemetry}" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem
+                    AutomationProperties.Name="Event log"
+                    Content="Event log"
+                    NavigationCacheMode="Required"
+                    TargetPageType="{x:Type pages:EventLogPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.EventLog}" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem
+                    AutomationProperties.Name="Simulator"
+                    Content="Simulator"
+                    NavigationCacheMode="Required"
+                    TargetPageType="{x:Type pages:SimulatorPage}"
+                    Visibility="{Binding Live.IsDemo, Converter={StaticResource VisibleWhen}}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Simulator}" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+            </ui:NavigationView.MenuItems>
+            <ui:NavigationView.FooterMenuItems>
+                <ui:NavigationViewItem
+                    AutomationProperties.Name="Settings"
+                    Content="Settings"
+                    NavigationCacheMode="Required"
+                    TargetPageType="{x:Type pages:SettingsPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Settings}" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+            </ui:NavigationView.FooterMenuItems>
+        </ui:NavigationView>
+
+        <!-- Safety alert: always above the status bar, never hidden by a page -->
+        <Border
+            Grid.Row="2"
+            Margin="{StaticResource Gap.Banner}"
+            c:Motion.Entrance="True"
+            c:Semantic.Tone="{Binding Live.AlertTone}"
+            AutomationProperties.LiveSetting="Assertive"
+            AutomationProperties.Name="{Binding Live.AlertTitle}"
+            Style="{StaticResource Banner}"
+            Visibility="{Binding Live.HasAlert, Converter={StaticResource VisibleWhen}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <c:Glyph
+                    Margin="{StaticResource Gap.Right.M}"
+                    FontSize="{StaticResource Icon.L}"
+                    Style="{StaticResource Pill.Icon}"
+                    Text="{StaticResource Glyph.Warning}"
+                    VerticalAlignment="Top" />
+                <StackPanel Grid.Column="1">
+                    <TextBlock Style="{StaticResource Text.BodyStrong}" Foreground="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=Border}}" Text="{Binding Live.AlertTitle}" />
+                    <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Live.AlertMessage}" />
+                </StackPanel>
+                <ui:Button
+                    Grid.Column="2"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Dismiss alert"
+                    Command="{Binding DismissAlertCommand}"
+                    Content="Dismiss" />
+            </Grid>
+        </Border>
+
+        <!-- Status bar: connection, arm state, battery, telemetry, and the always-visible STOP -->
+        <Border
+            Grid.Row="3"
+            MinHeight="{StaticResource Size.StatusBar}"
+            Padding="{StaticResource Pad.StatusBar}"
+            Background="{DynamicResource Brush.StatusBar}"
+            BorderBrush="{DynamicResource Brush.StatusBarBorder}"
+            BorderThickness="{StaticResource Stroke.Top}"
+            AutomationProperties.Name="Status bar">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <!--  Each pill opens the page that explains it (and is reachable with Tab).  -->
+                <WrapPanel VerticalAlignment="Center" Orientation="Horizontal">
+                    <Button
+                        Margin="{StaticResource Gap.Right.S}"
+                        c:Semantic.Tone="{Binding Live.ConnectionTone}"
+                        AutomationProperties.HelpText="Opens the Dashboard"
+                        AutomationProperties.Name="{Binding Live.ConnectionTitle, StringFormat='Connection: {0}'}"
+                        Command="{Binding GoToDashboardCommand}"
+                        Style="{StaticResource PillButton}"
+                        ToolTip="{Binding Live.ConnectionDetail}">
+                        <StackPanel Orientation="Horizontal">
+                            <c:Glyph Style="{StaticResource Pill.Icon}" Text="{StaticResource Glyph.Bluetooth}" />
+                            <TextBlock Style="{StaticResource Pill.Text}" Text="{Binding Live.ConnectionTitle}" />
+                            <TextBlock
+                                Margin="{StaticResource Gap.Left.S}"
+                                Style="{StaticResource Pill.Text}"
+                                FontWeight="Normal"
+                                Text="{Binding Live.DeviceName}"
+                                Visibility="{Binding Live.IsConnected, Converter={StaticResource VisibleWhen}}" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        Margin="{StaticResource Gap.Right.S}"
+                        c:Semantic.Tone="{Binding Live.ArmTone}"
+                        AutomationProperties.HelpText="Opens the Drive page"
+                        AutomationProperties.Name="{Binding Live.ArmTitle, StringFormat='Drive state: {0}'}"
+                        Command="{Binding GoToDriveCommand}"
+                        Style="{StaticResource PillButton}"
+                        ToolTip="{Binding Live.ArmDetail}">
+                        <StackPanel Orientation="Horizontal">
+                            <c:Glyph x:Name="ArmGlyph" Style="{StaticResource Pill.Icon}" Text="{StaticResource Glyph.Disarmed}" />
+                            <TextBlock Style="{StaticResource Pill.Text}" Text="{Binding Live.ArmTitle}" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        Margin="{StaticResource Gap.Right.S}"
+                        c:Semantic.Tone="{Binding Live.HealthTone}"
+                        AutomationProperties.HelpText="Opens the Dashboard"
+                        AutomationProperties.Name="{Binding Live.HealthText, StringFormat='Balance health: {0}'}"
+                        Command="{Binding GoToDashboardCommand}"
+                        Style="{StaticResource PillButton}"
+                        ToolTip="Balance health, from telemetry. Open the Dashboard for what to do."
+                        Visibility="{Binding Live.HealthMonitored, Converter={StaticResource VisibleWhen}}">
+                        <StackPanel Orientation="Horizontal">
+                            <c:Glyph Style="{StaticResource Pill.Icon}" Text="{StaticResource Glyph.Health}" />
+                            <TextBlock Style="{StaticResource Pill.Text}" Text="{Binding Live.HealthText}" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        Margin="{StaticResource Gap.Right.S}"
+                        c:Semantic.Tone="{Binding Live.BatteryTone}"
+                        AutomationProperties.HelpText="Opens the Dashboard"
+                        AutomationProperties.Name="{Binding Live.BatteryText, StringFormat='Battery {0} volts'}"
+                        Command="{Binding GoToDashboardCommand}"
+                        Style="{StaticResource PillButton}"
+                        ToolTip="{Binding Live.BatteryNote}">
+                        <StackPanel Orientation="Horizontal">
+                            <c:Glyph Style="{StaticResource Pill.Icon}" Text="{StaticResource Glyph.Battery}" />
+                            <TextBlock Style="{StaticResource Pill.Text}" Text="{Binding Live.BatteryText, StringFormat='{}{0} V'}" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        Margin="{StaticResource Gap.Right.S}"
+                        c:Semantic.Tone="{Binding Live.TelemetryTone}"
+                        AutomationProperties.HelpText="Opens the Telemetry page"
+                        AutomationProperties.Name="{Binding Live.RateText, StringFormat='Telemetry: {0}'}"
+                        Command="{Binding GoToTelemetryCommand}"
+                        Style="{StaticResource PillButton}"
+                        ToolTip="Telemetry rate: readings per second from the robot. Opens the charts.">
+                        <StackPanel Orientation="Horizontal">
+                            <c:Glyph Style="{StaticResource Pill.Icon}" Text="{StaticResource Glyph.Pulse}" />
+                            <TextBlock Style="{StaticResource Pill.Text}" Text="{Binding Live.RateText}" />
+                        </StackPanel>
+                    </Button>
+                </WrapPanel>
+                <Button
+                    x:Name="StopButton"
+                    Grid.Column="1"
+                    AutomationProperties.AcceleratorKey="Space, Escape"
+                    AutomationProperties.HelpText="Sends stop to the robot at once and disarms. While armed, Space and Esc do the same."
+                    AutomationProperties.Name="Emergency stop"
+                    Command="{Binding StopCommand}"
+                    Content="STOP"
+                    Style="{StaticResource StopButton}"
+                    ToolTip="Stop now and disarm (Space or Esc while armed)" />
+            </Grid>
+        </Border>
+
+        <ui:ContentDialogHost x:Name="DialogHost" Grid.RowSpan="4" />
+    </Grid>
+</ui:FluentWindow>

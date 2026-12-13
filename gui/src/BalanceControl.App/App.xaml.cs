@@ -1,0 +1,258 @@
+using System.Windows;
+using System.Windows.Threading;
+using BalanceControl.App.Services;
+using BalanceControl.App.ViewModels;
+using BalanceControl.App.Views;
+using BalanceControl.App.Views.Pages;
+using BalanceControl.Core.Journal;
+using BalanceControl.Core.Link;
+using BalanceControl.Core.Safety;
+using BalanceControl.Core.Telemetry;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Win32;
+using Wpf.Ui;
+
+namespace BalanceControl.App;
+
+public partial class App
+{
+    private IHost? _host;
+    private ILogger<App>? _logger;
+    private int _crashing;
+
+    public static IServiceProvider Services => ((App)Current)._host!.Services;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        var options = StartupOptions.Parse(e.Args);
+        if (options is { ScreenshotFolder: { } all, Shot: null })
+        {
+            // Every theme and scale, each in a fresh process (a clean first-run state every time).
+            ScreenshotRunner.RunEveryVariant(all);
+            Shutdown();
+            return;
+        }
+
+        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { Args = e.Args, DisableDefaults = true });
+        builder.Logging.ClearProviders();
+        builder.Logging.AddProvider(new FileLoggerProvider(AppPaths.LogFolder));
+        builder.Logging.SetMinimumLevel(LogLevel.Information);
+        builder.Services.Configure<ConsoleLifetimeOptions>(o => o.SuppressStatusMessages = true);
+        ConfigureServices(builder.Services, options);
+        _host = builder.Build();
+        _logger = _host.Services.GetRequiredService<ILogger<App>>();
+        _logger.LogInformation("Balance Control {Version} starting{Demo}", AppInfo.Version, options.ForceDemo ? " (demo)" : string.Empty);
+
+        DispatcherUnhandledException += OnDispatcherException;
+        AppDomain.CurrentDomain.UnhandledException += OnDomainException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTask;
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        SystemEvents.SessionEnding += OnSessionEnding;
+
+        _host.Start();
+        _host.Services.GetRequiredService<JournalFeed>(); // writes every event to the log file from the start
+        _host.Services.GetRequiredService<SessionService>().Initialise();
+        var theme = _host.Services.GetRequiredService<ThemeController>();
+        if (options.ScreenshotFolder is not null)
+        {
+            theme.Backdrop = Wpf.Ui.Controls.WindowBackdropType.None;
+            Controls.Motion.Suppressed = true;
+        }
+
+        var window = _host.Services.GetRequiredService<MainWindow>();
+        MainWindow = window;
+        theme.Attach(window);
+        theme.Apply(_host.Services.GetRequiredService<SettingsStore>().Current.Theme);
+        window.Show();
+
+        if (options.ScreenshotFolder is { } folder)
+        {
+            _ = _host.Services.GetRequiredService<ScreenshotRunner>().RunAsync(folder);
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        SystemEvents.SessionEnding -= OnSessionEnding;
+        if (_host is not null)
+        {
+            _logger?.LogInformation("Balance Control closed");
+            _host.StopAsync(TimeSpan.FromSeconds(2)).GetAwaiter().GetResult();
+            _host.Dispose();
+        }
+
+        base.OnExit(e);
+    }
+
+    private static void ConfigureServices(IServiceCollection services, StartupOptions options)
+    {
+        services.AddSingleton(options);
+        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(sp => new EventJournal(sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(sp => new TelemetryMonitor(sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<AppTransportProvider>();
+        services.AddSingleton<ITransportProvider>(sp => sp.GetRequiredService<AppTransportProvider>());
+        services.AddSingleton(sp => new ConnectionManager(
+            sp.GetRequiredService<ITransportProvider>(), sp.GetRequiredService<TelemetryMonitor>(), sp.GetRequiredService<EventJournal>(),
+            sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<ConnectionManager>>()));
+        services.AddSingleton(sp => new BalanceHealthMonitor(
+            sp.GetRequiredService<TelemetryMonitor>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<EventJournal>()));
+        services.AddSingleton(sp => new StartupCoach(
+            sp.GetRequiredService<TelemetryMonitor>(), sp.GetRequiredService<ConnectionManager>(), sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<EventJournal>()));
+        services.AddSingleton<IKeepAwake>(_ => new WindowsKeepAwake(Current.Dispatcher));
+        services.AddSingleton(sp => new BalancePointCheck(sp.GetRequiredService<TelemetryMonitor>(), sp.GetRequiredService<EventJournal>()));
+        services.AddSingleton(sp => new RunLog(
+            sp.GetRequiredService<TelemetryMonitor>(), sp.GetRequiredService<EventJournal>(), sp.GetRequiredService<AppTransportProvider>(),
+            sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<RunLog>>()));
+        services.AddSingleton(sp =>
+        {
+            var safety = new SafetyController(
+                sp.GetRequiredService<ConnectionManager>(), sp.GetRequiredService<TelemetryMonitor>(), sp.GetRequiredService<EventJournal>(),
+                sp.GetRequiredService<IKeepAwake>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<SafetyController>>(),
+                sp.GetRequiredService<BalancePointCheck>());
+
+            // The guide is told about a start and its end; it has no way to ask for one.
+            var coach = sp.GetRequiredService<StartupCoach>();
+            safety.RunStarted += (_, _) => coach.NoteStarted();
+            safety.RunEnded += (_, e) => coach.NoteStopped(e.Ran, e.Fault);
+            var runs = sp.GetRequiredService<RunLog>();
+            safety.RunEnded += (_, e) => _ = runs.SaveAsync(e.Ran);
+            return safety;
+        });
+
+        // Screenshots use a throw-away settings file so the user's settings are never touched.
+        var settingsPath = options.ScreenshotFolder is null ? null : System.IO.Path.Combine(System.IO.Path.GetTempPath(), "BalanceControl-screenshots", "settings.json");
+        if (settingsPath is not null && System.IO.File.Exists(settingsPath))
+        {
+            System.IO.File.Delete(settingsPath);
+        }
+
+        services.AddSingleton(sp => new SettingsStore(sp.GetRequiredService<ILogger<SettingsStore>>(), settingsPath));
+        services.AddSingleton(sp => new BalancePointStore(
+            sp.GetRequiredService<BalancePointCheck>(), sp.GetRequiredService<AppTransportProvider>(), sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<ILogger<BalancePointStore>>(),
+            settingsPath is null ? null : System.IO.Path.Combine(System.IO.Path.GetDirectoryName(settingsPath)!, "balance-point.json")));
+        services.AddSingleton<SessionService>();
+        services.AddSingleton<ThemeController>();
+        services.AddSingleton<CueSound>();
+        services.AddSingleton<DemoOwner>();
+        services.AddSingleton<LiveStatus>();
+        services.AddSingleton<JournalFeed>();
+        services.AddSingleton<GamepadService>();
+        services.AddSingleton<InputService>();
+        services.AddSingleton<TelemetryRecorder>();
+        services.AddSingleton<Navigator>();
+        services.AddSingleton<PageProvider>();
+        services.AddSingleton<IContentDialogService, ContentDialogService>();
+        services.AddSingleton<DialogService>();
+        services.AddSingleton<ScreenshotRunner>();
+
+        services.AddSingleton<ShellViewModel>();
+        services.AddSingleton<BalanceViewModel>();
+        services.AddSingleton<DashboardViewModel>();
+        services.AddSingleton<RunViewModel>();
+        services.AddSingleton<DriveViewModel>();
+        services.AddSingleton<TelemetryViewModel>();
+        services.AddSingleton<EventLogViewModel>();
+        services.AddSingleton<SettingsViewModel>();
+        services.AddSingleton<SimulatorViewModel>();
+
+        services.AddSingleton<MainWindow>();
+        services.AddSingleton<DashboardPage>();
+        services.AddSingleton<DrivePage>();
+        services.AddSingleton<TelemetryPage>();
+        services.AddSingleton<EventLogPage>();
+        services.AddSingleton<SettingsPage>();
+        services.AddSingleton<SimulatorPage>();
+    }
+
+    // ---- failures: stop first, then log, then a plain message ----
+
+    private void StopFirst(string why)
+    {
+        try
+        {
+            _host?.Services.GetService<SafetyController>()?.EmergencyStop(why);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Stop after an error failed");
+        }
+    }
+
+    private void OnDispatcherException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        StopFirst("unexpected error");
+        _logger?.LogError(e.Exception, "Unhandled UI exception");
+        e.Handled = true;
+        if (Interlocked.Exchange(ref _crashing, 1) == 0)
+        {
+            _ = ShowCrashAsync();
+        }
+    }
+
+    private async Task ShowCrashAsync()
+    {
+        try
+        {
+            var box = new Wpf.Ui.Controls.MessageBox
+            {
+                Title = "Something went wrong",
+                Content = "Balance Control hit an unexpected problem. A stop was sent to the robot and it was disarmed.\n\n" +
+                    "You can keep using the app. If the robot is still moving, switch it off.\n\nDetails are in the log: " + AppPaths.LogFolderDisplay,
+                CloseButtonText = "OK",
+            };
+            await box.ShowDialogAsync().ConfigureAwait(true);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "Could not show the error dialog");
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _crashing, 0);
+        }
+    }
+
+    private void OnDomainException(object sender, UnhandledExceptionEventArgs e)
+    {
+        StopFirst("fatal error");
+        try
+        {
+            _host?.Services.GetService<SafetyController>()?.StopAndDisarmAsync("fatal error", TimeSpan.FromSeconds(1)).Wait(TimeSpan.FromSeconds(1.5));
+        }
+        catch (Exception)
+        {
+            // Best effort only: the process is going down.
+        }
+
+        _logger?.LogCritical(e.ExceptionObject as Exception, "Fatal unhandled exception");
+    }
+
+    private void OnUnobservedTask(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        StopFirst("background error");
+        _logger?.LogError(e.Exception, "Unobserved task exception");
+        e.SetObserved();
+    }
+
+    private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode == PowerModes.Suspend)
+        {
+            _logger?.LogInformation("System suspending: stop and disarm");
+            _host?.Services.GetService<SafetyController>()?.StopAndDisarmAsync("system suspend", TimeSpan.FromSeconds(1)).Wait(TimeSpan.FromSeconds(1.5));
+        }
+    }
+
+    private void OnSessionEnding(object sender, SessionEndingEventArgs e)
+    {
+        _logger?.LogInformation("Windows session ending: stop and disarm");
+        _host?.Services.GetService<SafetyController>()?.StopAndDisarmAsync("Windows sign-out", TimeSpan.FromSeconds(1)).Wait(TimeSpan.FromSeconds(1.5));
+    }
+}

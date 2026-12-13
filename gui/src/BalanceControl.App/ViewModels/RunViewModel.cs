@@ -1,0 +1,166 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using BalanceControl.App.Controls;
+using BalanceControl.App.Services;
+using BalanceControl.Core.Safety;
+using BalanceControl.Core.Telemetry;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Wpf.Ui.Controls;
+
+namespace BalanceControl.App.ViewModels;
+
+/// <summary>One choice of how long a run may last.</summary>
+public sealed partial class RunLimitOption(TimeSpan limit, Action<TimeSpan> pick) : ObservableObject
+{
+    public TimeSpan Limit { get; } = limit;
+
+    public string Label { get; } = string.Create(CultureInfo.CurrentCulture, $"{limit.TotalSeconds:0} s");
+
+    [ObservableProperty] public partial bool IsSelected { get; set; }
+
+    public override string ToString() => Label;
+
+    partial void OnIsSelectedChanged(bool value)
+    {
+        if (value)
+        {
+            pick(Limit);
+        }
+    }
+}
+
+/// <summary>
+/// The run panel of the Drive page, for a robot that is started by command: supervised verification,
+/// the balance-point check, the run length and Start. Everything goes through the safety controller,
+/// which refuses with a reason whatever is not allowed.
+/// </summary>
+public sealed partial class RunViewModel : ObservableObject
+{
+    private readonly SafetyController _safety;
+    private readonly BalancePointCheck _point;
+    private readonly DialogService _dialogs;
+
+    public RunViewModel(LiveStatus live, SafetyController safety, BalancePointCheck point, DialogService dialogs)
+    {
+        Live = live;
+        _safety = safety;
+        _point = point;
+        _dialogs = dialogs;
+        Refresh();
+    }
+
+    public LiveStatus Live { get; }
+
+    /// <summary>Start by itself once it is held still; only with supervised verification on.</summary>
+    public bool AutoStart
+    {
+        get => Live.AutoStart;
+        set
+        {
+            _safety.SetAutoStart(value);
+            Live.Refresh();
+            OnPropertyChanged();
+        }
+    }
+
+    [ObservableProperty] public partial string PointSummary { get; set; } = string.Empty;
+
+    [ObservableProperty] public partial Tone PointTone { get; set; }
+
+    /// <summary>Why the last measurement was not taken.</summary>
+    [ObservableProperty] public partial string? PointMessage { get; set; }
+
+    [ObservableProperty] public partial string? Message { get; set; }
+
+    [ObservableProperty] public partial IReadOnlyList<RunLimitOption> Limits { get; set; } = [];
+
+    public void Refresh()
+    {
+        OnPropertyChanged(nameof(AutoStart)); // it goes off with the link
+        var report = _point.Evaluate();
+        PointSummary = report.Summary;
+        PointTone = report.Verdict switch
+        {
+            BalancePointVerdict.Good => Tone.Safe,
+            BalancePointVerdict.Marginal => Tone.Caution,
+            BalancePointVerdict.NoStart => Tone.Critical,
+            _ => Tone.Neutral,
+        };
+        var allowed = Live.Profile.Balance?.RunLimits ?? [];
+        if (!allowed.SequenceEqual(Limits.Select(l => l.Limit)))
+        {
+            Limits = [.. allowed.Select(l => new RunLimitOption(l, t => _safety.SetRunLimit(t)))];
+        }
+
+        var current = _safety.Status.RunLimit;
+        foreach (var option in Limits)
+        {
+            option.IsSelected = option.Limit == current; // also after a new link went back to the shortest
+        }
+    }
+
+    [RelayCommand]
+    private async Task ToggleSupervisedAsync()
+    {
+        Message = null;
+        if (Live.SupervisedOn)
+        {
+            _safety.SetSupervised(false);
+            Live.Refresh();
+            return;
+        }
+
+        var session = _safety.LinkSession;
+        var dialog = new ContentDialog
+        {
+            Title = "Supervised verification",
+            Content = new System.Windows.Controls.TextBlock
+            {
+                Text = $"{Live.CommandNote}\n\n" +
+                    $"Turn this on only while you stand next to the {Live.Noun} and can reach its power switch. " +
+                    "If anything goes wrong: let go, step back, let it fall, never catch it. Switch it off once it is down.\n\n" +
+                    "It goes off again when the connection ends.",
+                TextWrapping = TextWrapping.Wrap,
+                MaxWidth = (double)Application.Current.FindResource("Size.Dialog"),
+                Style = (Style)Application.Current.FindResource("Text.Body"),
+            },
+            PrimaryButtonText = "I am next to it: turn it on",
+            PrimaryButtonAppearance = ControlAppearance.Caution,
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Close,
+        };
+        var answer = await _dialogs.ShowAsync(dialog).ConfigureAwait(true);
+        if (answer == ContentDialogResult.Primary)
+        {
+            // A link that dropped while the question was open ends what was confirmed.
+            var result = _safety.SetSupervised(true, confirmed: session == _safety.LinkSession);
+            Message = result.Success ? null : result.Message;
+        }
+
+        Live.Refresh();
+    }
+
+    [RelayCommand]
+    private void RecordPoint()
+    {
+        PointMessage = _point.Record();
+        Refresh();
+    }
+
+    [RelayCommand]
+    private void ClearPoints()
+    {
+        _point.Clear();
+        PointMessage = null;
+        Refresh();
+    }
+
+    [RelayCommand]
+    private void Start()
+    {
+        _safety.RequestStart("Start button");
+        Live.Refresh();
+    }
+}

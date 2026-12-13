@@ -1,0 +1,196 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Windows.Input;
+using BalanceControl.Core.Devices;
+using BalanceControl.Core.Protocol;
+using Microsoft.Extensions.Logging;
+
+namespace BalanceControl.App.Services;
+
+public enum ThemeChoice
+{
+    System,
+    Light,
+    Dark,
+}
+
+/// <summary>The extra keys for each direction. The arrow keys always work as well.</summary>
+public sealed record KeyBindings
+{
+    public static KeyBindings Default { get; } = new();
+
+    /// <summary>Keys that cannot drive: e-stop, navigation and the arrows (always bound).</summary>
+    public static IReadOnlySet<Key> Reserved { get; } = new HashSet<Key>
+    {
+        Key.Space, Key.Escape, Key.Tab, Key.Enter, Key.Up, Key.Down, Key.Left, Key.Right,
+        Key.LeftAlt, Key.RightAlt, Key.System, Key.LWin, Key.RWin, Key.F4, Key.LeftCtrl, Key.RightCtrl,
+        Key.LeftShift, Key.RightShift, Key.Apps, Key.None,
+    };
+
+    public Key Forward { get; init; } = Key.W;
+
+    public Key Back { get; init; } = Key.S;
+
+    public Key Left { get; init; } = Key.A;
+
+    public Key Right { get; init; } = Key.D;
+
+    public bool IsValid =>
+        new[] { Forward, Back, Left, Right }.Distinct().Count() == 4 &&
+        !Reserved.Contains(Forward) && !Reserved.Contains(Back) && !Reserved.Contains(Left) && !Reserved.Contains(Right);
+}
+
+/// <summary>Where the window was when the app last closed (device-independent pixels).</summary>
+public sealed record WindowPlacement(double Left, double Top, double Width, double Height, bool Maximised);
+
+/// <summary>User settings, stored as JSON. Addresses are never stored.</summary>
+public sealed record AppSettings
+{
+    public int SchemaVersion { get; init; } = 1;
+
+    public ThemeChoice Theme { get; init; } = ThemeChoice.System;
+
+    public bool DemoMode { get; init; }
+
+    /// <summary>Off: only the verified speed (6.00) is sent. On: 5.25 up to the speed limit.</summary>
+    public bool AllowUnverifiedSpeeds { get; init; }
+
+    /// <summary>Hundredths, within the profile's caps.</summary>
+    public int SpeedLimit { get; init; } = 600;
+
+    /// <summary>Hundredths; the selected drive speed.</summary>
+    public int Speed { get; init; } = 600;
+
+    public KeyBindings Keys { get; init; } = KeyBindings.Default;
+
+    public bool Welcomed { get; init; }
+
+    public int TelemetryWindowSeconds { get; init; } = 30;
+
+    /// <summary>The "release now" tone and the runaway warning tone.</summary>
+    public bool CueSound { get; init; } = true;
+
+    /// <summary>Telemetry charts: scale each chart to its data instead of keeping the upright band in view.</summary>
+    public bool FitChartsToData { get; init; }
+
+    /// <summary>Event log: tighter rows.</summary>
+    public bool CompactEventLog { get; init; }
+
+    public WindowPlacement? Window { get; init; }
+
+    public DrivePolicy ToPolicy() => new()
+    {
+        AllowUnverifiedSpeeds = AllowUnverifiedSpeeds,
+        SpeedLimit = SpeedLimit,
+        Speed = Speed,
+    };
+
+    /// <summary>Clamps every value into its allowed range for <paramref name="caps"/>.</summary>
+    public AppSettings Normalised(DeviceCaps caps)
+    {
+        static int Snap(int value, int min, int max, int step) =>
+            Math.Clamp((int)Math.Round(value / (double)step) * step, min, max);
+
+        var limit = Snap(SpeedLimit, caps.MinSelectableSpeed, caps.MaxSpeed, caps.SpeedStep);
+        return this with
+        {
+            SpeedLimit = limit,
+            Speed = Snap(Speed, caps.MinSelectableSpeed, limit, caps.SpeedStep),
+            Keys = Keys is { IsValid: true } ? Keys : KeyBindings.Default,
+            TelemetryWindowSeconds = TelemetryWindowSeconds is 10 or 30 or 60 or 300 ? TelemetryWindowSeconds : 30,
+            Theme = Enum.IsDefined(Theme) ? Theme : ThemeChoice.System,
+        };
+    }
+}
+
+/// <summary>Loads and saves <see cref="AppSettings"/> (atomic write; defaults if unreadable).</summary>
+public sealed class SettingsStore
+{
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    private readonly ILogger<SettingsStore> _logger;
+    private readonly string _path;
+    private readonly object _gate = new();
+    private AppSettings _current;
+
+    public SettingsStore(ILogger<SettingsStore> logger, string? path = null)
+    {
+        _logger = logger;
+        _path = path ?? AppPaths.SettingsFile;
+        _current = Load();
+    }
+
+    public event EventHandler<AppSettings>? Changed;
+
+    public AppSettings Current
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _current;
+            }
+        }
+    }
+
+    /// <summary>True when the file could not be read and defaults are in use.</summary>
+    public bool LoadedDefaults { get; private set; }
+
+    public void Update(Func<AppSettings, AppSettings> change)
+    {
+        AppSettings next;
+        lock (_gate)
+        {
+            next = change(_current).Normalised(DeviceProfiles.Default.Caps);
+            if (next == _current)
+            {
+                return;
+            }
+
+            _current = next;
+            Save(next);
+        }
+
+        Changed?.Invoke(this, next);
+    }
+
+    private AppSettings Load()
+    {
+        try
+        {
+            if (!File.Exists(_path))
+            {
+                return new AppSettings();
+            }
+
+            var loaded = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(_path), Json) ?? new AppSettings();
+            return loaded.Normalised(DeviceProfiles.Default.Caps);
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException or NotSupportedException)
+        {
+            _logger.LogWarning(ex, "Settings could not be read; using defaults");
+            LoadedDefaults = true;
+            return new AppSettings();
+        }
+    }
+
+    private void Save(AppSettings settings)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            var temp = _path + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(settings, Json));
+            File.Move(temp, _path, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Settings could not be saved");
+        }
+    }
+}

@@ -1,0 +1,204 @@
+<Page
+    x:Class="BalanceControl.App.Views.Pages.SimulatorPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:BalanceControl.App.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:BalanceControl.App.ViewModels"
+    Title="Simulator"
+    d:DataContext="{d:DesignInstance vm:SimulatorViewModel}"
+    mc:Ignorable="d">
+    <StackPanel MaxWidth="{StaticResource Size.ContentMax}" Margin="{StaticResource Pad.Page}">
+        <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Page.Title}" Text="Simulator" />
+            <Border Margin="{StaticResource Gap.Left.M}" c:Semantic.Tone="Demo" Style="{StaticResource Pill}">
+                <TextBlock Style="{StaticResource Pill.Text}" Text="Demo mode only" />
+            </Border>
+        </StackPanel>
+        <TextBlock Style="{StaticResource Page.Subtitle}" Text="See inside the simulated robot, run a start-up and inject faults to check how the app reacts. No real robot is involved." />
+
+        <!--  The robot in use decides which set is shown  -->
+        <Grid Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Margin="{StaticResource Gap.Card}" VerticalAlignment="Top" Style="{StaticResource Card}" AutomationProperties.Name="Simulated unicycle">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Card.Title}" Text="Simulated unicycle" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource Column.Label}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="Posture" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource Text.Body}" Text="{Binding UniPosture}" />
+                        <TextBlock Grid.Row="1" Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="Wheels" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Text.Body}" Text="{Binding UniWheels}" />
+                        <TextBlock Grid.Row="2" Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="Firmware" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Text.Body}" Text="{Binding UniFirmware}" />
+                        <TextBlock Grid.Row="3" Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="Last frame" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Text.Mono}" Text="{Binding UniLastFrame}" />
+                        <TextBlock Grid.Row="4" Style="{StaticResource Text.Secondary}" Text="Battery" />
+                        <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Text.Body}" Text="{Binding UniBattery}" />
+                    </Grid>
+                    <TextBlock Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Text.Caption}" Text="Commands and limits follow the real firmware. The balancing is invented: it says nothing about how the real robot stands." />
+                </StackPanel>
+            </Border>
+            <StackPanel Grid.Column="1">
+                <Border Margin="{StaticResource Gap.Card}" Style="{StaticResource Card}" AutomationProperties.Name="Unicycle owner">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Card.Title}" Text="Hands on" />
+                        <WrapPanel>
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniPowerOffCommand}" Content="Switch off" IsEnabled="{Binding UniPowered}" />
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniPowerOnCommand}" Content="Switch on" IsEnabled="{Binding UniPowered, Converter={StaticResource Not}}" />
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniLayDownCommand}" Content="Lay down" />
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniHoldBalanceCommand}" Content="Hold at its balance point" />
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniHoldZerosCommand}" Content="Hold at the stored zeros" />
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniLetGoCommand}" Content="Let go" IsEnabled="{Binding UniHeld}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+                <Border Margin="{StaticResource Gap.Card}" Style="{StaticResource Card}" AutomationProperties.Name="Unicycle faults">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Card.Title}" Text="Faults" />
+                        <WrapPanel>
+                            <ToggleButton Margin="{StaticResource Gap.Wrap}" Command="{Binding UniZeroCommand}" Content="Balance zero 3.5° off" IsChecked="{Binding UniZeroOff, Mode=OneWay}" ToolTip="On while highlighted" />
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniTipOverCommand}" Content="Tip over" />
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniLowBatteryCommand}" Content="Low battery (22.8 V)" />
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniChargeCommand}" Content="Charged (24.9 V)" />
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniDropCommand}" Content="Drop the link (4 s)" />
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding FailWritesCommand}" Content="Fail the next 3 writes" />
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniPauseCommand}" Content="Stop telemetry (2 s)" />
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniGarbleCommand}" Content="Garble telemetry (2 s)" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+
+        <Grid Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border Margin="{StaticResource Gap.Card}" VerticalAlignment="Top" Style="{StaticResource Card}" AutomationProperties.Name="Simulated bike">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Card.Title}" Text="Simulated bike" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="{StaticResource Column.Label}" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="Posture" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Style="{StaticResource Text.Body}" Text="{Binding PostureText}" />
+                        <TextBlock Grid.Row="1" Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="Rear wheel" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Text.Body}" Text="{Binding RearText}" />
+                        <TextBlock Grid.Row="2" Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="Steering servo" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Text.Body}" Text="{Binding ServoText}" />
+                        <TextBlock Grid.Row="3" Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="Last frame" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Text.Mono}" Text="{Binding LastFrameText}" />
+                        <TextBlock Grid.Row="4" Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="Battery" />
+                        <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Text.Body}" Text="{Binding BatteryText}" />
+                        <TextBlock Grid.Row="5" Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="Power" />
+                        <TextBlock Grid.Row="5" Grid.Column="1" Style="{StaticResource Text.Body}" Text="{Binding PowerText}" />
+                        <TextBlock Grid.Row="6" Style="{StaticResource Text.Secondary}" Text="Faults" />
+                        <TextBlock Grid.Row="6" Grid.Column="1" Style="{StaticResource Text.Body}" Text="{Binding FaultText}" AutomationProperties.LiveSetting="Polite" />
+                    </Grid>
+                    <TextBlock Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Text.Caption}" Text="Like the real firmware, the simulated bike has no timeout: it keeps its last command." />
+                </StackPanel>
+            </Border>
+
+            <StackPanel Grid.Column="1">
+                <Border Margin="{StaticResource Gap.Card}" Style="{StaticResource Card}" AutomationProperties.Name="Start-up">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Card.Title}" Text="Start-up" />
+                        <TextBlock Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="While the start guide runs, the simulated owner:" />
+                        <StackPanel Margin="{StaticResource Gap.Below.M}" AutomationProperties.Name="Simulated owner">
+                            <RadioButton Content="Follows the guide and lets go on the cue" GroupName="Owner" IsChecked="{Binding OwnerMode, Converter={StaticResource EnumEquals}, ConverterParameter=FollowsGuide}" />
+                            <RadioButton Content="Lets go too late (shows the runaway and its fix)" GroupName="Owner" IsChecked="{Binding OwnerMode, Converter={StaticResource EnumEquals}, ConverterParameter=LetsGoLate}" />
+                            <RadioButton Content="Does nothing: I use the buttons below" GroupName="Owner" IsChecked="{Binding OwnerMode, Converter={StaticResource EnumEquals}, ConverterParameter=Off}" />
+                        </StackPanel>
+                        <WrapPanel>
+                            <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding PowerOffCommand}" Content="Switch off" IsEnabled="{Binding Powered}" />
+                            <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding PowerOnCommand}" Content="Switch on" IsEnabled="{Binding Powered, Converter={StaticResource Not}}" />
+                            <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding HoldUprightCommand}" Content="Hold upright" IsEnabled="{Binding Held, Converter={StaticResource Not}}" />
+                            <ui:Button Command="{Binding LetGoCommand}" Content="Let go" IsEnabled="{Binding Held}" />
+                        </WrapPanel>
+                        <TextBlock Margin="{StaticResource Gap.Above.S}" Style="{StaticResource Text.Caption}" Text="As on the real bike: Bluetooth answers 1 s after switch-on, telemetry starts after 3.5 s, and a bike still held then spins its wheel up within a second." />
+                    </StackPanel>
+                </Border>
+                <Border Margin="{StaticResource Gap.Card}" Style="{StaticResource Card}" AutomationProperties.Name="Connection faults">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Card.Title}" Text="Connection" />
+                        <WrapPanel>
+                            <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding DropConnectionCommand}" Content="Drop the link (4 s)" IsEnabled="{Binding InRange}" ToolTip="Greyed out while the link is down" />
+                            <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding FailWritesCommand}" Content="Fail the next 3 writes" />
+                            <ui:Button Command="{Binding ToggleRangeCommand}" Content="{Binding RangeAction}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+                <Border Margin="{StaticResource Gap.Card}" Style="{StaticResource Card}" AutomationProperties.Name="Telemetry faults">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Card.Title}" Text="Telemetry" />
+                        <WrapPanel>
+                            <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding PauseTelemetryCommand}" Content="Stop telemetry (2 s)" IsEnabled="{Binding Paused, Converter={StaticResource Not}}" ToolTip="Greyed out while it runs" />
+                            <ui:Button Command="{Binding GarbleTelemetryCommand}" Content="Garble telemetry (2 s)" IsEnabled="{Binding Garbling, Converter={StaticResource Not}}" ToolTip="Greyed out while it runs" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+                <Border Margin="{StaticResource Gap.Card}" Style="{StaticResource Card}" AutomationProperties.Name="Battery and settings faults">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Card.Title}" Text="Battery and balance settings" />
+                        <WrapPanel>
+                            <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding LowBatteryCommand}" Content="Low battery (3.55 V)" />
+                            <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding ChargeBatteryCommand}" Content="Charged (4.05 V)" />
+                            <ui:Button Command="{Binding ChangePidCommand}" Content="Change a balance value" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+                <Border Margin="{StaticResource Gap.Card}" Style="{StaticResource Card}" AutomationProperties.Name="Balance faults">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Card.Title}" Text="Balance faults" />
+                        <WrapPanel>
+                            <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding WheelRunawayCommand}" Content="Reaction wheel runs away" ToolTip="Only while balancing" />
+                            <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding RestartBoardCommand}" Content="Board restarts" />
+                        </WrapPanel>
+                        <WrapPanel Margin="{StaticResource Gap.Above.S}">
+                            <ToggleButton Margin="{StaticResource Gap.Right.S}" Command="{Binding GyroOffsetCommand}" Content="Gyro offset" IsChecked="{Binding GyroOffsetOn, Mode=OneWay}" ToolTip="On while highlighted" />
+                            <ToggleButton Command="{Binding BatterySagCommand}" Content="Battery sag" IsChecked="{Binding BatterySagOn, Mode=OneWay}" ToolTip="On while highlighted" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+                <Border Margin="{StaticResource Gap.Card}" Style="{StaticResource Card}" AutomationProperties.Name="Posture">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Card.Title}" Text="Posture" />
+                        <WrapPanel>
+                            <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding StandUpCommand}" Content="Stand up" />
+                            <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding LayOnSideCommand}" Content="Lay on its side" />
+                            <ui:Button Command="{Binding TipOverCommand}" Content="Tip over" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </StackPanel>
+</Page>

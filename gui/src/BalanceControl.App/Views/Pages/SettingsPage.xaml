@@ -1,0 +1,166 @@
+<Page
+    x:Class="BalanceControl.App.Views.Pages.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:BalanceControl.App.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:BalanceControl.App.ViewModels"
+    Title="Settings"
+    d:DataContext="{d:DesignInstance vm:SettingsViewModel}"
+    mc:Ignorable="d">
+    <StackPanel MaxWidth="{StaticResource Size.ContentMax}" Margin="{StaticResource Pad.Page}">
+        <TextBlock Style="{StaticResource Page.Title}" Text="Settings" />
+        <TextBlock Style="{StaticResource Page.Subtitle}" Text="Changes are saved as you make them." />
+
+        <TextBlock Style="{StaticResource Section.Title}" Text="General" />
+        <ui:CardControl Margin="{StaticResource Gap.Below.XS}">
+            <ui:CardControl.Icon>
+                <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Theme}" />
+            </ui:CardControl.Icon>
+            <ui:CardControl.Header>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Text.Body}" Text="Theme" />
+                    <TextBlock Style="{StaticResource Text.Caption}" Text="High contrast follows Windows automatically." />
+                </StackPanel>
+            </ui:CardControl.Header>
+            <StackPanel Orientation="Horizontal" AutomationProperties.Name="Theme">
+                <RadioButton Margin="{StaticResource Gap.Right.M}" Content="System" GroupName="Theme" IsChecked="{Binding Theme, Converter={StaticResource EnumEquals}, ConverterParameter=System}" />
+                <RadioButton Margin="{StaticResource Gap.Right.M}" Content="Light" GroupName="Theme" IsChecked="{Binding Theme, Converter={StaticResource EnumEquals}, ConverterParameter=Light}" />
+                <RadioButton Content="Dark" GroupName="Theme" IsChecked="{Binding Theme, Converter={StaticResource EnumEquals}, ConverterParameter=Dark}" />
+            </StackPanel>
+        </ui:CardControl>
+
+        <ui:CardControl Margin="{StaticResource Gap.Below.XS}">
+            <ui:CardControl.Icon>
+                <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Volume}" />
+            </ui:CardControl.Icon>
+            <ui:CardControl.Header>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Text.Body}" Text="Start cue and warning sounds" />
+                    <TextBlock Style="{StaticResource Text.Caption}" Text="A rising tone at the moment to let go, and a falling tone if the reaction wheel runs away. The screen always shows both." />
+                </StackPanel>
+            </ui:CardControl.Header>
+            <StackPanel Orientation="Horizontal">
+                <ui:Button Margin="{StaticResource Gap.Right.M}" Command="{Binding TestSoundCommand}" Content="Play" IsEnabled="{Binding CueSoundOn}" AutomationProperties.Name="Play the start cue sound" />
+                <ui:ToggleSwitch IsChecked="{Binding CueSoundOn}" AutomationProperties.Name="Start cue and warning sounds" />
+            </StackPanel>
+        </ui:CardControl>
+        <ui:CardControl Margin="{StaticResource Gap.CardRow}">
+            <ui:CardControl.Icon>
+                <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Simulator}" />
+            </ui:CardControl.Icon>
+            <ui:CardControl.Header>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Text.Body}" Text="Demo mode" />
+                    <TextBlock Style="{StaticResource Text.Caption}" Text="Simulated robots instead of Bluetooth: nothing is sent to a real device. Switching disconnects first." />
+                </StackPanel>
+            </ui:CardControl.Header>
+            <ui:ToggleSwitch IsChecked="{Binding DemoMode}" AutomationProperties.Name="Demo mode" />
+        </ui:CardControl>
+
+        <TextBlock Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Section.Title}" Text="Driving" />
+        <ui:CardControl Margin="{StaticResource Gap.Below.XS}">
+            <ui:CardControl.Icon>
+                <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Speed}" />
+            </ui:CardControl.Icon>
+            <ui:CardControl.Header>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Text.Body}" Text="Allow untested speeds" />
+                    <TextBlock Style="{StaticResource Text.Caption}" Text="Off: only 6.00, the speed tested on the bike, is sent. Turn on only with the owner's approval." />
+                </StackPanel>
+            </ui:CardControl.Header>
+            <ui:ToggleSwitch IsChecked="{Binding AllowUnverifiedSpeeds}" AutomationProperties.Name="Allow untested speeds" />
+        </ui:CardControl>
+        <ui:CardControl Margin="{StaticResource Gap.Below.XS}" IsEnabled="{Binding AllowUnverifiedSpeeds}">
+            <ui:CardControl.Header>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Text.Body}" Text="Speed limit" />
+                    <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding CapsText}" />
+                </StackPanel>
+            </ui:CardControl.Header>
+            <StackPanel Orientation="Horizontal">
+                <Slider Width="{StaticResource Size.Slider}" VerticalAlignment="Center" Style="{StaticResource Slider.Dimmed}" AutomationProperties.Name="Speed limit" IsSnapToTickEnabled="True" LargeChange="{Binding SpeedStep}"
+                        Maximum="{Binding SpeedLimitMaximum}" Minimum="{Binding SpeedLimitMinimum}" SmallChange="{Binding SpeedStep}" TickFrequency="{Binding SpeedStep}" TickPlacement="BottomRight" Value="{Binding SpeedLimit}" />
+                <TextBlock Margin="{StaticResource Gap.Left.M}" VerticalAlignment="Center" Style="{StaticResource Text.MetricSmall}" Text="{Binding SpeedLimit, StringFormat='0.00'}" />
+            </StackPanel>
+        </ui:CardControl>
+
+        <!-- Keys -->
+        <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Keys">
+            <StackPanel>
+                <Grid Margin="{StaticResource Gap.Below.M}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Text.Body}" Text="Keys" />
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="The arrow keys always work. Pick a second key for each direction. Space and Esc always stop." />
+                    </StackPanel>
+                    <ui:Button HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding ResetKeysCommand}" Content="Reset to W A S D" />
+                </Grid>
+                <ItemsControl ItemsSource="{Binding Keys}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="{StaticResource Gap.Below.S}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="{StaticResource Column.Label}" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Style="{StaticResource Text.Body}" Text="{Binding Action}" />
+                                <Border Grid.Column="1" Margin="{StaticResource Gap.Right.M}" Style="{StaticResource KeyCap}">
+                                    <TextBlock Style="{StaticResource KeyCap.Text}" Text="{Binding FixedKey}" />
+                                </Border>
+                                <Button Grid.Column="2" c:Semantic.IsActive="{Binding IsCapturing}" Command="{Binding DataContext.StartCaptureCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}"
+                                        Style="{StaticResource KeyCapButton}" AutomationProperties.HelpText="Press, then press the new key" AutomationProperties.Name="{Binding Action, StringFormat='Change key for {0}'}" ToolTip="Click, then press the new key">
+                                    <TextBlock Style="{StaticResource KeyCap.Text}" Text="{Binding KeyText}" />
+                                </Button>
+                                <TextBlock Grid.Column="3" Margin="{StaticResource Gap.Left.M}" VerticalAlignment="Center" Style="{StaticResource Text.Caption}" Text="Click to change" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding KeyMessage}" Visibility="{Binding KeyMessage, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+        </Border>
+
+        <TextBlock Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Section.Title}" Text="About" />
+        <Border Style="{StaticResource Card}" AutomationProperties.Name="About">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Image Width="{StaticResource Icon.Hero}" Height="{StaticResource Icon.Hero}" Margin="{StaticResource Gap.Right.L}" Source="pack://application:,,,/BalanceControl;component/Assets/AppIcon-64.png" AutomationProperties.Name="Balance Control" />
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Style="{StaticResource Text.BodyStrong}" Text="Balance Control" />
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Version, StringFormat='Version {0}'}" />
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Copyright}" />
+                    </StackPanel>
+                </Grid>
+                <Border Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Divider}" />
+                <Grid Margin="{StaticResource Gap.Below.S}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Text.Body}" Text="Logs" />
+                        <TextBlock Style="{StaticResource Text.Mono}" Text="{Binding LogFolder}" />
+                    </StackPanel>
+                    <ui:Button HorizontalAlignment="Right" VerticalAlignment="Center" Command="{Binding OpenLogFolderCommand}" Content="Open folder" />
+                </Grid>
+                <Grid Margin="{StaticResource Gap.Below.S}">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Text.Body}" Text="Settings file" />
+                        <TextBlock Style="{StaticResource Text.Mono}" Text="{Binding SettingsFile}" />
+                    </StackPanel>
+                </Grid>
+                <Grid>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Text.Body}" Text="Third-party licences" />
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="WPF UI, CommunityToolkit.Mvvm, ScottPlot, SkiaSharp, .NET (MIT)." />
+                    </StackPanel>
+                    <ui:Button HorizontalAlignment="Right" VerticalAlignment="Center" Command="{Binding OpenNoticesCommand}" Content="View" />
+                </Grid>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</Page>

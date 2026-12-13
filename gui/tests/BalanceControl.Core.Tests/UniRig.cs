@@ -1,0 +1,285 @@
+using System.Globalization;
+using System.Text;
+using BalanceControl.Core.Devices.Unicycle;
+using BalanceControl.Core.Journal;
+using BalanceControl.Core.Link;
+using BalanceControl.Core.Protocol;
+using BalanceControl.Core.Safety;
+using BalanceControl.Core.Telemetry;
+using Microsoft.Extensions.Time.Testing;
+
+namespace BalanceControl.Core.Tests;
+
+/// <summary>
+/// The real controller against a scripted unicycle: the test sets the readings, a status line goes
+/// out every 200 ms in pieces of 20 bytes, and every frame is checked as it arrives.
+/// </summary>
+internal sealed class UniRig : IDisposable
+{
+    public const string Stop = "stop";
+    public const string Neutral = "neutral";
+    public const string Start = "start";
+
+    private readonly ITimer _timer;
+    private FakeLink? _hooked;
+
+    public UniRig(int devices = 1)
+    {
+        Time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 13, 1, 0, 0, TimeSpan.Zero));
+        Devices = [.. Enumerable.Range(0, devices).Select(i => new DiscoveredBike($"JDY-31-T{i}", 0x0B0000000000UL + (ulong)i, -60, true, UnicycleProfile.Instance))];
+        Transport = new FakeTransport(Devices);
+        Telemetry = new TelemetryMonitor(Time);
+        Journal = new EventJournal(Time);
+        Connection = new ConnectionManager(new Provider(Transport), Telemetry, Journal, Time);
+        Point = new BalancePointCheck(Telemetry, Journal);
+        Safety = new SafetyController(Connection, Telemetry, Journal, new RecordingKeepAwake(), Time, balancePoint: Point);
+        Health = new BalanceHealthMonitor(Telemetry, Time, Journal);
+        Coach = new StartupCoach(Telemetry, Connection, Time, Journal);
+        Safety.RunStarted += (_, _) => Coach.NoteStarted();
+        Safety.RunEnded += (_, e) => Coach.NoteStopped(e.Ran, e.Fault);
+        _timer = Time.CreateTimer(_ => SendLine(), null, TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(200));
+    }
+
+    public FakeTimeProvider Time { get; }
+
+    public DiscoveredBike[] Devices { get; }
+
+    public FakeTransport Transport { get; }
+
+    public TelemetryMonitor Telemetry { get; }
+
+    public EventJournal Journal { get; }
+
+    public ConnectionManager Connection { get; }
+
+    public BalancePointCheck Point { get; }
+
+    public SafetyController Safety { get; }
+
+    public BalanceHealthMonitor Health { get; }
+
+    public StartupCoach Coach { get; }
+
+    // What the robot reports.
+    public double Roll { get; set; } = 1.7;
+
+    public double Pitch { get; set; } = -95.0;
+
+    public double Volts { get; set; } = 24.9;
+
+    public int WheelA { get; set; }
+
+    public int WheelB { get; set; }
+
+    public int Drive { get; set; }
+
+    /// <summary>The page it shows.</summary>
+    public int[] Gains
+    {
+        get => Pages[Page];
+        set => Pages[Page] = value;
+    }
+
+    public int[][] Pages { get; } = [[700, 3, 33, 5, 25], [40, 8, 3, 1550, 3], [50, 390, 100, 25, 30], [300, 100, 0, 0, 0]];
+
+    public int Page { get; set; }
+
+    /// <summary>Settings frames and page keys arrive but change nothing.</summary>
+    public bool Deaf { get; set; }
+
+    /// <summary>The frames of the settings step, apart from <see cref="Frames"/>.</summary>
+    public List<(DateTimeOffset Time, string Name)> Setup { get; } = [];
+
+    public bool Silent { get; set; }
+
+    /// <summary>Null acknowledges every write.</summary>
+    public Func<DriveFrame, Task>? OnWrite { get; set; }
+
+    /// <summary>Every frame written, by its name in the codec, with the time.</summary>
+    public List<(DateTimeOffset Time, string Name)> Frames { get; } = [];
+
+    public IEnumerable<string> Names => Frames.Select(f => f.Name);
+
+    public FakeLink Link => Transport.Last;
+
+    public void Advance(int milliseconds)
+    {
+        for (var elapsed = 0; elapsed < milliseconds; elapsed += 5)
+        {
+            Time.Advance(TimeSpan.FromMilliseconds(Math.Min(5, milliseconds - elapsed)));
+        }
+    }
+
+    public void Hold(DriveIntent intent, int milliseconds)
+    {
+        for (var elapsed = 0; elapsed < milliseconds; elapsed += 25)
+        {
+            Safety.ReportInput(intent);
+            Advance(25);
+        }
+    }
+
+    public void Idle(int milliseconds) => Hold(DriveIntent.None, milliseconds);
+
+    public void Connect(int device = 0, bool settings = true)
+    {
+        Assert.True(Connection.ConnectAsync(Devices[device]).GetAwaiter().GetResult());
+        Hook();
+        Advance(1000);
+        if (settings)
+        {
+            WaitForSettings();
+        }
+    }
+
+    /// <summary>Lying still, the app puts in the approved settings by itself.</summary>
+    public void WaitForSettings()
+    {
+        for (var i = 0; i < 200 && Pitch < -45 && Safety.Status.Gains is GainsState.Waiting or GainsState.Working; i++)
+        {
+            Advance(50);
+        }
+
+        Advance(3500); // and its angles stand still long enough to arm
+    }
+
+    /// <summary>The link made by a reconnect needs the recorder as well.</summary>
+    public void Hook()
+    {
+        if (ReferenceEquals(_hooked, Link))
+        {
+            return;
+        }
+
+        _hooked = Link;
+        Link.OnWrite = frame =>
+        {
+            Assert.Null(UnicycleFrameCodec.ForbiddenReason(frame.Bytes.Span));
+            var name = UnicycleFrameCodec.Find(frame.Command).Name;
+            (frame.Command.IsSetup ? Setup : Frames).Add((Time.GetUtcNow(), name));
+            if (frame.Command.IsSetup && !Deaf)
+            {
+                var gains = UnicycleProfile.CalmGains.FirstOrDefault(g => g.Command == frame.Command);
+                if (gains is null)
+                {
+                    Page = (Page + 1) % Pages.Length;
+                }
+                else
+                {
+                    Gains = [.. gains.Good.Items.Select(i => int.Parse(i.Value, CultureInfo.InvariantCulture))];
+                }
+            }
+
+            return OnWrite?.Invoke(frame) ?? Task.CompletedTask;
+        };
+    }
+
+    public bool Disconnect() => Safety.DisconnectAsync().GetAwaiter().GetResult();
+
+    /// <summary>The link is gone for <paramref name="seconds"/>, then comes back: switched off and on.</summary>
+    public void PowerCycle(int seconds = 7)
+    {
+        Transport.Reachable = false;
+        Link.Drop();
+        Advance(seconds * 1000);
+        var volts = Volts;
+        Volts = 0; // what it reports until its first average
+        (Pages[0], Pages[1], Pages[2], Page) = ([700, 3, 33, 5, 25], [40, 8, 3, 1550, 3], [50, 390, 100, 25, 30], 0);
+        Transport.Reachable = true;
+        for (var i = 0; i < 2000 && !Connection.IsConnected; i++)
+        {
+            Advance(5);
+        }
+
+        if (!Connection.IsConnected)
+        {
+            Assert.True(Connection.ConnectAsync(Devices[0]).GetAwaiter().GetResult());
+        }
+
+        Hook();
+        Advance(600);
+        Volts = volts;
+        Advance(400);
+    }
+
+    public void Upright(double roll = 3.0, double pitch = 1.0)
+    {
+        Roll = roll;
+        Pitch = pitch;
+    }
+
+    public void MeasureBalancePoint(double roll = 3.0, double pitch = 1.0)
+    {
+        var (r, p) = (Roll, Pitch);
+        Upright(roll, pitch);
+        for (var i = 0; i < BalancePointCheck.Needed; i++)
+        {
+            Advance(10500);
+            Assert.Null(Point.Record());
+        }
+
+        (Roll, Pitch) = (r, p);
+        Advance(1000);
+    }
+
+    /// <summary>Connected, measured, supervised, armed, held at the zeros: Start would be sent.</summary>
+    public void ReadyToStart()
+    {
+        Connect();
+        MeasureBalancePoint();
+        Assert.True(Safety.SetSupervised(true, confirmed: true).Success);
+        Upright();
+        Advance(400);
+        var armed = Safety.Arm(DriveMode.Supervised, confirmed: true);
+        Assert.True(armed.Success, armed.Message);
+        Idle(1800);
+        Assert.Null(Safety.Status.StartGate);
+    }
+
+    public void StartRun()
+    {
+        ReadyToStart();
+        Safety.RequestStart("test");
+        Idle(25);
+        Assert.Equal(Start, Assert.Single(Names));
+        Assert.True(Safety.Status.IsRunning);
+    }
+
+    public void AssertGaps()
+    {
+        for (var i = 1; i < Frames.Count; i++)
+        {
+            var gap = Frames[i].Time - Frames[i - 1].Time;
+            Assert.True(gap >= TimeSpan.FromMilliseconds(200), $"frames {i - 1} and {i}: {gap.TotalMilliseconds} ms apart");
+        }
+    }
+
+    public string Line() => string.Create(CultureInfo.InvariantCulture,
+        $"  A:{Roll:0.0}B:{Pitch:0.0}C:{Volts:0.00}VD:{WheelA}E:{WheelB}F:{Drive}G{Gains[0]}H{Gains[1]}I{Gains[2]}J{Gains[3]}K{Gains[4]}; ");
+
+    private void SendLine()
+    {
+        if (Silent || Transport.Links.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var piece in Encoding.ASCII.GetBytes(Line()).Chunk(20))
+        {
+            Link.Feed(piece);
+        }
+    }
+
+    public void Dispose()
+    {
+        _timer.Dispose();
+        Safety.Dispose();
+        Coach.Dispose();
+        Health.Dispose();
+    }
+
+    private sealed class Provider(IBikeTransport transport) : ITransportProvider
+    {
+        public IReadOnlyList<IBikeTransport> Current { get; } = [transport];
+    }
+}

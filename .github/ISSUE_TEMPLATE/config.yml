@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Safety or security problem
+    url: https://github.com/SimSI2027/STM32-Balance-Control/security/advisories/new
+    about: Report it privately. If a robot misbehaves, switch it off first.

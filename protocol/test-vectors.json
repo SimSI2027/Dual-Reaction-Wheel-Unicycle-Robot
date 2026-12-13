@@ -1,0 +1,840 @@
+{
+  "schema": 1,
+  "about": "Shared test vectors for the Python toolkit (tests/) and the Balance Control app (gui/tests). Sources: docs/protocol.md, docs/safety.md, protocol/candidates.yaml. Change a value here only together with the code and the rules it mirrors.",
+  "limits": {
+    "max_speed": 7.0,
+    "max_steering": 3.0,
+    "verified_speed": 6.0,
+    "min_selectable_speed": 5.25,
+    "speed_step": 0.25,
+    "steering_amount": 3.0,
+    "min_battery": 3.7,
+    "telemetry_max_age_s": 0.3,
+    "min_frame_gap_s": 0.05,
+    "resend_interval_s": 0.2,
+    "input_timeout_s": 0.3,
+    "stop_tries": 3,
+    "upright_band": [
+      78.0,
+      98.0
+    ],
+    "held_range": [
+      50.0,
+      130.0
+    ],
+    "side_wheel_limit": 10,
+    "side_roll_drift": 20.0
+  },
+  "gatt": {
+    "service": "0000fff0-0000-1000-8000-00805f9b34fb",
+    "telemetry": "0000fff1-0000-1000-8000-00805f9b34fb",
+    "command": "0000fff2-0000-1000-8000-00805f9b34fb",
+    "name_prefix": "@"
+  },
+  "frames": {
+    "verified": [
+      {
+        "action": "stop",
+        "speed": 0.0,
+        "steering": 0.0,
+        "keys": [],
+        "drive": 0,
+        "turn": 0,
+        "text": "f:0.00s:0.00",
+        "hex": "66 3A 30 2E 30 30 73 3A 30 2E 30 30"
+      },
+      {
+        "action": "steer_left",
+        "speed": 0.0,
+        "steering": 3.0,
+        "keys": [
+          "left"
+        ],
+        "drive": 0,
+        "turn": 1,
+        "text": "f:0.00s:3.00",
+        "hex": "66 3A 30 2E 30 30 73 3A 33 2E 30 30"
+      },
+      {
+        "action": "steer_right",
+        "speed": 0.0,
+        "steering": -3.0,
+        "keys": [
+          "right"
+        ],
+        "drive": 0,
+        "turn": -1,
+        "text": "f:0.00s:-3.00",
+        "hex": "66 3A 30 2E 30 30 73 3A 2D 33 2E 30 30"
+      },
+      {
+        "action": "forward_slow",
+        "speed": 6.0,
+        "steering": 0.0,
+        "keys": [
+          "up"
+        ],
+        "drive": 1,
+        "turn": 0,
+        "text": "f:6.00s:0.00",
+        "hex": "66 3A 36 2E 30 30 73 3A 30 2E 30 30"
+      },
+      {
+        "action": "back_slow",
+        "speed": -6.0,
+        "steering": 0.0,
+        "keys": [
+          "down"
+        ],
+        "drive": -1,
+        "turn": 0,
+        "text": "f:-6.00s:0.00",
+        "hex": "66 3A 2D 36 2E 30 30 73 3A 30 2E 30 30"
+      },
+      {
+        "action": "forward_left",
+        "speed": 6.0,
+        "steering": 3.0,
+        "keys": [
+          "up",
+          "left"
+        ],
+        "drive": 1,
+        "turn": 1,
+        "text": "f:6.00s:3.00",
+        "hex": "66 3A 36 2E 30 30 73 3A 33 2E 30 30"
+      },
+      {
+        "action": "forward_right",
+        "speed": 6.0,
+        "steering": -3.0,
+        "keys": [
+          "up",
+          "right"
+        ],
+        "drive": 1,
+        "turn": -1,
+        "text": "f:6.00s:-3.00",
+        "hex": "66 3A 36 2E 30 30 73 3A 2D 33 2E 30 30"
+      },
+      {
+        "action": "back_left",
+        "speed": -6.0,
+        "steering": 3.0,
+        "keys": [
+          "down",
+          "left"
+        ],
+        "drive": -1,
+        "turn": 1,
+        "text": "f:-6.00s:3.00",
+        "hex": "66 3A 2D 36 2E 30 30 73 3A 33 2E 30 30"
+      },
+      {
+        "action": "back_right",
+        "speed": -6.0,
+        "steering": -3.0,
+        "keys": [
+          "down",
+          "right"
+        ],
+        "drive": -1,
+        "turn": -1,
+        "text": "f:-6.00s:-3.00",
+        "hex": "66 3A 2D 36 2E 30 30 73 3A 2D 33 2E 30 30"
+      }
+    ],
+    "valid": [
+      {
+        "text": "f:0.00s:0.00",
+        "hex": "66 3A 30 2E 30 30 73 3A 30 2E 30 30"
+      },
+      {
+        "text": "f:3.00s:0.00",
+        "hex": "66 3A 33 2E 30 30 73 3A 30 2E 30 30"
+      },
+      {
+        "text": "f:-3.00s:0.00",
+        "hex": "66 3A 2D 33 2E 30 30 73 3A 30 2E 30 30"
+      },
+      {
+        "text": "f:0.00s:3.00",
+        "hex": "66 3A 30 2E 30 30 73 3A 33 2E 30 30"
+      },
+      {
+        "text": "f:7.00s:-3.00",
+        "hex": "66 3A 37 2E 30 30 73 3A 2D 33 2E 30 30"
+      },
+      {
+        "text": "f:-7.00s:3.00",
+        "hex": "66 3A 2D 37 2E 30 30 73 3A 33 2E 30 30"
+      },
+      {
+        "text": "f:5.25s:0.00",
+        "hex": "66 3A 35 2E 32 35 73 3A 30 2E 30 30"
+      },
+      {
+        "text": "f:6.75s:-3.00",
+        "hex": "66 3A 36 2E 37 35 73 3A 2D 33 2E 30 30"
+      },
+      {
+        "text": "f:-0.00s:0.00",
+        "hex": "66 3A 2D 30 2E 30 30 73 3A 30 2E 30 30"
+      }
+    ],
+    "forbidden": [
+      {
+        "text": "f:7.01s:0.00",
+        "hex": "66 3A 37 2E 30 31 73 3A 30 2E 30 30",
+        "why": "above the speed cap"
+      },
+      {
+        "text": "f:0.00s:-3.01",
+        "hex": "66 3A 30 2E 30 30 73 3A 2D 33 2E 30 31",
+        "why": "above the steering cap"
+      },
+      {
+        "text": "f:9.99s:0.00",
+        "hex": "66 3A 39 2E 39 39 73 3A 30 2E 30 30",
+        "why": "far above the speed cap"
+      },
+      {
+        "text": "f:0.00s:0.00\r\n",
+        "hex": "66 3A 30 2E 30 30 73 3A 30 2E 30 30 0D 0A",
+        "why": "anything around the exact shape"
+      },
+      {
+        "text": "f:6.00s:0.00 ",
+        "hex": "66 3A 36 2E 30 30 73 3A 30 2E 30 30 20",
+        "why": "trailing space"
+      },
+      {
+        "text": "xf:0.00s:0.00",
+        "hex": "78 66 3A 30 2E 30 30 73 3A 30 2E 30 30",
+        "why": "prefix"
+      },
+      {
+        "text": "f:0.00:0.00",
+        "hex": "66 3A 30 2E 30 30 3A 30 2E 30 30",
+        "why": "no tag"
+      },
+      {
+        "text": "f:00.0s:0.00",
+        "hex": "66 3A 30 30 2E 30 73 3A 30 2E 30 30",
+        "why": "wrong number shape"
+      },
+      {
+        "text": "f:6.0s:0.00",
+        "hex": "66 3A 36 2E 30 73 3A 30 2E 30 30",
+        "why": "one decimal"
+      },
+      {
+        "text": "f:-6.00s:-3.000",
+        "hex": "66 3A 2D 36 2E 30 30 73 3A 2D 33 2E 30 30 30",
+        "why": "three decimals"
+      },
+      {
+        "text": "f:0.00S:0.00",
+        "hex": "66 3A 30 2E 30 30 53 3A 30 2E 30 30",
+        "why": "upper-case tag"
+      },
+      {
+        "text": "F:6.00s:0.00",
+        "hex": "46 3A 36 2E 30 30 73 3A 30 2E 30 30",
+        "why": "upper-case f"
+      },
+      {
+        "text": "B_KP_x:375.0",
+        "hex": "42 5F 4B 50 5F 78 3A 33 37 35 2E 30",
+        "why": "firmware tuning tag: balance P"
+      },
+      {
+        "text": "B_KD_x:-2.20",
+        "hex": "42 5F 4B 44 5F 78 3A 2D 32 2E 32 30",
+        "why": "firmware tuning tag: balance D"
+      },
+      {
+        "text": "S_KI_x:0.05",
+        "hex": "53 5F 4B 49 5F 78 3A 30 2E 30 35",
+        "why": "firmware tuning tag: speed I"
+      },
+      {
+        "text": "s:1.00",
+        "hex": "73 3A 31 2E 30 30",
+        "why": "steering without drive"
+      },
+      {
+        "text": "a:-1",
+        "hex": "61 3A 2D 31",
+        "why": "colon frame"
+      },
+      {
+        "hex": "AA AF 01 01 01 01 01 31 32 33 34 35 0A 0D",
+        "why": "BLUEV6 parameter update"
+      },
+      {
+        "hex": "79 62 01 0A 0D",
+        "why": "BLUEV6 KEY1"
+      },
+      {
+        "hex": "70 2B",
+        "why": "remrc p+"
+      },
+      {
+        "hex": "63 2D",
+        "why": "remrc c- (save calibration to EEPROM)"
+      },
+      {
+        "hex": "61 31 32 30 0A",
+        "why": "Balance-Tech a120 (set K1)"
+      },
+      {
+        "hex": "63 0A",
+        "why": "Balance-Tech c (calibrate)"
+      },
+      {
+        "hex": "62 70 78 33 37 35 2E 30",
+        "why": "bpx375.0, the bike's own tag"
+      },
+      {
+        "hex": "41 54 2B 4E 41 4D 45",
+        "why": "AT+NAME"
+      },
+      {
+        "hex": "7B 23 31 7D",
+        "why": "brace parameter frame"
+      },
+      {
+        "hex": "4B 50 3D 31",
+        "why": "KP=1"
+      }
+    ]
+  },
+  "intents": [
+    {
+      "keys": [
+        "up",
+        "down"
+      ],
+      "drive": 0,
+      "turn": 0,
+      "action": "stop"
+    },
+    {
+      "keys": [
+        "left",
+        "right"
+      ],
+      "drive": 0,
+      "turn": 0,
+      "action": "stop"
+    },
+    {
+      "keys": [
+        "up",
+        "down",
+        "left"
+      ],
+      "drive": 0,
+      "turn": 1,
+      "action": "steer_left"
+    },
+    {
+      "keys": [
+        "up",
+        "space"
+      ],
+      "drive": null,
+      "turn": null,
+      "action": "stop",
+      "note": "Space is an e-stop"
+    }
+  ],
+  "app_policy": {
+    "about": "Balance Control only. Speeds the app may send; steering is 0 or the steering amount.",
+    "verified_only_speeds": [
+      6.0
+    ],
+    "unverified_speeds_up_to_cap": [
+      5.25,
+      5.5,
+      5.75,
+      6.0,
+      6.25,
+      6.5,
+      6.75,
+      7.0
+    ],
+    "rejected_commands": [
+      {
+        "speed": 7.25,
+        "steering": 0.0
+      },
+      {
+        "speed": 0.0,
+        "steering": 3.25
+      },
+      {
+        "speed": -7.01,
+        "steering": 0.0
+      },
+      {
+        "speed": 9.99,
+        "steering": 2.0
+      }
+    ]
+  },
+  "telemetry": {
+    "fast": [
+      {
+        "hex": "64 78 00 30 38 38 39 38 2D 30 36 32 34 2D 31 37 33",
+        "roll": 88.98,
+        "gyro": -624,
+        "wheel": -173,
+        "note": "held upright (docs/protocol.md example)"
+      },
+      {
+        "hex": "64 78 00 2D 31 37 36 37 30 30 30 31 30 30 30 30 30",
+        "roll": -17.67,
+        "gyro": 10,
+        "wheel": 0,
+        "note": "lying on its side"
+      },
+      {
+        "hex": "64 78 00 30 30 30 30 30 30 30 30 30 30 30 30 30 30",
+        "roll": 0.0,
+        "gyro": 0,
+        "wheel": 0,
+        "note": "all zero"
+      },
+      {
+        "hex": "64 78 00 31 32 39 38 30 30 38 36 33 39 30 31 38 35",
+        "roll": 129.8,
+        "gyro": 8639,
+        "wheel": 185,
+        "note": "edge of the held range, wheel at its limit"
+      },
+      {
+        "hex": "64 78 00 2D 30 30 30 35 2D 32 36 38 37 2D 30 30 35",
+        "roll": -0.05,
+        "gyro": -2687,
+        "wheel": -5,
+        "note": "negative values, zero padded"
+      }
+    ],
+    "slow": [
+      {
+        "hex": "62 70 78 33 37 35 2E 30",
+        "text": "bpx375.0",
+        "tag": "bpx",
+        "raw": "375.0",
+        "value": 375.0
+      },
+      {
+        "hex": "62 69 78 30 2E 30 30 30",
+        "text": "bix0.000",
+        "tag": "bix",
+        "raw": "0.000",
+        "value": 0.0
+      },
+      {
+        "hex": "62 64 78 2D 32 2E 32 30",
+        "text": "bdx-2.20",
+        "tag": "bdx",
+        "raw": "-2.20",
+        "value": -2.2
+      },
+      {
+        "hex": "73 70 78 36 35 2E 30 30",
+        "text": "spx65.00",
+        "tag": "spx",
+        "raw": "65.00",
+        "value": 65.0
+      },
+      {
+        "hex": "73 69 78 30 2E 30 35 30",
+        "text": "six0.050",
+        "tag": "six",
+        "raw": "0.050",
+        "value": 0.05
+      },
+      {
+        "hex": "73 64 78 30 2E 30 30 30",
+        "text": "sdx0.000",
+        "tag": "sdx",
+        "raw": "0.000",
+        "value": 0.0
+      },
+      {
+        "hex": "62 61 74 33 2E 37 39 30",
+        "text": "bat3.790",
+        "tag": "bat",
+        "raw": "3.790",
+        "value": 3.79
+      },
+      {
+        "hex": "62 61 74 2D 2D 2D 2D 2D",
+        "text": "bat-----",
+        "tag": "bat",
+        "raw": "-----",
+        "value": null
+      },
+      {
+        "hex": "62 61 74 33 2E 37 2E 31",
+        "text": "bat3.7.1",
+        "tag": "bat",
+        "raw": "3.7.1",
+        "value": null
+      }
+    ],
+    "malformed": [
+      {
+        "hex": "64 78 00 30 38 38 39 2D 30 36 32 34 2D 31 37 33",
+        "why": "16 bytes"
+      },
+      {
+        "hex": "64 78 00 30 38 61 39 38 2D 30 36 32 34 2D 31 37 33",
+        "why": "letter in roll"
+      },
+      {
+        "hex": "64 78 00 30 2D 38 39 38 2D 30 36 32 34 2D 31 37 33",
+        "why": "minus inside a number"
+      },
+      {
+        "hex": "64 79 00 30 38 38 39 38 2D 30 36 32 34 2D 31 37 33",
+        "why": "wrong header"
+      },
+      {
+        "hex": "64 78 01 30 38 38 39 38 2D 30 36 32 34 2D 31 37 33",
+        "why": "wrong header byte"
+      },
+      {
+        "hex": "62 70 71 33 37 35 2E 30",
+        "why": "unknown tag"
+      },
+      {
+        "hex": "62 70 78 33 37 35 2E 30 30",
+        "why": "9 bytes"
+      },
+      {
+        "hex": "62 61 74 33 2E 37 39",
+        "why": "7 bytes"
+      },
+      {
+        "hex": "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+        "why": "FFF1 read value (20 zero bytes)"
+      },
+      {
+        "hex": "42 5F 4B 50 5F 78 3A 33 37 35 2E 30",
+        "why": "a tuning frame is not telemetry"
+      }
+    ],
+    "recorded_pid": {
+      "bpx": "375.0",
+      "bix": "0.000",
+      "bdx": "-2.20",
+      "spx": "65.00",
+      "six": "0.050",
+      "sdx": "0.000"
+    }
+  },
+  "unicycle": {
+    "note": "Flywheel unicycle (docs/devices/unicycle). \"always\" may be sent at any time; \"supervised\" only in supervised verification. \"setup\" only by the app's step after switching on: lying down, read back, RAM only.",
+    "gatt": {
+      "service": "0000ffe0-0000-1000-8000-00805f9b34fb",
+      "data": "0000ffe1-0000-1000-8000-00805f9b34fb",
+      "never_write": "0000ffe2-0000-1000-8000-00805f9b34fb",
+      "name_prefix": "JDY-31"
+    },
+    "limits": {
+      "zero_roll": 3.0,
+      "zero_pitch": 1.0,
+      "start_tolerance": 1.0,
+      "start_hold_s": 1.5,
+      "start_step": 0.6,
+      "auto_start_tolerance": 2.0,
+      "auto_start_hold_s": 1.0,
+      "stop_lean": 8.0,
+      "cutoff_lean": 15.0,
+      "stop_wheel": 60,
+      "turn_stop_wheel": 100,
+      "turn_release_wheel": 30,
+      "turn_max_hold_s": 0.6,
+      "restart_wheel": 100,
+      "still_wheel": 2,
+      "arm_battery": 24.0,
+      "run_battery": 23.0,
+      "cutoff_battery": 22.2,
+      "telemetry_max_age_s": 0.6,
+      "min_frame_gap_s": 0.2,
+      "run_limits_s": [
+        3,
+        10,
+        30
+      ],
+      "settle_before_move_s": 1.5
+    },
+    "frames": {
+      "always": [
+        {
+          "name": "stop",
+          "hex": "79 62 02 0A 0D"
+        },
+        {
+          "name": "neutral",
+          "hex": "79 64 FF FF 0A 0D"
+        }
+      ],
+      "supervised": [
+        {
+          "name": "start",
+          "hex": "79 62 01 0A 0D"
+        },
+        {
+          "name": "forward",
+          "hex": "79 64 FF 0F 0A 0D",
+          "angle": 270,
+          "drive": 1,
+          "turn": 0
+        },
+        {
+          "name": "back",
+          "hex": "79 64 5A 00 0A 0D",
+          "angle": 90,
+          "drive": -1,
+          "turn": 0
+        },
+        {
+          "name": "spin_left",
+          "hex": "79 64 B4 00 0A 0D",
+          "angle": 180,
+          "drive": 0,
+          "turn": 1
+        },
+        {
+          "name": "spin_right",
+          "hex": "79 64 01 00 0A 0D",
+          "angle": 1,
+          "drive": 0,
+          "turn": -1
+        },
+        {
+          "name": "forward_left",
+          "hex": "79 64 DF 00 0A 0D",
+          "angle": 223,
+          "drive": 1,
+          "turn": 1
+        },
+        {
+          "name": "forward_right",
+          "hex": "79 64 FF 3B 0A 0D",
+          "angle": 314,
+          "drive": 1,
+          "turn": -1
+        },
+        {
+          "name": "back_left",
+          "hex": "79 64 86 00 0A 0D",
+          "angle": 134,
+          "drive": -1,
+          "turn": 1
+        },
+        {
+          "name": "back_right",
+          "hex": "79 64 2B 00 0A 0D",
+          "angle": 43,
+          "drive": -1,
+          "turn": -1
+        }
+      ],
+      "forbidden": [
+        {
+          "why": "key 3 switches the heading mode",
+          "hex": "79 62 03 0A 0D"
+        },
+        {
+          "why": "key 4 starts ultrasonic avoidance",
+          "hex": "79 62 04 0A 0D"
+        },
+        {
+          "why": "key 5 starts ultrasonic following",
+          "hex": "79 62 05 0A 0D"
+        },
+        {
+          "why": "key 6 changes the heading",
+          "hex": "79 62 06 0A 0D"
+        },
+        {
+          "why": "key 7 changes the heading",
+          "hex": "79 62 07 0A 0D"
+        },
+        {
+          "why": "key 9 saves to the EEPROM",
+          "hex": "79 62 09 0A 0D"
+        },
+        {
+          "why": "parameter write",
+          "hex": "AA AF 10 12 02 BC 00 03 00 21 00 05 00 19 00 00 00 00 00 00 00 00 00"
+        },
+        {
+          "why": "lone AA",
+          "hex": "AA"
+        },
+        {
+          "why": "unused joystick angle 400",
+          "hex": "79 64 FF 91 0A 0D"
+        },
+        {
+          "why": "other joystick angle 45",
+          "hex": "79 64 2D 00 0A 0D"
+        },
+        {
+          "why": "slider",
+          "hex": "79 76 32 0A 0D"
+        },
+        {
+          "why": "cut key frame",
+          "hex": "79 62 02"
+        },
+        {
+          "why": "cut joystick frame",
+          "hex": "79 64 FF 0F 0A"
+        },
+        {
+          "why": "two frames joined",
+          "hex": "79 62 02 0A 0D 79 62 01 0A 0D"
+        },
+        {
+          "why": "bike frame",
+          "hex": "66 3A 30 2E 30 30 73 3A 30 2E 30 30"
+        },
+        {
+          "why": "empty",
+          "hex": ""
+        },
+        {
+          "why": "settings page with the factory values",
+          "hex": "AA AF 02 03 03 02 02 35 30 33 39 30 31 30 30 32 35 33 30 0A 0D"
+        },
+        {
+          "why": "settings page with one value off",
+          "hex": "AA AF 02 03 02 02 02 34 30 33 39 30 36 34 32 35 33 31 0A 0D"
+        },
+        {
+          "why": "settings page with the zeros",
+          "hex": "AA AF 03 03 01 01 01 33 30 30 31 30 30 30 30 30 0A 0D"
+        },
+        {
+          "why": "cut settings page",
+          "hex": "AA AF 02 03 02 02 02 34 30 33 39 30 36 34 32 35 33 30"
+        }
+      ],
+      "setup": [
+        {
+          "name": "next_page",
+          "hex": "79 62 08 0A 0D"
+        },
+        {
+          "name": "gains_1",
+          "hex": "AA AF 03 01 02 01 02 37 30 30 33 33 33 35 31 33 0A 0D",
+          "page": 1,
+          "gains": [
+            700,
+            3,
+            33,
+            5,
+            13
+          ]
+        },
+        {
+          "name": "gains_2",
+          "hex": "AA AF 02 01 01 04 01 33 32 39 33 31 34 30 30 33 0A 0D",
+          "page": 2,
+          "gains": [
+            32,
+            9,
+            3,
+            1400,
+            3
+          ]
+        },
+        {
+          "name": "gains_3",
+          "hex": "AA AF 02 03 02 02 02 34 30 33 39 30 36 34 32 35 33 30 0A 0D",
+          "page": 3,
+          "gains": [
+            40,
+            390,
+            64,
+            25,
+            30
+          ]
+        }
+      ]
+    },
+    "telemetry": [
+      {
+        "text": "  A:1.7B:-99.0C:24.60VD:0E:0F:0G700H3I33J5K25; ",
+        "roll": 1.7,
+        "pitch": -99.0,
+        "volts": 24.6,
+        "flywheel_a": 0,
+        "flywheel_b": 0,
+        "drive": 0,
+        "gains": [
+          700,
+          3,
+          33,
+          5,
+          25
+        ]
+      },
+      {
+        "text": "  A:-2.4B:0.3C:23.05VD:-61E:58F:-12G40H8I3J1550K3; ",
+        "roll": -2.4,
+        "pitch": 0.3,
+        "volts": 23.05,
+        "flywheel_a": -61,
+        "flywheel_b": 58,
+        "drive": -12,
+        "gains": [
+          40,
+          8,
+          3,
+          1550,
+          3
+        ]
+      }
+    ],
+    "gain_pages": [
+      [
+        700,
+        3,
+        33,
+        5,
+        25
+      ],
+      [
+        40,
+        8,
+        3,
+        1550,
+        3
+      ],
+      [
+        50,
+        390,
+        100,
+        25,
+        30
+      ],
+      [
+        300,
+        100,
+        0,
+        0,
+        0
+      ]
+    ]
+  }
+}

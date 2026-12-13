@@ -1,0 +1,93 @@
+# Transmit whitelist (firmware family verified on the bike in Phase 4). `stm32bc send` can transmit ONLY the frames below, and only
+# to the bike's command characteristic (FFF2, pinned in src/stm32bc/transmit.py).
+#
+# Schema (enforced by stm32bc.transmit.load_whitelist):
+# - at most 4 families, each with at most 10 frames;
+# - frame names are a closed set: stop (required), steer_left, steer_right, centre,
+#   forward_slow, back_slow, forward_left, forward_right, back_left, back_right. There is no name under which a parameter, tuning, calibration,
+#   key or save frame could be loaded, and frames that look like one are rejected anyway;
+# - hex is the exact byte sequence, 1-20 bytes; nothing is appended or computed.
+#
+# `confidence` is the chance that the frame does the named thing on THIS bike.
+# Families are tested in `rank` order (see docs/protocol.md and docs/findings.md).
+# Ranks 2-4 were sent in Phase 2 and did nothing; the firmware confirms it has no parser
+# for them (only "f:" drive frames and the B_/S_ tuning tags are recognised).
+#
+# Cross-family caveat: Joy BT frames end in 0x03 and BLUEV6 "right" contains 0x01. A
+# MiniBalance-style parser that also accepts raw bytes 0x01-0x08 as directions would read
+# them as "right" / "forward". MiniBalance is tested before Joy BT for that reason.
+
+schema: 1
+
+families:
+  - id: firmware
+    rank: 1
+    name: Firmware-derived drive frame (read-only flash dump, Phase 3)
+    source: BLE parser FUN_08000AC0 and control loop TIM1_UP_Handler in the dumped firmware (docs/protocol.md)
+    confidence: high
+    notes: >-
+      ASCII "f:" + speed + two-character tag + steering, each value d.dd with an optional
+      leading "-", no terminator; the firmware ends a frame when USART2 has been idle for one
+      parser tick (20 ms). The tag is not checked by the firmware; "s:" is used here. Speed is
+      capped at 7.00 (72 % drive duty; up to 3.00 did not start the motor) and steering at 3.00 (servo -/+ 0.18 ms; raised from 2.00 with the owner's approval, 2026-12-12) by the
+      whitelist loader. The drive motor runs in any posture. No firmware timeout: a value
+      holds until the next frame, so every movement needs its stop.
+    frames:
+      stop:         {hex: "66 3A 30 2E 30 30 73 3A 30 2E 30 30", source: "f:0.00s:0.00 - VERIFIED 2026-12-11: drive off, servo centred", confidence: high}
+      steer_left:   {hex: "66 3A 30 2E 30 30 73 3A 33 2E 30 30", source: "f:0.00s:3.00 - VERIFIED 2026-12-12 on its side: front wheel turns left", confidence: high}
+      steer_right:  {hex: "66 3A 30 2E 30 30 73 3A 2D 33 2E 30 30", source: "f:0.00s:-3.00 - VERIFIED 2026-12-12 on its side: front wheel turns right", confidence: high}
+      forward_slow: {hex: "66 3A 36 2E 30 30 73 3A 30 2E 30 30", source: "f:6.00s:0.00 - VERIFIED 2026-12-11: rear wheel forward, 62 % duty", confidence: high}
+      back_slow:    {hex: "66 3A 2D 36 2E 30 30 73 3A 30 2E 30 30", source: "f:-6.00s:0.00 - VERIFIED 2026-12-11: rear wheel backward, 62 % duty", confidence: high}
+      forward_left: {hex: "66 3A 36 2E 30 30 73 3A 33 2E 30 30", source: "f:6.00s:3.00 - forward + left; VERIFIED 2026-12-11 at steering 2.00, not yet run together at 3.00", confidence: medium}
+      forward_right: {hex: "66 3A 36 2E 30 30 73 3A 2D 33 2E 30 30", source: "f:6.00s:-3.00 - forward + right; VERIFIED 2026-12-11 at steering 2.00, not yet run together at 3.00", confidence: medium}
+      back_left:    {hex: "66 3A 2D 36 2E 30 30 73 3A 33 2E 30 30", source: "f:-6.00s:3.00 - back + left; VERIFIED 2026-12-11 at steering 2.00, not yet run together at 3.00", confidence: medium}
+      back_right:   {hex: "66 3A 2D 36 2E 30 30 73 3A 2D 33 2E 30 30", source: "f:-6.00s:-3.00 - back + right; VERIFIED 2026-12-11 at steering 2.00, not yet run together at 3.00", confidence: medium}
+
+  - id: bluev6
+    rank: 2
+    name: BLUEV6 vendor app (App Inventor, classic SPP)
+    source: Vendor/BLUEV6.apk, class Screen1 button handlers (see docs/protocol.md)
+    confidence: very-low
+    notes: >-
+      Sent in Phase 2: no effect. The firmware has no parser for it. The only command set shipped by the seller for this product. Its transport (classic
+      SPP) does not match this bike's BLE module, but the firmware UART parser could still be
+      shared. No speed field: drive speed is fixed by the firmware. No separate centre frame.
+    frames:
+      stop:         {hex: "79 64 FF FF 0A 0D", source: "Screen1 stop button", confidence: very-low}
+      steer_left:   {hex: "79 64 B4 00 0A 0D", source: "Screen1 left button (angle 180)", confidence: very-low}
+      steer_right:  {hex: "79 64 01 00 0A 0D", source: "Screen1 right button (angle 1)", confidence: very-low}
+      forward_slow: {hex: "79 64 FF 0F 0A 0D", source: "Screen1 forward button (angle 270)", confidence: very-low}
+      back_slow:    {hex: "79 64 5A 00 0A 0D", source: "Screen1 back button (angle 90)", confidence: very-low}
+
+  - id: minibalance
+    rank: 3
+    name: Single-letter direction bytes (common Chinese STM32 balance-kit apps)
+    source: Common kit convention ('A'-'H' = eight directions, 'Z' = stop); not from this vendor
+    confidence: very-low
+    notes: >-
+      One byte per frame, no terminator. A = forward, C = right, E = back, G = left, Z = stop.
+      Speed is fixed by the firmware. Letters that switch modes or change speed in that
+      convention (I, J, K, X, Y) are deliberately absent.
+    frames:
+      stop:         {hex: "5A", source: "'Z' stop", confidence: very-low}
+      steer_left:   {hex: "47", source: "'G' left", confidence: very-low}
+      steer_right:  {hex: "43", source: "'C' right", confidence: very-low}
+      forward_slow: {hex: "41", source: "'A' forward", confidence: very-low}
+      back_slow:    {hex: "45", source: "'E' back", confidence: very-low}
+
+  - id: joybt
+    rank: 4
+    name: Joy BT Commander joystick frames (as parsed by remrc Self-Balancing-Bike)
+    source: tools/refs/Self-Balancing-Bike remote.ino (joystick frame layout)
+    confidence: very-low
+    notes: >-
+      STX, X as 3 ASCII digits, Y as 3 ASCII digits, ETX; each axis offset by 200 (200 = 0).
+      Small deflections only: X = -50 / +50 for steering, Y = +30 / -30 for slow drive
+      (outside the +-10 dead zone, about 30 % of full scale). Centre equals stop (200,200),
+      so there is no separate centre frame.
+    frames:
+      stop:         {hex: "02 32 30 30 32 30 30 03", source: "X=0 Y=0", confidence: very-low}
+      steer_left:   {hex: "02 31 35 30 32 30 30 03", source: "X=-50 Y=0", confidence: very-low}
+      steer_right:  {hex: "02 32 35 30 32 30 30 03", source: "X=+50 Y=0", confidence: very-low}
+      forward_slow: {hex: "02 32 30 30 32 33 30 03", source: "X=0 Y=+30", confidence: very-low}
+      back_slow:    {hex: "02 32 30 30 31 37 30 03", source: "X=0 Y=-30", confidence: very-low}

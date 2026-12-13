@@ -1,0 +1,153 @@
+# Flywheel unicycle (Xingluo). Derived from the vendor source. Only the Bluetooth status line
+# has been checked on the robot (2026-12-12); it shows the firmware is a different build.
+# Details and evidence: docs/devices/unicycle/protocol.md
+device: xingluo-flywheel-unicycle
+status: stop, released joystick and page key; start and joystick only in a supervised run
+verified_on_hardware: [bluetooth status line over BLE and classic SPP]
+verified_commands: [page]  # key 8, over classic SPP and BLE; the gains in the status line changed
+
+# Frames `stm32bc uni send` may transmit. The same bytes are fixed in
+# src/stm32bc/uni_transmit.py: any other name or byte here is refused when the file is loaded.
+# Confidence is for the meaning on this robot, whose firmware differs from the vendor source.
+transmit:
+  stop:
+    hex: "79 62 02 0A 0D"
+    source: key 2, stop balancing (firmware source, manual section 4, BLUEV6 KEY2)
+    confidence: medium
+  neutral:
+    hex: "79 64 FF FF 0A 0D"
+    source: joystick released, angle 510 (firmware source, BLUEV6 stop button)
+    confidence: medium
+  page:
+    hex: "79 62 08 0A 0D"
+    source: key 8, next page of gains in the status line, saves nothing (the robot's own program)
+    confidence: high
+
+# Start and the joystick directions. Only the app and `stm32bc uni drive --supervised` may send
+# these, and only with the owner at the power switch (docs/devices/unicycle/first-start-plan.md).
+# Seen on the running robot (2026-12-13): start, forward, back and both spins. The four
+# diagonals have not been run. Fixed in src/stm32bc/uni_transmit.py (SUPERVISED).
+supervised:
+  start: "79 62 01 0A 0D"          # key 1
+  forward: "79 64 FF 0F 0A 0D"
+  back: "79 64 5A 00 0A 0D"
+  spin_left: "79 64 B4 00 0A 0D"
+  spin_right: "79 64 01 00 0A 0D"
+  forward_left: "79 64 DF 00 0A 0D"
+  forward_right: "79 64 FF 3B 0A 0D"
+  back_left: "79 64 86 00 0A 0D"
+  back_right: "79 64 2B 00 0A 0D"
+
+# One balance gain at a time, RAM only, gone at power-off. Only `stm32bc uni tune` builds and sends
+# these, from the page the robot shows, lying down, read back (owner's standing approval 2026-12-13,
+# docs/devices/unicycle/tuning-plan.md). Limits and gains are fixed in src/stm32bc/uni_transmit.py.
+# Layout checked in the robot's own program and on the robot.
+tuning:
+  max_step: 0.20         # per step, of the value shown
+  envelope: [0.5, 1.5]   # of the factory value, over all steps
+  gains: [roll_p, roll_i, roll_d, turn_p, turn_i, turn_d, wheel_p, wheel_i, pitch_p, pitch_i,
+          pitch_d, drive_p, drive_i]
+  examples:
+    pitch_d_40: "AA AF 02 03 03 02 02 34 30 33 39 30 31 30 30 32 35 33 30 0A 0D"  # 40 390 100 25 30
+    pitch_d_50: "AA AF 02 03 03 02 02 35 30 33 39 30 31 30 30 32 35 33 30 0A 0D"  # 50 390 100 25 30
+
+# The app's calm settings, after each switch-on: key 8 and these three fixed pages, RAM only, lying
+# down, read back (owner's approval 2026-12-13). Fixed in UnicycleFrameCodec.cs.
+calm_settings:
+  page_1: [700, 3, 33, 5, 13]
+  page_2: [32, 9, 3, 1400, 3]
+  page_3: [40, 390, 64, 25, 30]
+
+transport:
+  bluetooth:
+    module_name: JDY-31-SPP
+    kind: classic SPP and BLE (service FFE0; status arrives as notifications on FFE1)
+    spp: outgoing COM port of the paired module; status arrives, commands proven, 2026-12-12
+    spp_write: one byte at a time, 20 ms apart, as BLUEV6 does; only the transmit list above
+    ble_write: FFE1 (data channel), commands proven; only the transmit list above
+    ble_never_write: [FFE2]
+    pin: "1234"
+    mcu_uart: USART2
+    baud: 9600
+  usb:
+    bridge: CH340
+    mcu_uart: USART1
+    baud: 115200
+    rule: receive only, DTR/RTS deasserted before open
+    commands: none possible, the USART1 handler discards what it receives
+
+# Command frames the firmware understands (reference only, see transmit above).
+frames:
+  key: {bytes: "79 62 KK 0A 0D", keys: {1: start, 2: stop, 3: heading mode on or off,
+        4: ultrasonic avoidance, 5: ultrasonic follow, 6: heading +10, 7: heading -10,
+        8: next page of gains in the status line, 9: SAVES all settings to the EEPROM}}
+  joystick:
+    bytes: "79 64 A B 0A 0D"
+    angle: "A + B degrees, no magnitude; 0 right, 90 back, 180 left, 270 forward, 510 released"
+    released: 510
+    sent_by_bluev6:  # one frame per tap, no repeat, no release event
+      forward: "79 64 FF 0F 0A 0D"
+      back: "79 64 5A 00 0A 0D"
+      left: "79 64 B4 00 0A 0D"
+      right: "79 64 01 00 0A 0D"
+      forward_left: "79 64 DF 00 0A 0D"
+      forward_right: "79 64 FF 3B 0A 0D"
+      back_left: "79 64 86 00 0A 0D"
+      back_right: "79 64 2B 00 0A 0D"
+      stop: "79 64 FF FF 0A 0D"
+  slider: {bytes: "79 76 VV 0A 0D", effect: none}
+
+# What the firmware itself limits (PWM counts, encoder units).
+caps:
+  flywheel_pwm: 3500      # of 3599
+  drive_pwm: 6000         # of 7199
+  pwm_step_per_5ms: 800   # flywheels only
+  drive_target: 12        # counts per 5 ms, fixed by joystick direction
+  turn_rate_command: 600  # gyro counts
+  tilt_cutoff_deg: 15     # from the zero, for more than 30 ms
+  zeros_on_robot_deg: {roll: 3.0, pitch: 1.0}  # read off the screen; the source has 1.7, 0.5
+  cutoff_volts: 22.2      # after 5 s
+  warning_volts: 22.9
+  command_timeout_s: null # none: the last joystick command holds forever
+
+forbidden:
+  - {name: any parameter write outside tuning, bytes: "AA AF ...",
+     why: overwrites the balance gains in RAM}
+  - {name: any 0xAA byte first, why: unterminated frame can overrun a 50-entry buffer}
+  - {name: key 3, bytes: "79 62 03 0A 0D", why: heading mode ignores the joystick release}
+  - {name: key 9, bytes: "79 62 09 0A 0D", why: writes all settings to the EEPROM}
+  - {name: any other key or joystick angle, why: not approved; see transmit and supervised}
+  - {name: partial or malformed 79 frame, why: can lock the parser until power-off}
+  - {name: flashing XLZN.hex or any tool that writes flash, why: replaces the firmware}
+
+telemetry:
+  usb:
+    header: "AA AA F1 30"
+    length: 53
+    checksum: sum of the first 52 bytes, low 8 bits
+    rate_hz: about 200
+    fields:  # big-endian float32, in this order
+      - {name: roll, unit: deg}
+      - {name: pitch, unit: deg}
+      - {name: yaw, unit: deg}
+      - {name: gyro_roll, unit: raw, per_deg_s: 16.4}
+      - {name: gyro_pitch, unit: raw, per_deg_s: 16.4}
+      - {name: gyro_yaw, unit: raw, per_deg_s: 16.4}
+      - {name: encoder_a, unit: counts per 5 ms / 20}
+      - {name: encoder_b, unit: counts per 5 ms / 20}
+      - {name: encoder_c, unit: counts per 5 ms}
+      - {name: motor_a, unit: pwm}
+      - {name: motor_b, unit: pwm}
+      - {name: motor_c, unit: pwm}
+  bluetooth:
+    format: "  A:%.1fB:%.1fC:%.2fVD:%dE:%dF:%dG%dH%dI%dJ%dK%d; "  # as sent by the robot
+    source_format: "volts %.1f; otherwise the same"
+    rate_hz: about 5 (measured over BLE)
+    fields: [roll, pitch, volts, encoder_a, encoder_b, encoder_c, five gains]
+    gains_seen_on_robot: [700, 3, 33, 5, 25]  # roll P, I, D; turn-rate P, I
+    gain_pages_on_robot:  # key 8 steps through them; defaults in the program
+      - [700, 3, 33, 5, 25]
+      - [40, 8, 3, 1550, 3]
+      - [50, 390, 100, 25, 30]
+      - [300, 100, 0, 0, 0]  # roll and pitch zero, times 100
+    gains_in_source: {angle: [700, 33, 25, 30, 0], velocity_yaw: [8, 3, 5, "20-90", 40]}

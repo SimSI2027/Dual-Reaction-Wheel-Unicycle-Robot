@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The real Windows (WinRT) Bluetooth LE implementation of IBikeTransport / IBikeLink. -->
+  <PropertyGroup>
+    <TargetFramework>$(WindowsTargetFramework)</TargetFramework>
+    <RootNamespace>BalanceControl.Ble</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\BalanceControl.Core\BalanceControl.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="BalanceControl.Ble.Tests" />
+  </ItemGroup>
+</Project>

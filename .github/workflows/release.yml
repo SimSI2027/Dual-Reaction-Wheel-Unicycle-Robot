@@ -1,0 +1,71 @@
+name: Release
+
+# A tag like v0.5.0 builds the single-file exe and attaches it to the GitHub release of that tag.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write # create the release and upload its files
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: The tag must match the version in the source
+        shell: pwsh
+        run: |
+          $version = $env:TAG.Substring(1)
+          $app = ([xml](Get-Content gui/Directory.Build.props -Raw)).Project.PropertyGroup.Version
+          if ($app -ne $version) { throw "The tag says $version, gui/Directory.Build.props says $app." }
+          if (-not (Select-String -Path pyproject.toml -SimpleMatch "version = `"$version`"" -Quiet)) {
+              throw "pyproject.toml does not say $version."
+          }
+
+      - name: Test and build
+        shell: pwsh
+        run: ./build.ps1 -Test
+
+      - name: Pack
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          $zip = "dist/BalanceControl-$env:TAG-win-x64.zip"
+          Copy-Item LICENSE gui/publish/LICENSE.txt
+          Compress-Archive -Path gui/publish/* -DestinationPath $zip
+          Copy-Item gui/publish/BalanceControl.exe dist/
+          Get-ChildItem dist -File | ForEach-Object {
+              "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
+          } | Set-Content dist/SHA256SUMS.txt
+
+          # The release notes are this version's section of the changelog.
+          $text = Get-Content CHANGELOG.md -Raw
+          $pattern = '(?ms)^## \[' + [regex]::Escape($env:TAG.Substring(1)) + '\][^\n]*\n(.*?)(?=^## \[|^\[Unreleased\]:|\z)'
+          $match = [regex]::Match($text, $pattern)
+          if (-not $match.Success) { throw "CHANGELOG.md has no section for $env:TAG." }
+          $match.Groups[1].Value.Trim() | Set-Content notes.md
+
+      - name: Publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false # exit codes are checked below
+          $files = (Get-ChildItem dist -File).FullName
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) { gh release upload $env:TAG $files --clobber }
+          else { gh release create $env:TAG $files --verify-tag --title $env:TAG --notes-file notes.md }
+          if ($LASTEXITCODE -ne 0) { throw 'The release was not published.' }

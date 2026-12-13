@@ -1,0 +1,61 @@
+name: Bug report
+description: Something in the app or the toolkit does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If a robot moved when it should not have, or did not stop, please report it privately instead
+        (Security > Report a vulnerability).
+        Remove Bluetooth addresses, device names and your user name from logs and screenshots.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part
+      options:
+        - Balance Control (app), demo mode
+        - Balance Control (app), real robot
+        - stm32bc (Python toolkit)
+        - Documentation
+    validations:
+      required: true
+  - type: dropdown
+    id: robot
+    attributes:
+      label: Robot
+      options:
+        - None or simulated
+        - Self-balancing bicycle
+        - Flywheel unicycle
+        - Another one (say which below)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "App: Settings > About. Toolkit: the version in pyproject.toml or the commit."
+      placeholder: 0.5.0
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to repeat it
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The relevant lines of the event log (Export to CSV) or of the terminal.
+      render: text

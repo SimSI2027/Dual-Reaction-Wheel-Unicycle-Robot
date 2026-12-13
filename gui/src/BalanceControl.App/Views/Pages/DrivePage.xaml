@@ -1,0 +1,223 @@
+<Page
+    x:Class="BalanceControl.App.Views.Pages.DrivePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:BalanceControl.App.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:BalanceControl.App.ViewModels"
+    Title="Drive"
+    d:DataContext="{d:DesignInstance vm:DriveViewModel}"
+    mc:Ignorable="d">
+    <StackPanel MaxWidth="{StaticResource Size.ContentMax}" Margin="{StaticResource Pad.Page}">
+        <TextBlock Style="{StaticResource Page.Title}" Text="Drive" />
+        <TextBlock Style="{StaticResource Page.Subtitle}" Text="{Binding Live.DriveSubtitle}" />
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="{StaticResource Column.Side}" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Margin="{StaticResource Gap.Right.L}">
+                <!-- Arm state -->
+                <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card.Large}" AutomationProperties.Name="Arm state">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <c:Glyph x:Name="ArmGlyph" Margin="{StaticResource Gap.Right.L}" FontSize="{StaticResource Icon.Hero}" c:Semantic.Tone="{Binding Live.ArmTone}" Style="{StaticResource Icon.Toned}" Text="{StaticResource Glyph.Disarmed}" VerticalAlignment="Top" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock c:Semantic.Tone="{Binding Live.ArmTone}" Style="{StaticResource Text.Toned}" FontSize="{StaticResource FontSize.Subtitle}" Text="{Binding Live.ArmTitle}" AutomationProperties.LiveSetting="Assertive" />
+                            <TextBlock Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="{Binding Live.ArmDetail}" />
+                            <!--  Hidden, not collapsed, while armed: the card keeps its height and the page does not jump.  -->
+                            <ItemsControl MinHeight="{StaticResource Size.Readiness}" Focusable="False" IsTabStop="False" ItemsSource="{Binding Readiness}" Visibility="{Binding Live.IsArmed, Converter={StaticResource VisibleWhen}, ConverterParameter=InvertHide}" AutomationProperties.Name="Readiness">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Margin="{StaticResource Gap.Right.S}" c:Semantic.Tone="{Binding Tone}" Style="{StaticResource Pill}" ToolTip="{Binding Text}">
+                                            <TextBlock Style="{StaticResource Pill.Text}">
+                                                <Run Text="{Binding Title, Mode=OneWay}" /><Run Text=": " /><Run FontWeight="Normal" Text="{Binding Text, Mode=OneWay}" />
+                                            </TextBlock>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                            <ui:Button MinWidth="{StaticResource Size.Button.Min}" Appearance="Primary" Command="{Binding ArmCommand}" Content="Arm…"
+                                       IsEnabled="{Binding CanOpenArm}" ToolTip="Choose where the robot is and confirm the checklist"
+                                       Visibility="{Binding Live.IsArmed, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+                            <ui:Button MinWidth="{StaticResource Size.Button.Min}" Command="{Binding DisarmCommand}" Content="Disarm" ToolTip="Stop, then disarm"
+                                       Visibility="{Binding Live.IsArmed, Converter={StaticResource VisibleWhen}}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <ui:InfoBar Margin="{StaticResource Gap.CardRow}" IsClosable="False" IsOpen="True"
+                            Message="{Binding ArmMessage}" Severity="Warning" Title="Not armed" Visibility="{Binding ArmMessage, Converter={StaticResource VisibleWhen}}" />
+
+                <!-- A robot whose commands are not verified can be watched, never driven -->
+                <ui:InfoBar Margin="{StaticResource Gap.CardRow}" IsClosable="False" IsOpen="True" Severity="Informational" Title="Monitor only"
+                            Message="The commands of this robot type are not verified yet. The app shows its telemetry and sends nothing, not even stop." Visibility="{Binding Live.CanCommand, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" AutomationProperties.Name="Monitor only" />
+
+                <!-- The start guide (while it runs) and balance health -->
+                <c:GuidePanel DataContext="{Binding Balance}" />
+                <c:HealthPanel DataContext="{Binding Balance}" />
+
+                <!-- Robots that are started by command -->
+                <c:RunPanel DataContext="{Binding Run}" />
+
+                <!-- Controls and what is being sent -->
+                <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card.Large}" AutomationProperties.Name="Driving">
+                    <!--  The pad and its read-out sit side by side, and wrap in a narrow window.  -->
+                    <WrapPanel>
+                        <c:DirectionPad Margin="{StaticResource Gap.Right.L}" Input="{Binding Input}" IsEnabled="{Binding Live.IsArmed}" />
+                        <StackPanel Width="{StaticResource Size.DriveInfo}" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="Now" />
+                            <TextBlock Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Title}" Text="{Binding Live.CommandText}" AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding Live.CommandText, StringFormat='Now: {0}'}" />
+                            <TextBlock Margin="{StaticResource Gap.Below.XS}" Style="{StaticResource Text.Caption}" Text="Steering" />
+                            <StackPanel Margin="{StaticResource Gap.Below.L}" Orientation="Horizontal" AutomationProperties.Name="Steering">
+                                <Border c:Semantic.IsActive="{Binding Live.TurningLeft}" Style="{StaticResource KeyCap}">
+                                    <TextBlock Style="{StaticResource KeyCap.Text}" Text="Left" />
+                                </Border>
+                                <Border c:Semantic.IsActive="{Binding Live.GoingStraight}" Style="{StaticResource KeyCap}">
+                                    <TextBlock Style="{StaticResource KeyCap.Text}" Text="Straight" />
+                                </Border>
+                                <Border c:Semantic.IsActive="{Binding Live.TurningRight}" Style="{StaticResource KeyCap}">
+                                    <TextBlock Style="{StaticResource KeyCap.Text}" Text="Right" />
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="Last frame sent" />
+                            <TextBlock Text="{Binding Live.FrameText}" ToolTip="Exactly what was written to the robot" AutomationProperties.Name="{Binding Live.FrameText, StringFormat='Last frame sent: {0}'}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoLarge}">
+                                        <Style.Triggers>
+                                            <!-- A frame in bytes is longer than the column in the large size -->
+                                            <DataTrigger Binding="{Binding Live.HasStart}" Value="True">
+                                                <Setter Property="FontSize" Value="{StaticResource FontSize.Mono}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <!-- One line only: this text changes every 200 ms, and a wrap would make the centred column jump -->
+                            <TextBlock x:Name="FrameDetailText" Style="{StaticResource Text.Caption}" Text="{Binding Live.FrameDetail}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Live.FrameDetail}" />
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.TxCountText, StringFormat='{}{0} frames sent this session'}" TextWrapping="NoWrap" Visibility="{Binding Live.CanCommand, Converter={StaticResource VisibleWhen}}" />
+                        </StackPanel>
+                    </WrapPanel>
+                </Border>
+
+                <Border x:Name="HintBar" c:Semantic.Tone="Neutral" Style="{StaticResource Banner}" AutomationProperties.Name="Hint">
+                    <StackPanel Orientation="Horizontal">
+                        <c:Glyph Margin="{StaticResource Gap.Right.S}" Style="{StaticResource Text.Icon}" Text="{StaticResource Glyph.Info}" />
+                        <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Live.DriveHint}" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- Side column: stop, speed, keys, controller -->
+            <StackPanel Grid.Column="1">
+                <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Emergency stop">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button AutomationProperties.AcceleratorKey="Space, Escape" AutomationProperties.Name="Emergency stop" Command="{Binding StopCommand}"
+                                Content="STOP" Style="{StaticResource StopButton.Large}" ToolTip="Stop now and disarm" />
+                        <StackPanel Grid.Column="1" Margin="{StaticResource Gap.Left.L}" VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource Text.BodyStrong}" Text="Stop and disarm" />
+                            <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding Live.StopHint}" />
+                            <TextBlock Margin="{StaticResource Gap.Above.XS}" c:Semantic.Tone="Critical" Style="{StaticResource Text.Toned}" Text="Last stop not confirmed" Visibility="{Binding Live.StopOwed, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Assertive" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" Visibility="{Binding Live.HasSpeed, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Speed">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Style="{StaticResource Card.Title}" Text="Speed" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource Text.MetricSmall}" Text="{Binding Live.SpeedText}" />
+                        </Grid>
+                        <Slider AutomationProperties.Name="Speed" Style="{StaticResource Slider.Dimmed}" IsEnabled="{Binding CanChangeSpeed}" IsSnapToTickEnabled="True" Maximum="{Binding SpeedMaximum}" Minimum="{Binding SpeedMinimum}"
+                                SmallChange="{Binding SpeedStep}" LargeChange="{Binding SpeedStep}" TickFrequency="{Binding SpeedStep}" TickPlacement="BottomRight" Value="{Binding Speed}" />
+                        <TextBlock Margin="{StaticResource Gap.Above.S}" Style="{StaticResource Text.Caption}" Text="{Binding SpeedNote}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Keyboard">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Card.Title}" Text="Keyboard" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" VerticalAlignment="Center" Style="{StaticResource Text.Body}" Text="Forward" />
+                            <StackPanel Grid.Row="0" Grid.Column="1" Margin="{StaticResource Gap.Below.XS}" Orientation="Horizontal">
+                                <Border c:Semantic.IsActive="{Binding Input.KeyForward}" Style="{StaticResource KeyCap}"><TextBlock Style="{StaticResource KeyCap.Text}" Text="↑" /></Border>
+                                <Border c:Semantic.IsActive="{Binding Input.KeyForward}" Style="{StaticResource KeyCap}"><TextBlock Style="{StaticResource KeyCap.Text}" Text="{Binding ForwardKey}" /></Border>
+                            </StackPanel>
+                            <TextBlock Grid.Row="1" VerticalAlignment="Center" Style="{StaticResource Text.Body}" Text="Back" />
+                            <StackPanel Grid.Row="1" Grid.Column="1" Margin="{StaticResource Gap.Below.XS}" Orientation="Horizontal">
+                                <Border c:Semantic.IsActive="{Binding Input.KeyBack}" Style="{StaticResource KeyCap}"><TextBlock Style="{StaticResource KeyCap.Text}" Text="↓" /></Border>
+                                <Border c:Semantic.IsActive="{Binding Input.KeyBack}" Style="{StaticResource KeyCap}"><TextBlock Style="{StaticResource KeyCap.Text}" Text="{Binding BackKey}" /></Border>
+                            </StackPanel>
+                            <TextBlock Grid.Row="2" VerticalAlignment="Center" Style="{StaticResource Text.Body}" Text="{Binding Live.TurnLeftText}" />
+                            <StackPanel Grid.Row="2" Grid.Column="1" Margin="{StaticResource Gap.Below.XS}" Orientation="Horizontal">
+                                <Border c:Semantic.IsActive="{Binding Input.KeyLeft}" Style="{StaticResource KeyCap}"><TextBlock Style="{StaticResource KeyCap.Text}" Text="←" /></Border>
+                                <Border c:Semantic.IsActive="{Binding Input.KeyLeft}" Style="{StaticResource KeyCap}"><TextBlock Style="{StaticResource KeyCap.Text}" Text="{Binding LeftKey}" /></Border>
+                            </StackPanel>
+                            <TextBlock Grid.Row="3" VerticalAlignment="Center" Style="{StaticResource Text.Body}" Text="{Binding Live.TurnRightText}" />
+                            <StackPanel Grid.Row="3" Grid.Column="1" Margin="{StaticResource Gap.Below.XS}" Orientation="Horizontal">
+                                <Border c:Semantic.IsActive="{Binding Input.KeyRight}" Style="{StaticResource KeyCap}"><TextBlock Style="{StaticResource KeyCap.Text}" Text="→" /></Border>
+                                <Border c:Semantic.IsActive="{Binding Input.KeyRight}" Style="{StaticResource KeyCap}"><TextBlock Style="{StaticResource KeyCap.Text}" Text="{Binding RightKey}" /></Border>
+                            </StackPanel>
+                            <TextBlock Grid.Row="4" VerticalAlignment="Center" Style="{StaticResource Text.Body}" Text="Stop" />
+                            <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal">
+                                <Border Style="{StaticResource KeyCap}"><TextBlock Style="{StaticResource KeyCap.Text}" Text="Space" /></Border>
+                                <Border Style="{StaticResource KeyCap}"><TextBlock Style="{StaticResource KeyCap.Text}" Text="Esc" /></Border>
+                            </StackPanel>
+                            <TextBlock Grid.Row="5" VerticalAlignment="Center" Style="{StaticResource Text.Body}" Text="Start" Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}" />
+                            <StackPanel Grid.Row="5" Grid.Column="1" Margin="{StaticResource Gap.Above.XS}" Orientation="Horizontal" Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}">
+                                <Border Style="{StaticResource KeyCap}"><TextBlock Style="{StaticResource KeyCap.Text}" Text="Enter" /></Border>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" AutomationProperties.Name="Controller">
+                    <StackPanel Orientation="Horizontal">
+                        <c:Glyph Margin="{StaticResource Gap.Right.M}" FontSize="{StaticResource Icon.XL}" Style="{StaticResource Text.Icon}" Text="{StaticResource Glyph.Gamepad}" />
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Text.BodyStrong}" Text="Controller connected" Visibility="{Binding Input.GamepadConnected, Converter={StaticResource VisibleWhen}}" />
+                            <TextBlock Style="{StaticResource Text.BodyStrong}" Text="No controller" Visibility="{Binding Input.GamepadConnected, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="Left stick or D-pad drives. B stops." />
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="A starts, like Enter." Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </StackPanel>
+</Page>
