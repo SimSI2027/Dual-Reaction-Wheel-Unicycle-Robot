@@ -75,6 +75,9 @@
                 <!-- Robots that are started by command -->
                 <c:RunPanel DataContext="{Binding Run}" />
 
+                <!-- Flywheels and drive wheel, as they turn -->
+                <c:WheelsPanel />
+
                 <!-- Controls and what is being sent -->
                 <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card.Large}" AutomationProperties.Name="Driving">
                     <!--  The pad and its read-out sit side by side, and wrap in a narrow window.  -->

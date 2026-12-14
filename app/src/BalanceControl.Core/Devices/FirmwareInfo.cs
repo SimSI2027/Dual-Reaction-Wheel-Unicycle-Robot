@@ -57,11 +57,14 @@ public sealed record FirmwareInfo
     /// <summary>Flywheel speeds at which the firmware itself stops, lowest first; empty: it has none.</summary>
     public IReadOnlyList<FirmwareLimit> WheelLimits { get; init; } = [];
 
+    /// <summary>The same for the drive wheel.</summary>
+    public IReadOnlyList<FirmwareLimit> DriveLimits { get; init; } = [];
+
     /// <summary>"3.21° sideways, 0.94° front to back".</summary>
     public string ZerosText => string.Create(CultureInfo.CurrentCulture, $"{ZeroRoll:0.00}° sideways, {ZeroPitch:0.00}° front to back");
 
     /// <summary>
-    /// The same firmware in the same state. <see cref="FlagTexts"/> and <see cref="WheelLimits"/> follow from the
+    /// The same firmware in the same state. <see cref="FlagTexts"/> and the limits follow from the
     /// numbers, so they are left out: lists compare by reference.
     /// </summary>
     public bool Equals(FirmwareInfo? other) =>

@@ -118,6 +118,15 @@ public sealed record BalanceRules
     /// <summary>The same limit while a turn is held: turning is done with the flywheels.</summary>
     public int TurnStopWheel { get; init; } = 100;
 
+    /// <summary>The wheel display warns from this speed, or from three quarters of the limit in force when that is lower.</summary>
+    public int WarnWheel { get; init; } = 60;
+
+    /// <summary>The end of the flywheel dials.</summary>
+    public int WheelFullScale { get; init; } = 120;
+
+    /// <summary>The end of the drive wheel's dial. The app has no limit of its own on it.</summary>
+    public int DriveFullScale { get; init; } = 50;
+
     /// <summary>
     /// The app lets go of a turn once a flywheel reaches this in the turn's own direction. Turning against
     /// the floor speeds both up by about 60 a second for as long as the key is held, and they gain some 25

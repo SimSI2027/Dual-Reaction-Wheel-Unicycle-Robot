@@ -8,6 +8,7 @@ using BalanceControl.Core.Protocol;
 using BalanceControl.Core.Safety;
 using BalanceControl.Core.Telemetry;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace BalanceControl.App.Services;
 
@@ -33,6 +34,8 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
     private TuningSnapshot? _shownTuning;
     private HealthIssue? _alarmed;
     private int _guideShown = -1;
+    private readonly WheelMonitor _wheels;
+    private bool _wasRunning;
     private IReadOnlyList<string>? _guideLabels;
 
     public LiveStatus(
@@ -53,6 +56,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         _coach = coach;
         _sound = sound;
         _owner = owner;
+        _wheels = new WheelMonitor(TimeProvider.System);
 
         // The tone starts on the thread that saw the packet: no wait for the next screen refresh.
         coach.ReleaseCue += (_, _) => sound.PlayRelease();
@@ -74,6 +78,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         RefreshGuide();
         RefreshHealth();
         RefreshSafety(status, snapshot);
+        RefreshWheels(status, snapshot);
         if (_tick % 2 == 0)
         {
             RefreshHistory();
@@ -407,6 +412,43 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         _ = snapshot;
     }
 
+    /// <summary>The peaks of the wheel display start again.</summary>
+    [RelayCommand]
+    public void ResetPeaks()
+    {
+        _wheels.ResetPeaks();
+        Refresh();
+    }
+
+    private void RefreshWheels(SafetyStatus status, TelemetrySnapshot snapshot)
+    {
+        if (status.IsRunning && !_wasRunning)
+        {
+            _wheels.ResetPeaks(); // each run shows its own peaks
+        }
+
+        _wasRunning = status.IsRunning;
+        var frame = _wheels.Update(snapshot, turning: status.IsRunning && status.Current.Steering != 0);
+        Wheels = frame;
+        HasWheels = frame is not null;
+        if (frame is null)
+        {
+            return;
+        }
+
+        WheelRows[0].Show(frame.A, frame.Live);
+        WheelRows[1].Show(frame.B, frame.Live);
+        WheelRows[2].Show(frame.Drive, frame.Live);
+        (WheelsState, WheelsTone) = !frame.Live ? ("No readings", Tone.Neutral) : frame.Worst switch
+        {
+            WheelBand.Limit => ("At the stop limit", Tone.Critical),
+            WheelBand.Warning => ("Close to the limit", Tone.Caution),
+            _ => ("Calm", Tone.Safe),
+        };
+        WheelsLegend = frame.Legend;
+        WheelsAnnouncement = _wheels.Announcement;
+    }
+
     private void RefreshHistory()
     {
         var history = _telemetry.History(SparkWindow);
@@ -418,6 +460,11 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
                 GyroHistory = [];
                 WheelHistory = [];
                 WheelBHistory = [];
+                foreach (var row in WheelRows)
+                {
+                    row.History = [];
+                }
+
                 WheelRangeText = string.Empty;
                 GyroRangeText = string.Empty;
             }
@@ -447,6 +494,9 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         GyroHistory = gyro;
         WheelHistory = wheel;
         WheelBHistory = wheelB;
+        WheelRows[0].History = wheel;
+        WheelRows[1].History = wheelB;
+        WheelRows[2].History = gyro;
         WheelRangeText = Range(wheel);
         GyroRangeText = Range(gyro);
     }

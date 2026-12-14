@@ -297,6 +297,15 @@ public sealed class ScreenshotRunner(
             input.PointerIntent = new DriveIntent(1, 0);
             await Settle(700);
             await Capture("state-unicycle-running");
+
+            // The wheel display: driving ahead, then in a turn, where the flywheels speed up and the limit is higher.
+            await ScrollTo<Controls.WheelsPanel>();
+            await Capture("state-unicycle-wheels");
+            input.PointerIntent = DriveIntent.None;
+            await Settle(400);
+            input.PointerIntent = new DriveIntent(0, 1);
+            await Settle(450);
+            await Capture("state-unicycle-wheels-turning", settle: false);
             input.PointerIntent = DriveIntent.None;
             await Settle(1500);
             await Shoot(typeof(TelemetryPage), "state-unicycle-telemetry");
@@ -368,6 +377,37 @@ public sealed class ScreenshotRunner(
         {
             _audit.Record(window, name);
         }
+    }
+
+    /// <summary>Scrolls the page until the first visible <typeparamref name="T"/> is in view.</summary>
+    private static async Task ScrollTo<T>()
+        where T : FrameworkElement
+    {
+        if (Find<T>(Application.Current.MainWindow!) is { } element)
+        {
+            element.BringIntoView(new Rect(0, 0, element.ActualWidth, element.ActualHeight));
+            await Settle(300);
+        }
+    }
+
+    private static T? Find<T>(DependencyObject parent)
+        where T : FrameworkElement
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is T { IsVisible: true, ActualHeight: > 0 } found)
+            {
+                return found;
+            }
+
+            if (Find<T>(child) is { } deeper)
+            {
+                return deeper;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Waits until <paramref name="condition"/> holds; fails the run if it never does.</summary>

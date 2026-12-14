@@ -43,6 +43,7 @@ public static class UnicycleFirmware
     public static readonly TimeSpan CalibrationTime = TimeSpan.FromSeconds(5);
 
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedLimits = [new(72, "for 0.5 s"), new(85, "at once")];
+    private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 
     /// <summary>
     /// The firmware behind this page, or null when it is not the fourth page. <paramref name="factory"/> are
@@ -96,6 +97,7 @@ public static class UnicycleFirmware
             StartChecks = known,
             CanCalibrate = known,
             WheelLimits = known ? ReworkedLimits : [],
+            DriveLimits = known ? ReworkedDriveLimits : [],
         };
     }
 

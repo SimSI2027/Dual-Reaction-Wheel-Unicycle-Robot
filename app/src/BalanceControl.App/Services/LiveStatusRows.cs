@@ -38,3 +38,47 @@ public sealed record GuideStepRow(int Number, string Label, bool IsDone, bool Is
 
     public override string ToString() => Spoken;
 }
+
+/// <summary>One wheel beside the drawing: its name, speed, band in words, peak and the last ten seconds.</summary>
+public sealed partial class WheelRow : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+{
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] public partial string Name { get; set; } = string.Empty;
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] public partial string SpeedText { get; set; } = "—";
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] public partial string BandText { get; set; } = string.Empty;
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] public partial Tone Tone { get; set; }
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] public partial string PeakText { get; set; } = string.Empty;
+
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] public partial double[] History { get; set; } = [];
+
+    /// <summary>The end of the dial: the trend uses the same scale.</summary>
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] public partial double Range { get; set; }
+
+    /// <summary>The stop limit in force, drawn into the trend; 0 for none.</summary>
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] public partial double Limit { get; set; }
+
+    /// <summary>What a screen reader says for the row.</summary>
+    [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] public partial string Spoken { get; set; } = string.Empty;
+
+    public override string ToString() => Spoken;
+
+    public void Show(WheelReading reading, bool live)
+    {
+        Name = reading.Name;
+        SpeedText = live ? reading.SpeedText : "—";
+        BandText = live ? reading.BandText : "no reading";
+        Tone = !live ? Tone.Neutral : reading.Band switch
+        {
+            WheelBand.Limit => Tone.Critical,
+            WheelBand.Warning => Tone.Caution,
+            _ => Tone.Neutral,
+        };
+        PeakText = reading.PeakText;
+        Range = reading.Scale.FullScale;
+        Limit = reading.Scale.Stop ?? 0;
+        Spoken = live ? reading.Spoken : $"{reading.Name}: no reading";
+    }
+}

@@ -1,0 +1,68 @@
+<UserControl
+    x:Class="BalanceControl.App.Controls.WheelsPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:BalanceControl.App.Controls"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Focusable="False">
+    <!--
+      The wheels of a robot with flywheels: a drawing of its layout whose wheels turn with the readings,
+      and beside it each wheel in words, with its trend. The page's view model brings Live.
+    -->
+    <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" Visibility="{Binding Live.HasWheels, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Wheels">
+        <StackPanel>
+            <Grid Margin="{StaticResource Gap.Below.S}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock VerticalAlignment="Center" Style="{StaticResource Text.BodyStrong}" Text="Wheels" />
+                <StackPanel Grid.Column="1" Margin="{StaticResource Gap.Left.M}" VerticalAlignment="Center" Orientation="Horizontal">
+                    <Border c:Semantic.Tone="{Binding Live.WheelsTone}" Style="{StaticResource Pill}">
+                        <TextBlock Style="{StaticResource Pill.Text}" Text="{Binding Live.WheelsState}" />
+                    </Border>
+                    <!--  For screen readers too: said when a wheel changes its band, not with every number.  -->
+                    <TextBlock x:Name="Announcement" Margin="{StaticResource Gap.Left.M}" VerticalAlignment="Center" Style="{StaticResource Text.Caption}" Text="{Binding Live.WheelsAnnouncement}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+                <ui:Button Grid.Column="2" Command="{Binding Live.ResetPeaksCommand}" Content="Reset peaks" ToolTip="The peak of each wheel starts again. A new run does that by itself." AutomationProperties.Name="Reset the wheel peaks" />
+            </Grid>
+            <!--  Side by side, and one under the other in a narrow window.  -->
+            <WrapPanel>
+                <c:WheelSchematic x:Name="Schematic" Width="{StaticResource Size.Schematic}" Margin="{StaticResource Gap.Right.L}" TextElement.FontFamily="{StaticResource Font.Text}"
+                                  Frame="{Binding Live.Wheels}" LabelFontSize="{StaticResource FontSize.Caption}" ValueFontSize="{StaticResource FontSize.Subtitle}"
+                                  Body="{DynamicResource Brush.Gauge.Tick}" Ink="{DynamicResource TextFillColorPrimaryBrush}" Rotor="{DynamicResource Brush.Gauge.Symbol}"
+                                  Stop="{DynamicResource Brush.CriticalOnSurface}" Subtle="{DynamicResource TextFillColorSecondaryBrush}" Surface="{DynamicResource Brush.Pad}"
+                                  Track="{DynamicResource Brush.Gauge.Rim}" Warn="{DynamicResource Brush.CautionOnSurface}"
+                                  ToolTip="Each wheel turns as its reading says: clockwise for positive numbers. The dashed band warns, the solid band is where the run is stopped."
+                                  AutomationProperties.Name="Wheel speeds, drawing of the robot" />
+                <ItemsControl Width="{StaticResource Size.WheelRows}" VerticalAlignment="Center" Focusable="False" IsTabStop="False" ItemsSource="{Binding Live.WheelRows}" AutomationProperties.Name="Wheel speeds">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="{StaticResource Gap.Below.S}" AutomationProperties.Name="{Binding Spoken}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding Name}" />
+                                        <TextBlock c:Semantic.Tone="{Binding Tone}" Style="{StaticResource Text.Toned}" FontSize="{StaticResource FontSize.Caption}" Text="{Binding BandText}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" HorizontalAlignment="Right">
+                                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource Text.MetricSmall}" Text="{Binding SpeedText}" />
+                                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource Text.Caption}" Text="{Binding PeakText}" />
+                                    </StackPanel>
+                                </Grid>
+                                <c:Sparkline Height="{StaticResource Size.Sparkline.Small}" Baseline="{DynamicResource Brush.Chart.Grid}" Limit="{Binding Limit}" LimitStroke="{DynamicResource Brush.CriticalOnSurface}"
+                                             Range="{Binding Range}" Stroke="{DynamicResource Brush.Chart.Wheel}" Values="{Binding History}"
+                                             AutomationProperties.Name="{Binding Name, StringFormat='{}{0}, last 10 seconds'}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </WrapPanel>
+            <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.WheelsLegend}" />
+        </StackPanel>
+    </Border>
+</UserControl>

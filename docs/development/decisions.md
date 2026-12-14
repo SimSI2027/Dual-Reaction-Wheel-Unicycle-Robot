@@ -461,3 +461,26 @@ A reworked firmware for the unicycle exists as a private project and has not bee
 - **After each run** on a reworked firmware the pages are turned once more, lying still, to read the reason and the zeros.
   Arming waits for that, about five seconds. It is the same four page keys as after switch-on, and nothing is written.
 - **A newer major version** is shown and its zeros are used; its commands are not sent.
+
+## 40. The wheel display (2026-12-13)
+
+For robots with flywheels, on the Drive page and the Dashboard: a drawing of the robot's layout (a column, one tilted flywheel
+on each side at different heights, the drive wheel on the floor) whose wheels turn with their readings. Our own drawing, made of
+lines in code.
+
+- **Turning is the integral of the speed.** Status lines arrive about five times a second; the drawing turns at the screen's
+  rate, with the speed eased towards the last reading (0.15 s). A positive reading turns clockwise. A reading of 60 turns twice
+  a second; the rate is capped so the spokes never seem to stand still.
+- **Bands follow the limit in force**: the app stops a standing run at 60 and a turn at 100, so the warning band starts at 45
+  while standing and at 60 while turning. The firmware's own limits are ticks outside the dial, shown only when a reworked
+  firmware reported itself. The drive wheel has no limit of the app's, so it has bands only then.
+- **Peaks** hold the reading furthest from zero, with its sign. They start again with the button, a new connection and each run.
+- **Trends** use the dial's scale, so the three can be compared, and show the stop limit as a dashed line.
+- **Reduced motion**: nothing turns. An arrow under each wheel and the numbers say the same, also while it does turn.
+- **High contrast and colour blindness**: the warning band is dashed and thin, the stop band solid, and every band is also said
+  in words beside the drawing. Colours come from the theme, none is fixed in the drawing.
+- **Screen readers**: the drawing is a named picture whose description is every wheel's reading; each row has the same in
+  words; one sentence is announced when a wheel changes its band, at most every 3 s, at once when it reaches a limit.
+- **Cost**: the clock runs only while the drawing is visible and a wheel moves, and a tick only changes three angles.
+- It sits between Start and the direction pad. In a small window the pad is then below the fold while running: the keyboard
+  and the STOP button do not need it.

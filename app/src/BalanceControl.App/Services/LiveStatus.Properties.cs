@@ -142,6 +142,27 @@ public sealed partial class LiveStatus
 
     [ObservableProperty] public partial string WheelRangeText { get; set; } = string.Empty;
 
+    // ---- the wheel display (robots with flywheels) ----
+
+    /// <summary>All wheels now, for the drawing; null for a robot without flywheels.</summary>
+    [ObservableProperty] public partial WheelsFrame? Wheels { get; set; }
+
+    [ObservableProperty] public partial bool HasWheels { get; set; }
+
+    /// <summary>Flywheel A, flywheel B, drive wheel: the rows beside the drawing.</summary>
+    public IReadOnlyList<WheelRow> WheelRows { get; } = [new(), new(), new()];
+
+    /// <summary>"Calm", "Close to the limit", "At the stop limit", "No readings".</summary>
+    [ObservableProperty] public partial string WheelsState { get; set; } = "No readings";
+
+    [ObservableProperty] public partial Tone WheelsTone { get; set; }
+
+    /// <summary>Where the warning starts and who stops where.</summary>
+    [ObservableProperty] public partial string WheelsLegend { get; set; } = string.Empty;
+
+    /// <summary>For screen readers: changes only when a wheel changes its band, and then at most every few seconds.</summary>
+    [ObservableProperty] public partial string WheelsAnnouncement { get; set; } = string.Empty;
+
     [ObservableProperty] public partial string GyroRangeText { get; set; } = string.Empty;
 
     // ---- balance health ----

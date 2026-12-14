@@ -331,6 +331,9 @@
             </StackPanel>
         </Grid>
 
+        <!-- Flywheels and drive wheel, as they turn: only for robots that have them -->
+        <c:WheelsPanel Margin="{StaticResource Gap.Right.L}" />
+
         <!-- Balance settings (read only): only for robots that report them -->
         <Border Margin="{StaticResource Gap.Card}" Style="{StaticResource Card}" Visibility="{Binding Live.HasTuning, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Balance settings">
             <StackPanel>

@@ -26,6 +26,10 @@
     <ProjectReference Include="..\BalanceControl.Simulator\BalanceControl.Simulator.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The tests step the wheel drawing's clock and read its angles. -->
+    <InternalsVisibleTo Include="BalanceControl.App.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <Resource Include="Assets\*.png" />
   </ItemGroup>
   <!-- Licence notices sit next to the exe (Settings > About > View opens the first). -->
