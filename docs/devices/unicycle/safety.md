@@ -6,6 +6,12 @@ These rules add to [the safety rules](../../guides/safety.md).
 
 ## Rules
 
+> **Exception for the unicycle, only for the session of 2026-12-14 (owner's work order, owner at the robot).** Its chip may be
+> written, and only by the private tool `.local/fw/flash/flash_unicycle.py`: only the robot's own backup or the reworked build,
+> each checked by its SHA-256 first; only this robot's chip (unique ID); only the flash pages those two images use; every byte read back.
+> Protection, option bytes and "go" commands do not exist in it. Battery switch off (status line below 6 V) at every write, USB
+> powers the chip. Each stage of the private flash plan needs the owner's "yes". Not for the bike. After the session: never flash.
+
 1. Never flash, erase or write firmware.
 2. Over Bluetooth send only with the Balance Control app, `stm32bc uni drive` (both below), `stm32bc uni send`
    `uni check` and `uni tune` (rule 9). `uni send` and `uni check`: key 2 (stop), the released

@@ -5,6 +5,12 @@ Last update: 2026-12-14, 0.6.0.
 
 ## 1. Current state
 
+> **Exception for the unicycle, only for the session of 2026-12-14 (owner's work order, owner at the robot).** Its chip may be
+> written, and only by the private tool `.local/fw/flash/flash_unicycle.py`: only the robot's own backup or the reworked build,
+> each checked by its SHA-256 first; only this robot's chip (unique ID); only the flash pages those two images use; every byte read back.
+> Protection, option bytes and "go" commands do not exist in it. Battery switch off (status line below 6 V) at every write, USB
+> powers the chip. Each stage of the private flash plan needs the owner's "yes". Not for the bike. After the session: never flash.
+
 **Version 0.6.0** (what is published: [releases](https://github.com/SimSI2027/STM32-Balance-Control/releases)): a wheel display for the
 unicycle, shaped input with reasons on the Drive page, a Firmware card, and support for a reworked unicycle firmware that is recognised in each
 connection and never assumed ([decisions](decisions.md) 39 to 41). To the stock firmware the app sends exactly what 0.5.2 sent. 0.5.2 held

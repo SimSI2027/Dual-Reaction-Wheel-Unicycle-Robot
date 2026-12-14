@@ -9,6 +9,12 @@ committed); before ending, update both and commit the first.**
 
 ## HARD SAFETY RULES: obey in every session (Phase 4)
 
+> **Exception for the unicycle, only for the session of 2026-12-14 (owner's work order, owner at the robot).** Its chip may be
+> written, and only by the private tool `.local/fw/flash/flash_unicycle.py`: only the robot's own backup or the reworked build,
+> each checked by its SHA-256 first; only this robot's chip (unique ID); only the flash pages those two images use; every byte read back.
+> Protection, option bytes and "go" commands do not exist in it. Battery switch off (status line below 6 V) at every write, USB
+> powers the chip. Each stage of the private flash plan needs the owner's "yes". Not for the bike. After the session: never flash.
+
 1. Never flash, erase, write or modify firmware/EEPROM/Flash. Never run stm32flash,
    STM32CubeProgrammer, FlyMcu, ST-Link or any flashing tool. Never attempt readout-unprotect
    (it erases the chip). The ROM bootloader may be used only through `stm32bc dump`
