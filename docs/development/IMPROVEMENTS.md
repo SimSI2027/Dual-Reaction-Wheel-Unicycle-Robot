@@ -37,7 +37,7 @@ State at 0.5.2: everything that needs no robot is done, except the firmware rewo
 | 18 | **Done (0.5.2).** Disarm after a long idle time | S | Opus 5.5 |
 | 19 | **Done (0.5.2).** Logs: survive a full disk, remove old runs | S | Sonnet 5.5 |
 | 20 | **Done (0.5.2).** Release extras | S | Sonnet 5.5 |
-| 21 | Split the three largest files | M | Opus 5.5 |
+| 21 | **Done (0.5.2).** Split the three largest files | M | Opus 5.5 |
 
 ## Must
 
@@ -191,7 +191,7 @@ attestation, and sign only if a free certificate for open source is granted.
 **Done in 0.5.2** ([decisions](decisions.md) 37), except signing: the exe stays available alone, with the notices inside.
 
 **21. Split the three largest files** (*read*): `SafetyController` (about 2,000 lines in three parts), `LiveStatus` and `cli.py`. Only
-after items 1, 2, 7 and 8, and never mixed with a change in behaviour.
+after items 1, 2, 7 and 8, and never mixed with a change in behaviour. **Done in 0.5.2**, as moves only.
 
 ## Gaps that software on the PC cannot close
 

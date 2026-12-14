@@ -1,0 +1,273 @@
+using System.Collections.ObjectModel;
+using BalanceControl.App.Controls;
+using BalanceControl.Core.Devices;
+using BalanceControl.Core.Link;
+using BalanceControl.Core.Protocol;
+using BalanceControl.Core.Safety;
+using BalanceControl.Core.Telemetry;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace BalanceControl.App.Services;
+
+/// <summary>The values the pages bind to.</summary>
+public sealed partial class LiveStatus
+{
+    public ObservableCollection<TuningRow> Tuning { get; } = [];
+
+    public ObservableCollection<DiscoveredBike> Discovered { get; } = [];
+
+    /// <summary>Open balance health findings, most severe first.</summary>
+    public ObservableCollection<HealthCard> HealthCards { get; } = [];
+
+    // ---- connection ----
+    [ObservableProperty] public partial ConnectionPhase Phase { get; set; }
+
+    [ObservableProperty] public partial string ConnectionTitle { get; set; } = "Not connected";
+
+    [ObservableProperty] public partial string? ConnectionDetail { get; set; }
+
+    [ObservableProperty] public partial Tone ConnectionTone { get; set; }
+
+    [ObservableProperty] public partial bool IsConnected { get; set; }
+
+    [ObservableProperty] public partial bool IsBusy { get; set; }
+
+    [ObservableProperty] public partial bool IsDemo { get; set; }
+
+    [ObservableProperty] public partial string? DeviceName { get; set; }
+
+    [ObservableProperty] public partial string? DeviceType { get; set; }
+
+    [ObservableProperty] public partial string? MaskedAddress { get; set; }
+
+    [ObservableProperty] public partial string SignalText { get; set; } = "Unknown";
+
+    [ObservableProperty] public partial string? SignalDetail { get; set; }
+
+    [ObservableProperty] public partial int SignalBars { get; set; }
+
+    // ---- profile ----
+    [ObservableProperty] public partial IDeviceProfile Profile { get; set; } = DeviceProfiles.Default;
+
+    /// <summary>False for a monitor-only robot: nothing can be sent, so nothing can be armed.</summary>
+    [ObservableProperty] public partial bool CanCommand { get; set; } = true;
+
+    [ObservableProperty] public partial string? CommandNote { get; set; }
+
+    /// <summary>The step that sets the approved balance settings, in words; null without one.</summary>
+    [ObservableProperty] public partial string? GainsNote { get; set; }
+
+    [ObservableProperty] public partial Tone GainsTone { get; set; }
+
+    /// <summary>Started and stopped by command (see BalanceRules): shows the run panel and the second axis.</summary>
+    [ObservableProperty] public partial bool HasStart { get; set; }
+
+    /// <summary>The speed can be chosen.</summary>
+    [ObservableProperty] public partial bool HasSpeed { get; set; } = true;
+
+    [ObservableProperty] public partial string TurnLeftText { get; set; } = "Steer left";
+
+    [ObservableProperty] public partial string TurnRightText { get; set; } = "Steer right";
+
+    [ObservableProperty] public partial string DriveSubtitle { get; set; } = string.Empty;
+
+    [ObservableProperty] public partial string GuideSummary { get; set; } = string.Empty;
+
+    /// <summary>The balance zeros in words, for the read-outs.</summary>
+    [ObservableProperty] public partial string ZerosText { get; set; } = string.Empty;
+
+    /// <summary>The profile reports balance settings (the bike's PID gains).</summary>
+    [ObservableProperty] public partial bool HasTuning { get; set; } = true;
+
+    /// <summary>"bike", "robot": the profile's short name, for sentences.</summary>
+    [ObservableProperty] public partial string Noun { get; set; } = "robot";
+
+    [ObservableProperty] public partial string BandsTip { get; set; } = string.Empty;
+
+    // ---- telemetry ----
+    [ObservableProperty] public partial bool IsLive { get; set; }
+
+    [ObservableProperty] public partial Tone TelemetryTone { get; set; }
+
+    [ObservableProperty] public partial string RateText { get; set; } = "No data";
+
+    [ObservableProperty] public partial double? Roll { get; set; }
+
+    [ObservableProperty] public partial string RollText { get; set; } = "—";
+
+    [ObservableProperty] public partial string PostureText { get; set; } = "Unknown";
+
+    [ObservableProperty] public partial Posture Posture { get; set; }
+
+    [ObservableProperty] public partial string GyroText { get; set; } = "—";
+
+    [ObservableProperty] public partial string WheelText { get; set; } = "—";
+
+    [ObservableProperty] public partial string PitchText { get; set; } = "—";
+
+    [ObservableProperty] public partial string WheelBText { get; set; } = "—";
+
+    /// <summary>Both flywheels, or the one actuator.</summary>
+    [ObservableProperty] public partial string WheelsText { get; set; } = "—";
+
+    [ObservableProperty] public partial string LeanText { get; set; } = "—";
+
+    [ObservableProperty] public partial string BatteryText { get; set; } = "—";
+
+    [ObservableProperty] public partial string BatteryPercentText { get; set; } = "Unknown";
+
+    [ObservableProperty] public partial double BatteryPercent { get; set; }
+
+    [ObservableProperty] public partial bool BatteryKnown { get; set; }
+
+    [ObservableProperty] public partial bool BatteryLow { get; set; }
+
+    [ObservableProperty] public partial Tone BatteryTone { get; set; }
+
+    [ObservableProperty] public partial string BatteryNote { get; set; } = "Waiting for a reading";
+
+    [ObservableProperty] public partial bool TuningKnown { get; set; }
+
+    [ObservableProperty] public partial bool TuningMatches { get; set; }
+
+    [ObservableProperty] public partial string MalformedText { get; set; } = "0";
+
+    [ObservableProperty] public partial double[] RollHistory { get; set; } = [];
+
+    [ObservableProperty] public partial double[] GyroHistory { get; set; } = [];
+
+    [ObservableProperty] public partial double[] WheelHistory { get; set; } = [];
+
+    [ObservableProperty] public partial double[] WheelBHistory { get; set; } = [];
+
+    [ObservableProperty] public partial string WheelRangeText { get; set; } = string.Empty;
+
+    [ObservableProperty] public partial string GyroRangeText { get; set; } = string.Empty;
+
+    // ---- balance health ----
+    [ObservableProperty] public partial bool HasHealthIssue { get; set; }
+
+    [ObservableProperty] public partial string HealthText { get; set; } = "Unknown";
+
+    [ObservableProperty] public partial Tone HealthTone { get; set; }
+
+    /// <summary>False when the profile declares no health rules, or nothing is connected.</summary>
+    [ObservableProperty] public partial bool HealthMonitored { get; set; }
+
+    /// <summary>"Acknowledged: Battery low" while an acknowledged finding is still active.</summary>
+    [ObservableProperty] public partial string? HealthAcknowledged { get; set; }
+
+    [ObservableProperty] public partial string? GyroRestText { get; set; }
+
+    // ---- start guide ----
+
+    /// <summary>The connected robot has a guided start and the guide is not running: offer it.</summary>
+    [ObservableProperty] public partial bool GuideOffered { get; set; }
+
+    [ObservableProperty] public partial bool GuideActive { get; set; }
+
+    /// <summary>Steps 1 to 3: waiting for the owner or the robot.</summary>
+    [ObservableProperty] public partial bool GuideWaiting { get; set; }
+
+    /// <summary>The "release now" moment.</summary>
+    [ObservableProperty] public partial bool GuideIsCue { get; set; }
+
+    [ObservableProperty] public partial bool GuideIsOutcome { get; set; }
+
+    [ObservableProperty] public partial bool GuideFailed { get; set; }
+
+    [ObservableProperty] public partial int GuideNumber { get; set; }
+
+    [ObservableProperty] public partial string GuideTitle { get; set; } = string.Empty;
+
+    [ObservableProperty] public partial string GuideInstruction { get; set; } = string.Empty;
+
+    [ObservableProperty] public partial Tone GuideTone { get; set; }
+
+    [ObservableProperty] public partial IReadOnlyList<GuideStepRow> GuideSteps { get; set; } = [];
+
+    /// <summary>Demo mode: says that the simulated owner does the hands-on steps.</summary>
+    [ObservableProperty] public partial string? GuideDemoNote { get; set; }
+
+    [ObservableProperty] public partial bool SoundOn { get; set; }
+
+    // ---- safety ----
+    [ObservableProperty] public partial bool IsArmed { get; set; }
+
+    [ObservableProperty] public partial DriveMode? Mode { get; set; }
+
+    [ObservableProperty] public partial string ArmTitle { get; set; } = "Disarmed";
+
+    [ObservableProperty] public partial string ArmDetail { get; set; } = "Nothing will be sent until you arm.";
+
+    [ObservableProperty] public partial Tone ArmTone { get; set; }
+
+    [ObservableProperty] public partial string? Lockout { get; set; }
+
+    [ObservableProperty] public partial bool HasAlert { get; set; }
+
+    [ObservableProperty] public partial string? AlertTitle { get; set; }
+
+    [ObservableProperty] public partial string? AlertMessage { get; set; }
+
+    [ObservableProperty] public partial Tone AlertTone { get; set; }
+
+    [ObservableProperty] public partial AlertLevel AlertLevel { get; set; }
+
+    [ObservableProperty] public partial DriveIntent Intent { get; set; }
+
+    [ObservableProperty] public partial int DriveDirection { get; set; }
+
+    [ObservableProperty] public partial int TurnDirection { get; set; }
+
+    [ObservableProperty] public partial bool GoingForward { get; set; }
+
+    [ObservableProperty] public partial bool GoingBack { get; set; }
+
+    [ObservableProperty] public partial bool TurningLeft { get; set; }
+
+    [ObservableProperty] public partial bool TurningRight { get; set; }
+
+    [ObservableProperty] public partial bool GoingStraight { get; set; } = true;
+
+    [ObservableProperty] public partial string CommandText { get; set; } = "Stopped";
+
+    [ObservableProperty] public partial string FrameText { get; set; } = "—";
+
+    [ObservableProperty] public partial string FrameDetail { get; set; } = "Nothing sent yet";
+
+    [ObservableProperty] public partial string TxCountText { get; set; } = "0";
+
+    [ObservableProperty] public partial bool StopConfirmed { get; set; } = true;
+
+    /// <summary>
+    /// Disarmed, and the last stop was not acknowledged. (While armed and moving a stop is always
+    /// outstanding; that is not a fault.)
+    /// </summary>
+    [ObservableProperty] public partial bool StopOwed { get; set; }
+
+    [ObservableProperty] public partial string DriveHint { get; set; } = "Arm to drive.";
+
+    [ObservableProperty] public partial bool InputLocked { get; set; }
+
+    [ObservableProperty] public partial string SpeedText { get; set; } = "6.00";
+
+    [ObservableProperty] public partial string PadText { get; set; } = string.Empty;
+
+    // ---- runs of a robot that is started by command ----
+    [ObservableProperty] public partial bool SupervisedOn { get; set; }
+
+    /// <summary>The app starts it by itself once it is held still.</summary>
+    [ObservableProperty] public partial bool AutoStart { get; set; }
+
+    [ObservableProperty] public partial bool IsRunning { get; set; }
+
+    /// <summary>Which other ways stop it, next to the STOP button.</summary>
+    [ObservableProperty] public partial string StopHint { get; set; } = string.Empty;
+
+    /// <summary>Start would be sent now.</summary>
+    [ObservableProperty] public partial bool CanStart { get; set; }
+
+    /// <summary>What happens now, or what Start is waiting for.</summary>
+    [ObservableProperty] public partial string RunText { get; set; } = string.Empty;
+}

@@ -1,0 +1,113 @@
+using System.Globalization;
+using BalanceControl.Core.Devices;
+using BalanceControl.Core.Protocol;
+using BalanceControl.Core.Telemetry;
+using Microsoft.Extensions.Logging;
+
+namespace BalanceControl.Core.Safety;
+
+/// <summary>What the app is told: the status, its change event, and keeping the PC awake.</summary>
+public sealed partial class SafetyController
+{
+    private SafetyStatus StatusLocked() => new()
+    {
+        IsConnected = _link is { IsConnected: true },
+        IsArmed = _armed,
+        Mode = _armed ? _mode : null,
+        Current = _current,
+        Intent = _armed ? _intent : DriveIntent.None,
+        StopConfirmed = _stopConfirmed,
+        StopAcknowledged = _stopAcknowledged,
+        LooksActive = _balancing,
+        InputLocked = _inputLocked,
+        FocusLost = _armed && _focusLost,
+        Stranded = _stranded,
+        PauseNote = _pauseNote,
+        Baseline = _baseline,
+        Lockout = _lockout,
+        Alert = _alert,
+        LastTx = _lastTx,
+        TxCount = _txCount,
+        SupervisedOn = _supervised,
+        IsRunning = _running,
+        RunLimit = RunLimitLocked(_link?.Profile ?? _telemetry.Profile),
+        RunRemaining = _running ? RunRemainingLocked() : null,
+        StartGate = _startGate,
+        AutoStart = _autoStart,
+        Gains = _gainsState,
+        GainsNote = GainsNoteLocked(),
+        Policy = _policy,
+        Profile = _link?.Profile ?? _telemetry.Profile,
+    };
+
+    private void Notify()
+    {
+        bool armed;
+        object signature;
+        lock (_gate)
+        {
+            armed = _armed;
+            signature = (_armed, _mode, _alert, _lockout, (_stopConfirmed, _stopAcknowledged, _balancing), _current, _inputLocked, _pauseNote, _baseline, _link, _policy, _stranded, _focusLost, (_supervised, _running, _runLimit, _startGate, _gainsState));
+            if (Equals(signature, _signature))
+            {
+                signature = null!;
+            }
+            else
+            {
+                _signature = signature;
+            }
+        }
+
+        SyncMarker();
+        SetKeepAwake(armed);
+        if (signature is not null)
+        {
+            try
+            {
+                Changed?.Invoke(this, EventArgs.Empty);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "A listener of the safety state failed");
+            }
+        }
+    }
+
+    private void SetKeepAwake(bool on)
+    {
+        lock (_awakeGate)
+        {
+            if (_keepAwakeOn == on)
+            {
+                return;
+            }
+
+            _keepAwakeOn = on;
+            try
+            {
+                _keepAwake.Set(on);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Keep-awake change failed");
+            }
+        }
+    }
+
+    private static string Describe(IDeviceProfile profile, DriveMode mode) =>
+        profile.Modes.FirstOrDefault(m => m.Mode == mode) is { } info ? $"{info.Title} mode ({info.Summary.TrimEnd('.').ToLowerInvariant()})" : mode.ToString();
+
+    private static string Fmt(double? value) =>
+        value?.ToString("0.0", CultureInfo.InvariantCulture) ?? "unknown";
+
+    /// <summary>"bike", "unicycle": the device in use, for messages.</summary>
+    private string NameLocked() =>
+        (_link?.Profile ?? (_earlier is { } earlier ? DeviceProfiles.Find(earlier.ProfileId) : null) ?? _telemetry.Profile).ShortName;
+
+    private static string Received(TelemetrySnapshot s) => s.Profile.Balance is null
+        ? $"roll {Fmt(s.Roll)} gyro {s.Gyro} wheel {s.Wheel}"
+        : $"lean {Fmt(s.Roll)} pitch {Fmt(s.Pitch)} flywheels {s.Wheel} {s.WheelB} drive {s.Gyro}";
+
+    private static string AgeMs(TelemetrySnapshot snapshot) =>
+        snapshot.Age == TimeSpan.MaxValue ? "∞" : ((int)snapshot.Age.TotalMilliseconds).ToString(CultureInfo.InvariantCulture);
+}

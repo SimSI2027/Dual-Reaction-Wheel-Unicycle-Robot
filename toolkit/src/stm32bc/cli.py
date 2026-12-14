@@ -11,17 +11,13 @@ import contextlib
 import hashlib
 import json
 import sys
-import threading
 import time
 from pathlib import Path
 
-from rich.console import Console
 from rich.live import Live
 from rich.markup import escape
-from rich.table import Table
 
 from . import __version__
-from .bluetooth import bt_info, inspect
 from .bootloader import (
     DEFAULT_BAUD,
     FLASH_BASE,
@@ -32,13 +28,22 @@ from .bootloader import (
     open_port,
     run_dump,
 )
-from .capture import BAUD_RATES, baud_scan, capture, file_stamp, save_notifications
-from .diff import diff_captures
+from .capture import BAUD_RATES, file_stamp
+from .cli_read import (
+    cmd_baud_scan,
+    cmd_ble_inspect,
+    cmd_bt_info,
+    cmd_diff,
+    cmd_log,
+    cmd_ports,
+    cmd_report,
+    cmd_uni_decode,
+    cmd_uni_listen,
+)
 from .drive import VIRTUAL_KEYS, run_drive, windows_key_reader
 from .ports import is_com_port, list_com_ports
-from .report import render
 from .robot_lock import robot_lock
-from .telemetry import TAG_NAMES, Telemetry, posture, watch, watch_port
+from .telemetry import Telemetry, watch, watch_port
 from .transmit import MAX_HOLD, MAX_WAIT_UPRIGHT, load_whitelist, run_session
 from .uni_drive import RUN_LIMITS, UniDriver, run_uni_drive
 from .uni_transmit import (
@@ -51,7 +56,20 @@ from .uni_transmit import (
     run_uni_send,
     run_uni_tune,
 )
-from .unicycle import STATUS_CHAR, WARNING_VOLTS, UniTelemetry, summarize
+from .unicycle import STATUS_CHAR, UniTelemetry
+from .views import (
+    JsonLines,
+    beep,
+    console,
+    drive_panel,
+    lay_it_down,
+    new_table,
+    telemetry_table,
+    uni_drive_panel,
+    uni_ranges,
+    uni_table,
+    window_text,
+)
 
 
 def _protocol_file(*parts: str) -> Path:
@@ -65,175 +83,15 @@ WHITELIST = _protocol_file("candidates.yaml")
 UNI_PROFILE = _protocol_file("devices", "unicycle.yaml")
 FIRMWARE_DIR = Path(".local") / "Vendor" / "firmware"  # gitignored: firmware is never published
 
-console = Console()
-
-
-def _save(result: dict, out_dir: Path, name: str) -> Path:
-    out_dir.mkdir(parents=True, exist_ok=True)
-    path = out_dir / f"{file_stamp()}_{name}.json"
-    path.write_text(json.dumps(result, indent=1), encoding="utf-8")
-    console.print(f"Saved {path.as_posix()}")
-    return path
-
-
-def _table(*headers: str) -> Table:
-    table = Table()
-    for header in headers:
-        table.add_column(header, overflow="fold")
-    return table
-
-
-def cmd_ports(args) -> int:
-    ports = list_com_ports()
-    if args.json:
-        print(json.dumps(ports, indent=1))
-        return 0
-    if not ports:
-        console.print("No COM ports found.")
-        return 0
-    table = _table("Port", "VID:PID", "Kind", "Description", "HWID")
-    for p in ports:
-        table.add_row(
-            p["device"], p["vid_pid"] or "-", p["kind"], escape(p["description"]), escape(p["hwid"])
-        )
-    console.print(table)
-    return 0
-
-
-def cmd_bt_info(args) -> int:
-    result = bt_info(scan_seconds=args.scan)
-    console.print(f"Working Bluetooth adapter: {'yes' if result['adapter_ok'] else 'NO'}")
-    for a in result["adapters"]:
-        console.print(f"  adapter: {escape(str(a['name']))} [{a['status']}]")
-    for d in result["paired"]:
-        console.print(f"  paired ({d['transport']}): {escape(str(d['name']))} [{d['status']}]")
-    if result["ble_error"]:
-        console.print(f"BLE scan failed: {escape(result['ble_error'])}")
-    elif args.scan > 0:
-        table = _table("Name", "Address", "RSSI", "Service UUIDs", "Manufacturer data")
-        for d in result["ble_devices"]:
-            table.add_row(
-                escape(d["name"] or "-"),
-                d["address"],
-                str(d["rssi"]),
-                "\n".join(d["uuids"]),
-                "\n".join(f"{k}: {v}" for k, v in d["manufacturer_data"].items()),
-            )
-        console.print(table)
-    _save(result, args.out, "bt-info")
-    return 0
-
-
-def cmd_ble_inspect(args) -> int:
-    result = asyncio.run(inspect(args.address, args.seconds))
-    for service in result["services"]:
-        console.print(f"Service {service['uuid']} {escape(service['description'])}")
-        for c in service["chars"]:
-            value = f" = {c['value_hex']}" if c.get("value_hex") else ""
-            console.print(f"  {c['uuid']} {','.join(c['properties'])}{value}")
-    console.print(f"Notifications received: {len(result['notifications'])}")
-    for n in result["notifications"][:20]:
-        console.print(f"  {n['t']:8.3f} {n['uuid']} {n['hex']}")
-    _save(result, args.out, "ble-inspect")
-    if args.label:
-        path = save_notifications(args.label, result, args.out)
-        console.print(f"Capture saved to {path.as_posix()}")
-    return 0
-
-
-def cmd_baud_scan(args) -> int:
-    args.out.mkdir(parents=True, exist_ok=True)
-    stamp = file_stamp()
-
-    def keep(baud: int, data: bytes) -> None:
-        if data:
-            (args.out / f"{stamp}_scan-{baud}.bin").write_bytes(data)
-
-    result = baud_scan(
-        args.port,
-        dwell=args.dwell,
-        bauds=tuple(args.bauds),
-        progress=lambda b: console.print(f"listening at {b} baud..."),
-        keep=keep,
-    )
-    table = _table("Rank", "Baud", "Score", "Bytes", "Printable", "Entropy", "Frame", "Class")
-    for rank, r in enumerate(result["results"], 1):
-        framing = r["framing"]
-        table.add_row(
-            str(rank),
-            str(r["baud"]),
-            str(r["score"]),
-            str(r["bytes"]),
-            str(r["printable_ratio"]),
-            str(r["entropy"]),
-            f"{framing['header']} / {framing['length']}" if framing else "-",
-            r["classification"],
-        )
-    console.print(table)
-    if not any(r["bytes"] for r in result["results"]):
-        console.print("No data at any baud rate: the board may not transmit on this port.")
-    _save(result, args.out, "baud-scan")
-    return 0
-
-
-def cmd_log(args) -> int:
-    until = f"{args.seconds} s" if args.seconds else "Ctrl+C"
-    console.print(f"Listening on {args.port} at {args.baud} baud until {until}...")
-    path = capture(args.label, args.port, args.baud, args.seconds, args.out)
-    meta = json.loads(path.read_text(encoding="utf-8"))
-    console.print(f"{meta['bytes']} bytes in {meta['duration_s']} s -> {path.as_posix()}")
-    return 0
-
-
-def cmd_uni_listen(args) -> int:
-    baud = 115200 if args.link == "usb" else 9600
-    console.print(f"Listening on {args.port} for {args.seconds} s, sending nothing...")
-    path = capture(args.label, args.port, baud, args.seconds, args.out)
-    meta = json.loads(path.read_text(encoding="utf-8"))
-    data = (path.parent / meta["bin_file"]).read_bytes()
-    print(json.dumps(summarize(args.link, data, meta["duration_s"], meta["chunks"]), indent=1))
-    console.print(f"Raw bytes: {(path.parent / meta['bin_file']).as_posix()}")
-    return 0
-
-
-def cmd_uni_decode(args) -> int:
-    print(json.dumps(summarize(args.link, args.capture.read_bytes(), None), indent=1))
-    return 0
-
-
-def _uni_table(t: UniTelemetry, info: dict) -> Table:
-    table = _table("Field", "Value")
-    r = t.latest
-    table.add_row("balancing", escape(t.state))
-    if r is not None:
-        low = "  LOW" if r.volts < WARNING_VOLTS else ""
-        table.add_row("angle A (roll in the source)", f"{r.roll}")
-        table.add_row("angle B (pitch in the source)", f"{r.pitch}")
-        table.add_row("battery", f"{r.volts} V{low}")
-        table.add_row("flywheel A, B", f"{r.encoder_a}, {r.encoder_b}")
-        table.add_row("drive wheel", f"{r.encoder_c}")
-        table.add_row("gains", f"{r.gains} ({r.gain_set or 'NOT SEEN BEFORE'})")
-    table.add_row("lines/s", f"{t.rate():.1f}")
-    table.add_row("last line age", f"{t.age():.2f} s")
-    table.add_row("lines", str(t.count))
-    return table
-
-
-def _uni_ranges(stats: dict) -> str:
-    ranges = [
-        f"{k} {v[0]}..{v[1]}" for k, v in stats.items() if isinstance(v, list) and len(v) == 2
-    ]
-    return f"{stats['n']} lines  " + "  ".join(ranges)
-
 
 def cmd_uni_monitor(args) -> int:
     path = args.out / f"{file_stamp()}_uni-monitor.jsonl"
-    log = _JsonLines(path, {"event": "session", "kind": "uni-monitor", "version": __version__})
+    log = JsonLines(path, {"event": "session", "kind": "uni-monitor", "version": __version__})
     try:
         with Live(console=console, auto_refresh=False) as live:
 
             def show(t, info):
-                live.update(_uni_table(t, info), refresh=True)
+                live.update(uni_table(t, info), refresh=True)
 
             if is_com_port(args.address):
                 require_spp_port(args.address)
@@ -243,7 +101,7 @@ def cmd_uni_monitor(args) -> int:
                 t = asyncio.run(watch(args.address, args.seconds, show, log, **options))
     finally:
         log.close()
-    console.print(_uni_ranges(t.window(0, float("inf"))))
+    console.print(uni_ranges(t.window(0, float("inf"))))
     console.print(f"Balancing: {escape(t.state)}. Nothing was sent. Log: {path.as_posix()}")
     return 0 if t.count else 3
 
@@ -258,7 +116,7 @@ def cmd_uni_send(args) -> int:
     if not 1 <= args.settle <= 30:
         raise ValueError("--settle must be 1 to 30 s")
     path = args.out / f"{file_stamp()}_uni-send-{name}.jsonl"
-    log = _JsonLines(
+    log = JsonLines(
         path,
         {"event": "session", "kind": "uni-send", "version": __version__, "action": name},
     )
@@ -276,12 +134,12 @@ def cmd_uni_send(args) -> int:
     finally:
         log.close()
     if session["baseline"]:
-        console.print(f"before: {_uni_ranges(session['baseline'])}")
+        console.print(f"before: {uni_ranges(session['baseline'])}")
     for result in session["results"]:
         if not result["accepted"]:
             continue
         console.print(f"Write accepted by the Bluetooth module in {result['write_ms']} ms.")
-        console.print(f"after:  {_uni_ranges(result['after'])}")
+        console.print(f"after:  {uni_ranges(result['after'])}")
         console.print(f"Balancing: {escape(result['state'])}")
         if result["action"] == "page":
             before, after = result["gains"]
@@ -306,7 +164,7 @@ def cmd_uni_send(args) -> int:
 def cmd_uni_tune(args) -> int:
     name = f"{args.gain} {args.value}"
     path = args.out / f"{file_stamp()}_uni-tune-{args.gain}-{args.value}.jsonl"
-    log = _JsonLines(
+    log = JsonLines(
         path, {"event": "session", "kind": "uni-tune", "version": __version__, "action": name}
     )
     try:
@@ -322,7 +180,7 @@ def cmd_uni_tune(args) -> int:
     finally:
         log.close()
     if session["baseline"]:
-        console.print(f"before: {_uni_ranges(session['baseline'])}")
+        console.print(f"before: {uni_ranges(session['baseline'])}")
     for result in session["results"]:
         if result["accepted"]:
             before, after = result["gains"]
@@ -341,51 +199,9 @@ def cmd_uni_tune(args) -> int:
     return 0
 
 
-def cmd_diff(args) -> int:
-    result = diff_captures(args.captures)
-    for c in result["captures"]:
-        console.print(f"{c['label']}: {c['bytes']} bytes, {c['format']}")
-    labels = [c["label"] for c in result["captures"]]
-    table = _table("Field", "Changed", *labels)
-    for field in result["fields"][: args.limit]:
-        table.add_row(
-            escape(field["field"]),
-            "YES" if field["changed"] else "",
-            *[f"{s['mean']} [{s['min']:g}..{s['max']:g}]" if s else "-" for s in field["stats"]],
-        )
-    console.print(table)
-    _save(result, args.out, "diff")
-    return 0
-
-
-def cmd_report(args) -> int:
-    text = render(args.input)
-    output = args.output or Path(".local/reports") / f"{args.input.stem}.md"
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(text, encoding="utf-8")
-    console.print(f"Report written to {output.as_posix()}")
-    return 0
-
-
-class _JsonLines:
-    """Session log: one JSON object per line, RX and TX interleaved in time order."""
-
-    def __init__(self, path: Path, header: dict) -> None:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        self.path = path
-        self._file = path.open("w", encoding="utf-8")
-        self(header)
-
-    def __call__(self, event: dict) -> None:
-        self._file.write(json.dumps(event) + "\n")
-
-    def close(self) -> None:
-        self._file.close()
-
-
 def cmd_candidates(args) -> int:
     families = load_whitelist(args.whitelist)
-    table = _table("Rank", "Family", "Confidence", "Action", "Bytes", "Source")
+    table = new_table("Rank", "Family", "Confidence", "Action", "Bytes", "Source")
     for family in families.values():
         for action, frame in family.frames.items():
             table.add_row(
@@ -400,29 +216,14 @@ def cmd_candidates(args) -> int:
     return 0
 
 
-def _telemetry_table(t: Telemetry, info: dict) -> Table:
-    snap = t.snapshot()
-    table = _table("Field", "Value")
-    table.add_row("posture", snap["posture"])
-    for name in ("roll", "gyro", "wheel"):
-        table.add_row(name, "-" if snap[name] is None else str(snap[name]))
-    table.add_row("fast packets/s", str(snap["rate_hz"]))
-    table.add_row("last frame age", f"{snap['age_s']:.2f} s")
-    for tag, name in TAG_NAMES.items():
-        table.add_row(f"{name} ({tag})", snap["tags"].get(tag, "-"))
-    table.add_row("unexpected packets", str(snap["unknown"]))
-    table.add_row("MTU", str(info.get("mtu")))
-    return table
-
-
 def cmd_monitor(args) -> int:
     path = args.out / f"{file_stamp()}_monitor.jsonl"
-    log = _JsonLines(path, {"event": "session", "kind": "monitor", "tool_version": __version__})
+    log = JsonLines(path, {"event": "session", "kind": "monitor", "tool_version": __version__})
     try:
         with Live(console=console, auto_refresh=False) as live:
 
             def update(t: Telemetry, info: dict) -> None:
-                live.update(_telemetry_table(t, info), refresh=True)
+                live.update(telemetry_table(t, info), refresh=True)
 
             telemetry = asyncio.run(watch(args.address, args.seconds, update, log))
     finally:
@@ -431,55 +232,6 @@ def cmd_monitor(args) -> int:
         console.print(f"unexpected packet: {packet}")
     console.print(f"Log saved to {path.as_posix()}")
     return 0
-
-
-def _window(stats: dict | None) -> str:
-    if not stats or not stats.get("n"):
-        return "-"
-    parts = []
-    for name in ("roll", "gyro", "wheel"):
-        low, high, _mean = stats[name]
-        parts.append(f"{name} {low:g}..{high:g}")
-    return "  ".join(parts)
-
-
-_GLYPHS = {
-    "L": ["#    ", "#    ", "#    ", "#    ", "#####"],
-    "A": [" ### ", "#   #", "#####", "#   #", "#   #"],
-    "Y": ["#   #", " # # ", "  #  ", "  #  ", "  #  "],
-    "I": ["#####", "  #  ", "  #  ", "  #  ", "#####"],
-    "T": ["#####", "  #  ", "  #  ", "  #  ", "  #  "],
-    "D": ["#### ", "#   #", "#   #", "#   #", "#### "],
-    "O": [" ### ", "#   #", "#   #", "#   #", " ### "],
-    "W": ["#   #", "#   #", "# # #", "## ##", "#   #"],
-    "N": ["#   #", "##  #", "# # #", "#  ##", "#   #"],
-    " ": ["   "] * 5,
-}
-
-
-def big_text(text: str) -> str:
-    rows = [" ".join(_GLYPHS[c][row] for c in text) for row in range(5)]
-    return "\n".join(rows)
-
-
-def _beep(pattern: list[tuple[int, int]]) -> None:
-    """Audible cue for a hands-free operator; runs in a thread so telemetry keeps flowing."""
-    try:
-        import winsound
-    except ImportError:  # not Windows
-        return
-
-    def play() -> None:
-        for frequency, ms in pattern:
-            winsound.Beep(frequency, ms)
-            time.sleep(0.08)
-
-    threading.Thread(target=play).start()
-
-
-def _lay_it_down() -> None:
-    console.print(big_text("LAY IT DOWN"), style="bold white on red")
-    _beep([(600, 400)] * 3)
 
 
 def cmd_send(args) -> int:
@@ -501,15 +253,15 @@ def cmd_send(args) -> int:
     def signal(name: str) -> None:
         signals.append(name)
         if name == "waiting":
-            _beep([(1000, 250), (1000, 250)])  # lift now
+            beep([(1000, 250), (1000, 250)])  # lift now
         elif name == "armed":
-            _beep([(1500, 150)])  # frame is being sent
+            beep([(1500, 150)])  # frame is being sent
         elif name == "stopped" and args.upright:
-            _lay_it_down()
+            lay_it_down()
 
     name = f"send-{family.id}-{'-'.join(args.action)}"
     path = args.out / f"{file_stamp()}_{name}.jsonl"
-    log = _JsonLines(
+    log = JsonLines(
         path,
         {
             "event": "session",
@@ -544,12 +296,12 @@ def cmd_send(args) -> int:
     finally:
         log.close()
         if args.upright and "stopped" not in signals:
-            _lay_it_down()  # refused, tripped or interrupted: the owner still lays it down
+            lay_it_down()  # refused, tripped or interrupted: the owner still lays it down
     for result in session["results"]:
         console.print(f"[bold]{result['action']}[/] ({result['hex']}) held {result['held_s']} s")
-        console.print(f"  before: {_window(result['pre'])}")
-        console.print(f"  during: {_window(result['during'])}")
-        console.print(f"  after:  {_window(result['after'])}")
+        console.print(f"  before: {window_text(result['pre'])}")
+        console.print(f"  during: {window_text(result['during'])}")
+        console.print(f"  after:  {window_text(result['after'])}")
     baseline = session.get("baseline") or {}
     changed = baseline.get("tuning") and session["final_tuning"] != baseline["tuning"]
     console.print(
@@ -569,19 +321,6 @@ def cmd_send(args) -> int:
             console.print("After a power cycle, run `monitor`: did the change persist?")
         return 3
     return 0
-
-
-def _drive_panel(sender, action: str, note: str, floor: bool) -> Table:
-    t = sender.telemetry
-    table = _table("Field", "Value")
-    table.add_row("mode", "FLOOR (upright)" if floor else "bike on its side")
-    table.add_row("sending", action.replace("_", " ").upper())
-    table.add_row("last TX frame", sender.family.frames[action].data.decode())
-    table.add_row("roll", f"{t.roll:.1f}  ({posture(t.roll)})")
-    table.add_row("reaction wheel", str(t.wheel))
-    table.add_row("battery", str(t.battery))
-    table.add_row("note", escape(note) or "-")
-    return table
 
 
 SUPERVISED_POINTS = (
@@ -612,28 +351,13 @@ def _forget_typed_keys() -> None:
         msvcrt.getwch()
 
 
-def _uni_drive_panel(driver: UniDriver, note: str) -> Table:
-    t, table = driver.telemetry, _table("Field", "Value")
-    r = t.latest
-    table.add_row("mode", "SUPERVISED" if driver.supervised else "stop only")
-    running = driver.started_at or driver.looks_active
-    table.add_row("running", "YES: Space or Esc stops it" if running else "no")
-    table.add_row("last frame", driver.last_action)
-    table.add_row("sideways, front/back", f"{r.roll:.1f}  {r.pitch:.1f}  ({t.tilt:.1f} from zero)")
-    table.add_row("flywheels, drive", f"{r.encoder_a}  {r.encoder_b}  {r.encoder_c}")
-    table.add_row("battery", f"{r.volts:.2f} V")
-    table.add_row("start", escape(driver.start_gate() or "ready: press Enter, let go at once"))
-    table.add_row("note", escape(note))
-    return table
-
-
 def cmd_uni_drive(args) -> int:
     if args.supervised and not _confirm_supervised():
         console.print("Not confirmed. Nothing was sent.")
         return 2
     read_keys = windows_key_reader({**VIRTUAL_KEYS, "enter": 0x0D}, unfocused=None)
     path = args.out / f"{file_stamp()}_uni-drive.jsonl"
-    log = _JsonLines(
+    log = JsonLines(
         path,
         {
             "event": "session",
@@ -665,7 +389,7 @@ def cmd_uni_drive(args) -> int:
             def status(driver: UniDriver, note: str) -> None:
                 if time.monotonic() - drawn[0] >= 0.1:
                     drawn[0] = time.monotonic()
-                    live.update(_uni_drive_panel(driver, note), refresh=True)
+                    live.update(uni_drive_panel(driver, note), refresh=True)
 
             session = asyncio.run(
                 run_uni_drive(
@@ -705,7 +429,7 @@ def cmd_drive(args) -> int:
         raise ValueError("the whitelist has no 'firmware' family")
     read_keys = windows_key_reader()
     path = args.out / f"{file_stamp()}_drive.jsonl"
-    log = _JsonLines(
+    log = JsonLines(
         path,
         {"event": "session", "kind": "drive", "tool_version": __version__, "floor": args.floor},
     )
@@ -721,7 +445,7 @@ def cmd_drive(args) -> int:
             def status(sender, action: str, note: str) -> None:
                 if time.monotonic() - drawn[0] >= 0.1:
                     drawn[0] = time.monotonic()
-                    live.update(_drive_panel(sender, action, note, args.floor), refresh=True)
+                    live.update(drive_panel(sender, action, note, args.floor), refresh=True)
 
             session = asyncio.run(
                 run_drive(args.address, family, read_keys, floor=args.floor, log=log, status=status)
