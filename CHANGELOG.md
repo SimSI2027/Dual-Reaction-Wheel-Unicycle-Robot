@@ -7,7 +7,7 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.6.0] - 2026-12-13
+## [0.6.0] - 2026-12-14
 
 A wheel display for the unicycle, steadier input, and support for a reworked unicycle firmware. Tested in the simulator and with fakes,
 **not on either robot**. The reworked firmware is a private project and has **not been written to any robot**; to the stock firmware

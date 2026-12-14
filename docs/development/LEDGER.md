@@ -1,7 +1,7 @@
 # Ledger
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-13, 0.6.0.
+Last update: 2026-12-14, 0.6.0.
 
 ## 1. Current state
 
