@@ -39,8 +39,8 @@ jobs:
         timeout-minutes: 10
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
-          $out = Join-Path $env:RUNNER_TEMP coverage
-          dotnet test --project tests/BalanceControl.Core.Tests -p:PathMap= "-p:ArtifactsPath=$out/build" --coverage --coverage-output-format cobertura --coverage-output core.xml --results-directory $out
+          $out = Join-Path $env:GITHUB_WORKSPACE .local/coverage # inside the repository: the tests look for its root
+          dotnet test --project tests/BalanceControl.Core.Tests -p:PathMap= "-p:ArtifactsPath=$out/build/" --coverage --coverage-output-format cobertura --coverage-output core.xml --results-directory $out
           $core = ([xml](Get-Content "$out/core.xml" -Raw)).coverage.packages.package | Where-Object name -eq 'BalanceControl.Core'
           if (-not $core) { throw 'No coverage was measured.' }
           $part = { param($name, $lines) '| {0} | {1:P0} |' -f $name, (@($lines | Where-Object { [int]$_.hits -gt 0 }).Count / [math]::Max(1, @($lines).Count)) }
