@@ -1,7 +1,11 @@
 # Ledger
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-13, release 0.5.2, firmware backup, preparation of the firmware rework.
+Last update: 2026-12-13, work in progress for 0.6.0 on this branch.
+
+**In work, not released, not tested as a whole:** 0.6.0 on branch `wip/app-0.6.0` (wheel display for the unicycle, driving feel, support for a
+reworked firmware). It builds; the tests were not rerun after the last changes; review, screenshots, README, CHANGELOG and the version number are
+still owed. Private firmware rework: built and tested on the PC, not flashed.
 
 ## 1. Current state
 
