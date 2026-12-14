@@ -146,6 +146,8 @@ are about the bike; for the unicycle:
 
 ## Other rules
 
+- **Never use forks or subagents in this project** (owner, 2026-12-13): no Agent tool, no forked or background
+  agents, no workflows. All work is done in the main thread, one step after the other.
 - `.local/Vendor/` (including `.local/Vendor/firmware/`), `.local/tools/` and decompiled output are never
   committed or quoted at length. Never publish firmware bytes or vendor code.
 - No Windows username, PC name or absolute paths in commits, reports or metadata.
