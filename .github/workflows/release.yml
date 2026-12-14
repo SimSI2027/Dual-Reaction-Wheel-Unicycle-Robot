@@ -120,7 +120,7 @@ jobs:
           }
           $version = (Get-Item unpacked/BalanceControl.exe).VersionInfo.FileVersion
           if ($version -ne "$($env:TAG.Substring(1)).0") { throw "The exe says $version, not $env:TAG." }
-          if (-not (Select-String notes/notes.md -SimpleMatch '/releases/latest/download/BalanceControl.exe' -Quiet)) {
+          if (-not (Select-String -Path notes/notes.md -SimpleMatch -Pattern '/releases/latest/download/BalanceControl.exe' -Quiet)) {
               throw 'The release notes have no download link.'
           }
           $files = Get-ChildItem dist -File | ForEach-Object { "- $($_.Name), $([math]::Round($_.Length / 1MB, 1)) MB" }
