@@ -10,6 +10,7 @@ using BalanceControl.Simulator;
 namespace BalanceControl.App.Tests;
 
 /// <summary>Version 0.3.0: robot picker, profile-driven pages, health cards, start guide, accessibility.</summary>
+[Collection("Motion")] // shares the motion switch with the wheel display's tests
 public sealed class UxTests
 {
     private const string AutomationName = "AutomationProperties.Name";
@@ -223,10 +224,14 @@ public sealed class UxTests
         {
             Motion.Suppressed = true;
             Assert.False(Motion.Enabled);
+            (Motion.Suppressed, Motion.WindowsSetting) = (false, false); // Windows' "Animation effects" off
+            Assert.False(Motion.Enabled);
+            Motion.WindowsSetting = true;
+            Assert.True(Motion.Enabled);
         }
         finally
         {
-            Motion.Suppressed = before;
+            (Motion.Suppressed, Motion.WindowsSetting) = (before, null);
         }
     }
 }

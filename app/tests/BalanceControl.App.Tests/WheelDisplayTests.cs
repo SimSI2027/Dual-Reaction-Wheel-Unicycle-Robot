@@ -11,6 +11,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace BalanceControl.App.Tests;
 
 /// <summary>The wheel display: the drawing turns with the readings, stands with reduced motion, and has names.</summary>
+[Collection("Motion")] // the motion switch is one for the whole app: not beside another test that sets it
 public sealed class WheelDisplayTests
 {
     [Fact]
@@ -42,10 +43,11 @@ public sealed class WheelDisplayTests
     [Fact]
     public void The_wheels_turn_with_their_readings_each_in_its_own_direction() => OnUiThread(() =>
     {
-        var before = Motion.Suppressed;
+        var before = (Motion.Suppressed, Motion.WindowsSetting);
         try
         {
-            Motion.Suppressed = false;
+            // A build server has Windows' animation effects off: the test must not depend on the machine.
+            (Motion.Suppressed, Motion.WindowsSetting) = (false, true);
             var drawing = Shown(Frame(30, -30, 0));
             for (var i = 0; i < 60; i++)
             {
@@ -70,25 +72,30 @@ public sealed class WheelDisplayTests
         }
         finally
         {
-            Motion.Suppressed = before;
+            (Motion.Suppressed, Motion.WindowsSetting) = before;
         }
     });
 
     [Fact]
     public void With_reduced_motion_nothing_turns_and_no_clock_runs() => OnUiThread(() =>
     {
-        var before = Motion.Suppressed;
+        var before = (Motion.Suppressed, Motion.WindowsSetting);
         try
         {
-            Motion.Suppressed = true; // what "Animation effects: off" in Windows does as well
-            var drawing = Shown(Frame(40, -40, 12));
-            Assert.False(drawing.IsAnimating);
-            for (var i = 0; i < 60; i++)
+            // Either switch is enough: "Animation effects: off" in Windows, or the app's own (screenshots).
+            WheelSchematic drawing = null!;
+            foreach (var (suppressed, windows) in new[] { (false, false), (true, true) })
             {
-                drawing.Step(1 / 60.0);
-            }
+                (Motion.Suppressed, Motion.WindowsSetting) = (suppressed, windows);
+                drawing = Shown(Frame(40, -40, 12));
+                Assert.False(drawing.IsAnimating);
+                for (var i = 0; i < 60; i++)
+                {
+                    drawing.Step(1 / 60.0);
+                }
 
-            Assert.Equal((0, 0, 0), (drawing.RotorAngle(0), drawing.RotorAngle(1), drawing.RotorAngle(2)));
+                Assert.Equal((0, 0, 0), (drawing.RotorAngle(0), drawing.RotorAngle(1), drawing.RotorAngle(2)));
+            }
 
             // The direction and the speed are still there, in words, for every wheel.
             Assert.Contains("clockwise", drawing.Frame!.A.Spoken, StringComparison.Ordinal);
@@ -96,7 +103,7 @@ public sealed class WheelDisplayTests
         }
         finally
         {
-            Motion.Suppressed = before;
+            (Motion.Suppressed, Motion.WindowsSetting) = before;
         }
     });
 

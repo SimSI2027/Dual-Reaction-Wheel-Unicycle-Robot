@@ -22,8 +22,11 @@ public static class Motion
     /// <summary>Set by the screenshot runner: no animation at all.</summary>
     public static bool Suppressed { get; set; }
 
+    /// <summary>For tests: what Windows' "Animation effects" setting is taken to be; null reads Windows.</summary>
+    internal static bool? WindowsSetting { get; set; }
+
     /// <summary>False when the user asked Windows for reduced motion.</summary>
-    public static bool Enabled => !Suppressed && SystemParameters.ClientAreaAnimation;
+    public static bool Enabled => !Suppressed && (WindowsSetting ?? SystemParameters.ClientAreaAnimation);
 
     public static bool GetEntrance(DependencyObject element) => (bool)element.GetValue(EntranceProperty);
 
