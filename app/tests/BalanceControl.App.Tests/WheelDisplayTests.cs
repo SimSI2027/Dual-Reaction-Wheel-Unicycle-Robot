@@ -24,6 +24,21 @@ public sealed class WheelDisplayTests
         Assert.Equal(0, WheelSchematic.DialAngle(5, 0));
     }
 
+    /// <summary>
+    /// The robot seen from the side: the flywheels at the same height, mirrored about the middle and leaning
+    /// together by the same angle, the drive wheel under the middle and below both.
+    /// </summary>
+    [Fact]
+    public void The_drawing_has_the_robots_layout()
+    {
+        var (a, b, drive) = (WheelSchematic.Centres[0], WheelSchematic.Centres[1], WheelSchematic.Centres[2]);
+        Assert.Equal(a.Y, b.Y);
+        Assert.Equal(WheelSchematic.DesignWidth, a.X + b.X);
+        Assert.Equal(WheelSchematic.DesignWidth / 2, drive.X);
+        Assert.True(drive.Y > a.Y + 100);
+        Assert.Equal((30, -30, 0), (WheelSchematic.Tilts[0], WheelSchematic.Tilts[1], WheelSchematic.Tilts[2]));
+    }
+
     [Fact]
     public void The_wheels_turn_with_their_readings_each_in_its_own_direction() => OnUiThread(() =>
     {

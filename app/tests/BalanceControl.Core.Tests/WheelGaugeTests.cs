@@ -58,6 +58,18 @@ public sealed class WheelGaugeTests
     }
 
     [Fact]
+    public void While_turning_a_firmware_that_stops_earlier_than_the_app_sets_the_limit_shown()
+    {
+        // Standing the app stops first (60 against 72 and 85); in a held turn the app waits until 100, the firmware does not.
+        var turning = WheelScale.Flywheels(Rules, Reworked, turning: true);
+        Assert.Equal((60, 85, "the firmware"), (turning.Warning, turning.Stop, turning.StopBy));
+        Assert.Equal(WheelBand.Limit, turning.Classify(-85));
+        Assert.Equal(WheelBand.Warning, turning.Classify(84));
+        Assert.Equal("Warning from 60, the firmware stops at 85. Firmware: 72 for 0.5 s, 85 at once.", turning.Legend);
+        Assert.Equal("the app", WheelScale.Flywheels(Rules, null, turning: true).StopBy);
+    }
+
+    [Fact]
     public void The_drive_wheel_has_bands_only_from_a_firmware_that_limits_it()
     {
         var stock = WheelScale.DriveWheel(Rules, null);
@@ -70,7 +82,7 @@ public sealed class WheelGaugeTests
         Assert.Equal(WheelBand.Calm, reworked.Classify(24));
         Assert.Equal(WheelBand.Warning, reworked.Classify(-25));
         Assert.Equal(WheelBand.Limit, reworked.Classify(40));
-        Assert.Equal("Warning from 25, the firmware stops at 40.", reworked.Legend);
+        Assert.Equal("Warning from 25, the firmware stops at 40. Firmware: 25 for 0.5 s, 40 at once.", reworked.Legend);
     }
 
     // ---- peaks and words --------------------------------------------------------------------------------

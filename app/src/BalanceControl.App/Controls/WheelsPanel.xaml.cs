@@ -10,7 +10,11 @@ public partial class WheelsPanel
     {
         InitializeComponent();
         var text = DependencyPropertyDescriptor.FromProperty(System.Windows.Controls.TextBlock.TextProperty, typeof(System.Windows.Controls.TextBlock));
-        Loaded += (_, _) => text.AddValueChanged(Announcement, OnAnnouncement);
+        Loaded += (_, _) =>
+        {
+            text.RemoveValueChanged(Announcement, OnAnnouncement); // Loaded can come twice without Unloaded
+            text.AddValueChanged(Announcement, OnAnnouncement);
+        };
         Unloaded += (_, _) => text.RemoveValueChanged(Announcement, OnAnnouncement);
     }
 

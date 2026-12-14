@@ -9,8 +9,11 @@ using BalanceControl.Core.Telemetry;
 namespace BalanceControl.App.Controls;
 
 /// <summary>
-/// A robot with two flywheels and a drive wheel, drawn as it is built: a column, one tilted flywheel on each
-/// side at different heights, and the drive wheel on the floor. Our own drawing, made of lines in code.
+/// A robot with two flywheels and a drive wheel, drawn as it is built and seen from the side: a flat body plate
+/// with one corner cut off and the electronics on top, the two flywheels at the same height leaning together
+/// like a roof (each about 30° from vertical), and the drive wheel under the middle. The real discs are seen
+/// almost edge-on from there; here each is opened towards the viewer so that its turning can be seen. Our own
+/// drawing, made of lines in code.
 /// <list type="bullet">
 /// <item>each wheel turns with its reading: the angle is the integral of the speed, eased between status lines
 /// (<see cref="WheelSpin"/>), and a positive reading turns clockwise;</item>
@@ -45,17 +48,20 @@ public sealed class WheelSchematic : FrameworkElement
 
     /// <summary>The drawing is laid out on this grid and scaled to the width it gets.</summary>
     internal const double DesignWidth = 520;
-    internal const double DesignHeight = 316;
+    internal const double DesignHeight = 336;
 
     /// <summary>Degrees from the top of a dial to its end, on each side.</summary>
     internal const double Sweep = 135;
 
-    private const double Squash = 0.88; // a tilted disc seen from the front
+    private const double Squash = 0.78; // a leaning disc, opened towards the viewer
     private const double NoDataOpacity = 0.45;
 
-    private static readonly Point[] Centres = [new(170, 108), new(350, 138), new(260, 250)];
-    private static readonly double[] Radii = [50, 50, 38];
-    private static readonly double[] Tilts = [-14, 14, 0];
+    /// <summary>Flywheel A, flywheel B, drive wheel, in design units.</summary>
+    internal static readonly Point[] Centres = [new(176, 132), new(344, 132), new(260, 272)];
+    private static readonly double[] Radii = [50, 50, 36];
+
+    /// <summary>The lean of each flywheel in the drawing, clockwise: tops together, as on the robot.</summary>
+    internal static readonly double[] Tilts = [30, -30, 0];
 
     private readonly VisualCollection _visuals;
     private readonly DrawingVisual _back = new();
@@ -300,22 +306,28 @@ public sealed class WheelSchematic : FrameworkElement
         // The floor, open under the drive wheel where its arrow is.
         foreach (var (from, to) in ((double, double)[])[(150, 206), (314, 370)])
         {
-            dc.DrawLine(outline, At(from, 292), At(to, 292));
+            dc.DrawLine(outline, At(from, 312), At(to, 312));
             for (var x = from + 12; x <= to; x += 14)
             {
-                dc.DrawLine(Line(Body, 1), At(x, 292), At(x - 7, 300));
+                dc.DrawLine(Line(Body, 1), At(x, 312), At(x - 7, 320));
             }
         }
 
-        // Arms to the flywheels, the strut to the axle, the column and the head with its screen.
-        dc.DrawLine(arm, At(252, 106), At(Centres[0]));
-        dc.DrawLine(arm, At(268, 126), At(Centres[1]));
-        dc.DrawLine(arm, At(260, 196), At(Centres[2]));
-        dc.DrawRoundedRectangle(Surface, outline, new Rect(At(246, 60), At(274, 204)), 8 * _scale, 8 * _scale);
-        dc.DrawRoundedRectangle(Surface, outline, new Rect(At(232, 26), At(288, 64)), 6 * _scale, 6 * _scale);
-        dc.DrawRoundedRectangle(null, Line(Body, 1.2), new Rect(At(242, 34), At(278, 48)), 2 * _scale, 2 * _scale);
-        dc.DrawLine(Line(Body, 1.2), At(254, 80), At(266, 80));
-        dc.DrawLine(Line(Body, 1.2), At(254, 88), At(266, 88));
+        // The electronics on top, the body plate with its cut-off corner, its grip slot and middle hole, and the
+        // strut down to the drive wheel's axle. The flywheels sit on the plate.
+        dc.DrawRoundedRectangle(Surface, outline, new Rect(At(296, 12), At(384, 38)), 3 * _scale, 3 * _scale);
+        var plate = new StreamGeometry();
+        using (var g = plate.Open())
+        {
+            g.BeginFigure(At(150, 36), true, true);
+            g.PolyLineTo([At(398, 36), At(414, 52), At(414, 192), At(396, 210), At(300, 216), At(220, 216), At(124, 210), At(106, 192), At(106, 80)], true, true);
+        }
+
+        plate.Freeze();
+        dc.DrawGeometry(Surface, outline, plate);
+        dc.DrawLine(arm, At(260, 214), At(Centres[2]));
+        dc.DrawRoundedRectangle(null, Line(Body, 1.2), new Rect(At(170, 44), At(214, 54)), 4 * _scale, 4 * _scale);
+        dc.DrawEllipse(null, Line(Body, 1.2), At(260, 136), 7 * _scale, 7 * _scale);
 
         var frame = Frame;
         for (var i = 0; i < Centres.Length; i++)
@@ -455,8 +467,8 @@ public sealed class WheelSchematic : FrameworkElement
             dc.Pop();
         }
 
-        DrawText(dc, readings[0], frame, At(92, Centres[0].Y), rightAligned: true, 92 * _scale);
-        DrawText(dc, readings[1], frame, At(428, Centres[1].Y), rightAligned: false, 92 * _scale);
+        DrawText(dc, readings[0], frame, At(98, Centres[0].Y), rightAligned: true, 98 * _scale);
+        DrawText(dc, readings[1], frame, At(422, Centres[1].Y), rightAligned: false, 98 * _scale);
         DrawText(dc, readings[2], frame, At(328, Centres[2].Y - 10), rightAligned: false, 190 * _scale);
     }
 

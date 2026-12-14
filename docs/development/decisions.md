@@ -464,8 +464,10 @@ A reworked firmware for the unicycle exists as a private project and has not bee
 
 ## 40. The wheel display (2026-12-13)
 
-For robots with flywheels, on the Drive page and the Dashboard: a drawing of the robot's layout (a column, one tilted flywheel
-on each side at different heights, the drive wheel on the floor) whose wheels turn with their readings. Our own drawing, made of
+For robots with flywheels, on the Drive page and the Dashboard: a drawing of the robot as it is built, seen from the side (a flat body
+plate, the two flywheels at the same height leaning together like a roof, about 30° from vertical, the drive wheel under the
+middle) whose wheels turn with their readings. The real discs are seen almost edge-on from the side; the drawing opens each
+towards the viewer so that its turning shows. Our own drawing, made of
 lines in code.
 
 - **Turning is the integral of the speed.** Status lines arrive about five times a second; the drawing turns at the screen's
@@ -473,7 +475,9 @@ lines in code.
   a second; the rate is capped so the spokes never seem to stand still.
 - **Bands follow the limit in force**: the app stops a standing run at 60 and a turn at 100, so the warning band starts at 45
   while standing and at 60 while turning. The firmware's own limits are ticks outside the dial, shown only when a reworked
-  firmware reported itself. The drive wheel has no limit of the app's, so it has bands only then.
+  firmware reported itself, and the legend then always names them. Where that firmware stops earlier than the app (in a
+  turn: at 85, the app at 100), its limit is the one in force and the stop band starts there. The drive wheel has no limit of
+  the app's, so it has bands only then.
 - **Peaks** hold the reading furthest from zero, with its sign. They start again with the button, a new connection and each run.
 - **Trends** use the dial's scale, so the three can be compared, and show the stop limit as a dashed line.
 - **Reduced motion**: nothing turns. An arrow under each wheel and the numbers say the same, also while it does turn.

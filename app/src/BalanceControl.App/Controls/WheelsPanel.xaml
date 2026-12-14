@@ -34,7 +34,7 @@
                                   Body="{DynamicResource Brush.Gauge.Tick}" Ink="{DynamicResource TextFillColorPrimaryBrush}" Rotor="{DynamicResource Brush.Gauge.Symbol}"
                                   Stop="{DynamicResource Brush.CriticalOnSurface}" Subtle="{DynamicResource TextFillColorSecondaryBrush}" Surface="{DynamicResource Brush.Pad}"
                                   Track="{DynamicResource Brush.Gauge.Rim}" Warn="{DynamicResource Brush.CautionOnSurface}"
-                                  ToolTip="Each wheel turns as its reading says: clockwise for positive numbers. The dashed band warns, the solid band is where the run is stopped."
+                                  ToolTip="The robot seen from the side. Each wheel turns as its reading says: clockwise for positive numbers. The dashed band warns, the solid band is where the run is stopped."
                                   AutomationProperties.Name="Wheel speeds, drawing of the robot" />
                 <ItemsControl Width="{StaticResource Size.WheelRows}" VerticalAlignment="Center" Focusable="False" IsTabStop="False" ItemsSource="{Binding Live.WheelRows}" AutomationProperties.Name="Wheel speeds">
                     <ItemsControl.ItemTemplate>

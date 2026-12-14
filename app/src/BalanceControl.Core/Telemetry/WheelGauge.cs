@@ -43,16 +43,26 @@ public sealed record WheelScale
     /// <summary>
     /// The flywheels: the app stops a run at one speed while standing and at a higher one while a turn is held.
     /// The warning starts at the profile's warning speed, or at three quarters of the limit in force when that is lower.
+    /// A firmware that stops by itself below the app's limit (while a turn is held: 85 against 100) is the one
+    /// that ends the run there, so its limit is the one in force.
     /// </summary>
     public static WheelScale Flywheels(BalanceRules rules, FirmwareInfo? firmware, bool turning)
     {
         var stop = turning ? rules.TurnStopWheel : rules.StopWheel;
+        var limits = firmware?.WheelLimits ?? [];
+        var byFirmware = limits.Count > 0 && limits[^1].Speed < stop;
+        if (byFirmware)
+        {
+            stop = limits[^1].Speed;
+        }
+
         return new WheelScale
         {
             FullScale = rules.WheelFullScale,
             Warning = Math.Min(rules.WarnWheel, stop * 3 / 4),
             Stop = stop,
-            Firmware = firmware?.WheelLimits ?? [],
+            StopBy = byFirmware ? "the firmware" : "the app",
+            Firmware = limits,
         };
     }
 
@@ -65,14 +75,14 @@ public sealed record WheelScale
             : new WheelScale { FullScale = rules.DriveFullScale, Warning = limits[0].Speed, Stop = limits[^1].Speed, StopBy = "the firmware", Firmware = limits };
     }
 
-    /// <summary>"Warning from 45, the app stops at 60. Firmware: 72 for 0.5 s, 85 at once."</summary>
+    /// <summary>"Warning from 45, the app stops at 60. Firmware: 72 for 0.5 s, 85 at once." The firmware's own limits are always named when it has any.</summary>
     public string Legend
     {
         get
         {
             var c = CultureInfo.CurrentCulture;
             var own = Stop is null ? "No limit" : string.Create(c, $"Warning from {Warning}, {StopBy} stops at {Stop}");
-            return Firmware.Count == 0 || StopBy != "the app"
+            return Firmware.Count == 0
                 ? own + "."
                 : string.Create(c, $"{own}. Firmware: {string.Join(", ", Firmware.Select(f => string.Create(c, $"{f.Speed} {f.For}")))}.");
         }
