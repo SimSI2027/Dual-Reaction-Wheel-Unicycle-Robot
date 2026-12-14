@@ -584,6 +584,26 @@ High for the count, but five starts are few. The owner approved 2 deg for 1.0 s 
 - The trim writes the variable that row 5 of the robot's screen shows (source), so a changed row 5 while it balances proves it.
   Confidence high for the source, not checked in the robot's own program.
 
+## 2026-12-13: second read-out, and the robot's own program run on the PC (robot not used for the tests)
+
+- **Backup**: the whole flash was read twice through the read-only bootloader client, power switch off, USB only. Both reads are equal, and
+  equal to the copy of the day before. No read protection. The board went back to its program and sent its status line. High.
+  The 17 settings in the EEPROM are not part of it: the bootloader cannot read that chip.
+- **The program runs in an emulator** on the PC, with a model of its registers, serial ports and EEPROM. Fed with the recorded angles and wheel
+  speeds of three real runs, it gives **exactly** the motor commands the robot gave: 8 s each, three motors, miss 0. So what it does there can be
+  trusted, apart from the sensor itself and real timing. High.
+
+| Tried on it | Result |
+|---|---|
+| Key frame that loses its 3rd or 4th byte, then stop, 50 times | **all 50 ignored**; after a lost 2nd or last byte the next stop works |
+| Forward once, then nothing for 12 s | still driving |
+| Start 7° off the zeros with fast flywheels | starts, both at full power within 0.1 s |
+| Turn-rate I set to 13 (the calm setting), then a spin of 0.6 s | 90 at its end, then **20 for good**; the status line still says 13 |
+| A flywheel above 100, stick released for 5 s | the sideways zero becomes the present lean; any settings frame brings the stored one back |
+
+- **So the calm turn-rate I of 13 holds only until the first spin of a run.** It explains why its gain was so hard to confirm. It cannot be
+  cured from the app while the robot balances.
+
 ## 2026-12-12: why the flywheels run off (from source, not yet seen in telemetry)
 
 Control each 5 ms (`EXTI15_10_IRQHandler`, `R_balance_Control`, `Velocity_Control_A`,

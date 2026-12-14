@@ -16,8 +16,8 @@ removes that. It needs a firmware change.
 
 1. Back up the robot's own firmware (done, read twice) and its 17 saved settings (not readable yet), and prove that the backup can be
    restored.
-2. Rebuild a working firmware from source, and check it against the robot's behaviour (in private, under way).
-3. Then the rework: compensation for the motor's dead zone, start checks, a command timeout and a
+2. Rebuild a working firmware from source, and check it against the robot's behaviour: **done on the PC**, in private. It has never run on the chip.
+3. Next, also on the PC first: the rework: compensation for the motor's dead zone, start checks, a command timeout and a
    parser that cannot lock up.
 
 **Nothing in this repository writes firmware today**, and its safety rules forbid it. This step needs its

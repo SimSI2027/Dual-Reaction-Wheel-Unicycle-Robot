@@ -21,7 +21,7 @@ State at 0.5.2: everything that needs no robot is done, except the firmware rewo
 | 4 | **Done (0.5.1).** Prove the release workflow | S | Sonnet 5.5 |
 | 5 | **Deferred - needs hands-on test.** Run the published version on the bike, battery first | M, owner | Opus 5.5 |
 | | **Should** | | |
-| 6 | Unicycle firmware rework | L, owner | Opus 5.5, then one Fable 5.2 run |
+| 6 | **Prepared (2026-12-13), private.** Unicycle firmware rework | L, owner | Opus 5.5, then one Fable 5.2 run |
 | 7 | **Done (0.5.2).** Remember an unconfirmed stop across a crash | M | Opus 5.5 |
 | 8 | **Done (0.5.2).** One controlling program per robot | M | Opus 5.5 |
 | 9 | **Done (0.5.2).** A link that dies while connecting stays "Connected" | S | Opus 5.5 |
@@ -85,6 +85,9 @@ to 2.4-3.6 V per cell when the wheel runs fast, and one charger did not charge.
 ## Should
 
 **6. Unicycle firmware rework** (*known*, roadmap 2)
+*State 2026-12-13:* program backed up (a, without the EEPROM and without the proof on a spare board), b done on the PC, the plan for c written. All of it is private;
+nothing was flashed.
+
 Three parts, each finished before the next:
 
 | Part | What | Effort | Model |

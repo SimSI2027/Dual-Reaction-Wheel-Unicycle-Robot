@@ -42,6 +42,11 @@ Read-only copy of the chip, 2026-12-12, decompiled. Confidence **high** unless m
 - **Tilt cut-off, checked in this build**: more than 15° from either zero for 6 ticks sets the motor values
   and the start flag to 0, before the code that switches the motors on. Keys are handled after that, at
   the end of the tick. So key 1 on a robot lying down is undone in the next tick, motors never on.
+- **The turn-rate I in use is not the one shown.** While turning it climbs by 1 per tick up to 90, then falls by 0.5 per tick
+  to 20 and stays there, whatever was set. A value of 20 or below holds only until the first turn; any parameter frame loads the stored one again.
+- Heading target: follows the robot only while the joystick is released.
+- EEPROM layout: settings in bytes 1 to 34, high byte first; mark 0x55 at byte 255, which the program writes by itself at the first
+  boot of an empty chip. Key 9 writes only the bytes that changed.
 - Low battery 22.2 V for 1000 ticks, warning 22.9 V, PWM limits 3500 and 6000, 800 per tick: as the source.
 - USB: the received byte is stored and never read. Nothing over USB can control the robot.
 
@@ -215,8 +220,8 @@ robot, lying on its side and not started:
 | G-K, source only, normally | roll P 700, roll D 33, yaw-angle P 25, yaw-angle I 30, yaw-angle D 0 |
 | G-K, source only, after key 9 | wheel-speed P 8, I 3, turn-rate P 5, I 20-90 (ramps), D 40 |
 
-The source prints volts with one decimal; the robot prints two. The source would also ramp the
-turn-rate I from 25 down to 20 while idle; the robot reports 25.
+The source prints volts with one decimal; the robot prints two. Both ramp the turn-rate I down to 20 while idle; the robot keeps
+showing the stored 25.
 
 ## Start, stop and limits (`EXTI15_10_IRQHandler`)
 

@@ -31,6 +31,8 @@ Safety and comfort, tested in the simulator and with fakes, **not yet on either 
 - `monitor`, `drive` and `uni monitor` answer with one sentence when the robot is not there, and every command works in any folder.
 - After one failed write, for example on a full disk, the log stayed silent until the next start. Exporting to a forbidden folder no
   longer fails without a word. Run files older than 90 days are removed.
+- The unicycle's calm settings message says that the turn-rate I holds only until the first spin: the robot then changes it by itself
+  ([findings](docs/devices/unicycle/findings.md)).
 - "Open notices" works when only `BalanceControl.exe` was downloaded.
 - The battery bar is readable in high contrast.
 - Documents that contradicted the code: today's safety rules now come first, and the unicycle's protocol says for every table whether it

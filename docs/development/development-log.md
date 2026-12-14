@@ -38,6 +38,8 @@ All on 2026-12-12 and 2026-12-13.
 | Date | Step | Result |
 |---|---|---|
 | 2026-12-13 | **0.5.1**: the first four items of the [improvement review](IMPROVEMENTS.md), in the simulator | "Stopped" needs evidence, Space and Esc always stop, `uni drive` corrected, the release workflow proven with a dry run |
+| 2026-12-13 | **0.5.2**: every other item of the review that needs no robot | An owed stop survives a crash, one program per robot, steadier tests. The virtual clock showed a real fault: two frames 36 ms apart instead of 50 |
+| 2026-12-13 | **Unicycle program: second read-out, rebuilt and run on the PC** (private) | Two equal copies. The emulated program repeats recorded runs exactly, and showed that one lost byte makes the robot deaf to stop |
 
 ## What the work taught
 
@@ -58,5 +60,6 @@ All on 2026-12-12 and 2026-12-13.
   holding on too long or starting tilted, so the app guides the bike's start and gates the unicycle's.
 - **"Stopped" is a claim like any other.** The app called a balancing robot stopped, because it looked at what it had sent
   instead of at what it knew.
+- **Run the program instead of reading it.** Reading two programs side by side missed a difference that running both found within a minute.
 - **Assume the link will drop.** Neither firmware has a command timeout. Every movement needs its own
   stop, and the power switch stays the only sure one.

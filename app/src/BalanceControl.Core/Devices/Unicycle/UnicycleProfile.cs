@@ -117,7 +117,7 @@ public sealed class UnicycleProfile : IDeviceProfile
     /// </summary>
     public static IReadOnlyList<ApprovedGains> CalmGains { get; } =
     [
-        new(GainPages[0], Page(700, 3, 33, 5, 13), DriveCommand.Gains(1), "turn-rate I 13"),
+        new(GainPages[0], Page(700, 3, 33, 5, 13), DriveCommand.Gains(1), "turn-rate I 13 (until the first spin)"),
         new(GainPages[1], Page(32, 9, 3, 1400, 3), DriveCommand.Gains(2), "turn-rate D 32, flywheel speed P 9, pitch P 1400"),
         new(GainPages[2], Page(40, 390, 64, 25, 30), DriveCommand.Gains(3), "pitch D 40, drive speed I 64"),
     ];
