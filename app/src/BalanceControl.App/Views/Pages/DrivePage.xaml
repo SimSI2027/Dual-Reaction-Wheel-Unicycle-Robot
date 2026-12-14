@@ -85,7 +85,9 @@
                         <c:DirectionPad Margin="{StaticResource Gap.Right.L}" Input="{Binding Input}" IsEnabled="{Binding Live.IsArmed}" />
                         <StackPanel Width="{StaticResource Size.DriveInfo}" VerticalAlignment="Center">
                             <TextBlock Style="{StaticResource Text.Caption}" Text="Now" />
-                            <TextBlock Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Title}" Text="{Binding Live.CommandText}" AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding Live.CommandText, StringFormat='Now: {0}'}" />
+                            <TextBlock Style="{StaticResource Text.Title}" Text="{Binding Live.CommandText}" AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding Live.CommandText, StringFormat='Now: {0}'}" />
+                            <!--  Why a pressed direction does nothing. The line keeps its height, so nothing jumps when it appears.  -->
+                            <TextBlock MinHeight="{StaticResource Size.Line.Caption}" Margin="{StaticResource Gap.Below.S}" c:Semantic.Tone="Caution" Style="{StaticResource Text.TonedCaption}" Text="{Binding Input.IgnoredNote}" AutomationProperties.LiveSetting="Polite" />
                             <TextBlock Margin="{StaticResource Gap.Below.XS}" Style="{StaticResource Text.Caption}" Text="Steering" />
                             <StackPanel Margin="{StaticResource Gap.Below.L}" Orientation="Horizontal" AutomationProperties.Name="Steering">
                                 <Border c:Semantic.IsActive="{Binding Live.TurningLeft}" Style="{StaticResource KeyCap}">
@@ -113,6 +115,7 @@
                             </TextBlock>
                             <!-- One line only: this text changes every 200 ms, and a wrap would make the centred column jump -->
                             <TextBlock x:Name="FrameDetailText" Style="{StaticResource Text.Caption}" Text="{Binding Live.FrameDetail}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Live.FrameDetail}" />
+                            <TextBlock c:Semantic.Tone="{Binding Live.AcceptedTone}" Style="{StaticResource Text.TonedCaption}" Text="{Binding Live.AcceptedText}" TextWrapping="NoWrap" ToolTip="How long ago the robot last acknowledged a frame" Visibility="{Binding Live.CanCommand, Converter={StaticResource VisibleWhen}}" />
                             <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.TxCountText, StringFormat='{}{0} frames sent this session'}" TextWrapping="NoWrap" Visibility="{Binding Live.CanCommand, Converter={StaticResource VisibleWhen}}" />
                         </StackPanel>
                     </WrapPanel>

@@ -145,6 +145,9 @@ public sealed record SafetyStatus
     /// <summary>Time left in the current run; null when not running.</summary>
     public TimeSpan? RunRemaining { get; init; }
 
+    /// <summary>How long the current run has lasted; null when not running.</summary>
+    public TimeSpan? RunElapsed { get; init; }
+
     /// <summary>Why Start would be refused right now; null when it would be sent (or there is no start).</summary>
     public string? StartGate { get; init; }
 

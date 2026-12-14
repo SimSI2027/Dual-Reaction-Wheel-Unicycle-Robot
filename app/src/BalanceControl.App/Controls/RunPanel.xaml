@@ -46,6 +46,32 @@
             </StackPanel>
         </Border>
 
+        <!--  What the robot's own program said about itself: read with the settings, never assumed  -->
+        <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Firmware">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Text.BodyStrong}" Text="Firmware" />
+                        <Border Margin="{StaticResource Gap.Left.M}" c:Semantic.Tone="{Binding Live.FirmwareTone}" Style="{StaticResource Pill}">
+                            <TextBlock Style="{StaticResource Pill.Text}" Text="{Binding Live.FirmwareName}" AutomationProperties.LiveSetting="Polite" />
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding Live.FirmwareDetail}" />
+                    <TextBlock Margin="{StaticResource Gap.Above.S}" c:Semantic.Tone="{Binding Live.DeadManTone}" Style="{StaticResource Text.TonedCaption}" Text="{Binding Live.DeadManText}" />
+                    <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.ZerosInUseText}" />
+                    <TextBlock c:Semantic.Tone="{Binding Live.LastStopTone}" Style="{StaticResource Text.TonedCaption}" Text="{Binding Live.LastStopText}" Visibility="{Binding Live.LastStopText, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.FirmwareFlagsText}" Visibility="{Binding Live.FirmwareFlagsText, Converter={StaticResource VisibleWhen}}" />
+                    <TextBlock c:Semantic.Tone="Caution" Style="{StaticResource Text.Toned}" Text="{Binding ZeroMessage}" Visibility="{Binding ZeroMessage, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+                <ui:Button Grid.Column="1" MinWidth="{StaticResource Size.Button.Min}" Margin="{StaticResource Gap.Left.L}" VerticalAlignment="Center" Command="{Binding FactoryZeroCommand}" Content="Factory zeros" IsEnabled="{Binding Live.CanFactoryZero}"
+                           ToolTip="{Binding Live.FactoryZeroHint}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding Live.HasZeroCommands, Converter={StaticResource VisibleWhen}}" AutomationProperties.HelpText="{Binding Live.FactoryZeroHint}" AutomationProperties.Name="Bring the factory zeros back" />
+            </Grid>
+        </Border>
+
         <!--  2. Balance point against the stored zeros  -->
         <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Balance point">
             <Grid>
@@ -97,9 +123,22 @@
                         </ItemsControl>
                     </StackPanel>
                     <CheckBox Margin="{StaticResource Gap.Above.S}" Content="Start by itself when I hold it still at its balance point" IsChecked="{Binding AutoStart}" IsEnabled="{Binding Live.SupervisedOn}" AutomationProperties.Name="Start by itself" />
-                    <TextBlock Margin="{StaticResource Gap.Above.S}" Style="{StaticResource Text.Body}">
-                        <Run Text="{Binding Live.Profile.Labels.Actuator, Mode=OneWay}" /><Run Text=" / B: " /><Run Text="{Binding Live.WheelsText, Mode=OneWay}" /><Run Text="   " /><Run Text="{Binding Live.Profile.Labels.Rate, Mode=OneWay}" /><Run Text=": " /><Run Text="{Binding Live.GyroText, Mode=OneWay}" /><Run Text="   " /><Run Text="{Binding Live.LeanText, Mode=OneWay}" />
-                    </TextBlock>
+                    <!--  The run time that is left, as a bar that empties, and the lean. The wheels have their own card below.  -->
+                    <Grid Margin="{StaticResource Gap.Above.S}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ProgressBar VerticalAlignment="Center" Style="{StaticResource Meter}" Value="{Binding Live.RunLeftPercent, Mode=OneWay}" AutomationProperties.Name="Run time left" AutomationProperties.HelpText="{Binding Live.RunLeftText}" />
+                        <TextBlock Grid.Column="1" Margin="{StaticResource Gap.Left.M}" Style="{StaticResource Text.Caption}" Text="{Binding Live.RunLeftText}" TextWrapping="NoWrap" />
+                    </Grid>
+                    <TextBlock Margin="{StaticResource Gap.Above.XS}" Style="{StaticResource Text.Body}" Text="{Binding Live.LeanText}" />
+                    <!--  Only with a firmware that has the command: the balance zero from the next five seconds of this run.  -->
+                    <StackPanel Margin="{StaticResource Gap.Above.S}" Orientation="Horizontal" Visibility="{Binding Live.HasZeroCommands, Converter={StaticResource VisibleWhen}}">
+                        <ui:Button Command="{Binding CalibrateZeroCommand}" Content="Calibrate zero" IsEnabled="{Binding Live.CanCalibrate}" ToolTip="{Binding Live.CalibrateHint}" ToolTipService.ShowOnDisabled="True"
+                                   AutomationProperties.HelpText="{Binding Live.CalibrateHint}" AutomationProperties.Name="Calibrate the balance zero" />
+                        <TextBlock Margin="{StaticResource Gap.Left.M}" VerticalAlignment="Center" c:Semantic.Tone="Caution" Style="{StaticResource Text.Toned}" Text="{Binding Live.CalibrationNote}" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
                 </StackPanel>
                 <ui:Button Grid.Column="1" MinWidth="{StaticResource Size.Button.Min}" Margin="{StaticResource Gap.Left.L}" VerticalAlignment="Center" Appearance="Caution" Command="{Binding StartCommand}" Content="Start"
                            IsEnabled="{Binding Live.CanStart}" ToolTip="Enter does the same, and A on a controller" AutomationProperties.AcceleratorKey="Enter" AutomationProperties.Name="Start balancing" />

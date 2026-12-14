@@ -97,6 +97,7 @@
     <sys:Double x:Key="Size.Gauge">208</sys:Double>
     <sys:Double x:Key="Size.Sparkline">44</sys:Double>
     <sys:Double x:Key="Size.Sparkline.Small">28</sys:Double>
+    <sys:Double x:Key="Size.Line.Caption">32</sys:Double>
     <sys:Double x:Key="Size.Schematic">344</sys:Double>
     <sys:Double x:Key="Size.WheelRows">212</sys:Double>
     <sys:Double x:Key="Size.Meter">8</sys:Double>

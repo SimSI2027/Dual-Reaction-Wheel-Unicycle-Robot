@@ -108,9 +108,6 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
             ? $"Switch on lying still, wait, hold near balance, start, let go. The app watches the {profile.ShortName} and tells you the moment to let go."
             : $"Switch off, hold upright, switch on. The app watches the {profile.ShortName} start and tells you the moment to let go.";
         StopHint = HasStart ? "Space or Esc, armed or not. Letting go of a direction does not stop it." : "Space or Esc, armed or not. Releasing every key also stops.";
-        ZerosText = profile.Balance is { } zeros
-            ? string.Create(CultureInfo.CurrentCulture, $"Balance zeros {zeros.ZeroRoll:0.0}° sideways, {zeros.ZeroPitch:0.0}° front to back")
-            : string.Empty;
         HasTuning = profile.TuningTags.Count > 0;
         Noun = profile.ShortName;
         var bands = profile.Rules.Bands;
@@ -376,6 +373,8 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
             { SupervisedOn: false } => "Switch supervised verification on first.",
             _ => "Measure the balance point, then arm.",
         };
+        RefreshRunTime(status);
+        RefreshFirmware(status, snapshot);
         SpeedText = DriveCommand.FormatValue(status.Policy.EffectiveSpeed(status.Profile.Caps));
         PadText = HasStart ? "Hold to move" : $"Speed {SpeedText}";
         if (!CanCommand && IsConnected)
@@ -395,6 +394,11 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
             FrameDetail = string.Create(culture, $"{tx.Reason}, {ack}, {tx.Time.ToLocalTime():HH:mm:ss.fff}");
         }
 
+        var age = status.LastAccepted is { } accepted ? DateTimeOffset.Now - accepted : (TimeSpan?)null;
+        AcceptedText = !CanCommand ? string.Empty
+            : age is { } old ? $"Last accepted {InputFeedback.Ago(old)}"
+            : "No frame accepted yet";
+        AcceptedTone = status.IsArmed && status.IsRunning && age > TimeSpan.FromSeconds(1) ? Tone.Caution : Tone.Neutral;
         TxCountText = status.TxCount.ToString("N0", culture);
         DriveHint = status switch
         {
@@ -410,6 +414,51 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
             _ => "Hold an arrow key or W A S D to drive. Space or Esc stops.",
         };
         _ = snapshot;
+    }
+
+    private void RefreshRunTime(SafetyStatus status)
+    {
+        var culture = CultureInfo.CurrentCulture;
+        var limit = status.RunLimit;
+        if (status is { IsRunning: true, RunRemaining: { } left } && limit > TimeSpan.Zero)
+        {
+            RunLeftPercent = Math.Clamp(left / limit * 100, 0, 100);
+            RunLeftText = string.Create(culture, $"{left.TotalSeconds:0.0} s of {limit.TotalSeconds:0} s left");
+        }
+        else
+        {
+            RunLeftPercent = 0;
+            RunLeftText = HasStart ? string.Create(culture, $"A run lasts {limit.TotalSeconds:0} s") : string.Empty;
+        }
+    }
+
+    /// <summary>What the robot's firmware said about itself (<see cref="FirmwareView"/>), and whether its zero commands would go out now.</summary>
+    private void RefreshFirmware(SafetyStatus status, TelemetrySnapshot snapshot)
+    {
+        var view = FirmwareView.From(status, snapshot);
+        ZerosText = view.Zeros;
+        FirmwareName = view.Name;
+        FirmwareTone = view.Tone;
+        FirmwareDetail = view.Detail;
+        ZerosInUseText = view.ZerosInUse;
+        DeadManText = view.DeadMan;
+        DeadManTone = view.DeadManTone;
+        LastStopText = view.LastStop;
+        LastStopTone = view.LastStopTone;
+        FirmwareFlagsText = view.Flags;
+        HasZeroCommands = view.HasZeroCommands;
+        CalibrationNote = status.CalibrationNote;
+        if (!HasZeroCommands)
+        {
+            CanCalibrate = CanFactoryZero = false;
+            return;
+        }
+
+        var (whyNot, whyNotFactory) = (_safety.WhyNoCalibration(), _safety.WhyNoFactoryZero());
+        CanCalibrate = whyNot is null;
+        CalibrateHint = whyNot ?? "Takes the lean of the next 5 seconds as the balance zero. Touch nothing meanwhile. Until switch-off.";
+        CanFactoryZero = whyNotFactory is null;
+        FactoryZeroHint = whyNotFactory ?? "Brings the factory zeros back. Until switch-off.";
     }
 
     /// <summary>The peaks of the wheel display start again.</summary>
@@ -526,7 +575,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
 
         if (command.Kind != CommandKind.Drive)
         {
-            return command.IsStart ? "Starting" : "Balancing";
+            return command.IsStart ? "Starting" : command.Kind == CommandKind.Calibrate ? "Calibrating the zero" : "Balancing";
         }
 
         var drive = command.Speed switch

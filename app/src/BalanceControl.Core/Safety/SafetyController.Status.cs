@@ -32,6 +32,7 @@ public sealed partial class SafetyController
         IsRunning = _running,
         RunLimit = RunLimitLocked(_link?.Profile ?? _telemetry.Profile),
         RunRemaining = _running ? RunRemainingLocked() : null,
+        RunElapsed = _running ? _time.GetElapsedTime(_runStartedAt) : null,
         StartGate = _startGate,
         AutoStart = _autoStart,
         Gains = _gainsState,

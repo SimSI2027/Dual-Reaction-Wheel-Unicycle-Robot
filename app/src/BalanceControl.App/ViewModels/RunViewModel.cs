@@ -101,6 +101,25 @@ public sealed partial class RunViewModel : ObservableObject
         }
     }
 
+    /// <summary>What the last click on a zero command led to.</summary>
+    [ObservableProperty] public partial string? ZeroMessage { get; set; }
+
+    /// <summary>The balance zero from the next five seconds. The safety controller refuses with the reason.</summary>
+    [RelayCommand]
+    private void CalibrateZero()
+    {
+        ZeroMessage = _safety.RequestCalibration("button").Message;
+        Live.Refresh();
+    }
+
+    /// <summary>The factory zeros again. Only disarmed and lying still: the safety controller decides.</summary>
+    [RelayCommand]
+    private void FactoryZero()
+    {
+        ZeroMessage = _safety.RequestFactoryZero("button").Message;
+        Live.Refresh();
+    }
+
     [RelayCommand]
     private async Task ToggleSupervisedAsync()
     {

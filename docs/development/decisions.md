@@ -484,3 +484,28 @@ lines in code.
 - **Cost**: the clock runs only while the drawing is visible and a wheel moves, and a tick only changes three angles.
 - It sits between Start and the direction pad. In a small window the pad is then below the fold while running: the keyboard
   and the STOP button do not need it.
+
+## 41. Input is shaped before the safety controller, and the page says what happens to it (2026-12-13)
+
+The robots know fixed speeds, so "ramped input" cannot mean a ramp of speed. It means that the same hands always give the
+same frames:
+
+- **A release counts at once.** Nothing below delays a stop, and the stop keys and the controller's B button do not pass
+  through the shaping at all.
+- **A press counts after 40 ms** (two polls). The two keys of a diagonal never go down in the same instant; without this the
+  first frame was the straight direction and the second the diagonal. A tap shorter than that moves nothing.
+- **The opposite direction waits 150 ms** after the first was let go, and passes through "released" on the way.
+- **Key repeat means nothing**: the keys are polled every 25 ms, a held key is one press.
+- **A stick is a switch with eight positions**: a round dead zone (0.25), on beyond 0.6, off again only below 0.4, per axis.
+  A stick held at the threshold no longer chatters between two frames.
+- Shaping can only delay a movement or leave it out; a test with 20,000 random steps holds it to that. The 200 ms between
+  frames, the dead-man, the rule that ends a turn and every other limit stay where they were, in the safety controller.
+
+The Drive page says what the input led to: the command now; under it, why a pressed direction does nothing (not armed, not
+started, the 1.5 s after a start, opposite directions, focus lost, movement locked, a paused turn, a change of direction);
+how long ago the robot last accepted a frame; the run time left as a bar that empties.
+
+A **Firmware** card shows what the robot said about itself in this connection: stock or reworked with its version, whether it
+has a dead-man, the balance zeros in use and where they come from, its last report in words, its flags. Before it is read the
+card says so and promises nothing. The two zero commands are buttons that exist only when that firmware reported itself;
+whether one goes out is the safety controller's decision (decision 39), and the button's tooltip is its reason.

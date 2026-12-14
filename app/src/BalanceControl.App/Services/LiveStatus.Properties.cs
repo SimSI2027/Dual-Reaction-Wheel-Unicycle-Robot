@@ -291,4 +291,59 @@ public sealed partial class LiveStatus
 
     /// <summary>What happens now, or what Start is waiting for.</summary>
     [ObservableProperty] public partial string RunText { get; set; } = string.Empty;
+
+    /// <summary>The share of the run that is left, 0 to 100; 0 when not running.</summary>
+    [ObservableProperty] public partial double RunLeftPercent { get; set; }
+
+    /// <summary>"26.6 s of 30 s left"; says the run length while not running.</summary>
+    [ObservableProperty] public partial string RunLeftText { get; set; } = string.Empty;
+
+    // ---- the frames the robot took ----
+
+    /// <summary>"accepted 0.2 s ago": how old the last frame is that the robot acknowledged.</summary>
+    [ObservableProperty] public partial string AcceptedText { get; set; } = string.Empty;
+
+    /// <summary>Caution while armed and nothing was accepted for a second.</summary>
+    [ObservableProperty] public partial Tone AcceptedTone { get; set; }
+
+    // ---- what the robot's firmware said about itself ----
+
+    /// <summary>"Stock firmware", "Reworked firmware 1.0.0", or "Not read yet".</summary>
+    [ObservableProperty] public partial string FirmwareName { get; set; } = "Not read yet";
+
+    [ObservableProperty] public partial Tone FirmwareTone { get; set; }
+
+    [ObservableProperty] public partial string FirmwareDetail { get; set; } = string.Empty;
+
+    /// <summary>The balance zeros in use and where they come from.</summary>
+    [ObservableProperty] public partial string ZerosInUseText { get; set; } = string.Empty;
+
+    /// <summary>Whether the robot stops by itself when the link fails.</summary>
+    [ObservableProperty] public partial string DeadManText { get; set; } = string.Empty;
+
+    [ObservableProperty] public partial Tone DeadManTone { get; set; }
+
+    /// <summary>Why the firmware last refused a start or stopped by itself; empty when it cannot say.</summary>
+    [ObservableProperty] public partial string LastStopText { get; set; } = string.Empty;
+
+    [ObservableProperty] public partial Tone LastStopTone { get; set; }
+
+    /// <summary>The firmware's flags in words; empty when none is set.</summary>
+    [ObservableProperty] public partial string FirmwareFlagsText { get; set; } = string.Empty;
+
+    /// <summary>The firmware has the two zero commands.</summary>
+    [ObservableProperty] public partial bool HasZeroCommands { get; set; }
+
+    /// <summary>"Calibrate" would be sent now.</summary>
+    [ObservableProperty] public partial bool CanCalibrate { get; set; }
+
+    /// <summary>Why not, for the tooltip.</summary>
+    [ObservableProperty] public partial string CalibrateHint { get; set; } = string.Empty;
+
+    [ObservableProperty] public partial bool CanFactoryZero { get; set; }
+
+    [ObservableProperty] public partial string FactoryZeroHint { get; set; } = string.Empty;
+
+    /// <summary>A calibration under way, in words; null when none.</summary>
+    [ObservableProperty] public partial string? CalibrationNote { get; set; }
 }

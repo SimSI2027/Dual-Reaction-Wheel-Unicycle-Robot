@@ -10,8 +10,14 @@ namespace BalanceControl.App.Services;
 
 /// <summary>
 /// Polls every input source each 25 ms and reports the combined intent to the safety core while
-/// armed. Polling (not key events) avoids key-repeat delays tripping the dead-man. If this timer
-/// stops (UI frozen), reports stop and the safety core sends stop after 300 ms.
+/// armed. Polling (not key events) avoids key-repeat delays tripping the dead-man, and makes key
+/// repeat irrelevant: a held key is one press. If this timer stops (UI frozen), reports stop and
+/// the safety core sends stop after 300 ms.
+/// <para>
+/// Between the keys and the safety core sits an <see cref="IntentShaper"/>: a release counts at once, a
+/// press after 40 ms (so a diagonal arrives as one direction), the opposite direction after a short
+/// pause. It can only delay a movement or leave it out.
+/// </para>
 /// </summary>
 public sealed partial class InputService : ObservableObject, IDisposable
 {
@@ -24,6 +30,8 @@ public sealed partial class InputService : ObservableObject, IDisposable
     private bool _wasStartPressed;
     private bool _focusLostReported;
     private long _disarmedKeysUntil;
+    private readonly IntentShaper _shaper = new(TimeProvider.System);
+    private long _noteUntil;
 
     public InputService(SafetyController safety, SettingsStore settings, GamepadService gamepad)
     {
@@ -56,6 +64,9 @@ public sealed partial class InputService : ObservableObject, IDisposable
     [ObservableProperty] public partial bool GamepadConnected { get; set; }
 
     [ObservableProperty] public partial DriveIntent GamepadIntent { get; set; }
+
+    /// <summary>Why the direction that is pressed does nothing right now; null when it is on its way (or nothing is pressed).</summary>
+    [ObservableProperty] public partial string? IgnoredNote { get; set; }
 
     /// <summary>Space and Esc are the e-stop at all times while connected (owner's decision, docs/development/decisions.md 30).</summary>
     public static bool IsStopKey(Key key) => key is Key.Space or Key.Escape;
@@ -147,6 +158,21 @@ public sealed partial class InputService : ObservableObject, IDisposable
         DisarmedKeys = now < _disarmedKeysUntil;
     }
 
+    /// <summary>A reason stays long enough to be read after the key was let go.</summary>
+    private void ShowNote(string? note)
+    {
+        var now = Environment.TickCount64;
+        if (note is not null)
+        {
+            IgnoredNote = note;
+            _noteUntil = now + 1500;
+        }
+        else if (now >= _noteUntil)
+        {
+            IgnoredNote = null;
+        }
+    }
+
     private void Poll()
     {
         var active = _window?.IsActive == true;
@@ -178,17 +204,30 @@ public sealed partial class InputService : ObservableObject, IDisposable
 
         if (!active)
         {
+            _shaper.Reset();
+            ShowNote(null);
             ReportFocusLost();
             return;
         }
 
         _focusLostReported = false;
-        if (!DrivePageActive || !_safety.IsArmed)
+        var pressed = KeyboardIntent.Combine(PointerIntent).Combine(pad.Intent);
+        var opposite = (KeyForward && KeyBack) || (KeyLeft && KeyRight)
+            || (pressed.Drive == 0 && (KeyboardIntent.Drive != 0 || PointerIntent.Drive != 0 || pad.Intent.Drive != 0))
+            || (pressed.Turn == 0 && (KeyboardIntent.Turn != 0 || PointerIntent.Turn != 0 || pad.Intent.Turn != 0));
+        var driving = DrivePageActive && _safety.IsArmed;
+        var shaped = driving ? _shaper.Update(pressed) : DriveIntent.None;
+        // Disarmed, the hint bar's own rule decides (not while typing or moving a slider with the arrows).
+        ShowNote(_safety.IsArmed || DisarmedKeys
+            ? InputFeedback.WhyIgnored(_safety.Status, pressed, opposite, driving && _shaper.Reversing, DrivePageActive)
+            : null);
+        if (!driving)
         {
+            _shaper.Reset();
             return;
         }
 
-        _safety.ReportInput(KeyboardIntent.Combine(PointerIntent).Combine(pad.Intent));
+        _safety.ReportInput(shaped);
         if (start && !pad.StopPressed)
         {
             RequestStart("controller A button");
