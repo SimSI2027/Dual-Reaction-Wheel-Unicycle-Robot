@@ -82,6 +82,8 @@ In one line each:
 | **Dashboard**: attitude, wheels, battery, settings (read only) | **Drive**: hold a key to move, let go to stop |
 | ![Balance health card for a runaway](docs/screenshots/state-runaway-drive-page-light-100.png) | ![Unicycle on the Drive page](docs/screenshots/state-unicycle-running-dark-100.png) |
 | **Balance health**: what is wrong and what to do | **Unicycle**: a supervised run |
+| ![Wheel display of the unicycle](docs/screenshots/state-unicycle-wheels-light-100.png) | ![Wheel display in high contrast](docs/screenshots/state-unicycle-wheels-contrast-100.png) |
+| **Wheels**: each wheel turns with its reading, with its limits and its peak | The same in **high contrast** |
 
 Also: telemetry charts with CSV recording, an event log of every frame sent and every safety event, a robot
 picker, light, dark and high contrast, full keyboard use and screen reader names.
@@ -146,11 +148,12 @@ The full index: [docs/](docs/README.md).
 
 ## Roadmap
 
-The project is paused at 0.5.2. Next, in this order:
+The project is at 0.6.0, tested in the simulator only. Next, in this order:
 
-1. **Driving tests** with the unicycle.
+1. **Driving tests** with the unicycle, with 0.6.0 and its stock firmware.
 2. **Open firmware** for the unicycle: a rework with a command timeout, start checks and compensation for the sticking
-   drive motor. It is prepared privately; nothing has been written to a robot.
+   drive motor. It is built and tested on a PC, privately; nothing has been written to a robot. The app has supported it
+   since 0.6.0.
 3. **The bike's battery** and charger: the voltage collapses while the reaction wheel runs fast.
 
 Details and smaller open items: [docs/development/roadmap.md](docs/development/roadmap.md).

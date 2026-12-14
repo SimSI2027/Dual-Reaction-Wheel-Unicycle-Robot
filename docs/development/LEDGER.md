@@ -1,23 +1,20 @@
 # Ledger
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-13, work in progress for 0.6.0 on this branch.
-
-**In work, not released, not tested as a whole:** 0.6.0 on branch `wip/app-0.6.0` (wheel display for the unicycle, driving feel, support for a
-reworked firmware). It builds; the tests were not rerun after the last changes; review, screenshots, README, CHANGELOG and the version number are
-still owed. Private firmware rework: built and tested on the PC, not flashed.
+Last update: 2026-12-13, 0.6.0.
 
 ## 1. Current state
 
-**Released: 0.5.2** ([v0.5.2](https://github.com/SimSI2027/STM32-Balance-Control/releases/tag/v0.5.2)), tested, built and published by the release
-workflow, with a build attestation. It holds everything from the [improvement review](IMPROVEMENTS.md) that needs no robot: an owed stop survives a crash, one
-controlling program per robot, disarm after 5 idle minutes, text size, smaller fixes. **0.5.1 and 0.5.2 were tested in the simulator and with fakes
-only, not on a robot.**
+**Version 0.6.0** (what is published: [releases](https://github.com/SimSI2027/STM32-Balance-Control/releases)): a wheel display for the
+unicycle, shaped input with reasons on the Drive page, a Firmware card, and support for a reworked unicycle firmware that is recognised in each
+connection and never assumed ([decisions](decisions.md) 39 to 41). To the stock firmware the app sends exactly what 0.5.2 sent. 0.5.2 held
+everything from the [improvement review](IMPROVEMENTS.md) that needs no robot. **0.5.1, 0.5.2 and 0.6.0 were tested in the simulator and with
+fakes only, not on a robot.**
 
 **Layout:** `app/` (C#), `toolkit/` (Python), `protocol/`, `docs/` ([index](../README.md)). Everything local is in `.local/`: build output (the app is
 `.local/publish/BalanceControl.exe`), captures, reports, vendor files, tools, private notes.
 
-**Tests:** 525 C#, 499 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
+**Tests:** 622 C#, 499 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
 CI also measures the coverage of the safety core (90 % of its lines).
 
 **GitHub:** `main` and the `v*` tags are protected (no force push, no deletion), Dependabot opens pull requests, nothing merges by itself.
@@ -33,8 +30,8 @@ app's cue. Its settings were never changed. The app was last run on it as 0.3.0.
 its RAM after each switch-on. They are gone at every power-off; its firmware and its stored settings are untouched. Its program was read out a
 second time on 2026-12-13: two identical copies, no read protection.
 
-**A private firmware rework for the unicycle exists**, prepared and tested on the PC only. Nothing of it is in this repository, and nothing has been flashed:
-flashing stays forbidden until there is a written plan that the owner approves.
+**Private firmware rework for the unicycle: built and tested on the PC, not flashed.** Nothing of it is in this repository. Flashing stays
+forbidden until there is a written plan that the owner approves.
 
 ## 2. Why the flywheels run away, and the fix for each
 
@@ -76,23 +73,21 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - USB keeps a board powered with the switch off: RAM tuning survives until both are off, and the unicycle then reads 3.6 V.
 - The unicycle's angles creep for some seconds after switch-on. The app waits until they stand still; that wait has not been seen on
   the robot yet.
-- Never tried on the unicycle: the stop changes since 0.5.1, a link drop, and the four diagonal directions.
+- Never tried on the unicycle: the stop changes since 0.5.1, a link drop, the four diagonal directions, and everything new in 0.6.0.
+- The app's support for the reworked firmware has only met a fake of it.
 - The bike's battery reading collapses while its wheel runs fast. One charger did not charge.
 
 ## 5. Next, in this order
 
-1. **Firmware rework, PC part** (item 6): the brief is written, for one Fable 5.2 run. No robot needed, nothing is flashed.
-2. **Bike: battery and charger check, then 0.5.2 on the bike** (item 5, Opus 5.5, with the owner).
-3. **Unicycle driving test** (item 10). First Space while disarmed, then a link drop: check the red warning and the stop afterwards.
-4. With the owner's approval only: a spare board, proof that the backup can be put back, then the rework on the robot.
+1. **Bike: battery and charger check, then 0.6.0 on the bike** (item 5, Opus 5.5, with the owner). Its input is shaped now: check that
+   driving feels the same and that a release still stops at once.
+2. **Unicycle driving test with 0.6.0 and the stock firmware** (item 10). First Space while disarmed, then a link drop: check the red warning
+   and the stop afterwards. Compare the wheel display with the real wheels: directions, numbers, peaks.
+3. With the owner's written approval only: a spare board, proof that the backup can be put back, then the rework on the robot, stage by stage.
 
 The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadmap.md). Background: [development log](development-log.md), [tuning plan](../devices/unicycle/tuning-plan.md).
 
 ## 6. Start prompt for the next session
 
-> Read .claude/CLAUDE.md, docs/development/LEDGER.md and .local/private/firmware-rework-brief.md. Carry out the brief: build and test on the PC only, never flash.
-
-Or, with the robots:
-
-> Read .claude/CLAUDE.md and docs/development/LEDGER.md. Start with step 2 of "Next": the bike's battery, then 0.5.2 on the bike.
+> Read .claude/CLAUDE.md and docs/development/LEDGER.md. Start with step 1 of "Next": the bike's battery, then 0.6.0 on the bike.
 > Say what you need from me before anything is switched on.

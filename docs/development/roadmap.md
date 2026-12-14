@@ -1,6 +1,6 @@
 # Roadmap
 
-The project is **paused at 0.5.2**. These are the three large pieces. The [improvement review](IMPROVEMENTS.md) ranks all open work
+The project is **at 0.6.0**, tested in the simulator only. These are the three large pieces. The [improvement review](IMPROVEMENTS.md) ranks all open work
 and puts the bike check (number 3 here) first.
 
 ## 1. Unicycle: driving test
@@ -17,8 +17,9 @@ removes that. It needs a firmware change.
 1. Back up the robot's own firmware (done, read twice) and its 17 saved settings (not readable yet), and prove that the backup can be
    restored.
 2. Rebuild a working firmware from source, and check it against the robot's behaviour: **done on the PC**, in private. It has never run on the chip.
-3. Next, also on the PC first: the rework: compensation for the motor's dead zone, start checks, a command timeout and a
-   parser that cannot lock up.
+3. The rework (start checks, a command timeout, its own wheel limits, a parser that cannot lock up): **built and tested on the PC**,
+   in private, not flashed. The app has supported it since 0.6.0 ([decisions](decisions.md) 39).
+4. On the robot: only with a written plan that the owner approves, and the restore of the backup proven first.
 
 **Nothing in this repository writes firmware today**, and its safety rules forbid it. This step needs its
 own written plan first.

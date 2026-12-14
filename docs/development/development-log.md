@@ -40,6 +40,7 @@ All on 2026-12-12 and 2026-12-13.
 | 2026-12-13 | **0.5.1**: the first four items of the [improvement review](IMPROVEMENTS.md), in the simulator | "Stopped" needs evidence, Space and Esc always stop, `uni drive` corrected, the release workflow proven with a dry run |
 | 2026-12-13 | **0.5.2**: every other item of the review that needs no robot | An owed stop survives a crash, one program per robot, steadier tests. The virtual clock showed a real fault: two frames 36 ms apart instead of 50 |
 | 2026-12-13 | **Unicycle program: second read-out, rebuilt and run on the PC** (private) | Two equal copies. The emulated program repeats recorded runs exactly, and showed that one lost byte makes the robot deaf to stop |
+| 2026-12-13 | **0.6.0**: wheel display, shaped input, support for a reworked unicycle firmware (private, built and tested on the PC, not flashed) | The app reads what the firmware says about itself and assumes nothing. A review found a dial that showed the app's limit where the firmware stops first, and a settings page that was rejected because of a flag added later |
 
 ## What the work taught
 

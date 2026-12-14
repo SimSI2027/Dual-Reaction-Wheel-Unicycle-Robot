@@ -7,6 +7,36 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-13
+
+A wheel display for the unicycle, steadier input, and support for a reworked unicycle firmware. Tested in the simulator and with fakes,
+**not on either robot**. The reworked firmware is a private project and has **not been written to any robot**; to the stock firmware
+the app sends exactly the frames 0.5.2 sent. The power switch is still the only sure stop.
+
+### Added
+
+- **Wheel display** for robots with flywheels, on the Drive page and the Dashboard: a drawing of the robot seen from the side, whose
+  three wheels turn with their readings. Each wheel has a dial with a warning band and a stop band, a peak that is held until it is
+  reset, and a trend of the last ten seconds on the same scale. Nothing turns when Windows animation effects are off; every band is also
+  said in words, the drawing has a description for screen readers, and one sentence is announced when a wheel changes its band.
+- **The Drive page says what happens to the input**: why a pressed direction moves nothing, how long ago the robot last accepted a
+  frame, and the run time left as a bar.
+- **A Firmware card**: what the robot's program said about itself in this connection: stock or reworked with its version, whether it
+  stops by itself when the link is lost, the balance zeros in use, and its last report. Before it is read, the card promises nothing.
+- **Support for a reworked unicycle firmware.** It is recognised by the version on its fourth settings page, in every connection anew
+  and never assumed. The app then uses its balance zeros, tells in words why it refused a start or stopped by itself, shows its own
+  wheel limits, and offers two commands that change only the robot's memory until switch-off: calibrate the balance zero (in a
+  supervised run) and factory zeros (lying still). They cannot reach the stock firmware. Saving to the robot stays impossible.
+  [Protocol](docs/devices/unicycle/protocol.md), [decisions](docs/development/decisions.md) 39.
+
+### Changed
+
+- **Input is shaped before it reaches the safety controller**, for both robots: a release counts at once, a press after 40 ms, the
+  opposite direction after 150 ms and by way of "released". A diagonal no longer starts with one frame of the straight direction, and a
+  stick held at its threshold no longer flips between two frames. A tap shorter than 40 ms moves nothing. The stop keys do not pass
+  through it ([decisions](docs/development/decisions.md) 41).
+- After each run on a reworked firmware the app turns the four settings pages once more to read why the run ended; arming waits about
+  five seconds for that. Nothing is written.
 ## [0.5.2] - 2026-12-13
 
 Safety and comfort, tested in the simulator and with fakes, **not yet on either robot**. The power switch is still the only sure stop.
@@ -299,7 +329,8 @@ Built and tested against the simulator only when it was made; it ran on the bike
 - Decoder for the bike's BLE telemetry (roll, gyro, reaction wheel, PID gains, battery),
   used by `diff` and `report`; `ble-inspect --label` saves a capture.
 
-[Unreleased]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.2...HEAD
+[Unreleased]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/SimSI2027/STM32-Balance-Control/releases/tag/v0.5.0
