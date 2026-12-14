@@ -1,4 +1,7 @@
-# Vendor material is never published (any case)
+# Everything local: vendor material, tools, captures, reports, private notes, build output
+.local/
+
+# Safety nets, in case any of it appears elsewhere: vendor material is never published (any case)
 [Vv][Ee][Nn][Dd][Oo][Rr]/
 # Third-party tools and all decompiled output
 [Tt]ools/
@@ -6,6 +9,11 @@ decompiled/
 *.apk
 *.dex
 *.jar
+# Captures and reports may contain device addresses
+captures/
+reports/
+# Private archive: full history bundle, session notes, internal docs. Never pushed
+private/
 
 # Python
 .venv/
@@ -17,25 +25,15 @@ dist/
 .pytest_cache/
 .ruff_cache/
 
-# Local data (may contain device addresses)
-captures/*
-!captures/README.md
-reports/*
-!reports/README.md
-!reports/example-report.md
-
-# Local settings
-.claude/
+# Local settings (the project instructions in .claude/ are public)
+.claude/*
+!.claude/CLAUDE.md
 .env
 *.local.*
 
-# Balance Control (gui/): build output and the published exe
-gui/**/bin/
-gui/**/obj/
-gui/**/TestResults/
-gui/publish/
+# .NET: output belongs in .local/; these catch builds made another way
+app/**/bin/
+app/**/obj/
+app/**/TestResults/
 *.user
 .vs/
-
-# Private archive: full history bundle, session notes, internal docs. Never pushed
-private/

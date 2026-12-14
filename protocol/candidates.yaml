@@ -1,5 +1,5 @@
 # Transmit whitelist (firmware family verified on the bike in Phase 4). `stm32bc send` can transmit ONLY the frames below, and only
-# to the bike's command characteristic (FFF2, pinned in src/stm32bc/transmit.py).
+# to the bike's command characteristic (FFF2, pinned in toolkit/src/stm32bc/transmit.py).
 #
 # Schema (enforced by stm32bc.transmit.load_whitelist):
 # - at most 4 families, each with at most 10 frames;
@@ -9,7 +9,7 @@
 # - hex is the exact byte sequence, 1-20 bytes; nothing is appended or computed.
 #
 # `confidence` is the chance that the frame does the named thing on THIS bike.
-# Families are tested in `rank` order (see docs/protocol.md and docs/findings.md).
+# Families are tested in `rank` order (see docs/devices/bike/protocol.md and docs/research/findings.md).
 # Ranks 2-4 were sent in Phase 2 and did nothing; the firmware confirms it has no parser
 # for them (only "f:" drive frames and the B_/S_ tuning tags are recognised).
 #
@@ -23,7 +23,7 @@ families:
   - id: firmware
     rank: 1
     name: Firmware-derived drive frame (read-only flash dump, Phase 3)
-    source: BLE parser FUN_08000AC0 and control loop TIM1_UP_Handler in the dumped firmware (docs/protocol.md)
+    source: BLE parser FUN_08000AC0 and control loop TIM1_UP_Handler in the dumped firmware (docs/devices/bike/protocol.md)
     confidence: high
     notes: >-
       ASCII "f:" + speed + two-character tag + steering, each value d.dd with an optional
@@ -46,7 +46,7 @@ families:
   - id: bluev6
     rank: 2
     name: BLUEV6 vendor app (App Inventor, classic SPP)
-    source: Vendor/BLUEV6.apk, class Screen1 button handlers (see docs/protocol.md)
+    source: .local/Vendor/BLUEV6.apk, class Screen1 button handlers (see docs/devices/bike/protocol.md)
     confidence: very-low
     notes: >-
       Sent in Phase 2: no effect. The firmware has no parser for it. The only command set shipped by the seller for this product. Its transport (classic
@@ -78,7 +78,7 @@ families:
   - id: joybt
     rank: 4
     name: Joy BT Commander joystick frames (as parsed by remrc Self-Balancing-Bike)
-    source: tools/refs/Self-Balancing-Bike remote.ino (joystick frame layout)
+    source: .local/tools/refs/Self-Balancing-Bike remote.ino (joystick frame layout)
     confidence: very-low
     notes: >-
       STX, X as 3 ASCII digits, Y as 3 ASCII digits, ETX; each axis offset by 200 (200 = 0).

@@ -7,6 +7,13 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Repository layout: the app is in `app/`, the Python toolkit in `toolkit/` (install with `pip install -e toolkit`), the
+  documents are grouped under `docs/`.
+- Local files go to `.local/`: build output (the built app is `.local/publish/BalanceControl.exe`), and the toolkit's captures,
+  reports and firmware dumps.
+
 ### Added
 
 - README and release notes start with a download link that always gives the newest `BalanceControl.exe`, and four steps to run it.

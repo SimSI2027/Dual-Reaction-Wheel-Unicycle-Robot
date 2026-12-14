@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "about": "Shared test vectors for the Python toolkit (tests/) and the Balance Control app (gui/tests). Sources: docs/protocol.md, docs/safety.md, protocol/candidates.yaml. Change a value here only together with the code and the rules it mirrors.",
+  "about": "Shared test vectors for the Python toolkit (toolkit/tests/) and the Balance Control app (app/tests). Sources: docs/devices/bike/protocol.md, docs/guides/safety.md, protocol/candidates.yaml. Change a value here only together with the code and the rules it mirrors.",
   "limits": {
     "max_speed": 7.0,
     "max_steering": 3.0,
@@ -391,7 +391,7 @@
         "roll": 88.98,
         "gyro": -624,
         "wheel": -173,
-        "note": "held upright (docs/protocol.md example)"
+        "note": "held upright (docs/devices/bike/protocol.md example)"
       },
       {
         "hex": "64 78 00 2D 31 37 36 37 30 30 30 31 30 30 30 30 30",

@@ -2,7 +2,7 @@
 
 Status: **experimental**. Stop, the released joystick and the page key may be sent; start and the joystick
 directions only in **supervised verification**, along [first-start-plan.md](first-start-plan.md).
-These rules add to [../../safety.md](../../safety.md).
+These rules add to [the safety rules](../../guides/safety.md).
 
 ## Rules
 
@@ -10,7 +10,7 @@ These rules add to [../../safety.md](../../safety.md).
 2. Over Bluetooth send only with the Balance Control app, `stm32bc uni drive` (both below), `stm32bc uni send`
    `uni check` and `uni tune` (rule 9). `uni send` and `uni check`: key 2 (stop), the released
    joystick and key 8 (page: steps the gains in the status line, saves nothing). Never key 3 (changes the driving
-   mode) or key 9 (**saves the gains to EEPROM**). The frames are fixed in `src/stm32bc/uni_transmit.py` and in
+   mode) or key 9 (**saves the gains to EEPROM**). The frames are fixed in `toolkit/src/stm32bc/uni_transmit.py` and in
    `protocol/devices/unicycle.yaml`; for `uni send` the start key, motion, other keys and parameter frames
    cannot be loaded. It sends once, only while the status line is live, logs every frame next to
    the telemetry, and stops for good if a wheel turns, an angle or gain changes, or the status

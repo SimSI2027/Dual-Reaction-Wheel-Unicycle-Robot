@@ -20,4 +20,4 @@ body:
     attributes:
       label: Safety
       options:
-        - label: I have read docs/safety.md. This needs no weaker limit, no free-form bytes and no writing to a chip.
+        - label: I have read docs/guides/safety.md. This needs no weaker limit, no free-form bytes and no writing to a chip.

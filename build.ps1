@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Builds Balance Control into gui\publish\BalanceControl.exe.
+    Builds Balance Control into .local\publish\BalanceControl.exe.
 .DESCRIPTION
     Needs the .NET 10 SDK. Nothing is written to the repository root and no shortcuts are made.
 .PARAMETER Test
@@ -14,8 +14,8 @@
 param([switch]$Test)
 
 $ErrorActionPreference = 'Stop'
-$gui = Join-Path $PSScriptRoot 'gui'
-$exe = Join-Path $gui 'publish\BalanceControl.exe'
+$app = Join-Path $PSScriptRoot 'app'
+$exe = Join-Path $PSScriptRoot '.local\publish\BalanceControl.exe'
 $testLimitMinutes = 10
 
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
@@ -28,7 +28,7 @@ if (Get-Process BalanceControl -ErrorAction SilentlyContinue | Where-Object { $_
 }
 
 $started = Get-Date
-Push-Location $gui   # global.json in gui\ picks the SDK
+Push-Location $app   # global.json in app\ picks the SDK
 try {
     if ($Test) {
         $run = Start-Process dotnet -ArgumentList 'test' -NoNewWindow -PassThru
@@ -49,4 +49,4 @@ finally {
 
 # An unchanged result keeps its old file time; mark it as current for Start-BalanceControl.ps1.
 (Get-Item $exe).LastWriteTime = $started
-Write-Host 'Built gui\publish\BalanceControl.exe'
+Write-Host 'Built .local\publish\BalanceControl.exe'

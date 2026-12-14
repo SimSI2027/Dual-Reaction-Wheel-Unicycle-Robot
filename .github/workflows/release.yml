@@ -33,13 +33,13 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          $app = ([xml](Get-Content gui/Directory.Build.props -Raw)).Project.PropertyGroup.Version
-          if (-not $app) { throw 'gui/Directory.Build.props has no version.' }
+          $app = ([xml](Get-Content app/Directory.Build.props -Raw)).Project.PropertyGroup.Version
+          if (-not $app) { throw 'app/Directory.Build.props has no version.' }
           $app = "$app".Trim()
           if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_NAME -ne "v$app") {
-              throw "The tag says $env:GITHUB_REF_NAME, gui/Directory.Build.props says $app."
+              throw "The tag says $env:GITHUB_REF_NAME, app/Directory.Build.props says $app."
           }
-          foreach ($file in 'pyproject.toml', 'src/stm32bc/__init__.py') {
+          foreach ($file in 'toolkit/pyproject.toml', 'toolkit/src/stm32bc/__init__.py') {
               if (-not (Select-String -Path $file -SimpleMatch "version" | Where-Object Line -Match "= `"$([regex]::Escape($app))`"$")) {
                   throw "$file does not say $app."
               }
@@ -52,9 +52,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          python -m pip install -r requirements-dev.txt
-          python -m ruff check .
-          python -m pytest -q
+          python -m pip install -r toolkit/requirements-dev.txt
+          python -m ruff check toolkit
+          python -m pytest -q toolkit
 
       - name: C# tests and build
         shell: pwsh
@@ -67,9 +67,9 @@ jobs:
         run: |
           New-Item -ItemType Directory dist, notes | Out-Null
           $zip = "dist/BalanceControl-$env:TAG-win-x64.zip"
-          Copy-Item LICENSE gui/publish/LICENSE.txt
-          Compress-Archive -Path gui/publish/* -DestinationPath $zip
-          Copy-Item gui/publish/BalanceControl.exe dist/
+          Copy-Item LICENSE .local/publish/LICENSE.txt
+          Compress-Archive -Path .local/publish/* -DestinationPath $zip
+          Copy-Item .local/publish/BalanceControl.exe dist/
           Get-ChildItem dist -File | ForEach-Object {
               "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
           } | Join-String -Separator "`n" -OutputSuffix "`n" | Set-Content dist/SHA256SUMS.txt -NoNewline

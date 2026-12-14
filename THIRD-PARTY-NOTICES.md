@@ -1,7 +1,7 @@
 # Third-party notices
 
-Balance Control (`gui/`) is MIT-licensed. The published app bundles the components below.
-Each keeps its own licence. The Python toolkit (`src/stm32bc`) bundles nothing; what `pip` installs for it is
+Balance Control (`app/`) is MIT-licensed. The published app bundles the components below.
+Each keeps its own licence. The Python toolkit (`toolkit/src/stm32bc`) bundles nothing; what `pip` installs for it is
 listed [below](#python-toolkit).
 
 | Component | Version | Licence | Copyright | Project |
@@ -21,7 +21,7 @@ listed [below](#python-toolkit).
 | Windows SDK .NET projection (Microsoft.Windows.SDK.NET) | 10.0.19041.57 | Microsoft Windows SDK licence terms | Microsoft Corporation | https://aka.ms/WinSDKLicenseURL |
 
 Icons are drawn with the Segoe Fluent Icons font that ships with Windows; the font is not
-bundled. The app icon is original to this project (`gui/src/BalanceControl.App/Assets/make-icon.ps1`).
+bundled. The app icon is original to this project (`app/src/BalanceControl.App/Assets/make-icon.ps1`).
 
 `THIRD-PARTY-NOTICES-SkiaSharp.txt` and `THIRD-PARTY-NOTICES-dotnet.txt` (copied next to the exe on
 publish) are the notice files that SkiaSharp and the .NET runtime ship for the parts they include.

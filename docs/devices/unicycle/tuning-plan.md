@@ -1,7 +1,7 @@
 # Tuning plan
 
 **Since U10 the owner's standing approval covers every balance gain, RAM only**: one parameter per run, at most 20 % per step, told
-before, read back, logged. Order and reasons: [ledger](../../LEDGER.md), "Why the flywheels run away". The first part below is the plan for the damping (U8).
+before, read back, logged. Order and reasons: [ledger](../../development/LEDGER.md), "Why the flywheels run away". The first part below is the plan for the damping (U8).
 
 ## Commands
 

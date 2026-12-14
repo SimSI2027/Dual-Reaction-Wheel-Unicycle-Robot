@@ -617,7 +617,7 @@ feedback alone is enough to keep them at full speed.
 Battery: under load the 22.2 V cut-off is at nominal pack voltage, so it stops early rather
 than causing a runaway. No encoder overflow: 150 rev/s is about 3000 counts per tick.
 
-### Compared with the bike ([../../findings.md](../../findings.md))
+### Compared with the bike ([the bike findings](../../research/findings.md))
 
 | | Bike | Unicycle |
 |---|---|---|

@@ -1,0 +1,120 @@
+using System.Text.RegularExpressions;
+
+namespace BalanceControl.Core.Tests;
+
+/// <summary>
+/// Source-level guarantees for the app, like toolkit/tests/test_no_transmit.py for the toolkit: one Bluetooth
+/// write site, aimed at the command characteristic; frames only from the safety controller; no
+/// serial port anywhere (any byte on the bike's USB serial port freezes its firmware).
+/// </summary>
+public sealed partial class SourceGuardTests
+{
+    private static readonly Lazy<IReadOnlyList<(string Path, string Text)>> Sources = new(() =>
+    {
+        var root = Path.Combine(TestVectors.RepoRoot(), "app", "src");
+        return Directory.EnumerateFiles(root, "*.*", SearchOption.AllDirectories)
+            .Where(p => p.EndsWith(".cs", StringComparison.Ordinal) || p.EndsWith(".xaml", StringComparison.Ordinal) || p.EndsWith(".csproj", StringComparison.Ordinal))
+            .Where(p => !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !p.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Select(p => (Path.GetRelativePath(root, p).Replace('\\', '/'), File.ReadAllText(p)))
+            .ToList();
+    });
+
+    [GeneratedRegex(@"\bWriteValue\w*Async\b")]
+    private static partial Regex GattWrite();
+
+    [GeneratedRegex(@"\.WriteFrameAsync\(")]
+    private static partial Regex FrameWriteCall();
+
+    [GeneratedRegex(@"\b([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\b")]
+    private static partial Regex MacAddress();
+
+    [Fact]
+    public void Sources_are_found()
+    {
+        Assert.Contains(Sources.Value, s => s.Path.EndsWith("SafetyController.cs", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void There_is_exactly_one_gatt_write_and_it_is_in_the_ble_project()
+    {
+        var hits = Sources.Value.SelectMany(s => GattWrite().Matches(s.Text).Select(m => (s.Path, m.Value))).ToList();
+        Assert.Single(hits);
+        Assert.StartsWith("BalanceControl.Ble/", hits[0].Path, StringComparison.Ordinal);
+        Assert.Equal("WriteValueWithResultAsync", hits[0].Value);
+    }
+
+    [Fact]
+    public void The_gatt_write_is_guarded_and_with_response()
+    {
+        var port = Sources.Value.Single(s => GattWrite().IsMatch(s.Text)).Text;
+        var method = port[port.IndexOf("public async Task<GattWriteStatus> WriteWithResponseAsync", StringComparison.Ordinal)..];
+        method = method[..method.IndexOf("private void OnValueChanged", StringComparison.Ordinal)];
+        Assert.Contains("if (!_forWriting)", method, StringComparison.Ordinal);
+        Assert.Contains("GattWriteOption.WriteWithResponse", method, StringComparison.Ordinal);
+        Assert.True(method.IndexOf("if (!_forWriting)", StringComparison.Ordinal) < method.IndexOf("WriteValueWithResultAsync", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Only_the_command_characteristic_is_opened_for_writing()
+    {
+        var calls = Sources.Value.SelectMany(s => Regex.Matches(s.Text, @"forWriting: (true|false)").Select(m => (s.Path, m.Value))).ToList();
+        Assert.Contains(calls, c => c.Value == "forWriting: true");
+        var transport = Sources.Value.Single(s => s.Path == "BalanceControl.Ble/BleBikeTransport.cs").Text;
+        Assert.Contains("layout.Command, forWriting: true", transport, StringComparison.Ordinal);
+        Assert.Contains("layout.Telemetry, forWriting: false", transport, StringComparison.Ordinal);
+        Assert.Single(calls, c => c.Value == "forWriting: true");
+    }
+
+    [Fact]
+    public void Port_writes_happen_only_in_the_link()
+    {
+        var callers = Sources.Value.Where(s => s.Text.Contains(".WriteWithResponseAsync(", StringComparison.Ordinal)).Select(s => s.Path).ToList();
+        Assert.Equal(["BalanceControl.Ble/BleBikeLink.cs"], callers);
+    }
+
+    [Fact]
+    public void Frames_are_written_only_by_the_safety_controller()
+    {
+        var callers = Sources.Value.Where(s => FrameWriteCall().IsMatch(s.Text)).Select(s => s.Path).ToList();
+        Assert.Equal(["BalanceControl.Core/Safety/SafetyController.cs"], callers);
+    }
+
+    [Fact]
+    public void Frames_are_created_only_by_the_encoder()
+    {
+        var creators = Sources.Value.Where(s => s.Text.Contains("new DriveFrame(", StringComparison.Ordinal)).Select(s => s.Path).ToList();
+        Assert.Equal(["BalanceControl.Core/Protocol/DriveFrame.cs"], creators);
+        var encoders = Sources.Value.Where(s => s.Text.Contains("FrameEncoder.Encode(", StringComparison.Ordinal)).Select(s => s.Path).ToList();
+        Assert.Equal(["BalanceControl.Core/Safety/SafetyController.cs"], encoders);
+    }
+
+    [Fact]
+    public void No_serial_port_is_used_anywhere()
+    {
+        foreach (var (path, text) in Sources.Value)
+        {
+            Assert.DoesNotContain("System.IO.Ports", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("SerialPort", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("SerialDevice", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("SerialCommunication", text, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Tuning_tags_appear_only_in_the_codec_that_refuses_them()
+    {
+        var hits = Sources.Value.Where(s => s.Text.Contains("_KP_", StringComparison.Ordinal) || s.Text.Contains("_KD_", StringComparison.Ordinal) || s.Text.Contains("_KI_", StringComparison.Ordinal))
+            .Select(s => s.Path).ToList();
+        Assert.Equal(["BalanceControl.Core/Devices/BalanceBike/BikeFrameCodec.cs"], hits);
+    }
+
+    [Fact]
+    public void No_device_address_is_hard_coded()
+    {
+        foreach (var (path, text) in Sources.Value)
+        {
+            Assert.False(MacAddress().IsMatch(text), $"{path} contains a Bluetooth address");
+        }
+    }
+}

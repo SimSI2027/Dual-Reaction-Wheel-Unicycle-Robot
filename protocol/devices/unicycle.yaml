@@ -7,7 +7,7 @@ verified_on_hardware: [bluetooth status line over BLE and classic SPP]
 verified_commands: [page]  # key 8, over classic SPP and BLE; the gains in the status line changed
 
 # Frames `stm32bc uni send` may transmit. The same bytes are fixed in
-# src/stm32bc/uni_transmit.py: any other name or byte here is refused when the file is loaded.
+# toolkit/src/stm32bc/uni_transmit.py: any other name or byte here is refused when the file is loaded.
 # Confidence is for the meaning on this robot, whose firmware differs from the vendor source.
 transmit:
   stop:
@@ -26,7 +26,7 @@ transmit:
 # Start and the joystick directions. Only the app and `stm32bc uni drive --supervised` may send
 # these, and only with the owner at the power switch (docs/devices/unicycle/first-start-plan.md).
 # Seen on the running robot (2026-12-13): start, forward, back and both spins. The four
-# diagonals have not been run. Fixed in src/stm32bc/uni_transmit.py (SUPERVISED).
+# diagonals have not been run. Fixed in toolkit/src/stm32bc/uni_transmit.py (SUPERVISED).
 supervised:
   start: "79 62 01 0A 0D"          # key 1
   forward: "79 64 FF 0F 0A 0D"
@@ -40,7 +40,7 @@ supervised:
 
 # One balance gain at a time, RAM only, gone at power-off. Only `stm32bc uni tune` builds and sends
 # these, from the page the robot shows, lying down, read back (owner's standing approval 2026-12-13,
-# docs/devices/unicycle/tuning-plan.md). Limits and gains are fixed in src/stm32bc/uni_transmit.py.
+# docs/devices/unicycle/tuning-plan.md). Limits and gains are fixed in toolkit/src/stm32bc/uni_transmit.py.
 # Layout checked in the robot's own program and on the robot.
 tuning:
   max_step: 0.20         # per step, of the value shown

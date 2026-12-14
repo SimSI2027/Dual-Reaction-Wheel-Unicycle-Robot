@@ -6,4 +6,4 @@
 4. **No robot?** Press **Try demo** on the first screen.
 
 The zip holds the same exe with its licence notices; `SHA256SUMS.txt` lets you check both. Before you drive a real robot, read the
-[safety rules](https://github.com/SimSI2027/STM32-Balance-Control/blob/main/docs/safety.md).
+[safety rules](https://github.com/SimSI2027/STM32-Balance-Control/blob/main/docs/guides/safety.md).

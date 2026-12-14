@@ -10,12 +10,12 @@
 param([switch]$Demo)
 
 $ErrorActionPreference = 'Stop'
-$gui = Join-Path $PSScriptRoot 'gui'
-$exe = Join-Path $gui 'publish\BalanceControl.exe'
+$app = Join-Path $PSScriptRoot 'app'
+$exe = Join-Path $PSScriptRoot '.local\publish\BalanceControl.exe'
 
-$sources = @(Get-ChildItem (Join-Path $gui 'src') -Recurse -File |
+$sources = @(Get-ChildItem (Join-Path $app 'src') -Recurse -File |
         Where-Object { $_.FullName -notmatch '[\\/](bin|obj)[\\/]' })
-$sources += Get-ChildItem $gui -File | Where-Object { $_.Extension -in '.props', '.json' }
+$sources += Get-ChildItem $app -File | Where-Object { $_.Extension -in '.props', '.json' }
 $newest = ($sources | Measure-Object LastWriteTime -Maximum).Maximum
 
 if (-not (Test-Path $exe)) {

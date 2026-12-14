@@ -18,10 +18,10 @@ and the notes on how their undocumented protocols were worked out.
 
 ![Balance Control showing the "Release now" cue of the start guide](docs/screenshots/state-guide-4-release-now-light-100.png)
 
-- **Balance Control** (`gui/`): a native Windows 11 app with a start guide, live telemetry, balance health
+- **Balance Control** (`app/`): a native Windows 11 app with a start guide, live telemetry, balance health
   and driving by keyboard, mouse or gamepad. It has a **demo mode** with simulated robots, so you can try it
   without any hardware.
-- **`stm32bc`** (`src/`): a command line toolkit to find, record, decode and, within a fixed whitelist,
+- **`stm32bc`** (`toolkit/`): a command line toolkit to find, record, decode and, within a fixed whitelist,
   command the robots.
 - **Documentation** (`docs/`): protocols, findings with evidence, safety rules and methodology.
 
@@ -34,7 +34,7 @@ and the notes on how their undocumented protocols were worked out.
 > - Keep hands, hair, sleeves and cables away from the wheels. Never catch or hold a robot that misbehaves:
 >   let it fall, then switch it off.
 > - Never send anything to the bike's USB serial port: one byte freezes its firmware with the motors as they are.
-> - Use it at your own risk. Read [docs/safety.md](docs/safety.md) first.
+> - Use it at your own risk. Read [docs/guides/safety.md](docs/guides/safety.md) first.
 
 ## Supported robots
 
@@ -59,7 +59,7 @@ The script builds the app first when it is missing or older than its source. To 
 [.NET 10 SDK](https://dotnet.microsoft.com/download):
 
 ```powershell
-.\build.ps1          # build gui\publish\BalanceControl.exe
+.\build.ps1          # build .local\publish\BalanceControl.exe
 .\build.ps1 -Test    # run the C# tests first, then build
 ```
 
@@ -77,7 +77,7 @@ In the app: Dashboard > **Start guide**, and let go on "Release now". By hand:
    speed within about a second and cannot recover.
 4. If that happens: lay the bike down, switch off for a few seconds, start again.
 
-Why, and what was ruled out: [docs/startup-procedure.md](docs/startup-procedure.md).
+Why, and what was ruled out: [docs/devices/bike/startup-procedure.md](docs/devices/bike/startup-procedure.md).
 
 ### Unicycle (experimental)
 
@@ -127,7 +127,7 @@ The firmware does the last thing it was told, for ever. So the app owns safety, 
   long as the link is up, and the app says so.
 - **Trips.** Stale telemetry, low battery, a changed setting, too much lean or an internal error stop at once.
 
-What it cannot do: stop a robot whose Bluetooth link has dropped. The [safety audit](docs/audit-2026-12.md) covers
+What it cannot do: stop a robot whose Bluetooth link has dropped. The [safety audit](docs/development/audit-2026-12.md) covers
 this path.
 
 ## The Python toolkit
@@ -137,8 +137,8 @@ Python 3.11 or newer on Windows, no administrator rights needed.
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements-dev.txt
-pip install -e .
+pip install -r toolkit/requirements-dev.txt
+pip install -e toolkit
 ```
 
 | Command | What it does |
@@ -172,34 +172,38 @@ In short, and in this order:
 6. **Record and reproduce**: at 200 Hz, the unicycle's own formula reproduces its recorded motor commands, which
    showed the one gain that kept a 14 Hz vibration going.
 
-The whole method: [docs/methodology.md](docs/methodology.md). What was tried and what it taught:
-[docs/development-log.md](docs/development-log.md). No vendor code, app or firmware is in this repository.
+The whole method: [docs/research/methodology.md](docs/research/methodology.md). What was tried and what it taught:
+[docs/development/development-log.md](docs/development/development-log.md). No vendor code, app or firmware is in this repository.
 
 ## Project structure
 
 ```text
-gui/                   Balance Control, the Windows app (.NET 10, WPF)
+app/                   Balance Control, the Windows app (.NET 10, WPF)
   src/BalanceControl.Core        safety controller, protocols, device profiles, health rules
   src/BalanceControl.Ble         Bluetooth LE transport
   src/BalanceControl.Simulator   simulated robots for demo mode and the tests
   src/BalanceControl.App         pages, controls, themes
   tests/                         xUnit tests
-src/stm32bc/           Python toolkit
-tests/                 Python tests (fake serial port, fake Bluetooth, no hardware needed)
+toolkit/               the Python toolkit (stm32bc)
+  src/stm32bc/                   the package
+  tests/                         Python tests (fake serial port, fake Bluetooth, no hardware needed)
 protocol/              transmit whitelists, and test vectors shared by both languages
-scripts/ghidra/        headless Ghidra scripts for raw STM32F103 images
-docs/                  protocols, findings, safety, decisions, plans
+docs/                  guides, one folder per robot, development notes, research (with the Ghidra scripts)
 build.ps1, Start-BalanceControl.ps1
 ```
+
+Local files (build output, captures, reports, vendor material) go to `.local/`, which git ignores.
 
 ## Documentation
 
 | | |
 |---|---|
-| Start here | [Safety](docs/safety.md), [state of the project](docs/LEDGER.md), [roadmap](docs/roadmap.md) |
-| Bike | [Protocol](docs/protocol.md), [hardware](docs/hardware.md), [start-up](docs/startup-procedure.md), [findings](docs/findings.md), [live test plan](docs/live-test-plan.md) |
+| Start here | [Safety](docs/guides/safety.md), [state of the project](docs/development/LEDGER.md), [roadmap](docs/development/roadmap.md) |
+| Bike | [Protocol](docs/devices/bike/protocol.md), [hardware](docs/devices/bike/hardware.md), [start-up](docs/devices/bike/startup-procedure.md), [findings](docs/research/findings.md), [live test plan](docs/devices/bike/live-test-plan.md) |
 | Unicycle | [Safety](docs/devices/unicycle/safety.md), [first start plan](docs/devices/unicycle/first-start-plan.md), [protocol](docs/devices/unicycle/protocol.md), [hardware](docs/devices/unicycle/hardware.md), [findings](docs/devices/unicycle/findings.md), [tuning](docs/devices/unicycle/tuning-plan.md) |
-| How and why | [Methodology](docs/methodology.md), [development log](docs/development-log.md), [design decisions](docs/decisions.md), [safety audit](docs/audit-2026-12.md), [Bluetooth pairing](docs/bluetooth-pairing.md), [example report](reports/example-report.md) |
+| How and why | [Methodology](docs/research/methodology.md), [development log](docs/development/development-log.md), [design decisions](docs/development/decisions.md), [safety audit](docs/development/audit-2026-12.md), [Bluetooth pairing](docs/guides/bluetooth-pairing.md) |
+
+The full index: [docs/](docs/README.md).
 
 ## Roadmap
 
@@ -210,17 +214,17 @@ The project is paused at 0.5.1. Next, in this order:
    checks and compensation for the sticking drive motor.
 3. **The bike's battery** and charger: the voltage collapses while the reaction wheel runs fast.
 
-Details and smaller open items: [docs/roadmap.md](docs/roadmap.md).
+Details and smaller open items: [docs/development/roadmap.md](docs/development/roadmap.md).
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md). Report security and safety problems as
-described in [SECURITY.md](SECURITY.md). Changes: [CHANGELOG.md](CHANGELOG.md).
+See [CONTRIBUTING.md](.github/CONTRIBUTING.md) and the [code of conduct](.github/CODE_OF_CONDUCT.md). Report security and safety problems as
+described in [SECURITY.md](.github/SECURITY.md). Changes: [CHANGELOG.md](CHANGELOG.md).
 
 ```powershell
 pytest
 ruff check .
-cd gui; dotnet test
+cd app; dotnet test
 ```
 
 ## Licence

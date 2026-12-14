@@ -1,6 +1,6 @@
 # Unicycle protocol
 
-Xingluo "dual-flywheel offset unicycle". Read from the vendor source (`Vendor/unicycle/`, not
+Xingluo "dual-flywheel offset unicycle". Read from the vendor source (`.local/Vendor/unicycle/`, not
 published) and, since U3, checked against the **robot's own program**, which is a later, different build.
 Where the two differ, [this section](#what-the-robots-own-program-does-u3) is right. Source files:
 `User/Main.c`, `System/usart/usart.c`, `Hardware/*`. Machine-readable form:
@@ -9,7 +9,7 @@ Where the two differ, [this section](#what-the-robots-own-program-does-u3) is ri
 What this project may transmit, and with which command, is in [safety.md](safety.md). The other frames are documented so
 they can be recognised and avoided. **Verified on the robot (2026-12-12): key 8, over classic SPP and
 BLE.** The gains in the status line changed to the expected page within 0.35 s of every press
-(session U3, [development log](../../development-log.md)). Keys and joystick share that parser. Seen on the running
+(session U3, [development log](../../development/development-log.md)). Keys and joystick share that parser. Seen on the running
 robot since (2026-12-13): stop, start, released, forward, back and both spins. The four diagonals have not been run.
 
 ## What the robot's own program does (U3)
