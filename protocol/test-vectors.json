@@ -562,6 +562,16 @@
       "turn_max_hold_s": 0.6,
       "restart_wheel": 100,
       "still_wheel": 2,
+      "started_wheel": 6,
+      "lying_lean": 45.0,
+      "settled_for_s": 3.0,
+      "settled_change": 0.25,
+      "malformed_trip_count": 3,
+      "calm_pages": [
+        [700, 3, 33, 5, 13],
+        [32, 9, 3, 1400, 3],
+        [40, 390, 64, 25, 30]
+      ],
       "arm_battery": 24.0,
       "run_battery": 23.0,
       "cutoff_battery": 22.2,

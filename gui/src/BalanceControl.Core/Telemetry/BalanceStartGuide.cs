@@ -93,7 +93,7 @@ internal sealed class BalanceStartGuide(BalanceRules rules, string name, TimePro
 
         var seconds = ran.TotalSeconds.ToString("0.0", CultureInfo.CurrentCulture);
         (_outcomeTitle, _outcome) = fault is null
-            ? ("Run finished", $"The {name} ran for {seconds} s and was stopped. Wait until both flywheels stand still, then switch it off.")
+            ? ("Run finished", $"The {name} ran for {seconds} s, then the app sent stop. Wait until both flywheels stand still, then switch it off.")
             : ("Run stopped early", $"After {seconds} s: {fault} Wait until both flywheels stand still, then switch it off.");
         Enter(fault is null ? StartupStep.Balancing : StartupStep.Fell);
     }

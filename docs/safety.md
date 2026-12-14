@@ -21,6 +21,12 @@ logged next to RX. The app arms only after a checklist; it resends the current c
 every 200 ms while armed; releasing all keys, 300 ms without input, focus loss or leaving
 the Drive page sends stop.
 
+**Space and Esc are the emergency stop at all times while a robot is connected**, armed or not,
+on every page (owner, 2026-12-13). They send that robot's own stop and disarm. They need the
+app's window in front, and a working link: the power switch stays the only sure stop. The app
+says "stopped" only after a stop was acknowledged; if a stop is owed or the robot still looked
+active when the link broke, the first thing it sends after reconnecting is stop.
+
 Rule 8 gains: `gui/tests` (`SourceGuardTests`, `SafetyWiringTests`) enforce the app's single
 write path.
 

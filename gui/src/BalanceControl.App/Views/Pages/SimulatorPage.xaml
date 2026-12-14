@@ -65,6 +65,7 @@
                             <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniHoldBalanceCommand}" Content="Hold at its balance point" />
                             <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniHoldZerosCommand}" Content="Hold at the stored zeros" />
                             <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniLetGoCommand}" Content="Let go" IsEnabled="{Binding UniHeld}" />
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniStartButtonCommand}" Content="Press its start button" IsEnabled="{Binding UniHeld}" ToolTip="Starts it without the app, as on the real robot" />
                         </WrapPanel>
                     </StackPanel>
                 </Border>

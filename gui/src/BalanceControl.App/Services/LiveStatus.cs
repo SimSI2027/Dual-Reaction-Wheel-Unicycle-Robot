@@ -393,7 +393,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         GuideSummary = HasStart
             ? $"Switch on lying still, wait, hold near balance, start, let go. The app watches the {profile.ShortName} and tells you the moment to let go."
             : $"Switch off, hold upright, switch on. The app watches the {profile.ShortName} start and tells you the moment to let go.";
-        StopHint = HasStart ? "Space or Esc. Letting go of a direction does not stop it." : "Space or Esc while armed. Releasing every key also stops.";
+        StopHint = HasStart ? "Space or Esc, armed or not. Letting go of a direction does not stop it." : "Space or Esc, armed or not. Releasing every key also stops.";
         ZerosText = profile.Balance is { } zeros
             ? string.Create(CultureInfo.CurrentCulture, $"Balance zeros {zeros.ZeroRoll:0.0}° sideways, {zeros.ZeroPitch:0.0}° front to back")
             : string.Empty;
@@ -646,7 +646,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         TurningLeft = TurnDirection > 0;
         TurningRight = TurnDirection < 0;
         GoingStraight = TurnDirection == 0;
-        CommandText = Describe(current, Profile.TurnVerb);
+        CommandText = NowText(status);
         SupervisedOn = status.SupervisedOn;
         AutoStart = status.AutoStart;
         IsRunning = status.IsRunning;
@@ -657,8 +657,8 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
             { IsArmed: true, AutoStart: true, StartGate: { } gate } => $"It starts by itself. {gate}",
             { IsArmed: true, StartGate: { } gate } => gate,
             { IsArmed: true } => "Ready. Press Start, then let go at once.",
-            { IsArmed: false } when IsConnected && snapshot is { IsLive: true, WheelPeak: > 6 } && snapshot.Lean <= status.Profile.Balance?.StopLean =>
-                "It is running, but the app is not armed, so the arrow keys do nothing. STOP still works.",
+            { IsArmed: false, IsConnected: true, LooksActive: true } =>
+                "It is running, but the app is not armed, so the arrow keys do nothing. Space, Esc and STOP stop it.",
             { SupervisedOn: false } => "Switch supervised verification on first.",
             _ => "Measure the balance point, then arm.",
         };
@@ -746,6 +746,17 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
     private static string Range(double[] values) => values.Length == 0
         ? string.Empty
         : string.Create(CultureInfo.CurrentCulture, $"{values.Min():0} to {values.Max():0}");
+
+    /// <summary>What the robot does now, as far as the app can know. "Stopped" needs an acknowledged stop.</summary>
+    public static string NowText(SafetyStatus status) => status switch
+    {
+        { Current.IsStop: false } => Describe(status.Current, status.Profile.TurnVerb),
+        { IsConnected: false } => "Not connected",
+        { LooksActive: true } => "Balancing",
+        { StopConfirmed: false, IsArmed: false } => "Stop not confirmed",
+        { StopAcknowledged: true } => "Stopped",
+        _ => "No command sent",
+    };
 
     public static string Describe(DriveCommand command, string turnVerb = "Steer")
     {

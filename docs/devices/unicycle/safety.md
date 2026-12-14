@@ -46,19 +46,24 @@ The unicycle falls when it stops, and its start, forward, back and spins have ru
 | Start and directions | only while armed in supervised verification. It is switched on and confirmed in each session and goes off with the link |
 | Arming | supervised on, live telemetry, battery at least 24.0 V, wheels still, balance point measured three times and at most 2° from the stored zeros, no fast run since switch-on, checklist confirmed |
 | While armed, not started | nothing is sent |
-| Started with its own button while armed | counts as a run: same time limit, same stops, directions after 1.5 s; no start frame is sent. Without the app in front it is stopped at once. While disarmed the app only watches |
+| Started with its own button while armed | counts as a run: same time limit, same stops, directions after 1.5 s; no start frame is sent. Without the app in front it is stopped at once. While disarmed the app only watches, but Space, Esc and STOP still stop it |
 | Start | both angles within 1° of the zeros for 1.5 s (by itself: 2° for 1 s), changing by at most 0.6° from line to line, wheels still, no key held. Refused with the reason, never sent later |
 | Start by itself | a switch, off in each session, only with supervised verification on. Sends key 1 once the row above holds. Only after the robot was seen lying since arming, within 2 minutes of arming, once per arming. Both hands on the robot is fine (owner, 2026-12-13): let go when told. **Abort: let go and step back**, switch off once it is down |
 | Run length | 3 s by default; 10 or 30 s by choice, for this session only |
 | While running | released: right after the start and then every 200 ms while no direction is held. A direction: three times 200 ms apart, then once a second, so that its release finds the line free; directions only after 1.5 s. Letting go of a direction means released: it keeps balancing |
-| **A run ends** | at the time limit, Space, no input for 300 ms, focus loss, leaving the page, telemetry older than 0.6 s, battery below 23.0 V, a flywheel above 60 (100 while turning), a lean over 8°, a changed gain, garbled lines, a failed write, closing, sleep or a crash |
+| Emergency stop | **Space or Esc at any time while connected, armed or not** (owner, 2026-12-13), and the STOP button: key 2, then released |
+| **A run ends** | at the time limit, Space or Esc, no input for 300 ms, focus loss, leaving the page, telemetry older than 0.6 s, battery below 23.0 V, a flywheel above 60 (100 while turning), a lean over 8°, a changed gain, garbled lines, a failed write, closing, sleep or a crash |
 | A stop | key 2, then released 200 ms later; then disarmed. Confirmed only when both were acknowledged, else retried. **It falls when it stops**: that is why it stands on a mat |
 | After a stop | if it is still upright with turning flywheels 3 s later: "switch it off" |
-| Link lost | the robot keeps its last command. Switch it off. The app reconnects, sends stop and stays disarmed |
+| Link lost | the robot keeps its last command. **Switch it off.** If a stop is owed, or it was balancing in its last readings (also when started with its own button, also disarmed), the app says so in red, keeps trying to reconnect, sends stop first and stays disarmed. Found balancing within 10 s of a reconnect: stop at once. "Stopped" is said only after an acknowledged stop |
 | After a flywheel reached 100 | no new start until it was switched off and on: the link was away for 5 s, or the first battery reading of a new link is 0.00 V (only seen just after switching on). The firmware may have moved its zero |
 
 Closing a connection that never started the robot sends nothing: a stop could drop a robot that was started at its
-own button. Space always sends.
+own button. Space and Esc always send.
+
+**`uni drive`** has the same frames and limits, and refuses to start until it has seen the angles stand still while lying and
+reads one of the calm settings' pages. It never sends settings. What it cannot do: measure the balance point, start by itself,
+or reconnect after a lost link. In a session without `--supervised`, Space and Esc still stop the robot.
 
 ## Hazards found in the source
 

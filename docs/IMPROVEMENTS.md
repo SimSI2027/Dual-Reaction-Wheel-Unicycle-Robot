@@ -1,7 +1,7 @@
 # Improvements
 
 A read-only review of the whole project at 0.5.0, on 2026-12-13. No robot was used and no code was changed.
-The list is ranked: number 1 comes first.
+The list is ranked: number 1 comes first. Finished items stay in the list, marked **done**.
 
 - **Effort:** S = up to an hour, M = one session, L = several sessions.
 - **Model:** the cheapest one I would trust with it. Opus 5.5 for anything that decides whether a robot stops, Sonnet 5.5
@@ -14,9 +14,9 @@ The list is ranked: number 1 comes first.
 | # | Item | Effort | Model |
 |---|---|---|---|
 | | **Must** | | |
-| 1 | The app can say "was stopped" while the unicycle still balances | S | Opus 5.5 |
-| 2 | Space and Esc do nothing while disarmed, even if the robot runs | M | Opus 5.5 |
-| 3 | `uni drive` gives wrong safety advice and has fewer checks than the app | M | Opus 5.5 |
+| 1 | **Done (0.5.1).** The app can say "was stopped" while the unicycle still balances | S | Opus 5.5 |
+| 2 | **Done (0.5.1).** Space and Esc do nothing while disarmed, even if the robot runs | M | Opus 5.5 |
+| 3 | **Done (0.5.1).** `uni drive` gives wrong safety advice and has fewer checks than the app | M | Opus 5.5 |
 | 4 | Prove the release workflow | S | Sonnet 5.5 |
 | 5 | Run the published version on the bike, battery first | M, owner | Opus 5.5 |
 | | **Should** | | |
@@ -46,12 +46,15 @@ unicycle was stopped. Reconnecting…". It was not stopped: it keeps balancing. 
 and it gives up reconnecting after 30 s. A run started from the app does this correctly: red warning, stop on reconnect.
 *Why:* it is the one place where the app calls a running robot safe.
 *Fix:* `BeginRunLocked` in `SafetyController.Balance.cs` must mark a stop as owed. Add the missing test.
+**Done in 0.5.1**, simulator only: every run owes a stop, also one seen while disarmed, and "stopped" needs an acknowledged stop
+([decisions](decisions.md) 31).
 
 **2. Space and Esc do nothing while disarmed, even if the robot runs** (*read*)
 They are the emergency stop only while armed ([decisions](decisions.md), README). If the unicycle was started with its own button
 while disarmed, or a stop is still unconfirmed, only the red STOP button works. Space may even press the button that has the focus.
 *Why:* in a fright people press Space. It should work whenever a robot may be moving.
 *Fix:* also treat them as stop while the robot runs or a stop is owed. This changes an earlier decision, so the owner decides.
+**Done in 0.5.1**: the owner chose *at all times while connected* ([decisions](decisions.md) 30). Enter presses buttons and ticks boxes.
 
 **3. `uni drive` gives wrong safety advice and has fewer checks than the app** (*read*)
 It prints "letting go stops it and it falls". Since 2026-12-13 letting go keeps the unicycle balancing; only Space, Esc or the time
@@ -60,6 +63,7 @@ on (they can be up to 17° off), and it does not load the calm settings, althoug
 [start plan](devices/unicycle/first-start-plan.md) says "Same limits".
 *Why:* it is the fallback for when the app fails, so it must not mislead.
 *Fix:* correct the text first (S, can go alone), then add both checks, or refuse to start without them.
+**Done in 0.5.1**, with fakes only: text corrected, and it refuses to start without either ([decisions](decisions.md) 32).
 
 **4. Prove the release workflow** (*shown by the v0.5.0 run*)
 The only run failed at a racy test, since fixed. "Pack" and "Publish" have never run; 0.5.0 was uploaded by hand. It also runs only
@@ -68,7 +72,7 @@ the C# tests, not the Python ones.
 *Fix:* add a manual dry run that builds, packs and keeps the files without publishing. Then release v0.5.1 with items 1 to 3.
 
 **5. Run the published version on the bike, battery first** (*known*)
-0.4.0 and 0.5.0 have never run on the bike, yet the download offers to drive it. Still owed: connecting, the blocking warning when
+0.4.0, 0.5.0 and 0.5.1 have never run on the bike, yet the download offers to drive it. Still owed: connecting, the blocking warning when
 closing with an unconfirmed stop, steering 3.00 on the floor, and a real gamepad. Before that: the battery reading drops from 4.2
 to 2.4-3.6 V per cell when the wheel runs fast, and one charger did not charge.
 *Why:* a weak LiPo pack is a fire risk and can reset the board in the middle of a run.
@@ -119,7 +123,7 @@ not reconnect. Arming stays blocked, so this is confusing, not dangerous.
 *Fix:* check the link once more after subscribing in `ConnectionManager`.
 
 **10. Finish the unicycle's supervised tests** (*known*, roadmap 1)
-The four diagonals and a Bluetooth drop during a run have never been tried. Do item 1 first: it changes what the app shows then.
+The four diagonals and a Bluetooth drop during a run have never been tried. Item 1 is done; check its red warning and the stop after the reconnect here.
 
 **11. Accessibility: Narrator, text size, contrast** (*read*, partly *known*)
 Names, keyboard use and live messages are in place, but nobody has listened to it. The app ignores the Windows text size setting. In
@@ -138,7 +142,7 @@ owner clicks or approves the settings.
 - `CLAUDE.md` says the stop key's effect on a running unicycle is unseen; it was seen on 2026-12-13.
 - `safety.md` still lists the old limits of earlier phases (speed 1.00) as in force. Put today's rules on top, history below.
 - The unicycle's `protocol.md` mixes values of the vendor source with the robot's own.
-- `stm32bc --help` does not mention that `uni check`, `uni tune` and `uni drive` also transmit.
+- ~~`stm32bc --help` does not mention that `uni check`, `uni tune` and `uni drive` also transmit.~~ Done in 0.5.1.
 
 *Why:* this project tells people to trust its safety pages.
 
@@ -159,8 +163,8 @@ although 3.11 and later are promised.
 
 ## Nice
 
-**17. App messages that are not quite true** (*read*): connection messages say "bike" for the unicycle too. The crash window always
-says that a stop was sent, even when nothing was connected. "Reconnecting" stays up after giving up. Disarmed arrow keys do nothing
+**17. App messages that are not quite true** (*read*): connection messages say "bike" for the unicycle too. ~~The crash window always
+says that a stop was sent, even when nothing was connected.~~ (done in 0.5.1) "Reconnecting" stays up after giving up. Disarmed arrow keys do nothing
 and do not say why.
 
 **18. Disarm after a long idle time** (*read*): an armed bike stays armed for ever. Five minutes without input should disarm it.

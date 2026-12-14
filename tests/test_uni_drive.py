@@ -25,14 +25,19 @@ PROFILE = Path(__file__).parents[1] / "protocol" / "devices" / "unicycle.yaml"
 STOP, NEUTRAL = APPROVED["stop"].data, APPROVED["neutral"].data
 START, FORWARD = SUPERVISED["start"].data, SUPERVISED["forward"].data
 PORTS = [{"device": "COM6", "kind": "bluetooth-outgoing"}]
+CALM = [700, 3, 33, 5, 13]
+E_STOP = [STOP, NEUTRAL]  # also what the final Esc of `drive` sends when nothing runs
 
 
 class Robot(FakeUnicycle):
-    """Near balance, charged. Key 1 turns the flywheels, key 2 stops them."""
+    """Lying at first, then near balance; charged, calm settings. Key 1 turns the flywheels,
+    key 2 stops them."""
 
     def __init__(self, **options):
         super().__init__(on_write=self._obey, **options)
-        self.angles = [3.2, 1.3]
+        self.angles = [1.7, -95.0]
+        self.held_at = [3.2, 1.3]
+        self.gains = list(CALM)
         self.obeys_stop = True
 
     def _obey(self, _robot, data):
@@ -45,6 +50,9 @@ class Robot(FakeUnicycle):
 @pytest.fixture(autouse=True)
 def quick(monkeypatch):
     monkeypatch.setattr(uni_drive, "START_HOLD", 0.1)
+    monkeypatch.setattr(uni_drive, "SETTLED_FOR", 0.1)
+    monkeypatch.setattr(uni_drive, "REST_FOR", 0.1)
+    monkeypatch.setattr(uni_drive, "STOP_PERSIST", 1.0)
     monkeypatch.setattr(uni_drive, "SETTLE_BEFORE_MOVE", 0.1)
     monkeypatch.setattr(uni_drive, "STOP_WATCH", 0.3)
     monkeypatch.setattr(uni_drive, "TURN_MAX_HOLD", 9.0)
@@ -66,12 +74,14 @@ def drive(robot, script=None, *, supervised=True, address="AA", **options):
 
     async def scenario():
         task = asyncio.create_task(run_uni_drive(address, keys, supervised=supervised, **options))
-        await asyncio.sleep(0.3)
+        await asyncio.sleep(0.4)
+        robot.angles = list(robot.held_at)
+        await asyncio.sleep(0.2)
         if script:
             await script(keys)
         if not task.done():
             keys.held = {"esc"}
-        return await asyncio.wait_for(task, 5.0)
+        return await asyncio.wait_for(task, 8.0)
 
     return asyncio.run(scenario())
 
@@ -125,12 +135,23 @@ def test_the_limits_match_the_app():
         "TURN_MAX_HOLD": "turn_max_hold_s",
         "RESTART_WHEEL": "restart_wheel",
         "STILL_WHEEL": "still_wheel",
+        "STARTED_WHEEL": "started_wheel",
+        "LYING_LEAN": "lying_lean",
+        "SETTLED_FOR": "settled_for_s",
+        "SETTLED_CHANGE": "settled_change",
+        "GARBLED_LINES": "malformed_trip_count",
         "ARM_BATTERY": "arm_battery",
         "RUN_BATTERY": "run_battery",
         "SETTLE_BEFORE_MOVE": "settle_before_move_s",
     }.items():
         assert float(source[name]) == limits[key], name
     assert list(RUN_LIMITS) == limits["run_limits_s"]
+    assert uni_drive.LIVE_MAX_AGE == limits["telemetry_max_age_s"]
+    assert uni_drive.RESEND == limits["min_frame_gap_s"]
+    assert uni_drive.INPUT_TIMEOUT == VECTORS["limits"]["input_timeout_s"]
+    assert [list(page) for page in uni_drive.CALM_PAGES] == limits["calm_pages"]
+    calm = yaml.safe_load(PROFILE.read_text(encoding="utf-8"))["calm_settings"]
+    assert list(calm.values()) == limits["calm_pages"]
 
 
 def test_opposite_arrows_cancel():
@@ -161,7 +182,7 @@ def test_unsupervised_sends_only_the_stop_sequence():
     robot = Robot()
     script = press(*RUN, ({"up"}, 0.3), (set(), 0.1), ({"space"}, 0.6), (set(), 0.1))
     session = drive(robot, script, supervised=False)
-    assert robot.payloads == [STOP, NEUTRAL]
+    assert robot.payloads == E_STOP + E_STOP  # Space, then Esc
     assert not session["started"] and not session["fault"]
 
 
@@ -184,8 +205,15 @@ def test_unsupervised_frames_are_refused_in_the_driver_too():
 
 def test_nothing_is_sent_until_a_key_asks_for_it():
     robot = Robot()
-    session = drive(robot, press((set(), 0.5)))
-    assert robot.payloads == [] and session["stop_confirmed"] is None
+    seen = []
+
+    async def script(_keys):
+        await asyncio.sleep(0.5)
+        seen.extend(robot.payloads)
+
+    session = drive(robot, script)
+    assert seen == []
+    assert robot.payloads == E_STOP and session["stop_confirmed"] and session["stopped"]
 
 
 def test_a_run_starts_moves_and_balances_on_release():
@@ -251,6 +279,99 @@ def test_faults_end_the_run_with_a_stop(change, reason):
     assert session["fault"] and session["reason"].startswith(reason)
 
 
+def test_garbled_telemetry_ends_the_run():
+    robot = Robot()
+
+    async def script(keys):
+        await press(*RUN)(keys)
+        for _ in range(3):
+            robot.gains = ["?", *CALM[1:]]
+            await asyncio.sleep(0.03)
+            robot.gains = list(CALM)
+            await asyncio.sleep(0.03)
+        await asyncio.sleep(0.8)
+
+    session = drive(robot, script)
+    assert session["fault"] and session["reason"].startswith("telemetry garbled")
+    assert robot.payloads[-2:] == E_STOP
+
+
+# ---- started with its own button ----
+
+
+def own_button(robot):
+    robot.wheels = [12, -12, 0]
+
+
+def test_its_own_button_counts_as_a_run_with_the_same_limits(monkeypatch):
+    monkeypatch.setattr(uni_drive, "RUN_LIMITS", (1,))
+    robot = Robot()
+
+    async def script(_keys):
+        own_button(robot)
+        await asyncio.sleep(2.0)
+
+    session = drive(robot, script, limit=1)
+    assert session["started"] and session["reason"] == "time limit (1 s)"
+    assert START not in robot.payloads and robot.payloads[-2:] == E_STOP
+    assert session["stop_confirmed"] and session["stopped"]
+
+
+@pytest.mark.parametrize("key", ["space", "esc"])
+def test_the_stop_keys_work_without_supervision_on_a_running_robot(key):
+    robot = Robot()
+
+    async def script(keys):
+        own_button(robot)
+        await asyncio.sleep(0.5)
+        assert robot.payloads == []  # only watched until somebody presses a key
+        keys.held = {key}
+        await asyncio.sleep(0.6)
+        assert robot.payloads[:2] == E_STOP and robot.wheels == [0, 0, 0]
+
+    session = drive(robot, script, supervised=False)
+    assert not session["started"] and session["stop_confirmed"] and session["stopped"]
+
+
+def test_only_watching_and_ctrl_c_does_not_drop_it():
+    robot = Robot()
+
+    async def scenario():
+        task = asyncio.create_task(run_uni_drive("AA", Keys(), client_factory=lambda _a: robot))
+        await asyncio.sleep(0.4)
+        robot.angles = list(robot.held_at)
+        own_button(robot)
+        await asyncio.sleep(0.3)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(scenario())
+    assert robot.payloads == []
+
+
+def test_wheels_that_pass_through_zero_are_no_proof_of_a_stop(monkeypatch):
+    monkeypatch.setattr(uni_drive, "REST_FOR", 0.2)
+    robot = Robot()
+    robot.obeys_stop = False
+
+    async def swing():
+        while True:
+            for speed in (0, 8, 0, -8):
+                robot.wheels = [speed, -speed, 0]
+                await asyncio.sleep(0.05)
+
+    async def script(keys):
+        await press(*RUN)(keys)
+        task = asyncio.create_task(swing())
+        keys.held = {"space"}
+        await asyncio.sleep(1.2)
+        task.cancel()
+
+    session = drive(robot, script)
+    assert session["stop_confirmed"] and not session["stopped"]
+
+
 def test_a_robot_that_ignores_the_stop_is_reported():
     robot = Robot()
     robot.obeys_stop = False
@@ -266,9 +387,13 @@ def test_a_dead_link_never_reports_a_confirmed_stop():
             raise OSError("link gone")
 
     robot.on_write = fail
-    session = drive(robot, press(*RUN, (set(), 2.5)))
+    said = []
+    session = drive(robot, press(*RUN, (set(), 2.5)), echo=said.append)
     assert session["started"] and session["fault"]
     assert session["stop_confirmed"] is False
+    assert sum("STOP NOT CONFIRMED" in text for text in said) == 1
+    tries = [data for data in robot.payloads if data == STOP]
+    assert len(tries) > uni_drive.STOP_ATTEMPTS  # it goes on trying after it said so
 
 
 def test_ctrl_c_sends_the_stop_first():
@@ -279,7 +404,9 @@ def test_ctrl_c_sends_the_stop_first():
         task = asyncio.create_task(
             run_uni_drive("AA", keys, supervised=True, client_factory=lambda _a: robot)
         )
-        await asyncio.sleep(0.3)
+        await asyncio.sleep(0.4)
+        robot.angles = list(robot.held_at)
+        await asyncio.sleep(0.2)
         await press(*RUN)(keys)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -295,24 +422,61 @@ def test_ctrl_c_sends_the_stop_first():
 @pytest.mark.parametrize(
     "change",
     [
-        lambda r: setattr(r, "angles", [1.7, -99.0]),
-        lambda r: setattr(r, "angles", [4.2, 1.0]),
+        lambda r: setattr(r, "held_at", [1.7, -99.0]),
+        lambda r: setattr(r, "held_at", [4.2, 1.0]),
         lambda r: setattr(r, "wheels", [5, 0, 0]),
         lambda r: setattr(r, "wheels", [0, 0, -5]),
+        lambda r: setattr(r, "gains", [700, 3, 33, 5, 25]),  # factory settings
+        lambda r: setattr(r, "gains", [700, 3, 33, 5, 20]),  # on the way to the calm ones
+        lambda r: setattr(r, "gains", [300, 100, 0, 0, 0]),  # the zeros prove nothing
+        lambda r: setattr(r, "angles", [3.2, 1.3]),  # never seen lying: its angles may creep
     ],
 )
 def test_no_start_unless_it_is_held_still_near_balance(change):
     robot = Robot()
     change(robot)
     session = drive(robot, press(*RUN))
-    assert robot.payloads == [] and not session["started"]
+    assert robot.payloads == E_STOP and not session["started"]
 
 
 def test_no_start_on_a_low_battery(monkeypatch):
     monkeypatch.setattr(uni_drive, "ARM_BATTERY", 24.7)  # the fake reads 24.60
     robot = Robot()
     drive(robot, press(*RUN))
-    assert robot.payloads == []
+    assert robot.payloads == E_STOP
+
+
+def test_no_start_while_the_angles_still_creep():
+    """After switching on they are up to 17 degrees off and creep to the right value."""
+    robot = Robot()
+
+    async def script(keys):
+        robot.angles = [1.7, -95.0]
+        await asyncio.sleep(0.2)
+        robot.angles = list(robot.held_at)
+        await asyncio.sleep(0.2)
+        await press(*RUN)(keys)
+
+    async def creep():
+        while True:
+            if robot.angles[1] < -45:
+                robot.angles = [1.7, robot.angles[1] + 0.3]
+            await asyncio.sleep(0.02)
+
+    async def scenario():
+        keys = Keys()
+        creeping = asyncio.create_task(creep())
+        task = asyncio.create_task(
+            run_uni_drive("AA", keys, supervised=True, client_factory=lambda _a: robot)
+        )
+        await asyncio.sleep(0.4)
+        await script(keys)
+        keys.held = {"esc"}
+        creeping.cancel()
+        return await asyncio.wait_for(task, 5.0)
+
+    assert not asyncio.run(scenario())["started"]
+    assert START not in robot.payloads
 
 
 def test_enter_held_from_the_command_line_does_not_start():
@@ -324,12 +488,14 @@ def test_enter_held_from_the_command_line_does_not_start():
         task = asyncio.create_task(
             run_uni_drive("AA", keys, supervised=True, client_factory=lambda _a: robot)
         )
-        await asyncio.sleep(0.7)
+        await asyncio.sleep(0.4)
+        robot.angles = list(robot.held_at)
+        await asyncio.sleep(0.5)
         keys.held = {"esc"}
         return await asyncio.wait_for(task, 3.0)
 
     asyncio.run(scenario())
-    assert robot.payloads == []
+    assert robot.payloads == E_STOP
 
 
 @pytest.mark.parametrize(
@@ -380,7 +546,9 @@ def test_only_the_offered_run_limits():
 
 def test_a_run_over_the_com_port():
     port = FakeUniPort()
-    port.angles = [3.2, 1.3]
+    port.angles = [1.7, -95.0]
+    port.held_at = [3.2, 1.3]
+    port.gains = list(CALM)
 
     def factory(name, baud):
         return SppPort(name, baud, serial_factory=lambda: port)
@@ -452,4 +620,34 @@ def test_the_command_reports_a_run(monkeypatch, capsys, tmp_path):
     command = ["uni", "drive", "COM6", "--supervised", "--out", str(tmp_path)]
     assert cli.main(command) == 3
     assert seen["supervised"] is True and seen["limit"] == 3
-    assert "MAY STILL BE RUNNING" in capsys.readouterr().out
+    out = " ".join(capsys.readouterr().out.split())
+    assert "MAY STILL BE RUNNING" in out
+    assert "Letting go of an arrow keeps it BALANCING" in out
+    assert "Space = EMERGENCY STOP (key 2)" in out
+
+
+def test_the_advice_is_true(capsys):
+    """Until 0.5.0 it said that letting go stops the robot: it keeps balancing."""
+    assert not cli._confirm_supervised(lambda _p: "no")
+    out = " ".join(capsys.readouterr().out.split())
+    assert "Letting go of an arrow does NOT stop it: Space or Esc does." in out
+    source = Path(cli.__file__).read_text(encoding="utf-8") + uni_drive.__doc__
+    for wrong in ("letting go stops it", "never tested", "when a direction is let go"):
+        assert wrong not in source
+
+
+def test_a_stop_that_was_not_accepted_is_never_called_stopped(monkeypatch, capsys, tmp_path):
+    monkeypatch.setattr(cli, "_forget_typed_keys", lambda: None)
+    monkeypatch.setattr(cli, "windows_key_reader", lambda *a, **k: None)
+    for result, code, text in (
+        ({"stop_confirmed": False, "stopped": False}, 3, "STOP NOT CONFIRMED"),
+        ({"stop_confirmed": None}, 0, "No stop was sent"),
+    ):
+
+        async def fake_run(*_args, result=result, **_options):
+            base = {"reason": "quit", "fault": False, "started": False, "sent": 2}
+            return {**base, **result}
+
+        monkeypatch.setattr(cli, "run_uni_drive", fake_run)
+        assert cli.main(["uni", "drive", "COM6", "--out", str(tmp_path)]) == code
+        assert text in capsys.readouterr().out

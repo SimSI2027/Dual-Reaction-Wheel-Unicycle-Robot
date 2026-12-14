@@ -104,3 +104,14 @@ def test_profile_stays_out_of_the_bike_whitelist():
     assert set(profile["transmit"]) == {"stop", "neutral", "page"}
     assert [f["name"] for f in profile["telemetry"]["usb"]["fields"]] == list(ANO_FIELDS)
     assert "unicycle" not in (root / "protocol" / "candidates.yaml").read_text("utf-8").lower()
+
+
+def test_unreadable_lines_are_counted_but_not_the_first_cut_one():
+    good = b"  A:1.7B:-99.0C:24.60VD:0E:0F:0G700H3I33J5K25; "
+    parser = BlueParser()
+    assert len(parser.feed(good[20:] + good)) == 1
+    assert parser.bad_lines == 0  # cut by connecting in the middle of a line
+    parser.feed(good + good[:20] + good[30:] + good)
+    assert parser.bad_lines == 1
+    parser.feed(good * 3)
+    assert parser.bad_lines == 1

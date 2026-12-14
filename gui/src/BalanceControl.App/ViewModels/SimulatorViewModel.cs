@@ -98,6 +98,8 @@ public sealed partial class SimulatorViewModel : ObservableObject
 
     [RelayCommand] private void UniLetGo() => Uni.Release();
 
+    [RelayCommand] private void UniStartButton() => Uni.PressStartButton();
+
     [RelayCommand] private void UniTipOver() => Uni.TipOver();
 
     [RelayCommand] private void UniZero() => Uni.SetMismatch(Uni.State.MismatchRoll == 0 ? 3.5 : 0, 0);

@@ -246,12 +246,12 @@
                     x:Name="StopButton"
                     Grid.Column="1"
                     AutomationProperties.AcceleratorKey="Space, Escape"
-                    AutomationProperties.HelpText="Sends stop to the robot at once and disarms. While armed, Space and Esc do the same."
+                    AutomationProperties.HelpText="Sends stop to the robot at once and disarms. While connected, Space and Esc do the same."
                     AutomationProperties.Name="Emergency stop"
                     Command="{Binding StopCommand}"
                     Content="STOP"
                     Style="{StaticResource StopButton}"
-                    ToolTip="Stop now and disarm (Space or Esc while armed)" />
+                    ToolTip="Stop now and disarm (Space or Esc, at any time while connected)" />
             </Grid>
         </Border>
 

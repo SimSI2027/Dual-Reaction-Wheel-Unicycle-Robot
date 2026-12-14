@@ -102,8 +102,8 @@ never written to settings; the bike is found again by its detection rule.
 
 - **Keep-awake is always on while armed**, with no setting: a sleeping PC would stop the
   resend loop, and the bike holds its last command.
-- **Space and Esc are the e-stop only while armed.** Disarmed, they keep their normal
-  meaning (press a button, close a dialog), so keyboard users are not surprised.
+- **Space and Esc are the e-stop at all times while connected**, armed or not, on every page and in every
+  window of the app ([number 30](#30-space-and-esc-always-stop-2026-12-13-owner)). Until 0.5.0 only while armed.
 - **While armed on the Drive page, the drive keys go only to driving**, so an arrow key
   cannot also move focus or a slider.
 - **Leaving the Drive page disarms** (stop first). Driving needs the D-pad, the live frame
@@ -363,3 +363,34 @@ Still one fixed amount: no sweeps, no proportional steering.
 - Cost: a key press waits up to 200 ms again. A release still goes out at once.
 - It rules out an old joystick value. It does not cure the likelier causes, see
   [findings](devices/unicycle/findings.md), "Why it can drive off right after a start".
+
+## 30. Space and Esc always stop (2026-12-13, owner)
+
+- Replaces "only while armed" in number 9. A robot can run while the app is disarmed (the unicycle's own button, a stop that was
+  never confirmed), and in a fright people press Space.
+- **What they send** is the stop of the connected robot: `f:0.00s:0.00` for the bike, key 2 and then released for the unicycle.
+  Once per press; a held key does not repeat it. Not connected, the two keys mean what they always did.
+- **The price:** Space no longer presses the focused button or ticks a box while connected. Enter does both. Disarmed, Space in a
+  text box still types and Alt+Space still opens the window menu, besides stopping. Armed, both keys belong to the stop alone.
+- **Esc also closes an open dialog** when disarmed. It stops first.
+- They work only while a window of the app has the focus. A system-wide key was not considered: it would take Space from every
+  other program.
+
+## 31. "Stopped" needs evidence (2026-12-13)
+
+- **The app says "stopped" only after the Bluetooth module has acknowledged a stop** and nothing has run since. Otherwise it says what it
+  knows: "No command sent", "Balancing", "Stop not confirmed".
+- **Every run owes a stop, however it began.** Before, a run from the unicycle's own button did not, so a lost link was reported as
+  "was stopped", no stop followed the reconnect, and reconnecting gave up after 30 s.
+- **The telemetry counts too, also while disarmed.** If the robot was balancing in its last readings when the link broke, a stop is owed.
+  If it is found balancing within 10 s of a reconnect, the app sends stop at once.
+- **Connecting for the first time sends nothing**, as before: whoever connects to a running robot may only want to watch.
+- **Wheels must be still for a whole second** to count as at rest: a balancing robot's wheels pass through zero all the time.
+
+## 32. `uni drive` checks, but does not set (2026-12-13)
+
+- **It refuses to start without the calm settings** instead of sending them: parameter frames stay with the app and `uni tune`.
+- **It waits for the angles to stand still while lying**, with the app's numbers.
+- **Space and Esc stop at any time**, also without `--supervised`. Ctrl+C on a session that only watched sends nothing, because it
+  would drop a robot that its owner started at the robot.
+- It still cannot measure the balance point, start by itself or reconnect. The start plan says so.

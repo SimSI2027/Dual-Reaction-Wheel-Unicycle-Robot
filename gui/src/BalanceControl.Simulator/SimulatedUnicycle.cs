@@ -273,6 +273,18 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
         }
     }
 
+    /// <summary>The robot's own user button starts it like key 1, and the app sees no frame for it.</summary>
+    public void PressStartButton()
+    {
+        lock (_gate)
+        {
+            if (_powered)
+            {
+                KeyLocked(1);
+            }
+        }
+    }
+
     /// <summary>A fault for tests: settings frames arrive but are not taken.</summary>
     public bool IgnoresSettings { get; set; }
 

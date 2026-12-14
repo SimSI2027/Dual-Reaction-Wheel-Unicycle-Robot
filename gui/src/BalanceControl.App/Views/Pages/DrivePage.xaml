@@ -132,7 +132,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <Button AutomationProperties.AcceleratorKey="Space, Escape" AutomationProperties.Name="Emergency stop" Command="{Binding StopCommand}"
-                                Content="STOP" Style="{StaticResource StopButton.Large}" ToolTip="Stop now and disarm" />
+                                Content="STOP" Style="{StaticResource StopButton.Large}" ToolTip="Stop now and disarm (Space or Esc, at any time while connected)" />
                         <StackPanel Grid.Column="1" Margin="{StaticResource Gap.Left.L}" VerticalAlignment="Center">
                             <TextBlock Style="{StaticResource Text.BodyStrong}" Text="Stop and disarm" />
                             <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding Live.StopHint}" />

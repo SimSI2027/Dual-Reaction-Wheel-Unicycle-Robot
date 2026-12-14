@@ -93,7 +93,7 @@
                 <Grid Margin="{StaticResource Gap.Below.M}">
                     <StackPanel>
                         <TextBlock Style="{StaticResource Text.Body}" Text="Keys" />
-                        <TextBlock Style="{StaticResource Text.Caption}" Text="The arrow keys always work. Pick a second key for each direction. Space and Esc always stop." />
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="The arrow keys always work. Pick a second key for each direction. While a robot is connected, Space and Esc always stop it: press buttons and tick boxes with Enter." />
                     </StackPanel>
                     <ui:Button HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding ResetKeysCommand}" Content="Reset to W A S D" />
                 </Grid>

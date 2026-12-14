@@ -25,7 +25,8 @@ committed); before ending, update both and commit the first.**
    frames: stop, speed 0 or ±6.00 and steering 0 or ±3.00, and other speeds from 5.25 to
    7.00 only after the owner turns on "Allow untested speeds". The app arms only after a
    checklist; it resends the current command every 200 ms while armed; releasing all keys,
-   300 ms without input, focus loss or leaving the Drive page sends stop.
+   300 ms without input, focus loss or leaving the Drive page sends stop. Space and Esc are the
+   emergency stop at all times while connected, armed or not, for either robot (owner, 2026-12-13).
    For stm32bc: BLE characteristic `FFF2` only, only frames listed in
    `protocol/candidates.yaml` (max 4 families, max 10 frames each: stop, steer_left,
    steer_right, centre, forward_slow, back_slow, and the owner-approved combinations

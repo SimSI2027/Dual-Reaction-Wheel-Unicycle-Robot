@@ -203,8 +203,8 @@ public partial class App
             var box = new Wpf.Ui.Controls.MessageBox
             {
                 Title = "Something went wrong",
-                Content = "Balance Control hit an unexpected problem. A stop was sent to the robot and it was disarmed.\n\n" +
-                    "You can keep using the app. If the robot is still moving, switch it off.\n\nDetails are in the log: " + AppPaths.LogFolderDisplay,
+                Content = "Balance Control hit an unexpected problem. It disarmed, and sends a stop if a robot is connected.\n\n" +
+                    "You can keep using the app. If the robot is moving, switch it off.\n\nDetails are in the log: " + AppPaths.LogFolderDisplay,
                 CloseButtonText = "OK",
             };
             await box.ShowDialogAsync().ConfigureAwait(true);

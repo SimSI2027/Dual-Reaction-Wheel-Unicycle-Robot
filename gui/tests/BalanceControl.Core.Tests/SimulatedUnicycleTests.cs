@@ -427,4 +427,43 @@ public sealed class SimulatedUnicycleTests
         Assert.Same(UnicycleProfile.Instance, Devices.DeviceProfiles.Detect(
             new Devices.DeviceAdvertisement(Devices.TransportKind.BluetoothLe, transport.Unicycle!.Name, [])));
     }
+
+    /// <summary>The whole way: its own button, armed or not, no direction, the link drops, the app comes back.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Started_at_its_button_and_lost_it_is_really_stopped_after_the_reconnect(bool armed)
+    {
+        using var world = new World();
+        world.Connect();
+        if (armed)
+        {
+            world.Measure();
+            Assert.True(world.Safety.SetSupervised(true, confirmed: true).Success);
+            world.Robot.HoldAtZeros();
+            world.Advance(400);
+            Assert.True(world.Safety.Arm(DriveMode.Supervised, confirmed: true).Success);
+            world.Hold(DriveIntent.None, 300);
+        }
+
+        world.Robot.HoldAtZeros();
+        world.Robot.PressStartButton();
+        world.Hold(DriveIntent.None, 400); // in the hand the flywheels speed up at once
+        world.Robot.Release();
+        world.Hold(DriveIntent.None, 400);
+        Assert.True(world.Robot.State.Started);
+        Assert.Equal(armed, world.Safety.Status.IsRunning);
+
+        world.Robot.DropConnection(TimeSpan.FromSeconds(4));
+        world.Advance(1000);
+        Assert.True(world.Robot.State.Started); // nothing has stopped it, and the app says so
+        Assert.Equal(AlertLevel.Critical, world.Safety.Status.Alert!.Level);
+        Assert.Contains("Switch it off now", world.Safety.Status.Alert.Message, StringComparison.Ordinal);
+
+        world.Advance(8000);
+        Assert.True(world.Connection.IsConnected);
+        Assert.False(world.Robot.State.Started);
+        Assert.True(world.Safety.Status.StopConfirmed);
+        Assert.False(world.Safety.IsArmed);
+    }
 }

@@ -1,21 +1,23 @@
 name: Release
 
-# A tag like v0.5.0 builds the single-file exe and attaches it to the GitHub release of that tag.
+# A tag like v0.5.1 tests, builds and packs the app, then publishes it as the GitHub release of that tag.
+# Started by hand (Actions > Release > Run workflow) it is a dry run: the same steps on the chosen branch, but the
+# files are only kept with the run for a few days. The job that can publish does not start then.
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  release:
+  build:
+    name: Test, build and pack
     runs-on: windows-latest
     timeout-minutes: 40
-    permissions:
-      contents: write # create the release and upload its files
-    env:
-      TAG: ${{ github.ref_name }}
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -23,25 +25,47 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
 
-      - name: The tag must match the version in the source
+      - name: The versions in the source must agree, and match the tag
+        id: version
         shell: pwsh
         run: |
-          $version = $env:TAG.Substring(1)
           $app = ([xml](Get-Content gui/Directory.Build.props -Raw)).Project.PropertyGroup.Version
-          if ($app -ne $version) { throw "The tag says $version, gui/Directory.Build.props says $app." }
-          if (-not (Select-String -Path pyproject.toml -SimpleMatch "version = `"$version`"" -Quiet)) {
-              throw "pyproject.toml does not say $version."
+          if (-not $app) { throw 'gui/Directory.Build.props has no version.' }
+          $app = "$app".Trim()
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_NAME -ne "v$app") {
+              throw "The tag says $env:GITHUB_REF_NAME, gui/Directory.Build.props says $app."
           }
+          foreach ($file in 'pyproject.toml', 'src/stm32bc/__init__.py') {
+              if (-not (Select-String -Path $file -SimpleMatch "version" | Where-Object Line -Match "= `"$([regex]::Escape($app))`"$")) {
+                  throw "$file does not say $app."
+              }
+          }
+          "tag=v$app" >> $env:GITHUB_OUTPUT
 
-      - name: Test and build
+      - name: Python tests
+        shell: pwsh
+        timeout-minutes: 12
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m pip install -r requirements-dev.txt
+          python -m ruff check .
+          python -m pytest -q
+
+      - name: C# tests and build
         shell: pwsh
         run: ./build.ps1 -Test
 
       - name: Pack
         shell: pwsh
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          New-Item -ItemType Directory dist | Out-Null
+          New-Item -ItemType Directory dist, notes | Out-Null
           $zip = "dist/BalanceControl-$env:TAG-win-x64.zip"
           Copy-Item LICENSE gui/publish/LICENSE.txt
           Compress-Archive -Path gui/publish/* -DestinationPath $zip
@@ -55,17 +79,75 @@ jobs:
           $pattern = '(?ms)^## \[' + [regex]::Escape($env:TAG.Substring(1)) + '\][^\n]*\n(.*?)(?=^## \[|^\[Unreleased\]:|\z)'
           $match = [regex]::Match($text, $pattern)
           if (-not $match.Success) { throw "CHANGELOG.md has no section for $env:TAG." }
-          $match.Groups[1].Value.Trim() | Set-Content notes.md
+          $match.Groups[1].Value.Trim() | Set-Content notes/notes.md
 
+      - name: Keep the files with this run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: |
+            dist/
+            notes/
+          if-no-files-found: error
+          retention-days: 7
+
+  check:
+    name: Check the packed files
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      TAG: ${{ needs.build.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+      - name: Checksums, contents, version and notes
+        shell: pwsh
+        run: |
+          $zip = "dist/BalanceControl-$env:TAG-win-x64.zip"
+          $names = (Get-ChildItem dist -File).Name | Sort-Object
+          $expected = 'BalanceControl.exe', (Split-Path $zip -Leaf), 'SHA256SUMS.txt' | Sort-Object
+          if (Compare-Object $names $expected) { throw "Unexpected files: $names" }
+          foreach ($line in Get-Content dist/SHA256SUMS.txt) {
+              $hash, $name = $line -split '  ', 2
+              if ((Get-FileHash "dist/$name" -Algorithm SHA256).Hash -ne $hash) { throw "Wrong checksum: $name" }
+          }
+          Expand-Archive $zip unpacked
+          foreach ($name in 'BalanceControl.exe', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.md', 'THIRD-PARTY-NOTICES-dotnet.txt', 'THIRD-PARTY-NOTICES-SkiaSharp.txt') {
+              if (-not (Test-Path "unpacked/$name")) { throw "Missing in the zip: $name" }
+          }
+          $version = (Get-Item unpacked/BalanceControl.exe).VersionInfo.FileVersion
+          if ($version -ne "$($env:TAG.Substring(1)).0") { throw "The exe says $version, not $env:TAG." }
+          if ((Get-Item notes/notes.md).Length -lt 20) { throw 'The release notes are empty.' }
+          $files = Get-ChildItem dist -File | ForEach-Object { "- $($_.Name), $([math]::Round($_.Length / 1MB, 1)) MB" }
+          $kind = if ($env:GITHUB_EVENT_NAME -eq 'push') { 'Release' } else { 'Dry run, nothing is published' }
+          "## $kind of $env:TAG", '', $files, '', '### Notes', '', (Get-Content notes/notes.md) |
+              ForEach-Object { $_ } | Add-Content $env:GITHUB_STEP_SUMMARY
+
+  publish:
+    name: Publish
+    needs: [build, check]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the release and upload its files
+    env:
+      TAG: ${{ needs.build.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
       - name: Publish
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $false # exit codes are checked below
           $files = (Get-ChildItem dist -File).FullName
           gh release view $env:TAG *> $null
           if ($LASTEXITCODE -eq 0) { gh release upload $env:TAG $files --clobber }
-          else { gh release create $env:TAG $files --verify-tag --title $env:TAG --notes-file notes.md }
+          else { gh release create $env:TAG $files --verify-tag --title $env:TAG --notes-file notes/notes.md }
           if ($LASTEXITCODE -ne 0) { throw 'The release was not published.' }
+          exit 0

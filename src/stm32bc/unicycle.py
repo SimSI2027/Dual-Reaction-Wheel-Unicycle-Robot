@@ -120,12 +120,18 @@ class BlueReading:
 class BlueParser:
     def __init__(self) -> None:
         self._buffer = bytearray()
+        self._synced = False
+        self.bad_lines = 0  # unreadable text between two good lines
 
     def feed(self, data: bytes) -> list[BlueReading]:
         self._buffer += data
         readings = []
         end = 0
         for match in _BLUE_LINE.finditer(self._buffer):
+            junk = bytes(self._buffer[end : match.start()]).strip()
+            if junk and self._synced:  # the first line after connecting is usually cut: no fault
+                self.bad_lines += max(1, junk.count(b";"))
+            self._synced = True
             v = match.groups()
             readings.append(
                 BlueReading(
@@ -172,6 +178,10 @@ class UniTelemetry:
             self.history.append((self.last_time, reading))
             self.count += 1
         return [asdict(reading) for reading in readings]
+
+    @property
+    def bad_lines(self) -> int:
+        return self._parser.bad_lines
 
     def age(self) -> float:
         return float("inf") if self.last_time is None else self.clock() - self.last_time

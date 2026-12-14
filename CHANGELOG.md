@@ -7,11 +7,38 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-13
+
+Safety fixes, tested in the simulator and with fakes, **not yet on either robot**. The power switch is still the only sure stop.
+
+### Changed
+
+- **Space and Esc are the emergency stop at all times while a robot is connected**, armed or not, on every page and in dialogs.
+  Before, they worked only while armed. Space therefore no longer presses the focused button while connected: use Enter, which now
+  also ticks boxes. Esc still closes a dialog, after it has stopped.
+- `stm32bc uni drive`: Space and Esc stop the robot at any time, also without `--supervised`.
+
 ### Fixed
 
+- **The app could say that the unicycle "was stopped" while it was still balancing**: started with its own button, no direction pressed,
+  then a lost link. Now a stop is owed for every run, the warning is red, and stop is the first thing sent after the reconnect. The
+  same when the robot was balancing while the app was disarmed. "Stopped" appears only after an acknowledged stop.
+- Pressing stop again and again no longer hides "Stop not confirmed".
+- After a stop, wheels that only pass through zero no longer count as standing still.
+- **`stm32bc uni drive` said that letting go stops the unicycle. It keeps balancing**; Space or Esc stops it. It also claimed that start
+  and stop were never tested.
+- `uni drive` now has the app's checks: it refuses to start without the calm settings or before the angles stood still, ends a
+  run on garbled telemetry, treats a start with the robot's own button as a run, and keeps trying when a stop is not accepted.
+- `stm32bc --help` names every command that transmits.
 - A unicycle safety test could fail on a slow machine: its fake clock ran past the limit before the stop's confirmation came
   through. The app itself is unchanged. This stopped the 0.5.0 release workflow.
 - Release workflow: `SHA256SUMS.txt` has Unix line endings, so `sha256sum -c` can read it.
+
+### Added
+
+- Release workflow: a dry run by hand (Actions > Release > Run workflow) that tests, builds and packs without publishing. It also
+  runs the Python tests now.
+- Demo mode: "Press its start button" for the simulated unicycle.
 
 ## [0.5.0] - 2026-12-13
 
@@ -233,5 +260,6 @@ Built and tested against the simulator only when it was made; it ran on the bike
 - Decoder for the bike's BLE telemetry (roll, gyro, reaction wheel, PID gains, battery),
   used by `diff` and `report`; `ble-inspect --label` saves a capture.
 
-[Unreleased]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/SimSI2027/STM32-Balance-Control/releases/tag/v0.5.0

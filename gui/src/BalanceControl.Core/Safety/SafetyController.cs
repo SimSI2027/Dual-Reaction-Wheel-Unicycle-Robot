@@ -25,7 +25,9 @@ namespace BalanceControl.Core.Safety;
 /// <item>any exception inside the safety check itself stops and disarms (fail-safe);</item>
 /// <item>a monitor-only device is never written to, not even with a stop;</item>
 /// <item>a lost link lands disarmed; after a reconnect only a stop is sent, and only if the last stop
-/// was not confirmed;</item>
+/// was not confirmed or the robot looks active;</item>
+/// <item>"stopped" is never claimed: a message says what was sent or acknowledged, and an acknowledged
+/// stop counts for nothing while the readings show a robot that still balances;</item>
 /// <item>every transmitted frame is journaled next to the telemetry at that moment.</item>
 /// </list>
 /// A device that is started and stopped by command (<see cref="BalanceRules"/>) takes the second path,
@@ -72,6 +74,8 @@ public sealed partial class SafetyController : IDisposable
     private object? _signature;
     private long _stopFailedAt;
     private DiscoveredBike? _owedTo;
+    private bool _stopAcknowledged; // by the robot connected now, with nothing sent since that could move it
+    private DiscoveredBike? _lost; // the robot whose link dropped, until a link is back
     private string? _stranded;
     private bool _focusLost;
     private bool _failSafe;
@@ -477,7 +481,7 @@ public sealed partial class SafetyController : IDisposable
             }
 
             RaiseAlertLocked(AlertLevel.Critical, "Internal error",
-                "The app hit a problem in its safety check. It stopped and disarmed. If the robot is moving, switch it off.");
+                "The app hit a problem in its safety check and disarmed. It sends a stop if one is owed. If the robot is moving, switch it off.");
         }
 
         _failSafe = true;
@@ -625,8 +629,7 @@ public sealed partial class SafetyController : IDisposable
         _txCount++;
         if (command.IsAction)
         {
-            _stopConfirmed = false;
-            _owedTo = link.Bike;
+            OweStopLocked(link);
         }
 
         _lastTx = new TxRecord(frame.Text, frame.Hex, reason, _time.GetLocalNow(), null);
@@ -699,6 +702,7 @@ public sealed partial class SafetyController : IDisposable
                 {
                     var wasUnconfirmed = !_stopConfirmed;
                     _stopConfirmed = true;
+                    _stopAcknowledged = true;
                     _stopFailures = 0;
                     if (!_armed)
                     {
@@ -725,7 +729,7 @@ public sealed partial class SafetyController : IDisposable
                 _journal.Add(EventCategory.Transmit, EventSeverity.Error, $"TX failed: {frame.Text}", message);
                 if (_armed)
                 {
-                    TripLocked("Bluetooth error", $"A frame could not be sent ({message}). Stopped and disarmed.");
+                    TripLocked("Bluetooth error", $"A frame could not be sent ({message}). Disarmed; the app is trying to send a stop.");
                 }
                 else if (frame.Command.IsSetup)
                 {
@@ -821,7 +825,7 @@ public sealed partial class SafetyController : IDisposable
     {
         if (!snapshot.IsLive)
         {
-            TripLocked("Telemetry stopped", $"No telemetry for {AgeMs(snapshot)} ms. Stopped and disarmed.");
+            TripLocked("Telemetry stopped", $"No telemetry for {AgeMs(snapshot)} ms. Stop sent, disarmed.");
             return;
         }
 
@@ -835,7 +839,7 @@ public sealed partial class SafetyController : IDisposable
 
         if (_telemetry.RecentMalformed(TimeSpan.FromSeconds(1)) >= SafetyLimits.MalformedTripCount)
         {
-            TripLocked("Telemetry garbled", "Several unreadable packets arrived. Stopped and disarmed.");
+            TripLocked("Telemetry garbled", "Several unreadable packets arrived. Stop sent, disarmed.");
             return;
         }
 
@@ -857,7 +861,7 @@ public sealed partial class SafetyController : IDisposable
         }
         else if (posture is Posture.Side or Posture.Unknown)
         {
-            TripLocked("Fell over", $"Roll is {Fmt(snapshot.Roll)}°. Stopped and disarmed.");
+            TripLocked("Fell over", $"Roll is {Fmt(snapshot.Roll)}°. Stop sent, disarmed.");
         }
     }
 
@@ -885,7 +889,7 @@ public sealed partial class SafetyController : IDisposable
         }
 
         DisarmLocked("safety");
-        _journal.Add(EventCategory.Safety, EventSeverity.Error, $"Stopped and disarmed: {title}", message);
+        _journal.Add(EventCategory.Safety, EventSeverity.Error, $"Stop and disarm: {title}", message);
         RaiseAlertLocked(AlertLevel.Critical, title, message);
     }
 
@@ -900,12 +904,24 @@ public sealed partial class SafetyController : IDisposable
         RequestStopLocked(stopReason);
     }
 
+    /// <summary>The robot moves or may move: only an acknowledged stop settles that.</summary>
+    private void OweStopLocked(IBikeLink link)
+    {
+        _stopConfirmed = false;
+        _stopAcknowledged = false;
+        _owedTo = link.Bike;
+    }
+
     private void RequestStopLocked(string reason)
     {
+        var pending = _stopRequested;
         _stopRequested = true;
         _stopReason = reason;
-        _stopFailures = 0;
         _stopIndex = 0;
+        if (!pending || _stopFailures >= SafetyLimits.StopTries)
+        {
+            _stopFailures = 0; // pressing stop again and again must not put off "stop not confirmed"
+        }
     }
 
     private void ReleaseLocked(string why)
@@ -940,6 +956,9 @@ public sealed partial class SafetyController : IDisposable
             _wasLive = false;
             _stopFailures = 0;
             _stopRequested = false;
+            _stopAcknowledged = false;
+            var back = _lost?.Address == link.Bike.Address;
+            _lost = null;
             ResetBalanceLocked(now);
             if (!_stopConfirmed && _owedTo is { } owed && owed.Address != link.Bike.Address)
             {
@@ -959,9 +978,14 @@ public sealed partial class SafetyController : IDisposable
                 _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Reconnected: sending stop",
                     "The last stop was not confirmed before the link dropped.");
             }
-            else if (_alert is { Title: "Connection lost" })
+            else
             {
-                _alert = null;
+                _backSince = back ? now : null; // after the reset above
+
+                if (_alert is { Title: "Connection lost" })
+                {
+                    _alert = null;
+                }
             }
         });
     }
@@ -973,6 +997,9 @@ public sealed partial class SafetyController : IDisposable
         lock (_gate)
         {
             var name = NameLocked();
+            var link = _link;
+            var active = link is { Profile.Commands: not CommandSupport.MonitorOnly } && _balancing;
+            _lost = link?.Bike;
             _link = null;
             _linkDownAt = _time.GetTimestamp();
             _gainsState = GainsState.None;
@@ -986,14 +1013,25 @@ public sealed partial class SafetyController : IDisposable
             }
 
             _stopRequested = false;
-            if (!_stopConfirmed)
+            var retry = _connection.AutoReconnect ? " The app is reconnecting to send a stop." : string.Empty;
+            if (active && _stopConfirmed)
+            {
+                // Started at its own button, or an acknowledged stop did not work.
+                OweStopLocked(link!);
+                _journal.Add(EventCategory.Safety, EventSeverity.Error, $"The {name} was still balancing when the link dropped", "a stop is owed");
+                RaiseAlertLocked(AlertLevel.Critical, "Connection lost while balancing",
+                    $"The {name} was still balancing in its last readings. Switch it off now.{retry}");
+            }
+            else if (!_stopConfirmed)
             {
                 RaiseAlertLocked(AlertLevel.Critical, "Connection lost while moving",
-                    $"The {name} keeps its last command. Switch it off now. The app is reconnecting to send a stop.");
+                    $"The {name} keeps its last command. Switch it off now.{retry}");
             }
             else
             {
-                RaiseAlertLocked(AlertLevel.Warning, "Connection lost", $"The {name} was stopped. Reconnecting…");
+                // Say only what is known. Nobody can see from here what it does now.
+                RaiseAlertLocked(AlertLevel.Warning, "Connection lost",
+                    $"The {name} {(_stopAcknowledged ? "acknowledged its last stop" : "was not moved by the app: it had sent it no drive command")}. If it is moving, switch it off.");
             }
 
             waiters = [.. _stopWaiters];
@@ -1087,6 +1125,8 @@ public sealed partial class SafetyController : IDisposable
         Current = _current,
         Intent = _armed ? _intent : DriveIntent.None,
         StopConfirmed = _stopConfirmed,
+        StopAcknowledged = _stopAcknowledged,
+        LooksActive = _balancing,
         InputLocked = _inputLocked,
         FocusLost = _armed && _focusLost,
         Stranded = _stranded,
@@ -1115,7 +1155,7 @@ public sealed partial class SafetyController : IDisposable
         lock (_gate)
         {
             armed = _armed;
-            signature = (_armed, _mode, _alert, _lockout, _stopConfirmed, _current, _inputLocked, _pauseNote, _baseline, _link, _policy, _stranded, _focusLost, (_supervised, _running, _runLimit, _startGate, _gainsState));
+            signature = (_armed, _mode, _alert, _lockout, (_stopConfirmed, _stopAcknowledged, _balancing), _current, _inputLocked, _pauseNote, _baseline, _link, _policy, _stranded, _focusLost, (_supervised, _running, _runLimit, _startGate, _gainsState));
             if (Equals(signature, _signature))
             {
                 signature = null!;

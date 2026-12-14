@@ -577,9 +577,10 @@ def _drive_panel(sender, action: str, note: str, floor: bool) -> Table:
 SUPERVISED_POINTS = (
     "I can reach the power switch without a hand passing a flywheel.",
     "Soft mat, 2 m clear all round, nobody else in the room, safety glasses on.",
-    "The balance point was measured three times and is within 1 degree of the zeros.",
+    "The balance point was measured three times in the app, which found it good enough to start.",
+    "The calm settings are in, and it was not switched off since.",
+    "When it stops, it falls. Letting go of an arrow does NOT stop it: Space or Esc does.",
     "If anything goes wrong: power switch first, let it fall, never catch it.",
-    "Start, stop and joystick were never tested on this robot while it runs.",
 )
 
 
@@ -605,7 +606,8 @@ def _uni_drive_panel(driver: UniDriver, note: str) -> Table:
     t, table = driver.telemetry, _table("Field", "Value")
     r = t.latest
     table.add_row("mode", "SUPERVISED" if driver.supervised else "stop only")
-    table.add_row("running", "YES" if driver.started_at else "no")
+    running = driver.started_at or driver.looks_active
+    table.add_row("running", "YES: Space or Esc stops it" if running else "no")
     table.add_row("last frame", driver.last_action)
     table.add_row("sideways, front/back", f"{r.roll:.1f}  {r.pitch:.1f}  ({t.tilt:.1f} from zero)")
     table.add_row("flywheels, drive", f"{r.encoder_a}  {r.encoder_b}  {r.encoder_c}")
@@ -630,9 +632,19 @@ def cmd_uni_drive(args) -> int:
             "supervised": args.supervised,
         },
     )
-    console.print("Space = stop, Esc = quit. Keep this window in front.")
+    console.print(
+        "[bold]Space = EMERGENCY STOP (key 2), Esc = the same and quit.[/] The motors stop and it "
+        "falls. They work at any time while this window is in front."
+    )
     if args.supervised:
-        console.print("Enter = start, once. Arrows = move; letting go stops it and it falls.")
+        console.print(
+            "Enter = start, once. Arrows = move. [bold]Letting go of an arrow keeps it BALANCING; "
+            "it does not stop it.[/]"
+        )
+        console.print(
+            f"It is also stopped after {args.limit} s, when this window loses the focus, beyond 8 "
+            "degrees of lean, and on a fast flywheel, a low battery or missing telemetry."
+        )
         console.print(
             "[bold red]If the link drops, it keeps running: power switch, let it fall.[/]"
         )
@@ -652,6 +664,7 @@ def cmd_uni_drive(args) -> int:
                     supervised=args.supervised,
                     limit=args.limit,
                     log=log,
+                    echo=lambda text: console.print(f"[bold white on red]{escape(text)}[/]"),
                     status=status,
                 )
             )
@@ -662,13 +675,16 @@ def cmd_uni_drive(args) -> int:
     console.print(f"Sent {session['sent']} frame(s). Log: {path.as_posix()}")
     if session["started"]:
         console.print(f"It ran for {session['ran_s']} s.")
-        if not session["stop_confirmed"]:
-            console.print("[bold white on red]STOP NOT CONFIRMED. SWITCH IT OFF, LET IT FALL.[/]")
-            return 3
-        if not session["stopped"]:
-            console.print("[bold white on red]IT MAY STILL BE RUNNING. SWITCH IT OFF.[/]")
-            return 3
-        console.print("The telemetry shows that it stopped.")
+    if session["stop_confirmed"] is None:
+        console.print("No stop was sent. If it is running, switch it off.")
+    elif not session["stop_confirmed"]:
+        console.print("[bold white on red]STOP NOT CONFIRMED. SWITCH IT OFF, LET IT FALL.[/]")
+        return 3
+    elif not session["stopped"]:
+        console.print("[bold white on red]IT MAY STILL BE RUNNING. SWITCH IT OFF.[/]")
+        return 3
+    else:
+        console.print("The telemetry shows that it does not balance any more.")
     return 3 if session["fault"] else 0
 
 
@@ -811,8 +827,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="stm32bc",
         description="Discovery tools for an STM32 balancing bicycle. Every command is "
-        "read-only except `send`, `drive` and `uni send`, which transmit only whitelisted "
-        "frames over BLE.",
+        "read-only except `send`, `drive`, `uni send`, `uni check`, `uni tune` and `uni drive`, "
+        "which transmit only whitelisted frames over Bluetooth, and `dump`, which sends read "
+        "commands to the ROM bootloader.",
     )
     parser.add_argument("--version", action="version", version=f"stm32bc {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -898,8 +915,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("value", type=int)
     add_out(p)
     text = (
-        "Keyboard controller (Windows), the fallback for the app. Space = stop, Esc = quit; with "
-        "--supervised also Enter = start and the arrows. One run per call."
+        "Keyboard controller (Windows), the fallback for the app. Space = emergency stop, Esc = "
+        "the same and quit; with --supervised also Enter = start and the arrows. Letting go of an "
+        "arrow keeps it balancing. One run per call."
     )
     p = uni_sub.add_parser("drive", help=text, description=text)
     p.set_defaults(func=cmd_uni_drive)

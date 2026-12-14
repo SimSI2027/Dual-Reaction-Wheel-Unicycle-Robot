@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 using BalanceControl.Core.Protocol;
@@ -52,12 +53,35 @@ public sealed partial class InputService : ObservableObject, IDisposable
 
     [ObservableProperty] public partial DriveIntent GamepadIntent { get; set; }
 
-    /// <summary>Space and Esc are the e-stop while armed (also handled in the window's key handler).</summary>
+    /// <summary>Space and Esc are the e-stop at all times while connected (owner's decision, docs/decisions.md 30).</summary>
     public static bool IsStopKey(Key key) => key is Key.Space or Key.Escape;
+
+    /// <summary>
+    /// Space or Esc: emergency stop while a robot is connected, armed or not, once per press. Returns true when the
+    /// press must do nothing else. Armed, that is always so. Disarmed, Space never presses the focused button as well,
+    /// but Esc still closes a dialog, and <paramref name="passOn"/> (typing, Alt+Space) keeps its normal effect.
+    /// </summary>
+    public bool HandleStopKey(Key key, bool isRepeat, bool passOn)
+    {
+        if (!IsStopKey(key) || _safety.Status is not { } status || !(status.IsConnected || status.IsArmed))
+        {
+            return false;
+        }
+
+        if (!isRepeat)
+        {
+            _safety.EmergencyStop(key == Key.Space ? "Space key" : "Esc key");
+        }
+
+        return status.IsArmed || (key == Key.Space && !passOn);
+    }
 
     public void Attach(Window window)
     {
         _window = window;
+
+        // Before anything in any window of the app, so that a dialog or an open list cannot take the key.
+        EventManager.RegisterClassHandler(typeof(Window), Keyboard.PreviewKeyDownEvent, new KeyEventHandler(OnAnyKeyDown));
         window.Deactivated += (_, _) => ReportFocusLost();
         _timer.Start();
     }
@@ -80,6 +104,20 @@ public sealed partial class InputService : ObservableObject, IDisposable
     }
 
     public void Dispose() => _timer.Stop();
+
+    private void OnAnyKeyDown(object sender, KeyEventArgs e)
+    {
+        var key = e.Key switch
+        {
+            Key.System => e.SystemKey,
+            Key.ImeProcessed => e.ImeProcessedKey,
+            _ => e.Key,
+        };
+        if (HandleStopKey(key, e.IsRepeat, passOn: e.Key == Key.System || e.OriginalSource is TextBoxBase))
+        {
+            e.Handled = true;
+        }
+    }
 
     private void ReportFocusLost()
     {

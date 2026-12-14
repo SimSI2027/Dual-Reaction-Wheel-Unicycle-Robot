@@ -33,6 +33,12 @@ All on 2026-12-12 and 2026-12-13.
 | U9 | Damping 50 to 40, RAM only | The shake did not come back. A second run fell because it was started while tipping |
 | U10 | Start by the app, spins ended by the app, one gain per run | Five full 30 s runs started by the app. It now puts the best gains in by itself after each switch-on |
 
+## Software only, after the first release
+
+| Date | Step | Result |
+|---|---|---|
+| 2026-12-13 | **0.5.1**: the first four items of the [improvement review](IMPROVEMENTS.md), in the simulator | "Stopped" needs evidence, Space and Esc always stop, `uni drive` corrected, the release workflow proven with a dry run |
+
 ## What the work taught
 
 - **An acknowledged write proves nothing.** The Bluetooth module confirms every frame, also those
@@ -50,5 +56,7 @@ All on 2026-12-12 and 2026-12-13.
   rocked twice as much. The next model had to reproduce the recordings first.
 - **The moment of letting go matters more than the gains.** On both robots most failed starts came from
   holding on too long or starting tilted, so the app guides the bike's start and gates the unicycle's.
+- **"Stopped" is a claim like any other.** The app called a balancing robot stopped, because it looked at what it had sent
+  instead of at what it knew.
 - **Assume the link will drop.** Neither firmware has a command timeout. Every movement needs its own
   stop, and the power switch stays the only sure one.

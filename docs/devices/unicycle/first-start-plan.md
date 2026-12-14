@@ -143,5 +143,13 @@ the gate off for stop and the moves that passed. Each is the owner's decision.
 .\.venv\Scripts\stm32bc.exe uni drive COM6 --supervised            # 3 s; --limit 10 for longer
 ```
 
-Same limits. Close the app first, so that only one program talks to the robot. It asks you to type `SUPERVISED`. Enter starts, Space stops,
-the arrows move. One run per call. Keep its window in front.
+Close the app first, so that only one program talks to the robot. It asks you to type `SUPERVISED`. Enter starts, the arrows move,
+**Space or Esc is the emergency stop. Letting go of an arrow does not stop it: it keeps balancing.** One run per call. Keep its
+window in front.
+
+Same limits as the app, with these differences:
+
+- It does not send the calm settings, it only checks for them. Let the app put them in first (connect once while the robot lies),
+  close the app and **do not switch the robot off in between**. Without them it refuses to start.
+- Start it while the robot is lying: it waits until the angles stand still.
+- It does not measure the balance point, start by itself or reconnect. If the link drops: power switch.

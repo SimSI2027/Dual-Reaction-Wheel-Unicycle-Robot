@@ -35,7 +35,7 @@ body:
     attributes:
       label: Version
       description: "App: Settings > About. Toolkit: the version in pyproject.toml or the commit."
-      placeholder: 0.5.0
+      placeholder: 0.5.1
     validations:
       required: true
   - type: textarea

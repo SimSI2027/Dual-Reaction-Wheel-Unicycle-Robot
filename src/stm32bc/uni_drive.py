@@ -4,33 +4,45 @@ Same frames and limits as the app (protocol/test-vectors.json, unicycle.limits).
 through ``uni_transmit``'s links and frame tables. The firmware has no command timeout, so this
 loop owns safety (docs/devices/unicycle/safety.md):
 
-- without ``supervised`` only the stop sequence exists: key 2, then the released joystick;
-- nothing is sent before Enter or Space. A start needs both angles held near the balance zeros
-  for 1.5 s, still wheels, a charged battery, live telemetry and all keys released;
-- one run per session. While it runs, the released joystick or the held direction is resent;
-- the run ends, stop first, when a direction is let go, at the time limit, on Space or Esc, without
-  a key report for ``INPUT_TIMEOUT`` (the window lost the focus), on a lean, a fast flywheel, a low
-  battery, changed gains, stale telemetry, a failed write, Ctrl+C or any error;
+- the emergency stop is key 2, then the released joystick: Space or Esc, at any time, also without
+  ``supervised`` and also before a start. Without ``supervised`` nothing else exists;
+- nothing is sent before Enter, Space or Esc. A start needs the calm settings (only looked at: the
+  app or ``uni tune`` puts them in), angles that stood still while it was lying, both angles held
+  near the balance zeros for 1.5 s, still wheels, a charged battery, live telemetry and all keys
+  released;
+- one run per session. While it runs, the released joystick or the held direction is resent.
+  Letting go of a direction does NOT stop it: it keeps balancing on the spot;
+- a robot started with its own button while ``supervised`` counts as that run, with every limit;
+- the run ends, stop first, at the time limit, on Space or Esc, without a key report for
+  ``INPUT_TIMEOUT`` (the window lost the focus), on a lean, a fast flywheel, a low battery, changed
+  gains, stale or garbled telemetry, a failed write, Ctrl+C or any error;
+- a stop that is not accepted is reported after three tries and repeated for ``STOP_PERSIST``;
 - afterwards the telemetry is watched: an accepted write does not prove a stopped robot.
+
+What the app has and this tool has not: it cannot measure the balance point, start by itself or
+reconnect after a lost link.
 """
 
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 from collections.abc import Callable
 
-from .drive import ARROWS, INPUT_TIMEOUT, RESEND, TICK
+from .drive import ARROWS, INPUT_TIMEOUT, RESEND, TICK, WRITE_TIMEOUT
 from .uni_transmit import (
     APPROVED,
     LIVE_MAX_AGE,
     SUPERVISED,
-    WRITE_TIMEOUT,
     Refused,
     UniFrame,
     UniSender,
     open_link,
 )
 from .unicycle import angle_change
+
+# The app's calm settings (protocol/devices/unicycle.yaml, calm_settings). Never sent from here.
+CALM_PAGES = ((700, 3, 33, 5, 13), (32, 9, 3, 1400, 3), (40, 390, 64, 25, 30))
 
 RUN_LIMITS = (3, 10, 30)  # seconds; the first is the default
 START_TOLERANCE = 1.0  # degrees from both balance zeros
@@ -44,6 +56,12 @@ TURN_RELEASE_WHEEL = 30  # a turn is let go of once a flywheel is this fast in i
 TURN_MAX_HOLD = 0.6  # seconds; a status line can come late, so no turn is longer than this
 RESTART_WHEEL = 100  # beyond this the firmware may move its own roll zero
 STILL_WHEEL = 2
+STARTED_WHEEL = 6  # upright with a flywheel faster than this: its own button started it
+LYING_LEAN = 45.0
+SETTLED_FOR = 3.0  # seconds; after switching on, the angles creep for 10 to 20 s
+SETTLED_CHANGE = 0.25  # degrees, while it lies
+GARBLED_LINES = 3  # unreadable lines within one second
+REST_FOR = 1.0  # a balancing robot's wheels pass through zero; only this long still is at rest
 ARM_BATTERY = 24.0
 RUN_BATTERY = 23.0
 SETTLE_BEFORE_MOVE = 1.5  # seconds after the start
@@ -52,6 +70,7 @@ SETTLE_BEFORE_MOVE = 1.5  # seconds after the start
 QUICK_REPEATS = 2
 STEADY_RESEND = 1.0
 STOP_ATTEMPTS = 3
+STOP_PERSIST = 10.0  # seconds; after STOP_ATTEMPTS the stop is repeated once a second
 STOP_WATCH = 3.0
 # (drive, turn): +1 = forward / left
 MOVE_FOR = {
@@ -82,14 +101,27 @@ class UniDriver(UniSender):
         self.started_at: float | None = None
         self.spun_up = False
         self.last_action = "-"
+        self.settled = False
+        self.stop_ok: bool | None = None  # None: no stop was tried
         self._near_since: float | None = None
         self._last_angles: tuple[float, float] | None = None
+        self._rest: tuple[float, float, float] | None = None
+        self._still_since: float | None = None
+        self._bad_seen = 0
+        self._bad_at: deque[float] = deque(maxlen=GARBLED_LINES)
 
     def _watch(self) -> None:
         """Every status line. While driving, wheels may turn and angles may change."""
         now = self.telemetry.latest
         if now.gains != self._ref.gains:
             self._trip(f"gains changed {self._ref.gains} -> {now.gains}")
+        for _ in range(self.telemetry.bad_lines - self._bad_seen):
+            self._bad_at.append(self._now())
+        self._bad_seen = self.telemetry.bad_lines
+        if len(self._bad_at) == GARBLED_LINES and self._now() - self._bad_at[0] <= 1.0:
+            self._trip("telemetry garbled: several unreadable lines")
+        self._still_since = (self._still_since or self._now()) if self.wheels_still else None
+        self._watch_settling(now.roll, now.pitch)
         self.spun_up |= self.peak >= RESTART_WHEEL
         before, self._last_angles = self._last_angles, (now.roll, now.pitch)
         pairs = zip(self._last_angles, before or self._last_angles, strict=True)
@@ -98,6 +130,18 @@ class UniDriver(UniSender):
             self._near_since = None
         elif self._near_since is None:
             self._near_since = self._now()
+
+    def _watch_settling(self, roll: float, pitch: float) -> None:
+        """Lying down, both angles must stand still once before a start."""
+        if self.telemetry.tilt < LYING_LEAN:
+            self._rest = None
+        elif self._rest is None or any(
+            abs(angle_change(a, b)) > SETTLED_CHANGE
+            for a, b in zip((roll, pitch), self._rest, strict=False)
+        ):
+            self._rest = (roll, pitch, self._now())
+        elif self._now() - self._rest[2] >= SETTLED_FOR:
+            self.settled = True
 
     @property
     def peak(self) -> int:
@@ -108,6 +152,22 @@ class UniDriver(UniSender):
     @property
     def wheels_still(self) -> bool:
         return self.peak <= STILL_WHEEL and abs(self.telemetry.latest.encoder_c) <= STILL_WHEEL
+
+    @property
+    def at_rest(self) -> bool:
+        """It does not balance: past the angle where the firmware cuts, or no wheel turns."""
+        still = self._still_since is not None and self._now() - self._still_since >= REST_FOR
+        return still or self.telemetry.tilt > CUTOFF_LEAN
+
+    @property
+    def looks_active(self) -> bool:
+        """Upright with turning flywheels: it balances, whoever started it."""
+        return self.peak > STARTED_WHEEL and self.telemetry.tilt <= STOP_LEAN
+
+    def adopt(self) -> None:
+        """Its own button started it: from now on it is a run like any other."""
+        self.started_at = self._now()
+        self._event(event="own_button")
 
     def start_gate(self) -> str | None:
         """Why a start may not be sent now, or None."""
@@ -122,6 +182,13 @@ class UniDriver(UniSender):
             return f"telemetry not live (last line {t.age():.2f} s ago)"
         if t.latest.volts < ARM_BATTERY:
             return f"battery {t.latest.volts:.2f} V, below {ARM_BATTERY}: charge it"
+        if t.latest.gains not in CALM_PAGES:
+            return (
+                "the calm settings are not in: let the app connect once while it lies, or use "
+                "`uni tune`"
+            )
+        if not self.settled:
+            return f"leave it lying still for {SETTLED_FOR:g} s first: its angles are settling"
         if not self.wheels_still:
             return "a wheel is still turning"
         if self.spun_up:
@@ -181,19 +248,28 @@ class UniDriver(UniSender):
         await self._put(frame, why)
 
     async def stop(self, why: str) -> bool:
-        """Key 2, then the released joystick, each until the link accepted it."""
+        """The e-stop: key 2, then the released joystick, each until the link accepted it."""
+        self.stop_ok = False  # until shown otherwise, also if this is cancelled
+        deadline = self._now() + STOP_PERSIST
+        failures = 0
         for frame in (APPROVED["stop"], APPROVED["neutral"]):
-            for _ in range(STOP_ATTEMPTS):
+            while True:
                 try:
                     await self._put(frame, why)
                     break
-                except Exception as error:  # any link error: try again, then say so
+                except Exception as error:  # any link error: try again, and say so
                     text = f"{type(error).__name__}: {error}"
                     self._event(event="tx_error", action=frame.action, error=text)
-            else:
-                self._event(event="stop_not_confirmed", why=why)
-                return False
+                failures += 1
+                if failures == STOP_ATTEMPTS:
+                    self._event(event="stop_not_confirmed", why=why)
+                    self._echo("STOP NOT CONFIRMED: SWITCH IT OFF NOW. Still trying.")
+                if failures >= STOP_ATTEMPTS:
+                    if self._now() >= deadline:
+                        return False
+                    await asyncio.sleep(min(1.0, STOP_PERSIST))
         self._event(event="stop_confirmed", why=why)
+        self.stop_ok = True
         return True
 
     async def stopped(self, timeout: float = STOP_WATCH) -> bool:
@@ -201,7 +277,7 @@ class UniDriver(UniSender):
         since = self._now()
         while self._now() < since + timeout:
             fresh = self.telemetry.last_time is not None and self.telemetry.last_time > since
-            if fresh and (self.wheels_still or self.telemetry.tilt > CUTOFF_LEAN):
+            if fresh and self.at_rest:
                 return True
             await asyncio.sleep(self._poll)
         return False
@@ -223,7 +299,9 @@ async def _control(
     spent = False  # this turn is used up: nothing moves until every key is released
     turn_since: float | None = None
     repeats = 0
-    note = "Enter = start, Space = stop, Esc = quit" if driver.supervised else "Space = stop"
+    note = "Space = stop, Esc = stop and quit"
+    if driver.supervised:
+        note = f"Enter = start, {note}"
     while True:
         report = read_keys()
         if report is not None:
@@ -240,7 +318,12 @@ async def _control(
             if not driver.telemetry.live(LIVE_MAX_AGE):
                 return f"telemetry stopped ({driver.telemetry.age():.2f} s)", True
             if "esc" in keys:
-                return "quit", False
+                ok = await driver.stop("Esc")
+                return ("quit", False) if ok else ("quit, but the stop was not accepted", True)
+            if driver.supervised and driver.looks_active:
+                driver.adopt()
+                note = "running: started with its own button"
+                continue
             if "space" in keys:
                 if not space_held:
                     ok = await driver.stop("Space")
@@ -253,7 +336,7 @@ async def _control(
                 except Refused as refused:
                     note = f"no start: {refused}"
             elif keys & ARROWS:
-                note = "not running: nothing sent"
+                note = "not started from here: nothing sent"
             space_held = "space" in keys
         else:
             action = move_for(keys) or "neutral"
@@ -280,7 +363,9 @@ async def _control(
                 return f"time limit ({limit:g} s)", False
             quick = action == "neutral" or repeats < QUICK_REPEATS
             pause = RESEND if quick else STEADY_RESEND
-            if action != sent or now() - driver._last_tx >= pause:
+            # A frame that has to wait for its turn is decided again when the line is free.
+            free = now() - driver._last_tx >= RESEND
+            if free and (action != sent or now() - driver._last_tx >= pause):
                 await driver.run(action, "key" if action != sent else "resend")
                 repeats = 0 if action != sent else repeats + 1
                 sent = action
@@ -296,6 +381,7 @@ async def run_uni_drive(
     limit: float = RUN_LIMITS[0],
     timeout: float = 6.0,
     log: Callable[[dict], None] | None = None,
+    echo: Callable[[str], None] | None = None,
     status: Callable[[UniDriver, str], None] | None = None,
     **link_options,
 ) -> dict:
@@ -304,7 +390,7 @@ async def run_uni_drive(
         raise ValueError(f"the run limit must be one of {RUN_LIMITS} s")
     session: dict = {"reason": "interrupted", "fault": True, "stop_confirmed": None}
     async with open_link(address, **link_options) as link:
-        driver = UniDriver(link, supervised=supervised, log=log)
+        driver = UniDriver(link, supervised=supervised, log=log, echo=echo)
         try:
             session["baseline"] = await driver.start(timeout)
             session["reason"], session["fault"] = await _control(
@@ -316,14 +402,20 @@ async def run_uni_drive(
             session["reason"] = f"link error: {type(error).__name__}: {error}"
         finally:
             try:
-                # A session that never started it must not drop a robot started at its own button.
+                # A session that only watched must not drop a robot started at its own button.
                 if driver.started_at is not None:
-                    session["stop_confirmed"] = False  # until shown otherwise
                     session["ran_s"] = round(driver._now() - driver.started_at, 1)
-                    session["stop_confirmed"] = await driver.stop("end of run")
-                    session["stopped"] = session["stop_confirmed"] and await driver.stopped()
+                    await driver.stop("end of run")
+                elif driver.stop_ok is False:
+                    await driver.stop("stop still owed")
+                if driver.stop_ok is not None:
+                    session["stopped"] = driver.stop_ok and await driver.stopped()
             finally:
-                session.update(started=driver.started_at is not None, sent=driver.sent)
+                session.update(
+                    started=driver.started_at is not None,
+                    sent=driver.sent,
+                    stop_confirmed=driver.stop_ok,
+                )
                 driver._event(event="ended", **{k: session[k] for k in ("reason", "fault")})
                 await driver.close()
     return session

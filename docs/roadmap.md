@@ -1,12 +1,12 @@
 # Roadmap
 
-The project is **paused at 0.5.0**. This is what comes next, in order.
+The project is **paused at 0.5.1**. This is what comes next, in order.
 
 ## 1. Unicycle: driving test
 
 Supervised runs with the app's calm settings: forward, back, spins and the four diagonals (never run
 yet), longer runs, carpet. Then decide which movements can leave supervised verification. Still
-untested: a Bluetooth drop during a run.
+untested: a Bluetooth drop during a run (the app's side of it was corrected in 0.5.1, in the simulator only).
 
 ## 2. Unicycle: open firmware
 
@@ -30,7 +30,7 @@ one charger did not charge. Check the pack, its connector, the wiring and the ch
 
 **Bike**
 
-- 0.4.0 and 0.5.0 have not run on it. Its code path did not change, except that the app now lists all
+- 0.4.0, 0.5.0 and 0.5.1 have not run on it. Its code path did not change, except that the app now lists all
   Bluetooth services when it connects: reconnect once to check.
 - Closing the app while a stop is unconfirmed must show the blocking warning ([audit](audit-2026-12.md) H3).
   Passes in the simulator.
@@ -43,7 +43,7 @@ one charger did not charge. Check the pack, its connector, the wiring and the ch
 
 - Nobody has listened to it with Narrator. Every control has a name and takes the keyboard.
 - In high contrast the filled and empty parts of the battery bar look the same; the text tells.
-- "The bike was stopped. Reconnecting." stays up after reconnecting has given up.
+- "Connection lost" stays up after reconnecting has given up.
 - The runaway and "Restart before the next try" cards alternate quickly while the bike is moved by hand.
 - Disarmed, the arrow keys do nothing and nothing says why at that moment.
 - The unicycle's gauge shows the sideways lean only; front to back is a number.

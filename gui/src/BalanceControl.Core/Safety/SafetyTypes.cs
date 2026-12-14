@@ -81,6 +81,12 @@ public sealed record SafetyStatus
     /// <summary>True when the last acknowledged frame was a stop (or nothing was ever sent).</summary>
     public bool StopConfirmed { get; init; } = true;
 
+    /// <summary>The robot connected now acknowledged a stop, and nothing that could move it was sent since.</summary>
+    public bool StopAcknowledged { get; init; }
+
+    /// <summary>The readings show a robot that balances, whoever started it. Always false for the bike.</summary>
+    public bool LooksActive { get; init; }
+
     /// <summary>Movement is held off until every key is released.</summary>
     public bool InputLocked { get; init; }
 

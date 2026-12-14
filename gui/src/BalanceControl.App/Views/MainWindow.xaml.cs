@@ -147,18 +147,13 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>Space and Esc are the e-stop while armed; drive keys do not move focus while armed.</summary>
+    /// <summary>
+    /// Drive keys do not move focus while armed. Space and Esc never get here while a robot is connected, unless they
+    /// may do more than stop: <see cref="InputService"/> takes them first.
+    /// </summary>
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
-        if (_safety.IsArmed && InputService.IsStopKey(key))
-        {
-            _safety.EmergencyStop(key == Key.Space ? "Space key" : "Esc key");
-            _shell.Live.Refresh();
-            e.Handled = true;
-            return;
-        }
-
         if (_safety.IsArmed && _input.DrivePageActive && _shell.Live.HasStart && key == Key.Enter)
         {
             if (!e.IsRepeat)
@@ -174,6 +169,12 @@ public partial class MainWindow
         {
             e.Handled = true;
             return;
+        }
+
+        if (key == Key.Enter && e.OriginalSource is System.Windows.Controls.Primitives.ToggleButton toggle)
+        {
+            // Space stops the robot while connected, so Enter has to tick boxes as well as press buttons.
+            KeyboardNavigation.SetAcceptsReturn(toggle, true);
         }
 
         base.OnPreviewKeyDown(e);

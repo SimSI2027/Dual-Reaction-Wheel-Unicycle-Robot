@@ -182,6 +182,14 @@ public sealed class UnicycleProtocolTests
         Assert.Equal(Number("turn_max_hold_s"), b.TurnMaxHold.TotalSeconds);
         Assert.Equal(Number("restart_wheel"), b.RestartWheel);
         Assert.Equal(Number("still_wheel"), b.StillWheel);
+        Assert.Equal(Number("started_wheel"), b.StartedWheel);
+        Assert.Equal(Number("lying_lean"), b.LyingLean);
+        Assert.Equal(Number("settled_for_s"), b.SettledFor.TotalSeconds);
+        Assert.Equal(Number("settled_change"), b.SettledChange);
+        Assert.Equal(Core.Safety.SafetyLimits.MalformedTripCount, Number("malformed_trip_count"));
+        Assert.Equal(
+            l.GetProperty("calm_pages").EnumerateArray().Select(p => string.Join(' ', p.EnumerateArray())),
+            UnicycleProfile.CalmGains.Select(g => string.Join(' ', Uni.TuningTags.Select(t => g.Good.Items.Single(i => i.Key == t).Value))));
         Assert.Equal(Number("run_battery"), b.RunMinBattery);
         Assert.Equal(Number("cutoff_battery"), b.CutoffBattery);
         Assert.Equal(Number("settle_before_move_s"), b.SettleBeforeMove.TotalSeconds);

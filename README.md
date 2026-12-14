@@ -88,7 +88,7 @@ Soft mat, two metres clear, safety glasses, battery above 24 V. Read the
    and arm.
 4. Turn on **Start by itself** and hold the robot upright. Once it is within 2° and still for a second, the app starts
    it. **Let go at once and step back.**
-5. Letting go of a direction keeps it balancing. Space stops it. **When it stops, it falls**: that is what the mat is for.
+5. Letting go of a direction keeps it balancing. Space or Esc stops it. **When it stops, it falls**: that is what the mat is for.
 
 ## The app
 
@@ -115,6 +115,10 @@ The firmware does the last thing it was told, for ever. So the app owns safety, 
 - **Arming needs a checklist** and live checks: telemetry, battery, settings, posture.
 - **Dead-man.** Releasing every key, 300 ms without input, losing window focus or leaving the Drive page stops a
   movement. On the unicycle, releasing a key ends the movement and it keeps balancing; the other three end the run.
+- **Space and Esc always stop.** While a robot is connected they are the emergency stop on every page, armed or not.
+  Enter presses buttons and ticks boxes.
+- **No claim without evidence.** The app says "stopped" only after a stop was acknowledged. After a lost link it sends stop
+  first if one is owed or the robot was still active.
 - **Stop first.** Disarm, disconnect and closing the app send stop and wait for it. An unconfirmed stop is retried for as
   long as the link is up, and the app says so.
 - **Trips.** Stale telemetry, low battery, a changed setting, too much lean or an internal error stop at once.
@@ -144,7 +148,7 @@ pip install -e .
 | `stm32bc send <address> --family F --action A` | One whitelisted frame, followed by stop |
 | `stm32bc dump <port>` | Read-only copy of the flash through the STM32 ROM bootloader |
 | `stm32bc uni monitor <port or address>` | Live view of the unicycle (read only) |
-| `stm32bc uni check`, `uni send`, `uni tune`, `uni drive` | Unicycle: prove the link, one safe frame, one gain in RAM, keyboard fallback |
+| `stm32bc uni check`, `uni send`, `uni tune`, `uni drive` | Unicycle: prove the link, one safe frame, one gain in RAM, keyboard fallback (Space or Esc stops; letting go keeps it balancing) |
 
 Every command has `--help`. `send` and `drive` can only use the frames in
 [protocol/candidates.yaml](protocol/candidates.yaml).
@@ -195,7 +199,7 @@ build.ps1, Start-BalanceControl.ps1
 
 ## Roadmap
 
-The project is paused at 0.5.0. Next, in this order:
+The project is paused at 0.5.1. Next, in this order:
 
 1. **Driving tests** with the unicycle.
 2. **Open firmware** for the unicycle: a backup and a rebuild first, then a rework with a command timeout, start

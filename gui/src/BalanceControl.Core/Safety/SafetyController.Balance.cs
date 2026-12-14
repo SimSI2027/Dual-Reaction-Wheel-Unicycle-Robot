@@ -34,6 +34,8 @@ public sealed class RunEndedEventArgs(TimeSpan ran, string? fault) : EventArgs
 /// direction sends the released stick, and it balances on the spot. The run ends, stop
 /// first and then disarmed, at its time limit, without input for 300 ms,
 /// on focus loss, a lean, a fast flywheel, stale telemetry, a low battery or any of the other faults;</item>
+/// <item>a robot whose readings show it balancing when the link drops, or just after the reconnect, gets a stop as
+/// soon as there is a link, also if the app never started it;</item>
 /// <item>a stop is key 2, then the released stick; it is confirmed when both were acknowledged. The
 /// telemetry is watched afterwards, because an acknowledged write does not prove a stopped robot.</item>
 /// </list>
@@ -41,6 +43,12 @@ public sealed class RunEndedEventArgs(TimeSpan ran, string? fault) : EventArgs
 public sealed partial class SafetyController
 {
     private static readonly TimeSpan StopWatchFor = TimeSpan.FromSeconds(3);
+
+    /// <summary>After a reconnect the readings are checked this long for a robot that balances, or until it lies.</summary>
+    private static readonly TimeSpan LookAfterReconnect = TimeSpan.FromSeconds(10);
+
+    /// <summary>A balancing robot's flywheels pass through zero; only wheels still for this long are at rest.</summary>
+    private static readonly TimeSpan RestFor = TimeSpan.FromSeconds(1);
 
     /// <summary>
     /// For a held direction. The robot holds its last command, and frames stay 200 ms apart: repeating
@@ -73,6 +81,9 @@ public sealed partial class SafetyController
     private int _repeats;
     private long? _stopWatch;
     private string? _runFault;
+    private bool _balancing; // its readings look like it, whoever started it
+    private long? _stillSince;
+    private long? _backSince; // the link is back after a loss; null once it was looked at
     private bool _startedEvent;
     private RunEndedEventArgs? _endedEvent;
 
@@ -185,6 +196,7 @@ public sealed partial class SafetyController
         IBikeLink link, BalanceRules rules, long now, TelemetrySnapshot snapshot)
     {
         WatchRestLocked(rules, now, snapshot);
+        WatchActiveLocked(link, rules, now, snapshot);
         if (_armed)
         {
             WatchBalanceLocked(rules, now, snapshot);
@@ -284,6 +296,7 @@ public sealed partial class SafetyController
         _stopWatch = null;
         _startGate = null;
         _startedEvent = true;
+        OweStopLocked(link); // also without a start frame of ours: it runs until it is stopped
         _journal.Add(EventCategory.State, EventSeverity.Warning, title,
             string.Create(CultureInfo.InvariantCulture, $"stops by itself after {RunLimitLocked(link.Profile).TotalSeconds:0} s"));
     }
@@ -491,13 +504,13 @@ public sealed partial class SafetyController
         }
 
         var since = _time.GetElapsedTime(stoppedAt, now);
-        if (snapshot.WheelPeak <= rules.StillWheel || snapshot.Lean > rules.CutoffLean)
+        if ((_stillSince is { } still && _time.GetElapsedTime(still, now) >= RestFor) || snapshot.Lean > rules.CutoffLean)
         {
             _stopWatch = null;
             _journal.Add(EventCategory.Safety, EventSeverity.Info, "Telemetry after the stop: not balancing any more",
                 string.Create(CultureInfo.InvariantCulture, $"{since.TotalSeconds:0.0} s after it; flywheels {snapshot.Wheel} and {snapshot.WheelB}, {snapshot.Lean:0.0}° from the zeros"));
         }
-        else if (since >= StopWatchFor && snapshot.Lean <= rules.StopLean)
+        else if (since >= StopWatchFor && _stillSince is null && snapshot.Lean <= rules.StopLean)
         {
             _stopWatch = null;
             _journal.Add(EventCategory.Safety, EventSeverity.Error, "Still upright with turning flywheels after the stop",
@@ -507,10 +520,53 @@ public sealed partial class SafetyController
         }
     }
 
+    /// <summary>
+    /// Is it balancing, whoever started it? It stays so through a reading with slow flywheels, until it is past the
+    /// angle where the firmware cuts the motors or all wheels stood still. Found so after a reconnect: stop first.
+    /// </summary>
+    private void WatchActiveLocked(IBikeLink link, BalanceRules rules, long now, TelemetrySnapshot snapshot)
+    {
+        if (!snapshot.IsLive || snapshot.Lean is not { } lean)
+        {
+            return;
+        }
+
+        var still = snapshot.WheelPeak <= rules.StillWheel && Math.Abs(snapshot.Gyro ?? 0) <= rules.StillWheel;
+        _stillSince = still ? _stillSince ?? now : null;
+        if (lean > rules.CutoffLean || (_stillSince is { } since && _time.GetElapsedTime(since, now) >= RestFor))
+        {
+            _balancing = false;
+        }
+        else if (snapshot.WheelPeak > rules.StartedWheel)
+        {
+            _balancing = true;
+        }
+
+        if (_backSince is not { } back)
+        {
+            return;
+        }
+
+        if (_balancing && _stopConfirmed && !_stopRequested)
+        {
+            _backSince = null;
+            OweStopLocked(link);
+            RequestStopLocked("reconnect");
+            _journal.Add(EventCategory.Safety, EventSeverity.Error, $"The {NameLocked()} is balancing after the reconnect: sending stop",
+                $"flywheels {snapshot.Wheel} and {snapshot.WheelB}; not started by the app");
+            RaiseAlertLocked(AlertLevel.Critical, "Found balancing after the reconnect",
+                $"The {NameLocked()} was balancing when the link came back. The app sends a stop, and then it falls. Keep clear, and switch it off once it is down.");
+        }
+        else if (_armed || lean >= rules.LyingLean || _time.GetElapsedTime(back, now) >= LookAfterReconnect)
+        {
+            _backSince = null;
+        }
+    }
+
     private void TripRunLocked(string title, string message)
     {
         _runFault = message;
-        TripLocked(title, _running ? $"{message} Stopped and disarmed. Let it fall; switch it off." : $"{message} Disarmed.");
+        TripLocked(title, _running ? $"{message} Stop sent, disarmed. Let it fall; switch it off." : $"{message} Disarmed.");
     }
 
     /// <summary>A planned end (the time limit) or the dead-man: stop, then disarm.</summary>
@@ -522,7 +578,7 @@ public sealed partial class SafetyController
         _journal.Add(EventCategory.State, level == AlertLevel.Info ? EventSeverity.Info : EventSeverity.Warning, $"Run ended: {reason}",
             string.Create(CultureInfo.InvariantCulture, $"after {ran.TotalSeconds:0.0} s; stop, then disarm"));
         RaiseAlertLocked(level, "Run ended",
-            string.Create(CultureInfo.CurrentCulture, $"{(fault is null ? string.Empty : fault + " ")}Stopped after {ran.TotalSeconds:0.0} s. Wait until both flywheels stand still before you touch it."));
+            string.Create(CultureInfo.CurrentCulture, $"{(fault is null ? string.Empty : fault + " ")}Stop sent after {ran.TotalSeconds:0.0} s. Wait until both flywheels stand still before you touch it."));
     }
 
     /// <summary>Called by every disarm: closes the run, if there is one.</summary>
@@ -614,6 +670,9 @@ public sealed partial class SafetyController
         _autoNearSince = null;
         _stopWatch = null;
         _stopIndex = 0;
+        _balancing = false;
+        _stillSince = null;
+        _backSince = null;
         _firstReading = true;
         _restAngles = null;
         _settled = false;
