@@ -394,3 +394,48 @@ Still one fixed amount: no sweeps, no proportional steering.
 - **Space and Esc stop at any time**, also without `--supervised`. Ctrl+C on a session that only watched sends nothing, because it
   would drop a robot that its owner started at the robot.
 - It still cannot measure the balance point, start by itself or reconnect. The start plan says so.
+
+## 33. An owed stop survives a crash (2026-12-13)
+
+- **A small file** (`owed-stop.json`, only there while a stop is owed) holds the robot's name, its kind and the time. Writing it
+  starts before the first movement frame leaves (a few milliseconds, flushed to the disk), so that it also survives a power cut. No address: the app never
+  stores one.
+- **At the next start** the app says "switch it off" in red. A robot with that name and kind gets stop as the first frame, before
+  anything else is possible. Any other robot gets nothing, and arming it waits until the warning is dismissed.
+- **A damaged file counts as an owed stop.** It is there only when something was running.
+- **The price:** two robots of the same kind with the same name cannot be told apart. The wrong one would receive a stop, which is
+  harmless for the bike and makes a balancing unicycle fall.
+- Simulated robots leave no file.
+
+## 34. One controlling program per robot (2026-12-13)
+
+- **A named Windows mutex per robot**, the same in the app and in `stm32bc`. Its existence is the lock: nobody waits for it, and Windows
+  removes it when the program ends, however it ends. A lock file would stay behind after a crash.
+- **The name is a hash of the address**, because every user of the PC can list such names. The COM port and the Bluetooth LE side of the
+  unicycle have the same address, so they share one lock.
+- `stm32bc uni send ... stop` ignores the lock: nothing may hold up a stop. Commands that only listen do not take it.
+- **The app runs once** per signed-in user. A second start shows the first window. Screenshot runs are exempt.
+- It does not cover a phone or another PC.
+
+## 35. Five idle minutes disarm (2026-12-13)
+
+Armed, no direction, no start: after 5 minutes the app sends stop and disarms. A running unicycle has its own time limit and is not
+touched by this.
+
+## 36. Text size scales the page, not the fonts (2026-12-13)
+
+The Windows text size enlarges everything below the title bar together, as far as the window has room for it. Scaling only the fonts
+would cut texts off in places that nobody would notice, STOP among them. In a small window the text therefore grows less: make the
+window larger. The title bar stays as Windows draws it.
+
+## 37. What the release offers (2026-12-13)
+
+- `BalanceControl.exe` stays available alone, against the review's advice: the download link in the README points to it. Its licence
+  notices are inside the exe now, and "Open notices" shows them.
+- GitHub records which workflow run built the files (build attestation). The exe is still not signed: that needs a certificate.
+
+## 38. Python tests run on a virtual clock (2026-12-13)
+
+Time jumps to the next event, so a slow machine cannot change the order of things, and the suite takes 4 s instead of 140. It found
+two faults that real time had hidden: `send` and `drive` could leave as little as 36 ms between two frames, because one sleep can end
+15 ms early on Windows, and `stm32bc uni --help` crashed.

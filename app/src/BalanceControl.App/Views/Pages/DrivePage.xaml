@@ -115,10 +115,31 @@
                     </WrapPanel>
                 </Border>
 
-                <Border x:Name="HintBar" c:Semantic.Tone="Neutral" Style="{StaticResource Banner}" AutomationProperties.Name="Hint">
+                <Border x:Name="HintBar" AutomationProperties.Name="Hint">
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource Banner}">
+                            <Setter Property="c:Semantic.Tone" Value="Neutral" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Input.DisarmedKeys}" Value="True">
+                                    <Setter Property="c:Semantic.Tone" Value="Caution" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
                     <StackPanel Orientation="Horizontal">
                         <c:Glyph Margin="{StaticResource Gap.Right.S}" Style="{StaticResource Text.Icon}" Text="{StaticResource Glyph.Info}" />
-                        <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Live.DriveHint}" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock AutomationProperties.LiveSetting="Polite">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Body}">
+                                    <Setter Property="Text" Value="{Binding Live.DriveHint}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Input.DisarmedKeys}" Value="True">
+                                            <Setter Property="Text" Value="{Binding DisarmedHint}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
                     </StackPanel>
                 </Border>
             </StackPanel>

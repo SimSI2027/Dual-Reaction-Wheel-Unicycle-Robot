@@ -3,6 +3,7 @@
 ## Guides
 
 - [Safety rules](guides/safety.md): read before anything is sent to a robot
+- [Starting the robots](guides/starting-the-robots.md)
 - [Bluetooth pairing](guides/bluetooth-pairing.md)
 
 ## Self-balancing bicycle
@@ -35,4 +36,23 @@
 - [Findings](research/findings.md): dated observations of the bike
 - [Ghidra scripts](research/ghidra) for raw STM32F103 images
 
-[Screenshots](screenshots) of the app.
+## Project structure
+
+```text
+app/                   Balance Control, the Windows app (.NET 10, WPF)
+  src/BalanceControl.Core        safety controller, protocols, device profiles, health rules
+  src/BalanceControl.Ble         Bluetooth LE transport
+  src/BalanceControl.Simulator   simulated robots for demo mode and the tests
+  src/BalanceControl.App         pages, controls, themes
+  tests/                         xUnit tests
+toolkit/               the Python toolkit (stm32bc)
+  src/stm32bc/                   the package
+  tests/                         Python tests (fake serial port, fake Bluetooth, no hardware needed)
+protocol/              transmit whitelists, and test vectors shared by both languages
+docs/                  guides, one folder per robot, development notes, research (with the Ghidra scripts)
+build.ps1, Start-BalanceControl.ps1
+```
+
+Local files (build output, captures, reports, vendor material) go to `.local/`, which git ignores.
+
+[Screenshots](screenshots) of the app. Commands of the toolkit: [toolkit/README.md](../toolkit/README.md).

@@ -1,8 +1,84 @@
 # Safety rules
 
-These rules apply to every person and every AI session working on this project.
+These rules apply to every person and every AI session working on this project. The first half is **what is in force today**.
+The [second half](#history-the-rules-of-each-phase) is the record of how the rules grew; its numbers are partly out of date.
 
-## Balance Control app (approved by the owner, 2026-12-11)
+> **The power switch is the only sure stop.** Neither robot's firmware has a command timeout: if the link drops, the robot
+> keeps doing the last thing it was told. Keep the switch within reach and use it first.
+
+## In force today: the bike
+
+1. **The chip is never modified.** No flashing, erasing or writing of firmware, EEPROM or flash, no flashing tool, no
+   readout-unprotect (it erases the chip). The ROM bootloader is used only to read, through `stm32bc dump`.
+2. **Three ways to transmit, no others:** the app (its one write is reached only through `SafetyController`), `stm32bc send` and
+   `stm32bc drive` (both through `transmit.py`). Only to the Bluetooth characteristic `FFF2`, only the drive frames listed in
+   [`protocol/candidates.yaml`](../../protocol/candidates.yaml). Never parameter, tuning, calibration, key or save frames, no
+   free-form bytes, no sweeps.
+3. **Never write to the USB serial port** while the bike's program runs: one byte freezes the firmware with the motors as they are.
+   USB stays unplugged while driving.
+4. **Only one program controls a robot.** The app and `stm32bc` share a lock per robot on the same PC, and the app runs once. A
+   phone is not covered: close its app.
+
+| Limit | Value |
+|---|---|
+| Speed | 7.00 at most. The app sends 0 and ±6.00, other speeds from 5.25 only after "Allow untested speeds" |
+| Steering | 3.00 at most |
+| Battery | at least 3.7 V per cell to arm or send |
+| Telemetry | no older than 300 ms, or nothing but a stop is sent |
+| Frames | at least 50 ms apart; the current command is repeated every 200 ms |
+| Stop without input | all keys released, 300 ms without input, lost window focus, or leaving the Drive page |
+| `stm32bc send` | every movement is followed by a stop within 1.0 s |
+| Armed but unused | the app disarms after 5 minutes without input |
+| Posture | on its side by default. Upright only after the owner agrees: 78° to 98°, with `send --upright`, `drive --floor` or the app's floor mode |
+
+5. **Arming needs a checklist** and live checks, in each session.
+6. **Space and Esc are the emergency stop at all times while the app is connected**, armed or not, on every page (owner,
+   2026-12-13). They need the app's window in front and a working link. In the terminal tools Space, Esc and Ctrl+C send stop.
+7. **A stop is owed until it is acknowledged.** Every disconnect sends stop first. If the link breaks with a stop owed, stop is the
+   first frame after the reconnect. If the app or the PC crashes, the next start of the app says "switch it off" and sends stop to
+   that robot first. "Stopped" is said only with evidence.
+8. **Watch the settings.** A changed PID value, stale telemetry or wrong behaviour ends the session: switch off, look, write it down.
+9. Raising a limit or adding a frame needs the owner's explicit approval.
+10. Before each test say what to watch; ask before anything needs power; switch off afterwards.
+
+The tests enforce rules 1 to 3: `toolkit/tests/test_no_transmit.py`, `test_transmit.py` and `test_bootloader.py`, and in `app/tests`
+`SourceGuardTests` and `SafetyWiringTests`.
+
+## In force today: the unicycle
+
+A second robot with its own rules and hazards: [devices/unicycle/safety.md](../devices/unicycle/safety.md).
+In short: never flash; nothing over USB except the read-only program copy with the switch off; stop, released and page
+through `stm32bc uni send` and `uni check`; gains in RAM only, one small step at a time, robot lying down; start and joystick
+only in supervised verification with the owner at the switch; never catch or hold it (let it fall and switch off); on its side
+and off until asked.
+
+## Physical hazards
+
+- **Any byte sent to the USB serial port hangs the running firmware** (USART1 interrupt
+  without a handler). The PWM outputs then hold their last values: a running motor keeps
+  running until power is removed. Never send serial bytes unless the chip is in the
+  bootloader.
+- **Drive and steering commands act in every posture**, including lying down, and hold
+  until the next frame (no firmware timeout), also after Bluetooth drops.
+- **The power switch does not turn the board off while USB is plugged in.** To power down
+  fully, switch off *and* unplug USB.
+- The reaction wheel is a steel flywheel on a motor rated at up to 3000 rpm. It can pinch
+  fingers, catch hair or cables, and make the bike jump. When held upright it runs
+  continuously.
+- 3S LiPo: never charge unattended, never short, stop using it if swollen. Use the balance
+  charger.
+
+## What needs a new written plan
+
+Any *change* of firmware, parameter writes to the bike, and unicycle runs over 30 s each need their own written plan and the owner's
+approval. See the [roadmap](../development/roadmap.md).
+
+## History: the rules of each phase
+
+**For the record, newest first. Where a number or a list here differs from the part above, the part above counts**: the caps were
+raised twice, the frame list grew from 6 to 10, and the app was added.
+
+### The app (approved by the owner, 2026-12-11)
 
 > The Balance Control app may transmit to the bike, but only through BalanceControl.Core's
 > safety controller, with the same frame whitelist, caps (speed 7.00, steering 3.00),
@@ -30,7 +106,7 @@ active when the link broke, the first thing it sends after reconnecting is stop.
 Rule 8 gains: `app/tests` (`SourceGuardTests`, `SafetyWiringTests`) enforce the app's single
 write path.
 
-## Phase 4: first drive commands
+### Phase 4: first drive commands
 
 > **A Bluetooth drop leaves the bike at its last command.** The firmware has no timeout. If
 > the link is lost while the rear motor runs, it keeps running until you switch the bike off.
@@ -54,7 +130,7 @@ All earlier rules stay in force. Transmitting the firmware drive family is now a
 6. Before each test, one short line on what to watch; afterwards one short question about
    what moved and which way.
 
-### Keyboard controller (`stm32bc drive`)
+#### Keyboard controller (`stm32bc drive`)
 
 It replaces the 1-second dead-man of `send` with these (tested in `toolkit/tests/test_drive.py`):
 
@@ -72,7 +148,7 @@ Closing the terminal window or a PC crash cannot send a stop. Quit with Esc.
 It may only send the whitelisted frames, including four combinations (forward/back with
 left/right) approved by the owner on 2026-12-11, so the limit per family is now 10 frames.
 
-## Phase 3: read-only firmware dump
+### Phase 3: read-only firmware dump
 
 Rules 1-8 below stay in force, with these changes:
 
@@ -113,7 +189,7 @@ Rules 1-8 below stay in force, with these changes:
   a fake device (any byte offset, every allowed address, random calls), and at source level
   that the module has one write call, guarded, and no non-read opcode or its complement.
 
-## Hard rules (Phase 2: first commands)
+### Phase 2: first commands
 
 Phase 1 rules stay in force except where rule 2 below allows transmitting.
 
@@ -168,37 +244,3 @@ Phase 1 rules stay in force except where rule 2 below allows transmitting.
    covers the whitelist, gates, dead-man stop, e-stop and watchdog with a fake bike.
 
 If a step would break a rule, stop and explain instead.
-
-## Physical hazards
-
-- **Any byte sent to the USB serial port hangs the running firmware** (USART1 interrupt
-  without a handler). The PWM outputs then hold their last values: a running motor keeps
-  running until power is removed. Never send serial bytes unless the chip is in the
-  bootloader.
-- **Drive and steering commands act in every posture**, including lying down, and hold
-  until the next frame (no firmware timeout).
-
-- **The power switch does not turn the board off while USB is plugged in.** To power down
-  fully, switch off *and* unplug USB.
-- The reaction wheel is a steel flywheel on a motor rated at up to 3000 rpm. It can pinch
-  fingers, catch hair or cables, and make the bike jump. When held upright it runs
-  continuously.
-- 3S LiPo: never charge unattended, never short, stop using it if swollen. Use the balance
-  charger.
-- The vendor app protocol has **no dead-man timeout** (see [protocol.md](../devices/bike/protocol.md)):
-  a drive command may stay active until a stop is received, or after the link drops.
-  Treat this as true until tested. The physical switch (and unplugging USB) is the real
-  e-stop.
-
-## Unicycle (experimental; start and joystick only supervised)
-
-A second robot with its own rules and hazards: [devices/unicycle/safety.md](../devices/unicycle/safety.md).
-In short: never flash; nothing over USB except the read-only program copy with the switch off; stop, released and page
-through `stm32bc uni send` and `uni check`; gains in RAM only, one small step at a time, robot lying down; start and joystick
-only in supervised verification with the owner at the switch; never catch or hold it (let it fall and switch off); on its side
-and off until asked.
-
-## Beyond Phase 3
-
-Free driving, parameter writes and any firmware *change* each need their own written plan
-and the owner's approval. See [roadmap.md](../development/roadmap.md).

@@ -120,6 +120,7 @@
 
         <!-- Safety alert: always above the status bar, never hidden by a page -->
         <Border
+            x:Name="AlertBar"
             Grid.Row="2"
             Margin="{StaticResource Gap.Banner}"
             c:Motion.Entrance="True"
@@ -155,6 +156,7 @@
 
         <!-- Status bar: connection, arm state, battery, telemetry, and the always-visible STOP -->
         <Border
+            x:Name="StatusBar"
             Grid.Row="3"
             MinHeight="{StaticResource Size.StatusBar}"
             Padding="{StaticResource Pad.StatusBar}"

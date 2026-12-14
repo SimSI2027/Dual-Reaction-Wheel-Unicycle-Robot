@@ -20,6 +20,8 @@ internal static class TestVectors
 
     public static JsonElement AppPolicy => Root.Value.GetProperty("app_policy");
 
+    public static JsonElement RobotLock => Root.Value.GetProperty("robot_lock");
+
     public static JsonElement Unicycle => Root.Value.GetProperty("unicycle");
 
     public static byte[] Bytes(JsonElement vector) => Convert.FromHexString(vector.GetProperty("hex").GetString()!.Replace(" ", string.Empty, StringComparison.Ordinal));

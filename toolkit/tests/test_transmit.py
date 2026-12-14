@@ -2,7 +2,6 @@
 
 import asyncio
 import inspect
-import time
 from pathlib import Path
 
 import pytest
@@ -287,7 +286,7 @@ def test_frames_are_at_least_50_ms_apart(family):
 
     run(scenario())
     assert bike.payloads == [LEFT, STOP]
-    assert bike.writes[1][0] - bike.writes[0][0] >= 0.045
+    assert bike.writes[1][0] - bike.writes[0][0] >= transmit.MIN_GAP - 1e-9
 
 
 def fail_stops(count):
@@ -352,7 +351,6 @@ def test_a_stop_write_that_hangs_is_abandoned_and_tried_again(family, monkeypatc
 def test_stop_writes_that_all_hang_trip_and_end_within_the_time_limit(family, monkeypatch):
     monkeypatch.setattr(transmit, "STOP_TRY_TIMEOUT", 0.05)
     bike = FakeBike(on_write=hang_stops(99))
-    start = time.monotonic()
     session = run(
         run_session(
             "x", family, ["steer_left"], hold=0.1, settle=0.1, client_factory=lambda _a: bike
@@ -362,7 +360,7 @@ def test_stop_writes_that_all_hang_trip_and_end_within_the_time_limit(family, mo
     assert bike.payloads[0] == LEFT
     assert bike.payloads[1:] == [STOP] * (len(bike.payloads) - 1)
     assert len(bike.payloads) >= 1 + transmit.STOP_TRIES
-    assert time.monotonic() - start < 5.0
+    assert bike.writes[-1][0] - bike.writes[0][0] < 5.0
     assert bike.connected is False
 
 

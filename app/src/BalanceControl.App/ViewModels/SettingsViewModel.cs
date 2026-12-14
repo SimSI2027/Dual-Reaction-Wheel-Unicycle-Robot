@@ -195,14 +195,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private static void OpenNotices()
-    {
-        var path = Path.Combine(AppContext.BaseDirectory, "THIRD-PARTY-NOTICES.md");
-        if (File.Exists(path))
-        {
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
-        }
-    }
+    private static void OpenNotices() =>
+        Process.Start(new ProcessStartInfo(Notices.Save(Path.GetDirectoryName(AppPaths.LogFolder)!)) { UseShellExecute = true });
 
     private void Rebind(Func<KeyBindings, KeyBindings> change)
     {

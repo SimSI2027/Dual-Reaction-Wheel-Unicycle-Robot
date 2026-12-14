@@ -426,9 +426,8 @@ class Sender:
 
     async def _write(self, frame: Frame, why: str) -> None:
         async with self._tx_lock:
-            if self._last_tx is not None:
-                wait = self._last_tx + MIN_GAP - self._now()
-                if wait > 0:
+            if self._last_tx is not None:  # one sleep can wake up 15 ms early on Windows
+                while (wait := self._last_tx + MIN_GAP - self._now()) > 0:
                     await asyncio.sleep(wait)
             self._event(
                 dir="tx", hex=frame.data.hex(" "), family=frame.family, action=frame.action, why=why

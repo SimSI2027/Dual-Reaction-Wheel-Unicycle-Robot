@@ -75,6 +75,9 @@ public sealed partial class DriveViewModel : ObservableObject
 
     [ObservableProperty] public partial string RightKey { get; set; } = "D";
 
+    /// <summary>Shown while a direction is pressed although nothing can move.</summary>
+    [ObservableProperty] public partial string DisarmedHint { get; set; } = string.Empty;
+
     [ObservableProperty] public partial string? ArmMessage { get; set; }
 
     /// <summary>Connected to a robot that can be commanded: the arm dialog may open.</summary>
@@ -170,6 +173,9 @@ public sealed partial class DriveViewModel : ObservableObject
     private void RefreshReadiness()
     {
         CanOpenArm = Live.IsConnected && Live.CanCommand;
+        DisarmedHint = !Live.IsConnected ? "Not connected, so the direction keys do nothing. Connect to a robot first."
+            : !Live.CanCommand ? "This robot is monitor only, so the direction keys do nothing."
+            : "Not armed, so the direction keys do nothing. Press Arm first.";
         Readiness = [.. Live.Profile.Modes.Select(m =>
         {
             var r = _safety.CheckReadiness(m.Mode);

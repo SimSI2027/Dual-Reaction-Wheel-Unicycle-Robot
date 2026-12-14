@@ -71,7 +71,16 @@ public sealed partial class TelemetryRecorder : ObservableObject, IDisposable
                 return;
             }
 
-            _writer.Dispose();
+            try
+            {
+                _writer.Dispose();
+            }
+            catch (IOException ex)
+            {
+                _logger.LogWarning(ex, "The end of the recording could not be written");
+                Problem = "The end of the recording is missing: the file could not be written.";
+            }
+
             _writer = null;
         }
 

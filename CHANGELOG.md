@@ -7,15 +7,41 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-13
+
+Safety and comfort, tested in the simulator and with fakes, **not yet on either robot**. The power switch is still the only sure stop.
+
+### Added
+
+- **The app remembers an unconfirmed stop across a crash or a power cut.** The next start warns in red and sends stop to that robot first.
+- **One controlling program per robot.** The app runs once; a second start shows the first window. The app and `stm32bc` refuse a robot
+  that the other one is controlling on the same PC.
+- The app disarms after 5 minutes without input.
+- The app follows the Windows text size.
+- Pressing a direction while disarmed says why nothing moves.
+- GitHub records which workflow run built the release files (`gh attestation verify`).
+- [Starting the robots](docs/guides/starting-the-robots.md), and a list of all toolkit commands in [toolkit/README.md](toolkit/README.md).
+
+### Fixed
+
+- A link that died while it was being set up stayed "Connected". Now the app notices and reconnects.
+- "Reconnecting" stayed up after cancelling or giving up, and blocked a new scan. Messages about the unicycle no longer say "bike".
+- `stm32bc send` and `stm32bc drive` could send two frames less than 50 ms apart (36 ms at worst; the bike needs 20).
+- `stm32bc uni --help` crashed.
+- `monitor`, `drive` and `uni monitor` answer with one sentence when the robot is not there, and every command works in any folder.
+- After one failed write, for example on a full disk, the log stayed silent until the next start. Exporting to a forbidden folder no
+  longer fails without a word. Run files older than 90 days are removed.
+- "Open notices" works when only `BalanceControl.exe` was downloaded.
+- The battery bar is readable in high contrast.
+- Documents that contradicted the code: today's safety rules now come first, and the unicycle's protocol says for every table whether it
+  describes the robot or the vendor's source.
+
 ### Changed
 
 - Repository layout: the app is in `app/`, the Python toolkit in `toolkit/` (install with `pip install -e toolkit`), the
   documents are grouped under `docs/`.
 - Local files go to `.local/`: build output (the built app is `.local/publish/BalanceControl.exe`), and the toolkit's captures,
   reports and firmware dumps.
-
-### Added
-
 - README and release notes start with a download link that always gives the newest `BalanceControl.exe`, and four steps to run it.
 
 ## [0.5.1] - 2026-12-13
@@ -271,6 +297,7 @@ Built and tested against the simulator only when it was made; it ran on the bike
 - Decoder for the bike's BLE telemetry (roll, gyro, reaction wheel, PID gains, battery),
   used by `diff` and `report`; `ble-inspect --label` saves a capture.
 
-[Unreleased]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.2...HEAD
+[0.5.2]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/SimSI2027/STM32-Balance-Control/releases/tag/v0.5.0

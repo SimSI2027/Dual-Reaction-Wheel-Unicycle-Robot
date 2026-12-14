@@ -27,6 +27,7 @@ committed); before ending, update both and commit the first.**
    checklist; it resends the current command every 200 ms while armed; releasing all keys,
    300 ms without input, focus loss or leaving the Drive page sends stop. Space and Esc are the
    emergency stop at all times while connected, armed or not, for either robot (owner, 2026-12-13).
+   Five minutes without input disarm. The app and stm32bc share one lock per robot (`RobotLock.cs`, `robot_lock.py`).
    For stm32bc: BLE characteristic `FFF2` only, only frames listed in
    `protocol/candidates.yaml` (max 4 families, max 10 frames each: stop, steer_left,
    steer_right, centre, forward_slow, back_slow, and the owner-approved combinations
@@ -110,8 +111,8 @@ are about the bike; for the unicycle:
   not taken: send nothing more, power off and unplug USB. The zeros cannot be set this way. Over BLE only after one
   read-back test lying down.
 - **Command path proven** (U3, `uni check`): the firmware reads our frames over classic SPP and over
-  BLE. The effect of the stop key on a *running* robot is still unseen: the power switch stays the
-  only dependable stop.
+  BLE. The stop key works on a *running* robot (seen 2026-12-13), but it needs a healthy link and parser: the
+  power switch stays the only dependable stop.
 - Reading its program is allowed (owner approval 2026-12-12): only `stm32bc dump <CH340 port>
   --sequence auto`, only with the **power switch off** (check first: battery in the status line
   below 6 V), robot lying down. Read commands only, output to `.local/Vendor/firmware/` only. If Read Memory

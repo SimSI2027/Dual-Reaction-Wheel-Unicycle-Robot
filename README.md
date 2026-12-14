@@ -67,32 +67,12 @@ If Windows refuses to run the scripts: `powershell -ExecutionPolicy Bypass -File
 
 ## Starting the robots
 
-### Bike
+Both fall over if they are started carelessly, so there is a short guide: [starting the robots](docs/guides/starting-the-robots.md).
+In one line each:
 
-In the app: Dashboard > **Start guide**, and let go on "Release now". By hand:
-
-1. Switch off. Stand the bike up and hold the frame lightly where it feels weightless.
-2. Switch on and keep it still while its display shows the start-up messages (about 3.5 s).
-3. **Let go the moment the normal screen (`voltage:`) appears.** Held any longer, the reaction wheel runs up to full
-   speed within about a second and cannot recover.
-4. If that happens: lay the bike down, switch off for a few seconds, start again.
-
-Why, and what was ruled out: [docs/devices/bike/startup-procedure.md](docs/devices/bike/startup-procedure.md).
-
-### Unicycle (experimental)
-
-Soft mat, two metres clear, safety glasses, battery above 24 V. Read the
-[unicycle safety rules](docs/devices/unicycle/safety.md) and follow the
-[first start plan](docs/devices/unicycle/first-start-plan.md) the first time.
-
-1. Lay it down, switch it on and take your hands off. Connect in the app and wait until the Drive page says that the
-   calm settings are in and the angles stand still.
-2. First time: hold it upright and record the balance point three times. The app refuses to start if it is off.
-3. Lay it down again. Turn on **supervised verification**, choose a run length (3, 10 or 30 s), go through the checklist
-   and arm.
-4. Turn on **Start by itself** and hold the robot upright. Once it is within 2° and still for a second, the app starts
-   it. **Let go at once and step back.**
-5. Letting go of a direction keeps it balancing. Space or Esc stops it. **When it stops, it falls**: that is what the mat is for.
+- **Bike:** Dashboard > **Start guide**, hold it lightly, and let go on "Release now".
+- **Unicycle** (experimental): soft mat, two metres clear, safety glasses. The app starts it by itself once it is held upright and still;
+  let go at once and step back. **When it stops, it falls.**
 
 ## The app
 
@@ -124,7 +104,8 @@ The firmware does the last thing it was told, for ever. So the app owns safety, 
 - **No claim without evidence.** The app says "stopped" only after a stop was acknowledged. After a lost link it sends stop
   first if one is owed or the robot was still active.
 - **Stop first.** Disarm, disconnect and closing the app send stop and wait for it. An unconfirmed stop is retried for as
-  long as the link is up, and the app says so.
+  long as the link is up, and the app says so. It also remembers one across a crash: the next start warns and stops first.
+- **One controlling program.** The app runs once, and the app and the toolkit never control the same robot together.
 - **Trips.** Stale telemetry, low battery, a changed setting, too much lean or an internal error stop at once.
 
 What it cannot do: stop a robot whose Bluetooth link has dropped. The [safety audit](docs/development/audit-2026-12.md) covers
@@ -139,66 +120,24 @@ py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r toolkit/requirements-dev.txt
 pip install -e toolkit
+stm32bc --help
 ```
 
-| Command | What it does |
-|---|---|
-| `stm32bc ports`, `stm32bc bt-info` | List COM ports; check the Bluetooth adapter and scan |
-| `stm32bc ble-inspect <address>` | List GATT services, read values, listen to notifications |
-| `stm32bc baud-scan COM3`, `stm32bc log COM3` | Listen on a serial port, never write |
-| `stm32bc diff a.json b.json`, `stm32bc report <file>` | Compare captures; write a report with masked addresses |
-| `stm32bc monitor <address>` | Live view of the bike's telemetry (read only) |
-| `stm32bc drive <address> [--floor]` | Keyboard controller for the bike: arrows drive and steer, Space stops, Esc quits |
-| `stm32bc send <address> --family F --action A` | One whitelisted frame, followed by stop |
-| `stm32bc dump <port>` | Read-only copy of the flash through the STM32 ROM bootloader |
-| `stm32bc uni monitor <port or address>` | Live view of the unicycle (read only) |
-| `stm32bc uni check`, `uni send`, `uni tune`, `uni drive` | Unicycle: prove the link, one safe frame, one gain in RAM, keyboard fallback (Space or Esc stops; letting go keeps it balancing) |
-
-Every command has `--help`. `send` and `drive` can only use the frames in
-[protocol/candidates.yaml](protocol/candidates.yaml).
+It lists ports, records and compares telemetry, shows either robot live, drives them from the keyboard within the same limits as the app,
+and copies a chip's program without ever writing to it. All commands: [toolkit/README.md](toolkit/README.md).
 
 ## How it was reverse-engineered
 
-In short, and in this order:
-
-1. **Read** the vendor's Android apps. One was readable, but its protocol turned out not to be the bike's.
-2. **Listen** to USB and Bluetooth with the robot in known positions, and compare the recordings. That gave the
-   telemetry format.
-3. **Try** three known command families from a fixed whitelist. Nothing moved, so the guessing ended there.
-4. **Read the firmware**, without writing: a client for the STM32 ROM bootloader that can only read, then Ghidra, from the
-   Bluetooth interrupt to the parser to the motors. That gave the command format and two hazards: no timeout, and
-   a USB port that freezes the bike.
-5. **Verify** on the robot, on its side first, every movement stopped within a second.
-6. **Record and reproduce**: at 200 Hz, the unicycle's own formula reproduces its recorded motor commands, which
-   showed the one gain that kept a 14 Hz vibration going.
-
-The whole method: [docs/research/methodology.md](docs/research/methodology.md). What was tried and what it taught:
-[docs/development/development-log.md](docs/development/development-log.md). No vendor code, app or firmware is in this repository.
-
-## Project structure
-
-```text
-app/                   Balance Control, the Windows app (.NET 10, WPF)
-  src/BalanceControl.Core        safety controller, protocols, device profiles, health rules
-  src/BalanceControl.Ble         Bluetooth LE transport
-  src/BalanceControl.Simulator   simulated robots for demo mode and the tests
-  src/BalanceControl.App         pages, controls, themes
-  tests/                         xUnit tests
-toolkit/               the Python toolkit (stm32bc)
-  src/stm32bc/                   the package
-  tests/                         Python tests (fake serial port, fake Bluetooth, no hardware needed)
-protocol/              transmit whitelists, and test vectors shared by both languages
-docs/                  guides, one folder per robot, development notes, research (with the Ghidra scripts)
-build.ps1, Start-BalanceControl.ps1
-```
-
-Local files (build output, captures, reports, vendor material) go to `.local/`, which git ignores.
+Read the vendor's apps, listen to the robot in known positions, try three known command families, and when nothing moved, read the
+robot's own program through the chip's ROM bootloader (read-only) and follow it in Ghidra from the Bluetooth interrupt to the motors. The
+[methodology](docs/research/methodology.md) has the whole story, the [development log](docs/development/development-log.md) what each step
+taught. No vendor code, app or firmware is in this repository.
 
 ## Documentation
 
 | | |
 |---|---|
-| Start here | [Safety](docs/guides/safety.md), [state of the project](docs/development/LEDGER.md), [roadmap](docs/development/roadmap.md) |
+| Start here | [Safety](docs/guides/safety.md), [starting the robots](docs/guides/starting-the-robots.md), [state of the project](docs/development/LEDGER.md), [roadmap](docs/development/roadmap.md) |
 | Bike | [Protocol](docs/devices/bike/protocol.md), [hardware](docs/devices/bike/hardware.md), [start-up](docs/devices/bike/startup-procedure.md), [findings](docs/research/findings.md), [live test plan](docs/devices/bike/live-test-plan.md) |
 | Unicycle | [Safety](docs/devices/unicycle/safety.md), [first start plan](docs/devices/unicycle/first-start-plan.md), [protocol](docs/devices/unicycle/protocol.md), [hardware](docs/devices/unicycle/hardware.md), [findings](docs/devices/unicycle/findings.md), [tuning](docs/devices/unicycle/tuning-plan.md) |
 | How and why | [Methodology](docs/research/methodology.md), [development log](docs/development/development-log.md), [design decisions](docs/development/decisions.md), [safety audit](docs/development/audit-2026-12.md), [Bluetooth pairing](docs/guides/bluetooth-pairing.md) |
@@ -207,11 +146,11 @@ The full index: [docs/](docs/README.md).
 
 ## Roadmap
 
-The project is paused at 0.5.1. Next, in this order:
+The project is paused at 0.5.2. Next, in this order:
 
 1. **Driving tests** with the unicycle.
-2. **Open firmware** for the unicycle: a backup and a rebuild first, then a rework with a command timeout, start
-   checks and compensation for the sticking drive motor.
+2. **Open firmware** for the unicycle: a rework with a command timeout, start checks and compensation for the sticking
+   drive motor. It is prepared privately; nothing has been written to a robot.
 3. **The bike's battery** and charger: the voltage collapses while the reaction wheel runs fast.
 
 Details and smaller open items: [docs/development/roadmap.md](docs/development/roadmap.md).

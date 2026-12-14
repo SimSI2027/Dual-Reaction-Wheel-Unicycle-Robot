@@ -28,6 +28,12 @@ public static class SafetyLimits
     /// </summary>
     public static readonly TimeSpan StopRetryInterval = TimeSpan.FromSeconds(1);
 
+    /// <summary>
+    /// Armed for this long without any direction or start: disarmed, stop first. Somebody who walked away does not
+    /// come back to a live robot.
+    /// </summary>
+    public static readonly TimeSpan IdleDisarm = TimeSpan.FromMinutes(5);
+
     /// <summary>Garbled packets within one second, while armed, that trip the watchdog.</summary>
     public const int MalformedTripCount = 3;
 }

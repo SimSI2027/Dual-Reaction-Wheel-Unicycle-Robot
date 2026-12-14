@@ -96,7 +96,7 @@
     <sys:Double x:Key="Size.StopLarge.Size">112</sys:Double>
     <sys:Double x:Key="Size.Gauge">208</sys:Double>
     <sys:Double x:Key="Size.Sparkline">44</sys:Double>
-    <sys:Double x:Key="Size.Meter">4</sys:Double>
+    <sys:Double x:Key="Size.Meter">8</sys:Double>
     <sys:Double x:Key="Size.DPad.Button">72</sys:Double>
     <sys:Double x:Key="Size.Key">28</sys:Double>
     <sys:Double x:Key="Size.Dot">8</sys:Double>

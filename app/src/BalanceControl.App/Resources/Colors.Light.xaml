@@ -51,4 +51,5 @@
     <SolidColorBrush x:Key="Brush.StatusBar" Color="#F3F3F3" />
     <SolidColorBrush x:Key="Brush.StatusBarBorder" Color="#E5E5E5" />
     <SolidColorBrush x:Key="Brush.Meter" Color="#1A000000" />
+    <SolidColorBrush x:Key="Brush.MeterBorder" Color="#00000000" />
 </ResourceDictionary>

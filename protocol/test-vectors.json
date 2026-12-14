@@ -538,6 +538,13 @@
       "sdx": "0.000"
     }
   },
+  "robot_lock": {
+    "about": "One controlling program per robot: the name of the system object that the app and stm32bc create. Made-up addresses.",
+    "names": [
+      { "address": "02:00:00:00:00:01", "name": "Global\\BalanceControl-c27c02f297b7a634" },
+      { "address": "02:AB:CD:EF:00:10", "name": "Global\\BalanceControl-763e808df96c60a5" }
+    ]
+  },
   "unicycle": {
     "note": "Flywheel unicycle (docs/devices/unicycle). \"always\" may be sent at any time; \"supervised\" only in supervised verification. \"setup\" only by the app's step after switching on: lying down, read back, RAM only.",
     "gatt": {

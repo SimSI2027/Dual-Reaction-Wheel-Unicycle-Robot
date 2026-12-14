@@ -17,6 +17,8 @@ public partial class MainWindow
     private readonly ShellViewModel _shell;
     private readonly SettingsStore _settings;
     private readonly bool _rememberPlacement;
+    private readonly TextSize _textSize;
+    private double _fittedWidth;
     private bool _closingConfirmed;
 
     public MainWindow(
@@ -28,8 +30,10 @@ public partial class MainWindow
         InputService input,
         SessionService session,
         SettingsStore settings,
-        StartupOptions options)
+        StartupOptions options,
+        TextSize textSize)
     {
+        _textSize = textSize;
         _settings = settings;
         _rememberPlacement = options.ScreenshotFolder is null;
         _shell = shell;
@@ -52,13 +56,31 @@ public partial class MainWindow
         };
         Loaded += (_, _) => Navigation.Navigate(typeof(DashboardPage));
         ContentRendered += (_, _) => NameChromeButtons(this);
-        SizeChanged += (_, e) => FitPane(e.PreviousSize.Width, e.NewSize.Width);
+        foreach (var part in new FrameworkElement[] { Navigation, AlertBar, StatusBar, DialogHost })
+        {
+            part.LayoutTransform = textSize.Transform; // the title bar stays: Windows draws in it as well
+        }
+
+        SizeChanged += (_, _) => FitText();
+        textSize.Changed += (_, _) => FitText();
         if (!Controls.Motion.Enabled)
         {
             Navigation.Transition = Wpf.Ui.Animations.Transition.None; // reduce motion: pages just appear
         }
 
         RestorePlacement();
+    }
+
+    /// <summary>The Windows text size, as far as this window has room for it; then the pane.</summary>
+    private void FitText()
+    {
+        var title = (double)FindResource("Size.TitleBar");
+        _textSize.Apply(
+            new Size(ActualWidth, Math.Max(0, ActualHeight - title)),
+            new Size((double)FindResource("Size.Window.MinWidth"), (double)FindResource("Size.Window.MinHeight") - title));
+        var width = ActualWidth / _textSize.Transform.ScaleX;
+        FitPane(_fittedWidth, width);
+        _fittedWidth = width;
     }
 
     /// <summary>

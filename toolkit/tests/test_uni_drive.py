@@ -66,34 +66,7 @@ class Keys:
         return self.held
 
 
-class VirtualClockLoop(asyncio.SelectorEventLoop):
-    """Time jumps to the next timer whenever nothing is ready, so the machine's speed cannot
-    change what happens first. Only for work that stays on the loop: no threads, no sockets."""
-
-    def __init__(self):
-        super().__init__()
-        self._virtual = 0.0
-        poll = self._selector.select
-
-        def select(timeout=None):
-            self._virtual += timeout or 0.0
-            return poll(0)
-
-        self._selector.select = select
-
-    def time(self):
-        return self._virtual
-
-
-async def on_the_loop(function, /, *args):
-    """Stands in for ``asyncio.to_thread``: the same call, on the virtual clock."""
-    await asyncio.sleep(0.005)
-    return function(*args)
-
-
-def drive(
-    robot, script=None, *, supervised=True, address="AA", loop_factory=None, **options
-):
+def drive(robot, script=None, *, supervised=True, address="AA", **options):
     """Run the controller while ``script(keys)`` presses keys, then press Esc."""
     keys = Keys()
     if address == "AA":
@@ -110,8 +83,7 @@ def drive(
             keys.held = {"esc"}
         return await asyncio.wait_for(task, 8.0)
 
-    with asyncio.Runner(loop_factory=loop_factory) as runner:
-        return runner.run(scenario())
+    return asyncio.run(scenario())
 
 
 def press(*steps):
@@ -380,7 +352,7 @@ def test_only_watching_and_ctrl_c_does_not_drop_it():
 
 def test_wheels_that_pass_through_zero_are_no_proof_of_a_stop(monkeypatch):
     monkeypatch.setattr(uni_drive, "REST_FOR", 0.2)
-    robot = Robot()
+    robot, swinging = Robot(), []
     robot.obeys_stop = False
 
     async def swing():
@@ -391,10 +363,9 @@ def test_wheels_that_pass_through_zero_are_no_proof_of_a_stop(monkeypatch):
 
     async def script(keys):
         await press(*RUN)(keys)
-        task = asyncio.create_task(swing())
+        swinging.append(asyncio.create_task(swing()))  # to the very end of the session
         keys.held = {"space"}
         await asyncio.sleep(1.2)
-        task.cancel()
 
     session = drive(robot, script)
     assert session["stop_confirmed"] and not session["stopped"]
@@ -574,7 +545,6 @@ def test_only_the_offered_run_limits():
 
 def test_a_run_over_the_com_port(monkeypatch):
     # The COM port is served by threads: on real time a slow runner could refuse the start.
-    monkeypatch.setattr(asyncio, "to_thread", on_the_loop)
     port = FakeUniPort()
     port.angles = [1.7, -95.0]
     port.held_at = [3.2, 1.3]
@@ -590,13 +560,13 @@ def test_a_run_over_the_com_port(monkeypatch):
         address="COM6",
         port_factory=factory,
         ports=PORTS,
-        loop_factory=VirtualClockLoop,
     )
     assert port.writes[0] == START and SUPERVISED["spin_right"].data in port.writes
     assert port.writes[-2:] == [STOP, NEUTRAL] and session["stop_confirmed"]
     assert set(port.writes) <= {f.data for f in (*APPROVED.values(), *SUPERVISED.values())}
 
 
+@pytest.mark.real_time  # two threads write at once
 def test_ctrl_c_in_the_middle_of_a_frame_never_cuts_it():
     """A cut or mixed frame can lock the robot's parser until it is switched off."""
     port = FakeUniPort()

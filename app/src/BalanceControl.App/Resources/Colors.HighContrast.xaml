@@ -53,5 +53,6 @@
     <SolidColorBrush x:Key="Brush.PadLocked" Color="{x:Static SystemColors.WindowColor}" />
     <SolidColorBrush x:Key="Brush.StatusBar" Color="{x:Static SystemColors.WindowColor}" />
     <SolidColorBrush x:Key="Brush.StatusBarBorder" Color="{x:Static SystemColors.WindowTextColor}" />
-    <SolidColorBrush x:Key="Brush.Meter" Color="{x:Static SystemColors.GrayTextColor}" />
+    <SolidColorBrush x:Key="Brush.Meter" Color="{x:Static SystemColors.WindowColor}" />
+    <SolidColorBrush x:Key="Brush.MeterBorder" Color="{x:Static SystemColors.WindowTextColor}" />
 </ResourceDictionary>

@@ -410,6 +410,21 @@
         <Setter Property="Minimum" Value="0" />
         <Setter Property="Maximum" Value="100" />
         <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Safe}" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Meter}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.MeterBorder}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <!--  In high contrast the empty part is only an outline, so full and empty differ without colour.  -->
+                <ControlTemplate TargetType="ProgressBar">
+                    <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{StaticResource Stroke.Hairline}" CornerRadius="{StaticResource Radius.Control}">
+                        <Grid x:Name="PART_Track">
+                            <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{TemplateBinding Foreground}" CornerRadius="{StaticResource Radius.Control}" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- Readiness check row -->

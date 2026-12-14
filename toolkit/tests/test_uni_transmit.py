@@ -302,6 +302,7 @@ def test_check_is_not_proven_by_a_module_that_only_takes_the_bytes():
     assert not uni_transmit.proven(send_spp(FakeUniPort(), "page"))  # one step is not a round
 
 
+@pytest.mark.real_time  # the status line is read between the bytes of a frame
 def test_gains_may_change_only_once_and_only_after_a_page_key():
     def twice(robot, _byte):
         robot.gains = [1, 2, 3, 4, len(robot.writes) + len(robot._frame)]

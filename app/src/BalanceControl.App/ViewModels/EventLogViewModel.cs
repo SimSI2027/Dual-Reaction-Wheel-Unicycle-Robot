@@ -105,12 +105,11 @@ public sealed partial class EventLogViewModel : ObservableObject
     [RelayCommand]
     private void Export()
     {
-        Directory.CreateDirectory(AppPaths.ExportFolder);
         var dialog = new SaveFileDialog
         {
             Title = "Export event log",
             Filter = "CSV file (*.csv)|*.csv",
-            InitialDirectory = AppPaths.ExportFolder,
+            InitialDirectory = AppPaths.ExportFolderOrDefault(),
             FileName = string.Create(CultureInfo.InvariantCulture, $"event-log-{DateTime.Now:yyyyMMdd-HHmmss}.csv"),
         };
         if (dialog.ShowDialog() != true)
@@ -125,9 +124,13 @@ public sealed partial class EventLogViewModel : ObservableObject
             EventJournal.WriteCsv(writer, rows);
             ExportMessage = string.Create(CultureInfo.CurrentCulture, $"Exported {rows.Count:N0} events to {Path.GetFileName(dialog.FileName)}.");
         }
+        catch (UnauthorizedAccessException)
+        {
+            ExportMessage = "Windows does not allow writing there. Pick another folder.";
+        }
         catch (IOException)
         {
-            ExportMessage = "The file could not be written. Is it open in another app?";
+            ExportMessage = "The file could not be written. Is it open in another app, or is the disk full?";
         }
     }
 

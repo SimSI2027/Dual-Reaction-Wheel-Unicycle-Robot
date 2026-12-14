@@ -16,12 +16,14 @@ public sealed class FileLoggerProvider : ILoggerProvider
     private static readonly TimeSpan Keep = TimeSpan.FromDays(14);
 
     private readonly string _folder;
+    private readonly TimeSpan _retryAfter;
     private readonly BlockingCollection<string> _queue = new(boundedCapacity: 10_000);
     private readonly Thread _writer;
 
-    public FileLoggerProvider(string folder)
+    public FileLoggerProvider(string folder, TimeSpan? retryAfter = null)
     {
         _folder = folder;
+        _retryAfter = retryAfter ?? TimeSpan.FromSeconds(10);
         _writer = new Thread(Run) { IsBackground = true, Name = "Log writer" };
         _writer.Start();
     }
@@ -48,35 +50,71 @@ public sealed class FileLoggerProvider : ILoggerProvider
         StreamWriter? writer = null;
         var day = DateOnly.MinValue;
         var part = 0;
-        try
+        var pruned = false;
+        var lost = 0;
+        var retryAt = 0L;
+        foreach (var line in _queue.GetConsumingEnumerable())
         {
-            Directory.CreateDirectory(_folder);
-            Prune();
-            foreach (var line in _queue.GetConsumingEnumerable())
+            if (lost > 0 && Environment.TickCount64 < retryAt)
             {
+                lost++;
+                continue;
+            }
+
+            try
+            {
+                if (!pruned)
+                {
+                    Directory.CreateDirectory(_folder);
+                    Prune();
+                    pruned = true;
+                }
+
                 var today = DateOnly.FromDateTime(DateTime.Now);
                 if (writer is null || today != day || writer.BaseStream.Length > MaxBytes)
                 {
-                    part = today == day ? part + 1 : 0;
+                    part = today != day ? 0 : writer is null ? part : part + 1;
                     day = today;
-                    writer?.Dispose();
+                    Close(writer);
+                    writer = null;
                     writer = Open(day, ref part);
                 }
 
+                if (lost > 0)
+                {
+                    writer.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} WARN  Log: the log could not be written for a while; {lost} line(s) are missing");
+                }
+
                 writer.WriteLine(line);
-                if (_queue.Count == 0)
+                if (_queue.Count == 0 || lost > 0)
                 {
                     writer.Flush();
                 }
+
+                lost = 0;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
+            {
+                // A full disk must not take the app down, and not silence the log until the next start either.
+                lost++;
+                retryAt = Environment.TickCount64 + (long)_retryAfter.TotalMilliseconds;
+                Close(writer);
+                writer = null;
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ObjectDisposedException)
-        {
-            // Logging must never take the app down.
-        }
-        finally
+
+        Close(writer);
+    }
+
+    /// <summary>Closing flushes, which fails again on a full disk.</summary>
+    private static void Close(StreamWriter? writer)
+    {
+        try
         {
             writer?.Dispose();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
+        {
         }
     }
 
@@ -107,7 +145,7 @@ public sealed class FileLoggerProvider : ILoggerProvider
                     File.Delete(file);
                 }
             }
-            catch (IOException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
             }
         }

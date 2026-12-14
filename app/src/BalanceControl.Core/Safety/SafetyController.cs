@@ -79,6 +79,14 @@ public sealed partial class SafetyController : IDisposable
     private string? _stranded;
     private bool _focusLost;
     private bool _failSafe;
+    private long _activeAt; // the last time the operator did something while armed
+    private SafetyAlert? _lossAlert; // promises a reconnect; corrected when the app stops trying
+    private string _lossText = string.Empty;
+    private readonly IStopMarker? _marker;
+    private readonly object _markerGate = new();
+    private OwedStop? _earlier; // owed by a robot that is not connected: an earlier session's, or a stranded one
+    private OwedStop? _marked; // what the marker says
+    private DateTimeOffset _owedSince;
     private int _linkSession;
     private bool _disposed;
 
@@ -89,7 +97,8 @@ public sealed partial class SafetyController : IDisposable
         IKeepAwake keepAwake,
         TimeProvider time,
         ILogger<SafetyController>? logger = null,
-        BalancePointCheck? balancePoint = null)
+        BalancePointCheck? balancePoint = null,
+        IStopMarker? marker = null)
     {
         _balancePoint = balancePoint;
         _connection = connection;
@@ -98,8 +107,20 @@ public sealed partial class SafetyController : IDisposable
         _keepAwake = keepAwake;
         _time = time;
         _logger = logger ?? NullLogger<SafetyController>.Instance;
+        _marker = marker;
+        _earlier = _marked = marker?.Read();
+        if (_earlier is { } earlier)
+        {
+            _stopConfirmed = false;
+            _journal.Add(EventCategory.Safety, EventSeverity.Error, $"{earlier.Name} never confirmed its stop",
+                string.Create(CultureInfo.InvariantCulture, $"from an earlier session ({earlier.Since.ToLocalTime():yyyy-MM-dd HH:mm}); the app closed or crashed before the stop was confirmed"));
+            RaiseAlertLocked(AlertLevel.Critical, "An earlier stop was not confirmed",
+                $"The app ended before {earlier.Name} confirmed its stop. It may still be moving: switch it off. Dismiss this message once it is off. If you connect to it instead, the app sends a stop first.");
+        }
+
         _connection.LinkUp += OnLinkUp;
         _connection.LinkDown += OnLinkDown;
+        _connection.Changed += OnConnectionChanged;
         _connection.StopOwed = () =>
         {
             lock (_gate)
@@ -207,7 +228,7 @@ public sealed partial class SafetyController : IDisposable
             _pauseNote = null;
             _stopRequested = false;
             _startRequested = null;
-            _armedAt = _time.GetTimestamp();
+            _armedAt = _activeAt = _time.GetTimestamp();
             _seenLying = false;
             _lastSent = null;
             _refRoll = snapshot.Roll;
@@ -281,6 +302,10 @@ public sealed partial class SafetyController : IDisposable
 
             _intent = intent;
             _intentAt = now;
+            if (!intent.IsNeutral)
+            {
+                _activeAt = now;
+            }
         });
     }
 
@@ -393,6 +418,13 @@ public sealed partial class SafetyController : IDisposable
             {
                 _journal.Add(EventCategory.Safety, EventSeverity.Info, $"Acknowledged: {name} is switched off");
                 _stranded = null;
+                _earlier = null;
+            }
+            else if (_earlier is { } earlier)
+            {
+                _journal.Add(EventCategory.Safety, EventSeverity.Info, $"Acknowledged: {earlier.Name} is switched off");
+                _earlier = null;
+                _stopConfirmed = true;
             }
         });
     }
@@ -408,6 +440,7 @@ public sealed partial class SafetyController : IDisposable
         _timer.Dispose();
         _connection.LinkUp -= OnLinkUp;
         _connection.LinkDown -= OnLinkDown;
+        _connection.Changed -= OnConnectionChanged;
         _connection.StopOwed = null;
         SetKeepAwake(false);
     }
@@ -450,6 +483,7 @@ public sealed partial class SafetyController : IDisposable
             }
         }
 
+        SyncMarker(); // before the frame that makes a stop owed goes out
         if (send is { } s)
         {
             _ = SendAsync(s.Link, s.Frame, s.Reason);
@@ -549,6 +583,13 @@ public sealed partial class SafetyController : IDisposable
             _stopRequested = false;
             _current = DriveCommand.Stop;
             return null;
+        }
+
+        if (_armed && !_running && _intent.IsNeutral && _time.GetElapsedTime(_activeAt, now) >= SafetyLimits.IdleDisarm)
+        {
+            DisarmLocked("idle");
+            _journal.Add(EventCategory.State, EventSeverity.Info, "Stop and disarm (no input for 5 minutes)");
+            RaiseAlertLocked(AlertLevel.Info, "Disarmed", $"Nobody used the controls for {SafetyLimits.IdleDisarm.TotalMinutes:0} minutes. Arm again to go on.");
         }
 
         if (link.Profile.Balance is { } balance)
@@ -907,6 +948,11 @@ public sealed partial class SafetyController : IDisposable
     /// <summary>The robot moves or may move: only an acknowledged stop settles that.</summary>
     private void OweStopLocked(IBikeLink link)
     {
+        if (_stopConfirmed)
+        {
+            _owedSince = _time.GetLocalNow();
+        }
+
         _stopConfirmed = false;
         _stopAcknowledged = false;
         _owedTo = link.Bike;
@@ -960,11 +1006,34 @@ public sealed partial class SafetyController : IDisposable
             var back = _lost?.Address == link.Bike.Address;
             _lost = null;
             ResetBalanceLocked(now);
-            if (!_stopConfirmed && _owedTo is { } owed && owed.Address != link.Bike.Address)
+            _lossAlert = null;
+            if (!_stopConfirmed && _owedTo is null && _earlier is { } earlier)
+            {
+                if (!link.Bike.IsSimulated && link.Bike.Name == earlier.Name && link.Profile.Id == earlier.ProfileId
+                    && link.Profile.Commands != CommandSupport.MonitorOnly)
+                {
+                    _earlier = null;
+                    OweStopLocked(link);
+                    _owedSince = earlier.Since;
+                    RequestStopLocked("reconnect");
+                    _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Connected: sending stop",
+                        "The app ended earlier before this robot confirmed its stop.");
+                }
+                else
+                {
+                    // Another robot: a stop acknowledged by it would prove nothing about the first one.
+                    _stranded = earlier.Name;
+                    _stopConfirmed = true;
+                    RaiseAlertLocked(AlertLevel.Critical, "An earlier stop was not confirmed",
+                        $"{earlier.Name} did not confirm its last stop and is not the robot connected now. If it is moving, switch it off. Dismiss this message once it is off.");
+                }
+            }
+            else if (!_stopConfirmed && _owedTo is { } owed && owed.Address != link.Bike.Address)
             {
                 // The stop is owed to another device. A stop acknowledged by this one would prove
                 // nothing about the one that may still be driving, so say so and keep it visible.
                 _stranded = owed.Name;
+                _earlier = owed.IsSimulated ? _earlier : new OwedStop(owed.Name, owed.Profile.Id, _owedSince);
                 _stopConfirmed = true; // nothing was ever sent to the device connected now
                 _owedTo = null;
                 _journal.Add(EventCategory.Safety, EventSeverity.Error, $"{owed.Name} never confirmed its stop",
@@ -1013,6 +1082,7 @@ public sealed partial class SafetyController : IDisposable
             }
 
             _stopRequested = false;
+            _lossAlert = null;
             var retry = _connection.AutoReconnect ? " The app is reconnecting to send a stop." : string.Empty;
             if (active && _stopConfirmed)
             {
@@ -1034,6 +1104,12 @@ public sealed partial class SafetyController : IDisposable
                     $"The {name} {(_stopAcknowledged ? "acknowledged its last stop" : "was not moved by the app: it had sent it no drive command")}. If it is moving, switch it off.");
             }
 
+            if (_connection.AutoReconnect)
+            {
+                _lossAlert = _alert;
+                _lossText = _alert!.Message.Replace(retry, string.Empty, StringComparison.Ordinal);
+            }
+
             waiters = [.. _stopWaiters];
             _stopWaiters.Clear();
         }
@@ -1045,6 +1121,65 @@ public sealed partial class SafetyController : IDisposable
 
         RaiseRunEvents();
         Notify();
+    }
+
+    /// <summary>The app gave up, or was told to stop trying: the message may not promise a reconnect any more.</summary>
+    private void OnConnectionChanged(object? sender, EventArgs e)
+    {
+        if (_connection.Phase is not (ConnectionPhase.Lost or ConnectionPhase.Idle))
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            if (_lossAlert is not { } loss || !ReferenceEquals(_alert, loss) || _link is not null)
+            {
+                return;
+            }
+
+            _lossAlert = null;
+            _alert = loss with { Message = $"{_lossText} The app is no longer trying to reconnect." };
+        }
+
+        Notify();
+    }
+
+    // ---- an owed stop outlives this process ------------------------------------------------
+
+    /// <summary>Keeps the marker in step with the state. Outside the lock: it reaches the disk.</summary>
+    private void SyncMarker()
+    {
+        if (_marker is null)
+        {
+            return;
+        }
+
+        lock (_markerGate)
+        {
+            OwedStop? owed;
+            lock (_gate)
+            {
+                owed = !_stopConfirmed && _owedTo is { IsSimulated: false } bike
+                    ? new OwedStop(bike.Name, bike.Profile.Id, _owedSince)
+                    : _earlier;
+            }
+
+            if (owed == _marked)
+            {
+                return;
+            }
+
+            _marked = owed;
+            try
+            {
+                _marker.Set(owed);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "The owed stop could not be recorded");
+            }
+        }
     }
 
     // ---- helpers --------------------------------------------------------------------------
@@ -1166,6 +1301,7 @@ public sealed partial class SafetyController : IDisposable
             }
         }
 
+        SyncMarker();
         SetKeepAwake(armed);
         if (signature is not null)
         {
@@ -1208,7 +1344,8 @@ public sealed partial class SafetyController : IDisposable
         value?.ToString("0.0", CultureInfo.InvariantCulture) ?? "unknown";
 
     /// <summary>"bike", "unicycle": the device in use, for messages.</summary>
-    private string NameLocked() => (_link?.Profile ?? _telemetry.Profile).ShortName;
+    private string NameLocked() =>
+        (_link?.Profile ?? (_earlier is { } earlier ? DeviceProfiles.Find(earlier.ProfileId) : null) ?? _telemetry.Profile).ShortName;
 
     private static string Received(TelemetrySnapshot s) => s.Profile.Balance is null
         ? $"roll {Fmt(s.Roll)} gyro {s.Gyro} wheel {s.Wheel}"

@@ -31,7 +31,19 @@ internal sealed class FakeLink(DiscoveredBike bike) : IBikeLink
 
     public event EventHandler<PacketReceivedEventArgs>? PacketReceived;
 
-    public event EventHandler<ConnectionLostEventArgs>? ConnectionLost;
+    public Action<FakeLink>? OnListen { get; init; }
+
+    private EventHandler<ConnectionLostEventArgs>? _lost;
+
+    public event EventHandler<ConnectionLostEventArgs>? ConnectionLost
+    {
+        add
+        {
+            OnListen?.Invoke(this); // before the handler is in place: the moment nobody hears it
+            _lost += value;
+        }
+        remove => _lost -= value;
+    }
 
     public Task WriteFrameAsync(DriveFrame frame, CancellationToken cancellationToken)
     {
@@ -50,7 +62,7 @@ internal sealed class FakeLink(DiscoveredBike bike) : IBikeLink
     public void Drop()
     {
         Connected = false;
-        ConnectionLost?.Invoke(this, new ConnectionLostEventArgs("dropped by the test"));
+        _lost?.Invoke(this, new ConnectionLostEventArgs("dropped by the test"));
     }
 
     public ValueTask DisposeAsync()
@@ -70,7 +82,13 @@ internal sealed class FakeTransport(params DiscoveredBike[] devices) : IBikeTran
 
     public bool Reachable { get; set; } = true;
 
-    public bool IsSimulated => true;
+    public bool IsSimulated { get; } = devices[0].IsSimulated;
+
+    /// <summary>The next link is already dead when it is handed over, and never says so.</summary>
+    public bool DeadOnArrival { get; set; }
+
+    /// <summary>What happens the moment somebody listens for a lost link.</summary>
+    public Action<FakeLink>? OnListen { get; set; }
 
     public TransportKind Kind => TransportKind.BluetoothLe;
 
@@ -87,7 +105,7 @@ internal sealed class FakeTransport(params DiscoveredBike[] devices) : IBikeTran
             return Task.FromException<IBikeLink>(new LinkException("not reachable"));
         }
 
-        var link = new FakeLink(bike);
+        var link = new FakeLink(bike) { Connected = !DeadOnArrival, OnListen = OnListen };
         Links.Add(link);
         return Task.FromResult<IBikeLink>(link);
     }
@@ -159,16 +177,16 @@ internal sealed class FakeRig : IDisposable
 {
     private readonly SimulatedBike _source;
 
-    public FakeRig(IDeviceProfile? profile = null, int devices = 1)
+    public FakeRig(IDeviceProfile? profile = null, int devices = 1, bool real = false, IStopMarker? marker = null, IRobotLocks? locks = null)
     {
         Time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 12, 9, 0, 0, TimeSpan.Zero));
         Profile = profile ?? BalanceBikeProfile.Instance;
-        Devices = [.. Enumerable.Range(0, devices).Select(i => new DiscoveredBike($"@TEST{i}", 0x0A0000000000UL + (ulong)i, -60, true, Profile))];
+        Devices = [.. Enumerable.Range(0, devices).Select(i => new DiscoveredBike($"@TEST{i}", 0x0A0000000000UL + (ulong)i, -60, !real, Profile))];
         Transport = new FakeTransport(Devices);
         Telemetry = new TelemetryMonitor(Time);
         Journal = new EventJournal(Time);
-        Connection = new ConnectionManager(new Provider(Transport), Telemetry, Journal, Time);
-        Safety = new SafetyController(Connection, Telemetry, Journal, new RecordingKeepAwake(), Time);
+        Connection = new ConnectionManager(new Provider(Transport), Telemetry, Journal, Time, locks: locks);
+        Safety = new SafetyController(Connection, Telemetry, Journal, new RecordingKeepAwake(), Time, marker: marker);
         _source = new SimulatedBike(Time, new SimulatorOptions { Quiet = true, StartBattery = 3.9 });
         _source.PacketProduced += packet =>
         {
@@ -219,6 +237,10 @@ internal sealed class FakeRig : IDisposable
         Assert.True(Connection.ConnectAsync(Devices[device]).GetAwaiter().GetResult());
         Advance(1000);
     }
+
+    public bool TryConnect() => Connection.ConnectAsync(Devices[0]).GetAwaiter().GetResult();
+
+    public bool Disconnect() => Safety.DisconnectAsync().GetAwaiter().GetResult();
 
     public void ConnectAndArm()
     {

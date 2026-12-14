@@ -1,3 +1,3 @@
 """Discovery toolkit and whitelisted Bluetooth controller for two STM32 self-balancing robots."""
 
-__version__ = "0.5.1"
+__version__ = "0.5.2"

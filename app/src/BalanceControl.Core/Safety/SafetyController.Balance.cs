@@ -161,6 +161,7 @@ public sealed partial class SafetyController
             if (_armed && !_running && _link?.Profile.Balance is not null)
             {
                 _startRequested = source;
+                _activeAt = _time.GetTimestamp();
             }
         });
     }

@@ -38,6 +38,7 @@ public sealed class ScreenshotRunner(
     AppTransportProvider transports,
     InputService input,
     LiveStatus live,
+    TextSize textSize,
     StartupOptions options,
     ILogger<ScreenshotRunner> logger)
 {
@@ -87,6 +88,9 @@ public sealed class ScreenshotRunner(
         var scalePercent = parts.Length > 1 && int.TryParse(parts[1], out var parsed) ? parsed : 100;
         _scale = scalePercent / 100.0;
         _auditing = _variant == "light-100";
+
+        // By hand: --shot light-100-150 also uses the Windows text size 150 %. Otherwise 100 %, whatever the PC uses.
+        textSize.Use(parts.Length > 2 && int.TryParse(parts[2], out var text) ? text / 100.0 : 1.0);
         var window = (MainWindow)Application.Current.MainWindow;
         (window.Width, window.Height) = scalePercent switch
         {

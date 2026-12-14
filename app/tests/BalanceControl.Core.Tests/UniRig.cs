@@ -23,16 +23,16 @@ internal sealed class UniRig : IDisposable
     private readonly ITimer _timer;
     private FakeLink? _hooked;
 
-    public UniRig(int devices = 1)
+    public UniRig(int devices = 1, bool real = false, IStopMarker? marker = null)
     {
         Time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 13, 1, 0, 0, TimeSpan.Zero));
-        Devices = [.. Enumerable.Range(0, devices).Select(i => new DiscoveredBike($"JDY-31-T{i}", 0x0B0000000000UL + (ulong)i, -60, true, UnicycleProfile.Instance))];
+        Devices = [.. Enumerable.Range(0, devices).Select(i => new DiscoveredBike($"JDY-31-T{i}", 0x0B0000000000UL + (ulong)i, -60, !real, UnicycleProfile.Instance))];
         Transport = new FakeTransport(Devices);
         Telemetry = new TelemetryMonitor(Time);
         Journal = new EventJournal(Time);
         Connection = new ConnectionManager(new Provider(Transport), Telemetry, Journal, Time);
         Point = new BalancePointCheck(Telemetry, Journal);
-        Safety = new SafetyController(Connection, Telemetry, Journal, new RecordingKeepAwake(), Time, balancePoint: Point);
+        Safety = new SafetyController(Connection, Telemetry, Journal, new RecordingKeepAwake(), Time, balancePoint: Point, marker: marker);
         Health = new BalanceHealthMonitor(Telemetry, Time, Journal);
         Coach = new StartupCoach(Telemetry, Connection, Time, Journal);
         Safety.RunStarted += (_, _) => Coach.NoteStarted();
@@ -173,6 +173,8 @@ internal sealed class UniRig : IDisposable
             return OnWrite?.Invoke(frame) ?? Task.CompletedTask;
         };
     }
+
+    public bool TryConnect() => Connection.ConnectAsync(Devices[0]).GetAwaiter().GetResult();
 
     public bool Disconnect() => Safety.DisconnectAsync().GetAwaiter().GetResult();
 

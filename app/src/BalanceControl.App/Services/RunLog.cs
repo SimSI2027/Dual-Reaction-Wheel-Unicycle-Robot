@@ -10,13 +10,15 @@ namespace BalanceControl.App.Services;
 
 /// <summary>
 /// Keeps the telemetry of every run of a robot that is started by command: one line in the event log
-/// that says how well it balanced, and one CSV file. Runs in demo mode get no file. Reads only.
+/// that says how well it balanced, and one CSV file, kept for 90 days. Runs in demo mode get no file. Reads only.
 /// </summary>
 public sealed class RunLog(
     TelemetryMonitor telemetry, EventJournal journal, AppTransportProvider transports, TimeProvider time, ILogger<RunLog> logger, string? folder = null)
 {
     /// <summary>How it was held before the start shows why it drives off after it.</summary>
     private static readonly TimeSpan Lead = TimeSpan.FromSeconds(5);
+
+    private static readonly TimeSpan Keep = TimeSpan.FromDays(90);
 
     private readonly string _folder = folder ?? AppPaths.RunFolder;
 
@@ -59,6 +61,7 @@ public sealed class RunLog(
     private void Write(IReadOnlyList<TelemetrySample> samples, double start, BalanceRules rules)
     {
         Directory.CreateDirectory(_folder);
+        Prune();
         var text = new StringBuilder("time_s,roll,pitch,roll_from_zero,pitch_from_zero,wheel_a,wheel_b,drive\n");
         foreach (var s in samples)
         {
@@ -68,5 +71,23 @@ public sealed class RunLog(
         }
 
         File.WriteAllText(Path.Combine(_folder, string.Create(CultureInfo.InvariantCulture, $"run-{time.GetLocalNow():yyyyMMdd-HHmmss}.csv")), text.ToString());
+    }
+
+    private void Prune()
+    {
+        foreach (var file in Directory.EnumerateFiles(_folder, "run-*.csv"))
+        {
+            try
+            {
+                if (time.GetUtcNow() - File.GetLastWriteTimeUtc(file) > Keep)
+                {
+                    File.Delete(file);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                logger.LogDebug(ex, "An old run file could not be removed");
+            }
+        }
     }
 }

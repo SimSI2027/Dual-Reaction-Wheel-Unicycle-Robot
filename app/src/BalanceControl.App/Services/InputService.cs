@@ -23,6 +23,7 @@ public sealed partial class InputService : ObservableObject, IDisposable
     private bool _wasStopPressed;
     private bool _wasStartPressed;
     private bool _focusLostReported;
+    private long _disarmedKeysUntil;
 
     public InputService(SafetyController safety, SettingsStore settings, GamepadService gamepad)
     {
@@ -48,6 +49,9 @@ public sealed partial class InputService : ObservableObject, IDisposable
     [ObservableProperty] public partial bool KeyLeft { get; set; }
 
     [ObservableProperty] public partial bool KeyRight { get; set; }
+
+    /// <summary>A direction is pressed on the Drive page while disarmed, or was a moment ago: the page says why nothing happens.</summary>
+    [ObservableProperty] public partial bool DisarmedKeys { get; set; }
 
     [ObservableProperty] public partial bool GamepadConnected { get; set; }
 
@@ -128,6 +132,21 @@ public sealed partial class InputService : ObservableObject, IDisposable
         }
     }
 
+    private void NoteDisarmedKeys(DriveIntent pressed)
+    {
+        var now = Environment.TickCount64;
+        if (_safety.IsArmed || !DrivePageActive)
+        {
+            _disarmedKeysUntil = 0;
+        }
+        else if (!pressed.IsNeutral && Keyboard.FocusedElement is not (TextBoxBase or RangeBase or Selector))
+        {
+            _disarmedKeysUntil = now + 4000; // long enough to read
+        }
+
+        DisarmedKeys = now < _disarmedKeysUntil;
+    }
+
     private void Poll()
     {
         var active = _window?.IsActive == true;
@@ -155,6 +174,7 @@ public sealed partial class InputService : ObservableObject, IDisposable
         _wasStopPressed = pad.StopPressed;
         var start = pad.StartPressed && !_wasStartPressed;
         _wasStartPressed = pad.StartPressed;
+        NoteDisarmedKeys(KeyboardIntent.Combine(pad.Intent));
 
         if (!active)
         {

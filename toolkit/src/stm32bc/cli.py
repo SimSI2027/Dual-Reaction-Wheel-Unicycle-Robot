@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import hashlib
 import json
 import sys
@@ -36,6 +37,7 @@ from .diff import diff_captures
 from .drive import VIRTUAL_KEYS, run_drive, windows_key_reader
 from .ports import is_com_port, list_com_ports
 from .report import render
+from .robot_lock import robot_lock
 from .telemetry import TAG_NAMES, Telemetry, posture, watch, watch_port
 from .transmit import MAX_HOLD, MAX_WAIT_UPRIGHT, load_whitelist, run_session
 from .uni_drive import RUN_LIMITS, UniDriver, run_uni_drive
@@ -51,8 +53,16 @@ from .uni_transmit import (
 )
 from .unicycle import STATUS_CHAR, WARNING_VOLTS, UniTelemetry, summarize
 
-WHITELIST = Path("protocol") / "candidates.yaml"
-UNI_PROFILE = Path("protocol") / "devices" / "unicycle.yaml"
+
+def _protocol_file(*parts: str) -> Path:
+    """From the repository this toolkit is installed from, so that commands work in any folder;
+    a copy without its repository looks in the current folder."""
+    path = Path(__file__).resolve().parents[3].joinpath("protocol", *parts)
+    return path if path.exists() else Path("protocol", *parts)
+
+
+WHITELIST = _protocol_file("candidates.yaml")
+UNI_PROFILE = _protocol_file("devices", "unicycle.yaml")
 FIRMWARE_DIR = Path(".local") / "Vendor" / "firmware"  # gitignored: firmware is never published
 
 console = Console()
@@ -893,13 +903,13 @@ def build_parser() -> argparse.ArgumentParser:
     add_out(p)
     text = "Link test: step the gains in the status line once round (key 8, four times)."
     p = uni_sub.add_parser("check", help=text, description=text)
-    p.set_defaults(func=cmd_uni_send)
+    p.set_defaults(func=cmd_uni_send, controls=True)
     p.add_argument("address", help="its outgoing COM port (see `ports`) or BLE address")
     p.add_argument("--settle", type=float, default=2.0, help="seconds per page (1-30)")
     add_out(p)
     text = "Send ONE approved frame once (stop, neutral or page), telemetry live."
     p = uni_sub.add_parser("send", help=text, description=text)
-    p.set_defaults(func=cmd_uni_send)
+    p.set_defaults(func=cmd_uni_send, controls=True)
     p.add_argument("address", help="its outgoing COM port (see `ports`) or BLE address")
     p.add_argument("action", choices=sorted(APPROVED))
     p.add_argument("--settle", type=float, default=3.0, help="seconds to watch afterwards (1-30)")
@@ -908,8 +918,8 @@ def build_parser() -> argparse.ArgumentParser:
         "Change ONE balance gain in RAM: once, read back, robot lying down. At most 20 % per "
         "step; gone at power-off (docs/devices/unicycle/tuning-plan.md)."
     )
-    p = uni_sub.add_parser("tune", help=text, description=text)
-    p.set_defaults(func=cmd_uni_tune)
+    p = uni_sub.add_parser("tune", help=text.replace("%", "%%"), description=text)
+    p.set_defaults(func=cmd_uni_tune, controls=True)
     p.add_argument("address", help="its outgoing COM port (see `ports`) or BLE address")
     p.add_argument("gain", choices=sorted(GAINS))
     p.add_argument("value", type=int)
@@ -920,7 +930,7 @@ def build_parser() -> argparse.ArgumentParser:
         "arrow keeps it balancing. One run per call."
     )
     p = uni_sub.add_parser("drive", help=text, description=text)
-    p.set_defaults(func=cmd_uni_drive)
+    p.set_defaults(func=cmd_uni_drive, controls=True)
     p.add_argument("address", help="its outgoing COM port (see `ports`) or BLE address")
     p.add_argument(
         "--supervised",
@@ -956,6 +966,7 @@ def build_parser() -> argparse.ArgumentParser:
         "dead-man stop, e-stop on Ctrl+C and PID watchdog.",
     )
     p.add_argument("address", help="BLE address of the bike")
+    p.set_defaults(controls=True)
     p.add_argument("--family", required=True, help="family id from the whitelist")
     p.add_argument("--action", required=True, nargs="+", help="action name(s), sent in order")
     p.add_argument("--hold", type=float, default=0.5, help=f"movement time, max {MAX_HOLD} s")
@@ -979,6 +990,7 @@ def build_parser() -> argparse.ArgumentParser:
         "Sends stop on release, on any fault and before disconnecting.",
     )
     p.add_argument("address", help="BLE address of the bike")
+    p.set_defaults(controls=True)
     p.add_argument(
         "--floor",
         action="store_true",
@@ -1012,13 +1024,39 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _reserve(args):
+    """Commands that send take the robot, so that the app and this tool never both drive it. A
+    plain stop is never held up."""
+    stop_only = getattr(args, "action", None) == "stop"
+    if getattr(args, "controls", False) and not stop_only:
+        return robot_lock(args.address)
+    return contextlib.nullcontext()
+
+
+def _not_reached(args, error: Exception) -> str:
+    """One sentence instead of a traceback when the robot does not answer."""
+    detail = str(error) or type(error).__name__
+    if not hasattr(args, "address"):
+        return detail
+    return (
+        f"no connection to {args.address}: {detail.rstrip('.')}. Is it switched on and near, and "
+        "is no other program or phone connected to it?"
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
+    from bleak.exc import BleakError
+
     args = build_parser().parse_args(argv)
     try:
-        return args.func(args)
+        with _reserve(args):
+            return args.func(args)
     except KeyboardInterrupt:
         console.print("Stopped.")
         return 130
+    except (BleakError, TimeoutError) as error:
+        print(f"Error: {_not_reached(args, error)}", file=sys.stderr)
+        return 1
     except (OSError, ValueError) as error:  # SerialException and WhitelistError included
         print(f"Error: {error}", file=sys.stderr)
         return 1

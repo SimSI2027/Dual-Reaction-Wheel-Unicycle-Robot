@@ -34,6 +34,19 @@
     <!-- SkiaSharp's notice for its native libraries; update the version with the SkiaSharp package. -->
     <None Include="$(NuGetPackageRoot)skiasharp.nativeassets.win32\3.119.0\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES-SkiaSharp.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Visible="false" />
   </ItemGroup>
+  <!-- The same notices inside the exe: it is also offered as a single file. The number sets the order. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\..\LICENSE" LogicalName="Notices/1 Balance Control" Visible="false" />
+    <EmbeddedResource Include="..\..\..\THIRD-PARTY-NOTICES.md" LogicalName="Notices/2 Third-party notices" Visible="false" />
+    <EmbeddedResource Include="$(NuGetPackageRoot)skiasharp.nativeassets.win32\3.119.0\THIRD-PARTY-NOTICES.txt" LogicalName="Notices/3 SkiaSharp" Visible="false" />
+  </ItemGroup>
+  <Target Name="EmbedRuntimeNotice" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolveFrameworkReferences" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <_EmbeddedRuntimeNotice Include="@(ResolvedRuntimePack->'%(PackageDirectory)\THIRD-PARTY-NOTICES.TXT')" Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
+      <EmbeddedResource Include="@(_EmbeddedRuntimeNotice)" LogicalName="Notices/4 .NET runtime" />
+    </ItemGroup>
+    <Error Condition="'@(_EmbeddedRuntimeNotice)' == ''" Text="The .NET runtime notice file was not found." />
+  </Target>
   <!-- The .NET runtime is inside the exe, so its own notice file goes next to it too. -->
   <Target Name="CopyRuntimeNotices" AfterTargets="Publish" Condition="'$(SelfContained)' == 'true'">
     <ItemGroup>

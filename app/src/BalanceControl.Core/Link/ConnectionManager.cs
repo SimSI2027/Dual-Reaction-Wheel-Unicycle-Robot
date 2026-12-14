@@ -47,6 +47,8 @@ public sealed class ConnectionManager : IAsyncDisposable
     private IBikeLink? _link;
     private CancellationTokenSource? _reconnect;
     private CancellationTokenSource? _scan;
+    private readonly IRobotLocks? _locks;
+    private IDisposable? _held; // the right to control Bike; kept while reconnecting
     private long _lastMalformedLog;
     private long _packetFailures;
 
@@ -55,8 +57,10 @@ public sealed class ConnectionManager : IAsyncDisposable
         TelemetryMonitor telemetry,
         EventJournal journal,
         TimeProvider time,
-        ILogger<ConnectionManager>? logger = null)
+        ILogger<ConnectionManager>? logger = null,
+        IRobotLocks? locks = null)
     {
+        _locks = locks;
         _transports = transports;
         _telemetry = telemetry;
         _journal = journal;
@@ -233,8 +237,21 @@ public sealed class ConnectionManager : IAsyncDisposable
         }
 
         CancelScan();
-        CancelReconnect();
+        EndReconnect();
+        Release();
         Bike = bike;
+        if (!bike.IsSimulated && _locks is not null)
+        {
+            _held = _locks.TryTake(bike);
+            if (_held is null)
+            {
+                _journal.Add(EventCategory.Connection, EventSeverity.Warning, $"Did not connect to {bike.Name}",
+                    "Another program on this PC is controlling it.");
+                SetPhase(ConnectionPhase.Failed, $"Another program on this PC is controlling this {bike.Profile.ShortName}. Close it, then try again.");
+                return false;
+            }
+        }
+
         SetPhase(ConnectionPhase.Connecting, $"Connecting to {bike.Name}…");
         _journal.Add(EventCategory.Connection, EventSeverity.Info, $"Connecting to {bike.Name}", bike.MaskedAddress);
         try
@@ -246,7 +263,8 @@ public sealed class ConnectionManager : IAsyncDisposable
         {
             _logger.LogWarning(ex, "Connect failed");
             _journal.Add(EventCategory.Connection, EventSeverity.Error, $"Could not connect to {bike.Name}", ex.Message);
-            SetPhase(ConnectionPhase.Failed, "Could not connect. Check that the bike is on and nearby, then try again.");
+            Release();
+            SetPhase(ConnectionPhase.Failed, $"Could not connect. Check that the {bike.Profile.ShortName} is on and nearby, then try again.");
             return false;
         }
     }
@@ -254,7 +272,7 @@ public sealed class ConnectionManager : IAsyncDisposable
     /// <summary>Closes the link. Internal: the SafetyController sends stop first.</summary>
     internal async Task DisconnectAsync(string reason)
     {
-        CancelReconnect();
+        EndReconnect();
         IBikeLink? link;
         lock (_gate)
         {
@@ -278,6 +296,7 @@ public sealed class ConnectionManager : IAsyncDisposable
             _journal.Add(EventCategory.Connection, EventSeverity.Info, $"Disconnected ({reason})");
         }
 
+        Release();
         SetPhase(ConnectionPhase.Idle, null);
     }
 
@@ -286,13 +305,26 @@ public sealed class ConnectionManager : IAsyncDisposable
         await DisconnectAsync("closing").ConfigureAwait(false);
     }
 
-    /// <summary>Stops a running reconnect attempt.</summary>
+    /// <summary>The operator does not want to wait for the device any longer.</summary>
     public void CancelReconnect()
+    {
+        EndReconnect();
+        if (Phase == ConnectionPhase.Reconnecting && Bike is { } bike)
+        {
+            Release();
+            _journal.Add(EventCategory.Connection, EventSeverity.Info, "Reconnecting stopped");
+            SetPhase(ConnectionPhase.Lost, $"Connection lost. The app is not trying to reconnect. If the {bike.Profile.ShortName} is moving, switch it off.");
+        }
+    }
+
+    private void EndReconnect()
     {
         var cts = Interlocked.Exchange(ref _reconnect, null);
         cts?.Cancel();
         cts?.Dispose();
     }
+
+    private void Release() => Interlocked.Exchange(ref _held, null)?.Dispose();
 
     private async Task<IBikeLink> OpenAsync(DiscoveredBike bike, CancellationToken cancellationToken)
     {
@@ -337,6 +369,14 @@ public sealed class ConnectionManager : IAsyncDisposable
     /// </summary>
     internal async Task<bool> AttachAsync(IBikeLink link)
     {
+        if (!link.IsConnected)
+        {
+            // It dropped while it was being set up, when nobody listened for that yet.
+            await link.DisposeAsync().ConfigureAwait(false);
+            throw new LinkException("The connection dropped while it was being set up.");
+        }
+
+        var attached = link;
         lock (_gate)
         {
             if (_link is null)
@@ -353,8 +393,13 @@ public sealed class ConnectionManager : IAsyncDisposable
             return IsConnected;
         }
 
-        Attach(Link!);
-        return true;
+        Attach(attached);
+        if (!attached.IsConnected)
+        {
+            OnLost(attached, new ConnectionLostEventArgs("dropped while connecting")); // ignored if it was heard already
+        }
+
+        return IsConnected;
     }
 
     private void Attach(IBikeLink link)
@@ -441,7 +486,8 @@ public sealed class ConnectionManager : IAsyncDisposable
         }
         else
         {
-            SetPhase(ConnectionPhase.Lost, "Connection lost. If the bike is moving, switch it off.");
+            Release();
+            SetPhase(ConnectionPhase.Lost, $"Connection lost. If the {link.Bike.Profile.ShortName} is moving, switch it off.");
         }
     }
 
@@ -482,9 +528,12 @@ public sealed class ConnectionManager : IAsyncDisposable
                     return;
                 }
 
-                _journal.Add(EventCategory.Connection, EventSeverity.Info, $"Reconnected after {attempt} attempt(s)");
-                await AttachAsync(link).ConfigureAwait(false);
-                return;
+                if (await AttachAsync(link).ConfigureAwait(false))
+                {
+                    _journal.Add(EventCategory.Connection, EventSeverity.Info, $"Reconnected after {attempt} attempt(s)");
+                }
+
+                return; // if it dropped again at once, that loss has started its own reconnect
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -508,7 +557,8 @@ public sealed class ConnectionManager : IAsyncDisposable
         if (!cancellationToken.IsCancellationRequested)
         {
             _journal.Add(EventCategory.Connection, EventSeverity.Error, "Could not reconnect", $"{attempt} attempt(s)");
-            SetPhase(ConnectionPhase.Lost, "Connection lost and could not be restored. If the bike is moving, switch it off.");
+            Release();
+            SetPhase(ConnectionPhase.Lost, $"Connection lost and could not be restored. If the {bike.Profile.ShortName} is moving, switch it off.");
         }
     }
 

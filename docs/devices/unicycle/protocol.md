@@ -2,7 +2,7 @@
 
 Xingluo "dual-flywheel offset unicycle". Read from the vendor source (`.local/Vendor/unicycle/`, not
 published) and, since U3, checked against the **robot's own program**, which is a later, different build.
-Where the two differ, [this section](#what-the-robots-own-program-does-u3) is right. Source files:
+**Every table says which of the two it describes.** Where they differ, the robot's own program counts. Source files:
 `User/Main.c`, `System/usart/usart.c`, `Hardware/*`. Machine-readable form:
 [`protocol/devices/unicycle.yaml`](../../../protocol/devices/unicycle.yaml).
 
@@ -99,8 +99,8 @@ which the parser ignores when idle. How often 蓝摇 repeats its joystick frame 
 | `79 76 VV 0A 0D` | slider; stored and never used |
 | `AA AF L1 L2 L3 L4 L5 <digits> 0A 0D` | **DANGEROUS**: BLUE-app parameter write (ASCII digits into the gains, RAM only) |
 
-Confidence **high** for what the source accepts and what BLUEV6 sends, **medium** that the robot's
-different build does the same.
+Source and robot agree here (confidence **high**: read in both programs; keys 1, 2 and 8, the released joystick, forward,
+back, both spins and the parameter frame were also seen to work).
 
 ### Joystick encoding
 
@@ -148,12 +148,12 @@ A spin stops itself when a flywheel encoder stays above 160 for about 30 ticks; 
 calls this the 360 degree limit. Spinning the other way clears it. The limit is on flywheel
 speed, not on the heading.
 
-### Keys
+### Keys in the vendor source (not this robot)
 
-BLUEV6 labels them only `KEY1` to `KEY9`. The meaning comes from the source, and for 1 and 2 also
-from the manual. This table is the **source**; for the robot see [above](#what-the-robots-own-program-does-u3).
+BLUEV6 labels them only `KEY1` to `KEY9`. For the robot's own keys see [above](#what-the-robots-own-program-does-u3): only
+1, 2 and the ultrasonic functions are the same. This table is for other builds of the same kit.
 
-| Key | Effect |
+| Key | Effect in the source |
 |---|---|
 | 1 | **DANGEROUS: start balancing** (no angle, speed or battery check) |
 | 2 | stop; does nothing visible when already stopped |
@@ -211,14 +211,16 @@ robot, lying on its side and not started:
 | A, B | roll, pitch (degrees) |
 | C | battery volts (two 3S packs in series) |
 | D, E, F | flywheel A, flywheel B, drive wheel (same units as USB) |
-| G-K, **on the robot** | 700, 3, 33, 5, 25: the values of roll P, I, D and turn-rate P, I |
-| G-K, in the source, normally | roll P 700, roll D 33, yaw-angle P 25, yaw-angle I 30, yaw-angle D 0 |
-| G-K, in the source, after key 9 | wheel-speed P 8, I 3, turn-rate P 5, I 20-90 (ramps), D 40 |
+| G-K, **on the robot** | the page shown, see [above](#what-the-robots-own-program-does-u3). After switch-on `700 3 33 5 25`: roll P, I, D and turn-rate P, I. Key 8 shows the next page |
+| G-K, source only, normally | roll P 700, roll D 33, yaw-angle P 25, yaw-angle I 30, yaw-angle D 0 |
+| G-K, source only, after key 9 | wheel-speed P 8, I 3, turn-rate P 5, I 20-90 (ramps), D 40 |
 
 The source prints volts with one decimal; the robot prints two. The source would also ramp the
 turn-rate I from 25 down to 20 while idle; the robot reports 25.
 
 ## Start, stop and limits (`EXTI15_10_IRQHandler`)
+
+Read in both programs unless marked.
 
 | Item | Behaviour |
 |---|---|
@@ -226,6 +228,8 @@ turn-rate I from 25 down to 20 while idle; the robot reports 25.
 | Tilt cut-off | roll or pitch more than 15 degrees **from the zero** for 6 ticks (30 ms): motors off, must start again |
 | Low battery | below 22.2 V for 1000 ticks (5 s): motors off. Below 22.9 V the LED and OLED blink. Readings under 6 V are ignored |
 | Output limits | flywheels 3500, change at most 800 per 5 ms; drive 6000 |
-| Zeros | hard-coded roll 1.7, pitch 0.5 degrees; roll zero can change by itself (see [findings.md](findings.md)) |
+| Zeros, **on the robot** | roll 3.0, pitch 1.0 degrees, from the EEPROM or the same built-in defaults; the roll zero can change by itself (see [findings.md](findings.md)) |
+| Zeros, source only | fixed at roll 1.7, pitch 0.5 degrees |
 | CAN (VP230) | **no code uses it** |
-| Flash writes | **none** in the application; all settings are lost at power-off |
+| Saved settings, **on the robot** | key 9 writes 17 settings to the EEPROM; nothing else does. Changes by parameter frame are lost at power-off |
+| Saved settings, source only | none; no program writes the flash |

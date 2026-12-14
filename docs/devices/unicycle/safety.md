@@ -65,6 +65,10 @@ own button. Space and Esc always send.
 reads one of the calm settings' pages. It never sends settings. What it cannot do: measure the balance point, start by itself,
 or reconnect after a lost link. In a session without `--supervised`, Space and Esc still stop the robot.
 
+**One controlling program.** The app and `stm32bc` share a lock per robot on the same PC, whichever Bluetooth side they use. A
+plain `uni send ... stop` is never held up. If the app or the PC crashes while a stop is owed, the next start of the app says so in red and
+sends key 2 and released first. Armed but not started for 5 minutes: the app disarms.
+
 ## Hazards found in the source
 
 | Hazard | Effect | Source |

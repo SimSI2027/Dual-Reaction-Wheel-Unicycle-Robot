@@ -21,6 +21,7 @@ public partial class App
     private IHost? _host;
     private ILogger<App>? _logger;
     private int _crashing;
+    private SingleInstance? _instance;
 
     public static IServiceProvider Services => ((App)Current)._host!.Services;
 
@@ -34,6 +35,16 @@ public partial class App
             ScreenshotRunner.RunEveryVariant(all);
             Shutdown();
             return;
+        }
+
+        if (options.ScreenshotFolder is null)
+        {
+            _instance = SingleInstance.TryClaim();
+            if (_instance is null)
+            {
+                Shutdown(); // two copies could drive one robot; the first one shows its window now
+                return;
+            }
         }
 
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { Args = e.Args, DisableDefaults = true });
@@ -67,6 +78,15 @@ public partial class App
         theme.Attach(window);
         theme.Apply(_host.Services.GetRequiredService<SettingsStore>().Current.Theme);
         window.Show();
+        _instance?.OnSecondStart(() => Dispatcher.BeginInvoke(() =>
+        {
+            if (window.WindowState == WindowState.Minimized)
+            {
+                window.WindowState = WindowState.Normal;
+            }
+
+            window.Activate();
+        }));
 
         if (options.ScreenshotFolder is { } folder)
         {
@@ -85,6 +105,8 @@ public partial class App
             _host.Dispose();
         }
 
+        _instance?.Dispose();
+
         base.OnExit(e);
     }
 
@@ -98,12 +120,18 @@ public partial class App
         services.AddSingleton<ITransportProvider>(sp => sp.GetRequiredService<AppTransportProvider>());
         services.AddSingleton(sp => new ConnectionManager(
             sp.GetRequiredService<ITransportProvider>(), sp.GetRequiredService<TelemetryMonitor>(), sp.GetRequiredService<EventJournal>(),
-            sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<ConnectionManager>>()));
+            sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<ConnectionManager>>(), new RobotLocks()));
         services.AddSingleton(sp => new BalanceHealthMonitor(
             sp.GetRequiredService<TelemetryMonitor>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<EventJournal>()));
         services.AddSingleton(sp => new StartupCoach(
             sp.GetRequiredService<TelemetryMonitor>(), sp.GetRequiredService<ConnectionManager>(), sp.GetRequiredService<TimeProvider>(),
             sp.GetRequiredService<EventJournal>()));
+        if (options.ScreenshotFolder is null)
+        {
+            services.AddSingleton<IStopMarker>(sp => new StopMarkerFile(sp.GetRequiredService<ILogger<StopMarkerFile>>()));
+        }
+
+        services.AddSingleton<TextSize>();
         services.AddSingleton<IKeepAwake>(_ => new WindowsKeepAwake(Current.Dispatcher));
         services.AddSingleton(sp => new BalancePointCheck(sp.GetRequiredService<TelemetryMonitor>(), sp.GetRequiredService<EventJournal>()));
         services.AddSingleton(sp => new RunLog(
@@ -114,7 +142,7 @@ public partial class App
             var safety = new SafetyController(
                 sp.GetRequiredService<ConnectionManager>(), sp.GetRequiredService<TelemetryMonitor>(), sp.GetRequiredService<EventJournal>(),
                 sp.GetRequiredService<IKeepAwake>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<SafetyController>>(),
-                sp.GetRequiredService<BalancePointCheck>());
+                sp.GetRequiredService<BalancePointCheck>(), sp.GetService<IStopMarker>());
 
             // The guide is told about a start and its end; it has no way to ask for one.
             var coach = sp.GetRequiredService<StartupCoach>();

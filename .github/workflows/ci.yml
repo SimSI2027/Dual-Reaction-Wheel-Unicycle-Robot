@@ -33,11 +33,30 @@ jobs:
       - name: Test
         run: dotnet test -c Release --no-build
         timeout-minutes: 10
+      - name: Coverage of the safety core
+        # Its own build: the path mapping, which keeps local paths out of the app, hides the source from the tool.
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $out = Join-Path $env:RUNNER_TEMP coverage
+          dotnet test --project tests/BalanceControl.Core.Tests -p:PathMap= "-p:ArtifactsPath=$out/build" --coverage --coverage-output-format cobertura --coverage-output core.xml --results-directory $out
+          $core = ([xml](Get-Content "$out/core.xml" -Raw)).coverage.packages.package | Where-Object name -eq 'BalanceControl.Core'
+          if (-not $core) { throw 'No coverage was measured.' }
+          $part = { param($name, $lines) '| {0} | {1:P0} |' -f $name, (@($lines | Where-Object { [int]$_.hits -gt 0 }).Count / [math]::Max(1, @($lines).Count)) }
+          $rows = & $part 'BalanceControl.Core' $core.classes.class.lines.line
+          $rows = @($rows) + ($core.classes.class | Where-Object filename -Match '[\\/]Safety[\\/]' | Group-Object { Split-Path $_.filename -Leaf } |
+              Sort-Object Name | ForEach-Object { & $part $_.Name $_.Group.lines.line })
+          '## Coverage of the safety core', '', '| Part | Lines run by the tests |', '|---|---|', $rows | ForEach-Object { $_ } | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
   toolkit:
-    name: Toolkit (Python)
+    name: Toolkit (Python ${{ matrix.python }})
     runs-on: windows-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.14"] # the oldest one promised, the one used here, the newest
     defaults:
       run:
         working-directory: toolkit
@@ -47,7 +66,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m ruff check .
       - run: python -m pytest -q

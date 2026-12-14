@@ -2,6 +2,7 @@
 
 A read-only review of the whole project at 0.5.0, on 2026-12-13. No robot was used and no code was changed.
 The list is ranked: number 1 comes first. Finished items stay in the list, marked **done**.
+State at 0.5.2: everything that needs no robot is done, except the firmware rework (6), which is prepared privately.
 
 - **Effort:** S = up to an hour, M = one session, L = several sessions.
 - **Model:** the cheapest one I would trust with it. Opus 5.5 for anything that decides whether a robot stops, Sonnet 5.5
@@ -18,24 +19,24 @@ The list is ranked: number 1 comes first. Finished items stay in the list, marke
 | 2 | **Done (0.5.1).** Space and Esc do nothing while disarmed, even if the robot runs | M | Opus 5.5 |
 | 3 | **Done (0.5.1).** `uni drive` gives wrong safety advice and has fewer checks than the app | M | Opus 5.5 |
 | 4 | **Done (0.5.1).** Prove the release workflow | S | Sonnet 5.5 |
-| 5 | Run the published version on the bike, battery first | M, owner | Opus 5.5 |
+| 5 | **Deferred - needs hands-on test.** Run the published version on the bike, battery first | M, owner | Opus 5.5 |
 | | **Should** | | |
 | 6 | Unicycle firmware rework | L, owner | Opus 5.5, then one Fable 5.2 run |
-| 7 | Remember an unconfirmed stop across a crash | M | Opus 5.5 |
-| 8 | One controlling program per robot | M | Opus 5.5 |
-| 9 | A link that dies while connecting stays "Connected" | S | Opus 5.5 |
-| 10 | Finish the unicycle's supervised tests | M, owner | Opus 5.5 |
-| 11 | Accessibility: Narrator, text size, contrast | M, owner | Sonnet 5.5 |
-| 12 | Protect the public repository | S, owner | Sonnet 5.5 |
-| 13 | Correct the docs that contradict the code | S | Sonnet 5.5 |
-| 14 | Show the robots moving in the README | S, owner | Sonnet 5.5 |
-| 15 | Toolkit: clear errors, and run from any folder | S | Sonnet 5.5 |
-| 16 | Steadier and wider CI | M | Sonnet 5.5 |
+| 7 | **Done (0.5.2).** Remember an unconfirmed stop across a crash | M | Opus 5.5 |
+| 8 | **Done (0.5.2).** One controlling program per robot | M | Opus 5.5 |
+| 9 | **Done (0.5.2).** A link that dies while connecting stays "Connected" | S | Opus 5.5 |
+| 10 | **Deferred - needs hands-on test.** Finish the unicycle's supervised tests | M, owner | Opus 5.5 |
+| 11 | **Partly done (0.5.2).** Text size and contrast. **Deferred - needs hands-on test.** Narrator. Accessibility: Narrator, text size, contrast | M, owner | Sonnet 5.5 |
+| 12 | **Done (0.5.2).** Protect the public repository | S, owner | Sonnet 5.5 |
+| 13 | **Done (0.5.2).** Correct the docs that contradict the code | S | Sonnet 5.5 |
+| 14 | **Partly done (0.5.2).** README shortened. **Deferred - needs hands-on test.** Clips. Show the robots moving in the README | S, owner | Sonnet 5.5 |
+| 15 | **Done (0.5.2).** Toolkit: clear errors, and run from any folder | S | Sonnet 5.5 |
+| 16 | **Done (0.5.2).** Steadier and wider CI | M | Sonnet 5.5 |
 | | **Nice** | | |
-| 17 | App messages that are not quite true | S | Sonnet 5.5 |
-| 18 | Disarm after a long idle time | S | Opus 5.5 |
-| 19 | Logs: survive a full disk, remove old runs | S | Sonnet 5.5 |
-| 20 | Release extras | S | Sonnet 5.5 |
+| 17 | **Done (0.5.2).** App messages that are not quite true | S | Sonnet 5.5 |
+| 18 | **Done (0.5.2).** Disarm after a long idle time | S | Opus 5.5 |
+| 19 | **Done (0.5.2).** Logs: survive a full disk, remove old runs | S | Sonnet 5.5 |
+| 20 | **Done (0.5.2).** Release extras | S | Sonnet 5.5 |
 | 21 | Split the three largest files | M | Opus 5.5 |
 
 ## Must
@@ -78,6 +79,7 @@ extended by hand afterwards, with the download steps; from the next release on t
 closing with an unconfirmed stop, steering 3.00 on the floor, and a real gamepad. Before that: the battery reading drops from 4.2
 to 2.4-3.6 V per cell when the wheel runs fast, and one charger did not charge.
 *Why:* a weak LiPo pack is a fire risk and can reset the board in the middle of a run.
+**Deferred - needs hands-on test.**
 *Fix:* check pack, connector and charger, then [live test plan](../devices/bike/live-test-plan.md) steps 1 to 3 and the open parts of step 6.
 
 ## Should
@@ -113,25 +115,30 @@ If the PC crashes or loses power while driving, the robot keeps its last command
 warning, no stop.
 *Fix:* write a small marker while a stop is owed. If it is there at the next start, show "switch the robot off" and send stop on
 connecting.
+**Done in 0.5.2** ([decisions](decisions.md) 33).
 
 **8. One controlling program per robot** (*read*)
 Nothing stops a second copy of the app, or the app and `stm32bc` together, from opening the same robot. Each has its own limits and
 knows nothing of the other's commands.
 *Fix:* allow one copy of the app, and share one lock per robot with the toolkit.
+**Done in 0.5.2** ([decisions](decisions.md) 34).
 
 **9. A link that dies while connecting stays "Connected"** (*shown with a fake link*)
 If Bluetooth drops between opening the link and handing it over, nobody hears it. The app stays at "Connected" without data and does
 not reconnect. Arming stays blocked, so this is confusing, not dangerous.
 *Fix:* check the link once more after subscribing in `ConnectionManager`.
+**Done in 0.5.2**, tested with links that die before and while they are handed over.
 
 **10. Finish the unicycle's supervised tests** (*known*, roadmap 1)
 The four diagonals and a Bluetooth drop during a run have never been tried. Item 1 is done; check its red warning and the stop after the reconnect here.
+**Deferred - needs hands-on test.**
 
 **11. Accessibility: Narrator, text size, contrast** (*read*, partly *known*)
 Names, keyboard use and live messages are in place, but nobody has listened to it. The app ignores the Windows text size setting. In
 high contrast the battery bar keeps its own green.
 *Why:* "full keyboard use and screen reader names" is promised in the README.
 *Fix:* one listening session with the owner, then text size and the bar. Ask before changing any Windows setting.
+**Text size and bar done in 0.5.2** ([decisions](decisions.md) 36), checked with screenshots. **Narrator: deferred - needs hands-on test.**
 
 **12. Protect the public repository** (*shown*)
 `main` and the version tags have no protection, Dependabot alerts are off, nothing watches the pinned actions and packages, and an
@@ -147,36 +154,41 @@ owner clicks or approves the settings.
 - ~~`stm32bc --help` does not mention that `uni check`, `uni tune` and `uni drive` also transmit.~~ Done in 0.5.1.
 
 *Why:* this project tells people to trust its safety pages.
+**Done in 0.5.2.** The safety rules start with today's; the phases are history.
 
 **14. Show the robots moving in the README** (*read*)
 The README is good but long (229 lines), and a visitor sees only still pictures.
 *Fix:* a clip of 10 to 15 s of each robot (no faces, no addresses) near the top, followed by "try the demo, no robot needed". Move
 details into the docs.
+**README shortened to 180 lines in 0.5.2. Clips: deferred - needs hands-on test** (both robots must run).
 
 **15. Toolkit: clear errors, and run from any folder** (*shown*)
 If the robot is off, `monitor`, `drive` and `uni monitor` end in a Python traceback. Commands that need the whitelist work only from
 the project folder.
 *Fix:* one sentence ("Not found. Is it switched on?"), and find the protocol files relative to the package.
+**Done in 0.5.2.**
 
 **16. Steadier and wider CI** (*read*)
 The Python tests use real time (467 tests, 107 s): the same kind of race that stopped the release. Only Python 3.12 is tested,
 although 3.11 and later are promised.
 *Fix:* a fake clock where it matters, add 3.11 and the newest version, and report coverage for the safety core.
+**Done in 0.5.2** ([decisions](decisions.md) 38): 4 s instead of 140, Python 3.11, 3.12 and 3.14, 92 to 96 % of the safety controller's lines.
 
 ## Nice
 
 **17. App messages that are not quite true** (*read*): connection messages say "bike" for the unicycle too. ~~The crash window always
 says that a stop was sent, even when nothing was connected.~~ (done in 0.5.1) "Reconnecting" stays up after giving up. Disarmed arrow keys do nothing
-and do not say why.
+and do not say why. **Done in 0.5.2.**
 
-**18. Disarm after a long idle time** (*read*): an armed bike stays armed for ever. Five minutes without input should disarm it.
+**18. Disarm after a long idle time** (*read*): an armed bike stays armed for ever. Five minutes without input should disarm it. **Done in 0.5.2.**
 
 **19. Logs** (*read*): after one write error, for example a full disk, the log stays silent until the next start. Run recordings are
-never removed. Exporting to a forbidden folder is not handled.
+never removed. Exporting to a forbidden folder is not handled. **Done in 0.5.2**: run files are kept for 90 days.
 
 **20. Release extras** (*read*): `BalanceControl.exe` is also offered alone, without the licence notices, and "Open notices" then
 does nothing. The program is not signed, so Windows warns. The manifest still says 0.2.0. Offer only the zip, add GitHub's build
 attestation, and sign only if a free certificate for open source is granted.
+**Done in 0.5.2** ([decisions](decisions.md) 37), except signing: the exe stays available alone, with the notices inside.
 
 **21. Split the three largest files** (*read*): `SafetyController` (about 2,000 lines in three parts), `LiveStatus` and `cli.py`. Only
 after items 1, 2, 7 and 8, and never mixed with a change in behaviour.

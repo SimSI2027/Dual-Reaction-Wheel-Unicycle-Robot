@@ -61,12 +61,11 @@ public sealed partial class TelemetryViewModel : ObservableObject
             return;
         }
 
-        Directory.CreateDirectory(AppPaths.ExportFolder);
         var dialog = new SaveFileDialog
         {
             Title = "Record telemetry",
             Filter = "CSV file (*.csv)|*.csv",
-            InitialDirectory = AppPaths.ExportFolder,
+            InitialDirectory = AppPaths.ExportFolderOrDefault(),
             FileName = string.Create(CultureInfo.InvariantCulture, $"telemetry-{DateTime.Now:yyyyMMdd-HHmmss}.csv"),
         };
         if (dialog.ShowDialog() == true)

@@ -15,11 +15,28 @@ public static class AppPaths
     public static string LogFolder { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BalanceControl", "logs");
 
+    /// <summary>There only while a robot has not confirmed its stop.</summary>
+    public static string StopMarkerFile { get; } = Path.Combine(Path.GetDirectoryName(LogFolder)!, "owed-stop.json");
+
     /// <summary>One CSV file for each run of a robot that is started by command.</summary>
     public static string RunFolder { get; } = Path.Combine(Path.GetDirectoryName(LogFolder)!, "runs");
 
     public static string ExportFolder { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Balance Control");
+
+    /// <summary>The export folder, made if needed; the documents folder when Windows does not allow that.</summary>
+    public static string ExportFolderOrDefault()
+    {
+        try
+        {
+            Directory.CreateDirectory(ExportFolder);
+            return ExportFolder;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        }
+    }
 
     public const string SettingsFileDisplay = @"%APPDATA%\BalanceControl\settings.json";
 
