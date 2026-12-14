@@ -2,7 +2,7 @@
 
 A read-only review of the whole project at 0.5.0, on 2026-12-13. No robot was used and no code was changed.
 The list is ranked: number 1 comes first. Finished items stay in the list, marked **done**.
-State at 0.6.0: everything that needs no robot is done. The firmware rework (6) is built and tested on the PC, privately, and not flashed.
+State at 0.6.0: everything that needs no robot is done. The firmware rework (6) is built and tested on the PC, privately; since 2026-12-14 it is on the robot, checked lying down only.
 
 - **Effort:** S = up to an hour, M = one session, L = several sessions.
 - **Model:** the cheapest one I would trust with it. Opus 5.5 for anything that decides whether a robot stops, Sonnet 5.5
@@ -21,7 +21,7 @@ State at 0.6.0: everything that needs no robot is done. The firmware rework (6) 
 | 4 | **Done (0.5.1).** Prove the release workflow | S | Sonnet 5.5 |
 | 5 | **Deferred - needs hands-on test.** Run the published version on the bike, battery first | M, owner | Opus 5.5 |
 | | **Should** | | |
-| 6 | **PC part done (2026-12-13), private, not flashed.** Unicycle firmware rework | L, owner | Opus 5.5, then one Fable 5.2 run |
+| 6 | **On the robot since 2026-12-14, private, checked lying down only; balancing untested.** Unicycle firmware rework | L, owner | Opus 5.5, then one Fable 5.2 run |
 | 7 | **Done (0.5.2).** Remember an unconfirmed stop across a crash | M | Opus 5.5 |
 | 8 | **Done (0.5.2).** One controlling program per robot | M | Opus 5.5 |
 | 9 | **Done (0.5.2).** A link that dies while connecting stays "Connected" | S | Opus 5.5 |

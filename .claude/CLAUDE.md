@@ -9,12 +9,6 @@ committed); before ending, update both and commit the first.**
 
 ## HARD SAFETY RULES: obey in every session (Phase 4)
 
-> **Exception for the unicycle, only for the session of 2026-12-14 (owner's work order, owner at the robot).** Its chip may be
-> written, and only by the private tool `.local/fw/flash/flash_unicycle.py`: only the robot's own backup or the reworked build,
-> each checked by its SHA-256 first; only this robot's chip (unique ID); only the flash pages those two images use; every byte read back.
-> Protection, option bytes and "go" commands do not exist in it. Battery switch off (status line below 6 V) at every write, USB
-> powers the chip. Each stage of the private flash plan needs the owner's "yes". Not for the bike. After the session: never flash.
-
 1. Never flash, erase, write or modify firmware/EEPROM/Flash. Never run stm32flash,
    STM32CubeProgrammer, FlyMcu, ST-Link or any flashing tool. Never attempt readout-unprotect
    (it erases the chip). The ROM bootloader may be used only through `stm32bc dump`
@@ -97,13 +91,13 @@ are about the bike; for the unicycle:
   **Calm settings** (owner's approval 2026-12-13): after each switch-on the app may, by itself and without arming, send key 8 and the three
   approved pages of gains (`UnicycleProfile.CalmGains`, RAM only): robot lying down, wheels still for 2 s, only over exact factory
   values, read back. Not taken = nothing more is sent, arming blocked. A value gets in there only after its own good run.
-  **Reworked firmware** (owner's work order 2026-12-13; private, not flashed): once the app has read a version on the fourth
+  **Reworked firmware** (owner's work order 2026-12-13; private; **on the robot since 2026-12-14**): once the app has read a version on the fourth
   settings page in the same connection, it may also send `79 76 C1 0A 0D` (calibrate the zero: once per click, supervised run,
   stick released) and `79 76 C2 0A 0D` (factory zeros: disarmed, lying still), both RAM only, and turn the four pages again after
   each run. Never to the stock program; key 9 and `79 76 C3` stay forbidden.
   Never run either against the real robot without the owner there, and only along
   `docs/devices/unicycle/first-start-plan.md`.
-- Never flash. Apart from that, transmit only with `stm32bc uni send <COM port or address> stop|neutral|page`
+- **Never flash** (the one exception, the session of 2026-12-14, is over; the private write tool is locked). Apart from that, transmit only with `stm32bc uni send <COM port or address> stop|neutral|page`
   (owner approval 2026-12-12): key 2 `79 62 02 0A 0D`, the released joystick
   `79 64 FF FF 0A 0D` and key 8 `79 62 08 0A 0D` (next page of gains in the status line, saves
   nothing), fixed in `toolkit/src/stm32bc/uni_transmit.py` and
@@ -132,8 +126,10 @@ are about the bike; for the unicycle:
   an outgoing Bluetooth port.
 - Listen with `stm32bc uni monitor <COM port or address>` (never writes), or
   `stm32bc uni-listen <port> --link usb|bt`.
-- The firmware on the robot differs from the vendor source. Its own program is in `.local/Vendor/firmware/`
-  (2026-12-13 UTC, chip 0x414, 256 KB, never publish); trust `docs/devices/unicycle/protocol.md`.
+- **The robot runs the private reworked firmware 1.0.0 since 2026-12-14**, checked lying down only. Balancing, its 3 s link-loss stop and
+  its frozen-sensor rule are untested on the real robot: treat it as if it had no time-out. First start only along stage 4 of the private
+  flash plan. Its stock program is in `.local/Vendor/firmware/` (chip 0x414, 256 KB, never publish; differs from the vendor source), and
+  writing it back is proven; that needs a new approval. Trust `docs/devices/unicycle/protocol.md`.
 - "Start balancing" (key 1 or the user button) only along that plan, never unattended.
 - Flywheels: if anything moves unexpectedly, the owner lets it fall and switches off; never
   ask to catch or hold it. Default: on its side, switched off. Ask before each power step.

@@ -15,14 +15,14 @@ What is left of the jitter cannot be tuned away: the drive motor sticks at low p
 removes that. It needs a firmware change.
 
 1. Back up the robot's own firmware (done, read twice) and its 17 saved settings (not readable yet), and prove that the backup can be
-   restored.
-2. Rebuild a working firmware from source, and check it against the robot's behaviour: **done on the PC**, in private. It has never run on the chip.
+   restored (**done 2026-12-14**).
+2. Rebuild a working firmware from source, and check it against the robot's behaviour: **done on the PC**, in private.
 3. The rework (start checks, a command timeout, its own wheel limits, a parser that cannot lock up): **built and tested on the PC**,
-   in private, not flashed. The app has supported it since 0.6.0 ([decisions](decisions.md) 39).
-4. On the robot: only with a written plan that the owner approves, and the restore of the backup proven first.
+   in private. The app has supported it since 0.6.0 ([decisions](decisions.md) 39).
+4. On the robot: **written on 2026-12-14**, checked lying down ([findings](../devices/unicycle/findings.md)). Open, and the next step with hands on it: balancing, the stop 3 s after a
+   lost link, the stop on a frozen sensor.
 
-**Nothing in this repository writes firmware today**, and its safety rules forbid it. This step needs its
-own written plan first.
+**Nothing in this repository writes firmware**, and its safety rules forbid it again since that session.
 
 ## 3. Bike: battery and charger
 
@@ -44,6 +44,7 @@ one charger did not charge. Check the pack, its connector, the wiring and the ch
 
 **App**
 
+- A reworked firmware that never saved anything is shown with "saved block unreadable": true, but it sounds like a fault. Say "nothing saved yet".
 - Nobody has listened to it with Narrator. Every control has a name and takes the keyboard.
 - The runaway and "Restart before the next try" cards alternate quickly while the bike is moved by hand.
 - The unicycle's gauge shows the sideways lean only; front to back is a number.

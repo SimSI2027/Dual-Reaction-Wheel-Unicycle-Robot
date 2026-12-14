@@ -6,13 +6,8 @@ These rules add to [the safety rules](../../guides/safety.md).
 
 ## Rules
 
-> **Exception for the unicycle, only for the session of 2026-12-14 (owner's work order, owner at the robot).** Its chip may be
-> written, and only by the private tool `.local/fw/flash/flash_unicycle.py`: only the robot's own backup or the reworked build,
-> each checked by its SHA-256 first; only this robot's chip (unique ID); only the flash pages those two images use; every byte read back.
-> Protection, option bytes and "go" commands do not exist in it. Battery switch off (status line below 6 V) at every write, USB
-> powers the chip. Each stage of the private flash plan needs the owner's "yes". Not for the bike. After the session: never flash.
-
-1. Never flash, erase or write firmware.
+1. Never flash, erase or write firmware. (One session on 2026-12-14 was the exception; it is over, see
+   [the safety rules](../../guides/safety.md#one-session-of-writing-the-unicycles-chip-2026-12-14-over).)
 2. Over Bluetooth send only with the Balance Control app, `stm32bc uni drive` (both below), `stm32bc uni send`
    `uni check` and `uni tune` (rule 9). `uni send` and `uni check`: key 2 (stop), the released
    joystick and key 8 (page: steps the gains in the status line, saves nothing). Never key 3 (changes the driving
@@ -30,8 +25,9 @@ These rules add to [the safety rules](../../guides/safety.md).
 5. Default: lying on its side, switched off. Ask before each power step; switch off afterwards.
 6. Open the USB port only through `ListenOnlyPort` (DTR/RTS off before open).
 7. Over BLE, apart from rule 2: connect, read and subscribe only. Never write `FFE2`.
-8. The firmware on the robot differs from the vendor source, but its own program (read 2026-12-12) has the
-   same parser, no command timeout, a start without checks, the rewritten zero and the 15° cut-off.
+8. Since 2026-12-14 the robot runs a private reworked firmware, checked **lying down only**. Balancing, its stop 3 s after a lost link and its
+   stop on a frozen sensor are untested on the robot, so every rule here still assumes that they do not exist. Its stock program differs
+   from the vendor source, but (read 2026-12-12) has the same parser, no command timeout, a start without checks, the rewritten zero and the 15° cut-off.
 9. Tuning (owner's standing approval 2026-12-13): `stm32bc uni tune <COM port or address> <gain> <value>` changes one
    balance gain in RAM, along [tuning-plan.md](tuning-plan.md). At most 20 % per step and within half to 1.5 times the
    factory value, both fixed in the code; outgoing COM port, or BLE if the frame fits in one packet; robot lying down,
@@ -67,7 +63,7 @@ The unicycle falls when it stops, and its start, forward, back and spins have ru
 Closing a connection that never started the robot sends nothing: a stop could drop a robot that was started at its
 own button. Space and Esc always send.
 
-**With a reworked firmware** (private, not flashed; [protocol.md](protocol.md#reworked-firmware-private-not-flashed)) the table
+**With a reworked firmware** (private, on the robot since 2026-12-14; [protocol.md](protocol.md#reworked-firmware-private)) the table
 above holds unchanged, and the app adds only this, after it read a version on the fourth settings page in the same connection:
 
 - its own zeros from that page are used for every angle in the table;

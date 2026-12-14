@@ -7,6 +7,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Documentation
+
+- The unicycle runs the private reworked firmware 1.0.0 since 2026-12-14, checked lying down only; the app recognised it there. Balancing, the stop
+  after a lost link and the stop on a frozen sensor are untested on the robot. The safety rules forbid flashing again.
+
 ## [0.6.0] - 2026-12-14
 
 A wheel display for the unicycle, steadier input, and support for a reworked unicycle firmware. Tested in the simulator and with fakes,

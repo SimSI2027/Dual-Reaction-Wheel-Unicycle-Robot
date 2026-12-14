@@ -6,14 +6,6 @@ The [second half](#history-the-rules-of-each-phase) is the record of how the rul
 > **The power switch is the only sure stop.** Neither robot's firmware has a command timeout: if the link drops, the robot
 > keeps doing the last thing it was told. Keep the switch within reach and use it first.
 
-## Exception for one session
-
-> **Exception for the unicycle, only for the session of 2026-12-14 (owner's work order, owner at the robot).** Its chip may be
-> written, and only by the private tool `.local/fw/flash/flash_unicycle.py`: only the robot's own backup or the reworked build,
-> each checked by its SHA-256 first; only this robot's chip (unique ID); only the flash pages those two images use; every byte read back.
-> Protection, option bytes and "go" commands do not exist in it. Battery switch off (status line below 6 V) at every write, USB
-> powers the chip. Each stage of the private flash plan needs the owner's "yes". Not for the bike. After the session: never flash.
-
 ## In force today: the bike
 
 1. **The chip is never modified.** No flashing, erasing or writing of firmware, EEPROM or flash, no flashing tool, no
@@ -85,6 +77,15 @@ approval. See the [roadmap](../development/roadmap.md).
 
 **For the record, newest first. Where a number or a list here differs from the part above, the part above counts**: the caps were
 raised twice, the frame list grew from 6 to 10, and the app was added.
+
+### One session of writing the unicycle's chip (2026-12-14, over)
+
+The owner, at the robot, lifted "never flash" for one session and said yes to each stage. Only a private tool could write, and only two
+images whose SHA-256 it checked first: the robot's own backup and a private reworked firmware. It accepted only this robot's chip, knew no
+command for protection, option bytes or "go", and read every byte back. The battery switch was off at every write; USB powered the chip.
+First the backup was written over itself, as proof of the way back, then the reworked firmware. Lying down, the owner also allowed the start key
+(it had to be refused) and stop frames with a missing byte. **Since the end of that session the rules are again: never flash, and only
+the normal list of frames.** Results: [unicycle findings](../devices/unicycle/findings.md).
 
 ### The app (approved by the owner, 2026-12-11)
 

@@ -239,9 +239,10 @@ Read in both programs unless marked.
 | Saved settings, **on the robot** | key 9 writes 17 settings to the EEPROM; nothing else does. Changes by parameter frame are lost at power-off |
 | Saved settings, source only | none; no program writes the flash |
 
-## Reworked firmware (private, not flashed)
+## Reworked firmware (private)
 
-A reworked firmware for this robot exists as a private project. It has not been flashed. The app supports it from 0.6.0, and
+A reworked firmware for this robot exists as a private project. Version 1.0.0 is on the robot since 2026-12-14 and was checked lying down
+only: the pages, the refused starts (20, 23) and the parser below are seen on the robot, everything about a run is not. The app supports it from 0.6.0, and
 treats the stock program exactly as before. What follows is the reworked firmware's own interface, designed in this project.
 
 **How the app tells them apart.** The fourth settings page. The app turns the four pages with key 8 after each switch-on anyway

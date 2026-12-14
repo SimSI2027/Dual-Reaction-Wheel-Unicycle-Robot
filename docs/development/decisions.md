@@ -442,7 +442,7 @@ two faults that real time had hidden: `send` and `drive` could leave as little a
 
 ## 39. A reworked firmware is recognised, never assumed (2026-12-13)
 
-A reworked firmware for the unicycle exists as a private project and has not been flashed. From 0.6.0 the app supports it.
+A reworked firmware for the unicycle exists as a private project (on the robot since 2026-12-14, checked lying down only). From 0.6.0 the app supports it.
 
 - **Recognised passively.** The fourth settings page carries a version where the stock program shows zeros. The app reads it
   while it turns the pages for the calm settings anyway. Nothing is sent to find out, and a page that fits neither form counts

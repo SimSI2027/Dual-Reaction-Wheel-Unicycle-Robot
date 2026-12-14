@@ -604,6 +604,27 @@ High for the count, but five starts are few. The owner approved 2 deg for 1.0 s 
 - **So the calm turn-rate I of 13 holds only until the first spin of a run.** It explains why its gain was so hard to confirm. It cannot be
   cured from the app while the robot balances.
 
+## 2026-12-14: stock program written back, then the reworked firmware 1.0.0 (lying down only)
+
+Battery switch off at every write (status line 3.6 V), USB power, all of it under the owner's one-session exception.
+
+- **The way back works** (high): the chip was erased and its own backup written; all 262,144 bytes equal. The stock program came up
+  with the same four pages (`700 3 33 5 25`, `40 8 3 1550 3`, `50 390 100 25 30`, `300 100 0 0 0`). The owner switched the battery on: nothing moved
+  (seen by the owner, not recorded).
+- **The reworked firmware runs on the chip** (high): all bytes equal; pages `700 3 33 5 13`, `32 9 3 1400 3`, `40 390 64 25 30`, `300 100 100 0 2`. Angles as
+  with the stock program. 200 control steps a second, the slowest 3.4 ms of 5, no watchdog reset.
+- **A start lying down is refused** (high): once on USB power (reason 23, battery) and once at 25 V (reason 20, not upright). No motor command, no wheel.
+- **A damaged stop frame no longer makes it deaf** (high): four kinds, each twice, on USB power and at 25 V: the next frame was understood 16 of 16 times.
+- **Restart with the motors powered** (high for one press of the reset button): telemetry back after 2.4 s, nothing moved. A cold switch-on of this firmware
+  with the battery alone was not tried.
+- **Recording**: USB telemetry without a break from before the battery was switched on until after it was off (126,179 frames; only the restart
+  is silent). All motor commands 0. Flywheel B showed single counts of ±1 while the owner handled the switch.
+- **App 0.6.0**: connected, named the firmware, its zeros, limits and last refusal, wrote no settings, and its stop was acknowledged.
+  Closing it while the robot lay there changed nothing.
+- The stop key could only be shown to be taken: with the motors off there was nothing to stop.
+- **Not tested, because they act only while it balances:** balancing itself, the stop 3 s after a lost link, the stop on a frozen sensor.
+- Entering the bootloader again needed the toolkit's first reset pattern before the robot's own one, as on 2026-12-12.
+
 ## 2026-12-12: why the flywheels run off (from source, not yet seen in telemetry)
 
 Control each 5 ms (`EXTI15_10_IRQHandler`, `R_balance_Control`, `Velocity_Control_A`,

@@ -1,21 +1,15 @@
 # Ledger
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-14, 0.6.0.
+Last update: 2026-12-14, after the flash session.
 
 ## 1. Current state
-
-> **Exception for the unicycle, only for the session of 2026-12-14 (owner's work order, owner at the robot).** Its chip may be
-> written, and only by the private tool `.local/fw/flash/flash_unicycle.py`: only the robot's own backup or the reworked build,
-> each checked by its SHA-256 first; only this robot's chip (unique ID); only the flash pages those two images use; every byte read back.
-> Protection, option bytes and "go" commands do not exist in it. Battery switch off (status line below 6 V) at every write, USB
-> powers the chip. Each stage of the private flash plan needs the owner's "yes". Not for the bike. After the session: never flash.
 
 **Version 0.6.0** (what is published: [releases](https://github.com/SimSI2027/STM32-Balance-Control/releases)): a wheel display for the
 unicycle, shaped input with reasons on the Drive page, a Firmware card, and support for a reworked unicycle firmware that is recognised in each
 connection and never assumed ([decisions](decisions.md) 39 to 41). To the stock firmware the app sends exactly what 0.5.2 sent. 0.5.2 held
-everything from the [improvement review](IMPROVEMENTS.md) that needs no robot. **0.5.1, 0.5.2 and 0.6.0 were tested in the simulator and with
-fakes only, not on a robot.**
+everything from the [improvement review](IMPROVEMENTS.md) that needs no robot. **0.5.1, 0.5.2 and 0.6.0 were driven in the simulator and with
+fakes only.** 0.6.0 was connected to the unicycle lying down: it named the reworked firmware, and its stop was acknowledged.
 
 **Layout:** `app/` (C#), `toolkit/` (Python), `protocol/`, `docs/` ([index](../README.md)). Everything local is in `.local/`: build output (the app is
 `.local/publish/BalanceControl.exe`), captures, reports, vendor files, tools, private notes.
@@ -33,11 +27,12 @@ name in every release: the README's download link depends on it.
 app's cue. Its settings were never changed. The app was last run on it as 0.3.0.
 
 **Unicycle.** Experimental. Balances for the full 30 s of a run and drives forward, back and spins, with gains that the app puts into
-its RAM after each switch-on. They are gone at every power-off; its firmware and its stored settings are untouched. Its program was read out a
-second time on 2026-12-13: two identical copies, no read protection.
+its RAM after each switch-on. They are gone at every power-off. All of that was with its stock program.
 
-**Private firmware rework for the unicycle: built and tested on the PC, not flashed.** Nothing of it is in this repository. Flashing stays
-forbidden until there is a written plan that the owner approves.
+**The unicycle runs the private reworked firmware 1.0.0 since 2026-12-14.** First its own backup was written back and verified (the way back is
+proven), then the rework. Lying down it passed: starts refused, damaged frames harmless, a restart on battery power without movement
+([findings](../devices/unicycle/findings.md)). **Untested on the real robot: balancing, the link-loss stop (3 s) and the frozen-sensor rule.**
+Nothing of it is in this repository. **The rules are again "never flash" and only the normal list of frames.**
 
 ## 2. Why the flywheels run away, and the fix for each
 
@@ -73,27 +68,31 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 
 ## 4. Known issues
 
-- Neither robot has a command timeout. **The power switch is the only sure stop.**
-- **The unicycle can become deaf**: after one key frame that lost a byte in its middle it ignored 50 of 50 stops (its own program, run on the PC).
-- The unicycle's own button starts it without any check.
+- The bike has no command timeout, and the one of the unicycle's reworked firmware is untested. **The power switch is the only sure stop.**
+- **With its stock program the unicycle can become deaf** (with the reworked one not: 16 of 16 on the robot): after one key frame that lost a byte in its middle it ignored 50 of 50 stops (its own program, run on the PC).
+- The unicycle's own button starts the stock program without any check. The reworked one should refuse unless upright; on the robot only key 1 was tried.
 - USB keeps a board powered with the switch off: RAM tuning survives until both are off, and the unicycle then reads 3.6 V.
 - The unicycle's angles creep for some seconds after switch-on. The app waits until they stand still; that wait has not been seen on
   the robot yet.
 - Never tried on the unicycle: the stop changes since 0.5.1, a link drop, the four diagonal directions, and everything new in 0.6.0.
-- The app's support for the reworked firmware has only met a fake of it.
+- The app met the reworked firmware only lying down. It calls a robot that never saved settings "saved block unreadable".
+- The reworked firmware was never switched on cold with the battery alone; a reset on battery power was fine.
 - The bike's battery reading collapses while its wheel runs fast. One charger did not charge.
 
 ## 5. Next, in this order
 
-1. **Bike: battery and charger check, then 0.6.0 on the bike** (item 5, Opus 5.5, with the owner). Its input is shaped now: check that
+1. **Unicycle, hands on: first start of the reworked firmware** (Opus 5.5, owner at the switch). Untested on the real robot: balancing, the link-loss stop and the
+   frozen-sensor rule. Along stage 4 of the private flash plan: held first, old control law first (that bench command is not on the list of frames and
+   needs its own approval), then 3 s, 10 s, 30 s. No ordinary driving before that.
+2. **Bike: battery and charger check, then 0.6.0 on the bike** (item 5, Opus 5.5, with the owner). Its input is shaped now: check that
    driving feels the same and that a release still stops at once.
-2. **Unicycle driving test with 0.6.0 and the stock firmware** (item 10). First Space while disarmed, then a link drop: check the red warning
+3. **Unicycle driving test with 0.6.0** (item 10), after step 1. First Space while disarmed, then a link drop: check the red warning
    and the stop afterwards. Compare the wheel display with the real wheels: directions, numbers, peaks.
-3. With the owner's written approval only: a spare board, proof that the backup can be put back, then the rework on the robot, stage by stage.
 
 The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadmap.md). Background: [development log](development-log.md), [tuning plan](../devices/unicycle/tuning-plan.md).
 
 ## 6. Start prompt for the next session
 
-> Read .claude/CLAUDE.md and docs/development/LEDGER.md. Start with step 1 of "Next": the bike's battery, then 0.6.0 on the bike.
+> Read .claude/CLAUDE.md and docs/development/LEDGER.md. Start with step 1 of "Next": the first held start of
+> the unicycle's reworked firmware. If `.local/private/LEDGER.md` exists, read it and the flash plan it names. Never flash.
 > Say what you need from me before anything is switched on.
