@@ -66,7 +66,34 @@ class Keys:
         return self.held
 
 
-def drive(robot, script=None, *, supervised=True, address="AA", **options):
+class VirtualClockLoop(asyncio.SelectorEventLoop):
+    """Time jumps to the next timer whenever nothing is ready, so the machine's speed cannot
+    change what happens first. Only for work that stays on the loop: no threads, no sockets."""
+
+    def __init__(self):
+        super().__init__()
+        self._virtual = 0.0
+        poll = self._selector.select
+
+        def select(timeout=None):
+            self._virtual += timeout or 0.0
+            return poll(0)
+
+        self._selector.select = select
+
+    def time(self):
+        return self._virtual
+
+
+async def on_the_loop(function, /, *args):
+    """Stands in for ``asyncio.to_thread``: the same call, on the virtual clock."""
+    await asyncio.sleep(0.005)
+    return function(*args)
+
+
+def drive(
+    robot, script=None, *, supervised=True, address="AA", loop_factory=None, **options
+):
     """Run the controller while ``script(keys)`` presses keys, then press Esc."""
     keys = Keys()
     if address == "AA":
@@ -83,7 +110,8 @@ def drive(robot, script=None, *, supervised=True, address="AA", **options):
             keys.held = {"esc"}
         return await asyncio.wait_for(task, 8.0)
 
-    return asyncio.run(scenario())
+    with asyncio.Runner(loop_factory=loop_factory) as runner:
+        return runner.run(scenario())
 
 
 def press(*steps):
@@ -544,7 +572,9 @@ def test_only_the_offered_run_limits():
 # ---- classic SPP ----
 
 
-def test_a_run_over_the_com_port():
+def test_a_run_over_the_com_port(monkeypatch):
+    # The COM port is served by threads: on real time a slow runner could refuse the start.
+    monkeypatch.setattr(asyncio, "to_thread", on_the_loop)
     port = FakeUniPort()
     port.angles = [1.7, -95.0]
     port.held_at = [3.2, 1.3]
@@ -554,7 +584,14 @@ def test_a_run_over_the_com_port():
         return SppPort(name, baud, serial_factory=lambda: port)
 
     script = press(*RUN, ({"right"}, 0.6), (set(), 1.0))
-    session = drive(port, script, address="COM6", port_factory=factory, ports=PORTS)
+    session = drive(
+        port,
+        script,
+        address="COM6",
+        port_factory=factory,
+        ports=PORTS,
+        loop_factory=VirtualClockLoop,
+    )
     assert port.writes[0] == START and SUPERVISED["spin_right"].data in port.writes
     assert port.writes[-2:] == [STOP, NEUTRAL] and session["stop_confirmed"]
     assert set(port.writes) <= {f.data for f in (*APPROVED.values(), *SUPERVISED.values())}

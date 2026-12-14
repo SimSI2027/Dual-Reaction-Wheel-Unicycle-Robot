@@ -14,6 +14,10 @@ the simulator and with fakes only, not on a robot.**
 Everything local is in `.local/`: build output (the app is `.local/publish/BalanceControl.exe`), captures, reports, vendor files, tools,
 private notes. The toolkit's default folders for captures, reports and dumps moved there too.
 
+**Tests and release page** (2026-12-13): the flaky `test_a_run_over_the_com_port` now runs on a virtual clock and is deterministic
+(20 of 20 runs, also with a slowed port). Other toolkit tests still use real time: if one fails only on GitHub, give it the same
+`VirtualClockLoop` (`toolkit/tests/test_uni_drive.py`). The v0.5.1 release notes link the moved safety rules again.
+
 **Releasing:** set the version in `app/Directory.Build.props`, `toolkit/pyproject.toml` and `toolkit/src/stm32bc/__init__.py`, add its changelog section, push
 `main`, run the Release workflow by hand (dry run, publishes nothing), then push the tag `v<version>`. `BalanceControl.exe` keeps that
 name in every release: the README's download link depends on it.
