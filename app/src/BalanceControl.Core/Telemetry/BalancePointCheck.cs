@@ -104,13 +104,13 @@ public sealed class BalancePointCheck
         }
 
         var samples = _telemetry.History(Window).Where(s => s.Pitch is not null).ToList();
-        if (samples.Count == 0 || rules.Lean(samples[^1].Roll, samples[^1].Pitch) > rules.CutoffLean)
+        if (samples.Count == 0 || rules.Lean(samples[^1].Roll, samples[^1].Pitch, InUse()) > rules.CutoffLean)
         {
             return "Hold it upright first.";
         }
 
         if (samples.Count < MinSamples || samples[^1].Time - samples[0].Time < MinSpan.TotalSeconds
-            || samples.Any(s => rules.Lean(s.Roll, s.Pitch) > rules.CutoffLean))
+            || samples.Any(s => rules.Lean(s.Roll, s.Pitch, InUse()) > rules.CutoffLean))
         {
             return "Hold it upright for 10 seconds, then record.";
         }
@@ -176,8 +176,10 @@ public sealed class BalancePointCheck
             return new(BalancePointVerdict.NotMeasured, points, null, null, 0, $"Not measured yet (0 of {Needed}).");
         }
 
-        var offRoll = points.Average(p => p.Roll) - rules.ZeroRoll;
-        var offPitch = points.Average(p => p.Pitch) - rules.ZeroPitch;
+        // Against the zeros in use: a reworked firmware reports its own, which may have been calibrated.
+        var zeros = InUse() ?? new BalanceZeros(rules.ZeroRoll, rules.ZeroPitch);
+        var offRoll = points.Average(p => p.Roll) - zeros.Roll;
+        var offPitch = points.Average(p => p.Pitch) - zeros.Pitch;
         var spread = Math.Max(Wobble(points.Select(p => p.Roll)), Wobble(points.Select(p => p.Pitch)));
         var off = Math.Max(Math.Abs(offRoll), Math.Abs(offPitch));
         var offText = string.Create(CultureInfo.CurrentCulture, $"{off:0.0}° from the stored zeros");
@@ -192,6 +194,9 @@ public sealed class BalancePointCheck
                         : (BalancePointVerdict.Good, $"Good: {offText}.");
         return new(verdict, points, offRoll, offPitch, spread, summary);
     }
+
+    /// <summary>The zeros a reworked firmware reported for itself; null: the profile's.</summary>
+    private BalanceZeros? InUse() => _telemetry.Firmware is { IsReworked: true } f ? new BalanceZeros(f.ZeroRoll, f.ZeroPitch) : null;
 
     /// <summary>How far the average of the second half is from that of the first.</summary>
     private static double Drift(List<TelemetrySample> samples, Func<TelemetrySample, double> angle)

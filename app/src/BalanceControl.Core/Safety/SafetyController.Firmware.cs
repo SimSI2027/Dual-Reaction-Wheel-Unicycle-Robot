@@ -1,0 +1,396 @@
+using System.Globalization;
+using BalanceControl.Core.Devices;
+using BalanceControl.Core.Journal;
+using BalanceControl.Core.Link;
+using BalanceControl.Core.Protocol;
+using BalanceControl.Core.Telemetry;
+
+namespace BalanceControl.Core.Safety;
+
+/// <summary>
+/// What a reworked firmware adds (docs/devices/unicycle/protocol.md, "Reworked firmware"). The robot's
+/// fourth settings page says which firmware runs, and the app reads it while it turns the pages anyway:
+/// nothing is sent to find out, and the program the robot came with is treated exactly as before.
+/// <list type="bullet">
+/// <item>the firmware's own zeros are used for every angle check, and its reason for the last refused start or
+/// stop is shown; after each run the pages are turned once more, lying still, to read both;</item>
+/// <item>a start that the firmware refuses (no flywheel moves after key 1) ends the run at once;</item>
+/// <item>two new frames, to a reworked firmware only: "calibrate the balance zero", once, in a supervised run
+/// while it balances with the stick released, and "factory zeros", while it lies still with the motors off.
+/// Both change RAM only. Saving (key 9) stays forbidden;</item>
+/// <item>every stop of the app stays as it is. The firmware's dead-man is said in the messages, not relied on.</item>
+/// </list>
+/// </summary>
+public sealed partial class SafetyController
+{
+    /// <summary>A start the firmware took shows on a flywheel within this time.</summary>
+    internal static readonly TimeSpan RefusalAfter = TimeSpan.FromSeconds(1.2);
+
+    /// <summary>Status lines without a turning flywheel that it takes to call a start refused.</summary>
+    private const int RefusalLines = 4;
+
+    /// <summary>The firmware calibrates only below this flywheel speed.</summary>
+    private const int CalibrationCalmWheel = 40;
+
+    /// <summary>Time a calibration needs to be read as finished, on top of the firmware's own averaging.</summary>
+    private static readonly TimeSpan CalibrationMargin = TimeSpan.FromSeconds(0.6);
+
+    private FirmwareInfo? _firmware;
+    private RoundPurpose _round;
+    private bool _startByFrame; // this run began with a start frame of ours
+    private long _startLine;
+    private bool _wheelMoved;
+    private string? _calibrateRequested;
+    private long? _calibratingSince;
+    private bool _calibrationRan;
+    private BalanceZeros? _zerosBeforeRun;
+    private bool _factoryZeroRequested;
+    private string? _firmwareNote;
+
+    /// <summary>Why the pages are being turned.</summary>
+    private enum RoundPurpose
+    {
+        /// <summary>After switching on: the calm settings.</summary>
+        Settings,
+
+        /// <summary>After a run on a reworked firmware: why it ended, and the zeros.</summary>
+        AfterRun,
+
+        /// <summary>After "factory zeros": read them back.</summary>
+        AfterZero,
+    }
+
+    /// <summary>
+    /// Asks a reworked firmware to take its average lean of the next five seconds as the balance zero. Only in
+    /// a supervised run, with the stick released and enough run time left. Refused with the reason otherwise.
+    /// </summary>
+    public ArmResult RequestCalibration(string source)
+    {
+        var result = new ArmResult(true, "Calibrating. Keep clear and touch nothing for 5 seconds.");
+        var snapshot = _telemetry.Snapshot();
+        Run(now =>
+        {
+            if (CalibrateGateLocked(now, snapshot) is { } why)
+            {
+                result = new ArmResult(false, why);
+                _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Calibration refused", why);
+                return;
+            }
+
+            _calibrateRequested = source;
+            _activeAt = now;
+        });
+        return result;
+    }
+
+    /// <summary>Asks a reworked firmware for the factory balance zeros again. Only disarmed, lying still.</summary>
+    public ArmResult RequestFactoryZero(string source)
+    {
+        var result = new ArmResult(true, "Asking for the factory zeros. Leave it lying for about 5 seconds.");
+        var snapshot = _telemetry.Snapshot();
+        Run(_ =>
+        {
+            if (FactoryZeroGateLocked(snapshot) is { } why)
+            {
+                result = new ArmResult(false, why);
+                return;
+            }
+
+            _factoryZeroRequested = true;
+            _journal.Add(EventCategory.State, EventSeverity.Info, "Factory zeros requested", source);
+        });
+        return result;
+    }
+
+    /// <summary>Why "calibrate" would be refused right now; null when it would be sent.</summary>
+    public string? WhyNoCalibration()
+    {
+        var snapshot = _telemetry.Snapshot();
+        lock (_gate)
+        {
+            return CalibrateGateLocked(_time.GetTimestamp(), snapshot);
+        }
+    }
+
+    /// <summary>Why "factory zeros" would be refused right now; null when it would be sent.</summary>
+    public string? WhyNoFactoryZero()
+    {
+        var snapshot = _telemetry.Snapshot();
+        lock (_gate)
+        {
+            return FactoryZeroGateLocked(snapshot);
+        }
+    }
+
+    // ---- what the firmware reports ----------------------------------------------------------------
+
+    /// <summary>Called for every page the settings step looks at.</summary>
+    private void NoteFirmwareLocked(IBikeLink link, TuningSnapshot shown)
+    {
+        if (link.Profile.ReadFirmware(shown) is not { } info)
+        {
+            return;
+        }
+
+        var before = _firmware;
+        _firmware = info;
+        _telemetry.Firmware = info;
+        if (before is null)
+        {
+            _journal.Add(EventCategory.State, info.IsReworked ? EventSeverity.Warning : EventSeverity.Info, $"Firmware: {info.Name}",
+                info.IsReworked
+                    ? string.Create(CultureInfo.InvariantCulture, $"zeros {info.ZeroRoll:0.00} and {info.ZeroPitch:0.00}; reason {info.Reason}; flags {info.Flags}{(info.FlagTexts.Count > 0 ? $" ({string.Join(", ", info.FlagTexts)})" : string.Empty)}")
+                    : "the program the robot came with: no version on its fourth page");
+            if (info is { IsReworked: true, DeadMan: null })
+            {
+                _journal.Add(EventCategory.Safety, EventSeverity.Warning, "This firmware is newer than the app knows",
+                    $"version {info.VersionText}: its extra commands are not used");
+            }
+        }
+
+        if (!info.IsReworked)
+        {
+            return;
+        }
+
+        if (info.Reason != 0 && (before is null || before.Reason != info.Reason || _round == RoundPurpose.AfterRun))
+        {
+            _journal.Add(EventCategory.Safety, EventSeverity.Warning, info.ReasonIsRefusal ? "The firmware refused the start" : "The firmware stopped by itself",
+                string.Create(CultureInfo.InvariantCulture, $"{info.ReasonText} (code {info.Reason})"));
+        }
+
+        if (_round == RoundPurpose.AfterRun)
+        {
+            _firmwareNote = info.Reason == 0 ? null
+                : info.ReasonIsRefusal ? $"The robot says: {info.ReasonText}."
+                : $"The robot stopped by itself: {info.ReasonText}.";
+            if (_firmwareNote is not null)
+            {
+                RaiseAlertLocked(AlertLevel.Warning, info.ReasonIsRefusal ? "The robot refused the start" : "The robot stopped by itself",
+                    $"{_firmwareNote} Check it before the next start.");
+            }
+        }
+
+        var zerosBefore = _round == RoundPurpose.AfterRun ? _zerosBeforeRun : before is null ? null : new BalanceZeros(before.ZeroRoll, before.ZeroPitch);
+        var moved = zerosBefore is { } z && (!z.Roll.Equals(info.ZeroRoll) || !z.Pitch.Equals(info.ZeroPitch));
+        if (moved)
+        {
+            _journal.Add(EventCategory.State, EventSeverity.Warning, "Balance zero changed",
+                string.Create(CultureInfo.InvariantCulture, $"{zerosBefore!.Roll:0.00} and {zerosBefore.Pitch:0.00} -> {info.ZeroRoll:0.00} and {info.ZeroPitch:0.00}; RAM only, gone at switch-off"));
+        }
+
+        if (_round == RoundPurpose.AfterRun && _calibrationRan)
+        {
+            _calibrationRan = false;
+            RaiseAlertLocked(moved ? AlertLevel.Info : AlertLevel.Warning, moved ? "Balance zero calibrated" : "Calibration not taken",
+                moved
+                    ? string.Create(CultureInfo.CurrentCulture, $"The robot now balances to {info.ZerosText}. This lasts until it is switched off.")
+                    : "The zero did not change: the robot was not calm enough, or the result was more than 2° from the factory zeros.");
+        }
+    }
+
+    /// <summary>After a run on a reworked firmware the pages are turned once more: why it ended, and its zeros.</summary>
+    private void ReadAfterRunLocked()
+    {
+        if (_firmware is not { IsReworked: true } || _link is null || _gainsState is GainsState.Failed or GainsState.None)
+        {
+            return;
+        }
+
+        RestartRoundLocked(RoundPurpose.AfterRun);
+    }
+
+    private void RestartRoundLocked(RoundPurpose purpose)
+    {
+        _round = purpose;
+        _gainsState = GainsState.Waiting;
+        _gainsRestSince = null;
+        _gainsAwait = null;
+        _gainsSeenLine = null;
+        _gainsTurns = 0;
+        _gainsWritten = 0;
+        _gainsKept.Clear();
+    }
+
+    private void ResetFirmwareLocked()
+    {
+        _firmware = null;
+        _telemetry.Firmware = null;
+        _round = RoundPurpose.Settings;
+        _startByFrame = false;
+        _calibrateRequested = null;
+        _calibratingSince = null;
+        _calibrationRan = false;
+        _zerosBeforeRun = null;
+        _factoryZeroRequested = false;
+        _firmwareNote = null;
+    }
+
+    // ---- a refused start ----------------------------------------------------------------------------
+
+    private void WatchStartTakenLocked(BalanceRules rules, long now, TelemetrySnapshot snapshot)
+    {
+        if (!_startByFrame || _firmware is not { StartChecks: true })
+        {
+            return;
+        }
+
+        _wheelMoved |= snapshot.WheelPeak > rules.StillWheel || Math.Abs(snapshot.Gyro ?? 0) > rules.StillWheel;
+        if (_wheelMoved)
+        {
+            _startByFrame = false; // it runs
+            return;
+        }
+
+        if (_time.GetElapsedTime(_runStartedAt, now) < RefusalAfter || snapshot.FastCount - _startLine < RefusalLines)
+        {
+            return;
+        }
+
+        _startByFrame = false;
+        var ran = _time.GetElapsedTime(_runStartedAt, now);
+        _runFault = "The robot refused the start.";
+        DisarmLocked("start refused");
+        _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Run ended: the robot refused the start",
+            string.Create(CultureInfo.InvariantCulture, $"no flywheel moved in {ran.TotalSeconds:0.0} s; stop, then disarm"));
+        RaiseAlertLocked(AlertLevel.Warning, "The robot refused the start",
+            "Its firmware checks a start: upright within 3° of its zeros, still, all wheels still, battery above 23 V. Its motors are off. Lay it down still and the app reads the reason.");
+    }
+
+    // ---- the two zero commands -----------------------------------------------------------------------
+
+    /// <summary>Why "calibrate" may not be sent now, or null.</summary>
+    private string? CalibrateGateLocked(long now, TelemetrySnapshot snapshot)
+    {
+        if (_firmware is not { CanCalibrate: true })
+        {
+            return _firmware is { IsReworked: true }
+                ? "This firmware version is newer than the app knows."
+                : "Only a reworked firmware can calibrate its zero; this robot runs its stock firmware.";
+        }
+
+        if (_link?.Profile.Balance is not { } rules || !_armed || !_running || !_supervised)
+        {
+            return "Only while it balances in a supervised run.";
+        }
+
+        if (_calibratingSince is not null || _calibrateRequested is not null)
+        {
+            return "A calibration is running.";
+        }
+
+        if (_time.GetElapsedTime(_runStartedAt, now) < rules.SettleBeforeMove)
+        {
+            return "Wait until it has balanced for a moment.";
+        }
+
+        if (!_intent.IsNeutral || _inputLocked)
+        {
+            return "Release all direction keys first.";
+        }
+
+        if (!snapshot.IsLive || snapshot.WheelPeak is not { } peak || peak >= CalibrationCalmWheel)
+        {
+            return $"The flywheels must be calm first (below {CalibrationCalmWheel}).";
+        }
+
+        var needed = FirmwareCalibrationTimeLocked() + CalibrationMargin + _link.Profile.Rules.MinFrameGap;
+        return RunRemainingLocked() < needed
+            ? string.Create(CultureInfo.CurrentCulture, $"Too little run time left: calibrating takes {needed.TotalSeconds:0} seconds. Choose a longer run.")
+            : null;
+    }
+
+    private string? FactoryZeroGateLocked(TelemetrySnapshot snapshot) =>
+        _firmware is not { CanCalibrate: true } ? "Only a reworked firmware has this command."
+        : _factoryZeroRequested ? "Already asked for."
+        : _gainsState is not (GainsState.Done or GainsState.Custom) ? "Wait until the settings were read."
+        : !GainsMaySendLocked(snapshot) ? "Disarm and lay it down with its wheels still first."
+        : null;
+
+    private static TimeSpan FirmwareCalibrationTimeLocked() => Devices.Unicycle.UnicycleFirmware.CalibrationTime;
+
+    /// <summary>In a run, with the stick released: the calibrate frame goes out once, in place of one "released".</summary>
+    private (IBikeLink Link, DriveFrame Frame, string Reason)? EvaluateCalibrationLocked(IBikeLink link, long now, TelemetrySnapshot snapshot, DriveCommand desired)
+    {
+        if (_calibratingSince is { } since)
+        {
+            if (!desired.IsNeutral)
+            {
+                _calibratingSince = null;
+                _journal.Add(EventCategory.State, EventSeverity.Warning, "Calibration cancelled", "a direction was pressed");
+            }
+            else if (_time.GetElapsedTime(since, now) >= FirmwareCalibrationTimeLocked() + CalibrationMargin)
+            {
+                _calibratingSince = null;
+                _calibrationRan = true;
+                _journal.Add(EventCategory.State, EventSeverity.Info, "Calibration time is over", "the result is read after the run, lying still");
+            }
+        }
+
+        if (_calibrateRequested is not { } source)
+        {
+            return null;
+        }
+
+        if (!desired.IsNeutral || CalibrateGateWhileWaitingLocked(now, snapshot) is not null)
+        {
+            _calibrateRequested = null;
+            _journal.Add(EventCategory.State, EventSeverity.Warning, "Calibration dropped", "it was no longer allowed when its turn came");
+            return null;
+        }
+
+        var send = PrepareLocked(link, DriveCommand.Calibrate, $"calibrate ({source})", now, snapshot);
+        if (send is not null)
+        {
+            _calibrateRequested = null;
+            _calibratingSince = now;
+            _journal.Add(EventCategory.State, EventSeverity.Warning, "Calibration started",
+                string.Create(CultureInfo.InvariantCulture, $"zeros now {_firmware!.ZeroRoll:0.00} and {_firmware.ZeroPitch:0.00}; RAM only"));
+        }
+
+        return send;
+    }
+
+    /// <summary>The same gate again when the frame's turn comes, without the "already asked" answer.</summary>
+    private string? CalibrateGateWhileWaitingLocked(long now, TelemetrySnapshot snapshot)
+    {
+        var asked = _calibrateRequested;
+        _calibrateRequested = null;
+        var why = CalibrateGateLocked(now, snapshot);
+        _calibrateRequested = asked;
+        return why;
+    }
+
+    private (IBikeLink Link, DriveFrame Frame, string Reason)? EvaluateFactoryZeroLocked(IBikeLink link, long now, TelemetrySnapshot snapshot)
+    {
+        if (!_factoryZeroRequested)
+        {
+            return null;
+        }
+
+        _factoryZeroRequested = false;
+        if (FactoryZeroGateLocked(snapshot) is { } why)
+        {
+            _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Factory zeros not sent", why);
+            return null;
+        }
+
+        var send = PrepareLocked(link, DriveCommand.FactoryZero, "factory zeros", now, snapshot);
+        if (send is null)
+        {
+            _factoryZeroRequested = true; // the line is busy: the next tick
+            return null;
+        }
+
+        RestartRoundLocked(RoundPurpose.AfterZero);
+        return send;
+    }
+
+    /// <summary>What the operator reads about a calibration under way; null when none.</summary>
+    private string? CalibrationNoteLocked(long now) =>
+        _calibratingSince is { } since
+            ? string.Create(CultureInfo.CurrentCulture, $"Calibrating the balance zero: touch nothing for {Math.Max(0, (FirmwareCalibrationTimeLocked() - _time.GetElapsedTime(since, now)).TotalSeconds):0} s more.")
+            : _calibrateRequested is not null ? "Calibration is about to start."
+            : _calibrationRan ? "Calibration is over. The result is read after the run, once it lies still."
+            : null;
+}

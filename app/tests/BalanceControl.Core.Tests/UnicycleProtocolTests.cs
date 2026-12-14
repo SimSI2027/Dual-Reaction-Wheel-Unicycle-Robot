@@ -22,7 +22,7 @@ public sealed class UnicycleProtocolTests
     {
         var frames = TestVectors.Unicycle.GetProperty("frames");
         var expected = frames.GetProperty("always").EnumerateArray().Concat(frames.GetProperty("supervised").EnumerateArray())
-            .Concat(frames.GetProperty("setup").EnumerateArray())
+            .Concat(frames.GetProperty("setup").EnumerateArray()).Concat(frames.GetProperty("firmware").EnumerateArray())
             .ToDictionary(v => v.GetProperty("name").GetString()!, v => Convert.ToHexString(TestVectors.Bytes(v)));
         Assert.Equal(expected, UnicycleFrameCodec.Frames.ToDictionary(f => f.Name, f => Convert.ToHexString([.. f.Bytes])));
     }
@@ -72,7 +72,7 @@ public sealed class UnicycleProtocolTests
     [Fact]
     public void Every_key_and_every_angle_but_ours_is_forbidden()
     {
-        var allowed = UnicycleFrameCodec.Frames.Where(f => f.Command.Kind != CommandKind.Gains).Select(f => Convert.ToHexString([.. f.Bytes])).ToHashSet();
+        var allowed = UnicycleFrameCodec.Frames.Where(f => f.Command.Kind != CommandKind.Gains && !f.Command.NeedsReworkedFirmware).Select(f => Convert.ToHexString([.. f.Bytes])).ToHashSet();
         var passed = 0;
         for (var a = 0; a < 256; a++)
         {

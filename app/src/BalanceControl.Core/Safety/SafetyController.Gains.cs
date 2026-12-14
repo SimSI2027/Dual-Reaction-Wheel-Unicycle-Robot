@@ -45,6 +45,7 @@ public sealed partial class SafetyController
         _gainsTurns = 0;
         _gainsWritten = 0;
         _gainsKept.Clear();
+        ResetFirmwareLocked();
     }
 
     /// <summary>Checked again when the frame is built.</summary>
@@ -88,6 +89,8 @@ public sealed partial class SafetyController
         {
             _gainsKept.Add(shown.ToString());
         }
+
+        NoteFirmwareLocked(link, shown); // each page passes here once per round
 
         _gainsState = GainsState.Working;
         _gainsAwait = (shown, page?.Good, now);
@@ -140,6 +143,14 @@ public sealed partial class SafetyController
     {
         _gainsState = _gainsKept.Count > 0 ? GainsState.Custom : GainsState.Done;
         _baseline = shown; // from here on every change blocks driving again
+        if (_round != RoundPurpose.Settings)
+        {
+            _journal.Add(EventCategory.State, EventSeverity.Info, _round == RoundPurpose.AfterRun ? "Firmware state read after the run" : "Zeros read back",
+                _firmware is { } f ? string.Create(CultureInfo.InvariantCulture, $"zeros {f.ZeroRoll:0.00} and {f.ZeroPitch:0.00}; reason {f.Reason}; flags {f.Flags}") : "no fourth page seen");
+            _round = RoundPurpose.Settings;
+            return;
+        }
+
         _journal.Add(EventCategory.State, _gainsKept.Count > 0 ? EventSeverity.Warning : EventSeverity.Info,
             _gainsKept.Count > 0 ? "Balance settings: test values kept" : "Balance settings are set",
             string.Create(CultureInfo.InvariantCulture, $"{_gainsWritten} of {SettingsPages - 1} pages written, RAM only{(_gainsKept.Count > 0 ? $"; kept {string.Join(" | ", _gainsKept)}" : string.Empty)}"));
@@ -161,8 +172,12 @@ public sealed partial class SafetyController
 
     private string? GainsNoteLocked() => _gainsState switch
     {
+        GainsState.Waiting when _round == RoundPurpose.AfterRun => "Lay the robot down with its wheels still. The app then reads why the run ended, and the zeros.",
+        GainsState.Working when _round != RoundPurpose.Settings => "Reading the robot's state. Leave it lying for about 5 seconds.",
         GainsState.Waiting => "Lay the robot down with its wheels still. The app then puts in the calm settings by itself.",
         GainsState.Working => "Putting in the calm settings. Leave it lying for about 5 seconds.",
+        GainsState.Done when _firmware is { IsReworked: true } && _gainsWritten == 0 =>
+            $"Calm settings are in: {string.Join(", ", _link?.Profile.GoodGains.Select(g => g.Summary) ?? [])}. This firmware starts with them.",
         GainsState.Done => $"Calm settings are in: {string.Join(", ", _link?.Profile.GoodGains.Select(g => g.Summary) ?? [])}. They last until it is switched off.",
         GainsState.Custom => $"Test values found and kept: {string.Join(" | ", _gainsKept)}.",
         GainsState.Failed => _lockout,

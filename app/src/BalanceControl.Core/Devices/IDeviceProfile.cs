@@ -164,9 +164,12 @@ public sealed record BalanceRules
     /// <summary>A gap in the link this long is taken as switched off and on.</summary>
     public TimeSpan PowerOffGap { get; init; } = TimeSpan.FromSeconds(5);
 
-    /// <summary>Degrees from the zeros in the worse direction; null until both angles are known.</summary>
-    public double? Lean(double? roll, double? pitch) => roll is { } r && pitch is { } p
-        ? Math.Max(Math.Abs(AngleChange(r, ZeroRoll)), Math.Abs(AngleChange(p, ZeroPitch)))
+    /// <summary>
+    /// Degrees from the zeros in the worse direction; null until both angles are known. <paramref name="zeros"/>
+    /// are the zeros the firmware reported for itself, when it did.
+    /// </summary>
+    public double? Lean(double? roll, double? pitch, BalanceZeros? zeros = null) => roll is { } r && pitch is { } p
+        ? Math.Max(Math.Abs(AngleChange(r, zeros?.Roll ?? ZeroRoll)), Math.Abs(AngleChange(p, zeros?.Pitch ?? ZeroPitch)))
         : null;
 
     /// <summary>Signed difference in degrees; an angle wraps at 180.</summary>
@@ -176,6 +179,9 @@ public sealed record BalanceRules
         return (d < 0 ? d + 360.0 : d) - 180.0;
     }
 }
+
+/// <summary>The two balance zeros in degrees, as the connected robot reported them.</summary>
+public sealed record BalanceZeros(double Roll, double Pitch);
 
 /// <summary>One page of balance settings: as it is after switching on, and as the owner approved it.</summary>
 public sealed record ApprovedGains(TuningSnapshot Factory, TuningSnapshot Good, DriveCommand Command, string Summary);
@@ -301,7 +307,13 @@ public interface IDeviceProfile
     /// <summary>A new decoder for one connection.</summary>
     ITelemetryDecoder CreateDecoder() => new SinglePacketDecoder(this);
 
-    Posture Classify(double? attitude, double? second) => Rules.Bands.Classify(attitude);
+    Posture Classify(double? attitude, double? second, BalanceZeros? zeros = null) => Rules.Bands.Classify(attitude);
+
+    /// <summary>
+    /// What the firmware says about itself on this page of settings, or null when the page does not say. Read
+    /// only; nothing is sent to find out.
+    /// </summary>
+    FirmwareInfo? ReadFirmware(TuningSnapshot page) => null;
 
     /// <summary>False when the reported settings changed in a way nothing harmless explains.</summary>
     bool SameTuning(TuningSnapshot before, TuningSnapshot now) => before == now;

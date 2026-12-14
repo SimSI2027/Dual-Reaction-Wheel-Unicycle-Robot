@@ -82,6 +82,24 @@ internal sealed class UniRig : IDisposable
 
     public int[][] Pages { get; } = [[700, 3, 33, 5, 25], [40, 8, 3, 1550, 3], [50, 390, 100, 25, 30], [300, 100, 0, 0, 0]];
 
+    /// <summary>A reworked firmware 1.0.0: its version on page 4 and the calm settings from the start.</summary>
+    public void Reworked(int version = 100, int reason = 0, int flags = 0)
+    {
+        (Pages[0], Pages[1], Pages[2], Pages[3]) = ([700, 3, 33, 5, 13], [32, 9, 3, 1400, 3], [40, 390, 64, 25, 30], [300, 100, version, reason, flags]);
+        IsReworked = true;
+    }
+
+    public bool IsReworked { get; private set; }
+
+    /// <summary>A reworked firmware refuses the start: no wheel moves, and this is the reason it then reports.</summary>
+    public int? RefuseStart { get; set; }
+
+    /// <summary>The zeros a calibration ends with; null: not taken.</summary>
+    public (int Roll, int Pitch)? CalibratesTo { get; set; }
+
+    /// <summary>The frames only a reworked firmware understands, apart from <see cref="Frames"/>.</summary>
+    public List<(DateTimeOffset Time, string Name)> Firmware { get; } = [];
+
     public int Page { get; set; }
 
     /// <summary>Settings frames and page keys arrive but change nothing.</summary>
@@ -156,7 +174,21 @@ internal sealed class UniRig : IDisposable
         {
             Assert.Null(UnicycleFrameCodec.ForbiddenReason(frame.Bytes.Span));
             var name = UnicycleFrameCodec.Find(frame.Command).Name;
-            (frame.Command.IsSetup ? Setup : Frames).Add((Time.GetUtcNow(), name));
+            (frame.Command.IsSetup ? Setup : frame.Command.NeedsReworkedFirmware ? Firmware : Frames).Add((Time.GetUtcNow(), name));
+            if (frame.Command.NeedsReworkedFirmware)
+            {
+                Assert.True(IsReworked, $"{name} was sent to the stock firmware.");
+                OnFirmwareFrame(frame.Command.Kind);
+            }
+            else if (IsReworked && frame.Command.Kind == CommandKind.Start && RefuseStart is { } why)
+            {
+                Pages[3][3] = why;
+            }
+            else if (IsReworked && frame.Command.Kind == CommandKind.Start)
+            {
+                Pages[3][3] = 0;
+            }
+
             if (frame.Command.IsSetup && !Deaf)
             {
                 var gains = UnicycleProfile.CalmGains.FirstOrDefault(g => g.Command == frame.Command);
@@ -174,6 +206,21 @@ internal sealed class UniRig : IDisposable
         };
     }
 
+    private void OnFirmwareFrame(CommandKind kind)
+    {
+        if (kind == CommandKind.FactoryZero)
+        {
+            (Pages[3][0], Pages[3][1]) = (300, 100);
+            Pages[3][4] &= ~4;
+        }
+        else if (CalibratesTo is { } zero)
+        {
+            // The real one averages five seconds first; the page is only read after the run anyway.
+            (Pages[3][0], Pages[3][1]) = (zero.Roll, zero.Pitch);
+            Pages[3][4] |= 4;
+        }
+    }
+
     public bool TryConnect() => Connection.ConnectAsync(Devices[0]).GetAwaiter().GetResult();
 
     public bool Disconnect() => Safety.DisconnectAsync().GetAwaiter().GetResult();
@@ -187,6 +234,11 @@ internal sealed class UniRig : IDisposable
         var volts = Volts;
         Volts = 0; // what it reports until its first average
         (Pages[0], Pages[1], Pages[2], Page) = ([700, 3, 33, 5, 25], [40, 8, 3, 1550, 3], [50, 390, 100, 25, 30], 0);
+        if (IsReworked)
+        {
+            Reworked(Pages[3][2]); // its own defaults again; a calibrated zero and the reason are gone
+        }
+
         Transport.Reachable = true;
         for (var i = 0; i < 2000 && !Connection.IsConnected; i++)
         {

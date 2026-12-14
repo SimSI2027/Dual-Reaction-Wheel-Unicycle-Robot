@@ -710,6 +710,14 @@
           "hex": "79 76 32 0A 0D"
         },
         {
+          "why": "slider: built-in settings back (reworked firmware), not approved",
+          "hex": "79 76 C3 0A 0D"
+        },
+        {
+          "why": "slider value next to the zero commands",
+          "hex": "79 76 C0 0A 0D"
+        },
+        {
           "why": "cut key frame",
           "hex": "79 62 02"
         },
@@ -787,6 +795,18 @@
             30
           ]
         }
+      ],
+      "firmware": [
+        {
+          "name": "calibrate_zero",
+          "hex": "79 76 C1 0A 0D",
+          "needs": "reworked firmware seen in this connection; a supervised run, stick released"
+        },
+        {
+          "name": "factory_zero",
+          "hex": "79 76 C2 0A 0D",
+          "needs": "reworked firmware seen in this connection; disarmed, lying still"
+        }
       ]
     },
     "telemetry": [
@@ -822,6 +842,65 @@
           3
         ]
       }
+    ],
+    "firmware_pages": [
+      {
+        "page": [300, 100, 0, 0, 0],
+        "reworked": false,
+        "version": "",
+        "zero_roll": 3.0,
+        "zero_pitch": 1.0
+      },
+      {
+        "page": [300, 100, 100, 0, 0],
+        "reworked": true,
+        "version": "1.0.0",
+        "zero_roll": 3.0,
+        "zero_pitch": 1.0,
+        "reason": 0,
+        "flags": 0
+      },
+      {
+        "page": [321, 94, 100, 0, 4],
+        "reworked": true,
+        "version": "1.0.0",
+        "zero_roll": 3.21,
+        "zero_pitch": 0.94,
+        "reason": 0,
+        "flags": 4,
+        "calibrated": true
+      },
+      {
+        "page": [300, 100, 112, 20, 1],
+        "reworked": true,
+        "version": "1.1.2",
+        "zero_roll": 3.0,
+        "zero_pitch": 1.0,
+        "reason": 20,
+        "flags": 1,
+        "refusal": true
+      },
+      {
+        "page": [300, 100, 100, 7, 8],
+        "reworked": true,
+        "version": "1.0.0",
+        "zero_roll": 3.0,
+        "zero_pitch": 1.0,
+        "reason": 7,
+        "flags": 8
+      }
+    ],
+    "not_firmware_pages": [
+      [700, 3, 33, 5, 25],
+      [40, 8, 3, 1550, 3],
+      [50, 390, 100, 25, 30],
+      [40, 390, 64, 25, 30],
+      [300, 100, 99, 0, 0],
+      [300, 100, 0, 3, 0],
+      [300, 100, 100, 0, 16],
+      [520, 100, 100, 0, 0],
+      [300, 310, 100, 0, 0],
+      [310, 100, 0, 0, 0]
     ],
     "gain_pages": [
       [

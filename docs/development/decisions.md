@@ -439,3 +439,25 @@ window larger. The title bar stays as Windows draws it.
 Time jumps to the next event, so a slow machine cannot change the order of things, and the suite takes 4 s instead of 140. It found
 two faults that real time had hidden: `send` and `drive` could leave as little as 36 ms between two frames, because one sleep can end
 15 ms early on Windows, and `stm32bc uni --help` crashed.
+
+## 39. A reworked firmware is recognised, never assumed (2026-12-13)
+
+A reworked firmware for the unicycle exists as a private project and has not been flashed. From 0.6.0 the app supports it.
+
+- **Recognised passively.** The fourth settings page carries a version where the stock program shows zeros. The app reads it
+  while it turns the pages for the calm settings anyway. Nothing is sent to find out, and a page that fits neither form counts
+  as "test values", as before.
+- **Per connection.** The knowledge ends with the link. A firmware seen yesterday, or before a power cycle, does not count.
+- **The stock program is treated exactly as in 0.5.2**: same frames, same order, same texts. Tests hold that.
+- **Every stop of the app stays**, also where the reworked firmware has its own (dead-man, start checks, flywheel limits). Its
+  dead-man is named in the link-lost message and relied on nowhere.
+- **Two new frames, approved by the owner's work order for this release** ("use its new features (calibration, timeout) when
+  present", 2026-12-13): `79 76 C1 0A 0D` calibrates the balance zero, `79 76 C2 0A 0D` brings the factory zeros back. Both
+  RAM only. Sent only on the owner's click, only after a version of major 1 was seen in the same connection; calibrate only in a
+  supervised run with the stick released, factory zeros only under the rules of the settings step. The encoder refuses them
+  otherwise, so they cannot reach the stock program. **Key 9 (save) stays impossible**, and so does `79 76 C3`.
+- **A refused start** shows as "no flywheel moves for 1.2 s after key 1". The app then sends its normal stop: if the judgement
+  were ever wrong, the result is the designed abort.
+- **After each run** on a reworked firmware the pages are turned once more, lying still, to read the reason and the zeros.
+  Arming waits for that, about five seconds. It is the same four page keys as after switch-on, and nothing is written.
+- **A newer major version** is shown and its zeros are used; its commands are not sent.

@@ -219,8 +219,10 @@ public sealed class BalanceHealthMonitor : IDisposable
     public BalanceHealthReport Evaluate()
     {
         BalanceHealthReport report;
+        var firmware = _telemetry.Firmware;
         lock (_gate)
         {
+            _rules?.OnFirmware(firmware);
             report = EvaluateLocked(_time.GetTimestamp());
         }
 

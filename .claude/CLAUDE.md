@@ -91,6 +91,10 @@ are about the bike; for the unicycle:
   **Calm settings** (owner's approval 2026-12-13): after each switch-on the app may, by itself and without arming, send key 8 and the three
   approved pages of gains (`UnicycleProfile.CalmGains`, RAM only): robot lying down, wheels still for 2 s, only over exact factory
   values, read back. Not taken = nothing more is sent, arming blocked. A value gets in there only after its own good run.
+  **Reworked firmware** (owner's work order 2026-12-13; private, not flashed): once the app has read a version on the fourth
+  settings page in the same connection, it may also send `79 76 C1 0A 0D` (calibrate the zero: once per click, supervised run,
+  stick released) and `79 76 C2 0A 0D` (factory zeros: disarmed, lying still), both RAM only, and turn the four pages again after
+  each run. Never to the stock program; key 9 and `79 76 C3` stay forbidden.
   Never run either against the real robot without the owner there, and only along
   `docs/devices/unicycle/first-start-plan.md`.
 - Never flash. Apart from that, transmit only with `stm32bc uni send <COM port or address> stop|neutral|page`

@@ -121,6 +121,21 @@ public sealed record SafetyStatus
     /// <summary>The same for the operator; null when the device has no such step.</summary>
     public string? GainsNote { get; init; }
 
+    /// <summary>What the robot's firmware reported about itself in this connection; null until it did.</summary>
+    public FirmwareInfo? Firmware { get; init; }
+
+    /// <summary>What a reworked firmware said about the end of the last run, in a sentence; null when nothing.</summary>
+    public string? FirmwareNote { get; init; }
+
+    /// <summary>A calibration of the balance zero is asked for or under way.</summary>
+    public bool Calibrating { get; init; }
+
+    /// <summary>The same for the operator; null when there is nothing to say.</summary>
+    public string? CalibrationNote { get; init; }
+
+    /// <summary>When the robot last acknowledged a frame; null before the first.</summary>
+    public DateTimeOffset? LastAccepted { get; init; }
+
     /// <summary>Start was sent and no stop since: the device is balancing under the app's control.</summary>
     public bool IsRunning { get; init; }
 

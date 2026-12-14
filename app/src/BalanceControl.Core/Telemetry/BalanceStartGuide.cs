@@ -9,7 +9,7 @@ namespace BalanceControl.Core.Telemetry;
 /// <see cref="StartupCoach"/>; receive only. It is told when a start or a stop went out, it cannot
 /// send one.
 /// </summary>
-internal sealed class BalanceStartGuide(BalanceRules rules, string name, TimeProvider time)
+internal sealed class BalanceStartGuide(BalanceRules rules, string name, TimeProvider time, Func<BalanceZeros?>? zeros = null)
 {
     private static readonly TimeSpan CueShownFor = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan Calm = TimeSpan.FromSeconds(3);
@@ -49,8 +49,9 @@ internal sealed class BalanceStartGuide(BalanceRules rules, string name, TimePro
     {
         _firstFast ??= now;
         _lastFast = now;
-        _roll = BalanceRules.AngleChange(fast.Roll, rules.ZeroRoll);
-        _pitch = BalanceRules.AngleChange(fast.Pitch ?? 0, rules.ZeroPitch);
+        var zero = zeros?.Invoke(); // a reworked firmware reports its own
+        _roll = BalanceRules.AngleChange(fast.Roll, zero?.Roll ?? rules.ZeroRoll);
+        _pitch = BalanceRules.AngleChange(fast.Pitch ?? 0, zero?.Pitch ?? rules.ZeroPitch);
         _peak = Math.Max(Math.Abs(fast.Wheel), Math.Abs(fast.WheelB ?? 0));
         if (_calmSince == 0 || Math.Abs(_roll - _calmAt.Roll) > CalmDegrees || Math.Abs(_pitch - _calmAt.Pitch) > CalmDegrees || _peak > rules.StillWheel)
         {

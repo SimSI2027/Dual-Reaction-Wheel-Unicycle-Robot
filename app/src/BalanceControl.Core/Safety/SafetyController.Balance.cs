@@ -213,7 +213,7 @@ public sealed partial class SafetyController
             }
 
             WatchSettlingLocked(now, snapshot);
-            return EvaluateGainsLocked(link, now, snapshot);
+            return EvaluateFactoryZeroLocked(link, now, snapshot) ?? EvaluateGainsLocked(link, now, snapshot);
         }
 
         var fresh = _intentAt != 0 && _time.GetElapsedTime(_intentAt, now) <= SafetyLimits.InputTimeout;
@@ -243,6 +243,7 @@ public sealed partial class SafetyController
             // Its own button started it: no start frame, but the run limit and every stop rule apply.
             _startRequested = null;
             BeginRunLocked(link, now, "Run started with the robot's own button");
+            _startByFrame = false;
             return EvaluateRunLocked(link, rules, now, snapshot, fresh);
         }
 
@@ -278,6 +279,9 @@ public sealed partial class SafetyController
         }
 
         BeginRunLocked(link, now, "Run started");
+        _startByFrame = true; // a reworked firmware may refuse it: see WatchStartTakenLocked
+        _startLine = snapshot.FastCount;
+        _wheelMoved = false;
         return send;
     }
 
@@ -297,6 +301,11 @@ public sealed partial class SafetyController
         _stopWatch = null;
         _startGate = null;
         _startedEvent = true;
+        _calibrateRequested = null;
+        _calibratingSince = null;
+        _calibrationRan = false;
+        _firmwareNote = null;
+        _zerosBeforeRun = _firmware is { IsReworked: true } f ? new BalanceZeros(f.ZeroRoll, f.ZeroPitch) : null;
         OweStopLocked(link); // also without a start frame of ours: it runs until it is stopped
         _journal.Add(EventCategory.State, EventSeverity.Warning, title,
             string.Create(CultureInfo.InvariantCulture, $"stops by itself after {RunLimitLocked(link.Profile).TotalSeconds:0} s"));
@@ -305,7 +314,12 @@ public sealed partial class SafetyController
     private (IBikeLink Link, DriveFrame Frame, string Reason)? EvaluateRunLocked(
         IBikeLink link, BalanceRules rules, long now, TelemetrySnapshot snapshot, bool fresh)
     {
-        if (!fresh)
+        WatchStartTakenLocked(rules, now, snapshot);
+        if (!_armed)
+        {
+            // refused: the stop sequence below
+        }
+        else if (!fresh)
         {
             var lost = _focusLost || _intentAt == 0;
             FinishRunLocked(lost ? "input lost" : "dead-man", AlertLevel.Warning,
@@ -342,6 +356,11 @@ public sealed partial class SafetyController
         }
 
         _current = desired;
+        if (EvaluateCalibrationLocked(link, now, snapshot, desired) is { } calibrate)
+        {
+            return calibrate;
+        }
+
         var changed = _lastSent != desired;
         var pause = desired.IsNeutral || _repeats < QuickRepeats ? SafetyLimits.ResendInterval : SteadyResend;
         if (!changed && _time.GetElapsedTime(_lastSendStart, now) < pause)
@@ -595,6 +614,16 @@ public sealed partial class SafetyController
         _running = false;
         _endedEvent = new RunEndedEventArgs(_time.GetElapsedTime(_runStartedAt), fault ?? _runFault);
         _runFault = null;
+        _startByFrame = false;
+        _calibrateRequested = null;
+        if (_calibratingSince is { } since)
+        {
+            // Ended before the firmware's five seconds were over: the stop cancels it there too.
+            _calibratingSince = null;
+            _calibrationRan = _time.GetElapsedTime(since) >= FirmwareCalibrationTimeLocked();
+        }
+
+        ReadAfterRunLocked();
     }
 
     // ---- stop sequence ------------------------------------------------------------------------

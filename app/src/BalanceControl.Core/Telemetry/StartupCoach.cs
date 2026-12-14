@@ -212,7 +212,7 @@ public sealed class StartupCoach : IDisposable
             _profile = profile;
             _rules = null;
             EnterLocked(StartupStep.Idle, _time.GetTimestamp());
-            _guide = new BalanceStartGuide(balance, profile.ShortName, _time);
+            _guide = new BalanceStartGuide(balance, profile.ShortName, _time, () => _telemetry.Firmware is { IsReworked: true } f ? new BalanceZeros(f.ZeroRoll, f.ZeroPitch) : null);
             var since = _linkAt ?? _time.GetTimestamp();
             foreach (var sample in _telemetry.History(TimeSpan.FromMinutes(1)))
             {

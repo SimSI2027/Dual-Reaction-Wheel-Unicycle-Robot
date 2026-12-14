@@ -1,3 +1,4 @@
+using System.Globalization;
 using BalanceControl.Core.Devices;
 using BalanceControl.Core.Journal;
 using BalanceControl.Core.Link;
@@ -91,6 +92,11 @@ public sealed partial class SafetyController
             var name = NameLocked();
             var link = _link;
             var active = link is { Profile.Commands: not CommandSupport.MonitorOnly } && _balancing;
+
+            // Said, never relied on: every stop the app owes is still owed.
+            var byItself = _firmware?.DeadMan is { } after
+                ? string.Create(CultureInfo.CurrentCulture, $" Its firmware stops by itself within {after.TotalSeconds:0} s without a command, and then it falls.")
+                : string.Empty;
             _lost = link?.Bike;
             _link = null;
             _linkDownAt = _time.GetTimestamp();
@@ -98,6 +104,7 @@ public sealed partial class SafetyController
             _supervised = false;
             _stopWatch = null;
             EndRunLocked("The Bluetooth link was lost.");
+            ResetFirmwareLocked(); // the next connection reads it again
             if (_armed)
             {
                 DisarmLocked("link lost");
@@ -113,12 +120,14 @@ public sealed partial class SafetyController
                 OweStopLocked(link!);
                 _journal.Add(EventCategory.Safety, EventSeverity.Error, $"The {name} was still balancing when the link dropped", "a stop is owed");
                 RaiseAlertLocked(AlertLevel.Critical, "Connection lost while balancing",
-                    $"The {name} was still balancing in its last readings. Switch it off now.{retry}");
+                    $"The {name} was still balancing in its last readings.{byItself} Switch it off now.{retry}");
             }
             else if (!_stopConfirmed)
             {
                 RaiseAlertLocked(AlertLevel.Critical, "Connection lost while moving",
-                    $"The {name} keeps its last command. Switch it off now.{retry}");
+                    byItself.Length > 0
+                        ? $"The {name} got no stop.{byItself} Switch it off now.{retry}"
+                        : $"The {name} keeps its last command. Switch it off now.{retry}");
             }
             else
             {

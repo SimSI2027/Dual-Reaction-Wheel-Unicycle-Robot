@@ -20,6 +20,15 @@ public enum CommandKind
 
     /// <summary>Set one page of the approved balance settings, in RAM only; which one is in <see cref="DriveCommand.Speed"/>.</summary>
     Gains,
+
+    /// <summary>
+    /// Reworked firmware only: take the average lean of the next seconds as the balance zero, in RAM. Sent
+    /// only while it balances in a supervised run with the stick released.
+    /// </summary>
+    Calibrate,
+
+    /// <summary>Reworked firmware only: the factory balance zeros again, in RAM. Sent only while it lies still, motors off.</summary>
+    FactoryZero,
 }
 
 /// <summary>
@@ -47,6 +56,10 @@ public readonly record struct DriveCommand
     /// <summary>The approved settings of one page, 1 to 3. The bytes are fixed in the device's codec.</summary>
     internal static DriveCommand Gains(int page) => new(page, 0, CommandKind.Gains);
 
+    internal static DriveCommand Calibrate => new(0, 0, CommandKind.Calibrate);
+
+    internal static DriveCommand FactoryZero => new(0, 0, CommandKind.FactoryZero);
+
     public CommandKind Kind { get; }
 
     /// <summary>Speed in hundredths (600 = 6.00), positive = forward.</summary>
@@ -64,8 +77,17 @@ public readonly record struct DriveCommand
     /// <summary>Reads or sets the balance settings; only <c>SafetyController</c>'s settings step may send it.</summary>
     public bool IsSetup => Kind is CommandKind.NextPage or CommandKind.Gains;
 
+    /// <summary>Sent only to a robot that lies still with its motors off, never while armed.</summary>
+    public bool AtRestOnly => IsSetup || Kind == CommandKind.FactoryZero;
+
+    /// <summary>
+    /// Understood only by a reworked firmware, which was recognised in this connection before anything like this is
+    /// sent. The program the robot came with never gets one.
+    /// </summary>
+    public bool NeedsReworkedFirmware => Kind is CommandKind.Calibrate or CommandKind.FactoryZero;
+
     /// <summary>True when the device acts on it: a direction, or start. Such a command owes a stop.</summary>
-    public bool IsAction => !IsStop && !IsNeutral && !IsSetup;
+    public bool IsAction => !IsStop && !IsNeutral && !IsSetup && !NeedsReworkedFirmware;
 
     public static bool TryCreate(int speed, int steering, DeviceCaps caps, out DriveCommand command)
     {

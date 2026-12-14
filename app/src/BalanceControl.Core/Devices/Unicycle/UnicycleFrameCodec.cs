@@ -8,8 +8,9 @@ public sealed record UnicycleFrame(string Name, DriveCommand Command, IReadOnlyL
 /// <summary>
 /// Every frame the app can send to the unicycle, byte for byte: keys 1 (start) and 2 (stop), the
 /// released joystick and eight joystick directions; for the step after switching on also key 8 (next
-/// page) and the three pages of approved settings. Nothing is computed, so no other key, angle or
-/// parameter frame can come out of here (docs/devices/unicycle/protocol.md).
+/// page) and the three pages of approved settings; for a reworked firmware also its two zero commands.
+/// Nothing is computed, so no other key, angle or parameter frame can come out of here
+/// (docs/devices/unicycle/protocol.md).
 /// <para>
 /// The joystick frame carries an angle as the sum of two bytes: 270 forward, 90 back, 180 left,
 /// 0 (sent as 1) right, 510 released. The firmware has fixed speeds and no magnitude.
@@ -46,6 +47,11 @@ public static class UnicycleFrameCodec
         new("gains_1", DriveCommand.Gains(1), [0xAA, 0xAF, 0x03, 0x01, 0x02, 0x01, 0x02, 0x37, 0x30, 0x30, 0x33, 0x33, 0x33, 0x35, 0x31, 0x33, 0x0A, 0x0D]), // 700 3 33 5 13
         new("gains_2", DriveCommand.Gains(2), [0xAA, 0xAF, 0x02, 0x01, 0x01, 0x04, 0x01, 0x33, 0x32, 0x39, 0x33, 0x31, 0x34, 0x30, 0x30, 0x33, 0x0A, 0x0D]), // 32 9 3 1400 3
         new("gains_3", DriveCommand.Gains(3), [0xAA, 0xAF, 0x02, 0x03, 0x02, 0x02, 0x02, 0x34, 0x30, 0x33, 0x39, 0x30, 0x36, 0x34, 0x32, 0x35, 0x33, 0x30, 0x0A, 0x0D]), // 40 390 64 25 30
+
+        // For a reworked firmware only, and only once it was recognised in this connection (owner's work order
+        // 2026-12-13). The carrier is the slider frame, which the stock program stores and never reads.
+        new("calibrate_zero", DriveCommand.Calibrate, [0x79, 0x76, 0xC1, 0x0A, 0x0D]),
+        new("factory_zero", DriveCommand.FactoryZero, [0x79, 0x76, 0xC2, 0x0A, 0x0D]),
     ];
 
     public static UnicycleFrame Find(DriveCommand command) =>
@@ -80,6 +86,7 @@ public static class UnicycleFrameCodec
             (0x62, 3) => "key 3 switches the heading mode, which ignores the joystick release",
             (0x62, _) => "only keys 1, 2 and 8 are allowed",
             (0x64, _) => "only the eight joystick directions and released are allowed",
+            (0x76, _) => "only the two zero commands of the reworked firmware are allowed on the slider frame",
             _ => "not a frame the app may send",
         };
     }

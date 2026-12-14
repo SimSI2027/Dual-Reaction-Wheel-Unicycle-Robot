@@ -69,6 +69,7 @@ public sealed partial class SafetyController : IDisposable
     private bool _wasLive;
     private SafetyAlert? _alert;
     private TxRecord? _lastTx;
+    private DateTimeOffset? _lastAccepted;
     private long _txCount;
     private bool _keepAwakeOn;
     private object? _signature;
@@ -664,7 +665,8 @@ public sealed partial class SafetyController : IDisposable
             return null; // the next tick sends it: frames stay at least 50 ms apart
         }
 
-        var frame = FrameEncoder.Encode(link.Profile, command, supervised: _armed && _supervised && _mode == DriveMode.Supervised, setup: command.IsSetup && GainsMaySendLocked(snapshot));
+        var frame = FrameEncoder.Encode(link.Profile, command, supervised: _armed && _supervised && _mode == DriveMode.Supervised, setup: command.AtRestOnly && GainsMaySendLocked(snapshot),
+            reworked: _firmware is { CanCalibrate: true });
         _inFlight = true;
         _lastSendStart = now;
         _txCount++;
@@ -739,6 +741,7 @@ public sealed partial class SafetyController : IDisposable
             if (error is null)
             {
                 _lastSent = frame.Command;
+                _lastAccepted = _time.GetLocalNow();
                 if (StopCompleteLocked(link.Profile, frame))
                 {
                     var wasUnconfirmed = !_stopConfirmed;
@@ -772,7 +775,7 @@ public sealed partial class SafetyController : IDisposable
                 {
                     TripLocked("Bluetooth error", $"A frame could not be sent ({message}). Disarmed; the app is trying to send a stop.");
                 }
-                else if (frame.Command.IsSetup)
+                else if (frame.Command.AtRestOnly)
                 {
                     FailGainsLocked($"a frame could not be sent ({message})");
                 }

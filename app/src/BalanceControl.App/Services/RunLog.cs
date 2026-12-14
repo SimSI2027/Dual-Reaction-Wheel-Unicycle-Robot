@@ -32,6 +32,7 @@ public sealed class RunLog(
         var recent = telemetry.History(ran + Lead);
         var samples = telemetry.History(ran);
         var demo = transports.DemoMode;
+        var zeros = telemetry.Snapshot().Zeros; // a reworked firmware reports its own
         return Task.Run(() =>
         {
             try
@@ -41,14 +42,14 @@ public sealed class RunLog(
                     return;
                 }
 
-                if (BalanceReport.From(samples, rules) is { } report)
+                if (BalanceReport.From(samples, rules, zeros) is { } report)
                 {
                     journal.Add(EventCategory.Telemetry, EventSeverity.Info, "How it balanced", report.ToString());
                 }
 
                 if (!demo)
                 {
-                    Write(recent, samples[0].Time, rules);
+                    Write(recent, samples[0].Time, rules, zeros);
                 }
             }
             catch (Exception ex)
@@ -58,16 +59,16 @@ public sealed class RunLog(
         });
     }
 
-    private void Write(IReadOnlyList<TelemetrySample> samples, double start, BalanceRules rules)
+    private void Write(IReadOnlyList<TelemetrySample> samples, double start, BalanceRules rules, BalanceZeros? zeros)
     {
         Directory.CreateDirectory(_folder);
         Prune();
         var text = new StringBuilder("time_s,roll,pitch,roll_from_zero,pitch_from_zero,wheel_a,wheel_b,drive\n");
         foreach (var s in samples)
         {
-            var pitchOff = s.Pitch is { } pitch ? BalanceRules.AngleChange(pitch, rules.ZeroPitch) : (double?)null;
+            var pitchOff = s.Pitch is { } pitch ? BalanceRules.AngleChange(pitch, zeros?.Pitch ?? rules.ZeroPitch) : (double?)null;
             text.Append(CultureInfo.InvariantCulture,
-                $"{s.Time - start:0.000},{s.Roll:0.0},{s.Pitch:0.0},{BalanceRules.AngleChange(s.Roll, rules.ZeroRoll):0.0},{pitchOff:0.0},{s.Wheel},{s.WheelB},{s.Gyro}\n");
+                $"{s.Time - start:0.000},{s.Roll:0.0},{s.Pitch:0.0},{BalanceRules.AngleChange(s.Roll, zeros?.Roll ?? rules.ZeroRoll):0.0},{pitchOff:0.0},{s.Wheel},{s.WheelB},{s.Gyro}\n");
         }
 
         File.WriteAllText(Path.Combine(_folder, string.Create(CultureInfo.InvariantCulture, $"run-{time.GetLocalNow():yyyyMMdd-HHmmss}.csv")), text.ToString());

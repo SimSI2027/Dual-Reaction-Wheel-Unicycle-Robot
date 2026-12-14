@@ -17,4 +17,9 @@ public interface IHealthRules
     void OnBattery(double volts);
 
     IReadOnlyList<HealthFinding> Evaluate(long now);
+
+    /// <summary>What the connected robot's firmware reported about itself; null until it did.</summary>
+    void OnFirmware(Devices.FirmwareInfo? firmware)
+    {
+    }
 }

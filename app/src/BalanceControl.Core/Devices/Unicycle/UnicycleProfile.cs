@@ -147,7 +147,7 @@ public sealed class UnicycleProfile : IDeviceProfile
         new UnicycleStatusDecoder().Decode(packet).LastOrDefault() ?? new MalformedPacket(Convert.ToHexString(packet));
 
     /// <summary>Both angles count: lying on its front, only the second one shows it.</summary>
-    public Posture Classify(double? attitude, double? second) => Balance.Lean(attitude, second) switch
+    public Posture Classify(double? attitude, double? second, BalanceZeros? zeros = null) => Balance.Lean(attitude, second, zeros) switch
     {
         null => Posture.Unknown,
         var lean when lean <= Balance.StopLean => Posture.Upright,
@@ -173,8 +173,15 @@ public sealed class UnicycleProfile : IDeviceProfile
 
     public int BatteryPercent(double reading) => LipoEstimate.Percent(reading / 6);
 
-    private static bool IsGood(TuningSnapshot tuning) => CalmGains.Any(g => g.Good == tuning) || tuning == GainPages[3];
+    /// <summary>The fourth page: the stock program's zeros, or a reworked firmware's zeros, version, reason and flags.</summary>
+    public FirmwareInfo? ReadFirmware(TuningSnapshot page) => UnicycleFirmware.Read(page, Balance);
 
-    private static TuningSnapshot Page(params int[] values) => new(UnicycleStatusDecoder.GainTags.Zip(
+    /// <summary>
+    /// The calm values, or the fourth page of either firmware. A reworked firmware changes what its fourth page
+    /// shows (a calibrated zero, the reason for its last stop): that is its report, not a changed setting.
+    /// </summary>
+    private bool IsGood(TuningSnapshot tuning) => CalmGains.Any(g => g.Good == tuning) || ReadFirmware(tuning) is not null;
+
+    internal static TuningSnapshot Page(params int[] values) => new(UnicycleStatusDecoder.GainTags.Zip(
         values, (tag, v) => new KeyValuePair<string, string>(tag, v.ToString(System.Globalization.CultureInfo.InvariantCulture))));
 }

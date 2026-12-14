@@ -238,3 +238,58 @@ Read in both programs unless marked.
 | CAN (VP230) | **no code uses it** |
 | Saved settings, **on the robot** | key 9 writes 17 settings to the EEPROM; nothing else does. Changes by parameter frame are lost at power-off |
 | Saved settings, source only | none; no program writes the flash |
+
+## Reworked firmware (private, not flashed)
+
+A reworked firmware for this robot exists as a private project. It has not been flashed. The app supports it from 0.6.0, and
+treats the stock program exactly as before. What follows is the reworked firmware's own interface, designed in this project.
+
+**How the app tells them apart.** The fourth settings page. The app turns the four pages with key 8 after each switch-on anyway
+(the calm settings), so it sends nothing extra to find out.
+
+| Page 4 | G | H | I | J | K |
+|---|---|---|---|---|---|
+| Stock program | 300 (roll zero × 100) | 100 (pitch zero × 100) | 0 | 0 | 0 |
+| Reworked | roll zero × 100 | pitch zero × 100 | version | reason | flags |
+
+- **Version**: major × 100 + minor × 10 + patch, so `100` is 1.0.0. The app uses the extra features of major version 1 only; a
+  higher major version is shown, and its zeros are used, but no extra command is sent.
+- **Reason** for the last refused start or the last stop by the firmware itself since switch-on; 0 for none. It changes only when
+  a start is asked for or a run ends.
+
+  | J | Meaning | J | Meaning |
+  |---|---|---|---|
+  | 1 | leaned more than 15° | 20 | start refused: not within 3° of the zeros |
+  | 2 | battery below 22.2 V for 5 s | 21 | start refused: still moving |
+  | 3 | flywheel too fast | 22 | start refused: a wheel is turning |
+  | 4 | flywheel at full power too long | 23 | start refused: battery below 23.0 V |
+  | 5 | drive wheel too fast | 24 | start refused: angles not settled since switch-on |
+  | 6 | drive motor at full power too long | 25 | start refused: not still for 2 s after a fault |
+  | 7 | no command for 3 s (dead-man) | | |
+  | 8 | angle sensor data bad | | |
+  | 9 | watchdog reset | | |
+  | 10 | control loop late | | |
+- **Flags** (a sum): 1 settings came from its saved block; 2 the saved block was unreadable, built-in settings in use; 4 the
+  zeros were calibrated and are not saved; 8 the last reset was the watchdog.
+
+**What changes for the app when a version is shown**
+
+| What | Stock program | Reworked 1.x |
+|---|---|---|
+| Calm settings | written by the app after each switch-on | already there; the app writes nothing |
+| Balance zeros | 3.0 and 1.0, fixed in the app | read from page 4 and used for every angle check |
+| Start | taken whatever the posture | refused unless upright within 3°, still, wheels still, battery ≥ 23.0 V. The app sees no flywheel move for 1.2 s, ends the run with a normal stop and reads the reason once the robot lies still |
+| Link lost | keeps its last command | motors off after 3 s without a command (its dead-man). The app says so and still does everything it did before |
+| A held direction | holds until released | becomes "released" after 0.6 s without a repeat; the app repeats it anyway |
+| Its own limits | tilt 15°, battery | also flywheel speed (72 for 0.5 s, 85 at once), shown next to the app's limits |
+| After each run | nothing | once it lies still the app turns the four pages again and shows why the run ended and the zeros |
+
+**Two commands, to a reworked firmware only.** They ride on the slider frame `79 76 VV 0A 0D`, whose value the stock program
+stores and never reads. The app builds them only after it saw a version in the same connection.
+
+| Frame | Effect | When the app sends it |
+|---|---|---|
+| `79 76 C1 0A 0D` | calibrate the balance zero: average the lean for 5 s, take it into RAM if it was calm and within 2° of 3.0 / 1.0 | once, on the owner's click, in a supervised run after 1.5 s, stick released, flywheels below 40, at least 6 s of run time left. A direction, a stop or a fault cancels it |
+| `79 76 C2 0A 0D` | factory zeros (3.00, 1.00) again, RAM | on the owner's click, disarmed, lying still, wheels still, then read back |
+
+Neither saves anything. Saving is key 9, which the app cannot build. `79 76 C3` (built-in settings back) is not sent either.

@@ -43,12 +43,23 @@ internal static class FrameEncoder
     /// True only while the operator is in supervised verification. Without it a device whose
     /// commands are not verified yet gets stop and the released stick, nothing else.
     /// </param>
-    /// <param name="setup">True only for the step that sets the approved balance settings, lying down.</param>
-    public static DriveFrame Encode(IDeviceProfile profile, DriveCommand command, bool supervised = false, bool setup = false)
+    /// <param name="setup">True only for the step that sets the approved balance settings, lying down, or for the factory zeros under the same conditions.</param>
+    /// <param name="reworked">True only after a reworked firmware was recognised in this connection.</param>
+    public static DriveFrame Encode(IDeviceProfile profile, DriveCommand command, bool supervised = false, bool setup = false, bool reworked = false)
     {
-        if (command.IsSetup != setup)
+        if (command.AtRestOnly != setup)
         {
-            throw new InvalidOperationException($"Refused {command}: balance settings are sent only by the step after switching on.");
+            throw new InvalidOperationException($"Refused {command}: balance settings are sent only by the step after switching on, to a robot that lies still.");
+        }
+
+        if (command.NeedsReworkedFirmware && !reworked)
+        {
+            throw new InvalidOperationException($"Refused {command}: only a reworked firmware understands it, and none was recognised in this connection.");
+        }
+
+        if (command.Kind == CommandKind.Calibrate && !supervised)
+        {
+            throw new InvalidOperationException($"Refused {command}: only in a supervised run.");
         }
 
         if (profile.Commands == CommandSupport.MonitorOnly)

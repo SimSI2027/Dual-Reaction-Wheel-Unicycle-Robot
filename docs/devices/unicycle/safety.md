@@ -61,6 +61,18 @@ The unicycle falls when it stops, and its start, forward, back and spins have ru
 Closing a connection that never started the robot sends nothing: a stop could drop a robot that was started at its
 own button. Space and Esc always send.
 
+**With a reworked firmware** (private, not flashed; [protocol.md](protocol.md#reworked-firmware-private-not-flashed)) the table
+above holds unchanged, and the app adds only this, after it read a version on the fourth settings page in the same connection:
+
+- its own zeros from that page are used for every angle in the table;
+- a start the firmware refuses (no flywheel moves for 1.2 s) ends the run with the normal stop;
+- after each run, once the robot lies still, the app turns the four pages again and shows why the run ended;
+- the link-lost message adds that the firmware stops by itself after 3 s. **The power switch stays the only dependable stop**,
+  and the app still owes and sends every stop;
+- two more frames, RAM only: "calibrate the balance zero" (once per click, in a supervised run, stick released, flywheels calm,
+  6 s of run time left) and "factory zeros" (disarmed, lying still). They are never sent to the stock program: the encoder
+  refuses them unless a version was seen, and tests prove it. Key 9 stays impossible.
+
 **`uni drive`** has the same frames and limits, and refuses to start until it has seen the angles stand still while lying and
 reads one of the calm settings' pages. It never sends settings. What it cannot do: measure the balance point, start by itself,
 or reconnect after a lost link. In a session without `--supervised`, Space and Esc still stop the robot.

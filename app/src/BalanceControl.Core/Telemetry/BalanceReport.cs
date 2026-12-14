@@ -19,9 +19,9 @@ public sealed record BalanceReport(
     public const double MinSeconds = 2.0;
 
     /// <summary>Null when the settled part is too short to say anything.</summary>
-    public static BalanceReport? From(IReadOnlyList<TelemetrySample> run, BalanceRules rules)
+    public static BalanceReport? From(IReadOnlyList<TelemetrySample> run, BalanceRules rules, BalanceZeros? zeros = null)
     {
-        var upright = run.Where(s => rules.Lean(s.Roll, s.Pitch) <= rules.StopLean && s.WheelB is not null).ToList();
+        var upright = run.Where(s => rules.Lean(s.Roll, s.Pitch, zeros) <= rules.StopLean && s.WheelB is not null).ToList();
         if (upright.Count == 0)
         {
             return null;

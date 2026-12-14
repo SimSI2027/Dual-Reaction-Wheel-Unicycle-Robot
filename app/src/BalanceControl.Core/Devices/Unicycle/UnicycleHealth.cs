@@ -30,6 +30,9 @@ internal sealed class UnicycleHealth(BalanceRules rules, DeviceSafetyRules safet
     private bool _wasUpright;
     private long? _turnedAt;
     private long? _fellAt;
+    private FirmwareInfo? _firmware;
+
+    public void OnFirmware(FirmwareInfo? firmware) => _firmware = firmware;
 
     public string Headline => _lean <= rules.StopLean && Turning(time.GetTimestamp()) ? "Balancing normally" : "No problems seen";
 
@@ -55,7 +58,7 @@ internal sealed class UnicycleHealth(BalanceRules rules, DeviceSafetyRules safet
         _lastFast = now;
         _a = fast.Wheel;
         _b = fast.WheelB ?? 0;
-        _lean = rules.Lean(fast.Roll, fast.Pitch);
+        _lean = rules.Lean(fast.Roll, fast.Pitch, _firmware is { IsReworked: true } f ? new BalanceZeros(f.ZeroRoll, f.ZeroPitch) : null);
         var peak = Math.Max(Math.Abs(_a), Math.Abs(_b));
         _runaway = peak >= (_runaway ? rules.StopWheel * RunawayOver : rules.StopWheel);
         _restartNeeded |= peak >= rules.RestartWheel;
@@ -89,7 +92,9 @@ internal sealed class UnicycleHealth(BalanceRules rules, DeviceSafetyRules safet
         if (silent >= StaleAfter)
         {
             findings.Add(Finding(HealthIssue.TelemetryStale, HealthLevel.Critical, "No status from the unicycle",
-                string.Create(c, $"Nothing has arrived for {silent.TotalSeconds:0} s. It does not stop by itself when the link fails."),
+                _firmware?.DeadMan is { } after
+                    ? string.Create(c, $"Nothing has arrived for {silent.TotalSeconds:0} s. Its firmware stops by itself after {after.TotalSeconds:0} s without a command, and then it falls.")
+                    : string.Create(c, $"Nothing has arrived for {silent.TotalSeconds:0} s. It does not stop by itself when the link fails."),
                 ["If it is running, switch it off.", "Let it fall; never catch it."]));
             return findings; // everything below is about a robot we no longer see
         }

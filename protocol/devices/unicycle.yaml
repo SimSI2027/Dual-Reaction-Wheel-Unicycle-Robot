@@ -58,6 +58,28 @@ calm_settings:
   page_2: [32, 9, 3, 1400, 3]
   page_3: [40, 390, 64, 25, 30]
 
+# A reworked firmware (private, not flashed; docs/devices/unicycle/protocol.md, "Reworked firmware").
+# It reports itself on the fourth settings page, and the app reads that while it turns the pages
+# anyway. Only the app sends the two frames below, only after it saw a version in the same
+# connection, never to the stock program (owner's work order 2026-12-13). Fixed in
+# UnicycleFrameCodec.cs. The toolkit does not send them.
+reworked_firmware:
+  page_4: "G<roll zero x100> H<pitch zero x100> I<version> J<reason> K<flags>"  # stock: 300 100 0 0 0
+  version: major*100 + minor*10 + patch, 100 = 1.0.0, 0 = stock program
+  reasons: {0: none, 1: tilt beyond 15 degrees, 2: battery low, 3: flywheel too fast,
+            4: flywheel command at its limit, 5: drive wheel too fast, 6: drive command at its limit,
+            7: link silent for 3 s, 8: angle sensor data bad, 9: watchdog reset, 10: control tick late,
+            20: start refused not near the zeros, 21: start refused still moving,
+            22: start refused a wheel is turning, 23: start refused battery below 23.0 V,
+            24: start refused angles not settled, 25: start refused not still after a fault}
+  flags: {1: settings from the saved block, 2: saved block invalid and defaults in use,
+          4: zeros calibrated and not saved, 8: last reset was the watchdog}
+  command_timeout_s: 3    # its dead-man; the app keeps every stop of its own
+  app_frames:
+    calibrate_zero: "79 76 C1 0A 0D"  # in a supervised run, balancing, stick released; RAM only
+    factory_zero: "79 76 C2 0A 0D"    # disarmed, lying still, motors off; RAM only
+  never: ["79 76 C3 0A 0D (built-in settings back)", "key 9 (saves)"]
+
 transport:
   bluetooth:
     module_name: JDY-31-SPP
@@ -95,7 +117,7 @@ frames:
       back_left: "79 64 86 00 0A 0D"
       back_right: "79 64 2B 00 0A 0D"
       stop: "79 64 FF FF 0A 0D"
-  slider: {bytes: "79 76 VV 0A 0D", effect: none}
+  slider: {bytes: "79 76 VV 0A 0D", effect: "none in the stock program; see reworked_firmware"}
 
 # What the firmware itself limits (PWM counts, encoder units).
 caps:

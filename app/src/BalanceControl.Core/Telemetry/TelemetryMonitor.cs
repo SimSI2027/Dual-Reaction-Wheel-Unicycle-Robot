@@ -21,7 +21,16 @@ public sealed record TelemetrySnapshot
     public int? WheelPeak => Wheel is { } a ? Math.Max(Math.Abs(a), Math.Abs(WheelB ?? 0)) : null;
 
     /// <summary>Degrees away from the balance zeros (the larger direction); null without <see cref="BalanceRules"/>.</summary>
-    public double? Lean => Profile.Balance?.Lean(Roll, Pitch);
+    public double? Lean => Profile.Balance?.Lean(Roll, Pitch, Zeros);
+
+    /// <summary>What the firmware reported about itself in this connection; null until it did.</summary>
+    public FirmwareInfo? Firmware { get; init; }
+
+    /// <summary>The zeros a reworked firmware reported; null: the profile's.</summary>
+    public BalanceZeros? Zeros => Firmware is { IsReworked: true } f ? new BalanceZeros(f.ZeroRoll, f.ZeroPitch) : null;
+
+    /// <summary>The balance zeros in use: the firmware's own when it reported them, else the profile's.</summary>
+    public BalanceZeros? ZerosInUse => Zeros ?? (Profile.Balance is { } rules ? new BalanceZeros(rules.ZeroRoll, rules.ZeroPitch) : null);
 
     public double? Battery { get; init; }
     public string? BatteryRaw { get; init; }
@@ -74,6 +83,7 @@ public sealed class TelemetryMonitor
     private long _slowCount;
     private long _malformedCount;
     private string? _lastMalformed;
+    private FirmwareInfo? _firmware;
 
     public TelemetryMonitor(TimeProvider time, int historyCapacity = 25 * 60 * 10)
     {
@@ -122,9 +132,30 @@ public sealed class TelemetryMonitor
             _recentMalformed.Clear();
             _fastCount = _slowCount = _malformedCount = 0;
             _lastMalformed = null;
+            _firmware = null;
         }
 
         Cleared?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>What the firmware reported about itself; forgotten with the connection.</summary>
+    public FirmwareInfo? Firmware
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _firmware;
+            }
+        }
+
+        set
+        {
+            lock (_gate)
+            {
+                _firmware = value;
+            }
+        }
     }
 
     /// <summary>
@@ -219,8 +250,9 @@ public sealed class TelemetryMonitor
                 Tags = new Dictionary<string, string>(_tags, StringComparer.Ordinal),
                 Age = age,
                 IsLive = age < _profile.Rules.TelemetryMaxAge,
-                Posture = _profile.Classify(_roll, _pitch),
+                Posture = _profile.Classify(_roll, _pitch, _firmware is { IsReworked: true } f ? new BalanceZeros(f.ZeroRoll, f.ZeroPitch) : null),
                 Profile = _profile,
+                Firmware = _firmware,
                 RateHz = RateLocked(now),
                 FastCount = _fastCount,
                 SlowCount = _slowCount,
