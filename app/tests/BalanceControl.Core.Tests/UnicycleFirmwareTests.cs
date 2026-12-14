@@ -45,6 +45,7 @@ public sealed class UnicycleFirmwareTests
             Assert.Equal(v.GetProperty("flags").GetInt32(), info.Flags);
             Assert.Equal(v.TryGetProperty("calibrated", out var c) && c.GetBoolean(), info.ZeroCalibrated);
             Assert.Equal(v.TryGetProperty("refusal", out var r) && r.GetBoolean(), info.ReasonIsRefusal);
+            Assert.Equal(v.TryGetProperty("calibration_refused", out var x) && x.GetBoolean(), info.CalibrationRefused);
             Assert.Equal(info.Reason == 0, info.ReasonText is null);
             Assert.Equal(TimeSpan.FromSeconds(3), info.DeadMan);
             Assert.True(info.CanCalibrate && info.StartChecks);
@@ -73,7 +74,9 @@ public sealed class UnicycleFirmwareTests
         }
 
         Assert.Contains("code 77", UnicycleFirmware.DescribeReason(77), StringComparison.Ordinal);
-        Assert.Equal(4, Uni.ReadFirmware(UnicycleProfile.Page(300, 100, 100, 0, 15))!.FlagTexts.Count);
+        Assert.Equal(5, Uni.ReadFirmware(UnicycleProfile.Page(300, 100, 100, 0, 31))!.FlagTexts.Count);
+        Assert.Contains("busy saving", UnicycleFirmware.DescribeReason(25), StringComparison.Ordinal);
+        Assert.Contains("1.5°", UnicycleFirmware.DescribeReason(21), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -419,6 +422,47 @@ public sealed class UnicycleFirmwareTests
         rig.WaitForSettings();
         Assert.Equal("Calibration not taken", rig.Safety.Status.Alert!.Title);
         Assert.False(rig.Safety.Status.Firmware!.ZeroCalibrated);
+        Assert.True(rig.Safety.Status.Firmware.CalibrationRefused); // page 4 with flag 16 is still the firmware's page
+        Assert.Equal(GainsState.Done, rig.Safety.Status.Gains);
+        Assert.Null(rig.Safety.Status.Lockout);
+        Assert.True(rig.Safety.CheckReadiness(DriveMode.Supervised).CanArm);
+    }
+
+    [Fact]
+    public void A_calibration_without_an_answer_is_not_called_taken()
+    {
+        using var rig = new UniRig();
+        rig.Reworked();
+        rig.CalibrationLost = true;
+        Running(rig, TenSeconds);
+        rig.Idle(1600);
+        Assert.True(rig.Safety.RequestCalibration("test").Success);
+        rig.Idle(9000);
+        (rig.WheelA, rig.WheelB) = (0, 0);
+        rig.Upright(1.7, -95);
+        rig.WaitForSettings();
+        Assert.Equal("Calibration: zero unchanged", rig.Safety.Status.Alert!.Title);
+        Assert.Equal(AlertLevel.Warning, rig.Safety.Status.Alert.Level);
+        Assert.False(rig.Safety.Status.Firmware!.CalibrationRefused);
+    }
+
+    [Fact]
+    public void A_start_refused_while_a_fault_is_held_is_told_as_a_refusal()
+    {
+        using var rig = new UniRig();
+        rig.Reworked();
+        rig.RefuseStart = 3; // the firmware keeps the fault's reason while it refuses
+        rig.ReadyToStart();
+        rig.Safety.RequestStart("test");
+        rig.Idle(1800); // no wheel moves
+        Assert.False(rig.Safety.IsArmed);
+        rig.Upright(1.7, -95);
+        rig.WaitForSettings();
+        var status = rig.Safety.Status;
+        Assert.Equal(3, status.Firmware!.Reason);
+        Assert.Equal("The robot refused the start", status.Alert!.Title);
+        Assert.Contains("still holds its last fault", status.FirmwareNote, StringComparison.Ordinal);
+        Assert.Contains("a flywheel ran too fast", status.FirmwareNote, StringComparison.Ordinal);
     }
 
     [Theory]

@@ -69,11 +69,12 @@ reworked_firmware:
   reasons: {0: none, 1: tilt beyond 15 degrees, 2: battery low, 3: flywheel too fast,
             4: flywheel command at its limit, 5: drive wheel too fast, 6: drive command at its limit,
             7: link silent for 3 s, 8: angle sensor data bad, 9: watchdog reset, 10: control tick late,
-            20: start refused not near the zeros, 21: start refused still moving,
+            20: start refused not near the zeros, 21: start refused still moving (1.5 degrees in 0.5 s),
             22: start refused a wheel is turning, 23: start refused battery below 23.0 V,
-            24: start refused angles not settled, 25: start refused not still after a fault}
+            24: start refused angles not settled, 25: start refused busy saving}
   flags: {1: settings from the saved block, 2: saved block invalid and defaults in use,
-          4: zeros calibrated and not saved, 8: last reset was the watchdog}
+          4: zeros calibrated and not saved, 8: last reset was the watchdog,
+          16: last calibration refused or cancelled}
   command_timeout_s: 3    # its dead-man; the app keeps every stop of its own
   app_frames:
     calibrate_zero: "79 76 C1 0A 0D"  # in a supervised run, balancing, stick released; RAM only

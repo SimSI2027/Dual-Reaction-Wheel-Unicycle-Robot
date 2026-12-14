@@ -31,7 +31,13 @@ public static class UnicycleFirmware
     /// <summary>The last reset was the watchdog.</summary>
     public const int FlagWatchdog = 8;
 
-    private const int AllFlags = FlagSaved | FlagDefaults | FlagCalibrated | FlagWatchdog;
+    /// <summary>
+    /// The last calibration was refused or cancelled: not calm enough, more than 2° from the factory zeros, or
+    /// ended by a stop, a direction or a fault. The next calibration that is taken clears it.
+    /// </summary>
+    public const int FlagCalibrationRefused = 16;
+
+    private const int AllFlags = FlagSaved | FlagDefaults | FlagCalibrated | FlagWatchdog | FlagCalibrationRefused;
 
     /// <summary>A calibrated zero stays within this of the factory zeros (the firmware's own rule).</summary>
     public const double ZeroRange = 2.0;
@@ -74,7 +80,9 @@ public static class UnicycleFirmware
                 : null;
         }
 
-        // Pages 1 to 3 never look like this: their third number stays below 100, or their first below 100.
+        // Pages 1 to 3 never look like this. Page 1 and 2: the third number stays below 100 (33 and 3, half to
+        // 1.5 times). Page 3 can show 100 there (drive I), but its first number is 25 to 75, so its "zero"
+        // would be more than 2° from the factory one.
         if (v[2] < FirstVersion || v[2] > 999 || v[3] is < 0 or > 99 || v[4] < 0 || (v[4] & ~AllFlags) != 0
             || Math.Abs(roll - factory.ZeroRoll) > ZeroRange + 0.005 || Math.Abs(pitch - factory.ZeroPitch) > ZeroRange + 0.005)
         {
@@ -93,6 +101,7 @@ public static class UnicycleFirmware
             ZeroRoll = roll,
             ZeroPitch = pitch,
             ZeroCalibrated = (v[4] & FlagCalibrated) != 0,
+            CalibrationRefused = (v[4] & FlagCalibrationRefused) != 0,
             DeadMan = known ? DeadMan : null,
             StartChecks = known,
             CanCalibrate = known,
@@ -116,11 +125,11 @@ public static class UnicycleFirmware
         9 => "its watchdog restarted it",
         10 => "its control loop ran late",
         20 => "start refused: it was not within 3° of its zeros",
-        21 => "start refused: it was still moving",
+        21 => "start refused: it was still moving (more than 1.5° in half a second)",
         22 => "start refused: a wheel was turning",
         23 => "start refused: the battery was below 23.0 V",
         24 => "start refused: its angles had not settled since it was switched on",
-        25 => "start refused: after a fault it had not been still for 2 seconds yet",
+        25 => "start refused: it was busy saving its settings",
         _ => string.Create(CultureInfo.InvariantCulture, $"a reason this app does not know (code {reason})"),
     };
 
@@ -145,6 +154,11 @@ public static class UnicycleFirmware
         if ((flags & FlagWatchdog) != 0)
         {
             texts.Add("last reset was its watchdog");
+        }
+
+        if ((flags & FlagCalibrationRefused) != 0)
+        {
+            texts.Add("last calibration refused or cancelled");
         }
 
         return texts;

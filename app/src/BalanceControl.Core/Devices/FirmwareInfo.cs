@@ -45,6 +45,9 @@ public sealed record FirmwareInfo
     /// <summary>The zeros were calibrated in this power cycle and are not saved.</summary>
     public bool ZeroCalibrated { get; init; }
 
+    /// <summary>The firmware refused or cancelled its last calibration; cleared by the next one it takes.</summary>
+    public bool CalibrationRefused { get; init; }
+
     /// <summary>The firmware switches its motors off after this long without a command; null: never.</summary>
     public TimeSpan? DeadMan { get; init; }
 

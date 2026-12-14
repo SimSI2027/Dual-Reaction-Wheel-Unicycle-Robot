@@ -97,6 +97,9 @@ internal sealed class UniRig : IDisposable
     /// <summary>The zeros a calibration ends with; null: not taken.</summary>
     public (int Roll, int Pitch)? CalibratesTo { get; set; }
 
+    /// <summary>The calibrate frame never reaches the firmware: nothing changes, and nothing is refused.</summary>
+    public bool CalibrationLost { get; set; }
+
     /// <summary>The frames only a reworked firmware understands, apart from <see cref="Frames"/>.</summary>
     public List<(DateTimeOffset Time, string Name)> Firmware { get; } = [];
 
@@ -217,7 +220,11 @@ internal sealed class UniRig : IDisposable
         {
             // The real one averages five seconds first; the page is only read after the run anyway.
             (Pages[3][0], Pages[3][1]) = (zero.Roll, zero.Pitch);
-            Pages[3][4] |= 4;
+            Pages[3][4] = (Pages[3][4] | 4) & ~16;
+        }
+        else if (!CalibrationLost)
+        {
+            Pages[3][4] |= 16; // refused or cancelled: the firmware says so itself
         }
     }
 

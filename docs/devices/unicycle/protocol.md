@@ -260,17 +260,20 @@ treats the stock program exactly as before. What follows is the reworked firmwar
   | J | Meaning | J | Meaning |
   |---|---|---|---|
   | 1 | leaned more than 15° | 20 | start refused: not within 3° of the zeros |
-  | 2 | battery below 22.2 V for 5 s | 21 | start refused: still moving |
+  | 2 | battery below 22.2 V for 5 s | 21 | start refused: still moving (more than 1.5° in half a second) |
   | 3 | flywheel too fast | 22 | start refused: a wheel is turning |
   | 4 | flywheel at full power too long | 23 | start refused: battery below 23.0 V |
   | 5 | drive wheel too fast | 24 | start refused: angles not settled since switch-on |
-  | 6 | drive motor at full power too long | 25 | start refused: not still for 2 s after a fault |
+  | 6 | drive motor at full power too long | 25 | start refused: busy saving its settings |
   | 7 | no command for 3 s (dead-man) | | |
   | 8 | angle sensor data bad | | |
   | 9 | watchdog reset | | |
   | 10 | control loop late | | |
 - **Flags** (a sum): 1 settings came from its saved block; 2 the saved block was unreadable, built-in settings in use; 4 the
-  zeros were calibrated and are not saved; 8 the last reset was the watchdog.
+  zeros were calibrated and are not saved; 8 the last reset was the watchdog; 16 the last calibration was refused or cancelled
+  (cleared by the next one that is taken).
+- After a fault the firmware keeps its motors off until the robot has been still for 2 s. A start asked for in that time is
+  refused and the reason stays the fault's; the app then says that the start was refused because the fault is still held.
 
 **What changes for the app when a version is shown**
 
@@ -289,7 +292,7 @@ stores and never reads. The app builds them only after it saw a version in the s
 
 | Frame | Effect | When the app sends it |
 |---|---|---|
-| `79 76 C1 0A 0D` | calibrate the balance zero: average the lean for 5 s, take it into RAM if it was calm and within 2° of 3.0 / 1.0 | once, on the owner's click, in a supervised run after 1.5 s, stick released, flywheels below 40, at least 6 s of run time left. A direction, a stop or a fault cancels it |
+| `79 76 C1 0A 0D` | calibrate the balance zero: average the lean for 5 s, take it into RAM if it was calm and within 2° of 3.0 / 1.0 | once, on the owner's click, in a supervised run after 1.5 s, stick released, flywheels below 40, at least 6 s of run time left. A direction, a stop or a fault cancels it. Afterwards, lying still, the app reads page 4: flag 16 means not taken; no flag and unchanged zeros are reported as "unchanged", never as taken |
 | `79 76 C2 0A 0D` | factory zeros (3.00, 1.00) again, RAM | on the owner's click, disarmed, lying still, wheels still, then read back |
 
 Neither saves anything. Saving is key 9, which the app cannot build. `79 76 C3` (built-in settings back) is not sent either.

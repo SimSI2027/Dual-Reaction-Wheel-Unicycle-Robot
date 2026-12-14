@@ -305,6 +305,7 @@ public sealed partial class SafetyController
         _calibratingSince = null;
         _calibrationRan = false;
         _firmwareNote = null;
+        _startRefused = false;
         _zerosBeforeRun = _firmware is { IsReworked: true } f ? new BalanceZeros(f.ZeroRoll, f.ZeroPitch) : null;
         OweStopLocked(link); // also without a start frame of ours: it runs until it is stopped
         _journal.Add(EventCategory.State, EventSeverity.Warning, title,

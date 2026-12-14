@@ -40,6 +40,7 @@ public sealed partial class SafetyController
     private bool _startByFrame; // this run began with a start frame of ours
     private long _startLine;
     private bool _wheelMoved;
+    private bool _startRefused; // the app saw the firmware refuse this run's start
     private string? _calibrateRequested;
     private long? _calibratingSince;
     private bool _calibrationRan;
@@ -153,20 +154,24 @@ public sealed partial class SafetyController
             return;
         }
 
+        // A start asked for while the firmware still holds a fault is refused too, and the reason stays the fault's.
+        var heldFault = _round == RoundPurpose.AfterRun && _startRefused && info.Reason != 0 && !info.ReasonIsRefusal;
+        var refusal = info.ReasonIsRefusal || heldFault;
         if (info.Reason != 0 && (before is null || before.Reason != info.Reason || _round == RoundPurpose.AfterRun))
         {
-            _journal.Add(EventCategory.Safety, EventSeverity.Warning, info.ReasonIsRefusal ? "The firmware refused the start" : "The firmware stopped by itself",
+            _journal.Add(EventCategory.Safety, EventSeverity.Warning, refusal ? "The firmware refused the start" : "The firmware stopped by itself",
                 string.Create(CultureInfo.InvariantCulture, $"{info.ReasonText} (code {info.Reason})"));
         }
 
         if (_round == RoundPurpose.AfterRun)
         {
             _firmwareNote = info.Reason == 0 ? null
+                : heldFault ? $"The robot refused the start: it still holds its last fault ({info.ReasonText}) and must lie still for 2 seconds first."
                 : info.ReasonIsRefusal ? $"The robot says: {info.ReasonText}."
                 : $"The robot stopped by itself: {info.ReasonText}.";
             if (_firmwareNote is not null)
             {
-                RaiseAlertLocked(AlertLevel.Warning, info.ReasonIsRefusal ? "The robot refused the start" : "The robot stopped by itself",
+                RaiseAlertLocked(AlertLevel.Warning, refusal ? "The robot refused the start" : "The robot stopped by itself",
                     $"{_firmwareNote} Check it before the next start.");
             }
         }
@@ -182,10 +187,22 @@ public sealed partial class SafetyController
         if (_round == RoundPurpose.AfterRun && _calibrationRan)
         {
             _calibrationRan = false;
-            RaiseAlertLocked(moved ? AlertLevel.Info : AlertLevel.Warning, moved ? "Balance zero calibrated" : "Calibration not taken",
-                moved
-                    ? string.Create(CultureInfo.CurrentCulture, $"The robot now balances to {info.ZerosText}. This lasts until it is switched off.")
-                    : "The zero did not change: the robot was not calm enough, or the result was more than 2° from the factory zeros.");
+            if (info.CalibrationRefused)
+            {
+                // The firmware says so itself (flag 16).
+                RaiseAlertLocked(AlertLevel.Warning, "Calibration not taken",
+                    string.Create(CultureInfo.CurrentCulture, $"The robot refused or cancelled it: it was not calm enough, or the result was more than 2° from the factory zeros. Its zeros are {info.ZerosText}."));
+            }
+            else if (moved)
+            {
+                RaiseAlertLocked(AlertLevel.Info, "Balance zero calibrated",
+                    string.Create(CultureInfo.CurrentCulture, $"The robot now balances to {info.ZerosText}. This lasts until it is switched off."));
+            }
+            else
+            {
+                RaiseAlertLocked(AlertLevel.Warning, "Calibration: zero unchanged",
+                    string.Create(CultureInfo.CurrentCulture, $"The robot reports no refusal, and its zeros are still {info.ZerosText}. Either the result was the same, or the command did not arrive."));
+            }
         }
     }
 
@@ -218,6 +235,7 @@ public sealed partial class SafetyController
         _telemetry.Firmware = null;
         _round = RoundPurpose.Settings;
         _startByFrame = false;
+        _startRefused = false;
         _calibrateRequested = null;
         _calibratingSince = null;
         _calibrationRan = false;
@@ -248,13 +266,14 @@ public sealed partial class SafetyController
         }
 
         _startByFrame = false;
+        _startRefused = true;
         var ran = _time.GetElapsedTime(_runStartedAt, now);
         _runFault = "The robot refused the start.";
         DisarmLocked("start refused");
         _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Run ended: the robot refused the start",
             string.Create(CultureInfo.InvariantCulture, $"no flywheel moved in {ran.TotalSeconds:0.0} s; stop, then disarm"));
         RaiseAlertLocked(AlertLevel.Warning, "The robot refused the start",
-            "Its firmware checks a start: upright within 3° of its zeros, still, all wheels still, battery above 23 V. Its motors are off. Lay it down still and the app reads the reason.");
+            "Its firmware checks a start: upright within 3° of its zeros, still, all wheels still, battery above 23 V, and 2 seconds of lying still after a fault. Its motors are off. Lay it down still and the app reads the reason.");
     }
 
     // ---- the two zero commands -----------------------------------------------------------------------
