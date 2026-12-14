@@ -1,14 +1,18 @@
 # Ledger
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-13, first public release (0.5.0).
+Last update: 2026-12-13, release 0.5.1.
 
 ## 1. Current state
 
-**The project is paused at 0.5.0**, the first public release:
-[v0.5.0](https://github.com/SimSI2027/STM32-Balance-Control/releases/tag/v0.5.0). Its files were built on a PC from the tag, because
-the release workflow stopped at a test with a timing problem. The test is fixed on `main`; the next tag is the first real try of that
-workflow's last two steps.
+**The project is paused at 0.5.1**: [v0.5.1](https://github.com/SimSI2027/STM32-Balance-Control/releases/tag/v0.5.1), tested, built and
+published by the release workflow. It holds items 1 to 4 of the [improvement review](IMPROVEMENTS.md): "stopped" is said only with
+evidence, Space and Esc stop at all times while connected, `uni drive` has correct advice and the app's checks. **All of it was tested in
+the simulator and with fakes only, not on a robot.**
+
+**Releasing:** set the version in `gui/Directory.Build.props`, `pyproject.toml` and `src/stm32bc/__init__.py`, add its changelog section, push
+`main`, run the Release workflow by hand (dry run, publishes nothing), then push the tag `v<version>`. `BalanceControl.exe` keeps that
+name in every release: the README's download link depends on it.
 
 **Bike.** Drives from the PC keyboard and from the app, and balances when it is let go at the right moment: 12 of 12 starts on the
 app's cue. Its settings were never changed. The app was last run on it as 0.3.0.
@@ -55,18 +59,18 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - USB keeps a board powered with the switch off: RAM tuning survives until both are off, and the unicycle then reads 3.6 V.
 - The unicycle's angles creep for some seconds after switch-on. The app waits until they stand still; that wait has not been seen on
   the robot yet.
-- Never tried on the unicycle: a link drop, and the four diagonal directions.
+- Never tried on the unicycle: the 0.5.1 stop changes, a link drop, and the four diagonal directions.
 - The bike's battery reading collapses while its wheel runs fast. One charger did not charge.
 
 ## 5. Next, in this order
 
-1. **Unicycle driving test.**
-2. **Unicycle firmware**: backup and a rebuild that works, then one run for the firmware rework.
-3. **Bike battery and charger check.**
+1. **Bike: battery and charger check, then 0.5.1 on the bike** (review item 5, Opus 5.5, with the owner).
+2. **Unicycle driving test** (item 10). First Space while disarmed, then a link drop: check the red warning and the stop afterwards.
+3. **Unicycle firmware** (item 6): backup and a rebuild that works, then one run for the firmware rework.
 
-Details: [roadmap](roadmap.md). Background: [development log](development-log.md), [tuning plan](devices/unicycle/tuning-plan.md).
+The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadmap.md). Background: [development log](development-log.md), [tuning plan](devices/unicycle/tuning-plan.md).
 
 ## 6. Start prompt for the next session
 
-> Read CLAUDE.md and docs/LEDGER.md. The project was paused at 0.5.0. Start with step 1 of "Next": the unicycle driving test.
+> Read CLAUDE.md and docs/LEDGER.md. The project was paused at 0.5.1. Start with step 1 of "Next": the bike's battery, then 0.5.1 on the bike.
 > Say what you need from me before anything is switched on.

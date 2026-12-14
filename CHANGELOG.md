@@ -7,6 +7,10 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- README and release notes start with a download link that always gives the newest `BalanceControl.exe`, and four steps to run it.
+
 ## [0.5.1] - 2026-12-13
 
 Safety fixes, tested in the simulator and with fakes, **not yet on either robot**. The power switch is still the only sure stop.

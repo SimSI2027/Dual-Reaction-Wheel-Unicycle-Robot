@@ -17,7 +17,7 @@ The list is ranked: number 1 comes first. Finished items stay in the list, marke
 | 1 | **Done (0.5.1).** The app can say "was stopped" while the unicycle still balances | S | Opus 5.5 |
 | 2 | **Done (0.5.1).** Space and Esc do nothing while disarmed, even if the robot runs | M | Opus 5.5 |
 | 3 | **Done (0.5.1).** `uni drive` gives wrong safety advice and has fewer checks than the app | M | Opus 5.5 |
-| 4 | Prove the release workflow | S | Sonnet 5.5 |
+| 4 | **Done (0.5.1).** Prove the release workflow | S | Sonnet 5.5 |
 | 5 | Run the published version on the bike, battery first | M, owner | Opus 5.5 |
 | | **Should** | | |
 | 6 | Unicycle firmware rework | L, owner | Opus 5.5, then one Fable 5.2 run |
@@ -70,6 +70,8 @@ The only run failed at a racy test, since fixed. "Pack" and "Publish" have never
 the C# tests, not the Python ones.
 *Why:* the next tag would be the first real test, in public.
 *Fix:* add a manual dry run that builds, packs and keeps the files without publishing. Then release v0.5.1 with items 1 to 3.
+**Done**: the dry run passed, and v0.5.1 was tested, built, packed and published by the workflow itself. Only its notes were
+extended by hand afterwards, with the download steps; from the next release on the workflow adds them.
 
 **5. Run the published version on the bike, battery first** (*known*)
 0.4.0, 0.5.0 and 0.5.1 have never run on the bike, yet the download offers to drive it. Still owed: connecting, the blocking warning when

@@ -1,5 +1,18 @@
 # STM32-Balance-Control
 
+[![Download for Windows](docs/assets/download-for-windows.svg)](https://github.com/SimSI2027/STM32-Balance-Control/releases/latest/download/BalanceControl.exe)
+
+## Download and run
+
+1. **Download** [`BalanceControl.exe`](https://github.com/SimSI2027/STM32-Balance-Control/releases/latest/download/BalanceControl.exe), always the newest version.
+2. **Run** it: double-click, nothing to install. If Windows SmartScreen appears: **More info** > **Run anyway** (the exe is not signed).
+3. **You need** Windows 10 (2004 or newer) or 11, 64-bit, and Bluetooth LE for a real robot.
+4. **No robot?** Press **Try demo** on the first screen. Have one? Read the warning below first.
+
+Older versions, the zip with the licence notices and `SHA256SUMS.txt`: [Releases](https://github.com/SimSI2027/STM32-Balance-Control/releases).
+
+## What it is
+
 A Windows app and a Python toolkit to watch and drive two small self-balancing robots over Bluetooth,
 and the notes on how their undocumented protocols were worked out.
 
@@ -34,15 +47,6 @@ and the notes on how their undocumented protocols were worked out.
 These are kit robots sold under several names. Yours may look the same and run different firmware. The app
 checks what it can (telemetry format, battery, settings), but **check the protocol notes against your
 robot before you send anything**. No firmware is changed, ever: nothing here can flash a chip.
-
-## Download
-
-Get the latest build from [**Releases**](https://github.com/SimSI2027/STM32-Balance-Control/releases): the zip holds
-`BalanceControl.exe` and its licence notices. Windows 10 2004 or newer, 64-bit. No installation, and .NET is not
-needed. The exe is not signed, so Windows SmartScreen may ask before the first start; `SHA256SUMS.txt` lets you
-check the file.
-
-Start with **Try demo** on the first screen.
 
 ## Run from source
 

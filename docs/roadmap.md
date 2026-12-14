@@ -1,6 +1,7 @@
 # Roadmap
 
-The project is **paused at 0.5.1**. This is what comes next, in order.
+The project is **paused at 0.5.1**. These are the three large pieces. The [improvement review](IMPROVEMENTS.md) ranks all open work
+and puts the bike check (number 3 here) first.
 
 ## 1. Unicycle: driving test
 
