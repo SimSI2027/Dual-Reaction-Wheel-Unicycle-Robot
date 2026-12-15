@@ -62,7 +62,7 @@ turn; data pack README): heading behaviour is tested in M9 and U6 to U9, not by 
 | M10 | `C1` on the model with `roll_balance` set to 2.5 and to 3.6: taken within 0.1° of it |
 | M11 | the zeros say 3.0 while the plant balances at 2.5 and at 3.6: after 20 s the estimate is within 0.1° and the mean opposed speed within ±10 (CT-7, CT-14) |
 | M12 | attitude filter: raw gyro and accelerometer synthesised from the plant's motion (gravity plus the drive wheel's acceleration at the sensor's height, open point O5) give angles within CT-3 |
-| M13 | the drive belt (CT-18): true slack 0, 4, 8.5 and 14 counts, each with the slack setting at its built-in value, 0, 3 and 20 counts (set over page 6): stands, takes a push from behind, stands on |
+| M13 | the drive belt (CT-18): true slack 0, 4, 8.5 and 14 counts, each with the slack setting at its built-in value, 0, 3 and 20 counts (set over page 6), and the limit at both ends of its bounds: stands, takes a push from behind, stands on |
 
 M1 to M6 and M9 to M12 hold on two plants each: the one with the slack drive belt and the older one without *(added in
 S5, 2026-12-15; until then they ran on the older one)*.

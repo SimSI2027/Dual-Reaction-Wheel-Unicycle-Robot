@@ -114,7 +114,7 @@ def summary(results: list[dict]) -> dict:
     out["turned_within_5_deg"] = sum(r["turn_done"] for r in good)
     for key in ("sway_roll", "sway_pitch", "lean_after_push", "opposed", "fastest_wheel", "turn_error", "estimate_error"):
         values = [r[key] for r in good]
-        out[key] = {name: round(float(np.percentile(values, q)), 2) for name, q in (("median", 50), ("p95", 95), ("worst", 100))}
+        out[key] = {name: round(float(np.percentile(values, q)), 2) for name, q in (("median", 50), ("p95", 95), ("worst", 100)) if len(values)}
     return out
 
 

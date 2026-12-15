@@ -132,10 +132,10 @@ From the data pack and its model; each point shapes a requirement below.
 | Slot | Setting | Unit | Built-in | Bounds |
 |---|---|---|---|---|
 | G | slack of the belt; 0 = no gentle push | 0.1 counts | 85 | 0 to 200 |
-| H | largest change of the drive command | PWM per tick | 1000 | 150 to 1000 |
+| H | largest change of the drive command | PWM per tick | 380 | 250 to 1000 |
 
 - H never allows more than CT-8 does (1000). Neither setting can weaken a safety rule: the drive wheel's rules ([SF-5](04-safety.md)) read
-  the encoder and the command, not these. A slack set wrong by any amount within the bounds must not make the
+  the encoder and the command, not these. A slack or a limit set anywhere within the bounds must not make the
   nominal robot fall (test M13).
 
 ## Features

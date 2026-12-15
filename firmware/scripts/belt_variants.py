@@ -3,10 +3,11 @@
 """What helps against the drive belt's slack? The same simulated robots with five control laws. Nothing here touches a robot.
 
     python firmware/scripts/belt_variants.py            # about 3 min; writes docs/firmware/figures/belt-variants.json
-    python firmware/scripts/belt_variants.py --check    # only: is the variant "take-up" what the firmware has built in?
+    python firmware/scripts/belt_variants.py --check    # only: is the variant "both" what the firmware has built in?
 
-Before: the control law of S4, from git. The other four are today's, each with constants tuned for it by the same search (docs/firmware/CONTROL.md;
-the built-in variant was then checked and adjusted by hand): no compensation, only the gentle push that closes the gap, only a limit on the drive command's change, both.
+Before: the control law of S4, from git. The other four are today's: no compensation, only the gentle push that closes the gap, only a limit on
+the drive command's change, both. A search of equal length chose the constants of each (docs/firmware/CONTROL.md); those of the two with the gentle push
+were then checked and adjusted by hand and differ in the limit only.
 The constants are in belt-constants.json beside this file. Robots 0 to 999 and 1000 to 1999 of monte_carlo.py; the tuning used 3000 to 9000.
 """
 
@@ -28,7 +29,7 @@ MODEL = "docs/research/data-pack/model"
 CONSTANTS = json.loads((Path(__file__).with_name("belt-constants.json")).read_text(encoding="utf-8"))
 OUT = ROOT / "docs" / "firmware" / "figures" / "belt-variants.json"
 BEFORE = "e942693"  # S4's control law, with the Monte Carlo that knows the belt
-BUILT_IN = "take-up"
+BUILT_IN = "both"
 PLANTS = {"slack as measured, 6 to 14": ["--slack", "6", "14"], "slack 0 to 6, a tightened belt": ["--slack", "0", "6"], "older drive model": None}
 
 

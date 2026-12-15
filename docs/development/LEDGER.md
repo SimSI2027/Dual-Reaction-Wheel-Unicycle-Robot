@@ -1,7 +1,7 @@
 # Ledger
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-15: open firmware S4 done (attitude filter, control law, hardware layer, bootloader, tests on an emulated chip); no robot. Branch
+Last update: 2026-12-15: open firmware S5 done (the drive belt's slack measured, modelled and compensated; the owner's answers built in); no robot. Branch
 `cleanroom/fw2-framework`, not merged.
 
 ## 1. Current state
@@ -86,20 +86,23 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 
 ## 4b. Open firmware: where it stands (branch `cleanroom/fw2-framework`, not merged, never on a robot)
 
-**[Status page](../firmware/STATUS.md)** with an animation, [acceptance](../firmware/ACCEPTANCE-S4.md), [control law and margins](../firmware/CONTROL.md),
-[log of S4](../firmware/S4-LOG.md).
+**[Status page](../firmware/STATUS.md)** with figures, [acceptance](../firmware/ACCEPTANCE-S5.md), [control law and margins](../firmware/CONTROL.md),
+logs of [S4](../firmware/S4-LOG.md) and [S5](../firmware/S5-LOG.md).
 
-- **Every task of the [work plan](../firmware/WORKPLAN.md) is done.** In simulation it balances, drives and turns (360° in about a minute).
-- **Robustness:** 1000 made-up robots the gains were not chosen with: 659 of 662 stood with up to 5 ms more sensor delay than identified,
-  294 of 338 with 10 ms more. Front to back is the weak axis; delay is the first thing to measure on the robot.
-- **The linked programs run on an emulated chip** (`firmware/tests/target/`): same motor commands as the PC build in 6,100 ticks, whole
-  updates with power cuts. Longest tick 1.64 ms of 2.0 (estimate); firmware 30 KB of 110, bootloader 20 KB of 32.
-- **Tests:** `host_tests.py` (19 programs, R1 to R7, 16 of 17 model tests), `test_target.py` (47 checks), `monte_carlo.py`. **M6 is not met** (Q22).
+- In simulation it balances, drives and turns (360° in about a minute). **The [work plan](../firmware/WORKPLAN.md) is done.**
+- **The drive belt** (owner: the push comes too late and too hard): the recordings show 8 to 10 counts of slack, 10 ms dead time and a 60 ms motor lag
+  ([belt.md](../research/data-pack/results/belt.md)). The plant model has a drive with that belt now, beside the older one without. The firmware closes the gap with a
+  gentle push, limits the command's change, and has a retuned pitch loop. Slack and limit are settings on page 6 (command `61`), in RAM until saved.
+- **Robustness**, made-up robots not used for tuning in S5: with the slack belt 997 and 994 of 1000 stand (S4's control: 655 and 687), the rest never started; on the older
+  drive model 987 and 978 (950 and 953). Front to back with 10 ms more delay is still the weak point; delay is the first thing to measure on the robot.
+- **The linked programs run on an emulated chip** (`firmware/tests/target/`). Longest tick 1.66 ms of 2.0 (estimate); firmware 31 KB of 110, bootloader
+  20 KB of 32.
+- **Tests:** `host_tests.py` (19 programs, R1 to R7, 18 of 18 model tests), `test_target.py` (47 checks), `monte_carlo.py`, `design_control.py --check`.
 - **14 board values are open**: a robot build does not compile. Tests use invented ones (`firmware/tests/board/`), never for the robot.
 - **Terminology:** *reaction-wheel unicycle robot*, **reaction wheel A / B** (`fly_a`, `fly_b` stay as data names).
-- **For the owner:** Q22 (how to word "at rest" in CT-9 and M6; the proposal is in [QUESTIONS](../../firmware/QUESTIONS.md)); Q21 (HW-5 has the drive command's
-  sign the other way round than the recordings); burst speed 37.5, turn rate 45 °/s and drive ramp 10 instead of the starting values 35, 40 and 24.
-  Later: a signing key outside the repository (`pack_image.py keygen`), its public half in `firmware/boot/bl_key.h` (all zeros now).
+- **For the owner:** Q23 (tests M9 and M10 look at one noisy run and pass partly by luck; proposal in [QUESTIONS](../../firmware/QUESTIONS.md)); whether the app may send
+  settings frames for page 6 ([APP-CHANGES](../firmware/APP-CHANGES.md), row 7). Later: a signing key outside the repository (`pack_image.py keygen`), its public
+  half in `firmware/boot/bl_key.h` (all zeros now).
 
 ## 5. Next, in this order
 
@@ -107,24 +110,24 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 
 | Session | Work | Robot |
 |---|---|---|
-| S1 to S4 | specification and data pack; safety core; the rest of the firmware, bootloader, simulation | done, on its branch |
-| **S5** | **independent review** of control law, bootloader and hardware layer against the specification; clean-room and privacy scan; the owner's answers built in; merge | none |
-| S6 | open points and sensor delay measured, bench tests B1 to B12, upright tests U1 to U9, one approval at a time. **Needs a new flash approval**: "never flash" holds until the owner says otherwise | yes |
+| S1 to S5 | specification and data pack; safety core; the rest of the firmware, bootloader, simulation; the slack belt | done, on its branch |
+| **S6** | **independent review** of control law, bootloader and hardware layer against the specification; clean-room and privacy scan; the owner's answers built in; merge | none |
+| S7 | open points and sensor delay measured, bench tests B1 to B12, upright tests U1 to U9, one approval at a time. **Needs a new flash approval**: "never flash" holds until the owner says otherwise | yes |
 
-Before S6, in the ordinary working copy: [what the app needs](../firmware/APP-CHANGES.md) (at least its points 1 and 2).
+Before S7, in the ordinary working copy: [what the app needs](../firmware/APP-CHANGES.md) (at least its points 1 and 2).
 
 Besides: **app 0.6.2**, the automatic calibration (owner's decision first: take a calm result within 1° of the factory zero, ask only after the
 flywheels stopped drifting); **bike**: battery and charger check, then 0.6.1 on the bike.
 
 The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadmap.md). Background: [development log](development-log.md).
 
-## 6. Start prompt for the next session (S5: independent review)
+## 6. Start prompt for the next session (S6: independent review; Opus 5.5 xhigh, a fresh session)
 
 > Work only in the clean-room clone, on `cleanroom/fw2-framework`. Read docs/firmware-spec/CLEANROOM.md and follow it strictly (never `.local/`, vendor
 > material or the private firmware; no forks, subagents or parallel workers; no robot: never connect, send or flash; create no signing key). Then read
-> docs/development/LEDGER.md, docs/firmware/STATUS.md, ARCHITECTURE.md, CONTROL.md, S4-LOG.md, ACCEPTANCE-S4.md and firmware/QUESTIONS.md. You did not write this code:
+> docs/development/LEDGER.md, docs/firmware/STATUS.md, ARCHITECTURE.md, CONTROL.md, S4-LOG.md, S5-LOG.md, ACCEPTANCE-S5.md and firmware/QUESTIONS.md. You did not write this code:
 > review it against docs/firmware-spec/, requirement by requirement, in the order of "What Fable should check" in WORKPLAN.md. Look hardest at: the safe
 > state and the first instructions after reset (hal/stm32f1/chip.c, startup.c) against RM0008; the flash driver's address guard; that nothing starts an image
-> that was never verified; the register model of tests/host/sim_chip.h and tests/target/chip.py, which was written by the same hand as the code it checks;
-> Monte Carlo robot 1862 (rocks, then runs away while driving); the time budget's assumption of 2 cycles an instruction. Fix what is clear, with a test first;
-> write down the rest in docs/firmware/REVIEW-S5.md. Never loosen a criterion or a safety rule. Commit after every step, push, end with CI green.
+> that was never verified; the belt code in core/control.c (follow_belt, take_up, eased) and whether its gains fit the model rather than the robot; the register model of tests/host/sim_chip.h and tests/target/chip.py, which was written by the same hand as the code it checks;
+> Monte Carlo robot 1862 (stands with the belt, still runs away on the older drive model); the margins with 10 ms more delay; the time budget's assumption of 2 cycles an instruction. Fix what is clear, with a test first;
+> write down the rest in docs/firmware/REVIEW-S6.md. Never loosen a criterion or a safety rule. Commit after every step, push, end with CI green.

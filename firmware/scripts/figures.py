@@ -237,7 +237,7 @@ def belt_figure() -> dict:
         for tree in (old, host_tests.FW):
             out = Path(folder) / "trace.json"
             subprocess.run([sys.executable, str(tree / "tests" / "model" / script.name), str(out)], check=True)
-            runs.append({k: np.array(v) for k, v in json.loads(out.read_text(encoding="utf-8")).items()})
+            runs.append({k: v if k == "facts" else np.array(v) for k, v in json.loads(out.read_text(encoding="utf-8")).items()})
     push, t0, t1 = 14.0, 13.9, 15.5
     fig, axes = plt.subplots(4, 2, figsize=(9.2, 7.6), sharex=True, sharey="row", gridspec_kw={"hspace": 0.5, "wspace": 0.08})
     facts = {}
@@ -247,7 +247,7 @@ def belt_figure() -> dict:
         hit = np.diff(r["rate"], prepend=r["rate"][0])  # what the body gets within one tick
         for ax, lines, title in zip(axes[:, column], (
                 [("command", r["command"], BLUE)],
-                [("motor", r["motor"], BLUE), ("wheel behind the belt", r["wheel"], ORANGE)],
+                [("motor", r["motor"], BLUE), ("wheel", r["wheel"], ORANGE)],
                 [("hit", hit, BLUE)],
                 [("lean", r["lean"], BLUE)]),
                 ("motor command (PWM)", "speed (counts per tick)", "push on the body within one tick (degrees per second)", "lean front to back (degrees)")):
@@ -256,13 +256,7 @@ def belt_figure() -> dict:
         axes[0, column].annotate({"before": "Before: the belt's slack ignored", "now": "Now: slack taken up gently"}[name], (0, 1), xytext=(0, 24),
                                  xycoords="axes fraction", textcoords="offset points", fontsize=10.5, color=INK)
         axes[-1, column].set_xlabel("seconds after a push from behind")
-        calm = (r["t"] >= 10) & (r["t"] < push)
-        after = (r["t"] >= push) & (r["t"] < push + 3)
-        facts[name] = {"stood": bool(r["stood"]), "hardest_hit_standing": round(float(abs(hit[calm]).max()), 1),
-                       "hits_over_3_a_second_standing": round(float((abs(hit[calm]) > 3).sum() / 4), 1),
-                       "hardest_hit_after_the_push": round(float(abs(hit[after]).max()), 1),
-                       "sway": round(float(r["lean"][calm].std()), 2), "lean_after_the_push": round(float(abs(r["lean"][after]).max()), 1),
-                       "strongest_command_after_the_push": round(float(abs(r["command"][after]).max()))}
+        facts[name] = r["facts"]
     save(fig, "belt-slack")
     return facts
 

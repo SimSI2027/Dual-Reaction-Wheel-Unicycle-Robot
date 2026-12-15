@@ -15,7 +15,7 @@
    "DRIVE_SPEED_PER_PWM": "0.00953f"
   },
   "page 2": "{334, 1002, 668}, {460, 1378, 919}, {206, 616, 411}, {0, 2648, 1324}, {0, 900, 226}",
-  "belt": "{0, 200, 0}, {150, 1000, 1000}"
+  "belt": "{0, 200, 0}, {250, 1000, 1000}"
  },
  "take-up": {
   "defines": {
@@ -40,7 +40,7 @@
    "DRIVE_SPEED_PER_PWM": "0.0075f"
   },
   "page 2": "{287, 861, 574}, {455, 1365, 910}, {190, 572, 381}, {0, 2678, 1339}, {0, 900, 560}",
-  "belt": "{0, 200, 85}, {150, 1000, 1000}"
+  "belt": "{0, 200, 85}, {250, 1000, 1000}"
  },
  "limit": {
   "defines": {
@@ -58,31 +58,31 @@
    "DRIVE_SPEED_PER_PWM": "0.00596f"
   },
   "page 2": "{300, 900, 600}, {439, 1317, 878}, {194, 582, 388}, {0, 2662, 1331}, {0, 900, 736}",
-  "belt": "{0, 200, 0}, {150, 1000, 969}"
+  "belt": "{0, 200, 0}, {250, 1000, 969}"
  },
  "both": {
   "defines": {
-   "PITCH_PAST_1": "0.587f",
-   "PITCH_PAST_2": "0.403f",
-   "PITCH_TORQUE": "(-0.391f)",
-   "PITCH_TRIM_RATE": "0.526f",
-   "DRIVE_FRICTION": "214.0f",
-   "KICK_LEAST": "330.0f",
-   "KICK_PLAIN": "718.0f",
-   "TAKE_UP_LEAST": "265.0f",
-   "TAKE_UP_SPEED": "2.47f",
-   "TAKE_UP_MORE": "4.04f",
-   "TAKE_UP_START": "562.0f",
-   "TAKE_UP_GAIN": "39.0f",
-   "TAKE_UP_MOST": "758.0f",
-   "BELT_TIGHT": "0.821f",
-   "FRICTION_SOFT": "30.0f",
-   "LEAN_PER_SPEED": "0.0587f",
-   "SPEED_EASE": "11.1f",
-   "SPEED_REST": "0.759f",
-   "DRIVE_SPEED_PER_PWM": "0.00774f"
+   "PITCH_PAST_1": "0.541f",
+   "PITCH_PAST_2": "0.48f",
+   "PITCH_TORQUE": "(-0.337f)",
+   "PITCH_TRIM_RATE": "0.5f",
+   "DRIVE_FRICTION": "235.0f",
+   "KICK_LEAST": "261.0f",
+   "KICK_PLAIN": "730.0f",
+   "TAKE_UP_LEAST": "286.0f",
+   "TAKE_UP_SPEED": "2.52f",
+   "TAKE_UP_MORE": "3.96f",
+   "TAKE_UP_START": "528.0f",
+   "TAKE_UP_GAIN": "20.4f",
+   "TAKE_UP_MOST": "900.0f",
+   "BELT_TIGHT": "1.18f",
+   "FRICTION_SOFT": "198.0f",
+   "LEAN_PER_SPEED": "0.05f",
+   "SPEED_EASE": "10.0f",
+   "SPEED_REST": "0.6f",
+   "DRIVE_SPEED_PER_PWM": "0.0075f"
   },
-  "page 2": "{300, 902, 601}, {454, 1360, 907}, {182, 548, 365}, {0, 2118, 1059}, {0, 900, 750}",
-  "belt": "{0, 200, 107}, {150, 1000, 809}"
+  "page 2": "{287, 861, 574}, {455, 1365, 910}, {190, 572, 381}, {0, 2678, 1339}, {0, 900, 560}",
+  "belt": "{0, 200, 85}, {250, 1000, 380}"
  }
 }

@@ -1,0 +1,255 @@
+{
+ "robots": 1000,
+ "good": 978,
+ "seconds_each": 74.0,
+ "by_delay": {
+  "0": [
+   338,
+   340
+  ],
+  "1": [
+   320,
+   322
+  ],
+  "2": [
+   320,
+   338
+  ]
+ },
+ "failed": [
+  {
+   "number": 1063,
+   "delay": 2,
+   "noise": 1.62,
+   "floor": 1.29,
+   "slack": 0.0,
+   "ended_s": 22.35,
+   "reason": 1
+  },
+  {
+   "number": 1099,
+   "delay": 2,
+   "noise": 1.13,
+   "floor": 1.76,
+   "slack": 0.0,
+   "ended_s": 23.11,
+   "reason": 1
+  },
+  {
+   "number": 1101,
+   "delay": 2,
+   "noise": 1.83,
+   "floor": 1.06,
+   "slack": 0.0,
+   "ended_s": 22.37,
+   "reason": 1
+  },
+  {
+   "number": 1194,
+   "delay": 2,
+   "noise": 1.72,
+   "floor": 1.92,
+   "slack": 0.0,
+   "ended_s": 0.0,
+   "reason": 24
+  },
+  {
+   "number": 1216,
+   "delay": 2,
+   "noise": 1.92,
+   "floor": 1.95,
+   "slack": 0.0,
+   "ended_s": 0.0,
+   "reason": 24
+  },
+  {
+   "number": 1332,
+   "delay": 2,
+   "noise": 0.76,
+   "floor": 1.32,
+   "slack": 0.0,
+   "ended_s": 22.29,
+   "reason": 1
+  },
+  {
+   "number": 1340,
+   "delay": 2,
+   "noise": 1.88,
+   "floor": 1.14,
+   "slack": 0.0,
+   "ended_s": 0.0,
+   "reason": 24
+  },
+  {
+   "number": 1363,
+   "delay": 1,
+   "noise": 1.84,
+   "floor": 1.1,
+   "slack": 0.0,
+   "ended_s": 0.0,
+   "reason": 24
+  },
+  {
+   "number": 1432,
+   "delay": 2,
+   "noise": 1.82,
+   "floor": 1.51,
+   "slack": 0.0,
+   "ended_s": 0.0,
+   "reason": 24
+  },
+  {
+   "number": 1529,
+   "delay": 2,
+   "noise": 0.52,
+   "floor": 1.8,
+   "slack": 0.0,
+   "ended_s": 22.34,
+   "reason": 1
+  },
+  {
+   "number": 1551,
+   "delay": 2,
+   "noise": 1.43,
+   "floor": 1.19,
+   "slack": 0.0,
+   "ended_s": 22.36,
+   "reason": 1
+  },
+  {
+   "number": 1558,
+   "delay": 2,
+   "noise": 0.85,
+   "floor": 1.61,
+   "slack": 0.0,
+   "ended_s": 22.55,
+   "reason": 1
+  },
+  {
+   "number": 1647,
+   "delay": 1,
+   "noise": 1.54,
+   "floor": 1.41,
+   "slack": 0.0,
+   "ended_s": 22.37,
+   "reason": 1
+  },
+  {
+   "number": 1663,
+   "delay": 2,
+   "noise": 0.84,
+   "floor": 1.08,
+   "slack": 0.0,
+   "ended_s": 22.54,
+   "reason": 1
+  },
+  {
+   "number": 1664,
+   "delay": 2,
+   "noise": 1.91,
+   "floor": 1.13,
+   "slack": 0.0,
+   "ended_s": 23.48,
+   "reason": 1
+  },
+  {
+   "number": 1690,
+   "delay": 2,
+   "noise": 1.33,
+   "floor": 1.9,
+   "slack": 0.0,
+   "ended_s": 22.96,
+   "reason": 1
+  },
+  {
+   "number": 1759,
+   "delay": 2,
+   "noise": 0.67,
+   "floor": 1.25,
+   "slack": 0.0,
+   "ended_s": 22.04,
+   "reason": 1
+  },
+  {
+   "number": 1835,
+   "delay": 2,
+   "noise": 1.11,
+   "floor": 1.74,
+   "slack": 0.0,
+   "ended_s": 22.28,
+   "reason": 1
+  },
+  {
+   "number": 1862,
+   "delay": 0,
+   "noise": 1.46,
+   "floor": 1.12,
+   "slack": 0.0,
+   "ended_s": 23.19,
+   "reason": 5
+  },
+  {
+   "number": 1870,
+   "delay": 2,
+   "noise": 0.95,
+   "floor": 1.66,
+   "slack": 0.0,
+   "ended_s": 22.32,
+   "reason": 1
+  },
+  {
+   "number": 1948,
+   "delay": 0,
+   "noise": 1.84,
+   "floor": 1.44,
+   "slack": 0.0,
+   "ended_s": 0.0,
+   "reason": 24
+  },
+  {
+   "number": 1968,
+   "delay": 2,
+   "noise": 0.95,
+   "floor": 1.49,
+   "slack": 0.0,
+   "ended_s": 22.24,
+   "reason": 1
+  }
+ ],
+ "turned_within_5_deg": 939,
+ "sway_roll": {
+  "median": 0.08,
+  "p95": 0.17,
+  "worst": 0.92
+ },
+ "sway_pitch": {
+  "median": 0.29,
+  "p95": 0.71,
+  "worst": 3.08
+ },
+ "lean_after_push": {
+  "median": 1.77,
+  "p95": 3.33,
+  "worst": 11.38
+ },
+ "opposed": {
+  "median": 0.36,
+  "p95": 8.2,
+  "worst": 20.89
+ },
+ "fastest_wheel": {
+  "median": 56.0,
+  "p95": 60.0,
+  "worst": 65.0
+ },
+ "turn_error": {
+  "median": 0.39,
+  "p95": 2.62,
+  "worst": 29.11
+ },
+ "estimate_error": {
+  "median": 0.06,
+  "p95": 0.24,
+  "worst": 0.6
+ }
+}

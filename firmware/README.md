@@ -11,7 +11,7 @@ In full: [`docs/firmware/STATUS.md`](../docs/firmware/STATUS.md).
 |---|---|
 | [`docs/firmware/ARCHITECTURE.md`](../docs/firmware/ARCHITECTURE.md) | folders, modules, tick, state machine, bootloader |
 | [`docs/firmware/CONTROL.md`](../docs/firmware/CONTROL.md), [`GAINS.md`](../docs/firmware/GAINS.md) | the control law: design, margins, weaknesses; the 15 gains |
-| [`docs/firmware/ACCEPTANCE-S4.md`](../docs/firmware/ACCEPTANCE-S4.md) | every test of the specification with its result |
+| [`docs/firmware/ACCEPTANCE-S5.md`](../docs/firmware/ACCEPTANCE-S5.md) | every test of the specification with its result |
 | [`docs/firmware/REVIEW-S2.md`](../docs/firmware/REVIEW-S2.md) | review of the specification, terminology |
 | [`docs/firmware/WORKPLAN.md`](../docs/firmware/WORKPLAN.md) | how it was built, task by task |
 | [`QUESTIONS.md`](QUESTIONS.md), [`PROVENANCE.md`](PROVENANCE.md), [`THIRD-PARTY.md`](THIRD-PARTY.md) | open questions, what each file was written from, outside code |

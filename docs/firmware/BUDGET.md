@@ -12,9 +12,9 @@ chosen high; bench test B7 measures the real time. The longest tick found in eac
 | State | Instructions | Estimate |
 |---|---|---|
 | Motors off, standing ready | 44,255 | 1.23 ms |
-| Balancing | 57,807 | 1.61 ms |
-| Turning by 90° | 57,414 | 1.59 ms |
-| Balancing, 32 bytes of commands in every tick | 59,906 | 1.66 ms |
+| Balancing | 57,883 | 1.61 ms |
+| Turning by 90° | 57,839 | 1.61 ms |
+| Balancing, 32 bytes of commands in every tick | 59,722 | 1.66 ms |
 
 The limit is 2.0 ms of the 5 ms (05-timing); the longest tick takes 1.66 ms. Where an average balancing
 tick goes:
@@ -22,8 +22,8 @@ tick goes:
 | Part | Instructions | Estimate |
 |---|---|---|
 | Reading the sensor over its two wires | 24,950 | 0.69 ms |
-| Soft-float arithmetic (attitude filter and control law) | 21,591 | 0.60 ms |
-| Everything else | 8,130 | 0.23 ms |
+| Soft-float arithmetic (attitude filter and control law) | 21,607 | 0.60 ms |
+| Everything else | 8,132 | 0.23 ms |
 
 More than half of the sensor's share is waiting for the wires. If the bench shows too little room, the chip's own I2C
 unit would shorten it.

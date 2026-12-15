@@ -1,0 +1,1024 @@
+{
+ "before": {
+  "slack as measured, 6 to 14": {
+   "robots 0 to 999": {
+    "stood": 655,
+    "by_delay": {
+     "0": [
+      239,
+      329
+     ],
+     "1": [
+      241,
+      324
+     ],
+     "2": [
+      175,
+      347
+     ]
+    },
+    "turned": 556,
+    "sway_pitch": {
+     "median": 0.77,
+     "p95": 4.65,
+     "worst": 6.37
+    },
+    "lean_after_push": {
+     "median": 5.08,
+     "p95": 9.85,
+     "worst": 12.09
+    },
+    "stopped_by": {
+     "1": 5,
+     "5": 337,
+     "24": 3
+    }
+   },
+   "robots 1000 to 1999": {
+    "stood": 687,
+    "by_delay": {
+     "0": [
+      275,
+      340
+     ],
+     "1": [
+      235,
+      322
+     ],
+     "2": [
+      177,
+      338
+     ]
+    },
+    "turned": 586,
+    "sway_pitch": {
+     "median": 0.75,
+     "p95": 4.69,
+     "worst": 6.63
+    },
+    "lean_after_push": {
+     "median": 5.17,
+     "p95": 9.87,
+     "worst": 12.89
+    },
+    "stopped_by": {
+     "1": 7,
+     "5": 300,
+     "24": 6
+    }
+   }
+  },
+  "slack 0 to 6, a tightened belt": {
+   "robots 0 to 999": {
+    "stood": 677,
+    "by_delay": {
+     "0": [
+      244,
+      329
+     ],
+     "1": [
+      250,
+      324
+     ],
+     "2": [
+      183,
+      347
+     ]
+    },
+    "turned": 613,
+    "sway_pitch": {
+     "median": 0.63,
+     "p95": 3.84,
+     "worst": 6.03
+    },
+    "lean_after_push": {
+     "median": 4.24,
+     "p95": 9.29,
+     "worst": 11.77
+    },
+    "stopped_by": {
+     "1": 5,
+     "3": 1,
+     "5": 314,
+     "24": 3
+    }
+   },
+   "robots 1000 to 1999": {
+    "stood": 712,
+    "by_delay": {
+     "0": [
+      271,
+      340
+     ],
+     "1": [
+      249,
+      322
+     ],
+     "2": [
+      192,
+      338
+     ]
+    },
+    "turned": 652,
+    "sway_pitch": {
+     "median": 0.64,
+     "p95": 3.83,
+     "worst": 6.67
+    },
+    "lean_after_push": {
+     "median": 4.82,
+     "p95": 9.63,
+     "worst": 12.56
+    },
+    "stopped_by": {
+     "1": 3,
+     "5": 279,
+     "24": 6
+    }
+   }
+  },
+  "older drive model": {
+   "robots 0 to 999": {
+    "stood": 950,
+    "by_delay": {
+     "0": [
+      328,
+      329
+     ],
+     "1": [
+      324,
+      324
+     ],
+     "2": [
+      298,
+      347
+     ]
+    },
+    "turned": 922,
+    "sway_pitch": {
+     "median": 0.29,
+     "p95": 0.51,
+     "worst": 2.16
+    },
+    "lean_after_push": {
+     "median": 1.66,
+     "p95": 3.37,
+     "worst": 6.46
+    },
+    "stopped_by": {
+     "1": 47,
+     "24": 3
+    }
+   },
+   "robots 1000 to 1999": {
+    "stood": 953,
+    "by_delay": {
+     "0": [
+      338,
+      340
+     ],
+     "1": [
+      321,
+      322
+     ],
+     "2": [
+      294,
+      338
+     ]
+    },
+    "turned": 935,
+    "sway_pitch": {
+     "median": 0.3,
+     "p95": 0.49,
+     "worst": 1.77
+    },
+    "lean_after_push": {
+     "median": 1.69,
+     "p95": 3.27,
+     "worst": 5.16
+    },
+    "stopped_by": {
+     "1": 40,
+     "5": 1,
+     "24": 6
+    }
+   }
+  }
+ },
+ "none": {
+  "slack as measured, 6 to 14": {
+   "robots 0 to 999": {
+    "stood": 941,
+    "by_delay": {
+     "0": [
+      328,
+      329
+     ],
+     "1": [
+      323,
+      324
+     ],
+     "2": [
+      290,
+      347
+     ]
+    },
+    "turned": 784,
+    "sway_pitch": {
+     "median": 0.55,
+     "p95": 3.83,
+     "worst": 4.5
+    },
+    "lean_after_push": {
+     "median": 3.49,
+     "p95": 8.59,
+     "worst": 12.76
+    },
+    "stopped_by": {
+     "1": 3,
+     "3": 3,
+     "5": 50,
+     "24": 3
+    }
+   },
+   "robots 1000 to 1999": {
+    "stood": 938,
+    "by_delay": {
+     "0": [
+      339,
+      340
+     ],
+     "1": [
+      320,
+      322
+     ],
+     "2": [
+      279,
+      338
+     ]
+    },
+    "turned": 815,
+    "sway_pitch": {
+     "median": 0.47,
+     "p95": 3.77,
+     "worst": 4.63
+    },
+    "lean_after_push": {
+     "median": 3.54,
+     "p95": 8.51,
+     "worst": 11.62
+    },
+    "stopped_by": {
+     "1": 3,
+     "3": 5,
+     "5": 48,
+     "24": 6
+    }
+   }
+  },
+  "slack 0 to 6, a tightened belt": {
+   "robots 0 to 999": {
+    "stood": 977,
+    "by_delay": {
+     "0": [
+      328,
+      329
+     ],
+     "1": [
+      324,
+      324
+     ],
+     "2": [
+      325,
+      347
+     ]
+    },
+    "turned": 875,
+    "sway_pitch": {
+     "median": 0.38,
+     "p95": 3.6,
+     "worst": 4.77
+    },
+    "lean_after_push": {
+     "median": 2.99,
+     "p95": 7.0,
+     "worst": 12.57
+    },
+    "stopped_by": {
+     "1": 2,
+     "3": 2,
+     "5": 16,
+     "24": 3
+    }
+   },
+   "robots 1000 to 1999": {
+    "stood": 973,
+    "by_delay": {
+     "0": [
+      339,
+      340
+     ],
+     "1": [
+      321,
+      322
+     ],
+     "2": [
+      313,
+      338
+     ]
+    },
+    "turned": 885,
+    "sway_pitch": {
+     "median": 0.37,
+     "p95": 3.43,
+     "worst": 4.66
+    },
+    "lean_after_push": {
+     "median": 3.08,
+     "p95": 6.79,
+     "worst": 10.81
+    },
+    "stopped_by": {
+     "1": 1,
+     "3": 3,
+     "5": 17,
+     "24": 6
+    }
+   }
+  },
+  "older drive model": {
+   "robots 0 to 999": {
+    "stood": 814,
+    "by_delay": {
+     "0": [
+      327,
+      329
+     ],
+     "1": [
+      298,
+      324
+     ],
+     "2": [
+      189,
+      347
+     ]
+    },
+    "turned": 785,
+    "sway_pitch": {
+     "median": 0.42,
+     "p95": 0.6,
+     "worst": 5.05
+    },
+    "lean_after_push": {
+     "median": 1.59,
+     "p95": 2.56,
+     "worst": 14.92
+    },
+    "stopped_by": {
+     "1": 180,
+     "5": 3,
+     "24": 3
+    }
+   },
+   "robots 1000 to 1999": {
+    "stood": 819,
+    "by_delay": {
+     "0": [
+      337,
+      340
+     ],
+     "1": [
+      289,
+      322
+     ],
+     "2": [
+      193,
+      338
+     ]
+    },
+    "turned": 790,
+    "sway_pitch": {
+     "median": 0.43,
+     "p95": 0.61,
+     "worst": 5.65
+    },
+    "lean_after_push": {
+     "median": 1.61,
+     "p95": 2.58,
+     "worst": 14.52
+    },
+    "stopped_by": {
+     "1": 173,
+     "5": 2,
+     "24": 6
+    }
+   }
+  }
+ },
+ "take-up": {
+  "slack as measured, 6 to 14": {
+   "robots 0 to 999": {
+    "stood": 997,
+    "by_delay": {
+     "0": [
+      328,
+      329
+     ],
+     "1": [
+      324,
+      324
+     ],
+     "2": [
+      345,
+      347
+     ]
+    },
+    "turned": 948,
+    "sway_pitch": {
+     "median": 0.25,
+     "p95": 1.07,
+     "worst": 1.62
+    },
+    "lean_after_push": {
+     "median": 2.7,
+     "p95": 4.32,
+     "worst": 5.66
+    },
+    "stopped_by": {
+     "24": 3
+    }
+   },
+   "robots 1000 to 1999": {
+    "stood": 994,
+    "by_delay": {
+     "0": [
+      339,
+      340
+     ],
+     "1": [
+      321,
+      322
+     ],
+     "2": [
+      334,
+      338
+     ]
+    },
+    "turned": 957,
+    "sway_pitch": {
+     "median": 0.25,
+     "p95": 1.0,
+     "worst": 1.63
+    },
+    "lean_after_push": {
+     "median": 2.7,
+     "p95": 4.19,
+     "worst": 5.14
+    },
+    "stopped_by": {
+     "24": 6
+    }
+   }
+  },
+  "slack 0 to 6, a tightened belt": {
+   "robots 0 to 999": {
+    "stood": 997,
+    "by_delay": {
+     "0": [
+      328,
+      329
+     ],
+     "1": [
+      324,
+      324
+     ],
+     "2": [
+      345,
+      347
+     ]
+    },
+    "turned": 969,
+    "sway_pitch": {
+     "median": 0.22,
+     "p95": 0.33,
+     "worst": 2.11
+    },
+    "lean_after_push": {
+     "median": 2.63,
+     "p95": 4.18,
+     "worst": 5.88
+    },
+    "stopped_by": {
+     "24": 3
+    }
+   },
+   "robots 1000 to 1999": {
+    "stood": 994,
+    "by_delay": {
+     "0": [
+      339,
+      340
+     ],
+     "1": [
+      321,
+      322
+     ],
+     "2": [
+      334,
+      338
+     ]
+    },
+    "turned": 973,
+    "sway_pitch": {
+     "median": 0.23,
+     "p95": 0.33,
+     "worst": 1.54
+    },
+    "lean_after_push": {
+     "median": 2.64,
+     "p95": 4.19,
+     "worst": 5.08
+    },
+    "stopped_by": {
+     "24": 6
+    }
+   }
+  },
+  "older drive model": {
+   "robots 0 to 999": {
+    "stood": 945,
+    "by_delay": {
+     "0": [
+      328,
+      329
+     ],
+     "1": [
+      315,
+      324
+     ],
+     "2": [
+      302,
+      347
+     ]
+    },
+    "turned": 908,
+    "sway_pitch": {
+     "median": 0.25,
+     "p95": 0.68,
+     "worst": 1.77
+    },
+    "lean_after_push": {
+     "median": 1.61,
+     "p95": 2.92,
+     "worst": 12.95
+    },
+    "stopped_by": {
+     "1": 50,
+     "5": 1,
+     "6": 1,
+     "24": 3
+    }
+   },
+   "robots 1000 to 1999": {
+    "stood": 945,
+    "by_delay": {
+     "0": [
+      338,
+      340
+     ],
+     "1": [
+      313,
+      322
+     ],
+     "2": [
+      294,
+      338
+     ]
+    },
+    "turned": 914,
+    "sway_pitch": {
+     "median": 0.25,
+     "p95": 0.67,
+     "worst": 3.32
+    },
+    "lean_after_push": {
+     "median": 1.6,
+     "p95": 2.86,
+     "worst": 10.49
+    },
+    "stopped_by": {
+     "1": 48,
+     "5": 1,
+     "24": 6
+    }
+   }
+  }
+ },
+ "limit": {
+  "slack as measured, 6 to 14": {
+   "robots 0 to 999": {
+    "stood": 944,
+    "by_delay": {
+     "0": [
+      328,
+      329
+     ],
+     "1": [
+      323,
+      324
+     ],
+     "2": [
+      293,
+      347
+     ]
+    },
+    "turned": 777,
+    "sway_pitch": {
+     "median": 1.02,
+     "p95": 3.85,
+     "worst": 4.92
+    },
+    "lean_after_push": {
+     "median": 3.84,
+     "p95": 8.77,
+     "worst": 15.33
+    },
+    "stopped_by": {
+     "1": 5,
+     "3": 3,
+     "5": 45,
+     "24": 3
+    }
+   },
+   "robots 1000 to 1999": {
+    "stood": 953,
+    "by_delay": {
+     "0": [
+      339,
+      340
+     ],
+     "1": [
+      321,
+      322
+     ],
+     "2": [
+      293,
+      338
+     ]
+    },
+    "turned": 785,
+    "sway_pitch": {
+     "median": 0.94,
+     "p95": 3.88,
+     "worst": 5.13
+    },
+    "lean_after_push": {
+     "median": 3.89,
+     "p95": 8.94,
+     "worst": 13.15
+    },
+    "stopped_by": {
+     "1": 2,
+     "3": 1,
+     "5": 38,
+     "24": 6
+    }
+   }
+  },
+  "slack 0 to 6, a tightened belt": {
+   "robots 0 to 999": {
+    "stood": 982,
+    "by_delay": {
+     "0": [
+      328,
+      329
+     ],
+     "1": [
+      324,
+      324
+     ],
+     "2": [
+      330,
+      347
+     ]
+    },
+    "turned": 870,
+    "sway_pitch": {
+     "median": 0.37,
+     "p95": 3.62,
+     "worst": 4.83
+    },
+    "lean_after_push": {
+     "median": 3.44,
+     "p95": 7.05,
+     "worst": 11.58
+    },
+    "stopped_by": {
+     "1": 1,
+     "3": 2,
+     "5": 12,
+     "24": 3
+    }
+   },
+   "robots 1000 to 1999": {
+    "stood": 979,
+    "by_delay": {
+     "0": [
+      339,
+      340
+     ],
+     "1": [
+      321,
+      322
+     ],
+     "2": [
+      319,
+      338
+     ]
+    },
+    "turned": 878,
+    "sway_pitch": {
+     "median": 0.36,
+     "p95": 3.5,
+     "worst": 4.97
+    },
+    "lean_after_push": {
+     "median": 3.52,
+     "p95": 6.85,
+     "worst": 12.54
+    },
+    "stopped_by": {
+     "5": 15,
+     "24": 6
+    }
+   }
+  },
+  "older drive model": {
+   "robots 0 to 999": {
+    "stood": 767,
+    "by_delay": {
+     "0": [
+      326,
+      329
+     ],
+     "1": [
+      275,
+      324
+     ],
+     "2": [
+      166,
+      347
+     ]
+    },
+    "turned": 733,
+    "sway_pitch": {
+     "median": 0.25,
+     "p95": 0.88,
+     "worst": 5.58
+    },
+    "lean_after_push": {
+     "median": 1.43,
+     "p95": 2.88,
+     "worst": 15.29
+    },
+    "stopped_by": {
+     "1": 227,
+     "3": 1,
+     "5": 2,
+     "24": 3
+    }
+   },
+   "robots 1000 to 1999": {
+    "stood": 774,
+    "by_delay": {
+     "0": [
+      338,
+      340
+     ],
+     "1": [
+      276,
+      322
+     ],
+     "2": [
+      160,
+      338
+     ]
+    },
+    "turned": 746,
+    "sway_pitch": {
+     "median": 0.26,
+     "p95": 0.85,
+     "worst": 5.04
+    },
+    "lean_after_push": {
+     "median": 1.49,
+     "p95": 2.71,
+     "worst": 14.21
+    },
+    "stopped_by": {
+     "1": 219,
+     "5": 1,
+     "24": 6
+    }
+   }
+  }
+ },
+ "both": {
+  "slack as measured, 6 to 14": {
+   "robots 0 to 999": {
+    "stood": 997,
+    "by_delay": {
+     "0": [
+      328,
+      329
+     ],
+     "1": [
+      324,
+      324
+     ],
+     "2": [
+      345,
+      347
+     ]
+    },
+    "turned": 940,
+    "sway_pitch": {
+     "median": 0.27,
+     "p95": 1.15,
+     "worst": 3.13
+    },
+    "lean_after_push": {
+     "median": 2.84,
+     "p95": 4.67,
+     "worst": 8.58
+    },
+    "stopped_by": {
+     "24": 3
+    }
+   },
+   "robots 1000 to 1999": {
+    "stood": 994,
+    "by_delay": {
+     "0": [
+      339,
+      340
+     ],
+     "1": [
+      321,
+      322
+     ],
+     "2": [
+      334,
+      338
+     ]
+    },
+    "turned": 951,
+    "sway_pitch": {
+     "median": 0.27,
+     "p95": 1.03,
+     "worst": 1.89
+    },
+    "lean_after_push": {
+     "median": 2.91,
+     "p95": 4.54,
+     "worst": 9.01
+    },
+    "stopped_by": {
+     "24": 6
+    }
+   }
+  },
+  "slack 0 to 6, a tightened belt": {
+   "robots 0 to 999": {
+    "stood": 997,
+    "by_delay": {
+     "0": [
+      328,
+      329
+     ],
+     "1": [
+      324,
+      324
+     ],
+     "2": [
+      345,
+      347
+     ]
+    },
+    "turned": 960,
+    "sway_pitch": {
+     "median": 0.23,
+     "p95": 0.38,
+     "worst": 3.41
+    },
+    "lean_after_push": {
+     "median": 2.83,
+     "p95": 4.74,
+     "worst": 8.25
+    },
+    "stopped_by": {
+     "24": 3
+    }
+   },
+   "robots 1000 to 1999": {
+    "stood": 994,
+    "by_delay": {
+     "0": [
+      339,
+      340
+     ],
+     "1": [
+      321,
+      322
+     ],
+     "2": [
+      334,
+      338
+     ]
+    },
+    "turned": 966,
+    "sway_pitch": {
+     "median": 0.23,
+     "p95": 0.37,
+     "worst": 1.78
+    },
+    "lean_after_push": {
+     "median": 2.85,
+     "p95": 4.53,
+     "worst": 7.51
+    },
+    "stopped_by": {
+     "24": 6
+    }
+   }
+  },
+  "older drive model": {
+   "robots 0 to 999": {
+    "stood": 987,
+    "by_delay": {
+     "0": [
+      328,
+      329
+     ],
+     "1": [
+      324,
+      324
+     ],
+     "2": [
+      335,
+      347
+     ]
+    },
+    "turned": 943,
+    "sway_pitch": {
+     "median": 0.29,
+     "p95": 0.76,
+     "worst": 1.92
+    },
+    "lean_after_push": {
+     "median": 1.78,
+     "p95": 3.17,
+     "worst": 8.88
+    },
+    "stopped_by": {
+     "1": 9,
+     "5": 1,
+     "24": 3
+    }
+   },
+   "robots 1000 to 1999": {
+    "stood": 978,
+    "by_delay": {
+     "0": [
+      338,
+      340
+     ],
+     "1": [
+      320,
+      322
+     ],
+     "2": [
+      320,
+      338
+     ]
+    },
+    "turned": 939,
+    "sway_pitch": {
+     "median": 0.29,
+     "p95": 0.71,
+     "worst": 3.08
+    },
+    "lean_after_push": {
+     "median": 1.77,
+     "p95": 3.33,
+     "worst": 11.38
+    },
+    "stopped_by": {
+     "1": 15,
+     "5": 1,
+     "24": 6
+    }
+   }
+  }
+ }
+}

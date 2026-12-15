@@ -378,13 +378,13 @@ def recorded(run_id: str) -> list[dict]:
 
 def m13(fw, check):
     """CT-18: the belt is not the one the settings were made for. It stands, takes a push from behind and comes to rest."""
-    for setting in (None, 0, 30, 200):
+    for setting, limit in ((None, None), (0, None), (30, None), (200, None), (85, 250), (85, 1000)):
         for slack in (0.0, 4.0, 8.5, 14.0):
             scn = scenario.load("m13-belt")
             if setting is not None:
-                scn["actions"] += [{"at": 1.0, "do": "command", "code": 0x61, "arg": 0}, {"at": 1.5, "do": "settings", "values": [setting]}]
+                scn["actions"] += [{"at": 1.0, "do": "command", "code": 0x61, "arg": 0}, {"at": 1.5, "do": "settings", "values": [setting] + [limit] * (limit is not None)}]
             rec = scenario.play(fw, scn, belt=True, slack=slack)
-            label = f"slack {slack:g} counts, set to {'the built-in value' if setting is None else f'{setting / 10:g}'}"
+            label = f"slack {slack:g} counts, set to {'the built-in value' if setting is None else f'{setting / 10:g}'}{'' if limit is None else f', limit {limit}'}"
             stood(check, rec, 20.0, label)
             check.ok(not any(f & 128 for f in rec.flags), f"{label}: the settings frame was refused")
             calm = rec.window(10.0, 16.0)
@@ -426,9 +426,9 @@ def r6(fw, check):
                 state["taken"] = t
 
         replay_control(fw, run_id, by, at_tick)
-        zero = fw.lib.sim_zero_roll_cd()  # hundredths, as in R5: 3.12 - 3.07 is 0.05, though not in binary
-        check.ok(state["taken"] is not None and abs(zero - round(roll * 100)) <= 5, f"{run_id}: zero {zero / 100:.2f}, taken at {state['taken']}")
-        check.say(f"{run_id}: zero {zero / 100:.2f}, taken at {state['taken']}")
+        zero = fw.lib.sim_zero_roll_cd() / 100
+        check.ok(state["taken"] is not None and abs(zero - roll) <= 0.05, f"{run_id}: zero {zero:.2f}, taken at {state['taken']}")
+        check.say(f"{run_id}: zero {zero:.2f}, taken at {state['taken']}")
 
 
 def smoke(fw, check):
