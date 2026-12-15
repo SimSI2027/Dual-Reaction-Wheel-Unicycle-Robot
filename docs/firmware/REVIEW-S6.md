@@ -38,3 +38,42 @@ the law gets the motor back in the same tick. It assumes the wheel only coasts i
   The Monte Carlo noise goes up to 2 times, so **the real noise lies outside what was tried**, and the first friction kicks will be too strong until they are learned down.
 - Each robot gets one push per axis, one drive forward, one turn to the left. No repeated pushes, no drive backward, no slope, no weak battery.
 
+## 2. Safety supervisor, start and stop
+
+**Verdict: no path found that starts the motors uninvited or loses a stop.** The gate (`supervisor.c:265`) is the only way to the pins and reads only the mode; a
+stop beats a start of the same tick; the five stop bytes work inside damaged traffic; the dead-man counts from the last valid frame of any kind; a crash or a dead
+crystal goes to the safe state and then to the watchdog's lockout. What is weak is noticing a *bad* sensor and a *slow* runaway.
+
+| Rule | Result | Rule | Result |
+|---|---|---|---|
+| SF-1 tilt | ok | SF-11 safe by default | ok in code; the reaction-wheel enable is not driven while its level is open (O3) |
+| SF-2 battery | ok | SF-12 fault hold | ok |
+| SF-3 wheel speed | **hidden by the control law: C2** | SF-13 start checks | ok, order as specified |
+| SF-4 wheel command | reachable only through the "stuck wheel" ramp, then in 0.66 s | SF-14 held start | ok; ends as soon as the roll moves 0.35°, then only C2's gap is left |
+| SF-5 drive wheel | ok; it is the only thing that ends a start with the wheel in the air: **S1** | SF-15 parser | ok |
+| SF-6 dead-man | ok, 3.0 s | SF-16 writes | ok |
+| SF-7 held direction | ok | SF-17 stop | ok, same tick |
+| SF-8 angle sensor | **weak: S2, C3** | SF-18 button | ok |
+| SF-9 late step | late only: **S3** | SF-19 updates | ok |
+| SF-10 watchdog | ok | SF-20 hardware fault | ok, motors off only (C3) |
+
+| # | Severity | Finding | Evidence | Fix | Model |
+|---|---|---|---|---|---|
+| S1 | **high** (bench) | **Started with the drive wheel off the floor, the robot races its drive motor to full command.** That is the balance law doing its job: it pushes harder the faster the wheel turns. The run ends by SF-5 after 0.3 to 1.9 s, at 33 to 52 counts a tick. The same happens when a running robot is lifted. A start is only refused when the robot is more than 3° from upright, so a robot *held upright with its wheel in the air* does start | six single runs "wheel in the air", three "running, then lifted"; `control.c:339` | Bench rule: **never key 1 or the button with the wheel off the floor**; the bench program (G1) must contain no start at all. For later: in the soft start, drive speed above 15 with a still pitch = reason 11 | Opus |
+| S2 | **high** | **SF-8's jump rule is nearly dead.** The angle is now integrated from the gyro, so one false sample can move it by at most about 10° (2000 °/s for 5 ms), and the rule asks for more than 10°. A false sample of 976 °/s puts the angle 5° off for seconds and no sensor rule notices; in roll the simulated robot fell (reason 1) | single runs with one false sample: 122 to 976 °/s pass, only full scale trips; `fw_defs.h:109`. Recordings: at most 39 °/s between two samples, 211 °/s at all | Judge the raw gyro: a change of more than 300 °/s between samples = not a sample (use the last rate, count it as missing under C3's 10 % rule) | Opus |
+| S3 | medium | **False edges on the sensor's ready line make extra control steps.** The line is a plain input next to 20 kHz motor wiring. Each false edge reads the same sample again as new and turns the angle twice. SF-9 sees only late steps. One false edge in every second tick: fell; one in 4 to 20: angle error 0.6 to 0.9° | `hal_f103.c:218, 258-267`; single runs | Ignore an edge less than 4 ms after the last step and count it; show the count in F2; stop when it is frequent | Opus |
+| S4 | low | A start needs a frame within 1.0 s, but nothing says whether it came from the app or from noise: key frames carry no checksum. Accepted by the protocol; noted only | 02-protocol; `proto_parser.c:33` | None now; a checked start command in a later protocol | — |
+
+## 3. Bootloader: trial, confirm, roll back, image check
+
+**Verdict: sound. No way found to start an image that did not pass the signature check at its upload, none to overwrite the confirmed slot or the bootloader, and no
+power cut that leaves it without a readable state.** Checked: the decision list against 07-bootloader row by row, the journal's page change, the repeat handling,
+"verified" living only in RAM and cleared by begin, data, end, abort and reset, the driver's own address guard, and the hand-over of the reset cause to SF-10.
+
+| # | Severity | Finding | Evidence | Fix | Model |
+|---|---|---|---|---|---|
+| B1 | **high** (blocks the bench) | **There is no described way to get the first firmware onto the chip.** The bootloader's key is all zeros, so it activates nothing; an empty journal means "wait for an update"; a firmware written straight into slot A through the ROM loader is therefore never started, and the program is linked only for the two slots | `bl_key.h:17`; `bl_decide.c:27, 59-81`; `build_target.py:33`; 07-bootloader "First install" names only the missing write tool | Write the procedure: for the bench a program linked at 0x08000000 without bootloader (with G1); for later: key, bootloader by ROM loader, firmware by Bluetooth as a trial | Opus |
+| B2 | medium | **Verification is not timed against the bootloader's 2 s watchdog.** Hashing and the Ed25519 check run in one go without a feed. It passes on the emulated chip, where 2 cycles an instruction are assumed, but the time is not reported anywhere | `bl_proto.c:180-202`; `boot_update.c:17-20`; BUDGET.md has no line for it | Report it in `budget.py`; feed between hash and signature if it takes more than 0.7 s | Sonnet |
+| B3 | low | Every start checks the hash, not the signature. That is the specification's choice (an unsigned image cannot become confirmed), but whoever can write flash by the ROM loader can also write the journal | `boot_main.c:13-18` | Say so in 07-bootloader | Sonnet |
+| B4 | low | Anyone in Bluetooth range can erase the fallback slot while the bootloader is in update mode (begin needs no signature). The confirmed firmware is safe | `bl_proto.c:119-136` | Say so in 07-bootloader | Sonnet |
+
