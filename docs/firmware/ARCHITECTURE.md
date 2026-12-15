@@ -44,7 +44,7 @@ Dependencies go one way: `app` → `core` → nothing; `app` → `hal` → `boar
 | `joystick` | angle to drive target and turn | PR-9 | done; H2 |
 | `crc` | CRC-8, CRC-16, CRC-32 | 02, 06, 07 | done |
 | `fw_tick` | one control step in the order of TM-2, hardware-free | TM-2, AT-1, AT-2 | done; `test_tick` |
-| `settings` | 15 gains with bounds, zeros, features | CT-16, CT-17 | done; `test_settings` |
+| `settings` | 15 gains and 2 belt settings with bounds, zeros, features | CT-16 to CT-18 | done; `test_settings` |
 | `commands` | what each frame does and when it is refused; page shown; flag 128 | 02-protocol tables, PR-11, PR-12 | done; `test_commands` |
 | `telemetry`, status line | F1, F2, F3; the Bluetooth line | PR-13 to PR-16 | done; H8, H9 |
 | `attitude` | roll, pitch, heading from raw gyro and accelerometer | CT-2 to CT-4, HW-6 | done; M12, `test_attitude` |

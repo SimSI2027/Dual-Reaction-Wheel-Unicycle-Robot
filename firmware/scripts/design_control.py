@@ -5,7 +5,9 @@
     python firmware/scripts/design_control.py          # gains and margins, as docs/firmware/CONTROL.md quotes them
     python firmware/scripts/design_control.py --check  # exit status 1 if a required margin is missing
 
-The model is the data pack's (docs/research/data-pack/model, params.json), taken linear: no static friction, no limits.
+The model is the data pack's (docs/research/data-pack/model), taken linear: no static friction, no limits. Front to back that is
+the drive with the belt (belt.json) while the belt is tight; what its slack does only a simulation can say (monte_carlo.py). The
+older drive, fitted without a belt, is checked too.
 The gains are read from core/settings.c and core/control.c, so this measures what is really built.
 """
 
@@ -24,6 +26,7 @@ import plant  # noqa: E402
 
 T = 0.005
 PLANTS = plant.load("spread")
+BELT_PLANTS = plant.load("spread", belt=True)
 CONTROL = (FW / "core" / "control.c").read_text(encoding="utf-8")
 SETTINGS = (FW / "core" / "settings.c").read_text(encoding="utf-8")
 PARTS = (FW / "core" / "control_parts.h").read_text(encoding="utf-8")
@@ -38,8 +41,12 @@ def c_value(name: str) -> float:
     return float(re.search(rf"#define {name}\s+\(?(-?[\d.]+)f?", CONTROL + PARTS).group(1))
 
 
-GAIN = [int(d) for d in re.findall(r"\{\d+, \d+, (\d+)\}", SETTINGS)]
-assert len(GAIN) == 15
+NUMBERS = [int(d) for d in re.findall(r"\{\d+, \d+, (\d+)\}", SETTINGS)]
+assert len(NUMBERS) == 17
+GAIN = NUMBERS[:15]  # then page 6: the belt
+
+
+PITCH_PAST = np.array([c_value("PITCH_PAST_1"), c_value("PITCH_PAST_2")])
 
 
 # ---- the plant, linear ----
@@ -50,8 +57,14 @@ def sideways(p: dict):
 
 
 def front_to_back(p: dict):
-    """states: lean, its rate, wheel speed (counts per tick), motor torque (PWM), wheel position (counts); input: PWM"""
+    """states: lean, its rate, motor speed (counts per tick), motor torque (PWM), motor position (counts), with a belt also the
+    wheel's speed behind the belt's stretch; input: PWM"""
     q = p["pitch"]
+    if "slack" in q:
+        s = q["stretch"]
+        A = np.array([[0, 1, 0, 0, 0, 0], [q["w2"], 0, q["c"] / s, 0, 0, q["cv"] - q["c"] / s], [0, 0, -1 / q["tau"], q["kv"] / q["tau"], 0, 0],
+                      [0, 0, 0, -1 / q["ta"], 0, 0], [0, 0, 1 / T, 0, 0, 0], [0, 0, 1 / s, 0, 0, -1 / s]])
+        return A, np.array([[0], [0], [0], [1 / q["ta"]], [0.0], [0]]), q["lag"]
     a = q["c"] / q["tau"]
     A = np.array([[0, 1, 0, 0, 0], [q["w2"], 0, q["cv"] - a, a * q["kv"] + q["cu"] / 1000, 0], [0, 0, -1 / q["tau"], q["kv"] / q["tau"], 0],
                   [0, 0, 0, -1 / q["ta"], 0], [0, 0, 1 / T, 0, 0.0]])
@@ -117,10 +130,10 @@ class Loop:
         else:
             k = np.array([GAIN[5], 0.1 * GAIN[6], GAIN[7], 0.001 * GAIN[8]])
             learn, fall, react, speed = c_value("PITCH_TRIM_RATE"), c_value("PITCH_FALL"), c_value("PITCH_REACTION"), x[2]
-            gained = rate - last_rate - react * (speed - last_speed) - c_value("PITCH_ROLLING") * speed * T
+            gained = rate - last_rate - react * (speed - last_speed) + fall * c_value("LEAN_PER_SPEED") * speed * T
             trim = trim + learn * (T * (lean - trim) - gained / fall)
-            u = k[0] * (lean - trim) + k[1] * rate + k[2] * speed + k[3] * x[4] - c_value("PITCH_TORQUE") * torque - c_array("PITCH_PAST") @ past[:5]
-            torque = torque + c_value("DRIVE_LAG") * (0.5 * (past[3] + past[4]) - torque)
+            u = k[0] * (lean - trim) + k[1] * rate + k[2] * speed + k[3] * x[4] - c_value("PITCH_TORQUE") * torque - PITCH_PAST @ past[:2]
+            torque = torque + c_value("DRIVE_LAG") * (past[2] - torque)
         return u, (trim, rate, speed, torque)
 
     def tick(self, x, gain):
@@ -168,16 +181,17 @@ def main(argv: list[str]) -> int:
     kx, past = with_prediction(A, B, lqr(A, B, [1, 0.065, 0.0022], 3.7e-4), lag + 1.88)
     print("Sideways, from LQR on the nominal plant: lean %.0f, rate %.1f, opposed speed %.2f; past commands %s" % (*kx[:2], kx[2], np.round(past, 3)))
     print(f"  in the firmware: {GAIN[0]}, {GAIN[1] / 10}, {-GAIN[2] / 100}; {c_array('ROLL_PAST')}")
-    A, B, lag = front_to_back(PLANTS[0])
-    kx, past = with_prediction(A, B, 1.09 * lqr(A, B, [1, 1.2e-4, 1, 0, 1.6e-6], 7.9e-4), lag)
-    print("Front to back, from LQR: lean %.0f, rate %.1f, speed %.0f, torque %.3f, position %.2f; past commands %s"
-          % (-kx[0], -kx[1], -kx[2], kx[3], -kx[4], np.round(past, 3)))
+    A, B, lag = front_to_back(BELT_PLANTS[0])
+    kx, past = with_prediction(A, B, lqr(A, B, [1, 1.2e-4, 0.1, 0, 1.6e-6, 0], 1e-5), lag)
+    print("Front to back, from LQR, belt tight: lean %.0f, rate %.1f, speed %.0f, torque %.3f, position %.2f; past commands %s"
+          % (-kx[0], -kx[1], -kx[2] - kx[5], kx[3], -kx[4], np.round(past, 3)))
     print(f"  in the firmware, after tuning with static friction: {GAIN[5]}, {GAIN[6] / 10}, {GAIN[7]}, {c_value('PITCH_TORQUE')}, "
-          f"{GAIN[8] / 1000}; {c_array('PITCH_PAST')}")
+          f"{GAIN[8] / 1000}; {PITCH_PAST}")
     bad = 0
-    for axis in ("roll", "pitch"):
-        print(f"\n{axis}: plant | peak sensitivity with 0, 1, 2 ticks more delay | gain may be lowered to / raised to")
-        for v, p in enumerate(PLANTS):
+    for axis, plants, title in (("roll", PLANTS, "sideways"), ("pitch", BELT_PLANTS, "front to back, drive with a belt"),
+                                ("pitch", PLANTS, "front to back, the older drive")):
+        print(f"\n{title}: plant | peak sensitivity with 0, 1, 2 ticks more delay | gain may be lowered to / raised to")
+        for v, p in enumerate(plants):
             loops = [Loop(axis, p, e) for e in (0, 1, 2)]
             peaks = [l.peak_sensitivity() if l.slowest() < 1 else float("inf") for l in loops]
             low, high = loops[0].gain_margin()

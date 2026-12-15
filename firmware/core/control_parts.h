@@ -29,6 +29,7 @@ typedef struct {
     joy_cmd_t joy;          /* what the joystick asks for */
     uint16_t features;
     const uint32_t *gain;
+    const uint16_t *belt;   /* BELT_SLACK, BELT_STEP */
 } view_t;
 
 /* F3 event identifiers of this part (02-protocol). */

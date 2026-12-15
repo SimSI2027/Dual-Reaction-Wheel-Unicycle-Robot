@@ -104,6 +104,8 @@ static settings_t values(uint32_t first)
     s.zero_roll_cd = 345;
     s.zero_pitch_cd = -55;
     s.features = 5;
+    s.belt[0] = 35;
+    s.belt[1] = 321;
     return s;
 }
 
@@ -115,10 +117,10 @@ static void test_record(void)
 
     CHECK_EQ(crc16_ccitt_false((const uint8_t *)"123456789", 9), 0x29B1);
     storage_encode(&s, 0xBEEF, raw);
-    CHECK(raw[0] == 'U' && raw[1] == '2' && raw[2] == 1 && raw[3] == 64 && raw[4] == 0xEF && raw[5] == 0xBE);
+    CHECK(raw[0] == 'U' && raw[1] == '2' && raw[2] == 2 && raw[3] == 64 && raw[4] == 0xEF && raw[5] == 0xBE);
     CHECK(raw[6] == 0xB0 && raw[7] == 0x01 && raw[8] == 0);        /* first gain, 3 bytes little-endian */
     CHECK(raw[51] == 0x59 && raw[52] == 0x01 && raw[53] == 0xC9 && raw[54] == 0xFF && raw[55] == 5);
-    for (int i = 57; i < 62; i++) { CHECK_EQ(raw[i], 0); }
+    CHECK(raw[2] == 2 && raw[57] == 35 && raw[58] == 0 && raw[59] == (321 & 0xFF) && raw[60] == (321 >> 8) && raw[61] == 0);
     CHECK(storage_decode(raw, &back, &seq));
     CHECK(seq == 0xBEEF && memcmp(&back, &s, sizeof s) == 0);
 

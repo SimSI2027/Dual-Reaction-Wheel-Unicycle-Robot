@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
 /* SPDX-License-Identifier: MIT */
 /*
- * The 15 gains, the zeros and the features in use (RAM). CT-16, CT-17, ST-3.
+ * The 15 gains, the two belt settings, the zeros and the features in use (RAM). CT-16 to CT-18, ST-3.
  * The meaning, unit, value and bounds of each slot: docs/firmware/GAINS.md.
  *
  * How the values were found: docs/firmware/CONTROL.md.
@@ -17,10 +17,13 @@ static const gain_t GAIN[SETTINGS_GAINS] = {
     /* page 1: sideways balance (reaction wheels, differential) */
     {200, 600, 400}, {250, 750, 500}, {150, 600, 350}, {0, 800, 300}, {0, 30, 30},
     /* page 2: front-to-back balance and drive (drive wheel) */
-    {235, 705, 470}, {332, 995, 663}, {202, 606, 404}, {0, 3400, 1700}, {0, 900, 600},
+    {287, 861, 574}, {455, 1365, 910}, {190, 572, 381}, {0, 2678, 1339}, {0, 900, 560},
     /* page 3: heading (reaction wheels, common) and turns */
     {20, 90, 60}, {10, 100, 20}, {0, 10, 10}, {10, 45, 45}, {5, 15, 15},
 };
+
+/* Page 6: the slack of the drive belt in 0.1 counts of its encoder (0: none, no take-up); the drive command's largest change a tick. */
+static const struct { uint16_t lo, hi, def; } BELT[SETTINGS_BELT] = {{0, 200, 85}, {150, 1000, 1000}};
 
 #define ZERO_ROLL_CD    300
 #define ZERO_PITCH_CD   100
@@ -37,12 +40,21 @@ void settings_bounds(uint8_t slot, uint32_t *lo, uint32_t *hi, uint32_t *def)
     *def = g->def;
 }
 
+void settings_belt_bounds(uint8_t slot, uint32_t *lo, uint32_t *hi, uint32_t *def)
+{
+    const uint8_t i = slot < SETTINGS_BELT ? slot : 0;
+    *lo = BELT[i].lo;
+    *hi = BELT[i].hi;
+    *def = BELT[i].def;
+}
+
 void settings_defaults(settings_t *s)
 {
     memset(s, 0, sizeof *s); /* padding too: records compare byte for byte */
     for (int i = 0; i < SETTINGS_GAINS; i++) { s->gain[i] = GAIN[i].def; }
     s->zero_roll_cd = ZERO_ROLL_CD;
     s->zero_pitch_cd = ZERO_PITCH_CD;
+    for (int i = 0; i < SETTINGS_BELT; i++) { s->belt[i] = BELT[i].def; }
     s->features = FEATURE_BITS;
 }
 
@@ -58,6 +70,9 @@ bool settings_in_bounds(const settings_t *s)
 {
     for (uint8_t i = 0; i < SETTINGS_GAINS; i++) {
         if (!gain_in_bounds(i, s->gain[i])) { return false; }
+    }
+    for (uint8_t i = 0; i < SETTINGS_BELT; i++) {
+        if (s->belt[i] < BELT[i].lo || s->belt[i] > BELT[i].hi) { return false; }
     }
     return zeros_in_range(s->zero_roll_cd, s->zero_pitch_cd) && s->features <= FEATURE_BITS;
 }

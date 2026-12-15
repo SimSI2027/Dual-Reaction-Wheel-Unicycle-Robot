@@ -4,9 +4,10 @@ The firmware's own files, compiled for the PC and called once per 5 ms tick, dri
 (`docs/research/data-pack/model/`). Nothing here touches a robot.
 
 ```
-python firmware/tests/model/acceptance.py          # the model tests M1 to M12 and R5, R6
+python firmware/tests/model/acceptance.py          # the model tests M1 to M13 and R5, R6
 python firmware/tests/model/acceptance.py M7 M8    # some of them
-python firmware/scripts/monte_carlo.py             # 1000 robots, none like the other
+python firmware/scripts/monte_carlo.py             # 1000 robots, none like the other, with a slack drive belt
+python firmware/scripts/monte_carlo.py --older-drive   # the same on the drive model fitted without a belt
 python firmware/tests/target/test_target.py        # the same plant around the program linked for the chip
 ```
 

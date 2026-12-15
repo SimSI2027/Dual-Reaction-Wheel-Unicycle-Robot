@@ -1,12 +1,14 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""The model tests M1 to M12 and the replay tests R5 and R6 of 08-acceptance.
+"""The model tests M1 to M13 and the replay tests R5 and R6 of 08-acceptance.
 
     python firmware/tests/model/acceptance.py             # all
     python firmware/tests/model/acceptance.py M7 M8
 
 A test that needs the control law runs against the stand-in as long as there is none, and is then reported as "pending",
 with what happened: it can neither pass nor fail. Exit status 1 = something failed.
+
+The tests in BOTH_DRIVES run twice and must hold both times: on the plant with the slack drive belt, and on the older one without.
 """
 
 from __future__ import annotations
@@ -374,6 +376,24 @@ def recorded(run_id: str) -> list[dict]:
         return [{k: float(v) for k, v in row.items()} for row in csv.DictReader(f)]
 
 
+def m13(fw, check):
+    """CT-18: the belt is not the one the settings were made for. It stands, takes a push from behind and comes to rest."""
+    for setting in (None, 0, 30, 200):
+        for slack in (0.0, 4.0, 8.5, 14.0):
+            scn = scenario.load("m13-belt")
+            if setting is not None:
+                scn["actions"] += [{"at": 1.0, "do": "command", "code": 0x61, "arg": 0}, {"at": 1.5, "do": "settings", "values": [setting]}]
+            rec = scenario.play(fw, scn, belt=True, slack=slack)
+            label = f"slack {slack:g} counts, set to {'the built-in value' if setting is None else f'{setting / 10:g}'}"
+            stood(check, rec, 20.0, label)
+            check.ok(not any(f & 128 for f in rec.flags), f"{label}: the settings frame was refused")
+            calm = rec.window(10.0, 16.0)
+            lean = [rec.truth[k][1] for k in calm]
+            if setting is None:
+                check.ok(statistics.pstdev(lean) <= 0.6, f"{label}: sway front to back {statistics.pstdev(lean):.2f} deg")
+            check.say(f"{label}: {describe(rec)}, sway front to back {statistics.pstdev(lean):.2f} deg")
+
+
 def replay_control(fw, run_id: str, until: float, at_tick=None) -> list[int]:
     """Feeds a recorded run (motors on) to the control law; its commands are not used. Returns its last outputs."""
     fw.control_reset()
@@ -406,8 +426,9 @@ def r6(fw, check):
                 state["taken"] = t
 
         replay_control(fw, run_id, by, at_tick)
-        zero = fw.lib.sim_zero_roll_cd() / 100
-        check.ok(state["taken"] is not None and abs(zero - roll) <= 0.05, f"{run_id}: zero {zero:.2f}, taken at {state['taken']}")
+        zero = fw.lib.sim_zero_roll_cd()  # hundredths, as in R5: 3.12 - 3.07 is 0.05, though not in binary
+        check.ok(state["taken"] is not None and abs(zero - round(roll * 100)) <= 5, f"{run_id}: zero {zero / 100:.2f}, taken at {state['taken']}")
+        check.say(f"{run_id}: zero {zero / 100:.2f}, taken at {state['taken']}")
 
 
 def smoke(fw, check):
@@ -423,6 +444,9 @@ def smoke(fw, check):
         check.ok(len(rec.t) == round(scn["duration_s"] / worlds.DT), f"{path.stem}: {len(rec.t)} ticks")
         check.ok(rec.runs() != [], f"{path.stem}: it never started (reason {rec.reason[-1]})")
     check.say(f"{len(list(scenario.SCENARIOS.glob('*.json')))} scenario files played")
+
+
+BOTH_DRIVES = ("M1", "M2", "M3", "M4", "M5", "M6", "M9", "M10", "M11", "M12")  # on the plant with the belt and on the older one
 
 
 # id -> (function, what it needs beyond the firmware of today, title)
@@ -441,6 +465,7 @@ TESTS = {
     "M10": (m10, "control", "calibration C1 finds the balance point"),
     "M11": (m11, "control", "wrong zeros: the estimate finds the balance point"),
     "M12": (m12, "", "angles hold while the drive wheel accelerates (CT-3)"),
+    "M13": (m13, "control", "belt slack other than the setting (CT-18)"),
     "ATT": (att, "", "the attitude filter on the recorded runs"),
     "R5": (r5, "control", "balance-point estimate on recorded runs"),
     "R6": (r6, "control", "calibration waiting for calm, on recorded runs"),
@@ -458,9 +483,17 @@ def main(argv: list[str]) -> int:
         check = Check()
         try:
             function(fw, check)
+            if name in BOTH_DRIVES:
+                worlds.WITH_BELT[0] = False
+                older = Check()
+                function(fw, older)
+                check.failed += [f"older drive model: {line}" for line in older.failed]
+                check.said += [f"older drive model: {line}" for line in older.said]
         except Exception as error:  # a test that cannot run is an error, pending or not
+            worlds.WITH_BELT[0] = True
             results[name] = {"status": "ERROR", "title": title, "detail": [f"{type(error).__name__}: {error}"]}
         else:
+            worlds.WITH_BELT[0] = True
             if not have[needs]:
                 status = "PENDING"
                 detail = ["pending control law (stand-in linked)", *check.said[:2], *check.failed[:2]]

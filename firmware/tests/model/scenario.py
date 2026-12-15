@@ -6,7 +6,7 @@ A scenario (JSON, scenarios/*.json):
     title      text
     duration_s the longest it runs
     robot      variant (0 to 14), ideal (bool), roll, pitch (where it is held at power-on), roll_balance, pitch_balance,
-               floor, delay_ticks (extra sensor delay), seed
+               floor, delay_ticks (extra sensor delay), seed, belt (bool: the plant with the drive belt), slack (counts)
     actions    [{"at": seconds, "do": ..., ...}], times from power-on:
         hold  value: true | false | "air"          hands hold it (power-on: true)
         link  value: true | false                  the app's frames every 0.2 s (power-on: true)
@@ -14,6 +14,7 @@ A scenario (JSON, scenarios/*.json):
         drive angle, for                           the joystick held at angle for seconds, then released
         turn  deg                                  command 10
         command code, arg                          any 79 78 command
+        settings values                            a settings frame for the page shown; null leaves a value alone
         calibrate                                  79 76 C1
         push  roll, pitch, yaw, seconds            an outside push, deg/s2
         block wheel: "a"|"b"|"c", value
@@ -62,6 +63,11 @@ def command(code: int, arg: int) -> bytes:
     return bytes([0x79, 0x78]) + body + bytes([crc8(body), 0x0A, 0x0D])
 
 
+def settings(values: list[int | None]) -> bytes:
+    digits = ["" if v is None else str(v) for v in [*values, *[None] * (5 - len(values))]]
+    return bytes([0xAA, 0xAF, *(len(d) for d in digits)]) + "".join(digits).encode() + bytes([0x0A, 0x0D])
+
+
 @dataclass
 class Record:
     """What happened, one entry per tick in each list."""
@@ -106,7 +112,7 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
     the caller's own making instead of the scenario's variant. world: worlds.Reference for the Python plant."""
     robot = {**scn["robot"], **robot_changes}
     params = params or worlds.parameters(robot.get("variant", 0), robot.get("ideal", False), robot.get("roll_balance"),
-                                         robot.get("pitch_balance"), robot.get("floor", 1.0))
+                                         robot.get("pitch_balance"), robot.get("floor", 1.0), robot.get("belt"), robot.get("slack"))
     roll = robot.get("roll", params["place"]["roll_balance"])
     pitch = robot.get("pitch", params["place"]["pitch_balance"])
     w = world(params, roll, pitch, robot.get("delay_ticks", 0), robot.get("seed", 0), firmware.lib)
@@ -141,6 +147,8 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                 pending += command(0x10, round(a["deg"] * 10))
             elif do == "command":
                 pending += command(a["code"], a["arg"])
+            elif do == "settings":
+                pending += settings(a["values"])
             elif do == "calibrate":
                 pending += bytes([0x79, 0x76, 0xC1, 0x0A, 0x0D])
             elif do == "push":

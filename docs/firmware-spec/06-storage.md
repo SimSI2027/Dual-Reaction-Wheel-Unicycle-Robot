@@ -19,20 +19,22 @@ Little-endian, 64 bytes.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 2 | magic: the ASCII bytes `U2` |
-| 2 | 1 | layout version: 1 |
+| 2 | 1 | layout version: 2 *(S5, 2026-12-15; was 1, which no robot ever held)* |
 | 3 | 1 | length: 64 |
 | 4 | 2 | sequence number, one higher at each save (wrapping: a is newer than b when the 16-bit difference a − b, read as signed, is positive) |
 | 6 | 45 | the 15 gains, 3 bytes each, unsigned |
 | 51 | 2 | roll zero × 100, signed |
 | 53 | 2 | pitch zero × 100, signed |
 | 55 | 2 | features |
-| 57 | 5 | reserved, 0 |
+| 57 | 2 | slack of the drive belt, 0.1 counts, unsigned ([CT-18](03-control.md#the-drive-belt)) |
+| 59 | 2 | largest change of the drive command per tick, PWM, unsigned |
+| 61 | 1 | reserved, 0 |
 | 62 | 2 | CRC-16/CCITT-FALSE (polynomial 0x1021, initial 0xFFFF, no reflection, no final XOR; check value 0x29B1 for the ASCII bytes `123456789`) over bytes 0 to 61 |
 
 ## Reading, at power-on
 
 - **ST-3** Read both slots. A slot is valid when magic, layout version, length and CRC match and every value lies within its bounds
-  (gains: [03-control.md](03-control.md#gains); roll zero 0.00 to 6.00; pitch zero −2.00 to 4.00). Use the valid slot with the newer
+  (gains and belt: [03-control.md](03-control.md#gains); roll zero 0.00 to 6.00; pitch zero −2.00 to 4.00). Use the valid slot with the newer
   sequence number (flag 1). No valid slot: built-in gains and factory zeros (roll 3.00, pitch 1.00), flag 2. An EEPROM that does not
   answer is treated as no valid slot, plus flag 256. It blocks no start: the built-in settings apply and the two flags are the
   warning *(owner's decision Q5, 2026-12-14)*.

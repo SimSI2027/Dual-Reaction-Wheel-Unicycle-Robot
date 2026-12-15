@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: MIT */
 /*
  * What each valid Bluetooth frame does, and when it is refused (02-protocol,
- * PR-8 to PR-12, PR-17). The parser has already checked the frame's form; this
+ * PR-8 to PR-12, PR-17, PR-18). The parser has already checked the frame's form; this
  * file checks only whether it may be taken now. A command that is not taken
  * changes nothing and raises flag 128 until the next one that is taken.
  */
@@ -13,7 +13,7 @@
 /* Command bytes (79 78 CC) and short commands (79 76 VV). */
 enum {
     CC_TURN = 0x10, CC_TURN_END = 0x11, CC_CALIBRATE = 0x20, CC_ROLL_ZERO = 0x22, CC_PITCH_ZERO = 0x23, CC_ADOPT = 0x24,
-    CC_SAVE = 0x30, CC_DEFAULTS = 0x32, CC_FEATURES = 0x40, CC_UPDATE = 0x50, CC_PAGE_5 = 0x60,
+    CC_SAVE = 0x30, CC_DEFAULTS = 0x32, CC_FEATURES = 0x40, CC_UPDATE = 0x50, CC_PAGE_5 = 0x60, CC_PAGE_6 = 0x61,
     VV_CALIBRATE = 0xC1, VV_FACTORY_ZERO = 0xC2
 };
 
@@ -144,6 +144,15 @@ static void take_settings(const pp_frame_t *f, const sup_t *sup)
             if (f->present[slot]) { next.gain[5 * (st.page - 1) + slot] = f->values[slot]; }
         }
         taken = settings_apply(&next); /* every value in bounds, or none is taken */
+    } else if (st.page == PAGE_BELT && motors_off(sup) && !f->present[2] && !f->present[3] && !f->present[4]) { /* PR-18 */
+        settings_t next = *settings_get();
+        taken = true;
+        for (int slot = 0; slot < SETTINGS_BELT; slot++) {
+            if (!f->present[slot]) { continue; }
+            if (f->values[slot] > 0xFFFFu) { taken = false; } /* more than the setting can hold: never cut to fit */
+            else { next.belt[slot] = (uint16_t)f->values[slot]; }
+        }
+        taken = taken && settings_apply(&next);
     }
     verdict(taken);
     event(EVENT_SETTINGS, taken ? SETTINGS_EVENT_TAKEN : SETTINGS_EVENT_REFUSED, 0, 0);
@@ -179,8 +188,8 @@ void commands_handle(const pp_frame_t *frame, sup_t *sup)
         break;
 
     case PP_FRAME_COMMAND:
-        if (frame->command == CC_PAGE_5 && frame->argument == 0) { /* PR-17: flag 128 untouched */
-            st.page = PAGE_ALL_FLAGS;
+        if ((frame->command == CC_PAGE_5 || frame->command == CC_PAGE_6) && frame->argument == 0) { /* PR-17, PR-18: flag 128 untouched */
+            st.page = frame->command == CC_PAGE_5 ? PAGE_ALL_FLAGS : PAGE_BELT;
             event(EVENT_COMMAND, frame->command, 0, 0);
             break;
         }

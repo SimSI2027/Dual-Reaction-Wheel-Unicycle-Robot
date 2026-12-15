@@ -306,6 +306,42 @@ static void test_page_5_and_flag_128(void)
     command(0x23, 999); CHECK(refused()); short_cmd(0xC2); CHECK(!refused());
 }
 
+/* PR-18: page 6, the drive belt */
+static void test_page_6(void)
+{
+    static const uint8_t BOTH[5] = {3, 3, 0, 0, 0}, SLACK[5] = {2, 0, 0, 0, 0}, STEP[5] = {0, 3, 0, 0, 0}, MARK[5] = {2, 0, 0, 0, 1},
+                         WIDE[5] = {5, 0, 0, 0, 0}, NONE[5] = {0, 0, 0, 0, 0};
+    const uint32_t v[5] = {120, 300, 0, 0, 6};
+    uint32_t lo, hi, def0, def1;
+    settings_belt_bounds(1, &lo, &hi, &def1);
+    settings_belt_bounds(0, &lo, &hi, &def0);
+
+    /* reached by command 61 only, always, flag 128 untouched; key 8 leads to page 1 */
+    ready(); command(0x61, 0); CHECK_EQ(commands_state()->page, PAGE_BELT); CHECK(!refused()); CHECK(reported(0x61, 0, 1));
+    key(8); CHECK_EQ(commands_state()->page, 1);
+    command(0x61, 1); expect(0x61, 1, false); CHECK_EQ(commands_state()->page, 1);
+    command(0x61, 0); CHECK(refused() && commands_state()->page == PAGE_BELT);
+    running(); command(0x61, 0); CHECK_EQ(commands_state()->page, PAGE_BELT);
+    settings_frame(v, BOTH); CHECK(refused() && settings_get()->belt[0] == def0 && settings_get()->belt[1] == def1); /* motors on */
+
+    ready(); command(0x61, 0); commands_clear_events();
+    settings_frame(v, BOTH);
+    CHECK(!refused() && last_event(EVENT_SETTINGS)->a == SETTINGS_EVENT_TAKEN);
+    CHECK(settings_get()->belt[0] == 120 && settings_get()->belt[1] == 300);
+    const uint32_t one[5] = {35, 250, 0, 0, 6};
+    settings_frame(one, SLACK); CHECK(settings_get()->belt[0] == 35 && settings_get()->belt[1] == 300);
+    settings_frame(one, STEP); CHECK(settings_get()->belt[0] == 35 && settings_get()->belt[1] == 250);
+    settings_frame(one, NONE); CHECK(!refused());
+    for (uint8_t i = 0; i < SETTINGS_GAINS; i++) { CHECK_EQ(settings_get()->gain[i], built_in(i)); }
+
+    /* the empty slots and the mark cannot be written; a value out of bounds, or too wide for 16 bits, refuses the frame */
+    const uint32_t other[5] = {40, 0, 0, 0, 6}, wide[5] = {65536u + 40u, 0, 0, 0, 0}, much[5] = {hi + 1u, 300, 0, 0, 0};
+    settings_frame(other, MARK); CHECK(refused() && settings_get()->belt[0] == 35);
+    settings_frame(wide, WIDE); CHECK(refused() && settings_get()->belt[0] == 35);
+    settings_frame(much, BOTH); CHECK(refused() && settings_get()->belt[0] == 35 && settings_get()->belt[1] == 250);
+    command(0x32, 0x4446); CHECK(settings_get()->belt[0] == def0 && settings_get()->belt[1] == def1);
+}
+
 static void test_settings_frame(void)
 {
     static const uint8_t ALL[5] = {3, 3, 3, 2, 1}, FIRST[5] = {3, 0, 0, 0, 0}, NONE[5] = {0, 0, 0, 0, 0};
@@ -362,6 +398,7 @@ int main(void)
     test_settings_commands();
     test_save_and_update();
     test_page_5_and_flag_128();
+    test_page_6();
     test_settings_frame();
     return t_done("commands");
 }

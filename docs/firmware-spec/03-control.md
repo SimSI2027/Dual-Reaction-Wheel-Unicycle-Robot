@@ -119,6 +119,25 @@ From the data pack and its model; each point shapes a requirement below.
   each slot's meaning, unit, built-in value and bounds. Values are non-negative integers below 100000 (the settings frame carries digits
   only); signs live in the control law. No gain value within its bounds may weaken a safety rule.
 
+## The drive belt
+
+*(Added in S5, 2026-12-15, on the owner's work order: the drive belt has slack, and the motor's push came too late and too hard.)*
+
+- **CT-18** The encoder sits on the motor, in front of a belt with slack ([belt.md](../research/data-pack/results/belt.md): 8 to 10
+  counts). The firmware follows the motor through that slack. When the law asks for a push towards the loose side, it first closes the
+  gap with a **gentle push**: never more than 900 PWM, aimed at a small motor speed. The moment the belt is tight, the law has the motor
+  again. Commands given while the gap is open do not count as under way to the body. While the belt is tight nothing is different.
+- Two settings, on page 6 ([PR-18](02-protocol.md#page-6-the-drive-belt)), non-negative integers, RAM until saved:
+
+| Slot | Setting | Unit | Built-in | Bounds |
+|---|---|---|---|---|
+| G | slack of the belt; 0 = no gentle push | 0.1 counts | 85 | 0 to 200 |
+| H | largest change of the drive command | PWM per tick | 1000 | 150 to 1000 |
+
+- H never allows more than CT-8 does (1000). Neither setting can weaken a safety rule: the drive wheel's rules ([SF-5](04-safety.md)) read
+  the encoder and the command, not these. A slack set wrong by any amount within the bounds must not make the
+  nominal robot fall (test M13).
+
 ## Features
 
 - **CT-17** Command `40` switches control features off for comparison runs, RAM only, motors off: bit 0 balance-point estimate, bit 1

@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
 /* SPDX-License-Identifier: MIT */
 /*
- * T1: the 15 gains, the zeros and the features (CT-16, CT-17, ST-3 bounds).
+ * T1: the 15 gains, the drive belt, the zeros and the features (CT-16 to CT-18, ST-3 bounds).
  * Built-in values lie within their bounds, a refused value changes nothing,
  * and no built-in page equals a page of the robot's original settings.
  */
@@ -47,6 +47,24 @@ int main(void)
     }
     CHECK(!settings_set_gain(SETTINGS_GAINS, 0));
     CHECK(!settings_set_gain(255, 0));
+
+    /* the drive belt (CT-18): built-in values in use, the bounds hold, one step outside refuses the whole record */
+    settings_init();
+    for (uint8_t slot = 0; slot < SETTINGS_BELT; slot++) {
+        settings_belt_bounds(slot, &lo, &hi, &def);
+        CHECK(lo <= def && def <= hi && hi <= 65535u - 1u);
+        CHECK_EQ(settings_get()->belt[slot], def);
+        before = *settings_get();
+        s = before; s.belt[slot] = (uint16_t)(hi + 1u); CHECK(!settings_apply(&s));
+        if (lo > 0u) { s.belt[slot] = (uint16_t)(lo - 1u); CHECK(!settings_apply(&s)); }
+        CHECK(memcmp(settings_get(), &before, sizeof before) == 0);
+        s = before; s.belt[slot] = (uint16_t)lo; CHECK(settings_apply(&s));
+        s.belt[slot] = (uint16_t)hi; CHECK(settings_apply(&s));
+        CHECK_EQ(settings_get()->belt[slot], hi);
+    }
+    settings_factory(); /* command 32 */
+    CHECK_EQ(settings_get()->belt[0], (settings_belt_bounds(0, &lo, &hi, &def), def));
+    CHECK_EQ(settings_get()->belt[1], (settings_belt_bounds(1, &lo, &hi, &def), def));
 
     /* zeros within 2 deg of 3.00 and 1.00 */
     settings_init();

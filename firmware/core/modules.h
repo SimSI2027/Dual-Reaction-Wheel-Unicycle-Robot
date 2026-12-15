@@ -15,22 +15,26 @@
 #include "proto_parser.h"
 #include "supervisor.h"
 
-/* ---- settings (CT-16, CT-17): 15 gains, the zeros, the features; RAM copy in use ---- */
+/* ---- settings (CT-16 to CT-18): 15 gains, the zeros, the drive belt, the features; RAM copy in use ---- */
 #define SETTINGS_GAINS 15
+#define SETTINGS_BELT  2
+enum { BELT_SLACK, BELT_STEP };      /* 0.1 counts; PWM per tick (page 6) */
 typedef struct {
     uint32_t gain[SETTINGS_GAINS];   /* pages 1 to 3, five per page */
     int16_t  zero_roll_cd, zero_pitch_cd;
+    uint16_t belt[SETTINGS_BELT];    /* page 6: the drive belt's slack, the smooth push */
     uint16_t features;               /* bit 0 balance-point estimate, 1 heading hold, 2 common-speed bleed */
 } settings_t;
 void            settings_init(void);                                     /* the built-in values become those in use */
 void            settings_defaults(settings_t *s);                        /* built-in gains, factory zeros 3.00 and 1.00 */
 void            settings_bounds(uint8_t slot, uint32_t *lo, uint32_t *hi, uint32_t *def);
-bool            settings_in_bounds(const settings_t *s);                 /* every gain within its slot's bounds, zeros in range */
+void            settings_belt_bounds(uint8_t slot, uint32_t *lo, uint32_t *hi, uint32_t *def);
+bool            settings_in_bounds(const settings_t *s);                 /* every value within its slot's bounds, zeros in range */
 const settings_t *settings_get(void);
 bool            settings_set_gain(uint8_t slot, uint32_t value);         /* false: outside that slot's bounds, nothing changed */
 bool            settings_set_zeros(int16_t roll_cd, int16_t pitch_cd);
 bool            settings_set_features(uint16_t features);                /* bits 0 to 2 */
-void            settings_factory(void);                                  /* command 32: gains and zeros back, features kept */
+void            settings_factory(void);                                  /* command 32: gains, belt and zeros back, features kept */
 bool            settings_apply(const settings_t *s);                     /* a whole saved record; false: out of bounds */
 
 /* ---- attitude (CT-2 to CT-4): raw gyro and accelerometer in, angles out ---- */
@@ -79,10 +83,11 @@ void control_balance_point(int16_t *roll_cd, int16_t *pitch_cd); /* CT-14, kept 
 /* ---- commands (02-protocol): what each valid frame does, and when it is refused (PR-11, PR-12) ---- */
 #define COMMANDS_MAX_EVENTS 8
 #define PAGE_ALL_FLAGS      5u       /* PR-17: reached by command 60 only */
+#define PAGE_BELT           6u       /* PR-18: reached by command 61 only */
 #define SAVE_MIN_TICKS      2000u    /* ST-4: at most one save in 10 s */
 #define ADOPT_MIN_RUN_TICKS 2000u    /* command 24: after a run of at least 10 s */
 typedef struct {
-    uint8_t  page;                   /* 1 to 5, shown in the status line (PR-14, PR-17) */
+    uint8_t  page;                   /* 1 to 6, shown in the status line (PR-14, PR-17, PR-18) */
     uint16_t flags;                  /* FLAG_CMD_REFUSED */
     uint16_t reset_request;          /* 0, or the word for the backup register (update mode); acted on by the main loop */
     bool     save_request;           /* command 30 passed its checks: the main loop runs the save */
@@ -98,7 +103,7 @@ bool commands_take_save_request(void);                     /* main loop */
 uint16_t commands_take_reset_request(void);                /* main loop */
 const commands_state_t *commands_state(void);
 
-/* ---- telemetry (02-protocol F1, F2, F3) and status line (PR-13 to PR-17): bytes out ---- */
+/* ---- telemetry (02-protocol F1, F2, F3) and status line (PR-13 to PR-18): bytes out ---- */
 #define TELEMETRY_F1_SIZE  53u
 #define TELEMETRY_F2_SIZE  39u
 #define TELEMETRY_F3_SIZE  16u
@@ -125,8 +130,9 @@ typedef struct {
     int32_t  roll_cd, pitch_cd;
     uint16_t battery_mv;
     int16_t  fly_a, fly_b, drive;
-    uint8_t  page;                   /* 1 to 5 */
+    uint8_t  page;                   /* 1 to 6 */
     uint32_t gain[SETTINGS_GAINS];
+    uint16_t belt[SETTINGS_BELT];
     int16_t  zero_roll_cd, zero_pitch_cd;
     uint8_t  reason;
     uint16_t flags;

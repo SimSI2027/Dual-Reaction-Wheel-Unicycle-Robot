@@ -13,18 +13,18 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `core/joystick.c` | 02-protocol, the joystick table |
 | `core/fw_tick.c`, `core/modules.h`, `app/main.c`, `hal/hal.h` | 05-timing TM-1 to TM-7, 01-hardware; our own interfaces |
 | `board/board_config.h` | 01-hardware (pin table), 09-open-points |
-| `core/settings.c` | 03-control CT-16, CT-17; 06-storage ST-3 bounds; slot meanings and values are ours |
+| `core/settings.c` | 03-control CT-16 to CT-18; 06-storage ST-3 bounds; slot meanings and values are ours |
 | `boot/sha256.c` | FIPS 180-4; checked against its "abc" and two-block examples |
 | `boot/bl_layout.h`, `boot/bl_image.c` | 07-bootloader: flash layout, image header, step 6, BL-7; vector-table rules from the Cortex-M3 programming manual (PM0056) |
 | `boot/bl_journal.c` | 07-bootloader BL-3; the record layout is ours; flash rules (erased half-words only, page erase) from PM0075 |
 | `boot/bl_decide.c`, `boot/boot_main.c` | 07-bootloader "At every reset", BL-4, BL-6 |
 | `boot/bl_proto.c`, `boot/bl_guard.h` | 07-bootloader "Update protocol", BL-5 to BL-8; payload layouts, refusal codes and the pause limit are ours |
-| `core/control.c`, `core/control_turn.c`, `core/control_zero.c`, `core/control_parts.h` | 03-control CT-5 to CT-17; textbook linear-quadratic state feedback with prediction over the input delay and disturbance observers; plant numbers from the data pack's `model/params.json` |
+| `core/control.c`, `core/control_turn.c`, `core/control_zero.c`, `core/control_parts.h` | 03-control CT-5 to CT-18; textbook linear-quadratic state feedback with prediction over the input delay and disturbance observers; plant numbers from the data pack's `model/params.json`; the drive's and the belt's from `model/belt.json`, and the gentle push is our own answer to what `results/belt.md` measured |
 | `core/attitude.c` | 03-control CT-2 to CT-4; the textbook complementary filter on the gravity vector (as in Mahony, Hamel and Pflimlin 2008); sensor axes from 01-hardware; checked on the data pack |
 | `tests/model/plant_port.c` | port of the data pack's own `model/plant.py` and `dyn.py`, compared tick by tick (test PORT) |
-| `core/commands.c` | 02-protocol key, joystick, short-command, command and settings-frame tables, PR-8 to PR-12, PR-17 |
+| `core/commands.c` | 02-protocol key, joystick, short-command, command and settings-frame tables, PR-8 to PR-12, PR-17, PR-18 |
 | `core/telemetry.c` | 02-protocol "Telemetry out", PR-15; frame check as the data pack's `prep/extract.py` reads it |
-| `core/status_line.c` | 02-protocol "Status line out", PR-13 to PR-17; the pattern as given there |
+| `core/status_line.c` | 02-protocol "Status line out", PR-13 to PR-18; the pattern as given there |
 | `tests/stub/` | a stand-in for tests only: fixed commands |
 | `core/storage.c` | 06-storage ST-1 to ST-5 and the record table; SF-16 |
 | `boot/ed25519/` | Monocypher 4.0.2, third party, unchanged (THIRD-PARTY.md) |

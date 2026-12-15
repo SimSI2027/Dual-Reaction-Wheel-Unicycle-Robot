@@ -43,12 +43,15 @@ SIDE = ("lagf", "w2r", "tk", "tr", "kr", "dr", "kz", "cz", "dz", "czv", "kyr", "
 SENSE = ("scale_roll", "scale_pitch", "scale_yaw", "gyro_roll", "gyro_yaw", "angle", "jolt_roll", "jolt_pitch", "jolt_yaw")
 PLACE = ("roll_balance", "pitch_balance", "wob_roll", "wob_counts", "wob_phase", "wob_speed", "arc")
 
+WITH_BELT = [True]  # the plant of every run that does not choose one
+
 
 def parameters(variant: int = 0, ideal: bool = False, roll_balance: float | None = None, pitch_balance: float | None = None,
-               floor: float = 1.0, belt: bool = False, slack: float | None = None) -> dict:
+               floor: float = 1.0, belt: bool | None = None, slack: float | None = None) -> dict:
     """One fitted plant of the data pack (0 nominal, 1 to 14 the spread). ideal: no jolts and no wandering balance point.
     belt: with the drive belt's slack, as measured, or `slack` counts of it; False: the older model, where the motor turns
-    the wheel directly but answers later."""
+    the wheel directly but answers later; None: what WITH_BELT says."""
+    belt = WITH_BELT[0] if belt is None else belt
     p = copy.deepcopy(data_pack_plant.load("spread", belt=belt)[variant])
     if slack is not None:
         p["pitch"]["slack"] = slack

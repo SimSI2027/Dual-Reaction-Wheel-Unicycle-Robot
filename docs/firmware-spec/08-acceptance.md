@@ -29,7 +29,7 @@ Five kinds, in the order they become possible:
 | H5 | parser: every valid frame of [02-protocol.md](02-protocol.md); every truncation, every single-byte change, every inserted byte, each followed by a valid frame that must be understood; the two time limits of PR-4 (a 34-byte frame at 31 ms a byte is understood; a gap over 0.2 s or a frame over 1.5 s is dropped); 10^7 random bytes under the host's address and undefined-behaviour sanitizers with no fault; the CRC-8 examples of 02-protocol |
 | H6 | storage records: encode and decode, bounds, CRC-16 check value 0x29B1, choice of the newer slot with wrapping sequence numbers, a power cut simulated after every byte of a save (one valid slot always remains), no write ever addressed below 96 or above 223 |
 | H7 | bootloader: every row of the decision list "At every reset" (a trial gets three starts; one if the watchdog fired), the journal under a power cut after every half-word, the update protocol (repeats, gaps, timeouts, wrong slot, wrong address, wrong size, wrong hash, wrong signature), SHA-256 of "abc" (FIPS 180-4), Ed25519 test vectors 1 to 3 of RFC 8032, CRC-32 check value 0xCBF43926 |
-| H8 | the status line: every line the code can produce matches the app's pattern (PR-13), with extremes (−180.0, −9999, 99999); page 5 reached by command `60` only, left by key 8, all flags in H, flag 128 untouched (PR-17) |
+| H8 | the status line: every line the code can produce matches the app's pattern (PR-13), with extremes (−180.0, −9999, 99999); page 5 reached by command `60` only, left by key 8, all flags in H, flag 128 untouched (PR-17); page 6 the same by command `61` (PR-18) |
 | H9 | USB frames F1, F2, F3: layout, lengths, checksums; the data pack's `prep/extract.py` decodes the F1 frames unchanged |
 
 ## Replay tests
@@ -62,6 +62,10 @@ turn; data pack README): heading behaviour is tested in M9 and U6 to U9, not by 
 | M10 | `C1` on the model with `roll_balance` set to 2.5 and to 3.6: taken within 0.1° of it |
 | M11 | the zeros say 3.0 while the plant balances at 2.5 and at 3.6: after 20 s the estimate is within 0.1° and the mean opposed speed within ±10 (CT-7, CT-14) |
 | M12 | attitude filter: raw gyro and accelerometer synthesised from the plant's motion (gravity plus the drive wheel's acceleration at the sensor's height, open point O5) give angles within CT-3 |
+| M13 | the drive belt (CT-18): true slack 0, 4, 8.5 and 14 counts, each with the slack setting at its built-in value, 0, 3 and 20 counts (set over page 6): stands, takes a push from behind, stands on |
+
+M1 to M6 and M9 to M12 hold on two plants each: the one with the slack drive belt and the older one without *(added in
+S5, 2026-12-15; until then they ran on the older one)*.
 
 ## Bench tests (S4, each step approved)
 

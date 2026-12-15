@@ -82,7 +82,7 @@ The angle is A + B in degrees, 0 to 510. There is no magnitude: speeds are fixed
 
 `L1` to `L5` are the numbers of ASCII digits of the five values that follow, one per slot of the page shown; 0 leaves that slot alone.
 
-- **PR-11** Taken only for pages 1 to 3, only with the motors off, only if every `Ln` is 0 to 5, the digits match the lengths and
+- **PR-11** Taken only for pages 1 to 3 and [page 6](#page-6-the-drive-belt), only with the motors off, only if every `Ln` is 0 to 5, the digits match the lengths and
   every new value lies within that slot's bounds ([03-control.md](03-control.md#gains)). Otherwise the whole frame is refused and
   flag 128 is set. RAM only.
 
@@ -103,6 +103,7 @@ value 0, no reflection, no final XOR: CRC-8/SMBUS, whose check value for the ASC
 | save | `79 78 30 53 56 77 0A 0D` |
 | update bootloader | `79 78 50 55 50 DE 0A 0D` |
 | show page 5 | `79 78 60 00 00 C5 0A 0D` |
+| show page 6 | `79 78 61 00 00 AE 0A 0D` |
 
 | CC | Argument | Meaning | Taken only when |
 |---|---|---|---|
@@ -117,6 +118,7 @@ value 0, no reflection, no final XOR: CRC-8/SMBUS, whose check value for the ASC
 | `40` | feature mask ([CT-17](03-control.md#features)) | switch control features, for tests, RAM | motors off |
 | `50` | `0x5550` | restart into the update bootloader ([07-bootloader.md](07-bootloader.md)) | motors off, lying still for 2 s |
 | `60` | 0 | show [page 5](#page-5-all-flags) *(owner's decision Q14, 2026-12-14)*. Neither sets nor clears flag 128 | always |
+| `61` | 0 | show [page 6](#page-6-the-drive-belt) *(owner's work order S5, 2026-12-15)*. Neither sets nor clears flag 128 | always |
 | other | | ignored, flag 128 | |
 
 - **PR-12** A command that is not taken changes nothing and sets flag 128 until the next command that is taken. Every command taken
@@ -195,6 +197,19 @@ A:<roll>B:<pitch>C:<volts>VD:<fly A>E:<fly B>F:<drive>G<g>H<h>I<i>J<j>K<k>;
 - **PR-17** Page 5 is reached only by command `60`, never by key 8, and stays until key 8 (which shows page 1). A 1.x app never asks
   for it and, should it see it, takes it for neither page 4 nor the stock program. No gain page has 0 in I, J and K, so a 2.x app
   knows it by its mark and those zeros.
+
+### Page 6: the drive belt
+
+*(Owner's work order S5, 2026-12-15: both values can be tuned on the robot after the belt is tightened.)*
+
+| G | H | I | J | K |
+|---|---|---|---|---|
+| slack of the belt, in 0.1 counts of the drive encoder | largest change of the drive command per tick, PWM | 0 | 0 | 6 (the page's mark) |
+
+- **PR-18** Page 6 is reached only by command `61`, never by key 8, and stays until key 8 (which shows page 1). A settings frame on
+  page 6 changes G and H under the conditions of PR-11, with the bounds of [CT-18](03-control.md#the-drive-belt); one that carries a
+  value for I, J or K is refused. RAM only; command `30` saves both with the gains, command `32` brings the built-in values back, and
+  flag 4 covers them. A 1.x app never asks for this page.
 
 ## Telemetry out (USB)
 

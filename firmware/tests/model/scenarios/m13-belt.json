@@ -1,0 +1,10 @@
+{
+  "title": "Standing and a push from behind on a slack belt",
+  "duration_s": 27,
+  "robot": {"variant": 0, "belt": true},
+  "actions": [
+    {"at": 6.0, "do": "start"},
+    {"at": 6.0, "do": "hold", "value": false},
+    {"at": 18.0, "do": "push", "pitch": 300, "seconds": 0.1}
+  ]
+}

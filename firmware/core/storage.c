@@ -6,7 +6,7 @@
 
 #include "crc.h"
 
-#define LAYOUT_VERSION 1u
+#define LAYOUT_VERSION 2u /* 2: the drive belt at 57 */
 
 static const uint16_t SLOT_ADDRESS[2] = {STORAGE_SLOT_A, STORAGE_SLOT_B};
 
@@ -50,6 +50,7 @@ void storage_encode(const settings_t *s, uint16_t sequence, uint8_t raw[STORAGE_
     put16(raw + 51, (uint16_t)s->zero_roll_cd);
     put16(raw + 53, (uint16_t)s->zero_pitch_cd);
     put16(raw + 55, s->features);
+    for (int i = 0; i < SETTINGS_BELT; i++) { put16(raw + 57 + 2 * i, s->belt[i]); }
     put16(raw + 62, crc16_ccitt_false(raw, 62));
 }
 
@@ -65,6 +66,7 @@ bool storage_decode(const uint8_t raw[STORAGE_RECORD_SIZE], settings_t *s, uint1
     s->zero_roll_cd = (int16_t)get16(raw + 51);
     s->zero_pitch_cd = (int16_t)get16(raw + 53);
     s->features = get16(raw + 55);
+    for (int i = 0; i < SETTINGS_BELT; i++) { s->belt[i] = get16(raw + 57 + 2 * i); }
     *sequence = get16(raw + 4);
     return settings_in_bounds(s);
 }
@@ -110,7 +112,8 @@ uint16_t storage_flags(const settings_t *in_use)
 {
     uint16_t flags = st.have_block ? FLAG_SAVED_IN_USE : FLAG_NO_SAVED_BLOCK;
     if (memcmp(in_use->gain, st.saved.gain, sizeof st.saved.gain) != 0 || in_use->zero_roll_cd != st.saved.zero_roll_cd
-        || in_use->zero_pitch_cd != st.saved.zero_pitch_cd) {
+        || in_use->zero_pitch_cd != st.saved.zero_pitch_cd
+        || memcmp(in_use->belt, st.saved.belt, sizeof st.saved.belt) != 0) {
         flags |= FLAG_UNSAVED_CHANGES;
     }
     return flags;

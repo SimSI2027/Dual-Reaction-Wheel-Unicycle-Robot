@@ -64,8 +64,17 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing, no signi
 - **Why robots still failed, from single runs, not from tuning.** (1) The law pushes harder the faster the wheel already turns; it must, to
   catch a lean. With the command at its limit that fed on itself, and after a hard push the wheel ran away (reason 5). Now a speed beyond
   10 counts a tick counts for less (`eased`): 998 of 1000 stand on the slack belt, the other two never start. Before, the gains
-  stood at the edge of a cliff (wheel speed gain +10 %: 839); now every one of the four may be 20 % off and at least 992 stand.
+  stood at the edge of a cliff (wheel speed gain +10 %: 839); now the wheel speed gain may be 20 % off either way and at least 992 stand.
   (2) Tried and thrown away, because both made it worse: braking a motor that turns the wrong way before the gentle push, and learning the lean that
   goes with a speed.
 - A candidate that looked better on the older drive model did so only by driving more slowly (test M6: the wheel did not reach 10). The speed
   reached and the time for a turn are part of the tuning's yardstick since then.
+- **Settled.** Only the gentle push; the limit on the command's change stays a setting, at 1000, because every lower value let more robots
+  fall (800: 959 of 1000, 400: 904, 200: 676, before `eased`). Slack setting 8.5 counts, step 1's nominal value; 3 to 20 make little difference, 0 does.
+  On the robots used for choosing (6000 to 7999, 1000 of them per plant): 998 / 998 / 950 (slack 6 to 14 / 0 to 6 / older drive).
+- **A blocked reaction wheel** (M4): over 40 moments of blocking the run ended later than the 1 s asked for in 3 of 40 (S4) and 2 to 5 of 40 (first
+  retuned version). The wheel counted as stuck only when much was asked of it (20 units/s²); now 10: worst 0.8 s.
+- **M10 is a matter of luck**, and was in S4: the result of `C1` follows the simulated sensor's noise. Two detours, both taken back: comparing in
+  whole hundredths (it hid that there is no room) and correcting `C1` for the wheels' speed-up (the specification, test R6 and a unit test
+  ask for the plain average). Question Q23.
+- The time limit of M9's 360° turn (118 s) leaves little room too: settings that differ by a hair stay inside it or take 123 s.

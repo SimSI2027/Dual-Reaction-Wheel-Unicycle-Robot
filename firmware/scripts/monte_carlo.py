@@ -122,16 +122,18 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--runs", type=int, default=1000)
     parser.add_argument("--first", type=int, default=0, help="number of the first robot; its number is its random seed")
-    parser.add_argument("--slack", type=float, nargs=2, default=None, metavar=("LEAST", "MOST"), help="counts of slack in the belt")
+    parser.add_argument("--slack", type=float, nargs=2, default=SLACK, metavar=("LEAST", "MOST"), help="counts of slack in the belt (default: as measured)")
+    parser.add_argument("--older-drive", action="store_true", help="the drive model fitted without a belt")
     parser.add_argument("--least", type=float, default=0.0, help="exit status 1 below this share of good runs")
     args = parser.parse_args(argv)
     library = str(fwcore.build())
-    with multiprocessing.Pool(initializer=prepare, initargs=(library, args.slack)) as pool:
+    with multiprocessing.Pool(initializer=prepare, initargs=(library, None if args.older_drive else tuple(args.slack))) as pool:
         results = pool.map(one, range(args.first, args.first + args.runs), chunksize=4)
     s = summary(results)
     print(json.dumps(s, indent=1))
     if args.runs >= 1000:
-        out = OUT if args.first == 0 else OUT.with_name("monte-carlo-unseen.json")
+        kind = "-older-drive" if args.older_drive else "" if tuple(args.slack) == SLACK else f"-slack-{args.slack[0]:g}-{args.slack[1]:g}"
+        out = OUT.with_name(f"monte-carlo{kind}{'' if args.first == 0 else '-unseen'}.json")
         out.write_text(json.dumps(s, indent=1) + "\n", encoding="utf-8", newline="\n")
     return 0 if s["good"] >= args.least * s["robots"] else 1
 

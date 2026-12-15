@@ -10,10 +10,14 @@ Needs requirements-tools.txt. Builds into firmware/build/ only; no robot.
 from __future__ import annotations
 
 import csv
+import io
 import json
 import math
 import subprocess
 import sys
+import tarfile
+import tempfile
+from pathlib import Path
 
 import matplotlib
 import numpy as np
@@ -216,6 +220,53 @@ def simulation_figures(firmware: fwcore.Firmware) -> dict:
     return facts
 
 
+BEFORE = "a69e1eb"  # the last state whose control law knew nothing of the belt's slack (S4's, unchanged)
+
+
+def belt_figure() -> dict:
+    """The same push on the same robot with a slack belt: the firmware before the belt was handled, taken from git, and today's."""
+    script = host_tests.FW / "tests" / "model" / "belt_trace.py"
+    archive = subprocess.run(["git", "archive", BEFORE, "firmware", "docs/research/data-pack/model"], cwd=host_tests.ROOT,
+                             capture_output=True, check=True).stdout
+    runs = []
+    with tempfile.TemporaryDirectory() as folder:  # not in firmware/build: the source rules look at every file there
+        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+            tar.extractall(folder, filter="data")
+        old = Path(folder) / "firmware"
+        (old / "tests" / "model" / script.name).write_bytes(script.read_bytes())
+        for tree in (old, host_tests.FW):
+            out = Path(folder) / "trace.json"
+            subprocess.run([sys.executable, str(tree / "tests" / "model" / script.name), str(out)], check=True)
+            runs.append({k: np.array(v) for k, v in json.loads(out.read_text(encoding="utf-8")).items()})
+    push, t0, t1 = 14.0, 13.9, 15.5
+    fig, axes = plt.subplots(4, 2, figsize=(9.2, 7.6), sharex=True, sharey="row", gridspec_kw={"hspace": 0.5, "wspace": 0.08})
+    facts = {}
+    for column, (name, r) in enumerate(zip(("before", "now"), runs)):
+        k = (r["t"] >= t0) & (r["t"] <= t1)
+        t = r["t"][k] - push
+        hit = np.diff(r["rate"], prepend=r["rate"][0])  # what the body gets within one tick
+        for ax, lines, title in zip(axes[:, column], (
+                [("command", r["command"], BLUE)],
+                [("motor", r["motor"], BLUE), ("wheel behind the belt", r["wheel"], ORANGE)],
+                [("hit", hit, BLUE)],
+                [("lean", r["lean"], BLUE)]),
+                ("motor command (PWM)", "speed (counts per tick)", "push on the body within one tick (degrees per second)", "lean front to back (degrees)")):
+            panel(ax, t, [(n, y[k], colour) for n, y, colour in lines], title)
+            ax.axvline(0, color=MUTED, linewidth=1, zorder=1)
+        axes[0, column].annotate({"before": "Before: the belt's slack ignored", "now": "Now: slack taken up gently"}[name], (0, 1), xytext=(0, 24),
+                                 xycoords="axes fraction", textcoords="offset points", fontsize=10.5, color=INK)
+        axes[-1, column].set_xlabel("seconds after a push from behind")
+        calm = (r["t"] >= 10) & (r["t"] < push)
+        after = (r["t"] >= push) & (r["t"] < push + 3)
+        facts[name] = {"stood": bool(r["stood"]), "hardest_hit_standing": round(float(abs(hit[calm]).max()), 1),
+                       "hits_over_3_a_second_standing": round(float((abs(hit[calm]) > 3).sum() / 4), 1),
+                       "hardest_hit_after_the_push": round(float(abs(hit[after]).max()), 1),
+                       "sway": round(float(r["lean"][calm].std()), 2), "lean_after_the_push": round(float(abs(r["lean"][after]).max()), 1),
+                       "strongest_command_after_the_push": round(float(abs(r["command"][after]).max()))}
+    save(fig, "belt-slack")
+    return facts
+
+
 def animation(firmware: fwcore.Firmware) -> None:
     """The simulated robot from the side and from behind, our own plain drawing, in real time."""
     from matplotlib.animation import FuncAnimation, PillowWriter
@@ -355,8 +406,9 @@ def main(argv: list[str]) -> int:
         replay_figure(cc)
         budget_figure()  # before the next line: it builds the same library, which Windows locks once it is loaded
         power_cut_figure(cc)
+    belt = belt_figure()  # this too builds the library, so before it is loaded here
     firmware = fwcore.Firmware(fwcore.build())
-    facts = simulation_figures(firmware)
+    facts = {**simulation_figures(firmware), "belt": belt}
     (FIGURES / "simulation.json").write_text(json.dumps(facts, indent=2) + "\n", encoding="utf-8", newline="\n")
     print(json.dumps(facts, indent=1))
     animation(firmware)

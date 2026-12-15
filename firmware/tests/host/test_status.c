@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: MIT */
 /*
  * H8: the status line. Exact lines for known values, the settings pages
- * (PR-14, PR-16, PR-17) and the extremes. Every line made here is also printed
+ * (PR-14, PR-16, PR-17, PR-18) and the extremes. Every line made here is also printed
  * with the prefix "LINE " and checked against the app's pattern (PR-13) by
  * host_tests.py.
  */
@@ -45,6 +45,9 @@ int main(void)
     in.page = 5;
     expect("A:1.7B:-99.0C:24.60VD:0E:0F:0G5H4095I0J0K0;\r\n");         /* PR-17: all flags */
 
+    in.page = 6; in.belt[0] = 90; in.belt[1] = 400;
+    expect("A:1.7B:-99.0C:24.60VD:0E:0F:0G90H400I0J0K6;\r\n");           /* PR-18: the drive belt */
+
     /* rounding: half away from zero, no "-0.0" */
     in.page = 1; in.roll_cd = -4; in.pitch_cd = -5; in.battery_mv = 4804; in.fly_a = -3; in.fly_b = 7; in.drive = -12;
     expect("A:0.0B:-0.1C:4.80VD:-3E:7F:-12G700H3I33J5K25;\r\n");
@@ -60,6 +63,7 @@ int main(void)
     format();
     in.page = 4; in.zero_roll_cd = -32768; in.zero_pitch_cd = 32767; in.reason = 255; in.flags = 0xFFFF;
     format();
+    in.page = 6; in.belt[0] = in.belt[1] = 0xFFFF; format();
     in.page = 0; format(); /* not a page: shown as page 5, never as settings */
 
     /* no room: nothing is half written into a longer buffer */

@@ -26,48 +26,62 @@ typedef struct { float push, back, dead, brake, brake_dead, drag; } wheel_t;
 static const wheel_t WHEEL_A = {0.918f, 4.78f, 146.6f, 0.759f, 88.3f, 45.2f};
 static const wheel_t WHEEL_B = {0.844f, 4.61f, 142.5f, 1.077f, 101.7f, 12.5f};
 
-#define DRIVE_SPEED_PER_PWM 0.00552f /* counts per tick */
-#define DRIVE_LAG           0.291f   /* share of the way the motor's torque goes in one tick: 1 - exp(-5 ms / 14.5 ms) */
-#define LEAN_PER_SPEED      0.2f     /* deg per count per tick: the lean that holds a steady speed */
+/* The drive behind its slack belt (data pack, model/belt.json). */
+#define DRIVE_SPEED_PER_PWM 0.0075f  /* counts per tick */
+#define DRIVE_LAG           0.291f   /* share of the way the motor's torque goes in one tick */
+#define DRIVE_FRICTION      235.0f   /* PWM that only keeps the motor turning: added to what the law asks for ... */
+#define FRICTION_SOFT       198.0f   /* ... in full from this many PWM on, less below */
+#define LEAN_PER_SPEED      0.05f   /* deg per count per tick: lean while rolling; the plants say 0.11 with a belt, -0.2 to 0.3 without */
+#define WHEEL_COASTS        0.64f    /* of its speed a wheel keeps in a tick while the belt is loose: exp(-5 ms / 11 ms) */
 
 /* ---- feedback on commands under way, newest first (design_control.py) ---- */
 static const float ROLL_PAST[5] = {0.1118f, 0.1169f, 0.1222f, 0.1278f, 0.0459f};
-static const float PITCH_PAST[5] = {0.0783f, 0.0811f, 0.0840f, 0.0871f, 0.0808f};
-#define PITCH_TORQUE 0.266f           /* PWM per PWM of motor torque on its way */
+#define PITCH_PAST_1 0.541f
+#define PITCH_PAST_2 0.48f
+#define PITCH_TORQUE (-0.337f)           /* PWM per PWM of motor torque on its way */
 
 /* ---- limits ---- */
 #define OPPOSED_ACC_MAX   1500.0f     /* units/s2 of A - B */
 #define COMMON_ACC_MAX    1500.0f
 #define FLY_STEP          800.0f      /* CT-8, per tick */
-#define DRIVE_STEP        1000.0f
 #define TRIM_MAX          1.5f        /* deg the opposed speed may shift the roll target by (CT-14) */
 #define SOFT_OPPOSED      40.0f       /* |A - B| in the soft start: 20 each; CT-13 allows 25, and from 15 the body counts as held */
 #define SOFT_LEARN        20.0f       /* 1/s2: how fast the soft start finds out what these motors need */
 #define PROBE_DEG         0.5f        /* soft start: lean asked for, to see whether the body answers */
 #define SPEED_RAMP        0.05f       /* counts per tick per tick: 10 units a second (CT-9) */
-#define PITCH_TRIM_RATE   0.3f        /* 1/s, later; at the start 1 / (time + 0.2 s), as a mean would learn */
+#define PITCH_TRIM_RATE   0.5f        /* 1/s, later; at the start 1 / (time + 0.2 s), as a mean would learn */
 #define PITCH_FALL        49.4f       /* 1/s2, data pack: w2 */
-#define PITCH_ROLLING     -22.3f      /* deg/s2 per count per tick, data pack: cv */
-#define PITCH_REACTION    -7.08f      /* deg/s2 per count per tick per second, data pack: c */
+#define PITCH_REACTION    -5.56f      /* deg/s2 per count per tick per second, data pack, belt: c */
+#define SPEED_EASE        10.0f       /* counts per tick */
+#define SPEED_REST        0.6f        /* share of what is beyond */
 #define PITCH_TRIM_MAX    1.5f
 #define WHEEL_FULL        58.0f       /* from here a wheel is asked for less and less ... */
 #define WHEEL_END         70.0f       /* ... and here for no more: a fall that is lost must not race it */
-#define STALL_ACC         20.0f       /* units/s2 asked for */
+#define STALL_ACC         10.0f       /* units/s2 asked for */
 #define STALL_TICKS       16          /* ticks of that without one encoder count: the wheel sticks or is blocked */
 #define STALL_STEP        60.0f       /* PWM more per tick then, until it moves or SF-4 stops the run */
 #define POSITION_STANDING 1500.0f     /* counts of error the position hold acts on (CT-10) */
 #define POSITION_DRIVING  600.0f
 
+/* ---- the slack of the drive belt: a gentle push closes it before the law pushes the body ---- */
+#define TAKE_UP_LEAST  286.0f          /* PWM the law must ask for, towards the loose side */
+#define TAKE_UP_SPEED  2.52f           /* counts per tick the motor may reach in the gap ... */
+#define TAKE_UP_MORE   3.96f           /* ... and this much more for every 1000 PWM the law asks for */
+#define TAKE_UP_START  528.0f         /* PWM that sets the motor going */
+#define TAKE_UP_GAIN   20.4f         /* PWM per count per tick of speed it lacks */
+#define TAKE_UP_MOST   900.0f         /* PWM, whatever happens */
+#define BELT_TIGHT     1.18f           /* counts from its end the gap counts as closed */
+
 /* ---- static friction of the drive wheel: short kicks ---- */
 #define KICK_TICKS   3                /* the torque aimed at is reached after these */
 #define KICK_FOLLOW  8
-#define KICK_LEAST   215.0f           /* PWM the law must ask for */
-#define KICK_PLAIN   840.0f           /* above this the law itself moves the wheel */
+#define KICK_LEAST   261.0f           /* PWM the law must ask for */
+#define KICK_PLAIN   730.0f           /* above this the law itself moves the wheel */
 static const float KICK_SHARE[KICK_TICKS + 1] = {0.0f, 1.0f / 0.2917f, 1.0f / 0.4983f, 1.0f / 0.6446f}; /* 1 / (1 - (1 - DRIVE_LAG)^k) */
 static const float KICK_LEFT[KICK_TICKS + 1] = {0.0f, 0.7083f, 0.5017f, 0.3554f};                      /* (1 - DRIVE_LAG)^k */
 
 static struct {
-    float roll_past[5], pitch_past[5];
+    float roll_past[5], pitch_past[3];
     float wheel_a, wheel_b;        /* speed still to come from commands under way, units */
     float acc_a[2], acc_b[2];
     float trim;                    /* deg: where the body really balances, seen from the roll target */
@@ -79,6 +93,8 @@ static struct {
     float probe;                   /* deg */
     float soft;                    /* units/s2 the soft start adds: what these motors need more than the model's */
     float torque;                  /* motor torque the drive command has built up, PWM */
+    float gap;                     /* counts: where the motor is in the belt's slack; + half of it = tight for a push forward */
+    float wheel;                   /* counts per tick: the wheel's own speed, behind the belt */
     float position;                /* counts from where the wheel should be */
     float speed;                   /* wanted, after the ramp */
     float fly_a, fly_b, drive;     /* last commands */
@@ -264,35 +280,76 @@ static float past_friction(float u, float speed, float first_size)
     return (first_size * c.kick * c.kick_dir - KICK_LEFT[KICK_TICKS] * c.torque_now) * KICK_SHARE[KICK_TICKS];
 }
 
+/*
+ * The encoder sits on the motor, in front of a belt with slack: while the gap is open the motor turns and the wheel does
+ * not. This follows the motor through the gap, so that the law knows the wheel's own speed and whether a push would reach it.
+ */
+static void follow_belt(float motor, float slack)
+{
+    const float half = 0.5f * slack;
+    c.wheel *= WHEEL_COASTS;
+    c.gap += motor - c.wheel;
+    const float over = c.gap > half ? c.gap - half : c.gap < -half ? c.gap + half : 0.0f;
+    c.wheel += over; /* tight: the rest goes to the wheel */
+    c.gap -= over;
+}
+
+/* The command that closes the gap: up to a small speed, with bounded force. */
+static float take_up(float u, float motor)
+{
+    const float dir = u > 0.0f ? 1.0f : -1.0f;
+    const float speed = TAKE_UP_SPEED + TAKE_UP_MORE * 0.001f * fabsf(u);
+    const float push = TAKE_UP_START + TAKE_UP_GAIN * (speed - dir * motor);
+    return dir * fminf(TAKE_UP_MOST, fmaxf(0.0f, push));
+}
+
+/*
+ * The law pushes harder the faster the wheel already turns: it has to, to catch a lean. But with the command at its limit that
+ * feeds on itself and the wheel runs away. So beyond SPEED_EASE a faster wheel counts for less.
+ */
+static float eased(float speed)
+{
+    const float small = clampf(speed, SPEED_EASE);
+    return small + SPEED_REST * (speed - small);
+}
+
 static void balance_front_to_back(const control_in_t *in, const view_t *v, control_out_t *out)
 {
     const float limit = (float)DRIVE_CMD_MAX * 0.001f * (float)in->sup->authority_permille;
     const bool moving = c.speed != 0.0f;
+    const float slack = 0.1f * (float)v->belt[BELT_SLACK], step = (float)v->belt[BELT_STEP];
+    follow_belt(v->drive, slack);
     c.speed = towards(c.speed, v->running ? (float)v->joy.drive_target : 0.0f, SPEED_RAMP);
     if (moving && c.speed == 0.0f) { c.position = 0.0f; } /* stand where it is now */
-    c.position = clampf(c.position + v->drive - c.speed, c.speed != 0.0f ? POSITION_DRIVING : POSITION_STANDING);
+    c.position = clampf(c.position + c.wheel - c.speed, c.speed != 0.0f ? POSITION_DRIVING : POSITION_STANDING);
 
     if (v->running && c.speed == 0.0f) { /* as sideways */
-        float gained = v->att->pitch_rate - c.last_pitch_rate - PITCH_REACTION * (v->drive - c.last_drive)
-                       - PITCH_ROLLING * v->drive * DT;
-        float off = v->att->pitch_deg - zero_pitch_target() - c.pitch_trim;
-        float learn = fmaxf(PITCH_TRIM_RATE, 1.0f / (c.stood + 0.2f));
+        const float gained = v->att->pitch_rate - c.last_pitch_rate - PITCH_REACTION * (c.wheel - c.last_drive);
+        const float off = v->att->pitch_deg - zero_pitch_target() - c.pitch_trim - LEAN_PER_SPEED * c.wheel;
+        const float learn = fmaxf(PITCH_TRIM_RATE, 1.0f / (c.stood + 0.2f));
         c.stood += DT;
         c.pitch_trim = clampf(c.pitch_trim + learn * (DT * off - gained / PITCH_FALL), PITCH_TRIM_MAX);
     }
     c.last_pitch_rate = v->att->pitch_rate;
-    c.last_drive = v->drive;
+    c.last_drive = c.wheel;
 
     /* Standing, every reference is zero. Driving, the lean and the command that go with the speed. */
     const float steady = c.speed / DRIVE_SPEED_PER_PWM;
     const float lean = v->att->pitch_deg - zero_pitch_target() - c.pitch_trim - LEAN_PER_SPEED * c.speed;
-    float u = (float)v->gain[5] * lean + 0.1f * (float)v->gain[6] * v->att->pitch_rate + (float)v->gain[7] * (v->drive - c.speed)
-              + 0.001f * (float)v->gain[8] * c.position - PITCH_TORQUE * c.torque - recall(PITCH_PAST, c.pitch_past, 5);
+    float u = (float)v->gain[5] * lean + 0.1f * (float)v->gain[6] * v->att->pitch_rate + (float)v->gain[7] * eased(c.wheel - c.speed)
+              + 0.001f * (float)v->gain[8] * c.position - PITCH_TORQUE * c.torque - PITCH_PAST_1 * c.pitch_past[0] - PITCH_PAST_2 * c.pitch_past[1];
     u = clampf(u, (float)DRIVE_CMD_MAX);
-    c.torque += DRIVE_LAG * (0.5f * (c.pitch_past[3] + c.pitch_past[4]) - c.torque);
-    remember(c.pitch_past, 5, u);
-    u = past_friction(u + steady, v->drive, (float)v->gain[9]);
-    c.drive = clampf(towards(c.drive, u, DRIVE_STEP), limit);
+    c.torque += DRIVE_LAG * (c.pitch_past[2] - c.torque);
+    const float push = u + steady, dir = push > 0.0f ? 1.0f : -1.0f, loose = 0.5f * slack - dir * c.gap;
+    if (loose > BELT_TIGHT && fabsf(push) > TAKE_UP_LEAST) {
+        remember(c.pitch_past, 3, 0.0f); /* nothing of this reaches the body */
+        c.kick_tick = 0;
+        u = take_up(push, v->drive);
+    } else {
+        remember(c.pitch_past, 3, u);
+        u = past_friction(push + DRIVE_FRICTION * clampf(push / FRICTION_SOFT, 1.0f), v->drive, (float)v->gain[9]);
+    }
+    c.drive = clampf(towards(c.drive, u, step), limit);
     c.torque_now += DRIVE_LAG * (c.drive - c.torque_now);
     out->drive = -fw_round(c.drive); /* HW-5: positive = backward */
 }
@@ -313,6 +370,7 @@ void control_step(const control_in_t *in, control_out_t *out)
     v.joy = joy_map(in->sup->direction_active ? in->sup->direction_angle : JOY_RELEASED_ANGLE);
     v.features = set->features;
     v.gain = set->gain;
+    v.belt = set->belt;
 
     memset(out, 0, sizeof *out);
     n_events = 0;

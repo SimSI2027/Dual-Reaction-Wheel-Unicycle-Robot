@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
 /* SPDX-License-Identifier: MIT */
 /*
- * The Bluetooth status line (02-protocol PR-13 to PR-17):
+ * The Bluetooth status line (02-protocol PR-13 to PR-18):
  *
  *   A:<roll>B:<pitch>C:<volts>VD:<A>E:<B>F:<drive>G<g>H<h>I<i>J<j>K<k>;
  *
@@ -100,6 +100,10 @@ uint16_t status_line_format(char *dst, uint16_t size, const status_in_t *in)
         field[2] = FW_VERSION;
         field[3] = in->reason;
         field[4] = (int32_t)(in->flags & FLAGS_V1_MASK); /* PR-16 */
+    } else if (in->page == PAGE_BELT) { /* PR-18 */
+        field[0] = in->belt[BELT_SLACK];
+        field[1] = in->belt[BELT_STEP];
+        field[4] = (int32_t)PAGE_BELT;
     } else { /* PR-17: page 5 */
         field[0] = (int32_t)PAGE_ALL_FLAGS;
         field[1] = in->flags;

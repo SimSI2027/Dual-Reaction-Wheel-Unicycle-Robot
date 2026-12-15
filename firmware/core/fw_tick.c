@@ -205,6 +205,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     status.drive = sin.s.drive;
     status.page = commands_state()->page;
     memcpy(status.gain, set->gain, sizeof status.gain);
+    memcpy(status.belt, set->belt, sizeof status.belt);
     status.zero_roll_cd = set->zero_roll_cd;
     status.zero_pitch_cd = set->zero_pitch_cd;
     status.reason = sup.reason;

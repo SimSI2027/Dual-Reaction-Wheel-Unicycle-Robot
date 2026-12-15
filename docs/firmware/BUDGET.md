@@ -11,31 +11,31 @@ chosen high; bench test B7 measures the real time. The longest tick found in eac
 
 | State | Instructions | Estimate |
 |---|---|---|
-| Motors off, standing ready | 44,169 | 1.23 ms |
-| Balancing | 57,119 | 1.59 ms |
-| Turning by 90° | 56,380 | 1.57 ms |
-| Balancing, 32 bytes of commands in every tick | 58,960 | 1.64 ms |
+| Motors off, standing ready | 44,255 | 1.23 ms |
+| Balancing | 57,807 | 1.61 ms |
+| Turning by 90° | 57,414 | 1.59 ms |
+| Balancing, 32 bytes of commands in every tick | 59,906 | 1.66 ms |
 
-The limit is 2.0 ms of the 5 ms (05-timing); the longest tick takes 1.64 ms. Where an average balancing
+The limit is 2.0 ms of the 5 ms (05-timing); the longest tick takes 1.66 ms. Where an average balancing
 tick goes:
 
 | Part | Instructions | Estimate |
 |---|---|---|
 | Reading the sensor over its two wires | 24,950 | 0.69 ms |
-| Soft-float arithmetic (attitude filter and control law) | 20,868 | 0.58 ms |
-| Everything else | 7,947 | 0.22 ms |
+| Soft-float arithmetic (attitude filter and control law) | 21,591 | 0.60 ms |
+| Everything else | 8,130 | 0.23 ms |
 
 More than half of the sensor's share is waiting for the wires. If the bench shows too little room, the chip's own I2C
 unit would shorten it.
 
-The main loop locks the tick out for at most 365 instructions (10 µs). From power-on to the first tick:
+The main loop locks the tick out for at most 393 instructions (11 µs). From power-on to the first tick:
 126 ms, without the bootloader.
 
 ## Size
 
 | Program | Flash | Limit | Variables | Stack used |
 |---|---|---|---|---|
-| Firmware | 29,844 B | 112,128 B (one slot) | 3,964 B | 1,008 B |
+| Firmware | 30,540 B | 112,128 B (one slot) | 3,980 B | 1,008 B |
 | Bootloader | 19,728 B | 32,768 B | 1,064 B | not measured |
 
 The chip has 49,152 B of RAM.
