@@ -9,12 +9,12 @@ the timer assignment of O4 (see [Closed by the schematic](#closed-by-the-schemat
 | # | Open point | How to close it | Needed for |
 |---|---|---|---|
 | O1 | crystal frequency: 8 MHz by the schematic | the firmware measures it against the internal oscillator at boot (HW-1) and reports it; nothing to do by hand | HW-1 |
-| O2 | the I2C pins of the EEPROM, and whether it shares the sensor's bus (PB10/PB11). The schematic shows no EEPROM | find the chip on the board (or see that there is none), then continuity test with a meter, battery out and USB unplugged: from the EEPROM's pins 5 (SDA) and 6 (SCL) to the MCU's pins (pinout in the STM32F103RC datasheet, LQFP64), PB10 and PB11 first | storage driver |
+| O2 | whether a chip answers on PB4/PD2. The pins are known from the robot's program; the schematic shows no EEPROM, and nothing seen on the robot so far tells a silent chip from an empty one | B2: no flag 256; or find the chip on the board. Without one the firmware runs on built-in settings and cannot save | storage, B10 |
 | O3 | active level of the flywheel enable, direction sense of the flywheel drivers, which drive PWM input counts the encoder up | B3 (the one bench test with motors powered) | HW-4, HW-5, SF-11 |
 | O4 | the sign of each of the three encoders (flywheel A is on TIM4 by the schematic; B3 confirms it) | turn each wheel by hand, motors unpowered, and watch the counters (part of B3) | telemetry, control |
 | O5 | drive-wheel radius, gearbox ratio (encoder counts per wheel turn), height of the angle sensor above the floor | a ruler; one wheel turn by hand while reading the counter | CT-3, CT-10 in metres, M12 |
 | O6 | how the sensor is mounted: which of its axes is roll, which pitch, and their signs | B4: lying down pitch reads −93 to −99, upright where it balances roll reads about +3 | CT-2 |
-| O7 | the EEPROM's size and addressing | read the marking on the chip (owner, magnifier or photo) | ST-2 |
+| O7 | the EEPROM's part and size (two address bytes: 32 Kbit or more). ST-2 does not depend on it | read the marking on the chip (owner, magnifier or photo) | documentation only |
 | O8 | *closed*: 0x68 by the schematic. The firmware still checks the identity register (0x75 reads 0x68) | nothing to do | HW sensor driver |
 | O9 | which face the owner calls the front: it lies "on its front" at pitch −93, but leaning the way the forward command drives makes pitch grow | B4; affects only words in the app and the documents | naming |
 | O10 | whether the Bluetooth module passes a 256-byte update frame written over BLE in 20-byte pieces without loss at 9600 baud | B11, with classic SPP as the fallback | BL-5 |
@@ -32,14 +32,24 @@ the timer assignment of O4 (see [Closed by the schematic](#closed-by-the-schemat
 | user button, pressed level | low | the first press at the hands-on session |
 | timer of flywheel A's encoder | TIM4 (B: TIM5) | B3 |
 
+## Closed by the robot's program
+
+Read with the owner's approval (2026-12-14), for the EEPROM only; facts, no code.
+
+| Board value | Setting | Confirmed on the robot by |
+|---|---|---|
+| EEPROM SCL | PB4 | B2 (no flag 256) |
+| EEPROM SDA | PD2 | the same |
+| EEPROM shares the sensor's bus | no | the same |
+| EEPROM address bytes | 2 | B10 |
+
 ## Still to be measured at the hands-on session
 
-The 18 board values that remain. Only the first row, the wheel radius and the sensor height can be taken without the new firmware on the
+The 14 board values that remain. Only the wheel radius and the sensor height can be taken without the new firmware on the
 robot; the others need it, so they come in S4, after a flash approval.
 
 | With | Board values |
 |---|---|
-| eyes and a meter, no power | EEPROM SCL pin, EEPROM SDA pin, whether it shares the sensor's bus (O2); EEPROM address bytes, from the chip's marking (O7) |
 | a ruler and hand turns | drive encoder counts per wheel turn, wheel radius, sensor height (O5) |
 | hand turns, logic powered | sign of flywheel A's, flywheel B's and the drive encoder (O4) |
 | the robot held in known poses (B4) | roll axis, roll sign, pitch axis, pitch sign (O6) |

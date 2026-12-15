@@ -4,7 +4,8 @@ Sources: the project's [unicycle hardware notes](../devices/unicycle/hardware.md
 the recordings in the [data pack](../research/data-pack/README.md), and the datasheets listed at the end. Peripheral channels are
 derived here from the datasheet's pin tables. Items marked *(schematic)* were read from the board's schematic with the owner's approval
 (2026-12-14): pin and peripheral numbers and levels only; the schematic itself is not part of this repository and the implementing
-session does not read it. Every pin is checked by a bench test before it drives anything (`B1` to `B6` in
+session does not read it. Items marked *(program)* are bus facts found in the program on the robot, read with the owner's approval
+(2026-12-14): facts only, under the same rule. Every pin is checked by a bench test before it drives anything (`B1` to `B6` in
 [08-acceptance.md](08-acceptance.md)); items still unknown are in [09-open-points.md](09-open-points.md).
 
 ## The robot
@@ -23,7 +24,8 @@ series (22.2 V nominal, 25.2 V full). A power switch for the battery; USB powers
 
 - **HW-1** The firmware must start on the internal oscillator, then try the crystal and PLL: both must lock within 10 ms and the crystal
   must measure 8 MHz ±3 % against the internal oscillator. If not, it keeps running from the internal oscillator through the PLL at
-  64 MHz, with every timer set up so that PWM frequencies, baud rates and the tick stay the same, and reports it (open point O1). The
+  64 MHz, with every timer set up so that PWM frequencies, baud rates and the tick stay the same, and reports it (open point O1).
+  It then refuses every start (reason 27, flag 512) *(owner's decision Q5, 2026-12-14)*. The
   control tick comes from the angle sensor either way.
 
 ## Pins
@@ -40,7 +42,7 @@ series (22.2 V nominal, 25.2 V full). A power switch for the battery; USB powers
 | Drive encoder | PA15/PB3 | TIM2 in encoder mode, partial remap 1 | needs JTAG off. Remap 1 also moves TIM2 channels 3 and 4 to PA2/PA3: leave them unused |
 | IMU data ready | PB12 | EXTI line 12 | rising edge, one per IMU sample |
 | IMU bus (I2C) | PB10 (SCL), PB11 (SDA) | I2C2 (hardware) | MPU6050 at address **0x68**, AD0 tied low *(schematic)* |
-| EEPROM bus (I2C) | open point O2 (the schematic shows no EEPROM) | hardware I2C if the pins allow it, else bit-banged | 24-series EEPROM at device address 0xA0; size and addressing: open point O7 |
+| EEPROM bus (I2C) | PB4 (SCL), PD2 (SDA) *(program)* | GPIO, bit-banged (no I2C peripheral on these pins) | external 24-series EEPROM at device address 0xA0 (7-bit 0x50), two address bytes *(program)*; a bus of its own, not the sensor's. PB4 needs JTAG off. The schematic does not show the chip: that one answers is open point O2 |
 | Bluetooth module | PA2 (TX), PA3 (RX) | USART2 | 9600 baud, 8N1 |
 | USB serial (CH340) | PA9 (TX), PA10 (RX) | USART1 | 115200 baud, 8N1; DTR and RTS of the CH340 drive BOOT0 and NRST |
 | Battery voltage | PC0 | ADC channel 10 | 11:1 divider |
@@ -106,6 +108,6 @@ Public documents from the parts' makers; any edition that covers the part.
 | STM32F103RC | ST datasheet DS5792 (STM32F103xC/D/E), reference manual RM0008, programming manual PM0056 (Cortex-M3), flash programming manual PM0075, application notes AN2606 (system memory boot) and AN3155 (its USART protocol) |
 | MPU6050 | InvenSense product specification PS-MPU-6000A and register map RM-MPU-6000A |
 | Drive bridge | Infineon BTS7960 datasheet |
-| EEPROM | the datasheet of the part marked on the chip (open point O7); for example Microchip 24LC02B or AT24C32 |
+| EEPROM | a 24-series part with two address bytes (32 Kbit or more), for example AT24C32; the part actually fitted: open point O7 |
 | USB serial | WCH CH340 datasheet |
 | Flywheel encoders | Infineon TLE5012B datasheet (claimed part) |

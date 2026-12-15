@@ -45,7 +45,9 @@ Only these were used to write this specification:
 - this project's public documents: [unicycle hardware](../devices/unicycle/hardware.md), [protocol](../devices/unicycle/protocol.md),
   [findings](../devices/unicycle/findings.md), [safety](../devices/unicycle/safety.md);
 - this project's own recordings and plant model: the [test-data pack](../research/data-pack/README.md);
-- public datasheets and reference manuals of the parts (listed in [01-hardware.md](01-hardware.md#datasheets)).
+- public datasheets and reference manuals of the parts (listed in [01-hardware.md](01-hardware.md#datasheets));
+- for the EEPROM's pins and address width only, bus facts found in the program on the robot, read with the owner's approval
+  (2026-12-14) and marked *(program)*. No code, names or text of it are here.
 
 The hardware document records some pins from the board's schematic; they are facts about the board, and every one of them is
 checked by measurement before the first run (bench tests B1 to B6 in [08-acceptance.md](08-acceptance.md)).

@@ -27,7 +27,7 @@ From the data pack and its model; each point shapes a requirement below.
 | Starting | on, limited ([CT-13](#soft-start)) | a start | the body answers → Running; a stop; a fault → Fault hold |
 | Running | on | Starting | a stop → Off; a fault → Fault hold |
 | Fault hold | off | a stop by a safety rule | robot still for 2 s → Off |
-| Hardware fault | off | clock, angle sensor or settings failure at power-on | power-off only |
+| Hardware fault | off | clock or angle sensor failure at power-on (not missing storage: owner's decision Q5, 2026-12-14) | power-off only |
 
 - **CT-1** Motors are on only in Starting and Running. Every other mode keeps both enables at their off level and all commands at 0.
 

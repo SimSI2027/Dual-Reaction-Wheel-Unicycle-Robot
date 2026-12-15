@@ -31,7 +31,8 @@ version 2.
 - **PR-3** A frame counts only when it is complete and ends in `0A 0D`. A frame that breaks off, has a wrong length, a wrong second
   byte, a wrong check or a wrong trailer is dropped whole and counted as a link error. The parser then looks for the next `79` or `AA`
   from the byte after the one that started the broken frame.
-- **PR-4** A frame must be complete within 0.5 s of its first byte, or it is dropped (the app sends byte by byte, 20 ms apart).
+- **PR-4** A frame is dropped if more than 0.2 s pass between two of its bytes, or if it is not complete within 1.5 s of its first
+  byte (the app sends byte by byte, 20 ms apart or more) *(owner's decision Q13, 2026-12-14: was 0.5 s in all)*.
 - **PR-5** No input, however long or malformed, may write outside the parser's buffers. Longest valid frame: 34 bytes (a settings frame with five values of five digits).
 - **PR-6** A damaged frame must never make a later frame unreadable: after any broken frame the next complete frame must be understood.
 - **PR-7** Bytes outside a frame (the app sends six `FF` on connecting) are ignored.
@@ -44,7 +45,7 @@ version 2.
 |---|---|
 | 1 | ask to start; all start checks apply (SF-13 ([04-safety.md](04-safety.md))) |
 | 2 | stop: motors off within one tick; cancels a turn and a calibration |
-| 8 | show the next settings page: 1, 2, 3, 4, then 1 again |
+| 8 | show the next settings page: 1, 2, 3, 4, then 1 again (from page 5: 1) |
 | any other | ignored: no other key starts, stops, saves or changes a mode |
 
 ### Joystick
@@ -101,6 +102,7 @@ value 0, no reflection, no final XOR: CRC-8/SMBUS, whose check value for the ASC
 | pitch zero 1.00 | `79 78 23 00 64 C5 0A 0D` |
 | save | `79 78 30 53 56 77 0A 0D` |
 | update bootloader | `79 78 50 55 50 DE 0A 0D` |
+| show page 5 | `79 78 60 00 00 C5 0A 0D` |
 
 | CC | Argument | Meaning | Taken only when |
 |---|---|---|---|
@@ -114,6 +116,7 @@ value 0, no reflection, no final XOR: CRC-8/SMBUS, whose check value for the ASC
 | `32` | `0x4446` | built-in gains and factory zeros back, RAM | motors off |
 | `40` | feature mask ([CT-17](03-control.md#features)) | switch control features, for tests, RAM | motors off |
 | `50` | `0x5550` | restart into the update bootloader ([07-bootloader.md](07-bootloader.md)) | motors off, lying still for 2 s |
+| `60` | 0 | show [page 5](#page-5-all-flags) *(owner's decision Q14, 2026-12-14)*. Neither sets nor clears flag 128 | always |
 | other | | ignored, flag 128 | |
 
 - **PR-12** A command that is not taken changes nothing and sets flag 128 until the next command that is taken. Every command taken
@@ -173,10 +176,22 @@ A:<roll>B:<pitch>C:<volts>VD:<fly A>E:<fly B>F:<drive>G<g>H<h>I<i>J<j>K<k>;
 | 32 | a turn is in progress (*new*) |
 | 64 | a calibration is in progress (*new*) |
 | 128 | the last command or settings frame was refused (*new*) |
-| 256 | hardware fault: angle sensor or EEPROM not answering (*new*) |
+| 256 | hardware fault: angle sensor or EEPROM not answering (*new*); only the sensor blocks starts (Q5) |
 | 512 | running on the internal oscillator (*new*, HW-1) |
 | 1024 | trial firmware, not yet confirmed (*new*, BL-4) |
 | 2048 | the bootloader went back to the previous firmware (*new*, 07-bootloader) |
+
+### Page 5: all flags
+
+*(Owner's decision Q14, 2026-12-14.)*
+
+| G | H | I | J | K |
+|---|---|---|---|---|
+| 5 (the page's mark) | the flags, the sum of all of them | 0 | 0 | 0 |
+
+- **PR-17** Page 5 is reached only by command `60`, never by key 8, and stays until key 8 (which shows page 1). A 1.x app never asks
+  for it and, should it see it, takes it for neither page 4 nor the stock program. No gain page has 0 in I, J and K, so a 2.x app
+  knows it by its mark and those zeros.
 
 ## Telemetry out (USB)
 

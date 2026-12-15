@@ -1,6 +1,7 @@
 # 6. Storage
 
-The robot keeps its settings in a small I2C EEPROM at device address 0xA0 ([protocol notes](../devices/unicycle/protocol.md)). The
+The robot keeps its settings in a small I2C EEPROM at device address 0xA0 ([protocol notes](../devices/unicycle/protocol.md)), on
+PB4 (SCL) and PD2 (SDA) with two address bytes ([01-hardware.md](01-hardware.md#pins)). The
 open firmware uses its own layout, in a part of the chip the robot's original program does not use, so that the original program, if it
 is ever written back, finds its own settings untouched.
 
@@ -8,9 +9,8 @@ is ever written back, finds its own settings untouched.
 
 - **ST-1** The original program uses bytes 1 to 34 and byte 255 (protocol notes). The open firmware must never write bytes 0 to 95
   or 224 to 255, and must not interpret them.
-- **ST-2** The open firmware keeps two slots of 64 bytes: **slot A at 96 to 159, slot B at 160 to 223**. This fits every 24-series
-  chip from 256 bytes up. How the chip is addressed (one or two address bytes, page size) follows from its marking (open point O7);
-  writes go in 8-byte chunks aligned to 8 bytes, which suits every page size of the family.
+- **ST-2** The open firmware keeps two slots of 64 bytes: **slot A at 96 to 159, slot B at 160 to 223**. The chip is addressed with two
+  address bytes, high byte first; writes go in 8-byte chunks aligned to 8 bytes, which suits every page size of the family.
 
 ## Record
 
@@ -34,7 +34,8 @@ Little-endian, 64 bytes.
 - **ST-3** Read both slots. A slot is valid when magic, layout version, length and CRC match and every value lies within its bounds
   (gains: [03-control.md](03-control.md#gains); roll zero 0.00 to 6.00; pitch zero −2.00 to 4.00). Use the valid slot with the newer
   sequence number (flag 1). No valid slot: built-in gains and factory zeros (roll 3.00, pitch 1.00), flag 2. An EEPROM that does not
-  answer is treated as no valid slot, plus flag 256.
+  answer is treated as no valid slot, plus flag 256. It blocks no start: the built-in settings apply and the two flags are the
+  warning *(owner's decision Q5, 2026-12-14)*.
 - Reading never writes. Unlike the original program, the open firmware writes nothing to an empty chip by itself.
 
 ## Writing

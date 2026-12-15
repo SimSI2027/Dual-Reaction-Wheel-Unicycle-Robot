@@ -1,7 +1,7 @@
 # Ledger
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-14, late night, after S2 (on its branch) and the schematic pin facts in the specification (no robot).
+Last update: 2026-12-14, late night: EEPROM answered and five owner decisions written into the open-firmware specification (no robot). The S2 framework is on branch `cleanroom/fw2-framework`, not merged.
 
 ## 1. Current state
 
@@ -89,12 +89,15 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
   conservative reading (the owner decides Q3, Q5, Q10, Q13, Q14), the architecture, the safety core with host tests (replay R1 passes
   on all 30 runs) and a work plan of 18 tasks. Its own ledger has the details.
 - **Terminology** (review): a *reaction-wheel unicycle robot*; the two wheels are **reaction wheels**, not flywheels.
-- **Schematic pin facts, approved by the owner (2026-12-14), on `main`:** of the 24 open board values, 6 are answered (sensor SCL PB10,
-  SDA PB11, address 0x68; button pressed = low; drive enable high = on; flywheel A's encoder on TIM4). The 18 others are listed for the
-  hands-on session in [09-open-points.md](../firmware-spec/09-open-points.md); the EEPROM's pins are among them (the schematic shows no
-  EEPROM).
-- The branch does **not** have these spec changes yet, and its `firmware/board/board_config.h` still has all 24 open: bring `main`
-  into the branch (owner's go) before the hardware-layer tasks.
+- **Schematic pin facts, approved by the owner (2026-12-14), on `main`:** 6 of the 24 open board values (sensor SCL PB10, SDA PB11,
+  address 0x68; button pressed = low; drive enable high = on; flywheel A's encoder on TIM4).
+- **EEPROM, approved by the owner (2026-12-14):** there is an external 24-series EEPROM, SCL PB4, SDA PD2, its own bit-banged bus,
+  device 0xA0, two address bytes (found in the program on the robot). 4 more board values closed, **14 left**
+  ([09-open-points.md](../firmware-spec/09-open-points.md)). Whether a chip answers on this robot has not been seen (O2). SF-16 is unchanged.
+- **Owner's decisions in the specification**, each marked in place: Q3 after a watchdog reset no start until a full power-off; Q5 a
+  failed crystal blocks the start, a missing EEPROM does not (built-in settings, warning); Q10 three trial starts, one if the watchdog
+  fired; Q13 0.2 s between bytes, 1.5 s a frame; Q14 new status page 5 (command `60`).
+- The branch has **none** of these spec changes and its code still follows the old readings (Q3, Q5, Q10, Q13; page 5 is new).
 
 ## 5. Next, in this order
 
@@ -115,9 +118,11 @@ The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadma
 
 ## 6. Start prompt for the next session (S2b, one task of the work plan)
 
-> In a new, empty folder, clone the public repository and check out `cleanroom/fw2-framework`. Work only there. Read
-> .claude/CLAUDE.md, docs/development/LEDGER.md, docs/firmware-spec/CLEANROOM.md, docs/firmware/ARCHITECTURE.md (section 12) and
+> In a new, empty folder, clone the public repository and check out `cleanroom/fw2-framework`. Work only there. First merge
+> `origin/main` into it (on a conflict keep both changes: the branch's S2 fixes and main's owner decisions). Read .claude/CLAUDE.md,
+> docs/development/LEDGER.md, docs/firmware-spec/CLEANROOM.md, docs/firmware/ARCHITECTURE.md (section 12) and
 > docs/firmware/WORKPLAN.md, and follow CLEANROOM.md throughout: never read `.local/`, vendor material or the private firmware, no
-> forks, subagents or parallel workers, no robot (never connect, send or flash). Do task T<n> of the work plan and nothing else: tests
-> first, `python firmware/scripts/host_tests.py` must end with ALL PASSED, `python firmware/scripts/privacy_scan.py` must find
-> nothing. Do not edit the safety core. Git as ED, no co-author line; push only when I ask.
+> forks, subagents or parallel workers, no robot (never connect, send or flash). Then bring the board configuration (14 values still
+> open) and the code of the safety core and bootloader up to the decisions marked Q3, Q5, Q10, Q13 and Q14 in the specification,
+> tests first, note the answers in firmware/QUESTIONS.md, and do nothing else: `python firmware/scripts/host_tests.py` must end with
+> ALL PASSED, `python firmware/scripts/privacy_scan.py` must find nothing. Git as ED, no co-author line; push only when I ask.
