@@ -94,3 +94,14 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing.
   `hal_eeprom_*` calls, which are one line each on top of them.
 - **Decisions**: 200 Hz from 1 kHz / 5 with the 94/98 Hz low-pass; data-ready as a 50 µs high pulse; the sensor is reset at
   start-up (100 ms). Full-scale and rate as 01-hardware says.
+
+## T13 firmware side of updates (done, ahead of T12)
+
+- `core/boot_info.h` (the two backup words, shared with the bootloader), `core/update.c` (when to reset for command `50`, when a
+  trial image confirms itself), `fw_reset_request` and `fw_note_rolled_back` in the tick; `app/main.c` reads the boot word and
+  resets with the request word; `boot_main.c` now passes on slot, trial, rolled back, watchdog and power-on.
+- `test_update` runs bootloader decision, journal and the real tick through: confirm after 30 s and one frame; no frame: three
+  starts, then back with flag 2048; a hang: back after one watchdog reset, starts refused (9) until power-off; command `50`.
+- **Decisions**: confirmation also waits for motors off and lying still (SF-19), and for no hardware fault. Q19: a missing EEPROM
+  does not stop a confirmation.
+- Flags 1024 and 2048 are set; command `50` itself was already in `commands.c` (T2). The bootloader's hardware calls stay T12.

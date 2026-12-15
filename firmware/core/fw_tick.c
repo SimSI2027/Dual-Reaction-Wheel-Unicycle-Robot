@@ -22,6 +22,7 @@ static sup_motor_out_t last_motors;
 static status_in_t status;
 static uint16_t watchdog_resets;
 static bool save_reported, save_ok;
+static bool trial, clock_ok, settings_read, rolled_back;
 
 void fw_init(const sup_boot_t *boot)
 {
@@ -38,11 +39,34 @@ void fw_init(const sup_boot_t *boot)
     status.page = 1;
     watchdog_resets = boot->watchdog_resets;
     save_reported = false;
+    trial = boot->trial_unconfirmed;
+    clock_ok = boot->clock_ok;
+    settings_read = false;
+    rolled_back = false;
     const storage_image_t none = {0};
     storage_init(&none);
 }
 
-void fw_apply_stored(const storage_image_t *image) { storage_init(image); }
+void fw_apply_stored(const storage_image_t *image)
+{
+    storage_init(image);
+    settings_read = true;
+}
+
+void fw_note_rolled_back(void) { rolled_back = true; }
+
+uint16_t fw_reset_request(void)
+{
+    update_in_t u;
+    u.update_asked = commands_take_reset_request() != 0u;
+    u.trial = trial;
+    u.ticks = tick_count;
+    u.valid_frames = parser.valid_frames;
+    u.self_test_ok = clock_ok && sup.mode != MODE_HW_FAULT;
+    u.settings_read = settings_read;
+    u.may_reset = sup_may_enter_update(&sup);
+    return update_request(&u);
+}
 
 bool fw_take_save_request(void) { return commands_take_save_request(); }
 
@@ -157,7 +181,8 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     tin.motors = out->motors;
     tin.mode = (uint8_t)sup.mode;
     tin.reason = sup.reason;
-    tin.flags = (uint16_t)(sup.flags | cout.flags | commands_state()->flags | storage_flags(set));
+    tin.flags = (uint16_t)(sup.flags | cout.flags | commands_state()->flags | storage_flags(set)
+                           | (rolled_back ? FLAG_ROLLED_BACK : 0u));
     tin.zero_roll_cd = set->zero_roll_cd;
     tin.zero_pitch_cd = set->zero_pitch_cd;
     tin.balance_roll_cd = cout.balance_roll_cd;

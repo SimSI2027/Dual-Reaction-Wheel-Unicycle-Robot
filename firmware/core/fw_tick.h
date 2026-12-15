@@ -11,6 +11,7 @@
 
 #include "modules.h"
 #include "storage.h"
+#include "update.h"
 
 typedef struct {
     bool     sample_new;             /* a sensor sample arrived for this tick */
@@ -37,7 +38,11 @@ void fw_init(const sup_boot_t *boot);
 /* The settings read at power-on (storage_load), after fw_init(). */
 void fw_apply_stored(const storage_image_t *image);
 
+/* The bootloader gave up a new image (core/boot_info.h): flag 2048. After fw_init(). */
+void fw_note_rolled_back(void);
+
 /* For the main loop, with the tick interrupt masked. */
+uint16_t fw_reset_request(void);                   /* a BL_REQUEST_ word to leave before a reset, or none (core/update.h) */
 bool fw_take_save_request(void);                   /* command 30 passed its checks */
 bool fw_save_begin(const storage_dev_t *dev);      /* SF-16: false = not now; true = call fw_save_step() until false */
 bool fw_save_step(uint32_t now_ms);                /* one step of the save; the unmasked part is one chunk */

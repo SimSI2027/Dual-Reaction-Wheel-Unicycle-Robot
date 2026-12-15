@@ -16,11 +16,7 @@
 #define BL_DECIDE_H
 
 #include "bl_journal.h"
-
-/* Request words the firmware leaves in the backup register before a reset. */
-#define BL_REQUEST_NONE     0x0000u
-#define BL_REQUEST_UPDATE   0x5550u  /* command 50: stay in the bootloader */
-#define BL_REQUEST_CONFIRM  0x4F4Bu  /* the trial image passed its self-test (BL-4) */
+#include "boot_info.h" /* the request words, shared with the firmware */
 
 #define BL_MAX_TRIAL_STARTS 3u
 

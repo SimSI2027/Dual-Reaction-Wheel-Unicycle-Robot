@@ -19,7 +19,8 @@ void     boot_hal_init(void);                 /* internal oscillator, Bluetooth 
 uint16_t boot_hal_take_request(void);         /* reads the request word and clears it at once */
 bool     boot_hal_reset_by_watchdog(void);    /* from the reset flags, which it then clears; see boot info */
 bool     boot_hal_button_held_3s(void);       /* BOARD_BUTTON_PRESSED for 3 s from power-on */
-void     boot_hal_note_for_firmware(uint8_t slot, bool trial, bool rolled_back); /* backup register 2, with the reset cause */
+bool     boot_hal_reset_by_power_on(void);    /* from the reset flags; read before they are cleared */
+void     boot_hal_note_for_firmware(uint16_t info); /* backup register 2 (core/boot_info.h) */
 void     boot_hal_start_image(uint32_t vector_address); /* peripherals to reset state, vector table, stack, jump */
 void     boot_update_mode(bl_journal_t *journal, bl_why_t why); /* BL-5 to BL-8; ends in a reset */
 extern const bl_flash_t BOOT_FLASH;           /* writes only inside the boot-state pages and the slot being updated (BL-6) */
@@ -36,6 +37,7 @@ int main(void)
     bl_journal_t journal;
     bl_decide_in_t in;
     bl_decision_t d;
+    bool power_on;
 
     boot_hal_safe_state();
     boot_hal_init();
@@ -44,6 +46,7 @@ int main(void)
     in.state = journal.state;
     in.request = boot_hal_take_request();
     in.button_held = boot_hal_button_held_3s();
+    power_on = boot_hal_reset_by_power_on();
     in.reset_by_watchdog = boot_hal_reset_by_watchdog();
     in.slot_ok = slot_ok;
     in.ctx = 0;
@@ -56,7 +59,8 @@ int main(void)
     (void)bl_journal_tidy(&BOOT_FLASH, &journal);
 
     if (d.action == BL_ACT_START) {
-        boot_hal_note_for_firmware(d.slot, d.trial, d.rolled_back);
+        const boot_info_t note = {d.slot, d.trial, d.rolled_back, in.reset_by_watchdog, power_on};
+        boot_hal_note_for_firmware(boot_info_encode(&note));
         boot_hal_start_image(bl_slot_base(d.slot) + BL_HEADER_SIZE);
     }
     boot_update_mode(&journal, d.why);

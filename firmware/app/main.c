@@ -55,18 +55,27 @@ int main(void)
     static const storage_dev_t EEPROM = {ee_read, ee_write, ee_busy, 0};
     sup_boot_t found;
     storage_image_t stored;
+    boot_info_t boot;
+    bool from_bootloader;
     bool saving = false;
 
     hal_safe_state();  /* HW-9, SF-11: before anything else */
     hal_init(&found);  /* clocks, peripherals; the tick interrupt stays off until fw_init() is done */
     storage_load(&EEPROM, &stored); /* ST-3: reads only */
     found.storage_ok = stored.answered;
-    /* TODO T13: boot info from HAL_BKP_BOOT_INFO: trial image, rolled-back note */
+    /* What the bootloader passed on: it read the reset flags before this program could (core/boot_info.h). */
+    from_bootloader = boot_info_decode(hal_backup_read(HAL_BKP_BOOT_INFO), &boot);
+    if (from_bootloader) {
+        found.trial_unconfirmed = boot.trial;
+        found.reset_by_watchdog = boot.reset_by_watchdog;
+        found.power_on_reset = boot.power_on_reset;
+    }
     /* SF-10, Q3: the watchdog lockout outlives every reset except a power-on reset. */
     found.watchdog_resets = sup_watchdog_count(hal_backup_read(HAL_BKP_WATCHDOG_COUNT), found.power_on_reset,
                                                found.reset_by_watchdog);
     hal_backup_write(HAL_BKP_WATCHDOG_COUNT, found.watchdog_resets);
     fw_init(&found);
+    if (from_bootloader && boot.rolled_back) { fw_note_rolled_back(); }
     fw_apply_stored(&stored);
     /* TODO T10: enable the tick interrupt */
 
@@ -75,7 +84,14 @@ int main(void)
         /* TODO T10: status line, five a second: fw_status(), status_line_format() (TM-4), hal_bt_send() */
         if (!saving && fw_take_save_request()) { saving = fw_save_begin(&EEPROM); }
         if (saving) { saving = fw_save_step(hal_cycles_to_us(hal_cycles()) / 1000u); }
-        /* TODO T13: command 50 and the trial confirmation: request word, hal_reset() */
+        if (!saving) { /* command 50, or the trial image confirming itself (BL-4) */
+            uint16_t request = fw_reset_request();
+            if (request != BL_REQUEST_NONE) {
+                hal_safe_state();
+                hal_backup_write(HAL_BKP_REQUEST, request);
+                hal_reset();
+            }
+        }
         /* TODO T10: LED: battery warning (SF-2), fault codes */
     }
 }
