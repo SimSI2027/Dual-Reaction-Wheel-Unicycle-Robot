@@ -663,6 +663,37 @@ start to the next than between the two settings. The owner adds: some of the mov
 the flywheels ran down within 1.5 s while the body stayed where it had turned (one turn). Steps of about 10° with a pause each would make 360° in
 about 70 s. Medium-low, one observation.
 
+## 2026-12-14, late evening: app 0.6.1, two runs (automatic calibration, short turn bursts)
+
+Same floor and mat as stage 4, battery 24.3 to 24.7 V, reworked firmware 1.0.0 with its new control parts on, app 0.6.1. Two 30 s runs, each armed
+by script after the owner confirmed the five checklist items one by one (logged), started on a spoken count. USB recorded at 200 Hz (listen only).
+
+- **Both runs stood the full 30 s** (high). Flywheel peaks 17 and 31, against 40 to 49 in stage 4. No false "refused the start".
+- **The automatic calibration went out once, 1.7 s into run 1, and the robot refused it** (high: flags 2 + 16). Its lean was calm enough (sideways sd 0.17°,
+  front to back 0.42°), but in the 5 s the flywheels drifted by 15 and 21; the firmware takes a calibration only when both changed by 10 at most. They were
+  still settling after the start.
+- **The balance point was not where stage 4 put it** (medium-high, two runs): mean sideways lean 3.1° in run 1 (28 s) and 2.8° in run 2 (first 11.5 s),
+  against 3.3° to 3.6° in the seven stage-4 runs. With the stored 3.0 the flywheels stood 5 and -13 against each other. A C1 taken today would have given
+  about 3.05, and the app's rule (3.5 ± 0.3) would have undone it. **The balance point moves by about 0.5° from run to run and place to place; a fixed
+  target is the wrong model.**
+- **Short turn bursts barely turn it** (high, yaw gyro; the owner: "barely"): six bursts of 0.5 s from second 12, three left, three right, 2.5 s apart.
+
+| Burst | Flywheels before | Turn-side peak | Yaw in 1 s | Yaw to the next burst |
+|---|---|---|---|---|
+| left 1 | 5, -14 | B -30 | -0.9° | -0.9° |
+| left 2 | 0, 9 | A -31 | +2.7° | +2.9° |
+| left 3 | 7, -13 | B -30 | -0.6° | +0.4° |
+| right 1 | 10, -20 | A 31 | -5.2° | -2.3° |
+| right 2 | 24, -6 | A 31 | +1.1° | +1.0° |
+| right 3 | 11, -12 | A 22 | -4.4° | -1.3° |
+
+  The app no longer cuts a turn because a flywheel already reads near 30 (none of the six was ended by the app). But **firmware 1.0.0 ends a turn itself
+  when a flywheel reaches 30 in the turn's direction**, and with the flywheels standing 13 to 20 apart one of them gets there within about 0.2 s. The yaw
+  scale was checked on the stage-4 right turn: -14.5° in its first second, -8.4° net, the owner then saw about 10°. After a burst the body also turns part
+  of the way back. **A 360° turn needs firmware 1.1** (relative turn limit, turn to a heading); with 1.0.0 it was not attempted.
+- An emergency stop by the Space key was logged at 20:05:41, before run 2 was armed, the robot lying down and disarmed. Harmless; its cause is not known.
+- Files: `.local/captures/20261214_s5-usb.*`, `20261214_s5-run1-guide.txt`, `20261214_s5-run2-guide.txt`, `20261214_s5-confirmations.txt` (not in git).
+
 ## 2026-12-12: why the flywheels run off (from source, not yet seen in telemetry)
 
 Control each 5 ms (`EXTI15_10_IRQHandler`, `R_balance_Control`, `Velocity_Control_A`,
