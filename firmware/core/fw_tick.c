@@ -19,6 +19,8 @@ static sup_t sup;
 static pp_t parser;
 static uint32_t tick_count;
 static sup_motor_out_t last_motors;
+static status_in_t status;
+static uint16_t watchdog_resets;
 
 void fw_init(const sup_boot_t *boot)
 {
@@ -31,6 +33,16 @@ void fw_init(const sup_boot_t *boot)
     telemetry_init();
     tick_count = 0;
     memset(&last_motors, 0, sizeof last_motors);
+    memset(&status, 0, sizeof status);
+    status.page = 1;
+    watchdog_resets = boot->watchdog_resets;
+}
+
+void fw_status(status_in_t *out) { *out = status; }
+
+static void forward_events(const sup_event_t *events, uint8_t n)
+{
+    for (uint8_t i = 0; i < n; i++) { telemetry_event(&events[i], tick_count); }
 }
 
 static void take_frames(void)
@@ -57,6 +69,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
         take_frames();
     }
     take_frames(); /* the time limit of a frame that stopped half way (PR-4) */
+    if (pp_take_settings_refused(&parser)) { commands_settings_refused(); } /* PR-11 */
     if (pp_take_raw_stop(&parser)) { sup_request_stop(&sup, SUP_SRC_KEY); } /* SF-17: the stop bytes always stop */
     if (in->button_click) { sup_button_click(&sup); }
     sup_flow_mark(&sup, SUP_FLOW_INPUT);
@@ -90,6 +103,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     cin.enc_fly_b = in->enc_fly_b;
     cin.enc_drive = in->enc_drive;
     cin.sup = &sout;
+    memset(&cout, 0, sizeof cout);
     control_step(&cin, &cout);
     sup_flow_mark(&sup, SUP_FLOW_CONTROL);
 
@@ -98,16 +112,46 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     last_motors = out->motors;
     sup_flow_mark(&sup, SUP_FLOW_OUTPUT);
 
-    /* 6. One USB frame, built from the state of this tick (PR-15). */
+    /* 6. Events, and one USB frame built from the state of this tick (PR-15). */
+    forward_events(sout.events, sout.n_events);
+    forward_events(commands_state()->events, commands_state()->n_events);
+    commands_clear_events();
+    forward_events(cout.events, cout.n_events);
+
     tin.att = &att;
     tin.fly_a = sin.s.fly_a;
     tin.fly_b = sin.s.fly_b;
     tin.drive = sin.s.drive;
     tin.motors = out->motors;
-    tin.sup = &sout;
+    tin.mode = (uint8_t)sup.mode;
+    tin.reason = sup.reason;
+    tin.flags = (uint16_t)(sup.flags | cout.flags | commands_state()->flags);
+    tin.zero_roll_cd = set->zero_roll_cd;
+    tin.zero_pitch_cd = set->zero_pitch_cd;
+    tin.balance_roll_cd = cout.balance_roll_cd;
+    tin.balance_pitch_cd = cout.balance_pitch_cd;
+    tin.features = set->features;
     tin.battery_mv = in->battery_mv;
     tin.step_us = in->prev_duration_us;
+    tin.tick = tick_count;
+    tin.sample_late = !in->sample_new;
+    tin.valid_frames = parser.valid_frames;
+    tin.link_errors = parser.link_errors;
+    tin.watchdog_resets = watchdog_resets;
     out->usb_len = telemetry_tick(&tin, &out->usb);
+
+    status.roll_cd = att.roll_cd;
+    status.pitch_cd = att.pitch_cd;
+    status.battery_mv = in->battery_mv;
+    status.fly_a = sin.s.fly_a;
+    status.fly_b = sin.s.fly_b;
+    status.drive = sin.s.drive;
+    status.page = commands_state()->page;
+    memcpy(status.gain, set->gain, sizeof status.gain);
+    status.zero_roll_cd = set->zero_roll_cd;
+    status.zero_pitch_cd = set->zero_pitch_cd;
+    status.reason = sup.reason;
+    status.flags = tin.flags;
 
     /* 7. The watchdog is fed only if every stage above ran, once and in order (SF-10). */
     out->feed_watchdog = sup_watchdog_may_feed(&sup);

@@ -14,7 +14,9 @@ from __future__ import annotations
 import argparse
 import csv
 import gzip
+import importlib.util
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -26,9 +28,12 @@ ROOT = FW.parent
 BUILD = FW / "build" / "host"
 PACK = ROOT / "docs" / "research" / "data-pack"
 
-CORE = ["core/crc.c", "core/sf_run.c", "core/supervisor.c", "core/proto_parser.c", "core/joystick.c", "core/settings.c", "core/commands.c"]
+CORE = ["core/crc.c", "core/sf_run.c", "core/supervisor.c", "core/proto_parser.c", "core/joystick.c", "core/settings.c", "core/commands.c",
+        "core/telemetry.c", "core/status_line.c"]
+# Stand-ins for the parts not written yet (work plan T5, T6): tests and simulation only, never firmware.
+STUBS = ["tests/stub/stub_attitude.c", "tests/stub/stub_control.c"]
 BOOT = ["boot/sha256.c", "boot/bl_image.c", "boot/bl_journal.c", "boot/bl_decide.c"]
-INCLUDES = ["core", "boot", "board", "hal", "tests/host"]
+INCLUDES = ["core", "boot", "board", "hal", "tests/host", "tests"]
 
 # name -> sources (the firmware's own files, unchanged: AT-1)
 TESTS = {
@@ -41,10 +46,17 @@ TESTS = {
     "settings": ["tests/host/test_settings.c", "core/settings.c"],
     "commands": ["tests/host/test_commands.c", "core/commands.c", "core/settings.c", "core/proto_parser.c", "core/crc.c",
                  "core/supervisor.c", "core/sf_run.c", "core/joystick.c"],
+    "telemetry": ["tests/host/test_telemetry.c", "core/telemetry.c"],
+    "status": ["tests/host/test_status.c", "core/status_line.c"],
+    "tick": ["tests/host/test_tick.c", "core/fw_tick.c", *CORE, *STUBS],
 }
 REPLAY = ["tests/replay/replay_cli.c", "core/sf_run.c"]
+# PR-13: the pattern the app uses, anything before "A:" only spaces, "\r\n" may follow the ";".
+STATUS_PATTERN = re.compile(
+    r" *A:(-?\d+\.\d)B:(-?\d+\.\d)C:(-?\d+\.\d{1,2})VD:(-?\d{1,5})E:(-?\d{1,5})F:(-?\d{1,5})"
+    r"G(-?\d{1,6})H(-?\d{1,6})I(-?\d{1,6})J(-?\d{1,6})K(-?\d{1,6});\r?\n?")
 # Skeleton files: their modules are not written yet, so they are type-checked only, not linked.
-SKELETON = ["core/fw_tick.c", "app/main.c", "boot/boot_main.c"]
+SKELETON = ["app/main.c", "boot/boot_main.c"]
 
 # R1, 08-acceptance: run -> (reason, seconds); every other run must not trip. Tolerance 0.02 s.
 R1_EXPECTED = {
@@ -137,6 +149,29 @@ def build(cc: list[str], name: str, sources: list[str], sanitize: bool) -> Path:
     return exe
 
 
+def check_status_lines(output: str) -> int:
+    """H8: every status line the test made matches the app's pattern."""
+    lines = [ln[5:] for ln in output.split("\n") if ln.startswith("LINE ")]
+    bad = [ln for ln in lines if not STATUS_PATTERN.fullmatch(ln.rstrip("\r"))]
+    for ln in bad:
+        print(f"  FAIL the app would not read: {ln!r}")
+    print(f"{'FAIL' if bad or not lines else 'ok  '} H8: {len(lines)} status lines against the app's pattern")
+    return 1 if bad or not lines else 0
+
+
+def check_f1_with_data_pack(path: Path) -> int:
+    """H9: the data pack's prep/extract.py decodes the F1 frames unchanged."""
+    spec = importlib.util.spec_from_file_location("pack_extract", PACK / "prep" / "extract.py")
+    extract = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(extract)
+    telemetry, states = extract.decode(path.read_bytes())
+    ok = len(telemetry) == 100 and not states
+    for i, (_, v) in enumerate(telemetry):
+        ok = ok and abs(v[0] - (100 + i) / 100) < 1e-5 and v[6] == i and v[9] == -3500 and v[11] == -6000
+    print(f"{'ok  ' if ok else 'FAIL'} H9: the data pack's decoder reads {len(telemetry)} of 100 F1 frames")
+    return 0 if ok else 1
+
+
 def run_rows(run_id: str) -> list[str]:
     """The rows of one run from the first tick with a motor command to the first tick after the last one."""
     with gzip.open(PACK / "runs" / f"{run_id}.csv.gz", "rt", encoding="utf-8") as f:
@@ -180,8 +215,14 @@ def main() -> int:
         if args.only and args.only != name:
             continue
         exe = build(cc, "test_" + name, sources, args.sanitize)
-        result = subprocess.run([str(exe)], capture_output=True, text=True)
-        print(result.stdout.rstrip())
+        f1 = BUILD / "f1.bin"
+        args_extra = [str(f1.relative_to(FW))] if name == "telemetry" else []
+        result = subprocess.run([str(exe), *args_extra], capture_output=True, text=True, cwd=FW)
+        print("\n".join(ln for ln in result.stdout.splitlines() if ln.strip() and not ln.startswith("LINE ")))
+        if name == "status":
+            failures += check_status_lines(result.stdout)
+        if name == "telemetry":
+            failures += check_f1_with_data_pack(f1)
         if result.returncode != 0:
             failures += 1
             print(result.stderr.rstrip())

@@ -1,0 +1,40 @@
+/* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
+/* SPDX-License-Identifier: MIT */
+/*
+ * A STAND-IN for the control law (work plan T6) behind its final interface. It
+ * balances nothing: it asks for the fixed commands a test sets (0 by default),
+ * takes no turn and no calibration, and keeps the balance point at the zeros
+ * the robot came with. The model tests that need the control law are reported
+ * as pending while this is linked.
+ */
+#include <string.h>
+
+#include "modules.h"
+#include "stub_control.h"
+
+int32_t stub_fly_a, stub_fly_b, stub_drive;
+
+void control_init(void) { stub_fly_a = stub_fly_b = stub_drive = 0; }
+
+void control_step(const control_in_t *in, control_out_t *out)
+{
+    memset(out, 0, sizeof *out);
+    (void)in;
+    out->fly_a = stub_fly_a;
+    out->fly_b = stub_fly_b;
+    out->drive = stub_drive;
+    out->balance_roll_cd = 300;
+    out->balance_pitch_cd = 100;
+}
+
+bool control_turn_by(int16_t tenths_of_degree) { (void)tenths_of_degree; return false; }
+bool control_turn_end(void) { return false; }
+bool control_calibrate(void) { return false; }
+bool control_turning(void) { return false; }
+bool control_calibrating(void) { return false; }
+
+void control_balance_point(int16_t *roll_cd, int16_t *pitch_cd)
+{
+    *roll_cd = 300;
+    *pitch_cd = 100;
+}

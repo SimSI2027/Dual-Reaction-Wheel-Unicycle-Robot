@@ -47,3 +47,16 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing.
   Command `30` is refused while a taken save is pending and for 10 s after it (ST-4).
 - `modules.h` gained the control queries the command table needs (`control_turning`, `control_calibrating`,
   `control_balance_point`), the save and reset requests and the event queue of the command module.
+
+## T3 status line and telemetry (done)
+
+- `core/telemetry.c`, `core/status_line.c`; `fw_tick.c` now links and runs: it feeds them, forwards the F3 events and keeps a
+  status snapshot for the main loop (`fw_status`).
+- Tests: `test_telemetry` (layouts, sums, rates), `test_status` (11 lines, checked against the app's pattern by the runner),
+  the data pack's `prep/extract.py` decodes our F1 frames unchanged (H9), `test_tick` (whole tick: stop in the first tick, T2's
+  missing case).
+- **Stand-ins** for the attitude filter and the control law live in `tests/stub/`, so that the tick can run. They are not
+  firmware; T5 and T6 replace them.
+- **Decisions**: F2 takes its tick even if an event waits; events at most five in any 200-tick window; the queue holds 16 and
+  drops the newest. The status line ends in CR LF (PR-13 allows it). `control_out_t` gained events 4 to 6 for turns and
+  calibration.

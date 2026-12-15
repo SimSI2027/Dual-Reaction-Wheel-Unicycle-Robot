@@ -9,7 +9,7 @@
 #ifndef FW_TICK_H
 #define FW_TICK_H
 
-#include "supervisor.h"
+#include "modules.h"
 
 typedef struct {
     bool     sample_new;             /* a sensor sample arrived for this tick */
@@ -32,6 +32,9 @@ typedef struct {
 } fw_tick_out_t;
 
 void fw_init(const sup_boot_t *boot);
+
+/* What the status line shows, as of the last tick. The main loop reads it with the tick interrupt masked. */
+void fw_status(status_in_t *out);
 void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out);
 
 #endif

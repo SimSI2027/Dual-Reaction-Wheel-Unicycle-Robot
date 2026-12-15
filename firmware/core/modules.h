@@ -54,6 +54,8 @@ typedef struct {
     int32_t  fly_a, fly_b, drive;    /* commands; the supervisor's gate has the last word */
     uint16_t flags;                  /* FLAG_TURNING, FLAG_CALIBRATING, FLAG_CAL_REFUSED */
     int16_t  balance_roll_cd, balance_pitch_cd; /* CT-14, reported in F2 */
+    uint8_t  n_events;               /* F3 events 4 to 6 (turns, calibration) */
+    sup_event_t events[2];
 } control_out_t;
 void control_init(void);
 void control_step(const control_in_t *in, control_out_t *out);
@@ -86,17 +88,40 @@ bool commands_take_save_request(void);                     /* main loop */
 uint16_t commands_take_reset_request(void);                /* main loop */
 const commands_state_t *commands_state(void);
 
-/* ---- telemetry (02-protocol F1, F2, F3) and status line (PR-13): bytes out ---- */
+/* ---- telemetry (02-protocol F1, F2, F3) and status line (PR-13 to PR-17): bytes out ---- */
+#define TELEMETRY_F1_SIZE  53u
+#define TELEMETRY_F2_SIZE  39u
+#define TELEMETRY_F3_SIZE  16u
+#define TELEMETRY_QUEUE    16u
+#define TELEMETRY_EVENTS_PER_SECOND 5u   /* PR-15 */
 typedef struct {
     const attitude_t *att;
     int16_t fly_a, fly_b, drive;     /* units */
     sup_motor_out_t motors;
-    const sup_out_t *sup;
-    uint16_t battery_mv;
-    uint16_t step_us;
+    uint8_t mode, reason;
+    uint16_t flags;                  /* all of them */
+    int16_t zero_roll_cd, zero_pitch_cd, balance_roll_cd, balance_pitch_cd;
+    uint16_t features, battery_mv, step_us;
+    uint32_t tick;                   /* ticks since power-on */
+    bool sample_late;
+    uint32_t valid_frames, link_errors; /* totals since power-on */
+    uint16_t watchdog_resets;
 } telemetry_in_t;
 void     telemetry_init(void);
+void     telemetry_event(const sup_event_t *e, uint32_t tick); /* queued; a full queue drops the newest */
 uint16_t telemetry_tick(const telemetry_in_t *in, const uint8_t **frame); /* one frame for this tick: F1, or F2 or F3 in its place */
-uint16_t status_line_format(char *dst, uint16_t size);                    /* main loop only (TM-4) */
+
+typedef struct {
+    int32_t  roll_cd, pitch_cd;
+    uint16_t battery_mv;
+    int16_t  fly_a, fly_b, drive;
+    uint8_t  page;                   /* 1 to 5 */
+    uint32_t gain[SETTINGS_GAINS];
+    int16_t  zero_roll_cd, zero_pitch_cd;
+    uint8_t  reason;
+    uint16_t flags;
+} status_in_t;
+#define STATUS_LINE_MAX 128u
+uint16_t status_line_format(char *dst, uint16_t size, const status_in_t *in); /* main loop only (TM-4); 0 = no room */
 
 #endif
