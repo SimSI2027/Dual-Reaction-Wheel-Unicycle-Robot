@@ -116,13 +116,13 @@ def m3(fw, check):
         next(a for a in scn["actions"] if a["do"] == "hold")["at"] = 6.0 + held
         rec = scenario.play(fw, scn)
         stood(check, rec, held + 5.0, f"held {held} s")
-        check.ok(peak_fly(rec) <= 40, f"held {held} s: a flywheel reached {peak_fly(rec)}")
+        check.ok(peak_fly(rec) <= 40, f"held {held} s: a reaction wheel reached {peak_fly(rec)}")
     scn = scenario.load("m3-held")
     next(a for a in scn["actions"] if a["do"] == "hold")["at"] = 9.0
     rec = scenario.play(fw, scn)
     start, end, reason = first_run(rec)
     check.ok(start is not None and end is not None and reason == REASON_HELD and end - start <= 2.02, f"held 3 s: {describe(rec)}")
-    check.ok(peak_fly(rec) <= 40, f"held 3 s: a flywheel reached {peak_fly(rec)}")
+    check.ok(peak_fly(rec) <= 40, f"held 3 s: a reaction wheel reached {peak_fly(rec)}")
     check.say(f"held 3 s: {describe(rec)}")
 
 
@@ -131,7 +131,7 @@ def m4(fw, check):
     _, end, reason = first_run(rec)
     at = rec.notes.get("block")
     check.ok(at is not None and end is not None and end >= at and end - at <= 1.0 and reason in (REASON_FLY_SPEED, REASON_FLY_CMD),
-             f"blocked flywheel: {describe(rec)}")
+             f"blocked reaction wheel: {describe(rec)}")
     check.say(describe(rec))
 
 
@@ -207,7 +207,7 @@ def m9(fw, check):
                 outside = [t for t, e in errors if abs(e) > 2.0]
                 seconds = outside[-1] - at if outside else 0.0
                 check.ok(seconds <= within and abs(errors[-1][1]) <= 2.0, f"{label}: {seconds:.0f} s, error {errors[-1][1]:.1f} deg")
-            check.ok(peak_fly(rec) <= 60, f"{label}: a flywheel reached {peak_fly(rec)}")
+            check.ok(peak_fly(rec) <= 60, f"{label}: a reaction wheel reached {peak_fly(rec)}")
 
 
 def m10(fw, check):
@@ -318,7 +318,7 @@ TESTS = {
     "M1": (m1, "control", "stands 30 s: nominal and spread plants, extra sensor delay"),
     "M2": (m2, "control", "pushes leaning 1.5 deg sideways and 3 deg front are caught"),
     "M3": (m3, "control", "held start: balances; held 3 s: stops with reason 11"),
-    "M4": (m4, "control", "a blocked flywheel stops the run within 1 s"),
+    "M4": (m4, "control", "a blocked reaction wheel stops the run within 1 s"),
     "M5": (m5, "", "a push past recovery stops with reason 1"),
     "M6": (m6, "control", "forward 12 for 3 s, then released (CT-9)"),
     "M7": (m7, "", "no frames after the start: stop at 3.0 s, reason 7"),

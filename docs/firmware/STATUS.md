@@ -39,7 +39,7 @@ Test by test: [ACCEPTANCE-S3.md](ACCEPTANCE-S3.md).
 
 ### The safety rules on real recordings
 
-![Thirty recorded runs; the rules would stop five of them: one tilt, one flywheel runaway, three held starts](figures/replay-stop-rules.svg)
+![Thirty recorded runs; the rules would stop five of them: one tilt, one reaction-wheel runaway, three held starts](figures/replay-stop-rules.svg)
 
 The rules only watch here; they did not drive these runs.
 

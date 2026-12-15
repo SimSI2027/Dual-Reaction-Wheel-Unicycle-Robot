@@ -25,7 +25,7 @@ from matplotlib.patches import Patch  # noqa: E402
 FIGURES = host_tests.ROOT / "docs" / "firmware" / "figures"
 # Chart colours and inks (a colour-blind-safe pair, checked for adjacent use).
 BLUE, ORANGE, BAR, INK, MUTED, GRID = "#257de0", "#f47230", "#b9bec6", "#191919", "#666666", "#e6e6e6"
-REASONS = {1: "tilt", 3: "flywheel speed", 11: "held start"}
+REASONS = {1: "tilt", 3: "wheel speed", 11: "held start"}
 
 plt.rcParams.update({"font.size": 10, "text.color": INK, "axes.labelcolor": MUTED, "xtick.color": MUTED, "ytick.color": MUTED,
                      "axes.edgecolor": GRID, "svg.hashsalt": "firmware", "font.family": "DejaVu Sans"})

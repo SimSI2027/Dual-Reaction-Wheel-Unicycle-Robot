@@ -49,7 +49,7 @@
 #define BOARD_ENC_TIM4_PINS         BOARD_PIN(PORT_B, 6)   /* and PB7 */
 #define BOARD_ENC_TIM5_PINS         BOARD_PIN(PORT_A, 0)   /* and PA1 */
 #define BOARD_ENC_DRIVE_PINS        BOARD_PIN(PORT_A, 15)  /* and PB3: TIM2, partial remap 1, JTAG off */
-#define BOARD_FLY_A_ENCODER_TIMER   4           /* schematic; flywheel B is on TIM5. Confirmed by B3 */
+#define BOARD_FLY_A_ENCODER_TIMER   4           /* schematic; reaction wheel B is on TIM5. Confirmed by B3 */
 #define BOARD_FLY_A_ENCODER_SIGN    BOARD_OPEN  /* O4: +1 or -1 so that the speed has the data pack's sign. B3 */
 #define BOARD_FLY_B_ENCODER_SIGN    BOARD_OPEN  /* O4. B3 */
 #define BOARD_DRIVE_ENCODER_SIGN    BOARD_OPEN  /* +1 or -1: forward counts up. B3 */

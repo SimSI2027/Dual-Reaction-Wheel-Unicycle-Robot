@@ -4,7 +4,7 @@
 
 The recordings are made here: the firmware runs in the simulation, its F1 frames are decoded by the data pack's own
 prep/extract.py and written as the pack's CSV files. A copy of the pack's scripts then makes its tables from them. Until
-there is a control law the runs are of a held robot with the flywheels turning at a fixed command: they show that the
+there is a control law the runs are of a held robot with the reaction wheels turning at a fixed command: they show that the
 format carries through, and nothing about how it stands.
 """
 

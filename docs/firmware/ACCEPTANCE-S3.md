@@ -44,7 +44,7 @@ and the attitude filter are stand-ins.
 | M1 stands 30 s, nominal and spread plants, extra delay | **Pending** (control law) | falls; stopped by the tilt rule after 1 s |
 | M2 pushes are caught | **Pending** (control law) | no run to push |
 | M3 held start | **Pending** (control law) | falls when let go |
-| M4 blocked flywheel stops within 1 s | **Pending** (control law) | falls before the block |
+| M4 blocked reaction wheel stops within 1 s | **Pending** (control law) | falls before the block |
 | M5 a push past recovery | **Passed** | stopped with reason 1. An ideal plant (no disturbances) stands until pushed |
 | M6 drive and release | **Pending** (control law) | falls |
 | M7 no frames after the start | **Passed** | motors off 3.00 s after the last frame, reason 7 |
