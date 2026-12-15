@@ -37,6 +37,7 @@ TESTS = {
     "supervisor": ["tests/host/test_supervisor.c", "core/sf_run.c", "core/supervisor.c", "core/joystick.c"],
     "parser": ["tests/host/test_parser.c", "core/crc.c", "core/proto_parser.c"],
     "boot": ["tests/host/test_boot.c", "core/crc.c", *BOOT],
+    "board": ["tests/host/test_board.c"],
 }
 REPLAY = ["tests/replay/replay_cli.c", "core/sf_run.c"]
 # Skeleton files: their modules are not written yet, so they are type-checked only, not linked.
@@ -110,6 +111,17 @@ def type_check(cc: list[str]) -> int:
     return broken
 
 
+def robot_build_refused(cc: list[str]) -> int:
+    """A robot build must not compile while a board value is open (ARCHITECTURE 8)."""
+    BUILD.mkdir(parents=True, exist_ok=True)
+    obj = (BUILD / "robot_guard.o").relative_to(FW)
+    result = subprocess.run([*base_command(cc), "-DFW_ROBOT_BUILD", "-c", "tests/host/test_board.c", "-o", str(obj)],
+                            cwd=FW, capture_output=True, text=True)
+    refused = result.returncode != 0 and "open points" in result.stderr
+    print(f"{'ok  ' if refused else 'FAIL'} a robot build does not compile while a board value is open")
+    return 0 if refused else 1
+
+
 def build(cc: list[str], name: str, sources: list[str], sanitize: bool) -> Path:
     BUILD.mkdir(parents=True, exist_ok=True)
     exe = BUILD / (name + (".exe" if os.name == "nt" else ""))
@@ -160,7 +172,7 @@ def main() -> int:
     print("compiler:", " ".join(Path(c).name if os.sep in c else c for c in cc), "(sanitizers on)" if args.sanitize else "")
     failures = 0
     if not args.only:
-        failures += source_rules() + type_check(cc)
+        failures += source_rules() + type_check(cc) + robot_build_refused(cc)
     for name, sources in TESTS.items():
         if args.only and args.only != name:
             continue

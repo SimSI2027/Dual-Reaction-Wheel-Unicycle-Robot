@@ -42,7 +42,7 @@ Dependencies go one way: `app` → `core` → nothing; `app` → `hal` → `boar
 | Module | Does | Requirement | Status |
 |---|---|---|---|
 | `sf_run` | the rules while the motors are on; the soft-start phase | SF-1 to SF-5, SF-8, SF-9, SF-14, CT-13 | done; H1, H3, R1 |
-| `supervisor` | mode, start checks, fault hold, dead-man, held direction, button, write and update gates, output gate, watchdog flow | SF-6, SF-7, SF-10 to SF-13, SF-16 to SF-20, CT-1 | done; H1, H2 |
+| `supervisor` | mode, start checks, fault hold, dead-man, held direction, button, write and update gates, output gate, watchdog flow and lockout | SF-6, SF-7, SF-10 to SF-13, SF-16 to SF-20, CT-1 | done; H1, H2 |
 | `proto_parser` | bytes to frames; the independent stop matcher | PR-3 to PR-8, SF-15, SF-17 | done; H5 |
 | `joystick` | angle to drive target and turn | PR-9 | done; H2 |
 | `crc` | CRC-8, CRC-16, CRC-32 | 02, 06, 07 | done |
@@ -108,11 +108,11 @@ Owner: `supervisor.c`. The mode byte is the one in F2.
 | soft start | 1 Starting | on, limited | a start that passed every check. Authority ramps 0 to 100 % in 0.25 s; the opposed wheel speed is bounded until the body answers |
 | balancing | 2 Running | on | the body answered: roll moved 0.35°, or the opposed speed stayed under 15 for 0.5 s |
 | fault | 3 Fault hold | off | any rule tripped (reason set, F3 event). Left only after 2 s of stillness; a start in between is refused with the fault's reason |
-| fault | 4 Hardware fault | off | sensor, EEPROM or clock failed at power-on, or the sensor went silent with the motors off. Left only by power-off |
+| fault | 4 Hardware fault | off | sensor or clock failed at power-on, or the sensor went silent with the motors off. Left only by power-off. A silent EEPROM is only a warning (flags 2 and 256, no saving) |
 
 | From | To | When |
 |---|---|---|
-| Off | Starting | start by key 1, command or button, and none of: held fault, 27, watchdog reset (9), 28, 25, 24, 26, 23, 20, 21, 22 |
+| Off | Starting | start by key 1, command or button, and none of: held fault, 27, watchdog reset since power-on (9), 28, 25, 24, 26, 23, 20, 21, 22 |
 | Starting | Running | the body answered |
 | Starting | Fault hold | held start (reason 11): no answer in 2.0 s, or opposed speed 35 within 1 s with roll still; or any rule below |
 | Starting, Running | Fault hold | SF-1 tilt, SF-2 battery, SF-3 / SF-4 wheel speed or command, SF-5 drive, SF-6 dead-man, SF-8 sensor, SF-9 late step |
@@ -137,8 +137,8 @@ rule can trip in the very tick of a start.
 
 ## 8. Board configuration
 
-`firmware/board/board_config.h` holds every pin, timer, level and dimension, and nothing else does. 24 values are still open
-(O2 to O8 of the open points) and carry the placeholder `BOARD_OPEN`. Defining `FW_ROBOT_BUILD` with any of them open is a
+`firmware/board/board_config.h` holds every pin, timer, level and dimension, and nothing else does. 14 values are still open
+(O3 to O6 of the open points) and carry the placeholder `BOARD_OPEN`. Defining `FW_ROBOT_BUILD` with any of them open is a
 compile error. Until O3 is measured, "motors off" on real hardware can only mean "leave the pins as inputs", which is the reset
 state: so no code may run on the robot before bench tests B1 and B3 have filled in the levels.
 
@@ -150,7 +150,7 @@ They survive a reset, not a power cut. Three 16-bit words:
 |---|---|---|---|
 | 1 request | firmware | bootloader, which clears it at once | 0; `0x5550` stay in update mode (command `50`); `0x4F4B` the trial image confirms itself (BL-4) |
 | 2 boot info | bootloader, before it starts an image | firmware | slot, "on trial", "rolled back", and the reset cause the bootloader read from the reset flags before clearing them |
-| 3 watchdog count | firmware | firmware | resets by the watchdog since power-on, saturating (F2) |
+| 3 watchdog count | firmware | firmware | resets by the watchdog since power-on, saturating (F2). Not 0: every start refused with reason 9; cleared only by a power-on reset (SF-10) |
 
 ## 10. Update bootloader
 
@@ -179,8 +179,10 @@ operation: the state read afterwards is the old one or the new one.
 1. Safe state. Read the journal, the request word (cleared at once), the button.
 2. Confirm word and a slot that was started on trial: it becomes the confirmed slot.
 3. Update word or button: update mode.
-4. A slot on trial, not started yet, image good: note "started once" **on flash first**, then start it, marked as trial.
-5. A slot on trial found again, or with a bad image: it did not confirm itself. Mark it bad, clear the trial, note "rolled back".
+4. A slot on trial, started fewer than three times (a watchdog reset after a start ends the trial at once), image good: count the start
+   **on flash first**, then start it, marked as trial.
+5. A slot on trial whose starts are used up, or with a bad image: it did not confirm itself. Mark it bad, clear the trial, note
+   "rolled back".
 6. The confirmed slot, if its image checks (header CRC, magic, format, size, slot address, vectors inside RAM and the image,
    SHA-256). If not: mark it bad and start the other slot only if that one was confirmed once.
 7. Nothing startable: update mode. An image that was only uploaded is never started except through its one trial.
@@ -194,15 +196,15 @@ operation: the state read afterwards is the old one or the new one.
 | `data` | bootloader | in order only; a repeat is acknowledged, a gap refused; written, read back | as above |
 | `end` | bootloader | image check as in 6, then the Ed25519 signature over header bytes 0 to 55 by the built-in key. No key built in: every image fails | as above |
 | `activate` | bootloader | only for the slot verified in this session; journal: on trial; reset | either not yet on trial, or on trial |
-| first start | bootloader, firmware | started once as trial; the firmware shows flag 1024 and refuses starts (reason 28) | counted as its one start: rolled back |
+| trial starts | bootloader, firmware | started as trial, three times at most; the firmware shows flag 1024 and refuses starts (reason 28) | the start was counted: the next reset is the next try |
 | confirmation | firmware, then bootloader | self-test passed, 30 s without watchdog reset, one valid Bluetooth frame, lying still: confirm word, reset; the bootloader writes "confirmed" | not confirmed: rolled back at the next reset |
-| any other reset during the trial | bootloader | rollback: trial slot bad, the confirmed slot starts, flag 2048 | the journal write is atomic: old or new state |
+| fourth reset, or a watchdog reset | bootloader | rollback: trial slot bad, the confirmed slot starts, flag 2048 | the journal write is atomic: old or new state |
 
 Recovery beyond all of this: the ROM loader over USB, which neither program can disable (HW-10, BL-9).
 
 Bootloader details fixed here: it runs from the internal oscillator through the PLL (hash and signature in reasonable time); it has
 its own watchdog of about 2 s, which the firmware re-programs to 50 ms; it answers busy during erase and during verification; its
-button entry stays off until the button's level is measured (O3); Bluetooth receive goes by DMA so that a page erase loses no byte.
+button entry: pressed = low by the schematic; Bluetooth receive goes by DMA so that a page erase loses no byte.
 
 ## 11. Build and tests
 

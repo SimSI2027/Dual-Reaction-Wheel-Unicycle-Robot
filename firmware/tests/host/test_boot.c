@@ -330,11 +330,15 @@ static bool slot_ok(void *ctx, uint8_t slot)
     return slot_good[slot];
 }
 
+static bool watchdog_reset; /* the next decide() is after a watchdog reset */
+
 static bl_decision_t decide(const bl_state_t *st, uint16_t request, bool button)
 {
-    bl_decide_in_t in = {st != 0, {0}, request, button, slot_ok, 0};
+    bl_decide_in_t in = {st != 0, {0}, request, button, slot_ok, 0, false};
     bl_decision_t out;
     if (st) { in.state = *st; }
+    in.reset_by_watchdog = watchdog_reset;
+    watchdog_reset = false;
     asked[0] = asked[1] = 0;
     bl_decide(&in, &out);
     return out;
@@ -373,7 +377,12 @@ static void test_decide(void)
     CHECK(d.action == BL_ACT_START && d.slot == B && d.trial && !d.rolled_back && d.state_changed);
     CHECK(d.state.trial == B && d.state.trial_starts == 1 && d.state.confirmed == A);
 
-    /* step 4: found on trial again, it did not confirm itself: bad, back to the confirmed slot, noted */
+    /* steps 3 and 4 (Q10): three starts in all; a fourth reset gives it up */
+    for (int n = 2; n <= 3; n++) {
+        st = d.state;
+        d = decide(&st, BL_REQUEST_NONE, false);
+        CHECK(d.action == BL_ACT_START && d.slot == B && d.trial && d.state.trial_starts == n);
+    }
     st = d.state;
     d = decide(&st, BL_REQUEST_NONE, false);
     CHECK(d.action == BL_ACT_START && d.slot == A && !d.trial && d.rolled_back && d.state_changed && asked[B] == 0);
@@ -381,6 +390,20 @@ static void test_decide(void)
     /* ... and it stays that way: the bad slot is not tried again */
     st = d.state;
     d = decide(&st, BL_REQUEST_NONE, false); CHECK(d.action == BL_ACT_START && d.slot == A && !d.state_changed && !d.rolled_back);
+
+    /* one start only if the watchdog fired after it */
+    st = (bl_state_t){9, A, B, 1, {0, NEVER}};
+    watchdog_reset = true;
+    d = decide(&st, BL_REQUEST_NONE, false);
+    CHECK(d.action == BL_ACT_START && d.slot == A && d.rolled_back && d.state.trial == NONE && d.state.slot_flags[B] == (NEVER | BAD));
+    /* a watchdog reset before the trial was ever started is not the trial's fault */
+    st = (bl_state_t){9, A, B, 0, {0, NEVER}};
+    watchdog_reset = true;
+    d = decide(&st, BL_REQUEST_NONE, false); CHECK(d.action == BL_ACT_START && d.slot == B && d.trial && d.state.trial_starts == 1);
+    /* nor does a watchdog reset with no trial pending change anything */
+    st = (bl_state_t){9, A, NONE, 0, {0, 0}};
+    watchdog_reset = true;
+    d = decide(&st, BL_REQUEST_NONE, false); CHECK(d.action == BL_ACT_START && d.slot == A && !d.state_changed);
 
     /* BL-4: the trial image confirmed itself (request word over the reset): it becomes the confirmed slot */
     st = (bl_state_t){9, A, B, 1, {0, NEVER}};
@@ -448,16 +471,20 @@ static void test_update_cycle(void)
     bl_journal_scan(&FLASH, &j); d = decide(&j.state, BL_REQUEST_CONFIRM, false);
     CHECK(d.action == BL_ACT_START && d.slot == A && !d.trial); CHECK_EQ(bl_journal_append(&FLASH, &j, &d.state), 0);
 
-    /* a new image into B that never confirms itself: one trial, then A again, B bad */
+    /* a new image into B that never confirms itself: three trials, then A again, B bad */
     bl_journal_scan(&FLASH, &j);
     st = j.state; CHECK(!bl_state_begin(&st, A)); CHECK(bl_state_begin(&st, B)); CHECK_EQ(bl_journal_append(&FLASH, &j, &st), 0);
     st = j.state; CHECK(bl_state_activate(&st, B)); CHECK_EQ(bl_journal_append(&FLASH, &j, &st), 0);
     bl_journal_scan(&FLASH, &j); d = decide(&j.state, BL_REQUEST_NONE, false);
     CHECK(d.slot == B && d.trial); CHECK_EQ(bl_journal_append(&FLASH, &j, &d.state), 0);
-    bl_journal_scan(&FLASH, &j); d = decide(&j.state, BL_REQUEST_NONE, false); /* a watchdog reset, a power cycle: any reset */
+    for (int n = 2; n <= 3; n++) { /* power cycles */
+        bl_journal_scan(&FLASH, &j); d = decide(&j.state, BL_REQUEST_NONE, false);
+        CHECK(d.slot == B && d.trial); CHECK_EQ(bl_journal_append(&FLASH, &j, &d.state), 0);
+    }
+    bl_journal_scan(&FLASH, &j); d = decide(&j.state, BL_REQUEST_NONE, false);
     CHECK(d.action == BL_ACT_START && d.slot == A && d.rolled_back); CHECK_EQ(bl_journal_append(&FLASH, &j, &d.state), 0);
     bl_journal_scan(&FLASH, &j);
-    CHECK(j.state.confirmed == A && j.state.trial == NONE && j.state.slot_flags[B] == (NEVER | BAD) && j.state.seq == 8);
+    CHECK(j.state.confirmed == A && j.state.trial == NONE && j.state.slot_flags[B] == (NEVER | BAD) && j.state.seq == 10);
 }
 
 int main(void)

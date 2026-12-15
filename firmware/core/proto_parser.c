@@ -122,16 +122,28 @@ void pp_push(pp_t *pp, uint8_t byte, uint32_t now_tick)
     pp->len++;
 }
 
+/* PR-4: the first n stored bytes arrived close enough together, and not too long apart end to end. */
+static bool in_time(const pp_t *pp, uint8_t n)
+{
+    for (uint8_t i = 1; i < n; i++) {
+        if ((uint16_t)(pp->at[i] - pp->at[i - 1u]) > PP_GAP_TICKS) { return false; }
+    }
+    return (uint16_t)(pp->at[n - 1u] - pp->at[0]) <= PP_FRAME_TICKS;
+}
+
 bool pp_next(pp_t *pp, uint32_t now_tick, pp_frame_t *out)
 {
     while (pp->len > 0u) {
         uint8_t total = 0;
         int what = look(pp->buf, pp->len, &total);
         if (what == LOOK_MORE) {
-            if ((uint16_t)((uint16_t)now_tick - pp->at[0]) <= PP_TIMEOUT_TICKS) { return false; }
+            if (in_time(pp, pp->len) && (uint16_t)((uint16_t)now_tick - pp->at[pp->len - 1u]) <= PP_GAP_TICKS
+                && (uint16_t)((uint16_t)now_tick - pp->at[0]) <= PP_FRAME_TICKS) {
+                return false;
+            }
             what = LOOK_BROKEN; /* PR-4: not complete in time */
         }
-        if (what == LOOK_FRAME && (uint16_t)(pp->at[total - 1u] - pp->at[0]) > PP_TIMEOUT_TICKS) {
+        if (what == LOOK_FRAME && !in_time(pp, total)) {
             what = LOOK_BROKEN; /* PR-4 again, for a caller that did not ask every tick */
         }
         if (what == LOOK_FRAME) {

@@ -53,7 +53,11 @@ int main(void)
     hal_safe_state();  /* HW-9, SF-11: before anything else */
     hal_init(&found);  /* clocks, peripherals; the tick interrupt stays off until fw_init() is done */
     /* TODO T7: read the saved settings (ST-3) into settings; found.storage_ok */
-    /* TODO T13: boot info from HAL_BKP_BOOT_INFO: trial image, rolled-back note; watchdog count */
+    /* TODO T13: boot info from HAL_BKP_BOOT_INFO: trial image, rolled-back note */
+    /* SF-10, Q3: the watchdog lockout outlives every reset except a power-on reset. */
+    found.watchdog_resets = sup_watchdog_count(hal_backup_read(HAL_BKP_WATCHDOG_COUNT), found.power_on_reset,
+                                               found.reset_by_watchdog);
+    hal_backup_write(HAL_BKP_WATCHDOG_COUNT, found.watchdog_resets);
     fw_init(&found);
     /* TODO T10: enable the tick interrupt */
 

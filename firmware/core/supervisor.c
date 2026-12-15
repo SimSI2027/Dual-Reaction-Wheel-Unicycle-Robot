@@ -32,15 +32,26 @@ bool sup_motors_on(const sup_t *sup)
     return sup->mode == MODE_STARTING || sup->mode == MODE_RUNNING;
 }
 
+uint16_t sup_watchdog_count(uint16_t stored, bool power_on_reset, bool reset_by_watchdog)
+{
+    uint16_t n = power_on_reset ? 0u : stored;
+    if (reset_by_watchdog && n < UINT16_MAX) { n++; }
+    return n;
+}
+
 void sup_init(sup_t *sup, const sup_boot_t *boot)
 {
     memset(sup, 0, sizeof *sup);
     sup->mode = MODE_OFF; /* SF-11 */
     sup->link_age = LINK_AGE_NEVER;
-    if (!boot->sensor_ok || !boot->storage_ok) { sup->flags |= FLAG_HW_FAULT; }
+    if (!boot->sensor_ok) { sup->flags |= FLAG_HW_FAULT; }
     if (!boot->clock_ok) { sup->flags |= FLAG_INTERNAL_CLOCK; }
-    if (!boot->sensor_ok || !boot->storage_ok || !boot->clock_ok) { sup->mode = MODE_HW_FAULT; }
-    if (boot->reset_by_watchdog) { /* SF-10 */
+    if (!boot->sensor_ok || !boot->clock_ok) { sup->mode = MODE_HW_FAULT; } /* SF-20: these block starts */
+    if (!boot->storage_ok) { /* Q5: built-in settings and a warning, nothing blocked */
+        sup->flags |= FLAG_HW_FAULT | FLAG_NO_SAVED_BLOCK;
+        sup->no_storage = true;
+    }
+    if (boot->reset_by_watchdog || boot->watchdog_resets != 0u) { /* SF-10, Q3: until a power-on reset */
         sup->reason = REASON_WATCHDOG;
         sup->flags |= FLAG_WATCHDOG_RESET;
         sup->wdg_lockout = true;
@@ -235,9 +246,11 @@ bool sup_lying_still(const sup_t *sup)
     return !sup_motors_on(sup) && sup->lying && sup->n_still >= STILL_TICKS;
 }
 
+bool sup_may_save(const sup_t *sup) { return !sup->no_storage; }
+
 bool sup_begin_write(sup_t *sup)
 {
-    if (sup->saving || !sup_lying_still(sup)) { return false; }
+    if (!sup_may_save(sup) || sup->saving || !sup_lying_still(sup)) { return false; }
     sup->saving = true;
     return true;
 }

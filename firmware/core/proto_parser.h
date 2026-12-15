@@ -26,7 +26,8 @@
 #include <stdint.h>
 
 #define PP_MAX_FRAME      34u   /* a settings frame with five values of five digits */
-#define PP_TIMEOUT_TICKS  100u  /* PR-4: 0.5 s from a frame's first byte */
+#define PP_GAP_TICKS      40u   /* PR-4: 0.2 s between two bytes of a frame */
+#define PP_FRAME_TICKS    300u  /* PR-4: 1.5 s from a frame's first byte */
 
 typedef enum {
     PP_FRAME_KEY = 1,      /* 79 62 KK 0A 0D */

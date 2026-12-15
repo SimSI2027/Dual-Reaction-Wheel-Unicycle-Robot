@@ -195,35 +195,64 @@ static void test_broken_counts(void)
     }
 }
 
+/* A settings frame of 34 bytes, the longest there is. */
+static void longest_settings(uint8_t m[PP_MAX_FRAME])
+{
+    memset(m, '1', PP_MAX_FRAME);
+    m[0] = 0xAA; m[1] = 0xAF;
+    for (int i = 2; i < 7; i++) { m[i] = 5; }
+    m[PP_MAX_FRAME - 2] = 0x0A; m[PP_MAX_FRAME - 1] = 0x0D;
+}
+
+/* Feeds the frame with the given gap before byte i; returns how many frames came out. */
+static int feed_paced(const uint8_t *m, int len, uint32_t (*gap)(int i))
+{
+    reset(); now = 1000;
+    for (int i = 0; i < len; i++) {
+        if (i) { now += gap(i); }
+        feed(&m[i], 1);
+        while (pp_next(&pp, now, &last)) { n_out++; }
+    }
+    return n_out;
+}
+
+static uint32_t gap_31ms(int i) { return (uint32_t)(i * 31 / 5 - (i - 1) * 31 / 5); }
+static uint32_t gap_total_300(int i) { return i <= 3 ? 10u : 9u; }
+static uint32_t gap_total_301(int i) { return i <= 4 ? 10u : 9u; }
+
 static void test_time_limit(void)
 {
     pp_frame_t f;
-    /* PR-4: complete within 0.5 s of its first byte, or dropped */
+    uint8_t longest[PP_MAX_FRAME];
+    longest_settings(longest);
+
+    /* PR-4 (Q13): 0.2 s between two bytes at most */
+    CHECK_EQ(PP_GAP_TICKS, 40); CHECK_EQ(PP_FRAME_TICKS, 300);
     reset(); now = 1000;
     feed(FRAMES[1].b, 3);
-    now = 1000 + PP_TIMEOUT_TICKS; CHECK(!pp_next(&pp, now, &f)); CHECK_EQ(pp.len, 3);
-    feed(FRAMES[1].b + 3, 2); CHECK_EQ(n_out, 1);             /* at 0.500 s: in time */
+    now = 1000 + PP_GAP_TICKS; CHECK(!pp_next(&pp, now, &f)); CHECK_EQ(pp.len, 3);
+    feed(FRAMES[1].b + 3, 2); CHECK_EQ(n_out, 1);             /* a gap of 0.200 s: in time */
     feed(FRAMES[1].b, 3);
-    now += PP_TIMEOUT_TICKS + 1; CHECK(!pp_next(&pp, now, &f)); /* 0.505 s: dropped */
+    now += PP_GAP_TICKS + 1; CHECK(!pp_next(&pp, now, &f));   /* 0.205 s: dropped */
     CHECK_EQ(pp.len, 0); CHECK_EQ(pp.link_errors, 1);
     feed(FRAMES[1].b + 3, 2); CHECK_EQ(n_out, 1);             /* its tail alone is nothing */
     feed(FRAMES[0].b, 5); CHECK(n_out == 2 && last.key == 2); /* and the next frame is understood */
 
     /* a caller that did not ask in between still does not get a late frame */
-    reset(); pp_push(&pp, 0x79, now); pp_push(&pp, 0x62, now); now += PP_TIMEOUT_TICKS + 1;
+    reset(); pp_push(&pp, 0x79, now); pp_push(&pp, 0x62, now); now += PP_GAP_TICKS + 1;
     pp_push(&pp, 0x01, now); pp_push(&pp, 0x0A, now); pp_push(&pp, 0x0D, now);
     CHECK(!pp_next(&pp, now, &f));
 
-    /* byte by byte, 20 ms apart, as the app sends over classic Bluetooth: 26 bytes fit into 0.5 s, 27 do not */
-    for (int digits = 17; digits <= 18; digits++) {
-        uint8_t m[PP_MAX_FRAME] = {0xAA, 0xAF, 5, 5, 5, (uint8_t)(digits - 15), 0};
-        int len = 7 + digits + 2;
-        memset(m + 7, '1', (size_t)digits);
-        m[len - 2] = 0x0A; m[len - 1] = 0x0D;
-        reset();
-        for (int i = 0; i < len; i++) { feed(&m[i], 1); now += 4; while (pp_next(&pp, now, &last)) { n_out++; } }
-        CHECK_EQ(n_out, digits == 17 ? 1 : 0);
-    }
+    /* the longest frame at Windows' 31 ms a byte is understood (H5) */
+    CHECK_EQ(feed_paced(longest, PP_MAX_FRAME, gap_31ms), 1);
+    CHECK_EQ(last.kind, PP_FRAME_SETTINGS);
+    CHECK_EQ(last.values[4], 11111);
+
+    /* ... and 1.5 s from its first byte at most, however small the gaps */
+    CHECK_EQ(feed_paced(longest, PP_MAX_FRAME, gap_total_300), 1);
+    CHECK_EQ(feed_paced(longest, PP_MAX_FRAME, gap_total_301), 0);
+    CHECK(pp.link_errors >= 1);
+    CHECK(pp_take_settings_refused(&pp));
 
     /* the stop key stops even inside a frame that never ends and across any pause */
     reset(); feed((const uint8_t[]){0xAA, 0xAF, 5, 5, 5, 5, 5, '1', '2'}, 9);

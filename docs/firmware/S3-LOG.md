@@ -1,0 +1,30 @@
+# S3 log: the Sonnet tasks of the work plan and the groundwork for the control law
+
+Running log of session S3 (from 2026-12-14), newest entry last. Clean-room rules: [CLEANROOM.md](../firmware-spec/CLEANROOM.md).
+Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing.
+
+## Start
+
+- Same clone as S2: no `.local/`; the only ignored folder is the build output `firmware/build/`.
+- Compiler: `zig cc` from the Python package `ziglang`, installed again outside the clone.
+- Baseline before any change: all host tests and replay R1 (30 of 30) pass.
+
+## Step 1: sync with `main`
+
+- Merged `origin/main` (spec changes: EEPROM bus, board facts, owner's decisions). One conflict, the ledger: both kept, main's
+  newer status first.
+- **Decision**: the decisions change the safety core (`supervisor`, `proto_parser`, `bl_decide`), which work-plan rule 5 keeps
+  closed to the tasks. The owner's order for this session asks for exactly these changes, so they were made, tests first, and are
+  named here for the next review.
+- Q3: the watchdog count in backup register 3 is the lockout; `sup_watchdog_count()` clears it only on a power-on reset.
+- Q5: a silent EEPROM blocks nothing (flags 2 and 256); saving is refused (`sup_may_save()`). Sensor and crystal still block.
+- Q10: three trial starts, one if the watchdog fired after a start. `bl_decide_in_t` has `reset_by_watchdog`.
+- Q13: 0.2 s between bytes and 1.5 s a frame.
+- Q14: page 5 is part of the command and status-line modules (tasks T2, T3 below).
+- Board table: the schematic's and the program's facts entered; 14 values open, checked by a new test; the test run also checks
+  that a robot build still does not compile.
+- Changed tests (the requirement changed, nothing was loosened to make code pass): the start checks with a silent EEPROM, the
+  parser's time limits, the bootloader's trial starts.
+- Specification: written down what was built (no valid application: the bootloader waits; only a confirmed slot is a fallback),
+  and reason 9 added to SF-13's order where SF-10 puts it.
+- **Decision**: the button is pressed = low by the schematic, so the bootloader's button entry is no longer kept off.

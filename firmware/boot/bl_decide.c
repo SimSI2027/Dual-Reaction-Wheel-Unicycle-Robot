@@ -41,10 +41,11 @@ void bl_decide(const bl_decide_in_t *in, bl_decision_t *out)
         return;
     }
 
-    /* Steps 3 and 4: a slot on trial is started once; found here again, it did not confirm itself. */
+    /* Steps 3 and 4: a slot on trial gets three starts, one if the watchdog fired; then it did not confirm itself. */
     if (is_slot(st->trial)) {
         uint8_t t = st->trial;
-        if (st->trial_starts < BL_MAX_TRIAL_STARTS && (st->slot_flags[t] & BL_FLAG_BAD) == 0u && in->slot_ok(in->ctx, t)) {
+        bool hung = in->reset_by_watchdog && st->trial_starts > 0u;
+        if (!hung && st->trial_starts < BL_MAX_TRIAL_STARTS && (st->slot_flags[t] & BL_FLAG_BAD) == 0u && in->slot_ok(in->ctx, t)) {
             st->trial_starts++;
             out->state_changed = true;
             out->action = BL_ACT_START;

@@ -20,9 +20,11 @@ typedef enum { SUP_SRC_NONE = 0, SUP_SRC_KEY = 1, SUP_SRC_BUTTON = 2, SUP_SRC_CO
 
 /* What the boot code found (SF-10, SF-20, BL-4). */
 typedef struct {
-    bool reset_by_watchdog;
+    bool reset_by_watchdog; /* this reset was the watchdog's */
+    bool power_on_reset;    /* the power was fully off: the only thing that ends the watchdog lockout */
+    uint16_t watchdog_resets; /* since power-on, this one included: sup_watchdog_count(), backup register 3 */
     bool sensor_ok;         /* angle sensor answered and identified itself */
-    bool storage_ok;        /* EEPROM answered */
+    bool storage_ok;        /* EEPROM answered; false blocks no start, only saving (Q5) */
     bool clock_ok;          /* crystal and PLL locked (HW-1) */
     bool trial_unconfirmed; /* running as a trial image (BL-4) */
 } sup_boot_t;
@@ -76,11 +78,18 @@ typedef struct {
     uint16_t  hist_pos, hist_count;
     /* sensor health with the motors off (SF-20) */
     uint16_t  win_ticks, win_late;
-    bool      wdg_lockout, trial_unconfirmed, saving;
+    bool      wdg_lockout, trial_unconfirmed, saving, no_storage;
     uint8_t   flow;
 } sup_t;
 
 void sup_init(sup_t *sup, const sup_boot_t *boot);
+
+/*
+ * SF-10 (Q3): the watchdog resets since power-on, from what the backup register
+ * held and the cause of this reset. The boot code stores it back before the
+ * first tick. Not 0 = every start is refused until the power has been off.
+ */
+uint16_t sup_watchdog_count(uint16_t stored, bool power_on_reset, bool reset_by_watchdog);
 
 /* From the protocol layer, before sup_step() of the same tick. */
 void sup_on_valid_frame(sup_t *sup);                 /* PR-8: any valid frame renews the link */
@@ -94,6 +103,7 @@ void sup_step(sup_t *sup, const sup_in_t *in, sup_out_t *out);
 /* Gates. */
 bool sup_motors_on(const sup_t *sup);
 bool sup_lying_still(const sup_t *sup);       /* motors off, lying, still for 2 s */
+bool sup_may_save(const sup_t *sup);          /* false: the EEPROM never answered (Q5) */
 bool sup_begin_write(sup_t *sup);             /* SF-16: true = the EEPROM write may start; starts are refused until sup_end_write */
 void sup_end_write(sup_t *sup);
 bool sup_may_enter_update(const sup_t *sup);  /* SF-19 */

@@ -6,10 +6,11 @@
  * the journal, asks here, writes the new state to the journal BEFORE acting on
  * the answer, and goes to update mode if that write fails.
  *
- * Conservative readings (firmware/QUESTIONS.md Q10):
- *  - a slot is started only if it was confirmed once, or is on its one trial;
- *    an image that was merely uploaded is never a fallback;
- *  - an empty or unreadable journal means update mode.
+ * 07-bootloader (firmware/QUESTIONS.md Q10, answered):
+ *  - a slot is started only if it was confirmed once, or is on trial; an image
+ *    that was merely uploaded is never a fallback;
+ *  - a trial gets three starts, one if the watchdog fired after it;
+ *  - an empty or unreadable journal, or no startable slot, means update mode.
  */
 #ifndef BL_DECIDE_H
 #define BL_DECIDE_H
@@ -21,7 +22,7 @@
 #define BL_REQUEST_UPDATE   0x5550u  /* command 50: stay in the bootloader */
 #define BL_REQUEST_CONFIRM  0x4F4Bu  /* the trial image passed its self-test (BL-4) */
 
-#define BL_MAX_TRIAL_STARTS 1u
+#define BL_MAX_TRIAL_STARTS 3u
 
 typedef enum { BL_ACT_START = 1, BL_ACT_UPDATE = 2 } bl_action_t;
 typedef enum { BL_WHY_NONE = 0, BL_WHY_REQUESTED = 1, BL_WHY_BUTTON = 2, BL_WHY_NO_IMAGE = 3 } bl_why_t;
@@ -33,6 +34,7 @@ typedef struct {
     bool       button_held;                     /* held for 3 s from power-on */
     bool     (*slot_ok)(void *ctx, uint8_t slot); /* step 6: header, vectors and hash of that slot */
     void      *ctx;
+    bool       reset_by_watchdog;               /* this reset was the watchdog's (step 4) */
 } bl_decide_in_t;
 
 typedef struct {

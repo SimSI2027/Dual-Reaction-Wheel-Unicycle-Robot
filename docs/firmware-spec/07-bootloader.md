@@ -65,7 +65,12 @@ Little-endian. The owner's private signing key is never in the repository; its p
    not confirm itself: mark it bad, clear the trial, start the confirmed slot *(owner's decision Q10, 2026-12-14)*, and leave a "rolled back" note in a backup register for the firmware to report.
 5. Otherwise start the confirmed slot.
 6. Before starting a slot: header CRC, magic, vector-table address equal to this slot, image size, and the SHA-256 of the image (about
-   30 ms). A failure marks the slot bad and falls back to the other valid slot, or to update mode if there is none.
+   30 ms). A failure marks the slot bad and falls back to the other valid slot, or to update mode if there is none. Only a slot
+   that was confirmed once counts as a fallback: an image that was merely uploaded is never started except through its trial
+   *(S3: written down as built)*.
+   - **No valid application installed** *(S3: written down as built)*: an empty or unreadable journal, or no slot that may be
+     started and passes its check: the bootloader waits in update mode for an update. The 120 s limit of BL-5 then only leads
+     back to the same waiting.
 7. Start: peripherals back to their reset state, vector table address set, stack pointer loaded, jump to the reset handler.
 
 - **BL-4** The firmware confirms itself once its self-test has passed: clock and angle sensor working, settings read, 30 s without a

@@ -98,6 +98,43 @@ static void test_power_on(void)
     CHECK(!m.enable && m.fly_a == 0 && m.fly_b == 0 && m.drive == 0);
 }
 
+/* Q3: the count lives in a backup register; only a power-on reset clears it. */
+static void test_watchdog_lockout(void)
+{
+    static const struct { bool power_on, by_watchdog; uint16_t count; int reason; } RESETS[] = {
+        {true, false, 0, 0},                 /* switched on */
+        {false, true, 1, REASON_WATCHDOG},   /* the watchdog fired */
+        {false, false, 1, REASON_WATCHDOG},  /* then a pin reset, */
+        {false, false, 1, REASON_WATCHDOG},  /* a software reset (update, confirmation) */
+        {false, true, 2, REASON_WATCHDOG},
+        {true, false, 0, 0},                 /* power off and on: clear */
+        {true, true, 1, REASON_WATCHDOG},    /* impossible flags: the watchdog still counts */
+    };
+    uint16_t stored = 7u; /* whatever the register held */
+    for (unsigned i = 0; i < sizeof RESETS / sizeof RESETS[0]; i++) {
+        sup_boot_t boot = BOOT_OK;
+        boot.power_on_reset = RESETS[i].power_on;
+        boot.reset_by_watchdog = RESETS[i].by_watchdog;
+        stored = sup_watchdog_count(stored, boot.power_on_reset, boot.reset_by_watchdog);
+        boot.watchdog_resets = stored;
+        CHECK_EQ(stored, RESETS[i].count);
+        sup_init(&sup, &boot);
+        CHECK_EQ((sup.flags & FLAG_WATCHDOG_RESET) != 0, RESETS[i].reason != 0);
+        upright(); ticks(START_UPTIME_TICKS);
+        CHECK_EQ(start(), RESETS[i].reason);
+    }
+    CHECK_EQ(sup_watchdog_count(0xFFFFu, false, true), 0xFFFF); /* saturates */
+
+    /* SF-13's order: 27 before 9, 9 before 28 */
+    {
+        sup_boot_t boot = BOOT_OK;
+        boot.watchdog_resets = 1; boot.trial_unconfirmed = true;
+        sup_init(&sup, &boot); upright(); ticks(START_UPTIME_TICKS); CHECK_EQ(start(), REASON_WATCHDOG);
+        boot.clock_ok = false;
+        sup_init(&sup, &boot); upright(); ticks(START_UPTIME_TICKS); CHECK_EQ(start(), REASON_START_HW_FAULT);
+    }
+}
+
 static void test_start_checks(void)
 {
     /* taken */
@@ -140,17 +177,32 @@ static void test_start_checks(void)
     /* 25: saving */
     ready(); sup.saving = true; CHECK_EQ(start(), REASON_START_SAVING);
 
-    /* 27: hardware fault at power-on, each cause (SF-20); flag 256 or 512 */
-    for (int cause = 0; cause < 3; cause++) {
+    /* 27: hardware fault at power-on (SF-20, Q5): the angle sensor (flag 256) or the crystal (flag 512) */
+    for (int cause = 0; cause < 2; cause++) {
         sup_boot_t boot = BOOT_OK;
         if (cause == 0) { boot.sensor_ok = false; }
-        if (cause == 1) { boot.storage_ok = false; }
-        if (cause == 2) { boot.clock_ok = false; }
+        if (cause == 1) { boot.clock_ok = false; }
         sup_init(&sup, &boot); upright(); ticks(START_UPTIME_TICKS);
         CHECK_EQ(sup.mode, MODE_HW_FAULT);
-        CHECK_EQ(sup.flags, cause == 2 ? FLAG_INTERNAL_CLOCK : FLAG_HW_FAULT);
+        CHECK_EQ(sup.flags, cause == 1 ? FLAG_INTERNAL_CLOCK : FLAG_HW_FAULT);
         CHECK_EQ(start(), REASON_START_HW_FAULT);
         ticks(5000); CHECK_EQ(sup.mode, MODE_HW_FAULT); /* until power-off */
+    }
+
+    /* Q5: an EEPROM that does not answer blocks nothing; flags 2 and 256 are the warning; nothing is saved */
+    {
+        sup_boot_t boot = BOOT_OK;
+        boot.storage_ok = false;
+        sup_init(&sup, &boot);
+        CHECK_EQ(sup.mode, MODE_OFF);
+        CHECK_EQ(sup.flags, FLAG_HW_FAULT | FLAG_NO_SAVED_BLOCK);
+        upright(); ticks(START_UPTIME_TICKS);
+        CHECK_EQ(start(), 0);
+        sup_request_stop(&sup, SUP_SRC_KEY); tick();
+        lying(); ticks(STILL_TICKS + 1);
+        CHECK(!sup_may_save(&sup)); CHECK(!sup_begin_write(&sup));
+        CHECK(sup_may_enter_update(&sup)); /* an update needs no EEPROM */
+        ready(); CHECK(sup_may_save(&sup));
     }
 
     /* 9: after a watchdog reset the motors stay off (SF-10); reason 9 and flag 8 are shown */
@@ -164,6 +216,7 @@ static void test_start_checks(void)
         CHECK_EQ(start(), REASON_WATCHDOG);
         CHECK(!out.motors_on);
     }
+    test_watchdog_lockout();
 
     /* 28: a trial image that has not confirmed itself (BL-4); flag 1024 */
     {

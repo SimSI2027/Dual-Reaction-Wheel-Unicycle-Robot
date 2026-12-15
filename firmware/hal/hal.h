@@ -24,7 +24,10 @@ void hal_safe_state(void);
 /* Clocks (HW-1), timers, links, sensor, EEPROM, watchdog. Reports what it found for sup_init(). */
 void hal_init(sup_boot_t *found);
 
-/* Backup registers: they survive a reset, not a power cut (06-storage, 07-bootloader). */
+/*
+ * Backup registers: they survive a reset, not a power cut (06-storage, 07-bootloader). Register 3 is also the
+ * watchdog lockout of SF-10: not 0 = no start until a power-on reset (sup_watchdog_count).
+ */
 enum { HAL_BKP_REQUEST = 1, HAL_BKP_BOOT_INFO = 2, HAL_BKP_WATCHDOG_COUNT = 3 };
 uint16_t hal_backup_read(uint8_t index);
 void     hal_backup_write(uint8_t index, uint16_t value);
@@ -49,7 +52,7 @@ uint16_t hal_bt_receive(uint8_t *dst, uint16_t max); /* from the ring buffer; dr
 bool     hal_bt_send(const uint8_t *data, uint16_t len);  /* DMA; false while the last one is still going */
 bool     hal_usb_send(const uint8_t *data, uint16_t len); /* DMA; the USB receiver stays off (PR-2) */
 
-/* EEPROM: one chunk of at most 8 bytes per call, aligned to 8 (ST-2); the main loop polls. */
+/* EEPROM, on a bit-banged bus of its own (PB4 clock, PD2 data, address 0x50, two address bytes): one chunk of at most 8 bytes per call, aligned to 8 (ST-2); the main loop polls. */
 int  hal_eeprom_read(uint16_t address, uint8_t *dst, uint16_t len);
 int  hal_eeprom_write_chunk(uint16_t address, const uint8_t *src, uint8_t len);
 bool hal_eeprom_busy(void);
