@@ -148,3 +148,9 @@ session: T4 (done anyway, as step 3), T5, T6, T8, T10, T12 (Opus).
 - [STATUS.md](STATUS.md), linked from the documentation index and `firmware/README.md`.
 - `scripts/figures.py` regenerates three figures (safety rules over the recorded runs, time of a control step, bootloader under
   power cuts) and BUDGET.md. `test_boot --cuts` prints how each cut ended; its checks are unchanged.
+
+## Finish
+
+- All host tests pass; model tests 4 pass, 11 pending; R7 passes. CI green on `5d4a275` (app, toolkit, firmware with gcc and
+  clang under the sanitizers).
+- Ledger updated; next session: Opus 5.5 High, the attitude filter and the control law.

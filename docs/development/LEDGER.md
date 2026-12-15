@@ -1,7 +1,7 @@
 # Ledger
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-14, late night: EEPROM answered and five owner decisions written into the open-firmware specification (no robot). The S2 framework is on branch `cleanroom/fw2-framework`, not merged.
+Last update: 2026-12-14, night: open firmware S3 done (every Sonnet task, the simulation harness, a status page); no robot. Branch `cleanroom/fw2-framework`, not merged.
 
 ## 1. Current state
 
@@ -83,41 +83,23 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
   360°, soft start, balance-point estimate, C1 that waits for calm, zeros by value), 20 safety rules with acceptance tests (host, replay, model, bench,
   upright), timing, its own EEPROM layout, a Bluetooth update bootloader with rollback.
 
-## 4b. Open firmware: owner's decisions after S2 (newest; written on `main`)
+## 4b. Open firmware: where it stands (branch `cleanroom/fw2-framework`, not merged, never on a robot)
 
-- On that branch: a review of the specification (three errors fixed there), 17 questions in `firmware/QUESTIONS.md` built to the
-  conservative reading (the owner decides Q3, Q5, Q10, Q13, Q14), the architecture, the safety core with host tests (replay R1 passes
-  on all 30 runs) and a work plan of 18 tasks. Its own ledger has the details.
-- **Terminology** (review): a *reaction-wheel unicycle robot*; the two wheels are **reaction wheels**, not flywheels.
-- **Schematic pin facts, approved by the owner (2026-12-14), on `main`:** 6 of the 24 open board values (sensor SCL PB10, SDA PB11,
-  address 0x68; button pressed = low; drive enable high = on; flywheel A's encoder on TIM4).
-- **EEPROM, approved by the owner (2026-12-14):** there is an external 24-series EEPROM, SCL PB4, SDA PD2, its own bit-banged bus,
-  device 0xA0, two address bytes (found in the program on the robot). 4 more board values closed, **14 left**
-  ([09-open-points.md](../firmware-spec/09-open-points.md)). Whether a chip answers on this robot has not been seen (O2). SF-16 is unchanged.
-- **Owner's decisions in the specification**, each marked in place: Q3 after a watchdog reset no start until a full power-off; Q5 a
-  failed crystal blocks the start, a missing EEPROM does not (built-in settings, warning); Q10 three trial starts, one if the watchdog
-  fired; Q13 0.2 s between bytes, 1.5 s a frame; Q14 new status page 5 (command `60`).
-- Merged into the branch on 2026-12-14; the code follows them from session S3 ([log](../firmware/S3-LOG.md)).
+**[Status page](../firmware/STATUS.md)**, [acceptance](../firmware/ACCEPTANCE-S3.md), [log of S3](../firmware/S3-LOG.md). It does not balance yet.
 
-## 4c. Open firmware: S2 framework done (2026-12-14, late night, no robot, branch `cleanroom/fw2-framework`)
-
-Written in a fresh clone under the clean-room rules. Not merged to `main`. Nothing ran on a robot; nothing may, until S4.
-
-- **[Review of the specification](../firmware/REVIEW-S2.md)**: buildable. Three errors fixed in the specification: page 4 shows only the
-  flags a 1.x app accepts (the app rejects a page 4 with any newer flag), the firmware never writes flash (SF-16 contradicted BL-3 and
-  BL-4), and the order of start-refusal reasons. Eleven more findings, 17 [questions](../../firmware/QUESTIONS.md) built to the
-  conservative reading. For the owner: Q3, Q5, Q10, Q13, Q14.
-- **Terminology**: a *reaction-wheel unicycle robot*. "Unicycle" is right; the two wheels are **reaction wheels**, not flywheels. Pitch:
-  the drive wheel. Roll: differential reaction-wheel torque. Yaw: common reaction-wheel torque.
-- **[Architecture](../firmware/ARCHITECTURE.md)** and skeleton in [`firmware/`](../../firmware/README.md): one board-configuration
-  file (24 values open; a robot build does not compile while one is), tick, state machine, bootloader memory map and update design.
-- **Safety core, written and tested on the PC**: the supervisor with all 20 safety rules, the start checks and the soft start, the
-  protocol parser (1.x frames and the new command frame; the stop bytes stop independently of framing), the bootloader's image check,
-  boot-state journal and rollback decision.
-- **Tests** (`python firmware/scripts/host_tests.py`): 5 host test programs, about 22 million checks, all pass. **Replay R1 passes
-  on all 30 recorded runs**: tilt in u9b-00 at 0.345 s, wheel speed in u10-4-00 at 14.595 s, held start in s4-00, s4-01 and s4-07 at
-  0.210, 0.480 and 0.200 s, no trip in the other 25. Not yet possible: R5 to R7 and every model test (they need the control law).
-- **[Work plan](../firmware/WORKPLAN.md)**: 18 tasks, 9 for Opus 5.5 High and 9 for Sonnet 5.5 Medium, each with goal, files and tests.
+- **Done and tested on the PC:** safety core (owner's decisions Q3, Q5, Q10, Q13 built in), parser, commands, status line and USB
+  telemetry, settings, storage, EEPROM and sensor drivers, bootloader decision, journal, image check and Ed25519 (Monocypher 4.0.2,
+  unchanged), image packing tool, the firmware's side of updates, time and size budget (partial).
+- **Simulation:** [tests/model](../../firmware/tests/model/README.md), the core against the data pack's plant, scenario files. Every
+  model test is written; M5, M7, M8 pass; the others report **pending** until there is a control law. R7 passes.
+- **Tests:** `python firmware/scripts/host_tests.py` (15 programs, replay R1, model tests 4 pass / 11 pending, R7); CI green on
+  gcc and clang with sanitizers. Needs `firmware/requirements-test.txt`.
+- **Missing:** attitude filter (T5), control law (T6a to T6d), hardware layer (T10), update protocol (T8), bootloader hardware (T12);
+  then finishing T14. 14 board values open: a robot build does not compile.
+- **Terminology:** *reaction-wheel unicycle robot*, **reaction wheel A / B** (`fly_a`, `fly_b` stay as data names).
+- **For the owner:** Q18 (zeros limited to ±2° so the 1.x app keeps reading page 4, though the command table allows ±3°). Q19 (a
+  trial firmware confirms itself even with a silent EEPROM). Later, before the bootloader is built: a signing key outside the
+  repository (`firmware/scripts/pack_image.py keygen`), its public half in `firmware/boot/bl_key.h` (all zeros now).
 
 ## 5. Next, in this order
 
@@ -125,24 +107,27 @@ Written in a fresh clone under the clean-room rules. Not merged to `main`. Nothi
 
 | Session | Work | Robot |
 |---|---|---|
-| S1 | review of 1.0.0, data pack, specification | done |
-| S2 | framework, safety core, review, work plan (section 4c) | done, on its branch |
-| **S2b** | **the tasks of the [work plan](../firmware/WORKPLAN.md), in its order, by cheaper models, in a fresh clone under [CLEANROOM.md](../firmware-spec/CLEANROOM.md)**: settings, commands, telemetry, model-test harness, attitude, control, storage, update protocol, hardware layer | none |
-| S3 | verification: every H, R and M test; an independent review of the code against the specification; clean-room and privacy scan; answer the questions by reviewed changes to the specification | none |
-| S4 | the open points (the owner measures some), then bench tests B1 to B12 and upright tests U1 to U9, one approval at a time. **Needs a new flash approval**: the write tool is locked and "never flash" holds until the owner says otherwise | yes |
+| S1, S2 | review of 1.0.0, data pack, specification; framework and safety core | done |
+| S3 | the Sonnet tasks, simulation harness, status page | done, on its branch |
+| **S4a** | **Opus 5.5 High: the attitude filter (T5) and the control law (T6a to T6d)** against the model tests | none |
+| S4b | Opus: hardware layer (T10), update protocol (T8), bootloader hardware (T12), finish T14 | none |
+| S5 | every H, R and M test; independent review against the specification; clean-room and privacy scan | none |
+| S6 | open points measured, bench tests B1 to B12, upright tests U1 to U9, one approval at a time. **Needs a new flash approval**: "never flash" holds until the owner says otherwise | yes |
 
 Besides: **app 0.6.2**, the automatic calibration (owner's decision first: take a calm result within 1° of the factory zero, ask only after the
 flywheels stopped drifting); **bike**: battery and charger check, then 0.6.1 on the bike.
 
 The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadmap.md). Background: [development log](development-log.md).
 
-## 6. Start prompt for the next session (S2b, one task of the work plan)
+## 6. Start prompt for the next session (Opus 5.5 High: the control law)
 
-> In a new, empty folder, clone the public repository and check out `cleanroom/fw2-framework`. Work only there. First merge
-> `origin/main` into it (on a conflict keep both changes: the branch's S2 fixes and main's owner decisions). Read .claude/CLAUDE.md,
-> docs/development/LEDGER.md, docs/firmware-spec/CLEANROOM.md, docs/firmware/ARCHITECTURE.md (section 12) and
-> docs/firmware/WORKPLAN.md, and follow CLEANROOM.md throughout: never read `.local/`, vendor material or the private firmware, no
-> forks, subagents or parallel workers, no robot (never connect, send or flash). Then bring the board configuration (14 values still
-> open) and the code of the safety core and bootloader up to the decisions marked Q3, Q5, Q10, Q13 and Q14 in the specification,
-> tests first, note the answers in firmware/QUESTIONS.md, and do nothing else: `python firmware/scripts/host_tests.py` must end with
-> ALL PASSED, `python firmware/scripts/privacy_scan.py` must find nothing. Git as ED, no co-author line; push only when I ask.
+> Work only in the clean-room clone, on `cleanroom/fw2-framework`; merge `origin/main` into it first. Read
+> docs/firmware-spec/CLEANROOM.md and follow it strictly (never `.local/`, vendor material or the private firmware; no forks,
+> subagents or parallel workers; no robot: never connect, send or flash). Then read docs/development/LEDGER.md,
+> docs/firmware/STATUS.md, docs/firmware/ARCHITECTURE.md, docs/firmware/S3-LOG.md, docs/firmware-spec/03-control.md and
+> firmware/tests/model/README.md. Do WORKPLAN T5 (attitude filter, `firmware/core/attitude.c`) and then T6a to T6d (control law,
+> `firmware/core/control*.c`, design and margins in docs/firmware/CONTROL.md) behind the interfaces in core/modules.h: the
+> simulation links them by itself, and the model tests M1 to M4, M6, M9 to M12, R5 and R6 turn from pending into pass or fail.
+> M12 first: the stand-in is 2.2° off while the drive wheel accelerates, the limit is 0.3°. Never loosen a pass criterion or a
+> safety rule to get a pass; where the plant model cannot judge something (its MODEL.md), say so. Commit after every task, push,
+> log in docs/firmware/S4-LOG.md, and end with all tests passing and CI green.
