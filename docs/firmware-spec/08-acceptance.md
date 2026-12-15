@@ -22,14 +22,14 @@ Five kinds, in the order they become possible:
 
 | Test | Checks |
 |---|---|
-| H1 | every safety rule of [04-safety.md](04-safety.md) at its threshold: one tick below does nothing, at the threshold it stops with its reason; start checks with every reason; fault hold |
+| H1 | every safety rule of [04-safety.md](04-safety.md) at its threshold: one tick below does nothing, at the threshold it stops with its reason; start checks with every reason; fault hold; after a watchdog reset starts stay refused (9) across pin and software resets and are allowed after a power-on reset (Q3); crystal failed: refused (27); EEPROM silent: start allowed, built-in settings, flags 2 and 256 (Q5) |
 | H2 | the command path: every joystick angle 0 to 510 maps as in the table of PR-9; a direction expires after 0.6 s; dead-man at 2.995 s no stop, at 3.000 s stop, counted from the start command; button start without a link refused (26); stop key, stop command and button stop the motors in the first tick after the frame |
 | H3 | late-step rule SF-9 with simulated step times |
 | H4 | reset and boot sequence on a simulated register map: enables off before any clock change; watchdog reset path reports reason 9 and flag 8; hardware-fault paths |
-| H5 | parser: every valid frame of [02-protocol.md](02-protocol.md); every truncation, every single-byte change, every inserted byte, each followed by a valid frame that must be understood; 10^7 random bytes under the host's address and undefined-behaviour sanitizers with no fault; the CRC-8 examples of 02-protocol |
+| H5 | parser: every valid frame of [02-protocol.md](02-protocol.md); every truncation, every single-byte change, every inserted byte, each followed by a valid frame that must be understood; the two time limits of PR-4 (a 34-byte frame at 31 ms a byte is understood; a gap over 0.2 s or a frame over 1.5 s is dropped); 10^7 random bytes under the host's address and undefined-behaviour sanitizers with no fault; the CRC-8 examples of 02-protocol |
 | H6 | storage records: encode and decode, bounds, CRC-16 check value 0x29B1, choice of the newer slot with wrapping sequence numbers, a power cut simulated after every byte of a save (one valid slot always remains), no write ever addressed below 96 or above 223 |
-| H7 | bootloader: every row of the decision list "At every reset", the journal under a power cut after every half-word, the update protocol (repeats, gaps, timeouts, wrong slot, wrong address, wrong size, wrong hash, wrong signature), SHA-256 of "abc" (FIPS 180-4), Ed25519 test vectors 1 to 3 of RFC 8032, CRC-32 check value 0xCBF43926 |
-| H8 | the status line: every line the code can produce matches the app's pattern (PR-13), with extremes (−180.0, −9999, 99999) |
+| H7 | bootloader: every row of the decision list "At every reset" (a trial gets three starts; one if the watchdog fired), the journal under a power cut after every half-word, the update protocol (repeats, gaps, timeouts, wrong slot, wrong address, wrong size, wrong hash, wrong signature), SHA-256 of "abc" (FIPS 180-4), Ed25519 test vectors 1 to 3 of RFC 8032, CRC-32 check value 0xCBF43926 |
+| H8 | the status line: every line the code can produce matches the app's pattern (PR-13), with extremes (−180.0, −9999, 99999); page 5 reached by command `60` only, left by key 8, all flags in H, flag 128 untouched (PR-17) |
 | H9 | USB frames F1, F2, F3: layout, lengths, checksums; the data pack's `prep/extract.py` decodes the F1 frames unchanged |
 
 ## Replay tests
@@ -79,7 +79,7 @@ Robot lying as it usually lies, wheels free, the owner at the power switch, reco
 | B8 | starts refused lying down (20), on USB power (23), by button without a link (26) |
 | B9 | every frame of the app's set cut short, then a valid frame: understood every time (SF-15) |
 | B10 | save, power off and on: the values come back with flag 1 |
-| B11 | update over Bluetooth: a signed image to the free slot, trial, confirmation; an image that never confirms is rolled back after a reset; an unsigned or damaged image is refused; power cut during the transfer: the old firmware starts |
+| B11 | update over Bluetooth: a signed image to the free slot, trial, confirmation; an image that never confirms is rolled back after its third start, or at the first watchdog reset (Q10); an unsigned or damaged image is refused; power cut during the transfer: the old firmware starts |
 | B12 | the ROM loader still answers, read only (`stm32bc dump --id-only`) |
 
 ## Upright tests (S4, each run approved)

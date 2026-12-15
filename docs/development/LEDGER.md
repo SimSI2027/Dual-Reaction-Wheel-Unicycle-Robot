@@ -1,7 +1,7 @@
 # Ledger
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-14, late night, after S2 (framework) of the open-firmware series (no robot). On branch `cleanroom/fw2-framework`, not merged.
+Last update: 2026-12-14, late night: EEPROM answered and five owner decisions written into the open-firmware specification (no robot). The S2 framework is on branch `cleanroom/fw2-framework`, not merged.
 
 ## 1. Current state
 
@@ -81,10 +81,25 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
   figure. Sanitised: no addresses, ports, names, paths or clock times.
 - **[Clean-room specification](../firmware-spec/README.md)**: hardware map, protocol (version 2.0.0, compatible with 1.x), control (turns as bursts,
   360°, soft start, balance-point estimate, C1 that waits for calm, zeros by value), 20 safety rules with acceptance tests (host, replay, model, bench,
-  upright), timing, its own EEPROM layout, a Bluetooth update bootloader with rollback. Twelve open points need measurements before S4
-  ([09-open-points.md](../firmware-spec/09-open-points.md)).
+  upright), timing, its own EEPROM layout, a Bluetooth update bootloader with rollback.
 
-## 4b. Open firmware: S2 framework done (2026-12-14, late night, no robot, branch `cleanroom/fw2-framework`)
+## 4b. Open firmware: owner's decisions after S2 (newest; written on `main`)
+
+- On that branch: a review of the specification (three errors fixed there), 17 questions in `firmware/QUESTIONS.md` built to the
+  conservative reading (the owner decides Q3, Q5, Q10, Q13, Q14), the architecture, the safety core with host tests (replay R1 passes
+  on all 30 runs) and a work plan of 18 tasks. Its own ledger has the details.
+- **Terminology** (review): a *reaction-wheel unicycle robot*; the two wheels are **reaction wheels**, not flywheels.
+- **Schematic pin facts, approved by the owner (2026-12-14), on `main`:** 6 of the 24 open board values (sensor SCL PB10, SDA PB11,
+  address 0x68; button pressed = low; drive enable high = on; flywheel A's encoder on TIM4).
+- **EEPROM, approved by the owner (2026-12-14):** there is an external 24-series EEPROM, SCL PB4, SDA PD2, its own bit-banged bus,
+  device 0xA0, two address bytes (found in the program on the robot). 4 more board values closed, **14 left**
+  ([09-open-points.md](../firmware-spec/09-open-points.md)). Whether a chip answers on this robot has not been seen (O2). SF-16 is unchanged.
+- **Owner's decisions in the specification**, each marked in place: Q3 after a watchdog reset no start until a full power-off; Q5 a
+  failed crystal blocks the start, a missing EEPROM does not (built-in settings, warning); Q10 three trial starts, one if the watchdog
+  fired; Q13 0.2 s between bytes, 1.5 s a frame; Q14 new status page 5 (command `60`).
+- Merged into the branch on 2026-12-14; the code follows them from session S3 ([log](../firmware/S3-LOG.md)).
+
+## 4c. Open firmware: S2 framework done (2026-12-14, late night, no robot, branch `cleanroom/fw2-framework`)
 
 Written in a fresh clone under the clean-room rules. Not merged to `main`. Nothing ran on a robot; nothing may, until S4.
 
@@ -111,7 +126,7 @@ Written in a fresh clone under the clean-room rules. Not merged to `main`. Nothi
 | Session | Work | Robot |
 |---|---|---|
 | S1 | review of 1.0.0, data pack, specification | done |
-| S2 | framework, safety core, review, work plan (section 4b) | done, on its branch |
+| S2 | framework, safety core, review, work plan (section 4c) | done, on its branch |
 | **S2b** | **the tasks of the [work plan](../firmware/WORKPLAN.md), in its order, by cheaper models, in a fresh clone under [CLEANROOM.md](../firmware-spec/CLEANROOM.md)**: settings, commands, telemetry, model-test harness, attitude, control, storage, update protocol, hardware layer | none |
 | S3 | verification: every H, R and M test; an independent review of the code against the specification; clean-room and privacy scan; answer the questions by reviewed changes to the specification | none |
 | S4 | the open points (the owner measures some), then bench tests B1 to B12 and upright tests U1 to U9, one approval at a time. **Needs a new flash approval**: the write tool is locked and "never flash" holds until the owner says otherwise | yes |
@@ -123,9 +138,11 @@ The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadma
 
 ## 6. Start prompt for the next session (S2b, one task of the work plan)
 
-> In a new, empty folder, clone the public repository and check out `cleanroom/fw2-framework`. Work only there. Read
-> docs/firmware-spec/CLEANROOM.md, docs/firmware/ARCHITECTURE.md (section 12) and docs/firmware/WORKPLAN.md, and follow CLEANROOM.md
-> throughout: never read `.local/`, vendor material or the private firmware, no forks, subagents or parallel workers, no robot (never
-> connect, send or flash). Do task T<n> of the work plan and nothing else: tests first, `python firmware/scripts/host_tests.py` must end
-> with ALL PASSED, `python firmware/scripts/privacy_scan.py` must find nothing. Do not edit the safety core. Git as ED, no co-author
-> line; push only when I ask.
+> In a new, empty folder, clone the public repository and check out `cleanroom/fw2-framework`. Work only there. First merge
+> `origin/main` into it (on a conflict keep both changes: the branch's S2 fixes and main's owner decisions). Read .claude/CLAUDE.md,
+> docs/development/LEDGER.md, docs/firmware-spec/CLEANROOM.md, docs/firmware/ARCHITECTURE.md (section 12) and
+> docs/firmware/WORKPLAN.md, and follow CLEANROOM.md throughout: never read `.local/`, vendor material or the private firmware, no
+> forks, subagents or parallel workers, no robot (never connect, send or flash). Then bring the board configuration (14 values still
+> open) and the code of the safety core and bootloader up to the decisions marked Q3, Q5, Q10, Q13 and Q14 in the specification,
+> tests first, note the answers in firmware/QUESTIONS.md, and do nothing else: `python firmware/scripts/host_tests.py` must end with
+> ALL PASSED, `python firmware/scripts/privacy_scan.py` must find nothing. Git as ED, no co-author line; push only when I ask.

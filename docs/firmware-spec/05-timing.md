@@ -32,7 +32,7 @@ on-chip-processor queue, which the open firmware does not use.
 - **TM-4** Formatting the status line (about 60 characters, five times a second) happens outside the tick, in the main loop. No
   `printf`-style formatting inside the tick.
 - **TM-5** The main loop never blocks for more than 2 ms. EEPROM writes (5 ms per page) proceed one page per main-loop pass and only
-  with the motors off; if the EEPROM shares its bus with the sensor, a page write must never fall into a sensor read (open point O2).
+  with the motors off. The EEPROM has a bus of its own (01-hardware), so a page write cannot collide with a sensor read.
 
 ## Interrupt priorities
 

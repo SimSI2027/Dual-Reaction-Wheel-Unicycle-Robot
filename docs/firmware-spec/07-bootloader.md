@@ -59,9 +59,10 @@ Little-endian. The owner's private signing key is never in the repository; its p
      "confirmed" for it and clear the word; then go on with this list.
 2. **Update mode** if: the request word is in the backup register (set by the firmware for command `50`; cleared at once), or the user
    button is held for 3 s from power-on, or no slot holds a valid image.
-3. **Trial**: if a slot is on trial and has not been started yet, write "started once" and start it.
-4. **Rollback**: if a slot is on trial and was already started, the firmware did not confirm itself: mark it bad, clear the trial, start
-   the confirmed slot, and leave a "rolled back" note in a backup register for the firmware to report.
+3. **Trial**: if a slot is on trial, has been started fewer than three times and this reset was not by the watchdog after such a
+   start, count the start in the record and start it *(owner's decision Q10, 2026-12-14: was one start)*.
+4. **Rollback**: if a slot is on trial and was started three times, or was started and this reset is the watchdog's, the firmware did
+   not confirm itself: mark it bad, clear the trial, start the confirmed slot *(owner's decision Q10, 2026-12-14)*, and leave a "rolled back" note in a backup register for the firmware to report.
 5. Otherwise start the confirmed slot.
 6. Before starting a slot: header CRC, magic, vector-table address equal to this slot, image size, and the SHA-256 of the image (about
    30 ms). A failure marks the slot bad and falls back to the other valid slot, or to update mode if there is none.
