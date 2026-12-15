@@ -51,3 +51,13 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing, no signi
 - **What this says**: the S4 gains do not suit the drive as the belt fit sees it. Most of the loss is there **without any slack**: it comes from
   the slower motor (60 ms) and the longer dead time, which the older fit had hidden in other numbers. The slack itself costs a few more
   robots and, above all, sway and precision. So the retuning matters at least as much as the take-up.
+
+## Step 3: compensate (under way)
+
+- **Built**: the law follows the motor through the belt's slack (`follow_belt`), so it knows the wheel's own speed and whether a push would
+  reach the body. If it would not, a small bounded push closes the gap first (`take_up`), and the law takes over the moment the belt is
+  tight. Commands given in the gap do not count as "under way". The largest change of the drive command per tick is a setting now.
+- **Built**: page 6 (command `61`) with both settings, saved and reset with the gains. Specification 02 and 06 changed.
+- **Tuning, first two rounds, thrown away.** Round 1 looked best in simulation (984 of 1000) but was unstable in the linear model with
+  5 ms more delay, hit the body as hard as S4, and stood in only 705 of 1000 on the older drive model. Round 2 weighed
+  the hit and the margins, but 3 of 30 plants still missed the margins CI asks for. Round 3 holds every variant to those margins.
