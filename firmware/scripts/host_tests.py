@@ -52,6 +52,8 @@ TESTS = {
     "storage": ["tests/host/test_storage.c", "core/storage.c", "core/settings.c", "core/crc.c"],
     "status": ["tests/host/test_status.c", "core/status_line.c"],
     "verify": ["tests/host/test_verify.c", "boot/bl_image.c", "boot/sha256.c", "core/crc.c", *ED25519],
+    "drivers": ["tests/host/test_drivers.c", "hal/stm32f1/i2c_soft.c", "hal/stm32f1/imu.c", "hal/stm32f1/eeprom.c",
+                "core/storage.c", "core/settings.c", "core/crc.c"],
     "tick": ["tests/host/test_tick.c", "core/fw_tick.c", *CORE, *STUBS],
 }
 REPLAY = ["tests/replay/replay_cli.c", "core/sf_run.c"]

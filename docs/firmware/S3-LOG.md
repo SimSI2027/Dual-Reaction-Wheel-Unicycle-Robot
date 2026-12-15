@@ -84,3 +84,13 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing.
 - CI installs `firmware/requirements-test.txt` (cryptography, numpy) into its own environment.
 - **For the owner (later)**: before the bootloader is built for the robot, make a signing key outside the repository
   (`pack_image.py keygen`) and put its public half into `boot/bl_key.h`.
+
+## T11 sensor and EEPROM drivers (done, ahead of T10)
+
+- `hal/stm32f1/`: `i2c.h` (one transfer call for both buses), `i2c_soft.c` (the bit-banged bus, with a limit on clock stretching
+  and a nine-clock recovery), `imu.c` (MPU6050 raw data, identity at both addresses, settings read back), `eeprom.c`.
+- `test_drivers`: a simulated device that sees only the two pins; the storage record goes through storage, driver, bus and chip.
+- T10 (Opus) is not done, so these sit behind the interface: T10 still owes the pin functions, the I2C2 transfer and the
+  `hal_eeprom_*` calls, which are one line each on top of them.
+- **Decisions**: 200 Hz from 1 kHz / 5 with the 94/98 Hz low-pass; data-ready as a 50 µs high pulse; the sensor is reset at
+  start-up (100 ms). Full-scale and rate as 01-hardware says.
