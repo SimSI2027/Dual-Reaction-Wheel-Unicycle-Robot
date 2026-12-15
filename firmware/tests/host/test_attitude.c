@@ -7,6 +7,7 @@
  * wheel's acceleration. The closed loop and the recordings are in tests/model.
  */
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "modules.h"
