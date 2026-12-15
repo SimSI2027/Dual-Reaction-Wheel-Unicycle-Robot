@@ -29,7 +29,7 @@ BUILD = FW / "build" / "host"
 PACK = ROOT / "docs" / "research" / "data-pack"
 
 CORE = ["core/crc.c", "core/sf_run.c", "core/supervisor.c", "core/proto_parser.c", "core/joystick.c", "core/settings.c", "core/commands.c",
-        "core/telemetry.c", "core/status_line.c"]
+        "core/telemetry.c", "core/status_line.c", "core/storage.c"]
 # Stand-ins for the parts not written yet (work plan T5, T6): tests and simulation only, never firmware.
 STUBS = ["tests/stub/stub_attitude.c", "tests/stub/stub_control.c"]
 BOOT = ["boot/sha256.c", "boot/bl_image.c", "boot/bl_journal.c", "boot/bl_decide.c"]
@@ -47,6 +47,7 @@ TESTS = {
     "commands": ["tests/host/test_commands.c", "core/commands.c", "core/settings.c", "core/proto_parser.c", "core/crc.c",
                  "core/supervisor.c", "core/sf_run.c", "core/joystick.c"],
     "telemetry": ["tests/host/test_telemetry.c", "core/telemetry.c"],
+    "storage": ["tests/host/test_storage.c", "core/storage.c", "core/settings.c", "core/crc.c"],
     "status": ["tests/host/test_status.c", "core/status_line.c"],
     "tick": ["tests/host/test_tick.c", "core/fw_tick.c", *CORE, *STUBS],
 }

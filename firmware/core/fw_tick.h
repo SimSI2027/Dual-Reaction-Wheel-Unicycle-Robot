@@ -10,6 +10,7 @@
 #define FW_TICK_H
 
 #include "modules.h"
+#include "storage.h"
 
 typedef struct {
     bool     sample_new;             /* a sensor sample arrived for this tick */
@@ -32,6 +33,14 @@ typedef struct {
 } fw_tick_out_t;
 
 void fw_init(const sup_boot_t *boot);
+
+/* The settings read at power-on (storage_load), after fw_init(). */
+void fw_apply_stored(const storage_image_t *image);
+
+/* For the main loop, with the tick interrupt masked. */
+bool fw_take_save_request(void);                   /* command 30 passed its checks */
+bool fw_save_begin(const storage_dev_t *dev);      /* SF-16: false = not now; true = call fw_save_step() until false */
+bool fw_save_step(uint32_t now_ms);                /* one step of the save; the unmasked part is one chunk */
 
 /* What the status line shows, as of the last tick. The main loop reads it with the tick interrupt masked. */
 void fw_status(status_in_t *out);

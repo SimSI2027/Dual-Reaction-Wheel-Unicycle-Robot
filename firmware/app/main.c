@@ -46,26 +46,36 @@ void app_tick(void)
     last_step_cycles = hal_cycles() - t0;
 }
 
+static int ee_read(void *ctx, uint16_t address, uint8_t *dst, uint16_t len) { (void)ctx; return hal_eeprom_read(address, dst, len); }
+static int ee_write(void *ctx, uint16_t address, const uint8_t *src, uint8_t len) { (void)ctx; return hal_eeprom_write_chunk(address, src, len); }
+static bool ee_busy(void *ctx) { (void)ctx; return hal_eeprom_busy(); }
+
 int main(void)
 {
+    static const storage_dev_t EEPROM = {ee_read, ee_write, ee_busy, 0};
     sup_boot_t found;
+    storage_image_t stored;
+    bool saving = false;
 
     hal_safe_state();  /* HW-9, SF-11: before anything else */
     hal_init(&found);  /* clocks, peripherals; the tick interrupt stays off until fw_init() is done */
-    /* TODO T7: read the saved settings (ST-3) into settings; found.storage_ok */
+    storage_load(&EEPROM, &stored); /* ST-3: reads only */
+    found.storage_ok = stored.answered;
     /* TODO T13: boot info from HAL_BKP_BOOT_INFO: trial image, rolled-back note */
     /* SF-10, Q3: the watchdog lockout outlives every reset except a power-on reset. */
     found.watchdog_resets = sup_watchdog_count(hal_backup_read(HAL_BKP_WATCHDOG_COUNT), found.power_on_reset,
                                                found.reset_by_watchdog);
     hal_backup_write(HAL_BKP_WATCHDOG_COUNT, found.watchdog_resets);
     fw_init(&found);
+    fw_apply_stored(&stored);
     /* TODO T10: enable the tick interrupt */
 
     for (;;) {
-        /* Never blocks for more than 2 ms (TM-5). */
-        /* TODO T3: status line, five a second, formatted here (TM-4), sent in one piece */
-        /* TODO T7: one step of a save (command 30) between sup_begin_write() and sup_end_write() */
-        /* TODO T13: command 50 and the trial confirmation: sup_may_enter_update(), request word, hal_reset() */
+        /* Never blocks for more than 2 ms (TM-5). The fw_* calls are made with the tick interrupt masked (T10). */
+        /* TODO T10: status line, five a second: fw_status(), status_line_format() (TM-4), hal_bt_send() */
+        if (!saving && fw_take_save_request()) { saving = fw_save_begin(&EEPROM); }
+        if (saving) { saving = fw_save_step(hal_cycles_to_us(hal_cycles()) / 1000u); }
+        /* TODO T13: command 50 and the trial confirmation: request word, hal_reset() */
         /* TODO T10: LED: battery warning (SF-2), fault codes */
     }
 }

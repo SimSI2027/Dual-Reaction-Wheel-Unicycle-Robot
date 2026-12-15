@@ -40,6 +40,7 @@ void settings_bounds(uint8_t slot, uint32_t *lo, uint32_t *hi, uint32_t *def)
 
 void settings_defaults(settings_t *s)
 {
+    memset(s, 0, sizeof *s); /* padding too: records compare byte for byte */
     for (int i = 0; i < SETTINGS_GAINS; i++) { s->gain[i] = GAIN[i].def; }
     s->zero_roll_cd = ZERO_ROLL_CD;
     s->zero_pitch_cd = ZERO_PITCH_CD;

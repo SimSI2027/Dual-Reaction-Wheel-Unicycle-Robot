@@ -22,6 +22,7 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `core/telemetry.c` | 02-protocol "Telemetry out", PR-15; frame check as the data pack's `prep/extract.py` reads it |
 | `core/status_line.c` | 02-protocol "Status line out", PR-13 to PR-17; the pattern as given there |
 | `tests/stub/` | stand-ins for tests only: a textbook complementary filter, and fixed commands |
+| `core/storage.c` | 06-storage ST-1 to ST-5 and the record table; SF-16 |
 | `tests/` | 08-acceptance H1 to H7, R1; the data pack's runs and `runs/index.csv` |
 | `scripts/host_tests.py`, `scripts/privacy_scan.py` | 08-acceptance, CLEANROOM.md; our own |
 

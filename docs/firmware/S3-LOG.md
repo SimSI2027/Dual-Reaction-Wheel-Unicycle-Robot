@@ -60,3 +60,13 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing.
 - **Decisions**: F2 takes its tick even if an event waits; events at most five in any 200-tick window; the queue holds 16 and
   drops the newest. The status line ends in CR LF (PR-13 allows it). `control_out_t` gained events 4 to 6 for turns and
   calibration.
+
+## T7 storage (done)
+
+- `core/storage.c` / `.h`, `test_storage` (H6): record, every single-bit damage rejected, bounds, newer slot with wrapping
+  numbers, saves alternating, a power cut after each of the 64 bytes over three histories and three states of the byte in flight,
+  nothing written outside 96 to 223. The tick test runs command `30` end to end (starts refused with 25 meanwhile, event, flags).
+- The save writes one 8-byte chunk a call and reads back one chunk a call, so a main-loop pass stays under 2 ms (TM-5).
+- `fw_tick.h` gained `fw_apply_stored`, `fw_take_save_request`, `fw_save_begin`, `fw_save_step`; `app/main.c` uses them.
+- **Decisions**: flag 4 compares gains and zeros with the saved block, or with the built-in values when there is none. A record
+  with a zero beyond ±2° is not valid (follows Q18). A write cycle longer than 25 ms is a failed save.

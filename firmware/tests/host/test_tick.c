@@ -43,6 +43,12 @@ static void tick_with(const uint8_t *bytes, uint16_t n)
 static void tick(void) { tick_with(0, 0); }
 static void ticks(int n) { for (int i = 0; i < n; i++) { tick(); } }
 
+static uint8_t memory[256];
+static int mem_read(void *c, uint16_t a, uint8_t *d, uint16_t n) { (void)c; memcpy(d, memory + a, n); return 0; }
+static int mem_write(void *c, uint16_t a, const uint8_t *s, uint8_t n) { (void)c; memcpy(memory + a, s, n); return 0; }
+static bool mem_busy(void *c) { (void)c; return false; }
+static const storage_dev_t MEMORY = {mem_read, mem_write, mem_busy, 0};
+
 static const uint8_t START[5] = {0x79, 0x62, 0x01, 0x0A, 0x0D};
 static const uint8_t STOP[5] = {0x79, 0x62, 0x02, 0x0A, 0x0D};
 
@@ -122,6 +128,29 @@ int main(void)
     tick_with(damaged, 10);
     fw_status(&s);
     CHECK(s.flags & FLAG_CMD_REFUSED);
+
+    /* command 30 end to end: lying still, the save runs, the event and the flags say so (H6, SF-16) */
+    {
+        uint8_t save_cmd[8] = {0x79, 0x78, 0x30, 0x53, 0x56, 0, 0x0A, 0x0D};
+        save_cmd[5] = crc8_smbus(&save_cmd[2], 3);
+        power_on();
+        posture(3.0, -95.0);
+        fw_init(&BOOT_OK);
+        ticks(STILL_TICKS + 10);
+        tick_with(save_cmd, 8);
+        CHECK(fw_take_save_request());
+        CHECK(fw_save_begin(&MEMORY));
+        const uint8_t start_key[5] = {0x79, 0x62, 0x01, 0x0A, 0x0D};
+        tick_with(start_key, 5);
+        fw_status(&s);
+        CHECK_EQ(s.reason, REASON_START_SAVING); /* refused while the save is under way */
+        uint32_t ms = 0;
+        while (fw_save_step(ms++) && ms < 100) { }
+        ticks(3);
+        fw_status(&s);
+        CHECK((s.flags & FLAG_SAVED_IN_USE) && !(s.flags & FLAG_UNSAVED_CHANGES));
+        CHECK_EQ(last_event_id, EVENT_SETTINGS);
+    }
 
     return t_done("tick");
 }

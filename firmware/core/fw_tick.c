@@ -21,6 +21,7 @@ static uint32_t tick_count;
 static sup_motor_out_t last_motors;
 static status_in_t status;
 static uint16_t watchdog_resets;
+static bool save_reported, save_ok;
 
 void fw_init(const sup_boot_t *boot)
 {
@@ -36,6 +37,32 @@ void fw_init(const sup_boot_t *boot)
     memset(&status, 0, sizeof status);
     status.page = 1;
     watchdog_resets = boot->watchdog_resets;
+    save_reported = false;
+    const storage_image_t none = {0};
+    storage_init(&none);
+}
+
+void fw_apply_stored(const storage_image_t *image) { storage_init(image); }
+
+bool fw_take_save_request(void) { return commands_take_save_request(); }
+
+bool fw_save_begin(const storage_dev_t *dev)
+{
+    if (!sup_begin_write(&sup)) { return false; } /* motors off, lying still (SF-16); starts refused from here (25) */
+    storage_save_begin(dev, settings_get());
+    return true;
+}
+
+bool fw_save_step(uint32_t now_ms)
+{
+    storage_status_t r = storage_save_step(now_ms);
+    if (r == STORAGE_WORKING) { return true; }
+    if (r != STORAGE_IDLE) {
+        sup_end_write(&sup);
+        save_ok = r == STORAGE_SAVED;
+        save_reported = true; /* the next tick sends the event */
+    }
+    return false;
 }
 
 void fw_status(status_in_t *out) { *out = status; }
@@ -117,6 +144,11 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     forward_events(commands_state()->events, commands_state()->n_events);
     commands_clear_events();
     forward_events(cout.events, cout.n_events);
+    if (save_reported) {
+        const sup_event_t e = {EVENT_SETTINGS, save_ok ? SETTINGS_EVENT_SAVED : SETTINGS_EVENT_FAILED, 0, 0};
+        forward_events(&e, 1);
+        save_reported = false;
+    }
 
     tin.att = &att;
     tin.fly_a = sin.s.fly_a;
@@ -125,7 +157,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     tin.motors = out->motors;
     tin.mode = (uint8_t)sup.mode;
     tin.reason = sup.reason;
-    tin.flags = (uint16_t)(sup.flags | cout.flags | commands_state()->flags);
+    tin.flags = (uint16_t)(sup.flags | cout.flags | commands_state()->flags | storage_flags(set));
     tin.zero_roll_cd = set->zero_roll_cd;
     tin.zero_pitch_cd = set->zero_pitch_cd;
     tin.balance_roll_cd = cout.balance_roll_cd;
