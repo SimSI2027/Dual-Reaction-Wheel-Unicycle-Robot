@@ -46,19 +46,21 @@ Dependencies go one way: `app` → `core` → nothing; `app` → `hal` → `boar
 | `proto_parser` | bytes to frames; the independent stop matcher | PR-3 to PR-8, SF-15, SF-17 | done; H5 |
 | `joystick` | angle to drive target and turn | PR-9 | done; H2 |
 | `crc` | CRC-8, CRC-16, CRC-32 | 02, 06, 07 | done |
-| `fw_tick` | one control step in the order of TM-2, hardware-free | TM-2, AT-1, AT-2 | skeleton, compiles |
-| `settings` | 15 gains with bounds, zeros, features | CT-16, CT-17 | owed T1 |
-| `commands` | what each frame does and when it is refused; page shown; flag 128 | 02-protocol tables, PR-11, PR-12 | owed T2 |
-| `telemetry`, status line | F1, F2, F3; the Bluetooth line | PR-13 to PR-16 | owed T3 |
+| `fw_tick` | one control step in the order of TM-2, hardware-free | TM-2, AT-1, AT-2 | done; `test_tick` |
+| `settings` | 15 gains with bounds, zeros, features | CT-16, CT-17 | done; `test_settings` |
+| `commands` | what each frame does and when it is refused; page shown; flag 128 | 02-protocol tables, PR-11, PR-12 | done; `test_commands` |
+| `telemetry`, status line | F1, F2, F3; the Bluetooth line | PR-13 to PR-16 | done; H8, H9 |
 | `attitude` | roll, pitch, heading from raw gyro and accelerometer | CT-2 to CT-4, HW-6 | owed T5 |
 | `control` | balance, drive, heading hold, turns as bursts, balance point, calibration | CT-5 to CT-15 | owed T6 |
-| `storage` | EEPROM record, two slots, save | ST-1 to ST-5 | owed T7 |
+| `storage` | EEPROM record, two slots, save | ST-1 to ST-5 | done; H6 |
 | `bl_image` | header, vectors, SHA-256, signature gate | 07 header, step 6, BL-7 | done; H7 |
 | `bl_journal` | boot state as a journal in two flash pages | BL-3 | done; H7 |
 | `bl_decide` | the decision at a reset; state changes of `begin`, `activate`, confirm | 07 "At every reset", BL-4, BL-6 | done; H7 |
 | `bl_proto` | the update protocol | BL-5 to BL-8 | owed T8 |
 | Ed25519, `bl_verify` | signature verification (Monocypher, unchanged) | BL-7 | done; H7 |
-| hardware layer | clocks, pins, timers, links, sensor, EEPROM, watchdog, flash (bootloader only) | 01-hardware, 05-timing | owed T10 to T12 |
+| `update`, `boot_info` | command `50`, trial confirmation, what the bootloader passes on | BL-4, SF-19 | done; H7 |
+| `hal/stm32f1/` `imu`, `eeprom`, `i2c_soft` | sensor and EEPROM drivers over an I2C call | HW-6, ST-2 | done; `test_drivers` |
+| hardware layer | clocks, pins, timers, links, I2C2, watchdog, flash (bootloader only) | 01-hardware, 05-timing | owed T10, T12 |
 
 Interfaces of the owed modules are fixed in `core/modules.h` and `hal/hal.h`.
 

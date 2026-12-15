@@ -131,3 +131,14 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing.
 - **Decisions**: T4 done here although the plan gave it to Opus (step 3 asks for exactly it), and before T15, whose report
   needs it. M7 and M5 use an "ideal" plant (no jolts) so that they can stand or wait without a control law. For M8's jump the
   test build renames the attitude filter and wraps it; the firmware's files are unchanged.
+
+## T15 replay and acceptance report (done)
+
+- [ACCEPTANCE-S3.md](ACCEPTANCE-S3.md): every H, R and M test with its result. H1 to H3, H5, H6, H8, H9, R1, R7, M5, M7, M8
+  passed; H4 and H7 partly (T10, T8); R5, R6 and the other M tests pending T5 and T6.
+- ARCHITECTURE's module table brought up to date.
+
+## Sonnet tasks: all done or accounted for
+
+T1, T2, T3, T7, T9, T11, T13, T15 done; T14 partial (needs T5, T6, T8, T10). No Sonnet task was skipped. Not for this
+session: T4 (done anyway, as step 3), T5, T6, T8, T10, T12 (Opus).
