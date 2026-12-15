@@ -245,6 +245,8 @@ static void erase_state_pages(void)
     memset(&flash[BL_STATE_BASE - BL_LOADER_BASE], 0xFF, BL_STATE_PAGES * BL_PAGE_SIZE);
 }
 
+static bool print_cuts;
+
 static void test_journal(void)
 {
     static uint8_t snapshot[BL_STATE_PAGES * BL_PAGE_SIZE];
@@ -305,6 +307,9 @@ static void test_journal(void)
             if (!power_off) { CHECK_EQ(result, 0); cut = 1000; } /* enough operations to finish: the last round */
             power_cycle();
             CHECK_EQ(bl_journal_scan(&FLASH, &k), 0);
+            if (print_cuts) { /* for scripts/figures.py: how this cut ended */
+                printf("CUT %u %ld %s\n", fill, cut, !k.valid ? "none" : same_state(&k.state, &after) ? "new" : "old");
+            }
             if (fill == 0u) { CHECK(!k.valid || same_state(&k.state, &after)); }
             else { CHECK(k.valid && (same_state(&k.state, &before) || same_state(&k.state, &after))); }
             if (result == 0) { CHECK(k.valid && same_state(&k.state, &after)); }
@@ -487,8 +492,9 @@ static void test_update_cycle(void)
     CHECK(j.state.confirmed == A && j.state.trial == NONE && j.state.slot_flags[B] == (NEVER | BAD) && j.state.seq == 10);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    print_cuts = argc > 1 && strcmp(argv[1], "--cuts") == 0;
     test_hashes();
     test_image();
     test_journal();

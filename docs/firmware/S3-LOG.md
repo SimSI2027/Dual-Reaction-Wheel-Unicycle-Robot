@@ -142,3 +142,9 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing.
 
 T1, T2, T3, T7, T9, T11, T13, T15 done; T14 partial (needs T5, T6, T8, T10). No Sonnet task was skipped. Not for this
 session: T4 (done anyway, as step 3), T5, T6, T8, T10, T12 (Opus).
+
+## Step 4: status page and figures (done)
+
+- [STATUS.md](STATUS.md), linked from the documentation index and `firmware/README.md`.
+- `scripts/figures.py` regenerates three figures (safety rules over the recorded runs, time of a control step, bootloader under
+  power cuts) and BUDGET.md. `test_boot --cuts` prints how each cut ended; its checks are unchanged.

@@ -22,11 +22,12 @@
 - [Tuning plan](devices/unicycle/tuning-plan.md)
 - [Findings](devices/unicycle/findings.md)
 
-## Open firmware for the unicycle (specification)
+## Open firmware for the reaction-wheel unicycle
 
 - [Specification](firmware-spec/README.md): hardware map, protocol, control, safety rules with acceptance tests, timing, storage, update bootloader
 - [Clean-room rules](firmware-spec/CLEANROOM.md) for the session that implements it
-- Implementation, in progress ([`firmware/`](../firmware/README.md)): [architecture](firmware/ARCHITECTURE.md), [review of the specification and terminology](firmware/REVIEW-S2.md), [work plan](firmware/WORKPLAN.md), [session log](firmware/S2-LOG.md)
+- **[Status](firmware/STATUS.md)**: what works, what is missing, the road to the first standing test
+- Implementation, in progress ([`firmware/`](../firmware/README.md)): [architecture](firmware/ARCHITECTURE.md), [review of the specification and terminology](firmware/REVIEW-S2.md), [work plan](firmware/WORKPLAN.md), [acceptance](firmware/ACCEPTANCE-S3.md), [budget](firmware/BUDGET.md), [gains](firmware/GAINS.md), session logs [S2](firmware/S2-LOG.md), [S3](firmware/S3-LOG.md)
 
 ## Development
 
