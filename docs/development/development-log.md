@@ -42,6 +42,7 @@ All on 2026-12-12 and 2026-12-13.
 | 2026-12-13 | **Unicycle program: second read-out, rebuilt and run on the PC** (private) | Two equal copies. The emulated program repeats recorded runs exactly, and showed that one lost byte makes the robot deaf to stop |
 | 2026-12-13 | **0.6.0**: wheel display, shaped input, support for a reworked unicycle firmware (private, built and tested on the PC, not flashed) | The app reads what the firmware says about itself and assumes nothing. A review found a dial that showed the app's limit where the firmware stops first, and a settings page that was rejected because of a flag added later |
 | 2026-12-14 | **Unicycle: backup written back as proof, then the reworked firmware 1.0.0** (private, owner at the robot, lying down only) | Every byte verified both times. Starts refused, damaged frames harmless, nothing moved. The flash exception is over |
+| 2026-12-14 | **Unicycle: the reworked firmware balances**, first standing tests (owner at the robot) | 30 s with and without its new control parts; stop key, damaged frame, cut link (3.0 s) and its own speed stop work on the robot. Turns are cut short; it stands 0.5° off its stored zero |
 
 ## What the work taught
 

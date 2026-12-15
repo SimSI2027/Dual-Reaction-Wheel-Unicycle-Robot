@@ -1,7 +1,7 @@
 # Ledger
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-14, after the flash session.
+Last update: 2026-12-14, after the first standing tests of the reworked unicycle firmware.
 
 ## 1. Current state
 
@@ -29,10 +29,12 @@ app's cue. Its settings were never changed. The app was last run on it as 0.3.0.
 **Unicycle.** Experimental. Balances for the full 30 s of a run and drives forward, back and spins, with gains that the app puts into
 its RAM after each switch-on. They are gone at every power-off. All of that was with its stock program.
 
-**The unicycle runs the private reworked firmware 1.0.0 since 2026-12-14.** First its own backup was written back and verified (the way back is
-proven), then the rework. Lying down it passed: starts refused, damaged frames harmless, a restart on battery power without movement
-([findings](../devices/unicycle/findings.md)). **Untested on the real robot: balancing, the link-loss stop (3 s) and the frozen-sensor rule.**
-Nothing of it is in this repository. **The rules are again "never flash" and only the normal list of frames.**
+**The unicycle runs the private reworked firmware 1.0.0 since 2026-12-14, and it balances** (same day, evening, owner holding it at the start). 30 s with
+its new control parts off (it stands like the stock program) and 30 s with them on (the owner: smoother; the flywheels drain to near 0). On the robot, each in its
+own run: the stop key (motors off 0.03 s later), a damaged stop frame followed by a stop, **a cut link (it stopped itself 3.0 s after the last frame)**, and its
+own flywheel-speed stop, which caught three bad starts. Forward and back work. Turns are weak: the app ends a turn at 0.6 s or at flywheel 30, and the
+flywheels often stand near 30 already. Not tested: the stop on a frozen sensor ([findings](../devices/unicycle/findings.md)). Nothing of the firmware is in
+this repository. **The rules are again "never flash" and only the normal list of frames.**
 
 ## 2. Why the flywheels run away, and the fix for each
 
@@ -68,31 +70,31 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 
 ## 4. Known issues
 
-- The bike has no command timeout, and the one of the unicycle's reworked firmware is untested. **The power switch is the only sure stop.**
+- The bike has no command timeout. The unicycle's reworked firmware stopped 3.0 s after a cut link, in one test. **The power switch is still the only sure stop.**
 - **With its stock program the unicycle can become deaf** (with the reworked one not: 16 of 16 on the robot): after one key frame that lost a byte in its middle it ignored 50 of 50 stops (its own program, run on the PC).
 - The unicycle's own button starts the stock program without any check. The reworked one should refuse unless upright; on the robot only key 1 was tried.
 - USB keeps a board powered with the switch off: RAM tuning survives until both are off, and the unicycle then reads 3.6 V.
 - The unicycle's angles creep for some seconds after switch-on. The app waits until they stand still; that wait has not been seen on
   the robot yet.
-- Never tried on the unicycle: the stop changes since 0.5.1, a link drop, the four diagonal directions, and everything new in 0.6.0.
-- The app met the reworked firmware only lying down. It calls a robot that never saved settings "saved block unreadable".
-- The reworked firmware was never switched on cold with the battery alone; a reset on battery power was fine.
+- **Unicycle turns are cut short**: the app (and the reworked firmware) end a turn when a flywheel reads 30, also when it read about 30 before the turn began.
+  A turn of 360° on the spot is not possible yet.
+- **A start 0.9° off sideways, or while held, runs the flywheels to the firmware's limit in 0.3 to 0.6 s** (its own stop catches it). Start within about 0.4°.
+- The app once ended a run as "refused the start" while the robot was balancing: over Bluetooth it saw the flywheels too slow to count.
+- The unicycle stands 0.5° off its stored sideways zero; the zero has not been calibrated on the robot yet.
+- Never tried on the unicycle: the four diagonal directions. The app calls a robot that never saved settings "saved block unreadable".
 - The bike's battery reading collapses while its wheel runs fast. One charger did not charge.
 
 ## 5. Next, in this order
 
-1. **Unicycle, hands on: first start of the reworked firmware** (Opus 5.5, owner at the switch). Untested on the real robot: balancing, the link-loss stop and the
-   frozen-sensor rule. Along stage 4 of the private flash plan: held first, old control law first (that bench command is not on the list of frames and
-   needs its own approval), then 3 s, 10 s, 30 s. No ordinary driving before that.
-2. **Bike: battery and charger check, then 0.6.0 on the bike** (item 5, Opus 5.5, with the owner). Its input is shaped now: check that
-   driving feels the same and that a release still stops at once.
-3. **Unicycle driving test with 0.6.0** (item 10), after step 1. First Space while disarmed, then a link drop: check the red warning
-   and the stop afterwards. Compare the wheel display with the real wheels: directions, numbers, peaks.
+1. **Unicycle: calibrate its sideways zero** (the approved calibration command, supervised), then one 30 s run: does the sideways wander and the flywheel
+   offset go away?
+2. **App:** let go of a turn when the flywheels have *gained* 30 since it began; no false "refused the start". Then a turn of 360° on the spot in short steps
+   of about 10°, each followed by a pause in which the flywheels slow down while the floor holds the body (seen once); that needs runs over 30 s, which are not approved.
+3. **Bike: battery and charger check, then 0.6.0 on the bike** (item 5, Opus 5.5, with the owner).
 
 The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadmap.md). Background: [development log](development-log.md), [tuning plan](../devices/unicycle/tuning-plan.md).
 
 ## 6. Start prompt for the next session
 
-> Read .claude/CLAUDE.md and docs/development/LEDGER.md. Start with step 1 of "Next": the first held start of
-> the unicycle's reworked firmware. If `.local/private/LEDGER.md` exists, read it and the flash plan it names. Never flash.
-> Say what you need from me before anything is switched on.
+> Read .claude/CLAUDE.md and docs/development/LEDGER.md. If `.local/private/LEDGER.md` exists, read it and the session summary it names.
+> Start with step 1 of "Next": calibrate the unicycle's sideways zero. Never flash. Say what you need from me before anything is switched on.

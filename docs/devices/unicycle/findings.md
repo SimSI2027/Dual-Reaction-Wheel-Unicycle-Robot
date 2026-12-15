@@ -625,6 +625,44 @@ Battery switch off at every write (status line 3.6 V), USB power, all of it unde
 - **Not tested, because they act only while it balances:** balancing itself, the stop 3 s after a lost link, the stop on a frozen sensor.
 - Entering the bootloader again needed the toolkit's first reset pattern before the robot's own one, as on 2026-12-12.
 
+## 2026-12-14 evening: the reworked firmware 1.0.0 balances (stage 4 of the private plan)
+
+Hard floor, mat, 30 s runs, supervised verification, battery 24.2 to 25.1 V. Started by the app on a spoken count, the owner holding it until "go".
+USB recorded at 200 Hz throughout (listen only), Bluetooth telemetry in the app's log. Never flashed.
+
+- **Cold start on the battery alone** (high): silent, telemetry after about 2 s, all wheels 0, it named itself 1.0.0.
+- **It stands for 30 s with its new control parts off** (high, one 30 s run and one of 8.9 s; a command used for this session only, then forbidden again):
+  like the stock program with the calm settings. **And with them on** (high, five runs of 30 s): the owner found it smoother.
+- **The stop key while balancing** (high, one run): motors off 0.03 s after the frame.
+- **A damaged stop frame, then the stop** (high, one run, a private test copy of the app): the damaged one did nothing, the stop was taken at once.
+- **A cut link** (high, one run: the app was killed, no stop sent): **it stopped itself 3.03 s after the last frame**, with the reason "link silent".
+- **Its own flywheel-speed stop** (high, three times): a start while held, or 0.9° off sideways, ran the flywheels to about 90 in 0.3 to 0.6 s; the firmware cut
+  them each time, before or together with the app. A jolt to 8° at the start was refused, no motor moved.
+- **Forward and back** (one run each way): taken, it kept balancing; flywheel peak 45.
+- **Turns are weak** (two runs): the app lets go of a turn after 0.6 s or once a flywheel reads 30. With the flywheels near 30 already, the left turn ended
+  before any frame and a right turn lasted 0.4 s. A turn of 0.5 s gave about 10° (owner). No runaway. The firmware's own turn limit was never reached.
+- **The app once ended a run as "refused the start"** while the robot balanced: in 1.2 s the flywheels reached 8 and 17 (USB), the app saw at most 2.
+- Not tested: the stop on a frozen sensor.
+
+Standing, 1.5 to 29.5 s after the start, no keys (USB, 200 Hz):
+
+| | new control parts off | on | on (second run) |
+|---|---|---|---|
+| sideways sway, sd | 0.05° | 0.19° | 0.11° |
+| front to back, sd | 0.38° | 0.54° | 0.27° |
+| flywheels against each other, mean | 30 | 6 | 7 |
+| flywheels together, mean | -10 (growing) | -2 | -3 |
+| fastest flywheel | 49 | 42 | 40 |
+
+In its first 6 s it matched the stock program with the calm settings (front to back 0.25°, about the same shake). **It stands 0.5° off its stored sideways
+zero** in every run (3.5 against 3.0; held, the app measured 3.3). With the new parts off the flywheels hold that with 30 against each other, as with stock;
+with them on, that drains within about 8 s, but the robot wanders slowly sideways (periods of 4 to 20 s). Front-to-back sway and shake vary more from one
+start to the next than between the two settings. The owner adds: some of the movement comes from a slack drive belt.
+
+**A turn on the spot of 360°** cannot be a held spin: the floor costs the flywheels about 60 a second (U10). What looked usable: after a 0.5 s turn
+the flywheels ran down within 1.5 s while the body stayed where it had turned (one turn). Steps of about 10° with a pause each would make 360° in
+about 70 s. Medium-low, one observation.
+
 ## 2026-12-12: why the flywheels run off (from source, not yet seen in telemetry)
 
 Control each 5 ms (`EXTI15_10_IRQHandler`, `R_balance_Control`, `Velocity_Control_A`,

@@ -9,8 +9,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Documentation
 
-- The unicycle runs the private reworked firmware 1.0.0 since 2026-12-14, checked lying down only; the app recognised it there. Balancing, the stop
-  after a lost link and the stop on a frozen sensor are untested on the robot. The safety rules forbid flashing again.
+- The unicycle runs the private reworked firmware 1.0.0 since 2026-12-14. It balances for 30 s; on the robot its stop key, a damaged frame, a cut link
+  (it stopped 3.0 s after the last frame) and its own flywheel-speed stop work. The stop on a frozen sensor is untested. Turns are still cut short by the
+  app. The safety rules forbid flashing again.
 
 ## [0.6.0] - 2026-12-14
 

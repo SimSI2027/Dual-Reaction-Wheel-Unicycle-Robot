@@ -19,8 +19,8 @@ removes that. It needs a firmware change.
 2. Rebuild a working firmware from source, and check it against the robot's behaviour: **done on the PC**, in private.
 3. The rework (start checks, a command timeout, its own wheel limits, a parser that cannot lock up): **built and tested on the PC**,
    in private. The app has supported it since 0.6.0 ([decisions](decisions.md) 39).
-4. On the robot: **written on 2026-12-14**, checked lying down ([findings](../devices/unicycle/findings.md)). Open, and the next step with hands on it: balancing, the stop 3 s after a
-   lost link, the stop on a frozen sensor.
+4. On the robot: **written on 2026-12-14; balances**, and its stops work there: the stop key, a damaged frame, a cut link (3.0 s), its own speed stop
+   ([findings](../devices/unicycle/findings.md)). Open: the stop on a frozen sensor, calibrating its sideways zero, turns (360° on the spot).
 
 **Nothing in this repository writes firmware**, and its safety rules forbid it again since that session.
 
