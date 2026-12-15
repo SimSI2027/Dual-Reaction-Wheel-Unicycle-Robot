@@ -29,6 +29,9 @@
 #define BLEED_DONE      10.0f   /* |A + B|: 5 each */
 #define REACHED_DEG     1.0f    /* turn by angle, inside the 2 of CT-12 */
 #define HOLD_DRIVING    2.5f    /* driving, the heading may be off by this much more: the wheel rolls along a slight arc */
+#define WHEEL_ROOM      54.0f   /* a burst ends when one wheel gets here: the rest up to 60 is for the balance */
+#define OPPOSED_READY   24.0f   /* |A - B| a burst may start from: 12 each */
+#define READY_TICKS     400     /* ... but it waits no longer than 2 s for that */
 #define COMMON_READY    34.0f   /* |A + B| a burst may start from if it makes it larger: no wheel above 60 (CT-12) */
 #define TRACK           6.0f    /* 1/s: the wheels' common speed follows its plan */
 
@@ -178,6 +181,8 @@ float turn_step(const view_t *v)
             begin_burst(v, dir, full, fast);
         } else if (t.by_angle && fabsf(left) <= REACHED_DEG) {
             turn_over(v, REACHED);
+        } else if (fabsf(v->opposed) > OPPOSED_READY && t.ticks < READY_TICKS) {
+            /* the balance is busy: later */
         } else if (t.by_angle || ((v->features & 2u) && room && fabsf(left) > off && fabsf(rate) < STOPPED_RATE)) {
             begin_burst(v, dir, fminf(fabsf(left), full), fminf(fast, 12.0f + 3.0f * fabsf(left)));
         }
@@ -189,7 +194,7 @@ float turn_step(const view_t *v)
     case BURST: {
         const float turned = (heading - t.burst_from) * t.dir, forward = rate * t.dir;
         if (turned + t.coast * fmaxf(forward, 0.0f) >= t.burst_angle || fabsf(v->common - t.burst_common) >= BURST_COMMON
-            || t.ticks > BURST_TICKS) {
+            || (0.5f * (fabsf(v->common) + fabsf(v->opposed)) > WHEEL_ROOM && v->common * t.dir < 0.0f) || t.ticks > BURST_TICKS) {
             t.end_rate = forward;
             t.end_heading = heading;
             enter(COASTING);

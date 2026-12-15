@@ -110,13 +110,13 @@ static settings_t values(uint32_t first)
 static void test_record(void)
 {
     uint8_t raw[STORAGE_RECORD_SIZE];
-    settings_t s = values(1234), back;
+    settings_t s = values(432), back;
     uint16_t seq;
 
     CHECK_EQ(crc16_ccitt_false((const uint8_t *)"123456789", 9), 0x29B1);
     storage_encode(&s, 0xBEEF, raw);
     CHECK(raw[0] == 'U' && raw[1] == '2' && raw[2] == 1 && raw[3] == 64 && raw[4] == 0xEF && raw[5] == 0xBE);
-    CHECK(raw[6] == 0xD2 && raw[7] == 0x04 && raw[8] == 0);        /* first gain, 3 bytes little-endian */
+    CHECK(raw[6] == 0xB0 && raw[7] == 0x01 && raw[8] == 0);        /* first gain, 3 bytes little-endian */
     CHECK(raw[51] == 0x59 && raw[52] == 0x01 && raw[53] == 0xC9 && raw[54] == 0xFF && raw[55] == 5);
     for (int i = 57; i < 62; i++) { CHECK_EQ(raw[i], 0); }
     CHECK(storage_decode(raw, &back, &seq));
@@ -131,7 +131,7 @@ static void test_record(void)
 
     /* a good CRC is not enough: every value within its bounds (ST-3) */
     for (int which = 0; which < 4; which++) {
-        settings_t bad = values(1);
+        settings_t bad = values(300);
         if (which == 0) { bad.gain[0] = 99999; }
         if (which == 1) { bad.zero_roll_cd = 900; }
         if (which == 2) { bad.zero_pitch_cd = -900; }
@@ -144,7 +144,7 @@ static void test_record(void)
 static void test_load_and_save(void)
 {
     storage_image_t image;
-    settings_t s = values(111);
+    settings_t s = values(311);
 
     /* an empty chip: built-in values, flag 2, and nothing written by reading */
     blank();
@@ -152,7 +152,7 @@ static void test_load_and_save(void)
     CHECK(image.answered && !image.valid);
     CHECK_EQ(storage_flags(settings_get()), FLAG_NO_SAVED_BLOCK);
     CHECK_EQ(chip.writes, 0);
-    settings_set_gain(0, 222);
+    settings_set_gain(0, 322);
     CHECK_EQ(storage_flags(settings_get()), FLAG_NO_SAVED_BLOCK | FLAG_UNSAVED_CHANGES);
 
     /* no chip at all (Q5) */
@@ -169,7 +169,7 @@ static void test_load_and_save(void)
     CHECK_EQ(chip.writes, 64);
     image = power_on();
     CHECK(image.valid && image.slot == 0 && image.sequence == 1);
-    CHECK_EQ(settings_get()->gain[0], 111);
+    CHECK_EQ(settings_get()->gain[0], 311);
     CHECK_EQ(settings_get()->features, 5);
     CHECK_EQ(storage_flags(settings_get()), FLAG_SAVED_IN_USE);
     settings_set_zeros(350, -55);
@@ -177,11 +177,11 @@ static void test_load_and_save(void)
 
     /* the next saves alternate between the slots, sequence one higher each time */
     for (int n = 2; n <= 7; n++) {
-        s = values(100u + (uint32_t)n);
+        s = values(300u + (uint32_t)n);
         CHECK_EQ(save(&s), STORAGE_SAVED);
         image = power_on();
         CHECK(image.valid && image.slot == (uint8_t)((n - 1) % 2) && image.sequence == n);
-        CHECK_EQ(settings_get()->gain[0], 100u + (uint32_t)n);
+        CHECK_EQ(settings_get()->gain[0], 300u + (uint32_t)n);
     }
     CHECK_EQ(chip.out_of_range, 0);
     for (int i = 0; i < 96; i++) { CHECK_EQ(chip.mem[i], 0xFF); }
@@ -194,7 +194,7 @@ static void test_sequence_wrap(void)
         {1, 2, 1}, {2, 1, 0}, {0xFFFF, 0, 1}, {0, 0xFFFF, 0}, {0x7FFF, 0x8000, 1}, {5, 5, 0},
     };
     for (unsigned i = 0; i < sizeof CASES / sizeof CASES[0]; i++) {
-        settings_t a = values(10), b = values(20);
+        settings_t a = values(310), b = values(320);
         storage_image_t image;
         blank();
         storage_encode(&a, CASES[i].a, chip.mem + 96);
@@ -202,7 +202,7 @@ static void test_sequence_wrap(void)
         image = power_on();
         CHECK(image.valid && image.slot == CASES[i].newer);
         /* and the next save goes to the other slot, with the next number */
-        settings_t c = values(30);
+        settings_t c = values(330);
         CHECK_EQ(save(&c), STORAGE_SAVED);
         image = power_on();
         CHECK(image.slot == 1 - CASES[i].newer);
@@ -249,10 +249,10 @@ static void test_power_cuts(void)
 
 static void test_failures(void)
 {
-    settings_t s = values(77);
+    settings_t s = values(377);
     /* a write refused, a chip that stays busy, a read-back that differs: failed, the old record stays in use */
     blank(); power_on(); CHECK_EQ(save(&s), STORAGE_SAVED);
-    s = values(78);
+    s = values(378);
     chip.write_refused = true; CHECK_EQ(save(&s), STORAGE_FAILED); chip.write_refused = false;
     CHECK_EQ(storage_flags(&s), FLAG_SAVED_IN_USE | FLAG_UNSAVED_CHANGES);
     chip.busy_polls = 1000; CHECK_EQ(save(&s), STORAGE_FAILED); chip.busy_polls = 3; chip.busy_left = 0;

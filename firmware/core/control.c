@@ -28,12 +28,12 @@ static const wheel_t WHEEL_B = {0.844f, 4.61f, 142.5f, 1.077f, 101.7f, 12.5f};
 
 #define DRIVE_SPEED_PER_PWM 0.00552f /* counts per tick */
 #define DRIVE_LAG           0.291f   /* share of the way the motor's torque goes in one tick: 1 - exp(-5 ms / 14.5 ms) */
-#define LEAN_PER_SPEED      0.25f    /* deg per count per tick: the lean that holds a steady speed */
+#define LEAN_PER_SPEED      0.2f     /* deg per count per tick: the lean that holds a steady speed */
 
 /* ---- feedback on commands under way, newest first (design_control.py) ---- */
 static const float ROLL_PAST[5] = {0.1118f, 0.1169f, 0.1222f, 0.1278f, 0.0459f};
-static const float PITCH_PAST[5] = {0.0738f, 0.0763f, 0.0787f, 0.0813f, 0.0406f};
-#define PITCH_TORQUE 0.265f           /* PWM per PWM of motor torque on its way */
+static const float PITCH_PAST[5] = {0.0783f, 0.0811f, 0.0840f, 0.0871f, 0.0808f};
+#define PITCH_TORQUE 0.266f           /* PWM per PWM of motor torque on its way */
 
 /* ---- limits ---- */
 #define OPPOSED_ACC_MAX   1500.0f     /* units/s2 of A - B */
@@ -41,10 +41,11 @@ static const float PITCH_PAST[5] = {0.0738f, 0.0763f, 0.0787f, 0.0813f, 0.0406f}
 #define FLY_STEP          800.0f      /* CT-8, per tick */
 #define DRIVE_STEP        1000.0f
 #define TRIM_MAX          1.5f        /* deg the opposed speed may shift the roll target by (CT-14) */
-#define SOFT_OPPOSED      36.0f       /* |A - B| in the soft start: 18 each, well inside CT-13's 25 */
+#define SOFT_OPPOSED      40.0f       /* |A - B| in the soft start: 20 each; CT-13 allows 25, and from 15 the body counts as held */
+#define SOFT_LEARN        20.0f       /* 1/s2: how fast the soft start finds out what these motors need */
 #define PROBE_DEG         0.5f        /* soft start: lean asked for, to see whether the body answers */
-#define SPEED_RAMP        0.07f       /* counts per tick per tick: 14 units a second (CT-9: at most 24) */
-#define PITCH_TRIM_RATE   0.6f        /* 1/s, later; at the start 1 / (time + 0.2 s), as a mean would learn */
+#define SPEED_RAMP        0.05f       /* counts per tick per tick: 10 units a second (CT-9: at most 24) */
+#define PITCH_TRIM_RATE   0.3f        /* 1/s, later; at the start 1 / (time + 0.2 s), as a mean would learn */
 #define PITCH_FALL        49.4f       /* 1/s2, data pack: w2 */
 #define PITCH_ROLLING     -22.3f      /* deg/s2 per count per tick, data pack: cv */
 #define PITCH_REACTION    -7.08f      /* deg/s2 per count per tick per second, data pack: c */
@@ -60,8 +61,8 @@ static const float PITCH_PAST[5] = {0.0738f, 0.0763f, 0.0787f, 0.0813f, 0.0406f}
 /* ---- static friction of the drive wheel: short kicks ---- */
 #define KICK_TICKS   3                /* the torque aimed at is reached after these */
 #define KICK_FOLLOW  8
-#define KICK_LEAST   150.0f           /* PWM the law must ask for */
-#define KICK_PLAIN   700.0f           /* above this the law itself moves the wheel */
+#define KICK_LEAST   215.0f           /* PWM the law must ask for */
+#define KICK_PLAIN   840.0f           /* above this the law itself moves the wheel */
 static const float KICK_SHARE[KICK_TICKS + 1] = {0.0f, 1.0f / 0.2917f, 1.0f / 0.4983f, 1.0f / 0.6446f}; /* 1 / (1 - (1 - DRIVE_LAG)^k) */
 static const float KICK_LEFT[KICK_TICKS + 1] = {0.0f, 0.7083f, 0.5017f, 0.3554f};                      /* (1 - DRIVE_LAG)^k */
 
@@ -76,6 +77,7 @@ static struct {
     float stood;                   /* s the trim has been learning */
     int   stall_a, stall_b;        /* ticks without an answer; negative: pushed backward */
     float probe;                   /* deg */
+    float soft;                    /* units/s2 the soft start adds: what these motors need more than the model's */
     float torque;                  /* motor torque the drive command has built up, PWM */
     float position;                /* counts from where the wheel should be */
     float speed;                   /* wanted, after the ramp */
@@ -152,8 +154,9 @@ static float balance_sideways(const view_t *v, bool bounded)
                 - recall(ROLL_PAST, c.roll_past, 5);
     acc = clampf(acc, OPPOSED_ACC_MAX);
     if (bounded) { /* CT-13: a held body must not wind the wheels up */
-        float room = SOFT_OPPOSED - (acc > 0.0f ? v->opposed : -v->opposed);
-        acc = clampf(acc, room > 0.0f ? 10.0f * room : 0.0f);
+        const float dir = acc > 0.0f ? 1.0f : -1.0f, room = SOFT_OPPOSED - dir * v->opposed;
+        c.soft = clampf(c.soft + SOFT_LEARN * room * DT, 400.0f);
+        acc = dir * fminf(fabsf(acc), 12.0f * room) + dir * c.soft;
     }
     remember(c.roll_past, 5, acc);
     return acc;
@@ -205,8 +208,13 @@ static float past_stall(int *ticks, float u, float acc, int16_t counts)
 
 static void drive_wheels_apart_and_together(const control_in_t *in, float opposed_acc, float common_acc, control_out_t *out)
 {
-    float acc_a = governed(0.5f * (common_acc + opposed_acc), 0.05f * (float)in->enc_fly_a);
-    float acc_b = governed(0.5f * (common_acc - opposed_acc), 0.05f * (float)in->enc_fly_b);
+    const float want_a = 0.5f * (common_acc + opposed_acc), want_b = 0.5f * (common_acc - opposed_acc);
+    float acc_a = governed(want_a, 0.05f * (float)in->enc_fly_a);
+    float acc_b = governed(want_b, 0.05f * (float)in->enc_fly_b);
+    /* Balance goes first: what one wheel may not give, the other one gives. The body may turn a little then. */
+    const float short_a = want_a - acc_a, short_b = want_b - acc_b;
+    acc_a = governed(acc_a - short_b, 0.05f * (float)in->enc_fly_a);
+    acc_b = governed(acc_b - short_a, 0.05f * (float)in->enc_fly_b);
     float limit = (float)FLY_CMD_MAX * 0.001f * (float)in->sup->authority_permille;
     float a = wheel_command(&WHEEL_A, 0.05f * (float)in->enc_fly_a + DT * (c.acc_a[0] + c.acc_a[1]), acc_a);
     float b = wheel_command(&WHEEL_B, 0.05f * (float)in->enc_fly_b + DT * (c.acc_b[0] + c.acc_b[1]), acc_b);

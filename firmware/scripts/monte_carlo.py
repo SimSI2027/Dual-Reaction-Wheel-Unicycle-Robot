@@ -32,7 +32,7 @@ import world as worlds  # noqa: E402
 
 OUT = FW.parent / "docs" / "firmware" / "figures" / "monte-carlo.json"
 SPREAD = 0.20
-SECONDS = 62.0
+SECONDS = 74.0
 FIRMWARE = []
 
 
@@ -79,15 +79,16 @@ def one(number: int) -> dict:
         start = runs[0][0] if runs else 0.0
         return {**result, "good": False, "ended_s": round(runs[0][1] - start, 2) if runs else 0.0, "reason": runs[0][2] if runs else rec.reason[-1]}
     truth, wheels = np.array(rec.truth), np.array(rec.wheels)
-    calm, after, turn = rec.window(10, 18), rec.window(18, 26), rec.window(33, 66)
+    calm, after, turn = rec.window(10, 18), rec.window(18, 26), rec.window(33, 79)
     side_calm = truth[calm.start:calm.stop]
-    late = rec.window(56, 68)
+    late = rec.window(68, 80)
     return {**result, "good": True,
             "sway_roll": float(side_calm[:, 0].std()), "sway_pitch": float(side_calm[:, 1].std()),
             "lean_after_push": float(np.abs(truth[after.start:after.stop, :2] - side_calm[:, :2].mean(axis=0)).max()),
             "opposed": float(abs((wheels[late.start:late.stop, 0] - wheels[late.start:late.stop, 1]).mean() / 2)),
             "fastest_wheel": int(np.abs(wheels[1200:, :2]).max()),
             "turn_error": float(abs(truth[turn.stop - 1, 2] - truth[turn.start, 2] - 90.0)),
+            "turn_done": bool(abs(truth[turn.stop - 1, 2] - truth[turn.start, 2] - 90.0) <= 5.0),
             "estimate_error": abs(rec.balance_roll[int(len(rec.balance_roll) * 0.25)][1] - float(side_calm[-600:, 0].mean()))}
 
 
@@ -100,6 +101,7 @@ def summary(results: list[dict]) -> dict:
     out = {"robots": len(results), "good": len(good), "seconds_each": SECONDS,
            "by_delay": {str(d): [sum(r["good"] for r in results if r["delay"] == d), sum(r["delay"] == d for r in results)] for d in (0, 1, 2)},
            "failed": [{k: r[k] for k in ("number", "delay", "noise", "floor", "ended_s", "reason")} for r in results if not r["good"]]}
+    out["turned_within_5_deg"] = sum(r["turn_done"] for r in good)
     for key in ("sway_roll", "sway_pitch", "lean_after_push", "opposed", "fastest_wheel", "turn_error", "estimate_error"):
         values = [r[key] for r in good]
         out[key] = {name: round(float(np.percentile(values, q)), 2) for name, q in (("median", 50), ("p95", 95), ("worst", 100))}

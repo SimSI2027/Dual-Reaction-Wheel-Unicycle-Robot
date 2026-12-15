@@ -4,8 +4,7 @@
  * The 15 gains, the zeros and the features in use (RAM). CT-16, CT-17, ST-3.
  * The meaning, unit, value and bounds of each slot: docs/firmware/GAINS.md.
  *
- * The built-in values and bounds are placeholders until the control law is
- * designed (WORKPLAN T6): the slots are fixed, the numbers may change.
+ * How the values were found: docs/firmware/CONTROL.md.
  * No safety rule reads any of them (CT-16).
  */
 #include <string.h>
@@ -16,9 +15,9 @@ typedef struct { uint32_t lo, hi, def; } gain_t;
 
 static const gain_t GAIN[SETTINGS_GAINS] = {
     /* page 1: sideways balance (reaction wheels, differential) */
-    {159, 477, 318}, {200, 602, 401}, {0, 1000, 353}, {0, 1000, 400}, {0, 30, 30},
+    {200, 600, 400}, {250, 750, 500}, {150, 600, 350}, {0, 800, 300}, {0, 30, 30},
     /* page 2: front-to-back balance and drive (drive wheel) */
-    {290, 870, 580}, {295, 885, 590}, {195, 585, 390}, {100, 1600, 1200}, {0, 800, 560},
+    {235, 705, 470}, {332, 995, 663}, {202, 606, 404}, {0, 3400, 1700}, {0, 900, 600},
     /* page 3: heading (reaction wheels, common) and turns */
     {20, 90, 60}, {10, 100, 20}, {0, 10, 10}, {10, 45, 45}, {5, 15, 15},
 };

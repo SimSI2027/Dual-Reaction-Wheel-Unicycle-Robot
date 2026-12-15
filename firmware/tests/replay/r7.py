@@ -3,9 +3,7 @@
 """R7: the data pack's scripts/tables.py, unchanged, on new recordings in the data pack's format.
 
 The recordings are made here: the firmware runs in the simulation, its F1 frames are decoded by the data pack's own
-prep/extract.py and written as the pack's CSV files. A copy of the pack's scripts then makes its tables from them. Until
-there is a control law the runs are of a held robot with the reaction wheels turning at a fixed command: they show that the
-format carries through, and nothing about how it stands.
+prep/extract.py and written as the pack's CSV files. A copy of the pack's scripts then makes its tables from them.
 """
 
 from __future__ import annotations
@@ -38,13 +36,13 @@ def extractor():
     return module
 
 
-def record(fw, decode, seconds: float, command: int) -> tuple[list[list], float]:
+def record(fw, decode, seconds: float, variant: int) -> tuple[list[list], float]:
     """One run: rows of the pack's columns, t = 0 at the first tick with the motors on."""
     scn = scenario.load("m7-no-frames")
     scn["duration_s"] = 8.0 + seconds
-    scn["actions"] = [{"at": 0.0, "do": "stub", "fly_a": command, "fly_b": command}, {"at": 6.0, "do": "start"},
+    scn["actions"] = [{"at": 6.0, "do": "start"}, {"at": 6.0, "do": "hold", "value": False},
                       {"at": 6.0 + seconds, "do": "stop"}]
-    rec = scenario.play(fw, scn, stop_after_run=None)
+    rec = scenario.play(fw, scn, variant=variant, stop_after_run=None)
     ((on, off, _),) = rec.runs()
     rows, values = [], None
     for t, frame in zip(rec.t, rec.frames):
@@ -65,9 +63,9 @@ def main() -> int:
         shutil.copytree(PACK / "scripts", work / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
         (work / "runs").mkdir()
         index = []
-        for n, (seconds, command) in enumerate(((30.0, 300), (12.0, 350))):
+        for n, (seconds, variant) in enumerate(((30.0, 0), (12.0, 4))):
             run_id = f"sim-{n}"
-            rows, on = record(fw, decode, seconds, command)
+            rows, on = record(fw, decode, seconds, variant)
             with gzip.open(work / "runs" / f"{run_id}.csv.gz", "wt", encoding="utf-8", newline="") as f:
                 out = csv.writer(f, lineterminator="\n")
                 out.writerow(COLUMNS)

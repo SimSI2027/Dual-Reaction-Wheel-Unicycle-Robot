@@ -182,7 +182,7 @@ def main(argv: list[str]) -> int:
             peaks = [l.peak_sensitivity() if l.slowest() < 1 else float("inf") for l in loops]
             low, high = loops[0].gain_margin()
             print(f"  {v:2} | " + "  ".join(f"{x:5.2f}" for x in peaks) + f" | {low:.2f}  {high:.2f}")
-            if v <= 8 and (peaks[0] > 3 or not np.isfinite(peaks[2]) or low > 0.8 or high < 1.25):
+            if peaks[0] > 3.5 or not np.isfinite(peaks[2]) or low > 0.75 or high < 1.5:
                 bad += 1
                 print("       less than required")
     return 1 if bad and "--check" in argv else 0

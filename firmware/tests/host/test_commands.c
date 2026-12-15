@@ -17,6 +17,13 @@ static int turn_calls, end_calls, cal_calls;
 static int16_t last_turn;
 static int16_t balance_roll = 350, balance_pitch = 80;
 static bool refuse_turn;
+
+static uint32_t built_in(uint8_t slot)
+{
+    uint32_t lo, hi, def;
+    settings_bounds(slot, &lo, &hi, &def);
+    return def;
+}
 bool control_turn_by(int16_t t) { turn_calls++; last_turn = t; if (refuse_turn) { return false; } turning = true; return true; }
 bool control_turn_end(void) { end_calls++; turning = false; return true; }
 bool control_calibrate(void) { cal_calls++; calibrating = true; return true; }
@@ -246,12 +253,12 @@ static void test_settings_commands(void)
     running(); ticks(100); key(2); tick(); command(0x24, 0); expect(0x24, 0, false); /* a short run */
 
     /* 32: built-in gains and factory zeros, motors off; argument 0x4446 */
-    ready(); settings_set_gain(0, 1); settings_set_zeros(350, 50);
+    ready(); settings_set_gain(0, 333); settings_set_zeros(350, 50);
     command(0x32, 0x4446);
-    CHECK(settings_get()->zero_roll_cd == 300 && settings_get()->gain[0] == 600);
+    CHECK(settings_get()->zero_roll_cd == 300 && settings_get()->gain[0] == built_in(0));
     CHECK(last_event(EVENT_SETTINGS) && last_event(EVENT_SETTINGS)->a == SETTINGS_EVENT_DEFAULTS);
     expect(0x32, 0x4446, true);
-    ready(); settings_set_gain(0, 1); command(0x32, 0x4445); CHECK_EQ(settings_get()->gain[0], 1); expect(0x32, 0x4445, false);
+    ready(); settings_set_gain(0, 333); command(0x32, 0x4445); CHECK_EQ(settings_get()->gain[0], 333); expect(0x32, 0x4445, false);
     running(); command(0x32, 0x4446); expect(0x32, 0x4446, false);
 
     /* 40: features, motors off */
@@ -301,11 +308,11 @@ static void test_page_5_and_flag_128(void)
 
 static void test_settings_frame(void)
 {
-    static const uint8_t ALL[5] = {4, 2, 1, 2, 1}, FIRST[5] = {3, 0, 0, 0, 0}, NONE[5] = {0, 0, 0, 0, 0};
-    const uint32_t v[5] = {1234, 56, 7, 89, 9};
+    static const uint8_t ALL[5] = {3, 3, 3, 2, 1}, FIRST[5] = {3, 0, 0, 0, 0}, NONE[5] = {0, 0, 0, 0, 0};
+    const uint32_t v[5] = {432, 456, 321, 89, 9};
     ready();
     settings_frame(v, ALL);                                   /* page 1 */
-    CHECK_EQ(settings_get()->gain[0], 1234); CHECK_EQ(settings_get()->gain[1], 56); CHECK_EQ(settings_get()->gain[4], 9);
+    CHECK_EQ(settings_get()->gain[0], 432); CHECK_EQ(settings_get()->gain[1], 456); CHECK_EQ(settings_get()->gain[4], 9);
     CHECK(!refused() && last_event(EVENT_SETTINGS)->a == SETTINGS_EVENT_TAKEN);
     commands_clear_events();
 
@@ -317,15 +324,15 @@ static void test_settings_frame(void)
 
     /* one value out of bounds: the whole frame is refused, nothing changes */
     ready();
-    const uint32_t bad[5] = {700, 2000, 0, 0, 0};              /* slot 2: at most 1000 */
+    const uint32_t bad[5] = {450, 2000, 0, 0, 0};              /* slot 2: at most 750 */
     static const uint8_t LENB[5] = {3, 4, 0, 0, 0};
     settings_frame(bad, LENB);
-    CHECK(refused()); CHECK_EQ(settings_get()->gain[0], 600);
+    CHECK(refused()); CHECK_EQ(settings_get()->gain[0], built_in(0));
     CHECK(last_event(EVENT_SETTINGS)->a == SETTINGS_EVENT_REFUSED);
 
     /* a zero length leaves the slot alone */
-    ready(); settings_frame(v, FIRST); CHECK_EQ(settings_get()->gain[0], 234); CHECK_EQ(settings_get()->gain[1], 40);
-    ready(); settings_frame(v, NONE); CHECK(!refused()); CHECK_EQ(settings_get()->gain[0], 600);
+    ready(); settings_frame(v, FIRST); CHECK_EQ(settings_get()->gain[0], 432); CHECK_EQ(settings_get()->gain[1], built_in(1));
+    ready(); settings_frame(v, NONE); CHECK(!refused()); CHECK_EQ(settings_get()->gain[0], built_in(0));
 
     /* only pages 1 to 3, only with the motors off */
     for (int page = 4; page <= 5; page++) {
@@ -333,9 +340,9 @@ static void test_settings_frame(void)
         if (page == 5) { command(0x60, 0); } else { key(8); key(8); key(8); }
         CHECK_EQ(commands_state()->page, page);
         settings_frame(v, ALL);
-        CHECK(refused()); CHECK_EQ(settings_get()->gain[0], 600);
+        CHECK(refused()); CHECK_EQ(settings_get()->gain[0], built_in(0));
     }
-    running(); settings_frame(v, ALL); CHECK(refused()); CHECK_EQ(settings_get()->gain[0], 600);
+    running(); settings_frame(v, ALL); CHECK(refused()); CHECK_EQ(settings_get()->gain[0], built_in(0));
 
     /* a taken frame clears flag 128, a damaged one sets it */
     ready(); command(0x99, 0); settings_frame(v, ALL); CHECK(!refused());
