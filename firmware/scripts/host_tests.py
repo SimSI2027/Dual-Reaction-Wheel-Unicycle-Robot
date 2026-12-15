@@ -80,7 +80,7 @@ STATUS_PATTERN = re.compile(
     r" *A:(-?\d+\.\d)B:(-?\d+\.\d)C:(-?\d+\.\d{1,2})VD:(-?\d{1,5})E:(-?\d{1,5})F:(-?\d{1,5})"
     r"G(-?\d{1,6})H(-?\d{1,6})I(-?\d{1,6})J(-?\d{1,6})K(-?\d{1,6});\r?\n?")
 # The two programs as they are on the robot today, with open board values: type-checked only. build_target.py links them.
-PROGRAMS = ["app/main.c", "boot/boot_main.c", "bench/main.c"]
+PROGRAMS = ["app/main.c", "boot/boot_main.c"]  # bench/main.c is run with open values by test_bench_look
 
 # R1, 08-acceptance: run -> (reason, seconds); every other run must not trip. Tolerance 0.02 s.
 R1_EXPECTED = {
