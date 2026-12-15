@@ -12,7 +12,7 @@
  * loops ask for accelerations, not for PWM.
  *
  * Signs: the data pack's. Roll grows leaning left, pitch leaning forward. The
- * drive command is positive backward, as in the recordings (QUESTIONS Q21).
+ * drive command is positive backward, as in the recordings (HW-5).
  */
 #include "control_parts.h"
 
@@ -44,7 +44,7 @@ static const float PITCH_PAST[5] = {0.0783f, 0.0811f, 0.0840f, 0.0871f, 0.0808f}
 #define SOFT_OPPOSED      40.0f       /* |A - B| in the soft start: 20 each; CT-13 allows 25, and from 15 the body counts as held */
 #define SOFT_LEARN        20.0f       /* 1/s2: how fast the soft start finds out what these motors need */
 #define PROBE_DEG         0.5f        /* soft start: lean asked for, to see whether the body answers */
-#define SPEED_RAMP        0.05f       /* counts per tick per tick: 10 units a second (CT-9: at most 24) */
+#define SPEED_RAMP        0.05f       /* counts per tick per tick: 10 units a second (CT-9) */
 #define PITCH_TRIM_RATE   0.3f        /* 1/s, later; at the start 1 / (time + 0.2 s), as a mean would learn */
 #define PITCH_FALL        49.4f       /* 1/s2, data pack: w2 */
 #define PITCH_ROLLING     -22.3f      /* deg/s2 per count per tick, data pack: cv */
@@ -294,7 +294,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     u = past_friction(u + steady, v->drive, (float)v->gain[9]);
     c.drive = clampf(towards(c.drive, u, DRIVE_STEP), limit);
     c.torque_now += DRIVE_LAG * (c.drive - c.torque_now);
-    out->drive = -fw_round(c.drive); /* Q21: positive = backward */
+    out->drive = -fw_round(c.drive); /* HW-5: positive = backward */
 }
 
 /* ---- one tick ---- */

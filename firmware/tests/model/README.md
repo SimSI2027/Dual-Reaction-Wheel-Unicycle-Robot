@@ -19,9 +19,6 @@ python firmware/tests/target/test_target.py        # the same plant around the p
 | `scenarios/*.json` | one file per test, and `example-every-action.json` |
 | `acceptance.py` | the pass criteria of `docs/firmware-spec/08-acceptance.md` |
 
-A criterion that cannot be met as it is written is reported **NOT MET**, with the reason and the numbers; today that is M6
-([QUESTIONS.md](../../QUESTIONS.md) Q22). It stays visible in every run and does not turn the exit status red.
-
 ## What the simulation assumes
 
 - The plant's limits are those of its MODEL.md: sideways sway and the drive wheel's dead zone cannot be judged from it.

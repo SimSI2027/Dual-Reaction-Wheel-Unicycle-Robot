@@ -1,6 +1,6 @@
 {
   "title": "Forward for 3 s, then released",
-  "duration_s": 22,
+  "duration_s": 30,
   "robot": {"variant": 0},
   "actions": [
     {"at": 6.0, "do": "start"},

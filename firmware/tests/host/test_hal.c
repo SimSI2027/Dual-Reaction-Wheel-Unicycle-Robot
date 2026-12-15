@@ -225,7 +225,7 @@ static void motors(void)
     CHECK(pin_driven(BOARD_FLY_ENABLE_PIN) == 0 && pin_driven(BOARD_DRIVE_ENABLE_PIN) == 1);
     CHECK(now_in(TIM_CCR(TIM1_BASE, 1)) == 1000 && now_in(TIM_CCR(TIM1_BASE, 4)) == 2000);
     CHECK(pin_latch(BOARD_FLY_A_DIR_PIN) == 1 && pin_latch(BOARD_FLY_B_DIR_PIN) == 0);
-    CHECK(now_in(TIM_CCR(TIM8_BASE, 1)) == 0 && now_in(TIM_CCR(TIM8_BASE, 2)) == 3000); /* positive = backward (Q21) */
+    CHECK(now_in(TIM_CCR(TIM8_BASE, 1)) == 0 && now_in(TIM_CCR(TIM8_BASE, 2)) == 3000); /* positive = backward (HW-5) */
     m = (sup_motor_out_t){-1000, -2000, -3000, true};
     drive(&m);
     CHECK(pin_latch(BOARD_FLY_A_DIR_PIN) == 0 && pin_latch(BOARD_FLY_B_DIR_PIN) == 1);

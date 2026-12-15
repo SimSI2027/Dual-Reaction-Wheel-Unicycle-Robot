@@ -72,7 +72,8 @@ s4-01 and s4-07 of the data pack, flywheel A lost about 45 units a second and B 
 
 A brushed gear motor with a 13-line Hall encoder, driven by a BTS7960-type half-bridge pair.
 
-- **HW-5** The drive command is a signed number, −6000 to +6000 (of 7199). Positive must make the drive encoder count up (forward).
+- **HW-5** The drive command is a signed number, −6000 to +6000 (of 7199). Positive must make the drive encoder count **down** (backward),
+  as `pwm_c` against `drive` in the recordings *(corrected on the owner's decision Q21, 2026-12-15: this said up)*.
   For a positive command one PWM input carries the duty and the other is held at 0, the reverse for a negative one; both at 0 is
   coast. Both inputs must never carry a duty at the same time.
 

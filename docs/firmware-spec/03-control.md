@@ -57,9 +57,11 @@ From the data pack and its model; each point shapes a requirement below.
 
 ## Drive
 
-- **CT-9** Forward and back are wheel-speed targets (12, or 10 in the diagonals), reached along a ramp of at most 24 drive units per
-  second *(default)*. While driving at 12 the pitch stays within 5° of its balance point (stock: up to 4.4°, findings U7). After
-  release the wheel is at rest (|speed| ≤ 1) within 3 s with at most two swings of the pitch above 2°.
+- **CT-9** Forward and back are wheel-speed targets (12, or 10 in the diagonals), reached along a ramp of at most 10 drive units per
+  second *(default; owner's decision, 2026-12-15: was 24)*. While driving at 12 the pitch stays within 5° of its balance point (stock: up to 4.4°, findings U7). After
+  release the wheel is at rest within 3 s with at most two swings of the pitch above 2°. At rest means: the average drive speed
+  over any 1 s stays within ±1.5 *(owner's decision Q22, 2026-12-15: was |speed| ≤ 1, which the wheel that also balances the body
+  cannot keep in every tick)*.
 - **CT-10** Standing, the wheel's position is held: over a 30 s run without keys the wheel ends within 2000 encoder counts of where it
   started *(default; the distance in metres is open point O5)*. A run-off, the wheel turning one way for more than 3 s without a
   command, is impossible by design: the position hold has a limited authority and the drive speed rule [SF-5](04-safety.md) backs it.
@@ -70,8 +72,9 @@ From the data pack and its model; each point shapes a requirement below.
   the end of each turn or burst, taken from where the body really is at that moment. Standing 28 s without keys, the heading changes by
   at most 3° (1.0.0: 0 to 7.7°). While holding, the common flywheel speed is brought towards 0 at no more than 10 units a second
   *(default)*, slower if the body starts to slip back (turn rate above 1 °/s against the hold).
-- **CT-12 Turns are bursts.** A burst advances the target heading at up to 40 °/s *(default)* and ends when the body has turned 15°
-  *(default)* or when the common flywheel speed has changed by 35 *(default)* since the burst began, whichever comes first. The limit
+- **CT-12 Turns are bursts.** A burst advances the target heading at up to 45 °/s *(default; was 40)* and ends when the body has turned 15°
+  *(default)* or when the common flywheel speed has changed by 37.5 *(default; was 35; both: owner's
+  decision, 2026-12-15)* since the burst began, whichever comes first. The limit
   is relative to the burst's own start, never an absolute speed. Then the firmware holds the reached heading and bleeds the common speed
   until it is within ±5, or for 3 s at most, before the next burst.
   - Spin keys and the turning part of the diagonals: bursts in that direction while the key is held (and the drive target meanwhile).

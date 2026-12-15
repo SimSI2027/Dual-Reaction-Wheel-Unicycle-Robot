@@ -347,7 +347,7 @@ void hal_write_motors(const sup_motor_out_t *m)
         wr32(TIM_CCR(TIM8_BASE, 2), 0);
         return;
     }
-    /* The command's sign is the data pack's: positive = the encoder counts down (QUESTIONS Q21). One input at a time (HW-5). */
+    /* The command's sign is the data pack's: positive = the encoder counts down; one input at a time (HW-5). */
     const uint32_t drive = duty(m->drive, BOARD_DRIVE_CMD_MAX, drive_period, BOARD_DRIVE_PWM_PERIOD);
     const uint32_t forward = m->drive < 0 ? drive : 0u, backward = m->drive > 0 ? drive : 0u;
     const uint32_t fwd_ch = BOARD_DRIVE_FWD_IS_CH1 ? 1u : 2u, rev_ch = 3u - fwd_ch;

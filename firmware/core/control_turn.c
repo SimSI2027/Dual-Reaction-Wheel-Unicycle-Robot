@@ -20,7 +20,7 @@
 
 #define FLOOR_AHEAD     1.6f    /* floors differ: a little more than the model's, the feedback sees to the rest */
 
-#define BURST_COMMON    75.0f   /* change of A + B in a burst: 37.5 each (CT-12's starting value was 35; CONTROL.md) */
+#define BURST_COMMON    75.0f   /* change of A + B in a burst: 37.5 each (CT-12) */
 #define BURST_TICKS     200     /* 1 s: longer than any burst that works */
 #define STOPPED_RATE    1.0f    /* deg/s */
 #define COAST_TICKS     100     /* it has stopped by then, or something else is wrong */
