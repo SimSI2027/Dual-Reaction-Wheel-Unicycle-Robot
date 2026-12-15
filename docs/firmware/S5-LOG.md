@@ -61,3 +61,11 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing, no signi
 - **Tuning, first two rounds, thrown away.** Round 1 looked best in simulation (984 of 1000) but was unstable in the linear model with
   5 ms more delay, hit the body as hard as S4, and stood in only 705 of 1000 on the older drive model. Round 2 weighed
   the hit and the margins, but 3 of 30 plants still missed the margins CI asks for. Round 3 holds every variant to those margins.
+- **Why robots still failed, from single runs, not from tuning.** (1) The law pushes harder the faster the wheel already turns; it must, to
+  catch a lean. With the command at its limit that fed on itself, and after a hard push the wheel ran away (reason 5). Now a speed beyond
+  10 counts a tick counts for less (`eased`): 998 of 1000 stand on the slack belt, the other two never start. Before, the gains
+  stood at the edge of a cliff (wheel speed gain +10 %: 839); now every one of the four may be 20 % off and at least 992 stand.
+  (2) Tried and thrown away, because both made it worse: braking a motor that turns the wrong way before the gentle push, and learning the lean that
+  goes with a speed.
+- A candidate that looked better on the older drive model did so only by driving more slowly (test M6: the wheel did not reach 10). The speed
+  reached and the time for a turn are part of the tuning's yardstick since then.
