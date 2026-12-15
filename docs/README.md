@@ -34,6 +34,7 @@
 
 - [Methodology](research/methodology.md): how the robots were reverse-engineered
 - [Findings](research/findings.md): dated observations of the bike
+- [Unicycle test-data pack](research/data-pack/README.md): 30 recorded runs, the plant model, scripts for every table and figure
 - [Ghidra scripts](research/ghidra) for raw STM32F103 images
 
 ## Project structure

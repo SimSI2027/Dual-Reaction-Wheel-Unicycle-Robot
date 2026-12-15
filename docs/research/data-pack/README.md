@@ -1,0 +1,117 @@
+# Unicycle test-data pack
+
+Recordings of a flywheel unicycle robot balancing, driving and turning, a plant model fitted to them, and scripts that make every
+table and figure here from the data alone. It is the shared evidence for the [open firmware specification](../../firmware-spec/README.md):
+its acceptance tests compare a new firmware with these runs.
+
+Everything here is this project's own work: our recordings, our model, our scripts. It contains no vendor code, no firmware bytes and no
+text from the robot's program. Licence: the repository's (MIT).
+
+## The robot, briefly
+
+One drive wheel underneath, balanced front to back by its brushed motor. Two flywheels, mounted about 30 degrees from vertical: the
+difference of their accelerations pushes the body sideways, their sum turns it. An angle sensor gives roll, pitch, heading and three gyro
+rates 200 times a second, and every 5 ms the firmware reads it and the three wheel encoders, computes three motor commands and sends one
+telemetry frame over USB. These recordings are those frames, captured with a listen-only recorder. Hardware details:
+[`docs/devices/unicycle/hardware.md`](../../devices/unicycle/hardware.md).
+
+Two programs ran on it:
+
+- **stock**: the program the robot came with, with gains changed in RAM between runs (column `settings`);
+- **rework 1.0.0**: a reworked firmware written in this project (private). Same control law for balance, plus stop rules, a start check, a
+  slow trim of the sideways zero and changes to the heading hold ("extras", column `features`: 7 = on, 0 = off).
+
+## Contents
+
+| Path | What |
+|---|---|
+| `runs/index.csv` | one line per run (30 runs, 2026-12-13 and 2026-12-14) |
+| `runs/<run>.csv.gz` | 200 Hz telemetry of one run, from 2 s before the motors came on to 2 s after they went off |
+| `states/<session>.csv` | the reworked firmware's state frame, once a second while its motors are off (sessions s3, s4, s5) |
+| `model/` | the plant model: equations, parameters, a steppable plant, [MODEL.md](model/MODEL.md) |
+| `scripts/pack.py` | loader used by every other script |
+| `scripts/tables.py` | all tables -> `results/*.md` |
+| `scripts/model_check.py` | the model against the recordings -> `results/model_check.md` |
+| `scripts/figures.py` | all figures -> `figures/*.png` |
+| `prep/extract.py`, `prep/sources.json` | how the CSV files were made from the raw recordings, and what was known about each run |
+| `results/`, `figures/` | the outputs, as committed |
+
+## Reproduce
+
+Python 3.10 or newer, numpy, matplotlib.
+
+```
+cd docs/research/data-pack/scripts
+python tables.py         # results/standing.md, starts.md, limits.md, turns.md, timing.md
+python model_check.py    # results/model_check.md and .json
+python figures.py        # figures/fig1 ... fig6 (after model_check.py)
+```
+
+The raw recordings are not published; they hold nothing more than the CSV files. `prep/extract.py <raw folder>` makes the CSV files
+again from them, byte for byte.
+
+## Format
+
+### `runs/<run>.csv.gz`
+
+| Column | Unit | Meaning |
+|---|---|---|
+| `t` | s | time since the first motor command of the run (negative before), one row per 5 ms tick |
+| `roll`, `pitch` | deg | sideways and front-to-back lean as the angle sensor reports it. Not zero when upright: the robot balances near roll 3, pitch 1. Positive pitch leans forward. Lying on its side reads about ±90 |
+| `yaw` | deg | heading, integrated by the sensor (no magnetometer: it drifts). Positive = turned left |
+| `gyro_roll`, `gyro_pitch`, `gyro_yaw` | counts | rates, 16.4 counts per deg/s |
+| `fly_a`, `fly_b` | units | flywheel speeds: encoder counts per 5 ms divided by 20, cut towards 0 (about 1 revolution per second per unit). A left turn drives both negative |
+| `drive` | counts | drive wheel encoder counts per 5 ms; positive = rolling forward (seen when it caught a forward lean) |
+| `pwm_a`, `pwm_b` | PWM | flywheel motor commands, limit ±3500 (of 3599) |
+| `pwm_c` | PWM | drive motor command, limit ±6000 (of 7199). All three are 0 while the motors are off |
+
+### `runs/index.csv`
+
+`run` (session and stretch number), `session`, `firmware`, `settings` (the three pages of gains: roll P I D, turn-rate P I | turn-rate D,
+flywheel speed P I, pitch P I | pitch D, drive speed P I, heading P I), `features` (1.0.0 only), `start_rec_s` (seconds since the
+recording began), `seconds_on`, `roll_at_start`, `pitch_at_start`, `peak_fly`, `peak_drive`, `firmware_reason_after` (1.0.0: the reason
+code its next state frame showed; 0 = none, 3 = flywheel too fast, 7 = no command for 3 s), `started_by`, `ended_by`, `keys`, `note`.
+
+The stock program changes one gain by itself: the turn-rate I in use climbs to 90 during a spin and settles at 20, whatever the settings say.
+The zeros stored in the robot were roll 3.0 and pitch 1.0 in every run.
+
+### `states/<session>.csv`
+
+`rec_s`, `frame` (index of the next telemetry frame), `version` (100 = 1.0.0), `mode` (0 off, 1 running, 2 fault hold), `reason`, `flags`
+(1 saved settings in use, 2 none saved, 4 zeros changed in RAM, 8 watchdog reset, 16 last calibration refused), `zero_roll`, `zero_pitch`,
+`features`, `deadzone`, `tick_us_max` (longest control step since power-on, as measured by the firmware; see below), `battery_v`, `ticks`
+(control steps since power-on), `imu_missing`. Reasons are listed in [the protocol notes](../../devices/unicycle/protocol.md#reworked-firmware-private).
+
+### Sessions
+
+| Session | What |
+|---|---|
+| `2026-12-13-u8`, `u9a`, `u9b` | stock program, factory gains, then pitch D 40; the 14 Hz shake and a bad start |
+| `2026-12-13-u10-*` | stock program, one gain changed per run towards the calm settings; spins, a runaway during a held spin |
+| `2026-12-14-s3` | 1.0.0 lying down: refused starts, damaged frames (state frames only, no motor ran) |
+| `2026-12-14-s4` | 1.0.0 standing: 13 runs. Extras off (runs 00 to 03), then on after a power cycle; stop key, damaged stop, held turns, link cut |
+| `2026-12-14-s5` | 1.0.0 standing: two 30 s runs; a zero calibration refused, six short turn bursts |
+
+All runs on a hard floor (s4 and s5 on a mat), robot started upright by hand, 30 s limit set by the controlling app.
+
+## What the data show
+
+| Result | Where |
+|---|---|
+| The balance point moves by about 0.5 deg between runs and sessions (2.5 to 3.6 against a stored 3.0) | `starts.md`, figure 1 |
+| 1.0.0 with extras on sways sideways no more than the stock program (sd median 0.09 against 0.12 deg); over a whole run its flywheels held about 6 against each other, with extras off 30 | `standing.md`, figure 2 |
+| Front-to-back shake (7-25 Hz) was higher in the 1.0.0 runs after a power cycle, all with extras on: median 4.6 deg/s (3.4 to 6.6) against 3.3 (2.3 to 4.2) for stock and 2.8 with extras off before it; the cause is not separated | `standing.md`, figure 2 |
+| A short turn of 1.0.0 is cut after 0.1 to 0.5 s and the body turns back at 22 to 28 deg/s; stock spins keep most of their turn | `turns.md`, figure 3 |
+| A start while the robot is still held runs the flywheels to about 95 within 0.3 to 0.6 s; 1.0.0's speed stop ended all three | `starts.md`, `limits.md`, figure 4 |
+| No good run came near 1.0.0's stop limits (fastest flywheel 49 in its full runs, 69 in the stock runs) | `limits.md` |
+| The loop time 1.0.0 reports jumps by about 1 ms (983 to 990 µs): a timer read race; the real longest step is about 2.45 ms of 5 | `timing.md`, figure 5 |
+| The plant model predicts flywheel speeds 0.5 s ahead with r² 0.96 to 1.00, held-out runs included | `model_check.md`, figure 6 |
+
+Not in the pack, because the events were logged by the controlling app, not by the robot: the stop key took the motors off 0.03 s after its
+frame, and a cut link stopped 1.0.0 3.03 s after the last frame. Both are reported in the
+[unicycle findings](../../devices/unicycle/findings.md).
+
+## Sanitised
+
+No Bluetooth or MAC addresses, device names, serial ports, user or machine names, or file paths. No wall-clock times: only seconds since a
+recording began, and dates. Gzip headers carry no file name or time.

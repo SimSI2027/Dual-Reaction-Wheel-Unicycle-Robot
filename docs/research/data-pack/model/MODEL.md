@@ -1,0 +1,74 @@
+# Plant model of the flywheel unicycle
+
+Our own model, written and fitted in this project to our own recordings (the runs of 2026-12-13 in this pack). It contains no code,
+constants or text of the robot's vendor. Equations: [`dyn.py`](dyn.py). Parameters: [`params.json`](params.json). A plant you can
+step: [`plant.py`](plant.py). Python 3.10 or newer with numpy.
+
+## What it models
+
+The robot stands on one drive wheel. Two flywheels, mounted about 30 degrees from vertical, push it sideways (the difference of their
+accelerations) and turn it (their sum); the drive wheel balances it front to back.
+
+| Part | Model | Numbers (`params.json`, nominal) |
+|---|---|---|
+| Each flywheel | a motor that pushes but does not hold back: forward push once the command exceeds what the present speed needs (`b·|s| + c`), braking when the command is reversed, friction with the driver on and off, a delay of about 2.5 ticks | `side.fa`, `side.fb` = (push gain, speed term, dead band, brake gain, brake dead band, friction on, friction off); `side.lagf` |
+| Sideways (roll) | inverted pendulum, `w2r` = 68 1/s², pushed by `kr` × the difference of the flywheel accelerations | `side.w2r`, `side.kr`, `side.dr` |
+| Heading (yaw) | reaction of both flywheels together (`kz`), floor friction: Coulomb (`cz`, less while the drive wheel rolls: `czv`) plus viscous (`dz`) | `side.kz`, `side.cz`, `side.czv`, `side.dz`, `side.kyv` |
+| Front to back (pitch) and the drive wheel | inverted pendulum, motor lag and delay, Stribeck friction (the dead zone of the drive motor), play between motor and wheel | `pitch.*` (13 numbers) |
+| Balance point | moves with the place on the floor (a slow pattern of 0.7 deg) and a little with the driving speed | `place.*` |
+| Sensors | rounding, noise, the cut of the flywheel reading towards 0, small random jolts | `sense.*` |
+
+`params.json` holds the nominal plant and 14 variants (`spread`) that together span what the recordings allow. Variants 9 to 14 carry
+pitch fits that fell over in at least one training condition (entries 9 to 14 of `plant.load("spread")`, where 0 is the nominal plant): they are the hard end of the spread, not typical robots.
+
+## How it was fitted
+
+- Flywheels: on 0.5 s windows of recorded motor command and speed.
+- Sideways: from the free fall after each stop (gravity term and reaction).
+- Heading: from recorded spins and the turn rate.
+- Front to back: on the closed-loop behaviour of ten training runs. This step used a mirror of the robot's control law to recover the
+  motor commands' effect; that mirror is not part of this pack (it is derived from the robot's own program).
+- Four runs were held out of every fit: `2026-12-13-u10-2-00`, `u10-4-00` (a runaway during a held spin), `u10-5-01` and `u10-11-00`.
+
+## How well it fits
+
+Reproducible from this pack: `scripts/model_check.py` (open loop, 0.5 s ahead, recorded commands in). Flywheel speeds: r² 0.96 to 1.00
+on every run, held-out runs included, against 0.45 to 0.95 for the baseline "the speed stays as it was". Heading change: r² 0.73 to
+0.89 on runs with turns. See [`results/model_check.md`](../results/model_check.md) and [figure 6](../figures/fig6_model.png).
+
+Measured earlier in this project, with the control-law mirror in a closed loop (not reproducible from this pack alone), model divided by
+recorded, held-out runs:
+
+| Measure | Ratio, median (range) | Usable for |
+|---|---|---|
+| Fastest flywheel in a run | 0.99 (0.79 to 1.21) | yes |
+| Flywheels turning together, maximum | 0.94 (0.75 to 1.10) | yes |
+| Speed gained per second in a held spin | 0.80 (45 against 56 per second) | yes, as a lower bound |
+| Front-to-back sway while standing | 1.20 (1.13 to 1.21) | roughly |
+| Sideways sway while standing | 0.34 (0.15 to 0.67) | **no**: the model is 3 to 5 times too quiet |
+| Drive dead zone, rocking at rest | wheel breaks away at 710 to 780 PWM in the model, 450 to 520 on the robot | **no** |
+| The 14 Hz shake of the drive loop | about 10 Hz and a third as strong | only that it exists |
+
+So: runaway yes or no, flywheel speeds, wind-up and stop times may be claimed from the model within about 25 %. Sideways sway, the drive
+dead zone and the size of the shake may not.
+
+## Where it disagrees with the robot (found later)
+
+| Quantity | Model | Robot |
+|---|---|---|
+| Heading kept from a short turn of the reworked firmware 1.0.0 | about 8 deg | about 2 deg: the body turns back after the turn is cut ([figure 3](../figures/fig3_turn.png)) |
+| Balance point | fixed (2.9) plus a slow place pattern | 2.5 to 3.6 deg, changing between runs and sessions ([figure 1](../figures/fig1_balance_point.png)) |
+| Held start | flywheels at about 100, stopped in 0.33 s | 92 to 101, stopped in 0.30 to 0.61 s: agrees |
+
+## Using it
+
+```python
+import sys; sys.path.insert(0, "model")
+import plant
+p = plant.Plant(plant.load())          # nominal; plant.load("spread")[i] for a variant
+p.reset(roll=3.0, pitch=1.0)           # standing at these readings
+s = p.step(pwm_a, pwm_b, pwm_c)        # one 5 ms tick; s["roll"], s["gyro_yaw"], s["enc_a"], ...
+```
+
+Faults can be switched on at any time: `p.held = True` (hands hold it), `p.block_a = True` (a flywheel cannot turn), `p.floor = 2.0`
+(more floor friction against turning), `p.push(roll=..., seconds=...)`. Units and signs are those of the data pack's CSV columns.

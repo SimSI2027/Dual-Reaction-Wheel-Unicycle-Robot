@@ -72,6 +72,12 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - An emergency stop by the Space key was logged once (20:05:41) with nobody at the keyboard knowingly; harmless (lying, disarmed), cause unknown.
 - Never tried on the unicycle: the four diagonal directions. The bike's battery reading collapses while its wheel runs fast. One charger did not charge.
 
+## 4a. In progress: S1 of the open-firmware series (2026-12-14, night, no robot)
+
+Independent review of firmware 1.0.0 (private, done), a public test-data pack (`docs/research/data-pack/`, done), a clean-room
+specification for an open firmware (`docs/firmware-spec/`, to come). If this session was cut off, the next one continues from the private
+session log named in the private ledger.
+
 ## 5. Next, in this order
 
 1. **App 0.6.2: the automatic calibration** (owner's decision first): take any calm result within 1° of the factory zero instead of a fixed target,
