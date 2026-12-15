@@ -90,7 +90,7 @@ def m2(fw, check):
     """The push is sized until the body leans as far as the test asks; then it must have been caught."""
     for axis, lean in (("roll", 1.5), ("pitch", 3.0)):
         reached = False
-        for strength in (20, 30, 45, 65, 90, 130, 180, 260):
+        for strength in (20, 30, 45, 65, 90, 130, 180, 260, 370, 520, 740, 1050):
             scn = scenario.load("m2-push")
             next(a for a in scn["actions"] if a["do"] == "push")[axis] = strength
             rec = scenario.play(fw, scn)

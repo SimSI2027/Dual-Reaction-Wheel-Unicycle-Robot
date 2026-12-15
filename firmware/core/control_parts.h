@@ -14,7 +14,9 @@
 #include "joystick.h"
 #include "modules.h"
 
-#define DT 0.005f /* s, one tick */
+#define DT       0.005f /* s, one tick */
+#define FALL     68.0f  /* 1/s2: how fast the body falls sideways, data pack: w2r */
+#define REACTION 0.75f  /* deg/s2 of roll per unit/s2 of A - B, data pack: kr */
 
 /* What one tick looks like to all three parts. Speeds are in reaction-wheel units (encoder counts / 20). */
 typedef struct {

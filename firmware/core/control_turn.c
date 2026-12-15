@@ -18,15 +18,17 @@
 #define FLOOR_STATIC    60.5f   /* deg/s2, data pack: cz */
 #define FLOOR_VISCOUS   4.45f   /* 1/s, data pack: dz */
 
+#define FLOOR_AHEAD     1.3f    /* floors differ: a little more than the model's, the feedback sees to the rest */
+
 #define BURST_COMMON    70.0f   /* change of A + B in a burst: 35 each (CT-12) */
 #define BURST_TICKS     200     /* 1 s: longer than any burst that works */
 #define STOPPED_RATE    1.0f    /* deg/s */
 #define COAST_TICKS     100     /* it has stopped by then, or something else is wrong */
 #define BLEED_TICKS     600     /* 3 s (CT-12) */
 #define BLEED_DONE      10.0f   /* |A + B|: 5 each */
-#define REACHED_DEG     1.5f    /* turn by angle, inside the 2 of CT-12 */
+#define REACHED_DEG     1.0f    /* turn by angle, inside the 2 of CT-12 */
 #define HOLD_DRIVING    2.5f    /* driving, the heading may be off by this much more: the wheel rolls along a slight arc */
-#define COMMON_READY    30.0f   /* |A + B| a burst may start from if it makes it larger: no wheel above 60 (CT-12) */
+#define COMMON_READY    40.0f   /* |A + B| a burst may start from if it makes it larger: no wheel above 60 (CT-12) */
 #define TRACK           6.0f    /* 1/s: the wheels' common speed follows its plan */
 
 enum { HOLDING, BURST, COASTING, BLEEDING };
@@ -105,7 +107,7 @@ static void begin_burst(const view_t *v, float dir, float angle, float rate)
 static float acc_for_rate(float rate, float now, float stiffness)
 {
     float floor = (rate > 0.0f ? FLOOR_STATIC : rate < 0.0f ? -FLOOR_STATIC : 0.0f) + FLOOR_VISCOUS * rate;
-    return -(floor + stiffness * (rate - now)) / YAW_PER_ACC;
+    return -(FLOOR_AHEAD * floor + stiffness * (rate - now)) / YAW_PER_ACC;
 }
 
 /* Slow the wheels down together, gently enough for the floor to hold the body. */

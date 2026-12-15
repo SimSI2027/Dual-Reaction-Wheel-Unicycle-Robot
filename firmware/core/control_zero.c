@@ -14,11 +14,8 @@
 
 #include <string.h>
 
-#define FALL      68.0f          /* 1/s2, data pack: w2r */
-#define REACTION  0.75f          /* deg/s2 per unit/s2, data pack: kr */
-
 #define ESTIMATE_FROM   400      /* calm ticks before it is believed: 2 s */
-#define ESTIMATE_MEMORY 2000.0f  /* ticks: 10 s */
+#define ESTIMATE_MEMORY 800.0f   /* ticks: 4 s */
 #define CALM_LEAN       1.5f     /* deg from the target */
 #define CALM_RATE       8.0f     /* deg/s */
 #define SETTLE_TICKS    100      /* after a disturbance */
@@ -31,7 +28,7 @@
 #define CAL_WHEEL    10.0f       /* units each wheel may change over the window */
 #define CAL_SWAY     0.5f        /* deg, standard deviation */
 
-typedef struct { float roll, roll_sq, pitch, wheel_a, wheel_b, rate; } block_t;
+typedef struct { float roll, roll_sq, pitch, wheel_a, wheel_b; } block_t;
 
 static struct {
     float roll, pitch;           /* the estimate, deg; kept between runs */
@@ -140,11 +137,10 @@ static void cal_block_done(const view_t *v)
     const block_t *first = &cal.ring[cal.at];
     const float n = (float)(BLOCKS * BLOCK_TICKS), zero_roll = 0.01f * (float)z.seen_roll_cd;
     const float a = 0.5f * (v->common + v->opposed), b = 0.5f * (v->common - v->opposed);
-    const float mean = s.roll / n, change = v->opposed - (first->wheel_a - first->wheel_b);
+    const float mean = s.roll / n;
     if (fabsf(a - first->wheel_a) > CAL_WHEEL || fabsf(b - first->wheel_b) > CAL_WHEEL) { return; }
     if (s.roll_sq / n - mean * mean > CAL_SWAY * CAL_SWAY) { return; }
-    const float roll = zero_roll + mean - (v->att->roll_rate - first->rate - REACTION * change) / (FALL * DT * n);
-    const float pitch = s.pitch / n;
+    const float roll = zero_roll + mean, pitch = s.pitch / n;
     if (!settings_set_zeros((int16_t)lroundf(100.0f * roll), (int16_t)lroundf(100.0f * pitch))) { /* over 2 deg off */
         cal_end(1, roll, pitch);
         return;
@@ -163,7 +159,6 @@ static void calibrate(const view_t *v, bool still)
         memset(&cal.sum, 0, sizeof cal.sum);
         cal.sum.wheel_a = 0.5f * (v->common + v->opposed);
         cal.sum.wheel_b = 0.5f * (v->common - v->opposed);
-        cal.sum.rate = v->att->roll_rate;
     }
     const float lean = v->att->roll_deg - 0.01f * (float)z.seen_roll_cd; /* small numbers: the squares stay exact */
     cal.sum.roll += lean;

@@ -16,11 +16,11 @@ typedef struct { uint32_t lo, hi, def; } gain_t;
 
 static const gain_t GAIN[SETTINGS_GAINS] = {
     /* page 1: sideways balance (reaction wheels, differential) */
-    {159, 477, 318}, {200, 602, 401}, {0, 706, 353}, {0, 358, 179}, {0, 30, 30},
+    {159, 477, 318}, {200, 602, 401}, {0, 1000, 353}, {0, 1000, 400}, {0, 30, 30},
     /* page 2: front-to-back balance and drive (drive wheel) */
-    {274, 822, 548}, {338, 1016, 677}, {208, 626, 417}, {0, 170, 85}, {0, 1500, 1200},
+    {290, 870, 580}, {295, 885, 590}, {195, 585, 390}, {100, 1500, 900}, {0, 800, 560},
     /* page 3: heading (reaction wheels, common) and turns */
-    {5, 40, 25}, {10, 100, 20}, {0, 10, 10}, {5, 40, 40}, {5, 15, 15},
+    {5, 60, 45}, {10, 100, 20}, {0, 10, 10}, {5, 40, 40}, {5, 15, 15},
 };
 
 #define ZERO_ROLL_CD    300
