@@ -9,7 +9,7 @@ Sideways (roll) and heading (yaw), two flywheels A and B:
               r = lean away from balance; the tyre is wide, so within +-tr the fall is slower by the share tk
     d2y/dt2 = -kz (dsA + dsB)/dt - floor(yawrate)    floor = Coulomb cz (less while the drive wheel rolls) + viscous dz
 Front to back (pitch), drive wheel: motor lag, Stribeck friction (the dead zone), play between motor and wheel:
-    see pitch_step.
+    see pitch_step. With a slack belt between the motor (and its encoder) and the wheel: see belt_step.
 """
 import numpy as np
 
@@ -18,6 +18,7 @@ DT = .005
 FLY = ('kw', 'b', 'c', 'kb', 'cb', 'f', 'f0')
 SIDE = ('lagf', 'w2r', 'tk', 'tr', 'kr', 'dr', 'kz', 'cz', 'dz', 'czv', 'kyr', 'kyv')
 PITCH = ('w2', 'c', 'cv', 'kv', 'tau', 'us', 'uc', 'vs', 'lag', 'ta', 'cu', 'ng', 'play')
+BELT = ('kv', 'tau', 'us', 'uc', 'vs', 'lag', 'ta', 'slack', 'coast', 'stretch', 'c', 'cv', 'free')
 
 def fly_step(p, s, u, en, h):
     """One flywheel, one substep. The motor only pushes: forward once the command is above what the present speed needs
@@ -68,3 +69,29 @@ def pitch_step(P, st, u, sub=4, hold=0., push=0., block=0.):
         om = (om + (P['w2'] * th + P['c'] * am + P['cv'] * vm + P['cu'] * ua / 1000 * over + push) * h) * (1 - hold)
         th = th + om * h
     return dict(th=th, om=om, v=v, ua=ua, gap=gap, vm=vm)
+
+def belt_step(P, st, u, sub=2, hold=0., push=0., block=0.):
+    """Pitch and a drive wheel behind a slack belt, one 5 ms tick. st = dict(th, om, v, ua, gap, vm, vb): v the motor's speed
+    (what the encoder counts), vm the wheel's, vb the wheel's after the belt's stretch (what the body feels and the floor sees).
+    The motor runs free (with its lag shortened by `free`) until the slack is used up; a wheel that nobody drives slows down
+    with the time constant `coast`. u, th, block as in pitch_step. Fitted by scripts/belt.py (belt.json)."""
+    h = DT / sub; th, om, v, ua, gap, vm, vb = (st[k] for k in ('th', 'om', 'v', 'ua', 'gap', 'vm', 'vb'))
+    share = lambda tc: 1 - np.exp(-h / np.maximum(tc, 1e-5))
+    half = P['slack'] / 2
+    for _ in range(sub):
+        ua = ua + (u - ua) * share(P['ta'])
+        F = P['uc'] + np.maximum(P['us'] - P['uc'], 0) * np.exp(-(v / P['vs']) ** 2)
+        slow = np.abs(v) < .06; weak = np.abs(ua) < P['us']
+        goal = P['kv'] * (ua - np.where(slow, np.sign(ua), np.sign(v)) * F)
+        tau = P['tau'] * np.where(np.abs(gap) < half - 1e-9, P['free'], 1.)
+        nv = goal + (v - goal) * np.exp(-h / tau)
+        v = np.where(weak & (slow | (nv * v < 0)), 0., nv) * (1 - block)
+        vm = vm * np.exp(-h / P['coast']) * (1 - block)
+        gap = gap + (v - vm) * h / DT
+        over = np.where(np.abs(gap) > half, gap - np.sign(gap) * half, 0.) * (1 - block)
+        vm = vm + over * DT / h; gap = np.clip(gap, -half, half)
+        nvb = vb + (vm - vb) * share(P['stretch'])
+        om = (om + (P['w2'] * th + P['cv'] * nvb + push) * h + P['c'] * (nvb - vb)) * (1 - hold)
+        vb = nvb
+        th = th + om * h
+    return dict(th=th, om=om, v=v, ua=ua, gap=gap, vm=vm, vb=vb)

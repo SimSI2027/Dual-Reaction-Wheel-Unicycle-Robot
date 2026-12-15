@@ -12,6 +12,28 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing, no signi
 
 | Decision | Built |
 |---|---|
-| Q22: at rest = the average drive speed over any 1 s stays within 1.5 | CT-9 and M6, marked. Test M6 now passes: at most 0.89. It also watches for 12 s after the rest begins (was 4 s). The "not met" status is gone from the test runner: nothing uses it any more |
+| Q22: at rest = the average drive speed over any 1 s stays within 1.5 | CT-9 and M6, marked. Test M6 now passes: at most 0.95. It also watches for 12 s after the rest begins (was 4 s). The "not met" status is gone from the test runner: nothing uses it any more |
 | Q21: the drive command's sign follows the recordings | HW-5 corrected, marked. The code was built that way; only its comments change |
 | 37.5 per burst, 45 °/s, drive ramp 10 are the defaults | CT-9 and CT-12, marked |
+
+## Step 1: the slack measured (done)
+
+[belt.md](../research/data-pack/results/belt.md), [figure 7](../research/data-pack/figures/fig7_belt.png), from 25 recorded runs (563 s), by
+`docs/research/data-pack/scripts/belt.py`.
+
+- The drive encoder sits on the motor, in front of the belt. So slack shows: the encoder counts, the body feels nothing, then it is hit.
+- **2,144 reversals**: the body is pushed 7 counts (middle half 5 to 9) and 25 ms after the motor has turned round, 105 ms after the
+  command changed sign. By then the command has grown to about 1100 PWM. That is the push that comes "too late and too hard".
+- **Slack: 8 to 10 counts over all runs, 6 to 14 for single runs.** Three methods agree. Confidence that there is slack: very high.
+- **Dead time: 10 ms, then a motor lag of 60 ms** (half of that while the belt is loose). Medium: the split between the two is soft, the sum is sure.
+- Big steps of the command cannot be timed directly: the old program's command changes because the body was just hit. The fitted drive
+  answers it: 20 ms from a step of 1000 PWM to the body with the belt tight, 35 ms on a reversal.
+
+## Step 2: the slack in the model
+
+- The data pack's plant has a second drive, with the belt: `plant.load(belt=True)`, `dyn.belt_step`, numbers in `model/belt.json`
+  (nominal and 14 variants, fitted to runs drawn again at random). The older drive stays as it was. Ported to C; test PORT compares both.
+- **The 8° rocking case (robot 1862), cause found**: of the 2000 made-up robots it is the only one whose loop is unstable even in the
+  linear model without extra delay (slowest mode grows 12 % a second at 0.5 Hz; seen in the run: from 0.7° to 8° in 10 s). On most robots a rolling wheel
+  pushes the body back (−12 °/s² per count per tick on the nominal one); on this one its numbers happen to cancel to −2. Then the position hold, 1700 and far
+  above the linear optimum, winds up a slow swing. With half the position hold it is stable.

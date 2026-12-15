@@ -337,8 +337,8 @@ def att(fw, check):
 def port(fw, check):
     """AT-2: the C plant against the data pack's Python plant, the same random numbers, commands and faults."""
     import random
-    for variant in (0, 4, 8, 13):
-        params = worlds.parameters(variant)
+    for variant, belt in ((0, False), (4, False), (8, False), (13, False), (0, True), (4, True), (8, True), (13, True)):
+        params = worlds.parameters(variant, belt=belt)
         pair = [kind(params, 3.4, 1.2, 1, 7, fw.lib) for kind in (worlds.Reference, worlds.World)]
         rng, worst = random.Random(variant), 0.0
         for k in range(3000):
@@ -366,7 +366,7 @@ def port(fw, check):
             check.ok(a[0] == b[0] and a[1] == b[1], f"plant {variant}, tick {k}: sensors {a} and {b}")
             worst = max(worst, *(abs(pair[0].sensed[x] - pair[1].sensed[x]) for x in ("roll", "pitch", "yaw")))
         check.ok(worst <= 1e-6, f"plant {variant}: angles differ by {worst:.2g}")
-        check.say(f"plant {variant}: 3000 ticks, largest difference {worst:.1g} deg, fallen {bool(pair[0].plant.fallen)}")
+        check.say(f"plant {variant}{' with a slack belt' if belt else ''}: 3000 ticks, largest difference {worst:.1g} deg, fallen {bool(pair[0].plant.fallen)}")
 
 
 def recorded(run_id: str) -> list[dict]:
@@ -466,7 +466,7 @@ def main(argv: list[str]) -> int:
                 detail = ["pending control law (stand-in linked)", *check.said[:2], *check.failed[:2]]
             else:
                 status = "FAIL" if check.failed else "PASS"
-                detail = check.failed[:6] or check.said[:4]
+                detail = check.failed[:6] or check.said[:8]
             results[name] = {"status": status, "title": title, "detail": detail}
         r = results[name]
         print(f"{r['status']:7} {name:4} {r['title']}")

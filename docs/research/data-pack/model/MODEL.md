@@ -52,6 +52,18 @@ recorded, held-out runs:
 So: runaway yes or no, flywheel speeds, wind-up and stop times may be claimed from the model within about 25 %. Sideways sway, the drive
 dead zone and the size of the shake may not.
 
+## The slack belt (added 2026-12-15)
+
+The drive part of `params.json` has the motor turn the wheel directly (play: 0.2 counts) and explains the late answer by a long delay
+(4.5 ticks). The recordings say otherwise: **8 to 10 counts of slack, 10 ms of dead time and a slower motor**
+([belt.md](../results/belt.md), [figure 7](../figures/fig7_belt.png)). So there is a second drive: `plant.load(belt=True)`, equations in
+`dyn.belt_step`, numbers in `belt.json`, made by `scripts/belt.py --fit` from the recorded commands alone, with the same four runs held out.
+
+- `load()` without `belt` is unchanged, so everything measured with it before can still be reproduced.
+- The fall (`w2`) and the gyro noise (`ng`) of each variant are kept; motor, belt and the wheel's push on the body are new.
+- The wheel breaks away near 370 PWM with a loose belt. In the table above the older drive needed 710 to 780, the robot 450 to 520.
+- Not fitted in a closed loop, unlike the older drive: only 0.15 s ahead.
+
 ## Where it disagrees with the robot (found later)
 
 | Quantity | Model | Robot |

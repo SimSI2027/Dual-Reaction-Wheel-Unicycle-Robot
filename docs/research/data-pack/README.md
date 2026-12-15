@@ -32,7 +32,8 @@ Two programs ran on it:
 | `scripts/pack.py` | loader used by every other script |
 | `scripts/tables.py` | all tables -> `results/*.md` |
 | `scripts/model_check.py` | the model against the recordings -> `results/model_check.md` |
-| `scripts/figures.py` | all figures -> `figures/*.png` |
+| `scripts/figures.py` | figures 1 to 6 -> `figures/*.png` |
+| `scripts/belt.py` | the slack of the drive belt and the drive's delays -> `results/belt.md`, figure 7; with `--fit` also `model/belt.json` (needs scipy) |
 | `prep/extract.py`, `prep/sources.json` | how the CSV files were made from the raw recordings, and what was known about each run |
 | `results/`, `figures/` | the outputs, as committed |
 
@@ -45,6 +46,7 @@ cd docs/research/data-pack/scripts
 python tables.py         # results/standing.md, starts.md, limits.md, turns.md, timing.md
 python model_check.py    # results/model_check.md and .json
 python figures.py        # figures/fig1 ... fig6 (after model_check.py)
+python belt.py           # results/belt.md, figures/fig7
 ```
 
 The raw recordings are not published; they hold nothing more than the CSV files. `prep/extract.py <raw folder>` makes the CSV files
@@ -105,6 +107,7 @@ All runs on a hard floor (s4 and s5 on a mat), robot started upright by hand, 30
 | A start while the robot is still held runs the flywheels to about 95 within 0.3 to 0.6 s; 1.0.0's speed stop ended all three | `starts.md`, `limits.md`, figure 4 |
 | No good run came near 1.0.0's stop limits (fastest flywheel 49 in its full runs, 69 in the stock runs) | `limits.md` |
 | The loop time 1.0.0 reports jumps by about 1 ms (983 to 990 µs): a timer read race; the real longest step is about 2.45 ms of 5 | `timing.md`, figure 5 |
+| The drive belt is slack: the motor turns 8 to 10 encoder counts before the wheel does, and the body is pushed about 25 ms after the motor has turned round | `belt.md`, figure 7 |
 | The plant model predicts flywheel speeds 0.5 s ahead with r² 0.96 to 1.00, held-out runs included | `model_check.md`, figure 6 |
 
 Not in the pack, because the events were logged by the controlling app, not by the robot: the stop key took the motors off 0.03 s after its

@@ -33,18 +33,24 @@ import world as worlds  # noqa: E402
 
 OUT = FW.parent / "docs" / "firmware" / "figures" / "monte-carlo.json"
 SPREAD = 0.20
+SLACK = (6.0, 14.0)  # counts: what the recordings allow (docs/research/data-pack/results/belt.md)
 SECONDS = 74.0
 FIRMWARE = []
 
 
-def robot(number: int) -> tuple[dict, dict]:
-    """(plant parameters, what else is different), always the same for the same number"""
-    rng = np.random.default_rng(90000 + number)
-    p = copy.deepcopy(worlds.parameters(int(rng.integers(15))))
+def robot(number: int, belt: tuple[float, float] | None = None) -> tuple[dict, dict]:
+    """(plant parameters, what else is different), always the same for the same number. belt: least and most slack, counts;
+    None: the older model without a belt. Everything else is the same robot either way."""
+    rng, own = np.random.default_rng(90000 + number), np.random.default_rng(190000 + number)
+    p = copy.deepcopy(worlds.parameters(int(rng.integers(15)), belt=belt is not None))
     for part, names in (("side", worlds.SIDE), ("pitch", worlds.PITCH)):
         for name in names:
             if name != "tr":
-                p[part][name] = p[part][name] * rng.uniform(1 - SPREAD, 1 + SPREAD)
+                p[part][name] = p[part].get(name, 0.0) * rng.uniform(1 - SPREAD, 1 + SPREAD)
+    if belt:
+        for name in ("coast", "stretch", "free"):
+            p["pitch"][name] *= own.uniform(1 - SPREAD, 1 + SPREAD)
+        p["pitch"]["slack"] = own.uniform(*belt)
     for wheel in ("fa", "fb"):
         p["side"][wheel] = [x * rng.uniform(1 - SPREAD, 1 + SPREAD) for x in p["side"][wheel]]
     noise = math.exp(rng.uniform(math.log(0.5), math.log(2.0)))

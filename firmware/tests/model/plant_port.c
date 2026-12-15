@@ -21,6 +21,7 @@ typedef struct {
     fly_t a, b;
     double lagf, w2r, tk, tr, kr, dr, kz, cz, dz, czv, kyr, kyv;                       /* side */
     double w2, c, cv, kv, tau, us, uc, vs, lag, ta, cu, ng, play;                       /* pitch */
+    double slack, coast, stretch, free;                                                /* a slack belt; slack < 0: none of this */
     double scale_roll, scale_pitch, scale_yaw, gyro_roll, gyro_yaw, angle, jolt_roll, jolt_pitch, jolt_yaw; /* sense */
     double roll_balance, pitch_balance, wob_roll, wob_counts, wob_phase, wob_speed, arc; /* place */
     double height, metres_per_count, accel_noise, bias[3];                             /* world.py */
@@ -33,7 +34,7 @@ typedef struct { double roll, pitch, yaw; int32_t ticks; } push_t;
 typedef struct {
     params_t p;
     double sa, sb, r, wr, wy, y;            /* side */
-    double th, om, v, ua, gap, vm;          /* pitch */
+    double th, om, v, ua, gap, vm, vb;      /* pitch */
     double x, arc_now;
     double line[LINE][3];
     double frac[3];
@@ -67,7 +68,7 @@ static double fly(const fly_t *p, double s, double u, bool en, double h, double 
 static void side_step(port_t *w, double ua, double ub, bool en, double hold, double push_r, double push_y)
 {
     const params_t *P = &w->p;
-    double h = DT / 2, v = w->v;
+    double h = DT / 2, v = w->p.slack >= 0 ? w->vb : w->v;
     for (int i = 0; i < 2; i++) {
         double aa, ab;
         w->sa = fly(&P->a, w->sa, ua, en, h, &aa);
@@ -113,11 +114,38 @@ static void pitch_step(port_t *w, double u, double hold, double push, double blo
     w->v = v;
 }
 
+static void belt_step(port_t *w, double u, double hold, double push, double block)
+{
+    const params_t *P = &w->p;
+    const double h = DT / 2, half = P->slack / 2;
+    for (int i = 0; i < 2; i++) {
+        w->ua += (u - w->ua) * (1 - exp(-h / max(P->ta, 1e-5)));
+        double v = w->v, F = P->uc + max(P->us - P->uc, 0) * exp(-(v / P->vs) * (v / P->vs));
+        bool slow = fabs(v) < .06, weak = fabs(w->ua) < P->us;
+        double goal = P->kv * (w->ua - (slow ? sign(w->ua) : sign(v)) * F);
+        double tau = P->tau * (fabs(w->gap) < half - 1e-9 ? P->free : 1.0);
+        double nv = goal + (v - goal) * exp(-h / tau);
+        w->v = (weak && (slow || nv * v < 0) ? 0.0 : nv) * (1 - block);
+        w->vm = w->vm * exp(-h / P->coast) * (1 - block);
+        w->gap += (w->v - w->vm) * h / DT;
+        double over = (fabs(w->gap) > half ? w->gap - sign(w->gap) * half : 0.0) * (1 - block);
+        w->vm += over * DT / h;
+        w->gap = clip(w->gap, -half, half);
+        double nvb = w->vb + (w->vm - w->vb) * (1 - exp(-h / max(P->stretch, 1e-5)));
+        w->om = (w->om + (P->w2 * w->th + P->cv * nvb + push) * h + P->c * (nvb - w->vb)) * (1 - hold);
+        w->vb = nvb;
+        w->th += w->om * h;
+    }
+}
+
+/* the wheel's own speed: the encoder's, unless a slack belt is between them */
+static double rolling(const port_t *w) { return w->p.slack >= 0 ? w->vb : w->v; }
+
 static double balance_roll(const port_t *w)
 {
     const params_t *q = &w->p;
     double k = 2 * PI / q->wob_counts;
-    return q->roll_balance + q->wob_roll * (sin(k * w->x + q->wob_phase) - sin(q->wob_phase)) + q->wob_speed * w->v;
+    return q->roll_balance + q->wob_roll * (sin(k * w->x + q->wob_phase) - sin(q->wob_phase)) + q->wob_speed * rolling(w);
 }
 
 static double delayed(const port_t *w, double lag, int k)
@@ -145,11 +173,11 @@ static void sense(port_t *w, const int32_t cnt[3], const double *n, double *out)
     out[4] = nearbyint(w->om / q->scale_pitch * 16.4 + (1.0 + on * q->ng) * n[4]);
     out[5] = nearbyint((w->wy + w->arc_now / DT) / q->scale_yaw * 16.4 + (1.0 + on * q->gyro_yaw) * n[5]);
     for (int i = 0; i < 3; i++) { out[6 + i] = cnt[i]; }
-    out[15] = w->v; out[16] = w->om; out[17] = w->wr; out[18] = w->th; out[19] = w->r;
+    out[15] = rolling(w); out[16] = w->om; out[17] = w->wr; out[18] = w->th; out[19] = w->r;
 
     /* world.py, World._imu() */
-    double dv = (w->v - w->last_v) / DT, dom = (w->om - w->last_om) / DT, dwr = (w->wr - w->last_wr) / DT;
-    w->last_v = w->v; w->last_om = w->om; w->last_wr = w->wr;
+    double dv = (rolling(w) - w->last_v) / DT, dom = (w->om - w->last_om) / DT, dwr = (w->wr - w->last_wr) / DT;
+    w->last_v = rolling(w); w->last_om = w->om; w->last_wr = w->wr;
     double forward = dv / DT * q->metres_per_count + q->height * (dom * PI / 180), sideways = q->height * (dwr * PI / 180);
     double r = out[0] * PI / 180, p = out[1] * PI / 180, sr = sin(r), cr = cos(r), sp = sin(p), cp = cos(p);
     double gr = out[3], gp = out[4], gy = out[5];
@@ -210,9 +238,9 @@ void port_step(port_t *w, double pwm_a, double pwm_b, double pwm_c, int32_t enab
     side_step(w, ua, ub, en, hold, pr, py);
     if (w->block_a) { w->sa = 0; }
     if (w->block_b) { w->sb = 0; }
-    pitch_step(w, uc, hold, pp, w->block_c || w->held == 1 ? 1.0 : 0.0);
-    w->x += w->v;
-    w->arc_now = w->p.arc * w->v;
+    (w->p.slack >= 0 ? belt_step : pitch_step)(w, uc, hold, pp, w->block_c || w->held == 1 ? 1.0 : 0.0);
+    w->x += rolling(w);
+    w->arc_now = w->p.arc * rolling(w);
     w->y += w->arc_now;
     w->r += b0 - balance_roll(w);
     if (!w->fallen && (fabs(w->r) > 22 || fabs(w->th) > 22)) {

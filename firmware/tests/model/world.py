@@ -38,15 +38,20 @@ ACCEL_NOISE_COUNTS = 30.0           # assumed
 GYRO_BIAS_COUNTS = (12, -8, 5)      # a fixed offset the filter has to find (CT-4)
 
 PITCH = ("w2", "c", "cv", "kv", "tau", "us", "uc", "vs", "lag", "ta", "cu", "ng", "play")
+BELT = ("slack", "coast", "stretch", "free")   # only in plants with a slack belt, which have no cu and no play
 SIDE = ("lagf", "w2r", "tk", "tr", "kr", "dr", "kz", "cz", "dz", "czv", "kyr", "kyv")
 SENSE = ("scale_roll", "scale_pitch", "scale_yaw", "gyro_roll", "gyro_yaw", "angle", "jolt_roll", "jolt_pitch", "jolt_yaw")
 PLACE = ("roll_balance", "pitch_balance", "wob_roll", "wob_counts", "wob_phase", "wob_speed", "arc")
 
 
 def parameters(variant: int = 0, ideal: bool = False, roll_balance: float | None = None, pitch_balance: float | None = None,
-               floor: float = 1.0) -> dict:
-    """One fitted plant of the data pack (0 nominal, 1 to 14 the spread). ideal: no jolts and no wandering balance point."""
-    p = copy.deepcopy(data_pack_plant.load("spread")[variant])
+               floor: float = 1.0, belt: bool = False, slack: float | None = None) -> dict:
+    """One fitted plant of the data pack (0 nominal, 1 to 14 the spread). ideal: no jolts and no wandering balance point.
+    belt: with the drive belt's slack, as measured, or `slack` counts of it; False: the older model, where the motor turns
+    the wheel directly but answers later."""
+    p = copy.deepcopy(data_pack_plant.load("spread", belt=belt)[variant])
+    if slack is not None:
+        p["pitch"]["slack"] = slack
     if ideal:
         p["sense"].update(jolt_roll=0.0, jolt_pitch=0.0, jolt_yaw=0.0)
         p["place"].update(wob_roll=0.0, wob_speed=0.0, arc=0.0)
@@ -84,7 +89,7 @@ class Reference:
         self.line = collections.deque([self._imu(self.sensed)] * (delay_ticks + 1), maxlen=delay_ticks + 1)
 
     def _imu(self, s: dict) -> list[int]:
-        now = (self.plant.p["v"], self.plant.p["om"], self.plant.s["wr"])
+        now = (self.plant.rolling(), self.plant.p["om"], self.plant.s["wr"])
         out = raw_sensor(s, *now, self.previous, self.rng.standard_normal(3))
         self.previous = now
         return out
@@ -166,7 +171,7 @@ class World:
 def flatten(params: dict) -> list[float]:
     """In the order of params_t in plant_port.c."""
     side, pitch, sense, place = params["side"], params["pitch"], params["sense"], params["place"]
-    return [*side["fa"], *side["fb"], *(side[k] for k in SIDE), *(pitch[k] for k in PITCH), *(sense[k] for k in SENSE),
+    return [*side["fa"], *side["fb"], *(side[k] for k in SIDE), *(pitch.get(k, 0.0) for k in PITCH), *(pitch.get(k, -1.0) for k in BELT), *(sense[k] for k in SENSE),
             *(place[k] for k in PLACE), SENSOR_HEIGHT_M, METRES_PER_DRIVE_COUNT, ACCEL_NOISE_COUNTS, *GYRO_BIAS_COUNTS]
 
 
