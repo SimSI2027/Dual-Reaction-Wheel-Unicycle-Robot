@@ -1,0 +1,3 @@
+# Needed by the firmware's host tests and tools (not by the firmware itself).
+cryptography==51.0.1
+numpy==2.5.5

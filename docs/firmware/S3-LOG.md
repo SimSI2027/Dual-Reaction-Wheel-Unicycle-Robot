@@ -70,3 +70,17 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing.
 - `fw_tick.h` gained `fw_apply_stored`, `fw_take_save_request`, `fw_save_begin`, `fw_save_step`; `app/main.c` uses them.
 - **Decisions**: flag 4 compares gains and zeros with the saved block, or with the built-in values when there is none. A record
   with a zero beyond ±2° is not valid (follows Q18). A write cycle longer than 25 ms is a failed save.
+
+## T9 signature and packing (done)
+
+- Brought in Monocypher 4.0.2 (Ed25519 with SHA-512), unchanged, under `boot/ed25519/`; recorded in `firmware/THIRD-PARTY.md`;
+  the test run checks its files against their SHA-256. It is compiled without this project's warning flags.
+- `boot/bl_verify.c` (the bootloader's check) and `boot/bl_key.h` (the owner's public key: **all zeros**, so nothing can be
+  activated until the owner builds one in).
+- `scripts/pack_image.py`: key generation (refuses a path inside the repository, never overwrites), header, hash, CRC and
+  signature for slot A or B; refuses a binary linked for the other slot.
+- H7: RFC 8032 tests 1 to 3 (plus every byte of each signature damaged) and packed images for both slots through
+  `bl_slot_check` and `bl_signature_check`; any changed byte fails. The test key is RFC test key 1, a published one.
+- CI installs `firmware/requirements-test.txt` (cryptography, numpy) into its own environment.
+- **For the owner (later)**: before the bootloader is built for the robot, make a signing key outside the repository
+  (`pack_image.py keygen`) and put its public half into `boot/bl_key.h`.

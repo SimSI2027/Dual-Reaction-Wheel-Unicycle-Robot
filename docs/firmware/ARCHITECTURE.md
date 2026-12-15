@@ -57,7 +57,7 @@ Dependencies go one way: `app` → `core` → nothing; `app` → `hal` → `boar
 | `bl_journal` | boot state as a journal in two flash pages | BL-3 | done; H7 |
 | `bl_decide` | the decision at a reset; state changes of `begin`, `activate`, confirm | 07 "At every reset", BL-4, BL-6 | done; H7 |
 | `bl_proto` | the update protocol | BL-5 to BL-8 | owed T8 |
-| Ed25519 | signature verification | BL-7 | owed T9 |
+| Ed25519, `bl_verify` | signature verification (Monocypher, unchanged) | BL-7 | done; H7 |
 | hardware layer | clocks, pins, timers, links, sensor, EEPROM, watchdog, flash (bootloader only) | 01-hardware, 05-timing | owed T10 to T12 |
 
 Interfaces of the owed modules are fixed in `core/modules.h` and `hal/hal.h`.

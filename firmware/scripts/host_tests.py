@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import csv
 import gzip
+import hashlib
 import importlib.util
 import os
 import re
@@ -28,6 +29,7 @@ ROOT = FW.parent
 BUILD = FW / "build" / "host"
 PACK = ROOT / "docs" / "research" / "data-pack"
 
+ED25519 = ["boot/bl_verify.c", "boot/ed25519/monocypher.c", "boot/ed25519/monocypher-ed25519.c"]
 CORE = ["core/crc.c", "core/sf_run.c", "core/supervisor.c", "core/proto_parser.c", "core/joystick.c", "core/settings.c", "core/commands.c",
         "core/telemetry.c", "core/status_line.c", "core/storage.c"]
 # Stand-ins for the parts not written yet (work plan T5, T6): tests and simulation only, never firmware.
@@ -49,6 +51,7 @@ TESTS = {
     "telemetry": ["tests/host/test_telemetry.c", "core/telemetry.c"],
     "storage": ["tests/host/test_storage.c", "core/storage.c", "core/settings.c", "core/crc.c"],
     "status": ["tests/host/test_status.c", "core/status_line.c"],
+    "verify": ["tests/host/test_verify.c", "boot/bl_image.c", "boot/sha256.c", "core/crc.c", *ED25519],
     "tick": ["tests/host/test_tick.c", "core/fw_tick.c", *CORE, *STUBS],
 }
 REPLAY = ["tests/replay/replay_cli.c", "core/sf_run.c"]
@@ -91,13 +94,26 @@ def base_command(cc: list[str]) -> list[str]:
     return cmd + [f"-I{inc}" for inc in INCLUDES]
 
 
+# Third-party files, kept exactly as released (THIRD-PARTY.md).
+VENDORED = {
+    "boot/ed25519/monocypher.c": "afe2b098c8569577a84488e0b98d276d1fba6506adea68bb9241a52111734c59",
+    "boot/ed25519/monocypher.h": "f78bb31255cfb7beba66afd2137f5194c8a025cf40488b6cc1e295234d43f374",
+    "boot/ed25519/monocypher-ed25519.c": "7c9b16056cbd27521919e8a6f56a228808b9e718afc42e3d33f28c08e5abdee2",
+    "boot/ed25519/monocypher-ed25519.h": "bd546edcd468d64e28caa3dbf4b1d6bfad7435c0ce994723fd81aae26405121b",
+}
+
+
 def source_rules() -> int:
     """Rules that are properties of the source text. Returns the number broken."""
     broken = 0
     for path in sorted(FW.rglob("*.[ch]")):
         text = path.read_text(encoding="utf-8")
         rel = path.relative_to(FW).as_posix()
-        if "SPDX-License-Identifier: MIT" not in text.splitlines()[1]:
+        if rel in VENDORED:
+            if hashlib.sha256(path.read_bytes()).hexdigest() != VENDORED[rel]:
+                broken += 1
+                print(f"  FAIL {rel}: third-party file changed (THIRD-PARTY.md records it unchanged)")
+        elif "SPDX-License-Identifier: MIT" not in text.splitlines()[1]:
             broken += 1
             print(f"  FAIL {rel}: no SPDX line (CLEANROOM, how to work, 4)")
         # BL-2, SF-19: the bootloader holds no code that can switch a motor on.
@@ -144,10 +160,30 @@ def build(cc: list[str], name: str, sources: list[str], sanitize: bool) -> Path:
     cmd = base_command(cc)
     if sanitize:
         cmd += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
-    cmd += [*sources, "-o", str(exe.relative_to(FW)), "-lm"]  # relative paths: no local folder names in any output
+    linked = []
+    for src in sources:
+        if src not in VENDORED:
+            linked.append(src)
+            continue
+        # Third-party code is compiled as released, without this project's warning rules.
+        obj = str((BUILD / (Path(src).stem + ".o")).relative_to(FW))
+        extra = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if sanitize else []
+        if subprocess.run([*cc, "-std=c11", "-O2", "-g", "-w", *extra, "-c", src, "-o", obj], cwd=FW).returncode != 0:
+            sys.exit(f"build of {name} failed")
+        linked.append(obj)
+    cmd += [*linked, "-o", str(exe.relative_to(FW)), "-lm"]  # relative paths: no local folder names in any output
     if subprocess.run(cmd, cwd=FW).returncode != 0:
         sys.exit(f"build of {name} failed")
     return exe
+
+
+def make_packed_images() -> int:
+    """H7: the packing tool makes the images test_verify reads (needs the "cryptography" package)."""
+    import test_pack_image  # beside this file
+
+    broken = test_pack_image.make(BUILD)
+    print(f"{'FAIL' if broken else 'ok  '} pack_image: images for both slots, and its refusals")
+    return broken
 
 
 def check_status_lines(output: str) -> int:
@@ -218,6 +254,9 @@ def main() -> int:
         exe = build(cc, "test_" + name, sources, args.sanitize)
         f1 = BUILD / "f1.bin"
         args_extra = [str(f1.relative_to(FW))] if name == "telemetry" else []
+        if name == "verify":
+            failures += make_packed_images()
+            args_extra = ["build/host/packed-a.ubl", "build/host/packed-b.ubl"]
         result = subprocess.run([str(exe), *args_extra], capture_output=True, text=True, cwd=FW)
         print("\n".join(ln for ln in result.stdout.splitlines() if ln.strip() and not ln.startswith("LINE ")))
         if name == "status":

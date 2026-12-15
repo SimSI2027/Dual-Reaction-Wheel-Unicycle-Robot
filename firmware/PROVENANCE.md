@@ -23,6 +23,9 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `core/status_line.c` | 02-protocol "Status line out", PR-13 to PR-17; the pattern as given there |
 | `tests/stub/` | stand-ins for tests only: a textbook complementary filter, and fixed commands |
 | `core/storage.c` | 06-storage ST-1 to ST-5 and the record table; SF-16 |
+| `boot/ed25519/` | Monocypher 4.0.2, third party, unchanged (THIRD-PARTY.md) |
+| `boot/bl_verify.c`, `boot/bl_key.h` | 07-bootloader BL-7 and the image header |
+| `scripts/pack_image.py` | 07-bootloader "Image header"; signing with the Python `cryptography` package; test vectors from RFC 8032 |
 | `tests/` | 08-acceptance H1 to H7, R1; the data pack's runs and `runs/index.csv` |
 | `scripts/host_tests.py`, `scripts/privacy_scan.py` | 08-acceptance, CLEANROOM.md; our own |
 
