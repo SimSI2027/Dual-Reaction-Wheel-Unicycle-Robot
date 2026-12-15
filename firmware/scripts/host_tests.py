@@ -33,6 +33,7 @@ ED25519 = ["boot/bl_verify.c", "boot/ed25519/monocypher.c", "boot/ed25519/monocy
 CORE = ["core/crc.c", "core/sf_run.c", "core/supervisor.c", "core/proto_parser.c", "core/joystick.c", "core/settings.c", "core/commands.c",
         "core/telemetry.c", "core/status_line.c", "core/storage.c", "core/update.c"]
 ATTITUDE = "core/attitude.c"  # apart from CORE: the simulation builds it under another name (tests/model/shim.c)
+CONTROL = ["core/control.c", "core/control_turn.c", "core/control_zero.c"]
 # The tick and update tests set the motor commands themselves, through a stand-in for the control law: tests only, never firmware.
 STUBS = ["tests/stub/stub_control.c"]
 BOOT = ["boot/sha256.c", "boot/bl_image.c", "boot/bl_journal.c", "boot/bl_decide.c"]
@@ -45,6 +46,7 @@ TESTS = {
     "supervisor": ["tests/host/test_supervisor.c", "core/sf_run.c", "core/supervisor.c", "core/joystick.c"],
     "parser": ["tests/host/test_parser.c", "core/crc.c", "core/proto_parser.c"],
     "boot": ["tests/host/test_boot.c", "core/crc.c", *BOOT],
+    "bl_proto": ["tests/host/test_bl_proto.c", "boot/bl_proto.c", "core/crc.c", *BOOT],
     "board": ["tests/host/test_board.c"],
     "settings": ["tests/host/test_settings.c", "core/settings.c"],
     "commands": ["tests/host/test_commands.c", "core/commands.c", "core/settings.c", "core/proto_parser.c", "core/crc.c",
@@ -57,6 +59,7 @@ TESTS = {
                 "core/storage.c", "core/settings.c", "core/crc.c"],
     "update": ["tests/host/test_update.c", "core/fw_tick.c", *CORE, ATTITUDE, *STUBS, "boot/bl_decide.c", "boot/bl_journal.c"],
     "attitude": ["tests/host/test_attitude.c", ATTITUDE],
+    "control": ["tests/host/test_control.c", *CONTROL, "core/settings.c", "core/joystick.c"],
     "tick": ["tests/host/test_tick.c", "core/fw_tick.c", *CORE, ATTITUDE, *STUBS],
 }
 REPLAY = ["tests/replay/replay_cli.c", "core/sf_run.c"]

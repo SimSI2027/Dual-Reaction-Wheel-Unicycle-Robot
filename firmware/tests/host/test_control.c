@@ -1,0 +1,374 @@
+/* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
+/* SPDX-License-Identifier: MIT */
+/*
+ * The control law's rules that need no plant: limits, what starts from zero,
+ * what is kept, the soft start's bound, turns and calibration as state
+ * machines (CT-8, CT-11 to CT-17). How well it balances: tests/model.
+ */
+#include <stdlib.h>
+#include <string.h>
+
+#include "t.h"
+#include "control_parts.h"
+
+static attitude_t att;
+static sup_out_t sup;
+static control_in_t in;
+static control_out_t out;
+static bool held_note;
+
+void attitude_heading_held(bool held) { held_note = held; }
+
+static void upright(void)
+{
+    memset(&att, 0, sizeof att);
+    memset(&sup, 0, sizeof sup);
+    memset(&in, 0, sizeof in);
+    att.roll_deg = 3.0f;
+    att.pitch_deg = 1.0f;
+    in.enc_fly_a = 4; /* wheels that turn a little: one that answers with no count at all is taken as stuck */
+    in.enc_fly_b = -4;
+    in.att = &att;
+    in.sup = &sup;
+}
+
+static void fresh(void)
+{
+    upright();
+    settings_init();
+    control_init();
+}
+
+static void motors(fw_mode_t mode)
+{
+    sup.run_started = !sup.motors_on && mode != MODE_OFF;
+    sup.mode = mode;
+    sup.motors_on = mode == MODE_STARTING || mode == MODE_RUNNING;
+    sup.authority_permille = 1000;
+}
+
+static void tick(void)
+{
+    control_step(&in, &out);
+    sup.run_started = false;
+}
+
+static void ticks(int n) { while (n-- > 0) { tick(); } }
+
+static const sup_event_t *event(uint8_t id)
+{
+    for (uint8_t i = 0; i < out.n_events; i++) {
+        if (out.events[i].id == id) { return &out.events[i]; }
+    }
+    return NULL;
+}
+
+/* The first tick, of at most n, that sends this event. */
+static const sup_event_t *until(uint8_t id, int n)
+{
+    while (n-- > 0) {
+        tick();
+        if (event(id)) { return event(id); }
+    }
+    return NULL;
+}
+
+static float noise(float size) { return size * (2.0f * (float)rand() / (float)RAND_MAX - 1.0f); }
+
+/* CT-8: whatever comes in, the commands stay within their limits and change by no more than allowed. */
+static void limits(void)
+{
+    for (int round = 0; round < 40; round++) {
+        fresh();
+        motors(MODE_RUNNING);
+        int32_t a = 0, b = 0, d = 0;
+        float size = round < 20 ? 3.0f : 60.0f;
+        for (int k = 0; k < 2000; k++) {
+            att.roll_deg = 3.0f + noise(size);
+            att.pitch_deg = 1.0f + noise(size);
+            att.roll_rate = noise(20.0f * size);
+            att.pitch_rate = noise(20.0f * size);
+            att.turn_rate = noise(10.0f * size);
+            att.heading_deg += noise(size);
+            in.enc_fly_a = (int16_t)noise(2000.0f);
+            in.enc_fly_b = (int16_t)noise(2000.0f);
+            in.enc_drive = (int16_t)noise(40.0f);
+            if (k % 400 == 100) { control_turn_by((int16_t)noise(3600.0f)); }
+            if (k % 700 == 50) { control_calibrate(); }
+            sup.direction_active = k % 300 > 200;
+            sup.direction_angle = (uint16_t)(k % 360);
+            tick();
+            CHECK(abs(out.fly_a) <= FLY_CMD_MAX && abs(out.fly_b) <= FLY_CMD_MAX && abs(out.drive) <= DRIVE_CMD_MAX);
+            CHECK(abs(out.fly_a - a) <= 801 && abs(out.fly_b - b) <= 801 && abs(out.drive - d) <= 1001);
+            a = out.fly_a;
+            b = out.fly_b;
+            d = out.drive;
+        }
+    }
+}
+
+/* CT-1, CT-13: no motors, no commands; the soft start's share limits them. */
+static void authority(void)
+{
+    fresh();
+    att.roll_deg = 6.0f;
+    att.pitch_deg = 5.0f;
+    ticks(10);
+    CHECK(out.fly_a == 0 && out.fly_b == 0 && out.drive == 0 && out.n_events == 0);
+    motors(MODE_STARTING);
+    sup.opposed_bounded = true;
+    for (uint16_t share = 0; share <= 1000; share = (uint16_t)(share + 20)) {
+        sup.authority_permille = share;
+        tick();
+        CHECK(abs(out.fly_a) <= 35 * share / 10 + 1 && abs(out.fly_b) <= 35 * share / 10 + 1 && abs(out.drive) <= 6 * share + 1);
+    }
+}
+
+/* CT-8: a stop forgets everything that was built up; the second run begins exactly as the first. */
+static void from_zero(void)
+{
+    int32_t first[50][3];
+    fresh();
+    for (int run = 0; run < 2; run++) {
+        upright();
+        motors(MODE_RUNNING);
+        for (int k = 0; k < 50; k++) {
+            tick();
+            if (run == 0) { first[k][0] = out.fly_a; first[k][1] = out.fly_b; first[k][2] = out.drive; }
+            else { CHECK(first[k][0] == out.fly_a && first[k][1] == out.fly_b && first[k][2] == out.drive); }
+        }
+        att.roll_deg = 5.0f; /* pushed about for a while: integrators fill */
+        att.pitch_deg = 2.0f;
+        in.enc_fly_a = 400;
+        in.enc_drive = 5;
+        ticks(100);
+        motors(MODE_OFF);
+        ticks(3);
+        CHECK(out.fly_a == 0 && out.fly_b == 0 && out.drive == 0);
+    }
+}
+
+/* CT-13: held in the hands, the body does not answer, and the wheels must not wind up. */
+static void held_start(void)
+{
+    for (int lean = -3; lean <= 3; lean++) {
+        float a = 0.0f, b = 0.0f, worst = 0.0f;
+        int32_t late[2][4] = {{0}};
+        fresh();
+        att.roll_deg = 3.0f + 0.5f * (float)lean;
+        motors(MODE_STARTING);
+        sup.opposed_bounded = true;
+        for (int k = 0; k < 400; k++) {
+            sup.authority_permille = (uint16_t)(k < 50 ? 20 * k : 1000);
+            in.enc_fly_a = (int16_t)(20.0f * a);
+            in.enc_fly_b = (int16_t)(20.0f * b);
+            tick();
+            memmove(&late[0][1], &late[0][0], 3 * sizeof late[0][0]);
+            memmove(&late[1][1], &late[1][0], 3 * sizeof late[1][0]);
+            late[0][0] = out.fly_a;
+            late[1][0] = out.fly_b;
+            /* a plain reaction wheel: pushes above its dead band, nothing else */
+            for (int w = 0; w < 2; w++) {
+                float *s = w ? &b : &a, u = (float)late[w][3], dead = 146.0f + 4.7f * fabsf(*s);
+                float push = fabsf(u) > dead ? 0.9f * (fabsf(u) - dead) * (u > 0.0f ? 1.0f : -1.0f) : 0.0f;
+                *s += 0.005f * (push - (*s > 0.0f ? 30.0f : *s < 0.0f ? -30.0f : 0.0f));
+            }
+            worst = fmaxf(worst, fabsf(a - b) / 2.0f);
+        }
+        if (!(worst >= 15.0f && worst <= 25.0f)) { printf("  lean %d: opposed %.1f\n", lean, (double)worst); }
+        CHECK(worst >= 15.0f && worst <= 25.0f); /* fast enough to be noticed as held, never more than CT-13 allows */
+    }
+}
+
+/* CT-12: a turn by angle begins, ends and is reported; what may end it, ends it. */
+static void turns(void)
+{
+    const sup_event_t *e;
+    fresh();
+    att.heading_deg = 100.0f;
+    motors(MODE_RUNNING);
+    ticks(10);
+    CHECK(!control_turning() && !control_turn_end());
+    CHECK(control_turn_by(900));
+    CHECK(control_turning() && !control_turn_by(100)); /* one at a time */
+    e = until(EVENT_TURN_BEGUN, 1);
+    CHECK(e && e->a == 1900 && e->b == 1000 && (out.flags & FLAG_TURNING));
+    ticks(20);
+    CHECK(out.fly_a < 0 && out.fly_b < 0); /* left: both wheels speed up to the right */
+    /* the body follows: 30 deg a second, the floor stops it after each burst */
+    e = NULL;
+    for (int k = 0; k < 8000 && !e; k++) {
+        bool pushing = out.fly_a + out.fly_b < -500;
+        att.turn_rate += (pushing ? 4.0f : -4.0f);
+        att.turn_rate = att.turn_rate < 0.0f ? 0.0f : fminf(att.turn_rate, 40.0f);
+        att.heading_deg += 0.005f * att.turn_rate;
+        e = until(EVENT_TURN_ENDED, 1);
+    }
+    CHECK(e && e->b == 0 && abs(e->a - 900) <= 20 && e->c >= 6);
+    CHECK(!control_turning());
+
+    /* a direction, command 11, a stop, the time limit */
+    for (int how = 0; how < 4; how++) {
+        fresh();
+        motors(MODE_RUNNING);
+        ticks(5);
+        CHECK(control_turn_by(how == 3 ? -100 : -900));
+        ticks(5);
+        if (how == 0) { sup.direction_active = true; sup.direction_angle = 270; }
+        if (how == 1) { CHECK(control_turn_end()); }
+        if (how == 2) { motors(MODE_FAULT_HOLD); }
+        e = until(EVENT_TURN_ENDED, how == 3 ? 2700 : 1);
+        CHECK(e && e->b == (how == 3 ? 2 : how == 2 ? 3 : 1));
+        CHECK(!(out.flags & FLAG_TURNING) && !control_turning());
+    }
+
+    /* a spin key turns in bursts while it is held */
+    fresh();
+    motors(MODE_RUNNING);
+    ticks(5);
+    sup.direction_active = true;
+    sup.direction_angle = 180;
+    ticks(20);
+    CHECK(control_turning() && out.fly_a < 0 && out.fly_b < 0);
+    sup.direction_active = false;
+    ticks(2);
+    CHECK(!control_turning());
+}
+
+/* CT-11: the heading is held by a burst only when something has turned the body; feature bit 1 switches that off. */
+static void heading_hold(void)
+{
+    for (int on = 0; on < 2; on++) {
+        fresh();
+        settings_set_features(on ? 7 : 5);
+        motors(MODE_RUNNING);
+        ticks(100);
+        att.heading_deg = 1.5f;
+        int32_t most = 0;
+        for (int k = 0; k < 100; k++) { tick(); most = abs(out.fly_a + out.fly_b) > most ? abs(out.fly_a + out.fly_b) : most; }
+        CHECK(most < 150);
+        att.heading_deg = 8.0f;
+        most = 0;
+        for (int k = 0; k < 100; k++) { tick(); most = abs(out.fly_a + out.fly_b) > most ? abs(out.fly_a + out.fly_b) : most; }
+        CHECK(on ? most > 500 : most < 150);
+    }
+}
+
+/* CT-14: the estimate is quick, the target slow; both are kept between runs and stay near the zeros. */
+static void balance_point(void)
+{
+    int16_t roll, pitch;
+    fresh();
+    motors(MODE_RUNNING);
+    att.roll_deg = 3.5f;
+    float before = zero_roll_target();
+    for (int k = 0; k < 4000; k++) {
+        tick();
+        float now = zero_roll_target();
+        CHECK(fabsf(now - before) <= 0.03f * DT + 1e-6f);
+        before = now;
+    }
+    CHECK(out.balance_roll_cd == 350 && fabsf(before - 3.5f) < 0.01f);
+    motors(MODE_OFF);
+    ticks(50);
+    control_balance_point(&roll, &pitch);
+    CHECK(roll == 350 && pitch == 100);
+    motors(MODE_RUNNING);
+    tick();
+    CHECK(fabsf(zero_roll_target() - 3.5f) < 0.01f); /* the start target of the next run */
+
+    att.roll_deg = 5.5f; /* beyond 1.5 deg from the zeros */
+    ticks(20000);
+    CHECK(out.balance_roll_cd == 450 && zero_roll_target() <= 4.5f);
+
+    motors(MODE_OFF); /* new zeros are a new start */
+    CHECK(settings_set_zeros(250, 50));
+    tick();
+    CHECK(out.balance_roll_cd == 250 && out.balance_pitch_cd == 50 && fabsf(zero_roll_target() - 2.5f) < 1e-3f);
+
+    fresh(); /* feature bit 0 off: the target stays on the zero */
+    settings_set_features(6);
+    motors(MODE_RUNNING);
+    att.roll_deg = 3.5f;
+    ticks(2000);
+    CHECK(zero_roll_target() == 3.0f && out.balance_roll_cd == 350);
+}
+
+/* CT-15: waits for calm, averages 5 s, refuses, gives up, is cancelled. */
+static void calibration(void)
+{
+    const sup_event_t *e;
+    fresh();
+    motors(MODE_RUNNING);
+    ticks(10);
+    att.roll_deg = 3.3f;
+    att.pitch_deg = 0.8f;
+    CHECK(control_calibrate() && !control_calibrate() && control_calibrating());
+    for (int k = 0; k < 300; k++) { in.enc_fly_a = (int16_t)(2 * k + 4); tick(); CHECK(out.flags & FLAG_CALIBRATING); } /* not calm: A gains 30 */
+    e = until(EVENT_CALIBRATION, 1400);
+    CHECK(e && e->a == 0 && e->b == 330 && e->c == 80);
+    CHECK(settings_get()->zero_roll_cd == 330 && settings_get()->zero_pitch_cd == 80 && !(out.flags & (FLAG_CALIBRATING | FLAG_CAL_REFUSED)));
+    CHECK(out.balance_roll_cd == 330);
+
+    att.roll_deg = 5.2f; /* more than 2 deg from the factory zeros */
+    CHECK(control_calibrate());
+    e = until(EVENT_CALIBRATION, 1100);
+    CHECK(e && e->a == 1 && e->b == 520 && (out.flags & FLAG_CAL_REFUSED) && settings_get()->zero_roll_cd == 330);
+
+    att.roll_deg = 3.3f; /* never calm: it sways by more than half a degree */
+    CHECK(control_calibrate());
+    CHECK(control_calibrating());
+    e = NULL;
+    int k = 0;
+    for (; k < 4000 && !e; k++) { att.roll_deg = 3.3f + ((k / 60) % 2 ? 0.8f : -0.8f); e = until(EVENT_CALIBRATION, 1); }
+    CHECK(e && e->a == 3 && k > 2990 && k < 3010 && settings_get()->zero_roll_cd == 330);
+
+    att.roll_deg = 3.3f; /* a direction cancels, so does a stop */
+    for (int how = 0; how < 2; how++) {
+        motors(MODE_RUNNING);
+        CHECK(control_calibrate());
+        ticks(500);
+        if (how) { motors(MODE_OFF); } else { sup.direction_active = true; sup.direction_angle = 270; }
+        e = until(EVENT_CALIBRATION, 1);
+        CHECK(e && e->a == 2 && (out.flags & FLAG_CAL_REFUSED));
+        sup.direction_active = false;
+        ticks(300);
+    }
+}
+
+/* CT-16: any gain within its bounds gives finite commands; all at the lowest and all at the highest. */
+static void gains(void)
+{
+    for (int end = 0; end < 2; end++) {
+        fresh();
+        for (uint8_t i = 0; i < SETTINGS_GAINS; i++) {
+            uint32_t lo, hi, def;
+            settings_bounds(i, &lo, &hi, &def);
+            CHECK(lo <= def && def <= hi && settings_set_gain(i, end ? hi : lo));
+        }
+        motors(MODE_RUNNING);
+        for (int k = 0; k < 3000; k++) {
+            att.roll_deg = 3.0f + noise(1.0f);
+            att.pitch_deg = 1.0f + noise(1.0f);
+            if (k == 100) { control_turn_by(900); }
+            tick();
+            CHECK(abs(out.fly_a) <= FLY_CMD_MAX && abs(out.fly_b) <= FLY_CMD_MAX && abs(out.drive) <= DRIVE_CMD_MAX);
+        }
+        CHECK(isfinite(zero_roll_target()) && isfinite(turn_step(&(view_t){.att = &att, .gain = settings_get()->gain})));
+    }
+}
+
+int main(void)
+{
+    srand(1);
+    limits();
+    authority();
+    from_zero();
+    held_start();
+    turns();
+    heading_hold();
+    balance_point();
+    calibration();
+    gains();
+    return t_done("control");
+}

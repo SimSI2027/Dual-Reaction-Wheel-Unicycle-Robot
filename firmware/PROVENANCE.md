@@ -18,6 +18,8 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `boot/bl_layout.h`, `boot/bl_image.c` | 07-bootloader: flash layout, image header, step 6, BL-7; vector-table rules from the Cortex-M3 programming manual (PM0056) |
 | `boot/bl_journal.c` | 07-bootloader BL-3; the record layout is ours; flash rules (erased half-words only, page erase) from PM0075 |
 | `boot/bl_decide.c`, `boot/boot_main.c` | 07-bootloader "At every reset", BL-4, BL-6 |
+| `boot/bl_proto.c`, `boot/bl_guard.h` | 07-bootloader "Update protocol", BL-5 to BL-8; payload layouts, refusal codes and the pause limit are ours |
+| `core/control.c`, `core/control_turn.c`, `core/control_zero.c`, `core/control_parts.h` | 03-control CT-5 to CT-17; textbook linear-quadratic state feedback with prediction over the input delay and disturbance observers; plant numbers from the data pack's `model/params.json` |
 | `core/attitude.c` | 03-control CT-2 to CT-4; the textbook complementary filter on the gravity vector (as in Mahony, Hamel and Pflimlin 2008); sensor axes from 01-hardware; checked on the data pack |
 | `tests/model/plant_port.c` | port of the data pack's own `model/plant.py` and `dyn.py`, compared tick by tick (test PORT) |
 | `core/commands.c` | 02-protocol key, joystick, short-command, command and settings-frame tables, PR-8 to PR-12, PR-17 |
@@ -32,6 +34,7 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `hal/stm32f1/imu.c` | MPU-6000/6050 register map RM-MPU-6000A; settings from 01-hardware |
 | `hal/stm32f1/eeprom.c` | 24-series datasheet behaviour (random read, page write, acknowledge polling); 06-storage ST-2 |
 | `core/boot_info.h`, `core/update.c` | 07-bootloader BL-4, "At every reset"; SF-19; command `50` of 02-protocol |
+| `scripts/design_control.py`, `scripts/monte_carlo.py` | the data pack's plant model; standard control theory (LQR, sensitivity function) with numpy and scipy |
 | `scripts/budget.py`, `tests/budget/`, `hal/stub/` | 05-timing budget; ARM Cortex-M3 behaviour as the Unicorn emulator has it |
 | `tests/model/`, `tests/replay/r7.py` | 08-acceptance; the data pack's `model/` (plant), `prep/extract.py`, `scripts/` |
 | `tests/` | 08-acceptance H1 to H7, R1; the data pack's runs and `runs/index.csv` |
