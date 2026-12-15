@@ -64,6 +64,18 @@ turn; data pack README): heading behaviour is tested in M9 and U6 to U9, not by 
 | M12 | attitude filter: raw gyro and accelerometer synthesised from the plant's motion (gravity plus the drive wheel's acceleration at the sensor's height, open point O5) give angles within CT-3 |
 | M13 | the drive belt (CT-18): true slack 0, 4, 8.5 and 14 counts, each with the slack setting at its built-in value, 0, 3 and 20 counts (set over page 6), and the limit at both ends of its bounds: stands, takes a push from behind, stands on |
 
+### Judged over 20 seeds
+
+*(Owner's decision Q23, 2026-12-15, written down before any result by it was seen.)* The simulated sensor's noise alone moves the result of M9, M10 and M11 by
+about as much as their limits allow, so one run says little. Each case of these three tests (an angle on a floor, a balance point) runs with the noise seeds 0 to 19, on each
+of the two plants by itself. It passes when
+
+- the **95th percentile** of the error over the 20 runs (linear between the two largest values) meets the limit in the table above. These limits are
+  the original ones. For the 15° burst, where more is better, it is the 5th percentile of the angle kept; for the time of a turn the 95th percentile of the time;
+- **no** run of the 20 ends by a stop, and in **no** run a flywheel goes above 60.
+
+If a case fails, the controller is improved, not the test.
+
 M1 to M6 and M9 to M12 hold on two plants each: the one with the slack drive belt and the older one without *(added in
 S5, 2026-12-15; until then they ran on the older one)*.
 
