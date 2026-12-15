@@ -28,7 +28,7 @@ PACK = ROOT / "docs" / "research" / "data-pack"
 
 CORE = ["core/crc.c", "core/sf_run.c", "core/supervisor.c", "core/proto_parser.c", "core/joystick.c"]
 BOOT = ["boot/sha256.c", "boot/bl_image.c", "boot/bl_journal.c", "boot/bl_decide.c"]
-INCLUDES = ["core", "boot", "board", "tests/host"]
+INCLUDES = ["core", "boot", "board", "hal", "tests/host"]
 
 # name -> sources (the firmware's own files, unchanged: AT-1)
 TESTS = {
@@ -39,6 +39,8 @@ TESTS = {
     "boot": ["tests/host/test_boot.c", "core/crc.c", *BOOT],
 }
 REPLAY = ["tests/replay/replay_cli.c", "core/sf_run.c"]
+# Skeleton files: their modules are not written yet, so they are type-checked only, not linked.
+SKELETON = ["core/fw_tick.c", "app/main.c", "boot/boot_main.c"]
 
 # R1, 08-acceptance: run -> (reason, seconds); every other run must not trip. Tolerance 0.02 s.
 R1_EXPECTED = {
@@ -65,15 +67,55 @@ def find_compiler() -> list[str]:
     return [sys.executable, "-m", "ziglang", "cc"]
 
 
-def build(cc: list[str], name: str, sources: list[str], sanitize: bool) -> Path:
-    BUILD.mkdir(parents=True, exist_ok=True)
-    exe = BUILD / (name + (".exe" if os.name == "nt" else ""))
+def base_command(cc: list[str]) -> list[str]:
     cmd = [*cc, "-std=c11", "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-Wshadow"]
     if "clang" in subprocess.run([*cc, "--version"], capture_output=True, text=True).stdout:
         cmd.append("-Wconversion")  # clang's is the useful one; gcc's flags every narrowing compound assignment
+    return cmd + [f"-I{inc}" for inc in INCLUDES]
+
+
+def source_rules() -> int:
+    """Rules that are properties of the source text. Returns the number broken."""
+    broken = 0
+    for path in sorted(FW.rglob("*.[ch]")):
+        text = path.read_text(encoding="utf-8")
+        rel = path.relative_to(FW).as_posix()
+        if "SPDX-License-Identifier: MIT" not in text.splitlines()[1]:
+            broken += 1
+            print(f"  FAIL {rel}: no SPDX line (CLEANROOM, how to work, 4)")
+        # BL-2, SF-19: the bootloader holds no code that can switch a motor on.
+        if rel.startswith("boot/") and any(w in text for w in ('"hal.h"', '"supervisor.h"', "hal_write_motors", "sup_gate_outputs")):
+            broken += 1
+            print(f"  FAIL {rel}: the bootloader must not reach the motor path (BL-2, SF-19)")
+        # SF-16, HW-10: outside the bootloader nothing can erase or program the MCU's flash or option bytes.
+        if not rel.startswith(("boot/", "tests/")) and any(w in text for w in ("erase_page", "program16", "FLASH_CR", "FLASH->", "OPTKEY")):
+            broken += 1
+            print(f"  FAIL {rel}: flash writing outside the bootloader (SF-16, HW-10)")
+        # SF-11: one function drives the motor pins, and only the tick calls it.
+        if "hal_write_motors(" in text and rel not in ("hal/hal.h", "app/main.c") and not rel.startswith("hal/"):
+            broken += 1
+            print(f"  FAIL {rel}: motor outputs are written by the tick only (SF-11)")
+    print(f"{'FAIL' if broken else 'ok  '} source rules: SPDX line, no motor path in the bootloader, no flash writing in the firmware")
+    return broken
+
+
+def type_check(cc: list[str]) -> int:
+    broken = 0
+    BUILD.mkdir(parents=True, exist_ok=True)
+    for src in SKELETON:
+        obj = (BUILD / (Path(src).stem + ".o")).relative_to(FW)
+        if subprocess.run([*base_command(cc), "-c", src, "-o", str(obj)], cwd=FW).returncode != 0:
+            broken += 1
+    print(f"{'FAIL' if broken else 'ok  '} skeleton type-checks: {', '.join(SKELETON)}")
+    return broken
+
+
+def build(cc: list[str], name: str, sources: list[str], sanitize: bool) -> Path:
+    BUILD.mkdir(parents=True, exist_ok=True)
+    exe = BUILD / (name + (".exe" if os.name == "nt" else ""))
+    cmd = base_command(cc)
     if sanitize:
         cmd += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
-    cmd += [f"-I{inc}" for inc in INCLUDES]
     cmd += [*sources, "-o", str(exe.relative_to(FW)), "-lm"]  # relative paths: no local folder names in any output
     if subprocess.run(cmd, cwd=FW).returncode != 0:
         sys.exit(f"build of {name} failed")
@@ -117,6 +159,8 @@ def main() -> int:
     cc = find_compiler()
     print("compiler:", " ".join(Path(c).name if os.sep in c else c for c in cc), "(sanitizers on)" if args.sanitize else "")
     failures = 0
+    if not args.only:
+        failures += source_rules() + type_check(cc)
     for name, sources in TESTS.items():
         if args.only and args.only != name:
             continue

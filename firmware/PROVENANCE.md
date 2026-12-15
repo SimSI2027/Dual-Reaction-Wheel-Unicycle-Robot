@@ -1,0 +1,25 @@
+# Provenance
+
+What each file was written from (CLEANROOM.md, "How to work", 3). Nothing here was written from the robot's original program, its
+vendor's material, the project's private firmware, or ST's peripheral libraries. Every file is this project's own work, MIT.
+
+| File | Written from |
+|---|---|
+| `core/fw_defs.h` | 02-protocol (modes, reasons, flags), 04-safety (every threshold), 03-control CT-13 |
+| `core/crc.c` | 02-protocol (CRC-8/SMBUS), 06-storage (CRC-16/CCITT-FALSE), 07-bootloader (CRC-32); the textbook bitwise form, checked against the three check values |
+| `core/sf_run.c` | 04-safety SF-1 to SF-5, SF-8, SF-9, SF-14; 03-control CT-13; thresholds confirmed on the data pack by replay (R1) |
+| `core/supervisor.c` | 04-safety SF-6, SF-7, SF-10 to SF-13, SF-16 to SF-20; 03-control "Modes"; 02-protocol reasons and F3 events; 05-timing TM-2 |
+| `core/proto_parser.c` | 02-protocol frames and PR-3 to PR-8; the frame bytes as listed there and in `protocol/devices/unicycle.yaml` |
+| `core/joystick.c` | 02-protocol, the joystick table |
+| `core/fw_tick.c`, `core/modules.h`, `app/main.c`, `hal/hal.h` | 05-timing TM-1 to TM-7, 01-hardware; our own interfaces |
+| `board/board_config.h` | 01-hardware (pin table), 09-open-points |
+| `boot/sha256.c` | FIPS 180-4; checked against its "abc" and two-block examples |
+| `boot/bl_layout.h`, `boot/bl_image.c` | 07-bootloader: flash layout, image header, step 6, BL-7; vector-table rules from the Cortex-M3 programming manual (PM0056) |
+| `boot/bl_journal.c` | 07-bootloader BL-3; the record layout is ours; flash rules (erased half-words only, page erase) from PM0075 |
+| `boot/bl_decide.c`, `boot/boot_main.c` | 07-bootloader "At every reset", BL-4, BL-6 |
+| `tests/` | 08-acceptance H1 to H7, R1; the data pack's runs and `runs/index.csv` |
+| `scripts/host_tests.py`, `scripts/privacy_scan.py` | 08-acceptance, CLEANROOM.md; our own |
+
+Public code of this repository that was read for the 1.x interface (what the app sends and accepts), not copied:
+`app/src/BalanceControl.Core/Devices/Unicycle/UnicycleFirmware.cs`, `UnicycleFrameCodec.cs`, `UnicycleStatusDecoder.cs` and
+`Safety/SafetyController.Balance.cs`.

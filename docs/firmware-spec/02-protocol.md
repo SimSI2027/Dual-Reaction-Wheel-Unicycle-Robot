@@ -139,9 +139,12 @@ A:<roll>B:<pitch>C:<volts>VD:<fly A>E:<fly B>F:<drive>G<g>H<h>I<i>J<j>K<k>;
 | Page | G | H | I | J | K |
 |---|---|---|---|---|---|
 | 1 to 3 | the firmware's 15 gains, five per page ([03-control.md](03-control.md#gains)) | | | | |
-| 4 | roll zero × 100 | pitch zero × 100 | version: 200 | reason | flags |
+| 4 | roll zero × 100 | pitch zero × 100 | version: 200 | reason | flags 1 to 16 only (PR-16) |
 
 - **PR-14** Page 1 is shown after power-on. Key 8 shows the next page within one status line.
+- **PR-16** K on page 4 is the sum of the flags 1 to 16 only (at most 31). A 1.x app takes a page 4 with any flag it does not know
+  for some other page, and would then treat the robot as the stock program. The flags from 32 up are reported in F2; how a 2.x app
+  reads them over Bluetooth is open (`firmware/QUESTIONS.md`, Q14). *(Added in S2, see `docs/firmware/REVIEW-S2.md`.)*
 - G and H on page 4 are the zeros in use: the firmware's angle checks (SF-1, SF-13) measure from them. The balance-point estimate,
   which the control aims at (CT-14), is reported in F2.
 - **Reason**: why the last start was refused or the last run was ended by the firmware itself since power-on; 0 for none. A stop by the

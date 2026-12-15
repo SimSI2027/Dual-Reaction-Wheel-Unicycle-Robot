@@ -166,6 +166,7 @@ static void test_image(void)
     uint8_t *a = &flash[BL_SLOT_A_BASE - BL_LOADER_BASE];
     uint8_t keep[BL_HEADER_SIZE + 16];
     bl_header_t hdr;
+    memset(&hdr, 0, sizeof hdr);
     memset(flash, 0xFF, sizeof flash);
     power_cycle();
 

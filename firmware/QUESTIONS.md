@@ -1,0 +1,24 @@
+# Questions to the specification
+
+Where `docs/firmware-spec/` is unclear, incomplete or contradicts itself (CLEANROOM.md, "How to work", 2). Each question has the
+reading the code takes meanwhile, always the most conservative one. Answers come back as a reviewed change to the specification.
+
+| # | Requirement | Question | Reading taken in the code |
+|---|---|---|---|
+| Q1 | CT-13, SF-14 | "0.5 s have passed with the opposed speed under 15": at 0.5 s, in any 0.5 s, or all of the first 0.5 s? | 100 ticks in a row with \|A − B\| < 30, anywhere in Starting. Replay R1 passes with it |
+| Q2 | SF-9 | "starts more than 2.5 ms late": late against what? | The time from the data-ready edge to the first instruction of the step. The step's length is measured start to end and judged in the next step |
+| Q3 | SF-10 | After a watchdog reset "the motors stay off": until when? SF-13 has no such check | Starts are refused with reason 9 until power-off. Flag 8 as specified |
+| Q4 | SF-12 | "angles within 1°": of what? And roll near ±90° makes pitch noisy (finding 8) | Roll and pitch stay within 1.00° of where they were when the stillness began, wheels below 3, for 400 ticks after the stop |
+| Q5 | 03 modes, HW-1, ST-3, SF-20 | Do a crystal that failed and an EEPROM that does not answer block starts? | Yes, both: hardware fault mode, reason 27; flag 512 for the clock, 256 for sensor or EEPROM |
+| Q6 | SF-16, SF-19, PR table | "lying still for 2 s": must it lie, or only be still? | Both: still for 2 s as in Q4 and more than 15° from the zeros. An upright robot is being held by somebody |
+| Q7 | SF-8 | Is a pitch step across ±180° a jump? | No: the shortest way round the circle counts |
+| Q8 | SF-8 | "unchanged for 20 samples": 20 equal samples or 20 repeats? | 20 equal samples in a row (19 repeats), the earlier of the two |
+| Q9 | PR-3, H5 | "each followed by a valid frame that must be understood" cannot hold for every pair (finding 3) | The good frame is understood, or the damage and its start form another valid frame; then the next frame is understood. The five stop bytes in a row always stop |
+| Q10 | 07-bootloader | Which slot may be a fallback; what does an empty journal mean; how many trial starts; what entry does the button give while its level is unknown (O3)? | Only a slot confirmed once, or the one on trial, is ever started. Empty journal: update mode. One trial start. Button entry off until O3 is measured |
+| Q11 | CLEANROOM, scan | The start-up names CMSIS uses for interrupt handlers are among the names the public notes quote from the original program | Own start-up code and vector table with our own handler names; the scan stays strict |
+| Q12 | SF-13 (21) | "changed by less than 1.5° over the last 0.5 s": end to end, or anywhere in between? | Every sample of the last 0.5 s is within 1.50° of the present one |
+| Q13 | PR-4, PR-5 | 0.5 s per frame does not fit a 34-byte frame sent byte by byte at 20 ms (finding 6) | As specified: 0.5 s. One constant, `PP_TIMEOUT_TICKS` |
+| Q14 | PR-16 | How does a 2.x app read the flags from 32 up over Bluetooth? | Not provided yet. Proposal: page 5, reached only by a new `79 78` command |
+| Q15 | PR-11, PR-3 | A settings frame with a wrong length byte or a non-digit: "refused, flag 128" or "broken frame"? | Both: dropped and counted as a link error, and flag 128 is raised |
+| Q16 | SF-3, SF-4 | "a flywheel at 85 or more for 5 ticks": the same flywheel, or either? | Either: the faster of the two each tick. Trips no later than the other reading |
+| Q17 | 02 back diagonals | 111° to 159° is "back, turning right" here; the app calls its frame at 134° `back_left`; never run on the robot | As the table says. To be checked on the robot before U3 |

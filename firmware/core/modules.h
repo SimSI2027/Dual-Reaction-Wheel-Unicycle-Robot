@@ -1,0 +1,83 @@
+/* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
+/* SPDX-License-Identifier: MIT */
+/*
+ * Interfaces of the modules that are still to be written (docs/firmware/
+ * WORKPLAN.md names the task for each). They are fixed here so that the tick
+ * (fw_tick.c) can be read and type-checked today, and so that each module can
+ * be written and tested alone. All of them are portable: integers and
+ * single-precision floats, no hardware, no heap, one static state each with an
+ * *_init() that resets it (the model tests start many runs in one process).
+ */
+#ifndef FW_MODULES_H
+#define FW_MODULES_H
+
+#include "fw_defs.h"
+#include "proto_parser.h"
+#include "supervisor.h"
+
+/* ---- settings (CT-16, CT-17): 15 gains, the zeros, the features; RAM copy in use ---- */
+#define SETTINGS_GAINS 15
+typedef struct {
+    uint32_t gain[SETTINGS_GAINS];   /* pages 1 to 3, five per page */
+    int16_t  zero_roll_cd, zero_pitch_cd;
+    uint16_t features;               /* bit 0 balance-point estimate, 1 heading hold, 2 common-speed bleed */
+} settings_t;
+void            settings_defaults(settings_t *s);                        /* built-in gains, factory zeros 3.00 and 1.00 */
+bool            settings_in_bounds(const settings_t *s);                 /* every gain within its slot's bounds, zeros in range */
+const settings_t *settings_get(void);
+bool            settings_set_gain(uint8_t slot, uint32_t value);         /* false: outside that slot's bounds, nothing changed */
+bool            settings_set_zeros(int16_t roll_cd, int16_t pitch_cd);
+
+/* ---- attitude (CT-2 to CT-4): raw gyro and accelerometer in, angles out ---- */
+typedef struct {
+    int32_t roll_cd, pitch_cd;       /* data-pack conventions: roll within +-90, pitch over the full circle */
+    int32_t heading_cd;              /* unwrapped; left = growing */
+    float   rate_roll, rate_pitch, rate_yaw; /* counts, 16.4 per deg/s, bias-corrected, body axes */
+    bool    settled;                 /* filter converged and gyro bias measured since power-on */
+} attitude_t;
+void attitude_init(void);
+void attitude_update(const int16_t gyro[3], const int16_t accel[3], bool sample_new, bool motors_on, attitude_t *out);
+
+/* ---- control (CT-5 to CT-15): balance, drive, heading, turns, balance point, calibration ---- */
+typedef struct {
+    const attitude_t *att;
+    int16_t enc_fly_a, enc_fly_b;    /* raw counts this tick (20 per flywheel unit) */
+    int16_t enc_drive;
+    const sup_out_t *sup;            /* mode, soft-start authority, opposed bound, held direction */
+} control_in_t;
+typedef struct {
+    int32_t  fly_a, fly_b, drive;    /* commands; the supervisor's gate has the last word */
+    uint16_t flags;                  /* FLAG_TURNING, FLAG_CALIBRATING, FLAG_CAL_REFUSED */
+    int16_t  balance_roll_cd, balance_pitch_cd; /* CT-14, reported in F2 */
+} control_out_t;
+void control_init(void);
+void control_step(const control_in_t *in, control_out_t *out);
+bool control_turn_by(int16_t tenths_of_degree);   /* command 10; false = not taken */
+bool control_turn_end(void);                      /* command 11 */
+bool control_calibrate(void);                     /* C1, command 20 */
+
+/* ---- commands (02-protocol): what each valid frame does, and when it is refused (PR-11, PR-12) ---- */
+typedef struct {
+    uint8_t  page;                   /* 1 to 4, shown in the status line (PR-14) */
+    uint16_t flags;                  /* FLAG_CMD_REFUSED */
+    uint16_t reset_request;          /* 0, or the word for the backup register (update mode); acted on by the main loop */
+    bool     save_request;           /* command 30 passed its checks: the main loop runs the save */
+} commands_state_t;
+void commands_init(void);
+void commands_handle(const pp_frame_t *frame, sup_t *sup); /* calls sup_on_valid_frame() first: PR-8 */
+const commands_state_t *commands_state(void);
+
+/* ---- telemetry (02-protocol F1, F2, F3) and status line (PR-13): bytes out ---- */
+typedef struct {
+    const attitude_t *att;
+    int16_t fly_a, fly_b, drive;     /* units */
+    sup_motor_out_t motors;
+    const sup_out_t *sup;
+    uint16_t battery_mv;
+    uint16_t step_us;
+} telemetry_in_t;
+void     telemetry_init(void);
+uint16_t telemetry_tick(const telemetry_in_t *in, const uint8_t **frame); /* one frame for this tick: F1, or F2 or F3 in its place */
+uint16_t status_line_format(char *dst, uint16_t size);                    /* main loop only (TM-4) */
+
+#endif

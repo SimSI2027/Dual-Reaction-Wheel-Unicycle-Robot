@@ -49,12 +49,14 @@ Little-endian. The owner's private signing key is never in the repository; its p
   ones). The last record with a correct CRC is the state. When a page is full, the other page is erased, the present state is written as
   its first record, and only then is the full page erased. A power cut at any point leaves a readable state.
 - A record holds: magic, sequence, the confirmed slot, the slot on trial (or none), how often the trial slot was started, per-slot flags
-  (bad, never confirmed), a CRC-16. Both the bootloader and the firmware write records; only the bootloader erases pages, except that the
-  firmware may do the page change above when its confirmation finds a page full.
+  (bad, never confirmed), a CRC-16. Only the bootloader writes records and erases pages (SF-16). The firmware asks for its
+  confirmation with a request word in the backup register and a reset (BL-4). *(Changed in S2: the firmware no longer writes flash.)*
 
 ## At every reset
 
 1. HW-9 (motors off), internal oscillator.
+   - **Confirmation** *(added in S2)*: if the confirm word is in the backup register and a slot is on trial and was started, write
+     "confirmed" for it and clear the word; then go on with this list.
 2. **Update mode** if: the request word is in the backup register (set by the firmware for command `50`; cleared at once), or the user
    button is held for 3 s from power-on, or no slot holds a valid image.
 3. **Trial**: if a slot is on trial and has not been started yet, write "started once" and start it.
@@ -65,9 +67,11 @@ Little-endian. The owner's private signing key is never in the repository; its p
    30 ms). A failure marks the slot bad and falls back to the other valid slot, or to update mode if there is none.
 7. Start: peripherals back to their reset state, vector table address set, stack pointer loaded, jump to the reset handler.
 
-- **BL-4** The firmware confirms itself by writing a "confirmed" record once its self-test has passed: clock and angle sensor
-  working, settings read, 30 s without a watchdog reset, **and at least one valid Bluetooth frame received** (so that the new firmware
-  can itself be updated again). Motors off while it writes. Before it has confirmed, it refuses starts (reason 28, flag 1024).
+- **BL-4** The firmware confirms itself once its self-test has passed: clock and angle sensor working, settings read, 30 s without a
+  watchdog reset, **and at least one valid Bluetooth frame received** (so that the new firmware can itself be updated again). Then,
+  with the motors off and the robot lying still for 2 s, it puts the confirm word into the backup register and resets; the
+  bootloader writes the "confirmed" record and starts it again *(S2: the firmware used to write the record itself)*. Before it has
+  confirmed, it refuses starts (reason 28, flag 1024).
 
 ## Update protocol
 

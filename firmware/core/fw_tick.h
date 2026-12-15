@@ -1,0 +1,37 @@
+/* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
+/* SPDX-License-Identifier: MIT */
+/*
+ * One control step, hardware-free (05-timing TM-2). The robot's tick handler
+ * fills fw_tick_in_t from the hardware and writes fw_tick_out_t to it; the
+ * model tests (M) do the same with the data pack's plant. Same code in both
+ * (AT-1, AT-2).
+ */
+#ifndef FW_TICK_H
+#define FW_TICK_H
+
+#include "supervisor.h"
+
+typedef struct {
+    bool     sample_new;             /* a sensor sample arrived for this tick */
+    int16_t  gyro[3], accel[3];      /* raw, sensor axes */
+    int16_t  enc_fly_a, enc_fly_b;   /* counts since the last tick (HW-7), data-pack signs */
+    int16_t  enc_drive;
+    uint16_t battery_mv;
+    uint16_t start_delay_us;         /* data-ready edge to the start of this step (SF-9) */
+    uint16_t prev_duration_us;       /* the previous step, start to end (SF-9, TM-7) */
+    bool     button_click;
+    const uint8_t *rx;               /* Bluetooth bytes received since the last tick */
+    uint16_t rx_len;
+} fw_tick_in_t;
+
+typedef struct {
+    sup_motor_out_t motors;          /* for the pins: already gated (SF-11) */
+    bool     feed_watchdog;          /* SF-10 */
+    const uint8_t *usb;              /* one telemetry frame to send, or usb_len 0 */
+    uint16_t usb_len;
+} fw_tick_out_t;
+
+void fw_init(const sup_boot_t *boot);
+void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out);
+
+#endif
