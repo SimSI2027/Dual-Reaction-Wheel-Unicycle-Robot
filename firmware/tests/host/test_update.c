@@ -89,7 +89,7 @@ static void ticks(uint32_t n, const uint8_t *frame, uint16_t len)
     }
 }
 
-static const uint8_t NEUTRAL[5] = {0x79, 0x64, 0xFF, 0xFF, 0x0A};
+static const uint8_t NEUTRAL[6] = {0x79, 0x64, 0xFF, 0xFF, 0x0A, 0x0D};
 
 static uint16_t command(uint8_t cc, uint16_t argument, uint8_t f[8])
 {
@@ -143,7 +143,7 @@ static void test_confirms(void)
     fw_status(&s);
     CHECK(s.reason == REASON_START_TRIAL && (s.flags & FLAG_TRIAL));
     CHECK_EQ(fw_reset_request(), BL_REQUEST_NONE);       /* too early */
-    ticks(UPDATE_CONFIRM_TICKS, NEUTRAL, 5);             /* 30 s, one frame heard */
+    ticks(UPDATE_CONFIRM_TICKS, NEUTRAL, 6);             /* 30 s, one frame heard */
     CHECK_EQ(fw_reset_request(), BL_REQUEST_CONFIRM);
     request_register = BL_REQUEST_CONFIRM;
 
@@ -151,10 +151,23 @@ static void test_confirms(void)
     CHECK(r.action == BL_ACT_START && r.slot == BL_SLOT_B && !r.trial && !r.rolled_back);
     CHECK_EQ(r.state.confirmed, BL_SLOT_B);
     firmware_starts();
-    ticks(UPDATE_CONFIRM_TICKS + 1000, NEUTRAL, 5);
+    ticks(UPDATE_CONFIRM_TICKS + 1000, NEUTRAL, 6);
     CHECK_EQ(fw_reset_request(), BL_REQUEST_NONE);       /* confirmed: nothing more to do */
     fw_status(&s);
     CHECK(!(s.flags & (FLAG_TRIAL | FLAG_ROLLED_BACK)));
+}
+
+static void test_one_frame_is_enough(void)
+{
+    installed();
+    bootloader();
+    firmware_starts();
+    ticks(1, NEUTRAL, 5);                                /* cut short: not a frame */
+    ticks(UPDATE_CONFIRM_TICKS + 1000, 0, 0);
+    CHECK_EQ(fw_reset_request(), BL_REQUEST_NONE);
+    ticks(1, NEUTRAL, 6);
+    ticks(5, 0, 0);
+    CHECK_EQ(fw_reset_request(), BL_REQUEST_CONFIRM);
 }
 
 static void test_cannot_confirm(void)
@@ -232,6 +245,7 @@ int main(void)
 {
     test_word();
     test_confirms();
+    test_one_frame_is_enough();
     test_cannot_confirm();
     test_command_50();
     return t_done("update");

@@ -12,7 +12,7 @@ bench test B7 measures the real time.
 | Piece | Instructions | Estimate |
 |---|---|---|
 | Tick, motors off | 6,612 | 0.184 ms |
-| Tick, motors on, one command frame | 6,973 | 0.194 ms |
+| Tick, motors on, one command frame | 7,267 | 0.202 ms |
 | Tick, worst found (motors on, F2 frame, 32 received bytes of commands) | 11,019 | 0.306 ms |
 | — of which the stand-in attitude filter | 4,240 | 0.118 ms |
 | Status line (main loop, five a second) | 1,284 | 0.036 ms |

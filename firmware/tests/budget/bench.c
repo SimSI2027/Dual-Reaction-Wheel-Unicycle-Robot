@@ -56,21 +56,21 @@ void idle_tick(void) { one(0); }
 /* a tick with the motors on; a command frame has just arrived */
 static void running(uint32_t until)
 {
-    static const uint8_t NEUTRAL[5] = {0x79, 0x64, 0xFF, 0xFF, 0x0A};
+    static const uint8_t NEUTRAL[6] = {0x79, 0x64, 0xFF, 0xFF, 0x0A, 0x0D};
     power_on(1200);
     memcpy(rx, START, 5);
     one(5);
     stub_fly_a = 500;
     stub_fly_b = -500;
     while (1201u + 1u < until) {
-        memcpy(rx, NEUTRAL, 5);
-        one(until % 400u == 0u ? 5 : 0);
+        memcpy(rx, NEUTRAL, 6);
+        one(until % 400u == 0u ? 6 : 0);
         until--;
     }
-    memcpy(rx, NEUTRAL, 5);
+    memcpy(rx, NEUTRAL, 6);
 }
 void running_setup(void) { running(1700); }
-void running_tick(void) { one(5); }
+void running_tick(void) { one(6); }
 
 /* the worst found: motors on, the once-a-second F2 frame, a full receive buffer of commands */
 void worst_setup(void)
