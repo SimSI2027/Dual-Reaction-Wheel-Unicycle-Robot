@@ -36,6 +36,7 @@ SPREAD = 0.20
 SLACK = (6.0, 14.0)  # counts: what the recordings allow (docs/research/data-pack/results/belt.md)
 SECONDS = 74.0
 FIRMWARE = []
+BELT: list = [None]  # what robot() is given as belt
 
 
 def robot(number: int, belt: tuple[float, float] | None = None) -> tuple[dict, dict]:
@@ -76,12 +77,13 @@ def script(extra: dict) -> dict:
 
 
 def one(number: int) -> dict:
-    p, extra = robot(number)
+    p, extra = robot(number, BELT[0])
     roll, pitch = p["place"]["roll_balance"], p["place"]["pitch_balance"]
     rec = scenario.play(FIRMWARE[0], script(extra), params=p, roll=roll + extra["start"][0], pitch=pitch + extra["start"][1],
                         delay_ticks=extra["delay_ticks"], seed=number)
     runs = rec.runs()
-    result = {"number": number, "delay": extra["delay_ticks"], "noise": round(extra["noise"], 2), "floor": round(p["floor"], 2)}
+    result = {"number": number, "delay": extra["delay_ticks"], "noise": round(extra["noise"], 2), "floor": round(p["floor"], 2),
+              "slack": round(p["pitch"].get("slack", 0.0), 1)}
     if not runs or runs[0][1] is not None:
         start = runs[0][0] if runs else 0.0
         return {**result, "good": False, "ended_s": round(runs[0][1] - start, 2) if runs else 0.0, "reason": runs[0][2] if runs else rec.reason[-1]}
@@ -99,15 +101,16 @@ def one(number: int) -> dict:
             "estimate_error": abs(rec.balance_roll[int(len(rec.balance_roll) * 0.25)][1] - float(side_calm[-600:, 0].mean()))}
 
 
-def prepare(library: str) -> None:
+def prepare(library: str, belt: tuple[float, float] | None) -> None:
     FIRMWARE.append(fwcore.Firmware(Path(library)))
+    BELT[0] = belt
 
 
 def summary(results: list[dict]) -> dict:
     good = [r for r in results if r["good"]]
     out = {"robots": len(results), "good": len(good), "seconds_each": SECONDS,
            "by_delay": {str(d): [sum(r["good"] for r in results if r["delay"] == d), sum(r["delay"] == d for r in results)] for d in (0, 1, 2)},
-           "failed": [{k: r[k] for k in ("number", "delay", "noise", "floor", "ended_s", "reason")} for r in results if not r["good"]]}
+           "failed": [{k: r[k] for k in ("number", "delay", "noise", "floor", "slack", "ended_s", "reason")} for r in results if not r["good"]]}
     out["turned_within_5_deg"] = sum(r["turn_done"] for r in good)
     for key in ("sway_roll", "sway_pitch", "lean_after_push", "opposed", "fastest_wheel", "turn_error", "estimate_error"):
         values = [r[key] for r in good]
@@ -119,10 +122,11 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--runs", type=int, default=1000)
     parser.add_argument("--first", type=int, default=0, help="number of the first robot; its number is its random seed")
+    parser.add_argument("--slack", type=float, nargs=2, default=None, metavar=("LEAST", "MOST"), help="counts of slack in the belt")
     parser.add_argument("--least", type=float, default=0.0, help="exit status 1 below this share of good runs")
     args = parser.parse_args(argv)
     library = str(fwcore.build())
-    with multiprocessing.Pool(initializer=prepare, initargs=(library,)) as pool:
+    with multiprocessing.Pool(initializer=prepare, initargs=(library, args.slack)) as pool:
         results = pool.map(one, range(args.first, args.first + args.runs), chunksize=4)
     s = summary(results)
     print(json.dumps(s, indent=1))

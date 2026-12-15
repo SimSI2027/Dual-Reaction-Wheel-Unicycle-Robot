@@ -37,3 +37,17 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing, no signi
   linear model without extra delay (slowest mode grows 12 % a second at 0.5 Hz; seen in the run: from 0.7° to 8° in 10 s). On most robots a rolling wheel
   pushes the body back (−12 °/s² per count per tick on the nominal one); on this one its numbers happen to cancel to −2. Then the position hold, 1700 and far
   above the linear optimum, winds up a slow swing. With half the position hold it is stable.
+- **The S4 controller with the belt in the model** (robots 0 to 998, the same robots each time; `monte_carlo.py --runs 999 --slack LEAST MOST`):
+
+| Plant | Stood | of these by extra delay 0 / 5 / 10 ms | Turned 90° | Sway front to back, median / 95 % | Stopped by |
+|---|---|---|---|---|---|
+| older drive, no belt (S4) | 949 | 327 of 328 / 324 of 324 / 298 of 347 | 921 | 0.29° / 0.51° | tilt 47 |
+| belt, slack 0 | 677 | 235 / 247 / 195 | 629 | 0.58° / 1.71° | drive wheel too fast 312 |
+| belt, slack 0 to 6 counts | 677 | 244 / 250 / 183 | 613 | 0.63° / 3.84° | drive wheel too fast 313 |
+| belt, slack 10 counts | 663 | 240 / 241 / 182 | 549 | 0.76° / 4.74° | drive wheel too fast 326 |
+| belt, slack 6 to 14 counts (as measured) | **655** | 239 / 241 / 175 | 556 | 0.77° / 4.65° | drive wheel too fast 336 |
+
+  (In every row 3 robots never started: sensor too noisy, reason 24.)
+- **What this says**: the S4 gains do not suit the drive as the belt fit sees it. Most of the loss is there **without any slack**: it comes from
+  the slower motor (60 ms) and the longer dead time, which the older fit had hidden in other numbers. The slack itself costs a few more
+  robots and, above all, sway and precision. So the retuning matters at least as much as the take-up.
