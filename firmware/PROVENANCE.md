@@ -36,7 +36,7 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `core/boot_info.h`, `core/update.c` | 07-bootloader BL-4, "At every reset"; SF-19; command `50` of 02-protocol |
 | `scripts/design_control.py`, `scripts/monte_carlo.py` | the data pack's plant model; standard control theory (LQR, sensitivity function) with numpy and scipy |
 | `core/fw_math.h` | textbook octant reduction; polynomial fitted by our own script; compared with the PC's library |
-| `hal/stm32f1/regs.h`, `chip.c`, `serial.c`, `hal_f103.c`, `startup.c`, `app/vectors.c` | ST's reference manual RM0008, core manual PM0056, datasheet DS5792; 01-hardware, 05-timing; names are ours |
+| `hal/stm32f1/regs.h`, `chip.c`, `serial.c`, `hal_f103.c`, `wiring.c`, `startup.c`, `app/vectors.c` | ST's reference manual RM0008, core manual PM0056, datasheet DS5792; 01-hardware, 05-timing; names are ours |
 | `boot/boot_flash.c`, `boot/boot_hal_f103.c`, `boot/boot_update.c`, `boot/vectors.c` | PM0075 (flash programming), RM0008; 07-bootloader BL-2, BL-5 to BL-8 |
 | `link/stm32f103rc.ld`, `scripts/build_target.py` | 07-bootloader, flash layout; DS5792 memory sizes; GNU ld's manual |
 | `tests/board/invented_values.h` | invented, and says so |
