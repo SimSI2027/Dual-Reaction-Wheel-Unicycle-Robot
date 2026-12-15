@@ -60,16 +60,30 @@ void control_step(const control_in_t *in, control_out_t *out);
 bool control_turn_by(int16_t tenths_of_degree);   /* command 10; false = not taken */
 bool control_turn_end(void);                      /* command 11 */
 bool control_calibrate(void);                     /* C1, command 20 */
+bool control_turning(void);                       /* a turn by angle or a burst is in progress */
+bool control_calibrating(void);
+void control_balance_point(int16_t *roll_cd, int16_t *pitch_cd); /* CT-14, kept between runs; command 24 */
 
 /* ---- commands (02-protocol): what each valid frame does, and when it is refused (PR-11, PR-12) ---- */
+#define COMMANDS_MAX_EVENTS 8
+#define PAGE_ALL_FLAGS      5u       /* PR-17: reached by command 60 only */
+#define SAVE_MIN_TICKS      2000u    /* ST-4: at most one save in 10 s */
+#define ADOPT_MIN_RUN_TICKS 2000u    /* command 24: after a run of at least 10 s */
 typedef struct {
-    uint8_t  page;                   /* 1 to 4, shown in the status line (PR-14) */
+    uint8_t  page;                   /* 1 to 5, shown in the status line (PR-14, PR-17) */
     uint16_t flags;                  /* FLAG_CMD_REFUSED */
     uint16_t reset_request;          /* 0, or the word for the backup register (update mode); acted on by the main loop */
     bool     save_request;           /* command 30 passed its checks: the main loop runs the save */
+    uint32_t save_tick;              /* when the last save was taken; 0 = none since power-on */
+    uint8_t  n_events;               /* F3 events 7 and 8, for telemetry */
+    sup_event_t events[COMMANDS_MAX_EVENTS];
 } commands_state_t;
 void commands_init(void);
 void commands_handle(const pp_frame_t *frame, sup_t *sup); /* calls sup_on_valid_frame() first: PR-8 */
+void commands_settings_refused(void);                      /* a damaged settings frame was dropped (PR-11) */
+void commands_clear_events(void);                          /* telemetry has taken them */
+bool commands_take_save_request(void);                     /* main loop */
+uint16_t commands_take_reset_request(void);                /* main loop */
 const commands_state_t *commands_state(void);
 
 /* ---- telemetry (02-protocol F1, F2, F3) and status line (PR-13): bytes out ---- */

@@ -36,3 +36,14 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing.
   something real to carry; values and bounds are placeholders for T6.
 - `modules.h` gained `settings_init`, `settings_bounds`, `settings_set_features`, `settings_factory`, `settings_apply`.
 - Zeros limited to ±2° as the work plan says, although the command table allows ±3°: question Q18, for the owner.
+
+## T2 commands (done)
+
+- `core/commands.c`, `test_commands` (985 checks): every row of the key, joystick, short-command, command and settings-frame
+  tables, taken and refused. The case "stop in the first tick, through `fw_tick`" needs telemetry to link and comes with T3.
+- **Decisions**: flag 128 is cleared by a command, `C1`/`C2` or settings frame that is taken, not by keys or the stick (the app
+  repeats the stick, the flag would vanish at once). A refused `C1`/`C2` raises it; unknown short commands (`C3` too) are ignored
+  without it. Commands `11`, `20`, `24`, `60` need argument 0. Command `24` is refused if the estimate lies outside the zero range.
+  Command `30` is refused while a taken save is pending and for 10 s after it (ST-4).
+- `modules.h` gained the control queries the command table needs (`control_turning`, `control_calibrating`,
+  `control_balance_point`), the save and reset requests and the event queue of the command module.

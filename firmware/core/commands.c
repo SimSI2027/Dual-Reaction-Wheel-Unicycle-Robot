@@ -1,0 +1,199 @@
+/* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
+/* SPDX-License-Identifier: MIT */
+/*
+ * What each valid Bluetooth frame does, and when it is refused (02-protocol,
+ * PR-8 to PR-12, PR-17). The parser has already checked the frame's form; this
+ * file checks only whether it may be taken now. A command that is not taken
+ * changes nothing and raises flag 128 until the next one that is taken.
+ */
+#include <string.h>
+
+#include "modules.h"
+
+/* Command bytes (79 78 CC) and short commands (79 76 VV). */
+enum {
+    CC_TURN = 0x10, CC_TURN_END = 0x11, CC_CALIBRATE = 0x20, CC_ROLL_ZERO = 0x22, CC_PITCH_ZERO = 0x23, CC_ADOPT = 0x24,
+    CC_SAVE = 0x30, CC_DEFAULTS = 0x32, CC_FEATURES = 0x40, CC_UPDATE = 0x50, CC_PAGE_5 = 0x60,
+    VV_CALIBRATE = 0xC1, VV_FACTORY_ZERO = 0xC2
+};
+
+/* Arguments that say "yes, this one". */
+#define ARG_SAVE      0x5356
+#define ARG_DEFAULTS  0x4446
+#define ARG_UPDATE    0x5550
+#define TURN_LIMIT    3600   /* 360.0 deg */
+#define FACTORY_ROLL  300
+#define FACTORY_PITCH 100
+
+static commands_state_t st;
+
+void commands_init(void)
+{
+    memset(&st, 0, sizeof st);
+    st.page = 1; /* PR-14 */
+}
+
+const commands_state_t *commands_state(void) { return &st; }
+
+void commands_clear_events(void) { st.n_events = 0; }
+
+bool commands_take_save_request(void)
+{
+    bool wanted = st.save_request;
+    st.save_request = false;
+    return wanted;
+}
+
+uint16_t commands_take_reset_request(void)
+{
+    uint16_t word = st.reset_request;
+    st.reset_request = 0;
+    return word;
+}
+
+static void event(uint8_t id, int32_t a, int32_t b, int32_t c)
+{
+    if (st.n_events >= COMMANDS_MAX_EVENTS) { return; }
+    sup_event_t *e = &st.events[st.n_events++];
+    e->id = id;
+    e->a = (int16_t)a;
+    e->b = (int16_t)b;
+    e->c = (int16_t)c;
+}
+
+static void verdict(bool taken)
+{
+    if (taken) { st.flags &= (uint16_t)~FLAG_CMD_REFUSED; }
+    else { st.flags |= FLAG_CMD_REFUSED; }
+}
+
+void commands_settings_refused(void)
+{
+    verdict(false);
+    event(EVENT_SETTINGS, SETTINGS_EVENT_REFUSED, 0, 0);
+}
+
+static bool motors_off(const sup_t *sup) { return !sup_motors_on(sup); }
+
+/* "Running, stick released": a joystick direction is a command of its own and goes first. */
+static bool running_released(const sup_t *sup) { return sup->mode == MODE_RUNNING && !sup->dir_active; }
+
+static bool calibrate(const sup_t *sup)
+{
+    return running_released(sup) && !control_turning() && control_calibrate();
+}
+
+/* Command 24: the balance-point estimate becomes the zeros. */
+static bool adopt_balance_point(const sup_t *sup)
+{
+    int16_t roll, pitch;
+    if (!motors_off(sup) || sup->run_ticks < ADOPT_MIN_RUN_TICKS) { return false; }
+    control_balance_point(&roll, &pitch);
+    return settings_set_zeros(roll, pitch);
+}
+
+static bool save(const sup_t *sup)
+{
+    if (!sup_lying_still(sup) || !sup_may_save(sup) || sup->saving || st.save_request) { return false; }
+    if (st.save_tick != 0u && sup->tick - st.save_tick < SAVE_MIN_TICKS) { return false; }
+    st.save_tick = sup->tick;
+    st.save_request = true;
+    return true;
+}
+
+static bool run_command(uint8_t cc, int16_t arg, sup_t *sup)
+{
+    const settings_t *s = settings_get();
+    switch (cc) {
+    case CC_TURN:
+        return arg >= -TURN_LIMIT && arg <= TURN_LIMIT && running_released(sup) && !control_calibrating() && control_turn_by(arg);
+    case CC_TURN_END:
+        return arg == 0 && control_turning() && control_turn_end();
+    case CC_CALIBRATE:
+        return arg == 0 && calibrate(sup);
+    case CC_ROLL_ZERO:
+        return motors_off(sup) && settings_set_zeros(arg, s->zero_pitch_cd);
+    case CC_PITCH_ZERO:
+        return motors_off(sup) && settings_set_zeros(s->zero_roll_cd, arg);
+    case CC_ADOPT:
+        return arg == 0 && adopt_balance_point(sup);
+    case CC_SAVE:
+        return arg == ARG_SAVE && save(sup);
+    case CC_DEFAULTS:
+        if (arg != ARG_DEFAULTS || !motors_off(sup)) { return false; }
+        settings_factory();
+        event(EVENT_SETTINGS, SETTINGS_EVENT_DEFAULTS, 0, 0);
+        return true;
+    case CC_FEATURES:
+        return motors_off(sup) && arg >= 0 && settings_set_features((uint16_t)arg);
+    case CC_UPDATE:
+        if (arg != ARG_UPDATE || !sup_may_enter_update(sup)) { return false; }
+        st.reset_request = ARG_UPDATE;
+        return true;
+    default:
+        return false;
+    }
+}
+
+static void take_settings(const pp_frame_t *f, const sup_t *sup)
+{
+    bool taken = false;
+    if (st.page >= 1u && st.page <= 3u && motors_off(sup)) { /* PR-11 */
+        settings_t next = *settings_get();
+        for (int slot = 0; slot < 5; slot++) {
+            if (f->present[slot]) { next.gain[5 * (st.page - 1) + slot] = f->values[slot]; }
+        }
+        taken = settings_apply(&next); /* every value in bounds, or none is taken */
+    }
+    verdict(taken);
+    event(EVENT_SETTINGS, taken ? SETTINGS_EVENT_TAKEN : SETTINGS_EVENT_REFUSED, 0, 0);
+}
+
+void commands_handle(const pp_frame_t *frame, sup_t *sup)
+{
+    bool taken;
+
+    sup_on_valid_frame(sup); /* PR-8: any valid frame */
+
+    switch (frame->kind) {
+    case PP_FRAME_KEY:
+        if (frame->key == 1u) { sup_request_start(sup, SUP_SRC_KEY); }
+        else if (frame->key == 2u) { sup_request_stop(sup, SUP_SRC_KEY); }
+        else if (frame->key == 8u) { st.page = (uint8_t)(st.page >= 4u ? 1u : st.page + 1u); }
+        break;
+
+    case PP_FRAME_JOYSTICK:
+        sup_set_direction(sup, frame->angle);
+        break;
+
+    case PP_FRAME_SHORT:
+        if (frame->value == VV_CALIBRATE) {
+            taken = calibrate(sup);
+        } else if (frame->value == VV_FACTORY_ZERO) {
+            taken = motors_off(sup) && settings_set_zeros(FACTORY_ROLL, FACTORY_PITCH);
+        } else {
+            break; /* ignored, C3 too */
+        }
+        verdict(taken);
+        event(EVENT_COMMAND, frame->value, 0, taken ? 0 : 1);
+        break;
+
+    case PP_FRAME_COMMAND:
+        if (frame->command == CC_PAGE_5 && frame->argument == 0) { /* PR-17: flag 128 untouched */
+            st.page = PAGE_ALL_FLAGS;
+            event(EVENT_COMMAND, frame->command, 0, 0);
+            break;
+        }
+        taken = run_command(frame->command, frame->argument, sup);
+        verdict(taken);
+        event(EVENT_COMMAND, frame->command, frame->argument, taken ? 0 : 1);
+        break;
+
+    case PP_FRAME_SETTINGS:
+        take_settings(frame, sup);
+        break;
+
+    default:
+        break;
+    }
+}

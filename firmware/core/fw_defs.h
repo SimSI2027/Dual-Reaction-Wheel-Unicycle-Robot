@@ -52,6 +52,15 @@ typedef enum {
     REASON_START_TRIAL = 28
 } fw_reason_t;
 
+/* F3 event numbers beyond the supervisor's (02-protocol, "F3"). */
+#define EVENT_SETTINGS  7
+#define EVENT_COMMAND   8
+#define SETTINGS_EVENT_TAKEN    1
+#define SETTINGS_EVENT_REFUSED  2
+#define SETTINGS_EVENT_SAVED    3
+#define SETTINGS_EVENT_FAILED   4
+#define SETTINGS_EVENT_DEFAULTS 5
+
 /* Flags (02-protocol). Page 4 shows only FLAGS_V1_MASK; F2 carries all. */
 #define FLAG_SAVED_IN_USE     1u
 #define FLAG_NO_SAVED_BLOCK   2u

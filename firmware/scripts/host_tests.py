@@ -26,7 +26,7 @@ ROOT = FW.parent
 BUILD = FW / "build" / "host"
 PACK = ROOT / "docs" / "research" / "data-pack"
 
-CORE = ["core/crc.c", "core/sf_run.c", "core/supervisor.c", "core/proto_parser.c", "core/joystick.c", "core/settings.c"]
+CORE = ["core/crc.c", "core/sf_run.c", "core/supervisor.c", "core/proto_parser.c", "core/joystick.c", "core/settings.c", "core/commands.c"]
 BOOT = ["boot/sha256.c", "boot/bl_image.c", "boot/bl_journal.c", "boot/bl_decide.c"]
 INCLUDES = ["core", "boot", "board", "hal", "tests/host"]
 
@@ -39,6 +39,8 @@ TESTS = {
     "boot": ["tests/host/test_boot.c", "core/crc.c", *BOOT],
     "board": ["tests/host/test_board.c"],
     "settings": ["tests/host/test_settings.c", "core/settings.c"],
+    "commands": ["tests/host/test_commands.c", "core/commands.c", "core/settings.c", "core/proto_parser.c", "core/crc.c",
+                 "core/supervisor.c", "core/sf_run.c", "core/joystick.c"],
 }
 REPLAY = ["tests/replay/replay_cli.c", "core/sf_run.c"]
 # Skeleton files: their modules are not written yet, so they are type-checked only, not linked.

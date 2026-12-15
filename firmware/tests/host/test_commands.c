@@ -1,0 +1,360 @@
+/* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
+/* SPDX-License-Identifier: MIT */
+/*
+ * T2: every frame of 02-protocol, taken and refused as its table says (PR-9 to
+ * PR-12, PR-17). The frames go through the real parser and the real supervisor;
+ * the control law's calls are recorded by the stand-ins below.
+ */
+#include <string.h>
+
+#include "crc.h"
+#include "modules.h"
+#include "t.h"
+
+/* ---- stand-ins for the control law ---- */
+static bool turning, calibrating;
+static int turn_calls, end_calls, cal_calls;
+static int16_t last_turn;
+static int16_t balance_roll = 350, balance_pitch = 80;
+static bool refuse_turn;
+bool control_turn_by(int16_t t) { turn_calls++; last_turn = t; if (refuse_turn) { return false; } turning = true; return true; }
+bool control_turn_end(void) { end_calls++; turning = false; return true; }
+bool control_calibrate(void) { cal_calls++; calibrating = true; return true; }
+bool control_turning(void) { return turning; }
+bool control_calibrating(void) { return calibrating; }
+void control_balance_point(int16_t *r, int16_t *p) { *r = balance_roll; *p = balance_pitch; }
+
+static const sup_boot_t BOOT_OK = {.sensor_ok = true, .storage_ok = true, .clock_ok = true};
+static sup_t sup;
+static sup_in_t in;
+static sup_out_t out;
+static pp_t parser;
+static uint32_t now;
+static int16_t gyro_tick;
+
+static void tick(void)
+{
+    in.s.gyro_raw[0] = gyro_tick++;
+    sup_step(&sup, &in, &out);
+    now++;
+}
+
+static void ticks(int n)
+{
+    for (int i = 0; i < n; i++) { tick(); }
+}
+
+static void feed(const uint8_t *b, int n)
+{
+    pp_frame_t f;
+    for (int i = 0; i < n; i++) {
+        pp_push(&parser, b[i], now);
+        while (pp_next(&parser, now, &f)) { commands_handle(&f, &sup); }
+    }
+}
+
+static void key(uint8_t k) { const uint8_t b[] = {0x79, 0x62, k, 0x0A, 0x0D}; feed(b, 5); }
+static void joystick(uint8_t a, uint8_t c) { const uint8_t b[] = {0x79, 0x64, a, c, 0x0A, 0x0D}; feed(b, 6); }
+static void short_cmd(uint8_t v) { const uint8_t b[] = {0x79, 0x76, v, 0x0A, 0x0D}; feed(b, 5); }
+
+static void command(uint8_t cc, int arg)
+{
+    uint8_t b[] = {0x79, 0x78, cc, (uint8_t)((unsigned)arg >> 8), (uint8_t)arg, 0, 0x0A, 0x0D};
+    b[5] = crc8_smbus(&b[2], 3);
+    feed(b, 8);
+}
+
+static void settings_frame(const uint32_t *v, const uint8_t *len)
+{
+    uint8_t b[34] = {0xAA, 0xAF};
+    int n = 7;
+    for (int s = 0; s < 5; s++) {
+        b[2 + s] = len[s];
+        uint32_t x = v[s];
+        for (int d = len[s] - 1; d >= 0; d--) { b[n + d] = (uint8_t)('0' + x % 10u); x /= 10u; }
+        n += len[s];
+    }
+    b[n++] = 0x0A; b[n++] = 0x0D;
+    feed(b, n);
+}
+
+/* The last event of this kind since the last clear; 0 if none. */
+static const sup_event_t *last_event(uint8_t id)
+{
+    const commands_state_t *c = commands_state();
+    for (int i = c->n_events - 1; i >= 0; i--) {
+        if (c->events[i].id == id) { return &c->events[i]; }
+    }
+    return 0;
+}
+
+static bool refused(void) { return (commands_state()->flags & FLAG_CMD_REFUSED) != 0; }
+
+/* Command 8 event: (command byte, argument, 0 taken / 1 refused). */
+static bool reported(uint8_t cc, int arg, int taken)
+{
+    const sup_event_t *e = last_event(EVENT_COMMAND);
+    return e && e->a == cc && e->b == (int16_t)arg && e->c == (taken ? 0 : 1);
+}
+
+/* Did the last command get taken? Flag, event and nothing else said. */
+static void expect(uint8_t cc, int arg, bool taken)
+{
+    CHECK_EQ(refused(), !taken);
+    CHECK(reported(cc, arg, taken));
+    commands_clear_events();
+}
+
+static void upright(void)
+{
+    memset(&in, 0, sizeof in);
+    in.s.roll_cd = 300; in.s.pitch_cd = 100; in.s.zero_roll_cd = 300; in.s.zero_pitch_cd = 100;
+    in.s.battery_mv = 24000; in.s.sample_new = true; in.attitude_settled = true;
+}
+
+/* Powered on, upright and quiet, 5 s later. */
+static void ready(void)
+{
+    sup_init(&sup, &BOOT_OK);
+    pp_init(&parser);
+    commands_init();
+    settings_init();
+    turning = calibrating = refuse_turn = false;
+    turn_calls = end_calls = cal_calls = 0;
+    upright();
+    now = 0;
+    ticks(START_UPTIME_TICKS);
+}
+
+static void lying_still(void)
+{
+    ready();
+    in.s.pitch_cd = -9500;
+    ticks(STILL_TICKS + 2);
+}
+
+static void running(void)
+{
+    ready();
+    key(1);
+    ticks(SOFT_CALM_TICKS + 5);
+    joystick(0xFF, 0xFF); /* released */
+    tick();
+    CHECK_EQ(sup.mode, MODE_RUNNING);
+}
+
+static void test_keys_and_joystick(void)
+{
+    ready();
+    CHECK_EQ(commands_state()->page, 1);
+    key(1); tick(); CHECK(out.motors_on);                    /* key 1: start */
+    key(2); tick(); CHECK(!out.motors_on);                   /* key 2: stop, in the tick of the frame */
+    CHECK_EQ(out.events[0].b, SUP_SRC_KEY);
+
+    /* key 8: 1, 2, 3, 4, 1 */
+    ready();
+    for (int p = 2; p <= 5; p++) { key(8); CHECK_EQ(commands_state()->page, p == 5 ? 1 : p); }
+
+    /* any other key does nothing, not even to flag 128 */
+    for (int k = 0; k < 256; k++) {
+        if (k == 1 || k == 2 || k == 8) { continue; }
+        ready();
+        key((uint8_t)k); tick();
+        CHECK(!out.motors_on && !out.run_started && commands_state()->page == 1 && !refused() && commands_state()->n_events == 0);
+        CHECK(!commands_state()->save_request && commands_state()->reset_request == 0);
+    }
+
+    running();
+    joystick(0xFF, 0x0F); tick();                            /* forward, 270 */
+    CHECK(out.direction_active && out.direction_angle == 270);
+    joystick(0xFF, 0xFF); tick(); CHECK(!out.direction_active);
+
+    /* every frame renews the link (PR-8), even one that is refused */
+    ready(); key(1); tick();
+    for (int i = 0; i < 4; i++) { ticks(SF6_LINK_TICKS - 5); command(0x99, 0); }
+    CHECK(out.motors_on);
+}
+
+static void test_short_commands(void)
+{
+    /* C1: running, stick released, no turn */
+    running(); short_cmd(0xC1); CHECK_EQ(cal_calls, 1); expect(0xC1, 0, true);
+    ready(); short_cmd(0xC1); CHECK_EQ(cal_calls, 0); expect(0xC1, 0, false);
+    running(); turning = true; short_cmd(0xC1); CHECK_EQ(cal_calls, 0); expect(0xC1, 0, false);
+    running(); joystick(0xFF, 0x0F); tick(); commands_clear_events(); short_cmd(0xC1); CHECK_EQ(cal_calls, 0); expect(0xC1, 0, false);
+    ready(); key(1); tick(); short_cmd(0xC1); expect(0xC1, 0, false); /* starting is not running */
+
+    /* C2: factory zeros, motors off */
+    ready(); settings_set_zeros(350, 50); short_cmd(0xC2);
+    CHECK_EQ(settings_get()->zero_roll_cd, 300); CHECK_EQ(settings_get()->zero_pitch_cd, 100); expect(0xC2, 0, true);
+    running(); settings_set_zeros(350, 50); short_cmd(0xC2); CHECK_EQ(settings_get()->zero_roll_cd, 350); expect(0xC2, 0, false);
+
+    /* C3 and every other value: ignored */
+    for (int v = 0; v < 256; v++) {
+        if (v == 0xC1 || v == 0xC2) { continue; }
+        lying_still();
+        settings_set_zeros(350, 50);
+        short_cmd((uint8_t)v);
+        CHECK(!refused() && commands_state()->n_events == 0 && cal_calls == 0 && settings_get()->zero_roll_cd == 350);
+    }
+}
+
+static void test_turn_commands(void)
+{
+    /* 10: running, stick released, no calibration */
+    running(); command(0x10, 900); CHECK(turn_calls == 1 && last_turn == 900); expect(0x10, 900, true);
+    running(); command(0x10, -3600); CHECK_EQ(last_turn, -3600); expect(0x10, -3600, true);
+    running(); command(0x10, 3601); CHECK_EQ(turn_calls, 0); expect(0x10, 3601, false);
+    running(); command(0x10, -3601); expect(0x10, -3601, false);
+    ready(); command(0x10, 900); CHECK_EQ(turn_calls, 0); expect(0x10, 900, false);
+    running(); calibrating = true; command(0x10, 900); CHECK_EQ(turn_calls, 0); expect(0x10, 900, false);
+    running(); joystick(0xB4, 0x00); tick(); commands_clear_events(); command(0x10, 900); expect(0x10, 900, false);
+    running(); refuse_turn = true; command(0x10, 900); expect(0x10, 900, false); /* the control law says no */
+
+    /* 11: only while a turn is in progress */
+    running(); turning = true; command(0x11, 0); CHECK_EQ(end_calls, 1); expect(0x11, 0, true);
+    running(); command(0x11, 0); CHECK_EQ(end_calls, 0); expect(0x11, 0, false);
+    running(); turning = true; command(0x11, 1); CHECK_EQ(end_calls, 0); expect(0x11, 1, false);
+
+    /* 20: as C1 */
+    running(); command(0x20, 0); CHECK_EQ(cal_calls, 1); expect(0x20, 0, true);
+    running(); turning = true; command(0x20, 0); expect(0x20, 0, false);
+    running(); command(0x20, 1); CHECK_EQ(cal_calls, 0); expect(0x20, 1, false);
+}
+
+static void test_settings_commands(void)
+{
+    /* 22, 23: a zero by value, motors off */
+    ready(); command(0x22, 350); CHECK(settings_get()->zero_roll_cd == 350 && settings_get()->zero_pitch_cd == 100); expect(0x22, 350, true);
+    ready(); command(0x22, 501); CHECK_EQ(settings_get()->zero_roll_cd, 300); expect(0x22, 501, false);
+    ready(); command(0x22, -1); expect(0x22, -1, false);
+    ready(); command(0x23, -100); CHECK_EQ(settings_get()->zero_pitch_cd, -100); expect(0x23, -100, true);
+    ready(); command(0x23, 301); CHECK_EQ(settings_get()->zero_pitch_cd, 100); expect(0x23, 301, false);
+    running(); command(0x22, 350); CHECK_EQ(settings_get()->zero_roll_cd, 300); expect(0x22, 350, false);
+    running(); command(0x23, 0); expect(0x23, 0, false);
+
+    /* 24: motors off, after a run of at least 10 s */
+    ready(); command(0x24, 0); CHECK_EQ(settings_get()->zero_roll_cd, 300); expect(0x24, 0, false);
+    running();
+    while (sup.run_ticks < ADOPT_MIN_RUN_TICKS) { joystick(0xFF, 0xFF); tick(); }
+    command(0x24, 0); expect(0x24, 0, false);               /* still running */
+    key(2); tick(); commands_clear_events();
+    command(0x24, 0);
+    CHECK_EQ(settings_get()->zero_roll_cd, 350); CHECK_EQ(settings_get()->zero_pitch_cd, 80); expect(0x24, 0, true);
+    settings_init(); balance_roll = 900; command(0x24, 0); CHECK_EQ(settings_get()->zero_roll_cd, 300); expect(0x24, 0, false);
+    balance_roll = 350;
+    running(); ticks(100); key(2); tick(); command(0x24, 0); expect(0x24, 0, false); /* a short run */
+
+    /* 32: built-in gains and factory zeros, motors off; argument 0x4446 */
+    ready(); settings_set_gain(0, 1); settings_set_zeros(350, 50);
+    command(0x32, 0x4446);
+    CHECK(settings_get()->zero_roll_cd == 300 && settings_get()->gain[0] == 600);
+    CHECK(last_event(EVENT_SETTINGS) && last_event(EVENT_SETTINGS)->a == SETTINGS_EVENT_DEFAULTS);
+    expect(0x32, 0x4446, true);
+    ready(); settings_set_gain(0, 1); command(0x32, 0x4445); CHECK_EQ(settings_get()->gain[0], 1); expect(0x32, 0x4445, false);
+    running(); command(0x32, 0x4446); expect(0x32, 0x4446, false);
+
+    /* 40: features, motors off */
+    ready(); command(0x40, 5); CHECK_EQ(settings_get()->features, 5); expect(0x40, 5, true);
+    ready(); command(0x40, 8); CHECK_EQ(settings_get()->features, 7); expect(0x40, 8, false);
+    ready(); command(0x40, -1); expect(0x40, -1, false);
+    running(); command(0x40, 0); CHECK_EQ(settings_get()->features, 7); expect(0x40, 0, false);
+}
+
+static void test_save_and_update(void)
+{
+    /* 30: motors off, lying still 2 s, argument 0x5356, once in 10 s */
+    lying_still(); command(0x30, 0x5356); CHECK(commands_state()->save_request); expect(0x30, 0x5356, true);
+    CHECK(commands_take_save_request()); CHECK(!commands_take_save_request());
+    command(0x30, 0x5356); CHECK(!commands_state()->save_request); expect(0x30, 0x5356, false); /* too soon */
+    ticks(SAVE_MIN_TICKS); command(0x30, 0x5356); expect(0x30, 0x5356, true);
+    lying_still(); command(0x30, 0x5355); CHECK(!commands_state()->save_request); expect(0x30, 0x5355, false);
+    ready(); ticks(STILL_TICKS); command(0x30, 0x5356); expect(0x30, 0x5356, false); /* upright: somebody holds it */
+    ready(); in.s.pitch_cd = -9500; ticks(STILL_TICKS - 2); command(0x30, 0x5356); expect(0x30, 0x5356, false);
+    lying_still(); sup.saving = true; command(0x30, 0x5356); expect(0x30, 0x5356, false);
+    lying_still(); sup.no_storage = true; command(0x30, 0x5356); expect(0x30, 0x5356, false); /* Q5: no saving */
+
+    /* 50: update bootloader, motors off, lying still 2 s, argument 0x5550 */
+    lying_still(); command(0x50, 0x5550); CHECK_EQ(commands_state()->reset_request, 0x5550); expect(0x50, 0x5550, true);
+    CHECK_EQ(commands_take_reset_request(), 0x5550); CHECK_EQ(commands_take_reset_request(), 0);
+    lying_still(); command(0x50, 0x5551); CHECK_EQ(commands_state()->reset_request, 0); expect(0x50, 0x5551, false);
+    ready(); command(0x50, 0x5550); CHECK_EQ(commands_state()->reset_request, 0); expect(0x50, 0x5550, false);
+    running(); command(0x50, 0x5550); CHECK_EQ(commands_state()->reset_request, 0); expect(0x50, 0x5550, false);
+    lying_still(); sup.no_storage = true; command(0x50, 0x5550); expect(0x50, 0x5550, true); /* needs no EEPROM */
+}
+
+static void test_page_5_and_flag_128(void)
+{
+    /* 60: always; neither sets nor clears flag 128 (PR-17) */
+    ready(); command(0x60, 0); CHECK_EQ(commands_state()->page, PAGE_ALL_FLAGS); CHECK(!refused()); CHECK(reported(0x60, 0, 1));
+    key(8); CHECK_EQ(commands_state()->page, 1);             /* from 5: 1 */
+    command(0x99, 0); CHECK(refused());                       /* unknown: flag 128 */
+    command(0x60, 0); CHECK(refused() && commands_state()->page == 5);
+    running(); command(0x60, 0); CHECK_EQ(commands_state()->page, 5);
+
+    /* flag 128 stays until the next command that is taken (PR-12) */
+    ready(); command(0x99, 7); expect(0x99, 7, false);
+    CHECK(refused()); key(8); joystick(0xFF, 0xFF); key(2); tick(); CHECK(refused()); /* keys and the stick do not clear it */
+    command(0x23, 100); CHECK(!refused());
+    command(0x23, 999); CHECK(refused()); short_cmd(0xC2); CHECK(!refused());
+}
+
+static void test_settings_frame(void)
+{
+    static const uint8_t ALL[5] = {4, 2, 1, 2, 1}, FIRST[5] = {3, 0, 0, 0, 0}, NONE[5] = {0, 0, 0, 0, 0};
+    const uint32_t v[5] = {1234, 56, 7, 89, 9};
+    ready();
+    settings_frame(v, ALL);                                   /* page 1 */
+    CHECK_EQ(settings_get()->gain[0], 1234); CHECK_EQ(settings_get()->gain[1], 56); CHECK_EQ(settings_get()->gain[4], 9);
+    CHECK(!refused() && last_event(EVENT_SETTINGS)->a == SETTINGS_EVENT_TAKEN);
+    commands_clear_events();
+
+    key(8); key(8);                                           /* page 3 */
+    const uint32_t w[5] = {21, 31, 5, 20, 8};
+    static const uint8_t LEN3[5] = {2, 2, 1, 2, 1};
+    settings_frame(w, LEN3);
+    CHECK(settings_get()->gain[10] == 21 && settings_get()->gain[14] == 8);
+
+    /* one value out of bounds: the whole frame is refused, nothing changes */
+    ready();
+    const uint32_t bad[5] = {700, 2000, 0, 0, 0};              /* slot 2: at most 1000 */
+    static const uint8_t LENB[5] = {3, 4, 0, 0, 0};
+    settings_frame(bad, LENB);
+    CHECK(refused()); CHECK_EQ(settings_get()->gain[0], 600);
+    CHECK(last_event(EVENT_SETTINGS)->a == SETTINGS_EVENT_REFUSED);
+
+    /* a zero length leaves the slot alone */
+    ready(); settings_frame(v, FIRST); CHECK_EQ(settings_get()->gain[0], 234); CHECK_EQ(settings_get()->gain[1], 40);
+    ready(); settings_frame(v, NONE); CHECK(!refused()); CHECK_EQ(settings_get()->gain[0], 600);
+
+    /* only pages 1 to 3, only with the motors off */
+    for (int page = 4; page <= 5; page++) {
+        ready();
+        if (page == 5) { command(0x60, 0); } else { key(8); key(8); key(8); }
+        CHECK_EQ(commands_state()->page, page);
+        settings_frame(v, ALL);
+        CHECK(refused()); CHECK_EQ(settings_get()->gain[0], 600);
+    }
+    running(); settings_frame(v, ALL); CHECK(refused()); CHECK_EQ(settings_get()->gain[0], 600);
+
+    /* a taken frame clears flag 128, a damaged one sets it */
+    ready(); command(0x99, 0); settings_frame(v, ALL); CHECK(!refused());
+    commands_settings_refused(); CHECK(refused()); CHECK(last_event(EVENT_SETTINGS)->a == SETTINGS_EVENT_REFUSED);
+
+    /* events never overrun their queue */
+    ready();
+    for (int i = 0; i < 50; i++) { command(0x99, i); }
+    CHECK_EQ(commands_state()->n_events, COMMANDS_MAX_EVENTS);
+}
+
+int main(void)
+{
+    test_keys_and_joystick();
+    test_short_commands();
+    test_turn_commands();
+    test_settings_commands();
+    test_save_and_update();
+    test_page_5_and_flag_128();
+    test_settings_frame();
+    return t_done("commands");
+}
