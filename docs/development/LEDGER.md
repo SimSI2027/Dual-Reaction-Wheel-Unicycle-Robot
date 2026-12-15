@@ -1,7 +1,7 @@
 # Ledger
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-15: open firmware S5 done (the drive belt's slack measured, modelled and compensated; the owner's answers built in); no robot. Branch
+Last update: 2026-12-15: open firmware S6, independent review done ([REVIEW-S6](../firmware/REVIEW-S6.md)): **NO-GO for the bench today**; no code changed, no robot. Branch
 `cleanroom/fw2-framework`, not merged.
 
 ## 1. Current state
@@ -100,7 +100,10 @@ logs of [S4](../firmware/S4-LOG.md) and [S5](../firmware/S5-LOG.md).
 - **Tests:** `host_tests.py` (19 programs, R1 to R7, 18 of 18 model tests), `test_target.py` (47 checks), `monte_carlo.py`, `design_control.py --check`.
 - **14 board values are open**: a robot build does not compile. Tests use invented ones (`firmware/tests/board/`), never for the robot.
 - **Terminology:** *reaction-wheel unicycle robot*, **reaction wheel A / B** (`fly_a`, `fly_b` stay as data names).
-- **For the owner:** Q23 (tests M9 and M10 look at one noisy run and pass partly by luck; proposal in [QUESTIONS](../../firmware/QUESTIONS.md)); whether the app may send
+- **Review S6:** no path found that starts the motors uninvited or loses a stop, and the bootloader is sound. But there is no program the bench tests could run (12 of the 14
+  open values need one), a start with the drive wheel in the air runs its motor to full command, false or missed sensor samples go unnoticed, and the control law keeps a runaway
+  just below SF-3. Over 20 noise seeds M9, M10 and M11 pass in 17 to 18 on the belt drive; "19 of 20" was never built and would fail.
+- **For the owner:** Q23 (judge M9, M10 and M11 by their spread: REVIEW-S6, T1); a stop rule for wheels at 60 or more for 2 s (C2); stricter sensor rules (C3, S2, S3); whether the app may send
   settings frames for page 6 ([APP-CHANGES](../firmware/APP-CHANGES.md), row 7). Later: a signing key outside the repository (`pack_image.py keygen`), its public
   half in `firmware/boot/bl_key.h` (all zeros now).
 
@@ -111,7 +114,8 @@ logs of [S4](../firmware/S4-LOG.md) and [S5](../firmware/S5-LOG.md).
 | Session | Work | Robot |
 |---|---|---|
 | S1 to S5 | specification and data pack; safety core; the rest of the firmware, bootloader, simulation; the slack belt | done, on its branch |
-| **S6** | **independent review** of control law, bootloader and hardware layer against the specification; clean-room and privacy scan; the owner's answers built in; merge | none |
+| S6 | independent review: [REVIEW-S6](../firmware/REVIEW-S6.md) | done, on its branch |
+| **S6b** | **the review's fix list**, items 1 to 6: bench program first; merge | none |
 | S7 | open points and sensor delay measured, bench tests B1 to B12, upright tests U1 to U9, one approval at a time. **Needs a new flash approval**: "never flash" holds until the owner says otherwise | yes |
 
 Before S7, in the ordinary working copy: [what the app needs](../firmware/APP-CHANGES.md) (at least its points 1 and 2).
@@ -121,13 +125,10 @@ flywheels stopped drifting); **bike**: battery and charger check, then 0.6.1 on 
 
 The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadmap.md). Background: [development log](development-log.md).
 
-## 6. Start prompt for the next session (S6: independent review; Opus 5.5 xhigh, a fresh session)
+## 6. Start prompt for the next session (S6b: the review's fixes; Opus 5.5 High, a fresh session)
 
 > Work only in the clean-room clone, on `cleanroom/fw2-framework`. Read docs/firmware-spec/CLEANROOM.md and follow it strictly (never `.local/`, vendor
 > material or the private firmware; no forks, subagents or parallel workers; no robot: never connect, send or flash; create no signing key). Then read
-> docs/development/LEDGER.md, docs/firmware/STATUS.md, ARCHITECTURE.md, CONTROL.md, S4-LOG.md, S5-LOG.md, ACCEPTANCE-S5.md and firmware/QUESTIONS.md. You did not write this code:
-> review it against docs/firmware-spec/, requirement by requirement, in the order of "What Fable should check" in WORKPLAN.md. Look hardest at: the safe
-> state and the first instructions after reset (hal/stm32f1/chip.c, startup.c) against RM0008; the flash driver's address guard; that nothing starts an image
-> that was never verified; the belt code in core/control.c (follow_belt, take_up, eased) and whether its gains fit the model rather than the robot; the register model of tests/host/sim_chip.h and tests/target/chip.py, which was written by the same hand as the code it checks;
-> Monte Carlo robot 1862 (stands with the belt, still runs away on the older drive model); the margins with 10 ms more delay; the time budget's assumption of 2 cycles an instruction. Fix what is clear, with a test first;
-> write down the rest in docs/firmware/REVIEW-S6.md. Never loosen a criterion or a safety rule. Commit after every step, push, end with CI green.
+> docs/development/LEDGER.md and docs/firmware/REVIEW-S6.md. Work through its ranked fix list in order, starting with the bench program (G1, G2, B1, S1), which must not contain
+> any start. Items that touch the safety core or the specification need the owner's approval first: ask once, for all of them together. Tests first, with the faults in the raw
+> sensor data. Never loosen a criterion or a safety rule. Commit after every finding, push, end with CI green.
