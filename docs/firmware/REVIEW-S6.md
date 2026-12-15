@@ -77,3 +77,69 @@ power cut that leaves it without a readable state.** Checked: the decision list 
 | B3 | low | Every start checks the hash, not the signature. That is the specification's choice (an unsigned image cannot become confirmed), but whoever can write flash by the ROM loader can also write the journal | `boot_main.c:13-18` | Say so in 07-bootloader | Sonnet |
 | B4 | low | Anyone in Bluetooth range can erase the fallback slot while the bootloader is in update mode (begin needs no signature). The confirmed firmware is safe | `bl_proto.c:119-136` | Say so in 07-bootloader | Sonnet |
 
+## 4. Test design
+
+**Verdict: the logic tests (safety thresholds, parser, storage, journal, update protocol) are strong: exact thresholds from both sides, power cuts at every step, planted
+faults. The model tests are honest but rest on one noise sequence each, and four of them pass partly by luck.**
+
+**The change of M9 and M10 to 20 runs with at least 19 good ones is not in this branch**, neither here nor on the remote. At `6f9e3a2` both look at one run, and Q23 is still
+"open". So it could not be reviewed as built, but it could be tried: the repository's own tests, unchanged, with noise seeds 0 to 19 instead of seed 0:
+
+| Test | Belt drive | Older drive | With "at least 19 of 20" |
+|---|---|---|---|
+| M1, M2, M3, M4, M5, M12 | 20 | 20 | pass |
+| M8, M13 (one drive only) | 20 | — | pass |
+| M6 rest after driving | 19 (worst 1.54, limit 1.5) | 20 | passes at the edge |
+| **M9** turns | **18** | 20 | **fails** |
+| **M10** calibration | **17** | **17** | **fails** |
+| **M11** balance-point estimate | **17** | 20 | **fails** |
+
+| # | Severity | Finding | Evidence | Fix | Model |
+|---|---|---|---|---|---|
+| T1 | **high** (for trust) | **M9, M10 and also M11 pass by the luck of seed 0, and that luck chose a setting**: 380 was taken because M9 and M10 happen to pass there. "19 of 20" does not cure it: M10 is good in about 17 to 18 of 20, so that rule fails about two times in three, and whoever tunes next would again search for a lucky number | table above; S5-LOG "a choice the tests forced"; `acceptance.py:193-236` | Judge the spread, not a count, over 20 fixed seeds and both drives. M10 and M11: mean error at most 0.05°, standard deviation at most 0.10°, worst 0.25°. M9 at 360°: mean 0.7°, deviation 1.5°, worst 3.5° (seen on the heavy floor: 0.15, 1.08, 2.27). Then choose the limit again by the Monte Carlo numbers alone. Changes 08-acceptance: owner's word on Q23 | Opus |
+| T2 | medium | **Two tests hold a weakness in place.** M8's jump is added *behind* the filter, so it passes although a real false sample does not trip the rule (S2). `test_attitude` demands that missed samples change nothing (C3). And M8 never tries every second sample missing | `shim.c:15-21`; `test_attitude.c:235-245`; `acceptance.py:180-190` | Put the faults into the raw sensor data: one false sample of 300 to 2000 °/s, 1 of 2 and 3 of 4 missing, false edges | Opus |
+| T3 | medium | **The margin check in CI is too weak where it matters.** With 10 ms more delay it asks only for "stable": a sensitivity of 32 passes, and so would 1000. With 5 ms nothing is asked | `design_control.py:199` | At most 4.5 with 5 ms (today 3.9). For 10 ms print the worst value and set the limit after the delay is measured | Sonnet |
+| T4 | medium | **Monte Carlo in CI lets a big step back pass**: at least 97 % with the belt and 90 % on the older drive, where 99.7 % and 98.7 % were reached | `ci.yml:114, 117` | 98.5 % and 96 % | Sonnet |
+| T5 | medium | M2 to M6 run on the nominal plant, with pushes to one side and to the front only, wheel A blocked only, forward only. Nothing is ever grabbed or lifted while running (C2, S1) | `acceptance.py:91-169` | Both directions, both wheels, plants 0 to 8; new: grabbed while running, lifted while running | Sonnet |
+| T6 | low | The register models (`sim_chip.h`, `chip.py`) come from the same hand as the code, and "chip equals PC in 6,100 ticks" proves the compiler, not the control law. STATUS.md says both fairly | S4-LOG step 4 | Nothing on the PC; the bench decides | — |
+
+## 5. GO or NO-GO for the bench
+
+**NO-GO today.** Not because of the control law: there is no program that could be put on the robot for the bench, and starting this one with the wheels in the air would
+run the drive motor to full command.
+
+| # | Severity | What is missing | Evidence | Fix | Model |
+|---|---|---|---|---|---|
+| G1 | **critical** (for the session) | **The bench tests need a program that the build refuses to make.** 12 of the 14 open values can only be measured with our firmware running; with any of them open the robot build stops. No program has the single motor pulse of B3 or the delayed step of B7 either | `board_config.h:107-109`; 09-open-points "Still to be measured"; ARCHITECTURE §8; nothing for B3 or B7 in `firmware/` | A separate **bench program**: no control law, no start, no key 1, no button start. Open values allowed. Both enables stay undriven until their level is entered. Step 1 shows encoders, raw sensor, step time, missed samples and false edges over USB. Step 2, a second build, gives one motor one bounded pulse for at most 0.5 s per command and then stays off until the next | Opus |
+| G2 | medium | B3 asks for +300 on the drive wheel. It starts to move at 450 to 520, so the test would show nothing and read as a fault | 08-acceptance B3; MODEL.md:49 | Reaction wheels 300; drive wheel in steps from 400 to at most 800 | Opus |
+
+**It becomes GO** (robot lying down, owner at the switch, each step approved) when G1, G2 and B1 are done, and the owner has lifted "never flash" for this one session and
+the original program's backup has been checked again. **With this firmware: no start, by key or by button, while a wheel is off the floor (S1).**
+
+### The first things to measure, in this order
+
+1. **Before anything is written**: battery on, the board held in reset, so every pin is an input. Do the reaction-wheel drivers stay off? Level of the enable line PB14. This decides whether a reset in the
+   middle of a run is safe (O3).
+2. **USB only, battery off**: version, reason, flags; ten resets; both enable lines on a meter or scope from power-on on.
+3. **Signs by hand**: each wheel turned forward; counts per turn of the drive wheel; the sensor's axes and signs in the four poses of B4.
+4. **The tick for 30 minutes**: longest step (estimate 1.66 ms of 2.0), missed samples, false edges on the ready line, then both again with the motors powered.
+5. **Single pulses, battery on**: wheel A, wheel B, drive wheel: direction, encoder sign, which enable.
+6. **The delay**: from a pulse to the first answer of the gyro, against the same measurement in the recordings. **Up to 5 ms more than identified: go on. More: stop, C1 first.**
+7. Stop key, link cut, watchdog: motors off each time, seen on the enable lines.
+
+## 6. Ranked fix list for the next Opus session
+
+| Order | Findings | What | Model | Needed before |
+|---|---|---|---|---|
+| 1 | G1, G2, B1, S1 | Bench program without any start; motor pulse as a build of its own; how it gets onto the chip | Opus | the bench |
+| 2 | C3, S2, S3, T2 | Sensor faults: turn through missed samples, refuse false ones, ignore false edges, 10 % rule while running; tests on the raw data first | Opus | the bench (counters), standing (rules) |
+| 3 | C2 | A stop for wheels that stay at 60 or more. The longest good recorded run held 60 for 0.42 s, so 2 s has room | Opus | standing |
+| 4 | T1 | M9, M10, M11 by their spread over 20 seeds; then the limit of 380 chosen again | Opus | any new tuning |
+| 5 | C5, C6, C8 | No wind-up at the limit; the prediction takes the command really given; finite numbers only | Opus | standing |
+| 6 | C1, C4, T3 | Margins of the loop as built, friction term included; a faster sensor filter; retune only after the delay is measured | Opus | standing |
+| 7 | T4, T5, C7, B2, B3, B4 | CI limits, more directions and plants, refused pair of settings, time of the signature check, two notes | Sonnet | longer runs |
+
+Items 2, 3 and 5 touch the safety core or the specification: owner's approval, then the spec change, then tests, then code.
+
+**What this review did not do:** no line-by-line check of `regs.h` against RM0008, of the storage code, of the status line and telemetry, or of the third-party signature code beyond its recorded hash;
+no new Monte Carlo batch; nothing on the robot.
