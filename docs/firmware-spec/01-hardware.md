@@ -1,0 +1,109 @@
+# 1. Hardware map
+
+Sources: the project's [unicycle hardware notes](../devices/unicycle/hardware.md) and [protocol notes](../devices/unicycle/protocol.md),
+the recordings in the [data pack](../research/data-pack/README.md), and the datasheets listed at the end. Peripheral channels are
+derived here from the datasheet's pin tables. Every pin is checked by a bench test before it drives anything (`B1` to `B6` in
+[08-acceptance.md](08-acceptance.md)); items still unknown are in [09-open-points.md](09-open-points.md).
+
+## The robot
+
+One drive wheel underneath, balanced front to back by a brushed motor. Two flywheels, each tilted about 30° from vertical: the
+difference of their accelerations pushes the body sideways (roll), their sum turns it about the vertical (heading). Two 3S lithium packs in
+series (22.2 V nominal, 25.2 V full). A power switch for the battery; USB powers the logic even with the switch off, but not the motors.
+
+## MCU
+
+| Item | Value |
+|---|---|
+| Part | STM32F103RCT6: Cortex-M3, 256 KB flash in 2 KB pages, 48 KB SRAM, LQFP64, no floating-point unit |
+| Clock | 72 MHz from the external crystal through the PLL; APB2 72 MHz, APB1 36 MHz (its timers at 72 MHz); flash 2 wait states. Crystal frequency: open point O1 |
+| Debug | serial-wire debug kept, JTAG switched off (frees PA15, PB3 and PB4) |
+
+- **HW-1** The firmware must start on the internal oscillator, then try the crystal and PLL: both must lock within 10 ms and the crystal
+  must measure 8 MHz ±3 % against the internal oscillator. If not, it keeps running from the internal oscillator through the PLL at
+  64 MHz, with every timer set up so that PWM frequencies, baud rates and the tick stay the same, and reports it (open point O1). The
+  control tick comes from the angle sensor either way.
+
+## Pins
+
+| Function | Pin | Peripheral (from the datasheet) | Notes |
+|---|---|---|---|
+| Flywheel A PWM | PA8 | TIM1 channel 1 | 20 kHz, period 3600 counts (0 to 3599) |
+| Flywheel B PWM | PA11 | TIM1 channel 4 | same timer and period |
+| Flywheel A, B direction | PC1, PC2 | GPIO out | which level is which direction: open point O3 |
+| Flywheel enable (shared) | PB14 | GPIO out | active level: open point O3 |
+| Drive PWM, two inputs of the H-bridge | PC6, PC7 | TIM8 channels 1 and 2 | 10 kHz, period 7200 counts; one input carries the duty, the other stays at 0 |
+| Drive enable | PB15 | GPIO out | active level: open point O3 |
+| Flywheel encoders | PB6/PB7, PA0/PA1 | TIM4 and TIM5 in encoder mode | which flywheel is on which timer: open point O4 |
+| Drive encoder | PA15/PB3 | TIM2 in encoder mode, partial remap 1 | needs JTAG off. Remap 1 also moves TIM2 channels 3 and 4 to PA2/PA3: leave them unused |
+| IMU data ready | PB12 | EXTI line 12 | rising edge, one per IMU sample |
+| IMU bus (I2C) | open point O2 | hardware I2C if the pins allow it, else bit-banged | MPU6050, address 0x68 or 0x69 (AD0): open point O2 |
+| EEPROM bus (I2C) | open point O2 | as above | 24-series EEPROM at device address 0xA0; size and addressing: open point O7 |
+| Bluetooth module | PA2 (TX), PA3 (RX) | USART2 | 9600 baud, 8N1 |
+| USB serial (CH340) | PA9 (TX), PA10 (RX) | USART1 | 115200 baud, 8N1; DTR and RTS of the CH340 drive BOOT0 and NRST |
+| Battery voltage | PC0 | ADC channel 10 | 11:1 divider |
+| User button | PA12 | GPIO in | pressed level: open point O3 |
+| LED | PB13 | GPIO out | |
+| OLED display | PC12, PC13, PC14, PC15 | GPIO, bit-banged | optional; PC13 to PC15 are weak (3 mA, 2 MHz) |
+| CAN transceiver | not used | | its pins stay inputs |
+
+- **HW-2** Every pin not listed stays an analogue input (the reset state).
+- **HW-3** TIM1's complementary outputs (which could appear on PB13 to PB15) must stay disabled.
+
+## Motors
+
+### Flywheels
+
+Brushless motors with their own drivers. The MCU gives each a PWM duty, a direction and, shared, an enable. Measured behaviour (plant
+model, [MODEL.md](../research/data-pack/model/MODEL.md)): the motor pushes once the command exceeds what the present speed needs
+(about 4.8 counts of PWM per flywheel unit plus about 145), brakes when the command is reversed, and otherwise only feels its
+friction; the response lags about 2.5 ticks. A disabled driver lets the flywheel coast down by friction: after the stops in runs s4-00,
+s4-01 and s4-07 of the data pack, flywheel A lost about 45 units a second and B only 10 to 15, so B still turned at 70 two seconds later.
+
+- **HW-4** The firmware's flywheel command is a signed number, −3500 to +3500 (of 3599). Positive must produce the sign of speed that
+  the data pack shows for a positive command (`pwm_a`, `pwm_b` against `fly_a`, `fly_b`); the mapping to the direction pin is found by
+  bench test B3.
+
+### Drive wheel
+
+A brushed gear motor with a 13-line Hall encoder, driven by a BTS7960-type half-bridge pair.
+
+- **HW-5** The drive command is a signed number, −6000 to +6000 (of 7199). Positive must make the drive encoder count up (forward).
+  For a positive command one PWM input carries the duty and the other is held at 0, the reverse for a negative one; both at 0 is
+  coast. Both inputs must never carry a duty at the same time.
+
+## Sensors
+
+| Sensor | Use | Fixed by |
+|---|---|---|
+| MPU6050 | gyro ±2000 °/s (16.4 counts per °/s), accelerometer ±2 g, sample rate 200 Hz or more, data-ready on PB12 | datasheet; the units of the data pack's gyro columns |
+| Flywheel encoders | magnetic, quoted as 1024 lines: 4096 counts per revolution in quadrature | hardware notes (claimed) |
+| Drive encoder | 13-line Hall on the motor shaft, behind a gearbox (ratio: open point O5) | hardware notes |
+| Battery | 11:1 divider; reads under 6 V when only USB powers the board | protocol notes, data pack |
+
+- **HW-6** The firmware must not use the MPU6050's on-chip motion processor (its firmware image is not ours to ship). It reads raw gyro
+  and accelerometer data and computes the attitude itself ([03-control.md](03-control.md#attitude)).
+- **HW-7** Encoder counters are 16 bits. The firmware must read each once per tick and use the signed 16-bit difference from the last
+  reading, so wrapping is harmless.
+
+## Power and reset
+
+- **HW-8** Motors receive power only with the battery switch on. A battery reading under 6.0 V means USB power only: the firmware must
+  refuse starts (reason 23) and may otherwise run normally (link, telemetry, settings, updates).
+- **HW-9** At reset every motor pin is an input. The firmware's first action after reset, before clocks, must be to drive both enable
+  pins to their off level and all PWM pins low. The bootloader must do the same.
+- **HW-10** The firmware must never write the option bytes (readout and write protection). Setting readout protection level 2 would
+  disable the ROM loader for good, and level 1 would make a backup impossible.
+
+## Datasheets
+
+Public documents from the parts' makers; any edition that covers the part.
+
+| Part | Documents |
+|---|---|
+| STM32F103RC | ST datasheet DS5792 (STM32F103xC/D/E), reference manual RM0008, programming manual PM0056 (Cortex-M3), flash programming manual PM0075, application notes AN2606 (system memory boot) and AN3155 (its USART protocol) |
+| MPU6050 | InvenSense product specification PS-MPU-6000A and register map RM-MPU-6000A |
+| Drive bridge | Infineon BTS7960 datasheet |
+| EEPROM | the datasheet of the part marked on the chip (open point O7); for example Microchip 24LC02B or AT24C32 |
+| USB serial | WCH CH340 datasheet |
+| Flywheel encoders | Infineon TLE5012B datasheet (claimed part) |

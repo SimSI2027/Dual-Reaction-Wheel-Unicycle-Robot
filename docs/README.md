@@ -22,6 +22,11 @@
 - [Tuning plan](devices/unicycle/tuning-plan.md)
 - [Findings](devices/unicycle/findings.md)
 
+## Open firmware for the unicycle (specification)
+
+- [Specification](firmware-spec/README.md): hardware map, protocol, control, safety rules with acceptance tests, timing, storage, update bootloader
+- [Clean-room rules](firmware-spec/CLEANROOM.md) for the session that implements it
+
 ## Development
 
 - [Ledger](development/LEDGER.md): state of the project and the next step

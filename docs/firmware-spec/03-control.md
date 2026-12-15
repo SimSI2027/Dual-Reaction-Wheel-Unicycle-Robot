@@ -1,0 +1,122 @@
+# 3. Control
+
+What the robot must do, and how well. How the control law is built (structure, gains, filters) is the implementer's choice, designed
+against the plant model in the data pack ([MODEL.md](../research/data-pack/model/MODEL.md)) and checked against the recordings. Signs
+and units are the data pack's; the plant's signs are in its `dyn.py`.
+
+## What the plant teaches
+
+From the data pack and its model; each point shapes a requirement below.
+
+| Fact | Evidence | Consequence |
+|---|---|---|
+| Sideways the robot falls with a time constant of about 0.12 s (68 1/s²); front to back about 0.14 s (49 1/s²) | plant model | both loops need a crossover well above 8 rad/s |
+| Flywheel response lags about 2.5 ticks; drive about 4.5 ticks plus a 15 ms motor lag | plant model | the loops' delay budget is tight: keep sensor-to-output latency under one tick |
+| The body sits at its own balance point whatever the zero says; a wrong zero shows up as a steady opposed flywheel speed (about 30 for 0.5°) | data pack, runs s4-03 and s4-04 | estimate the balance point from the flywheels, not from a stored number |
+| The balance point moves by about 0.5° between runs and places | data pack, figure 1 | the zero must be estimated while running, and kept |
+| The floor holds the body against turning (stick-slip); turning it needs the flywheels to accelerate together, about 45 to 60 units more each second for as long as a spin lasts | data pack, U10 runaway; plant model | a long turn cannot be one spin: it must be bursts |
+| After a burst the flywheels can slow down while the floor holds the body (common speed 22 to 5 in 1.5 s, body stayed) | [findings](../devices/unicycle/findings.md), stage 4 | between bursts, bleed the common speed slowly |
+| A turn cut by an absolute flywheel limit and a heading held from before it turns the body back at 22 to 28 °/s | data pack, `turns.md`, figure 3 | turn limits must be relative to the turn's start; the held heading must follow the turn |
+| A start while the robot is held winds the flywheels up to about 95 in 0.3 to 0.6 s | data pack, `starts.md`, figure 4 | soft start, and a held-start check |
+
+## Modes
+
+| Mode | Motors | Entered by | Left by |
+|---|---|---|---|
+| Off | off | power-on, a stop by the user | a start that passes the checks → Starting |
+| Starting | on, limited ([CT-13](#soft-start)) | a start | the body answers → Running; a stop; a fault → Fault hold |
+| Running | on | Starting | a stop → Off; a fault → Fault hold |
+| Fault hold | off | a stop by a safety rule | robot still for 2 s → Off |
+| Hardware fault | off | clock, angle sensor or settings failure at power-on | power-off only |
+
+- **CT-1** Motors are on only in Starting and Running. Every other mode keeps both enables at their off level and all commands at 0.
+
+## Attitude
+
+- **CT-2** The firmware estimates roll, pitch and heading from raw gyro and accelerometer readings, at 200 Hz or faster, with its own
+  filter (for example a complementary or Mahony filter). The angles follow the data pack's conventions: pitch over the full circle
+  (±180°), roll within ±90°, upright near roll 3 and pitch 1, lying down as it usually lies near pitch −93 to −99, positive pitch
+  leaning forward. Bench test B4 checks these against the data pack.
+- **CT-3** Horizontal accelerations from the drive wheel must not pull the estimate: while driving at speed 12 on the model, the angle
+  error stays within 0.3°. Static error after 2 s at rest: within 0.1° of the accelerometer's tilt.
+- **CT-4** Gyro bias: measured while the robot lies still before a start (at least 1 s), and tracked slowly while running. Heading is the
+  integral of the bias-corrected turn rate about the vertical. Drift lying still: at most 2° a minute (bench test B5).
+
+## Balance
+
+- **CT-5** On the nominal plant and on spread plants 1 to 8 of `params.json`, with the model's sensor noise, the robot stands 30 s from
+  a start within 1° of its balance point, every time. Spread plants 9 to 14 are the hard end: results are reported, not required.
+- **CT-6** On the robot, standing without keys, 1.5 to 7.5 s after the start, median of at least three runs: sideways sway (standard
+  deviation of roll) at most 0.12°, front-to-back sway at most 0.30°, shake (front-to-back gyro between 7 and 25 Hz, RMS) at most
+  3.5 °/s. These are the stock program's medians in the data pack (`standing.md`); 1.0.0 with its extras on missed the last two.
+- **CT-7** Flywheel speeds are part of the control: the opposed speed must not drift. From 10 s after the start, the mean opposed speed
+  of a run without keys stays within ±10 (stock median 19, 1.0.0 with its trim 6).
+- **CT-8** Output limits: flywheel commands ±3500, changing by at most 800 per tick; drive ±6000, changing by at most 1000 per tick
+  *(default)*. Derivative action works on measured rates, never on a change of target (no kick). Every integrator is limited, stops
+  integrating while its output is at a limit, and starts from zero at each start.
+
+## Drive
+
+- **CT-9** Forward and back are wheel-speed targets (12, or 10 in the diagonals), reached along a ramp of at most 24 drive units per
+  second *(default)*. While driving at 12 the pitch stays within 5° of its balance point (stock: up to 4.4°, findings U7). After
+  release the wheel is at rest (|speed| ≤ 1) within 3 s with at most two swings of the pitch above 2°.
+- **CT-10** Standing, the wheel's position is held: over a 30 s run without keys the wheel ends within 2000 encoder counts of where it
+  started *(default; the distance in metres is open point O5)*. A run-off, the wheel turning one way for more than 3 s without a
+  command, is impossible by design: the position hold has a limited authority and the drive speed rule [SF-5](04-safety.md) backs it.
+
+## Heading and turns
+
+- **CT-11 Heading hold.** Without a turn in progress the firmware holds a target heading: the heading at the start, then the heading at
+  the end of each turn or burst, taken from where the body really is at that moment. Standing 28 s without keys, the heading changes by
+  at most 3° (1.0.0: 0 to 7.7°). While holding, the common flywheel speed is brought towards 0 at no more than 10 units a second
+  *(default)*, slower if the body starts to slip back (turn rate above 1 °/s against the hold).
+- **CT-12 Turns are bursts.** A burst advances the target heading at up to 40 °/s *(default)* and ends when the body has turned 15°
+  *(default)* or when the common flywheel speed has changed by 35 *(default)* since the burst began, whichever comes first. The limit
+  is relative to the burst's own start, never an absolute speed. Then the firmware holds the reached heading and bleeds the common speed
+  until it is within ±5, or for 3 s at most, before the next burst.
+  - Spin keys and the turning part of the diagonals: bursts in that direction while the key is held (and the drive target meanwhile).
+  - **Turn by angle** (command `10`): bursts until the heading is within 2° of the target, at most ±360° per command; time limit
+    10 s + 0.3 s per degree. A direction, a stop, a fault or command `11` ends it where the body is.
+  - After a burst ends, the body turns back by at most 2° in the next 2 s (1.0.0: 3 to 10° back, data pack `turns.md`).
+  - A 360° turn completes on the robot within 120 s, ends within 10° of the target by the gyro, and no flywheel goes above 60.
+
+## Soft start
+
+- **CT-13** A start enters Starting. The motor commands ramp from 0 to full authority over 0.25 s *(default)*, and the opposed flywheel
+  speed is held within ±25 *(default)* until the body is seen to answer: roll has moved by 0.35° from its start value, or 0.5 s have
+  passed with the opposed speed under 15. Then Running.
+- If the body does not answer within 2.0 s the robot is being held: motors off, Fault hold, reason 11 ([SF-14](04-safety.md)).
+- A start held for up to 1 s and then released goes on to balance with no flywheel above 40 (model test M3). In the recordings, every
+  held start of 1.0.0 ran the flywheels to 92 to 101.
+
+## Balance point
+
+- **CT-14** While running and calm, the firmware estimates the roll balance point: it moves its roll target slowly, at most 0.03 °/s
+  *(default)* and at most 1.5° from the zeros, so that the mean opposed flywheel speed goes to 0. The estimate is kept from one run to
+  the next until power-off (1.0.0 forgot it at each stop), is the start target of the next run, and is reported in F2. Command `24` makes
+  it the zeros. A pitch estimate from the drive wheel's mean command is *should*.
+- Replayed on the recordings (test R5), the estimate after 10 s of calm standing lies within 0.1° of the run's mean lean: s4-03 3.48,
+  s4-09 3.58, s5-00 3.11, u10-7 3.05.
+
+## Zero calibration
+
+- **CT-15 By command, waiting for calm** (`C1` or command `20`). The firmware waits up to 10 s for a calm stretch and then averages
+  roll and pitch over 5 s. Calm: over the 5 s each flywheel's speed changes by at most 10 net, roll varies with a standard deviation of
+  at most 0.5°, no direction and no turn. If calm breaks, the 5 s start again; if no full window fits in 15 s, the calibration is refused
+  (flag 16, event outcome 3). A result more than 2° from the factory zeros is refused. A taken result goes into RAM (flag 4) and becomes
+  the start target and the estimate of CT-14. A direction, a stop or a fault cancels it (flag 16, outcome 2).
+  - Replay test R6: `C1` at 1.7 s in run s5-00 (where 1.0.0 refused it because the flywheels were still settling) is taken by 8.0 s with
+    roll 3.07 ± 0.05; in run s4-03 it is taken with roll 3.49 ± 0.05.
+- **By value**: commands `22` and `23` with the motors off. **Factory zeros**: `C2`. **Saved**: only by command `30`
+  ([06-storage.md](06-storage.md)).
+
+## Gains
+
+- **CT-16** The firmware has exactly 15 gains, shown on settings pages 1 to 3 in a fixed order. The firmware's documentation gives
+  each slot's meaning, unit, built-in value and bounds. Values are non-negative integers below 100000 (the settings frame carries digits
+  only); signs live in the control law. No gain value within its bounds may weaken a safety rule.
+
+## Features
+
+- **CT-17** Command `40` switches control features off for comparison runs, RAM only, motors off: bit 0 balance-point estimate, bit 1
+  heading hold, bit 2 common-speed bleed. All on after power-on. Safety rules, soft start and the held-start check cannot be switched off.

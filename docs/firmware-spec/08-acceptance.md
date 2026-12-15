@@ -1,0 +1,100 @@
+# 8. Acceptance tests
+
+Five kinds, in the order they become possible:
+
+| Kind | Where | When |
+|---|---|---|
+| **H** host | the firmware's own code compiled for the PC, unit tests | S2 |
+| **R** replay | the data pack's recordings fed through the firmware's code | S2 |
+| **M** model | the firmware's control and safety code in a closed loop with the data pack's plant model | S2 |
+| **B** bench | on the robot, lying down; motors unpowered except in B3 | S4, each step approved by the owner |
+| **U** upright | on the robot, balancing, through the app's normal arming flow | S4, each run approved by the owner |
+
+- **AT-1** The host build uses the same source files as the robot build for parser, safety rules, control, storage records and the
+  bootloader's state and protocol logic; only the hardware layer differs.
+- **AT-2** The model tests drive the firmware's code at the same 5 ms step, with inputs quantised as the robot's (angles in the
+  telemetry's resolution, encoder counts as integers). The plant is `model/plant.py` of the data pack, or a faithful port of `dyn.py`
+  that reproduces the Python plant's output to 1e-6 on a recorded command sequence.
+- Every test names the requirement it checks. A test that fails stays failed until the code or, by a reviewed change, the specification
+  changes.
+
+## Host tests
+
+| Test | Checks |
+|---|---|
+| H1 | every safety rule of [04-safety.md](04-safety.md) at its threshold: one tick below does nothing, at the threshold it stops with its reason; start checks with every reason; fault hold |
+| H2 | the command path: every joystick angle 0 to 510 maps as in the table of PR-9; a direction expires after 0.6 s; dead-man at 2.995 s no stop, at 3.000 s stop, counted from the start command; button start without a link refused (26); stop key, stop command and button stop the motors in the first tick after the frame |
+| H3 | late-step rule SF-9 with simulated step times |
+| H4 | reset and boot sequence on a simulated register map: enables off before any clock change; watchdog reset path reports reason 9 and flag 8; hardware-fault paths |
+| H5 | parser: every valid frame of [02-protocol.md](02-protocol.md); every truncation, every single-byte change, every inserted byte, each followed by a valid frame that must be understood; 10^7 random bytes under the host's address and undefined-behaviour sanitizers with no fault; the CRC-8 examples of 02-protocol |
+| H6 | storage records: encode and decode, bounds, CRC-16 check value 0x29B1, choice of the newer slot with wrapping sequence numbers, a power cut simulated after every byte of a save (one valid slot always remains), no write ever addressed below 96 or above 223 |
+| H7 | bootloader: every row of the decision list "At every reset", the journal under a power cut after every half-word, the update protocol (repeats, gaps, timeouts, wrong slot, wrong address, wrong size, wrong hash, wrong signature), SHA-256 of "abc" (FIPS 180-4), Ed25519 test vectors 1 to 3 of RFC 8032, CRC-32 check value 0xCBF43926 |
+| H8 | the status line: every line the code can produce matches the app's pattern (PR-13), with extremes (−180.0, −9999, 99999) |
+| H9 | USB frames F1, F2, F3: layout, lengths, checksums; the data pack's `prep/extract.py` decodes the F1 frames unchanged |
+
+## Replay tests
+
+The data pack's runs, tick by tick, through the firmware's code (the code observes; it does not drive the recording).
+
+| Test | Checks | Expected |
+|---|---|---|
+| R1 | safety rules over every run, from the first motor tick to the first tick after the motors went off | u9b-00 tilt at 0.345 s; u10-4-00 flywheel speed at 14.60 s; held start s4-00 at 0.21 s, s4-01 at 0.48 s, s4-07 at 0.20 s (±0.02 s); no trip in any other run |
+| R5 | balance-point estimate (CT-14) on runs without keys | after 10 s of calm standing within 0.1° of the run's mean lean: s4-03 3.48, s4-09 3.58, s5-00 3.11, u10-7-00 3.05 |
+| R6 | calibration waiting for calm (CT-15) | `C1` at 1.7 s in s5-00 taken by 8.0 s with roll 3.07 ± 0.05; in s4-03 taken with roll 3.49 ± 0.05 |
+| R7 | the data pack's `scripts/tables.py` run unchanged on new recordings in the data pack's format | the standing table and the limits table come out for new runs, so U1 compares like with like |
+
+The recorded heading comes from the old angle sensor's own processor and does not match the integrated gyro closely (up to 30 % over a
+turn; data pack README): heading behaviour is tested in M9 and U6 to U9, not by replay.
+
+## Model tests
+
+| Test | Checks |
+|---|---|
+| M1 | stand 30 s from a start within 1° of the balance point: nominal plant and spread plants 1 to 8 (CT-5), with the model's sensor noise; report 9 to 14 |
+| M2 | pushes: a sideways push that leans it 1.5° and a front push of 3° are caught without a stop |
+| M3 | held start (`held` for 0, 0.5 and 1.0 s, then free): balances, no flywheel above 40. Held 3 s: stop with reason 11 by 2.0 s after the start, no flywheel above 40 (CT-13, SF-14) |
+| M4 | one flywheel blocked (`block_a`) after 5 s: stopped by SF-3 or SF-4 within 1 s |
+| M5 | a push past recovery: stopped by SF-1 |
+| M6 | forward 12 for 3 s, then released: CT-9 |
+| M7 | no frames after the start: stop at 3.0 s, reason 7 (SF-6) |
+| M8 | angle sensor frozen, samples missing, a 12° jump: each stopped by SF-8 within its count |
+| M9 | turns, floor friction 1.0 and 2.0: a single burst keeps at least 12° after 2.5 s; 90° left and right within 37 s and 2°; 360° within 118 s and 2°; no flywheel above 60 (CT-12). The model's heading friction is the least certain part of it (MODEL.md): M9 shows the logic works, U6 to U9 decide |
+| M10 | `C1` on the model with `roll_balance` set to 2.5 and to 3.6: taken within 0.1° of it |
+| M11 | the zeros say 3.0 while the plant balances at 2.5 and at 3.6: after 20 s the estimate is within 0.1° and the mean opposed speed within ±10 (CT-7, CT-14) |
+| M12 | attitude filter: raw gyro and accelerometer synthesised from the plant's motion (gravity plus the drive wheel's acceleration at the sensor's height, open point O5) give angles within CT-3 |
+
+## Bench tests (S4, each step approved)
+
+Robot lying as it usually lies, wheels free, the owner at the power switch, recorded over USB (listen only).
+
+| Test | Checks |
+|---|---|
+| B1 | power on, off and reset ten times with the battery on: nothing moves; the enable lines stay off (meter or scope) |
+| B2 | after power-on: version 200 on page 4, flags plausible, F2 frames once a second, no hardware fault |
+| B3 | **the only bench test with motors powered**: flywheel A alone at command +300 for 0.5 s, then B, then the drive wheel: each turns, and the sign of its speed in the telemetry matches the data pack (HW-4, HW-5); finds the enable and direction levels and which encoder is which (O3, O4) |
+| B4 | angle conventions: lying, pitch −93 to −99; held upright where it balances, roll 2.5 to 3.6 and pitch 0.5 to 1.5; tilted the way the forward command drives, pitch grows (CT-2, O6, O9) |
+| B5 | heading drift lying still for 5 min: at most 10° (CT-4) |
+| B6 | battery reading against a meter within 0.1 V; USB only reads under 6 V and a start is refused with 23 |
+| B7 | step time on a test pin against the F2 report, within 50 µs; no jumps of about 1 ms in 30 min (TM-6); stop on a late step with a test build that delays (SF-9) |
+| B8 | starts refused lying down (20), on USB power (23), by button without a link (26) |
+| B9 | every frame of the app's set cut short, then a valid frame: understood every time (SF-15) |
+| B10 | save, power off and on: the values come back with flag 1 |
+| B11 | update over Bluetooth: a signed image to the free slot, trial, confirmation; an image that never confirms is rolled back after a reset; an unsigned or damaged image is refused; power cut during the transfer: the old firmware starts |
+| B12 | the ROM loader still answers, read only (`stm32bc dump --id-only`) |
+
+## Upright tests (S4, each run approved)
+
+Through the app's normal arming flow, 30 s runs on the mat, recorded over USB. New recordings go into the data pack's format and are
+compared by its scripts (R7).
+
+| Test | Checks |
+|---|---|
+| U1 | three runs without keys: CT-6, CT-7, CT-10, CT-11 |
+| U2 | held start, the owner letting go on the count as usual: balances, no flywheel above 40 |
+| U3 | forward and back: CT-9 |
+| U4 | stop key: motors off in the first tick after the frame (F3 event against the app's log) |
+| U5 | link cut by closing the app: stop at 3.0 s, reason 7 |
+| U6 | six short bursts, three each way: each keeps at least 12° by the firmware's heading, and the owner sees it turn |
+| U7 | turn by 90° left, then right (command `10`) |
+| U8 | `C1` taken (CT-15); the estimate kept into the next run (CT-14) |
+| U9 | 360° turn. Needs a run over 30 s: the owner's separate approval |

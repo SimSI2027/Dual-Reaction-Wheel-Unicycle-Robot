@@ -1,0 +1,61 @@
+# 5. Timing
+
+## The tick
+
+- **TM-1** The control tick is 5 ms (200 Hz), paced by the angle sensor's data-ready signal on PB12. If the sensor runs faster
+  (for example 1 kHz for better filtering), the firmware reads every sample and runs control on every fifth. A 1 kHz system timer
+  checks that samples arrive (SF-8: 4 ticks without one is a stop) and keeps the millisecond clock.
+- **TM-2** Order within a tick: take the bytes received since the last tick into the parser and act on complete frames; read the sensor;
+  update the attitude; read the encoders and the battery; run the safety rules; run the control; write the outputs; start the USB
+  frame. From the data-ready edge to the outputs: at most 1.5 ms.
+- **TM-3** A stop frame takes effect in the first tick after its last byte arrived: at most 5 ms later.
+
+## Budget
+
+Worst case per tick, 72 MHz Cortex-M3 without floating-point hardware. To be measured in S4 (bench test B7); S2 estimates them by
+cycle counts on the host or in an emulator.
+
+| Part | Budget |
+|---|---|
+| Parser (all bytes since the last tick, at most 10 at 9600 baud) | 0.05 ms |
+| Sensor read, 14 bytes over I2C at 400 kHz | 0.5 ms (bit-banged), CPU free if hardware I2C with DMA |
+| Attitude filter, single-precision software floating point or fixed point | 0.3 ms |
+| Encoders, battery (ADC converted in the background) | 0.02 ms |
+| Safety rules | 0.05 ms |
+| Control | 0.3 ms |
+| USB frame (built from the state, sent by DMA) | 0.1 ms |
+| **Total** | **at most 2.0 ms (40 % of the tick)** |
+
+For comparison, firmware 1.0.0 measured about 2.45 ms at worst (data pack, `timing.md`), most of it reading the sensor's
+on-chip-processor queue, which the open firmware does not use.
+
+- **TM-4** Formatting the status line (about 60 characters, five times a second) happens outside the tick, in the main loop. No
+  `printf`-style formatting inside the tick.
+- **TM-5** The main loop never blocks for more than 2 ms. EEPROM writes (5 ms per page) proceed one page per main-loop pass and only
+  with the motors off; if the EEPROM shares its bus with the sensor, a page write must never fall into a sensor read (open point O2).
+
+## Interrupt priorities
+
+Highest first. The tick may be pre-empted only by what cannot wait.
+
+| Priority | Source | Why |
+|---|---|---|
+| 1 | Bluetooth receive (if by interrupt; with circular DMA there is none) | a byte every 1.04 ms, one byte of hardware buffer |
+| 2 | sensor data-ready: the control tick | the loops' timing |
+| 3 | 1 kHz system timer | time base, missing-sample check |
+| 4 | DMA transfer complete, everything else | |
+
+## Measuring time
+
+- **TM-6** Step times come from the Cortex-M3 cycle counter (DWT), read once at the data-ready edge and once at the end of the step:
+  one 32-bit counter, no carries to combine. Firmware 1.0.0 combined a timer and its overflow count non-atomically, so its reported
+  maximum jumped by about 1 ms (983 to 990 µs, data pack figure 5); the open firmware must not show such steps (bench test B7 compares
+  the reported maximum with an oscilloscope on a test pin).
+- **TM-7** F2 reports the longest step since power-on and since the last F2, in µs.
+
+## Links
+
+| Link | Load |
+|---|---|
+| USB, 115200 baud | F1: 53 bytes per tick = 92 % of the link. F2 and F3 take the place of an F1 frame (PR-15) |
+| Bluetooth, 9600 baud | status line about 60 bytes, five a second: about 30 % of the link |

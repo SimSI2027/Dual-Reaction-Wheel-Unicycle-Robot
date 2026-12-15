@@ -57,8 +57,8 @@ again from them, byte for byte.
 | Column | Unit | Meaning |
 |---|---|---|
 | `t` | s | time since the first motor command of the run (negative before), one row per 5 ms tick |
-| `roll`, `pitch` | deg | sideways and front-to-back lean as the angle sensor reports it. Not zero when upright: the robot balances near roll 3, pitch 1. Positive pitch leans forward. Lying on its side reads about ±90 |
-| `yaw` | deg | heading, integrated by the sensor (no magnetometer: it drifts). Positive = turned left |
+| `roll`, `pitch` | deg | sideways and front-to-back lean as the angle sensor reports it. Not zero when upright: the robot balances near roll 3, pitch 1. Positive pitch leans forward (forward = where the joystick's forward command drives it). Roll stays within ±90, pitch covers ±180: lying down, as it usually lies, pitch reads about -93 to -99 |
+| `yaw` | deg | heading, estimated by the angle sensor's own processor (no magnetometer: it drifts). Positive = turned left. Integrating `gyro_yaw` does not reproduce it exactly: over a 1.5 s turn the two differ by up to 30 %, over a whole run by up to 8°, and in run u10-9 the heading jumped 12° in one tick |
 | `gyro_roll`, `gyro_pitch`, `gyro_yaw` | counts | rates, 16.4 counts per deg/s |
 | `fly_a`, `fly_b` | units | flywheel speeds: encoder counts per 5 ms divided by 20, cut towards 0 (about 1 revolution per second per unit). A left turn drives both negative |
 | `drive` | counts | drive wheel encoder counts per 5 ms; positive = rolling forward (seen when it caught a forward lean) |
