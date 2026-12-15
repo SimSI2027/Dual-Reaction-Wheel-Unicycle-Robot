@@ -18,7 +18,7 @@ void     boot_hal_safe_state(void);           /* HW-9: first action */
 void     boot_hal_init(void);                 /* internal oscillator, Bluetooth serial, LED; no sensor, no EEPROM */
 uint16_t boot_hal_take_request(void);         /* reads the request word and clears it at once */
 bool     boot_hal_button_held_3s(void);       /* false while BOARD_BUTTON_PRESSED is open */
-void     boot_hal_note_for_firmware(uint8_t slot, bool trial, bool rolled_back); /* backup register 2 */
+void     boot_hal_note_for_firmware(uint8_t slot, bool trial, bool rolled_back); /* backup register 2, with the reset cause */
 void     boot_hal_start_image(uint32_t vector_address); /* peripherals to reset state, vector table, stack, jump */
 void     boot_update_mode(bl_journal_t *journal, bl_why_t why); /* BL-5 to BL-8; ends in a reset */
 extern const bl_flash_t BOOT_FLASH;           /* writes only inside the boot-state pages and the slot being updated (BL-6) */

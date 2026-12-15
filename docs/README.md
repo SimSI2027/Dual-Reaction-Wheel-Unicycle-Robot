@@ -26,6 +26,7 @@
 
 - [Specification](firmware-spec/README.md): hardware map, protocol, control, safety rules with acceptance tests, timing, storage, update bootloader
 - [Clean-room rules](firmware-spec/CLEANROOM.md) for the session that implements it
+- Implementation, in progress ([`firmware/`](../firmware/README.md)): [architecture](firmware/ARCHITECTURE.md), [review of the specification and terminology](firmware/REVIEW-S2.md), [work plan](firmware/WORKPLAN.md), [session log](firmware/S2-LOG.md)
 
 ## Development
 

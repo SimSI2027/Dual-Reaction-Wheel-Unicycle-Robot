@@ -55,13 +55,13 @@ int main(void)
     /* TODO T7: read the saved settings (ST-3) into settings; found.storage_ok */
     /* TODO T13: boot info from HAL_BKP_BOOT_INFO: trial image, rolled-back note; watchdog count */
     fw_init(&found);
-    /* TODO T9: enable the tick interrupt */
+    /* TODO T10: enable the tick interrupt */
 
     for (;;) {
         /* Never blocks for more than 2 ms (TM-5). */
-        /* TODO T6: status line, five a second, formatted here (TM-4), sent in one piece */
+        /* TODO T3: status line, five a second, formatted here (TM-4), sent in one piece */
         /* TODO T7: one step of a save (command 30) between sup_begin_write() and sup_end_write() */
         /* TODO T13: command 50 and the trial confirmation: sup_may_enter_update(), request word, hal_reset() */
-        /* TODO T9: LED: battery warning (SF-2), fault codes */
+        /* TODO T10: LED: battery warning (SF-2), fault codes */
     }
 }

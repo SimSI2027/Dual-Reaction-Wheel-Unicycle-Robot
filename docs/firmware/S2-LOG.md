@@ -44,3 +44,32 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing.
   by the test run, not linked.
 - The test run also checks three properties of the source text: SPDX line, no motor path in the bootloader, no flash writing in
   the firmware.
+
+## Part B, second half, and Part D
+
+- [ARCHITECTURE.md](ARCHITECTURE.md): folders, modules, contexts, the tick and its time, the state machine, the structural rules
+  and what enforces each, board configuration, backup registers, the bootloader's memory map, reset decision, update, verification
+  and rollback with what a power cut does at each step.
+- [WORKPLAN.md](WORKPLAN.md): 18 tasks (9 Opus 5.5 High, 9 Sonnet 5.5 Medium), each with goal, files, tests; seven points for the
+  next review.
+- Ledger updated (section 4b, the S2b row, a start prompt for one task). Documentation index updated.
+- CI: a new job runs the host tests and the replay on Linux with gcc and with clang, under the address and undefined-behaviour
+  sanitizers; the workflow also runs on pushes to `cleanroom/**`.
+
+## Results
+
+| Test | What | Result |
+|---|---|---|
+| source rules | SPDX line; no motor path in the bootloader; no flash writing in the firmware | pass |
+| skeleton | `fw_tick.c`, `app/main.c`, `boot/boot_main.c` compile against the fixed interfaces | pass |
+| H1, H3 `test_sf_run` | every running rule at its threshold, soft start, held start | 292 checks, pass |
+| H1, H2 `test_supervisor` | start checks with every reason and their order, fault hold, stop, dead-man at 2.995 s and 3.000 s, held direction, button, gates, watchdog flow, sensor health, all 511 joystick angles | 1640 checks, pass |
+| H5 `test_parser` | every valid frame; 945 980 streams of a damaged frame followed by a good one; time limit; 10^7 random bytes | 21 986 927 checks, pass |
+| H5, H6, H7 `test_crc` | three check values, the nine CRC-8 examples of the specification | 12 checks, pass |
+| H7 (part) `test_boot` | SHA-256 and CRC-32 values, image check with 16 kinds of damage, journal under 65 power cuts, every row of the reset decision, a whole update cycle with and without confirmation | 13 973 checks, pass |
+| **R1** replay | all 30 runs of the data pack through the running rules | **30 of 30 as expected**: 5 trips at the specified times (largest difference 0.005 s), no trip in the other 25 |
+
+Data-pack tests that do not apply yet: R5, R6 (balance-point estimate, calibration: control law), R7 (needs new recordings), all
+M tests (need attitude and control). H4, H6, H8, H9 and the protocol and signature parts of H7 belong to tasks T3, T7, T8, T9, T10.
+
+Sanitizers: not available with the compiler on this PC; they run in CI.

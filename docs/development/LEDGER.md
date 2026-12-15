@@ -1,7 +1,7 @@
 # Ledger
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-14, night, after S1 of the open-firmware series (no robot).
+Last update: 2026-12-14, late night, after S2 (framework) of the open-firmware series (no robot). On branch `cleanroom/fw2-framework`, not merged.
 
 ## 1. Current state
 
@@ -84,6 +84,26 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
   upright), timing, its own EEPROM layout, a Bluetooth update bootloader with rollback. Twelve open points need measurements before S4
   ([09-open-points.md](../firmware-spec/09-open-points.md)).
 
+## 4b. Open firmware: S2 framework done (2026-12-14, late night, no robot, branch `cleanroom/fw2-framework`)
+
+Written in a fresh clone under the clean-room rules. Not merged to `main`. Nothing ran on a robot; nothing may, until S4.
+
+- **[Review of the specification](../firmware/REVIEW-S2.md)**: buildable. Three errors fixed in the specification: page 4 shows only the
+  flags a 1.x app accepts (the app rejects a page 4 with any newer flag), the firmware never writes flash (SF-16 contradicted BL-3 and
+  BL-4), and the order of start-refusal reasons. Eleven more findings, 17 [questions](../../firmware/QUESTIONS.md) built to the
+  conservative reading. For the owner: Q3, Q5, Q10, Q13, Q14.
+- **Terminology**: a *reaction-wheel unicycle robot*. "Unicycle" is right; the two wheels are **reaction wheels**, not flywheels. Pitch:
+  the drive wheel. Roll: differential reaction-wheel torque. Yaw: common reaction-wheel torque.
+- **[Architecture](../firmware/ARCHITECTURE.md)** and skeleton in [`firmware/`](../../firmware/README.md): one board-configuration
+  file (24 values open; a robot build does not compile while one is), tick, state machine, bootloader memory map and update design.
+- **Safety core, written and tested on the PC**: the supervisor with all 20 safety rules, the start checks and the soft start, the
+  protocol parser (1.x frames and the new command frame; the stop bytes stop independently of framing), the bootloader's image check,
+  boot-state journal and rollback decision.
+- **Tests** (`python firmware/scripts/host_tests.py`): 5 host test programs, about 22 million checks, all pass. **Replay R1 passes
+  on all 30 recorded runs**: tilt in u9b-00 at 0.345 s, wheel speed in u10-4-00 at 14.595 s, held start in s4-00, s4-01 and s4-07 at
+  0.210, 0.480 and 0.200 s, no trip in the other 25. Not yet possible: R5 to R7 and every model test (they need the control law).
+- **[Work plan](../firmware/WORKPLAN.md)**: 18 tasks, 9 for Opus 5.5 High and 9 for Sonnet 5.5 Medium, each with goal, files and tests.
+
 ## 5. Next, in this order
 
 **The open-firmware series** (owner's plan, 2026-12-14):
@@ -91,7 +111,8 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 | Session | Work | Robot |
 |---|---|---|
 | S1 | review of 1.0.0, data pack, specification | done |
-| **S2** | **in a fresh clone, under [CLEANROOM.md](../firmware-spec/CLEANROOM.md):** the firmware and its bootloader in `firmware/`, tests first (host, replay, model: H, R, M of [08-acceptance.md](../firmware-spec/08-acceptance.md)), `firmware/PROVENANCE.md`, `firmware/QUESTIONS.md` | none |
+| S2 | framework, safety core, review, work plan (section 4b) | done, on its branch |
+| **S2b** | **the tasks of the [work plan](../firmware/WORKPLAN.md), in its order, by cheaper models, in a fresh clone under [CLEANROOM.md](../firmware-spec/CLEANROOM.md)**: settings, commands, telemetry, model-test harness, attitude, control, storage, update protocol, hardware layer | none |
 | S3 | verification: every H, R and M test; an independent review of the code against the specification; clean-room and privacy scan; answer the questions by reviewed changes to the specification | none |
 | S4 | the open points (the owner measures some), then bench tests B1 to B12 and upright tests U1 to U9, one approval at a time. **Needs a new flash approval**: the write tool is locked and "never flash" holds until the owner says otherwise | yes |
 
@@ -100,11 +121,11 @@ flywheels stopped drifting); **bike**: battery and charger check, then 0.6.1 on 
 
 The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadmap.md). Background: [development log](development-log.md).
 
-## 6. Start prompt for the next session (S2)
+## 6. Start prompt for the next session (S2b, one task of the work plan)
 
-> In a new, empty folder, clone the public repository (`git clone https://github.com/SimSI2027/STM32-Balance-Control.git`) and work only there,
-> never in the usual working copy. Read .claude/CLAUDE.md, docs/development/LEDGER.md and docs/firmware-spec/CLEANROOM.md, and follow CLEANROOM.md
-> throughout: never read `.local/` or any vendor material or the private firmware, no forks, subagents or parallel workers, no robot (never connect,
-> send or flash). S2: implement the open firmware and its bootloader in `firmware/` from docs/firmware-spec/ and docs/research/data-pack/, tests
-> first (H, R and M of 08-acceptance.md), keep firmware/PROVENANCE.md and firmware/QUESTIONS.md, and update the ledger after each part. Git as ED,
-> no co-author line; push only when I ask.
+> In a new, empty folder, clone the public repository and check out `cleanroom/fw2-framework`. Work only there. Read
+> docs/firmware-spec/CLEANROOM.md, docs/firmware/ARCHITECTURE.md (section 12) and docs/firmware/WORKPLAN.md, and follow CLEANROOM.md
+> throughout: never read `.local/`, vendor material or the private firmware, no forks, subagents or parallel workers, no robot (never
+> connect, send or flash). Do task T<n> of the work plan and nothing else: tests first, `python firmware/scripts/host_tests.py` must end
+> with ALL PASSED, `python firmware/scripts/privacy_scan.py` must find nothing. Do not edit the safety core. Git as ED, no co-author
+> line; push only when I ask.

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'cleanroom/**']
   pull_request:
   workflow_dispatch:
 
@@ -70,4 +70,22 @@ jobs:
       - run: python -m pip install -r requirements-dev.txt
       - run: python -m ruff check .
       - run: python -m pytest -q
+        timeout-minutes: 10
+
+  firmware:
+    name: Firmware host tests (${{ matrix.cc }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Host tests and replay, under the address and undefined-behaviour sanitizers
+        env:
+          CC: ${{ matrix.cc }}
+        run: python3 firmware/scripts/host_tests.py --sanitize
         timeout-minutes: 10

@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: MIT */
 /*
  * Everything the firmware needs from the board. Implemented once for the
- * STM32F103RC at register level (firmware/hal/stm32f1/, WORKPLAN T9 to T11:
+ * STM32F103RC at register level (firmware/hal/stm32f1/, WORKPLAN T10 and T11:
  * no vendor library, own start-up code with our own handler names) and once
  * as a simulated register map for the host test H4.
  *
