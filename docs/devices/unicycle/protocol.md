@@ -282,7 +282,7 @@ treats the stock program exactly as before. What follows is the reworked firmwar
 |---|---|---|
 | Calm settings | written by the app after each switch-on | already there; the app writes nothing |
 | Balance zeros | 3.0 and 1.0, fixed in the app | read from page 4 and used for every angle check |
-| Start | taken whatever the posture | refused unless upright within 3°, still, wheels still, battery ≥ 23.0 V. The app sees no flywheel move for 1.2 s, ends the run with a normal stop and reads the reason once the robot lies still |
+| Start | taken whatever the posture | refused unless upright within 3°, still, wheels still, battery ≥ 23.0 V. The app sees every wheel read exactly 0 for 2.5 s (1.2 s and "no flywheel above 2" until 0.6.0), ends the run with a normal stop and reads the reason once the robot lies still |
 | Link lost | keeps its last command | motors off after 3 s without a command (its dead-man). The app says so and still does everything it did before |
 | A held direction | holds until released | becomes "released" after 0.6 s without a repeat; the app repeats it anyway |
 | Its own limits | tilt 15°, battery | also flywheel speed (72 for 0.5 s, 85 at once), shown next to the app's limits |
@@ -293,7 +293,7 @@ stores and never reads. The app builds them only after it saw a version in the s
 
 | Frame | Effect | When the app sends it |
 |---|---|---|
-| `79 76 C1 0A 0D` | calibrate the balance zero: average the lean for 5 s, take it into RAM if it was calm and within 2° of 3.0 / 1.0 | once, on the owner's click, in a supervised run after 1.5 s, stick released, flywheels below 40, at least 6 s of run time left. A direction, a stop or a fault cancels it. Afterwards, lying still, the app reads page 4: flag 16 means not taken; no flag and unchanged zeros are reported as "unchanged", never as taken |
-| `79 76 C2 0A 0D` | factory zeros (3.00, 1.00) again, RAM | on the owner's click, disarmed, lying still, wheels still, then read back |
+| `79 76 C1 0A 0D` | calibrate the balance zero: average the lean for 5 s, take it into RAM if it was calm and within 2° of 3.0 / 1.0 | once, on the owner's click, in a supervised run after 1.5 s, stick released, flywheels below 40, at least 6 s of run time left. A direction, a stop or a fault cancels it. Afterwards, lying still, the app reads page 4: flag 16 means not taken; no flag and unchanged zeros are reported as "unchanged", never as taken. **From 0.6.1 also by itself** (owner, 2026-12-14): once per connection, in the first supervised run, when the robot's zeros are more than 0.3° from the measured balance point (3.5, 1.0), after both flywheels stayed within 8 for 1.5 s, behind the same checks |
+| `79 76 C2 0A 0D` | factory zeros (3.00, 1.00) again, RAM | on the owner's click, disarmed, lying still, wheels still, then read back. From 0.6.1 also by itself, when the app's own calibration ended more than 0.3° from the measured balance point; arming waits until it was read back |
 
 Neither saves anything. Saving is key 9, which the app cannot build. `79 76 C3` (built-in settings back) is not sent either.

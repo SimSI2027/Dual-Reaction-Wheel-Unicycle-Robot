@@ -81,6 +81,16 @@ public sealed record BalanceRules
 
     public required double ZeroPitch { get; init; }
 
+    /// <summary>
+    /// Where the owner measured this robot's real balance point, or null. A reworked firmware that holds other zeros
+    /// is calibrated once per connection, by itself, in the first supervised run (owner, 2026-12-14): the firmware
+    /// cannot be told a zero, only asked to measure one.
+    /// </summary>
+    public BalanceZeros? CalibrationTarget { get; init; }
+
+    /// <summary>A calibration that ends further than this from <see cref="CalibrationTarget"/>, on either angle, is undone.</summary>
+    public double CalibrationTolerance { get; init; } = 0.3;
+
     /// <summary>Start only while both angles are this close to the zeros, for <see cref="StartHold"/>.</summary>
     public double StartTolerance { get; init; } = 1.0;
 
@@ -128,9 +138,11 @@ public sealed record BalanceRules
     public int DriveFullScale { get; init; } = 50;
 
     /// <summary>
-    /// The app lets go of a turn once a flywheel reaches this in the turn's own direction. Turning against
-    /// the floor speeds both up by about 60 a second for as long as the key is held, and they gain some 25
-    /// more before the release works (2026-12-13: a spin held 1.8 s ended at 112).
+    /// The app lets go of a turn once a flywheel has gained this much in the turn's own direction since the turn
+    /// began (until 0.6.0: once it read this, which cut turns at once when the flywheels already stood near 30,
+    /// 2026-12-14). Turning against the floor speeds both up by about 60 a second for as long as the key is held,
+    /// and they gain some 25 more before the release works (2026-12-13: a spin held 1.8 s ended at 112). The
+    /// flywheel limit while turning stays absolute.
     /// </summary>
     public int TurnReleaseWheel { get; init; } = 30;
 

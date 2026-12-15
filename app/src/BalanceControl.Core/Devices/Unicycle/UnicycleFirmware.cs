@@ -143,7 +143,7 @@ public static class UnicycleFirmware
 
         if ((flags & FlagDefaults) != 0)
         {
-            texts.Add("saved block unreadable: built-in settings in use");
+            texts.Add("no saved settings (none saved yet, or unreadable): built-in settings in use");
         }
 
         if ((flags & FlagCalibrated) != 0)

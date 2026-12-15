@@ -89,6 +89,16 @@ internal sealed class UniRig : IDisposable
         IsReworked = true;
     }
 
+    /// <summary>
+    /// A reworked firmware that was already calibrated to the owner's measured balance point in this power cycle
+    /// (3.50 and 1.00): the app then has no calibration of its own to do.
+    /// </summary>
+    public void ReworkedAtTarget()
+    {
+        Reworked(flags: 4);
+        (Pages[3][0], Pages[3][1]) = (350, 100);
+    }
+
     public bool IsReworked { get; private set; }
 
     /// <summary>A reworked firmware refuses the start: no wheel moves, and this is the reason it then reports.</summary>

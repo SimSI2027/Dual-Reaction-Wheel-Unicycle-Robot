@@ -1,6 +1,6 @@
 # Roadmap
 
-The project is **at 0.6.0**, tested in the simulator only. These are the three large pieces. The [improvement review](IMPROVEMENTS.md) ranks all open work
+The project is **at 0.6.1**. These are the three large pieces. The [improvement review](IMPROVEMENTS.md) ranks all open work
 and puts the bike check (number 3 here) first.
 
 ## 1. Unicycle: driving test
@@ -44,7 +44,6 @@ one charger did not charge. Check the pack, its connector, the wiring and the ch
 
 **App**
 
-- A reworked firmware that never saved anything is shown with "saved block unreadable": true, but it sounds like a fault. Say "nothing saved yet".
 - Nobody has listened to it with Narrator. Every control has a name and takes the keyboard.
 - The runaway and "Restart before the next try" cards alternate quickly while the bike is moved by hand.
 - The unicycle's gauge shows the sideways lean only; front to back is a number.

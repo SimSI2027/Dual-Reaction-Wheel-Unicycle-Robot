@@ -456,11 +456,31 @@ A reworked firmware for the unicycle exists as a private project (on the robot s
   RAM only. Sent only on the owner's click, only after a version of major 1 was seen in the same connection; calibrate only in a
   supervised run with the stick released, factory zeros only under the rules of the settings step. The encoder refuses them
   otherwise, so they cannot reach the stock program. **Key 9 (save) stays impossible**, and so does `79 76 C3`.
-- **A refused start** shows as "no flywheel moves for 1.2 s after key 1". The app then sends its normal stop: if the judgement
+- **A refused start** shows as "no flywheel moves for 1.2 s after key 1" (from 0.6.1: every wheel at exactly 0 for 2.5 s, decision 42). The app then sends its normal stop: if the judgement
   were ever wrong, the result is the designed abort.
 - **After each run** on a reworked firmware the pages are turned once more, lying still, to read the reason and the zeros.
   Arming waits for that, about five seconds. It is the same four page keys as after switch-on, and nothing is written.
 - **A newer major version** is shown and its zeros are used; its commands are not sent.
+
+## 42. Turns are measured from their start; the app calibrates the zero itself (2026-12-14)
+
+From the first standing runs of the reworked unicycle firmware (stage 4):
+
+- **A turn ends when a flywheel has gained 30 in the turn's direction since the turn began** (until 0.6.0: when it read 30). The
+  robot stood 0.5° off its stored sideways zero, so its flywheels held about 30 against each other, and every turn towards the faster
+  one was let go before it began. The limit of 100 while turning, the 0.6 s per turn and the lock until all keys are released stay.
+  A change of direction without a release measures afresh; the 0.6 s count does not start again.
+- **A refused start is "every wheel reads exactly 0 for 2.5 s"**, from "no flywheel above 2 for 1.2 s". The USB recording of the
+  false refusal (19:24) shows the first flywheel count 0.75 s after a calm start, and 0 on every wheel while the robot was held with
+  its motors off, also when it was jolted to 8°. A refusal the app misses costs little: the robot falls when let go and the lean stop
+  ends the run. A balancing robot stopped by mistake falls too, so the app now waits longer.
+- **The app calibrates the balance zero itself** (owner's decision, 2026-12-14). The firmware cannot be told a zero, only asked to
+  measure one (`79 76 C1`, 5 s of calm balancing); its fourth page is read-only. So the app asks once per connection, in the first
+  supervised run, when the zeros the robot reports are more than 0.3° from where the owner measured it to balance
+  (`BalanceRules.CalibrationTarget`, 3.5 and 1.0: the median of seven stage-4 runs). It waits until both flywheels stayed within 8
+  for 1.5 s (the firmware refuses a calibration whose flywheels changed by more than 10), and goes through the same gate as the
+  button. If the robot took a zero more than 0.3° from the target, the app sends "factory zeros" once it lies still and blocks
+  arming until that was read back. Nothing is saved (key 9 stays impossible), so after each switch-on it happens again.
 
 ## 40. The wheel display (2026-12-13)
 

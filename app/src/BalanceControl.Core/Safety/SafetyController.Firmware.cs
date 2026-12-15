@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using BalanceControl.Core.Devices;
 using BalanceControl.Core.Journal;
 using BalanceControl.Core.Link;
@@ -23,14 +23,28 @@ namespace BalanceControl.Core.Safety;
 /// </summary>
 public sealed partial class SafetyController
 {
-    /// <summary>A start the firmware took shows on a flywheel within this time.</summary>
-    internal static readonly TimeSpan RefusalAfter = TimeSpan.FromSeconds(1.2);
+    /// <summary>
+    /// A start the firmware took shows on a wheel within this time. 1.2 s was too short: a start near the
+    /// balance point showed its first flywheel count only after 0.75 s (USB) and the status lines over Bluetooth
+    /// at most 2 by 1.2 s (2026-12-14, 19:24); the robot balanced and the app stopped it. With its motors off the
+    /// wheels read exactly 0, even held and jolted to 8° (19:12). A refusal missed costs little: the robot falls
+    /// when let go, and the lean stop ends the run. A balancing robot stopped by mistake falls too.
+    /// </summary>
+    internal static readonly TimeSpan RefusalAfter = TimeSpan.FromSeconds(2.5);
 
-    /// <summary>Status lines without a turning flywheel that it takes to call a start refused.</summary>
-    private const int RefusalLines = 4;
+    /// <summary>Status lines without a turning wheel that it takes to call a start refused.</summary>
+    private const int RefusalLines = 6;
 
     /// <summary>The firmware calibrates only below this flywheel speed.</summary>
     private const int CalibrationCalmWheel = 40;
+
+    /// <summary>
+    /// The automatic calibration waits until neither flywheel has moved by more than this for <see cref="AutoCalmFor"/>.
+    /// The firmware refuses a calibration whose flywheels changed by more than 10 in its 5 seconds.
+    /// </summary>
+    private const int AutoCalmBand = 8;
+
+    private static readonly TimeSpan AutoCalmFor = TimeSpan.FromSeconds(1.5);
 
     /// <summary>Time a calibration needs to be read as finished, on top of the firmware's own averaging.</summary>
     private static readonly TimeSpan CalibrationMargin = TimeSpan.FromSeconds(0.6);
@@ -47,6 +61,10 @@ public sealed partial class SafetyController
     private BalanceZeros? _zerosBeforeRun;
     private bool _factoryZeroRequested;
     private string? _firmwareNote;
+    private bool _autoCalibrationTried; // in this connection
+    private bool _autoCalibrating; // the calibration under way, or last run, was the app's own
+    private bool _autoUndoDue; // it ended out of range: factory zeros once it lies still
+    private (int MinA, int MaxA, int MinB, int MaxB, long Since)? _calm;
 
     /// <summary>Why the pages are being turned.</summary>
     private enum RoundPurpose
@@ -79,6 +97,7 @@ public sealed partial class SafetyController
             }
 
             _calibrateRequested = source;
+            _autoCalibrating = false;
             _activeAt = now;
         });
         return result;
@@ -187,7 +206,19 @@ public sealed partial class SafetyController
         if (_round == RoundPurpose.AfterRun && _calibrationRan)
         {
             _calibrationRan = false;
-            if (info.CalibrationRefused)
+            var auto = _autoCalibrating;
+            _autoCalibrating = false;
+            var target = link.Profile.Balance?.CalibrationTarget;
+            var tolerance = link.Profile.Balance?.CalibrationTolerance ?? 0;
+            if (auto && moved && !info.CalibrationRefused && target is not null && !ZerosNear(info, target, tolerance))
+            {
+                _autoUndoDue = true;
+                _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Automatic calibration out of range: undoing it",
+                    string.Create(CultureInfo.InvariantCulture, $"{info.ZeroRoll:0.00} and {info.ZeroPitch:0.00}, expected {target.Roll:0.00} and {target.Pitch:0.00} within {tolerance:0.0}; factory zeros once it lies still"));
+                RaiseAlertLocked(AlertLevel.Warning, "Calibration out of range",
+                    string.Create(CultureInfo.CurrentCulture, $"The robot measured {info.ZerosText}, more than {tolerance:0.0}° from where it was measured to balance ({target.Roll:0.00}° and {target.Pitch:0.00}°). The app asks for the factory zeros again; leave it lying still."));
+            }
+            else if (info.CalibrationRefused)
             {
                 // The firmware says so itself (flag 16).
                 RaiseAlertLocked(AlertLevel.Warning, "Calibration not taken",
@@ -195,8 +226,8 @@ public sealed partial class SafetyController
             }
             else if (moved)
             {
-                RaiseAlertLocked(AlertLevel.Info, "Balance zero calibrated",
-                    string.Create(CultureInfo.CurrentCulture, $"The robot now balances to {info.ZerosText}. This lasts until it is switched off."));
+                RaiseAlertLocked(AlertLevel.Info, auto ? "Balance zero calibrated by the app" : "Balance zero calibrated",
+                    string.Create(CultureInfo.CurrentCulture, $"The robot now balances to {info.ZerosText}. This lasts until it is switched off{(auto ? "; after the next switch-on the app calibrates it again in the first supervised run" : string.Empty)}."));
             }
             else
             {
@@ -242,6 +273,57 @@ public sealed partial class SafetyController
         _zerosBeforeRun = null;
         _factoryZeroRequested = false;
         _firmwareNote = null;
+        _autoCalibrationTried = false;
+        _autoCalibrating = false;
+        _autoUndoDue = false;
+        _calm = null;
+    }
+
+    /// <summary>Both zeros within <paramref name="tolerance"/> of <paramref name="target"/>.</summary>
+    internal static bool ZerosNear(FirmwareInfo info, BalanceZeros target, double tolerance) =>
+        Math.Abs(info.ZeroRoll - target.Roll) <= tolerance + 1e-9 && Math.Abs(info.ZeroPitch - target.Pitch) <= tolerance + 1e-9;
+
+    /// <summary>The automatic calibration is still owed in this connection.</summary>
+    private bool AutoCalibrationDueLocked(BalanceRules rules) =>
+        !_autoCalibrationTried && rules.CalibrationTarget is { } target && _firmware is { CanCalibrate: true } info
+        && !ZerosNear(info, target, rules.CalibrationTolerance);
+
+    /// <summary>
+    /// Once per connection, in a supervised run, the app asks a reworked firmware to measure its balance zero, when
+    /// the zeros it holds are not near <see cref="BalanceRules.CalibrationTarget"/> (owner, 2026-12-14). Only after
+    /// the flywheels stayed calm for 1.5 s with the stick released, and only through the same gate as the button.
+    /// </summary>
+    private void ConsiderAutoCalibrationLocked(BalanceRules rules, long now, TelemetrySnapshot snapshot, DriveCommand desired)
+    {
+        if (!AutoCalibrationDueLocked(rules) || _calibrateRequested is not null || _calibratingSince is not null || _calibrationRan)
+        {
+            return;
+        }
+
+        if (!desired.IsNeutral || snapshot.Wheel is not { } a || snapshot.WheelB is not { } b || snapshot.WheelPeak >= CalibrationCalmWheel)
+        {
+            _calm = null;
+            return;
+        }
+
+        if (_calm is not { } c
+            || Math.Max(c.MaxA, a) - Math.Min(c.MinA, a) > AutoCalmBand || Math.Max(c.MaxB, b) - Math.Min(c.MinB, b) > AutoCalmBand)
+        {
+            _calm = (a, a, b, b, now);
+            return;
+        }
+
+        _calm = (Math.Min(c.MinA, a), Math.Max(c.MaxA, a), Math.Min(c.MinB, b), Math.Max(c.MaxB, b), c.Since);
+        if (_time.GetElapsedTime(c.Since, now) < AutoCalmFor || CalibrateGateLocked(now, snapshot) is not null)
+        {
+            return;
+        }
+
+        _autoCalibrationTried = true;
+        _autoCalibrating = true;
+        _calibrateRequested = "automatic";
+        _journal.Add(EventCategory.State, EventSeverity.Warning, "Automatic calibration asked for",
+            string.Create(CultureInfo.InvariantCulture, $"zeros {_firmware!.ZeroRoll:0.00} and {_firmware.ZeroPitch:0.00}, target {rules.CalibrationTarget!.Roll:0.00} and {rules.CalibrationTarget.Pitch:0.00}; flywheels {a} and {b}, calm for {AutoCalmFor.TotalSeconds:0.0} s; once per connection, RAM only"));
     }
 
     // ---- a refused start ----------------------------------------------------------------------------
@@ -253,7 +335,9 @@ public sealed partial class SafetyController
             return;
         }
 
-        _wheelMoved |= snapshot.WheelPeak > rules.StillWheel || Math.Abs(snapshot.Gyro ?? 0) > rules.StillWheel;
+        // With its motors off the firmware's wheels read exactly 0; any count at all means it runs. (StillWheel,
+        // 2, is for "lying still" and missed the calm start of 19:24.)
+        _wheelMoved |= snapshot.WheelPeak > 0 || (snapshot.Gyro ?? 0) != 0;
         if (_wheelMoved)
         {
             _startByFrame = false; // it runs
@@ -271,7 +355,7 @@ public sealed partial class SafetyController
         _runFault = "The robot refused the start.";
         DisarmLocked("start refused");
         _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Run ended: the robot refused the start",
-            string.Create(CultureInfo.InvariantCulture, $"no flywheel moved in {ran.TotalSeconds:0.0} s; stop, then disarm"));
+            string.Create(CultureInfo.InvariantCulture, $"no wheel moved in {ran.TotalSeconds:0.0} s; stop, then disarm"));
         RaiseAlertLocked(AlertLevel.Warning, "The robot refused the start",
             "Its firmware checks a start: upright within 3° of its zeros, still, all wheels still, battery above 23 V, and 2 seconds of lying still after a fault. Its motors are off. Lay it down still and the app reads the reason.");
     }
@@ -331,6 +415,11 @@ public sealed partial class SafetyController
     /// <summary>In a run, with the stick released: the calibrate frame goes out once, in place of one "released".</summary>
     private (IBikeLink Link, DriveFrame Frame, string Reason)? EvaluateCalibrationLocked(IBikeLink link, long now, TelemetrySnapshot snapshot, DriveCommand desired)
     {
+        if (link.Profile.Balance is { } rules && _supervised)
+        {
+            ConsiderAutoCalibrationLocked(rules, now, snapshot, desired);
+        }
+
         if (_calibratingSince is { } since)
         {
             if (!desired.IsNeutral)
@@ -382,6 +471,13 @@ public sealed partial class SafetyController
 
     private (IBikeLink Link, DriveFrame Frame, string Reason)? EvaluateFactoryZeroLocked(IBikeLink link, long now, TelemetrySnapshot snapshot)
     {
+        if (_autoUndoDue && !_factoryZeroRequested && FactoryZeroGateLocked(snapshot) is null)
+        {
+            _autoUndoDue = false;
+            _factoryZeroRequested = true;
+            _journal.Add(EventCategory.State, EventSeverity.Info, "Factory zeros requested", "automatic: the calibration ended out of range");
+        }
+
         if (!_factoryZeroRequested)
         {
             return null;

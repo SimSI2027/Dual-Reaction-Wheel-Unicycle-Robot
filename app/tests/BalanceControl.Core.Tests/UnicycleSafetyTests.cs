@@ -1,4 +1,4 @@
-using BalanceControl.Core.Link;
+﻿using BalanceControl.Core.Link;
 using BalanceControl.Core.Protocol;
 using BalanceControl.Core.Safety;
 using BalanceControl.Core.Telemetry;
@@ -546,13 +546,17 @@ public sealed class UnicycleSafetyTests
     }
 
     [Theory]
-    [InlineData(0, 1, -12, -31, true)] // left drives both negative
-    [InlineData(0, 1, 35, 45, false)]
-    [InlineData(0, -1, 31, 12, true)] // right drives both positive
-    [InlineData(0, -1, -35, -45, false)]
-    [InlineData(-1, 1, 31, 12, true)] // towards the back left it turns right
-    [InlineData(1, 0, -35, 35, false)] // no turn
-    public void A_turn_is_released_once_a_flywheel_is_fast_enough(int ahead, int left, int a, int b, bool released)
+    [InlineData(0, 1, 0, 0, -12, -31, true)] // left drives both negative
+    [InlineData(0, 1, 0, 0, 35, 45, false)]
+    [InlineData(0, -1, 0, 0, 31, 12, true)] // right drives both positive
+    [InlineData(0, -1, 0, 0, -35, -45, false)]
+    [InlineData(-1, 1, 0, 0, 31, 12, true)] // towards the back left it turns right
+    [InlineData(1, 0, 0, 0, -35, 35, false)] // no turn
+    [InlineData(0, 1, -30, 30, -45, 30, false)] // stood at 30 against each other (stage 4): 15 gained is no release
+    [InlineData(0, 1, -25, 25, -56, 25, true)] // 31 gained (below the standing limit of 60 once released)
+    [InlineData(0, -1, -30, 30, -10, 45, false)] // 20 and 15 gained
+    [InlineData(0, -1, 25, -25, 56, -20, true)] // already at 25 in the turn's direction: released only at 31 more
+    public void A_turn_is_released_once_a_flywheel_has_gained_enough_since_it_began(int ahead, int left, int a0, int b0, int a, int b, bool released)
     {
         using var rig = new UniRig();
         rig.ReadyToStart();
@@ -560,10 +564,11 @@ public sealed class UnicycleSafetyTests
         rig.Safety.RequestStart("test");
         rig.Idle(1700);
         var intent = new DriveIntent(ahead, left);
-        rig.WheelA = a;
-        rig.WheelB = b;
+        (rig.WheelA, rig.WheelB) = (a0, b0);
         rig.Idle(300);
-        rig.Hold(intent, 400);
+        rig.Hold(intent, 100); // it begins with whatever the flywheels read
+        (rig.WheelA, rig.WheelB) = (a, b);
+        rig.Hold(intent, 300);
         Assert.Equal(released, rig.Names.Last() == UniRig.Neutral);
         rig.WheelA = 4;
         rig.WheelB = -4;
@@ -573,6 +578,26 @@ public sealed class UnicycleSafetyTests
         rig.Idle(400);
         rig.Hold(intent, 300);
         Assert.NotEqual(UniRig.Neutral, rig.Names.Last()); // let go and pressed again
+    }
+
+    [Fact]
+    public void A_turn_that_changes_direction_is_measured_afresh()
+    {
+        using var rig = new UniRig();
+        rig.ReadyToStart();
+        Assert.True(rig.Safety.SetRunLimit(TimeSpan.FromSeconds(10)));
+        rig.Safety.RequestStart("test");
+        rig.Idle(1700);
+        rig.Hold(new DriveIntent(0, 1), 50); // left from 0 and 0
+        (rig.WheelA, rig.WheelB) = (-25, -20);
+        rig.Hold(new DriveIntent(0, 1), 200);
+        Assert.NotEqual(UniRig.Neutral, rig.Names.Last());
+        rig.Hold(new DriveIntent(0, -1), 50); // right, from -25 and -20: 31 more is needed, not 56
+        Assert.NotEqual(UniRig.Neutral, rig.Names.Last());
+        (rig.WheelA, rig.WheelB) = (6, -18);
+        rig.Hold(new DriveIntent(0, -1), 250); // 550 ms of turning in all: before the 0.6 s rule
+        Assert.Equal(UniRig.Neutral, rig.Names.Last());
+        Assert.Contains(rig.Journal.Snapshot(), e => e.Message == "Turn released by the app" && e.Detail!.Contains("31 gained", StringComparison.Ordinal));
     }
 
     [Fact]

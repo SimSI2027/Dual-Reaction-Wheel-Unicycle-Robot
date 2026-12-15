@@ -148,11 +148,11 @@ The full index: [docs/](docs/README.md).
 
 ## Roadmap
 
-The project is at 0.6.0. Driving with it was tested in the simulator only. Next, in this order:
+The project is at 0.6.1. Next, in this order:
 
-1. **First supervised start** of the unicycle with its reworked firmware (a command timeout, start checks, a parser that cannot lock up).
-   It is a private project. It is on the robot since 2026-12-14 and was checked lying down only: balancing is untested.
-2. **Driving tests** with the unicycle after that.
+1. **Driving tests** with the unicycle and its reworked firmware (a private project with a command timeout, start checks and a parser
+   that cannot lock up). It is on the robot since 2026-12-14 and balances for 30 s with the app; turns on the spot are next.
+2. **Longer runs** and the four diagonals.
 3. **The bike's battery** and charger: the voltage collapses while the reaction wheel runs fast.
 
 Details and smaller open items: [docs/development/roadmap.md](docs/development/roadmap.md).

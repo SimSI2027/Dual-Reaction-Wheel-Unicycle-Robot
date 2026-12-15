@@ -7,11 +7,38 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-14
+
+Three fixes from the first standing runs of the reworked unicycle firmware, and its balance zero calibrated by the app. Tested in the
+simulator and with fakes; the unicycle runs follow in the same session (see the [findings](docs/devices/unicycle/findings.md)).
+
+### Changed
+
+- **A unicycle turn ends when a flywheel has gained 30 since the turn began**, not when it reads 30. The flywheels often stood near 30
+  against each other before a turn, and the app let go of it at once. The 0.6 s limit per turn and the flywheel limit of 100 while
+  turning stay as they were. A turn that changes direction is measured afresh. The reworked firmware 1.0.0 keeps its own rule (it ends a
+  turn at 30 absolute); with its zero calibrated the flywheels stand near 0, so that rule rarely matters
+  ([decisions](docs/development/decisions.md) 42).
+- **The app calibrates the reworked firmware's balance zero by itself**, once per connection, in the first supervised run, when the
+  zeros the robot holds are more than 0.3° from where the owner measured it to balance (3.5° sideways, 1.0° front to back). It waits
+  until the robot has balanced and its flywheels stayed calm for 1.5 s with the stick released, through the same checks as the button.
+  A result more than 0.3° from that point is undone with "factory zeros" once it lies still; arming waits for that. RAM only, as before:
+  the robot forgets it at switch-off, so the app does it again after each switch-on (owner's decision, 2026-12-14).
+
+### Fixed
+
+- **No false "refused the start"** while the robot balances: a start right on the balance point moved the flywheels so little in its
+  first 1.2 s that the Bluetooth status lines showed at most 2, and the app stopped a robot that was balancing. A start now counts as
+  refused only when every wheel reads exactly 0 for 2.5 s; with its motors off the firmware's wheels read 0 even when held and jolted.
+- A robot that never saved settings is no longer called "saved block unreadable": the flag now reads "no saved settings (none saved
+  yet, or unreadable)".
+
 ### Documentation
 
-- The unicycle runs the private reworked firmware 1.0.0 since 2026-12-14. It balances for 30 s; on the robot its stop key, a damaged frame, a cut link
-  (it stopped 3.0 s after the last frame) and its own flywheel-speed stop work. The stop on a frozen sensor is untested. Turns are still cut short by the
-  app. The safety rules forbid flashing again.
+- The unicycle runs the private reworked firmware 1.0.0 since 2026-12-14 and it stays (owner, 2026-12-14). It balances for 30 s; on the
+  robot its stop key, a damaged frame, a cut link (it stopped 3.0 s after the last frame) and its own flywheel-speed stop work. The stop on
+  a frozen sensor is untested. The safety rules forbid flashing again; starts follow the normal arming flow. A script may tick the arm
+  checklist, arm and start only after the owner, at the robot, confirmed every item for that run.
 
 ## [0.6.0] - 2026-12-14
 
@@ -335,7 +362,8 @@ Built and tested against the simulator only when it was made; it ran on the bike
 - Decoder for the bike's BLE telemetry (roll, gyro, reaction wheel, PID gains, battery),
   used by `diff` and `report`; `ble-inspect --label` saves a capture.
 
-[Unreleased]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.0...v0.5.1

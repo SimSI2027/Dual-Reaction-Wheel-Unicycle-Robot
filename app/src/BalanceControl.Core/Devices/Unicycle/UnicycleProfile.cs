@@ -61,6 +61,9 @@ public sealed class UnicycleProfile : IDeviceProfile
     {
         ZeroRoll = 3.0,
         ZeroPitch = 1.0,
+
+        // Stage 4 (2026-12-14): 7 runs stood at 3.3 to 3.6 sideways (median 3.5) and 0.9 to 1.2 front to back.
+        CalibrationTarget = new BalanceZeros(3.5, 1.0),
         RunMinBattery = 23.0, // above the firmware's own warning at 22.9
         CutoffBattery = 22.2,
     };

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using BalanceControl.Core.Devices;
 using BalanceControl.Core.Journal;
 using BalanceControl.Core.Link;
@@ -64,6 +64,8 @@ public sealed partial class SafetyController
     private (double Roll, double Pitch, long Since)? _restAngles;
     private bool _settled;
     private long? _turnSince;
+    private (int A, int B)? _turnBase; // the flywheels when this turn began
+    private bool _turnLeft; // the direction _turnBase belongs to
     private bool _turnReleased; // the app ended a turn; waiting for the keys to be released
     private bool _seenLying;
     private long _armedAt;
@@ -304,6 +306,7 @@ public sealed partial class SafetyController
         _calibrateRequested = null;
         _calibratingSince = null;
         _calibrationRan = false;
+        _calm = null;
         _firmwareNote = null;
         _startRefused = false;
         _zerosBeforeRun = _firmware is { IsReworked: true } f ? new BalanceZeros(f.ZeroRoll, f.ZeroPitch) : null;
@@ -343,17 +346,21 @@ public sealed partial class SafetyController
         if (desired.Steering == 0)
         {
             _turnSince = null;
+            _turnBase = null;
         }
-        else if (TurnWheel(desired, snapshot) >= rules.TurnReleaseWheel
+        else if (TurnGainLocked(desired, snapshot) >= rules.TurnReleaseWheel
             || _time.GetElapsedTime(_turnSince ??= now, now) >= rules.TurnMaxHold)
         {
+            var gain = TurnGainLocked(desired, snapshot);
             _turnSince = null;
+            _turnBase = null;
             desired = DriveCommand.Neutral;
             _inputLocked = true; // until every direction is released
             _turnReleased = true;
             _pauseNote = "Turn released: turns are kept short, they speed up the flywheels. Let go of the keys.";
             _journal.Add(EventCategory.Safety, EventSeverity.Info, "Turn released by the app",
-                $"flywheels {snapshot.Wheel} and {snapshot.WheelB}; a turn ends at {rules.TurnReleaseWheel} or after {rules.TurnMaxHold.TotalMilliseconds:0} ms");
+                string.Create(CultureInfo.InvariantCulture,
+                    $"flywheels {snapshot.Wheel} and {snapshot.WheelB}, {gain?.ToString(CultureInfo.InvariantCulture) ?? "?"} gained in the turn; a turn ends when a flywheel gained {rules.TurnReleaseWheel} or after {rules.TurnMaxHold.TotalMilliseconds:0} ms"));
         }
 
         _current = desired;
@@ -379,19 +386,38 @@ public sealed partial class SafetyController
     }
 
     /// <summary>
-    /// The faster flywheel in the direction this turn drives them, or null without a turn. A left turn drives
-    /// both negative, a right turn both positive; towards the back left the robot turns right.
+    /// How much faster a flywheel turns in this turn's direction than when the turn began, the larger of the two;
+    /// null without a turn or a reading. A left turn drives both negative, a right turn both positive; towards the
+    /// back left the robot turns right. Measured from the start of the turn, not from zero: the flywheels may stand
+    /// near 30 against each other before it (2026-12-14), and a turn released at once is no turn.
     /// </summary>
-    private static int? TurnWheel(DriveCommand command, TelemetrySnapshot snapshot)
+    internal static int? TurnGain(DriveCommand command, TelemetrySnapshot snapshot, (int A, int B)? since)
     {
-        if (command.Steering == 0 || snapshot.Wheel is not { } a || snapshot.WheelB is not { } b)
+        if (command.Steering == 0 || WheelsOf(snapshot) is not { } now)
         {
             return null;
         }
 
-        var left = command.Steering > 0 == command.Speed >= 0;
-        return left ? Math.Max(-a, -b) : Math.Max(a, b);
+        var (a0, b0) = since ?? (0, 0);
+        return TurnsLeft(command) ? Math.Max(a0 - now.A, b0 - now.B) : Math.Max(now.A - a0, now.B - b0);
     }
+
+    private int? TurnGainLocked(DriveCommand command, TelemetrySnapshot snapshot)
+    {
+        var left = TurnsLeft(command);
+        if (_turnBase is null || _turnLeft != left)
+        {
+            _turnBase = WheelsOf(snapshot); // a turn that changes direction is measured afresh
+            _turnLeft = left;
+        }
+
+        return TurnGain(command, snapshot, _turnBase);
+    }
+
+    private static bool TurnsLeft(DriveCommand command) => command.Steering > 0 == command.Speed >= 0;
+
+    private static (int A, int B)? WheelsOf(TelemetrySnapshot snapshot) =>
+        snapshot.Wheel is { } a && snapshot.WheelB is { } b ? (a, b) : null;
 
     /// <summary>Why a start may not be sent now, or null.</summary>
     private string? StartGateLocked(BalanceRules rules, long now, TelemetrySnapshot snapshot, bool fresh)
@@ -729,7 +755,8 @@ public sealed partial class SafetyController
             _restartNeeded ? "It ran fast and may have moved its own zero. Switch it off for 5 seconds." : "Its zeros are as read at switch-on.");
         if (_gainsState != GainsState.None)
         {
-            yield return new("Balance settings", _gainsState is GainsState.Done or GainsState.Custom, GainsNoteLocked()!);
+            yield return new("Balance settings", _gainsState is GainsState.Done or GainsState.Custom && !_autoUndoDue,
+                _autoUndoDue ? "A calibration ended out of range and is being undone. Leave it lying still." : GainsNoteLocked()!);
         }
 
         var point = _balancePoint?.Evaluate();

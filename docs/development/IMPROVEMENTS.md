@@ -2,7 +2,7 @@
 
 A read-only review of the whole project at 0.5.0, on 2026-12-13. No robot was used and no code was changed.
 The list is ranked: number 1 comes first. Finished items stay in the list, marked **done**.
-State at 0.6.0: everything that needs no robot is done. The firmware rework (6) is built and tested on the PC, privately; since 2026-12-14 it is on the robot, checked lying down only.
+State at 0.6.1: everything that needs no robot is done. The firmware rework (6) is built and tested on the PC, privately; since 2026-12-14 it is on the robot, balances for 30 s and stays (owner).
 
 - **Effort:** S = up to an hour, M = one session, L = several sessions.
 - **Model:** the cheapest one I would trust with it. Opus 5.5 for anything that decides whether a robot stops, Sonnet 5.5
