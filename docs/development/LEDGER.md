@@ -1,7 +1,7 @@
 # Ledger
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-14, late evening, after app 0.6.1 and two unicycle runs with it.
+Last update: 2026-12-14, night, after S1 of the open-firmware series (no robot).
 
 ## 1. Current state
 
@@ -64,7 +64,7 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 
 - The bike has no command timeout. The unicycle's reworked firmware stopped 3.0 s after a cut link, in one test. **The power switch is still the only sure stop.**
 - **Unicycle turns barely turn it** (1° to 5° per 0.5 s burst): firmware 1.0.0 ends a turn itself once a flywheel reads 30, and the flywheels stand 13 to 20
-  apart. The app's own rule is relative since 0.6.1. A 360° turn needs firmware 1.1.
+  apart. The app's own rule is relative since 0.6.1. A 360° turn needs the open firmware (turns as bursts, [specification](../firmware-spec/03-control.md)).
 - **The app's automatic calibration is built on a fixed target (3.5 ± 0.3)**, but the balance point moved to 2.8 to 3.1 today. And it asks too early: the
   robot refused it because the flywheels still drifted after the start. Harmless (refused, or undone with factory zeros), but it will rarely help.
 - The unicycle's own button starts the stock program without any check; the reworked one should refuse unless upright (only key 1 was tried).
@@ -72,23 +72,39 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - An emergency stop by the Space key was logged once (20:05:41) with nobody at the keyboard knowingly; harmless (lying, disarmed), cause unknown.
 - Never tried on the unicycle: the four diagonal directions. The bike's battery reading collapses while its wheel runs fast. One charger did not charge.
 
-## 4a. In progress: S1 of the open-firmware series (2026-12-14, night, no robot)
+## 4a. Open firmware: S1 done (2026-12-14, night, no robot)
 
-Independent review of firmware 1.0.0 (private, done), a public test-data pack (`docs/research/data-pack/`, done), a clean-room
-specification for an open firmware (`docs/firmware-spec/`, to come). If this session was cut off, the next one continues from the private
-session log named in the private ledger.
+- **Review of 1.0.0** (private): no critical finding. High: a turn is cut at an absolute flywheel speed and the heading held from before it pulls the body
+  back (net 1° to 3° of a 0.5 s burst); no soft start, so a held start winds the flywheels to 92 to 101; the zero it needs moves between runs and its
+  trim is forgotten at each stop. Medium: the dead-man waits for a joystick frame; its loop-time maximum has a timer race (real worst about 2.45 ms).
+- **[Test-data pack](../research/data-pack/README.md)**: 30 runs at 200 Hz (stock and 1.0.0), state frames, the plant model, scripts for every table and
+  figure. Sanitised: no addresses, ports, names, paths or clock times.
+- **[Clean-room specification](../firmware-spec/README.md)**: hardware map, protocol (version 2.0.0, compatible with 1.x), control (turns as bursts,
+  360°, soft start, balance-point estimate, C1 that waits for calm, zeros by value), 20 safety rules with acceptance tests (host, replay, model, bench,
+  upright), timing, its own EEPROM layout, a Bluetooth update bootloader with rollback. Twelve open points need measurements before S4
+  ([09-open-points.md](../firmware-spec/09-open-points.md)).
 
 ## 5. Next, in this order
 
-1. **App 0.6.2: the automatic calibration** (owner's decision first): take any calm result within 1° of the factory zero instead of a fixed target,
-   and ask only after the flywheels stopped drifting (for example 8 s into the run, drift below 5 over 3 s). Do not save the zero to EEPROM: it moves.
-2. **Firmware 1.1 (plan only; writing it needs a new flash approval):** relative turn limit, turn to a heading by the yaw gyro, heading hold that keeps
-   the new heading; details in the private notes and the session summary.
-3. **Bike: battery and charger check, then 0.6.1 on the bike.**
+**The open-firmware series** (owner's plan, 2026-12-14):
+
+| Session | Work | Robot |
+|---|---|---|
+| S1 | review of 1.0.0, data pack, specification | done |
+| **S2** | **in a fresh clone, under [CLEANROOM.md](../firmware-spec/CLEANROOM.md):** the firmware and its bootloader in `firmware/`, tests first (host, replay, model: H, R, M of [08-acceptance.md](../firmware-spec/08-acceptance.md)), `firmware/PROVENANCE.md`, `firmware/QUESTIONS.md` | none |
+| S3 | verification: every H, R and M test; an independent review of the code against the specification; clean-room and privacy scan; answer the questions by reviewed changes to the specification | none |
+| S4 | the open points (the owner measures some), then bench tests B1 to B12 and upright tests U1 to U9, one approval at a time. **Needs a new flash approval**: the write tool is locked and "never flash" holds until the owner says otherwise | yes |
+
+Besides: **app 0.6.2**, the automatic calibration (owner's decision first: take a calm result within 1° of the factory zero, ask only after the
+flywheels stopped drifting); **bike**: battery and charger check, then 0.6.1 on the bike.
 
 The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadmap.md). Background: [development log](development-log.md).
 
-## 6. Start prompt for the next session
+## 6. Start prompt for the next session (S2)
 
-> Read .claude/CLAUDE.md and docs/development/LEDGER.md. If `.local/private/LEDGER.md` exists, read it and the session summary it names.
-> Start with step 1 of "Next": ask me how the automatic calibration should work. Never flash. Say what you need from me before anything is switched on.
+> In a new, empty folder, clone the public repository (`git clone https://github.com/SimSI2027/STM32-Balance-Control.git`) and work only there,
+> never in the usual working copy. Read .claude/CLAUDE.md, docs/development/LEDGER.md and docs/firmware-spec/CLEANROOM.md, and follow CLEANROOM.md
+> throughout: never read `.local/` or any vendor material or the private firmware, no forks, subagents or parallel workers, no robot (never connect,
+> send or flash). S2: implement the open firmware and its bootloader in `firmware/` from docs/firmware-spec/ and docs/research/data-pack/, tests
+> first (H, R and M of 08-acceptance.md), keep firmware/PROVENANCE.md and firmware/QUESTIONS.md, and update the ledger after each part. Git as ED,
+> no co-author line; push only when I ask.
