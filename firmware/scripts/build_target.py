@@ -1,15 +1,18 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""Builds the firmware (for slot A and for slot B) and the bootloader for the STM32F103RC.
+"""Builds the firmware (for slot A and for slot B), the bootloader and the two bench programs for the STM32F103RC.
 
     python firmware/scripts/build_target.py            # with INVENTED board values: for the emulator and for sizes only
     python firmware/scripts/build_target.py --robot    # refuses while board_config.h has open points
+    python firmware/scripts/build_target.py --bench    # only the bench programs: the only ones that may have open points (BENCH-GUIDE.md)
 
 Output: firmware/build/target/ (never committed, never published). Nothing here connects to or writes to a robot.
 """
 
 from __future__ import annotations
 
+import hashlib
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -22,16 +25,22 @@ OUT = FW / "build" / "target"
 CORE = [f"core/{n}.c" for n in ("fw_tick", "supervisor", "sf_run", "proto_parser", "joystick", "crc", "settings", "commands", "telemetry",
                                 "status_line", "storage", "update", "attitude", "control", "control_turn", "control_zero")]
 CHIP = ["hal/stm32f1/startup.c", "hal/stm32f1/chip.c", "hal/stm32f1/serial.c"]
-FIRMWARE = ["app/main.c", "app/vectors.c", *CORE, *CHIP, "hal/stm32f1/hal_f103.c", "hal/stm32f1/wiring.c", "hal/stm32f1/i2c_soft.c", "hal/stm32f1/imu.c",
+FIRMWARE = ["app/main.c", "app/vectors.c", *CORE, *CHIP, "hal/stm32f1/hal_f103.c", "hal/stm32f1/wiring.c", "hal/stm32f1/ticker.c", "hal/stm32f1/i2c_soft.c", "hal/stm32f1/imu.c",
             "hal/stm32f1/eeprom.c"]
 BOOT = ["boot/boot_main.c", "boot/boot_update.c", "boot/vectors.c", "boot/boot_hal_f103.c", "boot/boot_flash.c", "boot/bl_proto.c",
         "boot/bl_decide.c", "boot/bl_journal.c", "boot/bl_image.c", "boot/sha256.c", "boot/bl_verify.c", "boot/ed25519/monocypher.c",
         "boot/ed25519/monocypher-ed25519.c", "core/crc.c", *CHIP]
 
+# REVIEW-S6 G1. Alone in the chip, from its first byte on, without the bootloader. "look" has no motor code in it.
+BENCH = ["bench/main.c", "bench/vectors.c", "bench/bench.c", "bench/bench_delay.c", *CHIP, "hal/stm32f1/wiring.c", "hal/stm32f1/ticker.c",
+         "hal/stm32f1/i2c_soft.c", "hal/stm32f1/imu.c"]
+SOURCES = {"firmware_a": FIRMWARE, "firmware_b": FIRMWARE, "bootloader": BOOT, "bench_look": BENCH, "bench_push": [*BENCH, "bench/bench_motor.c"]}
+BENCHES = ("bench_look", "bench_push")
+
 HEADER = 512
 SLOT_SIZE = 0x1B800
 PLACES = {"firmware_a": (0x08009000 + HEADER, SLOT_SIZE - HEADER), "firmware_b": (0x08024800 + HEADER, SLOT_SIZE - HEADER),
-          "bootloader": (0x08000000, 0x8000)}
+          "bootloader": (0x08000000, 0x8000), "bench_look": (0x08000000, 0x8000), "bench_push": (0x08000000, 0x8000)}
 FLAGS = ["-target", "thumb-freestanding-eabi", "-mcpu=cortex_m3", "-std=c11", "-Os", "-g", "-ffreestanding", "-fno-builtin-printf",
          "-ffp-contract=off", "-ffunction-sections", "-fdata-sections", "-fno-stack-protector", "-fno-sanitize=all", "-fno-unwind-tables",
          "-fno-asynchronous-unwind-tables", "-Wall", "-Wextra", "-Wno-unused-command-line-argument"]
@@ -45,9 +54,12 @@ def link(name: str, robot: bool = False, defines: tuple[str, ...] = (), out: Pat
     script = out / f"{name}.ld"
     script.write_text(f"link_flash_base = {base:#x};\nlink_flash_size = {size:#x};\n" + (FW / "link" / "stm32f103rc.ld").read_text(encoding="utf-8"),
                       encoding="utf-8", newline="\n")
-    sources = BOOT if name == "bootloader" else FIRMWARE
-    cmd = [sys.executable, "-m", "ziglang", "cc", *FLAGS, "-DFW_ROBOT_BUILD" if robot else "-DFW_INVENTED_BOARD", *defines,
-           *[f"-I{d}" for d in ("core", "boot", "board", "hal", "hal/stm32f1/include", "tests")], *sources, "-static", "-nostartfiles", "-Wl,-e,start_up", "-Wl,--gc-sections",
+    if name in BENCHES:  # with the board values as they are, open or not; never with invented ones: these two do go onto the robot
+        board = ["-DBENCH_MOTORS"] if name == "bench_push" else []
+    else:
+        board = ["-DFW_ROBOT_BUILD" if robot else "-DFW_INVENTED_BOARD"]
+    cmd = [sys.executable, "-m", "ziglang", "cc", *FLAGS, *board, *defines,
+           *[f"-I{d}" for d in ("core", "boot", "board", "hal", "bench", "hal/stm32f1/include", "tests")], *SOURCES[name], "-static", "-nostartfiles", "-Wl,-e,start_up", "-Wl,--gc-sections",
            "-T", str(script.relative_to(FW)), "-o", str(elf.relative_to(FW))]
     subprocess.run(cmd, cwd=FW, check=True)
     return elf
@@ -75,12 +87,23 @@ def ram(elf: Path) -> int:
     return s["link_bss_end"] - 0x20000000
 
 
+def foreign_parts(elf: Path) -> list[str]:
+    """What must not be in a bench program: anything that balances, starts, saves or writes flash; in "look" anything that moves."""
+    never = re.compile(r"^(fw_|sup_|sf_run|control_|attitude_|cmd_|pp_|settings_|storage_|hal_write_motors|eeprom_(read|write|busy)|flash_|boot_|bl_)")
+    return sorted(n for n in symbols(elf) if never.match(n) or (elf.stem == "bench_look" and n.startswith("bench_motor")))
+
+
 def main(argv: list[str]) -> int:
     for name, (_, size) in PLACES.items():
+        if "--bench" in argv and name not in BENCHES:
+            continue
         elf = link(name, robot="--robot" in argv)
+        if name in BENCHES and (found := foreign_parts(elf)):
+            sys.exit(f"{name} holds parts it must not have: {found}")
         data = image(elf)
         elf.with_suffix(".bin").write_bytes(data)
-        print(f"{name}: {len(data)} bytes of {size}, {ram(elf)} bytes of RAM and the stack")
+        print(f"{name}: {len(data)} bytes of {size}, {ram(elf)} bytes of RAM and the stack"
+              + (f", SHA-256 {hashlib.sha256(data).hexdigest()}" if name in BENCHES else ""))
     return 0
 
 

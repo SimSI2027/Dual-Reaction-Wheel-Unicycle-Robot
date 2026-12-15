@@ -2,11 +2,7 @@
 /* SPDX-License-Identifier: MIT */
 /*
  * hal.h for the STM32F103RC, from RM0008, DS5792 and 01-hardware.
- *
- * The tick: the sensor's data-ready edge on PB12 raises EXTI line 12, whose
- * handler runs one control step. A 1 kHz timer of lower priority raises the
- * same line by software when the sensor has been silent for 6 ms, so there is
- * only ever one way into the step and it cannot interrupt itself.
+ * The 5 ms rhythm is in ticker.c, the sensors' wiring in wiring.c.
  */
 #include "hal.h"
 
@@ -18,27 +14,17 @@
 #include "imu.h"
 #include "regs.h"
 #include "serial.h"
+#include "ticker.h"
 #include "wiring.h"
 
 #define FLY_PWM_HZ        20000u
 #define DRIVE_PWM_HZ      10000u
-#define SILENT_US         6000u
-#define TICK_US           5000u
 #define BUTTON_TICKS      4u     /* 20 ms the same: a press or a release */
-
-#define PRIO_TICK         2u
-#define PRIO_MILLISECOND  3u
-
-void app_tick(void); /* app/main.c */
 
 static uint32_t fly_period, drive_period; /* timer counts: 3600 and 7200 at 72 MHz */
 static uint16_t last_fly_a, last_fly_b, last_drive;
-static volatile uint32_t milliseconds;
-static volatile uint32_t last_start;      /* cycle counter at the start of the last tick */
-static volatile bool silent;              /* this tick comes from the timer, not from the sensor */
-static uint32_t start_delay_us;
 static uint8_t sensor_address;
-static bool sensor_ok, ticking;
+static bool sensor_ok;
 static uint8_t button_same;
 static bool button_down;
 
@@ -94,8 +80,7 @@ void hal_init(sup_boot_t *found)
     chip_reset_cause_t cause;
 
     memset(found, 0, sizeof *found);
-    ticking = false;
-    milliseconds = 0;
+    ticker_init();
     found->clock_ok = chip_clock_crystal();
     cause = chip_take_reset_cause(); /* for a start without the bootloader; otherwise it has read and cleared them */
     found->reset_by_watchdog = cause.watchdog;
@@ -125,63 +110,9 @@ void hal_init(sup_boot_t *found)
     found->sensor_ok = sensor_ok;
 }
 
-static void priority(uint32_t irq, uint32_t level)
-{
-    const uint32_t shift = 8u * (irq & 3u) + 4u; /* this chip has the upper four bits */
-    wr32(NVIC_PRIO_WORD(irq), (rd32(NVIC_PRIO_WORD(irq)) & ~(0xFu << shift)) | (level << shift));
-}
+void hal_start_tick(void) { ticker_start(); }
 
-void hal_start_tick(void)
-{
-    wr32(SCB_AIRCR, AIRCR_KEY | AIRCR_PRIGROUP_4_0);
-    priority(IRQ_EXTI15_10, PRIO_TICK);
-    priority(IRQ_TIM6, PRIO_MILLISECOND);
-
-    wr32(AFIO_EXTICR(3), PORT_B); /* line 12 from port B, lines 13 to 15 unused */
-    wr32(EXTI_RTSR, BIT(12));
-    wr32(EXTI_PR, BIT(12));
-    wr32(EXTI_IMR, BIT(12));
-
-    wr32(TIM_PSC(TIM6_BASE), chip_clock_hz() / 1000000u - 1u);
-    wr32(TIM_ARR(TIM6_BASE), 999);
-    wr32(TIM_EGR(TIM6_BASE), TIM_UG);
-    wr32(TIM_SR(TIM6_BASE), 0);
-    wr32(TIM_DIER(TIM6_BASE), TIM_UIE);
-
-    last_start = chip_cycles();
-    ticking = true;
-    chip_watchdog(BOARD_WATCHDOG_RELOAD_MS); /* SF-10: from here on only a complete tick feeds it */
-    wr32(NVIC_ISER(IRQ_EXTI15_10 / 32u), BIT(IRQ_EXTI15_10 % 32u));
-    wr32(NVIC_ISER(IRQ_TIM6 / 32u), BIT(IRQ_TIM6 % 32u));
-    wr32(TIM_CR1(TIM6_BASE), TIM_CEN);
-}
-
-/* ---- interrupts (startup.c puts them into the vector table) ---- */
-
-void hal_on_data_ready(void)
-{
-    const uint32_t now = chip_cycles(), gap_us = hal_cycles_to_us(now - last_start);
-    wr32(EXTI_PR, BIT(12));
-    last_start = now;
-    /* Start to start, minus the 5 ms it should be: this also sees what masks the interrupt (SF-9, QUESTIONS Q2). */
-    start_delay_us = gap_us > TICK_US ? gap_us - TICK_US : 0u;
-    app_tick();
-    silent = false;
-}
-
-void hal_on_millisecond(void)
-{
-    wr32(TIM_SR(TIM6_BASE), 0);
-    milliseconds++;
-    const uint32_t before = chip_lock(); /* the tick may start between the look and the act */
-    if (ticking && hal_cycles_to_us(chip_cycles() - last_start) >= SILENT_US) {
-        silent = true;
-        wr32(EXTI_SWIER, BIT(12));
-    }
-    chip_unlock(before);
-}
-
-uint32_t hal_millis(void) { return milliseconds; }
+uint32_t hal_millis(void) { return ticker_millis(); }
 uint32_t hal_lock(void) { return chip_lock(); }
 void     hal_unlock(uint32_t before) { chip_unlock(before); }
 
@@ -209,13 +140,14 @@ void hal_read_inputs(hal_inputs_t *in)
 {
     memset(in, 0, sizeof *in);
     /* A sensor that failed at the start may still be there; but the fault stays until power-off (SF-20). */
-    in->sample_new = sensor_ok && !silent && imu_read(&SENSOR_BUS, sensor_address, in->gyro, in->accel);
+    in->sample_new = sensor_ok && !ticker_silent() && imu_read(&SENSOR_BUS, sensor_address, in->gyro, in->accel);
     const int16_t tim4 = counted(WIRING_TIM4, &last_fly_a, BOARD_FLY_A_ENCODER_TIMER == 4 ? BOARD_FLY_A_ENCODER_SIGN : BOARD_FLY_B_ENCODER_SIGN);
     const int16_t tim5 = counted(WIRING_TIM5, &last_fly_b, BOARD_FLY_A_ENCODER_TIMER == 4 ? BOARD_FLY_B_ENCODER_SIGN : BOARD_FLY_A_ENCODER_SIGN);
     in->enc_fly_a = BOARD_FLY_A_ENCODER_TIMER == 4 ? tim4 : tim5;
     in->enc_fly_b = BOARD_FLY_A_ENCODER_TIMER == 4 ? tim5 : tim4;
     in->enc_drive = counted(WIRING_DRIVE, &last_drive, BOARD_DRIVE_ENCODER_SIGN);
     in->battery_mv = wiring_battery_mv();
+    const uint32_t start_delay_us = ticker_start_delay_us();
     in->start_delay_us = start_delay_us > 0xFFFFu ? 0xFFFFu : (uint16_t)start_delay_us;
     in->button_click = clicked();
 }

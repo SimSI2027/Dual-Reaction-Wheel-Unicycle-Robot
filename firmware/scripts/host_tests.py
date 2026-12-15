@@ -37,7 +37,10 @@ CONTROL = ["core/control.c", "core/control_turn.c", "core/control_zero.c"]
 # The tick and update tests set the motor commands themselves, through a stand-in for the control law: tests only, never firmware.
 STUBS = ["tests/stub/stub_control.c"]
 BOOT = ["boot/sha256.c", "boot/bl_image.c", "boot/bl_journal.c", "boot/bl_decide.c"]
-INCLUDES = ["core", "boot", "board", "hal", "tests/host", "tests"]
+# The bench program's chip side: the firmware's own files, with the board values open as they are.
+BENCH_CHIP = ["bench/bench.c", "bench/bench_delay.c", "hal/stm32f1/chip.c", "hal/stm32f1/serial.c", "hal/stm32f1/wiring.c", "hal/stm32f1/ticker.c",
+              "hal/stm32f1/i2c_soft.c", "hal/stm32f1/imu.c"]
+INCLUDES = ["core", "boot", "board", "hal", "bench", "tests/host", "tests"]
 
 # name -> sources (the firmware's own files, unchanged: AT-1)
 TESTS = {
@@ -60,20 +63,24 @@ TESTS = {
     "update": ["tests/host/test_update.c", "core/fw_tick.c", *CORE, ATTITUDE, *STUBS, "boot/bl_decide.c", "boot/bl_journal.c"],
     "attitude": ["tests/host/test_attitude.c", ATTITUDE],
     "control": ["tests/host/test_control.c", *CONTROL, "core/settings.c", "core/joystick.c"],
-    "hal": ["tests/host/test_hal.c", "hal/stm32f1/chip.c", "hal/stm32f1/serial.c", "hal/stm32f1/hal_f103.c", "hal/stm32f1/wiring.c",
+    "hal": ["tests/host/test_hal.c", "hal/stm32f1/chip.c", "hal/stm32f1/serial.c", "hal/stm32f1/hal_f103.c", "hal/stm32f1/wiring.c", "hal/stm32f1/ticker.c",
             "hal/stm32f1/i2c_soft.c",
             "hal/stm32f1/imu.c", "hal/stm32f1/eeprom.c", "core/fw_tick.c", *CORE, ATTITUDE, *CONTROL],
+    "bench": ["tests/host/test_bench.c", "bench/bench.c", "bench/bench_delay.c"],
+    "bench_look": ["tests/host/test_bench_chip.c", *BENCH_CHIP],
+    "bench_push": ["tests/host/test_bench_chip.c", "bench/bench_motor.c", *BENCH_CHIP],
     "tick": ["tests/host/test_tick.c", "core/fw_tick.c", *CORE, ATTITUDE, *STUBS],
 }
 # The hardware layer on a simulated register map, with invented board values (tests/board/invented_values.h).
-DEFINES = {"test_hal": ["-DFW_SIM_REGS", "-DFW_INVENTED_BOARD"]}
+DEFINES = {"test_hal": ["-DFW_SIM_REGS", "-DFW_INVENTED_BOARD"], "test_bench_look": ["-DFW_SIM_REGS"],
+           "test_bench_push": ["-DFW_SIM_REGS", "-DBENCH_MOTORS"]}
 REPLAY = ["tests/replay/replay_cli.c", "core/sf_run.c"]
 # PR-13: the pattern the app uses, anything before "A:" only spaces, "\r\n" may follow the ";".
 STATUS_PATTERN = re.compile(
     r" *A:(-?\d+\.\d)B:(-?\d+\.\d)C:(-?\d+\.\d{1,2})VD:(-?\d{1,5})E:(-?\d{1,5})F:(-?\d{1,5})"
     r"G(-?\d{1,6})H(-?\d{1,6})I(-?\d{1,6})J(-?\d{1,6})K(-?\d{1,6});\r?\n?")
 # The two programs as they are on the robot today, with open board values: type-checked only. build_target.py links them.
-PROGRAMS = ["app/main.c", "boot/boot_main.c"]
+PROGRAMS = ["app/main.c", "boot/boot_main.c", "bench/main.c"]
 
 # R1, 08-acceptance: run -> (reason, seconds); every other run must not trip. Tolerance 0.02 s.
 R1_EXPECTED = {
@@ -138,6 +145,16 @@ def source_rules() -> int:
         if not rel.startswith(("boot/", "tests/")) and any(w in text for w in ("erase_page", "program16", "FLASH_CR", "FLASH->", "OPTKEY")):
             broken += 1
             print(f"  FAIL {rel}: flash writing outside the bootloader (SF-16, HW-10)")
+        # REVIEW-S6 G1: the bench program is no firmware. It must not even know the parts that balance, start or save.
+        if rel.startswith("bench/"):
+            own = {"bench.h", "bench_delay.h", "bench_motor.h", "board_config.h", "string.h", "stdbool.h", "stdint.h"}
+            strange = [h for h in re.findall(r'#include ["<]([^">]+)[">]', text) if h not in own and not h.startswith("stm32f1/")]
+            if strange or "eeprom.h" in text or "eeprom_write" in text:
+                broken += 1
+                print(f"  FAIL {rel}: the bench program includes {strange or 'the EEPROM driver'}")
+            if rel != "bench/bench_motor.c" and re.search(r"TIM1_BASE|TIM8_BASE|_ENABLE_PIN|_PWM\w*_PIN|_DIR_PIN", text):
+                broken += 1
+                print(f"  FAIL {rel}: only bench_motor.c may touch a motor pin")
         # SF-11: one function drives the motor pins, and only the tick calls it.
         if "hal_write_motors(" in text and rel not in ("hal/hal.h", "app/main.c") and not rel.startswith("hal/"):
             broken += 1

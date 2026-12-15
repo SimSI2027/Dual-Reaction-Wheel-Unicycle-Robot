@@ -296,6 +296,73 @@ def balance(images: dict) -> dict:
             "tick_running_median": sorted(firmware.took[1101:stop])[(stop - 1101) // 2], "longest_lock": chip.longest_lock}
 
 
+MOTOR_PINS = ("BOARD_FLY_ENABLE_PIN", "BOARD_DRIVE_ENABLE_PIN", "BOARD_FLY_A_PWM_PIN", "BOARD_FLY_B_PWM_PIN", "BOARD_DRIVE_PWM_FWD_PIN",
+              "BOARD_DRIVE_PWM_REV_PIN")
+AT_REST = (None, 0, 0, 0, 0, 0)      # the reaction wheels' enable is not driven at all
+
+
+def bench(images: dict) -> None:
+    """The bench programs (REVIEW-S6 G1), alone in the chip and with open board values: quiet from the first instruction on, the
+    live line, and in "push" one push per confirmed command."""
+    for name in build_target.BENCHES:
+        chip = new_chip()
+        chip.put(LOADER, images[name])
+        chip.power_on()
+        firmware = Firmware(chip)
+        firmware.start()
+        seen, loud = {}, 0
+
+        def pins() -> tuple:
+            return tuple(chip.driven(pin) for pin in MOTOR_PINS)
+
+        def run(n: int) -> None:
+            nonlocal loud
+            for _ in range(n):
+                firmware.tick()
+                chip.run(20_000)  # the main loop has words to write
+                seen[pins()] = seen.get(pins(), 0) + 1
+                loud += pins() != AT_REST
+
+        def said(text: str, ticks: int = 400) -> bytes:
+            """Types a line and waits for the answer to it."""
+            at = len(chip.bt_out)
+            chip.bluetooth(text.encode() + b"\r\n")
+            run(ticks)
+            return bytes(chip.bt_out[at:])
+
+        check(pins() == AT_REST, f"{name}: the motor pins are at rest after the start: {pins()}")
+        run(700)
+        check(b"cannot balance" in chip.usb_out if name == "bench_push" else b"no motor code" in chip.usb_out, f"{name} says what it is")
+        check(re.search(rb"A 0 B 0 drive 0 \| deg/s 0.0 0.0 0.0 \| mg 17 52 998 \| 24.0 V\r\n", chip.usb_out) is not None,
+              f"{name}: the live line over USB: {bytes(chip.usb_out[-80:])}")
+        said("zero", 100)
+        chip.encoders(3000, 0, 0)
+        check(b"FLY_A_ENCODER_SIGN 1" in said("turn a"), f"{name}: a hand turn gives a sign")
+        check(b"answers at 80 " in said("eeprom", 600), f"{name}: the EEPROM answers")
+        check(b"false edges 0" in said("stats"), f"{name}: statistics")
+        firmware.sample([0, 0, 0, 0, 0, 16384])
+        said("enable 0", 100)
+        answer = said("pulse b 1 300 100")
+        if name == "bench_look":
+            check(loud == 0 and b"no motor code" in answer, f"{name} never moves a motor pin")
+        else:
+            check(loud == 0, f"{name}: nothing moves before the confirmation")
+            code = re.search(rb": go (\d+)", answer)
+            said(f"go {int(code[1]) % 90 + 10}")
+            check(loud == 0, f"{name}: nor after a wrong one")
+            answer = said("pulse b 1 300 100")
+            said(f"go {int(re.search(rb': go (\d+)', answer)[1])}", 800)
+            check({k: v for k, v in seen.items() if k != AT_REST} == {(0, 0, 0, 2, 0, 0): 20} and chip.driven("BOARD_FLY_B_DIR_PIN") == 1
+                  and chip.driven("BOARD_FLY_A_DIR_PIN") == 0, f"{name}: one push of 100 ms on wheel B, and nothing else: {seen}")
+            check(b"Push over" in chip.bt_out and b"did not turn" in chip.bt_out, f"{name}: and it tells what came of it")
+        check(not chip.flash_changes and chip.eeprom.mem == b"\xff" * len(chip.eeprom.mem) and not chip.broken,
+              f"{name} writes no flash, no EEPROM and breaks no rule: {chip.broken[:3]}")
+        stuck = until_reset(lambda: chip.wait(0.01), 10)
+        if stuck == "no reset":
+            stuck = until_reset(lambda: chip.run(1000), 1)
+        check(stuck == "watchdog", f"{name}: the watchdog ends it when it stands still")
+
+
 def main() -> int:
     started = time.time()
     images = {}
@@ -303,6 +370,7 @@ def main() -> int:
         elf = build_target.link(name)
         images[name] = build_target.image(elf)
         check(len(images[name]) <= build_target.PLACES[name][1], f"{name} fits")
+    bench(images)
     wires(images)
     flash_guard(images)
     update(images)

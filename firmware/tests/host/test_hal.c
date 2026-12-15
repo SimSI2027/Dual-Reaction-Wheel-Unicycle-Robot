@@ -13,10 +13,9 @@
 #include "hal.h"
 #include "stm32f1/chip.h"
 #include "stm32f1/serial.h"
+#include "stm32f1/ticker.h"
 #include "t.h"
 
-void hal_on_data_ready(void);
-void hal_on_millisecond(void);
 extern uint8_t serial_bt_in[SERIAL_BT_RX_SIZE];
 extern uint16_t hal_adc_samples[16];
 
@@ -335,6 +334,55 @@ static void inputs(void)
     CHECK_EQ(clicks, 1);
 }
 
+/*
+ * REVIEW-S6 S3: an edge on the ready line that is too early is a disturbance, not a sample: counted, no step.
+ * And the way back after a silent step: the next real edge comes 3 to 4 ms after it and must count.
+ */
+static void false_edges(void)
+{
+    enum { MS = 72000 };
+    sup_boot_t found;
+    power_on();
+    whole_start(&found);
+    hal_start_tick();
+    CHECK_EQ(ticker_false_edges(), 0);
+    pass(5 * MS);
+    hal_on_data_ready();
+    CHECK_EQ(ticks, 1);
+    /* half way between two samples, and right after one */
+    pass(5 * MS / 2);
+    hal_on_data_ready();
+    CHECK(ticks == 1 && ticker_false_edges() == 1);
+    pass(5 * MS / 2);
+    hal_on_data_ready();
+    CHECK(ticks == 2 && ticker_false_edges() == 1 && last_sample && seen.start_delay_us < 400);
+    pass(MS / 2);
+    hal_on_data_ready();
+    CHECK(ticks == 2 && ticker_false_edges() == 2);
+    pass(9 * MS / 2);
+    hal_on_data_ready();
+    CHECK(ticks == 3 && last_sample);
+
+    /* one real edge is lost: the timer steps in, and every edge after it is taken again */
+    pass(5 * MS); /* lost */
+    for (int ms = 1; ms <= 2; ms++) {
+        pass(MS);
+        *reg(EXTI_SWIER) = 0;
+        hal_on_millisecond();
+        if (now_in(EXTI_SWIER) == BIT(12)) { break; }
+    }
+    CHECK_EQ(now_in(EXTI_SWIER), BIT(12));
+    hal_on_data_ready();
+    CHECK(ticks == 4 && !last_sample);
+    pass(4 * MS - MS / 2); /* 10 ms after the last good one, half a millisecond early at worst */
+    for (int i = 0; i < 20; i++) {
+        hal_on_data_ready();
+        CHECK(ticks == 5 + i && last_sample);
+        pass(5 * MS);
+    }
+    CHECK_EQ(ticker_false_edges(), 2);
+}
+
 static void links(void)
 {
     sup_boot_t found;
@@ -377,6 +425,7 @@ int main(void)
     hardware_faults();
     motors();
     inputs();
+    false_edges();
     links();
     return t_done("hal");
 }
