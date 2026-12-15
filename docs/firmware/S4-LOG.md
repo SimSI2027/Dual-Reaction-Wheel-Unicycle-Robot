@@ -73,3 +73,24 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing, no signi
   flash operation of an update: the old firmware always starts.
 - Ours, because the chapter leaves it open: payload layouts, refusal codes, a pause of 0.2 s inside a frame drops it, and the reset after
   "activate" waits 1.5 s so that a lost answer can be repeated.
+
+## Step 4: hardware layer (T10) and its test (H4)
+
+- `hal/stm32f1/`: `chip.c` (pins, clocks, backup registers, watchdog), `serial.c` (both links by DMA), `hal_f103.c` (hal.h), `startup.c`,
+  `regs.h` (the registers used, our own list after RM0008 and PM0056: no file of ST's or ARM's is needed). `app/main.c` is complete.
+- **H4** (`test_hal`, 79,291 checks): the real `app/main.c`, hardware layer and drivers on a simulated register map. Enables off
+  before anything else, from any state; 11 kinds of wrong crystal; the watchdog's reset gives reason 9; a missing or wrong sensor or a
+  wrong crystal refuses the start; never a duty on both inputs of the drive bridge, not even between two writes.
+- The simulated chip is ours, written after the manual. A misreading of the manual would be in both. Only the bench tests settle that.
+- `scripts/build_target.py`: firmware for both slots and bootloader, linked for the chip, **no C library**. The few mathematics functions
+  are ours (`core/fw_math.h`, error below 1e-6 rad), so that the PC tests compute what the robot computes.
+
+| Decision | Why |
+|---|---|
+| Both I2C buses bit-banged, also the sensor's | One tested driver, no known errata of the chip's I2C unit, bounded when the sensor hangs |
+| Start delay measured from start to start, minus 5 ms | Nothing on the chip records when the data-ready edge came (Q2) |
+| The fallback tick raises the data-ready interrupt by software | The tick can never interrupt itself |
+| A fault: safe state, then the watchdog resets | The lockout of SF-10 then counts it |
+| The bootloader runs from the internal oscillator | It never depends on the crystal |
+| `BOARD_OPEN` is −99, was −1 | −1 is a legal sign: a measured −1 would have counted as "not measured" |
+| Invented board values in `tests/board/` | The open values block a robot build. These exist for the simulated chip only; a robot build refuses them |

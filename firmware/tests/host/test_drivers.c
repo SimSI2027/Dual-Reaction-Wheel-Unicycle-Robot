@@ -1,8 +1,7 @@
 /* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
 /* SPDX-License-Identifier: MIT */
 /*
- * The sensor and EEPROM drivers against a simulated I2C device that sees only
- * the two pins: it watches the edges, acknowledges, and keeps its own memory.
+ * The sensor and EEPROM drivers against a simulated I2C device (sim_i2c.h).
  * The storage record then goes all the way through: storage, EEPROM driver,
  * bit-banged bus, simulated chip.
  */
@@ -11,134 +10,14 @@
 #include "board_config.h"
 #include "stm32f1/eeprom.h"
 #include "stm32f1/imu.h"
+#include "sim_i2c.h"
 #include "storage.h"
 #include "t.h"
 
-/* ---- the simulated device ---- */
-typedef struct {
-    uint8_t address;          /* 7 bits */
-    int     address_bytes;    /* 1: a sensor's register number; 2: the EEPROM */
-    bool    absent;
-    int     busy_probes;      /* does not acknowledge its address this many times (a write cycle) */
-    int     busy_after_write;
-    uint8_t mem[4096];
-    uint8_t read_only_reg;    /* writes to this register are ignored (0: none) */
-    int     writes_stored;
-    /* the wires */
-    bool    master_scl, master_sda, slave_sda, stretch_forever;
-    /* protocol state */
-    enum { IDLE, ADDRESS, WRITE, READ, ACK_OUT, ACK_IN } state, after_ack;
-    int     bits, got_address_bytes;
-    uint8_t shift;
-    uint16_t pointer;
-    bool    stored_in_this_write;
-    int     chunk_crossings;  /* writes that went over an 8-byte boundary */
-    uint16_t write_first;
-} device_t;
-
 static device_t dev;
-
-static bool line_sda(void) { return dev.master_sda && dev.slave_sda; }
-
-static void next_read_byte(void)
-{
-    dev.shift = dev.mem[dev.pointer++ % sizeof dev.mem];
-    dev.bits = 0;
-    dev.state = READ;
-    dev.slave_sda = (dev.shift & 0x80u) != 0u;
-}
-
-static void rising_scl(void)
-{
-    if (dev.state == ADDRESS || dev.state == WRITE) {
-        dev.shift = (uint8_t)(((unsigned)dev.shift << 1) | (line_sda() ? 1u : 0u));
-        dev.bits++;
-    } else if (dev.state == ACK_IN) {
-        dev.after_ack = line_sda() ? IDLE : READ;
-    }
-}
-
-static void falling_scl(void)
-{
-    switch (dev.state) {
-    case ADDRESS:
-        if (dev.bits < 8) { break; }
-        if (dev.absent || (dev.shift >> 1) != dev.address || dev.busy_probes > 0) {
-            if ((dev.shift >> 1) == dev.address && dev.busy_probes > 0) { dev.busy_probes--; }
-            dev.state = IDLE;
-            break;
-        }
-        dev.after_ack = (dev.shift & 1u) ? READ : WRITE;
-        if (!(dev.shift & 1u)) { dev.got_address_bytes = 0; dev.stored_in_this_write = false; }
-        dev.slave_sda = false;
-        dev.state = ACK_OUT;
-        break;
-    case WRITE:
-        if (dev.bits < 8) { break; }
-        if (dev.got_address_bytes < dev.address_bytes) {
-            dev.pointer = dev.got_address_bytes == 0 ? dev.shift : (uint16_t)((dev.pointer << 8) | dev.shift);
-            dev.got_address_bytes++;
-            dev.write_first = dev.pointer;
-        } else {
-            if (dev.pointer / 8u != dev.write_first / 8u && dev.address_bytes == 2) { dev.chunk_crossings++; }
-            if (dev.pointer != dev.read_only_reg || dev.read_only_reg == 0u) { dev.mem[dev.pointer % sizeof dev.mem] = dev.shift; }
-            dev.pointer++;
-            dev.writes_stored++;
-            dev.stored_in_this_write = true;
-        }
-        dev.after_ack = WRITE;
-        dev.slave_sda = false;
-        dev.state = ACK_OUT;
-        break;
-    case ACK_OUT:
-        dev.slave_sda = true;
-        dev.bits = 0;
-        dev.shift = 0;
-        if (dev.after_ack == READ) { next_read_byte(); } else { dev.state = dev.after_ack; }
-        break;
-    case READ:
-        dev.bits++;
-        if (dev.bits < 8) {
-            dev.slave_sda = (dev.shift & (0x80u >> dev.bits)) != 0u;
-        } else {
-            dev.slave_sda = true;
-            dev.state = ACK_IN;
-        }
-        break;
-    case ACK_IN:
-        if (dev.after_ack == READ) { next_read_byte(); } else { dev.state = IDLE; }
-        break;
-    default:
-        break;
-    }
-}
-
-static void pin_scl(void *c, bool high)
-{
-    (void)c;
-    if (high == dev.master_scl) { return; }
-    dev.master_scl = high;
-    if (dev.stretch_forever) { return; }
-    if (high) { rising_scl(); } else { falling_scl(); }
-}
-
-static void pin_sda(void *c, bool high)
-{
-    (void)c;
-    bool before = line_sda();
-    dev.master_sda = high;
-    if (!dev.master_scl || before == line_sda()) { return; }
-    if (before) { /* start */
-        dev.state = ADDRESS;
-        dev.bits = 0;
-        dev.shift = 0;
-        dev.slave_sda = true;
-    } else {      /* stop */
-        if (dev.state != IDLE && dev.stored_in_this_write) { dev.busy_probes = dev.busy_after_write; dev.stored_in_this_write = false; }
-        dev.state = IDLE;
-    }
-}
-
+static void pin_scl(void *c, bool high) { (void)c; device_set_scl(&dev, high); }
+static void pin_sda(void *c, bool high) { (void)c; device_set_sda(&dev, high); }
+static bool line_sda(void) { return device_sda(&dev); }
 static bool read_scl(void *c) { (void)c; return dev.master_scl && !dev.stretch_forever; }
 static bool read_sda(void *c) { (void)c; return line_sda(); }
 static long half_bits;
@@ -152,10 +31,7 @@ static void delay_ms(uint32_t ms) { waited_ms += ms; }
 
 static void device(uint8_t address, int address_bytes)
 {
-    memset(&dev, 0, sizeof dev);
-    dev.address = address;
-    dev.address_bytes = address_bytes;
-    dev.master_scl = dev.master_sda = dev.slave_sda = true;
+    device_init(&dev, address, address_bytes);
     waited_ms = 0;
 }
 
@@ -207,7 +83,7 @@ static void test_bus_faults(void)
     device(0x68, 1);
     dev.mem[0] = 0x00;
     dev.pointer = 0;
-    next_read_byte();
+    device_next_read_byte(&dev);
     CHECK(!line_sda());
     CHECK(softi2c_xfer(&pins, 0x68, &reg, 1, &b, 1) != 0);
     softi2c_recover(&pins);

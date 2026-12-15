@@ -9,7 +9,7 @@
 #ifndef CONTROL_PARTS_H
 #define CONTROL_PARTS_H
 
-#include <math.h>
+#include "fw_math.h"
 
 #include "joystick.h"
 #include "modules.h"

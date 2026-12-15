@@ -60,15 +60,19 @@ TESTS = {
     "update": ["tests/host/test_update.c", "core/fw_tick.c", *CORE, ATTITUDE, *STUBS, "boot/bl_decide.c", "boot/bl_journal.c"],
     "attitude": ["tests/host/test_attitude.c", ATTITUDE],
     "control": ["tests/host/test_control.c", *CONTROL, "core/settings.c", "core/joystick.c"],
+    "hal": ["tests/host/test_hal.c", "hal/stm32f1/chip.c", "hal/stm32f1/serial.c", "hal/stm32f1/hal_f103.c", "hal/stm32f1/i2c_soft.c",
+            "hal/stm32f1/imu.c", "hal/stm32f1/eeprom.c", "core/fw_tick.c", *CORE, ATTITUDE, *CONTROL],
     "tick": ["tests/host/test_tick.c", "core/fw_tick.c", *CORE, ATTITUDE, *STUBS],
 }
+# The hardware layer on a simulated register map, with invented board values (tests/board/invented_values.h).
+DEFINES = {"test_hal": ["-DFW_SIM_REGS", "-DFW_INVENTED_BOARD"]}
 REPLAY = ["tests/replay/replay_cli.c", "core/sf_run.c"]
 # PR-13: the pattern the app uses, anything before "A:" only spaces, "\r\n" may follow the ";".
 STATUS_PATTERN = re.compile(
     r" *A:(-?\d+\.\d)B:(-?\d+\.\d)C:(-?\d+\.\d{1,2})VD:(-?\d{1,5})E:(-?\d{1,5})F:(-?\d{1,5})"
     r"G(-?\d{1,6})H(-?\d{1,6})I(-?\d{1,6})J(-?\d{1,6})K(-?\d{1,6});\r?\n?")
-# Skeleton files: their modules are not written yet, so they are type-checked only, not linked.
-SKELETON = ["app/main.c", "boot/boot_main.c"]
+# The two programs as they are on the robot today, with open board values: type-checked only. build_target.py links them.
+PROGRAMS = ["app/main.c", "boot/boot_main.c"]
 
 # R1, 08-acceptance: run -> (reason, seconds); every other run must not trip. Tolerance 0.02 s.
 R1_EXPECTED = {
@@ -144,11 +148,11 @@ def source_rules() -> int:
 def type_check(cc: list[str]) -> int:
     broken = 0
     BUILD.mkdir(parents=True, exist_ok=True)
-    for src in SKELETON:
+    for src in PROGRAMS:
         obj = (BUILD / (Path(src).stem + ".o")).relative_to(FW)
         if subprocess.run([*base_command(cc), "-c", src, "-o", str(obj)], cwd=FW).returncode != 0:
             broken += 1
-    print(f"{'FAIL' if broken else 'ok  '} skeleton type-checks: {', '.join(SKELETON)}")
+    print(f"{'FAIL' if broken else 'ok  '} the programs type-check with open board values: {', '.join(PROGRAMS)}")
     return broken
 
 
@@ -166,7 +170,7 @@ def robot_build_refused(cc: list[str]) -> int:
 def build(cc: list[str], name: str, sources: list[str], sanitize: bool) -> Path:
     BUILD.mkdir(parents=True, exist_ok=True)
     exe = BUILD / (name + (".exe" if os.name == "nt" else ""))
-    cmd = base_command(cc)
+    cmd = base_command(cc) + DEFINES.get(name, [])
     if sanitize:
         cmd += ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
     linked = []

@@ -2,7 +2,8 @@
 /* SPDX-License-Identifier: MIT */
 /*
  * The one file that knows this board (docs/firmware-spec/01-hardware.md).
- * Only the hardware layer (firmware/hal, firmware/boot/boot_hal) includes it.
+ * Only the hardware layer (firmware/hal, firmware/boot/boot_hal_f103.c) and
+ * app/main.c, which passes the sensor's mounting on, include it.
  *
  * OPEN POINTS: values marked BOARD_OPEN are not measured yet
  * (docs/firmware-spec/09-open-points.md, O1 to O12). A build for the robot
@@ -13,7 +14,7 @@
 #ifndef BOARD_CONFIG_H
 #define BOARD_CONFIG_H
 
-#define BOARD_OPEN          (-1)          /* placeholder: not measured yet */
+#define BOARD_OPEN          (-99)         /* placeholder: not measured yet. Not -1: that is a value some signs will have */
 #define BOARD_PIN(port, n)  (((port) << 4) | (n))
 #define PORT_A 0
 #define PORT_B 1
@@ -88,6 +89,13 @@
 #define BOARD_WATCHDOG_RELOAD_MS    50                     /* O12: at 40 kHz; really 33 to 67 ms. B7 */
 
 /* ---- Guard ---- */
+#ifdef FW_INVENTED_BOARD
+#ifdef FW_ROBOT_BUILD
+#error "invented board values in a build for the robot"
+#endif
+#include "board/invented_values.h" /* tests/board: for the simulated chip only */
+#endif
+
 #define BOARD_OPEN_COUNT \
     ((BOARD_FLY_ENABLE_ACTIVE == BOARD_OPEN) + (BOARD_FLY_A_DIR_POSITIVE == BOARD_OPEN) + (BOARD_FLY_B_DIR_POSITIVE == BOARD_OPEN) \
      + (BOARD_DRIVE_FWD_IS_CH1 == BOARD_OPEN) \

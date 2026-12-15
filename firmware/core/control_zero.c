@@ -67,8 +67,8 @@ uint16_t zero_flags(void) { return (uint16_t)((cal.active ? FLAG_CALIBRATING : 0
 
 void control_balance_point(int16_t *roll_cd, int16_t *pitch_cd)
 {
-    *roll_cd = (int16_t)lroundf(100.0f * z.roll);
-    *pitch_cd = (int16_t)lroundf(100.0f * z.pitch);
+    *roll_cd = (int16_t)fw_round(100.0f * z.roll);
+    *pitch_cd = (int16_t)fw_round(100.0f * z.pitch);
 }
 
 /* ---- estimate and target ---- */
@@ -141,7 +141,7 @@ static void cal_block_done(const view_t *v)
     if (fabsf(a - first->wheel_a) > CAL_WHEEL || fabsf(b - first->wheel_b) > CAL_WHEEL) { return; }
     if (s.roll_sq / n - mean * mean > CAL_SWAY * CAL_SWAY) { return; }
     const float roll = zero_roll + mean, pitch = s.pitch / n;
-    if (!settings_set_zeros((int16_t)lroundf(100.0f * roll), (int16_t)lroundf(100.0f * pitch))) { /* over 2 deg off */
+    if (!settings_set_zeros((int16_t)fw_round(100.0f * roll), (int16_t)fw_round(100.0f * pitch))) { /* over 2 deg off */
         cal_end(1, roll, pitch);
         return;
     }

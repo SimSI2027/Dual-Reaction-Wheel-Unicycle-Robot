@@ -11,6 +11,7 @@
 int main(void)
 {
     CHECK_EQ(BOARD_OPEN_COUNT, 14);
+    CHECK(BOARD_OPEN != -1 && BOARD_OPEN != 0 && BOARD_OPEN != 1); /* levels and signs: never the same as "not measured" */
 
     /* schematic */
     CHECK_EQ(BOARD_IMU_SCL_PIN, BOARD_PIN(PORT_B, 10));

@@ -95,8 +95,8 @@ static uint8_t n_events;
 void control_event(uint8_t id, float a, float b, float d)
 {
     if (n_events >= 2u) { return; }
-    const sup_event_t e = {id, (int16_t)lroundf(clampf(a, 32000.0f)), (int16_t)lroundf(clampf(b, 32000.0f)),
-                           (int16_t)lroundf(clampf(d, 32000.0f))};
+    const sup_event_t e = {id, (int16_t)fw_round(clampf(a, 32000.0f)), (int16_t)fw_round(clampf(b, 32000.0f)),
+                           (int16_t)fw_round(clampf(d, 32000.0f))};
     events[n_events++] = e;
 }
 
@@ -226,8 +226,8 @@ static void drive_wheels_apart_and_together(const control_in_t *in, float oppose
     }
     c.fly_a = clampf(towards(c.fly_a, a, FLY_STEP), limit);
     c.fly_b = clampf(towards(c.fly_b, b, FLY_STEP), limit);
-    out->fly_a = lroundf(c.fly_a);
-    out->fly_b = lroundf(c.fly_b);
+    out->fly_a = fw_round(c.fly_a);
+    out->fly_b = fw_round(c.fly_b);
 }
 
 /* ---- front to back ---- */
@@ -294,7 +294,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     u = past_friction(u + steady, v->drive, (float)v->gain[9]);
     c.drive = clampf(towards(c.drive, u, DRIVE_STEP), limit);
     c.torque_now += DRIVE_LAG * (c.drive - c.torque_now);
-    out->drive = -lroundf(c.drive); /* Q21: positive = backward */
+    out->drive = -fw_round(c.drive); /* Q21: positive = backward */
 }
 
 /* ---- one tick ---- */

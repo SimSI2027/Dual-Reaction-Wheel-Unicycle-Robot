@@ -18,7 +18,7 @@
  * the state over any time is then proportional to the change of wheel speed,
  * so the encoder's coarse steps cancel instead of piling up.
  */
-#include <math.h>
+#include "fw_math.h"
 #include <string.h>
 
 #include "modules.h"
@@ -225,12 +225,12 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
 
     const float *u = a.up;
     float y = u[1] > 1.0f ? 1.0f : u[1] < -1.0f ? -1.0f : u[1];
-    out->roll_deg = asinf(y) * DEG;
-    out->pitch_deg = atan2f(u[0], u[2]) * DEG;
+    out->roll_deg = fw_asin(y) * DEG;
+    out->pitch_deg = fw_atan2(u[0], u[2]) * DEG;
     out->heading_deg = a.heading;
-    out->roll_cd = (int32_t)lroundf(out->roll_deg * 100.0f);
-    out->pitch_cd = (int32_t)lroundf(out->pitch_deg * 100.0f);
-    out->heading_cd = (int32_t)lroundf(a.heading * 100.0f);
+    out->roll_cd = fw_round(out->roll_deg * 100.0f);
+    out->pitch_cd = fw_round(out->pitch_deg * 100.0f);
+    out->heading_cd = fw_round(a.heading * 100.0f);
     out->rate_roll = a.rate[0];
     out->rate_pitch = -a.rate[1];
     out->rate_yaw = a.rate[2];

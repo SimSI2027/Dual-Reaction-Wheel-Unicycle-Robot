@@ -2,9 +2,9 @@
 /* SPDX-License-Identifier: MIT */
 /*
  * Everything the firmware needs from the board. Implemented once for the
- * STM32F103RC at register level (firmware/hal/stm32f1/, WORKPLAN T10 and T11:
- * no vendor library, own start-up code with our own handler names) and once
- * as a simulated register map for the host test H4.
+ * STM32F103RC at register level (firmware/hal/stm32f1/: no vendor library, own
+ * start-up code with our own handler names). The host test H4 runs that same
+ * code on a simulated register map.
  *
  * What is NOT here, on purpose: any function that unlocks, erases or writes
  * the MCU's flash or its option bytes (SF-16, HW-10). The firmware cannot
@@ -25,6 +25,16 @@ void hal_safe_state(void);
 void hal_init(sup_boot_t *found);
 
 /*
+ * The last step of the start, once everything the tick uses is ready: from here app_tick() (app/main.c) runs every
+ * 5 ms in an interrupt, and the watchdog of 50 ms runs, fed by complete ticks only (SF-10).
+ */
+void hal_start_tick(void);
+uint32_t hal_millis(void); /* since hal_start_tick() */
+/* Keep the tick out for a moment, at most some tens of microseconds. hal_lock() returns what hal_unlock() wants back. */
+uint32_t hal_lock(void);
+void     hal_unlock(uint32_t before);
+
+/*
  * Backup registers: they survive a reset, not a power cut (06-storage, 07-bootloader). Register 3 is also the
  * watchdog lockout of SF-10: not 0 = no start until a power-on reset (sup_watchdog_count).
  */
@@ -38,7 +48,7 @@ typedef struct {
     int16_t  gyro[3], accel[3];
     int16_t  enc_fly_a, enc_fly_b, enc_drive; /* signed 16-bit difference since the last read (HW-7), signs from board_config.h */
     uint16_t battery_mv;                      /* converted in the background, filtered */
-    uint16_t start_delay_us;
+    uint16_t start_delay_us;                  /* how much more than 5 ms after the last one this tick started */
     bool     button_click;                    /* debounced, one per press */
 } hal_inputs_t;
 void     hal_read_inputs(hal_inputs_t *in);

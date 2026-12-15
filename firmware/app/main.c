@@ -2,8 +2,7 @@
 /* SPDX-License-Identifier: MIT */
 /*
  * The firmware's start and its two contexts: the tick (interrupt, 5 ms) and
- * the main loop (everything slow). Skeleton: the order is fixed here, the
- * bodies marked TODO belong to WORKPLAN tasks.
+ * the main loop (everything slow).
  */
 #include "board_config.h"
 #include "fw_tick.h"
@@ -56,6 +55,34 @@ static const attitude_config_t SENSOR = {
     (uint8_t)BOARD_IMU_ROLL_AXIS, (uint8_t)BOARD_IMU_PITCH_AXIS, BOARD_IMU_ROLL_SIGN, BOARD_IMU_PITCH_SIGN,
     (float)BOARD_WHEEL_RADIUS_MM * 0.001f * 6.2831853f / (float)BOARD_DRIVE_COUNTS_PER_TURN};
 
+/*
+ * Five times a second the status line (TM-4), and the LED: dark for a moment
+ * every second while all is well, blinking twice a second after a fault, five
+ * times a second when the battery runs low (SF-2).
+ */
+static void show(uint32_t now)
+{
+    static uint32_t last;
+    static uint8_t turn;
+    static char line[STATUS_LINE_MAX];
+    status_in_t status;
+    uint32_t lock;
+
+    if (now - last < 100u) { return; }
+    last = now;
+    turn = (uint8_t)((turn + 1u) % 10u);
+    lock = hal_lock();
+    fw_status(&status);
+    hal_unlock(lock);
+    if (turn % 2u == 0u) {
+        uint16_t len = status_line_format(line, sizeof line, &status);
+        if (len != 0u) { (void)hal_bt_send((const uint8_t *)line, len); }
+    }
+    if (status.battery_mv >= USB_ONLY_MV && status.battery_mv < SF2_WARN_MV) { hal_led(turn % 2u == 0u); }
+    else if (status.reason != 0u || (status.flags & FLAG_HW_FAULT) != 0u) { hal_led(turn % 5u < 3u); }
+    else { hal_led(turn != 0u); }
+}
+
 int main(void)
 {
     static const storage_dev_t EEPROM = {ee_read, ee_write, ee_busy, 0};
@@ -84,21 +111,29 @@ int main(void)
     fw_init(&found);
     if (from_bootloader && boot.rolled_back) { fw_note_rolled_back(); }
     fw_apply_stored(&stored);
-    /* TODO T10: enable the tick interrupt */
+    hal_start_tick();
 
     for (;;) {
-        /* Never blocks for more than 2 ms (TM-5). The fw_* calls are made with the tick interrupt masked (T10). */
-        /* TODO T10: status line, five a second: fw_status(), status_line_format() (TM-4), hal_bt_send() */
+        /* Never blocks for more than 2 ms (TM-5). What the tick also touches is read with the tick locked out. */
+        const uint32_t now = hal_millis();
+        uint32_t lock;
+        uint16_t request;
+
+        show(now);
+
+        lock = hal_lock();
         if (!saving && fw_take_save_request()) { saving = fw_save_begin(&EEPROM); }
-        if (saving) { saving = fw_save_step(hal_cycles_to_us(hal_cycles()) / 1000u); }
+        hal_unlock(lock);
+        if (saving) { saving = fw_save_step(now); }
         if (!saving) { /* command 50, or the trial image confirming itself (BL-4) */
-            uint16_t request = fw_reset_request();
-            if (request != BL_REQUEST_NONE) {
+            lock = hal_lock();
+            request = fw_reset_request();
+            if (request != BL_REQUEST_NONE) { /* still locked: no tick after this */
                 hal_safe_state();
                 hal_backup_write(HAL_BKP_REQUEST, request);
                 hal_reset();
             }
+            hal_unlock(lock);
         }
-        /* TODO T10: LED: battery warning (SF-2), fault codes */
     }
 }

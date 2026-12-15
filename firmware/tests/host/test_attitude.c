@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "fw_math.h"
 #include "modules.h"
 #include "t.h"
 
@@ -247,8 +248,24 @@ static void test_samples(void)
     CHECK(at.roll_deg == at.roll_deg && at.pitch_deg == at.pitch_deg);
 }
 
+/* core/fw_math.h against the PC's library. */
+static void test_math(void)
+{
+    double worst_angle = 0.0, worst_asin = 0.0;
+    for (int i = -20000; i <= 20000; i++) {
+        double t = i * 3.14159265 / 20000.0, size = pow(10.0, i % 7);
+        float y = (float)(size * sin(t)), x = (float)(size * cos(t)), s = (float)(i / 20000.0);
+        worst_angle = fmax(worst_angle, fabs((double)fw_atan2(y, x) - atan2((double)y, (double)x)));
+        worst_asin = fmax(worst_asin, fabs((double)fw_asin(s) - asin((double)s)));
+        CHECK(fw_round(0.5f * (float)i) == (int32_t)lround(0.5 * i));
+    }
+    CHECK(worst_angle < 1e-6 && worst_asin < 1e-6);
+    CHECK(fw_atan2(0.0f, 0.0f) == 0.0f && fw_asin(1.0000001f) > 1.5707f && fw_asin(-1.0000001f) < -1.5707f);
+}
+
 int main(void)
 {
+    test_math();
     test_conventions();
     test_full_circle();
     test_rest();
