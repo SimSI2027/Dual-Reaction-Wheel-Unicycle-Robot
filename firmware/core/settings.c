@@ -1,0 +1,103 @@
+/* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
+/* SPDX-License-Identifier: MIT */
+/*
+ * The 15 gains, the zeros and the features in use (RAM). CT-16, CT-17, ST-3.
+ * The meaning, unit, value and bounds of each slot: docs/firmware/GAINS.md.
+ *
+ * The built-in values and bounds are placeholders until the control law is
+ * designed (WORKPLAN T6): the slots are fixed, the numbers may change.
+ * No safety rule reads any of them (CT-16).
+ */
+#include <string.h>
+
+#include "modules.h"
+
+typedef struct { uint32_t lo, hi, def; } gain_t;
+
+static const gain_t GAIN[SETTINGS_GAINS] = {
+    /* page 1: sideways balance (reaction wheels, differential) */
+    {0, 5000, 600}, {0, 1000, 40}, {0, 500, 0}, {0, 1000, 30}, {0, 500, 5},
+    /* page 2: front-to-back balance and drive (drive wheel) */
+    {0, 5000, 1200}, {0, 1000, 45}, {0, 1000, 60}, {0, 500, 10}, {0, 500, 20},
+    /* page 3: heading (reaction wheels, common) and turns */
+    {0, 1000, 20}, {0, 1000, 30}, {0, 10, 8}, {5, 40, 30}, {5, 15, 12},
+};
+
+#define ZERO_ROLL_CD    300
+#define ZERO_PITCH_CD   100
+#define ZERO_RANGE_CD   200  /* within 2 deg of the factory zeros (QUESTIONS Q18) */
+#define FEATURE_BITS    7u
+
+static settings_t in_use;
+
+void settings_bounds(uint8_t slot, uint32_t *lo, uint32_t *hi, uint32_t *def)
+{
+    const gain_t *g = &GAIN[slot < SETTINGS_GAINS ? slot : 0];
+    *lo = g->lo;
+    *hi = g->hi;
+    *def = g->def;
+}
+
+void settings_defaults(settings_t *s)
+{
+    for (int i = 0; i < SETTINGS_GAINS; i++) { s->gain[i] = GAIN[i].def; }
+    s->zero_roll_cd = ZERO_ROLL_CD;
+    s->zero_pitch_cd = ZERO_PITCH_CD;
+    s->features = FEATURE_BITS;
+}
+
+static bool gain_in_bounds(uint8_t slot, uint32_t v) { return v >= GAIN[slot].lo && v <= GAIN[slot].hi; }
+
+static bool zeros_in_range(int32_t roll_cd, int32_t pitch_cd)
+{
+    return roll_cd >= ZERO_ROLL_CD - ZERO_RANGE_CD && roll_cd <= ZERO_ROLL_CD + ZERO_RANGE_CD
+        && pitch_cd >= ZERO_PITCH_CD - ZERO_RANGE_CD && pitch_cd <= ZERO_PITCH_CD + ZERO_RANGE_CD;
+}
+
+bool settings_in_bounds(const settings_t *s)
+{
+    for (uint8_t i = 0; i < SETTINGS_GAINS; i++) {
+        if (!gain_in_bounds(i, s->gain[i])) { return false; }
+    }
+    return zeros_in_range(s->zero_roll_cd, s->zero_pitch_cd) && s->features <= FEATURE_BITS;
+}
+
+void settings_init(void) { settings_defaults(&in_use); }
+
+const settings_t *settings_get(void) { return &in_use; }
+
+bool settings_set_gain(uint8_t slot, uint32_t value)
+{
+    if (slot >= SETTINGS_GAINS || !gain_in_bounds(slot, value)) { return false; }
+    in_use.gain[slot] = value;
+    return true;
+}
+
+bool settings_set_zeros(int16_t roll_cd, int16_t pitch_cd)
+{
+    if (!zeros_in_range(roll_cd, pitch_cd)) { return false; }
+    in_use.zero_roll_cd = roll_cd;
+    in_use.zero_pitch_cd = pitch_cd;
+    return true;
+}
+
+bool settings_set_features(uint16_t features)
+{
+    if (features > FEATURE_BITS) { return false; }
+    in_use.features = features;
+    return true;
+}
+
+void settings_factory(void)
+{
+    uint16_t features = in_use.features;
+    settings_defaults(&in_use);
+    in_use.features = features;
+}
+
+bool settings_apply(const settings_t *s)
+{
+    if (!settings_in_bounds(s)) { return false; }
+    memcpy(&in_use, s, sizeof in_use);
+    return true;
+}

@@ -25,6 +25,7 @@ void fw_init(const sup_boot_t *boot)
     sup_init(&sup, boot);
     pp_init(&parser);
     attitude_init();
+    settings_init();
     control_init();
     commands_init();
     telemetry_init();

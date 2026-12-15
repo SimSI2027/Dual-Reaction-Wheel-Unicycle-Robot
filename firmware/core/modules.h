@@ -22,11 +22,16 @@ typedef struct {
     int16_t  zero_roll_cd, zero_pitch_cd;
     uint16_t features;               /* bit 0 balance-point estimate, 1 heading hold, 2 common-speed bleed */
 } settings_t;
+void            settings_init(void);                                     /* the built-in values become those in use */
 void            settings_defaults(settings_t *s);                        /* built-in gains, factory zeros 3.00 and 1.00 */
+void            settings_bounds(uint8_t slot, uint32_t *lo, uint32_t *hi, uint32_t *def);
 bool            settings_in_bounds(const settings_t *s);                 /* every gain within its slot's bounds, zeros in range */
 const settings_t *settings_get(void);
 bool            settings_set_gain(uint8_t slot, uint32_t value);         /* false: outside that slot's bounds, nothing changed */
 bool            settings_set_zeros(int16_t roll_cd, int16_t pitch_cd);
+bool            settings_set_features(uint16_t features);                /* bits 0 to 2 */
+void            settings_factory(void);                                  /* command 32: gains and zeros back, features kept */
+bool            settings_apply(const settings_t *s);                     /* a whole saved record; false: out of bounds */
 
 /* ---- attitude (CT-2 to CT-4): raw gyro and accelerometer in, angles out ---- */
 typedef struct {

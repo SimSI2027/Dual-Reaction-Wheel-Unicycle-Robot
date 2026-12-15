@@ -28,3 +28,11 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing.
 - Specification: written down what was built (no valid application: the bootloader waits; only a confirmed slot is a fallback),
   and reason 9 added to SF-13's order where SF-10 puts it.
 - **Decision**: the button is pressed = low by the schematic, so the bootloader's button entry is no longer kept off.
+
+## T1 settings (done)
+
+- `core/settings.c`, `docs/firmware/GAINS.md`, `test_settings` (155 checks).
+- **Decision**: the slot meanings (roll, pitch/drive, heading/turns) are chosen now so that commands, telemetry and storage have
+  something real to carry; values and bounds are placeholders for T6.
+- `modules.h` gained `settings_init`, `settings_bounds`, `settings_set_features`, `settings_factory`, `settings_apply`.
+- Zeros limited to ±2° as the work plan says, although the command table allows ±3°: question Q18, for the owner.

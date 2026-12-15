@@ -13,6 +13,7 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `core/joystick.c` | 02-protocol, the joystick table |
 | `core/fw_tick.c`, `core/modules.h`, `app/main.c`, `hal/hal.h` | 05-timing TM-1 to TM-7, 01-hardware; our own interfaces |
 | `board/board_config.h` | 01-hardware (pin table), 09-open-points |
+| `core/settings.c` | 03-control CT-16, CT-17; 06-storage ST-3 bounds; slot meanings and values are ours |
 | `boot/sha256.c` | FIPS 180-4; checked against its "abc" and two-block examples |
 | `boot/bl_layout.h`, `boot/bl_image.c` | 07-bootloader: flash layout, image header, step 6, BL-7; vector-table rules from the Cortex-M3 programming manual (PM0056) |
 | `boot/bl_journal.c` | 07-bootloader BL-3; the record layout is ours; flash rules (erased half-words only, page erase) from PM0075 |
