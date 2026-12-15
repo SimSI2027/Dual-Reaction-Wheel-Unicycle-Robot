@@ -1,0 +1,19 @@
+{
+  "instructions": {
+    "idle": 6612,
+    "running": 6973,
+    "worst": 11019,
+    "filter": 4240,
+    "status": 1284,
+    "sha_kb": 63145,
+    "verify": 1890234
+  },
+  "firmware": {
+    "flash": 15094,
+    "ram": 1720
+  },
+  "boot": {
+    "flash": 16236,
+    "ram": 800
+  }
+}

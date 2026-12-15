@@ -105,3 +105,13 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing.
 - **Decisions**: confirmation also waits for motors off and lying still (SF-19), and for no hardware fault. Q19: a missing EEPROM
   does not stop a confirmation.
 - Flags 1024 and 2048 are set; command `50` itself was already in `commands.c` (T2). The bootloader's hardware calls stay T12.
+
+## T14 time budget and sizes (partial)
+
+- `scripts/budget.py`: compiles for Cortex-M3, runs the pieces on an emulated core (Unicorn, a tool for this report only) and
+  counts instructions; links firmware and bootloader with empty hardware calls (`hal/stub/`, `tests/budget/`) for sizes.
+  Report: [BUDGET.md](BUDGET.md). Not part of CI.
+- Worst tick found: 11,019 instructions, 0.31 ms at an assumed 2 cycles an instruction, of 2.0 ms. Firmware 15 KB of 110 KB,
+  bootloader 16 KB of 32 KB.
+- **Partial** because the attitude filter (T5), the control law (T6), the hardware layer (T10) and the update protocol (T8) are
+  not written. Run the script again when they are.

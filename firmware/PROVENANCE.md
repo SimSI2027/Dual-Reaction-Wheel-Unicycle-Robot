@@ -30,6 +30,7 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `hal/stm32f1/imu.c` | MPU-6000/6050 register map RM-MPU-6000A; settings from 01-hardware |
 | `hal/stm32f1/eeprom.c` | 24-series datasheet behaviour (random read, page write, acknowledge polling); 06-storage ST-2 |
 | `core/boot_info.h`, `core/update.c` | 07-bootloader BL-4, "At every reset"; SF-19; command `50` of 02-protocol |
+| `scripts/budget.py`, `tests/budget/`, `hal/stub/` | 05-timing budget; ARM Cortex-M3 behaviour as the Unicorn emulator has it |
 | `tests/` | 08-acceptance H1 to H7, R1; the data pack's runs and `runs/index.csv` |
 | `scripts/host_tests.py`, `scripts/privacy_scan.py` | 08-acceptance, CLEANROOM.md; our own |
 

@@ -1,0 +1,6 @@
+# Needed only by the scripts that make reports and figures (not by the firmware or its tests).
+-r requirements-test.txt
+matplotlib==3.11.2
+pyelftools==0.33
+unicorn==2.1.4
+ziglang==0.17.1
