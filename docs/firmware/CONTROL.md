@@ -111,8 +111,20 @@ before the first start.
 
 922 of 950 finished the 90° turn; the others ran into the time limit, mostly on floors that hold nearly twice as much.
 
-**Read this with care.** The gains were chosen with the help of these same 1000 robots, so the figures flatter them a little; and all of
-them come from one family of models, fitted to recordings of the original program. What no model here contains: a soft or uneven floor,
+**A second thousand.** The gains were chosen with the help of the robots above, so those figures could flatter them. Robots 1000 to 1999 were
+simulated once, after the gains were fixed (`monte_carlo.py --first 1000`):
+
+| | Robots 0 to 999 | 1000 to 1999, never used |
+|---|---|---|
+| Stood, no extra delay / 5 ms / 10 ms | 328 of 329 / 324 of 324 / 298 of 347 | 338 of 340 / 321 of 322 / 294 of 338 |
+| Finished the 90° turn | 922 of 950 | 935 of 953 |
+| Fastest reaction wheel, worst | 65 | 65 |
+
+The second thousand does no worse. New in it: **robot 1862 fails without any extra delay**. It rocks up to 8° front to back while standing, and when
+it is then told to drive, the drive wheel runs away (28, for 100 ticks above 25) until the rule stops it (reason 5). Front to back is the weak
+axis here too. That is one of the 662 robots with at most 5 ms of extra delay; it is not fixed.
+
+**Read both with care.** All of these robots come from one family of models, fitted to recordings of the original program. What no model here contains: a soft or uneven floor,
 play in the gears, a flexing frame, a weak battery.
 
 ## Values changed from the specification's starting values

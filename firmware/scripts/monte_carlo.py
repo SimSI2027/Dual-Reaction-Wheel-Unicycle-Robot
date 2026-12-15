@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MIT
 """Many simulated robots, none like the other: how robust is the control law? Nothing here touches a robot.
 
-    python firmware/scripts/monte_carlo.py            # 1000 robots, about 5 minutes; writes docs/firmware/figures/monte-carlo.json
+    python firmware/scripts/monte_carlo.py                # robots 0 to 999; writes docs/firmware/figures/monte-carlo.json
+    python firmware/scripts/monte_carlo.py --first 1000   # 1000 others, which no gain was chosen with: monte-carlo-unseen.json
     python firmware/scripts/monte_carlo.py --runs 60  # fewer; writes nothing
 
 Each robot starts from one of the data pack's 15 fitted plants; then every number of its plant is changed by up to 20 %
@@ -111,15 +112,17 @@ def summary(results: list[dict]) -> dict:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--runs", type=int, default=1000)
+    parser.add_argument("--first", type=int, default=0, help="number of the first robot; its number is its random seed")
     parser.add_argument("--least", type=float, default=0.0, help="exit status 1 below this share of good runs")
     args = parser.parse_args(argv)
     library = str(fwcore.build())
     with multiprocessing.Pool(initializer=prepare, initargs=(library,)) as pool:
-        results = pool.map(one, range(args.runs), chunksize=4)
+        results = pool.map(one, range(args.first, args.first + args.runs), chunksize=4)
     s = summary(results)
     print(json.dumps(s, indent=1))
     if args.runs >= 1000:
-        OUT.write_text(json.dumps(s, indent=1) + "\n", encoding="utf-8", newline="\n")
+        out = OUT if args.first == 0 else OUT.with_name("monte-carlo-unseen.json")
+        out.write_text(json.dumps(s, indent=1) + "\n", encoding="utf-8", newline="\n")
     return 0 if s["good"] >= args.least * s["robots"] else 1
 
 

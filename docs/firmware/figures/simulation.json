@@ -1,0 +1,26 @@
+{
+  "start": {
+    "lean_sideways": 0.2256396228770461,
+    "lean_forward": 0.7763561664093094,
+    "wheel_peak": 43.0,
+    "wheel_later": 3.9999999999999996
+  },
+  "push_side": {
+    "lean": 1.3956439787587045,
+    "back_within_1_deg_s": 0.5750000000000001,
+    "wheel_peak": 31.500000000000004,
+    "wheel_after_4_s": 3.0
+  },
+  "push_front": {
+    "lean": 2.2208265537722687,
+    "back_within_1_deg_s": 0.8,
+    "wheel_peak": 7.000000000000001,
+    "wheel_after_4_s": 1.9
+  },
+  "turn": {
+    "seconds": 63.385000000000005,
+    "end_heading": 360.170052361306,
+    "wheel_peak": 34.0,
+    "wheel_at_end": 4.1
+  }
+}

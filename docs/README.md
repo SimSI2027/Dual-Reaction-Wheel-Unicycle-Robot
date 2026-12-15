@@ -27,7 +27,7 @@
 - [Specification](firmware-spec/README.md): hardware map, protocol, control, safety rules with acceptance tests, timing, storage, update bootloader
 - [Clean-room rules](firmware-spec/CLEANROOM.md) for the session that implements it
 - **[Status](firmware/STATUS.md)**: what works, what is missing, the road to the first standing test
-- Implementation, in progress ([`firmware/`](../firmware/README.md)): [architecture](firmware/ARCHITECTURE.md), [review of the specification and terminology](firmware/REVIEW-S2.md), [work plan](firmware/WORKPLAN.md), [acceptance](firmware/ACCEPTANCE-S3.md), [budget](firmware/BUDGET.md), [gains](firmware/GAINS.md), session logs [S2](firmware/S2-LOG.md), [S3](firmware/S3-LOG.md)
+- Implementation, never run on a robot ([`firmware/`](../firmware/README.md)): [architecture](firmware/ARCHITECTURE.md), [review of the specification and terminology](firmware/REVIEW-S2.md), [work plan](firmware/WORKPLAN.md), [acceptance](firmware/ACCEPTANCE-S4.md), [control law](firmware/CONTROL.md), [gains](firmware/GAINS.md), [budget](firmware/BUDGET.md), [what the app needs](firmware/APP-CHANGES.md), session logs [S2](firmware/S2-LOG.md), [S3](firmware/S3-LOG.md), [S4](firmware/S4-LOG.md)
 
 ## Development
 

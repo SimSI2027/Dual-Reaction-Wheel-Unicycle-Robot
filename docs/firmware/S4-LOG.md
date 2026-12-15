@@ -115,3 +115,11 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing, no signi
 |---|---|
 | Chip programs are built with the pinned `zig cc`, not arm-none-eabi-gcc | The same pinned package builds everywhere, CI included |
 | Old stand-ins (`hal/stub/`, `tests/budget/`) removed | The real thing is measured now |
+
+## Step 5: something to show (done)
+
+- [STATUS.md](STATUS.md) in plain language, with new figures from `scripts/figures.py`: start in the hand, two pushes, a 360° turn, each
+  with the reaction-wheel speeds; and an animation from the side and from behind (`figures/simulated-robot.gif`, our own drawing).
+- **A second thousand robots** that no gain was chosen with (`monte_carlo.py --first 1000`): 953 of 1000 stood (first set: 950). One of them
+  failed without extra delay: rocking front to back, then a drive wheel running away. Described in CONTROL.md, not fixed.
+- [ACCEPTANCE-S4.md](ACCEPTANCE-S4.md), [APP-CHANGES.md](APP-CHANGES.md). The simulation now tells the firmware a step time of 1.7 ms (was 0.4).

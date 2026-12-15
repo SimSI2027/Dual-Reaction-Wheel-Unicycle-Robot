@@ -36,7 +36,7 @@ SCENARIOS = Path(__file__).resolve().parent / "scenarios"
 DT = worlds.DT
 HEARTBEAT_TICKS = 40
 RX_PER_TICK = 32
-STEP_US = 400          # what the firmware is told its last step took (BUDGET.md)
+STEP_US = 1700         # what the firmware is told its last step took (BUDGET.md)
 
 
 def crc8(data: bytes) -> int:
