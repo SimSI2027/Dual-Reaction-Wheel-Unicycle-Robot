@@ -13,6 +13,7 @@ from __future__ import annotations
 import ctypes
 import json
 import re
+import struct
 import sys
 import time
 
@@ -165,6 +166,32 @@ def update(images: dict) -> None:
     check(not chip.broken, f"rules of the chip: {chip.broken[:3]}")
 
 
+def flash_guard(images: dict) -> None:
+    """BL-6 in the flash driver itself, past the protocol: every page of the chip, with each slot open, in the linked bootloader."""
+    chip = chip_with_loader(images)
+    chip.run(3_000_000)  # it waits for an update
+    symbols = build_target.symbols(build_target.OUT / "bootloader.elf")
+    _, program, erase, _ = struct.unpack("<4I", chip.read(symbols["BOOT_FLASH"], 16))
+    wrong = []
+    for opened, base in ((0xFF, None), (0, SLOT["a"]), (1, SLOT["b"]), (2, None)):
+        chip.call(symbols["boot_flash_open_slot"], 0, opened)
+        for page in range(LOADER, LOADER + 0x40000 + 0x1000, 0x800):
+            chip.run(5000)  # its own loop feeds the watchdog
+            allowed = STATE <= page < SLOT["a"] or (base is not None and base <= page < base + 0x1B800)
+            before = len(chip.flash_changes)
+            if (chip.call(erase, 0, page) == 0) != allowed or (len(chip.flash_changes) > before) != allowed:
+                wrong.append(("erase", opened, hex(page)))
+            before = len(chip.flash_changes)
+            if (chip.call(program, 0, page + 0x7FE, 0x1234) == 0) != allowed or (len(chip.flash_changes) > before) != allowed:
+                wrong.append(("program", opened, hex(page)))
+            if allowed and chip.call(program, 0, page + 0x7FE, 0x1200) == 0:
+                wrong.append(("program twice", opened, hex(page)))
+            if chip.call(erase, 0, page + 2) == 0 or chip.call(program, 0, page + 1, 0) == 0:
+                wrong.append(("odd address", opened, hex(page)))
+    check(not wrong, f"the flash driver refuses every page but the boot state's and the open slot's: {wrong[:3]}")
+    check(not chip.broken and chip.reg[0x40022010] & 0x80, f"and locks the flash again: {chip.broken[:3]}")
+
+
 def ready(images: dict, slot: str = "a"):
     """A chip with the firmware alone: its vectors stand in for the bootloader's."""
     chip = new_chip()
@@ -277,6 +304,7 @@ def main() -> int:
         images[name] = build_target.image(elf)
         check(len(images[name]) <= build_target.PLACES[name][1], f"{name} fits")
     wires(images)
+    flash_guard(images)
     update(images)
     counts = balance(images)
     (build_target.OUT / "counts.json").write_text(json.dumps(counts), encoding="utf-8")

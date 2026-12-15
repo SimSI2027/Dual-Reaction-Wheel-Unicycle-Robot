@@ -21,7 +21,7 @@ python firmware/tests/target/test_target.py    # the linked programs on the emul
 | H4 reset and boot sequence on a simulated register map | **Passed** | `test_hal`: enables off before any clock change, from any state; the watchdog's reset gives reason 9 and flag 8; missing sensor, wrong sensor, 11 crystals. Again on the linked program: `test_target` |
 | H5 parser | **Passed** | `test_parser`, under the sanitizers in CI |
 | H6 storage records | **Passed** | `test_storage`, `test_drivers` |
-| H7 bootloader | **Passed** | `test_boot`, `test_bl_proto` (repeats, gaps, timeouts, wrong slot, address, size, hash, signature, a power cut at every flash operation), `test_verify`, `test_update`; end to end on the linked programs: `test_target` |
+| H7 bootloader | **Passed** | `test_boot`, `test_bl_proto` (repeats, gaps, timeouts, wrong slot, address, size, hash, signature, a power cut at every flash operation), `test_verify`, `test_update`; on the linked programs `test_target`: whole updates end to end, and the flash driver refusing every wrong page |
 | H8 status line | **Passed** | `test_status`, against the app's pattern |
 | H9 USB frames | **Passed** | `test_telemetry`; the data pack's `prep/extract.py` decodes the F1 frames unchanged |
 

@@ -15,7 +15,8 @@ from pathlib import Path
 
 from unicorn import (UC_ARCH_ARM, UC_HOOK_BLOCK, UC_HOOK_MEM_INVALID, UC_HOOK_MEM_WRITE, UC_MODE_MCLASS, UC_MODE_THUMB, UC_PROT_ALL,
                      Uc, UcError)
-from unicorn.arm_const import (UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_PRIMASK, UC_ARM_REG_SP, UC_CPU_ARM_CORTEX_M3)
+from unicorn.arm_const import (UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_PRIMASK, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3,
+                               UC_ARM_REG_SP, UC_CPU_ARM_CORTEX_M3)
 
 FLASH, FLASH_SIZE, RAM, RAM_SIZE = 0x08000000, 0x40000, 0x20000000, 0xC000
 RETURN = 0x0FFF0000                  # where an interrupt's handler "returns" to
@@ -231,6 +232,19 @@ class Chip:
             raise RuntimeError(f"the handler of interrupt {number} does not end")
         self.uc.context_restore(saved)
         return self.instructions - before
+
+    def call(self, function: int, *arguments: int) -> int:
+        """Calls a function of the program between two of its instructions; returns r0 as a signed number."""
+        saved = self.uc.context_save()
+        self.uc.reg_write(UC_ARM_REG_SP, (self.uc.reg_read(UC_ARM_REG_SP) & ~7) - 64)
+        self.uc.reg_write(UC_ARM_REG_LR, RETURN | 1)
+        for register, value in zip((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3), arguments):
+            self.uc.reg_write(register, value)
+        self._limit = self.instructions + 3_000_000
+        self._go(function | 1, RETURN)
+        result = self.uc.reg_read(UC_ARM_REG_R0)
+        self.uc.context_restore(saved)
+        return result - (1 << 32) if result >> 31 else result
 
     def wait(self, seconds: float) -> None:
         """Time in which the program only goes round its idle loop."""

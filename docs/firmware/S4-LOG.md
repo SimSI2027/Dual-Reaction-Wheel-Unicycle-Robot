@@ -123,3 +123,7 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing, no signi
 - **A second thousand robots** that no gain was chosen with (`monte_carlo.py --first 1000`): 953 of 1000 stood (first set: 950). One of them
   failed without extra delay: rocking front to back, then a drive wheel running away. Described in CONTROL.md, not fixed.
 - [ACCEPTANCE-S4.md](ACCEPTANCE-S4.md), [APP-CHANGES.md](APP-CHANGES.md). The simulation now tells the firmware a step time of 1.7 ms (was 0.4).
+- **Do the new tests bite?** Seven faults planted in the hardware layer (wrong safe level, output before level, both bridge inputs on for a
+  moment, enable ignored, no fallback tick, late start not seen, encoder sign): `test_hal` caught all. The flash driver's own address
+  guard had only been tested through the protocol; `test_target` now calls the driver directly for every page of the chip (47 checks).
+  With the guard taken out, the emulated bootloader erased itself.

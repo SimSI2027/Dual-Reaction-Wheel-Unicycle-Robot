@@ -94,7 +94,7 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
   294 of 338 with 10 ms more. Front to back is the weak axis; delay is the first thing to measure on the robot.
 - **The linked programs run on an emulated chip** (`firmware/tests/target/`): same motor commands as the PC build in 6,100 ticks, whole
   updates with power cuts. Longest tick 1.64 ms of 2.0 (estimate); firmware 30 KB of 110, bootloader 20 KB of 32.
-- **Tests:** `host_tests.py` (19 programs, R1 to R7, 16 of 17 model tests), `test_target.py` (45 checks), `monte_carlo.py`. **M6 is not met** (Q22).
+- **Tests:** `host_tests.py` (19 programs, R1 to R7, 16 of 17 model tests), `test_target.py` (47 checks), `monte_carlo.py`. **M6 is not met** (Q22).
 - **14 board values are open**: a robot build does not compile. Tests use invented ones (`firmware/tests/board/`), never for the robot.
 - **Terminology:** *reaction-wheel unicycle robot*, **reaction wheel A / B** (`fly_a`, `fly_b` stay as data names).
 - **For the owner:** Q22 (how to word "at rest" in CT-9 and M6; the proposal is in [QUESTIONS](../../firmware/QUESTIONS.md)); Q21 (HW-5 has the drive command's

@@ -65,7 +65,7 @@ is 10 ms later than the recordings suggest, some robots fall. So that is the fir
   of the chip around it. There it balances the simulated robot and gives exactly the same motor commands as the PC build, in all 6,100
   control steps compared.
 - **The tests**: 19 test programs with about 24 million checks (nearly all of them damaged and random bytes for the frame parser),
-  16 of 17 simulation tests, 30 recorded runs replayed through the safety rules, 45 checks on the binaries. Test by test:
+  16 of 17 simulation tests, 30 recorded runs replayed through the safety rules, 47 checks on the binaries. Test by test:
   [ACCEPTANCE-S4.md](ACCEPTANCE-S4.md).
 - **One test is not met**: the drive wheel should be at rest three seconds after a drive. As the specification words it, not even the
   recorded robot manages that, because the same wheel keeps it upright. A wording that can be measured waits for the owner
