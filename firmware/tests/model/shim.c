@@ -102,6 +102,12 @@ void sim_control_step(const int32_t *in, const float *rates, int32_t *out)
     att.rate_roll = rates[0];
     att.rate_pitch = rates[1];
     att.rate_yaw = rates[2];
+    att.roll_deg = 0.01f * (float)in[0];
+    att.pitch_deg = 0.01f * (float)in[1];
+    att.heading_deg = 0.01f * (float)in[2];
+    att.roll_rate = rates[0] / GYRO_COUNTS_PER_DEG_S;
+    att.pitch_rate = rates[1] / GYRO_COUNTS_PER_DEG_S;
+    att.turn_rate = rates[2] / GYRO_COUNTS_PER_DEG_S;
     att.settled = true;
     sup.mode = MODE_RUNNING;
     sup.motors_on = true;

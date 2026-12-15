@@ -1,0 +1,213 @@
+/* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
+/* SPDX-License-Identifier: MIT */
+/*
+ * Heading and turns. CT-11, CT-12.
+ *
+ * The floor holds the body until it is pushed hard, so a turn is a row of
+ * bursts: both reaction wheels speed up together, the body turns, the floor
+ * stops it again; then the wheels slow down gently while the floor holds the
+ * body. The heading is held by the floor alone; a burst puts it right when
+ * something has turned the body. Steering all the time would not work: what the
+ * floor takes while the body creeps round winds the wheels up in a few seconds.
+ */
+#include "control_parts.h"
+
+#include <string.h>
+
+#define YAW_PER_ACC     2.07f   /* deg/s2 per unit/s2 of A + B (negative: the body turns against the wheels), data pack: kz */
+#define FLOOR_STATIC    60.5f   /* deg/s2, data pack: cz */
+#define FLOOR_VISCOUS   4.45f   /* 1/s, data pack: dz */
+
+#define BURST_COMMON    70.0f   /* change of A + B in a burst: 35 each (CT-12) */
+#define BURST_TICKS     200     /* 1 s: longer than any burst that works */
+#define STOPPED_RATE    1.0f    /* deg/s */
+#define COAST_TICKS     100     /* it has stopped by then, or something else is wrong */
+#define BLEED_TICKS     600     /* 3 s (CT-12) */
+#define BLEED_DONE      10.0f   /* |A + B|: 5 each */
+#define REACHED_DEG     1.5f    /* turn by angle, inside the 2 of CT-12 */
+#define HOLD_DRIVING    2.5f    /* driving, the heading may be off by this much more: the wheel rolls along a slight arc */
+#define COMMON_READY    30.0f   /* |A + B| a burst may start from if it makes it larger: no wheel above 60 (CT-12) */
+#define TRACK           6.0f    /* 1/s: the wheels' common speed follows its plan */
+
+enum { HOLDING, BURST, COASTING, BLEEDING };
+enum { REACHED, CANCELLED, TIMED_OUT, FAULT };
+
+static struct {
+    int   phase, ticks;
+    bool  by_angle, by_key;     /* what asked for the turn */
+    bool  ask, ask_end;
+    float ask_deg;
+    float target;               /* heading to hold, or to reach */
+    float begun;                /* heading at the start of the turn */
+    float burst_from, burst_common, burst_rate, burst_angle, dir;
+    float coast;                /* s: way after a burst per deg/s at its end, learned */
+    float end_rate, end_heading;
+    float plan;                 /* common speed the wheels should have */
+    int   time, limit, bursts;
+} t;
+
+void turn_init(void)
+{
+    memset(&t, 0, sizeof t);
+    t.coast = 0.09f;
+}
+
+bool control_turning(void) { return t.by_angle || t.by_key || t.ask; }
+
+bool control_turn_by(int16_t tenths)
+{
+    if (control_turning()) { return false; }
+    t.ask = true;
+    t.ask_deg = 0.1f * (float)tenths;
+    return true;
+}
+
+bool control_turn_end(void)
+{
+    t.ask_end = t.by_angle || t.ask;
+    return t.ask_end;
+}
+
+static void turn_over(const view_t *v, int outcome)
+{
+    if (t.by_angle) {
+        control_event(EVENT_TURN_ENDED, 10.0f * (v->att->heading_deg - t.begun), (float)outcome, (float)t.bursts);
+    }
+    t.by_angle = t.by_key = t.ask = t.ask_end = false;
+}
+
+void turn_abort(const view_t *v)
+{
+    turn_over(v, FAULT);
+    float coast = t.coast;
+    turn_init();
+    t.coast = coast;
+}
+
+static void enter(int phase)
+{
+    t.phase = phase;
+    t.ticks = 0;
+}
+
+static void begin_burst(const view_t *v, float dir, float angle, float rate)
+{
+    t.dir = dir;
+    t.burst_from = v->att->heading_deg;
+    t.burst_common = v->common;
+    t.burst_angle = angle;
+    t.burst_rate = rate;
+    t.bursts++;
+    enter(BURST);
+}
+
+/* The change of A + B that turns the body at `rate`: what the floor takes, and the rest for getting there. */
+static float acc_for_rate(float rate, float now, float stiffness)
+{
+    float floor = (rate > 0.0f ? FLOOR_STATIC : rate < 0.0f ? -FLOOR_STATIC : 0.0f) + FLOOR_VISCOUS * rate;
+    return -(floor + stiffness * (rate - now)) / YAW_PER_ACC;
+}
+
+/* Slow the wheels down together, gently enough for the floor to hold the body. */
+static float bleed(const view_t *v)
+{
+    if (!(v->features & 4u)) { return 0.0f; }
+    float step = 2.0f * (float)v->gain[12] * DT;
+    float body = v->att->turn_rate * (v->common > 0.0f ? 1.0f : -1.0f);
+    if (body > STOPPED_RATE) { step = 0.0f; } /* the body starts to slip back */
+    float before = t.plan;
+    t.plan = towards(t.plan, 0.0f, step);
+    return (t.plan - before) / DT;
+}
+
+static void requests(const view_t *v)
+{
+    if (t.ask) {
+        t.ask = false;
+        t.by_angle = true;
+        t.begun = v->att->heading_deg;
+        t.target = t.begun + t.ask_deg;
+        t.bursts = 0;
+        t.time = 0;
+        t.limit = (int)(200.0f * (10.0f + 0.3f * fabsf(t.ask_deg)));
+        control_event(EVENT_TURN_BEGUN, 10.0f * t.target, 10.0f * t.begun, 0.5f * v->common);
+    }
+    if (t.by_angle) {
+        int outcome = -1;
+        if (t.ask_end || !v->joy.released) { outcome = CANCELLED; }
+        else if (++t.time > t.limit) { outcome = TIMED_OUT; }
+        if (outcome >= 0) {
+            turn_over(v, outcome);
+            if (t.phase == BURST) { enter(COASTING); }
+            else { t.target = v->att->heading_deg; }
+        }
+    }
+    t.ask_end = false;
+    if (v->joy.turn != 0) {
+        t.by_key = true;
+    } else if (t.by_key) {
+        t.by_key = false;
+        if (t.phase == BURST) { enter(COASTING); }
+    }
+}
+
+float turn_step(const view_t *v)
+{
+    const float heading = v->att->heading_deg, rate = v->att->turn_rate;
+    float acc = 0.0f;
+    if (v->run_started) {
+        turn_abort(v);
+        t.target = heading;
+        t.plan = v->common;
+    }
+    if (!v->running) { t.target = heading; t.plan = v->common; return 0.0f; }
+    requests(v);
+    t.ticks++;
+
+    const float left = t.target - heading;
+    const float dir = t.by_key ? (float)v->joy.turn : left > 0.0f ? 1.0f : -1.0f;
+    const bool room = -dir * v->common < COMMON_READY; /* a turn to the left speeds both wheels up to the right */
+    if (t.phase == BLEEDING && ((t.ticks > BLEED_TICKS && room) || fabsf(v->common) < BLEED_DONE || !(v->features & 4u))) { enter(HOLDING); }
+    if (t.phase == HOLDING) {
+        const float off = 0.1f * (float)v->gain[11] * (v->joy.drive_target != 0 ? HOLD_DRIVING : 1.0f);
+        const float full = (float)v->gain[14], fast = (float)v->gain[13];
+        if (t.by_key) {
+            begin_burst(v, dir, full, fast);
+        } else if (t.by_angle && fabsf(left) <= REACHED_DEG) {
+            turn_over(v, REACHED);
+        } else if (t.by_angle || ((v->features & 2u) && room && fabsf(left) > off && fabsf(rate) < STOPPED_RATE)) {
+            begin_burst(v, dir, fminf(fabsf(left), full), fminf(fast, 12.0f + 3.0f * fabsf(left)));
+        }
+    }
+
+    switch (t.phase) {
+    case BURST: {
+        const float turned = (heading - t.burst_from) * t.dir, forward = rate * t.dir;
+        if (turned + t.coast * fmaxf(forward, 0.0f) >= t.burst_angle || fabsf(v->common - t.burst_common) >= BURST_COMMON
+            || t.ticks > BURST_TICKS) {
+            t.end_rate = forward;
+            t.end_heading = heading;
+            enter(COASTING);
+        } else {
+            acc = acc_for_rate(t.dir * t.burst_rate, rate, (float)v->gain[10]);
+        }
+        t.plan = v->common;
+        break;
+    }
+    case COASTING:
+        t.plan = v->common;
+        if (fabsf(rate) < STOPPED_RATE || t.ticks > COAST_TICKS) {
+            if (t.end_rate > 10.0f) {
+                float seen = (heading - t.end_heading) * t.dir / t.end_rate;
+                t.coast = fminf(0.2f, fmaxf(0.02f, t.coast + 0.5f * (seen - t.coast)));
+            }
+            if (!t.by_angle) { t.target = heading; } /* CT-11: hold where the body really is */
+            enter(BLEEDING);
+        }
+        break;
+    default:
+        acc = bleed(v) + TRACK * (t.plan - v->common);
+        break;
+    }
+    return acc;
+}
