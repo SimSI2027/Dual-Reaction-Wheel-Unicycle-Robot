@@ -1,0 +1,258 @@
+/* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
+/* SPDX-License-Identifier: MIT */
+/*
+ * The attitude filter (CT-2 to CT-4) on made-up motions whose truth is known:
+ * a body with roll, pitch and heading as functions of time, the gyro and the
+ * accelerometer a chip in any of its mountings would give, and the drive
+ * wheel's acceleration. The closed loop and the recordings are in tests/model.
+ */
+#include <math.h>
+#include <string.h>
+
+#include "modules.h"
+#include "t.h"
+
+#define RAD 0.017453292519943295
+#define DT  0.005
+#define M_PER_COUNT 0.0002
+
+static const attitude_config_t SIM = {0, 1, 1, -1, (float)M_PER_COUNT};
+static attitude_config_t mount;
+static double bias[3]; /* counts, body axes */
+static double noise_g, noise_a;
+static uint32_t seed = 1;
+static attitude_t at;
+static int tick_no;
+
+static double uniform(void)
+{
+    seed = seed * 1664525u + 1013904223u;
+    return (double)seed / 4294967296.0;
+}
+
+static double normal(void)
+{
+    double s = 0;
+    for (int i = 0; i < 12; i++) { s += uniform(); }
+    return s - 6.0;
+}
+
+typedef struct { double r, p, dr, dp, dy, forward; int drive; } motion_t; /* deg, deg/s, m/s2, counts per tick */
+
+/* What a chip mounted as "mount" says reads, from the body's motion (body axes x backward, y right, z up). */
+static void sense(const motion_t *m, int16_t gyro[3], int16_t accel[3])
+{
+    double sr = sin(m->r * RAD), cr = cos(m->r * RAD), sp = sin(m->p * RAD), cp = cos(m->p * RAD);
+    double w[3] = {m->dr * cp + m->dy * sp * cr, -m->dp + m->dy * sr, -m->dr * sp + m->dy * cp * cr};
+    double f[3] = {sp * cr - cp * m->forward / 9.81, sr, cp * cr + sp * m->forward / 9.81};
+    int k = 3 - mount.roll_axis - mount.pitch_axis;
+    /* body axes as vectors of the chip */
+    int x[3] = {0}, y[3] = {0}, z[3];
+    x[mount.roll_axis] = mount.roll_sign;
+    y[mount.pitch_axis] = -mount.pitch_sign;
+    z[0] = x[1] * y[2] - x[2] * y[1]; z[1] = x[2] * y[0] - x[0] * y[2]; z[2] = x[0] * y[1] - x[1] * y[0];
+    CHECK(z[k] == 1 || z[k] == -1);
+    for (int i = 0; i < 3; i++) {
+        gyro[i] = (int16_t)lround(x[i] * (w[0] * 16.4 + bias[0]) + y[i] * (w[1] * 16.4 + bias[1]) + z[i] * (w[2] * 16.4 + bias[2])
+                                  + noise_g * normal());
+        accel[i] = (int16_t)lround(16384.0 * (x[i] * f[0] + y[i] * f[1] + z[i] * f[2]) + noise_a * normal());
+    }
+}
+
+static void step(const motion_t *m, bool motors_on)
+{
+    int16_t g[3], a[3];
+    sense(m, g, a);
+    attitude_update(g, a, (int16_t)m->drive, true, motors_on, &at);
+    tick_no++;
+}
+
+static void rest(double r, double p, double seconds)
+{
+    const motion_t m = {r, p, 0, 0, 0, 0, 0};
+    for (int i = 0; i < seconds / DT; i++) { step(&m, false); }
+}
+
+static void fresh(const attitude_config_t *c)
+{
+    mount = *c;
+    attitude_configure(c);
+    attitude_init();
+}
+
+static double off(double r, double p)
+{
+    double dp = fabs(at.pitch_deg - p);
+    if (dp > 180) { dp = 360 - dp; }
+    return fmax(fabs(at.roll_deg - r), dp);
+}
+
+/* CT-2: the conventions, in every way a chip can be mounted along the body's axes. */
+static void test_conventions(void)
+{
+    int mountings = 0;
+    for (int a = 0; a < 3; a++) for (int b = 0; b < 3; b++) for (int sa = -1; sa <= 1; sa += 2) for (int sb = -1; sb <= 1; sb += 2) {
+        if (a == b) { continue; }
+        const attitude_config_t c = {(uint8_t)a, (uint8_t)b, (int8_t)sa, (int8_t)sb, (float)M_PER_COUNT};
+        mountings++;
+        fresh(&c);
+        rest(3.0, 1.0, 1.5);
+        CHECK(off(3.0, 1.0) < 0.02 && at.settled);
+        CHECK(at.roll_cd >= 298 && at.roll_cd <= 302 && at.pitch_cd >= 98 && at.pitch_cd <= 102);
+        /* roll, pitch and heading grow with positive rates, and the raw rates carry the data pack's signs */
+        motion_t m = {3, 1, 0, 0, 0, 0, 0};
+        for (int i = 0; i < 100; i++) { m.dr = 10; m.r += 10 * DT; step(&m, true); }
+        CHECK(off(8.0, 1.0) < 0.1 && at.rate_roll > 150 && fabs(at.roll_rate - 10) < 0.2);
+        m.dr = 0;
+        for (int i = 0; i < 100; i++) { m.dp = 10; m.p += 10 * DT; step(&m, true); }
+        CHECK(off(8.0, 6.0) < 0.1 && at.rate_pitch > 150 && fabs(at.pitch_rate - 10) < 0.2);
+        m.dp = 0;
+        double h = at.heading_deg;
+        for (int i = 0; i < 200; i++) { m.dy = 30; step(&m, true); }
+        CHECK(fabs(at.heading_deg - h - 30) < 0.2 && at.rate_yaw > 450 && fabs(at.turn_rate - 30) < 0.2);
+        /* turning about the vertical while leaning changes neither angle, whatever the body's gyros say */
+        CHECK(off(8.0, 6.0) < 0.15 && fabs(at.roll_rate) < 0.2 && fabs(at.pitch_rate) < 0.2 && fabs(at.rate_pitch) > 60);
+    }
+    CHECK_EQ(mountings, 24);
+    /* lying as it usually lies, on the other face, and on its sides */
+    fresh(&SIM); rest(1.0, -95.0, 1.5); CHECK(off(1.0, -95.0) < 0.02);
+    fresh(&SIM); rest(-2.0, 170.0, 1.5); CHECK(off(-2.0, 170.0) < 0.02);
+    fresh(&SIM); rest(80.0, 0.0, 1.5); CHECK(off(80.0, 0.0) < 0.1);
+    fresh(&SIM); rest(90.0, 0.0, 1.5); CHECK(at.roll_cd > 8900 && at.roll_cd <= 9000);
+}
+
+/* Picked up from lying to upright and put down again, and once right round through pitch 180. */
+static void test_full_circle(void)
+{
+    fresh(&SIM);
+    rest(0.0, -95.0, 2.0);
+    motion_t m = {0, -95, 0, 0, 0, 0, 0};
+    double worst = 0;
+    for (int i = 0; i < 200; i++) { m.dp = 96; m.p += 96 * DT; step(&m, false); worst = fmax(worst, off(m.r, m.p)); }
+    CHECK(off(0.0, 1.0) < 0.3);
+    for (int i = 0; i < 720; i++) {
+        m.dp = 100; m.p += 100 * DT;
+        if (m.p > 180) { m.p -= 360; }
+        step(&m, false);
+        worst = fmax(worst, off(m.r, m.p));
+        CHECK(at.pitch_cd >= -18000 && at.pitch_cd <= 18000 && abs(at.roll_cd) <= 9000);
+    }
+    CHECK(worst < 0.5);
+}
+
+/* CT-3: at rest within 0.1 deg of the accelerometer after 2 s, also after having been moved about. */
+static void test_rest(void)
+{
+    noise_g = 2; noise_a = 30;
+    bias[0] = 40; bias[1] = -35; bias[2] = 25;
+    fresh(&SIM);
+    rest(3.0, 1.0, 2.0);
+    double worst = 0;
+    const motion_t still = {3, 1, 0, 0, 0, 0, 0};
+    for (int i = 0; i < 1000; i++) { step(&still, false); worst = fmax(worst, off(3, 1)); }
+    CHECK(worst <= 0.1);
+    /* half a second of shaking with 3 m/s2 that no encoder explains */
+    motion_t shaken = {3, 1, 0, 0, 0, 0, 0};
+    for (int i = 0; i < 100; i++) { shaken.forward = 3.0 * (i % 40 < 30 ? 1 : -1); step(&shaken, false); }
+    rest(3.0, 1.0, 2.0);
+    CHECK(off(3, 1) <= 0.1);
+    noise_g = noise_a = 0; memset(bias, 0, sizeof bias);
+}
+
+/* CT-4: the bias is found while it lies still; the heading then stays within 2 deg a minute. */
+static void test_drift(void)
+{
+    noise_g = 2; noise_a = 30;
+    bias[0] = 12; bias[1] = -30; bias[2] = 41;
+    fresh(&SIM);
+    attitude_t before;
+    rest(0.0, -95.0, 0.9);
+    CHECK(!at.settled);
+    rest(0.0, -95.0, 1.1);
+    CHECK(at.settled);
+    rest(0.0, -95.0, 6.0);
+    before = at;
+    rest(0.0, -95.0, 60.0);
+    CHECK(fabs(at.heading_deg - before.heading_deg) <= 2.0);
+    /* moved about all the time: never settled */
+    fresh(&SIM);
+    motion_t m = {0, -95, 0, 0, 0, 0, 0};
+    for (int i = 0; i < 2000; i++) { m.dp = 40 * cos(i * 0.02); m.p += m.dp * DT; step(&m, false); }
+    CHECK(!at.settled);
+    /* turned slowly and evenly: the bias must not swallow a motion the accelerometer sees */
+    fresh(&SIM);
+    m = (motion_t){0, -95, 0, 2.0, 0, 0, 0};
+    for (int i = 0; i < 1000; i++) { m.p += m.dp * DT; step(&m, false); }
+    CHECK(!at.settled);
+    /* running: a pitch bias that changes by 10 counts is found again, and costs little meanwhile */
+    memset(bias, 0, sizeof bias);
+    fresh(&SIM);
+    rest(3.0, 1.0, 3.0);
+    bias[1] = 10;
+    double worst = 0;
+    const motion_t still = {3, 1, 0, 0, 0, 0, 0};
+    for (int i = 0; i < 200 * 120; i++) { step(&still, true); worst = fmax(worst, off(3, 1)); }
+    CHECK(worst < 3.2 && off(3, 1) < 0.15);
+    noise_g = noise_a = 0; memset(bias, 0, sizeof bias);
+}
+
+/* CT-3: the drive wheel to 12 and back along CT-9's ramp, and harder; encoder in whole counts. */
+static double drive_error(double ramp, double scale)
+{
+    fresh(&SIM);
+    rest(3.0, 1.0, 2.0);
+    motion_t m = {3, 1, 0, 0, 0, 0, 0};
+    double v = 0, rest_of_count = 0, worst = 0;
+    for (int i = 0; i < 1600; i++) {
+        double target = i < 600 ? 12 : 0, dv = fmax(-ramp * DT, fmin(ramp * DT, target - v));
+        v += dv;
+        m.forward = dv / DT / DT * M_PER_COUNT * scale;
+        rest_of_count += v;
+        m.drive = (int)lround(rest_of_count);
+        rest_of_count -= m.drive;
+        step(&m, true);
+        worst = fmax(worst, off(3, 1));
+    }
+    return worst;
+}
+
+static void test_driving(void)
+{
+    CHECK(drive_error(24, 1.0) <= 0.1);
+    CHECK(drive_error(200, 1.0) <= 0.1);   /* the wheel jerking under the body */
+    CHECK(drive_error(24, 1.4) <= 0.3);    /* the wheel's size 40 % wrong (O5) */
+    CHECK(drive_error(24, 0.6) <= 0.3);
+    /* bumps beyond 1.3 g or near free fall are no "up" */
+    fresh(&SIM);
+    rest(3.0, 1.0, 2.0);
+    const int16_t g[3] = {0, 0, 0}, hit[3] = {20000, 9000, 16000}, fall[3] = {1500, -900, 800};
+    for (int i = 0; i < 20; i++) { attitude_update(g, i < 10 ? hit : fall, 0, true, true, &at); }
+    CHECK(off(3, 1) < 0.02);
+}
+
+/* A missing sample changes nothing; the first sample gives a sane answer at once. */
+static void test_samples(void)
+{
+    const int16_t g[3] = {500, 500, 500}, a0[3] = {0, 0, 0};
+    fresh(&SIM);
+    attitude_update(g, a0, 0, false, false, &at);
+    CHECK(!at.settled && at.roll_cd == 0);
+    rest(3.0, 1.0, 2.0);
+    attitude_t before = at;
+    for (int i = 0; i < 10; i++) { attitude_update(g, a0, 0, false, true, &at); }
+    CHECK(at.roll_cd == before.roll_cd && at.pitch_cd == before.pitch_cd && at.heading_cd == before.heading_cd);
+    fresh(&SIM);
+    attitude_update(g, a0, 0, true, false, &at); /* all zero: no direction at all */
+    CHECK(at.roll_deg == at.roll_deg && at.pitch_deg == at.pitch_deg);
+}
+
+int main(void)
+{
+    test_conventions();
+    test_full_circle();
+    test_rest();
+    test_drift();
+    test_driving();
+    test_samples();
+    return t_done("attitude");
+}

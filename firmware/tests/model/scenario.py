@@ -100,15 +100,17 @@ def load(name: str) -> dict:
     return json.loads((SCENARIOS / f"{name}.json").read_text(encoding="utf-8"))
 
 
-def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.5, **robot_changes) -> Record:
-    """Plays a scenario. stop_after_run: end that long after the first run ended (None: play it all)."""
+def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.5, params: dict | None = None, world=worlds.World,
+         **robot_changes) -> Record:
+    """Plays a scenario. stop_after_run: end that long after the first run ended (None: play it all). params: a plant of
+    the caller's own making instead of the scenario's variant. world: worlds.Reference for the Python plant."""
     robot = {**scn["robot"], **robot_changes}
-    params = worlds.parameters(robot.get("variant", 0), robot.get("ideal", False), robot.get("roll_balance"),
-                               robot.get("pitch_balance"), robot.get("floor", 1.0))
+    params = params or worlds.parameters(robot.get("variant", 0), robot.get("ideal", False), robot.get("roll_balance"),
+                                         robot.get("pitch_balance"), robot.get("floor", 1.0))
     roll = robot.get("roll", params["place"]["roll_balance"])
     pitch = robot.get("pitch", params["place"]["pitch_balance"])
-    w = worlds.World(params, roll, pitch, robot.get("delay_ticks", 0), robot.get("seed", 0))
-    w.plant.held = True
+    w = world(params, roll, pitch, robot.get("delay_ticks", 0), robot.get("seed", 0), firmware.lib)
+    w.set(held=True)
 
     firmware.power_on()
     rec = Record()
@@ -123,7 +125,7 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
             do = a["do"]
             rec.notes.setdefault(do, t)
             if do == "hold":
-                w.plant.held = a["value"]
+                w.set(held=a["value"])
             elif do == "link":
                 link = a["value"]
             elif do == "start":
@@ -142,14 +144,14 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
             elif do == "calibrate":
                 pending += bytes([0x79, 0x76, 0xC1, 0x0A, 0x0D])
             elif do == "push":
-                w.plant.push(a.get("roll", 0.0), a.get("pitch", 0.0), a.get("yaw", 0.0), a.get("seconds", 0.1))
+                w.push(a.get("roll", 0.0), a.get("pitch", 0.0), a.get("yaw", 0.0), a.get("seconds", 0.1))
             elif do == "block":
-                setattr(w.plant, f"block_{a['wheel']}", a["value"])
+                w.set(**{f"block_{a['wheel']}": a["value"]})
             elif do == "sensor":
                 fault, frozen = a["fault"], None
                 firmware.jump(a.get("deg", 12.0) if fault == "jump" else 0.0)
             elif do == "floor":
-                w.plant.floor = a["value"]
+                w.set(floor=a["value"])
             elif do == "battery":
                 battery = a["mv"]
             elif do == "stub":

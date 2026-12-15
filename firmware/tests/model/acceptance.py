@@ -5,9 +5,8 @@
     python firmware/tests/model/acceptance.py             # all
     python firmware/tests/model/acceptance.py M7 M8
 
-A test that needs the control law (or the attitude filter) still runs against the stand-in and is reported as
-"pending", with what happened. Only a test that needs neither, or one whose part exists, can pass or fail. Exit status
-1 = something failed.
+A test that needs the control law runs against the stand-in as long as there is none, and is then reported as "pending",
+with what happened: it can neither pass nor fail. Exit status 1 = something failed.
 """
 
 from __future__ import annotations
@@ -232,10 +231,11 @@ def m11(fw, check):
 
 
 def m12(fw, check):
-    """Scripted sensor, no plant: at rest, then the drive wheel to 12 and back (CT-3)."""
+    """CT-3. First a scripted sensor without a plant: at rest, then the drive wheel to 12 and back, the encoder in whole
+    counts as the robot has it. Then, with a control law, the plant's own motion: the firmware's angles against the truth."""
     roll, pitch = 3.0, 1.0
     fw.power_on()
-    speed, worst_rest, worst_drive = 0.0, 0.0, 0.0
+    speed, counts, worst_rest, worst_drive = 0.0, 0.0, 0.0, 0.0
     for k in range(2000):
         t = k * worlds.DT
         target = 12.0 if 5.0 <= t < 8.0 else 0.0
@@ -246,7 +246,10 @@ def m12(fw, check):
         accel = [math.sin(p) * math.cos(r) - math.cos(p) * forward / worlds.G, math.sin(r),
                  math.cos(p) * math.cos(r) + math.sin(p) * forward / worlds.G]
         imu = [k % 3, 0, 0] + [round(a * worlds.ONE_G) for a in accel]
-        out, _ = fw.tick([*imu, 0, 0, 0, 24000, 1, 400, 0, 0], b"")
+        counts += speed
+        whole = round(counts)
+        counts -= whole
+        out, _ = fw.tick([*imu, 0, 0, whole, 24000, 1, 400, 0, 0], b"")
         error = max(abs(out[9] / 100 - roll), abs(out[10] / 100 - pitch))
         if 2.0 <= t < 5.0:
             worst_rest = max(worst_rest, error)
@@ -254,7 +257,112 @@ def m12(fw, check):
             worst_drive = max(worst_drive, error)
     check.ok(worst_rest <= 0.1, f"at rest: {worst_rest:.2f} deg")
     check.ok(worst_drive <= 0.3, f"while driving: {worst_drive:.2f} deg")
-    check.say(f"largest error at rest {worst_rest:.2f} deg, while the wheel changes speed {worst_drive:.2f} deg")
+    check.say(f"scripted: largest error at rest {worst_rest:.2f} deg, while the wheel changes speed {worst_drive:.2f} deg")
+    if fwcore.HAS_CONTROL:
+        rec = scenario.play(fw, scenario.load("m6-drive"))
+        at = rec.notes["drive"]
+        worst = max(max(abs(e - x) for e, x in zip(rec.estimate[k], rec.truth[k])) for k in rec.window(at - 2.0, at + 8.0))
+        check.ok(first_run(rec)[1] is None and worst <= 0.3, f"driving in the plant: {worst:.2f} deg, {describe(rec)}")
+        check.say(f"driving in the plant: largest error {worst:.2f} deg")
+
+
+def recorded_motion(run_id: str) -> tuple[float, float, float, float]:
+    """The filter on a recording: its gyro and drive encoder as they are, and the accelerometer that belongs to the recorded
+    angles and wheel (the old sensor program's angles are the truth here; it did not record the accelerometer). Returns the
+    largest and the RMS error of roll and pitch while the motors ran."""
+    from_rest = [dict(r) for r in recorded(run_id) if r["t"] >= -2.0]
+    counts = [r["drive"] for r in from_rest]
+    for k, r in enumerate(from_rest):  # the body feels the wheel's real speed, not its whole counts: their mean over 55 ms
+        near = counts[max(0, k - 5):k + 6]
+        r["speed"] = sum(near) / len(near)
+    attitude = Attitude()
+    errors, last = [], from_rest[0]
+    at_rest = raw_of({**last, "gyro_roll": 0.0, "gyro_pitch": 0.0, "gyro_yaw": 0.0}, last)
+    for _ in range(300):  # the recording has no second at rest to start from: this one is made up
+        attitude.step(at_rest, 0, False)
+    for r in from_rest:
+        roll, pitch = attitude.step(raw_of(r, last), int(r["drive"]), r["t"] >= 0.0)
+        if r["t"] >= 0.0 and any(r[k] for k in ("pwm_a", "pwm_b", "pwm_c")):
+            errors.append((roll - r["roll"], pitch - r["pitch"]))
+        last = r
+    rolls, pitches = [abs(e[0]) for e in errors], [abs(e[1]) for e in errors]
+    return max(rolls), max(pitches), math.sqrt(statistics.mean(e * e for e in rolls)), math.sqrt(statistics.mean(e * e for e in pitches))
+
+
+class Attitude:
+    """The firmware's filter alone."""
+
+    def __init__(self):
+        LIBRARY[0].sim_attitude_reset()
+
+    def step(self, raw: list[int], drive: int, motors_on: bool) -> tuple[float, float]:
+        import ctypes
+        out = (ctypes.c_int32 * 3)()
+        LIBRARY[0].sim_attitude((ctypes.c_int32 * 6)(*raw), drive, int(motors_on), out)
+        return out[0] / 100, out[1] / 100
+
+
+LIBRARY: list = [None]
+
+
+def raw_of(r: dict, last: dict) -> list[int]:
+    """The chip's six numbers for a recorded tick: the gyro columns are body axes already (world.py), the accelerometer is
+    gravity in the body plus the drive wheel's push."""
+    a, b = math.radians(r["roll"]), math.radians(r["pitch"])
+    push = (r["speed"] - last["speed"]) * worlds.METRES_PER_DRIVE_COUNT / worlds.DT / worlds.DT / worlds.G
+    accel = [math.sin(b) * math.cos(a) - math.cos(b) * push, math.sin(a), math.cos(b) * math.cos(a) + math.sin(b) * push]
+    return [round(r["gyro_roll"]), -round(r["gyro_pitch"]), round(r["gyro_yaw"])] + [worlds.clamp(x * worlds.ONE_G) for x in accel]
+
+
+def att(fw, check):
+    """Not one of 08-acceptance's: the filter on the data pack's real gyro. The comparison is with the old sensor program,
+    which is no exact truth: its pitch moves by up to 1.5 deg against its own gyro while the robot drives (run u10-10)."""
+    with open(PACK / "runs" / "index.csv", encoding="utf-8") as f:
+        ids = [row["run"] for row in csv.DictReader(f) if float(row["seconds_on"]) >= 8.0]
+    results = {run_id: recorded_motion(run_id) for run_id in ids}
+    for run_id, (_, _, rms_roll, rms_pitch) in results.items():
+        check.ok(rms_roll <= 0.5 and rms_pitch <= 0.5, f"{run_id}: RMS error roll {rms_roll:.2f}, pitch {rms_pitch:.2f} deg")
+    worst = [max(r[i] for r in results.values()) for i in range(4)]
+    middle = [statistics.median(r[i] for r in results.values()) for i in range(4)]
+    check.ok(middle[2] <= 0.3 and middle[3] <= 0.3, f"median RMS error: roll {middle[2]:.2f}, pitch {middle[3]:.2f} deg")
+    check.say(f"{len(ids)} runs, median of the largest error: roll {middle[0]:.2f}, pitch {middle[1]:.2f} deg; of the RMS "
+              f"{middle[2]:.2f} and {middle[3]:.2f}")
+    check.say(f"worst run: largest error roll {worst[0]:.2f}, pitch {worst[1]:.2f} deg; RMS {worst[2]:.2f} and {worst[3]:.2f}")
+
+
+def port(fw, check):
+    """AT-2: the C plant against the data pack's Python plant, the same random numbers, commands and faults."""
+    import random
+    for variant in (0, 4, 8, 13):
+        params = worlds.parameters(variant)
+        pair = [kind(params, 3.4, 1.2, 1, 7, fw.lib) for kind in (worlds.Reference, worlds.World)]
+        rng, worst = random.Random(variant), 0.0
+        for k in range(3000):
+            for w in pair:
+                if k == 0:
+                    w.set(held=True)
+                elif k == 60:
+                    w.set(held=False)
+                elif k == 300:
+                    w.push(60.0, -40.0, 100.0, 0.1)
+                elif k == 900:
+                    w.set(block_a=True, floor=2.0)
+                elif k == 1100:
+                    w.set(block_a=False, held="air")
+                elif k == 1300:
+                    w.set(held=False)
+            # commands that hold it up for a while: a rough hand-made balance, with jumps
+            s = pair[0].sensed
+            u = -2500 * (s["roll"] - 2.9) - 18 * s["gyro_roll"] + rng.uniform(-200, 200)
+            v = 900 * (s["pitch"] - 0.65) + 8 * s["gyro_pitch"] + rng.uniform(-400, 400)
+            cmd = (round(max(-3500, min(3500, u))), round(max(-3500, min(3500, -u))), round(max(-6000, min(6000, v))))
+            for w in pair:
+                w.step(*cmd, k % 1000 < 980)
+            a, b = pair[0].sensors(), pair[1].sensors()
+            check.ok(a[0] == b[0] and a[1] == b[1], f"plant {variant}, tick {k}: sensors {a} and {b}")
+            worst = max(worst, *(abs(pair[0].sensed[x] - pair[1].sensed[x]) for x in ("roll", "pitch", "yaw")))
+        check.ok(worst <= 1e-6, f"plant {variant}: angles differ by {worst:.2g}")
+        check.say(f"plant {variant}: 3000 ticks, largest difference {worst:.1g} deg, fallen {bool(pair[0].plant.fallen)}")
 
 
 def recorded(run_id: str) -> list[dict]:
@@ -314,6 +422,7 @@ def smoke(fw, check):
 
 # id -> (function, what it needs beyond the firmware of today, title)
 TESTS = {
+    "PORT": (port, "", "the C plant equals the data pack's (AT-2)"),
     "SMOKE": (smoke, "", "nothing moves without a start; every scenario file plays"),
     "M1": (m1, "control", "stands 30 s: nominal and spread plants, extra sensor delay"),
     "M2": (m2, "control", "pushes leaning 1.5 deg sideways and 3 deg front are caught"),
@@ -326,7 +435,8 @@ TESTS = {
     "M9": (m9, "control", "turns: one burst, 90 and 360 deg, two floors"),
     "M10": (m10, "control", "calibration C1 finds the balance point"),
     "M11": (m11, "control", "wrong zeros: the estimate finds the balance point"),
-    "M12": (m12, "attitude", "angles hold while the drive wheel accelerates (CT-3)"),
+    "M12": (m12, "", "angles hold while the drive wheel accelerates (CT-3)"),
+    "ATT": (att, "", "the attitude filter on the recorded runs"),
     "R5": (r5, "control", "balance-point estimate on recorded runs"),
     "R6": (r6, "control", "calibration waiting for calm, on recorded runs"),
 }
@@ -335,7 +445,8 @@ TESTS = {
 def main(argv: list[str]) -> int:
     names = argv or list(TESTS)
     fw = fwcore.Firmware(fwcore.build())
-    have = {"": True, "control": fwcore.HAS_CONTROL, "attitude": fwcore.HAS_ATTITUDE}
+    LIBRARY[0] = fw.lib
+    have = {"": True, "control": fwcore.HAS_CONTROL}
     results = {}
     for name in names:
         function, needs, title = TESTS[name]
@@ -347,8 +458,7 @@ def main(argv: list[str]) -> int:
         else:
             if not have[needs]:
                 status = "PENDING"
-                missing = "control law" if needs == "control" else "attitude filter"
-                detail = [f"pending {missing} (stand-in linked)", *check.said[:2], *check.failed[:2]]
+                detail = ["pending control law (stand-in linked)", *check.said[:2], *check.failed[:2]]
             else:
                 status = "FAIL" if check.failed else "PASS"
                 detail = check.failed[:6] or check.said[:4]

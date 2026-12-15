@@ -2,17 +2,23 @@
 # SPDX-License-Identifier: MIT
 """The robot around the firmware: the data pack's plant (model/plant.py) and the raw sensor made from its motion.
 
-The plant gives angles and gyro counts. The accelerometer is made here: gravity in the body, plus the sensor's own
-acceleration (the drive wheel's and the body's swinging). Two numbers for that are not measured yet (open point O5) and
-are assumptions: the sensor's height and the distance of one encoder count. The axis convention is the simulation's (the
-robot's own is open point O6): sensor x, y, z turn about roll, pitch, yaw and at rest the accelerometer reads 1 g as
-(sin p cos r, sin r, cos p cos r).
+The plant gives angles and gyro counts. The raw sensor is made here. Two numbers for that are not measured yet (open
+point O5) and are assumptions: the sensor's height and the distance of one encoder count. The sensor's axes are the
+simulation's (the robot's own are open point O6): x backward, y right, z up, right-handed as a real chip is. At rest
+the accelerometer reads 1 g as (sin p cos r, sin r, cos p cos r).
+
+The gyro sits on the body, so a turn about the vertical shows in all three axes while the body leans. The recordings
+say so too: the robot's front-to-back gyro carries -0.0465 of its turn rate, the sine of the 2.7 deg it reads sideways.
+
+Two versions that must agree (test PORT): Reference calls the data pack's Python plant, World its port in C
+(plant_port.c), which is fast enough for thousands of runs. Both draw the same random numbers.
 """
 
 from __future__ import annotations
 
 import collections
 import copy
+import ctypes
 import math
 import sys
 from pathlib import Path
@@ -31,6 +37,11 @@ METRES_PER_DRIVE_COUNT = 0.0002     # assumed (O5): 12 drive units are 0.48 m/s
 ACCEL_NOISE_COUNTS = 30.0           # assumed
 GYRO_BIAS_COUNTS = (12, -8, 5)      # a fixed offset the filter has to find (CT-4)
 
+PITCH = ("w2", "c", "cv", "kv", "tau", "us", "uc", "vs", "lag", "ta", "cu", "ng", "play")
+SIDE = ("lagf", "w2r", "tk", "tr", "kr", "dr", "kz", "cz", "dz", "czv", "kyr", "kyv")
+SENSE = ("scale_roll", "scale_pitch", "scale_yaw", "gyro_roll", "gyro_yaw", "angle", "jolt_roll", "jolt_pitch", "jolt_yaw")
+PLACE = ("roll_balance", "pitch_balance", "wob_roll", "wob_counts", "wob_phase", "wob_speed", "arc")
+
 
 def parameters(variant: int = 0, ideal: bool = False, roll_balance: float | None = None, pitch_balance: float | None = None,
                floor: float = 1.0) -> dict:
@@ -47,8 +58,24 @@ def parameters(variant: int = 0, ideal: bool = False, roll_balance: float | None
     return p
 
 
-class World:
-    def __init__(self, params: dict, roll: float, pitch: float, delay_ticks: int = 0, seed: int = 0):
+def raw_sensor(s: dict, v: float, om: float, wr: float, previous: tuple[float, float, float], noise) -> list[int]:
+    """gyro x y z, accel x y z in counts, from plant.py's angles and rates, the speeds now and one tick ago."""
+    dv, dom, dwr = ((now - before) / DT for now, before in zip((v, om, wr), previous))
+    forward = dv / DT * METRES_PER_DRIVE_COUNT + SENSOR_HEIGHT_M * math.radians(dom)  # m/s2 at the sensor
+    sideways = SENSOR_HEIGHT_M * math.radians(dwr)
+    r, p = math.radians(s["roll"]), math.radians(s["pitch"])
+    sr, cr, sp, cp = math.sin(r), math.cos(r), math.sin(p), math.cos(p)
+    accel = [sp * cr - cp * forward / G, sr - cr * sideways / G, cp * cr + sp * forward / G]
+    gr, gp, gy = s["gyro_roll"], s["gyro_pitch"], s["gyro_yaw"]
+    gyro = [gr * cp + gy * sp * cr, -gp + gy * sr, -gr * sp + gy * cp * cr]
+    return [clamp(g + b) for g, b in zip(gyro, GYRO_BIAS_COUNTS)] + [
+        clamp(a * ONE_G + ACCEL_NOISE_COUNTS * n) for a, n in zip(accel, noise)]
+
+
+class Reference:
+    """The Python plant, unchanged."""
+
+    def __init__(self, params: dict, roll: float, pitch: float, delay_ticks: int = 0, seed: int = 0, lib=None):
         self.plant = data_pack_plant.Plant({k: v for k, v in params.items() if k != "floor"}, seed=seed)
         self.plant.floor = params.get("floor", 1.0)
         self.rng = np.random.default_rng(seed + 1000)
@@ -57,19 +84,17 @@ class World:
         self.line = collections.deque([self._imu(self.sensed)] * (delay_ticks + 1), maxlen=delay_ticks + 1)
 
     def _imu(self, s: dict) -> list[int]:
-        """gyro x y z, accel x y z, counts."""
-        v, om, wr = self.plant.p["v"], self.plant.p["om"], self.plant.s["wr"]
-        dv, dom, dwr = ((now - before) / DT for now, before in zip((v, om, wr), self.previous))
-        self.previous = (v, om, wr)
-        forward = dv / DT * METRES_PER_DRIVE_COUNT + SENSOR_HEIGHT_M * math.radians(dom)  # m/s2 at the sensor
-        sideways = SENSOR_HEIGHT_M * math.radians(dwr)
-        r, p = math.radians(s["roll"]), math.radians(s["pitch"])
-        accel = [math.sin(p) * math.cos(r) - math.cos(p) * forward / G,
-                 math.sin(r) - math.cos(r) * sideways / G,
-                 math.cos(p) * math.cos(r) + math.sin(p) * forward / G]
-        gyro = [s["gyro_roll"], s["gyro_pitch"], s["gyro_yaw"]]
-        return [clamp(g + b) for g, b in zip(gyro, GYRO_BIAS_COUNTS)] + [
-            clamp(a * ONE_G + self.rng.normal(0, ACCEL_NOISE_COUNTS)) for a in accel]
+        now = (self.plant.p["v"], self.plant.p["om"], self.plant.s["wr"])
+        out = raw_sensor(s, *now, self.previous, self.rng.standard_normal(3))
+        self.previous = now
+        return out
+
+    def set(self, **what) -> None:
+        for name, value in what.items():
+            setattr(self.plant, name, value)
+
+    def push(self, roll: float, pitch: float, yaw: float, seconds: float) -> None:
+        self.plant.push(roll, pitch, yaw, seconds)
 
     def sensors(self) -> tuple[list[int], list[int]]:
         """(the angle sensor's six counts, late by the extra delay; encoder counts of this tick)."""
@@ -79,6 +104,70 @@ class World:
     def step(self, fly_a: int, fly_b: int, drive: int, enable: bool) -> None:
         self.sensed = self.plant.step(fly_a, fly_b, drive, enabled=enable)
         self.line.append(self._imu(self.sensed))
+
+
+NOISE_CHUNK = 2000
+
+
+class World:
+    """The same through plant_port.c."""
+
+    def __init__(self, params: dict, roll: float, pitch: float, delay_ticks: int = 0, seed: int = 0, lib=None):
+        self.lib = lib
+        flat = flatten(params)
+        assert len(flat) == lib.port_params()
+        self.state = ctypes.create_string_buffer(lib.port_size())
+        self._out = (ctypes.c_double * 20)()
+        self._step = lib.port_step
+        self._step.argtypes = [ctypes.c_char_p, ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_int32,
+                               ctypes.c_void_p, ctypes.c_void_p]
+        self.rng, self.rng_accel = np.random.default_rng(seed), np.random.default_rng(seed + 1000)
+        self.rng.standard_normal(6)  # plant.Plant() senses once before reset() does
+        first = np.concatenate([self.rng.standard_normal(6), self.rng_accel.standard_normal(3)])
+        self.conditions = {"held": False, "block_a": False, "block_b": False, "block_c": False, "floor": params.get("floor", 1.0)}
+        lib.port_reset(self.state, (ctypes.c_double * len(flat))(*flat), ctypes.c_double(self.conditions["floor"]), ctypes.c_double(roll),
+                       ctypes.c_double(pitch), first.ctypes.data_as(ctypes.c_void_p), self._out)
+        self._refill()
+        o = self._read()
+        self.line = collections.deque([[int(x) for x in o[9:15]]] * (delay_ticks + 1), maxlen=delay_ticks + 1)
+
+    def _refill(self) -> None:
+        self._noise = np.concatenate([self.rng.standard_normal((NOISE_CHUNK, 9)), self.rng_accel.standard_normal((NOISE_CHUNK, 3))], axis=1)
+        self._noise_at, self._noise_ptr = 0, self._noise.ctypes.data
+
+    def _read(self) -> list[float]:
+        o = self._out[:]
+        self.sensed = {"roll": o[0], "pitch": o[1], "yaw": o[2]}
+        self.raw = o
+        self.encoders = [int(o[6]), int(o[7]), int(o[8])]
+        return o
+
+    def set(self, **what) -> None:
+        self.conditions.update(what)
+        c = self.conditions
+        held = 2 if c["held"] == "air" else int(bool(c["held"]))
+        self.lib.port_set(self.state, held, int(c["block_a"]), int(c["block_b"]), int(c["block_c"]), ctypes.c_double(c["floor"]))
+
+    def push(self, roll: float, pitch: float, yaw: float, seconds: float) -> None:
+        self.lib.port_push(self.state, ctypes.c_double(roll), ctypes.c_double(pitch), ctypes.c_double(yaw), int(round(seconds / DT)))
+
+    def sensors(self) -> tuple[list[int], list[int]]:
+        return self.line[0], self.encoders
+
+    def step(self, fly_a: int, fly_b: int, drive: int, enable: bool) -> None:
+        if self._noise_at == NOISE_CHUNK:
+            self._refill()
+        self._step(self.state, fly_a, fly_b, drive, int(enable), self._noise_ptr + self._noise_at * 96, ctypes.addressof(self._out))
+        self._noise_at += 1
+        o = self._read()
+        self.line.append([int(x) for x in o[9:15]])
+
+
+def flatten(params: dict) -> list[float]:
+    """In the order of params_t in plant_port.c."""
+    side, pitch, sense, place = params["side"], params["pitch"], params["sense"], params["place"]
+    return [*side["fa"], *side["fb"], *(side[k] for k in SIDE), *(pitch[k] for k in PITCH), *(sense[k] for k in SENSE),
+            *(place[k] for k in PLACE), SENSOR_HEIGHT_M, METRES_PER_DRIVE_COUNT, ACCEL_NOISE_COUNTS, *GYRO_BIAS_COUNTS]
 
 
 def clamp(x: float) -> int:

@@ -5,6 +5,7 @@
  * the main loop (everything slow). Skeleton: the order is fixed here, the
  * bodies marked TODO belong to WORKPLAN tasks.
  */
+#include "board_config.h"
 #include "fw_tick.h"
 #include "hal.h"
 #include "modules.h"
@@ -50,6 +51,11 @@ static int ee_read(void *ctx, uint16_t address, uint8_t *dst, uint16_t len) { (v
 static int ee_write(void *ctx, uint16_t address, const uint8_t *src, uint8_t len) { (void)ctx; return hal_eeprom_write_chunk(address, src, len); }
 static bool ee_busy(void *ctx) { (void)ctx; return hal_eeprom_busy(); }
 
+/* O5, O6: how the sensor sits on this body, and how far one count of the drive encoder goes. */
+static const attitude_config_t SENSOR = {
+    (uint8_t)BOARD_IMU_ROLL_AXIS, (uint8_t)BOARD_IMU_PITCH_AXIS, BOARD_IMU_ROLL_SIGN, BOARD_IMU_PITCH_SIGN,
+    (float)BOARD_WHEEL_RADIUS_MM * 0.001f * 6.2831853f / (float)BOARD_DRIVE_COUNTS_PER_TURN};
+
 int main(void)
 {
     static const storage_dev_t EEPROM = {ee_read, ee_write, ee_busy, 0};
@@ -74,6 +80,7 @@ int main(void)
     found.watchdog_resets = sup_watchdog_count(hal_backup_read(HAL_BKP_WATCHDOG_COUNT), found.power_on_reset,
                                                found.reset_by_watchdog);
     hal_backup_write(HAL_BKP_WATCHDOG_COUNT, found.watchdog_resets);
+    attitude_configure(&SENSOR);
     fw_init(&found);
     if (from_bootloader && boot.rolled_back) { fw_note_rolled_back(); }
     fw_apply_stored(&stored);

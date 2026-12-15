@@ -34,14 +34,23 @@ void            settings_factory(void);                                  /* comm
 bool            settings_apply(const settings_t *s);                     /* a whole saved record; false: out of bounds */
 
 /* ---- attitude (CT-2 to CT-4): raw gyro and accelerometer in, angles out ---- */
+#define GYRO_COUNTS_PER_DEG_S 16.4f
 typedef struct {
     int32_t roll_cd, pitch_cd;       /* data-pack conventions: roll within +-90, pitch over the full circle */
     int32_t heading_cd;              /* unwrapped; left = growing */
-    float   rate_roll, rate_pitch, rate_yaw; /* counts, 16.4 per deg/s, bias-corrected, body axes */
+    float   roll_deg, pitch_deg, heading_deg;      /* the same, for the control law */
+    float   roll_rate, pitch_rate, turn_rate;      /* deg/s: how fast those three change; near upright only */
+    float   rate_roll, rate_pitch, rate_yaw; /* counts, 16.4 per deg/s, bias-corrected, body axes (telemetry) */
     bool    settled;                 /* filter converged and gyro bias measured since power-on */
 } attitude_t;
+typedef struct {                     /* from board_config.h: O5, O6 */
+    uint8_t roll_axis, pitch_axis;   /* sensor axis (0 x, 1 y, 2 z) about which the body rolls, pitches */
+    int8_t  roll_sign, pitch_sign;   /* +1: that axis' gyro reads positive while the angle grows */
+    float   metres_per_count;        /* way over the floor per count of the drive encoder */
+} attitude_config_t;
+void attitude_configure(const attitude_config_t *c); /* once, before the first tick; attitude_init() keeps it */
 void attitude_init(void);
-void attitude_update(const int16_t gyro[3], const int16_t accel[3], bool sample_new, bool motors_on, attitude_t *out);
+void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_drive, bool sample_new, bool motors_on, attitude_t *out);
 
 /* ---- control (CT-5 to CT-15): balance, drive, heading, turns, balance point, calibration ---- */
 typedef struct {

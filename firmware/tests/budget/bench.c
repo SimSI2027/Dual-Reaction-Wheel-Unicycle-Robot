@@ -120,12 +120,12 @@ void verify(void)
     verified = bl_verify_ed25519(SIG, MSG, 2, KEY) ? 1u : 0u;
 }
 
-/* the stand-in attitude filter alone, to say how much of a tick it is */
+/* the attitude filter alone, to say how much of a tick it is */
 static attitude_t att;
 void filter_setup(void)
 {
     posture();
     attitude_init();
-    for (int i = 0; i < 300; i++) { attitude_update(in.gyro, in.accel, true, false, &att); }
+    for (int i = 0; i < 300; i++) { attitude_update(in.gyro, in.accel, 0, true, false, &att); }
 }
-void filter(void) { attitude_update(in.gyro, in.accel, true, false, &att); }
+void filter(void) { attitude_update(in.gyro, in.accel, 3, true, true, &att); }

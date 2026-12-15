@@ -126,7 +126,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     sup_flow_mark(&sup, SUP_FLOW_INPUT);
 
     /* 2. Attitude from the raw sensor data. */
-    attitude_update(in->gyro, in->accel, in->sample_new, sup_motors_on(&sup), &att);
+    attitude_update(in->gyro, in->accel, in->enc_drive, in->sample_new, sup_motors_on(&sup), &att);
 
     /* 3. Safety: everything it looks at, then the rules. Commands are those written in the last tick. */
     memset(&sin, 0, sizeof sin);

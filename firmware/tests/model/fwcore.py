@@ -2,8 +2,7 @@
 # SPDX-License-Identifier: MIT
 """The firmware core as a shared library on the PC, called tick by tick (AT-2). Nothing here touches a robot.
 
-The control law (core/control*.c) and the attitude filter (core/attitude.c) are linked when they exist, the stand-ins
-of tests/stub/ until then: HAS_CONTROL and HAS_ATTITUDE say which.
+The control law (core/control*.c) is linked when it exists, the stand-in of tests/stub/ until then (HAS_CONTROL).
 """
 
 from __future__ import annotations
@@ -21,7 +20,6 @@ import host_tests  # noqa: E402  the compiler search, the source lists and the w
 BUILD = FW / "build" / "model"
 CONTROL = sorted(p.relative_to(FW).as_posix() for p in (FW / "core").glob("control*.c"))
 HAS_CONTROL = bool(CONTROL)
-HAS_ATTITUDE = (FW / "core" / "attitude.c").exists()
 
 
 def build() -> Path:
@@ -30,12 +28,11 @@ def build() -> Path:
     flags = host_tests.base_command(cc)
     if os.name != "nt":
         flags.append("-fPIC")
-    attitude = "core/attitude.c" if HAS_ATTITUDE else "tests/stub/stub_attitude.c"
     obj = "build/model/attitude.o"
-    subprocess.run([*flags, "-Dattitude_update=attitude_update_real", "-c", attitude, "-o", obj], cwd=FW, check=True)
+    subprocess.run([*flags, "-Dattitude_update=attitude_update_real", "-c", "core/attitude.c", "-o", obj], cwd=FW, check=True)
     library = BUILD / ("fwsim.dll" if os.name == "nt" else "fwsim.so")
     control = CONTROL or ["tests/stub/stub_control.c"]
-    sources = ["tests/model/shim.c", "core/fw_tick.c", *host_tests.CORE, *control, obj]
+    sources = ["tests/model/shim.c", "tests/model/plant_port.c", "core/fw_tick.c", *host_tests.CORE, *control, obj]
     subprocess.run([*flags, "-shared", *sources, "-o", str(library.relative_to(FW)), "-lm"], cwd=FW, check=True)
     return library
 

@@ -18,10 +18,12 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `boot/bl_layout.h`, `boot/bl_image.c` | 07-bootloader: flash layout, image header, step 6, BL-7; vector-table rules from the Cortex-M3 programming manual (PM0056) |
 | `boot/bl_journal.c` | 07-bootloader BL-3; the record layout is ours; flash rules (erased half-words only, page erase) from PM0075 |
 | `boot/bl_decide.c`, `boot/boot_main.c` | 07-bootloader "At every reset", BL-4, BL-6 |
+| `core/attitude.c` | 03-control CT-2 to CT-4; the textbook complementary filter on the gravity vector (as in Mahony, Hamel and Pflimlin 2008); sensor axes from 01-hardware; checked on the data pack |
+| `tests/model/plant_port.c` | port of the data pack's own `model/plant.py` and `dyn.py`, compared tick by tick (test PORT) |
 | `core/commands.c` | 02-protocol key, joystick, short-command, command and settings-frame tables, PR-8 to PR-12, PR-17 |
 | `core/telemetry.c` | 02-protocol "Telemetry out", PR-15; frame check as the data pack's `prep/extract.py` reads it |
 | `core/status_line.c` | 02-protocol "Status line out", PR-13 to PR-17; the pattern as given there |
-| `tests/stub/` | stand-ins for tests only: a textbook complementary filter, and fixed commands |
+| `tests/stub/` | a stand-in for tests only: fixed commands |
 | `core/storage.c` | 06-storage ST-1 to ST-5 and the record table; SF-16 |
 | `boot/ed25519/` | Monocypher 4.0.2, third party, unchanged (THIRD-PARTY.md) |
 | `boot/bl_verify.c`, `boot/bl_key.h` | 07-bootloader BL-7 and the image header |

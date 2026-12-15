@@ -10,13 +10,13 @@
 
 #include "fw_tick.h"
 
-void attitude_update_real(const int16_t gyro[3], const int16_t accel[3], bool sample_new, bool motors_on, attitude_t *out);
+void attitude_update_real(const int16_t gyro[3], const int16_t accel[3], int16_t enc_drive, bool sample_new, bool motors_on, attitude_t *out);
 
 static int32_t jump_cd;
 
-void attitude_update(const int16_t gyro[3], const int16_t accel[3], bool sample_new, bool motors_on, attitude_t *out)
+void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_drive, bool sample_new, bool motors_on, attitude_t *out)
 {
-    attitude_update_real(gyro, accel, sample_new, motors_on, out);
+    attitude_update_real(gyro, accel, enc_drive, sample_new, motors_on, out);
     out->roll_cd += jump_cd;
 }
 
@@ -118,4 +118,23 @@ void sim_control_step(const int32_t *in, const float *rates, int32_t *out)
     out[2] = o.drive;
     out[3] = o.balance_roll_cd;
     out[4] = o.balance_pitch_cd;
+}
+
+/* ---- the attitude filter alone, for the recordings ---- */
+
+void sim_attitude_reset(void) { attitude_init(); }
+
+/* raw: gyro 0-2, accelerometer 3-5. out: roll, pitch, heading (0.01 deg). */
+void sim_attitude(const int32_t *raw, int32_t drive, int32_t motors_on, int32_t *out)
+{
+    attitude_t att;
+    int16_t g[3], a[3];
+    for (int i = 0; i < 3; i++) {
+        g[i] = (int16_t)raw[i];
+        a[i] = (int16_t)raw[3 + i];
+    }
+    attitude_update_real(g, a, (int16_t)drive, true, motors_on != 0, &att);
+    out[0] = att.roll_cd;
+    out[1] = att.pitch_cd;
+    out[2] = att.heading_cd;
 }

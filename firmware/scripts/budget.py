@@ -21,8 +21,8 @@ OUT = FW / "build" / "budget"
 DOCS = FW.parent / "docs" / "firmware"
 
 CORE = [f"core/{n}.c" for n in ("fw_tick", "supervisor", "sf_run", "proto_parser", "joystick", "crc", "settings", "commands",
-                                "telemetry", "status_line", "storage", "update")]
-STAND_INS = ["tests/stub/stub_attitude.c", "tests/stub/stub_control.c"]
+                                "telemetry", "status_line", "storage", "update", "attitude")]
+STAND_INS = ["tests/stub/stub_control.c"]
 DRIVERS = ["hal/stm32f1/i2c_soft.c", "hal/stm32f1/imu.c", "hal/stm32f1/eeprom.c"]
 BOOT = ["boot/boot_main.c", "boot/bl_decide.c", "boot/bl_journal.c", "boot/bl_image.c", "boot/sha256.c", "boot/bl_verify.c",
         "boot/ed25519/monocypher.c", "boot/ed25519/monocypher-ed25519.c", "core/crc.c", "tests/budget/boot_stub.c"]
@@ -142,7 +142,7 @@ def report(r: dict) -> str:
         ("Tick, motors off", n["idle"]),
         ("Tick, motors on, one command frame", n["running"]),
         ("Tick, worst found (motors on, F2 frame, 32 received bytes of commands)", n["worst"]),
-        ("— of which the stand-in attitude filter", n["filter"]),
+        ("— of which the attitude filter", n["filter"]),
         ("Status line (main loop, five a second)", n["status"]),
     ]
     lines = [

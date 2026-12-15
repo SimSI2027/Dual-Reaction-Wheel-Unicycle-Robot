@@ -1,16 +1,16 @@
 {
   "instructions": {
-    "idle": 6612,
-    "running": 7267,
-    "worst": 11019,
-    "filter": 4240,
+    "idle": 10526,
+    "running": 12307,
+    "worst": 16056,
+    "filter": 8269,
     "status": 1284,
     "sha_kb": 63145,
     "verify": 1890234
   },
   "firmware": {
-    "flash": 15094,
-    "ram": 1720
+    "flash": 19586,
+    "ram": 1816
   },
   "boot": {
     "flash": 16236,
