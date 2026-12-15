@@ -44,6 +44,12 @@
 #define STILL_TILT      0.01f  /* "up" must not have moved by more than this (0.6 deg) between the halves */
 #define BIAS_MAX        410.0f /* 25 deg/s: more than the sensor's datasheet allows is motion, not bias */
 #define BLOCKS_AVERAGED 8
+/* The heading's bias while running: only in seconds in which the floor holds the body, and never by much, so that a
+   body that really creeps round is still seen to. */
+#define HELD_RATE       2.0f   /* counts, 0.12 deg/s: more is motion */
+#define HELD_COUNTS     30     /* of the drive wheel in that second: rolling takes the heading along a little */
+#define HELD_SHIFT      0.5f   /* counts, 0.03 deg/s: at most this far from what was measured at rest */
+#define HELD_AVERAGED   30
 #define QUIET_COUNTS    60.0f
 #define QUIET_TICKS     50
 #define ROLLING_TICKS   100    /* the wheel turned within the last half second, motors on or not */
@@ -62,6 +68,10 @@ static struct {
     int   n;
     float sum[2][3], square[3], accel[2][3];
     int   blocks;
+    /* the same while running */
+    bool  held;
+    int   held_n, held_blocks, held_counts;
+    float held_sum, held_shift;
 } a;
 
 void attitude_configure(const attitude_config_t *c) { cfg = *c; }
@@ -73,6 +83,26 @@ static void normalise(float v[3])
     float n = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     if (n < 1e-6f) { return; }
     for (int i = 0; i < 3; i++) { v[i] /= n; }
+}
+
+void attitude_heading_held(bool held) { a.held = held; }
+
+static void watch_heading(float rate, int16_t drive)
+{
+    if (!a.held) { a.held_n = 0; }
+    if (a.held_n == 0) { a.held_sum = 0.0f; a.held_counts = 0; }
+    if (!a.held) { return; }
+    a.held_sum += rate;
+    a.held_counts += drive;
+    if (++a.held_n < BLOCK) { return; }
+    a.held_n = 0;
+    float mean = a.held_sum / (float)BLOCK;
+    if (fabsf(mean) > HELD_RATE || a.held_counts > HELD_COUNTS || a.held_counts < -HELD_COUNTS) { return; }
+    if (a.held_blocks < HELD_AVERAGED) { a.held_blocks++; }
+    float shift = a.held_shift + mean / (float)a.held_blocks;
+    shift = shift > HELD_SHIFT ? HELD_SHIFT : shift < -HELD_SHIFT ? -HELD_SHIFT : shift;
+    a.bias[2] += shift - a.held_shift;
+    a.held_shift = shift;
 }
 
 /* Sensor axes to body axes. Two axes are told (board_config.h); the third follows, because both frames are right-handed. */
@@ -156,9 +186,12 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
         force[2] -= push * a.up[0];
 
         if (motors_on) {
+            if (a.blocks > 0) { a.held_blocks = a.blocks; a.held_shift = 0.0f; } /* the run begins */
             block_reset();
             a.blocks = 0;
+            watch_heading(raw[2] - a.bias[2], enc_drive);
         } else {
+            a.held = false;
             watch_stillness(raw, force);
         }
 

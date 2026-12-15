@@ -18,17 +18,18 @@
 #define FLOOR_STATIC    60.5f   /* deg/s2, data pack: cz */
 #define FLOOR_VISCOUS   4.45f   /* 1/s, data pack: dz */
 
-#define FLOOR_AHEAD     1.3f    /* floors differ: a little more than the model's, the feedback sees to the rest */
+#define FLOOR_AHEAD     1.6f    /* floors differ: a little more than the model's, the feedback sees to the rest */
 
-#define BURST_COMMON    70.0f   /* change of A + B in a burst: 35 each (CT-12) */
+#define BURST_COMMON    75.0f   /* change of A + B in a burst: 37.5 each (CT-12's starting value was 35; CONTROL.md) */
 #define BURST_TICKS     200     /* 1 s: longer than any burst that works */
 #define STOPPED_RATE    1.0f    /* deg/s */
 #define COAST_TICKS     100     /* it has stopped by then, or something else is wrong */
 #define BLEED_TICKS     600     /* 3 s (CT-12) */
+#define SURELY_HELD     40      /* ticks into the pause */
 #define BLEED_DONE      10.0f   /* |A + B|: 5 each */
 #define REACHED_DEG     1.0f    /* turn by angle, inside the 2 of CT-12 */
 #define HOLD_DRIVING    2.5f    /* driving, the heading may be off by this much more: the wheel rolls along a slight arc */
-#define COMMON_READY    40.0f   /* |A + B| a burst may start from if it makes it larger: no wheel above 60 (CT-12) */
+#define COMMON_READY    34.0f   /* |A + B| a burst may start from if it makes it larger: no wheel above 60 (CT-12) */
 #define TRACK           6.0f    /* 1/s: the wheels' common speed follows its plan */
 
 enum { HOLDING, BURST, COASTING, BLEEDING };
@@ -182,6 +183,8 @@ float turn_step(const view_t *v)
         }
     }
 
+    attitude_heading_held(v->joy.released && (t.phase == HOLDING || (t.phase == BLEEDING && t.ticks > SURELY_HELD)));
+
     switch (t.phase) {
     case BURST: {
         const float turned = (heading - t.burst_from) * t.dir, forward = rate * t.dir;
@@ -196,8 +199,8 @@ float turn_step(const view_t *v)
         t.plan = v->common;
         break;
     }
-    case COASTING:
-        t.plan = v->common;
+    case COASTING: /* the wheels may slow down already: it helps the floor a little */
+        acc = bleed(v) + TRACK * (t.plan - v->common);
         if (fabsf(rate) < STOPPED_RATE || t.ticks > COAST_TICKS) {
             if (t.end_rate > 10.0f) {
                 float seen = (heading - t.end_heading) * t.dir / t.end_rate;

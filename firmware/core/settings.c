@@ -18,9 +18,9 @@ static const gain_t GAIN[SETTINGS_GAINS] = {
     /* page 1: sideways balance (reaction wheels, differential) */
     {159, 477, 318}, {200, 602, 401}, {0, 1000, 353}, {0, 1000, 400}, {0, 30, 30},
     /* page 2: front-to-back balance and drive (drive wheel) */
-    {290, 870, 580}, {295, 885, 590}, {195, 585, 390}, {100, 1500, 900}, {0, 800, 560},
+    {290, 870, 580}, {295, 885, 590}, {195, 585, 390}, {100, 1600, 1200}, {0, 800, 560},
     /* page 3: heading (reaction wheels, common) and turns */
-    {5, 60, 45}, {10, 100, 20}, {0, 10, 10}, {5, 40, 40}, {5, 15, 15},
+    {20, 90, 60}, {10, 100, 20}, {0, 10, 10}, {10, 45, 45}, {5, 15, 15},
 };
 
 #define ZERO_ROLL_CD    300

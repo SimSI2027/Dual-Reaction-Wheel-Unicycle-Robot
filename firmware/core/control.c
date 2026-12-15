@@ -37,14 +37,14 @@ static const float PITCH_PAST[5] = {0.0738f, 0.0763f, 0.0787f, 0.0813f, 0.0406f}
 
 /* ---- limits ---- */
 #define OPPOSED_ACC_MAX   1500.0f     /* units/s2 of A - B */
-#define COMMON_ACC_MAX    800.0f
+#define COMMON_ACC_MAX    1500.0f
 #define FLY_STEP          800.0f      /* CT-8, per tick */
 #define DRIVE_STEP        1000.0f
 #define TRIM_MAX          1.5f        /* deg the opposed speed may shift the roll target by (CT-14) */
 #define SOFT_OPPOSED      36.0f       /* |A - B| in the soft start: 18 each, well inside CT-13's 25 */
 #define PROBE_DEG         0.5f        /* soft start: lean asked for, to see whether the body answers */
 #define SPEED_RAMP        0.07f       /* counts per tick per tick: 14 units a second (CT-9: at most 24) */
-#define PITCH_TRIM_RATE   0.3f        /* 1/s, later; at the start 1 / (time + 0.5 s), as a mean would learn */
+#define PITCH_TRIM_RATE   0.6f        /* 1/s, later; at the start 1 / (time + 0.2 s), as a mean would learn */
 #define PITCH_FALL        49.4f       /* 1/s2, data pack: w2 */
 #define PITCH_ROLLING     -22.3f      /* deg/s2 per count per tick, data pack: cv */
 #define PITCH_REACTION    -7.08f      /* deg/s2 per count per tick per second, data pack: c */
@@ -268,7 +268,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
         float gained = v->att->pitch_rate - c.last_pitch_rate - PITCH_REACTION * (v->drive - c.last_drive)
                        - PITCH_ROLLING * v->drive * DT;
         float off = v->att->pitch_deg - zero_pitch_target() - c.pitch_trim;
-        float learn = fmaxf(PITCH_TRIM_RATE, 1.0f / (c.stood + 0.5f));
+        float learn = fmaxf(PITCH_TRIM_RATE, 1.0f / (c.stood + 0.2f));
         c.stood += DT;
         c.pitch_trim = clampf(c.pitch_trim + learn * (DT * off - gained / PITCH_FALL), PITCH_TRIM_MAX);
     }

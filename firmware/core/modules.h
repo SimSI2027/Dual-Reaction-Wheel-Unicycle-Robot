@@ -50,6 +50,7 @@ typedef struct {                     /* from board_config.h: O5, O6 */
 } attitude_config_t;
 void attitude_configure(const attitude_config_t *c); /* once, before the first tick; attitude_init() keeps it */
 void attitude_init(void);
+void attitude_heading_held(bool held);               /* from the control law: standing, no turn, the floor holds the body */
 void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_drive, bool sample_new, bool motors_on, attitude_t *out);
 
 /* ---- control (CT-5 to CT-15): balance, drive, heading, turns, balance point, calibration ---- */
