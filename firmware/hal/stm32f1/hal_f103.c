@@ -52,24 +52,29 @@ static uint16_t hal_adc_samples[ADC_SAMPLES];
 
 /* ---- the two bit-banged buses ---- */
 
-typedef struct { int scl, sda; uint32_t third_ns, from; } wires_t;
-static wires_t sensor_wires = {BOARD_IMU_SCL_PIN, BOARD_IMU_SDA_PIN, SENSOR_THIRD_NS, 0};
-static wires_t eeprom_wires = {BOARD_EEPROM_SCL_PIN, BOARD_EEPROM_SDA_PIN, EEPROM_THIRD_NS, 0};
+/*
+ * Short paths on purpose: the sensor is read in every tick, and at 400 kHz a
+ * third of a bit is 60 cycles. Addresses, masks and the wait in cycles are
+ * worked out once, in bus_start(), after the clock is set.
+ */
+typedef struct { int scl_pin, sda_pin; uint32_t third_ns, scl_port, scl, sda_port, sda, third, from; } wires_t;
+static wires_t sensor_wires = {.scl_pin = BOARD_IMU_SCL_PIN, .sda_pin = BOARD_IMU_SDA_PIN, .third_ns = SENSOR_THIRD_NS};
+static wires_t eeprom_wires = {.scl_pin = BOARD_EEPROM_SCL_PIN, .sda_pin = BOARD_EEPROM_SDA_PIN, .third_ns = EEPROM_THIRD_NS};
 
-static void wire_scl(void *c, bool high) { chip_pin_write(((wires_t *)c)->scl, high); }
-static void wire_sda(void *c, bool high) { chip_pin_write(((wires_t *)c)->sda, high); }
-static bool wire_scl_in(void *c) { return chip_pin_read(((wires_t *)c)->scl); }
-static bool wire_sda_in(void *c) { return chip_pin_read(((wires_t *)c)->sda); }
+static void wire_scl(void *c, bool high) { const wires_t *w = c; wr32(w->scl_port + GPIO_BSRR(0) - GPIO_BASE(0), high ? w->scl : w->scl << 16); }
+static void wire_sda(void *c, bool high) { const wires_t *w = c; wr32(w->sda_port + GPIO_BSRR(0) - GPIO_BASE(0), high ? w->sda : w->sda << 16); }
+static bool wire_scl_in(void *c) { const wires_t *w = c; return (rd32(w->scl_port + GPIO_IDR(0) - GPIO_BASE(0)) & w->scl) != 0u; }
+static bool wire_sda_in(void *c) { const wires_t *w = c; return (rd32(w->sda_port + GPIO_IDR(0) - GPIO_BASE(0)) & w->sda) != 0u; }
 
 /* Counted from the end of the last wait, so that the code in between is part of the time; after a pause, from now. */
 static void wire_wait(void *c)
 {
     wires_t *w = c;
-    const uint32_t third = w->third_ns * (chip_clock_hz() / 1000000u) / 1000u;
-    uint32_t now = chip_cycles();
-    if (now - w->from > third) { w->from = now - third / 2u; } /* late already: at least half a third from here */
-    while (chip_cycles() - w->from < third) { }
-    w->from += third;
+    const uint32_t third = w->third, now = rd32(DWT_CYCCNT);
+    uint32_t from = w->from;
+    if (now - from > third) { from = now - third / 2u; } /* late already: at least half a third from here */
+    while (rd32(DWT_CYCCNT) - from < third) { }
+    w->from = from + third;
 }
 
 static softi2c_pins_t sensor_pins = {wire_scl, wire_sda, wire_scl_in, wire_sda_in, wire_wait, &sensor_wires};
@@ -79,11 +84,16 @@ static const i2c_bus_t EEPROM_BUS = {softi2c_xfer, &eeprom_pins};
 
 static void bus_start(softi2c_pins_t *pins)
 {
-    const wires_t *w = pins->ctx;
-    chip_pin_write(w->scl, true);
-    chip_pin_write(w->sda, true);
-    chip_pin_mode(w->scl, PIN_OUT_OPEN_DRAIN);
-    chip_pin_mode(w->sda, PIN_OUT_OPEN_DRAIN);
+    wires_t *w = pins->ctx;
+    w->scl_port = GPIO_BASE(w->scl_pin >> 4);
+    w->sda_port = GPIO_BASE(w->sda_pin >> 4);
+    w->scl = BIT((uint32_t)w->scl_pin & 15u);
+    w->sda = BIT((uint32_t)w->sda_pin & 15u);
+    w->third = w->third_ns * (chip_clock_hz() / 1000000u) / 1000u;
+    chip_pin_write(w->scl_pin, true);
+    chip_pin_write(w->sda_pin, true);
+    chip_pin_mode(w->scl_pin, PIN_OUT_OPEN_DRAIN);
+    chip_pin_mode(w->sda_pin, PIN_OUT_OPEN_DRAIN);
     chip_wait_us(10);
     softi2c_recover(pins); /* a reset may have caught the device in the middle of a byte */
 }

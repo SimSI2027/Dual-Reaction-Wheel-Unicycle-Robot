@@ -94,3 +94,24 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing, no signi
 | The bootloader runs from the internal oscillator | It never depends on the crystal |
 | `BOARD_OPEN` is −99, was −1 | −1 is a legal sign: a measured −1 would have counted as "not measured" |
 | Invented board values in `tests/board/` | The open values block a robot build. These exist for the simulated chip only; a robot build refuses them |
+
+## Step 4: the linked programs on an emulated chip (T12, T14; done)
+
+- **`tests/target/`**: the bootloader and the firmware as linked for the chip run instruction by instruction on an emulated
+  Cortex-M3 (Unicorn) with our own model of the chip: clocks, pins, timers, DMA, watchdog, flash with its rules, sensor and EEPROM on
+  their wires. 45 checks:
+  - **The binary balances the simulated robot**: held start, push, 90° turn, stop. The same core compiled for the PC runs alongside and
+    gives **the same motor commands in all 6,100 ticks**, so the results on the PC (Monte Carlo, acceptance) hold for the chip's program.
+  - The whole life of an update with the real signature check (published RFC 8032 test key): empty chip, install, trial, confirmation,
+    second slot, a trial nobody confirms is rolled back, seven power cuts. The confirmed slot and the bootloader never change.
+  - The repository's bootloader has no key and activates nothing. No key was made.
+- **Budget** ([BUDGET.md](BUDGET.md)): longest tick 1.64 ms of 2.0; firmware 29.8 KB of 109.5, bootloader 19.7 KB of 32.
+- The sensor read took 1.0 ms at first, because the wait between two edges was worked out anew each time. Now 0.69 ms.
+- `-O2` is no faster (the time goes into waiting and the compiler's soft-float routines) and the bootloader would not fit. `-Os` stays.
+- Limits of this: the model of the chip is ours; cycles per instruction (2) are an assumption; interrupts arrive between two blocks of
+  code, not at any instruction; analogue behaviour, bridge dead times and the real oscillator are not in it. Bench tests B1 to B7 remain.
+
+| Decision | Why |
+|---|---|
+| Chip programs are built with the pinned `zig cc`, not arm-none-eabi-gcc | The same pinned package builds everywhere, CI included |
+| Old stand-ins (`hal/stub/`, `tests/budget/`) removed | The real thing is measured now |

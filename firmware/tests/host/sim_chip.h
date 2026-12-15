@@ -144,6 +144,7 @@ void wr32(uint32_t address, uint32_t value)
     }
     if (address >= 0x40006C00u && address < 0x40006C40u && (*reg(PWR_CR) & PWR_DBP) == 0u) { return; } /* write-protected */
     if (address == ADC1_CR2) { value &= ~(ADC_CAL | ADC_RSTCAL); } /* done at once */
+    if (address == NVIC_ISER(0) || address == NVIC_ISER(1)) { value |= *reg(address); } /* writing 0 does nothing */
     if (address == EXTI_PR) { value = *reg(EXTI_PR) & ~value; }
     *reg(address) = value;
     if (address >= GPIO_BASE(0) && address < GPIO_BASE(4)) { wires(); }

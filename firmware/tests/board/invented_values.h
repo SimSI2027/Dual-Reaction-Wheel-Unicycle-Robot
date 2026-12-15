@@ -3,7 +3,8 @@
 /*
  * INVENTED values for the open points of board_config.h, so that the hardware
  * layer can run on a simulated chip (-DFW_INVENTED_BOARD). They are guesses,
- * chosen to exercise the code (one level each way, one sign each way). A
+ * chosen to exercise the code (one level each way, one sign each way) and to
+ * fit the simulated robot of tests/model (sensor axes, encoder count). A
  * program built with them must never go onto the robot: its enable level may
  * be exactly the wrong one. board_config.h refuses them in a robot build.
  */
@@ -32,12 +33,12 @@
 #define BOARD_FLY_A_ENCODER_SIGN    1
 #define BOARD_FLY_B_ENCODER_SIGN    (-1)
 #define BOARD_DRIVE_ENCODER_SIGN    1
-#define BOARD_DRIVE_COUNTS_PER_TURN 1560
+#define BOARD_DRIVE_COUNTS_PER_TURN 2356
 #define BOARD_WHEEL_RADIUS_MM       75
 #define BOARD_IMU_ROLL_AXIS         0
 #define BOARD_IMU_ROLL_SIGN         1
 #define BOARD_IMU_PITCH_AXIS        1
-#define BOARD_IMU_PITCH_SIGN        1
+#define BOARD_IMU_PITCH_SIGN        (-1)
 #define BOARD_IMU_HEIGHT_MM         200
 
 #endif

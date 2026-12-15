@@ -1,8 +1,7 @@
 # Open firmware 2.0.0: architecture
 
-How the firmware and its update bootloader are built, as decided in S2. The specification says *what* (`docs/firmware-spec/`); this
-says *where and how*. Status of each part: **done** (written and tested in S2), **skeleton** (interface fixed, body owed),
-**owed** (see [WORKPLAN.md](WORKPLAN.md)).
+How the firmware and its update bootloader are built. The specification says *what* (`docs/firmware-spec/`); this says *where and
+how*. Everything is written and tested on the PC and on an emulated chip; nothing has run on a robot.
 
 ## 1. Principles
 
@@ -19,18 +18,16 @@ says *where and how*. Status of each part: **done** (written and tested in S2), 
 
 ```
 firmware/
-  core/      portable firmware logic              fw_defs.h  crc  sf_run  supervisor  proto_parser  joystick   (done)
-                                                  fw_tick  modules.h                                           (skeleton)
-                                                  settings  attitude  control  commands  telemetry  storage    (owed)
-  boot/      update bootloader, portable logic    bl_layout.h  sha256  bl_image  bl_journal  bl_decide         (done)
-                                                  boot_main                                                    (skeleton)
-                                                  bl_proto  ed25519  boot_hal                                  (owed)
-  board/     board_config.h: the one file that knows the board, open points marked                             (done)
-  hal/       hal.h: what the firmware needs from the board                                                     (skeleton)
-             stm32f1/: register-level implementation, start-up, link scripts                                  (owed)
-  app/       main.c: start order, tick handler, main loop                                                      (skeleton)
-  tests/     host/ unit tests (H), replay/ data-pack replay (R), model/ plant-model tests (M, owed)
-  scripts/   host_tests.py (build and run everything), privacy_scan.py (before every commit)
+  core/      portable firmware logic: safety (fw_defs.h sf_run supervisor), frames (proto_parser commands telemetry status_line),
+             attitude, control (control control_turn control_zero), settings, storage, update, fw_tick, fw_math.h, modules.h
+  boot/      update bootloader: logic (bl_*), signature (ed25519/), hardware (boot_hal_f103 boot_flash), boot_main
+  board/     board_config.h: the one file that knows the board, open points marked
+  hal/       hal.h: what the firmware needs from the board; stm32f1/: the chip, register by register
+  app/       main.c: start order, tick handler, main loop; vectors.c
+  link/      one link script for the bootloader and both slots
+  tests/     host/ unit tests (H), replay/ recordings (R), model/ closed loop with the plant (M), target/ the linked programs
+             on an emulated chip, board/ invented board values for tests
+  scripts/   host_tests.py  build_target.py  budget.py  design_control.py  monte_carlo.py  figures.py  pack_image.py  privacy_scan.py
   QUESTIONS.md  PROVENANCE.md  THIRD-PARTY.md
 ```
 
@@ -50,29 +47,30 @@ Dependencies go one way: `app` → `core` → nothing; `app` → `hal` → `boar
 | `settings` | 15 gains with bounds, zeros, features | CT-16, CT-17 | done; `test_settings` |
 | `commands` | what each frame does and when it is refused; page shown; flag 128 | 02-protocol tables, PR-11, PR-12 | done; `test_commands` |
 | `telemetry`, status line | F1, F2, F3; the Bluetooth line | PR-13 to PR-16 | done; H8, H9 |
-| `attitude` | roll, pitch, heading from raw gyro and accelerometer | CT-2 to CT-4, HW-6 | owed T5 |
-| `control` | balance, drive, heading hold, turns as bursts, balance point, calibration | CT-5 to CT-15 | owed T6 |
+| `attitude` | roll, pitch, heading from raw gyro and accelerometer | CT-2 to CT-4, HW-6 | done; M12, `test_attitude` |
+| `control` | balance, drive, heading hold, turns as bursts, balance point, calibration | CT-5 to CT-15 | done; M1 to M12 except M6 (Q22); [CONTROL.md](CONTROL.md) |
 | `storage` | EEPROM record, two slots, save | ST-1 to ST-5 | done; H6 |
 | `bl_image` | header, vectors, SHA-256, signature gate | 07 header, step 6, BL-7 | done; H7 |
 | `bl_journal` | boot state as a journal in two flash pages | BL-3 | done; H7 |
 | `bl_decide` | the decision at a reset; state changes of `begin`, `activate`, confirm | 07 "At every reset", BL-4, BL-6 | done; H7 |
-| `bl_proto` | the update protocol | BL-5 to BL-8 | owed T8 |
+| `bl_proto` | the update protocol | BL-5 to BL-8 | done; H7, `test_bl_proto` |
 | Ed25519, `bl_verify` | signature verification (Monocypher, unchanged) | BL-7 | done; H7 |
 | `update`, `boot_info` | command `50`, trial confirmation, what the bootloader passes on | BL-4, SF-19 | done; H7 |
 | `hal/stm32f1/` `imu`, `eeprom`, `i2c_soft` | sensor and EEPROM drivers over an I2C call | HW-6, ST-2 | done; `test_drivers` |
-| hardware layer | clocks, pins, timers, links, I2C2, watchdog, flash (bootloader only) | 01-hardware, 05-timing | owed T10, T12 |
+| `chip`, `serial`, `hal_f103`, `startup` | clocks, pins, timers, links by DMA, analogue, watchdog | 01-hardware, 05-timing | done; H4, `test_target` |
+| `boot_hal_f103`, `boot_flash` | the same for the bootloader, and the only flash driver | BL-2, BL-6, SF-16 | done; `test_target` |
 
-Interfaces of the owed modules are fixed in `core/modules.h` and `hal/hal.h`.
+Interfaces: `core/modules.h`, `hal/hal.h`, `boot/boot_hal.h`.
 
 ## 4. Contexts and scheduling
 
-No RTOS: two contexts and three interrupt levels.
+No RTOS: two contexts and two interrupt levels.
 
 | Context | Runs | May |
 |---|---|---|
 | **Tick** (interrupt, priority 2) | every 5 ms on the sensor's data-ready edge; by the 1 kHz timer if 6 ms pass without one, with `sample_new` false | everything in §5; never blocks, never formats text |
 | **Main loop** | all the time, each pass under 2 ms (TM-5) | status line, one step of a save, LED, update and confirmation requests |
-| Bluetooth receive | DMA into a ring buffer (no interrupt), or interrupt priority 1 | store bytes, count overflows |
+| Bluetooth receive | DMA into a ring buffer, no interrupt | store bytes |
 | 1 kHz timer (priority 3) | millisecond clock, missing-sample check | start a tick without a sample |
 
 Shared data: the main loop reads what the tick writes through one snapshot copied with the tick interrupt masked for a few
@@ -83,18 +81,19 @@ request fields. The tick never waits for the main loop.
 
 Order (TM-2), as written in `core/fw_tick.c`:
 
-| # | Stage | Budget (05-timing) | S2 estimate for the parts that exist |
-|---|---|---|---|
-| 1 | bytes → parser → commands; raw stop; button | 0.05 ms | parser: under 150 instructions a byte, 10 bytes a tick at most: about 0.02 ms |
-| 2 | sensor read (hardware layer, before the step) | 0.5 ms bit-banged | owed |
-| 3 | attitude | 0.3 ms | owed |
-| 4 | encoders, battery | 0.02 ms | — |
-| 5 | **safety** (`sup_step`) | 0.05 ms | about 400 instructions: 0.01 ms; in the tick of a start request 100 history samples more: 0.03 ms |
-| 6 | control | 0.3 ms | owed |
-| 7 | **output gate**, pins | — | 20 instructions |
-| 8 | USB frame | 0.1 ms | owed |
-| 9 | watchdog, only after stages 1, 5, 6, 7 ran once and in order | — | — |
-| | **Total** | **2.0 ms at most** | to be measured (T14 by instruction counts, B7 on the robot) |
+| # | Stage |
+|---|---|
+| 1 | bytes → parser → commands; raw stop; button |
+| 2 | sensor read (hardware layer, before the step) |
+| 3 | attitude |
+| 4 | encoders, battery |
+| 5 | **safety** (`sup_step`) |
+| 6 | control |
+| 7 | **output gate**, pins |
+| 8 | USB frame |
+| 9 | watchdog, only after stages 1, 5, 6, 7 ran once and in order |
+
+The longest tick takes about 1.6 ms of the 2.0 ms allowed, by a deliberately high estimate: [BUDGET.md](BUDGET.md).
 
 A stop frame, the raw stop bytes, the button and every rule act in stage 5 and reach the pins in stage 7 of the same tick (TM-3,
 SF-17). RAM of the safety core: supervisor about 0.5 KB (the last 0.5 s of angles), parser 0.1 KB.
@@ -143,6 +142,10 @@ rule can trip in the very tick of a start.
 (O3 to O6 of the open points) and carry the placeholder `BOARD_OPEN`. Defining `FW_ROBOT_BUILD` with any of them open is a
 compile error. Until O3 is measured, "motors off" on real hardware can only mean "leave the pins as inputs", which is the reset
 state: so no code may run on the robot before bench tests B1 and B3 have filled in the levels.
+
+Who may include it: the hardware layer, `boot/boot_hal_f103.c`, and `app/main.c`, which passes the sensor's mounting on as numbers. For
+tests, `-DFW_INVENTED_BOARD` replaces the open values by invented ones (`tests/board/`); together with `FW_ROBOT_BUILD` it is a compile
+error.
 
 ## 9. Across a reset: backup registers
 
@@ -211,13 +214,15 @@ button entry: pressed = low by the schematic; Bluetooth receive goes by DMA so t
 ## 11. Build and tests
 
 ```
-python firmware/scripts/host_tests.py              # source rules, skeleton compile, H tests, replay R1
+python firmware/scripts/host_tests.py              # source rules, H tests, replay R1, model tests
 python firmware/scripts/host_tests.py --sanitize   # the same under address and undefined-behaviour sanitizers (gcc, clang)
+python firmware/scripts/build_target.py            # bootloader and both slots for the chip (zig cc), with invented board values
+python firmware/tests/target/test_target.py        # those programs on the emulated chip: updates, power cuts, balancing
 python firmware/scripts/privacy_scan.py            # before every commit (CLEANROOM.md)
 ```
 
-The compiler is `$CC`, gcc, clang, or `zig cc` from the Python package `ziglang`. CI runs both lines on Linux with gcc and clang.
-The robot build (arm-none-eabi-gcc, three link scripts: bootloader, slot A, slot B) is owed (T10, T12).
+The compiler of the host tests is `$CC`, gcc, clang, or `zig cc` from the Python package `ziglang`; the chip's programs are always
+built with the pinned `zig cc`, without a C library. CI runs all of it. `build_target.py --robot` refuses while a board value is open.
 
 ## 12. For whoever writes the rest
 

@@ -276,7 +276,7 @@ static void inputs(void)
     for (int i = 0; i < 16; i++) { hal_adc_samples[i] = 2707; }
     hal_start_tick();
     CHECK(now_in(EXTI_IMR) == BIT(12) && now_in(EXTI_RTSR) == BIT(12) && (now_in(AFIO_EXTICR(3)) & 15u) == PORT_B);
-    CHECK(now_in(NVIC_ISER(1)) == BIT(22) && now_in(IWDG_RLR) == 124 && now_in(IWDG_PR) == 2); /* 50 ms at 40 kHz */
+    CHECK(now_in(NVIC_ISER(1)) == (BIT(40 - 32) | BIT(54 - 32)) && now_in(IWDG_RLR) == 124 && now_in(IWDG_PR) == 2); /* 50 ms at 40 kHz */
     CHECK((now_in(NVIC_PRIO_WORD(40)) & 0xFFu) == 0x20 && ((now_in(NVIC_PRIO_WORD(54)) >> 16) & 0xFFu) == 0x30); /* the tick before the timer */
 
     /* HW-7: encoder differences with their signs, over the wrap */

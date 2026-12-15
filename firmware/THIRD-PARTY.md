@@ -8,12 +8,10 @@ Everything under `firmware/` is this project's own work except what is listed he
 
 The test run compares these files with their recorded SHA-256, so a change cannot slip in unnoticed.
 
-Planned, to be recorded here when it comes in (CLEANROOM.md, "What you may read"):
-
-| Part | For | Licence wanted | Task |
-|---|---|---|---|
-| Arm CMSIS core headers, ST device header for the STM32F103 | register names for the hardware layer | Apache-2.0 / BSD-3-Clause | WORKPLAN T10 |
+The hardware layer needs no header of Arm or ST: the registers it uses are listed in our own `hal/stm32f1/regs.h`.
 
 Not allowed in: ST's Standard Peripheral Library or HAL, the MPU6050's motion-processor image, anything of the robot's vendor.
 
-Build tools are not part of the firmware: the host tests compile with gcc, clang or `zig cc`.
+Build tools are not part of the firmware: the host tests compile with gcc, clang or `zig cc`. The programs for the chip are linked by
+`zig cc` without a C library; the compiler's own support routines (soft-float arithmetic, memory copies: Zig's `compiler_rt`, MIT) go
+into the binary, as with any compiler.

@@ -6,7 +6,7 @@ reading the code takes meanwhile, always the most conservative one. Answers come
 | # | Requirement | Question | Reading taken in the code |
 |---|---|---|---|
 | Q1 | CT-13, SF-14 | "0.5 s have passed with the opposed speed under 15": at 0.5 s, in any 0.5 s, or all of the first 0.5 s? | 100 ticks in a row with \|A − B\| < 30, anywhere in Starting. Replay R1 passes with it |
-| Q2 | SF-9 | "starts more than 2.5 ms late": late against what? | The time from the data-ready edge to the first instruction of the step. The step's length is measured start to end and judged in the next step |
+| Q2 | SF-9 | "starts more than 2.5 ms late": late against what? | From start to start, minus the 5 ms it should be: nothing on the chip records when the edge came. The step's length is measured start to end and judged in the next step |
 | Q3 | SF-10 | After a watchdog reset "the motors stay off": until when? SF-13 has no such check | **Answered** (owner, 2026-12-14): no start until the power was fully off; SF-10. Built: backup register 3 counts the watchdog resets since power-on |
 | Q4 | SF-12 | "angles within 1°": of what? And roll near ±90° makes pitch noisy (finding 8) | Roll and pitch stay within 1.00° of where they were when the stillness began, wheels below 3, for 400 ticks after the stop |
 | Q5 | 03 modes, HW-1, ST-3, SF-20 | Do a crystal that failed and an EEPROM that does not answer block starts? | **Answered** (owner): the crystal blocks (reason 27, flag 512), the EEPROM does not (built-in settings, flags 2 and 256, no saving) |

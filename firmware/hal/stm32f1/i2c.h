@@ -1,9 +1,9 @@
 /* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
 /* SPDX-License-Identifier: MIT */
 /*
- * The two I2C buses as the drivers see them, and the bit-banged one (the
- * EEPROM's pins have no I2C peripheral, 01-hardware). The sensor's bus is the
- * I2C2 peripheral (WORKPLAN T10) behind the same call.
+ * The two I2C buses as the drivers see them, both bit-banged: the EEPROM's
+ * pins have no I2C peripheral (01-hardware), and one tested driver with a
+ * bounded time serves the sensor as well. Another can go behind the same call.
  */
 #ifndef FW_I2C_H
 #define FW_I2C_H

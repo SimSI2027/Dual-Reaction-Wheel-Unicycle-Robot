@@ -113,3 +113,24 @@ jobs:
       - name: 200 simulated robots, none like the other
         run: python3 firmware/scripts/monte_carlo.py --runs 200 --least 0.9
         timeout-minutes: 10
+
+  firmware-target:
+    name: Firmware for the chip, on an emulated chip
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Python packages for the tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --only-binary=:all: -r firmware/requirements-tools.txt
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Link bootloader and firmware (compile and link only, nothing is uploaded)
+        run: python3 firmware/scripts/build_target.py
+      - name: Run them on the emulated chip
+        run: python3 firmware/tests/target/test_target.py
+        timeout-minutes: 20
+      - name: Time and size budget
+        run: python3 firmware/scripts/budget.py

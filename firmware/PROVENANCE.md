@@ -35,7 +35,13 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `hal/stm32f1/eeprom.c` | 24-series datasheet behaviour (random read, page write, acknowledge polling); 06-storage ST-2 |
 | `core/boot_info.h`, `core/update.c` | 07-bootloader BL-4, "At every reset"; SF-19; command `50` of 02-protocol |
 | `scripts/design_control.py`, `scripts/monte_carlo.py` | the data pack's plant model; standard control theory (LQR, sensitivity function) with numpy and scipy |
-| `scripts/budget.py`, `tests/budget/`, `hal/stub/` | 05-timing budget; ARM Cortex-M3 behaviour as the Unicorn emulator has it |
+| `core/fw_math.h` | textbook octant reduction; polynomial fitted by our own script; compared with the PC's library |
+| `hal/stm32f1/regs.h`, `chip.c`, `serial.c`, `hal_f103.c`, `startup.c`, `app/vectors.c` | ST's reference manual RM0008, core manual PM0056, datasheet DS5792; 01-hardware, 05-timing; names are ours |
+| `boot/boot_flash.c`, `boot/boot_hal_f103.c`, `boot/boot_update.c`, `boot/vectors.c` | PM0075 (flash programming), RM0008; 07-bootloader BL-2, BL-5 to BL-8 |
+| `link/stm32f103rc.ld`, `scripts/build_target.py` | 07-bootloader, flash layout; DS5792 memory sizes; GNU ld's manual |
+| `tests/board/invented_values.h` | invented, and says so |
+| `tests/host/sim_chip.h`, `tests/target/` | RM0008, PM0075 and the Unicorn emulator: our own model of the chip |
+| `scripts/budget.py` | 05-timing budget; the emulated chip of `tests/target/` |
 | `tests/model/`, `tests/replay/r7.py` | 08-acceptance; the data pack's `model/` (plant), `prep/extract.py`, `scripts/` |
 | `tests/` | 08-acceptance H1 to H7, R1; the data pack's runs and `runs/index.csv` |
 | `scripts/host_tests.py`, `scripts/privacy_scan.py` | 08-acceptance, CLEANROOM.md; our own |

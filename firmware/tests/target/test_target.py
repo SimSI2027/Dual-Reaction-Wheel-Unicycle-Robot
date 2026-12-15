@@ -1,0 +1,288 @@
+# Copyright (c) 2026 ED. MIT licence, see LICENSE.
+# SPDX-License-Identifier: MIT
+"""The linked programs themselves, instruction by instruction on an emulated chip (chip.py): the bootloader and the firmware of both
+slots as build_target.py makes them, with invented board values. Needs ziglang, unicorn, pyelftools, cryptography, numpy.
+
+    python firmware/tests/target/test_target.py
+
+The update's signing key is test key 1 of RFC 8032, a published test key; its public half is put into the emulated flash only.
+"""
+
+from __future__ import annotations
+
+import ctypes
+import json
+import re
+import sys
+import time
+
+import numpy
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from rig import LYING, Firmware, Host, Reset, Robot, new_chip
+
+import build_target
+import fwcore
+import pack_image
+import scenario
+import test_pack_image
+import world as worlds
+
+LOADER, STATE, SLOT = 0x08000000, 0x08008000, {"a": 0x08009000, "b": 0x08024800}
+KEY = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(test_pack_image.RFC_SEED))
+STATUS = re.compile(rb"A:(-?\d+\.\d)B:(-?\d+\.\d)C:(-?\d+\.\d\d)VD:")
+checks = failed = 0
+
+
+def check(ok: bool, what: str) -> None:
+    global checks, failed
+    checks += 1
+    if not ok:
+        failed += 1
+        print(f"  FAIL {what}")
+
+
+def packed(images: dict[str, bytes], slot: str, version: str) -> bytes:
+    return pack_image.pack(images[f"firmware_{slot}"], slot.upper(), KEY, pack_image.parse_version(version), 1)
+
+
+def chip_with_loader(images: dict, key: bool = True):
+    chip = new_chip()
+    loader = bytearray(images["bootloader"])
+    if key:
+        at = build_target.symbols(build_target.OUT / "bootloader.elf")["bl_public_key"] - LOADER
+        assert loader[at:at + 32] == bytes(32), "the repository's bootloader holds no key"
+        loader[at:at + 32] = pack_image.public_bytes(KEY)
+    chip.put(LOADER, loader)
+    chip.power_on()
+    return chip
+
+
+def until_reset(step, limit: int) -> str:
+    try:
+        for _ in range(limit):
+            step()
+    except Reset as reset:
+        return str(reset)
+    return "no reset"
+
+
+def firmware_runs(chip, slot: str) -> Firmware:
+    firmware = Firmware(chip)
+    firmware.sample(LYING)  # only a robot that lies still may leave the program (SF-16)
+    firmware.start()
+    base = chip.reg[0xE000ED08]
+    check(base == SLOT[slot] + 512, f"the firmware of slot {slot} runs, not the one at {base:#x}")
+    return firmware
+
+
+def beats(firmware: Firmware, n: int) -> None:
+    """n ticks with the app's heartbeat"""
+    for i in range(n):
+        if i % 40 == 0:
+            firmware.chip.bluetooth(scenario.joystick(None))
+        firmware.tick()
+
+
+def update(images: dict) -> None:
+    """07-bootloader from an empty chip to the second update, with a trial that fails and power cuts."""
+    chip = chip_with_loader(images, key=False)
+    host = Host(chip)
+    kind, info = host.ask(1)
+    check(kind == 0x81 and info[21:25] == bytes(4) and chip.core_hz == 64e6, "an empty chip waits for an update; no key built in")
+    kind, code = host.upload(0, packed(images, "a", "2.0.0"))
+    check(kind == 0x85 and host.ask(5, b"\0")[0] == 0x83, f"without a key nothing can be activated ({kind:#x} {code.hex()})")
+
+    chip = chip_with_loader(images)
+    host = Host(chip)
+    kind, code = host.upload(0, packed(images, "a", "2.0.0"))
+    check(kind == 0x84, f"upload into slot A, with the real signature check ({kind:#x} {code.hex()})")
+    check(host.ask(5, b"\0")[0] == 0x82, "activate")
+    check(until_reset(lambda: chip.run(1_000_000), 400) == "reset", "the bootloader restarts the chip")
+    chip.reset()
+    firmware = firmware_runs(chip, "a")
+    check(chip.driven("BOARD_FLY_ENABLE_PIN") == 1 and chip.driven("BOARD_DRIVE_ENABLE_PIN") == 0, "the motors are off")
+    check(until_reset(lambda: beats(firmware, 40), 200) == "reset", "the trial firmware confirms itself by a reset (BL-4)")
+    check(chip.reg.get(0x40006C04) not in (None, 0), "a request word is left for the bootloader")
+    chip.reset()
+    firmware = firmware_runs(chip, "a")
+    check(until_reset(lambda: beats(firmware, 40), 100) == "no reset", "confirmed: it stays")
+    chip.power_on()
+    firmware = firmware_runs(chip, "a")
+    beats(firmware, 600)  # it must have been still for 2 s
+    confirmed = chip.read(SLOT["a"], 110 * 1024)
+
+    # command 50: back into the bootloader, and the other slot
+    chip.bluetooth(scenario.command(0x50, 0x5550))
+    check(until_reset(lambda: beats(firmware, 40), 20) == "reset", "command 50 leaves the firmware")
+    asked = chip.reg[0x40006C04]
+    chip.reset()
+    host = Host(chip)
+    kind, info = host.ask(1)
+    check(kind == 0x81 and info[9] & 3 == 3 and info[25 - 4:25] != bytes(4), "update mode; slot A valid and confirmed")
+    image = packed(images, "b", "2.0.1")
+    check(host.upload(0, packed(images, "a", "2.0.1"))[0] == 0x83, "the confirmed slot is refused (BL-6)")
+    broken = bytearray(image)
+    broken[5000] ^= 1
+    kind, code = host.upload(1, bytes(broken))
+    check(kind == 0x85 and code == b"\x06" and host.ask(5, b"\1")[0] == 0x83, "one wrong bit: hash refused, not activated")
+    kind, code = host.upload(1, image)
+    check(kind == 0x84 and host.ask(5, b"\1")[0] == 0x82, "upload into slot B and activate")
+    check(until_reset(lambda: chip.run(1_000_000), 400) == "reset", "restart")
+
+    # the trial never confirms itself (no app talks to it): after three starts the old one is back
+    chip.reset()
+    starts = []
+    for _ in range(4):
+        firmware = Firmware(chip)
+        firmware.sample(LYING)
+        firmware.start()
+        starts.append("b" if chip.reg[0xE000ED08] == SLOT["b"] + 512 else "a")
+        for _ in range(300):
+            firmware.tick()
+        chip.reset(1 << 26)  # the reset button
+    check(starts[0] == "b" and starts[-1] == "a" and starts.count("b") <= 3, f"a trial nobody confirms is given up: {starts}")
+
+    # power cuts, each during an upload from the confirmed state
+    state = chip.read(LOADER, 0x40000)
+    for cut in (1, 2, 30, 57, 58, 200, 9000):
+        chip.put(LOADER, state)
+        chip.power_on()
+        chip.reg[0x40006C04] = asked  # as command 50 left it
+        chip.reset()
+        chip.run(3_000_000)
+        chip.cut_after = cut
+        try:
+            Host(chip).upload(1, image)
+            check(False, f"the power fails at flash operation {cut}")
+        except Reset:
+            pass
+        chip.cut_after = None
+        chip.power_on()
+        firmware_runs(chip, "a")
+    check(chip.read(SLOT["a"], 110 * 1024) == confirmed, "the confirmed slot never changed")
+    touched = {("state" if a < SLOT["a"] else "a" if a < SLOT["b"] else "b") if a >= STATE else "loader" for _, a in chip.flash_changes}
+    check("loader" not in touched, "the bootloader never touches itself")
+    check(not chip.broken, f"rules of the chip: {chip.broken[:3]}")
+
+
+def ready(images: dict, slot: str = "a"):
+    """A chip with the firmware alone: its vectors stand in for the bootloader's."""
+    chip = new_chip()
+    chip.put(SLOT[slot] + 512, images[f"firmware_{slot}"])
+    chip.put(LOADER, images[f"firmware_{slot}"][:8])
+    chip.power_on()
+    return chip
+
+
+def wires(images: dict) -> None:
+    """The sensor's clock, the watchdog, a silent sensor, a broken crystal."""
+    chip = ready(images)
+    firmware = Firmware(chip)
+    firmware.start()
+    check(chip.core_hz == 72e6, "72 MHz from the crystal")
+    beats(firmware, 600)
+    low, high = min(chip.sensor.low), min(chip.sensor.high)
+    check(low >= 1.3e-6 and high >= 0.6e-6, f"I2C at 400 kHz: clock low at least 1.3 us and high 0.6 us ({low * 1e6:.2f}, {high * 1e6:.2f})")
+    line = STATUS.findall(bytes(chip.bt_out))
+    check(len(line) >= 10 and line[-1] == (b"3.0", b"1.0", b"23.99"), f"status lines with the angles of the sensor: {line[-1:]}")
+    check(chip.usb_out.count(b"\xaa\xaa\xf1") + chip.usb_out.count(b"\xaa\xaa\xf2") >= 500, "a USB frame in every tick")
+    for _ in range(20):
+        firmware.tick(data_ready=False)
+    check(chip.stopped != "watchdog" and firmware.took.count(0) <= 25, "without data-ready the millisecond timer takes over")
+    flash = chip.flash_changes[:]
+    check(not flash and not chip.broken, f"the firmware writes no flash and breaks no rule: {chip.broken[:3]}")
+    stuck = until_reset(lambda: chip.wait(0.01), 10)
+    if stuck == "no reset":
+        stuck = until_reset(lambda: chip.run(1000), 1)
+    check(stuck == "watchdog", "a program that stands still is ended by the watchdog within 0.1 s")
+
+    chip = ready(images, "b")
+    chip.crystal_hz = 12e6
+    firmware = Firmware(chip)
+    firmware.start()
+    beats(firmware, 600)
+    chip.bluetooth(scenario.key(1))
+    beats(firmware, 100)
+    check(chip.core_hz == 64e6 and not chip.motors()[0] and not chip.broken, "a 12 MHz crystal: 64 MHz, and no start")
+
+
+class SensorPlace(ctypes.Structure):
+    """attitude_config_t of core/modules.h"""
+    _fields_ = [("roll_axis", ctypes.c_uint8), ("pitch_axis", ctypes.c_uint8), ("roll_sign", ctypes.c_int8),
+                ("pitch_sign", ctypes.c_int8), ("metres_per_count", ctypes.c_float)]
+
+
+def balance(images: dict) -> dict:
+    """The binary itself balances the simulated robot: started in the hand, let go, pushed, turned.
+
+    The same core compiled for the PC gets the same inputs alongside: the motor commands must be the same, to the last digit."""
+    twin = fwcore.Firmware(fwcore.build())
+    f32 = numpy.float32
+    twin.lib.attitude_configure(ctypes.byref(SensorPlace(0, 1, 1, -1, float(f32(75) * f32(0.001) * f32(6.2831853) / f32(2356)))))
+    twin.power_on()
+    differ = []
+    world = worlds.World(worlds.parameters(0), roll=3.2, pitch=1.2, seed=3, lib=twin.lib)
+    world.set(held=True)
+    chip = ready(images)
+    firmware = Firmware(chip)
+    firmware.start()
+    robot = Robot(firmware, world)
+    roll, pitch, on_ticks = [], [], 0
+    stop = 6000
+    for k in range(stop + 100):
+        rx = b""
+        if k == 1000:
+            rx = scenario.key(1)
+        elif k == 3000:
+            rx = scenario.command(0x10, 900)
+        elif k == stop:
+            rx = scenario.key(2)
+        elif k % 40 == 0:
+            rx = scenario.joystick(None)
+        chip.bluetooth(rx)
+        if k == 1100:
+            world.set(held=False)
+        if k == 2600:
+            world.push(60.0, 30.0, 0.0, 0.1)
+        if k == stop - 1:
+            heading, idle = world.sensed["yaw"], firmware.took[200:1000]
+        if k == stop + 50:
+            world.set(held=True)
+        imu, encoders = world.sensors()
+        out, _ = twin.tick([*imu, *encoders, 23991, 1, 0, 0, 0], rx)
+        robot.step()
+        if (bool(out[3]), *out[:3]) != robot.motors:
+            differ.append((k, out[:4], robot.motors))
+        on_ticks += robot.motors[0]
+        if 2000 <= k < 2600:
+            roll.append(world.sensed["roll"])
+            pitch.append(world.sensed["pitch"])
+    check(abs(on_ticks - (stop - 1000)) <= 2, f"motors on from the start key to the stop key ({on_ticks} ticks)")
+    check(not differ, f"chip and PC give the same motor commands in {stop + 100} ticks; different in {len(differ)}, first {differ[:1]}")
+    sway = max(max(roll) - min(roll), max(pitch) - min(pitch))
+    check(sway < 3.0, f"it stands: sway {sway:.2f} deg peak to peak")
+    check(abs(abs(heading) - 90) < 6, f"a turn of 90 deg: {heading:.1f}")
+    check(not chip.broken, f"rules of the chip: {chip.broken[:3]}")
+    print(f"     the linked firmware balanced the simulated robot for {on_ticks * 0.005:.0f} s with a push and a turn of {heading:.0f} deg; "
+          f"sway {sway:.2f} deg ({(stop + 100) * 0.005:.0f} s simulated)")
+    return {"tick_idle": max(idle), "tick_running": max(firmware.took[1101:stop]),
+            "tick_running_median": sorted(firmware.took[1101:stop])[(stop - 1101) // 2], "longest_lock": chip.longest_lock}
+
+
+def main() -> int:
+    started = time.time()
+    images = {}
+    for name in build_target.PLACES:
+        elf = build_target.link(name)
+        images[name] = build_target.image(elf)
+        check(len(images[name]) <= build_target.PLACES[name][1], f"{name} fits")
+    wires(images)
+    update(images)
+    counts = balance(images)
+    (build_target.OUT / "counts.json").write_text(json.dumps(counts), encoding="utf-8")
+    print(f"{'FAIL' if failed else 'ok  '} target: {checks} checks on the linked programs, {failed} failed ({time.time() - started:.0f} s); {counts}")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
