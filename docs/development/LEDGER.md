@@ -1,7 +1,8 @@
 # Ledger
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-14, night: open firmware S3 done (every Sonnet task, the simulation harness, a status page); no robot. Branch `cleanroom/fw2-framework`, not merged.
+Last update: 2026-12-15: open firmware S4 done (attitude filter, control law, hardware layer, bootloader, tests on an emulated chip); no robot. Branch
+`cleanroom/fw2-framework`, not merged.
 
 ## 1. Current state
 
@@ -85,21 +86,20 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 
 ## 4b. Open firmware: where it stands (branch `cleanroom/fw2-framework`, not merged, never on a robot)
 
-**[Status page](../firmware/STATUS.md)**, [acceptance](../firmware/ACCEPTANCE-S3.md), [log of S3](../firmware/S3-LOG.md). It does not balance yet.
+**[Status page](../firmware/STATUS.md)** with an animation, [acceptance](../firmware/ACCEPTANCE-S4.md), [control law and margins](../firmware/CONTROL.md),
+[log of S4](../firmware/S4-LOG.md).
 
-- **Done and tested on the PC:** safety core (owner's decisions Q3, Q5, Q10, Q13 built in), parser, commands, status line and USB
-  telemetry, settings, storage, EEPROM and sensor drivers, bootloader decision, journal, image check and Ed25519 (Monocypher 4.0.2,
-  unchanged), image packing tool, the firmware's side of updates, time and size budget (partial).
-- **Simulation:** [tests/model](../../firmware/tests/model/README.md), the core against the data pack's plant, scenario files. Every
-  model test is written; M5, M7, M8 pass; the others report **pending** until there is a control law. R7 passes.
-- **Tests:** `python firmware/scripts/host_tests.py` (15 programs, replay R1, model tests 4 pass / 11 pending, R7); CI green on
-  gcc and clang with sanitizers. Needs `firmware/requirements-test.txt`.
-- **Missing:** attitude filter (T5), control law (T6a to T6d), hardware layer (T10), update protocol (T8), bootloader hardware (T12);
-  then finishing T14. 14 board values open: a robot build does not compile.
+- **Every task of the [work plan](../firmware/WORKPLAN.md) is done.** In simulation it balances, drives and turns (360° in about a minute).
+- **Robustness:** 1000 made-up robots the gains were not chosen with: 659 of 662 stood with up to 5 ms more sensor delay than identified,
+  294 of 338 with 10 ms more. Front to back is the weak axis; delay is the first thing to measure on the robot.
+- **The linked programs run on an emulated chip** (`firmware/tests/target/`): same motor commands as the PC build in 6,100 ticks, whole
+  updates with power cuts. Longest tick 1.64 ms of 2.0 (estimate); firmware 30 KB of 110, bootloader 20 KB of 32.
+- **Tests:** `host_tests.py` (19 programs, R1 to R7, 16 of 17 model tests), `test_target.py` (45 checks), `monte_carlo.py`. **M6 is not met** (Q22).
+- **14 board values are open**: a robot build does not compile. Tests use invented ones (`firmware/tests/board/`), never for the robot.
 - **Terminology:** *reaction-wheel unicycle robot*, **reaction wheel A / B** (`fly_a`, `fly_b` stay as data names).
-- **For the owner:** Q18 (zeros limited to ±2° so the 1.x app keeps reading page 4, though the command table allows ±3°). Q19 (a
-  trial firmware confirms itself even with a silent EEPROM). Later, before the bootloader is built: a signing key outside the
-  repository (`firmware/scripts/pack_image.py keygen`), its public half in `firmware/boot/bl_key.h` (all zeros now).
+- **For the owner:** Q22 (how to word "at rest" in CT-9 and M6; the proposal is in [QUESTIONS](../../firmware/QUESTIONS.md)); Q21 (HW-5 has the drive command's
+  sign the other way round than the recordings); burst speed 37.5, turn rate 45 °/s and drive ramp 10 instead of the starting values 35, 40 and 24.
+  Later: a signing key outside the repository (`pack_image.py keygen`), its public half in `firmware/boot/bl_key.h` (all zeros now).
 
 ## 5. Next, in this order
 
@@ -107,27 +107,24 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 
 | Session | Work | Robot |
 |---|---|---|
-| S1, S2 | review of 1.0.0, data pack, specification; framework and safety core | done |
-| S3 | the Sonnet tasks, simulation harness, status page | done, on its branch |
-| **S4a** | **Opus 5.5 High: the attitude filter (T5) and the control law (T6a to T6d)** against the model tests | none |
-| S4b | Opus: hardware layer (T10), update protocol (T8), bootloader hardware (T12), finish T14 | none |
-| S5 | every H, R and M test; independent review against the specification; clean-room and privacy scan | none |
-| S6 | open points measured, bench tests B1 to B12, upright tests U1 to U9, one approval at a time. **Needs a new flash approval**: "never flash" holds until the owner says otherwise | yes |
+| S1 to S4 | specification and data pack; safety core; the rest of the firmware, bootloader, simulation | done, on its branch |
+| **S5** | **independent review** of control law, bootloader and hardware layer against the specification; clean-room and privacy scan; the owner's answers built in; merge | none |
+| S6 | open points and sensor delay measured, bench tests B1 to B12, upright tests U1 to U9, one approval at a time. **Needs a new flash approval**: "never flash" holds until the owner says otherwise | yes |
+
+Before S6, in the ordinary working copy: [what the app needs](../firmware/APP-CHANGES.md) (at least its points 1 and 2).
 
 Besides: **app 0.6.2**, the automatic calibration (owner's decision first: take a calm result within 1° of the factory zero, ask only after the
 flywheels stopped drifting); **bike**: battery and charger check, then 0.6.1 on the bike.
 
 The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadmap.md). Background: [development log](development-log.md).
 
-## 6. Start prompt for the next session (Opus 5.5 High: the control law)
+## 6. Start prompt for the next session (S5: independent review)
 
-> Work only in the clean-room clone, on `cleanroom/fw2-framework`; merge `origin/main` into it first. Read
-> docs/firmware-spec/CLEANROOM.md and follow it strictly (never `.local/`, vendor material or the private firmware; no forks,
-> subagents or parallel workers; no robot: never connect, send or flash). Then read docs/development/LEDGER.md,
-> docs/firmware/STATUS.md, docs/firmware/ARCHITECTURE.md, docs/firmware/S3-LOG.md, docs/firmware-spec/03-control.md and
-> firmware/tests/model/README.md. Do WORKPLAN T5 (attitude filter, `firmware/core/attitude.c`) and then T6a to T6d (control law,
-> `firmware/core/control*.c`, design and margins in docs/firmware/CONTROL.md) behind the interfaces in core/modules.h: the
-> simulation links them by itself, and the model tests M1 to M4, M6, M9 to M12, R5 and R6 turn from pending into pass or fail.
-> M12 first: the stand-in is 2.2° off while the drive wheel accelerates, the limit is 0.3°. Never loosen a pass criterion or a
-> safety rule to get a pass; where the plant model cannot judge something (its MODEL.md), say so. Commit after every task, push,
-> log in docs/firmware/S4-LOG.md, and end with all tests passing and CI green.
+> Work only in the clean-room clone, on `cleanroom/fw2-framework`. Read docs/firmware-spec/CLEANROOM.md and follow it strictly (never `.local/`, vendor
+> material or the private firmware; no forks, subagents or parallel workers; no robot: never connect, send or flash; create no signing key). Then read
+> docs/development/LEDGER.md, docs/firmware/STATUS.md, ARCHITECTURE.md, CONTROL.md, S4-LOG.md, ACCEPTANCE-S4.md and firmware/QUESTIONS.md. You did not write this code:
+> review it against docs/firmware-spec/, requirement by requirement, in the order of "What Fable should check" in WORKPLAN.md. Look hardest at: the safe
+> state and the first instructions after reset (hal/stm32f1/chip.c, startup.c) against RM0008; the flash driver's address guard; that nothing starts an image
+> that was never verified; the register model of tests/host/sim_chip.h and tests/target/chip.py, which was written by the same hand as the code it checks;
+> Monte Carlo robot 1862 (rocks, then runs away while driving); the time budget's assumption of 2 cycles an instruction. Fix what is clear, with a test first;
+> write down the rest in docs/firmware/REVIEW-S5.md. Never loosen a criterion or a safety rule. Commit after every step, push, end with CI green.
