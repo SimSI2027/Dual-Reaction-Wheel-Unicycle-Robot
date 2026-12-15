@@ -2,7 +2,9 @@
 
 Sources: the project's [unicycle hardware notes](../devices/unicycle/hardware.md) and [protocol notes](../devices/unicycle/protocol.md),
 the recordings in the [data pack](../research/data-pack/README.md), and the datasheets listed at the end. Peripheral channels are
-derived here from the datasheet's pin tables. Every pin is checked by a bench test before it drives anything (`B1` to `B6` in
+derived here from the datasheet's pin tables. Items marked *(schematic)* were read from the board's schematic with the owner's approval
+(2026-12-14): pin and peripheral numbers and levels only; the schematic itself is not part of this repository and the implementing
+session does not read it. Every pin is checked by a bench test before it drives anything (`B1` to `B6` in
 [08-acceptance.md](08-acceptance.md)); items still unknown are in [09-open-points.md](09-open-points.md).
 
 ## The robot
@@ -16,7 +18,7 @@ series (22.2 V nominal, 25.2 V full). A power switch for the battery; USB powers
 | Item | Value |
 |---|---|
 | Part | STM32F103RCT6: Cortex-M3, 256 KB flash in 2 KB pages, 48 KB SRAM, LQFP64, no floating-point unit |
-| Clock | 72 MHz from the external crystal through the PLL; APB2 72 MHz, APB1 36 MHz (its timers at 72 MHz); flash 2 wait states. Crystal frequency: open point O1 |
+| Clock | 72 MHz from the external crystal through the PLL; APB2 72 MHz, APB1 36 MHz (its timers at 72 MHz); flash 2 wait states. Crystal: 8 MHz *(schematic)*, still checked at every boot (HW-1) |
 | Debug | serial-wire debug kept, JTAG switched off (frees PA15, PB3 and PB4) |
 
 - **HW-1** The firmware must start on the internal oscillator, then try the crystal and PLL: both must lock within 10 ms and the crystal
@@ -31,18 +33,18 @@ series (22.2 V nominal, 25.2 V full). A power switch for the battery; USB powers
 | Flywheel A PWM | PA8 | TIM1 channel 1 | 20 kHz, period 3600 counts (0 to 3599) |
 | Flywheel B PWM | PA11 | TIM1 channel 4 | same timer and period |
 | Flywheel A, B direction | PC1, PC2 | GPIO out | which level is which direction: open point O3 |
-| Flywheel enable (shared) | PB14 | GPIO out | active level: open point O3 |
+| Flywheel enable (shared) | PB14 | GPIO out | active level: open point O3 (the flywheel drivers are outside the schematic) |
 | Drive PWM, two inputs of the H-bridge | PC6, PC7 | TIM8 channels 1 and 2 | 10 kHz, period 7200 counts; one input carries the duty, the other stays at 0 |
-| Drive enable | PB15 | GPIO out | active level: open point O3 |
-| Flywheel encoders | PB6/PB7, PA0/PA1 | TIM4 and TIM5 in encoder mode | which flywheel is on which timer: open point O4 |
+| Drive enable | PB15 | GPIO out | **high = enabled** *(schematic, BTS7960 datasheet)*; the board pulls the line low, so the drive is off while the pin is an input |
+| Flywheel encoders | A: PB6/PB7, B: PA0/PA1 | A: TIM4, B: TIM5, in encoder mode | flywheel A is the motor on PA8 and PC1, B the one on PA11 and PC2 *(schematic)*; the signs: open point O4 |
 | Drive encoder | PA15/PB3 | TIM2 in encoder mode, partial remap 1 | needs JTAG off. Remap 1 also moves TIM2 channels 3 and 4 to PA2/PA3: leave them unused |
 | IMU data ready | PB12 | EXTI line 12 | rising edge, one per IMU sample |
-| IMU bus (I2C) | open point O2 | hardware I2C if the pins allow it, else bit-banged | MPU6050, address 0x68 or 0x69 (AD0): open point O2 |
-| EEPROM bus (I2C) | open point O2 | as above | 24-series EEPROM at device address 0xA0; size and addressing: open point O7 |
+| IMU bus (I2C) | PB10 (SCL), PB11 (SDA) | I2C2 (hardware) | MPU6050 at address **0x68**, AD0 tied low *(schematic)* |
+| EEPROM bus (I2C) | open point O2 (the schematic shows no EEPROM) | hardware I2C if the pins allow it, else bit-banged | 24-series EEPROM at device address 0xA0; size and addressing: open point O7 |
 | Bluetooth module | PA2 (TX), PA3 (RX) | USART2 | 9600 baud, 8N1 |
 | USB serial (CH340) | PA9 (TX), PA10 (RX) | USART1 | 115200 baud, 8N1; DTR and RTS of the CH340 drive BOOT0 and NRST |
 | Battery voltage | PC0 | ADC channel 10 | 11:1 divider |
-| User button | PA12 | GPIO in | pressed level: open point O3 |
+| User button | PA12 | GPIO in | **pressed = low**; the board pulls the line high *(schematic)* |
 | LED | PB13 | GPIO out | |
 | OLED display | PC12, PC13, PC14, PC15 | GPIO, bit-banged | optional; PC13 to PC15 are weak (3 mA, 2 MHz) |
 | CAN transceiver | not used | | its pins stay inputs |

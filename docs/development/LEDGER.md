@@ -1,7 +1,7 @@
 # Ledger
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-14, night, after S1 of the open-firmware series (no robot).
+Last update: 2026-12-14, late night, after S2 (on its branch) and the schematic pin facts in the specification (no robot).
 
 ## 1. Current state
 
@@ -81,8 +81,20 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
   figure. Sanitised: no addresses, ports, names, paths or clock times.
 - **[Clean-room specification](../firmware-spec/README.md)**: hardware map, protocol (version 2.0.0, compatible with 1.x), control (turns as bursts,
   360°, soft start, balance-point estimate, C1 that waits for calm, zeros by value), 20 safety rules with acceptance tests (host, replay, model, bench,
-  upright), timing, its own EEPROM layout, a Bluetooth update bootloader with rollback. Twelve open points need measurements before S4
-  ([09-open-points.md](../firmware-spec/09-open-points.md)).
+  upright), timing, its own EEPROM layout, a Bluetooth update bootloader with rollback.
+
+## 4b. Open firmware: S2 done on branch `cleanroom/fw2-framework` (not merged; no robot)
+
+- On that branch: a review of the specification (three errors fixed there), 17 questions in `firmware/QUESTIONS.md` built to the
+  conservative reading (the owner decides Q3, Q5, Q10, Q13, Q14), the architecture, the safety core with host tests (replay R1 passes
+  on all 30 runs) and a work plan of 18 tasks. Its own ledger has the details.
+- **Terminology** (review): a *reaction-wheel unicycle robot*; the two wheels are **reaction wheels**, not flywheels.
+- **Schematic pin facts, approved by the owner (2026-12-14), on `main`:** of the 24 open board values, 6 are answered (sensor SCL PB10,
+  SDA PB11, address 0x68; button pressed = low; drive enable high = on; flywheel A's encoder on TIM4). The 18 others are listed for the
+  hands-on session in [09-open-points.md](../firmware-spec/09-open-points.md); the EEPROM's pins are among them (the schematic shows no
+  EEPROM).
+- The branch does **not** have these spec changes yet, and its `firmware/board/board_config.h` still has all 24 open: bring `main`
+  into the branch (owner's go) before the hardware-layer tasks.
 
 ## 5. Next, in this order
 
@@ -91,7 +103,8 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 | Session | Work | Robot |
 |---|---|---|
 | S1 | review of 1.0.0, data pack, specification | done |
-| **S2** | **in a fresh clone, under [CLEANROOM.md](../firmware-spec/CLEANROOM.md):** the firmware and its bootloader in `firmware/`, tests first (host, replay, model: H, R, M of [08-acceptance.md](../firmware-spec/08-acceptance.md)), `firmware/PROVENANCE.md`, `firmware/QUESTIONS.md` | none |
+| S2 | framework, safety core, review, work plan (section 4b) | done, on its branch |
+| **S2b** | **the tasks of the work plan (`docs/firmware/WORKPLAN.md` on the branch), in its order, in a fresh clone under [CLEANROOM.md](../firmware-spec/CLEANROOM.md)** | none |
 | S3 | verification: every H, R and M test; an independent review of the code against the specification; clean-room and privacy scan; answer the questions by reviewed changes to the specification | none |
 | S4 | the open points (the owner measures some), then bench tests B1 to B12 and upright tests U1 to U9, one approval at a time. **Needs a new flash approval**: the write tool is locked and "never flash" holds until the owner says otherwise | yes |
 
@@ -100,11 +113,11 @@ flywheels stopped drifting); **bike**: battery and charger check, then 0.6.1 on 
 
 The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadmap.md). Background: [development log](development-log.md).
 
-## 6. Start prompt for the next session (S2)
+## 6. Start prompt for the next session (S2b, one task of the work plan)
 
-> In a new, empty folder, clone the public repository (`git clone https://github.com/SimSI2027/STM32-Balance-Control.git`) and work only there,
-> never in the usual working copy. Read .claude/CLAUDE.md, docs/development/LEDGER.md and docs/firmware-spec/CLEANROOM.md, and follow CLEANROOM.md
-> throughout: never read `.local/` or any vendor material or the private firmware, no forks, subagents or parallel workers, no robot (never connect,
-> send or flash). S2: implement the open firmware and its bootloader in `firmware/` from docs/firmware-spec/ and docs/research/data-pack/, tests
-> first (H, R and M of 08-acceptance.md), keep firmware/PROVENANCE.md and firmware/QUESTIONS.md, and update the ledger after each part. Git as ED,
-> no co-author line; push only when I ask.
+> In a new, empty folder, clone the public repository and check out `cleanroom/fw2-framework`. Work only there. Read
+> .claude/CLAUDE.md, docs/development/LEDGER.md, docs/firmware-spec/CLEANROOM.md, docs/firmware/ARCHITECTURE.md (section 12) and
+> docs/firmware/WORKPLAN.md, and follow CLEANROOM.md throughout: never read `.local/`, vendor material or the private firmware, no
+> forks, subagents or parallel workers, no robot (never connect, send or flash). Do task T<n> of the work plan and nothing else: tests
+> first, `python firmware/scripts/host_tests.py` must end with ALL PASSED, `python firmware/scripts/privacy_scan.py` must find
+> nothing. Do not edit the safety core. Git as ED, no co-author line; push only when I ask.
