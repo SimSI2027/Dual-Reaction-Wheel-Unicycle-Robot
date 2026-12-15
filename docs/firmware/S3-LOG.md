@@ -115,3 +115,19 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing.
   bootloader 16 KB of 32 KB.
 - **Partial** because the attitude filter (T5), the control law (T6), the hardware layer (T10) and the update protocol (T8) are
   not written. Run the script again when they are.
+
+## Step 3: simulation harness (T4, done; the control law not written)
+
+- `tests/model/`: the core as a shared library against the data pack's plant at 200 Hz, raw sensor synthesised with offset,
+  noise and optional extra delay; JSON scenarios (start, hold, push, drive, turn, link loss, stop key, faults); the model
+  tests M1 to M12 and the replay tests R5 and R6 with their pass criteria written.
+- The stub behind the final interface is `tests/stub/stub_control.c`. The loop runs end to end: a start, the robot falls,
+  the tilt rule stops it.
+- Today: M5, M7, M8 and a smoke test pass; M1 to M4, M6, M9 to M11, R5, R6 are **pending the control law**, M12 pending the
+  attitude filter (the stand-in is 2.2° off while the wheel changes speed; the limit is 0.3°, so T5 must correct for the
+  drive's acceleration).
+- R7: `tests/replay/r7.py` makes new recordings in the simulation and runs the data pack's `tables.py` unchanged on them.
+- `host_tests.py` now runs all of this; CI installs numpy.
+- **Decisions**: T4 done here although the plan gave it to Opus (step 3 asks for exactly it), and before T15, whose report
+  needs it. M7 and M5 use an "ideal" plant (no jolts) so that they can stand or wait without a control law. For M8's jump the
+  test build renames the attitude filter and wraps it; the firmware's files are unchanged.

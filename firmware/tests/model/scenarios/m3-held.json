@@ -1,0 +1,9 @@
+{
+  "title": "Held at the start, then let go",
+  "duration_s": 16,
+  "robot": {"variant": 0},
+  "actions": [
+    {"at": 6.0, "do": "start"},
+    {"at": 6.0, "do": "hold", "value": false}
+  ]
+}

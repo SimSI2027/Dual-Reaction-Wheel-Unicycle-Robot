@@ -1,0 +1,10 @@
+{
+  "title": "Calibration by C1",
+  "duration_s": 30,
+  "robot": {"variant": 0},
+  "actions": [
+    {"at": 6.0, "do": "start"},
+    {"at": 6.0, "do": "hold", "value": false},
+    {"at": 8.0, "do": "calibrate"}
+  ]
+}

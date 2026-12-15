@@ -1,0 +1,15 @@
+{
+  "title": "Start, drive, turn, push, lose the link, stop key",
+  "duration_s": 30,
+  "robot": {"variant": 0},
+  "actions": [
+    {"at": 6.0, "do": "start"},
+    {"at": 6.0, "do": "hold", "value": false},
+    {"at": 9.0, "do": "drive", "angle": 270, "for": 2.0},
+    {"at": 13.0, "do": "turn", "deg": 45},
+    {"at": 18.0, "do": "push", "pitch": 20, "seconds": 0.1},
+    {"at": 20.0, "do": "link", "value": false},
+    {"at": 21.0, "do": "link", "value": true},
+    {"at": 24.0, "do": "stop"}
+  ]
+}

@@ -241,10 +241,26 @@ def replay(exe: Path) -> int:
     return failures
 
 
+def model_tests() -> int:
+    """The tests in closed loop with the data pack's plant (tests/model/) and R7, in processes of their own."""
+    if importlib.util.find_spec("numpy") is None:
+        print("SKIP model tests and R7: need numpy (requirements-test.txt)")
+        return 0
+    failures = 0
+    for script in ("tests/model/acceptance.py", "tests/replay/r7.py"):
+        result = subprocess.run([sys.executable, script], cwd=FW, capture_output=True, text=True, encoding="utf-8")
+        print(result.stdout.rstrip())
+        if result.returncode != 0:
+            print(result.stderr.rstrip())
+            print(f"FAIL {script} (exit {result.returncode})")
+            failures += 1
+    return failures
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--sanitize", action="store_true")
-    ap.add_argument("--only", help="one test name, or 'replay'")
+    ap.add_argument("--only", help="one test name, 'replay' or 'model'")
     args = ap.parse_args()
     cc = find_compiler()
     print("compiler:", " ".join(Path(c).name if os.sep in c else c for c in cc), "(sanitizers on)" if args.sanitize else "")
@@ -272,6 +288,8 @@ def main() -> int:
             print(f"FAIL test_{name} (exit {result.returncode})")
     if not args.only or args.only == "replay":
         failures += replay(build(cc, "replay_cli", REPLAY, args.sanitize))
+    if not args.only or args.only == "model":
+        failures += model_tests()
     print("ALL PASSED" if failures == 0 else f"{failures} FAILED")
     return 1 if failures else 0
 

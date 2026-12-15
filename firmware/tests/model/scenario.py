@@ -1,0 +1,194 @@
+# Copyright (c) 2026 ED. MIT licence, see LICENSE.
+# SPDX-License-Identifier: MIT
+"""Scenario files and the loop that plays them: 200 ticks a second, the firmware's outputs driving the plant.
+
+A scenario (JSON, scenarios/*.json):
+    title      text
+    duration_s the longest it runs
+    robot      variant (0 to 14), ideal (bool), roll, pitch (where it is held at power-on), roll_balance, pitch_balance,
+               floor, delay_ticks (extra sensor delay), seed
+    actions    [{"at": seconds, "do": ..., ...}], times from power-on:
+        hold  value: true | false | "air"          hands hold it (power-on: true)
+        link  value: true | false                  the app's frames every 0.2 s (power-on: true)
+        start / stop / button                      key 1, key 2, a click of the robot's button
+        drive angle, for                           the joystick held at angle for seconds, then released
+        turn  deg                                  command 10
+        command code, arg                          any 79 78 command
+        calibrate                                  79 76 C1
+        push  roll, pitch, yaw, seconds            an outside push, deg/s2
+        block wheel: "a"|"b"|"c", value
+        sensor fault: "freeze"|"missing"|"jump"|"none", deg
+        floor value
+        battery mv
+        stub  fly_a, fly_b, drive                   what the control stand-in asks for (ignored once there is a control law)
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import fwcore
+import world as worlds
+
+SCENARIOS = Path(__file__).resolve().parent / "scenarios"
+DT = worlds.DT
+HEARTBEAT_TICKS = 40
+RX_PER_TICK = 32
+STEP_US = 400          # what the firmware is told its last step took (BUDGET.md)
+
+
+def crc8(data: bytes) -> int:
+    crc = 0
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x07) & 0xFF if crc & 0x80 else (crc << 1) & 0xFF
+    return crc
+
+
+def key(k: int) -> bytes:
+    return bytes([0x79, 0x62, k, 0x0A, 0x0D])
+
+
+def joystick(angle: int | None) -> bytes:
+    a, b = (0xFF, 0xFF) if angle is None else (min(angle, 255), angle - min(angle, 255))
+    return bytes([0x79, 0x64, a, b, 0x0A, 0x0D])
+
+
+def command(code: int, arg: int) -> bytes:
+    body = bytes([code, (arg >> 8) & 0xFF, arg & 0xFF])
+    return bytes([0x79, 0x78]) + body + bytes([crc8(body), 0x0A, 0x0D])
+
+
+@dataclass
+class Record:
+    """What happened, one entry per tick in each list."""
+    t: list[float] = field(default_factory=list)
+    enable: list[int] = field(default_factory=list)
+    reason: list[int] = field(default_factory=list)
+    flags: list[int] = field(default_factory=list)
+    cmd: list[tuple[int, int, int]] = field(default_factory=list)
+    wheels: list[tuple[int, int, int]] = field(default_factory=list)       # units: A, B, drive
+    truth: list[tuple[float, float, float]] = field(default_factory=list)  # roll, pitch, yaw
+    estimate: list[tuple[float, float]] = field(default_factory=list)       # the firmware's roll, pitch
+    zeros: list[tuple[float, float]] = field(default_factory=list)
+    balance_roll: list[tuple[float, float]] = field(default_factory=list)   # (t, F2's balance point)
+    usb: bytearray = field(default_factory=bytearray)
+    frames: list[bytes] = field(default_factory=list)                        # the USB frame of each tick
+    notes: dict = field(default_factory=dict)                               # action name -> time it was first done
+
+    def runs(self) -> list[tuple[float, float | None, int]]:
+        """Every stretch with the motors on: (start, end or None, reason at the end)."""
+        out, on = [], None
+        for t, enable, reason in zip(self.t, self.enable, self.reason):
+            if enable and on is None:
+                on = t
+            elif not enable and on is not None:
+                out.append((on, t, reason))
+                on = None
+        if on is not None:
+            out.append((on, None, 0))
+        return out
+
+    def window(self, t0: float, t1: float) -> range:
+        return range(max(0, round(t0 / DT)), min(len(self.t), round(t1 / DT)))
+
+
+def load(name: str) -> dict:
+    return json.loads((SCENARIOS / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.5, **robot_changes) -> Record:
+    """Plays a scenario. stop_after_run: end that long after the first run ended (None: play it all)."""
+    robot = {**scn["robot"], **robot_changes}
+    params = worlds.parameters(robot.get("variant", 0), robot.get("ideal", False), robot.get("roll_balance"),
+                               robot.get("pitch_balance"), robot.get("floor", 1.0))
+    roll = robot.get("roll", params["place"]["roll_balance"])
+    pitch = robot.get("pitch", params["place"]["pitch_balance"])
+    w = worlds.World(params, roll, pitch, robot.get("delay_ticks", 0), robot.get("seed", 0))
+    w.plant.held = True
+
+    firmware.power_on()
+    rec = Record()
+    actions = sorted(scn["actions"], key=lambda a: a["at"])
+    pending, link, angle, angle_until, fault, frozen, battery = bytearray(), True, None, 0.0, "none", None, 24000
+    ended_at = None
+    for k in range(round(scn["duration_s"] / DT)):
+        t = k * DT
+        button = 0
+        while actions and actions[0]["at"] <= t + DT / 2:
+            a = actions.pop(0)
+            do = a["do"]
+            rec.notes.setdefault(do, t)
+            if do == "hold":
+                w.plant.held = a["value"]
+            elif do == "link":
+                link = a["value"]
+            elif do == "start":
+                pending += key(1)
+            elif do == "stop":
+                pending += key(2)
+            elif do == "button":
+                button = 1
+            elif do == "drive":
+                angle, angle_until = a["angle"], t + a["for"]
+                pending += joystick(angle)
+            elif do == "turn":
+                pending += command(0x10, round(a["deg"] * 10))
+            elif do == "command":
+                pending += command(a["code"], a["arg"])
+            elif do == "calibrate":
+                pending += bytes([0x79, 0x76, 0xC1, 0x0A, 0x0D])
+            elif do == "push":
+                w.plant.push(a.get("roll", 0.0), a.get("pitch", 0.0), a.get("yaw", 0.0), a.get("seconds", 0.1))
+            elif do == "block":
+                setattr(w.plant, f"block_{a['wheel']}", a["value"])
+            elif do == "sensor":
+                fault, frozen = a["fault"], None
+                firmware.jump(a.get("deg", 12.0) if fault == "jump" else 0.0)
+            elif do == "floor":
+                w.plant.floor = a["value"]
+            elif do == "battery":
+                battery = a["mv"]
+            elif do == "stub":
+                firmware.stub(a.get("fly_a", 0), a.get("fly_b", 0), a.get("drive", 0))
+            else:
+                raise ValueError(f"unknown action {do!r}")
+        if angle is not None and t >= angle_until:
+            angle = None
+            if link:
+                pending += joystick(None)
+        if link and k % HEARTBEAT_TICKS == 0 and not pending:
+            pending += joystick(angle)
+
+        imu, encoders = w.sensors()
+        if fault == "freeze":
+            frozen = frozen or imu
+            imu = frozen
+        rx, pending = bytes(pending[:RX_PER_TICK]), pending[RX_PER_TICK:]
+        out, usb = firmware.tick([*imu, *encoders, battery, 0 if fault == "missing" else 1, STEP_US, 0, button], rx)
+
+        rec.t.append(t)
+        rec.enable.append(out[3])
+        rec.reason.append(out[5])
+        rec.flags.append(out[6])
+        rec.cmd.append((out[0], out[1], out[2]))
+        rec.wheels.append((int(encoders[0] / 20), int(encoders[1] / 20), encoders[2]))
+        s = w.sensed
+        rec.truth.append((s["roll"], s["pitch"], s["yaw"]))
+        rec.estimate.append((out[9] / 100, out[10] / 100))
+        rec.zeros.append((out[7] / 100, out[8] / 100))
+        rec.usb += usb
+        rec.frames.append(usb)
+        if len(usb) == 39 and usb[2] == 0xF2:
+            rec.balance_roll.append((t, int.from_bytes(usb[14:16], "big", signed=True) / 100))
+
+        w.step(out[0], out[1], out[2], bool(out[3]))
+        if stop_after_run is not None:
+            if ended_at is None and k > 0 and rec.enable[-2] and not rec.enable[-1]:
+                ended_at = t
+            if ended_at is not None and t - ended_at >= stop_after_run:
+                break
+    return rec

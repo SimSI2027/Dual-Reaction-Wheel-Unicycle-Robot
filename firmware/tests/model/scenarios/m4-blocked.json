@@ -1,0 +1,10 @@
+{
+  "title": "Flywheel A blocked while standing",
+  "duration_s": 16,
+  "robot": {"variant": 0},
+  "actions": [
+    {"at": 6.0, "do": "start"},
+    {"at": 6.0, "do": "hold", "value": false},
+    {"at": 11.0, "do": "block", "wheel": "a", "value": true}
+  ]
+}

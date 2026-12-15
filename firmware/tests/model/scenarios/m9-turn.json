@@ -1,0 +1,10 @@
+{
+  "title": "Turn by angle",
+  "duration_s": 60,
+  "robot": {"variant": 0},
+  "actions": [
+    {"at": 6.0, "do": "start"},
+    {"at": 6.0, "do": "hold", "value": false},
+    {"at": 12.0, "do": "turn", "deg": 90}
+  ]
+}
