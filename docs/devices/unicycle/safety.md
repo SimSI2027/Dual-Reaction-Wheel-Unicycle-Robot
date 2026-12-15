@@ -1,7 +1,7 @@
 # Unicycle safety
 
 Status: **experimental**. Stop, the released joystick and the page key may be sent; start and the joystick
-directions only in **supervised verification**, along [first-start-plan.md](first-start-plan.md).
+directions only in **supervised verification**, through the app's arming flow ([first-start-plan.md](first-start-plan.md)).
 These rules add to [the safety rules](../../guides/safety.md).
 
 ## Rules
@@ -19,15 +19,17 @@ These rules add to [the safety rules](../../guides/safety.md).
    refuses any other port. Send nothing over USB, except the read-only program copy:
    `stm32bc dump <port> --sequence auto` with the power switch **off** (owner approval 2026-12-12). In
    the bootloader the chip lets go of the motor pins, so never do it on battery power.
-3. "Start balancing" (key 1 or the user button) only along the plan, with the owner at the power switch.
+3. "Start balancing" (key 1 or the user button) only through the app's arming flow or `uni drive --supervised`, with the owner at the power switch.
 4. The flywheels are bare and fast on 22 V. If anything moves unexpectedly: **let it fall and
    switch off**. Never catch or hold it.
 5. Default: lying on its side, switched off. Ask before each power step; switch off afterwards.
 6. Open the USB port only through `ListenOnlyPort` (DTR/RTS off before open).
 7. Over BLE, apart from rule 2: connect, read and subscribe only. Never write `FFE2`.
-8. Since 2026-12-14 the robot runs a private reworked firmware, checked **lying down only**. Balancing, its stop 3 s after a lost link and its
-   stop on a frozen sensor are untested on the robot, so every rule here still assumes that they do not exist. Its stock program differs
-   from the vendor source, but (read 2026-12-12) has the same parser, no command timeout, a start without checks, the rewritten zero and the 15° cut-off.
+8. Since 2026-12-14 the robot runs a private reworked firmware 1.0.0. **It passed stage 4 on the real robot and stays** (owner,
+   2026-12-14): it balanced 30 s, and its stop key, its stop 3 s after a lost link and its flywheel-speed stop worked on the robot. Its
+   stop on a frozen sensor is untested, and its link-loss stop is a backup that no rule here relies on. Starts follow the normal arming
+   flow below, no longer the stage-4 plan. Its stock program differs from the vendor source, but (read 2026-12-12) has the same parser,
+   no command timeout, a start without checks, the rewritten zero and the 15° cut-off.
 9. Tuning (owner's standing approval 2026-12-13): `stm32bc uni tune <COM port or address> <gain> <value>` changes one
    balance gain in RAM, along [tuning-plan.md](tuning-plan.md). At most 20 % per step and within half to 1.5 times the
    factory value, both fixed in the code; outgoing COM port, or BLE if the frame fits in one packet; robot lying down,
@@ -35,6 +37,9 @@ These rules add to [the safety rules](../../guides/safety.md).
    still wait for the end of the frame, so **switch off and unplug USB**. The app sends only
    its three fixed pages of calm settings, by itself after each switch-on: lying down, wheels still for 2 s, only over
    exact factory values, read back (owner's approval 2026-12-13). Not taken: nothing more is sent and arming is blocked.
+10. **Arming by script** (owner, 2026-12-14): for each run the checklist is read to the owner item by item; the owner, at the robot,
+   confirms every item (spoken or typed), and only then may a script tick it, arm and start. Never a blanket yes, never when the owner
+   is not at the robot. Each confirmation is logged with the run.
 
 ## Supervised verification (app and `uni drive`)
 
@@ -67,12 +72,14 @@ own button. Space and Esc always send.
 above holds unchanged, and the app adds only this, after it read a version on the fourth settings page in the same connection:
 
 - its own zeros from that page are used for every angle in the table;
-- a start the firmware refuses (no flywheel moves for 1.2 s) ends the run with the normal stop;
+- a start the firmware refuses (both flywheels and the drive wheel read exactly 0 for 2 s) ends the run with the normal stop;
 - after each run, once the robot lies still, the app turns the four pages again and shows why the run ended;
 - the link-lost message adds that the firmware stops by itself after 3 s. **The power switch stays the only dependable stop**,
   and the app still owes and sends every stop;
 - two more frames, RAM only: "calibrate the balance zero" (once per click, in a supervised run, stick released, flywheels calm,
-  6 s of run time left) and "factory zeros" (disarmed, lying still). They are never sent to the stock program: the encoder
+  6 s of run time left) and "factory zeros" (disarmed, lying still). Since 2026-12-14 (owner) the app also sends "calibrate" by itself,
+  once per switch-on, in the first supervised run after it has balanced calmly for 1.5 s with the stick released, behind the same gates;
+  a result more than 0.3° from the owner's measured roll zero (3.5) is undone with "factory zeros" once it lies still. They are never sent to the stock program: the encoder
   refuses them unless a version was seen, and tests prove it. Key 9 stays impossible.
 
 **`uni drive`** has the same frames and limits, and refuses to start until it has seen the angles stand still while lying and

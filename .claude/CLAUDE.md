@@ -94,7 +94,12 @@ are about the bike; for the unicycle:
   **Reworked firmware** (owner's work order 2026-12-13; private; **on the robot since 2026-12-14**): once the app has read a version on the fourth
   settings page in the same connection, it may also send `79 76 C1 0A 0D` (calibrate the zero: once per click, supervised run,
   stick released) and `79 76 C2 0A 0D` (factory zeros: disarmed, lying still), both RAM only, and turn the four pages again after
-  each run. Never to the stock program; key 9 and `79 76 C3` stay forbidden.
+  each run. **Automatic C1** (owner, 2026-12-14): once per switch-on the app may send C1 by itself in the first supervised run, after
+  it has balanced calmly for 1.5 s with the stick released, the same gates as the click; a result more than 0.3° from the owner's
+  measured roll zero (3.5) is undone with C2 once it lies still. Never to the stock program; key 9 and `79 76 C3` stay forbidden.
+- **Arming by script** (owner, 2026-12-14): for each run, read the arm checklist to the owner item by item; the owner, at the
+  robot, confirms every item (spoken or typed); only then may a script tick it, arm and start. Never a blanket yes, never when the
+  owner is not at the robot. Log each confirmation with the run (time, item, the owner's words).
   Never run either against the real robot without the owner there, and only along
   `docs/devices/unicycle/first-start-plan.md`.
 - **Never flash** (the one exception, the session of 2026-12-14, is over; the private write tool is locked). Apart from that, transmit only with `stm32bc uni send <COM port or address> stop|neutral|page`
@@ -126,14 +131,15 @@ are about the bike; for the unicycle:
   an outgoing Bluetooth port.
 - Listen with `stm32bc uni monitor <COM port or address>` (never writes), or
   `stm32bc uni-listen <port> --link usb|bt`.
-- **The robot runs the private reworked firmware 1.0.0 since 2026-12-14**, checked lying down only. Balancing, its 3 s link-loss stop and
-  its frozen-sensor rule are untested on the real robot: treat it as if it had no time-out. First start only along stage 4 of the private
-  flash plan. Its stock program is in `.local/Vendor/firmware/` (chip 0x414, 256 KB, never publish; differs from the vendor source), and
+- **The robot runs the private reworked firmware 1.0.0 since 2026-12-14; it passed stage 4 on the real robot and stays** (owner,
+  2026-12-14): it balanced 30 s, and its stop key, its link-loss stop (3.0 s) and its flywheel-speed stop worked on the robot. Its
+  frozen-sensor stop is untested; its link-loss stop is a backup, never relied on. Starts follow the normal arming flow (supervised
+  verification, checklist), no longer the stage-4 plan. Its stock program is in `.local/Vendor/firmware/` (chip 0x414, 256 KB, never publish; differs from the vendor source), and
   writing it back is proven; that needs a new approval. Trust `docs/devices/unicycle/protocol.md`.
-- "Start balancing" (key 1 or the user button) only along that plan, never unattended.
+- "Start balancing" (key 1 or the user button) only through the normal arming flow in supervised verification, never unattended.
 - Flywheels: if anything moves unexpectedly, the owner lets it fall and switches off; never
   ask to catch or hold it. Default: on its side, switched off. Ask before each power step.
-- The power switch is the only dependable stop (no command timeout; the parser can lock).
+- The power switch is the only dependable stop (the reworked firmware's 3 s link-loss stop is a backup; the stock program has none).
 
 ## Known facts
 

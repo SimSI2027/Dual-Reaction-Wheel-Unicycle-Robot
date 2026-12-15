@@ -50,7 +50,8 @@ A second robot with its own rules and hazards: [devices/unicycle/safety.md](../d
 In short: never flash; nothing over USB except the read-only program copy with the switch off; stop, released and page
 through `stm32bc uni send` and `uni check`; gains in RAM only, one small step at a time, robot lying down; start and joystick
 only in supervised verification with the owner at the switch; never catch or hold it (let it fall and switch off); on its side
-and off until asked.
+and off until asked. Its reworked firmware 1.0.0 passed stage 4 on the robot and stays; starts follow the normal arming flow. A script
+may tick the checklist, arm and start only after the owner, at the robot, confirmed every item of that run's checklist (owner, 2026-12-14).
 
 ## Physical hazards
 
@@ -77,6 +78,16 @@ approval. See the [roadmap](../development/roadmap.md).
 
 **For the record, newest first. Where a number or a list here differs from the part above, the part above counts**: the caps were
 raised twice, the frame list grew from 6 to 10, and the app was added.
+
+### After stage 4 (owner's decisions, 2026-12-14)
+
+- The reworked unicycle firmware 1.0.0 passed stage 4 on the real robot and stays. The rules no longer call it "checked lying down
+  only", and starts follow the normal arming flow instead of the stage-4 plan.
+- Arming by script only like this: for each run the checklist is read to the owner, who confirms every item (spoken or typed) while at
+  the robot; then the script may tick it, arm and start. Never a blanket yes, never with the owner away from the robot. Each
+  confirmation is logged with the run.
+- The app may send "calibrate the balance zero" by itself once per switch-on, in the first supervised run (same gates as the click).
+- One attempt at a 360° turn in short bursts may use one run of up to 90 s (one attempt, not a standing limit).
 
 ### One session of writing the unicycle's chip (2026-12-14, over)
 
