@@ -26,11 +26,12 @@ static bool in_a_row(uint16_t *counter, bool condition, uint16_t n)
     return *counter >= n;
 }
 
-void sf_run_begin(sf_run_t *s, int32_t roll_start_cd)
+void sf_run_begin(sf_run_t *s, int32_t roll_start_cd, int32_t pitch_start_cd)
 {
     memset(s, 0, sizeof *s);
     s->phase = SF_PHASE_STARTING;
     s->roll_start_cd = roll_start_cd;
+    s->pitch_start_cd = pitch_start_cd;
 }
 
 /* SF-8: sensor missing, frozen or jumping. */
@@ -73,6 +74,32 @@ static bool held_start(sf_run_t *s, const sf_sample_t *in)
     return s->t >= SF14_LIMIT_TICKS;
 }
 
+/*
+ * SF-21: the drive wheel runs and the body does not answer, so the wheel is in
+ * the air, slips, or somebody holds the robot. `expected` is what wheel and
+ * gravity must have done to the pitch rate lately, `answered` what it did.
+ */
+static bool wheel_free(sf_run_t *s, const sf_sample_t *in)
+{
+    const int32_t lean = angle_diff_cd(in->pitch_cd, in->zero_pitch_cd);
+    if (!s->have_wheel) {
+        s->have_wheel = true;
+        s->wheel_last = in->drive;
+        s->wheel_pitch_cd = in->pitch_cd;
+    }
+    const int32_t step = angle_diff_cd(in->pitch_cd, s->wheel_pitch_cd);
+    const int32_t push = -16 * SF21_PUSH_CD_S * ((int32_t)in->drive - s->wheel_last);
+    s->pushed += push - s->pushed / SF21_FADE_TICKS;
+    s->expected += push + 4 * lean - s->expected / SF21_FADE_TICKS; /* gravity: 49.4 / 200 * 16 = 4 */
+    s->answered += 16 * (int32_t)TICK_HZ * (step - s->wheel_step_cd) - s->answered / SF21_FADE_TICKS;
+    s->wheel_last = in->drive;
+    s->wheel_pitch_cd = in->pitch_cd;
+    s->wheel_step_cd = step;
+    const int32_t size = abs32(s->expected), along = s->expected < 0 ? -s->answered : s->answered;
+    const bool wheel = (s->pushed < 0) == (s->expected < 0) && abs32(s->pushed) >= 16 * SF21_EXPECTED_CD_S; /* a lean alone is not its business */
+    return in_a_row(&s->n_no_answer, wheel && size >= 16 * SF21_EXPECTED_CD_S && along < size / 100 * SF21_ANSWER_PERCENT, SF21_TICKS);
+}
+
 fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in)
 {
     fw_reason_t reason = REASON_NONE;
@@ -84,11 +111,18 @@ fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in)
                          abs32(in->roll_cd - in->zero_roll_cd) > SF1_TILT_CD
                              || abs32(angle_diff_cd(in->pitch_cd, in->zero_pitch_cd)) > SF1_TILT_CD,
                          SF1_TICKS);
+    bool starting = s->phase == SF_PHASE_STARTING;
     bool held = held_start(s, in);
+    bool no_floor = wheel_free(s, in);
+    bool raced = in_a_row(&s->n_wheel_free, starting && abs32(in->drive) > SF21_START_DRIVE
+                              && abs32(angle_diff_cd(in->pitch_cd, s->pitch_start_cd)) < SF21_START_PITCH_CD, SF21_START_TICKS);
 
     int32_t fly = max32(abs32(in->fly_a), abs32(in->fly_b));
     bool fly_fast = in_a_row(&s->n_fly_fast, fly >= SF3_FAST, SF3_FAST_TICKS);
     bool fly_high = in_a_row(&s->n_fly_high, fly >= SF3_HIGH, SF3_HIGH_TICKS);
+    if (fly >= SF3_LONG) { s->n_fly_long++; }
+    else if (s->n_fly_long > 0u) { s->n_fly_long--; }
+    bool fly_long = s->n_fly_long >= SF3_LONG_TICKS;
     bool fly_cmd = in_a_row(&s->n_fly_cmd,
                             max32(abs32(in->cmd_a), abs32(in->cmd_b)) >= FLY_CMD_MAX, SF4_TICKS);
 
@@ -104,10 +138,10 @@ fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in)
 
     if (sensor) { reason = REASON_SENSOR; }
     else if (tilt) { reason = REASON_TILT; }
-    else if (held) { reason = REASON_HELD; }
-    else if (fly_fast || fly_high) { reason = REASON_FLY_SPEED; }
+    else if (held || raced || (no_floor && starting)) { reason = REASON_HELD; }
+    else if (fly_fast || fly_high || fly_long) { reason = REASON_FLY_SPEED; }
     else if (fly_cmd) { reason = REASON_FLY_CMD; }
-    else if (drive_fast || drive_high) { reason = REASON_DRIVE_SPEED; }
+    else if (drive_fast || drive_high || no_floor) { reason = REASON_DRIVE_SPEED; }
     else if (drive_cmd) { reason = REASON_DRIVE_CMD; }
     else if (battery) { reason = REASON_BATTERY; }
     else if (late) { reason = REASON_LATE; }

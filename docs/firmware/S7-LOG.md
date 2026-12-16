@@ -12,3 +12,35 @@ Branch `cleanroom/fw2-framework`. No robot, no connection, no flashing, no signi
 - Monte Carlo to compare with, robots standing of 1000 (robots 0 to 999 / 1000 to 1999): slack 6 to 14 counts 997 / 994, slack 0 to 6 997 / 994, older drive
   987 / 978. One set was run again today: 994, the same robots.
 - The rule for M9, M10 and M11 (Q23) is in 08-acceptance from the first commit of this session on, before anything was run by it.
+
+## 1. Bench program (G1, G2, B1, S1): done
+
+- `firmware/bench/`, two builds. "look" has no motor code linked in; "push" gives one motor one confirmed push of at most 500 ms. Neither has a start, a control law, a
+  supervisor, key frames or a button; `build_target.py` checks the linked symbols for that. Both build while board values are open, and print each value as the line for `board_config.h`.
+- False edges on the sensor's ready line (S3, the hardware half) are counted and give no step. Same code in the firmware.
+- The sensor's delay is measured by fitting the body's turning against the wheels' speed. The same fit on the recordings: the old program's gyro is **9.5 ms behind**
+  the wheels (22 of 25 runs agree; yaw axis, the roll axis does not give a usable fit). The plant model assumes none sideways. The bench calls up to 10 ms good.
+- [BENCH-GUIDE.md](BENCH-GUIDE.md): the day step by step, how the first program gets onto the chip, the check of the backup, the way back.
+- **Start with the wheel in the air: SF-21.** 36 simulated starts (9 plants, 2 drive models, 2 noise seeds): all end with reason 11, 0.19 to 2.0 s after the start, drive
+  wheel at most 22 counts a tick. Before: up to 1.9 s and 52. Those that take 2 s are the ones where the drive wheel stays still; there SF-14 ends it.
+- The limits of SF-21 were chosen on the Monte Carlo sets and recordings, so that no good run is stopped: at 60 deg/s and 30 % four robots of the sets were stopped wrongly, at
+  70 deg/s and 20 % none. The limits for the drive wheel in the new tests M14 (25) and M16 (40) were set after seeing first results (22 and 33): they say "never as far as
+  SF-5 lets it", they are not from the original specification.
+
+## 3. Reaction wheels that run on (C2), drive wheel without hold: done
+
+Done together with 1, because SF-21 is the same rule while running.
+
+- SF-3 has a third clause: 60 or more for 2 s, counting down below 60. Grabbed while it balances (36 runs): stopped after 1.0 to 3.1 s. Before: not at all in most.
+- Lifted while it balances (36 runs): stopped after 0.15 to 2.6 s with reason 3 or 5.
+- Recordings (R1): the same five trips at the same times, no new one.
+- Two unit tests changed because the new rule stops what they held for 15 s: "71 for 3000 ticks never trips" is now "for 399 ticks", and the drive speed cases of SF-5 start
+  from a wheel already at that speed. Nothing that stopped before runs on now.
+
+| Monte Carlo, standing of 1000 | before | now |
+|---|---|---|
+| slack 6 to 14 | 997 / 994 | 997 / 994 |
+| slack 0 to 6 | 997 / 994 | 997 / 994 |
+| older drive | 987 / 978 | 987 / 978 (one in each that used to fall, reason 1, is now stopped earlier, reason 5) |
+
+Host tests all pass, 21 model tests, 70 checks on the emulated chip.

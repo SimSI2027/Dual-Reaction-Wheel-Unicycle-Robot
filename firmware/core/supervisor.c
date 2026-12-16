@@ -194,7 +194,7 @@ void sup_step(sup_t *sup, const sup_in_t *in, sup_out_t *out)
             sup->mode = MODE_STARTING;
             sup->run_ticks = 0;
             sup->dir_active = false; /* no old direction moves a new run */
-            sf_run_begin(&sup->run, s->roll_cd);
+            sf_run_begin(&sup->run, s->roll_cd, s->pitch_cd);
             out->run_started = true;
             push_event(out, SUP_EV_START_TAKEN, s->roll_cd, s->pitch_cd, s->battery_mv / 10);
         } else {

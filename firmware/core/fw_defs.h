@@ -92,6 +92,8 @@ typedef enum {
 #define SF3_FAST_TICKS        5
 #define SF3_HIGH              72
 #define SF3_HIGH_TICKS        100
+#define SF3_LONG              60     /* S7: the control law holds a runaway wheel just below SF3_HIGH */
+#define SF3_LONG_TICKS        400    /* 2 s, counted up at or above, down below */
 /* SF-4 flywheel command at its limit. */
 #define SF4_TICKS             60
 /* SF-5 drive wheel. */
@@ -100,6 +102,16 @@ typedef enum {
 #define SF5_HIGH              25     /* above */
 #define SF5_HIGH_TICKS        100
 #define SF5_CMD_TICKS         100
+/* SF-21 (S7): a drive wheel that changes speed must tilt the body. One count a tick of the wheel gives the body 7 deg/s the
+   other way, a lean adds what gravity does to it (the data pack's plant); both fade with 0.2 s, and so does what is measured. */
+#define SF21_PUSH_CD_S        700    /* 0.01 deg/s per count a tick */
+#define SF21_FADE_TICKS       40
+#define SF21_EXPECTED_CD_S    7000   /* from 70 deg/s on it says something */
+#define SF21_ANSWER_PERCENT   20     /* less of it than this is no answer */
+#define SF21_TICKS            12     /* 60 ms; the recorded runs never had more than 5 */
+#define SF21_START_DRIVE      15     /* above, in the soft start, with ... */
+#define SF21_START_PITCH_CD   50     /* ... less pitch than this since the start */
+#define SF21_START_TICKS      3
 /* SF-6 dead-man, SF-7 held direction. */
 #define SF6_LINK_TICKS        600    /* 3.0 s */
 #define SF7_HOLD_TICKS        120    /* 0.6 s */

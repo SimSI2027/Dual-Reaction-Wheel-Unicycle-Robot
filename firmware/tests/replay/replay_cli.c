@@ -37,7 +37,7 @@ int main(void)
         in.cmd_a = (int16_t)v[8];
         in.cmd_b = (int16_t)v[9];
         in.cmd_drive = (int16_t)v[10];
-        if (tick == 0) { sf_run_begin(&run, in.roll_cd); }
+        if (tick == 0) { sf_run_begin(&run, in.roll_cd, in.pitch_cd); }
         fw_reason_t reason = sf_run_step(&run, &in);
         if (reason != REASON_NONE) {
             printf("%d %ld\n", (int)reason, tick);

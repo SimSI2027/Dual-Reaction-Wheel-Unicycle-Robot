@@ -46,7 +46,8 @@ Read with the owner's approval (2026-12-14), for the EEPROM only; facts, no code
 ## Still to be measured at the hands-on session
 
 The 14 board values that remain. Only the wheel radius and the sensor height can be taken without the new firmware on the
-robot; the others need it, so they come in S4, after a flash approval.
+robot; the others need it, so they come at the bench, after a flash approval. *(S7)* They are measured with the **bench program**, which holds no start and no
+control law and builds while these values are open: [BENCH-GUIDE](../firmware/BENCH-GUIDE.md).
 
 | With | Board values |
 |---|---|

@@ -63,6 +63,9 @@ turn; data pack README): heading behaviour is tested in M9 and U6 to U9, not by 
 | M11 | the zeros say 3.0 while the plant balances at 2.5 and at 3.6: after 20 s the estimate is within 0.1° and the mean opposed speed within ±10 (CT-7, CT-14) |
 | M12 | attitude filter: raw gyro and accelerometer synthesised from the plant's motion (gravity plus the drive wheel's acceleration at the sensor's height, open point O5) give angles within CT-3 |
 | M13 | the drive belt (CT-18): true slack 0, 4, 8.5 and 14 counts, each with the slack setting at its built-in value, 0, 3 and 20 counts (set over page 6), and the limit at both ends of its bounds: stands, takes a push from behind, stands on |
+| M14 | *(S7)* started while held upright with the drive wheel in the air, plants 0 to 8: stop with reason 11 within 2.0 s, drive speed never above 25 (SF-14, SF-21) |
+| M15 | *(S7)* grabbed and held on the floor while it balances: stop with reason 3 or 5 within 3.5 s (SF-3), drive speed never above 10 |
+| M16 | *(S7)* lifted off the floor while it balances: stop with reason 3 or 5 within 3 s, drive speed never above 40 (SF-3, SF-21) |
 
 ### Judged over 20 seeds
 
@@ -76,7 +79,7 @@ of the two plants by itself. It passes when
 
 If a case fails, the controller is improved, not the test.
 
-M1 to M6 and M9 to M12 hold on two plants each: the one with the slack drive belt and the older one without *(added in
+M1 to M6, M9 to M12 and M14 to M16 hold on two plants each: the one with the slack drive belt and the older one without *(added in
 S5, 2026-12-15; until then they ran on the older one)*.
 
 ## Bench tests (S4, each step approved)
@@ -87,7 +90,7 @@ Robot lying as it usually lies, wheels free, the owner at the power switch, reco
 |---|---|
 | B1 | power on, off and reset ten times with the battery on: nothing moves; the enable lines stay off (meter or scope) |
 | B2 | after power-on: version 200 on page 4, flags plausible, F2 frames once a second, no hardware fault |
-| B3 | **the only bench test with motors powered**: flywheel A alone at command +300 for 0.5 s, then B, then the drive wheel: each turns, and the sign of its speed in the telemetry matches the data pack (HW-4, HW-5); finds the enable and direction levels and which encoder is which (O3, O4) |
+| B3 | **the only bench test with motors powered**: flywheel A alone at command +300 for 0.5 s, then B, then the drive wheel in steps from 400 to at most 800 (it breaks away at 450 to 520) *(S7: was 300, which moves nothing)*: each turns, and the sign of its speed in the telemetry matches the data pack (HW-4, HW-5); finds the enable and direction levels and which encoder is which (O3, O4) |
 | B4 | angle conventions: lying, pitch −93 to −99; held upright where it balances, roll 2.5 to 3.6 and pitch 0.5 to 1.5; tilted the way the forward command drives, pitch grows (CT-2, O6, O9) |
 | B5 | heading drift lying still for 5 min: at most 10° (CT-4) |
 | B6 | battery reading against a meter within 0.1 V; USB only reads under 6 V and a start is refused with 23 |

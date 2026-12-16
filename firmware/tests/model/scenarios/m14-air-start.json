@@ -1,0 +1,18 @@
+{
+  "title": "M14: started while held with the drive wheel in the air",
+  "duration_s": 9,
+  "robot": {
+    "variant": 0
+  },
+  "actions": [
+    {
+      "at": 0,
+      "do": "hold",
+      "value": "air"
+    },
+    {
+      "at": 6.0,
+      "do": "start"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""The model tests M1 to M13 and the replay tests R5 and R6 of 08-acceptance.
+"""The model tests M1 to M16 and the replay tests R5 and R6 of 08-acceptance.
 
     python firmware/tests/model/acceptance.py             # all
     python firmware/tests/model/acceptance.py M7 M8
@@ -28,7 +28,7 @@ import scenario  # noqa: E402
 import world as worlds  # noqa: E402
 
 PACK = fwcore.FW.parent / "docs" / "research" / "data-pack"
-REASON_TILT, REASON_FLY_SPEED, REASON_FLY_CMD, REASON_LINK, REASON_SENSOR, REASON_HELD = 1, 3, 4, 7, 8, 11
+REASON_TILT, REASON_FLY_SPEED, REASON_FLY_CMD, REASON_DRIVE_SPEED, REASON_LINK, REASON_SENSOR, REASON_HELD = 1, 3, 4, 5, 7, 8, 11
 
 
 class Check:
@@ -234,6 +234,37 @@ def m11(fw, check):
         opposed = statistics.mean((rec.wheels[k][0] - rec.wheels[k][1]) / 2 for k in rec.window(start + 20.0, start + 30.0))
         check.ok(abs(estimate - balance) <= 0.1, f"balance {balance}: estimate {estimate:.2f}")
         check.ok(abs(opposed) <= 10, f"balance {balance}: mean opposed speed {opposed:.0f}")
+
+
+def handled(fw, check, name, event, value, within, reasons, drive_most):
+    """Hands on the robot: every plant of the normal spread, two seeds. It must stop in time, and the drive wheel must not race."""
+    took, fastest = [], 0
+    for variant in range(9):
+        for seed in (0, 1):
+            rec = scenario.play(fw, scenario.load(name), variant=variant, seed=seed)
+            start, end, reason = first_run(rec)
+            at = rec.notes[event] if event == "start" else next(a["at"] for a in scenario.load(name)["actions"] if a["do"] == "hold" and a["value"] == value)
+            ok = end is not None and end >= at and end - at <= within and reason in reasons
+            drive = max(abs(rec.wheels[k][2]) for k in rec.window(at, (end or rec.t[-1]) + 0.05))
+            check.ok(ok and drive <= drive_most, f"plant {variant}, seed {seed}: {describe(rec)}, drive wheel {drive}")
+            took.append(end - at if end is not None else math.inf)
+            fastest = max(fastest, drive)
+    check.say(f"stopped {min(took):.2f} to {max(took):.2f} s later, the drive wheel reached {fastest}")
+
+
+def m14(fw, check):
+    """REVIEW-S6 S1: started while held with the drive wheel in the air."""
+    handled(fw, check, "m14-air-start", "start", None, 2.02, (REASON_HELD,), 25)  # SF-5 looks from 25 on
+
+
+def m15(fw, check):
+    """REVIEW-S6 C2: grabbed while it balances."""
+    handled(fw, check, "m15-grabbed", "hold", True, 3.5, (REASON_FLY_SPEED, REASON_DRIVE_SPEED), 10)
+
+
+def m16(fw, check):
+    """Lifted off the floor while it balances."""
+    handled(fw, check, "m16-lifted", "hold", "air", 3.0, (REASON_FLY_SPEED, REASON_DRIVE_SPEED), 40)  # never as fast as SF-5 lets it
 
 
 def m12(fw, check):
@@ -446,7 +477,7 @@ def smoke(fw, check):
     check.say(f"{len(list(scenario.SCENARIOS.glob('*.json')))} scenario files played")
 
 
-BOTH_DRIVES = ("M1", "M2", "M3", "M4", "M5", "M6", "M9", "M10", "M11", "M12")  # on the plant with the belt and on the older one
+BOTH_DRIVES = ("M1", "M2", "M3", "M4", "M5", "M6", "M9", "M10", "M11", "M12", "M14", "M15", "M16")  # on the plant with the belt and on the older one
 
 
 # id -> (function, what it needs beyond the firmware of today, title)
@@ -466,6 +497,9 @@ TESTS = {
     "M11": (m11, "control", "wrong zeros: the estimate finds the balance point"),
     "M12": (m12, "", "angles hold while the drive wheel accelerates (CT-3)"),
     "M13": (m13, "control", "belt slack other than the setting (CT-18)"),
+    "M14": (m14, "control", "started with the drive wheel in the air: reason 11, the wheel does not race"),
+    "M15": (m15, "control", "grabbed while it balances: it stops"),
+    "M16": (m16, "control", "lifted while it balances: it stops"),
     "ATT": (att, "", "the attitude filter on the recorded runs"),
     "R5": (r5, "control", "balance-point estimate on recorded runs"),
     "R6": (r6, "control", "calibration waiting for calm, on recorded runs"),

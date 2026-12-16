@@ -10,6 +10,7 @@ In full: [`docs/firmware/STATUS.md`](../docs/firmware/STATUS.md).
 | Read | For |
 |---|---|
 | [`docs/firmware/ARCHITECTURE.md`](../docs/firmware/ARCHITECTURE.md) | folders, modules, tick, state machine, bootloader |
+| [`docs/firmware/BENCH-GUIDE.md`](../docs/firmware/BENCH-GUIDE.md) | the bench program and the day with it, step by step |
 | [`docs/firmware/CONTROL.md`](../docs/firmware/CONTROL.md), [`GAINS.md`](../docs/firmware/GAINS.md) | the control law: design, margins, weaknesses; the 15 gains |
 | [`docs/firmware/ACCEPTANCE-S5.md`](../docs/firmware/ACCEPTANCE-S5.md) | every test of the specification with its result |
 | [`docs/firmware/REVIEW-S2.md`](../docs/firmware/REVIEW-S2.md) | review of the specification, terminology |

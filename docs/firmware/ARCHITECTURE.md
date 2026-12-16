@@ -23,6 +23,7 @@ firmware/
   boot/      update bootloader: logic (bl_*), signature (ed25519/), hardware (boot_hal_f103 boot_flash), boot_main
   board/     board_config.h: the one file that knows the board, open points marked
   hal/       hal.h: what the firmware needs from the board; stm32f1/: the chip, register by register
+  bench/     the bench program: measures the open board values. No control law, no supervisor, no start (BENCH-GUIDE.md)
   app/       main.c: start order, tick handler, main loop; vectors.c
   link/      one link script for the bootloader and both slots
   tests/     host/ unit tests (H), replay/ recordings (R), model/ closed loop with the plant (M), target/ the linked programs
@@ -38,7 +39,7 @@ Dependencies go one way: `app` → `core` → nothing; `app` → `hal` → `boar
 
 | Module | Does | Requirement | Status |
 |---|---|---|---|
-| `sf_run` | the rules while the motors are on; the soft-start phase | SF-1 to SF-5, SF-8, SF-9, SF-14, CT-13 | done; H1, H3, R1 |
+| `sf_run` | the rules while the motors are on; the soft-start phase | SF-1 to SF-5, SF-8, SF-9, SF-14, SF-21, CT-13 | done; H1, H3, R1 |
 | `supervisor` | mode, start checks, fault hold, dead-man, held direction, button, write and update gates, output gate, watchdog flow and lockout | SF-6, SF-7, SF-10 to SF-13, SF-16 to SF-20, CT-1 | done; H1, H2 |
 | `proto_parser` | bytes to frames; the independent stop matcher | PR-3 to PR-8, SF-15, SF-17 | done; H5 |
 | `joystick` | angle to drive target and turn | PR-9 | done; H2 |
@@ -58,6 +59,8 @@ Dependencies go one way: `app` → `core` → nothing; `app` → `hal` → `boar
 | `update`, `boot_info` | command `50`, trial confirmation, what the bootloader passes on | BL-4, SF-19 | done; H7 |
 | `hal/stm32f1/` `imu`, `eeprom`, `i2c_soft` | sensor and EEPROM drivers over an I2C call | HW-6, ST-2 | done; `test_drivers` |
 | `chip`, `serial`, `hal_f103`, `startup` | clocks, pins, timers, links by DMA, analogue, watchdog | 01-hardware, 05-timing | done; H4, `test_target` |
+| `wiring`, `ticker` | buses, encoders and battery; the 5 ms rhythm with its backup and the rule for false edges. Shared with the bench program | 01-hardware, 05-timing | done; H4 |
+| `bench/` `bench`, `bench_delay`, `bench_motor` | the measuring program: readings and poses, sensor delay, single pushes. `bench_motor` is linked into the "push" build only | 09 O2 to O6, B3, B4 | done; `test_bench`, `test_bench_look`, `test_bench_push`, `test_target` |
 | `boot_hal_f103`, `boot_flash` | the same for the bootloader, and the only flash driver | BL-2, BL-6, SF-16 | done; `test_target` |
 
 Interfaces: `core/modules.h`, `hal/hal.h`, `boot/boot_hal.h`.
@@ -116,7 +119,7 @@ Owner: `supervisor.c`. The mode byte is the one in F2.
 | Off | Starting | start by key 1, command or button, and none of: held fault, 27, watchdog reset since power-on (9), 28, 25, 24, 26, 23, 20, 21, 22 |
 | Starting | Running | the body answered |
 | Starting | Fault hold | held start (reason 11): no answer in 2.0 s, or opposed speed 35 within 1 s with roll still; or any rule below |
-| Starting, Running | Fault hold | SF-1 tilt, SF-2 battery, SF-3 / SF-4 wheel speed or command, SF-5 drive, SF-6 dead-man, SF-8 sensor, SF-9 late step |
+| Starting, Running | Fault hold | SF-1 tilt, SF-2 battery, SF-3 / SF-4 wheel speed or command, SF-5 drive, SF-21 drive wheel without hold, SF-6 dead-man, SF-8 sensor, SF-9 late step |
 | Starting, Running | Off | stop: key 2, the five stop bytes anywhere in the stream, the stop of a command, a button click |
 | Fault hold | Off | body within 1° and wheels below 3 for 2 s |
 | Off, Fault hold | Hardware fault | more than 10 % of the sensor samples late in a second |
@@ -141,7 +144,8 @@ rule can trip in the very tick of a start.
 `firmware/board/board_config.h` holds every pin, timer, level and dimension, and nothing else does. 14 values are still open
 (O3 to O6 of the open points) and carry the placeholder `BOARD_OPEN`. Defining `FW_ROBOT_BUILD` with any of them open is a
 compile error. Until O3 is measured, "motors off" on real hardware can only mean "leave the pins as inputs", which is the reset
-state: so no code may run on the robot before bench tests B1 and B3 have filled in the levels.
+state: so no balance firmware may run on the robot before bench tests B1 and B3 have filled in the levels. The bench program builds with the values
+open and leaves both enable pins as inputs, except during a push, and then only at the level the person at the bench chose.
 
 Who may include it: the hardware layer, `boot/boot_hal_f103.c`, and `app/main.c`, which passes the sensor's mounting on as numbers. For
 tests, `-DFW_INVENTED_BOARD` replaces the open values by invented ones (`tests/board/`); together with `FW_ROBOT_BUILD` it is a compile

@@ -1,0 +1,23 @@
+{
+  "title": "M16: lifted off the floor while it balances",
+  "duration_s": 15,
+  "robot": {
+    "variant": 0
+  },
+  "actions": [
+    {
+      "at": 6.0,
+      "do": "start"
+    },
+    {
+      "at": 6.2,
+      "do": "hold",
+      "value": false
+    },
+    {
+      "at": 10.0,
+      "do": "hold",
+      "value": "air"
+    }
+  ]
+}
