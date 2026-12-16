@@ -226,21 +226,22 @@ The drive has the slack belt, 6 to 14 counts. The last two columns: the older dr
 little, which calms the position hold; this one's numbers cancel that push, so the strong position hold of S4 winds up a slow swing
 ([S5-LOG.md](S5-LOG.md)). It now stands on both drives; until S9 it still ran away on the older one.
 
-### Ten thousand robots a set *(S11)*
+### Ten thousand robots a set *(S11, again in S12)*
 
 Robots 80000 to 89999, none of them used for any decision ([figures/campaign.json](figures/campaign.json), `python firmware/scripts/campaign.py`). 39 or 40 of each set never started: sensor too noisy (reason 24).
 
 | Set, 10,000 robots each | Fell or were stopped: belt | older drive | Finished the 90° turn: belt | older drive |
 |---|---|---|---|---|
-| normal: pushed both ways, driven, turned | **5** | **5** | 9814 | 9808 |
-| mixed: both pushes at once, round a curve, pushed while turning | 8 | 9 | 9784 | 9784 |
-| pushed twice as hard | 146 | 44 | 9672 | 9771 |
-| belt slack from 0 to 20 counts | 8 | – | 9807 | – |
-| sensor 15 ms later than identified | 54 | 314 | 9375 | 9237 |
+| normal: pushed both ways, driven, turned | **5** | **5** | 9823 | 9814 |
+| mixed: both pushes at once, round a curve, pushed while turning | 8 | 11 | 9793 | 9789 |
+| pushed twice as hard | 146 | 46 | 9681 | 9773 |
+| belt slack from 0 to 20 counts | 7 | – | 9812 | – |
+| sensor 15 ms later than identified | 53 | 321 | 9432 | 9296 |
 
 - The 5 on the belt all fall faster than 98 % of the robots do (the fastest recorded fit, plant 4, made faster still). On the older drive all 5 have that model's weakest drive, plant 13.
 - Twice as hard is beyond what M2 asks: the drive wheel's own rules (SF-5, SF-6) end those runs within half a second of the push.
-- With a fault each (`fault_campaign.py`, 20 faults, 10,000 robots a drive): 19,918 of 19,919 as specified. The other one (81679) was lifted in perfect balance and rested for 14 s; it was stopped 0.13 s after that, M16 says 3 s from the lift (question Q33).
+- With a fault each (`fault_campaign.py`, 20 faults, 10,000 robots a drive): 19,919 of 19,919 as specified *(S12; S11: 19,918)*. The one that was missing (81679) was lifted in perfect balance and rested for 14 s; the clock for the hands waits for that now, as the owner decided (Q33).
+- *(S12)* The same robots as in S11, so the differences are the heading hold's (Q34): more turns finished in every set, and on the older drive 2 to 7 more falls in 10,000. The belt, the closer model, has none more.
 
 **Read all of it with care.** All of these robots come from one family of models, fitted to recordings of the original program. What no model here contains: a soft or uneven floor,
 a flexing frame, a belt that slips or stretches more with age, a weak battery.
@@ -270,7 +271,10 @@ The specification marks them *(default)*: to be tuned in S2 and S3.
 - **In the air the estimated pitch is wrong by 1° or more** while the wheel gathers speed: the accelerometer does not feel it, the filter takes out a push that is not there. No limit on the disagreement tells the air from the floor: a healthy robot
   disagrees by up to 23° for 0.1 s when it is pushed, a lifted one by 7 to 12. The safety rules therefore ask the gyro as well (SF-21).
 - **The heading creeps** with a warming gyro (up to 1.5 °/s by the end): until S11 by about 50° a **minute** in the half-hour runs, now by 2.7° in the worst minute of the middle robot and by 13° in 19 of 20. That rests on the sensor's thermometer (Q30); without it about 33° are left. Nothing on the robot measures the true heading.
-- **On a slippery floor the heading hold can turn the robot round** *(S11)*: 1 robot of 300 (78), up to 190° a minute while it stands. Balancing jerks the body, and each burst takes the place where the body stops as the new target. Open: Q34.
+- **On a slippery floor the heading hold turned the robot round** *(found in S11, repaired in S12, Q34)*: each burst took the place where the body stopped as the new target, so every correction's error was kept. The target stays now, unless a burst gets less than
+  0.3 of its way. Of 1000 robots on a floor that holds half as much to a fifth more, pushed for 5 minutes ([figures/heading-hold.json](figures/heading-hold.json)): more than 20° away 7 instead of 27, the farthest 36° instead of 1861°. With the older drive 6 instead of 29, 32° instead of 1817°.
+  Left, by design: somebody who shoves it round by more than 15° again and again carries it away.
+- **Turns on a floor with much grip are near their limits** *(S12)*: if the floor holds the robot a quarter more against turning than the model says, then on one with twice the friction a 360° turn takes 123 s (limit 118) and ends 5.9° off (limit 2). The first recorded turns will show which it is.
 - **Long drives on a heavy carpet or with weak motors** *(S11)*: with both at random, 14 % of the robots on the belt and 63 % on the older drive do not last through 8 s each way ([S11-LOG](S11-LOG.md), step 1).
 - **Direction of the drive command**: the recordings say a positive command counts the encoder *down*, the hardware chapter said up (HW-5).
   Decided by the owner (Q21): the recordings are right. The hardware layer turns it with one board value, found by bench test B3.

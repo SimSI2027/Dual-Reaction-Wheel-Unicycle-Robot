@@ -45,7 +45,7 @@
    "reason": 24
   }
  ],
- "turned_within_5_deg": 978,
+ "turned_within_5_deg": 981,
  "sway_roll": {
   "median": 0.09,
   "p95": 0.17,
@@ -63,7 +63,7 @@
  },
  "opposed": {
   "median": 0.18,
-  "p95": 1.42,
+  "p95": 1.38,
   "worst": 3.39
  },
  "fastest_wheel": {
@@ -73,7 +73,7 @@
  },
  "turn_error": {
   "median": 0.41,
-  "p95": 1.28,
+  "p95": 1.24,
   "worst": 29.49
  },
  "estimate_error": {

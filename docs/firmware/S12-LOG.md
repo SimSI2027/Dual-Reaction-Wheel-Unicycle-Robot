@@ -31,6 +31,31 @@ that burst ended as its new target. So every correction's error was kept, and th
 time of a whole block of instructions at its start, and moving the code by 104 bytes moved the block ends, so the test failed without any change to the driver. Counted to the instruction, the old and the new program both take **2.44 µs a bit (410 kHz,
 up to 440 for single bits)**: the old test had passed only because it counted coarsely. The limit of the test is 2.4 µs now. The proper cure is one constant in `hal/stm32f1/wiring.c`; the bench program uses that file too, so it was left alone.
 
+### The campaign again, before and after
+
+The same robots as in S11 on both drives, so every difference comes from the heading hold (Q34) or, for lifted robots, from the waiting clock (Q33). Bold: what the change was for.
+
+| Set | Before (S11) | After |
+|---|---|---|
+| **standing on a slippery floor, 1000 robots, 5 minutes, pushed every 20 s** (`heading_hold.py`, new), belt: more than 20° away | 27, the farthest 1861° | **7, the farthest 36°** |
+| the same, older drive | 29, the farthest 1817° | **6, the farthest 32°** |
+| the same, 95 of 100 robots are nearer than, belt / older drive | 11.8° / 12.7° | 6.2° / 7.1° |
+| **half an hour with warming motors**, 300 robots: worst creep in a minute, belt | 190° | **40°** |
+| the same: still standing, belt / older drive | 296 / 248 | 296 / 250 |
+| **a fault each**, 19,919 robots: as specified | 19,918 | **19,919** |
+| 10,000 robots, normal: fell, belt / older drive | 5 / 5 | 5 / 5 |
+| mixed | 8 / 9 | 8 / 11 |
+| pushed twice as hard | 146 / 44 | 146 / 46 |
+| belt slack 0 to 20 counts | 8 | 7 |
+| sensor 15 ms later | 54 / 314 | 53 / 321 |
+| finished the 90° turn, normal | 9814 / 9808 | 9823 / 9814 |
+| 1000 robots, seen / unseen: good, belt | 997 / 994 | 997 / 994 |
+| the same, older drive | 996 / 994 | 996 / 994 |
+| grabbed or lifted by firm hands, 7969 robots: stopped in time | 7968 | 7969 |
+
+**What got worse**, all on the older drive: the same 9 robots fall in the mixed set and two more (82311, 84085), 2 more in the hard one, 7 more with the late sensor (some others stand instead), one more of 1000 on the slippery floor. The hold turns back more often than
+it did, and each burst costs a little balance. On the belt, the closer model, no set is worse. Kept: a robot that turns round by itself is the greater fault.
+
 ## Step 2: the recording pipeline
 
 `protocol/recording-format.md` came to `main` during step 1. `main` is merged into this branch (nothing of it touches the firmware, the specification or the data pack).

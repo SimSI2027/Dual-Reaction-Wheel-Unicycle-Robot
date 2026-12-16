@@ -90,18 +90,18 @@
  },
  "opposed": {
   "median": 0.14,
-  "p95": 1.55,
+  "p95": 1.52,
   "worst": 7.48
  },
  "fastest_wheel": {
   "median": 55.0,
-  "p95": 61.35,
-  "worst": 71.0
+  "p95": 61.0,
+  "worst": 70.0
  },
  "turn_error": {
-  "median": 0.41,
-  "p95": 1.31,
-  "worst": 18.36
+  "median": 0.4,
+  "p95": 1.34,
+  "worst": 19.8
  },
  "estimate_error": {
   "median": 0.03,

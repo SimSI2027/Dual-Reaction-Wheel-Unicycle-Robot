@@ -2,30 +2,14 @@
  "robots": 300,
  "minutes": 30,
  "never started": 0,
- "good": 248,
+ "good": 250,
  "failed": [
-  {
-   "number": 0,
-   "delay": 2,
-   "noise": 0.67,
-   "good": false,
-   "ended_s": 1635.8,
-   "reason": 1
-  },
-  {
-   "number": 24,
-   "delay": 0,
-   "noise": 0.83,
-   "good": false,
-   "ended_s": 1455.34,
-   "reason": 6
-  },
   {
    "number": 31,
    "delay": 0,
    "noise": 1.7,
    "good": false,
-   "ended_s": 860.7,
+   "ended_s": 800.48,
    "reason": 1
   },
   {
@@ -33,23 +17,23 @@
    "delay": 2,
    "noise": 0.63,
    "good": false,
-   "ended_s": 1334.49,
-   "reason": 1
+   "ended_s": 1105.88,
+   "reason": 3
   },
   {
    "number": 39,
    "delay": 1,
    "noise": 1.9,
    "good": false,
-   "ended_s": 801.1,
-   "reason": 6
+   "ended_s": 1040.75,
+   "reason": 1
   },
   {
-   "number": 44,
+   "number": 40,
    "delay": 1,
-   "noise": 1.0,
+   "noise": 0.78,
    "good": false,
-   "ended_s": 1400.0,
+   "ended_s": 1760.83,
    "reason": 6
   },
   {
@@ -57,7 +41,7 @@
    "delay": 0,
    "noise": 0.88,
    "good": false,
-   "ended_s": 1214.54,
+   "ended_s": 1399.52,
    "reason": 1
   },
   {
@@ -65,7 +49,7 @@
    "delay": 2,
    "noise": 1.77,
    "good": false,
-   "ended_s": 1280.17,
+   "ended_s": 1760.05,
    "reason": 6
   },
   {
@@ -73,15 +57,15 @@
    "delay": 0,
    "noise": 1.18,
    "good": false,
-   "ended_s": 1394.63,
-   "reason": 1
+   "ended_s": 1599.78,
+   "reason": 3
   },
   {
    "number": 63,
    "delay": 2,
    "noise": 0.55,
    "good": false,
-   "ended_s": 506.63,
+   "ended_s": 502.0,
    "reason": 1
   },
   {
@@ -89,39 +73,31 @@
    "delay": 2,
    "noise": 1.06,
    "good": false,
-   "ended_s": 916.06,
+   "ended_s": 976.57,
    "reason": 1
-  },
-  {
-   "number": 79,
-   "delay": 0,
-   "noise": 0.97,
-   "good": false,
-   "ended_s": 1520.94,
-   "reason": 6
   },
   {
    "number": 89,
    "delay": 2,
    "noise": 0.69,
    "good": false,
-   "ended_s": 560.44,
-   "reason": 1
+   "ended_s": 502.0,
+   "reason": 5
   },
   {
    "number": 98,
    "delay": 1,
    "noise": 0.64,
    "good": false,
-   "ended_s": 1639.52,
-   "reason": 6
+   "ended_s": 919.34,
+   "reason": 1
   },
   {
    "number": 100,
    "delay": 2,
    "noise": 1.16,
    "good": false,
-   "ended_s": 439.85,
+   "ended_s": 495.0,
    "reason": 1
   },
   {
@@ -129,7 +105,7 @@
    "delay": 1,
    "noise": 0.53,
    "good": false,
-   "ended_s": 1341.79,
+   "ended_s": 1340.75,
    "reason": 1
   },
   {
@@ -137,7 +113,7 @@
    "delay": 1,
    "noise": 0.56,
    "good": false,
-   "ended_s": 1459.7,
+   "ended_s": 1639.67,
    "reason": 1
   },
   {
@@ -145,7 +121,7 @@
    "delay": 0,
    "noise": 0.94,
    "good": false,
-   "ended_s": 559.46,
+   "ended_s": 691.63,
    "reason": 1
   },
   {
@@ -161,7 +137,7 @@
    "delay": 0,
    "noise": 1.8,
    "good": false,
-   "ended_s": 1460.17,
+   "ended_s": 1340.36,
    "reason": 1
   },
   {
@@ -169,7 +145,7 @@
    "delay": 2,
    "noise": 0.66,
    "good": false,
-   "ended_s": 500.46,
+   "ended_s": 500.36,
    "reason": 1
   },
   {
@@ -177,7 +153,7 @@
    "delay": 2,
    "noise": 1.59,
    "good": false,
-   "ended_s": 980.87,
+   "ended_s": 980.91,
    "reason": 1
   },
   {
@@ -185,7 +161,7 @@
    "delay": 2,
    "noise": 1.85,
    "good": false,
-   "ended_s": 260.98,
+   "ended_s": 255.46,
    "reason": 1
   },
   {
@@ -193,7 +169,7 @@
    "delay": 1,
    "noise": 0.51,
    "good": false,
-   "ended_s": 1219.52,
+   "ended_s": 1099.94,
    "reason": 1
   },
   {
@@ -201,7 +177,7 @@
    "delay": 0,
    "noise": 1.02,
    "good": false,
-   "ended_s": 680.1,
+   "ended_s": 739.57,
    "reason": 1
   },
   {
@@ -209,7 +185,7 @@
    "delay": 0,
    "noise": 1.93,
    "good": false,
-   "ended_s": 1039.55,
+   "ended_s": 1279.46,
    "reason": 1
   },
   {
@@ -217,7 +193,7 @@
    "delay": 0,
    "noise": 1.34,
    "good": false,
-   "ended_s": 1579.93,
+   "ended_s": 1754.38,
    "reason": 1
   },
   {
@@ -225,7 +201,7 @@
    "delay": 2,
    "noise": 1.17,
    "good": false,
-   "ended_s": 677.08,
+   "ended_s": 765.28,
    "reason": 1
   },
   {
@@ -233,7 +209,7 @@
    "delay": 0,
    "noise": 0.84,
    "good": false,
-   "ended_s": 654.85,
+   "ended_s": 659.91,
    "reason": 1
   },
   {
@@ -241,23 +217,15 @@
    "delay": 1,
    "noise": 0.66,
    "good": false,
-   "ended_s": 1161.63,
-   "reason": 1
-  },
-  {
-   "number": 186,
-   "delay": 1,
-   "noise": 0.78,
-   "good": false,
-   "ended_s": 1634.64,
-   "reason": 1
+   "ended_s": 1160.9,
+   "reason": 6
   },
   {
    "number": 188,
    "delay": 2,
    "noise": 1.0,
    "good": false,
-   "ended_s": 314.94,
+   "ended_s": 260.7,
    "reason": 1
   },
   {
@@ -265,7 +233,7 @@
    "delay": 1,
    "noise": 0.76,
    "good": false,
-   "ended_s": 1159.85,
+   "ended_s": 1160.04,
    "reason": 1
   },
   {
@@ -273,16 +241,16 @@
    "delay": 0,
    "noise": 1.89,
    "good": false,
-   "ended_s": 1402.86,
-   "reason": 1
+   "ended_s": 1340.15,
+   "reason": 6
   },
   {
    "number": 200,
    "delay": 1,
    "noise": 1.96,
    "good": false,
-   "ended_s": 620.71,
-   "reason": 1
+   "ended_s": 440.56,
+   "reason": 6
   },
   {
    "number": 202,
@@ -297,7 +265,7 @@
    "delay": 1,
    "noise": 1.35,
    "good": false,
-   "ended_s": 500.35,
+   "ended_s": 500.44,
    "reason": 1
   },
   {
@@ -305,7 +273,7 @@
    "delay": 0,
    "noise": 1.29,
    "good": false,
-   "ended_s": 1215.07,
+   "ended_s": 1214.84,
    "reason": 1
   },
   {
@@ -313,7 +281,15 @@
    "delay": 1,
    "noise": 1.69,
    "good": false,
-   "ended_s": 1279.84,
+   "ended_s": 1389.73,
+   "reason": 5
+  },
+  {
+   "number": 237,
+   "delay": 2,
+   "noise": 1.53,
+   "good": false,
+   "ended_s": 1699.83,
    "reason": 1
   },
   {
@@ -321,8 +297,8 @@
    "delay": 0,
    "noise": 0.76,
    "good": false,
-   "ended_s": 979.84,
-   "reason": 1
+   "ended_s": 980.15,
+   "reason": 5
   },
   {
    "number": 246,
@@ -337,7 +313,15 @@
    "delay": 0,
    "noise": 1.45,
    "good": false,
-   "ended_s": 1460.07,
+   "ended_s": 1160.21,
+   "reason": 1
+  },
+  {
+   "number": 257,
+   "delay": 1,
+   "noise": 0.76,
+   "good": false,
+   "ended_s": 1759.53,
    "reason": 1
   },
   {
@@ -345,7 +329,7 @@
    "delay": 1,
    "noise": 1.97,
    "good": false,
-   "ended_s": 919.78,
+   "ended_s": 679.95,
    "reason": 1
   },
   {
@@ -353,7 +337,7 @@
    "delay": 0,
    "noise": 1.71,
    "good": false,
-   "ended_s": 1154.29,
+   "ended_s": 1099.74,
    "reason": 1
   },
   {
@@ -361,15 +345,15 @@
    "delay": 0,
    "noise": 1.85,
    "good": false,
-   "ended_s": 1700.45,
-   "reason": 1
+   "ended_s": 1520.62,
+   "reason": 6
   },
   {
    "number": 280,
    "delay": 1,
    "noise": 0.78,
    "good": false,
-   "ended_s": 854.63,
+   "ended_s": 854.7,
    "reason": 1
   },
   {
@@ -377,7 +361,7 @@
    "delay": 1,
    "noise": 0.57,
    "good": false,
-   "ended_s": 979.46,
+   "ended_s": 1154.44,
    "reason": 1
   },
   {
@@ -385,8 +369,8 @@
    "delay": 1,
    "noise": 1.21,
    "good": false,
-   "ended_s": 739.99,
-   "reason": 1
+   "ended_s": 739.77,
+   "reason": 6
   },
   {
    "number": 290,
@@ -401,7 +385,7 @@
    "delay": 0,
    "noise": 1.78,
    "good": false,
-   "ended_s": 1159.79,
+   "ended_s": 1159.91,
    "reason": 1
   },
   {
@@ -409,7 +393,7 @@
    "delay": 2,
    "noise": 0.53,
    "good": false,
-   "ended_s": 1099.73,
+   "ended_s": 1219.54,
    "reason": 1
   },
   {
@@ -422,40 +406,40 @@
   }
  ],
  "heading_creep": {
-  "median": 2.2,
-  "p95": 16.42,
-  "worst": 203.06
+  "median": 2.18,
+  "p95": 17.94,
+  "worst": 28.18
  },
  "estimate_off": {
   "median": 0.13,
   "p95": 0.29,
-  "worst": 1.06
+  "worst": 1.04
  },
  "fastest_reaction_wheel": {
   "median": 56.0,
-  "p95": 63.0,
-  "worst": 77.0
+  "p95": 64.0,
+  "worst": 78.0
  },
  "fastest_drive_wheel": {
   "median": 18.0,
-  "p95": 33.65,
+  "p95": 33.55,
   "worst": 38.0
  },
  "largest_lean": {
-  "median": 4.93,
-  "p95": 11.45,
-  "worst": 13.07
+  "median": 4.97,
+  "p95": 11.47,
+  "worst": 12.99
  },
  "sway_roll": {
   "first minutes": 0.075,
-  "last minutes": 0.093,
-  "worst last": 0.702,
-  "most more": 5.74
+  "last minutes": 0.092,
+  "worst last": 0.666,
+  "most more": 7.89
  },
  "sway_pitch": {
-  "first minutes": 0.385,
-  "last minutes": 0.549,
-  "worst last": 3.107,
-  "most more": 9.48
+  "first minutes": 0.386,
+  "last minutes": 0.555,
+  "worst last": 4.138,
+  "most more": 6.4
  }
 }

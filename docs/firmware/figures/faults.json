@@ -137,8 +137,8 @@
    "robots": 497,
    "right": 497,
    "reasons": {
-    "1": 20,
-    "4": 477
+    "1": 19,
+    "4": 478
    },
    "limit_s": 1.0,
    "median_s": 0.44,
@@ -167,24 +167,16 @@
   },
   "lifted": {
    "robots": 500,
-   "right": 499,
+   "right": 500,
    "reasons": {
-    "3": 119,
-    "5": 381
+    "3": 126,
+    "5": 374
    },
+   "idle_first": 1,
    "limit_s": 3.0,
-   "median_s": 0.33,
+   "median_s": 0.35,
    "worst_s": 14.155
   }
  },
- "wrong": [
-  {
-   "number": 81679,
-   "fault": "lifted",
-   "at": 13.315,
-   "reason": 5,
-   "after": 14.155,
-   "what": "WRONG"
-  }
- ]
+ "wrong": []
 }
