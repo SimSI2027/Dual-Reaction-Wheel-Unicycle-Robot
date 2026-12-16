@@ -119,6 +119,9 @@ typedef enum {
 #define SF8_MISSING_TICKS     4
 #define SF8_FROZEN_SAMPLES    20
 #define SF8_JUMP_CD           1000   /* more than 10.00 deg between samples */
+#define SF8_STEP_COUNTS       2460   /* S7: 150 deg/s from one sample to the next is no sample. Recorded: at most 39 */
+#define SF8_WINDOW_TICKS      200    /* S7: more than ... */
+#define SF8_WINDOW_MAX        20     /* ... 10 % bad ticks within the last second */
 /* SF-9 late step. */
 #define SF9_START_LATE_US     2500
 #define SF9_DURATION_US       4000

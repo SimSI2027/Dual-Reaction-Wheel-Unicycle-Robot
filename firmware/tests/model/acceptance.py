@@ -1,6 +1,6 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""The model tests M1 to M16 and the replay tests R5 and R6 of 08-acceptance.
+"""The model tests M1 to M17 and the replay tests R5 and R6 of 08-acceptance.
 
     python firmware/tests/model/acceptance.py             # all
     python firmware/tests/model/acceptance.py M7 M8
@@ -234,6 +234,43 @@ def m11(fw, check):
         opposed = statistics.mean((rec.wheels[k][0] - rec.wheels[k][1]) / 2 for k in rec.window(start + 20.0, start + 30.0))
         check.ok(abs(estimate - balance) <= 0.1, f"balance {balance}: estimate {estimate:.2f}")
         check.ok(abs(opposed) <= 10, f"balance {balance}: mean opposed speed {opposed:.0f}")
+
+
+def m17(fw, check):
+    """Sensor faults in the raw data (REVIEW-S6 C3, S2, S3, T2), while it stands after a push."""
+
+    def run(**fault):
+        scn = scenario.load("m17-raw-sensor")
+        next(a for a in scn["actions"] if a["do"] == "sensor").update(fault)
+        rec = scenario.play(fw, scn)
+        at = rec.notes["sensor"]
+        _, end, reason = first_run(rec)
+        span = rec.window(at, (end or rec.t[-1]))
+        before = statistics.mean(rec.estimate[k][0] - rec.truth[k][0] for k in rec.window(at - 1, at)), statistics.mean(
+            rec.estimate[k][1] - rec.truth[k][1] for k in rec.window(at - 1, at))
+        error = max((max(abs(rec.estimate[k][i] - rec.truth[k][i] - before[i]) for i in (0, 1)) for k in span), default=0.0)
+        return rec, None if end is None else end - at, reason, error
+
+    for every, skip, what in ((2, 1, "1 of 2 missing"), (4, 3, "3 of 4 missing"), (3, 1, "1 of 3 missing")):
+        rec, took, reason, error = run(fault="missing", every=every, skip=skip)
+        check.ok(took is not None and took <= 0.5 and reason == REASON_SENSOR and error <= 0.5, f"{what}: {describe(rec)}, angle off by {error:.2f}")
+        check.say(f"{what}: stopped after {-1 if took is None else took:.2f} s, angle off by {error:.2f} deg")
+    rec, took, reason, error = run(fault="missing", every=10, skip=1)
+    check.ok(took is None and error <= 0.5, f"1 of 10 missing: {describe(rec)}, angle off by {error:.2f}")
+    worst = 0.0
+    for axis in (0, 1, 2):
+        for size in (160, 300, 500, 1000, 2000):
+            for sign in (-1, 1):
+                rec, took, reason, error = run(fault="false", axis=axis, deg_s=sign * size)
+                check.ok(took is None and error <= 0.5, f"one false sample, axis {axis}, {sign * size} deg/s: {describe(rec)}, angle off by {error:.2f}")
+                worst = max(worst, error)
+    check.say(f"one false sample of 160 to 2000 deg/s, three axes: stands on, angle off by at most {worst:.2f} deg")
+    rec, took, reason, _ = run(fault="false", axis=0, deg_s=1000, once=False)
+    check.ok(took is not None and took <= 0.03 and reason == REASON_SENSOR, f"false samples for good: {describe(rec)}")
+    rec, took, reason, _ = run(fault="edges", every=2, skip=1)
+    check.ok(took is not None and took <= 0.5 and reason == REASON_SENSOR, f"a false edge in every second tick: {describe(rec)}")
+    rec, took, reason, error = run(fault="edges", every=20, skip=1)
+    check.ok(took is None and error <= 0.5, f"a false edge in every 20th tick: {describe(rec)}, angle off by {error:.2f}")
 
 
 def handled(fw, check, name, event, value, within, reasons, drive_most):
@@ -477,7 +514,7 @@ def smoke(fw, check):
     check.say(f"{len(list(scenario.SCENARIOS.glob('*.json')))} scenario files played")
 
 
-BOTH_DRIVES = ("M1", "M2", "M3", "M4", "M5", "M6", "M9", "M10", "M11", "M12", "M14", "M15", "M16")  # on the plant with the belt and on the older one
+BOTH_DRIVES = ("M1", "M2", "M3", "M4", "M5", "M6", "M9", "M10", "M11", "M12", "M14", "M15", "M16", "M17")  # on the plant with the belt and on the older one
 
 
 # id -> (function, what it needs beyond the firmware of today, title)
@@ -500,6 +537,7 @@ TESTS = {
     "M14": (m14, "control", "started with the drive wheel in the air: reason 11, the wheel does not race"),
     "M15": (m15, "control", "grabbed while it balances: it stops"),
     "M16": (m16, "control", "lifted while it balances: it stops"),
+    "M17": (m17, "control", "raw sensor faults: samples missing or false, false edges"),
     "ATT": (att, "", "the attitude filter on the recorded runs"),
     "R5": (r5, "control", "balance-point estimate on recorded runs"),
     "R6": (r6, "control", "calibration waiting for calm, on recorded runs"),

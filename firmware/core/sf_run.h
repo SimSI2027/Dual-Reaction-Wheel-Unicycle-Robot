@@ -20,7 +20,8 @@ typedef struct {
     int16_t  drive;                    /* drive units */
     int16_t  cmd_a, cmd_b, cmd_drive;  /* motor commands */
     int16_t  gyro_raw[3];              /* raw sensor counts, before any correction */
-    bool     sample_new;               /* a new sensor sample arrived for this tick */
+    bool     sample_new;     /* a sample came, and it is one a body can have made (core/sample.c) */
+    bool     false_edge;     /* an edge on the ready line that was none */
     uint16_t battery_mv;
     uint16_t start_delay_us;           /* data-ready edge to the start of this step */
     uint16_t prev_duration_us;         /* how long the previous step took */
@@ -32,6 +33,8 @@ typedef struct {
     uint16_t n_tilt, n_battery, n_fly_fast, n_fly_high, n_fly_cmd;
     uint16_t n_drive_fast, n_drive_high, n_drive_cmd;
     uint16_t n_missing, n_same, n_late;
+    uint8_t  bad_ticks[SF8_WINDOW_TICKS / 8]; /* one bit a tick of the last second: no sample, or a doubtful one */
+    uint8_t  bad_at, n_bad;
     uint16_t n_fly_long, n_no_answer, n_wheel_free;
     bool     have_last;
     int16_t  last_gyro[3];

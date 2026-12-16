@@ -15,6 +15,7 @@
 
 typedef struct {
     bool     sample_new;             /* a sensor sample arrived for this tick */
+    bool     false_edge;             /* the ready line showed an edge that was no sample since the last tick */
     int16_t  gyro[3], accel[3];      /* raw, sensor axes */
     int16_t  enc_fly_a, enc_fly_b;   /* counts since the last tick (HW-7), data-pack signs */
     int16_t  enc_drive;

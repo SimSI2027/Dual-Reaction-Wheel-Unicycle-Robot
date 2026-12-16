@@ -7,7 +7,8 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 |---|---|
 | `core/fw_defs.h` | 02-protocol (modes, reasons, flags), 04-safety (every threshold), 03-control CT-13 |
 | `core/crc.c` | 02-protocol (CRC-8/SMBUS), 06-storage (CRC-16/CCITT-FALSE), 07-bootloader (CRC-32); the textbook bitwise form, checked against the three check values |
-| `core/sf_run.c` | 04-safety SF-1 to SF-5, SF-8, SF-9, SF-14; 03-control CT-13; thresholds confirmed on the data pack by replay (R1) |
+| `core/sample.c` | 04-safety SF-8 as extended in S7; the limit from what the recordings show (REVIEW-S6, S2) |
+| `core/sf_run.c` | 04-safety SF-1 to SF-5, SF-8, SF-9, SF-14, SF-21 (its numbers from the data pack's `model/params.json` and our own runs over its recordings); 03-control CT-13; thresholds confirmed on the data pack by replay (R1) |
 | `core/supervisor.c` | 04-safety SF-6, SF-7, SF-10 to SF-13, SF-16 to SF-20; 03-control "Modes"; 02-protocol reasons and F3 events; 05-timing TM-2 |
 | `core/proto_parser.c` | 02-protocol frames and PR-3 to PR-8; the frame bytes as listed there and in `protocol/devices/unicycle.yaml` |
 | `core/joystick.c` | 02-protocol, the joystick table |

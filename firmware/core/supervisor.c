@@ -158,7 +158,7 @@ static void end_run(sup_t *sup, sup_out_t *out, fw_mode_t next, fw_reason_t reas
 /* SF-20: more than 10 % of the samples late in a second, motors off. */
 static void watch_sensor_idle(sup_t *sup, const sf_sample_t *s)
 {
-    if (!s->sample_new) { sup->win_late++; }
+    if (!s->sample_new || s->false_edge) { sup->win_late++; }
     if (++sup->win_ticks >= SF20_WINDOW_TICKS) {
         if (sup->win_late > SF20_MAX_LATE) {
             sup->mode = MODE_HW_FAULT;

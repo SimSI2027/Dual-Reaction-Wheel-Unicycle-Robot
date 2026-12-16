@@ -129,6 +129,34 @@ static void test_sensor(void)
 
     TRIPS_AT(in.sample_new = false, SF8_MISSING_TICKS, REASON_SENSOR);
 
+
+    /* S7: more than 10 % bad ticks within a second, in whatever order; a false edge counts like a missing sample */
+    for (int edges = 0; edges < 2; edges++) {
+        for (int every = 2; every <= 12; every++) {
+            running();
+            int at = 0;
+            for (int n = 1; n <= 1000 && at == 0; n++) {
+                const bool hit = n % every == 0;
+                in.sample_new = edges != 0 || !hit;
+                in.false_edge = edges != 0 && hit;
+                why = step();
+                if (why != REASON_NONE) { at = n; }
+            }
+            CHECK_EQ(at, every < 10 ? 21 * every : 0); /* the 21st within 200 ticks; every 10th makes 20 */
+            CHECK_EQ(why, every < 10 ? REASON_SENSOR : REASON_NONE);
+        }
+    }
+    running(); /* three of four missing: never four in a row, so only this rule sees it */
+    int n = 0;
+    for (why = REASON_NONE; n < 1000 && why == REASON_NONE; n++) { in.sample_new = n % 4 == 3; why = step(); }
+    CHECK(why == REASON_SENSOR && n == 27);
+    running(); /* 20 bad ones, then a good second: forgotten */
+    for (int k = 0; k < 5; k++) {
+        for (int i = 0; i < 40; i++) { in.sample_new = i % 2 == 0; CHECK_EQ(step(), REASON_NONE); }
+        in.sample_new = true;
+        CHECK_EQ(steps(200, 0), 0);
+    }
+
     /* frozen: the same three readings in 20 samples in a row */
     running();
     for (int i = 0; i < SF8_FROZEN_SAMPLES - 2; i++) { CHECK_EQ(sf_run_step(&run, &in), REASON_NONE); } /* 19 alike */

@@ -45,6 +45,7 @@ void     hal_backup_write(uint8_t index, uint16_t value);
 /* The tick: called from the data-ready interrupt, or by the 1 kHz timer when the sensor stays silent for 6 ms. */
 typedef struct {
     bool     sample_new;
+    bool     false_edge;                      /* since the last tick: an edge on the ready line too early to be a sample */
     int16_t  gyro[3], accel[3];
     int16_t  enc_fly_a, enc_fly_b, enc_drive; /* signed 16-bit difference since the last read (HW-7), signs from board_config.h */
     uint16_t battery_mv;                      /* converted in the background, filtered */

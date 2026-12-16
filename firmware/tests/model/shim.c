@@ -34,7 +34,7 @@ void sim_power_on(void)
 
 /*
  * One tick. in: gyro 0-2, accel 3-5, encoder counts A B drive 6-8, battery mV 9,
- * new sample 10, last step us 11, start delay us 12, button click 13.
+ * new sample 10, last step us 11, start delay us 12, button click 13 (+ 2: a false edge on the ready line).
  * out: commands A B drive 0-2, enable 3, USB bytes 4, reason 5, flags 6, zeros
  * roll pitch 7-8, roll and pitch estimate 9-10 (0.01 deg).
  */
@@ -56,7 +56,8 @@ void sim_tick(const int32_t *in, const uint8_t *rx, int32_t rx_len, int32_t *out
     t.sample_new = in[10] != 0;
     t.prev_duration_us = (uint16_t)in[11];
     t.start_delay_us = (uint16_t)in[12];
-    t.button_click = in[13] != 0;
+    t.button_click = (in[13] & 1) != 0;
+    t.false_edge = (in[13] & 2) != 0;
     t.rx = rx;
     t.rx_len = (uint16_t)rx_len;
     fw_tick(&t, &o);

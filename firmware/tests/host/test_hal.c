@@ -356,6 +356,7 @@ static void false_edges(void)
     pass(5 * MS / 2);
     hal_on_data_ready();
     CHECK(ticks == 2 && ticker_false_edges() == 1 && last_sample && seen.start_delay_us < 400);
+    CHECK(seen.false_edge); /* the next real step is told (SF-8) */
     pass(MS / 2);
     hal_on_data_ready();
     CHECK(ticks == 2 && ticker_false_edges() == 2);

@@ -24,6 +24,7 @@ void app_tick(void)
 
     hal_read_inputs(&hw);
     in.sample_new = hw.sample_new;
+    in.false_edge = hw.false_edge;
     for (int i = 0; i < 3; i++) {
         in.gyro[i] = hw.gyro[i];
         in.accel[i] = hw.accel[i];

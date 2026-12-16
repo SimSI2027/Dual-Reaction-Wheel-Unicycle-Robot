@@ -28,6 +28,7 @@ void fw_init(const sup_boot_t *boot)
 {
     sup_init(&sup, boot);
     pp_init(&parser);
+    sample_init();
     attitude_init();
     settings_init();
     control_init();
@@ -125,8 +126,9 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     if (in->button_click) { sup_button_click(&sup); }
     sup_flow_mark(&sup, SUP_FLOW_INPUT);
 
-    /* 2. Attitude from the raw sensor data. */
-    attitude_update(in->gyro, in->accel, in->enc_drive, in->sample_new, sup_motors_on(&sup), &att);
+    /* 2. Attitude from the raw sensor data. A sample no body can have made counts as none (SF-8). */
+    const bool sample = in->sample_new && sample_good(in->gyro);
+    attitude_update(in->gyro, in->accel, in->enc_drive, sample, sup_motors_on(&sup), &att);
 
     /* 3. Safety: everything it looks at, then the rules. Commands are those written in the last tick. */
     memset(&sin, 0, sizeof sin);
@@ -141,7 +143,8 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     sin.s.cmd_b = last_motors.fly_b;
     sin.s.cmd_drive = last_motors.drive;
     memcpy(sin.s.gyro_raw, in->gyro, sizeof sin.s.gyro_raw);
-    sin.s.sample_new = in->sample_new;
+    sin.s.sample_new = sample;
+    sin.s.false_edge = in->false_edge;
     sin.s.battery_mv = in->battery_mv;
     sin.s.start_delay_us = in->start_delay_us;
     sin.s.prev_duration_us = in->prev_duration_us;
@@ -191,7 +194,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     tin.battery_mv = in->battery_mv;
     tin.step_us = in->prev_duration_us;
     tin.tick = tick_count;
-    tin.sample_late = !in->sample_new;
+    tin.sample_late = !sample || in->false_edge;
     tin.valid_frames = parser.valid_frames;
     tin.link_errors = parser.link_errors;
     tin.watchdog_resets = watchdog_resets;

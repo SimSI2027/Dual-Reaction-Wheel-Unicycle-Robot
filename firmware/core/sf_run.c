@@ -37,11 +37,18 @@ void sf_run_begin(sf_run_t *s, int32_t roll_start_cd, int32_t pitch_start_cd)
 /* SF-8: sensor missing, frozen or jumping. */
 static bool sensor_bad(sf_run_t *s, const sf_sample_t *in)
 {
+    /* S7: the share of bad ticks in the last second */
+    uint8_t *byte = &s->bad_ticks[s->bad_at / 8u];
+    const uint8_t bit = (uint8_t)(1u << (s->bad_at % 8u));
+    if ((*byte & bit) != 0u) { s->n_bad--; *byte &= (uint8_t)~bit; }
+    if (!in->sample_new || in->false_edge) { s->n_bad++; *byte |= bit; }
+    s->bad_at = (uint8_t)((s->bad_at + 1u) % SF8_WINDOW_TICKS);
+    bool bad = s->n_bad > SF8_WINDOW_MAX;
+
     if (!in->sample_new) {
-        return in_a_row(&s->n_missing, true, SF8_MISSING_TICKS);
+        return in_a_row(&s->n_missing, true, SF8_MISSING_TICKS) || bad;
     }
     s->n_missing = 0;
-    bool bad = false;
     if (s->have_last) {
         bool same = in->gyro_raw[0] == s->last_gyro[0] && in->gyro_raw[1] == s->last_gyro[1]
                  && in->gyro_raw[2] == s->last_gyro[2];

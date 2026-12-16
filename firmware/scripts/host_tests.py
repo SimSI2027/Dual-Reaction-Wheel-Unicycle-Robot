@@ -30,7 +30,7 @@ BUILD = FW / "build" / "host"
 PACK = ROOT / "docs" / "research" / "data-pack"
 
 ED25519 = ["boot/bl_verify.c", "boot/ed25519/monocypher.c", "boot/ed25519/monocypher-ed25519.c"]
-CORE = ["core/crc.c", "core/sf_run.c", "core/supervisor.c", "core/proto_parser.c", "core/joystick.c", "core/settings.c", "core/commands.c",
+CORE = ["core/crc.c", "core/sample.c", "core/sf_run.c", "core/supervisor.c", "core/proto_parser.c", "core/joystick.c", "core/settings.c", "core/commands.c",
         "core/telemetry.c", "core/status_line.c", "core/storage.c", "core/update.c"]
 ATTITUDE = "core/attitude.c"  # apart from CORE: the simulation builds it under another name (tests/model/shim.c)
 CONTROL = ["core/control.c", "core/control_turn.c", "core/control_zero.c"]
@@ -45,6 +45,7 @@ INCLUDES = ["core", "boot", "board", "hal", "bench", "tests/host", "tests"]
 # name -> sources (the firmware's own files, unchanged: AT-1)
 TESTS = {
     "crc": ["tests/host/test_crc.c", "core/crc.c"],
+    "sample": ["tests/host/test_sample.c", "core/sample.c"],
     "sf_run": ["tests/host/test_sf_run.c", "core/sf_run.c"],
     "supervisor": ["tests/host/test_supervisor.c", "core/sf_run.c", "core/supervisor.c", "core/joystick.c"],
     "parser": ["tests/host/test_parser.c", "core/crc.c", "core/proto_parser.c"],

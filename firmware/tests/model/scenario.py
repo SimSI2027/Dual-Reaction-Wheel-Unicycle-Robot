@@ -18,7 +18,9 @@ A scenario (JSON, scenarios/*.json):
         calibrate                                  79 76 C1
         push  roll, pitch, yaw, seconds            an outside push, deg/s2
         block wheel: "a"|"b"|"c", value
-        sensor fault: "freeze"|"missing"|"jump"|"none", deg
+        sensor fault: "freeze"|"missing"|"jump"|"false"|"edges"|"none". jump: deg, behind the filter. false: one raw sample
+               reads deg_s too much on gyro axis 0 to 2 (once: false = until told otherwise). missing and edges (false edges
+               on the ready line): of every `every` ticks the first `skip` (built-in: all)
         floor value
         battery mv
         stub  fly_a, fly_b, drive                   what the control stand-in asks for (ignored once there is a control law)
@@ -122,7 +124,7 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
     rec = Record()
     actions = sorted(scn["actions"], key=lambda a: a["at"])
     pending, link, angle, angle_until, fault, frozen, battery = bytearray(), True, None, 0.0, "none", None, 24000
-    ended_at = None
+    ended_at, fault_from, every, skip, a_false = None, 0, 1, 1, {}
     for k in range(round(scn["duration_s"] / DT)):
         t = k * DT
         button = 0
@@ -156,8 +158,9 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
             elif do == "block":
                 w.set(**{f"block_{a['wheel']}": a["value"]})
             elif do == "sensor":
-                fault, frozen = a["fault"], None
+                fault, frozen, a_false = a["fault"], None, a
                 firmware.jump(a.get("deg", 12.0) if fault == "jump" else 0.0)
+                fault_from, every, skip = k, a.get("every", 1), a.get("skip", 1)  # of `every` ticks the first `skip` are hit
             elif do == "floor":
                 w.set(floor=a["value"])
             elif do == "battery":
@@ -177,8 +180,14 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
         if fault == "freeze":
             frozen = frozen or imu
             imu = frozen
+        hit = fault in ("missing", "false", "edges") and (k - fault_from) % every < skip
+        if fault == "false" and hit:  # in the raw data: one axis reads deg_s too much
+            imu = list(imu)
+            imu[a_false["axis"]] = max(-32768, min(32767, imu[a_false["axis"]] + round(a_false["deg_s"] * 16.4)))
+            if a_false.get("once", True):
+                fault = "none"
         rx, pending = bytes(pending[:RX_PER_TICK]), pending[RX_PER_TICK:]
-        out, usb = firmware.tick([*imu, *encoders, battery, 0 if fault == "missing" else 1, STEP_US, 0, button], rx)
+        out, usb = firmware.tick([*imu, *encoders, battery, 0 if fault == "missing" and hit else 1, STEP_US, 0, button + 2 * (fault == "edges" and hit)], rx)
 
         rec.t.append(t)
         rec.enable.append(out[3])

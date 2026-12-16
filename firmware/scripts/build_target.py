@@ -22,7 +22,7 @@ from elftools.elf.elffile import ELFFile
 FW = Path(__file__).resolve().parents[1]
 OUT = FW / "build" / "target"
 
-CORE = [f"core/{n}.c" for n in ("fw_tick", "supervisor", "sf_run", "proto_parser", "joystick", "crc", "settings", "commands", "telemetry",
+CORE = [f"core/{n}.c" for n in ("fw_tick", "sample", "supervisor", "sf_run", "proto_parser", "joystick", "crc", "settings", "commands", "telemetry",
                                 "status_line", "storage", "update", "attitude", "control", "control_turn", "control_zero")]
 CHIP = ["hal/stm32f1/startup.c", "hal/stm32f1/chip.c", "hal/stm32f1/serial.c"]
 FIRMWARE = ["app/main.c", "app/vectors.c", *CORE, *CHIP, "hal/stm32f1/hal_f103.c", "hal/stm32f1/wiring.c", "hal/stm32f1/ticker.c", "hal/stm32f1/i2c_soft.c", "hal/stm32f1/imu.c",

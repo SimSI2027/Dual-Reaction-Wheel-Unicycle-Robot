@@ -244,7 +244,7 @@ Length byte `22` (34 bytes of payload), so decoders can tell it from the 1.x lay
 | 18 | u16 | longest control step since the last F2, µs |
 | 20 | u16 | battery, mV |
 | 22 | u32 | ticks since power-on |
-| 26 | u16 | ticks the angle sensor was late since power-on |
+| 26 | u16 | ticks the angle sensor was late since power-on *(S7: also ticks with a refused sample or a false edge on its ready line, SF-8)* |
 | 28 | u16 | valid Bluetooth frames since the last F2 |
 | 30 | u16 | link errors since power-on (broken frames and dropped bytes) |
 | 32 | u16 | resets by the watchdog, saturating (kept in a backup register) |

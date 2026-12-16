@@ -44,3 +44,21 @@ Done together with 1, because SF-21 is the same rule while running.
 | older drive | 987 / 978 | 987 / 978 (one in each that used to fall, reason 1, is now stopped earlier, reason 5) |
 
 Host tests all pass, 21 model tests, 70 checks on the emulated chip.
+
+## 2. Sensor faults (C3, S2, S3, T2): done
+
+- **Missed samples**: the angles go on turning at the last rate for up to three ticks, and the next sample adds what the rate had changed meanwhile. **False samples**: a gyro reading
+  more than 150 °/s from the last good one is refused (`core/sample.c`). The review proposed 300; recorded are at most 39, and a refused true sample costs nothing.
+- **10 % rule while running**: more than 20 of the last 200 ticks without a sample, with a refused one, or with a false edge on the ready line = reason 8.
+- The count of late ticks in F2 now includes refused samples and false edges; its place in the frame is the same.
+- The review's cases, now in the raw data (M17, after a push, both drive models):
+
+| Case | before (review) | now |
+|---|---|---|
+| 1 of 2 samples missing | 2.2° off, runs on | 0.25° off at most, stopped after 0.20 s |
+| 3 of 4 missing | 3.6° off, runs on | 0.24° off at most, stopped after 0.13 s |
+| one false sample of 976 °/s (the 5° case) | 5° off, fell in roll | M17 tries 160 to 2000 °/s on each axis: at most 0.15° off, stands on |
+| a false edge in every second tick | fell | gives no step; stopped within 0.5 s |
+
+- `test_attitude` asked that missed samples change nothing. It now also asks that a body turning through gaps is followed. The old check stays for a body at rest, where it is right.
+- Monte Carlo: 997/994, 997/994, 987/978. No change. All host tests pass, 22 model tests.

@@ -22,7 +22,7 @@
 #define BUTTON_TICKS      4u     /* 20 ms the same: a press or a release */
 
 static uint32_t fly_period, drive_period; /* timer counts: 3600 and 7200 at 72 MHz */
-static uint16_t last_fly_a, last_fly_b, last_drive;
+static uint16_t last_fly_a, last_fly_b, last_drive, last_edges;
 static uint8_t sensor_address;
 static bool sensor_ok;
 static uint8_t button_same;
@@ -92,7 +92,7 @@ void hal_init(sup_boot_t *found)
 
     motors_start();
     wiring_encoders_start();
-    last_fly_a = last_fly_b = last_drive = 0;
+    last_fly_a = last_fly_b = last_drive = last_edges = 0;
     wiring_battery_start();
     serial_bt_start();
     serial_usb_start();
@@ -146,6 +146,9 @@ void hal_read_inputs(hal_inputs_t *in)
     in->enc_fly_a = BOARD_FLY_A_ENCODER_TIMER == 4 ? tim4 : tim5;
     in->enc_fly_b = BOARD_FLY_A_ENCODER_TIMER == 4 ? tim5 : tim4;
     in->enc_drive = counted(WIRING_DRIVE, &last_drive, BOARD_DRIVE_ENCODER_SIGN);
+    const uint16_t edges = ticker_false_edges();
+    in->false_edge = edges != last_edges;
+    last_edges = edges;
     in->battery_mv = wiring_battery_mv();
     const uint32_t start_delay_us = ticker_start_delay_us();
     in->start_delay_us = start_delay_us > 0xFFFFu ? 0xFFFFu : (uint16_t)start_delay_us;

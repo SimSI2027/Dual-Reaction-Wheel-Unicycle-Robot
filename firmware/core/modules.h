@@ -105,6 +105,10 @@ const commands_state_t *commands_state(void);
 
 /* ---- telemetry (02-protocol F1, F2, F3) and status line (PR-13 to PR-18): bytes out ---- */
 #define TELEMETRY_F1_SIZE  53u
+/* core/sample.c: false for a gyro reading no body can have made (SF-8). Only for new samples, each once. */
+void sample_init(void);
+bool sample_good(const int16_t gyro[3]);
+
 #define TELEMETRY_F2_SIZE  39u
 #define TELEMETRY_F3_SIZE  16u
 #define TELEMETRY_QUEUE    16u

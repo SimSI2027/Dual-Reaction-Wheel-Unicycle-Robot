@@ -52,6 +52,7 @@
 #define HELD_AVERAGED   30
 #define QUIET_COUNTS    60.0f
 #define QUIET_TICKS     50
+#define MISSED_MOST     3      /* ticks turned by the last rate; from the fourth on nobody knows (SF-8 stops a run there) */
 #define ROLLING_TICKS   100    /* the wheel turned within the last half second, motors on or not */
 
 static attitude_config_t cfg = {0, 1, 1, -1, 0.0002f}; /* the simulation's sensor; the robot's comes from board_config.h */
@@ -62,6 +63,7 @@ static struct {
     float bias[3];            /* counts, body axes */
     float heading;            /* deg */
     float rate[3];            /* counts, body axes, bias-corrected; kept over a missing sample */
+    int   missed;             /* ticks since the last sample that were turned by its rate */
     int16_t last_drive;
     int   quiet, rolling;
     /* the second being judged */
@@ -163,6 +165,28 @@ static void watch_stillness(const float gyro[3], const float force[3])
     }
 }
 
+/* Turn "up" by an angle (rad, body axes): up += up x w, with the second-order term, then back to length 1. */
+static void turn_up(const float w[3])
+{
+    const float *u = a.up;
+    const float d[3] = {u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]};
+    const float dd[3] = {d[1] * w[2] - d[2] * w[1], d[2] * w[0] - d[0] * w[2], d[0] * w[1] - d[1] * w[0]};
+    for (int i = 0; i < 3; i++) { a.up[i] += d[i] + 0.5f * dd[i]; }
+    normalise(a.up);
+}
+
+/* The gyro's part of a turn: rates in counts, for this many ticks. */
+static void turn_by_rates(const float rate[3], float ticks)
+{
+    float w[3], turn = 0.0f;
+    for (int i = 0; i < 3; i++) {
+        turn += rate[i] * a.up[i];
+        w[i] = rate[i] * RAD_PER_COUNT * DT_S * ticks;
+    }
+    a.heading += turn * ticks * (DT_S / GYRO_COUNTS_PER_DEG_S);
+    turn_up(w);
+}
+
 void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_drive, bool sample_new, bool motors_on, attitude_t *out)
 {
     if (sample_new) {
@@ -181,7 +205,6 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
         /* What the accelerometer would feel without the drive wheel's push. Forward is level and towards -x. One count a
            tick more is 0.8 g for that one tick: wrong now, right on average, so nothing below may cut it off. */
         float push = (float)(enc_drive - a.last_drive) * cfg.metres_per_count / (DT_S * DT_S * G);
-        a.last_drive = enc_drive;
         force[0] += push * a.up[2];
         force[2] -= push * a.up[0];
 
@@ -193,6 +216,15 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
         } else {
             a.held = false;
             watch_stillness(raw, force);
+        }
+
+        /* Over missed ticks the body was turned by the rate before them. Its way to the new rate was rather a straight line:
+           add the other half. */
+        if (a.missed > 0) {
+            float more[3];
+            for (int i = 0; i < 3; i++) { more[i] = raw[i] - a.bias[i] - a.rate[i]; }
+            turn_by_rates(more, 0.5f * (float)a.missed);
+            a.missed = 0;
         }
 
         bool calm = true;
@@ -216,12 +248,12 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
             w[i] = (a.rate[i] * RAD_PER_COUNT + pull * err[i]) * DT_S;
         }
         a.heading += (a.rate[0] * u[0] + a.rate[1] * u[1] + a.rate[2] * u[2]) * (DT_S / GYRO_COUNTS_PER_DEG_S);
-        /* up += up x w, with the second-order term, then back to length 1 */
-        float d[3] = {u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]};
-        float dd[3] = {d[1] * w[2] - d[2] * w[1], d[2] * w[0] - d[0] * w[2], d[0] * w[1] - d[1] * w[0]};
-        for (int i = 0; i < 3; i++) { a.up[i] += d[i] + 0.5f * dd[i]; }
-        normalise(a.up);
+        turn_up(w);
+    } else if (a.have && a.missed < MISSED_MOST) {
+        a.missed++;
+        turn_by_rates(a.rate, 1.0f);
     }
+    a.last_drive = enc_drive;
 
     const float *u = a.up;
     float y = u[1] > 1.0f ? 1.0f : u[1] < -1.0f ? -1.0f : u[1];

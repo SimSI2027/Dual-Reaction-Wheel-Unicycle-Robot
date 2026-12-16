@@ -25,6 +25,7 @@ static double noise_g, noise_a;
 static uint32_t seed = 1;
 static attitude_t at;
 static int tick_no;
+static bool lost; /* the sample of this tick does not arrive */
 
 static double uniform(void)
 {
@@ -65,7 +66,7 @@ static void step(const motion_t *m, bool motors_on)
 {
     int16_t g[3], a[3];
     sense(m, g, a);
-    attitude_update(g, a, (int16_t)m->drive, true, motors_on, &at);
+    attitude_update(g, a, (int16_t)m->drive, !lost, motors_on, &at);
     tick_no++;
 }
 
@@ -232,7 +233,7 @@ static void test_driving(void)
     CHECK(off(3, 1) < 0.02);
 }
 
-/* A missing sample changes nothing; the first sample gives a sane answer at once. */
+/* The first sample gives a sane answer at once; without any there is none. Missed samples: the next test. */
 static void test_samples(void)
 {
     const int16_t g[3] = {500, 500, 500}, a0[3] = {0, 0, 0};
@@ -241,11 +242,58 @@ static void test_samples(void)
     CHECK(!at.settled && at.roll_cd == 0);
     rest(3.0, 1.0, 2.0);
     attitude_t before = at;
-    for (int i = 0; i < 10; i++) { attitude_update(g, a0, 0, false, true, &at); }
+    for (int i = 0; i < 10; i++) { attitude_update(g, a0, 0, false, true, &at); } /* at rest, so nothing to go on with */
     CHECK(at.roll_cd == before.roll_cd && at.pitch_cd == before.pitch_cd && at.heading_cd == before.heading_cd);
     fresh(&SIM);
     attitude_update(g, a0, 0, true, false, &at); /* all zero: no direction at all */
     CHECK(at.roll_deg == at.roll_deg && at.pitch_deg == at.pitch_deg);
+}
+
+/*
+ * S7 (REVIEW-S6, C3): a body that turns while samples are missing has turned. Rocking as the standing robot does, only
+ * harder, and turning on the spot. `skip` of every `every` samples are missing. Returns the worst error of roll and pitch.
+ */
+static double gap_error(int every, int skip, double *heading_error)
+{
+    fresh(&SIM);
+    rest(3.0, 1.0, 2.0);
+    const double h0 = at.heading_deg;
+    double worst = 0, heading = 0;
+    motion_t m = {3, 1, 0, 0, 0, 0, 0};
+    for (int i = 0; i < 2000; i++) {
+        const double t = i * DT, w1 = 6.283 * 1.3, w2 = 6.283 * 2.1;
+        m.r = 3 + 4 * sin(w1 * t);
+        m.p = 1 + 5 * sin(w2 * t);
+        m.dr = 4 * w1 * cos(w1 * t);
+        m.dp = 5 * w2 * cos(w2 * t);
+        m.dy = 30 * sin(0.7 * t);
+        heading += m.dy * DT;
+        lost = i % every >= every - skip;
+        step(&m, true);
+        worst = fmax(worst, off(m.r, m.p));
+    }
+    lost = false;
+    *heading_error = fabs(at.heading_deg - h0 - heading);
+    return worst;
+}
+
+static void test_gaps(void)
+{
+    double h, whole = gap_error(1, 0, &h);
+    CHECK(whole < 0.5 && h < 0.5);
+    CHECK(gap_error(2, 1, &h) < whole + 0.15 && h < 0.5);
+    CHECK(gap_error(4, 3, &h) < whole + 0.7 && h < 0.5); /* during the gap it can only guess; nothing of it stays */
+    CHECK(off(3 + 4 * sin(6.283 * 1.3 * 9.995), 1 + 5 * sin(6.283 * 2.1 * 9.995)) < 0.9);
+    /* three ticks, then no more: whoever falls silent is not followed for ever */
+    fresh(&SIM);
+    rest(3.0, 1.0, 2.0);
+    motion_t m = {3, 1, 0, 0, 0, 0, 0};
+    m.dr = 100;
+    step(&m, true); /* 0.5 deg */
+    lost = true;
+    for (int i = 0; i < 50; i++) { step(&m, true); }
+    lost = false;
+    CHECK(fabs(at.roll_deg - 5.0) < 0.05);
 }
 
 /* core/fw_math.h against the PC's library. */
@@ -272,5 +320,6 @@ int main(void)
     test_drift();
     test_driving();
     test_samples();
+    test_gaps();
     return t_done("attitude");
 }

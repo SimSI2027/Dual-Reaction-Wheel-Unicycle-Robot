@@ -40,6 +40,7 @@ Dependencies go one way: `app` → `core` → nothing; `app` → `hal` → `boar
 | Module | Does | Requirement | Status |
 |---|---|---|---|
 | `sf_run` | the rules while the motors are on; the soft-start phase | SF-1 to SF-5, SF-8, SF-9, SF-14, SF-21, CT-13 | done; H1, H3, R1 |
+| `sample` | refuses gyro readings no body can have made | SF-8 | done; `test_sample`, M17 |
 | `supervisor` | mode, start checks, fault hold, dead-man, held direction, button, write and update gates, output gate, watchdog flow and lockout | SF-6, SF-7, SF-10 to SF-13, SF-16 to SF-20, CT-1 | done; H1, H2 |
 | `proto_parser` | bytes to frames; the independent stop matcher | PR-3 to PR-8, SF-15, SF-17 | done; H5 |
 | `joystick` | angle to drive target and turn | PR-9 | done; H2 |
