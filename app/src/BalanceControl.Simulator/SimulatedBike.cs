@@ -34,7 +34,7 @@ public sealed class SimulatorOptions
     /// <summary>Demo mode: a second, monitor-only robot is in range as well (see SimulatedMonitorProfile).</summary>
     public bool SecondRobot { get; set; }
 
-    /// <summary>Demo mode: the simulated flywheel unicycle is in range as well.</summary>
+    /// <summary>Demo mode: the simulated dual-reaction-wheel unicycle is in range as well.</summary>
     public bool Unicycle { get; set; }
 }
 

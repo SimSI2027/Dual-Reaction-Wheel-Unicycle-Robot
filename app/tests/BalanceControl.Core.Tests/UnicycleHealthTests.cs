@@ -192,7 +192,7 @@ public sealed class UnicycleHealthTests
         Assert.Contains("moved", rig.Point.Record(), StringComparison.Ordinal);
         rig.WheelA = 9;
         rig.Advance(1300);
-        Assert.Contains("flywheels", rig.Point.Record(), StringComparison.Ordinal);
+        Assert.Contains("reaction wheels", rig.Point.Record(), StringComparison.Ordinal);
         rig.WheelA = 0;
         rig.Silent = true;
         rig.Advance(1300);
@@ -305,7 +305,7 @@ public sealed class UnicycleHealthTests
         rig.Idle(600);
         var status = rig.Coach.Evaluate();
         Assert.Equal(StartupStep.Fell, status.Step);
-        Assert.Contains("flywheels read", status.Instruction, StringComparison.Ordinal);
+        Assert.Contains("reaction wheels read", status.Instruction, StringComparison.Ordinal);
     }
 
     [Fact]

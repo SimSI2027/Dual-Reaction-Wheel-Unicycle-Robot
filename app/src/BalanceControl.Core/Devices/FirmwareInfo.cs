@@ -57,7 +57,7 @@ public sealed record FirmwareInfo
     /// <summary>The firmware understands the two zero commands (calibrate, factory zeros).</summary>
     public bool CanCalibrate { get; init; }
 
-    /// <summary>Flywheel speeds at which the firmware itself stops, lowest first; empty: it has none.</summary>
+    /// <summary>Reaction wheel speeds at which the firmware itself stops, lowest first; empty: it has none.</summary>
     public IReadOnlyList<FirmwareLimit> WheelLimits { get; init; } = [];
 
     /// <summary>The same for the drive wheel.</summary>

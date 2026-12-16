@@ -140,12 +140,12 @@ public sealed class WheelGaugeTests
     {
         var monitor = new WheelMonitor(new FakeTimeProvider());
         var frame = monitor.Update(Line(1, 47, -3, 0), false)!;
-        Assert.Equal(["Flywheel A", "Flywheel B", "Drive wheel"], frame.All.Select(w => w.Name));
-        Assert.Equal("Flywheel A: 47, clockwise, close to the limit, peak 47", frame.A.Spoken);
-        Assert.Equal("Flywheel B: -3, anticlockwise, calm, peak -3", frame.B.Spoken);
+        Assert.Equal(["Reaction wheel A", "Reaction wheel B", "Drive wheel"], frame.All.Select(w => w.Name));
+        Assert.Equal("Reaction wheel A: 47, clockwise, close to the limit, peak 47", frame.A.Spoken);
+        Assert.Equal("Reaction wheel B: -3, anticlockwise, calm, peak -3", frame.B.Spoken);
         Assert.Equal("Drive wheel: 0, still, peak 0", frame.Drive.Spoken);
         Assert.Equal(WheelBand.Warning, frame.Worst);
-        Assert.StartsWith("Flywheels, standing: Warning from 45, the app stops at 60.", frame.Legend, StringComparison.Ordinal);
+        Assert.StartsWith("Reaction wheels, standing: Warning from 45, the app stops at 60.", frame.Legend, StringComparison.Ordinal);
         Assert.Contains("while turning: Warning from 60, the app stops at 100", monitor.Update(Line(2, 47, -3, 0), true)!.Legend, StringComparison.Ordinal);
     }
 
@@ -165,17 +165,17 @@ public sealed class WheelGaugeTests
         Assert.Equal("All wheels calm.", monitor.Announcement);
         time.Advance(TimeSpan.FromSeconds(2.1));
         monitor.Update(Line(4, 52, 5, 0), false);
-        Assert.Equal("Flywheel A close to the limit: 52.", monitor.Announcement);
+        Assert.Equal("Reaction wheel A close to the limit: 52.", monitor.Announcement);
         monitor.Update(Line(5, 55, 5, 0), false);
-        Assert.Equal("Flywheel A close to the limit: 52.", monitor.Announcement); // the number alone is no news
+        Assert.Equal("Reaction wheel A close to the limit: 52.", monitor.Announcement); // the number alone is no news
 
         time.Advance(TimeSpan.FromSeconds(0.2));
         monitor.Update(Line(6, 61, -64, 0), false);
-        Assert.Equal("Flywheel A at the stop limit: 61. Flywheel B at the stop limit: -64.", monitor.Announcement); // at once
+        Assert.Equal("Reaction wheel A at the stop limit: 61. Reaction wheel B at the stop limit: -64.", monitor.Announcement); // at once
 
         time.Advance(TimeSpan.FromSeconds(1));
         monitor.Update(Line(7, 3, 3, 0), false);
-        Assert.StartsWith("Flywheel A at the stop limit", monitor.Announcement, StringComparison.Ordinal);
+        Assert.StartsWith("Reaction wheel A at the stop limit", monitor.Announcement, StringComparison.Ordinal);
         time.Advance(WheelMonitor.AnnounceEvery);
         monitor.Update(Line(8, 3, 3, 0), false);
         Assert.Equal("All wheels calm.", monitor.Announcement);

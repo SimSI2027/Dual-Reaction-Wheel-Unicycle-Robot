@@ -7,6 +7,14 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **New name: Dual-Reaction-Wheel Unicycle Robot.** The repository, the documentation and the app's About page carry it; old links lead
+  to the new address. The unicycle comes first now, the bicycle is the second supported robot. The app is still called Balance Control,
+  and `BalanceControl.exe` keeps its name.
+- The two big wheels of the unicycle are called **reaction wheel A and B** everywhere, not flywheels.
+- The project says plainly that it is a preview: versions stay 0.x, and 1.0.0 is reserved for the showcase.
+
 ## [0.6.1] - 2026-12-14
 
 Three fixes from the first standing runs of the reworked unicycle firmware, and its balance zero calibrated by the app. Tested in the
@@ -362,9 +370,9 @@ Built and tested against the simulator only when it was made; it ran on the bike
 - Decoder for the bike's BLE telemetry (roll, gyro, reaction wheel, PID gains, battery),
   used by `diff` and `report`; `ble-inspect --label` saves a capture.
 
-[Unreleased]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.6.1...HEAD
-[0.6.1]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.6.0...v0.6.1
-[0.6.0]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.2...v0.6.0
-[0.5.2]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.1...v0.5.2
-[0.5.1]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.0...v0.5.1
-[0.5.0]: https://github.com/SimSI2027/STM32-Balance-Control/releases/tag/v0.5.0
+[Unreleased]: https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/compare/v0.5.2...v0.6.0
+[0.5.2]: https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/compare/v0.5.1...v0.5.2
+[0.5.1]: https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/releases/tag/v0.5.0

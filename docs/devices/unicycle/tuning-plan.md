@@ -1,7 +1,7 @@
 # Tuning plan
 
 **Since U10 the owner's standing approval covers every balance gain, RAM only**: one parameter per run, at most 20 % per step, told
-before, read back, logged. Order and reasons: [ledger](../../development/LEDGER.md), "Why the flywheels run away". The first part below is the plan for the damping (U8).
+before, read back, logged. Order and reasons: [ledger](../../development/LEDGER.md), "Why the reaction wheels run away". The first part below is the plan for the damping (U8).
 
 ## Commands
 
@@ -65,13 +65,13 @@ without key 9. Applying the frame also reloads the stored roll and pitch zeros, 
 |---|---|---|---|
 | U8 run | 50 | - | shakes at 14 Hz, peaks of 65 deg/s |
 | U9, 12:19 | 50 -> 40, on USB power only, switch off | **passed**: 50 again after USB out and in | taken at the first try, the other four values unchanged |
-| U9, 12:22 | 50 -> 40, on battery | - | taken; run of 26 s with four taps: **no shake** ([findings](findings.md)). Ended by the flywheel limit |
-| U10, 12:58 | 40 -> 50 -> 40, turn-rate I 25 -> 20, flywheel speed P 8 -> 9, **over BLE**, USB power only | **passed for all three pages** (13:02) | all taken at the first try, the other values unchanged. 40 was still there from U9: USB had kept the board on |
+| U9, 12:22 | 50 -> 40, on battery | - | taken; run of 26 s with four taps: **no shake** ([findings](findings.md)). Ended by the reaction wheel limit |
+| U10, 12:58 | 40 -> 50 -> 40, turn-rate I 25 -> 20, reaction wheel speed P 8 -> 9, **over BLE**, USB power only | **passed for all three pages** (13:02) | all taken at the first try, the other values unchanged. 40 was still there from U9: USB had kept the board on |
 | U10, 13:08 | pitch D 50 -> 40 | - | runs at 13:10 and 13:13: no shake. **40 confirmed** |
 | U10, 13:15 | turn-rate I 25 -> 20 -> 16, pitch D stays 40 | - | taken; 30 s run to the time limit. Heading part smaller (mean 4 against 10). One run |
-| U10, 13:19 | flywheel speed P 8 -> 9, the other two stay | - | taken; second 30 s run to the time limit, with the first spins. No clear gain, not worse |
-| U10, 13:25 | turn-rate I 16 -> 13, the other two stay | - | taken; calm for 8 s, then a spin held 1.8 s ran the flywheels to 112. The spin did it, not the gain. Repeat without spins |
-| U10, 13:46 | after a full power cycle (factory values read back): turn-rate I 13, speed P 9, pitch D 40 | passed again | taken; calmest standing so far, then three spins, ended by flywheel 61 |
+| U10, 13:19 | reaction wheel speed P 8 -> 9, the other two stay | - | taken; second 30 s run to the time limit, with the first spins. No clear gain, not worse |
+| U10, 13:25 | turn-rate I 16 -> 13, the other two stay | - | taken; calm for 8 s, then a spin held 1.8 s ran the reaction wheels to 112. The spin did it, not the gain. Repeat without spins |
+| U10, 13:46 | after a full power cycle (factory values read back): turn-rate I 13, speed P 9, pitch D 40 | passed again | taken; calmest standing so far, then three spins, ended by reaction wheel 61 |
 | U10, 13:58 | same gains, start by the app | - | full 30 s with moves and spins, peak 50. Best run so far. Next: turn-rate D 40 -> 32 for smoothness |
 | U10, 14:01 | turn-rate D 40 -> 32 | - | full 30 s, stands steadier sideways (0.04 deg against 0.11 to 0.14). Kept. Next: drive speed I 100 -> 80 |
 | U10, 14:07 | drive speed I 100 -> 80 | - | full 30 s. Standing the same, smaller swing after a press, owner: slightly better. Kept. Next: pitch P 1550 -> 1700 |

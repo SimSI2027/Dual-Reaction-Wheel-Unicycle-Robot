@@ -20,13 +20,13 @@ These rules add to [the safety rules](../../guides/safety.md).
    `stm32bc dump <port> --sequence auto` with the power switch **off** (owner approval 2026-12-12). In
    the bootloader the chip lets go of the motor pins, so never do it on battery power.
 3. "Start balancing" (key 1 or the user button) only through the app's arming flow or `uni drive --supervised`, with the owner at the power switch.
-4. The flywheels are bare and fast on 22 V. If anything moves unexpectedly: **let it fall and
+4. The reaction wheels are bare and fast on 22 V. If anything moves unexpectedly: **let it fall and
    switch off**. Never catch or hold it.
 5. Default: lying on its side, switched off. Ask before each power step; switch off afterwards.
 6. Open the USB port only through `ListenOnlyPort` (DTR/RTS off before open).
 7. Over BLE, apart from rule 2: connect, read and subscribe only. Never write `FFE2`.
 8. Since 2026-12-14 the robot runs a private reworked firmware 1.0.0. **It passed stage 4 on the real robot and stays** (owner,
-   2026-12-14): it balanced 30 s, and its stop key, its stop 3 s after a lost link and its flywheel-speed stop worked on the robot. Its
+   2026-12-14): it balanced 30 s, and its stop key, its stop 3 s after a lost link and its reaction-wheel-speed stop worked on the robot. Its
    stop on a frozen sensor is untested, and its link-loss stop is a backup that no rule here relies on. Starts follow the normal arming
    flow below, no longer the stage-4 plan. Its stock program differs from the vendor source, but (read 2026-12-12) has the same parser,
    no command timeout, a start without checks, the rewritten zero and the 15° cut-off.
@@ -59,11 +59,11 @@ The unicycle falls when it stops, and its start, forward, back and spins have ru
 | Run length | 3 s by default; 10 or 30 s by choice, for this session only |
 | While running | released: right after the start and then every 200 ms while no direction is held. A direction: three times 200 ms apart, then once a second, so that its release finds the line free; directions only after 1.5 s. Letting go of a direction means released: it keeps balancing |
 | Emergency stop | **Space or Esc at any time while connected, armed or not** (owner, 2026-12-13), and the STOP button: key 2, then released |
-| **A run ends** | at the time limit, Space or Esc, no input for 300 ms, focus loss, leaving the page, telemetry older than 0.6 s, battery below 23.0 V, a flywheel above 60 (100 while turning), a lean over 8°, a changed gain, garbled lines, a failed write, closing, sleep or a crash |
+| **A run ends** | at the time limit, Space or Esc, no input for 300 ms, focus loss, leaving the page, telemetry older than 0.6 s, battery below 23.0 V, a reaction wheel above 60 (100 while turning), a lean over 8°, a changed gain, garbled lines, a failed write, closing, sleep or a crash |
 | A stop | key 2, then released 200 ms later; then disarmed. Confirmed only when both were acknowledged, else retried. **It falls when it stops**: that is why it stands on a mat |
-| After a stop | if it is still upright with turning flywheels 3 s later: "switch it off" |
+| After a stop | if it is still upright with turning reaction wheels 3 s later: "switch it off" |
 | Link lost | the robot keeps its last command. **Switch it off.** If a stop is owed, or it was balancing in its last readings (also when started with its own button, also disarmed), the app says so in red, keeps trying to reconnect, sends stop first and stays disarmed. Found balancing within 10 s of a reconnect: stop at once. "Stopped" is said only after an acknowledged stop |
-| After a flywheel reached 100 | no new start until it was switched off and on: the link was away for 5 s, or the first battery reading of a new link is 0.00 V (only seen just after switching on). The firmware may have moved its zero |
+| After a reaction wheel reached 100 | no new start until it was switched off and on: the link was away for 5 s, or the first battery reading of a new link is 0.00 V (only seen just after switching on). The firmware may have moved its zero |
 
 Closing a connection that never started the robot sends nothing: a stop could drop a robot that was started at its
 own button. Space and Esc always send.
@@ -72,11 +72,11 @@ own button. Space and Esc always send.
 above holds unchanged, and the app adds only this, after it read a version on the fourth settings page in the same connection:
 
 - its own zeros from that page are used for every angle in the table;
-- a start the firmware refuses (both flywheels and the drive wheel read exactly 0 for 2 s) ends the run with the normal stop;
+- a start the firmware refuses (both reaction wheels and the drive wheel read exactly 0 for 2 s) ends the run with the normal stop;
 - after each run, once the robot lies still, the app turns the four pages again and shows why the run ended;
 - the link-lost message adds that the firmware stops by itself after 3 s. **The power switch stays the only dependable stop**,
   and the app still owes and sends every stop;
-- two more frames, RAM only: "calibrate the balance zero" (once per click, in a supervised run, stick released, flywheels calm,
+- two more frames, RAM only: "calibrate the balance zero" (once per click, in a supervised run, stick released, reaction wheels calm,
   6 s of run time left) and "factory zeros" (disarmed, lying still). Since 2026-12-14 (owner) the app also sends "calibrate" by itself,
   once per switch-on, in the first supervised run after it has balanced calmly for 1.5 s with the stick released, behind the same gates;
   a result more than 0.3° from the owner's measured roll zero (3.5) is undone with "factory zeros" once it lies still. They are never sent to the stock program: the encoder
@@ -95,9 +95,9 @@ sends key 2 and released first. Armed but not started for 5 minutes: the app dis
 | Hazard | Effect | Source |
 |---|---|---|
 | No command timeout | link lost while the stick is held: keeps driving or spinning | `APP_Control` |
-| Start has no checks | starts at any lean or while held; flywheels can go to full speed | `Key`, `APP_Control` |
-| Held upright while started | the roll loop and positive wheel-speed feedback run the flywheels up; the drive wheel also runs | control interrupt |
-| Roll zero rewrites itself | after flywheels spin fast with the stick released, the current lean becomes "upright"; if that lean is large, start runs while lying | control interrupt |
+| Start has no checks | starts at any lean or while held; reaction wheels can go to full speed | `Key`, `APP_Control` |
+| Held upright while started | the roll loop and positive wheel-speed feedback run the reaction wheels up; the drive wheel also runs | control interrupt |
+| Roll zero rewrites itself | after reaction wheels spin fast with the stick released, the current lean becomes "upright"; if that lean is large, start runs while lying | control interrupt |
 | Parser can lock up | one bad key frame and Bluetooth stop no longer works | `USART2_IRQHandler` |
 | `AA` frames | overwrite gains; a broken one can corrupt memory | `USART2_IRQHandler` |
 | Key 6 while driving | releasing the stick no longer stops the drive wheel | `APP_Control` |

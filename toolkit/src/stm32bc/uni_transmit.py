@@ -1,4 +1,4 @@
-"""Transmit path for the flywheel unicycle: the ONLY code that writes to that robot.
+"""Transmit path for the dual-reaction-wheel unicycle: the ONLY code that writes to that robot.
 
 Separate from the bike's ``transmit.py`` on purpose: nothing the bike may receive can reach the
 unicycle through here, and the reverse. Enforced here (see docs/devices/unicycle/safety.md):

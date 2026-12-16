@@ -298,7 +298,7 @@ public sealed class ScreenshotRunner(
             await Settle(700);
             await Capture("state-unicycle-running");
 
-            // The wheel display: driving ahead, then in a turn, where the flywheels speed up and the limit is higher.
+            // The wheel display: driving ahead, then in a turn, where the reaction wheels speed up and the limit is higher.
             await ScrollTo<Controls.WheelsPanel>();
             await Capture("state-unicycle-wheels");
             input.PointerIntent = DriveIntent.None;

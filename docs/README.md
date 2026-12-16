@@ -1,4 +1,4 @@
-# Documentation
+# Documentation: Dual-Reaction-Wheel Unicycle Robot
 
 ## Guides
 
@@ -6,14 +6,7 @@
 - [Starting the robots](guides/starting-the-robots.md)
 - [Bluetooth pairing](guides/bluetooth-pairing.md)
 
-## Self-balancing bicycle
-
-- [Hardware](devices/bike/hardware.md)
-- [Protocol](devices/bike/protocol.md)
-- [Start-up procedure](devices/bike/startup-procedure.md)
-- [Live test plan](devices/bike/live-test-plan.md)
-
-## Flywheel unicycle (experimental)
+## Dual-reaction-wheel unicycle (experimental)
 
 - [Safety rules](devices/unicycle/safety.md)
 - [Hardware](devices/unicycle/hardware.md)
@@ -21,6 +14,13 @@
 - [First contact](devices/unicycle/first-contact.md) and [first start plan](devices/unicycle/first-start-plan.md)
 - [Tuning plan](devices/unicycle/tuning-plan.md)
 - [Findings](devices/unicycle/findings.md)
+
+## Self-balancing bicycle (second supported robot)
+
+- [Hardware](devices/bike/hardware.md)
+- [Protocol](devices/bike/protocol.md)
+- [Start-up procedure](devices/bike/startup-procedure.md)
+- [Live test plan](devices/bike/live-test-plan.md)
 
 ## Open firmware for the unicycle (specification)
 

@@ -1,4 +1,4 @@
-# Flywheel unicycle (Xingluo). Derived from the vendor source. Only the Bluetooth status line
+# Dual-reaction-wheel unicycle (Xingluo). Derived from the vendor source. Only the Bluetooth status line
 # has been checked on the robot (2026-12-12); it shows the firmware is a different build.
 # Details and evidence: docs/devices/unicycle/protocol.md
 device: xingluo-flywheel-unicycle
@@ -66,8 +66,8 @@ calm_settings:
 reworked_firmware:
   page_4: "G<roll zero x100> H<pitch zero x100> I<version> J<reason> K<flags>"  # stock: 300 100 0 0 0
   version: major*100 + minor*10 + patch, 100 = 1.0.0, 0 = stock program
-  reasons: {0: none, 1: tilt beyond 15 degrees, 2: battery low, 3: flywheel too fast,
-            4: flywheel command at its limit, 5: drive wheel too fast, 6: drive command at its limit,
+  reasons: {0: none, 1: tilt beyond 15 degrees, 2: battery low, 3: reaction wheel too fast,
+            4: reaction wheel command at its limit, 5: drive wheel too fast, 6: drive command at its limit,
             7: link silent for 3 s, 8: angle sensor data bad, 9: watchdog reset, 10: control tick late,
             20: start refused not near the zeros, 21: start refused still moving (1.5 degrees in 0.5 s),
             22: start refused a wheel is turning, 23: start refused battery below 23.0 V,
@@ -124,7 +124,7 @@ frames:
 caps:
   flywheel_pwm: 3500      # of 3599
   drive_pwm: 6000         # of 7199
-  pwm_step_per_5ms: 800   # flywheels only
+  pwm_step_per_5ms: 800   # reaction wheels only
   drive_target: 12        # counts per 5 ms, fixed by joystick direction
   turn_rate_command: 600  # gyro counts
   tilt_cutoff_deg: 15     # from the zero, for more than 30 ms

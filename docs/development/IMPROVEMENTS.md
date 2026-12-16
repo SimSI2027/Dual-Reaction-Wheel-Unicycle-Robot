@@ -106,7 +106,7 @@ Three parts, each finished before the next:
 *Risks*
 - It breaks the project's first rule, **never flash**. It needs a written plan, new rules and the owner's approval first.
 - A failed write or a lost setting can cost the only working robot. The backup has never been restored.
-- A bug here drives bare flywheels at 22 V. The app's limits do not help if the firmware misbehaves.
+- A bug here drives bare reaction wheels at 22 V. The app's limits do not help if the firmware misbehaves.
 - The licence of the vendor source is unclear: nothing derived from it may be published.
 - The app's limits, calm settings and messages match the present program. All must be checked again.
 

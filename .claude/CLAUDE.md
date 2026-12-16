@@ -1,6 +1,7 @@
 # CLAUDE.md
 
-Toolkit for discovering and reverse engineering an STM32F103C6 self-balancing **bicycle**
+**Dual-Reaction-Wheel Unicycle Robot** project: app, toolkit, docs and an open firmware in the making. This file began with its
+second robot, an STM32F103C6 self-balancing **bicycle**
 (reaction wheel for roll, N20 rear drive, MG995 front steering). It is *not* a two-wheel
 differential balance robot.
 
@@ -79,7 +80,7 @@ If a step would break a rule, stop and explain instead. Full text: `docs/guides/
 
 ## Unicycle (second robot): start and joystick only in supervised verification
 
-A flywheel unicycle (two bare flywheels, 22 V; docs `docs/devices/unicycle/`). The rules above
+A dual-reaction-wheel unicycle (two bare reaction wheels, 22 V; docs `docs/devices/unicycle/`). The rules above
 are about the bike; for the unicycle:
 
 - **The app** (owner's work order U4, 2026-12-13): `SafetyController` may send the unicycle key 2 and the
@@ -132,12 +133,12 @@ are about the bike; for the unicycle:
 - Listen with `stm32bc uni monitor <COM port or address>` (never writes), or
   `stm32bc uni-listen <port> --link usb|bt`.
 - **The robot runs the private reworked firmware 1.0.0 since 2026-12-14; it passed stage 4 on the real robot and stays** (owner,
-  2026-12-14): it balanced 30 s, and its stop key, its link-loss stop (3.0 s) and its flywheel-speed stop worked on the robot. Its
+  2026-12-14): it balanced 30 s, and its stop key, its link-loss stop (3.0 s) and its reaction-wheel-speed stop worked on the robot. Its
   frozen-sensor stop is untested; its link-loss stop is a backup, never relied on. Starts follow the normal arming flow (supervised
   verification, checklist), no longer the stage-4 plan. Its stock program is in `.local/Vendor/firmware/` (chip 0x414, 256 KB, never publish; differs from the vendor source), and
   writing it back is proven; that needs a new approval. Trust `docs/devices/unicycle/protocol.md`.
 - "Start balancing" (key 1 or the user button) only through the normal arming flow in supervised verification, never unattended.
-- Flywheels: if anything moves unexpectedly, the owner lets it fall and switches off; never
+- Reaction wheels: if anything moves unexpectedly, the owner lets it fall and switches off; never
   ask to catch or hold it. Default: on its side, switched off. Ask before each power step.
 - The power switch is the only dependable stop (the reworked firmware's 3 s link-loss stop is a backup; the stock program has none).
 

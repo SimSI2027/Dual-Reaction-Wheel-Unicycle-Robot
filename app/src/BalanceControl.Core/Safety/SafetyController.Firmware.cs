@@ -14,7 +14,7 @@ namespace BalanceControl.Core.Safety;
 /// <list type="bullet">
 /// <item>the firmware's own zeros are used for every angle check, and its reason for the last refused start or
 /// stop is shown; after each run the pages are turned once more, lying still, to read both;</item>
-/// <item>a start that the firmware refuses (no flywheel moves after key 1) ends the run at once;</item>
+/// <item>a start that the firmware refuses (no reaction wheel moves after key 1) ends the run at once;</item>
 /// <item>two new frames, to a reworked firmware only: "calibrate the balance zero", once, in a supervised run
 /// while it balances with the stick released, and "factory zeros", while it lies still with the motors off.
 /// Both change RAM only. Saving (key 9) stays forbidden;</item>
@@ -25,7 +25,7 @@ public sealed partial class SafetyController
 {
     /// <summary>
     /// A start the firmware took shows on a wheel within this time. 1.2 s was too short: a start near the
-    /// balance point showed its first flywheel count only after 0.75 s (USB) and the status lines over Bluetooth
+    /// balance point showed its first reaction wheel count only after 0.75 s (USB) and the status lines over Bluetooth
     /// at most 2 by 1.2 s (2026-12-14, 19:24); the robot balanced and the app stopped it. With its motors off the
     /// wheels read exactly 0, even held and jolted to 8° (19:12). A refusal missed costs little: the robot falls
     /// when let go, and the lean stop ends the run. A balancing robot stopped by mistake falls too.
@@ -35,12 +35,12 @@ public sealed partial class SafetyController
     /// <summary>Status lines without a turning wheel that it takes to call a start refused.</summary>
     private const int RefusalLines = 6;
 
-    /// <summary>The firmware calibrates only below this flywheel speed.</summary>
+    /// <summary>The firmware calibrates only below this reaction wheel speed.</summary>
     private const int CalibrationCalmWheel = 40;
 
     /// <summary>
-    /// The automatic calibration waits until neither flywheel has moved by more than this for <see cref="AutoCalmFor"/>.
-    /// The firmware refuses a calibration whose flywheels changed by more than 10 in its 5 seconds.
+    /// The automatic calibration waits until neither reaction wheel has moved by more than this for <see cref="AutoCalmFor"/>.
+    /// The firmware refuses a calibration whose reaction wheels changed by more than 10 in its 5 seconds.
     /// </summary>
     private const int AutoCalmBand = 8;
 
@@ -291,7 +291,7 @@ public sealed partial class SafetyController
     /// <summary>
     /// Once per connection, in a supervised run, the app asks a reworked firmware to measure its balance zero, when
     /// the zeros it holds are not near <see cref="BalanceRules.CalibrationTarget"/> (owner, 2026-12-14). Only after
-    /// the flywheels stayed calm for 1.5 s with the stick released, and only through the same gate as the button.
+    /// the reaction wheels stayed calm for 1.5 s with the stick released, and only through the same gate as the button.
     /// </summary>
     private void ConsiderAutoCalibrationLocked(BalanceRules rules, long now, TelemetrySnapshot snapshot, DriveCommand desired)
     {
@@ -323,7 +323,7 @@ public sealed partial class SafetyController
         _autoCalibrating = true;
         _calibrateRequested = "automatic";
         _journal.Add(EventCategory.State, EventSeverity.Warning, "Automatic calibration asked for",
-            string.Create(CultureInfo.InvariantCulture, $"zeros {_firmware!.ZeroRoll:0.00} and {_firmware.ZeroPitch:0.00}, target {rules.CalibrationTarget!.Roll:0.00} and {rules.CalibrationTarget.Pitch:0.00}; flywheels {a} and {b}, calm for {AutoCalmFor.TotalSeconds:0.0} s; once per connection, RAM only"));
+            string.Create(CultureInfo.InvariantCulture, $"zeros {_firmware!.ZeroRoll:0.00} and {_firmware.ZeroPitch:0.00}, target {rules.CalibrationTarget!.Roll:0.00} and {rules.CalibrationTarget.Pitch:0.00}; reaction wheels {a} and {b}, calm for {AutoCalmFor.TotalSeconds:0.0} s; once per connection, RAM only"));
     }
 
     // ---- a refused start ----------------------------------------------------------------------------
@@ -394,7 +394,7 @@ public sealed partial class SafetyController
 
         if (!snapshot.IsLive || snapshot.WheelPeak is not { } peak || peak >= CalibrationCalmWheel)
         {
-            return $"The flywheels must be calm first (below {CalibrationCalmWheel}).";
+            return $"The reaction wheels must be calm first (below {CalibrationCalmWheel}).";
         }
 
         var needed = FirmwareCalibrationTimeLocked() + CalibrationMargin + _link.Profile.Rules.MinFrameGap;

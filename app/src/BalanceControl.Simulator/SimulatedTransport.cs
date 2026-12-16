@@ -46,7 +46,7 @@ public sealed class SimulatedTransport : IBikeTransport, IDisposable
     /// <summary>The monitor-only demo robot, when <see cref="SimulatorOptions.SecondRobot"/> is set.</summary>
     public SimulatedBike? SecondRobot { get; }
 
-    /// <summary>The flywheel unicycle, when <see cref="SimulatorOptions.Unicycle"/> is set.</summary>
+    /// <summary>The dual-reaction-wheel unicycle, when <see cref="SimulatorOptions.Unicycle"/> is set.</summary>
     public SimulatedUnicycle? Unicycle { get; }
 
     public bool IsSimulated => true;

@@ -63,7 +63,7 @@ may tick the checklist, arm and start only after the owner, at the robot, confir
   until the next frame (no firmware timeout), also after Bluetooth drops.
 - **The power switch does not turn the board off while USB is plugged in.** To power down
   fully, switch off *and* unplug USB.
-- The reaction wheel is a steel flywheel on a motor rated at up to 3000 rpm. It can pinch
+- The reaction wheel is a steel reaction wheel on a motor rated at up to 3000 rpm. It can pinch
   fingers, catch hair or cables, and make the bike jump. When held upright it runs
   continuously.
 - 3S LiPo: never charge unattended, never short, stop using it if swollen. Use the balance

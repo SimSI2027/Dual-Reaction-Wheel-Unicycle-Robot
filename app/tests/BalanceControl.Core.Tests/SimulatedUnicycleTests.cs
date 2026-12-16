@@ -310,7 +310,7 @@ public sealed class SimulatedUnicycleTests
         world.Hold(DriveIntent.None, 1000);
         world.Robot.SetMismatch(4, 0); // something shifted on the robot
         world.Hold(DriveIntent.None, 2500);
-        Assert.Equal("Flywheel too fast", world.Safety.Status.Alert!.Title);
+        Assert.Equal("Reaction wheel too fast", world.Safety.Status.Alert!.Title);
         Assert.False(world.Robot.State.Started);
         Assert.False(world.Robot.State.ZeroMoved);
     }
@@ -448,7 +448,7 @@ public sealed class SimulatedUnicycleTests
 
         world.Robot.HoldAtZeros();
         world.Robot.PressStartButton();
-        world.Hold(DriveIntent.None, 400); // in the hand the flywheels speed up at once
+        world.Hold(DriveIntent.None, 400); // in the hand the reaction wheels speed up at once
         world.Robot.Release();
         world.Hold(DriveIntent.None, 400);
         Assert.True(world.Robot.State.Started);

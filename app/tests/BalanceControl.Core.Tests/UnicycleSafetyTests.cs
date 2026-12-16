@@ -566,7 +566,7 @@ public sealed class UnicycleSafetyTests
         var intent = new DriveIntent(ahead, left);
         (rig.WheelA, rig.WheelB) = (a0, b0);
         rig.Idle(300);
-        rig.Hold(intent, 100); // it begins with whatever the flywheels read
+        rig.Hold(intent, 100); // it begins with whatever the reaction wheels read
         (rig.WheelA, rig.WheelB) = (a, b);
         rig.Hold(intent, 300);
         Assert.Equal(released, rig.Names.Last() == UniRig.Neutral);

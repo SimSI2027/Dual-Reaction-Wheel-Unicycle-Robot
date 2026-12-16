@@ -1,6 +1,6 @@
 # stm32bc
 
-Discovery toolkit and safe Bluetooth controller for two STM32 self-balancing robots. Installing it:
+Discovery toolkit and safe Bluetooth controller of the Dual-Reaction-Wheel Unicycle Robot project: for the unicycle and for its second robot, a self-balancing bicycle. Installing it:
 [the project README](../README.md#the-python-toolkit). Rules before anything is sent to a robot:
 [safety](../docs/guides/safety.md).
 

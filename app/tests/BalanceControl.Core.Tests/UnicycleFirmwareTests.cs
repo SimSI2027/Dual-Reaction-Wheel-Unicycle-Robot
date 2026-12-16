@@ -168,7 +168,7 @@ public sealed class UnicycleFirmwareTests
         rig.Idle(25);
         Assert.True(rig.Safety.Status.IsRunning);
 
-        // No flywheel moves in the scripted robot: on the stock program that is not a refused start.
+        // No reaction wheel moves in the scripted robot: on the stock program that is not a refused start.
         rig.Idle(2500);
         Assert.True(rig.Safety.Status.IsRunning);
         var asked = rig.Safety.RequestCalibration("test");
@@ -323,7 +323,7 @@ public sealed class UnicycleFirmwareTests
         rig.Idle(25);
         (rig.WheelA, rig.WheelB) = (30, -30);
         rig.Idle(1000);
-        rig.Pages[3][3] = 3; // its own flywheel limit
+        rig.Pages[3][3] = 3; // its own reaction wheel limit
         (rig.WheelA, rig.WheelB) = (0, 0);
         rig.Upright(1.7, -95); // it fell
         rig.Idle(400);
@@ -333,7 +333,7 @@ public sealed class UnicycleFirmwareTests
         Assert.Equal(3, status.Firmware!.Reason);
         Assert.False(status.Firmware.ReasonIsRefusal);
         Assert.Equal("The robot stopped by itself", status.Alert!.Title);
-        Assert.Contains("a flywheel ran too fast", status.FirmwareNote, StringComparison.Ordinal);
+        Assert.Contains("a reaction wheel ran too fast", status.FirmwareNote, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -462,7 +462,7 @@ public sealed class UnicycleFirmwareTests
         Assert.Equal(3, status.Firmware!.Reason);
         Assert.Equal("The robot refused the start", status.Alert!.Title);
         Assert.Contains("still holds its last fault", status.FirmwareNote, StringComparison.Ordinal);
-        Assert.Contains("a flywheel ran too fast", status.FirmwareNote, StringComparison.Ordinal);
+        Assert.Contains("a reaction wheel ran too fast", status.FirmwareNote, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -548,7 +548,7 @@ public sealed class UnicycleFirmwareTests
         rig.CalibratesTo = (348, 103);
         Running(rig, TenSeconds);
         rig.Idle(1300);
-        Assert.Empty(rig.Firmware); // not before it balanced and its flywheels stayed calm for 1.5 s
+        Assert.Empty(rig.Firmware); // not before it balanced and its reaction wheels stayed calm for 1.5 s
         rig.Idle(800);
         Assert.Equal("calibrate_zero", Assert.Single(rig.Firmware).Name);
         Assert.Contains(rig.Journal.Snapshot(), e => e.Message == "Automatic calibration asked for");
@@ -654,7 +654,7 @@ public sealed class UnicycleFirmwareTests
 
     [Theory]
     [InlineData("unsupervised")]
-    [InlineData("flywheels restless")]
+    [InlineData("reaction wheels restless")]
     [InlineData("short run")]
     [InlineData("direction held")]
     public void The_app_calibrates_only_when_its_button_would(string what)
@@ -677,7 +677,7 @@ public sealed class UnicycleFirmwareTests
         Running(rig, what == "short run" ? TimeSpan.FromSeconds(3) : TenSeconds);
         for (var i = 0; i < 40; i++)
         {
-            if (what == "flywheels restless")
+            if (what == "reaction wheels restless")
             {
                 (rig.WheelA, rig.WheelB) = i % 2 == 0 ? (14, -2) : (2, -14);
                 rig.Idle(250);

@@ -45,7 +45,7 @@
       The bike is seen from behind: handlebar, frame, reaction wheel, rear tyre.
     -->
     <Geometry x:Key="Icon.Device.stm32-balance-bike">M6,4 L18,4 M12,4 L12,15.5 M7.5,10.5 A4.5,4.5 0 1 0 16.5,10.5 A4.5,4.5 0 1 0 7.5,10.5 M10.2,18.5 A1.8,3.5 0 1 0 13.8,18.5 A1.8,3.5 0 1 0 10.2,18.5</Geometry>
-    <!-- The unicycle from the front: two flywheels on an axle, and the drive wheel below. -->
+    <!-- The unicycle from the front: two reaction wheels on an axle, and the drive wheel below. -->
     <Geometry x:Key="Icon.Device.flywheel-unicycle">M9.5,9 L14.5,9 M12,4.5 L12,13.5 M2.5,9 A3.5,3.5 0 1 0 9.5,9 A3.5,3.5 0 1 0 2.5,9 M14.5,9 A3.5,3.5 0 1 0 21.5,9 A3.5,3.5 0 1 0 14.5,9 M10.2,17.5 A1.8,4 0 1 0 13.8,17.5 A1.8,4 0 1 0 10.2,17.5</Geometry>
     <Geometry x:Key="Icon.Device.Generic">M12,2.5 L12,5.5 M6,5.5 L18,5.5 L18,15 L6,15 Z M9.5,9.5 L9.5,10.5 M14.5,9.5 L14.5,10.5 M5.5,18.5 A2,2 0 1 0 9.5,18.5 A2,2 0 1 0 5.5,18.5 M14.5,18.5 A2,2 0 1 0 18.5,18.5 A2,2 0 1 0 14.5,18.5</Geometry>
 

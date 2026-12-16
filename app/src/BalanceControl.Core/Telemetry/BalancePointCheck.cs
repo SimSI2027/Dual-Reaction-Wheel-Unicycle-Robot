@@ -12,7 +12,7 @@ public enum BalancePointVerdict
     /// <summary>Within 1° of the stored zeros.</summary>
     Good,
 
-    /// <summary>1° to 2° off: a start may work with the flywheels turning steadily. The owner decides.</summary>
+    /// <summary>1° to 2° off: a start may work with the reaction wheels turning steadily. The owner decides.</summary>
     Marginal,
 
     /// <summary>More than 2° off, or the measurements disagree by more than 1°: no start.</summary>
@@ -31,7 +31,7 @@ public sealed record BalancePointReport(
 
 /// <summary>
 /// Compares the robot's true balance point with the zeros its firmware balances to
-/// (docs/devices/unicycle/first-contact.md, step C). About 3 to 5° of difference makes the flywheels
+/// (docs/devices/unicycle/first-contact.md, step C). About 3 to 5° of difference makes the reaction wheels
 /// run to full speed, so a start is allowed only after three measurements that agree.
 /// Receive only: it reads the telemetry history.
 /// </summary>
@@ -100,7 +100,7 @@ public sealed class BalancePointCheck
 
         if (snapshot.WheelPeak > rules.StillWheel)
         {
-            return "The flywheels must stand still.";
+            return "The reaction wheels must stand still.";
         }
 
         var samples = _telemetry.History(Window).Where(s => s.Pitch is not null).ToList();
@@ -188,9 +188,9 @@ public sealed class BalancePointCheck
             : spread > MaxSpread
                 ? (BalancePointVerdict.NoStart, string.Create(CultureInfo.CurrentCulture, $"No start: the measurements differ by {spread:0.0}°. Measure again."))
                 : off > NoStartBeyond
-                    ? (BalancePointVerdict.NoStart, $"No start: {offText}. The flywheels would run to full speed.")
+                    ? (BalancePointVerdict.NoStart, $"No start: {offText}. The reaction wheels would run to full speed.")
                     : off > GoodWithin
-                        ? (BalancePointVerdict.Marginal, $"Your decision: {offText}. It may balance with the flywheels turning steadily.")
+                        ? (BalancePointVerdict.Marginal, $"Your decision: {offText}. It may balance with the reaction wheels turning steadily.")
                         : (BalancePointVerdict.Good, $"Good: {offText}.");
         return new(verdict, points, offRoll, offPitch, spread, summary);
     }

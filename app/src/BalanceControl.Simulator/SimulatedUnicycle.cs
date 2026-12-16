@@ -61,10 +61,10 @@ public sealed record SimulatedUnicycleState(
     bool Garbling);
 
 /// <summary>
-/// A simulated flywheel unicycle that follows what its firmware is known to do
+/// A simulated dual-reaction-wheel unicycle that follows what its firmware is known to do
 /// (docs/devices/unicycle/protocol.md): the status line five times a second in pieces of 20 bytes,
 /// keys 1 and 2, the joystick angle as A + B with no timeout, the 15° cut-off, motors off below
-/// 22.2 V after 5 s, a start lying down that cancels itself, flywheels that run away when it is
+/// 22.2 V after 5 s, a start lying down that cancels itself, reaction wheels that run away when it is
 /// held or when its stored zero is not its balance point, a spin that stops itself above 160, a
 /// cut key frame that locks the parser, and a zero that rewrites itself after a fast run.
 /// The forces are simple and only shaped like the real ones; nothing here has been compared with a
@@ -86,7 +86,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
     private const double FlywheelLimit = 180;
     private const double SpinLimit = 160;
 
-    /// <summary>The flywheels can hold a zero that is this far off; beyond it they run away.</summary>
+    /// <summary>The reaction wheels can hold a zero that is this far off; beyond it they run away.</summary>
     private const double HoldableMismatch = 2.5;
 
     private readonly object _gate = new();
@@ -100,8 +100,8 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
     private double _roll = LyingRoll;
     private double _pitch = LyingPitch;
     private double _volts;
-    private double _lean; // flywheel speed that answers a sideways pull: A and B turn against each other
-    private double _turn; // flywheel speed that turns it: both the same way
+    private double _lean; // reaction wheel speed that answers a sideways pull: A and B turn against each other
+    private double _turn; // reaction wheel speed that turns it: both the same way
     private double _drive;
     private bool _started;
     private int _stick = 510;
@@ -503,7 +503,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
 
         if (!motors)
         {
-            // Coasting: bare flywheels take seconds to stand still, the drive wheel does not.
+            // Coasting: bare reaction wheels take seconds to stand still, the drive wheel does not.
             _lean = Coast(_lean, 1.2, dt);
             _turn = Coast(_turn, 1.2, dt);
             _drive = Coast(_drive, 0.15, dt);
@@ -544,7 +544,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
         var pull = _mismatchRoll - (_zeroRoll - StoredZeroRoll);
         if (held)
         {
-            // Held: the speed feedback winds the flywheels up, whichever way the hand leans.
+            // Held: the speed feedback winds the reaction wheels up, whichever way the hand leans.
             _lean += (pull >= 0 ? 1 : -1) * 110 * dt;
         }
         else if (Math.Abs(pull) > HoldableMismatch)

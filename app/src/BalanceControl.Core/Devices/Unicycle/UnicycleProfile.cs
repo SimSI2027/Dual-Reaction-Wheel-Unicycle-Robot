@@ -17,7 +17,7 @@ public static class UnicycleGatt
 }
 
 /// <summary>
-/// The flywheel unicycle: two bare flywheels keep it from falling sideways and turn it, a drive
+/// The dual-reaction-wheel unicycle: two bare reaction wheels keep it from falling sideways and turn it, a drive
 /// wheel balances it front to back. Start and joystick work on the robot (2026-12-13), but every run needs
 /// the owner next to it, so they stay supervised.
 /// <para>
@@ -35,11 +35,11 @@ public sealed class UnicycleProfile : IDeviceProfile
 
     public string Id => "flywheel-unicycle";
 
-    public string DisplayName => "Flywheel unicycle";
+    public string DisplayName => "Dual-reaction-wheel unicycle";
 
     public string ShortName => "unicycle";
 
-    public string Summary => "Two flywheels and one drive wheel. Bluetooth LE. Experimental.";
+    public string Summary => "Two reaction wheels and one drive wheel. Bluetooth LE. Experimental.";
 
     public CommandSupport Commands => CommandSupport.Supervised;
 
@@ -78,7 +78,7 @@ public sealed class UnicycleProfile : IDeviceProfile
         BenchActuatorLimit: 2,
         BenchAttitudeDrift: 5);
 
-    public TelemetryLabels Labels { get; } = new("Sideways lean", "Drive wheel", "Flywheel A", "V (6 cells)");
+    public TelemetryLabels Labels { get; } = new("Sideways lean", "Drive wheel", "Reaction wheel A", "V (6 cells)");
 
     public string TurnVerb => "Spin";
 
@@ -86,9 +86,9 @@ public sealed class UnicycleProfile : IDeviceProfile
     [
         new(DriveMode.Supervised, "Supervised verification", "Start, stop and tiny moves, with you next to it.", Posture.Unknown,
         [
-            "I can reach the power switch without a hand passing a flywheel.",
+            "I can reach the power switch without a hand passing a reaction wheel.",
             "It stands on a soft mat with 2 m clear all round, and nobody else is in the room.",
-            "Safety glasses are on; hair, sleeves and cables are away from the flywheels.",
+            "Safety glasses are on; hair, sleeves and cables are away from the reaction wheels.",
             "If anything goes wrong I let go, step back and let it fall. I never catch it.",
             "I switch it off as soon as it is down. Only the switch is a sure stop.",
         ]),
@@ -106,7 +106,7 @@ public sealed class UnicycleProfile : IDeviceProfile
     public static IReadOnlyList<TuningSnapshot> GainPages { get; } =
     [
         Page(700, 3, 33, 5, 25), // roll P, I, D; turn-rate P, I
-        Page(40, 8, 3, 1550, 3), // turn-rate D; flywheel speed P, I; pitch P, I
+        Page(40, 8, 3, 1550, 3), // turn-rate D; reaction wheel speed P, I; pitch P, I
         Page(50, 390, 100, 25, 30), // pitch D; drive speed P, I; heading P, I
         Page(300, 100, 0, 0, 0), // the two zeros, times 100
     ];
@@ -121,7 +121,7 @@ public sealed class UnicycleProfile : IDeviceProfile
     public static IReadOnlyList<ApprovedGains> CalmGains { get; } =
     [
         new(GainPages[0], Page(700, 3, 33, 5, 13), DriveCommand.Gains(1), "turn-rate I 13 (until the first spin)"),
-        new(GainPages[1], Page(32, 9, 3, 1400, 3), DriveCommand.Gains(2), "turn-rate D 32, flywheel speed P 9, pitch P 1400"),
+        new(GainPages[1], Page(32, 9, 3, 1400, 3), DriveCommand.Gains(2), "turn-rate D 32, reaction wheel speed P 9, pitch P 1400"),
         new(GainPages[2], Page(40, 390, 64, 25, 30), DriveCommand.Gains(3), "pitch D 40, drive speed I 64"),
     ];
 

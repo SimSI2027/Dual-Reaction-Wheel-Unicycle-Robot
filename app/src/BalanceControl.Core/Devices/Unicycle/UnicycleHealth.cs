@@ -4,7 +4,7 @@ using BalanceControl.Core.Telemetry;
 namespace BalanceControl.Core.Devices.Unicycle;
 
 /// <summary>
-/// The known ways the unicycle gets into trouble, read from its status line: flywheels running
+/// The known ways the unicycle gets into trouble, read from its status line: reaction wheels running
 /// away, a zero the firmware may have rewritten, a low battery, a silent line and a fall.
 /// </summary>
 internal sealed class UnicycleHealth(BalanceRules rules, DeviceSafetyRules safety, TimeProvider time) : IHealthRules
@@ -102,24 +102,24 @@ internal sealed class UnicycleHealth(BalanceRules rules, DeviceSafetyRules safet
         if (_runaway)
         {
             var together = Math.Sign(_a) == Math.Sign(_b);
-            findings.Add(Finding(HealthIssue.WheelRunaway, HealthLevel.Critical, string.Create(c, $"Flywheels are running away ({_a} and {_b})"),
+            findings.Add(Finding(HealthIssue.WheelRunaway, HealthLevel.Critical, string.Create(c, $"Reaction wheels are running away ({_a} and {_b})"),
                 together
                     ? "Both turn the same way: it keeps trying to turn towards a heading."
                     : "They turn against each other: it is being held, or its balance zero is not its real balance point.",
-                ["Power switch first.", "Let it fall; never catch it.", "Wait until both flywheels stand still."]));
+                ["Power switch first.", "Let it fall; never catch it.", "Wait until both reaction wheels stand still."]));
         }
         else if (_restartNeeded)
         {
             findings.Add(Finding(HealthIssue.WoundUp, HealthLevel.Warning, "Switch off before the next start",
                 "After a fast run the robot may have moved its own balance zero. Only switching off brings it back.",
-                ["Wait until both flywheels stand still.", "Switch it off for at least 5 seconds.", "Switch it on lying still and wait 15 seconds."]) with { OffersStartGuide = true });
+                ["Wait until both reaction wheels stand still.", "Switch it off for at least 5 seconds.", "Switch it on lying still and wait 15 seconds."]) with { OffersStartGuide = true });
         }
 
         if (_fellAt is { } fell && time.GetElapsedTime(fell, now) < FallShownFor)
         {
             findings.Add(Finding(HealthIssue.Fell, HealthLevel.Warning, "It fell over",
-                string.Create(c, $"Beyond {rules.CutoffLean:0}° the firmware cuts the motors, but the flywheels keep turning for a while."),
-                ["Keep your hands away until both flywheels stand still.", "Switch it off before you touch it."]) with { CanAcknowledge = true });
+                string.Create(c, $"Beyond {rules.CutoffLean:0}° the firmware cuts the motors, but the reaction wheels keep turning for a while."),
+                ["Keep your hands away until both reaction wheels stand still.", "Switch it off before you touch it."]) with { CanAcknowledge = true });
         }
 
         if (_battery is > 0 and { } volts && volts < safety.MinBattery)

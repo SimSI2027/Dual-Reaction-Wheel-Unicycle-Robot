@@ -112,7 +112,7 @@ public sealed partial class SafetyController
 
     private static string Received(TelemetrySnapshot s) => s.Profile.Balance is null
         ? $"roll {Fmt(s.Roll)} gyro {s.Gyro} wheel {s.Wheel}"
-        : $"lean {Fmt(s.Roll)} pitch {Fmt(s.Pitch)} flywheels {s.Wheel} {s.WheelB} drive {s.Gyro}";
+        : $"lean {Fmt(s.Roll)} pitch {Fmt(s.Pitch)} reaction wheels {s.Wheel} {s.WheelB} drive {s.Gyro}";
 
     private static string AgeMs(TelemetrySnapshot snapshot) =>
         snapshot.Age == TimeSpan.MaxValue ? "∞" : ((int)snapshot.Age.TotalMilliseconds).ToString(CultureInfo.InvariantCulture);

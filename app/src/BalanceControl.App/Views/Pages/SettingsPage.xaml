@@ -39,7 +39,7 @@
             <ui:CardControl.Header>
                 <StackPanel>
                     <TextBlock Style="{StaticResource Text.Body}" Text="Start cue and warning sounds" />
-                    <TextBlock Style="{StaticResource Text.Caption}" Text="A rising tone at the moment to let go, and a falling tone if the reaction wheel runs away. The screen always shows both." />
+                    <TextBlock Style="{StaticResource Text.Caption}" Text="A rising tone at the moment to let go, and a falling tone if a reaction wheel runs away. The screen always shows both." />
                 </StackPanel>
             </ui:CardControl.Header>
             <StackPanel Orientation="Horizontal">
@@ -135,7 +135,8 @@
                     <Image Width="{StaticResource Icon.Hero}" Height="{StaticResource Icon.Hero}" Margin="{StaticResource Gap.Right.L}" Source="pack://application:,,,/BalanceControl;component/Assets/AppIcon-64.png" AutomationProperties.Name="Balance Control" />
                     <StackPanel Grid.Column="1">
                         <TextBlock Style="{StaticResource Text.BodyStrong}" Text="Balance Control" />
-                        <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Version, StringFormat='Version {0}'}" />
+                        <TextBlock Style="{StaticResource Text.Body}" Text="The app of the Dual-Reaction-Wheel Unicycle Robot" />
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Version, StringFormat='Version {0}, a preview: not yet v1'}" />
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Copyright}" />
                     </StackPanel>
                 </Grid>

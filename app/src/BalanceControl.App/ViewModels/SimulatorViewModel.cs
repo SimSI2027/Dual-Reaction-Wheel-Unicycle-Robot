@@ -125,7 +125,7 @@ public sealed partial class SimulatorViewModel : ObservableObject
             UnicyclePosture.Free => "Standing free",
             _ => "Falling",
         }}, {s.Roll:0.0}° and {s.Pitch:0.0}°");
-        UniWheels = string.Create(culture, $"Flywheels {s.FlywheelA:0} and {s.FlywheelB:0}, drive {s.Drive:0}");
+        UniWheels = string.Create(culture, $"Reaction wheels {s.FlywheelA:0} and {s.FlywheelB:0}, drive {s.Drive:0}");
         UniFirmware = !s.Powered ? "Switched off"
             : s.ParserLocked ? "Parser locked"
             : string.Create(culture, $"{(s.Started ? "Balancing" : "Motors off")}, stick {(s.StickAngle == 510 ? "released" : $"{s.StickAngle}°")}{(s.ZeroMoved ? ", zero moved" : string.Empty)}");

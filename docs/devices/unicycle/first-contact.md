@@ -11,7 +11,7 @@ approved**, and the tool cannot do it.
 
 ## Part 1: first contact (about 5 minutes)
 
-Robot lying down, as in the first listen, nothing near the two flywheels, owner's hand on the power
+Robot lying down, as in the first listen, nothing near the two reaction wheels, owner's hand on the power
 switch, USB unplugged. Balancing stays off; no start and no motion.
 
 | # | Owner | PC | Pass |
@@ -70,19 +70,19 @@ both sides so that friction cancels out:
 | Measured minus row 5, sideways | Decision |
 |---|---|
 | up to 1° | go on |
-| 1° to 2° | a start may work, with the flywheels turning steadily; owner decides |
-| over 2°, or three measurements more than 1° apart | **no start**. At about 3-5° the flywheels run to full speed, and only a firmware change could fix that |
+| 1° to 2° | a start may work, with the reaction wheels turning steadily; owner decides |
+| over 2°, or three measurements more than 1° apart | **no start**. At about 3-5° the reaction wheels run to full speed, and only a firmware change could fix that |
 
 ### Step D: stop chain, in this order
 
 1. **Power switch.** Before the start, check that it can be reached without a hand passing a
-   flywheel. If not, number 2 comes first.
+   reaction wheel. If not, number 2 comes first.
 2. **Let it fall.** Beyond 15° the firmware cuts the motors. Keep a long stick (a broom handle) ready to
    push it over from a distance. Never catch it.
 3. **PC stop**, key 2: automatic, see step E. A backup only: the status line comes 5 times a second, and
-   the flywheels may need less than a second to reach full speed.
+   the reaction wheels may need less than a second to reach full speed.
 
-After any of these, wait until both flywheels stand still, then switch off before touching the robot.
+After any of these, wait until both reaction wheels stand still, then switch off before touching the robot.
 **Always power-cycle before the next start**: after a fast run the robot may have stored a wrong zero.
 
 ### Step E: the start itself
@@ -90,13 +90,13 @@ After any of these, wait until both flywheels stand still, then switch off befor
 - Place: soft mat, 2 m clear all round, nobody else in the room, no loose clothing or hair, safety
   glasses. Battery at least 24 V.
 - **By key 1 from the PC, not by the button.** The button checks nothing and puts a finger near the
-  flywheels. The PC can check first: angles within 1° of row 5 for 1 s, wheels still, telemetry live,
+  reaction wheels. The PC can check first: angles within 1° of row 5 for 1 s, wheels still, telemetry live,
   battery. Then it beeps, sends key 1, and the owner **lets go at once** and steps back. Holding on is
-  what makes the flywheels run away.
+  what makes the reaction wheels run away.
 - First run 3 s, then key 2 by itself; the robot falls onto the mat. Next runs 10 s and 30 s.
-- The PC sends key 2 early if a flywheel reads above 60, if the lean passes 8°, or if the telemetry is
+- The PC sends key 2 early if a reaction wheel reads above 60, if the lean passes 8°, or if the telemetry is
   older than 0.6 s. (Above 100 the robot starts to rewrite its own zero.)
-- Good: A near the zero, both flywheels slow and changing direction. Bad: both climbing steadily in opposite
+- Good: A near the zero, both reaction wheels slow and changing direction. Bad: both climbing steadily in opposite
   directions (wrong zero or held), or in the same direction (heading integral).
 
 ### What must be whitelisted, one at a time
