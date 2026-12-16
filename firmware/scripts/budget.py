@@ -22,13 +22,16 @@ import build_target  # noqa: E402
 import fwcore  # noqa: E402
 import scenario  # noqa: E402
 import world as worlds  # noqa: E402
+import test_target  # noqa: E402
 from chip import CYCLES_PER_INSTRUCTION, FLASH  # noqa: E402
-from rig import Firmware, Robot, new_chip  # noqa: E402
+from rig import Firmware, Host, Robot, new_chip  # noqa: E402
 from unicorn import UC_HOOK_BLOCK  # noqa: E402
 
 DOCS = FW.parent / "docs" / "firmware"
 CLOCK_HZ = 72_000_000
 TICK_LIMIT_MS = 2.0
+WATCHDOG_S = 2.0  # boot_hal_f103.c, WATCHDOG_MS
+UNFED_LIMIT_S = 0.7  # more than that without a feed, and it gets one in between (REVIEW-S6, B2)
 SLOT_A = build_target.PLACES["firmware_a"][0]
 # The busiest second of commands a tick can meet: keys, the joystick, commands and a page of settings, 32 bytes at once.
 BURST = bytes.fromhex("7962080a0d7964002d0a0d7978100010000a0daaaf053132330a0d7962080a0d")
@@ -109,7 +112,26 @@ def measure() -> dict:
             "longest_lock": chip.longest_lock, "start_ms": round(started * 1000, 1),
             "firmware": {"flash": len(images["firmware_a"]), "ram": build_target.ram(build_target.OUT / "firmware_a.elf")},
             "boot": {"flash": len(images["bootloader"]), "ram": build_target.ram(build_target.OUT / "bootloader.elf")},
-            "stack_used": stack_used(chip)}
+            "stack_used": stack_used(chip), "check": checking()}
+
+
+def checking() -> dict:
+    """The longest time the bootloader leaves the watchdog unfed: while it checks an image that fills its slot, and at the next reset."""
+    images = {name: build_target.image(build_target.link(name)) for name in build_target.PLACES}
+    room = build_target.PLACES["firmware_a"][1]
+    images["firmware_a"] = images["firmware_a"].ljust(room, b"\x5a")
+    chip = test_target.chip_with_loader(images)
+    host = Host(chip)
+    kind, code = host.upload(0, test_target.packed(images, "a", "2.0.0"))
+    if kind != 0x84 or chip.broken:
+        raise SystemExit(f"the full slot was not accepted: {kind:#x} {code.hex()} {chip.broken[:3]}")
+    host.ask(5, b"\0")
+    signature = chip.longest_unfed
+    test_target.until_reset(lambda: chip.run(1_000_000), 400)
+    chip.longest_unfed = 0.0
+    chip.reset()
+    test_target.Firmware(chip).start()
+    return {"image": room, "signature_s": round(signature, 3), "start_s": round(chip.longest_unfed, 3)}
 
 
 def stack_used(chip) -> int:
@@ -159,6 +181,15 @@ def report(r: dict) -> str:
         f"The main loop locks the tick out for at most {r['longest_lock']:,} instructions ({milliseconds(r['longest_lock']) * 1000:.0f} µs). From power-on to the first tick:",
         f"{r['start_ms']:.0f} ms, without the bootloader.",
         "",
+        "## The bootloader and its watchdog",
+        "",
+        f"The watchdog resets the chip after {WATCHDOG_S:.1f} s without a feed. The longest times without one, with an image that fills its slot ({r['check']['image']:,} B):",
+        "",
+        "| While | Time, same estimate |",
+        "|---|---|",
+        f"| checking an upload: hash and signature in one go | {r['check']['signature_s']:.2f} s |",
+        f"| checking the image at a reset: hash | {r['check']['start_s']:.2f} s |",
+        "",
         "## Size",
         "",
         "| Program | Flash | Limit | Variables | Stack used |",
@@ -178,7 +209,8 @@ def main() -> int:
     (DOCS / "figures" / "budget.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n")
     (DOCS / "BUDGET.md").write_text(report(result), encoding="utf-8", newline="\n")
     print(json.dumps(result))
-    return 1 if milliseconds(max(result["running"], result["turning"], result["burst"])) > TICK_LIMIT_MS else 0
+    late = milliseconds(max(result["running"], result["turning"], result["burst"])) > TICK_LIMIT_MS
+    return 1 if late or max(result["check"]["signature_s"], result["check"]["start_s"]) > UNFED_LIMIT_S else 0
 
 
 if __name__ == "__main__":

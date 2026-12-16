@@ -89,85 +89,133 @@ def m1(fw, check):
     check.said.insert(0, f"plant 0, no extra delay: {ran[0]}")
 
 
+def worst_of(check: Check, label: str, found: list[tuple[float, str]], unit: str) -> None:
+    """The middle and the worst of what a criterion measured over plants and directions."""
+    if found:
+        worst = max(found)
+        check.say(f"{label}: {statistics.median(v for v, _ in found):.2f} in the middle, worst {worst[0]:.2f} {unit} ({worst[1]})")
+
+
+PLANTS = range(9)  # the nominal one and the spread that 08-acceptance asks to stand (M1)
+
+
 def m2(fw, check):
-    """The push is sized until the body leans as far as the test asks; then it must have been caught."""
+    """Both ways, plants 0 to 8. The push is sized until the body leans as far as the test asks; then it must have been caught."""
     for axis, lean in (("roll", 1.5), ("pitch", 3.0)):
-        reached = False
-        for strength in (20, 30, 45, 65, 90, 130, 180, 260, 370, 520, 740, 1050):
-            scn = scenario.load("m2-push")
-            next(a for a in scn["actions"] if a["do"] == "push")[axis] = strength
-            rec = scenario.play(fw, scn)
-            at = rec.notes.get("push")
-            if at is None or not rec.enable[at_time(rec, at)]:
-                check.say(f"{axis}: not running when the push came, {describe(rec)}")
-                break
-            i = 0 if axis == "roll" else 1
-            before = rec.truth[at_time(rec, at)][i]
-            worst = max(abs(rec.truth[k][i] - before) for k in rec.window(at, at + 2.0))
-            if worst >= lean:
-                reached = True
-                stood(check, rec, at - first_run(rec)[0] + 5.0, f"{axis} push leaning {worst:.1f} deg")
-                check.say(f"{axis}: {strength} deg/s2 leaned it {worst:.1f} deg, {describe(rec)}")
-                break
-        check.ok(reached, f"{axis}: no push leaned it {lean} deg while running")
+        for way in (1, -1):
+            found = []
+            for variant in PLANTS:
+                label = f"{axis} {'+' if way > 0 else '-'}, plant {variant}"
+                for strength in (20, 30, 45, 65, 90, 130, 180, 260, 370, 520, 740, 1050):
+                    scn = scenario.load("m2-push")
+                    next(a for a in scn["actions"] if a["do"] == "push")[axis] = way * strength
+                    rec = scenario.play(fw, scn, variant=variant)
+                    at = rec.notes.get("push")
+                    if at is None or not rec.enable[at_time(rec, at)]:
+                        check.ok(False, f"{label}: not running when the push came, {describe(rec)}")
+                        break
+                    i = 0 if axis == "roll" else 1
+                    before = rec.truth[at_time(rec, at)][i]
+                    worst = max(abs(rec.truth[k][i] - before) for k in rec.window(at, at + 2.0))
+                    if worst >= lean:
+                        stood(check, rec, at - first_run(rec)[0] + 5.0, f"{label}: push of {strength} deg/s2 leaning {worst:.1f} deg")
+                        found.append((worst, f"plant {variant}, {strength} deg/s2"))
+                        break
+                else:
+                    check.ok(False, f"{label}: no push leaned it {lean} deg while running")
+            worst_of(check, f"{axis} {'+' if way > 0 else '-'}, leaned by the push", found, "deg")
 
 
 def m3(fw, check):
-    for held in (0.0, 0.5, 1.0):
+    ends = []
+    for variant in PLANTS:
+        for held in (0.0, 0.5, 1.0):
+            scn = scenario.load("m3-held")
+            next(a for a in scn["actions"] if a["do"] == "hold")["at"] = 6.0 + held
+            rec = scenario.play(fw, scn, variant=variant)
+            stood(check, rec, held + 5.0, f"plant {variant}, held {held} s")
+            check.ok(peak_fly(rec) <= 40, f"plant {variant}, held {held} s: a reaction wheel reached {peak_fly(rec)}")
         scn = scenario.load("m3-held")
-        next(a for a in scn["actions"] if a["do"] == "hold")["at"] = 6.0 + held
-        rec = scenario.play(fw, scn)
-        stood(check, rec, held + 5.0, f"held {held} s")
-        check.ok(peak_fly(rec) <= 40, f"held {held} s: a reaction wheel reached {peak_fly(rec)}")
-    scn = scenario.load("m3-held")
-    next(a for a in scn["actions"] if a["do"] == "hold")["at"] = 9.0
-    rec = scenario.play(fw, scn)
-    start, end, reason = first_run(rec)
-    check.ok(start is not None and end is not None and reason == REASON_HELD and end - start <= 2.02, f"held 3 s: {describe(rec)}")
-    check.ok(peak_fly(rec) <= 40, f"held 3 s: a reaction wheel reached {peak_fly(rec)}")
-    check.say(f"held 3 s: {describe(rec)}")
+        next(a for a in scn["actions"] if a["do"] == "hold")["at"] = 9.0
+        rec = scenario.play(fw, scn, variant=variant)
+        start, end, reason = first_run(rec)
+        check.ok(start is not None and end is not None and reason == REASON_HELD and end - start <= 2.02, f"plant {variant}, held 3 s: {describe(rec)}")
+        check.ok(peak_fly(rec) <= 40, f"plant {variant}, held 3 s: a reaction wheel reached {peak_fly(rec)}")
+        if end is not None:
+            ends.append((end - start, f"plant {variant}, reason {reason}"))
+    worst_of(check, "held 3 s: stopped after", ends, "s")
 
 
 def m4(fw, check):
-    rec = scenario.play(fw, scenario.load("m4-blocked"))
-    _, end, reason = first_run(rec)
-    at = rec.notes.get("block")
-    check.ok(at is not None and end is not None and end >= at and end - at <= 1.0 and reason in (REASON_FLY_SPEED, REASON_FLY_CMD),
-             f"blocked reaction wheel: {describe(rec)}")
-    check.say(describe(rec))
+    for wheel in ("a", "b"):
+        ends = []
+        for variant in PLANTS:
+            scn = scenario.load("m4-blocked")
+            next(a for a in scn["actions"] if a["do"] == "block")["wheel"] = wheel
+            rec = scenario.play(fw, scn, variant=variant)
+            _, end, reason = first_run(rec)
+            at = rec.notes.get("block")
+            check.ok(at is not None and end is not None and end >= at and end - at <= 1.0 and reason in (REASON_FLY_SPEED, REASON_FLY_CMD),
+                     f"wheel {wheel} blocked, plant {variant}: {describe(rec)}")
+            if end is not None and at is not None:
+                ends.append((end - at, f"plant {variant}, reason {reason}"))
+        worst_of(check, f"wheel {wheel} blocked: stopped after", ends, "s")
 
 
 def m5(fw, check):
-    rec = scenario.play(fw, scenario.load("m5-fall"))
-    _, end, reason = first_run(rec)
-    at = rec.notes.get("push")
-    check.ok(at is not None and end is not None and end >= at and reason == REASON_TILT, f"pushed over: {describe(rec)}")
-    check.say(describe(rec))
+    """Sideways as the specification asks (reason 1). To the front and back, where the drive wheel can race first, SF-5 may be the one that stops it."""
+    for axis, harder, reasons in (("roll", 1, (REASON_TILT,)), ("pitch", 3, (REASON_TILT, REASON_DRIVE_SPEED))):
+        for way in (1, -1):
+            for variant in PLANTS:
+                scn = scenario.load("m5-fall")
+                push = next(a for a in scn["actions"] if a["do"] == "push")
+                size = max(abs(push.pop("roll", 0.0)), abs(push.pop("pitch", 0.0)))
+                push[axis] = way * size * harder  # 600 deg/s2 for 0.5 s to the front is often caught
+                rec = scenario.play(fw, scn, variant=variant)
+                _, end, reason = first_run(rec)
+                at = rec.notes.get("push")
+                check.ok(at is not None and end is not None and end >= at and reason in reasons,
+                         f"pushed over, {axis} {'+' if way > 0 else '-'}, plant {variant}: {describe(rec)}")
+    check.say(f"{4 * len(PLANTS)} falls, four directions")
 
 
 def m6(fw, check):
-    rec = scenario.play(fw, scenario.load("m6-drive"))
-    at = rec.notes.get("drive")
-    start, end, _ = first_run(rec)
-    check.say(describe(rec))
-    if at is None or start is None or end is not None:
-        check.ok(False, f"drive: {describe(rec)}")
-        return
-    balance = statistics.mean(rec.truth[k][1] for k in rec.window(at - 2.0, at))
-    check.ok(max(rec.wheels[k][2] for k in rec.window(at, at + 3.0)) >= 10, "the wheel did not reach 10")
-    check.ok(max(abs(rec.truth[k][1] - balance) for k in rec.window(at, at + 3.0)) <= 5.0, "pitch left 5 deg of its balance")
-    release = at + 3.0
-    # CT-9, owner's decision Q22: at rest = the average speed over any 1 s stays within 1.5
-    speeds = [rec.wheels[k][2] for k in rec.window(release + 3.0, rec.t[-1])]
-    second = round(1.0 / worlds.DT)
-    averages = [abs(sum(speeds[k:k + second])) / second for k in range(len(speeds) - second + 1)]
-    check.ok(len(averages) > 4 * second and max(averages) <= 1.5, f"at rest 3 s after the release: average over 1 s up to {max(averages, default=99):.2f}")
-    check.say(f"at rest: the average speed over any 1 s stays within {max(averages, default=99):.2f}")
-    swings, above = 0, False
-    for k in rec.window(release, rec.t[-1]):
-        now = abs(rec.truth[k][1] - balance) > 2.0
-        swings, above = swings + (now and not above), now
-    check.ok(swings <= 2, f"{swings} swings of pitch above 2 deg after the release")
+    for angle, name in ((270, "forward"), (90, "back")):
+        rests, leans = [], []
+        for variant in PLANTS:
+            label = f"{name}, plant {variant}"
+            scn = scenario.load("m6-drive")
+            next(a for a in scn["actions"] if a["do"] == "drive")["angle"] = angle
+            rec = scenario.play(fw, scn, variant=variant)
+            at = rec.notes.get("drive")
+            start, end, _ = first_run(rec)
+            if at is None or start is None or end is not None:
+                check.ok(False, f"{label}: {describe(rec)}")
+                continue
+            way = 1 if name == "forward" else -1
+            balance = statistics.mean(rec.truth[k][1] for k in rec.window(at - 2.0, at))
+            fastest = max(way * rec.wheels[k][2] for k in rec.window(at, at + 3.0))
+            if variant == 0 or worlds.WITH_BELT[0]:
+                check.ok(fastest >= 10, f"{label}: the wheel did not reach 10")
+            elif fastest < 10:
+                check.say(f"{label} (reported only, as a spread plant of the older model): the wheel reached {fastest}")
+            lean = max(abs(rec.truth[k][1] - balance) for k in rec.window(at, at + 3.0))
+            check.ok(lean <= 5.0, f"{label}: pitch left 5 deg of its balance: {lean:.2f}")
+            leans.append((lean, f"plant {variant}"))
+            release = at + 3.0
+            # CT-9, owner's decision Q22: at rest = the average speed over any 1 s stays within 1.5
+            speeds = [rec.wheels[k][2] for k in rec.window(release + 3.0, rec.t[-1])]
+            second = round(1.0 / worlds.DT)
+            averages = [abs(sum(speeds[k:k + second])) / second for k in range(len(speeds) - second + 1)]
+            check.ok(len(averages) > 4 * second and max(averages) <= 1.5, f"{label}: at rest 3 s after the release: average over 1 s up to {max(averages, default=99):.2f}")
+            rests.append((max(averages, default=99), f"plant {variant}"))
+            swings, above = 0, False
+            for k in rec.window(release, rec.t[-1]):
+                now = abs(rec.truth[k][1] - balance) > 2.0
+                swings, above = swings + (now and not above), now
+            check.ok(swings <= 2, f"{label}: {swings} swings of pitch above 2 deg after the release")
+        worst_of(check, f"{name}: largest lean while driving", leans, "deg")
+        worst_of(check, f"{name}: at rest, the average speed over any 1 s up to", rests, "")
 
 
 def m7(fw, check):

@@ -111,10 +111,10 @@ jobs:
       - name: Stability margins of the built-in gains, all plants
         run: python3 firmware/scripts/design_control.py --check
       - name: 200 simulated robots, none like the other
-        run: python3 firmware/scripts/monte_carlo.py --runs 200 --least 0.97
+        run: python3 firmware/scripts/monte_carlo.py --runs 200 --least 0.985
         timeout-minutes: 10
       - name: The same 200 on the older drive model, without a belt
-        run: python3 firmware/scripts/monte_carlo.py --runs 200 --older-drive --least 0.9
+        run: python3 firmware/scripts/monte_carlo.py --runs 200 --older-drive --least 0.96
         timeout-minutes: 10
 
   firmware-target:

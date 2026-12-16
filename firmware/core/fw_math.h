@@ -9,7 +9,15 @@
 #define FW_MATH_H
 
 #include <math.h>
+#include <stdbool.h>
 #include <stdint.h>
+
+/* false for infinite and for no number at all: both have every bit of the exponent set. No arithmetic, which the robot does in software. */
+static inline bool fw_finite(float x)
+{
+    const union { float number; uint32_t bits; } u = {x};
+    return (u.bits & 0x7F800000u) != 0x7F800000u;
+}
 
 /* Nearest whole number, halves away from zero. 0 for what no int32_t holds: infinite, no number at all, 2^30 or more. */
 static inline int32_t fw_round(float x)

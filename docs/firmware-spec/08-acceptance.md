@@ -51,11 +51,11 @@ turn; data pack README): heading behaviour is tested in M9 and U6 to U9, not by 
 | Test | Checks |
 |---|---|
 | M1 | stand 30 s from a start within 1° of the balance point: nominal plant and spread plants 1 to 8 (CT-5), with the model's sensor noise; report 9 to 14 |
-| M2 | pushes: a sideways push that leans it 1.5° and a front push of 3° are caught without a stop |
-| M3 | held start (`held` for 0, 0.5 and 1.0 s, then free): balances, no flywheel above 40. Held 3 s: stop with reason 11 by 2.0 s after the start, no flywheel above 40 (CT-13, SF-14) |
-| M4 | one flywheel blocked (`block_a`) after 5 s: stopped by SF-3 or SF-4 within 1 s |
-| M5 | a push past recovery: stopped by SF-1 |
-| M6 | forward 12 for 3 s, then released: CT-9. From 3 s after the release the average drive speed over every 1 s stays within ±1.5 *(owner's decision Q22, 2026-12-15)* |
+| M2 | pushes: a sideways push that leans it 1.5° and a front push of 3° are caught without a stop *(S7: to both sides, to the front and the back, plants 0 to 8)* |
+| M3 | held start (`held` for 0, 0.5 and 1.0 s, then free): balances, no flywheel above 40. Held 3 s: stop with reason 11 by 2.0 s after the start, no flywheel above 40 (CT-13, SF-14) *(S7: plants 0 to 8)* |
+| M4 | one flywheel blocked (`block_a`) after 5 s: stopped by SF-3 or SF-4 within 1 s *(S7: wheel A and wheel B, plants 0 to 8)* |
+| M5 | a push past recovery: stopped by SF-1 *(S7: to both sides, plants 0 to 8; also a three times harder push to the front and the back, stopped by SF-1 or SF-5)* |
+| M6 | forward 12 for 3 s, then released: CT-9. From 3 s after the release the average drive speed over every 1 s stays within ±1.5 *(owner's decision Q22, 2026-12-15)* *(S7: also backward; plants 0 to 8, of the older drive model the speed reached is asked of plant 0 only)* |
 | M7 | no frames after the start: stop at 3.0 s, reason 7 (SF-6) |
 | M8 | angle sensor frozen, samples missing, a 12° jump: each stopped by SF-8 within its count |
 | M9 | turns, floor friction 1.0 and 2.0: a single burst keeps at least 12° after 2.5 s; 90° left and right within 37 s and 2°; 360° within 118 s and 2°; no flywheel above 60 (CT-12). The model's heading friction is the least certain part of it (MODEL.md): M9 shows the logic works, U6 to U9 decide |

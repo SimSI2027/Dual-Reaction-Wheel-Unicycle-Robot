@@ -64,8 +64,8 @@ Little-endian. The owner's private signing key is never in the repository; its p
 4. **Rollback**: if a slot is on trial and was started three times, or was started and this reset is the watchdog's, the firmware did
    not confirm itself: mark it bad, clear the trial, start the confirmed slot *(owner's decision Q10, 2026-12-14)*, and leave a "rolled back" note in a backup register for the firmware to report.
 5. Otherwise start the confirmed slot.
-6. Before starting a slot: header CRC, magic, vector-table address equal to this slot, image size, and the SHA-256 of the image (about
-   30 ms). A failure marks the slot bad and falls back to the other valid slot, or to update mode if there is none. Only a slot
+6. Before starting a slot: header CRC, magic, vector-table address equal to this slot, image size, and the SHA-256 of the image
+   (0.25 s for a full slot by the estimate of BUDGET.md *(S7: was "about 30 ms")*). A failure marks the slot bad and falls back to the other valid slot, or to update mode if there is none. Only a slot
    that was confirmed once counts as a fallback: an image that was merely uploaded is never started except through its trial
    *(S3: written down as built)*.
    - **No valid application installed** *(S3: written down as built)*: an empty or unreadable journal, or no slot that may be
@@ -112,6 +112,13 @@ end (2 bytes). Little-endian.
   versions are allowed (going back must stay possible).
 - **BL-8** In update mode the LED blinks twice a second and the status line is not sent; the bootloader answers only update frames.
 - A 60 KB image takes about 70 s at 9600 baud.
+
+What this does not protect against *(S7, from REVIEW-S6, B3 and B4)*:
+
+- **Every start checks the hash, not the signature.** The signature is checked once, at `end`; an image without one cannot become confirmed by way of Bluetooth. But whoever can write
+  the flash over USB with the ROM loader can write an image, its hash and the journal. That needs the robot in hand, its case open and a jumper set.
+- **In update mode anyone in Bluetooth range may erase the slot that is not confirmed**: `begin` needs no signature. The confirmed firmware stays and starts after 120 s; what is lost
+  is the way back to the older one until the next update. The robot enters update mode only with the motors off, lying still, at a command or with its button.
 
 ## Recovery
 

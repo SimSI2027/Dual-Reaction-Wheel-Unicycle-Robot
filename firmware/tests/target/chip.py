@@ -16,7 +16,7 @@ from pathlib import Path
 from unicorn import (UC_ARCH_ARM, UC_HOOK_BLOCK, UC_HOOK_MEM_INVALID, UC_HOOK_MEM_WRITE, UC_MODE_MCLASS, UC_MODE_THUMB, UC_PROT_ALL,
                      Uc, UcError)
 from unicorn.arm_const import (UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_PRIMASK, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3,
-                               UC_ARM_REG_SP, UC_CPU_ARM_CORTEX_M3)
+                               UC_ARM_REG_SP, UC_ARM_REG_XPSR, UC_CPU_ARM_CORTEX_M3)
 
 FLASH, FLASH_SIZE, RAM, RAM_SIZE = 0x08000000, 0x40000, 0x20000000, 0xC000
 RETURN = 0x0FFF0000                  # where an interrupt's handler "returns" to
@@ -170,7 +170,8 @@ class Chip:
             self.reg[BKP + 4 * n] = value
         self._keys = 0
         self._waiting = 0
-        self._watchdog = None      # (limit in cycles, last feed)
+        self._watchdog = None      # (limit in seconds, last feed)
+        self.longest_unfed = 0.0   # seconds between two feeds of the watchdog
         self._sending = {4: 0, 7: 0}
         self._odr = [0, 0, 0, 0]
         self.core_hz = 8e6
@@ -226,6 +227,7 @@ class Chip:
         saved, before = self.uc.context_save(), self.instructions
         self.uc.reg_write(UC_ARM_REG_SP, (self.uc.reg_read(UC_ARM_REG_SP) & ~7) - 32)
         self.uc.reg_write(UC_ARM_REG_LR, RETURN | 1)
+        self._leave_it_block()
         self._limit = self.instructions + 3_000_000
         self._go(handler | 1, RETURN)
         if self.stopped == "limit":
@@ -233,11 +235,17 @@ class Chip:
         self.uc.context_restore(saved)
         return self.instructions - before
 
+    def _leave_it_block(self) -> None:
+        """A handler starts outside any IT block, wherever the program was: the hardware clears that state, Unicorn keeps it and would
+        skip the handler's first instructions. context_restore() brings it back."""
+        self.uc.reg_write(UC_ARM_REG_XPSR, self.uc.reg_read(UC_ARM_REG_XPSR) & ~0x0600FC00)
+
     def call(self, function: int, *arguments: int) -> int:
         """Calls a function of the program between two of its instructions; returns r0 as a signed number."""
         saved = self.uc.context_save()
         self.uc.reg_write(UC_ARM_REG_SP, (self.uc.reg_read(UC_ARM_REG_SP) & ~7) - 64)
         self.uc.reg_write(UC_ARM_REG_LR, RETURN | 1)
+        self._leave_it_block()
         for register, value in zip((UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3), arguments):
             self.uc.reg_write(register, value)
         self._limit = self.instructions + 3_000_000
@@ -394,6 +402,8 @@ class Chip:
         elif address == IWDG:
             if value in (0xCCCC, 0xAAAA) and (value == 0xCCCC or self._watchdog):
                 ticks = (self.reg.get(IWDG + 8, 0xFFF) + 1) * (4 << self.reg.get(IWDG + 4, 0))
+                if self._watchdog:
+                    self.longest_unfed = max(self.longest_unfed, self.seconds - self._watchdog[1])
                 self._watchdog = (ticks / 40000, self.seconds)
         elif address == AIRCR and value & 4:
             self.stopped = "reset"

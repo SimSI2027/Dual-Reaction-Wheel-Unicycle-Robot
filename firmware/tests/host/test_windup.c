@@ -155,6 +155,7 @@ static void not_finite(void)
             CHECK(!out.not_finite && out.drive != 0); /* nothing of it is left */
         }
     }
+    CHECK(fw_finite(0.0f) && fw_finite(-3e38f) && !fw_finite(NAN) && !fw_finite(INFINITY) && !fw_finite(-INFINITY));
     CHECK(fw_round(NAN) == 0 && fw_round(INFINITY) == 0 && fw_round(-INFINITY) == 0 && fw_round(-2.5f) == -3);
 }
 

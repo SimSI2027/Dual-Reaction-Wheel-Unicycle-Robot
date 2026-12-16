@@ -15,8 +15,8 @@ to one and a half times the built-in value.
 | 1 | K | how fast the roll target follows the estimate (CT-14: at most 30) | 0.001 °/s | 30 | 0 to 30 |
 | 2 | G | pitch, lean | PWM per degree | 602 | 301 to 903 |
 | 2 | H | pitch, rate | PWM per 10 °/s | 910 | 455 to 1365 |
-| 2 | I | speed of the drive wheel itself, not of its motor | PWM per count per tick | 365 | 182 to 548 |
-| 2 | J | position hold | PWM per 1000 counts | 1339 | 0 to 2678 |
+| 2 | I | speed of the drive wheel itself, not of its motor | PWM per count per tick | 375 | 187 to 563 |
+| 2 | J | position hold | PWM per 1000 counts | 1500 | 0 to 3000 |
 | 2 | K | kick against static friction, motor torque aimed at | PWM | 560 | 0 to 900 |
 | 3 | G | burst, turn-rate error | 1/s | 60 | 20 to 90 |
 | 3 | H | heading hold acts beyond | 0.1° | 20 | 10 to 100 |
@@ -33,7 +33,8 @@ Two more settings belong to the drive belt (CT-18), on page 6. Like the gains th
 
 After tightening the belt: turn the drive wheel by hand against its motor, robot off its wheel, and lower G to what is left. If unsure, leave it: in simulation
 any value from 3 to 20 counts keeps as many robots standing; 0 does not, and below 8 the push gets harder again. H: between 300 and 450 about equally good. Higher, and fewer
-robots of the older drive model stand; lower, and hard pushes are lost. **Never lower H with G at 0**: without the gentle push a low limit makes a slack belt worse.
+robots of the older drive model stand; lower, and hard pushes are lost. **Keep G at 3 counts or more.** With 0 there is no gentle push, and no value of H is good for both drive models: of 500 simulated robots whose
+sensor is 10 ms late, 380 keeps 480 (belt) and 498 (older drive), 1000 keeps 496 and 342; with the built-in pair it is 498 and 498. *(S7, with the gains 602 / 365 / 1339.)*
 
 Zeros: roll 1.00 to 5.00, pitch −1.00 to 3.00 (within 2° of 3.00 and 1.00; see `firmware/QUESTIONS.md`, Q18).
 Features (command `40`): bit 0 balance-point estimate, bit 1 heading hold, bit 2 common-speed bleed; all on after power-on.

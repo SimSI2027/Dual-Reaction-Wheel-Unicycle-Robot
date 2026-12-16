@@ -96,35 +96,55 @@ The older-drive sets change by ±6 of 1000 with any change at all, so five varia
 
 ## 5. Sensor delay, prediction, wind-up, numbers (C5, C6, C8, C1): done
 
-Goal: the front-to-back loop bears 5 ms more sensor delay with margin. **Reached on all 30 plants**, and 10 ms is now what 5 ms was.
+Goal: the front-to-back loop bears 5 ms more sensor delay with margin. **Reached on all 30 plants.**
 
 | Peak sensitivity, worst plant | 0 | 5 ms later | 10 ms later |
 |---|---|---|---|
-| belt | 3.28 → 3.03 | 3.88 → **2.77** | 32 → 4.4 |
-| older drive | 3.00 → 3.21 | 3.35 → **3.14** | 11 → 4.3 |
+| belt | 3.28 → 3.35 | 3.88 → **3.06** | 32 → 5.7 |
+| older drive | 3.00 → 3.13 | 3.35 → **3.05** | 11 → 4.8 |
 
-- **What did it**: the measured rate is corrected by what the wheel did in the last tick, which the encoder knows at once (`SENSOR_LATE`). Retuning alone did not: 12 searches with the
-  old law found nothing better at 5 ms. Then lean 574 → 602 and speed 381 → 365, because one belt plant was at 4.0 with no extra delay (limit 3.5).
+- **What did it**: the measured rate is corrected by what the wheel did in the last 4 ms, which the encoder knows at once (`SENSOR_LATE`). Retuning alone did not: 12 searches with the
+  old law found nothing that was better at 5 ms on all plants.
 - **The prediction** takes the command after the limits.
 - **Wind-up**: position hold and both trims wait at the limit. A first version also counted the 380 per tick as a limit. That was wrong: 29 of 2000 more were lost sideways, and M10, M11 and M15
   failed. The trims are estimates from measurements, and the kicks and gentle pushes of ordinary standing stopped them again and again. Reading of CT-8 noted as Q25.
 - **Not a number** (SF-22, new): motors off in the same tick, reason 8.
-- New test `test_windup` (500 checks); 10 of them fail on the old code.
+- New test `test_windup` (501 checks); 10 of them fail on the old code.
+- **Corrected the same evening.** The first version (commit 4bb720c: a whole tick, gains 602 / 365 / 1339) had two faults. It did not compile for the chip (`isfinite` is not in the chip's
+  build; the PC tests could not see it, the CI job could). And the wider M6 of step 7 showed that it rolled too much at rest on four plants. Hence 0.8 ticks and 602 / 375 / 1500,
+  checked on noise seeds not used for the choice: 0 of 180 runs above the limit.
 
 | Monte Carlo, standing of 1000 | before S7 | after item 4 | now |
 |---|---|---|---|
 | slack 6 to 14 | 997 / 994 | 997 / 994 | 997 / 994 |
 | slack 0 to 6 | 997 / 994 | 997 / 994 | 996 / 994 |
-| older drive | 987 / 978 | 986 / 974 | **996 / 989** |
+| older drive | 987 / 978 | 986 / 974 | **995 / 992** |
 
-The one robot of "slack 0 to 6" (484) is stopped by the drive wheel's rule, reason 5. On 2000 others: 1990 / 1990 / 1987 (before: 1989 / 1990 / 1965); 10 of each 2000 never start.
-Grabbed while it balances (M15) it now stops after 1.0 to 3.4 s; the limit is 3.5.
+The one robot of "slack 0 to 6" (484) is stopped by the drive wheel's rule, reason 5. 9 of every 2000 never start: their sensor is too noisy to settle.
 
 ## 6. Margins of the loops as built (C1, C4, T3): done
 
 - Gain, phase and delay margins per axis, with the friction term, the easing and the command limits: [CONTROL.md](CONTROL.md#margins), from `design_control.py`. The delay margin was checked by
   really delaying the simulated motor.
 - The check in CI now also demands at most 4.5 with the sensor 5 ms later (T3).
-- **Left open, as the review expected**: for commands below 198 PWM the friction term more than doubles the gain, and with a late sensor the loop then rocks at rest. Better than before
-  (belt: 16 → 1.8 without extra delay) but not gone. It is bounded, not a fall.
-- The bench program still calls a sensor delay above 10 ms too late. With the new margins there is more room, but the number stays until a real measurement exists.
+- **Left open**: for commands below 198 PWM the friction term more than doubles the gain, and with a late sensor the loop then rocks at rest. Better than before (belt, no extra delay:
+  16 → 2.3) but not gone. It is bounded, not a fall.
+- The bench program still calls a sensor delay above 10 ms too late. The number stays until a real measurement exists.
+
+## 7. The smaller items
+
+- **T5, done**: M2 to M6 now run to both sides, to the front and the back, with either wheel blocked, on plants 0 to 8. Nothing that was asked before is asked less. It found:
+  - **In the hands one wheel ran to 45 to 50** where 40 is allowed (plants 2 and 8, also before S7): only A − B was held, not A + B. Now at most 25.
+  - the rolling at rest of item 5, above.
+  - Two new cases had to be defined: a front push of M5's size is often caught, so it is three times harder there, and SF-5 may be what stops it. And plant 2 of the older drive
+    model reaches 9 instead of 10 when driving (as before S7); reported, not demanded.
+- **T4, done**: CI asks for 98.5 % with the belt and 96 % with the older drive.
+- **C7, not built, on purpose**: the review wanted slack below 3 refused when the limit is below 900. With today's law that would forbid the better pair and allow the worse one.
+  Of 500 robots with a sensor 10 ms late, slack 0 keeps at limit 380: 480 (belt) and 498 (older drive); at limit 1000: 496 and 342. [GAINS.md](GAINS.md) now advises 3 counts or more.
+- **B2, done**: hash and signature of a full slot take 0.33 s, of the watchdog's 2 s; `budget.py` measures it and fails above 0.7 s.
+- **B3, B4, done**: two notes in 07-bootloader.
+- **A fault of our own chip model**, found on the way: an interrupt that hit the program inside a conditional block (Thumb `IT`) skipped the handler's first instruction, and the emulated
+  program crashed. The real chip clears that state, the model now too. The firmware was not at fault.
+- **Time of a tick**: 1.66 → 1.75 ms of 2.0 (estimate; the new filter and prediction).
+
+Final state: all host tests, 22 model tests, 70 checks on the emulated chip, margins and Monte Carlo pass.

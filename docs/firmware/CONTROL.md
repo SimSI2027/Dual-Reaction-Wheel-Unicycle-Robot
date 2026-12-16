@@ -84,11 +84,13 @@ margins below on one plant. So differences of a few robots mean nothing. These d
 
 ### The sensor's lateness, limits and wind-up *(S7)*
 
-- **Lean and rate are carried on by one tick** (`SENSOR_LATE`). The gyro tells late what the wheel has done to the body; the encoder tells at once. So what the wheel did in the last
-  tick is added to the measured rate. One tick is the middle of what must be borne: half and one and a half were tried, both good too.
-- With that the speed gain could come down from 381 to 365 and the lean gain up from 574 to 602: more margin on the worst belt plants, at the cost of nothing on the others.
+- **Lean and rate are carried on by 0.8 of a tick, 4 ms** (`SENSOR_LATE`). The gyro tells late what the wheel has done to the body; the encoder tells at once. So what the wheel did in the last
+  tick is added to the measured rate. A whole tick bears 10 ms more delay still better (4.4 instead of 5.7), but then the robot rolls to and fro a little too much at rest
+  (CT-9's 1.5 counts per tick, on 15 of 90 runs over plants 0 to 8).
+- With that the lean gain went up from 574 to 602, the speed gain down from 381 to 375, and the position hold up from 1339 to 1500, which calms the rest.
 - **The prediction remembers the command the motor got**, after the limits, not the one the law asked for.
 - **Nothing winds up**: the position hold and both trims wait while the command is at its limit, unless they would take it away from there (CT-8, `test_windup`).
+- **In the hands both wheels stay slow**: the soft start now also holds A + B near zero. Before, a stronger motor ran its wheel to 50 while the other stood.
 - **A value that is no number** stops the motors in the same tick (SF-22).
 - Not changed: the sensor's low-pass filter. The next faster setting gains about 1 ms and lets more motor vibration through, which only the robot can show.
 
@@ -134,25 +136,25 @@ sensitivity at most 3.5, at most 4.5 with the sensor 5 ms later, stable with 10 
 
 | | Sideways | Front to back, belt (taken as tight) | Front to back, older drive |
 |---|---|---|---|
-| **Gain margin**: motor effect may fall to | 0.45 / 0.35 | 0.50 / 0.40 | 0.75 / 0.65 |
-| … may rise to | 3.0 / 3.7 | 4.0 / 4.0 or more | 2.1 / 2.4 |
-| **Phase margin** | 44° / 56° | 20° / 37° | 39° / 58° |
-| Motor command later by, until unstable | 35 / 44 ms | 30 / 51 ms | 77 / 93 ms |
-| **Angle sensor** later by, still stable | 20 / 25 ms | 10 / 15 ms | 15 / 15 ms |
-| Peak sensitivity (2 is good, smaller is better) | 1.5 / 1.4 | 3.0 / 1.6 | 3.2 / 2.0 |
-| … sensor 5 ms later than identified | 1.9 / 1.7 | **2.8 / 2.0** (before S7: 3.9) | **3.1 / 2.1** (3.3) |
-| … 10 ms later | 2.6 / 2.2 | 4.4 / 3.8 (before: 32) | 4.3 / 3.6 (11) |
+| **Gain margin**: motor effect may fall to | 0.45 / 0.35 | 0.50 / 0.40 | 0.70 / 0.65 |
+| … may rise to | 3.0 / 3.7 | 4.0 / 4.0 or more | 2.4 / 2.6 |
+| **Phase margin** | 44° / 56° | 18° / 33° | 38° / 55° |
+| Motor command later by, until unstable | 35 / 44 ms | 26 / 46 ms | 75 / 90 ms |
+| **Angle sensor** later by, still stable | 20 / 25 ms | 10 / 10 ms | 15 / 15 ms |
+| Peak sensitivity (2 is good, smaller is better) | 1.5 / 1.4 | 3.3 / 1.7 | 3.1 / 2.0 |
+| … sensor 5 ms later than identified | 1.9 / 1.7 | **3.1 / 2.3** (before S7: 3.9 / 3.5) | **3.1 / 2.2** (3.3 / 3.0) |
+| … 10 ms later | 2.6 / 2.2 | 5.7 / 4.8 (32 / 14) | 4.8 / 4.0 (11 / 8) |
 
 Heading has no such margin: it is turned in bursts with the floor holding in between, not by a steady loop.
 
-**The weak spot is still the lateness of the angle sensor front to back**, no longer at 10 ms but beyond it. Robots of 500 that stand with every sensor later by that much:
+**The weak spot is still the lateness of the angle sensor front to back**, but 10 ms more no longer bring it to the edge. Robots of 500 that stand with every sensor later by that much:
 
 | | 0 | 5 ms | 10 ms | 15 ms | 20 ms |
 |---|---|---|---|---|---|
 | belt, before S7 | 494 | 494 | 494 | 447 | 252 |
-| belt, now | 494 | 494 | 494 | 494 | 454 |
+| belt, now | 494 | 494 | 494 | 492 | 415 |
 | older drive, before | 494 | 493 | 475 | 401 | 290 |
-| older drive, now | 493 | 494 | 491 | 460 | 363 |
+| older drive, now | 494 | 494 | 489 | 445 | 322 |
 
 (6 of the 500 never start, their sensor is too noisy to settle.) 5 ms more are borne with margin; from 15 ms on it gets worse quickly. So the delay stays the first thing to measure
 on the robot, before the first start.
@@ -161,10 +163,10 @@ on the robot, before the first start.
 
 | | Belt | Older drive |
 |---|---|---|
-| **Small commands, below 198 PWM**: the friction term makes the gain 2.19 times as large. Peak sensitivity / the same with the sensor 5 ms later | 1.8 / unstable or nearly so (36) | one plant unstable / all unstable |
-| **Fast wheel**: beyond 10 counts per tick a faster wheel counts for 0.6. Peak sensitivity | 3.3 | one plant unstable, very slowly |
-| **Command limits**: largest sudden turn rate caught, with ±6000 PWM only / with 380 per tick as well | 203 / 134 °/s | 185 / 134 °/s |
-| … the same with the sensor 10 ms later | 181 / 101 °/s (before S7 with 380: 55) | 169 / 123 °/s |
+| **Small commands, below 198 PWM**: the friction term makes the gain 2.19 times as large. Peak sensitivity / the same with the sensor 5 ms later | 2.3 / unstable on 10 of 15 plants | 12 / unstable on all |
+| **Fast wheel**: beyond 10 counts per tick a faster wheel counts for 0.6. Peak sensitivity | 3.4 | one plant unstable, very slowly: a lean doubles in 2 s |
+| **Command limits**: largest sudden turn rate caught, with ±6000 PWM only / with 380 per tick as well | 196 / 126 °/s | 185 / 134 °/s |
+| … the same with the sensor 10 ms later | 174 / 81 °/s (before S7 with 380: 55) | 169 / 123 °/s |
 
 - Unstable for small commands means **a small rocking at rest, not a fall**: as it grows, the gain falls back to the normal one. The model has no static friction here; with it,
   the simulated robots sway 0.2° to 0.3°. Expect a small rocking on the robot and look for it.
@@ -179,27 +181,27 @@ The drive has the slack belt, 6 to 14 counts. The last two columns: the older dr
 | Sensor delay beyond the identified one | Robots 0 to 999 | 1000 to 1999 | Older drive, 0 to 999 | 1000 to 1999 |
 |---|---|---|---|---|
 | none | 328 of 329 | 339 of 340 | 328 of 329 | 338 of 340 |
-| 5 ms | 324 of 324 | 321 of 322 | 324 of 324 | 320 of 322 |
-| 10 ms | 345 of 347 | 334 of 338 | 344 of 347 | 331 of 338 |
-| **all** | **997** | **994** | **996** | **989** |
+| 5 ms | 324 of 324 | 321 of 322 | 324 of 324 | 321 of 322 |
+| 10 ms | 345 of 347 | 334 of 338 | 343 of 347 | 333 of 338 |
+| **all** | **997** | **994** | **995** | **992** |
 | before S7 | 997 | 994 | 987 | 978 |
 | before S5 | 655 | 687 | 950 | 953 |
-| finished the 90° turn | 973 | 966 | 951 | 953 |
+| finished the 90° turn | 965 | 967 | 950 | 952 |
 
-With the belt, all 9 that did not stand never started (reason 24). With the older drive the same 9, 5 fell (before S7: 26) and one was stopped by the drive wheel's rule.
+With the belt, all 9 that did not stand never started (reason 24). With the older drive the same 9, 3 fell (before S7: 26) and one was stopped by the drive wheel's rule.
 
 | Of those that stood, robots 0 to 999, belt | Median | 95 % | Worst |
 |---|---|---|---|
-| Sway sideways, standard deviation | 0.10° | 0.18° | 0.60° |
-| Sway front to back (before S7: 0.27° / 1.15° / 3.13°) | 0.22° | 0.56° | 1.30° |
-| Largest lean after the two pushes (before S7: 2.8° / 4.7° / 8.6°) | 2.5° | 4.2° | 6.6° |
-| Fastest reaction wheel (the rules stop at 72 and 85) | 56 | 60 | 65 |
-| 90° turn, error in truth (before S7: 0.4° / 7.6°) | 0.4° | 1.5° | 34° |
-| Balance-point estimate, error (before S7: 0.07° / 0.26° / 0.57°) | 0.04° | 0.14° | 0.29° |
+| Sway sideways, standard deviation | 0.09° | 0.17° | 0.31° |
+| Sway front to back (before S7: 0.27° / 1.15° / 3.13°) | 0.21° | 0.65° | 1.41° |
+| Largest lean after the two pushes (before S7: 2.8° / 4.7° / 8.6°) | 2.7° | 4.3° | 5.3° |
+| Fastest reaction wheel (the rules stop at 72 and 85) | 56 | 60 | 67 |
+| 90° turn, error in truth (before S7: 0.4° / 7.6°) | 0.4° | 1.8° | not finished |
+| Balance-point estimate, error (before S7: 0.07° / 0.26° / 0.57°) | 0.03° | 0.12° | 0.26° |
 
 **Robot 1862**, the one that rocked by 8° and ran away in S4 without any extra delay. Cause: on most robots a rolling wheel pushes the body back a
 little, which calms the position hold; this one's numbers cancel that push, so the strong position hold of S4 winds up a slow swing
-([S5-LOG.md](S5-LOG.md)). With the belt drive it now stands (sway 0.24°). **With the older drive it still runs away**: the weaker position hold was not enough.
+([S5-LOG.md](S5-LOG.md)). With the belt drive it now stands (sway 0.24°). **With the older drive it still runs away** (S7: too): the weaker position hold was not enough.
 
 **Read all of it with care.** All of these robots come from one family of models, fitted to recordings of the original program. What no model here contains: a soft or uneven floor,
 a flexing frame, a belt that slips or stretches more with age, a weak battery.

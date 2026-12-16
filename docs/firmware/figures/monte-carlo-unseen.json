@@ -72,40 +72,40 @@
    "reason": 24
   }
  ],
- "turned_within_5_deg": 966,
+ "turned_within_5_deg": 967,
  "sway_roll": {
-  "median": 0.1,
-  "p95": 0.18,
-  "worst": 0.28
+  "median": 0.09,
+  "p95": 0.17,
+  "worst": 0.27
  },
  "sway_pitch": {
-  "median": 0.22,
-  "p95": 0.54,
-  "worst": 1.25
+  "median": 0.21,
+  "p95": 0.66,
+  "worst": 1.51
  },
  "lean_after_push": {
-  "median": 2.56,
-  "p95": 4.05,
-  "worst": 5.11
+  "median": 2.72,
+  "p95": 4.31,
+  "worst": 5.51
  },
  "opposed": {
-  "median": 0.3,
-  "p95": 8.13,
-  "worst": 22.17
+  "median": 0.27,
+  "p95": 8.22,
+  "worst": 21.94
  },
  "fastest_wheel": {
   "median": 55.0,
   "p95": 60.0,
-  "worst": 63.0
+  "worst": 64.0
  },
  "turn_error": {
   "median": 0.41,
-  "p95": 1.39,
-  "worst": 42.95
+  "p95": 1.61,
+  "worst": 42.75
  },
  "estimate_error": {
-  "median": 0.04,
+  "median": 0.03,
   "p95": 0.13,
-  "worst": 0.34
+  "worst": 0.27
  }
 }

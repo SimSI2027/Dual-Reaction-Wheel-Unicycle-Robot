@@ -46,13 +46,14 @@ static const float ROLL_PAST[5] = {0.1118f, 0.1169f, 0.1222f, 0.1278f, 0.0459f};
 #define FLY_STEP          800.0f      /* CT-8, per tick */
 #define TRIM_MAX          1.5f        /* deg the opposed speed may shift the roll target by (CT-14) */
 #define SOFT_OPPOSED      40.0f       /* |A - B| in the soft start: 20 each; CT-13 allows 25, and from 15 the body counts as held */
+#define SOFT_COMMON       10.0f       /* 1/s: in the soft start A + B is held near 0, or the stronger motor's wheel runs on in the hands */
 #define SOFT_LEARN        20.0f       /* 1/s2: how fast the soft start finds out what these motors need */
 #define PROBE_DEG         0.5f        /* soft start: lean asked for, to see whether the body answers */
 #define SPEED_RAMP        0.05f       /* counts per tick per tick: 10 units a second (CT-9) */
 #define PITCH_TRIM_RATE   0.5f        /* 1/s, later; at the start 1 / (time + 0.2 s), as a mean would learn */
 #define PITCH_FALL        49.4f       /* 1/s2, data pack: w2 */
 #define PITCH_REACTION    -5.56f      /* deg/s2 per count per tick per second, data pack, belt: c */
-#define SENSOR_LATE       1.0f        /* ticks the angle sensor is taken to be later than identified: the middle of what must be borne */
+#define SENSOR_LATE       0.8f        /* ticks the angle sensor is taken to be later than identified; more bears more delay, but rolls more at rest */
 #define SPEED_EASE        10.0f       /* counts per tick */
 #define SPEED_REST        0.6f        /* share of what is beyond */
 #define PITCH_TRIM_MAX    1.5f
@@ -385,7 +386,7 @@ static bool all_finite(const attitude_t *a, float common_acc)
                          c.acc_b[0], c.acc_b[1], c.trim, c.last_rate, c.pitch_trim, c.last_pitch_rate, c.last_drive, c.soft, c.torque,
                          c.gap, c.wheel, c.position, c.speed, c.fly_a, c.fly_b, c.drive, c.kick, c.torque_now};
     for (size_t i = 0; i < sizeof all / sizeof all[0]; i++) {
-        if (!isfinite(all[i])) { return false; }
+        if (!fw_finite(all[i])) { return false; }
     }
     return true;
 }
@@ -419,6 +420,7 @@ void control_step(const control_in_t *in, control_out_t *out)
     } else {
         common_acc = turn_step(&v);
         zero_step(&v, v.running && v.joy.released && c.speed == 0.0f && !control_turning());
+        if (in->sup->opposed_bounded) { common_acc -= SOFT_COMMON * v.common; }
         float opposed_acc = balance_sideways(&v, in->sup->opposed_bounded);
         drive_wheels_apart_and_together(in, opposed_acc, clampf(common_acc, COMMON_ACC_MAX), out);
         balance_front_to_back(in, &v, out);

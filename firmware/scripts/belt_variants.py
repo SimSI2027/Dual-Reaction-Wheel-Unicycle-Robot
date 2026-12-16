@@ -8,6 +8,7 @@
 Before: the control law of S4, from git. The other four are today's: no compensation, only the gentle push that closes the gap, only a limit on
 the drive command's change, both. A search of equal length chose the constants of each (docs/firmware/CONTROL.md); those of the two with the gentle push
 were then checked and adjusted by hand and differ in the limit only.
+The table in CONTROL.md is S5's (commit 6f9e3a2). Since then the law itself changed (S7) and the gains of "both" with it; the other variants were not tuned again.
 The constants are in belt-constants.json beside this file. Robots 0 to 999 and 1000 to 1999 of monte_carlo.py; the tuning used 3000 to 9000.
 """
 

@@ -1,6 +1,6 @@
 {
  "robots": 1000,
- "good": 989,
+ "good": 992,
  "seconds_each": 74.0,
  "by_delay": {
   "0": [
@@ -8,24 +8,15 @@
    340
   ],
   "1": [
-   320,
+   321,
    322
   ],
   "2": [
-   331,
+   333,
    338
   ]
  },
  "failed": [
-  {
-   "number": 1063,
-   "delay": 2,
-   "noise": 1.62,
-   "floor": 1.29,
-   "slack": 0.0,
-   "ended_s": 22.45,
-   "reason": 1
-  },
   {
    "number": 1194,
    "delay": 2,
@@ -43,15 +34,6 @@
    "slack": 0.0,
    "ended_s": 0.0,
    "reason": 24
-  },
-  {
-   "number": 1301,
-   "delay": 2,
-   "noise": 1.08,
-   "floor": 1.9,
-   "slack": 0.0,
-   "ended_s": 22.55,
-   "reason": 1
   },
   {
    "number": 1340,
@@ -81,21 +63,12 @@
    "reason": 24
   },
   {
-   "number": 1619,
-   "delay": 1,
-   "noise": 1.78,
-   "floor": 1.59,
-   "slack": 0.0,
-   "ended_s": 23.79,
-   "reason": 5
-  },
-  {
-   "number": 1748,
+   "number": 1690,
    "delay": 2,
-   "noise": 1.27,
-   "floor": 1.79,
+   "noise": 1.33,
+   "floor": 1.9,
    "slack": 0.0,
-   "ended_s": 22.48,
+   "ended_s": 22.5,
    "reason": 1
   },
   {
@@ -104,8 +77,8 @@
    "noise": 1.46,
    "floor": 1.12,
    "slack": 0.0,
-   "ended_s": 23.07,
-   "reason": 1
+   "ended_s": 23.14,
+   "reason": 5
   },
   {
    "number": 1948,
@@ -117,40 +90,40 @@
    "reason": 24
   }
  ],
- "turned_within_5_deg": 953,
+ "turned_within_5_deg": 952,
  "sway_roll": {
   "median": 0.08,
   "p95": 0.17,
-  "worst": 0.42
+  "worst": 0.4
  },
  "sway_pitch": {
   "median": 0.32,
-  "p95": 0.64,
-  "worst": 1.55
+  "p95": 0.7,
+  "worst": 1.64
  },
  "lean_after_push": {
-  "median": 1.69,
-  "p95": 3.08,
-  "worst": 5.52
+  "median": 1.79,
+  "p95": 3.17,
+  "worst": 9.34
  },
  "opposed": {
-  "median": 0.38,
-  "p95": 8.26,
-  "worst": 22.2
+  "median": 0.36,
+  "p95": 8.25,
+  "worst": 21.87
  },
  "fastest_wheel": {
   "median": 55.0,
-  "p95": 59.0,
+  "p95": 60.0,
   "worst": 65.0
  },
  "turn_error": {
-  "median": 0.37,
-  "p95": 2.02,
-  "worst": 36.34
+  "median": 0.38,
+  "p95": 2.54,
+  "worst": 28.18
  },
  "estimate_error": {
   "median": 0.03,
-  "p95": 0.12,
-  "worst": 0.57
+  "p95": 0.13,
+  "worst": 0.58
  }
 }
