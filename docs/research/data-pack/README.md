@@ -28,7 +28,7 @@ Two programs ran on it:
 | `runs/index.csv` | one line per run (30 runs, 2026-12-13 and 2026-12-14) |
 | `runs/<run>.csv.gz` | 200 Hz telemetry of one run, from 2 s before the motors came on to 2 s after they went off |
 | `states/<session>.csv` | the reworked firmware's state frame, once a second while its motors are off (sessions s3, s4, s5) |
-| `model/` | the plant model: equations, parameters, a steppable plant, [MODEL.md](model/MODEL.md) |
+| `model/` | the plant model: equations (`dyn.py`, `body.py`), parameters, a steppable plant, [MODEL.md](model/MODEL.md) |
 | `scripts/pack.py` | loader used by every other script |
 | `scripts/tables.py` | all tables -> `results/*.md` |
 | `scripts/model_check.py` | the model against the recordings -> `results/model_check.md` |

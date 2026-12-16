@@ -494,8 +494,8 @@ def att(fw, check):
 def port(fw, check):
     """AT-2: the C plant against the data pack's Python plant, the same random numbers, commands and faults."""
     import random
-    for variant, belt in ((0, False), (4, False), (8, False), (13, False), (0, True), (4, True), (8, True), (13, True)):
-        params = worlds.parameters(variant, belt=belt)
+    for variant, belt, full in [(v, b, f) for f in (False, True) for b in (False, True) for v in (0, 4, 8, 13)]:
+        params = worlds.parameters(variant, belt=belt, full=full)
         pair = [kind(params, 3.4, 1.2, 1, 7, fw.lib) for kind in (worlds.Reference, worlds.World)]
         rng, worst = random.Random(variant), 0.0
         for k in range(3000):
@@ -523,7 +523,81 @@ def port(fw, check):
             check.ok(a[0] == b[0] and a[1] == b[1], f"plant {variant}, tick {k}: sensors {a} and {b}")
             worst = max(worst, *(abs(pair[0].sensed[x] - pair[1].sensed[x]) for x in ("roll", "pitch", "yaw")))
         check.ok(worst <= 1e-6, f"plant {variant}: angles differ by {worst:.2g}")
-        check.say(f"plant {variant}{' with a slack belt' if belt else ''}: 3000 ticks, largest difference {worst:.1g} deg, fallen {bool(pair[0].plant.fallen)}")
+        check.say(f"plant {variant}{' with a slack belt' if belt else ''}{'' if full else ', small angles'}: 3000 ticks, largest difference {worst:.1g} deg, fallen {bool(pair[0].plant.fallen)}")
+
+
+def rigid_body(_fw, check):
+    """body.py against the laws it must obey, which nowhere enter its equations: with no forces but gravity the energy and the turning momentum about
+    the vertical stay as they are; rolling and turning, Newton's law holds for the positions in the room; and for small motions it is dyn.py."""
+    import numpy as np
+
+    import body
+    import dyn
+    deg = math.pi / 180
+    w2r, w2 = 68.0, 49.39
+    mass, inertia, axle, above = body.constants(w2r, w2, body.BODY)
+    inertia, arm = np.array(inertia), np.array((0.0, 0.0, above))
+
+    def change(x, h, speed):  # x: roll, pitch, their rates, the heading's rate, heading, place of the wheel
+        matrix, b = body.equations(w2r, w2, body.BODY, *x[:5], speed, 0.0, h, (0.0, 0.0))
+        return np.array([x[2], x[3], *np.linalg.solve(matrix, b), x[4], speed * math.cos(x[5]), speed * math.sin(x[5])])
+
+    def onward(x, h, speed, dt):
+        k1 = change(x, h, speed)
+        k2 = change(x + dt / 2 * k1, h, speed)
+        k3 = change(x + dt / 2 * k2, h, speed)
+        return x + dt / 6 * (k1 + 2 * k2 + 2 * k3 + change(x + dt * k3, h, speed))
+
+    def motion(x, h, speed):
+        """energy, momentum about the body's axes, the mass's velocity and its place from the wheel"""
+        up, back, side, radius = body.directions(*x[:2])
+        frame = x[2] * back + x[4] * up
+        spin, place = frame + x[3] * side, axle * radius + arm
+        v = -speed * back + np.cross(frame, axle * radius) + np.cross(spin, arm)
+        turning = inertia * spin + np.array((h[0], 0.0, h[1]))
+        return 0.5 * mass * v @ v + 0.5 * spin @ (inertia * spin) + mass * body.G * place @ up, turning, v, place
+
+    for h in ((0.0, 0.0), (0.8, 1.5), (-0.5, 2.5)):  # 2.5: both reaction wheels near 60 units
+        x = np.array([0.05, 0.03, 0.1, -0.2, 0.7, 0.0, 0.0, 0.0])
+        laws = []
+        for _ in range(2):
+            energy, turning, v, place = motion(x, h, 0.0)
+            laws.append((energy, (turning + mass * np.cross(place, v)) @ body.directions(*x[:2])[0]))
+            for _ in range(2500):
+                x = onward(x, h, 0.0, 2e-4)
+        check.ok(abs(laws[0][0] - laws[1][0]) < 1e-7 and abs(laws[0][1] - laws[1][1]) < 1e-7, f"wheels' momentum {h}: energy and momentum {laws}")
+
+    h, speed, dt = (0.8, 1.5), 0.6, 1e-3
+    x, seen = np.array([0.05, 0.03, 0.1, -0.2, 0.9, 0.3, 0.0, 0.0]), []
+    for _ in range(301):
+        up, back, side, _ = body.directions(*x[:2])
+        level = np.vstack([back, np.cross(up, back), up])
+        turn = np.array([[math.cos(x[5]), -math.sin(x[5]), 0], [math.sin(x[5]), math.cos(x[5]), 0], [0, 0, 1]]) @ np.diag([-1.0, -1.0, 1.0]) @ level
+        _, turning, _, place = motion(x, h, speed)
+        wheel = np.array([x[6], x[7], 0.0])
+        seen.append((wheel, wheel + turn @ (place - arm), wheel + turn @ place, turn @ turning, turn @ back, turn @ side))
+        for _ in range(10):
+            x = onward(x, h, speed, dt / 10)
+    worst = 0.0
+    for k in range(20, 280, 20):
+        force = mass * ((seen[k + 1][2] - 2 * seen[k][2] + seen[k - 1][2]) / dt ** 2 + np.array([0.0, 0.0, body.G]))
+        turning = (seen[k + 1][3] - seen[k - 1][3]) / (2 * dt)
+        wheel, hub, centre, _, back, side = seen[k]
+        about = [turning + np.cross(centre - at, force) for at in (wheel, hub)]
+        worst = max(worst, abs(about[0] @ back), abs(about[0][2]), abs(about[1] @ side))
+    check.ok(worst < 1e-3, f"Newton's law while rolling and turning: {worst:.2g} of the body's own torques left over")
+
+    side, pitch = worlds.parameters(0, belt=True)["side"], worlds.parameters(0, belt=True)["pitch"]
+    off = []
+    for size in (0.1, 1.0):
+        s = dict(sa=20 * size, sb=-15 * size, r=1.0 * size, wr=8 * size, wy=0.0, y=0.0)
+        p = dict(th=1.5 * size, om=-6 * size, v=2 * size, ua=0.0, gap=0.0, vm=2 * size, vb=2 * size)
+        full = dyn.full_step(side, pitch, body.BODY, s, p, 900 * size, -700 * size, 800 * size, True)
+        flat = dyn.side_step(side, s, 900 * size, -700 * size, True), dyn.belt_step(pitch, p, 800 * size)
+        off.append(max(abs(full[0]["wr"] - flat[0]["wr"]), abs(full[1]["om"] - flat[1]["om"])))
+    check.ok(off[0] < 0.02 * off[1] and off[1] < 0.1, f"small motions: off by {off} deg/s a tick, not going down with the square")
+    check.say(f"energy and momentum kept over 0.5 s; Newton's law to {worst:.1g}; from dyn.py {off[1]:.3f} deg/s a tick apart in an ordinary motion, "
+              f"{off[0]:.5f} in one a tenth as large")
 
 
 def recorded(run_id: str) -> list[dict]:
@@ -607,6 +681,7 @@ BOTH_DRIVES = ("M1", "M2", "M3", "M4", "M5", "M6", "M9", "M10", "M11", "M12", "M
 # id -> (function, what it needs beyond the firmware of today, title)
 TESTS = {
     "PORT": (port, "", "the C plant equals the data pack's (AT-2)"),
+    "BODY": (rigid_body, "", "the body's full motion obeys mechanics"),
     "SMOKE": (smoke, "", "nothing moves without a start; every scenario file plays"),
     "M1": (m1, "control", "stands 30 s: nominal and spread plants, extra sensor delay"),
     "M2": (m2, "control", "pushes leaning 1.5 deg sideways and 3 deg front are caught"),

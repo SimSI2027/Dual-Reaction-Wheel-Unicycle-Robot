@@ -3,6 +3,7 @@ hardware. The equations are in dyn.py, the fitted numbers in params.json, how we
 
     p = Plant(load())                      # nominal; load('spread')[i] for one of the fitted variants
     p = Plant(load(belt=True))             # the same with the drive belt's measured slack (belt.json), closer to the robot
+    p = Plant(load(belt=True, full=True))  # and with the body's full motion, no small-angle shortcuts (body.py)
     p.reset(roll=3.0, pitch=1.0)           # standing at these readings (not necessarily in balance)
     s = p.step(pwm_a, pwm_b, pwm_c, enabled=True)
     s['roll'], s['pitch'], s['yaw']        degrees, as the firmware reads them
@@ -30,18 +31,21 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import body
 import dyn
 
 ROOT = pathlib.Path(__file__).resolve().parent
 DT = dyn.DT
 
-def load(which='nominal', belt=False):
+def load(which='nominal', belt=False, full=False):
     """'nominal' -> one parameter set; 'spread' -> list of all fitted variants (the nominal first). belt: the drive with a
-    slack belt, each variant with its own fit of it."""
+    slack belt, each variant with its own fit of it. full: the body as in body.py, with its reasoned ratios."""
     j = json.loads((ROOT / 'params.json').read_text()); sets = [j['nominal']] + j['spread']
     if belt:
         b = json.loads((ROOT / 'belt.json').read_text())
         for p, q in zip(sets, [b['nominal']] + b['spread']): p['pitch'] = {'w2': p['pitch']['w2'], 'ng': p['pitch']['ng'], **q}
+    if full:
+        for p in sets: p['body'] = dict(body.BODY)
     return sets[0] if which == 'nominal' else sets
 
 class Plant:
@@ -49,7 +53,7 @@ class Plant:
         self.P = json.loads(json.dumps(params or load())); self.rng = np.random.default_rng(seed)
         self.side = {k: (tuple(v) if isinstance(v, list) else float(v)) for k, v in self.P['side'].items()}
         self.pit = {k: float(v) for k, v in self.P['pitch'].items()}
-        self.belt = 'slack' in self.pit; self.sen = self.P['sense']; self.place = self.P['place']
+        self.body = self.P.get('body'); self.belt = 'slack' in self.pit; self.sen = self.P['sense']; self.place = self.P['place']
         self.roll_balance = self.place['roll_balance']; self.pitch_balance = self.place['pitch_balance']
         self.held = False; self.block_a = self.block_b = self.block_c = False; self.floor = 1.0
         self.reset()
@@ -92,10 +96,14 @@ class Plant:
         b0 = self.balance_roll(); s0 = self.s
         if self.block_a: s0['sa'] = 0.0
         if self.block_b: s0['sb'] = 0.0
-        s = dyn.side_step(self.side, s0, ua, ub, en, v=self.rolling(), hold=hold, push_r=pr, push_y=py, floor=self.floor)
+        stuck = 1.0 if (self.block_c or self.held is True) else 0.0
+        if self.body:
+            s, p = dyn.full_step(self.side, self.pit, self.body, s0, self.p, ua, ub, uc, en, hold, pr, py, pp, self.floor, stuck, (self.block_a, self.block_b))
+        else:
+            s = dyn.side_step(self.side, s0, ua, ub, en, v=self.rolling(), hold=hold, push_r=pr, push_y=py, floor=self.floor)
+            p = (dyn.belt_step if self.belt else dyn.pitch_step)(self.pit, self.p, uc, hold=hold, push=pp, block=stuck)
         if self.block_a: s['sa'] = 0.0
         if self.block_b: s['sb'] = 0.0
-        p = (dyn.belt_step if self.belt else dyn.pitch_step)(self.pit, self.p, uc, hold=hold, push=pp, block=1.0 if (self.block_c or self.held is True) else 0.0)
         self.s = {k: float(v) for k, v in s.items()}; self.p = {k: float(v) for k, v in p.items()}
         self.x += self.rolling(); self.arc = self.place['arc'] * self.rolling()          # rolling carries the heading along a slight arc
         self.s['y'] += self.arc

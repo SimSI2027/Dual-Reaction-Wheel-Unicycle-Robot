@@ -9,7 +9,9 @@
 Each robot starts from one of the data pack's 15 fitted plants; then every number of its plant is changed by up to 20 %
 on its own, its sensor noise and jolts by a factor of 0.5 to 2, its balance point lies anywhere in 2.5 to 3.6 deg
 sideways and 0.3 to 1.3 deg front to back, the floor holds 1 to 2 times as much, and the sensor is up to 2 ticks late.
+The body moves without small-angle shortcuts (body.py), and its three reasoned ratios vary too: inertia about the vertical 0.3 to 0.8, the others by 10 and 15 %.
 It starts up to 1 deg off balance, stands, is pushed sideways and front to back, drives forward 2 s, turns 90 deg, stands.
+--script mixed: pushed both ways at once, driven round a curve, pushed again in the middle of the turn. --script hard: pushes twice as hard.
 The real firmware core runs, with its safety rules: a run counts as good only if nothing stops it.
 """
 
@@ -37,6 +39,7 @@ SLACK = (6.0, 14.0)  # counts: what the recordings allow (docs/research/data-pac
 SECONDS = 74.0
 FIRMWARE = []
 BELT: list = [None]  # what robot() is given as belt
+SCRIPT: list = ["normal"]
 DELAY: list = [None]  # ticks for every robot instead of its own 0 to 2
 
 
@@ -63,12 +66,25 @@ def robot(number: int, belt: tuple[float, float] | None = None) -> tuple[dict, d
     p["place"]["pitch_balance"] = rng.uniform(0.3, 1.3)
     p["place"]["wob_phase"] = rng.uniform(0, 2 * math.pi)
     p["floor"] = rng.uniform(1.0, 2.0)
+    if "body" in p:
+        shape = np.random.default_rng(290000 + number)
+        p["body"] = {"yaw": shape.uniform(0.3, 0.8), "lever": 0.727 * shape.uniform(0.9, 1.1), "share": 0.76 * shape.uniform(0.85, 1.15)}
     extra = {"delay_ticks": int(rng.integers(3)), "noise": noise, "start": (rng.uniform(-0.7, 0.7), rng.uniform(-0.7, 0.7)),
              "push_roll": float(rng.choice([-1, 1]) * rng.uniform(60, 200)), "push_pitch": float(rng.choice([-1, 1]) * rng.uniform(100, 500))}
     return p, extra
 
 
 def script(extra: dict) -> dict:
+    roll, pitch = extra["push_roll"], extra["push_pitch"]
+    if SCRIPT[0] == "mixed":
+        return {"title": "Monte Carlo, mixed", "duration_s": 6 + SECONDS, "robot": {}, "actions": [
+            {"at": 6.0, "do": "start"}, {"at": 6.0, "do": "hold", "value": False},
+            {"at": 18.0, "do": "push", "roll": roll, "pitch": pitch, "seconds": 0.1},
+            {"at": 24.0, "do": "drive", "angle": 225 if roll > 0 else 315, "for": 2.0},
+            {"at": 33.0, "do": "turn", "deg": 90 if pitch > 0 else -90},
+            *({"at": at, "do": "push", "roll": roll / 2 * way, "pitch": pitch / 2, "seconds": 0.1} for at, way in ((34.1, 1), (36.3, -1), (39.2, 1)))]}
+    if SCRIPT[0] == "hard":
+        extra = {**extra, "push_roll": 2 * roll, "push_pitch": 2 * pitch}
     return {"title": "Monte Carlo", "duration_s": 6 + SECONDS, "robot": {}, "actions": [
         {"at": 6.0, "do": "start"}, {"at": 6.0, "do": "hold", "value": False},
         {"at": 18.0, "do": "push", "roll": extra["push_roll"], "seconds": 0.1},
@@ -99,12 +115,13 @@ def one(number: int) -> dict:
             "lean_after_push": float(np.abs(truth[after.start:after.stop, :2] - side_calm[:, :2].mean(axis=0)).max()),
             "opposed": float(abs((wheels[late.start:late.stop, 0] - wheels[late.start:late.stop, 1]).mean() / 2)),
             "fastest_wheel": int(np.abs(wheels[1200:, :2]).max()),
-            "turn_error": float(abs(truth[turn.stop - 1, 2] - truth[turn.start, 2] - 90.0)),
-            "turn_done": bool(abs(truth[turn.stop - 1, 2] - truth[turn.start, 2] - 90.0) <= 5.0),
+            "turn_error": float(abs(abs(truth[turn.stop - 1, 2] - truth[turn.start, 2]) - 90.0)),
+            "turn_done": bool(abs(abs(truth[turn.stop - 1, 2] - truth[turn.start, 2]) - 90.0) <= 5.0),
             "estimate_error": abs(rec.balance_roll[int(len(rec.balance_roll) * 0.25)][1] - float(side_calm[-600:, 0].mean()))}
 
 
-def prepare(library: str, belt: tuple[float, float] | None, delay: int | None) -> None:
+def prepare(library: str, belt: tuple[float, float] | None, delay: int | None, what: str = "normal") -> None:
+    SCRIPT[0] = what
     DELAY[0] = delay
     FIRMWARE.append(fwcore.Firmware(Path(library)))
     BELT[0] = belt
@@ -129,14 +146,15 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--slack", type=float, nargs=2, default=SLACK, metavar=("LEAST", "MOST"), help="counts of slack in the belt (default: as measured)")
     parser.add_argument("--older-drive", action="store_true", help="the drive model fitted without a belt")
     parser.add_argument("--delay", type=int, help="sensor late by this many ticks in every robot (default: 0 to 2, by chance); writes nothing")
+    parser.add_argument("--script", choices=("normal", "mixed", "hard"), default="normal", help="what happens to the robots; the last two write nothing")
     parser.add_argument("--least", type=float, default=0.0, help="exit status 1 below this share of good runs")
     args = parser.parse_args(argv)
     library = str(fwcore.build())
-    with multiprocessing.Pool(initializer=prepare, initargs=(library, None if args.older_drive else tuple(args.slack), args.delay)) as pool:
+    with multiprocessing.Pool(initializer=prepare, initargs=(library, None if args.older_drive else tuple(args.slack), args.delay, args.script)) as pool:
         results = pool.map(one, range(args.first, args.first + args.runs), chunksize=4)
     s = summary(results)
     print(json.dumps(s, indent=1))
-    if args.runs >= 1000 and args.delay is None:
+    if args.runs >= 1000 and args.delay is None and args.script == "normal":
         kind = "-older-drive" if args.older_drive else "" if tuple(args.slack) == SLACK else f"-slack-{args.slack[0]:g}-{args.slack[1]:g}"
         out = OUT.with_name(f"monte-carlo{kind}{'' if args.first == 0 else '-unseen'}.json")
         out.write_text(json.dumps(s, indent=1) + "\n", encoding="utf-8", newline="\n")

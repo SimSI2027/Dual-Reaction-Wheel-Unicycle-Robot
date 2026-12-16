@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
 /* SPDX-License-Identifier: MIT */
 /*
- * The data pack's plant (docs/research/data-pack/model/plant.py and dyn.py) and
+ * The data pack's plant (docs/research/data-pack/model/plant.py, dyn.py and body.py) and
  * the raw sensor of world.py, ported to C because the model tests need some
  * thousands of runs. A port, not a model of its own: the random numbers come
  * from Python in the order plant.py draws them, and the test PORT compares the
@@ -25,6 +25,7 @@ typedef struct {
     double scale_roll, scale_pitch, scale_yaw, gyro_roll, gyro_yaw, angle, jolt_roll, jolt_pitch, jolt_yaw; /* sense */
     double roll_balance, pitch_balance, wob_roll, wob_counts, wob_phase, wob_speed, arc; /* place */
     double height, metres_per_count, accel_noise, bias[3];                             /* world.py */
+    double body_yaw, body_lever, body_share;                                           /* body.py; yaw < 0: dyn.py's small angles */
 } params_t;
 
 typedef struct { double roll, pitch, yaw; int32_t ticks; } push_t;
@@ -40,7 +41,7 @@ typedef struct {
     double frac[3];
     push_t push[PUSHES];
     double lying_r, lying_th;
-    double last_v, last_om, last_wr;        /* world.py: for the accelerations at the sensor */
+    double last_v, last_om, last_wr, last_wy; /* world.py: for the accelerations at the sensor */
     double floor;
     int32_t t, held, block_a, block_b, block_c, fallen; /* held: 0, 1 = on the floor, 2 = in the air */
 } port_t;
@@ -88,52 +89,174 @@ static void side_step(port_t *w, double ua, double ub, bool en, double hold, dou
     }
 }
 
+/* One substep of the drive motor and its wheel, without a belt (drive_substep) or with one (belt_substep). Returns how fast the
+   wheel's speed changes; *more: what else it does to the pitch rate. */
+static double drive_substep(port_t *w, double u, double h, double block, double *more)
+{
+    const params_t *P = &w->p;
+    double v = w->v;
+    w->ua += (u - w->ua) * h / max(P->ta, h);
+    double ua = w->ua;
+    double F = P->uc + max(P->us - P->uc, 0) * exp(-(v / P->vs) * (v / P->vs));
+    bool slow = fabs(v) < .06, stick = slow && fabs(ua) < P->us;
+    double s = slow ? sign(ua) : sign(v), a = (P->kv * (ua - s * F) - v) / P->tau;
+    if (stick) { a = -v / h; }
+    double nv = v + a * h;
+    if (nv * v < 0 && fabs(ua) < P->us) { a = -v / h; }
+    v = (v + a * h) * (1 - block);
+    w->gap += v * h / DT;
+    bool over = fabs(w->gap) > P->play / 2;
+    double nvm = over ? v : w->vm * exp(-h / .05);
+    w->gap = clip(w->gap, -P->play / 2, P->play / 2);
+    double am = clip((nvm - w->vm) / h, -400, 400);
+    w->vm += am * h;
+    w->v = v;
+    *more = P->cv * w->vm + P->cu * ua / 1000 * (over ? 1 : 0);
+    return am;
+}
+
+static double belt_substep(port_t *w, double u, double h, double block, double *more)
+{
+    const params_t *P = &w->p;
+    const double half = P->slack / 2;
+    w->ua += (u - w->ua) * (1 - exp(-h / max(P->ta, 1e-5)));
+    double v = w->v, F = P->uc + max(P->us - P->uc, 0) * exp(-(v / P->vs) * (v / P->vs));
+    bool slow = fabs(v) < .06, weak = fabs(w->ua) < P->us;
+    double goal = P->kv * (w->ua - (slow ? sign(w->ua) : sign(v)) * F);
+    double tau = P->tau * (fabs(w->gap) < half - 1e-9 ? P->free : 1.0);
+    double nv = goal + (v - goal) * exp(-h / tau);
+    w->v = (weak && (slow || nv * v < 0) ? 0.0 : nv) * (1 - block);
+    w->vm = w->vm * exp(-h / P->coast) * (1 - block);
+    w->gap += (w->v - w->vm) * h / DT;
+    double over = (fabs(w->gap) > half ? w->gap - sign(w->gap) * half : 0.0) * (1 - block);
+    w->vm += over * DT / h;
+    w->gap = clip(w->gap, -half, half);
+    double nvb = w->vb + (w->vm - w->vb) * (1 - exp(-h / max(P->stretch, 1e-5))), am = (nvb - w->vb) / h;
+    w->vb = nvb;
+    *more = P->cv * nvb;
+    return am;
+}
+
+static double motor_substep(port_t *w, double u, double h, double block, double *more)
+{
+    return w->p.slack >= 0 ? belt_substep(w, u, h, block, more) : drive_substep(w, u, h, block, more);
+}
+
 static void pitch_step(port_t *w, double u, double hold, double push, double block)
 {
     const params_t *P = &w->p;
-    double h = DT / 4, v = w->v;
-    for (int i = 0; i < 4; i++) {
-        w->ua += (u - w->ua) * h / max(P->ta, h);
-        double ua = w->ua;
-        double F = P->uc + max(P->us - P->uc, 0) * exp(-(v / P->vs) * (v / P->vs));
-        bool slow = fabs(v) < .06, stick = slow && fabs(ua) < P->us;
-        double s = slow ? sign(ua) : sign(v), a = (P->kv * (ua - s * F) - v) / P->tau;
-        if (stick) { a = -v / h; }
-        double nv = v + a * h;
-        if (nv * v < 0 && fabs(ua) < P->us) { a = -v / h; }
-        v = (v + a * h) * (1 - block);
-        w->gap += v * h / DT;
-        bool over = fabs(w->gap) > P->play / 2;
-        double nvm = over ? v : w->vm * exp(-h / .05);
-        w->gap = clip(w->gap, -P->play / 2, P->play / 2);
-        double am = clip((nvm - w->vm) / h, -400, 400);
-        w->vm += am * h;
-        w->om = (w->om + (P->w2 * w->th + P->c * am + P->cv * w->vm + P->cu * ua / 1000 * (over ? 1 : 0) + push) * h) * (1 - hold);
+    const int sub = P->slack >= 0 ? 2 : 4;
+    const double h = DT / sub;
+    for (int i = 0; i < sub; i++) {
+        double more, am = motor_substep(w, u, h, block, &more);
+        w->om = (w->om + (P->w2 * w->th + P->c * am + more + push) * h) * (1 - hold);
         w->th += w->om * h;
     }
-    w->v = v;
 }
 
-static void belt_step(port_t *w, double u, double hold, double push, double block)
+/* ---- body.py: the body without small-angle shortcuts ---- */
+
+typedef struct { double x, y, z; } v3;
+static v3 cross(v3 a, v3 b) { return (v3){a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+static double dot(v3 a, v3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+static v3 add(v3 a, v3 b) { return (v3){a.x + b.x, a.y + b.y, a.z + b.z}; }
+static v3 times(double k, v3 a) { return (v3){k * a.x, k * a.y, k * a.z}; }
+static v3 each(v3 a, v3 b) { return (v3){a.x * b.x, a.y * b.y, a.z * b.z}; }
+
+typedef struct { double mass, axle, above; v3 inertia; } body_t;
+static body_t body_of(const params_t *q)
+{
+    body_t b;
+    const double first = q->w2r / G, height = q->body_share / first;
+    b.mass = first / height;
+    b.above = q->body_lever * height;
+    b.axle = height - b.above;
+    b.inertia = (v3){1 - q->body_share, G * b.mass * b.above / q->w2 - b.mass * b.above * b.above, q->body_yaw};
+    return b;
+}
+
+typedef struct { v3 up, back, side, radius; } axes_t;
+static axes_t directions(double r, double p)
+{
+    const double sr = sin(r), cr = cos(r), sp = sin(p), cp = cos(p);
+    return (axes_t){{sp * cr, sr, cp * cr}, {cp, 0, -sp}, {0, -1, 0}, {sp, 0, cp}};
+}
+
+static v3 without_acceleration(const axes_t *d, const double rate[3], double speed, double push, double axle, double above, v3 *change, v3 *spin)
+{
+    const v3 frame = add(times(rate[0], d->back), times(rate[2], d->up)), turn = times(rate[0] * rate[2], cross(d->up, d->back)), arm = {0, 0, above};
+    *spin = add(frame, times(rate[1], d->side));
+    *change = add(turn, times(rate[1], cross(frame, d->side)));
+    v3 a = add(times(-push, d->back), times(-speed * rate[2], cross(d->up, d->back)));
+    a = add(a, times(axle, add(cross(turn, d->radius), cross(frame, cross(frame, d->radius)))));
+    return add(a, add(cross(*change, arm), cross(*spin, cross(*spin, arm))));
+}
+
+/* Roll and pitch acceleration when the heading's is this. */
+static void with_heading(double M[3][3], const double b[3], double heading, double out[2])
+{
+    const double b0 = b[0] - M[0][2] * heading, b1 = b[1] - M[1][2] * heading, det = M[0][0] * M[1][1] - M[0][1] * M[1][0];
+    out[0] = (b0 * M[1][1] - M[0][1] * b1) / det;
+    out[1] = (M[0][0] * b1 - M[1][0] * b0) / det;
+}
+
+static void full_step(port_t *w, double ua, double ub, double uc, bool en, double hold, double push_r, double push_y, double push_p, double block)
 {
     const params_t *P = &w->p;
-    const double h = DT / 2, half = P->slack / 2;
-    for (int i = 0; i < 2; i++) {
-        w->ua += (u - w->ua) * (1 - exp(-h / max(P->ta, 1e-5)));
-        double v = w->v, F = P->uc + max(P->us - P->uc, 0) * exp(-(v / P->vs) * (v / P->vs));
-        bool slow = fabs(v) < .06, weak = fabs(w->ua) < P->us;
-        double goal = P->kv * (w->ua - (slow ? sign(w->ua) : sign(v)) * F);
-        double tau = P->tau * (fabs(w->gap) < half - 1e-9 ? P->free : 1.0);
-        double nv = goal + (v - goal) * exp(-h / tau);
-        w->v = (weak && (slow || nv * v < 0) ? 0.0 : nv) * (1 - block);
-        w->vm = w->vm * exp(-h / P->coast) * (1 - block);
-        w->gap += (w->v - w->vm) * h / DT;
-        double over = (fabs(w->gap) > half ? w->gap - sign(w->gap) * half : 0.0) * (1 - block);
-        w->vm += over * DT / h;
-        w->gap = clip(w->gap, -half, half);
-        double nvb = w->vb + (w->vm - w->vb) * (1 - exp(-h / max(P->stretch, 1e-5)));
-        w->om = (w->om + (P->w2 * w->th + P->cv * nvb + push) * h + P->c * (nvb - w->vb)) * (1 - hold);
-        w->vb = nvb;
+    const int sub = P->slack >= 0 ? 2 : 4;
+    const double h = DT / sub, deg = PI / 180;
+    const body_t q = body_of(P);
+    const double metres = -P->c * deg * G / P->w2;
+    double aa = 0, ab = 0;
+    for (int i = 0; i < sub; i++) {
+        if (i % (sub / 2) == 0) {
+            w->sa = fly(&P->a, w->sa, ua, en, DT / 2, &aa);
+            w->sb = fly(&P->b, w->sb, ub, en, DT / 2, &ab);
+            if (w->block_a) { w->sa = aa = 0; }
+            if (w->block_b) { w->sb = ab = 0; }
+        }
+        double more, am = motor_substep(w, uc, h, block, &more);
+        const double v = P->slack >= 0 ? w->vb : w->vm;
+        const double extra[3] = {-P->w2r * P->tk * clip(w->r, -P->tr, P->tr) - P->dr * w->wr + P->kyr * w->wy * (w->sa + w->sb) / 100 + push_r,
+                                 more + push_p, P->kyv * v + push_y};
+        const double cz = w->floor * P->cz / (1 + P->czv * fabs(v)), dz = w->floor * P->dz;
+        const double rate[3] = {w->wr * deg, w->om * deg, w->wy * deg};
+        const axes_t d = directions(w->r * deg, w->th * deg);
+        const v3 arm = {0, 0, q.above}, whole = add(times(q.axle, d.radius), arm);
+        const v3 turns[3] = {d.back, d.side, d.up}, moves[3] = {cross(d.back, whole), cross(d.side, arm), cross(d.up, whole)};
+        const v3 H = {-P->kr * deg * (w->sa - w->sb), 0, P->body_yaw * P->kz * deg * (w->sa + w->sb)};
+        const v3 dH = {-P->kr * deg * (aa - ab), 0, P->body_yaw * P->kz * deg * (aa + ab)};
+        const double scale[3] = {1, q.inertia.y + q.mass * q.above * q.above, P->body_yaw};
+        v3 change, spin;
+        const v3 a = without_acceleration(&d, rate, metres * v, metres * am, q.axle, q.above, &change, &spin);
+        const v3 torque = add(add(each(q.inertia, change), cross(spin, add(each(q.inertia, spin), H))), dH), pull = add(a, times(G, d.up));
+        double M[3][3], b[3], x[2];
+        for (int k = 0; k < 3; k++) {
+            for (int j = 0; j < 3; j++) { M[k][j] = q.mass * dot(moves[k], moves[j]) + dot(turns[k], each(q.inertia, turns[j])); }
+            b[k] = -q.mass * dot(pull, moves[k]) - dot(torque, turns[k]) + scale[k] * extra[k] * deg;
+        }
+        with_heading(M, b, 0, x);
+        const double drive = (b[2] - M[2][0] * x[0] - M[2][1] * x[1]) / scale[2] / deg;
+        const bool slow = fabs(w->wy) < .5;
+        double heading;
+        if (slow && fabs(drive) < cz) {
+            heading = -rate[2] / h;
+        } else {
+            b[2] -= scale[2] * deg * (cz * (slow ? sign(drive) : sign(w->wy)) + dz * w->wy);
+            double y[2], per[2]; /* eliminate roll and pitch */
+            const double unit[3] = {M[0][2], M[1][2], 0};
+            with_heading(M, b, 0, y);
+            with_heading(M, unit, 0, per);
+            heading = (b[2] - M[2][0] * y[0] - M[2][1] * y[1]) / (M[2][2] - M[2][0] * per[0] - M[2][1] * per[1]);
+        }
+        with_heading(M, b, heading, x);
+        double nwy = w->wy + heading / deg * h;
+        if (nwy * w->wy < 0 && fabs(drive) < cz) { nwy = 0; }
+        w->wr = (w->wr + x[0] / deg * h) * (1 - hold);
+        w->r += w->wr * h;
+        w->wy = nwy * (1 - hold);
+        w->y += w->wy * h;
+        w->om = (w->om + x[1] / deg * h) * (1 - hold);
         w->th += w->om * h;
     }
 }
@@ -182,7 +305,17 @@ static void sense(port_t *w, const int32_t cnt[3], const double *n, double *out)
     double r = out[0] * PI / 180, p = out[1] * PI / 180, sr = sin(r), cr = cos(r), sp = sin(p), cp = cos(p);
     double gr = out[3], gp = out[4], gy = out[5];
     const double gyro[3] = {gr * cp + gy * sp * cr, -gp + gy * sr, -gr * sp + gy * cp * cr};
-    const double acc[3] = {sp * cr - cp * forward / G, sr - cr * sideways / G, cp * cr + sp * forward / G};
+    double acc[3] = {sp * cr - cp * forward / G, sr - cr * sideways / G, cp * cr + sp * forward / G};
+    if (q->body_yaw >= 0) { /* body.felt() */
+        const double deg = PI / 180, axle = body_of(q).axle, above = q->height - axle, metres = q->metres_per_count / DT;
+        const double rate[3] = {w->wr * deg, w->om * deg, w->wy * deg}, dwy = (w->wy - w->last_wy) / DT;
+        const axes_t d = directions(r, p);
+        const v3 arm = {0, 0, above}, whole = add(times(axle, d.radius), arm);
+        v3 change, spin, a = without_acceleration(&d, rate, metres * rolling(w), metres * dv, axle, above, &change, &spin);
+        a = add(a, add(times(dwr * deg, cross(d.back, whole)), add(times(dom * deg, cross(d.side, arm)), times(dwy * deg, cross(d.up, whole)))));
+        acc[0] = a.x / G + d.up.x; acc[1] = a.y / G + d.up.y; acc[2] = a.z / G + d.up.z;
+    }
+    w->last_wy = w->wy;
     for (int i = 0; i < 3; i++) {
         out[9 + i] = counts16(gyro[i] + q->bias[i]);
         out[12 + i] = counts16(acc[i] * 16384 + q->accel_noise * n[6 + i]);
@@ -235,10 +368,15 @@ void port_step(port_t *w, double pwm_a, double pwm_b, double pwm_c, int32_t enab
     double hold = w->held || w->fallen ? 1.0 : 0.0, b0 = balance_roll(w);
     if (w->block_a) { w->sa = 0; }
     if (w->block_b) { w->sb = 0; }
-    side_step(w, ua, ub, en, hold, pr, py);
+    const double stuck = w->block_c || w->held == 1 ? 1.0 : 0.0;
+    if (w->p.body_yaw >= 0) {
+        full_step(w, ua, ub, uc, en, hold, pr, py, pp, stuck);
+    } else {
+        side_step(w, ua, ub, en, hold, pr, py);
+        pitch_step(w, uc, hold, pp, stuck);
+    }
     if (w->block_a) { w->sa = 0; }
     if (w->block_b) { w->sb = 0; }
-    (w->p.slack >= 0 ? belt_step : pitch_step)(w, uc, hold, pp, w->block_c || w->held == 1 ? 1.0 : 0.0);
     w->x += rolling(w);
     w->arc_now = w->p.arc * rolling(w);
     w->y += w->arc_now;

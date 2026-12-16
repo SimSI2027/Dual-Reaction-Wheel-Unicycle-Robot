@@ -27,6 +27,7 @@ import numpy as np
 
 FW = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(FW.parent / "docs" / "research" / "data-pack" / "model"))
+import body  # noqa: E402
 import plant as data_pack_plant  # noqa: E402
 
 DT = 0.005
@@ -43,16 +44,19 @@ SIDE = ("lagf", "w2r", "tk", "tr", "kr", "dr", "kz", "cz", "dz", "czv", "kyr", "
 SENSE = ("scale_roll", "scale_pitch", "scale_yaw", "gyro_roll", "gyro_yaw", "angle", "jolt_roll", "jolt_pitch", "jolt_yaw")
 PLACE = ("roll_balance", "pitch_balance", "wob_roll", "wob_counts", "wob_phase", "wob_speed", "arc")
 
+BODY = ("yaw", "lever", "share")               # only in plants with the body's full motion
+
 WITH_BELT = [True]  # the plant of every run that does not choose one
+FULL = [True]       # the body without small-angle shortcuts (body.py) in every run; False: as dyn.py had it, for comparisons
 
 
 def parameters(variant: int = 0, ideal: bool = False, roll_balance: float | None = None, pitch_balance: float | None = None,
-               floor: float = 1.0, belt: bool | None = None, slack: float | None = None) -> dict:
+               floor: float = 1.0, belt: bool | None = None, slack: float | None = None, full: bool | None = None) -> dict:
     """One fitted plant of the data pack (0 nominal, 1 to 14 the spread). ideal: no jolts and no wandering balance point.
     belt: with the drive belt's slack, as measured, or `slack` counts of it; False: the older model, where the motor turns
-    the wheel directly but answers later; None: what WITH_BELT says."""
+    the wheel directly but answers later; None: what WITH_BELT says. full: the body's full motion; None: what FULL says."""
     belt = WITH_BELT[0] if belt is None else belt
-    p = copy.deepcopy(data_pack_plant.load("spread", belt=belt)[variant])
+    p = copy.deepcopy(data_pack_plant.load("spread", belt=belt, full=FULL[0] if full is None else full)[variant])
     if slack is not None:
         p["pitch"]["slack"] = slack
     if ideal:
@@ -66,14 +70,18 @@ def parameters(variant: int = 0, ideal: bool = False, roll_balance: float | None
     return p
 
 
-def raw_sensor(s: dict, v: float, om: float, wr: float, previous: tuple[float, float, float], noise) -> list[int]:
-    """gyro x y z, accel x y z in counts, from plant.py's angles and rates, the speeds now and one tick ago."""
-    dv, dom, dwr = ((now - before) / DT for now, before in zip((v, om, wr), previous))
+def raw_sensor(s: dict, v: float, om: float, wr: float, wy: float, previous: tuple[float, float, float, float], noise, axle: float | None) -> list[int]:
+    """gyro x y z, accel x y z in counts, from plant.py's angles and rates, the speeds now and one tick ago. axle: its height, for the
+    body's full motion; None: small angles."""
+    dv, dom, dwr, dwy = ((now - before) / DT for now, before in zip((v, om, wr, wy), previous))
     forward = dv / DT * METRES_PER_DRIVE_COUNT + SENSOR_HEIGHT_M * math.radians(dom)  # m/s2 at the sensor
     sideways = SENSOR_HEIGHT_M * math.radians(dwr)
     r, p = math.radians(s["roll"]), math.radians(s["pitch"])
     sr, cr, sp, cp = math.sin(r), math.cos(r), math.sin(p), math.cos(p)
     accel = [sp * cr - cp * forward / G, sr - cr * sideways / G, cp * cr + sp * forward / G]
+    if axle is not None:
+        metres = METRES_PER_DRIVE_COUNT / DT
+        accel = list(body.felt(r, p, *(math.radians(x) for x in (wr, om, wy, dwr, dom, dwy)), metres * v, metres * dv, axle, SENSOR_HEIGHT_M - axle))
     gr, gp, gy = s["gyro_roll"], s["gyro_pitch"], s["gyro_yaw"]
     gyro = [gr * cp + gy * sp * cr, -gp + gy * sr, -gr * sp + gy * cp * cr]
     return [clamp(g + b) for g, b in zip(gyro, GYRO_BIAS_COUNTS)] + [
@@ -87,13 +95,14 @@ class Reference:
         self.plant = data_pack_plant.Plant({k: v for k, v in params.items() if k != "floor"}, seed=seed)
         self.plant.floor = params.get("floor", 1.0)
         self.rng = np.random.default_rng(seed + 1000)
-        self.previous = (0.0, 0.0, 0.0)  # drive speed, pitch rate, roll rate
+        self.previous = (0.0, 0.0, 0.0, 0.0)  # drive speed, pitch rate, roll rate, turn rate
+        self.axle = body.constants(params["side"]["w2r"], params["pitch"]["w2"], params["body"])[2] if "body" in params else None
         self.sensed = self.plant.reset(roll=roll, pitch=pitch)
         self.line = collections.deque([self._imu(self.sensed)] * (delay_ticks + 1), maxlen=delay_ticks + 1)
 
     def _imu(self, s: dict) -> list[int]:
-        now = (self.plant.rolling(), self.plant.p["om"], self.plant.s["wr"])
-        out = raw_sensor(s, *now, self.previous, self.rng.standard_normal(3))
+        now = (self.plant.rolling(), self.plant.p["om"], self.plant.s["wr"], self.plant.s["wy"])
+        out = raw_sensor(s, *now, self.previous, self.rng.standard_normal(3), self.axle)
         self.previous = now
         return out
 
@@ -175,7 +184,8 @@ def flatten(params: dict) -> list[float]:
     """In the order of params_t in plant_port.c."""
     side, pitch, sense, place = params["side"], params["pitch"], params["sense"], params["place"]
     return [*side["fa"], *side["fb"], *(side[k] for k in SIDE), *(pitch.get(k, 0.0) for k in PITCH), *(pitch.get(k, -1.0) for k in BELT), *(sense[k] for k in SENSE),
-            *(place[k] for k in PLACE), SENSOR_HEIGHT_M, METRES_PER_DRIVE_COUNT, ACCEL_NOISE_COUNTS, *GYRO_BIAS_COUNTS]
+            *(place[k] for k in PLACE), SENSOR_HEIGHT_M, METRES_PER_DRIVE_COUNT, ACCEL_NOISE_COUNTS, *GYRO_BIAS_COUNTS,
+            *(params.get("body", {}).get(k, -1.0) for k in BODY)]
 
 
 def clamp(x: float) -> int:

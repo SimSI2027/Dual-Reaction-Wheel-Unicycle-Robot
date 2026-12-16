@@ -64,6 +64,21 @@ The drive part of `params.json` has the motor turn the wheel directly (play: 0.2
 - The wheel breaks away near 370 PWM with a loose belt. In the table above the older drive needed 710 to 780, the robot 450 to 520.
 - Not fitted in a closed loop, unlike the older drive: only 0.15 s ahead.
 
+## The body without small-angle shortcuts (added 2026-12-15)
+
+`dyn.side_step` and `belt_step` take sin x = x and cos x = 1 and keep leaning, pitching and turning apart. `plant.load(belt=True, full=True)` has
+the same motors and the same fitted numbers, but one rigid body with two spinning wheels in it ([`body.py`](body.py)). For small motions it is the
+old model.
+
+- **What is new**: gravity with the sine, the wheel's push with the cosine; the gyroscopic torques of the reaction wheels; the push to the outside in a curve; the rest of rigid-body
+  mechanics. And a blocked reaction wheel no longer pushes the body.
+- **Checked against the laws it must obey**: energy and turning momentum are kept, Newton's law holds while it rolls and turns (`BODY` in `firmware/tests/model/acceptance.py`).
+- **Seen in the recordings**: pitching with both wheels spinning the same way pushes the body sideways, with the sign body.py gives it and 0.3 to 0.4 as ratio of the inertias (28 runs; 4 to 7 times its
+  uncertainty). The push to the outside in a curve shows as well, with about three quarters of the size.
+- **Three ratios of inertia are reasoned, not fitted**: near upright they cancel out of everything the recordings show. The Monte Carlo varies them.
+
+`load()` without `full` is unchanged.
+
 ## Where it disagrees with the robot (found later)
 
 | Quantity | Model | Robot |
