@@ -66,7 +66,7 @@
 
                 <!-- A robot whose commands are not verified can be watched, never driven -->
                 <ui:InfoBar Margin="{StaticResource Gap.CardRow}" IsClosable="False" IsOpen="True" Severity="Informational" Title="Monitor only"
-                            Message="The commands of this robot type are not verified yet. The app shows its telemetry and sends nothing, not even stop." Visibility="{Binding Live.CanCommand, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" AutomationProperties.Name="Monitor only" />
+                            Message="The app shows the telemetry and sends nothing, not even stop: this robot's commands are not verified yet, or it is a recording." Visibility="{Binding Live.CanCommand, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" AutomationProperties.Name="Monitor only" />
 
                 <!-- The start guide (while it runs) and balance health -->
                 <c:GuidePanel DataContext="{Binding Balance}" />

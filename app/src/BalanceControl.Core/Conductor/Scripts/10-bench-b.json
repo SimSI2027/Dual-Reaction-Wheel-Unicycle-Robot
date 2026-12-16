@@ -1,0 +1,24 @@
+{
+  "id": "bench-b",
+  "title": "Bench B: marks for front, left and the wheels",
+  "source": "bench guide, section B",
+  "about": "Which way the angles and the wheel speeds count. With the firmware that is on the robot now. The motors stay off.",
+  "needs": "Tape, pen and a ruler. Robot on its mat, connected to the app, disarmed.",
+  "steps": [
+    { "id": "B1", "say": "Lay the robot on its side and switch it on.", "check": "live" },
+    { "id": "B2", "say": "Hold it upright. Lean it until front to back grows. Say angle to hear the number.", "check": "disarmed" },
+    { "id": "B2.mark", "say": "Tape the word FORWARD on the side it leaned to." },
+    { "id": "B3", "say": "Upright again. Lean it until sideways grows." , "check": "disarmed" },
+    { "id": "B3.mark", "say": "Tape the word LEFT on the side it leaned to." },
+    { "id": "B3.look", "say": "Look from behind, with FORWARD away from you. Is LEFT on your left? If not, end the day here.", "show": "If LEFT is on the right, the recordings are understood wrongly and every later sign would be too. End the script and write it down." },
+    { "id": "B4", "say": "Lay it down.", "check": "lying" },
+    { "id": "B4.turn", "say": "Turn wheel A slowly by hand. Say wheels while it turns. Find the way that reads plus.", "check": "disarmed" },
+    { "id": "B4.mark", "say": "Tape an arrow on wheel A, the way that reads plus." },
+    { "id": "B5", "say": "Now wheel B. Turn it slowly and find the way that reads plus.", "check": "disarmed" },
+    { "id": "B5.mark", "say": "Tape an arrow on wheel B, the way that reads plus." },
+    { "id": "B6", "say": "Roll it on its drive wheel towards FORWARD. Say wheels. Note whether the drive reads plus.", "check": "disarmed" },
+    { "id": "B7", "say": "Measure the radius of the drive wheel. Write it down in millimetres." },
+    { "id": "B7.height", "say": "Hold it upright. Measure how high the angle sensor is above the floor. Write it down." },
+    { "id": "B8", "say": "Lay it down, switch it off and pull the USB plug." }
+  ]
+}

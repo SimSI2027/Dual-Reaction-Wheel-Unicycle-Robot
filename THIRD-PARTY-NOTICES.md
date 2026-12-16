@@ -9,6 +9,7 @@ listed [below](#python-toolkit).
 | .NET runtime and WPF | 10.0 | MIT; parts by others, see `THIRD-PARTY-NOTICES-dotnet.txt` | .NET Foundation and Contributors | https://github.com/dotnet |
 | Microsoft.Extensions.* (Hosting, DI, Logging, Options, Configuration) | 10.0.16 | MIT | .NET Foundation and Contributors | https://github.com/dotnet/runtime |
 | CommunityToolkit.Mvvm | 8.4.2 | MIT | .NET Foundation and Contributors | https://github.com/CommunityToolkit/dotnet |
+| System.Speech (speech in and out, with the engine that is part of Windows) | 10.0.16 | MIT | .NET Foundation and Contributors | https://github.com/dotnet/runtime |
 | WPF UI (Wpf.Ui, Wpf.Ui.Abstractions) | 4.3.0 | MIT | Leszek Pomianowski and WPF UI Contributors | https://github.com/lepoco/wpfui |
 | ScottPlot, ScottPlot.WPF | 5.1.59 | MIT | Scott Harden / Harden Technologies, LLC | https://scottplot.net |
 | SkiaSharp, SkiaSharp.Views, SkiaSharp.HarfBuzz | 3.119.0 | MIT | Microsoft Corporation | https://github.com/mono/SkiaSharp |

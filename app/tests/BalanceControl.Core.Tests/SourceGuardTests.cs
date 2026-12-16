@@ -89,6 +89,20 @@ public sealed partial class SourceGuardTests
         Assert.Equal(["BalanceControl.Core/Safety/SafetyController.cs"], encoders);
     }
 
+    /// <summary>The recorder and a replay listen. Neither has a way to make the robot do anything.</summary>
+    [Fact]
+    public void Recording_only_listens()
+    {
+        var files = Sources.Value.Where(s => s.Path.StartsWith("BalanceControl.Core/Recording/", StringComparison.Ordinal)).ToList();
+        Assert.True(files.Count >= 5);
+        var safety = files.SelectMany(f => Regex.Matches(f.Text, @"\bsafety\.(\w+)|_safety\.(\w+)").Select(m => m.Value.Split('.')[1])).Distinct().Order();
+        Assert.Equal(["Changed", "FrameNoted", "Status"], safety);
+        var link = files.SelectMany(f => Regex.Matches(f.Text, @"_connection\.(\w+)").Select(m => m.Groups[1].Value)).Distinct().Order();
+        Assert.Equal(["Bike", "Changed", "LinkDown"], link);
+        Assert.DoesNotContain(files, f => Regex.IsMatch(f.Text, @"System\.Net|HttpClient|\.Arm\(|RequestStart|ReportInput|ConnectAsync\("));
+        Assert.Contains("CommandSupport.MonitorOnly", Sources.Value.Single(s => s.Path.EndsWith("ReplayRobot.cs", StringComparison.Ordinal)).Text, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void No_serial_port_is_used_anywhere()
     {

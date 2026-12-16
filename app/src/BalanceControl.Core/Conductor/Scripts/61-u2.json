@@ -1,0 +1,21 @@
+{
+  "id": "u2",
+  "title": "U2: let go late, on purpose a little",
+  "source": "acceptance test U2",
+  "about": "A start while it is still held for a moment. The reaction wheels must stay below 40.",
+  "needs": "Soft mat, 2 m clear, safety glasses. Robot connected, battery at least 24 V. Hands free: use voice or the big buttons.",
+  "steps": [
+    { "id": "prep", "say": "Clear two metres around the mat. Put your safety glasses on.", "show": "Nobody else in the room. Hair, sleeves and cables away from the reaction wheels." },
+    { "id": "lie", "say": "Lay the robot on its front, switched on, hands off.", "check": "settings-read", "auto": true },
+    { "id": "point1", "say": "Hold it where it feels weightless. Keep still for ten seconds. Then say done.", "show": "The balance point, first of three holds. If the app has it already from today, skip the three.", "check": "record-point" },
+    { "id": "point2", "say": "Lay it down, lift it again, and hold it a second time. Ten seconds. Then say done.", "check": "record-point" },
+    { "id": "point3", "say": "And a third time. Ten seconds. Then say done.", "check": "record-point" },
+    { "id": "supervised", "say": "At the computer: turn on supervised verification, and start by itself.", "show": "Drive page. Pick the run length as well: 30 s.", "check": "supervised", "auto": true },
+    { "id": "arm", "say": "At the computer: press Arm. I read the points, you confirm each one. Then press Enter.", "check": "armed", "auto": true },
+    { "id": "hold", "say": "Hold it upright, quite still. After the tone, count one, two, then let go.", "show": "Not longer: held, the reaction wheels speed up. If they howl, let go and step back.", "check": "running", "auto": true },
+    { "id": "watch", "say": "Hands off. Let it stand by itself.", "check": "run-over", "auto": true },
+    { "id": "after", "say": "It is down. Lay it on its front, hands off.", "check": "settings-read", "auto": true },
+    { "id": "look", "say": "Look at the Drive page: the peaks of wheel A and wheel B. Below 40 is good.", "show": "Drive page, wheel display, peaks of this run." },
+    { "id": "end", "say": "That was the last one. Switch it off." }
+  ]
+}

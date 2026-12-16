@@ -6,15 +6,15 @@ this branch. **Next: the bench day (prompt in section 6).** For the owner: Q35, 
 
 ## 1. Current state
 
-**Version 0.6.1** (published: [releases](https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/releases)): a unicycle turn ends when a reaction wheel has
-gained 30 since the turn began (not when it reads 30); a start counts as refused only when every wheel reads 0 for 2.5 s; the app calibrates the
-reworked firmware's balance zero itself once per connection; "no saved settings" instead of "saved block unreadable" ([decisions](decisions.md) 42).
-0.6.1 ran two 30 s runs on the unicycle; 0.6.0 and older were run on it lying down, 0.3.0 was the last on the bike.
+**Version 0.6.2** (published: [releases](https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/releases)): the project's new name; every session is
+recorded, can be exported without anything personal in it and played again ([recordings](../guides/recordings.md)); the automatic calibration without a
+target; held directions repeated every 0.4 s; two experimental settings, off by default: the voice-led [test conductor](../guides/test-conductor.md) and support for
+the open firmware 2.x. **Nothing of 0.6.2 has run on a robot.** 0.6.1 ran two 30 s runs on the unicycle; 0.3.0 was the last on the bike.
 
 **Layout:** `app/` (C#), `toolkit/` (Python), `protocol/`, `docs/` ([index](../README.md)). Everything local is in `.local/`: build output (the app is
 `.local/publish/BalanceControl.exe`), captures, reports, vendor files, tools, private notes.
 
-**Tests:** 636 C#, 499 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
+**Tests:** 760 C#, 511 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
 CI also measures the coverage of the safety core (90 % of its lines).
 
 **GitHub:** `main` and the `v*` tags are protected (no force push, no deletion), Dependabot opens pull requests, nothing merges by itself.
@@ -125,8 +125,12 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 
 Before the first open firmware on the robot, in the ordinary working copy: [what the app needs](../firmware/APP-CHANGES.md) (at least its points 1 and 2).
 
-Besides: **app 0.6.2**, the automatic calibration (owner's decision first: take a calm result within 1° of the factory zero, ask only after the
-reaction wheels stopped drifting); **bike**: battery and charger check, then 0.6.1 on the bike.
+Besides: **0.6.2 on the unicycle**, owner at the robot, firmware 1.0.0: one normal supervised run with the recording checked afterwards (and
+`uni record` beside it), the automatic calibration, held directions; the test conductor lying down first, with a real voice and real motor noise. **Bike**:
+battery and charger check, then 0.6.2 on the bike.
+
+**For the owner to decide**: whether the app may ever send the open firmware's update (`50`) and save (`30`) commands; a run limit over 30 s (a 360° turn and
+test U9 need it). Until then both stay out of the app and the scripts.
 
 The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadmap.md). Background: [development log](development-log.md).
 

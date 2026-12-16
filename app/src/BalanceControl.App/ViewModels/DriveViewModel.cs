@@ -4,6 +4,7 @@ using System.Windows.Threading;
 using BalanceControl.App.Controls;
 using BalanceControl.App.Services;
 using BalanceControl.App.Views.Dialogs;
+using BalanceControl.Core.Conductor;
 using BalanceControl.Core.Protocol;
 using BalanceControl.Core.Safety;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -23,9 +24,10 @@ public sealed partial class DriveViewModel : ObservableObject
     private readonly SafetyController _safety;
     private readonly SettingsStore _settings;
     private readonly DialogService _dialogs;
+    private readonly TestConductor _conductor;
     private readonly DispatcherTimer _readinessTimer;
 
-    public DriveViewModel(LiveStatus live, BalanceViewModel balance, RunViewModel run, SafetyController safety, SettingsStore settings, InputService input, DialogService dialogs)
+    public DriveViewModel(LiveStatus live, BalanceViewModel balance, RunViewModel run, SafetyController safety, SettingsStore settings, InputService input, DialogService dialogs, TestConductor conductor)
     {
         Live = live;
         Balance = balance;
@@ -34,6 +36,7 @@ public sealed partial class DriveViewModel : ObservableObject
         _safety = safety;
         _settings = settings;
         _dialogs = dialogs;
+        _conductor = conductor;
         _settings.Changed += (_, _) => LoadSettings();
         _readinessTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _readinessTimer.Tick += (_, _) =>
@@ -114,6 +117,11 @@ public sealed partial class DriveViewModel : ObservableObject
     {
         ArmMessage = null;
         using var content = new ArmDialogViewModel(_safety, Live.Profile);
+        if (_conductor.View.Script is not null)
+        {
+            content.ReadBy(_conductor); // the operator holds the robot: the points are read out and confirmed one by one
+        }
+
         var dialog = new ContentDialog
         {
             Title = "Arm for driving",

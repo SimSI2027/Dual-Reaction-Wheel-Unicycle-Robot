@@ -91,11 +91,15 @@
         <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Keys">
             <StackPanel>
                 <Grid Margin="{StaticResource Gap.Below.M}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
                     <StackPanel>
                         <TextBlock Style="{StaticResource Text.Body}" Text="Keys" />
                         <TextBlock Style="{StaticResource Text.Caption}" Text="The arrow keys always work. Pick a second key for each direction. While a robot is connected, Space and Esc always stop it: press buttons and tick boxes with Enter." />
                     </StackPanel>
-                    <ui:Button HorizontalAlignment="Right" VerticalAlignment="Top" Command="{Binding ResetKeysCommand}" Content="Reset to W A S D" />
+                    <ui:Button Grid.Column="1" Margin="{StaticResource Gap.Left.L}" VerticalAlignment="Top" Command="{Binding ResetKeysCommand}" Content="Reset to W A S D" />
                 </Grid>
                 <ItemsControl ItemsSource="{Binding Keys}">
                     <ItemsControl.ItemTemplate>
@@ -137,6 +141,18 @@
             </ui:CardControl.Header>
             <ui:ToggleSwitch IsChecked="{Binding OpenFirmware}" AutomationProperties.Name="Open firmware 2.x" />
         </ui:CardControl>
+        <ui:CardControl Margin="{StaticResource Gap.Below.XS}">
+            <ui:CardControl.Icon>
+                <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Conductor}" />
+            </ui:CardControl.Icon>
+            <ui:CardControl.Header>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Text.Body}" Text="Test conductor" />
+                    <TextBlock Style="{StaticResource Text.Caption}" Text="Leads you through hands-on tests by voice. Windows' own speech engine, on this PC only; the microphone is open only while a test runs. Nothing you say can arm the robot or start a motor." />
+                </StackPanel>
+            </ui:CardControl.Header>
+            <ui:ToggleSwitch IsChecked="{Binding TestConductor}" AutomationProperties.Name="Test conductor" />
+        </ui:CardControl>
 
         <TextBlock Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Section.Title}" Text="About" />
         <Border Style="{StaticResource Card}" AutomationProperties.Name="About">
@@ -171,7 +187,7 @@
                 <Grid>
                     <StackPanel>
                         <TextBlock Style="{StaticResource Text.Body}" Text="Third-party licences" />
-                        <TextBlock Style="{StaticResource Text.Caption}" Text="WPF UI, CommunityToolkit.Mvvm, ScottPlot, SkiaSharp, .NET (MIT)." />
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="WPF UI, CommunityToolkit.Mvvm, ScottPlot, SkiaSharp, System.Speech, .NET (MIT)." />
                     </StackPanel>
                     <ui:Button HorizontalAlignment="Right" VerticalAlignment="Center" Command="{Binding OpenNoticesCommand}" Content="View" />
                 </Grid>

@@ -26,6 +26,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- Title bar: app name and the demo badge -->
@@ -95,6 +96,25 @@
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem
+                    AutomationProperties.Name="Recordings"
+                    Content="Recordings"
+                    NavigationCacheMode="Required"
+                    TargetPageType="{x:Type pages:RecordingsPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Recordings}" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem
+                    AutomationProperties.Name="Test conductor"
+                    Content="Test conductor"
+                    NavigationCacheMode="Required"
+                    TargetPageType="{x:Type pages:ConductorPage}"
+                    Visibility="{Binding Conductor.IsEnabled, Converter={StaticResource VisibleWhen}}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Conductor}" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem
                     AutomationProperties.Name="Open firmware"
                     Content="Open firmware"
                     NavigationCacheMode="Required"
@@ -128,10 +148,39 @@
             </ui:NavigationView.FooterMenuItems>
         </ui:NavigationView>
 
+        <!-- Test conductor (Settings, Experimental): the large view covers the Drive page, never the alert, the status bar or STOP -->
+        <c:RobotView x:Name="RobotView" Grid.Row="1" DataContext="{Binding Conductor}" Visibility="{Binding IsOpen, Converter={StaticResource VisibleWhen}}" />
+        <Border
+            x:Name="ConductorBar"
+            Grid.Row="2"
+            Margin="{StaticResource Gap.Banner}"
+            c:Semantic.Tone="Neutral"
+            AutomationProperties.Name="Test under way"
+            DataContext="{Binding Conductor}"
+            Style="{StaticResource Banner}"
+            Visibility="{Binding ShowBar, Converter={StaticResource VisibleWhen}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Text.Caption}">
+                        <Run Text="{Binding ScriptTitle, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Progress, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Style="{StaticResource Text.BodyStrong}" Text="{Binding Text}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="{StaticResource Gap.Left.L}" VerticalAlignment="Center" Orientation="Horizontal">
+                    <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding DoneCommand}" Content="Done" />
+                    <ui:Button Command="{Binding OpenCommand}" Content="Large view" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
         <!-- Safety alert: always above the status bar, never hidden by a page -->
         <Border
             x:Name="AlertBar"
-            Grid.Row="2"
+            Grid.Row="3"
             Margin="{StaticResource Gap.Banner}"
             c:Motion.Entrance="True"
             c:Semantic.Tone="{Binding Live.AlertTone}"
@@ -167,7 +216,7 @@
         <!-- Status bar: connection, arm state, battery, telemetry, and the always-visible STOP -->
         <Border
             x:Name="StatusBar"
-            Grid.Row="3"
+            Grid.Row="4"
             MinHeight="{StaticResource Size.StatusBar}"
             Padding="{StaticResource Pad.StatusBar}"
             Background="{DynamicResource Brush.StatusBar}"
@@ -267,6 +316,6 @@
             </Grid>
         </Border>
 
-        <ui:ContentDialogHost x:Name="DialogHost" Grid.RowSpan="4" />
+        <ui:ContentDialogHost x:Name="DialogHost" Grid.RowSpan="5" />
     </Grid>
 </ui:FluentWindow>

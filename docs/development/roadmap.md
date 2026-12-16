@@ -1,6 +1,6 @@
 # Roadmap
 
-The project is **at 0.6.1**. These are the three large pieces. The [improvement review](IMPROVEMENTS.md) ranks all open work
+The project is **at 0.6.2**. These are the three large pieces. The [improvement review](IMPROVEMENTS.md) ranks all open work
 and puts the bike check (number 3 here) first.
 
 ## 1. Unicycle: driving test

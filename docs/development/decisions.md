@@ -504,6 +504,45 @@ From the first standing runs of the reworked unicycle firmware (stage 4):
   evening show the cause: a script had just pulled the app's window to the front, and a Space meant for the checklist in the terminal landed
   in the app. The app did what it should, so the rule stays; a stop key within 5 s of the window coming to the front now says so in the log.
 
+## 44. The test conductor: voice leads, voice never arms (2026-12-16)
+
+The operator holds the robot and cannot look at the screen, so the app speaks and listens (owner's work order of 2026-12-16).
+
+- **It cannot arm or start by construction.** `TestConductor` is given the safety controller's *state* and its *emergency stop*, not the
+  controller. A test checks that no type in its namespace holds a `SafetyController`, and that its source names no call that arms, starts,
+  turns or sets anything.
+- **A spoken "stop" is an extra stop.** It goes to the same emergency stop as Space, before anything else, from 50 % confidence on, also
+  while the app speaks and also inside a sentence. A stop too many costs a fall onto the mat. It is never called a replacement for
+  Space or the switch.
+- **The app never says "stop" itself**: the microphone would hear it. Script texts are tested for it, other texts say "halt".
+- **Ordinary talk must not become a command.** With a list of words alone, the Windows engine presses everything into it: it took the app's
+  own "Lay it down" for "done", 98 % sure, so a confidence threshold alone protects nothing. A free dictation with low weight now
+  competes with the words. Tried with synthetic speech: 0 of 118 instructions and everyday sentences were taken for a word, and the
+  words themselves were nearly all heard. Real voices next to real motors have not been tried. What the dictation takes is dropped, never logged.
+- **The checklist by voice** follows the owner's standing approval: at the robot, one point at a time, each confirmation logged with the point and the
+  confidence. No skipping; a dropped link starts it again. After the last point the Arm button gets the focus, so that Enter
+  arms. Without the conductor Enter still presses Cancel, as before.
+- **System.Speech, not Windows.Media.SpeechRecognition**: the first is offline by design, the second may use Microsoft's online service.
+- **The large view lies over the Drive page inside the same window.** Leaving the Drive page disarms and a second window would take
+  the focus, which stops; so neither is used. The alert, the status bar and STOP are never covered.
+
+## 45. Every session is recorded; a replay is a robot that cannot be commanded (2026-12-16)
+
+- **The recorder listens and is not asked for anything.** It hangs on events of the telemetry, the connection, the log and the safety controller; its
+  handlers only put a line in a queue, a timer writes. An exception in it or a full disk ends the recording, never a stop: the controller
+  raises its event for a sent frame inside a guard. A test lists which members of the controller the recorder may use (its state and two events).
+- **The bytes as they arrived** are the recording; the decoded values beside them are a convenience. So a replay goes through the same
+  parser as the robot did, and a mistake in a parser does not spoil old recordings.
+- **Local and export are two things.** The local file keeps the time of day, for the owner's own notes. The export is rebuilt field by field from a list;
+  what is not on the list is dropped, what is free text is cleaned, and at the end all files are searched again. Anything found deletes
+  the export. An allow-list fails by leaving something out, a block-list by letting something through.
+- **The app still opens no serial port.** The 200 Hz stream comes from the toolkit (`uni record`), which had a listen-only port already. The export
+  joins the two files by their start time.
+- **A replay is a simulated device with a monitor-only profile.** The safety controller then refuses to arm and sends nothing by the rules it
+  already has; no new case in it. It plays in demo mode only, never beside a real robot.
+- **Checked against old data**: a raw capture of 2026-12-13 through the new parser, recording and export gives the published data pack's run,
+  all 6,076 rows the same; a second capture gives its 13 runs.
+
 ## 40. The wheel display (2026-12-13)
 
 For robots with reaction wheels, on the Drive page and the Dashboard: a drawing of the robot as it is built, seen from the side (a flat body

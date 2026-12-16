@@ -39,9 +39,11 @@ from .cli_read import (
     cmd_report,
     cmd_uni_decode,
     cmd_uni_listen,
+    cmd_uni_record,
 )
 from .drive import VIRTUAL_KEYS, run_drive, windows_key_reader
 from .ports import is_com_port, list_com_ports
+from .recording import FOLDER as RECORDINGS
 from .robot_lock import robot_lock
 from .telemetry import Telemetry, watch, watch_port
 from .transmit import MAX_HOLD, MAX_WAIT_UPRIGHT, load_whitelist, run_session
@@ -625,6 +627,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("address", help="its outgoing COM port (see `ports`) or BLE address")
     p.add_argument("--seconds", type=float, help="stop after N seconds (default: Ctrl+C)")
     add_out(p)
+    text = "Record the 200 Hz USB stream beside the app. Listen only: never writes."
+    p = uni_sub.add_parser("record", help=text, description=text)
+    p.set_defaults(func=cmd_uni_record)
+    p.add_argument("port", help="the robot's USB port (see `ports`), e.g. COM3")
+    p.add_argument("--seconds", type=float, help="stop after N seconds (default: Ctrl+C)")
+    p.add_argument("--out", type=Path, default=RECORDINGS, help="folder; default: the app's")
     text = "Link test: step the gains in the status line once round (key 8, four times)."
     p = uni_sub.add_parser("check", help=text, description=text)
     p.set_defaults(func=cmd_uni_send, controls=True)

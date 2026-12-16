@@ -21,6 +21,9 @@ public static class AppPaths
     /// <summary>One CSV file for each run of a robot that is started by command.</summary>
     public static string RunFolder { get; } = Path.Combine(Path.GetDirectoryName(LogFolder)!, "runs");
 
+    /// <summary>One file for each session with a robot (protocol/recording-format.md). The toolkit's USB recordings go there too.</summary>
+    public static string RecordingFolder { get; } = Path.Combine(Path.GetDirectoryName(LogFolder)!, "recordings");
+
     public static string ExportFolder { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Balance Control");
 
@@ -41,6 +44,8 @@ public static class AppPaths
     public const string SettingsFileDisplay = @"%APPDATA%\BalanceControl\settings.json";
 
     public const string LogFolderDisplay = @"%LOCALAPPDATA%\BalanceControl\logs";
+
+    public const string RecordingFolderDisplay = @"%LOCALAPPDATA%\BalanceControl\recordings";
 
     public const string ExportFolderDisplay = @"Documents\Balance Control";
 }

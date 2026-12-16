@@ -74,6 +74,7 @@
         <!--  Own footer: the built-in one hides a disabled primary button; a visible, disabled Arm reads better.  -->
         <UniformGrid Columns="2">
             <ui:Button
+                x:Name="ArmButton"
                 Margin="{StaticResource Gap.Right.S}"
                 HorizontalAlignment="Stretch"
                 Appearance="Caution"

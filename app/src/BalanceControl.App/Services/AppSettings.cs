@@ -80,7 +80,26 @@ public sealed record AppSettings
     /// <summary>Experimental: pages 5 and 6, the drive belt and turns by angle of the open firmware 2.x.</summary>
     public bool OpenFirmware { get; init; }
 
+    /// <summary>Experimental: hands-on tests led by voice.</summary>
+    public bool TestConductor { get; init; }
+
+    /// <summary>Every session with a robot is recorded by itself, on this PC only.</summary>
+    public bool RecordSessions { get; init; } = true;
+
+    /// <summary>The confidence a spoken word needs, in percent.</summary>
+    public int VoiceThreshold { get; init; } = 70;
+
     public WindowPlacement? Window { get; init; }
+
+    /// <summary>What a recording keeps of the settings: what matters for driving, nothing else.</summary>
+    public IReadOnlyDictionary<string, object> ForRecording() => new Dictionary<string, object>
+    {
+        ["experimental_fw2"] = OpenFirmware,
+        ["test_conductor"] = TestConductor,
+        ["untested_speeds"] = AllowUnverifiedSpeeds,
+        ["speed"] = Speed / 100.0,
+        ["speed_limit"] = SpeedLimit / 100.0,
+    };
 
     public DrivePolicy ToPolicy() => new()
     {
@@ -102,6 +121,7 @@ public sealed record AppSettings
             Speed = Snap(Speed, caps.MinSelectableSpeed, limit, caps.SpeedStep),
             Keys = Keys is { IsValid: true } ? Keys : KeyBindings.Default,
             TelemetryWindowSeconds = TelemetryWindowSeconds is 10 or 30 or 60 or 300 ? TelemetryWindowSeconds : 30,
+            VoiceThreshold = Math.Clamp(VoiceThreshold, 50, 95),
             Theme = Enum.IsDefined(Theme) ? Theme : ThemeChoice.System,
         };
     }

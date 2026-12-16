@@ -101,6 +101,9 @@ are about the bike; for the unicycle:
   **Open firmware 2.x** (owner's work order 2026-12-16; not on a robot yet): only behind the app's experimental setting (off by default) and after a
   2.x version was read in the same connection: commands `60` and `61` (pages 5 and 6), one belt value per `AA AF` frame on page 6 (slack 0 to 200,
   change 250 to 1000; RAM only, lying still, read back), turns by ±15/45/90° (`10`) and their end (`11`) in a supervised run. Never `30` (save), `32`, `50` (update).
+- **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
+  Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
+  one by one, logged; arming needs a deliberate key press. `TestConductor` never gets the `SafetyController`.
 - **Arming by script** (owner, 2026-12-14): for each run, read the arm checklist to the owner item by item; the owner, at the
   robot, confirms every item (spoken or typed); only then may a script tick it, arm and start. Never a blanket yes, never when the
   owner is not at the robot. Log each confirmation with the run (time, item, the owner's words).
@@ -178,6 +181,7 @@ are about the bike; for the unicycle:
 .\.venv\Scripts\stm32bc.exe send <address> --family F --action A
 .\.venv\Scripts\stm32bc.exe drive <address> [--floor]   # keyboard controller
 .\.venv\Scripts\stm32bc.exe uni monitor COM6             # unicycle, read-only (or BLE address)
+.\.venv\Scripts\stm32bc.exe uni record COM3             # unicycle: record the 200 Hz USB stream, listen only
 .\.venv\Scripts\stm32bc.exe uni send COM6 stop           # unicycle: stop, neutral or page, once
 .\.venv\Scripts\stm32bc.exe uni check COM6               # unicycle: does the firmware read us? (key 8, four times)
 .\.venv\Scripts\stm32bc.exe uni tune COM6 pitch_d 40    # unicycle: one gain, one step of at most 20 % (RAM, lying down)
@@ -212,6 +216,8 @@ dotnet publish src/BalanceControl.App -p:PublishProfile=win-x64   # -> ..\.local
 - `protocol/candidates.yaml`: the transmit whitelist
 - `protocol/test-vectors.json`: frames, telemetry and limits shared by the Python and C# tests
 - `app/`: Balance Control app (Core = safety and protocol, Ble, Simulator, App, tests)
+- `docs/guides/recordings.md`: every session is recorded (`Core/Recording/`), sanitised export, replay; format in `protocol/recording-format.md`
+- `docs/guides/test-conductor.md`: hands-on tests by voice; scripts in `app/src/BalanceControl.Core/Conductor/Scripts/`
 - `docs/development/decisions.md`: app design decisions; `docs/devices/bike/live-test-plan.md`: steps to take the app
   to the bike (step 6 = what is still owed on the bike);
   `docs/development/audit-2026-12.md`: safety audit

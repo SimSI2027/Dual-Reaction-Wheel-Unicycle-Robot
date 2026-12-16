@@ -1,0 +1,78 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using BalanceControl.Core.Protocol;
+
+namespace BalanceControl.Core.Recording;
+
+/// <summary>Builds one line of a recording (protocol/recording-format.md). A field without a value is left out.</summary>
+internal sealed class RecordingLine
+{
+    /// <summary>The version of the format this app writes, and the highest it reads.</summary>
+    public const int Format = 1;
+
+    internal static readonly JsonSerializerOptions Options = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    private readonly JsonObject _fields = [];
+
+    public RecordingLine(string kind, double t)
+    {
+        _fields["k"] = kind;
+        _fields["t"] = Math.Round(t, 4);
+    }
+
+    public RecordingLine Add(string name, JsonNode? value)
+    {
+        if (value is not null)
+        {
+            _fields[name] = value;
+        }
+
+        return this;
+    }
+
+    public override string ToString() => _fields.ToJsonString(Options);
+
+    /// <summary>The robot's name in recordings. The app's own ids are older and stay as they are in its settings.</summary>
+    public static string RobotId(string profileId) => profileId switch
+    {
+        "flywheel-unicycle" => "dual-reaction-wheel-unicycle",
+        "stm32-balance-bike" => "self-balancing-bicycle",
+        _ => profileId,
+    };
+
+    public static string ProfileId(string robotId) => robotId switch
+    {
+        "dual-reaction-wheel-unicycle" => "flywheel-unicycle",
+        "self-balancing-bicycle" => "stm32-balance-bike",
+        _ => robotId,
+    };
+
+    /// <summary>The name of a frame as in the whitelists (protocol/).</summary>
+    public static string FrameName(DriveCommand command, bool balancesByCommand) => command.Kind switch
+    {
+        CommandKind.Neutral => "neutral",
+        CommandKind.Start => "start",
+        CommandKind.NextPage => "next_page",
+        CommandKind.Gains => FormattableString.Invariant($"gains_{command.Speed}"),
+        CommandKind.Calibrate => "calibrate",
+        CommandKind.FactoryZero => "factory_zero",
+        CommandKind.ShowFlags => "show_flags",
+        CommandKind.ShowBelt => "show_belt",
+        CommandKind.SetBelt => command.Speed == 1 ? "set_belt_slack" : "set_belt_change",
+        CommandKind.TurnBy => "turn_by",
+        CommandKind.EndTurn => "end_turn",
+        _ => (Math.Sign(command.Speed), Math.Sign(command.Steering)) switch
+        {
+            (0, 0) => "stop",
+            (> 0, 0) => balancesByCommand ? "forward" : "forward_slow",
+            (< 0, 0) => balancesByCommand ? "back" : "back_slow",
+            (0, > 0) => balancesByCommand ? "spin_left" : "steer_left",
+            (0, < 0) => balancesByCommand ? "spin_right" : "steer_right",
+            (> 0, > 0) => "forward_left",
+            (> 0, < 0) => "forward_right",
+            (< 0, > 0) => "back_left",
+            _ => "back_right",
+        },
+    };
+}

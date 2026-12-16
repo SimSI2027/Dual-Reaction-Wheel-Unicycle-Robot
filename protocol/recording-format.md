@@ -77,8 +77,13 @@ the PC read them, in blocks. Steps are 5 ms apart; count them, and use `t` only 
 
 | `k` | Fields | Meaning |
 |---|---|---|
-| `tx` | `n`, `hex`, `name`, `why` | a frame goes out. `n` counts up from 1. `name` as in the whitelist (`stop`, `neutral`, `start`, `forward`, `next_page`, ...), `why`: what led to it (`input`, `resend`, `e-stop`, ...) |
+| `tx` | `n`, `hex`, `name`, `why` | a frame goes out. `n` counts up from 1. `name` and `why`: see below the table |
 | `ack` | `n`, `ok`, `ms`, `error` | what became of frame `n`: acknowledged by the Bluetooth stack after `ms`, or not. **Not** proof that the robot acted |
+
+Names of frames. Both robots: `stop`, `forward_left`, `forward_right`, `back_left`, `back_right`. Unicycle: `neutral`, `start`, `forward`, `back`,
+`spin_left`, `spin_right`, `next_page`, `gains_1` to `gains_3`, `calibrate`, `factory_zero`; firmware 2.x: `show_flags`, `show_belt`, `set_belt_slack`,
+`set_belt_change`, `turn_by`, `end_turn`. Bicycle: `steer_left`, `steer_right`, `forward_slow`, `back_slow`. The bytes are in `hex`. `why` says in words what
+led to it ("start (Enter key)"); do not parse it.
 
 ### What happened
 

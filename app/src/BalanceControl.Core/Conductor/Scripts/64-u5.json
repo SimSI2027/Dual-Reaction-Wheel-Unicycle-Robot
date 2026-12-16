@@ -1,0 +1,21 @@
+{
+  "id": "u5",
+  "title": "U5: the link is cut",
+  "source": "acceptance test U5",
+  "about": "Without the app the robot must switch its motors off by itself after 3 seconds (firmware 1.0.0 and 2.x only, never the stock program).",
+  "needs": "Soft mat, 2 m clear, safety glasses. Robot connected, battery at least 24 V. Hands free: use voice or the big buttons. The USB recording of the toolkit is the proof.",
+  "steps": [
+    { "id": "prep", "say": "Clear two metres around the mat. Put your safety glasses on.", "show": "Nobody else in the room. Hair, sleeves and cables away from the reaction wheels." },
+    { "id": "lie", "say": "Lay the robot on its front, switched on, hands off.", "check": "settings-read", "auto": true },
+    { "id": "point1", "say": "Hold it where it feels weightless. Keep still for ten seconds. Then say done.", "show": "The balance point, first of three holds. If the app has it already from today, skip the three.", "check": "record-point" },
+    { "id": "point2", "say": "Lay it down, lift it again, and hold it a second time. Ten seconds. Then say done.", "check": "record-point" },
+    { "id": "point3", "say": "And a third time. Ten seconds. Then say done.", "check": "record-point" },
+    { "id": "supervised", "say": "At the computer: turn on supervised verification, and start by itself.", "show": "Drive page. Pick the run length as well: 30 s.", "check": "supervised", "auto": true },
+    { "id": "arm", "say": "At the computer: press Arm. I read the points, you confirm each one. Then press Enter.", "show": "Arming needs that key press. Nothing you say can arm the robot or begin a run.", "check": "armed", "auto": true },
+    { "id": "hold", "say": "Hold it upright at its balance point, quite still. When you hear the tone, let go at once.", "show": "It starts by itself once it is held still. Both hands on the plate, away from the reaction wheels.", "check": "running", "auto": true },
+    { "id": "settle", "say": "Hands off. Wait until it stands calmly.", "check": "running" },
+    { "id": "cut", "say": "Switch Bluetooth off at the computer. Step back. It falls after three seconds.", "show": "Windows quick settings, Bluetooth. If it still runs after five seconds: power switch, once it is down.", "check": "disconnected", "auto": true },
+    { "id": "down", "say": "Is it down and silent? Then switch it off." },
+    { "id": "back", "say": "Switch Bluetooth on again." }
+  ]
+}

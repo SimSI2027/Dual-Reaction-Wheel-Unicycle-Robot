@@ -31,7 +31,8 @@ The [second half](#history-the-rules-of-each-phase) is the record of how the rul
 | Armed but unused | the app disarms after 5 minutes without input |
 | Posture | on its side by default. Upright only after the owner agrees: 78° to 98°, with `send --upright`, `drive --floor` or the app's floor mode |
 
-5. **Arming needs a checklist** and live checks, in each session.
+5. **Arming needs a checklist** and live checks, in each session. With the [test conductor](test-conductor.md) its points can be confirmed by
+   voice, one by one, at the robot; arming itself needs a key press, and no word can arm or start. A spoken "stop" is an extra stop only.
 6. **Space and Esc are the emergency stop at all times while the app is connected**, armed or not, on every page (owner,
    2026-12-13). They need the app's window in front and a working link. In the terminal tools Space, Esc and Ctrl+C send stop.
 7. **A stop is owed until it is acknowledged.** Every disconnect sends stop first. If the link breaks with a stop owed, stop is the

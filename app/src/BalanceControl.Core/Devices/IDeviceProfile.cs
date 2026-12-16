@@ -335,6 +335,9 @@ public interface IDeviceProfile
     /// <summary>The drive belt settings of an open firmware, when this is the page that shows them.</summary>
     BeltSettings? ReadBelt(TuningSnapshot page) => null;
 
+    /// <summary>Which page of settings this is, counted from 1; null when its values do not tell.</summary>
+    int? PageNumber(TuningSnapshot page) => null;
+
     /// <summary>False when the reported settings changed in a way nothing harmless explains.</summary>
     bool SameTuning(TuningSnapshot before, TuningSnapshot now) => before == now;
 

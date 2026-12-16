@@ -56,7 +56,7 @@ public partial class MainWindow
         };
         Loaded += (_, _) => Navigation.Navigate(typeof(DashboardPage));
         ContentRendered += (_, _) => NameChromeButtons(this);
-        foreach (var part in new FrameworkElement[] { Navigation, AlertBar, StatusBar, DialogHost })
+        foreach (var part in new FrameworkElement[] { Navigation, RobotView, ConductorBar, AlertBar, StatusBar, DialogHost })
         {
             part.LayoutTransform = textSize.Transform; // the title bar stays: Windows draws in it as well
         }

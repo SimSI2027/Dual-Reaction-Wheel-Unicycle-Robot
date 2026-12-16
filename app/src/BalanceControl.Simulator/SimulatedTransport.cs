@@ -49,6 +49,20 @@ public sealed class SimulatedTransport : IBikeTransport, IDisposable
     /// <summary>The dual-reaction-wheel unicycle, when <see cref="SimulatorOptions.Unicycle"/> is set.</summary>
     public SimulatedUnicycle? Unicycle { get; }
 
+    /// <summary>A recording that is being played, when there is one. It is found and connected to like any other robot.</summary>
+    public ReplayRobot? Replay { get; private set; }
+
+    /// <summary>Puts in another recording, or none. The last one ends.</summary>
+    public void SetReplay(ReplayRobot? replay)
+    {
+        var old = Replay;
+        Replay = replay;
+        old?.Dispose();
+    }
+
+    /// <summary>How the replay is connected to.</summary>
+    public DiscoveredBike? ReplayDevice => Replay is { } replay ? Discovered(replay) : null;
+
     public bool IsSimulated => true;
 
     public TransportKind Kind => TransportKind.BluetoothLe;
@@ -115,6 +129,11 @@ public sealed class SimulatedTransport : IBikeTransport, IDisposable
         {
             yield return SecondRobot;
         }
+
+        if (Replay is not null)
+        {
+            yield return Replay;
+        }
     }
 
     internal void Closed(SimulatedBikeLink link)
@@ -138,6 +157,7 @@ public sealed class SimulatedTransport : IBikeTransport, IDisposable
         Bike.Dispose();
         SecondRobot?.Dispose();
         Unicycle?.Dispose();
+        Replay?.Dispose();
     }
 }
 

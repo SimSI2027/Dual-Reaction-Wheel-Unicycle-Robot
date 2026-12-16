@@ -20,6 +20,7 @@
     <sys:Double x:Key="FontSize.Title">28</sys:Double>
     <sys:Double x:Key="FontSize.TitleLarge">40</sys:Double>
     <sys:Double x:Key="FontSize.Display">68</sys:Double>
+    <sys:Double x:Key="FontSize.AtRobot">56</sys:Double>
     <sys:Double x:Key="FontSize.Mono">13</sys:Double>
 
     <Style x:Key="Text.Body" TargetType="TextBlock">
@@ -69,6 +70,11 @@
     <Style x:Key="Text.Display" TargetType="TextBlock" BasedOn="{StaticResource Text.Title}">
         <Setter Property="FontSize" Value="{StaticResource FontSize.Display}" />
         <Setter Property="LineHeight" Value="92" />
+    </Style>
+    <!-- The test conductor's instruction: read from where the robot is held -->
+    <Style x:Key="Text.AtRobot" TargetType="TextBlock" BasedOn="{StaticResource Text.Title}">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.AtRobot}" />
+        <Setter Property="LineHeight" Value="72" />
     </Style>
     <!-- Live numbers: tabular figures so values do not jitter -->
     <Style x:Key="Text.Metric" TargetType="TextBlock" BasedOn="{StaticResource Text.Title}">

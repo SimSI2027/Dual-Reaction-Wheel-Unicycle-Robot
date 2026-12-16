@@ -16,7 +16,7 @@
         <StackPanel Visibility="{Binding Live.IsArmed, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
         <!--  1. The gate: start and movement frames are not verified on the robot yet  -->
         <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Supervised verification">
-            <Grid>
+            <Grid IsEnabled="{Binding Live.CanCommand}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
