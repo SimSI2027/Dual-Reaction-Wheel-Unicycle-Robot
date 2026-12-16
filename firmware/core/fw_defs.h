@@ -93,7 +93,7 @@ typedef enum {
 #define SF3_HIGH              72
 #define SF3_HIGH_TICKS        100
 #define SF3_LONG              60     /* S7: the control law holds a runaway wheel just below SF3_HIGH */
-#define SF3_LONG_TICKS        400    /* 2 s, counted up at or above, down below */
+#define SF3_LONG_TICKS        200    /* 1 s (owner's decision Q26, 2026-12-16; was 2 s), counted up at or above, down below */
 /* SF-4 flywheel command at its limit. */
 #define SF4_TICKS             60
 /* SF-5 drive wheel. */

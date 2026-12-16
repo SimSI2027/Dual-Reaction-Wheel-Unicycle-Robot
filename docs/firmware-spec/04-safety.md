@@ -13,7 +13,7 @@ and the power switch is the only stop that does not depend on software.
 |---|---|---|---|
 | **SF-1 Tilt** | roll or pitch more than 15° from the zeros in use, 6 ticks in a row: stop, reason 1 | a fallen robot must not keep driving; the original rule, seen to work (data pack u9b-00) | H1, R1 (u9b-00 trips at 0.345 s), M5 |
 | **SF-2 Battery** | under 22.2 V for 1000 ticks (5 s): stop, reason 2. Under 22.9 V the LED blinks | two 3S packs; protects the cells | H1, B6 |
-| **SF-3 Flywheel speed** | a flywheel at 85 or more for 5 ticks, or at 72 or more for 100 ticks: stop, reason 3. *Added in S7 (owner's approval Q24):* or at 60 or more for 2 s, counted up in every tick at 60 or more and down in every tick below | a runaway means the body no longer answers. Good runs peaked at 69 (stock) and 49 (1.0.0). S7: the control law stops asking for speed at 70, so a robot that is grabbed while it runs kept its wheels at 60 to 70 for good (REVIEW-S6, C2). The longest good recording held 60 for 0.42 s | H1, R1 (u10-4-00 trips at 14.60 s), M4 |
+| **SF-3 Flywheel speed** | a flywheel at 85 or more for 5 ticks, or at 72 or more for 100 ticks: stop, reason 3. *Added in S7 (owner's approval Q24):* or at 60 or more for **1 s** *(owner's decision Q26, 2026-12-16; was 2 s)*, counted up in every tick at 60 or more and down in every tick below | a runaway means the body no longer answers. Good runs peaked at 69 (stock) and 49 (1.0.0). S7: the control law stops asking for speed at 70, so a robot that is grabbed while it runs kept its wheels at 60 to 70 for good (REVIEW-S6, C2). The longest good recording held 60 for 0.42 s | H1, R1 (u10-4-00 trips at 14.60 s), M4 |
 | **SF-4 Flywheel command** | a flywheel command at ±3500 for 60 ticks (0.3 s): stop, reason 4 | a saturated loop has lost control; no recorded run came near | H1, R1 |
 | **SF-5 Drive wheel** | drive speed above 40 for 10 ticks or above 25 for 100 ticks, or the drive command at ±6000 for 100 ticks: stop, reason 5 or 6 | a run-off; good runs peaked at 22 | H1, R1, M6 |
 | **SF-6 Dead-man** | no valid Bluetooth frame for 3.0 s: stop, reason 7. Counted from the start command, not only after a joystick frame | a lost link must not leave it running; 1.0.0 armed this rule only after a joystick frame (review M1) | H2, M7, U5 (1.0.0 stopped 3.03 s after the link was cut) |
@@ -47,5 +47,7 @@ times ±0.02 s, and no trip in any other run.
 
 - A stop switches the motors off; it does not brake. After a stop the flywheels coast for several seconds (01-hardware, flywheels).
 - The dead-man is a backup. The app's stop and the power switch remain the primary stops.
+- *(S10, Q27)* **A robot held calmly at its balance point is not stopped while its wheels are idle** (M15 says what idle is). Nothing tells it from a robot that stands calmly, and it is no more dangerous than one:
+  let go, it stands on. Its wheels may start to run at any moment, and then go from rest to 70 in about half a second; SF-3 stops them within 2 s of that. So whoever holds it keeps clear of the wheels and switches it off.
 - The firmware cannot see hands: SF-14 and SF-21 notice them only by the body not answering. A robot held upright with its drive wheel in the air
   does start, and turns its wheels for up to 2 s. **Never start it with a wheel off the floor.**

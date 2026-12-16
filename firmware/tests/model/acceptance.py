@@ -362,7 +362,7 @@ def m17(fw, check):
     check.ok(took is None and error <= 0.5, f"a false edge in every 20th tick: {describe(rec)}, angle off by {error:.2f}")
 
 
-def handled(fw, check, name, event, value, within, reasons, drive_most):
+def handled(fw, check, name, event, value, within, reasons, drive_most, idle_first=False):
     """Hands on the robot: every plant of the normal spread, two seeds. It must stop in time, and the drive wheel must not race."""
     took, fastest = [], 0
     for variant in range(9):
@@ -370,7 +370,8 @@ def handled(fw, check, name, event, value, within, reasons, drive_most):
             rec = scenario.play(fw, scenario.load(name), variant=variant, seed=seed)
             start, end, reason = first_run(rec)
             at = rec.notes[event] if event == "start" else next(a["at"] for a in scenario.load(name)["actions"] if a["do"] == "hold" and a["value"] == value)
-            ok = end is not None and end >= at and end - at <= within and reason in reasons
+            in_time = end is not None and (end - at <= within or (idle_first and end - at - rec.idle_for(at, end) <= scenario.IDLE_STOP))
+            ok = in_time and end >= at and reason in reasons
             drive = max(abs(rec.wheels[k][2]) for k in rec.window(at, (end or rec.t[-1]) + 0.05))
             check.ok(ok and drive <= drive_most, f"plant {variant}, seed {seed}: {describe(rec)}, drive wheel {drive}")
             took.append(end - at if end is not None else math.inf)
@@ -384,8 +385,8 @@ def m14(fw, check):
 
 
 def m15(fw, check):
-    """REVIEW-S6 C2: grabbed while it balances."""
-    handled(fw, check, "m15-grabbed", "hold", True, 3.5, (REASON_FLY_SPEED, REASON_DRIVE_SPEED), 10)
+    """REVIEW-S6 C2: grabbed while it balances. While its wheels rest in the hands, the clock waits (Q27)."""
+    handled(fw, check, "m15-grabbed", "hold", True, 3.5, (REASON_FLY_SPEED, REASON_DRIVE_SPEED), 10, idle_first=True)
 
 
 def m16(fw, check):

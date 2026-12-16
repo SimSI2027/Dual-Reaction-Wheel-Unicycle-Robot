@@ -59,7 +59,7 @@ From the data pack and its model; each point shapes a requirement below.
 ## Drive
 
 - **CT-9** Forward and back are wheel-speed targets (12, or 10 in the diagonals), reached along a ramp of at most 10 drive units per
-  second *(default; owner's decision, 2026-12-15: was 24)*. While driving at 12 the pitch stays within 5° of its balance point (stock: up to 4.4°, findings U7). After
+  second *(default; owner's decision, 2026-12-15: was 24)*; gaining speed, at most 6 a second, so 2 s to full speed *(owner's decision, 2026-12-16)*. While driving at 12 the pitch stays within 5° of its balance point (stock: up to 4.4°, findings U7). After
   release the wheel is at rest within 3 s with at most two swings of the pitch above 2°. At rest means: the average drive speed
   over any 1 s stays within ±1.5 *(owner's decision Q22, 2026-12-15: was |speed| ≤ 1, which the wheel that also balances the body
   cannot keep in every tick)*.
@@ -72,7 +72,8 @@ From the data pack and its model; each point shapes a requirement below.
 - **CT-11 Heading hold.** Without a turn in progress the firmware holds a target heading: the heading at the start, then the heading at
   the end of each turn or burst, taken from where the body really is at that moment. Standing 28 s without keys, the heading changes by
   at most 3° (1.0.0: 0 to 7.7°). While holding, the common flywheel speed is brought towards 0 at no more than 10 units a second
-  *(default)*, slower if the body starts to slip back (turn rate above 1 °/s against the hold).
+  *(default)*, slower if the body starts to slip back (turn rate above 2.5 °/s against the hold; *S10: was 1, which a warm gyro's drift of up to 1.5 °/s
+  alone can show, and then the wheels were never let down*).
 - **CT-12 Turns are bursts.** A burst advances the target heading at up to 45 °/s *(default; was 40)* and ends when the body has turned 15°
   *(default)* or when the common flywheel speed has changed by 37.5 *(default; was 35; both: owner's
   decision, 2026-12-15)* since the burst began, whichever comes first. The limit

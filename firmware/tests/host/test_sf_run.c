@@ -94,7 +94,8 @@ static void test_flywheels(void)
     TRIPS_AT(in.fly_b = -84, SF3_HIGH_TICKS, REASON_FLY_SPEED);
     NEVER(in.fly_a = 71, SF3_LONG_TICKS - 1); /* longer is the rule below, added in S7 */
     NEVER((in.fly_a = 71, in.fly_b = -71), SF3_LONG_TICKS - 1);
-    /* S7: held at 60 or more for 2 s, also when it dips below now and then */
+    /* S7: held at 60 or more for 1 s (Q26, was 2 s), also when it dips below now and then */
+    TRIPS_AT(in.fly_a = 60, 200, REASON_FLY_SPEED); /* the number itself, not its name */
     TRIPS_AT(in.fly_a = 60, SF3_LONG_TICKS, REASON_FLY_SPEED);
     TRIPS_AT(in.fly_b = -71, SF3_LONG_TICKS, REASON_FLY_SPEED);
     NEVER((in.fly_a = 59, in.fly_b = -59), 3000);
@@ -102,9 +103,9 @@ static void test_flywheels(void)
     int n = 0;
     running();
     while (n < 3000 && why == REASON_NONE) { in.fly_a = n % 10 < 8 ? 62 : 55; why = step(); n++; }
-    CHECK(why == REASON_FLY_SPEED && n > 600 && n < 700);
-    running(); /* bursts of a second with a second between them are no runaway */
-    for (n = 0; n < 4000; n++) { in.fly_a = n % 400 < 200 ? 65 : 30; CHECK_EQ(step(), REASON_NONE); }
+    CHECK(why == REASON_FLY_SPEED && n > 300 && n < 350);
+    running(); /* bursts of 0.5 s with as long between them are no runaway; the longest good recording held 60 for 0.42 s */
+    for (n = 0; n < 4000; n++) { in.fly_a = n % 200 < 100 ? 65 : 30; CHECK_EQ(step(), REASON_NONE); }
     TRIPS_AT(in.cmd_a = 3500, SF4_TICKS, REASON_FLY_CMD);
     TRIPS_AT(in.cmd_b = -3500, SF4_TICKS, REASON_FLY_CMD);
     NEVER((in.cmd_a = 3499, in.cmd_b = -3499), 3000);

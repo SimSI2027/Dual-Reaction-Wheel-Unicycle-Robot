@@ -39,6 +39,9 @@ SCENARIOS = Path(__file__).resolve().parent / "scenarios"
 DT = worlds.DT
 HEARTBEAT_TICKS = 40
 RX_PER_TICK = 32
+# M15 (question Q27, decided 2026-12-16): a grabbed robot whose wheels rest in the hands is no hazard. "Idle": reaction wheels below 10 units
+# and 1000 PWM, drive wheel below 5 counts a tick and 3000 PWM, in every tick since the grab. From the first tick beyond that, IDLE_STOP seconds.
+IDLE_WHEELS, IDLE_COMMANDS, IDLE_STOP = (10, 10, 5), (1000, 1000, 3000), 2.0
 STEP_US = 1700         # what the firmware is told its last step took (BUDGET.md)
 
 
@@ -99,6 +102,14 @@ class Record:
         if on is not None:
             out.append((on, None, 0))
         return out
+
+    def idle_for(self, at: float, end: float) -> float:
+        """Seconds from `at` to the first tick in which a wheel or a command is beyond the idle limits (or to the end)."""
+        ticks = self.window(at, end)
+        for n, k in enumerate(ticks):
+            if any(abs(w) >= most for w, most in zip(self.wheels[k], IDLE_WHEELS)) or any(abs(c) >= most for c, most in zip(self.cmd[k], IDLE_COMMANDS)):
+                return n * DT
+        return len(ticks) * DT
 
     def window(self, t0: float, t1: float) -> range:
         return range(max(0, round(t0 / DT)), min(len(self.t), round(t1 / DT)))

@@ -358,6 +358,22 @@ static void gains(void)
     }
 }
 
+/* CT-11, S10: the warm gyro drifts by up to 1.5 deg/s, and that is no slipping body: the wheels are let down all the same. */
+static void let_down(void)
+{
+    for (int way = -1; way <= 1; way += 2) {
+        for (int drifts = 0; drifts <= 1; drifts++) {
+            fresh();
+            view_t v = {.att = &att, .common = 50.0f * (float)way, .running = true, .run_started = true, .features = 7,
+                        .gain = settings_get()->gain, .joy = {.released = true}};
+            att.turn_rate = (drifts ? 1.5f : 4.0f) * (float)way; /* 4 deg/s: it really slips */
+            float acc = 0.0f;
+            for (int k = 0; k < 200; k++) { acc = turn_step(&v) * (float)way; v.run_started = false; }
+            CHECK(drifts ? acc < -60.0f : acc == 0.0f);
+        }
+    }
+}
+
 int main(void)
 {
     srand(1);
@@ -367,6 +383,7 @@ int main(void)
     held_start();
     turns();
     heading_hold();
+    let_down();
     balance_point();
     calibration();
     gains();

@@ -23,6 +23,7 @@
 #define BURST_COMMON    75.0f   /* change of A + B in a burst: 37.5 each (CT-12) */
 #define BURST_TICKS     200     /* 1 s: longer than any burst that works */
 #define STOPPED_RATE    1.0f    /* deg/s */
+#define SLIPS_RATE      2.5f    /* deg/s: the floor lets go while the wheels are let down. The warm gyro alone may read 1.5 (S10: at 1.0 the wheels kept their speed for good) */
 #define COAST_TICKS     100     /* it has stopped by then, or something else is wrong */
 #define BLEED_TICKS     600     /* 3 s (CT-12) */
 #define SURELY_HELD     40      /* ticks into the pause */
@@ -120,7 +121,7 @@ static float bleed(const view_t *v)
     if (!(v->features & 4u)) { return 0.0f; }
     float step = 2.0f * (float)v->gain[12] * DT;
     float body = v->att->turn_rate * (v->common > 0.0f ? 1.0f : -1.0f);
-    if (body > STOPPED_RATE) { step = 0.0f; } /* the body starts to slip back */
+    if (body > SLIPS_RATE) { step = 0.0f; } /* the body starts to slip back */
     float before = t.plan;
     t.plan = towards(t.plan, 0.0f, step);
     return (t.plan - before) / DT;
