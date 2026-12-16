@@ -107,7 +107,8 @@ typedef enum {
 #define SF5_EFFORT            5000   /* at or above, either way */
 #define SF5_EFFORT_PITCH_CD   100    /* pitch within 1.00 deg of where the stretch began */
 #define SF5_EFFORT_TICKS      200    /* 1 s in a row */
-#define SF5_EFFORT_LEAN_CD    200    /* S11: from 2.00 deg of lean into the work on, the floor carries it: driving over a carpet. Simulated: never below 2.8 */
+#define SF5_EFFORT_LEAN_CD    250    /* S11: told to drive, with 2.50 deg of lean into the work: a carpet, not the air. Simulated: 2.8 or more there */
+#define SF5_EFFORT_GRACE      200    /* ... and for 1 s after it was told to */
 /* SF-21 (S7): a drive wheel that changes speed must tilt the body. One count a tick of the wheel gives the body 7 deg/s the
    other way, a lean adds what gravity does to it (the data pack's plant); both fade with 0.2 s, and so does what is measured. */
 #define SF21_PUSH_CD_S        700    /* 0.01 deg/s per count a tick */

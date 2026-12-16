@@ -91,6 +91,15 @@ old model.
 
 Test: `FLOOR` in `firmware/tests/model/acceptance.py`, against statics; the C port is compared with it in `PORT`.
 
+## Hands that give way, and the air (added 2026-12-16)
+
+`held` alone is a clamp. With `hands = (Hz, damping ratio, play in deg)` the body is held by a spring with a damper and some play, on all three angles, from where it was taken (`dyn.hand`). **Not fitted: nobody
+measured hands.** In the air (`held = 'air'`) the drive wheel then neither pushes nor turns the body; the small reaction of its own inertia is left out, and the floor's friction is gone. On the floor the wheel stays blocked, as with the clamp.
+
+For the clamp, too, the simulated accelerometer (`firmware/tests/model/world.py`) no longer feels the drive wheel in the air. Until then it did, and M14, M16 and M19 were easier than they should have been.
+
+Tests: `HANDS` against statics, `PORT` for the C port.
+
 ## Where it disagrees with the robot (found later)
 
 | Quantity | Model | Robot |

@@ -268,7 +268,9 @@ The specification marks them *(default)*: to be tuned in S2 and S3.
   asks so little of the blocked wheel that nothing showed. Now what was asked of a wheel since its last encoder count is added up, and half a unit of speed without a count is a stall. Until S9 the model let
   a blocked wheel go on pushing the body, which a real one cannot.
 - **Grabbed or lifted exactly at the balance point**: the reaction wheels may rest for seconds, then run up in half a second; SF-3 ends that within 2 s. Decided in S10 (Q27, [FABLE-S10](FABLE-S10.md)): the rest is no hazard.
-- **Lifted with a weak drive motor** *(S10)*: the wheel may run at almost full command in the air without any rule seeing it. Open: Q29, with a proposal in [FABLE-S10](FABLE-S10.md).
+- **Lifted with a weak drive motor**: the wheel ran at almost full command in the air without any rule seeing it. Since S11 SF-5's third clause ends that after 1 s (Q29). Left: a motor that ends at 18 counts a tick, whose command swings around 5000, took up to 3.4 s.
+- **In the air the estimated pitch is wrong by 1° or more** while the wheel gathers speed: the accelerometer does not feel it, the filter takes out a push that is not there. No limit on the disagreement tells the air from the floor: a healthy robot
+  disagrees by up to 23° for 0.1 s when it is pushed, a lifted one by 7 to 12. The safety rules therefore ask the gyro as well (SF-21).
 - **The heading creeps** by about 50° a **minute** late in the half-hour runs (an earlier version of this page said an hour), with the gyro drift assumed there (up to 1.5 °/s by the end): the heading hold follows the gyro and turns the body after it. Nothing on the robot measures the true heading.
 - **Direction of the drive command**: the recordings say a positive command counts the encoder *down*, the hardware chapter said up (HW-5).
   Decided by the owner (Q21): the recordings are right. The hardware layer turns it with one board value, found by bench test B3.

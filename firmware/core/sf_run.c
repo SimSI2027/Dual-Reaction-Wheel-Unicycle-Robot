@@ -109,14 +109,19 @@ static bool wheel_free(sf_run_t *s, const sf_sample_t *in)
 
 /*
  * SF-5, third clause (Q29): the drive motor works hard and the pitch stays where
- * it was when that began. On the floor that is possible too, with a weak motor on
- * a heavy carpet: but there the motor's torque has the body's weight against it,
- * so the body leans into the work. In the air nothing makes it.
+ * it was when that began. A weak motor that is told to drive over a heavy carpet
+ * does the same for seconds; but there its torque has the body's weight against
+ * it, so the body leans into the work. The lean alone would not do: in the air
+ * the balance law drives towards it, too.
  */
 static bool drive_in_vain(sf_run_t *s, const sf_sample_t *in)
 {
     const int32_t lean = angle_diff_cd(in->pitch_cd, in->zero_pitch_cd); /* positive forward; the command is positive backward (HW-5) */
-    if (abs32(in->cmd_drive) < SF5_EFFORT || (in->cmd_drive < 0 ? lean : -lean) >= SF5_EFFORT_LEAN_CD) {
+    const bool told = in->driving || s->drive_grace > 0u;
+    if (in->driving) { s->drive_grace = SF5_EFFORT_GRACE; }
+    else if (s->drive_grace > 0u) { s->drive_grace--; }
+    const bool carpet = told && (in->cmd_drive < 0 ? lean : -lean) >= SF5_EFFORT_LEAN_CD;
+    if (abs32(in->cmd_drive) < SF5_EFFORT || carpet) {
         s->n_effort = 0;
         return false;
     }
@@ -142,7 +147,9 @@ fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in)
     bool held = held_start(s, in);
     bool no_floor = wheel_free(s, in);
     bool raced = in_a_row(&s->n_wheel_free, starting && abs32(in->drive) > SF21_START_DRIVE
-                              && abs32(angle_diff_cd(in->pitch_cd, s->pitch_start_cd)) < SF21_START_PITCH_CD, SF21_START_TICKS);
+                              && (abs32(angle_diff_cd(in->pitch_cd, s->pitch_start_cd)) < SF21_START_PITCH_CD
+                                  || abs32(in->turned_cd) < SF21_START_PITCH_CD), /* in the air the accelerometer misleads the pitch */
+                          SF21_START_TICKS);
 
     int32_t fly = max32(abs32(in->fly_a), abs32(in->fly_b));
     bool fly_fast = in_a_row(&s->n_fly_fast, fly >= SF3_FAST, SF3_FAST_TICKS);

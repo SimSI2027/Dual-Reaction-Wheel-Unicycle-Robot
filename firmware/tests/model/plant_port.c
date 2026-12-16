@@ -44,6 +44,8 @@ typedef struct {
     double last_v, last_om, last_wr, last_wy; /* world.py: for the accelerations at the sensor */
     double floor;
     double resist, slope; /* dyn.ground(), deg */
+    double hands[3], grip[3]; /* dyn.hand(): Hz (0 = a clamp), damping ratio, play in deg; the angles where they took it */
+    int32_t gripped;
     int32_t t, held, block_a, block_b, block_c, fallen; /* held: 0, 1 = on the floor, 2 = in the air */
 } port_t;
 
@@ -88,6 +90,14 @@ static void side_step(port_t *w, double ua, double ub, bool en, double hold, dou
         w->wy = nwy * (1 - hold);
         w->y += w->wy * h;
     }
+}
+
+/* dyn.hand(): hands that give way, one angle */
+static bool soft_air(const port_t *w) { return w->held == 2 && w->hands[0] > 0; }
+static double hand(const port_t *w, double off, double rate)
+{
+    const double over = fabs(off) - w->hands[2] / 2, f = 2 * PI * w->hands[0], way = sign(off);
+    return over <= 0 ? 0 : -way * max(0, f * f * over + 2 * w->hands[1] * f * rate * way);
 }
 
 /* dyn.ground(): what the floor asks of the drive wheel. react = 0: nothing. */
@@ -253,6 +263,8 @@ static void full_step(port_t *w, double ua, double ub, double uc, bool en, doubl
     const double h = DT / sub, deg = PI / 180;
     const body_t q = body_of(P);
     const double metres = -P->c * deg * G / P->w2;
+    const bool air = soft_air(w);
+    const double floor = air ? 0 : w->floor;
     double aa = 0, ab = 0;
     for (int i = 0; i < sub; i++) {
         if (i % (sub / 2) == 0) {
@@ -262,10 +274,11 @@ static void full_step(port_t *w, double ua, double ub, double uc, bool en, doubl
             if (w->block_b) { w->sb = ab = 0; }
         }
         double more, am = motor_substep(w, uc, h, block, &more);
-        const double v = P->slack >= 0 ? w->vb : w->vm;
+        if (air) { more = am = 0; }
+        const double v = air ? 0 : P->slack >= 0 ? w->vb : w->vm;
         const double extra[3] = {-P->w2r * P->tk * clip(w->r, -P->tr, P->tr) - P->dr * w->wr + P->kyr * w->wy * (w->sa + w->sb) / 100 + push_r,
                                  more + push_p, P->kyv * v + push_y};
-        const double cz = w->floor * P->cz / (1 + P->czv * fabs(v)), dz = w->floor * P->dz;
+        const double cz = floor * P->cz / (1 + P->czv * fabs(v)), dz = floor * P->dz;
         const double rate[3] = {w->wr * deg, w->om * deg, w->wy * deg};
         const axes_t d = directions(w->r * deg, w->th * deg);
         const v3 arm = {0, 0, q.above}, whole = add(times(q.axle, d.radius), arm);
@@ -345,7 +358,10 @@ static void sense(port_t *w, const int32_t cnt[3], const double *n, double *out)
     out[15] = rolling(w); out[16] = w->om; out[17] = w->wr; out[18] = w->th; out[19] = w->r;
 
     /* world.py, World._imu() */
-    double dv = (rolling(w) - w->last_v) / DT, dom = (w->om - w->last_om) / DT, dwr = (w->wr - w->last_wr) / DT;
+    /* off the floor the wheel turns without moving the body, so the accelerometer feels nothing of it (S11; until then it did) */
+    const bool lifted = w->held == 2;
+    const double v = lifted ? 0 : rolling(w);
+    double dv = lifted ? 0 : (v - w->last_v) / DT, dom = (w->om - w->last_om) / DT, dwr = (w->wr - w->last_wr) / DT;
     w->last_v = rolling(w); w->last_om = w->om; w->last_wr = w->wr;
     double forward = dv / DT * q->metres_per_count + q->height * (dom * PI / 180), sideways = q->height * (dwr * PI / 180);
     double r = out[0] * PI / 180, p = out[1] * PI / 180, sr = sin(r), cr = cos(r), sp = sin(p), cp = cos(p);
@@ -357,7 +373,7 @@ static void sense(port_t *w, const int32_t cnt[3], const double *n, double *out)
         const double rate[3] = {w->wr * deg, w->om * deg, w->wy * deg}, dwy = (w->wy - w->last_wy) / DT;
         const axes_t d = directions(r, p);
         const v3 arm = {0, 0, above}, whole = add(times(axle, d.radius), arm);
-        v3 change, spin, a = without_acceleration(&d, rate, metres * rolling(w), metres * dv, axle, above, &change, &spin);
+        v3 change, spin, a = without_acceleration(&d, rate, metres * v, metres * dv, axle, above, &change, &spin);
         a = add(a, add(times(dwr * deg, cross(d.back, whole)), add(times(dom * deg, cross(d.side, arm)), times(dwy * deg, cross(d.up, whole)))));
         acc[0] = a.x / G + d.up.x; acc[1] = a.y / G + d.up.y; acc[2] = a.z / G + d.up.z;
     }
@@ -398,6 +414,10 @@ void port_set(port_t *w, int32_t held, int32_t block_a, int32_t block_b, int32_t
 void port_ground(port_t *w, double resist, double slope);
 void port_ground(port_t *w, double resist, double slope) { w->resist = resist; w->slope = slope; }
 
+/* Hands that give way instead of a clamp (dyn.hand); hz = 0: the clamp. Only with the body's full motion. */
+void port_hands(port_t *w, double hz, double damping, double play);
+void port_hands(port_t *w, double hz, double damping, double play) { w->hands[0] = hz; w->hands[1] = damping; w->hands[2] = play; }
+
 /* The balance point may move while it runs (scripts/soak.py). */
 void port_place(port_t *w, double roll_balance, double pitch_balance);
 void port_place(port_t *w, double roll_balance, double pitch_balance)
@@ -424,6 +444,17 @@ void port_step(port_t *w, double pwm_a, double pwm_b, double pwm_c, int32_t enab
         }
     }
     double hold = w->held || w->fallen ? 1.0 : 0.0, b0 = balance_roll(w);
+    if (w->held && w->hands[0] > 0) {
+        const double now[3] = {w->r + b0, w->th + w->p.pitch_balance, w->y};
+        if (!w->gripped) { memcpy(w->grip, now, sizeof now); }
+        w->gripped = 1;
+        hold = w->fallen ? 1.0 : 0.0;
+        pr += hand(w, now[0] - w->grip[0], w->wr);
+        pp += hand(w, now[1] - w->grip[1], w->om);
+        py += hand(w, now[2] - w->grip[2], w->wy);
+    } else {
+        w->gripped = 0;
+    }
     if (w->block_a) { w->sa = 0; }
     if (w->block_b) { w->sb = 0; }
     const double stuck = w->block_c || w->held == 1 ? 1.0 : 0.0;
@@ -436,7 +467,7 @@ void port_step(port_t *w, double pwm_a, double pwm_b, double pwm_c, int32_t enab
     if (w->block_a) { w->sa = 0; }
     if (w->block_b) { w->sb = 0; }
     w->x += rolling(w);
-    w->arc_now = w->p.arc * rolling(w);
+    w->arc_now = soft_air(w) ? 0 : w->p.arc * rolling(w);
     w->y += w->arc_now;
     w->r += b0 - balance_roll(w);
     if (!w->fallen && (fabs(w->r) > 22 || fabs(w->th) > 22)) {

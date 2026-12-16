@@ -19,13 +19,19 @@ Running log of session S11 (2026-12-16 and after) for the **Dual-Reaction-Wheel 
 **As first written it stopped healthy robots**: 3 of 10,000 in steady driving with the belt (101473, 102228, 104719), 3 with the older drive (105387, 107299, 109241). One cause for all six: a heavy carpet (1.1 to 3.8° of
 lean) and a drive motor at 63 to 81 %. The motor works at 5000 to 5700 for seconds and drives the robot along steadily, so the pitch stands still.
 
-**Refined.** A tilt-rate condition does not tell them apart: smoothed over 8 ticks, the pitch rate scatters by 0.6 to 1.6 °/s in those robots and by 0.5 to 1.5 in lifted ones. The lean does. On the floor the motor's torque has the body's
-weight against it, so the body leans *into* the work: 2.8° or more in every stretch of 100 ticks and longer (8 sets of 4000 robots). In the air nothing makes it lean. So a tick with 2.00° or more of lean into the work does not
-count. M19 and H1 pass as before; the six robots are kept in `rare_robots.py`.
+**Refined, first try (commit "Open firmware S11: SF-5's third clause"), and wrong.** A tilt-rate condition does not tell them apart: smoothed over 8 ticks, the pitch rate scatters by 0.6 to 1.6 °/s in those robots and by 0.5 to 1.5 in lifted ones.
+On the floor the motor's torque has the body's weight against it, so the body leans *into* the work: 2.8° or more in every stretch of 100 ticks and longer (8 sets of 4000 robots). I took ticks with 2.00° of lean into the work out of the
+count and wrote that in the air nothing makes it lean. **That was not so**, and step 4's softer hands showed it: the balance law always drives towards the lean, so a robot lifted while it leans works "into" it as well. Robot 3659 (older
+drive) ran its wheel at 5600 to 6000 for 4.2 s in the air, and my exception was what hid it.
 
-**What the refinement costs:** nothing that was measured. Of 929 older-drive robots lifted with a motor that gives up at 20 to 25 counts a tick, 6 ran on for more than 3 s without the clause, 4 with it, and the same 4 with the
-clause as first written: 120234, 120554 and 120626 stop after 3.2 to 3.4 s (the motor ends at 18 counts, its command swings around 5000 and keeps starting the second anew); 120715 was lifted in perfect balance, its wheels
-resting for 9 s (no hazard, Q27), and was stopped once they ran. Left as it is: a lower threshold is the owner's to decide.
+**The simulation had hidden it, too**: its accelerometer felt the drive wheel even in the air. A real one does not; the filter then takes out a push that is not there, and the pitch is off by 1° and more. Put right, M19 failed with my
+exception (7.46 s) and passed with the clause as first written (2.33 s at most).
+
+**Refined, as it is now.** The exception needs all of: told to drive by the joystick (or less than 1 s ago), and 2.50° or more of lean into the work. Who is not told to drive gets the clause exactly as approved. Robot 3659: 1.45 s instead of
+5.16. The six healthy robots stand; they are kept in `rare_robots.py`.
+
+**M14 failed as well** with the sensor put right: started in the air, the wheel reached 34 (limit 25), because SF-21's start rule looked at the estimated pitch. It now asks the gyro's own angle too, which only adds stops (question Q31).
+M14: 22 at most. No limit was changed. Keeping the filter from being misled was tried first and does not work: healthy robots disagree with their accelerometer by up to 23° for 0.1 s, lifted ones by 7 to 12.
 
 ## Step 2: the heading and the warm gyro
 

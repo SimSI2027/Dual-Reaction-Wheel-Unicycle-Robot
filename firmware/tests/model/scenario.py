@@ -9,6 +9,7 @@ A scenario (JSON, scenarios/*.json):
                floor, delay_ticks (extra sensor delay), seed, belt (bool: the plant with the drive belt), slack (counts)
     actions    [{"at": seconds, "do": ..., ...}], times from power-on:
         hold  value: true | false | "air"          hands hold it (power-on: true)
+              hands: [Hz, damping ratio, play in deg]   they give way (dyn.hand) instead of holding like a clamp
         link  value: true | false                  the app's frames every 0.2 s (power-on: true)
         start / stop / button                      key 1, key 2, a click of the robot's button
         drive angle, for                           the joystick held at angle for seconds, then released
@@ -146,7 +147,7 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
             do = a["do"]
             rec.notes.setdefault(do, t)
             if do == "hold":
-                w.set(held=a["value"])
+                w.set(held=a["value"], hands=a.get("hands"))
             elif do == "link":
                 link = a["value"]
             elif do == "start":

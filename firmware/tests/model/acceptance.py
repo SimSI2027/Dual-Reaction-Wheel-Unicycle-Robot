@@ -532,16 +532,22 @@ def port(fw, check):
     import random
     cases = [(v, b, f, {}) for f in (False, True) for b in (False, True) for v in (0, 4, 8, 13)]
     cases += [(v, b, True, ground) for b in (False, True) for v, ground in ((0, {"resist": 3.0}), (4, {"slope": 4.0}), (8, {"resist": 1.5, "slope": -3.0}))]
+    cases += [(v, b, True, {"hands": hands}) for b in (False, True) for v, hands in ((0, (2.0, 0.2, 1.0)), (4, (5.0, 0.7, 0.3)))]
     for variant, belt, full, ground in cases:
+        hands = ground.get("hands")
         params = {**worlds.parameters(variant, belt=belt, full=full), **ground}
         pair = [kind(params, 3.4, 1.2, 1, 7, fw.lib) for kind in (worlds.Reference, worlds.World)]
         rng, worst = random.Random(variant), 0.0
         for k in range(3000):
             for w in pair:
                 if k == 0:
-                    w.set(held=True)
-                elif k == 60:
-                    w.set(held=False)
+                    w.set(held=True, hands=hands)
+                elif hands and k in (100, 200):  # in the air, on the floor again. Short: inside the play it is free to fall, and rounding grows 25-fold in 80 ticks
+                    w.set(held="air" if k == 100 else True)
+                elif hands and k == 150:
+                    w.push(60.0, -40.0, 100.0, 0.1)
+                elif k == (260 if hands else 60):
+                    w.set(held=False, hands=None)
                 elif k == 300:
                     w.push(60.0, -40.0, 100.0, 0.1)
                 elif k == 900:
@@ -597,6 +603,29 @@ def loaded_floor(fw, check):
         check.ok(up < free - 0.1 and abs(back) > free + 0.1, f"{name}: uphill {up:.1f}, downhill {back:.1f}, level {free:.1f}")
         check.say(f"{name}: at 3000 PWM {free:.1f} counts a tick, {rolls(belt, -3000, resist=3.0)[0]:.1f} on a carpet that holds 3 deg of lean, "
                   f"{up:.1f} up and {back:.1f} down a slope of 4 deg; left alone on 8 deg it rolls at {down:.1f}")
+
+
+def soft_hands(fw, check):
+    """dyn.hand(): hands that give way hold the body where statics says: pushed evenly, it comes to rest half the play and the spring's give away.
+    Let go of, it is a free body again. No firmware."""
+    for held in (True, "air"):
+        for hz, play in ((2.0, 1.0), (5.0, 0.0)):
+            for way in (-1, 1):
+                p = worlds.parameters(0, ideal=True)
+                w = worlds.Reference(p, p["place"]["roll_balance"], p["place"]["pitch_balance"])
+                w.set(held=held, hands=(hz, 0.7, play))
+                w.push(60.0 * way, 60.0 * way, 0.0, 10.0)
+                for _ in range(1000):
+                    w.step(0, 0, 0, True)
+                for name, angle, gravity in (("roll", w.plant.s["r"], p["side"]["w2r"]), ("pitch", w.plant.p["th"], p["pitch"]["w2"])):
+                    spring = (2 * math.pi * hz) ** 2
+                    expect = way * (60.0 + spring * play / 2) / (spring - gravity)  # spring * (x - play / 2) = push + gravity * x
+                    check.ok(abs(angle - expect) < 0.05 * abs(expect) + 0.01, f"held {held}, {hz} Hz, play {play}: {name} {angle:.3f}, statics {expect:.3f} deg")
+                w.set(held=False, hands=None)
+                for _ in range(400):
+                    w.step(0, 0, 0, True)
+                check.ok(bool(w.plant.fallen), f"held {held}, {hz} Hz: let go of, it did not fall")
+    check.say("an even push of 60 deg/s2 moves it by half the play and what the spring gives, as computed; on the floor and in the air, 2 and 5 Hz")
 
 
 def rigid_body(_fw, check):
@@ -756,6 +785,7 @@ TESTS = {
     "PORT": (port, "", "the C plant equals the data pack's (AT-2)"),
     "BODY": (rigid_body, "", "the body's full motion obeys mechanics"),
     "FLOOR": (loaded_floor, "", "carpet and slope under the drive wheel obey statics"),
+    "HANDS": (soft_hands, "", "hands that give way obey statics"),
     "SMOKE": (smoke, "", "nothing moves without a start; every scenario file plays"),
     "M1": (m1, "control", "stands 30 s: nominal and spread plants, extra sensor delay"),
     "M2": (m2, "control", "pushes leaning 1.5 deg sideways and 3 deg front are caught"),

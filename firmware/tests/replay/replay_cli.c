@@ -20,6 +20,7 @@ int main(void)
     sf_sample_t in = {0};
     double v[11];
     long tick = 0;
+    int32_t first = 0;
 
     in.zero_roll_cd = 300;  /* the zeros stored in the robot in every run */
     in.zero_pitch_cd = 100;
@@ -37,6 +38,8 @@ int main(void)
         in.cmd_a = (int16_t)v[8];
         in.cmd_b = (int16_t)v[9];
         in.cmd_drive = (int16_t)v[10];
+        if (tick == 0) { first = in.pitch_cd; }
+        in.turned_cd = in.pitch_cd - first; /* the recordings have no gyro angle of their own */
         if (tick == 0) { sf_run_begin(&run, in.roll_cd, in.pitch_cd); }
         fw_reason_t reason = sf_run_step(&run, &in);
         if (reason != REASON_NONE) {

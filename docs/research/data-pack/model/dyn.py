@@ -13,6 +13,8 @@ Front to back (pitch), drive wheel: motor lag, Stribeck friction (the dead zone)
 Sideways, heading and front to back are three separate motions here, with sin x = x and cos x = 1. full_step has the same motors and
 the body without these shortcuts (body.py).
 """
+import math
+
 import numpy as np
 
 import body
@@ -160,10 +162,19 @@ def belt_step(P, st, u, sub=2, hold=0., push=0., block=0.):
         st = dict(st, om=om, th=st['th'] + om * h)
     return st
 
-def full_step(S, P, B, side, pitch, ua, ub, uc, en, hold=0., push_r=0., push_y=0., push_p=0., floor=1., block=0., stuck=(False, False), load=(0., 0., 0.)):
+def hand(hands, off, rate):
+    """What hands that give way do to one angle, deg/s2: hands = (Hz, damping ratio, play in deg). `off`: how far the angle is from where they took it.
+    Inside the play nothing; beyond it a spring and a damper, which push back and never on."""
+    hz, damping, play = hands; over = abs(off) - play / 2
+    if over <= 0: return 0.
+    w = 2 * math.pi * hz; way = math.copysign(1., off)
+    return -way * max(0., w * w * over + 2 * damping * w * rate * way)
+
+def full_step(S, P, B, side, pitch, ua, ub, uc, en, hold=0., push_r=0., push_y=0., push_p=0., floor=1., block=0., stuck=(False, False), load=(0., 0., 0.), air=False):
     """side_step and belt_step or pitch_step together, with the body as body.py has it. One robot, not many lanes. S, P: the side's and
     the pitch's parameters; B: body.BODY or like it; side, pitch: their states. stuck: reaction wheel A, B cannot turn against the body, and
-    so does not push it either (in side_step it still does). load: the floor under the drive wheel, see ground. Returns the new states."""
+    so does not push it either (in side_step it still does). load: the floor under the drive wheel, see ground. air: there is none, so the
+    drive wheel neither pushes nor turns the body (its own small reaction is left out). Returns the new states."""
     belt = 'slack' in P; sub = 2 if belt else 4; h = DT / sub; H = DT / 2; s, p = dict(side), dict(pitch)
     for i in range(sub):
         if i % (sub // 2) == 0:                      # the reaction wheels' motors in halves of a tick, as fitted
@@ -173,6 +184,7 @@ def full_step(S, P, B, side, pitch, ua, ub, uc, en, hold=0., push_r=0., push_y=0
             if stuck[1]: s['sb'], ab = 0., 0.
         p, am, more = (belt_substep if belt else drive_substep)(P, p, uc, h, block, load)
         v = p['vb' if belt else 'vm']; r, wr, wy = s['r'], s['wr'], s['wy']
+        if air: v = am = more = 0.
         extra = (-S['w2r'] * S['tk'] * np.clip(r, -S['tr'], S['tr']) - S['dr'] * wr + S['kyr'] * wy * (s['sa'] + s['sb']) / 100 + push_r,
                  more + push_p, S['kyv'] * v + push_y)
         coulomb = floor * S['cz'] / (1 + S['czv'] * abs(v))

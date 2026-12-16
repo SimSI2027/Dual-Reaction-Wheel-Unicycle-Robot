@@ -103,7 +103,9 @@ class Reference:
 
     def _imu(self, s: dict) -> list[int]:
         now = (self.plant.rolling(), self.plant.p["om"], self.plant.s["wr"], self.plant.s["wy"])
-        out = raw_sensor(s, *now, self.previous, self.rng.standard_normal(3), self.axle)
+        in_air = self.plant.held == "air"  # the wheel turns without moving the body, so the accelerometer feels nothing of it
+        seen, before = ((0.0, *x[1:]) if in_air else x for x in (now, self.previous))
+        out = raw_sensor(s, *seen, before, self.rng.standard_normal(3), self.axle)
         self.previous = now
         return out
 
@@ -131,7 +133,7 @@ class World:
     """The same through plant_port.c."""
 
     def __init__(self, params: dict, roll: float, pitch: float, delay_ticks: int = 0, seed: int = 0, lib=None):
-        self.lib = lib
+        self.lib, self.full = lib, "body" in params
         flat = flatten(params)
         assert len(flat) == lib.port_params()
         self.state = ctypes.create_string_buffer(lib.port_size())
@@ -143,7 +145,8 @@ class World:
         self.rng.standard_normal(6)  # plant.Plant() senses once before reset() does
         first = np.concatenate([self.rng.standard_normal(6), self.rng_accel.standard_normal(3)])
         self.conditions = {"held": False, "block_a": False, "block_b": False, "block_c": False, "floor": params.get("floor", 1.0),
-                           "resist": params.get("resist", 0.0), "slope": params.get("slope", 0.0)}  # the last two: dyn.ground()
+                           "resist": params.get("resist", 0.0), "slope": params.get("slope", 0.0),  # dyn.ground()
+                           "hands": None}                                                             # dyn.hand()
         self.strength = params.get("strength", 1.0)     # of the reaction wheels' motors: what part of the command they answer to
         self.drive_strength = params.get("drive_strength", 1.0)  # the drive motor's, the same way
         lib.port_reset(self.state, (ctypes.c_double * len(flat))(*flat), ctypes.c_double(self.conditions["floor"]), ctypes.c_double(roll),
@@ -170,6 +173,8 @@ class World:
         held = 2 if c["held"] == "air" else int(bool(c["held"]))
         self.lib.port_set(self.state, held, int(c["block_a"]), int(c["block_b"]), int(c["block_c"]), ctypes.c_double(c["floor"]))
         self.lib.port_ground(self.state, ctypes.c_double(c["resist"]), ctypes.c_double(c["slope"]))
+        assert c["hands"] is None or self.full, "hands that give way need the body's full motion"
+        self.lib.port_hands(self.state, *(ctypes.c_double(x) for x in c["hands"] or (0.0, 0.0, 0.0)))
 
     def push(self, roll: float, pitch: float, yaw: float, seconds: float) -> None:
         self.lib.port_push(self.state, ctypes.c_double(roll), ctypes.c_double(pitch), ctypes.c_double(yaw), int(round(seconds / DT)))

@@ -54,13 +54,13 @@ FAULTS = {
 
 
 def one(job: tuple) -> dict:
-    number, belt = job
+    number, belt, *hands = job  # hands: give way like this (dyn.hand), scripts/soft_hands.py; else a clamp
     p, extra = monte_carlo.robot(number, belt)
     rng = np.random.default_rng(490000 + number)
     name = list(FAULTS)[number % len(FAULTS)]
     action, reasons, within = FAULTS[name]
     at = round(round(200 * (6.0 + rng.uniform(6.0, 34.0))) / 200, 3)
-    action = {**action, "at": at}
+    action = {**action, "at": at, **({"hands": hands[0]} if hands and hands[0] else {})}
     if action.get("fault") == "false":
         action.update(axis=int(rng.integers(3)), deg_s=float(rng.choice([-1, 1]) * rng.uniform(200, 2000)))
     scn = monte_carlo.script(extra)

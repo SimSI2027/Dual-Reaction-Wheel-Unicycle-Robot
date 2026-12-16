@@ -15,11 +15,13 @@
 /* What one tick sees. Commands are the ones last written to the outputs. */
 typedef struct {
     int32_t  roll_cd, pitch_cd;        /* attitude, 0.01 deg */
+    int32_t  turned_cd;                /* pitch by the gyro alone since the motors came on */
     int32_t  zero_roll_cd, zero_pitch_cd; /* the zeros in use */
     int16_t  fly_a, fly_b;             /* flywheel units */
     int16_t  drive;                    /* drive units */
     int16_t  cmd_a, cmd_b, cmd_drive;  /* motor commands */
     int16_t  gyro_raw[3];              /* raw sensor counts, before any correction */
+    bool     driving;        /* told to drive forward or back (PR-10) */
     bool     sample_new;     /* a sample came, and it is one a body can have made (core/sample.c) */
     bool     false_edge;     /* an edge on the ready line that was none */
     uint16_t battery_mv;
@@ -34,6 +36,7 @@ typedef struct {
     uint16_t n_drive_fast, n_drive_high, n_drive_cmd;
     uint16_t n_effort;                 /* SF-5, third clause: ticks of work without an answer ... */
     int32_t  effort_pitch_cd;          /* ... and the pitch they began at */
+    uint16_t drive_grace;              /* ticks for which it still counts as told to drive */
     uint16_t n_missing, n_same, n_late;
     uint8_t  bad_ticks[SF8_WINDOW_TICKS / 8]; /* one bit a tick of the last second: no sample, or a doubtful one */
     uint8_t  bad_at, n_bad;

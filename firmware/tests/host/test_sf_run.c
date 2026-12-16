@@ -162,22 +162,23 @@ static void test_drive_in_vain(void)
     while (n < 3000 && why == REASON_NONE) { in.cmd_drive = (int16_t)(n % 40 < 20 ? 5200 : -5200); why = step(); n++; }
     CHECK(why == REASON_DRIVE_SPEED && n == 200);
 
-    /* On the floor the motor's torque needs the body's weight against it: steady driving over a heavy carpet leans into the work,
-       and is no work in vain. A positive command drives backward. Leaning the other way, or less than 2.00 deg, changes nothing. */
+    /* Told to drive over a heavy carpet, a weak motor works like that for seconds, and the body leans into the work: no work in vain. A positive
+       command drives backward. Only while it is told to drive and for 1 s after, and only with 2.50 deg and more the right way. */
     for (int way = -1; way <= 1; way += 2) {
-        running();
-        in.cmd_drive = (int16_t)(way * 5500);
-        in.zero_pitch_cd = 100 + way * 200; CHECK_EQ(steps(3000, 0), 0);  /* 2.00 deg into it */
-        running();
-        in.cmd_drive = (int16_t)(way * 5500);
-        in.zero_pitch_cd = 100 + way * 199; CHECK_EQ(steps(205, &why), 200); CHECK_EQ(why, REASON_DRIVE_SPEED);
-        running();
-        in.cmd_drive = (int16_t)(way * 5500);
-        in.zero_pitch_cd = 100 - way * 600; CHECK_EQ(steps(205, &why), 200); CHECK_EQ(why, REASON_DRIVE_SPEED);
+        const int32_t into = 100 + way * 250, less = 100 + way * 249, other = 100 - way * 600;
+        running(); in.cmd_drive = (int16_t)(way * 5500); in.driving = true; in.zero_pitch_cd = into;
+        CHECK_EQ(steps(3000, 0), 0);
+        in.driving = false; CHECK_EQ(steps(600, &why), 400); CHECK_EQ(why, REASON_DRIVE_SPEED); /* 200 ticks of grace, then the clause's own 200 */
+        running(); in.cmd_drive = (int16_t)(way * 5500); in.driving = true; in.zero_pitch_cd = less;
+        CHECK_EQ(steps(205, &why), 200); CHECK_EQ(why, REASON_DRIVE_SPEED);
+        running(); in.cmd_drive = (int16_t)(way * 5500); in.driving = true; in.zero_pitch_cd = other;
+        CHECK_EQ(steps(205, &why), 200); CHECK_EQ(why, REASON_DRIVE_SPEED);
+        /* not told to drive: the clause as the owner approved it, however it leans (lifted, the balance law drives towards the lean) */
+        running(); in.cmd_drive = (int16_t)(way * 5500); in.zero_pitch_cd = into;
+        CHECK_EQ(steps(205, &why), 200); CHECK_EQ(why, REASON_DRIVE_SPEED);
         /* the stretch begins anew once it stops leaning */
-        running();
-        in.cmd_drive = (int16_t)(way * 5500); CHECK_EQ(steps(199, 0), 0);
-        in.zero_pitch_cd = 100 + way * 200; CHECK_EQ(steps(1, 0), 0);
+        running(); in.cmd_drive = (int16_t)(way * 5500); in.driving = true; CHECK_EQ(steps(199, 0), 0);
+        in.zero_pitch_cd = into; CHECK_EQ(steps(1, 0), 0);
         in.zero_pitch_cd = 100; CHECK_EQ(steps(205, &why), 200);
     }
 }
@@ -334,11 +335,18 @@ static void test_wheel_free(void)
     }
     /* in the soft start it ends as a held start, and earlier: above 15 for three ticks with the pitch where it was */
     fw_reason_t why = REASON_NONE;
+    int n;
     calm(); in.fly_a = 20; in.fly_b = -20; sf_run_begin(&run, in.roll_cd, in.pitch_cd);
     in.drive = 15; CHECK_EQ(steps(8, 0), 0);
     in.drive = 16; CHECK_EQ(steps(5, &why), 3); CHECK_EQ(why, REASON_HELD);
     calm(); in.fly_a = 20; in.fly_b = -20; sf_run_begin(&run, in.roll_cd, in.pitch_cd);
-    for (int n = 0; n < 8; n++) { in.drive = -16; in.pitch_cd += 60; CHECK_EQ(step(), REASON_NONE); } /* it moves: no held start */
+    for (n = 0; n < 8; n++) { in.drive = -16; in.pitch_cd += 60; in.turned_cd += 60; CHECK_EQ(step(), REASON_NONE); } /* it moves: no held start */
+    /* S11: in the air the accelerometer does not feel the wheel, so the pitch runs away although nothing turns. The gyro knows */
+    calm(); in.fly_a = 20; in.fly_b = -20; sf_run_begin(&run, in.roll_cd, in.pitch_cd);
+    for (n = 0, why = REASON_NONE; n < 8 && why == REASON_NONE; n++) { in.drive = -16; in.pitch_cd += 60; in.turned_cd = 49; why = step(); }
+    CHECK(n == 3 && why == REASON_HELD);
+    calm(); in.fly_a = 20; in.fly_b = -20; sf_run_begin(&run, in.roll_cd, in.pitch_cd);
+    in.drive = -16; in.turned_cd = 600; CHECK_EQ(steps(5, &why), 3); /* and the pitch alone is enough, as before */
     /* and by the missing answer alone */
     calm(); in.fly_a = 20; in.fly_b = -20; sf_run_begin(&run, in.roll_cd, in.pitch_cd);
     CHECK_EQ(step(), REASON_NONE);
