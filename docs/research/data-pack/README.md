@@ -25,7 +25,7 @@ Two programs ran on it:
 
 | Path | What |
 |---|---|
-| `runs/index.csv` | one line per run (30 runs, 2026-12-13 and 2026-12-14) |
+| `runs/index.csv` | one line per run (the first 30: 2026-12-13 and 2026-12-14) |
 | `runs/<run>.csv.gz` | 200 Hz telemetry of one run, from 2 s before the motors came on to 2 s after they went off |
 | `states/<session>.csv` | the reworked firmware's state frame, once a second while its motors are off (sessions s3, s4, s5) |
 | `model/` | the plant model: equations (`dyn.py`, `body.py`), parameters, a steppable plant, [MODEL.md](model/MODEL.md) |
@@ -35,6 +35,8 @@ Two programs ran on it:
 | `scripts/figures.py` | figures 1 to 6 -> `figures/*.png` |
 | `scripts/belt.py` | the slack of the drive belt and the drive's delays -> `results/belt.md`, figure 7; with `--fit` also `model/belt.json` (needs scipy) |
 | `scripts/coupling.py` | do leaning, pitching and turning influence each other? -> `results/coupling.md` |
+| `scripts/refit.py` | fits the model again to the runs in the pack, and says whether that made it better (needs scipy) |
+| `prep/import_session.py` | takes an exported session of the app or the toolkit into the pack |
 | `prep/extract.py`, `prep/sources.json` | how the CSV files were made from the raw recordings, and what was known about each run |
 | `results/`, `figures/` | the outputs, as committed |
 
@@ -53,6 +55,23 @@ python coupling.py       # results/coupling.md
 
 The raw recordings are not published; they hold nothing more than the CSV files. `prep/extract.py <raw folder>` makes the CSV files
 again from them, byte for byte.
+
+## New recordings
+
+An exported session ([recording format](../../../protocol/recording-format.md), version 1) becomes part of the pack with one command. It imports, replays the
+safety rules, fits the plant model again and runs the firmware's acceptance tests on the new model:
+
+```
+python firmware/scripts/new_recording.py <session folder>            # report: firmware/build/refit/report.md
+python firmware/scripts/new_recording.py <session folder> --adopt    # also puts the new model into model/, if it is better and everything passed
+```
+
+- **The import** (`prep/import_session.py`) checks everything first and writes nothing if anything is wrong: the columns, the steps of 5 ms, the values against the
+  recording they were made from, and once more that no address, device, port, path, clock time or e-mail address is in it. Simulated robots and local recordings are refused.
+- **A run from Bluetooth** (about 5 rows a second, no rates, no motor commands) is kept and listed, but `pack.index()` leaves it out, so that no table and no fit takes it.
+- **Every fourth long run of a new session is held out** (`pack.held_out`): no fit may use it, so that it can judge the fit.
+- After a change of the robot (belt tightened, other tyre, other motor), add `--since <first session after it>`: old runs would pull the fit the wrong way.
+- What the fit cannot tell from standing runs, and leaves alone, is listed in [MODEL.md](model/MODEL.md#fitted-again-from-new-recordings-added-2026-12-16).
 
 ## Format
 
@@ -74,7 +93,7 @@ again from them, byte for byte.
 `run` (session and stretch number), `session`, `firmware`, `settings` (the three pages of gains: roll P I D, turn-rate P I | turn-rate D,
 flywheel speed P I, pitch P I | pitch D, drive speed P I, heading P I), `features` (1.0.0 only), `start_rec_s` (seconds since the
 recording began), `seconds_on`, `roll_at_start`, `pitch_at_start`, `peak_fly`, `peak_drive`, `firmware_reason_after` (1.0.0: the reason
-code its next state frame showed; 0 = none, 3 = flywheel too fast, 7 = no command for 3 s), `started_by`, `ended_by`, `keys`, `note`.
+code its next state frame showed; 0 = none, 3 = flywheel too fast, 7 = no command for 3 s), `started_by`, `ended_by`, `keys`, `note`, `source` (`usb`: 200 rows a second; `app`: from Bluetooth), `rate_hz`.
 
 The stock program changes one gain by itself: the turn-rate I in use climbs to 90 during a spin and settles at 20, whatever the settings say.
 The zeros stored in the robot were roll 3.0 and pitch 1.0 in every run.

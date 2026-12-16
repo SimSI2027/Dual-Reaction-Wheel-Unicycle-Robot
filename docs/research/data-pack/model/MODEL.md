@@ -100,6 +100,19 @@ For the clamp, too, the simulated accelerometer (`firmware/tests/model/world.py`
 
 Tests: `HANDS` against statics, `PORT` for the C port.
 
+## Fitted again from new recordings (added 2026-12-16)
+
+`scripts/refit.py` does it, and `firmware/scripts/new_recording.py` calls it after an import. The numbers go to a folder of their own; `UNICYCLE_MODEL=<folder>` makes `plant.load()` read them
+from there, and `model/` changes only by decision.
+
+- **Fitted**: both reaction wheels with their motors, the heading, the drive with its belt, the balance point. The spread moves along with the nominal numbers; the belt's is fitted anew unless `--quick` is given.
+- **Not fitted**: how fast the body falls (`w2r`, `w2`) and what a reaction wheel's push does sideways (`kr`). While the robot stands, the balance law hides them: a fit to the 25 long runs gives
+  4 1/s² instead of 68. They belong to the body and change only with it. The noise and the older drive stay as well.
+- **Near a standstill nothing is fitted**: a speed that reads 0 is anything between -1 and 1, and friction then decides differently in the model than it did on the robot.
+- **On the 30 runs of this pack** it finds the belt's numbers again in every digit and the reaction wheels' within 3 % (braking 18 %), and says "the same". It would have the floor hold the robot a
+  little more against turning (`cz` 75 instead of 60, `kz` 2.3 instead of 2.1). That helps two of the four runs that judge it, so the numbers in use stay.
+- **On a made-up robot** with other numbers, recorded in the simulation, it finds them: `firmware/scripts/test_refit.py`.
+
 ## Where it disagrees with the robot (found later)
 
 | Quantity | Model | Robot |

@@ -24,4 +24,5 @@ python firmware/scripts/build_target.py   # bootloader and firmware for the chip
 python firmware/tests/target/test_target.py # those programs on an emulated chip
 python firmware/scripts/monte_carlo.py    # 1000 robots, none like the other
 python firmware/scripts/figures.py        # the status figures and BUDGET.md
+python firmware/scripts/new_recording.py <session folder> # an exported recording: import, plant model fitted again, acceptance tests on it
 ```

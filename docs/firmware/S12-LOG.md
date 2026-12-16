@@ -30,3 +30,31 @@ that burst ended as its new target. So every correction's error was kept, and th
 **A limit of one of our own tests was lowered, and the owner should know (Q35).** `test_target.py` measures the sensor's clock on the emulated chip. Its lower limit for one bit was 2.5 µs, which is the 400 kHz of the specification. The emulator books the
 time of a whole block of instructions at its start, and moving the code by 104 bytes moved the block ends, so the test failed without any change to the driver. Counted to the instruction, the old and the new program both take **2.44 µs a bit (410 kHz,
 up to 440 for single bits)**: the old test had passed only because it counted coarsely. The limit of the test is 2.4 µs now. The proper cure is one constant in `hal/stm32f1/wiring.c`; the bench program uses that file too, so it was left alone.
+
+## Step 2: the recording pipeline
+
+`protocol/recording-format.md` came to `main` during step 1. `main` is merged into this branch (nothing of it touches the firmware, the specification or the data pack).
+
+**A slip of mine:** the scan before the merge commit reported five names of the original program, and the command I had written committed and pushed all the same. Looked at afterwards: all five stand in `main`'s own public notes
+(`docs/devices/unicycle/`), in both parents of the merge, and only their lines had been reworded. Nothing new went out. Since then a commit happens only if the scan finds nothing.
+
+**One command** ([data pack, "New recordings"](../research/data-pack/README.md#new-recordings)): `python firmware/scripts/new_recording.py <session folder>`
+
+1. **Import** (`prep/import_session.py`). Everything is checked before anything is written; with the USB recording in the folder the runs are made anew from its control steps and compared value by value. Test R8 (`tests/replay/r8.py`, part of
+   `host_tests.py`): a good export comes in whole, 32 spoiled ones change nothing. Simulated robots never get into the real pack.
+2. **R1 on the new runs.** A run that this firmware stopped by itself must be stopped by the replayed rules too, for the same reason.
+3. **The plant model fitted again** (`scripts/refit.py`) into a folder of its own, judged on runs no fit has seen; every fourth long run of a new session is kept for that.
+4. **Acceptance on the new model**: the steps CI runs. The model in use changes only with `--adopt`, and only if the new one is better and everything passed.
+
+**Proof of the fit** (`scripts/test_refit.py`, also in CI): a made-up robot with other numbers is recorded in the simulation, exported, imported, fitted. Slack 11.6 counts (made with 11.9), push of the motors within 3 %, `kz` within 2 %, balance point within
+0.02°. The same robot recorded a second time: "the same".
+
+**What the tests found in the fit itself**: windows in which a reaction wheel comes near a standstill mislead it (a reading of 0 is anything between -1 and 1), so each window counts only up to there; a number that the recordings do not show ran away (friction with
+the motor off: 44, 165, 390), so numbers are held near where they were.
+
+**Left alone on purpose**: how fast the body falls and what a wheel's push does sideways. Standing runs do not show them (a fit gives 4 1/s² instead of 68).
+
+**On the 30 runs in the pack**: the belt comes out the same in every digit, the verdict is "the same". The first version of the verdict said "better", because of one run (the runaway u10-4), and acceptance then failed M9: with a floor that holds the robot a quarter more against
+turning, a 360° turn on the floor with twice the friction takes 123 s (limit 118) and ends 5.9° off (limit 2). So (a) better must now be true of three runs in four, and (b) **turns on a floor with much grip are near their limits**; the first recorded turns will tell.
+
+**Not tried: a real export.** There is none yet; everything above ran on recordings made by the simulation after the format's page.

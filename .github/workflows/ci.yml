@@ -127,6 +127,23 @@ jobs:
         run: python3 firmware/scripts/soak.py --runs 8 --minutes 10
         timeout-minutes: 10
 
+  firmware-refit:
+    name: New recordings, import and automatic fit of the plant model
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Python packages for the tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --only-binary=:all: -r firmware/requirements-tools.txt
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: A made-up robot is recorded, imported and fitted; the fit finds its numbers
+        run: python3 firmware/scripts/test_refit.py
+        timeout-minutes: 25
+
   firmware-target:
     name: Firmware for the chip, on an emulated chip
     runs-on: ubuntu-latest

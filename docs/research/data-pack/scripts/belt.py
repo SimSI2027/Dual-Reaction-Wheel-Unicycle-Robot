@@ -251,13 +251,13 @@ def fit(job):
     return params(q), cost(q)
 
 
-def fit_all() -> dict:
-    """the nominal fit, the same without a gap, and 14 fits to runs drawn at random (with repeats) for the spread"""
-    ids = list(load())
+def fit_all(ids=None, draws=14) -> dict:
+    """the nominal fit, the same without a gap, and 14 fits to runs drawn at random (with repeats) for the spread. ids: only these runs"""
+    ids = list(ids or load())
     train = [i for i in ids if i not in HELD_OUT]
     rng = np.random.default_rng(3)
     jobs = [(train, {}, 0), (train, dict(slack=0.0, coast=.02, free=1.0), 0)]
-    jobs += [(list(rng.choice(train, len(train))), {}, k) for k in range(1, 15)]
+    jobs += [(list(rng.choice(train, len(train))), {}, k) for k in range(1, draws + 1)]
     with multiprocessing.Pool(maxtasksperchild=1) as pool:
         fits = pool.map(fit, jobs, chunksize=1)
     runs = load()
@@ -327,7 +327,7 @@ def report(runs, events, scan, fitted) -> str:
         n, spread, h = fitted["nominal"], fitted["spread"], fitted["held_out"]
         span = lambda k, f=1.0, d=1: f"{n[k] * f:.{d}f} | {min(s[k] for s in spread) * f:.{d}f} to {max(s[k] for s in spread) * f:.{d}f}"
         lines += ["", "## 3. Motor, gap and body from the recorded commands alone", "",
-                  "Fitted on 21 runs (`model/belt.json`); the spread comes from 14 fits to runs drawn again at random.", "",
+                  f"Fitted on {len(set(runs) - set(HELD_OUT))} runs (`model/belt.json`); the spread comes from 14 fits to runs drawn again at random.", "",
                   "| | Fit | Spread |", "|---|---|---|",
                   f"| slack, counts | {span('slack')} |", f"| pure dead time, ms | {span('lag', 5.0)} |",
                   f"| motor's own lag, belt tight, ms | {span('tau', 1000., 0)} |",
