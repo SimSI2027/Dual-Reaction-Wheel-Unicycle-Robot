@@ -1,8 +1,8 @@
 # Ledger
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-15 (night): open firmware S7, the review's fix list done ([S7-LOG](../firmware/S7-LOG.md)): **GO for the bench session once the owner approves the write of the
-bench program**. No robot, nothing flashed. Branch `cleanroom/fw2-framework`, not merged.
+Last update: 2026-12-15 (night): open firmware S8 ([FABLE-S8](../firmware/FABLE-S8.md)): the item 4 crash was a fault of our chip model, now with a test; three small findings in the
+bench program, **not fixed yet: fix them first, then GO for the bench session once the owner approves the write of the bench program**. No robot, nothing flashed. Branch `cleanroom/fw2-framework`, not merged.
 
 ## 1. Current state
 
@@ -98,11 +98,11 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - **Delay front to back**: 5 ms more than identified borne with margin (peak sensitivity at most 3.1, was 3.9), 10 ms with little (5.7, was 32). Measured first on the bench; the bench
   program calls up to 10 ms good. **Expect a small rocking at rest.**
 - **M9, M10, M11** are judged over 20 noise seeds at the original limits and pass.
-- **Tests:** `host_tests.py` (24 programs, R1 to R7, 22 model tests), `test_target.py` (70 checks on an emulated chip), `monte_carlo.py`, `design_control.py --check`, `budget.py` (longest
+- **Tests:** `host_tests.py` (24 programs, R1 to R7, 22 model tests), `test_target.py` (74 checks on an emulated chip), `monte_carlo.py`, `design_control.py --check`, `budget.py` (longest
   tick 1.75 ms of 2.0, an estimate). Run `build_target.py` before a push: the PC tests do not see what only the chip's build refuses.
 - **14 board values are open**: a robot build does not compile. Tests use invented ones (`firmware/tests/board/`), never for the robot.
 - **Terminology:** *reaction-wheel unicycle robot*, **reaction wheel A / B** (`fly_a`, `fly_b` stay as data names).
-- **For the owner:** confirm Q25 (which limit stops an integrator, [QUESTIONS](../../firmware/QUESTIONS.md)); whether the app may send settings frames for page 6
+- **For the owner:** whether the app may send settings frames for page 6
   ([APP-CHANGES](../firmware/APP-CHANGES.md), row 7). Later: a signing key outside the repository, its public half in `firmware/boot/bl_key.h` (all zeros now); a program that
   sends an update over Bluetooth does not exist yet.
 
@@ -114,6 +114,8 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 |---|---|---|
 | S1 to S5 | specification and data pack; safety core; the rest of the firmware, bootloader, simulation; the slack belt | done, on its branch |
 | S6, S7 | independent review, then its whole fix list ([S7-LOG](../firmware/S7-LOG.md)) | done, on its branch |
+| S8 | the item 4 crash explained, the bench program's pulses checked ([FABLE-S8](../firmware/FABLE-S8.md)) | done, on its branch |
+| **Next, PC only** | the three fixes of FABLE-S8 section 2, each with its test (finding 1 before the drive wheel is pushed) | no |
 | **Bench day** | [BENCH-GUIDE](../firmware/BENCH-GUIDE.md), parts A to G: the 14 open values and the sensor delay, then the old firmware back. **Needs the owner's approval to write the bench program and to type to it**: "never flash" holds until then | yes |
 | then | values into `board_config.h`, signing key, update sender, B1 to B12, upright U1 to U9, one approval at a time | yes |
 
@@ -127,7 +129,8 @@ The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadma
 ## 6. Start prompt for the next session (the bench day; Opus 5.5 High, the owner at the robot)
 
 > Work in the clean-room clone, on `cleanroom/fw2-framework`. Read docs/firmware-spec/CLEANROOM.md and follow it strictly (never `.local/`, vendor material or the private firmware; no
-> forks, subagents or parallel workers; create no signing key). Read docs/development/LEDGER.md and docs/firmware/BENCH-GUIDE.md. First do part A on the PC and check that CI is green.
+> forks, subagents or parallel workers; create no signing key). Read docs/development/LEDGER.md, docs/firmware/FABLE-S8.md and docs/firmware/BENCH-GUIDE.md. First make the three fixes
+> of FABLE-S8 section 2, each with a test that fails before it, and commit. Then do part A on the PC and check that CI is green.
 > Then lead me through parts B to G, one short instruction at a time, and wait for my answer each time. Ask for my explicit approval before every write to the chip and before the first
 > command over Bluetooth. Never start a balance firmware. If anything moves that should not: tell me to switch off, stop for the day. Write every value into `board_config.h` only when
 > both its measurements agree, log everything, and end with the old firmware back on the robot and compared.

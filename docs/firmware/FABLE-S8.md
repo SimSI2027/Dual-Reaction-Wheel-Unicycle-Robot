@@ -36,3 +36,34 @@ passes with the old model too. Any change of the code's length can bring it back
 The old model fails two of them, today's passes all.
 
 All 74 checks pass on today's code.
+
+## 2. Bench program, the motor pulse: what bounds it, and three findings
+
+Read: `bench/bench.c`, `bench_motor.c`, `main.c`, `hal/stm32f1/chip.c`, `ticker.c`, `startup.c`. Findings 1 and 2 were reproduced on the emulated chip with `bench_push`, the third is from
+reading. **No code changed**: the fixes below are for the next session (Opus), each with a host test that fails before it.
+
+| Question | Answer |
+|---|---|
+| Power above 300 (reaction wheels) or 800 (drive)? | **No.** Checked when prepared and again at the pin driver, which takes one power per push and cannot change it while on |
+| On after the link is lost? | **To its planned end, not beyond**: a push that was confirmed runs on (0.1 s of waiting, then at most its time). No new one can start without its number. There is no link check during a push |
+| On after a reset? | **No.** The program starts with everything off and waits for a new `pulse` and `go` |
+| On when the program hangs or faults? | A fault handler switches off at once. A hang, or a core that stands still: until the watchdog, 33 to 67 ms |
+| On when the sensor falls silent? | Off in the next step, at most 7 ms after the last sample, plus the step itself |
+| Longer than 500 ms? | **Yes, if the sensor's clock is slow**: finding 2 |
+
+**Finding 1 (fix before F10 of the bench day): the drive wheel's steps of 100 can be climbed without a push.** `go()` raises `drive_most` when the number is typed, not when the motor was
+on. Pushes of 500, 600 and 700 that ended with "not started, something was moving" (motor never on) let the first real push be 800. By the same line, so do dry runs with the battery off (from reading).
+800 itself is never exceeded. *Fix:* delete the `drive_most` line in `go()`; in `judge_push()`, right after the "battery is off" return, add
+`if (!fly && push.power > drive_most) { drive_most = push.power; }`. *Test:* three such refused starts, then `pulse d 1 600 100` must be refused; the same after a dry run.
+**Until it is fixed:** on the bench day go up by 100 only after a push that really ran with the battery on.
+
+**Finding 2 (small): time is counted in steps of the sensor, not in milliseconds.** 100 steps are 500 ms only at 5 ms a step. With edges 5.9 ms apart a push of 500 ms lasted 590 ms; the
+limit is just under 700 ms, because the timer ends it after a gap of 6 to 7 ms. Both limits (`bench.c` and `bench_motor.c`) count the same steps, so the second does not help. A healthy
+sensor is good to 1 %. *Fix:* in `bench_motor_write()` keep `chip_cycles()` from the moment of switching on and call `all_off()` once
+`BENCH_MS_MOST * (chip_clock_hz() / 1000u)` cycles have passed, then stay off until asked for nothing, as with `BENCH_TICKS_MOST`. *Test:* `test_bench_chip.c` with steps of 5.9 ms.
+
+**Finding 3 (small): the lockout after a watchdog reset ends with the reset button**, not only with "switched off and on" as the program says: `chip_take_reset_cause()` clears the flags, so
+the next start no longer sees the watchdog's. No push starts by itself. *Fix:* in `bench/main.c` read `RCC_CSR` without clearing it; the chip clears it at power-on only. *Test:*
+start with the watchdog's flag, start again with the button's flag added: `pulse` must be refused.
+
+**Verdict for the bench day:** no way found for a push to run on without end or above its power limit. F10 only with finding 1 fixed, or by the rule in bold above.
