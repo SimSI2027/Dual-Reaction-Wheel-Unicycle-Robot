@@ -54,7 +54,8 @@ static bool ee_busy(void *ctx) { (void)ctx; return hal_eeprom_busy(); }
 /* O5, O6: how the sensor sits on this body, and how far one count of the drive encoder goes. */
 static const attitude_config_t SENSOR = {
     (uint8_t)BOARD_IMU_ROLL_AXIS, (uint8_t)BOARD_IMU_PITCH_AXIS, BOARD_IMU_ROLL_SIGN, BOARD_IMU_PITCH_SIGN,
-    (float)BOARD_WHEEL_RADIUS_MM * 0.001f * 6.2831853f / (float)BOARD_DRIVE_COUNTS_PER_TURN};
+    (float)BOARD_WHEEL_RADIUS_MM * 0.001f * 6.2831853f / (float)BOARD_DRIVE_COUNTS_PER_TURN,
+    (float)BOARD_IMU_HEIGHT_MM * 0.001f};
 
 /*
  * Five times a second the status line (TM-4), and the LED: dark for a moment

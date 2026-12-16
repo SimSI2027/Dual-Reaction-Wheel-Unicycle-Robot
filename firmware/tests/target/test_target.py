@@ -236,7 +236,8 @@ def wires(images: dict) -> None:
 class SensorPlace(ctypes.Structure):
     """attitude_config_t of core/modules.h"""
     _fields_ = [("roll_axis", ctypes.c_uint8), ("pitch_axis", ctypes.c_uint8), ("roll_sign", ctypes.c_int8),
-                ("pitch_sign", ctypes.c_int8), ("metres_per_count", ctypes.c_float)]
+                ("pitch_sign", ctypes.c_int8), ("metres_per_count", ctypes.c_float),
+                ("height", ctypes.c_float)]
 
 
 def balance(images: dict) -> dict:
@@ -245,7 +246,8 @@ def balance(images: dict) -> dict:
     The same core compiled for the PC gets the same inputs alongside: the motor commands must be the same, to the last digit."""
     twin = fwcore.Firmware(fwcore.build())
     f32 = numpy.float32
-    twin.lib.attitude_configure(ctypes.byref(SensorPlace(0, 1, 1, -1, float(f32(75) * f32(0.001) * f32(6.2831853) / f32(2356)))))
+    twin.lib.attitude_configure(ctypes.byref(SensorPlace(0, 1, 1, -1, float(f32(75) * f32(0.001) * f32(6.2831853) / f32(2356)),
+                                                        float(f32(200) * f32(0.001)))))
     twin.power_on()
     differ = []
     world = worlds.World(worlds.parameters(0), roll=3.2, pitch=1.2, seed=3, lib=twin.lib)

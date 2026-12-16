@@ -20,8 +20,15 @@ One state: the direction "up" seen from the body. The gyro turns it, the acceler
 running). Roll and pitch are read off that direction, so no pose is singular. Before the accelerometer is used, the drive wheel's own
 acceleration, known from its encoder, is taken out of it: that is what brings the error while driving from 2.2° to 0.2°.
 
+*(S7)* Sideways the pull is four times as strong (time constant 1.25 s) unless the body turns faster than 5 °/s: the drive wheel does not push that way. What the
+sensor feels of the body's own swing, known from the gyro and the sensor's height, is taken out. The roll angle wanders half as much (0.03° instead of 0.06°).
+
+*(S7)* A missed sample does not lose what the body turned meanwhile: the last rate goes on for up to three ticks, and the next sample corrects it.
+
 The gyro's bias is learned in any second in which nothing moves. While running, the heading's bias is learned only in seconds in which
-the control law knows that the floor holds the body (`attitude_heading_held`), at most 0.03 °/s away from the one found at rest.
+the control law knows that the floor holds the body (`attitude_heading_held`), at most 0.03 °/s away from the one found at rest. *(S7)* The wheel rolls to and fro
+even then and takes the heading along a slight arc; a line fitted through those seconds, turn against way rolled, tells the two apart. The
+heading drifts 0.25° in two minutes of turning instead of 1.0° (standard deviation, 20 simulated runs).
 
 ## The three loops
 
@@ -171,10 +178,8 @@ The specification marks them *(default)*: to be tuned in S2 and S3.
 ## Known weaknesses
 
 - **Delay, still**: see the margins above. With a slack belt and 10 ms more delay the linear loop is stable but has next to no margin left.
-- **C1 lands within 0.1° of the balance point in 32 to 37 of 40 simulated runs** (worst 0.21°), as before S5: the filtered roll angle itself wanders by
-  that much. Test M10 looks at one run, so it can pass or fail by chance (QUESTIONS Q23).
-- **A 360° turn** on the floor that holds twice as much ends within the 2° of M9 in 10 to 12 of 12 simulated runs, also as before S5; the rest is the gyro's
-  drift (worst 2.9°). Q23 covers it too.
+- **C1** lands within 0.08° of the balance point, a **360° turn** within 1.8°, in 19 of 20 simulated runs (M9, M10; the limits are 0.1° and 2°). Until S7 both passed or
+  failed by chance (QUESTIONS Q23).
 - **A blocked reaction wheel** (M4): noticed within 0.8 s in 40 of 40 simulated cases since S5 (before, 3 of 40 took longer than the 1 s allowed). In the model a blocked wheel still pushes the body, which a real one cannot. The run still stops in
   time, but the model's stop reason (3) may differ from the robot's (4).
 - **Direction of the drive command**: the recordings say a positive command counts the encoder *down*, the hardware chapter said up (HW-5).

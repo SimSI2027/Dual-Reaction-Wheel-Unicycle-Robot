@@ -62,3 +62,34 @@ Host tests all pass, 21 model tests, 70 checks on the emulated chip.
 
 - `test_attitude` asked that missed samples change nothing. It now also asks that a body turning through gaps is followed. The old check stays for a body at rest, where it is right.
 - Monte Carlo: 997/994, 997/994, 987/978. No change. All host tests pass, 22 model tests.
+
+## 4. M9, M10, M11 by the approved rule (T1, Q23): done
+
+First result with the code as it was, 20 seeds on each of the two drive models, limits untouched: **all three failed.**
+
+| Case, 95th percentile | limit | before | now |
+|---|---|---|---|
+| M9 360° on the heavy floor: time, error | 118 s, 2° | 123 s, 2.1° | 114 s, 0.9° |
+| M9 360° on the nominal floor: error | 2° | passed | 1.8° |
+| M10 `C1`, worst of four cases | 0.1° | 0.130° | 0.08° |
+| M11 estimate, worst of four cases | 0.1° | 0.101° | 0.06° |
+
+(90° turns and the 15° burst pass with room. "Passed" = the first run printed failures only.)
+
+Where the errors came from, and what was changed (`core/attitude.c`; the control law is as it was):
+
+- **The roll angle wandered by 0.06°** (gyro noise). Sideways the accelerometer now pulls four times as hard, since the drive wheel does not disturb it there, and what it
+  feels of the body's own swing is taken out with the sensor's height, a board value that nothing had used yet.
+- **The heading drifted by up to 2° in two minutes**: what the wheel's rolling to and fro does to the heading was taken for gyro bias. Now the two are told apart by a fitted line.
+- Tried and dropped: the same swing correction front to back (27 fewer of 6000 robots stood on the older drive model).
+
+The older-drive sets change by ±6 of 1000 with any change at all, so five variants were compared on 6000 other robots each: before 5908, as built 5902 (older drive);
+5977 and 5976 (belt). **No real difference.** The balance-point estimate's error halves there (95 %: 0.25° to 0.13°).
+- M17 (item 2) then caught a fault of the gap handling: with 1 of 10 samples missing the pitch was 0.6° off, because wheel steps during a missed tick were lost. A sample after a gap
+  now stands for the whole gap. Error with 10 % missing: as without any.
+
+| Monte Carlo, standing of 1000 | before S7 | after item 4 |
+|---|---|---|
+| slack 6 to 14 | 997 / 994 | 997 / 994 |
+| slack 0 to 6 | 997 / 994 | 997 / 994 |
+| older drive | 987 / 978 | 986 / 974 |

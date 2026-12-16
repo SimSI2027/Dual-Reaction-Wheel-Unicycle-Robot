@@ -17,6 +17,7 @@ import csv
 import gzip
 import json
 import math
+import multiprocessing
 import statistics
 import sys
 from pathlib import Path
@@ -190,50 +191,88 @@ def m8(fw, check):
         check.say(f"{fault}: stopped in {ticks} ticks, reason {reason}")
 
 
+# ---- M9, M10, M11: judged over 20 noise seeds (08-acceptance "Judged over 20 seeds", owner's decision Q23) ----
+
+SEEDS = range(20)
+WORKER: list[fwcore.Firmware] = []
+
+
+def open_library(library: str) -> None:
+    WORKER.append(fwcore.Firmware(Path(library)))
+
+
+def one_seed(job: tuple) -> dict:
+    """One run: {"ended": text or None, "fly": fastest reaction wheel, and what the test measures}."""
+    name, seed, belt, changes, deg, within = job
+    scn = scenario.load(name)
+    if name == "m9-turn":
+        next(a for a in scn["actions"] if a["do"] == "turn")["deg"] = deg
+        scn["duration_s"] = 12.0 + within + 5.0
+    rec = scenario.play(WORKER[0], scn, seed=seed, belt=belt, **changes)
+    start, end, _ = first_run(rec)
+    out = {"ended": None if start is not None and end is None else describe(rec), "fly": peak_fly(rec)}
+    if out["ended"]:
+        return out
+    if name == "m9-turn":
+        at = rec.notes["turn"]
+        origin = rec.truth[at_time(rec, at)][2]
+        if within == 2.5:
+            return {**out, "kept": rec.truth[at_time(rec, at + within)][2] - origin}
+        errors = [(rec.t[k] - at, abs(rec.truth[k][2] - origin - deg)) for k in rec.window(at, at + within + 5.0)]
+        return {**out, "seconds": max((t for t, e in errors if e > 2.0), default=0.0), "error": max(e for t, e in errors if t >= within)}
+    balance = changes["roll_balance"]
+    if name == "m10-calibrate":
+        return {**out, "error": abs(rec.zeros[-1][0] - balance)}
+    estimate = rec.balance_roll[-1][1] if rec.balance_roll else math.inf
+    opposed = statistics.mean((rec.wheels[k][0] - rec.wheels[k][1]) / 2 for k in rec.window(start + 20.0, start + 30.0))
+    return {**out, "error": abs(estimate - balance), "opposed": abs(opposed)}
+
+
+def percentile(values: list[float], share: float) -> float:
+    v = sorted(values)
+    at = share * (len(v) - 1)
+    low = int(at)
+    return v[low] + (at - low) * (v[min(low + 1, len(v) - 1)] - v[low])
+
+
+def judged(check, label: str, runs: list[dict], limits: dict[str, float]) -> None:
+    """limits: measure -> limit. "kept" is the one where more is better."""
+    ended = [r["ended"] for r in runs if r["ended"]]
+    check.ok(not ended, f"{label}: {len(ended)} of {len(runs)} runs ended: {ended[:1]}")
+    check.ok(max(r["fly"] for r in runs) <= 60, f"{label}: a reaction wheel reached {max(r['fly'] for r in runs)}")
+    good = [r for r in runs if not r["ended"]]
+    said = []
+    for what, limit in limits.items():
+        if not good:
+            break
+        value = percentile([r[what] for r in good], 0.05 if what == "kept" else 0.95)
+        check.ok(value >= limit if what == "kept" else value <= limit, f"{label}: {what} {value:.3f} in 19 of 20, limit {limit:g}")
+        said.append(f"{what} {value:.3f} ({limit:g})")
+    check.say(f"{label}: 95 % within {', '.join(said)}")
+
+
+def over_seeds(fw, check, name: str, cases: list[tuple[str, dict, float, float, dict[str, float]]]) -> None:
+    jobs = [(name, seed, worlds.WITH_BELT[0], changes, deg, within) for _, changes, deg, within, _ in cases for seed in SEEDS]
+    with multiprocessing.Pool(initializer=open_library, initargs=(fw.lib._name,)) as pool:
+        runs = pool.map(one_seed, jobs, chunksize=1)
+    for k, (label, _, _, _, limits) in enumerate(cases):
+        judged(check, label, runs[k * len(SEEDS):(k + 1) * len(SEEDS)], limits)
+
+
 def m9(fw, check):
-    for floor in (1.0, 2.0):
-        for degrees, within in ((15, 2.5), (90, 37.0), (-90, 37.0), (360, 118.0)):
-            scn = scenario.load("m9-turn")
-            next(a for a in scn["actions"] if a["do"] == "turn")["deg"] = degrees
-            scn["duration_s"] = 12.0 + within + 5.0
-            rec = scenario.play(fw, scn, floor=floor)
-            label = f"floor {floor:g}, {degrees} deg"
-            start, end, _ = first_run(rec)
-            at = rec.notes.get("turn")
-            if start is None or end is not None or at is None:
-                check.ok(False, f"{label}: {describe(rec)}")
-                continue
-            origin = rec.truth[at_time(rec, at)][2]
-            if degrees == 15:
-                kept = rec.truth[at_time(rec, at + 2.5)][2] - origin
-                check.ok(kept >= 12.0, f"{label}: kept {kept:.1f} deg after 2.5 s")
-            else:
-                errors = [(rec.t[k], rec.truth[k][2] - origin - degrees) for k in rec.window(at, at + within + 5.0)]
-                outside = [t for t, e in errors if abs(e) > 2.0]
-                seconds = outside[-1] - at if outside else 0.0
-                check.ok(seconds <= within and abs(errors[-1][1]) <= 2.0, f"{label}: {seconds:.0f} s, error {errors[-1][1]:.1f} deg")
-            check.ok(peak_fly(rec) <= 60, f"{label}: a reaction wheel reached {peak_fly(rec)}")
+    over_seeds(fw, check, "m9-turn", [
+        (f"floor {floor:g}, {degrees} deg", {"floor": floor}, degrees, within, {"kept": 12.0} if degrees == 15 else {"seconds": within, "error": 2.0})
+        for floor in (1.0, 2.0) for degrees, within in ((15, 2.5), (90, 37.0), (-90, 37.0), (360, 118.0))])
 
 
 def m10(fw, check):
-    for balance in (2.5, 3.6):
-        rec = scenario.play(fw, scenario.load("m10-calibrate"), roll_balance=balance, roll=balance)
-        zero = rec.zeros[-1][0]
-        check.ok(abs(zero - balance) <= 0.1, f"balance {balance}: zero {zero:.2f} after C1 ({describe(rec)})")
-        check.say(f"balance {balance}: zero {zero:.2f}, {describe(rec)}")
+    over_seeds(fw, check, "m10-calibrate", [
+        (f"balance {b}", {"roll_balance": b, "roll": b}, 0.0, 0.0, {"error": 0.1}) for b in (2.5, 3.6)])
 
 
 def m11(fw, check):
-    for balance in (2.5, 3.6):
-        rec = scenario.play(fw, scenario.load("m11-estimate"), roll_balance=balance, roll=balance)
-        start, end, _ = first_run(rec)
-        if start is None or end is not None or not rec.balance_roll:
-            check.ok(False, f"balance {balance}: {describe(rec)}")
-            continue
-        estimate = rec.balance_roll[-1][1]
-        opposed = statistics.mean((rec.wheels[k][0] - rec.wheels[k][1]) / 2 for k in rec.window(start + 20.0, start + 30.0))
-        check.ok(abs(estimate - balance) <= 0.1, f"balance {balance}: estimate {estimate:.2f}")
-        check.ok(abs(opposed) <= 10, f"balance {balance}: mean opposed speed {opposed:.0f}")
+    over_seeds(fw, check, "m11-estimate", [
+        (f"balance {b}", {"roll_balance": b, "roll": b}, 0.0, 0.0, {"error": 0.1, "opposed": 10.0}) for b in (2.5, 3.6)])
 
 
 def m17(fw, check):
@@ -571,7 +610,7 @@ def main(argv: list[str]) -> int:
                 detail = ["pending control law (stand-in linked)", *check.said[:2], *check.failed[:2]]
             else:
                 status = "FAIL" if check.failed else "PASS"
-                detail = check.failed[:6] or check.said[:8]
+                detail = check.failed[:8] or check.said[:16]
             results[name] = {"status": status, "title": title, "detail": detail}
         r = results[name]
         print(f"{r['status']:7} {name:4} {r['title']}")

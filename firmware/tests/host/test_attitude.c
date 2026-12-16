@@ -18,7 +18,7 @@
 #define DT  0.005
 #define M_PER_COUNT 0.0002
 
-static const attitude_config_t SIM = {0, 1, 1, -1, (float)M_PER_COUNT};
+static const attitude_config_t SIM = {0, 1, 1, -1, (float)M_PER_COUNT, 0.0f};
 static attitude_config_t mount;
 static double bias[3]; /* counts, body axes */
 static double noise_g, noise_a;
@@ -96,7 +96,7 @@ static void test_conventions(void)
     int mountings = 0;
     for (int a = 0; a < 3; a++) for (int b = 0; b < 3; b++) for (int sa = -1; sa <= 1; sa += 2) for (int sb = -1; sb <= 1; sb += 2) {
         if (a == b) { continue; }
-        const attitude_config_t c = {(uint8_t)a, (uint8_t)b, (int8_t)sa, (int8_t)sb, (float)M_PER_COUNT};
+        const attitude_config_t c = {(uint8_t)a, (uint8_t)b, (int8_t)sa, (int8_t)sb, (float)M_PER_COUNT, 0.0f};
         mountings++;
         fresh(&c);
         rest(3.0, 1.0, 1.5);
@@ -197,6 +197,70 @@ static void test_drift(void)
     for (int i = 0; i < 200 * 120; i++) { step(&still, true); worst = fmax(worst, off(3, 1)); }
     CHECK(worst < 3.2 && off(3, 1) < 0.15);
     noise_g = noise_a = 0; memset(bias, 0, sizeof bias);
+}
+
+/*
+ * S7: while the floor holds the body the drive wheel still rolls to and fro and takes the heading along a little. The
+ * heading's bias is what is left when nothing rolls: found although it has moved by 0.3 counts since the rest, and not
+ * mixed up with the arc. Returns the heading's error after two minutes, deg.
+ */
+static double held_drift(double arc, double moved, double creep)
+{
+    memset(bias, 0, sizeof bias);
+    noise_g = 1; noise_a = 30;  /* motors off it is quiet */
+    fresh(&SIM);
+    rest(3.0, 1.0, 5.0);
+    noise_g = 8;
+    bias[2] = moved;
+    double heading = 0, h0 = at.heading_deg;
+    motion_t m = {3, 1, 0, 0, 0, 0, 0};
+    for (int i = 0; i < 200 * 120; i++) {
+        m.drive = (int)lround(2.0 * sin(i * 0.023) + 1.5 * sin(i * 0.0071)); /* seconds of up to 300 counts one way */
+        m.dy = arc * m.drive / DT + creep;
+        heading += m.dy * DT;
+        attitude_heading_held(true);
+        step(&m, true);
+    }
+    noise_g = noise_a = 0;
+    memset(bias, 0, sizeof bias);
+    return fabs(at.heading_deg - h0 - heading);
+}
+
+static void test_held_heading(void)
+{
+    CHECK(held_drift(0.0, 0.0, 0.0) < 0.6);
+    CHECK(held_drift(-0.0012, 0.0, 0.0) < 0.6);  /* the data pack's arc */
+    CHECK(held_drift(0.0012, 0.0, 0.0) < 0.6);
+    CHECK(held_drift(-0.0012, 0.3, 0.0) < 1.6);  /* 2.2 deg if nothing were learned; the first minute costs most */
+    CHECK(held_drift(0.0, 0.0, 0.1) < 4.0);      /* a body that creeps round, 12 deg in all: at most 0.03 deg/s is taken for bias */
+    CHECK(held_drift(0.0, 0.0, 0.2) < 2.0);      /* faster than 0.12 deg/s: hardly any of 24 deg */
+}
+
+/* S7: the sensor sits 0.2 m up and swings with the body. Rocking sideways at 1.2 Hz must not pull the roll along. */
+static double rocking(float height)
+{
+    const attitude_config_t high = {0, 1, 1, -1, (float)M_PER_COUNT, height};
+    fresh(&high);
+    rest(3.0, 1.0, 2.0);
+    double worst = 0;
+    motion_t m = {3, 1, 0, 0, 0, 0, 0};
+    for (int i = 1; i < 4000; i++) {
+        const double w = 6.283 * 1.2, t = i * DT;
+        int16_t g[3], a[3];
+        m.r = 3 + 3 * sin(w * t);
+        m.dr = 3 * w * cos(w * t);
+        sense(&m, g, a);
+        a[1] = (int16_t)(a[1] + lround(16384.0 * 0.2 * 3 * RAD * w * w * sin(w * t) / 9.81)); /* it feels its own swing */
+        attitude_update(g, a, 0, true, true, &at);
+        if (i > 1000) { worst = fmax(worst, off(m.r, m.p)); }
+    }
+    return worst;
+}
+
+static void test_swing(void)
+{
+    CHECK(rocking(0.2f) < 0.12);
+    CHECK(rocking(0.0f) > 0.3); /* without knowing the height: the case exists */
 }
 
 /* CT-3: the drive wheel to 12 and back along CT-9's ramp, and harder; encoder in whole counts. */
@@ -318,6 +382,8 @@ int main(void)
     test_full_circle();
     test_rest();
     test_drift();
+    test_held_heading();
+    test_swing();
     test_driving();
     test_samples();
     test_gaps();

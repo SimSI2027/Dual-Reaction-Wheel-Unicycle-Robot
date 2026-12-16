@@ -31,6 +31,9 @@
 
 /* Pull of the accelerometer, 1/s: its error fades with the time constant 1 / PULL. */
 #define PULL_RUNNING    0.2f   /* 5 s: little of what the drive wheel does gets in, and still ahead of the gyro's drift */
+#define PULL_SIDEWAYS   0.8f   /* roll while running: the drive wheel does not push that way, so the accelerometer may say more */
+#define BIAS_SIDEWAYS   0.01f  /* 1/s2 */
+#define SIDEWAYS_TURN   82.0f  /* counts, 5 deg/s: driving through a faster turn, the body is pushed sideways too */
 #define PULL_IDLE       1.0f
 #define PULL_QUIET      3.0f   /* motors off and nothing moves: CT-3, 0.1 deg after 2 s */
 #define BIAS_RUNNING    0.01f  /* 1/s2: roll and pitch bias tracked while running; critically damped with PULL_RUNNING */
@@ -44,18 +47,24 @@
 #define STILL_TILT      0.01f  /* "up" must not have moved by more than this (0.6 deg) between the halves */
 #define BIAS_MAX        410.0f /* 25 deg/s: more than the sensor's datasheet allows is motion, not bias */
 #define BLOCKS_AVERAGED 8
-/* The heading's bias while running: only in seconds in which the floor holds the body, and never by much, so that a
-   body that really creeps round is still seen to. */
-#define HELD_RATE       2.0f   /* counts, 0.12 deg/s: more is motion */
-#define HELD_COUNTS     30     /* of the drive wheel in that second: rolling takes the heading along a little */
+/*
+ * The heading's bias while running, from the seconds in which the floor holds the body. The drive wheel rolls to and fro
+ * even then and takes the heading along a slight arc (data pack: about 0.001 deg a count). So a line is fitted through
+ * those seconds, mean rate against counts rolled: where nothing rolls, what is left is the bias. Never by much, so that
+ * a body that really creeps round is still seen to.
+ */
+#define HELD_RATE       2.0f   /* counts, 0.12 deg/s: more than that off the line is motion */
+#define HELD_COUNTS     250    /* of the drive wheel in that second: more is driving */
 #define HELD_SHIFT      0.5f   /* counts, 0.03 deg/s: at most this far from what was measured at rest */
-#define HELD_AVERAGED   30
+#define HELD_KEPT       0.99f  /* a second fades with 100 seconds */
+#define HELD_REST       3.0f   /* a second at rest is worth three held ones */
+#define HELD_ARC_PRIOR  500.0f /* the arc starts at 0 and is believed from some counts squared on */
 #define QUIET_COUNTS    60.0f
 #define QUIET_TICKS     50
 #define MISSED_MOST     3      /* ticks turned by the last rate; from the fourth on nobody knows (SF-8 stops a run there) */
 #define ROLLING_TICKS   100    /* the wheel turned within the last half second, motors on or not */
 
-static attitude_config_t cfg = {0, 1, 1, -1, 0.0002f}; /* the simulation's sensor; the robot's comes from board_config.h */
+static attitude_config_t cfg = {0, 1, 1, -1, 0.0002f, 0.15f}; /* the simulation's sensor; the robot's comes from board_config.h */
 
 static struct {
     bool  have, settled;
@@ -72,8 +81,9 @@ static struct {
     int   blocks;
     /* the same while running */
     bool  held;
-    int   held_n, held_blocks, held_counts;
-    float held_sum, held_shift;
+    int   held_n, held_counts;
+    float held_sum, held_shift, held_arc;
+    float fit_n, fit_c, fit_cc, fit_r, fit_rc; /* the line: sums of 1, counts, counts2, rate, rate x counts */
 } a;
 
 void attitude_configure(const attitude_config_t *c) { cfg = *c; }
@@ -98,10 +108,18 @@ static void watch_heading(float rate, int16_t drive)
     a.held_counts += drive;
     if (++a.held_n < BLOCK) { return; }
     a.held_n = 0;
-    float mean = a.held_sum / (float)BLOCK;
-    if (fabsf(mean) > HELD_RATE || a.held_counts > HELD_COUNTS || a.held_counts < -HELD_COUNTS) { return; }
-    if (a.held_blocks < HELD_AVERAGED) { a.held_blocks++; }
-    float shift = a.held_shift + mean / (float)a.held_blocks;
+    const float c = (float)a.held_counts, mean = a.held_sum / (float)BLOCK;
+    if (fabsf(c) > (float)HELD_COUNTS || fabsf(mean - a.held_arc * c) > HELD_RATE) { return; }
+    const float r = mean + a.held_shift; /* against the bias found at rest */
+    a.fit_n = HELD_KEPT * a.fit_n + 1.0f;
+    a.fit_c = HELD_KEPT * a.fit_c + c;
+    a.fit_cc = HELD_KEPT * a.fit_cc + c * c;
+    a.fit_r = HELD_KEPT * a.fit_r + r;
+    a.fit_rc = HELD_KEPT * a.fit_rc + r * c;
+    const float cc = a.fit_cc + HELD_ARC_PRIOR;
+    const float det = cc * a.fit_n - a.fit_c * a.fit_c; /* above 0, by Cauchy and the prior */
+    float shift = (cc * a.fit_r - a.fit_c * a.fit_rc) / det;
+    a.held_arc = (a.fit_n * a.fit_rc - a.fit_c * a.fit_r) / det;
     shift = shift > HELD_SHIFT ? HELD_SHIFT : shift < -HELD_SHIFT ? -HELD_SHIFT : shift;
     a.bias[2] += shift - a.held_shift;
     a.held_shift = shift;
@@ -204,12 +222,22 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
 
         /* What the accelerometer would feel without the drive wheel's push. Forward is level and towards -x. One count a
            tick more is 0.8 g for that one tick: wrong now, right on average, so nothing below may cut it off. */
-        float push = (float)(enc_drive - a.last_drive) * cfg.metres_per_count / (DT_S * DT_S * G);
+        const float ticks = (float)(a.missed + 1); /* after a gap this sample stands for all of it: nothing the wheel did gets lost */
+        const float push = (float)(enc_drive - a.last_drive) * cfg.metres_per_count / (DT_S * DT_S * G * ticks);
+        a.last_drive = enc_drive;
+        /* Sideways the body swings about the floor, and the sensor with it, some way up. The gyro tells how fast that
+           changes; its noise cancels over time as the encoder's steps do. (The same front to back was tried: it made the
+           drive's loop a little worse, S7-LOG.) */
+        const float side = motors_on ? cfg.height * RAD_PER_COUNT / (DT_S * G * ticks) * (raw[0] - a.bias[0] - a.rate[0]) : 0.0f;
         force[0] += push * a.up[2];
-        force[2] -= push * a.up[0];
+        force[1] += side * a.up[2];
+        force[2] -= push * a.up[0] + side * a.up[1];
 
         if (motors_on) {
-            if (a.blocks > 0) { a.held_blocks = a.blocks; a.held_shift = 0.0f; } /* the run begins */
+            if (a.blocks > 0) { /* the run begins: the line starts with what was seen at rest */
+                a.fit_n = HELD_REST * (float)a.blocks;
+                a.fit_c = a.fit_cc = a.fit_r = a.fit_rc = a.held_shift = a.held_arc = 0.0f;
+            }
             block_reset();
             a.blocks = 0;
             watch_heading(raw[2] - a.bias[2], enc_drive);
@@ -243,9 +271,12 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
         const float *u = a.up;
         const float err[3] = {force[1] * u[2] - force[2] * u[1], force[2] * u[0] - force[0] * u[2],
                               force[0] * u[1] - force[1] * u[0]};
+        /* err is about the body's axes: 0 is roll. */
+        const bool sideways = pull == PULL_RUNNING && fabsf(a.rate[2]) < SIDEWAYS_TURN;
         for (int i = 0; i < 3; i++) {
-            if (motors_on && pull > 0.0f) { a.bias[i] -= BIAS_RUNNING * DT_S / RAD_PER_COUNT * err[i]; }
-            w[i] = (a.rate[i] * RAD_PER_COUNT + pull * err[i]) * DT_S;
+            const bool roll = i == 0 && sideways;
+            if (motors_on && pull > 0.0f) { a.bias[i] -= (roll ? BIAS_SIDEWAYS : BIAS_RUNNING) * DT_S / RAD_PER_COUNT * err[i]; }
+            w[i] = (a.rate[i] * RAD_PER_COUNT + (roll ? PULL_SIDEWAYS : pull) * ticks * err[i]) * DT_S;
         }
         a.heading += (a.rate[0] * u[0] + a.rate[1] * u[1] + a.rate[2] * u[2]) * (DT_S / GYRO_COUNTS_PER_DEG_S);
         turn_up(w);
@@ -253,7 +284,6 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
         a.missed++;
         turn_by_rates(a.rate, 1.0f);
     }
-    a.last_drive = enc_drive;
 
     const float *u = a.up;
     float y = u[1] > 1.0f ? 1.0f : u[1] < -1.0f ? -1.0f : u[1];
