@@ -55,11 +55,26 @@ def side_step(P, st, ua, ub, en, v=0., sub=2, hold=0., push_r=0., push_y=0., flo
         wy = nwy * (1 - hold); y = y + wy * h
     return dict(sa=sa, sb=sb, r=r, wr=wr, wy=wy, y=y)
 
-def drive_substep(P, st, u, h, block=0.):
+def ground(P, resist, slope, lever=body.BODY['lever']):
+    """What a floor asks of the drive wheel, for drive_substep, belt_substep and full_step (load). Not fitted: no recording has it. resist: rolling
+    resistance, given as the lean (deg) it can hold, which is also the lean it takes to roll on (the robot once stood still 2.9 deg off
+    its balance point on carpet). slope: deg, positive uphill. Returns (drag, pull, react): drag and pull as the change of wheel speed they
+    are worth (counts per tick, per second), drag against the motion, pull always backward; react: deg/s2 the body gets, backward, for each of
+    it that the motor carries. The motor's torque on the wheel acts on the body too: (1 - lever) of P['c'] is that share."""
+    react = -P['c'] * (1 - lever)
+    return P['w2'] * resist / react, P['w2'] * slope / (-P['c'] * lever), react
+
+def carried(P, ua, v, load, stick):
+    """The part of the load that goes through the motor while it is tight: all of it while it rolls, what the motor gives while it sticks."""
+    drag, pull, _ = load
+    return np.where(stick, np.clip(P['kv'] * ua / P['tau'], pull - drag, pull + drag), pull + np.sign(v) * drag)
+
+def drive_substep(P, st, u, h, block=0., load=(0., 0., 0.)):
     """The drive motor and its wheel for h seconds, without a belt. Returns the new state, how fast the wheel's speed changes (counts per
-    tick, per second) and what else this does to the pitch rate (deg/s2). th and om are not touched."""
+    tick, per second) and what else this does to the pitch rate (deg/s2). th and om are not touched. load: see ground."""
     v, ua, gap, vm = st['v'], st['ua'], st['gap'], st['vm']
     ua = ua + (u - ua) * h / np.maximum(P['ta'], h)
+    if load[2]: return _drive_loaded(P, st, ua, h, block, load)
     F = P['uc'] + np.maximum(P['us'] - P['uc'], 0) * np.exp(-(v / P['vs']) ** 2)
     slow = np.abs(v) < .06; stick = slow & (np.abs(ua) < P['us'])
     s = np.where(slow, np.sign(ua), np.sign(v)); a = (P['kv'] * (ua - s * F) - v) / P['tau']
@@ -69,6 +84,23 @@ def drive_substep(P, st, u, h, block=0.):
     nvm = np.where(over, v, vm * np.exp(-h / .05)); gap = np.clip(gap, -P['play'] / 2, P['play'] / 2)
     am = np.clip((nvm - vm) / h, -400, 400); vm = vm + am * h
     return dict(st, v=v, ua=ua, gap=gap, vm=vm), am, P['cv'] * vm + P['cu'] * ua / 1000 * over
+
+def _loaded_speed(P, ua, v, h, load, tau):
+    """The motor's speed after h seconds with a load on it, and whether it sticks: as without one, but the load takes its share of the push."""
+    drag, pull, _ = load
+    F = P['uc'] + np.maximum(P['us'] - P['uc'], 0) * np.exp(-(v / P['vs']) ** 2)
+    push = P['kv'] * ua - tau * pull                  # in counts per tick, as kv x PWM
+    slow = np.abs(v) < .06; weak = np.abs(push) < P['kv'] * P['us'] + tau * drag
+    goal = push - np.where(slow, np.sign(push), np.sign(v)) * (P['kv'] * F + tau * drag)
+    nv = goal + (v - goal) * np.exp(-h / tau); stick = weak & (slow | (nv * v < 0))
+    return np.where(stick, 0., nv), stick
+
+def _drive_loaded(P, st, ua, h, block, load):
+    v, stick = _loaded_speed(P, ua, st['v'], h, load, P['tau']); v = v * (1 - block); vm = st['vm']
+    gap = st['gap'] + v * h / DT; over = np.abs(gap) > P['play'] / 2
+    nvm = np.where(over, v, vm * np.exp(-h / .05)); gap = np.clip(gap, -P['play'] / 2, P['play'] / 2)
+    am = np.clip((nvm - vm) / h, -400, 400); vm = vm + am * h
+    return dict(st, v=v, ua=ua, gap=gap, vm=vm), am, P['cv'] * vm + P['cu'] * ua / 1000 * over - load[2] * carried(P, ua, v, load, stick)
 
 def pitch_step(P, st, u, sub=4, hold=0., push=0., block=0.):
     """Pitch and the drive wheel, one 5 ms tick. st = dict(th, om, v, ua, gap, vm); u = the command that reaches the motor
@@ -81,12 +113,28 @@ def pitch_step(P, st, u, sub=4, hold=0., push=0., block=0.):
         st = dict(st, om=om, th=st['th'] + om * h)
     return st
 
-def belt_substep(P, st, u, h, block=0.):
+def _belt_loaded(P, st, ua, h, block, load):
+    """As belt_substep, with a load: on the motor while the belt is tight, on the loose wheel alone while it is not."""
+    drag, pull, react = load; half = P['slack'] / 2; gap = st['gap']; loose = np.abs(gap) < half - 1e-9
+    nothing = (0., 0., react)
+    free, _ = _loaded_speed(P, ua, st['v'], h, nothing, P['tau'] * P['free']); tight, stick = _loaded_speed(P, ua, st['v'], h, load, P['tau'])
+    v = np.where(loose, free, tight) * (1 - block); vm = st['vm'] * np.exp(-h / P['coast'])
+    rolls = vm - pull * h; slower = np.sign(rolls) * np.maximum(np.abs(rolls) - drag * h, 0.)
+    vm = np.where(loose, slower, vm) * (1 - block)
+    gap = gap + (v - vm) * h / DT
+    over = np.where(np.abs(gap) > half, gap - np.sign(gap) * half, 0.) * (1 - block)
+    vm = vm + over * DT / h; gap = np.clip(gap, -half, half)
+    nvb = st['vb'] + (vm - st['vb']) * (1 - np.exp(-h / np.maximum(P['stretch'], 1e-5)))
+    return (dict(st, v=v, ua=ua, gap=gap, vm=vm, vb=nvb), (nvb - st['vb']) / h,
+            P['cv'] * nvb - np.where(loose, 0., react * carried(P, ua, v, load, stick)))
+
+def belt_substep(P, st, u, h, block=0., load=(0., 0., 0.)):
     """As drive_substep, with a slack belt between the motor and the wheel: see belt_step."""
     v, ua, gap, vm, vb = (st[k] for k in ('v', 'ua', 'gap', 'vm', 'vb'))
     share = lambda tc: 1 - np.exp(-h / np.maximum(tc, 1e-5))
     half = P['slack'] / 2
     ua = ua + (u - ua) * share(P['ta'])
+    if load[2]: return _belt_loaded(P, st, ua, h, block, load)
     F = P['uc'] + np.maximum(P['us'] - P['uc'], 0) * np.exp(-(v / P['vs']) ** 2)
     slow = np.abs(v) < .06; weak = np.abs(ua) < P['us']
     goal = P['kv'] * (ua - np.where(slow, np.sign(ua), np.sign(v)) * F)
@@ -112,10 +160,10 @@ def belt_step(P, st, u, sub=2, hold=0., push=0., block=0.):
         st = dict(st, om=om, th=st['th'] + om * h)
     return st
 
-def full_step(S, P, B, side, pitch, ua, ub, uc, en, hold=0., push_r=0., push_y=0., push_p=0., floor=1., block=0., stuck=(False, False)):
+def full_step(S, P, B, side, pitch, ua, ub, uc, en, hold=0., push_r=0., push_y=0., push_p=0., floor=1., block=0., stuck=(False, False), load=(0., 0., 0.)):
     """side_step and belt_step or pitch_step together, with the body as body.py has it. One robot, not many lanes. S, P: the side's and
     the pitch's parameters; B: body.BODY or like it; side, pitch: their states. stuck: reaction wheel A, B cannot turn against the body, and
-    so does not push it either (in side_step it still does). Returns the new states."""
+    so does not push it either (in side_step it still does). load: the floor under the drive wheel, see ground. Returns the new states."""
     belt = 'slack' in P; sub = 2 if belt else 4; h = DT / sub; H = DT / 2; s, p = dict(side), dict(pitch)
     for i in range(sub):
         if i % (sub // 2) == 0:                      # the reaction wheels' motors in halves of a tick, as fitted
@@ -123,7 +171,7 @@ def full_step(S, P, B, side, pitch, ua, ub, uc, en, hold=0., push_r=0., push_y=0
             s['sb'], ab = fly_step(S['fb'], s['sb'], ub, en, H)
             if stuck[0]: s['sa'], aa = 0., 0.
             if stuck[1]: s['sb'], ab = 0., 0.
-        p, am, more = (belt_substep if belt else drive_substep)(P, p, uc, h, block)
+        p, am, more = (belt_substep if belt else drive_substep)(P, p, uc, h, block, load)
         v = p['vb' if belt else 'vm']; r, wr, wy = s['r'], s['wr'], s['wy']
         extra = (-S['w2r'] * S['tk'] * np.clip(r, -S['tr'], S['tr']) - S['dr'] * wr + S['kyr'] * wy * (s['sa'] + s['sb']) / 100 + push_r,
                  more + push_p, S['kyv'] * v + push_y)

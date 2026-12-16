@@ -68,6 +68,7 @@ turn; data pack README): heading behaviour is tested in M9 and U6 to U9, not by 
 | M16 | *(S7)* lifted off the floor while it balances: stop with reason 3 or 5 within 3 s, drive speed never above 40 (SF-3, SF-21) |
 | M17 | *(S7)* faults in the raw sensor data, just after a push: 1 of 2, 1 of 3 and 3 of 4 samples missing, false edges in every second tick: stop with reason 8 within 0.5 s, angles less than 0.5° off until then. 1 of 10 missing, a false edge in every 20th tick, **one** false sample of 160 to 2000 °/s on any axis: stands on, angles less than 0.5° off |
 | M18 | *(S9)* the reaction wheels' motors answer only to 90, 80 and 70 % of every command, as warm ones on a low battery may: plants 0 to 8, four seeds each, stand, take a push sideways and one from behind, drive, turn by 45°, stand on |
+| M19 | *(S11, Q29)* lifted as in M16, with a drive motor whose wheel can just reach 24.4 in the air (SF-5's speed clause looks above 25): plants 0 to 8, ten seeds each, both drives. Every run that was still standing when it was lifted stops within 3 s by SF-3 or SF-5 |
 
 ### Judged over 20 seeds
 

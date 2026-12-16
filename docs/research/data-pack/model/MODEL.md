@@ -79,6 +79,18 @@ old model.
 
 `load()` without `full` is unchanged.
 
+## Carpet and slope (added 2026-12-16)
+
+`dyn.ground()` puts a floor under the drive wheel that resists rolling, rises or falls. **Not fitted: no recording has it.** It is statics on the numbers above:
+
+- `resist`: rolling resistance, given as the lean it can hold, in degrees; that is also the lean it takes to roll on. The one hint from the robot: on the owner's carpet it stood still
+  2.9° off its balance point with almost nothing commanded ([findings](../../../devices/unicycle/findings.md), U7). `slope`: degrees, positive uphill.
+- The motor has to carry the load while the belt is tight. While it is loose, the load slows or rolls the wheel alone. The motor's torque on the wheel also acts on the body; its share follows from `lever` in `body.py`.
+- At 3000 PWM the wheel then does 25 instead of 31 counts a tick on a carpet of 3° (older drive model: 15.2 instead of 16.3).
+- Left out: a body that leans with the wheel stuck is not held by the motor's own friction, as the real one was. Both at 0, which is the default, changes nothing.
+
+Test: `FLOOR` in `firmware/tests/model/acceptance.py`, against statics; the C port is compared with it in `PORT`.
+
 ## Where it disagrees with the robot (found later)
 
 | Quantity | Model | Robot |

@@ -236,6 +236,53 @@ static void test_held_heading(void)
     CHECK(held_drift(0.0, 0.0, 0.2) < 2.0);      /* faster than 0.12 deg/s: hardly any of 24 deg */
 }
 
+/*
+ * S11: the sensor warms up and its bias moves, far more than the 0.03 deg/s above. Its own thermometer says so (raw, 340 a degree).
+ * Ten minutes on the floor that holds the body: `drift` deg/s in the end with the time constant of the soak, `late`: it lags behind
+ * the temperature; `rise` degrees of warming as told; `creep`: what the body really does. Returns the heading's error, deg.
+ */
+enum { TOLD, SILENT, GARBAGE };
+static double warm_drift(double drift, bool late, double rise, int thermometer, double creep)
+{
+    memset(bias, 0, sizeof bias);
+    noise_g = 1; noise_a = 30;
+    fresh(&SIM);
+    for (int i = 0; i < 1000; i++) { attitude_temperature(thermometer == SILENT ? 0 : -3900); rest(3.0, 1.0, DT); } /* 25 degrees */
+    noise_g = 8;
+    const double h0 = at.heading_deg;
+    double heading = 0;
+    motion_t m = {3, 1, 0, 0, 0, 0, 0};
+    for (int i = 0; i < 200 * 600; i++) {
+        const double x = 1.0 - exp(-i * DT / 300.0);
+        bias[2] = 16.4 * drift * (late ? x * x : x);
+        attitude_temperature((int16_t)(thermometer == TOLD ? lround(-3900 + 340.0 * rise * x + 10 * normal())
+                                       : thermometer == SILENT ? 0 : (i % 2 == 0 ? 32767 : -32768)));
+        m.drive = (int)lround(2.0 * sin(i * 0.023) + 1.5 * sin(i * 0.0071));
+        m.dy = -0.0012 * m.drive / DT + creep;
+        heading += m.dy * DT;
+        attitude_heading_held(true);
+        step(&m, true);
+    }
+    noise_g = noise_a = 0;
+    memset(bias, 0, sizeof bias);
+    return fabs(at.heading_deg - h0 - heading);
+}
+
+static void test_warm_gyro(void)
+{
+    const double followed[] = {warm_drift(1.5, false, 10, TOLD, 0), warm_drift(-1.5, false, 10, TOLD, 0), warm_drift(1.5, true, 10, TOLD, 0),
+                               warm_drift(-0.4, false, 5, TOLD, 0)};
+    for (int i = 0; i < 4; i++) { /* ten minutes; 590 deg and more if nothing were learned */
+        CHECK(followed[i] < 10.0);
+        if (followed[i] >= 10.0) { printf("  warm gyro %d: the heading moved by %.1f deg in ten minutes\n", i, followed[i]); }
+    }
+    CHECK(warm_drift(0.0, false, 10, TOLD, 0) < 5.0);      /* it gets warm and nothing drifts */
+    /* no thermometer, or a broken one: never more than 0.03 deg/s is learned, as before. A body that creeps is seen to. */
+    CHECK(warm_drift(0.0, false, 0, SILENT, 0.1) < 20.0);   /* 60 deg in all */
+    CHECK(warm_drift(0.0, false, 0, TOLD, 0.1) < 20.0);
+    CHECK(warm_drift(0.0, false, 0, GARBAGE, 0.1) < 20.0);
+}
+
 /* S7: the sensor sits 0.2 m up and swings with the body. Rocking sideways at 1.2 Hz must not pull the roll along. */
 static double rocking(float height)
 {
@@ -407,6 +454,7 @@ int main(void)
     test_rest();
     test_drift();
     test_held_heading();
+    test_warm_gyro();
     test_circling();
     test_swing();
     test_driving();

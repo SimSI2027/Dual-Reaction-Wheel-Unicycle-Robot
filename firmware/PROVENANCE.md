@@ -8,7 +8,7 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `core/fw_defs.h` | 02-protocol (modes, reasons, flags), 04-safety (every threshold), 03-control CT-13 |
 | `core/crc.c` | 02-protocol (CRC-8/SMBUS), 06-storage (CRC-16/CCITT-FALSE), 07-bootloader (CRC-32); the textbook bitwise form, checked against the three check values |
 | `core/sample.c` | 04-safety SF-8 as extended in S7; the limit from what the recordings show (REVIEW-S6, S2) |
-| `core/sf_run.c` | 04-safety SF-1 to SF-5, SF-8, SF-9, SF-14, SF-21 (its numbers from the data pack's `model/params.json` and our own runs over its recordings); 03-control CT-13; thresholds confirmed on the data pack by replay (R1) |
+| `core/sf_run.c` | 04-safety SF-1 to SF-5, SF-8, SF-9, SF-14, SF-21 (its numbers from the data pack's `model/params.json` and our own runs over its recordings); 03-control CT-13; thresholds confirmed on the data pack by replay (R1); SF-5's third clause from FABLE-S10, its lean condition from our own simulations (`scripts/false_stops.py`) |
 | `core/supervisor.c` | 04-safety SF-6, SF-7, SF-10 to SF-13, SF-16 to SF-20; 03-control "Modes"; 02-protocol reasons and F3 events; 05-timing TM-2 |
 | `core/proto_parser.c` | 02-protocol frames and PR-3 to PR-8; the frame bytes as listed there and in `protocol/devices/unicycle.yaml` |
 | `core/joystick.c` | 02-protocol, the joystick table |
@@ -21,7 +21,7 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `boot/bl_decide.c`, `boot/boot_main.c` | 07-bootloader "At every reset", BL-4, BL-6 |
 | `boot/bl_proto.c`, `boot/bl_guard.h` | 07-bootloader "Update protocol", BL-5 to BL-8; payload layouts, refusal codes and the pause limit are ours |
 | `core/control.c`, `core/control_turn.c`, `core/control_zero.c`, `core/control_parts.h` | 03-control CT-5 to CT-18; textbook linear-quadratic state feedback with prediction over the input delay and disturbance observers; plant numbers from the data pack's `model/params.json`; the drive's and the belt's from `model/belt.json`, and the gentle push is our own answer to what `results/belt.md` measured; carrying lean and rate on over the sensor's lateness (S7): the same plant numbers, textbook prediction |
-| `core/attitude.c` | 03-control CT-2 to CT-4; the textbook complementary filter on the gravity vector (as in Mahony, Hamel and Pflimlin 2008); sensor axes from 01-hardware; checked on the data pack |
+| `core/attitude.c` | 03-control CT-2 to CT-4; the textbook complementary filter on the gravity vector (as in Mahony, Hamel and Pflimlin 2008); sensor axes from 01-hardware; checked on the data pack. The heading's bias: a textbook Kalman filter with two states; temperature scale and drift per degree from the MPU6050's public datasheet |
 | `tests/model/plant_port.c` | port of the data pack's own `model/plant.py` and `dyn.py`, compared tick by tick (test PORT) |
 | `core/commands.c` | 02-protocol key, joystick, short-command, command and settings-frame tables, PR-8 to PR-12, PR-17, PR-18 |
 | `core/telemetry.c` | 02-protocol "Telemetry out", PR-15; frame check as the data pack's `prep/extract.py` reads it |

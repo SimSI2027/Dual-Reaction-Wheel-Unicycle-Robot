@@ -42,6 +42,7 @@ typedef struct {
 
 typedef struct {
     int16_t  gyro[3], accel[3]; /* sensor axes, counts */
+    int16_t  temperature;       /* the sensor's own, raw */
     bool     sample;
     int16_t  turned[3];         /* encoder counts of this tick as the timers give them: TIM4, TIM5, TIM2 */
     uint16_t battery_mv, gap_us, took_us, false_edges;

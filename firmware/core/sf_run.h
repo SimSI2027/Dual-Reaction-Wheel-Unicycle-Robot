@@ -32,6 +32,8 @@ typedef enum { SF_PHASE_STARTING = 0, SF_PHASE_RUNNING = 1 } sf_phase_t;
 typedef struct {
     uint16_t n_tilt, n_battery, n_fly_fast, n_fly_high, n_fly_cmd;
     uint16_t n_drive_fast, n_drive_high, n_drive_cmd;
+    uint16_t n_effort;                 /* SF-5, third clause: ticks of work without an answer ... */
+    int32_t  effort_pitch_cd;          /* ... and the pitch they began at */
     uint16_t n_missing, n_same, n_late;
     uint8_t  bad_ticks[SF8_WINDOW_TICKS / 8]; /* one bit a tick of the last second: no sample, or a doubtful one */
     uint8_t  bad_at, n_bad;

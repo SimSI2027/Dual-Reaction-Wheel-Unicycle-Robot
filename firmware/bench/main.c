@@ -36,7 +36,7 @@ void app_tick(void)
     bench_motor_t out;
 
     memset(&in, 0, sizeof in);
-    in.sample = sensor_ok && !ticker_silent() && imu_read(&SENSOR_BUS, sensor_address, in.gyro, in.accel);
+    in.sample = sensor_ok && !ticker_silent() && imu_read(&SENSOR_BUS, sensor_address, in.gyro, in.accel, &in.temperature);
     for (int i = 0; i < 3; i++) {
         const uint16_t count = wiring_count(i); /* in the order of bench_which_t */
         in.turned[i] = (int16_t)(uint16_t)(count - last_count[i]);

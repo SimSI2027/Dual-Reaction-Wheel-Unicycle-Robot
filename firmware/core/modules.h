@@ -39,6 +39,7 @@ bool            settings_apply(const settings_t *s);                     /* a wh
 
 /* ---- attitude (CT-2 to CT-4): raw gyro and accelerometer in, angles out ---- */
 #define GYRO_COUNTS_PER_DEG_S 16.4f
+#define TEMP_RAW_PER_DEGREE   340.0f /* datasheet: degrees C = raw / 340 + 36.53 */
 typedef struct {
     int32_t roll_cd, pitch_cd;       /* data-pack conventions: roll within +-90, pitch over the full circle */
     int32_t heading_cd;              /* unwrapped; left = growing */
@@ -56,6 +57,7 @@ typedef struct {                     /* from board_config.h: O5, O6 */
 void attitude_configure(const attitude_config_t *c); /* once, before the first tick; attitude_init() keeps it */
 void attitude_init(void);
 void attitude_heading_held(bool held);               /* from the control law: standing, no turn, the floor holds the body */
+void attitude_temperature(int16_t raw);               /* the sensor's own, every tick, before attitude_update(): TEMP_RAW_PER_DEGREE a degree */
 void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_drive, bool sample_new, bool motors_on, attitude_t *out);
 
 /* ---- control (CT-5 to CT-15): balance, drive, heading, turns, balance point, calibration ---- */

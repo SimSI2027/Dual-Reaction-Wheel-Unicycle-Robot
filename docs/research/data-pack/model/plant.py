@@ -19,6 +19,8 @@ Faults and conditions (attributes, change them at any time):
                 'air': held off the floor, the drive wheel turns freely. The flywheels turn in both cases
     block_a, block_b, block_c   True: that wheel cannot turn
     floor       scale of the floor's friction against turning (1 = the recorded hard floor; a held spin gains about 60 a second)
+    resist, slope   the floor under the drive wheel (dyn.ground): rolling resistance as the lean it can hold, deg (carpet: about 3), and the
+                slope, deg, positive uphill. Both 0 = the recorded floor. Only with the body's full motion
     push(roll=, pitch=, yaw=, seconds=)   an outside push, in deg/s2
     roll_balance, pitch_balance           where it really balances (the zeros stored in the robot are 3.0 and 1.0)
     fallen      set once it lies on the floor; it stays there
@@ -55,7 +57,7 @@ class Plant:
         self.pit = {k: float(v) for k, v in self.P['pitch'].items()}
         self.body = self.P.get('body'); self.belt = 'slack' in self.pit; self.sen = self.P['sense']; self.place = self.P['place']
         self.roll_balance = self.place['roll_balance']; self.pitch_balance = self.place['pitch_balance']
-        self.held = False; self.block_a = self.block_b = self.block_c = False; self.floor = 1.0
+        self.held = False; self.block_a = self.block_b = self.block_c = False; self.floor = 1.0; self.resist = self.slope = 0.0
         self.reset()
 
     def reset(self, roll=None, pitch=None, yaw=0.0, sa=0.0, sb=0.0, v=0.0):
@@ -98,7 +100,9 @@ class Plant:
         if self.block_b: s0['sb'] = 0.0
         stuck = 1.0 if (self.block_c or self.held is True) else 0.0
         if self.body:
-            s, p = dyn.full_step(self.side, self.pit, self.body, s0, self.p, ua, ub, uc, en, hold, pr, py, pp, self.floor, stuck, (self.block_a, self.block_b))
+            on_floor = (self.resist or self.slope) and self.held != 'air'
+            load = dyn.ground(self.pit, self.resist, self.slope, self.body['lever']) if on_floor else (0., 0., 0.)
+            s, p = dyn.full_step(self.side, self.pit, self.body, s0, self.p, ua, ub, uc, en, hold, pr, py, pp, self.floor, stuck, (self.block_a, self.block_b), load)
         else:
             s = dyn.side_step(self.side, s0, ua, ub, en, v=self.rolling(), hold=hold, push_r=pr, push_y=py, floor=self.floor)
             p = (dyn.belt_step if self.belt else dyn.pitch_step)(self.pit, self.p, uc, hold=hold, push=pp, block=stuck)

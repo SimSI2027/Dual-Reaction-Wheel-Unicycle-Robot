@@ -267,7 +267,7 @@ static void motors(void)
 
 static void inputs(void)
 {
-    static const uint8_t DATA[14] = {0x01, 0x00, 0x02, 0x00, 0x40, 0x00, 0, 0, 0x00, 0x10, 0xFF, 0xF0, 0x00, 0x01};
+    static const uint8_t DATA[14] = {0x01, 0x00, 0x02, 0x00, 0x40, 0x00, 0xF0, 0xC4, 0x00, 0x10, 0xFF, 0xF0, 0x00, 0x01};
     sup_boot_t found;
     power_on();
     whole_start(&found);
@@ -282,7 +282,7 @@ static void inputs(void)
     *reg(TIM_CNT(TIM4_BASE)) = 100; *reg(TIM_CNT(TIM5_BASE)) = 100; *reg(TIM_CNT(TIM2_BASE)) = 65530;
     pass(360000);
     hal_on_data_ready();
-    CHECK(ticks == 1 && seen.sample_new && seen.accel[2] == 0x4000 && seen.gyro[0] == 16 && seen.gyro[1] == -16);
+    CHECK(ticks == 1 && seen.sample_new && seen.accel[2] == 0x4000 && seen.temperature == -3900 && seen.gyro[0] == 16 && seen.gyro[1] == -16);
     CHECK(seen.enc_fly_a == 100 && seen.enc_fly_b == -100 && seen.enc_drive == -6);
     CHECK_EQ(seen.battery_mv, 23991); /* 2707 of 4095 of 3.3 V, times 11 */
     *reg(TIM_CNT(TIM4_BASE)) = 65436; *reg(TIM_CNT(TIM2_BASE)) = 4;

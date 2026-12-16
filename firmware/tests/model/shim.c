@@ -3,8 +3,10 @@
 /*
  * The simulation's door into the firmware: flat arrays, so that the Python
  * side (fwcore.py) mirrors no structure. The firmware files are linked as they
- * are (AT-1). One exception, for fault M8 only: the attitude filter is built
- * under another name and wrapped here, so that its output can be made to jump.
+ * are (AT-1). Two exceptions, built under another name and wrapped here: the
+ * attitude filter, so that its output can be made to jump (fault M8), and the
+ * running rules, so that scripts/false_stops.py can see how near SF-5's third
+ * clause came, and what the same run does without it. Both do nothing unless asked.
  */
 #include <string.h>
 
@@ -22,6 +24,28 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
 
 void sim_jump(int32_t roll_cd) { jump_cd = roll_cd; }
 
+/* ---- SF-5's third clause, watched and switched off ---- */
+
+fw_reason_t sf_run_step_real(sf_run_t *s, const sf_sample_t *in);
+
+static struct { bool off; int32_t before, longest; } effort;
+
+fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in)
+{
+    if (effort.off && s->n_effort >= SF5_EFFORT_TICKS - 1) { /* never gets there, but the stretch and its pitch go on */
+        s->n_effort -= SF5_EFFORT_TICKS / 2;
+        effort.before += SF5_EFFORT_TICKS / 2;
+    }
+    const fw_reason_t reason = sf_run_step_real(s, in);
+    if (s->n_effort <= 1u) { effort.before = 0; }
+    const int32_t now = effort.before + s->n_effort;
+    if (now > effort.longest) { effort.longest = now; }
+    return reason;
+}
+
+void sim_effort(int32_t off) { memset(&effort, 0, sizeof effort); effort.off = off != 0; }
+int32_t sim_effort_longest(void) { return effort.longest; }
+
 /* A power-on with everything healthy and an empty EEPROM. */
 void sim_power_on(void)
 {
@@ -34,7 +58,7 @@ void sim_power_on(void)
 
 /*
  * One tick. in: gyro 0-2, accel 3-5, encoder counts A B drive 6-8, battery mV 9,
- * new sample 10, last step us 11, start delay us 12, button click 13 (+ 2: a false edge on the ready line).
+ * new sample 10, last step us 11, start delay us 12, button click 13 (+ 2: a false edge on the ready line), the sensor's temperature raw 14.
  * out: commands A B drive 0-2, enable 3, USB bytes 4, reason 5, flags 6, zeros
  * roll pitch 7-8, roll and pitch estimate 9-10 (0.01 deg).
  */
@@ -58,6 +82,7 @@ void sim_tick(const int32_t *in, const uint8_t *rx, int32_t rx_len, int32_t *out
     t.start_delay_us = (uint16_t)in[12];
     t.button_click = (in[13] & 1) != 0;
     t.false_edge = (in[13] & 2) != 0;
+    t.temperature = (int16_t)in[14];
     t.rx = rx;
     t.rx_len = (uint16_t)rx_len;
     fw_tick(&t, &o);

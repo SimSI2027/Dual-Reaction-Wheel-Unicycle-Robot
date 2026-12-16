@@ -128,6 +128,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
 
     /* 2. Attitude from the raw sensor data. A sample no body can have made counts as none (SF-8). */
     const bool sample = in->sample_new && sample_good(in->gyro);
+    if (sample) { attitude_temperature(in->temperature); }
     attitude_update(in->gyro, in->accel, in->enc_drive, sample, sup_motors_on(&sup), &att);
 
     /* 3. Safety: everything it looks at, then the rules. Commands are those written in the last tick. */

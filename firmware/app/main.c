@@ -29,6 +29,7 @@ void app_tick(void)
         in.gyro[i] = hw.gyro[i];
         in.accel[i] = hw.accel[i];
     }
+    in.temperature = hw.temperature;
     in.enc_fly_a = hw.enc_fly_a;
     in.enc_fly_b = hw.enc_fly_b;
     in.enc_drive = hw.enc_drive;

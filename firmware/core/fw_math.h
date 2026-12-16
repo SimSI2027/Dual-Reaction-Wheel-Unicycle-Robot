@@ -55,4 +55,6 @@ static inline float fw_asin(float s)
     return fw_atan2(s, rest > 0.0f ? sqrtf(rest) : 0.0f);
 }
 
+static inline float clampf(float x, float limit) { return x > limit ? limit : x < -limit ? -limit : x; }
+
 #endif

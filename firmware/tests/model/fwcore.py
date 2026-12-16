@@ -28,11 +28,13 @@ def build() -> Path:
     flags = host_tests.base_command(cc)
     if os.name != "nt":
         flags.append("-fPIC")
-    obj = (BUILD / "attitude.o").relative_to(FW).as_posix()
-    subprocess.run([*flags, "-Dattitude_update=attitude_update_real", "-c", "core/attitude.c", "-o", obj], cwd=FW, check=True)
+    objects = []
+    for source, function in (("core/attitude.c", "attitude_update"), ("core/sf_run.c", "sf_run_step")):  # wrapped by shim.c
+        objects.append((BUILD / (Path(source).stem + ".o")).relative_to(FW).as_posix())
+        subprocess.run([*flags, f"-D{function}={function}_real", "-c", source, "-o", objects[-1]], cwd=FW, check=True)
     library = BUILD / ("fwsim.dll" if os.name == "nt" else "fwsim.so")
     control = CONTROL or ["tests/stub/stub_control.c"]
-    sources = ["tests/model/shim.c", "tests/model/plant_port.c", "core/fw_tick.c", *host_tests.CORE, *control, obj]
+    sources = ["tests/model/shim.c", "tests/model/plant_port.c", "core/fw_tick.c", *(c for c in host_tests.CORE if c != "core/sf_run.c"), *control, *objects]
     subprocess.run([*flags, "-shared", *sources, "-o", str(library.relative_to(FW)), "-lm"], cwd=FW, check=True)
     return library
 
@@ -43,7 +45,7 @@ class Firmware:
         self.lib.sim_zero_roll_cd.restype = ctypes.c_int32
         self.lib.sim_control_calibrate.restype = ctypes.c_bool
         self.lib.sim_control_calibrating.restype = ctypes.c_bool
-        self._in = (ctypes.c_int32 * 14)()
+        self._in = (ctypes.c_int32 * 15)()
         self._out = (ctypes.c_int32 * 11)()
         self._usb = (ctypes.c_uint8 * 64)()
 
@@ -59,10 +61,18 @@ class Firmware:
     def jump(self, roll_deg: float) -> None:
         self.lib.sim_jump(ctypes.c_int32(round(roll_deg * 100)))
 
-    def tick(self, inputs: list[int], rx: bytes) -> tuple[list[int], bytes]:
-        self._in[:] = inputs
+    def tick(self, inputs: list[int], rx: bytes, temperature: int = 0) -> tuple[list[int], bytes]:
+        """temperature: the angle sensor's own, raw: 340 a degree, 0 at 36.53 degrees."""
+        self._in[:] = [*inputs, temperature]
         self.lib.sim_tick(self._in, rx, len(rx), self._out, self._usb)
         return list(self._out), bytes(self._usb[: self._out[4]])
+
+    def effort(self, off: bool = False) -> None:
+        """Before a run: forget the longest stretch of SF-5's third clause. off: the clause never stops that run."""
+        self.lib.sim_effort(int(off))
+
+    def effort_longest(self) -> int:
+        return self.lib.sim_effort_longest()
 
     def control_reset(self) -> None:
         self.lib.sim_control_reset()

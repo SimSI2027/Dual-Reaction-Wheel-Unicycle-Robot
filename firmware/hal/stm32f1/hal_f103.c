@@ -140,7 +140,7 @@ void hal_read_inputs(hal_inputs_t *in)
 {
     memset(in, 0, sizeof *in);
     /* A sensor that failed at the start may still be there; but the fault stays until power-off (SF-20). */
-    in->sample_new = sensor_ok && !ticker_silent() && imu_read(&SENSOR_BUS, sensor_address, in->gyro, in->accel);
+    in->sample_new = sensor_ok && !ticker_silent() && imu_read(&SENSOR_BUS, sensor_address, in->gyro, in->accel, &in->temperature);
     const int16_t tim4 = counted(WIRING_TIM4, &last_fly_a, BOARD_FLY_A_ENCODER_TIMER == 4 ? BOARD_FLY_A_ENCODER_SIGN : BOARD_FLY_B_ENCODER_SIGN);
     const int16_t tim5 = counted(WIRING_TIM5, &last_fly_b, BOARD_FLY_A_ENCODER_TIMER == 4 ? BOARD_FLY_B_ENCODER_SIGN : BOARD_FLY_A_ENCODER_SIGN);
     in->enc_fly_a = BOARD_FLY_A_ENCODER_TIMER == 4 ? tim4 : tim5;

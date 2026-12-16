@@ -57,7 +57,7 @@ bool imu_init(const i2c_bus_t *bus, void (*delay_ms)(uint32_t ms), uint8_t *addr
 
 static int16_t be16(const uint8_t *p) { return (int16_t)(uint16_t)(((uint16_t)p[0] << 8) | p[1]); }
 
-bool imu_read(const i2c_bus_t *bus, uint8_t address, int16_t gyro[3], int16_t accel[3])
+bool imu_read(const i2c_bus_t *bus, uint8_t address, int16_t gyro[3], int16_t accel[3], int16_t *temperature)
 {
     uint8_t raw[14];
     if (!read_regs(bus, address, REG_DATA, raw, sizeof raw)) { return false; }
@@ -65,5 +65,6 @@ bool imu_read(const i2c_bus_t *bus, uint8_t address, int16_t gyro[3], int16_t ac
         accel[i] = be16(raw + 2 * i);
         gyro[i] = be16(raw + 8 + 2 * i);
     }
+    *temperature = be16(raw + 6);
     return true;
 }

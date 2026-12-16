@@ -121,7 +121,65 @@ static void test_drive(void)
     NEVER(in.drive = run.wheel_last = 25, 3000);
     TRIPS_AT(in.cmd_drive = 6000, SF5_CMD_TICKS, REASON_DRIVE_CMD);
     TRIPS_AT(in.cmd_drive = -6000, SF5_CMD_TICKS, REASON_DRIVE_CMD);
-    NEVER(in.cmd_drive = 5999, 3000);
+    NEVER(in.cmd_drive = 5999, 199); /* S11: longer is the clause below */
+}
+
+/* S11, Q29: SF-5's third clause. The drive motor works at 5000 or more and the pitch stays where it was. */
+static void test_drive_in_vain(void)
+{
+    /* the numbers themselves, not their names */
+    TRIPS_AT(in.cmd_drive = 5000, 200, REASON_DRIVE_SPEED);
+    TRIPS_AT(in.cmd_drive = -5000, 200, REASON_DRIVE_SPEED);
+    TRIPS_AT(in.cmd_drive = 5999, 200, REASON_DRIVE_SPEED);
+    NEVER((in.cmd_drive = 4999), 3000);
+    NEVER((in.cmd_drive = -4999), 3000);
+
+    /* a body that is moved answers: 1.01 deg further every 150 ticks, to and fro */
+    for (int way = -1; way <= 1; way += 2) {
+        running();
+        in.cmd_drive = (int16_t)(way * 5500);
+        for (int n = 0; n < 3000; n++) { in.pitch_cd = n % 300 < 150 ? 100 : 201; CHECK_EQ(step(), REASON_NONE); }
+        /* 1.00 deg is not "more than": the stretch goes on */
+        fw_reason_t why = REASON_NONE;
+        int n = 0;
+        running();
+        in.cmd_drive = (int16_t)(way * 5500);
+        while (n < 3000 && why == REASON_NONE) { in.pitch_cd = n % 300 < 150 ? 100 : 200; why = step(); n++; }
+        CHECK(why == REASON_DRIVE_SPEED && n == 200);
+    }
+
+    /* a single tick at 4999 begins anew; so does the other end of a stretch that had nearly run out */
+    running();
+    in.cmd_drive = 5000; CHECK_EQ(steps(199, 0), 0);
+    in.cmd_drive = 4999; CHECK_EQ(steps(1, 0), 0);
+    in.cmd_drive = 5000; CHECK_EQ(steps(199, 0), 0);
+    CHECK_EQ(steps(1, 0), 1);
+
+    /* the command may change its sign: a motor driven to and fro in the air works in vain all the same */
+    fw_reason_t why = REASON_NONE;
+    int n = 0;
+    running();
+    while (n < 3000 && why == REASON_NONE) { in.cmd_drive = (int16_t)(n % 40 < 20 ? 5200 : -5200); why = step(); n++; }
+    CHECK(why == REASON_DRIVE_SPEED && n == 200);
+
+    /* On the floor the motor's torque needs the body's weight against it: steady driving over a heavy carpet leans into the work,
+       and is no work in vain. A positive command drives backward. Leaning the other way, or less than 2.00 deg, changes nothing. */
+    for (int way = -1; way <= 1; way += 2) {
+        running();
+        in.cmd_drive = (int16_t)(way * 5500);
+        in.zero_pitch_cd = 100 + way * 200; CHECK_EQ(steps(3000, 0), 0);  /* 2.00 deg into it */
+        running();
+        in.cmd_drive = (int16_t)(way * 5500);
+        in.zero_pitch_cd = 100 + way * 199; CHECK_EQ(steps(205, &why), 200); CHECK_EQ(why, REASON_DRIVE_SPEED);
+        running();
+        in.cmd_drive = (int16_t)(way * 5500);
+        in.zero_pitch_cd = 100 - way * 600; CHECK_EQ(steps(205, &why), 200); CHECK_EQ(why, REASON_DRIVE_SPEED);
+        /* the stretch begins anew once it stops leaning */
+        running();
+        in.cmd_drive = (int16_t)(way * 5500); CHECK_EQ(steps(199, 0), 0);
+        in.zero_pitch_cd = 100 + way * 200; CHECK_EQ(steps(1, 0), 0);
+        in.zero_pitch_cd = 100; CHECK_EQ(steps(205, &why), 200);
+    }
 }
 
 static void test_sensor(void)
@@ -301,6 +359,7 @@ int main(void)
     test_battery();
     test_flywheels();
     test_drive();
+    test_drive_in_vain();
     test_sensor();
     test_late();
     test_soft_start();

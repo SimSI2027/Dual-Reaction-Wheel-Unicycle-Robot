@@ -41,6 +41,8 @@ From the data pack and its model; each point shapes a requirement below.
   error stays within 0.3°. Static error after 2 s at rest: within 0.1° of the accelerometer's tilt.
 - **CT-4** Gyro bias: measured while the robot lies still before a start (at least 1 s), and tracked slowly while running. Heading is the
   integral of the bias-corrected turn rate about the vertical. Drift lying still: at most 2° a minute (bench test B5).
+  *(S11)* While running, the heading's bias may move by at most 0.03 °/s from the one found at rest, and by 0.3 °/s more for every degree by which the
+  sensor's own thermometer has moved since (at most 3 °/s; a warm sensor drifts). Without a believable temperature the first limit stays alone.
 
 ## Balance
 

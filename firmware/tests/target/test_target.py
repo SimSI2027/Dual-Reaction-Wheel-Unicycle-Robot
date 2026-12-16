@@ -389,7 +389,7 @@ def bench(images: dict) -> None:
         check(pins() == AT_REST, f"{name}: the motor pins are at rest after the start: {pins()}")
         run(700)
         check(b"cannot balance" in chip.usb_out if name == "bench_push" else b"no motor code" in chip.usb_out, f"{name} says what it is")
-        check(re.search(rb"A 0 B 0 drive 0 \| deg/s 0.0 0.0 0.0 \| mg 17 52 998 \| 24.0 V\r\n", chip.usb_out) is not None,
+        check(re.search(rb"A 0 B 0 drive 0 \| deg/s 0.0 0.0 0.0 \| mg 17 52 998 \| 36.5 C \| 24.0 V\r\n", chip.usb_out) is not None,
               f"{name}: the live line over USB: {bytes(chip.usb_out[-80:])}")
         said("zero", 100)
         chip.encoders(3000, 0, 0)

@@ -43,6 +43,7 @@ typedef struct {
     double lying_r, lying_th;
     double last_v, last_om, last_wr, last_wy; /* world.py: for the accelerations at the sensor */
     double floor;
+    double resist, slope; /* dyn.ground(), deg */
     int32_t t, held, block_a, block_b, block_c, fallen; /* held: 0, 1 = on the floor, 2 = in the air */
 } port_t;
 
@@ -89,21 +90,52 @@ static void side_step(port_t *w, double ua, double ub, bool en, double hold, dou
     }
 }
 
+/* dyn.ground(): what the floor asks of the drive wheel. react = 0: nothing. */
+typedef struct { double drag, pull, react; } load_t;
+static load_t ground(const port_t *w)
+{
+    const params_t *P = &w->p;
+    if ((w->resist == 0 && w->slope == 0) || w->held == 2 || P->body_yaw < 0) { return (load_t){0, 0, 0}; }
+    const double react = -P->c * (1 - P->body_lever);
+    return (load_t){P->w2 * w->resist / react, P->w2 * w->slope / (-P->c * P->body_lever), react};
+}
+
+static double carried(const params_t *P, double ua, double v, load_t g, bool stick)
+{
+    return stick ? clip(P->kv * ua / P->tau, g.pull - g.drag, g.pull + g.drag) : g.pull + sign(v) * g.drag;
+}
+
+static double loaded_speed(const params_t *P, double ua, double v, double h, load_t g, double tau, bool *stick)
+{
+    const double F = P->uc + max(P->us - P->uc, 0) * exp(-(v / P->vs) * (v / P->vs)), push = P->kv * ua - tau * g.pull;
+    const bool slow = fabs(v) < .06, weak = fabs(push) < P->kv * P->us + tau * g.drag;
+    const double goal = push - (slow ? sign(push) : sign(v)) * (P->kv * F + tau * g.drag), nv = goal + (v - goal) * exp(-h / tau);
+    *stick = weak && (slow || nv * v < 0);
+    return *stick ? 0.0 : nv;
+}
+
 /* One substep of the drive motor and its wheel, without a belt (drive_substep) or with one (belt_substep). Returns how fast the
    wheel's speed changes; *more: what else it does to the pitch rate. */
 static double drive_substep(port_t *w, double u, double h, double block, double *more)
 {
     const params_t *P = &w->p;
+    const load_t g = ground(w);
     double v = w->v;
     w->ua += (u - w->ua) * h / max(P->ta, h);
-    double ua = w->ua;
-    double F = P->uc + max(P->us - P->uc, 0) * exp(-(v / P->vs) * (v / P->vs));
-    bool slow = fabs(v) < .06, stick = slow && fabs(ua) < P->us;
-    double s = slow ? sign(ua) : sign(v), a = (P->kv * (ua - s * F) - v) / P->tau;
-    if (stick) { a = -v / h; }
-    double nv = v + a * h;
-    if (nv * v < 0 && fabs(ua) < P->us) { a = -v / h; }
-    v = (v + a * h) * (1 - block);
+    double ua = w->ua, load = 0;
+    if (g.react != 0) {
+        bool stuck;
+        v = loaded_speed(P, ua, v, h, g, P->tau, &stuck) * (1 - block);
+        load = g.react * carried(P, ua, v, g, stuck);
+    } else {
+        double F = P->uc + max(P->us - P->uc, 0) * exp(-(v / P->vs) * (v / P->vs));
+        bool slow = fabs(v) < .06, stick = slow && fabs(ua) < P->us;
+        double s = slow ? sign(ua) : sign(v), a = (P->kv * (ua - s * F) - v) / P->tau;
+        if (stick) { a = -v / h; }
+        double nv = v + a * h;
+        if (nv * v < 0 && fabs(ua) < P->us) { a = -v / h; }
+        v = (v + a * h) * (1 - block);
+    }
     w->gap += v * h / DT;
     bool over = fabs(w->gap) > P->play / 2;
     double nvm = over ? v : w->vm * exp(-h / .05);
@@ -111,7 +143,7 @@ static double drive_substep(port_t *w, double u, double h, double block, double 
     double am = clip((nvm - w->vm) / h, -400, 400);
     w->vm += am * h;
     w->v = v;
-    *more = P->cv * w->vm + P->cu * ua / 1000 * (over ? 1 : 0);
+    *more = P->cv * w->vm + P->cu * ua / 1000 * (over ? 1 : 0) - load;
     return am;
 }
 
@@ -119,6 +151,9 @@ static double belt_substep(port_t *w, double u, double h, double block, double *
 {
     const params_t *P = &w->p;
     const double half = P->slack / 2;
+    const load_t g = ground(w);
+    const bool loose = fabs(w->gap) < half - 1e-9;
+    double load = 0;
     w->ua += (u - w->ua) * (1 - exp(-h / max(P->ta, 1e-5)));
     double v = w->v, F = P->uc + max(P->us - P->uc, 0) * exp(-(v / P->vs) * (v / P->vs));
     bool slow = fabs(v) < .06, weak = fabs(w->ua) < P->us;
@@ -126,14 +161,25 @@ static double belt_substep(port_t *w, double u, double h, double block, double *
     double tau = P->tau * (fabs(w->gap) < half - 1e-9 ? P->free : 1.0);
     double nv = goal + (v - goal) * exp(-h / tau);
     w->v = (weak && (slow || nv * v < 0) ? 0.0 : nv) * (1 - block);
-    w->vm = w->vm * exp(-h / P->coast) * (1 - block);
+    w->vm *= exp(-h / P->coast);
+    if (g.react != 0) {
+        bool stuck;
+        w->v = (loose ? loaded_speed(P, w->ua, v, h, (load_t){0, 0, g.react}, P->tau * P->free, &stuck) : loaded_speed(P, w->ua, v, h, g, P->tau, &stuck)) * (1 - block);
+        if (loose) {
+            const double rolls = w->vm - g.pull * h;
+            w->vm = sign(rolls) * max(fabs(rolls) - g.drag * h, 0);
+        } else {
+            load = g.react * carried(P, w->ua, w->v, g, stuck);
+        }
+    }
+    w->vm *= 1 - block;
     w->gap += (w->v - w->vm) * h / DT;
     double over = (fabs(w->gap) > half ? w->gap - sign(w->gap) * half : 0.0) * (1 - block);
     w->vm += over * DT / h;
     w->gap = clip(w->gap, -half, half);
     double nvb = w->vb + (w->vm - w->vb) * (1 - exp(-h / max(P->stretch, 1e-5))), am = (nvb - w->vb) / h;
     w->vb = nvb;
-    *more = P->cv * nvb;
+    *more = P->cv * nvb - load;
     return am;
 }
 
@@ -347,6 +393,10 @@ void port_set(port_t *w, int32_t held, int32_t block_a, int32_t block_b, int32_t
 {
     w->held = held; w->block_a = block_a; w->block_b = block_b; w->block_c = block_c; w->floor = floor;
 }
+
+/* What is under the drive wheel (dyn.ground): rolling resistance and slope, deg. */
+void port_ground(port_t *w, double resist, double slope);
+void port_ground(port_t *w, double resist, double slope) { w->resist = resist; w->slope = slope; }
 
 /* The balance point may move while it runs (scripts/soak.py). */
 void port_place(port_t *w, double roll_balance, double pitch_balance);

@@ -647,6 +647,7 @@ static void live_line(line_t *l)
     for (int i = 0; i < 3; i++) { put(l, " "); put_tenths(l, n.gyro[i] * 100 / 164); }
     put(l, " | mg");
     for (int i = 0; i < 3; i++) { put(l, " "); put_int(l, n.accel[i] * 1000 / ONE_G); }
+    put(l, " | "); put_tenths(l, n.temperature * 10 / 340 + 365); put(l, " C");
     put(l, " | "); put_tenths(l, (n.battery_mv + 50) / 100);
     put(l, n.sample ? " V" : " V, NO SENSOR");
 }

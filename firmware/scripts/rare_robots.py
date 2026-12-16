@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import false_stops  # noqa: E402
 import monte_carlo  # noqa: E402
 from monte_carlo import fwcore  # noqa: E402
 
@@ -26,6 +27,9 @@ REPAIRED = {("older", "normal"): (10765, 10831, 10835, 11001, 12123, 12385, 1302
             ("older", "mixed"): (41124, 47132), ("belt", "normal"): (47132,), ("belt", "mixed"): (41124, 47132)}
 # S9: belt: recorded plant 4, made 3 to 19 % faster still, mostly with a weak, slow drive (51813: see S9-LOG). Older drive: the weakest drives of that model, plant 13's above all
 EDGE = {("belt", "normal"): (10757, 13262, 14130, 15782, 17097, 54586, 58944, 51813), ("older", "normal"): (10857, 13406, 14239, 15001)}
+
+# S11: SF-5's third clause as first written stopped them, healthy, on a heavy carpet with a weak drive motor (false_stops.py, set steady)
+FALSE_STOPS = {"belt": (101473, 102228, 104719), "older": (105387, 107299, 109241)}
 
 
 def play(groups: dict) -> list[dict]:
@@ -44,10 +48,15 @@ def main() -> int:
     fallen = [r for r in play(REPAIRED) if not r["good"]]
     for r in fallen:
         print(f"     still falls: {r['number']} ({r['drive']}, {r['script']}) after {r['ended_s']} s, reason {r['reason']}")
+    library, stopped = str(fwcore.build()), []
+    for drive, numbers in FALSE_STOPS.items():
+        with multiprocessing.Pool(initializer=monte_carlo.prepare, initargs=(library, None if drive == "older" else monte_carlo.SLACK, None)) as pool:
+            stopped += [r for r in pool.map(false_stops.one, [(n, "steady") for n in numbers], chunksize=1) if r["what"] == "FALSE STOP"]
+    print(f"{'FAIL' if stopped else 'ok  '} SF-5's third clause: {len(stopped)} of {sum(map(len, FALSE_STOPS.values()))} healthy robots stopped {[r['number'] for r in stopped]}")
     edge = play(EDGE)
     print(f"     at the edge: {sum(r['good'] for r in edge)} of {len(edge)} stand")
     print(f"{'FAIL' if len(fallen) > args.most else 'ok  '} rare robots: {sum(map(len, REPAIRED.values())) - len(fallen)} of {sum(map(len, REPAIRED.values()))} repaired ones stand")
-    return 1 if len(fallen) > args.most else 0
+    return 1 if len(fallen) > args.most or stopped else 0
 
 
 if __name__ == "__main__":

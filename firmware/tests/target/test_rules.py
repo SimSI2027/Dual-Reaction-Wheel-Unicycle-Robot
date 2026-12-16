@@ -55,7 +55,7 @@ class Run:
         self.firmware = Firmware(self.chip)
         self.lying = lying
         p = worlds.parameters(int(self.rng.integers(15)), belt=bool(self.rng.integers(2)))
-        place = p["place"]
+        place, self.drive = p["place"], p["pitch"]
         self.world = worlds.World(p, place["roll_balance"] + self.rng.uniform(-0.5, 0.5), place["pitch_balance"] + self.rng.uniform(-0.5, 0.5),
                                   seed=seed, lib=IMAGE[1].lib)
         self.world.set(held=True)
@@ -169,6 +169,14 @@ def lifted(r: Run) -> str:
     r.stand()
     r.world.set(held="air")
     return f"{r.off_within(600, (3, 5))} ticks after it was lifted"
+
+
+def in_vain(r: Run) -> str:
+    """Question Q29: lifted, and the drive motor can just reach 24.4 counts a tick, below the 25 that SF-5's speed clause looks for."""
+    r.stand()
+    r.world.drive_strength = min(1.0, (24.4 / r.drive["kv"] + r.drive["uc"]) / 6000)
+    r.world.set(held="air")
+    return f"{r.off_within(600, (3, 5, 6))} ticks after it was lifted"
 
 
 def drive_blocked(r: Run) -> str:
@@ -422,6 +430,7 @@ def crystal_dead(r: Run) -> str:
 
 CASES = {
     "SF-1 tilt": tilt, "SF-2 battery": battery, "SF-3 grabbed": grabbed, "SF-4 wheel blocked": blocked, "SF-5 drive wheel blocked": drive_blocked,
+    "SF-5 motor in vain": in_vain,
     "SF-21 lifted": lifted, "SF-6 link lost": link_lost, "SF-7 held direction": held_direction, "SF-8 frozen": frozen_sensor,
     "SF-8 unplugged": sensor_unplugged, "SF-8 no ready signal": no_data_ready, "SF-8 false readings": false_readings, "SF-8 false edges": false_edges,
     "SF-9 slow step": slow_wires, "SF-10 watchdog": hangs, "SF-22 no number": no_number, "SF-17 stop": stop_key, "SF-16 SF-19 refused": not_while_running,

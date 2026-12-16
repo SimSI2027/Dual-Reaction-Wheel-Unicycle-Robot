@@ -49,16 +49,26 @@
 #define BLOCKS_AVERAGED 8
 /*
  * The heading's bias while running, from the seconds in which the floor holds the body. The drive wheel rolls to and fro
- * even then and takes the heading along a slight arc (data pack: about 0.001 deg a count). So a line is fitted through
+ * even then and takes the heading along a slight arc (data pack: about 0.001 deg a count). So a line is followed through
  * those seconds, mean rate against counts rolled: where nothing rolls, what is left is the bias. Never by much, so that
  * a body that really creeps round is still seen to.
+ * S11: a sensor that gets warm drifts far more than that, and nothing in the rate tells such a drift from a slow creep of the
+ * body. Its own thermometer does: for every degree away from the rest the bias may be off by what the datasheet allows.
+ * The line is a Kalman filter with two states, the bias against the one found at rest and the arc. Variances in units of the
+ * scatter of one second's mean rate (about a count).
  */
 #define HELD_RATE       2.0f   /* counts, 0.12 deg/s: more than that off the line is motion */
 #define HELD_COUNTS     250    /* of the drive wheel in that second: more is driving */
-#define HELD_SHIFT      0.5f   /* counts, 0.03 deg/s: at most this far from what was measured at rest */
-#define HELD_KEPT       0.99f  /* a second fades with 100 seconds */
+#define HELD_SHIFT      0.5f   /* counts, 0.03 deg/s: at most this far from what was measured at rest, as long as it stays as warm */
+#define HELD_WARMER     5.0f   /* counts, 0.3 deg/s, more for each degree: datasheet, 20 deg/s from a warm room to either end of its range */
+#define HELD_MOST       50.0f  /* counts, 3 deg/s, however warm: twice what 10 degrees of warming were taken to do */
 #define HELD_REST       3.0f   /* a second at rest is worth three held ones */
 #define HELD_ARC_PRIOR  500.0f /* the arc starts at 0 and is believed from some counts squared on */
+#define HELD_WANDER     1e-4f  /* a second: the bias is the mean of about the last 100 seconds */
+#define HELD_ARC_WANDER 6e-8f  /* and so is the arc */
+#define TEMP_STEP       0.2f   /* raw counts a tick, 0.12 degrees a second: no sensor warms faster, so noise and nonsense do little */
+#define TEMP_LEAST      (-26027) /* -40 degrees, raw; below it or above the next it is no reading */
+#define TEMP_HIGHEST    16480    /* 85 degrees */
 #define QUIET_COUNTS    60.0f
 #define QUIET_TICKS     50
 #define MISSED_MOST     3      /* ticks turned by the last rate; from the fourth on nobody knows (SF-8 stops a run there) */
@@ -82,8 +92,11 @@ static struct {
     /* the same while running */
     bool  held;
     int   held_n, held_counts;
-    float held_sum, held_shift, held_arc;
-    float fit_n, fit_c, fit_cc, fit_r, fit_rc; /* the line: sums of 1, counts, counts2, rate, rate x counts */
+    float held_sum, held_shift, held_arc;  /* the line: the bias against the one at rest, counts per count rolled */
+    float var_shift, var_both, var_arc;    /* how uncertain the two are */
+    /* the sensor's thermometer, raw, smoothed */
+    bool  have_temp;
+    float temp, temp_rest, temp_line;      /* now; when the bias was found at rest; at the last second that went into the line */
 } a;
 
 void attitude_configure(const attitude_config_t *c) { cfg = *c; }
@@ -109,6 +122,25 @@ static float heading_rate(const float rate[3], const float u[3])
 
 void attitude_heading_held(bool held) { a.held = held; }
 
+void attitude_temperature(int16_t raw)
+{
+    if (raw < TEMP_LEAST || raw > TEMP_HIGHEST) { return; }
+    if (!a.have_temp) {
+        a.have_temp = true;
+        a.temp = a.temp_rest = a.temp_line = (float)raw;
+    }
+    a.temp += clampf((float)raw - a.temp, TEMP_STEP);
+}
+
+/* The run begins: the line starts with what was seen at rest. */
+static void line_from_rest(int seconds)
+{
+    a.held_shift = a.held_arc = a.var_both = 0.0f;
+    a.var_shift = 1.0f / (HELD_REST * (float)seconds);
+    a.var_arc = 1.0f / HELD_ARC_PRIOR;
+    a.temp_line = a.temp_rest = a.temp;
+}
+
 static void watch_heading(float rate, int16_t drive)
 {
     if (!a.held) { a.held_n = 0; }
@@ -119,18 +151,20 @@ static void watch_heading(float rate, int16_t drive)
     if (++a.held_n < BLOCK) { return; }
     a.held_n = 0;
     const float c = (float)a.held_counts, mean = a.held_sum / (float)BLOCK;
-    if (fabsf(c) > (float)HELD_COUNTS || fabsf(mean - a.held_arc * c) > HELD_RATE) { return; }
-    const float r = mean + a.held_shift; /* against the bias found at rest */
-    a.fit_n = HELD_KEPT * a.fit_n + 1.0f;
-    a.fit_c = HELD_KEPT * a.fit_c + c;
-    a.fit_cc = HELD_KEPT * a.fit_cc + c * c;
-    a.fit_r = HELD_KEPT * a.fit_r + r;
-    a.fit_rc = HELD_KEPT * a.fit_rc + r * c;
-    const float cc = a.fit_cc + HELD_ARC_PRIOR;
-    const float det = cc * a.fit_n - a.fit_c * a.fit_c; /* above 0, by Cauchy and the prior */
-    float shift = (cc * a.fit_r - a.fit_c * a.fit_rc) / det;
-    a.held_arc = (a.fit_n * a.fit_rc - a.fit_c * a.fit_r) / det;
-    shift = shift > HELD_SHIFT ? HELD_SHIFT : shift < -HELD_SHIFT ? -HELD_SHIFT : shift;
+    /* What the sensor may have drifted since the line last moved, and since the rest. */
+    const float since = HELD_WARMER / TEMP_RAW_PER_DEGREE * fabsf(a.temp - a.temp_line);
+    const float limit = fminf(HELD_SHIFT + HELD_WARMER / TEMP_RAW_PER_DEGREE * fabsf(a.temp - a.temp_rest), HELD_MOST);
+    const float off = mean - a.held_arc * c; /* the rate already comes without the shift */
+    if (fabsf(c) > (float)HELD_COUNTS || fabsf(off) > HELD_RATE + since) { return; }
+    a.temp_line = a.temp;
+    a.var_shift += HELD_WANDER + since; /* not its square: a warming sensor's steps all go the same way */
+    a.var_arc += HELD_ARC_WANDER;
+    const float by_shift = a.var_shift + c * a.var_both, by_arc = a.var_both + c * a.var_arc, all = by_shift + c * by_arc + 1.0f;
+    const float shift = clampf(a.held_shift + by_shift / all * off, limit);
+    a.held_arc += by_arc / all * off;
+    a.var_arc -= by_arc * by_arc / all;
+    a.var_both -= by_shift * by_arc / all;
+    a.var_shift -= by_shift * by_shift / all;
     a.bias[2] += shift - a.held_shift;
     a.held_shift = shift;
 }
@@ -241,10 +275,7 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
         force[2] -= push * a.up[0] + side * a.up[1];
 
         if (motors_on) {
-            if (a.blocks > 0) { /* the run begins: the line starts with what was seen at rest */
-                a.fit_n = HELD_REST * (float)a.blocks;
-                a.fit_c = a.fit_cc = a.fit_r = a.fit_rc = a.held_shift = a.held_arc = 0.0f;
-            }
+            if (a.blocks > 0) { line_from_rest(a.blocks); }
             block_reset();
             a.blocks = 0;
             watch_heading(raw[2] - a.bias[2], enc_drive);

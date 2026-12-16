@@ -6,7 +6,8 @@
     python firmware/scripts/soak.py --runs 8 --minutes 5   # writes nothing
 
 The robots are monte_carlo.py's (plant, noise, sensor delay, balance point). While one balances, and more slowly towards the end:
-- each gyro axis drifts by up to 1.5 deg/s, as the sensor's datasheet allows for some 10 degrees of warming;
+- each gyro axis drifts by up to 1.5 deg/s, as the sensor's datasheet allows for some 10 degrees of warming; its own thermometer shows
+  those 10 degrees, with noise (--no-thermometer: it shows nothing, as if the sensor's were broken);
 - all three motors answer a command up to 30 % more weakly: windings and magnets warm, the battery runs down from 25 to 23 V;
 - the balance point creeps by up to 0.3 deg on each axis.
 Every minute it gets something to do: a push sideways, one front to back, a drive, a turn. The rest of the minute it stands.
@@ -60,13 +61,15 @@ class Warming(worlds.World):
 
 
 def soak(job: tuple) -> dict:
-    number, minutes, belt = job
+    number, minutes, belt, thermometer = job
     params, extra = monte_carlo.robot(number, belt)
     rng = np.random.default_rng(390000 + number)
     drift = rng.uniform(-1.5, 1.5, 3) * 16.4                   # counts in the end
     warm = rng.uniform(300.0, 900.0, 2)                        # s: time constants of the sensor and of the motors
     weaker = rng.uniform(0.10, 0.30)
     creep = rng.uniform(-0.3, 0.3, 2)
+    shown = np.random.default_rng(590000 + number)              # its own numbers, so that the robots stay what they were
+    temperature = 0
     place = params["place"]
     firmware = FIRMWARE[0]
     world = Warming(params, place["roll_balance"] + extra["start"][0], place["pitch_balance"] + extra["start"][1], extra["delay_ticks"], number, firmware.lib)
@@ -79,6 +82,9 @@ def soak(job: tuple) -> dict:
     estimate = []
     for k in range(ticks):
         since = k - begin
+        if thermometer and k % 20 == 0:
+            x = 1 - math.exp(-max(0, since) * 0.005 / warm[0])
+            temperature = round(-3900 + 3400 * x + 20 * shown.standard_normal())
         if since == 0:
             todo += scenario.key(1)
             world.set(held=False)
@@ -109,7 +115,7 @@ def soak(job: tuple) -> dict:
         imu, encoders = world.sensors()
         rx, todo = bytes(todo[:32]), todo[32:]
         battery = round(25000 - 2000 * max(0, since) / (ticks - begin))
-        out, usb = firmware.tick([*imu, *encoders, battery, 1, 1400, 0, 0], rx)
+        out, usb = firmware.tick([*imu, *encoders, battery, 1, 1400, 0, 0], rx, temperature)
         if on and not out[3]:
             return {**result, "good": False, "ended_s": round(since * 0.005, 2), "reason": out[5]}
         if since > 400 and not out[3]:
@@ -142,9 +148,10 @@ def main() -> int:
     parser.add_argument("--first", type=int, default=0)
     parser.add_argument("--minutes", type=int, default=30)
     parser.add_argument("--older-drive", action="store_true")
+    parser.add_argument("--no-thermometer", action="store_true")
     args = parser.parse_args()
     library = str(fwcore.build())
-    jobs = [(n, args.minutes, None if args.older_drive else monte_carlo.SLACK) for n in range(args.first, args.first + args.runs)]
+    jobs = [(n, args.minutes, None if args.older_drive else monte_carlo.SLACK, not args.no_thermometer) for n in range(args.first, args.first + args.runs)]
     with multiprocessing.Pool(initializer=prepare, initargs=(library,)) as pool:
         results = pool.map(soak, jobs, chunksize=1)
     good = [r for r in results if r["good"]]
@@ -159,7 +166,7 @@ def main() -> int:
         s[key] = {"first minutes": round(float(np.median(pairs[:, 0])), 3), "last minutes": round(float(np.median(pairs[:, 1])), 3),
                   "worst last": round(float(pairs[:, 1].max()), 3), "most more": round(float((pairs[:, 1] / pairs[:, 0]).max()), 2)} if good else {}
     print(json.dumps(s, indent=1))
-    if args.runs >= 300 and args.minutes >= 30:
+    if args.runs >= 300 and args.minutes >= 30 and not args.no_thermometer:
         (OUT.with_name("soak-older-drive.json") if args.older_drive else OUT).write_text(json.dumps(s, indent=1) + "\n", encoding="utf-8", newline="\n")
     return 0 if len(good) == len(started) else 1
 

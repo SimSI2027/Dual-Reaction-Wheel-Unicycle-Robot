@@ -107,6 +107,26 @@ static bool wheel_free(sf_run_t *s, const sf_sample_t *in)
     return in_a_row(&s->n_no_answer, wheel && size >= 16 * SF21_EXPECTED_CD_S && along < size / 100 * SF21_ANSWER_PERCENT, SF21_TICKS);
 }
 
+/*
+ * SF-5, third clause (Q29): the drive motor works hard and the pitch stays where
+ * it was when that began. On the floor that is possible too, with a weak motor on
+ * a heavy carpet: but there the motor's torque has the body's weight against it,
+ * so the body leans into the work. In the air nothing makes it.
+ */
+static bool drive_in_vain(sf_run_t *s, const sf_sample_t *in)
+{
+    const int32_t lean = angle_diff_cd(in->pitch_cd, in->zero_pitch_cd); /* positive forward; the command is positive backward (HW-5) */
+    if (abs32(in->cmd_drive) < SF5_EFFORT || (in->cmd_drive < 0 ? lean : -lean) >= SF5_EFFORT_LEAN_CD) {
+        s->n_effort = 0;
+        return false;
+    }
+    if (s->n_effort == 0u || abs32(angle_diff_cd(in->pitch_cd, s->effort_pitch_cd)) > SF5_EFFORT_PITCH_CD) {
+        s->effort_pitch_cd = in->pitch_cd;
+        s->n_effort = 0;
+    }
+    return in_a_row(&s->n_effort, true, SF5_EFFORT_TICKS);
+}
+
 fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in)
 {
     fw_reason_t reason = REASON_NONE;
@@ -137,6 +157,7 @@ fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in)
     bool drive_fast = in_a_row(&s->n_drive_fast, drive > SF5_FAST, SF5_FAST_TICKS);
     bool drive_high = in_a_row(&s->n_drive_high, drive > SF5_HIGH, SF5_HIGH_TICKS);
     bool drive_cmd = in_a_row(&s->n_drive_cmd, abs32(in->cmd_drive) >= DRIVE_CMD_MAX, SF5_CMD_TICKS);
+    bool in_vain = drive_in_vain(s, in);
 
     bool battery = in_a_row(&s->n_battery, in->battery_mv < SF2_STOP_MV, SF2_TICKS);
     bool late = in_a_row(&s->n_late,
@@ -148,7 +169,7 @@ fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in)
     else if (held || raced || (no_floor && starting)) { reason = REASON_HELD; }
     else if (fly_fast || fly_high || fly_long) { reason = REASON_FLY_SPEED; }
     else if (fly_cmd) { reason = REASON_FLY_CMD; }
-    else if (drive_fast || drive_high || no_floor) { reason = REASON_DRIVE_SPEED; }
+    else if (drive_fast || drive_high || no_floor || in_vain) { reason = REASON_DRIVE_SPEED; }
     else if (drive_cmd) { reason = REASON_DRIVE_CMD; }
     else if (battery) { reason = REASON_BATTERY; }
     else if (late) { reason = REASON_LATE; }

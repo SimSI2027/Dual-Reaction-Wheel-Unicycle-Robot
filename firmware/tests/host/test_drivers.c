@@ -38,7 +38,7 @@ static void device(uint8_t address, int address_bytes)
 static void test_imu(void)
 {
     uint8_t address = 0;
-    int16_t gyro[3] = {1, 1, 1}, accel[3] = {1, 1, 1};
+    int16_t gyro[3] = {1, 1, 1}, accel[3] = {1, 1, 1}, temperature = 1;
 
     for (uint8_t a = 0x68; a <= 0x69; a++) {
         device(a, 1);
@@ -61,11 +61,14 @@ static void test_imu(void)
     device(0x68, 1);
     static const uint8_t DATA[14] = {0x40, 0x00, 0xFF, 0xFE, 0x80, 0x00, 0x12, 0x34, 0x00, 0x10, 0x7F, 0xFF, 0xFF, 0xFF};
     memcpy(&dev.mem[0x3B], DATA, sizeof DATA);
-    CHECK(imu_read(&BUS, 0x68, gyro, accel));
+    CHECK(imu_read(&BUS, 0x68, gyro, accel, &temperature));
+    CHECK(temperature == 0x1234);
     CHECK(accel[0] == 16384 && accel[1] == -2 && accel[2] == -32768);
     CHECK(gyro[0] == 16 && gyro[1] == 32767 && gyro[2] == -1);
     dev.absent = true;
-    CHECK(!imu_read(&BUS, 0x68, gyro, accel));
+    temperature = 77;
+    CHECK(!imu_read(&BUS, 0x68, gyro, accel, &temperature));
+    CHECK(temperature == 77);
     CHECK(gyro[0] == 16 && accel[0] == 16384);              /* unchanged */
 }
 

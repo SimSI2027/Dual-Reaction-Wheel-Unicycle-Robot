@@ -95,7 +95,7 @@ the fast live line, listen on USB at 115200 as well (listen only). Every answer 
 | E8 | `zero`, then the same with wheel B | `turn b` | `BOARD_FLY_B_ENCODER_SIGN` |
 | E9 | `zero`, then roll the drive wheel five full turns **forward** | `roll 5` | `BOARD_DRIVE_ENCODER_SIGN`, `BOARD_DRIVE_COUNTS_PER_TURN`. Do it twice: within 1 % |
 | E10 | Look for the settings memory | `eeprom` | an answer at 80, or "No EEPROM answers" (O2 closed either way) |
-| E11 | Leave it alone for 30 minutes | `zero` … `stats` | missed samples 0 or a handful; false edges noted; steps 4,800 to 5,200 µs apart |
+| E11 | Leave it alone for 30 minutes | `zero` … `stats` | missed samples 0 or a handful; false edges noted; steps 4,800 to 5,200 µs apart. Note the live line's three gyro values and its temperature ("C") at the start and at the end: the heading's repair (S11) reckons with at most 0.3 °/s a degree |
 | E12 | Battery on, still no motor code. Compare the voltage with the meter | `stats` | within 0.1 V; nothing moves |
 | E13 | Ask for everything found | `board` | only the enable level, the two directions and the drive channel are still `BOARD_OPEN` |
 | E14 | Switch off, USB stays in | | |

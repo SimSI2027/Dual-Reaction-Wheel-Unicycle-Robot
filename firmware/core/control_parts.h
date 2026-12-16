@@ -49,7 +49,6 @@ float zero_roll_target(void);           /* deg */
 float zero_pitch_target(void);          /* deg */
 uint16_t zero_flags(void);
 
-static inline float clampf(float x, float limit) { return x > limit ? limit : x < -limit ? -limit : x; }
 static inline float towards(float x, float target, float step) { return x + clampf(target - x, step); }
 
 #endif

@@ -102,6 +102,12 @@ typedef enum {
 #define SF5_HIGH              25     /* above */
 #define SF5_HIGH_TICKS        100
 #define SF5_CMD_TICKS         100
+/* Third clause (owner's decision Q29, 2026-12-16): the motor works hard and the body stays where it is. A weak motor in the air
+ * tops out below SF5_HIGH, and its command dips below the limit now and then. */
+#define SF5_EFFORT            5000   /* at or above, either way */
+#define SF5_EFFORT_PITCH_CD   100    /* pitch within 1.00 deg of where the stretch began */
+#define SF5_EFFORT_TICKS      200    /* 1 s in a row */
+#define SF5_EFFORT_LEAN_CD    200    /* S11: from 2.00 deg of lean into the work on, the floor carries it: driving over a carpet. Simulated: never below 2.8 */
 /* SF-21 (S7): a drive wheel that changes speed must tilt the body. One count a tick of the wheel gives the body 7 deg/s the
    other way, a lean adds what gravity does to it (the data pack's plant); both fade with 0.2 s, and so does what is measured. */
 #define SF21_PUSH_CD_S        700    /* 0.01 deg/s per count a tick */

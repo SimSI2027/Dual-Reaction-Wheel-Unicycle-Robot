@@ -1,6 +1,6 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""The model tests M1 to M17 and the replay tests R5 and R6 of 08-acceptance.
+"""The model tests M1 to M19 and the replay tests R5 and R6 of 08-acceptance.
 
     python firmware/tests/model/acceptance.py             # all
     python firmware/tests/model/acceptance.py M7 M8
@@ -29,7 +29,7 @@ import scenario  # noqa: E402
 import world as worlds  # noqa: E402
 
 PACK = fwcore.FW.parent / "docs" / "research" / "data-pack"
-REASON_TILT, REASON_FLY_SPEED, REASON_FLY_CMD, REASON_DRIVE_SPEED, REASON_LINK, REASON_SENSOR, REASON_HELD = 1, 3, 4, 5, 7, 8, 11
+REASON_TILT, REASON_FLY_SPEED, REASON_FLY_CMD, REASON_DRIVE_SPEED, REASON_DRIVE_CMD, REASON_LINK, REASON_SENSOR, REASON_HELD = 1, 3, 4, 5, 6, 7, 8, 11
 
 
 class Check:
@@ -394,6 +394,27 @@ def m16(fw, check):
     handled(fw, check, "m16-lifted", "hold", "air", 3.0, (REASON_FLY_SPEED, REASON_DRIVE_SPEED), 40)  # never as fast as SF-5 lets it
 
 
+def m19(fw, check):
+    """Lifted like M16, with a drive motor so weak that its wheel tops out just below the 25 that SF-5 looks for (question Q29).
+    Any clause of SF-5 may be the one that stops it: with the command at its limit that is reason 6."""
+    took, early, total = [], 0, 0
+    for variant in PLANTS:
+        for seed in range(10):
+            p = worlds.parameters(variant)
+            p["pitch"]["kv"] = 24.4 / (6000 - p["pitch"]["uc"])
+            rec = scenario.play(fw, scenario.load("m16-lifted"), params=p, seed=seed)
+            start, end, reason = first_run(rec)
+            at = next(a["at"] for a in scenario.load("m16-lifted")["actions"] if a["do"] == "hold" and a["value"] == "air")
+            total += 1
+            if start is None or (end is not None and end < at):
+                early += 1  # such a motor may lose the robot before anybody lifts it
+                continue
+            check.ok(end is not None and end - at <= 3.0 and reason in (REASON_FLY_SPEED, REASON_DRIVE_SPEED, REASON_DRIVE_CMD), f"plant {variant}, seed {seed}: {describe(rec)}, lifted at {at - start:.1f} s")
+            took.append((math.inf if end is None else end - at, f"plant {variant}, seed {seed}, reason {reason}"))
+    check.ok(len(took) >= total // 2, f"only {len(took)} of {total} runs reached the lift")
+    worst_of(check, f"{len(took)} of {total} runs reached the lift: stopped after", took, "s")
+
+
 def m12(fw, check):
     """CT-3. First a scripted sensor without a plant: at rest, then the drive wheel to 12 and back, the encoder in whole
     counts as the robot has it. Then, with a control law, the plant's own motion: the firmware's angles against the truth."""
@@ -509,8 +530,10 @@ def att(fw, check):
 def port(fw, check):
     """AT-2: the C plant against the data pack's Python plant, the same random numbers, commands and faults."""
     import random
-    for variant, belt, full in [(v, b, f) for f in (False, True) for b in (False, True) for v in (0, 4, 8, 13)]:
-        params = worlds.parameters(variant, belt=belt, full=full)
+    cases = [(v, b, f, {}) for f in (False, True) for b in (False, True) for v in (0, 4, 8, 13)]
+    cases += [(v, b, True, ground) for b in (False, True) for v, ground in ((0, {"resist": 3.0}), (4, {"slope": 4.0}), (8, {"resist": 1.5, "slope": -3.0}))]
+    for variant, belt, full, ground in cases:
+        params = {**worlds.parameters(variant, belt=belt, full=full), **ground}
         pair = [kind(params, 3.4, 1.2, 1, 7, fw.lib) for kind in (worlds.Reference, worlds.World)]
         rng, worst = random.Random(variant), 0.0
         for k in range(3000):
@@ -538,7 +561,42 @@ def port(fw, check):
             check.ok(a[0] == b[0] and a[1] == b[1], f"plant {variant}, tick {k}: sensors {a} and {b}")
             worst = max(worst, *(abs(pair[0].sensed[x] - pair[1].sensed[x]) for x in ("roll", "pitch", "yaw")))
         check.ok(worst <= 1e-6, f"plant {variant}: angles differ by {worst:.2g}")
-        check.say(f"plant {variant}{' with a slack belt' if belt else ''}{'' if full else ', small angles'}: 3000 ticks, largest difference {worst:.1g} deg, fallen {bool(pair[0].plant.fallen)}")
+        check.say(f"plant {variant}{' with a slack belt' if belt else ''}{'' if full else ', small angles'}{', on ' + str(ground) if ground else ''}: 3000 ticks, largest difference {worst:.1g} deg, fallen {bool(pair[0].plant.fallen)}")
+
+
+def loaded_floor(fw, check):
+    """dyn.ground(): rolling resistance and slope under the drive wheel do what statics says. Commands straight to the plant, no firmware."""
+    def rolls(belt, command, seconds=4.0, **ground):
+        """The wheel's speed and the body's acceleration at the end. The body is upright and set still every tick, so it gives no push of its own."""
+        p = {**worlds.parameters(0, ideal=True, belt=belt), **ground}
+        w = worlds.Reference(p, p["place"]["roll_balance"], p["place"]["pitch_balance"])
+        for _ in range(round(seconds / worlds.DT)):
+            w.plant.p.update(th=0.0, om=0.0)
+            w.plant.s.update(r=0.0, wr=0.0)
+            w.step(0, 0, command, True)
+        return w.plant.rolling(), w.plant.p["om"] / worlds.DT
+
+    for belt in (True, False):
+        p = worlds.parameters(0, belt=belt)
+        q, lever = p["pitch"], p["body"]["lever"]
+        name = "belt" if belt else "older drive"
+        free, _ = rolls(belt, -3000)
+        for resist in (1.0, 3.0):
+            slower, pushed = rolls(belt, -3000, resist=resist)
+            _, alone = rolls(belt, -3000)
+            load = q["w2"] * resist / (-q["c"] * (1 - lever)) * q["tau"]  # counts a tick the load takes away
+            check.ok(abs(free - slower - load) < 0.15, f"{name}, resistance {resist}: {free - slower:.2f} slower, statics {load:.2f}")
+            # on the carpet the body is pushed back by as much as `resist` degrees of lean hold; what it feels of the speed itself is less by the difference
+            expect = -q["w2"] * resist - (free - slower) * (q["cv"])
+            check.ok(abs(pushed - alone - expect) < 0.1 * q["w2"] * resist, f"{name}, resistance {resist}: body {pushed - alone:.0f} deg/s2, statics {expect:.0f}")
+        stands, _ = rolls(belt, 0, resist=1.0, slope=1.0)
+        down, _ = rolls(belt, 0, slope=8.0)
+        check.ok(abs(stands) < 1e-9, f"{name}: rolls at {stands:.2f} on a slope the carpet holds")
+        up, _ = rolls(belt, -3000, slope=4.0)
+        back, _ = rolls(belt, 3000, slope=4.0)
+        check.ok(up < free - 0.1 and abs(back) > free + 0.1, f"{name}: uphill {up:.1f}, downhill {back:.1f}, level {free:.1f}")
+        check.say(f"{name}: at 3000 PWM {free:.1f} counts a tick, {rolls(belt, -3000, resist=3.0)[0]:.1f} on a carpet that holds 3 deg of lean, "
+                  f"{up:.1f} up and {back:.1f} down a slope of 4 deg; left alone on 8 deg it rolls at {down:.1f}")
 
 
 def rigid_body(_fw, check):
@@ -690,13 +748,14 @@ def smoke(fw, check):
     check.say(f"{len(list(scenario.SCENARIOS.glob('*.json')))} scenario files played")
 
 
-BOTH_DRIVES = ("M1", "M2", "M3", "M4", "M5", "M6", "M9", "M10", "M11", "M12", "M14", "M15", "M16", "M17", "M18")  # on the plant with the belt and on the older one
+BOTH_DRIVES = ("M1", "M2", "M3", "M4", "M5", "M6", "M9", "M10", "M11", "M12", "M14", "M15", "M16", "M17", "M18", "M19")  # on the plant with the belt and on the older one
 
 
 # id -> (function, what it needs beyond the firmware of today, title)
 TESTS = {
     "PORT": (port, "", "the C plant equals the data pack's (AT-2)"),
     "BODY": (rigid_body, "", "the body's full motion obeys mechanics"),
+    "FLOOR": (loaded_floor, "", "carpet and slope under the drive wheel obey statics"),
     "SMOKE": (smoke, "", "nothing moves without a start; every scenario file plays"),
     "M1": (m1, "control", "stands 30 s: nominal and spread plants, extra sensor delay"),
     "M2": (m2, "control", "pushes leaning 1.5 deg sideways and 3 deg front are caught"),
@@ -716,6 +775,7 @@ TESTS = {
     "M16": (m16, "control", "lifted while it balances: it stops"),
     "M17": (m17, "control", "raw sensor faults: samples missing or false, false edges"),
     "M18": (m18, "control", "reaction wheels' motors weak: warm, battery low"),
+    "M19": (m19, "control", "lifted with a weak drive motor: it stops (SF-5, third clause)"),
     "ATT": (att, "", "the attitude filter on the recorded runs"),
     "R5": (r5, "control", "balance-point estimate on recorded runs"),
     "R6": (r6, "control", "calibration waiting for calm, on recorded runs"),

@@ -92,8 +92,9 @@ class Reference:
     """The Python plant, unchanged."""
 
     def __init__(self, params: dict, roll: float, pitch: float, delay_ticks: int = 0, seed: int = 0, lib=None):
-        self.plant = data_pack_plant.Plant({k: v for k, v in params.items() if k != "floor"}, seed=seed)
+        self.plant = data_pack_plant.Plant({k: v for k, v in params.items() if k not in ("floor", "resist", "slope")}, seed=seed)
         self.plant.floor = params.get("floor", 1.0)
+        self.plant.resist, self.plant.slope = params.get("resist", 0.0), params.get("slope", 0.0)
         self.rng = np.random.default_rng(seed + 1000)
         self.previous = (0.0, 0.0, 0.0, 0.0)  # drive speed, pitch rate, roll rate, turn rate
         self.axle = body.constants(params["side"]["w2r"], params["pitch"]["w2"], params["body"])[2] if "body" in params else None
@@ -141,10 +142,13 @@ class World:
         self.rng, self.rng_accel = np.random.default_rng(seed), np.random.default_rng(seed + 1000)
         self.rng.standard_normal(6)  # plant.Plant() senses once before reset() does
         first = np.concatenate([self.rng.standard_normal(6), self.rng_accel.standard_normal(3)])
-        self.conditions = {"held": False, "block_a": False, "block_b": False, "block_c": False, "floor": params.get("floor", 1.0)}
+        self.conditions = {"held": False, "block_a": False, "block_b": False, "block_c": False, "floor": params.get("floor", 1.0),
+                           "resist": params.get("resist", 0.0), "slope": params.get("slope", 0.0)}  # the last two: dyn.ground()
         self.strength = params.get("strength", 1.0)     # of the reaction wheels' motors: what part of the command they answer to
+        self.drive_strength = params.get("drive_strength", 1.0)  # the drive motor's, the same way
         lib.port_reset(self.state, (ctypes.c_double * len(flat))(*flat), ctypes.c_double(self.conditions["floor"]), ctypes.c_double(roll),
                        ctypes.c_double(pitch), first.ctypes.data_as(ctypes.c_void_p), self._out)
+        lib.port_ground(self.state, ctypes.c_double(self.conditions["resist"]), ctypes.c_double(self.conditions["slope"]))
         self._refill()
         o = self._read()
         self.line = collections.deque([[int(x) for x in o[9:15]]] * (delay_ticks + 1), maxlen=delay_ticks + 1)
@@ -165,6 +169,7 @@ class World:
         c = self.conditions
         held = 2 if c["held"] == "air" else int(bool(c["held"]))
         self.lib.port_set(self.state, held, int(c["block_a"]), int(c["block_b"]), int(c["block_c"]), ctypes.c_double(c["floor"]))
+        self.lib.port_ground(self.state, ctypes.c_double(c["resist"]), ctypes.c_double(c["slope"]))
 
     def push(self, roll: float, pitch: float, yaw: float, seconds: float) -> None:
         self.lib.port_push(self.state, ctypes.c_double(roll), ctypes.c_double(pitch), ctypes.c_double(yaw), int(round(seconds / DT)))
@@ -177,6 +182,8 @@ class World:
             self._refill()
         if self.strength != 1.0:
             fly_a, fly_b = round(fly_a * self.strength), round(fly_b * self.strength)
+        if self.drive_strength != 1.0:
+            drive = round(drive * self.drive_strength)
         self._step(self.state, fly_a, fly_b, drive, int(enable), self._noise_ptr + self._noise_at * 96, ctypes.addressof(self._out))
         self._noise_at += 1
         o = self._read()
