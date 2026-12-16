@@ -159,6 +159,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     cin.sup = &sout;
     memset(&cout, 0, sizeof cout);
     control_step(&cin, &cout);
+    if (cout.not_finite) { sup_stop_not_finite(&sup, &sout); } /* SF-22: before the gate */
     sup_flow_mark(&sup, SUP_FLOW_CONTROL);
 
     /* 5. Outputs, through the supervisor's gate (SF-11). */

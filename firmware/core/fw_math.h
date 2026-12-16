@@ -11,8 +11,11 @@
 #include <math.h>
 #include <stdint.h>
 
-/* Nearest whole number, halves away from zero. |x| below 2^30. */
-static inline int32_t fw_round(float x) { return (int32_t)(x + (x < 0.0f ? -0.5f : 0.5f)); }
+/* Nearest whole number, halves away from zero. 0 for what no int32_t holds: infinite, no number at all, 2^30 or more. */
+static inline int32_t fw_round(float x)
+{
+    return fabsf(x) < 1073741824.0f ? (int32_t)(x + (x < 0.0f ? -0.5f : 0.5f)) : 0;
+}
 
 /*
  * Angle of (x, y) in rad, -pi to pi; 0 for (0, 0). Error below 1e-6 rad.

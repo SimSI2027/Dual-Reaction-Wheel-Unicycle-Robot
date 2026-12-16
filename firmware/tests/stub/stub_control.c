@@ -13,8 +13,9 @@
 #include "stub_control.h"
 
 int32_t stub_fly_a, stub_fly_b, stub_drive;
+bool stub_not_finite;
 
-void control_init(void) { stub_fly_a = stub_fly_b = stub_drive = 0; }
+void control_init(void) { stub_fly_a = stub_fly_b = stub_drive = 0; stub_not_finite = false; }
 
 void control_step(const control_in_t *in, control_out_t *out)
 {
@@ -23,6 +24,7 @@ void control_step(const control_in_t *in, control_out_t *out)
     out->fly_a = stub_fly_a;
     out->fly_b = stub_fly_b;
     out->drive = stub_drive;
+    out->not_finite = stub_not_finite;
     out->balance_roll_cd = 300;
     out->balance_pitch_cd = 100;
 }

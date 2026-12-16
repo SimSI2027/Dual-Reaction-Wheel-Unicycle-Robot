@@ -37,6 +37,7 @@ SLACK = (6.0, 14.0)  # counts: what the recordings allow (docs/research/data-pac
 SECONDS = 74.0
 FIRMWARE = []
 BELT: list = [None]  # what robot() is given as belt
+DELAY: list = [None]  # ticks for every robot instead of its own 0 to 2
 
 
 def robot(number: int, belt: tuple[float, float] | None = None) -> tuple[dict, dict]:
@@ -78,6 +79,8 @@ def script(extra: dict) -> dict:
 
 def one(number: int) -> dict:
     p, extra = robot(number, BELT[0])
+    if DELAY[0] is not None:
+        extra["delay_ticks"] = DELAY[0]
     roll, pitch = p["place"]["roll_balance"], p["place"]["pitch_balance"]
     rec = scenario.play(FIRMWARE[0], script(extra), params=p, roll=roll + extra["start"][0], pitch=pitch + extra["start"][1],
                         delay_ticks=extra["delay_ticks"], seed=number)
@@ -101,7 +104,8 @@ def one(number: int) -> dict:
             "estimate_error": abs(rec.balance_roll[int(len(rec.balance_roll) * 0.25)][1] - float(side_calm[-600:, 0].mean()))}
 
 
-def prepare(library: str, belt: tuple[float, float] | None) -> None:
+def prepare(library: str, belt: tuple[float, float] | None, delay: int | None) -> None:
+    DELAY[0] = delay
     FIRMWARE.append(fwcore.Firmware(Path(library)))
     BELT[0] = belt
 
@@ -109,7 +113,7 @@ def prepare(library: str, belt: tuple[float, float] | None) -> None:
 def summary(results: list[dict]) -> dict:
     good = [r for r in results if r["good"]]
     out = {"robots": len(results), "good": len(good), "seconds_each": SECONDS,
-           "by_delay": {str(d): [sum(r["good"] for r in results if r["delay"] == d), sum(r["delay"] == d for r in results)] for d in (0, 1, 2)},
+           "by_delay": {str(d): [sum(r["good"] for r in results if r["delay"] == d), sum(r["delay"] == d for r in results)] for d in sorted({r["delay"] for r in results})},
            "failed": [{k: r[k] for k in ("number", "delay", "noise", "floor", "slack", "ended_s", "reason")} for r in results if not r["good"]]}
     out["turned_within_5_deg"] = sum(r["turn_done"] for r in good)
     for key in ("sway_roll", "sway_pitch", "lean_after_push", "opposed", "fastest_wheel", "turn_error", "estimate_error"):
@@ -124,14 +128,15 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--first", type=int, default=0, help="number of the first robot; its number is its random seed")
     parser.add_argument("--slack", type=float, nargs=2, default=SLACK, metavar=("LEAST", "MOST"), help="counts of slack in the belt (default: as measured)")
     parser.add_argument("--older-drive", action="store_true", help="the drive model fitted without a belt")
+    parser.add_argument("--delay", type=int, help="sensor late by this many ticks in every robot (default: 0 to 2, by chance); writes nothing")
     parser.add_argument("--least", type=float, default=0.0, help="exit status 1 below this share of good runs")
     args = parser.parse_args(argv)
     library = str(fwcore.build())
-    with multiprocessing.Pool(initializer=prepare, initargs=(library, None if args.older_drive else tuple(args.slack))) as pool:
+    with multiprocessing.Pool(initializer=prepare, initargs=(library, None if args.older_drive else tuple(args.slack), args.delay)) as pool:
         results = pool.map(one, range(args.first, args.first + args.runs), chunksize=4)
     s = summary(results)
     print(json.dumps(s, indent=1))
-    if args.runs >= 1000:
+    if args.runs >= 1000 and args.delay is None:
         kind = "-older-drive" if args.older_drive else "" if tuple(args.slack) == SLACK else f"-slack-{args.slack[0]:g}-{args.slack[1]:g}"
         out = OUT.with_name(f"monte-carlo{kind}{'' if args.first == 0 else '-unseen'}.json")
         out.write_text(json.dumps(s, indent=1) + "\n", encoding="utf-8", newline="\n")

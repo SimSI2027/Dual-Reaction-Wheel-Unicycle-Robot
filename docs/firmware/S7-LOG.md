@@ -93,3 +93,38 @@ The older-drive sets change by ±6 of 1000 with any change at all, so five varia
 | slack 6 to 14 | 997 / 994 | 997 / 994 |
 | slack 0 to 6 | 997 / 994 | 997 / 994 |
 | older drive | 987 / 978 | 986 / 974 |
+
+## 5. Sensor delay, prediction, wind-up, numbers (C5, C6, C8, C1): done
+
+Goal: the front-to-back loop bears 5 ms more sensor delay with margin. **Reached on all 30 plants**, and 10 ms is now what 5 ms was.
+
+| Peak sensitivity, worst plant | 0 | 5 ms later | 10 ms later |
+|---|---|---|---|
+| belt | 3.28 → 3.03 | 3.88 → **2.77** | 32 → 4.4 |
+| older drive | 3.00 → 3.21 | 3.35 → **3.14** | 11 → 4.3 |
+
+- **What did it**: the measured rate is corrected by what the wheel did in the last tick, which the encoder knows at once (`SENSOR_LATE`). Retuning alone did not: 12 searches with the
+  old law found nothing better at 5 ms. Then lean 574 → 602 and speed 381 → 365, because one belt plant was at 4.0 with no extra delay (limit 3.5).
+- **The prediction** takes the command after the limits.
+- **Wind-up**: position hold and both trims wait at the limit. A first version also counted the 380 per tick as a limit. That was wrong: 29 of 2000 more were lost sideways, and M10, M11 and M15
+  failed. The trims are estimates from measurements, and the kicks and gentle pushes of ordinary standing stopped them again and again. Reading of CT-8 noted as Q25.
+- **Not a number** (SF-22, new): motors off in the same tick, reason 8.
+- New test `test_windup` (500 checks); 10 of them fail on the old code.
+
+| Monte Carlo, standing of 1000 | before S7 | after item 4 | now |
+|---|---|---|---|
+| slack 6 to 14 | 997 / 994 | 997 / 994 | 997 / 994 |
+| slack 0 to 6 | 997 / 994 | 997 / 994 | 996 / 994 |
+| older drive | 987 / 978 | 986 / 974 | **996 / 989** |
+
+The one robot of "slack 0 to 6" (484) is stopped by the drive wheel's rule, reason 5. On 2000 others: 1990 / 1990 / 1987 (before: 1989 / 1990 / 1965); 10 of each 2000 never start.
+Grabbed while it balances (M15) it now stops after 1.0 to 3.4 s; the limit is 3.5.
+
+## 6. Margins of the loops as built (C1, C4, T3): done
+
+- Gain, phase and delay margins per axis, with the friction term, the easing and the command limits: [CONTROL.md](CONTROL.md#margins), from `design_control.py`. The delay margin was checked by
+  really delaying the simulated motor.
+- The check in CI now also demands at most 4.5 with the sensor 5 ms later (T3).
+- **Left open, as the review expected**: for commands below 198 PWM the friction term more than doubles the gain, and with a late sensor the loop then rocks at rest. Better than before
+  (belt: 16 → 1.8 without extra delay) but not gone. It is bounded, not a fall.
+- The bench program still calls a sensor delay above 10 ms too late. With the new margins there is more room, but the number stays until a real measurement exists.

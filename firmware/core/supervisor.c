@@ -241,6 +241,11 @@ void sup_step(sup_t *sup, const sup_in_t *in, sup_out_t *out)
     }
 }
 
+void sup_stop_not_finite(sup_t *sup, sup_out_t *out)
+{
+    if (sup_motors_on(sup)) { end_run(sup, out, MODE_FAULT_HOLD, REASON_SENSOR, SUP_SRC_FIRMWARE); }
+}
+
 bool sup_lying_still(const sup_t *sup)
 {
     return !sup_motors_on(sup) && sup->lying && sup->n_still >= STILL_TICKS;

@@ -52,11 +52,13 @@ static const float ROLL_PAST[5] = {0.1118f, 0.1169f, 0.1222f, 0.1278f, 0.0459f};
 #define PITCH_TRIM_RATE   0.5f        /* 1/s, later; at the start 1 / (time + 0.2 s), as a mean would learn */
 #define PITCH_FALL        49.4f       /* 1/s2, data pack: w2 */
 #define PITCH_REACTION    -5.56f      /* deg/s2 per count per tick per second, data pack, belt: c */
+#define SENSOR_LATE       1.0f        /* ticks the angle sensor is taken to be later than identified: the middle of what must be borne */
 #define SPEED_EASE        10.0f       /* counts per tick */
 #define SPEED_REST        0.6f        /* share of what is beyond */
 #define PITCH_TRIM_MAX    1.5f
 #define WHEEL_FULL        58.0f       /* from here a wheel is asked for less and less ... */
 #define WHEEL_END         70.0f       /* ... and here for no more: a fall that is lost must not race it */
+#define HELD_BACK         1.0f        /* PWM: less is rounding */
 #define STALL_ACC         10.0f       /* units/s2 asked for */
 #define STALL_TICKS       16          /* ticks of that without one encoder count: the wheel sticks or is blocked */
 #define STALL_STEP        60.0f       /* PWM more per tick then, until it moves or SF-4 stops the run */
@@ -103,6 +105,7 @@ static struct {
     int   kick_tick;
     float kick_peak;
     float torque_now;              /* motor torque all commands so far add up to, PWM */
+    float drive_short, opposed_short; /* what the last command lacked of what was asked: not 0 = held back by a limit (CT-8) */
 } c;
 
 static sup_event_t events[2];
@@ -127,6 +130,13 @@ static float recall(const float *gain, const float *past, int n)
     float sum = 0.0f;
     for (int i = 0; i < n; i++) { sum += gain[i] * past[i]; }
     return sum;
+}
+
+/* CT-8: what adds up waits while the command is held back, unless it takes the command away from the limit.
+   `pushes`: which way the command goes when the sum grows by `more`. */
+static float unwound(float more, float pushes, float held_back)
+{
+    return more * pushes * held_back > 0.0f ? 0.0f : more;
 }
 
 static void start_from_zero(void) /* CT-8; only what was learned about the friction stays */
@@ -161,7 +171,8 @@ static float balance_sideways(const view_t *v, bool bounded)
          * d(rate)/dt = FALL (lean - balance) + REACTION d(A - B)/dt, so balance = lean - (rest) / FALL, smoothed. */
         float gained = v->att->roll_rate - c.last_rate - REACTION * (v->opposed - c.last_opposed);
         c.probe = 0.0f;
-        c.trim = clampf(c.trim + 0.01f * (float)v->gain[3] * (DT * (lean - c.trim) - gained / FALL), TRIM_MAX);
+        const float more = 0.01f * (float)v->gain[3] * (DT * (lean - c.trim) - gained / FALL);
+        c.trim = clampf(c.trim + unwound(more, 1.0f, c.opposed_short), TRIM_MAX); /* a larger trim asks for more A - B */
         lean -= c.trim;
     }
     c.last_rate = v->att->roll_rate;
@@ -242,6 +253,8 @@ static void drive_wheels_apart_and_together(const control_in_t *in, float oppose
     }
     c.fly_a = clampf(towards(c.fly_a, a, FLY_STEP), limit);
     c.fly_b = clampf(towards(c.fly_b, b, FLY_STEP), limit);
+    /* Only the limit itself counts here, not the 800 per tick: that passes within a few ticks. */
+    c.opposed_short = (fabsf(a) > limit && fabsf(c.fly_a) >= limit ? a - c.fly_a : 0.0f) - (fabsf(b) > limit && fabsf(c.fly_b) >= limit ? b - c.fly_b : 0.0f);
     out->fly_a = fw_round(c.fly_a);
     out->fly_b = fw_round(c.fly_b);
 }
@@ -321,37 +334,60 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     follow_belt(v->drive, slack);
     c.speed = towards(c.speed, v->running ? (float)v->joy.drive_target : 0.0f, SPEED_RAMP);
     if (moving && c.speed == 0.0f) { c.position = 0.0f; } /* stand where it is now */
-    c.position = clampf(c.position + c.wheel - c.speed, c.speed != 0.0f ? POSITION_DRIVING : POSITION_STANDING);
+    c.position = clampf(c.position + unwound(c.wheel - c.speed, 1.0f, c.drive_short), c.speed != 0.0f ? POSITION_DRIVING : POSITION_STANDING);
 
     if (v->running && c.speed == 0.0f) { /* as sideways */
         const float gained = v->att->pitch_rate - c.last_pitch_rate - PITCH_REACTION * (c.wheel - c.last_drive);
         const float off = v->att->pitch_deg - zero_pitch_target() - c.pitch_trim - LEAN_PER_SPEED * c.wheel;
         const float learn = fmaxf(PITCH_TRIM_RATE, 1.0f / (c.stood + 0.2f));
         c.stood += DT;
-        c.pitch_trim = clampf(c.pitch_trim + learn * (DT * off - gained / PITCH_FALL), PITCH_TRIM_MAX);
+        c.pitch_trim = clampf(c.pitch_trim + unwound(learn * (DT * off - gained / PITCH_FALL), -1.0f, c.drive_short), PITCH_TRIM_MAX);
     }
+    /* The gyro tells late what the wheel has done to the body; the encoder tells at once. So lean and rate are carried
+       SENSOR_LATE ticks on, with what the wheel did meanwhile. */
+    const float standing_lean = v->att->pitch_deg - zero_pitch_target() - c.pitch_trim - LEAN_PER_SPEED * c.speed;
+    const float rate = v->att->pitch_rate + SENSOR_LATE * (PITCH_FALL * DT * standing_lean + PITCH_REACTION * (c.wheel - c.last_drive));
+    const float lean = standing_lean + SENSOR_LATE * DT * v->att->pitch_rate;
     c.last_pitch_rate = v->att->pitch_rate;
     c.last_drive = c.wheel;
 
     /* Standing, every reference is zero. Driving, the lean and the command that go with the speed. */
     const float steady = c.speed / DRIVE_SPEED_PER_PWM;
-    const float lean = v->att->pitch_deg - zero_pitch_target() - c.pitch_trim - LEAN_PER_SPEED * c.speed;
-    float u = (float)v->gain[5] * lean + 0.1f * (float)v->gain[6] * v->att->pitch_rate + (float)v->gain[7] * eased(c.wheel - c.speed)
+    float u = (float)v->gain[5] * lean + 0.1f * (float)v->gain[6] * rate + (float)v->gain[7] * eased(c.wheel - c.speed)
               + 0.001f * (float)v->gain[8] * c.position - PITCH_TORQUE * c.torque - PITCH_PAST_1 * c.pitch_past[0] - PITCH_PAST_2 * c.pitch_past[1];
+    float asked;
     u = clampf(u, (float)DRIVE_CMD_MAX);
     c.torque += DRIVE_LAG * (c.pitch_past[2] - c.torque);
     const float push = u + steady, dir = push > 0.0f ? 1.0f : -1.0f, loose = 0.5f * slack - dir * c.gap;
     if (loose > BELT_TIGHT && fabsf(push) > TAKE_UP_LEAST) {
-        remember(c.pitch_past, 3, 0.0f); /* nothing of this reaches the body */
+        asked = 0.0f; /* nothing of this reaches the body */
         c.kick_tick = 0;
         u = take_up(push, v->drive);
     } else {
-        remember(c.pitch_past, 3, u);
+        asked = u;
         u = past_friction(push + DRIVE_FRICTION * clampf(push / FRICTION_SOFT, 1.0f), v->drive, (float)v->gain[9]);
     }
     c.drive = clampf(towards(c.drive, u, step), limit);
+    const bool own = asked != 0.0f && c.kick_tick == 0; /* the law's own push, not a kick or the belt's take-up */
+    const float lacks = own ? u - c.drive : 0.0f;
+    c.drive_short = fabsf(u) > limit && fabsf(c.drive) >= limit ? u - c.drive : 0.0f; /* the limit itself, as sideways */
+    /* The prediction counts on what the motor gets, not on what was asked for. A kick is no push of the law's: it stays as asked. */
+    remember(c.pitch_past, 3, asked - lacks);
     c.torque_now += DRIVE_LAG * (c.drive - c.torque_now);
     out->drive = -fw_round(c.drive); /* HW-5: positive = backward */
+}
+
+/* SF-22: every number that lasts, and what came in. A comparison with a number that is none is false, so a limit may hide it. */
+static bool all_finite(const attitude_t *a, float common_acc)
+{
+    const float all[] = {a->roll_deg, a->pitch_deg, a->heading_deg, a->roll_rate, a->pitch_rate, a->turn_rate, common_acc,
+                         zero_roll_target(), c.roll_past[0], c.roll_past[4], c.pitch_past[0], c.pitch_past[2], c.acc_a[0], c.acc_a[1],
+                         c.acc_b[0], c.acc_b[1], c.trim, c.last_rate, c.pitch_trim, c.last_pitch_rate, c.last_drive, c.soft, c.torque,
+                         c.gap, c.wheel, c.position, c.speed, c.fly_a, c.fly_b, c.drive, c.kick, c.torque_now};
+    for (size_t i = 0; i < sizeof all / sizeof all[0]; i++) {
+        if (!isfinite(all[i])) { return false; }
+    }
+    return true;
 }
 
 /* ---- one tick ---- */
@@ -371,6 +407,7 @@ void control_step(const control_in_t *in, control_out_t *out)
     v.features = set->features;
     v.gain = set->gain;
     v.belt = set->belt;
+    float common_acc = 0.0f;
 
     memset(out, 0, sizeof *out);
     n_events = 0;
@@ -380,11 +417,16 @@ void control_step(const control_in_t *in, control_out_t *out)
         zero_abort();
         zero_step(&v, false);
     } else {
-        float common_acc = turn_step(&v);
+        common_acc = turn_step(&v);
         zero_step(&v, v.running && v.joy.released && c.speed == 0.0f && !control_turning());
         float opposed_acc = balance_sideways(&v, in->sup->opposed_bounded);
         drive_wheels_apart_and_together(in, opposed_acc, clampf(common_acc, COMMON_ACC_MAX), out);
         balance_front_to_back(in, &v, out);
+    }
+    if (!all_finite(in->att, common_acc)) {
+        control_init();
+        memset(out, 0, sizeof *out);
+        out->not_finite = true;
     }
     out->flags = (uint16_t)(zero_flags() | (control_turning() ? FLAG_TURNING : 0u));
     control_balance_point(&out->balance_roll_cd, &out->balance_pitch_cd);

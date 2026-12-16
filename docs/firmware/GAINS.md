@@ -13,9 +13,9 @@ to one and a half times the built-in value.
 | 1 | I | roll, opposed speed: brings A − B back to zero | units/s² per 100 units | 350 | 150 to 600 |
 | 1 | J | how fast the roll loop follows the moving balance point | 0.01 per second | 300 | 0 to 800 |
 | 1 | K | how fast the roll target follows the estimate (CT-14: at most 30) | 0.001 °/s | 30 | 0 to 30 |
-| 2 | G | pitch, lean | PWM per degree | 574 | 287 to 861 |
+| 2 | G | pitch, lean | PWM per degree | 602 | 301 to 903 |
 | 2 | H | pitch, rate | PWM per 10 °/s | 910 | 455 to 1365 |
-| 2 | I | speed of the drive wheel itself, not of its motor | PWM per count per tick | 381 | 190 to 572 |
+| 2 | I | speed of the drive wheel itself, not of its motor | PWM per count per tick | 365 | 182 to 548 |
 | 2 | J | position hold | PWM per 1000 counts | 1339 | 0 to 2678 |
 | 2 | K | kick against static friction, motor torque aimed at | PWM | 560 | 0 to 900 |
 | 3 | G | burst, turn-rate error | 1/s | 60 | 20 to 90 |

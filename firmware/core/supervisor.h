@@ -100,6 +100,9 @@ void sup_set_direction(sup_t *sup, uint16_t angle);  /* a joystick frame (PR-9, 
 
 void sup_step(sup_t *sup, const sup_in_t *in, sup_out_t *out);
 
+/* SF-22: the control law reports a number that is none. After sup_step() and before the gate: ends the run in this tick. */
+void sup_stop_not_finite(sup_t *sup, sup_out_t *out);
+
 /* Gates. */
 bool sup_motors_on(const sup_t *sup);
 bool sup_lying_still(const sup_t *sup);       /* motors off, lying, still for 2 s */

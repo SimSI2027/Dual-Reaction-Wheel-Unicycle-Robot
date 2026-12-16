@@ -67,6 +67,7 @@ typedef struct {
 } control_in_t;
 typedef struct {
     int32_t  fly_a, fly_b, drive;    /* commands; the supervisor's gate has the last word */
+    bool     not_finite;             /* SF-22: the attitude or the law holds a number that is none; commands 0, the law starts afresh */
     uint16_t flags;                  /* FLAG_TURNING, FLAG_CALIBRATING, FLAG_CAL_REFUSED */
     int16_t  balance_roll_cd, balance_pitch_cd; /* CT-14, reported in F2 */
     uint8_t  n_events;               /* F3 events 4 to 6 (turns, calibration) */

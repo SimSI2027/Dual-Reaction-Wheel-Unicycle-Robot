@@ -45,7 +45,7 @@ for an acceleration and the PWM follows.
 
 Then the built-in gains were tuned on the real C code against the spread plants and the Monte Carlo robots, because static friction, the
 belt's slack and encoder steps are not in a linear design. Sideways it moved the gains up by a third (better with noise and the moving balance
-point); front to back it raised the rate gain by a third, the speed gain by two thirds, and made the position hold far stronger than the linear optimum.
+point); front to back it raised the rate gain by a third, the speed gain by 60 %, and made the position hold far stronger than the linear optimum.
 
 ### The slack drive belt
 
@@ -62,7 +62,7 @@ the body all at once. Five things deal with it:
   limit that fed on itself, and the wheel ran away after hard pushes. This change did more for robustness than any gain.
 - **The command changes by at most 380 PWM per tick**, so it takes a few ticks to its limit. CT-8 allows 1000; this is the setting H of page 6.
 
-**What each idea brings.** The same simulated robots with five control laws (`python firmware/scripts/belt_variants.py`,
+**What each idea brings.** The same simulated robots with five control laws, as measured in S5 (`python firmware/scripts/belt_variants.py`,
 [figures/belt-variants.json](figures/belt-variants.json)). Robots 0 to 999 / 1000 to 1999 that stood to the end; none of them was used for tuning in S5:
 
 | Control law | Slack as measured, 6 to 14 counts | Slack 0 to 6, a tightened belt | Older drive model, no belt |
@@ -81,6 +81,16 @@ margins below on one plant. So differences of a few robots mean nothing. These d
 - The gentle push brings another 55, and less lean after a push (2.8° instead of 3.5°).
 - The limit by itself brings nothing; its search chose 969, which is hardly a limit, and at 380 only 782 stood. **Together with the gentle push** it costs the slack
   belt nothing and takes the older drive model from 945 to 987 and 978. Values from 300 to 450 do about equally well ([S5-LOG.md](S5-LOG.md)).
+
+### The sensor's lateness, limits and wind-up *(S7)*
+
+- **Lean and rate are carried on by one tick** (`SENSOR_LATE`). The gyro tells late what the wheel has done to the body; the encoder tells at once. So what the wheel did in the last
+  tick is added to the measured rate. One tick is the middle of what must be borne: half and one and a half were tried, both good too.
+- With that the speed gain could come down from 381 to 365 and the lean gain up from 574 to 602: more margin on the worst belt plants, at the cost of nothing on the others.
+- **The prediction remembers the command the motor got**, after the limits, not the one the law asked for.
+- **Nothing winds up**: the position hold and both trims wait while the command is at its limit, unless they would take it away from there (CT-8, `test_windup`).
+- **A value that is no number** stops the motors in the same tick (SF-22).
+- Not changed: the sensor's low-pass filter. The next faster setting gains about 1 ms and lets more motor vibration through, which only the robot can show.
 
 ### The balance point
 
@@ -119,17 +129,46 @@ no gain. `test_control` feeds the law noise and extreme gains and checks the lim
 
 ## Margins
 
-Linear model, one loop at a time, all 15 plants (`design_control.py --check` runs in CI).
+Linear model of the loops as built, one at a time, over all 15 plants: **worst plant / middle plant**. `design_control.py --check` runs in CI and demands on every plant: peak
+sensitivity at most 3.5, at most 4.5 with the sensor 5 ms later, stable with 10 ms; the motor's effect may fall to 0.75 and rise to 1.5.
 
-| | Sideways | Front to back, slack belt (taken as tight) | Front to back, older drive model |
+| | Sideways | Front to back, belt (taken as tight) | Front to back, older drive |
 |---|---|---|---|
-| Peak sensitivity, identified delay (2 is good, smaller is better) | 1.3 to 1.5 | 1.9 to 3.3 | 1.7 to 3.0 |
-| … 5 ms more delay | 1.5 to 1.9 | 3.0 to 3.9 | 2.8 to 3.4 |
-| … 10 ms more delay | 1.9 to 2.6 | 8 to 32 | 6 to 11 |
-| Motor effect may fall to / rise to, on every plant | 0.45 / 3.0 | 0.50 / 2.4 | 0.70 / 2.2 |
+| **Gain margin**: motor effect may fall to | 0.45 / 0.35 | 0.50 / 0.40 | 0.75 / 0.65 |
+| … may rise to | 3.0 / 3.7 | 4.0 / 4.0 or more | 2.1 / 2.4 |
+| **Phase margin** | 44° / 56° | 20° / 37° | 39° / 58° |
+| Motor command later by, until unstable | 35 / 44 ms | 30 / 51 ms | 77 / 93 ms |
+| **Angle sensor** later by, still stable | 20 / 25 ms | 10 / 15 ms | 15 / 15 ms |
+| Peak sensitivity (2 is good, smaller is better) | 1.5 / 1.4 | 3.0 / 1.6 | 3.2 / 2.0 |
+| … sensor 5 ms later than identified | 1.9 / 1.7 | **2.8 / 2.0** (before S7: 3.9) | **3.1 / 2.1** (3.3) |
+| … 10 ms later | 2.6 / 2.2 | 4.4 / 3.8 (before: 32) | 4.3 / 3.6 (11) |
 
-**Front to back is the weak axis**, and 10 ms more delay is its limit: the linear loop is then only just stable. So the delay is the first thing to measure on the robot,
-before the first start.
+Heading has no such margin: it is turned in bursts with the floor holding in between, not by a steady loop.
+
+**The weak spot is still the lateness of the angle sensor front to back**, no longer at 10 ms but beyond it. Robots of 500 that stand with every sensor later by that much:
+
+| | 0 | 5 ms | 10 ms | 15 ms | 20 ms |
+|---|---|---|---|---|---|
+| belt, before S7 | 494 | 494 | 494 | 447 | 252 |
+| belt, now | 494 | 494 | 494 | 494 | 454 |
+| older drive, before | 494 | 493 | 475 | 401 | 290 |
+| older drive, now | 493 | 494 | 491 | 460 | 363 |
+
+(6 of the 500 never start, their sensor is too noisy to settle.) 5 ms more are borne with margin; from 15 ms on it gets worse quickly. So the delay stays the first thing to measure
+on the robot, before the first start.
+
+**What the linear table leaves out**, three things the firmware does:
+
+| | Belt | Older drive |
+|---|---|---|
+| **Small commands, below 198 PWM**: the friction term makes the gain 2.19 times as large. Peak sensitivity / the same with the sensor 5 ms later | 1.8 / unstable or nearly so (36) | one plant unstable / all unstable |
+| **Fast wheel**: beyond 10 counts per tick a faster wheel counts for 0.6. Peak sensitivity | 3.3 | one plant unstable, very slowly |
+| **Command limits**: largest sudden turn rate caught, with ±6000 PWM only / with 380 per tick as well | 203 / 134 °/s | 185 / 134 °/s |
+| … the same with the sensor 10 ms later | 181 / 101 °/s (before S7 with 380: 55) | 169 / 123 °/s |
+
+- Unstable for small commands means **a small rocking at rest, not a fall**: as it grows, the gain falls back to the normal one. The model has no static friction here; with it,
+  the simulated robots sway 0.2° to 0.3°. Expect a small rocking on the robot and look for it.
+- The eased case is a wheel that stays fast. In the simulation it is fast for moments only, in a hard catch.
 
 ## Monte Carlo
 
@@ -141,22 +180,22 @@ The drive has the slack belt, 6 to 14 counts. The last two columns: the older dr
 |---|---|---|---|---|
 | none | 328 of 329 | 339 of 340 | 328 of 329 | 338 of 340 |
 | 5 ms | 324 of 324 | 321 of 322 | 324 of 324 | 320 of 322 |
-| 10 ms | 345 of 347 | 334 of 338 | 335 of 347 | 320 of 338 |
-| **all** | **997** | **994** | **987** | **978** |
+| 10 ms | 345 of 347 | 334 of 338 | 344 of 347 | 331 of 338 |
+| **all** | **997** | **994** | **996** | **989** |
+| before S7 | 997 | 994 | 987 | 978 |
 | before S5 | 655 | 687 | 950 | 953 |
-| finished the 90° turn | 940 | 951 | 943 | 939 |
+| finished the 90° turn | 973 | 966 | 951 | 953 |
 
-With the belt, all 9 that did not stand never started (reason 24). With the older drive 26 fell, all within two seconds of the front-to-back push and
-24 of them with a sensor 10 ms later than identified.
+With the belt, all 9 that did not stand never started (reason 24). With the older drive the same 9, 5 fell (before S7: 26) and one was stopped by the drive wheel's rule.
 
 | Of those that stood, robots 0 to 999, belt | Median | 95 % | Worst |
 |---|---|---|---|
-| Sway sideways, standard deviation | 0.09° | 0.17° | 0.50° |
-| Sway front to back (before: 0.77° / 4.65° / 6.37°) | 0.27° | 1.15° | 3.13° |
-| Largest lean after the two pushes (before: 5.1° / 9.9° / 12.1°) | 2.8° | 4.7° | 8.6° |
+| Sway sideways, standard deviation | 0.10° | 0.18° | 0.60° |
+| Sway front to back (before S7: 0.27° / 1.15° / 3.13°) | 0.22° | 0.56° | 1.30° |
+| Largest lean after the two pushes (before S7: 2.8° / 4.7° / 8.6°) | 2.5° | 4.2° | 6.6° |
 | Fastest reaction wheel (the rules stop at 72 and 85) | 56 | 60 | 65 |
-| 90° turn, error in truth | 0.4° | 7.6° | not finished |
-| Balance-point estimate, error | 0.07° | 0.26° | 0.57° |
+| 90° turn, error in truth (before S7: 0.4° / 7.6°) | 0.4° | 1.5° | 34° |
+| Balance-point estimate, error (before S7: 0.07° / 0.26° / 0.57°) | 0.04° | 0.14° | 0.29° |
 
 **Robot 1862**, the one that rocked by 8° and ran away in S4 without any extra delay. Cause: on most robots a rolling wheel pushes the body back a
 little, which calms the position hold; this one's numbers cancel that push, so the strong position hold of S4 winds up a slow swing
@@ -177,7 +216,8 @@ The specification marks them *(default)*: to be tuned in S2 and S3.
 
 ## Known weaknesses
 
-- **Delay, still**: see the margins above. With a slack belt and 10 ms more delay the linear loop is stable but has next to no margin left.
+- **Delay, still**: see the margins above. 10 ms more than identified are borne with little margin, 15 ms no longer by all.
+- **Small commands** with a late sensor: a rocking at rest is likely, see above.
 - **C1** lands within 0.08° of the balance point, a **360° turn** within 1.8°, in 19 of 20 simulated runs (M9, M10; the limits are 0.1° and 2°). Until S7 both passed or
   failed by chance (QUESTIONS Q23).
 - **A blocked reaction wheel** (M4): noticed within 0.8 s in 40 of 40 simulated cases since S5 (before, 3 of 40 took longer than the 1 s allowed). In the model a blocked wheel still pushes the body, which a real one cannot. The run still stops in

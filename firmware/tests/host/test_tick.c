@@ -101,6 +101,21 @@ int main(void)
     CHECK(!out.motors.enable);
     running(); in.button_click = true; tick(); CHECK(!out.motors.enable);
 
+    /* a number that is none, in the law or in the attitude: off in the same tick, reason 8 (SF-22) */
+    running();
+    stub_not_finite = true;
+    tick();
+    CHECK(!out.motors.enable && out.motors.fly_a == 0 && out.motors.fly_b == 0 && out.motors.drive == 0);
+    fw_status(&s);
+    CHECK_EQ(s.reason, REASON_SENSOR);
+    stub_not_finite = false;
+    tick_with(START, 5);
+    CHECK(!out.motors.enable); /* held like every fault (SF-12) */
+    power_on();
+    stub_not_finite = true;
+    tick_with(START, 5); /* also when it was there before the start */
+    CHECK(!out.motors.enable);
+
     /* dead-man through the whole tick: 3.0 s without a frame (SF-6) */
     power_on();
     tick_with(START, 5);

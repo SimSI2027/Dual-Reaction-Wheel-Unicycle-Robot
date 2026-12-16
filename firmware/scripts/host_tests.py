@@ -64,6 +64,7 @@ TESTS = {
     "update": ["tests/host/test_update.c", "core/fw_tick.c", *CORE, ATTITUDE, *STUBS, "boot/bl_decide.c", "boot/bl_journal.c"],
     "attitude": ["tests/host/test_attitude.c", ATTITUDE],
     "control": ["tests/host/test_control.c", *CONTROL, "core/settings.c", "core/joystick.c"],
+    "windup": ["tests/host/test_windup.c", *[f for f in CONTROL if f != "core/control.c"], "core/settings.c", "core/joystick.c"],
     "hal": ["tests/host/test_hal.c", "hal/stm32f1/chip.c", "hal/stm32f1/serial.c", "hal/stm32f1/hal_f103.c", "hal/stm32f1/wiring.c", "hal/stm32f1/ticker.c",
             "hal/stm32f1/i2c_soft.c",
             "hal/stm32f1/imu.c", "hal/stm32f1/eeprom.c", "core/fw_tick.c", *CORE, ATTITUDE, *CONTROL],

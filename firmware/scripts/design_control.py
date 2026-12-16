@@ -5,7 +5,9 @@
     python firmware/scripts/design_control.py          # gains and margins, as docs/firmware/CONTROL.md quotes them
     python firmware/scripts/design_control.py --check  # exit status 1 if a required margin is missing
 
-The model is the data pack's (docs/research/data-pack/model), taken linear: no static friction, no limits. Front to back that is
+The model is the data pack's (docs/research/data-pack/model), taken linear: no static friction, no limits. What the firmware does
+beyond that is put in apart: the friction term as more gain (it acts so on a small command), the easing as less speed gain (on a
+fast wheel), the limits of the command and of its change per tick in a simulated push. Front to back the plant is
 the drive with the belt (belt.json) while the belt is tight; what its slack does only a simulation can say (monte_carlo.py). The
 older drive, fitted without a belt, is checked too.
 The gains are read from core/settings.c and core/control.c, so this measures what is really built.
@@ -103,7 +105,9 @@ PAST = 12
 class Loop:
     """One plant with one axis of control.c around it. Built by feeding unit vectors through one tick of both."""
 
-    def __init__(self, axis: str, params: dict, extra: int):
+    def __init__(self, axis: str, params: dict, extra: int, boost: float = 1.0, speed: float = 1.0):
+        """boost: what the friction term makes of a small command; speed: the share `eased` leaves of the speed gain"""
+        self.boost, self.speed = boost, speed
         A, B, lag = (sideways if axis == "roll" else front_to_back)(params)
         self.axis, self.extra, self.n = axis, extra, len(A)
         whole, part = int(lag), lag - int(lag)
@@ -128,11 +132,13 @@ class Loop:
             u = -(k[0] * (lean - trim) + k[1] * rate + k[2] * speed) - c_array("ROLL_PAST") @ past[:5]
             torque = 0.0  # front to back only
         else:
-            k = np.array([GAIN[5], 0.1 * GAIN[6], GAIN[7], 0.001 * GAIN[8]])
+            k = np.array([GAIN[5], 0.1 * GAIN[6], GAIN[7] * self.speed, 0.001 * GAIN[8]])
             learn, fall, react, speed = c_value("PITCH_TRIM_RATE"), c_value("PITCH_FALL"), c_value("PITCH_REACTION"), x[2]
             gained = rate - last_rate - react * (speed - last_speed) + fall * c_value("LEAN_PER_SPEED") * speed * T
             trim = trim + learn * (T * (lean - trim) - gained / fall)
-            u = k[0] * (lean - trim) + k[1] * rate + k[2] * speed + k[3] * x[4] - c_value("PITCH_TORQUE") * torque - PITCH_PAST @ past[:2]
+            late, off = c_value("SENSOR_LATE"), lean - trim  # carried on over the sensor's lateness, as in control.c
+            ahead = rate + late * (fall * T * off + react * (speed - last_speed))
+            u = k[0] * (off + late * T * rate) + k[1] * ahead + k[2] * speed + k[3] * x[4] - c_value("PITCH_TORQUE") * torque - PITCH_PAST @ past[:2]
             torque = torque + c_value("DRIVE_LAG") * (past[2] - torque)
         return u, (trim, rate, speed, torque)
 
@@ -142,7 +148,7 @@ class Loop:
         new = np.zeros(self.size)
         new[:n] = self.Ad @ x[:n]
         for back, g in self.arrive:
-            new[:n] += g * gain * x[n + back - 1]  # back is at least 1: no plant answers within the tick
+            new[:n] += g * gain * self.boost * x[n + back - 1]  # back is at least 1: no plant answers within the tick
         new[n] = self.law(x)[0]
         new[n + 1:n + PAST] = x[n:n + PAST - 1]
         if e:
@@ -158,22 +164,82 @@ class Loop:
         """magnitude of the slowest mode per tick; below 1 = stable"""
         return float(np.abs(np.linalg.eigvals(self.closed(gain))).max())
 
+    def sensitivity(self, w: np.ndarray) -> np.ndarray:
+        """what the loop makes of a push at the motor command, at these frequencies (rad/s)"""
+        # A push d is added to what the plant gets, unseen by the law: it arrives like a command, so S = 1 + C (zI - M)^-1 d
+        z = np.exp(1j * w * T)
+        into = np.zeros((len(w), self.size), complex)
+        for back, g in self.arrive:
+            into[:, :self.n] += g * self.boost * z[:, None] ** -back
+        return 1 + np.linalg.solve(z[:, None, None] * self.I - self.closed(), into[..., None])[..., 0] @ self.C
+
     def peak_sensitivity(self) -> float:
         """the largest amplification of a disturbance at the motor command; 1 / it = distance to the edge of stability"""
-        # A push d is added to what the plant gets, unseen by the law: it arrives like a command, so S = 1 + C (zI - M)^-1 d
-        closed, worst = self.closed(), 0.0
-        for w in np.geomspace(0.3, np.pi / T * 0.98, 160):
-            z = np.exp(1j * w * T)
-            into = np.zeros(self.size, complex)
-            for back, g in self.arrive:
-                into[:self.n] += g * z ** -back
-            worst = max(worst, abs(1 + self.C @ np.linalg.solve(z * self.I - closed, into)))
-        return float(worst)
+        return float(np.abs(self.sensitivity(np.geomspace(0.3, np.pi / T * 0.98, 160))).max())
+
+    def phase_margin(self) -> tuple[float, float]:
+        """deg of lag at the motor command that the loop bears, and the same as a time in ms: the least of all its crossings"""
+        w = np.geomspace(0.3, np.pi / T * 0.98, 800)
+        loop = 1 / self.sensitivity(w) - 1  # the sign such that -1 is the edge
+        at = np.nonzero(np.diff(np.abs(loop) > 1))[0]
+        lag = np.degrees(np.angle(-loop[at])) % 360  # how far the loop may turn back until it meets -1
+        turn = np.minimum(lag, 360 - lag)
+        return float(turn.min()), float((np.radians(lag) / w[at]).min() * 1000)
+
+    def largest_push(self, step: float, most: float) -> float:
+        """deg/s: the largest sudden turn rate the loop catches when the command is limited to `most` and changes by `step` a tick"""
+        kicks = np.arange(1.0, 301.0)
+        x = np.zeros((self.size, len(kicks)))
+        x[1] = kicks
+        free = self.closed()
+        arrive = np.array([g for _, g in self.arrive]).T * self.boost  # what the plant gets of the last commands
+        rows = [self.n + back - 1 for back, _ in self.arrive]
+        lost = np.zeros(len(kicks), bool)
+        for _ in range(1000):  # 5 s
+            new = free @ x
+            new[:self.n] = self.Ad @ x[:self.n] + arrive @ x[rows]
+            new[self.n] = np.clip(x[self.n] + np.clip(self.C @ x - x[self.n], -step, step), -most, most)
+            lost |= np.abs(new[0]) > 25.0
+            x = np.where(lost, 0.0, new)
+        return float(kicks[np.argmax(lost)] - 1) if lost.any() else float(kicks[-1])
+
+    def delay_borne(self, axis: str, params: dict) -> int:
+        """ticks the angle sensor may be later than identified before the loop is unstable"""
+        return next((e for e in range(1, 12) if Loop(axis, params, e, self.boost, self.speed).slowest() >= 1), 12) - 1
 
     def gain_margin(self) -> tuple[float, float]:
         low = next((g for g in np.arange(0.95, 0.0, -0.05) if self.slowest(g) >= 1), 0.0)
         high = next((g for g in np.arange(1.05, 4.0, 0.05) if self.slowest(g) >= 1), 4.0)
         return float(low), float(high)
+
+
+def as_built() -> None:
+    """Gain, phase and delay margins per axis with what the linear table leaves out (docs/firmware/CONTROL.md, Margins)."""
+    friction = 1 + c_value("DRIVE_FRICTION") / c_value("FRICTION_SOFT")
+    step = float(re.search(r"BELT\[SETTINGS_BELT\] = \{\{.*?\}, \{\d+, \d+, (\d+)\}", SETTINGS).group(1))
+    print("\nas built, over all 15 plants (worst / median): gain down to, up to | phase, deg | motor later by, ms | sensor later by, ticks | peak sensitivity with 0, 1, 2 of them")
+    for title, axis, plants, boost, speed in (
+            ("sideways", "roll", PLANTS, 1, 1),
+            ("front to back, belt", "pitch", BELT_PLANTS, 1, 1), ("  small, below 198 PWM", "pitch", BELT_PLANTS, friction, 1),
+            ("  fast, speed gain eased", "pitch", BELT_PLANTS, 1, c_value("SPEED_REST")),
+            ("front to back, older drive", "pitch", PLANTS, 1, 1), ("  small, below 198 PWM", "pitch", PLANTS, friction, 1),
+            ("  fast, speed gain eased", "pitch", PLANTS, 1, c_value("SPEED_REST"))):
+        loops = [Loop(axis, p, 0, boost, speed) for p in plants]
+        steady = [l for l in loops if l.slowest() < 1]
+        low, high = zip(*(l.gain_margin() for l in steady))
+        phase, ms = zip(*(l.phase_margin() for l in steady))
+        borne = [l.delay_borne(axis, p) for l, p in zip(loops, plants) if l.slowest() < 1]
+        peaks = []
+        for e in (0, 1, 2):
+            v = [l.peak_sensitivity() if l.slowest() < 1 else np.inf for l in (Loop(axis, p, e, boost, speed) for p in plants)]
+            peaks.append(f"{max(v):.1f}/{np.median(v):.1f}" + (f" ({sum(np.isinf(v))} unstable)" if np.isinf(v).any() else ""))
+        print(f"  {title:27}| {max(low):.2f}/{np.median(low):.2f}  {min(high):.2f}/{np.median(high):.2f} | {min(phase):.0f}/{np.median(phase):.0f} | "
+              f"{min(ms):.0f}/{np.median(ms):.0f} | {min(borne)}/{np.median(borne):.0f} | " + "  ".join(peaks))
+        if axis == "pitch" and boost == 1 and speed == 1:
+            for what, change in (("limit 6000 PWM", 1e9), (f"and {step:.0f} PWM a tick", step)):
+                push = [[Loop(axis, p, e).largest_push(change, 6000.0) for p in plants] for e in (0, 2)]
+                print(f"  {'':27}  {what}: catches a push of {min(push[0]):.0f}/{np.median(push[0]):.0f} deg/s, "
+                      f"{min(push[1]):.0f}/{np.median(push[1]):.0f} with the sensor 2 ticks later")
 
 
 def main(argv: list[str]) -> int:
@@ -191,14 +257,18 @@ def main(argv: list[str]) -> int:
     for axis, plants, title in (("roll", PLANTS, "sideways"), ("pitch", BELT_PLANTS, "front to back, drive with a belt"),
                                 ("pitch", PLANTS, "front to back, the older drive")):
         print(f"\n{title}: plant | peak sensitivity with 0, 1, 2 ticks more delay | gain may be lowered to / raised to")
+        worst = [0.0, 0.0, 0.0]
         for v, p in enumerate(plants):
             loops = [Loop(axis, p, e) for e in (0, 1, 2)]
             peaks = [l.peak_sensitivity() if l.slowest() < 1 else float("inf") for l in loops]
             low, high = loops[0].gain_margin()
             print(f"  {v:2} | " + "  ".join(f"{x:5.2f}" for x in peaks) + f" | {low:.2f}  {high:.2f}")
-            if peaks[0] > 3.5 or not np.isfinite(peaks[2]) or low > 0.75 or high < 1.5:
+            if peaks[0] > 3.5 or peaks[1] > 4.5 or not np.isfinite(peaks[2]) or low > 0.75 or high < 1.5:
                 bad += 1
                 print("       less than required")
+            worst = [max(a, b) for a, b in zip(worst, peaks)]
+        print("  worst " + "  ".join(f"{x:5.2f}" for x in worst) + " (required: 3.5, 4.5, stable)")
+    as_built()
     return 1 if bad and "--check" in argv else 0
 
 

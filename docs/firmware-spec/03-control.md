@@ -53,7 +53,8 @@ From the data pack and its model; each point shapes a requirement below.
   of a run without keys stays within ±10 (stock median 19, 1.0.0 with its trim 6).
 - **CT-8** Output limits: flywheel commands ±3500, changing by at most 800 per tick; drive ±6000, changing by at most 1000 per tick
   *(default)*. Derivative action works on measured rates, never on a change of target (no kick). Every integrator is limited, stops
-  integrating while its output is at a limit, and starts from zero at each start.
+  integrating while its output is at a limit, and starts from zero at each start. *(S7, approval Q24: now checked for every integrator.
+  "At a limit" = the command is at its largest value, in the soft start the share allowed then. The change per tick is not meant, Q25.)*
 
 ## Drive
 

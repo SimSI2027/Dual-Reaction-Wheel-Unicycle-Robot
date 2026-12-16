@@ -1,0 +1,169 @@
+/* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
+/* SPDX-License-Identifier: MIT */
+/*
+ * CT-8, every integrator: waits while the command it adds to is at its limit,
+ * unless it takes the command away from there. The prediction counts on the
+ * command the motor got. SF-22: a number that is not finite is reported, gives
+ * no command and is gone in the next run.
+ *
+ * What is checked cannot be seen from outside, so this includes the source.
+ */
+#include "../../core/control.c"
+
+#include "t.h"
+
+static attitude_t att;
+static sup_out_t sup;
+static control_in_t in;
+static control_out_t out;
+
+void attitude_heading_held(bool held) { (void)held; }
+
+/* Balanced, running, and with this share of the full command allowed. */
+static void fresh(uint16_t share)
+{
+    memset(&att, 0, sizeof att);
+    memset(&sup, 0, sizeof sup);
+    memset(&in, 0, sizeof in);
+    att.roll_deg = 3.0f;
+    att.pitch_deg = 1.0f;
+    in.enc_fly_a = 4;
+    in.enc_fly_b = -4;
+    in.att = &att;
+    in.sup = &sup;
+    settings_init();
+    CHECK(settings_set_gain(9, 0)); /* no kicks */
+    control_init();
+    sup.mode = MODE_RUNNING;
+    sup.motors_on = true;
+    sup.authority_permille = share;
+}
+
+static void ticks(int n) { while (n-- > 0) { control_step(&in, &out); } }
+
+/* The wheel is off its place and rolls further away, or back. */
+static void position(void)
+{
+    for (int dir = -1; dir <= 1; dir += 2) {
+        fresh(1000);
+        in.enc_drive = (int16_t)(2 * dir);
+        ticks(20);
+        CHECK(c.position * (float)dir > 20.0f); /* free: it adds up */
+
+        fresh(50);
+        in.enc_drive = (int16_t)(2 * dir);
+        att.pitch_deg = 1.0f + 4.0f * (float)dir; /* the lean alone asks for more than the limit */
+        ticks(10);
+        CHECK(abs(out.drive) == 300);
+        const float before = c.position;
+        ticks(200);
+        CHECK(abs(out.drive) == 300 && c.position == before);
+        in.enc_drive = (int16_t)(-2 * dir); /* back: that may always be counted */
+        ticks(20);
+        CHECK((before - c.position) * (float)dir > 10.0f);
+    }
+}
+
+/* Leaning against the limit the trim may only grow towards the lean, which asks for less; not away from it. */
+static void pitch_trim(void)
+{
+    for (int dir = -1; dir <= 1; dir += 2) {
+        fresh(50);
+        att.pitch_deg = 1.0f + 4.0f * (float)dir;
+        ticks(10);
+        float before = c.pitch_trim;
+        ticks(100);
+        CHECK(abs(out.drive) == 300 && (c.pitch_trim - before) * (float)dir > 0.1f);
+        before = c.pitch_trim;
+        for (int k = 0; k < 20; k++) { att.pitch_rate += 10.0f * (float)dir; ticks(1); } /* falls faster than its lean explains */
+        CHECK(abs(out.drive) == 300 && c.pitch_trim == before);
+
+        fresh(1000); /* free: the same motion moves it */
+        for (int k = 0; k < 5; k++) { att.pitch_rate += 10.0f * (float)dir; ticks(1); }
+        CHECK(c.pitch_trim * (float)dir < -0.1f);
+    }
+}
+
+static void roll_trim(void)
+{
+    for (int dir = -1; dir <= 1; dir += 2) {
+        fresh(50);
+        att.roll_deg = 3.0f - 2.0f * (float)dir; /* asks for more A - B with dir = 1 */
+        ticks(10);
+        CHECK(abs(out.fly_a) == 175 && abs(out.fly_b) == 175);
+        float before = c.trim;
+        ticks(20);
+        CHECK((before - c.trim) * (float)dir > 0.1f); /* towards the lean: asks for less */
+        before = c.trim;
+        for (int k = 0; k < 20; k++) { att.roll_rate -= 5.0f * (float)dir; ticks(1); } /* would move the trim with dir */
+        CHECK(abs(out.fly_a) == 175 && abs(out.fly_b) == 175 && c.trim == before);
+
+        fresh(1000);
+        for (int k = 0; k < 5; k++) { att.roll_rate -= 5.0f * (float)dir; ticks(1); }
+        CHECK(c.trim * (float)dir > 0.01f);
+    }
+}
+
+static void tight(void)
+{
+    settings_t s = *settings_get();
+    s.belt[BELT_SLACK] = 0;
+    CHECK(settings_apply(&s));
+}
+
+/* Step limit and soft start hold the command back: the prediction holds what went out, not what was asked. */
+static void prediction(void)
+{
+    fresh(1000);
+    tight();
+    ticks(5);
+    att.pitch_deg = 5.0f;
+    ticks(1);
+    CHECK(out.drive == -380);
+    CHECK(fabsf(c.pitch_past[0] - (380.0f - DRIVE_FRICTION)) < 1.0f);
+    fresh(50);
+    tight();
+    att.pitch_deg = 5.0f;
+    ticks(30);
+    CHECK(out.drive == -300 && fabsf(c.pitch_past[0] - (300.0f - DRIVE_FRICTION)) < 1.0f);
+}
+
+/* SF-22 */
+static void not_finite(void)
+{
+    static const float BAD[] = {NAN, INFINITY, -INFINITY};
+    float *const value[] = {&att.roll_deg, &att.pitch_deg, &att.heading_deg, &att.roll_rate, &att.pitch_rate, &att.turn_rate,
+                            &c.trim, &c.pitch_trim, &c.position, &c.kick, &c.gap, &c.wheel, &c.torque, &c.torque_now,
+                            &c.roll_past[4], &c.pitch_past[2], &c.speed, &c.acc_a[1], &c.acc_b[0], &c.last_rate, &c.last_pitch_rate};
+    for (size_t k = 0; k < sizeof value / sizeof value[0]; k++) {
+        for (int b = 0; b < 3; b++) {
+            fresh(1000);
+            att.pitch_deg = 2.0f;
+            ticks(20);
+            CHECK(!out.not_finite && out.drive != 0);
+            *value[k] = BAD[b];
+            bool seen = false;
+            for (int n = 0; n < 5 && !seen; n++) { /* an old command needs a few ticks to come up */
+                ticks(1);
+                seen = out.not_finite;
+                CHECK(!seen || (out.fly_a == 0 && out.fly_b == 0 && out.drive == 0));
+                CHECK(abs(out.fly_a) <= FLY_CMD_MAX && abs(out.fly_b) <= FLY_CMD_MAX && abs(out.drive) <= DRIVE_CMD_MAX);
+            }
+            CHECK(seen || (b > 0 && all_finite(&att, 0.0f))); /* an infinite one may have been cut to its limit: gone as well */
+            att = (attitude_t){.roll_deg = 3.0f, .pitch_deg = 2.0f};
+            ticks(20);
+            CHECK(!out.not_finite && out.drive != 0); /* nothing of it is left */
+        }
+    }
+    CHECK(fw_round(NAN) == 0 && fw_round(INFINITY) == 0 && fw_round(-INFINITY) == 0 && fw_round(-2.5f) == -3);
+}
+
+int main(void)
+{
+    position();
+    pitch_trim();
+    roll_trim();
+    prediction();
+    not_finite();
+    return t_done("windup");
+}
