@@ -8,7 +8,7 @@ namespace BalanceControl.Core.Devices.Unicycle;
 /// <summary>
 /// The robot's status line, about five a second, cut into notifications of up to 20 bytes:
 /// <c>  A:1.7B:-99.0C:24.60VD:0E:0F:0G700H3I33J5K25; </c>. A and B are the two angles, C the battery,
-/// D and E the flywheels, F the drive wheel, G to K one page of gains. A line that lost a piece on
+/// D and E the reaction wheels, F the drive wheel, G to K one page of gains. A line that lost a piece on
 /// the way is reported as garbled, never guessed at.
 /// </summary>
 public sealed partial class UnicycleStatusDecoder : ITelemetryDecoder

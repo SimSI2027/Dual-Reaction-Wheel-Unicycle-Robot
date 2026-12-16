@@ -76,12 +76,26 @@ public sealed class DrivingFeelTests
     [Fact]
     public void A_newer_firmware_is_shown_but_its_commands_are_not_offered()
     {
-        var newer = Read(300, 100, 200, 0, 0);
+        var newer = Read(300, 100, 300, 0, 0);
         var view = FirmwareView.From(new SafetyStatus { IsConnected = true, Profile = Uni, Firmware = newer }, Snapshot(newer));
-        Assert.Equal("Reworked firmware 2.0.0", view.Name);
+        Assert.Equal("Reworked firmware 3.0.0", view.Name);
         Assert.False(view.HasZeroCommands);
         Assert.StartsWith("Newer than this app knows", view.Detail, StringComparison.Ordinal);
-        Assert.StartsWith("No dead-man:", view.DeadMan, StringComparison.Ordinal); // not known, so not promised
+        Assert.StartsWith("No dead-man", view.DeadMan, StringComparison.Ordinal); // not known, so not promised
+    }
+
+    [Fact]
+    public void An_open_firmware_is_named_and_says_when_its_support_is_off()
+    {
+        var open = Read(300, 100, 200, 0, 2);
+        var on = FirmwareView.From(new SafetyStatus { IsConnected = true, Profile = Uni, Firmware = open, OpenFirmwareSupport = true }, Snapshot(open));
+        Assert.Equal(("Open firmware 2.0.0", true, Tone.Safe), (on.Name, on.HasZeroCommands, on.DeadManTone));
+
+        var without = open.WithoutCommands();
+        var off = FirmwareView.From(new SafetyStatus { IsConnected = true, Profile = Uni, Firmware = without }, Snapshot(without));
+        Assert.Contains("Settings, Experimental", off.Detail, StringComparison.Ordinal);
+        Assert.Equal((false, Tone.Caution), (off.HasZeroCommands, off.DeadManTone));
+        Assert.StartsWith("No dead-man is relied on", off.DeadMan, StringComparison.Ordinal);
     }
 
     /// <summary>The two zero commands leave the app only through the safety controller's own gates.</summary>

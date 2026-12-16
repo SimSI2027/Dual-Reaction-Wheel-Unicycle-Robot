@@ -139,6 +139,28 @@
                                    AutomationProperties.HelpText="{Binding Live.CalibrateHint}" AutomationProperties.Name="Calibrate the balance zero" />
                         <TextBlock Margin="{StaticResource Gap.Left.M}" VerticalAlignment="Center" c:Semantic.Tone="Caution" Style="{StaticResource Text.Toned}" Text="{Binding Live.CalibrationNote}" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
+                    <!--  Only with an open firmware 2.x whose support is on.  -->
+                    <StackPanel Margin="{StaticResource Gap.Above.S}" Visibility="{Binding Live.HasTurns, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Turn by angle">
+                        <TextBlock Style="{StaticResource Text.Secondary}" Text="Turn on the spot by" />
+                        <WrapPanel Margin="{StaticResource Gap.Above.XS}">
+                            <ItemsControl Focusable="False" IsTabStop="False" ItemsSource="{Binding Turns}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding DataContext.TurnCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Content="{Binding Label}" IsEnabled="{Binding IsPossible}"
+                                                   ToolTip="{Binding Hint}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding Hint}" AutomationProperties.Name="{Binding Name}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding EndTurnCommand}" Content="End the turn" IsEnabled="{Binding Live.IsTurningBy}" ToolTip="The robot stays where it is now and keeps balancing" ToolTipService.ShowOnDisabled="True" />
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.TurnNote}" Visibility="{Binding Live.TurnNote, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock c:Semantic.Tone="Caution" Style="{StaticResource Text.Toned}" Text="{Binding TurnMessage}" Visibility="{Binding TurnMessage, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
                 </StackPanel>
                 <ui:Button Grid.Column="1" MinWidth="{StaticResource Size.Button.Min}" Margin="{StaticResource Gap.Left.L}" VerticalAlignment="Center" Appearance="Caution" Command="{Binding StartCommand}" Content="Start"
                            IsEnabled="{Binding Live.CanStart}" ToolTip="Enter does the same, and A on a controller" AutomationProperties.AcceleratorKey="Enter" AutomationProperties.Name="Start balancing" />

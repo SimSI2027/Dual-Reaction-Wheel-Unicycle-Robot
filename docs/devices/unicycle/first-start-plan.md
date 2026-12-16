@@ -14,12 +14,12 @@ app also writes its calm settings after each switch-on, while the robot lies sti
 > **Power switch first. Let it fall. Never catch it.**
 
 1. Anything unexpected: power switch. Do not look at the screen first.
-2. Switch out of reach, or a hand would have to pass a flywheel: push the robot over with the stick. Past 15° its
+2. Switch out of reach, or a hand would have to pass a reaction wheel: push the robot over with the stick. Past 15° its
    firmware cuts the motors.
 3. Space on the PC is the third choice until step 4 has passed.
 4. After an abort: no more runs today. Note what happened.
 
-**Before touching the robot after any run:** both flywheels stand still, then switch it off.
+**Before touching the robot after any run:** both reaction wheels stand still, then switch it off.
 
 ## Before you begin
 
@@ -50,13 +50,13 @@ Robot lying on the mat. Switch on, hands off for 15 s. Start the app: `.\Start-B
 
 | Do | Pass |
 |---|---|
-| Find the robot, connect | "Flywheel unicycle", about 5 Hz, at least 24.0 V, flywheels and drive wheel 0 |
+| Find the robot, connect | "Dual-reaction-wheel unicycle", about 5 Hz, at least 24.0 V, reaction wheels and drive wheel 0 |
 | Compare the two zeros on row 5 of the robot's screen with the app (Drive page) | the same: 3.0 and 1.0. If not: **no start**, note both |
 | Press the red **STOP** button once | nothing moves. Event log: `stop`, then `neutral`, both acknowledged |
 
 ## Step 3: balance point (4 min)
 
-Motors off. Hands on the frame, away from the flywheels and from the robot's own button.
+Motors off. Hands on the frame, away from the reaction wheels and from the robot's own button.
 
 1. Hold it upright and find the angle where it tips neither way. Come from both sides: friction hides the true point.
 2. Keep it there for 10 seconds, then press **Record** (Drive page): the app averages those 10 seconds, so a wobbling hand is fine.
@@ -65,8 +65,8 @@ Motors off. Hands on the frame, away from the flywheels and from the robot's own
 | App says | Go on? |
 |---|---|
 | "Good" (up to 1° off) | yes |
-| "Your decision" (1° to 2°) | your choice. The flywheels may turn steadily. Suggested: no |
-| "No start" (over 2°, or the three differ by more than 1°) | **no.** Stop here. A wrong zero runs the flywheels to full speed |
+| "Your decision" (1° to 2°) | your choice. The reaction wheels may turn steadily. Suggested: no |
+| "No start" (over 2°, or the three differ by more than 1°) | **no.** Stop here. A wrong zero runs the reaction wheels to full speed |
 
 Lay it down again.
 
@@ -83,14 +83,14 @@ Drive page. Run length **3 s**.
 
 | | Pass | Fail |
 |---|---|---|
-| **4a** Space | the motors stop within half a second of Space, the robot falls onto the mat, the flywheels run down. Event log: "not balancing any more" | it goes on after Space: **power switch** |
+| **4a** Space | the motors stop within half a second of Space, the robot falls onto the mat, the reaction wheels run down. Event log: "not balancing any more" | it goes on after Space: **power switch** |
 | **4b** the same without Space | it stops by itself after 3 s | still running after 4 s: **power switch** |
 
-- Flywheels slow and changing direction: good. Both getting faster and faster: power switch. The app also stops them.
+- Reaction wheels slow and changing direction: good. Both getting faster and faster: power switch. The app also stops them.
 - It falls over before Space: not a pass for 4a, because the firmware may have stopped the motors. Try once more.
 - **4a failed: no more runs.** Stop from the PC does not work on this robot then.
 
-**Between runs, every time:** flywheels still, switch off, lay it down, wait 5 s, switch on, hands off for 15 s. The app
+**Between runs, every time:** reaction wheels still, switch off, lay it down, wait 5 s, switch on, hands off for 15 s. The app
 reconnects (or press **Find robots**). Supervised verification and arming must be done again; the balance point is kept.
 
 ## Step 5: tiny moves (about 8 min)
@@ -103,7 +103,7 @@ Pass: it moves the right way, and on letting go it stops moving and **keeps bala
 the mat. (Until 2026-12-13 letting go meant stop; changed by the owner after STOP had worked in five runs.)
 
 - It moves the other way: note it, go on. The direction, not the stop, is wrong.
-- A spin may end early with "Flywheel too fast": the limit of 100 is an estimate. Note the numbers; do not raise it today.
+- A spin may end early with "Reaction wheel too fast": the limit of 100 is an estimate. Note the numbers; do not raise it today.
 - It keeps travelling after you let go: **power switch**, no more runs.
 
 ## Step 6: dead-man and link drop (about 5 min)

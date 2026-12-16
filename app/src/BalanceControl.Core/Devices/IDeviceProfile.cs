@@ -71,7 +71,7 @@ public enum CommandSupport
 }
 
 /// <summary>
-/// A device that balances only between a start and a stop command, on fast flywheels. Angles in
+/// A device that balances only between a start and a stop command, on fast reaction wheels. Angles in
 /// degrees, wheels in the device's own counts.
 /// </summary>
 public sealed record BalanceRules
@@ -80,16 +80,6 @@ public sealed record BalanceRules
     public required double ZeroRoll { get; init; }
 
     public required double ZeroPitch { get; init; }
-
-    /// <summary>
-    /// Where the owner measured this robot's real balance point, or null. A reworked firmware that holds other zeros
-    /// is calibrated once per connection, by itself, in the first supervised run (owner, 2026-12-14): the firmware
-    /// cannot be told a zero, only asked to measure one.
-    /// </summary>
-    public BalanceZeros? CalibrationTarget { get; init; }
-
-    /// <summary>A calibration that ends further than this from <see cref="CalibrationTarget"/>, on either angle, is undone.</summary>
-    public double CalibrationTolerance { get; init; } = 0.3;
 
     /// <summary>Start only while both angles are this close to the zeros, for <see cref="StartHold"/>.</summary>
     public double StartTolerance { get; init; } = 1.0;
@@ -122,33 +112,33 @@ public sealed record BalanceRules
     /// <summary>Further than this it certainly lies down.</summary>
     public double LyingLean { get; init; } = 45.0;
 
-    /// <summary>The app stops a run when a flywheel gets faster than this.</summary>
+    /// <summary>The app stops a run when a reaction wheel gets faster than this.</summary>
     public int StopWheel { get; init; } = 60;
 
-    /// <summary>The same limit while a turn is held: turning is done with the flywheels.</summary>
+    /// <summary>The same limit while a turn is held: turning is done with the reaction wheels.</summary>
     public int TurnStopWheel { get; init; } = 100;
 
     /// <summary>The wheel display warns from this speed, or from three quarters of the limit in force when that is lower.</summary>
     public int WarnWheel { get; init; } = 60;
 
-    /// <summary>The end of the flywheel dials.</summary>
+    /// <summary>The end of the reaction wheel dials.</summary>
     public int WheelFullScale { get; init; } = 120;
 
     /// <summary>The end of the drive wheel's dial. The app has no limit of its own on it.</summary>
     public int DriveFullScale { get; init; } = 50;
 
     /// <summary>
-    /// The app lets go of a turn once a flywheel has gained this much in the turn's own direction since the turn
-    /// began (until 0.6.0: once it read this, which cut turns at once when the flywheels already stood near 30,
+    /// The app lets go of a turn once a reaction wheel has gained this much in the turn's own direction since the turn
+    /// began (until 0.6.0: once it read this, which cut turns at once when the reaction wheels already stood near 30,
     /// 2026-12-14). Turning against the floor speeds both up by about 60 a second for as long as the key is held,
     /// and they gain some 25 more before the release works (2026-12-13: a spin held 1.8 s ended at 112). The
-    /// flywheel limit while turning stays absolute.
+    /// reaction wheel limit while turning stays absolute.
     /// </summary>
     public int TurnReleaseWheel { get; init; } = 30;
 
     /// <summary>
     /// No turn is held longer than this, whatever the readings say: a status line can come 0.4 s late, and
-    /// by then the flywheels are 20 faster (2026-12-13: let go at 38 instead of 30, the run ended at 61).
+    /// by then the reaction wheels are 20 faster (2026-12-13: let go at 38 instead of 30, the run ended at 61).
     /// </summary>
     public TimeSpan TurnMaxHold { get; init; } = TimeSpan.FromSeconds(0.6);
 
@@ -158,7 +148,7 @@ public sealed record BalanceRules
     /// <summary>A wheel this slow counts as still.</summary>
     public int StillWheel { get; init; } = 2;
 
-    /// <summary>Upright with a flywheel faster than this while armed: its own button started it.</summary>
+    /// <summary>Upright with a reaction wheel faster than this while armed: its own button started it.</summary>
     public int StartedWheel { get; init; } = 6;
 
     /// <summary>The battery sags under load, so a run may go lower than arming allows, but not below this.</summary>
@@ -335,6 +325,15 @@ public interface IDeviceProfile
     /// only; nothing is sent to find out.
     /// </summary>
     FirmwareInfo? ReadFirmware(TuningSnapshot page) => null;
+
+    /// <summary>All flags of an open firmware, when this is the page that shows them.</summary>
+    int? ReadAllFlags(TuningSnapshot page) => null;
+
+    /// <summary>The flags of <see cref="ReadAllFlags"/> in words.</summary>
+    IReadOnlyList<string> DescribeFlags(int flags) => [];
+
+    /// <summary>The drive belt settings of an open firmware, when this is the page that shows them.</summary>
+    BeltSettings? ReadBelt(TuningSnapshot page) => null;
 
     /// <summary>False when the reported settings changed in a way nothing harmless explains.</summary>
     bool SameTuning(TuningSnapshot before, TuningSnapshot now) => before == now;

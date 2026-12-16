@@ -1,4 +1,4 @@
-# Documentation
+# Documentation: Dual-Reaction-Wheel Unicycle Robot
 
 ## Guides
 
@@ -6,14 +6,7 @@
 - [Starting the robots](guides/starting-the-robots.md)
 - [Bluetooth pairing](guides/bluetooth-pairing.md)
 
-## Self-balancing bicycle
-
-- [Hardware](devices/bike/hardware.md)
-- [Protocol](devices/bike/protocol.md)
-- [Start-up procedure](devices/bike/startup-procedure.md)
-- [Live test plan](devices/bike/live-test-plan.md)
-
-## Flywheel unicycle (experimental)
+## Dual-reaction-wheel unicycle (experimental)
 
 - [Safety rules](devices/unicycle/safety.md)
 - [Hardware](devices/unicycle/hardware.md)
@@ -22,7 +15,14 @@
 - [Tuning plan](devices/unicycle/tuning-plan.md)
 - [Findings](devices/unicycle/findings.md)
 
-## Open firmware for the reaction-wheel unicycle
+## Self-balancing bicycle (second supported robot)
+
+- [Hardware](devices/bike/hardware.md)
+- [Protocol](devices/bike/protocol.md)
+- [Start-up procedure](devices/bike/startup-procedure.md)
+- [Live test plan](devices/bike/live-test-plan.md)
+
+## Open firmware for the Dual-Reaction-Wheel Unicycle Robot
 
 - [Specification](firmware-spec/README.md): hardware map, protocol, control, safety rules with acceptance tests, timing, storage, update bootloader
 - [Clean-room rules](firmware-spec/CLEANROOM.md) for the session that implements it

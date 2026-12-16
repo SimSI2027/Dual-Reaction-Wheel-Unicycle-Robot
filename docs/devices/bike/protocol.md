@@ -207,7 +207,7 @@ What the packed app still shows: it uses the `app.akexorcist.bluetotohspp` libra
 are **unknown**; unpacking would need a running Android device.
 
 It is not proven that either app was written for this exact bike. `BLUEV6` belongs to the same
-seller's flywheel unicycle, whose firmware parses these frames
+seller's dual-reaction-wheel unicycle, whose firmware parses these frames
 ([devices/unicycle/protocol.md](../unicycle/protocol.md)).
 
 ## App transport

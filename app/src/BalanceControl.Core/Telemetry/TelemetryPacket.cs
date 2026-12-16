@@ -9,7 +9,7 @@ public sealed record FastPacket(double Roll, int Gyro, int Wheel) : TelemetryPac
     /// <summary>The second angle, for a device that balances in two directions.</summary>
     public double? Pitch { get; init; }
 
-    /// <summary>The second balancing actuator (flywheel B), when there is one.</summary>
+    /// <summary>The second balancing actuator (reaction wheel B), when there is one.</summary>
     public int? WheelB { get; init; }
 }
 

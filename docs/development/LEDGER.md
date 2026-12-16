@@ -1,4 +1,4 @@
-# Ledger
+# Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
 Last update: 2026-12-16: open firmware S11 ([S11-LOG](../firmware/S11-LOG.md)) for the **Dual-Reaction-Wheel Unicycle Robot**: Q29's rule in and proven, the heading no longer follows a warm gyro, the whole campaign again.
@@ -7,7 +7,7 @@ nothing flashed. Branch `cleanroom/fw2-framework`, not merged.
 
 ## 1. Current state
 
-**Version 0.6.1** (published: [releases](https://github.com/SimSI2027/STM32-Balance-Control/releases)): a unicycle turn ends when a flywheel has
+**Version 0.6.1** (published: [releases](https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/releases)): a unicycle turn ends when a reaction wheel has
 gained 30 since the turn began (not when it reads 30); a start counts as refused only when every wheel reads 0 for 2.5 s; the app calibrates the
 reworked firmware's balance zero itself once per connection; "no saved settings" instead of "saved block unreadable" ([decisions](decisions.md) 42).
 0.6.1 ran two 30 s runs on the unicycle; 0.6.0 and older were run on it lying down, 0.3.0 was the last on the bike.
@@ -29,11 +29,11 @@ app's cue. Its settings were never changed. The app was last run on it as 0.3.0.
 
 **Unicycle.** Runs the private reworked firmware 1.0.0 since 2026-12-14; **it passed stage 4 and stays** (owner). Nothing of the firmware is in
 this repository. It balances 30 s with its new control parts on; its stop key, a damaged frame, a cut link (it stopped 3.0 s after the last frame) and
-its flywheel-speed stop worked on the robot. Not tested: its stop on a frozen sensor. With 0.6.1 (late evening): two 30 s runs, flywheel peaks 17 and 31.
+its reaction-wheel-speed stop worked on the robot. Not tested: its stop on a frozen sensor. With 0.6.1 (late evening): two 30 s runs, reaction wheel peaks 17 and 31.
 **Rules since 2026-12-14** ([safety](../guides/safety.md)): never flash; starts follow the normal arming flow; a script may tick the arm checklist, arm and
 start only after the owner, at the robot, confirmed every item of that run's checklist (logged).
 
-## 2. Why the flywheels run away, and the fix for each
+## 2. Why the reaction wheels run away, and the fix for each
 
 Evidence and numbers: [unicycle findings](../devices/unicycle/findings.md).
 
@@ -41,12 +41,12 @@ Evidence and numbers: [unicycle findings](../devices/unicycle/findings.md).
 |---|---|---|---|---|
 | 1 | **Bad start**: tilted, tipping or still held when the motors come on | high | the app starts it within 2° for 1 s; the voice guide waits for 0.4° sideways; the firmware's own speed stop catches the rest | works on the robot |
 | 2 | **Heading hold winds up** (stock program: turn-rate I back to 20 after a spin) | high | gone in firmware 1.0.0 | done |
-| 3 | **Sideways zero off the real balance point**, which moves by about 0.5° from run to run and place to place | high | firmware 1.0.0's slow trim; calibration by command (C1) | trim works (flywheels 5 to 15 apart); C1 not yet taken on the robot |
+| 3 | **Sideways zero off the real balance point**, which moves by about 0.5° from run to run and place to place | high | firmware 1.0.0's slow trim; calibration by command (C1) | trim works (reaction wheels 5 to 15 apart); C1 not yet taken on the robot |
 | 4 | 14 Hz shake of the drive motor | high | pitch D 50 -> 40 | confirmed |
 | 5 | Drive position term overshoots after a key, stalls on carpet | medium | drive speed I 100 -> 64 | smaller swing |
 | 6 | Drive motor sticks and answers late: rocking at rest | medium-high | pitch P 1550 -> 1400 | at its limit; slack belt (owner) |
-| 7 | The stock program rewrites its own zero above flywheel 100 | high | gone in firmware 1.0.0 | done |
-| 8 | **A held spin**: the floor resists, both flywheels gain about 60 a second | medium-high | turns of 0.6 s at most | works |
+| 7 | The stock program rewrites its own zero above reaction wheel 100 | high | gone in firmware 1.0.0 | done |
+| 8 | **A held spin**: the floor resists, both reaction wheels gain about 60 a second | medium-high | turns of 0.6 s at most | works |
 
 ## 3. Active safety limits
 
@@ -56,7 +56,7 @@ Evidence and numbers: [unicycle findings](../devices/unicycle/findings.md).
 | Telemetry age | 0.3 s | 0.6 s |
 | Frame gap | 50 ms | 200 ms |
 | Stop without input | 0.3 s; disarms after 5 min | 0.3 s; run limit 3, 10 or 30 s |
-| Other | speed 7.00, steering 3.00, upright 78° to 98° | flywheel 60 (100 while turning), turn 0.6 s or 30 gained, e-stop at 8° of lean (robot's own cut-off 15°), start within 1° for 1.5 s, by itself 2° for 1 s |
+| Other | speed 7.00, steering 3.00, upright 78° to 98° | reaction wheel 60 (100 while turning), turn 0.6 s or 30 gained, e-stop at 8° of lean (robot's own cut-off 15°), start within 1° for 1.5 s, by itself 2° for 1 s |
 
 **Never, without a new written plan and the owner's approval:** flashing; unicycle keys 3 and 9 (EEPROM) and writes to `FFE2`; tuning frames
 to the bike; anything sent over USB except the read-only dump; unicycle runs over 30 s (one approved attempt of 90 s for a 360° turn was not used:
@@ -65,19 +65,19 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 ## 4. Known issues
 
 - The bike has no command timeout. The unicycle's reworked firmware stopped 3.0 s after a cut link, in one test. **The power switch is still the only sure stop.**
-- **Unicycle turns barely turn it** (1° to 5° per 0.5 s burst): firmware 1.0.0 ends a turn itself once a flywheel reads 30, and the flywheels stand 13 to 20
+- **Unicycle turns barely turn it** (1° to 5° per 0.5 s burst): firmware 1.0.0 ends a turn itself once a reaction wheel reads 30, and the reaction wheels stand 13 to 20
   apart. The app's own rule is relative since 0.6.1. A 360° turn needs the open firmware (turns as bursts, [specification](../firmware-spec/03-control.md)).
-- **The app's automatic calibration is built on a fixed target (3.5 ± 0.3)**, but the balance point moved to 2.8 to 3.1 today. And it asks too early: the
-  robot refused it because the flywheels still drifted after the start. Harmless (refused, or undone with factory zeros), but it will rarely help.
+- The app's automatic calibration was changed after the robot refused it ([decisions](decisions.md) 43): no fixed target, asked from 8 s on. Not yet tried on the robot.
 - The unicycle's own button starts the stock program without any check; the reworked one should refuse unless upright (only key 1 was tried).
 - USB keeps a board powered with the switch off: RAM settings survive until both are off.
-- An emergency stop by the Space key was logged once (20:05:41) with nobody at the keyboard knowingly; harmless (lying, disarmed), cause unknown.
+- The stray emergency stop by the Space key (2026-12-14, 20:05:41) is explained: a script had pulled the app to the front, and a Space meant for the
+  terminal's checklist landed in it. Space keeps stopping at all times; the log now says when a stop key came right after the window came to the front.
 - Never tried on the unicycle: the four diagonal directions. The bike's battery reading collapses while its wheel runs fast. One charger did not charge.
 
 ## 4a. Open firmware: S1 done (2026-12-14, night, no robot)
 
-- **Review of 1.0.0** (private): no critical finding. High: a turn is cut at an absolute flywheel speed and the heading held from before it pulls the body
-  back (net 1° to 3° of a 0.5 s burst); no soft start, so a held start winds the flywheels to 92 to 101; the zero it needs moves between runs and its
+- **Review of 1.0.0** (private): no critical finding. High: a turn is cut at an absolute reaction wheel speed and the heading held from before it pulls the body
+  back (net 1° to 3° of a 0.5 s burst); no soft start, so a held start winds the reaction wheels to 92 to 101; the zero it needs moves between runs and its
   trim is forgotten at each stop. Medium: the dead-man waits for a joystick frame; its loop-time maximum has a timer race (real worst about 2.45 ms).
 - **[Test-data pack](../research/data-pack/README.md)**: 30 runs at 200 Hz (stock and 1.0.0), state frames, the plant model, scripts for every table and
   figure. Sanitised: no addresses, ports, names, paths or clock times.
@@ -126,7 +126,7 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 Before the first open firmware on the robot, in the ordinary working copy: [what the app needs](../firmware/APP-CHANGES.md) (at least its points 1 and 2).
 
 Besides: **app 0.6.2**, the automatic calibration (owner's decision first: take a calm result within 1° of the factory zero, ask only after the
-flywheels stopped drifting); **bike**: battery and charger check, then 0.6.1 on the bike.
+reaction wheels stopped drifting); **bike**: battery and charger check, then 0.6.1 on the bike.
 
 The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadmap.md). Background: [development log](development-log.md).
 

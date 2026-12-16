@@ -278,10 +278,10 @@
                                  Baseline="{DynamicResource Brush.Chart.Grid}" MinimumSpan="20" Stroke="{DynamicResource Brush.Chart.Wheel}" Values="{Binding Live.WheelHistory}" />
                     <StackPanel Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}">
                         <Grid>
-                            <TextBlock Style="{StaticResource Text.Secondary}" Text="Flywheel B" />
+                            <TextBlock Style="{StaticResource Text.Secondary}" Text="Reaction wheel B" />
                             <TextBlock HorizontalAlignment="Right" Style="{StaticResource Text.MetricSmall}" Text="{Binding Live.WheelBText}" />
                         </Grid>
-                        <c:Sparkline Height="{StaticResource Size.Sparkline}" AutomationProperties.Name="Flywheel B, last 10 seconds"
+                        <c:Sparkline Height="{StaticResource Size.Sparkline}" AutomationProperties.Name="Reaction wheel B, last 10 seconds"
                                      Baseline="{DynamicResource Brush.Chart.Grid}" MinimumSpan="20" Stroke="{DynamicResource Brush.Chart.Wheel}" Values="{Binding Live.WheelBHistory}" />
                     </StackPanel>
                     <TextBlock Margin="{StaticResource Gap.Below.L}" Style="{StaticResource Text.Caption}" Text="{Binding Live.WheelRangeText, StringFormat='Range {0}'}" Visibility="{Binding Live.WheelRangeText, Converter={StaticResource VisibleWhen}, ConverterParameter=Hide}" />
@@ -331,7 +331,7 @@
             </StackPanel>
         </Grid>
 
-        <!-- Flywheels and drive wheel, as they turn: only for robots that have them -->
+        <!-- Reaction wheels and drive wheel, as they turn: only for robots that have them -->
         <c:WheelsPanel Margin="{StaticResource Gap.Right.L}" />
 
         <!-- Balance settings (read only): only for robots that report them -->

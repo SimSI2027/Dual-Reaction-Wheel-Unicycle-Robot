@@ -29,6 +29,7 @@ public sealed partial class InputService : ObservableObject, IDisposable
     private bool _wasStopPressed;
     private bool _wasStartPressed;
     private bool _focusLostReported;
+    private long? _cameToFrontAt;
     private long _disarmedKeysUntil;
     private readonly IntentShaper _shaper = new(TimeProvider.System);
     private long _noteUntil;
@@ -85,15 +86,28 @@ public sealed partial class InputService : ObservableObject, IDisposable
 
         if (!isRepeat)
         {
-            _safety.EmergencyStop(key == Key.Space ? "Space key" : "Esc key");
+            _safety.EmergencyStop(StopSource(key));
         }
 
         return status.IsArmed || (key == Key.Space && !passOn);
     }
 
+    /// <summary>
+    /// Names the key, and says so when the window had only just come to the front: such a press may have been meant for another
+    /// program (that happened on 2026-12-14, when a script pulled the app to the front). It stops all the same.
+    /// </summary>
+    private string StopSource(Key key)
+    {
+        var name = key == Key.Space ? "Space key" : "Esc key";
+        return _cameToFrontAt is { } at && Environment.TickCount64 - at is >= 0 and < 5000 and var ms
+            ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name}, {ms / 1000.0:0.0} s after the window came to the front")
+            : name;
+    }
+
     public void Attach(Window window)
     {
         _window = window;
+        window.Activated += (_, _) => _cameToFrontAt = Environment.TickCount64;
 
         // Before anything in any window of the app, so that a dialog or an open list cannot take the key.
         EventManager.RegisterClassHandler(typeof(Window), Keyboard.PreviewKeyDownEvent, new KeyEventHandler(OnAnyKeyDown));

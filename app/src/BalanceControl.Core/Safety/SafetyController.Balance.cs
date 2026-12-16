@@ -30,10 +30,10 @@ public sealed class RunEndedEventArgs(TimeSpan ran, string? fault) : EventArgs
 /// <item>a robot started with its own button while armed counts as a run as well, with the same limits;</item>
 /// <item>right after a start, and every 200 ms for as long as no direction is held, the released stick is
 /// sent, so that no old joystick value can move it. A direction is sent three times 200 ms apart, then
-/// once a second, so that its release finds the line free. Letting go of a
+/// once a second (every 400 ms to a firmware that reports a version), so that its release finds the line free. Letting go of a
 /// direction sends the released stick, and it balances on the spot. The run ends, stop
 /// first and then disarmed, at its time limit, without input for 300 ms,
-/// on focus loss, a lean, a fast flywheel, stale telemetry, a low battery or any of the other faults;</item>
+/// on focus loss, a lean, a fast reaction wheel, stale telemetry, a low battery or any of the other faults;</item>
 /// <item>a robot whose readings show it balancing when the link drops, or just after the reconnect, gets a stop as
 /// soon as there is a link, also if the app never started it;</item>
 /// <item>a stop is key 2, then the released stick; it is confirmed when both were acknowledged. The
@@ -47,7 +47,7 @@ public sealed partial class SafetyController
     /// <summary>After a reconnect the readings are checked this long for a robot that balances, or until it lies.</summary>
     private static readonly TimeSpan LookAfterReconnect = TimeSpan.FromSeconds(10);
 
-    /// <summary>A balancing robot's flywheels pass through zero; only wheels still for this long are at rest.</summary>
+    /// <summary>A balancing robot's reaction wheels pass through zero; only wheels still for this long are at rest.</summary>
     private static readonly TimeSpan RestFor = TimeSpan.FromSeconds(1);
 
     /// <summary>
@@ -55,6 +55,12 @@ public sealed partial class SafetyController
     /// without a pause makes the release wait for its turn. Two quick repeats cover a lost frame.
     /// </summary>
     private static readonly TimeSpan SteadyResend = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// The same for a firmware that reports a version. The open firmware lets a direction go 0.6 s after its last frame, so
+    /// once a second would make a held key stutter. 400 ms still leaves every second slot free for the release.
+    /// </summary>
+    private static readonly TimeSpan SteadyResendVersioned = TimeSpan.FromMilliseconds(400);
     private const int QuickRepeats = 2;
 
     private readonly BalancePointCheck? _balancePoint;
@@ -64,7 +70,7 @@ public sealed partial class SafetyController
     private (double Roll, double Pitch, long Since)? _restAngles;
     private bool _settled;
     private long? _turnSince;
-    private (int A, int B)? _turnBase; // the flywheels when this turn began
+    private (int A, int B)? _turnBase; // the reaction wheels when this turn began
     private bool _turnLeft; // the direction _turnBase belongs to
     private bool _turnReleased; // the app ended a turn; waiting for the keys to be released
     private bool _seenLying;
@@ -306,7 +312,9 @@ public sealed partial class SafetyController
         _calibrateRequested = null;
         _calibratingSince = null;
         _calibrationRan = false;
-        _calm = null;
+        _drift.Clear();
+        _turn = null;
+        _turnNote = null;
         _firmwareNote = null;
         _startRefused = false;
         _zerosBeforeRun = _firmware is { IsReworked: true } f ? new BalanceZeros(f.ZeroRoll, f.ZeroPitch) : null;
@@ -357,20 +365,26 @@ public sealed partial class SafetyController
             desired = DriveCommand.Neutral;
             _inputLocked = true; // until every direction is released
             _turnReleased = true;
-            _pauseNote = "Turn released: turns are kept short, they speed up the flywheels. Let go of the keys.";
+            _pauseNote = "Turn released: turns are kept short, they speed up the reaction wheels. Let go of the keys.";
             _journal.Add(EventCategory.Safety, EventSeverity.Info, "Turn released by the app",
                 string.Create(CultureInfo.InvariantCulture,
-                    $"flywheels {snapshot.Wheel} and {snapshot.WheelB}, {gain?.ToString(CultureInfo.InvariantCulture) ?? "?"} gained in the turn; a turn ends when a flywheel gained {rules.TurnReleaseWheel} or after {rules.TurnMaxHold.TotalMilliseconds:0} ms"));
+                    $"reaction wheels {snapshot.Wheel} and {snapshot.WheelB}, {gain?.ToString(CultureInfo.InvariantCulture) ?? "?"} gained in the turn; a turn ends when a reaction wheel gained {rules.TurnReleaseWheel} or after {rules.TurnMaxHold.TotalMilliseconds:0} ms"));
         }
 
         _current = desired;
+        if (EvaluateTurnLocked(link, now, snapshot, desired) is { } turn)
+        {
+            return turn;
+        }
+
         if (EvaluateCalibrationLocked(link, now, snapshot, desired) is { } calibrate)
         {
             return calibrate;
         }
 
         var changed = _lastSent != desired;
-        var pause = desired.IsNeutral || _repeats < QuickRepeats ? SafetyLimits.ResendInterval : SteadyResend;
+        var pause = desired.IsNeutral || _repeats < QuickRepeats ? SafetyLimits.ResendInterval
+            : _firmware is { IsReworked: true } ? SteadyResendVersioned : SteadyResend;
         if (!changed && _time.GetElapsedTime(_lastSendStart, now) < pause)
         {
             return null;
@@ -386,9 +400,9 @@ public sealed partial class SafetyController
     }
 
     /// <summary>
-    /// How much faster a flywheel turns in this turn's direction than when the turn began, the larger of the two;
+    /// How much faster a reaction wheel turns in this turn's direction than when the turn began, the larger of the two;
     /// null without a turn or a reading. A left turn drives both negative, a right turn both positive; towards the
-    /// back left the robot turns right. Measured from the start of the turn, not from zero: the flywheels may stand
+    /// back left the robot turns right. Measured from the start of the turn, not from zero: the reaction wheels may stand
     /// near 30 against each other before it (2026-12-14), and a turn released at once is no turn.
     /// </summary>
     internal static int? TurnGain(DriveCommand command, TelemetrySnapshot snapshot, (int A, int B)? since)
@@ -498,10 +512,10 @@ public sealed partial class SafetyController
             return;
         }
 
-        var limit = _current.Steering != 0 ? rules.TurnStopWheel : rules.StopWheel;
+        var limit = _current.Steering != 0 || TurningLocked() ? rules.TurnStopWheel : rules.StopWheel;
         if (snapshot.WheelPeak > limit)
         {
-            TripRunLocked("Flywheel too fast", $"The flywheels read {snapshot.Wheel} and {snapshot.WheelB}; the limit is {limit}.");
+            TripRunLocked("Reaction wheel too fast", $"The reaction wheels read {snapshot.Wheel} and {snapshot.WheelB}; the limit is {limit}.");
         }
         else if (snapshot.Lean > rules.StopLean)
         {
@@ -555,20 +569,20 @@ public sealed partial class SafetyController
         {
             _stopWatch = null;
             _journal.Add(EventCategory.Safety, EventSeverity.Info, "Telemetry after the stop: not balancing any more",
-                string.Create(CultureInfo.InvariantCulture, $"{since.TotalSeconds:0.0} s after it; flywheels {snapshot.Wheel} and {snapshot.WheelB}, {snapshot.Lean:0.0}° from the zeros"));
+                string.Create(CultureInfo.InvariantCulture, $"{since.TotalSeconds:0.0} s after it; reaction wheels {snapshot.Wheel} and {snapshot.WheelB}, {snapshot.Lean:0.0}° from the zeros"));
         }
         else if (since >= StopWatchFor && _stillSince is null && snapshot.Lean <= rules.StopLean)
         {
             _stopWatch = null;
-            _journal.Add(EventCategory.Safety, EventSeverity.Error, "Still upright with turning flywheels after the stop",
-                $"flywheels {snapshot.Wheel} and {snapshot.WheelB}");
+            _journal.Add(EventCategory.Safety, EventSeverity.Error, "Still upright with turning reaction wheels after the stop",
+                $"reaction wheels {snapshot.Wheel} and {snapshot.WheelB}");
             RaiseAlertLocked(AlertLevel.Critical, "It may still be running",
-                $"The stop was acknowledged, but the {NameLocked()} is upright and its flywheels turn. Switch it off.");
+                $"The stop was acknowledged, but the {NameLocked()} is upright and its reaction wheels turn. Switch it off.");
         }
     }
 
     /// <summary>
-    /// Is it balancing, whoever started it? It stays so through a reading with slow flywheels, until it is past the
+    /// Is it balancing, whoever started it? It stays so through a reading with slow reaction wheels, until it is past the
     /// angle where the firmware cuts the motors or all wheels stood still. Found so after a reconnect: stop first.
     /// </summary>
     private void WatchActiveLocked(IBikeLink link, BalanceRules rules, long now, TelemetrySnapshot snapshot)
@@ -600,7 +614,7 @@ public sealed partial class SafetyController
             OweStopLocked(link);
             RequestStopLocked("reconnect");
             _journal.Add(EventCategory.Safety, EventSeverity.Error, $"The {NameLocked()} is balancing after the reconnect: sending stop",
-                $"flywheels {snapshot.Wheel} and {snapshot.WheelB}; not started by the app");
+                $"reaction wheels {snapshot.Wheel} and {snapshot.WheelB}; not started by the app");
             RaiseAlertLocked(AlertLevel.Critical, "Found balancing after the reconnect",
                 $"The {NameLocked()} was balancing when the link came back. The app sends a stop, and then it falls. Keep clear, and switch it off once it is down.");
         }
@@ -625,7 +639,7 @@ public sealed partial class SafetyController
         _journal.Add(EventCategory.State, level == AlertLevel.Info ? EventSeverity.Info : EventSeverity.Warning, $"Run ended: {reason}",
             string.Create(CultureInfo.InvariantCulture, $"after {ran.TotalSeconds:0.0} s; stop, then disarm"));
         RaiseAlertLocked(level, "Run ended",
-            string.Create(CultureInfo.CurrentCulture, $"{(fault is null ? string.Empty : fault + " ")}Stop sent after {ran.TotalSeconds:0.0} s. Wait until both flywheels stand still before you touch it."));
+            string.Create(CultureInfo.CurrentCulture, $"{(fault is null ? string.Empty : fault + " ")}Stop sent after {ran.TotalSeconds:0.0} s. Wait until both reaction wheels stand still before you touch it."));
     }
 
     /// <summary>Called by every disarm: closes the run, if there is one.</summary>
@@ -643,11 +657,18 @@ public sealed partial class SafetyController
         _runFault = null;
         _startByFrame = false;
         _calibrateRequested = null;
+        if (_turn is not null)
+        {
+            _turn = null;
+            _turnNote = "The run ended before the turn did.";
+        }
+
         if (_calibratingSince is { } since)
         {
-            // Ended before the firmware's five seconds were over: the stop cancels it there too.
+            // Ended before the firmware's five seconds were over: the stop cancels it there too. (An open firmware may take
+            // longer, but it can be done after five.)
             _calibratingSince = null;
-            _calibrationRan = _time.GetElapsedTime(since) >= FirmwareCalibrationTimeLocked();
+            _calibrationRan = _time.GetElapsedTime(since) >= Devices.Unicycle.UnicycleFirmware.CalibrationTime;
         }
 
         ReadAfterRunLocked();
@@ -755,8 +776,7 @@ public sealed partial class SafetyController
             _restartNeeded ? "It ran fast and may have moved its own zero. Switch it off for 5 seconds." : "Its zeros are as read at switch-on.");
         if (_gainsState != GainsState.None)
         {
-            yield return new("Balance settings", _gainsState is GainsState.Done or GainsState.Custom && !_autoUndoDue,
-                _autoUndoDue ? "A calibration ended out of range and is being undone. Leave it lying still." : GainsNoteLocked()!);
+            yield return new("Balance settings", _gainsState is GainsState.Done or GainsState.Custom, GainsNoteLocked()!);
         }
 
         var point = _balancePoint?.Evaluate();

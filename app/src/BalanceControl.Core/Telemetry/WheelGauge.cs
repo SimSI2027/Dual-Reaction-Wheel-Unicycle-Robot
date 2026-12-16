@@ -41,7 +41,7 @@ public sealed record WheelScale
         : WheelBand.Calm;
 
     /// <summary>
-    /// The flywheels: the app stops a run at one speed while standing and at a higher one while a turn is held.
+    /// The reaction wheels: the app stops a run at one speed while standing and at a higher one while a turn is held.
     /// The warning starts at the profile's warning speed, or at three quarters of the limit in force when that is lower.
     /// A firmware that stops by itself below the app's limit (while a turn is held: 85 against 100) is the one
     /// that ends the run there, so its limit is the one in force.
@@ -112,7 +112,7 @@ public sealed record WheelReading(string Name, int? Speed, int? Peak, WheelBand 
         _ => "anticlockwise",
     };
 
-    /// <summary>For a screen reader: "Flywheel A: 47, clockwise, close to the limit, peak 52".</summary>
+    /// <summary>For a screen reader: "Reaction wheel A: 47, clockwise, close to the limit, peak 52".</summary>
     public string Spoken => Speed is null
         ? $"{Name}: no reading"
         : string.Join(", ", new[] { $"{Name}: {SpeedText}", DirectionText, BandText, PeakText }.Where(t => t.Length > 0));
@@ -126,7 +126,7 @@ public sealed record WheelsFrame(WheelReading A, WheelReading B, WheelReading Dr
     public WheelBand Worst => All.Max(w => w.Band);
 
     /// <summary>"Warning from 45, the app stops at 60 (now, standing). ..."</summary>
-    public string Legend => $"Flywheels, {(Turning ? "while turning" : "standing")}: {A.Scale.Legend} Drive wheel: {Drive.Scale.Legend}";
+    public string Legend => $"Reaction wheels, {(Turning ? "while turning" : "standing")}: {A.Scale.Legend} Drive wheel: {Drive.Scale.Legend}";
 
     public string Spoken => Live ? string.Join(". ", All.Select(w => w.Spoken)) + "." : "No live readings.";
 }
@@ -159,7 +159,7 @@ public sealed class WheelMonitor(TimeProvider time)
         _line = -1;
     }
 
-    /// <summary>Null for a device without flywheels.</summary>
+    /// <summary>Null for a device without reaction wheels.</summary>
     public WheelsFrame? Update(TelemetrySnapshot s, bool turning)
     {
         if (s.Profile.Balance is not { } rules)
@@ -201,7 +201,7 @@ public sealed class WheelMonitor(TimeProvider time)
 
     private static WheelReading Read(string name, int? speed, int? peak, WheelScale scale) => new(name, speed, peak, scale.Classify(speed), scale);
 
-    /// <summary>"Flywheel A" names the first of a pair; the second is B.</summary>
+    /// <summary>"Reaction wheel A" names the first of a pair; the second is B.</summary>
     private static string OtherName(string first) => first.EndsWith(" A", StringComparison.Ordinal) ? first[..^1] + "B" : first + " 2";
 
     /// <summary>The reading further from zero, with its sign.</summary>

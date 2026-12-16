@@ -63,7 +63,7 @@ may tick the checklist, arm and start only after the owner, at the robot, confir
   until the next frame (no firmware timeout), also after Bluetooth drops.
 - **The power switch does not turn the board off while USB is plugged in.** To power down
   fully, switch off *and* unplug USB.
-- The reaction wheel is a steel flywheel on a motor rated at up to 3000 rpm. It can pinch
+- The reaction wheel is a steel reaction wheel on a motor rated at up to 3000 rpm. It can pinch
   fingers, catch hair or cables, and make the bike jump. When held upright it runs
   continuously.
 - 3S LiPo: never charge unattended, never short, stop using it if swollen. Use the balance
@@ -87,6 +87,10 @@ raised twice, the frame list grew from 6 to 10, and the app was added.
   the robot; then the script may tick it, arm and start. Never a blanket yes, never with the owner away from the robot. Each
   confirmation is logged with the run.
 - The app may send "calibrate the balance zero" by itself once per switch-on, in the first supervised run (same gates as the click).
+  Since 2026-12-16 (owner): only once the reaction wheels stopped drifting, about 8 s into the run, and any calm result is kept.
+- **Open firmware 2.x** (owner's work order, 2026-12-16): behind an experimental setting, off by default, and only after a 2.x version was read in
+  the same connection, the app may show its pages 5 and 6, set its two drive belt values (RAM only, within bounds) and ask for turns by
+  ±15°, ±45° or ±90° in a supervised run. Saving, updating and runs over 30 s stay forbidden ([details](../devices/unicycle/protocol.md#open-firmware-2x-from-app-062-experimental)).
 - One attempt at a 360° turn in short bursts may use one run of up to 90 s (one attempt, not a standing limit).
 
 ### One session of writing the unicycle's chip (2026-12-14, over)

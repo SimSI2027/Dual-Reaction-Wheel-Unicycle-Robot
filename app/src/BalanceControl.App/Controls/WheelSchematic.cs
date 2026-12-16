@@ -9,8 +9,8 @@ using BalanceControl.Core.Telemetry;
 namespace BalanceControl.App.Controls;
 
 /// <summary>
-/// A robot with two flywheels and a drive wheel, drawn as it is built and seen from the side: a flat body plate
-/// with one corner cut off and the electronics on top, the two flywheels at the same height leaning together
+/// A robot with two reaction wheels and a drive wheel, drawn as it is built and seen from the side: a flat body plate
+/// with one corner cut off and the electronics on top, the two reaction wheels at the same height leaning together
 /// like a roof (each about 30° from vertical), and the drive wheel under the middle. The real discs are seen
 /// almost edge-on from there; here each is opened towards the viewer so that its turning can be seen. Our own
 /// drawing, made of lines in code.
@@ -56,11 +56,11 @@ public sealed class WheelSchematic : FrameworkElement
     private const double Squash = 0.78; // a leaning disc, opened towards the viewer
     private const double NoDataOpacity = 0.45;
 
-    /// <summary>Flywheel A, flywheel B, drive wheel, in design units.</summary>
+    /// <summary>Reaction wheel A, reaction wheel B, drive wheel, in design units.</summary>
     internal static readonly Point[] Centres = [new(176, 132), new(344, 132), new(260, 272)];
     private static readonly double[] Radii = [50, 50, 36];
 
-    /// <summary>The lean of each flywheel in the drawing, clockwise: tops together, as on the robot.</summary>
+    /// <summary>The lean of each reaction wheel in the drawing, clockwise: tops together, as on the robot.</summary>
     internal static readonly double[] Tilts = [30, -30, 0];
 
     private readonly VisualCollection _visuals;
@@ -89,7 +89,7 @@ public sealed class WheelSchematic : FrameworkElement
     /// <summary>The fill of the body.</summary>
     public Brush Surface { get => (Brush)GetValue(SurfaceProperty); set => SetValue(SurfaceProperty, value); }
 
-    /// <summary>The flywheels, and a dial's filled part while calm.</summary>
+    /// <summary>The reaction wheels, and a dial's filled part while calm.</summary>
     public Brush Rotor { get => (Brush)GetValue(RotorProperty); set => SetValue(RotorProperty, value); }
 
     /// <summary>The empty part of a dial.</summary>
@@ -112,7 +112,7 @@ public sealed class WheelSchematic : FrameworkElement
     /// <summary>True while the clock that turns the wheels runs.</summary>
     internal bool IsAnimating => _ticking;
 
-    /// <summary>The angle a wheel is drawn at: 0 flywheel A, 1 flywheel B, 2 the drive wheel.</summary>
+    /// <summary>The angle a wheel is drawn at: 0 reaction wheel A, 1 reaction wheel B, 2 the drive wheel.</summary>
     internal double RotorAngle(int wheel) => _turns[wheel].Angle;
 
     /// <summary>The motion setting changed (the screenshot run switches it): look again.</summary>
@@ -263,7 +263,7 @@ public sealed class WheelSchematic : FrameworkElement
 
     private Point At(double x, double y) => new(x * _scale, y * _scale);
 
-    /// <summary>The tilt of a flywheel as the front view shows it: a little narrower, turned outwards.</summary>
+    /// <summary>The tilt of a reaction wheel as the front view shows it: a little narrower, turned outwards.</summary>
     private Transform Assembly(int wheel)
     {
         if (Tilts[wheel] == 0)
@@ -314,7 +314,7 @@ public sealed class WheelSchematic : FrameworkElement
         }
 
         // The electronics on top, the body plate with its cut-off corner, its grip slot and middle hole, and the
-        // strut down to the drive wheel's axle. The flywheels sit on the plate.
+        // strut down to the drive wheel's axle. The reaction wheels sit on the plate.
         dc.DrawRoundedRectangle(Surface, outline, new Rect(At(296, 12), At(384, 38)), 3 * _scale, 3 * _scale);
         var plate = new StreamGeometry();
         using (var g = plate.Open())

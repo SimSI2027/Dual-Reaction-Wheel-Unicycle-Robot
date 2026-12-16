@@ -1,0 +1,608 @@
+using BalanceControl.Core.Devices;
+using BalanceControl.Core.Devices.BalanceBike;
+using BalanceControl.Core.Devices.Unicycle;
+using BalanceControl.Core.Protocol;
+using BalanceControl.Core.Safety;
+
+namespace BalanceControl.Core.Tests;
+
+/// <summary>
+/// The open firmware 2.x: what the app sends it, that nothing of it goes out while its support is off or to any
+/// other firmware, the drive belt page, turns by angle, and the held direction it needs repeated.
+/// </summary>
+public sealed class OpenFirmwareTests
+{
+    private static readonly IDeviceProfile Uni = UnicycleProfile.Instance;
+    private static readonly DriveIntent Ahead = new(1, 0);
+
+    // ---- frames ---------------------------------------------------------------------------------------
+
+    [Fact]
+    public void The_commands_are_the_shared_ones_byte_for_byte()
+    {
+        var shared = TestVectors.Unicycle.GetProperty("frames").GetProperty("open_firmware").GetProperty("commands").EnumerateArray().ToList();
+        var ours = UnicycleFrameCodec.Frames.Where(f => f.Command.NeedsOpenFirmware).ToList();
+        Assert.Equal(shared.Select(v => v.GetProperty("name").GetString()), ours.Select(f => f.Name));
+        foreach (var (v, frame) in shared.Zip(ours))
+        {
+            Assert.Equal(TestVectors.Bytes(v), frame.Bytes.ToArray());
+            Assert.Equal(v.GetProperty("argument").GetInt32(), frame.Command.Argument);
+            Assert.Null(Uni.ForbiddenReason(frame.Bytes.ToArray()));
+            Assert.Equal(Crc(frame.Bytes.Skip(2).Take(3)), frame.Bytes[5]);
+        }
+    }
+
+    [Fact]
+    public void Belt_frames_carry_one_value_within_the_bounds()
+    {
+        foreach (var v in TestVectors.Unicycle.GetProperty("frames").GetProperty("open_firmware").GetProperty("belt").EnumerateArray())
+        {
+            var which = v.GetProperty("name").GetString() == "belt_slack" ? BeltValue.Slack : BeltValue.MaxChange;
+            var frame = FrameEncoder.Encode(Uni, DriveCommand.SetBelt(which, v.GetProperty("value").GetInt32()), setup: true, open: true);
+            Assert.Equal(TestVectors.Bytes(v), frame.Bytes.ToArray());
+        }
+
+        for (var value = -5; value <= 1100; value++)
+        {
+            foreach (var which in Enum.GetValues<BeltValue>())
+            {
+                var (min, max) = BeltSettings.Bounds(which);
+                if (value >= min && value <= max)
+                {
+                    Assert.Null(Uni.ForbiddenReason(UnicycleFrameCodec.Find(DriveCommand.SetBelt(which, value)).Bytes.ToArray()));
+                }
+                else
+                {
+                    Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.SetBelt(which, value)));
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Saving_updating_and_everything_else_stays_forbidden()
+    {
+        foreach (var v in TestVectors.Unicycle.GetProperty("frames").GetProperty("open_firmware").GetProperty("forbidden").EnumerateArray())
+        {
+            Assert.True(Uni.ForbiddenReason(TestVectors.Bytes(v)) is not null, v.GetProperty("why").GetString());
+        }
+
+        // Every command byte, with a correct check and the argument 0: only pages 5 and 6 and the end of a turn.
+        for (var command = 0; command < 256; command++)
+        {
+            byte[] body = [(byte)command, 0, 0];
+            byte[] frame = [0x79, 0x78, .. body, Crc(body), 0x0A, 0x0D];
+            Assert.Equal(command is 0x60 or 0x61 or 0x11, Uni.ForbiddenReason(frame) is null);
+        }
+
+        Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.TurnBy(3600)));
+    }
+
+    [Fact]
+    public void No_frame_is_built_without_the_firmware_and_its_support()
+    {
+        DriveCommand[] atRest = [DriveCommand.ShowBelt, DriveCommand.SetBelt(BeltValue.Slack, 60)];
+        DriveCommand[] inRun = [DriveCommand.TurnBy(900), DriveCommand.EndTurn];
+        foreach (var command in atRest.Concat(inRun).Append(DriveCommand.ShowFlags))
+        {
+            Assert.Throws<InvalidOperationException>(() => FrameEncoder.Encode(Uni, command, supervised: true, setup: command.AtRestOnly, reworked: true));
+            Assert.Throws<InvalidOperationException>(() => FrameEncoder.Encode(BalanceBikeProfile.Instance, command, supervised: true, setup: command.AtRestOnly, reworked: true, open: true));
+        }
+
+        foreach (var command in atRest)
+        {
+            Assert.Throws<InvalidOperationException>(() => FrameEncoder.Encode(Uni, command, supervised: true, reworked: true, open: true));
+        }
+
+        foreach (var command in inRun)
+        {
+            Assert.Throws<InvalidOperationException>(() => FrameEncoder.Encode(Uni, command, reworked: true, open: true));
+        }
+
+        Assert.True(DriveCommand.TurnBy(150).IsAction); // it moves: a stop is owed
+        Assert.False(DriveCommand.ShowFlags.IsAction || DriveCommand.EndTurn.IsAction || DriveCommand.SetBelt(BeltValue.Slack, 1).IsAction);
+    }
+
+    // ---- pages ------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void Pages_five_and_six_are_told_from_every_other_page()
+    {
+        var pages = TestVectors.Unicycle.GetProperty("open_pages");
+        foreach (var v in pages.GetProperty("flags").EnumerateArray())
+        {
+            var page = UnicycleProfile.Page(TestVectorsInts(v.GetProperty("page")));
+            Assert.Equal(v.GetProperty("flags").GetInt32(), Uni.ReadAllFlags(page));
+            Assert.Null(Uni.ReadBelt(page));
+            Assert.Null(Uni.ReadFirmware(page));
+        }
+
+        foreach (var v in pages.GetProperty("belt").EnumerateArray())
+        {
+            var page = UnicycleProfile.Page(TestVectorsInts(v.GetProperty("page")));
+            Assert.Equal(new BeltSettings(v.GetProperty("slack").GetInt32(), v.GetProperty("change").GetInt32()), Uni.ReadBelt(page));
+            Assert.Null(Uni.ReadAllFlags(page));
+        }
+
+        foreach (var v in pages.GetProperty("neither").EnumerateArray())
+        {
+            var page = UnicycleProfile.Page(TestVectorsInts(v));
+            Assert.Null(Uni.ReadAllFlags(page));
+            Assert.Null(Uni.ReadBelt(page));
+        }
+    }
+
+    [Fact]
+    public void Version_two_is_known_with_its_reasons_flags_and_limits()
+    {
+        var info = Uni.ReadFirmware(UnicycleProfile.Page(300, 100, 200, 11, 2))!;
+        Assert.Equal("Open firmware 2.0.0", info.Name);
+        Assert.True(info is { IsOpen: true, OpenCommands: true, StartChecks: true, CanCalibrate: true });
+        Assert.Equal([60, 72, 85], info.WheelLimits.Select(l => l.Speed));
+        Assert.False(info.ReasonIsRefusal);
+        foreach (var reason in new[] { 11, 26, 27, 28 })
+        {
+            Assert.DoesNotContain("does not know", UnicycleFirmware.DescribeReason(reason), StringComparison.Ordinal);
+        }
+
+        Assert.Equal(12, UnicycleFirmware.DescribeFlags(4095).Count);
+        var plain = info.WithoutCommands();
+        Assert.False(plain.OpenCommands || plain.CanCalibrate || plain.StartChecks);
+        Assert.Null(plain.DeadMan);
+        Assert.Equal("2.0.0", plain.VersionText);
+        Assert.NotEqual(info, plain);
+    }
+
+    // ---- support off: as any unknown firmware ----------------------------------------------------------
+
+    [Fact]
+    public void With_the_support_off_nothing_new_is_sent()
+    {
+        using var rig = new UniRig();
+        rig.Open(support: false);
+        rig.Connect();
+        var status = rig.Safety.Status;
+        Assert.Equal(GainsState.Done, status.Gains);
+        Assert.Equal("Open firmware 2.0.0", status.Firmware!.Name);
+        Assert.False(status.Firmware.OpenCommands || status.Firmware.CanCalibrate);
+        Assert.Empty(rig.OpenFrames);
+        Assert.All(rig.Setup, f => Assert.Equal("next_page", f.Name)); // its own gains are left alone
+        Assert.Contains("switched off", rig.Safety.WhyNoBelt(), StringComparison.Ordinal);
+        Assert.Contains("switched off", rig.Safety.WhyNoTurn(900), StringComparison.Ordinal);
+        Assert.False(rig.Safety.RequestBelt(BeltValue.Slack, 60, "test").Success);
+        Run(rig);
+        rig.Idle(12000);
+        Assert.False(rig.Safety.RequestTurn(150, "test").Success);
+        Assert.False(rig.Safety.RequestCalibration("test").Success);
+        Assert.Empty(rig.OpenFrames);
+        Assert.Empty(rig.Firmware);
+        Assert.True(rig.Safety.Status.IsRunning);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(100)]
+    [InlineData(300)]
+    public void Another_firmware_gets_none_of_it_even_with_the_support_on(int version)
+    {
+        using var rig = new UniRig();
+        if (version > 0)
+        {
+            rig.Reworked(version, flags: version == 100 ? 4 : 0);
+        }
+
+        Assert.True(rig.Safety.SetOpenFirmware(true));
+        rig.Connect();
+        Assert.False(rig.Safety.RequestBelt(BeltValue.Slack, 60, "test").Success);
+        Run(rig);
+        rig.Idle(3000);
+        Assert.False(rig.Safety.RequestTurn(150, "test").Success);
+        rig.Idle(1000);
+        Assert.Empty(rig.OpenFrames);
+    }
+
+    // ---- support on --------------------------------------------------------------------------------------
+
+    [Fact]
+    public void Connecting_reads_the_flags_and_the_belt_and_ends_on_page_one()
+    {
+        using var rig = new UniRig();
+        rig.Open(flags: 2 | 1024);
+        rig.Connect();
+        var status = rig.Safety.Status;
+        Assert.Equal(GainsState.Done, status.Gains);
+        Assert.Equal(["show_flags", "show_belt"], rig.OpenFrames.Select(f => f.Name));
+        Assert.Equal(0, rig.Page);
+        Assert.Equal(1026, status.Firmware!.AllFlags);
+        Assert.Contains(status.Firmware.FlagTexts, t => t.Contains("on trial", StringComparison.Ordinal));
+        Assert.Equal(BeltSettings.BuiltIn, status.Firmware.Belt);
+        Assert.Contains("its own balance settings", status.GainsNote, StringComparison.Ordinal);
+        Assert.Null(status.Lockout);
+        Assert.Null(status.Alert);
+        Assert.Empty(rig.Frames);
+    }
+
+    [Fact]
+    public void Gains_saved_in_the_robot_are_its_own_and_not_test_values()
+    {
+        using var rig = new UniRig();
+        rig.Open(flags: 1);
+        rig.Pages[1] = [580, 900, 360, 1400, 500];
+        rig.Connect();
+        Assert.Equal(GainsState.Done, rig.Safety.Status.Gains);
+        Assert.Null(rig.Safety.Status.Lockout);
+    }
+
+    [Fact]
+    public void A_hardware_fault_is_told()
+    {
+        using var rig = new UniRig();
+        rig.Open(flags: 2 | 256);
+        rig.Connect();
+        Assert.Equal("The robot reports a hardware fault", rig.Safety.Status.Alert!.Title);
+    }
+
+    [Fact]
+    public void Switching_the_support_on_or_off_reads_the_robot_again()
+    {
+        using var rig = new UniRig();
+        rig.Open(support: false);
+        rig.Connect();
+        Assert.Empty(rig.OpenFrames);
+        Assert.True(rig.Safety.SetOpenFirmware(true));
+        rig.WaitForSettings();
+        Assert.Equal(2, rig.OpenFrames.Count);
+        Assert.True(rig.Safety.Status.Firmware!.OpenCommands);
+        Assert.True(rig.Safety.SetOpenFirmware(false));
+        Assert.False(rig.Safety.Status.Firmware!.OpenCommands);
+        rig.WaitForSettings();
+        Assert.Equal(2, rig.OpenFrames.Count);
+    }
+
+    [Fact]
+    public void The_support_cannot_be_switched_while_armed()
+    {
+        using var rig = new UniRig();
+        rig.Open();
+        rig.ReadyToStart();
+        Assert.False(rig.Safety.SetOpenFirmware(false));
+        Assert.True(rig.Safety.Status.OpenFirmwareSupport);
+    }
+
+    [Theory]
+    [InlineData(BeltValue.Slack, 60)]
+    [InlineData(BeltValue.MaxChange, 450)]
+    public void A_belt_value_is_set_on_page_six_and_read_back(BeltValue which, int value)
+    {
+        using var rig = new UniRig();
+        rig.Open();
+        rig.Connect();
+        rig.OpenFrames.Clear();
+        Assert.Null(rig.Safety.WhyNoBelt());
+        Assert.True(rig.Safety.RequestBelt(which, value, "test").Success);
+        Assert.False(rig.Safety.CheckReadiness(DriveMode.Supervised).CanArm);
+        rig.WaitForSettings();
+        var expected = BeltSettings.BuiltIn.With(which, value);
+        Assert.Equal((expected.Slack, expected.MaxChange), rig.Belt);
+        Assert.Equal(expected, rig.Safety.Status.Firmware!.Belt);
+        Assert.Equal(["show_belt", which == BeltValue.Slack ? "belt_slack" : "belt_change"], rig.OpenFrames.Select(f => f.Name));
+        Assert.Equal(0, rig.Page);
+        Assert.Equal(GainsState.Done, rig.Safety.Status.Gains);
+        Assert.Equal("Drive belt value set", rig.Safety.Status.Alert!.Title);
+        Assert.Null(rig.Safety.Status.Lockout);
+    }
+
+    [Theory]
+    [InlineData(BeltValue.Slack, 201)]
+    [InlineData(BeltValue.Slack, -1)]
+    [InlineData(BeltValue.MaxChange, 249)]
+    [InlineData(BeltValue.MaxChange, 1001)]
+    [InlineData(BeltValue.Slack, 85)] // in use already
+    public void A_belt_value_out_of_bounds_is_refused(BeltValue which, int value)
+    {
+        using var rig = new UniRig();
+        rig.Open();
+        rig.Connect();
+        rig.OpenFrames.Clear();
+        Assert.False(rig.Safety.RequestBelt(which, value, "test").Success);
+        rig.Advance(3000);
+        Assert.Empty(rig.OpenFrames);
+    }
+
+    [Theory]
+    [InlineData("upright")]
+    [InlineData("armed")]
+    [InlineData("wheel turning")]
+    public void A_belt_value_needs_a_robot_lying_still(string what)
+    {
+        using var rig = new UniRig();
+        rig.Open();
+        if (what == "armed")
+        {
+            rig.ReadyToStart();
+        }
+        else
+        {
+            rig.Connect();
+        }
+
+        rig.OpenFrames.Clear();
+        if (what == "upright")
+        {
+            rig.Upright();
+        }
+        else if (what == "wheel turning")
+        {
+            rig.Drive = 5;
+        }
+
+        rig.Advance(400);
+        Assert.False(rig.Safety.RequestBelt(BeltValue.Slack, 60, "test").Success);
+        rig.Idle(2000);
+        Assert.Empty(rig.OpenFrames);
+    }
+
+    [Fact]
+    public void A_belt_value_that_is_not_taken_ends_it_there()
+    {
+        using var rig = new UniRig();
+        rig.Open();
+        rig.Connect();
+        rig.OpenFrames.Clear();
+        Assert.True(rig.Safety.RequestBelt(BeltValue.Slack, 60, "test").Success);
+        for (var i = 0; i < 1000 && rig.Page != 5; i++)
+        {
+            rig.Advance(5);
+        }
+
+        rig.Deaf = true;
+        rig.Advance(6000);
+        Assert.Equal(GainsState.Failed, rig.Safety.Status.Gains);
+        Assert.NotNull(rig.Safety.Status.Lockout);
+        Assert.Equal(["show_belt", "belt_slack"], rig.OpenFrames.Select(f => f.Name)); // once, never again
+        Assert.False(rig.Safety.CheckReadiness(DriveMode.Supervised).CanArm);
+    }
+
+    // ---- runs ---------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void The_app_never_calibrates_the_open_firmware_by_itself()
+    {
+        using var rig = new UniRig();
+        rig.Open();
+        rig.Connect();
+        Run(rig);
+        rig.Idle(28000);
+        Assert.Empty(rig.Firmware);
+    }
+
+    [Fact]
+    public void Its_own_calibration_gets_the_time_it_takes()
+    {
+        using var rig = new UniRig();
+        rig.Open();
+        rig.CalibratesTo = (310, 100);
+        rig.Connect();
+        Run(rig);
+        rig.Idle(2000);
+        Assert.True(rig.Safety.RequestCalibration("test").Success);
+        rig.Idle(12000);
+        Assert.True(rig.Safety.Status.Calibrating); // up to 10 s of waiting for calm, then 5 s
+        rig.Idle(4000);
+        Assert.False(rig.Safety.Status.Calibrating);
+        Assert.Equal("calibrate_zero", Assert.Single(rig.Firmware).Name);
+    }
+
+    [Theory]
+    [InlineData(0, 1000)]
+    [InlineData(100, 400)]
+    [InlineData(200, 400)]
+    public void A_held_direction_is_repeated_in_time_for_the_firmware(int version, int expected)
+    {
+        using var rig = new UniRig();
+        if (version == 200)
+        {
+            rig.Open(support: false); // also without the support: these are the known frames
+        }
+        else if (version == 100)
+        {
+            rig.ReworkedAtTarget();
+        }
+
+        rig.Connect();
+        Run(rig);
+        rig.Idle(2000);
+        rig.Frames.Clear();
+        rig.Hold(Ahead, 5000);
+        var gaps = rig.Frames.Where(f => f.Name == "forward").Zip(rig.Frames.Where(f => f.Name == "forward").Skip(1), (a, b) => (b.Time - a.Time).TotalMilliseconds).ToList();
+        Assert.All(gaps.Skip(2), g => Assert.InRange(g, expected, expected + 60));
+        if (version > 0)
+        {
+            Assert.All(gaps, g => Assert.True(g < 600, $"{g} ms: the open firmware lets a direction go after 600 ms"));
+        }
+
+        // The release finds the line free.
+        var released = rig.Time.GetUtcNow();
+        rig.Idle(400);
+        Assert.InRange((rig.Frames.First(f => f.Time >= released && f.Name == UniRig.Neutral).Time - released).TotalMilliseconds, 0, 260);
+        rig.AssertGaps();
+    }
+
+    [Fact]
+    public void A_turn_by_angle_shows_the_flags_first_and_ends_with_them()
+    {
+        using var rig = new UniRig();
+        rig.Open();
+        rig.Connect();
+        Run(rig);
+        rig.Idle(2000);
+        rig.OpenFrames.Clear();
+        Assert.Null(rig.Safety.WhyNoTurn(900));
+        Assert.True(rig.Safety.RequestTurn(900, "test").Success);
+        rig.Idle(1500);
+        Assert.Equal(["show_flags", "turn_left_90"], rig.OpenFrames.Select(f => f.Name));
+        Assert.True(rig.Safety.Status.Turning);
+        (rig.WheelA, rig.WheelB) = (70, 30); // a turn may use more than a standing robot
+        rig.Idle(600);
+        Assert.True(rig.Safety.Status.IsRunning);
+        (rig.WheelA, rig.WheelB) = (8, -8);
+        rig.Idle(3000);
+        rig.OpenFlags &= ~32;
+        rig.Idle(600);
+        Assert.False(rig.Safety.Status.Turning);
+        Assert.Contains("over after", rig.Safety.Status.TurnNote, StringComparison.Ordinal);
+        Assert.Null(rig.Safety.Status.Lockout); // another page is not a changed setting
+        Assert.Equal(2, rig.OpenFrames.Count);
+
+        // A second one needs no page first.
+        Assert.True(rig.Safety.RequestTurn(-150, "test").Success);
+        rig.Idle(500);
+        Assert.Equal("turn_right_15", rig.OpenFrames[^1].Name);
+        var all = rig.Frames.Concat(rig.OpenFrames).OrderBy(f => f.Time).ToList();
+        Assert.All(all.Zip(all.Skip(1)), p => Assert.True(p.Second.Time - p.First.Time >= TimeSpan.FromMilliseconds(200), $"{p.First.Name} then {p.Second.Name}"));
+    }
+
+    [Fact]
+    public void After_a_run_with_a_turn_the_pages_are_read_from_the_start_again()
+    {
+        using var rig = new UniRig();
+        rig.Open();
+        rig.Connect();
+        Run(rig);
+        rig.Idle(2000);
+        Assert.True(rig.Safety.RequestTurn(150, "test").Success);
+        rig.Idle(1000);
+        rig.Safety.Disarm();
+        rig.Advance(500);
+        Assert.Equal("The run ended before the turn did.", rig.Safety.Status.TurnNote);
+        Assert.False(rig.Safety.Status.Turning);
+        rig.OpenFlags &= ~32;
+        (rig.WheelA, rig.WheelB) = (0, 0);
+        rig.Upright(1.7, -95);
+        rig.WaitForSettings();
+        Assert.Equal(GainsState.Done, rig.Safety.Status.Gains);
+        Assert.Equal(0, rig.Page);
+        Assert.Null(rig.Safety.Status.Lockout);
+    }
+
+    [Theory]
+    [InlineData("refused", "refused the turn")]
+    [InlineData("deaf", "did not show its flags")]
+    [InlineData("direction", "A direction was pressed")]
+    [InlineData("ended", "Ended where it was")]
+    public void A_turn_that_does_not_run_its_course_is_told(string what, string note)
+    {
+        using var rig = new UniRig();
+        rig.Open();
+        rig.Connect();
+        Run(rig);
+        rig.Idle(2000);
+        rig.OpenFrames.Clear();
+        rig.RefusesTurn = what == "refused";
+        rig.Deaf = what == "deaf";
+        Assert.True(rig.Safety.RequestTurn(450, "test").Success);
+        rig.Idle(1200);
+        if (what == "direction")
+        {
+            rig.Hold(Ahead, 300);
+        }
+        else if (what == "ended")
+        {
+            rig.Safety.EndTurn("test");
+        }
+
+        rig.Idle(1500);
+        Assert.False(rig.Safety.Status.Turning);
+        Assert.Contains(note, rig.Safety.Status.TurnNote, StringComparison.Ordinal);
+        Assert.True(rig.Safety.Status.IsRunning); // it goes on balancing
+        Assert.Equal(what == "ended", rig.OpenFrames.Any(f => f.Name == "end_turn"));
+        Assert.Equal(what == "deaf" ? 0 : 1, rig.OpenFrames.Count(f => f.Name == "turn_left_45"));
+    }
+
+    [Theory]
+    [InlineData("not running", "Only while it balances")]
+    [InlineData("too early", "Wait until it has balanced")]
+    [InlineData("key held", "Release all direction keys")]
+    [InlineData("short run", "Too little run time")]
+    [InlineData("other angle", "does not offer")]
+    [InlineData("calibrating", "calibration is over")]
+    public void A_turn_is_refused_with_a_reason(string what, string reason)
+    {
+        using var rig = new UniRig();
+        rig.Open();
+        rig.Connect();
+        if (what != "not running")
+        {
+            Run(rig, what == "short run" ? 10 : 30);
+            rig.Idle(what == "too early" ? 200 : 2000);
+        }
+
+        if (what == "key held")
+        {
+            rig.Hold(Ahead, 100);
+        }
+        else if (what == "calibrating")
+        {
+            Assert.True(rig.Safety.RequestCalibration("test").Success);
+        }
+
+        rig.OpenFrames.Clear();
+        var result = rig.Safety.RequestTurn(what == "other angle" ? 3600 : 900, "test");
+        Assert.False(result.Success);
+        Assert.Contains(reason, result.Message, StringComparison.Ordinal);
+        rig.Idle(400);
+        Assert.Empty(rig.OpenFrames);
+    }
+
+    [Fact]
+    public void The_stop_goes_out_first_during_a_turn_too()
+    {
+        using var rig = new UniRig();
+        rig.Open();
+        rig.Connect();
+        Run(rig);
+        rig.Idle(2000);
+        Assert.True(rig.Safety.RequestTurn(900, "test").Success);
+        rig.Idle(1200);
+        rig.Frames.Clear();
+        rig.Safety.EmergencyStop("test");
+        rig.Advance(500);
+        Assert.Equal(UniRig.Stop, rig.Names.First());
+        Assert.False(rig.Safety.IsArmed);
+        Assert.False(rig.Safety.Status.Turning);
+    }
+
+    private static void Run(UniRig rig, int seconds = 30)
+    {
+        rig.MeasureBalancePoint();
+        Assert.True(rig.Safety.SetSupervised(true, confirmed: true).Success);
+        Assert.True(rig.Safety.SetRunLimit(TimeSpan.FromSeconds(seconds)));
+        rig.Upright();
+        rig.Advance(400);
+        var armed = rig.Safety.Arm(DriveMode.Supervised, confirmed: true);
+        Assert.True(armed.Success, armed.Message);
+        rig.Idle(1800);
+        rig.Safety.RequestStart("test");
+        rig.Idle(25);
+        (rig.WheelA, rig.WheelB) = (8, -8);
+        Assert.True(rig.Safety.Status.IsRunning);
+    }
+
+    private static int[] TestVectorsInts(System.Text.Json.JsonElement list) => [.. list.EnumerateArray().Select(v => v.GetInt32())];
+
+    /// <summary>CRC-8/SMBUS, written again here so that the fixed bytes are checked by something else.</summary>
+    private static byte Crc(IEnumerable<byte> bytes)
+    {
+        var crc = 0;
+        foreach (var b in bytes)
+        {
+            crc ^= b;
+            for (var i = 0; i < 8; i++)
+            {
+                crc = (crc & 0x80) != 0 ? ((crc << 1) ^ 0x07) & 0xFF : crc << 1;
+            }
+        }
+
+        return (byte)crc;
+    }
+}

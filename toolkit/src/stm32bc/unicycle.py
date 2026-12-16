@@ -1,4 +1,4 @@
-"""Listen-only support for the flywheel unicycle: parsers for what its firmware sends.
+"""Listen-only support for the dual-reaction-wheel unicycle: parsers for what its firmware sends.
 
 Both layouts were derived from the vendor source (docs/devices/unicycle/protocol.md). This
 module only reads bytes it is given; it opens no port and builds no command.
@@ -28,7 +28,7 @@ ZEROS = (3.0, 1.0)  # roll and pitch zero read off the robot's screen, 2026-12-1
 TILT_CUTOFF = 15.0  # the firmware cuts the motors beyond this angle from either zero
 GAIN_PAGES = (  # what key 8 steps through; the robot's program, 2026-12-12
     (700, 3, 33, 5, 25),  # roll P, I, D; turn-rate P, I
-    (40, 8, 3, 1550, 3),  # turn-rate D; flywheel speed P, I; pitch P, I
+    (40, 8, 3, 1550, 3),  # turn-rate D; reaction wheel speed P, I; pitch P, I
     (50, 390, 100, 25, 30),  # pitch D; drive speed P, I; heading P, I
     (300, 100, 0, 0, 0),  # roll and pitch zero, times 100
 )
@@ -49,8 +49,8 @@ class AnoFrame:
     gyro_roll: float  # raw MPU6050 counts, 16.4 per deg/s
     gyro_pitch: float
     gyro_yaw: float
-    encoder_a: float  # flywheel A, encoder counts per 5 ms / 20
-    encoder_b: float  # flywheel B
+    encoder_a: float  # reaction wheel A, encoder counts per 5 ms / 20
+    encoder_b: float  # reaction wheel B
     encoder_c: float  # drive wheel, counts per 5 ms
     motor_a: float  # PWM, +-3500 of 3599; 0 while stopped
     motor_b: float

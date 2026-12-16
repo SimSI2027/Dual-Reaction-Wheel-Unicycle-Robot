@@ -75,7 +75,7 @@
                 <!-- Robots that are started by command -->
                 <c:RunPanel DataContext="{Binding Run}" />
 
-                <!-- Flywheels and drive wheel, as they turn -->
+                <!-- Reaction wheels and drive wheel, as they turn -->
                 <c:WheelsPanel />
 
                 <!-- Controls and what is being sent -->

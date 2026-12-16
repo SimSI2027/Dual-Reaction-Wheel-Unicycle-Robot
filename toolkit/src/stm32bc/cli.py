@@ -324,7 +324,7 @@ def cmd_send(args) -> int:
 
 
 SUPERVISED_POINTS = (
-    "I can reach the power switch without a hand passing a flywheel.",
+    "I can reach the power switch without a hand passing a reaction wheel.",
     "Soft mat, 2 m clear all round, nobody else in the room, safety glasses on.",
     "The balance point was measured three times in the app, which found it good enough to start.",
     "The calm settings are in, and it was not switched off since.",
@@ -377,7 +377,7 @@ def cmd_uni_drive(args) -> int:
         )
         console.print(
             f"It is also stopped after {args.limit} s, when this window loses the focus, beyond 8 "
-            "degrees of lean, and on a fast flywheel, a low battery or missing telemetry."
+            "degrees of lean, and on a fast reaction wheel, a low battery or missing telemetry."
         )
         console.print(
             "[bold red]If the link drops, it keeps running: power switch, let it fall.[/]"

@@ -24,7 +24,7 @@ Only the latest release.
   are built, and this project cannot change it. Switch them off when you are not using them.
 - Neither robot's firmware stops by itself when the link drops. That is a known limit, not a vulnerability.
 - The released exe is not signed. Check it against `SHA256SUMS.txt` on the release page. From 0.5.2 on, GitHub also
-  records which workflow run built it: `gh attestation verify BalanceControl.exe --repo SimSI2027/STM32-Balance-Control`.
+  records which workflow run built it: `gh attestation verify BalanceControl.exe --repo SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot`.
 
 ## Your data
 

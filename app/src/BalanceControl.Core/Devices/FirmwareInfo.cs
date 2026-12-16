@@ -5,6 +5,39 @@ namespace BalanceControl.Core.Devices;
 /// <summary>A speed at which a robot's own firmware switches its motors off, and for how long it must last.</summary>
 public sealed record FirmwareLimit(int Speed, string For);
 
+/// <summary>The two numbers of the drive belt that the open firmware 2.x lets one change.</summary>
+public enum BeltValue
+{
+    /// <summary>Slack of the belt, in tenths of a count of the drive encoder.</summary>
+    Slack = 1,
+
+    /// <summary>Largest change of the drive command, in PWM per control step.</summary>
+    MaxChange = 2,
+}
+
+/// <summary>How the open firmware treats the slack of the drive belt (its page 6). RAM only, gone at power-off.</summary>
+public sealed record BeltSettings(int Slack, int MaxChange)
+{
+    /// <summary>The values built into firmware 2.0.0.</summary>
+    public static BeltSettings BuiltIn { get; } = new(85, 380);
+
+    /// <summary>What the firmware takes; anything else it refuses, and the app never sends it.</summary>
+    public static (int Min, int Max) Bounds(BeltValue which) => which switch
+    {
+        BeltValue.Slack => (0, 200),
+        BeltValue.MaxChange => (250, 1000),
+        _ => throw new ArgumentOutOfRangeException(nameof(which)),
+    };
+
+    public static bool Allowed(BeltValue which, int value) =>
+        which is BeltValue.Slack or BeltValue.MaxChange && Bounds(which) is var (min, max) && value >= min && value <= max;
+
+    public int this[BeltValue which] => which == BeltValue.Slack ? Slack : MaxChange;
+
+    public BeltSettings With(BeltValue which, int value) =>
+        which == BeltValue.Slack ? this with { Slack = value } : this with { MaxChange = value };
+}
+
 /// <summary>
 /// What a robot's firmware says about itself, read from its status text and never asked for: nothing
 /// is sent to find out. A robot that reports no version runs the program it came with
@@ -20,8 +53,11 @@ public sealed record FirmwareInfo
     /// <summary>"1.0.0".</summary>
     public string VersionText => string.Create(CultureInfo.InvariantCulture, $"{Version / 100}.{Version / 10 % 10}.{Version % 10}");
 
-    /// <summary>"Stock firmware" or "Reworked firmware 1.0.0".</summary>
-    public string Name => IsReworked ? $"Reworked firmware {VersionText}" : "Stock firmware";
+    /// <summary>The project's open firmware, version 2.x. It brings its own gains and finds its balance point itself.</summary>
+    public bool IsOpen => Version is >= 200 and < 300;
+
+    /// <summary>"Stock firmware", "Reworked firmware 1.0.0" or "Open firmware 2.0.0".</summary>
+    public string Name => IsOpen ? $"Open firmware {VersionText}" : IsReworked ? $"Reworked firmware {VersionText}" : "Stock firmware";
 
     /// <summary>Why the firmware last refused a start or stopped by itself; 0 for no such event since it was switched on.</summary>
     public int Reason { get; init; }
@@ -33,6 +69,24 @@ public sealed record FirmwareInfo
     public bool ReasonIsRefusal { get; init; }
 
     public int Flags { get; init; }
+
+    /// <summary>All flags, also those from 32 up, from page 5 of an open firmware; null until it was read.</summary>
+    public int? AllFlags { get; init; }
+
+    /// <summary>The drive belt settings in use, from page 6 of an open firmware; null until they were read.</summary>
+    public BeltSettings? Belt { get; init; }
+
+    /// <summary>The app knows this version and may send it the commands of the open firmware 2.x.</summary>
+    public bool OpenCommands { get; init; }
+
+    /// <summary>The longest a calibration takes, with the firmware's own waiting for calm.</summary>
+    public TimeSpan CalibrationTime { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>The same firmware without anything the app would do differently for it: its version, zeros and reports stay.</summary>
+    public FirmwareInfo WithoutCommands() => this with
+    {
+        DeadMan = null, StartChecks = false, CanCalibrate = false, OpenCommands = false, WheelLimits = [], DriveLimits = [],
+    };
 
     /// <summary>Each flag that is set, in words.</summary>
     public IReadOnlyList<string> FlagTexts { get; init; } = [];
@@ -57,7 +111,7 @@ public sealed record FirmwareInfo
     /// <summary>The firmware understands the two zero commands (calibrate, factory zeros).</summary>
     public bool CanCalibrate { get; init; }
 
-    /// <summary>Flywheel speeds at which the firmware itself stops, lowest first; empty: it has none.</summary>
+    /// <summary>Reaction wheel speeds at which the firmware itself stops, lowest first; empty: it has none.</summary>
     public IReadOnlyList<FirmwareLimit> WheelLimits { get; init; } = [];
 
     /// <summary>The same for the drive wheel.</summary>
@@ -72,7 +126,8 @@ public sealed record FirmwareInfo
     /// </summary>
     public bool Equals(FirmwareInfo? other) =>
         other is not null && Version == other.Version && Reason == other.Reason && Flags == other.Flags
+        && AllFlags == other.AllFlags && Belt == other.Belt && OpenCommands == other.OpenCommands
         && ZeroRoll.Equals(other.ZeroRoll) && ZeroPitch.Equals(other.ZeroPitch);
 
-    public override int GetHashCode() => HashCode.Combine(Version, Reason, Flags, ZeroRoll, ZeroPitch);
+    public override int GetHashCode() => HashCode.Combine(Version, Reason, Flags, ZeroRoll, ZeroPitch, AllFlags, Belt);
 }

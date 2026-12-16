@@ -33,7 +33,7 @@ Read-only copy of the chip, 2026-12-12, decompiled. Confidence **high** unless m
 | 8 | **next page of gains in the status line** (4 pages, then back). Also picks the page a parameter frame changes. RAM only |
 | 9 | **DANGEROUS: saves all 17 settings to the EEPROM** |
 
-- Pages in G-K: `700 3 33 5 25` (roll P I D, turn-rate P I), `40 8 3 1550 3` (turn-rate D, flywheel speed
+- Pages in G-K: `700 3 33 5 25` (roll P I D, turn-rate P I), `40 8 3 1550 3` (turn-rate D, reaction wheel speed
   P I, pitch P I), `50 390 100 25 30` (pitch D, drive speed P I, heading P I), `300 100 0 0 0` (roll and pitch
   zero, times 100). These are the built-in defaults; a saved EEPROM may differ.
 - **Settings live in an EEPROM** (I2C address 0xA0) and are read at power-on if valid, zeros included. So
@@ -149,8 +149,8 @@ fit one rule: a positive turn command is a left turn, and reversing towards the 
 right turn. The turn comments in the source agree; only its two spin comments say the opposite.
 **Seen on the robot on 2026-12-13**: both spins turn the expected way.
 
-A spin stops itself when a flywheel encoder stays above 160 for about 30 ticks; the manual
-calls this the 360 degree limit. Spinning the other way clears it. The limit is on flywheel
+A spin stops itself when a reaction wheel encoder stays above 160 for about 30 ticks; the manual
+calls this the 360 degree limit. Spinning the other way clears it. The limit is on reaction wheel
 speed, not on the heading.
 
 ### Keys in the vendor source (not this robot)
@@ -192,7 +192,7 @@ the sum of the previous 52 bytes. Data: 12 IEEE floats, **big-endian**:
 |---|---|---|
 | 1-3 | roll, pitch, yaw | degrees (yaw is unwrapped and drifts; no magnetometer) |
 | 4-6 | gyro roll, pitch, yaw | raw MPU6050 counts, 16.4 per degree/s |
-| 7-8 | flywheel A, B | encoder counts per 5 ms, divided by 20 (about 1 rev/s per unit, assuming 4096 counts/rev) |
+| 7-8 | reaction wheel A, B | encoder counts per 5 ms, divided by 20 (about 1 rev/s per unit, assuming 4096 counts/rev) |
 | 9 | drive wheel C | encoder counts per 5 ms |
 | 10-11 | motor A, B | PWM, limit 3500 of 3599 |
 | 12 | motor C | PWM, limit 6000 of 7199 |
@@ -215,7 +215,7 @@ robot, lying on its side and not started:
 |---|---|
 | A, B | roll, pitch (degrees) |
 | C | battery volts (two 3S packs in series) |
-| D, E, F | flywheel A, flywheel B, drive wheel (same units as USB) |
+| D, E, F | reaction wheel A, reaction wheel B, drive wheel (same units as USB) |
 | G-K, **on the robot** | the page shown, see [above](#what-the-robots-own-program-does-u3). After switch-on `700 3 33 5 25`: roll P, I, D and turn-rate P, I. Key 8 shows the next page |
 | G-K, source only, normally | roll P 700, roll D 33, yaw-angle P 25, yaw-angle I 30, yaw-angle D 0 |
 | G-K, source only, after key 9 | wheel-speed P 8, I 3, turn-rate P 5, I 20-90 (ramps), D 40 |
@@ -232,7 +232,7 @@ Read in both programs unless marked.
 | Start | key 1 or one button click; nothing else is checked |
 | Tilt cut-off | roll or pitch more than 15 degrees **from the zero** for 6 ticks (30 ms): motors off, must start again |
 | Low battery | below 22.2 V for 1000 ticks (5 s): motors off. Below 22.9 V the LED and OLED blink. Readings under 6 V are ignored |
-| Output limits | flywheels 3500, change at most 800 per 5 ms; drive 6000 |
+| Output limits | reaction wheels 3500, change at most 800 per 5 ms; drive 6000 |
 | Zeros, **on the robot** | roll 3.0, pitch 1.0 degrees, from the EEPROM or the same built-in defaults; the roll zero can change by itself (see [findings.md](findings.md)) |
 | Zeros, source only | fixed at roll 1.7, pitch 0.5 degrees |
 | CAN (VP230) | **no code uses it** |
@@ -253,7 +253,7 @@ treats the stock program exactly as before. What follows is the reworked firmwar
 | Stock program | 300 (roll zero × 100) | 100 (pitch zero × 100) | 0 | 0 | 0 |
 | Reworked | roll zero × 100 | pitch zero × 100 | version | reason | flags |
 
-- **Version**: major × 100 + minor × 10 + patch, so `100` is 1.0.0. The app uses the extra features of major version 1 only; a
+- **Version**: major × 100 + minor × 10 + patch, so `100` is 1.0.0. The app uses these extra features of major versions 1 and 2; a
   higher major version is shown, and its zeros are used, but no extra command is sent.
 - **Reason** for the last refused start or the last stop by the firmware itself since switch-on; 0 for none. It changes only when
   a start is asked for or a run ends.
@@ -262,8 +262,8 @@ treats the stock program exactly as before. What follows is the reworked firmwar
   |---|---|---|---|
   | 1 | leaned more than 15° | 20 | start refused: not within 3° of the zeros |
   | 2 | battery below 22.2 V for 5 s | 21 | start refused: still moving (more than 1.5° in half a second) |
-  | 3 | flywheel too fast | 22 | start refused: a wheel is turning |
-  | 4 | flywheel at full power too long | 23 | start refused: battery below 23.0 V |
+  | 3 | reaction wheel too fast | 22 | start refused: a wheel is turning |
+  | 4 | reaction wheel at full power too long | 23 | start refused: battery below 23.0 V |
   | 5 | drive wheel too fast | 24 | start refused: angles not settled since switch-on |
   | 6 | drive motor at full power too long | 25 | start refused: busy saving its settings |
   | 7 | no command for 3 s (dead-man) | | |
@@ -282,10 +282,10 @@ treats the stock program exactly as before. What follows is the reworked firmwar
 |---|---|---|
 | Calm settings | written by the app after each switch-on | already there; the app writes nothing |
 | Balance zeros | 3.0 and 1.0, fixed in the app | read from page 4 and used for every angle check |
-| Start | taken whatever the posture | refused unless upright within 3°, still, wheels still, battery ≥ 23.0 V. The app sees every wheel read exactly 0 for 2.5 s (1.2 s and "no flywheel above 2" until 0.6.0), ends the run with a normal stop and reads the reason once the robot lies still |
+| Start | taken whatever the posture | refused unless upright within 3°, still, wheels still, battery ≥ 23.0 V. The app sees every wheel read exactly 0 for 2.5 s (1.2 s and "no reaction wheel above 2" until 0.6.0), ends the run with a normal stop and reads the reason once the robot lies still |
 | Link lost | keeps its last command | motors off after 3 s without a command (its dead-man). The app says so and still does everything it did before |
 | A held direction | holds until released | becomes "released" after 0.6 s without a repeat; the app repeats it anyway |
-| Its own limits | tilt 15°, battery | also flywheel speed (72 for 0.5 s, 85 at once), shown next to the app's limits |
+| Its own limits | tilt 15°, battery | also reaction wheel speed (72 for 0.5 s, 85 at once), shown next to the app's limits |
 | After each run | nothing | once it lies still the app turns the four pages again and shows why the run ended and the zeros |
 
 **Two commands, to a reworked firmware only.** They ride on the slider frame `79 76 VV 0A 0D`, whose value the stock program
@@ -293,7 +293,30 @@ stores and never reads. The app builds them only after it saw a version in the s
 
 | Frame | Effect | When the app sends it |
 |---|---|---|
-| `79 76 C1 0A 0D` | calibrate the balance zero: average the lean for 5 s, take it into RAM if it was calm and within 2° of 3.0 / 1.0 | once, on the owner's click, in a supervised run after 1.5 s, stick released, flywheels below 40, at least 6 s of run time left. A direction, a stop or a fault cancels it. Afterwards, lying still, the app reads page 4: flag 16 means not taken; no flag and unchanged zeros are reported as "unchanged", never as taken. **From 0.6.1 also by itself** (owner, 2026-12-14): once per connection, in the first supervised run, when the robot's zeros are more than 0.3° from the measured balance point (3.5, 1.0), after both flywheels stayed within 8 for 1.5 s, behind the same checks |
-| `79 76 C2 0A 0D` | factory zeros (3.00, 1.00) again, RAM | on the owner's click, disarmed, lying still, wheels still, then read back. From 0.6.1 also by itself, when the app's own calibration ended more than 0.3° from the measured balance point; arming waits until it was read back |
+| `79 76 C1 0A 0D` | calibrate the balance zero: average the lean for 5 s, take it into RAM if it was calm and within 2° of 3.0 / 1.0 | once, on the owner's click, in a supervised run after 1.5 s, stick released, reaction wheels below 40, at least 6 s of run time left. A direction, a stop or a fault cancels it. Afterwards, lying still, the app reads page 4: flag 16 means not taken; no flag and unchanged zeros are reported as "unchanged", never as taken. **Also by itself** (owner, 2026-12-14; as of 0.6.2): once per connection, in the first supervised run, when the robot's zeros are not calibrated yet, from 8 s into the run and only once neither reaction wheel's average changes by more than 5 in 3 s, behind the same checks. Any result the robot takes is kept. Never to an open firmware 2.x, which finds its balance point itself |
+| `79 76 C2 0A 0D` | factory zeros (3.00, 1.00) again, RAM | on the owner's click, disarmed, lying still, wheels still, then read back. Never by itself (0.6.1 did) |
 
 Neither saves anything. Saving is key 9, which the app cannot build. `79 76 C3` (built-in settings back) is not sent either.
+
+## Open firmware 2.x (from app 0.6.2, experimental)
+
+The project's own open firmware is being written on the branch `cleanroom/fw2-framework`; its protocol is specified
+[there](../../firmware-spec/02-protocol.md). **It has not run on a robot yet**, and the app's side was tested against a simulated one only.
+Its page 4 shows a version from 200 to 299. Connecting, start, stop and driving use the frames above, so they work with any setting.
+
+Everything below needs two things: the version, read in this connection, and the setting **Open firmware 2.x** (Settings, Experimental; off by
+default). `CC` commands travel as `79 78 CC HI LO CRC 0A 0D`, with a CRC-8 over `CC HI LO`.
+
+| Frame | Effect | When the app sends it |
+|---|---|---|
+| `79 78 60 00 00 C5 0A 0D` | shows page 5: all flags, also those from 32 up | once after the four pages, lying still; and before a turn by angle, because only this page tells whether the turn was taken |
+| `79 78 61 00 00 AE 0A 0D` | shows page 6: slack of the drive belt (0.1 counts) and largest change of the drive command (PWM per step) | after page 5, disarmed, lying still |
+| `AA AF` with one value for G (0 to 200) or H (250 to 1000), the other lengths 0 | sets that value, **in RAM** | on the owner's click, disarmed, lying still, only while page 6 is shown, then read back. Not taken: nothing more is sent, arming blocked |
+| `79 78 10 HI LO CRC 0A 0D`, ±15°, ±45°, ±90° only | turns by this angle on the spot, positive = left | on the owner's click in a supervised run, stick released, reaction wheels below 40, and only if the turn fits in what is left of the run |
+| `79 78 11 00 00 C9 0A 0D` | ends the turn where the body is | on the owner's click |
+
+Never sent: command `30` (save), `32` (built-in values back), `22` to `24` and `40` (zeros by value, features), `50` (update: it writes flash). An
+updater needs its own plan and the owner's approval. A turn of 360° needs about a minute, longer than the approved 30 s of a run.
+
+**A held direction.** Versions from 1.0.0 on let a direction go 0.6 s after its last frame. The app repeats a held direction every 0.4 s to any
+firmware that shows a version (before 0.6.2: once a second, so it would have stuttered), and once a second to the stock program as before.

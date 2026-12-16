@@ -13,7 +13,7 @@ public sealed record TelemetrySnapshot
     public int? Gyro { get; init; }
     public int? Wheel { get; init; }
 
-    /// <summary>The second angle and the second flywheel, for devices that have them.</summary>
+    /// <summary>The second angle and the second reaction wheel, for devices that have them.</summary>
     public double? Pitch { get; init; }
     public int? WheelB { get; init; }
 

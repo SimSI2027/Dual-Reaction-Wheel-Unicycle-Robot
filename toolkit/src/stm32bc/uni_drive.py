@@ -14,7 +14,8 @@ loop owns safety (docs/devices/unicycle/safety.md):
   Letting go of a direction does NOT stop it: it keeps balancing on the spot;
 - a robot started with its own button while ``supervised`` counts as that run, with every limit;
 - the run ends, stop first, at the time limit, on Space or Esc, without a key report for
-  ``INPUT_TIMEOUT`` (the window lost the focus), on a lean, a fast flywheel, a low battery, changed
+  ``INPUT_TIMEOUT`` (the window lost the focus), on a lean, a fast reaction wheel, a low battery,
+  changed
   gains, stale or garbled telemetry, a failed write, Ctrl+C or any error;
 - a stop that is not accepted is reported after three tries and repeated for ``STOP_PERSIST``;
 - afterwards the telemetry is watched: an accepted write does not prove a stopped robot.
@@ -50,13 +51,13 @@ START_HOLD = 1.5  # seconds within that tolerance
 START_STEP = 0.6  # degrees between two status lines; more means it is tipping
 STOP_LEAN = 8.0  # degrees; the firmware itself cuts at 15
 CUTOFF_LEAN = 15.0
-STOP_WHEEL = 60  # either flywheel, in the status line's own units
-TURN_STOP_WHEEL = 100  # turning is done with the flywheels
-TURN_RELEASE_WHEEL = 30  # a turn is let go of once a flywheel is this fast in its direction
+STOP_WHEEL = 60  # either reaction wheel, in the status line's own units
+TURN_STOP_WHEEL = 100  # turning is done with the reaction wheels
+TURN_RELEASE_WHEEL = 30  # a turn is let go of once a reaction wheel is this fast in its direction
 TURN_MAX_HOLD = 0.6  # seconds; a status line can come late, so no turn is longer than this
 RESTART_WHEEL = 100  # beyond this the firmware may move its own roll zero
 STILL_WHEEL = 2
-STARTED_WHEEL = 6  # upright with a flywheel faster than this: its own button started it
+STARTED_WHEEL = 6  # upright with a reaction wheel faster than this: its own button started it
 LYING_LEAN = 45.0
 SETTLED_FOR = 3.0  # seconds; after switching on, the angles creep for 10 to 20 s
 SETTLED_CHANGE = 0.25  # degrees, while it lies
@@ -145,7 +146,7 @@ class UniDriver(UniSender):
 
     @property
     def peak(self) -> int:
-        """The faster of the two flywheels."""
+        """The faster of the two reaction wheels."""
         r = self.telemetry.latest
         return max(abs(r.encoder_a), abs(r.encoder_b))
 
@@ -161,7 +162,7 @@ class UniDriver(UniSender):
 
     @property
     def looks_active(self) -> bool:
-        """Upright with turning flywheels: it balances, whoever started it."""
+        """Upright with turning reaction wheels: it balances, whoever started it."""
         return self.peak > STARTED_WHEEL and self.telemetry.tilt <= STOP_LEAN
 
     def adopt(self) -> None:
@@ -210,13 +211,13 @@ class UniDriver(UniSender):
             return f"battery low ({t.latest.volts:.2f} V)"
         limit = TURN_STOP_WHEEL if turning else STOP_WHEEL
         if self.peak > limit:
-            return f"a flywheel reads {self.peak}, limit {limit}"
+            return f"a reaction wheel reads {self.peak}, limit {limit}"
         if t.tilt > STOP_LEAN:
             return f"it leans {t.tilt:.1f} degrees, limit {STOP_LEAN:g}"
         return None
 
     def turn_spent(self, action: str) -> bool:
-        """Has this turn made a flywheel fast enough? Left drives both negative, right positive."""
+        """Is a reaction wheel fast enough for this turn? Left drives both negative."""
         if "left" not in action and "right" not in action:
             return False
         # Towards the back left it turns right.

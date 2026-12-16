@@ -30,7 +30,7 @@ E_STOP = [STOP, NEUTRAL]  # also what the final Esc of `drive` sends when nothin
 
 
 class Robot(FakeUnicycle):
-    """Lying at first, then near balance; charged, calm settings. Key 1 turns the flywheels,
+    """Lying at first, then near balance; charged, calm settings. Key 1 turns the reaction wheels,
     key 2 stops them."""
 
     def __init__(self, **options):
@@ -261,7 +261,7 @@ def test_the_time_limit_ends_the_run(monkeypatch):
     ("change", "reason"),
     [
         (lambda r: setattr(r, "angles", [12.0, 1.0]), "it leans"),
-        (lambda r: setattr(r, "wheels", [10, -70, 0]), "a flywheel reads 70"),
+        (lambda r: setattr(r, "wheels", [10, -70, 0]), "a reaction wheel reads 70"),
         (lambda r: setattr(r, "gains", [40, 8, 3, 1550, 3]), "gains changed"),
         (lambda r: setattr(r, "streaming", False), "telemetry stopped"),
     ],

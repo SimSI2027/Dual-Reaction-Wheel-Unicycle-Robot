@@ -29,6 +29,24 @@ public enum CommandKind
 
     /// <summary>Reworked firmware only: the factory balance zeros again, in RAM. Sent only while it lies still, motors off.</summary>
     FactoryZero,
+
+    /// <summary>Open firmware 2.x only: show page 5, all flags. Moves nothing and saves nothing.</summary>
+    ShowFlags,
+
+    /// <summary>Open firmware 2.x only: show page 6, the drive belt. Sent only to a robot that lies still.</summary>
+    ShowBelt,
+
+    /// <summary>
+    /// Open firmware 2.x only: one value of the drive belt, in RAM; which one is in <see cref="DriveCommand.Speed"/>, the
+    /// value in <see cref="DriveCommand.Argument"/>. Sent only while the robot lies still and shows page 6.
+    /// </summary>
+    SetBelt,
+
+    /// <summary>Open firmware 2.x only: turn by the angle in <see cref="DriveCommand.Argument"/> (0.1°, positive = left), in a supervised run.</summary>
+    TurnBy,
+
+    /// <summary>Open firmware 2.x only: end the turn where the body is now.</summary>
+    EndTurn,
 }
 
 /// <summary>
@@ -38,8 +56,9 @@ public enum CommandKind
 /// </summary>
 public readonly record struct DriveCommand
 {
-    private DriveCommand(int speed, int steering, CommandKind kind = CommandKind.Drive)
+    private DriveCommand(int speed, int steering, CommandKind kind = CommandKind.Drive, int argument = 0)
     {
+        Argument = argument;
         Speed = speed;
         Steering = steering;
         Kind = kind;
@@ -60,6 +79,16 @@ public readonly record struct DriveCommand
 
     internal static DriveCommand FactoryZero => new(0, 0, CommandKind.FactoryZero);
 
+    internal static DriveCommand ShowFlags => new(0, 0, CommandKind.ShowFlags);
+
+    internal static DriveCommand ShowBelt => new(0, 0, CommandKind.ShowBelt);
+
+    internal static DriveCommand SetBelt(BeltValue which, int value) => new((int)which, 0, CommandKind.SetBelt, value);
+
+    internal static DriveCommand TurnBy(int tenths) => new(0, 0, CommandKind.TurnBy, tenths);
+
+    internal static DriveCommand EndTurn => new(0, 0, CommandKind.EndTurn);
+
     public CommandKind Kind { get; }
 
     /// <summary>Speed in hundredths (600 = 6.00), positive = forward.</summary>
@@ -67,6 +96,9 @@ public readonly record struct DriveCommand
 
     /// <summary>Steering in hundredths (200 = 2.00), positive = left.</summary>
     public int Steering { get; }
+
+    /// <summary>The number a command of the open firmware carries; 0 for every other command.</summary>
+    public int Argument { get; }
 
     public bool IsStop => Kind == CommandKind.Drive && Speed == 0 && Steering == 0;
 
@@ -78,7 +110,7 @@ public readonly record struct DriveCommand
     public bool IsSetup => Kind is CommandKind.NextPage or CommandKind.Gains;
 
     /// <summary>Sent only to a robot that lies still with its motors off, never while armed.</summary>
-    public bool AtRestOnly => IsSetup || Kind == CommandKind.FactoryZero;
+    public bool AtRestOnly => IsSetup || Kind is CommandKind.FactoryZero or CommandKind.ShowBelt or CommandKind.SetBelt;
 
     /// <summary>
     /// Understood only by a reworked firmware, which was recognised in this connection before anything like this is
@@ -86,8 +118,14 @@ public readonly record struct DriveCommand
     /// </summary>
     public bool NeedsReworkedFirmware => Kind is CommandKind.Calibrate or CommandKind.FactoryZero;
 
-    /// <summary>True when the device acts on it: a direction, or start. Such a command owes a stop.</summary>
-    public bool IsAction => !IsStop && !IsNeutral && !IsSetup && !NeedsReworkedFirmware;
+    /// <summary>
+    /// Understood only by the open firmware 2.x. Sent only after its version was read in this connection and while the
+    /// operator has its support switched on (Settings, Experimental).
+    /// </summary>
+    public bool NeedsOpenFirmware => Kind is CommandKind.ShowFlags or CommandKind.ShowBelt or CommandKind.SetBelt or CommandKind.TurnBy or CommandKind.EndTurn;
+
+    /// <summary>True when the device acts on it: a direction, a turn by angle, or start. Such a command owes a stop.</summary>
+    public bool IsAction => Kind == CommandKind.TurnBy || (!IsStop && !IsNeutral && !IsSetup && !NeedsReworkedFirmware && !NeedsOpenFirmware);
 
     public static bool TryCreate(int speed, int steering, DeviceCaps caps, out DriveCommand command)
     {
@@ -116,5 +154,5 @@ public readonly record struct DriveCommand
         return hundredths < 0 ? "-" + text : text;
     }
 
-    public override string ToString() => Kind != CommandKind.Drive ? Kind.ToString().ToLowerInvariant() : $"speed {FormatValue(Speed)}, steering {FormatValue(Steering)}";
+    public override string ToString() => Kind != CommandKind.Drive ? Kind.ToString().ToLowerInvariant() + (Argument == 0 ? string.Empty : string.Create(CultureInfo.InvariantCulture, $" {Argument}")) : $"speed {FormatValue(Speed)}, steering {FormatValue(Steering)}";
 }

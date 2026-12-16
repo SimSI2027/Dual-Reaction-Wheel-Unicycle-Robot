@@ -73,11 +73,13 @@ public sealed record FirmwareView
             Tone = firmware.IsReworked ? Tone.Safe : Tone.Neutral,
             Detail = !firmware.IsReworked ? "The program the robot came with. It checks nothing before a start and has no time-out: the app does both."
                 : firmware.StartChecks ? "It checks a start itself, limits its wheels and has a time-out. The app keeps all its own checks."
+                : firmware.IsOpen && !status.OpenFirmwareSupport ? "The project's open firmware. Start, stop and driving work. For everything else switch its support on (Settings, Experimental)."
                 : "Newer than this app knows: its zeros are used, its extra commands are not.",
             Zeros = zeros,
             ZerosInUse = $"{zeros} ({origin}).",
             DeadMan = firmware.DeadMan is { } after
                 ? string.Create(culture, $"Dead-man: it stops by itself after {after.TotalSeconds:0} s without a command.")
+                : firmware.IsReworked ? "No dead-man is relied on for this version. After a lost link, switch it off."
                 : "No dead-man: after a lost link it keeps its last command. Switch it off.",
             DeadManTone = firmware.DeadMan is null ? Tone.Caution : Tone.Safe,
             LastStop = lastStop,

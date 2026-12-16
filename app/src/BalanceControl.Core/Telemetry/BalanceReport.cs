@@ -4,7 +4,7 @@ using BalanceControl.Core.Devices;
 namespace BalanceControl.Core.Telemetry;
 
 /// <summary>
-/// How well a run balanced, from its telemetry. <see cref="Opposed"/> is how fast the flywheels turn
+/// How well a run balanced, from its telemetry. <see cref="Opposed"/> is how fast the reaction wheels turn
 /// against each other (they hold a lean: the zero is not the real balance point), <see cref="Common"/>
 /// how fast they turn together (they hold a heading), <see cref="DriveSpread"/> how much the drive
 /// wheel hunts, <see cref="DriveStart"/> and <see cref="DriveMean"/> whether it travels: the drive wheel's
@@ -47,5 +47,5 @@ public sealed record BalanceReport(
     }
 
     public override string ToString() => string.Create(CultureInfo.InvariantCulture,
-        $"{Seconds:0.0} s: sideways {Roll:0.0}, front to back {Pitch:0.0}; flywheels {Opposed:0} against each other, {Common:0} together, peak {Peak}; drive wheel {DriveStart:+0.0;-0.0;0.0} at the start, then {DriveMean:+0.0;-0.0;0.0}, varies by {DriveSpread:0.0}");
+        $"{Seconds:0.0} s: sideways {Roll:0.0}, front to back {Pitch:0.0}; reaction wheels {Opposed:0} against each other, {Common:0} together, peak {Peak}; drive wheel {DriveStart:+0.0;-0.0;0.0} at the start, then {DriveMean:+0.0;-0.0;0.0}, varies by {DriveSpread:0.0}");
 }

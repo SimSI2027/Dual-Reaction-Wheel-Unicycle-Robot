@@ -94,8 +94,8 @@ internal sealed class BalanceStartGuide(BalanceRules rules, string name, TimePro
 
         var seconds = ran.TotalSeconds.ToString("0.0", CultureInfo.CurrentCulture);
         (_outcomeTitle, _outcome) = fault is null
-            ? ("Run finished", $"The {name} ran for {seconds} s, then the app sent stop. Wait until both flywheels stand still, then switch it off.")
-            : ("Run stopped early", $"After {seconds} s: {fault} Wait until both flywheels stand still, then switch it off.");
+            ? ("Run finished", $"The {name} ran for {seconds} s, then the app sent stop. Wait until both reaction wheels stand still, then switch it off.")
+            : ("Run stopped early", $"After {seconds} s: {fault} Wait until both reaction wheels stand still, then switch it off.");
         Enter(fault is null ? StartupStep.Balancing : StartupStep.Fell);
     }
 
@@ -111,8 +111,8 @@ internal sealed class BalanceStartGuide(BalanceRules rules, string name, TimePro
             StartupStep.Settle => Status("Leave it lying still", string.Create(CultureInfo.CurrentCulture,
                 $"Its angles are settling: {Math.Max(1, Math.Ceiling(SettleLeft(now).TotalSeconds)):0} s more.")),
             StartupStep.HoldNear => Status("Arm, then hold it near balance", string.Create(CultureInfo.CurrentCulture,
-                $"Arm on the Drive page first. Then hold the frame lightly, hands away from the flywheels. Sideways {_roll:+0.0;-0.0;0.0}°, front to back {_pitch:+0.0;-0.0;0.0}°: both must be within {rules.StartTolerance:0}°.")),
-            StartupStep.ReadyToStart => Status("Press Start, then let go at once", "Start with Enter, the Start button, or A on the controller, or let the app start it by itself. Holding on makes the flywheels run away."),
+                $"Arm on the Drive page first. Then hold the frame lightly, hands away from the reaction wheels. Sideways {_roll:+0.0;-0.0;0.0}°, front to back {_pitch:+0.0;-0.0;0.0}°: both must be within {rules.StartTolerance:0}°.")),
+            StartupStep.ReadyToStart => Status("Press Start, then let go at once", "Start with Enter, the Start button, or A on the controller, or let the app start it by itself. Holding on makes the reaction wheels run away."),
             StartupStep.Release when time.GetElapsedTime(_stepAt, now) < CueShownFor => Status("Let go now", "Open your hands and step back. If it falls, let it fall.") with { IsCue = true },
             StartupStep.Release => Status("Hands off", "It is running. Space stops it."),
             _ => Status(_outcomeTitle, _outcome),

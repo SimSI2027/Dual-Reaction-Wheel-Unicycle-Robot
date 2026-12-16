@@ -107,7 +107,7 @@ public sealed partial class LiveStatus
 
     [ObservableProperty] public partial string WheelBText { get; set; } = "—";
 
-    /// <summary>Both flywheels, or the one actuator.</summary>
+    /// <summary>Both reaction wheels, or the one actuator.</summary>
     [ObservableProperty] public partial string WheelsText { get; set; } = "—";
 
     [ObservableProperty] public partial string LeanText { get; set; } = "—";
@@ -142,14 +142,14 @@ public sealed partial class LiveStatus
 
     [ObservableProperty] public partial string WheelRangeText { get; set; } = string.Empty;
 
-    // ---- the wheel display (robots with flywheels) ----
+    // ---- the wheel display (robots with reaction wheels) ----
 
-    /// <summary>All wheels now, for the drawing; null for a robot without flywheels.</summary>
+    /// <summary>All wheels now, for the drawing; null for a robot without reaction wheels.</summary>
     [ObservableProperty] public partial WheelsFrame? Wheels { get; set; }
 
     [ObservableProperty] public partial bool HasWheels { get; set; }
 
-    /// <summary>Flywheel A, flywheel B, drive wheel: the rows beside the drawing.</summary>
+    /// <summary>Reaction wheel A, reaction wheel B, drive wheel: the rows beside the drawing.</summary>
     public IReadOnlyList<WheelRow> WheelRows { get; } = [new(), new(), new()];
 
     /// <summary>"Calm", "Close to the limit", "At the stop limit", "No readings".</summary>
@@ -330,6 +330,18 @@ public sealed partial class LiveStatus
 
     /// <summary>The firmware's flags in words; empty when none is set.</summary>
     [ObservableProperty] public partial string FirmwareFlagsText { get; set; } = string.Empty;
+
+    /// <summary>The support for the open firmware 2.x is switched on (Settings, Experimental).</summary>
+    [ObservableProperty] public partial bool OpenFirmwareOn { get; set; }
+
+    /// <summary>The robot runs an open firmware the app knows, and its support is on: turns by angle can be offered.</summary>
+    [ObservableProperty] public partial bool HasTurns { get; set; }
+
+    /// <summary>A turn by angle is under way.</summary>
+    [ObservableProperty] public partial bool IsTurningBy { get; set; }
+
+    /// <summary>How the last turn by angle ended.</summary>
+    [ObservableProperty] public partial string? TurnNote { get; set; }
 
     /// <summary>The firmware has the two zero commands.</summary>
     [ObservableProperty] public partial bool HasZeroCommands { get; set; }

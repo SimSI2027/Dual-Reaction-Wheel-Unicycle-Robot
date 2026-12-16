@@ -61,10 +61,10 @@ public sealed record SimulatedUnicycleState(
     bool Garbling);
 
 /// <summary>
-/// A simulated flywheel unicycle that follows what its firmware is known to do
+/// A simulated dual-reaction-wheel unicycle that follows what its firmware is known to do
 /// (docs/devices/unicycle/protocol.md): the status line five times a second in pieces of 20 bytes,
 /// keys 1 and 2, the joystick angle as A + B with no timeout, the 15° cut-off, motors off below
-/// 22.2 V after 5 s, a start lying down that cancels itself, flywheels that run away when it is
+/// 22.2 V after 5 s, a start lying down that cancels itself, reaction wheels that run away when it is
 /// held or when its stored zero is not its balance point, a spin that stops itself above 160, a
 /// cut key frame that locks the parser, and a zero that rewrites itself after a fast run.
 /// The forces are simple and only shaped like the real ones; nothing here has been compared with a
@@ -86,7 +86,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
     private const double FlywheelLimit = 180;
     private const double SpinLimit = 160;
 
-    /// <summary>The flywheels can hold a zero that is this far off; beyond it they run away.</summary>
+    /// <summary>The reaction wheels can hold a zero that is this far off; beyond it they run away.</summary>
     private const double HoldableMismatch = 2.5;
 
     private readonly object _gate = new();
@@ -100,14 +100,25 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
     private double _roll = LyingRoll;
     private double _pitch = LyingPitch;
     private double _volts;
-    private double _lean; // flywheel speed that answers a sideways pull: A and B turn against each other
-    private double _turn; // flywheel speed that turns it: both the same way
+    private double _lean; // reaction wheel speed that answers a sideways pull: A and B turn against each other
+    private double _turn; // reaction wheel speed that turns it: both the same way
     private double _drive;
     private bool _started;
     private int _stick = 510;
     private bool _spinBlocked;
     private int _page;
     private int[][] _pages = FactoryPages();
+    private int _version; // 0: the program the robot came with; 200: the open firmware 2.0.0
+    private int _extraPage; // 5 or 6 while such a page is shown
+    private int _reason;
+    private bool _refused;
+    private bool _calibrated;
+    private bool _calibrationRefused;
+    private (int Slack, int Change) _belt = (BeltSettings.BuiltIn.Slack, BeltSettings.BuiltIn.MaxChange);
+    private double _frameAge; // seconds since the last frame that was understood
+    private double _stickAge;
+    private double _turnLeft; // degrees still to turn, positive = left
+    private double _calibrating; // seconds of a calibration so far
     private bool _locked;
     private double _zeroRoll = StoredZeroRoll;
     private bool _zeroMoved;
@@ -149,6 +160,18 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
     public event Action<string>? FrameReceived;
 
     public string Name => "JDY-31-SPP";
+
+    /// <summary>0: the program the robot came with. 200: the open firmware 2.0.0.</summary>
+    public int FirmwareVersion
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _version;
+            }
+        }
+    }
 
     public ulong Address { get; }
 
@@ -211,14 +234,28 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
                 return; // nothing is understood until it is switched off
             }
 
+            _frameAge = 0;
             if (data.Length == 5 && data[0] == 0x79 && data[1] == 0x62 && data[3] == 0x0A && data[4] == 0x0D)
             {
                 KeyLocked(data[2]);
             }
+            else if (_version > 0 && data.Length == 8 && data[0] == 0x79 && data[1] == 0x78)
+            {
+                CommandLocked(data[2], (short)((data[3] << 8) | data[4]));
+            }
+            else if (_version > 0 && data.Length == 5 && data[0] == 0x79 && data[1] == 0x76)
+            {
+                ZeroLocked(data[2]);
+            }
             else if (data.Length == 6 && data[0] == 0x79 && data[1] == 0x64 && data[4] == 0x0A && data[5] == 0x0D)
             {
                 _stick = data[2] + data[3];
+                _stickAge = 0;
                 _spinBlocked = false;
+                if (_stick != 510)
+                {
+                    _turnLeft = _calibrating = 0;
+                }
             }
             else if (data.Length >= 9 && data[0] == 0xAA && data[1] == 0xAF && data[^2] == 0x0A && data[^1] == 0x0D)
             {
@@ -237,6 +274,9 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
     {
         switch (key)
         {
+            case 1 when _version > 0 && LeanLocked() > 3:
+                _reason = 20; // the open firmware refuses a start that is not near its zeros
+                break;
             case 1:
                 // Lying down the tilt check cancels it on the next control tick, within 5 ms.
                 _started = LeanLocked() <= Cutoff;
@@ -244,6 +284,10 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
                 break;
             case 2:
                 _started = false;
+                _turnLeft = _calibrating = 0;
+                break;
+            case 8 when _extraPage > 0:
+                _extraPage = _page = 0;
                 break;
             case 8:
                 _page = (_page + 1) % _pages.Length;
@@ -251,9 +295,97 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
         }
     }
 
+    /// <summary>The command frames of the open firmware that the app has: pages 5 and 6, a turn by angle, its end.</summary>
+    private void CommandLocked(byte command, int argument)
+    {
+        switch (command)
+        {
+            case 0x60:
+                _extraPage = 5;
+                break;
+            case 0x61:
+                _extraPage = 6;
+                break;
+            case 0x10:
+                _refused = !_started || _stick != 510 || _calibrating > 0;
+                _turnLeft = _refused ? _turnLeft : argument / 10.0;
+                break;
+            case 0x11:
+                _refused = _turnLeft == 0;
+                _turnLeft = 0;
+                break;
+            default:
+                _refused = true;
+                break;
+        }
+    }
+
+    private void ZeroLocked(byte which)
+    {
+        if (which == 0xC1)
+        {
+            _calibrationRefused = !_started || _stick != 510;
+            _calibrating = _calibrationRefused ? 0 : 0.001;
+        }
+        else if (which == 0xC2 && !_started)
+        {
+            _zeroRoll = StoredZeroRoll;
+            _calibrated = _calibrationRefused = false;
+        }
+    }
+
+    private int FlagsLocked() => 2 + (_calibrated || _belt != (BeltSettings.BuiltIn.Slack, BeltSettings.BuiltIn.MaxChange) ? 4 : 0) + (_calibrationRefused ? 16 : 0)
+        + (_turnLeft != 0 ? 32 : 0) + (_calibrating > 0 ? 64 : 0) + (_refused ? 128 : 0);
+
+    /// <summary>The five numbers of the page that is shown.</summary>
+    private int[] ShownLocked() => _extraPage switch
+    {
+        5 => [5, FlagsLocked(), 0, 0, 0],
+        6 => [_belt.Slack, _belt.Change, 0, 0, 6],
+        _ when _version > 0 && _page == 3 => [Whole(_zeroRoll * 100), Whole(StoredZeroPitch * 100), _version, _reason, FlagsLocked() & 31],
+        _ => _pages[_page],
+    };
+
+    /// <summary>On page 6: a length of 0 leaves a value alone.</summary>
+    private void BeltLocked(ReadOnlySpan<byte> data)
+    {
+        var next = _belt;
+        var at = 7;
+        _refused = true;
+        for (var i = 0; i < 5; i++)
+        {
+            int length = data[2 + i];
+            if (length == 0)
+            {
+                continue;
+            }
+
+            if (i > 1 || at + length > data.Length - 2 || !int.TryParse(data.Slice(at, length), NumberStyles.None, CultureInfo.InvariantCulture, out var value)
+                || !BeltSettings.Allowed(i == 0 ? BeltValue.Slack : BeltValue.MaxChange, value))
+            {
+                return;
+            }
+
+            next = i == 0 ? (value, next.Change) : (next.Slack, value);
+            at += length;
+        }
+
+        if (!_started && !IgnoresSettings)
+        {
+            _belt = next;
+            _refused = false;
+        }
+    }
+
     /// <summary>Five lengths, then five values in digits: they replace the page shown, except the zeros.</summary>
     private void ParametersLocked(ReadOnlySpan<byte> data)
     {
+        if (_extraPage == 6)
+        {
+            BeltLocked(data);
+            return;
+        }
+
         var values = new int[5];
         var at = 7;
         for (var i = 0; i < values.Length; i++)
@@ -267,7 +399,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
             at += length;
         }
 
-        if (_page < 3 && !IgnoresSettings)
+        if (_page < 3 && _extraPage == 0 && !IgnoresSettings)
         {
             _pages[_page] = values;
         }
@@ -300,10 +432,26 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
     private static int[][] FactoryPages() =>
         [.. UnicycleProfile.GainPages.Select(p => p.Items.Select(i => int.Parse(i.Value, CultureInfo.InvariantCulture)).ToArray())];
 
+    private static int[][] OpenPages() =>
+        [.. UnicycleProfile.OpenPages.Select(p => p.Items.Select(i => int.Parse(i.Value, CultureInfo.InvariantCulture)).ToArray()), [0, 0, 0, 0, 0]];
+
     private string GainsLocked() =>
-        string.Concat(UnicycleStatusDecoder.GainTags.Zip(_pages[_page], (tag, v) => tag + v.ToString(CultureInfo.InvariantCulture)));
+        string.Concat(UnicycleStatusDecoder.GainTags.Zip(ShownLocked(), (tag, v) => tag + v.ToString(CultureInfo.InvariantCulture)));
 
     // ---- the owner --------------------------------------------------------------------------------
+
+    /// <summary>Another program on the board (0 or 200): as after an update, the robot has been switched off and on again.</summary>
+    public void SetFirmware(int version)
+    {
+        PowerOff();
+        lock (_gate)
+        {
+            _version = version;
+            _pages = version > 0 ? OpenPages() : FactoryPages();
+        }
+
+        PowerOn();
+    }
 
     public void PowerOff()
     {
@@ -315,8 +463,11 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
             _stick = 510;
             _zeroRoll = StoredZeroRoll; // the zeros come from the memory again
             _zeroMoved = false;
-            _pages = FactoryPages(); // RAM only
-            _page = 0;
+            _pages = _version > 0 ? OpenPages() : FactoryPages(); // RAM only
+            _page = _extraPage = _reason = 0;
+            _refused = _calibrated = _calibrationRefused = false;
+            _belt = (BeltSettings.BuiltIn.Slack, BeltSettings.BuiltIn.MaxChange);
+            _turnLeft = _calibrating = 0;
         }
 
         LinkDropped?.Invoke();
@@ -499,11 +650,17 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
         if (motors && LeanLocked() > Cutoff)
         {
             _started = motors = false;
+            _reason = 1;
+        }
+
+        if (motors && _version > 0)
+        {
+            motors = StepOpenLocked(dt);
         }
 
         if (!motors)
         {
-            // Coasting: bare flywheels take seconds to stand still, the drive wheel does not.
+            // Coasting: bare reaction wheels take seconds to stand still, the drive wheel does not.
             _lean = Coast(_lean, 1.2, dt);
             _turn = Coast(_turn, 1.2, dt);
             _drive = Coast(_drive, 0.15, dt);
@@ -538,13 +695,47 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
         }
     }
 
+    /// <summary>What the open firmware adds: a time-out, directions that lapse, turns by angle and a calibration that waits.</summary>
+    private bool StepOpenLocked(double dt)
+    {
+        _frameAge += dt;
+        _stickAge += dt;
+        if (_frameAge >= 3)
+        {
+            _started = false;
+            _reason = 7;
+            _turnLeft = _calibrating = 0;
+            return false;
+        }
+
+        if (_stickAge >= 0.6)
+        {
+            _stick = 510;
+        }
+
+        if (_turnLeft != 0)
+        {
+            var step = 6 * dt; // 360° in a minute
+            _turnLeft = Math.Abs(_turnLeft) <= step ? 0 : _turnLeft - (Math.Sign(_turnLeft) * step);
+        }
+
+        if (_calibrating > 0 && (_calibrating += dt) >= 5)
+        {
+            _calibrating = 0;
+            _calibrated = true;
+            _zeroRoll = StoredZeroRoll + Math.Clamp(_mismatchRoll, -2, 2);
+        }
+
+        return true;
+    }
+
     private void StepMotorsLocked(double dt)
     {
         var held = _posture == UnicyclePosture.Held;
         var pull = _mismatchRoll - (_zeroRoll - StoredZeroRoll);
         if (held)
         {
-            // Held: the speed feedback winds the flywheels up, whichever way the hand leans.
+            // Held: the speed feedback winds the reaction wheels up, whichever way the hand leans.
             _lean += (pull >= 0 ? 1 : -1) * 110 * dt;
         }
         else if (Math.Abs(pull) > HoldableMismatch)
@@ -557,6 +748,16 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
         }
 
         var (drive, turn) = StickLocked();
+        if (_turnLeft != 0)
+        {
+            turn = Math.Sign(_turnLeft) * 35;
+        }
+
+        if (_version > 0 && Math.Abs(_turn) >= 40 && turn != 0)
+        {
+            turn = 0.001 * Math.Sign(turn); // it holds that wheel speed while it turns
+        }
+
         if (_spinBlocked)
         {
             turn = 0;
@@ -580,7 +781,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
             FallLocked(); // nothing left to push with
         }
 
-        _fastSeconds = peak > 100 && _stick == 510 ? _fastSeconds + dt : 0;
+        _fastSeconds = _version == 0 && peak > 100 && _stick == 510 ? _fastSeconds + dt : 0;
         if (_fastSeconds >= 5)
         {
             _zeroRoll = _roll;

@@ -189,6 +189,7 @@ public partial class App
         services.AddSingleton<EventLogViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<SimulatorViewModel>();
+        services.AddSingleton<OpenFirmwareViewModel>();
 
         services.AddSingleton<MainWindow>();
         services.AddSingleton<DashboardPage>();
@@ -197,6 +198,7 @@ public partial class App
         services.AddSingleton<EventLogPage>();
         services.AddSingleton<SettingsPage>();
         services.AddSingleton<SimulatorPage>();
+        services.AddSingleton<OpenFirmwarePage>();
     }
 
     // ---- failures: stop first, then log, then a plain message ----

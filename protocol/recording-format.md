@@ -1,0 +1,141 @@
+# Recording format, version 1
+
+How the Balance Control app and the toolkit record a session with a robot, and what the sanitised export looks like. Whoever reads or
+writes recordings follows this page; [`recording-example.jsonl`](recording-example.jsonl) is a small valid recording that the C# and the
+Python tests read.
+
+Two things, kept apart:
+
+| | Local recording | Export |
+|---|---|---|
+| What | everything, as it happened | the same, sanitised, in the form of the [test-data pack](../docs/research/data-pack/README.md) |
+| Where | `%LOCALAPPDATA%\BalanceControl\recordings`, never leaves the PC by itself | a folder the operator chooses |
+| Holds | the start time (UTC), free text of the event log | no clock time, no names, no addresses, no paths |
+
+**A Bluetooth address, a device name or a serial port is never written, not even into the local recording.**
+
+## Which data at which rate
+
+| Source | Robot | Telemetry | Written by |
+|---|---|---|---|
+| `app` | unicycle | the status line over Bluetooth, about 5 a second: angles, battery, wheel speeds, one settings page | the app, by itself, for every connection |
+| `app` | bicycle | 25 a second: roll, rate, reaction wheel; settings and battery about once a second | the app, by itself |
+| `usb` | unicycle | every control step, 200 a second: angles, heading, rates, wheel speeds, motor commands | `stm32bc uni record <port>`, listen only, beside the app |
+
+The app never opens a serial port (a byte on the bicycle's USB port freezes it), so the 200 Hz stream comes from the toolkit. It is a
+recording of its own; the export joins it to the app's recording of the same time. Without it the export holds the Bluetooth rows only.
+
+## The file
+
+- Name: `<yyyyMMdd-HHmmss>-<source>.jsonl` (local time) while it is written; afterwards compressed to `.jsonl.gz`. Readers take both.
+- Text, UTF-8, one JSON object per line, `\n` at the end of each. Written as it happens and flushed at least once a second: after a crash
+  everything up to the last second is there. A last line that is cut short is ignored.
+- Every object has `k` (what it is) and `t` (seconds since the recording began, monotonic clock, up to 4 decimals, never going back by
+  more than 0.1: two threads may write).
+- **Unknown kinds and unknown fields are skipped, not errors.** A reader refuses only a first line that is not a `recording` or whose
+  `format` is higher than it knows. A field that is not known is left out, not written as 0.
+- Numbers are in the robot's own units, as in the data pack. Angles in degrees.
+
+## Lines
+
+### `recording`: the first line
+
+```json
+{"k":"recording","t":0,"format":1,"source":"app","program":"0.6.2","robot":"dual-reaction-wheel-unicycle","demo":false,"start_utc":"2026-12-16T21:04:05.123Z","settings":{"experimental_fw2":true,"test_conductor":true}}
+```
+
+| Field | Meaning |
+|---|---|
+| `format` | 1 |
+| `source` | `app` or `usb` |
+| `program` | version of the app or the toolkit |
+| `robot` | `dual-reaction-wheel-unicycle`, `self-balancing-bicycle`, or the id of another profile |
+| `demo` | true for a simulated robot |
+| `start_utc` | wall clock at `t` = 0; local recordings only |
+| `settings` | the app's settings that matter for driving, as an object; new ones may appear |
+
+### Telemetry
+
+| `k` | Fields | Meaning |
+|---|---|---|
+| `rx` | `hex` | the bytes of one notification, exactly as received. Replaying these gives the session again |
+| `s` | unicycle: `roll`, `pitch`, `fly_a`, `fly_b`, `drive`, `battery`, `page` (five integers). Bicycle: `roll`, `rate`, `wheel` | one decoded status line or fast packet. It repeats what is in `rx`, so that a reader needs no parser |
+| `tag` | `tag`, `raw` | bicycle: one slow packet (battery or a gain) |
+| `bad` | `hex` | a line or packet that could not be read |
+| `f1` | `v`: 12 numbers | USB only: one control step: roll, pitch, yaw, gyro roll, pitch, yaw, `fly_a`, `fly_b`, `drive`, `pwm_a`, `pwm_b`, `pwm_c`: the data pack's columns, in their order |
+| `f2` | `layout` (1 or 2) and the fields below | USB only: the firmware's state, once a second |
+| `f3` | `event`, `tick`, `args` (3 integers) | USB only: an event of firmware 2.x |
+
+`fly_a` and `fly_b` are reaction wheels A and B (the names of the data pack's columns). `f1` lines have no clock of their own: their `t` is when
+the PC read them, in blocks. Steps are 5 ms apart; count them, and use `t` only to find gaps and to join recordings.
+
+`f2`, layout 1 (firmware 1.x): `version`, `mode`, `reason`, `flags`, `zero_roll`, `zero_pitch`, `features`, `deadzone`, `tick_us_max`, `battery_v`,
+`ticks`, `imu_missing`. Layout 2 (2.x, [F2](../docs/firmware-spec/02-protocol.md)): `version`, `mode`, `reason`, `flags`, `zero_roll`, `zero_pitch`,
+`est_roll`, `est_pitch`, `features`, `tick_us_max`, `tick_us_last`, `battery_v`, `ticks`, `imu_late`, `frames_ok`, `link_errors`, `watchdog_resets`.
+
+### What was sent
+
+| `k` | Fields | Meaning |
+|---|---|---|
+| `tx` | `n`, `hex`, `name`, `why` | a frame goes out. `n` counts up from 1. `name` as in the whitelist (`stop`, `neutral`, `start`, `forward`, `next_page`, ...), `why`: what led to it (`input`, `resend`, `e-stop`, ...) |
+| `ack` | `n`, `ok`, `ms`, `error` | what became of frame `n`: acknowledged by the Bluetooth stack after `ms`, or not. **Not** proof that the robot acted |
+
+### What happened
+
+| `k` | Fields | Meaning |
+|---|---|---|
+| `state` | `armed`, `running`, `supervised`, `mode`, `stop_confirmed`, `run_limit_s` | written whenever one of them changes |
+| `event` | `cat`, `sev`, `msg`, `detail` | a line of the event log. `cat`: `safety`, `state`, `connection`, `telemetry`, `app` (frames are in `tx`). `sev`: `info`, `warning`, `error`. The words may change from version to version: do not parse them |
+| `fw` | `version`, `name`, `reason`, `flags`, `zero_roll`, `zero_pitch` | what the robot said about its firmware; again whenever it changes. `version` 0: the program it came with |
+| `page` | `page`, `values` (five integers) | a settings page as the robot shows it, when it was read or changed |
+| `set` | `name`, `value` | a setting of the app that changed during the session |
+| `mark` | `script`, `step`, `what`, `text` | test conductor: `what` is `begin`, `done`, `skip`, `repeat`, `back`, `confirm`, `note` or `end`. `step` is the step's id (`E3`, `B4`, ...) |
+| `voice` | `dir`, `text`, `conf`, `taken` | `dir` `said` (by the app) or `heard`. `conf` is the recogniser's confidence 0 to 1. `taken`: the app acted on it |
+| `input` | `drive`, `turn` | the direction the operator holds, -1, 0 or 1 each (+ = forward, + = left), when it changes |
+| `end` | `why`, `lines` | the last line: `disconnected`, `lost`, `closed`. Missing after a crash |
+
+## Runs
+
+A **run** is a stretch with the motors on. In a `usb` recording: `f1` lines whose `pwm_a`, `pwm_b` or `pwm_c` is not 0, stretches less than 0.5 s apart
+taken as one (as in the data pack's `prep/extract.py`). In an `app` recording: from the `state` with `running` true to the one with `running`
+false.
+
+## Export
+
+```text
+<session>/
+  recording.jsonl.gz          the app's recording, sanitised (and usb.jsonl.gz, if there was one)
+  runs/<session>-<nn>.csv.gz  one per run, the data pack's columns
+  runs/index.csv              one line per run, the data pack's columns, and two more at the end: source, rate_hz
+  states/<session>.csv        layout 1 state frames, if there was a USB recording of firmware 1.x
+  states2/<session>.csv       layout 2 state frames: rec_s, frame, then the fields of layout 2 above
+  README.txt                  what it is, and that it was sanitised
+```
+
+- `<session>` is the date and a letter for the session of that day: `2026-12-16-a`. The date is the only trace of time.
+- `runs/*.csv.gz` has the header `t,roll,pitch,yaw,gyro_roll,gyro_pitch,gyro_yaw,fly_a,fly_b,drive,pwm_a,pwm_b,pwm_c`. From USB: one row per
+  5 ms, from 2 s before the motors came on to 2 s after (`t` counts from the first motor command). From Bluetooth: one row per status line, the
+  columns Bluetooth does not carry **empty**, `t` from the start frame; `rate_hz` is then about 5. **A reader that fits a model takes
+  only runs whose `source` is `usb`.**
+- `index.csv`: `firmware` is `stock`, `rework 1.0.0` or `open 2.0.0` by the version the robot reported (`unknown` if it was never read); `settings` the
+  three pages of gains as they were at the start; `keys` the directions held with their times; `started_by`, `ended_by` from the app's
+  recording; `note` the conductor's script and step, if one was running.
+- The gzip header carries no file name and no time, so the same recording gives the same bytes.
+
+### What sanitising does
+
+Every line is built again from the fields on this page; anything else is dropped. Then:
+
+- `start_utc` is removed. `t` stays: seconds since the recording began.
+- In the free text (`msg`, `detail`, `why`, `error`, `text`, `name`) these are replaced by a word in square brackets: Bluetooth and MAC addresses, device
+  ids and GUIDs, device names, serial ports, file paths, the Windows user and computer name, e-mail addresses, clock times, IP addresses.
+- `rx` and `bad` stay only if they are what a robot of this project sends (printable status text, or the bicycle's packets); other bytes are dropped.
+- **At the end the finished files are searched for all of these once more. If anything is found, the export is deleted and reported as failed.**
+
+## Changes of this format
+
+A new field or kind does not change `format`. A changed meaning does.
+
+| Format | Date | |
+|---|---|---|
+| 1 | 2026-12-16 | first version |

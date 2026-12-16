@@ -1,20 +1,24 @@
-# STM32-Balance-Control
+# Dual-Reaction-Wheel Unicycle Robot
 
-[![Download for Windows](docs/assets/download-for-windows.svg)](https://github.com/SimSI2027/STM32-Balance-Control/releases/latest/download/BalanceControl.exe)
+> **Preview, not yet v1.** The versions are 0.x on purpose: 1.0.0 is reserved for the showcase, when the robot drives and turns with the
+> open firmware. Until then anything may change from one release to the next.
+
+[![Download for Windows](docs/assets/download-for-windows.svg)](https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/releases/latest/download/BalanceControl.exe)
 
 ## Download and run
 
-1. **Download** [`BalanceControl.exe`](https://github.com/SimSI2027/STM32-Balance-Control/releases/latest/download/BalanceControl.exe), always the newest version.
+1. **Download** [`BalanceControl.exe`](https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/releases/latest/download/BalanceControl.exe), always the newest version.
 2. **Run** it: double-click, nothing to install. If Windows SmartScreen appears: **More info** > **Run anyway** (the exe is not signed).
 3. **You need** Windows 10 (2004 or newer) or 11, 64-bit, and Bluetooth LE for a real robot.
 4. **No robot?** Press **Try demo** on the first screen. Have one? Read the warning below first.
 
-Older versions, the zip with the licence notices and `SHA256SUMS.txt`: [Releases](https://github.com/SimSI2027/STM32-Balance-Control/releases).
+Older versions, the zip with the licence notices and `SHA256SUMS.txt`: [Releases](https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/releases).
 
 ## What it is
 
-A Windows app and a Python toolkit to watch and drive two small self-balancing robots over Bluetooth,
-and the notes on how their undocumented protocols were worked out.
+A robot that stands on one wheel and keeps itself upright with two reaction wheels, and everything needed to watch, drive and understand it:
+a Windows app and a Python toolkit that talk to it over Bluetooth, its protocol and recordings, and an open firmware in the making. A
+**self-balancing bicycle** with one reaction wheel is the second supported robot.
 
 ![Balance Control showing the "Release now" cue of the start guide](docs/screenshots/state-guide-4-release-now-light-100.png)
 
@@ -40,8 +44,8 @@ and the notes on how their undocumented protocols were worked out.
 
 | Robot | Status |
 |---|---|
-| **Self-balancing bicycle**: STM32F103, reaction wheel, rear drive motor, steering servo, Bluetooth LE | **Verified.** Telemetry, balance health, start guide and driving, on the real bike |
-| **Flywheel unicycle**: STM32F103, two flywheels and a drive wheel, 22 V, Bluetooth LE | **Experimental.** Works with balance settings that the app puts into the robot's memory after each switch-on and that are gone at power-off. Start and movement only in "supervised verification", switched on in each session |
+| **Dual-reaction-wheel unicycle**: STM32F103, reaction wheels A and B and a drive wheel, 22 V, Bluetooth LE | **Experimental.** Works with balance settings that the app puts into the robot's memory after each switch-on and that are gone at power-off. Start and movement only in "supervised verification", switched on in each session |
+| **Self-balancing bicycle**: STM32F103, one reaction wheel, rear drive motor, steering servo, Bluetooth LE | **Verified.** Telemetry, balance health, start guide and driving, on the real bike |
 | Second robot in demo mode | A simulated, monitor-only stand-in that shows how another robot type plugs in |
 
 These are kit robots sold under several names. Yours may look the same and run different firmware. The app
@@ -148,7 +152,7 @@ The full index: [docs/](docs/README.md).
 
 ## Roadmap
 
-The project is at 0.6.1. Next, in this order:
+The project is at 0.6.2, a preview; 1.0.0 is reserved for the showcase. Next, in this order:
 
 1. **Driving tests** with the unicycle and its reworked firmware (a private project with a command timeout, start checks and a parser
    that cannot lock up). It is on the robot since 2026-12-14 and balances for 30 s with the app; turns on the spot are next.

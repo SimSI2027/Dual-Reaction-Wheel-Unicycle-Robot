@@ -7,6 +7,29 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Support for the project's open firmware 2.x, as an experimental setting, off by default.** With it on, and only for a robot that shows a 2.x
+  version: all its warnings, its two drive belt settings (slack and largest change; until switch-off) and turns by 15, 45 or 90 degrees on the
+  spot. The firmware has not run on a robot yet; this was tested with a simulated one ([decisions](docs/development/decisions.md) 43).
+- The simulator can run the open firmware 2.0.0 on its unicycle.
+- The log says when a Space or Esc stop came right after the window was brought to the front. The stray emergency stop of 2026-12-14 is explained:
+  a script had pulled the app to the front while the operator pressed Space in another window.
+
+### Fixed
+
+- **The automatic calibration** asks only once the reaction wheels stopped drifting (from 8 s into the run) and keeps any result the robot
+  takes. Before, it asked after 1.5 s, which the robot refused, and it measured the result against a fixed target that was wrong.
+- **A held direction no longer stutters** on a firmware that lets it go after 0.6 s: it is repeated every 0.4 s.
+
+### Changed
+
+- **New name: Dual-Reaction-Wheel Unicycle Robot.** The repository, the documentation and the app's About page carry it; old links lead
+  to the new address. The unicycle comes first now, the bicycle is the second supported robot. The app is still called Balance Control,
+  and `BalanceControl.exe` keeps its name.
+- The two big wheels of the unicycle are called **reaction wheel A and B** everywhere, not flywheels.
+- The project says plainly that it is a preview: versions stay 0.x, and 1.0.0 is reserved for the showcase.
+
 ## [0.6.1] - 2026-12-14
 
 Three fixes from the first standing runs of the reworked unicycle firmware, and its balance zero calibrated by the app. Tested in the
@@ -362,9 +385,9 @@ Built and tested against the simulator only when it was made; it ran on the bike
 - Decoder for the bike's BLE telemetry (roll, gyro, reaction wheel, PID gains, battery),
   used by `diff` and `report`; `ble-inspect --label` saves a capture.
 
-[Unreleased]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.6.1...HEAD
-[0.6.1]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.6.0...v0.6.1
-[0.6.0]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.2...v0.6.0
-[0.5.2]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.1...v0.5.2
-[0.5.1]: https://github.com/SimSI2027/STM32-Balance-Control/compare/v0.5.0...v0.5.1
-[0.5.0]: https://github.com/SimSI2027/STM32-Balance-Control/releases/tag/v0.5.0
+[Unreleased]: https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/compare/v0.5.2...v0.6.0
+[0.5.2]: https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/compare/v0.5.1...v0.5.2
+[0.5.1]: https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/compare/v0.5.0...v0.5.1
+[0.5.0]: https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/releases/tag/v0.5.0

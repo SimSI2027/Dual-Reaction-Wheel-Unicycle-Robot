@@ -1,3 +1,3 @@
-"""Discovery toolkit and whitelisted Bluetooth controller for two STM32 self-balancing robots."""
+"""Toolkit of the Dual-Reaction-Wheel Unicycle Robot project (the second robot: a bicycle)."""
 
 __version__ = "0.6.1"

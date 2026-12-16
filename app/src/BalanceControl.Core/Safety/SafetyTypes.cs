@@ -133,6 +133,15 @@ public sealed record SafetyStatus
     /// <summary>The same for the operator; null when there is nothing to say.</summary>
     public string? CalibrationNote { get; init; }
 
+    /// <summary>A turn by angle is asked for or under way.</summary>
+    public bool Turning { get; init; }
+
+    /// <summary>What became of the last turn by angle in this run; null before the first.</summary>
+    public string? TurnNote { get; init; }
+
+    /// <summary>The operator switched the support for the open firmware 2.x on (Settings, Experimental).</summary>
+    public bool OpenFirmwareSupport { get; init; }
+
     /// <summary>When the robot last acknowledged a frame; null before the first.</summary>
     public DateTimeOffset? LastAccepted { get; init; }
 

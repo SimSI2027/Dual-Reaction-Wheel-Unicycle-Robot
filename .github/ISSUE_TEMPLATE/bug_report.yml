@@ -26,7 +26,7 @@ body:
       options:
         - None or simulated
         - Self-balancing bicycle
-        - Flywheel unicycle
+        - Dual-reaction-wheel unicycle
         - Another one (say which below)
     validations:
       required: true

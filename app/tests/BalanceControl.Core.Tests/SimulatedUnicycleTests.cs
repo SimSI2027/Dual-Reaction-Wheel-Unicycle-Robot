@@ -1,3 +1,4 @@
+using BalanceControl.Core.Devices;
 using BalanceControl.Core.Devices.Unicycle;
 using BalanceControl.Core.Journal;
 using BalanceControl.Core.Link;
@@ -68,6 +69,13 @@ public sealed class SimulatedUnicycleTests
             }
         }
 
+        /// <summary>Another program on the board; it takes a moment to start.</summary>
+        public void Board(int version)
+        {
+            Robot.SetFirmware(version);
+            Advance(1500);
+        }
+
         public void Connect()
         {
             var found = Connection.ScanAsync().GetAwaiter().GetResult();
@@ -118,6 +126,70 @@ public sealed class SimulatedUnicycleTests
         {
             public IReadOnlyList<IBikeTransport> Current { get; } = [transport];
         }
+    }
+
+    // ---- the open firmware 2.0.0 on the simulated board -----------------------------------------------
+
+    [Fact]
+    public void An_open_firmware_shows_its_flags_and_its_belt_and_takes_a_value_until_switched_off()
+    {
+        using var w = new World();
+        w.Board(200);
+        w.Safety.SetOpenFirmware(true);
+        w.Connect();
+        var firmware = w.Safety.Status.Firmware!;
+        Assert.Equal(("Open firmware 2.0.0", BeltSettings.BuiltIn, 2), (firmware.Name, firmware.Belt, firmware.AllFlags));
+        Assert.Null(w.Safety.WhyNoBelt());
+
+        Assert.True(w.Safety.RequestBelt(BeltValue.Slack, 60, "test").Success);
+        w.Advance(8000);
+        Assert.Equal(new BeltSettings(60, 380), w.Safety.Status.Firmware!.Belt);
+        Assert.Contains(w.Journal.Snapshot(), e => e.Message == "Drive belt value read back");
+
+        w.Robot.PowerOff();
+        w.Robot.PowerOn();
+        w.Advance(20000);
+        Assert.Equal(BeltSettings.BuiltIn, w.Safety.Status.Firmware!.Belt);
+    }
+
+    [Fact]
+    public void It_turns_by_an_angle_and_says_when_it_is_done()
+    {
+        using var w = new World();
+        w.Board(200);
+        w.Safety.SetOpenFirmware(true);
+        w.Run();
+        w.Hold(DriveIntent.None, 3000);
+        Assert.True(w.Safety.Status.IsRunning, w.Safety.Status.PauseNote);
+        Assert.Null(w.Safety.WhyNoTurn(450));
+        Assert.True(w.Safety.RequestTurn(450, "test").Success);
+        w.Hold(DriveIntent.None, 3000);
+        Assert.True(w.Safety.Status.Turning);
+        Assert.InRange(w.Robot.State.FlywheelA, -50, -30); // it turns left, below the limits of a turn
+        w.Hold(DriveIntent.None, 7000);
+        Assert.False(w.Safety.Status.Turning);
+        Assert.StartsWith("The turn is over", w.Safety.Status.TurnNote, StringComparison.Ordinal);
+        Assert.True(w.Safety.Status.IsRunning);
+
+        // A held direction is repeated often enough for a firmware that lets it go after 0.6 s.
+        for (var i = 0; i < 12; i++)
+        {
+            w.Hold(new DriveIntent(1, 0), 250);
+            Assert.NotEqual(510, w.Robot.State.StickAngle);
+        }
+    }
+
+    [Fact]
+    public void Cut_off_from_the_app_it_stops_by_itself()
+    {
+        using var w = new World();
+        w.Board(200);
+        w.Run();
+        w.Robot.DropConnection(TimeSpan.FromSeconds(30));
+        w.Advance(2500);
+        Assert.True(w.Robot.State.Started);
+        w.Advance(1000);
+        Assert.False(w.Robot.State.Started);
     }
 
     private static (SimulatedUnicycle Robot, FakeTimeProvider Time) Alone()
@@ -310,7 +382,7 @@ public sealed class SimulatedUnicycleTests
         world.Hold(DriveIntent.None, 1000);
         world.Robot.SetMismatch(4, 0); // something shifted on the robot
         world.Hold(DriveIntent.None, 2500);
-        Assert.Equal("Flywheel too fast", world.Safety.Status.Alert!.Title);
+        Assert.Equal("Reaction wheel too fast", world.Safety.Status.Alert!.Title);
         Assert.False(world.Robot.State.Started);
         Assert.False(world.Robot.State.ZeroMoved);
     }
@@ -448,7 +520,7 @@ public sealed class SimulatedUnicycleTests
 
         world.Robot.HoldAtZeros();
         world.Robot.PressStartButton();
-        world.Hold(DriveIntent.None, 400); // in the hand the flywheels speed up at once
+        world.Hold(DriveIntent.None, 400); // in the hand the reaction wheels speed up at once
         world.Robot.Release();
         world.Hold(DriveIntent.None, 400);
         Assert.True(world.Robot.State.Started);

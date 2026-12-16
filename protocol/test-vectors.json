@@ -807,7 +807,42 @@
           "hex": "79 76 C2 0A 0D",
           "needs": "reworked firmware seen in this connection; disarmed, lying still"
         }
-      ]
+      ],
+      "open_firmware": {
+        "note": "Open firmware 2.x only: its version read in this connection, and its support switched on in the app (Settings, Experimental). Belt values: lying still, page 6 shown, RAM only, read back. Turns: in a supervised run, stick released.",
+        "commands": [
+          { "name": "show_flags", "hex": "79 78 60 00 00 C5 0A 0D", "argument": 0 },
+          { "name": "show_belt", "hex": "79 78 61 00 00 AE 0A 0D", "argument": 0 },
+          { "name": "turn_left_15", "hex": "79 78 10 00 96 49 0A 0D", "argument": 150 },
+          { "name": "turn_left_45", "hex": "79 78 10 01 C2 F7 0A 0D", "argument": 450 },
+          { "name": "turn_left_90", "hex": "79 78 10 03 84 08 0A 0D", "argument": 900 },
+          { "name": "turn_right_15", "hex": "79 78 10 FF 6A 64 0A 0D", "argument": -150 },
+          { "name": "turn_right_45", "hex": "79 78 10 FE 3E DA 0A 0D", "argument": -450 },
+          { "name": "turn_right_90", "hex": "79 78 10 FC 7C 39 0A 0D", "argument": -900 },
+          { "name": "end_turn", "hex": "79 78 11 00 00 C9 0A 0D", "argument": 0 }
+        ],
+        "belt": [
+          { "name": "belt_slack", "value": 60, "hex": "AA AF 02 00 00 00 00 36 30 0A 0D" },
+          { "name": "belt_slack", "value": 0, "hex": "AA AF 01 00 00 00 00 30 0A 0D" },
+          { "name": "belt_slack", "value": 200, "hex": "AA AF 03 00 00 00 00 32 30 30 0A 0D" },
+          { "name": "belt_change", "value": 250, "hex": "AA AF 00 03 00 00 00 32 35 30 0A 0D" },
+          { "name": "belt_change", "value": 1000, "hex": "AA AF 00 04 00 00 00 31 30 30 30 0A 0D" }
+        ],
+        "forbidden": [
+          { "why": "save to the EEPROM (command 30)", "hex": "79 78 30 53 56 77 0A 0D" },
+          { "why": "built-in settings back (command 32)", "hex": "79 78 32 44 46 ED 0A 0D" },
+          { "why": "update bootloader (command 50)", "hex": "79 78 50 55 50 DE 0A 0D" },
+          { "why": "roll zero by value (command 22)", "hex": "79 78 22 01 2C 44 0A 0D" },
+          { "why": "turn of 360 degrees", "hex": "79 78 10 0E 10 04 0A 0D" },
+          { "why": "turn of 10 degrees", "hex": "79 78 10 00 64 99 0A 0D" },
+          { "why": "show page 5 with a wrong check", "hex": "79 78 60 00 00 C4 0A 0D" },
+          { "why": "belt slack above its bound", "hex": "AA AF 03 00 00 00 00 32 30 31 0A 0D" },
+          { "why": "belt change below its bound", "hex": "AA AF 00 03 00 00 00 32 34 39 0A 0D" },
+          { "why": "both belt values at once", "hex": "AA AF 02 03 00 00 00 38 35 33 38 30 0A 0D" },
+          { "why": "belt slack with a leading zero", "hex": "AA AF 03 00 00 00 00 30 38 35 0A 0D" },
+          { "why": "a value in the third slot", "hex": "AA AF 00 00 02 00 00 38 35 0A 0D" }
+        ]
+      }
     },
     "telemetry": [
       {
@@ -910,6 +945,11 @@
         "refusal": true
       }
     ],
+    "open_pages": {
+      "flags": [ { "page": [5, 0, 0, 0, 0], "flags": 0 }, { "page": [5, 2, 0, 0, 0], "flags": 2 }, { "page": [5, 1154, 0, 0, 0], "flags": 1154 } ],
+      "belt": [ { "page": [85, 380, 0, 0, 6], "slack": 85, "change": 380 }, { "page": [0, 1000, 0, 0, 6], "slack": 0, "change": 1000 } ],
+      "neither": [ [400, 500, 350, 300, 30], [602, 910, 375, 1500, 560], [60, 20, 10, 45, 15], [60, 20, 0, 10, 6], [300, 100, 200, 0, 2], [300, 100, 0, 0, 0], [5, 390, 100, 25, 30], [201, 380, 0, 0, 6], [85, 249, 0, 0, 6] ]
+    },
     "not_firmware_pages": [
       [700, 3, 33, 5, 25],
       [40, 8, 3, 1550, 3],

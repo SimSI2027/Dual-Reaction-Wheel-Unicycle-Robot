@@ -16,8 +16,11 @@ public static class UnicycleFirmware
     /// <summary>The first version that reports itself. Anything below is not a version.</summary>
     public const int FirstVersion = 100;
 
-    /// <summary>The app knows the features of this major version only.</summary>
-    public const int KnownMajor = 1;
+    /// <summary>The private reworked firmware.</summary>
+    public const int ReworkedMajor = 1;
+
+    /// <summary>The open firmware. The app knows the features of these two major versions only.</summary>
+    public const int OpenMajor = 2;
 
     /// <summary>Settings came from the firmware's own saved block.</summary>
     public const int FlagSaved = 1;
@@ -37,7 +40,23 @@ public static class UnicycleFirmware
     /// </summary>
     public const int FlagCalibrationRefused = 16;
 
-    private const int AllFlags = FlagSaved | FlagDefaults | FlagCalibrated | FlagWatchdog | FlagCalibrationRefused;
+    // From here on only on page 5 of the open firmware 2.x: its page 4 carries the flags up to 16.
+    public const int FlagTurning = 32;
+    public const int FlagCalibrating = 64;
+
+    /// <summary>The last command or settings frame was refused; the next one taken clears it.</summary>
+    public const int FlagRefused = 128;
+
+    public const int FlagHardwareFault = 256;
+    public const int FlagInternalClock = 512;
+    public const int FlagTrial = 1024;
+    public const int FlagWentBack = 2048;
+
+    /// <summary>The marks of pages 5 and 6.</summary>
+    private const int FlagsPage = 5;
+    private const int BeltPage = 6;
+
+    private const int PageFourFlags = FlagSaved | FlagDefaults | FlagCalibrated | FlagWatchdog | FlagCalibrationRefused;
 
     /// <summary>A calibrated zero stays within this of the factory zeros (the firmware's own rule).</summary>
     public const double ZeroRange = 2.0;
@@ -48,7 +67,11 @@ public static class UnicycleFirmware
     /// <summary>The calibration averages this long.</summary>
     public static readonly TimeSpan CalibrationTime = TimeSpan.FromSeconds(5);
 
+    /// <summary>The open firmware waits for calm first: up to 10 s more.</summary>
+    public static readonly TimeSpan OpenCalibrationTime = TimeSpan.FromSeconds(15);
+
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedLimits = [new(72, "for 0.5 s"), new(85, "at once")];
+    private static readonly IReadOnlyList<FirmwareLimit> OpenLimits = [new(60, "for 1 s"), new(72, "for 0.5 s"), new(85, "at once")];
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 
     /// <summary>
@@ -57,18 +80,10 @@ public static class UnicycleFirmware
     /// </summary>
     public static FirmwareInfo? Read(TuningSnapshot page, BalanceRules factory)
     {
-        if (page.Items.Count != 5)
+        Span<int> v = stackalloc int[5];
+        if (!TryNumbers(page, v))
         {
             return null;
-        }
-
-        Span<int> v = stackalloc int[5];
-        for (var i = 0; i < v.Length; i++)
-        {
-            if (!int.TryParse(page.Items[i].Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out v[i]))
-            {
-                return null;
-            }
         }
 
         var (roll, pitch) = (v[0] / 100.0, v[1] / 100.0);
@@ -83,13 +98,14 @@ public static class UnicycleFirmware
         // Pages 1 to 3 never look like this. Page 1 and 2: the third number stays below 100 (33 and 3, half to
         // 1.5 times). Page 3 can show 100 there (drive I), but its first number is 25 to 75, so its "zero"
         // would be more than 2° from the factory one.
-        if (v[2] < FirstVersion || v[2] > 999 || v[3] is < 0 or > 99 || v[4] < 0 || (v[4] & ~AllFlags) != 0
+        if (v[2] < FirstVersion || v[2] > 999 || v[3] is < 0 or > 99 || v[4] < 0 || (v[4] & ~PageFourFlags) != 0
             || Math.Abs(roll - factory.ZeroRoll) > ZeroRange + 0.005 || Math.Abs(pitch - factory.ZeroPitch) > ZeroRange + 0.005)
         {
             return null;
         }
 
-        var known = v[2] / 100 == KnownMajor;
+        var open = v[2] / 100 == OpenMajor;
+        var known = open || v[2] / 100 == ReworkedMajor;
         return new FirmwareInfo
         {
             Version = v[2],
@@ -105,9 +121,55 @@ public static class UnicycleFirmware
             DeadMan = known ? DeadMan : null,
             StartChecks = known,
             CanCalibrate = known,
-            WheelLimits = known ? ReworkedLimits : [],
+            OpenCommands = open,
+            CalibrationTime = open ? OpenCalibrationTime : CalibrationTime,
+            WheelLimits = open ? OpenLimits : known ? ReworkedLimits : [],
             DriveLimits = known ? ReworkedDriveLimits : [],
         };
+    }
+
+    /// <summary>
+    /// Page 5 of the open firmware: <c>5 flags 0 0 0</c>, or null for any other page. No page of gains has 0 in its last
+    /// three numbers, and the stock program's fourth page begins with 300.
+    /// </summary>
+    public static int? ReadAllFlags(TuningSnapshot page)
+    {
+        Span<int> v = stackalloc int[5];
+        return TryNumbers(page, v) && v[0] == FlagsPage && v[1] is >= 0 and <= 0xFFFF && v[2] == 0 && v[3] == 0 && v[4] == 0 ? v[1] : null;
+    }
+
+    /// <summary>
+    /// Page 6 of the open firmware: <c>slack change 0 0 6</c>, or null for any other page. The values must lie within the
+    /// firmware's bounds: a settings frame goes out only while this page is shown, so nothing else may look like it.
+    /// </summary>
+    public static BeltSettings? ReadBelt(TuningSnapshot page)
+    {
+        Span<int> v = stackalloc int[5];
+        return TryNumbers(page, v) && v[2] == 0 && v[3] == 0 && v[4] == BeltPage
+            && BeltSettings.Allowed(BeltValue.Slack, v[0]) && BeltSettings.Allowed(BeltValue.MaxChange, v[1])
+            ? new BeltSettings(v[0], v[1])
+            : null;
+    }
+
+    /// <summary>Page 6 as the robot shows it with these values.</summary>
+    internal static TuningSnapshot BeltPageOf(BeltSettings belt) => UnicycleProfile.Page(belt.Slack, belt.MaxChange, 0, 0, BeltPage);
+
+    private static bool TryNumbers(TuningSnapshot page, Span<int> numbers)
+    {
+        if (page.Items.Count != numbers.Length)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < numbers.Length; i++)
+        {
+            if (!int.TryParse(page.Items[i].Value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out numbers[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Why the firmware refused a start or stopped by itself, in the owner's words.</summary>
@@ -116,24 +178,28 @@ public static class UnicycleFirmware
         0 => "nothing to report",
         1 => "it leaned more than 15° from its zeros",
         2 => "the battery was below 22.2 V for 5 seconds",
-        3 => "a flywheel ran too fast",
-        4 => "a flywheel was at full power for too long",
+        3 => "a reaction wheel ran too fast",
+        4 => "a reaction wheel was at full power for too long",
         5 => "the drive wheel ran too fast",
         6 => "the drive motor was at full power for too long",
         7 => "no command arrived for 3 seconds (its dead-man)",
         8 => "its angle sensor stopped, jumped or gave no number",
         9 => "its watchdog restarted it",
         10 => "its control loop ran late",
+        11 => "it was held at the start: its body did not answer its wheels",
         20 => "start refused: it was not within 3° of its zeros",
         21 => "start refused: it was still moving (more than 1.5° in half a second)",
         22 => "start refused: a wheel was turning",
         23 => "start refused: the battery was below 23.0 V",
         24 => "start refused: its angles had not settled since it was switched on",
         25 => "start refused: it was busy saving its settings",
+        26 => "start refused: no live link to an app",
+        27 => "start refused: a hardware fault (its angle sensor or its crystal)",
+        28 => "start refused: its new firmware has not confirmed itself yet",
         _ => string.Create(CultureInfo.InvariantCulture, $"a reason this app does not know (code {reason})"),
     };
 
-    private static List<string> DescribeFlags(int flags)
+    public static IReadOnlyList<string> DescribeFlags(int flags)
     {
         var texts = new List<string>();
         if ((flags & FlagSaved) != 0)
@@ -161,6 +227,25 @@ public static class UnicycleFirmware
             texts.Add("last calibration refused or cancelled");
         }
 
+        foreach (var (flag, text) in OpenFlags)
+        {
+            if ((flags & flag) != 0)
+            {
+                texts.Add(text);
+            }
+        }
+
         return texts;
     }
+
+    private static readonly (int Flag, string Text)[] OpenFlags =
+    [
+        (FlagTurning, "a turn is under way"),
+        (FlagCalibrating, "a calibration is under way"),
+        (FlagRefused, "last command refused"),
+        (FlagHardwareFault, "hardware fault: its angle sensor or its memory does not answer"),
+        (FlagInternalClock, "running on its spare clock: the crystal failed"),
+        (FlagTrial, "new firmware on trial, not confirmed yet"),
+        (FlagWentBack, "it went back to its previous firmware"),
+    ];
 }

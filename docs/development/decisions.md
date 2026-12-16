@@ -285,8 +285,8 @@ Still one fixed amount: no sweeps, no proportional steering.
   stop". It is one flag (`StopOnRelease`); once stop and released are verified, released alone should do.
 - **Armed but not started sends nothing.** Stray bytes are this parser's weak point, and there is nothing to keep alive.
 - **Closing a connection that only watched sends no stop.** A stop would drop a robot started at its own button.
-- **Limits:** arm at 24.0 V and end a run at 23.0 V (firmware: warning 22.9, cut-off 22.2 after 5 s). Flywheels 60 as in
-  first-contact.md, but 100 while turning, because turning is done with the flywheels. 100 is an estimate: the first
+- **Limits:** arm at 24.0 V and end a run at 23.0 V (firmware: warning 22.9, cut-off 22.2 after 5 s). Reaction wheels 60 as in
+  first-contact.md, but 100 while turning, because turning is done with the reaction wheels. 100 is an estimate: the first
   spin may be cut short by it.
 - **Bluetooth LE only in the app.** Classic SPP would need a serial port, and the source guard bans serial ports from the app
   because one byte freezes the bike. The fallback is `stm32bc uni drive COM6`.
@@ -304,7 +304,7 @@ Still one fixed amount: no sweeps, no proportional steering.
 ## 23. The unicycle's controls (2026-12-13, session U4)
 
 - **One new panel, shown for every profile with `BalanceRules`.** It holds supervised verification, the balance point and
-  Start. No page names the unicycle; the words ("Spin left", "Flywheel A") come from its profile.
+  Start. No page names the unicycle; the words ("Spin left", "Reaction wheel A") come from its profile.
 - **Start needs its own press** (the button, Enter, or A on a controller) and never follows from a direction key. All three
   end in `SafetyController.RequestStart`. Enter counts once per press and only while armed on the Drive page.
 - **Supervised verification asks first, and "Cancel" is the default.** A link that drops while the question is open
@@ -340,7 +340,7 @@ Still one fixed amount: no sweeps, no proportional steering.
 
 - **The owner starts it with its button**, and the app's Start was out of reach: in 57 s of holding by hand the angles were never
   within 1° for a whole second. Before this change the app did nothing for a run started at the robot: no time limit, no directions.
-- **Upright with a flywheel above 6 while armed** is taken as started. Being wrong is harmless: it sends "released", later stop.
+- **Upright with a reaction wheel above 6 while armed** is taken as started. Being wrong is harmless: it sends "released", later stop.
 - The Start button's own condition (1° for 1 s) did not change. No new frame, and nothing changes while disarmed.
 
 ## 27. Letting go of a direction keeps the unicycle balancing (2026-12-13, owner)
@@ -449,14 +449,14 @@ A reworked firmware for the unicycle exists as a private project (on the robot s
   as "test values", as before.
 - **Per connection.** The knowledge ends with the link. A firmware seen yesterday, or before a power cycle, does not count.
 - **The stock program is treated exactly as in 0.5.2**: same frames, same order, same texts. Tests hold that.
-- **Every stop of the app stays**, also where the reworked firmware has its own (dead-man, start checks, flywheel limits). Its
+- **Every stop of the app stays**, also where the reworked firmware has its own (dead-man, start checks, reaction wheel limits). Its
   dead-man is named in the link-lost message and relied on nowhere.
 - **Two new frames, approved by the owner's work order for this release** ("use its new features (calibration, timeout) when
   present", 2026-12-13): `79 76 C1 0A 0D` calibrates the balance zero, `79 76 C2 0A 0D` brings the factory zeros back. Both
   RAM only. Sent only on the owner's click, only after a version of major 1 was seen in the same connection; calibrate only in a
   supervised run with the stick released, factory zeros only under the rules of the settings step. The encoder refuses them
   otherwise, so they cannot reach the stock program. **Key 9 (save) stays impossible**, and so does `79 76 C3`.
-- **A refused start** shows as "no flywheel moves for 1.2 s after key 1" (from 0.6.1: every wheel at exactly 0 for 2.5 s, decision 42). The app then sends its normal stop: if the judgement
+- **A refused start** shows as "no reaction wheel moves for 1.2 s after key 1" (from 0.6.1: every wheel at exactly 0 for 2.5 s, decision 42). The app then sends its normal stop: if the judgement
   were ever wrong, the result is the designed abort.
 - **After each run** on a reworked firmware the pages are turned once more, lying still, to read the reason and the zeros.
   Arming waits for that, about five seconds. It is the same four page keys as after switch-on, and nothing is written.
@@ -466,26 +466,48 @@ A reworked firmware for the unicycle exists as a private project (on the robot s
 
 From the first standing runs of the reworked unicycle firmware (stage 4):
 
-- **A turn ends when a flywheel has gained 30 in the turn's direction since the turn began** (until 0.6.0: when it read 30). The
-  robot stood 0.5° off its stored sideways zero, so its flywheels held about 30 against each other, and every turn towards the faster
+- **A turn ends when a reaction wheel has gained 30 in the turn's direction since the turn began** (until 0.6.0: when it read 30). The
+  robot stood 0.5° off its stored sideways zero, so its reaction wheels held about 30 against each other, and every turn towards the faster
   one was let go before it began. The limit of 100 while turning, the 0.6 s per turn and the lock until all keys are released stay.
   A change of direction without a release measures afresh; the 0.6 s count does not start again.
-- **A refused start is "every wheel reads exactly 0 for 2.5 s"**, from "no flywheel above 2 for 1.2 s". The USB recording of the
-  false refusal (19:24) shows the first flywheel count 0.75 s after a calm start, and 0 on every wheel while the robot was held with
+- **A refused start is "every wheel reads exactly 0 for 2.5 s"**, from "no reaction wheel above 2 for 1.2 s". The USB recording of the
+  false refusal (19:24) shows the first reaction wheel count 0.75 s after a calm start, and 0 on every wheel while the robot was held with
   its motors off, also when it was jolted to 8°. A refusal the app misses costs little: the robot falls when let go and the lean stop
   ends the run. A balancing robot stopped by mistake falls too, so the app now waits longer.
 - **The app calibrates the balance zero itself** (owner's decision, 2026-12-14). The firmware cannot be told a zero, only asked to
   measure one (`79 76 C1`, 5 s of calm balancing); its fourth page is read-only. So the app asks once per connection, in the first
   supervised run, when the zeros the robot reports are more than 0.3° from where the owner measured it to balance
-  (`BalanceRules.CalibrationTarget`, 3.5 and 1.0: the median of seven stage-4 runs). It waits until both flywheels stayed within 8
-  for 1.5 s (the firmware refuses a calibration whose flywheels changed by more than 10), and goes through the same gate as the
+  (`BalanceRules.CalibrationTarget`, 3.5 and 1.0: the median of seven stage-4 runs). It waits until both reaction wheels stayed within 8
+  for 1.5 s (the firmware refuses a calibration whose reaction wheels changed by more than 10), and goes through the same gate as the
   button. If the robot took a zero more than 0.3° from the target, the app sends "factory zeros" once it lies still and blocks
   arming until that was read back. Nothing is saved (key 9 stays impossible), so after each switch-on it happens again.
+  **Replaced on 2026-12-16 (decision 43).**
+
+## 43. The automatic calibration has no target; open firmware 2.x behind a switch (2026-12-16)
+
+- **The app asks for a calibration only once the reaction wheels stopped drifting, and keeps any result the robot takes** (owner). The fixed target of
+  decision 42 was wrong: the balance point was 2.8 to 3.1 an hour after it had been 3.3 to 3.6. And the app asked 1.7 s after the start, while
+  the wheels were still settling; the robot refused it, rightly. Now: not before 8 s, and neither wheel's average of one second may differ by more
+  than 5 from its average three seconds earlier (the firmware refuses a change of more than 10 in its 5 s). The firmware's own check, calm
+  and within 2° of the factory zeros, is the only judge of the result. The app sends "factory zeros" only on a click.
+- **A held direction is repeated every 0.4 s to every firmware that shows a version.** Those firmwares let a direction go 0.6 s after its last
+  frame; the app repeated it once a second, so a held key would have stuttered. Only frames that were approved before.
+- **Open firmware 2.x is an experimental setting, off by default.** With it off, a 2.x robot is named, connects, starts, stops and drives with the frames every
+  unicycle gets, and nothing else. The encoder refuses the new frames unless a 2.x version was read in this connection and the setting is
+  on. It cannot be changed while armed.
+- **The drive belt values go in one at a time and are read back**, only while page 6 is shown, because a settings frame changes whatever page is shown.
+  There is no "save": command 30 writes the EEPROM and is not among the app's frames. Closing the question is for the owner.
+- **Turns by angle are six fixed ones (±15, ±45, ±90°).** They must fit in the run that is left (3 s and 1 s per 6°), and every limit of a run
+  applies to them. 360° takes about a minute and would need runs over 30 s: the owner's decision.
+- **No updater.** Command 50 makes the robot write its own flash. That needs its own plan, rules and approval.
+- **The log says where a stop key came from.** On 2026-12-14 an emergency stop by the Space key seemed to come from nowhere. The recordings of that
+  evening show the cause: a script had just pulled the app's window to the front, and a Space meant for the checklist in the terminal landed
+  in the app. The app did what it should, so the rule stays; a stop key within 5 s of the window coming to the front now says so in the log.
 
 ## 40. The wheel display (2026-12-13)
 
-For robots with flywheels, on the Drive page and the Dashboard: a drawing of the robot as it is built, seen from the side (a flat body
-plate, the two flywheels at the same height leaning together like a roof, about 30° from vertical, the drive wheel under the
+For robots with reaction wheels, on the Drive page and the Dashboard: a drawing of the robot as it is built, seen from the side (a flat body
+plate, the two reaction wheels at the same height leaning together like a roof, about 30° from vertical, the drive wheel under the
 middle) whose wheels turn with their readings. The real discs are seen almost edge-on from the side; the drawing opens each
 towards the viewer so that its turning shows. Our own drawing, made of
 lines in code.

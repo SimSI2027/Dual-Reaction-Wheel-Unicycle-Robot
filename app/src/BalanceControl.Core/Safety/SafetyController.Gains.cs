@@ -15,7 +15,9 @@ namespace BalanceControl.Core.Safety;
 /// <item>key 8 turns through the four pages; a page is written only if it shows exactly the factory
 /// values, so values set by hand for a test stay;</item>
 /// <item>every write is read back in two status lines before the next frame. If one is not taken, nothing
-/// more is sent and arming is blocked until the robot was switched off.</item>
+/// more is sent and arming is blocked until the robot was switched off;</item>
+/// <item>an open firmware 2.x brings its own gains, which are left alone. With its support switched on, the same round also
+/// reads its pages 5 (all flags) and 6 (drive belt) and turns back to page 1.</item>
 /// </list>
 /// </summary>
 public sealed partial class SafetyController
@@ -30,11 +32,23 @@ public sealed partial class SafetyController
 
     private GainsState _gainsState;
     private long? _gainsRestSince;
-    private (TuningSnapshot Before, TuningSnapshot? Want, long SentAt)? _gainsAwait;
+    private (TuningSnapshot Before, TuningSnapshot? Want, RoundStep Step, long SentAt)? _gainsAwait;
+    private bool _flagsRead; // in this round
+    private bool _beltRead;
     private long? _gainsSeenLine;
     private int _gainsTurns;
     private int _gainsWritten;
     private readonly List<string> _gainsKept = [];
+
+    /// <summary>What the frame under way must lead to.</summary>
+    private enum RoundStep
+    {
+        Page,
+        Gains,
+        Flags,
+        Belt,
+        SetBelt,
+    }
 
     private void ResetGainsLocked()
     {
@@ -45,6 +59,8 @@ public sealed partial class SafetyController
         _gainsTurns = 0;
         _gainsWritten = 0;
         _gainsKept.Clear();
+        _flagsRead = false;
+        _beltRead = false;
         ResetFirmwareLocked();
     }
 
@@ -74,8 +90,21 @@ public sealed partial class SafetyController
 
         if (_gainsTurns == SettingsPages)
         {
-            FinishGainsLocked(shown);
-            return null;
+            if (NextExtraLocked(link.Profile, shown) is not { } extra)
+            {
+                FinishGainsLocked(shown);
+                return null;
+            }
+
+            var sent = PrepareLocked(link, extra.Command, extra.Why, now, snapshot);
+            if (sent is not null)
+            {
+                _gainsState = GainsState.Working;
+                _gainsAwait = (shown, extra.Want, extra.Step, now);
+                _gainsSeenLine = null;
+            }
+
+            return sent;
         }
 
         var page = link.Profile.GoodGains.FirstOrDefault(g => g.Factory == shown && g.Good != shown);
@@ -93,13 +122,13 @@ public sealed partial class SafetyController
         NoteFirmwareLocked(link, shown); // each page passes here once per round
 
         _gainsState = GainsState.Working;
-        _gainsAwait = (shown, page?.Good, now);
+        _gainsAwait = (shown, page?.Good, page is null ? RoundStep.Page : RoundStep.Gains, now);
         _gainsSeenLine = null;
         return send;
     }
 
     /// <summary>True once the answer stood in two status lines. Fails on a wrong value or none in time.</summary>
-    private bool GainsAnsweredLocked((TuningSnapshot Before, TuningSnapshot? Want, long SentAt) awaited, long now, TelemetrySnapshot snapshot)
+    private bool GainsAnsweredLocked((TuningSnapshot Before, TuningSnapshot? Want, RoundStep Step, long SentAt) awaited, long now, TelemetrySnapshot snapshot)
     {
         var shown = snapshot.Tuning;
         if (shown is null || shown == awaited.Before)
@@ -113,9 +142,12 @@ public sealed partial class SafetyController
             return false;
         }
 
-        if (awaited.Want is { } want && shown != want)
+        var profile = snapshot.Profile;
+        if ((awaited.Want is { } want && shown != want)
+            || (awaited.Step == RoundStep.Flags && profile.ReadAllFlags(shown) is null)
+            || (awaited.Step == RoundStep.Belt && profile.ReadBelt(shown) is null))
         {
-            FailGainsLocked($"sent {want}, it shows {shown}");
+            FailGainsLocked($"sent {awaited.Want?.ToString() ?? awaited.Step.ToString()}, it shows {shown}");
             return false;
         }
 
@@ -125,14 +157,20 @@ public sealed partial class SafetyController
             return false;
         }
 
-        if (awaited.Want is null)
+        switch (awaited.Step)
         {
-            _gainsTurns++;
-        }
-        else
-        {
-            _gainsWritten++;
-            _journal.Add(EventCategory.State, EventSeverity.Info, "Balance settings read back", $"{awaited.Before} -> {shown}");
+            case RoundStep.Page when profile.ReadAllFlags(awaited.Before) is null && profile.ReadBelt(awaited.Before) is null:
+                _gainsTurns++;
+                break;
+            case RoundStep.Page:
+                break; // back from page 5 or 6 to page 1: not one of the four
+            case RoundStep.Gains:
+                _gainsWritten++;
+                _journal.Add(EventCategory.State, EventSeverity.Info, "Balance settings read back", $"{awaited.Before} -> {shown}");
+                break;
+            default:
+                NoteExtraLocked(profile, awaited.Step, awaited.Before, shown);
+                break;
         }
 
         _gainsAwait = null;
@@ -141,13 +179,24 @@ public sealed partial class SafetyController
 
     private void FinishGainsLocked(TuningSnapshot shown)
     {
+        if (_firmware is { IsOpen: true })
+        {
+            _gainsKept.Clear(); // its own gains, not somebody's test values
+        }
+
         _gainsState = _gainsKept.Count > 0 ? GainsState.Custom : GainsState.Done;
         _baseline = shown; // from here on every change blocks driving again
         if (_round != RoundPurpose.Settings)
         {
-            _journal.Add(EventCategory.State, EventSeverity.Info, _round == RoundPurpose.AfterRun ? "Firmware state read after the run" : "Zeros read back",
+            _journal.Add(EventCategory.State, EventSeverity.Info, _round switch { RoundPurpose.AfterRun => "Firmware state read after the run", RoundPurpose.Belt => "Drive belt settings read", _ => "Zeros read back" },
                 _firmware is { } f ? string.Create(CultureInfo.InvariantCulture, $"zeros {f.ZeroRoll:0.00} and {f.ZeroPitch:0.00}; reason {f.Reason}; flags {f.Flags}") : "no fourth page seen");
             _round = RoundPurpose.Settings;
+            return;
+        }
+
+        if (_firmware is { IsOpen: true } open)
+        {
+            _journal.Add(EventCategory.State, EventSeverity.Info, "Settings read: the firmware's own gains are in use", open.Name);
             return;
         }
 
@@ -173,6 +222,9 @@ public sealed partial class SafetyController
     private string? GainsNoteLocked() => _gainsState switch
     {
         GainsState.Waiting when _round == RoundPurpose.AfterRun => "Lay the robot down with its wheels still. The app then reads why the run ended, and the zeros.",
+        GainsState.Waiting when _round == RoundPurpose.Belt => "Lay the robot down with its wheels still. The app then sets and reads the drive belt values.",
+        GainsState.Working when _round == RoundPurpose.Belt => "Setting the drive belt values. Leave it lying for a moment.",
+        GainsState.Done when _firmware is { IsOpen: true } own => $"{own.Name} uses its own balance settings. The app leaves them alone.",
         GainsState.Working when _round != RoundPurpose.Settings => "Reading the robot's state. Leave it lying for about 5 seconds.",
         GainsState.Waiting => "Lay the robot down with its wheels still. The app then puts in the calm settings by itself.",
         GainsState.Working => "Putting in the calm settings. Leave it lying for about 5 seconds.",

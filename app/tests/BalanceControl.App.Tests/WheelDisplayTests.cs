@@ -26,7 +26,7 @@ public sealed class WheelDisplayTests
     }
 
     /// <summary>
-    /// The robot seen from the side: the flywheels at the same height, mirrored about the middle and leaning
+    /// The robot seen from the side: the reaction wheels at the same height, mirrored about the middle and leaning
     /// together by the same angle, the drive wheel under the middle and below both.
     /// </summary>
     [Fact]
@@ -116,8 +116,8 @@ public sealed class WheelDisplayTests
         Assert.Equal("Wheel speeds", peer.GetName());
         Assert.True(peer.IsControlElement());
         var help = peer.GetHelpText();
-        Assert.Contains("Flywheel A: 47, clockwise, close to the limit", help, StringComparison.Ordinal);
-        Assert.Contains("Flywheel B: -3, anticlockwise, calm", help, StringComparison.Ordinal);
+        Assert.Contains("Reaction wheel A: 47, clockwise, close to the limit", help, StringComparison.Ordinal);
+        Assert.Contains("Reaction wheel B: -3, anticlockwise, calm", help, StringComparison.Ordinal);
         Assert.Contains("Drive wheel: 6, clockwise", help, StringComparison.Ordinal);
 
         drawing.Frame = null;
@@ -151,7 +151,7 @@ public sealed class WheelDisplayTests
         Assert.Equal((Tone.Neutral, "still", 0.0), (row.Tone, row.BandText, row.Limit));
         row.Show(frame.A, live: false);
         Assert.Equal((Tone.Neutral, "no reading", "—"), (row.Tone, row.BandText, row.SpeedText));
-        Assert.Equal("Flywheel A: no reading", row.ToString());
+        Assert.Equal("Reaction wheel A: no reading", row.ToString());
     }
 
     [Fact]
