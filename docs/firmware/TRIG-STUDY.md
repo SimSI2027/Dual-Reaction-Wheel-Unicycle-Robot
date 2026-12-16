@@ -93,6 +93,6 @@ If a sine is ever needed: the polynomial with one term, 5.4 µs, is exact enough
 |---|---|---|
 | before S9, worst step | 63,010 | 1.75 ms |
 | sensor bus resolved by the compiler, own floating-point helpers | 47,132 | 1.31 ms |
-| **now**, with the weak-motor correction and a bus clock that cannot become too short | 51,517 | **1.43 ms** |
+| **now**, with the weak-motor correction and a bus clock that cannot become too short | 49,985 | **1.39 ms** |
 
 The limit is 2.0 ms. [BUDGET.md](BUDGET.md) has the parts.

@@ -1,27 +1,27 @@
 {
   "start": {
-    "lean_sideways": 0.25891508588671286,
-    "lean_forward": 0.5271488667793828,
+    "lean_sideways": 0.2683071749101833,
+    "lean_forward": 0.521208200433,
     "wheel_peak": 42.0,
-    "wheel_later": 5.0
+    "wheel_later": 4.5
   },
   "push_side": {
-    "lean": 1.5598521759460628,
-    "back_within_1_deg_s": 0.63,
-    "wheel_peak": 33.4,
-    "wheel_after_4_s": 2.3
+    "lean": 1.4974565237827915,
+    "back_within_1_deg_s": 0.61,
+    "wheel_peak": 31.9,
+    "wheel_after_4_s": 0.9999999999999999
   },
   "push_front": {
-    "lean": 3.0563125134999223,
-    "back_within_1_deg_s": 0.5650000000000001,
-    "wheel_peak": 5.1,
-    "wheel_after_4_s": 3.9999999999999996
+    "lean": 3.211767670311536,
+    "back_within_1_deg_s": 0.58,
+    "wheel_peak": 5.800000000000001,
+    "wheel_after_4_s": 2.8000000000000007
   },
   "turn": {
-    "seconds": 63.03,
-    "end_heading": 359.275242969763,
-    "wheel_peak": 35.0,
-    "wheel_at_end": 5.699999999999999
+    "seconds": 63.55,
+    "end_heading": 359.3891611165186,
+    "wheel_peak": 37.0,
+    "wheel_at_end": 5.300000000000001
   },
   "belt": {
     "before": {
@@ -54,26 +54,26 @@
       "runs": 20,
       "stood": 20,
       "median": {
-        "hardest_hit_standing": 3.86,
-        "hardest_hit_after_the_push": 4.62,
-        "hits_over_3_a_second_standing": 0.75,
-        "sway": 0.2,
+        "hardest_hit_standing": 3.89,
+        "hardest_hit_after_the_push": 4.17,
+        "hits_over_3_a_second_standing": 0.5,
+        "sway": 0.19,
         "lean_after_the_push": 2.79
       },
       "worst": {
-        "hardest_hit_standing": 4.69,
-        "hardest_hit_after_the_push": 6.48,
-        "hits_over_3_a_second_standing": 4.75,
-        "sway": 0.24,
-        "lean_after_the_push": 2.87
+        "hardest_hit_standing": 5.43,
+        "hardest_hit_after_the_push": 7.18,
+        "hits_over_3_a_second_standing": 4.5,
+        "sway": 0.22,
+        "lean_after_the_push": 2.95
       },
       "shown": {
         "stood": 1,
-        "hardest_hit_standing": 3.7,
-        "hardest_hit_after_the_push": 3.74,
-        "hits_over_3_a_second_standing": 0.75,
+        "hardest_hit_standing": 3.12,
+        "hardest_hit_after_the_push": 3.23,
+        "hits_over_3_a_second_standing": 0.25,
         "sway": 0.21,
-        "lean_after_the_push": 2.52
+        "lean_after_the_push": 2.79
       }
     }
   }

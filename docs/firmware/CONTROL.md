@@ -6,7 +6,7 @@ they may be wrong, and what is not proven. Everything here is simulation and rep
 | Question | Answer (simulated) |
 |---|---|
 | Does it stand? | Yes: all 15 plants of the data pack, 31 s each. Sway (standard deviation): about 0.1° sideways, 0.3° front to back |
-| How robust? | Drive belt with the slack that was measured, 2000 robots with every plant number changed by up to 20 %, noise × 0.5 to 2, sensor up to 10 ms later than identified, balance point 2.5 to 3.6°, pushed both ways, driven, turned: **none fell; 9 never started** (their sensor was too noisy to settle) |
+| How robust? | Drive belt with the slack that was measured, 2000 robots with every plant number changed by up to 20 %, noise × 0.5 to 2, sensor up to 10 ms later than identified, balance point 2.5 to 3.6°, pushed both ways, driven, turned: **none fell; 9 never started** (their sensor was too noisy to settle). Of 10,000 fresh ones 8 fell, 31 never started |
 | How hard may it be pushed? | Caught: a 0.1 s push of 370 °/s² sideways and 740 °/s² to the front (test M2) |
 | A 360° turn? | Within 10° and 120 s, no reaction wheel above 60, on the nominal floor and on one that holds twice as much (test M9) |
 
@@ -127,7 +127,7 @@ robots fell, 123 with the older drive model, as their motors became 10 to 30 % w
 - **Nor while the body rocks** (its sideways rate above 3 °/s on average). Too much help makes it rock, and a wheel that
   is driven to and fro while it spins seems to lack even more: in 2 of 10,000 robots that fed itself until SF-3 stopped the run.
 - Both reaction wheels at 80 %, 5 minutes: 200 of 200 simulated robots stand, without the correction 142. At 70 %: 197, without 12. Test M18.
-- The half hour now: **296 of 300**, and 245 of 300 with the older drive model. What is left there is the **drive wheel**, which has no such
+- The half hour now: **295 of 300**, and 247 of 300 with the older drive model. What is left there is the **drive wheel**, which has no such
   correction: that model bears a drive at 80 % less well (170 of 200 robots, 5 minutes) than the one with the belt (199 of 200).
 
 ### Reaction-wheel speeds
@@ -201,28 +201,45 @@ The drive has the slack belt, 6 to 14 counts. The last two columns: the older dr
 
 | Sensor delay beyond the identified one | Robots 0 to 999 | 1000 to 1999 | Older drive, 0 to 999 | 1000 to 1999 |
 |---|---|---|---|---|
-| none | 328 of 329 | 339 of 340 | 328 of 329 | 338 of 340 |
+| none | 328 of 329 | 339 of 340 | 328 of 329 | 339 of 340 |
 | 5 ms | 324 of 324 | 321 of 322 | 324 of 324 | 321 of 322 |
-| 10 ms | 345 of 347 | 334 of 338 | 343 of 347 | 333 of 338 |
-| **all** | **997** | **994** | **995** | **992** |
+| 10 ms | 345 of 347 | 334 of 338 | 345 of 347 | 334 of 338 |
+| **all** | **997** | **994** | **997** | **994** |
+| after S7 | 997 | 994 | 995 | 992 |
 | before S7 | 997 | 994 | 987 | 978 |
 | before S5 | 655 | 687 | 950 | 953 |
-| finished the 90° turn | 965 | 967 | 950 | 952 |
+| finished the 90° turn | 967 | 970 | 973 | 973 |
 
-With the belt, all 9 that did not stand never started (reason 24). With the older drive the same 9, 3 fell (before S7: 26) and one was stopped by the drive wheel's rule.
+All 9 that did not stand never started (reason 24); on neither drive did one fall.
 
 | Of those that stood, robots 0 to 999, belt | Median | 95 % | Worst |
 |---|---|---|---|
-| Sway sideways, standard deviation | 0.09° | 0.17° | 0.31° |
-| Sway front to back (before S7: 0.27° / 1.15° / 3.13°) | 0.21° | 0.65° | 1.41° |
-| Largest lean after the two pushes (before S7: 2.8° / 4.7° / 8.6°) | 2.7° | 4.3° | 5.3° |
-| Fastest reaction wheel (the rules stop at 72 and 85) | 56 | 60 | 67 |
-| 90° turn, error in truth (before S7: 0.4° / 7.6°) | 0.4° | 1.8° | not finished |
-| Balance-point estimate, error (before S7: 0.07° / 0.26° / 0.57°) | 0.03° | 0.12° | 0.26° |
+| Sway sideways, standard deviation | 0.09° | 0.17° | 0.33° |
+| Sway front to back (before S7: 0.27° / 1.15° / 3.13°) | 0.22° | 0.65° | 1.50° |
+| Largest lean after the two pushes (before S7: 2.8° / 4.7° / 8.6°) | 2.6° | 4.4° | 5.8° |
+| Fastest reaction wheel (the rules stop at 72 and 85) | 56 | 61 | 73 |
+| 90° turn, error in truth (before S7: 0.4° / 7.6°) | 0.4° | 1.7° | not finished |
+| Balance-point estimate, error (before S7: 0.07° / 0.26° / 0.57°) | 0.04° | 0.12° | 0.26° |
 
 **Robot 1862**, the one that rocked by 8° and ran away in S4 without any extra delay. Cause: on most robots a rolling wheel pushes the body back a
 little, which calms the position hold; this one's numbers cancel that push, so the strong position hold of S4 winds up a slow swing
-([S5-LOG.md](S5-LOG.md)). With the belt drive it now stands (sway 0.24°). **With the older drive it still runs away** (S7: too): the weaker position hold was not enough.
+([S5-LOG.md](S5-LOG.md)). It now stands on both drives; until S9 it still ran away on the older one.
+
+### Ten thousand robots a set *(S9)*
+
+Robots 60000 to 69999, none of them used for any decision ([figures/campaign.json](figures/campaign.json), `python firmware/scripts/campaign.py`). 30 or 31 of each set never started: sensor too noisy (reason 24).
+
+| Set, 10,000 robots each | Fell or were stopped: belt | older drive | Finished the 90° turn: belt | older drive |
+|---|---|---|---|---|
+| normal: pushed both ways, driven, turned | **8** | **6** | 9710 | 9706 |
+| mixed: both pushes at once, round a curve, pushed while turning | 10 | 8 | 9657 | 9681 |
+| pushed twice as hard | 161 | 32 | 9554 | 9672 |
+| belt slack from 0 to 20 counts | 8 | – | 9644 | – |
+| sensor 15 ms later than identified | 49 | 292 | 8670 | 9018 |
+
+- The 8 on the belt all fall faster than 95 % of the robots do (six are the fastest recorded fit, made faster still). On the older drive 5 of the 6 have that model's weakest drive, plant 13.
+- Twice as hard is beyond what M2 asks: the drive wheel's own rules (SF-5, SF-6) end those runs within half a second of the push.
+- With a fault each (`fault_campaign.py`, 20 faults, 10,000 robots a drive): 19,894 of 19,901 as specified. The other 7 were grabbed or lifted and were stopped, but later than M15 and M16 say (questions Q26, Q27).
 
 **Read all of it with care.** All of these robots come from one family of models, fitted to recordings of the original program. What no model here contains: a soft or uneven floor,
 a flexing frame, a belt that slips or stretches more with age, a weak battery.
@@ -244,8 +261,10 @@ The specification marks them *(default)*: to be tuned in S2 and S3.
 - **Small commands** with a late sensor: a rocking at rest is likely, see above.
 - **C1** lands within 0.08° of the balance point, a **360° turn** within 1.8°, in 19 of 20 simulated runs (M9, M10; the limits are 0.1° and 2°). Until S7 both passed or
   failed by chance (QUESTIONS Q23).
-- **A blocked reaction wheel** (M4): since S9 noticed within 0.89 s in 3600 of 3600 simulated cases, 0.62 s in the middle, with reason 4. Before, 5 of them took up to 1.34 s: a body that stands calmly
+- **A blocked reaction wheel** (M4): since S9 noticed within 0.90 s in 2000 of 2000 simulated cases, 0.44 s in the middle, nearly always with reason 4. Before, 5 of them took up to 1.34 s: a body that stands calmly
   asks so little of the blocked wheel that nothing showed. Now what was asked of a wheel since its last encoder count is added up, and half a unit of speed without a count is a stall. Until S9 the model let
   a blocked wheel go on pushing the body, which a real one cannot.
+- **Grabbed or lifted exactly at the balance point** *(S9)*: 1 robot in 200 grabbed that way is stopped later than 3.5 s (the latest after 9.9 s), because its reaction wheels hardly turn at first. Open: Q26, Q27.
+- **The heading creeps** by about 50° an hour with the gyro drift assumed in the half-hour runs (up to 1.5 °/s by the end). Nothing on the robot measures the true heading.
 - **Direction of the drive command**: the recordings say a positive command counts the encoder *down*, the hardware chapter said up (HW-5).
   Decided by the owner (Q21): the recordings are right. The hardware layer turns it with one board value, found by bench test B3.

@@ -1,12 +1,27 @@
-# Open firmware 2.0.0 for the reaction-wheel unicycle: status
+# Open firmware 2.0.0 for the Dual-Reaction-Wheel Unicycle Robot: status
 
-*As of 2026-12-15, after the fixes of session S7.*
+*As of 2026-12-16, after the test campaign of session S9.*
 
 **In simulation it balances, drives and turns. It has never run on the robot.** Everything below was built and tested on a PC.
 
 ![The simulated robot from the side and from behind: started in the hand, let go, pushed twice, driven forward](figures/simulated-robot.gif)
 
 *Our own plain drawing of one simulated run. The lean is drawn five times larger than it is.*
+
+## New in S9: every simulation harder, and what broke
+
+Details: [S9-LOG](S9-LOG.md), [TRIG-STUDY](TRIG-STUDY.md).
+
+- **The simulation uses the full motion of the body now**, no small angles, and leaning, pitching and turning act on each other as they do in the recordings.
+- **Of eight changes with exact sines only one was worth it**: the heading. It used to count the swaying of the body as turning.
+- **90,000 made-up robots, 20,000 more with a fault each, 600 half hours.** What they found and what was fixed:
+  - Motors that get warm and weak made one robot in three fall within half an hour. The firmware now learns what each reaction wheel lacks: 295 of 300 stand, before 190.
+  - It starts driving more gently, 2 s to full speed instead of 1.2 (older drive model: 4 instead of 26 of 10,000 fall).
+  - A blocked reaction wheel is noticed within 0.9 s, whatever the body does. Once it took 1.3 s.
+  - The message "run ended" could get lost on the USB port. It is sent again now. The motors were never affected.
+- **The longest control step fell from 1.75 to 1.39 ms** (limit 2.0).
+- **Not solved:** a robot grabbed or lifted exactly at its balance point is sometimes stopped later than the specification says (1 of 200 grabbed robots, the latest after 9.9 s). Two questions for the
+  owner: Q26 and Q27 in [QUESTIONS](../../firmware/QUESTIONS.md). One of these robots is in the automatic tests, so **one step of them is red** until that is decided.
 
 ## What changed since the review
 
@@ -43,7 +58,7 @@ If the hands never let go, it gives up after 2.0 s and says why ("held start"), 
 
 ![A push from the side and one from behind: the lean stays below 4 degrees and the wheels come back to rest](figures/push-recovery.svg)
 
-These pushes lean it by 1.6° and 3.1°. It is back within 1° in under a second, and four seconds later the wheels are at rest.
+These pushes lean it by 1.5° and 3.2°. It is back within 1° in under a second, and four seconds later the wheels are at rest.
 
 ### Belt slack and the smooth push
 
@@ -56,8 +71,8 @@ tight, the balance control takes over again. Its command may also change only so
 
 ![The same push before and now: before, the belt snaps tight and hits the body with 10 degrees per second at once; now the hit is half of that](figures/belt-slack.svg)
 
-*Simulated, the same push from behind at second 0. Over 20 such runs the hardest hit falls from 10.5 to 4.6, the lean after the push from 4.5° to 2.8°, and
-the swaying while it just stands is halved.*
+*Simulated, the same push from behind at second 0. Over 20 such runs the hardest hit falls from 10.5 to 4.2, the lean after the push from 4.5° to 2.8°, and
+the swaying while it just stands is more than halved.*
 
 With the measured slack in the simulation, the old control kept only 655 of 1000 robots standing; **now 997 stand, and the other three never started.**
 Two settings can be changed on the robot once the app has a page for them: the slack (after the belt is tightened) and how fast the motor command may change.
@@ -65,7 +80,7 @@ The limit on that change helps only together with the gentle push; alone it make
 
 ### A turn of 360°
 
-![Heading over time during a turn of 360 degrees: steps of about 15 degrees; after 63 seconds it stands at the new heading](figures/turn-360.svg)
+![Heading over time during a turn of 360 degrees: steps of about 15 degrees; after 64 seconds it stands at the new heading](figures/turn-360.svg)
 
 A turn is made of short bursts. Between two bursts the reaction wheels slow down again. 360° takes about a minute, and the robot then
 keeps the new heading. Faster would need more wheel speed than the safety rules allow.
@@ -79,24 +94,25 @@ second opinion:
 
 | Sensor delay | Robots | Stood, slack belt | Stood, older model |
 |---|---|---|---|
-| as identified from the recordings | 340 | 339 | 338 |
+| as identified from the recordings | 340 | 339 | 339 |
 | 5 ms more | 322 | 321 | 321 |
-| 10 ms more | 338 | 334 | 333 (before: 320) |
+| 10 ms more | 338 | 334 | 334 |
 
-With the belt nobody fell; the 6 missing ones refused to start because their sensor was too noisy. The middle robot swayed by 0.1° sideways and 0.2° front to
-back, and the fastest reaction wheel of all reached 64 (the rules stop at 85). 967 finished a 90° turn in the time given. In figures: [CONTROL.md](CONTROL.md).
+Nobody fell; the 6 missing ones refused to start because their sensor was too noisy. Of 10,000 others 8 fell with the belt and 6 with the older model. The middle robot swayed by 0.1° sideways and 0.2° front to
+back, and the fastest reaction wheel of all reached 66 (the rules stop at 85). 970 finished a 90° turn in the time given. In figures: [CONTROL.md](CONTROL.md).
 
 **What this says:** the design has room for a robot that differs from the model. **Delay is still the thing to watch**: with a sensor 15 ms later than
-the recordings suggest, more robots fall again. So that is the first thing to measure on the real one. And expect a small rocking at rest; the calculation says so.
+the recordings suggest, 49 of 10,000 fall, with the older model 292. So that is the first thing to measure on the real one. And expect a small rocking at rest; the calculation says so.
 
 ## How sure is this?
 
 - **The program for the chip was tested, not only its source.** The finished binary runs on an emulated processor with our own model
   of the chip around it. There it balances the simulated robot and gives exactly the same motor commands as the PC build, in all 6,100
   control steps compared.
-- **The tests**: 24 test programs with about 25 million checks (nearly all of them damaged and random bytes for the frame parser),
-  all 22 simulation tests (most of them on both drive models), 30 recorded runs replayed through the safety rules, 74 checks on the binaries. The state after S5, test by
-  test: [ACCEPTANCE-S5.md](ACCEPTANCE-S5.md); what came since: [S7-LOG.md](S7-LOG.md).
+- **The tests**: 25 test programs with about 25 million checks (nearly all of them damaged and random bytes for the frame parser),
+  all 24 simulation tests (most of them on both drive models), 30 recorded runs replayed through the safety rules, 84 checks on the binaries. On the emulated chip also: every
+  safety rule with its fault, random bytes, the battery cut during updates, and the whole bench day. The state after S5, test by
+  test: [ACCEPTANCE-S5.md](ACCEPTANCE-S5.md); what came since: [S7-LOG.md](S7-LOG.md), [S9-LOG.md](S9-LOG.md).
 - **Calibration** lands within 0.1° of the balance point and **a full turn** within 2° in at least 19 of 20 simulated runs; the old limits were kept ([Q23](../../firmware/QUESTIONS.md)).
 - **What the simulation cannot say**: how much the real robot sways, how its drive motor sticks at low speed, what carpet and a weak battery
   do, and whether its belt behaves like the modelled one. Standing in simulation does not mean it will stand well.
@@ -121,7 +137,7 @@ The rules only watch here; they did not drive these runs.
 
 ### Time for one control step
 
-![The longest control step takes about 1.75 ms, the limit is 2 ms](figures/time-budget.svg)
+![The longest control step takes about 1.39 ms, the limit is 2 ms](figures/time-budget.svg)
 
 An estimate from the emulated processor, deliberately on the high side. Sizes and method: [BUDGET.md](BUDGET.md). The real time is
 measured on the bench.
@@ -156,4 +172,4 @@ started again.
 ## Figures
 
 Made by `python firmware/scripts/figures.py` (needs `firmware/requirements-tools.txt`); the thousand robots by
-`python firmware/scripts/monte_carlo.py --first 1000`, with `--older-drive` for the second model.
+`python firmware/scripts/monte_carlo.py --first 1000`, with `--older-drive` for the second model; the 90,000 by `campaign.py`, the faults by `fault_campaign.py`, the half hours by `soak.py`.
