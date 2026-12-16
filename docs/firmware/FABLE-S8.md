@@ -66,4 +66,6 @@ sensor is good to 1 %. *Fix:* in `bench_motor_write()` keep `chip_cycles()` from
 the next start no longer sees the watchdog's. No push starts by itself. *Fix:* in `bench/main.c` read `RCC_CSR` without clearing it; the chip clears it at power-on only. *Test:*
 start with the watchdog's flag, start again with the button's flag added: `pulse` must be refused.
 
+**Fixed in S9** ([S9-LOG](S9-LOG.md), step 0), each with a test that failed before it. The rule in bold above is no longer needed.
+
 **Verdict for the bench day:** no way found for a push to run on without end or above its power limit. F10 only with finding 1 fixed, or by the rule in bold above.

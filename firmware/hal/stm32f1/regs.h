@@ -79,6 +79,7 @@ static inline void clr32(uint32_t address, uint32_t bits) { wr32(address, rd32(a
 #define   CSR_LSION     BIT(0)
 #define   CSR_LSIRDY    BIT(1)
 #define   CSR_RMVF      BIT(24)
+#define   CSR_PINRSTF   BIT(26)
 #define   CSR_PORRSTF   BIT(27)
 #define   CSR_IWDGRSTF  BIT(29)
 

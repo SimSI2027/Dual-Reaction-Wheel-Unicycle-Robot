@@ -174,42 +174,67 @@ static void motors(void)
     CHECK(!quiet());
 }
 
-/* The whole way: typed lines in, pins out. The number is guessed by trying: 1 in 90, and a wrong one needs a new pulse line. */
-static void by_command(void)
+/* The whole way: typed lines in, pins out. The number is guessed: 180 pulse lines, and the steps between them are such that
+   every one of the 90 numbers is right once. Returns the ticks with a motor on. */
+static int guesses(void)
 {
-    int on = 0, pushes = 0;
-    power_on(CSR_PORRSTF);
+    int on = 0;
     type("enable 1\r\n");
     ticks(5);
-    for (int c = 0; c < 600 && pushes == 0; c++) {
+    for (int c = 0; c < 180; c++) {
         char line[40];
         type("pulse b 1 250 100\r\n");
         ticks(3);
         snprintf(line, sizeof line, "go %d\r\n", 10 + c % 90);
         type(line);
-        ticks(3);
-        for (int i = 0; i < 60; i++) {
+        for (int i = 0; i < 63; i++) {
             ticks(1);
             if (quiet()) { continue; }
             on++;
             CHECK(pin_driven(BOARD_FLY_ENABLE_PIN) == 1 && pin_driven(BOARD_FLY_B_PWM_PIN) == 2 && pin_driven(BOARD_DRIVE_ENABLE_PIN) == 0);
         }
-        pushes += on > 0;
     }
-    CHECK(pushes == 1 && on == 20); /* 100 ms */
+    return on;
+}
 
-    /* reset by the watchdog: no push any more */
-    power_on(CSR_IWDGRSTF);
-    type("enable 1\r");
-    ticks(5);
-    for (int c = 0; c < 180; c++) {
-        char line[40];
-        type("pulse b 1 250 100\r");
-        ticks(3);
-        snprintf(line, sizeof line, "go %d\r", 10 + c % 90);
-        type(line);
-        ticks(30);
-        CHECK(quiet());
+static void by_command(void)
+{
+    power_on(CSR_PORRSTF);
+    const int on = guesses();
+    CHECK(on >= 20 && on % 20 == 0); /* 100 ms each */
+    power_on(CSR_PORRSTF | CSR_PINRSTF);
+    CHECK(guesses() > 0);
+    power_on(CSR_IWDGRSTF); /* reset by the watchdog: no push any more */
+    CHECK_EQ(guesses(), 0);
+    /* FABLE-S8, finding 3: and the reset button after it is not "switched off and on" */
+    power_on(now_in(RCC_CSR) | CSR_PINRSTF);
+    CHECK_EQ(guesses(), 0);
+}
+
+/* FABLE-S8, finding 2: half a second is half a second, also when the sensor's clock makes the steps longer than 5 ms. */
+static void slow_steps(void)
+{
+    const bench_motor_t NONE = {BENCH_NONE, false, 0, 0}, GOOD[2] = {{BENCH_A, true, 300, 1}, {BENCH_DRIVE, false, 800, 0}};
+    for (int i = 0; i < 2; i++) {
+        for (uint32_t step_us = 4500; step_us <= 6900; step_us += 200) {
+            power_on(CSR_PORRSTF);
+            const uint32_t per_us = chip_clock_hz() / 1000000u;
+            bench_motor_write(&GOOD[i]);
+            const uint64_t from = cycles;
+            uint64_t last_on = from;
+            for (int k = 0; k < 400; k++) {
+                last_on = quiet() ? last_on : cycles;
+                pass(step_us * per_us);
+                last_on = quiet() ? last_on : cycles;
+                bench_motor_write(&GOOD[i]);
+            }
+            const uint32_t on_us = (uint32_t)((last_on - from) / per_us);
+            CHECK(on_us >= 440000u && on_us < 500000u + step_us); /* off in the first step after it */
+            CHECK(quiet());
+            bench_motor_write(&NONE);
+            bench_motor_write(&GOOD[i]);
+            CHECK(!quiet()); /* let go once: a new push may run */
+        }
     }
 }
 #endif
@@ -220,6 +245,7 @@ int main(void)
 #ifdef BENCH_MOTORS
     motors();
     by_command();
+    slow_steps();
     return t_done("bench_push");
 #else
     return t_done("bench_look");

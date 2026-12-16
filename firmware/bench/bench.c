@@ -448,6 +448,7 @@ static void judge_push(void)
     put(&l, " ms, encoder "); put_int(&l, own);
     say(&l);
     if (now.battery_mv < POWERED_MV) { tell("The battery is off: this was a dry run and says nothing"); return; }
+    if (!fly && push.power > drive_most) { drive_most = push.power; } /* only a push that really ran is a step upward */
     if (fly && size(other) > FULL_TURN / 8 && size(other) > 4 * size(own)) { tell("The OTHER wheel's encoder counted. Stop here and report it"); return; }
     if (size(own) < (fly ? FULL_TURN / 8 : 10)) {
         tell(fly ? "It did not turn. Try the other level: enable 0 or enable 1" : "It did not turn. Send the same with 100 more, at most 800");
@@ -508,7 +509,6 @@ static void go(int with)
     if (ok) {
         at = on_ticks = n_rows = 0;
         trace_next = ROWS;
-        if (push.which == BENCH_DRIVE && push.power > drive_most) { drive_most = push.power; }
         phase = LEAD;
     } else if (phase == READY) {
         phase = IDLE;

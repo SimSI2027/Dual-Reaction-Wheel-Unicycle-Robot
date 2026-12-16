@@ -74,7 +74,8 @@ int main(void)
     chip_safe_state(); /* HW-9 */
     ticker_init();
     found.clock_ok = chip_clock_crystal();
-    found.by_watchdog = chip_take_reset_cause().watchdog;
+    /* Only read: the flag then stays until the power goes, and no other reset ends the lockout. */
+    found.by_watchdog = (rd32(RCC_CSR) & CSR_IWDGRSTF) != 0u;
 
     set32(RCC_APB2ENR, APB2_AFIO | APB2_GPIO(PORT_A) | APB2_GPIO(PORT_B) | APB2_GPIO(PORT_C) | APB2_GPIO(PORT_D));
     set32(RCC_APB1ENR, APB1_TIM2 | APB1_TIM4 | APB1_TIM5 | APB1_TIM6);

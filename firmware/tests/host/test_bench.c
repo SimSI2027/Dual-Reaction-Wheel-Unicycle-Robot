@@ -440,6 +440,32 @@ static void refusals(void)
     CHECK(ever("dry run") && !ever("#define"));
 }
 
+/* FABLE-S8, finding 1: the drive's power goes up by steps of 100, and only a push that really ran is a step. */
+static void drive_steps(void)
+{
+    for (int way = 0; way < 2; way++) { /* 0: refused starts, because the body moves; 1: dry runs, battery off */
+        new_board(1 + 16 + 32 + 64, true);
+        if (way == 1) { in.battery_mv = 4900; }
+        for (int power = 500; power <= 700; power += 100) {
+            char line[40];
+            drift = way == 0 ? 1000 : 0;
+            snprintf(line, sizeof line, "pulse d 1 %d 100", power);
+            push_once(line);
+            CHECK(power > 500 || ever(way == 0 ? "something was moving" : "dry run"));
+            drift = 0;
+            wait_ticks(300);
+        }
+        in.battery_mv = 24500;
+        longest_on = 0;
+        CHECK(strstr(ask("pulse d 1 600 100"), "at most 100 more"));
+        CHECK_EQ(longest_on, 0);
+        push_once("pulse d 1 500 100"); /* a real one: the next step is free, the one after it not */
+        CHECK(longest_on == 20 && strstr(ask("pulse d 1 700 100"), "at most 100 more"));
+        push_once("pulse d 1 600 100");
+        CHECK_EQ(longest_on, 20);
+    }
+}
+
 static void sensor_delay(void)
 {
     srand(1);
@@ -522,6 +548,7 @@ int main(void)
     every_wiring();
     ends();
     refusals();
+    drive_steps();
     sensor_delay();
     eeprom_and_statistics();
     noise_on_the_link();

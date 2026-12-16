@@ -13,6 +13,7 @@
 #include "stm32f1/regs.h"
 
 static int on_ticks;
+static uint32_t on_since; /* chip_cycles() */
 
 static void timer(uint32_t t, uint32_t hz, uint32_t ccmr1, uint32_t ccmr2, uint32_t outputs)
 {
@@ -68,11 +69,14 @@ void bench_motor_write(const bench_motor_t *m)
         all_off();
         return;
     }
+    /* By the steps, and by the clock: the sensor gives the steps, and one that runs slow makes them longer. */
+    if (on_ticks > 0 && chip_cycles() - on_since >= BENCH_MS_MOST * (chip_clock_hz() / 1000u)) { on_ticks = BENCH_TICKS_MOST; }
     if (on_ticks >= BENCH_TICKS_MOST) {
         all_off();
         return;
     }
     if (on_ticks++ > 0) { return; } /* on already: a push has one power from beginning to end */
+    on_since = chip_cycles();
     all_off();
     if (fly) {
         const bool a = m->which == BENCH_A;
