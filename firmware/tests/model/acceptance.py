@@ -1,6 +1,6 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""The model tests M1 to M19 and the replay tests R5 and R6 of 08-acceptance.
+"""The model tests M1 to M20 and the replay tests R5 and R6 of 08-acceptance.
 
     python firmware/tests/model/acceptance.py             # all
     python firmware/tests/model/acceptance.py M7 M8
@@ -363,15 +363,16 @@ def m17(fw, check):
 
 
 def handled(fw, check, name, event, value, within, reasons, drive_most, idle_first=False):
-    """Hands on the robot: every plant of the normal spread, two seeds. It must stop in time, and the drive wheel must not race."""
+    """Hands on the robot: every plant of the normal spread, two seeds. It must stop in time, and the drive wheel must not race.
+    idle_first: while its wheels rest in the hands, the clock waits (Q27, Q33)."""
     took, fastest = [], 0
     for variant in range(9):
         for seed in (0, 1):
             rec = scenario.play(fw, scenario.load(name), variant=variant, seed=seed)
             start, end, reason = first_run(rec)
             at = rec.notes[event] if event == "start" else next(a["at"] for a in scenario.load(name)["actions"] if a["do"] == "hold" and a["value"] == value)
-            in_time = end is not None and (end - at <= within or (idle_first and end - at - rec.idle_for(at, end) <= scenario.IDLE_STOP))
-            ok = in_time and end >= at and reason in reasons
+            in_time = rec.stopped_in_time(at, end, within) if idle_first else end is not None and end - at <= within
+            ok = in_time and (end is None or (end >= at and reason in reasons))
             drive = max(abs(rec.wheels[k][2]) for k in rec.window(at, (end or rec.t[-1]) + 0.05))
             check.ok(ok and drive <= drive_most, f"plant {variant}, seed {seed}: {describe(rec)}, drive wheel {drive}")
             took.append(end - at if end is not None else math.inf)
@@ -390,8 +391,26 @@ def m15(fw, check):
 
 
 def m16(fw, check):
-    """Lifted off the floor while it balances."""
-    handled(fw, check, "m16-lifted", "hold", "air", 3.0, (REASON_FLY_SPEED, REASON_DRIVE_SPEED), 40)  # never as fast as SF-5 lets it
+    """Lifted off the floor while it balances. While its wheels rest in the hands, the clock waits (Q33)."""
+    handled(fw, check, "m16-lifted", "hold", "air", 3.0, (REASON_FLY_SPEED, REASON_DRIVE_SPEED), 40, idle_first=True)  # never as fast as SF-5 lets it
+
+
+def waiting_clock(_fw, check):
+    """The clock of M15 and M16 itself, on made-up records: 10 s, taken at second 1."""
+    def record(rests: float, wheel=(0, 0, 0), command=(0, 0, 0)) -> scenario.Record:  # rests so long after that, then wheel and command
+        rec = scenario.Record()
+        for k in range(2000):
+            busy = k >= round((1.0 + rests) / worlds.DT)
+            rec.t.append(k * worlds.DT)
+            rec.wheels.append(wheel if busy else (9, -9, 4))
+            rec.cmd.append(command if busy else (999, -999, 2999))
+        return rec
+    for what, busy in (("wheel A", {"wheel": (10, 0, 0)}), ("wheel B", {"wheel": (0, -10, 0)}), ("the drive wheel", {"wheel": (0, 0, 5)}),
+                       ("A's command", {"command": (1000, 0, 0)}), ("B's command", {"command": (0, -1000, 0)}), ("the drive's command", {"command": (0, 0, -3000)})):
+        for rests, end, good in ((0.0, 4.0, True), (0.0, 4.01, False), (0.0, None, False), (5.0, 7.995, True), (5.0, 8.01, False), (5.0, None, False), (0.5, 4.0, True), (0.5, 4.01, False)):
+            check.ok(record(rests, **busy).stopped_in_time(1.0, end, 3.0) == good, f"{what} moves {rests} s after it was taken, stopped at {end}: not judged {good}")
+    check.ok(record(99.0).stopped_in_time(1.0, None, 3.0), "one that rests all the time need not stop")
+    check.say("waits while the wheels rest, then allows 2.0 s; never a shorter time than without it")
 
 
 def m19(fw, check):
@@ -413,6 +432,23 @@ def m19(fw, check):
             took.append((math.inf if end is None else end - at, f"plant {variant}, seed {seed}, reason {reason}"))
     check.ok(len(took) >= total // 2, f"only {len(took)} of {total} runs reached the lift")
     worst_of(check, f"{len(took)} of {total} runs reached the lift: stopped after", took, "s")
+
+
+def m20(fw, check):
+    """CT-11, question Q34: something jerks the body round, the same way every 5 s. The hold's bursts overshoot on a slippery floor; the errors must not add up."""
+    for floor, jolt in ((0.5, 300), (1.0, 600)):  # deg/s2 for 0.1 s: 4 and 7 deg in the middle
+        off = []
+        for variant in PLANTS:
+            for way in (1, -1):
+                jerks = [{"at": 10.0 + 5 * n, "do": "push", "yaw": jolt * way, "seconds": 0.1} for n in range(12)]
+                rec = scenario.play(fw, {"duration_s": 70, "robot": {}, "actions": [{"at": 6.0, "do": "start"}, {"at": 6.2, "do": "hold", "value": False}, *jerks]},
+                                    variant=variant, seed=variant, floor=floor)
+                yaw = [x[2] for x in rec.truth[1800:]]
+                name = f"plant {variant}, {'left' if way > 0 else 'right'}"
+                stood(check, rec, 60, f"floor {floor}, {name}")
+                off.append((max(abs(y - yaw[0]) for y in yaw), name))
+        check.ok(max(off)[0] <= 15.0, f"floor {floor}: turned away by {max(off)[0]:.1f} deg ({max(off)[1]})")
+        worst_of(check, f"floor {floor}, jerked 12 times the same way: off by", off, "deg")
 
 
 def m12(fw, check):
@@ -777,7 +813,7 @@ def smoke(fw, check):
     check.say(f"{len(list(scenario.SCENARIOS.glob('*.json')))} scenario files played")
 
 
-BOTH_DRIVES = ("M1", "M2", "M3", "M4", "M5", "M6", "M9", "M10", "M11", "M12", "M14", "M15", "M16", "M17", "M18", "M19")  # on the plant with the belt and on the older one
+BOTH_DRIVES = ("M1", "M2", "M3", "M4", "M5", "M6", "M9", "M10", "M11", "M12", "M14", "M15", "M16", "M17", "M18", "M19", "M20")  # on the plant with the belt and on the older one
 
 
 # id -> (function, what it needs beyond the firmware of today, title)
@@ -786,6 +822,7 @@ TESTS = {
     "BODY": (rigid_body, "", "the body's full motion obeys mechanics"),
     "FLOOR": (loaded_floor, "", "carpet and slope under the drive wheel obey statics"),
     "HANDS": (soft_hands, "", "hands that give way obey statics"),
+    "CLOCK": (waiting_clock, "", "the clock of M15 and M16 waits while the wheels rest, and only then"),
     "SMOKE": (smoke, "", "nothing moves without a start; every scenario file plays"),
     "M1": (m1, "control", "stands 30 s: nominal and spread plants, extra sensor delay"),
     "M2": (m2, "control", "pushes leaning 1.5 deg sideways and 3 deg front are caught"),
@@ -806,6 +843,7 @@ TESTS = {
     "M17": (m17, "control", "raw sensor faults: samples missing or false, false edges"),
     "M18": (m18, "control", "reaction wheels' motors weak: warm, battery low"),
     "M19": (m19, "control", "lifted with a weak drive motor: it stops (SF-5, third clause)"),
+    "M20": (m20, "control", "jerked round the same way again and again: the heading holds (CT-11, Q34)"),
     "ATT": (att, "", "the attitude filter on the recorded runs"),
     "R5": (r5, "control", "balance-point estimate on recorded runs"),
     "R6": (r6, "control", "calibration waiting for calm, on recorded runs"),

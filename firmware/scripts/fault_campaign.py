@@ -52,6 +52,8 @@ FAULTS = {
     "lifted": ({"do": "hold", "value": "air"}, LOST, 3.0),
 }
 
+HANDS = ("grabbed", "lifted")   # their clock waits while the wheels rest (M15 and M16, questions Q27 and Q33)
+
 
 def one(job: tuple) -> dict:
     number, belt, *hands = job  # hands: give way like this (dyn.hand), scripts/soft_hands.py; else a clamp
@@ -89,13 +91,9 @@ def one(job: tuple) -> dict:
         return {**result, "what": "WRONG" if alone[0][1] is None else "falls without the fault too"}
     if reasons is None:
         return {**result, "what": "right"}
-    if name == "grabbed" and (end is None or end - at > within):
-        until = rec.t[-1] if end is None else end
-        idle = rec.idle_for(at, until)
-        result["idle"] = round(idle, 3)
-        if end is None:  # never stopped: only right if it rested all the time
-            return {**result, "what": "right" if idle >= until - at - 1e-6 else "WRONG"}
-        return {**result, "what": "right" if why in reasons and end - at - idle <= scenario.IDLE_STOP + 1e-6 else "WRONG"}
+    if name in HANDS and (end is None or end - at > within):  # its wheels may have rested
+        result["idle"] = round(rec.idle_for(at, rec.t[-1] if end is None else end), 3)
+        return {**result, "what": "right" if rec.stopped_in_time(at, end, within) and (end is None or why in reasons) else "WRONG"}
     return {**result, "what": "right" if end is not None and why in reasons and end - at <= within + 1e-6 else "WRONG"}
 
 
@@ -120,7 +118,7 @@ def main() -> int:
         seen = sorted({r["reason"] for r in judged if r["reason"]})
         after = sorted(r["after"] for r in judged if r["after"] is not None)
         table[name] = {"robots": len(judged), "right": sum(r["what"] == "right" for r in judged), "reasons": {str(x): sum(r["reason"] == x for r in judged) for x in seen},
-                       **({"idle_first": sum("idle" in r for r in judged)} if name == "grabbed" else {}), **({"limit_s": within, "median_s": after[len(after) // 2], "worst_s": after[-1]} if reasons and after else {})}
+                       **({"idle_first": sum("idle" in r for r in judged)} if name in HANDS else {}), **({"limit_s": within, "median_s": after[len(after) // 2], "worst_s": after[-1]} if reasons and after else {})}
         print(f"{name:38} {table[name]}")
     before = {w: sum(r["what"] == w for r in results) for w in ("never started", "fell before", "falls without the fault too")}
     for r in results if args.v else wrong[:40]:

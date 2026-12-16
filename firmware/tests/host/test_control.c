@@ -254,6 +254,123 @@ static void heading_hold(void)
     }
 }
 
+/* A body on a floor, turned by what turn_step() asks for. The wheels answer 3 ticks late, the gyro shows it 2 ticks later, as in the plant with the
+   latest sensor. `floor`: how hard it holds, 1 = as the law reckons. */
+static view_t body;
+static float floor_holds, true_rate, true_heading, asked_late[3], seen_late[2][2];
+static int hold_bursts, quiet;
+
+static void body_stands(float floor)
+{
+    fresh();
+    body = (view_t){.att = &att, .running = true, .run_started = true, .features = 7, .gain = settings_get()->gain, .joy = {.released = true}};
+    floor_holds = floor;
+    hold_bursts = 0;
+    quiet = 1000;
+    true_rate = true_heading = att.heading_deg = att.turn_rate = 0.0f;
+    memset(asked_late, 0, sizeof asked_late);
+    memset(seen_late, 0, sizeof seen_late);
+}
+
+static void jerk(float deg)
+{
+    true_heading += deg;
+}
+
+static void body_turns(int n)
+{
+    for (int k = 0; k < n; k++) {
+        const float acc = turn_step(&body), now = asked_late[2], push = -2.07f * now, holds = 60.5f * 1.6f * floor_holds;
+        const bool hard = fabsf(acc) > 25.0f; /* letting the wheels down asks for 20 at most, following the plan for little more */
+        if (hard && quiet > 50 && !control_turning()) { hold_bursts++; } /* one burst pushes, and may push back at its end */
+        quiet = hard ? 0 : quiet + 1;
+        body.run_started = false;
+        asked_late[2] = asked_late[1];
+        asked_late[1] = asked_late[0];
+        asked_late[0] = acc;
+        body.common += now * DT;
+        if (true_rate != 0.0f || fabsf(push) > holds) {
+            const float dir = true_rate != 0.0f ? (true_rate > 0.0f ? 1.0f : -1.0f) : (push > 0.0f ? 1.0f : -1.0f);
+            const float rate = true_rate + DT * (push - dir * holds - 4.45f * true_rate);
+            true_rate = rate * dir < 0.0f ? 0.0f : rate;
+            true_heading += DT * true_rate;
+        }
+        att.turn_rate = seen_late[1][0];
+        att.heading_deg = seen_late[1][1];
+        seen_late[1][0] = seen_late[0][0];
+        seen_late[1][1] = seen_late[0][1];
+        seen_late[0][0] = true_rate;
+        seen_late[0][1] = true_heading;
+    }
+}
+
+/* CT-11, Q34: a slippery floor. The balance jerks the body round, always the same way; the hold's bursts overshoot. Errors must not add up. */
+static void hold_keeps_its_target(void)
+{
+    for (int way = -1; way <= 1; way += 2) {
+        float worst = 0.0f;
+        body_stands(0.3f);
+        body_turns(200);
+        for (int n = 0; n < 40; n++) {
+            jerk(3.0f * (float)way);
+            for (int k = 0; k < 500; k++) { body_turns(1); worst = fmaxf(worst, fabsf(att.heading_deg)); }
+        }
+        if (!(worst < 12.0f)) { printf("  jerked %+d: off by %.1f deg\n", way, (double)worst); }
+        CHECK(worst < 12.0f && fabsf(att.heading_deg) < 8.0f);
+        CHECK(hold_bursts > 5); /* it did something */
+    }
+    /* jerked once on a floor as the law knows it: one burst, and back where it was */
+    body_stands(1.0f);
+    body_turns(200);
+    jerk(6.0f);
+    body_turns(2000);
+    CHECK(fabsf(att.heading_deg) <= 2.0f && hold_bursts <= 2);
+}
+
+/* CT-11: what the hold cannot or must not undo, it leaves alone. */
+static void hold_gives_up(void)
+{
+    body_stands(50.0f); /* in the hands, or a floor that does not let go */
+    body_turns(200);
+    jerk(8.0f);
+    body_turns(8000);
+    CHECK(att.heading_deg == 8.0f && hold_bursts >= 1 && hold_bursts <= 2);
+
+    for (int way = -1; way <= 1; way += 2) { /* somebody turned it far: it comes back by one burst's way, not all of it */
+        body_stands(1.0f);
+        body_turns(200);
+        jerk(90.0f * (float)way);
+        body_turns(8000);
+        CHECK((float)way * att.heading_deg > 72.0f && (float)way * att.heading_deg < 79.0f);
+    }
+}
+
+/* CT-11: after a turn the place where the body stops is held, not the one from before it; also when a key comes in the middle of the hold's own burst. */
+static void new_place_after_a_turn(void)
+{
+    for (int during = 0; during < 2; during++) {
+        body_stands(1.0f);
+        body_turns(200);
+        if (during) {
+            jerk(-10.0f);
+            for (int k = 0; k < 200 && hold_bursts == 0; k++) { body_turns(1); }
+            CHECK(hold_bursts == 1);
+            body_turns(5);
+        }
+        body.joy.turn = 1;
+        body.joy.released = false;
+        body_turns(during ? 10 : 300);
+        body.joy.turn = 0;
+        body.joy.released = true;
+        body_turns(200);
+        const float there = att.heading_deg;
+        CHECK(during ? there > -10.0f : there > 10.0f);
+        hold_bursts = 0;
+        body_turns(4000);
+        CHECK(att.heading_deg == there && hold_bursts == 0);
+    }
+}
+
 /* CT-14: the estimate is quick, the target slow; both are kept between runs and stay near the zeros. */
 static void balance_point(void)
 {
@@ -383,6 +500,9 @@ int main(void)
     held_start();
     turns();
     heading_hold();
+    hold_keeps_its_target();
+    hold_gives_up();
+    new_place_after_a_turn();
     let_down();
     balance_point();
     calibration();

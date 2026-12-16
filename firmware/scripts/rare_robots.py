@@ -18,6 +18,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import false_stops  # noqa: E402
+import fault_campaign  # noqa: E402
+import heading_hold  # noqa: E402
 import monte_carlo  # noqa: E402
 from monte_carlo import fwcore  # noqa: E402
 
@@ -30,6 +32,12 @@ EDGE = {("belt", "normal"): (10757, 13262, 14130, 15782, 17097, 54586, 58944, 51
 
 # S11: SF-5's third clause as first written stopped them, healthy, on a heavy carpet with a weak drive motor (false_stops.py, set steady)
 FALSE_STOPS = {"belt": (101473, 102228, 104719), "older": (105387, 107299, 109241)}
+
+# S11, Q33: lifted in perfect balance, it rested for 14 s and was stopped 0.13 s after its drive wheel began to run. Right since M16's clock waits
+RESTED = {"belt": (81679,)}
+
+# S12, Q34: on a slippery floor the heading hold turned them round (heading_hold.py: 1314 and 27 deg in five minutes)
+TURNED = {"belt": (78, 62), "older": (78,)}
 
 
 def play(groups: dict) -> list[dict]:
@@ -53,10 +61,23 @@ def main() -> int:
         with multiprocessing.Pool(initializer=monte_carlo.prepare, initargs=(library, None if drive == "older" else monte_carlo.SLACK, None)) as pool:
             stopped += [r for r in pool.map(false_stops.one, [(n, "steady") for n in numbers], chunksize=1) if r["what"] == "FALSE STOP"]
     print(f"{'FAIL' if stopped else 'ok  '} SF-5's third clause: {len(stopped)} of {sum(map(len, FALSE_STOPS.values()))} healthy robots stopped {[r['number'] for r in stopped]}")
+    rested = []
+    for drive, numbers in RESTED.items():
+        with multiprocessing.Pool(initializer=monte_carlo.prepare, initargs=(library, None if drive == "older" else monte_carlo.SLACK, None)) as pool:
+            rested += pool.map(fault_campaign.one, [(n, None if drive == "older" else monte_carlo.SLACK) for n in numbers], chunksize=1)
+    late = [r for r in rested if r["what"] != "right"]
+    print(f"{'FAIL' if late else 'ok  '} lifted at rest: {[(r['number'], r.get('idle'), r['after'], r['what']) for r in rested]}")
+    turned = []
+    for drive, numbers in TURNED.items():
+        belt = None if drive == "older" else monte_carlo.SLACK
+        with multiprocessing.Pool(initializer=monte_carlo.prepare, initargs=(library, belt, None)) as pool:
+            turned += pool.map(heading_hold.one, [(n, belt) for n in numbers], chunksize=1)
+    away = [r for r in turned if not r["stood"] or r["off"] > heading_hold.LOST_DEG]
+    print(f"{'FAIL' if away else 'ok  '} slippery floor, five minutes: heading off by {[(r['number'], round(r.get('off', -1.0), 1)) for r in turned]} deg at most")
     edge = play(EDGE)
     print(f"     at the edge: {sum(r['good'] for r in edge)} of {len(edge)} stand")
     print(f"{'FAIL' if len(fallen) > args.most else 'ok  '} rare robots: {sum(map(len, REPAIRED.values())) - len(fallen)} of {sum(map(len, REPAIRED.values()))} repaired ones stand")
-    return 1 if len(fallen) > args.most or stopped else 0
+    return 1 if len(fallen) > args.most or stopped or late or away else 0
 
 
 if __name__ == "__main__":

@@ -65,10 +65,11 @@ turn; data pack README): heading behaviour is tested in M9 and U6 to U9, not by 
 | M13 | the drive belt (CT-18): true slack 0, 4, 8.5 and 14 counts, each with the slack setting at its built-in value, 0, 3 and 20 counts (set over page 6), and the limit at both ends of its bounds: stands, takes a push from behind, stands on |
 | M14 | *(S7)* started while held upright with the drive wheel in the air, plants 0 to 8: stop with reason 11 within 2.0 s, drive speed never above 25 (SF-14, SF-21) |
 | M15 | *(S7)* grabbed and held on the floor while it balances: stop with reason 3 or 5 within 3.5 s of the grab (SF-3), drive speed never above 10. *(S10, Q27:)* if the wheels have been **idle** in every tick since the grab, the stop may come later, but at most **2.0 s** after the first tick that is not idle. Idle: both reaction wheels below 10 and their commands below 1000, drive wheel below 5 and its command below 3000. A robot that stays idle need not stop |
-| M16 | *(S7)* lifted off the floor while it balances: stop with reason 3 or 5 within 3 s, drive speed never above 40 (SF-3, SF-21) |
+| M16 | *(S7)* lifted off the floor while it balances: stop with reason 3 or 5 within 3 s, drive speed never above 40 (SF-3, SF-21). *(S12, owner's decision Q33, 2026-12-16:)* while its wheels are idle, as in M15, the clock waits; then at most **2.0 s** after the first tick that is not idle, as there |
 | M17 | *(S7)* faults in the raw sensor data, just after a push: 1 of 2, 1 of 3 and 3 of 4 samples missing, false edges in every second tick: stop with reason 8 within 0.5 s, angles less than 0.5° off until then. 1 of 10 missing, a false edge in every 20th tick, **one** false sample of 160 to 2000 °/s on any axis: stands on, angles less than 0.5° off |
 | M18 | *(S9)* the reaction wheels' motors answer only to 90, 80 and 70 % of every command, as warm ones on a low battery may: plants 0 to 8, four seeds each, stand, take a push sideways and one from behind, drive, turn by 45°, stand on |
 | M19 | *(S11, Q29)* lifted as in M16, with a drive motor whose wheel can just reach 24.4 in the air (SF-5's speed clause looks above 25): plants 0 to 8, ten seeds each, both drives. Every run that was still standing when it was lifted stops within 3 s by SF-3 or SF-5 |
+| M20 | *(S12, Q34)* standing, jerked round 12 times the same way, every 5 s, by about 4° on a floor of half the friction and 7° on the nominal one; plants 0 to 8, both ways: stands, and is never more than 15° from where it faced (CT-11) |
 
 ### Judged over 20 seeds
 
@@ -82,7 +83,7 @@ of the two plants by itself. It passes when
 
 If a case fails, the controller is improved, not the test.
 
-M1 to M6, M9 to M12 and M14 to M18 hold on two plants each: the one with the slack drive belt and the older one without *(added in
+M1 to M6, M9 to M12 and M14 to M20 hold on two plants each: the one with the slack drive belt and the older one without *(added in
 S5, 2026-12-15; until then they ran on the older one)*.
 
 ## Bench tests (S4, each step approved)

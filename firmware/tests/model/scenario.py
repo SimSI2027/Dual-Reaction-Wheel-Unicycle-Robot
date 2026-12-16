@@ -40,7 +40,7 @@ SCENARIOS = Path(__file__).resolve().parent / "scenarios"
 DT = worlds.DT
 HEARTBEAT_TICKS = 40
 RX_PER_TICK = 32
-# M15 (question Q27, decided 2026-12-16): a grabbed robot whose wheels rest in the hands is no hazard. "Idle": reaction wheels below 10 units
+# M15 and M16 (questions Q27 and Q33, decided 2026-12-16): a grabbed or lifted robot whose wheels rest in the hands is no hazard. "Idle": reaction wheels below 10 units
 # and 1000 PWM, drive wheel below 5 counts a tick and 3000 PWM, in every tick since the grab. From the first tick beyond that, IDLE_STOP seconds.
 IDLE_WHEELS, IDLE_COMMANDS, IDLE_STOP = (10, 10, 5), (1000, 1000, 3000), 2.0
 STEP_US = 1700         # what the firmware is told its last step took (BUDGET.md)
@@ -111,6 +111,15 @@ class Record:
             if any(abs(w) >= most for w, most in zip(self.wheels[k], IDLE_WHEELS)) or any(abs(c) >= most for c, most in zip(self.cmd[k], IDLE_COMMANDS)):
                 return n * DT
         return len(ticks) * DT
+
+    def stopped_in_time(self, at: float, end: float | None, within: float) -> bool:
+        """M15, M16: taken by hands at `at`, stopped at `end` (None: never). In time: after `within` seconds at the latest, or, while its wheels
+        rested, at most IDLE_STOP after the first tick in which they did not. One that rested to the end of the run need not stop."""
+        if end is not None and end - at <= within + 1e-6:
+            return True
+        until = self.t[-1] if end is None else end
+        idle = self.idle_for(at, until)
+        return idle >= until - at - 1e-6 if end is None else end - at - idle <= IDLE_STOP + 1e-6
 
     def window(self, t0: float, t1: float) -> range:
         return range(max(0, round(t0 / DT)), min(len(self.t), round(t1 / DT)))

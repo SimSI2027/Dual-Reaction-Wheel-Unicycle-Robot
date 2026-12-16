@@ -29,6 +29,7 @@
 #define SURELY_HELD     40      /* ticks into the pause */
 #define BLEED_DONE      10.0f   /* |A + B|: 5 each */
 #define REACHED_DEG     1.0f    /* turn by angle, inside the 2 of CT-12 */
+#define HOLD_IN_VAIN    0.3f    /* a burst of the hold that turns the body by less than this share of what it was to: hands or the floor keep it, let it be */
 #define HOLD_DRIVING    2.5f    /* driving, the heading may be off by this much more: the wheel rolls along a slight arc */
 #define WHEEL_ROOM      54.0f   /* a burst ends when one wheel gets here: the rest up to 60 is for the balance */
 #define OPPOSED_READY   24.0f   /* |A - B| a burst may start from: 12 each */
@@ -42,6 +43,7 @@ enum { REACHED, CANCELLED, TIMED_OUT, FAULT };
 static struct {
     int   phase, ticks;
     bool  by_angle, by_key;     /* what asked for the turn */
+    bool  for_hold;             /* the burst puts the heading right; nobody asked for a turn */
     bool  ask, ask_end;
     float ask_deg;
     float target;               /* heading to hold, or to reach */
@@ -156,6 +158,7 @@ static void requests(const view_t *v)
         t.by_key = false;
         if (t.phase == BURST) { enter(COASTING); }
     }
+    if (t.by_angle || t.by_key) { t.for_hold = false; }
 }
 
 float turn_step(const view_t *v)
@@ -186,6 +189,8 @@ float turn_step(const view_t *v)
             /* the balance is busy: later */
         } else if (t.by_angle || ((v->features & 2u) && room && fabsf(left) > off && fabsf(rate) < STOPPED_RATE)) {
             begin_burst(v, dir, fminf(fabsf(left), full), fminf(fast, 12.0f + 3.0f * fabsf(left)));
+            t.for_hold = !t.by_angle;
+            if (t.for_hold) { t.target = heading + clampf(left, full); } /* turned further than one burst undoes: not all the way back */
         }
     }
 
@@ -212,7 +217,10 @@ float turn_step(const view_t *v)
                 float seen = (heading - t.end_heading) * t.dir / t.end_rate;
                 t.coast = fminf(0.2f, fmaxf(0.02f, t.coast + 0.5f * (seen - t.coast)));
             }
-            if (!t.by_angle) { t.target = heading; } /* CT-11: hold where the body really is */
+            /* CT-11: after a turn, hold where the body really is. The hold's own bursts do not move what it holds (Q34): on a slippery floor
+               each goes a little too far, and taking that for the new target let the errors add up, 190 deg in a minute once. */
+            const bool in_vain = (heading - t.burst_from) * t.dir < HOLD_IN_VAIN * t.burst_angle;
+            if (!t.by_angle && (!t.for_hold || in_vain)) { t.target = heading; }
             enter(BLEEDING);
         }
         break;

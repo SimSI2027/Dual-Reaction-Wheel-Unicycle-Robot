@@ -11,19 +11,19 @@ chosen high; bench test B7 measures the real time. The longest tick found in eac
 
 | State | Instructions | Estimate |
 |---|---|---|
-| Motors off, standing ready | 34,546 | 0.96 ms |
-| Balancing | 49,593 | 1.38 ms |
-| Turning by 90° | 48,085 | 1.34 ms |
-| Balancing, 32 bytes of commands in every tick | 50,530 | 1.40 ms |
+| Motors off, standing ready | 33,215 | 0.92 ms |
+| Balancing | 48,257 | 1.34 ms |
+| Turning by 90° | 46,752 | 1.30 ms |
+| Balancing, 32 bytes of commands in every tick | 49,191 | 1.37 ms |
 
-The limit is 2.0 ms of the 5 ms (05-timing); the longest tick takes 1.40 ms. Where an average balancing
+The limit is 2.0 ms of the 5 ms (05-timing); the longest tick takes 1.37 ms. Where an average balancing
 tick goes:
 
 | Part | Instructions | Estimate |
 |---|---|---|
 | Soft-float arithmetic (attitude filter and control law) | 20,798 | 0.58 ms |
-| Reading the sensor over its two wires | 15,935 | 0.44 ms |
-| Everything else | 8,879 | 0.25 ms |
+| Reading the sensor over its two wires | 14,591 | 0.41 ms |
+| Everything else | 8,886 | 0.25 ms |
 
 Nearly all of the sensor's share is the bus itself: 156 bits at 400 kHz take 0.39 ms, whatever the program does. If the
 bench shows too little room, the chip's own I2C unit could do that on its own.
@@ -44,7 +44,7 @@ The watchdog resets the chip after 2.0 s without a feed. The longest times witho
 
 | Program | Flash | Limit | Variables | Stack used |
 |---|---|---|---|---|
-| Firmware | 38,320 B | 112,128 B (one slot) | 4,112 B | 1,156 B |
+| Firmware | 38,424 B | 112,128 B (one slot) | 4,116 B | 1,156 B |
 | Bootloader | 19,728 B | 32,768 B | 1,064 B | not measured |
 
 The chip has 49,152 B of RAM.

@@ -6,7 +6,7 @@ angles (model/dyn.py, hand). Simulated robots only.
     python firmware/scripts/soft_hands.py              # robots 0 to 39999, the 2000 grabbed and 2000 lifted ones of each drive; writes docs/firmware/figures/hands.json
     python firmware/scripts/soft_hands.py --runs 2000  # fewer; writes nothing
 
-The robots, the moments and the limits are fault_campaign.py's (M15 with its clock that waits while the wheels rest, M16), so the robots that
+The robots, the moments and the limits are fault_campaign.py's (M15 and M16 with their clock that waits while the wheels rest), so the robots that
 were stopped late there (question Q27) are among them. Every robot meets every kind of hands below; "chance" draws 2 to 5 Hz, damping 0.1 to 1 and
 0 to 1 deg of play for each robot. A report, not a test: nothing in CI depends on it.
 """

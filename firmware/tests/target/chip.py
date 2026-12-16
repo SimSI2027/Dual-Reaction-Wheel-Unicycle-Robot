@@ -3,7 +3,9 @@
 """An emulated STM32F103RC for the programs build_target.py links: a Cortex-M3 (unicorn) and our own model of the parts used.
 
 Registers after RM0008 and PM0075; the sensor and the EEPROM hang on their wires. Time is counted: every instruction takes
-CYCLES_PER_INSTRUCTION cycles, an assumption (see budget.py). Rules of the chip that a program could break are checked here and
+CYCLES_PER_INSTRUCTION cycles, an assumption (see budget.py). It is booked for a whole block of instructions when that block begins, and
+a block ends at a jump or at a page border, so where the linker puts a function moves its edges by a few instructions. time_each() books a
+stretch of the program instruction by instruction, for measuring edges (S12). Rules of the chip that a program could break are checked here and
 collected in `broken`: flash written without being erased or unlocked, an address outside the chip, the watchdog running out.
 """
 
@@ -13,7 +15,7 @@ import re
 import struct
 from pathlib import Path
 
-from unicorn import (UC_ARCH_ARM, UC_HOOK_BLOCK, UC_HOOK_MEM_INVALID, UC_HOOK_MEM_WRITE, UC_MODE_MCLASS, UC_MODE_THUMB, UC_PROT_ALL,
+from unicorn import (UC_ARCH_ARM, UC_HOOK_BLOCK, UC_HOOK_CODE, UC_HOOK_MEM_INVALID, UC_HOOK_MEM_WRITE, UC_MODE_MCLASS, UC_MODE_THUMB, UC_PROT_ALL,
                      Uc, UcError)
 from unicorn.arm_const import (UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_PRIMASK, UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3,
                                UC_ARM_REG_SP, UC_ARM_REG_XPSR, UC_CPU_ARM_CORTEX_M3)
@@ -137,6 +139,7 @@ class Chip:
         self.uc = None
         self._flash = bytearray(b"\xff" * FLASH_SIZE)
         self._lengths: dict[tuple[int, int], int] = {}
+        self._each: tuple[int, int] = (0, 0)
         self._start()
 
     # ---- memory ----
@@ -162,6 +165,8 @@ class Chip:
         for base, size in ((0x40000000, 0x30000), (0xE0000000, 0x100000), (0x1FFFF000, 0x1000)):
             self.uc.mmio_map(base, size, self._mmio_read, base, self._mmio_write, base)
         self.uc.hook_add(UC_HOOK_BLOCK, self._block)
+        if self._each[1]:
+            self.uc.hook_add(UC_HOOK_CODE, self._one_instruction, begin=self._each[0], end=self._each[1] - 1)
         self.uc.hook_add(UC_HOOK_MEM_WRITE, self._flash_write, begin=FLASH, end=FLASH + FLASH_SIZE - 1)
         self.uc.hook_add(UC_HOOK_MEM_INVALID, self._invalid)
         self.reg: dict[int, int] = {RCC: 0x83, RCC + 0x24: self.reset_flags, RCC + 0x14: 0x14, 0x1FFFF7E0: 256, 0xE0042000: 0x10036414,
@@ -280,10 +285,18 @@ class Chip:
             self._lengths[address, size] = n
         return n
 
+    def time_each(self, begin: int, size: int) -> None:
+        """From the next power_on() or reset() on: the time of the function at `begin` is booked for each instruction by itself. Slow."""
+        self._each = (begin, begin + size)
+
+    def _one_instruction(self, _uc, _address, _size, _user) -> None:
+        self._pass(CYCLES_PER_INSTRUCTION)
+
     def _block(self, uc, address, size, _user) -> None:
         n = self.instructions_in(address, size)
         self.instructions += n
-        self._pass(n * CYCLES_PER_INSTRUCTION)
+        if not self._each[0] <= address < self._each[1]:
+            self._pass(n * CYCLES_PER_INSTRUCTION)
         if self._fresh:
             self._fresh = False
         elif self.instructions >= self._limit and not self.stopped:  # this block is done again by the next run()
