@@ -7,6 +7,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-16
+
+The project's new name, recordings of every session, and two experimental settings: a test conductor that leads by voice, and support for the open
+firmware 2.x. Tested in the simulator, with fakes and against earlier recordings. **Nothing new in it has run on a robot yet.**
+
 ### Added
 
 - **Support for the project's open firmware 2.x, as an experimental setting, off by default.** With it on, and only for a robot that shows a 2.x
@@ -396,7 +401,8 @@ Built and tested against the simulator only when it was made; it ran on the bike
 - Decoder for the bike's BLE telemetry (roll, gyro, reaction wheel, PID gains, battery),
   used by `diff` and `report`; `ble-inspect --label` saves a capture.
 
-[Unreleased]: https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/compare/v0.5.2...v0.6.0
 [0.5.2]: https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/compare/v0.5.1...v0.5.2
