@@ -162,6 +162,14 @@ static void strength(void)
     c.a.speed = 20.0f;
     for (int n = 0; n < 100; n++) { learn_strength(&c.a, &WHEEL_A, 20.0f); } /* at the limit it cannot give more */
     CHECK(c.a.more == before);
+    /* S9: while the body rocks, what a wheel seems to lack is the rocking (robots 41124 and 47132, scripts/rare_robots.py) */
+    for (int i = 0; i < 3; i++) { c.a.u[i] = 600.0f; c.a.acc[i] = 60.0f; }
+    c.swing = 2.0f * STRENGTH_SWING;
+    for (int n = 0; n < 100; n++) { learn_strength(&c.a, &WHEEL_A, 20.0f); }
+    CHECK(c.a.more == before);
+    c.swing = 0.0f;
+    for (int n = 0; n < 100; n++) { learn_strength(&c.a, &WHEEL_A, 20.0f); }
+    CHECK(c.a.more > before);
     fresh(1000);
     CHECK(c.a.more == 1.0f && c.b.more == 1.0f);
 }
@@ -173,7 +181,7 @@ static void not_finite(void)
     float *const value[] = {&att.roll_deg, &att.pitch_deg, &att.heading_deg, &att.roll_rate, &att.pitch_rate, &att.turn_rate,
                             &c.trim, &c.pitch_trim, &c.position, &c.kick, &c.gap, &c.wheel, &c.torque, &c.torque_now,
                             &c.roll_past[4], &c.pitch_past[2], &c.speed, &c.a.acc[1], &c.b.acc[0], &c.a.more, &c.b.more,
-                            &c.a.lacked, &c.b.worth, &c.last_rate, &c.last_pitch_rate};
+                            &c.a.lacked, &c.b.worth, &c.swing, &c.last_rate, &c.last_pitch_rate};
     for (size_t k = 0; k < sizeof value / sizeof value[0]; k++) {
         for (int b = 0; b < 3; b++) {
             fresh(1000);

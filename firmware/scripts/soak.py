@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Half an hour of balancing at a stretch, while robot and sensor get warm. Simulated; nothing here touches a robot.
 
-    python firmware/scripts/soak.py                    # robots 0 to 99, 30 min each; writes docs/firmware/figures/soak.json
+    python firmware/scripts/soak.py                    # robots 0 to 299, 30 min each; writes docs/firmware/figures/soak.json
     python firmware/scripts/soak.py --runs 8 --minutes 5   # writes nothing
 
 The robots are monte_carlo.py's (plant, noise, sensor delay, balance point). While one balances, and more slowly towards the end:
@@ -40,7 +40,7 @@ class Warming(worlds.World):
 
     def __init__(self, params, roll, pitch, delay_ticks, seed, lib):
         super().__init__(params, roll, pitch, delay_ticks, seed, lib)
-        self.more, self.strength, self.dither = [0.0, 0.0, 0.0], 1.0, np.random.default_rng(seed + 2000)
+        self.more, self.warm_strength, self.dither = [0.0, 0.0, 0.0], 1.0, np.random.default_rng(seed + 2000)
         self._random = iter(())
 
     def sensors(self):
@@ -55,7 +55,8 @@ class Warming(worlds.World):
         return out, encoders
 
     def step(self, fly_a, fly_b, drive, enable):
-        super().step(*(round(c * self.strength) for c in (fly_a, fly_b, drive)), enable)
+        assert self.strength == 1.0  # world.py weakens the reaction wheels by it, and once is enough
+        super().step(*(round(c * self.warm_strength) for c in (fly_a, fly_b, drive)), enable)
 
 
 def soak(job: tuple) -> dict:
@@ -101,7 +102,7 @@ def soak(job: tuple) -> dict:
         if since % 200 == 0 and since >= 0:
             s = since * 0.005
             world.more = list(drift * (1 - math.exp(-s / warm[0])))
-            world.strength = 1.0 - weaker * (1 - math.exp(-s / warm[1]))
+            world.warm_strength = 1.0 - weaker * (1 - math.exp(-s / warm[1]))
             if since % 2000 == 0:
                 x = 1 - math.exp(-s / warm[0])
                 firmware.lib.port_place(world.state, *(worlds.ctypes.c_double(b + c * x) for b, c in zip((place["roll_balance"], place["pitch_balance"]), creep)))
@@ -137,7 +138,7 @@ def prepare(library: str) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--runs", type=int, default=100)
+    parser.add_argument("--runs", type=int, default=300)
     parser.add_argument("--first", type=int, default=0)
     parser.add_argument("--minutes", type=int, default=30)
     parser.add_argument("--older-drive", action="store_true")
@@ -158,7 +159,7 @@ def main() -> int:
         s[key] = {"first minutes": round(float(np.median(pairs[:, 0])), 3), "last minutes": round(float(np.median(pairs[:, 1])), 3),
                   "worst last": round(float(pairs[:, 1].max()), 3), "most more": round(float((pairs[:, 1] / pairs[:, 0]).max()), 2)} if good else {}
     print(json.dumps(s, indent=1))
-    if args.runs >= 100 and args.minutes >= 30:
+    if args.runs >= 300 and args.minutes >= 30:
         (OUT.with_name("soak-older-drive.json") if args.older_drive else OUT).write_text(json.dumps(s, indent=1) + "\n", encoding="utf-8", newline="\n")
     return 0 if len(good) == len(started) else 1
 

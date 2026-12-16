@@ -21,7 +21,9 @@ import monte_carlo  # noqa: E402
 from monte_carlo import fwcore  # noqa: E402
 
 # S9: began to swing when the forward drive started (older drive model); a gentler start ramp
-REPAIRED = {("older", "normal"): (10765, 10831, 10835, 11001, 12123, 12385, 13020, 13249, 13383, 13807, 13955, 14109, 14123, 14678, 14883, 15974)}
+REPAIRED = {("older", "normal"): (10765, 10831, 10835, 11001, 12123, 12385, 13020, 13249, 13383, 13807, 13955, 14109, 14123, 14678, 14883, 15974,
+                                  41124, 47132),  # these and the next: the weak-motor correction fed a sideways swing
+            ("older", "mixed"): (41124, 47132), ("belt", "normal"): (47132,), ("belt", "mixed"): (41124, 47132)}
 # S9: belt: recorded plant 4, made 3 to 19 % faster still, mostly with a weak, slow drive. Older drive: the weakest drives of that model, plant 13's above all
 EDGE = {("belt", "normal"): (10757, 13262, 14130, 15782, 17097), ("older", "normal"): (10857, 13406, 14239, 15001)}
 

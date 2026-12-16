@@ -70,6 +70,7 @@ static const float ROLL_PAST[5] = {0.1118f, 0.1169f, 0.1222f, 0.1278f, 0.0459f};
 #define STRENGTH_MOST     1.6f
 #define STRENGTH_SMOOTH   0.05f       /* a tenth of a second */
 #define STRENGTH_SURE     0.05f       /* so much is left alone: noise, and what the loops bear anyway */
+#define STRENGTH_SWING    3.0f        /* deg/s on the average over the last quarter of a second: rocking */
 #define STRENGTH_SPEED    1.0f        /* units: slower, sticking friction decides, not the motor */
 #define POSITION_STANDING 1500.0f     /* counts of error the position hold acts on (CT-10) */
 #define POSITION_DRIVING  600.0f
@@ -98,6 +99,7 @@ static struct {
     float roll_past[5], pitch_past[3];
     float wheel_a, wheel_b;        /* speed still to come from commands under way, units */
     answer_t a, b;
+    float swing;                   /* deg/s: how fast the body rocked sideways lately, the mean size */
     float trim;                    /* deg: where the body really balances, seen from the roll target */
     float last_rate, last_opposed;
     float pitch_trim;              /* deg: the same front to back */
@@ -220,13 +222,15 @@ static float wheel_command(const wheel_t *w, float speed, float acc)
  * What the encoder shows is what was asked for three ticks ago, if the motor is as strong as the model's. A warm one, or one on a
  * low battery, gives less of everything: less push, but also less against friction and its own back voltage, and then the wheel
  * stays behind all the time. So its commands are multiplied by what it lacked lately.
+ * That must not feed itself (S9): too much of it makes the body rock sideways, and a wheel that is driven to and fro while it
+ * spins seems to lack even more, and so on until SF-3 stops the run. So while the body rocks, nothing is learned.
  */
 static void learn_strength(answer_t *w, const wheel_t *m, float speed)
 {
     const float gained = speed - w->speed, u = w->u[2], push = u * speed > 0.0f ? m->push : m->brake;
     const bool turning = fabsf(speed) > STRENGTH_SPEED && speed * w->speed > 0.0f;
     w->speed = speed;
-    if (!turning || fabsf(u) >= (float)FLY_CMD_MAX) { return; }
+    if (c.swing > STRENGTH_SWING || !turning || fabsf(u) >= (float)FLY_CMD_MAX) { return; }
     /* Both smoothed first: command and answer jump from tick to tick, and the answer is spread over some ticks. Tick by tick,
        a jumping command would always seem to be answered too weakly. */
     w->lacked += STRENGTH_SMOOTH * (w->acc[2] - 200.0f * gained - w->lacked);
@@ -289,6 +293,7 @@ static void drive_wheels_apart_and_together(const control_in_t *in, float oppose
     acc_a = governed(acc_a - short_b, 0.05f * (float)in->enc_fly_a);
     acc_b = governed(acc_b - short_a, 0.05f * (float)in->enc_fly_b);
     float limit = (float)FLY_CMD_MAX * 0.001f * (float)in->sup->authority_permille;
+    c.swing += 0.02f * (fabsf(in->att->roll_rate) - c.swing);
     learn_strength(&c.a, &WHEEL_A, 0.05f * (float)in->enc_fly_a);
     learn_strength(&c.b, &WHEEL_B, 0.05f * (float)in->enc_fly_b);
     float a = helped(c.a.more) * wheel_command(&WHEEL_A, 0.05f * (float)in->enc_fly_a + DT * (c.a.acc[0] + c.a.acc[1]), acc_a);
@@ -433,7 +438,7 @@ static bool all_finite(const attitude_t *a, float common_acc)
 {
     const float all[] = {a->roll_deg, a->pitch_deg, a->heading_deg, a->roll_rate, a->pitch_rate, a->turn_rate, common_acc,
                          zero_roll_target(), c.roll_past[0], c.roll_past[4], c.pitch_past[0], c.pitch_past[2], c.a.acc[0], c.a.acc[2],
-                         c.b.acc[0], c.b.acc[2], c.a.more, c.b.more,
+                         c.b.acc[0], c.b.acc[2], c.a.more, c.b.more, c.swing,
                          c.a.lacked, c.a.worth, c.b.lacked, c.b.worth, c.trim, c.last_rate, c.pitch_trim, c.last_pitch_rate, c.last_drive, c.soft, c.torque,
                          c.gap, c.wheel, c.position, c.speed, c.fly_a, c.fly_b, c.drive, c.kick, c.torque_now};
     for (size_t i = 0; i < sizeof all / sizeof all[0]; i++) {

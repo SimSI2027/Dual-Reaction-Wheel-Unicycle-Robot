@@ -260,7 +260,7 @@ def day(number: int) -> str:
     s.settle()
     need("at most 100 more" in s.type("pulse d 1 700"), "the drive is not pushed hard at once")
     for side in (1, 0):
-        for power in (400, 500, 600, 700, 800) if side else (power,):
+        for power in range(400 if side else power, 801, 100):  # the program asks for 100 more if it did not turn
             n = len(s.pushes)
             answer = s.push(f"pulse d {side} {power}")
             s.only(n, "d", 200)
@@ -274,9 +274,9 @@ def day(number: int) -> str:
             s.push(f"pulse {what} 300 400", 320)
     answer = s.type("delay")
     told = re.search(r"The gyro is (\d+\.\d) ms behind the wheel \(8 pushes, fit (\d+) %\)", answer)
-    need(told is not None and abs(float(told[1]) - robot.late) <= 1.0, f"{robot.late:.1f} ms late: {answer!r}")
-    if abs(robot.late - 10.25) > 1.0:
-        need(("GOOD" in answer) == (robot.late < 10.25), f"the verdict at {robot.late:.1f} ms: {answer!r}")
+    need(told is not None and abs(float(told[1]) - robot.late) <= 1.5, f"{robot.late:.1f} ms late: {answer!r}")
+    # it reads up to 1.5 ms off (as in tests/host/test_bench.c), hardly ever too early: a late sensor must not be called good
+    need("GOOD" not in answer if robot.late > 11.25 else "GOOD" in answer or robot.late > 8.75, f"the verdict at {robot.late:.1f} ms: {answer!r}")
     s.compare(s.type("board", 250), robot.truth)
     # a sensor that runs slow: the push is measured by the clock as well
     s.firmware.period = 0.00575

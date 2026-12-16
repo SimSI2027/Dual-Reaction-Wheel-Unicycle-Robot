@@ -114,17 +114,19 @@ more after a kick that did nothing, 1 % less after one that did too much, betwee
 
 *(S9)* The inverted motor curves hold for the motors of the recordings. A warm motor, or one on a low battery, gives less of everything:
 less push, but also less against friction and its own back voltage, and then the wheel stays behind all the time. The margins below do
-not show that, because a linear loop has no friction. In the simulated half hour ([figures/soak.json](figures/soak.json)) 32 of 100
-robots fell, 42 with the older drive model, as their motors became 10 to 30 % weaker.
+not show that, because a linear loop has no friction. In the simulated half hour ([figures/soak.json](figures/soak.json)) 110 of 300
+robots fell, 123 with the older drive model, as their motors became 10 to 30 % weaker.
 
 - **What each wheel lacks is learned** (`learn_strength`): what was asked of it against what its encoder shows, both smoothed over a tenth
   of a second, while it turns and its command is below the limit. Its commands are multiplied by up to 1.6, never by less than 1. The
   first 5 % are left alone, so a healthy robot drives as before. Forgotten at every start.
 - Smoothing matters. Tick by tick, a command that jumps always seems to be answered too weakly: a motor of full strength was taken for
   one of 89 %, and a full turn ended 4° off instead of 1.5°.
-- Both reaction wheels at 80 %, 5 minutes: 64 of 64 simulated robots stand, before 48. At 70 %: 64 of 64. Test M18.
-- The half hour now: 100 of 100, and 73 of 100 with the older drive model. What is left there is the **drive wheel**, which has no such
-  correction: that model bears a drive at 80 % less well (52 of 64 robots, 5 minutes) than the one with the belt (64 of 64).
+- **Nothing is learned while the body rocks** (its sideways rate above 3 °/s on average). Too much help makes it rock, and a wheel that
+  is driven to and fro while it spins seems to lack even more: in 2 of 10,000 robots that fed itself until SF-3 stopped the run.
+- Both reaction wheels at 80 %, 5 minutes: 200 of 200 simulated robots stand, without the correction 142. At 70 %: 197, without 12. Test M18.
+- The half hour now: **296 of 300**, and 245 of 300 with the older drive model. What is left there is the **drive wheel**, which has no such
+  correction: that model bears a drive at 80 % less well (170 of 200 robots, 5 minutes) than the one with the belt (199 of 200).
 
 ### Reaction-wheel speeds
 
