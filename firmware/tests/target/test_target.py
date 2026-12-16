@@ -20,6 +20,7 @@ import time
 import numpy
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from rig import LYING, Firmware, Host, Reset, Robot, new_chip
+from unicorn.arm_const import UC_ARM_REG_R1, UC_ARM_REG_XPSR
 
 import build_target
 import fwcore
@@ -190,6 +191,32 @@ def flash_guard(images: dict) -> None:
                 wrong.append(("odd address", opened, hex(page)))
     check(not wrong, f"the flash driver refuses every page but the boot state's and the open slot's: {wrong[:3]}")
     check(not chip.broken and chip.reg[0x40022010] & 0x80, f"and locks the flash again: {chip.broken[:3]}")
+
+
+def interrupted_condition() -> None:
+    """The chip model itself (FABLE-S8): an interrupt between IT and the instruction it governs. Ten instructions by hand, with that
+    instruction on a 1 KB page, where Unicorn ends a block: whether the firmware has such a place changes with every build."""
+    program = (0x2100, 0x2601, 0x0776, 0x275A, 0xBF00, 0x2800, 0xBF08, 0x2101, 0xE7FE)  # r1 = 0; r6 = RAM; r7 = 0x5A; if (r0 == 0) r1 = 1
+    for r0 in (0, 1):
+        for way in ("interrupt", "call"):
+            chip = new_chip()
+            chip.put(LOADER, struct.pack("<II", 0x2000C000, LOADER + 0x7F1))
+            chip.put(LOADER + 4 * (16 + 54), struct.pack("<I", LOADER + 0x901))
+            chip.put(LOADER + 0x7F0, struct.pack("<10H", 0x2000 | r0, *program))
+            chip.put(LOADER + 0x900, struct.pack("<2H", 0x6037, 0x4770))  # the handler: *r6 = r7, and back
+            chip.power_on()
+            chip.reg[0xE000E104] = 1 << (54 - 32)
+            for _ in range(20):
+                chip.run(1)
+                if chip.pc == LOADER + 0x801:
+                    break
+            inside = chip.uc.reg_read(UC_ARM_REG_XPSR) & 0x0600FC00
+            chip.interrupt(54) if way == "interrupt" else chip.call(LOADER + 0x900)
+            stored = chip.read(0x20000000, 4)
+            chip.run(20)
+            check(inside != 0 and stored == b"\x5a\0\0\0" and chip.uc.reg_read(UC_ARM_REG_R1) == (r0 == 0),
+                  f"{way} inside an IT block, r0 = {r0}: the handler runs from its first instruction, the condition still holds after it "
+                  f"({inside:#x}, {stored.hex()})")
 
 
 def ready(images: dict, slot: str = "a"):
@@ -367,6 +394,7 @@ def bench(images: dict) -> None:
 
 def main() -> int:
     started = time.time()
+    interrupted_condition()
     images = {}
     for name in build_target.PLACES:
         elf = build_target.link(name)

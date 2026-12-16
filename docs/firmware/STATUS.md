@@ -95,7 +95,7 @@ the recordings suggest, more robots fall again. So that is the first thing to me
   of the chip around it. There it balances the simulated robot and gives exactly the same motor commands as the PC build, in all 6,100
   control steps compared.
 - **The tests**: 24 test programs with about 25 million checks (nearly all of them damaged and random bytes for the frame parser),
-  all 22 simulation tests (most of them on both drive models), 30 recorded runs replayed through the safety rules, 70 checks on the binaries. The state after S5, test by
+  all 22 simulation tests (most of them on both drive models), 30 recorded runs replayed through the safety rules, 74 checks on the binaries. The state after S5, test by
   test: [ACCEPTANCE-S5.md](ACCEPTANCE-S5.md); what came since: [S7-LOG.md](S7-LOG.md).
 - **Calibration** lands within 0.1° of the balance point and **a full turn** within 2° in at least 19 of 20 simulated runs; the old limits were kept ([Q23](../../firmware/QUESTIONS.md)).
 - **What the simulation cannot say**: how much the real robot sways, how its drive motor sticks at low speed, what carpet and a weak battery
