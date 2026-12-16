@@ -70,6 +70,11 @@ def one(job: tuple) -> dict:
                         delay_ticks=extra["delay_ticks"], seed=number)
     runs = rec.runs()
     result = {"number": number, "fault": name, "at": at, "reason": None, "after": None}
+    if hands:  # how hard the reaction wheels work from then on, and the drive wheel's fastest
+        wheels = np.abs(np.array(rec.wheels)[round(at * 200):])
+        if len(wheels) == 0:
+            return {**result, "what": "fell before"}
+        result.update(reaction_rms=round(float(np.sqrt((wheels[:, :2] ** 2.0).mean())), 1), reaction_most=int(wheels[:, :2].max()), drive_most=int(wheels[:, 2].max()))
     if not runs:
         return {**result, "what": "never started"}
     _, end, why = runs[0]

@@ -45,3 +45,40 @@ sensor that warms. A thermometer that stands still, or shows nonsense, leaves th
 **Limit:** the simulated thermometer follows the gyro's drift exactly. How closely the real one does is for the bench (E11) and the first recordings.
 
 The page that said "an hour" (CONTROL.md) says "a minute" since S10; no other page has it.
+
+## Step 4: softer hands (FABLE-S10, plan 5)
+
+**Built:** `held` with `hands = (Hz, damping ratio, play)` in `plant.py`, `dyn.py` and `plant_port.c`: a spring with a damper and some play on all three angles, from where the robot was taken. In the air the drive wheel neither pushes nor turns the
+body. Tests `HANDS` (statics) and `PORT`. `soft_hands.py` plays `fault_campaign.py`'s grabbed and lifted robots 0 to 39999 with five kinds of hands; the 20 late robots of S9 are among them. M15, M16 and M19 keep their clamp, the harder case
+for the limits they set; they pass.
+
+The first version of my `PORT` cases compared nothing: the robot had fallen before the hands took hold. Now it is in the hands from the start. Inside the play a body falls freely, so rounding grows 28,000-fold in 1.25 s; those cases are short.
+
+**Measured**, both drives together ("right": as M15 and M16 say, with M15's clock that waits; times in s after the hands took it: middle, 99 %, worst; belt / older drive):
+
+| Hands | Grabbed: right | never stopped | times | Lifted: right | never stopped | times |
+|---|---|---|---|---|---|---|
+| a clamp | 3985 of 3986 | 0 | 1.0, 2.1, 8.8 / 1.0, 2.2, 10.1 | 3981 of 3983 | 1 | 0.3, 1.6, 2.9 / 0.4, 1.6, 2.5 |
+| firm: 5 Hz, damping 0.7, no play | 3986 of 3986 | 1 | 1.2, 2.4, 14.4 / 1.2, 2.4, 10.9 | 3982 of 3983 | 0 | 0.3, 1.7, 3.5 / 0.4, 1.7, 2.7 |
+| loose: 2 Hz, damping 0.2, no play | 3922 of 3986 | 0 | 2.1, 4.4, 7.2 / 2.1, 4.7, 12.4 | 3978 of 3983 | 0 | 0.3, 2.2, 3.3 / 0.3, 2.0, 4.0 |
+| with play: 3 Hz, damping 0.3, 1 deg | 764 of 3986 | 3295 | 3.3, 11.6, 12.6 / 3.5, 11.3, 14.6 | 3977 of 3983 | 0 | 0.2, 0.7, 3.7 / 0.3, 1.9, 4.3 |
+| chance | 2264 of 3986 | 1614 | 2.1, 13.5, 14.8 / 2.1, 13.9, 14.8 | 3957 of 3983 | 1 | 0.3, 3.0, 10.6 / 0.4, 2.0, 6.3 |
+
+- **Firm hands are like the clamp.** Loose ones without play (2 Hz) take twice as long in the middle; 64 of 3986 grabbed robots miss the limits; the latest stop of all came after 12.4 s.
+- **Grabbed with play, most robots are not stopped at all, because they balance in it**: with 1° to move in, the body answers the reaction wheels as it does when it stands free. The reaction wheels turn at 26 on average (rms; just before the grab 2 to 28 in the seven robots traced), at most 79 for moments.
+  That is a robot that still stands, between two hands. Whether M15 should ask for more is question Q32.
+- **Lifted robots are stopped whatever the hands are like**: all but 2 of 19,915. 37 took longer than 3 s. In the two that were traced (659, 939) the drive wheel rested for seconds, then ran up, and the stop came within half a second of that. The two: 14699 (clamp, older
+  drive) with every wheel at rest, 24659 (belt) with the drive wheel at rest and the reaction wheels at 38 on average, 61 at most.
+- Two robots (12698, 38099; older drive, clamp) are stopped after 0.03 s with reason 8: the clamp stops a body that turns at 150 °/s within one tick, SF-8 takes that for false readings. Real hands cannot do that. Stopped is right.
+
+What these hands brought to light in the third clause is in step 1.
+
+## Step 5: recordings
+
+`protocol/recording-format.md` is not on `origin/main` (looked at the start and again during step 4; `main` has nothing this branch lacks). No importer, no re-fit. Skipped, as ordered.
+
+## Step 6: bench readiness
+
+- [BENCH-GUIDE](BENCH-GUIDE.md) read against every change since S7. Corrected: the battery goes on at E12, not E9; a drive step counts only once it ran with the battery on (S9, finding 1); a push is also timed by the chip's own clock (S9,
+  finding 2); after a watchdog reset only switching off and on allows pushes again, not RST (S9, finding 3); the second direction of the drive may need 100 more (S9); the live line shows the temperature (S11); the tools are installed first.
+- **The bench program builds reproducibly**: twice on the PC from nothing and once by CI on Linux, the same bytes. Sums in the guide, A2.

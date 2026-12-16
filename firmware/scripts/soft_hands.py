@@ -52,9 +52,11 @@ def main() -> int:
                     results = pool.map(fault_campaign.one, [(n, belt, hands_of(kind, n)) for n in numbers], chunksize=10)
                     judged = [r for r in results if r["what"] in ("right", "WRONG")]
                     after = np.array([r["after"] for r in judged if r["after"] is not None])
-                    wrong = [r for r in judged if r["what"] == "WRONG"]
+                    wrong, kept = [r for r in judged if r["what"] == "WRONG"], [r for r in judged if r["after"] is None]
                     table[f"{what}, {drive}, {name}"] = t = {
-                        "robots": len(judged), "right": len(judged) - len(wrong), "never stopped": sum(r["after"] is None for r in judged),
+                        "robots": len(judged), "right": len(judged) - len(wrong), "never stopped": len(kept),
+                        **({"their reaction wheels, rms": round(float(np.median([r["reaction_rms"] for r in kept])), 1), "their fastest": max(r["reaction_most"] for r in kept)} if kept else {}),
+                        "drive wheel, most": max(r["drive_most"] for r in judged),
                         "median_s": round(float(np.median(after)), 2), "p99_s": round(float(np.percentile(after, 99)), 2), "worst_s": round(float(after.max()), 2), "wrong": wrong}
                     print(f"{what:8} {drive:12} {name:36} { {k: v for k, v in t.items() if k != 'wrong'} } {[(r['number'], r['after'], r['reason'], r.get('idle')) for r in wrong[:10]]}", flush=True)
     if args.runs >= 40000:

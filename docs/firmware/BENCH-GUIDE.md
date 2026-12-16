@@ -26,11 +26,21 @@ day. The tools of this repository cannot write flash.
 
 | # | Do | Good when |
 |---|---|---|
+| A0 | `python -m pip install -r firmware/requirements-tools.txt` (the compiler's version is pinned there) | |
 | A1 | `python firmware/scripts/host_tests.py` | ALL PASSED |
-| A2 | `python firmware/scripts/build_target.py --bench` | two files in `firmware/build/target/`, with their SHA-256. Write both sums down |
+| A2 | `python firmware/scripts/build_target.py --bench` | two files in `firmware/build/target/`, with their SHA-256. Both sums must be those below |
 | A3 | Find the two files that bring the robot back: the read-out of the **original program** and the image of the **firmware on it now** (both private, on the owner's PC) | both are 262,144 bytes or known to be shorter images |
 | A4 | Compare the original program's two read-outs: `python firmware/scripts/same_image.py --whole <one> <other>` | "the same", and the sum equals the one noted when it was made |
 | A5 | Have ready: tape, pen, ruler, multimeter, mat, a second person if possible | |
+
+**The bench program of 2026-12-16** (S11; built twice on the PC and once by CI on Linux, byte for byte the same):
+
+| File | Bytes | SHA-256 |
+|---|---|---|
+| `bench_look.bin` | 23,704 | `5f1cb44073b2ecf192c646a019ecff174ee8eb0de2dda12c33778b43635269a9` |
+| `bench_push.bin` | 24,412 | `c2271be1aa6944cf2a054e33feef7ff792ec28aaa03672216a568fb5cabef9cd` |
+
+Another sum means another compiler or changed sources: find out which before anything is written to the chip. The sums change as soon as a board value is entered in `board_config.h`; then build again and write the new ones down.
 
 ## B. With the firmware that is on the robot now (listen only)
 
@@ -80,12 +90,12 @@ Why straight to 0x08000000: the bench program is linked for the start of the fla
 
 ## E. Look (build `bench_look.bin`)
 
-USB in, battery off until E9. Open a terminal on the robot's paired outgoing Bluetooth port, 9600 baud, line ending CR or LF (owner's approval: this is outside the toolkit's whitelist). For
+USB in, battery off until E12. Open a terminal on the robot's paired outgoing Bluetooth port, 9600 baud, line ending CR or LF (owner's approval: this is outside the toolkit's whitelist). For
 the fast live line, listen on USB at 115200 as well (listen only). Every answer that starts with `#define` goes into `firmware/board/board_config.h` as it stands.
 
 | # | Do | Type | Good when |
 |---|---|---|---|
-| E1 | Read the greeting | `?` | "build LOOK"; no line with FAULT |
+| E1 | Read the greeting | `?` | "build LOOK"; no line with FAULT, and none that the watchdog reset it |
 | E2 | Switch off and on (USB out and in) ten times, meter on PB14 and PB15 | | nothing moves, both levels stay as in C |
 | E3 | Hold it upright, still | `up` | "Upright noted" |
 | E4 | Lean it 30 to 60° to the mark FORWARD, hold | `forward` | "Forward noted" |
@@ -117,14 +127,16 @@ Write it as in D4 to D6: **a second approval**, battery off, read back and compa
 | F7 | Same push at 300 | `pulse a 1 300`, `go NN` | `BOARD_FLY_ENABLE_ACTIVE`, `BOARD_FLY_A_DIR_POSITIVE` |
 | F8 | The other direction | `pulse a 0 300`, `go NN` | the same two values again |
 | F9 | Wheel B | `pulse b 1 300`, then `pulse b 0 300` | `BOARD_FLY_B_DIR_POSITIVE`, the same both times |
-| F10 | Drive wheel, in steps until it turns | `pulse d 1 400`, then 500, 600 … at most 800 | `BOARD_DRIVE_FWD_IS_CH1` |
-| F11 | The other direction, same power | `pulse d 0 …` | the same value again |
+| F10 | Drive wheel, in steps until it turns | `pulse d 1 400`, then 500, 600 … at most 800 | `BOARD_DRIVE_FWD_IS_CH1`. "At most 100 more" means: a step counts only once it really ran with the battery on |
+| F11 | The other direction, same power | `pulse d 0 …` | the same value again. If it says "It did not turn", 100 more, as it asks |
 | F12 | **Sensor delay**: put it so that the body can rock a little. Eight pushes, A and B, both directions, 400 ms | `delay clear`, then `pulse a 1 300 400` … | |
 | F13 | Read it | `delay` | **"GOOD: at most 10 ms"**. "TOO LATE": stop, the balance firmware does not go on this robot yet |
 | F14 | Everything found | `board` | no `BOARD_OPEN` left |
 | F15 | Battery **off** | | |
 
-Each push ends by itself after its time, on any received byte, when the sensor goes silent, when a wheel is too fast or when the body turns too fast. After each there is one second of rest.
+Each push ends by itself after its time (counted in sensor samples **and** on the chip's own clock, so a slow sensor does not lengthen it), on any received byte, when the sensor goes silent, when a wheel is too fast or when the body turns too fast. After each there is one second of rest.
+
+**"The watchdog reset this program"**: no more pushes until the power was off (switch off **and** USB out). The RST button does not lift that. If it happens twice, stop for the day and write down what was done before it.
 
 **If a wheel keeps turning under power after its time: switch off.** Then nothing further on this day.
 
