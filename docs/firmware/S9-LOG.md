@@ -168,3 +168,20 @@ without any lockout. The guessing now reaches all 90, and the same loop must sta
 - M2 pushes harder and harder until the body leans by 3°. On CI's computers plant 2 with the older drive leaned by less even at the last push of 1050 °/s², and the test had none left. The robot had not fallen.
 - One harder push added (1480); what must be caught is unchanged. Over 40 noise seeds, all plants, both drives, front and back: 1440 of 1440 caught, 2 of them only reached 3° with the new push.
 
+### The emulated chip, on the final law
+
+| What | How much | Result |
+|---|---|---|
+| Checks on the linked programs | 84 | 0 failed |
+| Every safety rule with its fault | 460 | 0 failed |
+| Updates with the power cut | 300 (1000 more on 186fab4; the bootloader is unchanged) | 0 wrong |
+| Random bytes to firmware and bootloader | 60 jobs (180 more on 186fab4) | 0 failed |
+| The whole bench session | 43 robots, the three that failed before among them (on 614cb4e or later; the bench program is unchanged) | 0 failed |
+| Longest control step | | 49,985 instructions, 1.39 ms of 2.0 |
+
+## End of S9
+
+- Steps 0, 1 and 2 are done. **Step 3 was not started:** `protocol/recording-format.md` is not on `main` (last looked on 2026-12-16).
+- CI: everything green but one step, on purpose: the fault campaign's robot 198 (grabbed, question Q27).
+- Checks of this session that were changed after they failed, all named above: the bench day's delay tolerance (1.0 to 1.5 ms, as in the older host test), M2's extra push. The loosened time of grabbed
+  robots was taken back.
