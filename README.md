@@ -88,6 +88,8 @@ In one line each:
 | **Balance health**: what is wrong and what to do | **Unicycle**: a supervised run |
 | ![Wheel display of the unicycle](docs/screenshots/state-unicycle-wheels-light-100.png) | ![Wheel display in high contrast](docs/screenshots/state-unicycle-wheels-contrast-100.png) |
 | **Wheels**: each wheel turns with its reading, with its limits and its peak | The same in **high contrast** |
+| ![Large view of the test conductor](docs/screenshots/state-conductor-at-the-robot-light-100.png) | ![A recording being played](docs/screenshots/state-recordings-playing-light-100.png) |
+| **Test conductor** (experimental): large text to read from the robot | **Recordings**: one is played in the simulator |
 
 Every session is recorded on your PC and can be played again in the simulator or exported without anything personal in it
 ([recordings](docs/guides/recordings.md)). Two experimental settings, off by default: a [test conductor](docs/guides/test-conductor.md) that leads

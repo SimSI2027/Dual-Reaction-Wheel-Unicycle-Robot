@@ -79,7 +79,10 @@ jobs:
           $pattern = '(?ms)^## \[' + [regex]::Escape($env:TAG.Substring(1)) + '\][^\n]*\n(.*?)(?=^## \[|^\[Unreleased\]:|\z)'
           $match = [regex]::Match($text, $pattern)
           if (-not $match.Success) { throw "CHANGELOG.md has no section for $env:TAG." }
-          (Get-Content .github/release-notes-intro.md -Raw).Trim(), '', "## Changes in $($env:TAG.Substring(1))", '', $match.Groups[1].Value.Trim() |
+          # On the release page a link like docs/... leads nowhere: point it at the files of this tag.
+          $files = "https://github.com/$env:GITHUB_REPOSITORY/blob/$env:TAG/"
+          $changes = $match.Groups[1].Value.Trim() -replace '\]\((?!https?://|#)', "]($files"
+          (Get-Content .github/release-notes-intro.md -Raw).Trim(), '', "## Changes in $($env:TAG.Substring(1))", '', $changes |
               Set-Content notes/notes.md
 
       - name: Keep the files with this run
@@ -123,6 +126,7 @@ jobs:
           if (-not (Select-String -Path notes/notes.md -SimpleMatch -Pattern '/releases/latest/download/BalanceControl.exe' -Quiet)) {
               throw 'The release notes have no download link.'
           }
+          if (Select-String -Path notes/notes.md -Pattern '\]\((?!https?://|#)' -Quiet) { throw 'The release notes have a link that leads nowhere.' }
           $files = Get-ChildItem dist -File | ForEach-Object { "- $($_.Name), $([math]::Round($_.Length / 1MB, 1)) MB" }
           $kind = if ($env:GITHUB_EVENT_NAME -eq 'push') { 'Release' } else { 'Dry run, nothing is published' }
           "## $kind of $env:TAG", '', $files, '', '### Notes', '', (Get-Content notes/notes.md) |

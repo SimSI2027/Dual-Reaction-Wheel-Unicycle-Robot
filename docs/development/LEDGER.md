@@ -13,7 +13,7 @@ the open firmware 2.x. **Nothing of 0.6.2 has run on a robot.** 0.6.1 ran two 30
 **Layout:** `app/` (C#), `toolkit/` (Python), `protocol/`, `docs/` ([index](../README.md)). Everything local is in `.local/`: build output (the app is
 `.local/publish/BalanceControl.exe`), captures, reports, vendor files, tools, private notes.
 
-**Tests:** 760 C#, 511 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
+**Tests:** 762 C#, 511 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
 CI also measures the coverage of the safety core (90 % of its lines).
 
 **GitHub:** `main` and the `v*` tags are protected (no force push, no deletion), Dependabot opens pull requests, nothing merges by itself.
