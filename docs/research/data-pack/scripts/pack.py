@@ -22,9 +22,9 @@ FIRST_SESSIONS = ("2026-12-13-", "2026-12-14-s")
 
 def index(every: bool = False) -> list[dict]:
     """One dict per run (runs/index.csv): the runs recorded at 200 a second. every: also those that Bluetooth carried, about 5 a
-    second and without rates, heading and motor commands. No table and no fit can use those."""
+    second and without rates, heading and motor commands. No table and no fit can use those. (An index without the column is older than 2026-12-16: all from USB.)"""
     with open(ROOT / "runs" / "index.csv", encoding="utf-8") as f:
-        return [row for row in csv.DictReader(f) if every or row["source"] == "usb"]
+        return [row for row in csv.DictReader(f) if every or row.get("source", "usb") == "usb"]
 
 
 def held_out() -> set[str]:
