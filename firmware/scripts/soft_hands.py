@@ -60,7 +60,9 @@ def main() -> int:
                         "median_s": round(float(np.median(after)), 2), "p99_s": round(float(np.percentile(after, 99)), 2), "worst_s": round(float(after.max()), 2), "wrong": wrong}
                     print(f"{what:8} {drive:12} {name:36} { {k: v for k, v in t.items() if k != 'wrong'} } {[(r['number'], r['after'], r['reason'], r.get('idle')) for r in wrong[:10]]}", flush=True)
     if args.runs >= 40000:
-        OUT.write_text(json.dumps({"first": args.first, "runs": args.runs, "table": table}, indent=1) + "\n", encoding="utf-8", newline="\n")
+        for t in table.values():  # number, seconds, reason: enough to play one again
+            t["wrong"] = [[r["number"], r["after"], r["reason"]] for r in t["wrong"][:40]]
+        OUT.write_text(json.dumps({"first": args.first, "runs": args.runs, "table": table}, separators=(",", ":")).replace('"grabbed', '\n"grabbed').replace('"lifted', '\n"lifted') + "\n", encoding="utf-8", newline="\n")
     return 0
 
 
