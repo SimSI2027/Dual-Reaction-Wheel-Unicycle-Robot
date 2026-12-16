@@ -232,6 +232,7 @@ The specification marks them *(default)*: to be tuned in S2 and S3.
 | Common speed change per burst | 35 | 37.5 for each wheel | 35 turned the body too little on the heavier floor to finish 360° in 120 s |
 | Turn rate in a burst | 40 °/s | 45 °/s | the same |
 | Drive ramp | at most 24 units a second | 10 | keeps the lean while driving off under 5° (4.5° at most on the nominal plant) |
+| Drive ramp when starting *(S9)* | 10 units a second | 6 (2 s to full speed); slowing down still 10 | with the older drive model, robots with a late sensor and a slow motor began to swing while starting to drive: of 10,000, 26 fell, now 4. No difference with the belt (8 and 9) |
 
 ## Known weaknesses
 

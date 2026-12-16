@@ -49,7 +49,8 @@ static const float ROLL_PAST[5] = {0.1118f, 0.1169f, 0.1222f, 0.1278f, 0.0459f};
 #define SOFT_COMMON       10.0f       /* 1/s: in the soft start A + B is held near 0, or the stronger motor's wheel runs on in the hands */
 #define SOFT_LEARN        20.0f       /* 1/s2: how fast the soft start finds out what these motors need */
 #define PROBE_DEG         0.5f        /* soft start: lean asked for, to see whether the body answers */
-#define SPEED_RAMP        0.05f       /* counts per tick per tick: 10 units a second (CT-9) */
+#define SPEED_RAMP        0.03f       /* counts per tick per tick: 6 units a second. S9: at 10, robots with a late sensor began to swing and fell */
+#define SPEED_BRAKE       0.05f       /* 10 units a second, the most CT-9 allows */
 #define PITCH_TRIM_RATE   0.5f        /* 1/s, later; at the start 1 / (time + 0.2 s), as a mean would learn */
 #define PITCH_FALL        49.4f       /* 1/s2, data pack: w2 */
 #define PITCH_REACTION    -5.56f      /* deg/s2 per count per tick per second, data pack, belt: c */
@@ -381,7 +382,8 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     const bool moving = c.speed != 0.0f;
     const float slack = 0.1f * (float)v->belt[BELT_SLACK], step = (float)v->belt[BELT_STEP];
     follow_belt(v->drive, slack);
-    c.speed = towards(c.speed, v->running ? (float)v->joy.drive_target : 0.0f, SPEED_RAMP);
+    const float goal = v->running ? (float)v->joy.drive_target : 0.0f;
+    c.speed = towards(c.speed, goal, fabsf(goal) > fabsf(c.speed) ? SPEED_RAMP : SPEED_BRAKE);
     if (moving && c.speed == 0.0f) { c.position = 0.0f; } /* stand where it is now */
     c.position = clampf(c.position + unwound(c.wheel - c.speed, 1.0f, c.drive_short), c.speed != 0.0f ? POSITION_DRIVING : POSITION_STANDING);
 

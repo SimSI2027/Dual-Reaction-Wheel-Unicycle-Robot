@@ -119,6 +119,8 @@ jobs:
       - name: 200 robots, each with one fault; stands on or stops, as the specification says
         run: python3 firmware/scripts/fault_campaign.py --runs 200
         timeout-minutes: 10
+      - name: The rare robots that once fell
+        run: python3 firmware/scripts/rare_robots.py
       - name: Ten minutes at a stretch while motors and sensor get warm
         run: python3 firmware/scripts/soak.py --runs 8 --minutes 10
         timeout-minutes: 10

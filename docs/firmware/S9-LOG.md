@@ -89,3 +89,22 @@ without any lockout. The guessing now reaches all 90, and the same loop must sta
 - [TRIG-STUDY.md](TRIG-STUDY.md). Eight variants, six sets of 10,000 robots each. Only the heading is worth it: it summed the turn about the vertical, which a swaying body has without ever turning.
   Adopted in `attitude.c`; test `test_circling`, failed before. Repeated on the new law with robots 30000 to 31999: within 5° of the turn 1907 instead of 1860 (older drive), 1913 instead of 1893 (belt).
 - All host tests, 84 checks on the emulated chip and the budget pass: worst step still 1.43 ms.
+
+### The rare falls, continued
+
+- Hard script, belt, robots 10000 to 12999: 36 stopped, 35 of them within a second of the push front to back, 34 of those with more than 800 °/s² (M2 asks for 740); the 36th is robot 10757 again. The body is caught and
+  on its way back, but the wheel needed more than 40 counts a tick for 50 ms to do it, and SF-5 ends the run. The rule does what it says; nothing to fix.
+- Older drive model, normal script, robots 10000 to 15999: 20 fell, all 1.3 to 2.8 s after the forward drive began. Two kinds: a late sensor with a slow motor and a strong push per command (near the
+  limit of stability already; starting to drive sets off a growing swing at 3 Hz), and the fit of plant 13, which hardly answers a steady command, so the wheel runs off to SF-5.
+- Braking more gently after the drive: no difference (tried 10, 7 and 5 units a second). **Starting more gently: yes**, see below.
+- **Changed: driving off takes 2 s to full speed instead of 1.2** (`SPEED_RAMP` 0.03: 6 units a second; CT-9 allows at most 10). Slowing down stays at 10. Robots 20000 to 29999, older drive model: fell
+  26 at 10 a second, 10 at 7, **4 at 6**; with the script *mixed* 10, 6, 7. With the belt 8, 9, 9: no difference. M6 passes on all plants.
+- Kept: `scripts/rare_robots.py`, the 20 robots above and the 5 of the belt. 16 stand now; 4 weak drives and the 5 that fall faster than any recorded robot are listed there as still falling.
+
+### On the emulated chip, at scale (commit 186fab4)
+
+| What | How much | Result |
+|---|---|---|
+| Updates with the power cut, the cut during the recovery included | 1000 | 0 wrong: always a program that starts |
+| Random bytes to firmware and bootloader | 180 jobs | 0 failed, 0 restarts of the bootloader |
+| Every safety rule with its fault | 460 | 459 as specified; the other one is question Q26 |

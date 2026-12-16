@@ -1,0 +1,52 @@
+# Copyright (c) 2026 ED. MIT licence, see LICENSE.
+# SPDX-License-Identifier: MIT
+"""The robots that fell in the large campaigns, kept: do they stand now?
+
+    python firmware/scripts/rare_robots.py            # all of them; fails if more than --most of the repaired ones fall
+
+Each is a robot of monte_carlo.py by its number, or of soak.py. REPAIRED fell because of something that was changed since. EDGE still
+fall: a plant faster than any recorded one, or a drive too weak and too late for it. Single robots near the edge change sides with the last
+digit of a number, so a few of the repaired ones may fall on another compiler. Nothing here touches a robot.
+"""
+
+from __future__ import annotations
+
+import argparse
+import multiprocessing
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import monte_carlo  # noqa: E402
+from monte_carlo import fwcore  # noqa: E402
+
+# S9: began to swing when the forward drive started (older drive model); a gentler start ramp
+REPAIRED = {("older", "normal"): (10765, 10831, 10835, 11001, 12123, 12385, 13020, 13249, 13383, 13807, 13955, 14109, 14123, 14678, 14883, 15974)}
+# S9: belt: recorded plant 4, made 3 to 19 % faster still, mostly with a weak, slow drive. Older drive: the weakest drives of that model, plant 13's above all
+EDGE = {("belt", "normal"): (10757, 13262, 14130, 15782, 17097), ("older", "normal"): (10857, 13406, 14239, 15001)}
+
+
+def play(groups: dict) -> list[dict]:
+    library, out = str(fwcore.build()), []
+    for (drive, script), numbers in groups.items():
+        belt = None if drive == "older" else monte_carlo.SLACK
+        with multiprocessing.Pool(initializer=monte_carlo.prepare, initargs=(library, belt, None, script)) as pool:
+            out += [{"drive": drive, "script": script, **r} for r in pool.map(monte_carlo.one, numbers, chunksize=1)]
+    return out
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--most", type=int, default=2, help="so many of the repaired ones may fall")
+    args = parser.parse_args()
+    fallen = [r for r in play(REPAIRED) if not r["good"]]
+    for r in fallen:
+        print(f"     still falls: {r['number']} ({r['drive']}, {r['script']}) after {r['ended_s']} s, reason {r['reason']}")
+    edge = play(EDGE)
+    print(f"     at the edge: {sum(r['good'] for r in edge)} of {len(edge)} stand")
+    print(f"{'FAIL' if len(fallen) > args.most else 'ok  '} rare robots: {sum(map(len, REPAIRED.values())) - len(fallen)} of {sum(map(len, REPAIRED.values()))} repaired ones stand")
+    return 1 if len(fallen) > args.most else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
