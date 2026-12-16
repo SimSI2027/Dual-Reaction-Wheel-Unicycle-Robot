@@ -1,8 +1,8 @@
 # Ledger
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-15: open firmware S6, independent review done ([REVIEW-S6](../firmware/REVIEW-S6.md)): **NO-GO for the bench today**; no code changed, no robot. Branch
-`cleanroom/fw2-framework`, not merged.
+Last update: 2026-12-15 (night): open firmware S7, the review's fix list done ([S7-LOG](../firmware/S7-LOG.md)): **GO for the bench session once the owner approves the write of the
+bench program**. No robot, nothing flashed. Branch `cleanroom/fw2-framework`, not merged.
 
 ## 1. Current state
 
@@ -86,26 +86,25 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 
 ## 4b. Open firmware: where it stands (branch `cleanroom/fw2-framework`, not merged, never on a robot)
 
-**[Status page](../firmware/STATUS.md)** with figures, [acceptance](../firmware/ACCEPTANCE-S5.md), [control law and margins](../firmware/CONTROL.md),
-logs of [S4](../firmware/S4-LOG.md) and [S5](../firmware/S5-LOG.md).
+**[Status page](../firmware/STATUS.md)** with figures, [control law and margins](../firmware/CONTROL.md), [review S6](../firmware/REVIEW-S6.md), logs of [S5](../firmware/S5-LOG.md) and
+[S7](../firmware/S7-LOG.md), [acceptance after S5](../firmware/ACCEPTANCE-S5.md).
 
-- In simulation it balances, drives and turns (360° in about a minute). **The [work plan](../firmware/WORKPLAN.md) is done.**
-- **The drive belt** (owner: the push comes too late and too hard): the recordings show 8 to 10 counts of slack, 10 ms dead time and a 60 ms motor lag
-  ([belt.md](../research/data-pack/results/belt.md)). The plant model has a drive with that belt now, beside the older one without. The firmware closes the gap with a
-  gentle push, limits the command's change, and has a retuned pitch loop. Slack and limit are settings on page 6 (command `61`), in RAM until saved.
-- **Robustness**, made-up robots not used for tuning in S5: with the slack belt 997 and 994 of 1000 stand (S4's control: 655 and 687), the rest never started; on the older
-  drive model 987 and 978 (950 and 953). Front to back with 10 ms more delay is still the weak point; delay is the first thing to measure on the robot.
-- **The linked programs run on an emulated chip** (`firmware/tests/target/`). Longest tick 1.66 ms of 2.0 (estimate); firmware 31 KB of 110, bootloader
-  20 KB of 32.
-- **Tests:** `host_tests.py` (19 programs, R1 to R7, 18 of 18 model tests), `test_target.py` (47 checks), `monte_carlo.py`, `design_control.py --check`.
+- In simulation it balances, drives and turns (360° in about a minute).
+- **Bench program** (`firmware/bench/`, `build_target.py --bench`): two builds, without start, balance or button; "look" has no motor code, "push" gives one motor one confirmed push.
+  It prints the open board values. Day plan: [BENCH-GUIDE](../firmware/BENCH-GUIDE.md).
+- **New protection** (specification marked "S7"): missed and false sensor samples (SF-8), wheels at 60 or more for 2 s (SF-3), drive wheel in the air or body held (SF-21), a value
+  that is no number (SF-22), no wind-up at the limits (CT-8). Nothing loosened.
+- **Robustness**, made-up robots standing of 1000 (two sets): slack belt 997 / 994 as before, the rest never started; older drive model **995 / 992** (before 987 / 978).
+- **Delay front to back**: 5 ms more than identified borne with margin (peak sensitivity at most 3.1, was 3.9), 10 ms with little (5.7, was 32). Measured first on the bench; the bench
+  program calls up to 10 ms good. **Expect a small rocking at rest.**
+- **M9, M10, M11** are judged over 20 noise seeds at the original limits and pass.
+- **Tests:** `host_tests.py` (24 programs, R1 to R7, 22 model tests), `test_target.py` (70 checks on an emulated chip), `monte_carlo.py`, `design_control.py --check`, `budget.py` (longest
+  tick 1.75 ms of 2.0, an estimate). Run `build_target.py` before a push: the PC tests do not see what only the chip's build refuses.
 - **14 board values are open**: a robot build does not compile. Tests use invented ones (`firmware/tests/board/`), never for the robot.
 - **Terminology:** *reaction-wheel unicycle robot*, **reaction wheel A / B** (`fly_a`, `fly_b` stay as data names).
-- **Review S6:** no path found that starts the motors uninvited or loses a stop, and the bootloader is sound. But there is no program the bench tests could run (12 of the 14
-  open values need one), a start with the drive wheel in the air runs its motor to full command, false or missed sensor samples go unnoticed, and the control law keeps a runaway
-  just below SF-3. Over 20 noise seeds M9, M10 and M11 pass in 17 to 18 on the belt drive; "19 of 20" was never built and would fail.
-- **For the owner:** Q23 (judge M9, M10 and M11 by their spread: REVIEW-S6, T1); a stop rule for wheels at 60 or more for 2 s (C2); stricter sensor rules (C3, S2, S3); whether the app may send
-  settings frames for page 6 ([APP-CHANGES](../firmware/APP-CHANGES.md), row 7). Later: a signing key outside the repository (`pack_image.py keygen`), its public
-  half in `firmware/boot/bl_key.h` (all zeros now).
+- **For the owner:** confirm Q25 (which limit stops an integrator, [QUESTIONS](../../firmware/QUESTIONS.md)); whether the app may send settings frames for page 6
+  ([APP-CHANGES](../firmware/APP-CHANGES.md), row 7). Later: a signing key outside the repository, its public half in `firmware/boot/bl_key.h` (all zeros now); a program that
+  sends an update over Bluetooth does not exist yet.
 
 ## 5. Next, in this order
 
@@ -114,21 +113,21 @@ logs of [S4](../firmware/S4-LOG.md) and [S5](../firmware/S5-LOG.md).
 | Session | Work | Robot |
 |---|---|---|
 | S1 to S5 | specification and data pack; safety core; the rest of the firmware, bootloader, simulation; the slack belt | done, on its branch |
-| S6 | independent review: [REVIEW-S6](../firmware/REVIEW-S6.md) | done, on its branch |
-| **S6b** | **the review's fix list**, items 1 to 6: bench program first; merge | none |
-| S7 | open points and sensor delay measured, bench tests B1 to B12, upright tests U1 to U9, one approval at a time. **Needs a new flash approval**: "never flash" holds until the owner says otherwise | yes |
+| S6, S7 | independent review, then its whole fix list ([S7-LOG](../firmware/S7-LOG.md)) | done, on its branch |
+| **Bench day** | [BENCH-GUIDE](../firmware/BENCH-GUIDE.md), parts A to G: the 14 open values and the sensor delay, then the old firmware back. **Needs the owner's approval to write the bench program and to type to it**: "never flash" holds until then | yes |
+| then | values into `board_config.h`, signing key, update sender, B1 to B12, upright U1 to U9, one approval at a time | yes |
 
-Before S7, in the ordinary working copy: [what the app needs](../firmware/APP-CHANGES.md) (at least its points 1 and 2).
+Before the first open firmware on the robot, in the ordinary working copy: [what the app needs](../firmware/APP-CHANGES.md) (at least its points 1 and 2).
 
 Besides: **app 0.6.2**, the automatic calibration (owner's decision first: take a calm result within 1° of the factory zero, ask only after the
 flywheels stopped drifting); **bike**: battery and charger check, then 0.6.1 on the bike.
 
 The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadmap.md). Background: [development log](development-log.md).
 
-## 6. Start prompt for the next session (S6b: the review's fixes; Opus 5.5 High, a fresh session)
+## 6. Start prompt for the next session (the bench day; Opus 5.5 High, the owner at the robot)
 
-> Work only in the clean-room clone, on `cleanroom/fw2-framework`. Read docs/firmware-spec/CLEANROOM.md and follow it strictly (never `.local/`, vendor
-> material or the private firmware; no forks, subagents or parallel workers; no robot: never connect, send or flash; create no signing key). Then read
-> docs/development/LEDGER.md and docs/firmware/REVIEW-S6.md. Work through its ranked fix list in order, starting with the bench program (G1, G2, B1, S1), which must not contain
-> any start. Items that touch the safety core or the specification need the owner's approval first: ask once, for all of them together. Tests first, with the faults in the raw
-> sensor data. Never loosen a criterion or a safety rule. Commit after every finding, push, end with CI green.
+> Work in the clean-room clone, on `cleanroom/fw2-framework`. Read docs/firmware-spec/CLEANROOM.md and follow it strictly (never `.local/`, vendor material or the private firmware; no
+> forks, subagents or parallel workers; create no signing key). Read docs/development/LEDGER.md and docs/firmware/BENCH-GUIDE.md. First do part A on the PC and check that CI is green.
+> Then lead me through parts B to G, one short instruction at a time, and wait for my answer each time. Ask for my explicit approval before every write to the chip and before the first
+> command over Bluetooth. Never start a balance firmware. If anything moves that should not: tell me to switch off, stop for the day. Write every value into `board_config.h` only when
+> both its measurements agree, log everything, and end with the old firmware back on the robot and compared.
