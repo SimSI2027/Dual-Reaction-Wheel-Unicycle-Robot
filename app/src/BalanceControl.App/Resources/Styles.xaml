@@ -86,6 +86,10 @@
         <Setter Property="FontSize" Value="{StaticResource FontSize.Caption}" />
         <Setter Property="FontWeight" Value="Normal" />
     </Style>
+    <Style x:Key="Text.TonedLarge" TargetType="TextBlock" BasedOn="{StaticResource Text.Toned}">
+        <Setter Property="FontSize" Value="{StaticResource FontSize.Title}" />
+        <Setter Property="LineHeight" Value="36" />
+    </Style>
     <Style x:Key="Icon.Toned" TargetType="TextBlock" BasedOn="{StaticResource Text.Icon}">
         <Style.Triggers>
             <Trigger Property="c:Semantic.Tone" Value="Safe">

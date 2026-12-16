@@ -19,6 +19,7 @@
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="ScottPlot.WPF" />
+    <PackageReference Include="System.Speech" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\BalanceControl.Core\BalanceControl.Core.csproj" />

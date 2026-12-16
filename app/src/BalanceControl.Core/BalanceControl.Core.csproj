@@ -11,4 +11,8 @@
     <InternalsVisibleTo Include="BalanceControl.Core.Tests" />
     <InternalsVisibleTo Include="BalanceControl.Ble.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The test conductor's scripts (docs/guides/test-conductor.md). -->
+    <EmbeddedResource Include="Conductor\Scripts\*.json" />
+  </ItemGroup>
 </Project>

@@ -1,0 +1,64 @@
+<Page
+    x:Class="BalanceControl.App.Views.Pages.ConductorPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:BalanceControl.App.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:BalanceControl.App.ViewModels"
+    Title="Test conductor"
+    d:DataContext="{d:DesignInstance vm:ConductorViewModel}"
+    mc:Ignorable="d">
+    <StackPanel MaxWidth="{StaticResource Size.ContentMax}" Margin="{StaticResource Pad.Page}">
+        <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Page.Title}" Text="Test conductor" />
+            <Border Margin="{StaticResource Gap.Left.M}" c:Semantic.Tone="Caution" Style="{StaticResource Pill}">
+                <TextBlock Style="{StaticResource Pill.Text}" Text="Experimental" />
+            </Border>
+        </StackPanel>
+        <TextBlock Style="{StaticResource Page.Subtitle}" Text="Leads you through a hands-on test by voice, one short instruction at a time, because you cannot look at the screen while you hold the robot." />
+
+        <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Voice">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Text.BodyStrong}" Text="What it understands" />
+                <TextBlock Style="{StaticResource Text.Body}" Text="ready or done: next · repeat · skip · back · angle, wheels, status: reads them aloud · stop: an extra emergency stop" />
+                <TextBlock Style="{StaticResource Text.Secondary}" Text="Space, the STOP button and the robot's power switch stay your stops: a word can be missed. Nothing you say can arm the robot or start a motor. Speech stays on this PC and is listened to only while a test runs." />
+                <TextBlock Margin="{StaticResource Gap.Above.S}" c:Semantic.Tone="Caution" Style="{StaticResource Text.Toned}" Text="{Binding VoiceProblem}" Visibility="{Binding VoiceProblem, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+                <WrapPanel Margin="{StaticResource Gap.Above.M}">
+                    <TextBlock Margin="{StaticResource Gap.Right.M}" VerticalAlignment="Center" Style="{StaticResource Text.Body}" Text="How sure a word must be" />
+                    <Slider Width="{StaticResource Size.Slider}" Margin="{StaticResource Gap.Right.M}" VerticalAlignment="Center" IsSnapToTickEnabled="True" LargeChange="5" Maximum="{Binding ThresholdMaximum}" Minimum="{Binding ThresholdMinimum}" SmallChange="5" TickFrequency="5"
+                            Value="{Binding Threshold}" AutomationProperties.HelpText="Higher: fewer mistakes, more repeats" AutomationProperties.Name="Confidence a word needs" />
+                    <TextBlock VerticalAlignment="Center" Style="{StaticResource Text.BodyStrong}" Text="{Binding Threshold, StringFormat='{}{0:0} %'}" TextWrapping="NoWrap" />
+                </WrapPanel>
+                <TextBlock Style="{StaticResource Text.Caption}" Text="Higher: fewer mistakes, more repeats. The word stop counts from 50 % on, whatever is set here." />
+            </StackPanel>
+        </Border>
+
+        <TextBlock Style="{StaticResource Section.Title}" Text="Tests" />
+        <ItemsControl Focusable="False" IsTabStop="False" ItemsSource="{Binding Scripts}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Card}" AutomationProperties.Name="{Binding Title}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Text.BodyStrong}" Text="{Binding Title}" />
+                                <TextBlock Style="{StaticResource Text.Body}" Text="{Binding About}" />
+                                <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Needs}" />
+                                <TextBlock Style="{StaticResource Text.Caption}">
+                                    <Run Text="{Binding Steps.Count, Mode=OneWay}" /><Run Text=" steps, from the " /><Run Text="{Binding Source, Mode=OneWay}" /><Run Text="." />
+                                </TextBlock>
+                            </StackPanel>
+                            <ui:Button Grid.Column="1" MinWidth="{StaticResource Size.Button.Min}" Margin="{StaticResource Gap.Left.L}" VerticalAlignment="Center" Command="{Binding DataContext.BeginCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}"
+                                       Content="Begin" AutomationProperties.Name="{Binding Title, StringFormat='Begin {0}'}" />
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</Page>

@@ -1,0 +1,26 @@
+{
+  "id": "u8",
+  "title": "U8: calibrate, then one more run",
+  "source": "acceptance test U8",
+  "about": "The robot measures its own balance zero, and keeps it for the next run.",
+  "needs": "Soft mat, 2 m clear, safety glasses. Robot connected, battery at least 24 V. Hands free: use voice or the big buttons.",
+  "steps": [
+    { "id": "prep", "say": "Clear two metres around the mat. Put your safety glasses on.", "show": "Nobody else in the room. Hair, sleeves and cables away from the reaction wheels." },
+    { "id": "lie", "say": "Lay the robot on its front, switched on, hands off.", "check": "settings-read", "auto": true },
+    { "id": "point1", "say": "Hold it where it feels weightless. Keep still for ten seconds. Then say done.", "show": "The balance point, first of three holds. If the app has it already from today, skip the three.", "check": "record-point" },
+    { "id": "point2", "say": "Lay it down, lift it again, and hold it a second time. Ten seconds. Then say done.", "check": "record-point" },
+    { "id": "point3", "say": "And a third time. Ten seconds. Then say done.", "check": "record-point" },
+    { "id": "supervised", "say": "At the computer: turn on supervised verification, and start by itself.", "show": "Drive page. Pick the run length as well: 30 s.", "check": "supervised", "auto": true },
+    { "id": "run1.arm", "say": "At the computer: press Arm. I read the points, you confirm each one. Then press Enter.", "show": "Arming needs that key press. Nothing you say can arm the robot or begin a run.", "check": "armed", "auto": true },
+    { "id": "run1.hold", "say": "Hold it upright at its balance point, quite still. When you hear the tone, let go at once.", "show": "It starts by itself once it is held still. Both hands on the plate, away from the reaction wheels.", "check": "running", "auto": true },
+    { "id": "run1.settle", "say": "Hands off. Wait until it stands calmly, about ten seconds.", "check": "running" },
+    { "id": "run1.calibrate", "say": "At the computer: press Calibrate zero. Touch nothing until the run is over.", "show": "Firmware 1.0.0: the app does it by itself once the reaction wheels are calm.", "check": "run-over", "auto": true },
+    { "id": "run1.after", "say": "It is down. Lay it on its front, hands off.", "show": "If it still runs its wheels: switch it off.", "check": "settings-read", "auto": true },
+    { "id": "zeros", "say": "Look at the Drive page, Firmware. The zeros should say calibrated. Done for yes, skip for no." },
+    { "id": "run2.arm", "say": "At the computer: press Arm. I read the points, you confirm each one. Then press Enter.", "show": "Arming needs that key press. Nothing you say can arm the robot or begin a run.", "check": "armed", "auto": true },
+    { "id": "run2.hold", "say": "Hold it upright at its balance point, quite still. When you hear the tone, let go at once.", "show": "It starts by itself once it is held still. Both hands on the plate, away from the reaction wheels.", "check": "running", "auto": true },
+    { "id": "run2.watch", "say": "Hands off. Let it stand by itself.", "check": "run-over", "auto": true },
+    { "id": "run2.after", "say": "It is down. Lay it on its front, hands off.", "show": "If it still runs its wheels: switch it off.", "check": "settings-read", "auto": true },
+    { "id": "end", "say": "That was the last one. Switch it off." }
+  ]
+}

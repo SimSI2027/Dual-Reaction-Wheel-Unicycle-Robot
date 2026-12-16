@@ -12,6 +12,11 @@ project uses [Semantic Versioning](https://semver.org/).
 - **Support for the project's open firmware 2.x, as an experimental setting, off by default.** With it on, and only for a robot that shows a 2.x
   version: all its warnings, its two drive belt settings (slack and largest change; until switch-off) and turns by 15, 45 or 90 degrees on the
   spot. The firmware has not run on a robot yet; this was tested with a simulated one ([decisions](docs/development/decisions.md) 43).
+- **Test conductor, as an experimental setting, off by default**: leads through hands-on tests by voice, one short instruction at a time, with a
+  large-text view for reading from the robot. It understands ready, done, repeat, skip, back, angle, wheels, status and stop, offline, with
+  Windows' own speech engine. A spoken "stop" is an extra emergency stop. Nothing said can arm the robot or start a motor: checklist
+  points can be confirmed by voice, arming needs the key. 13 scripts: bench tests and the standing tests U1 to U8
+  ([guide](docs/guides/test-conductor.md), [decisions](docs/development/decisions.md) 44).
 - The simulator can run the open firmware 2.0.0 on its unicycle.
 - The log says when a Space or Esc stop came right after the window was brought to the front. The stray emergency stop of 2026-12-14 is explained:
   a script had pulled the app to the front while the operator pressed Space in another window.

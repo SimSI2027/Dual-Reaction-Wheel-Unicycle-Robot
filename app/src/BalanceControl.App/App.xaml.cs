@@ -4,6 +4,7 @@ using BalanceControl.App.Services;
 using BalanceControl.App.ViewModels;
 using BalanceControl.App.Views;
 using BalanceControl.App.Views.Pages;
+using BalanceControl.Core.Conductor;
 using BalanceControl.Core.Journal;
 using BalanceControl.Core.Link;
 using BalanceControl.Core.Safety;
@@ -180,6 +181,26 @@ public partial class App
         services.AddSingleton<DialogService>();
         services.AddSingleton<ScreenshotRunner>();
 
+        // Voice: the Windows speech engine on this PC. The conductor gets the safety controller's state and its emergency stop,
+        // never the controller itself: no word can arm the robot or start a motor.
+        if (options.ScreenshotFolder is null)
+        {
+            services.AddSingleton<IVoice, WindowsVoice>();
+        }
+        else
+        {
+            services.AddSingleton<IVoice, SilentVoice>();
+        }
+
+        services.AddSingleton(sp =>
+        {
+            var safety = sp.GetRequiredService<SafetyController>();
+            return new TestConductor(
+                sp.GetRequiredService<IVoice>(), () => safety.Status, sp.GetRequiredService<TelemetryMonitor>().Snapshot, safety.EmergencyStop,
+                sp.GetRequiredService<BalancePointCheck>().Record, sp.GetRequiredService<EventJournal>(), sp.GetRequiredService<TimeProvider>());
+        });
+        services.AddSingleton<ConductorViewModel>();
+
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<BalanceViewModel>();
         services.AddSingleton<DashboardViewModel>();
@@ -199,6 +220,7 @@ public partial class App
         services.AddSingleton<SettingsPage>();
         services.AddSingleton<SimulatorPage>();
         services.AddSingleton<OpenFirmwarePage>();
+        services.AddSingleton<ConductorPage>();
     }
 
     // ---- failures: stop first, then log, then a plain message ----

@@ -1,0 +1,25 @@
+{
+  "id": "bench-f",
+  "title": "Bench F: push (bench program, one motor at a time)",
+  "source": "bench guide, section F",
+  "about": "One push of one motor per typed command. Each ends by itself. The app is not connected: somebody types the commands in a terminal.",
+  "needs": "The PUSH build on the robot (a second write the owner approved that day), E3 to E9 done again, robot on its side, wheels free, battery off.",
+  "steps": [
+    { "id": "F1", "say": "Battery still off. Type: enable 1. Then: pulse a 1 150.", "show": "Answer: \"READY … go NN\"." },
+    { "id": "F2", "say": "Type go and the number it named, within ten seconds.", "show": "Answer: \"this was a dry run\"." },
+    { "id": "F3", "say": "A longer dry run. Press any key while it runs.", "show": "pulse a 1 150 500, go NN, then any key. It must say that a received key ended it." },
+    { "id": "F4", "say": "Hands off, away from the wheels. Switch the battery on. Nothing may move.", "show": "If anything moves: battery off, USB out, the day is over." },
+    { "id": "F5", "say": "First push, wheel A. Type: pulse a 1 150, then go and the number.", "show": "It turns a little." },
+    { "id": "F6", "say": "Only if it did not turn: type enable 0, then the same push again.", "show": "Skip this step if it turned." },
+    { "id": "F7", "say": "The same push at 300.", "show": "pulse a 1 300, go NN. Copy BOARD_FLY_ENABLE_ACTIVE and BOARD_FLY_A_DIR_POSITIVE." },
+    { "id": "F8", "say": "Wheel A, the other direction.", "show": "pulse a 0 300, go NN. The same two values must come again." },
+    { "id": "F9", "say": "Wheel B, one direction, then the other.", "show": "pulse b 1 300, go NN, then pulse b 0 300, go NN. Copy BOARD_FLY_B_DIR_POSITIVE: the same both times." },
+    { "id": "F10", "say": "Drive wheel. Begin at 400, then 100 more each time until it turns. At most 800.", "show": "pulse d 1 400, go NN, and so on. Copy BOARD_DRIVE_FWD_IS_CH1." },
+    { "id": "F11", "say": "Drive wheel, the other direction, same power.", "show": "pulse d 0 …, go NN. The same value must come again." },
+    { "id": "F12", "say": "Put it so that the body can rock a little. Then step back.", "show": "For the sensor delay." },
+    { "id": "F12.push", "say": "Type delay clear. Then eight pushes: A and B, both directions, 400 milliseconds each.", "show": "pulse a 1 300 400, pulse a 0 300 400, pulse b 1 300 400, pulse b 0 300 400, and the four once more." },
+    { "id": "F13", "say": "Type: delay. Read the answer.", "show": "\"GOOD: at most 10 ms\". \"TOO LATE\": the balance firmware does not go on this robot yet." },
+    { "id": "F14", "say": "Type: board. Nothing may be open any more. Copy it." },
+    { "id": "F15", "say": "Switch the battery off." }
+  ]
+}

@@ -5,6 +5,7 @@
 - [Safety rules](guides/safety.md): read before anything is sent to a robot
 - [Starting the robots](guides/starting-the-robots.md)
 - [Bluetooth pairing](guides/bluetooth-pairing.md)
+- [The test conductor](guides/test-conductor.md): hands-on tests by voice (experimental)
 
 ## Dual-reaction-wheel unicycle (experimental)
 

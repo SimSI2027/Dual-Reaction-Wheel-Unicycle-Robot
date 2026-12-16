@@ -504,6 +504,28 @@ From the first standing runs of the reworked unicycle firmware (stage 4):
   evening show the cause: a script had just pulled the app's window to the front, and a Space meant for the checklist in the terminal landed
   in the app. The app did what it should, so the rule stays; a stop key within 5 s of the window coming to the front now says so in the log.
 
+## 44. The test conductor: voice leads, voice never arms (2026-12-16)
+
+The operator holds the robot and cannot look at the screen, so the app speaks and listens (owner's work order of 2026-12-16).
+
+- **It cannot arm or start by construction.** `TestConductor` is given the safety controller's *state* and its *emergency stop*, not the
+  controller. A test checks that no type in its namespace holds a `SafetyController`, and that its source names no call that arms, starts,
+  turns or sets anything.
+- **A spoken "stop" is an extra stop.** It goes to the same emergency stop as Space, before anything else, from 50 % confidence on, also
+  while the app speaks and also inside a sentence. A stop too many costs a fall onto the mat. It is never called a replacement for
+  Space or the switch.
+- **The app never says "stop" itself**: the microphone would hear it. Script texts are tested for it, other texts say "halt".
+- **Ordinary talk must not become a command.** With a list of words alone, the Windows engine presses everything into it: it took the app's
+  own "Lay it down" for "done", 98 % sure, so a confidence threshold alone protects nothing. A free dictation with low weight now
+  competes with the words. Tried with synthetic speech: 0 of 118 instructions and everyday sentences were taken for a word, and the
+  words themselves were nearly all heard. Real voices next to real motors have not been tried. What the dictation takes is dropped, never logged.
+- **The checklist by voice** follows the owner's standing approval: at the robot, one point at a time, each confirmation logged with the point and the
+  confidence. No skipping; a dropped link starts it again. After the last point the Arm button gets the focus, so that Enter
+  arms. Without the conductor Enter still presses Cancel, as before.
+- **System.Speech, not Windows.Media.SpeechRecognition**: the first is offline by design, the second may use Microsoft's online service.
+- **The large view lies over the Drive page inside the same window.** Leaving the Drive page disarms and a second window would take
+  the focus, which stops; so neither is used. The alert, the status bar and STOP are never covered.
+
 ## 40. The wheel display (2026-12-13)
 
 For robots with reaction wheels, on the Drive page and the Dashboard: a drawing of the robot as it is built, seen from the side (a flat body

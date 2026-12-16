@@ -10,6 +10,20 @@ public partial class ArmDialogView
     {
         InitializeComponent();
         Loaded += (_, _) => FitBody();
+        DataContextChanged += (_, e) =>
+        {
+            if (e.NewValue is ViewModels.ArmDialogViewModel model)
+            {
+                // Confirmed by voice, hands on the robot: Enter then presses Arm instead of Cancel. A key press it stays.
+                model.PropertyChanged += (_, p) =>
+                {
+                    if (p.PropertyName == nameof(model.FocusArm) && model.FocusArm)
+                    {
+                        Dispatcher.BeginInvoke(() => ArmButton.Focus(), System.Windows.Threading.DispatcherPriority.Input);
+                    }
+                };
+            }
+        };
     }
 
     /// <summary>

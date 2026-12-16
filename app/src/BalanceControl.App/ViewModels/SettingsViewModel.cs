@@ -105,6 +105,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Experimental: hands-on tests led by voice.</summary>
+    [ObservableProperty] public partial bool TestConductor { get; set; }
+
+    partial void OnTestConductorChanged(bool value)
+    {
+        if (!_loading)
+        {
+            _settings.Update(s => s with { TestConductor = value });
+        }
+    }
+
     partial void OnCueSoundOnChanged(bool value)
     {
         if (!_loading)
@@ -228,6 +239,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         var s = _settings.Current;
         CueSoundOn = s.CueSound;
         OpenFirmware = s.OpenFirmware;
+        TestConductor = s.TestConductor;
         Theme = s.Theme;
         AllowUnverifiedSpeeds = s.AllowUnverifiedSpeeds;
         SpeedLimit = s.SpeedLimit / 100.0;

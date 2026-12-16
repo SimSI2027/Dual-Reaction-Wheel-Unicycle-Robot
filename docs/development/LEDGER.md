@@ -13,7 +13,10 @@ reworked firmware's balance zero itself once per connection; "no saved settings"
 **Layout:** `app/` (C#), `toolkit/` (Python), `protocol/`, `docs/` ([index](../README.md)). Everything local is in `.local/`: build output (the app is
 `.local/publish/BalanceControl.exe`), captures, reports, vendor files, tools, private notes.
 
-**Tests:** 636 C#, 499 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
+**On `main`, not released yet (0.6.2):** support for the open firmware 2.x and the voice-led [test conductor](../guides/test-conductor.md), both experimental and
+off by default; the automatic calibration without a target; held directions repeated every 0.4 s. None of it has run on a robot.
+
+**Tests:** 720 C#, 499 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
 CI also measures the coverage of the safety core (90 % of its lines).
 
 **GitHub:** `main` and the `v*` tags are protected (no force push, no deletion), Dependabot opens pull requests, nothing merges by itself.
@@ -88,7 +91,7 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - On that branch: a review of the specification (three errors fixed there), 17 questions in `firmware/QUESTIONS.md` built to the
   conservative reading (the owner decides Q3, Q5, Q10, Q13, Q14), the architecture, the safety core with host tests (replay R1 passes
   on all 30 runs) and a work plan of 18 tasks. Its own ledger has the details.
-- **Terminology** (review): a *reaction-wheel unicycle robot*; the two wheels are **reaction wheels**, not reaction wheels.
+- **Terminology** (review): a *reaction-wheel unicycle robot*; the two wheels are **reaction wheels**, not flywheels.
 - **Schematic pin facts, approved by the owner (2026-12-14), on `main`:** 6 of the 24 open board values (sensor SCL PB10, SDA PB11,
   address 0x68; button pressed = low; drive enable high = on; reaction wheel A's encoder on TIM4).
 - **EEPROM, approved by the owner (2026-12-14):** there is an external 24-series EEPROM, SCL PB4, SDA PD2, its own bit-banged bus,

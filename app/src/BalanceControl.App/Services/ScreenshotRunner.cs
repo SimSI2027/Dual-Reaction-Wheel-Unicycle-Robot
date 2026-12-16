@@ -33,6 +33,7 @@ public sealed class ScreenshotRunner(
     DashboardViewModel dashboard,
     DriveViewModel drive,
     SimulatorViewModel simulator,
+    ConductorViewModel conductor,
     SafetyController safety,
     DialogService dialogs,
     AppTransportProvider transports,
@@ -326,6 +327,27 @@ public sealed class ScreenshotRunner(
             await Settle(400);
             await ScrollTo<Wpf.Ui.Controls.ToggleSwitch>(s => s.DataContext is SettingsViewModel && System.Windows.Automation.AutomationProperties.GetName(s).StartsWith("Open firmware", StringComparison.Ordinal));
             await Capture("state-settings-experimental");
+
+            // ---- the test conductor (Settings, Experimental); no sound and no microphone here ----
+            settingsPage.TestConductor = true;
+            await Shoot(typeof(ConductorPage), "state-conductor");
+            await conductor.BeginCommand.ExecuteAsync(conductor.Scripts.First(s => s.Id == "u3"));
+            await Settle(700);
+            await Capture("state-conductor-at-the-robot");
+            conductor.SkipCommand.Execute(null);
+            conductor.SkipCommand.Execute(null);
+            safety.SetSupervised(true, confirmed: true);
+            var armingByVoice = drive.ArmCommand.ExecuteAsync(null);
+            await Settle(800);
+            conductor.DoneCommand.Execute(null);
+            await Settle(400);
+            await Capture("state-conductor-arm-dialog");
+            dialogs.Current?.Hide();
+            await armingByVoice;
+            conductor.HideCommand.Execute(null);
+            await Settle(400);
+            await Capture("state-conductor-bar");
+            conductor.EndCommand.Execute(null);
 
             if (_auditing)
             {

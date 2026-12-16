@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Windows.Threading;
 using BalanceControl.App.Controls;
+using BalanceControl.Core.Conductor;
 using BalanceControl.Core.Devices;
 using BalanceControl.Core.Safety;
 using BalanceControl.Core.Telemetry;
@@ -54,6 +55,8 @@ public sealed partial class ArmDialogViewModel : ObservableObject, IDisposable
     private readonly SafetyController _safety;
     private readonly DispatcherTimer _timer;
     private int _linkSession;
+    private TestConductor? _conductor;
+    private int _reading;
 
     public ArmDialogViewModel(SafetyController safety, IDeviceProfile profile)
     {
@@ -99,7 +102,45 @@ public sealed partial class ArmDialogViewModel : ObservableObject, IDisposable
 
     public bool AllChecked => SelectedMode?.Checklist.All(c => c.IsChecked) == true;
 
-    public void Dispose() => _timer.Stop();
+    /// <summary>Every point was confirmed by voice and every check passes: the Arm button takes the focus, so that Enter arms.</summary>
+    [ObservableProperty] public partial bool FocusArm { get; set; }
+
+    /// <summary>
+    /// The conductor reads the points out; each "ready" ticks the one just read. The ticks are all it does: arming stays the Arm button.
+    /// </summary>
+    public void ReadBy(TestConductor conductor)
+    {
+        _conductor = conductor;
+        ReadAgain();
+    }
+
+    public void Dispose()
+    {
+        _timer.Stop();
+        _conductor?.CloseChecklist();
+    }
+
+    private void ReadAgain()
+    {
+        if (_conductor is null || SelectedMode is not { } mode)
+        {
+            return;
+        }
+
+        // A word from before a dropped link, arriving late, must not tick a point of the new list.
+        var reading = ++_reading;
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        _conductor.ReadChecklist(
+            [.. mode.Checklist.Select(c => c.Text)],
+            (index, on) => dispatcher.BeginInvoke(() =>
+            {
+                if (reading == _reading)
+                {
+                    mode.Checklist[index].IsChecked = on;
+                }
+            }),
+            () => _safety.CheckReadiness(mode.Info.Mode).FirstFailure is { } failed ? $"{failed.Title}: {failed.Detail}" : null);
+    }
 
     partial void OnSelectedModeChanged(ModeOption? value)
     {
@@ -108,6 +149,7 @@ public sealed partial class ArmDialogViewModel : ObservableObject, IDisposable
             mode.IsSelected = ReferenceEquals(mode, value);
         }
 
+        ReadAgain();
         Refresh();
     }
 
@@ -129,6 +171,8 @@ public sealed partial class ArmDialogViewModel : ObservableObject, IDisposable
             {
                 item.IsChecked = false;
             }
+
+            ReadAgain();
         }
 
         var readiness = _safety.CheckReadiness(SelectedMode.Info.Mode);
@@ -143,6 +187,7 @@ public sealed partial class ArmDialogViewModel : ObservableObject, IDisposable
         }
 
         CanArm = readiness.CanArm && AllChecked;
+        FocusArm = CanArm && _conductor is not null;
         Summary = !readiness.CanArm
             ? $"Not ready: {readiness.FirstFailure!.Title.ToLowerInvariant()}."
             : AllChecked ? "Ready to arm." : "Confirm each point to arm.";
