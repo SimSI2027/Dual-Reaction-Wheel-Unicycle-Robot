@@ -222,7 +222,8 @@ The specification marks them *(default)*: to be tuned in S2 and S3.
 - **Small commands** with a late sensor: a rocking at rest is likely, see above.
 - **C1** lands within 0.08° of the balance point, a **360° turn** within 1.8°, in 19 of 20 simulated runs (M9, M10; the limits are 0.1° and 2°). Until S7 both passed or
   failed by chance (QUESTIONS Q23).
-- **A blocked reaction wheel** (M4): noticed within 0.8 s in 40 of 40 simulated cases since S5 (before, 3 of 40 took longer than the 1 s allowed). In the model a blocked wheel still pushes the body, which a real one cannot. The run still stops in
-  time, but the model's stop reason (3) may differ from the robot's (4).
+- **A blocked reaction wheel** (M4): since S9 noticed within 0.95 s in 2400 of 2400 simulated cases, 0.67 s in the middle, with reason 4. Before, 5 of them took up to 1.34 s: a body that stands calmly
+  asks so little of the blocked wheel that nothing showed. Now what was asked of a wheel since its last encoder count is added up, and one unit of speed without a count is a stall. Until S9 the model let
+  a blocked wheel go on pushing the body, which a real one cannot.
 - **Direction of the drive command**: the recordings say a positive command counts the encoder *down*, the hardware chapter said up (HW-5).
   Decided by the owner (Q21): the recordings are right. The hardware layer turns it with one board value, found by bench test B3.

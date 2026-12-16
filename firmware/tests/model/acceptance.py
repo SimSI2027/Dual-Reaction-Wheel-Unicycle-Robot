@@ -147,18 +147,20 @@ def m3(fw, check):
 
 
 def m4(fw, check):
+    """Ten noise seeds each, every one of which must pass: a body that happens to stand calmly asks little of the blocked wheel (S9)."""
     for wheel in ("a", "b"):
         ends = []
         for variant in PLANTS:
-            scn = scenario.load("m4-blocked")
-            next(a for a in scn["actions"] if a["do"] == "block")["wheel"] = wheel
-            rec = scenario.play(fw, scn, variant=variant)
-            _, end, reason = first_run(rec)
-            at = rec.notes.get("block")
-            check.ok(at is not None and end is not None and end >= at and end - at <= 1.0 and reason in (REASON_FLY_SPEED, REASON_FLY_CMD),
-                     f"wheel {wheel} blocked, plant {variant}: {describe(rec)}")
-            if end is not None and at is not None:
-                ends.append((end - at, f"plant {variant}, reason {reason}"))
+            for seed in range(10):
+                scn = scenario.load("m4-blocked")
+                next(a for a in scn["actions"] if a["do"] == "block")["wheel"] = wheel
+                rec = scenario.play(fw, scn, variant=variant, seed=seed)
+                _, end, reason = first_run(rec)
+                at = rec.notes.get("block")
+                check.ok(at is not None and end is not None and end >= at and end - at <= 1.0 and reason in (REASON_FLY_SPEED, REASON_FLY_CMD),
+                         f"wheel {wheel} blocked, plant {variant}, seed {seed}: {describe(rec)}")
+                if end is not None and at is not None:
+                    ends.append((end - at, f"plant {variant}, seed {seed}, reason {reason}"))
         worst_of(check, f"wheel {wheel} blocked: stopped after", ends, "s")
 
 

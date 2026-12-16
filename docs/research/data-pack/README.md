@@ -34,6 +34,7 @@ Two programs ran on it:
 | `scripts/model_check.py` | the model against the recordings -> `results/model_check.md` |
 | `scripts/figures.py` | figures 1 to 6 -> `figures/*.png` |
 | `scripts/belt.py` | the slack of the drive belt and the drive's delays -> `results/belt.md`, figure 7; with `--fit` also `model/belt.json` (needs scipy) |
+| `scripts/coupling.py` | do leaning, pitching and turning influence each other? -> `results/coupling.md` |
 | `prep/extract.py`, `prep/sources.json` | how the CSV files were made from the raw recordings, and what was known about each run |
 | `results/`, `figures/` | the outputs, as committed |
 
@@ -47,6 +48,7 @@ python tables.py         # results/standing.md, starts.md, limits.md, turns.md, 
 python model_check.py    # results/model_check.md and .json
 python figures.py        # figures/fig1 ... fig6 (after model_check.py)
 python belt.py           # results/belt.md, figures/fig7
+python coupling.py       # results/coupling.md
 ```
 
 The raw recordings are not published; they hold nothing more than the CSV files. `prep/extract.py <raw folder>` makes the CSV files

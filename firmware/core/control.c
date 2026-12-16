@@ -62,6 +62,7 @@ static const float ROLL_PAST[5] = {0.1118f, 0.1169f, 0.1222f, 0.1278f, 0.0459f};
 #define HELD_BACK         1.0f        /* PWM: less is rounding */
 #define STALL_ACC         10.0f       /* units/s2 asked for */
 #define STALL_TICKS       16          /* ticks of that without one encoder count: the wheel sticks or is blocked */
+#define STALL_SPEED       1.0f        /* units: so much change of speed asked for, all in all, and not one encoder count (a twentieth of one) */
 #define STALL_STEP        60.0f       /* PWM more per tick then, until it moves or SF-4 stops the run */
 #define POSITION_STANDING 1500.0f     /* counts of error the position hold acts on (CT-10) */
 #define POSITION_DRIVING  600.0f
@@ -93,6 +94,7 @@ static struct {
     float last_pitch_rate, last_drive;
     float stood;                   /* s the trim has been learning */
     int   stall_a, stall_b;        /* ticks without an answer; negative: pushed backward */
+    float asked_a, asked_b;        /* change of speed asked for since the last encoder count, units */
     float probe;                   /* deg */
     float soft;                    /* units/s2 the soft start adds: what these motors need more than the model's */
     float torque;                  /* motor torque the drive command has built up, PWM */
@@ -218,14 +220,20 @@ static float governed(float acc, float speed)
 /*
  * A wheel that is asked to move and does not: more and more, up to the full
  * command. A sticky bearing gives way; a blocked wheel keeps the command at its
- * limit, and that is what SF-4 looks for.
+ * limit, and that is what SF-4 looks for. While the body stands calmly, little is
+ * asked at a time, so what was asked is also added up.
  */
-static float past_stall(int *ticks, float u, float acc, int16_t counts)
+static float past_stall(int *ticks, float *asked, float u, float acc, int16_t counts)
 {
-    if (counts != 0) { *ticks = 0; return u; }
+    if (counts != 0) { *ticks = 0; *asked = 0.0f; return u; }
     int n = *ticks < 0 ? -*ticks : *ticks;
     if (n < STALL_TICKS) {
         if (fabsf(acc) > STALL_ACC) { (*ticks)++; }
+        *asked += DT * acc;
+        if (fabsf(*asked) > STALL_SPEED) {
+            *ticks = *asked > 0.0f ? STALL_TICKS : -STALL_TICKS;
+            return u;
+        }
         if (n + 1 == STALL_TICKS && u < 0.0f) { *ticks = -*ticks; } /* the direction stays as it is now */
         return u;
     }
@@ -249,8 +257,8 @@ static void drive_wheels_apart_and_together(const control_in_t *in, float oppose
     remember(c.acc_a, 2, acc_a);
     remember(c.acc_b, 2, acc_b);
     if (!in->sup->opposed_bounded) {
-        a = past_stall(&c.stall_a, a, acc_a, in->enc_fly_a);
-        b = past_stall(&c.stall_b, b, acc_b, in->enc_fly_b);
+        a = past_stall(&c.stall_a, &c.asked_a, a, acc_a, in->enc_fly_a);
+        b = past_stall(&c.stall_b, &c.asked_b, b, acc_b, in->enc_fly_b);
     }
     c.fly_a = clampf(towards(c.fly_a, a, FLY_STEP), limit);
     c.fly_b = clampf(towards(c.fly_b, b, FLY_STEP), limit);

@@ -348,6 +348,14 @@ void port_set(port_t *w, int32_t held, int32_t block_a, int32_t block_b, int32_t
     w->held = held; w->block_a = block_a; w->block_b = block_b; w->block_c = block_c; w->floor = floor;
 }
 
+/* The balance point may move while it runs (scripts/soak.py). */
+void port_place(port_t *w, double roll_balance, double pitch_balance);
+void port_place(port_t *w, double roll_balance, double pitch_balance)
+{
+    w->p.roll_balance = roll_balance;
+    w->p.pitch_balance = pitch_balance;
+}
+
 /* noise: 12 standard normals: the three jolts, then as in sense(). */
 void port_step(port_t *w, double pwm_a, double pwm_b, double pwm_c, int32_t enabled, const double *noise, double *out)
 {

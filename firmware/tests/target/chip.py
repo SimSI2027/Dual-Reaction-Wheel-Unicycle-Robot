@@ -287,6 +287,12 @@ class Chip:
             uc.emu_stop()
 
     # ---- the outside ----
+    def battery(self, mv: int) -> None:
+        """Changes the voltage while the converter runs: its 16 places in memory."""
+        self.battery_mv = mv
+        if self.reg.get(DMA + 8, 0) & 1:
+            self.uc.mem_write(self.reg[DMA + 0x14], struct.pack("<H", round(mv / 11 / 3300 * 4095)) * self.reg[DMA + 0x0C])
+
     def bluetooth(self, data: bytes) -> None:
         """Bytes arrive: the DMA puts them into the ring. Lost while the program has not set it up."""
         if not self.reg.get(DMA + 0x08 + 100, 0) & 1:

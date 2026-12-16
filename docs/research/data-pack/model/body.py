@@ -16,7 +16,7 @@ that point sideways.
 All masses and lengths enter as ratios, with the roll inertia about the floor as the unit. Most follow from the fits (w2r, w2, c, kr, kz).
 Three do not, because near upright they cancel out: BODY below. They are reasoned, not measured:
     yaw    inertia about the vertical / roll inertia about the floor. The reaction wheels stand 30 degrees from vertical, so kr : kz = sin 30
-           : cos 30 times this ratio: 0.63. The recordings show the gyroscopic push of these wheels with 0.3 to 0.4 (docs/firmware/TRIG-STUDY.md)
+           : cos 30 times this ratio: 0.63. The gyroscopic push in the recordings asks for about 0.3 (results/coupling.md)
     lever  height of the body's mass above the axle / above the floor
     share  part of the roll inertia that comes from the mass's height (the rest: its width)
 """

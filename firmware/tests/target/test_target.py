@@ -228,6 +228,31 @@ def ready(images: dict, slot: str = "a"):
     return chip
 
 
+def arithmetic(images: dict) -> None:
+    """The float helpers as compiled for the chip, and that these are the ones the program calls. test_soft_float tries millions on the PC."""
+    chip = ready(images)
+    Firmware(chip).start()
+    symbols = build_target.symbols(build_target.OUT / "firmware_a.elf")
+    rng = numpy.random.default_rng(7)
+    a = rng.integers(0, 1 << 32, 4000, dtype=numpy.uint32)
+    b = rng.integers(0, 1 << 32, 4000, dtype=numpy.uint32)
+    b[:3000] = (a[:3000] + rng.integers(-(1 << 27), 1 << 27, 3000)).astype(numpy.uint32) ^ (rng.integers(0, 2, 3000) << 31).astype(numpy.uint32)
+    awkward = numpy.array([0, 1 << 31, 1, 0x7FFFFF, 0x800000, 0x3F800000, 0xBF800000, 0x7F7FFFFF, 0x7F800000, 0xFF800000, 0x7FC00000], numpy.uint32)
+    a = numpy.concatenate([a, numpy.repeat(awkward, len(awkward))])
+    b = numpy.concatenate([b, numpy.tile(awkward, len(awkward))])
+    x, y = a.view(numpy.float32), b.view(numpy.float32)
+    with numpy.errstate(all="ignore"):
+        right = {"fadd": x + y, "fsub": x - y, "fmul": x * y, "fcmplt": x < y, "fcmple": x <= y, "fcmpgt": x > y, "fcmpge": x >= y, "fcmpeq": x == y}
+    for name, expected in right.items():
+        if expected.dtype == numpy.float32:
+            expected = numpy.where(numpy.isnan(expected), numpy.uint32(0x7FC00000), expected.view(numpy.uint32))
+        got = [chip.call(symbols[f"__aeabi_{name}"] & ~1, int(p), int(q)) & 0xFFFFFFFF for p, q in zip(a, b)]
+        bad = [(hex(p), hex(q)) for p, q, g, e in zip(a, b, got, expected) if g != int(e)]
+        check(not bad, f"{name} on the chip gives what the PC's floating-point unit gives, {len(a)} pairs: {bad[:3]}")
+    foreign = [s for s in symbols if s.startswith(("compiler_rt.addf3", "compiler_rt.mulf3", "compiler_rt.comparef"))]
+    check({"float_add", "float_mul"} <= set(symbols) and not foreign, f"the program has its own float helpers in it, not the compiler's: {foreign}")
+
+
 def wires(images: dict) -> None:
     """The sensor's clock, the watchdog, a silent sensor, a broken crystal."""
     chip = ready(images)
@@ -237,6 +262,8 @@ def wires(images: dict) -> None:
     beats(firmware, 600)
     low, high = min(chip.sensor.low), min(chip.sensor.high)
     check(low >= 1.3e-6 and high >= 0.6e-6, f"I2C at 400 kHz: clock low at least 1.3 us and high 0.6 us ({low * 1e6:.2f}, {high * 1e6:.2f})")
+    middle = numpy.median(chip.sensor.low) + numpy.median(chip.sensor.high)
+    check(2.5e-6 <= middle <= 2.8e-6, f"and no slower than that: {middle * 1e6:.2f} us a bit")
     line = STATUS.findall(bytes(chip.bt_out))
     check(len(line) >= 10 and line[-1] == (b"3.0", b"1.0", b"23.99"), f"status lines with the angles of the sensor: {line[-1:]}")
     check(chip.usb_out.count(b"\xaa\xaa\xf1") + chip.usb_out.count(b"\xaa\xaa\xf2") >= 500, "a USB frame in every tick")
@@ -401,6 +428,7 @@ def main() -> int:
         images[name] = build_target.image(elf)
         check(len(images[name]) <= build_target.PLACES[name][1], f"{name} fits")
     bench(images)
+    arithmetic(images)
     wires(images)
     flash_guard(images)
     update(images)

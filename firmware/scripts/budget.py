@@ -36,8 +36,8 @@ SLOT_A = build_target.PLACES["firmware_a"][0]
 # The busiest second of commands a tick can meet: keys, the joystick, commands and a page of settings, 32 bytes at once.
 BURST = bytes.fromhex("7962080a0d7964002d0a0d7978100010000a0daaaf053132330a0d7962080a0d")
 GROUPS = {
-    "Reading the sensor over its two wires": ("wire_", "softi2c", "clock_", "write_byte", "read_byte", "start", "stop", "imu_", "read_regs"),
-    "Soft-float arithmetic (attitude filter and control law)": ("compiler_rt.", "__aeabi_f", "__aeabi_i2f", "__aeabi_ui2f", "sqrtf"),
+    "Reading the sensor over its two wires": ("sensor_xfer", "i2c_", "imu_", "read_regs"),
+    "Soft-float arithmetic (attitude filter and control law)": ("float_", "add_any", "mul_any", "pack_any", "unpack_any", "compiler_rt.", "__aeabi_f", "__aeabi_i2f", "__aeabi_ui2f", "sqrtf"),
 }
 
 
@@ -175,8 +175,8 @@ def report(r: dict) -> str:
         "|---|---|---|",
         *[f"| {name} | {n:,.0f} | {milliseconds(n):.2f} ms |" for name, n in sorted(r["parts"].items(), key=lambda x: -x[1])],
         "",
-        "More than half of the sensor's share is waiting for the wires. If the bench shows too little room, the chip's own I2C",
-        "unit would shorten it.",
+        "Nearly all of the sensor's share is the bus itself: 156 bits at 400 kHz take 0.39 ms, whatever the program does. If the",
+        "bench shows too little room, the chip's own I2C unit could do that on its own.",
         "",
         f"The main loop locks the tick out for at most {r['longest_lock']:,} instructions ({milliseconds(r['longest_lock']) * 1000:.0f} µs). From power-on to the first tick:",
         f"{r['start_ms']:.0f} ms, without the bootloader.",

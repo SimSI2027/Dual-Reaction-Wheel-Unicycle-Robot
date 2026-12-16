@@ -31,7 +31,8 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `boot/ed25519/` | Monocypher 4.0.2, third party, unchanged (THIRD-PARTY.md) |
 | `boot/bl_verify.c`, `boot/bl_key.h` | 07-bootloader BL-7 and the image header |
 | `scripts/pack_image.py` | 07-bootloader "Image header"; signing with the Python `cryptography` package; test vectors from RFC 8032 |
-| `hal/stm32f1/i2c_soft.c` | I2C-bus specification (NXP UM10204); pins from 01-hardware |
+| `hal/stm32f1/soft_float.c` | IEEE 754 (the number format and its rounding), Arm's run-time ABI IHI 0043 (the names the compiler calls); written from the definition, no other library looked at |
+| `hal/stm32f1/i2c_bits.h`, `i2c_soft.c` | I2C-bus specification (NXP UM10204); pins from 01-hardware |
 | `hal/stm32f1/imu.c` | MPU-6000/6050 register map RM-MPU-6000A; settings from 01-hardware |
 | `hal/stm32f1/eeprom.c` | 24-series datasheet behaviour (random read, page write, acknowledge polling); 06-storage ST-2 |
 | `core/boot_info.h`, `core/update.c` | 07-bootloader BL-4, "At every reset"; SF-19; command `50` of 02-protocol |

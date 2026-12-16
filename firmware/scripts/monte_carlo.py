@@ -9,7 +9,7 @@
 Each robot starts from one of the data pack's 15 fitted plants; then every number of its plant is changed by up to 20 %
 on its own, its sensor noise and jolts by a factor of 0.5 to 2, its balance point lies anywhere in 2.5 to 3.6 deg
 sideways and 0.3 to 1.3 deg front to back, the floor holds 1 to 2 times as much, and the sensor is up to 2 ticks late.
-The body moves without small-angle shortcuts (body.py), and its three reasoned ratios vary too: inertia about the vertical 0.3 to 0.8, the others by 10 and 15 %.
+The body moves without small-angle shortcuts (body.py), and its three reasoned ratios vary too: inertia about the vertical 0.25 to 0.8, the others by 10 and 15 %.
 It starts up to 1 deg off balance, stands, is pushed sideways and front to back, drives forward 2 s, turns 90 deg, stands.
 --script mixed: pushed both ways at once, driven round a curve, pushed again in the middle of the turn. --script hard: pushes twice as hard.
 The real firmware core runs, with its safety rules: a run counts as good only if nothing stops it.
@@ -68,7 +68,7 @@ def robot(number: int, belt: tuple[float, float] | None = None) -> tuple[dict, d
     p["floor"] = rng.uniform(1.0, 2.0)
     if "body" in p:
         shape = np.random.default_rng(290000 + number)
-        p["body"] = {"yaw": shape.uniform(0.3, 0.8), "lever": 0.727 * shape.uniform(0.9, 1.1), "share": 0.76 * shape.uniform(0.85, 1.15)}
+        p["body"] = {"yaw": shape.uniform(0.25, 0.8), "lever": 0.727 * shape.uniform(0.9, 1.1), "share": 0.76 * shape.uniform(0.85, 1.15)}
     extra = {"delay_ticks": int(rng.integers(3)), "noise": noise, "start": (rng.uniform(-0.7, 0.7), rng.uniform(-0.7, 0.7)),
              "push_roll": float(rng.choice([-1, 1]) * rng.uniform(60, 200)), "push_pitch": float(rng.choice([-1, 1]) * rng.uniform(100, 500))}
     return p, extra

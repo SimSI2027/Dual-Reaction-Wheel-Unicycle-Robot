@@ -73,8 +73,8 @@ old model.
 - **What is new**: gravity with the sine, the wheel's push with the cosine; the gyroscopic torques of the reaction wheels; the push to the outside in a curve; the rest of rigid-body
   mechanics. And a blocked reaction wheel no longer pushes the body.
 - **Checked against the laws it must obey**: energy and turning momentum are kept, Newton's law holds while it rolls and turns (`BODY` in `firmware/tests/model/acceptance.py`).
-- **Seen in the recordings**: pitching with both wheels spinning the same way pushes the body sideways, with the sign body.py gives it and 0.3 to 0.4 as ratio of the inertias (28 runs; 4 to 7 times its
-  uncertainty). The push to the outside in a curve shows as well, with about three quarters of the size.
+- **Seen in the recordings**: pitching with both wheels spinning the same way pushes the body sideways, with the sign body.py gives it, 4 to 5 times its uncertainty (25 runs, [coupling.md](../results/coupling.md)).
+  The size asks for a ratio of the inertias of about 0.3, where the mounting angle says 0.6. The push to the outside in a curve shows as well, with 77 to 96 % of the computed size.
 - **Three ratios of inertia are reasoned, not fitted**: near upright they cancel out of everything the recordings show. The Monte Carlo varies them.
 
 `load()` without `full` is unchanged.

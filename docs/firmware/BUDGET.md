@@ -11,22 +11,22 @@ chosen high; bench test B7 measures the real time. The longest tick found in eac
 
 | State | Instructions | Estimate |
 |---|---|---|
-| Motors off, standing ready | 45,440 | 1.26 ms |
-| Balancing | 61,698 | 1.71 ms |
-| Turning by 90° | 61,611 | 1.71 ms |
-| Balancing, 32 bytes of commands in every tick | 63,010 | 1.75 ms |
+| Motors off, standing ready | 32,031 | 0.89 ms |
+| Balancing | 45,427 | 1.26 ms |
+| Turning by 90° | 44,643 | 1.24 ms |
+| Balancing, 32 bytes of commands in every tick | 47,132 | 1.31 ms |
 
-The limit is 2.0 ms of the 5 ms (05-timing); the longest tick takes 1.75 ms. Where an average balancing
+The limit is 2.0 ms of the 5 ms (05-timing); the longest tick takes 1.31 ms. Where an average balancing
 tick goes:
 
 | Part | Instructions | Estimate |
 |---|---|---|
-| Reading the sensor over its two wires | 24,950 | 0.69 ms |
-| Soft-float arithmetic (attitude filter and control law) | 23,809 | 0.66 ms |
-| Everything else | 9,229 | 0.26 ms |
+| Soft-float arithmetic (attitude filter and control law) | 19,558 | 0.54 ms |
+| Reading the sensor over its two wires | 14,205 | 0.39 ms |
+| Everything else | 8,458 | 0.23 ms |
 
-More than half of the sensor's share is waiting for the wires. If the bench shows too little room, the chip's own I2C
-unit would shorten it.
+Nearly all of the sensor's share is the bus itself: 156 bits at 400 kHz take 0.39 ms, whatever the program does. If the
+bench shows too little room, the chip's own I2C unit could do that on its own.
 
 The main loop locks the tick out for at most 393 instructions (11 µs). From power-on to the first tick:
 126 ms, without the bootloader.
@@ -44,7 +44,7 @@ The watchdog resets the chip after 2.0 s without a feed. The longest times witho
 
 | Program | Flash | Limit | Variables | Stack used |
 |---|---|---|---|---|
-| Firmware | 33,912 B | 112,128 B (one slot) | 4,084 B | 1,144 B |
+| Firmware | 36,944 B | 112,128 B (one slot) | 4,012 B | 1,132 B |
 | Bootloader | 19,728 B | 32,768 B | 1,064 B | not measured |
 
 The chip has 49,152 B of RAM.

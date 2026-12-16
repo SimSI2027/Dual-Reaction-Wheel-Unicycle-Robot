@@ -17,7 +17,7 @@ FW = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(FW / "scripts"))
 import host_tests  # noqa: E402  the compiler search, the source lists and the warning flags
 
-BUILD = FW / "build" / "model"
+BUILD = FW / "build" / os.environ.get("FW_MODEL_BUILD", "model")  # another folder: two programs can run side by side
 CONTROL = sorted(p.relative_to(FW).as_posix() for p in (FW / "core").glob("control*.c"))
 HAS_CONTROL = bool(CONTROL)
 
@@ -28,7 +28,7 @@ def build() -> Path:
     flags = host_tests.base_command(cc)
     if os.name != "nt":
         flags.append("-fPIC")
-    obj = "build/model/attitude.o"
+    obj = (BUILD / "attitude.o").relative_to(FW).as_posix()
     subprocess.run([*flags, "-Dattitude_update=attitude_update_real", "-c", "core/attitude.c", "-o", obj], cwd=FW, check=True)
     library = BUILD / ("fwsim.dll" if os.name == "nt" else "fwsim.so")
     control = CONTROL or ["tests/stub/stub_control.c"]

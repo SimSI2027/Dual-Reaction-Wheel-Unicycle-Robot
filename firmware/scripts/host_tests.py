@@ -68,6 +68,7 @@ TESTS = {
     "hal": ["tests/host/test_hal.c", "hal/stm32f1/chip.c", "hal/stm32f1/serial.c", "hal/stm32f1/hal_f103.c", "hal/stm32f1/wiring.c", "hal/stm32f1/ticker.c",
             "hal/stm32f1/i2c_soft.c",
             "hal/stm32f1/imu.c", "hal/stm32f1/eeprom.c", "core/fw_tick.c", *CORE, ATTITUDE, *CONTROL],
+    "soft_float": ["tests/host/test_soft_float.c", "hal/stm32f1/soft_float.c"],
     "bench": ["tests/host/test_bench.c", "bench/bench.c", "bench/bench_delay.c"],
     "bench_look": ["tests/host/test_bench_chip.c", *BENCH_CHIP],
     "bench_push": ["tests/host/test_bench_chip.c", "bench/bench_motor.c", *BENCH_CHIP],

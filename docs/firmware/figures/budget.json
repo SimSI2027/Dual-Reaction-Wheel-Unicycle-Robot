@@ -1,27 +1,27 @@
 {
-  "idle": 45440,
-  "running": 61698,
-  "turning": 61611,
-  "burst": 63010,
+  "idle": 32031,
+  "running": 45427,
+  "turning": 44643,
+  "burst": 47132,
   "parts": {
-    "Everything else": 9229.115,
-    "Reading the sensor over its two wires": 24950.0,
-    "Soft-float arithmetic (attitude filter and control law)": 23809.48
+    "Everything else": 8458.175,
+    "Reading the sensor over its two wires": 14205.0,
+    "Soft-float arithmetic (attitude filter and control law)": 19557.61
   },
   "longest_lock": 393,
   "start_ms": 125.5,
   "firmware": {
-    "flash": 33912,
-    "ram": 4084
+    "flash": 36944,
+    "ram": 4012
   },
   "boot": {
     "flash": 19728,
     "ram": 1064
   },
-  "stack_used": 1144,
+  "stack_used": 1132,
   "check": {
     "image": 112128,
-    "signature_s": 0.326,
+    "signature_s": 0.327,
     "start_s": 0.251
   }
 }
