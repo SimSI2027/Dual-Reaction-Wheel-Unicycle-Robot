@@ -129,6 +129,8 @@ Besides: **0.6.2 on the unicycle**, owner at the robot, firmware 1.0.0: one norm
 `uni record` beside it), the automatic calibration, held directions; the test conductor lying down first, with a real voice and real motor noise. **Bike**:
 battery and charger check, then 0.6.2 on the bike.
 
+**App, next session**: the test of the owed stop (`RobustnessTests`) fails now and then in CI, on `main` too: probably the background write in `StopMarkerFile` starts too late on a busy machine ([S12-LOG](../firmware/S12-LOG.md), end).
+
 **For the owner to decide**: whether the app may ever send the open firmware's update (`50`) and save (`30`) commands; a run limit over 30 s (a 360° turn and
 test U9 need it). Until then both stay out of the app and the scripts.
 

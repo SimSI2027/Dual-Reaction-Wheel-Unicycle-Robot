@@ -93,3 +93,7 @@ turning, a 360° turn on the floor with twice the friction takes 123 s (limit 11
 - **New test** `firmware/scripts/test_export_chain.py`, in CI: simulated USB bytes → toolkit's recorder → app's export → importer, as firmware 2.x and 1.x send them.
 - Firmware 1.x, too, sends its state instead of one step's telemetry: 200 ticks but 199 rows between two states in the pack. The older runs in the pack therefore lack one row a second, and their time runs 0.5 % short. Too little to matter for the model, not changed.
 - The privacy scan names 20 places in this merge, all of them made-up examples in files that are unchanged from public `main`; scanned against `main`, nothing.
+- **CI after the merge: two app tests failed.**
+  - `An_export_has_the_data_packs_form` expected the pack's index without the two columns that step 2 added. Now the export must have exactly the pack's columns. A line of a test; the app itself is unchanged.
+  - `An_owed_stop_is_read_by_the_next_start_and_the_file_goes_with_it` fails now and then, on `main` as well (its run for 0.6.2), and passed there later. It failed after 2.0 s, as long as `StopMarkerFile.Dispose` waits for its background write; probably the
+    write got its thread too late on the busy CI machine. If so, the app could also note an owed stop late when the PC is very busy. For the app's next session, not changed here.
