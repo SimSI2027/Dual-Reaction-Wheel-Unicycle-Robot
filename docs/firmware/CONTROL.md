@@ -122,7 +122,9 @@ robots fell, 123 with the older drive model, as their motors became 10 to 30 % w
   first 5 % are left alone, so a healthy robot drives as before. Forgotten at every start.
 - Smoothing matters. Tick by tick, a command that jumps always seems to be answered too weakly: a motor of full strength was taken for
   one of 89 %, and a full turn ended 4° off instead of 1.5°.
-- **Nothing is learned while the body rocks** (its sideways rate above 3 °/s on average). Too much help makes it rock, and a wheel that
+- **Nothing is learned from a slow wheel** (below 5 units friction decides, not the motor's strength), nor during a turn. Learning there gave
+  healthy robots help they did not need: 1.4 % of them no longer finished a turn in time.
+- **Nor while the body rocks** (its sideways rate above 3 °/s on average). Too much help makes it rock, and a wheel that
   is driven to and fro while it spins seems to lack even more: in 2 of 10,000 robots that fed itself until SF-3 stopped the run.
 - Both reaction wheels at 80 %, 5 minutes: 200 of 200 simulated robots stand, without the correction 142. At 70 %: 197, without 12. Test M18.
 - The half hour now: **296 of 300**, and 245 of 300 with the older drive model. What is left there is the **drive wheel**, which has no such

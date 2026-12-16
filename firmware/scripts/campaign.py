@@ -41,7 +41,7 @@ SETS = {
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--runs", type=int, default=10000)
-    parser.add_argument("--first", type=int, default=40000)
+    parser.add_argument("--first", type=int, default=60000)
     args = parser.parse_args()
     library, sets = str(fwcore.build()), {}
     for name, (slack, delay, script) in SETS.items():

@@ -64,14 +64,14 @@ static const float ROLL_PAST[5] = {0.1118f, 0.1169f, 0.1222f, 0.1278f, 0.0459f};
 #define STALL_ACC         10.0f       /* units/s2 asked for */
 #define STALL_TICKS       16          /* ticks of that without one encoder count: the wheel sticks or is blocked */
 #define STALL_SPEED       0.5f        /* units: so much change of speed asked for, all in all, and not one encoder count (a twentieth of one) */
-#define STALL_STEP        60.0f       /* PWM more per tick then, until it moves or SF-4 stops the run */
+#define STALL_STEP        150.0f      /* PWM more per tick then, until it moves or SF-4 stops the run. S9: 60 took 1.06 s once, M4 allows 1 */
 #define STRENGTH_LEARN    2.0f        /* 1/s: how fast the law finds out that a wheel's motor answers more weakly (warm, battery low) */
 #define STRENGTH_LEAST    1.0f        /* what its commands may be multiplied by */
 #define STRENGTH_MOST     1.6f
 #define STRENGTH_SMOOTH   0.05f       /* a tenth of a second */
 #define STRENGTH_SURE     0.05f       /* so much is left alone: noise, and what the loops bear anyway */
 #define STRENGTH_SWING    3.0f        /* deg/s on the average over the last quarter of a second: rocking */
-#define STRENGTH_SPEED    1.0f        /* units: slower, sticking friction decides, not the motor */
+#define STRENGTH_SPEED    5.0f        /* units: slower, friction decides, not the motor (S9: from 1 on, a wheel with more friction got too much help) */
 #define POSITION_STANDING 1500.0f     /* counts of error the position hold acts on (CT-10) */
 #define POSITION_DRIVING  600.0f
 
@@ -223,14 +223,15 @@ static float wheel_command(const wheel_t *w, float speed, float acc)
  * low battery, gives less of everything: less push, but also less against friction and its own back voltage, and then the wheel
  * stays behind all the time. So its commands are multiplied by what it lacked lately.
  * That must not feed itself (S9): too much of it makes the body rock sideways, and a wheel that is driven to and fro while it
- * spins seems to lack even more, and so on until SF-3 stops the run. So while the body rocks, nothing is learned.
+ * spins seems to lack even more, and so on until SF-3 stops the run. So while the body rocks, nothing is learned; nor during a
+ * turn, whose short bursts and the slow braking after them would change the help from burst to burst.
  */
 static void learn_strength(answer_t *w, const wheel_t *m, float speed)
 {
     const float gained = speed - w->speed, u = w->u[2], push = u * speed > 0.0f ? m->push : m->brake;
-    const bool turning = fabsf(speed) > STRENGTH_SPEED && speed * w->speed > 0.0f;
+    const bool spinning = fabsf(speed) > STRENGTH_SPEED && speed * w->speed > 0.0f;
     w->speed = speed;
-    if (c.swing > STRENGTH_SWING || !turning || fabsf(u) >= (float)FLY_CMD_MAX) { return; }
+    if (control_turning() || c.swing > STRENGTH_SWING || !spinning || fabsf(u) >= (float)FLY_CMD_MAX) { return; }
     /* Both smoothed first: command and answer jump from tick to tick, and the answer is spread over some ticks. Tick by tick,
        a jumping command would always seem to be answered too weakly. */
     w->lacked += STRENGTH_SMOOTH * (w->acc[2] - 200.0f * gained - w->lacked);

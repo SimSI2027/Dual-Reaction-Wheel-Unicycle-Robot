@@ -128,3 +128,19 @@ without any lockout. The guessing now reaches all 90, and the same loop must sta
 | without the weak-motor correction | 190 | 177 |
 | with it, driving off at 10 units a second | 295 | 225 |
 | **now** | **296** | **245** |
+
+### And it cost turns: fixed
+
+- Compared with the study, fewer robots ended their 90° turn in time: 9569 to 9589 of 10,000 instead of about 9700. Switching single parts off named the weak-motor correction. It learned from wheels that
+  hardly turned, where friction decides, and it changed the help between the bursts of a turn.
+- Now it learns only from wheels above 5 units, and not during a turn. Robots 10000 to 19999: **9700 turns instead of 9647** (with only the second change), and no robot is stopped for a fast wheel any more;
+  5 fall, all five of the kind that falls faster than any recorded robot. Half an hour: 285 of 290, both wheels at 70 %: 196 of 200, both unchanged.
+- Tried and dropped: help only for pushing commands (145 instead of 148 of 150 half hours), slower learning (103 instead of 147 of 150 at 70 %), a dead band of 15 %, a lower limit for the help.
+
+### A blocked wheel once took 1.06 s (M4: 1 s): fixed
+
+- Robot 8496, older drive model, wheel B blocked while the robot stood with hardly any sway. The wheel was found stuck after 0.5 s, then the command climbed by 60 a tick to the limit SF-4 looks for.
+  Now by 150 (`STALL_STEP`): at most 0.90 s in 2000 blocked wheels, 0.44 instead of 0.60 s in the middle.
+- Robot 7998, grabbed 0.02° from its balance point: for 6 s its wheels did not move at all, then they ran away and were stopped within 0.7 s. Nothing is wrong there; the script now counts the time for
+  a grabbed robot from where its wheels begin to run.
+
