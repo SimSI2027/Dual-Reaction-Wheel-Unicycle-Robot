@@ -72,7 +72,7 @@
    "reason": 24
   }
  ],
- "turned_within_5_deg": 973,
+ "turned_within_5_deg": 980,
  "sway_roll": {
   "median": 0.08,
   "p95": 0.17,
@@ -84,28 +84,28 @@
   "worst": 1.63
  },
  "lean_after_push": {
-  "median": 1.75,
-  "p95": 3.12,
-  "worst": 7.14
+  "median": 1.73,
+  "p95": 3.19,
+  "worst": 8.99
  },
  "opposed": {
   "median": 0.14,
-  "p95": 1.51,
-  "worst": 12.58
+  "p95": 1.55,
+  "worst": 7.48
  },
  "fastest_wheel": {
-  "median": 56.0,
-  "p95": 61.0,
-  "worst": 69.0
+  "median": 55.0,
+  "p95": 61.35,
+  "worst": 71.0
  },
  "turn_error": {
-  "median": 0.4,
-  "p95": 1.45,
-  "worst": 26.07
+  "median": 0.41,
+  "p95": 1.31,
+  "worst": 18.36
  },
  "estimate_error": {
   "median": 0.03,
-  "p95": 0.12,
-  "worst": 0.33
+  "p95": 0.13,
+  "worst": 0.47
  }
 }

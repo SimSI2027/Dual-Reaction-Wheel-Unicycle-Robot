@@ -33,6 +33,26 @@ exception (7.46 s) and passed with the clause as first written (2.33 s at most).
 **M14 failed as well** with the sensor put right: started in the air, the wheel reached 34 (limit 25), because SF-21's start rule looked at the estimated pitch. It now asks the gyro's own angle too, which only adds stops (question Q31).
 M14: 22 at most. No limit was changed. Keeping the filter from being misled was tried first and does not work: healthy robots disagree with their accelerometer by up to 23° for 0.1 s, lifted ones by 7 to 12.
 
+**The proof, on the clause as it is now** (`false_stops.py`, robots 120000 to 129999, every set on both drives, [figures/false-stops.json](figures/false-stops.json)): **0 false stops in 160,000 robots.**
+
+| Set, 10,000 robots a drive | Stood without the clause: belt | older drive | Longest stretch of those ticks (200 stop): belt | older drive |
+|---|---|---|---|---|
+| steady: 8 s forward, 8 s back; carpet up to 4°, slopes up to ±4°, motors at 60 to 100 % | 8591 | 3712 | 132 | 186 |
+| carpet: the same, 2 to 4° and motors at 60 to 85 % | 7038 | 1032 | 123 | 230 (it fell anyway) |
+| starts: ten presses to and fro | 8387 | 3878 | 112 | 173 |
+| pushed: six of 400 to 1000 °/s², two while driving | 7736 | 2965 | 126 | 176 |
+| weak: motors at 35 to 60 %, no healthy robot | 1692 | 40 | 284 (it fell anyway) | 321 (it fell anyway) |
+| normal, mixed, twice as hard (hard floor) | 9960, 9959, 9841 | 9955, 9955, 9942 | 18 | 108 |
+
+Where the clause did stop a robot, that robot fell or was stopped a moment later without it, too.
+
+**What it is for:** lifted with a motor that ends at 20 to 25 counts a tick, 24 of 18,010 robots ran on for more than 3 s without the clause, **4 with it** (122706, 123049, 125496, 127226). All four were lifted in perfect balance, every wheel at
+rest for seconds (no hazard, Q27); once the drive wheel ran they were stopped within about 2 s. 127226 never began.
+The margin on the older drive is small (186 of 200 ticks); on the belt, the closer model, it is a third.
+
+**Found on the way, about the robot and not the rule:** on the older drive model two robots in three do not last through 8 s of driving to and fro on such floors with such motors; with the belt, one in seven. One at a time, on the older drive: a motor at 80 % costs
+15 of 100, a carpet of 3° 34 of 100 (200 robots each); slopes of 4° next to nothing. The simulation's carpet is statics, not a fit. First long drive: hard floor, full battery.
+
 ## Step 2: the heading and the warm gyro
 
 **Cause.** The heading's bias could move by only 0.03 °/s from the one found at rest; a warm gyro drifts by up to 1.5. A limit that simply grows with time (FABLE-S10, plan 3) would also learn a body that really creeps round, which an existing
