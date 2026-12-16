@@ -94,6 +94,7 @@ R1_EXPECTED = {
     "2026-12-14-s4-07": (11, 0.20),
 }
 R1_TOLERANCE = 0.02
+R1_VISIBLE = ("1", "3", "4", "5", "6", "11")
 TICK = 0.005
 
 
@@ -258,29 +259,45 @@ def check_f1_with_data_pack(path: Path) -> int:
     return 0 if ok else 1
 
 
-def run_rows(run_id: str) -> list[str]:
+def run_rows(run_id: str, pack: Path = PACK) -> list[str]:
     """The rows of one run from the first tick with a motor command to the first tick after the last one."""
-    with gzip.open(PACK / "runs" / f"{run_id}.csv.gz", "rt", encoding="utf-8") as f:
+    with gzip.open(pack / "runs" / f"{run_id}.csv.gz", "rt", encoding="utf-8") as f:
         rows = list(csv.reader(f))[1:]
     on = [i for i, r in enumerate(rows) if any(float(x) != 0 for x in r[10:13])]
     return [" ".join(r[1:3] + r[4:13]) for r in rows[on[0]: on[-1] + 2]]
 
 
-def replay(exe: Path) -> int:
-    with open(PACK / "runs" / "index.csv", encoding="utf-8") as f:
-        runs = [row["run"] for row in csv.DictReader(f)]
+def usb_runs(pack: Path = PACK) -> dict[str, dict]:
+    """The data pack's runs at 200 Hz, run -> its line of the index. Those that Bluetooth carried have neither rates nor motor commands."""
+    with open(pack / "runs" / "index.csv", encoding="utf-8") as f:
+        return {row["run"]: row for row in csv.DictReader(f) if row["source"] == "usb"}
+
+
+def r1_expected(row: dict) -> tuple[int, float] | None:
+    """What R1 must find in a run: the list above for the first 30, the robot's own word for one that ran on this firmware. Reasons that the
+    recording cannot show (battery, link, sensor, lateness) are not expected."""
+    if row["firmware"].startswith("open") and row["firmware_reason_after"] in R1_VISIBLE:
+        return int(row["firmware_reason_after"]), float(row["seconds_on"])
+    return R1_EXPECTED.get(row["run"])
+
+
+def replay(exe: Path, pack: Path = PACK, only: str = "") -> int:
+    """R1. only: the runs of one session, for runs that were just imported."""
+    rows = usb_runs(pack)
+    runs = [run for run in rows if run.startswith(only)]
     failures = 0
     print(f"R1: {len(runs)} runs through the running rules")
     for run_id in runs:
-        out = subprocess.run([str(exe)], input="\n".join(run_rows(run_id)) + "\n", capture_output=True, text=True,
+        out = subprocess.run([str(exe)], input="\n".join(run_rows(run_id, pack)) + "\n", capture_output=True, text=True,
                              check=True).stdout.split()
         reason, tick = int(out[0]), int(out[1])
-        want = R1_EXPECTED.get(run_id)
+        want = r1_expected(rows[run_id])
         if want is None:
             ok = reason == 0
             text = "no trip" if ok else f"UNEXPECTED trip, reason {reason} at {tick * TICK:.3f} s"
         else:
-            ok = reason == want[0] and abs(tick * TICK - want[1]) <= R1_TOLERANCE + 1e-9
+            near = R1_TOLERANCE if run_id in R1_EXPECTED else 0.05  # the robot's own stop: the recording has gaps, and shows it a step or two later
+            ok = reason == want[0] and abs(tick * TICK - want[1]) <= near + 1e-9
             text = f"reason {reason} at {tick * TICK:.3f} s (expected {want[0]} at {want[1]:.3f} s)"
         failures += not ok
         print(f"  {'ok  ' if ok else 'FAIL'} {run_id}: {text}")
@@ -288,12 +305,12 @@ def replay(exe: Path) -> int:
 
 
 def model_tests() -> int:
-    """The tests in closed loop with the data pack's plant (tests/model/) and R7, in processes of their own."""
+    """The tests in closed loop with the data pack's plant (tests/model/), R7 and R8, in processes of their own."""
     if importlib.util.find_spec("numpy") is None:
-        print("SKIP model tests and R7: need numpy (requirements-test.txt)")
+        print("SKIP model tests, R7 and R8: need numpy (requirements-test.txt)")
         return 0
     failures = 0
-    for script in ("tests/model/acceptance.py", "tests/replay/r7.py"):
+    for script in ("tests/model/acceptance.py", "tests/replay/r7.py", "tests/replay/r8.py"):
         result = subprocess.run([sys.executable, script], cwd=FW, capture_output=True, text=True, encoding="utf-8")
         print(result.stdout.rstrip())
         if result.returncode != 0:

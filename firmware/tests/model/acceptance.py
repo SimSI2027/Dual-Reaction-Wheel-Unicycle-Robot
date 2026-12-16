@@ -551,7 +551,7 @@ def att(fw, check):
     """Not one of 08-acceptance's: the filter on the data pack's real gyro. The comparison is with the old sensor program,
     which is no exact truth: its pitch moves by up to 1.5 deg against its own gyro while the robot drives (run u10-10)."""
     with open(PACK / "runs" / "index.csv", encoding="utf-8") as f:
-        ids = [row["run"] for row in csv.DictReader(f) if float(row["seconds_on"]) >= 8.0]
+        ids = [row["run"] for row in csv.DictReader(f) if row["source"] == "usb" and float(row["seconds_on"]) >= 8.0]
     results = {run_id: recorded_motion(run_id) for run_id in ids}
     for run_id, (_, _, rms_roll, rms_pitch) in results.items():
         check.ok(rms_roll <= 0.5 and rms_pitch <= 0.5, f"{run_id}: RMS error roll {rms_roll:.2f}, pitch {rms_pitch:.2f} deg")

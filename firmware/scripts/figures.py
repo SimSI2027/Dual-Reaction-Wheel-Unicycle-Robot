@@ -9,7 +9,6 @@ Needs requirements-tools.txt. Builds into firmware/build/ only; no robot.
 
 from __future__ import annotations
 
-import csv
 import io
 import json
 import math
@@ -64,8 +63,7 @@ def save(fig, name: str) -> None:
 def replay_figure(cc: list[str]) -> None:
     """R1: how long each recorded run had its motors on, and where the open firmware's rules would have stopped it."""
     exe = host_tests.build(cc, "replay_cli", host_tests.REPLAY, False)
-    with open(host_tests.PACK / "runs" / "index.csv", encoding="utf-8") as f:
-        ids = [row["run"] for row in csv.DictReader(f)]
+    ids = list(host_tests.usb_runs())
     runs = []
     for run_id in ids:
         rows = host_tests.run_rows(run_id)
@@ -84,7 +82,7 @@ def replay_figure(cc: list[str]) -> None:
     ax.invert_yaxis()
     bare(ax)
     ax.set_xlabel("seconds with the motors on")
-    ax.set_title("Safety rules replayed over the 30 recorded runs", loc="left", fontsize=11, pad=28)
+    ax.set_title(f"Safety rules replayed over the {len(runs)} recorded runs", loc="left", fontsize=11, pad=28)
     ax.legend(handles=[Patch(color=BAR, label="the run as recorded"),
                        plt.Line2D([], [], marker="o", linestyle="", color=ORANGE, markersize=8, label="a rule would stop it here")],
               loc="lower left", bbox_to_anchor=(0, 1.0), ncol=2, frameon=False, fontsize=9)
