@@ -28,7 +28,8 @@ sensor feels of the body's own swing, known from the gyro and the sensor's heigh
 The gyro's bias is learned in any second in which nothing moves. While running, the heading's bias is learned only in seconds in which
 the control law knows that the floor holds the body (`attitude_heading_held`), at most 0.03 °/s away from the one found at rest. *(S7)* The wheel rolls to and fro
 even then and takes the heading along a slight arc; a line fitted through those seconds, turn against way rolled, tells the two apart. The
-heading drifts 0.25° in two minutes of turning instead of 1.0° (standard deviation, 20 simulated runs).
+heading drifts 0.25° in two minutes of turning instead of 1.0° (standard deviation, 20 simulated runs). *(S9)* The heading is the direction the body
+faces, not the sum of its turn about the vertical: the two drift apart when it sways ([TRIG-STUDY.md](TRIG-STUDY.md)).
 
 ## The three loops
 

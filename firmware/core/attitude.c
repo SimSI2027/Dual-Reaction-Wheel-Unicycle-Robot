@@ -97,6 +97,16 @@ static void normalise(float v[3])
     for (int i = 0; i < 3; i++) { v[i] /= n; }
 }
 
+/*
+ * How fast the direction the body faces changes, deg/s: not the turn about the vertical. A body that leans sideways while it rocks
+ * front to back turns a little about the vertical with every swing and faces the same way as before. The rates without the part
+ * about the pitch axis, divided by cos2(roll); near upright only, where its series will do.
+ */
+static float heading_rate(const float rate[3], const float u[3])
+{
+    return (rate[0] * u[0] + rate[2] * u[2]) * (1.0f + u[1] * u[1]) / GYRO_COUNTS_PER_DEG_S;
+}
+
 void attitude_heading_held(bool held) { a.held = held; }
 
 static void watch_heading(float rate, int16_t drive)
@@ -196,12 +206,9 @@ static void turn_up(const float w[3])
 /* The gyro's part of a turn: rates in counts, for this many ticks. */
 static void turn_by_rates(const float rate[3], float ticks)
 {
-    float w[3], turn = 0.0f;
-    for (int i = 0; i < 3; i++) {
-        turn += rate[i] * a.up[i];
-        w[i] = rate[i] * RAD_PER_COUNT * DT_S * ticks;
-    }
-    a.heading += turn * ticks * (DT_S / GYRO_COUNTS_PER_DEG_S);
+    float w[3];
+    for (int i = 0; i < 3; i++) { w[i] = rate[i] * RAD_PER_COUNT * DT_S * ticks; }
+    a.heading += heading_rate(rate, a.up) * ticks * DT_S;
     turn_up(w);
 }
 
@@ -278,7 +285,7 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
             if (motors_on && pull > 0.0f) { a.bias[i] -= (roll ? BIAS_SIDEWAYS : BIAS_RUNNING) * DT_S / RAD_PER_COUNT * err[i]; }
             w[i] = (a.rate[i] * RAD_PER_COUNT + (roll ? PULL_SIDEWAYS : pull) * ticks * err[i]) * DT_S;
         }
-        a.heading += (a.rate[0] * u[0] + a.rate[1] * u[1] + a.rate[2] * u[2]) * (DT_S / GYRO_COUNTS_PER_DEG_S);
+        a.heading += heading_rate(a.rate, u) * DT_S;
         turn_up(w);
     } else if (a.have && a.missed < MISSED_MOST) {
         a.missed++;
@@ -298,10 +305,9 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
     out->rate_yaw = a.rate[2];
     /* How fast the angles themselves change: a body that turns while it leans shows part of the turn in the other two
        axes. Near upright only (the control law's range): the division by cos(roll) is replaced by its series. */
-    float turn = a.rate[0] * u[0] + a.rate[1] * u[1] + a.rate[2] * u[2];
-    float yy = y * y;
+    const float yy = y * y, turn = heading_rate(a.rate, u);
     out->roll_rate = (a.rate[0] * u[2] - a.rate[2] * u[0]) * (1.0f + 0.5f * yy) / GYRO_COUNTS_PER_DEG_S;
-    out->pitch_rate = (turn * y - a.rate[1]) * (1.0f + yy) / GYRO_COUNTS_PER_DEG_S;
-    out->turn_rate = turn / GYRO_COUNTS_PER_DEG_S;
+    out->pitch_rate = turn * y - a.rate[1] / GYRO_COUNTS_PER_DEG_S;
+    out->turn_rate = turn;
     out->settled = a.settled;
 }

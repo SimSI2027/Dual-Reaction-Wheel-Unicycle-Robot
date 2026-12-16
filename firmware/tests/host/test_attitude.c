@@ -257,6 +257,30 @@ static double rocking(float height)
     return worst;
 }
 
+/*
+ * S9: a body that sways in a circle, sideways and front to back, without ever turning: the turn about the vertical adds up (a cone,
+ * 0.12 deg each time round here), the heading does not move.
+ */
+static void test_circling(void)
+{
+    fresh(&SIM);
+    rest(4.5, 1.0, 2.0);
+    const double h0 = at.heading_deg;
+    double worst = 0;
+    motion_t m = {4.5, 1, 0, 0, 0, 0, 0};
+    for (int i = 1; i <= 12000; i++) {
+        const double w = 2 * 3.14159265358979, t = i * DT;
+        m.r = 3 + 1.5 * cos(w * t);
+        m.p = 1 + 1.5 * sin(w * t);
+        m.dr = -1.5 * w * sin(w * (t - DT / 2)); /* what a gyro tells of this step */
+        m.dp = 1.5 * w * cos(w * (t - DT / 2));
+        step(&m, true);
+        worst = fmax(worst, fabs(at.heading_deg - h0));
+    }
+    if (worst >= 0.5) { printf("  a minute of circling: the heading moved by %.2f deg\n", worst); }
+    CHECK(worst < 0.5);
+}
+
 static void test_swing(void)
 {
     CHECK(rocking(0.2f) < 0.12);
@@ -383,6 +407,7 @@ int main(void)
     test_rest();
     test_drift();
     test_held_heading();
+    test_circling();
     test_swing();
     test_driving();
     test_samples();

@@ -74,3 +74,18 @@ without any lockout. The guessing now reaches all 90, and the same loop must sta
 - Belt, normal script, robots 10000 to 19999: 5 fall (10757, 13262, 14130, 15782, 17097), all front to back. One cause: the one recorded fit that falls fastest (plant 4), made 3 to 19 % faster
   still, and nearly always with a weak, slow drive as well. The swing grows until SF-5 ends it. This is the edge of what that drive can do, outside everything recorded; no fault in the program.
 - Reason 24 (27 of 10,000) is no fall: the start is refused because the sensor is too noisy to settle.
+
+### 10,000 robots with a fault each
+
+- New: `scripts/fault_campaign.py`, 20 faults, each robot one of them at a moment of its own. Belt: 9963 judged, 1 not as it should be; older drive: 9951 judged, 7. Every fault that must stop the robot did so,
+  for the right reason and in time. The 8 are robots that should have stood on and fell; 5 of them fall without the fault as well, the other 3 are older-drive robots of the same weak kind
+  (next point). The script now tells these apart.
+- The player went on delivering frames that were on their way when the link was cut: fixed (in the simulation only).
+- `test_rules.py --each 20` on the emulated chip, 460 faults: 1 failed. **A lifted robot stopped after 3.14 s, M16 says 3 s.** Of 3000 calm robots lifted, 5 need more than 3 s, at most 4.1 s.
+  Only SF-3's time could change that: a question for the owner (Q26), with numbers. Test and rule are unchanged.
+
+## Step 1, end: the sines
+
+- [TRIG-STUDY.md](TRIG-STUDY.md). Eight variants, six sets of 10,000 robots each. Only the heading is worth it: it summed the turn about the vertical, which a swaying body has without ever turning.
+  Adopted in `attitude.c`; test `test_circling`, failed before. Repeated on the new law with robots 30000 to 31999: within 5° of the turn 1907 instead of 1860 (older drive), 1913 instead of 1893 (belt).
+- All host tests, 84 checks on the emulated chip and the budget pass: worst step still 1.43 ms.

@@ -175,6 +175,8 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
             angle = None
             if link:
                 pending += joystick(None)
+        if not link:  # whatever is asked for now never arrives
+            pending.clear()
         if link and k % HEARTBEAT_TICKS == 0 and not pending:
             pending += joystick(angle)
 

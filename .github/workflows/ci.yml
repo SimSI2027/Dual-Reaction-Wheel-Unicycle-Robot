@@ -116,6 +116,12 @@ jobs:
       - name: The same 200 on the older drive model, without a belt
         run: python3 firmware/scripts/monte_carlo.py --runs 200 --older-drive --least 0.96
         timeout-minutes: 10
+      - name: 200 robots, each with one fault; stands on or stops, as the specification says
+        run: python3 firmware/scripts/fault_campaign.py --runs 200
+        timeout-minutes: 10
+      - name: Ten minutes at a stretch while motors and sensor get warm
+        run: python3 firmware/scripts/soak.py --runs 8 --minutes 10
+        timeout-minutes: 10
 
   firmware-target:
     name: Firmware for the chip, on an emulated chip
@@ -137,3 +143,29 @@ jobs:
         timeout-minutes: 20
       - name: Time and size budget
         run: python3 firmware/scripts/budget.py
+
+  firmware-campaign:
+    name: Firmware on the emulated chip, small campaigns
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Python packages for the tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --only-binary=:all: -r firmware/requirements-tools.txt
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Every safety rule, with its fault
+        run: python3 firmware/tests/target/test_rules.py
+        timeout-minutes: 15
+      - name: Updates with the power cut
+        run: python3 firmware/tests/target/test_power.py --cuts 20
+        timeout-minutes: 10
+      - name: Random bytes to firmware and bootloader
+        run: python3 firmware/tests/target/fuzz.py --jobs 1
+        timeout-minutes: 10
+      - name: The bench session of the guide
+        run: python3 firmware/tests/target/test_bench_day.py --robots 1
+        timeout-minutes: 10

@@ -6,6 +6,7 @@ The same simulated robots, with the body's full motion, under several versions o
     python firmware/scripts/trig_study.py                      # every variant; writes docs/firmware/figures/trig-study.json
     python firmware/scripts/trig_study.py --runs 500 gyro sine  # fewer robots, only these; writes nothing
 
+The committed figures are from before the heading was corrected: there "today" is today's "turn", and "heading" is what was adopted.
 Each variant is today's source with a few lines exchanged (VARIANTS), so a line that has changed since stops this script instead of
 measuring something else. Verdict and tables: docs/firmware/TRIG-STUDY.md. Nothing here touches a robot.
 """
@@ -54,11 +55,10 @@ def spins(share: float, curve: float = 1.0) -> list:
     return [(at[0], at[1], text)]
 
 
-HEADING = [(ATTITUDE, "    float turn = a.rate[0] * u[0] + a.rate[1] * u[1] + a.rate[2] * u[2];\n    float yy = y * y;",
-            "    float yy = y * y;\n    float turn = (a.rate[0] * u[0] + a.rate[2] * u[2]) * (1.0f + yy);"),
-           (ATTITUDE, "out->pitch_rate = (turn * y - a.rate[1]) * (1.0f + yy)", "out->pitch_rate = (turn * y - a.rate[1])"),
-           (ATTITUDE, "a.heading += (a.rate[0] * u[0] + a.rate[1] * u[1] + a.rate[2] * u[2]) * (DT_S",
-            "a.heading += (a.rate[0] * u[0] + a.rate[2] * u[2]) * (1.0f + u[1] * u[1]) * (DT_S")]
+TURN = [(ATTITUDE, "return (rate[0] * u[0] + rate[2] * u[2]) * (1.0f + u[1] * u[1]) / GYRO_COUNTS_PER_DEG_S;",
+         "return (rate[0] * u[0] + rate[1] * u[1] + rate[2] * u[2]) / GYRO_COUNTS_PER_DEG_S;"),
+        (ATTITUDE, "out->pitch_rate = turn * y - a.rate[1] / GYRO_COUNTS_PER_DEG_S;",
+         "out->pitch_rate = (turn * y - a.rate[1] / GYRO_COUNTS_PER_DEG_S) * (1.0f + yy);")]
 ROTATION = [(ATTITUDE, "a.up[i] += d[i] + 0.5f * dd[i];", "a.up[i] += (1.0f - ww / 6.0f) * d[i] + (0.5f - ww / 24.0f) * dd[i];"),
             (ATTITUDE, "    for (int i = 0; i < 3; i++) { a.up[i] += (1", "    const float ww = w[0] * w[0] + w[1] * w[1] + w[2] * w[2];\n    for (int i = 0; i < 3; i++) { a.up[i] += (1"),
             (ATTITUDE, "const float push = (float)(enc_drive", "const float level = 1.0f / sqrtf(1.0f - a.up[1] * a.up[1] + 1e-6f);\n        const float push = level * (float)(enc_drive")]
@@ -67,11 +67,11 @@ VARIANTS: dict[str, list] = {
     "today": [],
     "sine": SINES,                                     # gravity with the sine wherever the law and the estimates compute with it
     "rotation": ROTATION,                              # the attitude's turn to fourth order, the wheel's push exactly along the heading
-    "heading": HEADING,                                # the heading's own rate instead of the turn about the vertical
+    "turn": TURN,                                      # as it was before S9: the turn about the vertical instead of the heading's own rate
     "gyro": [*spins(0.6, 0.0), *KNOWN],                # the reaction wheels' gyroscopic pushes, known beforehand
     "gyro half": [*spins(0.3, 0.0), *KNOWN],           # the same with the size the recordings show
     "curve": [*spins(0.0, 1.0), *KNOWN],               # the push to the outside in a curve (and the part of the pitch that is certain)
-    "all": [*SINES[:2], *SINES[3:], *HEADING, *ROTATION, *spins(0.4), *KNOWN],
+    "all": [*SINES[:2], *SINES[3:], *ROTATION, *spins(0.4), *KNOWN],
 }
 SETS = {"normal": [], "mixed": ["--script", "mixed"], "hard": ["--script", "hard"]}
 DRIVES = {"belt": [], "older drive": ["--older-drive"]}
