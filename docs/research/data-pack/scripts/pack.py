@@ -16,10 +16,22 @@ COLUMNS = ("t", "roll", "pitch", "yaw", "gyro_roll", "gyro_pitch", "gyro_yaw", "
 STORED_ZERO = (3.0, 1.0)  # roll and pitch zero stored in the robot in every recorded run (degrees)
 
 
-def index() -> list[dict]:
-    """One dict per run (runs/index.csv)."""
+HELD_OUT = ("2026-12-13-u10-2-00", "2026-12-13-u10-4-00", "2026-12-13-u10-5-01", "2026-12-13-u10-11-00")  # of the first 30 runs
+FIRST_SESSIONS = ("2026-12-13-", "2026-12-14-s")
+
+
+def index(every: bool = False) -> list[dict]:
+    """One dict per run (runs/index.csv): the runs recorded at 200 a second. every: also those that Bluetooth carried, about 5 a
+    second and without rates, heading and motor commands. No table and no fit can use those."""
     with open(ROOT / "runs" / "index.csv", encoding="utf-8") as f:
-        return list(csv.DictReader(f))
+        return [row for row in csv.DictReader(f) if every or row["source"] == "usb"]
+
+
+def held_out() -> set[str]:
+    """Runs that no fit may use, so that they can judge it: the four of the first 30, and of everything imported later the
+    second, sixth, tenth ... run of 5 s or more, in the order of the index."""
+    later = [m["run"] for m in index() if not m["run"].startswith(FIRST_SESSIONS) and float(m["seconds_on"]) >= 5]
+    return set(HELD_OUT) | set(later[1::4])
 
 
 def run(run_id: str) -> dict[str, np.ndarray]:
@@ -27,7 +39,7 @@ def run(run_id: str) -> dict[str, np.ndarray]:
     with gzip.open(ROOT / "runs" / f"{run_id}.csv.gz", "rt", encoding="utf-8") as f:
         rows = list(csv.reader(f))
     assert tuple(rows[0]) == COLUMNS, rows[0]
-    data = np.array(rows[1:], dtype=float)
+    data = np.array([[x or "nan" for x in row] for row in rows[1:]], dtype=float)  # empty: Bluetooth does not carry it
     out = {name: data[:, k] for k, name in enumerate(COLUMNS)}
     out["on"] = (out["pwm_a"] != 0) | (out["pwm_b"] != 0) | (out["pwm_c"] != 0)
     return out

@@ -27,7 +27,7 @@ T = pack.TICK
 MODEL = pack.ROOT / "model"
 W2 = 49.38937204604392           # 1/s2, how fast it falls front to back: kept from params.json
 ON_BODY = 0.0465                 # share of the turn rate in the front-to-back gyro: it sits on a leaning body
-HELD_OUT = ("2026-12-13-u10-2-00", "2026-12-13-u10-4-00", "2026-12-13-u10-5-01", "2026-12-13-u10-11-00")
+HELD_OUT = pack.held_out()
 TRAVEL = 14                      # counts on both sides of a turning point that counts as a reversal
 WIDTHS = np.arange(0, 20.5, 1.0)
 
@@ -261,7 +261,7 @@ def fit_all() -> dict:
     with multiprocessing.Pool(maxtasksperchild=1) as pool:
         fits = pool.map(fit, jobs, chunksize=1)
     runs = load()
-    held = windows({i: runs[i] for i in HELD_OUT})
+    held = windows({i: runs[i] for i in ids if i in HELD_OUT})
     rounded = lambda p: {n: float(f"{p[n]:.4g}") for n in NAMES}
     return {"about": "The drive with a slack belt: equations in dyn.belt_step, fitted by scripts/belt.py --fit. Replaces the "
                      "drive part of params.json's pitch numbers; w2 and ng stay.",

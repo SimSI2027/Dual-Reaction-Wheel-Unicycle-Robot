@@ -29,6 +29,7 @@ Faults and conditions (attributes, change them at any time):
 """
 import json
 import math
+import os
 import pathlib
 import sys
 
@@ -39,14 +40,15 @@ import body
 import dyn
 
 ROOT = pathlib.Path(__file__).resolve().parent
+NUMBERS = pathlib.Path(os.environ.get('UNICYCLE_MODEL') or ROOT)   # another folder with params.json and belt.json: a fit on trial
 DT = dyn.DT
 
 def load(which='nominal', belt=False, full=False):
     """'nominal' -> one parameter set; 'spread' -> list of all fitted variants (the nominal first). belt: the drive with a
     slack belt, each variant with its own fit of it. full: the body as in body.py, with its reasoned ratios."""
-    j = json.loads((ROOT / 'params.json').read_text()); sets = [j['nominal']] + j['spread']
+    j = json.loads((NUMBERS / 'params.json').read_text()); sets = [j['nominal']] + j['spread']
     if belt:
-        b = json.loads((ROOT / 'belt.json').read_text())
+        b = json.loads((NUMBERS / 'belt.json').read_text())
         for p, q in zip(sets, [b['nominal']] + b['spread']): p['pitch'] = {'w2': p['pitch']['w2'], 'ng': p['pitch']['ng'], **q}
     if full:
         for p in sets: p['body'] = dict(body.BODY)

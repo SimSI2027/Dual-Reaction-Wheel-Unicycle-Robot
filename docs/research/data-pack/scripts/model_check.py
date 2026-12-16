@@ -17,13 +17,13 @@ import json
 import sys
 
 import numpy as np
-from pack import GYRO_PER_DEG_S, ROOT, index, run
+from pack import GYRO_PER_DEG_S, ROOT, held_out, index, run
 
 sys.path.insert(0, str(ROOT / "model"))
 import dyn
 import plant
 
-HELD_OUT = {"2026-12-13-u10-2-00", "2026-12-13-u10-4-00", "2026-12-13-u10-5-01", "2026-12-13-u10-11-00"}
+HELD_OUT = held_out()
 WINDOW = 100  # ticks (0.5 s)
 STEP = 50
 

@@ -156,12 +156,18 @@ def main() -> None:
                 "ended_by": note.get("ended_by", ""),
                 "keys": note.get("keys", ""),
                 "note": note.get("note", ""),
+                "source": "usb", "rate_hz": "200",
             })
-    with open(args.out / "runs" / "index.csv", "w", newline="", encoding="utf-8") as f:
+    # sessions that import_session.py added stay as they are
+    path, own = args.out / "runs" / "index.csv", {src["session"] for src in sources["recordings"]}
+    if path.exists():
+        with open(path, encoding="utf-8") as f:
+            index += [row for row in csv.DictReader(f) if row["session"] not in own]
+    with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(index[0]), lineterminator="\n")
         w.writeheader()
         w.writerows(index)
-    print(f"{len(index)} stretches written to {args.out / 'runs'}")
+    print(f"{len(index)} stretches listed in {args.out / 'runs'}")
 
 
 if __name__ == "__main__":
