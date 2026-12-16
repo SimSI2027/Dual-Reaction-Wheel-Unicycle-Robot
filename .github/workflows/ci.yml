@@ -120,8 +120,10 @@ jobs:
         run: python3 firmware/scripts/fault_campaign.py --runs 200
         timeout-minutes: 10
       - name: The rare robots that once fell
+        if: success() || failure()  # a red step above must not hide this one
         run: python3 firmware/scripts/rare_robots.py
       - name: Ten minutes at a stretch while motors and sensor get warm
+        if: success() || failure()  # a red step above must not hide this one
         run: python3 firmware/scripts/soak.py --runs 8 --minutes 10
         timeout-minutes: 10
 

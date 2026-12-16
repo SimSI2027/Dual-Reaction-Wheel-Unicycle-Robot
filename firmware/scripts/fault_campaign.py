@@ -84,9 +84,6 @@ def one(job: tuple) -> dict:
         return {**result, "what": "WRONG" if alone[0][1] is None else "falls without the fault too"}
     if reasons is None:
         return {**result, "what": "right"}
-    if name == "grabbed" and end is not None:  # held almost exactly at its balance point the wheels stand still at first; the time counts from where they run
-        result["after"] = round(end - next(t for t, w in zip(rec.t, rec.wheels) if t >= at and max(abs(w[0]), abs(w[1])) > 5 * 1.0), 3)
-        return {**result, "what": "right" if why in reasons and result["after"] <= within + 1e-6 else "WRONG"}
     return {**result, "what": "right" if end is not None and why in reasons and end - at <= within + 1e-6 else "WRONG"}
 
 

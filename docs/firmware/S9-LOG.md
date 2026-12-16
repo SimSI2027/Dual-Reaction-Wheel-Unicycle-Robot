@@ -141,6 +141,19 @@ without any lockout. The guessing now reaches all 90, and the same loop must sta
 
 - Robot 8496, older drive model, wheel B blocked while the robot stood with hardly any sway. The wheel was found stuck after 0.5 s, then the command climbed by 60 a tick to the limit SF-4 looks for.
   Now by 150 (`STALL_STEP`): at most 0.90 s in 2000 blocked wheels, 0.44 instead of 0.60 s in the middle.
-- Robot 7998, grabbed 0.02° from its balance point: for 6 s its wheels did not move at all, then they ran away and were stopped within 0.7 s. Nothing is wrong there; the script now counts the time for
-  a grabbed robot from where its wheels begin to run.
+
+### A grabbed robot is sometimes stopped later than M15 says: open, question Q27
+
+- Robot 7998, grabbed while it stood almost exactly at its balance point, was stopped only after 6.7 s; M15 says 3.5 s. Its wheels hardly moved for 6 s, then ran away.
+- **A mistake of mine, taken back:** commit d489630 made `fault_campaign.py` count a grabbed robot's time from where its wheels begin to run, so that this robot passed. M15 counts from the grab. That was
+  a weakened check; the old one is back, and it shows how common this is.
+- **20 of 3986 grabbed robots (0.5 %) miss the 3.5 s**: 12 of 1993 with the belt, 8 of 1993 with the older drive. 19 were stopped, the latest after 9.9 s; one (198) was still held, wheels at rest, when the
+  run ended. M15 itself, plants 0 to 8, passes (3.2 s at most).
+- SF-3's "60 for 2 s" cut to 1 s (Q26) mends 4 of the 20. In the others the wheels hardly turn at first, and no rule of the specification reacts to that.
+- **Robot 198 is among the 200 of CI, so CI's fault step is red** until this is decided. Nothing was exempted. The steps after it now run all the same.
+
+### CI failed on d489630: M2
+
+- M2 pushes harder and harder until the body leans by 3°. On CI's computers plant 2 with the older drive leaned by less even at the last push of 1050 °/s², and the test had none left. The robot had not fallen.
+- One harder push added (1480); what must be caught is unchanged. Over 40 noise seeds, all plants, both drives, front and back: 1440 of 1440 caught, 2 of them only reached 3° with the new push.
 

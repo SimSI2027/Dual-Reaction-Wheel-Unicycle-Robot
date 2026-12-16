@@ -106,7 +106,7 @@ def m2(fw, check):
             found = []
             for variant in PLANTS:
                 label = f"{axis} {'+' if way > 0 else '-'}, plant {variant}"
-                for strength in (20, 30, 45, 65, 90, 130, 180, 260, 370, 520, 740, 1050):
+                for strength in (20, 30, 45, 65, 90, 130, 180, 260, 370, 520, 740, 1050, 1480):  # S9: the last one; plant 2, older drive, leaned only 2.9 deg before
                     scn = scenario.load("m2-push")
                     next(a for a in scn["actions"] if a["do"] == "push")[axis] = way * strength
                     rec = scenario.play(fw, scn, variant=variant)
