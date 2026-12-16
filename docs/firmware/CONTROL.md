@@ -127,13 +127,13 @@ robots fell, 123 with the older drive model, as their motors became 10 to 30 % w
 - **Nor while the body rocks** (its sideways rate above 3 °/s on average). Too much help makes it rock, and a wheel that
   is driven to and fro while it spins seems to lack even more: in 2 of 10,000 robots that fed itself until SF-3 stopped the run.
 - Both reaction wheels at 80 %, 5 minutes: 200 of 200 simulated robots stand, without the correction 142. At 70 %: 197, without 12. Test M18.
-- The half hour now: **295 of 300**, and 247 of 300 with the older drive model. What is left there is the **drive wheel**, which has no such
+- The half hour now *(S10)*: **296 of 300**, and 245 of 300 with the older drive model. What is left there is the **drive wheel**, which has no such
   correction: that model bears a drive at 80 % less well (170 of 200 robots, 5 minutes) than the one with the belt (199 of 200).
 
 ### Reaction-wheel speeds
 
 A − B is part of the roll state, so the loop itself brings it to zero by leaning a little. A + B is let down by at most 10 units a second
-while the floor holds the heading, slower if the body starts to slip. Above 58 a wheel is asked for less and less acceleration, above 70
+while the floor holds the heading, slower if the body starts to slip (above 2.5 °/s; *S10: was 1*, which the drift of a warm gyro reaches by itself, and then the wheels kept their speed). Above 58 a wheel is asked for less and less acceleration, above 70
 for none, and what one wheel may not give the other one gives: **balance goes before heading.** That rule, and leaving the balance some
 room in every burst, took the stops among the Monte Carlo robots with at most 5 ms more delay from 22 of 653 to 5; higher roll gains
 took care of the rest.
@@ -227,6 +227,8 @@ little, which calms the position hold; this one's numbers cancel that push, so t
 
 ### Ten thousand robots a set *(S9)*
 
+*These figures are from before S10, which changed SF-3's time and the let-down of the wheels. Samples on the new law are in [FABLE-S10](FABLE-S10.md); the full campaign is still to be repeated.*
+
 Robots 60000 to 69999, none of them used for any decision ([figures/campaign.json](figures/campaign.json), `python firmware/scripts/campaign.py`). 30 or 31 of each set never started: sensor too noisy (reason 24).
 
 | Set, 10,000 robots each | Fell or were stopped: belt | older drive | Finished the 90° turn: belt | older drive |
@@ -264,7 +266,8 @@ The specification marks them *(default)*: to be tuned in S2 and S3.
 - **A blocked reaction wheel** (M4): since S9 noticed within 0.90 s in 2000 of 2000 simulated cases, 0.44 s in the middle, nearly always with reason 4. Before, 5 of them took up to 1.34 s: a body that stands calmly
   asks so little of the blocked wheel that nothing showed. Now what was asked of a wheel since its last encoder count is added up, and half a unit of speed without a count is a stall. Until S9 the model let
   a blocked wheel go on pushing the body, which a real one cannot.
-- **Grabbed or lifted exactly at the balance point** *(S9)*: 1 robot in 200 grabbed that way is stopped later than 3.5 s (the latest after 9.9 s), because its reaction wheels hardly turn at first. Open: Q26, Q27.
-- **The heading creeps** by about 50° an hour with the gyro drift assumed in the half-hour runs (up to 1.5 °/s by the end). Nothing on the robot measures the true heading.
+- **Grabbed or lifted exactly at the balance point**: the reaction wheels may rest for seconds, then run up in half a second; SF-3 ends that within 2 s. Decided in S10 (Q27, [FABLE-S10](FABLE-S10.md)): the rest is no hazard.
+- **Lifted with a weak drive motor** *(S10)*: the wheel may run at almost full command in the air without any rule seeing it. Open: Q29, with a proposal in [FABLE-S10](FABLE-S10.md).
+- **The heading creeps** by about 50° a **minute** late in the half-hour runs (an earlier version of this page said an hour), with the gyro drift assumed there (up to 1.5 °/s by the end): the heading hold follows the gyro and turns the body after it. Nothing on the robot measures the true heading.
 - **Direction of the drive command**: the recordings say a positive command counts the encoder *down*, the hardware chapter said up (HW-5).
   Decided by the owner (Q21): the recordings are right. The hardware layer turns it with one board value, found by bench test B3.

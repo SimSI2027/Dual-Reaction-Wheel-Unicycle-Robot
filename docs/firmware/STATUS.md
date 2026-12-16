@@ -15,13 +15,13 @@ Details: [S9-LOG](S9-LOG.md), [TRIG-STUDY](TRIG-STUDY.md).
 - **The simulation uses the full motion of the body now**, no small angles, and leaning, pitching and turning act on each other as they do in the recordings.
 - **Of eight changes with exact sines only one was worth it**: the heading. It used to count the swaying of the body as turning.
 - **90,000 made-up robots, 20,000 more with a fault each, 600 half hours.** What they found and what was fixed:
-  - Motors that get warm and weak made one robot in three fall within half an hour. The firmware now learns what each reaction wheel lacks: 295 of 300 stand, before 190.
+  - Motors that get warm and weak made one robot in three fall within half an hour. The firmware now learns what each reaction wheel lacks: 296 of 300 stand, before 190.
   - It starts driving more gently, 2 s to full speed instead of 1.2 (older drive model: 4 instead of 26 of 10,000 fall).
   - A blocked reaction wheel is noticed within 0.9 s, whatever the body does. Once it took 1.3 s.
   - The message "run ended" could get lost on the USB port. It is sent again now. The motors were never affected.
 - **The longest control step fell from 1.75 to 1.39 ms** (limit 2.0).
-- **Not solved:** a robot grabbed or lifted exactly at its balance point is sometimes stopped later than the specification says (1 of 200 grabbed robots, the latest after 9.9 s). Two questions for the
-  owner: Q26 and Q27 in [QUESTIONS](../../firmware/QUESTIONS.md). One of these robots is in the automatic tests, so **one step of them is red** until that is decided.
+- **Grabbed robots, decided in S10** ([FABLE-S10](FABLE-S10.md)): a robot held calmly whose wheels rest is no hazard and is not stopped; once the wheels run, it is stopped within 2 s. The tests say so now.
+- **Found in S10:** a warm gyro kept the reaction wheels spinning for no reason (repaired), and a lifted robot with a weak drive motor may run its wheel unseen (**open**, question Q29 in [QUESTIONS](../../firmware/QUESTIONS.md)).
 
 ## What changed since the review
 
