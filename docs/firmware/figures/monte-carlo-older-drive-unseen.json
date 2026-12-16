@@ -1,6 +1,6 @@
 {
  "robots": 1000,
- "good": 992,
+ "good": 993,
  "seconds_each": 74.0,
  "by_delay": {
   "0": [
@@ -12,7 +12,7 @@
    322
   ],
   "2": [
-   333,
+   334,
    338
   ]
  },
@@ -63,21 +63,12 @@
    "reason": 24
   },
   {
-   "number": 1690,
-   "delay": 2,
-   "noise": 1.33,
-   "floor": 1.9,
-   "slack": 0.0,
-   "ended_s": 22.5,
-   "reason": 1
-  },
-  {
    "number": 1862,
    "delay": 0,
    "noise": 1.46,
    "floor": 1.12,
    "slack": 0.0,
-   "ended_s": 23.14,
+   "ended_s": 23.13,
    "reason": 5
   },
   {
@@ -90,40 +81,40 @@
    "reason": 24
   }
  ],
- "turned_within_5_deg": 952,
+ "turned_within_5_deg": 935,
  "sway_roll": {
   "median": 0.08,
-  "p95": 0.17,
-  "worst": 0.4
+  "p95": 0.16,
+  "worst": 0.41
  },
  "sway_pitch": {
   "median": 0.32,
-  "p95": 0.7,
-  "worst": 1.64
+  "p95": 0.68,
+  "worst": 1.65
  },
  "lean_after_push": {
-  "median": 1.79,
-  "p95": 3.17,
-  "worst": 9.34
+  "median": 1.74,
+  "p95": 3.11,
+  "worst": 7.46
  },
  "opposed": {
-  "median": 0.36,
-  "p95": 8.25,
-  "worst": 21.87
+  "median": 0.12,
+  "p95": 1.07,
+  "worst": 7.32
  },
  "fastest_wheel": {
-  "median": 55.0,
-  "p95": 60.0,
-  "worst": 65.0
+  "median": 56.0,
+  "p95": 62.0,
+  "worst": 78.0
  },
  "turn_error": {
-  "median": 0.38,
-  "p95": 2.54,
-  "worst": 28.18
+  "median": 0.45,
+  "p95": 6.96,
+  "worst": 69.92
  },
  "estimate_error": {
   "median": 0.03,
   "p95": 0.13,
-  "worst": 0.58
+  "worst": 0.34
  }
 }

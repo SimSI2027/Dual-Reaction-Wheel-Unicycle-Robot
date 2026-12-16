@@ -128,13 +128,52 @@ static void prediction(void)
     CHECK(out.drive == -300 && fabsf(c.pitch_past[0] - (300.0f - DRIVE_FRICTION)) < 1.0f);
 }
 
+/*
+ * How strong the reaction wheels' motors are: learned from what the encoders show, within an eighth (the loops bear far more), never more
+ * than 1.6 or less than 1, not while a wheel stands or its command is at the limit, and forgotten at the next start.
+ */
+static void strength(void)
+{
+    static const float REAL[] = {0.5f, 0.7f, 0.85f, 1.0f, 1.05f, 1.3f}; /* of the model's */
+    for (size_t k = 0; k < sizeof REAL / sizeof REAL[0]; k++) {
+        float speed = 10.0f, acc[3] = {0.0f, 0.0f, 0.0f};
+        fresh(1000);
+        for (int n = 0; n < 4000; n++) {
+            const float want = (n / 40 % 2 == 0 ? 60.0f : -60.0f) + 4.0f * (15.0f - speed); /* speeding up and braking, always turning one way */
+            const float u = c.a.more * wheel_command(&WHEEL_A, speed + DT * (acc[0] + acc[1]), want);
+            remember(c.a.acc, 3, want);
+            remember(c.a.u, 3, u);
+            const float s = speed + DT * (acc[0] + acc[1]), pushed = REAL[k] * u; /* what this motor makes of it */
+            remember(acc, 3, pushed > 0.0f ? WHEEL_A.push * (pushed - WHEEL_A.back * s - WHEEL_A.dead) - WHEEL_A.drag
+                                           : WHEEL_A.brake * (pushed + WHEEL_A.brake_dead) - WHEEL_A.drag);
+            speed += DT * acc[2];
+            learn_strength(&c.a, &WHEEL_A, speed);
+            CHECK(c.a.more >= STRENGTH_LEAST && c.a.more <= STRENGTH_MOST);
+        }
+        const float right = fminf(STRENGTH_MOST, fmaxf(STRENGTH_LEAST, 1.0f / REAL[k]));
+        if (fabsf(c.a.more - right) > 0.125f * right) { printf("  motor of %.2f: learned %.2f, right %.2f\n", (double)REAL[k], (double)c.a.more, (double)right); }
+        CHECK(fabsf(c.a.more - right) <= 0.125f * right);
+    }
+    const float before = c.a.more;
+    c.a.speed = 0.0f;
+    for (int n = 0; n < 100; n++) { learn_strength(&c.a, &WHEEL_A, 0.0f); } /* it stands */
+    CHECK(c.a.more == before);
+    for (int i = 0; i < 3; i++) { c.a.u[i] = (float)FLY_CMD_MAX; }
+    c.a.speed = 20.0f;
+    for (int n = 0; n < 100; n++) { learn_strength(&c.a, &WHEEL_A, 20.0f); } /* at the limit it cannot give more */
+    CHECK(c.a.more == before);
+    fresh(1000);
+    CHECK(c.a.more == 1.0f && c.b.more == 1.0f);
+}
+
 /* SF-22 */
 static void not_finite(void)
 {
     static const float BAD[] = {NAN, INFINITY, -INFINITY};
     float *const value[] = {&att.roll_deg, &att.pitch_deg, &att.heading_deg, &att.roll_rate, &att.pitch_rate, &att.turn_rate,
                             &c.trim, &c.pitch_trim, &c.position, &c.kick, &c.gap, &c.wheel, &c.torque, &c.torque_now,
-                            &c.roll_past[4], &c.pitch_past[2], &c.speed, &c.acc_a[1], &c.acc_b[0], &c.last_rate, &c.last_pitch_rate};
+                            &c.roll_past[4], &c.pitch_past[2], &c.speed, &c.a.acc[1], &c.b.acc[0], &c.a.more, &c.b.more,
+                            &c.a.lacked, &c.b.worth, &c.last_rate, &c.last_pitch_rate};
     for (size_t k = 0; k < sizeof value / sizeof value[0]; k++) {
         for (int b = 0; b < 3; b++) {
             fresh(1000);
@@ -165,6 +204,7 @@ int main(void)
     pitch_trim();
     roll_trim();
     prediction();
+    strength();
     not_finite();
     return t_done("windup");
 }

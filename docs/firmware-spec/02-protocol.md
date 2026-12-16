@@ -223,7 +223,8 @@ of all bytes before it.
 53 bytes. These are the data pack's columns, in its units and signs.
 
 - **PR-15** One F1 frame is started each tick if the previous transfer has finished: at least 199 a second. The other frames below
-  take the place of an F1 frame, at most one per second in all, except events, which may take up to five in a second.
+  take the place of an F1 frame, at most one per second in all, except events, which may take up to five in a second. *(S9)* If the previous
+  transfer has not finished, an F1 is left out; an F2 or an event is sent in the next tick instead.
 
 ### F2, state, once a second (new layout)
 

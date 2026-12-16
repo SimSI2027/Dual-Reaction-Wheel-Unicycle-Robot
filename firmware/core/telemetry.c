@@ -28,6 +28,10 @@ static struct {
     uint16_t step_max, step_max_since;
     uint16_t late;
     uint32_t valid_at_last_f2;
+    bool     f2_owed;            /* it did not get out */
+    uint8_t  built;              /* the last frame, and what to put back if it does not get out */
+    uint16_t step_max_before;
+    uint32_t valid_before;
 } tm;
 
 void telemetry_init(void) { memset(&tm, 0, sizeof tm); }
@@ -70,6 +74,7 @@ static uint16_t finish(uint8_t function, uint8_t *end)
     tm.frame[3] = (uint8_t)(len - 4u);
     for (uint16_t i = 0; i < len; i++) { sum = (uint8_t)(sum + tm.frame[i]); }
     tm.frame[len] = sum;
+    tm.built = function;
     return (uint16_t)(len + 1u);
 }
 
@@ -111,6 +116,8 @@ static uint16_t build_f2(const telemetry_in_t *in)
     p = put16(p, clamp_u16(in->valid_frames - tm.valid_at_last_f2));
     p = put16(p, clamp_u16(in->link_errors));
     p = put16(p, in->watchdog_resets);
+    tm.step_max_before = tm.step_max_since;
+    tm.valid_before = tm.valid_at_last_f2;
     tm.step_max_since = 0;
     tm.valid_at_last_f2 = in->valid_frames;
     return finish(0xF2, p);
@@ -141,10 +148,31 @@ uint16_t telemetry_tick(const telemetry_in_t *in, const uint8_t **frame)
     }
 
     *frame = tm.frame;
-    if (in->tick % F2_PERIOD_TICKS == 0u) { return build_f2(in); }
+    if (in->tick % F2_PERIOD_TICKS == 0u || tm.f2_owed) {
+        tm.f2_owed = false;
+        return build_f2(in);
+    }
     if (tm.count > 0u && tm.window_events < TELEMETRY_EVENTS_PER_SECOND) {
         tm.window_events++;
         return build_f3();
     }
     return build_f1(in);
+}
+
+/*
+ * A step that is shorter than the one before comes to its frame while that one's is still on the way (an F1 takes 4.6 of
+ * the 5 ms). The step that stops the motors is one: without this, the event that says why would be the one to get lost.
+ */
+void telemetry_not_sent(void)
+{
+    if (tm.built == 0xF3) {
+        tm.head = (uint8_t)((tm.head + TELEMETRY_QUEUE - 1u) % TELEMETRY_QUEUE);
+        tm.count++;
+        tm.window_events--;
+    } else if (tm.built == 0xF2) {
+        tm.f2_owed = true;
+        tm.step_max_since = tm.step_max_before;
+        tm.valid_at_last_f2 = tm.valid_before;
+    }
+    tm.built = 0;
 }

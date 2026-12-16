@@ -38,3 +38,39 @@ without any lockout. The guessing now reaches all 90, and the same loop must sta
     bus's limits caught a clock 0.02 µs too short at the repeated start on the way; fixed, 1.53 µs is now the least (1.3 allowed).
   - float addition, multiplication and comparison of our own (`soft_float.c`), bit for bit the PC's results: 3.3 million pairs in the host tests, 4000 for each helper on the emulated chip.
 - A sine costs 5 µs as a polynomial, 2.4 µs from a table in whole numbers: cost decides nothing here (`scripts/trig_cost.py`).
+
+## Step 2. The campaign
+
+### Half an hour at a stretch: a real weakness, fixed
+
+- New: `scripts/soak.py`. 100 robots, 30 minutes each, a push each way, a drive and a turn every minute. Meanwhile the gyro drifts by up to 1.5 °/s, the balance point creeps by up to 0.3°, the motors
+  get 10 to 30 % weaker (assumed: warm windings and magnets, battery 25 to 23 V).
+- **First result: 68 of 100 stood (older drive model 58).** Taking the disturbances out one at a time named the cause: without the weaker motors 60 of 60 stand; drift and creep hardly matter.
+- Root cause: the law inverts the motors' curves with fixed numbers for friction and back voltage. A weak motor leaves part of both standing, all the time. The linear margin (down to 45 %) has no
+  friction in it and did not show this. Both reaction wheels at 80 %: 16 of 64 robots fell.
+- Fix: the law learns by how much each reaction wheel falls short ([CONTROL.md](CONTROL.md#weak-motors)). **Now 100 of 100**, older drive model 73. Exposing test: M18, fails on the law before.
+- Three things the tests caught on the way:
+  - M9, a full turn ended up to 4° off: tick by tick the estimate took jumping commands for weak motors. Both sides are smoothed now; turns are as exact as before (1.4°, limit 2).
+  - M4, a blocked wheel took 1.05 s in 3 of 3600 runs: the body stands more calmly and asks even less of it. Noticed from half a unit on instead of one: at most 0.89 s in 3600.
+  - SF-22: a limit written with `fminf` would have turned a number that is none into 0.9 without a word.
+
+### Safety rules on the emulated chip
+
+- New: `tests/target/test_rules.py`, 23 faults, every rule SF-1 to SF-22, on the linked firmware with the simulated robot on its pins.
+- **It found a real fault: an event frame could get lost.** When the step that switches the motors off was shorter, the USB port was still sending, and F3 "run ended" with its reason was dropped. An
+  event or F2 that could not be sent now comes again in the next tick (`telemetry_not_sent`, PR-15). The motors were never affected.
+- The check of the sensor bus failed on an unrelated change: the compiler had put more code before the clock's rising edge, and the clock was high for only 0.53 µs (0.6 is the least). The high time
+  now counts from the edge itself, whatever the compiler does. The worst tick, with the strength estimate, is 1.43 ms.
+- The rig was wrong once: without a ready signal it stepped in whole ticks; now millisecond by millisecond, as the firmware's own timer does.
+
+### Protocol, power cuts, bench day
+
+- New: `tests/target/fuzz.py` (firmware and bootloader), `test_power.py` (the battery cut at any flash operation of an update, half-done operations and a second cut during the recovery included),
+  `test_bench_day.py` (the whole bench guide with both bench programs, robots wired at random). First small runs: all pass.
+- The bench day's rig first gave the main loop far too little time for the delay fit, and the program seemed to fall silent. The watchdog is fed by the tick, so nothing happens on the chip.
+
+### The rare falls
+
+- Belt, normal script, robots 10000 to 19999: 5 fall (10757, 13262, 14130, 15782, 17097), all front to back. One cause: the one recorded fit that falls fastest (plant 4), made 3 to 19 % faster
+  still, and nearly always with a weak, slow drive as well. The swing grows until SF-5 ends it. This is the edge of what that drive can do, outside everything recorded; no fault in the program.
+- Reason 24 (27 of 10,000) is no fall: the start is refused because the sensor is too noisy to settle.

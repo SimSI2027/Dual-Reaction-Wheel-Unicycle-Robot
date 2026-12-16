@@ -477,6 +477,18 @@ def raw_of(r: dict, last: dict) -> list[int]:
     return [round(r["gyro_roll"]), -round(r["gyro_pitch"]), round(r["gyro_yaw"])] + [worlds.clamp(x * worlds.ONE_G) for x in accel]
 
 
+def m18(fw, check):
+    """Reaction wheels that answer more weakly than the model's, as warm motors on a low battery do: it must still do everything (S9)."""
+    for strength in (0.9, 0.8, 0.7):
+        sway = []
+        for variant in PLANTS:
+            for seed in range(4):
+                rec = scenario.play(fw, scenario.load("m18-weak"), variant=variant, seed=seed, strength=strength)
+                stood(check, rec, 34.0, f"motors at {strength:.0%}, plant {variant}, seed {seed}")
+                sway.append((statistics.pstdev(rec.truth[k][0] for k in rec.window(8, 12)), f"plant {variant}, seed {seed}"))
+        worst_of(check, f"motors at {strength:.0%}: sideways sway", sway, "deg")
+
+
 def att(fw, check):
     """Not one of 08-acceptance's: the filter on the data pack's real gyro. The comparison is with the old sensor program,
     which is no exact truth: its pitch moves by up to 1.5 deg against its own gyro while the robot drives (run u10-10)."""
@@ -677,7 +689,7 @@ def smoke(fw, check):
     check.say(f"{len(list(scenario.SCENARIOS.glob('*.json')))} scenario files played")
 
 
-BOTH_DRIVES = ("M1", "M2", "M3", "M4", "M5", "M6", "M9", "M10", "M11", "M12", "M14", "M15", "M16", "M17")  # on the plant with the belt and on the older one
+BOTH_DRIVES = ("M1", "M2", "M3", "M4", "M5", "M6", "M9", "M10", "M11", "M12", "M14", "M15", "M16", "M17", "M18")  # on the plant with the belt and on the older one
 
 
 # id -> (function, what it needs beyond the firmware of today, title)
@@ -702,6 +714,7 @@ TESTS = {
     "M15": (m15, "control", "grabbed while it balances: it stops"),
     "M16": (m16, "control", "lifted while it balances: it stops"),
     "M17": (m17, "control", "raw sensor faults: samples missing or false, false edges"),
+    "M18": (m18, "control", "reaction wheels' motors weak: warm, battery low"),
     "ATT": (att, "", "the attitude filter on the recorded runs"),
     "R5": (r5, "control", "balance-point estimate on recorded runs"),
     "R6": (r6, "control", "calibration waiting for calm, on recorded runs"),

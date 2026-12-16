@@ -131,6 +131,7 @@ typedef struct {
 void     telemetry_init(void);
 void     telemetry_event(const sup_event_t *e, uint32_t tick); /* queued; a full queue drops the newest */
 uint16_t telemetry_tick(const telemetry_in_t *in, const uint8_t **frame); /* one frame for this tick: F1, or F2 or F3 in its place */
+void     telemetry_not_sent(void); /* the port was still busy: an event or F2 of this tick comes again in the next */
 
 typedef struct {
     int32_t  roll_cd, pitch_cd;

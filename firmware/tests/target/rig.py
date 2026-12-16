@@ -40,6 +40,8 @@ class Firmware:
         self.chip = chip
         self.sample(UPRIGHT)
         self.took: list[int] = []
+        self.period = 0.005          # s from one sample to the next; the sensor's own clock decides
+        self.idle = IDLE             # more where the main loop has real work; the chip has time for some 130,000 (bench)
 
     def start(self, limit: int = 30_000_000) -> None:
         """From the reset to the first tick."""
@@ -55,14 +57,29 @@ class Firmware:
 
     def tick(self, data_ready: bool = True) -> int:
         c = self.chip
-        end = c.seconds + 0.005
-        n = c.interrupt(IRQ_TICK) if data_ready or c.reg.get(0x40010410, 0) >> 12 & 1 else 0
+        end = c.seconds + self.period
+        if not data_ready:
+            return self._silent_tick()
+        n = c.interrupt(IRQ_TICK)
         self.took.append(n)
         for _ in range(5):
-            c.run(IDLE // 5)
+            c.run(self.idle // 5)
             c.interrupt(IRQ_MS)
         c.run(1)
         c.wait(max(0.0, end - c.seconds))
+        return n
+
+    def _silent_tick(self) -> int:
+        """Nothing on the ready line: millisecond by millisecond, and the program's own timer may ask for a step in any of them."""
+        c, n = self.chip, 0
+        for _ in range(5):
+            until = c.seconds + 0.001
+            c.run(self.idle // 5)
+            c.wait(max(0.0, until - c.seconds))
+            c.interrupt(IRQ_MS)
+            if c.reg.get(0x40010410, 0) >> 12 & 1:
+                n = c.interrupt(IRQ_TICK)
+        self.took.append(n)
         return n
 
 

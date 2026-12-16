@@ -67,6 +67,7 @@ turn; data pack README): heading behaviour is tested in M9 and U6 to U9, not by 
 | M15 | *(S7)* grabbed and held on the floor while it balances: stop with reason 3 or 5 within 3.5 s (SF-3), drive speed never above 10 |
 | M16 | *(S7)* lifted off the floor while it balances: stop with reason 3 or 5 within 3 s, drive speed never above 40 (SF-3, SF-21) |
 | M17 | *(S7)* faults in the raw sensor data, just after a push: 1 of 2, 1 of 3 and 3 of 4 samples missing, false edges in every second tick: stop with reason 8 within 0.5 s, angles less than 0.5° off until then. 1 of 10 missing, a false edge in every 20th tick, **one** false sample of 160 to 2000 °/s on any axis: stands on, angles less than 0.5° off |
+| M18 | *(S9)* the reaction wheels' motors answer only to 90, 80 and 70 % of every command, as warm ones on a low battery may: plants 0 to 8, four seeds each, stand, take a push sideways and one from behind, drive, turn by 45°, stand on |
 
 ### Judged over 20 seeds
 
@@ -80,7 +81,7 @@ of the two plants by itself. It passes when
 
 If a case fails, the controller is improved, not the test.
 
-M1 to M6, M9 to M12 and M14 to M17 hold on two plants each: the one with the slack drive belt and the older one without *(added in
+M1 to M6, M9 to M12 and M14 to M18 hold on two plants each: the one with the slack drive belt and the older one without *(added in
 S5, 2026-12-15; until then they ran on the older one)*.
 
 ## Bench tests (S4, each step approved)

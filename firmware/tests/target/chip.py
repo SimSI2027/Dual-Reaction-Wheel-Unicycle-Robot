@@ -127,6 +127,8 @@ class Chip:
         self.button = False
         self.flash_changes: list[tuple[str, int]] = []   # every page erased and half-word programmed
         self.cut_after: int | None = None                # flash operations until the power fails
+        self.cut_rng = None                              # a random generator: the operation that is cut is then left half done, bit by bit
+        self._half_done: tuple[int, bytes] | None = None
         self.broken: list[str] = []
         self.reset_flags = 1 << 27                       # power-on
         self.backup: dict[int, int] = {}
@@ -207,6 +209,9 @@ class Chip:
         except UcError as error:
             where = self.uc.reg_read(UC_ARM_REG_PC)
             raise RuntimeError(f"the program stopped at {where:#x}: {error}; {self.broken[-3:]}") from error
+        if self._half_done:
+            self.uc.mem_write(*self._half_done)
+            self._half_done = None
         if self.stopped in ("reset", "watchdog", "power"):
             raise Reset(self.stopped)
 
@@ -454,7 +459,11 @@ class Chip:
                 page = self.reg[FLASH_REGS + 0x14] & ~(PAGE - 1)
                 self.flash_changes.append(("erase", page))
                 if self._power_fails():
-                    self.uc.mem_write(page, b"\xff" * (PAGE // 2))
+                    if self.cut_rng is None:
+                        self.uc.mem_write(page, b"\xff" * (PAGE // 2))
+                    else:  # some bits are 1 already
+                        done = self.cut_rng.bytes(PAGE)
+                        self.uc.mem_write(page, bytes(x | y for x, y in zip(self.read(page, PAGE), done)))
                     return
                 self.uc.mem_write(page, b"\xff" * PAGE)
                 self._pass(int(0.025 * self.core_hz))
@@ -464,7 +473,8 @@ class Chip:
         if size != 2 or address & 1 or not self.reg[FLASH_REGS + 0x10] & 1 or self.reg[FLASH_REGS + 0x10] & 0x80 or old != b"\xff\xff":
             self.broken.append(f"flash write of {size} bytes at {address:#x} against the rules")
         self.flash_changes.append(("program", address))
-        self._power_fails()
+        if self._power_fails() and self.cut_rng is not None:  # some of the bits that should become 0 are still 1
+            self._half_done = address, struct.pack("<H", value & 0xFFFF | int.from_bytes(self.cut_rng.bytes(2), "little"))
         self._pass(int(60e-6 * self.core_hz))
 
     def _power_fails(self) -> bool:

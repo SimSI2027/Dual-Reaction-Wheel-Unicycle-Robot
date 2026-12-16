@@ -42,7 +42,7 @@ void app_tick(void)
     fw_tick(&in, &out);
 
     hal_write_motors(&out.motors);
-    if (out.usb_len != 0u) { (void)hal_usb_send(out.usb, out.usb_len); }
+    if (out.usb_len != 0u && !hal_usb_send(out.usb, out.usb_len)) { telemetry_not_sent(); }
     if (out.feed_watchdog) { hal_watchdog_feed(); }
     last_step_cycles = hal_cycles() - t0;
 }

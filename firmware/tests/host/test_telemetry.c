@@ -135,11 +135,51 @@ static void test_f3(void)
     CHECK(f1 >= 199);
 }
 
+/* PR-15: the port may still be busy with the last frame. An F1 is then left out; an event or the state frame is not lost (S9). */
+static void test_not_sent(void)
+{
+    reset();
+    const sup_event_t e = {3, 1, 4, 250}, later = {1, 2, 3, 4};
+    telemetry_event(&e, 77);
+    telemetry_event(&later, 78);
+    CHECK(frame_ok(step(), 0xF3, TELEMETRY_F3_SIZE) && be16(frame + 9) == 1u);
+    telemetry_not_sent();
+    CHECK(frame_ok(step(), 0xF3, TELEMETRY_F3_SIZE) && frame[4] == 3u && be32(frame + 5) == 77u && be16(frame + 9) == 1u);
+    CHECK(frame_ok(step(), 0xF3, TELEMETRY_F3_SIZE) && frame[4] == 1u);
+    CHECK(frame_ok(step(), 0xF1, TELEMETRY_F1_SIZE));
+    telemetry_not_sent();
+    CHECK(frame_ok(step(), 0xF1, TELEMETRY_F1_SIZE));
+
+    /* five a second still, however often they have to be tried */
+    for (int i = 0; i < 8; i++) { telemetry_event(&e, 100); }
+    int sent = 0;
+    for (int i = 0; i < 100; i++) {
+        if (step() != TELEMETRY_F3_SIZE) { continue; }
+        if (i % 2 == 0) { telemetry_not_sent(); } else { sent++; }
+    }
+    CHECK_EQ(sent, 3); /* and the two above */
+
+    reset();
+    in.valid_frames = 1234;
+    in.step_us = 1500;
+    in.tick = 199;
+    (void)step();
+    in.step_us = 10;
+    CHECK(frame_ok(step(), 0xF2, TELEMETRY_F2_SIZE));
+    telemetry_not_sent();
+    in.valid_frames = 1236;
+    CHECK(frame_ok(step(), 0xF2, TELEMETRY_F2_SIZE) && be16(frame + 4 + 18) == 1500u && be16(frame + 4 + 28) == 1236u);
+    CHECK(frame_ok(step(), 0xF1, TELEMETRY_F1_SIZE));
+    in.tick = 400;
+    CHECK(frame_ok(step(), 0xF2, TELEMETRY_F2_SIZE) && be16(frame + 4 + 18) == 10u && be16(frame + 4 + 28) == 0u);
+}
+
 int main(int argc, char **argv)
 {
     test_f1();
     test_f2();
     test_f3();
+    test_not_sent();
     if (argc > 1) { /* F1 frames for the data pack's decoder: a ramp with known values */
         FILE *f = fopen(argv[1], "wb");
         CHECK(f != 0);

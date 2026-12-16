@@ -45,6 +45,7 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `bench/` | 08-acceptance B1 to B4, 09-open-points "Still to be measured", REVIEW-S6 G1, G2 and section 5; pose and sign conventions from 03-control and `core/attitude.c`; RM0008 for the pins; commands, texts and the delay fit are ours |
 | `tests/board/invented_values.h` | invented, and says so |
 | `tests/host/sim_chip.h`, `tests/target/` | RM0008, PM0075 and the Unicorn emulator: our own model of the chip |
+| `scripts/soak.py` | 08-acceptance; the data pack's plant; the assumed warming is ours |
 | `scripts/budget.py` | 05-timing budget; the emulated chip of `tests/target/` |
 | `tests/model/`, `tests/replay/r7.py` | 08-acceptance; the data pack's `model/` (plant), `prep/extract.py`, `scripts/` |
 | `tests/` | 08-acceptance H1 to H7, R1; the data pack's runs and `runs/index.csv` |

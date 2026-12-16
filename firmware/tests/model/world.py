@@ -142,6 +142,7 @@ class World:
         self.rng.standard_normal(6)  # plant.Plant() senses once before reset() does
         first = np.concatenate([self.rng.standard_normal(6), self.rng_accel.standard_normal(3)])
         self.conditions = {"held": False, "block_a": False, "block_b": False, "block_c": False, "floor": params.get("floor", 1.0)}
+        self.strength = params.get("strength", 1.0)     # of the reaction wheels' motors: what part of the command they answer to
         lib.port_reset(self.state, (ctypes.c_double * len(flat))(*flat), ctypes.c_double(self.conditions["floor"]), ctypes.c_double(roll),
                        ctypes.c_double(pitch), first.ctypes.data_as(ctypes.c_void_p), self._out)
         self._refill()
@@ -174,6 +175,8 @@ class World:
     def step(self, fly_a: int, fly_b: int, drive: int, enable: bool) -> None:
         if self._noise_at == NOISE_CHUNK:
             self._refill()
+        if self.strength != 1.0:
+            fly_a, fly_b = round(fly_a * self.strength), round(fly_b * self.strength)
         self._step(self.state, fly_a, fly_b, drive, int(enable), self._noise_ptr + self._noise_at * 96, ctypes.addressof(self._out))
         self._noise_at += 1
         o = self._read()

@@ -115,6 +115,8 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
     robot = {**scn["robot"], **robot_changes}
     params = params or worlds.parameters(robot.get("variant", 0), robot.get("ideal", False), robot.get("roll_balance"),
                                          robot.get("pitch_balance"), robot.get("floor", 1.0), robot.get("belt"), robot.get("slack"))
+    if "strength" in robot:
+        params = {**params, "strength": robot["strength"]}
     roll = robot.get("roll", params["place"]["roll_balance"])
     pitch = robot.get("pitch", params["place"]["pitch_balance"])
     w = world(params, roll, pitch, robot.get("delay_ticks", 0), robot.get("seed", 0), firmware.lib)

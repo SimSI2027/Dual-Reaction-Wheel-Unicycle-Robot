@@ -109,6 +109,22 @@ Below about 500 PWM the wheel does not move. A linear law waits for that, leans 
 stands and the law asks for something, it gets a kick of 3 ticks aimed at the motor torque that just moves it. The size is learned: 4 %
 more after a kick that did nothing, 1 % less after one that did too much, between 0.5 and 1.6 of its gain.
 
+### Weak motors
+
+*(S9)* The inverted motor curves hold for the motors of the recordings. A warm motor, or one on a low battery, gives less of everything:
+less push, but also less against friction and its own back voltage, and then the wheel stays behind all the time. The margins below do
+not show that, because a linear loop has no friction. In the simulated half hour ([figures/soak.json](figures/soak.json)) 32 of 100
+robots fell, 42 with the older drive model, as their motors became 10 to 30 % weaker.
+
+- **What each wheel lacks is learned** (`learn_strength`): what was asked of it against what its encoder shows, both smoothed over a tenth
+  of a second, while it turns and its command is below the limit. Its commands are multiplied by up to 1.6, never by less than 1. The
+  first 5 % are left alone, so a healthy robot drives as before. Forgotten at every start.
+- Smoothing matters. Tick by tick, a command that jumps always seems to be answered too weakly: a motor of full strength was taken for
+  one of 89 %, and a full turn ended 4° off instead of 1.5°.
+- Both reaction wheels at 80 %, 5 minutes: 64 of 64 simulated robots stand, before 48. At 70 %: 64 of 64. Test M18.
+- The half hour now: 100 of 100, and 73 of 100 with the older drive model. What is left there is the **drive wheel**, which has no such
+  correction: that model bears a drive at 80 % less well (52 of 64 robots, 5 minutes) than the one with the belt (64 of 64).
+
 ### Reaction-wheel speeds
 
 A − B is part of the roll state, so the loop itself brings it to zero by leaning a little. A + B is let down by at most 10 units a second
@@ -222,8 +238,8 @@ The specification marks them *(default)*: to be tuned in S2 and S3.
 - **Small commands** with a late sensor: a rocking at rest is likely, see above.
 - **C1** lands within 0.08° of the balance point, a **360° turn** within 1.8°, in 19 of 20 simulated runs (M9, M10; the limits are 0.1° and 2°). Until S7 both passed or
   failed by chance (QUESTIONS Q23).
-- **A blocked reaction wheel** (M4): since S9 noticed within 0.95 s in 2400 of 2400 simulated cases, 0.67 s in the middle, with reason 4. Before, 5 of them took up to 1.34 s: a body that stands calmly
-  asks so little of the blocked wheel that nothing showed. Now what was asked of a wheel since its last encoder count is added up, and one unit of speed without a count is a stall. Until S9 the model let
+- **A blocked reaction wheel** (M4): since S9 noticed within 0.89 s in 3600 of 3600 simulated cases, 0.62 s in the middle, with reason 4. Before, 5 of them took up to 1.34 s: a body that stands calmly
+  asks so little of the blocked wheel that nothing showed. Now what was asked of a wheel since its last encoder count is added up, and half a unit of speed without a count is a stall. Until S9 the model let
   a blocked wheel go on pushing the body, which a real one cannot.
 - **Direction of the drive command**: the recordings say a positive command counts the encoder *down*, the hardware chapter said up (HW-5).
   Decided by the owner (Q21): the recordings are right. The hardware layer turns it with one board value, found by bench test B3.

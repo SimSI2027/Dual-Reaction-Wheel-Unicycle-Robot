@@ -9,7 +9,7 @@
 
 #define ADC_SAMPLES       16u
 #define REFERENCE_MV      3300u
-#define SENSOR_THIRD_NS   840u   /* a third of a bit: 400 kHz, clock low for two of them */
+#define SENSOR_THIRD_NS   780u   /* a third of a bit, with what the code itself takes: 400 kHz, clock low for two of them */
 #define EEPROM_THIRD_NS   3400u  /* 100 kHz */
 
 #ifdef FW_SIM_REGS
@@ -39,7 +39,14 @@ BITS void wait_third(pace_t *t)
 
 /* The sensor's wires are read in every tick: all constants, so that nothing of this is left but the accesses. */
 static pace_t sensor_pace;
-BITS void sensor_scl(void *c, bool high) { (void)c; WIRE_SET(BOARD_IMU_SCL_PIN, high); }
+/* The clock's high time counts from the moment it really rises: however much code the compiler puts before that edge, it stays high
+   for four fifths of a third, 0.62 us (0.6 is the least). The low time, two thirds, has 0.25 us in hand for a late edge. */
+BITS void sensor_scl(void *c, bool high)
+{
+    (void)c;
+    WIRE_SET(BOARD_IMU_SCL_PIN, high);
+    if (high) { sensor_pace.from = rd32(DWT_CYCCNT) - sensor_pace.third / 5u; }
+}
 BITS void sensor_sda(void *c, bool high) { (void)c; WIRE_SET(BOARD_IMU_SDA_PIN, high); }
 BITS bool sensor_scl_in(void *c) { (void)c; return WIRE_GET(BOARD_IMU_SCL_PIN); }
 BITS bool sensor_sda_in(void *c) { (void)c; return WIRE_GET(BOARD_IMU_SDA_PIN); }

@@ -1,0 +1,44 @@
+{
+ "robots": 100,
+ "minutes": 30,
+ "never started": 0,
+ "good": 100,
+ "failed": [],
+ "heading_creep": {
+  "median": 44.74,
+  "p95": 111.52,
+  "worst": 170.18
+ },
+ "estimate_off": {
+  "median": 0.13,
+  "p95": 0.29,
+  "worst": 0.6
+ },
+ "fastest_reaction_wheel": {
+  "median": 57.0,
+  "p95": 65.0,
+  "worst": 68.0
+ },
+ "fastest_drive_wheel": {
+  "median": 21.0,
+  "p95": 35.0,
+  "worst": 37.0
+ },
+ "largest_lean": {
+  "median": 4.35,
+  "p95": 6.16,
+  "worst": 8.35
+ },
+ "sway_roll": {
+  "first minutes": 0.107,
+  "last minutes": 0.129,
+  "worst last": 0.431,
+  "most more": 2.67
+ },
+ "sway_pitch": {
+  "first minutes": 0.232,
+  "last minutes": 0.293,
+  "worst last": 0.821,
+  "most more": 2.03
+ }
+}
