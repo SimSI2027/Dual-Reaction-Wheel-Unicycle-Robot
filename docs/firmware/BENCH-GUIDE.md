@@ -21,6 +21,8 @@ day. The tools of this repository cannot write flash.
 6. **Never start the balance firmware with the drive wheel off the floor.** The balance law races a wheel that has no grip. The firmware now stops such a start by
    itself (SF-21, about 0.3 s, at most 2 s), but that is a backup.
 7. One step at a time. If something moves that should not: switch off, USB out, stop for the day, write it down.
+8. **A balancing robot is stopped with Space (in the app) or by saying "stop" to whoever sits at the PC, never by grabbing it.** Held loosely between the hands it may simply go on balancing, with its
+   wheels running (question Q32). The bench program cannot balance; this is for the old firmware and for every later day with the open one. If Space does not stop it: hands off, power switch as soon as it is down.
 
 ## A. Before the day (no robot)
 
