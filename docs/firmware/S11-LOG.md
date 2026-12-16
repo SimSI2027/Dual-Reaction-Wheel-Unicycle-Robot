@@ -62,9 +62,41 @@ test forbids. The sensor's own thermometer, read all along and thrown away, tell
 sensor that warms. A thermometer that stands still, or shows nonsense, leaves the old limit (tests first: `test_warm_gyro`; all older heading tests unchanged). Question Q30. The bench program's live line shows the temperature.
 
 **Measured** in a first look, 48 robots for half an hour: the heading creeps by 1.4° a minute in the middle (was 47), 14 in 19 of 20, 22.5 at worst (was 170). With a broken thermometer 33 in the middle.
+Full half hours (300 robots, the same seconds 40 to 60): 1.6 in the middle, 14 in 19 of 20, 152 at worst: robot 78, another cause (step 3).
 **Limit:** the simulated thermometer follows the gyro's drift exactly. How closely the real one does is for the bench (E11) and the first recordings.
 
 The page that said "an hour" (CONTROL.md) says "a minute" since S10; no other page has it.
+
+## Step 3: the whole campaign on the final law
+
+Robots 80000 to 89999, used for nothing before ([figures/campaign.json](figures/campaign.json)). 39 or 40 of each set never started (reason 24, noise). In brackets S9, on other robots.
+
+| Set, 10,000 robots each | Fell or were stopped: belt | older drive | Finished the 90° turn: belt | older drive |
+|---|---|---|---|---|
+| normal | **5** (8) | **5** (6) | 9814 | 9808 |
+| mixed | 8 (10) | 9 (8) | 9784 | 9784 |
+| pushed twice as hard | 146 (161) | 44 (32) | 9672 | 9771 |
+| belt slack 0 to 20 counts | 8 (8) | – | 9807 | – |
+| sensor 15 ms later | 54 (49) | 314 (292) | 9375 (8670) | 9237 (9018) |
+
+Differences of this size between sets of different robots say nothing, but for the turns: more are finished.
+
+- **Normal and mixed, every fallen robot played again** (27 runs): with and without the new clause the same end at the same tick. Belt: all eight robots are plant 4, the fastest to fall, and fall faster than 98 % of all. Older drive: five of nine are plant 13, its weakest drive.
+- **With a fault each** (20 faults, robots 80000 to 89999 on each drive): **19,918 of 19,919 as specified** (S9: 19,894 of 19,901). The one is **81679** (belt, lifted): lifted in perfect balance, every wheel at rest for 14.0 s, stopped 0.13 s after that ended. M16 allows 3 s
+  from the lift, so it counts as a miss. The same without the clause. Question Q33.
+- **Half hours, 300 robots a drive: 296 and 248 stood** (S10: 296 and 245). On the belt the same four fall as before (123, 147, 159, 236), the clause has no part in it.
+- **Thousand robots**: 997 and 994 (belt), 996 and 994 (older drive). Robot 101 falls there now; over 40 other noises it falls 4 times, with S9's version 7 times: at the edge before and after.
+- **Delay**, robots 3000 to 3499 (S7's): table in [CONTROL](CONTROL.md#monte-carlo). Belt as before, older drive better. At 20 ms S9's version had 403 and 390, now 408 and 407.
+- **On the emulated chip, 0 failed:** 84 checks, 480 faults (24, 20 times each), 200 updates with the battery cut, 24 jobs of random bytes, 10 bench days. Longest step 1.40 ms with commands in every tick, 1.38 without (limit 2.0).
+- **On the PC:** 25 test programs with 26.5 million checks, 27 model tests, the recordings' replays, all passed. Repaired rare robots: 23 of 23 stand.
+
+**Two finds in the heading figures:**
+
+1. **`soak.py` measured wrongly, since S9.** The turn begun at second 25 may take until 48.5; the quiet seconds began at 40. Robots 241 and 252, slow turners on a holding floor, seemed to creep by 35° a minute and stand still to 0.1° once the turn is over. The heading is now
+   looked at in seconds 50 to 60 only. So measured: 2.7° a minute in the middle, 13 in 19 of 20 (older drive 2.2 and 16). A robot's figure is its worst minute of thirty; the middle of all minutes is 0.7.
+2. **Robot 78 turns round while it stands** (190° a minute at worst, both drives; it does not fall, its own heading follows). Not the gyro: with the heading hold off it stays within a degree. A slippery floor (1.2), strong wheels and a sensor 10 ms late: every swing of the balance
+   jerks the body round, at up to 55 °/s; the hold answers with a burst and takes the place where the body stops as its new target, so the errors add up. 60 bursts in a turn that takes others 2 or 3. On a floor of 2.0 it is gone, with a punctual sensor a quarter is left. 1 of 300; the next worst creeps
+   by 28. Older than S11. Question Q34, nothing changed.
 
 ## Step 4: softer hands (FABLE-S10, plan 5)
 
@@ -95,10 +127,10 @@ What these hands brought to light in the third clause is in step 1.
 
 ## Step 5: recordings
 
-`protocol/recording-format.md` is not on `origin/main` (looked at the start and again during step 4; `main` has nothing this branch lacks). No importer, no re-fit. Skipped, as ordered.
+`protocol/recording-format.md` is not on `origin/main` (looked at the start, during step 4 and at the end; `main` has nothing this branch lacks). No importer, no re-fit. Skipped, as ordered.
 
 ## Step 6: bench readiness
 
 - [BENCH-GUIDE](BENCH-GUIDE.md) read against every change since S7. Corrected: the battery goes on at E12, not E9; a drive step counts only once it ran with the battery on (S9, finding 1); a push is also timed by the chip's own clock (S9,
   finding 2); after a watchdog reset only switching off and on allows pushes again, not RST (S9, finding 3); the second direction of the drive may need 100 more (S9); the live line shows the temperature (S11); the tools are installed first.
-- **The bench program builds reproducibly**: twice on the PC from nothing and once by CI on Linux, the same bytes. Sums in the guide, A2.
+- **The bench program builds reproducibly**: twice on the PC from nothing and once by CI on Linux, the same bytes. Built again at the end, on the final core, here and by CI: still the same. Sums in the guide, A2.

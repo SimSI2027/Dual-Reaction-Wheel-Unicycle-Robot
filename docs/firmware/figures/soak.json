@@ -9,7 +9,7 @@
    "delay": 2,
    "noise": 0.73,
    "good": false,
-   "ended_s": 1282.26,
+   "ended_s": 1154.89,
    "reason": 5
   },
   {
@@ -17,7 +17,7 @@
    "delay": 0,
    "noise": 0.92,
    "good": false,
-   "ended_s": 456.81,
+   "ended_s": 434.4,
    "reason": 5
   },
   {
@@ -25,7 +25,7 @@
    "delay": 2,
    "noise": 1.85,
    "good": false,
-   "ended_s": 916.34,
+   "ended_s": 980.18,
    "reason": 1
   },
   {
@@ -33,45 +33,45 @@
    "delay": 0,
    "noise": 1.39,
    "good": false,
-   "ended_s": 1361.18,
+   "ended_s": 1607.8,
    "reason": 5
   }
  ],
  "heading_creep": {
-  "median": 47.1,
-  "p95": 111.63,
-  "worst": 169.95
+  "median": 2.72,
+  "p95": 13.35,
+  "worst": 190.29
  },
  "estimate_off": {
   "median": 0.13,
   "p95": 0.32,
-  "worst": 1.04
+  "worst": 1.07
  },
  "fastest_reaction_wheel": {
   "median": 56.0,
-  "p95": 62.25,
-  "worst": 74.0
+  "p95": 61.25,
+  "worst": 73.0
  },
  "fastest_drive_wheel": {
   "median": 20.0,
-  "p95": 31.25,
+  "p95": 31.0,
   "worst": 36.0
  },
  "largest_lean": {
-  "median": 4.31,
-  "p95": 5.5,
-  "worst": 8.13
+  "median": 4.3,
+  "p95": 5.63,
+  "worst": 7.47
  },
  "sway_roll": {
-  "first minutes": 0.107,
-  "last minutes": 0.127,
-  "worst last": 0.346,
-  "most more": 3.01
+  "first minutes": 0.108,
+  "last minutes": 0.122,
+  "worst last": 0.326,
+  "most more": 2.61
  },
  "sway_pitch": {
-  "first minutes": 0.23,
-  "last minutes": 0.294,
-  "worst last": 1.805,
-  "most more": 5.44
+  "first minutes": 0.228,
+  "last minutes": 0.292,
+  "worst last": 1.815,
+  "most more": 5.43
  }
 }

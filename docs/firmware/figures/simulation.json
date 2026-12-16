@@ -3,7 +3,7 @@
     "lean_sideways": 0.2683071749101833,
     "lean_forward": 0.521208200433,
     "wheel_peak": 42.0,
-    "wheel_later": 4.5
+    "wheel_later": 4.3
   },
   "push_side": {
     "lean": 1.4974565237827915,
@@ -18,8 +18,8 @@
     "wheel_after_4_s": 2.8000000000000007
   },
   "turn": {
-    "seconds": 63.55,
-    "end_heading": 359.3891611165186,
+    "seconds": 62.485,
+    "end_heading": 359.57689468493544,
     "wheel_peak": 37.0,
     "wheel_at_end": 5.300000000000001
   },
@@ -54,26 +54,26 @@
       "runs": 20,
       "stood": 20,
       "median": {
-        "hardest_hit_standing": 3.89,
-        "hardest_hit_after_the_push": 4.17,
-        "hits_over_3_a_second_standing": 0.5,
-        "sway": 0.19,
+        "hardest_hit_standing": 3.88,
+        "hardest_hit_after_the_push": 3.84,
+        "hits_over_3_a_second_standing": 0.62,
+        "sway": 0.2,
         "lean_after_the_push": 2.79
       },
       "worst": {
         "hardest_hit_standing": 5.43,
-        "hardest_hit_after_the_push": 7.18,
+        "hardest_hit_after_the_push": 5.13,
         "hits_over_3_a_second_standing": 4.5,
         "sway": 0.22,
-        "lean_after_the_push": 2.95
+        "lean_after_the_push": 2.97
       },
       "shown": {
         "stood": 1,
-        "hardest_hit_standing": 3.12,
-        "hardest_hit_after_the_push": 3.23,
-        "hits_over_3_a_second_standing": 0.25,
-        "sway": 0.21,
-        "lean_after_the_push": 2.79
+        "hardest_hit_standing": 4.0,
+        "hardest_hit_after_the_push": 4.4,
+        "hits_over_3_a_second_standing": 1.25,
+        "sway": 0.22,
+        "lean_after_the_push": 2.4
       }
     }
   }

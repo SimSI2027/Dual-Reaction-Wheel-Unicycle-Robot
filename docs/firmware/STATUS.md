@@ -1,12 +1,25 @@
 # Open firmware 2.0.0 for the Dual-Reaction-Wheel Unicycle Robot: status
 
-*As of 2026-12-16, after the test campaign of session S9.*
+*As of 2026-12-16, after the test campaign of session S11.*
 
 **In simulation it balances, drives and turns. It has never run on the robot.** Everything below was built and tested on a PC.
 
 ![The simulated robot from the side and from behind: started in the hand, let go, pushed twice, driven forward](figures/simulated-robot.gif)
 
 *Our own plain drawing of one simulated run. The lean is drawn five times larger than it is.*
+
+## New in S11
+
+Details: [S11-LOG](S11-LOG.md).
+
+- **A lifted robot whose drive wheel works in vain is stopped after 1 s**, also with a weak motor (Q29). As first written the rule stopped 6 healthy robots of 20,000 on a heavy carpet. It now makes one exception: while the joystick drives the robot
+  and it leans into the work. Result: **no healthy robot stopped in 160,000** (carpet, slopes, weak motors, pushes, starts).
+- **A warm gyro hardly turns the robot any more**: 3° a minute instead of about 50. The firmware uses the sensor's own thermometer. How well the real one follows is for the bench to show.
+- **The whole campaign again**, on 90,000 new robots, 20,000 more with a fault each and 600 half hours. All figures here are from it.
+- **Found, and still open:**
+  - On a slippery floor 1 robot in 300 slowly turns round while it stands (question Q34).
+  - Hands that hold it loosely let it go on balancing between them; it is then often not stopped (Q32).
+  - On a heavy carpet or with weak motors many simulated robots fall on a long drive. So the first long drive: hard floor, full battery.
 
 ## New in S9: every simulation harder, and what broke
 
@@ -21,7 +34,7 @@ Details: [S9-LOG](S9-LOG.md), [TRIG-STUDY](TRIG-STUDY.md).
   - The message "run ended" could get lost on the USB port. It is sent again now. The motors were never affected.
 - **The longest control step fell from 1.75 to 1.39 ms** (limit 2.0).
 - **Grabbed robots, decided in S10** ([FABLE-S10](FABLE-S10.md)): a robot held calmly whose wheels rest is no hazard and is not stopped; once the wheels run, it is stopped within 2 s. The tests say so now.
-- **Found in S10:** a warm gyro kept the reaction wheels spinning for no reason (repaired), and a lifted robot with a weak drive motor may run its wheel unseen (**open**, question Q29 in [QUESTIONS](../../firmware/QUESTIONS.md)).
+- **Found in S10:** a warm gyro kept the reaction wheels spinning for no reason (repaired), and a lifted robot with a weak drive motor could run its wheel unseen (closed in S11). All questions: [QUESTIONS](../../firmware/QUESTIONS.md).
 
 ## What changed since the review
 
@@ -71,7 +84,7 @@ tight, the balance control takes over again. Its command may also change only so
 
 ![The same push before and now: before, the belt snaps tight and hits the body with 10 degrees per second at once; now the hit is half of that](figures/belt-slack.svg)
 
-*Simulated, the same push from behind at second 0. Over 20 such runs the hardest hit falls from 10.5 to 4.2, the lean after the push from 4.5° to 2.8°, and
+*Simulated, the same push from behind at second 0. Over 20 such runs the hardest hit falls from 10.5 to 3.8, the lean after the push from 4.5° to 2.8°, and
 the swaying while it just stands is more than halved.*
 
 With the measured slack in the simulation, the old control kept only 655 of 1000 robots standing; **now 997 stand, and the other three never started.**
@@ -80,7 +93,7 @@ The limit on that change helps only together with the gentle push; alone it make
 
 ### A turn of 360°
 
-![Heading over time during a turn of 360 degrees: steps of about 15 degrees; after 64 seconds it stands at the new heading](figures/turn-360.svg)
+![Heading over time during a turn of 360 degrees: steps of about 15 degrees; after 62 seconds it stands at the new heading](figures/turn-360.svg)
 
 A turn is made of short bursts. Between two bursts the reaction wheels slow down again. 360° takes about a minute, and the robot then
 keeps the new heading. Faster would need more wheel speed than the safety rules allow.
@@ -98,23 +111,23 @@ second opinion:
 | 5 ms more | 322 | 321 | 321 |
 | 10 ms more | 338 | 334 | 334 |
 
-Nobody fell; the 6 missing ones refused to start because their sensor was too noisy. Of 10,000 others 8 fell with the belt and 6 with the older model. The middle robot swayed by 0.1° sideways and 0.2° front to
-back, and the fastest reaction wheel of all reached 66 (the rules stop at 85). 970 finished a 90° turn in the time given. In figures: [CONTROL.md](CONTROL.md).
+Nobody fell; the 6 missing ones refused to start because their sensor was too noisy. Of 10,000 others 5 fell with the belt and 5 with the older model. The middle robot swayed by 0.1° sideways and 0.2° front to
+back, and the fastest reaction wheel of all reached 66 (71 with the older model) (the rules stop at 85). 979 finished a 90° turn in the time given. In figures: [CONTROL.md](CONTROL.md).
 
 **What this says:** the design has room for a robot that differs from the model. **Delay is still the thing to watch**: with a sensor 15 ms later than
-the recordings suggest, 49 of 10,000 fall, with the older model 292. So that is the first thing to measure on the real one. And expect a small rocking at rest; the calculation says so.
+the recordings suggest, 54 of 10,000 fall, with the older model 314. So that is the first thing to measure on the real one. And expect a small rocking at rest; the calculation says so.
 
 ## How sure is this?
 
 - **The program for the chip was tested, not only its source.** The finished binary runs on an emulated processor with our own model
   of the chip around it. There it balances the simulated robot and gives exactly the same motor commands as the PC build, in all 6,100
   control steps compared.
-- **The tests**: 25 test programs with about 25 million checks (nearly all of them damaged and random bytes for the frame parser),
-  all 24 simulation tests (most of them on both drive models), 30 recorded runs replayed through the safety rules, 84 checks on the binaries. On the emulated chip also: every
+- **The tests**: 25 test programs with about 26 million checks (nearly all of them damaged and random bytes for the frame parser),
+  all 27 simulation tests (most of them on both drive models), 30 recorded runs replayed through the safety rules, 84 checks on the binaries. On the emulated chip also: every
   safety rule with its fault, random bytes, the battery cut during updates, and the whole bench day. The state after S5, test by
-  test: [ACCEPTANCE-S5.md](ACCEPTANCE-S5.md); what came since: [S7-LOG.md](S7-LOG.md), [S9-LOG.md](S9-LOG.md).
+  test: [ACCEPTANCE-S5.md](ACCEPTANCE-S5.md); what came since: [S7-LOG.md](S7-LOG.md), [S9-LOG.md](S9-LOG.md), [S11-LOG.md](S11-LOG.md).
 - **Calibration** lands within 0.1° of the balance point and **a full turn** within 2° in at least 19 of 20 simulated runs; the old limits were kept ([Q23](../../firmware/QUESTIONS.md)).
-- **What the simulation cannot say**: how much the real robot sways, how its drive motor sticks at low speed, what carpet and a weak battery
+- **What the simulation cannot say**: how much the real robot sways, how its drive motor sticks at low speed, what a real carpet (it has a simple one now) and a weak battery
   do, and whether its belt behaves like the modelled one. Standing in simulation does not mean it will stand well.
 
 ## What works and is tested
@@ -137,7 +150,7 @@ The rules only watch here; they did not drive these runs.
 
 ### Time for one control step
 
-![The longest control step takes about 1.39 ms, the limit is 2 ms](figures/time-budget.svg)
+![The longest control step takes about 1.40 ms, the limit is 2 ms](figures/time-budget.svg)
 
 An estimate from the emulated processor, deliberately on the high side. Sizes and method: [BUDGET.md](BUDGET.md). The real time is
 measured on the bench.

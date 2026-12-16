@@ -1,8 +1,8 @@
 # Ledger
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-16: open firmware S10 ([FABLE-S10](../firmware/FABLE-S10.md)) for the **Dual-Reaction-Wheel Unicycle Robot**: Q26 and Q27 carried out, robot 207's fall explained and repaired.
-**Next: the owner's answer to Q29 (a third clause for SF-5), then plans 1, 3, 4 and 5 of FABLE-S10, then the bench day.** The recording pipeline waits for `protocol/recording-format.md` on `main`. No robot,
+Last update: 2026-12-16: open firmware S11 ([S11-LOG](../firmware/S11-LOG.md)) for the **Dual-Reaction-Wheel Unicycle Robot**: Q29's rule in and proven, the heading no longer follows a warm gyro, the whole campaign again.
+**Next: the owner's answers to Q31 to Q34 (none holds up the bench day), then the bench day (prompt in section 6).** The recording pipeline waits for `protocol/recording-format.md` on `main`. No robot,
 nothing flashed. Branch `cleanroom/fw2-framework`, not merged.
 
 ## 1. Current state
@@ -88,21 +88,22 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 ## 4b. Open firmware: where it stands (branch `cleanroom/fw2-framework`, not merged, never on a robot)
 
 **[Status page](../firmware/STATUS.md)** with figures, [control law and margins](../firmware/CONTROL.md), [sine study](../firmware/TRIG-STUDY.md), logs of [S5](../firmware/S5-LOG.md),
-[S7](../firmware/S7-LOG.md) and [S9](../firmware/S9-LOG.md), [review S6](../firmware/REVIEW-S6.md).
+[S7](../firmware/S7-LOG.md), [S9](../firmware/S9-LOG.md) and [S11](../firmware/S11-LOG.md), [review S6](../firmware/REVIEW-S6.md).
 
 - In simulation it balances, drives and turns (360° in about a minute). Every simulation uses the full motion of the body since S9.
-- **Of 10,000 fresh made-up robots 8 fall with the slack belt, 6 with the older drive model**, 31 never start (sensor too noisy). Half an hour with warming motors (S10): 296 and 245 of 300.
-- **Delay front to back** is still the thing to measure first: 15 ms more than identified, 49 (belt) and 292 (older drive) of 10,000 fall. **Expect a small rocking at rest.**
+- **Of 10,000 fresh made-up robots 5 fall with the slack belt, 5 with the older drive model** (S11), 39 never start (sensor too noisy). Half an hour with warming motors: 296 and 248 of 300. With a fault each: 19,918 of 19,919 as specified.
+- **Delay front to back** is still the thing to measure first: 15 ms more than identified, 54 (belt) and 314 (older drive) of 10,000 fall. **Expect a small rocking at rest.**
 - **New in S9**: heading without the body's sway, weak reaction-wheel motors made up for, gentler driving off, a blocked wheel noticed within 0.9 s, lost event frames sent again, our own float addition and
-  multiplication. Longest step 1.39 ms of 2.0 (estimate).
+  multiplication. Longest step 1.40 ms of 2.0 (estimate).
 - **S10**: a wheel at 60 or more stops the robot after 1 s; a grabbed robot whose wheels rest is no hazard (M15's clock waits, then 2 s); the wheels are let down although the warm gyro drifts.
-- **Known gap (Q29):** lifted with a weak drive motor, the wheel may run at almost full command unseen. Proposal, code and tests: FABLE-S10, plan 1. The campaign figures are still S9's (plan 4).
+- **S11**: a drive command of 5000 or more for 1 s without an answer stops the robot (SF-5, Q29), except while the joystick drives it and it leans 2.5° into the work: 0 false stops in 160,000. The heading's bias follows the sensor's thermometer (Q30).
+- **Known gaps**: 1 robot in 300 turns round on a slippery floor (Q34); hands with play let it balance on (Q32); long drives on heavy carpet or with weak motors end in falls (first long drive: hard floor, full battery).
 - **Bench program** (`firmware/bench/`, `build_target.py --bench`): two builds, without start, balance or button; "look" has no motor code, "push" gives one motor one confirmed push.
   Day plan: [BENCH-GUIDE](../firmware/BENCH-GUIDE.md).
-- **Tests:** `host_tests.py` (25 programs, R1 to R7, 24 model tests), `test_target.py` (84 checks on an emulated chip), `rare_robots.py` (robots that once fell). At scale: `campaign.py`, `fault_campaign.py`,
-  `soak.py`; on the emulated chip `test_rules.py`, `test_power.py`, `fuzz.py`, `test_bench_day.py`. Run `build_target.py` before a push.
+- **Tests:** `host_tests.py` (25 programs, R1 to R7, 27 model tests), `test_target.py` (84 checks on an emulated chip), `rare_robots.py` (robots that once fell). At scale: `campaign.py`, `fault_campaign.py`,
+  `soak.py`, `false_stops.py`, `soft_hands.py`; on the emulated chip `test_rules.py`, `test_power.py`, `fuzz.py`, `test_bench_day.py`. Run `build_target.py` before a push.
 - **14 board values are open**: a robot build does not compile. Tests use invented ones (`firmware/tests/board/`), never for the robot.
-- **For the owner:** Q29 ([QUESTIONS](../../firmware/QUESTIONS.md)); whether the app may send settings frames for page 6 ([APP-CHANGES](../firmware/APP-CHANGES.md), row 7). Later: a signing key outside
+- **For the owner:** Q31 to Q34 ([QUESTIONS](../../firmware/QUESTIONS.md)); whether the app may send settings frames for page 6 ([APP-CHANGES](../firmware/APP-CHANGES.md), row 7). Later: a signing key outside
   the repository, its public half in `firmware/boot/bl_key.h` (all zeros now); a program that sends an update over Bluetooth does not exist yet.
 
 ## 5. Next, in this order
@@ -116,8 +117,8 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 | S8 | the item 4 crash explained, the bench program's pulses checked ([FABLE-S8](../firmware/FABLE-S8.md)) | done, on its branch |
 | S9 | the three fixes of FABLE-S8, the sine study, the test campaign ([S9-LOG](../firmware/S9-LOG.md)) | done, on its branch |
 | S10 | Q26, Q27, the late stops, robot 207 ([FABLE-S10](../firmware/FABLE-S10.md)) | done, on its branch |
-| **Next, owner** | decide Q29 | no |
-| then Opus | the plans of FABLE-S10, in their order | no |
+| S11 | Q29's rule and its proof, the heading, the campaign, soft hands, bench readiness ([S11-LOG](../firmware/S11-LOG.md)) | done, on its branch |
+| **Next, owner** | decide Q31 to Q34 | no |
 | when `protocol/recording-format.md` is on `main` | merge `main` into the branch; importer into the data pack, automatic re-fit of the plant, automatic acceptance run | no |
 | **Bench day** | [BENCH-GUIDE](../firmware/BENCH-GUIDE.md), parts A to G: the 14 open values and the sensor delay, then the old firmware back. **Needs the owner's approval to write the bench program and to type to it**: "never flash" holds until then | yes |
 | then | values into `board_config.h`, signing key, update sender, B1 to B12, upright U1 to U9, one approval at a time | yes |
@@ -132,8 +133,9 @@ The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadma
 ## 6. Start prompt for the next session (the bench day; Opus 5.5 High, the owner at the robot)
 
 > Work in the clean-room clone, on `cleanroom/fw2-framework`. Read docs/firmware-spec/CLEANROOM.md and follow it strictly (never `.local/`, vendor material or the private firmware; no
-> forks, subagents or parallel workers; create no signing key). Read docs/development/LEDGER.md, docs/firmware/FABLE-S10.md and docs/firmware/BENCH-GUIDE.md. First ask me for my decision on Q29,
-> carry it out with its tests and commit. Then do part A on the PC and check that CI is green.
+> forks, subagents or parallel workers; create no signing key). Read docs/development/LEDGER.md, docs/firmware/S11-LOG.md, docs/firmware/BENCH-GUIDE.md and questions Q30 to Q34 in
+> firmware/QUESTIONS.md. First ask me whether I have decided Q31 to Q34; they need not be settled for the bench. Do part A on the PC: both bench programs must have the SHA-256 sums of the guide's
+> part A, and CI must be green. At E11 note the sensor's temperature (Q30).
 > Then lead me through parts B to G, one short instruction at a time, and wait for my answer each time. Ask for my explicit approval before every write to the chip and before the first
 > command over Bluetooth. Never start a balance firmware. If anything moves that should not: tell me to switch off, stop for the day. Write every value into `board_config.h` only when
 > both its measurements agree, log everything, and end with the old firmware back on the robot and compared.

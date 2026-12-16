@@ -33,6 +33,7 @@ from monte_carlo import FW, fwcore, scenario, worlds  # noqa: E402
 OUT = FW.parent / "docs" / "firmware" / "figures" / "soak.json"
 TICKS_A_MINUTE = 12000
 QUIET = (40, 60)      # seconds of each minute in which nothing is asked
+HELD = (50, 60)       # the same for the heading: the turn of 45 deg begun at second 25 may take until 48.5 (control_turn.c)
 FIRMWARE: list = []
 
 
@@ -128,7 +129,8 @@ def soak(job: tuple) -> dict:
         wheels[k] = (encoders[0] / 20, encoders[1] / 20, encoders[2])
     quiet = [slice(begin + m * TICKS_A_MINUTE + 200 * QUIET[0], begin + m * TICKS_A_MINUTE + 200 * QUIET[1]) for m in range(minutes)]
     sway = np.array([truth[q, :2].std(axis=0) for q in quiet])
-    creeping = [abs(float(truth[q.stop - 1, 2] - truth[q.start, 2])) * 60 / (QUIET[1] - QUIET[0]) for q in quiet]
+    held = [slice(begin + m * TICKS_A_MINUTE + 200 * HELD[0], begin + m * TICKS_A_MINUTE + 200 * HELD[1]) for m in range(minutes)]
+    creeping = [abs(float(truth[q.stop - 1, 2] - truth[q.start, 2])) * 60 / (HELD[1] - HELD[0]) for q in held]
     part = max(1, minutes // 6)
     late = {k: v for k, v in estimate}
     off = [abs(next(late[k] for k in range(q.stop - 1, 0, -1) if k in late) - float(truth[q, 0].mean())) for q in quiet]
