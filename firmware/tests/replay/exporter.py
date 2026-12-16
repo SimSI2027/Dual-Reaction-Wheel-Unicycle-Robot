@@ -84,10 +84,10 @@ def export(folder: Path, records: list, firmware: str = "open 2.0.0", bluetooth:
              "firmware_reason_after": str(next((x["reason"] for x in lines if x["k"] == "f2" and x["t"] > times[b]), "")), "started_by": "app", "ended_by": "time limit", "source": "usb", "rate_hz": "200"}
         index.append([e[k] for k in imp.INDEX])
     if bluetooth:
-        run, cut = f"{session}-{len(index) - 1:02d}", [[f"{n * 0.2:.3f}", "3.0", "1.0", "", "", "", "", "4", "-5", "1", "", "", ""] for n in range(25)]
+        run, cut = f"{session}-{len(index) - 1:02d}", [[f"{n // 2 * 0.4:.3f}", "3.0", "1.0", "", "", "", "", "4", "-5", "1", "", "", ""] for n in range(25)]
         (folder / "runs" / f"{run}.csv.gz").write_bytes(zipped(table([imp.COLUMNS, *cut])))
         e = {**dict.fromkeys(imp.INDEX, ""), "run": run, "session": session, "firmware": firmware, "start_rec_s": "900.000", "seconds_on": "4.80",
-             "roll_at_start": "3.00", "pitch_at_start": "1.00", "peak_fly": "5", "peak_drive": "1", "source": "app", "rate_hz": "5"}
+             "roll_at_start": "3.00", "pitch_at_start": "1.00", "peak_fly": "5", "peak_drive": "1", "source": "bluetooth", "rate_hz": "5"}
         index.append([e[k] for k in imp.INDEX])
     (folder / "runs" / "index.csv").write_text(table(index), encoding="utf-8", newline="\n")
     out, frame = [("rec_s", "frame", *imp.STATE2)], 0

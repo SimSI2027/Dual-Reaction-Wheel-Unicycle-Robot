@@ -49,7 +49,7 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `scripts/trig_study.py`, `scripts/trig_cost.py`, `scripts/fault_campaign.py`, `scripts/campaign.py`, `scripts/rare_robots.py` | Ours; plants and couplings from the data pack's `body.py`, sines from their Taylor series and a table, limits and reasons from 04-safety |
 | `scripts/budget.py` | 05-timing budget; the emulated chip of `tests/target/` |
 | `scripts/heading_hold.py` | Ours; 03-control CT-11, the data pack's plant |
-| `tests/replay/exporter.py`, `tests/replay/r8.py`, `scripts/new_recording.py`, `scripts/test_refit.py` | `protocol/recording-format.md`, 02-protocol "Telemetry out"; the data pack's `prep/` and `scripts/` |
+| `tests/replay/exporter.py`, `tests/replay/r8.py`, `scripts/new_recording.py`, `scripts/test_refit.py`, `scripts/test_export_chain.py`, `tests/chain/` | `protocol/recording-format.md`, 02-protocol "Telemetry out"; the data pack's `prep/` and `scripts/` |
 | `tests/model/`, `tests/replay/r7.py` | 08-acceptance; the data pack's `model/` (plant), `prep/extract.py`, `scripts/` |
 | `tests/` | 08-acceptance H1 to H7, R1; the data pack's runs and `runs/index.csv` |
 | `scripts/host_tests.py`, `scripts/privacy_scan.py` | 08-acceptance, CLEANROOM.md; our own |

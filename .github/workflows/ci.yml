@@ -140,6 +140,14 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --only-binary=:all: -r firmware/requirements-tools.txt
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: A recording goes through the toolkit's recorder, the app's export and the importer
+        run: |
+          "$RUNNER_TEMP/venv/bin/pip" install --only-binary=:all: pyserial==3.5
+          python3 firmware/scripts/test_export_chain.py --must
+        timeout-minutes: 10
       - name: A made-up robot is recorded, imported and fitted; the fit finds its numbers
         run: python3 firmware/scripts/test_refit.py
         timeout-minutes: 25

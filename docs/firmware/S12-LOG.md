@@ -83,3 +83,13 @@ the motor off: 44, 165, 390), so numbers are held near where they were.
 turning, a 360° turn on the floor with twice the friction takes 123 s (limit 118) and ends 5.9° off (limit 2). So (a) better must now be true of three runs in four, and (b) **turns on a floor with much grip are near their limits**; the first recorded turns will tell.
 
 **Not tried: a real export.** There is none yet; everything above ran on recordings made by the simulation after the format's page.
+
+## Finish
+
+- **Campaigns and tests** all done (table in step 1). False stops again 0 of 160,000; the linked programs 84 checks, longest step 1.37 ms of 2.0; power cuts, broken frames, bench day, rules, control margins, rare robots: passed.
+- **The bench program is unchanged**: built again at the end, both checksums as in [BENCH-GUIDE](BENCH-GUIDE.md).
+- **`main` merged a second time** (0.6.2 is released). It brought the app's real export and the toolkit's recorder, so the importer was tried on them instead of on my own imitation. **One fault found**: the app writes `bluetooth` as the source of a Bluetooth run, the
+  importer knew only `app` and refused every session with such a run. The format's page does not name the word; now the importer follows the app. It also takes Bluetooth rows with equal or slightly older times, which the format allows.
+- **New test** `firmware/scripts/test_export_chain.py`, in CI: simulated USB bytes → toolkit's recorder → app's export → importer, as firmware 2.x and 1.x send them.
+- Firmware 1.x, too, sends its state instead of one step's telemetry: 200 ticks but 199 rows between two states in the pack. The older runs in the pack therefore lack one row a second, and their time runs 0.5 % short. Too little to matter for the model, not changed.
+- The privacy scan names 20 places in this merge, all of them made-up examples in files that are unchanged from public `main`; scanned against `main`, nothing.

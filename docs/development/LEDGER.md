@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-16: open firmware S12 ([S12-LOG](../firmware/S12-LOG.md)): the heading holds on a slippery floor (Q34), and an exported recording becomes a tested plant model with one command. `main` (app 0.6.2 in the making) is merged into
+Last update: 2026-12-16: open firmware S12 ([S12-LOG](../firmware/S12-LOG.md)): the heading holds on a slippery floor (Q34), and an exported recording becomes a tested plant model with one command. `main` (app 0.6.2) is merged into
 this branch. **Next: the bench day (prompt in section 6).** For the owner: Q35, which waits until after it. No robot, nothing flashed. Branch `cleanroom/fw2-framework`, not merged.
 
 ## 1. Current state
@@ -97,12 +97,12 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - **S10**: a wheel at 60 or more stops the robot after 1 s; a grabbed robot whose wheels rest is no hazard (M15's clock waits, then 2 s); the wheels are let down although the warm gyro drifts.
 - **S11**: a drive command of 5000 or more for 1 s without an answer stops the robot (SF-5, Q29), except while the joystick drives it and it leans 2.5° into the work: 0 false stops in 160,000. The heading's bias follows the sensor's thermometer (Q30).
 - **S12**: the heading hold keeps its target through its own bursts (Q34): on slippery floors 7 of 1000 robots end up more than 20° off instead of 27, the worst 36° instead of 1861°. The lifted robot's clock waits while its wheels rest (Q33).
-- **New recordings** (S12): `python firmware/scripts/new_recording.py <session folder>` imports an export, fits the plant model again and runs the acceptance tests on it ([how](../research/data-pack/README.md#new-recordings)). No real export has gone through it yet.
+- **New recordings** (S12): `python firmware/scripts/new_recording.py <session folder>` imports an export, fits the plant model again and runs the acceptance tests on it ([how](../research/data-pack/README.md#new-recordings)). The app's real export goes through it, so far only with simulated robots.
 - **Known gaps**: turns on a floor with much grip are near their limits; hands with play let it balance on (Q32, accepted: stop it with Space or by saying "stop", never by grabbing); long drives on heavy carpet or with weak motors end in falls (first long drive: hard floor, full battery).
 - **Bench program** (`firmware/bench/`, `build_target.py --bench`): two builds, without start, balance or button; "look" has no motor code, "push" gives one motor one confirmed push.
   Day plan: [BENCH-GUIDE](../firmware/BENCH-GUIDE.md).
 - **Tests:** `host_tests.py` (25 programs, R1 to R8, 29 model tests), `test_target.py` (84 checks on an emulated chip), `rare_robots.py` (robots that once fell). At scale: `campaign.py`, `fault_campaign.py`,
-  `soak.py`, `false_stops.py`, `soft_hands.py`, `heading_hold.py`; the automatic fit: `test_refit.py`; on the emulated chip `test_rules.py`, `test_power.py`, `fuzz.py`, `test_bench_day.py`. Run `build_target.py` before a push.
+  `soak.py`, `false_stops.py`, `soft_hands.py`, `heading_hold.py`; the automatic fit: `test_refit.py`; the way of a recording through the toolkit, the app's export and the importer: `test_export_chain.py`; on the emulated chip `test_rules.py`, `test_power.py`, `fuzz.py`, `test_bench_day.py`. Run `build_target.py` before a push.
 - **14 board values are open**: a robot build does not compile. Tests use invented ones (`firmware/tests/board/`), never for the robot.
 - **For the owner:** Q35 ([QUESTIONS](../../firmware/QUESTIONS.md)): the angle sensor's clock runs at 410 to 440 kHz instead of 400; one number, after the bench day, because the bench program contains it; whether the app may send settings frames for page 6 ([APP-CHANGES](../firmware/APP-CHANGES.md), row 7). Later: a signing key outside
   the repository, its public half in `firmware/boot/bl_key.h` (all zeros now); a program that sends an update over Bluetooth does not exist yet.

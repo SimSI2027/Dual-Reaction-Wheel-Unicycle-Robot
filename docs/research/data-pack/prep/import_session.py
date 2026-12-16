@@ -164,7 +164,7 @@ def check_rows(name: str, rows: list[list[str]], source: str) -> list[str]:
         wild = [k for k, x in v.items() if x is not None and not abs(x) <= MOST.get(k, 1e6)]
         if wild:
             return [f"{name}: line {n}: {', '.join(wild)} out of range"]
-        if before is not None and (abs(v["t"] - before - TICK) > 1e-6 if source == "usb" else v["t"] <= before):
+        if before is not None and (abs(v["t"] - before - TICK) > 1e-6 if source == "usb" else v["t"] < before - 0.1):  # Bluetooth: two threads write, the format allows 0.1
             return [f"{name}: line {n}: time goes from {before} to {v['t']}"]
         before = v["t"]
         if source == "usb" and any(v[k] for k in TELEMETRY[9:]):
@@ -253,7 +253,7 @@ def read_export(folder: Path, allow_demo: bool = False) -> dict:
         if e["session"] != session or not re.fullmatch(re.escape(session) + r"-\d\d+", run):
             faults.append(f"runs/index.csv: {run[:40]!r} is no run of session {session}")
             continue
-        if e["source"] not in ("usb", "app") or not FIRMWARE.fullmatch(e["firmware"]):
+        if e["source"] not in ("usb", "bluetooth") or not FIRMWARE.fullmatch(e["firmware"]):
             faults.append(f"{run}: source {e['source'][:20]!r}, firmware {e['firmware'][:20]!r}")
             continue
         if run not in there:

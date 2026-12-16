@@ -14,7 +14,7 @@ Details: [S12-LOG](S12-LOG.md).
 
 - **On a slippery floor it keeps its heading** (Q34). Before, 27 of 1000 simulated robots slowly turned away while they stood, the worst five times round in 5 minutes. Now 7 end up more than 20° off, the worst 36°.
 - **New recordings become part of the project with one command**: checked, put into the [data pack](../research/data-pack/README.md#new-recordings), the plant model fitted again and the acceptance tests run on it. Proven on a made-up robot whose numbers
-  the fit found again. A real recording has not gone through it yet; there is none.
+  the fit found again. The app's own export (0.6.2) goes through it too. A recording of the real robot has not; there is none yet.
 - **All simulations again**, on the same robots as in S11. The belt model: no set worse. The older drive model: 2 to 7 more falls in 10,000.
 - **Decided by the owner:** a robot held loosely may go on balancing (Q32). Stop it with Space or by saying "stop", never by grabbing.
 - **For the owner:** the angle sensor's clock runs at 410 to 440 kHz instead of at most 400 (Q35). One number to change, but the bench program contains it too, so it waits until after the bench day.

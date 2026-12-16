@@ -118,7 +118,7 @@ def spoiled(session: str) -> list:
         ("a missing row", lambda d: change_rows(d / run, lambda rows: rows.pop(900)), "time goes from"),
         ("a run left out", lambda d: change_lines(d / usb, lambda lines: lines.__delitem__(slice(1, 2600))), "usb.jsonl.gz"),
         ("another length in the index", lambda d: change_index(d / index, "seconds_on", "9.00"), "seconds_on"),
-        ("a firmware nobody knows", lambda d: change_text(d / index, "open 2.0.0", "open two"), "firmware"),
+        ("a source nobody knows", lambda d: change_index(d / index, "source", "wlan"), "source 'wlan'"), ("a firmware nobody knows", lambda d: change_text(d / index, "open 2.0.0", "open two"), "firmware"),
         ("states with other columns", lambda d: change_text(d / f"states2/{session}.csv", "est_roll", "roll"), "the header"),
     ]
 
