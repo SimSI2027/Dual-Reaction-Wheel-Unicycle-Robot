@@ -96,6 +96,15 @@
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem
+                    AutomationProperties.Name="Recordings"
+                    Content="Recordings"
+                    NavigationCacheMode="Required"
+                    TargetPageType="{x:Type pages:RecordingsPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Recordings}" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem
                     AutomationProperties.Name="Test conductor"
                     Content="Test conductor"
                     NavigationCacheMode="Required"

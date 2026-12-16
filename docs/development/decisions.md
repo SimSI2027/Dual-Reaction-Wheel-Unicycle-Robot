@@ -526,6 +526,23 @@ The operator holds the robot and cannot look at the screen, so the app speaks an
 - **The large view lies over the Drive page inside the same window.** Leaving the Drive page disarms and a second window would take
   the focus, which stops; so neither is used. The alert, the status bar and STOP are never covered.
 
+## 45. Every session is recorded; a replay is a robot that cannot be commanded (2026-12-16)
+
+- **The recorder listens and is not asked for anything.** It hangs on events of the telemetry, the connection, the log and the safety controller; its
+  handlers only put a line in a queue, a timer writes. An exception in it or a full disk ends the recording, never a stop: the controller
+  raises its event for a sent frame inside a guard. A test lists which members of the controller the recorder may use (its state and two events).
+- **The bytes as they arrived** are the recording; the decoded values beside them are a convenience. So a replay goes through the same
+  parser as the robot did, and a mistake in a parser does not spoil old recordings.
+- **Local and export are two things.** The local file keeps the time of day, for the owner's own notes. The export is rebuilt field by field from a list;
+  what is not on the list is dropped, what is free text is cleaned, and at the end all files are searched again. Anything found deletes
+  the export. An allow-list fails by leaving something out, a block-list by letting something through.
+- **The app still opens no serial port.** The 200 Hz stream comes from the toolkit (`uni record`), which had a listen-only port already. The export
+  joins the two files by their start time.
+- **A replay is a simulated device with a monitor-only profile.** The safety controller then refuses to arm and sends nothing by the rules it
+  already has; no new case in it. It plays in demo mode only, never beside a real robot.
+- **Checked against old data**: a raw capture of 2026-12-13 through the new parser, recording and export gives the published data pack's run,
+  all 6,076 rows the same; a second capture gives its 13 runs.
+
 ## 40. The wheel display (2026-12-13)
 
 For robots with reaction wheels, on the Drive page and the Dashboard: a drawing of the robot as it is built, seen from the side (a flat body

@@ -6,6 +6,9 @@ namespace BalanceControl.Core.Telemetry;
 /// <summary>One fast sample with the time it arrived, in seconds since the monitor was reset.</summary>
 public readonly record struct TelemetrySample(double Time, double Roll, int Gyro, int Wheel, double? Pitch = null, int? WheelB = null);
 
+/// <summary>One notification: its bytes as hex and the packets it completed.</summary>
+public sealed record NotificationReceived(string Hex, IReadOnlyList<TelemetryPacket> Packets);
+
 /// <summary>A consistent copy of the latest telemetry, safe to read from any thread.</summary>
 public sealed record TelemetrySnapshot
 {
@@ -94,6 +97,12 @@ public sealed class TelemetryMonitor
 
     /// <summary>Raised after each packet is decoded (on the thread that fed it).</summary>
     public event EventHandler<TelemetryPacket>? PacketDecoded;
+
+    /// <summary>
+    /// Raised once for each notification, after <see cref="PacketDecoded"/>, with its bytes exactly as received and what they
+    /// completed (often nothing: a text line spans several). For the recordings.
+    /// </summary>
+    public event EventHandler<NotificationReceived>? Received;
 
     /// <summary>Raised after <see cref="Reset"/>, e.g. for a new connection.</summary>
     public event EventHandler? Cleared;
@@ -191,6 +200,7 @@ public sealed class TelemetryMonitor
             PacketDecoded?.Invoke(this, packet);
         }
 
+        Received?.Invoke(this, new NotificationReceived(Convert.ToHexString(data), packets));
         return packets.OfType<MalformedPacket>().FirstOrDefault() ?? packets.LastOrDefault();
     }
 

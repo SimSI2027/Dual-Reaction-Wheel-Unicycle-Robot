@@ -1,0 +1,85 @@
+<Page
+    x:Class="BalanceControl.App.Views.Pages.RecordingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:BalanceControl.App.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:BalanceControl.App.ViewModels"
+    Title="Recordings"
+    d:DataContext="{d:DesignInstance vm:RecordingsViewModel}"
+    mc:Ignorable="d">
+    <StackPanel MaxWidth="{StaticResource Size.ContentMax}" Margin="{StaticResource Pad.Page}">
+        <TextBlock Style="{StaticResource Page.Title}" Text="Recordings" />
+        <TextBlock Style="{StaticResource Page.Subtitle}" Text="Every session with a robot, as it happened: all telemetry, every command, the safety events and the steps of a test." />
+
+        <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Recording">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Text.BodyStrong}" Text="{Binding StateText}" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock Style="{StaticResource Text.Secondary}" Text="The files stay on this PC. They hold no Bluetooth address and no device name; an export also leaves out clock times, names and paths." />
+                    <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding FolderText}" />
+                    <TextBlock c:Semantic.Tone="Critical" Style="{StaticResource Text.Toned}" Text="{Binding Problem}" Visibility="{Binding Problem, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+                <ui:Button Grid.Column="1" Margin="{StaticResource Gap.Left.L}" VerticalAlignment="Center" Command="{Binding OpenFolderCommand}" Content="Open folder" />
+                <ui:ToggleSwitch Grid.Column="2" Margin="{StaticResource Gap.Left.L}" VerticalAlignment="Center" IsChecked="{Binding IsOn}" AutomationProperties.Name="Record every session" />
+            </Grid>
+        </Border>
+
+        <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" Visibility="{Binding IsPlaying, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Playing a recording">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Text.BodyStrong}" Text="{Binding ReplayTitle, StringFormat='Playing the recording of {0}'}" />
+                <TextBlock Style="{StaticResource Text.Secondary}" Text="In the simulator: the other pages show it as it was. Nothing can be sent." />
+                <ProgressBar Margin="{StaticResource Gap.Above.S}" Maximum="{Binding ReplayLength}" Value="{Binding ReplayPosition, Mode=OneWay}" AutomationProperties.Name="Position in the recording" />
+                <TextBlock Margin="{StaticResource Gap.Above.S}" Style="{StaticResource Text.Body}">
+                    <Run Text="{Binding ReplayPosition, Mode=OneWay, StringFormat='{}{0:0}'}" /><Run Text=" of " /><Run Text="{Binding ReplayLength, Mode=OneWay, StringFormat='{}{0:0} s'}" />
+                </TextBlock>
+                <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding ReplayStory}" />
+                <WrapPanel Margin="{StaticResource Gap.Above.S}">
+                    <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding JumpCommand}" CommandParameter="-10" Content="10 s back" />
+                    <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding JumpCommand}" CommandParameter="10" Content="10 s ahead" />
+                    <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding StopReplayCommand}" Content="End the replay" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.BodyStrong}" Text="{Binding Message}" Visibility="{Binding Message, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+        <TextBlock Style="{StaticResource Text.Secondary}" Text="No recordings yet. Connect to a robot, and one begins by itself." Visibility="{Binding IsEmpty, Converter={StaticResource VisibleWhen}}" />
+        <ItemsControl Focusable="False" IsTabStop="False" ItemsSource="{Binding Rows}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Card}" AutomationProperties.Name="{Binding When, StringFormat='Recording of {0}'}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock VerticalAlignment="Center" Style="{StaticResource Text.BodyStrong}" Text="{Binding When}" />
+                                    <Border Margin="{StaticResource Gap.Left.M}" c:Semantic.Tone="Demo" Style="{StaticResource Pill}" Visibility="{Binding IsDemo, Converter={StaticResource VisibleWhen}}">
+                                        <TextBlock Style="{StaticResource Pill.Text}" Text="Simulated" />
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Robot}" />
+                                <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Detail}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="{StaticResource Gap.Left.L}" VerticalAlignment="Center" Orientation="Horizontal">
+                                <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="Play" IsEnabled="{Binding CanPlay}" ToolTip="Plays it in the simulator"
+                                           AutomationProperties.Name="{Binding When, StringFormat='Play the recording of {0}'}" />
+                                <ui:Button Command="{Binding DataContext.ExportCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="Export…" ToolTip="A sanitised copy in a folder you choose"
+                                           AutomationProperties.Name="{Binding When, StringFormat='Export the recording of {0}'}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</Page>

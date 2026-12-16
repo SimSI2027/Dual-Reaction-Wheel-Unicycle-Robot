@@ -41,6 +41,19 @@ public enum GainsState
     Failed,
 }
 
+/// <summary>A frame on its way to the robot, or what became of it (<see cref="Done"/>).</summary>
+/// <param name="Number">The same for both notes of one frame.</param>
+public sealed record FrameNote(long Number, DriveFrame Frame, string Reason)
+{
+    public bool Done { get; init; }
+
+    /// <summary>From the write to its result.</summary>
+    public TimeSpan Took { get; init; }
+
+    /// <summary>Null when the Bluetooth stack acknowledged it. That is no proof that the robot acted.</summary>
+    public string? Error { get; init; }
+}
+
 public sealed record ReadinessCheck(string Title, bool Passed, string Detail);
 
 /// <summary>Every condition that must hold before arming, with a plain explanation.</summary>

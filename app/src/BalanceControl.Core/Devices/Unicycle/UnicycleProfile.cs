@@ -199,6 +199,19 @@ public sealed class UnicycleProfile : IDeviceProfile
 
     public BeltSettings? ReadBelt(TuningSnapshot page) => UnicycleFirmware.ReadBelt(page);
 
+    public int? PageNumber(TuningSnapshot page)
+    {
+        for (var i = 0; i < GainPages.Count; i++)
+        {
+            if (GainPages[i] == page || CalmGains[i].Good == page || OpenPages[i] == page)
+            {
+                return i + 1;
+            }
+        }
+
+        return ReadFirmware(page) is not null ? 4 : ReadAllFlags(page) is not null ? 5 : ReadBelt(page) is not null ? 6 : null;
+    }
+
     /// <summary>
     /// Pages 5 and 6 of the open firmware. They hold none of the balance gains, so seeing one is never a changed gain;
     /// the page of gains that comes after it is compared with the one before it again.

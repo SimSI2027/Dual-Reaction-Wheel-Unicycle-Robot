@@ -17,6 +17,11 @@ project uses [Semantic Versioning](https://semver.org/).
   Windows' own speech engine. A spoken "stop" is an extra emergency stop. Nothing said can arm the robot or start a motor: checklist
   points can be confirmed by voice, arming needs the key. 13 scripts: bench tests and the standing tests U1 to U8
   ([guide](docs/guides/test-conductor.md), [decisions](docs/development/decisions.md) 44).
+- **Every session with a robot is recorded by itself**, on this PC only: all telemetry as it arrived, every command and its result, safety events, test
+  steps, words heard, firmware version and settings. A new page, Recordings, lists them, plays one in the simulator and writes a
+  **sanitised export** in the form of the test-data pack: no clock times, names, addresses, device ids or paths. A switch turns it off
+  ([guide](docs/guides/recordings.md), [format](protocol/recording-format.md), [decisions](docs/development/decisions.md) 45).
+- **Toolkit: `stm32bc uni record <port>`** records the unicycle's 200 steps a second over USB, listen only; the app's export joins them.
 - The simulator can run the open firmware 2.0.0 on its unicycle.
 - The log says when a Space or Esc stop came right after the window was brought to the front. The stray emergency stop of 2026-12-14 is explained:
   a script had pulled the app to the front while the operator pressed Space in another window.
@@ -25,6 +30,7 @@ project uses [Semantic Versioning](https://semver.org/).
 
 - **The automatic calibration** asks only once the reaction wheels stopped drifting (from 8 s into the run) and keeps any result the robot
   takes. Before, it asked after 1.5 s, which the robot refused, and it measured the result against a fixed target that was wrong.
+- A page now opens at its top, not where the last page was scrolled to.
 - **A held direction no longer stutters** on a firmware that lets it go after 0.6 s: it is repeated every 0.4 s.
 
 ### Changed

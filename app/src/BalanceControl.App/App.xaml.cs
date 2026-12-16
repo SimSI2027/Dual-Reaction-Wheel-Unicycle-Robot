@@ -7,6 +7,7 @@ using BalanceControl.App.Views.Pages;
 using BalanceControl.Core.Conductor;
 using BalanceControl.Core.Journal;
 using BalanceControl.Core.Link;
+using BalanceControl.Core.Recording;
 using BalanceControl.Core.Safety;
 using BalanceControl.Core.Telemetry;
 using Microsoft.Extensions.DependencyInjection;
@@ -67,6 +68,8 @@ public partial class App
         _host.Start();
         _host.Services.GetRequiredService<JournalFeed>(); // writes every event to the log file from the start
         _host.Services.GetRequiredService<SessionService>().Initialise();
+        _host.Services.GetRequiredService<SessionRecorder>(); // listens from the first connection on
+        _ = Task.Run(_host.Services.GetRequiredService<RecordingStore>().Tidy);
         var theme = _host.Services.GetRequiredService<ThemeController>();
         if (options.ScreenshotFolder is not null)
         {
@@ -167,6 +170,29 @@ public partial class App
             sp.GetRequiredService<ILogger<BalancePointStore>>(),
             settingsPath is null ? null : System.IO.Path.Combine(System.IO.Path.GetDirectoryName(settingsPath)!, "balance-point.json")));
         services.AddSingleton<SessionService>();
+        // Every session is recorded, on this PC only. The recorder listens; it has no way to send.
+        services.AddSingleton(sp => new RecordingStore(
+            sp.GetRequiredService<ILogger<RecordingStore>>(),
+            settingsPath is null ? null : System.IO.Path.Combine(System.IO.Path.GetDirectoryName(settingsPath)!, "recordings")));
+        services.AddSingleton(sp =>
+        {
+            var settings = sp.GetRequiredService<SettingsStore>();
+            var transports = sp.GetRequiredService<AppTransportProvider>();
+            var recorder = new SessionRecorder(
+                sp.GetRequiredService<TelemetryMonitor>(), sp.GetRequiredService<ConnectionManager>(), sp.GetRequiredService<SafetyController>(),
+                sp.GetRequiredService<EventJournal>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<RecordingStore>(),
+                new RecorderOptions
+                {
+                    Program = AppInfo.Version,
+                    Enabled = () => settings.Current.RecordSessions && !(transports.DemoMode && transports.Simulator.Replay is not null),
+                    Demo = () => transports.DemoMode,
+                    Settings = () => settings.Current.ForRecording(),
+                    People = AppInfo.People,
+                });
+            settings.Changed += (_, _) => recorder.NoteSettings();
+            return recorder;
+        });
+        services.AddSingleton<ReplayService>();
         services.AddSingleton<ThemeController>();
         services.AddSingleton<CueSound>();
         services.AddSingleton<DemoOwner>();
@@ -195,9 +221,13 @@ public partial class App
         services.AddSingleton(sp =>
         {
             var safety = sp.GetRequiredService<SafetyController>();
-            return new TestConductor(
+            var conductor = new TestConductor(
                 sp.GetRequiredService<IVoice>(), () => safety.Status, sp.GetRequiredService<TelemetryMonitor>().Snapshot, safety.EmergencyStop,
                 sp.GetRequiredService<BalancePointCheck>().Record, sp.GetRequiredService<EventJournal>(), sp.GetRequiredService<TimeProvider>());
+            var recorder = sp.GetRequiredService<SessionRecorder>();
+            conductor.Marked += (_, mark) => recorder.Mark(mark);
+            conductor.VoiceUsed += (_, voice) => recorder.Voice(voice);
+            return conductor;
         });
         services.AddSingleton<ConductorViewModel>();
 
@@ -211,6 +241,7 @@ public partial class App
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<SimulatorViewModel>();
         services.AddSingleton<OpenFirmwareViewModel>();
+        services.AddSingleton<RecordingsViewModel>();
 
         services.AddSingleton<MainWindow>();
         services.AddSingleton<DashboardPage>();
@@ -221,6 +252,7 @@ public partial class App
         services.AddSingleton<SimulatorPage>();
         services.AddSingleton<OpenFirmwarePage>();
         services.AddSingleton<ConductorPage>();
+        services.AddSingleton<RecordingsPage>();
     }
 
     // ---- failures: stop first, then log, then a plain message ----

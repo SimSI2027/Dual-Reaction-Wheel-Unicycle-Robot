@@ -6,6 +6,7 @@
 - [Starting the robots](guides/starting-the-robots.md)
 - [Bluetooth pairing](guides/bluetooth-pairing.md)
 - [The test conductor](guides/test-conductor.md): hands-on tests by voice (experimental)
+- [Recordings](guides/recordings.md): what is recorded, the sanitised export, playing one
 
 ## Dual-reaction-wheel unicycle (experimental)
 

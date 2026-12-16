@@ -15,6 +15,7 @@ Discovery toolkit and safe Bluetooth controller of the Dual-Reaction-Wheel Unicy
 | `stm32bc send <address> --family F --action A` | One whitelisted frame, followed by stop |
 | `stm32bc dump <port>` | Read-only copy of the flash through the STM32 ROM bootloader |
 | `stm32bc uni monitor <port or address>` | Live view of the unicycle (read only) |
+| `stm32bc uni record <port>` | Record the unicycle's 200 steps a second over USB beside the app (listen only) |
 | `stm32bc uni check`, `uni send`, `uni tune`, `uni drive` | Unicycle: prove the link, one safe frame, one gain in RAM, keyboard fallback (Space or Esc stops; letting go keeps it balancing) |
 
 Every command has `--help`. `send` and `drive` can only use the frames in

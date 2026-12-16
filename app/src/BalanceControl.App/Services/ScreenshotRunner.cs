@@ -34,6 +34,7 @@ public sealed class ScreenshotRunner(
     DriveViewModel drive,
     SimulatorViewModel simulator,
     ConductorViewModel conductor,
+    RecordingsViewModel recordings,
     SafetyController safety,
     DialogService dialogs,
     AppTransportProvider transports,
@@ -348,6 +349,18 @@ public sealed class ScreenshotRunner(
             await Settle(400);
             await Capture("state-conductor-bar");
             conductor.EndCommand.Execute(null);
+
+            // ---- the recordings: this run's own, and one of them played ----
+            await safety.DisconnectAsync("screenshots");
+            await Settle(1500);
+            await Shoot(typeof(RecordingsPage), "state-recordings");
+            await recordings.PlayCommand.ExecuteAsync(recordings.Rows.Where(r => r.Robot.Contains("unicycle", StringComparison.OrdinalIgnoreCase)).MaxBy(r => r.File.Length));
+            recordings.JumpCommand.Execute("12");
+            await Settle(2500);
+            await Capture("state-recordings-playing");
+            await Shoot(typeof(DashboardPage), "state-replay-dashboard");
+            await Shoot(typeof(DrivePage), "state-replay-drive");
+            await recordings.StopReplayCommand.ExecuteAsync(null);
 
             if (_auditing)
             {

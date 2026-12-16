@@ -12,6 +12,7 @@ from .bluetooth import bt_info, inspect
 from .capture import baud_scan, capture, file_stamp, save_notifications
 from .diff import diff_captures
 from .ports import list_com_ports
+from .recording import pack_leftovers, record_usb, require_usb_port
 from .report import render
 from .unicycle import summarize
 from .views import console, new_table, save_json
@@ -128,6 +129,26 @@ def cmd_uni_listen(args) -> int:
     print(json.dumps(summarize(args.link, data, meta["duration_s"], meta["chunks"]), indent=1))
     console.print(f"Raw bytes: {(path.parent / meta['bin_file']).as_posix()}")
     return 0
+
+
+def cmd_uni_record(args) -> int:
+    require_usb_port(args.port)
+    pack_leftovers(args.out)
+    console.print(f"Recording {escape(args.port)}, sending nothing. Ctrl+C ends it.")
+
+    def show(seconds, frames, state):
+        extra = f", battery {state['battery_v']:.1f} V, mode {state['mode']}" if state else ""
+        console.print(f"{seconds:.0f} s, {frames} steps{extra}", end="\r")
+
+    result = record_usb(args.port, args.out, args.seconds, show)
+    rate = result["frames"] / result["seconds"] if result["seconds"] else 0
+    console.print(
+        f"{result['seconds']} s, {result['frames']} steps ({rate:.0f} a second), "
+        f"{result['bad_checksums']} damaged. File: {escape(result['path'].name)}"
+    )
+    if not result["frames"]:
+        console.print("Nothing arrived: is the robot's program running?")
+    return 0 if result["frames"] else 3
 
 
 def cmd_uni_decode(args) -> int:

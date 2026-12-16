@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 using Microsoft.Extensions.DependencyInjection;
 using Wpf.Ui.Abstractions;
 using Wpf.Ui.Controls;
@@ -25,7 +27,14 @@ public sealed class Navigator
         _view = view;
         view.Navigated += (_, e) =>
         {
-            CurrentPage = e.Page?.GetType();
+            var page = e.Page?.GetType();
+            if (page != CurrentPage && e.Page is FrameworkElement element)
+            {
+                // All pages share one scroll viewer, which would keep the last page's position.
+                element.Dispatcher.BeginInvoke(() => ScrollToTop(element), System.Windows.Threading.DispatcherPriority.Loaded);
+            }
+
+            CurrentPage = page;
             if (CurrentPage is not null)
             {
                 Navigated?.Invoke(this, CurrentPage);
@@ -34,4 +43,15 @@ public sealed class Navigator
     }
 
     public bool Navigate(Type page) => _view?.Navigate(page) == true;
+
+    private static void ScrollToTop(DependencyObject page)
+    {
+        for (var node = VisualTreeHelper.GetParent(page); node is not null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is ScrollViewer scroll)
+            {
+                scroll.ScrollToTop();
+            }
+        }
+    }
 }

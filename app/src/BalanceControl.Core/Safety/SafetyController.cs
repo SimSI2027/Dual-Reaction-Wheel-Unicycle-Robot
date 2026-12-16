@@ -71,6 +71,7 @@ public sealed partial class SafetyController : IDisposable
     private TxRecord? _lastTx;
     private DateTimeOffset? _lastAccepted;
     private long _txCount;
+    private long _noteCount;
     private bool _keepAwakeOn;
     private object? _signature;
     private long _stopFailedAt;
@@ -682,8 +683,26 @@ public sealed partial class SafetyController : IDisposable
         return (link, frame, reason);
     }
 
+    /// <summary>Raised when a frame goes out and again when its result is known. For the recordings; a failing listener changes nothing.</summary>
+    public event EventHandler<FrameNote>? FrameNoted;
+
+    private void NoteFrame(FrameNote note)
+    {
+        try
+        {
+            FrameNoted?.Invoke(this, note);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "A frame listener failed"); // recording must never stand in the way of a stop
+        }
+    }
+
     private async Task SendAsync(IBikeLink link, DriveFrame frame, string reason)
     {
+        var number = Interlocked.Increment(ref _noteCount);
+        var began = _time.GetTimestamp();
+        NoteFrame(new FrameNote(number, frame, reason));
         Exception? error = null;
         Task? write = null;
         try
@@ -702,6 +721,11 @@ public sealed partial class SafetyController : IDisposable
                 static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
         }
 
+        NoteFrame(new FrameNote(number, frame, reason)
+        {
+            Done = true, Took = _time.GetElapsedTime(began),
+            Error = error is null ? null : error is TimeoutException ? "no answer within 500 ms" : error.Message,
+        });
         try
         {
             Completed(link, frame, reason, error);

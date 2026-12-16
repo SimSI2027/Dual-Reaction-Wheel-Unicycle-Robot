@@ -89,6 +89,10 @@ In one line each:
 | ![Wheel display of the unicycle](docs/screenshots/state-unicycle-wheels-light-100.png) | ![Wheel display in high contrast](docs/screenshots/state-unicycle-wheels-contrast-100.png) |
 | **Wheels**: each wheel turns with its reading, with its limits and its peak | The same in **high contrast** |
 
+Every session is recorded on your PC and can be played again in the simulator or exported without anything personal in it
+([recordings](docs/guides/recordings.md)). Two experimental settings, off by default: a [test conductor](docs/guides/test-conductor.md) that leads
+hands-on tests by voice, and support for the project's open firmware 2.x.
+
 Also: telemetry charts with CSV recording, an event log of every frame sent and every safety event, a robot
 picker, light, dark and high contrast, full keyboard use and screen reader names.
 [More screenshots](docs/screenshots).

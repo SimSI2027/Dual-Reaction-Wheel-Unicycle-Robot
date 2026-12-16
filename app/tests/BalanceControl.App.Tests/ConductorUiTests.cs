@@ -45,7 +45,7 @@ public sealed class ConductorUiTests
     public void The_conductor_gets_the_stop_and_the_state_not_the_controller()
     {
         var app = Sources.Read("App.xaml.cs");
-        var at = app.IndexOf("return new TestConductor(", StringComparison.Ordinal);
+        var at = app.IndexOf("= new TestConductor(", StringComparison.Ordinal);
         var call = app[at..app.IndexOf(");", at, StringComparison.Ordinal)];
         Assert.Contains("() => safety.Status", call, StringComparison.Ordinal);
         Assert.Contains("safety.EmergencyStop", call, StringComparison.Ordinal);

@@ -181,6 +181,7 @@ are about the bike; for the unicycle:
 .\.venv\Scripts\stm32bc.exe send <address> --family F --action A
 .\.venv\Scripts\stm32bc.exe drive <address> [--floor]   # keyboard controller
 .\.venv\Scripts\stm32bc.exe uni monitor COM6             # unicycle, read-only (or BLE address)
+.\.venv\Scripts\stm32bc.exe uni record COM3             # unicycle: record the 200 Hz USB stream, listen only
 .\.venv\Scripts\stm32bc.exe uni send COM6 stop           # unicycle: stop, neutral or page, once
 .\.venv\Scripts\stm32bc.exe uni check COM6               # unicycle: does the firmware read us? (key 8, four times)
 .\.venv\Scripts\stm32bc.exe uni tune COM6 pitch_d 40    # unicycle: one gain, one step of at most 20 % (RAM, lying down)
@@ -215,6 +216,7 @@ dotnet publish src/BalanceControl.App -p:PublishProfile=win-x64   # -> ..\.local
 - `protocol/candidates.yaml`: the transmit whitelist
 - `protocol/test-vectors.json`: frames, telemetry and limits shared by the Python and C# tests
 - `app/`: Balance Control app (Core = safety and protocol, Ble, Simulator, App, tests)
+- `docs/guides/recordings.md`: every session is recorded (`Core/Recording/`), sanitised export, replay; format in `protocol/recording-format.md`
 - `docs/guides/test-conductor.md`: hands-on tests by voice; scripts in `app/src/BalanceControl.Core/Conductor/Scripts/`
 - `docs/development/decisions.md`: app design decisions; `docs/devices/bike/live-test-plan.md`: steps to take the app
   to the bike (step 6 = what is still owed on the bike);
