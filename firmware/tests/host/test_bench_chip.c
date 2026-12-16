@@ -110,7 +110,7 @@ static void starts_quiet(void)
     type("enable 1\r"); ticks(5);
     type("pulse a 1 300\r"); ticks(5);
     for (int c = 10; c < 100; c++) {
-        char line[12];
+        char line[20];
         snprintf(line, sizeof line, "go %d\r", c);
         type(line);
         ticks(30);

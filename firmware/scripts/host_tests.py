@@ -219,6 +219,21 @@ def make_packed_images() -> int:
     return broken
 
 
+def compare_images() -> int:
+    """same_image.py, which BENCH-GUIDE trusts with the backup: one wrong, missing or extra byte is seen."""
+    from same_image import differences  # beside this file
+
+    image = bytes(range(256)) * 4
+    broken = bytearray(image)
+    broken[700] ^= 1
+    erased = b"\xff" * 100
+    ok = [differences(image, image, True) == 0, differences(image, image + erased, False) == 0, differences(image, image + erased, True) == 100,
+          differences(image, bytes(broken), False) == 1, differences(image, bytes(broken), True) == 1, differences(image, image[:-1], False) == 1,
+          differences(image, image[:-3], True) == 3, differences(image, erased + image, False) > 900]
+    print(f"{'ok  ' if all(ok) else 'FAIL'} same_image: {sum(ok)} of {len(ok)} comparisons right")
+    return 0 if all(ok) else 1
+
+
 def check_status_lines(output: str) -> int:
     """H8: every status line the test made matches the app's pattern."""
     lines = [ln[5:] for ln in output.split("\n") if ln.startswith("LINE ")]
@@ -305,6 +320,7 @@ def main() -> int:
         args_extra = [str(f1.relative_to(FW))] if name == "telemetry" else []
         if name == "verify":
             failures += make_packed_images()
+            failures += compare_images()
             args_extra = ["build/host/packed-a.ubl", "build/host/packed-b.ubl"]
         result = subprocess.run([str(exe), *args_extra], capture_output=True, text=True, cwd=FW)
         print("\n".join(ln for ln in result.stdout.splitlines() if ln.strip() and not ln.startswith("LINE ")))
