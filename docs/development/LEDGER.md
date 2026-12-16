@@ -65,11 +65,11 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - The bike has no command timeout. The unicycle's reworked firmware stopped 3.0 s after a cut link, in one test. **The power switch is still the only sure stop.**
 - **Unicycle turns barely turn it** (1° to 5° per 0.5 s burst): firmware 1.0.0 ends a turn itself once a reaction wheel reads 30, and the reaction wheels stand 13 to 20
   apart. The app's own rule is relative since 0.6.1. A 360° turn needs the open firmware (turns as bursts, [specification](../firmware-spec/03-control.md)).
-- **The app's automatic calibration is built on a fixed target (3.5 ± 0.3)**, but the balance point moved to 2.8 to 3.1 today. And it asks too early: the
-  robot refused it because the reaction wheels still drifted after the start. Harmless (refused, or undone with factory zeros), but it will rarely help.
+- The app's automatic calibration was changed after the robot refused it ([decisions](decisions.md) 43): no fixed target, asked from 8 s on. Not yet tried on the robot.
 - The unicycle's own button starts the stock program without any check; the reworked one should refuse unless upright (only key 1 was tried).
 - USB keeps a board powered with the switch off: RAM settings survive until both are off.
-- An emergency stop by the Space key was logged once (20:05:41) with nobody at the keyboard knowingly; harmless (lying, disarmed), cause unknown.
+- The stray emergency stop by the Space key (2026-12-14, 20:05:41) is explained: a script had pulled the app to the front, and a Space meant for the
+  terminal's checklist landed in it. Space keeps stopping at all times; the log now says when a stop key came right after the window came to the front.
 - Never tried on the unicycle: the four diagonal directions. The bike's battery reading collapses while its wheel runs fast. One charger did not charge.
 
 ## 4a. Open firmware: S1 done (2026-12-14, night, no robot)

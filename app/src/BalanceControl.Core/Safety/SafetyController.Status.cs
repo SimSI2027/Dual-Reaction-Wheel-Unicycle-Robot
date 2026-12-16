@@ -41,6 +41,9 @@ public sealed partial class SafetyController
         FirmwareNote = _firmwareNote,
         CalibrationNote = CalibrationNoteLocked(_time.GetTimestamp()),
         Calibrating = _calibratingSince is not null || _calibrateRequested is not null,
+        Turning = _turn is not null,
+        TurnNote = _turnNote,
+        OpenFirmwareSupport = _openFirmware,
         LastAccepted = _lastAccepted,
         Policy = _policy,
         Profile = _link?.Profile ?? _telemetry.Profile,
@@ -53,7 +56,7 @@ public sealed partial class SafetyController
         lock (_gate)
         {
             armed = _armed;
-            signature = (_armed, _mode, _alert, _lockout, (_stopConfirmed, _stopAcknowledged, _balancing), _current, _inputLocked, _pauseNote, _baseline, _link, _policy, _stranded, _focusLost, (_supervised, _running, _runLimit, _startGate, _gainsState), (_firmware, _firmwareNote, _calibratingSince, _calibrationRan, _round));
+            signature = (_armed, _mode, _alert, _lockout, (_stopConfirmed, _stopAcknowledged, _balancing), _current, _inputLocked, _pauseNote, _baseline, _link, _policy, _stranded, _focusLost, (_supervised, _running, _runLimit, _startGate, _gainsState), (_firmware, _firmwareNote, _calibratingSince, _calibrationRan, _round), (_turn?.Stage, _turnNote, _openFirmware));
             if (Equals(signature, _signature))
             {
                 signature = null!;

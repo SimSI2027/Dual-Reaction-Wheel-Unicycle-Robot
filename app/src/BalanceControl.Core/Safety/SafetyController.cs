@@ -666,7 +666,7 @@ public sealed partial class SafetyController : IDisposable
         }
 
         var frame = FrameEncoder.Encode(link.Profile, command, supervised: _armed && _supervised && _mode == DriveMode.Supervised, setup: command.AtRestOnly && GainsMaySendLocked(snapshot),
-            reworked: _firmware is { CanCalibrate: true });
+            reworked: _firmware is { CanCalibrate: true }, open: _openFirmware && _firmware is { OpenCommands: true });
         _inFlight = true;
         _lastSendStart = now;
         _txCount++;
@@ -775,7 +775,7 @@ public sealed partial class SafetyController : IDisposable
                 {
                     TripLocked("Bluetooth error", $"A frame could not be sent ({message}). Disarmed; the app is trying to send a stop.");
                 }
-                else if (frame.Command.AtRestOnly)
+                else if (frame.Command.AtRestOnly || frame.Command.Kind == CommandKind.ShowFlags)
                 {
                     FailGainsLocked($"a frame could not be sent ({message})");
                 }

@@ -1,0 +1,71 @@
+<Page
+    x:Class="BalanceControl.App.Views.Pages.OpenFirmwarePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:BalanceControl.App.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:BalanceControl.App.ViewModels"
+    Title="Open firmware"
+    d:DataContext="{d:DesignInstance vm:OpenFirmwareViewModel}"
+    mc:Ignorable="d">
+    <StackPanel MaxWidth="{StaticResource Size.ContentMax}" Margin="{StaticResource Pad.Page}">
+        <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Page.Title}" Text="Open firmware" />
+            <Border Margin="{StaticResource Gap.Left.M}" c:Semantic.Tone="Caution" Style="{StaticResource Pill}">
+                <TextBlock Style="{StaticResource Pill.Text}" Text="Experimental" />
+            </Border>
+        </StackPanel>
+        <TextBlock Style="{StaticResource Page.Subtitle}" Text="What the project's open firmware 2.x reports, and its drive belt settings. Turns by angle are on the Drive page." />
+
+        <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Reports">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Text.BodyStrong}" Text="Reports" />
+                    <Border Margin="{StaticResource Gap.Left.M}" c:Semantic.Tone="{Binding Live.FirmwareTone}" Style="{StaticResource Pill}">
+                        <TextBlock Style="{StaticResource Pill.Text}" Text="{Binding Live.FirmwareName}" />
+                    </Border>
+                </StackPanel>
+                <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding WarningsNote}" AutomationProperties.LiveSetting="Polite" />
+                <ItemsControl Focusable="False" IsTabStop="False" ItemsSource="{Binding Warnings}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Margin="{StaticResource Gap.Above.XS}" Style="{StaticResource Text.Body}" Text="{Binding}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Drive belt">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Text.BodyStrong}" Text="Drive belt" />
+                <TextBlock Style="{StaticResource Text.Secondary}" Text="One value at a time, robot lying down, disarmed, wheels still. It lasts until the robot is switched off: the app never saves it." />
+                <TextBlock Margin="{StaticResource Gap.Above.S}" c:Semantic.Tone="Caution" Style="{StaticResource Text.Toned}" Text="{Binding Blocked}" Visibility="{Binding Blocked, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+                <ItemsControl Focusable="False" IsTabStop="False" ItemsSource="{Binding Rows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Margin="{StaticResource Gap.Above.L}">
+                                <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Title}" />
+                                <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Explanation}" />
+                                <WrapPanel Margin="{StaticResource Gap.Above.S}">
+                                    <Slider Width="{StaticResource Size.Slider}" Margin="{StaticResource Gap.Right.M}" VerticalAlignment="Center" IsSnapToTickEnabled="True" LargeChange="{Binding Step}" Maximum="{Binding Maximum}" Minimum="{Binding Minimum}"
+                                            SmallChange="{Binding Step}" TickFrequency="{Binding Step}" Value="{Binding Value}" AutomationProperties.HelpText="{Binding InUseText}" AutomationProperties.Name="{Binding Title}" />
+                                    <TextBlock Margin="{StaticResource Gap.Right.L}" VerticalAlignment="Center" Style="{StaticResource Text.BodyStrong}" Text="{Binding ValueText}" TextWrapping="NoWrap" />
+                                    <ui:Button MinWidth="{StaticResource Size.Button.Min}" Command="{Binding DataContext.SetCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="Set" IsEnabled="{Binding CanSet}"
+                                               AutomationProperties.Name="{Binding Title, StringFormat='Set: {0}'}" />
+                                </WrapPanel>
+                                <TextBlock Style="{StaticResource Text.Caption}">
+                                    <Run Text="{Binding InUseText, Mode=OneWay}" /><Run Text=". " /><Run Text="{Binding BuiltInText, Mode=OneWay}" /><Run Text="." />
+                                </TextBlock>
+                                <TextBlock c:Semantic.Tone="Caution" Style="{StaticResource Text.TonedCaption}" Text="{Binding Caution}" Visibility="{Binding Caution, Converter={StaticResource VisibleWhen}}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Text.Body}" Text="{Binding Message}" Visibility="{Binding Message, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</Page>

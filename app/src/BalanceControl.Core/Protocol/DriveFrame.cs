@@ -45,7 +45,8 @@ internal static class FrameEncoder
     /// </param>
     /// <param name="setup">True only for the step that sets the approved balance settings, lying down, or for the factory zeros under the same conditions.</param>
     /// <param name="reworked">True only after a reworked firmware was recognised in this connection.</param>
-    public static DriveFrame Encode(IDeviceProfile profile, DriveCommand command, bool supervised = false, bool setup = false, bool reworked = false)
+    /// <param name="open">True only after an open firmware 2.x was recognised in this connection, with its support switched on.</param>
+    public static DriveFrame Encode(IDeviceProfile profile, DriveCommand command, bool supervised = false, bool setup = false, bool reworked = false, bool open = false)
     {
         if (command.AtRestOnly != setup)
         {
@@ -57,7 +58,12 @@ internal static class FrameEncoder
             throw new InvalidOperationException($"Refused {command}: only a reworked firmware understands it, and none was recognised in this connection.");
         }
 
-        if (command.Kind == CommandKind.Calibrate && !supervised)
+        if (command.NeedsOpenFirmware && !open)
+        {
+            throw new InvalidOperationException($"Refused {command}: only the open firmware 2.x understands it, and it was not recognised in this connection or its support is off.");
+        }
+
+        if (command.Kind is CommandKind.Calibrate or CommandKind.TurnBy or CommandKind.EndTurn && !supervised)
         {
             throw new InvalidOperationException($"Refused {command}: only in a supervised run.");
         }

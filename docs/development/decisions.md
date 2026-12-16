@@ -481,6 +481,28 @@ From the first standing runs of the reworked unicycle firmware (stage 4):
   for 1.5 s (the firmware refuses a calibration whose reaction wheels changed by more than 10), and goes through the same gate as the
   button. If the robot took a zero more than 0.3° from the target, the app sends "factory zeros" once it lies still and blocks
   arming until that was read back. Nothing is saved (key 9 stays impossible), so after each switch-on it happens again.
+  **Replaced on 2026-12-16 (decision 43).**
+
+## 43. The automatic calibration has no target; open firmware 2.x behind a switch (2026-12-16)
+
+- **The app asks for a calibration only once the reaction wheels stopped drifting, and keeps any result the robot takes** (owner). The fixed target of
+  decision 42 was wrong: the balance point was 2.8 to 3.1 an hour after it had been 3.3 to 3.6. And the app asked 1.7 s after the start, while
+  the wheels were still settling; the robot refused it, rightly. Now: not before 8 s, and neither wheel's average of one second may differ by more
+  than 5 from its average three seconds earlier (the firmware refuses a change of more than 10 in its 5 s). The firmware's own check, calm
+  and within 2° of the factory zeros, is the only judge of the result. The app sends "factory zeros" only on a click.
+- **A held direction is repeated every 0.4 s to every firmware that shows a version.** Those firmwares let a direction go 0.6 s after its last
+  frame; the app repeated it once a second, so a held key would have stuttered. Only frames that were approved before.
+- **Open firmware 2.x is an experimental setting, off by default.** With it off, a 2.x robot is named, connects, starts, stops and drives with the frames every
+  unicycle gets, and nothing else. The encoder refuses the new frames unless a 2.x version was read in this connection and the setting is
+  on. It cannot be changed while armed.
+- **The drive belt values go in one at a time and are read back**, only while page 6 is shown, because a settings frame changes whatever page is shown.
+  There is no "save": command 30 writes the EEPROM and is not among the app's frames. Closing the question is for the owner.
+- **Turns by angle are six fixed ones (±15, ±45, ±90°).** They must fit in the run that is left (3 s and 1 s per 6°), and every limit of a run
+  applies to them. 360° takes about a minute and would need runs over 30 s: the owner's decision.
+- **No updater.** Command 50 makes the robot write its own flash. That needs its own plan, rules and approval.
+- **The log says where a stop key came from.** On 2026-12-14 an emergency stop by the Space key seemed to come from nowhere. The recordings of that
+  evening show the cause: a script had just pulled the app's window to the front, and a Space meant for the checklist in the terminal landed
+  in the app. The app did what it should, so the rule stays; a stop key within 5 s of the window coming to the front now says so in the log.
 
 ## 40. The wheel display (2026-12-13)
 

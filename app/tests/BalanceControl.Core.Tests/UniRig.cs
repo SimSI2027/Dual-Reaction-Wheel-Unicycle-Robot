@@ -76,7 +76,7 @@ internal sealed class UniRig : IDisposable
     /// <summary>The page it shows.</summary>
     public int[] Gains
     {
-        get => Pages[Page];
+        get => Page switch { 4 => [5, OpenFlags, 0, 0, 0], 5 => [Belt.Slack, Belt.Change, 0, 0, 6], _ => Pages[Page] };
         set => Pages[Page] = value;
     }
 
@@ -98,6 +98,26 @@ internal sealed class UniRig : IDisposable
         Reworked(flags: 4);
         (Pages[3][0], Pages[3][1]) = (350, 100);
     }
+
+    /// <summary>The open firmware 2.0.0: its own gains, and pages 5 and 6.</summary>
+    public void Open(int version = 200, int flags = 2, bool support = true)
+    {
+        (Pages[0], Pages[1], Pages[2], Pages[3]) = ([400, 500, 350, 300, 30], [602, 910, 375, 1500, 560], [60, 20, 10, 45, 15], [300, 100, version, 0, flags & 31]);
+        OpenFlags = flags;
+        IsReworked = IsOpen = true;
+        Assert.True(Safety.SetOpenFirmware(support));
+    }
+
+    public bool IsOpen { get; private set; }
+
+    /// <summary>What page 5 shows.</summary>
+    public int OpenFlags { get; set; }
+
+    /// <summary>What page 6 shows.</summary>
+    public (int Slack, int Change) Belt { get; set; } = (85, 380);
+
+    /// <summary>The frames only an open firmware understands, apart from <see cref="Frames"/>.</summary>
+    public List<(DateTimeOffset Time, string Name)> OpenFrames { get; } = [];
 
     public bool IsReworked { get; private set; }
 
@@ -187,8 +207,16 @@ internal sealed class UniRig : IDisposable
         {
             Assert.Null(UnicycleFrameCodec.ForbiddenReason(frame.Bytes.Span));
             var name = UnicycleFrameCodec.Find(frame.Command).Name;
-            (frame.Command.IsSetup ? Setup : frame.Command.NeedsReworkedFirmware ? Firmware : Frames).Add((Time.GetUtcNow(), name));
-            if (frame.Command.NeedsReworkedFirmware)
+            (frame.Command.NeedsOpenFirmware ? OpenFrames : frame.Command.IsSetup ? Setup : frame.Command.NeedsReworkedFirmware ? Firmware : Frames).Add((Time.GetUtcNow(), name));
+            if (frame.Command.NeedsOpenFirmware)
+            {
+                Assert.True(IsOpen, $"{name} was sent to another firmware.");
+                if (!Deaf)
+                {
+                    OnOpenFrame(frame);
+                }
+            }
+            else if (frame.Command.NeedsReworkedFirmware)
             {
                 Assert.True(IsReworked, $"{name} was sent to the stock firmware.");
                 OnFirmwareFrame(frame.Command.Kind);
@@ -207,7 +235,7 @@ internal sealed class UniRig : IDisposable
                 var gains = UnicycleProfile.CalmGains.FirstOrDefault(g => g.Command == frame.Command);
                 if (gains is null)
                 {
-                    Page = (Page + 1) % Pages.Length;
+                    Page = Page >= Pages.Length ? 0 : (Page + 1) % Pages.Length;
                 }
                 else
                 {
@@ -218,6 +246,37 @@ internal sealed class UniRig : IDisposable
             return OnWrite?.Invoke(frame) ?? Task.CompletedTask;
         };
     }
+
+    /// <summary>Read from the bytes, as the robot does: a settings frame changes the page that is shown.</summary>
+    private void OnOpenFrame(DriveFrame frame)
+    {
+        var bytes = frame.Bytes.ToArray();
+        if (bytes[0] == 0xAA)
+        {
+            Assert.Equal(5, Page); // anywhere else it would change a page of gains
+            var value = int.Parse(Encoding.ASCII.GetString(bytes[7..^2]), CultureInfo.InvariantCulture);
+            Belt = bytes[2] > 0 ? (value, Belt.Change) : (Belt.Slack, value);
+            return;
+        }
+
+        switch (bytes[2])
+        {
+            case 0x60:
+                Page = 4;
+                break;
+            case 0x61:
+                Page = 5;
+                break;
+            case 0x10:
+                OpenFlags = RefusesTurn ? OpenFlags | 128 : (OpenFlags | 32) & ~128;
+                break;
+            case 0x11:
+                OpenFlags &= ~32;
+                break;
+        }
+    }
+
+    public bool RefusesTurn { get; set; }
 
     private void OnFirmwareFrame(CommandKind kind)
     {

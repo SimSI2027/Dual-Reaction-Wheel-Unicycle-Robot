@@ -448,6 +448,10 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         FirmwareFlagsText = view.Flags;
         HasZeroCommands = view.HasZeroCommands;
         CalibrationNote = status.CalibrationNote;
+        OpenFirmwareOn = status.OpenFirmwareSupport;
+        HasTurns = status is { OpenFirmwareSupport: true, Firmware.OpenCommands: true };
+        IsTurningBy = status.Turning;
+        TurnNote = status.TurnNote;
         if (!HasZeroCommands)
         {
             CanCalibrate = CanFactoryZero = false;
@@ -456,7 +460,9 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
 
         var (whyNot, whyNotFactory) = (_safety.WhyNoCalibration(), _safety.WhyNoFactoryZero());
         CanCalibrate = whyNot is null;
-        CalibrateHint = whyNot ?? "Takes the lean of the next 5 seconds as the balance zero. Touch nothing meanwhile. Until switch-off.";
+        CalibrateHint = whyNot ?? (status.Firmware is { IsOpen: true }
+            ? "It waits until it stands calm, then takes the lean of 5 seconds as the balance zero. Touch nothing meanwhile. Until switch-off."
+            : "Takes the lean of the next 5 seconds as the balance zero. Touch nothing meanwhile. Until switch-off.");
         CanFactoryZero = whyNotFactory is null;
         FactoryZeroHint = whyNotFactory ?? "Brings the factory zeros back. Until switch-off.";
     }
@@ -477,7 +483,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         }
 
         _wasRunning = status.IsRunning;
-        var frame = _wheels.Update(snapshot, turning: status.IsRunning && status.Current.Steering != 0);
+        var frame = _wheels.Update(snapshot, turning: status.IsRunning && (status.Turning || status.Current.Steering != 0));
         Wheels = frame;
         HasWheels = frame is not null;
         if (frame is null)

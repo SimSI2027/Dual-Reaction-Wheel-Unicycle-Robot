@@ -78,9 +78,14 @@ above holds unchanged, and the app adds only this, after it read a version on th
   and the app still owes and sends every stop;
 - two more frames, RAM only: "calibrate the balance zero" (once per click, in a supervised run, stick released, reaction wheels calm,
   6 s of run time left) and "factory zeros" (disarmed, lying still). Since 2026-12-14 (owner) the app also sends "calibrate" by itself,
-  once per switch-on, in the first supervised run after it has balanced calmly for 1.5 s with the stick released, behind the same gates;
-  a result more than 0.3° from the owner's measured roll zero (3.5) is undone with "factory zeros" once it lies still. They are never sent to the stock program: the encoder
+  once per switch-on, in the first supervised run, behind the same gates: from 0.6.2 not before 8 s, once the reaction wheels stopped drifting with
+  the stick released, and any result the robot takes is kept (the robot itself refuses one that is not calm or more than 2° off). They are never sent to the stock program: the encoder
   refuses them unless a version was seen, and tests prove it. Key 9 stays impossible.
+
+**With an open firmware 2.x** (from 0.6.2, experimental, off by default; [protocol.md](protocol.md#open-firmware-2x-from-app-062-experimental)): its pages 5 and 6, its
+two drive belt values (RAM only, one at a time, within its own bounds, lying still, read back) and turns by ±15°, ±45° or ±90° in a
+supervised run. Every limit in the table above holds during such a turn too. No other robot and no other firmware can get these frames: the encoder refuses
+them without a 2.x version read in the same connection and the setting switched on.
 
 **`uni drive`** has the same frames and limits, and refuses to start until it has seen the angles stand still while lying and
 reads one of the calm settings' pages. It never sends settings. What it cannot do: measure the balance point, start by itself,

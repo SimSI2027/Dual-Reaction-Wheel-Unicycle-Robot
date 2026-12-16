@@ -61,9 +61,6 @@ public sealed class UnicycleProfile : IDeviceProfile
     {
         ZeroRoll = 3.0,
         ZeroPitch = 1.0,
-
-        // Stage 4 (2026-12-14): 7 runs stood at 3.3 to 3.6 sideways (median 3.5) and 0.9 to 1.2 front to back.
-        CalibrationTarget = new BalanceZeros(3.5, 1.0),
         RunMinBattery = 23.0, // above the firmware's own warning at 22.9
         CutoffBattery = 22.2,
     };
@@ -111,6 +108,17 @@ public sealed class UnicycleProfile : IDeviceProfile
         Page(300, 100, 0, 0, 0), // the two zeros, times 100
     ];
 
+    /// <summary>
+    /// The gains built into the open firmware 2.0.0 (its docs/firmware/GAINS.md). Only to know them as harmless: the app never
+    /// writes one, and a 2.x robot with other gains is accepted as well.
+    /// </summary>
+    public static IReadOnlyList<TuningSnapshot> OpenPages { get; } =
+    [
+        Page(400, 500, 350, 300, 30),
+        Page(602, 910, 375, 1500, 560),
+        Page(60, 20, 10, 45, 15),
+    ];
+
     public TuningSnapshot? RecordedTuning => GainPages[0];
 
     /// <summary>
@@ -127,14 +135,14 @@ public sealed class UnicycleProfile : IDeviceProfile
 
     public IReadOnlyList<ApprovedGains> GoodGains => CalmGains;
 
-    public bool IsRecordedTuning(TuningSnapshot tuning) => GainPages.Contains(tuning) || IsGood(tuning);
+    public bool IsRecordedTuning(TuningSnapshot tuning) => GainPages.Contains(tuning) || IsGood(tuning) || OpenPages.Contains(tuning) || IsReport(tuning);
 
     /// <summary>
     /// Turning the page is not a change; anything else is. Factory values where the approved ones were
     /// is a change too: the robot restarted.
     /// </summary>
     public bool SameTuning(TuningSnapshot before, TuningSnapshot now) =>
-        before == now || (GainPages.Contains(before) && GainPages.Contains(now)) || (IsGood(before) && IsGood(now));
+        before == now || IsReport(before) || IsReport(now) || (OpenPages.Contains(before) && OpenPages.Contains(now)) || (GainPages.Contains(before) && GainPages.Contains(now)) || (IsGood(before) && IsGood(now));
 
     public string BatteryTag => UnicycleStatusDecoder.BatteryTag;
 
@@ -184,6 +192,19 @@ public sealed class UnicycleProfile : IDeviceProfile
     /// shows (a calibrated zero, the reason for its last stop): that is its report, not a changed setting.
     /// </summary>
     private bool IsGood(TuningSnapshot tuning) => CalmGains.Any(g => g.Good == tuning) || ReadFirmware(tuning) is not null;
+
+    public int? ReadAllFlags(TuningSnapshot page) => UnicycleFirmware.ReadAllFlags(page);
+
+    public IReadOnlyList<string> DescribeFlags(int flags) => UnicycleFirmware.DescribeFlags(flags);
+
+    public BeltSettings? ReadBelt(TuningSnapshot page) => UnicycleFirmware.ReadBelt(page);
+
+    /// <summary>
+    /// Pages 5 and 6 of the open firmware. They hold none of the balance gains, so seeing one is never a changed gain;
+    /// the page of gains that comes after it is compared with the one before it again.
+    /// </summary>
+    private static bool IsReport(TuningSnapshot page) =>
+        UnicycleFirmware.ReadAllFlags(page) is not null || UnicycleFirmware.ReadBelt(page) is not null;
 
     internal static TuningSnapshot Page(params int[] values) => new(UnicycleStatusDecoder.GainTags.Zip(
         values, (tag, v) => new KeyValuePair<string, string>(tag, v.ToString(System.Globalization.CultureInfo.InvariantCulture))));

@@ -81,16 +81,6 @@ public sealed record BalanceRules
 
     public required double ZeroPitch { get; init; }
 
-    /// <summary>
-    /// Where the owner measured this robot's real balance point, or null. A reworked firmware that holds other zeros
-    /// is calibrated once per connection, by itself, in the first supervised run (owner, 2026-12-14): the firmware
-    /// cannot be told a zero, only asked to measure one.
-    /// </summary>
-    public BalanceZeros? CalibrationTarget { get; init; }
-
-    /// <summary>A calibration that ends further than this from <see cref="CalibrationTarget"/>, on either angle, is undone.</summary>
-    public double CalibrationTolerance { get; init; } = 0.3;
-
     /// <summary>Start only while both angles are this close to the zeros, for <see cref="StartHold"/>.</summary>
     public double StartTolerance { get; init; } = 1.0;
 
@@ -335,6 +325,15 @@ public interface IDeviceProfile
     /// only; nothing is sent to find out.
     /// </summary>
     FirmwareInfo? ReadFirmware(TuningSnapshot page) => null;
+
+    /// <summary>All flags of an open firmware, when this is the page that shows them.</summary>
+    int? ReadAllFlags(TuningSnapshot page) => null;
+
+    /// <summary>The flags of <see cref="ReadAllFlags"/> in words.</summary>
+    IReadOnlyList<string> DescribeFlags(int flags) => [];
+
+    /// <summary>The drive belt settings of an open firmware, when this is the page that shows them.</summary>
+    BeltSettings? ReadBelt(TuningSnapshot page) => null;
 
     /// <summary>False when the reported settings changed in a way nothing harmless explains.</summary>
     bool SameTuning(TuningSnapshot before, TuningSnapshot now) => before == now;

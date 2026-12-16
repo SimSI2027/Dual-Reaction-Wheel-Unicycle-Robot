@@ -94,6 +94,17 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>The "release now" tone and the runaway warning.</summary>
     [ObservableProperty] public partial bool CueSoundOn { get; set; }
 
+    /// <summary>Experimental: the extra pages and commands of the open firmware 2.x.</summary>
+    [ObservableProperty] public partial bool OpenFirmware { get; set; }
+
+    partial void OnOpenFirmwareChanged(bool value)
+    {
+        if (!_loading)
+        {
+            _settings.Update(s => s with { OpenFirmware = value });
+        }
+    }
+
     partial void OnCueSoundOnChanged(bool value)
     {
         if (!_loading)
@@ -216,6 +227,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _loading = true;
         var s = _settings.Current;
         CueSoundOn = s.CueSound;
+        OpenFirmware = s.OpenFirmware;
         Theme = s.Theme;
         AllowUnverifiedSpeeds = s.AllowUnverifiedSpeeds;
         SpeedLimit = s.SpeedLimit / 100.0;

@@ -253,7 +253,7 @@ treats the stock program exactly as before. What follows is the reworked firmwar
 | Stock program | 300 (roll zero × 100) | 100 (pitch zero × 100) | 0 | 0 | 0 |
 | Reworked | roll zero × 100 | pitch zero × 100 | version | reason | flags |
 
-- **Version**: major × 100 + minor × 10 + patch, so `100` is 1.0.0. The app uses the extra features of major version 1 only; a
+- **Version**: major × 100 + minor × 10 + patch, so `100` is 1.0.0. The app uses these extra features of major versions 1 and 2; a
   higher major version is shown, and its zeros are used, but no extra command is sent.
 - **Reason** for the last refused start or the last stop by the firmware itself since switch-on; 0 for none. It changes only when
   a start is asked for or a run ends.
@@ -293,7 +293,30 @@ stores and never reads. The app builds them only after it saw a version in the s
 
 | Frame | Effect | When the app sends it |
 |---|---|---|
-| `79 76 C1 0A 0D` | calibrate the balance zero: average the lean for 5 s, take it into RAM if it was calm and within 2° of 3.0 / 1.0 | once, on the owner's click, in a supervised run after 1.5 s, stick released, reaction wheels below 40, at least 6 s of run time left. A direction, a stop or a fault cancels it. Afterwards, lying still, the app reads page 4: flag 16 means not taken; no flag and unchanged zeros are reported as "unchanged", never as taken. **From 0.6.1 also by itself** (owner, 2026-12-14): once per connection, in the first supervised run, when the robot's zeros are more than 0.3° from the measured balance point (3.5, 1.0), after both reaction wheels stayed within 8 for 1.5 s, behind the same checks |
-| `79 76 C2 0A 0D` | factory zeros (3.00, 1.00) again, RAM | on the owner's click, disarmed, lying still, wheels still, then read back. From 0.6.1 also by itself, when the app's own calibration ended more than 0.3° from the measured balance point; arming waits until it was read back |
+| `79 76 C1 0A 0D` | calibrate the balance zero: average the lean for 5 s, take it into RAM if it was calm and within 2° of 3.0 / 1.0 | once, on the owner's click, in a supervised run after 1.5 s, stick released, reaction wheels below 40, at least 6 s of run time left. A direction, a stop or a fault cancels it. Afterwards, lying still, the app reads page 4: flag 16 means not taken; no flag and unchanged zeros are reported as "unchanged", never as taken. **Also by itself** (owner, 2026-12-14; as of 0.6.2): once per connection, in the first supervised run, when the robot's zeros are not calibrated yet, from 8 s into the run and only once neither reaction wheel's average changes by more than 5 in 3 s, behind the same checks. Any result the robot takes is kept. Never to an open firmware 2.x, which finds its balance point itself |
+| `79 76 C2 0A 0D` | factory zeros (3.00, 1.00) again, RAM | on the owner's click, disarmed, lying still, wheels still, then read back. Never by itself (0.6.1 did) |
 
 Neither saves anything. Saving is key 9, which the app cannot build. `79 76 C3` (built-in settings back) is not sent either.
+
+## Open firmware 2.x (from app 0.6.2, experimental)
+
+The project's own open firmware is being written on the branch `cleanroom/fw2-framework`; its protocol is specified
+[there](../../firmware-spec/02-protocol.md). **It has not run on a robot yet**, and the app's side was tested against a simulated one only.
+Its page 4 shows a version from 200 to 299. Connecting, start, stop and driving use the frames above, so they work with any setting.
+
+Everything below needs two things: the version, read in this connection, and the setting **Open firmware 2.x** (Settings, Experimental; off by
+default). `CC` commands travel as `79 78 CC HI LO CRC 0A 0D`, with a CRC-8 over `CC HI LO`.
+
+| Frame | Effect | When the app sends it |
+|---|---|---|
+| `79 78 60 00 00 C5 0A 0D` | shows page 5: all flags, also those from 32 up | once after the four pages, lying still; and before a turn by angle, because only this page tells whether the turn was taken |
+| `79 78 61 00 00 AE 0A 0D` | shows page 6: slack of the drive belt (0.1 counts) and largest change of the drive command (PWM per step) | after page 5, disarmed, lying still |
+| `AA AF` with one value for G (0 to 200) or H (250 to 1000), the other lengths 0 | sets that value, **in RAM** | on the owner's click, disarmed, lying still, only while page 6 is shown, then read back. Not taken: nothing more is sent, arming blocked |
+| `79 78 10 HI LO CRC 0A 0D`, ±15°, ±45°, ±90° only | turns by this angle on the spot, positive = left | on the owner's click in a supervised run, stick released, reaction wheels below 40, and only if the turn fits in what is left of the run |
+| `79 78 11 00 00 C9 0A 0D` | ends the turn where the body is | on the owner's click |
+
+Never sent: command `30` (save), `32` (built-in values back), `22` to `24` and `40` (zeros by value, features), `50` (update: it writes flash). An
+updater needs its own plan and the owner's approval. A turn of 360° needs about a minute, longer than the approved 30 s of a run.
+
+**A held direction.** Versions from 1.0.0 on let a direction go 0.6 s after its last frame. The app repeats a held direction every 0.4 s to any
+firmware that shows a version (before 0.6.2: once a second, so it would have stuttered), and once a second to the stock program as before.

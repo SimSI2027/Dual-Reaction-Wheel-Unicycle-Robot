@@ -27,6 +27,7 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(600, s.Speed);
         Assert.Equal(600, s.SpeedLimit);
         Assert.False(s.DemoMode);
+        Assert.False(s.OpenFirmware); // experimental: off until the operator turns it on
     }
 
     [Theory]

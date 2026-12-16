@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using BalanceControl.Core.Protocol;
 
 namespace BalanceControl.Core.Devices.Unicycle;
@@ -8,8 +10,9 @@ public sealed record UnicycleFrame(string Name, DriveCommand Command, IReadOnlyL
 /// <summary>
 /// Every frame the app can send to the unicycle, byte for byte: keys 1 (start) and 2 (stop), the
 /// released joystick and eight joystick directions; for the step after switching on also key 8 (next
-/// page) and the three pages of approved settings; for a reworked firmware also its two zero commands.
-/// Nothing is computed, so no other key, angle or parameter frame can come out of here
+/// page) and the three pages of approved settings; for a reworked firmware also its two zero commands; for the
+/// open firmware 2.x its pages 5 and 6 and six fixed turns. One kind of frame is computed: one value of the drive belt,
+/// within the firmware's own bounds. No other key, angle or parameter frame can come out of here
 /// (docs/devices/unicycle/protocol.md).
 /// <para>
 /// The joystick frame carries an angle as the sum of two bytes: 270 forward, 90 back, 180 left,
@@ -25,7 +28,13 @@ public static class UnicycleFrameCodec
     internal static DeviceCaps Caps { get; } = new(
         MaxSpeed: On, MaxSteering: On, VerifiedSpeed: On, MinSelectableSpeed: On, SpeedStep: 25, SteeringAmount: On);
 
-    private const string ParameterFrame = "only the three approved pages of balance settings may be written (AA AF)";
+    private const string ParameterFrame = "only the three approved pages of balance settings and the drive belt's two values may be written (AA AF)";
+
+    /// <summary>
+    /// The turns by angle the app offers, in tenths of a degree, positive = left. Larger ones do not fit in a run of
+    /// 30 seconds (a turn of 360° takes about a minute).
+    /// </summary>
+    public static IReadOnlyList<int> Turns { get; } = [150, 450, 900, -150, -450, -900];
 
     /// <summary>All of them, with the names used in protocol/devices/unicycle.yaml.</summary>
     public static IReadOnlyList<UnicycleFrame> Frames { get; } =
@@ -52,10 +61,57 @@ public static class UnicycleFrameCodec
         // 2026-12-13). The carrier is the slider frame, which the stock program stores and never reads.
         new("calibrate_zero", DriveCommand.Calibrate, [0x79, 0x76, 0xC1, 0x0A, 0x0D]),
         new("factory_zero", DriveCommand.FactoryZero, [0x79, 0x76, 0xC2, 0x0A, 0x0D]),
+
+        // For the open firmware 2.x only, recognised in this connection and with its support switched on (owner's work
+        // order 2026-12-16). 79 78, command, argument high and low byte, CRC-8 of those three, 0A 0D.
+        new("show_flags", DriveCommand.ShowFlags, [0x79, 0x78, 0x60, 0x00, 0x00, 0xC5, 0x0A, 0x0D]),
+        new("show_belt", DriveCommand.ShowBelt, [0x79, 0x78, 0x61, 0x00, 0x00, 0xAE, 0x0A, 0x0D]),
+        new("turn_left_15", DriveCommand.TurnBy(150), [0x79, 0x78, 0x10, 0x00, 0x96, 0x49, 0x0A, 0x0D]),
+        new("turn_left_45", DriveCommand.TurnBy(450), [0x79, 0x78, 0x10, 0x01, 0xC2, 0xF7, 0x0A, 0x0D]),
+        new("turn_left_90", DriveCommand.TurnBy(900), [0x79, 0x78, 0x10, 0x03, 0x84, 0x08, 0x0A, 0x0D]),
+        new("turn_right_15", DriveCommand.TurnBy(-150), [0x79, 0x78, 0x10, 0xFF, 0x6A, 0x64, 0x0A, 0x0D]),
+        new("turn_right_45", DriveCommand.TurnBy(-450), [0x79, 0x78, 0x10, 0xFE, 0x3E, 0xDA, 0x0A, 0x0D]),
+        new("turn_right_90", DriveCommand.TurnBy(-900), [0x79, 0x78, 0x10, 0xFC, 0x7C, 0x39, 0x0A, 0x0D]),
+        new("end_turn", DriveCommand.EndTurn, [0x79, 0x78, 0x11, 0x00, 0x00, 0xC9, 0x0A, 0x0D]),
     ];
 
+    /// <summary>
+    /// A settings frame for page 6 with one value; the other four slots have length 0, which leaves them alone. Null for a
+    /// value outside the firmware's bounds.
+    /// </summary>
+    private static byte[]? BeltBytes(BeltValue which, int value)
+    {
+        if (!BeltSettings.Allowed(which, value))
+        {
+            return null;
+        }
+
+        var digits = Encoding.ASCII.GetBytes(value.ToString(CultureInfo.InvariantCulture));
+        var length = (byte)digits.Length;
+        byte[] head = which == BeltValue.Slack ? [0xAA, 0xAF, length, 0, 0, 0, 0] : [0xAA, 0xAF, 0, length, 0, 0, 0];
+        return [.. head, .. digits, 0x0A, 0x0D];
+    }
+
+    private static UnicycleFrame? BeltFrame(DriveCommand command) =>
+        command.Kind == CommandKind.SetBelt && BeltBytes((BeltValue)command.Speed, command.Argument) is { } bytes
+            ? new UnicycleFrame((BeltValue)command.Speed == BeltValue.Slack ? "belt_slack" : "belt_change", command, bytes)
+            : null;
+
+    /// <summary>Exactly a frame of <see cref="BeltBytes"/>: built again from what it says and compared.</summary>
+    private static bool IsBeltFrame(ReadOnlySpan<byte> frame)
+    {
+        if (frame.Length < 10 || frame[0] != 0xAA || frame[1] != 0xAF)
+        {
+            return false;
+        }
+
+        var which = frame[2] > 0 ? BeltValue.Slack : BeltValue.MaxChange;
+        return int.TryParse(frame[7..^2], NumberStyles.None, CultureInfo.InvariantCulture, out var value)
+            && BeltBytes(which, value) is { } expected && frame.SequenceEqual(expected);
+    }
+
     public static UnicycleFrame Find(DriveCommand command) =>
-        Frames.FirstOrDefault(f => f.Command == command)
+        Frames.FirstOrDefault(f => f.Command == command) ?? BeltFrame(command)
         ?? throw new InvalidOperationException($"The unicycle has no frame for {command}.");
 
     /// <summary>Null only for the exact bytes of one of <see cref="Frames"/>.</summary>
@@ -71,7 +127,7 @@ public static class UnicycleFrameCodec
 
         if (frame.Length > 0 && frame[0] == 0xAA)
         {
-            return ParameterFrame;
+            return IsBeltFrame(frame) ? null : ParameterFrame;
         }
 
         if (frame.Length < 5 || frame[0] != 0x79 || frame[^2] != 0x0A || frame[^1] != 0x0D)
@@ -86,6 +142,7 @@ public static class UnicycleFrameCodec
             (0x62, 3) => "key 3 switches the heading mode, which ignores the joystick release",
             (0x62, _) => "only keys 1, 2 and 8 are allowed",
             (0x64, _) => "only the eight joystick directions and released are allowed",
+            (0x78, _) => "only pages 5 and 6, the six fixed turns and their end are allowed of the open firmware's commands",
             (0x76, _) => "only the two zero commands of the reworked firmware are allowed on the slider frame",
             _ => "not a frame the app may send",
         };

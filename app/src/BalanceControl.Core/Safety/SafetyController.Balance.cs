@@ -30,7 +30,7 @@ public sealed class RunEndedEventArgs(TimeSpan ran, string? fault) : EventArgs
 /// <item>a robot started with its own button while armed counts as a run as well, with the same limits;</item>
 /// <item>right after a start, and every 200 ms for as long as no direction is held, the released stick is
 /// sent, so that no old joystick value can move it. A direction is sent three times 200 ms apart, then
-/// once a second, so that its release finds the line free. Letting go of a
+/// once a second (every 400 ms to a firmware that reports a version), so that its release finds the line free. Letting go of a
 /// direction sends the released stick, and it balances on the spot. The run ends, stop
 /// first and then disarmed, at its time limit, without input for 300 ms,
 /// on focus loss, a lean, a fast reaction wheel, stale telemetry, a low battery or any of the other faults;</item>
@@ -55,6 +55,12 @@ public sealed partial class SafetyController
     /// without a pause makes the release wait for its turn. Two quick repeats cover a lost frame.
     /// </summary>
     private static readonly TimeSpan SteadyResend = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// The same for a firmware that reports a version. The open firmware lets a direction go 0.6 s after its last frame, so
+    /// once a second would make a held key stutter. 400 ms still leaves every second slot free for the release.
+    /// </summary>
+    private static readonly TimeSpan SteadyResendVersioned = TimeSpan.FromMilliseconds(400);
     private const int QuickRepeats = 2;
 
     private readonly BalancePointCheck? _balancePoint;
@@ -306,7 +312,9 @@ public sealed partial class SafetyController
         _calibrateRequested = null;
         _calibratingSince = null;
         _calibrationRan = false;
-        _calm = null;
+        _drift.Clear();
+        _turn = null;
+        _turnNote = null;
         _firmwareNote = null;
         _startRefused = false;
         _zerosBeforeRun = _firmware is { IsReworked: true } f ? new BalanceZeros(f.ZeroRoll, f.ZeroPitch) : null;
@@ -364,13 +372,19 @@ public sealed partial class SafetyController
         }
 
         _current = desired;
+        if (EvaluateTurnLocked(link, now, snapshot, desired) is { } turn)
+        {
+            return turn;
+        }
+
         if (EvaluateCalibrationLocked(link, now, snapshot, desired) is { } calibrate)
         {
             return calibrate;
         }
 
         var changed = _lastSent != desired;
-        var pause = desired.IsNeutral || _repeats < QuickRepeats ? SafetyLimits.ResendInterval : SteadyResend;
+        var pause = desired.IsNeutral || _repeats < QuickRepeats ? SafetyLimits.ResendInterval
+            : _firmware is { IsReworked: true } ? SteadyResendVersioned : SteadyResend;
         if (!changed && _time.GetElapsedTime(_lastSendStart, now) < pause)
         {
             return null;
@@ -498,7 +512,7 @@ public sealed partial class SafetyController
             return;
         }
 
-        var limit = _current.Steering != 0 ? rules.TurnStopWheel : rules.StopWheel;
+        var limit = _current.Steering != 0 || TurningLocked() ? rules.TurnStopWheel : rules.StopWheel;
         if (snapshot.WheelPeak > limit)
         {
             TripRunLocked("Reaction wheel too fast", $"The reaction wheels read {snapshot.Wheel} and {snapshot.WheelB}; the limit is {limit}.");
@@ -643,11 +657,18 @@ public sealed partial class SafetyController
         _runFault = null;
         _startByFrame = false;
         _calibrateRequested = null;
+        if (_turn is not null)
+        {
+            _turn = null;
+            _turnNote = "The run ended before the turn did.";
+        }
+
         if (_calibratingSince is { } since)
         {
-            // Ended before the firmware's five seconds were over: the stop cancels it there too.
+            // Ended before the firmware's five seconds were over: the stop cancels it there too. (An open firmware may take
+            // longer, but it can be done after five.)
             _calibratingSince = null;
-            _calibrationRan = _time.GetElapsedTime(since) >= FirmwareCalibrationTimeLocked();
+            _calibrationRan = _time.GetElapsedTime(since) >= Devices.Unicycle.UnicycleFirmware.CalibrationTime;
         }
 
         ReadAfterRunLocked();
@@ -755,8 +776,7 @@ public sealed partial class SafetyController
             _restartNeeded ? "It ran fast and may have moved its own zero. Switch it off for 5 seconds." : "Its zeros are as read at switch-on.");
         if (_gainsState != GainsState.None)
         {
-            yield return new("Balance settings", _gainsState is GainsState.Done or GainsState.Custom && !_autoUndoDue,
-                _autoUndoDue ? "A calibration ended out of range and is being undone. Leave it lying still." : GainsNoteLocked()!);
+            yield return new("Balance settings", _gainsState is GainsState.Done or GainsState.Custom, GainsNoteLocked()!);
         }
 
         var point = _balancePoint?.Evaluate();

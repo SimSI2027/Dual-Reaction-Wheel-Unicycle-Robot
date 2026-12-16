@@ -95,9 +95,12 @@ are about the bike; for the unicycle:
   **Reworked firmware** (owner's work order 2026-12-13; private; **on the robot since 2026-12-14**): once the app has read a version on the fourth
   settings page in the same connection, it may also send `79 76 C1 0A 0D` (calibrate the zero: once per click, supervised run,
   stick released) and `79 76 C2 0A 0D` (factory zeros: disarmed, lying still), both RAM only, and turn the four pages again after
-  each run. **Automatic C1** (owner, 2026-12-14): once per switch-on the app may send C1 by itself in the first supervised run, after
-  it has balanced calmly for 1.5 s with the stick released, the same gates as the click; a result more than 0.3° from the owner's
-  measured roll zero (3.5) is undone with C2 once it lies still. Never to the stock program; key 9 and `79 76 C3` stay forbidden.
+  each run. **Automatic C1** (owner, 2026-12-14 and 2026-12-16): once per switch-on the app may send C1 by itself in the first supervised run, from
+  8 s on, once the reaction wheels stopped drifting with the stick released, the same gates as the click; any result the robot takes is kept.
+  Never to the stock program, never by itself to 2.x; key 9 and `79 76 C3` stay forbidden.
+  **Open firmware 2.x** (owner's work order 2026-12-16; not on a robot yet): only behind the app's experimental setting (off by default) and after a
+  2.x version was read in the same connection: commands `60` and `61` (pages 5 and 6), one belt value per `AA AF` frame on page 6 (slack 0 to 200,
+  change 250 to 1000; RAM only, lying still, read back), turns by ±15/45/90° (`10`) and their end (`11`) in a supervised run. Never `30` (save), `32`, `50` (update).
 - **Arming by script** (owner, 2026-12-14): for each run, read the arm checklist to the owner item by item; the owner, at the
   robot, confirms every item (spoken or typed); only then may a script tick it, arm and start. Never a blanket yes, never when the
   owner is not at the robot. Log each confirmation with the run (time, item, the owner's words).

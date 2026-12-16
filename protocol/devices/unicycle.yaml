@@ -81,6 +81,21 @@ reworked_firmware:
     factory_zero: "79 76 C2 0A 0D"    # disarmed, lying still, motors off; RAM only
   never: ["79 76 C3 0A 0D (built-in settings back)", "key 9 (saves)"]
 
+# The project's open firmware 2.x (docs/firmware-spec/02-protocol.md; not on a robot yet). Only the app sends these, only with its
+# experimental setting on and after it read a version from 200 to 299 in the same connection (owner's work order
+# 2026-12-16). Fixed in UnicycleFrameCodec.cs. The toolkit does not send them.
+open_firmware:
+  command_frame: "79 78 CC HI LO CRC 0A 0D"   # CRC-8 (polynomial 0x07) over CC HI LO
+  page_5: "G5 H<all flags> I0 J0 K0"
+  page_6: "G<belt slack, 0.1 counts> H<largest change of the drive command, PWM per step> I0 J0 K6"
+  app_frames:
+    show_flags: "79 78 60 00 00 C5 0A 0D"
+    show_belt: "79 78 61 00 00 AE 0A 0D"       # disarmed, lying still
+    set_belt: "AA AF with one value, page 6 shown"  # slack 0 to 200, change 250 to 1000; RAM only, read back
+    turn: {command: "10", degrees: [15, 45, 90, -15, -45, -90]}  # positive = left; supervised run, stick released
+    end_turn: "79 78 11 00 00 C9 0A 0D"
+  never: [command 22, command 23, command 24, command 30 (saves), command 32, command 40, command 50 (writes flash)]
+
 transport:
   bluetooth:
     module_name: JDY-31-SPP

@@ -77,6 +77,9 @@ public sealed record AppSettings
     /// <summary>Event log: tighter rows.</summary>
     public bool CompactEventLog { get; init; }
 
+    /// <summary>Experimental: pages 5 and 6, the drive belt and turns by angle of the open firmware 2.x.</summary>
+    public bool OpenFirmware { get; init; }
+
     public WindowPlacement? Window { get; init; }
 
     public DrivePolicy ToPolicy() => new()

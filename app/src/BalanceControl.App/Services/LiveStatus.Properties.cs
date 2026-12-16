@@ -331,6 +331,18 @@ public sealed partial class LiveStatus
     /// <summary>The firmware's flags in words; empty when none is set.</summary>
     [ObservableProperty] public partial string FirmwareFlagsText { get; set; } = string.Empty;
 
+    /// <summary>The support for the open firmware 2.x is switched on (Settings, Experimental).</summary>
+    [ObservableProperty] public partial bool OpenFirmwareOn { get; set; }
+
+    /// <summary>The robot runs an open firmware the app knows, and its support is on: turns by angle can be offered.</summary>
+    [ObservableProperty] public partial bool HasTurns { get; set; }
+
+    /// <summary>A turn by angle is under way.</summary>
+    [ObservableProperty] public partial bool IsTurningBy { get; set; }
+
+    /// <summary>How the last turn by angle ended.</summary>
+    [ObservableProperty] public partial string? TurnNote { get; set; }
+
     /// <summary>The firmware has the two zero commands.</summary>
     [ObservableProperty] public partial bool HasZeroCommands { get; set; }
 

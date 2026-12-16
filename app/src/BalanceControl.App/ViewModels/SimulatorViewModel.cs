@@ -104,6 +104,11 @@ public sealed partial class SimulatorViewModel : ObservableObject
 
     [RelayCommand] private void UniZero() => Uni.SetMismatch(Uni.State.MismatchRoll == 0 ? 3.5 : 0, 0);
 
+    /// <summary>The open firmware 2.0.0 on the simulated board, or the stock program again. It restarts.</summary>
+    [RelayCommand] private void UniOpenFirmware() => Uni.SetFirmware(Uni.FirmwareVersion == 0 ? 200 : 0);
+
+    [ObservableProperty] public partial bool UniOpen { get; set; }
+
     [RelayCommand] private void UniLowBattery() => Uni.SetBattery(22.8);
 
     [RelayCommand] private void UniCharge() => Uni.SetBattery(24.9);
@@ -134,6 +139,7 @@ public sealed partial class SimulatorViewModel : ObservableObject
         UniPowered = s.Powered;
         UniHeld = s.Posture == UnicyclePosture.Held;
         UniZeroOff = s.MismatchRoll != 0;
+        UniOpen = Uni.FirmwareVersion > 0;
     }
 
     public void SetVisible(bool visible)

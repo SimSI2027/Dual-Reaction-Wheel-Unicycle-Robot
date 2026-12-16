@@ -31,6 +31,23 @@ public sealed partial class RunLimitOption(TimeSpan limit, Action<TimeSpan> pick
     }
 }
 
+/// <summary>One turn by angle an open firmware can be asked for.</summary>
+public sealed partial class TurnOption(int tenths) : ObservableObject
+{
+    public int Tenths { get; } = tenths;
+
+    public string Label { get; } = string.Create(CultureInfo.CurrentCulture, $"{(tenths > 0 ? "←" : "→")} {Math.Abs(tenths) / 10}°");
+
+    public string Name { get; } = string.Create(CultureInfo.CurrentCulture, $"Turn {(tenths > 0 ? "left" : "right")} by {Math.Abs(tenths) / 10} degrees");
+
+    [ObservableProperty] public partial bool IsPossible { get; set; }
+
+    /// <summary>Why not, for the tooltip; otherwise what it does.</summary>
+    [ObservableProperty] public partial string Hint { get; set; } = string.Empty;
+
+    public override string ToString() => Name;
+}
+
 /// <summary>
 /// The run panel of the Drive page, for a robot that is started by command: supervised verification,
 /// the balance-point check, the run length and Start. Everything goes through the safety controller,
@@ -94,6 +111,16 @@ public sealed partial class RunViewModel : ObservableObject
             Limits = [.. allowed.Select(l => new RunLimitOption(l, t => _safety.SetRunLimit(t)))];
         }
 
+        if (Live.HasTurns)
+        {
+            foreach (var turn in Turns)
+            {
+                var why = _safety.WhyNoTurn(turn.Tenths);
+                turn.IsPossible = why is null;
+                turn.Hint = why ?? $"{turn.Name}, on the spot. Any direction key ends it, Space or Esc stops the robot.";
+            }
+        }
+
         var current = _safety.Status.RunLimit;
         foreach (var option in Limits)
         {
@@ -117,6 +144,31 @@ public sealed partial class RunViewModel : ObservableObject
     private void FactoryZero()
     {
         ZeroMessage = _safety.RequestFactoryZero("button").Message;
+        Live.Refresh();
+    }
+
+    /// <summary>Largest left turn first, largest right turn last: the buttons lie as the robot turns.</summary>
+    public IReadOnlyList<TurnOption> Turns { get; } = [.. SafetyController.TurnAngles.OrderDescending().Select(t => new TurnOption(t))];
+
+    /// <summary>Why the last turn by angle was not sent.</summary>
+    [ObservableProperty] public partial string? TurnMessage { get; set; }
+
+    /// <summary>A turn by angle. The safety controller refuses with the reason.</summary>
+    [RelayCommand]
+    private void Turn(TurnOption? option)
+    {
+        if (option is not null)
+        {
+            var result = _safety.RequestTurn(option.Tenths, "button");
+            TurnMessage = result.Success ? null : result.Message;
+            Live.Refresh();
+        }
+    }
+
+    [RelayCommand]
+    private void EndTurn()
+    {
+        _safety.EndTurn("button");
         Live.Refresh();
     }
 

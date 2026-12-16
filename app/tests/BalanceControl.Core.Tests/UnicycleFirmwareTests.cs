@@ -16,6 +16,7 @@ public sealed class UnicycleFirmwareTests
     private static readonly UnicycleProfile Uni = UnicycleProfile.Instance;
     private static readonly DriveIntent Ahead = new(1, 0);
     private static readonly TimeSpan TenSeconds = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan ThirtySeconds = TimeSpan.FromSeconds(30);
 
     // ---- reading the page ---------------------------------------------------------------------------
 
@@ -82,9 +83,9 @@ public sealed class UnicycleFirmwareTests
     [Fact]
     public void A_newer_major_version_is_read_but_its_commands_are_not_used()
     {
-        var info = Uni.ReadFirmware(UnicycleProfile.Page(300, 100, 200, 0, 0))!;
+        var info = Uni.ReadFirmware(UnicycleProfile.Page(300, 100, 300, 0, 0))!;
         Assert.True(info.IsReworked);
-        Assert.Equal("2.0.0", info.VersionText);
+        Assert.Equal("3.0.0", info.VersionText);
         Assert.False(info.CanCalibrate || info.StartChecks);
         Assert.Null(info.DeadMan);
     }
@@ -475,7 +476,7 @@ public sealed class UnicycleFirmwareTests
     public void Calibrating_is_refused_with_a_reason(string what)
     {
         using var rig = new UniRig();
-        rig.Reworked(what == "newer firmware" ? 200 : 100);
+        rig.Reworked(what == "newer firmware" ? 300 : 100);
         (rig.Pages[3][0], rig.Pages[3][1], rig.Pages[3][4]) = (350, 100, 4); // no calibration of the app's own
         if (what == "not running")
         {
@@ -541,24 +542,19 @@ public sealed class UnicycleFirmwareTests
     // ---- the app's own calibration (owner, 2026-12-14) ---------------------------------------------------
 
     [Fact]
-    public void The_app_calibrates_once_in_the_first_supervised_run_when_the_zeros_are_off_the_target()
+    public void The_app_calibrates_once_in_the_first_supervised_run_when_the_wheels_stopped_drifting()
     {
         using var rig = new UniRig();
         rig.Reworked();
         rig.CalibratesTo = (348, 103);
-        Running(rig, TenSeconds);
-        rig.Idle(1300);
-        Assert.Empty(rig.Firmware); // not before it balanced and its reaction wheels stayed calm for 1.5 s
-        rig.Idle(800);
+        Running(rig, ThirtySeconds);
+        rig.Idle(7900);
+        Assert.Empty(rig.Firmware); // not before 8 s, however calm
+        rig.Idle(400);
         Assert.Equal("calibrate_zero", Assert.Single(rig.Firmware).Name);
         Assert.Contains(rig.Journal.Snapshot(), e => e.Message == "Automatic calibration asked for");
         Assert.True(rig.Safety.Status.Calibrating);
-
-        rig.Idle(8000); // the limit
-        Assert.False(rig.Safety.IsArmed);
-        (rig.WheelA, rig.WheelB) = (0, 0);
-        rig.Upright(1.7, -95);
-        rig.WaitForSettings();
+        Finish(rig);
         var status = rig.Safety.Status;
         Assert.Equal((3.48, 1.03), (status.Firmware!.ZeroRoll, status.Firmware.ZeroPitch));
         Assert.Equal("Balance zero calibrated by the app", status.Alert!.Title);
@@ -569,75 +565,63 @@ public sealed class UnicycleFirmwareTests
     }
 
     [Fact]
-    public void A_calibration_by_the_app_that_ends_out_of_range_is_undone_lying_still()
+    public void While_the_reaction_wheels_drift_the_app_waits()
     {
         using var rig = new UniRig();
         rig.Reworked();
-        rig.CalibratesTo = (390, 100); // 0.4 from the target: the firmware takes it, the app does not keep it
-        Running(rig, TenSeconds);
-        rig.Idle(10000);
+        rig.CalibratesTo = (310, 100);
+        Running(rig, ThirtySeconds);
+        for (var i = 0; i < 24; i++)
+        {
+            (rig.WheelA, rig.WheelB) = (-30 + i, 30 - i); // 2 a second: 6 in three seconds
+            rig.Idle(500);
+        }
+
+        Assert.Empty(rig.Firmware);
+        for (var i = 0; i < 20; i++)
+        {
+            (rig.WheelA, rig.WheelB) = (-6 + (i % 3), 6 - (i % 2)); // only the noise of a standing robot
+            rig.Idle(250);
+        }
+
         Assert.Equal("calibrate_zero", Assert.Single(rig.Firmware).Name);
-        Assert.False(rig.Safety.IsArmed);
-        (rig.WheelA, rig.WheelB) = (0, 0);
-        rig.Upright(1.7, -95);
-        rig.WaitForSettings();
-        rig.WaitForSettings(); // the factory zeros, then the pages read back
-        var status = rig.Safety.Status;
-        Assert.Equal(["calibrate_zero", "factory_zero"], rig.Firmware.Select(f => f.Name));
-        Assert.Equal((3.0, 1.0), (status.Firmware!.ZeroRoll, status.Firmware.ZeroPitch));
-        Assert.Contains(rig.Journal.Snapshot(), e => e.Message == "Automatic calibration out of range: undoing it");
-        Assert.Contains(rig.Journal.Snapshot(), e => e.Message == "Calibration out of range" || e.Message == "Factory zeros requested");
-        Assert.Equal(GainsState.Done, status.Gains);
-        Assert.True(rig.Safety.CheckReadiness(DriveMode.Supervised).Checks.Single(c => c.Title == "Balance settings").Passed);
-        AssertAllGaps(rig);
     }
 
-    [Fact]
-    public void Undoing_waits_until_it_lies_still_and_blocks_arming_until_then()
+    [Theory]
+    [InlineData(390)]
+    [InlineData(280)]
+    [InlineData(255)]
+    public void Any_calm_result_the_firmware_takes_is_kept(int roll)
     {
         using var rig = new UniRig();
         rig.Reworked();
-        rig.CalibratesTo = (280, 100);
-        Running(rig, TenSeconds);
+        rig.CalibratesTo = (roll, 100);
+        Running(rig, ThirtySeconds);
         rig.Idle(10000);
-        (rig.WheelA, rig.WheelB) = (0, 0);
-        rig.Upright(1.7, -95);
-        for (var i = 0; i < 2000 && !rig.Journal.Snapshot().Any(e => e.Message == "Automatic calibration out of range: undoing it"); i++)
-        {
-            rig.Advance(5);
-        }
-
-        // From the moment the app knows, until the factory zeros were read back, arming waits.
-        for (var i = 0; i < 100 && rig.Firmware.Count < 2; i++)
-        {
-            Assert.False(rig.Safety.CheckReadiness(DriveMode.Supervised).CanArm);
-            rig.Advance(5);
-        }
-
-        Assert.Equal(["calibrate_zero", "factory_zero"], rig.Firmware.Select(f => f.Name));
-        Assert.False(rig.Safety.CheckReadiness(DriveMode.Supervised).CanArm);
+        Finish(rig);
         rig.WaitForSettings();
-        Assert.Equal(3.0, rig.Safety.Status.Firmware!.ZeroRoll);
-        Assert.True(rig.Safety.CheckReadiness(DriveMode.Supervised).Checks.Single(c => c.Title == "Balance settings").Passed);
+        var status = rig.Safety.Status;
+        Assert.Equal("calibrate_zero", Assert.Single(rig.Firmware).Name); // never undone
+        Assert.Equal(roll / 100.0, status.Firmware!.ZeroRoll);
+        Assert.Equal("Balance zero calibrated by the app", status.Alert!.Title);
+        Assert.Equal(GainsState.Done, status.Gains);
     }
 
     [Fact]
-    public void The_app_does_not_calibrate_a_robot_already_at_the_target_or_twice_in_a_connection()
+    public void The_app_does_not_calibrate_a_calibrated_robot_or_twice_in_a_connection()
     {
         using var rig = new UniRig();
-        rig.ReworkedAtTarget();
-        Running(rig, TenSeconds);
-        rig.Idle(10000);
+        rig.Reworked(flags: 4); // calibrated in this power cycle, then reconnected
+        Running(rig, ThirtySeconds);
+        rig.Idle(12000);
         Assert.Empty(rig.Firmware);
 
         using var second = new UniRig();
         second.Reworked();
         second.CalibratesTo = null; // refused: flag 16
-        Running(second, TenSeconds);
+        Running(second, ThirtySeconds);
         second.Idle(10000);
-        (second.WheelA, second.WheelB) = (0, 0);
-        second.Upright(1.7, -95);
-        second.WaitForSettings();
+        Finish(second);
         Assert.Equal("Calibration not taken", second.Safety.Status.Alert!.Title);
 
         // Another run in the same connection: no second try.
@@ -648,13 +632,13 @@ public sealed class UnicycleFirmwareTests
         second.Safety.RequestStart("test");
         second.Idle(25);
         (second.WheelA, second.WheelB) = (8, -8);
-        second.Idle(9000);
+        second.Idle(12000);
         Assert.Single(second.Firmware);
     }
 
     [Theory]
     [InlineData("unsupervised")]
-    [InlineData("reaction wheels restless")]
+    [InlineData("reaction wheels too fast")]
     [InlineData("short run")]
     [InlineData("direction held")]
     public void The_app_calibrates_only_when_its_button_would(string what)
@@ -669,17 +653,17 @@ public sealed class UnicycleFirmwareTests
             rig.Upright();
             rig.Advance(400);
             (rig.WheelA, rig.WheelB) = (8, -8);
-            rig.Idle(10000);
+            rig.Idle(12000);
             Assert.Empty(rig.Firmware);
             return;
         }
 
-        Running(rig, what == "short run" ? TimeSpan.FromSeconds(3) : TenSeconds);
-        for (var i = 0; i < 40; i++)
+        Running(rig, what == "short run" ? TenSeconds : ThirtySeconds); // ten seconds leave too little after the first eight
+        for (var i = 0; i < 48; i++)
         {
-            if (what == "reaction wheels restless")
+            if (what == "reaction wheels too fast")
             {
-                (rig.WheelA, rig.WheelB) = i % 2 == 0 ? (14, -2) : (2, -14);
+                (rig.WheelA, rig.WheelB) = (44, -44);
                 rig.Idle(250);
             }
             else if (what == "direction held")
@@ -701,11 +685,9 @@ public sealed class UnicycleFirmwareTests
         using var rig = new UniRig();
         rig.Reworked();
         rig.CalibratesTo = (352, 98);
-        Running(rig, TenSeconds);
-        rig.Idle(10000);
-        (rig.WheelA, rig.WheelB) = (0, 0);
-        rig.Upright(1.7, -95);
-        rig.WaitForSettings();
+        Running(rig, ThirtySeconds);
+        rig.Idle(9000);
+        Finish(rig);
         Assert.Equal(3.52, rig.Safety.Status.Firmware!.ZeroRoll);
 
         rig.PowerCycle();
@@ -713,7 +695,7 @@ public sealed class UnicycleFirmwareTests
         Assert.Equal(3.0, rig.Safety.Status.Firmware!.ZeroRoll); // its RAM is gone
         rig.MeasureBalancePoint();
         Assert.True(rig.Safety.SetSupervised(true, confirmed: true).Success);
-        Assert.True(rig.Safety.SetRunLimit(TenSeconds));
+        Assert.True(rig.Safety.SetRunLimit(ThirtySeconds));
         rig.Upright();
         rig.Advance(400);
         var armed = rig.Safety.Arm(DriveMode.Supervised, confirmed: true);
@@ -722,8 +704,22 @@ public sealed class UnicycleFirmwareTests
         rig.Safety.RequestStart("test");
         rig.Idle(25);
         (rig.WheelA, rig.WheelB) = (8, -8);
-        rig.Idle(4000);
+        rig.Idle(9000);
         Assert.Equal(["calibrate_zero", "calibrate_zero"], rig.Firmware.Select(f => f.Name));
+    }
+
+    /// <summary>The rest of the run, then it lies and the app reads the result.</summary>
+    private static void Finish(UniRig rig)
+    {
+        for (var i = 0; i < 140 && rig.Safety.IsArmed; i++)
+        {
+            rig.Idle(250);
+        }
+
+        Assert.False(rig.Safety.IsArmed);
+        (rig.WheelA, rig.WheelB) = (0, 0);
+        rig.Upright(1.7, -95);
+        rig.WaitForSettings();
     }
 
     // ---- factory zeros --------------------------------------------------------------------------------

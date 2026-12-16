@@ -7,6 +7,21 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Support for the project's open firmware 2.x, as an experimental setting, off by default.** With it on, and only for a robot that shows a 2.x
+  version: all its warnings, its two drive belt settings (slack and largest change; until switch-off) and turns by 15, 45 or 90 degrees on the
+  spot. The firmware has not run on a robot yet; this was tested with a simulated one ([decisions](docs/development/decisions.md) 43).
+- The simulator can run the open firmware 2.0.0 on its unicycle.
+- The log says when a Space or Esc stop came right after the window was brought to the front. The stray emergency stop of 2026-12-14 is explained:
+  a script had pulled the app to the front while the operator pressed Space in another window.
+
+### Fixed
+
+- **The automatic calibration** asks only once the reaction wheels stopped drifting (from 8 s into the run) and keeps any result the robot
+  takes. Before, it asked after 1.5 s, which the robot refused, and it measured the result against a fixed target that was wrong.
+- **A held direction no longer stutters** on a firmware that lets it go after 0.6 s: it is repeated every 0.4 s.
+
 ### Changed
 
 - **New name: Dual-Reaction-Wheel Unicycle Robot.** The repository, the documentation and the app's About page carry it; old links lead

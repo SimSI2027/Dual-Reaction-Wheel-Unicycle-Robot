@@ -310,6 +310,23 @@ public sealed class ScreenshotRunner(
             await Settle(1500);
             await Shoot(typeof(TelemetryPage), "state-unicycle-telemetry");
 
+            // ---- the same robot with the open firmware 2.0.0 (Settings, Experimental) ----
+            await safety.DisconnectAsync("screenshots");
+            settingsPage.OpenFirmware = true;
+            unicycle.SetFirmware(200);
+            unicycle.LayDown();
+            await Settle(2000);
+            await dashboard.FindBikeCommand.ExecuteAsync(null);
+            await WaitFor(() => dashboard.Devices.Any(d => d.Name == unicycle.Name), 5);
+            await dashboard.ConnectCommand.ExecuteAsync(dashboard.Devices.First(d => d.Name == unicycle.Name));
+            await WaitFor(() => safety.WhyNoBelt() is null, 20);
+            await Settle(500);
+            await Shoot(typeof(OpenFirmwarePage), "state-open-firmware");
+            navigator.Navigate(typeof(SettingsPage));
+            await Settle(400);
+            await ScrollTo<Wpf.Ui.Controls.ToggleSwitch>(s => s.DataContext is SettingsViewModel && System.Windows.Automation.AutomationProperties.GetName(s).StartsWith("Open firmware", StringComparison.Ordinal));
+            await Capture("state-settings-experimental");
+
             if (_auditing)
             {
                 _audit.Save(_folder);
@@ -380,28 +397,28 @@ public sealed class ScreenshotRunner(
     }
 
     /// <summary>Scrolls the page until the first visible <typeparamref name="T"/> is in view.</summary>
-    private static async Task ScrollTo<T>()
+    private static async Task ScrollTo<T>(Func<T, bool>? which = null)
         where T : FrameworkElement
     {
-        if (Find<T>(Application.Current.MainWindow!) is { } element)
+        if (Find(Application.Current.MainWindow!, which) is { } element)
         {
             element.BringIntoView(new Rect(0, 0, element.ActualWidth, element.ActualHeight));
             await Settle(300);
         }
     }
 
-    private static T? Find<T>(DependencyObject parent)
+    private static T? Find<T>(DependencyObject parent, Func<T, bool>? which = null)
         where T : FrameworkElement
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
         {
             var child = VisualTreeHelper.GetChild(parent, i);
-            if (child is T { IsVisible: true, ActualHeight: > 0 } found)
+            if (child is T { IsVisible: true, ActualHeight: > 0 } found && which?.Invoke(found) != false)
             {
                 return found;
             }
 
-            if (Find<T>(child) is { } deeper)
+            if (Find(child, which) is { } deeper)
             {
                 return deeper;
             }
