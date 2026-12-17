@@ -15,7 +15,8 @@ Details: [S13-LOG](S13-LOG.md).
 - **Eleven values of the real board are in** (bench day 1). On a simulated robot wired like the real one, the finished program stands, takes a push and drives forward. With one direction wrong it falls at once.
 - **Five things are still open**, and a build for the robot refuses until all are in: the drive direction seen right, wheel size (two values), sensor height, sensor delay. [BENCH-DAY-2](BENCH-DAY-2.md) measures them; one script checks them, builds and prints the checksum.
 - **The plant model describes the robot of bench day 1** as well as the older recordings, or better. Fitted again with the new runs it is the same.
-- **That fitted model just misses two tests**: a 360° turn on a floor with much grip (123 s, limit 118) and the margin front to back (3.57, limit 3.5). It is not in use; the one in use passes. Turning is the weak spot, not standing.
+- **That fitted model just missed two tests**: a 360° turn on a floor with much grip (123 s, limit 118) and the margin front to back (3.57, limit 3.5). It is not in use; the one in use passes. Turning is the weak spot, not standing.
+  *(S17: the full turn is repaired, at most 117 s in 19 of 20 runs, and tested for good. A single burst there still turns 11.7° instead of 12: [Q37](../../firmware/QUESTIONS.md), for the owner.)*
 - **The bench program's own delay test could call a late sensor good.** Replaced by a better one on the PC before it was relied on.
 - **The angle sensor's clock** keeps its 400 kHz limit now (Q35). A control step takes 1.41 ms of 2.0.
 

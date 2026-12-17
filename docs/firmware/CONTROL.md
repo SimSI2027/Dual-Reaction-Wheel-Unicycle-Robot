@@ -145,6 +145,15 @@ A burst speeds both wheels up together until the body has turned 15°, the commo
 The floor then stops the body, the wheels are let down, and the next burst starts once they are slow and the balance is quiet. How far
 the body coasts after a burst is learned. A turn ends within 1° by the gyro; what is left of the error is the gyro's own drift.
 
+**What a full turn costs on a floor with much grip** *(S17)*. Whatever the floor takes from the body while it turns, the wheels have gained, and only the floor can take it back, at 10 units a second for each
+wheel (CT-11). With twice the grip that is nearly all of the time: about 3.5 s of waiting for 0.3 s of turning. Each degree costs a fixed part (viscous) and one that grows with the time it takes (Coulomb), so **a slow burst is a dear one**.
+
+- The law counts on a floor that grips 1.6 times the model's. With twice the grip the body fell to 40 to 43 °/s. Now it follows a heading that runs ahead at 45 °/s: 50 ms into the burst, when the first swing is
+  over, it is asked for up to 6 °/s more while it is behind (and less while it is ahead).
+- Bursts start with the wheels at 14 each, not 17. Before, the limit of 54 cut most bursts short, and more bursts means more starting and stopping.
+- A short last burst changes the wheels less, so it starts as soon as the 3 s are over.
+- Tried and left out: the wheels brake the body at the end of a burst (they get back 10 units, the burst loses 1.3°: no gain); the wheels run free while the body coasts (12.1° in a single burst, but 121 s for the full turn).
+
 ### Limits that do not depend on any gain
 
 Command ±3500 and ±6000 and their change per tick (CT-8), opposed wheel speed in the soft start (±20 asked for, CT-13 allows 25), target

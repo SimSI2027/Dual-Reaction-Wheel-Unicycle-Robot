@@ -20,6 +20,12 @@
 
 #define FLOOR_AHEAD     1.6f    /* floors differ: a little more than the model's, the feedback sees to the rest */
 
+/* S17: the body follows a heading that runs ahead at the burst's rate (CT-12). A floor that holds more than FLOOR_AHEAD slows it to 42 deg/s
+   of 45, and a slow burst is a dear one: the floor brakes as long as it lasts. Not in the first swing, which is fast enough by itself. */
+#define CATCH_UP        40.0f   /* 1/s: deg/s more per degree it is behind */
+#define CATCH_MOST      6.0f    /* deg/s more, or less, at most */
+#define CATCH_FROM      10      /* ticks into the burst */
+
 #define BURST_COMMON    75.0f   /* change of A + B in a burst: 37.5 each (CT-12) */
 #define BURST_TICKS     200     /* 1 s: longer than any burst that works */
 #define STOPPED_RATE    1.0f    /* deg/s */
@@ -34,7 +40,9 @@
 #define WHEEL_ROOM      54.0f   /* a burst ends when one wheel gets here: the rest up to 60 is for the balance */
 #define OPPOSED_READY   24.0f   /* |A - B| a burst may start from: 12 each */
 #define READY_TICKS     400     /* ... but it waits no longer than 2 s for that */
-#define COMMON_READY    34.0f   /* |A + B| a burst may start from if it makes it larger: no wheel above 60 (CT-12) */
+#define COMMON_READY    28.0f   /* |A + B| a burst may start from if it makes it larger: no wheel above 60 (CT-12). S17, was 34: WHEEL_ROOM then cut most bursts short */
+#define LAST_BURST      10.0f   /* deg: the last burst of a turn by angle, if it is shorter than this, changes the wheels' speed less ... */
+#define LAST_SPARE      4.0f    /* ... by at least this much for each degree, and may start from so much more. WHEEL_ROOM still ends it */
 #define TRACK           6.0f    /* 1/s: the wheels' common speed follows its plan */
 
 enum { HOLDING, BURST, COASTING, BLEEDING };
@@ -176,7 +184,8 @@ float turn_step(const view_t *v)
 
     const float left = t.target - heading;
     const float dir = t.by_key ? (float)v->joy.turn : left > 0.0f ? 1.0f : -1.0f;
-    const bool room = -dir * v->common < COMMON_READY; /* a turn to the left speeds both wheels up to the right */
+    const float spare = t.by_angle ? LAST_SPARE * fmaxf(0.0f, LAST_BURST - fabsf(left)) : 0.0f;
+    const bool room = -dir * v->common < COMMON_READY + spare; /* a turn to the left speeds both wheels up to the right */
     if (t.phase == BLEEDING && ((t.ticks > BLEED_TICKS && room) || fabsf(v->common) < BLEED_DONE || !(v->features & 4u))) { enter(HOLDING); }
     if (t.phase == HOLDING) {
         const float off = 0.1f * (float)v->gain[11] * (v->joy.drive_target != 0 ? HOLD_DRIVING : 1.0f);
@@ -205,7 +214,9 @@ float turn_step(const view_t *v)
             t.end_heading = heading;
             enter(COASTING);
         } else {
-            acc = acc_for_rate(t.dir * t.burst_rate, rate, (float)v->gain[10]);
+            const float behind = t.burst_rate * DT * (float)t.ticks - turned;
+            const float more = t.ticks > CATCH_FROM ? clampf(CATCH_UP * behind, CATCH_MOST) : 0.0f;
+            acc = acc_for_rate(t.dir * (t.burst_rate + more), rate, (float)v->gain[10]);
         }
         t.plan = v->common;
         break;

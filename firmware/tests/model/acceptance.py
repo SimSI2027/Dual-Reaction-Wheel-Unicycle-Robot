@@ -309,10 +309,16 @@ def over_seeds(fw, check, name: str, cases: list[tuple[str, dict, float, float, 
         judged(check, label, runs[k * len(SEEDS):(k + 1) * len(SEEDS)], limits)
 
 
+# S17: the heading as the runs of bench day 1 make it (refit.py in S13, S13-LOG step 4): turning meets 11 to 23 % more resistance. That fit is not the model in
+# use, but a full turn took 123 s on it, so it is tested for good.
+GRIPPY = {"kz": 2.295, "cz": 74.35, "dz": 5.244, "czv": 0.02322, "kyv": -2.117}
+
+
 def m9(fw, check):
     over_seeds(fw, check, "m9-turn", [
         (f"floor {floor:g}, {degrees} deg", {"floor": floor}, degrees, within, {"kept": 12.0} if degrees == 15 else {"seconds": within, "error": 2.0})
-        for floor in (1.0, 2.0) for degrees, within in ((15, 2.5), (90, 37.0), (-90, 37.0), (360, 118.0))])
+        for floor in (1.0, 2.0) for degrees, within in ((15, 2.5), (90, 37.0), (-90, 37.0), (360, 118.0))] + [
+        (f"fit of S13, floor 2, {degrees} deg", {"floor": 2.0, "side": GRIPPY}, degrees, 118.0, {"seconds": 118.0, "error": 2.0}) for degrees in (360, -360)])
 
 
 def m10(fw, check):

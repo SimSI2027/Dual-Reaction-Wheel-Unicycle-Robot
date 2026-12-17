@@ -59,7 +59,7 @@ turn; data pack README): heading behaviour is tested in M9 and U6 to U9, not by 
 | M6 | forward 12 for 3 s, then released: CT-9. From 3 s after the release the average drive speed over every 1 s stays within ±1.5 *(owner's decision Q22, 2026-12-15)* *(S7: also backward; plants 0 to 8, of the older drive model the speed reached is asked of plant 0 only)* |
 | M7 | no frames after the start: stop at 3.0 s, reason 7 (SF-6) |
 | M8 | angle sensor frozen, samples missing, a 12° jump: each stopped by SF-8 within its count |
-| M9 | turns, floor friction 1.0 and 2.0: a single burst keeps at least 12° after 2.5 s; 90° left and right within 37 s and 2°; 360° within 118 s and 2°; no flywheel above 60 (CT-12). The model's heading friction is the least certain part of it (MODEL.md): M9 shows the logic works, U6 to U9 decide |
+| M9 | turns, floor friction 1.0 and 2.0: a single burst keeps at least 12° after 2.5 s; 90° left and right within 37 s and 2°; 360° within 118 s and 2°; no flywheel above 60 (CT-12). *(S17)* Also 360° left and right, within 118 s and 2°, on floor friction 2.0 with the heading numbers of the fit in S13, where turning meets 11 to 23 % more resistance. The model's heading friction is the least certain part of it (MODEL.md): M9 shows the logic works, U6 to U9 decide |
 | M10 | `C1` on the model with `roll_balance` set to 2.5 and to 3.6: taken within 0.1° of it |
 | M11 | the zeros say 3.0 while the plant balances at 2.5 and at 3.6: after 20 s the estimate is within 0.1° and the mean opposed speed within ±10 (CT-7, CT-14) |
 | M12 | attitude filter: raw gyro and accelerometer synthesised from the plant's motion (gravity plus the drive wheel's acceleration at the sensor's height, open point O5) give angles within CT-3 |
