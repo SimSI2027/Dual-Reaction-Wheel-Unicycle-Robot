@@ -9,7 +9,7 @@ namespace BalanceControl.App.Services;
 
 /// <summary>
 /// Speech in and out with the engine that is part of Windows (System.Speech). Everything stays on this PC: no service, no account,
-/// nothing recorded. It acts on a fixed list of words only, and listens only while a test runs.
+/// nothing recorded. It acts on a fixed list of words only, and listens only while a test or a countdown start runs.
 /// <para>
 /// With the words alone, the engine presses everything it hears into one of them: "lay it down" became "done", 98 % sure (tried
 /// 2026-12-16). So a free dictation competes with the words and takes ordinary talk. What it takes is dropped at once, never shown,
@@ -42,38 +42,24 @@ public sealed class WindowsVoice(ILogger<WindowsVoice> logger) : IVoice, IDispos
     private const float TalkWeight = 0.1f;
 
     private readonly object _gate = new();
-    private SpeechSynthesizer? _speaker;
-    private SpeechRecognitionEngine? _ear;
+    private readonly object _queueGate = new();
+    private volatile SpeechSynthesizer? _speaker;
+    private volatile SpeechRecognitionEngine? _ear;
     private bool _prepared;
     private bool _listening;
-    private bool _wanted;
+    private volatile bool _wanted;
+    private Task _queue = Task.CompletedTask;
+    private int _latest;
     private bool _speaking;
     private long _spokeUntil;
     private bool _disposed;
 
     public event EventHandler<VoiceHeard>? Heard;
 
-    public bool CanSpeak
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _speaker is not null;
-            }
-        }
-    }
+    // Read without the lock: opening the engine holds it for seconds, and the screen asks.
+    public bool CanSpeak => _speaker is not null;
 
-    public bool CanHear
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return _ear is not null;
-            }
-        }
-    }
+    public bool CanHear => _ear is not null;
 
     public string? Problem { get; private set; }
 
@@ -81,7 +67,9 @@ public sealed class WindowsVoice(ILogger<WindowsVoice> logger) : IVoice, IDispos
     /// Opens the speech engine, once, away from the user interface's thread: what it hears must not wait for the screen, above all
     /// not a "stop".
     /// </summary>
-    public Task PrepareAsync() => Task.Run(() =>
+    public Task PrepareAsync() => Task.Run(Prepare);
+
+    private void Prepare()
     {
         lock (_gate)
         {
@@ -98,9 +86,23 @@ public sealed class WindowsVoice(ILogger<WindowsVoice> logger) : IVoice, IDispos
                 ListenLocked(true);
             }
         }
-    });
+    }
 
-    public void Say(string text) => _ = SayAsync(text);
+    /// <summary>
+    /// Returns at once: the safety controller's thread brings the countdown here. One after the other, and what a newer text has
+    /// overtaken is not said at all, so a number never comes late.
+    /// </summary>
+    public void Say(string text)
+    {
+        var number = Interlocked.Increment(ref _latest);
+        Enqueue(() =>
+        {
+            if (number == Volatile.Read(ref _latest))
+            {
+                SayNow(text);
+            }
+        });
+    }
 
     public void Quiet()
     {
@@ -110,7 +112,17 @@ public sealed class WindowsVoice(ILogger<WindowsVoice> logger) : IVoice, IDispos
         }
     }
 
-    public void Listen(bool on) => _ = ListenAsync(on);
+    public void Listen(bool on)
+    {
+        _wanted = on;
+        Enqueue(() =>
+        {
+            lock (_gate)
+            {
+                ListenLocked(_wanted);
+            }
+        });
+    }
 
     public void Dispose()
     {
@@ -130,9 +142,24 @@ public sealed class WindowsVoice(ILogger<WindowsVoice> logger) : IVoice, IDispos
         }
     }
 
-    private async Task SayAsync(string text)
+    private void Enqueue(Action action)
     {
-        await PrepareAsync().ConfigureAwait(false);
+        lock (_queueGate)
+        {
+            _queue = _queue.ContinueWith(
+                _ =>
+                {
+                    Prepare();
+                    action();
+                },
+                CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            _ = _queue.ContinueWith(
+                t => logger.LogWarning(t.Exception, "Speech failed"), CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        }
+    }
+
+    private void SayNow(string text)
+    {
         lock (_gate)
         {
             if (_speaker is null)
@@ -151,20 +178,6 @@ public sealed class WindowsVoice(ILogger<WindowsVoice> logger) : IVoice, IDispos
                 _speaking = false;
                 logger.LogWarning(ex, "Speaking failed");
             }
-        }
-    }
-
-    private async Task ListenAsync(bool on)
-    {
-        lock (_gate)
-        {
-            _wanted = on;
-        }
-
-        await PrepareAsync().ConfigureAwait(false);
-        lock (_gate)
-        {
-            ListenLocked(_wanted);
         }
     }
 

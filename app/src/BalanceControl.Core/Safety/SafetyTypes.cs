@@ -128,6 +128,18 @@ public sealed record SafetyStatus
     /// <summary>The app starts the robot by itself once it is held still at its balance point.</summary>
     public bool AutoStart { get; init; }
 
+    /// <summary>The app's setting: that start waits for a key or a click and counts three, two, one, go first.</summary>
+    public bool CountdownOn { get; init; }
+
+    /// <summary>The next start is counted down.</summary>
+    public bool Countdown => CountdownOn && AutoStart;
+
+    /// <summary>A key or a click began a countdown: the voice leads to the balance point or counts.</summary>
+    public bool CountdownAsked { get; init; }
+
+    /// <summary>The numbers are being counted.</summary>
+    public bool CountingDown { get; init; }
+
     /// <summary>Where the step that sets the approved balance settings is.</summary>
     public GainsState Gains { get; init; }
 

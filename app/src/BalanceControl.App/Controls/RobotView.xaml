@@ -43,32 +43,7 @@
         </ScrollViewer>
 
         <!--  The robot now  -->
-        <WrapPanel Grid.Row="2" Margin="{StaticResource Gap.Above.L}" AutomationProperties.Name="The robot now">
-            <StackPanel Margin="{StaticResource Gap.Right.XL}">
-                <TextBlock Style="{StaticResource Text.Caption}" Text="State" />
-                <TextBlock c:Semantic.Tone="{Binding Live.ArmTone}" Style="{StaticResource Text.TonedLarge}" Text="{Binding Live.ArmTitle}" />
-            </StackPanel>
-            <StackPanel Margin="{StaticResource Gap.Right.XL}">
-                <TextBlock Style="{StaticResource Text.Caption}" Text="Sideways" />
-                <TextBlock Style="{StaticResource Text.MetricLarge}" Text="{Binding Live.RollText}" />
-            </StackPanel>
-            <StackPanel Margin="{StaticResource Gap.Right.XL}" Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}">
-                <TextBlock Style="{StaticResource Text.Caption}" Text="Front to back" />
-                <TextBlock Style="{StaticResource Text.MetricLarge}" Text="{Binding Live.PitchText}" />
-            </StackPanel>
-            <StackPanel Margin="{StaticResource Gap.Right.XL}">
-                <TextBlock Style="{StaticResource Text.Caption}" Text="Reaction wheels" />
-                <TextBlock Style="{StaticResource Text.MetricLarge}" Text="{Binding Live.WheelsText}" />
-            </StackPanel>
-            <StackPanel Margin="{StaticResource Gap.Right.XL}">
-                <TextBlock Style="{StaticResource Text.Caption}" Text="Battery, V" />
-                <TextBlock Style="{StaticResource Text.MetricLarge}" Text="{Binding Live.BatteryText}" />
-            </StackPanel>
-            <StackPanel Visibility="{Binding Live.IsRunning, Converter={StaticResource VisibleWhen}}">
-                <TextBlock Style="{StaticResource Text.Caption}" Text="Run" />
-                <TextBlock Style="{StaticResource Text.MetricLarge}" Text="{Binding Live.RunLeftText}" />
-            </StackPanel>
-        </WrapPanel>
+        <c:RobotNow Grid.Row="2" Margin="{StaticResource Gap.Above.L}" />
 
         <!--  The buttons do what the words do. Arm opens the arm dialog; its key arms.  -->
         <StackPanel Grid.Row="3" Margin="{StaticResource Gap.Above.L}">

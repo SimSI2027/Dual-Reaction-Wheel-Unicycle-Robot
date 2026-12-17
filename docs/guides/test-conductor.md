@@ -31,6 +31,9 @@ A word must be at least 70 % sure; you can set 50 to 95 % on the page. *Stop* al
 sentence and while the app speaks. All other words are ignored while the app speaks, and ordinary talk is recognised as talk. Say
 single words with a short pause before and after. The large buttons do the same as the words.
 
+The same voice leads the [countdown start](countdown-start.md), a setting of its own. While it counts, *stop* is the only word that does
+anything, and the test says nothing in between.
+
 ## A test, step by step
 
 1. Settings, Experimental: switch the test conductor on. Open its page and read whether speech works there. If not, the buttons do.

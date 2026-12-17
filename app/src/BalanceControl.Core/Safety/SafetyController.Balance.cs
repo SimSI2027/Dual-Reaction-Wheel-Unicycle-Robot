@@ -17,6 +17,21 @@ public sealed class RunEndedEventArgs(TimeSpan ran, string? fault) : EventArgs
 }
 
 /// <summary>
+/// What may begin a countdown: a key or a click, made by hand at the PC. There is no value for a voice, a script or a timer, on purpose.
+/// </summary>
+public enum CountdownPress
+{
+    EnterKey,
+    StartButton,
+}
+
+/// <summary>Something to say to the hands at the robot during a countdown start.</summary>
+public sealed class CountdownCueEventArgs(string text) : EventArgs
+{
+    public string Text { get; } = text;
+}
+
+/// <summary>
 /// The second path of the safety controller, for a device that is started and stopped by command
 /// (docs/devices/unicycle/safety.md). In addition to everything the first path enforces:
 /// <list type="bullet">
@@ -27,6 +42,8 @@ public sealed class RunEndedEventArgs(TimeSpan ran, string? fault) : EventArgs
 /// <item>with <see cref="SetAutoStart"/> on, the start goes out by itself at that moment, once per
 /// arming, and only after the robot was seen lying down since then: somebody stood it up. Not later
 /// than <see cref="BalanceRules.AutoStartWindow"/> after arming;</item>
+/// <item>with <see cref="SetCountdown"/> on as well, that start waits for a key or a click (<see cref="BeginCountdown"/>) and for a
+/// count of three, two, one through which the same gates stay open. Any stop, a lost focus or disarming ends it;</item>
 /// <item>a robot started with its own button while armed counts as a run as well, with the same limits;</item>
 /// <item>right after a start, and every 200 ms for as long as no direction is held, the released stick is
 /// sent, so that no old joystick value can move it. A direction is sent three times 200 ms apart, then
@@ -67,6 +84,10 @@ public sealed partial class SafetyController
     private bool _supervised;
     private string? _startRequested;
     private bool _autoStart;
+    private readonly CountdownStart _countdown;
+    private bool _countdownOn; // the app's setting; it stays with the next link
+    private bool _countAsked; // a key or a click began a countdown, and it has not ended
+    private CountdownCueEventArgs? _cueEvent;
     private (double Roll, double Pitch, long Since)? _restAngles;
     private bool _settled;
     private long? _turnSince;
@@ -98,6 +119,9 @@ public sealed partial class SafetyController
     /// <summary>A start frame is on its way: the moment to let go.</summary>
     public event EventHandler? RunStarted;
 
+    /// <summary>What to say next during a countdown start; only for a voice, it decides nothing.</summary>
+    public event EventHandler<CountdownCueEventArgs>? CountdownCue;
+
     /// <summary>The run ended and the stop is on its way.</summary>
     public event EventHandler<RunEndedEventArgs>? RunEnded;
 
@@ -124,6 +148,7 @@ public sealed partial class SafetyController
 
                 _supervised = false;
                 _autoStart = false;
+                CancelCountLocked();
                 _journal.Add(EventCategory.Safety, EventSeverity.Info, "Supervised verification off");
                 return;
             }
@@ -166,11 +191,21 @@ public sealed partial class SafetyController
     {
         Run(_ =>
         {
-            if (_armed && !_running && _link?.Profile.Balance is not null)
+            if (!_armed || _running || _link?.Profile.Balance is null)
             {
-                _startRequested = source;
-                _activeAt = _time.GetTimestamp();
+                return;
             }
+
+            _activeAt = _time.GetTimestamp();
+            if (CountdownLocked)
+            {
+                // Never past the count.
+                _pauseNote = "The countdown is on: press Enter or click Start countdown.";
+                _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Start refused", $"{_pauseNote} ({source})");
+                return;
+            }
+
+            _startRequested = source;
         });
     }
 
@@ -192,11 +227,65 @@ public sealed partial class SafetyController
             if (_autoStart != on)
             {
                 _autoStart = on;
+                CancelCountLocked();
                 _journal.Add(EventCategory.Safety, on ? EventSeverity.Warning : EventSeverity.Info,
                     on ? "Start by itself ON for this session" : "Start by itself off");
             }
         });
         return accepted;
+    }
+
+    /// <summary>
+    /// The start by itself waits for <see cref="BeginCountdown"/>, says which way to lean, and counts three, two, one, go. It only
+    /// ever makes that start later: the same gates must stay open through the whole count. Without the start by itself it does nothing.
+    /// Refused while armed.
+    /// </summary>
+    public bool SetCountdown(bool on)
+    {
+        var accepted = false;
+        Run(_ =>
+        {
+            accepted = on == _countdownOn || !_armed;
+            if (accepted && on != _countdownOn)
+            {
+                _countdownOn = on;
+                _journal.Add(EventCategory.Safety, EventSeverity.Info, on ? "Countdown start: ON" : "Countdown start: off");
+            }
+        });
+        return accepted;
+    }
+
+    /// <summary>
+    /// The operator begins the countdown, with a key or a click. From here on the voice leads; the start goes out at "go". The count
+    /// restarts by itself when the robot leaves the start window, but a countdown that ended needs another press.
+    /// </summary>
+    public ArmResult BeginCountdown(CountdownPress press)
+    {
+        var result = new ArmResult(true, "The countdown is on.");
+        Run(now =>
+        {
+            var why = !_armed || _link?.Profile.Balance is null ? "Arm it first."
+                : _running ? "It runs already."
+                : !CountdownLocked ? "The countdown start is off."
+                : _countAsked ? "The countdown is on already."
+                : !Enum.IsDefined(press) ? "A countdown begins with a key or a click."
+                : _intentAt == 0 || _time.GetElapsedTime(_intentAt, now) > SafetyLimits.InputTimeout ? "Click the Drive page first: no input arrives."
+                : _time.GetElapsedTime(_armedAt, now) > _link.Profile.Balance.AutoStartWindow ? Expired
+                : null;
+            if (why is not null)
+            {
+                result = new ArmResult(false, why);
+                return;
+            }
+
+            _countAsked = true;
+            _countdown.Reset();
+            _pauseNote = null;
+            _activeAt = now;
+            _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Countdown begun", press == CountdownPress.EnterKey ? "Enter key" : "Start button");
+            CueLocked(_seenLying ? "Countdown. Lift it slowly." : "Countdown. Lay it down first, then lift it slowly.");
+        });
+        return result;
     }
 
     // ---- evaluation -------------------------------------------------------------------------
@@ -215,6 +304,7 @@ public sealed partial class SafetyController
         {
             _current = DriveCommand.Stop;
             _startGate = null;
+            CancelCountLocked();
             if (_stopRequested)
             {
                 return StopDueLocked(now) ? PrepareLocked(link, NextStopLocked(link.Profile), _stopReason, now, snapshot) : null;
@@ -260,9 +350,16 @@ public sealed partial class SafetyController
         {
             _seenLying |= snapshot.IsLive && snapshot.Lean >= rules.LyingLean;
             _startGate ??= AutoStartGateLocked(rules, now);
-            if (_startGate is null)
+            if (!_countdownOn)
             {
-                _startRequested ??= "held still, by itself";
+                if (_startGate is null)
+                {
+                    _startRequested ??= "held still, by itself";
+                }
+            }
+            else if (CountLocked(link, rules, now, snapshot))
+            {
+                _startRequested = "counted down";
             }
         }
 
@@ -293,15 +390,79 @@ public sealed partial class SafetyController
         return send;
     }
 
+    private const string Expired = "The start by itself has expired. Disarm, lay it down and arm again.";
+
+    /// <summary>The setting is on and has something to delay.</summary>
+    private bool CountdownLocked => _countdownOn && _autoStart;
+
+    /// <summary>
+    /// True at "go", only in a countdown that a key or a click began. Asked at every look, also with the gate shut: then it says which
+    /// way to lean.
+    /// </summary>
+    private bool CountLocked(IBikeLink link, BalanceRules rules, long now, TelemetrySnapshot snapshot)
+    {
+        if (!_countAsked)
+        {
+            return false;
+        }
+
+        if (_intentAt == 0)
+        {
+            CancelCountLocked("The window lost the focus. The countdown is off.");
+            return false;
+        }
+
+        if (_time.GetElapsedTime(_armedAt, now) > rules.AutoStartWindow)
+        {
+            CancelCountLocked("Time is up. Lay it down and arm again.");
+            return false;
+        }
+
+        if (!_seenLying || snapshot is not { IsLive: true, Roll: { } roll, Pitch: { } pitch, ZerosInUse: { } zero })
+        {
+            _countdown.Reset();
+            return false;
+        }
+
+        // A line that is busy counts as a closed gate, so that "go" is never said without its start.
+        var (say, go) = _countdown.Step(_startGate is null && !LineBusyLocked(link, now), BalanceRules.AngleChange(roll, zero.Roll), BalanceRules.AngleChange(pitch, zero.Pitch),
+            rules.AutoStartTolerance);
+        if (say is not null)
+        {
+            CueLocked(say);
+        }
+
+        return go;
+    }
+
+    private void CueLocked(string say)
+    {
+        _cueEvent = new CountdownCueEventArgs(say);
+        _journal.Add(EventCategory.State, EventSeverity.Info, "Countdown", say);
+    }
+
+    /// <summary>Ends a countdown that is on. The next one needs its own key or click.</summary>
+    private void CancelCountLocked(string say = "The countdown is off.")
+    {
+        _countdown.Reset();
+        if (_countAsked)
+        {
+            _countAsked = false;
+            CueLocked(say);
+        }
+    }
+
     /// <summary>What the start by itself needs on top of <see cref="StartGateLocked"/>, or null.</summary>
     private string? AutoStartGateLocked(BalanceRules rules, long now) =>
         !_seenLying ? "Lay it down first, then stand it up. It starts by itself."
-        : _time.GetElapsedTime(_armedAt, now) > rules.AutoStartWindow ? "The start by itself has expired. Disarm, lay it down and arm again."
+        : _time.GetElapsedTime(_armedAt, now) > rules.AutoStartWindow ? Expired
         : null;
 
     private void BeginRunLocked(IBikeLink link, long now, string title)
     {
         _pauseNote = null;
+        _countAsked = false;
+        _countdown.Reset();
         _running = true;
         _runStartedAt = now;
         _repeats = 0;
@@ -647,6 +808,7 @@ public sealed partial class SafetyController
     {
         _startRequested = null;
         _startGate = null;
+        CancelCountLocked();
         if (!_running)
         {
             return;
@@ -741,6 +903,7 @@ public sealed partial class SafetyController
         _startGate = null;
         _supervised = false;
         _autoStart = false;
+        CancelCountLocked();
         _seenLying = false;
         _lastAngles = null;
         _runLimit = null;
@@ -795,14 +958,21 @@ public sealed partial class SafetyController
     {
         bool started;
         RunEndedEventArgs? ended;
+        CountdownCueEventArgs? cue;
         lock (_gate)
         {
             (started, _startedEvent) = (_startedEvent, false);
             (ended, _endedEvent) = (_endedEvent, null);
+            (cue, _cueEvent) = (_cueEvent, null);
         }
 
         try
         {
+            if (cue is not null)
+            {
+                CountdownCue?.Invoke(this, cue);
+            }
+
             if (started)
             {
                 RunStarted?.Invoke(this, EventArgs.Empty);

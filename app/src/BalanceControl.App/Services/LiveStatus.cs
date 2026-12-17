@@ -361,10 +361,20 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         SupervisedOn = status.SupervisedOn;
         AutoStart = status.AutoStart;
         IsRunning = status.IsRunning;
-        CanStart = HasStart && status is { IsArmed: true, IsRunning: false, StartGate: null };
+        Countdown = status.Countdown;
+        CountdownOn = HasStart && status.CountdownOn;
+        CanStart = HasStart && (status.Countdown
+            ? status is { IsArmed: true, IsRunning: false, CountdownAsked: false }
+            : status is { IsArmed: true, IsRunning: false, StartGate: null });
+        ControllerStartText = status.Countdown ? "A does nothing now: a countdown begins with Enter or a click." : "A starts, like Enter.";
+        StartLabel = status.Countdown ? "Start countdown" : "Start";
+        StartHint = status.Countdown ? "Enter does the same. Nothing else begins the countdown." : "Enter does the same, and A on a controller";
         RunText = status switch
         {
             { IsRunning: true, RunRemaining: { } left } => string.Create(culture, $"Running. It stops by itself in {left.TotalSeconds:0.0} s."),
+            { IsArmed: true, CountingDown: true } => "Counting down. Hold it still.",
+            { IsArmed: true, CountdownAsked: true } => $"The countdown is on. {status.StartGate}",
+            { IsArmed: true, Countdown: true } => "Press Enter or Start countdown. The app talks you in, counts three, two, one, and starts it at go.",
             { IsArmed: true, AutoStart: true, StartGate: { } gate } => $"It starts by itself. {gate}",
             { IsArmed: true, StartGate: { } gate } => gate,
             { IsArmed: true } => "Ready. Press Start, then let go at once.",

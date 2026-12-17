@@ -240,7 +240,7 @@
                             <TextBlock Style="{StaticResource Text.BodyStrong}" Text="Controller connected" Visibility="{Binding Input.GamepadConnected, Converter={StaticResource VisibleWhen}}" />
                             <TextBlock Style="{StaticResource Text.BodyStrong}" Text="No controller" Visibility="{Binding Input.GamepadConnected, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
                             <TextBlock Style="{StaticResource Text.Caption}" Text="Left stick or D-pad drives. B stops." />
-                            <TextBlock Style="{StaticResource Text.Caption}" Text="A starts, like Enter." Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}" />
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.ControllerStartText}" Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}" />
                         </StackPanel>
                     </StackPanel>
                 </Border>

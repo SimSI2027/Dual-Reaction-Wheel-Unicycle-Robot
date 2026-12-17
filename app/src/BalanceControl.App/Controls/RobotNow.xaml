@@ -1,0 +1,38 @@
+<UserControl
+    x:Class="BalanceControl.App.Controls.RobotNow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:BalanceControl.App.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="clr-namespace:BalanceControl.App.ViewModels"
+    d:DataContext="{d:DesignInstance vm:ConductorViewModel}"
+    Focusable="False"
+    mc:Ignorable="d">
+    <WrapPanel AutomationProperties.Name="The robot now">
+        <StackPanel Margin="{StaticResource Gap.Right.XL}">
+            <TextBlock Style="{StaticResource Text.Caption}" Text="State" />
+            <TextBlock c:Semantic.Tone="{Binding Live.ArmTone}" Style="{StaticResource Text.TonedLarge}" Text="{Binding Live.ArmTitle}" />
+        </StackPanel>
+        <StackPanel Margin="{StaticResource Gap.Right.XL}">
+            <TextBlock Style="{StaticResource Text.Caption}" Text="Sideways" />
+            <TextBlock Style="{StaticResource Text.MetricLarge}" Text="{Binding Live.RollText}" />
+        </StackPanel>
+        <StackPanel Margin="{StaticResource Gap.Right.XL}" Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}">
+            <TextBlock Style="{StaticResource Text.Caption}" Text="Front to back" />
+            <TextBlock Style="{StaticResource Text.MetricLarge}" Text="{Binding Live.PitchText}" />
+        </StackPanel>
+        <StackPanel Margin="{StaticResource Gap.Right.XL}">
+            <TextBlock Style="{StaticResource Text.Caption}" Text="Reaction wheels" />
+            <TextBlock Style="{StaticResource Text.MetricLarge}" Text="{Binding Live.WheelsText}" />
+        </StackPanel>
+        <StackPanel Margin="{StaticResource Gap.Right.XL}">
+            <TextBlock Style="{StaticResource Text.Caption}" Text="Battery, V" />
+            <TextBlock Style="{StaticResource Text.MetricLarge}" Text="{Binding Live.BatteryText}" />
+        </StackPanel>
+        <StackPanel Visibility="{Binding Live.IsRunning, Converter={StaticResource VisibleWhen}}">
+            <TextBlock Style="{StaticResource Text.Caption}" Text="Run" />
+            <TextBlock Style="{StaticResource Text.MetricLarge}" Text="{Binding Live.RunLeftText}" />
+        </StackPanel>
+    </WrapPanel>
+</UserControl>

@@ -103,6 +103,7 @@ public sealed partial class SafetyController : IDisposable
         IStopMarker? marker = null)
     {
         _balancePoint = balancePoint;
+        _countdown = new CountdownStart(time);
         _connection = connection;
         _telemetry = telemetry;
         _journal = journal;
@@ -658,10 +659,13 @@ public sealed partial class SafetyController : IDisposable
         return PrepareLocked(link, desired, reason, now, snapshot);
     }
 
+    private bool LineBusyLocked(IBikeLink link, long now) =>
+        _inFlight || (_lastTxEnd is { } end && _time.GetElapsedTime(end, now) < link.Profile.Rules.MinFrameGap);
+
     private (IBikeLink, DriveFrame, string)? PrepareLocked(
         IBikeLink link, DriveCommand command, string reason, long now, TelemetrySnapshot snapshot)
     {
-        if (_inFlight || (_lastTxEnd is { } end && _time.GetElapsedTime(end, now) < link.Profile.Rules.MinFrameGap))
+        if (LineBusyLocked(link, now))
         {
             return null; // the next tick sends it: frames stay at least 50 ms apart
         }

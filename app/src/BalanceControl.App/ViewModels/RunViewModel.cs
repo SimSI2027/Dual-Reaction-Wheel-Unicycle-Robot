@@ -231,7 +231,15 @@ public sealed partial class RunViewModel : ObservableObject
     [RelayCommand]
     private void Start()
     {
-        _safety.RequestStart("Start button");
+        if (_safety.Status.Countdown)
+        {
+            _safety.BeginCountdown(CountdownPress.StartButton);
+        }
+        else
+        {
+            _safety.RequestStart("Start button");
+        }
+
         Live.Refresh();
     }
 }

@@ -543,6 +543,25 @@ The operator holds the robot and cannot look at the screen, so the app speaks an
 - **Checked against old data**: a raw capture of 2026-12-13 through the new parser, recording and export gives the published data pack's run,
   all 6,076 rows the same; a second capture gives its 13 runs.
 
+## 46. The countdown only delays a start, and a hand begins it (2026-12-17)
+
+Two runs of 2026-12-16 with a count-down before the start stood 30 s; the one before them, let go late and off balance, lasted 0.7 s.
+
+- **It sits behind the gates, not beside them.** The start by itself asks the same question as before at every look; the count only adds that the
+  answer must stay yes until "go". So the countdown cannot start anything that would not have started without it, and the balance window stays
+  2° for 1 s. A test compares both, inside, at the edge of and outside the window.
+- **A key or a click begins it.** `BeginCountdown` takes one of two values, Enter key or Start button. Two places in the app call it, and a test
+  lists them. The voice's side gets text and the emergency stop, nothing else. The controller's A button is refused too.
+- **Leaving the window needs no new key, ending it does.** Too far off, moved, a wheel turning, a direction held or a gap in the input: "Wait.", and again
+  from three, because the hands are at the robot by then. A stop, disarming, a lost focus or the 2 minutes after arming end it.
+- **The controller counts, the conductor speaks.** The numbers come from the safety controller's clock and telemetry; the voice gets finished text
+  in a queue of its own. A slow or missing speech engine can delay a word, never a stop or a start. A text that a newer one has overtaken is not said.
+- **The frame goes out with "go", not after it.** Windows' voice has about 0.15 s of silence before a word, plus the sound card's delay (not
+  measured), so the word is heard when the motors are on. That is the order wanted: let go of a robot that already balances. A busy line
+  counts as a closed gate, so "go" is never said without its frame.
+- **"Stop" is heard through the count.** The microphone opens with the key press and closes after the run. The app speaks nearly all the time
+  then, so every other word is ignored.
+
 ## 40. The wheel display (2026-12-13)
 
 For robots with reaction wheels, on the Drive page and the Dashboard: a drawing of the robot as it is built, seen from the side (a flat body

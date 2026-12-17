@@ -150,6 +150,8 @@
 
         <!-- Test conductor (Settings, Experimental): the large view covers the Drive page, never the alert, the status bar or STOP -->
         <c:RobotView x:Name="RobotView" Grid.Row="1" DataContext="{Binding Conductor}" Visibility="{Binding IsOpen, Converter={StaticResource VisibleWhen}}" />
+        <!-- Countdown start (Settings, Experimental): the last cue as large as it fits, from the key press until the run is over -->
+        <c:CountdownView x:Name="CountdownView" Grid.Row="1" DataContext="{Binding Conductor}" Visibility="{Binding Countdown, Converter={StaticResource VisibleWhen}}" />
         <Border
             x:Name="ConductorBar"
             Grid.Row="2"

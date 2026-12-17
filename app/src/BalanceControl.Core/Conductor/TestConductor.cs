@@ -32,6 +32,9 @@ public sealed record ConductorView
     /// <summary>The checklist is being read (arming dialog).</summary>
     public bool Confirming { get; init; }
 
+    /// <summary>The last cue of a countdown start, large, until the run it began is over; null without one.</summary>
+    public string? Countdown { get; init; }
+
     public bool Active => Script is not null || Confirming;
 
     public TestStep? Step => Script is { } s && Index < s.Steps.Count ? s.Steps[Index] : null;
@@ -66,6 +69,9 @@ public sealed partial class TestConductor : IDisposable
     private static readonly TimeSpan Poll = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan AskAgain = TimeSpan.FromSeconds(6);
 
+    /// <summary>A cue of the countdown is heard to its end before a script goes on talking.</summary>
+    private static readonly TimeSpan CueTime = TimeSpan.FromSeconds(1.5);
+
     private readonly object _gate = new();
     private readonly IVoice _voice;
     private readonly Func<SafetyStatus> _status;
@@ -81,6 +87,8 @@ public sealed partial class TestConductor : IDisposable
     private Checklist? _checklist;
     private long? _askedAt;
     private bool _listening;
+    private bool _counting; // a countdown is on: only its cues are said, and only "stop" is taken
+    private long? _cueAt;
 
     private sealed record Checklist(IReadOnlyList<string> Items, Action<int, bool> Tick, Func<string?> Blocked)
     {
@@ -156,7 +164,7 @@ public sealed partial class TestConductor : IDisposable
         Run(() =>
         {
             EndScriptLocked("another script was chosen");
-            _view = new ConductorView { Script = script };
+            _view = _view with { Script = script };
             MarkLocked("begin", script.Title);
             ShowStepLocked();
         });
@@ -171,6 +179,40 @@ public sealed partial class TestConductor : IDisposable
 
     /// <summary>A button, or a word that was understood.</summary>
     public void Do(VoiceCommand command, string source) => Run(() => DoLocked(command, source));
+
+    // ---- the countdown start -----------------------------------------------------------------------
+
+    /// <summary>
+    /// Says and shows one cue of a countdown start. The safety controller counts; this is only its voice. The microphone is open from
+    /// the first cue until the run is over, for one word: "stop". Nothing heard here can begin, resume or shorten a countdown.
+    /// </summary>
+    public void Cue(string text) => Run(() =>
+    {
+        var status = _status();
+        _counting = status.CountdownAsked;
+        _cueAt = _time.GetTimestamp();
+        _view = _view with { Countdown = _counting || status.IsRunning ? text : null };
+        ListenAsNeeded();
+        SayLocked(text, cue: true);
+    });
+
+    /// <summary>The countdown or its run is over: the large text goes, and the microphone closes unless a test needs it.</summary>
+    private void WatchCountdownLocked()
+    {
+        var status = _status();
+        _counting = status.CountdownAsked;
+        if (!_counting && !status.IsRunning)
+        {
+            _view = _view with { Countdown = null };
+            ListenAsNeeded();
+        }
+        else if (!_counting && !CueSoundsLocked())
+        {
+            _view = _view with { Countdown = "Hands off." };
+        }
+    }
+
+    private bool CueSoundsLocked() => _cueAt is { } at && _time.GetElapsedTime(at) < CueTime;
 
     // ---- the checklist of the arm dialog -----------------------------------------------------------
 
@@ -237,13 +279,13 @@ public sealed partial class TestConductor : IDisposable
 
         Run(() =>
         {
-            var taken = heard.Confidence >= _threshold && !heard.DuringSpeech && _view.Active;
+            var taken = heard.Confidence >= _threshold && !heard.DuringSpeech && _view.Active && !_counting;
             VoiceLocked("heard", word, heard.Confidence, taken);
             if (taken)
             {
                 DoLocked(heard.Command, string.Create(CultureInfo.InvariantCulture, $"voice, confidence {heard.Confidence:0.00}"));
             }
-            else if (!heard.DuringSpeech && _view.Active && heard.Confidence >= Noise)
+            else if (!heard.DuringSpeech && _view.Active && !_counting && heard.Confidence >= Noise)
             {
                 NoteLocked(string.Create(CultureInfo.CurrentCulture, $"Perhaps \"{word}\" ({heard.Confidence:P0} sure). Not sure enough."));
                 var now = _time.GetTimestamp();
@@ -325,7 +367,7 @@ public sealed partial class TestConductor : IDisposable
         {
             var script = _view.Script!;
             EndScriptLocked("finished");
-            _view = new ConductorView { Text = "Finished", More = script.Title };
+            _view = _view with { Text = "Finished", More = script.Title };
             SayLocked("That was all. Thank you.");
             return;
         }
@@ -336,13 +378,17 @@ public sealed partial class TestConductor : IDisposable
     private void ShowStepLocked(bool speak = true)
     {
         var step = _view.Step!;
-        _view = _view with { Text = step.Say, More = step.Show, Note = null };
-        Listen(true);
+        var text = step.Check == StepCheck.Running && _status() is { Countdown: true, IsRunning: false } ? PressForCountdown : step.Say;
+        _view = _view with { Text = text, More = step.Show, Note = null };
+        ListenAsNeeded();
         if (speak)
         {
-            SayLocked(step.Say);
+            SayLocked(text);
         }
     }
+
+    /// <summary>Instead of "let go at the tone": the countdown waits for this key.</summary>
+    internal const string PressForCountdown = "At the computer: press Enter for the countdown. Then go to the robot. I tell you when to let go.";
 
     private void EndScriptLocked(string why)
     {
@@ -351,9 +397,9 @@ public sealed partial class TestConductor : IDisposable
             MarkLocked("end", why);
         }
 
-        _view = new ConductorView();
+        _view = new ConductorView { Countdown = _view.Countdown };
         _checklist = null;
-        Listen(false);
+        ListenAsNeeded();
     }
 
     /// <summary>Steps that go on by themselves: the app sees that it happened.</summary>
@@ -361,7 +407,7 @@ public sealed partial class TestConductor : IDisposable
     {
         lock (_gate)
         {
-            if (_checklist is not null || _view.Step is not { Auto: true })
+            if (_view.Countdown is null && (_checklist is not null || _view.Step is not { Auto: true }))
             {
                 return;
             }
@@ -369,7 +415,12 @@ public sealed partial class TestConductor : IDisposable
 
         Run(() =>
         {
-            if (_checklist is null && _view.Step is { Auto: true } step && Missing(step.Check) is null)
+            if (_view.Countdown is not null)
+            {
+                WatchCountdownLocked();
+            }
+
+            if (_checklist is null && !_counting && !CueSoundsLocked() && _view.Step is { Auto: true } step && Missing(step.Check) is null)
             {
                 MoveLocked("done", 1);
             }
@@ -436,7 +487,7 @@ public sealed partial class TestConductor : IDisposable
     private void ReadItemLocked(bool first = false)
     {
         var list = _checklist!;
-        Listen(true);
+        ListenAsNeeded();
         if (list.At < list.Items.Count)
         {
             var item = list.Items[list.At];
@@ -517,8 +568,13 @@ public sealed partial class TestConductor : IDisposable
     [GeneratedRegex(@"\bstop(s|ped|ping)?\b", RegexOptions.IgnoreCase)]
     private static partial Regex StopWord();
 
-    private void SayLocked(string text)
+    private void SayLocked(string text, bool cue = false)
     {
+        if (_counting && !cue)
+        {
+            return; // nothing talks into the count
+        }
+
         var spoken = Speakable(text);
         VoiceLocked("said", spoken, null, taken: false);
         _after.Add(() => _voice.Say(spoken));
@@ -538,8 +594,9 @@ public sealed partial class TestConductor : IDisposable
         _after.Add(() => Marked?.Invoke(this, mark));
     }
 
-    private void Listen(bool on)
+    private void ListenAsNeeded()
     {
+        var on = _view.Active || _checklist is not null || _view.Countdown is not null;
         if (on != _listening)
         {
             _listening = on;

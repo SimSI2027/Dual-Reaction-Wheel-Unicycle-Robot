@@ -289,6 +289,19 @@ public sealed partial class LiveStatus
     /// <summary>Start would be sent now.</summary>
     [ObservableProperty] public partial bool CanStart { get; set; }
 
+    /// <summary>The next start is counted down.</summary>
+    [ObservableProperty] public partial bool Countdown { get; set; }
+
+    /// <summary>The countdown start is switched on in the settings.</summary>
+    [ObservableProperty] public partial bool CountdownOn { get; set; }
+
+    [ObservableProperty] public partial string StartLabel { get; set; } = "Start";
+
+    [ObservableProperty] public partial string StartHint { get; set; } = string.Empty;
+
+    /// <summary>What the controller's A button does now.</summary>
+    [ObservableProperty] public partial string ControllerStartText { get; set; } = "A starts, like Enter.";
+
     /// <summary>What happens now, or what Start is waiting for.</summary>
     [ObservableProperty] public partial string RunText { get; set; } = string.Empty;
 

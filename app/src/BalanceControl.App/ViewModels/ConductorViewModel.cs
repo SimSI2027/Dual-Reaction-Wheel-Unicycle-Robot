@@ -17,6 +17,7 @@ public sealed partial class ConductorViewModel : ObservableObject
     private readonly SettingsStore _settings;
     private readonly Navigator _navigator;
     private bool _loading;
+    private bool _preparing;
 
     public ConductorViewModel(LiveStatus live, TestConductor conductor, IVoice voice, SettingsStore settings, Navigator navigator, DriveViewModel drive)
     {
@@ -68,6 +69,12 @@ public sealed partial class ConductorViewModel : ObservableObject
     /// <summary>The microphone is open.</summary>
     [ObservableProperty] public partial bool IsListening { get; set; }
 
+    /// <summary>The last cue of a countdown start, for the large view; null without one.</summary>
+    [ObservableProperty] public partial string? Countdown { get; set; }
+
+    /// <summary>What ends the countdown.</summary>
+    [ObservableProperty] public partial string CountdownStopHint { get; set; } = string.Empty;
+
     /// <summary>Why there is no speech, if there is none.</summary>
     [ObservableProperty] public partial string? VoiceProblem { get; set; }
 
@@ -81,7 +88,7 @@ public sealed partial class ConductorViewModel : ObservableObject
     /// <summary>Opens the speech engine early, so that its state can be shown before a test begins.</summary>
     public async Task PrepareAsync()
     {
-        if (IsEnabled && _voice is WindowsVoice windows)
+        if ((IsEnabled || _settings.Current.CountdownStart) && _voice is WindowsVoice windows)
         {
             await windows.PrepareAsync().ConfigureAwait(true);
             Refresh();
@@ -155,6 +162,12 @@ public sealed partial class ConductorViewModel : ObservableObject
         var s = _settings.Current;
         IsEnabled = s.TestConductor;
         Threshold = s.VoiceThreshold;
+        if (s.CountdownStart && !_preparing)
+        {
+            _preparing = true;
+            _ = PrepareAsync(); // early: opening the engine takes a second or two, and a count cannot wait for it
+        }
+
         _conductor.Threshold = s.VoiceThreshold / 100.0;
         _loading = false;
         if (!s.TestConductor && _conductor.View.Active)
@@ -182,6 +195,10 @@ public sealed partial class ConductorViewModel : ObservableObject
         More = view.More;
         Note = view.Note;
         VoiceProblem = _voice.Problem;
-        IsListening = view.Active && _voice.CanHear;
+        IsListening = (view.Active || view.Countdown is not null) && _voice.CanHear;
+        Countdown = view.Countdown;
+        CountdownStopHint = _voice.CanHear
+            ? "Space, Esc, STOP or the word \u201Cstop\u201D end it at once. Nothing you say can start it."
+            : "Space, Esc or STOP end it at once. The app cannot hear you.";
     }
 }

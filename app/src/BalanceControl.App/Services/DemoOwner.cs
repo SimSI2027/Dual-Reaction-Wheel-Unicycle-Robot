@@ -36,6 +36,8 @@ public sealed class DemoOwner
     private StartupStep _step;
     private long _since;
     private bool _acted;
+    private volatile string? _cue; // the countdown's last cue, not acted on yet
+    private long _cueSince;
 
     public DemoOwner(AppTransportProvider transports, StartupCoach coach, TimeProvider time)
     {
@@ -52,12 +54,51 @@ public sealed class DemoOwner
     /// <summary>True when the stand-in will act on the guide's steps.</summary>
     public bool IsActive => _transports.DemoMode && Mode != DemoOwnerMode.Off;
 
+    /// <summary>The countdown start said this. From any thread; the simulated hands move a moment later.</summary>
+    public void FollowCountdown(string cue)
+    {
+        _cueSince = _time.GetTimestamp();
+        _cue = cue;
+    }
+
+    /// <summary>Lifts it a little too far forward, corrects when told to, and lets go at "go".</summary>
+    private void FollowCue(SimulatedUnicycle unicycle)
+    {
+        var waited = _time.GetElapsedTime(_cueSince);
+        switch (_cue)
+        {
+            case { } cue when cue.StartsWith("Countdown.", StringComparison.Ordinal) && waited >= ReadTime:
+                if (cue.Contains("Lay it down", StringComparison.Ordinal))
+                {
+                    unicycle.LayDown();
+                    FollowCountdown("Countdown.");
+                    break;
+                }
+
+                var zero = unicycle.Profile.Balance!;
+                unicycle.Hold(zero.ZeroRoll, zero.ZeroPitch + 3.5);
+                _cue = null;
+                break;
+            case "A little further back." when waited >= ReadTime:
+                unicycle.HoldAtZeros();
+                _cue = null;
+                break;
+            case "Go!" when waited >= (Mode == DemoOwnerMode.LetsGoLate ? TooLate : Reaction):
+                unicycle.Release();
+                _cue = null;
+                break;
+        }
+    }
+
     private void Tick()
     {
         if (!IsActive)
         {
+            _cue = null;
             return;
         }
+
+        FollowCue(_transports.Simulator.Unicycle!);
 
         var status = _coach.Evaluate();
         var now = _time.GetTimestamp();

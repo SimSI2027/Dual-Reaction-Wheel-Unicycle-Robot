@@ -153,6 +153,18 @@
             </ui:CardControl.Header>
             <ui:ToggleSwitch IsChecked="{Binding TestConductor}" AutomationProperties.Name="Test conductor" />
         </ui:CardControl>
+        <ui:CardControl Margin="{StaticResource Gap.Below.XS}" IsEnabled="{Binding Live.IsArmed, Converter={StaticResource Not}}">
+            <ui:CardControl.Icon>
+                <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Volume}" />
+            </ui:CardControl.Icon>
+            <ui:CardControl.Header>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Text.Body}" Text="Countdown start" />
+                    <TextBlock Style="{StaticResource Text.Caption}" Text="For the unicycle's start by itself: the voice tells you which way to lean, then counts three, two, one, go. It begins only with Enter or a click, never with a word. Space, Esc, STOP and the word “stop” end it. Not tried on a real robot yet." />
+                </StackPanel>
+            </ui:CardControl.Header>
+            <ui:ToggleSwitch IsChecked="{Binding CountdownStart}" AutomationProperties.Name="Countdown start" />
+        </ui:CardControl>
 
         <TextBlock Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Section.Title}" Text="About" />
         <Border Style="{StaticResource Card}" AutomationProperties.Name="About">
