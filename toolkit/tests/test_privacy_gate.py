@@ -91,7 +91,9 @@ def clone(tmp_path):
 def test_a_clean_commit_is_pushed(clone):
     before = clone.published()
     clone.commit("notes.txt", "still nothing personal, example AA:BB:CC:DD:EE:FF\n")
-    assert clone.git("push", "origin", "main", check=False).returncode == 0
+    push = clone.git("push", "origin", "main", check=False)
+    assert push.returncode == 0
+    assert "private words were NOT known here" in push.stderr  # no private folder: it says so
     assert clone.published() != before
 
 
@@ -148,10 +150,17 @@ def test_the_words_come_from_the_private_folder(clone, tmp_path, by_name):
         clone.commit("notes.txt", "a word of the owner's own list: Zanzibarium\n")
         assert "privacy-words" in clone.refused()
         (folder / "private").mkdir()
+        (folder / "private" / "privacy-words.txt").write_text("\n", encoding="utf-8")
+        assert "is empty" in clone.refused()
         (folder / "private" / "privacy-words.txt").write_text("zanzibarium\n", encoding="utf-8")
-        assert "private word" in clone.refused()
+        blocked = clone.refused()
+        assert "a private word" in blocked
+        assert "zanzibarium" not in blocked.lower()  # that there is a hit, never the word
         (folder / "private" / "privacy-words.txt").write_text("something else\n", encoding="utf-8")
-        assert clone.git("push", "origin", "main", check=False).returncode == 0
+        push = clone.git("push", "origin", "main", check=False)
+        assert push.returncode == 0
+        assert "private words were searched for too" in push.stderr
+        assert "something" not in push.stderr
     finally:
         shutil.rmtree(beside.parent, ignore_errors=True)
 

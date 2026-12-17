@@ -60,24 +60,28 @@ def private_folder() -> tuple[str, bool]:
     return (beside, True) if os.path.isdir(beside) else (os.path.join(top, ".local"), False)
 
 
-def private_words() -> re.Pattern[str] | None:
+def private_words() -> tuple[re.Pattern[str] | None, bool]:
+    """(the words as one pattern, whether the owner's own list is among them)."""
     words = [os.environ.get(v, "") for v in ("USERNAME", "USER", "COMPUTERNAME")] + [platform.node()]
     words.append(os.path.basename(os.path.expanduser("~")))
     folder, must = private_folder()
     extra = os.path.join(folder, "private", "privacy-words.txt")
     if must and not os.path.isfile(extra):
         sys.exit("privacy scan: the private folder has no private/privacy-words.txt, so the private words are not known")
+    listed: list[str] = []
     if os.path.exists(extra):
         with open(extra, encoding="utf-8-sig") as file:
-            words += [line.strip() for line in file]
-    words = sorted({re.escape(w) for w in words if len(w) >= 3}, key=len, reverse=True)
-    return re.compile("|".join(words), re.IGNORECASE) if words else None
+            listed = [word for line in file if len(word := line.strip()) >= 3]
+    if must and not listed:
+        sys.exit("privacy scan: private/privacy-words.txt is empty, so the private words are not known")
+    words = sorted({re.escape(w) for w in words + listed if len(w) >= 3}, key=len, reverse=True)
+    return re.compile("|".join(words), re.IGNORECASE) if words else None, bool(listed)
 
 
 class Scan:
     def __init__(self, public: bool = False) -> None:
         self.public = public
-        self.private = None if public else private_words()
+        self.private, self.listed = (None, False) if public else private_words()
         self.lines = 0
         self.hits: list[str] = []
 
@@ -183,6 +187,8 @@ def main(argv: list[str]) -> int:
     for hit in scan.hits:
         print(f"  {hit}")
     print(f"privacy scan: {len(commits)} commits, {scan.lines} lines, {len(scan.hits)} found")
+    if not public:  # says that the list was used, never a word of it
+        print(f"privacy scan: the owner's private words were {'searched for too' if scan.listed else 'NOT known here'}")
     return 1 if scan.hits else 0
 
 
