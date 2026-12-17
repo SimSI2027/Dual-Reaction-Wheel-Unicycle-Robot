@@ -8,7 +8,7 @@ Last update: 2026-12-16: hands-on bench session with the open firmware's bench p
 **Version 0.6.2** (published: [releases](https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/releases)): the project's new name; every session is
 recorded, can be exported without anything personal in it and played again ([recordings](../guides/recordings.md)); the automatic calibration without a
 target; held directions repeated every 0.4 s; two experimental settings, off by default: the voice-led [test conductor](../guides/test-conductor.md) and support for
-the open firmware 2.x. 0.6.2 has connected to the unicycle and recorded it (beside the 200 Hz stream), but has made no run with it. 0.6.1 ran two 30 s runs on the unicycle; 0.3.0 was the last on the bike.
+the open firmware 2.x. 0.6.2 made three runs on the unicycle (2026-12-16): 0.7 s, then twice 30 s. 0.6.1 ran two 30 s runs on the unicycle; 0.3.0 was the last on the bike.
 
 **Layout:** `app/` (C#), `toolkit/` (Python), `protocol/`, `docs/` ([index](../README.md)). Everything local is in `.local/`: build output (the app is
 `.local/publish/BalanceControl.exe`), captures, reports, vendor files, tools, private notes.
@@ -33,6 +33,10 @@ start only after the owner, at the robot, confirmed every item of that run's che
 
 **Bench session (2026-12-16).** The two bench programs ran on the unicycle, then firmware 1.0.0 was written back and verified; the flash approval is used up. Measured board values:
 [09-open-points.md](../firmware-spec/09-open-points.md). **Sensor delay: no accepted result, so no GO for the balance firmware yet** (a separate estimate points below 10 ms).
+Then three recorded runs of 1.0.0 ([data](../research/data-pack/incoming/2026-12-16-a/README.txt)): the first stopped after 0.7 s (reaction wheels 61 and -65; started 1.4° off
+its balance point and probably still held), two with a count-down before the start stood 30 s, one of them with a tap forward, back, left and right (reaction wheels 31 at most).
+For the app: a count-down start and a wider balance window (the owner finds the start too strict; the limit itself needs the owner's approval); the export's run files are refused by the importer (rounding by
+0.001°, steps with a state frame left out). The robot's display stays dark; the program runs normally.
 Open: that test again with the body free to rock (needs a new flash approval), the drive encoder's sign confirmed by one roll, sensor height, wheel radius, counts per turn.
 
 ## 2. Why the reaction wheels run away, and the fix for each

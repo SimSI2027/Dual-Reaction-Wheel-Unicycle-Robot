@@ -1,0 +1,4 @@
+run,session,firmware,settings,features,start_rec_s,seconds_on,roll_at_start,pitch_at_start,peak_fly,peak_drive,firmware_reason_after,started_by,ended_by,keys,note,source,rate_hz
+2026-12-16-a-00,2026-12-16-a,rework 1.0.0,700 3 33 5 13 | 32 9 3 1400 3 | 40 390 64 25 30,7,740.832,0.72,1.97,-0.25,65,8,0,"app (start (held still, by itself))",app (safety),,,usb,200
+2026-12-16-a-01,2026-12-16-a,rework 1.0.0,700 3 33 5 13 | 32 9 3 1400 3 | 40 390 64 25 30,7,1071.566,30.11,3.43,1.12,21,7,0,app (start (Enter key)),app (time limit),,,usb,200
+2026-12-16-a-02,2026-12-16-a,rework 1.0.0,700 3 33 5 13 | 32 9 3 1400 3 | 40 390 64 25 30,7,1223.207,30.07,3.07,0.60,31,9,0,app (start (Enter key)),app (time limit),forward 10.2 to 10.5; back 15.1 to 15.5; left 20.2 to 20.5; right 25.2 to 25.5,,usb,200

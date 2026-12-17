@@ -73,7 +73,7 @@ what the counter or the sensor register gives. Facts for `board_config.h`:
 | `BOARD_FLY_B_DIR_POSITIVE` | **0** | the same (10 pushes). High |
 | `BOARD_IMU_ROLL_AXIS`, `_SIGN` | **1, -1** | three poses, twice, the same result. High |
 | `BOARD_IMU_PITCH_AXIS`, `_SIGN` | **0, -1** | the same. High |
-| `BOARD_DRIVE_ENCODER_SIGN` | **-1** | four rolls by hand, the side named just before from the sensor: forward = raw down. In the data pack up = towards pitch plus. Medium to high: an earlier roll by hand contradicted it. **Check before the first start**, motors off: rolled forward, the telemetry's `drive` must be positive |
+| `BOARD_DRIVE_ENCODER_SIGN` | **-1** | four rolls by hand, the side named just before from the sensor: forward = raw down. In the data pack up = towards pitch plus. Medium to high: an earlier roll by hand, its side not checked, contradicted it. With firmware 1.0.0 the forward key counts up and towards pitch plus (run `2026-12-16-a-02`). **Check before the first start**, motors off: rolled forward, the telemetry's `drive` must be positive |
 | `BOARD_DRIVE_FWD_IS_CH1` | **1** | a duty on channel 1 counts raw down (6 pushes at 500 to 800), channel 2 up. As sure as the sign above |
 
 The sensor's axes on the body: up = +z, forward = +y, left = -x. Forward is the side to which pitch grows, left the side to which roll grows.
