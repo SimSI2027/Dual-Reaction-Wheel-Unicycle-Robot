@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-16: hands-on bench session with the open firmware's bench programs; firmware 1.0.0 is back on the robot. The open firmware is on branch `cleanroom/fw2-framework`.
+Last update: 2026-12-17: sensor delay of the bench session evaluated again (inconclusive), no robot; firmware 1.0.0 is on the robot. The open firmware is on branch `cleanroom/fw2-framework`.
 
 ## 1. Current state
 
@@ -32,7 +32,9 @@ its reaction-wheel-speed stop worked on the robot. Not tested: its stop on a fro
 start only after the owner, at the robot, confirmed every item of that run's checklist (logged).
 
 **Bench session (2026-12-16).** The two bench programs ran on the unicycle, then firmware 1.0.0 was written back and verified; the flash approval is used up. Measured board values:
-[09-open-points.md](../firmware-spec/09-open-points.md). **Sensor delay: no accepted result, so no GO for the balance firmware yet** (a separate estimate points below 10 ms).
+[09-open-points.md](../firmware-spec/09-open-points.md). **Sensor delay: inconclusive, so no GO for the balance firmware yet** (limit 10 ms).
+Evaluated again on 2026-12-17 with the branch's `sensor_delay.py`: 3 pushes accepted, 8 needed; all three with reaction wheel B (4.75, 5.0 and 9.75 ms), none with A, whose pushes hardly moved the body.
+That is no measurement of the delay: the robot lay too stiff.
 Then three recorded runs of 1.0.0 ([data](../research/data-pack/incoming/2026-12-16-a/README.txt)): the first stopped after 0.7 s (reaction wheels 61 and -65; started 1.4° off
 its balance point and probably still held), two with a count-down before the start stood 30 s, one of them with a tap forward, back, left and right (reaction wheels 31 at most).
 For the app: a count-down start and a wider balance window (the owner finds the start too strict; the limit itself needs the owner's approval); the export's run files are refused by the importer (rounding by
