@@ -242,7 +242,7 @@ public sealed class RecordingTests : IDisposable
 
         var pack = File.ReadLines(Path.Combine(TestVectors.RepoRoot(), "docs", "research", "data-pack", "runs", "index.csv")).First();
         var index = File.ReadAllLines(Path.Combine(result.Folder!, "runs", "index.csv"));
-        Assert.Equal(pack + ",source,rate_hz", index[0]);
+        Assert.Equal(pack, index[0]);
         Assert.Contains("open 2.0.0", index[1], StringComparison.Ordinal);
         Assert.Contains("app (start (Enter key))", index[1], StringComparison.Ordinal);
         Assert.Contains("app (time limit)", index[1], StringComparison.Ordinal);

@@ -1,0 +1,23 @@
+{
+  "title": "M15: grabbed while it balances: the hands hold it on the floor",
+  "duration_s": 15,
+  "robot": {
+    "variant": 0
+  },
+  "actions": [
+    {
+      "at": 6.0,
+      "do": "start"
+    },
+    {
+      "at": 6.2,
+      "do": "hold",
+      "value": false
+    },
+    {
+      "at": 10.0,
+      "do": "hold",
+      "value": true
+    }
+  ]
+}

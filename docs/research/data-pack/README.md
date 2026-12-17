@@ -25,15 +25,19 @@ Two programs ran on it:
 
 | Path | What |
 |---|---|
-| `runs/index.csv` | one line per run (30 runs, 2026-12-13 and 2026-12-14) |
-| `incoming/` | sessions not yet taken into `runs/` (2026-12-16: three runs) |
+| `runs/index.csv` | one line per run (the first 30: 2026-12-13 and 2026-12-14) |
+| `incoming/` | sessions as they came. 2026-12-16-a was taken into `runs/` and `states/` in S13; its whole recording stays here |
 | `runs/<run>.csv.gz` | 200 Hz telemetry of one run, from 2 s before the motors came on to 2 s after they went off |
 | `states/<session>.csv` | the reworked firmware's state frame, once a second while its motors are off (sessions s3, s4, s5) |
-| `model/` | the plant model: equations, parameters, a steppable plant, [MODEL.md](model/MODEL.md) |
+| `model/` | the plant model: equations (`dyn.py`, `body.py`), parameters, a steppable plant, [MODEL.md](model/MODEL.md) |
 | `scripts/pack.py` | loader used by every other script |
 | `scripts/tables.py` | all tables -> `results/*.md` |
 | `scripts/model_check.py` | the model against the recordings -> `results/model_check.md` |
-| `scripts/figures.py` | all figures -> `figures/*.png` |
+| `scripts/figures.py` | figures 1 to 6 -> `figures/*.png` |
+| `scripts/belt.py` | the slack of the drive belt and the drive's delays -> `results/belt.md`, figure 7; with `--fit` also `model/belt.json` (needs scipy) |
+| `scripts/coupling.py` | do leaning, pitching and turning influence each other? -> `results/coupling.md` |
+| `scripts/refit.py` | fits the model again to the runs in the pack, and says whether that made it better (needs scipy) |
+| `prep/import_session.py` | takes an exported session of the app or the toolkit into the pack |
 | `prep/extract.py`, `prep/sources.json` | how the CSV files were made from the raw recordings, and what was known about each run |
 | `results/`, `figures/` | the outputs, as committed |
 
@@ -46,10 +50,29 @@ cd docs/research/data-pack/scripts
 python tables.py         # results/standing.md, starts.md, limits.md, turns.md, timing.md
 python model_check.py    # results/model_check.md and .json
 python figures.py        # figures/fig1 ... fig6 (after model_check.py)
+python belt.py           # results/belt.md, figures/fig7
+python coupling.py       # results/coupling.md
 ```
 
 The raw recordings are not published; they hold nothing more than the CSV files. `prep/extract.py <raw folder>` makes the CSV files
 again from them, byte for byte.
+
+## New recordings
+
+An exported session ([recording format](../../../protocol/recording-format.md), version 1) becomes part of the pack with one command. It imports, replays the
+safety rules, fits the plant model again and runs the firmware's acceptance tests on the new model:
+
+```
+python firmware/scripts/new_recording.py <session folder>            # report: firmware/build/refit/report.md
+python firmware/scripts/new_recording.py <session folder> --adopt    # also puts the new model into model/, if it is better and everything passed
+```
+
+- **The import** (`prep/import_session.py`) checks everything first and writes nothing if anything is wrong: the columns, the steps of 5 ms, the values against the
+  recording they were made from, and once more that no address, device, port, path, clock time or e-mail address is in it. Simulated robots and local recordings are refused.
+- **A run from Bluetooth** (about 5 rows a second, no rates, no motor commands) is kept and listed, but `pack.index()` leaves it out, so that no table and no fit takes it.
+- **Every fourth long run of a new session is held out** (`pack.held_out`): no fit may use it, so that it can judge the fit.
+- After a change of the robot (belt tightened, other tyre, other motor), add `--since <first session after it>`: old runs would pull the fit the wrong way.
+- What the fit cannot tell from standing runs, and leaves alone, is listed in [MODEL.md](model/MODEL.md#fitted-again-from-new-recordings-added-2026-12-16).
 
 ## Format
 
@@ -71,7 +94,7 @@ again from them, byte for byte.
 `run` (session and stretch number), `session`, `firmware`, `settings` (the three pages of gains: roll P I D, turn-rate P I | turn-rate D,
 flywheel speed P I, pitch P I | pitch D, drive speed P I, heading P I), `features` (1.0.0 only), `start_rec_s` (seconds since the
 recording began), `seconds_on`, `roll_at_start`, `pitch_at_start`, `peak_fly`, `peak_drive`, `firmware_reason_after` (1.0.0: the reason
-code its next state frame showed; 0 = none, 3 = flywheel too fast, 7 = no command for 3 s), `started_by`, `ended_by`, `keys`, `note`.
+code its next state frame showed; 0 = none, 3 = flywheel too fast, 7 = no command for 3 s), `started_by`, `ended_by`, `keys`, `note`, `source` (`usb`: 200 rows a second; `bluetooth`: the status line, about 5), `rate_hz`.
 
 The stock program changes one gain by itself: the turn-rate I in use climbs to 90 during a spin and settles at 20, whatever the settings say.
 The zeros stored in the robot were roll 3.0 and pitch 1.0 in every run.
@@ -106,6 +129,7 @@ All runs on a hard floor (s4 and s5 on a mat), robot started upright by hand, 30
 | A start while the robot is still held runs the flywheels to about 95 within 0.3 to 0.6 s; 1.0.0's speed stop ended all three | `starts.md`, `limits.md`, figure 4 |
 | No good run came near 1.0.0's stop limits (fastest flywheel 49 in its full runs, 69 in the stock runs) | `limits.md` |
 | The loop time 1.0.0 reports jumps by about 1 ms (983 to 990 µs): a timer read race; the real longest step is about 2.45 ms of 5 | `timing.md`, figure 5 |
+| The drive belt is slack: the motor turns 8 to 10 encoder counts before the wheel does, and the body is pushed about 25 ms after the motor has turned round | `belt.md`, figure 7 |
 | The plant model predicts flywheel speeds 0.5 s ahead with r² 0.96 to 1.00, held-out runs included | `model_check.md`, figure 6 |
 
 Not in the pack, because the events were logged by the controlling app, not by the robot: the stop key took the motors off 0.03 s after its

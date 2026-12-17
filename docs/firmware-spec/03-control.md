@@ -41,6 +41,8 @@ From the data pack and its model; each point shapes a requirement below.
   error stays within 0.3°. Static error after 2 s at rest: within 0.1° of the accelerometer's tilt.
 - **CT-4** Gyro bias: measured while the robot lies still before a start (at least 1 s), and tracked slowly while running. Heading is the
   integral of the bias-corrected turn rate about the vertical. Drift lying still: at most 2° a minute (bench test B5).
+  *(S11)* While running, the heading's bias may move by at most 0.03 °/s from the one found at rest, and by 0.3 °/s more for every degree by which the
+  sensor's own thermometer has moved since (at most 3 °/s; a warm sensor drifts). Without a believable temperature the first limit stays alone.
 
 ## Balance
 
@@ -53,13 +55,16 @@ From the data pack and its model; each point shapes a requirement below.
   of a run without keys stays within ±10 (stock median 19, 1.0.0 with its trim 6).
 - **CT-8** Output limits: flywheel commands ±3500, changing by at most 800 per tick; drive ±6000, changing by at most 1000 per tick
   *(default)*. Derivative action works on measured rates, never on a change of target (no kick). Every integrator is limited, stops
-  integrating while its output is at a limit, and starts from zero at each start.
+  integrating while its output is at a limit, and starts from zero at each start. *(S7, approval Q24: now checked for every integrator.
+  "At a limit" = the command is at its largest value, in the soft start the share allowed then. The change per tick is not meant, Q25.)*
 
 ## Drive
 
-- **CT-9** Forward and back are wheel-speed targets (12, or 10 in the diagonals), reached along a ramp of at most 24 drive units per
-  second *(default)*. While driving at 12 the pitch stays within 5° of its balance point (stock: up to 4.4°, findings U7). After
-  release the wheel is at rest (|speed| ≤ 1) within 3 s with at most two swings of the pitch above 2°.
+- **CT-9** Forward and back are wheel-speed targets (12, or 10 in the diagonals), reached along a ramp of at most 10 drive units per
+  second *(default; owner's decision, 2026-12-15: was 24)*; gaining speed, at most 6 a second, so 2 s to full speed *(owner's decision, 2026-12-16)*. While driving at 12 the pitch stays within 5° of its balance point (stock: up to 4.4°, findings U7). After
+  release the wheel is at rest within 3 s with at most two swings of the pitch above 2°. At rest means: the average drive speed
+  over any 1 s stays within ±1.5 *(owner's decision Q22, 2026-12-15: was |speed| ≤ 1, which the wheel that also balances the body
+  cannot keep in every tick)*.
 - **CT-10** Standing, the wheel's position is held: over a 30 s run without keys the wheel ends within 2000 encoder counts of where it
   started *(default; the distance in metres is open point O5)*. A run-off, the wheel turning one way for more than 3 s without a
   command, is impossible by design: the position hold has a limited authority and the drive speed rule [SF-5](04-safety.md) backs it.
@@ -67,11 +72,16 @@ From the data pack and its model; each point shapes a requirement below.
 ## Heading and turns
 
 - **CT-11 Heading hold.** Without a turn in progress the firmware holds a target heading: the heading at the start, then the heading at
-  the end of each turn or burst, taken from where the body really is at that moment. Standing 28 s without keys, the heading changes by
+  the end of each turn, taken from where the body really is at that moment. *(S12, owner's decision Q34, 2026-12-16; was "each turn or
+  burst")* A burst that only puts the heading right does not move the target, or on a slippery floor its errors add up. Two exceptions: such
+  a burst that turns the body by less than 30 % of what it was to (hands or the floor hold it) makes the place where it stands the new target;
+  and what has turned the body further than one burst's 15° is brought back by 15° only. Standing 28 s without keys, the heading changes by
   at most 3° (1.0.0: 0 to 7.7°). While holding, the common flywheel speed is brought towards 0 at no more than 10 units a second
-  *(default)*, slower if the body starts to slip back (turn rate above 1 °/s against the hold).
-- **CT-12 Turns are bursts.** A burst advances the target heading at up to 40 °/s *(default)* and ends when the body has turned 15°
-  *(default)* or when the common flywheel speed has changed by 35 *(default)* since the burst began, whichever comes first. The limit
+  *(default)*, slower if the body starts to slip back (turn rate above 2.5 °/s against the hold; *S10: was 1, which a warm gyro's drift of up to 1.5 °/s
+  alone can show, and then the wheels were never let down*).
+- **CT-12 Turns are bursts.** A burst advances the target heading at up to 45 °/s *(default; was 40)* and ends when the body has turned 15°
+  *(default)* or when the common flywheel speed has changed by 37.5 *(default; was 35; both: owner's
+  decision, 2026-12-15)* since the burst began, whichever comes first. The limit
   is relative to the burst's own start, never an absolute speed. Then the firmware holds the reached heading and bleeds the common speed
   until it is within ±5, or for 3 s at most, before the next burst.
   - Spin keys and the turning part of the diagonals: bursts in that direction while the key is held (and the drive target meanwhile).
@@ -115,6 +125,25 @@ From the data pack and its model; each point shapes a requirement below.
 - **CT-16** The firmware has exactly 15 gains, shown on settings pages 1 to 3 in a fixed order. The firmware's documentation gives
   each slot's meaning, unit, built-in value and bounds. Values are non-negative integers below 100000 (the settings frame carries digits
   only); signs live in the control law. No gain value within its bounds may weaken a safety rule.
+
+## The drive belt
+
+*(Added in S5, 2026-12-15, on the owner's work order: the drive belt has slack, and the motor's push came too late and too hard.)*
+
+- **CT-18** The encoder sits on the motor, in front of a belt with slack ([belt.md](../research/data-pack/results/belt.md): 8 to 10
+  counts). The firmware follows the motor through that slack. When the law asks for a push towards the loose side, it first closes the
+  gap with a **gentle push**: never more than 900 PWM, aimed at a small motor speed. The moment the belt is tight, the law has the motor
+  again. Commands given while the gap is open do not count as under way to the body. While the belt is tight nothing is different.
+- Two settings, on page 6 ([PR-18](02-protocol.md#page-6-the-drive-belt)), non-negative integers, RAM until saved:
+
+| Slot | Setting | Unit | Built-in | Bounds |
+|---|---|---|---|---|
+| G | slack of the belt; 0 = no gentle push | 0.1 counts | 85 | 0 to 200 |
+| H | largest change of the drive command | PWM per tick | 380 | 250 to 1000 |
+
+- H never allows more than CT-8 does (1000). Neither setting can weaken a safety rule: the drive wheel's rules ([SF-5](04-safety.md)) read
+  the encoder and the command, not these. A slack or a limit set anywhere within the bounds must not make the
+  nominal robot fall (test M13).
 
 ## Features
 

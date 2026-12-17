@@ -1,0 +1,9 @@
+{
+  "title": "Start and stand, no keys",
+  "duration_s": 37,
+  "robot": {"variant": 0},
+  "actions": [
+    {"at": 6.0, "do": "start"},
+    {"at": 6.0, "do": "hold", "value": false}
+  ]
+}

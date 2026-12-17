@@ -1,0 +1,280 @@
+# How the open firmware balances, drives and turns
+
+Design of `core/attitude.c`, `core/control.c`, `core/control_zero.c` and `core/control_turn.c`: where the numbers come from, how much
+they may be wrong, and what is not proven. Everything here is simulation and replay of recordings; **nothing has run on the robot.**
+
+| Question | Answer (simulated) |
+|---|---|
+| Does it stand? | Yes: all 15 plants of the data pack, 31 s each. Sway (standard deviation): about 0.1° sideways, 0.3° front to back |
+| How robust? | Drive belt with the slack that was measured, 2000 robots with every plant number changed by up to 20 %, noise × 0.5 to 2, sensor up to 10 ms later than identified, balance point 2.5 to 3.6°, pushed both ways, driven, turned: **none fell with the belt; 9 never started** (their sensor was too noisy to settle). Of 10,000 fresh ones 5 fell, 39 never started *(S11)* |
+| How hard may it be pushed? | Caught: a 0.1 s push of 370 °/s² sideways and 740 °/s² to the front (test M2) |
+| A 360° turn? | Within 10° and 120 s, no reaction wheel above 60, on the nominal floor and on one that holds twice as much (test M9) |
+
+Numbers: `python firmware/scripts/design_control.py` (derivation and margins) and `python firmware/scripts/monte_carlo.py`
+([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
+([MODEL.md](../research/data-pack/model/MODEL.md)).
+
+## Attitude
+
+One state: the direction "up" seen from the body. The gyro turns it, the accelerometer pulls it back slowly (time constant 5 s while
+running). Roll and pitch are read off that direction, so no pose is singular. Before the accelerometer is used, the drive wheel's own
+acceleration, known from its encoder, is taken out of it: that is what brings the error while driving from 2.2° to 0.2°.
+
+*(S7)* Sideways the pull is four times as strong (time constant 1.25 s) unless the body turns faster than 5 °/s: the drive wheel does not push that way. What the
+sensor feels of the body's own swing, known from the gyro and the sensor's height, is taken out. The roll angle wanders half as much (0.03° instead of 0.06°).
+
+*(S7)* A missed sample does not lose what the body turned meanwhile: the last rate goes on for up to three ticks, and the next sample corrects it.
+
+The gyro's bias is learned in any second in which nothing moves. While running, the heading's bias is learned only in seconds in which
+the control law knows that the floor holds the body (`attitude_heading_held`), at most 0.03 °/s away from the one found at rest. *(S11)* A sensor that gets warm drifts much further, and its rate alone does not tell that from a body that
+creeps round. Its thermometer does: each degree away from the temperature at rest allows 0.3 °/s more. *(S7)* The wheel rolls to and fro
+even then and takes the heading along a slight arc; a line followed through those seconds, turn against way rolled, tells the two apart (*S11:* a Kalman filter with two states, so that it keeps up with a warming sensor). The
+heading drifts 0.25° in two minutes of turning instead of 1.0° (standard deviation, 20 simulated runs). *(S9)* The heading is the direction the body
+faces, not the sum of its turn about the vertical: the two drift apart when it sways ([TRIG-STUDY.md](TRIG-STUDY.md)).
+
+## The three loops
+
+| Axis | Moved by | Law |
+|---|---|---|
+| Sideways (roll) | the reaction wheels' accelerations apart, A − B | state feedback on lean, rate and A − B |
+| Front to back (pitch) | the drive wheel | state feedback on lean, rate, wheel speed, position and the motor torque under way |
+| Heading (yaw) | the reaction wheels' accelerations together, A + B | bursts; the floor holds the heading in between |
+
+Both balance loops are linear-quadratic regulators for the nominal plant at 200 Hz. The plant answers about 3 ticks late, so the gains act
+on the state *predicted* past that delay. Written out, the prediction is feedback on what is measured now plus feedback on the last five
+commands (`ROLL_PAST`, `PITCH_PAST`). The reaction wheels' motor curves (dead band, back-EMF, braking) are inverted, so the loop asks
+for an acceleration and the PWM follows.
+
+Then the built-in gains were tuned on the real C code against the spread plants and the Monte Carlo robots, because static friction, the
+belt's slack and encoder steps are not in a linear design. Sideways it moved the gains up by a third (better with noise and the moving balance
+point); front to back it raised the rate gain by a third, the speed gain by 60 %, and made the position hold far stronger than the linear optimum.
+
+### The slack drive belt
+
+*(S5. The owner's observation: the push comes too late and too hard.)* The encoder sits on the motor, the belt behind it has
+[8 to 10 counts of slack](../research/data-pack/results/belt.md). When the push changes direction, the motor first spins through the gap and then hits
+the body all at once. Five things deal with it:
+
+- **The wheel is followed through the gap** (`follow_belt`). From the motor's counts and the slack the law works out where in the gap the belt is and
+  how fast the wheel itself turns. The loop uses the wheel's speed, not the motor's, and does not count commands given in the gap as under way.
+- **A gentle push closes the gap** (`take_up`): at most 900 PWM, aimed at 2.5 counts per tick, up to 4 more for every 1000 PWM the law asks for.
+  Once the belt is tight, the law has the motor back within the same tick.
+- **Friction is added where it belongs**: what it takes to keep the motor turning (235 PWM) goes on top of what the law asks for.
+- **Speed counts for less beyond 10 counts per tick** (`eased`). The law has to push harder the faster the wheel already turns; with the command at its
+  limit that fed on itself, and the wheel ran away after hard pushes. This change did more for robustness than any gain.
+- **The command changes by at most 380 PWM per tick**, so it takes a few ticks to its limit. CT-8 allows 1000; this is the setting H of page 6.
+
+**What each idea brings.** The same simulated robots with five control laws, as measured in S5 (`python firmware/scripts/belt_variants.py`,
+[figures/belt-variants.json](figures/belt-variants.json)). Robots 0 to 999 / 1000 to 1999 that stood to the end; none of them was used for tuning in S5:
+
+| Control law | Slack as measured, 6 to 14 counts | Slack 0 to 6, a tightened belt | Older drive model, no belt |
+|---|---|---|---|
+| S4, before | 655 / 687 | 677 / 712 | 950 / 953 |
+| S5 without any compensation | 941 / 938 | 977 / 973 | 814 / 819 |
+| only a limit on the command's change | 944 / 953 | 982 / 979 | 767 / 774 |
+| only the gentle push | 997 / 994 | 997 / 994 | 945 / 945 |
+| **gentle push and limit (built in)** | **997 / 994** | **997 / 994** | **987 / 978** |
+
+A search of equal length on the same robots (3000 to 8999) chose the gains of each row but the first; all have the friction and speed terms above. The two
+rows with the gentle push were then adjusted by hand against the test list and differ only in the limit; the other two were not, and each misses one of the
+margins below on one plant. So differences of a few robots mean nothing. These do:
+
+- Retuning for the belt, with the two new terms, brings about 270 robots of 1000.
+- The gentle push brings another 55, and less lean after a push (2.8° instead of 3.5°).
+- The limit by itself brings nothing; its search chose 969, which is hardly a limit, and at 380 only 782 stood. **Together with the gentle push** it costs the slack
+  belt nothing and takes the older drive model from 945 to 987 and 978. Values from 300 to 450 do about equally well ([S5-LOG.md](S5-LOG.md)).
+
+### The sensor's lateness, limits and wind-up *(S7)*
+
+- **Lean and rate are carried on by 0.8 of a tick, 4 ms** (`SENSOR_LATE`). The gyro tells late what the wheel has done to the body; the encoder tells at once. So what the wheel did in the last
+  tick is added to the measured rate. A whole tick bears 10 ms more delay still better (4.4 instead of 5.7), but then the robot rolls to and fro a little too much at rest
+  (CT-9's 1.5 counts per tick, on 15 of 90 runs over plants 0 to 8).
+- With that the lean gain went up from 574 to 602, the speed gain down from 381 to 375, and the position hold up from 1339 to 1500, which calms the rest.
+- **The prediction remembers the command the motor got**, after the limits, not the one the law asked for.
+- **Nothing winds up**: the position hold and both trims wait while the command is at its limit, unless they would take it away from there (CT-8, `test_windup`).
+- **In the hands both wheels stay slow**: the soft start now also holds A + B near zero. Before, a stronger motor ran its wheel to 50 while the other stood.
+- **A value that is no number** stops the motors in the same tick (SF-22).
+- Not changed: the sensor's low-pass filter. The next faster setting gains about 1 ms and lets more motor vibration through, which only the robot can show.
+
+### The balance point
+
+It is not a constant: in the recordings it moves by half a degree from place to place. Two estimates deal with it.
+
+- **Fast, inside the balance loops**: the body's acceleration that the motors do not explain must come from gravity, which gives the
+  lean's distance from the true balance point. Limited to ±1.5° and forgotten at every stop.
+- **Slow, CT-14**: the mean lean over some seconds, corrected for momentum. This is what page 4 and F2 report; the roll *target* follows it
+  by at most 0.03 °/s. Kept from run to run until power-off.
+
+### The drive wheel sticks
+
+Below about 500 PWM the wheel does not move. A linear law waits for that, leans further, and then rolls back and forth. So while the wheel
+stands and the law asks for something, it gets a kick of 3 ticks aimed at the motor torque that just moves it. The size is learned: 4 %
+more after a kick that did nothing, 1 % less after one that did too much, between 0.5 and 1.6 of its gain.
+
+### Weak motors
+
+*(S9)* The inverted motor curves hold for the motors of the recordings. A warm motor, or one on a low battery, gives less of everything:
+less push, but also less against friction and its own back voltage, and then the wheel stays behind all the time. The margins below do
+not show that, because a linear loop has no friction. In the simulated half hour ([figures/soak.json](figures/soak.json)) 110 of 300
+robots fell, 123 with the older drive model, as their motors became 10 to 30 % weaker.
+
+- **What each wheel lacks is learned** (`learn_strength`): what was asked of it against what its encoder shows, both smoothed over a tenth
+  of a second, while it turns and its command is below the limit. Its commands are multiplied by up to 1.6, never by less than 1. The
+  first 5 % are left alone, so a healthy robot drives as before. Forgotten at every start.
+- Smoothing matters. Tick by tick, a command that jumps always seems to be answered too weakly: a motor of full strength was taken for
+  one of 89 %, and a full turn ended 4° off instead of 1.5°.
+- **Nothing is learned from a slow wheel** (below 5 units friction decides, not the motor's strength), nor during a turn. Learning there gave
+  healthy robots help they did not need: 1.4 % of them no longer finished a turn in time.
+- **Nor while the body rocks** (its sideways rate above 3 °/s on average). Too much help makes it rock, and a wheel that
+  is driven to and fro while it spins seems to lack even more: in 2 of 10,000 robots that fed itself until SF-3 stopped the run.
+- Both reaction wheels at 80 %, 5 minutes: 200 of 200 simulated robots stand, without the correction 142. At 70 %: 197, without 12. Test M18.
+- The half hour now *(S11)*: **296 of 300**, and 248 of 300 with the older drive model. What is left there is the **drive wheel**, which has no such
+  correction: that model bears a drive at 80 % less well (170 of 200 robots, 5 minutes) than the one with the belt (199 of 200).
+
+### Reaction-wheel speeds
+
+A − B is part of the roll state, so the loop itself brings it to zero by leaning a little. A + B is let down by at most 10 units a second
+while the floor holds the heading, slower if the body starts to slip (above 2.5 °/s; *S10: was 1*, which the drift of a warm gyro reaches by itself, and then the wheels kept their speed). Above 58 a wheel is asked for less and less acceleration, above 70
+for none, and what one wheel may not give the other one gives: **balance goes before heading.** That rule, and leaving the balance some
+room in every burst, took the stops among the Monte Carlo robots with at most 5 ms more delay from 22 of 653 to 5; higher roll gains
+took care of the rest.
+
+### Turns
+
+A burst speeds both wheels up together until the body has turned 15°, the common speed has changed by 37.5 each, or one wheel reaches 54.
+The floor then stops the body, the wheels are let down, and the next burst starts once they are slow and the balance is quiet. How far
+the body coasts after a burst is learned. A turn ends within 1° by the gyro; what is left of the error is the gyro's own drift.
+
+### Limits that do not depend on any gain
+
+Command ±3500 and ±6000 and their change per tick (CT-8), opposed wheel speed in the soft start (±20 asked for, CT-13 allows 25), target
+shift ±1.5°, kick size, burst change. Every integrator is limited and starts from zero. The stop rules are in the safety core, which reads
+no gain. `test_control` feeds the law noise and extreme gains and checks the limits.
+
+## Margins
+
+Linear model of the loops as built, one at a time, over all 15 plants: **worst plant / middle plant**. `design_control.py --check` runs in CI and demands on every plant: peak
+sensitivity at most 3.5, at most 4.5 with the sensor 5 ms later, stable with 10 ms; the motor's effect may fall to 0.75 and rise to 1.5.
+
+| | Sideways | Front to back, belt (taken as tight) | Front to back, older drive |
+|---|---|---|---|
+| **Gain margin**: motor effect may fall to | 0.45 / 0.35 | 0.50 / 0.40 | 0.70 / 0.65 |
+| … may rise to | 3.0 / 3.7 | 4.0 / 4.0 or more | 2.4 / 2.6 |
+| **Phase margin** | 44° / 56° | 18° / 33° | 38° / 55° |
+| Motor command later by, until unstable | 35 / 44 ms | 26 / 46 ms | 75 / 90 ms |
+| **Angle sensor** later by, still stable | 20 / 25 ms | 10 / 10 ms | 15 / 15 ms |
+| Peak sensitivity (2 is good, smaller is better) | 1.5 / 1.4 | 3.3 / 1.7 | 3.1 / 2.0 |
+| … sensor 5 ms later than identified | 1.9 / 1.7 | **3.1 / 2.3** (before S7: 3.9 / 3.5) | **3.1 / 2.2** (3.3 / 3.0) |
+| … 10 ms later | 2.6 / 2.2 | 5.7 / 4.8 (32 / 14) | 4.8 / 4.0 (11 / 8) |
+
+Heading has no such margin: it is turned in bursts with the floor holding in between, not by a steady loop.
+
+**The weak spot is still the lateness of the angle sensor front to back**, but 10 ms more no longer bring it to the edge. Robots of 500 (3000 to 3499) that stand with every sensor later by that much:
+
+| | 0 | 5 ms | 10 ms | 15 ms | 20 ms |
+|---|---|---|---|---|---|
+| belt, before S7 | 494 | 494 | 494 | 447 | 252 |
+| belt, now *(S11)* | 494 | 494 | 494 | 492 | 408 |
+| older drive, before | 494 | 493 | 475 | 401 | 290 |
+| older drive, now *(S11)* | 494 | 494 | 494 | 479 | 407 |
+
+(6 of the 500 never start, their sensor is too noisy to settle.) 5 ms more are borne with margin; from 15 ms on it gets worse quickly. So the delay stays the first thing to measure
+on the robot, before the first start.
+
+**What the linear table leaves out**, three things the firmware does:
+
+| | Belt | Older drive |
+|---|---|---|
+| **Small commands, below 198 PWM**: the friction term makes the gain 2.19 times as large. Peak sensitivity / the same with the sensor 5 ms later | 2.3 / unstable on 10 of 15 plants | 12 / unstable on all |
+| **Fast wheel**: beyond 10 counts per tick a faster wheel counts for 0.6. Peak sensitivity | 3.4 | one plant unstable, very slowly: a lean doubles in 2 s |
+| **Command limits**: largest sudden turn rate caught, with ±6000 PWM only / with 380 per tick as well | 196 / 126 °/s | 185 / 134 °/s |
+| … the same with the sensor 10 ms later | 174 / 81 °/s (before S7 with 380: 55) | 169 / 123 °/s |
+
+- Unstable for small commands means **a small rocking at rest, not a fall**: as it grows, the gain falls back to the normal one. The model has no static friction here; with it,
+  the simulated robots sway 0.2° to 0.3°. Expect a small rocking on the robot and look for it.
+- The eased case is a wheel that stays fast. In the simulation it is fast for moments only, in a hard catch.
+
+## Monte Carlo
+
+1000 robots, 74 s each, with the firmware's own safety rules watching: a run counts only if nothing stops it.
+
+The drive has the slack belt, 6 to 14 counts. The last two columns: the older drive model, fitted without a belt, as a second opinion.
+
+| Sensor delay beyond the identified one | Robots 0 to 999 | 1000 to 1999 | Older drive, 0 to 999 | 1000 to 1999 |
+|---|---|---|---|---|
+| none | 328 of 329 | 339 of 340 | 328 of 329 | 339 of 340 |
+| 5 ms | 324 of 324 | 321 of 322 | 324 of 324 | 321 of 322 |
+| 10 ms | 345 of 347 | 334 of 338 | 344 of 347 | 334 of 338 |
+| **all** *(S11)* | **997** | **994** | **996** | **994** |
+| after S7 | 997 | 994 | 995 | 992 |
+| before S7 | 997 | 994 | 987 | 978 |
+| before S5 | 655 | 687 | 950 | 953 |
+| finished the 90° turn | 978 | 979 | 977 | 980 |
+
+9 never started (reason 24). With the belt none fell; on the older drive robot 101 did, which is at the edge (4 of 40 runs with other noise; in S9 7 of 40).
+
+| Of those that stood, robots 0 to 999, belt | Median | 95 % | Worst |
+|---|---|---|---|
+| Sway sideways, standard deviation | 0.09° | 0.17° | 0.34° |
+| Sway front to back (before S7: 0.27° / 1.15° / 3.13°) | 0.21° | 0.65° | 1.50° |
+| Largest lean after the two pushes (before S7: 2.8° / 4.7° / 8.6°) | 2.7° | 4.3° | 5.7° |
+| Fastest reaction wheel (the rules stop at 72 and 85) | 56 | 61 | 71 |
+| 90° turn, error in truth (before S7: 0.4° / 7.6°) | 0.4° | 1.3° | not finished |
+| Balance-point estimate, error (before S7: 0.07° / 0.26° / 0.57°) | 0.04° | 0.13° | 0.27° |
+
+**Robot 1862**, the one that rocked by 8° and ran away in S4 without any extra delay. Cause: on most robots a rolling wheel pushes the body back a
+little, which calms the position hold; this one's numbers cancel that push, so the strong position hold of S4 winds up a slow swing
+([S5-LOG.md](S5-LOG.md)). It now stands on both drives; until S9 it still ran away on the older one.
+
+### Ten thousand robots a set *(S11, again in S12)*
+
+Robots 80000 to 89999, none of them used for any decision ([figures/campaign.json](figures/campaign.json), `python firmware/scripts/campaign.py`). 39 or 40 of each set never started: sensor too noisy (reason 24).
+
+| Set, 10,000 robots each | Fell or were stopped: belt | older drive | Finished the 90° turn: belt | older drive |
+|---|---|---|---|---|
+| normal: pushed both ways, driven, turned | **5** | **5** | 9823 | 9814 |
+| mixed: both pushes at once, round a curve, pushed while turning | 8 | 11 | 9793 | 9789 |
+| pushed twice as hard | 146 | 46 | 9681 | 9773 |
+| belt slack from 0 to 20 counts | 7 | – | 9812 | – |
+| sensor 15 ms later than identified | 53 | 321 | 9432 | 9296 |
+
+- The 5 on the belt all fall faster than 98 % of the robots do (the fastest recorded fit, plant 4, made faster still). On the older drive all 5 have that model's weakest drive, plant 13.
+- Twice as hard is beyond what M2 asks: the drive wheel's own rules (SF-5, SF-6) end those runs within half a second of the push.
+- With a fault each (`fault_campaign.py`, 20 faults, 10,000 robots a drive): 19,919 of 19,919 as specified *(S12; S11: 19,918)*. The one that was missing (81679) was lifted in perfect balance and rested for 14 s; the clock for the hands waits for that now, as the owner decided (Q33).
+- *(S12)* The same robots as in S11, so the differences are the heading hold's (Q34): more turns finished in every set, and on the older drive 2 to 7 more falls in 10,000. The belt, the closer model, has none more.
+
+**Read all of it with care.** All of these robots come from one family of models, fitted to recordings of the original program. What no model here contains: a soft or uneven floor,
+a flexing frame, a belt that slips or stretches more with age, a weak battery.
+
+## Values changed from the specification's starting values
+
+The specification marks them *(default)*: to be tuned in S2 and S3.
+
+| What | Starting value | Built in | Why |
+|---|---|---|---|
+| Common speed change per burst | 35 | 37.5 for each wheel | 35 turned the body too little on the heavier floor to finish 360° in 120 s |
+| Turn rate in a burst | 40 °/s | 45 °/s | the same |
+| Drive ramp | at most 24 units a second | 10 | keeps the lean while driving off under 5° (4.5° at most on the nominal plant) |
+| Drive ramp when starting *(S9)* | 10 units a second | 6 (2 s to full speed); slowing down still 10 | with the older drive model, robots with a late sensor and a slow motor began to swing while starting to drive: of 10,000, 26 fell, now 4. No difference with the belt (8 and 9) |
+
+## Known weaknesses
+
+- **Delay, still**: see the margins above. 10 ms more than identified are borne with little margin, 15 ms no longer by all.
+- **Small commands** with a late sensor: a rocking at rest is likely, see above.
+- **C1** lands within 0.08° of the balance point, a **360° turn** within 1.8°, in 19 of 20 simulated runs (M9, M10; the limits are 0.1° and 2°). Until S7 both passed or
+  failed by chance (QUESTIONS Q23).
+- **A blocked reaction wheel** (M4): since S9 noticed within 0.90 s in 2000 of 2000 simulated cases, 0.44 s in the middle, nearly always with reason 4. Before, 5 of them took up to 1.34 s: a body that stands calmly
+  asks so little of the blocked wheel that nothing showed. Now what was asked of a wheel since its last encoder count is added up, and half a unit of speed without a count is a stall. Until S9 the model let
+  a blocked wheel go on pushing the body, which a real one cannot.
+- **Grabbed or lifted exactly at the balance point**: the reaction wheels may rest for seconds, then run up in half a second; SF-3 ends that within 2 s. Decided in S10 (Q27, [FABLE-S10](FABLE-S10.md)): the rest is no hazard.
+- **Lifted with a weak drive motor**: the wheel ran at almost full command in the air without any rule seeing it. Since S11 SF-5's third clause ends that after 1 s (Q29). Left: a motor that ends at 18 counts a tick, whose command swings around 5000, took up to 3.4 s.
+- **In the air the estimated pitch is wrong by 1° or more** while the wheel gathers speed: the accelerometer does not feel it, the filter takes out a push that is not there. No limit on the disagreement tells the air from the floor: a healthy robot
+  disagrees by up to 23° for 0.1 s when it is pushed, a lifted one by 7 to 12. The safety rules therefore ask the gyro as well (SF-21).
+- **The heading creeps** with a warming gyro (up to 1.5 °/s by the end): until S11 by about 50° a **minute** in the half-hour runs, now by 2.7° in the worst minute of the middle robot and by 13° in 19 of 20. That rests on the sensor's thermometer (Q30); without it about 33° are left. Nothing on the robot measures the true heading.
+- **On a slippery floor the heading hold turned the robot round** *(found in S11, repaired in S12, Q34)*: each burst took the place where the body stopped as the new target, so every correction's error was kept. The target stays now, unless a burst gets less than
+  0.3 of its way. Of 1000 robots on a floor that holds half as much to a fifth more, pushed for 5 minutes ([figures/heading-hold.json](figures/heading-hold.json)): more than 20° away 7 instead of 27, the farthest 36° instead of 1861°. With the older drive 6 instead of 29, 32° instead of 1817°.
+  Left, by design: somebody who shoves it round by more than 15° again and again carries it away.
+- **Turns on a floor with much grip are near their limits** *(S12)*: if the floor holds the robot a quarter more against turning than the model says, then on one with twice the friction a 360° turn takes 123 s (limit 118) and ends 5.9° off (limit 2). The first recorded turns will show which it is.
+- **Long drives on a heavy carpet or with weak motors** *(S11)*: with both at random, 14 % of the robots on the belt and 63 % on the older drive do not last through 8 s each way ([S11-LOG](S11-LOG.md), step 1).
+- **Direction of the drive command**: the recordings say a positive command counts the encoder *down*, the hardware chapter said up (HW-5).
+  Decided by the owner (Q21): the recordings are right. The hardware layer turns it with one board value, found by bench test B3.

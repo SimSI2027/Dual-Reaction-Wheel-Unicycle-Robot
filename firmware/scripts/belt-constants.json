@@ -1,0 +1,88 @@
+{
+ "none": {
+  "defines": {
+   "PITCH_PAST_1": "0.641f",
+   "PITCH_PAST_2": "0.403f",
+   "PITCH_TORQUE": "(-0.079f)",
+   "PITCH_TRIM_RATE": "0.624f",
+   "DRIVE_FRICTION": "157.0f",
+   "KICK_LEAST": "305.0f",
+   "KICK_PLAIN": "666.0f",
+   "FRICTION_SOFT": "107.0f",
+   "LEAN_PER_SPEED": "0.0612f",
+   "SPEED_EASE": "10.4f",
+   "SPEED_REST": "0.923f",
+   "DRIVE_SPEED_PER_PWM": "0.00953f"
+  },
+  "page 2": "{334, 1002, 668}, {460, 1378, 919}, {206, 616, 411}, {0, 2648, 1324}, {0, 900, 226}",
+  "belt": "{0, 200, 0}, {250, 1000, 1000}"
+ },
+ "take-up": {
+  "defines": {
+   "PITCH_PAST_1": "0.541f",
+   "PITCH_PAST_2": "0.48f",
+   "PITCH_TORQUE": "(-0.337f)",
+   "PITCH_TRIM_RATE": "0.5f",
+   "DRIVE_FRICTION": "235.0f",
+   "KICK_LEAST": "261.0f",
+   "KICK_PLAIN": "730.0f",
+   "TAKE_UP_LEAST": "286.0f",
+   "TAKE_UP_SPEED": "2.52f",
+   "TAKE_UP_MORE": "3.96f",
+   "TAKE_UP_START": "528.0f",
+   "TAKE_UP_GAIN": "20.4f",
+   "TAKE_UP_MOST": "900.0f",
+   "BELT_TIGHT": "1.18f",
+   "FRICTION_SOFT": "198.0f",
+   "LEAN_PER_SPEED": "0.05f",
+   "SPEED_EASE": "10.0f",
+   "SPEED_REST": "0.6f",
+   "DRIVE_SPEED_PER_PWM": "0.0075f"
+  },
+  "page 2": "{287, 861, 574}, {455, 1365, 910}, {190, 572, 381}, {0, 2678, 1339}, {0, 900, 560}",
+  "belt": "{0, 200, 85}, {250, 1000, 1000}"
+ },
+ "limit": {
+  "defines": {
+   "PITCH_PAST_1": "0.63f",
+   "PITCH_PAST_2": "0.477f",
+   "PITCH_TORQUE": "(-0.324f)",
+   "PITCH_TRIM_RATE": "0.642f",
+   "DRIVE_FRICTION": "249.0f",
+   "KICK_LEAST": "301.0f",
+   "KICK_PLAIN": "564.0f",
+   "FRICTION_SOFT": "79.0f",
+   "LEAN_PER_SPEED": "0.0674f",
+   "SPEED_EASE": "12.9f",
+   "SPEED_REST": "0.813f",
+   "DRIVE_SPEED_PER_PWM": "0.00596f"
+  },
+  "page 2": "{300, 900, 600}, {439, 1317, 878}, {194, 582, 388}, {0, 2662, 1331}, {0, 900, 736}",
+  "belt": "{0, 200, 0}, {250, 1000, 969}"
+ },
+ "both": {
+  "defines": {
+   "PITCH_PAST_1": "0.541f",
+   "PITCH_PAST_2": "0.48f",
+   "PITCH_TORQUE": "(-0.337f)",
+   "PITCH_TRIM_RATE": "0.5f",
+   "DRIVE_FRICTION": "235.0f",
+   "KICK_LEAST": "261.0f",
+   "KICK_PLAIN": "730.0f",
+   "TAKE_UP_LEAST": "286.0f",
+   "TAKE_UP_SPEED": "2.52f",
+   "TAKE_UP_MORE": "3.96f",
+   "TAKE_UP_START": "528.0f",
+   "TAKE_UP_GAIN": "20.4f",
+   "TAKE_UP_MOST": "900.0f",
+   "BELT_TIGHT": "1.18f",
+   "FRICTION_SOFT": "198.0f",
+   "LEAN_PER_SPEED": "0.05f",
+   "SPEED_EASE": "10.0f",
+   "SPEED_REST": "0.6f",
+   "DRIVE_SPEED_PER_PWM": "0.0075f"
+  },
+  "page 2": "{301, 903, 602}, {455, 1365, 910}, {187, 563, 375}, {0, 3000, 1500}, {0, 900, 560}",
+  "belt": "{0, 200, 85}, {250, 1000, 380}"
+ }
+}

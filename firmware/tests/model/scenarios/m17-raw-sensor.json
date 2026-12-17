@@ -1,0 +1,30 @@
+{
+  "title": "M17: faults in the raw sensor data, just after a push",
+  "duration_s": 16,
+  "robot": {
+    "variant": 0
+  },
+  "actions": [
+    {
+      "at": 6.0,
+      "do": "start"
+    },
+    {
+      "at": 6.2,
+      "do": "hold",
+      "value": false
+    },
+    {
+      "at": 9.9,
+      "do": "push",
+      "roll": 150,
+      "pitch": 200,
+      "seconds": 0.1
+    },
+    {
+      "at": 10.0,
+      "do": "sensor",
+      "fault": "missing"
+    }
+  ]
+}

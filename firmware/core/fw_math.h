@@ -1,0 +1,60 @@
+/* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
+/* SPDX-License-Identifier: MIT */
+/*
+ * The few functions the core needs beyond + - * / and sqrtf. Our own, so that
+ * the robot needs no C library and the PC tests compute exactly what it does.
+ * Checked against the PC's library in tests/host/test_attitude.c.
+ */
+#ifndef FW_MATH_H
+#define FW_MATH_H
+
+#include <math.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+/* false for infinite and for no number at all: both have every bit of the exponent set. No arithmetic, which the robot does in software. */
+static inline bool fw_finite(float x)
+{
+    const union { float number; uint32_t bits; } u = {x};
+    return (u.bits & 0x7F800000u) != 0x7F800000u;
+}
+
+/* Nearest whole number, halves away from zero. 0 for what no int32_t holds: infinite, no number at all, 2^30 or more. */
+static inline int32_t fw_round(float x)
+{
+    return fabsf(x) < 1073741824.0f ? (int32_t)(x + (x < 0.0f ? -0.5f : 0.5f)) : 0;
+}
+
+/*
+ * Angle of (x, y) in rad, -pi to pi; 0 for (0, 0). Error below 1e-6 rad.
+ * One octant by swapping, half of it by atan t = pi/4 + atan((t - 1) / (t + 1)),
+ * the rest by a polynomial fitted to |t| <= tan(pi/8) for the smallest largest error.
+ */
+static inline float fw_atan2(float y, float x)
+{
+    const float ax = fabsf(x), ay = fabsf(y), big = ax >= ay ? ax : ay, small = ax >= ay ? ay : ax;
+    float t, t2, a = 0.0f;
+
+    if (!(big > 0.0f)) { return 0.0f; }
+    t = small / big;
+    if (t > 0.41421356f) {
+        t = (t - 1.0f) / (t + 1.0f);
+        a = 0.78539816f;
+    }
+    t2 = t * t;
+    a += t + t * t2 * (-0.33332756f + t2 * (0.19971879f + t2 * (-0.13824452f + t2 * 0.07902594f)));
+    if (ay > ax) { a = 1.57079633f - a; }
+    if (x < 0.0f) { a = 3.14159265f - a; }
+    return y < 0.0f ? -a : a;
+}
+
+/* Arc sine in rad of a value that may be a rounding error outside -1 to 1. */
+static inline float fw_asin(float s)
+{
+    const float rest = (1.0f - s) * (1.0f + s);
+    return fw_atan2(s, rest > 0.0f ? sqrtf(rest) : 0.0f);
+}
+
+static inline float clampf(float x, float limit) { return x > limit ? limit : x < -limit ? -limit : x; }
+
+#endif

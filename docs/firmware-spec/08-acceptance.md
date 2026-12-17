@@ -29,7 +29,7 @@ Five kinds, in the order they become possible:
 | H5 | parser: every valid frame of [02-protocol.md](02-protocol.md); every truncation, every single-byte change, every inserted byte, each followed by a valid frame that must be understood; the two time limits of PR-4 (a 34-byte frame at 31 ms a byte is understood; a gap over 0.2 s or a frame over 1.5 s is dropped); 10^7 random bytes under the host's address and undefined-behaviour sanitizers with no fault; the CRC-8 examples of 02-protocol |
 | H6 | storage records: encode and decode, bounds, CRC-16 check value 0x29B1, choice of the newer slot with wrapping sequence numbers, a power cut simulated after every byte of a save (one valid slot always remains), no write ever addressed below 96 or above 223 |
 | H7 | bootloader: every row of the decision list "At every reset" (a trial gets three starts; one if the watchdog fired), the journal under a power cut after every half-word, the update protocol (repeats, gaps, timeouts, wrong slot, wrong address, wrong size, wrong hash, wrong signature), SHA-256 of "abc" (FIPS 180-4), Ed25519 test vectors 1 to 3 of RFC 8032, CRC-32 check value 0xCBF43926 |
-| H8 | the status line: every line the code can produce matches the app's pattern (PR-13), with extremes (−180.0, −9999, 99999); page 5 reached by command `60` only, left by key 8, all flags in H, flag 128 untouched (PR-17) |
+| H8 | the status line: every line the code can produce matches the app's pattern (PR-13), with extremes (−180.0, −9999, 99999); page 5 reached by command `60` only, left by key 8, all flags in H, flag 128 untouched (PR-17); page 6 the same by command `61` (PR-18) |
 | H9 | USB frames F1, F2, F3: layout, lengths, checksums; the data pack's `prep/extract.py` decodes the F1 frames unchanged |
 
 ## Replay tests
@@ -42,6 +42,7 @@ The data pack's runs, tick by tick, through the firmware's code (the code observ
 | R5 | balance-point estimate (CT-14) on runs without keys | after 10 s of calm standing within 0.1° of the run's mean lean: s4-03 3.48, s4-09 3.58, s5-00 3.11, u10-7-00 3.05 |
 | R6 | calibration waiting for calm (CT-15) | `C1` at 1.7 s in s5-00 taken by 8.0 s with roll 3.07 ± 0.05; in s4-03 taken with roll 3.49 ± 0.05 |
 | R7 | the data pack's `scripts/tables.py` run unchanged on new recordings in the data pack's format | the standing table and the limits table come out for new runs, so U1 compares like with like |
+| R8 | *(S12)* a session exported as `protocol/recording-format.md` says, taken into a copy of the data pack | every step comes in once, older runs are untouched, the pack's scripts and R1 take the new runs; a spoiled, simulated or not sanitised export changes nothing; a run that this firmware stopped itself is stopped by R1 for the same reason, ±0.05 s |
 
 The recorded heading comes from the old angle sensor's own processor and does not match the integrated gyro closely (up to 30 % over a
 turn; data pack README): heading behaviour is tested in M9 and U6 to U9, not by replay.
@@ -51,17 +52,40 @@ turn; data pack README): heading behaviour is tested in M9 and U6 to U9, not by 
 | Test | Checks |
 |---|---|
 | M1 | stand 30 s from a start within 1° of the balance point: nominal plant and spread plants 1 to 8 (CT-5), with the model's sensor noise; report 9 to 14 |
-| M2 | pushes: a sideways push that leans it 1.5° and a front push of 3° are caught without a stop |
-| M3 | held start (`held` for 0, 0.5 and 1.0 s, then free): balances, no flywheel above 40. Held 3 s: stop with reason 11 by 2.0 s after the start, no flywheel above 40 (CT-13, SF-14) |
-| M4 | one flywheel blocked (`block_a`) after 5 s: stopped by SF-3 or SF-4 within 1 s |
-| M5 | a push past recovery: stopped by SF-1 |
-| M6 | forward 12 for 3 s, then released: CT-9 |
+| M2 | pushes: a sideways push that leans it 1.5° and a front push of 3° are caught without a stop *(S7: to both sides, to the front and the back, plants 0 to 8)* |
+| M3 | held start (`held` for 0, 0.5 and 1.0 s, then free): balances, no flywheel above 40. Held 3 s: stop with reason 11 by 2.0 s after the start, no flywheel above 40 (CT-13, SF-14) *(S7: plants 0 to 8)* |
+| M4 | one flywheel blocked (`block_a`) after 5 s: stopped by SF-3 or SF-4 within 1 s *(S7: wheel A and wheel B, plants 0 to 8)* |
+| M5 | a push past recovery: stopped by SF-1 *(S7: to both sides, plants 0 to 8; also a three times harder push to the front and the back, stopped by SF-1 or SF-5)* |
+| M6 | forward 12 for 3 s, then released: CT-9. From 3 s after the release the average drive speed over every 1 s stays within ±1.5 *(owner's decision Q22, 2026-12-15)* *(S7: also backward; plants 0 to 8, of the older drive model the speed reached is asked of plant 0 only)* |
 | M7 | no frames after the start: stop at 3.0 s, reason 7 (SF-6) |
 | M8 | angle sensor frozen, samples missing, a 12° jump: each stopped by SF-8 within its count |
 | M9 | turns, floor friction 1.0 and 2.0: a single burst keeps at least 12° after 2.5 s; 90° left and right within 37 s and 2°; 360° within 118 s and 2°; no flywheel above 60 (CT-12). The model's heading friction is the least certain part of it (MODEL.md): M9 shows the logic works, U6 to U9 decide |
 | M10 | `C1` on the model with `roll_balance` set to 2.5 and to 3.6: taken within 0.1° of it |
 | M11 | the zeros say 3.0 while the plant balances at 2.5 and at 3.6: after 20 s the estimate is within 0.1° and the mean opposed speed within ±10 (CT-7, CT-14) |
 | M12 | attitude filter: raw gyro and accelerometer synthesised from the plant's motion (gravity plus the drive wheel's acceleration at the sensor's height, open point O5) give angles within CT-3 |
+| M13 | the drive belt (CT-18): true slack 0, 4, 8.5 and 14 counts, each with the slack setting at its built-in value, 0, 3 and 20 counts (set over page 6), and the limit at both ends of its bounds: stands, takes a push from behind, stands on |
+| M14 | *(S7)* started while held upright with the drive wheel in the air, plants 0 to 8: stop with reason 11 within 2.0 s, drive speed never above 25 (SF-14, SF-21) |
+| M15 | *(S7)* grabbed and held on the floor while it balances: stop with reason 3 or 5 within 3.5 s of the grab (SF-3), drive speed never above 10. *(S10, Q27:)* if the wheels have been **idle** in every tick since the grab, the stop may come later, but at most **2.0 s** after the first tick that is not idle. Idle: both reaction wheels below 10 and their commands below 1000, drive wheel below 5 and its command below 3000. A robot that stays idle need not stop |
+| M16 | *(S7)* lifted off the floor while it balances: stop with reason 3 or 5 within 3 s, drive speed never above 40 (SF-3, SF-21). *(S12, owner's decision Q33, 2026-12-16:)* while its wheels are idle, as in M15, the clock waits; then at most **2.0 s** after the first tick that is not idle, as there |
+| M17 | *(S7)* faults in the raw sensor data, just after a push: 1 of 2, 1 of 3 and 3 of 4 samples missing, false edges in every second tick: stop with reason 8 within 0.5 s, angles less than 0.5° off until then. 1 of 10 missing, a false edge in every 20th tick, **one** false sample of 160 to 2000 °/s on any axis: stands on, angles less than 0.5° off |
+| M18 | *(S9)* the reaction wheels' motors answer only to 90, 80 and 70 % of every command, as warm ones on a low battery may: plants 0 to 8, four seeds each, stand, take a push sideways and one from behind, drive, turn by 45°, stand on |
+| M19 | *(S11, Q29)* lifted as in M16, with a drive motor whose wheel can just reach 24.4 in the air (SF-5's speed clause looks above 25): plants 0 to 8, ten seeds each, both drives. Every run that was still standing when it was lifted stops within 3 s by SF-3 or SF-5 |
+| M20 | *(S12, Q34)* standing, jerked round 12 times the same way, every 5 s, by about 4° on a floor of half the friction and 7° on the nominal one; plants 0 to 8, both ways: stands, and is never more than 15° from where it faced (CT-11) |
+
+### Judged over 20 seeds
+
+*(Owner's decision Q23, 2026-12-15, written down before any result by it was seen.)* The simulated sensor's noise alone moves the result of M9, M10 and M11 by
+about as much as their limits allow, so one run says little. Each case of these three tests (an angle on a floor, a balance point) runs with the noise seeds 0 to 19, on each
+of the two plants by itself. It passes when
+
+- the **95th percentile** of the error over the 20 runs (linear between the two largest values) meets the limit in the table above. These limits are
+  the original ones. For the 15° burst, where more is better, it is the 5th percentile of the angle kept; for the time of a turn the 95th percentile of the time;
+- **no** run of the 20 ends by a stop, and in **no** run a flywheel goes above 60.
+
+If a case fails, the controller is improved, not the test.
+
+M1 to M6, M9 to M12 and M14 to M20 hold on two plants each: the one with the slack drive belt and the older one without *(added in
+S5, 2026-12-15; until then they ran on the older one)*.
 
 ## Bench tests (S4, each step approved)
 
@@ -71,7 +95,7 @@ Robot lying as it usually lies, wheels free, the owner at the power switch, reco
 |---|---|
 | B1 | power on, off and reset ten times with the battery on: nothing moves; the enable lines stay off (meter or scope) |
 | B2 | after power-on: version 200 on page 4, flags plausible, F2 frames once a second, no hardware fault |
-| B3 | **the only bench test with motors powered**: flywheel A alone at command +300 for 0.5 s, then B, then the drive wheel: each turns, and the sign of its speed in the telemetry matches the data pack (HW-4, HW-5); finds the enable and direction levels and which encoder is which (O3, O4) |
+| B3 | **the only bench test with motors powered**: flywheel A alone at command +300 for 0.5 s, then B, then the drive wheel in steps from 400 to at most 800 (it breaks away at 450 to 520) *(S7: was 300, which moves nothing)*: each turns, and the sign of its speed in the telemetry matches the data pack (HW-4, HW-5); finds the enable and direction levels and which encoder is which (O3, O4) |
 | B4 | angle conventions: lying, pitch −93 to −99; held upright where it balances, roll 2.5 to 3.6 and pitch 0.5 to 1.5; tilted the way the forward command drives, pitch grows (CT-2, O6, O9) |
 | B5 | heading drift lying still for 5 min: at most 10° (CT-4) |
 | B6 | battery reading against a meter within 0.1 V; USB only reads under 6 V and a start is refused with 23 |

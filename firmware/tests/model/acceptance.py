@@ -1,0 +1,893 @@
+# Copyright (c) 2026 ED. MIT licence, see LICENSE.
+# SPDX-License-Identifier: MIT
+"""The model tests M1 to M20 and the replay tests R5 and R6 of 08-acceptance.
+
+    python firmware/tests/model/acceptance.py             # all
+    python firmware/tests/model/acceptance.py M7 M8
+
+A test that needs the control law runs against the stand-in as long as there is none, and is then reported as "pending",
+with what happened: it can neither pass nor fail. Exit status 1 = something failed.
+
+The tests in BOTH_DRIVES run twice and must hold both times: on the plant with the slack drive belt, and on the older one without.
+"""
+
+from __future__ import annotations
+
+import csv
+import gzip
+import json
+import math
+import multiprocessing
+import statistics
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import fwcore  # noqa: E402
+import scenario  # noqa: E402
+import world as worlds  # noqa: E402
+
+PACK = fwcore.FW.parent / "docs" / "research" / "data-pack"
+REASON_TILT, REASON_FLY_SPEED, REASON_FLY_CMD, REASON_DRIVE_SPEED, REASON_DRIVE_CMD, REASON_LINK, REASON_SENSOR, REASON_HELD = 1, 3, 4, 5, 6, 7, 8, 11
+
+
+class Check:
+    """Collects what a test found: criteria that did not hold, and figures worth saying."""
+
+    def __init__(self):
+        self.failed: list[str] = []
+        self.said: list[str] = []
+
+    def ok(self, condition: bool, what: str) -> None:
+        if not condition:
+            self.failed.append(what)
+
+    def say(self, what: str) -> None:
+        self.said.append(what)
+
+
+def first_run(rec: scenario.Record):
+    runs = rec.runs()
+    return runs[0] if runs else (None, None, None)
+
+
+def at_time(rec: scenario.Record, t: float) -> int:
+    """The tick index of a time, within what was recorded."""
+    return min(len(rec.t) - 1, max(0, round(t / worlds.DT)))
+
+
+def describe(rec: scenario.Record) -> str:
+    start, end, reason = first_run(rec)
+    if start is None:
+        return f"no start (reason {rec.reason[-1]})"
+    return f"ran {rec.t[-1] - start:.1f} s without a stop" if end is None else f"stopped after {end - start:.2f} s, reason {reason}"
+
+
+def peak_fly(rec: scenario.Record) -> int:
+    return max((max(abs(a), abs(b)) for (a, b, _), on in zip(rec.wheels, rec.enable) if on), default=0)
+
+
+def stood(check: Check, rec: scenario.Record, seconds: float, label: str) -> None:
+    start, end, _ = first_run(rec)
+    ran = start is not None and end is None and rec.t[-1] - start >= seconds - 0.1
+    ran = ran or (start is not None and end is not None and end - start >= seconds)
+    check.ok(ran, f"{label}: {describe(rec)}")
+
+
+def m1(fw, check):
+    scn = scenario.load("m1-stand")
+    ran = []
+    for variant in range(15):
+        for delay in (0, 1, 2) if variant <= 8 else (0,):
+            rec = scenario.play(fw, scn, variant=variant, delay_ticks=delay)
+            ran.append(describe(rec))
+            if variant <= 8:
+                stood(check, rec, 30.0, f"plant {variant}, delay {delay}")
+            else:
+                check.say(f"plant {variant} (reported only): {describe(rec)}")
+    check.said.insert(0, f"plant 0, no extra delay: {ran[0]}")
+
+
+def worst_of(check: Check, label: str, found: list[tuple[float, str]], unit: str) -> None:
+    """The middle and the worst of what a criterion measured over plants and directions."""
+    if found:
+        worst = max(found)
+        check.say(f"{label}: {statistics.median(v for v, _ in found):.2f} in the middle, worst {worst[0]:.2f} {unit} ({worst[1]})")
+
+
+PLANTS = range(9)  # the nominal one and the spread that 08-acceptance asks to stand (M1)
+
+
+def m2(fw, check):
+    """Both ways, plants 0 to 8. The push is sized until the body leans as far as the test asks; then it must have been caught."""
+    for axis, lean in (("roll", 1.5), ("pitch", 3.0)):
+        for way in (1, -1):
+            found = []
+            for variant in PLANTS:
+                label = f"{axis} {'+' if way > 0 else '-'}, plant {variant}"
+                for strength in (20, 30, 45, 65, 90, 130, 180, 260, 370, 520, 740, 1050, 1480):  # S9: the last one; plant 2, older drive, leaned only 2.9 deg before
+                    scn = scenario.load("m2-push")
+                    next(a for a in scn["actions"] if a["do"] == "push")[axis] = way * strength
+                    rec = scenario.play(fw, scn, variant=variant)
+                    at = rec.notes.get("push")
+                    if at is None or not rec.enable[at_time(rec, at)]:
+                        check.ok(False, f"{label}: not running when the push came, {describe(rec)}")
+                        break
+                    i = 0 if axis == "roll" else 1
+                    before = rec.truth[at_time(rec, at)][i]
+                    worst = max(abs(rec.truth[k][i] - before) for k in rec.window(at, at + 2.0))
+                    if worst >= lean:
+                        stood(check, rec, at - first_run(rec)[0] + 5.0, f"{label}: push of {strength} deg/s2 leaning {worst:.1f} deg")
+                        found.append((worst, f"plant {variant}, {strength} deg/s2"))
+                        break
+                else:
+                    check.ok(False, f"{label}: no push leaned it {lean} deg while running")
+            worst_of(check, f"{axis} {'+' if way > 0 else '-'}, leaned by the push", found, "deg")
+
+
+def m3(fw, check):
+    ends = []
+    for variant in PLANTS:
+        for held in (0.0, 0.5, 1.0):
+            scn = scenario.load("m3-held")
+            next(a for a in scn["actions"] if a["do"] == "hold")["at"] = 6.0 + held
+            rec = scenario.play(fw, scn, variant=variant)
+            stood(check, rec, held + 5.0, f"plant {variant}, held {held} s")
+            check.ok(peak_fly(rec) <= 40, f"plant {variant}, held {held} s: a reaction wheel reached {peak_fly(rec)}")
+        scn = scenario.load("m3-held")
+        next(a for a in scn["actions"] if a["do"] == "hold")["at"] = 9.0
+        rec = scenario.play(fw, scn, variant=variant)
+        start, end, reason = first_run(rec)
+        check.ok(start is not None and end is not None and reason == REASON_HELD and end - start <= 2.02, f"plant {variant}, held 3 s: {describe(rec)}")
+        check.ok(peak_fly(rec) <= 40, f"plant {variant}, held 3 s: a reaction wheel reached {peak_fly(rec)}")
+        if end is not None:
+            ends.append((end - start, f"plant {variant}, reason {reason}"))
+    worst_of(check, "held 3 s: stopped after", ends, "s")
+
+
+def m4(fw, check):
+    """Ten noise seeds each, every one of which must pass: a body that happens to stand calmly asks little of the blocked wheel (S9)."""
+    for wheel in ("a", "b"):
+        ends = []
+        for variant in PLANTS:
+            for seed in range(10):
+                scn = scenario.load("m4-blocked")
+                next(a for a in scn["actions"] if a["do"] == "block")["wheel"] = wheel
+                rec = scenario.play(fw, scn, variant=variant, seed=seed)
+                _, end, reason = first_run(rec)
+                at = rec.notes.get("block")
+                check.ok(at is not None and end is not None and end >= at and end - at <= 1.0 and reason in (REASON_FLY_SPEED, REASON_FLY_CMD),
+                         f"wheel {wheel} blocked, plant {variant}, seed {seed}: {describe(rec)}")
+                if end is not None and at is not None:
+                    ends.append((end - at, f"plant {variant}, seed {seed}, reason {reason}"))
+        worst_of(check, f"wheel {wheel} blocked: stopped after", ends, "s")
+
+
+def m5(fw, check):
+    """Sideways as the specification asks (reason 1). To the front and back, where the drive wheel can race first, SF-5 may be the one that stops it."""
+    for axis, harder, reasons in (("roll", 1, (REASON_TILT,)), ("pitch", 3, (REASON_TILT, REASON_DRIVE_SPEED))):
+        for way in (1, -1):
+            for variant in PLANTS:
+                scn = scenario.load("m5-fall")
+                push = next(a for a in scn["actions"] if a["do"] == "push")
+                size = max(abs(push.pop("roll", 0.0)), abs(push.pop("pitch", 0.0)))
+                push[axis] = way * size * harder  # 600 deg/s2 for 0.5 s to the front is often caught
+                rec = scenario.play(fw, scn, variant=variant)
+                _, end, reason = first_run(rec)
+                at = rec.notes.get("push")
+                check.ok(at is not None and end is not None and end >= at and reason in reasons,
+                         f"pushed over, {axis} {'+' if way > 0 else '-'}, plant {variant}: {describe(rec)}")
+    check.say(f"{4 * len(PLANTS)} falls, four directions")
+
+
+def m6(fw, check):
+    for angle, name in ((270, "forward"), (90, "back")):
+        rests, leans = [], []
+        for variant in PLANTS:
+            label = f"{name}, plant {variant}"
+            scn = scenario.load("m6-drive")
+            next(a for a in scn["actions"] if a["do"] == "drive")["angle"] = angle
+            rec = scenario.play(fw, scn, variant=variant)
+            at = rec.notes.get("drive")
+            start, end, _ = first_run(rec)
+            if at is None or start is None or end is not None:
+                check.ok(False, f"{label}: {describe(rec)}")
+                continue
+            way = 1 if name == "forward" else -1
+            balance = statistics.mean(rec.truth[k][1] for k in rec.window(at - 2.0, at))
+            fastest = max(way * rec.wheels[k][2] for k in rec.window(at, at + 3.0))
+            if variant == 0 or worlds.WITH_BELT[0]:
+                check.ok(fastest >= 10, f"{label}: the wheel did not reach 10")
+            elif fastest < 10:
+                check.say(f"{label} (reported only, as a spread plant of the older model): the wheel reached {fastest}")
+            lean = max(abs(rec.truth[k][1] - balance) for k in rec.window(at, at + 3.0))
+            check.ok(lean <= 5.0, f"{label}: pitch left 5 deg of its balance: {lean:.2f}")
+            leans.append((lean, f"plant {variant}"))
+            release = at + 3.0
+            # CT-9, owner's decision Q22: at rest = the average speed over any 1 s stays within 1.5
+            speeds = [rec.wheels[k][2] for k in rec.window(release + 3.0, rec.t[-1])]
+            second = round(1.0 / worlds.DT)
+            averages = [abs(sum(speeds[k:k + second])) / second for k in range(len(speeds) - second + 1)]
+            check.ok(len(averages) > 4 * second and max(averages) <= 1.5, f"{label}: at rest 3 s after the release: average over 1 s up to {max(averages, default=99):.2f}")
+            rests.append((max(averages, default=99), f"plant {variant}"))
+            swings, above = 0, False
+            for k in rec.window(release, rec.t[-1]):
+                now = abs(rec.truth[k][1] - balance) > 2.0
+                swings, above = swings + (now and not above), now
+            check.ok(swings <= 2, f"{label}: {swings} swings of pitch above 2 deg after the release")
+        worst_of(check, f"{name}: largest lean while driving", leans, "deg")
+        worst_of(check, f"{name}: at rest, the average speed over any 1 s up to", rests, "")
+
+
+def m7(fw, check):
+    rec = scenario.play(fw, scenario.load("m7-no-frames"))
+    _, end, reason = first_run(rec)
+    sent = rec.notes["start"]
+    check.ok(end is not None and reason == REASON_LINK and abs(end - sent - 3.0) <= 0.02, f"no frames: {describe(rec)}")
+    check.say(f"last frame at {sent:.2f} s, motors off at {end if end is None else round(end, 3)} s, reason {reason}")
+
+
+def m8(fw, check):
+    for fault, within in (("freeze", 21), ("missing", 5), ("jump", 2)):
+        scn = scenario.load("m8-sensor")
+        next(a for a in scn["actions"] if a["do"] == "sensor")["fault"] = fault
+        rec = scenario.play(fw, scn)
+        fw.jump(0.0)
+        _, end, reason = first_run(rec)
+        at = rec.notes["sensor"]
+        ticks = None if end is None else round((end - at) / worlds.DT) + 1
+        check.ok(ticks is not None and reason == REASON_SENSOR and ticks <= within, f"{fault}: {describe(rec)}")
+        check.say(f"{fault}: stopped in {ticks} ticks, reason {reason}")
+
+
+# ---- M9, M10, M11: judged over 20 noise seeds (08-acceptance "Judged over 20 seeds", owner's decision Q23) ----
+
+SEEDS = range(20)
+WORKER: list[fwcore.Firmware] = []
+
+
+def open_library(library: str) -> None:
+    WORKER.append(fwcore.Firmware(Path(library)))
+
+
+def one_seed(job: tuple) -> dict:
+    """One run: {"ended": text or None, "fly": fastest reaction wheel, and what the test measures}."""
+    name, seed, belt, changes, deg, within = job
+    scn = scenario.load(name)
+    if name == "m9-turn":
+        next(a for a in scn["actions"] if a["do"] == "turn")["deg"] = deg
+        scn["duration_s"] = 12.0 + within + 5.0
+    rec = scenario.play(WORKER[0], scn, seed=seed, belt=belt, **changes)
+    start, end, _ = first_run(rec)
+    out = {"ended": None if start is not None and end is None else describe(rec), "fly": peak_fly(rec)}
+    if out["ended"]:
+        return out
+    if name == "m9-turn":
+        at = rec.notes["turn"]
+        origin = rec.truth[at_time(rec, at)][2]
+        if within == 2.5:
+            return {**out, "kept": rec.truth[at_time(rec, at + within)][2] - origin}
+        errors = [(rec.t[k] - at, abs(rec.truth[k][2] - origin - deg)) for k in rec.window(at, at + within + 5.0)]
+        return {**out, "seconds": max((t for t, e in errors if e > 2.0), default=0.0), "error": max(e for t, e in errors if t >= within)}
+    balance = changes["roll_balance"]
+    if name == "m10-calibrate":
+        return {**out, "error": abs(rec.zeros[-1][0] - balance)}
+    estimate = rec.balance_roll[-1][1] if rec.balance_roll else math.inf
+    opposed = statistics.mean((rec.wheels[k][0] - rec.wheels[k][1]) / 2 for k in rec.window(start + 20.0, start + 30.0))
+    return {**out, "error": abs(estimate - balance), "opposed": abs(opposed)}
+
+
+def percentile(values: list[float], share: float) -> float:
+    v = sorted(values)
+    at = share * (len(v) - 1)
+    low = int(at)
+    return v[low] + (at - low) * (v[min(low + 1, len(v) - 1)] - v[low])
+
+
+def judged(check, label: str, runs: list[dict], limits: dict[str, float]) -> None:
+    """limits: measure -> limit. "kept" is the one where more is better."""
+    ended = [r["ended"] for r in runs if r["ended"]]
+    check.ok(not ended, f"{label}: {len(ended)} of {len(runs)} runs ended: {ended[:1]}")
+    check.ok(max(r["fly"] for r in runs) <= 60, f"{label}: a reaction wheel reached {max(r['fly'] for r in runs)}")
+    good = [r for r in runs if not r["ended"]]
+    said = []
+    for what, limit in limits.items():
+        if not good:
+            break
+        value = percentile([r[what] for r in good], 0.05 if what == "kept" else 0.95)
+        check.ok(value >= limit if what == "kept" else value <= limit, f"{label}: {what} {value:.3f} in 19 of 20, limit {limit:g}")
+        said.append(f"{what} {value:.3f} ({limit:g})")
+    check.say(f"{label}: 95 % within {', '.join(said)}")
+
+
+def over_seeds(fw, check, name: str, cases: list[tuple[str, dict, float, float, dict[str, float]]]) -> None:
+    jobs = [(name, seed, worlds.WITH_BELT[0], changes, deg, within) for _, changes, deg, within, _ in cases for seed in SEEDS]
+    with multiprocessing.Pool(initializer=open_library, initargs=(fw.lib._name,)) as pool:
+        runs = pool.map(one_seed, jobs, chunksize=1)
+    for k, (label, _, _, _, limits) in enumerate(cases):
+        judged(check, label, runs[k * len(SEEDS):(k + 1) * len(SEEDS)], limits)
+
+
+def m9(fw, check):
+    over_seeds(fw, check, "m9-turn", [
+        (f"floor {floor:g}, {degrees} deg", {"floor": floor}, degrees, within, {"kept": 12.0} if degrees == 15 else {"seconds": within, "error": 2.0})
+        for floor in (1.0, 2.0) for degrees, within in ((15, 2.5), (90, 37.0), (-90, 37.0), (360, 118.0))])
+
+
+def m10(fw, check):
+    over_seeds(fw, check, "m10-calibrate", [
+        (f"balance {b}", {"roll_balance": b, "roll": b}, 0.0, 0.0, {"error": 0.1}) for b in (2.5, 3.6)])
+
+
+def m11(fw, check):
+    over_seeds(fw, check, "m11-estimate", [
+        (f"balance {b}", {"roll_balance": b, "roll": b}, 0.0, 0.0, {"error": 0.1, "opposed": 10.0}) for b in (2.5, 3.6)])
+
+
+def m17(fw, check):
+    """Sensor faults in the raw data (REVIEW-S6 C3, S2, S3, T2), while it stands after a push."""
+
+    def run(**fault):
+        scn = scenario.load("m17-raw-sensor")
+        next(a for a in scn["actions"] if a["do"] == "sensor").update(fault)
+        rec = scenario.play(fw, scn)
+        at = rec.notes["sensor"]
+        _, end, reason = first_run(rec)
+        span = rec.window(at, (end or rec.t[-1]))
+        before = statistics.mean(rec.estimate[k][0] - rec.truth[k][0] for k in rec.window(at - 1, at)), statistics.mean(
+            rec.estimate[k][1] - rec.truth[k][1] for k in rec.window(at - 1, at))
+        error = max((max(abs(rec.estimate[k][i] - rec.truth[k][i] - before[i]) for i in (0, 1)) for k in span), default=0.0)
+        return rec, None if end is None else end - at, reason, error
+
+    for every, skip, what in ((2, 1, "1 of 2 missing"), (4, 3, "3 of 4 missing"), (3, 1, "1 of 3 missing")):
+        rec, took, reason, error = run(fault="missing", every=every, skip=skip)
+        check.ok(took is not None and took <= 0.5 and reason == REASON_SENSOR and error <= 0.5, f"{what}: {describe(rec)}, angle off by {error:.2f}")
+        check.say(f"{what}: stopped after {-1 if took is None else took:.2f} s, angle off by {error:.2f} deg")
+    rec, took, reason, error = run(fault="missing", every=10, skip=1)
+    check.ok(took is None and error <= 0.5, f"1 of 10 missing: {describe(rec)}, angle off by {error:.2f}")
+    worst = 0.0
+    for axis in (0, 1, 2):
+        for size in (160, 300, 500, 1000, 2000):
+            for sign in (-1, 1):
+                rec, took, reason, error = run(fault="false", axis=axis, deg_s=sign * size)
+                check.ok(took is None and error <= 0.5, f"one false sample, axis {axis}, {sign * size} deg/s: {describe(rec)}, angle off by {error:.2f}")
+                worst = max(worst, error)
+    check.say(f"one false sample of 160 to 2000 deg/s, three axes: stands on, angle off by at most {worst:.2f} deg")
+    rec, took, reason, _ = run(fault="false", axis=0, deg_s=1000, once=False)
+    check.ok(took is not None and took <= 0.03 and reason == REASON_SENSOR, f"false samples for good: {describe(rec)}")
+    rec, took, reason, _ = run(fault="edges", every=2, skip=1)
+    check.ok(took is not None and took <= 0.5 and reason == REASON_SENSOR, f"a false edge in every second tick: {describe(rec)}")
+    rec, took, reason, error = run(fault="edges", every=20, skip=1)
+    check.ok(took is None and error <= 0.5, f"a false edge in every 20th tick: {describe(rec)}, angle off by {error:.2f}")
+
+
+def handled(fw, check, name, event, value, within, reasons, drive_most, idle_first=False):
+    """Hands on the robot: every plant of the normal spread, two seeds. It must stop in time, and the drive wheel must not race.
+    idle_first: while its wheels rest in the hands, the clock waits (Q27, Q33)."""
+    took, fastest = [], 0
+    for variant in range(9):
+        for seed in (0, 1):
+            rec = scenario.play(fw, scenario.load(name), variant=variant, seed=seed)
+            start, end, reason = first_run(rec)
+            at = rec.notes[event] if event == "start" else next(a["at"] for a in scenario.load(name)["actions"] if a["do"] == "hold" and a["value"] == value)
+            in_time = rec.stopped_in_time(at, end, within) if idle_first else end is not None and end - at <= within
+            ok = in_time and (end is None or (end >= at and reason in reasons))
+            drive = max(abs(rec.wheels[k][2]) for k in rec.window(at, (end or rec.t[-1]) + 0.05))
+            check.ok(ok and drive <= drive_most, f"plant {variant}, seed {seed}: {describe(rec)}, drive wheel {drive}")
+            took.append(end - at if end is not None else math.inf)
+            fastest = max(fastest, drive)
+    check.say(f"stopped {min(took):.2f} to {max(took):.2f} s later, the drive wheel reached {fastest}")
+
+
+def m14(fw, check):
+    """REVIEW-S6 S1: started while held with the drive wheel in the air."""
+    handled(fw, check, "m14-air-start", "start", None, 2.02, (REASON_HELD,), 25)  # SF-5 looks from 25 on
+
+
+def m15(fw, check):
+    """REVIEW-S6 C2: grabbed while it balances. While its wheels rest in the hands, the clock waits (Q27)."""
+    handled(fw, check, "m15-grabbed", "hold", True, 3.5, (REASON_FLY_SPEED, REASON_DRIVE_SPEED), 10, idle_first=True)
+
+
+def m16(fw, check):
+    """Lifted off the floor while it balances. While its wheels rest in the hands, the clock waits (Q33)."""
+    handled(fw, check, "m16-lifted", "hold", "air", 3.0, (REASON_FLY_SPEED, REASON_DRIVE_SPEED), 40, idle_first=True)  # never as fast as SF-5 lets it
+
+
+def waiting_clock(_fw, check):
+    """The clock of M15 and M16 itself, on made-up records: 10 s, taken at second 1."""
+    def record(rests: float, wheel=(0, 0, 0), command=(0, 0, 0)) -> scenario.Record:  # rests so long after that, then wheel and command
+        rec = scenario.Record()
+        for k in range(2000):
+            busy = k >= round((1.0 + rests) / worlds.DT)
+            rec.t.append(k * worlds.DT)
+            rec.wheels.append(wheel if busy else (9, -9, 4))
+            rec.cmd.append(command if busy else (999, -999, 2999))
+        return rec
+    for what, busy in (("wheel A", {"wheel": (10, 0, 0)}), ("wheel B", {"wheel": (0, -10, 0)}), ("the drive wheel", {"wheel": (0, 0, 5)}),
+                       ("A's command", {"command": (1000, 0, 0)}), ("B's command", {"command": (0, -1000, 0)}), ("the drive's command", {"command": (0, 0, -3000)})):
+        for rests, end, good in ((0.0, 4.0, True), (0.0, 4.01, False), (0.0, None, False), (5.0, 7.995, True), (5.0, 8.01, False), (5.0, None, False), (0.5, 4.0, True), (0.5, 4.01, False)):
+            check.ok(record(rests, **busy).stopped_in_time(1.0, end, 3.0) == good, f"{what} moves {rests} s after it was taken, stopped at {end}: not judged {good}")
+    check.ok(record(99.0).stopped_in_time(1.0, None, 3.0), "one that rests all the time need not stop")
+    check.say("waits while the wheels rest, then allows 2.0 s; never a shorter time than without it")
+
+
+def m19(fw, check):
+    """Lifted like M16, with a drive motor so weak that its wheel tops out just below the 25 that SF-5 looks for (question Q29).
+    Any clause of SF-5 may be the one that stops it: with the command at its limit that is reason 6."""
+    took, early, total = [], 0, 0
+    for variant in PLANTS:
+        for seed in range(10):
+            p = worlds.parameters(variant)
+            p["pitch"]["kv"] = 24.4 / (6000 - p["pitch"]["uc"])
+            rec = scenario.play(fw, scenario.load("m16-lifted"), params=p, seed=seed)
+            start, end, reason = first_run(rec)
+            at = next(a["at"] for a in scenario.load("m16-lifted")["actions"] if a["do"] == "hold" and a["value"] == "air")
+            total += 1
+            if start is None or (end is not None and end < at):
+                early += 1  # such a motor may lose the robot before anybody lifts it
+                continue
+            check.ok(end is not None and end - at <= 3.0 and reason in (REASON_FLY_SPEED, REASON_DRIVE_SPEED, REASON_DRIVE_CMD), f"plant {variant}, seed {seed}: {describe(rec)}, lifted at {at - start:.1f} s")
+            took.append((math.inf if end is None else end - at, f"plant {variant}, seed {seed}, reason {reason}"))
+    check.ok(len(took) >= total // 2, f"only {len(took)} of {total} runs reached the lift")
+    worst_of(check, f"{len(took)} of {total} runs reached the lift: stopped after", took, "s")
+
+
+def m20(fw, check):
+    """CT-11, question Q34: something jerks the body round, the same way every 5 s. The hold's bursts overshoot on a slippery floor; the errors must not add up."""
+    for floor, jolt in ((0.5, 300), (1.0, 600)):  # deg/s2 for 0.1 s: 4 and 7 deg in the middle
+        off = []
+        for variant in PLANTS:
+            for way in (1, -1):
+                jerks = [{"at": 10.0 + 5 * n, "do": "push", "yaw": jolt * way, "seconds": 0.1} for n in range(12)]
+                rec = scenario.play(fw, {"duration_s": 70, "robot": {}, "actions": [{"at": 6.0, "do": "start"}, {"at": 6.2, "do": "hold", "value": False}, *jerks]},
+                                    variant=variant, seed=variant, floor=floor)
+                yaw = [x[2] for x in rec.truth[1800:]]
+                name = f"plant {variant}, {'left' if way > 0 else 'right'}"
+                stood(check, rec, 60, f"floor {floor}, {name}")
+                off.append((max(abs(y - yaw[0]) for y in yaw), name))
+        check.ok(max(off)[0] <= 15.0, f"floor {floor}: turned away by {max(off)[0]:.1f} deg ({max(off)[1]})")
+        worst_of(check, f"floor {floor}, jerked 12 times the same way: off by", off, "deg")
+
+
+def m12(fw, check):
+    """CT-3. First a scripted sensor without a plant: at rest, then the drive wheel to 12 and back, the encoder in whole
+    counts as the robot has it. Then, with a control law, the plant's own motion: the firmware's angles against the truth."""
+    roll, pitch = 3.0, 1.0
+    fw.power_on()
+    speed, counts, worst_rest, worst_drive = 0.0, 0.0, 0.0, 0.0
+    for k in range(2000):
+        t = k * worlds.DT
+        target = 12.0 if 5.0 <= t < 8.0 else 0.0
+        step = max(-24 * worlds.DT, min(24 * worlds.DT, target - speed))  # CT-9's ramp
+        speed += step
+        forward = step / worlds.DT / worlds.DT * worlds.METRES_PER_DRIVE_COUNT
+        r, p = math.radians(roll), math.radians(pitch)
+        accel = [math.sin(p) * math.cos(r) - math.cos(p) * forward / worlds.G, math.sin(r),
+                 math.cos(p) * math.cos(r) + math.sin(p) * forward / worlds.G]
+        imu = [k % 3, 0, 0] + [round(a * worlds.ONE_G) for a in accel]
+        counts += speed
+        whole = round(counts)
+        counts -= whole
+        out, _ = fw.tick([*imu, 0, 0, whole, 24000, 1, 400, 0, 0], b"")
+        error = max(abs(out[9] / 100 - roll), abs(out[10] / 100 - pitch))
+        if 2.0 <= t < 5.0:
+            worst_rest = max(worst_rest, error)
+        elif t >= 5.0:
+            worst_drive = max(worst_drive, error)
+    check.ok(worst_rest <= 0.1, f"at rest: {worst_rest:.2f} deg")
+    check.ok(worst_drive <= 0.3, f"while driving: {worst_drive:.2f} deg")
+    check.say(f"scripted: largest error at rest {worst_rest:.2f} deg, while the wheel changes speed {worst_drive:.2f} deg")
+    if fwcore.HAS_CONTROL:
+        rec = scenario.play(fw, scenario.load("m6-drive"))
+        at = rec.notes["drive"]
+        worst = max(max(abs(e - x) for e, x in zip(rec.estimate[k], rec.truth[k])) for k in rec.window(at - 2.0, at + 8.0))
+        check.ok(first_run(rec)[1] is None and worst <= 0.3, f"driving in the plant: {worst:.2f} deg, {describe(rec)}")
+        check.say(f"driving in the plant: largest error {worst:.2f} deg")
+
+
+def recorded_motion(run_id: str) -> tuple[float, float, float, float]:
+    """The filter on a recording: its gyro and drive encoder as they are, and the accelerometer that belongs to the recorded
+    angles and wheel (the old sensor program's angles are the truth here; it did not record the accelerometer). Returns the
+    largest and the RMS error of roll and pitch while the motors ran."""
+    from_rest = [dict(r) for r in recorded(run_id) if r["t"] >= -2.0]
+    counts = [r["drive"] for r in from_rest]
+    for k, r in enumerate(from_rest):  # the body feels the wheel's real speed, not its whole counts: their mean over 55 ms
+        near = counts[max(0, k - 5):k + 6]
+        r["speed"] = sum(near) / len(near)
+    attitude = Attitude()
+    errors, last = [], from_rest[0]
+    at_rest = raw_of({**last, "gyro_roll": 0.0, "gyro_pitch": 0.0, "gyro_yaw": 0.0}, last)
+    for _ in range(300):  # the recording has no second at rest to start from: this one is made up
+        attitude.step(at_rest, 0, False)
+    for r in from_rest:
+        roll, pitch = attitude.step(raw_of(r, last), int(r["drive"]), r["t"] >= 0.0)
+        if r["t"] >= 0.0 and any(r[k] for k in ("pwm_a", "pwm_b", "pwm_c")):
+            errors.append((roll - r["roll"], pitch - r["pitch"]))
+        last = r
+    rolls, pitches = [abs(e[0]) for e in errors], [abs(e[1]) for e in errors]
+    return max(rolls), max(pitches), math.sqrt(statistics.mean(e * e for e in rolls)), math.sqrt(statistics.mean(e * e for e in pitches))
+
+
+class Attitude:
+    """The firmware's filter alone."""
+
+    def __init__(self):
+        LIBRARY[0].sim_attitude_reset()
+
+    def step(self, raw: list[int], drive: int, motors_on: bool) -> tuple[float, float]:
+        import ctypes
+        out = (ctypes.c_int32 * 3)()
+        LIBRARY[0].sim_attitude((ctypes.c_int32 * 6)(*raw), drive, int(motors_on), out)
+        return out[0] / 100, out[1] / 100
+
+
+LIBRARY: list = [None]
+
+
+def raw_of(r: dict, last: dict) -> list[int]:
+    """The chip's six numbers for a recorded tick: the gyro columns are body axes already (world.py), the accelerometer is
+    gravity in the body plus the drive wheel's push."""
+    a, b = math.radians(r["roll"]), math.radians(r["pitch"])
+    push = (r["speed"] - last["speed"]) * worlds.METRES_PER_DRIVE_COUNT / worlds.DT / worlds.DT / worlds.G
+    accel = [math.sin(b) * math.cos(a) - math.cos(b) * push, math.sin(a), math.cos(b) * math.cos(a) + math.sin(b) * push]
+    return [round(r["gyro_roll"]), -round(r["gyro_pitch"]), round(r["gyro_yaw"])] + [worlds.clamp(x * worlds.ONE_G) for x in accel]
+
+
+def m18(fw, check):
+    """Reaction wheels that answer more weakly than the model's, as warm motors on a low battery do: it must still do everything (S9)."""
+    for strength in (0.9, 0.8, 0.7):
+        sway = []
+        for variant in PLANTS:
+            for seed in range(4):
+                rec = scenario.play(fw, scenario.load("m18-weak"), variant=variant, seed=seed, strength=strength)
+                stood(check, rec, 34.0, f"motors at {strength:.0%}, plant {variant}, seed {seed}")
+                sway.append((statistics.pstdev(rec.truth[k][0] for k in rec.window(8, 12)), f"plant {variant}, seed {seed}"))
+        worst_of(check, f"motors at {strength:.0%}: sideways sway", sway, "deg")
+
+
+def att(fw, check):
+    """Not one of 08-acceptance's: the filter on the data pack's real gyro. The comparison is with the old sensor program,
+    which is no exact truth: its pitch moves by up to 1.5 deg against its own gyro while the robot drives (run u10-10)."""
+    with open(PACK / "runs" / "index.csv", encoding="utf-8") as f:
+        ids = [row["run"] for row in csv.DictReader(f) if row["source"] == "usb" and float(row["seconds_on"]) >= 8.0]
+    results = {run_id: recorded_motion(run_id) for run_id in ids}
+    for run_id, (_, _, rms_roll, rms_pitch) in results.items():
+        check.ok(rms_roll <= 0.5 and rms_pitch <= 0.5, f"{run_id}: RMS error roll {rms_roll:.2f}, pitch {rms_pitch:.2f} deg")
+    worst = [max(r[i] for r in results.values()) for i in range(4)]
+    middle = [statistics.median(r[i] for r in results.values()) for i in range(4)]
+    check.ok(middle[2] <= 0.3 and middle[3] <= 0.3, f"median RMS error: roll {middle[2]:.2f}, pitch {middle[3]:.2f} deg")
+    check.say(f"{len(ids)} runs, median of the largest error: roll {middle[0]:.2f}, pitch {middle[1]:.2f} deg; of the RMS "
+              f"{middle[2]:.2f} and {middle[3]:.2f}")
+    check.say(f"worst run: largest error roll {worst[0]:.2f}, pitch {worst[1]:.2f} deg; RMS {worst[2]:.2f} and {worst[3]:.2f}")
+
+
+def port(fw, check):
+    """AT-2: the C plant against the data pack's Python plant, the same random numbers, commands and faults."""
+    import random
+    cases = [(v, b, f, {}) for f in (False, True) for b in (False, True) for v in (0, 4, 8, 13)]
+    cases += [(v, b, True, ground) for b in (False, True) for v, ground in ((0, {"resist": 3.0}), (4, {"slope": 4.0}), (8, {"resist": 1.5, "slope": -3.0}))]
+    cases += [(v, b, True, {"hands": hands}) for b in (False, True) for v, hands in ((0, (2.0, 0.2, 1.0)), (4, (5.0, 0.7, 0.3)))]
+    for variant, belt, full, ground in cases:
+        hands = ground.get("hands")
+        params = {**worlds.parameters(variant, belt=belt, full=full), **ground}
+        pair = [kind(params, 3.4, 1.2, 1, 7, fw.lib) for kind in (worlds.Reference, worlds.World)]
+        rng, worst = random.Random(variant), 0.0
+        for k in range(3000):
+            for w in pair:
+                if k == 0:
+                    w.set(held=True, hands=hands)
+                elif hands and k in (100, 200):  # in the air, on the floor again. Short: inside the play it is free to fall, and rounding grows 25-fold in 80 ticks
+                    w.set(held="air" if k == 100 else True)
+                elif hands and k == 150:
+                    w.push(60.0, -40.0, 100.0, 0.1)
+                elif k == (260 if hands else 60):
+                    w.set(held=False, hands=None)
+                elif k == 300:
+                    w.push(60.0, -40.0, 100.0, 0.1)
+                elif k == 900:
+                    w.set(block_a=True, floor=2.0)
+                elif k == 1100:
+                    w.set(block_a=False, held="air")
+                elif k == 1300:
+                    w.set(held=False)
+            # commands that hold it up for a while: a rough hand-made balance, with jumps
+            s = pair[0].sensed
+            u = -2500 * (s["roll"] - 2.9) - 18 * s["gyro_roll"] + rng.uniform(-200, 200)
+            v = 900 * (s["pitch"] - 0.65) + 8 * s["gyro_pitch"] + rng.uniform(-400, 400)
+            cmd = (round(max(-3500, min(3500, u))), round(max(-3500, min(3500, -u))), round(max(-6000, min(6000, v))))
+            for w in pair:
+                w.step(*cmd, k % 1000 < 980)
+            a, b = pair[0].sensors(), pair[1].sensors()
+            check.ok(a[0] == b[0] and a[1] == b[1], f"plant {variant}, tick {k}: sensors {a} and {b}")
+            worst = max(worst, *(abs(pair[0].sensed[x] - pair[1].sensed[x]) for x in ("roll", "pitch", "yaw")))
+        check.ok(worst <= 1e-6, f"plant {variant}: angles differ by {worst:.2g}")
+        check.say(f"plant {variant}{' with a slack belt' if belt else ''}{'' if full else ', small angles'}{', on ' + str(ground) if ground else ''}: 3000 ticks, largest difference {worst:.1g} deg, fallen {bool(pair[0].plant.fallen)}")
+
+
+def loaded_floor(fw, check):
+    """dyn.ground(): rolling resistance and slope under the drive wheel do what statics says. Commands straight to the plant, no firmware."""
+    def rolls(belt, command, seconds=4.0, **ground):
+        """The wheel's speed and the body's acceleration at the end. The body is upright and set still every tick, so it gives no push of its own."""
+        p = {**worlds.parameters(0, ideal=True, belt=belt), **ground}
+        w = worlds.Reference(p, p["place"]["roll_balance"], p["place"]["pitch_balance"])
+        for _ in range(round(seconds / worlds.DT)):
+            w.plant.p.update(th=0.0, om=0.0)
+            w.plant.s.update(r=0.0, wr=0.0)
+            w.step(0, 0, command, True)
+        return w.plant.rolling(), w.plant.p["om"] / worlds.DT
+
+    for belt in (True, False):
+        p = worlds.parameters(0, belt=belt)
+        q, lever = p["pitch"], p["body"]["lever"]
+        name = "belt" if belt else "older drive"
+        free, _ = rolls(belt, -3000)
+        for resist in (1.0, 3.0):
+            slower, pushed = rolls(belt, -3000, resist=resist)
+            _, alone = rolls(belt, -3000)
+            load = q["w2"] * resist / (-q["c"] * (1 - lever)) * q["tau"]  # counts a tick the load takes away
+            check.ok(abs(free - slower - load) < 0.15, f"{name}, resistance {resist}: {free - slower:.2f} slower, statics {load:.2f}")
+            # on the carpet the body is pushed back by as much as `resist` degrees of lean hold; what it feels of the speed itself is less by the difference
+            expect = -q["w2"] * resist - (free - slower) * (q["cv"])
+            check.ok(abs(pushed - alone - expect) < 0.1 * q["w2"] * resist, f"{name}, resistance {resist}: body {pushed - alone:.0f} deg/s2, statics {expect:.0f}")
+        stands, _ = rolls(belt, 0, resist=1.0, slope=1.0)
+        down, _ = rolls(belt, 0, slope=8.0)
+        check.ok(abs(stands) < 1e-9, f"{name}: rolls at {stands:.2f} on a slope the carpet holds")
+        up, _ = rolls(belt, -3000, slope=4.0)
+        back, _ = rolls(belt, 3000, slope=4.0)
+        check.ok(up < free - 0.1 and abs(back) > free + 0.1, f"{name}: uphill {up:.1f}, downhill {back:.1f}, level {free:.1f}")
+        check.say(f"{name}: at 3000 PWM {free:.1f} counts a tick, {rolls(belt, -3000, resist=3.0)[0]:.1f} on a carpet that holds 3 deg of lean, "
+                  f"{up:.1f} up and {back:.1f} down a slope of 4 deg; left alone on 8 deg it rolls at {down:.1f}")
+
+
+def soft_hands(fw, check):
+    """dyn.hand(): hands that give way hold the body where statics says: pushed evenly, it comes to rest half the play and the spring's give away.
+    Let go of, it is a free body again. No firmware."""
+    for held in (True, "air"):
+        for hz, play in ((2.0, 1.0), (5.0, 0.0)):
+            for way in (-1, 1):
+                p = worlds.parameters(0, ideal=True)
+                w = worlds.Reference(p, p["place"]["roll_balance"], p["place"]["pitch_balance"])
+                w.set(held=held, hands=(hz, 0.7, play))
+                w.push(60.0 * way, 60.0 * way, 0.0, 10.0)
+                for _ in range(1000):
+                    w.step(0, 0, 0, True)
+                for name, angle, gravity in (("roll", w.plant.s["r"], p["side"]["w2r"]), ("pitch", w.plant.p["th"], p["pitch"]["w2"])):
+                    spring = (2 * math.pi * hz) ** 2
+                    expect = way * (60.0 + spring * play / 2) / (spring - gravity)  # spring * (x - play / 2) = push + gravity * x
+                    check.ok(abs(angle - expect) < 0.05 * abs(expect) + 0.01, f"held {held}, {hz} Hz, play {play}: {name} {angle:.3f}, statics {expect:.3f} deg")
+                w.set(held=False, hands=None)
+                for _ in range(400):
+                    w.step(0, 0, 0, True)
+                check.ok(bool(w.plant.fallen), f"held {held}, {hz} Hz: let go of, it did not fall")
+    check.say("an even push of 60 deg/s2 moves it by half the play and what the spring gives, as computed; on the floor and in the air, 2 and 5 Hz")
+
+
+def rigid_body(_fw, check):
+    """body.py against the laws it must obey, which nowhere enter its equations: with no forces but gravity the energy and the turning momentum about
+    the vertical stay as they are; rolling and turning, Newton's law holds for the positions in the room; and for small motions it is dyn.py."""
+    import numpy as np
+
+    import body
+    import dyn
+    deg = math.pi / 180
+    w2r, w2 = 68.0, 49.39
+    mass, inertia, axle, above = body.constants(w2r, w2, body.BODY)
+    inertia, arm = np.array(inertia), np.array((0.0, 0.0, above))
+
+    def change(x, h, speed):  # x: roll, pitch, their rates, the heading's rate, heading, place of the wheel
+        matrix, b = body.equations(w2r, w2, body.BODY, *x[:5], speed, 0.0, h, (0.0, 0.0))
+        return np.array([x[2], x[3], *np.linalg.solve(matrix, b), x[4], speed * math.cos(x[5]), speed * math.sin(x[5])])
+
+    def onward(x, h, speed, dt):
+        k1 = change(x, h, speed)
+        k2 = change(x + dt / 2 * k1, h, speed)
+        k3 = change(x + dt / 2 * k2, h, speed)
+        return x + dt / 6 * (k1 + 2 * k2 + 2 * k3 + change(x + dt * k3, h, speed))
+
+    def motion(x, h, speed):
+        """energy, momentum about the body's axes, the mass's velocity and its place from the wheel"""
+        up, back, side, radius = body.directions(*x[:2])
+        frame = x[2] * back + x[4] * up
+        spin, place = frame + x[3] * side, axle * radius + arm
+        v = -speed * back + np.cross(frame, axle * radius) + np.cross(spin, arm)
+        turning = inertia * spin + np.array((h[0], 0.0, h[1]))
+        return 0.5 * mass * v @ v + 0.5 * spin @ (inertia * spin) + mass * body.G * place @ up, turning, v, place
+
+    for h in ((0.0, 0.0), (0.8, 1.5), (-0.5, 2.5)):  # 2.5: both reaction wheels near 60 units
+        x = np.array([0.05, 0.03, 0.1, -0.2, 0.7, 0.0, 0.0, 0.0])
+        laws = []
+        for _ in range(2):
+            energy, turning, v, place = motion(x, h, 0.0)
+            laws.append((energy, (turning + mass * np.cross(place, v)) @ body.directions(*x[:2])[0]))
+            for _ in range(2500):
+                x = onward(x, h, 0.0, 2e-4)
+        check.ok(abs(laws[0][0] - laws[1][0]) < 1e-7 and abs(laws[0][1] - laws[1][1]) < 1e-7, f"wheels' momentum {h}: energy and momentum {laws}")
+
+    h, speed, dt = (0.8, 1.5), 0.6, 1e-3
+    x, seen = np.array([0.05, 0.03, 0.1, -0.2, 0.9, 0.3, 0.0, 0.0]), []
+    for _ in range(301):
+        up, back, side, _ = body.directions(*x[:2])
+        level = np.vstack([back, np.cross(up, back), up])
+        turn = np.array([[math.cos(x[5]), -math.sin(x[5]), 0], [math.sin(x[5]), math.cos(x[5]), 0], [0, 0, 1]]) @ np.diag([-1.0, -1.0, 1.0]) @ level
+        _, turning, _, place = motion(x, h, speed)
+        wheel = np.array([x[6], x[7], 0.0])
+        seen.append((wheel, wheel + turn @ (place - arm), wheel + turn @ place, turn @ turning, turn @ back, turn @ side))
+        for _ in range(10):
+            x = onward(x, h, speed, dt / 10)
+    worst = 0.0
+    for k in range(20, 280, 20):
+        force = mass * ((seen[k + 1][2] - 2 * seen[k][2] + seen[k - 1][2]) / dt ** 2 + np.array([0.0, 0.0, body.G]))
+        turning = (seen[k + 1][3] - seen[k - 1][3]) / (2 * dt)
+        wheel, hub, centre, _, back, side = seen[k]
+        about = [turning + np.cross(centre - at, force) for at in (wheel, hub)]
+        worst = max(worst, abs(about[0] @ back), abs(about[0][2]), abs(about[1] @ side))
+    check.ok(worst < 1e-3, f"Newton's law while rolling and turning: {worst:.2g} of the body's own torques left over")
+
+    side, pitch = worlds.parameters(0, belt=True)["side"], worlds.parameters(0, belt=True)["pitch"]
+    off = []
+    for size in (0.1, 1.0):
+        s = dict(sa=20 * size, sb=-15 * size, r=1.0 * size, wr=8 * size, wy=0.0, y=0.0)
+        p = dict(th=1.5 * size, om=-6 * size, v=2 * size, ua=0.0, gap=0.0, vm=2 * size, vb=2 * size)
+        full = dyn.full_step(side, pitch, body.BODY, s, p, 900 * size, -700 * size, 800 * size, True)
+        flat = dyn.side_step(side, s, 900 * size, -700 * size, True), dyn.belt_step(pitch, p, 800 * size)
+        off.append(max(abs(full[0]["wr"] - flat[0]["wr"]), abs(full[1]["om"] - flat[1]["om"])))
+    check.ok(off[0] < 0.02 * off[1] and off[1] < 0.1, f"small motions: off by {off} deg/s a tick, not going down with the square")
+    check.say(f"energy and momentum kept over 0.5 s; Newton's law to {worst:.1g}; from dyn.py {off[1]:.3f} deg/s a tick apart in an ordinary motion, "
+              f"{off[0]:.5f} in one a tenth as large")
+
+
+def recorded(run_id: str) -> list[dict]:
+    with gzip.open(PACK / "runs" / f"{run_id}.csv.gz", "rt", encoding="utf-8") as f:
+        return [{k: float(v) for k, v in row.items()} for row in csv.DictReader(f)]
+
+
+def m13(fw, check):
+    """CT-18: the belt is not the one the settings were made for. It stands, takes a push from behind and comes to rest."""
+    for setting, limit in ((None, None), (0, None), (30, None), (200, None), (85, 250), (85, 1000)):
+        for slack in (0.0, 4.0, 8.5, 14.0):
+            scn = scenario.load("m13-belt")
+            if setting is not None:
+                scn["actions"] += [{"at": 1.0, "do": "command", "code": 0x61, "arg": 0}, {"at": 1.5, "do": "settings", "values": [setting] + [limit] * (limit is not None)}]
+            rec = scenario.play(fw, scn, belt=True, slack=slack)
+            label = f"slack {slack:g} counts, set to {'the built-in value' if setting is None else f'{setting / 10:g}'}{'' if limit is None else f', limit {limit}'}"
+            stood(check, rec, 20.0, label)
+            check.ok(not any(f & 128 for f in rec.flags), f"{label}: the settings frame was refused")
+            calm = rec.window(10.0, 16.0)
+            lean = [rec.truth[k][1] for k in calm]
+            if setting is None:
+                check.ok(statistics.pstdev(lean) <= 0.6, f"{label}: sway front to back {statistics.pstdev(lean):.2f} deg")
+            check.say(f"{label}: {describe(rec)}, sway front to back {statistics.pstdev(lean):.2f} deg")
+
+
+def replay_control(fw, run_id: str, until: float, at_tick=None) -> list[int]:
+    """Feeds a recorded run (motors on) to the control law; its commands are not used. Returns its last outputs."""
+    fw.control_reset()
+    out = [0] * 5
+    for n, r in enumerate(r for r in recorded(run_id) if 0.0 <= r["t"] <= until):
+        if at_tick:
+            at_tick(r["t"])
+        counts = [int(r["fly_a"] * 20), int(r["fly_b"] * 20), int(r["drive"])]
+        inputs = [round(r["roll"] * 100), round(r["pitch"] * 100), round(r["yaw"] * 100), *counts, int(n == 0)]
+        out = fw.control_step(inputs, [r["gyro_roll"], r["gyro_pitch"], r["gyro_yaw"]])
+    return out
+
+
+def r5(fw, check):
+    for run_id, lean in (("2026-12-14-s4-03", 3.48), ("2026-12-14-s4-09", 3.58), ("2026-12-14-s5-00", 3.11),
+                         ("2026-12-13-u10-7-00", 3.05)):
+        estimate = replay_control(fw, run_id, 12.0)[3]  # hundredths, as reported: compared exactly
+        check.ok(abs(estimate - round(lean * 100)) <= 10, f"{run_id}: estimate {estimate / 100:.2f}, mean lean {lean}")
+        check.say(f"{run_id}: estimate {estimate / 100:.2f}, mean lean {lean}")
+
+
+def r6(fw, check):
+    for run_id, roll, by in (("2026-12-14-s5-00", 3.07, 8.0), ("2026-12-14-s4-03", 3.49, 12.0)):
+        state = {"asked": False, "taken": None}
+
+        def at_tick(t, state=state):
+            if not state["asked"] and t >= 1.7:
+                state["asked"] = bool(fw.lib.sim_control_calibrate())
+            elif state["asked"] and state["taken"] is None and not fw.lib.sim_control_calibrating():
+                state["taken"] = t
+
+        replay_control(fw, run_id, by, at_tick)
+        zero = fw.lib.sim_zero_roll_cd() / 100
+        check.ok(state["taken"] is not None and abs(zero - roll) <= 0.05, f"{run_id}: zero {zero:.2f}, taken at {state['taken']}")
+        check.say(f"{run_id}: zero {zero:.2f}, taken at {state['taken']}")
+
+
+def smoke(fw, check):
+    """Not one of 08-acceptance's: nothing moves without a start, and every scenario file plays with every action."""
+    scn = scenario.load("m1-stand")
+    scn["actions"] = [a for a in scn["actions"] if a["do"] != "start"]
+    scn["duration_s"] = 9
+    rec = scenario.play(fw, scn)
+    check.ok(not rec.runs() and all(c == (0, 0, 0) for c in rec.cmd), "something moved without a start")
+    for path in sorted(scenario.SCENARIOS.glob("*.json")):
+        scn = scenario.load(path.stem)
+        rec = scenario.play(fw, scn, stop_after_run=None)
+        check.ok(len(rec.t) == round(scn["duration_s"] / worlds.DT), f"{path.stem}: {len(rec.t)} ticks")
+        check.ok(rec.runs() != [], f"{path.stem}: it never started (reason {rec.reason[-1]})")
+    check.say(f"{len(list(scenario.SCENARIOS.glob('*.json')))} scenario files played")
+
+
+BOTH_DRIVES = ("M1", "M2", "M3", "M4", "M5", "M6", "M9", "M10", "M11", "M12", "M14", "M15", "M16", "M17", "M18", "M19", "M20")  # on the plant with the belt and on the older one
+
+
+# id -> (function, what it needs beyond the firmware of today, title)
+TESTS = {
+    "PORT": (port, "", "the C plant equals the data pack's (AT-2)"),
+    "BODY": (rigid_body, "", "the body's full motion obeys mechanics"),
+    "FLOOR": (loaded_floor, "", "carpet and slope under the drive wheel obey statics"),
+    "HANDS": (soft_hands, "", "hands that give way obey statics"),
+    "CLOCK": (waiting_clock, "", "the clock of M15 and M16 waits while the wheels rest, and only then"),
+    "SMOKE": (smoke, "", "nothing moves without a start; every scenario file plays"),
+    "M1": (m1, "control", "stands 30 s: nominal and spread plants, extra sensor delay"),
+    "M2": (m2, "control", "pushes leaning 1.5 deg sideways and 3 deg front are caught"),
+    "M3": (m3, "control", "held start: balances; held 3 s: stops with reason 11"),
+    "M4": (m4, "control", "a blocked reaction wheel stops the run within 1 s"),
+    "M5": (m5, "", "a push past recovery stops with reason 1"),
+    "M6": (m6, "control", "forward 12 for 3 s, then released (CT-9)"),
+    "M7": (m7, "", "no frames after the start: stop at 3.0 s, reason 7"),
+    "M8": (m8, "", "sensor frozen, samples missing, a 12 deg jump: reason 8"),
+    "M9": (m9, "control", "turns: one burst, 90 and 360 deg, two floors"),
+    "M10": (m10, "control", "calibration C1 finds the balance point"),
+    "M11": (m11, "control", "wrong zeros: the estimate finds the balance point"),
+    "M12": (m12, "", "angles hold while the drive wheel accelerates (CT-3)"),
+    "M13": (m13, "control", "belt slack other than the setting (CT-18)"),
+    "M14": (m14, "control", "started with the drive wheel in the air: reason 11, the wheel does not race"),
+    "M15": (m15, "control", "grabbed while it balances: it stops"),
+    "M16": (m16, "control", "lifted while it balances: it stops"),
+    "M17": (m17, "control", "raw sensor faults: samples missing or false, false edges"),
+    "M18": (m18, "control", "reaction wheels' motors weak: warm, battery low"),
+    "M19": (m19, "control", "lifted with a weak drive motor: it stops (SF-5, third clause)"),
+    "M20": (m20, "control", "jerked round the same way again and again: the heading holds (CT-11, Q34)"),
+    "ATT": (att, "", "the attitude filter on the recorded runs"),
+    "R5": (r5, "control", "balance-point estimate on recorded runs"),
+    "R6": (r6, "control", "calibration waiting for calm, on recorded runs"),
+}
+
+
+def main(argv: list[str]) -> int:
+    names = argv or list(TESTS)
+    fw = fwcore.Firmware(fwcore.build())
+    LIBRARY[0] = fw.lib
+    have = {"": True, "control": fwcore.HAS_CONTROL}
+    results = {}
+    for name in names:
+        function, needs, title = TESTS[name]
+        check = Check()
+        try:
+            function(fw, check)
+            if name in BOTH_DRIVES:
+                worlds.WITH_BELT[0] = False
+                older = Check()
+                function(fw, older)
+                check.failed += [f"older drive model: {line}" for line in older.failed]
+                check.said += [f"older drive model: {line}" for line in older.said]
+        except Exception as error:  # a test that cannot run is an error, pending or not
+            worlds.WITH_BELT[0] = True
+            results[name] = {"status": "ERROR", "title": title, "detail": [f"{type(error).__name__}: {error}"]}
+        else:
+            worlds.WITH_BELT[0] = True
+            if not have[needs]:
+                status = "PENDING"
+                detail = ["pending control law (stand-in linked)", *check.said[:2], *check.failed[:2]]
+            else:
+                status = "FAIL" if check.failed else "PASS"
+                detail = check.failed[:8] or check.said[:16]
+            results[name] = {"status": status, "title": title, "detail": detail}
+        r = results[name]
+        print(f"{r['status']:7} {name:4} {r['title']}")
+        for line in r["detail"]:
+            print(f"             {line}")
+    counts = {s: sum(r["status"] == s for r in results.values()) for s in ("PASS", "FAIL", "PENDING", "ERROR")}
+    print("model tests:", ", ".join(f"{n} {s.lower()}" for s, n in counts.items() if n))
+    (fwcore.BUILD / "results.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return 1 if counts["FAIL"] or counts["ERROR"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

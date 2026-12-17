@@ -1,0 +1,163 @@
+/* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
+/* SPDX-License-Identifier: MIT */
+/*
+ * Numbers fixed by the specification (docs/firmware-spec). One place, so a
+ * reviewer can check each against its requirement id. Nothing here is tunable
+ * at run time: no gain or setting may weaken a safety rule (CT-16).
+ */
+#ifndef FW_DEFS_H
+#define FW_DEFS_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#define FW_VERSION          200u   /* 2.0.0, settings page 4 */
+#define TICK_HZ             200u   /* TM-1: one control step per 5 ms */
+#define TICKS_FROM_MS(ms)   ((uint32_t)(ms) / 5u)
+
+/* Angles are in centi-degrees (0.01 deg), speeds in the data pack's units. */
+#define CD(deg_x100)        ((int32_t)(deg_x100))
+
+/* F2 mode byte (02-protocol). */
+typedef enum {
+    MODE_OFF = 0,        /* disarmed: motors off */
+    MODE_STARTING = 1,   /* soft start: motors on, limited (CT-13) */
+    MODE_RUNNING = 2,    /* balancing */
+    MODE_FAULT_HOLD = 3, /* stopped by a rule; no start until still (SF-12) */
+    MODE_HW_FAULT = 4    /* until power-off (SF-20) */
+} fw_mode_t;
+
+/* Reasons, settings page 4 field J (02-protocol). */
+typedef enum {
+    REASON_NONE = 0,
+    REASON_TILT = 1,
+    REASON_BATTERY = 2,
+    REASON_FLY_SPEED = 3,
+    REASON_FLY_CMD = 4,
+    REASON_DRIVE_SPEED = 5,
+    REASON_DRIVE_CMD = 6,
+    REASON_LINK = 7,
+    REASON_SENSOR = 8,
+    REASON_WATCHDOG = 9,
+    REASON_LATE = 10,
+    REASON_HELD = 11,
+    REASON_START_POSTURE = 20,
+    REASON_START_MOVING = 21,
+    REASON_START_WHEEL = 22,
+    REASON_START_BATTERY = 23,
+    REASON_START_UNSETTLED = 24,
+    REASON_START_SAVING = 25,
+    REASON_START_NO_LINK = 26,
+    REASON_START_HW_FAULT = 27,
+    REASON_START_TRIAL = 28
+} fw_reason_t;
+
+/* F3 event numbers beyond the supervisor's (02-protocol, "F3"). */
+#define EVENT_SETTINGS  7
+#define EVENT_COMMAND   8
+#define SETTINGS_EVENT_TAKEN    1
+#define SETTINGS_EVENT_REFUSED  2
+#define SETTINGS_EVENT_SAVED    3
+#define SETTINGS_EVENT_FAILED   4
+#define SETTINGS_EVENT_DEFAULTS 5
+
+/* Flags (02-protocol). Page 4 shows only FLAGS_V1_MASK; F2 carries all. */
+#define FLAG_SAVED_IN_USE     1u
+#define FLAG_NO_SAVED_BLOCK   2u
+#define FLAG_UNSAVED_CHANGES  4u
+#define FLAG_WATCHDOG_RESET   8u
+#define FLAG_CAL_REFUSED      16u
+#define FLAG_TURNING          32u
+#define FLAG_CALIBRATING      64u
+#define FLAG_CMD_REFUSED      128u
+#define FLAG_HW_FAULT         256u
+#define FLAG_INTERNAL_CLOCK   512u
+#define FLAG_TRIAL            1024u
+#define FLAG_ROLLED_BACK      2048u
+#define FLAGS_V1_MASK         31u   /* what a 1.x app accepts on page 4 */
+
+/* Output limits (HW-4, HW-5). */
+#define FLY_CMD_MAX           3500
+#define DRIVE_CMD_MAX         6000
+
+/* SF-1 tilt. */
+#define SF1_TILT_CD           1500   /* more than 15.00 deg from the zeros */
+#define SF1_TICKS             6
+/* SF-2 battery. */
+#define SF2_STOP_MV           22200
+#define SF2_TICKS             1000
+#define SF2_WARN_MV           22900
+/* SF-3 flywheel speed. */
+#define SF3_FAST              85
+#define SF3_FAST_TICKS        5
+#define SF3_HIGH              72
+#define SF3_HIGH_TICKS        100
+#define SF3_LONG              60     /* S7: the control law holds a runaway wheel just below SF3_HIGH */
+#define SF3_LONG_TICKS        200    /* 1 s (owner's decision Q26, 2026-12-16; was 2 s), counted up at or above, down below */
+/* SF-4 flywheel command at its limit. */
+#define SF4_TICKS             60
+/* SF-5 drive wheel. */
+#define SF5_FAST              40     /* above */
+#define SF5_FAST_TICKS        10
+#define SF5_HIGH              25     /* above */
+#define SF5_HIGH_TICKS        100
+#define SF5_CMD_TICKS         100
+/* Third clause (owner's decision Q29, 2026-12-16): the motor works hard and the body stays where it is. A weak motor in the air
+ * tops out below SF5_HIGH, and its command dips below the limit now and then. */
+#define SF5_EFFORT            5000   /* at or above, either way */
+#define SF5_EFFORT_PITCH_CD   100    /* pitch within 1.00 deg of where the stretch began */
+#define SF5_EFFORT_TICKS      200    /* 1 s in a row */
+#define SF5_EFFORT_LEAN_CD    250    /* S11: told to drive, with 2.50 deg of lean into the work: a carpet, not the air. Simulated: 2.8 or more there */
+#define SF5_EFFORT_GRACE      200    /* ... and for 1 s after it was told to */
+/* SF-21 (S7): a drive wheel that changes speed must tilt the body. One count a tick of the wheel gives the body 7 deg/s the
+   other way, a lean adds what gravity does to it (the data pack's plant); both fade with 0.2 s, and so does what is measured. */
+#define SF21_PUSH_CD_S        700    /* 0.01 deg/s per count a tick */
+#define SF21_FADE_TICKS       40
+#define SF21_EXPECTED_CD_S    7000   /* from 70 deg/s on it says something */
+#define SF21_ANSWER_PERCENT   20     /* less of it than this is no answer */
+#define SF21_TICKS            12     /* 60 ms; the recorded runs never had more than 5 */
+#define SF21_START_DRIVE      15     /* above, in the soft start, with ... */
+#define SF21_START_PITCH_CD   50     /* ... less pitch than this since the start */
+#define SF21_START_TICKS      3
+/* SF-6 dead-man, SF-7 held direction. */
+#define SF6_LINK_TICKS        600    /* 3.0 s */
+#define SF7_HOLD_TICKS        120    /* 0.6 s */
+/* SF-8 angle sensor. */
+#define SF8_MISSING_TICKS     4
+#define SF8_FROZEN_SAMPLES    20
+#define SF8_JUMP_CD           1000   /* more than 10.00 deg between samples */
+#define SF8_STEP_COUNTS       2460   /* S7: 150 deg/s from one sample to the next is no sample. Recorded: at most 39 */
+#define SF8_WINDOW_TICKS      200    /* S7: more than ... */
+#define SF8_WINDOW_MAX        20     /* ... 10 % bad ticks within the last second */
+/* SF-9 late step. */
+#define SF9_START_LATE_US     2500
+#define SF9_DURATION_US       4000
+#define SF9_TIMES             3
+/* SF-12 fault hold, also "lying still for 2 s" (SF-16, SF-19). */
+#define STILL_ANGLE_CD        100
+#define STILL_WHEEL           3      /* below */
+#define STILL_TICKS           400
+/* SF-13 start checks. */
+#define START_NEAR_CD         300    /* within 3.00 deg of the zeros */
+#define START_MOVE_CD         150    /* less than 1.50 deg ... */
+#define START_MOVE_TICKS      100    /* ... over the last 0.5 s */
+#define START_BATTERY_MV      23000
+#define USB_ONLY_MV           6000   /* HW-8 */
+#define START_UPTIME_TICKS    1000   /* 5 s since power-on */
+#define START_LINK_TICKS      200    /* a valid frame within the last 1.0 s */
+/* SF-14 held start, CT-13 soft start. */
+#define SOFT_RAMP_TICKS       50     /* 0.25 s (default) */
+#define SOFT_OPPOSED_BOUND    25     /* opposed speed held within this (default) */
+#define SOFT_ANSWER_ROLL_CD   35
+#define SOFT_CALM_OPPOSED_X2  30     /* opposed under 15: |A - B| under 30 */
+#define SOFT_CALM_TICKS       100    /* 0.5 s */
+#define SF14_LIMIT_TICKS      400    /* 2.0 s */
+#define SF14_FAST_TICKS       200    /* "within the first second" */
+#define SF14_OPPOSED_X2       70     /* opposed reaches 35: |A - B| at 70 */
+/* SF-20 sensor health with the motors off. */
+#define SF20_WINDOW_TICKS     200
+#define SF20_MAX_LATE         20     /* more than 10 % late: hardware fault */
+/* "Lying": further than this from the zeros (QUESTIONS Q6). */
+#define LYING_CD              1500
+
+#endif

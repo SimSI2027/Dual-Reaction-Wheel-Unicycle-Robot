@@ -52,6 +52,67 @@ recorded, held-out runs:
 So: runaway yes or no, flywheel speeds, wind-up and stop times may be claimed from the model within about 25 %. Sideways sway, the drive
 dead zone and the size of the shake may not.
 
+## The slack belt (added 2026-12-15)
+
+The drive part of `params.json` has the motor turn the wheel directly (play: 0.2 counts) and explains the late answer by a long delay
+(4.5 ticks). The recordings say otherwise: **8 to 10 counts of slack, 10 ms of dead time and a slower motor**
+([belt.md](../results/belt.md), [figure 7](../figures/fig7_belt.png)). So there is a second drive: `plant.load(belt=True)`, equations in
+`dyn.belt_step`, numbers in `belt.json`, made by `scripts/belt.py --fit` from the recorded commands alone, with the same four runs held out.
+
+- `load()` without `belt` is unchanged, so everything measured with it before can still be reproduced.
+- The fall (`w2`) and the gyro noise (`ng`) of each variant are kept; motor, belt and the wheel's push on the body are new.
+- The wheel breaks away near 370 PWM with a loose belt. In the table above the older drive needed 710 to 780, the robot 450 to 520.
+- Not fitted in a closed loop, unlike the older drive: only 0.15 s ahead.
+
+## The body without small-angle shortcuts (added 2026-12-15)
+
+`dyn.side_step` and `belt_step` take sin x = x and cos x = 1 and keep leaning, pitching and turning apart. `plant.load(belt=True, full=True)` has
+the same motors and the same fitted numbers, but one rigid body with two spinning wheels in it ([`body.py`](body.py)). For small motions it is the
+old model.
+
+- **What is new**: gravity with the sine, the wheel's push with the cosine; the gyroscopic torques of the reaction wheels; the push to the outside in a curve; the rest of rigid-body
+  mechanics. And a blocked reaction wheel no longer pushes the body.
+- **Checked against the laws it must obey**: energy and turning momentum are kept, Newton's law holds while it rolls and turns (`BODY` in `firmware/tests/model/acceptance.py`).
+- **Seen in the recordings**: pitching with both wheels spinning the same way pushes the body sideways, with the sign body.py gives it, 4 to 5 times its uncertainty (25 runs, [coupling.md](../results/coupling.md)).
+  The size asks for a ratio of the inertias of about 0.3, where the mounting angle says 0.6. The push to the outside in a curve shows as well, with 77 to 96 % of the computed size.
+- **Three ratios of inertia are reasoned, not fitted**: near upright they cancel out of everything the recordings show. The Monte Carlo varies them.
+
+`load()` without `full` is unchanged.
+
+## Carpet and slope (added 2026-12-16)
+
+`dyn.ground()` puts a floor under the drive wheel that resists rolling, rises or falls. **Not fitted: no recording has it.** It is statics on the numbers above:
+
+- `resist`: rolling resistance, given as the lean it can hold, in degrees; that is also the lean it takes to roll on. The one hint from the robot: on the owner's carpet it stood still
+  2.9° off its balance point with almost nothing commanded ([findings](../../../devices/unicycle/findings.md), U7). `slope`: degrees, positive uphill.
+- The motor has to carry the load while the belt is tight. While it is loose, the load slows or rolls the wheel alone. The motor's torque on the wheel also acts on the body; its share follows from `lever` in `body.py`.
+- At 3000 PWM the wheel then does 25 instead of 31 counts a tick on a carpet of 3° (older drive model: 15.2 instead of 16.3).
+- Left out: a body that leans with the wheel stuck is not held by the motor's own friction, as the real one was. Both at 0, which is the default, changes nothing.
+
+Test: `FLOOR` in `firmware/tests/model/acceptance.py`, against statics; the C port is compared with it in `PORT`.
+
+## Hands that give way, and the air (added 2026-12-16)
+
+`held` alone is a clamp. With `hands = (Hz, damping ratio, play in deg)` the body is held by a spring with a damper and some play, on all three angles, from where it was taken (`dyn.hand`). **Not fitted: nobody
+measured hands.** In the air (`held = 'air'`) the drive wheel then neither pushes nor turns the body; the small reaction of its own inertia is left out, and the floor's friction is gone. On the floor the wheel stays blocked, as with the clamp.
+
+For the clamp, too, the simulated accelerometer (`firmware/tests/model/world.py`) no longer feels the drive wheel in the air. Until then it did, and M14, M16 and M19 were easier than they should have been.
+
+Tests: `HANDS` against statics, `PORT` for the C port.
+
+## Fitted again from new recordings (added 2026-12-16)
+
+`scripts/refit.py` does it, and `firmware/scripts/new_recording.py` calls it after an import. The numbers go to a folder of their own; `UNICYCLE_MODEL=<folder>` makes `plant.load()` read them
+from there, and `model/` changes only by decision.
+
+- **Fitted**: both reaction wheels with their motors, the heading, the drive with its belt, the balance point. The spread moves along with the nominal numbers; the belt's is fitted anew unless `--quick` is given.
+- **Not fitted**: how fast the body falls (`w2r`, `w2`) and what a reaction wheel's push does sideways (`kr`). While the robot stands, the balance law hides them: a fit to the 25 long runs gives
+  4 1/s² instead of 68. They belong to the body and change only with it. The noise and the older drive stay as well.
+- **Near a standstill nothing is fitted**: a speed that reads 0 is anything between -1 and 1, and friction then decides differently in the model than it did on the robot.
+- **On the 30 runs of this pack** it finds the belt's numbers again in every digit and the reaction wheels' within 3 % (braking 18 %), and says "the same". It would have the floor hold the robot a
+  little more against turning (`cz` 75 instead of 60, `kz` 2.3 instead of 2.1). That helps two of the four runs that judge it, so the numbers in use stay.
+- **On a made-up robot** with other numbers, recorded in the simulation, it finds them: `firmware/scripts/test_refit.py`.
+
 ## Where it disagrees with the robot (found later)
 
 | Quantity | Model | Robot |

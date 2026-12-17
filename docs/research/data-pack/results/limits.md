@@ -32,5 +32,8 @@
 | 2026-12-14-s4-12 | rework 1.0.0 | 30.12 | 45 | 0.00 | 0.00 | 0 | 0.00 | 9 | 0.00 | 0.18 | app time limit (30 s) |
 | 2026-12-14-s5-00 | rework 1.0.0 | 30.12 | 17 | 0.00 | 0.00 | 0 | 0.00 | 7 | 0.00 | 0.20 | app time limit (30 s) |
 | 2026-12-14-s5-01 | rework 1.0.0 | 29.98 | 31 | 0.00 | 0.00 | 0 | 0.00 | 7 | 0.00 | 0.19 | app time limit (30 s) |
+| 2026-12-16-a-00 | rework 1.0.0 | 0.72 | 65 | 0.12 | 0.00 | 0 | 0.00 | 8 | 0.00 | 0.24 | app (safety) |
+| 2026-12-16-a-01 | rework 1.0.0 | 30.11 | 21 | 0.00 | 0.00 | 0 | 0.00 | 7 | 0.00 | 0.21 | app (time limit) |
+| 2026-12-16-a-02 | rework 1.0.0 | 30.07 | 31 | 0.00 | 0.00 | 0 | 0.00 | 9 | 0.00 | 0.18 | app (time limit) |
 
 Stop rules of the reworked firmware 1.0.0, for comparison: a flywheel at 85 or more for 5 ticks, or at 72 or more for 0.5 s; a flywheel command at its limit (3500) for 0.3 s; drive wheel above 40 for 10 ticks or above 25 for 0.5 s; drive command at 6000 for 0.5 s; an angle step above 10 degrees in one tick. The stock program has none of these.

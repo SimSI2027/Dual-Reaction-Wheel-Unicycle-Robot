@@ -1,0 +1,27 @@
+{
+  "idle": 34763,
+  "running": 49805,
+  "turning": 48300,
+  "burst": 50739,
+  "parts": {
+    "Everything else": 8886.41,
+    "Reading the sensor over its two wires": 16139.0,
+    "Soft-float arithmetic (attitude filter and control law)": 20797.54
+  },
+  "longest_lock": 393,
+  "start_ms": 125.5,
+  "firmware": {
+    "flash": 38424,
+    "ram": 4116
+  },
+  "boot": {
+    "flash": 19728,
+    "ram": 1064
+  },
+  "stack_used": 1156,
+  "check": {
+    "image": 112128,
+    "signature_s": 0.327,
+    "start_s": 0.251
+  }
+}

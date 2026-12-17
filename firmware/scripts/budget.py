@@ -1,0 +1,217 @@
+# Copyright (c) 2026 ED. MIT licence, see LICENSE.
+# SPDX-License-Identifier: MIT
+"""Time and size of the programs build_target.py links, on the emulated chip of tests/target/ (T14). Writes docs/firmware/BUDGET.md.
+
+Needs: ziglang, unicorn, pyelftools, numpy (requirements-tools.txt). Builds only into firmware/build/; no robot.
+"""
+
+from __future__ import annotations
+
+import bisect
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+from elftools.elf.elffile import ELFFile
+
+FW = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(FW / "tests" / "target"), str(FW / "tests" / "model")]
+
+import build_target  # noqa: E402
+import fwcore  # noqa: E402
+import scenario  # noqa: E402
+import world as worlds  # noqa: E402
+import test_target  # noqa: E402
+from chip import CYCLES_PER_INSTRUCTION, FLASH  # noqa: E402
+from rig import Firmware, Host, Robot, new_chip  # noqa: E402
+from unicorn import UC_HOOK_BLOCK  # noqa: E402
+
+DOCS = FW.parent / "docs" / "firmware"
+CLOCK_HZ = 72_000_000
+TICK_LIMIT_MS = 2.0
+WATCHDOG_S = 2.0  # boot_hal_f103.c, WATCHDOG_MS
+UNFED_LIMIT_S = 0.7  # more than that without a feed, and it gets one in between (REVIEW-S6, B2)
+SLOT_A = build_target.PLACES["firmware_a"][0]
+# The busiest second of commands a tick can meet: keys, the joystick, commands and a page of settings, 32 bytes at once.
+BURST = bytes.fromhex("7962080a0d7964002d0a0d7978100010000a0daaaf053132330a0d7962080a0d")
+GROUPS = {
+    "Reading the sensor over its two wires": ("sensor_xfer", "i2c_", "imu_", "read_regs"),
+    "Soft-float arithmetic (attitude filter and control law)": ("float_", "add_any", "mul_any", "pack_any", "unpack_any", "compiler_rt.", "__aeabi_f", "__aeabi_i2f", "__aeabi_ui2f", "sqrtf"),
+}
+
+
+def functions(elf: Path) -> tuple[list[int], list[str]]:
+    with elf.open("rb") as f:
+        found = sorted((s["st_value"] & ~1, s.name) for s in ELFFile(f).get_section_by_name(".symtab").iter_symbols()
+                       if s["st_info"]["type"] == "STT_FUNC")
+    return [a for a, _ in found], [n for _, n in found]
+
+
+def group(name: str) -> str:
+    if name.startswith(("compiler_rt.mem", "__aeabi_mem")):
+        return "Everything else"
+    return next((g for g, starts in GROUPS.items() if name.startswith(starts)), "Everything else")
+
+
+def measure() -> dict:
+    elf = build_target.link("firmware_a")
+    images = {name: build_target.image(build_target.link(name)) for name in build_target.PLACES}
+    chip = new_chip()
+    chip.put(SLOT_A, images["firmware_a"])
+    chip.put(FLASH, images["firmware_a"][:8])
+    chip.power_on()
+    firmware = Firmware(chip)
+    firmware.start()
+    started = chip.seconds
+    world = worlds.World(worlds.parameters(0), roll=3.2, pitch=1.2, seed=3, lib=fwcore.Firmware(fwcore.build()).lib)
+    world.set(held=True)
+    robot = Robot(firmware, world)
+    addresses, names = functions(elf)
+    where: Counter = Counter()
+    chip.in_tick = False
+
+    def profile(_uc, address, size, _user) -> None:
+        if chip.in_tick:
+            where[group(names[bisect.bisect(addresses, address) - 1])] += chip.instructions_in(address, size)
+
+    def play(n: int, what=lambda k: scenario.joystick(None) if k % 40 == 0 else b"") -> list[int]:
+        for k in range(n):
+            chip.bluetooth(what(k))
+            robot.step()
+        return firmware.took[-n:]
+
+    play(1000)
+    idle = play(200)
+    chip.bluetooth(scenario.key(1))
+    play(100)
+    world.set(held=False)
+    running = play(900)
+    turning = play(1200, lambda k: scenario.command(0x10, 900) if k == 0 else scenario.joystick(None) if k % 40 == 0 else b"")
+    if not robot.motors[0]:
+        raise SystemExit("the robot does not stand: the counts mean nothing")
+    chip.uc.hook_add(UC_HOOK_BLOCK, profile)
+    chip.uc.ctl_flush_tb()
+    chip.in_tick = True
+    interrupt = chip.interrupt
+
+    def only_the_tick(number: int) -> int:
+        chip.in_tick = number == 40
+        n = interrupt(number)
+        chip.in_tick = False
+        return n
+
+    chip.interrupt = only_the_tick
+    play(200)
+    parts = {name: n / 200 for name, n in where.items()}
+    burst = play(250, lambda k: BURST)
+    if chip.broken:
+        raise SystemExit(f"rules of the chip broken: {chip.broken[:3]}")
+
+    return {"idle": max(idle), "running": max(running), "turning": max(turning), "burst": max(burst), "parts": parts,
+            "longest_lock": chip.longest_lock, "start_ms": round(started * 1000, 1),
+            "firmware": {"flash": len(images["firmware_a"]), "ram": build_target.ram(build_target.OUT / "firmware_a.elf")},
+            "boot": {"flash": len(images["bootloader"]), "ram": build_target.ram(build_target.OUT / "bootloader.elf")},
+            "stack_used": stack_used(chip), "check": checking()}
+
+
+def checking() -> dict:
+    """The longest time the bootloader leaves the watchdog unfed: while it checks an image that fills its slot, and at the next reset."""
+    images = {name: build_target.image(build_target.link(name)) for name in build_target.PLACES}
+    room = build_target.PLACES["firmware_a"][1]
+    images["firmware_a"] = images["firmware_a"].ljust(room, b"\x5a")
+    chip = test_target.chip_with_loader(images)
+    host = Host(chip)
+    kind, code = host.upload(0, test_target.packed(images, "a", "2.0.0"))
+    if kind != 0x84 or chip.broken:
+        raise SystemExit(f"the full slot was not accepted: {kind:#x} {code.hex()} {chip.broken[:3]}")
+    host.ask(5, b"\0")
+    signature = chip.longest_unfed
+    test_target.until_reset(lambda: chip.run(1_000_000), 400)
+    chip.longest_unfed = 0.0
+    chip.reset()
+    test_target.Firmware(chip).start()
+    return {"image": room, "signature_s": round(signature, 3), "start_s": round(chip.longest_unfed, 3)}
+
+
+def stack_used(chip) -> int:
+    """The RAM above the variables was filled with A7 before the start."""
+    top = 0x2000C000
+    ram = chip.read(0x20000000, 0xC000)
+    end = build_target.symbols(build_target.OUT / "firmware_a.elf")["link_bss_end"] - 0x20000000
+    untouched = next(i for i in range(end, 0xC000) if ram[i:i + 1] != b"\xa7")
+    return top - 0x20000000 - untouched
+
+
+def milliseconds(instructions: float) -> float:
+    return instructions * CYCLES_PER_INSTRUCTION / CLOCK_HZ * 1000
+
+
+def report(r: dict) -> str:
+    worst = max(r["running"], r["turning"], r["burst"])
+    rows = [("Motors off, standing ready", r["idle"]), ("Balancing", r["running"]), ("Turning by 90°", r["turning"]),
+            ("Balancing, 32 bytes of commands in every tick", r["burst"])]
+    limits = {"firmware": build_target.PLACES["firmware_a"][1], "boot": build_target.PLACES["bootloader"][1]}
+    lines = [
+        "# Time and size budget",
+        "",
+        "Made by `python firmware/scripts/budget.py`; do not edit by hand. Measured on the linked programs",
+        "(`scripts/build_target.py`, `-Os`, soft float), run instruction by instruction on an emulated Cortex-M3 with a model",
+        "of the chip around it (`tests/target/`), while the program balances the simulated robot. Invented board values.",
+        "",
+        "## Time of one tick",
+        "",
+        f"Time = instructions × {CYCLES_PER_INSTRUCTION} cycles / 72 MHz. The factor is an assumption for flash with two wait states,",
+        "chosen high; bench test B7 measures the real time. The longest tick found in each state:",
+        "",
+        "| State | Instructions | Estimate |",
+        "|---|---|---|",
+        *[f"| {name} | {n:,} | {milliseconds(n):.2f} ms |" for name, n in rows],
+        "",
+        f"The limit is {TICK_LIMIT_MS:.1f} ms of the 5 ms (05-timing); the longest tick takes {milliseconds(worst):.2f} ms. Where an average balancing",
+        "tick goes:",
+        "",
+        "| Part | Instructions | Estimate |",
+        "|---|---|---|",
+        *[f"| {name} | {n:,.0f} | {milliseconds(n):.2f} ms |" for name, n in sorted(r["parts"].items(), key=lambda x: -x[1])],
+        "",
+        "Nearly all of the sensor's share is the bus itself: 156 bits at 360 kHz (400 is the most it may have, Q35) take 0.43 ms, whatever the program does. If the",
+        "bench shows too little room, the chip's own I2C unit could do that on its own.",
+        "",
+        f"The main loop locks the tick out for at most {r['longest_lock']:,} instructions ({milliseconds(r['longest_lock']) * 1000:.0f} µs). From power-on to the first tick:",
+        f"{r['start_ms']:.0f} ms, without the bootloader.",
+        "",
+        "## The bootloader and its watchdog",
+        "",
+        f"The watchdog resets the chip after {WATCHDOG_S:.1f} s without a feed. The longest times without one, with an image that fills its slot ({r['check']['image']:,} B):",
+        "",
+        "| While | Time, same estimate |",
+        "|---|---|",
+        f"| checking an upload: hash and signature in one go | {r['check']['signature_s']:.2f} s |",
+        f"| checking the image at a reset: hash | {r['check']['start_s']:.2f} s |",
+        "",
+        "## Size",
+        "",
+        "| Program | Flash | Limit | Variables | Stack used |",
+        "|---|---|---|---|---|",
+        f"| Firmware | {r['firmware']['flash']:,} B | {limits['firmware']:,} B (one slot) | {r['firmware']['ram']:,} B | {r['stack_used']:,} B |",
+        f"| Bootloader | {r['boot']['flash']:,} B | {limits['boot']:,} B | {r['boot']['ram']:,} B | not measured |",
+        "",
+        "The chip has 49,152 B of RAM.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def main() -> int:
+    result = measure()
+    (DOCS / "figures").mkdir(parents=True, exist_ok=True)
+    (DOCS / "figures" / "budget.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n")
+    (DOCS / "BUDGET.md").write_text(report(result), encoding="utf-8", newline="\n")
+    print(json.dumps(result))
+    late = milliseconds(max(result["running"], result["turning"], result["burst"])) > TICK_LIMIT_MS
+    return 1 if late or max(result["check"]["signature_s"], result["check"]["start_s"]) > UNFED_LIMIT_S else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

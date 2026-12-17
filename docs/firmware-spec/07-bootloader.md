@@ -49,12 +49,14 @@ Little-endian. The owner's private signing key is never in the repository; its p
   ones). The last record with a correct CRC is the state. When a page is full, the other page is erased, the present state is written as
   its first record, and only then is the full page erased. A power cut at any point leaves a readable state.
 - A record holds: magic, sequence, the confirmed slot, the slot on trial (or none), how often the trial slot was started, per-slot flags
-  (bad, never confirmed), a CRC-16. Both the bootloader and the firmware write records; only the bootloader erases pages, except that the
-  firmware may do the page change above when its confirmation finds a page full.
+  (bad, never confirmed), a CRC-16. Only the bootloader writes records and erases pages (SF-16). The firmware asks for its
+  confirmation with a request word in the backup register and a reset (BL-4). *(Changed in S2: the firmware no longer writes flash.)*
 
 ## At every reset
 
 1. HW-9 (motors off), internal oscillator.
+   - **Confirmation** *(added in S2)*: if the confirm word is in the backup register and a slot is on trial and was started, write
+     "confirmed" for it and clear the word; then go on with this list.
 2. **Update mode** if: the request word is in the backup register (set by the firmware for command `50`; cleared at once), or the user
    button is held for 3 s from power-on, or no slot holds a valid image.
 3. **Trial**: if a slot is on trial, has been started fewer than three times and this reset was not by the watchdog after such a
@@ -62,13 +64,20 @@ Little-endian. The owner's private signing key is never in the repository; its p
 4. **Rollback**: if a slot is on trial and was started three times, or was started and this reset is the watchdog's, the firmware did
    not confirm itself: mark it bad, clear the trial, start the confirmed slot *(owner's decision Q10, 2026-12-14)*, and leave a "rolled back" note in a backup register for the firmware to report.
 5. Otherwise start the confirmed slot.
-6. Before starting a slot: header CRC, magic, vector-table address equal to this slot, image size, and the SHA-256 of the image (about
-   30 ms). A failure marks the slot bad and falls back to the other valid slot, or to update mode if there is none.
+6. Before starting a slot: header CRC, magic, vector-table address equal to this slot, image size, and the SHA-256 of the image
+   (0.25 s for a full slot by the estimate of BUDGET.md *(S7: was "about 30 ms")*). A failure marks the slot bad and falls back to the other valid slot, or to update mode if there is none. Only a slot
+   that was confirmed once counts as a fallback: an image that was merely uploaded is never started except through its trial
+   *(S3: written down as built)*.
+   - **No valid application installed** *(S3: written down as built)*: an empty or unreadable journal, or no slot that may be
+     started and passes its check: the bootloader waits in update mode for an update. The 120 s limit of BL-5 then only leads
+     back to the same waiting.
 7. Start: peripherals back to their reset state, vector table address set, stack pointer loaded, jump to the reset handler.
 
-- **BL-4** The firmware confirms itself by writing a "confirmed" record once its self-test has passed: clock and angle sensor
-  working, settings read, 30 s without a watchdog reset, **and at least one valid Bluetooth frame received** (so that the new firmware
-  can itself be updated again). Motors off while it writes. Before it has confirmed, it refuses starts (reason 28, flag 1024).
+- **BL-4** The firmware confirms itself once its self-test has passed: clock and angle sensor working, settings read, 30 s without a
+  watchdog reset, **and at least one valid Bluetooth frame received** (so that the new firmware can itself be updated again). Then,
+  with the motors off and the robot lying still for 2 s, it puts the confirm word into the backup register and resets; the
+  bootloader writes the "confirmed" record and starts it again *(S2: the firmware used to write the record itself)*. Before it has
+  confirmed, it refuses starts (reason 28, flag 1024).
 
 ## Update protocol
 
@@ -103,6 +112,13 @@ end (2 bytes). Little-endian.
   versions are allowed (going back must stay possible).
 - **BL-8** In update mode the LED blinks twice a second and the status line is not sent; the bootloader answers only update frames.
 - A 60 KB image takes about 70 s at 9600 baud.
+
+What this does not protect against *(S7, from REVIEW-S6, B3 and B4)*:
+
+- **Every start checks the hash, not the signature.** The signature is checked once, at `end`; an image without one cannot become confirmed by way of Bluetooth. But whoever can write
+  the flash over USB with the ROM loader can write an image, its hash and the journal. That needs the robot in hand, its case open and a jumper set.
+- **In update mode anyone in Bluetooth range may erase the slot that is not confirmed**: `begin` needs no signature. The confirmed firmware stays and starts after 120 s; what is lost
+  is the way back to the older one until the next update. The robot enters update mode only with the motors off, lying still, at a command or with its button.
 
 ## Recovery
 

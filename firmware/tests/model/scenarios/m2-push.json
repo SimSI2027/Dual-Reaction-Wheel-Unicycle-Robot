@@ -1,0 +1,10 @@
+{
+  "title": "A push while standing",
+  "duration_s": 20,
+  "robot": {"variant": 0},
+  "actions": [
+    {"at": 6.0, "do": "start"},
+    {"at": 6.0, "do": "hold", "value": false},
+    {"at": 11.0, "do": "push", "roll": 0, "pitch": 0, "seconds": 0.1}
+  ]
+}

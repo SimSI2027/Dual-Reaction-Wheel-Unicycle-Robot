@@ -1,0 +1,10 @@
+{
+  "title": "Pushed past recovery",
+  "duration_s": 12,
+  "robot": {"ideal": true, "roll_balance": 3.0, "pitch_balance": 1.0, "roll": 3.0, "pitch": 1.0},
+  "actions": [
+    {"at": 6.0, "do": "start"},
+    {"at": 6.0, "do": "hold", "value": false},
+    {"at": 6.3, "do": "push", "roll": 600, "seconds": 0.5}
+  ]
+}

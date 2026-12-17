@@ -2,6 +2,8 @@
 hardware. The equations are in dyn.py, the fitted numbers in params.json, how well it fits in MODEL.md.
 
     p = Plant(load())                      # nominal; load('spread')[i] for one of the fitted variants
+    p = Plant(load(belt=True))             # the same with the drive belt's measured slack (belt.json), closer to the robot
+    p = Plant(load(belt=True, full=True))  # and with the body's full motion, no small-angle shortcuts (body.py)
     p.reset(roll=3.0, pitch=1.0)           # standing at these readings (not necessarily in balance)
     s = p.step(pwm_a, pwm_b, pwm_c, enabled=True)
     s['roll'], s['pitch'], s['yaw']        degrees, as the firmware reads them
@@ -15,56 +17,73 @@ Signs are those of the data pack: the arguments are its pwm_a, pwm_b and pwm_c c
 Faults and conditions (attributes, change them at any time):
     held        True: hands hold the robot on the floor: the angles do not answer and the drive wheel cannot roll;
                 'air': held off the floor, the drive wheel turns freely. The flywheels turn in both cases
+    hands       None: they hold like a clamp. (Hz, damping ratio, play in deg): they give way, like a spring with a damper and some play, on all three
+                angles, from where they took it (dyn.hand). Only with the body's full motion; set together with held
     block_a, block_b, block_c   True: that wheel cannot turn
     floor       scale of the floor's friction against turning (1 = the recorded hard floor; a held spin gains about 60 a second)
+    resist, slope   the floor under the drive wheel (dyn.ground): rolling resistance as the lean it can hold, deg (carpet: about 3), and the
+                slope, deg, positive uphill. Both 0 = the recorded floor. Only with the body's full motion
     push(roll=, pitch=, yaw=, seconds=)   an outside push, in deg/s2
     roll_balance, pitch_balance           where it really balances (the zeros stored in the robot are 3.0 and 1.0)
     fallen      set once it lies on the floor; it stays there
 """
 import json
 import math
+import os
 import pathlib
 import sys
 
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import body
 import dyn
 
 ROOT = pathlib.Path(__file__).resolve().parent
+NUMBERS = pathlib.Path(os.environ.get('UNICYCLE_MODEL') or ROOT)   # another folder with params.json and belt.json: a fit on trial
 DT = dyn.DT
 
-def load(which='nominal'):
-    """'nominal' -> one parameter set; 'spread' -> list of all fitted variants (the nominal first)."""
-    j = json.loads((ROOT / 'params.json').read_text())
-    return j['nominal'] if which == 'nominal' else [j['nominal']] + j['spread']
+def load(which='nominal', belt=False, full=False):
+    """'nominal' -> one parameter set; 'spread' -> list of all fitted variants (the nominal first). belt: the drive with a
+    slack belt, each variant with its own fit of it. full: the body as in body.py, with its reasoned ratios."""
+    j = json.loads((NUMBERS / 'params.json').read_text()); sets = [j['nominal']] + j['spread']
+    if belt:
+        b = json.loads((NUMBERS / 'belt.json').read_text())
+        for p, q in zip(sets, [b['nominal']] + b['spread']): p['pitch'] = {'w2': p['pitch']['w2'], 'ng': p['pitch']['ng'], **q}
+    if full:
+        for p in sets: p['body'] = dict(body.BODY)
+    return sets[0] if which == 'nominal' else sets
 
 class Plant:
     def __init__(self, params=None, seed=0):
         self.P = json.loads(json.dumps(params or load())); self.rng = np.random.default_rng(seed)
         self.side = {k: (tuple(v) if isinstance(v, list) else float(v)) for k, v in self.P['side'].items()}
         self.pit = {k: float(v) for k, v in self.P['pitch'].items()}
-        self.sen = self.P['sense']; self.place = self.P['place']
+        self.body = self.P.get('body'); self.belt = 'slack' in self.pit; self.sen = self.P['sense']; self.place = self.P['place']
         self.roll_balance = self.place['roll_balance']; self.pitch_balance = self.place['pitch_balance']
-        self.held = False; self.block_a = self.block_b = self.block_c = False; self.floor = 1.0
+        self.held = False; self.hands = self.grip = None; self.block_a = self.block_b = self.block_c = False; self.floor = 1.0; self.resist = self.slope = 0.0
         self.reset()
 
     def reset(self, roll=None, pitch=None, yaw=0.0, sa=0.0, sb=0.0, v=0.0):
         """Upright and still at these readings. Default: exactly in balance."""
         self.x = 0.0; self.arc = 0.0                   # drive wheel position, counts; heading change of this tick from rolling
-        self.p = dict(th=0.0, om=0.0, v=float(v), ua=0.0, gap=0.0, vm=float(v))
+        self.p = dict(th=0.0, om=0.0, v=float(v), ua=0.0, gap=0.0, vm=float(v), vb=float(v))
         r = 0.0 if roll is None else roll - self.balance_roll(); th = 0.0 if pitch is None else pitch - self.pitch_balance
         self.s = dict(sa=float(sa), sb=float(sb), r=float(r), wr=0.0, wy=0.0, y=float(yaw))
-        self.p = dict(th=float(th), om=0.0, v=float(v), ua=0.0, gap=0.0, vm=float(v))
+        self.p = dict(th=float(th), om=0.0, v=float(v), ua=0.0, gap=0.0, vm=float(v), vb=float(v))
         self.line = [(0.0, 0.0, 0.0)] * 12             # commands on their way to the motors
-        self.frac = [0.0, 0.0, 0.0]; self.pushes = []; self.fallen = False; self.lying = None; self.t = 0
+        self.frac = [0.0, 0.0, 0.0]; self.grip = None; self.pushes = []; self.fallen = False; self.lying = None; self.t = 0
         return self.sense(0, 0, 0)
+
+    def rolling(self):
+        """The wheel's own speed, counts per tick: the encoder's, unless a slack belt is between them."""
+        return self.p['vb' if self.belt else 'v']
 
     def balance_roll(self):
         """The sideways balance point moves with the place on the floor and a little with the driving speed (seen in every
         recorded run; cause open: tyre, floor, or the recorder's USB cable)."""
         q = self.place; w = 2 * math.pi / q['wob_counts']
-        return self.roll_balance + q['wob_roll'] * (math.sin(w * self.x + q['wob_phase']) - math.sin(q['wob_phase'])) + q['wob_speed'] * self.p['v']
+        return self.roll_balance + q['wob_roll'] * (math.sin(w * self.x + q['wob_phase']) - math.sin(q['wob_phase'])) + q['wob_speed'] * self.rolling()
 
     def push(self, roll=0.0, pitch=0.0, yaw=0.0, seconds=0.1):
         self.pushes.append([roll, pitch, yaw, int(round(seconds / DT))])
@@ -79,16 +98,28 @@ class Plant:
         pr, pp, py = (float(self.rng.normal(0, self.sen[k])) for k in ('jolt_roll', 'jolt_pitch', 'jolt_yaw'))   # small jolts: floor, bearings, cables
         for q in self.pushes: pr += q[0]; pp += q[1]; py += q[2]; q[3] -= 1
         self.pushes = [q for q in self.pushes if q[3] > 0]
-        hold = 1.0 if (self.held or self.fallen) else 0.0
+        hold = 1.0 if (self.held or self.fallen) else 0.0; soft = bool(self.held and self.hands); air = soft and self.held == 'air'
+        if soft:
+            now = (self.s['r'] + self.balance_roll(), self.p['th'] + self.pitch_balance, self.s['y'])
+            self.grip = self.grip or now; hold = 1.0 if self.fallen else 0.0
+            pr += dyn.hand(self.hands, now[0] - self.grip[0], self.s['wr']); pp += dyn.hand(self.hands, now[1] - self.grip[1], self.p['om'])
+            py += dyn.hand(self.hands, now[2] - self.grip[2], self.s['wy'])
+        else: self.grip = None
         b0 = self.balance_roll(); s0 = self.s
         if self.block_a: s0['sa'] = 0.0
         if self.block_b: s0['sb'] = 0.0
-        s = dyn.side_step(self.side, s0, ua, ub, en, v=self.p['v'], hold=hold, push_r=pr, push_y=py, floor=self.floor)
+        stuck = 1.0 if (self.block_c or self.held is True) else 0.0
+        if self.body:
+            on_floor = (self.resist or self.slope) and self.held != 'air'
+            load = dyn.ground(self.pit, self.resist, self.slope, self.body['lever']) if on_floor else (0., 0., 0.)
+            s, p = dyn.full_step(self.side, self.pit, self.body, s0, self.p, ua, ub, uc, en, hold, pr, py, pp, 0.0 if air else self.floor, stuck, (self.block_a, self.block_b), load, air)
+        else:
+            s = dyn.side_step(self.side, s0, ua, ub, en, v=self.rolling(), hold=hold, push_r=pr, push_y=py, floor=self.floor)
+            p = (dyn.belt_step if self.belt else dyn.pitch_step)(self.pit, self.p, uc, hold=hold, push=pp, block=stuck)
         if self.block_a: s['sa'] = 0.0
         if self.block_b: s['sb'] = 0.0
-        p = dyn.pitch_step(self.pit, self.p, uc, hold=hold, push=pp, block=1.0 if (self.block_c or self.held is True) else 0.0)
         self.s = {k: float(v) for k, v in s.items()}; self.p = {k: float(v) for k, v in p.items()}
-        self.x += self.p['v']; self.arc = self.place['arc'] * self.p['v']          # rolling carries the heading along a slight arc
+        self.x += self.rolling(); self.arc = 0.0 if air else self.place['arc'] * self.rolling()          # rolling carries the heading along a slight arc
         self.s['y'] += self.arc
         self.s['r'] += b0 - self.balance_roll()        # the reading stays, the balance point moved under it
         if not self.fallen and (abs(self.s['r']) > 22 or abs(self.p['th']) > 22):

@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-17 (session S15): countdown start finished and merged, privacy scan on GitHub, no robot; firmware 1.0.0 is on the robot. The open firmware is on branch `cleanroom/fw2-framework`.
+Last update: 2026-12-17 (session S16): the open firmware (S2 to S13, `firmware/`) is merged into `main`; before it S15: countdown start, privacy scan on GitHub. No robot. Firmware 1.0.0 is on the robot. **Next: [bench day 2](../firmware/BENCH-DAY-2.md) (prompt in section 6).**
 
 ## 1. Current state
 
@@ -48,7 +48,7 @@ Then three recorded runs of 1.0.0 ([data](../research/data-pack/incoming/2026-12
 its balance point and probably still held), two with a count-down before the start stood 30 s, one of them with a tap forward, back, left and right (reaction wheels 31 at most).
 For the app: the count-down start is built (section 1); open is a wider balance window (the owner finds the start too strict; the limit itself needs the owner's approval); the export's run files are refused by the importer (rounding by
 0.001°, steps with a state frame left out). The robot's display stays dark; the program runs normally.
-Open: that test again with the body free to rock (needs a new flash approval), the drive encoder's sign confirmed by one roll, sensor height, wheel radius, counts per turn.
+Open: that test again with the body free to rock (needs a new flash approval), the drive encoder's sign confirmed by one roll, sensor height, wheel radius, counts per turn: all in [BENCH-DAY-2](../firmware/BENCH-DAY-2.md).
 
 ## 2. Why the reaction wheels run away, and the fix for each
 
@@ -96,27 +96,36 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - **Review of 1.0.0** (private): no critical finding. High: a turn is cut at an absolute reaction wheel speed and the heading held from before it pulls the body
   back (net 1° to 3° of a 0.5 s burst); no soft start, so a held start winds the reaction wheels to 92 to 101; the zero it needs moves between runs and its
   trim is forgotten at each stop. Medium: the dead-man waits for a joystick frame; its loop-time maximum has a timer race (real worst about 2.45 ms).
-- **[Test-data pack](../research/data-pack/README.md)**: 30 runs at 200 Hz (stock and 1.0.0), state frames, the plant model, scripts for every table and
+- **[Test-data pack](../research/data-pack/README.md)**: 33 runs at 200 Hz (stock and 1.0.0), state frames, the plant model, scripts for every table and
   figure. Sanitised: no addresses, ports, names, paths or clock times.
 - **[Clean-room specification](../firmware-spec/README.md)**: hardware map, protocol (version 2.0.0, compatible with 1.x), control (turns as bursts,
   360°, soft start, balance-point estimate, C1 that waits for calm, zeros by value), 20 safety rules with acceptance tests (host, replay, model, bench,
   upright), timing, its own EEPROM layout, a Bluetooth update bootloader with rollback.
 
-## 4b. Open firmware: S2 done on branch `cleanroom/fw2-framework` (not merged; no robot)
+## 4b. Open firmware: where it stands (on `main` since 2026-12-17, never on a robot)
 
-- On that branch: a review of the specification (three errors fixed there), 17 questions in `firmware/QUESTIONS.md` built to the
-  conservative reading (the owner decides Q3, Q5, Q10, Q13, Q14), the architecture, the safety core with host tests (replay R1 passes
-  on all 30 runs) and a work plan of 18 tasks. Its own ledger has the details.
-- **Terminology** (review): a *reaction-wheel unicycle robot*; the two wheels are **reaction wheels**, not flywheels.
-- **Schematic pin facts, approved by the owner (2026-12-14), on `main`:** 6 of the 24 open board values (sensor SCL PB10, SDA PB11,
-  address 0x68; button pressed = low; drive enable high = on; reaction wheel A's encoder on TIM4).
-- **EEPROM, approved by the owner (2026-12-14):** there is an external 24-series EEPROM, SCL PB4, SDA PD2, its own bit-banged bus,
-  device 0xA0, two address bytes (found in the program on the robot). 4 more board values closed, **14 left**
-  ([09-open-points.md](../firmware-spec/09-open-points.md)). Whether a chip answers on this robot has not been seen (O2). SF-16 is unchanged.
-- **Owner's decisions in the specification**, each marked in place: Q3 after a watchdog reset no start until a full power-off; Q5 a
-  failed crystal blocks the start, a missing EEPROM does not (built-in settings, warning); Q10 three trial starts, one if the watchdog
-  fired; Q13 0.2 s between bytes, 1.5 s a frame; Q14 new status page 5 (command `60`).
-- The branch has **none** of these spec changes and its code still follows the old readings (Q3, Q5, Q10, Q13; page 5 is new).
+**[Status page](../firmware/STATUS.md)** with figures, [control law and margins](../firmware/CONTROL.md), [sine study](../firmware/TRIG-STUDY.md), logs of [S5](../firmware/S5-LOG.md),
+[S7](../firmware/S7-LOG.md), [S9](../firmware/S9-LOG.md), [S11](../firmware/S11-LOG.md), [S12](../firmware/S12-LOG.md) and [S13](../firmware/S13-LOG.md), [review S6](../firmware/REVIEW-S6.md).
+
+- In simulation it balances, drives and turns (360° in about a minute). Every simulation uses the full motion of the body since S9.
+- **Of 10,000 fresh made-up robots 5 fall with the slack belt, 5 with the older drive model** (S12), 39 never start (sensor too noisy). Half an hour with warming motors: 296 and 250 of 300. With a fault each: 19,919 of 19,919 as specified.
+- **Delay front to back** is still the thing to measure first: 15 ms more than identified, 53 (belt) and 321 (older drive) of 10,000 fall. **Expect a small rocking at rest.**
+- **New in S9**: heading without the body's sway, weak reaction-wheel motors made up for, gentler driving off, a blocked wheel noticed within 0.9 s, lost event frames sent again, our own float addition and
+  multiplication. Longest step 1.41 ms of 2.0 (estimate, S13).
+- **S10**: a wheel at 60 or more stops the robot after 1 s; a grabbed robot whose wheels rest is no hazard (M15's clock waits, then 2 s); the wheels are let down although the warm gyro drifts.
+- **S11**: a drive command of 5000 or more for 1 s without an answer stops the robot (SF-5, Q29), except while the joystick drives it and it leans 2.5° into the work: 0 false stops in 160,000. The heading's bias follows the sensor's thermometer (Q30).
+- **S12**: the heading hold keeps its target through its own bursts (Q34): on slippery floors 7 of 1000 robots end up more than 20° off instead of 27, the worst 36° instead of 1861°. The lifted robot's clock waits while its wheels rest (Q33).
+- **New recordings** (S12): `python firmware/scripts/new_recording.py <session folder>` imports an export, fits the plant model again and runs the acceptance tests on it ([how](../research/data-pack/README.md#new-recordings)). The three runs of bench day 1 are in (S13): the model in use describes them as well as the older runs. Fitted again: the same, not adopted; that fit just misses M9 (360° on a floor with much grip) and the margin front to back (3.57, limit 3.5).
+- **S13**: the sensor's clock keeps 400 kHz (Q35). **The bench program's own `delay` can call a late sensor GOOD** when the body swings: `sensor_delay.py` on the USB recording decides instead. `fill_and_build.py` checks the last values, builds 2.0.0 as one file for the whole chip
+  (over USB, not signed) and runs it on an emulated robot wired like the real one before it prints the checksum.
+- **Known gaps**: turns on a floor with much grip are near their limits; hands with play let it balance on (Q32, accepted: stop it with Space or by saying "stop", never by grabbing); long drives on heavy carpet or with weak motors end in falls (first long drive: hard floor, full battery).
+- **Bench program** (`firmware/bench/`, `build_target.py --bench`): two builds, without start, balance or button; "look" has no motor code, "push" gives one motor one confirmed push.
+  Day plan: [BENCH-GUIDE](../firmware/BENCH-GUIDE.md).
+- **Tests:** `host_tests.py` (25 programs, R1 to R8, 29 model tests), `test_target.py` (85 checks on an emulated chip), `rare_robots.py` (robots that once fell). At scale: `campaign.py`, `fault_campaign.py`,
+  `soak.py`, `false_stops.py`, `soft_hands.py`, `heading_hold.py`; the automatic fit: `test_refit.py`; the way of a recording through the toolkit, the app's export and the importer: `test_export_chain.py`; on the emulated chip `test_rules.py`, `test_power.py`, `fuzz.py`, `test_bench_day.py`; for bench day 2 `test_sensor_delay.py`, `test_fill_and_build.py`. Run `build_target.py` before a push.
+- **5 board values are open**: counts per turn, wheel radius, sensor height, drive direction seen, sensor delay. A robot build does not compile until all are in. Tests use invented ones (`firmware/tests/board/`), never for the robot.
+- **For the owner:** whether the app may send settings frames for page 6 ([APP-CHANGES](../firmware/APP-CHANGES.md), row 7). Whether 2.0.0 may go onto the chip unsigned, over USB (bench day 2, part E). Later, for updates over Bluetooth: a signing key outside
+  the repository, its public half in `firmware/boot/bl_key.h` (all zeros now), and a program that sends them.
 
 ## 5. Next, in this order
 
@@ -124,29 +133,36 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 
 | Session | Work | Robot |
 |---|---|---|
-| S1 | review of 1.0.0, data pack, specification | done |
-| S2 | framework, safety core, review, work plan (section 4b) | done, on its branch |
-| **S2b** | **the tasks of the work plan (`docs/firmware/WORKPLAN.md` on the branch), in its order, in a fresh clone under [CLEANROOM.md](../firmware-spec/CLEANROOM.md)** | none |
-| S3 | verification: every H, R and M test; an independent review of the code against the specification; clean-room and privacy scan; answer the questions by reviewed changes to the specification | none |
-| S4 | the open points (the owner measures some), then bench tests B1 to B12 and upright tests U1 to U9, one approval at a time. **Needs a new flash approval**: the write tool is locked and "never flash" holds until the owner says otherwise | yes |
+| S1 to S5 | specification and data pack; safety core; the rest of the firmware, bootloader, simulation; the slack belt | done |
+| S6, S7 | independent review, then its whole fix list ([S7-LOG](../firmware/S7-LOG.md)) | done |
+| S8 | the item 4 crash explained, the bench program's pulses checked ([FABLE-S8](../firmware/FABLE-S8.md)) | done |
+| S9 | the three fixes of FABLE-S8, the sine study, the test campaign ([S9-LOG](../firmware/S9-LOG.md)) | done |
+| S10 | Q26, Q27, the late stops, robot 207 ([FABLE-S10](../firmware/FABLE-S10.md)) | done |
+| S11 | Q29's rule and its proof, the heading, the campaign, soft hands, bench readiness ([S11-LOG](../firmware/S11-LOG.md)) | done |
+| S12 | Q31 to Q34 as decided; the recording pipeline ([S12-LOG](../firmware/S12-LOG.md)) | done |
+| Bench day 1 | 11 board values measured, sensor delay not valid, 1.0.0 back on ([09-open-points](../firmware-spec/09-open-points.md)) | done, 2026-12-16 |
+| S13 | its values and recordings, fill-and-build, the plan for day 2 ([S13-LOG](../firmware/S13-LOG.md)) | done |
+| **Next: bench day 2** | [BENCH-DAY-2](../firmware/BENCH-DAY-2.md): the last 5 values, GO or NO GO, then the first start of 2.0.0. **Each write to the chip needs the owner's yes on the day**: "never flash" holds until then | yes |
+| then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
+
+Before the first open firmware on the robot, in the ordinary working copy: [what the app needs](../firmware/APP-CHANGES.md) (at least its points 1 and 2).
 
 Besides: **0.6.2 on the unicycle**, owner at the robot, firmware 1.0.0: one normal supervised run with the recording checked afterwards (and
 `uni record` beside it), the automatic calibration, held directions; the test conductor lying down first, with a real voice and real motor noise; then the countdown start (is "stop" heard over the
 motors, is the voice early enough to let go). **Bike**:
 battery and charger check, then 0.6.2 on the bike.
 
+**App, next session**: the test of the owed stop (`RobustnessTests`) fails now and then in CI, on `main` too: probably the background write in `StopMarkerFile` starts too late on a busy machine ([S12-LOG](../firmware/S12-LOG.md), end).
+
 **For the owner to decide**: whether the app may ever send the open firmware's update (`50`) and save (`30`) commands; a run limit over 30 s (a 360° turn and
 test U9 need it). Until then both stay out of the app and the scripts.
 
 The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadmap.md). Background: [development log](development-log.md).
 
-## 6. Start prompt for the next session (S2b, one task of the work plan)
+## 6. Start prompt for the next session (bench day 2; Opus 5.5 High, the owner at the robot)
 
-> In a new, empty folder, clone the public repository and check out `cleanroom/fw2-framework`. Work only there. First merge
-> `origin/main` into it (on a conflict keep both changes: the branch's S2 fixes and main's owner decisions). Read .claude/CLAUDE.md,
-> docs/development/LEDGER.md, docs/firmware-spec/CLEANROOM.md, docs/firmware/ARCHITECTURE.md (section 12) and
-> docs/firmware/WORKPLAN.md, and follow CLEANROOM.md throughout: never read `.local/`, vendor material or the private firmware, no
-> forks, subagents or parallel workers, no robot (never connect, send or flash). Then bring the board configuration (14 values still
-> open) and the code of the safety core and bootloader up to the decisions marked Q3, Q5, Q10, Q13 and Q14 in the specification,
-> tests first, note the answers in firmware/QUESTIONS.md, and do nothing else: `python firmware/scripts/host_tests.py` must end with
-> ALL PASSED, `python firmware/scripts/privacy_scan.py` must find nothing. Git as ED, no co-author line; push only when I ask.
+> Work in the clean-room clone, on `cleanroom/fw2-framework`. Read docs/firmware-spec/CLEANROOM.md and follow it strictly (never `.local/`, vendor material or the private firmware; no
+> forks, subagents or parallel workers; create no signing key). Read docs/development/LEDGER.md, docs/firmware/S13-LOG.md, docs/firmware/BENCH-GUIDE.md (its rules) and docs/firmware/BENCH-DAY-2.md.
+> Lead me through BENCH-DAY-2 from A to H, one short instruction at a time, and wait for my answer each time. Ask for my explicit yes before every write to the chip, and read me the checksum first.
+> The sensor delay comes from sensor_delay.py only, the build from fill_and_build.py only; never change a limit or a number to get a GO. Start 2.0.0 only if every point of part D is met, with spoken
+> levelling and a countdown, everything recorded. If anything moves that should not: tell me to switch off, stop for the day. Log everything.

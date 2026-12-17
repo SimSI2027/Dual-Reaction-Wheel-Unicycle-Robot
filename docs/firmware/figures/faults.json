@@ -1,0 +1,182 @@
+{
+ "first": 80000,
+ "robots": 10000,
+ "never started": 39,
+ "fell before": 2,
+ "falls without the fault too": 0,
+ "faults": {
+  "one sample in ten missing": {
+   "robots": 494,
+   "right": 494,
+   "reasons": {}
+  },
+  "three samples missing, once a second": {
+   "robots": 496,
+   "right": 496,
+   "reasons": {}
+  },
+  "one false sample": {
+   "robots": 498,
+   "right": 498,
+   "reasons": {}
+  },
+  "one false sample in fifty": {
+   "robots": 500,
+   "right": 500,
+   "reasons": {}
+  },
+  "one false edge in twenty": {
+   "robots": 498,
+   "right": 498,
+   "reasons": {}
+  },
+  "a slippery floor": {
+   "robots": 498,
+   "right": 498,
+   "reasons": {}
+  },
+  "battery at 22.5 V": {
+   "robots": 498,
+   "right": 498,
+   "reasons": {}
+  },
+  "samples stop": {
+   "robots": 499,
+   "right": 499,
+   "reasons": {
+    "8": 499
+   },
+   "limit_s": 0.03,
+   "median_s": 0.015,
+   "worst_s": 0.015
+  },
+  "readings freeze": {
+   "robots": 499,
+   "right": 499,
+   "reasons": {
+    "5": 1,
+    "8": 498
+   },
+   "limit_s": 0.11,
+   "median_s": 0.095,
+   "worst_s": 0.095
+  },
+  "every sample false": {
+   "robots": 500,
+   "right": 500,
+   "reasons": {
+    "8": 500
+   },
+   "limit_s": 0.03,
+   "median_s": 0.015,
+   "worst_s": 0.015
+  },
+  "the angles jump by 12 deg": {
+   "robots": 497,
+   "right": 497,
+   "reasons": {
+    "8": 497
+   },
+   "limit_s": 0.02,
+   "median_s": 0.0,
+   "worst_s": 0.0
+  },
+  "every second sample missing": {
+   "robots": 498,
+   "right": 498,
+   "reasons": {
+    "8": 498
+   },
+   "limit_s": 0.5,
+   "median_s": 0.2,
+   "worst_s": 0.2
+  },
+  "every second tick a false edge": {
+   "robots": 500,
+   "right": 500,
+   "reasons": {
+    "8": 500
+   },
+   "limit_s": 0.5,
+   "median_s": 0.2,
+   "worst_s": 0.2
+  },
+  "battery at 21.5 V": {
+   "robots": 496,
+   "right": 496,
+   "reasons": {
+    "2": 496
+   },
+   "limit_s": 5.02,
+   "median_s": 4.995,
+   "worst_s": 4.995
+  },
+  "no more frames": {
+   "robots": 499,
+   "right": 499,
+   "reasons": {
+    "7": 499
+   },
+   "limit_s": 3.02,
+   "median_s": 2.895,
+   "worst_s": 2.995
+  },
+  "wheel A blocked": {
+   "robots": 496,
+   "right": 496,
+   "reasons": {
+    "1": 15,
+    "3": 2,
+    "4": 479
+   },
+   "limit_s": 1.0,
+   "median_s": 0.435,
+   "worst_s": 0.61
+  },
+  "wheel B blocked": {
+   "robots": 497,
+   "right": 497,
+   "reasons": {
+    "1": 19,
+    "4": 478
+   },
+   "limit_s": 1.0,
+   "median_s": 0.44,
+   "worst_s": 0.59
+  },
+  "drive wheel blocked": {
+   "robots": 497,
+   "right": 497,
+   "reasons": {
+    "1": 497
+   },
+   "limit_s": 3.0,
+   "median_s": 0.545,
+   "worst_s": 1.505
+  },
+  "grabbed": {
+   "robots": 499,
+   "right": 499,
+   "reasons": {
+    "3": 499
+   },
+   "idle_first": 2,
+   "limit_s": 3.5,
+   "median_s": 1.015,
+   "worst_s": 9.08
+  },
+  "lifted": {
+   "robots": 500,
+   "right": 500,
+   "reasons": {
+    "3": 126,
+    "5": 374
+   },
+   "idle_first": 1,
+   "limit_s": 3.0,
+   "median_s": 0.35,
+   "worst_s": 14.155
+  }
+ },
+ "wrong": []
+}
