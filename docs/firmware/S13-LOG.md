@@ -22,3 +22,17 @@ Running log of session S13 (2026-12-16 and after) for the **Dual-Reaction-Wheel 
   - `BOARD_DRIVE_DIRECTION_SEEN`: 1 once, with the motors off, rolling forward counted up. One roll at bench day 1 contradicted the others.
   - `BOARD_IMU_DELAY_US`: the measured delay. Above 10,000 the build is refused.
 - The bench programs are now built without the measured values (`FW_BENCH`). With them, "look" would have driven the reaction wheels' enable pin from its start, which at bench day 1 it did not. Their sums are the ones of step 1 and stay when a value is entered.
+
+## Step 3: fill and build
+
+`python firmware/scripts/fill_and_build.py`, for bench day 2. Every value goes in twice, as it was read; `--check` only judges.
+
+- **It refuses** a value out of its range, or two measurements that differ too much: counts and five turns 1 %, diameter 2 mm, height 5 mm, delay 2 ms, the radius from five turns against the one from the diameter 3 %. The delay must be
+  0 to 10 ms, with a fit of 60 % and eight pushes, both times (the bench program's own limits). A drive sign of +1 is a NO GO, not a value to enter.
+- **The ranges** come from simulation, 100 robots each on both drives: sensor height 50 to 600 mm and 0.05 to 0.8 mm per count all stand (98 to 100 of 100), also when the firmware is told 20 % too much or too little. The balance law hardly uses these two numbers;
+  the script stays inside (50 to 400 mm, 0.05 to 0.6 mm).
+- **Then it builds one file for the whole chip**: bootloader, "slot A is on trial", firmware. No signing key exists and no program that sends an update over Bluetooth, so this is the way 2.0.0 can get onto the chip: over USB, like the bench program. The file is not
+  signed; the bootloader checks its hash at every start and accepts no update over Bluetooth until a key is built in ([07-bootloader](../firmware-spec/07-bootloader.md), "What this does not protect against").
+- **Before it prints the checksum, that file runs on the emulated chip**, on a simulated robot wired after the raw facts of bench day 1, not after `board_config.h`. With made-up sizes it confirmed itself lying down, stood 20 s, took a push (1.4° at most), drove 0.68 m
+  forward and stopped: **the values of bench day 1 fit together.** With the drive's direction the other way round it falls after 1.4 s, with a wrong reaction-wheel direction or sensor sign after 0.5 s; the script finds all three.
+- `test_fill_and_build.py` (in CI) does this with made-up values; `host_tests.py` now checks each of the 16 guarded values by itself.

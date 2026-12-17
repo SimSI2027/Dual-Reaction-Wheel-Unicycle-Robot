@@ -70,7 +70,9 @@ def parse_version(text: str) -> int:
     return major | minor << 8 | patch << 16
 
 
-def pack(image: bytes, slot: str, key: Ed25519PrivateKey, version: int, build: int) -> bytes:
+def pack(image: bytes, slot: str, key: Ed25519PrivateKey | None, version: int, build: int) -> bytes:
+    """key None: no signature. Only for the whole-chip image that is written over USB (fill_and_build.py): the bootloader takes no such image
+    over Bluetooth. At a start it checks the hash, not the signature (07-bootloader)."""
     image = image + bytes(-len(image) % 4)
     if not 8 <= len(image) <= IMAGE_MAX:
         raise PackError(f"the image is {len(image)} bytes; a slot takes 8 to {IMAGE_MAX}")
@@ -84,8 +86,7 @@ def pack(image: bytes, slot: str, key: Ed25519PrivateKey, version: int, build: i
     signed = b"UBL2" + struct.pack("<HHIIII", 1, HEADER_SIZE, len(image), vectors, version, build)
     signed += hashlib.sha256(image).digest()
     assert len(signed) == SIGNED_BYTES
-    key_id = hashlib.sha256(public_bytes(key)).digest()[:4]
-    header = signed + key.sign(signed) + key_id
+    header = signed + (key.sign(signed) + hashlib.sha256(public_bytes(key)).digest()[:4] if key else bytes(68))
     header += bytes(HEADER_SIZE - 4 - len(header))
     header += struct.pack("<I", zlib.crc32(header))
     return header + image

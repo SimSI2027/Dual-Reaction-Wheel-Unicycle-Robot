@@ -46,8 +46,8 @@ FLAGS = ["-target", "thumb-freestanding-eabi", "-mcpu=cortex_m3", "-std=c11", "-
          "-fno-asynchronous-unwind-tables", "-Wall", "-Wextra", "-Wno-unused-command-line-argument"]
 
 
-def link(name: str, robot: bool = False, defines: tuple[str, ...] = (), out: Path = OUT) -> Path:
-    """No C library: only the compiler's own helpers (memory, soft float)."""
+def link(name: str, robot: bool = False, defines: tuple[str, ...] = (), out: Path = OUT, board_at: str = "board") -> Path:
+    """No C library: only the compiler's own helpers (memory, soft float). board_at: the folder with board_config.h, seen from firmware/."""
     out.mkdir(parents=True, exist_ok=True)
     base, size = PLACES[name]
     elf = out / f"{name}.elf"
@@ -59,7 +59,7 @@ def link(name: str, robot: bool = False, defines: tuple[str, ...] = (), out: Pat
     else:
         board = ["-DFW_ROBOT_BUILD" if robot else "-DFW_INVENTED_BOARD"]
     cmd = [sys.executable, "-m", "ziglang", "cc", *FLAGS, *board, *defines,
-           *[f"-I{d}" for d in ("core", "boot", "board", "hal", "bench", "hal/stm32f1/include", "tests")], *SOURCES[name], "-static", "-nostartfiles", "-Wl,-e,start_up", "-Wl,--gc-sections",
+           *[f"-I{d}" for d in ("core", "boot", board_at, "hal", "bench", "hal/stm32f1/include", "tests")], *SOURCES[name], "-static", "-nostartfiles", "-Wl,-e,start_up", "-Wl,--gc-sections",
            "-T", str(script.relative_to(FW)), "-o", str(elf.relative_to(FW))]
     subprocess.run(cmd, cwd=FW, check=True)
     return elf

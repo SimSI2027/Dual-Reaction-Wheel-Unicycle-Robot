@@ -338,13 +338,16 @@ class Chip:
         latch = self._odr[port] >> n & 1
         return {2: latch, 5: None if latch else 0, 10: 2, 11: 2}.get(self.mode(name))
 
-    def motors(self, fly_active: int = 0, drive_active: int = 1) -> tuple[bool, int, int, int]:
-        """(enabled, duty A, B, drive) from the pins; the signs are the invented board's (tests/board/invented_values.h)."""
+    def motors(self, fly_active: int = 0, drive_active: int = 1, measured: bool = False) -> tuple[bool, int, int, int]:
+        """(enabled, duty A, B, drive) from the pins; the signs are the invented board's (tests/board/invented_values.h), or the robot's as bench
+        day 1 found them (09-open-points, "Measured on the robot"): direction pin high = the raw counter goes up = minus, for both wheels."""
         on = self.driven("BOARD_FLY_ENABLE_PIN") == fly_active and self.driven("BOARD_DRIVE_ENABLE_PIN") == drive_active
         a, b = self.reg.get(TIM1 + 0x34, 0), self.reg.get(TIM1 + 0x40, 0)
         forward, backward = self.reg.get(TIM8 + 0x34, 0), self.reg.get(TIM8 + 0x38, 0)
         if forward and backward:
             self.broken.append("both inputs of the drive bridge on (HW-5)")
+        if measured:
+            a = -a
         return on, a if self.driven("BOARD_FLY_A_DIR_PIN") else -a, -b if self.driven("BOARD_FLY_B_DIR_PIN") else b, backward - forward
 
     def encoders(self, a: int, b: int, drive: int) -> None:

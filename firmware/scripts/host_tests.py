@@ -179,14 +179,33 @@ def type_check(cc: list[str]) -> int:
 
 
 def robot_build_refused(cc: list[str]) -> int:
-    """A robot build must not compile while a board value is open (ARCHITECTURE 8)."""
-    BUILD.mkdir(parents=True, exist_ok=True)
-    obj = (BUILD / "robot_guard.o").relative_to(FW)
-    result = subprocess.run([*base_command(cc), "-DFW_ROBOT_BUILD", "-c", "tests/host/test_board.c", "-o", str(obj)],
-                            cwd=FW, capture_output=True, text=True)
-    refused = result.returncode != 0 and "open points" in result.stderr
-    print(f"{'ok  ' if refused else 'FAIL'} a robot build does not compile while a board value is open")
-    return 0 if refused else 1
+    """A robot build must not compile while one board value is open, nor with a sensor that is too late or a drive direction nobody saw (ARCHITECTURE 8)."""
+    board = BUILD / "board"
+    board.mkdir(parents=True, exist_ok=True)
+    filled = (FW / "board" / "board_config.h").read_text(encoding="utf-8")
+    good = {"DRIVE_DIRECTION_SEEN": "1", "DRIVE_COUNTS_PER_TURN": "2356", "WHEEL_RADIUS_MM": "75", "IMU_HEIGHT_MM": "200", "IMU_DELAY_US": "10000"}
+
+    def builds(changed: dict[str, str]) -> tuple[bool, str]:
+        text = filled
+        for name, value in {**good, **changed}.items():
+            text, n = re.subn(rf"(#define BOARD_{name}\s+)\S+", rf"\g<1>{value}", text, count=1)
+            assert n == 1, name
+        (board / "board_config.h").write_text(text, encoding="utf-8")
+        result = subprocess.run([*cc, f"-I{board.relative_to(FW).as_posix()}", *base_command(cc)[len(cc):], "-DFW_ROBOT_BUILD", "-c",
+                                 "tests/host/test_board.c", "-o", str((BUILD / "robot_guard.o").relative_to(FW))], cwd=FW, capture_output=True, text=True)
+        return result.returncode == 0, result.stderr
+
+    names = re.findall(r"BOARD_(\w+) == BOARD_OPEN\)", filled)
+    wrong = [] if builds({})[0] else ["a full board must build"]
+    for changed, why in [({name: "BOARD_OPEN"}, "open points") for name in names] + [({"DRIVE_DIRECTION_SEEN": "0"}, "NO GO"), ({"IMU_DELAY_US": "10001"}, "NO GO"),
+                                                                                    ({"IMU_DELAY_US": "(-1)"}, "NO GO")]:
+        done, said = builds(changed)
+        if done or why not in said:
+            wrong.append(changed)
+    if len(names) != 16:
+        wrong.append(f"{len(names)} values are guarded")
+    print(f"{'FAIL' if wrong else 'ok  '} a robot build compiles only with all 16 board values, the direction seen and the sensor in time {wrong or ''}")
+    return 1 if wrong else 0
 
 
 def build(cc: list[str], name: str, sources: list[str], sanitize: bool) -> Path:

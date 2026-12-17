@@ -43,6 +43,7 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `link/stm32f103rc.ld`, `scripts/build_target.py` | 07-bootloader, flash layout; DS5792 memory sizes; GNU ld's manual |
 | `hal/stm32f1/ticker.c` | 05-timing TM-1, SF-8, SF-9; RM0008 (external interrupts, basic timer); the rule for early edges is ours (REVIEW-S6, S3) |
 | `bench/` | 08-acceptance B1 to B4, 09-open-points "Still to be measured", REVIEW-S6 G1, G2 and section 5; pose and sign conventions from 03-control and `core/attitude.c`; RM0008 for the pins; commands, texts and the delay fit are ours |
+| `scripts/fill_and_build.py` | 07-bootloader (layout, header, journal), 09-open-points "Measured on the robot"; the limits are the simulation's and the bench program's, ours |
 | `tests/board/invented_values.h` | invented, and says so |
 | `tests/host/sim_chip.h`, `tests/target/` | RM0008, PM0075 and the Unicorn emulator: our own model of the chip |
 | `scripts/soak.py` | 08-acceptance; the data pack's plant; the assumed warming is ours |

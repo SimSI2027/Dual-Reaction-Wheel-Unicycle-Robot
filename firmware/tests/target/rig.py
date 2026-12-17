@@ -99,6 +99,28 @@ class Robot:
         self.world.step(fly_a, fly_b, drive_cmd, on)
 
 
+class MeasuredRobot(Robot):
+    """The same robot, wired as bench day 1 found the real one. Written from the raw facts of 09-open-points ("Measured on the robot"), not from
+    board_config.h, so that a wrong value there shows: low enables the reaction wheels; their counters run against the data pack's sign; the
+    drive's counter goes down forward, and channel 1 makes it go down; on the body the sensor's +z is up, +y forward, -x left."""
+
+    drive_raw = -1
+
+    @staticmethod
+    def seen(imu: list[int]) -> list[int]:
+        """The simulation's axes (x backward, y right, z up) as this sensor has them."""
+        return [min(v, 32767) for x, y, z in (imu[:3], imu[3:]) for v in (y, -x, z)]
+
+    def step(self) -> None:
+        imu, (a, b, drive) = self.world.sensors()
+        self.firmware.sample(self.seen(imu))
+        self.firmware.chip.encoders(-a, -b, self.drive_raw * drive)
+        self.firmware.tick()
+        self.motors = self.firmware.chip.motors(measured=True)
+        on, fly_a, fly_b, drive_cmd = self.motors
+        self.world.step(fly_a, fly_b, drive_cmd, on)
+
+
 class Host:
     """The PC's side of BL-5: one frame, one answer."""
 

@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: MIT */
 /*
  * The board table against 01-hardware and 09-open-points: the facts that are
- * known, those measured at bench day 1, and the 5 still open. host_tests.py also checks
+ * known and those measured at bench day 1. host_tests.py also checks
  * that a robot build does not compile while one is open.
  */
 #include "board_config.h"
@@ -10,11 +10,7 @@
 
 int main(void)
 {
-#ifndef FW_FILLED_BOARD /* fill_and_build.py's copy has none */
-    CHECK_EQ(BOARD_OPEN_COUNT, 5);
-    CHECK(BOARD_DRIVE_COUNTS_PER_TURN == BOARD_OPEN && BOARD_WHEEL_RADIUS_MM == BOARD_OPEN && BOARD_IMU_HEIGHT_MM == BOARD_OPEN);
-    CHECK(BOARD_DRIVE_DIRECTION_SEEN == BOARD_OPEN && BOARD_IMU_DELAY_US == BOARD_OPEN);
-#endif
+    CHECK(BOARD_OPEN_COUNT == 5 || BOARD_OPEN_COUNT == 0); /* fill_and_build.py enters the five of bench day 2 together */
     CHECK(BOARD_OPEN != -1 && BOARD_OPEN != 0 && BOARD_OPEN != 1); /* levels and signs: never the same as "not measured" */
 
     /* measured on the robot, 2026-12-16 (09-open-points) */
