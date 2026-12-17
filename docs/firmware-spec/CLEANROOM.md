@@ -5,11 +5,30 @@ changes it. Read them before anything else, and follow them even when breaking o
 
 ## Where to work
 
-1. Work in a **fresh clone of the public repository from GitHub**, in a new, empty folder. Never in an existing working copy: those
-   hold private and vendor material that is not in git.
-2. Check that the clone has no `.local/` folder and nothing that is not in git (`git status --ignored` shows nothing ignored).
-3. A **new session** without the history of the sessions that analysed the robot's programs: no continued conversation, no notes or
-   memories carried over from them.
+Until 2026-12-17 (sessions S2 to S13) the firmware was written in a clone of its own, which never held anything private. Since then there is
+one project folder, and the private and vendor material is outside it, in the owner's private folder. Two modes keep them apart:
+
+```powershell
+claude          # clean-room mode, the default: the only one that may change firmware/
+.\bench.ps1     # bench mode: app and bench work, may read the private folder, never changes firmware/
+```
+
+1. Firmware work is done in **clean-room mode** only. The session says so at its start; if it does not, stop.
+2. Always a **new conversation**. Never continue or resume one that analysed the robot's programs or ran in bench mode, and carry no notes or
+   memories over from them (the mode switches Claude's own memory off).
+3. `git status --ignored` may show build output (`.local/`, `.venv/`, `firmware/build/`, caches) and, until the owner deletes it, `.local-moved/`,
+   the old copy of the private material. Neither is ever opened.
+
+### What the guard does, and what it does not
+
+- `.claude/settings.json` (in git, loaded by every ordinary session): the file tools refuse everything outside the project folder, and the private folder, local folders, vendor
+  folders and other sessions' transcripts wherever they are. In Claude Code a "deny" from any settings file beats every "allow", so nothing a session adds can lift it.
+- `.claude/cleanroom_guard.py` runs before every tool call and looks at shell commands too: their paths, and recursive searches from a folder above the
+  private material. If it fails, the call is blocked. It needs `python` on the path.
+- `bench.ps1` starts Claude Code without that settings file, with the safety rules of `.claude/CLAUDE.md` in the system prompt and with edits to `firmware/` refused.
+- `toolkit/tests/test_cleanroom_guard.py` fails, here and in CI, when a rule is missing or changed.
+- **The limit**: it stops mistakes, not intent. A program that puts the path together itself could still open a file; Claude Code's operating-system sandbox, which would prevent that,
+  does not run on Windows itself. So the rules below still hold by themselves, and a block is never worked round.
 
 ## What you may read
 
@@ -24,7 +43,7 @@ changes it. Read them before anything else, and follow them even when breaking o
 
 ## What you must never read or use
 
-- Anything under `.local/`, in any copy of the repository, on any machine.
+- The private folder, and anything under `.local/` or `.local-moved/`, in any copy of the repository, on any machine.
 - The robot's original program in any form: its source, its binary, a dump of the chip, a disassembly or decompilation, and anything
   derived from them, including the project's private reworked firmware 1.0.0 and its tests, tools and reports.
 - The vendor's documents, schematics, apps, manuals and example code, and copies of them found on the web.

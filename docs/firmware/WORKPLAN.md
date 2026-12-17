@@ -3,13 +3,13 @@
 **Headline (S4, 2026-12-15): every task is done. What is left needs the robot: the 14 board values still open (bench tests B1 to
 B6), the real step time (B7), and the owner's answers to Q21 and Q22.**
 
-State after S2: [ARCHITECTURE.md](ARCHITECTURE.md), [REVIEW-S2.md](REVIEW-S2.md). Every task works on branch
-`cleanroom/fw2-framework` or a branch off it, in a fresh clone, under
+State after S2: [ARCHITECTURE.md](ARCHITECTURE.md), [REVIEW-S2.md](REVIEW-S2.md). The tasks were done on branch
+`cleanroom/fw2-framework` in a clone of its own; since 2026-12-17 it is merged and firmware work happens on `main` or a branch off it, in clean-room mode, under
 [CLEANROOM.md](../firmware-spec/CLEANROOM.md).
 
 ## Rules for every task
 
-1. Read CLEANROOM.md and ARCHITECTURE.md §12 first. No `.local/`, no vendor material, no forks or subagents, no robot.
+1. Read CLEANROOM.md and ARCHITECTURE.md §12 first. No private folder, no `.local/`, no vendor material, no forks or subagents, no robot.
 2. Tests first. A task is done when `python firmware/scripts/host_tests.py` prints ALL PASSED with its new tests in it, and
    `python firmware/scripts/privacy_scan.py` finds nothing. Add the new test to `TESTS` in `host_tests.py`.
 3. Keep to the interfaces in `firmware/core/modules.h` and `firmware/hal/hal.h`. One commit per task; git as ED, no co-author line.

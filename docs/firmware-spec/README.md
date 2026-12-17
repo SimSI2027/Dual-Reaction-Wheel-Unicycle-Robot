@@ -63,6 +63,6 @@ An app that knows only major version 1 can therefore start, stop, drive and read
 
 | Session | Work | Robot |
 |---|---|---|
-| S2 | implement the firmware and the bootloader in a fresh clone, under CLEANROOM.md; host tests, replay tests, model tests | none |
+| S2 | implement the firmware and the bootloader under CLEANROOM.md; host tests, replay tests, model tests | none |
 | S3 | verify against every acceptance test that does not need the robot; an independent review against this specification | none |
 | S4 | the open points, bench tests, then robot tests, one approval at a time | only with the owner's explicit approval for each flash and each run |

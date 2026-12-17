@@ -11,6 +11,18 @@ committed); before ending, update both and commit the first.**
 `PRIVATE/` stands for the owner's private folder, outside the repository: `../../Private/DRW-Unicycle` seen from here, or what the
 environment variable `DRW_PRIVATE` names. It holds what was in `.local/` until 2026-12-17 (vendor material, dumps, captures, reports, notes, tools).
 
+## Two modes, one folder
+
+```powershell
+claude          # clean-room mode, the default: open firmware, and all work that needs nothing private
+.\bench.ps1     # bench mode: app and bench work that needs PRIVATE/
+```
+
+- **Clean-room mode** can never read `PRIVATE/`, `.local/`, `.local-moved/` or vendor material: `.claude/settings.json` and `.claude/cleanroom_guard.py`
+  block it. Never work round a block: say what is missing and that it needs a bench session. A bench session says BENCH MODE in its system prompt; without that it is clean-room mode.
+- **Only clean-room mode may change `firmware/`**, always in a new conversation, along `docs/firmware-spec/CLEANROOM.md`. A bench session never does.
+- The guard's rules change only with the owner's approval; `toolkit/tests/test_cleanroom_guard.py` fails if one is missing or different.
+
 ## HARD SAFETY RULES: obey in every session (Phase 4)
 
 1. Never flash, erase, write or modify firmware/EEPROM/Flash. Never run stm32flash,

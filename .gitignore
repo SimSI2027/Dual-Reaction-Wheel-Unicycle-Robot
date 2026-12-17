@@ -29,6 +29,8 @@ dist/
 # Local settings (the project instructions in .claude/ are public)
 .claude/*
 !.claude/CLAUDE.md
+!.claude/settings.json
+!.claude/cleanroom_guard.py
 .env
 *.local.*
 
