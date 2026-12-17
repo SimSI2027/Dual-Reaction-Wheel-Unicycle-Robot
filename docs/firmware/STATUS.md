@@ -1,12 +1,23 @@
 # Open firmware 2.0.0 for the Dual-Reaction-Wheel Unicycle Robot: status
 
-*As of 2026-12-16, after session S12.*
+*As of 2026-12-16, after session S13.*
 
 **In simulation it balances, drives and turns. It has never run on the robot.** Everything below was built and tested on a PC.
 
 ![The simulated robot from the side and from behind: started in the hand, let go, pushed twice, driven forward](figures/simulated-robot.gif)
 
 *Our own plain drawing of one simulated run. The lean is drawn five times larger than it is.*
+
+## New in S13
+
+Details: [S13-LOG](S13-LOG.md).
+
+- **Eleven values of the real board are in** (bench day 1). On a simulated robot wired like the real one, the finished program stands, takes a push and drives forward. With one direction wrong it falls at once.
+- **Five things are still open**, and a build for the robot refuses until all are in: the drive direction seen right, wheel size (two values), sensor height, sensor delay. [BENCH-DAY-2](BENCH-DAY-2.md) measures them; one script checks them, builds and prints the checksum.
+- **The plant model describes the robot of bench day 1** as well as the older recordings, or better. Fitted again with the new runs it is the same.
+- **That fitted model just misses two tests**: a 360° turn on a floor with much grip (123 s, limit 118) and the margin front to back (3.57, limit 3.5). It is not in use; the one in use passes. Turning is the weak spot, not standing.
+- **The bench program's own delay test could call a late sensor good.** Replaced by a better one on the PC before it was relied on.
+- **The angle sensor's clock** keeps its 400 kHz limit now (Q35). A control step takes 1.41 ms of 2.0.
 
 ## New in S12
 
@@ -17,7 +28,6 @@ Details: [S12-LOG](S12-LOG.md).
   the fit found again. The app's own export (0.6.2) goes through it too. A recording of the real robot has not; there is none yet.
 - **All simulations again**, on the same robots as in S11. The belt model: no set worse. The older drive model: 2 to 7 more falls in 10,000.
 - **Decided by the owner:** a robot held loosely may go on balancing (Q32). Stop it with Space or by saying "stop", never by grabbing.
-- **For the owner:** the angle sensor's clock runs at 410 to 440 kHz instead of at most 400 (Q35). One number to change, but the bench program contains it too, so it waits until after the bench day.
 
 ## New in S11
 

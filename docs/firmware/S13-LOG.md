@@ -68,3 +68,25 @@ The 200 made-up robots on each drive, the 200 faults and the ten-minute runs pas
 
 - **Not adopted**, because the verdict is "the same"; no limit and no gain was touched.
 - **What it means:** standing is not in question. Turning on a floor with much grip is: S12 said it was near its limits, and the better the model gets, the nearer it looks. The first turns on the robot: hard, smooth floor, short ones, 360° last.
+
+## Step 5: the plan for bench day 2, and a fault in our own delay test
+
+**[BENCH-DAY-2](BENCH-DAY-2.md)**: drive direction and wheel size with the battery off, sensor delay, GO or NO GO, 2.0.0 lying down, and only then the first start with spoken levelling and a countdown: 3 s, 10 s, 30 s.
+
+**Found while planning: the bench program's `delay` can call a late sensor GOOD.** It compares the gyro with the wheel's speed alone, which is right only for a body that nothing holds. Simulated, with pushes of bench day 1's size:
+
+| Support | What `delay` says | Its fit |
+|---|---|---|
+| none | right | 100 % |
+| swings at 0.3 to 0.7 Hz | 8 to 17 ms **too early**; 12 ms late was told as -3 ms, "GOOD" | 72 to 99 % |
+| bounces at 3 to 11 Hz | the end of its range | 0 to 2 %, as on bench day 1 |
+
+So "free to rock", which 09-open-points asks for, would have made it worse: a wrong answer with a good fit. Nothing was decided with it so far.
+
+- **`scripts/sensor_delay.py`** works the delay out on the PC, from the same pushes in the USB recording, with the support's spring and damping as part of the fit. On 66 made-up bodies, from quite free to 8 Hz: off by 0.4 ms at most, 4 times "no result", and no late sensor
+  called good. A body that leaves its support and lands gives no result or the right one. Both in CI.
+- `fill_and_build.py` takes the two recordings themselves. What `delay` prints counts no more ([BENCH-GUIDE](BENCH-GUIDE.md), F13). The bench programs are unchanged, so are their checksums.
+- **Could be tried at once, on the owner's PC:** if the USB recordings of bench day 1 were kept, `sensor_delay.py` may find the delay in them. They are not in this repository.
+
+**How 2.0.0 behaves once it is written** (the whole-chip file on the emulated chip): it confirms itself after 30 s with the app connected, and restarts once. Switched on three times without that, it counts as broken; at the fourth the bootloader waits for an update. The bootloader writes 15 bytes
+at each such start, so a read-out afterwards is compared with `same_image.py --started`.

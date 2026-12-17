@@ -195,6 +195,8 @@ jobs:
       - name: Random bytes to firmware and bootloader
         run: python3 firmware/tests/target/fuzz.py --jobs 1
         timeout-minutes: 10
+      - name: Bench day 2, the sensor's delay on many supports
+        run: python3 firmware/scripts/test_sensor_delay.py
       - name: Bench day 2, the fill-and-build script with made-up values
         run: python3 firmware/scripts/test_fill_and_build.py
       - name: The bench session of the guide

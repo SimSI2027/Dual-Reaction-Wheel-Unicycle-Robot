@@ -28,6 +28,7 @@ from rig import Firmware, Reset, new_chip
 from test_target import AT_REST, LOADER, MOTOR_PINS
 
 import build_target
+import sensor_delay
 
 IMAGES: dict = {}
 BUSY = 120000        # instructions of the main loop in a tick: what the chip has time for beside the interrupt, and a little less
@@ -269,12 +270,15 @@ def day(number: int) -> str:
         s.compare(answer, ("DRIVE_FWD_IS_CH1",))
     need(s.duty_seen <= 800, f"never more than 800: {s.duty_seen}")
     s.type("delay clear")
+    usb_at = len(s.chip.usb_out)
     for _ in range(2):
         for what in ("a 1", "a 0", "b 1", "b 0"):
             s.push(f"pulse {what} 300 400", 320)
     answer = s.type("delay")
     told = re.search(r"The gyro is (\d+\.\d) ms behind the wheel \(8 pushes, fit (\d+) %\)", answer)
     need(told is not None and abs(float(told[1]) - robot.late) <= 1.5, f"{robot.late:.1f} ms late: {answer!r}")
+    late = sensor_delay.judge(sensor_delay.read(bytes(s.chip.usb_out[usb_at:]).decode("ascii")), say=lambda _: None)
+    need(late is not None and abs(late - robot.late) <= 1.5, f"{robot.late:.1f} ms late, from the USB lines: {late}")
     # it reads up to 1.5 ms off (as in tests/host/test_bench.c), hardly ever too early: a late sensor must not be called good
     need("GOOD" not in answer if robot.late > 11.25 else "GOOD" in answer or robot.late > 8.75, f"the verdict at {robot.late:.1f} ms: {answer!r}")
     s.compare(s.type("board", 250), robot.truth)

@@ -3,9 +3,10 @@
 """Bench day 2: takes the last measured values, checks them, builds open firmware 2.0.0 and prints its checksum. It connects to nothing.
 
     python firmware/scripts/fill_and_build.py --sign -1 -1 --counts 2356 2349 --five-turns-mm 2360 2355 --diameter-mm 151 150 \\
-        --height-mm 148 150 --delay-ms 5.5 5.0 --fit 88 91 --pushes 8 8            (numbers made up)
+        --height-mm 148 150 --delay-from first.bin second.bin            (numbers made up)
 
-Every value is measured twice, and both go in as they were read (BENCH-DAY-2.md says where each comes from). One that is out of its range, or
+Every value is measured twice, and both go in as they were read (BENCH-DAY-2.md says where each comes from). The delay is worked out here, from the two USB
+recordings of the pushes (sensor_delay.py); what the bench program itself says about it does not count. One that is out of its range, or
 differs too much between its two measurements, ends it here: measure again. **Never widen a limit of this file to make it build.**
 
 --check: only judge the values. Without it, and only if all are good, in this order:
@@ -29,19 +30,20 @@ import struct
 import sys
 from pathlib import Path
 
+import sensor_delay
+
 FW = Path(__file__).resolve().parents[1]
 BOARD = FW / "board" / "board_config.h"
 OUT = FW / "build" / "robot"
 NAME = "open-firmware-2.0.0-whole-chip.bin"
 LOADER, STATE, SLOT_A = 0x08000000, 0x08008000, 0x08009000
 
-# Ranges. Height and way per count: inside what stood in simulation (S13-LOG, step 3: 50 to 600 mm, 0.05 to 0.8 mm). Delay and fit: the bench program's own.
+# Ranges. Height and way per count: inside what stood in simulation (S13-LOG, step 3: 50 to 600 mm, 0.05 to 0.8 mm).
 COUNTS = (500, 6000)
 RADIUS_MM = (30.0, 150.0)
 HEIGHT_MM = (50.0, 400.0)
 MM_PER_COUNT = (0.05, 0.6)
-DELAY_MS = (0.0, 10.0)
-FIT_LEAST, PUSHES_LEAST = 60, 8
+DELAY_MS = (0.0, 10.0)                     # 10: board_config.h, BOARD_IMU_DELAY_US_MOST
 # How far the two measurements may be apart
 COUNTS_APART, ROLLED_APART, RADII_APART = 0.01, 0.01, 0.03
 DIAMETER_APART_MM, HEIGHT_APART_MM, DELAY_APART_MS = 2.0, 5.0, 2.0
@@ -62,7 +64,7 @@ def judge(v: dict[str, list[float]]) -> tuple[dict[str, int], list[str]]:
     if any(len(x) != 2 for x in v.values()):
         return {}, ["every value is measured twice"]
     if not all(math.isfinite(y) for x in v.values() for y in x):
-        return {}, ["a value is not a number"]
+        return {}, ["a value is missing or not a number: " + ", ".join(name for name, x in v.items() if not all(map(math.isfinite, x)))]
     need(v["sign"] == [-1, -1], f"drive direction: {v['sign']}, both must be -1. +1 means: bench day 1 had the drive the wrong way round. NO GO; do not turn "
                                 "the sign by hand, the motor's direction hangs on it too")
     within(v["counts"], COUNTS, "counts per turn")
@@ -79,8 +81,6 @@ def judge(v: dict[str, list[float]]) -> tuple[dict[str, int], list[str]]:
     need(abs(v["height_mm"][0] - v["height_mm"][1]) <= HEIGHT_APART_MM, f"sensor height: {v['height_mm']} mm are more than {HEIGHT_APART_MM:g} mm apart")
     within(v["delay_ms"], DELAY_MS, "sensor delay, ms")
     need(abs(v["delay_ms"][0] - v["delay_ms"][1]) <= DELAY_APART_MS, f"sensor delay: {v['delay_ms']} ms are more than {DELAY_APART_MS:g} ms apart")
-    need(min(v["fit"]) >= FIT_LEAST and max(v["fit"]) <= 100, f"fit of the delay: {v['fit']} %, at least {FIT_LEAST} both times. The body must be free to rock")
-    need(min(v["pushes"]) >= PUSHES_LEAST, f"pushes for the delay: {v['pushes']}, at least {PUSHES_LEAST} both times")
     if bad:
         return {}, bad
     values = {"DRIVE_DIRECTION_SEEN": 1, "DRIVE_COUNTS_PER_TURN": round(sum(v["counts"]) / 2), "WHEEL_RADIUS_MM": round(radius), "IMU_HEIGHT_MM": round(sum(v["height_mm"]) / 2),
@@ -214,13 +214,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     for name, kind, what in (("sign", int, "DRIVE_ENCODER_SIGN as the bench program printed it after each roll FORWARD"), ("counts", int, "DRIVE_COUNTS_PER_TURN, the same two rolls"),
                              ("five-turns-mm", float, "way over the floor of five full turns"), ("diameter-mm", float, "drive wheel, across its middle"),
-                             ("height-mm", float, "floor to the sensor's chip, robot upright"), ("delay-ms", float, "what `delay` said, two sets of eight pushes"),
-                             ("fit", int, "the fit in %% of each set"), ("pushes", int, "the number of pushes of each set")):
+                             ("height-mm", float, "floor to the sensor's chip, robot upright"), ("delay-from", Path, "the USB recordings of two sets of eight pushes")):
         parser.add_argument(f"--{name}", type=kind, nargs=2, required=True, metavar=("FIRST", "SECOND"), help=what)
     parser.add_argument("--check", action="store_true", help="only judge the values")
     args = vars(parser.parse_args(argv))
     only_check = args.pop("check")
-    values, bad = judge(args)
+    sets = [sensor_delay.judge(sensor_delay.read(path.read_text(encoding="ascii", errors="replace"))) for path in args["delay_from"]]
+    same = args["delay_from"][0].read_bytes() == args.pop("delay_from")[1].read_bytes()
+    if None in sets or same:
+        print("  NO GO  sensor delay: " + ("the same recording twice" if same else "no result, see above"))
+    values, bad = judge({**args, "delay_ms": [math.nan if x is None or same else x for x in sets]})
     for line in bad:
         print(f"  NO GO  {line}")
     if bad:

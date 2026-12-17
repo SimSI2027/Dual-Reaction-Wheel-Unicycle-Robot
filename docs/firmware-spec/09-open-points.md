@@ -84,7 +84,7 @@ The sensor's axes on the body: up = +z, forward = +y, left = -x. Forward is the 
   not pass and did not fail: the body bounced on its support instead of rocking freely, and the fit explained 2 % and 0 %. A separate estimate from the start of the motion (how
   much later the gyro begins to move than the reaction wheel's encoder; 20 of 21 pushes at 300 used, one left out for a bad fit) has a median of 1.3, 3.1 or 5.1 ms if
   the bounce is taken as 5, 8 or 11 Hz, largest single push 5.9, 7.9 or 10.9 ms, spread (sd) 3 ms. It points below 10 ms, but it rests on that assumption, its start detection was
-  adjusted after seeing the data, and fits over the whole push scatter far more widely. **To do: repeat the test with the body free to rock.**
+  adjusted after seeing the data, and fits over the whole push scatter far more widely. **To do: repeat the test with the body free to rock.** *(S13)* And judged by `sensor_delay.py`: the bench program's own fit misleads on a body that swings ([BENCH-DAY-2](../firmware/BENCH-DAY-2.md), part C)
 - **Timing**: 88,080 steps in one go without a missed sample or a false edge; 5005 to 5007 µs a step at rest, 4936 to 5974 µs over everything including the start. The bench
   program's own step took 0.41 ms at most.
 - **Drive**: does not turn at 400, hardly at 500; at 800 for 0.5 s, wheel in the air, about 400 to 500 counts. At 800, channel 1 moves it 20 to 30 % further than channel 2.

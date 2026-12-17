@@ -251,6 +251,11 @@ def compare_images() -> int:
     ok = [differences(image, image, True) == 0, differences(image, image + erased, False) == 0, differences(image, image + erased, True) == 100,
           differences(image, bytes(broken), False) == 1, differences(image, bytes(broken), True) == 1, differences(image, image[:-1], False) == 1,
           differences(image, image[:-3], True) == 3, differences(image, erased + image, False) > 900]
+    chip = bytes(range(251)) * 160  # 40,160 bytes: beyond the boot state
+    for at, seen in ((0x800F, 1), (0x8010, 0), (0x8FFF, 0), (0x9000, 1)):  # --started leaves out the bootloader's own notes and nothing else
+        noted = bytearray(chip)
+        noted[at] ^= 1
+        ok += [differences(chip, bytes(noted), False, True) == seen, differences(chip, bytes(noted), False) == 1]
     print(f"{'ok  ' if all(ok) else 'FAIL'} same_image: {sum(ok)} of {len(ok)} comparisons right")
     return 0 if all(ok) else 1
 

@@ -16,15 +16,17 @@ from pathlib import Path
 FW = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(FW / "scripts"), str(FW / "tests" / "target"), str(FW / "tests" / "model")]
 import fill_and_build as fab  # noqa: E402
+import numpy as np  # noqa: E402
+import test_sensor_delay  # noqa: E402
 from rig import MeasuredRobot  # noqa: E402
 
 GOOD = {"sign": [-1, -1], "counts": [2356, 2349], "five_turns_mm": [2360.0, 2355.0], "diameter_mm": [151.0, 150.0], "height_mm": [148.0, 150.0],
-        "delay_ms": [5.5, 5.0], "fit": [88, 91], "pushes": [8, 9]}
+        "delay_ms": [5.5, 5.0]}
 nan = float("nan")
 REFUSED = [("sign", [1, 1]), ("sign", [-1, 1]), ("counts", [2356, 2400]), ("counts", [300, 300]), ("counts", [9000, 9000]), ("five_turns_mm", [2360.0, 2300.0]),
            ("five_turns_mm", [1888.0, 1884.0]), ("five_turns_mm", [236.0, 235.0]), ("diameter_mm", [151.0, 148.0]), ("diameter_mm", [75.0, 75.0]), ("height_mm", [148.0, 154.0]),
            ("height_mm", [14.8, 15.0]), ("height_mm", [nan, 150.0]), ("delay_ms", [10.5, 9.5]), ("delay_ms", [2.0, 5.0]), ("delay_ms", [-0.5, 0.5]), ("delay_ms", [nan, nan]),
-           ("fit", [59, 91]), ("fit", [2, 0]), ("pushes", [8, 7]), ("counts", [2356])]
+           ("counts", [2356])]
 
 
 class DriveTheOtherWay(MeasuredRobot):
@@ -46,13 +48,20 @@ def main() -> int:
     check(not taken, f"{len(REFUSED)} bad ones are refused: {taken}")
 
     before = fab.BOARD.read_bytes()
+    out = FW / "build" / "fill-test"
+    out.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(5)
+    for name, late in (("one", 5.0), ("two", 6.0), ("late", 13.0)):
+        (out / f"{name}.bin").write_text(test_sensor_delay.pushes(rng, late, (0.6, 1.5), 0.1), encoding="ascii")
+    line = ["--check", *(str(x) for name in ("sign", "counts", "five_turns_mm", "diameter_mm", "height_mm") for x in ("--" + name.replace("_", "-"), *GOOD[name]))]
+    for recordings, code in ((("one", "two"), 0), (("one", "one"), 1), (("one", "late"), 1), (("late", "late"), 1)):
+        check(fab.main([*line, "--delay-from", *(str(out / f"{name}.bin") for name in recordings)]) == code, f"the whole command with recordings {recordings}: {'GO' if code == 0 else 'NO GO'}")
     text = before.decode("utf-8").replace("\r\n", "\n")
     full = fab.filled(text, values, "2031-01-02")
     changed = [b for a, b in zip(text.splitlines(), full.splitlines(), strict=True) if a != b]
     check(len(changed) == 5 and all("Measured 2031-01-02" in line for line in changed), f"{len(changed)} lines of board_config.h change")
     check(fab.filled(full, values, "2031-01-02") == full, "filling in twice changes nothing more")
 
-    out = FW / "build" / "fill-test"
     data = fab.build(full, out)
     check(hashlib.sha256(fab.build(full, out)).digest() == hashlib.sha256(data).digest(), f"built twice, the same {len(data):,} bytes")
     wrong = fab.try_out(data, values)

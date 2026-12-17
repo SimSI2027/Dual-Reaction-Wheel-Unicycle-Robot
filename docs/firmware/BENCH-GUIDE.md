@@ -134,7 +134,7 @@ Write it as in D4 to D6: **a second approval**, battery off, read back and compa
 | F10 | Drive wheel, in steps until it turns | `pulse d 1 400`, then 500, 600 … at most 800 | `BOARD_DRIVE_FWD_IS_CH1`. "At most 100 more" means: a step counts only once it really ran with the battery on |
 | F11 | The other direction, same power | `pulse d 0 …` | the same value again. If it says "It did not turn", 100 more, as it asks |
 | F12 | **Sensor delay**: put it so that the body can rock a little. Eight pushes, A and B, both directions, 400 ms | `delay clear`, then `pulse a 1 300 400` … | |
-| F13 | Read it | `delay` | **"GOOD: at most 10 ms"**. "TOO LATE": stop, the balance firmware does not go on this robot yet |
+| F13 | ~~Read it with `delay`~~ *(S13)* | | **Its answer does not count**: if the body swings or bounces it is wrong, and a slow swing makes a late sensor look GOOD. `sensor_delay.py` on the USB recording decides: [BENCH-DAY-2](BENCH-DAY-2.md), part C |
 | F14 | Everything found | `board` | no `BOARD_OPEN` left |
 | F15 | Battery **off** | | |
 
