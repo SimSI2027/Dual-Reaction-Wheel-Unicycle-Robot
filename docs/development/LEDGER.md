@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-17: sensor delay of the bench session evaluated again (inconclusive), no robot; firmware 1.0.0 is on the robot. The open firmware is on branch `cleanroom/fw2-framework`.
+Last update: 2026-12-17: sensor delay of the bench session evaluated again (inconclusive), privacy gate on every push, the tests that failed on a busy PC fixed (20 of 20 runs under load), no robot; firmware 1.0.0 is on the robot. The open firmware is on branch `cleanroom/fw2-framework`.
 
 ## 1. Current state
 
@@ -13,7 +13,7 @@ the open firmware 2.x. 0.6.2 made three runs on the unicycle (2026-12-16): 0.7 s
 **Layout:** `app/` (C#), `toolkit/` (Python), `protocol/`, `docs/` ([index](../README.md)). Everything local is in `.local/`: build output (the app is
 `.local/publish/BalanceControl.exe`), captures, reports, vendor files, tools, private notes.
 
-**Tests:** 763 C#, 511 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
+**Tests:** 764 C#, 523 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
 CI also measures the coverage of the safety core (90 % of its lines).
 
 **GitHub:** `main` and the `v*` tags are protected (no force push, no deletion), Dependabot opens pull requests, nothing merges by itself.
@@ -39,7 +39,8 @@ Evaluated again on 2026-12-17 with the branch's `sensor_delay.py`: 3 pushes acce
 That is no measurement of the delay: the robot lay too stiff.
 Then three recorded runs of 1.0.0 ([data](../research/data-pack/incoming/2026-12-16-a/README.txt)): the first stopped after 0.7 s (reaction wheels 61 and -65; started 1.4° off
 its balance point and probably still held), two with a count-down before the start stood 30 s, one of them with a tap forward, back, left and right (reaction wheels 31 at most).
-For the app: a count-down start and a wider balance window (the owner finds the start too strict; the limit itself needs the owner's approval); the export's run files are refused by the importer (rounding by
+For the app: a count-down start (begun on the local branch `app/countdown-start`, not merged: the core and its tests are there; the switch, the voice, the simulator check and the
+documentation are missing) and a wider balance window (the owner finds the start too strict; the limit itself needs the owner's approval); the export's run files are refused by the importer (rounding by
 0.001°, steps with a state frame left out). The robot's display stays dark; the program runs normally.
 Open: that test again with the body free to rock (needs a new flash approval), the drive encoder's sign confirmed by one roll, sensor height, wheel radius, counts per turn.
 
