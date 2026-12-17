@@ -7,6 +7,13 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Countdown start for the unicycle, as an experimental setting, off by default.** With *Start by itself* on, the app waits for Enter or a
+  click, says which way to lean, counts three, two, one, go, and starts the robot at "go", with the last cue in very large text. Leaving the
+  balance window starts the count again; Space, Esc, STOP and the word "stop" end it; no word can begin it. The balance window is
+  unchanged. Tested in the simulator, not on a robot yet ([guide](docs/guides/countdown-start.md), [decisions](docs/development/decisions.md) 46).
+
 ### Fixed
 
 - The note of a stop that is still owed is written again (for up to half a second) when another program, such as a virus scanner, holds its file.

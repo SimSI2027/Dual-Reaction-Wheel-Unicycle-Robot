@@ -29,7 +29,8 @@ public sealed class CountdownUiTests
         Assert.Contains("BeginCountdown(CountdownPress.EnterKey)", Sources.Read("Services/InputService.cs"), StringComparison.Ordinal);
         Assert.Contains("BeginCountdown(CountdownPress.StartButton)", Sources.Read("ViewModels/RunViewModel.cs"), StringComparison.Ordinal);
 
-        Assert.Equal(["Services/InputService.cs", "Views/MainWindow.xaml.cs"], Callers(@"\bPressEnter\("));
+        // The screenshot runner is simulator only: it presses Enter as the window does.
+        Assert.Equal(["Services/InputService.cs", "Services/ScreenshotRunner.cs", "Views/MainWindow.xaml.cs"], Callers(@"\bPressEnter\("));
         var window = Sources.Read("Views/MainWindow.xaml.cs");
         Assert.Single(Regex.Matches(window, @"PressEnter\("));
         Assert.Matches(@"protected override void OnPreviewKeyDown[\s\S]*key == Key\.Enter\)\s*\{\s*if \(!e\.IsRepeat\)\s*\{\s*_input\.PressEnter\(\);", window);

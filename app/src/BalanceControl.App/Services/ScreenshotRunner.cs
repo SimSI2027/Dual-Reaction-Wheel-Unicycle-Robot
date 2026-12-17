@@ -350,6 +350,21 @@ public sealed class ScreenshotRunner(
             await Capture("state-conductor-bar");
             conductor.EndCommand.Execute(null);
 
+            // ---- the countdown start (Settings, Experimental): the first number, large ----
+            settingsPage.TestConductor = false;
+            settingsPage.CountdownStart = true;
+            unicycle.LayDown();
+            await Settle(2500);
+            safety.SetAutoStart(true);
+            safety.Arm(DriveMode.Supervised, confirmed: true);
+            await Settle(500);
+            input.PressEnter();
+            await WaitFor(() => safety.Status.CountingDown, 15);
+            await Capture("state-countdown", settle: false);
+            safety.EmergencyStop("screenshots");
+            settingsPage.CountdownStart = false;
+            await Settle(500);
+
             // ---- the recordings: this run's own, and one of them played ----
             await safety.DisconnectAsync("screenshots");
             await Settle(1500);

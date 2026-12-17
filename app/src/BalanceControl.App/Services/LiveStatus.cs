@@ -366,6 +366,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         CanStart = HasStart && (status.Countdown
             ? status is { IsArmed: true, IsRunning: false, CountdownAsked: false }
             : status is { IsArmed: true, IsRunning: false, StartGate: null });
+        ControllerStartText = status.Countdown ? "A does nothing now: a countdown begins with Enter or a click." : "A starts, like Enter.";
         StartLabel = status.Countdown ? "Start countdown" : "Start";
         StartHint = status.Countdown ? "Enter does the same. Nothing else begins the countdown." : "Enter does the same, and A on a controller";
         RunText = status switch

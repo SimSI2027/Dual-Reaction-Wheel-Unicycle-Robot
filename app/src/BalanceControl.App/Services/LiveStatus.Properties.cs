@@ -299,6 +299,9 @@ public sealed partial class LiveStatus
 
     [ObservableProperty] public partial string StartHint { get; set; } = string.Empty;
 
+    /// <summary>What the controller's A button does now.</summary>
+    [ObservableProperty] public partial string ControllerStartText { get; set; } = "A starts, like Enter.";
+
     /// <summary>What happens now, or what Start is waiting for.</summary>
     [ObservableProperty] public partial string RunText { get; set; } = string.Empty;
 
