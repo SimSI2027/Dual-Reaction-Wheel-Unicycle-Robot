@@ -1,8 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-17 (session S16, no robot): one project folder. The open firmware (S2 to S13, `firmware/`) is merged into `main`, private material is outside the repository, a guard keeps
-firmware sessions away from it. Firmware 1.0.0 is on the robot. **Next: [bench day 2](../firmware/BENCH-DAY-2.md) (prompt in section 6).**
+Last update: 2026-12-17 (session S17, clean-room mode, no robot): the default mode commits and pushes; a full turn on a grippy floor meets its limit ([S17-LOG](../firmware/S17-LOG.md)). Firmware 1.0.0 is on the robot. **Next: [bench day 2](../firmware/BENCH-DAY-2.md) (prompt in section 6).**
 
 ## 1. Current state
 
@@ -27,7 +26,7 @@ CI also measures the coverage of the safety core (90 % of its lines).
 
 **GitHub:** `main` and the `v*` tags are protected (no force push, no deletion), Dependabot opens pull requests, nothing merges by itself.
 **Pushing:** `.\push.ps1 [branch or tag]` only. It scans every new commit (added lines, file names, messages, authors) with `.githooks/privacy_scan.py`, and the same scan runs
-as git's pre-push hook; any hit blocks the push. In a fresh clone the hook is off until `push.ps1` ran once, or `git config core.hooksPath .githooks`.
+as git's pre-push hook; any hit blocks the push. It works in both modes and says in its last line whether the owner's own word list was used. In a fresh clone the hook is off until `push.ps1` ran once, or `git config core.hooksPath .githooks`.
 **Backstop on GitHub** (`.github/workflows/privacy.yml`): the same scan runs on every push and pull request over every branch and tag and fails on any hit, so that a push with
 `--no-verify` is noticed. It reports, it cannot undo: what it finds is public already. It knows the patterns, not the private words (those are only on the owner's PC), names the place
 but never the value, and starts after commit 83dd014 (older hits were looked through: invented examples). A branch gets the job once `main` is merged into it; until then the
@@ -111,27 +110,28 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 ## 4b. Open firmware: where it stands (on `main` since 2026-12-17, never on a robot)
 
 **[Status page](../firmware/STATUS.md)** with figures, [control law and margins](../firmware/CONTROL.md), [sine study](../firmware/TRIG-STUDY.md), logs of [S5](../firmware/S5-LOG.md),
-[S7](../firmware/S7-LOG.md), [S9](../firmware/S9-LOG.md), [S11](../firmware/S11-LOG.md), [S12](../firmware/S12-LOG.md) and [S13](../firmware/S13-LOG.md), [review S6](../firmware/REVIEW-S6.md).
+[S7](../firmware/S7-LOG.md), [S9](../firmware/S9-LOG.md), [S11](../firmware/S11-LOG.md), [S12](../firmware/S12-LOG.md), [S13](../firmware/S13-LOG.md) and [S17](../firmware/S17-LOG.md), [review S6](../firmware/REVIEW-S6.md).
 
 - In simulation it balances, drives and turns (360° in about a minute). Every simulation uses the full motion of the body since S9.
 - **Of 10,000 fresh made-up robots 5 fall with the slack belt, 5 with the older drive model** (S12), 39 never start (sensor too noisy). Half an hour with warming motors: 296 and 250 of 300. With a fault each: 19,919 of 19,919 as specified.
 - **Delay front to back** is still the thing to measure first: 15 ms more than identified, 53 (belt) and 321 (older drive) of 10,000 fall. **Expect a small rocking at rest.**
 - **New in S9**: heading without the body's sway, weak reaction-wheel motors made up for, gentler driving off, a blocked wheel noticed within 0.9 s, lost event frames sent again, our own float addition and
-  multiplication. Longest step 1.41 ms of 2.0 (estimate, S13).
+  multiplication. Longest step 1.45 ms of 2.0 (estimate, S17).
 - **S10**: a wheel at 60 or more stops the robot after 1 s; a grabbed robot whose wheels rest is no hazard (M15's clock waits, then 2 s); the wheels are let down although the warm gyro drifts.
 - **S11**: a drive command of 5000 or more for 1 s without an answer stops the robot (SF-5, Q29), except while the joystick drives it and it leans 2.5° into the work: 0 false stops in 160,000. The heading's bias follows the sensor's thermometer (Q30).
 - **S12**: the heading hold keeps its target through its own bursts (Q34): on slippery floors 7 of 1000 robots end up more than 20° off instead of 27, the worst 36° instead of 1861°. The lifted robot's clock waits while its wheels rest (Q33).
-- **New recordings** (S12): `python firmware/scripts/new_recording.py <session folder>` imports an export, fits the plant model again and runs the acceptance tests on it ([how](../research/data-pack/README.md#new-recordings)). The three runs of bench day 1 are in (S13): the model in use describes them as well as the older runs. Fitted again: the same, not adopted; that fit just misses M9 (360° on a floor with much grip) and the margin front to back (3.57, limit 3.5).
+- **New recordings** (S12): `python firmware/scripts/new_recording.py <session folder>` imports an export, fits the plant model again and runs the acceptance tests on it ([how](../research/data-pack/README.md#new-recordings)). The three runs of bench day 1 are in (S13): the model in use describes them as well as the older runs. Fitted again: the same, not adopted; that fit just misses the margin front to back (3.57, limit 3.5) and a single burst on a floor with much grip (Q37).
 - **S13**: the sensor's clock keeps 400 kHz (Q35). **The bench program's own `delay` can call a late sensor GOOD** when the body swings: `sensor_delay.py` on the USB recording decides instead. `fill_and_build.py` checks the last values, builds 2.0.0 as one file for the whole chip
   (over USB, not signed) and runs it on an emulated robot wired like the real one before it prints the checksum.
-- **Known gaps**: turns on a floor with much grip are near their limits; hands with play let it balance on (Q32, accepted: stop it with Space or by saying "stop", never by grabbing); long drives on heavy carpet or with weak motors end in falls (first long drive: hard floor, full battery).
+- **S17**: the 360° turn on a floor with twice the grip takes at most 117.3 s in 19 of 20 runs on that fit (was 123, limit 118), 112 s on the model in use; M9 tests both. 45 °/s, 37.5 per burst and the drive ramp are unchanged. Nine sets of 1000 robots: as good as before.
+- **Known gaps**: turns on a floor with much grip are still near their limits (0.7 s); hands with play let it balance on (Q32, accepted: stop it with Space or by saying "stop", never by grabbing); long drives on heavy carpet or with weak motors end in falls (first long drive: hard floor, full battery).
 - **Bench program** (`firmware/bench/`, `build_target.py --bench`): two builds, without start, balance or button; "look" has no motor code, "push" gives one motor one confirmed push.
   Day plan: [BENCH-GUIDE](../firmware/BENCH-GUIDE.md).
 - **Tests:** `host_tests.py` (25 programs, R1 to R8, 29 model tests), `test_target.py` (85 checks on an emulated chip), `rare_robots.py` (robots that once fell). At scale: `campaign.py`, `fault_campaign.py`,
   `soak.py`, `false_stops.py`, `soft_hands.py`, `heading_hold.py`; the automatic fit: `test_refit.py`; the way of a recording through the toolkit, the app's export and the importer: `test_export_chain.py`; on the emulated chip `test_rules.py`, `test_power.py`, `fuzz.py`, `test_bench_day.py`; for bench day 2 `test_sensor_delay.py`, `test_fill_and_build.py`. Run `build_target.py` before a push.
 - **5 board values are open**: counts per turn, wheel radius, sensor height, drive direction seen, sensor delay. A robot build does not compile until all are in. Tests use invented ones (`firmware/tests/board/`), never for the robot.
 - **For the owner:** whether the app may send settings frames for page 6 ([APP-CHANGES](../firmware/APP-CHANGES.md), row 7). **Q36, approved by the owner (2026-12-17): 2.0.0 may go onto the robot unsigned, over USB, for bench day 2** (part E; each write still needs the yes on the day).
-  **Updates over Bluetooth stay off until a signing key exists.** (Q36 goes into `firmware/QUESTIONS.md` in the next clean-room session.) For updates over Bluetooth: a signing key outside
+  **Updates over Bluetooth stay off until a signing key exists.** **Q37, open**: may a burst change the reaction wheels by 39.5 each instead of 37.5? A single burst on the grippiest floor then turns 12.3° instead of 11.7° (limit 12). For updates over Bluetooth: a signing key outside
   the repository, its public half in `firmware/boot/bl_key.h` (all zeros now), and a program that sends them.
 
 ## 5. Next, in this order
@@ -149,6 +149,7 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 | S12 | Q31 to Q34 as decided; the recording pipeline ([S12-LOG](../firmware/S12-LOG.md)) | done |
 | Bench day 1 | 11 board values measured, sensor delay not valid, 1.0.0 back on ([09-open-points](../firmware-spec/09-open-points.md)) | done, 2026-12-16 |
 | S13 | its values and recordings, fill-and-build, the plan for day 2 ([S13-LOG](../firmware/S13-LOG.md)) | done |
+| S17 | pushing from the default mode, the full turn on a grippy floor ([S17-LOG](../firmware/S17-LOG.md)) | done |
 | **Next: bench day 2** | [BENCH-DAY-2](../firmware/BENCH-DAY-2.md), in bench mode: the last 5 values, GO or NO GO, then the first start of 2.0.0. **Each write to the chip needs the owner's yes on the day**: "never flash" holds until then | yes |
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
 
