@@ -9,7 +9,8 @@
  * (docs/firmware-spec/09-open-points.md, O1 to O12). A build for the robot
  * does not compile while one of them is open: a wrong enable level would turn
  * "motors off" into "motors on". They are closed one by one in S4, each by
- * its bench test, as a one-line change here.
+ * its bench test, as a one-line change here. The values measured at bench day 1
+ * are from 09-open-points, "Measured on the robot".
  */
 #ifndef BOARD_CONFIG_H
 #define BOARD_CONFIG_H
@@ -33,9 +34,9 @@
 #define BOARD_FLY_A_DIR_PIN         BOARD_PIN(PORT_C, 1)
 #define BOARD_FLY_B_DIR_PIN         BOARD_PIN(PORT_C, 2)
 #define BOARD_FLY_ENABLE_PIN        BOARD_PIN(PORT_B, 14)
-#define BOARD_FLY_ENABLE_ACTIVE     BOARD_OPEN  /* O3: level (0 or 1) that enables the drivers. Bench test B3 */
-#define BOARD_FLY_A_DIR_POSITIVE    BOARD_OPEN  /* O3: level of the direction pin for a positive command. B3 */
-#define BOARD_FLY_B_DIR_POSITIVE    BOARD_OPEN  /* O3. B3 */
+#define BOARD_FLY_ENABLE_ACTIVE     0           /* low = enabled (measured 2026-12-16) */
+#define BOARD_FLY_A_DIR_POSITIVE    0           /* level of the direction pin for a positive command (measured 2026-12-16) */
+#define BOARD_FLY_B_DIR_POSITIVE    0           /* measured 2026-12-16 */
 
 /* ---- Drive motor (HW-5): TIM8, 10 kHz, two half-bridge inputs ---- */
 #define BOARD_DRIVE_PWM_FWD_PIN     BOARD_PIN(PORT_C, 6)   /* TIM8 channel 1 */
@@ -43,17 +44,18 @@
 #define BOARD_DRIVE_PWM_PERIOD      7200
 #define BOARD_DRIVE_ENABLE_PIN      BOARD_PIN(PORT_B, 15)
 #define BOARD_DRIVE_ENABLE_ACTIVE   1           /* high = enabled (schematic); the board pulls it low. Confirmed by B3 */
-#define BOARD_DRIVE_FWD_IS_CH1      BOARD_OPEN  /* O3: 1 if a duty on channel 1 makes the encoder count up. B3 */
+#define BOARD_DRIVE_FWD_IS_CH1      1           /* 1: a duty on channel 1 makes the encoder count up, with the sign below (measured 2026-12-16; provisional like that sign) */
 #define BOARD_DRIVE_CMD_MAX         6000        /* O11: kept until the motor's rated voltage is known */
 
 /* ---- Encoders (HW-7): 16-bit counters, read once per tick ---- */
 #define BOARD_ENC_TIM4_PINS         BOARD_PIN(PORT_B, 6)   /* and PB7 */
 #define BOARD_ENC_TIM5_PINS         BOARD_PIN(PORT_A, 0)   /* and PA1 */
 #define BOARD_ENC_DRIVE_PINS        BOARD_PIN(PORT_A, 15)  /* and PB3: TIM2, partial remap 1, JTAG off */
-#define BOARD_FLY_A_ENCODER_TIMER   4           /* schematic; reaction wheel B is on TIM5. Confirmed by B3 */
-#define BOARD_FLY_A_ENCODER_SIGN    BOARD_OPEN  /* O4: +1 or -1 so that the speed has the data pack's sign. B3 */
-#define BOARD_FLY_B_ENCODER_SIGN    BOARD_OPEN  /* O4. B3 */
-#define BOARD_DRIVE_ENCODER_SIGN    BOARD_OPEN  /* +1 or -1: forward counts up. B3 */
+#define BOARD_FLY_A_ENCODER_TIMER   4           /* schematic; reaction wheel B is on TIM5. Confirmed 2026-12-16 */
+#define BOARD_FLY_A_ENCODER_SIGN    (-1)        /* so that the speed has the data pack's sign (measured 2026-12-16) */
+#define BOARD_FLY_B_ENCODER_SIGN    (-1)        /* measured 2026-12-16 */
+#define BOARD_DRIVE_ENCODER_SIGN    (-1)        /* forward counts up (measured 2026-12-16; provisional: one roll by hand contradicted it) */
+#define BOARD_DRIVE_DIRECTION_SEEN  BOARD_OPEN  /* 1 once the sign above was seen right with the motors off: rolled forward, it counts up (BENCH-DAY-2) */
 #define BOARD_DRIVE_COUNTS_PER_TURN BOARD_OPEN  /* O5: one wheel turn by hand */
 #define BOARD_WHEEL_RADIUS_MM       BOARD_OPEN  /* O5: a ruler */
 
@@ -62,11 +64,13 @@
 #define BOARD_IMU_SCL_PIN           BOARD_PIN(PORT_B, 10)  /* I2C2 (schematic) */
 #define BOARD_IMU_SDA_PIN           BOARD_PIN(PORT_B, 11)  /* I2C2 (schematic) */
 #define BOARD_IMU_ADDRESS           0x68        /* AD0 tied low (schematic); the driver still checks register 0x75 */
-#define BOARD_IMU_ROLL_AXIS         BOARD_OPEN  /* O6: sensor axis (0 x, 1 y, 2 z) about which the body rolls. B4 */
-#define BOARD_IMU_ROLL_SIGN         BOARD_OPEN  /* O6: +1 or -1. B4 */
-#define BOARD_IMU_PITCH_AXIS        BOARD_OPEN  /* O6. B4 */
-#define BOARD_IMU_PITCH_SIGN        BOARD_OPEN  /* O6. B4 */
+#define BOARD_IMU_ROLL_AXIS         1           /* sensor axis (0 x, 1 y, 2 z) about which the body rolls (measured 2026-12-16) */
+#define BOARD_IMU_ROLL_SIGN         (-1)        /* measured 2026-12-16 */
+#define BOARD_IMU_PITCH_AXIS        0           /* measured 2026-12-16 */
+#define BOARD_IMU_PITCH_SIGN        (-1)        /* measured 2026-12-16 */
 #define BOARD_IMU_HEIGHT_MM         BOARD_OPEN  /* O5: above the floor, for CT-3 */
+#define BOARD_IMU_DELAY_US          BOARD_OPEN  /* how late the gyro is, from the bench program's "delay" with a fit it trusts. Nothing computes with it: it is a gate */
+#define BOARD_IMU_DELAY_US_MOST     10000       /* more, and the balance law has too little margin (CONTROL.md): no build for the robot */
 
 /* ---- EEPROM, 24-series, on a bit-banged bus of its own (06-storage) ---- */
 #define BOARD_EEPROM_SCL_PIN        BOARD_PIN(PORT_B, 4)   /* found in the program on the robot; needs JTAG off */
@@ -102,10 +106,13 @@
      + (BOARD_FLY_A_ENCODER_SIGN == BOARD_OPEN) + (BOARD_FLY_B_ENCODER_SIGN == BOARD_OPEN) + (BOARD_DRIVE_ENCODER_SIGN == BOARD_OPEN) \
      + (BOARD_DRIVE_COUNTS_PER_TURN == BOARD_OPEN) + (BOARD_WHEEL_RADIUS_MM == BOARD_OPEN) + (BOARD_IMU_ROLL_AXIS == BOARD_OPEN) \
      + (BOARD_IMU_ROLL_SIGN == BOARD_OPEN) + (BOARD_IMU_PITCH_AXIS == BOARD_OPEN) + (BOARD_IMU_PITCH_SIGN == BOARD_OPEN) \
-     + (BOARD_IMU_HEIGHT_MM == BOARD_OPEN))
+     + (BOARD_IMU_HEIGHT_MM == BOARD_OPEN) + (BOARD_DRIVE_DIRECTION_SEEN == BOARD_OPEN) + (BOARD_IMU_DELAY_US == BOARD_OPEN))
 
 #if defined(FW_ROBOT_BUILD) && (BOARD_OPEN_COUNT > 0)
 #error "board_config.h still has open points (09-open-points.md). No build for the robot until every one is measured."
+#endif
+#if defined(FW_ROBOT_BUILD) && BOARD_OPEN_COUNT == 0 && (BOARD_DRIVE_DIRECTION_SEEN != 1 || BOARD_IMU_DELAY_US < 0 || BOARD_IMU_DELAY_US > BOARD_IMU_DELAY_US_MOST)
+#error "NO GO: the drive's direction was not confirmed, or the angle sensor is too late (09-open-points.md)."
 #endif
 
 #endif

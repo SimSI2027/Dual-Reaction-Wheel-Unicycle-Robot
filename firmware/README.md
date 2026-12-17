@@ -4,7 +4,7 @@ MIT-licensed firmware and Bluetooth update bootloader, written under clean-room 
 [`docs/firmware-spec/`](../docs/firmware-spec/README.md) and the [test-data pack](../docs/research/data-pack/README.md) alone.
 
 **State (S4, 2026-12-15): complete on the PC. In simulation it balances, drives and turns; the linked programs run on an emulated
-chip. Nothing here has run on a robot, and a build for one is refused until 14 values of its board are measured.** Running it on one is flashing, which needs the owner's approval each time ([safety rules](../docs/guides/safety.md)).
+chip. Nothing here has run on a robot, and a build for one is refused until the last 5 values of its board are measured.** Running it on one is flashing, which needs the owner's approval each time ([safety rules](../docs/guides/safety.md)).
 In full: [`docs/firmware/STATUS.md`](../docs/firmware/STATUS.md).
 
 | Read | For |

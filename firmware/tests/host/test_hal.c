@@ -281,15 +281,17 @@ static void inputs(void)
     /* HW-7: encoder differences with their signs, over the wrap */
     *reg(TIM_CNT(TIM4_BASE)) = 100; *reg(TIM_CNT(TIM5_BASE)) = 100; *reg(TIM_CNT(TIM2_BASE)) = 65530;
     pass(360000);
+    uint64_t edge = cycles;
     hal_on_data_ready();
     CHECK(ticks == 1 && seen.sample_new && seen.accel[2] == 0x4000 && seen.temperature == -3900 && seen.gyro[0] == 16 && seen.gyro[1] == -16);
     CHECK(seen.enc_fly_a == 100 && seen.enc_fly_b == -100 && seen.enc_drive == -6);
     CHECK_EQ(seen.battery_mv, 23991); /* 2707 of 4095 of 3.3 V, times 11 */
     *reg(TIM_CNT(TIM4_BASE)) = 65436; *reg(TIM_CNT(TIM2_BASE)) = 4;
-    pass(360000);
+    CHECK(cycles - edge > 156u * 180u && cycles - edge < 45000u); /* the read itself: 156 bits of at least 2.5 us (Q35), under 0.63 ms */
+    pass((uint32_t)(edge + 360000u - cycles)); /* the sensor's edges come every 5 ms, however long the step took */
     hal_on_data_ready();
     CHECK(seen.enc_fly_a == -200 && seen.enc_drive == 10);
-    CHECK(seen.start_delay_us < 400); /* what the last step took, seen from start to start */
+    CHECK(seen.start_delay_us < 20); /* a step on time has no delay */
 
     /* a start 3 ms late is seen as such (SF-9) */
     pass(360000 + 216000);
@@ -347,15 +349,16 @@ static void false_edges(void)
     hal_start_tick();
     CHECK_EQ(ticker_false_edges(), 0);
     pass(5 * MS);
+    const uint64_t edge = cycles;
     hal_on_data_ready();
     CHECK_EQ(ticks, 1);
     /* half way between two samples, and right after one */
-    pass(5 * MS / 2);
+    pass((uint32_t)(edge + 5 * MS / 2 - cycles));
     hal_on_data_ready();
     CHECK(ticks == 1 && ticker_false_edges() == 1);
-    pass(5 * MS / 2);
+    pass((uint32_t)(edge + 5 * MS - cycles));
     hal_on_data_ready();
-    CHECK(ticks == 2 && ticker_false_edges() == 1 && last_sample && seen.start_delay_us < 400);
+    CHECK(ticks == 2 && ticker_false_edges() == 1 && last_sample && seen.start_delay_us < 20);
     CHECK(seen.false_edge); /* the next real step is told (SF-8) */
     pass(MS / 2);
     hal_on_data_ready();

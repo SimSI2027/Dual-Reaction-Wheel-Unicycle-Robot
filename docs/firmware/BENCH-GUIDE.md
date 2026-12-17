@@ -11,6 +11,8 @@ start, no key frames and no button. It comes in two builds:
 **Nothing in this guide is approved by being written here.** Writing the robot's flash, and typing to it over Bluetooth, each need the owner's explicit approval on the
 day. The tools of this repository cannot write flash.
 
+**Bench day 1 was 2026-12-16**: parts B to G were done, 11 values measured ([09-open-points](../firmware-spec/09-open-points.md)). Its sensor-delay test was not valid. What is left has its own plan: [BENCH-DAY-2](BENCH-DAY-2.md).
+
 ## Rules for the whole session
 
 1. The owner stands at the power switch. It is the only stop that always works.
@@ -42,7 +44,7 @@ day. The tools of this repository cannot write flash.
 | `bench_look.bin` | 23,704 | `d4a6c16462f5a7f1307eda9354b7c09a0b0580d9bb5ac2a7a9bdc89d51a4fe61` |
 | `bench_push.bin` | 24,412 | `261ae17576866f1a98cd3a16f9cf1085b59a62751466b6aa1e8fdcd7cb2f5a2d` |
 
-Another sum means another compiler or changed sources: find out which before anything is written to the chip. The sums change as soon as a board value is entered in `board_config.h`; then build again and write the new ones down.
+Another sum means another compiler or changed sources: find out which before anything is written to the chip. Board values entered in `board_config.h` do not change the sums: the bench programs are built without them (S13).
 
 ## B. With the firmware that is on the robot now (listen only)
 
@@ -157,7 +159,7 @@ The original program goes back the same way; that was proven on 2026-12-14, all 
 
 **On to the open firmware** (another day, its own approvals):
 
-1. The 14 values go into `board_config.h`; `build_target.py --robot` then builds.
+1. The values still open go in with `fill_and_build.py` ([BENCH-DAY-2](BENCH-DAY-2.md)), which checks them and builds.
 2. The owner makes a signing key (`pack_image.py keygen`, kept off this repository) and puts its public half into the bootloader before it is built.
 3. The bootloader is written to 0x08000000 through the ROM loader, like the bench program. It finds no firmware, so it waits for an update and cannot move a motor.
 4. The signed firmware goes over Bluetooth into slot A as an update ([07-bootloader](../firmware-spec/07-bootloader.md)); it runs on trial and confirms itself lying down.

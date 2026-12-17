@@ -177,7 +177,7 @@ started again.
 
 | Missing | Without it |
 |---|---|
-| 14 values of this board, such as motor directions and encoder signs; the bench program measures them | a build for the robot refuses to compile; all tests use invented values |
+| 5 values of this board: counts per wheel turn, wheel radius, sensor height, the confirmed drive direction, the sensor's delay ([BENCH-DAY-2](BENCH-DAY-2.md)) | a build for the robot refuses to compile; all tests use invented values |
 | Every test on the real chip and the real robot | nothing here is proven outside the PC |
 | The owner's signing key | the bootloader accepts no update |
 | Small changes in the app | [APP-CHANGES.md](APP-CHANGES.md) |

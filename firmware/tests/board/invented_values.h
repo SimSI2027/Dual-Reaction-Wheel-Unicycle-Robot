@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
 /* SPDX-License-Identifier: MIT */
 /*
- * INVENTED values for the open points of board_config.h, so that the hardware
+ * INVENTED values for what was measured or is still open in board_config.h, so that the hardware
  * layer can run on a simulated chip (-DFW_INVENTED_BOARD). They are guesses,
  * chosen to exercise the code (one level each way, one sign each way) and to
  * fit the simulated robot of tests/model (sensor axes, encoder count). A
@@ -25,6 +25,8 @@
 #undef BOARD_IMU_PITCH_AXIS
 #undef BOARD_IMU_PITCH_SIGN
 #undef BOARD_IMU_HEIGHT_MM
+#undef BOARD_DRIVE_DIRECTION_SEEN
+#undef BOARD_IMU_DELAY_US
 
 #define BOARD_FLY_ENABLE_ACTIVE     0
 #define BOARD_FLY_A_DIR_POSITIVE    1
@@ -40,5 +42,7 @@
 #define BOARD_IMU_PITCH_AXIS        1
 #define BOARD_IMU_PITCH_SIGN        (-1)
 #define BOARD_IMU_HEIGHT_MM         200
+#define BOARD_DRIVE_DIRECTION_SEEN  1
+#define BOARD_IMU_DELAY_US          5000
 
 #endif

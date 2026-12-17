@@ -11,3 +11,14 @@ Running log of session S13 (2026-12-16 and after) for the **Dual-Reaction-Wheel 
 - Price: 0.04 ms a step. The longest step takes 1.41 ms instead of 1.37; the limit is 2.0.
 - Both bench programs built again, same size, new checksums in [BENCH-GUIDE](BENCH-GUIDE.md).
 - `test_target.py`: 85 checks, 0 failed.
+- **Corrected in step 2**: the first push of this step broke `test_hal` (its run was still to come). The test let 5 ms pass *after* each step, so its "start delay" was really the time of the bus read. Now its sensor ticks
+  every 5 ms like the real one, the delay of a step on time must be under 20 µs (it was 400), and the read has its own limits.
+
+## Step 2: `main` merged, the values of bench day 1 in the board config
+
+- Merged without trouble; three documents had to be joined by hand.
+- **Entered in `board_config.h`** as [09-open-points](../firmware-spec/09-open-points.md) has them: enable level, both direction levels, both reaction-wheel encoder signs, the sensor's two axes and signs, and the drive's two (provisional).
+- **Still open, and each one stops a build for the robot**: counts per wheel turn, wheel radius, sensor height, and two new gates:
+  - `BOARD_DRIVE_DIRECTION_SEEN`: 1 once, with the motors off, rolling forward counted up. One roll at bench day 1 contradicted the others.
+  - `BOARD_IMU_DELAY_US`: the measured delay. Above 10,000 the build is refused.
+- The bench programs are now built without the measured values (`FW_BENCH`). With them, "look" would have driven the reaction wheels' enable pin from its start, which at bench day 1 it did not. Their sums are the ones of step 1 and stay when a value is entered.

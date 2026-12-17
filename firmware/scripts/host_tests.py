@@ -75,8 +75,8 @@ TESTS = {
     "tick": ["tests/host/test_tick.c", "core/fw_tick.c", *CORE, ATTITUDE, *STUBS],
 }
 # The hardware layer on a simulated register map, with invented board values (tests/board/invented_values.h).
-DEFINES = {"test_hal": ["-DFW_SIM_REGS", "-DFW_INVENTED_BOARD"], "test_bench_look": ["-DFW_SIM_REGS"],
-           "test_bench_push": ["-DFW_SIM_REGS", "-DBENCH_MOTORS"]}
+DEFINES = {"test_hal": ["-DFW_SIM_REGS", "-DFW_INVENTED_BOARD"], "test_bench_look": ["-DFW_SIM_REGS", "-DFW_BENCH"],
+           "test_bench_push": ["-DFW_SIM_REGS", "-DFW_BENCH", "-DBENCH_MOTORS"]}
 REPLAY = ["tests/replay/replay_cli.c", "core/sf_run.c"]
 # PR-13: the pattern the app uses, anything before "A:" only spaces, "\r\n" may follow the ";".
 STATUS_PATTERN = re.compile(

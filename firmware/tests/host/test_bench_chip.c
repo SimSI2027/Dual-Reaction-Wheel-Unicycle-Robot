@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: MIT */
 /*
  * The bench program's chip side on the simulated register map (sim_chip.h),
- * with the board values open as they are. Compiled twice: with BENCH_MOTORS
+ * as it goes onto the robot (FW_BENCH). Compiled twice: with BENCH_MOTORS
  * (build "push") and without (build "look").
  */
 #include <setjmp.h>
@@ -14,8 +14,8 @@
 #include "stm32f1/ticker.h"
 #include "t.h"
 
-#if BOARD_OPEN_COUNT != 14
-#error "this test is about a board whose values are still open"
+#if !defined(FW_BENCH) || defined(FW_INVENTED_BOARD)
+#error "this test is about the bench program, which is told nothing of what it is to find out"
 #endif
 
 static jmp_buf out_of_main;

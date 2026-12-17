@@ -37,7 +37,7 @@ static void rest_at(int pin, bool high)
 void chip_safe_state(void)
 {
     set32(RCC_APB2ENR, APB2_GPIO(PORT_A) | APB2_GPIO(PORT_B) | APB2_GPIO(PORT_C)); /* the ports answer at once, at any clock */
-#if BOARD_FLY_ENABLE_ACTIVE != BOARD_OPEN
+#if BOARD_FLY_ENABLE_ACTIVE != BOARD_OPEN && !defined(FW_BENCH) /* the bench program finds the level out and leaves the pin alone until then */
     rest_at(BOARD_FLY_ENABLE_PIN, BOARD_FLY_ENABLE_ACTIVE == 0);
 #endif
     rest_at(BOARD_DRIVE_ENABLE_PIN, BOARD_DRIVE_ENABLE_ACTIVE == 0);

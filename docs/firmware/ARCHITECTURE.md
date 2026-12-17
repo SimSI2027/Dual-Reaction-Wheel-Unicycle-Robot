@@ -142,14 +142,14 @@ rule can trip in the very tick of a start.
 
 ## 8. Board configuration
 
-`firmware/board/board_config.h` holds every pin, timer, level and dimension, and nothing else does. 14 values are still open
-(O3 to O6 of the open points) and carry the placeholder `BOARD_OPEN`. Defining `FW_ROBOT_BUILD` with any of them open is a
-compile error. Until O3 is measured, "motors off" on real hardware can only mean "leave the pins as inputs", which is the reset
-state: so no balance firmware may run on the robot before bench tests B1 and B3 have filled in the levels. The bench program builds with the values
-open and leaves both enable pins as inputs, except during a push, and then only at the level the person at the bench chose.
+`firmware/board/board_config.h` holds every pin, timer, level and dimension, and nothing else does. Eleven values were measured at bench day 1 (S13). Five are still open and carry the placeholder `BOARD_OPEN`: counts per
+wheel turn, wheel radius, sensor height, and two gates with which nothing computes: the drive's direction seen right with the motors off, and the sensor's
+delay. Defining `FW_ROBOT_BUILD` with any of them open, with the direction not confirmed or with a delay above 10 ms is a compile error. The bench program (`FW_BENCH`)
+is told none of the measured values: it leaves the reaction wheels' enable pin an input except during a push, and then only at the level the person at the bench chose.
+So its checksums do not change when a value is entered.
 
 Who may include it: the hardware layer, `boot/boot_hal_f103.c`, and `app/main.c`, which passes the sensor's mounting on as numbers. For
-tests, `-DFW_INVENTED_BOARD` replaces the open values by invented ones (`tests/board/`); together with `FW_ROBOT_BUILD` it is a compile
+tests, `-DFW_INVENTED_BOARD` replaces the measured and the open values by invented ones (`tests/board/`); together with `FW_ROBOT_BUILD` it is a compile
 error.
 
 ## 9. Across a reset: backup registers

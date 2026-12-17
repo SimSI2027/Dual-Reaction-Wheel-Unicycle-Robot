@@ -54,8 +54,8 @@ def link(name: str, robot: bool = False, defines: tuple[str, ...] = (), out: Pat
     script = out / f"{name}.ld"
     script.write_text(f"link_flash_base = {base:#x};\nlink_flash_size = {size:#x};\n" + (FW / "link" / "stm32f103rc.ld").read_text(encoding="utf-8"),
                       encoding="utf-8", newline="\n")
-    if name in BENCHES:  # with the board values as they are, open or not; never with invented ones: these two do go onto the robot
-        board = ["-DBENCH_MOTORS"] if name == "bench_push" else []
+    if name in BENCHES:  # they use none of the measured values, so their sums stay when one is entered; never with invented ones: these two do go onto the robot
+        board = ["-DFW_BENCH", *(["-DBENCH_MOTORS"] if name == "bench_push" else [])]
     else:
         board = ["-DFW_ROBOT_BUILD" if robot else "-DFW_INVENTED_BOARD"]
     cmd = [sys.executable, "-m", "ziglang", "cc", *FLAGS, *board, *defines,
