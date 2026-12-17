@@ -116,6 +116,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Experimental: the start by itself is counted down.</summary>
+    [ObservableProperty] public partial bool CountdownStart { get; set; }
+
+    partial void OnCountdownStartChanged(bool value)
+    {
+        if (!_loading)
+        {
+            _settings.Update(s => s with { CountdownStart = value });
+        }
+    }
+
     partial void OnCueSoundOnChanged(bool value)
     {
         if (!_loading)
@@ -240,6 +251,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         CueSoundOn = s.CueSound;
         OpenFirmware = s.OpenFirmware;
         TestConductor = s.TestConductor;
+        CountdownStart = s.CountdownStart;
         Theme = s.Theme;
         AllowUnverifiedSpeeds = s.AllowUnverifiedSpeeds;
         SpeedLimit = s.SpeedLimit / 100.0;

@@ -1,0 +1,39 @@
+<UserControl
+    x:Class="BalanceControl.App.Controls.CountdownView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:BalanceControl.App.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="clr-namespace:BalanceControl.App.ViewModels"
+    d:DataContext="{d:DesignInstance vm:ConductorViewModel}"
+    AutomationProperties.Name="Countdown start"
+    Background="{DynamicResource ApplicationBackgroundBrush}"
+    Focusable="False"
+    mc:Ignorable="d">
+    <Grid Margin="{StaticResource Pad.Page}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <DockPanel LastChildFill="False">
+            <TextBlock Style="{StaticResource Text.Subtitle}" Text="Countdown start" />
+            <Border Margin="{StaticResource Gap.Left.L}" c:Semantic.Tone="Safe" Style="{StaticResource Pill}" Visibility="{Binding IsListening, Converter={StaticResource VisibleWhen}}">
+                <TextBlock Style="{StaticResource Pill.Text}" Text="Listening for &#x201C;stop&#x201D;" />
+            </Border>
+            <Border Margin="{StaticResource Gap.Left.L}" c:Semantic.Tone="Caution" Style="{StaticResource Pill}" ToolTip="{Binding VoiceProblem}" Visibility="{Binding VoiceProblem, Converter={StaticResource VisibleWhen}}">
+                <TextBlock Style="{StaticResource Pill.Text}" Text="Voice not complete: watch the screen" />
+            </Border>
+        </DockPanel>
+
+        <!--  The cue fills the room there is: one number is read from across the room  -->
+        <Viewbox Grid.Row="1" Margin="{StaticResource Gap.Above.L}">
+            <TextBlock Style="{StaticResource Text.Title}" Text="{Binding Countdown}" TextWrapping="NoWrap" AutomationProperties.LiveSetting="Assertive" />
+        </Viewbox>
+
+        <c:RobotNow Grid.Row="2" Margin="{StaticResource Gap.Above.L}" />
+        <TextBlock Grid.Row="3" Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Text.BodyLarge}" Text="{Binding CountdownStopHint}" />
+    </Grid>
+</UserControl>

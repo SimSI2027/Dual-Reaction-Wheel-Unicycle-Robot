@@ -32,7 +32,7 @@ public sealed class ConductorUiTests
 
         foreach (var file in (string[])["ViewModels/ConductorViewModel.cs", "Services/WindowsVoice.cs", "ViewModels/ArmDialogViewModel.cs"])
         {
-            Assert.DoesNotMatch(@"\.Arm\(|RequestStart|ArmCommand|SetSupervised|SetAutoStart|RequestTurn|RequestBelt", Sources.Read(file));
+            Assert.DoesNotMatch(@"\.Arm\(|RequestStart|BeginCountdown|ArmCommand|SetSupervised|SetAutoStart|RequestTurn|RequestBelt", Sources.Read(file));
         }
 
         // The view offers the normal Arm button, which opens the dialog; the dialog's button is focused, not pressed.
@@ -93,7 +93,8 @@ public sealed class ConductorUiTests
         }
 
         Assert.Contains(Hear(ear, speaker, "Please stop the robot now."), h => h.Command == VoiceCommand.Stop && h.Confidence >= TestConductor.StopThreshold);
-        foreach (var talk in (string[])["Lay it down.", "Wait a moment, I am not ready yet.", "It is not done.", "Don't touch the wheels.", "Let me get it back up."])
+        foreach (var talk in (string[])["Lay it down.", "Wait a moment, I am not ready yet.", "It is not done.", "Don't touch the wheels.", "Let me get it back up.",
+            "Countdown. Lift it slowly.", "Good. Find the point slowly.", "A little further back.", "Hold it still there.", "Three.", "Two.", "One.", "Go!", "Wait.", "Hands off."])
         {
             Assert.Empty(Hear(ear, speaker, talk));
         }

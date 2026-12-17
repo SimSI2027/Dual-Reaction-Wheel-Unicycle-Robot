@@ -37,7 +37,8 @@ public sealed class StopKeyTests
             var telemetry = new TelemetryMonitor(Time);
             var journal = new EventJournal(Time);
             Connection = new ConnectionManager(this, telemetry, journal, Time);
-            Safety = new SafetyController(Connection, telemetry, journal, this, Time);
+            Point = new BalancePointCheck(telemetry, journal);
+            Safety = new SafetyController(Connection, telemetry, journal, this, Time, balancePoint: Point);
             Input = new InputService(Safety, new SettingsStore(NullLogger<SettingsStore>.Instance, Path.Combine(_folder, "settings.json")), new GamepadService());
             _transport.Bike.FrameReceived += Frames.Add;
             Robot.FrameReceived += Frames.Add;
@@ -50,6 +51,18 @@ public sealed class StopKeyTests
         public SafetyController Safety { get; }
 
         public InputService Input { get; }
+
+        public BalancePointCheck Point { get; }
+
+        /// <summary>The window reports released keys, as it does every 25 ms.</summary>
+        public void Idle(int milliseconds)
+        {
+            for (var t = 0; t < milliseconds; t += 25)
+            {
+                Safety.ReportInput(DriveIntent.None);
+                Advance(25);
+            }
+        }
 
         public List<string> Frames { get; } = [];
 
@@ -160,6 +173,52 @@ public sealed class StopKeyTests
         world.Advance(100);
         Assert.False(world.Safety.IsArmed);
         Assert.Equal(BikeStop, world.Frames.Last());
+    });
+
+    /// <summary>Enter begins the count and nothing else does; Space and Esc end it, whatever is being counted.</summary>
+    [Theory]
+    [InlineData(Key.Space, 400)]
+    [InlineData(Key.Space, 2000)]
+    [InlineData(Key.Escape, 2800)]
+    [InlineData(Key.Space, 3400)]
+    public void They_stop_a_countdown_that_only_enter_began(Key key, int milliseconds) => OnUiThread(world =>
+    {
+        Assert.True(world.Safety.SetCountdown(true));
+        world.Connect(unicycle: true);
+        for (var i = 0; i < BalancePointCheck.Needed; i++)
+        {
+            world.Robot.HoldAtBalancePoint();
+            world.Advance(11000);
+            Assert.Null(world.Point.Record());
+        }
+
+        world.Robot.LayDown();
+        world.Advance(6000);
+        Assert.True(world.Safety.SetSupervised(true, confirmed: true).Success);
+        Assert.True(world.Safety.SetAutoStart(true));
+        var armed = world.Safety.Arm(DriveMode.Supervised, confirmed: true);
+        Assert.True(armed.Success, armed.Message);
+        world.Input.DrivePageActive = true;
+        world.Idle(500);
+        world.Robot.HoldAtZeros();
+        world.Idle(5000);
+        Assert.False(world.Safety.Status.CountdownAsked);
+
+        world.Input.PressEnter();
+        Assert.True(world.Safety.Status.CountdownAsked);
+        world.Robot.LayDown();
+        world.Idle(1000);
+        world.Robot.HoldAtZeros();
+        world.Idle(milliseconds);
+        Assert.Empty(world.Frames);
+        Assert.True(world.Input.HandleStopKey(key, isRepeat: false, passOn: false));
+        Assert.False(world.Safety.Status.CountdownAsked);
+        world.Idle(8000);
+        Assert.Equal(UnicycleStop, world.Frames);
+        Assert.False(world.Robot.State.Started);
+        world.Input.PressEnter(); // disarmed: nothing
+        world.Idle(5000);
+        Assert.Equal(UnicycleStop, world.Frames);
     });
 
     [Fact]

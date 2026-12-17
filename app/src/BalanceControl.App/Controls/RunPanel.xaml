@@ -123,6 +123,7 @@
                         </ItemsControl>
                     </StackPanel>
                     <CheckBox Margin="{StaticResource Gap.Above.S}" Content="Start by itself when I hold it still at its balance point" IsChecked="{Binding AutoStart}" IsEnabled="{Binding Live.SupervisedOn}" AutomationProperties.Name="Start by itself" />
+                    <TextBlock Style="{StaticResource Text.Caption}" Text="Countdown start is on: with this box ticked, the app waits for Enter or Start countdown, tells you which way to lean, and counts three, two, one, go." Visibility="{Binding Live.CountdownOn, Converter={StaticResource VisibleWhen}}" />
                     <!--  The run time that is left, as a bar that empties, and the lean. The wheels have their own card below.  -->
                     <Grid Margin="{StaticResource Gap.Above.S}">
                         <Grid.ColumnDefinitions>
@@ -162,8 +163,8 @@
                         <TextBlock c:Semantic.Tone="Caution" Style="{StaticResource Text.Toned}" Text="{Binding TurnMessage}" Visibility="{Binding TurnMessage, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                 </StackPanel>
-                <ui:Button Grid.Column="1" MinWidth="{StaticResource Size.Button.Min}" Margin="{StaticResource Gap.Left.L}" VerticalAlignment="Center" Appearance="Caution" Command="{Binding StartCommand}" Content="Start"
-                           IsEnabled="{Binding Live.CanStart}" ToolTip="Enter does the same, and A on a controller" AutomationProperties.AcceleratorKey="Enter" AutomationProperties.Name="Start balancing" />
+                <ui:Button Grid.Column="1" MinWidth="{StaticResource Size.Button.Min}" Margin="{StaticResource Gap.Left.L}" VerticalAlignment="Center" Appearance="Caution" Command="{Binding StartCommand}" Content="{Binding Live.StartLabel}"
+                           IsEnabled="{Binding Live.CanStart}" ToolTip="{Binding Live.StartHint}" AutomationProperties.AcceleratorKey="Enter" AutomationProperties.HelpText="{Binding Live.StartHint}" AutomationProperties.Name="{Binding Live.StartLabel}" />
             </Grid>
         </Border>
     </StackPanel>

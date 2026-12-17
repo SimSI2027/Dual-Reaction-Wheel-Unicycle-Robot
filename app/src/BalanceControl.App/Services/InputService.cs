@@ -123,6 +123,22 @@ public sealed partial class InputService : ObservableObject, IDisposable
             key == keys.Forward || key == keys.Back || key == keys.Left || key == keys.Right;
     }
 
+    /// <summary>Enter on the Drive page while armed: begins the countdown when the next start is counted down, otherwise it is Start.</summary>
+    public void PressEnter()
+    {
+        if (DrivePageActive && _safety.Status is { IsArmed: true } status)
+        {
+            if (status.Countdown)
+            {
+                _safety.BeginCountdown(CountdownPress.EnterKey);
+            }
+            else
+            {
+                _safety.RequestStart("Enter key");
+            }
+        }
+    }
+
     /// <summary>Start (Enter or A): only on the Drive page and while armed; the safety core decides.</summary>
     public void RequestStart(string source)
     {

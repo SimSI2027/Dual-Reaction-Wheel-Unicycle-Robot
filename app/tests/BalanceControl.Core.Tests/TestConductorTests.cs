@@ -14,7 +14,7 @@ namespace BalanceControl.Core.Tests;
 /// </summary>
 public sealed partial class TestConductorTests : IDisposable
 {
-    private sealed class FakeVoice : IVoice
+    internal sealed class FakeVoice : IVoice
     {
         public bool CanSpeak => true;
 
@@ -250,7 +250,7 @@ public sealed partial class TestConductorTests : IDisposable
         foreach (var file in Directory.EnumerateFiles(Path.Combine(TestVectors.RepoRoot(), "app", "src", "BalanceControl.Core", "Conductor"), "*.cs"))
         {
             var text = File.ReadAllText(file);
-            Assert.DoesNotMatch(@"RequestStart|\.Arm\(|SetSupervised|SetAutoStart|RequestTurn|RequestBelt|RequestCalibration|ReportInput|IBikeLink|DriveFrame", text);
+            Assert.DoesNotMatch(@"RequestStart|BeginCountdown|SetCountdown|CountdownPress|\.Arm\(|SetSupervised|SetAutoStart|RequestTurn|RequestBelt|RequestCalibration|ReportInput|IBikeLink|DriveFrame", text);
         }
     }
 

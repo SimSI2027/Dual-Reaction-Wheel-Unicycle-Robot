@@ -152,6 +152,8 @@ public partial class App
             var coach = sp.GetRequiredService<StartupCoach>();
             safety.RunStarted += (_, _) => coach.NoteStarted();
             safety.RunEnded += (_, e) => coach.NoteStopped(e.Ran, e.Fault);
+            var owner = sp.GetRequiredService<DemoOwner>(); // demo mode only: the simulated hands follow the countdown
+            safety.CountdownCue += (_, cue) => owner.FollowCountdown(cue.Text);
             var runs = sp.GetRequiredService<RunLog>();
             safety.RunEnded += (_, e) => _ = runs.SaveAsync(e.Ran);
             return safety;
@@ -227,6 +229,7 @@ public partial class App
             var recorder = sp.GetRequiredService<SessionRecorder>();
             conductor.Marked += (_, mark) => recorder.Mark(mark);
             conductor.VoiceUsed += (_, voice) => recorder.Voice(voice);
+            safety.CountdownCue += (_, cue) => conductor.Cue(cue.Text); // the controller counts, the conductor is only its voice
             return conductor;
         });
         services.AddSingleton<ConductorViewModel>();

@@ -56,12 +56,18 @@ public sealed class SessionService(
         balancePoint.Reload();
         safety.Policy = settings.Current.ToPolicy();
         safety.SetOpenFirmware(settings.Current.OpenFirmware);
+        safety.SetCountdown(settings.Current.CountdownStart);
         settings.Changed += (_, s) =>
         {
             safety.Policy = s.ToPolicy();
             if (!safety.SetOpenFirmware(s.OpenFirmware))
             {
                 settings.Update(now => now with { OpenFirmware = !s.OpenFirmware }); // refused while armed: the switch goes back
+            }
+
+            if (!safety.SetCountdown(s.CountdownStart))
+            {
+                settings.Update(now => now with { CountdownStart = !s.CountdownStart });
             }
         };
         journal.Add(EventCategory.App, EventSeverity.Info, $"Balance Control {AppInfo.Version} started", transports.DemoMode ? "demo mode (simulated robots)" : "Bluetooth LE");
