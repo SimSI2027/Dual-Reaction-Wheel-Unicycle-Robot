@@ -1,7 +1,8 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-17 (session S16): the open firmware (S2 to S13, `firmware/`) is merged into `main`; before it S15: countdown start, privacy scan on GitHub. No robot. Firmware 1.0.0 is on the robot. **Next: [bench day 2](../firmware/BENCH-DAY-2.md) (prompt in section 6).**
+Last update: 2026-12-17 (session S16, no robot): one project folder. The open firmware (S2 to S13, `firmware/`) is merged into `main`, private material is outside the repository, a guard keeps
+firmware sessions away from it. Firmware 1.0.0 is on the robot. **Next: [bench day 2](../firmware/BENCH-DAY-2.md) (prompt in section 6).**
 
 ## 1. Current state
 
@@ -13,6 +14,10 @@ the open firmware 2.x. 0.6.2 made three runs on the unicycle (2026-12-16): 0.7 s
 **Layout:** `app/` (C#), `toolkit/` (Python), `protocol/`, `docs/` ([index](../README.md)). Build output is in `.local/` (the app is
 `.local/publish/BalanceControl.exe`). Captures, reports, vendor files, tools and private notes are outside the repository since 2026-12-17, in the owner's private folder
 (`../../Private/DRW-Unicycle`, or where `DRW_PRIVATE` points); the toolkit and the privacy scan find it by themselves.
+
+**Two modes** ([clean-room rules](../firmware-spec/CLEANROOM.md)): `claude` = clean-room mode, the default: never sees private or vendor material, the only one that may change `firmware/`.
+`.\bench.ps1` = bench mode: app and bench work with the private folder, never changes `firmware/`. Guard: `.claude/settings.json`, `.claude/cleanroom_guard.py`; a test fails if a rule is missing or changed.
+It stops mistakes, not a program written to get round it. The clone the firmware was written in is retired; the branch `cleanroom/fw2-framework` stays on GitHub as a record.
 
 **On `main`, not released:** the [countdown start](../guides/countdown-start.md) for the unicycle, a third experimental setting, off by default: Enter or a click begins it,
 the voice says which way to lean and counts three, two, one, go; the balance window is unchanged ([decisions](decisions.md) 46). Simulator only so far.
@@ -125,7 +130,8 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - **Tests:** `host_tests.py` (25 programs, R1 to R8, 29 model tests), `test_target.py` (85 checks on an emulated chip), `rare_robots.py` (robots that once fell). At scale: `campaign.py`, `fault_campaign.py`,
   `soak.py`, `false_stops.py`, `soft_hands.py`, `heading_hold.py`; the automatic fit: `test_refit.py`; the way of a recording through the toolkit, the app's export and the importer: `test_export_chain.py`; on the emulated chip `test_rules.py`, `test_power.py`, `fuzz.py`, `test_bench_day.py`; for bench day 2 `test_sensor_delay.py`, `test_fill_and_build.py`. Run `build_target.py` before a push.
 - **5 board values are open**: counts per turn, wheel radius, sensor height, drive direction seen, sensor delay. A robot build does not compile until all are in. Tests use invented ones (`firmware/tests/board/`), never for the robot.
-- **For the owner:** whether the app may send settings frames for page 6 ([APP-CHANGES](../firmware/APP-CHANGES.md), row 7). Whether 2.0.0 may go onto the chip unsigned, over USB (bench day 2, part E). Later, for updates over Bluetooth: a signing key outside
+- **For the owner:** whether the app may send settings frames for page 6 ([APP-CHANGES](../firmware/APP-CHANGES.md), row 7). **Q36, approved by the owner (2026-12-17): 2.0.0 may go onto the robot unsigned, over USB, for bench day 2** (part E; each write still needs the yes on the day).
+  **Updates over Bluetooth stay off until a signing key exists.** (Q36 goes into `firmware/QUESTIONS.md` in the next clean-room session.) For updates over Bluetooth: a signing key outside
   the repository, its public half in `firmware/boot/bl_key.h` (all zeros now), and a program that sends them.
 
 ## 5. Next, in this order
@@ -143,17 +149,19 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 | S12 | Q31 to Q34 as decided; the recording pipeline ([S12-LOG](../firmware/S12-LOG.md)) | done |
 | Bench day 1 | 11 board values measured, sensor delay not valid, 1.0.0 back on ([09-open-points](../firmware-spec/09-open-points.md)) | done, 2026-12-16 |
 | S13 | its values and recordings, fill-and-build, the plan for day 2 ([S13-LOG](../firmware/S13-LOG.md)) | done |
-| **Next: bench day 2** | [BENCH-DAY-2](../firmware/BENCH-DAY-2.md): the last 5 values, GO or NO GO, then the first start of 2.0.0. **Each write to the chip needs the owner's yes on the day**: "never flash" holds until then | yes |
+| **Next: bench day 2** | [BENCH-DAY-2](../firmware/BENCH-DAY-2.md), in bench mode: the last 5 values, GO or NO GO, then the first start of 2.0.0. **Each write to the chip needs the owner's yes on the day**: "never flash" holds until then | yes |
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
 
-Before the first open firmware on the robot, in the ordinary working copy: [what the app needs](../firmware/APP-CHANGES.md) (at least its points 1 and 2).
+**Open for bench day 2, to be settled on the day, motors running:**
+1. Is a spoken "stop" heard over the motors? Until that is shown, Space is the stop.
+2. Does "Go!" come early enough to let go? Measure the speaker's delay (from the app's moment of "Go!" to the sound).
+
+Before the first open firmware on the robot: [what the app needs](../firmware/APP-CHANGES.md) (at least its points 1 and 2).
 
 Besides: **0.6.2 on the unicycle**, owner at the robot, firmware 1.0.0: one normal supervised run with the recording checked afterwards (and
 `uni record` beside it), the automatic calibration, held directions; the test conductor lying down first, with a real voice and real motor noise; then the countdown start (is "stop" heard over the
 motors, is the voice early enough to let go). **Bike**:
 battery and charger check, then 0.6.2 on the bike.
-
-**App, next session**: the test of the owed stop (`RobustnessTests`) fails now and then in CI, on `main` too: probably the background write in `StopMarkerFile` starts too late on a busy machine ([S12-LOG](../firmware/S12-LOG.md), end).
 
 **For the owner to decide**: whether the app may ever send the open firmware's update (`50`) and save (`30`) commands; a run limit over 30 s (a 360° turn and
 test U9 need it). Until then both stay out of the app and the scripts.
@@ -162,8 +170,8 @@ The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadma
 
 ## 6. Start prompt for the next session (bench day 2; Opus 5.5 High, the owner at the robot)
 
-> Work in the clean-room clone, on `cleanroom/fw2-framework`. Read docs/firmware-spec/CLEANROOM.md and follow it strictly (never `.local/`, vendor material or the private firmware; no
-> forks, subagents or parallel workers; create no signing key). Read docs/development/LEDGER.md, docs/firmware/S13-LOG.md, docs/firmware/BENCH-GUIDE.md (its rules) and docs/firmware/BENCH-DAY-2.md.
+> (Start with `.\bench.ps1`: this day needs the private images and the write tool.) Read .claude/CLAUDE.md and follow it strictly (change nothing under `firmware/`; no forks, subagents or parallel
+> workers; create no signing key). Read docs/development/LEDGER.md (section 5: the two open items of the day; Q36 is approved), PRIVATE/private/LEDGER.md, docs/firmware/S13-LOG.md, docs/firmware/BENCH-GUIDE.md (its rules) and docs/firmware/BENCH-DAY-2.md.
 > Lead me through BENCH-DAY-2 from A to H, one short instruction at a time, and wait for my answer each time. Ask for my explicit yes before every write to the chip, and read me the checksum first.
 > The sensor delay comes from sensor_delay.py only, the build from fill_and_build.py only; never change a limit or a number to get a GO. Start 2.0.0 only if every point of part D is met, with spoken
 > levelling and a countdown, everything recorded. If anything moves that should not: tell me to switch off, stop for the day. Log everything.

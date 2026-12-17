@@ -144,7 +144,8 @@ and copies a chip's program without ever writing to it. All commands: [toolkit/R
 Read the vendor's apps, listen to the robot in known positions, try three known command families, and when nothing moved, read the
 robot's own program through the chip's ROM bootloader (read-only) and follow it in Ghidra from the Bluetooth interrupt to the motors. The
 [methodology](docs/research/methodology.md) has the whole story, the [development log](docs/development/development-log.md) what each step
-taught. No vendor code, app or firmware is in this repository.
+taught. No vendor code, app or firmware is in this repository. The open firmware in [`firmware/`](firmware/README.md) (never run on a robot yet) is our
+own work, written under [clean-room rules](docs/firmware-spec/CLEANROOM.md).
 
 ## Documentation
 
