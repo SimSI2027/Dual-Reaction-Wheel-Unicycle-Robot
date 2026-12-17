@@ -17,6 +17,8 @@ the open firmware 2.x. 0.6.2 made three runs on the unicycle (2026-12-16): 0.7 s
 CI also measures the coverage of the safety core (90 % of its lines).
 
 **GitHub:** `main` and the `v*` tags are protected (no force push, no deletion), Dependabot opens pull requests, nothing merges by itself.
+**Pushing:** `.\push.ps1 [branch or tag]` only. It scans every new commit (added lines, file names, messages, authors) with `.githooks/privacy_scan.py`, and the same scan runs
+as git's pre-push hook; any hit blocks the push. In a fresh clone the hook is off until `push.ps1` ran once, or `git config core.hooksPath .githooks`.
 
 **Releasing:** set the version in `app/Directory.Build.props`, `toolkit/pyproject.toml` and `toolkit/src/stm32bc/__init__.py`, add its changelog section, push
 `main`, run the Release workflow by hand (dry run, publishes nothing), then push the tag `v<version>`. `BalanceControl.exe` keeps that
