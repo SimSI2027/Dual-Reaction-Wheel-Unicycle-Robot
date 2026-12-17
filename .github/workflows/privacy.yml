@@ -1,0 +1,29 @@
+name: Privacy
+
+# The backstop of the pre-push gate (.githooks/, push.ps1): a push with --no-verify, from a clone without the hook or made on
+# GitHub itself is scanned here. It cannot take back what is public; it makes sure that nobody misses it. Every branch and every tag.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# No concurrency group: no run is ever cancelled by the next push.
+jobs:
+  scan:
+    name: Privacy scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          # A pull request: its own commits, not the merge GitHub makes to try it.
+          ref: ${{ github.event.pull_request.head.sha || github.ref }}
+      - name: Tags as they were pushed (the checkout drops the message of an annotated tag)
+        run: git fetch --quiet --force origin 'refs/tags/*:refs/tags/*'
+      - name: Scan every commit and tag
+        run: python3 -I .githooks/privacy_scan.py --ci

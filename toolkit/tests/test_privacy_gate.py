@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 GATE = ROOT / ".githooks"
@@ -138,6 +139,75 @@ def test_a_broken_scan_blocks(clone):
     (clone.path / ".githooks" / "privacy_scan.py").unlink()
     clone.commit("notes.txt", "fine\n")
     clone.refused()
+
+
+# ---- the backstop on GitHub: what got past the gate --------------------------------------------------
+
+
+def ci_scan(clone):
+    scan = clone.run(sys.executable, "-I", ".githooks/privacy_scan.py", "--ci", check=False)
+    for value in PLANTED.values():
+        assert value not in scan.stdout + scan.stderr  # the log is public
+    return scan
+
+
+def test_the_scan_on_github_passes_a_clean_history(clone):
+    signed = "Signed-off-by: dependabot[bot] <support@github.com>"
+    clone.commit("notes.txt", "fine\n", message=f"Bump\n\n{signed}")
+    clone.git("tag", "-a", "v1", "-m", "Version 1")
+    scan = ci_scan(clone)
+    assert scan.returncode == 0, scan.stdout + scan.stderr
+    assert "2 commits" in scan.stdout
+
+
+# Without the private words: those are only on the owner's PC.
+@pytest.mark.parametrize("kind", [k for k in PLANTED if k != "private word"])
+def test_the_scan_on_github_fails_on_what_no_verify_let_through(clone, kind):
+    clone.commit("notes.txt", f"seen on {PLANTED[kind]} today\n")
+    clone.commit("notes.txt", "removed again\n")
+    clone.git("push", "--no-verify", "origin", "main")  # past the gate
+    scan = ci_scan(clone)
+    assert scan.returncode == 1
+    assert kind in scan.stdout
+
+
+def test_the_scan_on_github_looks_at_other_branches_and_at_tags(clone):
+    clone.git("switch", "-c", "other")
+    clone.commit("notes.txt", f"{PLANTED['device address']}\n")
+    clone.git("push", "--no-verify", "origin", "other")
+    clone.git("switch", "main")
+    clone.git("branch", "-D", "other")
+    assert ci_scan(clone).returncode == 1
+    clone.git("push", "origin", "--delete", "other")
+    assert ci_scan(clone).returncode == 0
+    clone.git("tag", "-a", "v1", "-m", f"from {PLANTED['absolute path']}")
+    assert "tag" in ci_scan(clone).stdout
+
+
+def test_the_scan_on_github_refuses_half_a_history(clone, tmp_path):
+    clone.commit("notes.txt", "fine\n")
+    clone.git("push", "origin", "main")
+    shallow = tmp_path / "shallow"
+    clone.run("git", "clone", "--quiet", "--depth", "1", clone.remote.as_uri(), str(shallow))
+    clone.path = shallow
+    scan = ci_scan(clone)
+    assert scan.returncode != 0
+    assert "fetch-depth" in scan.stderr
+
+
+def test_the_workflow_runs_it_on_every_push_and_pull_request():
+    file = ROOT / ".github" / "workflows" / "privacy.yml"
+    workflow = yaml.safe_load(file.read_text(encoding="utf-8"))
+    events = workflow[True]  # YAML reads the key "on" as yes
+    assert events["push"] is None  # no filter: every branch, every tag
+    assert events["pull_request"] is None
+    assert "concurrency" not in workflow
+    (job,) = workflow["jobs"].values()
+    assert "if" not in job
+    assert "continue-on-error" not in job
+    assert job["steps"][0]["with"]["fetch-depth"] == 0
+    assert job["steps"][-1]["run"] == "python3 -I .githooks/privacy_scan.py --ci"
+    assert not any({"if", "continue-on-error"} & step.keys() for step in job["steps"])
 
 
 @pytest.mark.skipif(not shutil.which("pwsh"), reason="needs PowerShell 7")

@@ -4,10 +4,14 @@
 
     python .githooks/privacy_scan.py origin/main..HEAD    # by hand, any range git knows
     python .githooks/privacy_scan.py --pre-push origin    # as the hook: the pushed refs on standard input
+    python .githooks/privacy_scan.py --ci                 # on GitHub: the checked-out commit, every branch, every tag
 
 Each commit is scanned on its own (added lines, file names, message, author), because a line that a later commit
 removes is still published. Exit code 0 only if nothing was found; every error counts as a hit.
 More words, one a line, can stand in `.local/private/privacy-words.txt` (never committed).
+
+On GitHub the scan knows the patterns only: the private words are on the owner's PC and stay there. It names the place and
+the kind of a hit, never the value, because the log is public.
 """
 
 from __future__ import annotations
@@ -31,7 +35,10 @@ EXAMPLES = {
     "02:00:00:00:00:01", "02:AB:CD:EF:00:10", "noreply@github.com",
 }  # fmt: skip
 TEST_FOLDERS = ("toolkit/tests/", "app/tests/")  # the tests' serial ports are invented
-IDENTITY = re.compile(r"(?:\d+\+)?[\w-]+(?:\[bot\])?@users\.noreply\.github\.com|noreply@github\.com")
+# GitHub's own addresses: no-reply ones, and the one Dependabot signs its commits with.
+IDENTITY = re.compile(r"(?:\d+\+)?[\w-]+(?:\[bot\])?@users\.noreply\.github\.com|(?:noreply|support)@github\.com")
+# Everything up to here was scanned by hand on 2026-12-17. Its 84 hits, all from before the gate, are examples and invented names.
+REVIEWED = "83dd0146083e459eb3b434ba9246dab9a53e57a1"
 ZERO = re.compile(r"0+")
 
 
@@ -55,8 +62,9 @@ def private_words() -> re.Pattern[str] | None:
 
 
 class Scan:
-    def __init__(self) -> None:
-        self.private = private_words()
+    def __init__(self, public: bool = False) -> None:
+        self.public = public
+        self.private = None if public else private_words()
         self.lines = 0
         self.hits: list[str] = []
 
@@ -73,7 +81,7 @@ class Scan:
                     continue
                 if what == "e-mail address" and IDENTITY.fullmatch(found):
                     continue
-                self.hits.append(f"{where}: {what}: {found}")
+                self.hits.append(f"{where}: {what}" if self.public else f"{where}: {what}: {found}")
 
     def binary(self, where: str, data: bytes) -> None:
         if data[:2] == b"\x1f\x8b":
@@ -112,6 +120,20 @@ class Scan:
                 self.line(f"{short} {name}", line[1:], name)
 
 
+def exists(thing: str) -> bool:
+    return subprocess.run(["git", "cat-file", "-e", thing], capture_output=True, check=False).returncode == 0
+
+
+def online() -> tuple[list[str], list[str]]:
+    """(commits, annotated tags) of everything that is on GitHub, after the part that was reviewed."""
+    if text(git("rev-parse", "--is-shallow-repository")).strip() != "false":
+        sys.exit("privacy scan: the whole history is needed (fetch-depth: 0)")
+    seen = ["--not", REVIEWED] if exists(REVIEWED) else []
+    commits = text(git("rev-list", "HEAD", "--remotes=origin", "--tags", *seen)).split()
+    tags = text(git("for-each-ref", "--format=%(objecttype) %(objectname)", "refs/tags")).splitlines()
+    return commits, [line.split()[1] for line in tags if line.startswith("tag ")]
+
+
 def pushed(remote: str) -> tuple[list[str], list[str]]:
     """(commits, annotated tags) that the push would publish, from the lines git gives the hook."""
     commits, tags = [], []
@@ -120,7 +142,7 @@ def pushed(remote: str) -> tuple[list[str], list[str]]:
         if ZERO.fullmatch(local):
             continue  # a deletion publishes nothing
         seen = ["--not", f"--remotes={remote}"]
-        if not ZERO.fullmatch(known) and subprocess.run(["git", "cat-file", "-e", known], capture_output=True).returncode == 0:
+        if not ZERO.fullmatch(known) and exists(known):
             seen.append(known)
         commits += text(git("rev-list", local, *seen)).split()
         if text(git("cat-file", "-t", local)).strip() == "tag":
@@ -129,14 +151,17 @@ def pushed(remote: str) -> tuple[list[str], list[str]]:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) == 2 and argv[0] == "--pre-push":
+    public = argv == ["--ci"]
+    if public:
+        commits, tags = online()
+    elif len(argv) == 2 and argv[0] == "--pre-push":
         commits, tags = pushed(argv[1])
     elif argv and not argv[0].startswith("-"):
         commits, tags = text(git("rev-list", *argv)).split(), []
     else:
         print(__doc__)
         return 2
-    scan = Scan()
+    scan = Scan(public)
     for sha in commits:
         scan.commit(sha)
     for tag in tags:
