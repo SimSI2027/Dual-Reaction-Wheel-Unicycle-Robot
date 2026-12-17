@@ -35,6 +35,8 @@ public sealed partial class SafetyController
         RunElapsed = _running ? _time.GetElapsedTime(_runStartedAt) : null,
         StartGate = _startGate,
         AutoStart = _autoStart,
+        Countdown = _countdownOn,
+        CountingDown = _countdown.IsCounting,
         Gains = _gainsState,
         GainsNote = GainsNoteLocked(),
         Firmware = _firmware,

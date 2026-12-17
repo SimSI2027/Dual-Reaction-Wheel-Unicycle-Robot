@@ -103,6 +103,7 @@ public sealed partial class SafetyController : IDisposable
         IStopMarker? marker = null)
     {
         _balancePoint = balancePoint;
+        _countdown = new CountdownStart(time);
         _connection = connection;
         _telemetry = telemetry;
         _journal = journal;

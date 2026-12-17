@@ -16,6 +16,12 @@ public sealed class RunEndedEventArgs(TimeSpan ran, string? fault) : EventArgs
     public string? Fault { get; } = fault;
 }
 
+/// <summary>Something to say to the hands at the robot during a countdown start.</summary>
+public sealed class CountdownCueEventArgs(string text) : EventArgs
+{
+    public string Text { get; } = text;
+}
+
 /// <summary>
 /// The second path of the safety controller, for a device that is started and stopped by command
 /// (docs/devices/unicycle/safety.md). In addition to everything the first path enforces:
@@ -67,6 +73,9 @@ public sealed partial class SafetyController
     private bool _supervised;
     private string? _startRequested;
     private bool _autoStart;
+    private readonly CountdownStart _countdown;
+    private bool _countdownOn;
+    private CountdownCueEventArgs? _cueEvent;
     private (double Roll, double Pitch, long Since)? _restAngles;
     private bool _settled;
     private long? _turnSince;
@@ -98,6 +107,9 @@ public sealed partial class SafetyController
     /// <summary>A start frame is on its way: the moment to let go.</summary>
     public event EventHandler? RunStarted;
 
+    /// <summary>What to say next during a countdown start; only for a voice, it decides nothing.</summary>
+    public event EventHandler<CountdownCueEventArgs>? CountdownCue;
+
     /// <summary>The run ended and the stop is on its way.</summary>
     public event EventHandler<RunEndedEventArgs>? RunEnded;
 
@@ -124,6 +136,7 @@ public sealed partial class SafetyController
 
                 _supervised = false;
                 _autoStart = false;
+                _countdownOn = false;
                 _journal.Add(EventCategory.Safety, EventSeverity.Info, "Supervised verification off");
                 return;
             }
@@ -192,8 +205,34 @@ public sealed partial class SafetyController
             if (_autoStart != on)
             {
                 _autoStart = on;
+                _countdownOn &= on;
                 _journal.Add(EventCategory.Safety, on ? EventSeverity.Warning : EventSeverity.Info,
                     on ? "Start by itself ON for this session" : "Start by itself off");
+            }
+        });
+        return accepted;
+    }
+
+    /// <summary>
+    /// The start by itself counts three, two, one, go before it starts, and says before that which way to lean. It only
+    /// ever makes that start later: the same gates must stay open through the whole count. Goes off with the start by itself.
+    /// </summary>
+    public bool SetCountdown(bool on)
+    {
+        var accepted = false;
+        Run(_ =>
+        {
+            if (on && !_autoStart)
+            {
+                return;
+            }
+
+            accepted = true;
+            if (_countdownOn != on)
+            {
+                _countdownOn = on;
+                _countdown.Reset();
+                _journal.Add(EventCategory.Safety, EventSeverity.Info, on ? "Countdown before the start ON for this session" : "Countdown before the start off");
             }
         });
         return accepted;
@@ -215,6 +254,7 @@ public sealed partial class SafetyController
         {
             _current = DriveCommand.Stop;
             _startGate = null;
+            _countdown.Reset();
             if (_stopRequested)
             {
                 return StopDueLocked(now) ? PrepareLocked(link, NextStopLocked(link.Profile), _stopReason, now, snapshot) : null;
@@ -260,9 +300,16 @@ public sealed partial class SafetyController
         {
             _seenLying |= snapshot.IsLive && snapshot.Lean >= rules.LyingLean;
             _startGate ??= AutoStartGateLocked(rules, now);
-            if (_startGate is null)
+            if (!_countdownOn)
             {
-                _startRequested ??= "held still, by itself";
+                if (_startGate is null)
+                {
+                    _startRequested ??= "held still, by itself";
+                }
+            }
+            else if (CountLocked(rules, snapshot))
+            {
+                _startRequested ??= "counted down";
             }
         }
 
@@ -293,6 +340,26 @@ public sealed partial class SafetyController
         return send;
     }
 
+    /// <summary>True at "go". Asked at every look, also with the gate shut: then it says which way to lean.</summary>
+    private bool CountLocked(BalanceRules rules, TelemetrySnapshot snapshot)
+    {
+        if (!_seenLying || snapshot is not { IsLive: true, Roll: { } roll, Pitch: { } pitch, ZerosInUse: { } zero })
+        {
+            _countdown.Reset();
+            return false;
+        }
+
+        var (say, go) = _countdown.Step(_startGate is null, BalanceRules.AngleChange(roll, zero.Roll), BalanceRules.AngleChange(pitch, zero.Pitch),
+            rules.AutoStartTolerance);
+        if (say is not null)
+        {
+            _cueEvent = new CountdownCueEventArgs(say);
+            _journal.Add(EventCategory.State, EventSeverity.Info, "Countdown", say);
+        }
+
+        return go;
+    }
+
     /// <summary>What the start by itself needs on top of <see cref="StartGateLocked"/>, or null.</summary>
     private string? AutoStartGateLocked(BalanceRules rules, long now) =>
         !_seenLying ? "Lay it down first, then stand it up. It starts by itself."
@@ -302,6 +369,7 @@ public sealed partial class SafetyController
     private void BeginRunLocked(IBikeLink link, long now, string title)
     {
         _pauseNote = null;
+        _countdown.Reset();
         _running = true;
         _runStartedAt = now;
         _repeats = 0;
@@ -741,6 +809,8 @@ public sealed partial class SafetyController
         _startGate = null;
         _supervised = false;
         _autoStart = false;
+        _countdownOn = false;
+        _countdown.Reset();
         _seenLying = false;
         _lastAngles = null;
         _runLimit = null;
@@ -795,14 +865,21 @@ public sealed partial class SafetyController
     {
         bool started;
         RunEndedEventArgs? ended;
+        CountdownCueEventArgs? cue;
         lock (_gate)
         {
             (started, _startedEvent) = (_startedEvent, false);
             (ended, _endedEvent) = (_endedEvent, null);
+            (cue, _cueEvent) = (_cueEvent, null);
         }
 
         try
         {
+            if (cue is not null)
+            {
+                CountdownCue?.Invoke(this, cue);
+            }
+
             if (started)
             {
                 RunStarted?.Invoke(this, EventArgs.Empty);
