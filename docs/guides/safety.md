@@ -208,7 +208,7 @@ Rules 1-8 below stay in force, with these changes:
   default) only after the owner has fitted the jumper on the `BOOT0 3.3` row and pressed
   RST (blank OLED). Never bridge the `GND 3.3V` row. Afterwards: jumper off, RST, then
   `monitor`.
-- **Data.** Dumps go to `.local/Vendor/firmware/` (gitignored). Firmware bytes, disassembly and
+- **Data.** Dumps go to `Vendor/firmware/` in the private folder, outside the repository ([toolkit](../../toolkit/README.md)). Firmware bytes, disassembly and
   decompiled code are never committed or published; docs cite addresses and describe
   behaviour.
 - **Rule 8.** `toolkit/tests/test_bootloader.py` proves at byte level that only read commands reach
@@ -234,7 +234,7 @@ Phase 1 rules stay in force except where rule 2 below allows transmitting.
      bytes, no fuzzing, no brute force, no value sweeps;
    - first records a baseline (six PID values and battery) and refuses to send without one;
    - sends only while telemetry is live (last fast frame less than 300 ms old);
-   - logs every TX next to every RX in `.local/captures/*_send-*.jsonl`;
+   - logs every TX next to every RX in `captures/*_send-*.jsonl` of the private folder;
    - follows every movement frame with the family's stop frame after at most 1.0 s
      (dead-man). That stop is sent even if telemetry has just gone stale;
    - on Ctrl+C sends the family's stop frame once, then disconnects.

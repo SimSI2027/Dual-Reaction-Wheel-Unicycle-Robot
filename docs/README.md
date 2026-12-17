@@ -64,6 +64,6 @@ docs/                  guides, one folder per robot, development notes, research
 build.ps1, Start-BalanceControl.ps1
 ```
 
-Local files (build output, captures, reports, vendor material) go to `.local/`, which git ignores.
+Build output goes to `.local/`, which git ignores. Captures, reports and dumps go to the owner's private folder outside the repository, or to `.local/` where there is none ([clean-room rules](firmware-spec/CLEANROOM.md)).
 
 [Screenshots](screenshots) of the app. Commands of the toolkit: [toolkit/README.md](../toolkit/README.md).

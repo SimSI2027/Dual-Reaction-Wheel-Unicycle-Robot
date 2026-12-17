@@ -1,6 +1,6 @@
 # Unicycle protocol
 
-Xingluo "dual-flywheel offset unicycle". Read from the vendor source (`.local/Vendor/unicycle/`, not
+Xingluo "dual-flywheel offset unicycle". Read from the vendor source (private folder, `Vendor/unicycle/`, not
 published) and, since U3, checked against the **robot's own program**, which is a later, different build.
 **Every table says which of the two it describes.** Where they differ, the robot's own program counts. Source files:
 `User/Main.c`, `System/usart/usart.c`, `Hardware/*`. Machine-readable form:

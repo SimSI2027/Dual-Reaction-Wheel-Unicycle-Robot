@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import json
-from pathlib import Path
 
 from rich.markup import escape
 
 from .bluetooth import bt_info, inspect
 from .capture import baud_scan, capture, file_stamp, save_notifications
 from .diff import diff_captures
+from .folders import private_folder
 from .ports import list_com_ports
 from .recording import pack_leftovers, record_usb, require_usb_port
 from .report import render
@@ -175,7 +175,7 @@ def cmd_diff(args) -> int:
 
 def cmd_report(args) -> int:
     text = render(args.input)
-    output = args.output or Path(".local/reports") / f"{args.input.stem}.md"
+    output = args.output or private_folder() / "reports" / f"{args.input.stem}.md"
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(text, encoding="utf-8")
     console.print(f"Report written to {output.as_posix()}")

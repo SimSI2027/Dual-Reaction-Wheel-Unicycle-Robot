@@ -27,7 +27,7 @@ Measured behaviour is in the [findings](findings.md).
 | 5 | **roll zero, pitch zero, yaw target** (on the robot: +3.0 and +1.0; the source has 1.7 and 0.5) |
 | 6 | volts, gyro roll, last app key, start flag (1 = balancing) |
 
-## Vendor material (`.local/Vendor/unicycle/`, gitignored, never published)
+## Vendor material (private folder, `Vendor/unicycle/`, never published)
 
 | Item | What it is |
 |---|---|

@@ -5,8 +5,11 @@ second robot, an STM32F103C6 self-balancing **bicycle**
 (reaction wheel for roll, N20 rear drive, MG995 front steering). It is *not* a two-wheel
 differential balance robot.
 
-**At session start read docs/development/LEDGER.md (and `.local/private/LEDGER.md` if it exists: the owner's local notes, never
+**At session start read docs/development/LEDGER.md (and, in a bench session, `PRIVATE/private/LEDGER.md`: the owner's local notes, never
 committed); before ending, update both and commit the first.**
+
+`PRIVATE/` stands for the owner's private folder, outside the repository: `../../Private/DRW-Unicycle` seen from here, or what the
+environment variable `DRW_PRIVATE` names. It holds what was in `.local/` until 2026-12-17 (vendor material, dumps, captures, reports, notes, tools).
 
 ## HARD SAFETY RULES: obey in every session (Phase 4)
 
@@ -15,7 +18,7 @@ committed); before ending, update both and commit the first.**
    (it erases the chip). The ROM bootloader may be used only through `stm32bc dump`
    (`toolkit/src/stm32bc/bootloader.py`): sync 0x7F, Get, Get Version, Get ID, Read Memory, nothing
    else. If Read Memory is refused (readout protection): stop and report. Apart from that,
-   USB serial stays receive-only. Firmware dumps go to `.local/Vendor/firmware/` only.
+   USB serial stays receive-only. Firmware dumps go to `PRIVATE/Vendor/firmware/` only.
 2. Transmit only through `stm32bc send`, `stm32bc drive` (both write only via
    `toolkit/src/stm32bc/transmit.py`) or the Balance Control app (`app/`), whose only write is
    `BleBikeLink.WriteFrameAsync`, reached only through `SafetyController` (owner approval
@@ -131,7 +134,7 @@ are about the bike; for the unicycle:
   power switch stays the only dependable stop.
 - Reading its program is allowed (owner approval 2026-12-12): only `stm32bc dump <CH340 port>
   --sequence auto`, only with the **power switch off** (check first: battery in the status line
-  below 6 V), robot lying down. Read commands only, output to `.local/Vendor/firmware/` only. If Read Memory
+  below 6 V), robot lying down. Read commands only, output to `PRIVATE/Vendor/firmware/` only. If Read Memory
   is refused: stop and report.
 - **Otherwise nothing over USB**: the firmware's USART1 discards what it receives, so there is nothing
   to gain, and the same USB port type freezes the bike. `uni_transmit.py` refuses every port that is not
@@ -141,7 +144,7 @@ are about the bike; for the unicycle:
 - **The robot runs the private reworked firmware 1.0.0 since 2026-12-14; it passed stage 4 on the real robot and stays** (owner,
   2026-12-14): it balanced 30 s, and its stop key, its link-loss stop (3.0 s) and its reaction-wheel-speed stop worked on the robot. Its
   frozen-sensor stop is untested; its link-loss stop is a backup, never relied on. Starts follow the normal arming flow (supervised
-  verification, checklist), no longer the stage-4 plan. Its stock program is in `.local/Vendor/firmware/` (chip 0x414, 256 KB, never publish; differs from the vendor source), and
+  verification, checklist), no longer the stage-4 plan. Its stock program is in `PRIVATE/Vendor/firmware/` (chip 0x414, 256 KB, never publish; differs from the vendor source), and
   writing it back is proven; that needs a new approval. Trust `docs/devices/unicycle/protocol.md`.
 - "Start balancing" (key 1 or the user button) only through the normal arming flow in supervised verification, never unattended.
 - Reaction wheels: if anything moves unexpectedly, the owner lets it fall and switches off; never
@@ -156,19 +159,19 @@ are about the bike; for the unicycle:
   +steer = left; the rear motor needs speed 6.00 to turn (5.00 and below only hisses).
 - USB serial (CH340N, USART1) is silent, and **any byte sent to it hangs the firmware**.
 - Chip: marked F103C6T6, reports 0x410 / 64 KB. No auto-download: bootloader only via the
-  `BOOT0 3.3` jumper + RST. Firmware dump in `.local/Vendor/firmware/` (never publish).
+  `BOOT0 3.3` jumper + RST. Firmware dump in `PRIVATE/Vendor/firmware/` (never publish).
 - USB powers the board even with the switch off.
 
 ## Other rules
 
 - **Never use forks or subagents in this project** (owner, 2026-12-13): no Agent tool, no forked or background
   agents, no workflows. All work is done in the main thread, one step after the other.
-- `.local/Vendor/` (including `.local/Vendor/firmware/`), `.local/tools/` and decompiled output are never
+- `PRIVATE/Vendor/` (including `PRIVATE/Vendor/firmware/`), `PRIVATE/tools/` and decompiled output are never
   committed or quoted at length. Never publish firmware bytes or vendor code.
 - No Windows username, PC name or absolute paths in commits, reports or metadata.
 - Git identity is repo-local: name `ED`, email the SimSI2027 account's GitHub no-reply address (already in
   `.git/config`; never `ED@users.noreply.github.com`, which GitHub credits to a stranger). `origin` is the public
-  repository: never push unless the owner asks, and never push anything from `.local/private/`.
+  repository: never push unless the owner asks, and never push anything from `PRIVATE/`.
 
 ## Commands
 
@@ -206,7 +209,8 @@ dotnet publish src/BalanceControl.App -p:PublishProfile=win-x64   # -> ..\.local
 
 - `docs/README.md`: index of the documentation
 - `toolkit/`: the Python toolkit (`src/stm32bc`, `tests`, `pyproject.toml`)
-- `.local/` (not in git): `Vendor/`, `tools/`, `captures/`, `reports/`, `private/`, all build output
+- `PRIVATE/` (never in git): `Vendor/`, `tools/`, `captures/`, `reports/`, `private/`, `fw/`, `bench1/`
+- `.local/` (not in git): build output only, can be deleted at any time
 - `docs/development/LEDGER.md`: one page: state, next step, limits (read first, overwrite at the end)
 - `docs/development/development-log.md`: what was done in which session, and what it taught
 - `docs/devices/bike/protocol.md`: app protocol and live evidence
@@ -222,4 +226,4 @@ dotnet publish src/BalanceControl.App -p:PublishProfile=win-x64   # -> ..\.local
   to the bike (step 6 = what is still owed on the bike);
   `docs/development/audit-2026-12.md`: safety audit
 - `docs/screenshots/`: a small selection; add to it only on purpose
-- `.local/private/` (not in git): full history before the public release, old session summaries, internal notes
+- `PRIVATE/private/`: full history before the public release, old session summaries, internal notes

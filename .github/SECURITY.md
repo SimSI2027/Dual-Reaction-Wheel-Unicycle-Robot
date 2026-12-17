@@ -31,6 +31,6 @@ Only the latest release.
 - Nothing is sent to any server. The app keeps its settings in `%APPDATA%\BalanceControl`, its logs (14 days), run files
   (90 days) and a note of a stop that was never confirmed in `%LOCALAPPDATA%\BalanceControl`, and the CSV files you export
   or record in `Documents\Balance Control`. The settings and that note hold no Bluetooth address.
-- Captures and scan results can contain Bluetooth addresses and the names of nearby devices. `.local/captures/` and `.local/reports/` are
-  ignored by git. `stm32bc report` masks addresses and leaves out device names, but read a report before you share it.
+- Captures and scan results can contain Bluetooth addresses and the names of nearby devices. The toolkit writes them outside the
+  repository or to `.local/`, which git ignores. `stm32bc report` masks addresses and leaves out device names, but read a report before you share it.
 - Raw `.bin`, `.log` and `.json` captures are **not** cleaned.

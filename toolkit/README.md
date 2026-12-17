@@ -25,7 +25,8 @@ While one of the sending commands runs, it has the robot for itself: a second on
 round. `uni send <address> stop` is never held up.
 
 The commands work in any folder: the frame lists come from the repository that the package is installed from. Captures, reports and dumps
-go to `.local/` in the current folder.
+go to the folder that the environment variable `DRW_PRIVATE` names, else to `../../Private/DRW-Unicycle` seen from the repository if that
+exists, else to `.local/` in the current folder.
 
 Tests: `python -m pytest -q toolkit`. They need no robot and run on a virtual clock (`tests/conftest.py`), so they take seconds and do
 not depend on the speed of the machine.

@@ -42,6 +42,7 @@ from .cli_read import (
     cmd_uni_record,
 )
 from .drive import VIRTUAL_KEYS, run_drive, windows_key_reader
+from .folders import private_folder
 from .ports import is_com_port, list_com_ports
 from .recording import FOLDER as RECORDINGS
 from .robot_lock import robot_lock
@@ -83,7 +84,7 @@ def _protocol_file(*parts: str) -> Path:
 
 WHITELIST = _protocol_file("candidates.yaml")
 UNI_PROFILE = _protocol_file("devices", "unicycle.yaml")
-FIRMWARE_DIR = Path(".local") / "Vendor" / "firmware"  # gitignored: firmware is never published
+FIRMWARE_DIR = private_folder() / "Vendor" / "firmware"  # firmware is never published
 
 
 def cmd_uni_monitor(args) -> int:
@@ -576,7 +577,8 @@ def build_parser() -> argparse.ArgumentParser:
         return p
 
     def add_out(p: argparse.ArgumentParser) -> None:
-        p.add_argument("--out", type=Path, default=Path(".local/captures"), help="output folder")
+        out = private_folder() / "captures"
+        p.add_argument("--out", type=Path, default=out, help="output folder")
 
     p = add("ports", cmd_ports, "List COM ports and flag CH340 and Bluetooth ports.")
     p.add_argument("--json", action="store_true", help="print JSON")
@@ -735,7 +737,8 @@ def build_parser() -> argparse.ArgumentParser:
         "dump",
         cmd_dump,
         "Read-only firmware dump through the STM32 ROM bootloader on the CH340 port "
-        "(sync, Get, Get Version, Get ID, Read Memory only). Saves to .local/Vendor/firmware.",
+        "(sync, Get, Get Version, Get ID, Read Memory only). Saves to Vendor/firmware "
+        "in the private folder.",
     )
     p.add_argument("port", help="CH340 port, e.g. COM3")
     p.add_argument("--baud", type=int, default=DEFAULT_BAUD, help="1200-115200, 8E1")
@@ -748,11 +751,12 @@ def build_parser() -> argparse.ArgumentParser:
         "circuit (the DOB V1.6 has none; a sync byte reaching its running firmware hangs it)",
     )
     p.add_argument("--id-only", action="store_true", help="identify the chip, read nothing")
-    p.add_argument("--out", type=Path, default=FIRMWARE_DIR, help="output folder (gitignored)")
+    p.add_argument("--out", type=Path, default=FIRMWARE_DIR, help="output folder (never published)")
 
     p = add("report", cmd_report, "Write a markdown report from a capture, scan or analysis file.")
     p.add_argument("input", type=Path, help=".json result file or capture .bin")
-    p.add_argument("-o", "--output", type=Path, help="default: .local/reports/<name>.md")
+    where = "default: reports/<name>.md in the private folder"
+    p.add_argument("-o", "--output", type=Path, help=where)
     return parser
 
 

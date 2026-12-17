@@ -46,7 +46,7 @@ families:
   - id: bluev6
     rank: 2
     name: BLUEV6 vendor app (App Inventor, classic SPP)
-    source: .local/Vendor/BLUEV6.apk, class Screen1 button handlers (see docs/devices/bike/protocol.md)
+    source: private folder, Vendor/BLUEV6.apk, class Screen1 button handlers (see docs/devices/bike/protocol.md)
     confidence: very-low
     notes: >-
       Sent in Phase 2: no effect. The firmware has no parser for it. The only command set shipped by the seller for this product. Its transport (classic
@@ -78,7 +78,7 @@ families:
   - id: joybt
     rank: 4
     name: Joy BT Commander joystick frames (as parsed by remrc Self-Balancing-Bike)
-    source: .local/tools/refs/Self-Balancing-Bike remote.ino (joystick frame layout)
+    source: private folder, tools/refs/Self-Balancing-Bike remote.ino (joystick frame layout)
     confidence: very-low
     notes: >-
       STX, X as 3 ASCII digits, Y as 3 ASCII digits, ETX; each axis offset by 200 (200 = 0).

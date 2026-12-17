@@ -10,8 +10,9 @@ recorded, can be exported without anything personal in it and played again ([rec
 target; held directions repeated every 0.4 s; two experimental settings, off by default: the voice-led [test conductor](../guides/test-conductor.md) and support for
 the open firmware 2.x. 0.6.2 made three runs on the unicycle (2026-12-16): 0.7 s, then twice 30 s. 0.6.1 ran two 30 s runs on the unicycle; 0.3.0 was the last on the bike.
 
-**Layout:** `app/` (C#), `toolkit/` (Python), `protocol/`, `docs/` ([index](../README.md)). Everything local is in `.local/`: build output (the app is
-`.local/publish/BalanceControl.exe`), captures, reports, vendor files, tools, private notes.
+**Layout:** `app/` (C#), `toolkit/` (Python), `protocol/`, `docs/` ([index](../README.md)). Build output is in `.local/` (the app is
+`.local/publish/BalanceControl.exe`). Captures, reports, vendor files, tools and private notes are outside the repository since 2026-12-17, in the owner's private folder
+(`../../Private/DRW-Unicycle`, or where `DRW_PRIVATE` points); the toolkit and the privacy scan find it by themselves.
 
 **On `main`, not released:** the [countdown start](../guides/countdown-start.md) for the unicycle, a third experimental setting, off by default: Enter or a click begins it,
 the voice says which way to lean and counts three, two, one, go; the balance window is unchanged ([decisions](decisions.md) 46). Simulator only so far.

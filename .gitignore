@@ -1,5 +1,6 @@
-# Everything local: vendor material, tools, captures, reports, private notes, build output
+# Local files: build output. The owner's private material lives outside the repository (docs/firmware-spec/CLEANROOM.md)
 .local/
+.local-moved/
 
 # Safety nets, in case any of it appears elsewhere: vendor material is never published (any case)
 [Vv][Ee][Nn][Dd][Oo][Rr]/

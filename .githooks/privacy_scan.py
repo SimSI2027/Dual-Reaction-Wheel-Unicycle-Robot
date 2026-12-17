@@ -8,7 +8,8 @@
 
 Each commit is scanned on its own (added lines, file names, message, author), because a line that a later commit
 removes is still published. Exit code 0 only if nothing was found; every error counts as a hit.
-More words, one a line, can stand in `.local/private/privacy-words.txt` (never committed).
+More words, one a line, can stand in `private/privacy-words.txt` of the private folder (never committed): the folder that
+DRW_PRIVATE names, else the owner's beside the projects, else `.local`. A private folder without that file stops the scan.
 
 On GitHub the scan knows the patterns only: the private words are on the owner's PC and stay there. It names the place and
 the kind of a hit, never the value, because the log is public.
@@ -50,10 +51,22 @@ def text(data: bytes) -> str:
     return data.decode("utf-8", errors="replace")
 
 
+def private_folder() -> tuple[str, bool]:
+    """(folder, whether it must hold the words), as toolkit/src/stm32bc/folders.py finds it."""
+    if named := os.environ.get("DRW_PRIVATE"):
+        return named, True
+    top = text(git("rev-parse", "--show-toplevel")).strip()
+    beside = os.path.join(os.path.dirname(os.path.dirname(top)), "Private", "DRW-Unicycle")
+    return (beside, True) if os.path.isdir(beside) else (os.path.join(top, ".local"), False)
+
+
 def private_words() -> re.Pattern[str] | None:
     words = [os.environ.get(v, "") for v in ("USERNAME", "USER", "COMPUTERNAME")] + [platform.node()]
     words.append(os.path.basename(os.path.expanduser("~")))
-    extra = os.path.join(text(git("rev-parse", "--show-toplevel")).strip(), ".local", "private", "privacy-words.txt")
+    folder, must = private_folder()
+    extra = os.path.join(folder, "private", "privacy-words.txt")
+    if must and not os.path.isfile(extra):
+        sys.exit("privacy scan: the private folder has no private/privacy-words.txt, so the private words are not known")
     if os.path.exists(extra):
         with open(extra, encoding="utf-8-sig") as file:
             words += [line.strip() for line in file]

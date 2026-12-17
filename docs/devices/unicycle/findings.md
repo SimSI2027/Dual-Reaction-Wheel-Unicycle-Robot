@@ -692,7 +692,7 @@ by script after the owner confirmed the five checklist items one by one (logged)
   scale was checked on the stage-4 right turn: -14.5° in its first second, -8.4° net, the owner then saw about 10°. After a burst the body also turns part
   of the way back. **A 360° turn needs firmware 1.1** (relative turn limit, turn to a heading); with 1.0.0 it was not attempted.
 - An emergency stop by the Space key was logged at 20:05:41, before run 2 was armed, the robot lying down and disarmed. Harmless; its cause is not known.
-- Files: `.local/captures/20261214_s5-usb.*`, `20261214_s5-run1-guide.txt`, `20261214_s5-run2-guide.txt`, `20261214_s5-confirmations.txt` (not in git).
+- Files: private folder, `captures/20261214_s5-usb.*`, `20261214_s5-run1-guide.txt`, `20261214_s5-run2-guide.txt`, `20261214_s5-confirmations.txt` (not in git).
 
 ## 2026-12-12: why the reaction wheels run off (from source, not yet seen in telemetry)
 

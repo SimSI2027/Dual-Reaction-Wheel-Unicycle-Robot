@@ -34,6 +34,7 @@ class Clone:
     def __init__(self, folder):
         self.path, self.remote = folder / "clone", folder / "remote.git"
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        self.env.pop("DRW_PRIVATE", None)
         self.env |= {
             "GIT_CONFIG_GLOBAL": os.devnull,
             "GIT_CONFIG_NOSYSTEM": "1",
@@ -133,6 +134,26 @@ def test_a_hit_made_only_in_a_merge_is_blocked(clone):
     clone.git("merge", "--no-commit", "--no-ff", "other")
     clone.commit("notes.txt", f"{PLANTED['e-mail address']}\n", message="Merge")
     clone.refused()
+
+
+@pytest.mark.parametrize("by_name", [False, True])
+def test_the_words_come_from_the_private_folder(clone, tmp_path, by_name):
+    """Beside the projects, or where DRW_PRIVATE says. Without its list: no push."""
+    beside = clone.path.parent.parent / "Private" / "DRW-Unicycle"
+    folder = tmp_path / "elsewhere" if by_name else beside
+    if by_name:
+        clone.env["DRW_PRIVATE"] = str(folder)
+    try:
+        folder.mkdir(parents=True)
+        clone.commit("notes.txt", "a word of the owner's own list: Zanzibarium\n")
+        assert "privacy-words" in clone.refused()
+        (folder / "private").mkdir()
+        (folder / "private" / "privacy-words.txt").write_text("zanzibarium\n", encoding="utf-8")
+        assert "private word" in clone.refused()
+        (folder / "private" / "privacy-words.txt").write_text("something else\n", encoding="utf-8")
+        assert clone.git("push", "origin", "main", check=False).returncode == 0
+    finally:
+        shutil.rmtree(beside.parent, ignore_errors=True)
 
 
 def test_a_broken_scan_blocks(clone):
