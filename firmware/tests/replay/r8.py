@@ -178,7 +178,10 @@ def main() -> int:
         done = subprocess.run([sys.executable, "-c", "import pack; print(len(pack.index()), len(pack.index(every=True)), len(pack.held_out()), "
                                f"pack.run('{session}-03')['yaw'][0])"], cwd=pack / "scripts", capture_output=True, text=True)
         n = before["runs/index.csv"].count(b"\n") - 1
-        ok(done.stdout.split() == [str(n + 3), str(n + 4), str(len(imp_held()) + 1), "nan"], f"pack.py on the new runs: {done.stdout}{done.stderr[-300:]}")
+        # of all runs of 5 s or more since the first 30, the second, sixth, tenth ... are held out; two of this session's are that long
+        later = [r for r in csv.DictReader(before["runs/index.csv"].decode().splitlines()) if r["run"] >= "2026-12-15" and r["source"] == "usb" and float(r["seconds_on"]) >= 5]
+        held = 4 + len(range(1, len(later) + 2, 4))
+        ok(done.stdout.split() == [str(n + 3), str(n + 4), str(held), "nan"], f"pack.py on the new runs: {done.stdout}{done.stderr[-300:]}")
         done = subprocess.run([sys.executable, "tables.py"], cwd=pack / "scripts", capture_output=True, text=True)
         text = (pack / "results" / "standing.md").read_text(encoding="utf-8") if done.returncode == 0 else done.stderr
         ok(f"| {session}-01 " in text and f"{session}-03" not in text, f"tables.py: {text[-300:]}")
@@ -190,13 +193,6 @@ def main() -> int:
         print(f"  FAIL {line}")
     print(f"{'FAIL' if FAILED else 'ok  '} R8: an exported session comes into the data pack, {len(cases) + 3} spoiled ones do not")
     return 1 if FAILED else 0
-
-
-def imp_held() -> set[str]:
-    sys.path.insert(0, str(PACK / "scripts"))
-    import pack
-
-    return pack.held_out()
 
 
 if __name__ == "__main__":

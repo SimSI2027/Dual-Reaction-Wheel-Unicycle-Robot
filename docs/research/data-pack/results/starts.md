@@ -32,5 +32,8 @@
 | 2026-12-14-s4-12 | rework 1.0.0 | +0.17 | -0.15 | +1.0 | 3.47 | -0.30 | 8 | app time limit (30 s) |
 | 2026-12-14-s5-00 | rework 1.0.0 | +0.48 | +0.24 | +0.6 | 3.04 | +0.44 | 1 | app time limit (30 s) |
 | 2026-12-14-s5-01 | rework 1.0.0 | -0.05 | -0.50 | +0.5 | 2.83 | +0.12 | 3 | app time limit (30 s) |
+| 2026-12-16-a-00 | rework 1.0.0 | -1.03 | -1.25 | +2.8 |  |  | 52 | app (safety) |
+| 2026-12-16-a-01 | rework 1.0.0 | +0.43 | +0.12 | +0.0 | 3.10 | +0.33 | 3 | app (time limit) |
+| 2026-12-16-a-02 | rework 1.0.0 | +0.07 | -0.40 | -0.3 | 3.17 | -0.10 | 0 | app (time limit) |
 
 Stored zeros: roll 3.0, pitch 1.0 degrees in every run. The balance point is where the robot really stood, so it is known only for runs that lasted 8 s or more. Roll rate: mean of the last 50 ms before the first motor command.

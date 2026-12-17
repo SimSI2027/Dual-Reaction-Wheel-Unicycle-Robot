@@ -36,3 +36,35 @@ Running log of session S13 (2026-12-16 and after) for the **Dual-Reaction-Wheel 
 - **Before it prints the checksum, that file runs on the emulated chip**, on a simulated robot wired after the raw facts of bench day 1, not after `board_config.h`. With made-up sizes it confirmed itself lying down, stood 20 s, took a push (1.4° at most), drove 0.68 m
   forward and stopped: **the values of bench day 1 fit together.** With the drive's direction the other way round it falls after 1.4 s, with a wrong reaction-wheel direction or sensor sign after 0.5 s; the script finds all three.
 - `test_fill_and_build.py` (in CI) does this with made-up values; `host_tests.py` now checks each of the 16 guarded values by itself.
+
+## Step 4: the recordings of bench day 1
+
+`new_recording.py` took the three runs of 2026-12-16 in at the first try: nothing wrong found, and the safety rules, replayed, would have stopped none of them (the first run was ended by the app, not by a rule of ours).
+
+**How the real robot compares with the model.** The two 30 s runs are new to the model in use, so this is a real forecast. From the recorded commands alone, half a second ahead (drive and body 0.15 s), RMS error:
+
+| | Reaction wheel A | Reaction wheel B | Turn rate | Drive | Body, front to back |
+|---|---|---|---|---|---|
+| the two new runs | 0.84 | 0.70 | 1.56 °/s | 8.1 counts | 5.8 °/s |
+| older runs that no fit has seen | 1.19 | 1.22 | 4.57 °/s | 8.1 counts | 6.6 °/s |
+
+- **The model describes the robot of bench day 1 as well as the older runs, or better.** The robot has not changed.
+- It stood 3.10 to 3.17° sideways, inside the 2.5 to 3.6° that every simulated robot is drawn from.
+- This tests the plant only. The robot ran firmware 1.0.0, so nothing here says how 2.0.0 balances it.
+
+**Fitted again with them: "the same"** (errors on unseen runs 1.18, 1.23, 4.28, 8.13, 6.62). The belt's slack comes out at 8.4 counts (was 8.5). The largest change: turning on the spot meets 11 to 23 % more resistance (`kz`, `cz`).
+
+**The new model fails the acceptance tests, narrowly. The one in use passes them all.**
+
+| Test | Limit | Model in use | Fitted again |
+|---|---|---|---|
+| Front to back with the belt: largest sensitivity of 15 plants | 3.5 | 3.35 | **3.57** |
+| M9, 360° on the floor with twice the friction: time, 19 of 20 | 118 s | 113 s | **123 s** |
+| M9, the same: error at the end | 2° | 1.1° | **8.6°** (it ran out of time) |
+| M9, one burst on that floor: kept | 12° | 12.2° | **11.5°** |
+| M19, lifted with a weak drive motor | all stop | all | **1 of 90 runs had fallen just as it was lifted** |
+
+The 200 made-up robots on each drive, the 200 faults and the ten-minute runs pass on both.
+
+- **Not adopted**, because the verdict is "the same"; no limit and no gain was touched.
+- **What it means:** standing is not in question. Turning on a floor with much grip is: S12 said it was near its limits, and the better the model gets, the nearer it looks. The first turns on the robot: hard, smooth floor, short ones, 360° last.

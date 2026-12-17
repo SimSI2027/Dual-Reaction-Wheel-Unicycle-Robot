@@ -28,6 +28,8 @@
 | 2026-12-14-s4-12 | rework 1.0.0 | 7 | 1.5-7.5 | 3.47 | 0.07 | 0.50 | 5.1 | 16 | 24 | -7 | 35 |
 | 2026-12-14-s5-00 | rework 1.0.0 | 7 | 1.5-7.5 | 3.04 | 0.16 | 0.44 | 4.6 | 14 | 10 | 2 | 17 |
 | 2026-12-14-s5-01 | rework 1.0.0 | 7 | 1.5-7.5 | 2.83 | 0.08 | 0.50 | 5.3 | 12 | -15 | 7 | 25 |
+| 2026-12-16-a-01 | rework 1.0.0 | 7 | 1.5-7.5 | 3.10 | 0.06 | 0.33 | 4.2 | 11 | 12 | -2 | 18 |
+| 2026-12-16-a-02 | rework 1.0.0 | 7 | 1.5-7.5 | 3.17 | 0.05 | 0.46 | 5.1 | 13 | 15 | -8 | 26 |
 
 ## Whole run, runs without any key
 
@@ -37,5 +39,6 @@
 | 2026-12-14-s4-03 | rework 1.0.0 | 0 | 1.5-29.6 | 3.48 | 0.05 | 0.38 | 4.1 | 11 | 30 | -10 | 49 |
 | 2026-12-14-s4-04 | rework 1.0.0 | 7 | 1.5-29.5 | 3.47 | 0.19 | 0.54 | 5.3 | 11 | 6 | -2 | 42 |
 | 2026-12-14-s5-00 | rework 1.0.0 | 7 | 1.5-29.6 | 3.11 | 0.10 | 0.56 | 5.2 | 11 | 5 | 0 | 17 |
+| 2026-12-16-a-01 | rework 1.0.0 | 7 | 1.5-29.6 | 3.15 | 0.14 | 0.45 | 5.3 | 16 | 4 | -1 | 21 |
 
 Units: degrees, degrees/s (shake: RMS of the front-to-back gyro between 7 and 25 Hz), flywheel units of the status line (encoder counts per 5 ms / 20). Extras: the reworked firmware's control features (7 = slow trim, heading fixes and the unused dead-zone lift switched on, 0 = all off). The stock program has none. A drive reversal is a sign change of the drive motor command.

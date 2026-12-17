@@ -30,5 +30,7 @@
 | 2026-12-14-s5-01 | rework 1.0.0 | 17.34 | left | 0.10 | 8, -14 | 30 | 25 | +2.3 | -26 | -0.8 | -0.6 |
 | 2026-12-14-s5-01 | rework 1.0.0 | 20.43 | right | 0.27 | 10, -21 | 31 | 45 | -8.2 | -25 | -3.1 | -1.8 |
 | 2026-12-14-s5-01 | rework 1.0.0 | 25.47 | right | 0.18 | 9, -13 | 22 | 45 | -5.9 | -22 | -3.6 | -1.0 |
+| 2026-12-16-a-02 | rework 1.0.0 | 20.25 | left | 0.32 | -18, 25 | 30 | 43 | +10.1 | -21 | +7.8 | +8.4 |
+| 2026-12-16-a-02 | rework 1.0.0 | 25.31 | right | 0.12 | -6, 20 | 31 | 28 | -2.7 | -13 | -0.6 | -0.6 |
 
 Left = positive yaw. Yaw is the angle sensor's integrated heading (no magnetometer). "Yaw rate back": the fastest turn the other way in the 0.3 s after the burst (0 if none). The stock program spins as long as the key is held; the reworked firmware 1.0.0 ends a turn by itself once a flywheel reads 30 in the turn's direction or after 0.6 s.
