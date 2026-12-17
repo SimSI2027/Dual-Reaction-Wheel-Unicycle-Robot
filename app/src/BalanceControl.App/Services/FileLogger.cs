@@ -17,23 +17,30 @@ public sealed class FileLoggerProvider : ILoggerProvider
 
     private readonly string _folder;
     private readonly TimeSpan _retryAfter;
+    private readonly TimeSpan _closeWithin;
     private readonly BlockingCollection<string> _queue = new(boundedCapacity: 10_000);
     private readonly Thread _writer;
+    private volatile int _lost;
 
-    public FileLoggerProvider(string folder, TimeSpan? retryAfter = null)
+    /// <param name="closeWithin">How long closing may wait for the disk: 2 s, so that a stuck disk does not keep the app open.</param>
+    public FileLoggerProvider(string folder, TimeSpan? retryAfter = null, TimeSpan? closeWithin = null)
     {
         _folder = folder;
         _retryAfter = retryAfter ?? TimeSpan.FromSeconds(10);
+        _closeWithin = closeWithin ?? TimeSpan.FromSeconds(2);
         _writer = new Thread(Run) { IsBackground = true, Name = "Log writer" };
         _writer.Start();
     }
+
+    /// <summary>Lines that could not be written since the last one that could.</summary>
+    internal int LinesLost => _lost;
 
     public ILogger CreateLogger(string categoryName) => new FileLogger(this, categoryName);
 
     public void Dispose()
     {
         _queue.CompleteAdding();
-        _writer.Join(TimeSpan.FromSeconds(2));
+        _writer.Join(_closeWithin);
         _queue.Dispose();
     }
 
@@ -51,13 +58,12 @@ public sealed class FileLoggerProvider : ILoggerProvider
         var day = DateOnly.MinValue;
         var part = 0;
         var pruned = false;
-        var lost = 0;
         var retryAt = 0L;
         foreach (var line in _queue.GetConsumingEnumerable())
         {
-            if (lost > 0 && Environment.TickCount64 < retryAt)
+            if (_lost > 0 && Environment.TickCount64 < retryAt)
             {
-                lost++;
+                _lost++;
                 continue;
             }
 
@@ -80,23 +86,23 @@ public sealed class FileLoggerProvider : ILoggerProvider
                     writer = Open(day, ref part);
                 }
 
-                if (lost > 0)
+                if (_lost > 0)
                 {
-                    writer.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} WARN  Log: the log could not be written for a while; {lost} line(s) are missing");
+                    writer.WriteLine($"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} WARN  Log: the log could not be written for a while; {_lost} line(s) are missing");
                 }
 
                 writer.WriteLine(line);
-                if (_queue.Count == 0 || lost > 0)
+                if (_queue.Count == 0 || _lost > 0)
                 {
                     writer.Flush();
                 }
 
-                lost = 0;
+                _lost = 0;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
             {
                 // A full disk must not take the app down, and not silence the log until the next start either.
-                lost++;
+                _lost++;
                 retryAt = Environment.TickCount64 + (long)_retryAfter.TotalMilliseconds;
                 Close(writer);
                 writer = null;

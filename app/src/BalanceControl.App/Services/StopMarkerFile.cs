@@ -7,21 +7,28 @@ namespace BalanceControl.App.Services;
 
 /// <summary>
 /// The owed stop as a small file, which is there only while a stop is owed. Written in the background (the newest state
-/// wins) and flushed to the disk, so that it survives a crash of the app and of the PC. No address is stored.
+/// wins) and flushed to the disk, so that it survives a crash of the app and of the PC. A virus scanner or a backup may
+/// hold the file for a moment, so a failed write is tried again. No address is stored.
 /// </summary>
 public sealed class StopMarkerFile : IStopMarker, IDisposable
 {
+    private const int Tries = 10;
+    private static readonly TimeSpan TryAgainAfter = TimeSpan.FromMilliseconds(50);
+
     private readonly object _gate = new();
     private readonly string _path;
     private readonly ILogger<StopMarkerFile> _logger;
+    private readonly TimeSpan _closeWithin;
     private OwedStop? _next;
     private bool _dirty;
     private bool _writing;
 
-    public StopMarkerFile(ILogger<StopMarkerFile> logger, string? path = null)
+    /// <param name="closeWithin">How long closing may wait for the disk: 2 s, so that a stuck disk does not keep the app open.</param>
+    public StopMarkerFile(ILogger<StopMarkerFile> logger, string? path = null, TimeSpan? closeWithin = null)
     {
         _logger = logger;
         _path = path ?? AppPaths.StopMarkerFile;
+        _closeWithin = closeWithin ?? TimeSpan.FromSeconds(2);
     }
 
     public OwedStop? Read()
@@ -64,7 +71,7 @@ public sealed class StopMarkerFile : IStopMarker, IDisposable
     {
         lock (_gate)
         {
-            var until = Environment.TickCount64 + 2000;
+            var until = Environment.TickCount64 + (long)_closeWithin.TotalMilliseconds;
             while (_writing && Environment.TickCount64 < until)
             {
                 Monitor.Wait(_gate, 100);
@@ -77,6 +84,7 @@ public sealed class StopMarkerFile : IStopMarker, IDisposable
 
     private void WriteAll()
     {
+        var failed = 0;
         while (true)
         {
             OwedStop? owed;
@@ -96,9 +104,27 @@ public sealed class StopMarkerFile : IStopMarker, IDisposable
             try
             {
                 Write(owed);
+                failed = 0;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
+                if (++failed < Tries)
+                {
+                    if (failed == 1)
+                    {
+                        _logger.LogWarning(ex, "The owed-stop file is held by another program; trying again");
+                    }
+
+                    Thread.Sleep(TryAgainAfter);
+                    lock (_gate)
+                    {
+                        _dirty = true; // the same state again, or a newer one
+                    }
+
+                    continue;
+                }
+
+                failed = 0;
                 _logger.LogError(ex, "The owed stop could not be recorded; after a crash the app would not know of it");
             }
         }

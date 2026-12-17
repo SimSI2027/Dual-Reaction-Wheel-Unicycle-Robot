@@ -7,6 +7,13 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The note of a stop that is still owed is written again (for up to half a second) when another program, such as a virus scanner, holds its file.
+  Before, one failed write left the old state on the disk.
+- Tests of that file and of the log no longer fail on a busy PC: closing may wait a minute for the disk there; the app itself still waits 2 seconds.
+- The recorder no longer stumbles over the fourth settings page of firmware 1.x.
+
 ## [0.6.2] - 2026-12-16
 
 The project's new name, recordings of every session, and two experimental settings: a test conductor that leads by voice, and support for the open

@@ -11,6 +11,9 @@ public sealed class RobustnessTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "BalanceControl.App.Tests", Guid.NewGuid().ToString("N"));
 
+    /// <summary>Far longer than any test needs: closing waits for the disk, and on a busy PC that takes seconds.</summary>
+    private static readonly TimeSpan BusyPc = TimeSpan.FromMinutes(1);
+
     private string Marker => Path.Combine(_folder, "owed-stop.json");
 
     public void Dispose()
@@ -21,7 +24,23 @@ public sealed class RobustnessTests : IDisposable
         }
     }
 
-    private StopMarkerFile Open() => new(NullLogger<StopMarkerFile>.Instance, Marker);
+    private sealed class OnWarning(Action act) : ILogger<StopMarkerFile>
+    {
+        public int Count { get; private set; }
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            Count++;
+            act();
+        }
+    }
+
+    private StopMarkerFile Open() => new(NullLogger<StopMarkerFile>.Instance, Marker, BusyPc);
 
     [Fact]
     public void An_owed_stop_is_read_by_the_next_start_and_the_file_goes_with_it()
@@ -41,6 +60,28 @@ public sealed class RobustnessTests : IDisposable
         }
 
         Assert.False(File.Exists(Marker));
+    }
+
+    /// <summary>A virus scanner that held the file for a moment used to leave the old state on the disk.</summary>
+    [Fact]
+    public void A_marker_held_by_another_program_is_written_once_it_lets_go()
+    {
+        var since = new DateTimeOffset(2026, 12, 13, 18, 0, 0, TimeSpan.Zero);
+        using (var first = Open())
+        {
+            first.Set(new OwedStop("older", "x", since));
+        }
+
+        var scanner = new FileStream(Marker, FileMode.Open, FileAccess.Read, FileShare.Read);
+        var failed = new OnWarning(scanner.Dispose); // it lets go once the first try has failed
+        using (var second = new StopMarkerFile(failed, Marker, BusyPc))
+        {
+            second.Set(new OwedStop("newer", "x", since));
+        }
+
+        Assert.Equal(1, failed.Count);
+        using var third = Open();
+        Assert.Equal("newer", third.Read()?.Name);
     }
 
     /// <summary>The file exists only while a stop is owed, so a damaged one must not be taken for "all is well".</summary>
@@ -82,7 +123,7 @@ public sealed class RobustnessTests : IDisposable
         Assert.NotNull(first);
         first.OnSecondStart(called.Set);
         Assert.Null(SingleInstance.TryClaim(name));
-        Assert.True(called.Wait(5000, TestContext.Current.CancellationToken));
+        Assert.True(called.Wait(BusyPc, TestContext.Current.CancellationToken));
     }
 
     /// <summary>One failed write used to end the log until the next start.</summary>
@@ -91,11 +132,11 @@ public sealed class RobustnessTests : IDisposable
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_folder)!);
         File.WriteAllText(_folder, "a file where the folder should be");
-        using (var provider = new FileLoggerProvider(_folder, TimeSpan.Zero))
+        using (var provider = new FileLoggerProvider(_folder, TimeSpan.Zero, BusyPc))
         {
             var log = provider.CreateLogger("Test");
             log.LogInformation("lost");
-            Thread.Sleep(200);
+            Assert.True(SpinWait.SpinUntil(() => provider.LinesLost == 1, BusyPc));
             File.Delete(_folder);
             log.LogInformation("kept");
         }
