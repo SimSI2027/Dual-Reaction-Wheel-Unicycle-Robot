@@ -14,6 +14,12 @@ namespace BalanceControl.App.Tests;
 [Collection("Motion")] // the motion switch is one for the whole app: not beside another test that sets it
 public sealed class WheelDisplayTests
 {
+    /// <summary>The name beside a small drawing: which of the two it is must stay readable.</summary>
+    [Theory]
+    [InlineData("Reaction wheel A", "Reaction\nwheel A")]
+    [InlineData("Wheel", "Wheel")]
+    public void A_long_wheel_name_goes_onto_two_lines(string name, string shown) => Assert.Equal(shown, WheelSchematic.TwoLines(name));
+
     [Fact]
     public void A_reading_sits_on_the_dial_by_its_share_of_the_full_scale_clockwise_for_positive()
     {

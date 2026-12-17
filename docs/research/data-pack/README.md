@@ -26,6 +26,7 @@ Two programs ran on it:
 | Path | What |
 |---|---|
 | `runs/index.csv` | one line per run (the first 30: 2026-12-13 and 2026-12-14) |
+| `incoming/` | sessions not yet taken into `runs/` (2026-12-16: three runs) |
 | `runs/<run>.csv.gz` | 200 Hz telemetry of one run, from 2 s before the motors came on to 2 s after they went off |
 | `states/<session>.csv` | the reworked firmware's state frame, once a second while its motors are off (sessions s3, s4, s5) |
 | `model/` | the plant model: equations (`dyn.py`, `body.py`), parameters, a steppable plant, [MODEL.md](model/MODEL.md) |

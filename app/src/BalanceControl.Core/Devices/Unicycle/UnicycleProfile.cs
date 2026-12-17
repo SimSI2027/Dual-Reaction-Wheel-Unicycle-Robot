@@ -201,7 +201,8 @@ public sealed class UnicycleProfile : IDeviceProfile
 
     public int? PageNumber(TuningSnapshot page)
     {
-        for (var i = 0; i < GainPages.Count; i++)
+        // The three pages of gains. The fourth is a report, below; only the stock program's is in GainPages.
+        for (var i = 0; i < CalmGains.Count; i++)
         {
             if (GainPages[i] == page || CalmGains[i].Good == page || OpenPages[i] == page)
             {

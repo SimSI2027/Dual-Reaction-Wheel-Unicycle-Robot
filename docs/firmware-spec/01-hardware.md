@@ -34,15 +34,15 @@ series (22.2 V nominal, 25.2 V full). A power switch for the battery; USB powers
 |---|---|---|---|
 | Flywheel A PWM | PA8 | TIM1 channel 1 | 20 kHz, period 3600 counts (0 to 3599) |
 | Flywheel B PWM | PA11 | TIM1 channel 4 | same timer and period |
-| Flywheel A, B direction | PC1, PC2 | GPIO out | which level is which direction: open point O3 |
-| Flywheel enable (shared) | PB14 | GPIO out | active level: open point O3 (the flywheel drivers are outside the schematic) |
+| Flywheel A, B direction | PC1, PC2 | GPIO out | **low = positive** for both, in the data pack's sign *(measured 2026-12-16)* |
+| Flywheel enable (shared) | PB14 | GPIO out | **low = enabled** *(measured 2026-12-16; the drivers are outside the schematic)*. As an input it leaves them off |
 | Drive PWM, two inputs of the H-bridge | PC6, PC7 | TIM8 channels 1 and 2 | 10 kHz, period 7200 counts; one input carries the duty, the other stays at 0 |
 | Drive enable | PB15 | GPIO out | **high = enabled** *(schematic, BTS7960 datasheet)*; the board pulls the line low, so the drive is off while the pin is an input |
-| Flywheel encoders | A: PB6/PB7, B: PA0/PA1 | A: TIM4, B: TIM5, in encoder mode | flywheel A is the motor on PA8 and PC1, B the one on PA11 and PC2 *(schematic)*; the signs: open point O4 |
+| Flywheel encoders | A: PB6/PB7, B: PA0/PA1 | A: TIM4, B: TIM5, in encoder mode | flywheel A is the motor on PA8 and PC1, B the one on PA11 and PC2 *(schematic)*; both count against the data pack's sign *(measured 2026-12-16)* |
 | Drive encoder | PA15/PB3 | TIM2 in encoder mode, partial remap 1 | needs JTAG off. Remap 1 also moves TIM2 channels 3 and 4 to PA2/PA3: leave them unused |
 | IMU data ready | PB12 | EXTI line 12 | rising edge, one per IMU sample |
 | IMU bus (I2C) | PB10 (SCL), PB11 (SDA) | I2C2 (hardware) | MPU6050 at address **0x68**, AD0 tied low *(schematic)* |
-| EEPROM bus (I2C) | PB4 (SCL), PD2 (SDA) *(program)* | GPIO, bit-banged (no I2C peripheral on these pins) | external 24-series EEPROM at device address 0xA0 (7-bit 0x50), two address bytes *(program)*; a bus of its own, not the sensor's. PB4 needs JTAG off. The schematic does not show the chip: that one answers is open point O2 |
+| EEPROM bus (I2C) | PB4 (SCL), PD2 (SDA) *(program)* | GPIO, bit-banged (no I2C peripheral on these pins) | external 24-series EEPROM at device address 0xA0 (7-bit 0x50), two address bytes *(program)*; a bus of its own, not the sensor's. PB4 needs JTAG off. The schematic does not show the chip; it answers *(measured 2026-12-16)* |
 | Bluetooth module | PA2 (TX), PA3 (RX) | USART2 | 9600 baud, 8N1 |
 | USB serial (CH340) | PA9 (TX), PA10 (RX) | USART1 | 115200 baud, 8N1; DTR and RTS of the CH340 drive BOOT0 and NRST |
 | Battery voltage | PC0 | ADC channel 10 | 11:1 divider |

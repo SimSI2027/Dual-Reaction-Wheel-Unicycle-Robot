@@ -9,11 +9,11 @@ the timer assignment of O4 (see [Closed by the schematic](#closed-by-the-schemat
 | # | Open point | How to close it | Needed for |
 |---|---|---|---|
 | O1 | crystal frequency: 8 MHz by the schematic | the firmware measures it against the internal oscillator at boot (HW-1) and reports it; nothing to do by hand | HW-1 |
-| O2 | whether a chip answers on PB4/PD2. The pins are known from the robot's program; the schematic shows no EEPROM, and nothing seen on the robot so far tells a silent chip from an empty one | B2: no flag 256; or find the chip on the board. Without one the firmware runs on built-in settings and cannot save | storage, B10 |
-| O3 | active level of the flywheel enable, direction sense of the flywheel drivers, which drive PWM input counts the encoder up | B3 (the one bench test with motors powered) | HW-4, HW-5, SF-11 |
-| O4 | the sign of each of the three encoders (flywheel A is on TIM4 by the schematic; B3 confirms it) | turn each wheel by hand, motors unpowered, and watch the counters (part of B3) | telemetry, control |
+| O2 | *closed (2026-12-16)*: it answers at 0x50, see below. Before: whether a chip answers on PB4/PD2. The pins are known from the robot's program; the schematic shows no EEPROM, and nothing seen on the robot so far tells a silent chip from an empty one | B2: no flag 256; or find the chip on the board. Without one the firmware runs on built-in settings and cannot save | storage, B10 |
+| O3 | *closed for the flywheels (2026-12-16), provisional for the drive*, see below: active level of the flywheel enable, direction sense of the flywheel drivers, which drive PWM input counts the encoder up | B3 (the one bench test with motors powered) | HW-4, HW-5, SF-11 |
+| O4 | *closed for the flywheels (2026-12-16), provisional for the drive*, see below: the sign of each of the three encoders (flywheel A is on TIM4 by the schematic; B3 confirms it) | turn each wheel by hand, motors unpowered, and watch the counters (part of B3) | telemetry, control |
 | O5 | drive-wheel radius, gearbox ratio (encoder counts per wheel turn), height of the angle sensor above the floor | a ruler; one wheel turn by hand while reading the counter | CT-3, CT-10 in metres, M12 |
-| O6 | how the sensor is mounted: which of its axes is roll, which pitch, and their signs | B4: lying down pitch reads −93 to −99, upright where it balances roll reads about +3 | CT-2 |
+| O6 | *closed (2026-12-16)*, see below: how the sensor is mounted: which of its axes is roll, which pitch, and their signs | B4: lying down pitch reads −93 to −99, upright where it balances roll reads about +3 | CT-2 |
 | O7 | the EEPROM's part and size (two address bytes: 32 Kbit or more). ST-2 does not depend on it | read the marking on the chip (owner, magnifier or photo) | documentation only |
 | O8 | *closed*: 0x68 by the schematic. The firmware still checks the identity register (0x75 reads 0x68) | nothing to do | HW sensor driver |
 | O9 | which face the owner calls the front: it lies "on its front" at pitch −93, but leaning the way the forward command drives makes pitch grow | B4; affects only words in the app and the documents | naming |
@@ -43,11 +43,11 @@ Read with the owner's approval (2026-12-14), for the EEPROM only; facts, no code
 | EEPROM shares the sensor's bus | no | the same |
 | EEPROM address bytes | 2 | B10 |
 
-## Still to be measured at the hands-on session
+## What was left for the hands-on session
 
-The 14 board values that remain. Only the wheel radius and the sensor height can be taken without the new firmware on the
-robot; the others need it, so they come at the bench, after a flash approval. *(S7)* They are measured with the **bench program**, which holds no start and no
-control law and builds while these values are open: [BENCH-GUIDE](../firmware/BENCH-GUIDE.md).
+Now measured, except the sensor height, the wheel radius and the counts per wheel turn (see the next section). These were the 14 board
+values that remained: *(S7)* They are measured with the **bench program**, which holds no start and no control law and builds while values are open:
+[BENCH-GUIDE](../firmware/BENCH-GUIDE.md).
 
 | With | Board values |
 |---|---|
@@ -58,6 +58,38 @@ control law and builds while these values are open: [BENCH-GUIDE](../firmware/BE
 
 Also open, outside the board configuration: O9 (which face is the front), O10 (BLE update frames), O11 (motor rating), O12 (watchdog
 time).
+
+## Measured on the robot (bench session, 2026-12-16)
+
+With the bench programs of the open firmware (`bench_look`, `bench_push`), robot on its side or held by hand; every motor push at most 0.5 s. "Raw" is
+what the counter or the sensor register gives. Facts for `board_config.h`:
+
+| Board value | Measured | How, and how sure |
+|---|---|---|
+| `BOARD_FLY_ENABLE_ACTIVE` | **0** (low = enabled) | high: wheel A stayed still at 150 and 300; low: it turned at 300, in every push. With the pin an input nothing moved, also with the chip held in reset. High |
+| `BOARD_FLY_A_ENCODER_TIMER` | **4** (confirmed) | pushes of A counted on A's encoder only, of B on B's only. High |
+| `BOARD_FLY_A_ENCODER_SIGN` | **-1** | raw up kicks the body towards roll minus; in all 24 long runs of the data pack `fly_a` up goes with roll plus. High |
+| `BOARD_FLY_B_ENCODER_SIGN` | **-1** | the same with the roles of the sides exchanged. High |
+| `BOARD_FLY_A_DIR_POSITIVE` | **0** | direction pin high = raw up (11 pushes, both ways), and raw up is minus. High |
+| `BOARD_FLY_B_DIR_POSITIVE` | **0** | the same (10 pushes). High |
+| `BOARD_IMU_ROLL_AXIS`, `_SIGN` | **1, -1** | three poses, twice, the same result. High |
+| `BOARD_IMU_PITCH_AXIS`, `_SIGN` | **0, -1** | the same. High |
+| `BOARD_DRIVE_ENCODER_SIGN` | **-1** | four rolls by hand, the side named just before from the sensor: forward = raw down. In the data pack up = towards pitch plus. Medium to high: an earlier roll by hand, its side not checked, contradicted it. With firmware 1.0.0 the forward key counts up and towards pitch plus (run `2026-12-16-a-02`). **Check before the first start**, motors off: rolled forward, the telemetry's `drive` must be positive |
+| `BOARD_DRIVE_FWD_IS_CH1` | **1** | a duty on channel 1 counts raw down (6 pushes at 500 to 800), channel 2 up. As sure as the sign above |
+
+The sensor's axes on the body: up = +z, forward = +y, left = -x. Forward is the side to which pitch grows, left the side to which roll grows.
+
+- **EEPROM (O2): a chip answers at 0x50.** Bytes 96 to 223 are blank (all 0xFF). Nothing was written.
+- **Sensor delay: no accepted result yet, so no GO for the balance firmware.** The test that decides it (the bench program's `delay`: at most 10 ms, with a fit it trusts) did
+  not pass and did not fail: the body bounced on its support instead of rocking freely, and the fit explained 2 % and 0 %. A separate estimate from the start of the motion (how
+  much later the gyro begins to move than the reaction wheel's encoder; 20 of 21 pushes at 300 used, one left out for a bad fit) has a median of 1.3, 3.1 or 5.1 ms if
+  the bounce is taken as 5, 8 or 11 Hz, largest single push 5.9, 7.9 or 10.9 ms, spread (sd) 3 ms. It points below 10 ms, but it rests on that assumption, its start detection was
+  adjusted after seeing the data, and fits over the whole push scatter far more widely. **To do: repeat the test with the body free to rock.**
+- **Timing**: 88,080 steps in one go without a missed sample or a false edge; 5005 to 5007 µs a step at rest, 4936 to 5974 µs over everything including the start. The bench
+  program's own step took 0.41 ms at most.
+- **Drive**: does not turn at 400, hardly at 500; at 800 for 0.5 s, wheel in the air, about 400 to 500 counts. At 800, channel 1 moves it 20 to 30 % further than channel 2.
+- **Reaction wheels** at 300 for 0.4 s, from rest: A about 26,600 counts, B about 35,200, the same in both directions. The first motion comes 6 to 20 ms after the motor is switched on.
+- Not done: the pin levels of PB14 and PB15 with a meter, the battery reading against a meter, half an hour at rest (gyro drift with temperature), O7, O10, O11, O12.
 
 ## Known limits of the evidence
 

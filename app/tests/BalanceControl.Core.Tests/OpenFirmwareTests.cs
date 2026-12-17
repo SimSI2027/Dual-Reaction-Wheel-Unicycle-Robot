@@ -106,6 +106,17 @@ public sealed class OpenFirmwareTests
     // ---- pages ------------------------------------------------------------------------------------------
 
     [Fact]
+    public void Every_page_of_every_firmware_has_its_number()
+    {
+        // Seen on the robot (2026-12-16): firmware 1.0.0's fourth page threw, and the recording lost its "page" line.
+        Assert.Equal(4, Uni.PageNumber(UnicycleProfile.Page(300, 100, 100, 0, 2)));
+        Assert.Equal([1, 2, 3, 4], UnicycleProfile.GainPages.Select(p => Uni.PageNumber(p)));
+        Assert.Equal([1, 2, 3], UnicycleProfile.CalmGains.Select(g => Uni.PageNumber(g.Good)));
+        Assert.Equal([1, 2, 3], UnicycleProfile.OpenPages.Select(p => Uni.PageNumber(p)));
+        Assert.Null(Uni.PageNumber(UnicycleProfile.Page(1, 2, 3, 4, 5)));
+    }
+
+    [Fact]
     public void Pages_five_and_six_are_told_from_every_other_page()
     {
         var pages = TestVectors.Unicycle.GetProperty("open_pages");

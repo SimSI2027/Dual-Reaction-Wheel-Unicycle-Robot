@@ -521,14 +521,18 @@ public sealed class WheelSchematic : FrameworkElement
             var formatted = new FormattedText(text, culture, FlowDirection.LeftToRight, new Typeface(family, FontStyles.Normal, weight, FontStretches.Normal), size, brush, dpi)
             {
                 MaxTextWidth = Math.Max(1, width),
-                MaxLineCount = 1,
+                MaxLineCount = 2,
                 Trimming = TextTrimming.CharacterEllipsis,
                 TextAlignment = rightAligned ? TextAlignment.Right : TextAlignment.Left,
             };
             return formatted;
         }
 
-        var name = Text(reading.Name, LabelFontSize, Subtle, FontWeights.Normal);
+        // "Reaction wheel A" in one line where it fits; otherwise "wheel A" below, so that A and B are always readable.
+        var oneLine = Text(reading.Name, LabelFontSize, Subtle, FontWeights.Normal);
+        oneLine.MaxTextWidth = 0;
+        var name = oneLine.Width <= width ? oneLine : Text(TwoLines(reading.Name), LabelFontSize, Subtle, FontWeights.Normal);
+        name.MaxTextWidth = Math.Max(1, width);
         var value = Text(frame is { Live: true } ? reading.SpeedText : "—", ValueFontSize, Ink, FontWeights.SemiBold);
         var peak = Text(reading.PeakText.Length > 0 ? reading.PeakText : " ", LabelFontSize, Subtle, FontWeights.Normal);
         var x = rightAligned ? middle.X - width : middle.X;
@@ -536,6 +540,12 @@ public sealed class WheelSchematic : FrameworkElement
         dc.DrawText(name, new Point(x, y));
         dc.DrawText(value, new Point(x, y + name.Height));
         dc.DrawText(peak, new Point(x, y + name.Height + value.Height));
+    }
+
+    internal static string TwoLines(string name)
+    {
+        var words = name.Split(' ', 2);
+        return string.Join('\n', words);
     }
 
     private double DialRadius(int wheel) => (Radii[wheel] + 9) * _scale;

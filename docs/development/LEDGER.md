@@ -1,20 +1,19 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-16: open firmware S12 ([S12-LOG](../firmware/S12-LOG.md)): the heading holds on a slippery floor (Q34), and an exported recording becomes a tested plant model with one command. `main` (app 0.6.2) is merged into
-this branch. **Next: the bench day (prompt in section 6).** For the owner: Q35, which waits until after it. No robot, nothing flashed. Branch `cleanroom/fw2-framework`, not merged.
+Last update: 2026-12-16: open firmware S13 running ([S13-LOG](../firmware/S13-LOG.md)): the sensor's clock (Q35), then the values of bench day 1. Firmware 1.0.0 is back on the robot. Branch `cleanroom/fw2-framework`, not merged.
 
 ## 1. Current state
 
 **Version 0.6.2** (published: [releases](https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/releases)): the project's new name; every session is
 recorded, can be exported without anything personal in it and played again ([recordings](../guides/recordings.md)); the automatic calibration without a
 target; held directions repeated every 0.4 s; two experimental settings, off by default: the voice-led [test conductor](../guides/test-conductor.md) and support for
-the open firmware 2.x. **Nothing of 0.6.2 has run on a robot.** 0.6.1 ran two 30 s runs on the unicycle; 0.3.0 was the last on the bike.
+the open firmware 2.x. 0.6.2 made three runs on the unicycle (2026-12-16): 0.7 s, then twice 30 s. 0.6.1 ran two 30 s runs on the unicycle; 0.3.0 was the last on the bike.
 
 **Layout:** `app/` (C#), `toolkit/` (Python), `protocol/`, `docs/` ([index](../README.md)). Everything local is in `.local/`: build output (the app is
 `.local/publish/BalanceControl.exe`), captures, reports, vendor files, tools, private notes.
 
-**Tests:** 760 C#, 511 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
+**Tests:** 763 C#, 511 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
 CI also measures the coverage of the safety core (90 % of its lines).
 
 **GitHub:** `main` and the `v*` tags are protected (no force push, no deletion), Dependabot opens pull requests, nothing merges by itself.
@@ -31,6 +30,14 @@ this repository. It balances 30 s with its new control parts on; its stop key, a
 its reaction-wheel-speed stop worked on the robot. Not tested: its stop on a frozen sensor. With 0.6.1 (late evening): two 30 s runs, reaction wheel peaks 17 and 31.
 **Rules since 2026-12-14** ([safety](../guides/safety.md)): never flash; starts follow the normal arming flow; a script may tick the arm checklist, arm and
 start only after the owner, at the robot, confirmed every item of that run's checklist (logged).
+
+**Bench session (2026-12-16).** The two bench programs ran on the unicycle, then firmware 1.0.0 was written back and verified; the flash approval is used up. Measured board values:
+[09-open-points.md](../firmware-spec/09-open-points.md). **Sensor delay: no accepted result, so no GO for the balance firmware yet** (a separate estimate points below 10 ms).
+Then three recorded runs of 1.0.0 ([data](../research/data-pack/incoming/2026-12-16-a/README.txt)): the first stopped after 0.7 s (reaction wheels 61 and -65; started 1.4° off
+its balance point and probably still held), two with a count-down before the start stood 30 s, one of them with a tap forward, back, left and right (reaction wheels 31 at most).
+For the app: a count-down start and a wider balance window (the owner finds the start too strict; the limit itself needs the owner's approval); the export's run files are refused by the importer (rounding by
+0.001°, steps with a state frame left out). The robot's display stays dark; the program runs normally.
+Open: that test again with the body free to rock (needs a new flash approval), the drive encoder's sign confirmed by one roll, sensor height, wheel radius, counts per turn.
 
 ## 2. Why the reaction wheels run away, and the fix for each
 
