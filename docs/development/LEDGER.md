@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-17: sensor delay of the bench session evaluated again (inconclusive), privacy gate on every push, the tests that failed on a busy PC fixed (20 of 20 runs under load), no robot; firmware 1.0.0 is on the robot. The open firmware is on branch `cleanroom/fw2-framework`.
+Last update: 2026-12-17 (session S15): countdown start finished and merged, privacy scan on GitHub, no robot; firmware 1.0.0 is on the robot. The open firmware is on branch `cleanroom/fw2-framework`.
 
 ## 1. Current state
 
@@ -13,12 +13,19 @@ the open firmware 2.x. 0.6.2 made three runs on the unicycle (2026-12-16): 0.7 s
 **Layout:** `app/` (C#), `toolkit/` (Python), `protocol/`, `docs/` ([index](../README.md)). Everything local is in `.local/`: build output (the app is
 `.local/publish/BalanceControl.exe`), captures, reports, vendor files, tools, private notes.
 
-**Tests:** 764 C#, 523 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
+**On `main`, not released:** the [countdown start](../guides/countdown-start.md) for the unicycle, a third experimental setting, off by default: Enter or a click begins it,
+the voice says which way to lean and counts three, two, one, go; the balance window is unchanged ([decisions](decisions.md) 46). Simulator only so far.
+
+**Tests:** 816 C#, 531 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
 CI also measures the coverage of the safety core (90 % of its lines).
 
 **GitHub:** `main` and the `v*` tags are protected (no force push, no deletion), Dependabot opens pull requests, nothing merges by itself.
 **Pushing:** `.\push.ps1 [branch or tag]` only. It scans every new commit (added lines, file names, messages, authors) with `.githooks/privacy_scan.py`, and the same scan runs
 as git's pre-push hook; any hit blocks the push. In a fresh clone the hook is off until `push.ps1` ran once, or `git config core.hooksPath .githooks`.
+**Backstop on GitHub** (`.github/workflows/privacy.yml`): the same scan runs on every push and pull request over every branch and tag and fails on any hit, so that a push with
+`--no-verify` is noticed. It reports, it cannot undo: what it finds is public already. It knows the patterns, not the private words (those are only on the owner's PC), names the place
+but never the value, and starts after commit 83dd014 (older hits were looked through: invented examples). A branch gets the job once `main` is merged into it; until then the
+next run anywhere else scans it too.
 
 **Releasing:** set the version in `app/Directory.Build.props`, `toolkit/pyproject.toml` and `toolkit/src/stm32bc/__init__.py`, add its changelog section, push
 `main`, run the Release workflow by hand (dry run, publishes nothing), then push the tag `v<version>`. `BalanceControl.exe` keeps that
@@ -39,8 +46,7 @@ Evaluated again on 2026-12-17 with the branch's `sensor_delay.py`: 3 pushes acce
 That is no measurement of the delay: the robot lay too stiff.
 Then three recorded runs of 1.0.0 ([data](../research/data-pack/incoming/2026-12-16-a/README.txt)): the first stopped after 0.7 s (reaction wheels 61 and -65; started 1.4° off
 its balance point and probably still held), two with a count-down before the start stood 30 s, one of them with a tap forward, back, left and right (reaction wheels 31 at most).
-For the app: a count-down start (begun on the local branch `app/countdown-start`, not merged: the core and its tests are there; the switch, the voice, the simulator check and the
-documentation are missing) and a wider balance window (the owner finds the start too strict; the limit itself needs the owner's approval); the export's run files are refused by the importer (rounding by
+For the app: the count-down start is built (section 1); open is a wider balance window (the owner finds the start too strict; the limit itself needs the owner's approval); the export's run files are refused by the importer (rounding by
 0.001°, steps with a state frame left out). The robot's display stays dark; the program runs normally.
 Open: that test again with the body free to rock (needs a new flash approval), the drive encoder's sign confirmed by one roll, sensor height, wheel radius, counts per turn.
 
@@ -125,7 +131,8 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 | S4 | the open points (the owner measures some), then bench tests B1 to B12 and upright tests U1 to U9, one approval at a time. **Needs a new flash approval**: the write tool is locked and "never flash" holds until the owner says otherwise | yes |
 
 Besides: **0.6.2 on the unicycle**, owner at the robot, firmware 1.0.0: one normal supervised run with the recording checked afterwards (and
-`uni record` beside it), the automatic calibration, held directions; the test conductor lying down first, with a real voice and real motor noise. **Bike**:
+`uni record` beside it), the automatic calibration, held directions; the test conductor lying down first, with a real voice and real motor noise; then the countdown start (is "stop" heard over the
+motors, is the voice early enough to let go). **Bike**:
 battery and charger check, then 0.6.2 on the bike.
 
 **For the owner to decide**: whether the app may ever send the open firmware's update (`50`) and save (`30`) commands; a run limit over 30 s (a 360° turn and

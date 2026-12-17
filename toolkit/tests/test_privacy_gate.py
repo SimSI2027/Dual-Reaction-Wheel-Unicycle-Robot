@@ -141,7 +141,7 @@ def test_a_broken_scan_blocks(clone):
     clone.refused()
 
 
-# ---- the backstop on GitHub: what got past the gate --------------------------------------------------
+# ---- the backstop on GitHub: what got past the gate ----------------------------------------------
 
 
 def ci_scan(clone):
