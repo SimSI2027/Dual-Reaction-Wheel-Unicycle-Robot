@@ -17,7 +17,8 @@ them: the balance law hides them, and a fit to these runs gives 4 1/s2 instead o
 and the older drive without a belt stay as well; the latter's fit needs the robot's old control law, which is not in this pack.
 
 Judged on runs that no fit has seen (pack.held_out). "Better" means: none of the five errors grows by more than 3 %, and one
-shrinks by more than 3 %, in at least three of four of those runs. A single odd run must not decide it.
+shrinks by more than 3 %, in at least three of four of those runs. A single odd run must not decide it. With fewer than four such runs it must
+shrink by more than 10 %: two runs of one and the same robot differ by up to 8 % by chance, another robot by 38 % or more (S13-LOG).
 Another folder than model/ is used by: UNICYCLE_MODEL=<folder>. Needs numpy and scipy.
 """
 
@@ -171,9 +172,10 @@ def verdict(old: list[float], new: list[float], runs: list[tuple[list[float], li
     """old, new: errors over all runs that judge; runs: the same for each of them alone."""
     if any(b > 1.03 * a for a, b in zip(old, new)):
         return "worse"
+    least = 0.97 if len(runs) >= 4 else 0.90
     for k, (a, b) in enumerate(zip(old, new)):
         fewer = [after[k] < before[k] for before, after in runs if np.isfinite(before[k])]
-        if b < 0.97 * a and sum(fewer) >= 0.75 * len(fewer):
+        if b < least * a and sum(fewer) >= 0.75 * len(fewer):
             return "better"
     return "the same"
 

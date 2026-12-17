@@ -90,3 +90,9 @@ So "free to rock", which 09-open-points asks for, would have made it worse: a wr
 
 **How 2.0.0 behaves once it is written** (the whole-chip file on the emulated chip): it confirms itself after 30 s with the app connected, and restarts once. Switched on three times without that, it counts as broken; at the fourth the bootloader waits for an update. The bootloader writes 15 bytes
 at each such start, so a read-out afterwards is compared with `same_image.py --started`.
+
+## Finish: CI found one more
+
+The job that records, imports and fits a made-up robot failed after step 4. The new recordings changed which runs are held out as judges, and the fit then called a second recording of the same made-up robot "better" (6 to 8 % less error, two judges).
+That was chance, and the rule let it through. Looked at for all four ways the held-out runs can fall: the same robot differs by up to 8 % downwards and 20 % upwards, another robot by 38 to 83 %.
+**With fewer than four judges "better" now needs 10 %** instead of 3. Stricter only; the verdict on bench day 1 (five judges, "the same") does not change.
