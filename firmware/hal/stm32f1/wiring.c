@@ -9,7 +9,9 @@
 
 #define ADC_SAMPLES       16u
 #define REFERENCE_MV      3300u
-#define SENSOR_THIRD_NS   780u   /* a third of a bit, with what the code itself takes: 400 kHz, clock low for two of them */
+/* A third of a bit; the clock is low for two of them. A bit takes 2.8 thirds at least, however fast the code runs (sensor_scl: high for
+   four fifths, then two whole waits): 64 cycles a third are 2.5 us a bit, the 400 kHz the bus is made for and never more (question Q35). */
+#define SENSOR_THIRD_NS   900u
 #define EEPROM_THIRD_NS   3400u  /* 100 kHz */
 
 #ifdef FW_SIM_REGS
@@ -40,7 +42,7 @@ BITS void wait_third(pace_t *t)
 /* The sensor's wires are read in every tick: all constants, so that nothing of this is left but the accesses. */
 static pace_t sensor_pace;
 /* The clock's high time counts from the moment it really rises: however much code the compiler puts before that edge, it stays high
-   for four fifths of a third, 0.62 us (0.6 is the least). The low time, two thirds, has 0.25 us in hand for a late edge. */
+   for four fifths of a third, 0.72 us (0.6 is the least). The low time, two thirds, has 0.48 us in hand for a late edge. */
 BITS void sensor_scl(void *c, bool high)
 {
     (void)c;

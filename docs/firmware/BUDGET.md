@@ -11,21 +11,21 @@ chosen high; bench test B7 measures the real time. The longest tick found in eac
 
 | State | Instructions | Estimate |
 |---|---|---|
-| Motors off, standing ready | 33,215 | 0.92 ms |
-| Balancing | 48,257 | 1.34 ms |
-| Turning by 90° | 46,752 | 1.30 ms |
-| Balancing, 32 bytes of commands in every tick | 49,191 | 1.37 ms |
+| Motors off, standing ready | 34,763 | 0.97 ms |
+| Balancing | 49,805 | 1.38 ms |
+| Turning by 90° | 48,300 | 1.34 ms |
+| Balancing, 32 bytes of commands in every tick | 50,739 | 1.41 ms |
 
-The limit is 2.0 ms of the 5 ms (05-timing); the longest tick takes 1.37 ms. Where an average balancing
+The limit is 2.0 ms of the 5 ms (05-timing); the longest tick takes 1.41 ms. Where an average balancing
 tick goes:
 
 | Part | Instructions | Estimate |
 |---|---|---|
 | Soft-float arithmetic (attitude filter and control law) | 20,798 | 0.58 ms |
-| Reading the sensor over its two wires | 14,591 | 0.41 ms |
+| Reading the sensor over its two wires | 16,139 | 0.45 ms |
 | Everything else | 8,886 | 0.25 ms |
 
-Nearly all of the sensor's share is the bus itself: 156 bits at 400 kHz take 0.39 ms, whatever the program does. If the
+Nearly all of the sensor's share is the bus itself: 156 bits at 360 kHz (400 is the most it may have, Q35) take 0.43 ms, whatever the program does. If the
 bench shows too little room, the chip's own I2C unit could do that on its own.
 
 The main loop locks the tick out for at most 393 instructions (11 µs). From power-on to the first tick:

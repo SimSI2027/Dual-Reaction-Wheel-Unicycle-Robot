@@ -49,6 +49,7 @@ class I2cDevice:
         self.absent = False
         self.edge = 0.0
         self.low, self.high = [], []   # seconds the clock stayed low and high within a transfer
+        self.bit_times, self.rose = [], None  # seconds from one rise of the clock to the next within a transfer
 
     def line(self) -> bool:
         return self.sda and self.out
@@ -57,6 +58,12 @@ class I2cDevice:
         if scl != self.scl:
             if self.state != "idle":
                 (self.low if scl else self.high).append(now - self.edge)
+            if self.state == "idle":
+                self.rose = None
+            elif scl:
+                if self.rose is not None:
+                    self.bit_times.append(now - self.rose)
+                self.rose = now
             self.edge = now
             self.scl = scl
             (self._rise if scl else self._fall)()

@@ -160,7 +160,7 @@ The rules only watch here; they did not drive these runs.
 
 ### Time for one control step
 
-![The longest control step takes about 1.37 ms, the limit is 2 ms](figures/time-budget.svg)
+![The longest control step takes about 1.41 ms, the limit is 2 ms](figures/time-budget.svg)
 
 An estimate from the emulated processor, deliberately on the high side. Sizes and method: [BUDGET.md](BUDGET.md). The real time is
 measured on the bench.

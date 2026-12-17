@@ -1,11 +1,11 @@
 {
-  "idle": 33215,
-  "running": 48257,
-  "turning": 46752,
-  "burst": 49191,
+  "idle": 34763,
+  "running": 49805,
+  "turning": 48300,
+  "burst": 50739,
   "parts": {
     "Everything else": 8886.41,
-    "Reading the sensor over its two wires": 14591.0,
+    "Reading the sensor over its two wires": 16139.0,
     "Soft-float arithmetic (attitude filter and control law)": 20797.54
   },
   "longest_lock": 393,

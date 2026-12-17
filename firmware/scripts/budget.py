@@ -175,7 +175,7 @@ def report(r: dict) -> str:
         "|---|---|---|",
         *[f"| {name} | {n:,.0f} | {milliseconds(n):.2f} ms |" for name, n in sorted(r["parts"].items(), key=lambda x: -x[1])],
         "",
-        "Nearly all of the sensor's share is the bus itself: 156 bits at 400 kHz take 0.39 ms, whatever the program does. If the",
+        "Nearly all of the sensor's share is the bus itself: 156 bits at 360 kHz (400 is the most it may have, Q35) take 0.43 ms, whatever the program does. If the",
         "bench shows too little room, the chip's own I2C unit could do that on its own.",
         "",
         f"The main loop locks the tick out for at most {r['longest_lock']:,} instructions ({milliseconds(r['longest_lock']) * 1000:.0f} µs). From power-on to the first tick:",

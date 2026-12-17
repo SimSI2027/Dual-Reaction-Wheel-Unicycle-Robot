@@ -35,12 +35,12 @@ day. The tools of this repository cannot write flash.
 | A4 | Compare the original program's two read-outs: `python firmware/scripts/same_image.py --whole <one> <other>` | "the same", and the sum equals the one noted when it was made |
 | A5 | Have ready: tape, pen, ruler, multimeter, mat, a second person if possible | |
 
-**The bench program of 2026-12-16** (S11; built twice on the PC and once by CI on Linux, byte for byte the same):
+**The bench program of 2026-12-16, second build** (S13: the angle sensor's clock at its 400 kHz limit, Q35; nothing else changed). The sums of bench day 1's build, `5f1cb440…` and `c2271be1…`, are no longer right:
 
 | File | Bytes | SHA-256 |
 |---|---|---|
-| `bench_look.bin` | 23,704 | `5f1cb44073b2ecf192c646a019ecff174ee8eb0de2dda12c33778b43635269a9` |
-| `bench_push.bin` | 24,412 | `c2271be1aa6944cf2a054e33feef7ff792ec28aaa03672216a568fb5cabef9cd` |
+| `bench_look.bin` | 23,704 | `d4a6c16462f5a7f1307eda9354b7c09a0b0580d9bb5ac2a7a9bdc89d51a4fe61` |
+| `bench_push.bin` | 24,412 | `261ae17576866f1a98cd3a16f9cf1085b59a62751466b6aa1e8fdcd7cb2f5a2d` |
 
 Another sum means another compiler or changed sources: find out which before anything is written to the chip. The sums change as soon as a board value is entered in `board_config.h`; then build again and write the new ones down.
 
