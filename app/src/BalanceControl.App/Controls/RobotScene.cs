@@ -333,7 +333,7 @@ public sealed class RobotScene : FrameworkElement
         dc.DrawGeometry(Floor, line, view.Loop(Ring(default, X, Y, FloorRadius)));
 
         // Rings: where the weight's dot lies at 2°, 5° and the lean at which the app stops the run.
-        double[] leans = [2, 5, StopLean];
+        double[] leans = StopLean > 5 ? [2, 5, StopLean] : [2, StopLean];
         var stop = new Pen(FloorLine, 1.5) { DashStyle = new DashStyle([4, 3], 0) };
         for (var i = 0; i < leans.Length; i++)
         {

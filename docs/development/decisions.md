@@ -579,6 +579,20 @@ Work group A of the [work plan](../design/WORKPLAN.md). Everything here can only
 - **The wheel limit (Q45).** The app keeps 60 at once, 100 while turning. `BalanceRules.WheelLimit` is the one source for the stop, the dial, the legend, the announcement and the sentence after the stop. The app trips *above* the
   number, the firmware *at* its own, and the words say so.
 
+## 48. The bench day setting adds stops and takes none away (2026-12-19)
+
+On bench day 2 the user is alone, and the plan's hand over Space has nobody to belong to (CoS decision). `BenchDay` (Core, Safety) holds the three limits: a reaction wheel at 60, one above 40 later than 2 s after GO, a lean over 5°.
+
+- **One question more, at the end of the questions about a run.** Link, battery and garbled lines come first, then the bench day, then the two rules that always hold. Those are asked exactly as before whenever the bench day has no
+  objection, so a run can only end at the same moment or sooner. A test plays 400 made-up runs with and without it.
+- **Asked before the 60 and 8° that always hold, only for the words.** Status lines come every 200 ms, and a wheel can go from 55 to 77 between two of them. Both rules end the run at that look; this way the reason is said aloud too.
+- **"Wheel" is a reaction wheel, "lean" is from the balance zeros in use**, as in the rules beside it. GO is the moment the start frame goes out. A reading counts for the moment it arrived: one from 1.9 s is not held against the
+  robot at 2.05 s. While a turn is held nothing is raised: the day is for standing.
+- **Not while armed**, on or off, like the other settings of this kind. It stays on until it is switched off, also over a new connection, and the run card beside Start says so; the recording has it (`bench_day`).
+- **The word "stop" needs an open microphone.** Until now it was open during a test or a countdown only, and the day's first starts use neither. With the setting on it is open from arming to disarming, for that one word.
+- **The sentence is heard to its end.** A test script that goes on by itself when the run is over waits seven seconds. The sentence says "ended", not "stop", so that the app does not hear itself, and not "stopped", which it cannot know.
+- **What it is not**: a fast stop. Up to 0.2 s pass until the next status line, and it needs the link. The firmware's own rules and the power switch stay where they were.
+
 ## 40. The wheel display (2026-12-13)
 
 For robots with reaction wheels, on the Drive page and the Dashboard: a drawing of the robot as it is built, seen from the side (a flat body

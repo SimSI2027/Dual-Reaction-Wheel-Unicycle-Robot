@@ -35,6 +35,9 @@ public sealed record ConductorView
     /// <summary>The last cue of a countdown start, large, until the run it began is over; null without one.</summary>
     public string? Countdown { get; init; }
 
+    /// <summary>The microphone is asked for. It is open if there is one.</summary>
+    public bool Listening { get; init; }
+
     public bool Active => Script is not null || Confirming;
 
     public TestStep? Step => Script is { } s && Index < s.Steps.Count ? s.Steps[Index] : null;
@@ -72,6 +75,9 @@ public sealed partial class TestConductor : IDisposable
     /// <summary>A cue of the countdown is heard to its end before a script goes on talking.</summary>
     private static readonly TimeSpan CueTime = TimeSpan.FromSeconds(1.5);
 
+    /// <summary>The same for the sentence that says why a bench day run was ended.</summary>
+    private static readonly TimeSpan StoppedTime = TimeSpan.FromSeconds(7);
+
     private readonly object _gate = new();
     private readonly IVoice _voice;
     private readonly Func<SafetyStatus> _status;
@@ -89,6 +95,8 @@ public sealed partial class TestConductor : IDisposable
     private bool _listening;
     private bool _counting; // a countdown is on: only its cues are said, and only "stop" is taken
     private long? _cueAt;
+    private long? _runStoppedAt; // when RunStopped spoke
+    private bool _benchDay; // armed or running with the bench day setting on: "stop" is listened for
 
     private sealed record Checklist(IReadOnlyList<string> Items, Action<int, bool> Tick, Func<string?> Blocked)
     {
@@ -213,7 +221,20 @@ public sealed partial class TestConductor : IDisposable
         }
     }
 
-    private bool CueSoundsLocked() => _cueAt is { } at && _time.GetElapsedTime(at) < CueTime;
+    private bool CueSoundsLocked() => (_cueAt is { } at && _time.GetElapsedTime(at) < CueTime)
+        || (_runStoppedAt is { } stopped && _time.GetElapsedTime(stopped) < StoppedTime);
+
+    // ---- the bench day setting ----------------------------------------------------------------------
+
+    /// <summary>The safety controller ended a run at a limit of the bench day: says why. Nobody may be at the screen.</summary>
+    public void RunStopped(string say) => Run(() =>
+    {
+        _runStoppedAt = _time.GetTimestamp();
+        NoteLocked(say);
+        SayLocked(say, cue: true);
+    });
+
+    private static bool BenchDayNeedsEar(SafetyStatus status) => status is { BenchDayOn: true, IsArmed: true };
 
     // ---- the checklist of the arm dialog -----------------------------------------------------------
 
@@ -412,7 +433,7 @@ public sealed partial class TestConductor : IDisposable
             MarkLocked("end", why);
         }
 
-        _view = new ConductorView { Countdown = _view.Countdown };
+        _view = new ConductorView { Countdown = _view.Countdown, Listening = _view.Listening };
         _checklist = null;
         ListenAsNeeded();
     }
@@ -422,7 +443,7 @@ public sealed partial class TestConductor : IDisposable
     {
         lock (_gate)
         {
-            if (!_sound.Asking && _view.Countdown is null && (_checklist is not null || _view.Step is not { Auto: true }))
+            if (!_sound.Asking && _view.Countdown is null && _benchDay == BenchDayNeedsEar(_status()) && (_checklist is not null || _view.Step is not { Auto: true }))
             {
                 return;
             }
@@ -431,6 +452,7 @@ public sealed partial class TestConductor : IDisposable
         Run(() =>
         {
             WatchSoundLocked();
+            ListenAsNeeded();
             if (_view.Countdown is not null)
             {
                 WatchCountdownLocked();
@@ -612,10 +634,12 @@ public sealed partial class TestConductor : IDisposable
 
     private void ListenAsNeeded()
     {
-        var on = _view.Active || _checklist is not null || _view.Countdown is not null || _sound.Asking;
+        _benchDay = BenchDayNeedsEar(_status());
+        var on = _view.Active || _checklist is not null || _view.Countdown is not null || _sound.Asking || _benchDay;
         if (on != _listening)
         {
             _listening = on;
+            _view = _view with { Listening = on };
             _after.Add(() => _voice.Listen(on));
         }
     }

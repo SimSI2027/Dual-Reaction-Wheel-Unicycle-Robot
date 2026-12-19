@@ -12,7 +12,7 @@ for you, and checks in the telemetry what it can check. The instruction also sta
 - **Nothing you say can arm the robot or start a motor.** The points of the arming checklist can be confirmed by voice, one by one,
   at the robot. Arming itself is the Enter key or a click.
 - Speech uses the engine that is part of Windows, on your PC. Nothing goes to a service, nothing you say is stored. The app writes
-  down only which of its own words it understood and how sure it was. The microphone is open only while a test runs.
+  down only which of its own words it understood and how sure it was. The microphone is open only while a test or a countdown runs, or while armed with the *Bench day* setting on (for the word "stop" alone).
 
 ## The words
 

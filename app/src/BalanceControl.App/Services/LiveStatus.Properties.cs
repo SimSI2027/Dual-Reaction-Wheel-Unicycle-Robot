@@ -322,6 +322,9 @@ public sealed partial class LiveStatus
     /// <summary>The countdown start is switched on in the settings.</summary>
     [ObservableProperty] public partial bool CountdownOn { get; set; }
 
+    /// <summary>The bench day setting is on: its stricter limits hold in every run.</summary>
+    [ObservableProperty] public partial bool BenchDayOn { get; set; }
+
     /// <summary>How the last run ended is shown until the next arming.</summary>
     [ObservableProperty] public partial bool HasLastRun { get; set; }
 

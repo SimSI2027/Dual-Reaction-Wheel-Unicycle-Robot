@@ -92,9 +92,9 @@ In one line each:
 | **Test conductor** (experimental): large text to read from the robot | **Recordings**: one is played in the simulator |
 
 Every session is recorded on your PC and can be played again in the simulator or exported without anything personal in it
-([recordings](docs/guides/recordings.md)). Three experimental settings, off by default: a [test conductor](docs/guides/test-conductor.md) that leads
-hands-on tests by voice, a spoken [countdown start](docs/guides/countdown-start.md) for the unicycle, and support for the project's open
-firmware 2.x.
+([recordings](docs/guides/recordings.md)). Four experimental settings, off by default: a [test conductor](docs/guides/test-conductor.md) that leads
+hands-on tests by voice, a spoken [countdown start](docs/guides/countdown-start.md) for the unicycle, stricter stops for a
+bench day alone with it, and support for the project's open firmware 2.x.
 
 Also: telemetry charts with CSV recording, an event log of every frame sent and every safety event, a robot
 picker, light, dark and high contrast, full keyboard use and screen reader names.

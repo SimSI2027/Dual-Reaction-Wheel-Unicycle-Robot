@@ -47,6 +47,13 @@ public sealed partial class SoundCheckViewModel : ObservableObject
     [RelayCommand]
     private void No() => _conductor.AnswerSoundCheck(heard: false);
 
+    /// <summary>For the bench day line of the run panel: asked again each time, the speech engine opens late.</summary>
+    public string BenchDayVoice => DescribeBenchDay(_voice.CanSpeak, _voice.CanHear);
+
+    internal static string DescribeBenchDay(bool canSpeak, bool canHear) =>
+        (canSpeak ? "It says so aloud." : "There is no speech here: it only shows it.")
+        + (canHear ? " While armed it listens for \u201Cstop\u201D." : " It cannot hear you: Space, Esc, STOP or B on a controller.");
+
     private void Refresh()
     {
         var sound = _conductor.Sound;

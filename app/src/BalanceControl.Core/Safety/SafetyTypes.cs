@@ -131,6 +131,9 @@ public sealed record SafetyStatus
     /// <summary>The app's setting: that start waits for a key or a click and counts three, two, one, go first.</summary>
     public bool CountdownOn { get; init; }
 
+    /// <summary>The app's setting: the stricter limits of <see cref="Safety.BenchDay"/> hold in every run.</summary>
+    public bool BenchDayOn { get; init; }
+
     /// <summary>The next start is counted down.</summary>
     public bool Countdown => CountdownOn && AutoStart;
 

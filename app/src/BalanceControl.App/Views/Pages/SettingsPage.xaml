@@ -165,6 +165,18 @@
             </ui:CardControl.Header>
             <ui:ToggleSwitch IsChecked="{Binding CountdownStart}" AutomationProperties.Name="Countdown start" />
         </ui:CardControl>
+        <ui:CardControl Margin="{StaticResource Gap.Below.XS}" IsEnabled="{Binding Live.IsArmed, Converter={StaticResource Not}}">
+            <ui:CardControl.Icon>
+                <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Shield}" />
+            </ui:CardControl.Icon>
+            <ui:CardControl.Header>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Text.Body}" Text="Bench day" />
+                    <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding BenchDayText, Mode=OneTime}" />
+                </StackPanel>
+            </ui:CardControl.Header>
+            <ui:ToggleSwitch IsChecked="{Binding BenchDay}" AutomationProperties.Name="Bench day" />
+        </ui:CardControl>
 
         <TextBlock Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Section.Title}" Text="About" />
         <Border Style="{StaticResource Card}" AutomationProperties.Name="About">

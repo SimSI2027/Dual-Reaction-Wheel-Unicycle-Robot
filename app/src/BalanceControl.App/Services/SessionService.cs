@@ -57,6 +57,7 @@ public sealed class SessionService(
         safety.Policy = settings.Current.ToPolicy();
         safety.SetOpenFirmware(settings.Current.OpenFirmware);
         safety.SetCountdown(settings.Current.CountdownStart);
+        safety.SetBenchDay(settings.Current.BenchDay);
         settings.Changed += (_, s) =>
         {
             safety.Policy = s.ToPolicy();
@@ -68,6 +69,11 @@ public sealed class SessionService(
             if (!safety.SetCountdown(s.CountdownStart))
             {
                 settings.Update(now => now with { CountdownStart = !s.CountdownStart });
+            }
+
+            if (!safety.SetBenchDay(s.BenchDay))
+            {
+                settings.Update(now => now with { BenchDay = !s.BenchDay });
             }
         };
         journal.Add(EventCategory.App, EventSeverity.Info, $"Balance Control {AppInfo.Version} started", transports.DemoMode ? "demo mode (simulated robots)" : "Bluetooth LE");

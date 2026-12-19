@@ -88,7 +88,7 @@ public sealed partial class ConductorViewModel : ObservableObject
     /// <summary>Opens the speech engine early, so that its state can be shown before a test begins.</summary>
     public async Task PrepareAsync()
     {
-        if ((IsEnabled || _settings.Current.CountdownStart) && _voice is WindowsVoice windows)
+        if ((IsEnabled || _settings.Current.CountdownStart || _settings.Current.BenchDay) && _voice is WindowsVoice windows)
         {
             await windows.PrepareAsync().ConfigureAwait(true);
             Refresh();
@@ -162,7 +162,7 @@ public sealed partial class ConductorViewModel : ObservableObject
         var s = _settings.Current;
         IsEnabled = s.TestConductor;
         Threshold = s.VoiceThreshold;
-        if (s.CountdownStart && !_preparing)
+        if ((s.CountdownStart || s.BenchDay) && !_preparing)
         {
             _preparing = true;
             _ = PrepareAsync(); // early: opening the engine takes a second or two, and a count cannot wait for it
@@ -195,7 +195,7 @@ public sealed partial class ConductorViewModel : ObservableObject
         More = view.More;
         Note = view.Note;
         VoiceProblem = _voice.Problem;
-        IsListening = (view.Active || view.Countdown is not null) && _voice.CanHear;
+        IsListening = view.Listening && _voice.CanHear;
         Countdown = view.Countdown;
         CountdownStopHint = _voice.CanHear
             ? "Space, Esc, STOP or the word \u201Cstop\u201D end it at once. Nothing you say can start it."

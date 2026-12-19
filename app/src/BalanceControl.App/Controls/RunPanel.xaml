@@ -119,6 +119,13 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel>
                     <TextBlock Style="{StaticResource Text.BodyStrong}" Text="{Binding Live.RunText}" AutomationProperties.LiveSetting="Polite" />
+                    <!--  The bench day setting: seen before each start, armed or not.  -->
+                    <StackPanel Margin="{StaticResource Gap.Above.S}" Visibility="{Binding Live.BenchDayOn, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Bench day">
+                        <Border HorizontalAlignment="Left" c:Semantic.Tone="Caution" Style="{StaticResource Pill}">
+                            <TextBlock Style="{StaticResource Pill.Text}" Text="Bench day is on" AutomationProperties.LiveSetting="Polite" />
+                        </Border>
+                        <TextBlock Margin="{StaticResource Gap.Above.XS}" Style="{StaticResource Text.Caption}" Text="{Binding BenchDayText}" />
+                    </StackPanel>
                     <StackPanel Margin="{StaticResource Gap.Above.S}" Orientation="Horizontal">
                         <TextBlock Margin="{StaticResource Gap.Right.M}" VerticalAlignment="Center" Style="{StaticResource Text.Secondary}" Text="Stops by itself after" />
                         <ItemsControl Focusable="False" IsTabStop="False" IsEnabled="{Binding Live.IsRunning, Converter={StaticResource Not}}" ItemsSource="{Binding Limits}" AutomationProperties.Name="Run length">

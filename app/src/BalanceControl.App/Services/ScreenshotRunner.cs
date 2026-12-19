@@ -408,6 +408,7 @@ public sealed class ScreenshotRunner(
             if (_auditing)
             {
                 await ShootRunEnds(unicycle); // a run for each: once is enough
+                await ShootBenchDay(unicycle);
             }
 
             // ---- the recordings: this run's own, and one of them played ----
@@ -507,6 +508,60 @@ public sealed class ScreenshotRunner(
             unicycle.HoldAtZeros(); // not let go: the reaction wheels run away
             return Task.CompletedTask;
         });
+    }
+
+    /// <summary>The bench day setting, and each of its stops in a connection of its own, so that each has its own recording.</summary>
+    private async Task ShootBenchDay(SimulatedUnicycle unicycle)
+    {
+        async Task Run(string name, int after, Action<SimulatedUnicycle> fault)
+        {
+            await safety.DisconnectAsync("screenshots");
+            unicycle.SetMismatch(0, 0);
+            unicycle.LayDown();
+            await Settle(2500);
+            await dashboard.FindBikeCommand.ExecuteAsync(null);
+            await WaitFor(() => dashboard.Devices.Any(d => d.Name == unicycle.Name), 5);
+            await dashboard.ConnectCommand.ExecuteAsync(dashboard.Devices.First(d => d.Name == unicycle.Name));
+            safety.SetSupervised(true, confirmed: true);
+            safety.SetRunLimit(TimeSpan.FromSeconds(10));
+            await WaitFor(() => safety.CheckReadiness(DriveMode.Supervised).CanArm, 40);
+            navigator.Navigate(typeof(DrivePage));
+            unicycle.HoldAtZeros();
+            await Settle(500);
+            safety.Arm(DriveMode.Supervised, confirmed: true);
+            await WaitFor(() => live.CanStart, 8);
+            await Capture($"state-bench-day-{name}-armed", settle: false);
+            input.RequestStart("screenshots");
+            await WaitFor(() => unicycle.State.Started, 3);
+            unicycle.Release();
+            await Settle(after);
+            fault(unicycle);
+            await WaitFor(() => safety.Status.LastRun is not null, 5);
+            await WaitFor(() => !unicycle.State.Started, 5);
+            unicycle.LayDown();
+            if (safety.Status.LastRun?.Why.StartsWith("Bench day", StringComparison.Ordinal) != true)
+            {
+                throw new InvalidOperationException($"The run \u201C{name}\u201D did not end at a bench day limit: {safety.Status.LastRun?.Why}");
+            }
+
+            await Settle(800);
+            await Capture($"state-bench-day-{name}");
+            await WaitFor(() => safety.Status.LastRun is { Firmware: not null }, 25);
+        }
+
+        settingsPage.BenchDay = true;
+        navigator.Navigate(typeof(SettingsPage));
+        await Settle(400);
+        await ScrollTo<Wpf.Ui.Controls.ToggleSwitch>(s => s.DataContext is SettingsViewModel && System.Windows.Automation.AutomationProperties.GetName(s) == "Bench day");
+        await Capture("state-settings-bench-day");
+        await Run("wheel-late", 2600, u => u.SetMismatch(3.0, 0)); // its balance point moves away: the wheels speed up slowly
+        await Run("wheel-at-once", 100, u => u.HoldAtZeros()); // caught again at once: they run away before the two seconds are over
+        await Run("lean", 1500, u => u.Hold(3.0, 7.2)); // 6.2 degrees: below the 8 that always hold
+        await safety.DisconnectAsync("screenshots");
+        unicycle.SetMismatch(0, 0);
+        unicycle.LayDown();
+        settingsPage.BenchDay = false;
+        await Settle(500);
     }
 
     private async Task Shoot(Type page, string name, bool navigate = true)

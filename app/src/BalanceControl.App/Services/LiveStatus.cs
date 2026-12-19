@@ -397,6 +397,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         IsRunning = status.IsRunning;
         Countdown = status.Countdown;
         CountdownOn = HasStart && status.CountdownOn;
+        BenchDayOn = HasStart && status.BenchDayOn;
         CanStart = HasStart && (status.Countdown
             ? status is { IsArmed: true, IsRunning: false, CountdownAsked: false }
             : status is { IsArmed: true, IsRunning: false, StartGate: null });
@@ -550,11 +551,12 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         }
 
         _wasRunning = status.IsRunning;
-        var frame = _wheels.Update(snapshot, turning: status.IsRunning && (status.Turning || status.Current.Steering != 0));
+        var frame = _wheels.Update(snapshot, turning: status.IsRunning && (status.Turning || status.Current.Steering != 0),
+            status.BenchDayOn ? BenchDay.WheelLimit(status.RunElapsed) : null);
         var axes = _axes.Update(snapshot);
         Axes = axes;
         HasAxes = axes is not null;
-        StopLean = snapshot.Profile.Balance?.StopLean ?? StopLean;
+        StopLean = status.BenchDayOn ? BenchDay.Lean : snapshot.Profile.Balance?.StopLean ?? StopLean;
         Wheels = frame;
         HasWheels = frame is not null;
         if (frame is null)

@@ -14,6 +14,9 @@ public sealed class RunEndedEventArgs(TimeSpan ran, string? fault) : EventArgs
     public TimeSpan Ran { get; } = ran;
 
     public string? Fault { get; } = fault;
+
+    /// <summary>Set when a limit of the bench day setting ended it.</summary>
+    public BenchDayStop? BenchDay { get; init; }
 }
 
 /// <summary>
@@ -51,6 +54,7 @@ public sealed class CountdownCueEventArgs(string text) : EventArgs
 /// direction sends the released stick, and it balances on the spot. The run ends, stop
 /// first and then disarmed, at its time limit, without input for 300 ms,
 /// on focus loss, a lean, a fast reaction wheel, stale telemetry, a low battery or any of the other faults;</item>
+/// <item>with <see cref="SetBenchDay"/> on, a run also ends at the stricter limits of <see cref="BenchDay"/>;</item>
 /// <item>a robot whose readings show it balancing when the link drops, or just after the reconnect, gets a stop as
 /// soon as there is a link, also if the app never started it;</item>
 /// <item>a stop is key 2, then the released stick; it is confirmed when both were acknowledged. The
@@ -86,6 +90,8 @@ public sealed partial class SafetyController
     private bool _autoStart;
     private readonly CountdownStart _countdown;
     private bool _countdownOn; // the app's setting; it stays with the next link
+    private bool _benchDay; // the app's setting; it stays with the next link
+    private BenchDayStop? _benchDayStop; // its limit that ended the run
     private bool _countAsked; // a key or a click began a countdown, and it has not ended
     private CountdownCueEventArgs? _cueEvent;
     private (double Roll, double Pitch, long Since)? _restAngles;
@@ -259,6 +265,25 @@ public sealed partial class SafetyController
             {
                 _countdownOn = on;
                 _journal.Add(EventCategory.Safety, EventSeverity.Info, on ? "Countdown start: ON" : "Countdown start: off");
+            }
+        });
+        return accepted;
+    }
+
+    /// <summary>
+    /// The stricter limits of a bench day (<see cref="BenchDay"/>), on top of every other rule: they only ever end a run sooner.
+    /// Refused while armed.
+    /// </summary>
+    public bool SetBenchDay(bool on)
+    {
+        var accepted = false;
+        Run(_ =>
+        {
+            accepted = on == _benchDay || !_armed;
+            if (accepted && on != _benchDay)
+            {
+                _benchDay = on;
+                _journal.Add(EventCategory.Safety, EventSeverity.Info, on ? "Bench day: ON" : "Bench day: off", on ? BenchDay.Text : null);
             }
         });
         return accepted;
@@ -478,6 +503,7 @@ public sealed partial class SafetyController
         _runStartedAt = now;
         _repeats = 0;
         _runFault = null;
+        _benchDayStop = null;
         _stopWatch = null;
         _startGate = null;
         _startedEvent = true;
@@ -493,7 +519,7 @@ public sealed partial class SafetyController
         _zerosBeforeRun = _firmware is { IsReworked: true } f ? new BalanceZeros(f.ZeroRoll, f.ZeroPitch) : null;
         OweStopLocked(link); // also without a start frame of ours: it runs until it is stopped
         _journal.Add(EventCategory.State, EventSeverity.Warning, title,
-            string.Create(CultureInfo.InvariantCulture, $"stops by itself after {RunLimitLocked(link.Profile).TotalSeconds:0} s"));
+            string.Create(CultureInfo.InvariantCulture, $"stops by itself after {RunLimitLocked(link.Profile).TotalSeconds:0} s{(_benchDay ? "; bench day limits on" : string.Empty)}"));
     }
 
     private (IBikeLink Link, DriveFrame Frame, string Reason)? EvaluateRunLocked(
@@ -690,6 +716,15 @@ public sealed partial class SafetyController
             return;
         }
 
+        if (_benchDay && BenchDay.Check(_time.GetElapsedTime(_runStartedAt, now), snapshot) is { } day)
+        {
+            // Asked before the two rules below, so that a wheel that jumps past both limits from one line to the next is told aloud as
+            // well. It only adds a reason to end the run now: without one the rules that always hold are asked as ever.
+            _benchDayStop = day;
+            TripRunLocked(day.Title, day.Why);
+            return;
+        }
+
         var turning = _current.Steering != 0 || TurningLocked();
         if (snapshot.WheelPeak > rules.WheelLimit(turning))
         {
@@ -833,7 +868,7 @@ public sealed partial class SafetyController
 
         _running = false;
         fault ??= _runFault;
-        _endedEvent = new RunEndedEventArgs(_time.GetElapsedTime(_runStartedAt), fault);
+        _endedEvent = new RunEndedEventArgs(_time.GetElapsedTime(_runStartedAt), fault) { BenchDay = _benchDayStop };
         _outcome = OutcomeLocked(reason, fault);
         _runFault = null;
         _startByFrame = false;

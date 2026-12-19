@@ -86,6 +86,9 @@ public sealed record AppSettings
     /// <summary>Experimental: the start by itself waits for a key or a click, talks the robot upright and counts three, two, one, go.</summary>
     public bool CountdownStart { get; init; }
 
+    /// <summary>Experimental: for an operator alone with the robot, the app ends a run at stricter limits (<see cref="Core.Safety.BenchDay"/>). It can only stop sooner.</summary>
+    public bool BenchDay { get; init; }
+
     /// <summary>Every session with a robot is recorded by itself, on this PC only.</summary>
     public bool RecordSessions { get; init; } = true;
 
@@ -100,6 +103,7 @@ public sealed record AppSettings
         ["experimental_fw2"] = OpenFirmware,
         ["test_conductor"] = TestConductor,
         ["countdown_start"] = CountdownStart,
+        ["bench_day"] = BenchDay,
         ["untested_speeds"] = AllowUnverifiedSpeeds,
         ["speed"] = Speed / 100.0,
         ["speed_limit"] = SpeedLimit / 100.0,

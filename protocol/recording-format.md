@@ -41,7 +41,7 @@ recording of its own; the export joins it to the app's recording of the same tim
 ### `recording`: the first line
 
 ```json
-{"k":"recording","t":0,"format":1,"source":"app","program":"0.6.2","robot":"dual-reaction-wheel-unicycle","demo":false,"start_utc":"2026-12-16T21:04:05.123Z","settings":{"countdown_start":false,"experimental_fw2":true,"test_conductor":true}}
+{"k":"recording","t":0,"format":1,"source":"app","program":"0.6.2","robot":"dual-reaction-wheel-unicycle","demo":false,"start_utc":"2026-12-16T21:04:05.123Z","settings":{"bench_day":false,"countdown_start":false,"experimental_fw2":true,"test_conductor":true}}
 ```
 
 | Field | Meaning |

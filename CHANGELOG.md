@@ -9,6 +9,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Bench day, an experimental setting, off by default**, for somebody alone with the unicycle: the app also ends a run at a reaction wheel above 40 later than 2 s after the start, at any reaction wheel at 60, and at a lean
+  over 5°. It shows the reason and says it aloud, and listens for the word "stop" while armed. It can only stop sooner, never later; every other rule and every stop key stays. Tested in the simulator, not on a robot
+  ([decisions](docs/development/decisions.md) 48).
 - **What bench day 2 needs** (tested in the simulator, with fakes; not on a robot):
   - **"On trial" and "confirmed", equally plain.** A banner on the Dashboard and the Open firmware page while an open firmware 2.x is on trial, one line once it has confirmed itself. The app asks again by itself every 45 s
     (page 5 and back, lying still, disarmed), and sends no start while it is on trial.

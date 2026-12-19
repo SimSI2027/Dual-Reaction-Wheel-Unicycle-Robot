@@ -221,6 +221,44 @@ public sealed class StopKeyTests
         Assert.Equal(UnicycleStop, world.Frames);
     });
 
+    /// <summary>The bench day setting only adds stops: the keys work as ever, also before its limits can.</summary>
+    [Theory]
+    [InlineData(Key.Space, 300)]
+    [InlineData(Key.Escape, 2600)]
+    public void They_stop_a_run_with_the_bench_day_setting_on(Key key, int milliseconds) => OnUiThread(world =>
+    {
+        Assert.True(world.Safety.SetBenchDay(true));
+        world.Connect(unicycle: true);
+        for (var i = 0; i < BalancePointCheck.Needed; i++)
+        {
+            world.Robot.HoldAtBalancePoint();
+            world.Advance(11000);
+            Assert.Null(world.Point.Record());
+        }
+
+        world.Robot.LayDown();
+        world.Advance(6000);
+        Assert.True(world.Safety.SetSupervised(true, confirmed: true).Success);
+        Assert.True(world.Safety.SetRunLimit(TimeSpan.FromSeconds(10)));
+        world.Robot.HoldAtZeros();
+        world.Advance(400);
+        Assert.True(world.Safety.Arm(DriveMode.Supervised, confirmed: true).Success);
+        world.Idle(2500);
+        world.Safety.RequestStart("test");
+        world.Idle(100);
+        world.Robot.Release();
+        world.Idle(milliseconds);
+        Assert.True(world.Safety.Status.IsRunning);
+        Assert.True(world.Robot.State.Started);
+
+        Assert.True(world.Input.HandleStopKey(key, isRepeat: false, passOn: false));
+        Assert.False(world.Safety.Status.IsRunning);
+        world.Advance(800);
+        Assert.Equal(UnicycleStop, world.Frames.TakeLast(2));
+        Assert.False(world.Robot.State.Started);
+        Assert.Equal(StoppedBy.Owner, world.Safety.Status.LastRun!.By);
+    });
+
     [Fact]
     public void Not_connected_the_keys_keep_their_normal_meaning() => OnUiThread(world =>
     {

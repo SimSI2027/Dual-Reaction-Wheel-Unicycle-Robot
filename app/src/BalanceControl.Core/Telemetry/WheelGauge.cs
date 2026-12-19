@@ -1,5 +1,6 @@
 using System.Globalization;
 using BalanceControl.Core.Devices;
+using BalanceControl.Core.Safety;
 
 namespace BalanceControl.Core.Telemetry;
 
@@ -31,6 +32,9 @@ public sealed record WheelScale
     /// <summary>"the app" or "the firmware".</summary>
     public string StopBy { get; init; } = "the app";
 
+    /// <summary>The app ends the run at <see cref="Stop"/> itself, not only above it.</summary>
+    public bool AtStop { get; init; }
+
     /// <summary>The firmware's own limits, lowest first; empty when it has none or did not say.</summary>
     public IReadOnlyList<FirmwareLimit> Firmware { get; init; } = [];
 
@@ -46,9 +50,10 @@ public sealed record WheelScale
     /// A firmware that stops by itself below the app's limit (while a turn is held: 85 against 100) is the one
     /// that ends the run there, so its limit is the one in force.
     /// </summary>
-    public static WheelScale Flywheels(BalanceRules rules, FirmwareInfo? firmware, bool turning)
+    /// <param name="benchDay">The limit of the bench day setting in force (<see cref="BenchDay.WheelLimit"/>); null while it is off. It only lowers.</param>
+    public static WheelScale Flywheels(BalanceRules rules, FirmwareInfo? firmware, bool turning, int? benchDay = null)
     {
-        var stop = rules.WheelLimit(turning);
+        var stop = Math.Min(rules.WheelLimit(turning), benchDay ?? int.MaxValue);
         var limits = firmware?.WheelLimits ?? [];
         var byFirmware = limits.Count > 0 && limits[^1].Speed < stop;
         if (byFirmware)
@@ -62,6 +67,7 @@ public sealed record WheelScale
             Warning = Math.Min(rules.WarnWheel, stop * 3 / 4),
             Stop = stop,
             StopBy = byFirmware ? "the firmware" : "the app",
+            AtStop = !byFirmware && benchDay == BenchDay.WheelAtOnce,
             Firmware = limits,
         };
     }
@@ -76,7 +82,7 @@ public sealed record WheelScale
     }
 
     /// <summary>"the app stops above 60", "the firmware stops at 85": each as it compares.</summary>
-    public string StopText => Stop is null ? "no limit" : string.Create(CultureInfo.CurrentCulture, $"{StopBy} stops {(StopBy == "the app" ? "above" : "at")} {Stop}");
+    public string StopText => Stop is null ? "no limit" : string.Create(CultureInfo.CurrentCulture, $"{StopBy} stops {(StopBy == "the app" && !AtStop ? "above" : "at")} {Stop}");
 
     /// <summary>"Warning from 45, the app stops above 60. Firmware: 72 for 0.5 s, 85 at once." The firmware's own limits are always named when it has any.</summary>
     public string Legend
@@ -163,7 +169,8 @@ public sealed class WheelMonitor(TimeProvider time)
     }
 
     /// <summary>Null for a device without reaction wheels.</summary>
-    public WheelsFrame? Update(TelemetrySnapshot s, bool turning)
+    /// <param name="benchDay">The limit of the bench day setting in force; null while it is off.</param>
+    public WheelsFrame? Update(TelemetrySnapshot s, bool turning, int? benchDay = null)
     {
         if (s.Profile.Balance is not { } rules)
         {
@@ -190,7 +197,7 @@ public sealed class WheelMonitor(TimeProvider time)
             _peakDrive = Larger(_peakDrive, s.Gyro);
         }
 
-        var flywheels = WheelScale.Flywheels(rules, s.Firmware, turning);
+        var flywheels = WheelScale.Flywheels(rules, s.Firmware, turning, benchDay);
         var drive = WheelScale.DriveWheel(rules, s.Firmware);
         var frame = new WheelsFrame(
             Read(s.Profile.Labels.Actuator, live ? s.Wheel : null, _peakA, flywheels),

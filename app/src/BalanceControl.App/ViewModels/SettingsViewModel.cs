@@ -127,6 +127,20 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Experimental: the stricter limits for an operator who is alone.</summary>
+    [ObservableProperty] public partial bool BenchDay { get; set; }
+
+    partial void OnBenchDayChanged(bool value)
+    {
+        if (!_loading)
+        {
+            _settings.Update(s => s with { BenchDay = value });
+        }
+    }
+
+    /// <summary>The limits, in the words used everywhere.</summary>
+    public string BenchDayText => $"For when you are alone with the unicycle and nobody sits at Space. {Core.Safety.BenchDay.Text} It says so aloud. It can only stop sooner, never later: Space, Esc, STOP, B on a controller and the word \u201Cstop\u201D still stop. While armed, the microphone is open for that word.";
+
     partial void OnCueSoundOnChanged(bool value)
     {
         if (!_loading)
@@ -252,6 +266,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         OpenFirmware = s.OpenFirmware;
         TestConductor = s.TestConductor;
         CountdownStart = s.CountdownStart;
+        BenchDay = s.BenchDay;
         Theme = s.Theme;
         AllowUnverifiedSpeeds = s.AllowUnverifiedSpeeds;
         SpeedLimit = s.SpeedLimit / 100.0;

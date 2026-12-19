@@ -94,11 +94,15 @@ public sealed partial class RunViewModel : ObservableObject
 
     [ObservableProperty] public partial string? Message { get; set; }
 
+    /// <summary>What the bench day setting does in every run, and whether the app can speak and hear here.</summary>
+    [ObservableProperty] public partial string BenchDayText { get; set; } = string.Empty;
+
     [ObservableProperty] public partial IReadOnlyList<RunLimitOption> Limits { get; set; } = [];
 
     public void Refresh()
     {
         OnPropertyChanged(nameof(AutoStart)); // it goes off with the link
+        BenchDayText = $"{BenchDay.Text} {Sound.BenchDayVoice}";
         var report = _point.Evaluate();
         PointSummary = report.Summary;
         PointTone = report.Verdict switch

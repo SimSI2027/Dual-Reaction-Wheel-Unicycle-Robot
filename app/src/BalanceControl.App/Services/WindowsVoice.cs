@@ -9,7 +9,8 @@ namespace BalanceControl.App.Services;
 
 /// <summary>
 /// Speech in and out with the engine that is part of Windows (System.Speech). Everything stays on this PC: no service, no account,
-/// nothing recorded. It acts on a fixed list of words only, and listens only while a test or a countdown start runs.
+/// nothing recorded. It acts on a fixed list of words only, and listens only while a test or a countdown start runs, or while armed with
+/// the bench day setting on.
 /// <para>
 /// With the words alone, the engine presses everything it hears into one of them: "lay it down" became "done", 98 % sure (tried
 /// 2026-12-16). So a free dictation competes with the words and takes ordinary talk. What it takes is dropped at once, never shown,

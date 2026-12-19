@@ -232,6 +232,13 @@ public partial class App
             conductor.SoundChecked += (_, result) => recorder.Sound(result);
             safety.CountdownBlocked = conductor.CountdownBlocked; // the sound check can refuse a countdown, nothing else
             safety.CountdownCue += (_, cue) => conductor.Cue(cue.Text); // the controller counts, the conductor is only its voice
+            safety.RunEnded += (_, e) =>
+            {
+                if (e.BenchDay is { } limit)
+                {
+                    conductor.RunStopped(limit.Say); // after the stop: the controller has ended the run already
+                }
+            };
             return conductor;
         });
         services.AddSingleton<ConductorViewModel>();
