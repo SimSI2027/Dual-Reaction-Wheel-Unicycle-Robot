@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-19 (S18 finished, clean-room mode, no robot: [S18-LOG](../firmware/S18-LOG.md)). Firmware 1.0.0 is on the robot. **The commit to build on bench day 2 is `f97750c`**; nothing under `firmware/` may change between it and the end of the day. **Next: the bench session that prepares the write tool and tries the build steps once (first prompt in section 6), the app's group A, then [bench day 2](../firmware/BENCH-DAY-2.md) (second prompt), when every line of [the readiness list](../firmware/BENCH-DAY-2-READINESS.md) has its yes.**
+Last update: 2026-12-19 (S19 finished, bench mode, no robot: the app's group A, the write tool, the day's preparation). Firmware 1.0.0 is on the robot. **The commit to build on bench day 2 is `f97750c`**; nothing under `firmware/` may change between it and the end of the day. **Next: the owner's open lines in [the readiness list](../firmware/BENCH-DAY-2-READINESS.md), then [bench day 2](../firmware/BENCH-DAY-2.md) (prompt in section 6).**
 
 ## 1. Current state
 
@@ -19,9 +19,9 @@ the open firmware 2.x. 0.6.2 made three runs on the unicycle (2026-12-16): 0.7 s
 It stops mistakes, not a program written to get round it. The clone the firmware was written in is retired; the branch `cleanroom/fw2-framework` stays on GitHub as a record.
 
 **On `main`, not released:** the [countdown start](../guides/countdown-start.md) for the unicycle, a third experimental setting, off by default: Enter or a click begins it,
-the voice says which way to lean and counts three, two, one, go; the balance window is unchanged ([decisions](decisions.md) 46). Simulator only so far.
+the voice says which way to lean and counts three, two, one, go; the balance window is unchanged ([decisions](decisions.md) 46). Group A of the work plan (section 4d). Simulator only so far.
 
-**Tests:** 816 C#, 616 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
+**Tests:** 910 C#, 616 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
 CI also measures the coverage of the safety core (90 % of its lines).
 
 **GitHub:** `main` and the `v*` tags are protected (no force push, no deletion), Dependabot opens pull requests, nothing merges by itself.
@@ -173,7 +173,10 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - **Q46**, changed in S18: Claude Code runs the build commands in the bench session that leads the day, one session is enough; they read and write only in `build/bench-day-2/`. The owner gives the written flash approval on the day. Each write still needs the yes.
 - **PLAN-F1 tasks 5, 13 and 21 wait until after bench day 2** (CoS decision, S19): a new stop rule, a new report and a changed SF-2 would all be untried code on the day.
 - **One damaged stop frame may be sent as a test, only while the motors are disarmed, never during a run** (CoS decision, S19; point S8 of the day's list). No tool can send it today, and the app's and the toolkit's whitelists are unchanged.
-- All are in `firmware/QUESTIONS.md` but the last two; Q39, Q43 and (simulation only) Q41 are built. **Q37** was not part of it: 37.5 stays as built.
+- **The app's group A and the new icon are in** (S19, not released, simulator only, [decision 47](decisions.md)): on trial and confirmed, level, sound check, who stopped the last run, the firmware's timing from a USB recording, one wheel limit.
+- **Found in S19**: 2.0.0 keeps its last reason through a new start and a stop by the user (02-protocol.md says so), so after one fault every later run seemed stopped by the firmware. The app now tells the two apart where it can. For a clean-room
+  session **after** the day: should a start that is taken clear the reason?
+- All are in `firmware/QUESTIONS.md` but the decisions of S19 and the last point; Q39, Q43 and (simulation only) Q41 are built. **Q37** was not part of it: 37.5 stays as built.
 
 ## 5. Next, in this order
 
@@ -192,6 +195,7 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 | S13 | its values and recordings, fill-and-build, the plan for day 2 ([S13-LOG](../firmware/S13-LOG.md)) | done |
 | S17 | pushing from the default mode, the full turn on a grippy floor ([S17-LOG](../firmware/S17-LOG.md)) | done |
 | S18 | the decisions built, PLAN-F1 tasks 1 to 4, 6, 8, 9, 12, 14, 15, 18, the bench build outside `firmware/` ([S18-LOG](../firmware/S18-LOG.md)) | done |
+| S19 | the write tool, the build tried in bench mode, the app's group A, the readiness list for one person (bench mode) | done |
 | **Then: bench day 2** | [BENCH-DAY-2](../firmware/BENCH-DAY-2.md), in bench mode: the last 5 values, GO or NO GO, then the first start of 2.0.0. **Each write to the chip needs the owner's yes on the day**: "never flash" holds until then | yes |
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
 
@@ -199,11 +203,12 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 1. Is a spoken "stop" heard over the motors? Until that is shown, Space is the stop. *(F1: tried once in the 10 s run, step G2a; it counts only after three of three.)*
 2. Does "Go!" come early enough to let go? *(F1: yes by simulation; half a second late costs wheel speed, not the stand. Not the loudspeaker is measured but the soft start's length in the recording, step G1a.)*
 
-**Before bench day 2** ([its F1 review](../firmware/BENCH-DAY-2-REVIEW-F1.md), with the GO and NO GO list): **Q46, settled**: the bench session builds by itself, outside `firmware/`. **The write tool does not cover 2.0.0 yet** (about 76 KB, pages 0 to 37, also on the way back) and lacks the day's two checksums: to be
-prepared and tried on the simulated chip in a bench session before the day. The plan itself has its F1 changes: 16 pushes a set, delay between 2 and 10 ms, the reaction wheels' direction read again, "confirmed"
-before anything else, wheel limits 60 and 40.
-
-**The day is set only when every line of [the readiness list](../firmware/BENCH-DAY-2-READINESS.md) has its yes**: the owner's decisions (a new flash approval among them), the write tool in a bench session (PLAN-F1 tasks 1 to 4 are done), [WORKPLAN](../design/WORKPLAN.md) group A in the app.
+**Before bench day 2** (S19 did everything that needs no robot and no decision):
+- The write tool (private, locked) covers the bench program, 2.0.0 and both ways back, pages 0 to 37, with typed checksums and read-back; the whole day ran on the simulated chip. The day's build steps ran once in bench mode: the guard
+  blocked nothing, nothing under `firmware/` changed, D1 takes a little over two minutes.
+- **The day is set only when every line of [the readiness list](../firmware/BENCH-DAY-2-READINESS.md) has its yes.** Open are the owner's: the flash approval in writing, the day's limits, whether 2.0.0 may stay, the checksums on
+  paper, the table and floor, the app against the simulator the evening before, and **who watches for a wheel above 40 after 2 s and a lean above 5° when the owner is alone** (section 6 there; until it is answered part F does not begin).
+- An idea for that line, not built because it needs the owner's word: the app stops by itself at the day's stricter numbers (40 after 2 s, 5°), switched on for the day. It can only stop sooner.
 
 Before the first open firmware on the robot: [what the app needs](../firmware/APP-CHANGES.md) (at least its points 1 and 2).
 
@@ -219,16 +224,10 @@ The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadma
 
 ## 6. Start prompts
 
-**First: the write tool and one try of the build (Opus 5.5 High, no robot)**
-
-> (Start in bench mode.) Read .claude/CLAUDE.md, both ledgers, docs/firmware/BENCH-DAY-2.md and docs/firmware/BENCH-DAY-2-READINESS.md. No robot, nothing written to a chip, nothing changed under firmware/, no forks or subagents.
-> 1. Section 3 of the readiness list, line by line: the build steps tried once with made-up values into build/trial-run (then deleted), the write tool for 2.0.0 and the way back, the whole day on the simulated chip, the tool locked again.
-> 2. Tick what is done, say what is not. Log, ledger, commit.
-
-**Then: bench day 2 (Opus 5.5 High, the owner at the robot)**
+**Bench day 2 (Opus 5.5 High, the owner at the robot)**
 
 > (Start with `.\bench.ps1`: this day needs the private images and the write tool.) Read .claude/CLAUDE.md and follow it strictly (change nothing under `firmware/`; no forks, subagents or parallel
-> workers; create no signing key). Read docs/development/LEDGER.md (section 5: the two open items of the day; Q36 is approved), PRIVATE/private/LEDGER.md, docs/firmware/S13-LOG.md, docs/firmware/BENCH-GUIDE.md (its rules), docs/firmware/BENCH-DAY-2.md, docs/firmware/BENCH-DAY-2-REVIEW-F1.md (its GO and NO GO list is the day's) and docs/firmware/BENCH-DAY-2-READINESS.md (if a line there is open, say so and do not begin).
+> workers; create no signing key). Read docs/development/LEDGER.md (section 5: the two open items of the day; Q36 is approved), PRIVATE/private/LEDGER.md, docs/firmware/S13-LOG.md, docs/firmware/BENCH-GUIDE.md (its rules), docs/firmware/BENCH-DAY-2.md, docs/firmware/BENCH-DAY-2-REVIEW-F1.md (its GO and NO GO list is the day's) and docs/firmware/BENCH-DAY-2-READINESS.md (if a line there is open, say so and do not begin; its section 6 says who does what when the owner is alone, and its last list is the order).
 > Lead me through BENCH-DAY-2 from A to H, one short instruction at a time, and wait for my answer each time. Ask for my explicit yes before every write to the chip, and read me the checksum first.
 > The sensor delay comes from sensor_delay.py only, the build from fill_and_build.py only; never change a limit or a number to get a GO. Start 2.0.0 only if every point of part D is met, with spoken
 > levelling and a countdown, everything recorded. If anything moves that should not: tell me to switch off, stop for the day. Log everything.
