@@ -164,8 +164,8 @@ the image starts. The answers are those of `review-f1/trial.c`. **Q42 keeps this
 
 ### Step 5, PLAN-F1 tasks 14 and 15: the list, and the start in the recording
 
-- **15** was thought to be there already. The test showed it was **not**: the state frame comes once a second, a soft start lasts about half a second, so a recording mostly never said "starting". Now F2 is also sent at every change of mode, after
-  the event that belongs to it; one F1 is left out for it each time. Proven on the linked program (`test_rules.py`): the state frame says off, *starting*, running, off in a free start; off, *starting*, fault hold in a held one, reason 11, and never "running".
+- **15** was thought to be there already. The test showed it was **not**: the state frame comes once a second, a soft start lasts about half a second, so a recording mostly never said "starting". Now F2 is also sent 50 ms after every change
+  of mode; one F1 is left out for it each time. (Sent at once, it took the place of the second step's telemetry, and every imported run would have begun 5 ms late: R8 found it.) Proven on the linked program (`test_rules.py`): the state frame says off, *starting*, running, off in a free start; off, *starting*, fault hold in a held one, reason 11, and never "running".
 - **14**: the list S1 to S7 is in [BENCH-DAY-2](BENCH-DAY-2.md), part G, with the reading that proves each. S1 to S3 move nothing. **S8 (a damaged stop) cannot be done**: no tool may send such a frame, and none should without the owner's approval.
 - **5, 13 and 21 are skipped**: their rows ask for the owner's agreement first.
 

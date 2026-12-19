@@ -78,7 +78,7 @@ static void test_f2(void)
         in.sample_late = t % 100 == 0;
         in.valid_frames += t % 50 == 0;
         uint16_t len = step();
-        if (t == 1) { CHECK(frame_ok(len, 0xF2, TELEMETRY_F2_SIZE)); continue; } /* the mode is new */
+        if (t == 11) { CHECK(frame_ok(len, 0xF2, TELEMETRY_F2_SIZE)); continue; } /* the mode was new */
         if (frame[2] != 0xF2) { CHECK(frame_ok(len, 0xF1, TELEMETRY_F1_SIZE)); continue; }
         f2++;
         CHECK(frame_ok(len, 0xF2, TELEMETRY_F2_SIZE));
@@ -99,7 +99,7 @@ static void test_f2(void)
     CHECK_EQ(f2, 5); /* once a second */
 }
 
-/* A soft start may be over between two seconds: every change of mode is told, after the event that came with it. */
+/* A soft start may be over between two seconds: every change of mode is told, 50 ms after it. Until then the steps keep their telemetry. */
 static void test_f2_at_a_change(void)
 {
     const sup_event_t taken = {SUP_EV_START_TAKEN, 300, 100, 2400};
@@ -109,11 +109,13 @@ static void test_f2_at_a_change(void)
     in.mode = MODE_STARTING;
     telemetry_event(&taken, in.tick);
     CHECK(frame_ok(step(), 0xF3, TELEMETRY_F3_SIZE));
+    for (int i = 0; i < 10; i++) { CHECK(frame_ok(step(), 0xF1, TELEMETRY_F1_SIZE)); }
     CHECK(frame_ok(step(), 0xF2, TELEMETRY_F2_SIZE) && frame[4 + 2] == MODE_STARTING);
     telemetry_not_sent();
     CHECK(frame_ok(step(), 0xF2, TELEMETRY_F2_SIZE) && frame[4 + 2] == MODE_STARTING);
     for (int i = 0; i < 50; i++) { CHECK(frame_ok(step(), 0xF1, TELEMETRY_F1_SIZE)); }
     in.mode = MODE_RUNNING;
+    for (int i = 0; i < 10; i++) { CHECK(frame_ok(step(), 0xF1, TELEMETRY_F1_SIZE)); }
     CHECK(frame_ok(step(), 0xF2, TELEMETRY_F2_SIZE) && frame[4 + 2] == MODE_RUNNING);
     CHECK(frame_ok(step(), 0xF1, TELEMETRY_F1_SIZE));
 }

@@ -228,7 +228,7 @@ of all bytes before it.
 
 ### F2, state, once a second (new layout)
 
-*(S18)* And in the step after every change of mode: a soft start may begin and end between two seconds.
+*(S18)* And 50 ms after every change of mode: a soft start may begin and end between two seconds. Not at once, so that the first steps of a start keep their F1; the event has the exact moment.
 
 Length byte `22` (34 bytes of payload), so decoders can tell it from the 1.x layout.
 
