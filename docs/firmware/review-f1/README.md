@@ -23,6 +23,8 @@ python robot_runs.py                            # the robot's three recorded run
 python as_the_robot.py                          # 2.0.0 in simulation, measured the same way
 ```
 
+For the [review of bench day 2](../BENCH-DAY-2-REVIEW-F1.md): `python wrong_way.py`, the first start with a direction noted the wrong way round.
+
 The Monte Carlo studies use the copy's own `firmware/scripts/monte_carlo.py`, from the copy's folder, with the compiler and the build folder named in the environment:
 
 | Study | Command, after `CC="python -m ziglang cc <flags>"` and `FW_MODEL_BUILD=<a name>` |
@@ -42,5 +44,6 @@ The Monte Carlo studies use the copy's own `firmware/scripts/monte_carlo.py`, fr
 | `trial.txt` | what the decision code answers |
 | `robot-runs.json` | the recorded runs: how still before the start, free or held, sway, wheels, rocking, place |
 | `as-the-robot.json` | 2.0.0 simulated: standing 30 s and 120 s, starts held and let go late, the jolt front to back |
+| `wrong-way.json` | the first start with the reaction wheels' motors, their encoders or the drive motor the other way round |
 
 The variant "let-down following the floor" is a sketch made for this review, in `make_lab.py`. It shows the size of the gain; it is not a design, and nothing of it is in `firmware/`.

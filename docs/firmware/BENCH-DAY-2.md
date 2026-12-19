@@ -8,6 +8,11 @@ off whenever the chip is read or written; something moves that should not: switc
 
 Owner = at the robot. PC = whoever sits at the computer. `<USB>` = the robot's USB port, `<BT>` = its outgoing Bluetooth port.
 
+**Changed by the F1 review (2026-12-19), marked *(F1)*:** why, and the GO and NO GO list in one place, in [BENCH-DAY-2-REVIEW-F1](BENCH-DAY-2-REVIEW-F1.md). Nothing was loosened.
+
+***(F1)* Who builds.** A2, A3 and D1 write under `firmware/` (build output, and D1 the five values into `board_config.h`). A bench session may not change anything there. **The owner runs these three in a
+plain PowerShell window of his own** and reads their last lines to the PC, or does A2 and A3 the day before. The PC only reads the files they made. *(For the owner to confirm before the day.)*
+
 ## A. Prepare
 
 | # | Who | Do | Good when |
@@ -52,12 +57,17 @@ Day 1's test was not valid: the robot bounced. The bench program's own `delay` i
 | C5 | Owner | Hands off. Battery **on**. Hand on the switch | | nothing moves |
 | C6 | PC | Right level first | `enable 0` | taken |
 | C7 | PC | One push. Watch: the wheel turns, the frame sways | `pulse a 1 300 400`, then `go` with its number | "Push over: its time was over" |
-| C8 | PC | Wait until it lies still. The next push, the same way | `a 0`, `b 1`, `b 0`, then all four again | eight pushes |
-| C9 | PC | End the window of C4; `python firmware/scripts/sensor_delay.py <its .bin file>` | | **GOOD**, with its ms |
+| C7a | PC | *(F1)* Look at the lines of this push in the window of C4 (they begin with T; the fifth and sixth number are wheels A and B): which way did the wheel count? | | direction 1: **up** (positive); direction 0: down; the same for A and B, as on bench day 1. Else stop: a direction is not as noted, **NO GO** |
+| C8 | PC | Wait until it lies still. The next push, the same way | `a 0`, `b 1`, `b 0`, then all four again, **four times in all** *(F1: was twice)* | sixteen pushes, eight with each wheel |
+| C8a | PC | *(F1)* After the first four: `python firmware/scripts/sensor_delay.py <the .bin so far>` in a third window | | each of the four says "explained" 95 % or more. Else: other cushions now, not after sixteen |
+| C9 | PC | End the window of C4; `python firmware/scripts/sensor_delay.py <its .bin file>` | | **GOOD**, with its ms, **and between 2 and 10 ms** *(F1)* |
 | C10 | Both | C4 to C9 once more, `--label delay-2` | | GOOD, within 2 ms of the first |
 | C11 | Owner | Battery **off** | | |
 
 "NO RESULT": it bounced or the cable pulled. Other cushions, repeat. "TOO LATE": **NO GO**, go to part H.
+
+*(F1)* **Under 2 ms is not GOOD, whatever the script says.** The sensor's own filter is 2.8 ms late by its datasheet; about 3 ms is what to expect. A smaller number means the measurement is wrong: repeat. The script
+needs eight good pushes, three of them with each wheel, and more than half of all; sixteen leave room for some that do not count.
 
 ## D. GO or NO GO
 
@@ -69,7 +79,8 @@ Day 1's test was not valid: the robot bounced. The bench program's own `delay` i
 **GO** needs all of these. One missing = NO GO, part H:
 
 - [ ] D1 says GO. It is never helped along by changing a limit or a number.
-- [ ] B: the sign was -1 both times. C: GOOD both times.
+- [ ] B: the sign was -1 both times. C: GOOD both times, both between 2 and 10 ms *(F1)*.
+- [ ] *(F1)* C7a: both reaction wheels counted up at direction 1 and down at 0.
 - [ ] Nothing moved today that should not have, and no "watchdog" message came.
 - [ ] Battery at least 24 V. Owner rested, time left, nobody else in the room.
 - [ ] The owner says "go".
@@ -82,11 +93,15 @@ Day 1's test was not valid: the robot bounced. The bench program's own `delay` i
 | E2 | Owner | **Say yes to writing 2.0.0**, after hearing its SHA-256 | yes |
 | E3 | PC | App ready on the PC: 0.6.2, Settings, Experimental, "Open firmware 2.x" on. Not connected yet | |
 | E4 | PC | Write `firmware/build/robot/open-firmware-2.0.0-whole-chip.bin` to 0x08000000, erase first, no option bytes, no protection | the tool reads back the same |
-| E5 | PC | Leave the ROM loader by a reset and **connect the app at once** | version 2.0.0, four pages of settings |
-| E6 | Owner | Hands off, leave it lying for one minute | after 30 s it restarts itself once: now it is confirmed |
+| E4a | Owner | *(F1)* Lay the cable so that nothing pulls at it. From now until E6a: do not touch the robot, its button or the cable | |
+| E5 | PC | Leave the ROM loader by a reset and **connect the app at once**. Open no other port, start no recorder | version 2.0.0, four pages of settings; the app says "new firmware on trial, not confirmed yet" |
+| E6 | Owner | Hands off, leave it lying for one minute | after 30 s it restarts itself once |
+| E6a | PC | *(F1)* Read the flags in the app | **"on trial" is gone**: now it is confirmed. Still there after two minutes: stop, do not switch anything, look at [the review](BENCH-DAY-2-REVIEW-F1.md), point 1 |
 | E7 | PC | Disconnect. Read out; `same_image.py <that file> <read-out> --started` | the same |
 
-**Never switch it on three times before E6 is done**: 2.0.0 then takes itself for broken and the bootloader does not start it again (its light blinks twice a second, nothing moves). It must then be written again.
+***(F1)* Before E6a says "confirmed", every reset counts, and the third is the last**: leaving the ROM loader is the first; a serial port opened on this board's USB adapter can be one; **with the battery off the board lives
+on the USB cable, so a loose plug is one** (bench day 1 lost USB three times while the robot was handled). After the third, or after one watchdog reset, the bootloader starts nothing any more (its light blinks twice a second,
+nothing moves): 2.0.0 must then be written again, which needs the owner's yes again. Until it is confirmed 2.0.0 refuses every start (reason 28), so nothing can move either way.
 
 Still lying down, USB recording on from here to the end of the day: `stm32bc uni record <USB>` (listens only).
 
@@ -94,6 +109,7 @@ Still lying down, USB recording on from here to the end of the day: `stm32bc uni
 |---|---|---|---|
 | E8 | Owner | Battery **on**. Watch all three wheels | nothing moves |
 | E9 | PC | Connect. Read the angles aloud | front to back -93 to -99 |
+| E9a | PC | *(F1)* Read the longest control step from the state frames that `uni record` writes | about 1.0 ms with the motors off; **over 2.0 ms: NO GO** |
 | E10 | Owner | Switch off, wait, switch on, five times | nothing ever moves |
 | E11 | Owner | Press the robot's own button once, still lying | nothing moves; the app shows reason 20 |
 | E12 | Owner | Hold it upright where it feels weightless, ten seconds. PC reads the angles. Three times | sideways 2.5 to 3.6, front to back 0.3 to 1.3 |
@@ -115,7 +131,7 @@ Mat on a hard, smooth floor, two metres clear, glasses on. **Stop = Space, or sa
 | F5 | PC | "Hold." Wait two seconds | within half a degree all the time, else F4 |
 | F6 | PC | **"Three … two … one … GO."** Press Enter on "GO" | |
 | F7 | Owner | On "GO" open both hands and step back. Do not push, do not follow it | |
-| F8 | PC | Hand over Space. Press it at once if a reaction wheel passes 40 or it leans more than 5 degrees | it stands until the run ends by itself |
+| F8 | PC | Hand over Space. Press it at once if a reaction wheel passes **60**, or is above 40 later than 2 s after GO, or it leans more than 5 degrees *(F1: was 40 at any time)* | it stands until the run ends by itself |
 | F9 | Owner | Let it come down, lay it on its front | wheels run out. Else power switch |
 | F10 | Both | Say what you saw. PC writes it down with the time | |
 
@@ -123,12 +139,19 @@ Refused? Nothing moved. 21 = not still enough, 20 = not upright, 22 = a wheel st
 
 **"Held too long" (reason 11)?** The hands opened too late; 2.0.0 gives up after 2 s at most. Once more is fine. Twice: stop.
 
+*(F1)* **A wheel at 40 to 60 in the first two seconds is a normal start** when the robot was half a degree off sideways or let go a little late (simulation: 49 in 19 of 20 starts held 0.5° off and let go 0.3 s late).
+What helps: level sideways first and best, and open the hands **on** "GO", not after it. Front to back matters little.
+
+*(F1)* **Stand clear of the reaction wheels at GO, every time.** If a direction were wrong after all, they would run to about 95 within a third of a second while the robot falls (simulation). The firmware stops them; it cannot keep them from spinning up.
+
 ## G. Looking, then longer
 
 | # | Who | Do | Good when |
 |---|---|---|---|
-| G1 | PC | Look at the run in the app: reaction wheels, lean, reason for the end | at most 40, at most 5 degrees, "time limit" |
+| G1 | PC | Look at the run in the app: reaction wheels, lean, reason for the end | at most **60 in the first 2 s and 40 after** *(F1)*, at most 5 degrees, "time limit" |
+| G1a | PC | *(F1)* Read from the recording: how long the soft start lasted; the longest control step; the balance point the firmware found | under 1 s (longer: the hands opened late, say so before the next run); at most 2.0 ms; within 0.5° of E14 |
 | G2 | Both | F2 to F10 with **10 s** | as G1 |
+| G2a | Owner | *(F1)* In this run, 5 s after GO, say "stop" once, loudly. The PC keeps its hand over Space and presses it if nothing happens within a second | written down: heard or not, and after how long. Until it was heard three times of three, Space is the stop |
 | G3 | Both | F2 to F10 with **30 s**, three times (test U1) | as G1, all three |
 | G4 | PC | Export the session; `python docs/research/data-pack/prep/import_session.py <folder> --check` | nothing wrong found |
 

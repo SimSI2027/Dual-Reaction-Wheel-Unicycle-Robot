@@ -1,0 +1,47 @@
+{
+ "reaction wheel motors the other way": {
+  "started": 100,
+  "stood_10_s": 0,
+  "ended_by_reason": {
+   "3": 71,
+   "1": 29
+  },
+  "seconds_middle": 0.3,
+  "seconds_most": 0.46,
+  "wheel_middle": 94,
+  "wheel_most": 103,
+  "lean_middle": 17.0,
+  "lean_most": 75.1
+ },
+ "reaction wheel encoders the other way": {
+  "started": 100,
+  "stood_10_s": 0,
+  "ended_by_reason": {
+   "3": 100
+  },
+  "seconds_middle": 0.885,
+  "seconds_most": 1.19,
+  "wheel_middle": 92,
+  "wheel_most": 99,
+  "lean_middle": 7.1,
+  "lean_most": 9.6
+ },
+ "drive motor the other way": {
+  "started": 100,
+  "stood_10_s": 0,
+  "ended_by_reason": {
+   "1": 100
+  },
+  "seconds_middle": 0.49,
+  "seconds_most": 0.92,
+  "wheel_middle": 9,
+  "wheel_most": 24,
+  "lean_middle": 18.4,
+  "lean_most": 21.7
+ },
+ "all as measured": {
+  "started": 100,
+  "stood_10_s": 100,
+  "ended_by_reason": {}
+ }
+}

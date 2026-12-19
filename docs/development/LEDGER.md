@@ -164,8 +164,13 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
 
 **Open for bench day 2, to be settled on the day, motors running:**
-1. Is a spoken "stop" heard over the motors? Until that is shown, Space is the stop.
-2. Does "Go!" come early enough to let go? Measure the speaker's delay (from the app's moment of "Go!" to the sound).
+1. Is a spoken "stop" heard over the motors? Until that is shown, Space is the stop. *(F1: tried once in the 10 s run, step G2a; it counts only after three of three.)*
+2. Does "Go!" come early enough to let go? *(F1: yes by simulation; half a second late costs wheel speed, not the stand. Not the loudspeaker is measured but the soft start's length in the recording, step G1a.)*
+
+**Before bench day 2** ([its F1 review](../firmware/BENCH-DAY-2-REVIEW-F1.md), with the GO and NO GO list): **Q46, for the owner**: the build steps of the day write under `firmware/`, which the bench session may not;
+proposed: the owner runs those three commands in a plain PowerShell window. **The write tool does not cover 2.0.0 yet** (about 76 KB, pages 0 to 37, also on the way back) and lacks the day's two checksums: to be
+prepared and tried on the simulated chip in a bench session before the day. The plan itself has its F1 changes: 16 pushes a set, delay between 2 and 10 ms, the reaction wheels' direction read again, "confirmed"
+before anything else, wheel limits 60 and 40.
 
 Before the first open firmware on the robot: [what the app needs](../firmware/APP-CHANGES.md) (at least its points 1 and 2).
 
