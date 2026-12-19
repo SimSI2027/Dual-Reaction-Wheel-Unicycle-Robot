@@ -74,7 +74,7 @@ needs eight good pushes, three of them with each wheel, and more than half of al
 
 | # | Who | Do | Good when |
 |---|---|---|---|
-| D1 | PC | Fill in `build/bench-day-2/values.toml`: all ten numbers as they were read, which way each reaction wheel counted at direction 1 and at 0 (C7a, C8a), both recordings. The owner compares it with the paper. Then `python firmware/scripts/fill_and_build.py` | "GO as far as the PC can tell", and a SHA-256 |
+| D1 | PC | Fill in `build/bench-day-2/values.toml`: all ten numbers as they were read, which way each reaction wheel counted at direction 1 and at 0 (C7a, C8a), both recordings. The owner compares it with the paper. Then `python firmware/scripts/fill_and_build.py` *(S19: a little over two minutes; give it ten)* | "GO as far as the PC can tell", and a SHA-256 |
 | D2 | PC | Read the five values and the sum aloud (it is also in the `.sha256` file beside the image); `git status --short firmware` | the owner has them written down; empty |
 
 **GO** needs all of these. One missing = NO GO, part H:
@@ -96,7 +96,7 @@ needs eight good pushes, three of them with each wheel, and more than half of al
 | E4 | PC | Write `build/bench-day-2/open-firmware-2.0.0-whole-chip.bin` to 0x08000000, erase first, no option bytes, no protection | the tool reads back the same |
 | E4a | Owner | *(F1)* Lay the cable so that nothing pulls at it. From now until E6a: do not touch the robot, its button or the cable | |
 | E5 | PC | Leave the ROM loader by a reset and **connect the app at once**. Open no other port, start no recorder | version 2.0.0, four pages of settings; the app says "new firmware on trial, not confirmed yet" |
-| E6 | Owner | Hands off, leave it lying for one minute | after 30 s it restarts itself once |
+| E6 | Owner | Hands off, leave it lying for one minute. *(S19)* PC: **no read-out and no look at the chip before E6a**; one look costs two starts, and with the first that is all three | after 30 s it restarts itself once |
 | E6a | PC | *(F1)* Read the flags in the app | **"on trial" is gone**: now it is confirmed. Still there after two minutes: stop, do not switch anything, look at [the review](BENCH-DAY-2-REVIEW-F1.md), point 1 |
 | E7 | PC | Disconnect. Read out; `same_image.py <that file> <read-out> --started` | the same |
 

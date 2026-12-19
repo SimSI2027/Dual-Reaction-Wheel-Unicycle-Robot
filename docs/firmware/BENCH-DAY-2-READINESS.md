@@ -25,13 +25,15 @@
 
 ## 3. The write tool is ready (bench-mode session, private)
 
-- [ ] *(S18)* The build steps were tried once **in a bench session**: A2, and D1 with a made-up values file and `--out build/trial-run`; both ran, `git status --short firmware` stayed empty, `build/trial-run` was deleted afterwards.
-- [ ] It erases, writes and reads back **every flash page the day's largest image uses**, for every target, **including the way back**.
-- [ ] It takes the day's checksums as typed by the owner from paper, for the bench program and for 2.0.0.
-- [ ] The whole day has run once **on the simulated chip**, in this order: today's firmware, the bench program, 2.0.0, 2.0.0 after it has run and written its notes, today's firmware again, the stock backup. Each
-      step read back the same.
-- [ ] The tool is locked again after that run, and stays locked until the owner's yes on the day.
-- [ ] The backups are where the plan says, and their checksums are on paper.
+- [x] *(S18)* The build steps were tried once **in a bench session**: A2, and D1 with a made-up values file; both ran and `git status --short firmware` stayed empty. *(S19, 2026-12-19: the exact commands of the day, in
+      `build/bench-day-2/`; the sum of `bench_push.bin` is the guide's; all 401 files under `firmware/`, caches included, the same before and after. The test output was renamed to `build/s19-test-build-made-up-values`, so the day's folder
+      is free; the write tool refuses that image by its sum. **D1 takes a little over two minutes**: give the command ten.)*
+- [x] It erases, writes and reads back **every flash page the day's largest image uses**, for every target, **including the way back**. *(S19: pages 0 to 37; 2.0.0 is 76,316 bytes with the made-up values, 1,508 bytes of room)*
+- [x] It takes the day's checksums as typed by the owner from paper, for the bench program and for 2.0.0. *(S19)*
+- [x] The whole day has run once **on the simulated chip**, in this order: today's firmware, the bench program, 2.0.0, 2.0.0 after it has run and written its notes, today's firmware again, the stock backup. Each
+      step read back the same. *(S19: 39 tests; the notes are those 2.0.0 wrote itself on the emulated chip, once confirmed and once with its trial counted out; writes broken off at four places, each repaired)*
+- [x] The tool is locked again after that run, and stays locked until the owner's yes on the day. *(S19: two locks, a file and the day's date; every write also needs the owner's written words, and the battery read below 6 V)*
+- [ ] The backups are where the plan says *(S19: yes, both sums right, and the stock backup's copy on a second disk too)*, and their checksums are on paper *(the owner writes them down)*.
 
 ## 4. The app is ready ([WORKPLAN](../design/WORKPLAN.md), group A)
 
