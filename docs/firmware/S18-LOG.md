@@ -52,3 +52,11 @@ Before any change: host tests, replays and model tests ALL PASSED on this commit
 - **Tests** (`test_sensor_delay.py`): made-up recordings of 1 ms NO RESULT, 4 ms GOOD, 12 ms TOO LATE; the borders 1.99, 2.0, 10.0, 10.01; both signs of both wheels; a lost announcing line is not guessed; 1 ms on eleven supports is
   never believed. The accuracy over 66 bodies is as it was (0.38 ms at most).
 - *Tried without gain*: reading the kick from the fit (its wheel term). On swinging supports the sign was not reliable; the first three ticks of motion are.
+
+### Step 2, task 2: `fill_and_build.py` takes the reaction wheels' directions as read on the day
+
+- `--wheel-a up down --wheel-b up down`: which way each wheel counted at direction 1 and at direction 0 (C7a, C8a). What the board file makes of it is worked out from `FLY_x_DIR_POSITIVE` and `FLY_x_ENCODER_SIGN`.
+- It refuses with a sentence that names the wheel, the direction, what was seen and what the board file says, if **either** the typed words **or** one of the two recordings differ (the recordings name the direction pin of each push). It
+  never turns anything round by itself.
+- After the checksum it prints three lines about the trial: the first reset counts; no other port open; leave it lying and wait for "confirmed".
+- **Tests** (`test_fill_and_build.py`): each wheel typed the other way round, both the same way, only the second recording the other way round, a board file with another value: refused each time, and the whole command answers NO GO.

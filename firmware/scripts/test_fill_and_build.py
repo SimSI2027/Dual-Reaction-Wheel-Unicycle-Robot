@@ -9,6 +9,7 @@ board_config.h is not touched, and no file for a chip is left behind: the values
 from __future__ import annotations
 
 import hashlib
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -53,10 +54,30 @@ def main() -> int:
     rng = np.random.default_rng(5)
     for name, late in (("one", 5.0), ("two", 6.0), ("late", 13.0)):
         (out / f"{name}.bin").write_text(test_sensor_delay.pushes(rng, late, (0.6, 1.5), 0.1), encoding="ascii")
+    ways = ["--wheel-a", "up", "down", "--wheel-b", "up", "down"]
     line = ["--check", *(str(x) for name in ("sign", "counts", "five_turns_mm", "diameter_mm", "height_mm") for x in ("--" + name.replace("_", "-"), *GOOD[name]))]
     for recordings, code in ((("one", "two"), 0), (("one", "one"), 1), (("one", "late"), 1), (("late", "late"), 1)):
-        check(fab.main([*line, "--delay-from", *(str(out / f"{name}.bin") for name in recordings)]) == code, f"the whole command with recordings {recordings}: {'GO' if code == 0 else 'NO GO'}")
+        check(fab.main([*line, *ways, "--delay-from", *(str(out / f"{name}.bin") for name in recordings)]) == code, f"the whole command with recordings {recordings}: {'GO' if code == 0 else 'NO GO'}")
     text = before.decode("utf-8").replace("\r\n", "\n")
+    one, two = ((out / f"{name}.bin").read_text(encoding="ascii") for name in ("one", "two"))
+    right = {"A": ["up", "down"], "B": ["up", "down"]}
+    check(fab.ways_of(text) == {("A", 1): 1, ("A", 0): -1, ("B", 1): 1, ("B", 0): -1} and not fab.judge_ways(right, [one, two], text), "the reaction wheels' directions as bench day 1 found them")
+    for wheel in "AB":
+        for typed in (["down", "up"], ["up", "up"], ["down", "down"]):
+            bad = fab.judge_ways({**right, wheel: typed}, [one, two], text)
+            check(len(bad) == sum(a != b for a, b in zip(typed, right[wheel])) and all(x.startswith(f"reaction wheel {wheel} counted ") and "as typed" in x for x in bad),
+                  f"wheel {wheel} typed {typed}: {len(bad)} refused, {bad[0]}")
+        swapped = re.sub(rf"(wheel {wheel}, direction pin )([01])", lambda m: f"{m[1]}{1 - int(m[2])}", two)
+        bad = fab.judge_ways(right, [one, swapped], text)
+        check(len(bad) == 2 and all(f"wheel {wheel} " in x and "in recording 2" in x for x in bad), f"wheel {wheel} the other way round only in the second recording: refused")
+        for name in (f"FLY_{wheel}_DIR_POSITIVE", f"FLY_{wheel}_ENCODER_SIGN"):
+            other = re.sub(rf"(#define BOARD_{name}\s+)(\S+)", lambda m: m[1] + {"0": "1", "(-1)": "1"}[m[2]], text)
+            check(other != text and len(fab.judge_ways(right, [one, two], other)) == 6, f"a board file with another {name} is refused")
+    for k in (1, 2, 4, 5):
+        other = list(ways)
+        other[k] = "down" if ways[k] == "up" else "up"
+        check(fab.main([*line, *other, "--delay-from", str(out / "one.bin"), str(out / "two.bin")]) == 1, f"the whole command with {' '.join(other)}: NO GO")
+    check([x.strip()[:2] for x in fab.TRIAL.splitlines()[1:]] == ["1.", "2.", "3."] and all(x in fab.TRIAL for x in ("the first counts", "no other port", '"confirmed"')), "three lines about the trial")
     full = fab.filled(text, values, "2031-01-02")
     changed = [b for a, b in zip(text.splitlines(), full.splitlines(), strict=True) if a != b]
     check(len(changed) == 5 and all("Measured 2031-01-02" in line for line in changed), f"{len(changed)} lines of board_config.h change")

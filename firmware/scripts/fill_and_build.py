@@ -3,10 +3,11 @@
 """Bench day 2: takes the last measured values, checks them, builds open firmware 2.0.0 and prints its checksum. It connects to nothing.
 
     python firmware/scripts/fill_and_build.py --sign -1 -1 --counts 2356 2349 --five-turns-mm 2360 2355 --diameter-mm 151 150 \\
-        --height-mm 148 150 --delay-from first.bin second.bin            (numbers made up)
+        --height-mm 148 150 --wheel-a up down --wheel-b up down --delay-from first.bin second.bin            (made up)
 
 Every value is measured twice, and both go in as they were read (BENCH-DAY-2.md says where each comes from). The delay is worked out here, from the two USB
-recordings of the pushes (sensor_delay.py); what the bench program itself says about it does not count. One that is out of its range, or
+recordings of the pushes (sensor_delay.py); what the bench program itself says about it does not count. The reaction wheels' directions are measured already:
+they go in as read on the day (which way each counted at direction 1 and at 0) and must be the board file's. One that is out of its range, or
 differs too much between its two measurements, ends it here: measure again. **Never widen a limit of this file to make it build.**
 
 --check: only judge the values. Without it, and only if all are good, in this order:
@@ -88,6 +89,39 @@ def judge(v: dict[str, list[float]]) -> tuple[dict[str, int], list[str]]:
     way = 2 * math.pi * values["WHEEL_RADIUS_MM"] / values["DRIVE_COUNTS_PER_TURN"]
     need(MM_PER_COUNT[0] <= way <= MM_PER_COUNT[1], f"way per count: {way:.3f} mm is not within {MM_PER_COUNT[0]} to {MM_PER_COUNT[1]}")
     return values, bad
+
+
+def ways_of(text: str) -> dict[tuple[str, int], int]:
+    """From board_config.h: (reaction wheel, level of its direction pin) -> 1 if the bench program's count goes up, -1 if down."""
+    out = {}
+    for wheel in "AB":
+        level, sign = (int(re.search(rf"^#define BOARD_FLY_{wheel}_{name}\s+\(?(-?\d+)\)?", text, re.MULTILINE)[1]) for name in ("DIR_POSITIVE", "ENCODER_SIGN"))
+        if level not in (0, 1) or sign not in (-1, 1):
+            raise SystemExit(f"board_config.h: the direction of reaction wheel {wheel} is not measured")
+        for pin in (0, 1):
+            out[wheel, pin] = sign if pin == level else -sign
+    return out
+
+
+def judge_ways(typed: dict[str, list[str]], recordings: list[str], text: str) -> list[str]:
+    """What is wrong with the reaction wheels' directions. typed: wheel -> what it did at direction 1 and at 0, "up" or "down". Nothing is turned round here:
+    a start with a direction noted the wrong way runs the wheels to 94 in 0.3 s (BENCH-DAY-2-REVIEW-F1, finding 4)."""
+    bad, word = [], {1: "up", -1: "down"}
+    for (wheel, pin), way in sorted(ways_of(text).items(), key=lambda x: (x[0][0], -x[0][1])):
+        seen = {"as typed": {typed[wheel][1 - pin]}}
+        for n, recording in enumerate(recordings, 1):
+            seen[f"in recording {n}"] = {word[x] for x in sensor_delay.directions(recording).get((wheel, pin), set())}
+        for where, ways in seen.items():
+            if ways - {word[way]}:
+                bad.append(f"reaction wheel {wheel} counted {' and '.join(sorted(ways))} at direction {pin} ({where}), board_config.h says {word[way]}. "
+                           "Do not change the file by hand; find out which of the two is wrong")
+    return bad
+
+
+TRIAL = """Before it has confirmed itself, 2.0.0 is on trial, and there is no other program to fall back to:
+  1. every reset is one of three starts, and the first counts too: the one that leaves the ROM loader. A loose USB plug is a reset.
+  2. no other port may be open and no recorder may run: opening a serial port can be a reset.
+  3. leave it lying and wait for "confirmed" (the app no longer says "on trial") before anything else."""
 
 
 def filled(text: str, values: dict[str, int], day: str) -> str:
@@ -214,16 +248,21 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     for name, kind, what in (("sign", int, "DRIVE_ENCODER_SIGN as the bench program printed it after each roll FORWARD"), ("counts", int, "DRIVE_COUNTS_PER_TURN, the same two rolls"),
                              ("five-turns-mm", float, "way over the floor of five full turns"), ("diameter-mm", float, "drive wheel, across its middle"),
-                             ("height-mm", float, "floor to the sensor's chip, robot upright"), ("delay-from", Path, "the USB recordings of the two sets of pushes")):
-        parser.add_argument(f"--{name}", type=kind, nargs=2, required=True, metavar=("FIRST", "SECOND"), help=what)
+                             ("height-mm", float, "floor to the sensor's chip, robot upright"),
+                             ("wheel-a", str, "which way reaction wheel A counted at direction 1 and at direction 0: up or down"), ("wheel-b", str, "the same for B"),
+                             ("delay-from", Path, "the USB recordings of the two sets of pushes")):
+        parser.add_argument(f"--{name}", type=kind, nargs=2, required=True, choices=("up", "down") if kind is str else None, metavar=("FIRST", "SECOND"), help=what)
     parser.add_argument("--check", action="store_true", help="only judge the values")
     args = vars(parser.parse_args(argv))
     only_check = args.pop("check")
-    sets = [sensor_delay.judge(sensor_delay.read(path.read_text(encoding="ascii", errors="replace"))) for path in args["delay_from"]]
+    recordings = [path.read_text(encoding="ascii", errors="replace") for path in args["delay_from"]]
+    sets = [sensor_delay.judge(sensor_delay.read(text)) for text in recordings]
+    turned = judge_ways({"A": args.pop("wheel_a"), "B": args.pop("wheel_b")}, recordings, BOARD.read_text(encoding="utf-8"))
     same = args["delay_from"][0].read_bytes() == args.pop("delay_from")[1].read_bytes()
     if None in sets or same:
         print("  NO GO  sensor delay: " + ("the same recording twice" if same else "no result, see above"))
     values, bad = judge({**args, "delay_ms": [math.nan if x is None or same else x for x in sets]})
+    bad += turned
     for line in bad:
         print(f"  NO GO  {line}")
     if bad:
@@ -231,6 +270,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     for name, value in values.items():
         print(f"  good   BOARD_{name} {value}")
+    print("  good   both reaction wheels count as board_config.h has them")
     if only_check:
         print("All values are good. Without --check it builds.")
         return 0
@@ -245,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
     (OUT / NAME).write_bytes(data)
     BOARD.write_text(text, encoding="utf-8", newline="\n")
     print(f"GO as far as the PC can tell. 2.0.0 for the whole chip: {(OUT / NAME).relative_to(FW.parent).as_posix()}, {len(data):,} bytes\nSHA-256 {hashlib.sha256(data).hexdigest()}")
-    print("Writing it to the robot needs the owner's approval in words (BENCH-DAY-2.md, part E).")
+    print("Writing it to the robot needs the owner's approval in words (BENCH-DAY-2.md, part E).\n" + TRIAL)
     return 0
 
 

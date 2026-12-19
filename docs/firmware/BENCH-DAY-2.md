@@ -74,7 +74,7 @@ needs eight good pushes, three of them with each wheel, and more than half of al
 
 | # | Who | Do | Good when |
 |---|---|---|---|
-| D1 | PC | All ten numbers and both recordings, as they were read (numbers here are examples): `python firmware/scripts/fill_and_build.py --sign -1 -1 --counts 2356 2349 --five-turns-mm 2360 2355 --diameter-mm 151 150 --height-mm 148 150 --delay-from <first .bin> <second .bin>` | "GO as far as the PC can tell", and a SHA-256 |
+| D1 | PC | All ten numbers and both recordings, as they were read (numbers here are examples): `python firmware/scripts/fill_and_build.py --sign -1 -1 --counts 2356 2349 --five-turns-mm 2360 2355 --diameter-mm 151 150 --height-mm 148 150 --wheel-a up down --wheel-b up down --delay-from <first .bin> <second .bin>` (wheel a and b: which way each counted at direction 1 and at direction 0, from C7a and C8a) | "GO as far as the PC can tell", and a SHA-256 |
 | D2 | PC | Read the five values and the sum aloud | the owner has them written down |
 
 **GO** needs all of these. One missing = NO GO, part H:
