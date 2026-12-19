@@ -45,6 +45,20 @@
 #define LAST_SPARE      4.0f    /* ... by at least this much for each degree, and may start from so much more. WHEEL_ROOM still ends it */
 #define TRACK           6.0f    /* 1/s: the wheels' common speed follows its plan */
 
+/* PLAN-F1 task 12 (question Q41): between the bursts of a turn the let-down may follow the floor, up to this many units a second. Proven in simulation
+   only (M21). 0: it is not even compiled, and CT-11's 10 holds. A build for the robot may not ask for more: its floor is not known before test U6. */
+#ifndef FW_LETDOWN_MOST
+#define FW_LETDOWN_MOST 0
+#endif
+#if defined(FW_ROBOT_BUILD) && FW_LETDOWN_MOST != 0
+#error "the let-down that follows the floor is not for the robot yet (QUESTIONS.md, Q41)"
+#endif
+#define LETDOWN_GROWS   20.0f   /* units/s more for every second the body stands */
+#define LETDOWN_STANDS  1.0f    /* deg/s: below, it stands. A warm gyro reads more: then the built-in rate stays */
+#define LETDOWN_SLIP    2.0f    /* deg/s: the first slip, before SLIPS_RATE stops the let-down */
+#define LETDOWN_SHARE   0.8f    /* of what slipped it goes no further ... */
+#define LETDOWN_FORGET  0.5f    /* ... but tries this many units/s more every second */
+
 enum { HOLDING, BURST, COASTING, BLEEDING };
 enum { REACHED, CANCELLED, TIMED_OUT, FAULT };
 
@@ -60,6 +74,9 @@ static struct {
     float coast;                /* s: way after a burst per deg/s at its end, learned */
     float end_rate, end_heading;
     float plan;                 /* common speed the wheels should have */
+#if FW_LETDOWN_MOST
+    float extra, extra_most;    /* units/s of let-down above the built-in, and how much of it this floor holds */
+#endif
     int   time, limit, bursts;
 } t;
 
@@ -67,6 +84,9 @@ void turn_init(void)
 {
     memset(&t, 0, sizeof t);
     t.coast = 0.09f;
+#if FW_LETDOWN_MOST
+    t.extra_most = (float)FW_LETDOWN_MOST;
+#endif
 }
 
 bool control_turning(void) { return t.by_angle || t.by_key || t.ask; }
@@ -125,12 +145,34 @@ static float acc_for_rate(float rate, float now, float stiffness)
     return -(FLOOR_AHEAD * floor + stiffness * (rate - now)) / YAW_PER_ACC;
 }
 
+#if FW_LETDOWN_MOST
+/* How much faster than the built-in rate. It creeps up while the body stands; at the first slip it is 0 again, and then stays below what slipped.
+   Only while another burst waits for it: after the last one, and when nobody turns, there is no hurry. */
+static float letdown_extra(const view_t *v, float body)
+{
+    const float most = (float)FW_LETDOWN_MOST - (float)v->gain[12];
+    const bool waits = t.by_key || (t.by_angle && fabsf(t.target - v->att->heading_deg) > REACHED_DEG);
+    if (!waits || most <= 0.0f || v->joy.drive_target != 0 || t.phase != BLEEDING) { return 0.0f; } /* a rolling wheel holds less */
+    if (body > LETDOWN_SLIP) {
+        if (t.extra > 0.0f) { t.extra_most = LETDOWN_SHARE * t.extra; }
+        t.extra = 0.0f;
+    } else if (fabsf(v->att->turn_rate) < LETDOWN_STANDS) {
+        t.extra_most = fminf(most, t.extra_most + LETDOWN_FORGET * DT);
+        t.extra = fminf(t.extra_most, t.extra + LETDOWN_GROWS * DT);
+    }
+    return t.extra;
+}
+#endif
+
 /* Slow the wheels down together, gently enough for the floor to hold the body. */
 static float bleed(const view_t *v)
 {
     if (!(v->features & 4u)) { return 0.0f; }
     float step = 2.0f * (float)v->gain[12] * DT;
     float body = v->att->turn_rate * (v->common > 0.0f ? 1.0f : -1.0f);
+#if FW_LETDOWN_MOST
+    step += 2.0f * letdown_extra(v, body) * DT;
+#endif
     if (body > SLIPS_RATE) { step = 0.0f; } /* the body starts to slip back */
     float before = t.plan;
     t.plan = towards(t.plan, 0.0f, step);

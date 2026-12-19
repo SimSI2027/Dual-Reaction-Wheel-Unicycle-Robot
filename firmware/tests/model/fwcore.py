@@ -22,12 +22,12 @@ CONTROL = sorted(p.relative_to(FW).as_posix() for p in (FW / "core").glob("contr
 HAS_CONTROL = bool(CONTROL)
 
 
-def build(folder: Path = BUILD) -> Path:
-    """folder: somewhere else on the same drive, also outside firmware/ (fill_and_build.py)"""
+def build(folder: Path = BUILD, *defines: str) -> Path:
+    """folder: somewhere else on the same drive, also outside firmware/ (fill_and_build.py). defines: more -D flags."""
     folder.mkdir(parents=True, exist_ok=True)
     at = Path(os.path.relpath(folder, FW)).as_posix()
     cc = host_tests.find_compiler()
-    flags = host_tests.base_command(cc)
+    flags = [*host_tests.base_command(cc), *defines]
     if os.name != "nt":
         flags.append("-fPIC")
     objects = []

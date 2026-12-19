@@ -139,6 +139,9 @@ for none, and what one wheel may not give the other one gives: **balance goes be
 room in every burst, took the stops among the Monte Carlo robots with at most 5 ms more delay from 22 of 653 to 5; higher roll gains
 took care of the rest.
 
+*(S18, Q41, not in the robot's program)* **A let-down that follows the floor** waits for test U6: between two bursts of a turn it creeps up from 10 towards 30 units a second while the body stands, is back at 10 at the first slip (2 °/s)
+and then stays below 80 % of what slipped. Not after the last burst, not while driving, not while merely holding. Simulated (M21): a full turn in 50 to 59 s instead of 62 to 117, the wheels 5 to 8 units slower, as many robots stand as without it.
+
 ### Turns
 
 A burst speeds both wheels up together until the body has turned 15°, the common speed has changed by 37.5 each, or one wheel reaches 54.

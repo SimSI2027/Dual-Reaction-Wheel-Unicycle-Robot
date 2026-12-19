@@ -71,6 +71,7 @@ turn; data pack README): heading behaviour is tested in M9 and U6 to U9, not by 
 | M18 | *(S9)* the reaction wheels' motors answer only to 90, 80 and 70 % of every command, as warm ones on a low battery may: plants 0 to 8, four seeds each, stand, take a push sideways and one from behind, drive, turn by 45°, stand on |
 | M19 | *(S11, Q29)* lifted as in M16, with a drive motor whose wheel can just reach 24.4 in the air (SF-5's speed clause looks above 25): plants 0 to 8, ten seeds each, both drives. Every run that was still standing when it was lifted stops within 3 s by SF-3 or SF-5 |
 | M20 | *(S12, Q34)* standing, jerked round 12 times the same way, every 5 s, by about 4° on a floor of half the friction and 7° on the nominal one; plants 0 to 8, both ways: stands, and is never more than 15° from where it faced (CT-11) |
+| M21 | *(S18, Q41; a law that is in no build but this test's)* M9's full turns, left and right, on both floors and the fit of S13, with the let-down between bursts following the floor up to 30 units a second: within 75 s and 2°, no flywheel above 60; a single burst keeps at least 12°. And a build for the robot that asks for this law is refused |
 
 ### Judged over 20 seeds
 

@@ -96,3 +96,25 @@ the image starts. The answers are those of `review-f1/trial.c`. **Q42 keeps this
 - The image is the same to the byte whatever folder it is built in. The same test lets nobody confirm the very file: switched on, reset pin and own reset each start it, the fourth reset starts nothing (task 4 on the linked bootloader).
 - **Not shown here**: that the bench mode's own guard lets these commands run. This session cannot look at how bench mode is set up. New line in [READINESS](BENCH-DAY-2-READINESS.md), part 3: try it once in a bench session before the day.
 - Found on the way: the plan said `python`, and the PC's ordinary Python has no compiler package. The plan now names the project's own.
+
+### Step 5, PLAN-F1 task 12: the let-down that follows the floor (off in every build)
+
+- **Built as Q41 allows**: `FW_LETDOWN_MOST`, 0 by default, and then the law is not even compiled. Proof that nothing changed for the robot: `firmware_a.bin`, `firmware_b.bin` and `bootloader.bin` are the same **to the byte** as before. No setting or
+  command can switch it on, and a build for the robot that asks for it stops with an error (tested).
+- **The law**: between two bursts it adds up to 20 units a second to the built-in 10, growing while the body stands. The first slip (2 °/s) puts it back to 10, and it stays below 80 % of what slipped.
+- **Why 3 of 240 turns ended more than 2° off** (asked first by the plan): not the let-down. Traced in two of them: the turn was done and the wheels had come to rest; then the heading hold fired a small burst, because the gyro's heading had drifted
+  by its threshold meanwhile, and turned the true heading by 2°. The law as built does it as often (3 of 240, all on the floor with half the grip).
+  With the law as it is now none of the 200 turns on the floors that M9 asks for ended more than 1.7° off.
+- **One real weakness of the review's sketch is out**: it let the wheels down fast after the last burst too, where nobody waits for it. Now the last let-down is the built-in one.
+- The slip threshold matters most. At 1.5 °/s noise alone makes it back off (60 to 83 s), at 1.0 it hardly gets going (100 to 112 s), at 2.0 it gains most.
+
+| Full turn, 19 of 20, worst of left and right | As built | Following the floor |
+|---|---|---|
+| nominal floor, belt / older drive | 62 / 62 s | 52 / 53 s |
+| twice the grip | 112 / 110 s | 59 / 58 s |
+| fit of S13, twice the grip | 117 / 117 s | 51 / 52 s |
+| fastest wheel over all of them | 57 | 51 |
+
+- 999 other robots on each drive (Monte Carlo): 996 and 995 stand, with and without it. Within the script's time 996 and 995 finish their quarter turn instead of 982 and 979; the fastest wheel is 7 to 8 units slower in the middle.
+- New test **M21**. M9 and M20 unchanged. `heading_hold.py` was not run with it: the law does nothing unless somebody turns. On a floor with **half** the grip it gains little, and single turns still end up to 3° off, as without it.
+- **Still owed before it can go on the robot**: U6, the owner's yes, and a new CT-11.

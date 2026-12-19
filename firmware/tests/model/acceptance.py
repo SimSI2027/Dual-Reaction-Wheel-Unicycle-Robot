@@ -19,12 +19,14 @@ import json
 import math
 import multiprocessing
 import statistics
+import subprocess
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import fwcore  # noqa: E402
+import host_tests  # noqa: E402
 import scenario  # noqa: E402
 import world as worlds  # noqa: E402
 
@@ -372,6 +374,22 @@ def m9(fw, check):
         (f"floor {floor:g}, {degrees} deg", {"floor": floor}, degrees, within, {"kept": 12.0} if degrees == 15 else {"seconds": within, "error": 2.0})
         for floor in (1.0, 2.0) for degrees, within in ((15, 2.5), (90, 37.0), (-90, 37.0), (360, 118.0))] + [
         (f"fit of S13, floor 2, {degrees} deg", {"floor": 2.0, "side": GRIPPY}, degrees, 118.0, {"seconds": 118.0, "error": 2.0}) for degrees in (360, -360)])
+
+
+FOLLOWS: list[fwcore.Firmware] = []
+
+
+def m21(_fw, check):
+    """PLAN-F1 task 12, question Q41: the let-down between bursts that follows the floor. No other build has it, and none for the robot may."""
+    if not FOLLOWS:  # once: a loaded library cannot be written again
+        FOLLOWS.append(fwcore.Firmware(fwcore.build(fwcore.BUILD.with_name(fwcore.BUILD.name + "-letdown"), "-DFW_LETDOWN_MOST=30")))
+    over_seeds(FOLLOWS[0], check, "m9-turn", [
+        (f"{what}floor {changes['floor']:g}, {deg} deg", changes, deg, 75.0, {"seconds": 75.0, "error": 2.0})
+        for what, changes in (("", {"floor": 1.0}), ("", {"floor": 2.0}), ("fit of S13, ", {"floor": 2.0, "side": GRIPPY})) for deg in (360, -360)] + [
+        (f"floor {floor:g}, 15 deg", {"floor": floor}, 15, 2.5, {"kept": 12.0}) for floor in (1.0, 2.0)])
+    refused = subprocess.run([*host_tests.base_command(host_tests.find_compiler()), "-DFW_ROBOT_BUILD", "-DFW_LETDOWN_MOST=30", "-c", "core/control_turn.c", "-o", "build/refused.o"],
+                             cwd=fwcore.FW, capture_output=True, text=True, check=False)
+    check.ok(refused.returncode != 0 and "not for the robot yet" in refused.stderr, "a build for the robot with it is refused")
 
 
 def m10(fw, check):
@@ -872,7 +890,7 @@ def smoke(fw, check):
     check.say(f"{len(list(scenario.SCENARIOS.glob('*.json')))} scenario files played")
 
 
-BOTH_DRIVES = ("M1", "M2", "M3", "M4", "M5", "M6", "M9", "M10", "M11", "M12", "M14", "M15", "M16", "M17", "M18", "M19", "M20")  # on the plant with the belt and on the older one
+BOTH_DRIVES = ("M1", "M2", "M3", "M4", "M5", "M6", "M9", "M10", "M11", "M12", "M14", "M15", "M16", "M17", "M18", "M19", "M20", "M21")  # on the plant with the belt and on the older one
 
 
 # id -> (function, what it needs beyond the firmware of today, title)
@@ -903,6 +921,7 @@ TESTS = {
     "M18": (m18, "control", "reaction wheels' motors weak: warm, battery low"),
     "M19": (m19, "control", "lifted with a weak drive motor: it stops (SF-5, third clause)"),
     "M20": (m20, "control", "jerked round the same way again and again: the heading holds (CT-11, Q34)"),
+    "M21": (m21, "control", "turns with a let-down that follows the floor (Q41; off in every other build)"),
     "ATT": (att, "", "the attitude filter on the recorded runs"),
     "R5": (r5, "control", "balance-point estimate on recorded runs"),
     "R6": (r6, "control", "calibration waiting for calm, on recorded runs"),
