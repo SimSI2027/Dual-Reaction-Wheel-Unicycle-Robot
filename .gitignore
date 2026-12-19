@@ -40,3 +40,6 @@ app/**/obj/
 app/**/TestResults/
 *.user
 .vs/
+
+# The turntable's single frames: the assembled animation is committed, the frames are not
+model/renders/turntable/
