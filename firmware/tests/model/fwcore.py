@@ -22,20 +22,22 @@ CONTROL = sorted(p.relative_to(FW).as_posix() for p in (FW / "core").glob("contr
 HAS_CONTROL = bool(CONTROL)
 
 
-def build() -> Path:
-    BUILD.mkdir(parents=True, exist_ok=True)
+def build(folder: Path = BUILD) -> Path:
+    """folder: somewhere else on the same drive, also outside firmware/ (fill_and_build.py)"""
+    folder.mkdir(parents=True, exist_ok=True)
+    at = Path(os.path.relpath(folder, FW)).as_posix()
     cc = host_tests.find_compiler()
     flags = host_tests.base_command(cc)
     if os.name != "nt":
         flags.append("-fPIC")
     objects = []
     for source, function in (("core/attitude.c", "attitude_update"), ("core/sf_run.c", "sf_run_step")):  # wrapped by shim.c
-        objects.append((BUILD / (Path(source).stem + ".o")).relative_to(FW).as_posix())
+        objects.append(f"{at}/{Path(source).stem}.o")
         subprocess.run([*flags, f"-D{function}={function}_real", "-c", source, "-o", objects[-1]], cwd=FW, check=True)
-    library = BUILD / ("fwsim.dll" if os.name == "nt" else "fwsim.so")
+    library = folder / ("fwsim.dll" if os.name == "nt" else "fwsim.so")
     control = CONTROL or ["tests/stub/stub_control.c"]
     sources = ["tests/model/shim.c", "tests/model/plant_port.c", "core/fw_tick.c", *(c for c in host_tests.CORE if c != "core/sf_run.c"), *control, *objects]
-    subprocess.run([*flags, "-shared", *sources, "-o", str(library.relative_to(FW)), "-lm"], cwd=FW, check=True)
+    subprocess.run([*flags, "-shared", *sources, "-o", f"{at}/{library.name}", "-lm"], cwd=FW, check=True)
     return library
 
 

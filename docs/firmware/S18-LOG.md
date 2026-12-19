@@ -82,3 +82,17 @@ None of these starts was stopped by a rule. The rows take 10 s; M3's own limits 
 New rows in H7 (`test_boot.c`, `test_single_image`), no change of the bootloader. The image of bench day 2, slot A on trial and nothing confirmed: the first reset counts, three starts, the fourth goes to update mode and stays there whatever
 is tried; one watchdog reset after a start does the same; after a confirmation nothing counts any more; the button and the request are no start; an uploaded, never confirmed second slot is no way out; the count is in the journal before
 the image starts. The answers are those of `review-f1/trial.c`. **Q42 keeps this rule**, and these rows fail if it changes.
+
+### Step 3: one session on bench day (Q46 changed)
+
+- **`fill_and_build.py` reads the measured values from a file** outside `firmware/`: `build/bench-day-2/values.toml`, a filled copy of [`bench-day-2-values.toml`](bench-day-2-values.toml). As the template stands it is refused. A value that is
+  missing, of the wrong kind, named wrongly or given once is refused, then every range and every comparison as before; no limit changed.
+- **It writes outside `firmware/`**: the image, its `.sha256`, the filled copy of `board_config.h` and everything it compiles go to `build/bench-day-2/`. It refuses an output folder inside `firmware/`, outside the repository, or one that git does
+  not ignore. It deletes an older image and checksum before it judges, so a refused run leaves nothing that could be taken for a new one. `firmware/board/board_config.h` is no longer written: a clean-room session takes the five lines over
+  after the day.
+- `build_target.py --out` does the same for the bench programs (A2): the same bytes and checksums as before. A3 (host tests) moves to the clean-room session that names the commit; on the day only "nothing changed since, CI green" is looked at.
+- **The proof** (`test_fill_and_build.py`, also in CI): the whole command runs in a process of its own, builds, and afterwards all 197 tracked files of `firmware/` have the same content and **no file at all** there is new, gone or
+  touched, caches included.
+- The image is the same to the byte whatever folder it is built in. The same test lets nobody confirm the very file: switched on, reset pin and own reset each start it, the fourth reset starts nothing (task 4 on the linked bootloader).
+- **Not shown here**: that the bench mode's own guard lets these commands run. This session cannot look at how bench mode is set up. New line in [READINESS](BENCH-DAY-2-READINESS.md), part 3: try it once in a bench session before the day.
+- Found on the way: the plan said `python`, and the PC's ordinary Python has no compiler package. The plan now names the project's own.

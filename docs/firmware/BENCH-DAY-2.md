@@ -10,17 +10,17 @@ Owner = at the robot. PC = whoever sits at the computer. `<USB>` = the robot's U
 
 **Changed by the F1 review (2026-12-19), marked *(F1)*:** why, and the GO and NO GO list in one place, in [BENCH-DAY-2-REVIEW-F1](BENCH-DAY-2-REVIEW-F1.md). Nothing was loosened.
 
-***(F1)* Who builds.** A2, A3 and D1 write under `firmware/` (build output, and D1 the five values into `board_config.h`). A bench session may not change anything there. **Claude Code runs these
-three in a clean-room session beside the bench session that leads the day** (Q46, CoS decision 2026-12-19); A2 and A3 may be done the day before. The bench session only reads the files they made. The clean-room session
-cannot open the private folder, so before D1 the bench session puts sanitised copies of the two delay recordings into `docs/research/data-pack/incoming/`. The owner's yes before each write is unchanged.
+***(S18)* Who builds: the bench session that leads the day, alone** (Q46). A2 and D1 write only into `build/bench-day-2/`, which git ignores; nothing under `firmware/` changes, and a test holds that. The values go into a file there,
+the recordings are read where they are. The host tests (A3) were run in the clean-room session that named the commit to build. The owner's yes before each write is unchanged. In this plan `python` is the project's own
+(`.\.venv\Scripts\python.exe`): another one may lack the compiler.
 
 ## A. Prepare
 
 | # | Who | Do | Good when |
 |---|---|---|---|
 | A1 | Owner | Charge both batteries. Have ready: tape, pen, tape measure, two thick soft cushions, mat, long USB cable, safety glasses | at least 24 V |
-| A2 | PC | `python firmware/scripts/build_target.py --bench` | `bench_push.bin` has the sum in [BENCH-GUIDE](BENCH-GUIDE.md), part A |
-| A3 | PC | `python firmware/scripts/host_tests.py`; look at CI | ALL PASSED; green |
+| A2 | PC | `python firmware/scripts/build_target.py --bench --out build/bench-day-2`; copy [bench-day-2-values.toml](bench-day-2-values.toml) to `build/bench-day-2/values.toml` | `build/bench-day-2/bench_push.bin` has the sum in [BENCH-GUIDE](BENCH-GUIDE.md), part A |
+| A3 | PC | `git diff --stat <the commit to build, from the ledger> -- firmware` and `git status --short firmware`; look at CI for that commit | both empty; green |
 | A4 | Owner | Battery off, USB in, robot lying down | nothing moves |
 | A5 | PC | `stm32bc dump <USB> --sequence auto`, then `same_image.py <image of firmware 1.0.0> <read-out>` | the same: the way back is proven |
 | A6 | Owner | **Say yes to writing `bench_push.bin`**, or the day ends here | yes |
@@ -74,8 +74,8 @@ needs eight good pushes, three of them with each wheel, and more than half of al
 
 | # | Who | Do | Good when |
 |---|---|---|---|
-| D1 | PC | All ten numbers and both recordings, as they were read (numbers here are examples): `python firmware/scripts/fill_and_build.py --sign -1 -1 --counts 2356 2349 --five-turns-mm 2360 2355 --diameter-mm 151 150 --height-mm 148 150 --wheel-a up down --wheel-b up down --delay-from <first .bin> <second .bin>` (wheel a and b: which way each counted at direction 1 and at direction 0, from C7a and C8a) | "GO as far as the PC can tell", and a SHA-256 |
-| D2 | PC | Read the five values and the sum aloud | the owner has them written down |
+| D1 | PC | Fill in `build/bench-day-2/values.toml`: all ten numbers as they were read, which way each reaction wheel counted at direction 1 and at 0 (C7a, C8a), both recordings. The owner compares it with the paper. Then `python firmware/scripts/fill_and_build.py` | "GO as far as the PC can tell", and a SHA-256 |
+| D2 | PC | Read the five values and the sum aloud (it is also in the `.sha256` file beside the image); `git status --short firmware` | the owner has them written down; empty |
 
 **GO** needs all of these. One missing = NO GO, part H:
 
@@ -93,7 +93,7 @@ needs eight good pushes, three of them with each wheel, and more than half of al
 | E1 | Owner | Battery off, USB in, robot lying on the mat | |
 | E2 | Owner | **Say yes to writing 2.0.0**, after hearing its SHA-256 | yes |
 | E3 | PC | App ready on the PC: 0.6.2, Settings, Experimental, "Open firmware 2.x" on. Not connected yet | |
-| E4 | PC | Write `firmware/build/robot/open-firmware-2.0.0-whole-chip.bin` to 0x08000000, erase first, no option bytes, no protection | the tool reads back the same |
+| E4 | PC | Write `build/bench-day-2/open-firmware-2.0.0-whole-chip.bin` to 0x08000000, erase first, no option bytes, no protection | the tool reads back the same |
 | E4a | Owner | *(F1)* Lay the cable so that nothing pulls at it. From now until E6a: do not touch the robot, its button or the cable | |
 | E5 | PC | Leave the ROM loader by a reset and **connect the app at once**. Open no other port, start no recorder | version 2.0.0, four pages of settings; the app says "new firmware on trial, not confirmed yet" |
 | E6 | Owner | Hands off, leave it lying for one minute | after 30 s it restarts itself once |
@@ -167,4 +167,4 @@ Expect a small rocking front to back. One fall or one stop by a safety rule: no 
 | H3 | PC | Write it, read out, `same_image.py --whole <image of 1.0.0> <read-out>` | the same |
 | H4 | PC | Reset, `stm32bc uni monitor <BT>` | version 1.0.0, four pages of settings |
 | H5 | Owner | Switch off, USB out | |
-| H6 | PC | Copy both delay recordings and the app's export somewhere safe. Log, ledger, values into [09-open-points](../firmware-spec/09-open-points.md) | committed |
+| H6 | PC | Copy both delay recordings and the app's export somewhere safe. Log, ledger, values into [09-open-points](../firmware-spec/09-open-points.md). *(S18)* Keep `build/bench-day-2/` until the next clean-room session has put the five lines of its `board/board_config.h` into `firmware/board/board_config.h` | committed |

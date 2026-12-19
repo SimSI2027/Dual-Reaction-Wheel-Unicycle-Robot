@@ -1,9 +1,12 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""Bench day 2: takes the last measured values, checks them, builds open firmware 2.0.0 and prints its checksum. It connects to nothing.
+"""Bench day 2: takes the last measured values from a file, checks them, builds open firmware 2.0.0 and prints its checksum. It connects to nothing.
 
-    python firmware/scripts/fill_and_build.py --sign -1 -1 --counts 2356 2349 --five-turns-mm 2360 2355 --diameter-mm 151 150 \\
-        --height-mm 148 150 --wheel-a up down --wheel-b up down --delay-from first.bin second.bin            (made up)
+    python firmware/scripts/fill_and_build.py                           # build/bench-day-2/values.toml
+    python firmware/scripts/fill_and_build.py <values file> [--out <folder>] [--check]
+
+**It writes nothing under firmware/**, so the bench session that leads the day may run it (Q46). The values come from a file outside firmware/: a copy of
+docs/firmware/bench-day-2-values.toml, filled in. Everything it makes goes to build/bench-day-2/, which git ignores.
 
 Every value is measured twice, and both go in as they were read (BENCH-DAY-2.md says where each comes from). The delay is worked out here, from the two USB
 recordings of the pushes (sensor_delay.py); what the bench program itself says about it does not count. The reaction wheels' directions are measured already:
@@ -16,8 +19,9 @@ differs too much between its two measurements, ends it here: measure again. **Ne
    written over USB, like the bench program. The bootloader checks its hash at every start, and takes no update over Bluetooth until a key is built in;
 3. that very file runs on the emulated chip, on a simulated robot wired as bench day 1 found the real one and as big as measured now: it must
    confirm itself lying down, start, take a push, drive forward and stop;
-4. the values go into firmware/board/board_config.h, and the checksum is printed.
-If any of it fails, board_config.h stays as it was and no file is left to write to a chip.
+4. the file is written, its checksum beside it, and the checksum is printed.
+If any of it fails, no file is left to write to a chip. The filled board_config.h stays beside the output; a clean-room session takes its five lines over into
+firmware/board/board_config.h after the day.
 """
 
 from __future__ import annotations
@@ -26,17 +30,24 @@ import argparse
 import datetime
 import hashlib
 import math
+import os
 import re
 import struct
+import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
-import sensor_delay
+sys.dont_write_bytecode = True  # not even a cache under firmware/
+import sensor_delay  # noqa: E402
 
 FW = Path(__file__).resolve().parents[1]
+ROOT = FW.parent
 BOARD = FW / "board" / "board_config.h"
-OUT = FW / "build" / "robot"
+OUT = ROOT / "build" / "bench-day-2"
 NAME = "open-firmware-2.0.0-whole-chip.bin"
+# The values file: what it must hold, two of each. int: whole numbers only.
+KINDS = {"sign": int, "counts": int, "five_turns_mm": float, "diameter_mm": float, "height_mm": float, "wheel_a": str, "wheel_b": str, "delay_from": str}
 LOADER, STATE, SLOT_A = 0x08000000, 0x08008000, 0x08009000
 
 # Ranges. Height and way per count: inside what stood in simulation (S13-LOG, step 3: 50 to 600 mm, 0.05 to 0.8 mm).
@@ -49,6 +60,36 @@ DELAY_MS = (sensor_delay.LEAST_MS, sensor_delay.GOOD_MS)  # 2 to 10: less is a w
 COUNTS_APART, ROLLED_APART, RADII_APART = 0.01, 0.01, 0.03
 DIAMETER_APART_MM, HEIGHT_APART_MM, DELAY_APART_MS = 2.0, 5.0, 2.0
 PLANT: list = []  # the simulated robot's library, loaded at the first use
+
+
+def read_values(path: Path) -> tuple[dict[str, list], list[str]]:
+    """(the values file as it stands, what is wrong with it). Here only its form; judge() and judge_ways() look at the values."""
+    try:
+        found = tomllib.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as why:
+        return {}, [f"the values file cannot be read: {type(why).__name__}: {why}"]
+    bad = [f"the values file holds {name!r}, which is not asked for" for name in found if name not in KINDS]
+    for name, kind in KINDS.items():
+        x = found.get(name)
+        fits = (int, float) if kind is float else kind
+        if not isinstance(x, list) or len(x) != 2 or not all(isinstance(y, fits) and not isinstance(y, bool) for y in x):
+            what = {int: "whole numbers", float: "numbers", str: "texts"}[kind]
+            bad.append(f"the values file: {name} must be two {what}, [first, second]; it is {'missing' if x is None else x}")
+        elif name.startswith("wheel_") and not set(x) <= {"up", "down"}:
+            bad.append(f'the values file: {name} must be two of "up" and "down"; it is {x}')
+        elif name == "delay_from":
+            found[name] = [path.parent / y for y in x]  # seen from the file's own folder; a full path stays one
+            bad += [f"the values file: the recording {y} is not there" for y, full in zip(x, found[name]) if not full.is_file()]
+    return found, bad
+
+
+def refused_folder(out: Path) -> str | None:
+    """The output must not touch the source, and must not be able to get into a commit."""
+    if out.is_relative_to(FW) or not out.is_relative_to(ROOT):
+        return f"the output folder must be in the repository and outside firmware/ (built in: {OUT.relative_to(ROOT).as_posix()})"
+    if subprocess.run(["git", "check-ignore", "-q", str(out / NAME)], cwd=ROOT, check=False).returncode != 0:
+        return "git does not ignore the output folder: nothing of this may be committed"
+    return None
 
 
 def judge(v: dict[str, list[float]]) -> tuple[dict[str, int], list[str]]:
@@ -152,13 +193,14 @@ def build(text: str, out: Path) -> bytes:
 
     (out / "board").mkdir(parents=True, exist_ok=True)
     (out / "board" / "board_config.h").write_text(text, encoding="utf-8", newline="\n")
-    at = (out / "board").relative_to(FW).as_posix()
+    at = Path(os.path.relpath(out / "board", FW)).as_posix()
     parts = [build_target.image(build_target.link(name, robot=True, out=out, board_at=at)) for name in ("bootloader", "firmware_a")]
     return whole_chip(*parts)
 
 
-def try_out(chip_image: bytes, values: dict[str, int], robot_is=None, say=print) -> list[str]:
-    """The file itself on the emulated chip, around it a simulated robot wired and as big as the real one. Returns what went wrong."""
+def try_out(chip_image: bytes, values: dict[str, int], library: Path, robot_is=None, say=print) -> list[str]:
+    """The file itself on the emulated chip, around it a simulated robot wired and as big as the real one. Returns what went wrong.
+    library: the simulated robot's, from fwcore.build()."""
     import fwcore
     import rig
     import scenario
@@ -197,7 +239,7 @@ def try_out(chip_image: bytes, values: dict[str, int], robot_is=None, say=print)
         return [f"confirmed, it must stay: {said}"]
     chip.power_on()
     if not PLANT:
-        PLANT.append(fwcore.Firmware(fwcore.build()).lib)  # once: a loaded library cannot be written again
+        PLANT.append(fwcore.Firmware(library).lib)  # once
     world = worlds.World(worlds.parameters(0), roll=3.2, pitch=1.2, seed=3, lib=PLANT[0])
     world.set(held=True)
     firmware = Firmware(chip)
@@ -244,47 +286,60 @@ def try_out(chip_image: bytes, values: dict[str, int], robot_is=None, say=print)
     return wrong
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    for name, kind, what in (("sign", int, "DRIVE_ENCODER_SIGN as the bench program printed it after each roll FORWARD"), ("counts", int, "DRIVE_COUNTS_PER_TURN, the same two rolls"),
-                             ("five-turns-mm", float, "way over the floor of five full turns"), ("diameter-mm", float, "drive wheel, across its middle"),
-                             ("height-mm", float, "floor to the sensor's chip, robot upright"),
-                             ("wheel-a", str, "which way reaction wheel A counted at direction 1 and at direction 0: up or down"), ("wheel-b", str, "the same for B"),
-                             ("delay-from", Path, "the USB recordings of the two sets of pushes")):
-        parser.add_argument(f"--{name}", type=kind, nargs=2, required=True, choices=("up", "down") if kind is str else None, metavar=("FIRST", "SECOND"), help=what)
-    parser.add_argument("--check", action="store_true", help="only judge the values")
-    args = vars(parser.parse_args(argv))
-    only_check = args.pop("check")
-    recordings = [path.read_text(encoding="ascii", errors="replace") for path in args["delay_from"]]
-    sets = [sensor_delay.judge(sensor_delay.read(text)) for text in recordings]
-    turned = judge_ways({"A": args.pop("wheel_a"), "B": args.pop("wheel_b")}, recordings, BOARD.read_text(encoding="utf-8"))
-    same = args["delay_from"][0].read_bytes() == args.pop("delay_from")[1].read_bytes()
-    if None in sets or same:
-        print("  NO GO  sensor delay: " + ("the same recording twice" if same else "no result, see above"))
-    values, bad = judge({**args, "delay_ms": [math.nan if x is None or same else x for x in sets]})
-    bad += turned
+def no_go(bad: list[str], then: str) -> int:
     for line in bad:
         print(f"  NO GO  {line}")
+    print(then)
+    return 1
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("values", type=Path, nargs="?", default=OUT / "values.toml", help="the filled copy of docs/firmware/bench-day-2-values.toml, outside firmware/")
+    parser.add_argument("--out", type=Path, default=OUT, help="folder for everything it makes: in the repository, outside firmware/, ignored by git")
+    parser.add_argument("--check", action="store_true", help="only judge the values")
+    args = parser.parse_args(argv)
+    path, out = args.values.resolve(), args.out.resolve()
+    if why := refused_folder(out):
+        return no_go([why], "Nothing was done.")
+    if path.is_relative_to(FW):
+        return no_go(["the values file must lie outside firmware/"], "Nothing was done.")
+    chip_file, sum_file = out / NAME, out / f"{NAME}.sha256"
+    if not args.check:
+        for old in (chip_file, sum_file):
+            old.unlink(missing_ok=True)  # an older one must not be taken for this one, also if this one is refused
+    given, bad = read_values(path)
     if bad:
-        print("Nothing was built. Measure again what is named above.")
-        return 1
+        return no_go(bad, "Nothing was built. Correct the values file.")
+    for name, x in given.items():
+        if name != "delay_from":
+            print(f"  read   {name:14} {x[0]}  {x[1]}")
+    recordings = [x.read_text(encoding="ascii", errors="replace") for x in given["delay_from"]]
+    sets = [sensor_delay.judge(sensor_delay.read(text)) for text in recordings]
+    same = recordings[0] == recordings[1]
+    values, bad = judge({**{name: given[name] for name in ("sign", "counts", "five_turns_mm", "diameter_mm", "height_mm")}, "delay_ms": [math.nan if x is None or same else x for x in sets]})
+    if None in sets or same:
+        bad.insert(0, "sensor delay: " + ("the same recording twice" if same else "no result, see above"))
+    bad += judge_ways({"A": given["wheel_a"], "B": given["wheel_b"]}, recordings, BOARD.read_text(encoding="utf-8"))
+    if bad:
+        return no_go(bad, "Nothing was built. Measure again what is named above.")
     for name, value in values.items():
         print(f"  good   BOARD_{name} {value}")
     print("  good   both reaction wheels count as board_config.h has them")
-    if only_check:
+    if args.check:
         print("All values are good. Without --check it builds.")
         return 0
     sys.path[:0] = [str(FW / "scripts"), str(FW / "tests" / "target"), str(FW / "tests" / "model")]
-    (OUT / NAME).unlink(missing_ok=True)  # an older one must not be taken for this one
+    import fwcore
+
     text = filled(BOARD.read_text(encoding="utf-8"), values, datetime.date.today().isoformat())
-    data = build(text, OUT)
-    if wrong := try_out(data, values):
-        print("  NO GO  " + "; ".join(wrong))
-        print("board_config.h is unchanged, and no file was written.")
-        return 1
-    (OUT / NAME).write_bytes(data)
-    BOARD.write_text(text, encoding="utf-8", newline="\n")
-    print(f"GO as far as the PC can tell. 2.0.0 for the whole chip: {(OUT / NAME).relative_to(FW.parent).as_posix()}, {len(data):,} bytes\nSHA-256 {hashlib.sha256(data).hexdigest()}")
+    data = build(text, out)
+    if wrong := try_out(data, values, fwcore.build(out / "model")):
+        return no_go(wrong, "No file was written.")
+    digest = hashlib.sha256(data).hexdigest()
+    chip_file.write_bytes(data)
+    sum_file.write_text(f"{digest}  {NAME}\n", encoding="ascii", newline="\n")
+    print(f"GO as far as the PC can tell. 2.0.0 for the whole chip: {chip_file.relative_to(ROOT).as_posix()}, {len(data):,} bytes\nSHA-256 {digest}")
     print("Writing it to the robot needs the owner's approval in words (BENCH-DAY-2.md, part E).\n" + TRIAL)
     return 0
 

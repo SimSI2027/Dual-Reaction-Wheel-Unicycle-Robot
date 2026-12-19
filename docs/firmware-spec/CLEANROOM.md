@@ -16,7 +16,7 @@ claude          # clean-room mode, the default: the only one that may change fir
 1. Firmware work is done in **clean-room mode** only. The session says so at its start; if it does not, stop.
 2. Always a **new conversation**. Never continue or resume one that analysed the robot's programs or ran in bench mode, and carry no notes or
    memories over from them (the mode switches Claude's own memory off).
-3. `git status --ignored` may show build output (`.local/`, `.venv/`, `firmware/build/`, caches) and, until the owner deletes it, `.local-moved/`,
+3. `git status --ignored` may show build output (`.local/`, `.venv/`, `build/`, `firmware/build/`, caches) and, until the owner deletes it, `.local-moved/`,
    the old copy of the private material. Neither is ever opened.
 
 ### What the guard does, and what it does not

@@ -6,12 +6,16 @@
     python firmware/scripts/build_target.py --robot    # refuses while board_config.h has open points
     python firmware/scripts/build_target.py --bench    # only the bench programs: the only ones that may have open points (BENCH-GUIDE.md)
 
-Output: firmware/build/target/ (never committed, never published). Nothing here connects to or writes to a robot.
+    python firmware/scripts/build_target.py --bench --out build/bench-day-2   # into another folder: on a bench day nothing is written under firmware/
+
+Output: firmware/build/target/, or the folder named (never committed, never published). Nothing here connects to or writes to a robot.
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
+import os
 import re
 import subprocess
 import sys
@@ -60,7 +64,7 @@ def link(name: str, robot: bool = False, defines: tuple[str, ...] = (), out: Pat
         board = ["-DFW_ROBOT_BUILD" if robot else "-DFW_INVENTED_BOARD"]
     cmd = [sys.executable, "-m", "ziglang", "cc", *FLAGS, *board, *defines,
            *[f"-I{d}" for d in ("core", "boot", board_at, "hal", "bench", "hal/stm32f1/include", "tests")], *SOURCES[name], "-static", "-nostartfiles", "-Wl,-e,start_up", "-Wl,--gc-sections",
-           "-T", str(script.relative_to(FW)), "-o", str(elf.relative_to(FW))]
+           "-T", os.path.relpath(script, FW), "-o", os.path.relpath(elf, FW)]
     subprocess.run(cmd, cwd=FW, check=True)
     return elf
 
@@ -94,10 +98,15 @@ def foreign_parts(elf: Path) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--robot", action="store_true", help="with the measured board values; refused while one is open")
+    parser.add_argument("--bench", action="store_true", help="only the two bench programs")
+    parser.add_argument("--out", type=Path, default=OUT, help="another folder for the output, on the same drive")
+    args = parser.parse_args(argv)
     for name, (_, size) in PLACES.items():
-        if "--bench" in argv and name not in BENCHES:
+        if args.bench and name not in BENCHES:
             continue
-        elf = link(name, robot="--robot" in argv)
+        elf = link(name, robot=args.robot, out=args.out.resolve())
         if name in BENCHES and (found := foreign_parts(elf)):
             sys.exit(f"{name} holds parts it must not have: {found}")
         data = image(elf)

@@ -73,6 +73,6 @@ None changes the firmware's control law. The day can go ahead without task 5.
 | Q42 | 7 | no: three starts end a trial, as Q10 says. Task 7 falls away |
 | Q43 | 8 | yes: 0.4° in 0.5 s and 3 °/s |
 | Q44 | 17 | open until 2.0.0 has been recorded standing |
-| Q46 | the day itself | Claude Code runs the three build commands, in a clean-room session |
+| Q46 | the day itself | Claude Code runs the build commands, in the bench session that leads the day; they write nothing under `firmware/` (S18) |
 
 All are in the [ledger](../development/LEDGER.md).

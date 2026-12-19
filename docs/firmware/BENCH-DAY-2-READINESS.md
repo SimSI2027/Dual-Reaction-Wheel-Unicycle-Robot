@@ -7,7 +7,7 @@
 
 ## 1. The owner has decided
 
-- [x] **Q46**: who runs the three build commands on the day: Claude Code, in a clean-room session beside the bench session (CoS decision, 2026-12-19; a bench session may change nothing under `firmware/`).
+- [x] **Q46**: who runs the build commands on the day: Claude Code, in the bench session that leads the day (CoS decision, changed in S18, 2026-12-19). They read and write only in `build/bench-day-2/`; nothing under `firmware/` changes.
 - [ ] **A new flash approval** for the day, in the owner's words: which programs may be written (the bench program, open firmware 2.0.0, and the way back), on which day. The standing rule is "never flash"; the
       approval of 2026-12-14 is over.
 - [ ] The day's limits, as the plan has them: standing only, no driving and no turning; first run 3 s, then 10 s, then 30 s; wheels 60 at any time and 40 after 2 s.
@@ -21,10 +21,11 @@
 - [ ] Task 3: M3's new rows are in the acceptance report (reported, not judged: Q40).
 - [ ] Task 4: H7 has the rows for the counting of resets.
 - [ ] All host tests, acceptance and Monte Carlo green on the commit that will be built; the step time under 2.0 ms in the emulation.
-- [ ] The commit to build is named in the ledger. Nothing under `firmware/` changes between that commit and the day, except the five values on the day.
+- [ ] The commit to build is named in the ledger. Nothing under `firmware/` changes between that commit and the end of the day, the five values included: they go into the copy beside the image.
 
 ## 3. The write tool is ready (bench-mode session, private)
 
+- [ ] *(S18)* The build steps were tried once **in a bench session**: A2, and D1 with a made-up values file and `--out build/trial-run`; both ran, `git status --short firmware` stayed empty, `build/trial-run` was deleted afterwards.
 - [ ] It erases, writes and reads back **every flash page the day's largest image uses**, for every target, **including the way back**.
 - [ ] It takes the day's checksums as typed by the owner from paper, for the bench program and for 2.0.0.
 - [ ] The whole day has run once **on the simulated chip**, in this order: today's firmware, the bench program, 2.0.0, 2.0.0 after it has run and written its notes, today's firmware again, the stock backup. Each

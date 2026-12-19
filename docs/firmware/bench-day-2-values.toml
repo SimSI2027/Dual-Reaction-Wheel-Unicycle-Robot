@@ -1,0 +1,15 @@
+# Bench day 2: the values as they are read on the day, for firmware/scripts/fill_and_build.py.
+#
+# Copy this file to build/bench-day-2/values.toml (git ignores that folder), fill in the copy, then run:
+#     python firmware/scripts/fill_and_build.py
+# Never fill in this one. Both measurements go in, exactly as read: [first, second]. Nothing is rounded, turned round or helped along.
+# As it stands it is refused: every nan and every "?" must be replaced.
+
+sign = [nan, nan]             # B6, B8: DRIVE_ENCODER_SIGN as the bench program printed it, -1 or 1
+counts = [nan, nan]           # B6, B8: DRIVE_COUNTS_PER_TURN
+five_turns_mm = [nan, nan]    # B7, B8: from line to line
+diameter_mm = [nan, nan]      # B9: across the drive wheel, in two directions
+height_mm = [nan, nan]        # B10: floor to the sensor's chip
+wheel_a = ["?", "?"]          # C7a, C8a: which way reaction wheel A counted, "up" or "down": [at direction 1, at direction 0]
+wheel_b = ["?", "?"]          # the same for reaction wheel B
+delay_from = ["?", "?"]       # C9, C10: the two USB recordings (.bin), as full paths or seen from this file. Use / in paths, also on Windows
