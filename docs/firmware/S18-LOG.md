@@ -76,3 +76,9 @@ Reported, not judged (Q40). 60 robots a row (5000 to 5059, those of REVIEW-F1), 
 Free start 1.25° off front to back: 17 / 51 / 66 °/s in the first half second with the belt, 16 / 26 / 30 on the older drive; the wheels stay under 20. So the jolt is the belt's slack (PLAN-F1, task 11).
 
 None of these starts was stopped by a rule. The rows take 10 s; M3's own limits are unchanged and still judged. The acceptance report prints the rows with "known gap" where a wheel passes 40.
+
+### Step 2, task 4: the bootloader's counting, tested as it is
+
+New rows in H7 (`test_boot.c`, `test_single_image`), no change of the bootloader. The image of bench day 2, slot A on trial and nothing confirmed: the first reset counts, three starts, the fourth goes to update mode and stays there whatever
+is tried; one watchdog reset after a start does the same; after a confirmation nothing counts any more; the button and the request are no start; an uploaded, never confirmed second slot is no way out; the count is in the journal before
+the image starts. The answers are those of `review-f1/trial.c`. **Q42 keeps this rule**, and these rows fail if it changes.

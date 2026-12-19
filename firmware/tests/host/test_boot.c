@@ -492,6 +492,96 @@ static void test_update_cycle(void)
     CHECK(j.state.confirmed == A && j.state.trial == NONE && j.state.slot_flags[B] == (NEVER | BAD) && j.state.seq == 10);
 }
 
+/*
+ * The single image of bench day 2 (fill_and_build.py): slot A on trial, nothing confirmed, nothing in slot B. PLAN-F1 task 4, Q10 and Q42: every reset
+ * counts as a start, the first one too, whatever caused it; the fourth, or one watchdog reset after a start, ends in update mode with nothing started.
+ * The rows hold the rule as it is, so that it cannot change unseen. REVIEW-F1, finding 1; its trial.c gives the same answers.
+ */
+static void test_single_image(void)
+{
+    static const bl_state_t FRESH = {1, NONE, A, 0, {NEVER, NEVER}}, FRESH_B = {1, NONE, B, 0, {NEVER, NEVER}};
+    bl_journal_t j;
+    bl_decision_t d;
+    bl_state_t st;
+
+    slot_good[A] = true; slot_good[B] = false;
+
+    /* the bootloader cannot tell a pin reset from a switch-on or a program's own reset, and need not: any word but its two requests counts the same */
+    static const uint16_t WORDS[4] = {BL_REQUEST_NONE, 0x1234, 0xFFFF, BL_REQUEST_NONE};
+    st = FRESH;
+    for (int n = 1; n <= 3; n++) {
+        d = decide(&st, WORDS[n - 1], false);
+        CHECK(d.action == BL_ACT_START && d.slot == A && d.trial && !d.rolled_back && d.state_changed && d.state.trial_starts == n && d.state.confirmed == NONE);
+        st = d.state;
+    }
+    d = decide(&st, WORDS[3], false); /* the fourth: not even looked at */
+    CHECK(d.action == BL_ACT_UPDATE && d.slot == NONE && d.why == BL_WHY_NO_IMAGE && d.rolled_back && d.state_changed && asked[A] == 0 && asked[B] == 0);
+    CHECK(d.state.trial == NONE && d.state.confirmed == NONE && d.state.trial_starts == 0 && d.state.slot_flags[A] == (NEVER | BAD));
+    for (int n = 0; n < 3; n++) { /* and it stays so, whatever is tried; only writing it again helps */
+        st = d.state;
+        watchdog_reset = n == 1;
+        d = decide(&st, n == 2 ? BL_REQUEST_CONFIRM : BL_REQUEST_NONE, false);
+        CHECK(d.action == BL_ACT_UPDATE && d.why == BL_WHY_NO_IMAGE && !d.state_changed && !d.rolled_back && asked[A] == 0);
+    }
+    CHECK(!bl_state_activate(&st, A)); /* not on trial again without a new upload */
+
+    /* one watchdog reset after the first, the second or the third start ends it at once */
+    for (uint8_t starts = 1; starts <= 3; starts++) {
+        st = FRESH; st.trial_starts = starts;
+        watchdog_reset = true;
+        d = decide(&st, BL_REQUEST_NONE, false);
+        CHECK(d.action == BL_ACT_UPDATE && d.why == BL_WHY_NO_IMAGE && d.rolled_back && d.state.trial == NONE && d.state.slot_flags[A] == (NEVER | BAD));
+    }
+    /* before the first start it is not the image's fault, but it is a start like any other */
+    st = FRESH; watchdog_reset = true;
+    d = decide(&st, BL_REQUEST_NONE, false); CHECK(d.action == BL_ACT_START && d.slot == A && d.trial && d.state.trial_starts == 1);
+
+    /* confirmed after any of its three starts: no longer on trial, no reset of any kind counts any more */
+    for (uint8_t starts = 1; starts <= 3; starts++) {
+        st = FRESH; st.trial_starts = starts;
+        d = decide(&st, BL_REQUEST_CONFIRM, false);
+        CHECK(d.action == BL_ACT_START && d.slot == A && !d.trial && d.state_changed && d.state.confirmed == A && d.state.trial == NONE && d.state.slot_flags[A] == 0);
+        st = d.state;
+        for (int n = 0; n < 10; n++) {
+            watchdog_reset = (n & 1) != 0;
+            d = decide(&st, BL_REQUEST_NONE, false);
+            CHECK(d.action == BL_ACT_START && d.slot == A && !d.trial && !d.state_changed);
+        }
+    }
+    /* never started, it cannot confirm itself */
+    st = FRESH;
+    d = decide(&st, BL_REQUEST_CONFIRM, false); CHECK(d.slot == A && d.trial && d.state.confirmed == NONE && d.state.trial_starts == 1);
+
+    /* the button and the request lead to update mode and are no start: the count stays */
+    st = FRESH; st.trial_starts = 2;
+    d = decide(&st, BL_REQUEST_NONE, true); CHECK(d.action == BL_ACT_UPDATE && d.why == BL_WHY_BUTTON && !d.state_changed && d.state.trial == A && d.state.trial_starts == 2);
+    d = decide(&st, BL_REQUEST_UPDATE, false); CHECK(d.action == BL_ACT_UPDATE && d.why == BL_WHY_REQUESTED && !d.state_changed && d.state.trial_starts == 2);
+
+    /* a damaged image is not started once */
+    slot_good[A] = false;
+    st = FRESH;
+    d = decide(&st, BL_REQUEST_NONE, false);
+    CHECK(d.action == BL_ACT_UPDATE && d.why == BL_WHY_NO_IMAGE && d.rolled_back && asked[A] == 1 && d.state.slot_flags[A] == (NEVER | BAD));
+
+    /* the same for slot B, and with another slot that was uploaded but never confirmed: it is no way out */
+    slot_good[A] = slot_good[B] = true;
+    st = FRESH_B; st.trial_starts = 3;
+    d = decide(&st, BL_REQUEST_NONE, false); CHECK(d.action == BL_ACT_UPDATE && d.why == BL_WHY_NO_IMAGE && asked[A] == 0 && asked[B] == 0);
+
+    /* through the journal, as the chip does it: the count is written before the image starts, so a reset in the middle of a start has counted too */
+    erase_state_pages(); power_cycle();
+    bl_journal_scan(&FLASH, &j);
+    st = FRESH; CHECK_EQ(bl_journal_append(&FLASH, &j, &st), 0);
+    for (int n = 1; n <= 4; n++) {
+        bl_journal_scan(&FLASH, &j);
+        d = decide(&j.state, BL_REQUEST_NONE, false);
+        CHECK(d.action == (n <= 3 ? BL_ACT_START : BL_ACT_UPDATE) && d.state_changed);
+        CHECK_EQ(bl_journal_append(&FLASH, &j, &d.state), 0);
+    }
+    bl_journal_scan(&FLASH, &j);
+    CHECK(j.valid && j.state.trial == NONE && j.state.confirmed == NONE && j.state.slot_flags[A] == (NEVER | BAD));
+}
+
 int main(int argc, char **argv)
 {
     print_cuts = argc > 1 && strcmp(argv[1], "--cuts") == 0;
@@ -500,5 +590,6 @@ int main(int argc, char **argv)
     test_journal();
     test_decide();
     test_update_cycle();
+    test_single_image();
     return t_done("boot");
 }
