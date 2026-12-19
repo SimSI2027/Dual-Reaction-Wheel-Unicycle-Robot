@@ -123,9 +123,9 @@ The wordmark is "Balance Control" in Bahnschrift SemiBold, sentence case, ink, t
 *Rendered from [`model/dimensions.json`](../../model/dimensions.json). Every size in it is assumed until bench day 2 measures the first two. Also: [with the three axes](../../model/renders/robot-axes-dark.png),
 [on a light ground](../../model/renders/robot-hero-light.png), [once round](../../model/renders/robot-turntable.webp).*
 
-## Open, for the owner
+## Answered (CoS decision, 2026-12-19)
 
-| # | Question | Proposed |
+| # | Question | Answer |
 |---|---|---|
 | D1 | The app keeps its name | yes |
 | D2 | The app stops using the Windows accent colour and uses ink for controls | yes: colour then always means an axis or a state |

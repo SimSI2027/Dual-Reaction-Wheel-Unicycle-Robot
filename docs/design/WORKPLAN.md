@@ -66,12 +66,12 @@ if the owner says so. C1 and C2 as soon as the owner has answered D2 and D3, in 
 - Tuning from the app, saving anything to the robot, firmware updates from the app: not allowed by the rules, and not planned.
 - A new name. The app stays Balance Control ([BRAND](BRAND.md#names)).
 
-## Open, for the owner
+## Answered (CoS decision, 2026-12-19)
 
-| # | Question | Proposed |
+| # | Question | Answer |
 |---|---|---|
 | D1 | The app keeps its name | yes |
 | D2 | Ink instead of the Windows accent for controls (C1) | yes |
 | D3 | The new mark as the app's icon (C2) | yes, with 0.7.0 |
 | D4 | The Robot page stays as a page of its own beside the picture on the Drive page (B1) | yes: it serves a robot held in the hands, a replay, and showing the robot to someone |
-| Q45 | The app's wheel limit against the firmware's rule (A6) | as in the ledger |
+| Q45 | The app's wheel limit against the firmware's rule (A6) | the app keeps 60 at once; the firmware's rule stays as it is |

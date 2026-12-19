@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-19 (review F1 by Fable, bench mode, no robot, nothing sent or written to a chip, nothing changed under `firmware/`): open firmware 2.0.0 reviewed and found fit for a first supervised stand; the robot's recorded runs explained; bench day 2 reviewed, with a GO and NO GO list; brand, design system, eight screen specs, the Robot page in the app, the robot's model and renders; plans for what comes next (section 4c). Firmware 1.0.0 is on the robot. **Next: the owner's answers (section 4c), then [what must be ready](../firmware/BENCH-DAY-2-READINESS.md), then [bench day 2](../firmware/BENCH-DAY-2.md) (prompt in section 6).**
+Last update: 2026-12-19 (S18, first part, bench mode, no robot, nothing changed under `firmware/`): D1 to D4 and Q39 to Q46 answered or left open on purpose (section 4d, [S18-LOG](../firmware/S18-LOG.md)). Before it, the same day: review F1. Firmware 1.0.0 is on the robot. **Next: a clean-room session for the four tasks before the day (first prompt in section 6), then [what must be ready](../firmware/BENCH-DAY-2-READINESS.md), then [bench day 2](../firmware/BENCH-DAY-2.md) (second prompt).**
 
 ## 1. Current state
 
@@ -137,7 +137,7 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
   as a trial start and the single image has nothing to fall back to**, so confirm (flag 1024 gone) before anything else; **a wheel at 40 to 60 in the first 2 s is a normal start** when the robot was held half a
   degree off or let go late (abort at 60, or above 40 after 2 s); sideways is the narrow way, front to back is not; a measured sensor delay under 2 ms is a wrong measurement. **Q37: the review says keep 37.5**
   (the full turn's time is the wheels' fixed let-down, not the burst; owner still to decide). **Q38: both readings hold.** New questions for the owner, to be entered in `firmware/QUESTIONS.md` by the next
-  clean-room session: **Q39** start check 2° sideways instead of 3°; **Q40** what M3 promises for a start held off balance; **Q41** a let-down that follows the floor (a full turn in about 60 s instead of 117);
+  clean-room session (answers: section 4d): **Q39** start check 2° sideways instead of 3°; **Q40** what M3 promises for a start held off balance; **Q41** a let-down that follows the floor (a full turn in about 60 s instead of 117);
   **Q42** a trial with no confirmed image behind it is not given up for the count of its starts.
 - **F1, the robot's recorded runs** ([PROPOSALS-F1](../firmware-spec/PROPOSALS-F1.md), behaviour only): run 00 of 2026-12-16 ended at 0.7 s because **the body was still held until about 0.5 s**, 1.2 to 1.4° off, started
   while it was being moved (the data pack's own model shows it). 2.0.0 in simulation stands that start, with a wheel at 60 in one of eight. Eight proposals; the ones 2.0.0 does not meet yet: wheels above 30 after a start held
@@ -158,8 +158,17 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - **Plans**: [the app, 0.7.0](../design/WORKPLAN.md) (first what bench day 2 needs from the app, then the picture on the Drive page); [clean-room firmware tasks](../firmware/PLAN-F1.md) (nothing in the firmware has to
   change before the first stand; four small tasks before the day; then a let-down of the wheels that follows the floor); [ready for bench day 2?](../firmware/BENCH-DAY-2-READINESS.md);
   [the final review before a release](FINAL-REVIEW-F1.md).
-- **For the owner, new**: **D1** the app keeps its name (proposed: yes); **D2** the app's controls use ink, not the Windows accent colour, so that colour always means an axis or a state (yes); **D3** the new mark becomes
-  the app's icon with 0.7.0 (yes); **D4** the Robot page stays beside the picture on the Drive page (yes). Still open from this review: **Q39 to Q46** (sections 4b and 5).
+- **Asked of the owner, answered in section 4d**: **D1** the app keeps its name (proposed: yes); **D2** the app's controls use ink, not the Windows accent colour, so that colour always means an axis or a state (yes); **D3** the new mark becomes
+  the app's icon with 0.7.0 (yes); **D4** the Robot page stays beside the picture on the Drive page (yes). Also from this review: **Q39 to Q46** (sections 4b and 5).
+
+## 4d. Decisions of 2026-12-19 (each a CoS decision: the Chief of Staff, for the owner)
+
+- **D1** yes, the app stays "Balance Control". **D2** yes, ink for controls. **D3** yes, the new mark is the icon. **D4** yes, the robot picture beside the Drive page.
+- **Q39** yes: start check 2.0° sideways, 3.0° front to back. **Q43** yes: 0.4° in 0.5 s and 3 °/s. Both only refuse more.
+- **Q40** "no flywheel above 40" stays; M3's new rows are reported, not judged. **Q42** no change: three starts end a trial. **Q45** the app keeps 60 at once, SF-3 stays. The proposals for Q40 and Q42 would have loosened something.
+- **Q41** open until U6 (a turning test, so not bench day 2); in simulation it may be built, off by default. **Q44** open until 2.0.0 has been recorded standing.
+- **Q46** Claude Code runs the three build commands, in a clean-room session beside the bench session; the owner only gives the written flash approval on the day. Each write still needs the yes.
+- **Still to do in clean-room mode**: these answers into `firmware/QUESTIONS.md`. **Q37** was not part of it: 37.5 stays as built.
 
 ## 5. Next, in this order
 
@@ -177,15 +186,16 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 | Bench day 1 | 11 board values measured, sensor delay not valid, 1.0.0 back on ([09-open-points](../firmware-spec/09-open-points.md)) | done, 2026-12-16 |
 | S13 | its values and recordings, fill-and-build, the plan for day 2 ([S13-LOG](../firmware/S13-LOG.md)) | done |
 | S17 | pushing from the default mode, the full turn on a grippy floor ([S17-LOG](../firmware/S17-LOG.md)) | done |
-| **Next: bench day 2** | [BENCH-DAY-2](../firmware/BENCH-DAY-2.md), in bench mode: the last 5 values, GO or NO GO, then the first start of 2.0.0. **Each write to the chip needs the owner's yes on the day**: "never flash" holds until then | yes |
+| S18 | decisions recorded ([S18-LOG](../firmware/S18-LOG.md)); **still to do, clean-room mode: PLAN-F1 tasks 1 to 4, the verification, then further tasks** | begun |
+| **Then: bench day 2** | [BENCH-DAY-2](../firmware/BENCH-DAY-2.md), in bench mode: the last 5 values, GO or NO GO, then the first start of 2.0.0. **Each write to the chip needs the owner's yes on the day**: "never flash" holds until then | yes |
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
 
 **Open for bench day 2, to be settled on the day, motors running:**
 1. Is a spoken "stop" heard over the motors? Until that is shown, Space is the stop. *(F1: tried once in the 10 s run, step G2a; it counts only after three of three.)*
 2. Does "Go!" come early enough to let go? *(F1: yes by simulation; half a second late costs wheel speed, not the stand. Not the loudspeaker is measured but the soft start's length in the recording, step G1a.)*
 
-**Before bench day 2** ([its F1 review](../firmware/BENCH-DAY-2-REVIEW-F1.md), with the GO and NO GO list): **Q46, for the owner**: the build steps of the day write under `firmware/`, which the bench session may not;
-proposed: the owner runs those three commands in a plain PowerShell window. **The write tool does not cover 2.0.0 yet** (about 76 KB, pages 0 to 37, also on the way back) and lacks the day's two checksums: to be
+**Before bench day 2** ([its F1 review](../firmware/BENCH-DAY-2-REVIEW-F1.md), with the GO and NO GO list): **Q46, answered**: the build steps of the day write under `firmware/`, which the bench session may not;
+Claude Code runs them in a clean-room session beside it. **The write tool does not cover 2.0.0 yet** (about 76 KB, pages 0 to 37, also on the way back) and lacks the day's two checksums: to be
 prepared and tried on the simulated chip in a bench session before the day. The plan itself has its F1 changes: 16 pushes a set, delay between 2 and 10 ms, the reaction wheels' direction read again, "confirmed"
 before anything else, wheel limits 60 and 40.
 
@@ -203,7 +213,17 @@ test U9 need it). Until then both stay out of the app and the scripts.
 
 The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadmap.md). Background: [development log](development-log.md).
 
-## 6. Start prompt for the next session (bench day 2; Opus 5.5 High, the owner at the robot)
+## 6. Start prompts
+
+**First: S18, the rest (Opus 5.5 High, no robot)**
+
+> (Start with plain `claude`, a new conversation, **not** `.\bench.ps1`; if the session says BENCH MODE, stop.) Read .claude/CLAUDE.md, docs/firmware-spec/CLEANROOM.md, docs/development/LEDGER.md (section 4d), docs/firmware/S18-LOG.md, PLAN-F1.md,
+> REVIEW-F1.md, BENCH-DAY-2-REVIEW-F1.md, BENCH-DAY-2-READINESS.md, docs/firmware-spec/PROPOSALS-F1.md and firmware/QUESTIONS.md. Never reach for the private folder or vendor material; no forks, subagents or parallel workers; no robot, no flashing, no
+> signing key, no release; never loosen a limit or safety rule. Log in S18-LOG.md, one commit per step (as ED, no co-author lines), push only with push.ps1. 1. Enter D1 to D4 and Q39 to Q46 into QUESTIONS.md as the ledger has them. 2. PLAN-F1 tasks 1 to 4,
+> each with tests. 3. Full acceptance campaign over 20 seeds, emulated chip, fill_and_build.py dry run with test values; rebuild the bench programs if anything in them changed, and update every checksum; tick the done lines in
+> BENCH-DAY-2-READINESS.md. 4. Further PLAN-F1 tasks that need no robot data, the let-down that follows the floor first (in simulation, off by default: Q41), one commit each. Finish: tests, CI and Privacy green, ledger updated.
+
+**Then: bench day 2 (Opus 5.5 High, the owner at the robot)**
 
 > (Start with `.\bench.ps1`: this day needs the private images and the write tool.) Read .claude/CLAUDE.md and follow it strictly (change nothing under `firmware/`; no forks, subagents or parallel
 > workers; create no signing key). Read docs/development/LEDGER.md (section 5: the two open items of the day; Q36 is approved), PRIVATE/private/LEDGER.md, docs/firmware/S13-LOG.md, docs/firmware/BENCH-GUIDE.md (its rules), docs/firmware/BENCH-DAY-2.md, docs/firmware/BENCH-DAY-2-REVIEW-F1.md (its GO and NO GO list is the day's) and docs/firmware/BENCH-DAY-2-READINESS.md (if a line there is open, say so and do not begin).

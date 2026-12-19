@@ -7,18 +7,18 @@
 
 ## 1. The owner has decided
 
-- [ ] **Q46**: who runs the three build commands on the day (proposed: the owner, in a plain PowerShell window; a bench session may change nothing under `firmware/`).
+- [x] **Q46**: who runs the three build commands on the day: Claude Code, in a clean-room session beside the bench session (CoS decision, 2026-12-19; a bench session may change nothing under `firmware/`).
 - [ ] **A new flash approval** for the day, in the owner's words: which programs may be written (the bench program, open firmware 2.0.0, and the way back), on which day. The standing rule is "never flash"; the
       approval of 2026-12-14 is over.
 - [ ] The day's limits, as the plan has them: standing only, no driving and no turning; first run 3 s, then 10 s, then 30 s; wheels 60 at any time and 40 after 2 s.
 - [ ] Whether 2.0.0 may stay on the robot after three good runs of 30 s (H2), or goes back in any case.
-- [ ] Q40 and Q42 answered, or the day goes ahead with them open and the plan's own limits (it can: neither changes the firmware before the first start).
+- [x] Q40 and Q42 answered (CoS decision, 2026-12-19): neither limit nor rule changes; three resets still end a trial, so E6a counts.
 
 ## 2. Clean-room work is done ([PLAN-F1](PLAN-F1.md), part 1)
 
 - [ ] Task 1: `sensor_delay.py` answers NO RESULT under 2 ms and prints each wheel's direction.
 - [ ] Task 2: `fill_and_build.py` checks the reaction wheels' directions and prints the three lines about the trial.
-- [ ] Task 3: M3's new rows are in the acceptance report (reported, not judged, while Q40 is open).
+- [ ] Task 3: M3's new rows are in the acceptance report (reported, not judged: Q40).
 - [ ] Task 4: H7 has the rows for the counting of resets.
 - [ ] All host tests, acceptance and Monte Carlo green on the commit that will be built; the step time under 2.0 ms in the emulation.
 - [ ] The commit to build is named in the ledger. Nothing under `firmware/` changes between that commit and the day, except the five values on the day.

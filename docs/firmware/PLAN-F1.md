@@ -63,14 +63,16 @@ None changes the firmware's control law. The day can go ahead without task 5.
 
 ## Questions that gate tasks
 
-| Question | Gates | Proposed |
+**Answered on 2026-12-19 (CoS decision), reasons in [S18-LOG](S18-LOG.md).** Where an answer differs from what a task above proposes, the answer counts.
+
+| Question | Gates | CoS decision |
 |---|---|---|
-| Q39 | 9 | 2.0° sideways, 3.0° front to back |
-| Q40 | 3 (limits), 10 | 40 at the balance point, 60 within 1°, until the soft start does better |
-| Q41 | 12 | yes, after U6 |
-| Q42 | 7 | the count does not end a trial while no other slot is confirmed |
-| Q43 | 8 | 0.4° in 0.5 s and 3 °/s |
-| Q44 | 17 | the place, not the rocking; if both cannot be had, the owner chooses |
-| Q46 | the day itself | the owner runs the three build commands in a plain PowerShell window |
+| Q39 | 9 | yes: 2.0° sideways, 3.0° front to back |
+| Q40 | 3 (limits), 10 | "no flywheel above 40" stays; the new rows are reported, not judged, until the soft start does better |
+| Q41 | 12 | open until U6; may be built and proven in simulation, off by default |
+| Q42 | 7 | no: three starts end a trial, as Q10 says. Task 7 falls away |
+| Q43 | 8 | yes: 0.4° in 0.5 s and 3 °/s |
+| Q44 | 17 | open until 2.0.0 has been recorded standing |
+| Q46 | the day itself | Claude Code runs the three build commands, in a clean-room session |
 
 All are in the [ledger](../development/LEDGER.md).

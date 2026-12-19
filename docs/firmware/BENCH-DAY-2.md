@@ -10,8 +10,9 @@ Owner = at the robot. PC = whoever sits at the computer. `<USB>` = the robot's U
 
 **Changed by the F1 review (2026-12-19), marked *(F1)*:** why, and the GO and NO GO list in one place, in [BENCH-DAY-2-REVIEW-F1](BENCH-DAY-2-REVIEW-F1.md). Nothing was loosened.
 
-***(F1)* Who builds.** A2, A3 and D1 write under `firmware/` (build output, and D1 the five values into `board_config.h`). A bench session may not change anything there. **The owner runs these three in a
-plain PowerShell window of his own** and reads their last lines to the PC, or does A2 and A3 the day before. The PC only reads the files they made. *(For the owner to confirm before the day.)*
+***(F1)* Who builds.** A2, A3 and D1 write under `firmware/` (build output, and D1 the five values into `board_config.h`). A bench session may not change anything there. **Claude Code runs these
+three in a clean-room session beside the bench session that leads the day** (Q46, CoS decision 2026-12-19); A2 and A3 may be done the day before. The bench session only reads the files they made. The clean-room session
+cannot open the private folder, so before D1 the bench session puts sanitised copies of the two delay recordings into `docs/research/data-pack/incoming/`. The owner's yes before each write is unchanged.
 
 ## A. Prepare
 
