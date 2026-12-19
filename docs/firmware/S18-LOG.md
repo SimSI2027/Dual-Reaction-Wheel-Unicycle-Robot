@@ -168,3 +168,17 @@ the image starts. The answers are those of `review-f1/trial.c`. **Q42 keeps this
   the event that belongs to it; one F1 is left out for it each time. Proven on the linked program (`test_rules.py`): the state frame says off, *starting*, running, off in a free start; off, *starting*, fault hold in a held one, reason 11, and never "running".
 - **14**: the list S1 to S7 is in [BENCH-DAY-2](BENCH-DAY-2.md), part G, with the reading that proves each. S1 to S3 move nothing. **S8 (a damaged stop) cannot be done**: no tool may send such a frame, and none should without the owner's approval.
 - **5, 13 and 21 are skipped**: their rows ask for the owner's agreement first.
+
+### Step 5, PLAN-F1 task 18: what makes a robot rock
+
+- **It is the sensor's delay**, as with the throw at the start (task 11). New script `rocking.py` gives both, by delay (belt model, 160 robots, two minutes each; middle / 19 of 20):
+
+| Sensor later than in the recordings by | Rocking, first 10 s | Rocking, last 10 s | Throw at a start 1.25° off |
+|---|---|---|---|
+| 0 ms | 1.2 / 2.5 °/s | 1.2 / 2.1 °/s | 16 / 23 °/s |
+| 5 ms | 1.5 / 9.9 | 1.9 / 6.0 | 20 / 31 |
+| 10 ms | 6.0 / **28.3** | 4.3 / **27.7** | 31 / **56** |
+
+- The review's one robot of 40 was one with 10 ms; its neighbours in that group do the same. They rock from the first second and stand. It more than doubles in 2 of 159 robots, so growth is rare in simulation.
+- **For bench day 2:** if part C measures a long delay, expect rocking, and look at it in the first 3 s run before a longer one. If it measures a short one, there is nothing to repair here.
+- Left in the plan: 16, 17, 19 and 20 wait for recordings or the measured delay; 5, 13 and 21 for the owner. **Step 5 ends here.**

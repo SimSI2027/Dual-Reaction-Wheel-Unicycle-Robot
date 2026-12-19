@@ -64,7 +64,7 @@ None changes the firmware's control law. The day can go ahead without task 5.
 ## Questions that gate tasks
 
 **Done in S18** (2026-12-19, [S18-LOG](S18-LOG.md)): tasks 1, 2, 3, 4, 6, 8, 9 (one part of its test not met, see the log), 14, 15, and 12 (built and proven, in no build for the robot until U6 and the owner's yes). Looked into without a
-change: 10 and 11. Skipped, the owner's agreement is missing: 5, 13, 21.
+change: 10, 11 and 18 (11 and 18 hang on the sensor's delay, so on bench day 2; `rocking.py` measures both). Skipped, the owner's agreement is missing: 5, 13, 21.
 
 **Answered on 2026-12-19 (CoS decision), reasons in [S18-LOG](S18-LOG.md).** Where an answer differs from what a task above proposes, the answer counts.
 
