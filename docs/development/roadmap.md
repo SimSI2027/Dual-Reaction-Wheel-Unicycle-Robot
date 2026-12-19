@@ -24,6 +24,15 @@ removes that. It needs a firmware change.
 
 **Nothing in this repository writes firmware**, and its safety rules forbid it again since that session.
 
+**The open firmware** (2.0.0, in `firmware/`, never on a robot) was reviewed on 2026-12-19 and found fit for a first supervised stand. What comes next, in order:
+[what must be ready](../firmware/BENCH-DAY-2-READINESS.md), [bench day 2](../firmware/BENCH-DAY-2.md), then the [clean-room plan](../firmware/PLAN-F1.md).
+
+## 2a. The app, 0.7.0: the robot on the screen
+
+The [work plan](../design/WORKPLAN.md): first what bench day 2 needs from the app, then the robot's picture on the Drive page and the screens round it
+([brand](../design/BRAND.md), [design system](../design/DESIGN-SYSTEM.md), [screens](../design/SCREENS.md)). Before any release:
+[the final review](FINAL-REVIEW-F1.md).
+
 ## 3. Bike: battery and charger
 
 The reading drops from 4.2 to between 2.4 and 3.6 V per cell while the reaction wheel runs fast, and

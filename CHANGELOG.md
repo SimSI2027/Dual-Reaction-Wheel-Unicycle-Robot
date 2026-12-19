@@ -9,6 +9,14 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **A Robot page**: the unicycle drawn in three dimensions, leaning as the readings say, with the dot under its weight on the floor, the two directions it can fall in, and one arrow for what the motors of each axis
+  do (the drive wheel front to back, reaction wheels A − B sideways, A + B turning). Beside it each axis in numbers. Leans up to 10° are drawn 4 times larger, and the page says so; the motors' push is worked out from the
+  status lines. The page only shows and cannot send. A live run still has to be watched on the Drive page, because leaving it stops the run. The robot's sizes in the picture are assumed, not measured yet
+  ([screens](docs/design/SCREENS.md#robot)).
+- **Three axis colours** (sideways blue, front to back violet, turning teal) in all three themes, and **live numbers in Bahnschrift**, whose figures are made to be read at a glance
+  ([brand](docs/design/BRAND.md), [design system](docs/design/DESIGN-SYSTEM.md)).
+- **The robot's model**: a Blender script that builds the robot from one file of sizes, with renders and a turntable ([model/](model/README.md)). Every size is assumed until bench day 2 measures the first two.
+
 - **Countdown start for the unicycle, as an experimental setting, off by default.** With *Start by itself* on, the app waits for Enter or a
   click, says which way to lean, counts three, two, one, go, and starts the robot at "go", with the last cue in very large text. Leaving the
   balance window starts the count again; Space, Esc, STOP and the word "stop" end it; no word can begin it. The balance window is

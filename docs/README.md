@@ -31,6 +31,15 @@
 - [Clean-room rules](firmware-spec/CLEANROOM.md) for the session that implements it
 - **[Status](firmware/STATUS.md)**: what works, what is missing, the road to the first standing test
 - Implementation, never run on a robot ([`firmware/`](../firmware/README.md)): [architecture](firmware/ARCHITECTURE.md), [review of the specification and terminology](firmware/REVIEW-S2.md), [review of 2.0.0 before its first start](firmware/REVIEW-F1.md) ([its studies](firmware/review-f1/README.md)), [work plan](firmware/WORKPLAN.md), [acceptance](firmware/ACCEPTANCE-S4.md), [control law](firmware/CONTROL.md), [gains](firmware/GAINS.md), [budget](firmware/BUDGET.md), [sines and cosines](firmware/TRIG-STUDY.md), [what the app needs](firmware/APP-CHANGES.md), session logs [S2](firmware/S2-LOG.md), [S3](firmware/S3-LOG.md), [S4](firmware/S4-LOG.md), [S5](firmware/S5-LOG.md), [S7](firmware/S7-LOG.md), [S9](firmware/S9-LOG.md), [S11](firmware/S11-LOG.md), [S12](firmware/S12-LOG.md), [S13](firmware/S13-LOG.md); at the robot: [bench guide](firmware/BENCH-GUIDE.md), [bench day 2](firmware/BENCH-DAY-2.md)
+- Review F1 (2026-12-19): [bench day 2 reviewed, with the GO and NO GO list](firmware/BENCH-DAY-2-REVIEW-F1.md), [ready for the day?](firmware/BENCH-DAY-2-READINESS.md), [proposals from the robot's recorded runs](firmware-spec/PROPOSALS-F1.md), [the clean-room plan](firmware/PLAN-F1.md)
+
+## Design
+
+- [Brand](design/BRAND.md): names, tagline, voice, colour, type, the mark
+- [Design system](design/DESIGN-SYSTEM.md): tokens, components, motion, themes, accessibility
+- [Key screens](design/SCREENS.md): a spec for each, with the Robot page as the worked example
+- [Work plan for the app, 0.7.0](design/WORKPLAN.md)
+- [The robot's model](../model/README.md): a Blender script, renders and a turntable, from one file of sizes (all assumed until measured)
 
 ## Development
 
@@ -39,6 +48,7 @@
 - [Development log](development/development-log.md)
 - [Design decisions](development/decisions.md)
 - [Safety audit](development/audit-2026-12.md)
+- [The final review before a release](development/FINAL-REVIEW-F1.md): what is checked, and what stops a release
 
 ## Research
 
@@ -61,6 +71,7 @@ toolkit/               the Python toolkit (stm32bc)
   tests/                         Python tests (fake serial port, fake Bluetooth, no hardware needed)
 protocol/              transmit whitelists, and test vectors shared by both languages
 docs/                  guides, one folder per robot, development notes, research (with the Ghidra scripts)
+model/                 the robot built in Blender from one file of sizes: script, renders, exports for the app
 build.ps1, Start-BalanceControl.ps1
 ```
 

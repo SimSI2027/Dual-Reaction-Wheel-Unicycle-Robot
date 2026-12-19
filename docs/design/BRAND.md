@@ -113,10 +113,15 @@ The wordmark is "Balance Control" in Bahnschrift SemiBold, sentence case, ink, t
 
 ## Pictures
 
-- **Our own artwork only.** The robot is drawn and rendered from our own measurements ([`model/`](../../model/README.md)). The vendor's manual and photographs are never copied or traced.
+- **Our own artwork only.** The robot is drawn and rendered from our own numbers ([`model/`](../../model/README.md)). The vendor's manual and photographs are never copied or traced.
 - The render's look: the robot on a graphite ground, lit from the upper left, the three axes drawn as thin arcs in their colours where a picture explains. No lens flares, no glow for its own sake.
 - Screenshots are made by the app itself (`--screenshots`), in demo mode, at 100 %.
 - What is assumed in a picture is said under it: the wheel's size and the sensor's height are not measured yet.
+
+![The robot on its one wheel: a drive wheel under a flat plate, two reaction wheels above it leaning together](../../model/renders/robot-hero-dark.png)
+
+*Rendered from [`model/dimensions.json`](../../model/dimensions.json). Every size in it is assumed until bench day 2 measures the first two. Also: [with the three axes](../../model/renders/robot-axes-dark.png),
+[on a light ground](../../model/renders/robot-hero-light.png), [once round](../../model/renders/robot-turntable.webp).*
 
 ## Open, for the owner
 

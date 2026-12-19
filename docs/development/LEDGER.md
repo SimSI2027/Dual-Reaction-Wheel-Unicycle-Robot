@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-17 (session S17, clean-room mode, no robot): the default mode commits and pushes; a full turn on a grippy floor meets its limit ([S17-LOG](../firmware/S17-LOG.md)). Firmware 1.0.0 is on the robot. **Next: [bench day 2](../firmware/BENCH-DAY-2.md) (prompt in section 6).**
+Last update: 2026-12-19 (review F1 by Fable, bench mode, no robot, nothing sent or written to a chip, nothing changed under `firmware/`): open firmware 2.0.0 reviewed and found fit for a first supervised stand; the robot's recorded runs explained; bench day 2 reviewed, with a GO and NO GO list; brand, design system, eight screen specs, the Robot page in the app, the robot's model and renders; plans for what comes next (section 4c). Firmware 1.0.0 is on the robot. **Next: the owner's answers (section 4c), then [what must be ready](../firmware/BENCH-DAY-2-READINESS.md), then [bench day 2](../firmware/BENCH-DAY-2.md) (prompt in section 6).**
 
 ## 1. Current state
 
@@ -144,6 +144,23 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
   at the balance point, a jolt front to back of 54 °/s in 1 of 20 starts 1.25° off, and it creeps 3 to 5 cm in 30 s where today's robot keeps within 1. For the owner: **Q43** how still for a start (0.4° in 0.5 s?),
   **Q44** creep or hold the place, **Q45** the app's wheel limit of 60 against SF-3's 60 for 1 s.
 
+## 4c. Review F1: design, model and the plans (2026-12-19, not released)
+
+- **Brand** ([BRAND](../design/BRAND.md)): the project's name confirmed; the app stays **Balance Control**; tagline "See what it takes to stand on one wheel."; three axis colours (sideways blue, front to back violet,
+  turning teal) beside the state colours; Bahnschrift for read-outs; a mark of the robot's own outline, drawn from numbers ([sheet](../design/mark/mark-sheet.png)).
+- **Design system** ([DESIGN-SYSTEM](../design/DESIGN-SYSTEM.md)) and **eight screen specs** ([SCREENS](../design/SCREENS.md)). In the app, unreleased: the axis, picture and ink colours in all three themes, every live
+  number in Bahnschrift, and the **Robot page**: the robot drawn in three dimensions, leaning as it leans, with the dot under its weight on the floor and one arrow for each axis's motors. It only shows; a test holds that
+  it cannot send. 850 C# tests, 616 Python.
+- **Found while building it: a live run cannot be watched on the Robot page**, because leaving the Drive page stops the run, by rule. The picture therefore goes onto the Drive page next (work plan B1). The page serves a
+  robot held in the hands, a replay, and showing the robot to someone.
+- **The robot's model** ([model/](../../model/README.md)): a Blender script, renders, a turntable, exports for the app. **Every size in it is assumed**; the drive wheel's size and the sensor's height come from bench
+  day 2 (B9, B10). Which way a positive reading leans or turns is confirmed on that day too (C7a); until then the app's picture uses no "left" or "right".
+- **Plans**: [the app, 0.7.0](../design/WORKPLAN.md) (first what bench day 2 needs from the app, then the picture on the Drive page); [clean-room firmware tasks](../firmware/PLAN-F1.md) (nothing in the firmware has to
+  change before the first stand; four small tasks before the day; then a let-down of the wheels that follows the floor); [ready for bench day 2?](../firmware/BENCH-DAY-2-READINESS.md);
+  [the final review before a release](FINAL-REVIEW-F1.md).
+- **For the owner, new**: **D1** the app keeps its name (proposed: yes); **D2** the app's controls use ink, not the Windows accent colour, so that colour always means an axis or a state (yes); **D3** the new mark becomes
+  the app's icon with 0.7.0 (yes); **D4** the Robot page stays beside the picture on the Drive page (yes). Still open from this review: **Q39 to Q46** (sections 4b and 5).
+
 ## 5. Next, in this order
 
 **The open-firmware series** (owner's plan, 2026-12-14):
@@ -172,6 +189,8 @@ proposed: the owner runs those three commands in a plain PowerShell window. **Th
 prepared and tried on the simulated chip in a bench session before the day. The plan itself has its F1 changes: 16 pushes a set, delay between 2 and 10 ms, the reaction wheels' direction read again, "confirmed"
 before anything else, wheel limits 60 and 40.
 
+**The day is set only when every line of [the readiness list](../firmware/BENCH-DAY-2-READINESS.md) has its yes**: the owner's decisions (a new flash approval among them), [PLAN-F1](../firmware/PLAN-F1.md) tasks 1 to 4 in a clean-room session, the write tool in a bench session, [WORKPLAN](../design/WORKPLAN.md) group A in the app.
+
 Before the first open firmware on the robot: [what the app needs](../firmware/APP-CHANGES.md) (at least its points 1 and 2).
 
 Besides: **0.6.2 on the unicycle**, owner at the robot, firmware 1.0.0: one normal supervised run with the recording checked afterwards (and
@@ -187,7 +206,7 @@ The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadma
 ## 6. Start prompt for the next session (bench day 2; Opus 5.5 High, the owner at the robot)
 
 > (Start with `.\bench.ps1`: this day needs the private images and the write tool.) Read .claude/CLAUDE.md and follow it strictly (change nothing under `firmware/`; no forks, subagents or parallel
-> workers; create no signing key). Read docs/development/LEDGER.md (section 5: the two open items of the day; Q36 is approved), PRIVATE/private/LEDGER.md, docs/firmware/S13-LOG.md, docs/firmware/BENCH-GUIDE.md (its rules) and docs/firmware/BENCH-DAY-2.md.
+> workers; create no signing key). Read docs/development/LEDGER.md (section 5: the two open items of the day; Q36 is approved), PRIVATE/private/LEDGER.md, docs/firmware/S13-LOG.md, docs/firmware/BENCH-GUIDE.md (its rules), docs/firmware/BENCH-DAY-2.md, docs/firmware/BENCH-DAY-2-REVIEW-F1.md (its GO and NO GO list is the day's) and docs/firmware/BENCH-DAY-2-READINESS.md (if a line there is open, say so and do not begin).
 > Lead me through BENCH-DAY-2 from A to H, one short instruction at a time, and wait for my answer each time. Ask for my explicit yes before every write to the chip, and read me the checksum first.
 > The sensor delay comes from sensor_delay.py only, the build from fill_and_build.py only; never change a limit or a number to get a GO. Start 2.0.0 only if every point of part D is met, with spoken
 > levelling and a countdown, everything recorded. If anything moves that should not: tell me to switch off, stop for the day. Log everything.
