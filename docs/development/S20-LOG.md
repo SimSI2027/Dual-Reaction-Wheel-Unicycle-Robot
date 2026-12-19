@@ -49,3 +49,11 @@ word; shown, spoken, recorded), `BenchDayUiTests`, and Space and Esc through the
   instruction talking over the reason. Six were caught; the age of a reading was not. `A_reading_counts_for_the_moment_it_arrived` is there since, and catches it.
 
 962 C# tests pass (910 before), 616 Python tests, ruff clean.
+
+## Step 3: the plan of the day and the readiness list (done)
+
+- [BENCH-DAY-2](../firmware/BENCH-DAY-2.md): the decisions at the top; "Bench day" on (E3) and read beside Start before every Arm (F, F1, G2, G3); F8 is the app, no longer a hand over Space; a stop by it counts as a stop by a safety
+  rule, so no further run that day; S7 has no link, so the setting cannot help there. Part H now ends with firmware 1.0.0 back and seen running; copying the recordings comes before it (H1a). It goes back after a NO GO or a day stopped half way too.
+- [The readiness list](../firmware/BENCH-DAY-2-READINESS.md): the limits, "2.0.0 does not stay" and the empty chair at Space are ticked. New and open: the setting seen on before every start, and the evening before with the
+  loudspeaker on. The flash approval stays open: the user types it in the bench session on the day.
+- [The GO list](../firmware/BENCH-DAY-2-REVIEW-F1.md) says the same.

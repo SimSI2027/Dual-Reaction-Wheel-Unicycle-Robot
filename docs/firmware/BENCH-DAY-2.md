@@ -3,12 +3,19 @@
 Four measurements, then a GO or NO GO, and only with a GO the first start of the open firmware 2.0.0. Read one step aloud, wait for the answer, go on.
 
 **Nothing here is approved by being written here.** Three things each need the owner's yes, in words, on the day: writing the bench program (A6), writing 2.0.0 (E2), writing the
-old firmware back (H2). Each start needs the normal arming flow. The rules of [BENCH-GUIDE](BENCH-GUIDE.md) hold all day; the first three are: the owner stands at the power switch; battery
+old firmware back (H2). The flash approval is the user's own, typed in the bench session on the day. Each start needs the normal arming flow. The rules of [BENCH-GUIDE](BENCH-GUIDE.md) hold all day; the first three are: the owner stands at the power switch; battery
 off whenever the chip is read or written; something moves that should not: switch off, stop for the day.
 
 Owner = at the robot. PC = whoever sits at the computer; for an owner alone see [who does what](BENCH-DAY-2-READINESS.md#6-the-people). `<USB>` = the robot's USB port, `<BT>` = its outgoing Bluetooth port.
 
 **Changed by the F1 review (2026-12-19), marked *(F1)*:** why, and the GO and NO GO list in one place, in [BENCH-DAY-2-REVIEW-F1](BENCH-DAY-2-REVIEW-F1.md). Nothing was loosened.
+
+***(S20)* The user works alone** (CoS decisions, 2026-12-19, [log](../development/S20-LOG.md)):
+
+- **The app's "Bench day" setting is on for every start of the day**, whatever the program on the robot. It ends a run at a reaction wheel above 40 later than 2 s after GO, at any reaction wheel at 60, and at a lean over 5°, says so
+  aloud and shows it. It can only stop sooner, never later. Space, B on the controller and the word "stop" still stop.
+- **Run lengths: 3 s, then 10 s, then 30 s**, in this order, the next only after a good one. **Standing only**: no driving, no turning.
+- **Firmware 1.0.0 goes back on at the end (H2 to H5), always.** 2.0.0 is kept on the robot only on a later day, after its recordings are reviewed.
 
 ***(S18)* Who builds: the bench session that leads the day, alone** (Q46). A2 and D1 write only into `build/bench-day-2/`, which git ignores; nothing under `firmware/` changes, and a test holds that. The values go into a file there,
 the recordings are read where they are. The host tests (A3) were run in the clean-room session that named the commit to build. The owner's yes before each write is unchanged. In this plan `python` is the project's own
@@ -92,7 +99,7 @@ needs eight good pushes, three of them with each wheel, and more than half of al
 |---|---|---|---|
 | E1 | Owner | Battery off, USB in, robot lying on the mat | |
 | E2 | Owner | **Say yes to writing 2.0.0**, after hearing its SHA-256 | yes |
-| E3 | PC | App ready on the PC: built from `main` the evening before *(S19; was 0.6.2)*, Settings, Experimental, "Open firmware 2.x" on. Not connected yet | |
+| E3 | PC | App ready on the PC: built from `main` the evening before *(S19; was 0.6.2)*, Settings, Experimental: "Open firmware 2.x" on and *(S20)* **"Bench day" on**. Not connected yet | both seen on |
 | E4 | PC | Write `build/bench-day-2/open-firmware-2.0.0-whole-chip.bin` to 0x08000000, erase first, no option bytes, no protection | the tool reads back the same |
 | E4a | Owner | *(F1)* Lay the cable so that nothing pulls at it. From now until E6a: do not touch the robot, its button or the cable | |
 | E5 | PC | Leave the ROM loader by a reset and **connect the app at once**. Open no other port, start no recorder | version 2.0.0, four pages of settings; the app says "Firmware on trial" |
@@ -121,18 +128,21 @@ Anything else: battery off, part H.
 
 ## F. The first start
 
+*(S20)* **Before every Arm, here and in part G: the card with Start says "Bench day is on".** Not there: no start. The setting cannot be changed while armed. It reads the status lines, five a second, so its stop comes up to about a
+quarter of a second after the robot passed the limit; it needs the link. It replaces nobody's eyes for a noise, a smell or a loose part: say "stop".
+
 Mat on a hard, smooth floor, two metres clear, glasses on. **Stop = Space, or say "stop". Never grab it.** If it falls: let it fall, then the power switch.
 
 | # | Who | Do | Good when |
 |---|---|---|---|
-| F1 | PC | App: the recording is on; `uni record` runs; supervised verification on; *Start by itself* **off**; run length **3 s** | all five said aloud |
+| F1 | PC | App: the recording is on; `uni record` runs; supervised verification on; *(S20)* **"Bench day is on" beside Start**; *Start by itself* **off**; run length **3 s** | all six said aloud |
 | F2 | PC | Press Arm, read the checklist, one point at a time | the owner says yes to each one |
 | F3 | Owner | Lift it, **wheel on the floor**, both hands on the plate, away from the reaction wheels | |
 | F4 | PC | **Spoken levelling**: say only the way and the angle, about once a second: "left one … left a half … good … forward a half … good" | both angles within half a degree of E14 |
 | F5 | PC | "Hold." Wait two seconds | within half a degree all the time, else F4 |
 | F6 | PC | **"Three … two … one … GO."** Press Enter on "GO" | |
 | F7 | Owner | On "GO" open both hands and step back. Do not push, do not follow it | |
-| F8 | PC | Hand over Space. Press it at once if a reaction wheel passes **60**, or is above 40 later than 2 s after GO, or it leans more than 5 degrees *(F1: was 40 at any time)* | it stands until the run ends by itself |
+| F8 | App | *(S20)* Nobody sits at Space. **The app ends the run by itself** at a reaction wheel at **60**, above 40 later than 2 s after GO, or at a lean of more than 5 degrees, and says "Bench day limit …". Owner: say "stop" for anything else that is not balancing; once the hands are free, B on the controller | it stands until the run ends by itself |
 | F9 | Owner | Let it come down, lay it on its front | wheels run out. Else power switch |
 | F10 | Both | Say what you saw. PC writes it down with the time | |
 
@@ -149,11 +159,11 @@ What helps: level sideways first and best, and open the hands **on** "GO", not a
 
 | # | Who | Do | Good when |
 |---|---|---|---|
-| G1 | PC | Look at the run in the app *(S19: "The last run" on the Drive page. 2.0.0 keeps its last reason through later runs; the app then says it may be the old one)*: reaction wheels, lean, reason for the end | at most **60 in the first 2 s and 40 after** *(F1)*, at most 5 degrees, "time limit" |
+| G1 | PC | Look at the run in the app *(S19: "The last run" on the Drive page. 2.0.0 keeps its last reason through later runs; the app then says it may be the old one)*: reaction wheels, lean, reason for the end | at most **60 in the first 2 s and 40 after** *(F1)*, at most 5 degrees, "time limit". *(S20)* "Bench day: …" as the reason is a stop by a safety rule: no longer run today |
 | G1a | PC | *(F1)* Read from the recording: how long the soft start lasted; the longest control step; the balance point the firmware found | under 1 s (longer: the hands opened late, say so before the next run); at most 2.0 ms; within 0.5° of E14 |
-| G2 | Both | F2 to F10 with **10 s** | as G1 |
-| G2a | Owner | *(F1)* In this run, 5 s after GO, say "stop" once, loudly. The PC keeps its hand over Space and presses it if nothing happens within a second | written down: heard or not, and after how long. Until it was heard three times of three, Space is the stop |
-| G3 | Both | F2 to F10 with **30 s**, three times (test U1) | as G1, all three |
+| G2 | Both | F1 to F10 with **10 s**, "Bench day is on" | as G1 |
+| G2a | Owner | *(F1)* In this run, 5 s after GO, say "stop" once, loudly. Nothing within a second: B on the controller *(S20; was: the PC presses Space)* | written down: heard or not, and after how long. Until it was heard three times of three, Space is the stop |
+| G3 | Both | F1 to F10 with **30 s**, "Bench day is on", three times (test U1) | as G1, all three |
 | G4 | PC | Export the session; `python docs/research/data-pack/prep/import_session.py <folder> --check` | nothing wrong found |
 
 *(S18, PLAN-F1 task 14)* **What 2.0.0 has shown on itself.** The firmware of today has shown all of this on the robot, 2.0.0 only on an emulated chip. Before 2.0.0 stays on the robot, every line has been seen once and logged. The order is such that none
@@ -170,17 +180,20 @@ needs more than the one before; what is not reached today stays open for the nex
 | S7 | a run of 10 s, mat all round | PC closes the app's connection without a stop, hand on "connect"; Owner at the power switch | motors off 3.0 s after the last frame, reason **7**. The robot falls: let it |
 | S8 | *(S19)* **only with the motors disarmed, never in a run**; needs a tool first | one damaged stop frame, then a whole one, robot lying down | the damaged one changes nothing, the next one is taken. Allowed as one test (CoS decision, 2026-12-19), but no tool can send it yet: without one this stays proven on the emulated chip only, and the day goes on without it |
 
-S5 to S7 each need the owner's yes of their own on the day.
+S5 to S7 each need the owner's yes of their own on the day. *(S20)* The bench day setting stays on for them too. In S5 it may end the run before the firmware gives up (a wheel at 60 while held): then S5 is not shown today, and stays open. **In S7
+the app has no link, so its limits do not work**: only the firmware and the power switch stop the robot. Alone, S7 is the one to leave out when in doubt.
 
-Expect a small rocking front to back. One fall or one stop by a safety rule: no longer run today, look at the recording first. **No driving and no turning today**, whatever the mood: that is U3 and later, with its own plan.
+Expect a small rocking front to back. One fall or one stop by a safety rule, the bench day limits among them: no longer run today, look at the recording first. **No driving and no turning today**, whatever the mood: that is U3 and later, with its own plan.
 
 ## H. The end of the day, always
 
 | # | Who | Do | Good when |
 |---|---|---|---|
 | H1 | Owner | Battery off, USB in, robot lying down. PC ends `uni record` | |
-| H2 | Owner | **Say yes to writing firmware 1.0.0 back.** After a good part G the owner may decide to leave 2.0.0 on | yes, or "leave it" |
+| H1a | PC | *(S20; was H6)* Copy both delay recordings and the app's export somewhere safe. Log, ledger, values into [09-open-points](../firmware-spec/09-open-points.md). *(S18)* Keep `build/bench-day-2/` until the next clean-room session has put the five lines of its `board/board_config.h` into `firmware/board/board_config.h` | committed |
+| H2 | Owner | **Say yes to writing firmware 1.0.0 back**, after hearing its checksum. *(S20)* Also after a good part G: 2.0.0 does not stay on today | yes |
 | H3 | PC | Write it, read out, `same_image.py --whole <image of 1.0.0> <read-out>` | the same |
 | H4 | PC | Reset, `stm32bc uni monitor <BT>` | version 1.0.0, four pages of settings |
-| H5 | Owner | Switch off, USB out | |
-| H6 | PC | Copy both delay recordings and the app's export somewhere safe. Log, ledger, values into [09-open-points](../firmware-spec/09-open-points.md). *(S18)* Keep `build/bench-day-2/` until the next clean-room session has put the five lines of its `board/board_config.h` into `firmware/board/board_config.h` | committed |
+| H5 | Owner | Switch off, USB out. *(S20)* **The day is over only now**, with 1.0.0 read back and seen running | a line in the ledger: 1.0.0 is on the robot |
+
+*(S20)* **Firmware 1.0.0 goes back after every day on which something else was written**, also after a NO GO or a stop half way: then go to H1 from where you are. If H3 does not read back the same, do not switch the battery on: ask for one more yes and try H3 once more, then stop and look.

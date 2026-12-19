@@ -53,20 +53,20 @@ On the chip, lying down:
 The day:
 - [ ] Nothing moved today that should not have. No watchdog message.
 - [ ] Battery at least 24 V. Mat on a hard floor, two metres clear, glasses on, nobody else in the room. The owner rested, time left.
-- [ ] The app: recording on, `uni record` on, supervised verification on, run length **3 s**, its own stops said aloud (lean 8°, wheel 60).
+- [ ] The app: recording on, `uni record` on, supervised verification on, run length **3 s**, *(S20)* **"Bench day is on" beside Start**, its stops said aloud (a wheel at 60, above 40 later than 2 s after GO, a lean over 5°).
 - [ ] The owner knows: open the hands on "GO", step back, never grab it, stand clear of the reaction wheels.
 - [ ] The owner says "go".
 
 **At the start:** levelled within **half a degree sideways** and one degree front to back of today's balance point (E14), held for two seconds, then the count.
 
-**Stop at once** (Space; the owner lets it fall): a reaction wheel at 60; a wheel above 40 later than 2 s after GO; a lean of more than 5°; any sound or movement that is not balancing.
+**Stop at once** (*S20: the app does the first three by itself with its "Bench day" setting on; for the last one say "stop"*; the owner lets it fall): a reaction wheel at 60; a wheel above 40 later than 2 s after GO; a lean of more than 5°; any sound or movement that is not balancing.
 
 **The run was good** when: it stood to its time limit; wheels at most 60 in the first 2 s and 40 after; lean at most 5°; the soft start ended within 1 s; the longest step at most 2.0 ms; the firmware's balance point within half a
 degree of E14; reason for the end "time limit".
 
 **No further run today** after: one fall; one stop by a safety rule (a held start, reason 11, may be repeated once); a wheel at 60; anything that needed Space.
 
-**Leave 2.0.0 on the robot** (H2) only after three good runs of 30 s, and only if the owner says so.
+**2.0.0 does not stay on the robot** *(CoS decision, S20; was: after three good runs of 30 s, if the owner says so)*: firmware 1.0.0 goes back at the end of the day (H2 to H5). 2.0.0 is kept only on a later day, after its recordings are reviewed.
 
 ## For the day with turning (not this one)
 

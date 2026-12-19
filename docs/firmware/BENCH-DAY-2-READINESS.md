@@ -8,10 +8,10 @@
 ## 1. The owner has decided
 
 - [x] **Q46**: who runs the build commands on the day: Claude Code, in the bench session that leads the day (CoS decision, changed in S18, 2026-12-19). They read and write only in `build/bench-day-2/`; nothing under `firmware/` changes.
-- [ ] **A new flash approval** for the day, in the owner's words: which programs may be written (the bench program, open firmware 2.0.0, and the way back), on which day. The standing rule is "never flash"; the
+- [ ] **A new flash approval** for the day, *(S20)* the user's own, typed in the bench session on the day (nothing written earlier counts): which programs may be written (the bench program, open firmware 2.0.0, and the way back), on which day. The standing rule is "never flash"; the
       approval of 2026-12-14 is over.
-- [ ] The day's limits, as the plan has them: standing only, no driving and no turning; first run 3 s, then 10 s, then 30 s; wheels 60 at any time and 40 after 2 s.
-- [ ] Whether 2.0.0 may stay on the robot after three good runs of 30 s (H2), or goes back in any case.
+- [x] The day's limits (CoS decision, S20, 2026-12-19): standing only, no driving and no turning; runs of 3 s, then 10 s, then 30 s; wheels 60 at any time and 40 after 2 s; a lean of 5°.
+- [x] Whether 2.0.0 may stay on the robot: **no** (CoS decision, S20). Firmware 1.0.0 goes back at the end of the day in any case (H2 to H5); 2.0.0 is kept only after its recordings are reviewed.
 - [x] Q40 and Q42 answered (CoS decision, 2026-12-19): neither limit nor rule changes; three resets still end a trial, so E6a counts.
 
 ## 2. Clean-room work is done ([PLAN-F1](PLAN-F1.md), part 1)
@@ -40,9 +40,11 @@
 - [x] *(S19)* A1: "on trial" and "confirmed" are shown plainly; a refused start says the firmware's reason.
 - [x] *(S19)* A4: after a stop, the reason is on the run card.
 - [x] *(S19)* A2 and A3 (level seen; sound check) are in, tried in the simulator only, **or** the day uses the count of bench day 1 by voice, as the plan says for the first start. The app's countdown start is not used for the first start in either case.
-- [ ] The app's own stops for the day are set and said aloud at the start: lean 8°, a wheel at 60, run length 3 s.
+- [x] *(S20)* The app's "Bench day" setting is built: it ends a run at a wheel above 40 later than 2 s after GO, at any wheel at 60, at a lean over 5°, shows it and says it. Tried in the simulator only, a recording of each stop ([log](../development/S20-LOG.md)).
+- [ ] *(S20)* **"Bench day" is on** (Settings, Experimental), seen as "Bench day is on" beside Start **before every start**, and its three stops and the run length (3 s first) are said aloud at the first one.
+- [ ] *(S20)* The evening before, against the simulator with the loudspeaker on: one run ended by the setting, its sentence heard where the owner will stand; and one ended by the spoken "stop" without a countdown. Heard by nobody yet: the proof in S20 had no sound.
 - [ ] Recording on; `uni record` works on the USB port with the robot lying down (listen only).
-- [ ] The app and the toolkit were tried against the simulator with firmware 2.0.0 the evening before: connect, read the version, arm, start, stop, the recording written. *(S19: the app did all of it against the simulator, but the evening before counts)*
+- [ ] The app and the toolkit were tried against the simulator with firmware 2.0.0 the evening before: connect, read the version, arm, start *(S20: with "Bench day" on)*, stop, the recording written. *(S19: the app did all of it against the simulator, but the evening before counts)*
 
 ## 5. On the table
 
@@ -73,12 +75,12 @@ For one person alone. Everything lies within reach of the mat **before** the bat
 | Writes to the chip | the session, with the private tool, only after the owner's own written yes for that one image |
 | The arming checklist (F2) | read one point at a time; the owner, at the robot, confirms each one; only then may the session arm. No blanket yes |
 | Spoken levelling and the count (F4 to F6) | the session, as in the counted runs of 2026-12-16. The app's bars show the same. The app's own countdown is **not** used for the first start |
-| The hand over Space (F8) | **nobody sits there.** See below |
+| The hand over Space (F8) | **the app, with "Bench day" on** *(S20)*; the owner says "stop" for everything it cannot see |
 | Writes down what was seen (F10) | the owner says it, the session writes it with the time |
 
-- [ ] **The empty chair at Space is decided (owner, in words, before the day).** The plan wants a person who presses Space at a wheel above 40 later than 2 s after GO, or at a lean of more than 5°. Alone, what is left is: the app's own
-      stops (a wheel at 60 at once, 8°), the firmware's, the word "stop", the controller's B button once the hands are free, and the power switch. None of them does the 40 or the 5°; they would be looked at after each run only. So
-      either a second person sits at the PC for part F and G, or the owner decides otherwise. Until then this line is open, and **part F does not begin**. Parts A to E do not need it.
+- [x] **The empty chair at Space is decided** (CoS decision, S20, 2026-12-19): the app takes it. With "Bench day" on it ends a run at a wheel above 40 later than 2 s after GO, at any wheel at 60, and at a lean over 5°. It can only
+      stop sooner than without it. **What it cannot do**: it sees five status lines a second, so it acts up to about a quarter of a second late; it needs the link; it hears no noise and sees no loose part. For those there are the word
+      "stop" (listened for while armed), the controller's B button once the hands are free, the firmware's own rules, and the power switch, which stays the only sure stop.
 - [ ] The owner is rested and has the time: the day takes several hours, and no step is hurried. A pause after part C and before part F.
 - [ ] Somebody outside knows that the day is on, and calls at an agreed time.
 - [ ] The owner has read the plan once in full, and knows by heart: **open the hands on "GO", step back, never grab it, stand clear of the reaction wheels, the power switch once it is down.**
@@ -97,12 +99,12 @@ The whole day in one list; the steps are in the [plan](BENCH-DAY-2.md).
 4. **B**, battery off: marks, drive direction, five turns twice, measure the wheel and the sensor's height.
 5. **C**, on the cushions: sixteen pushes, look after the first four; the whole once more. Battery off. Pause.
 6. **D**: fill in the values, build (a little over two minutes), compare with the paper. GO or part H.
-7. **E**: *Yes no. 2*: write 2.0.0. Connect at once, one minute hands off, "Firmware confirmed". Only then read out.
+7. **E**: *Yes no. 2*: write 2.0.0. "Bench day" on in the app. Connect at once, one minute hands off, "Firmware confirmed". Only then read out.
 8. **E8 to E14**, lying and held: nothing moves by itself; today's balance point. Pause.
-9. **F**: the first start, 3 s, only if the line about Space is decided.
-10. **G**: 10 s, then 30 s three times, then S5 to S7, each with its own yes. The first fall or stop by a rule ends the runs.
-11. **H**: *Yes no. 3*: firmware 1.0.0 back, or "leave it" after three good runs of 30 s. Switch off, USB out.
-12. Copy the recordings, log, ledger.
+9. **F**: the first start, 3 s, "Bench day is on" seen before Arm.
+10. **G**: 10 s, then 30 s three times, then S5 to S7, each with its own yes; "Bench day is on" seen before each. The first fall or stop by a rule ends the runs.
+11. **H**: copy the recordings, log, ledger.
+12. **The last step, always**: *Yes no. 3*: firmware 1.0.0 back, read back the same, seen running. Switch off, USB out.
 
 ## 7. What ends the preparation with "not yet"
 
