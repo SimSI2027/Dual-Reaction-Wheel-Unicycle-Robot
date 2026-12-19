@@ -139,6 +139,10 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
   (the full turn's time is the wheels' fixed let-down, not the burst; owner still to decide). **Q38: both readings hold.** New questions for the owner, to be entered in `firmware/QUESTIONS.md` by the next
   clean-room session: **Q39** start check 2° sideways instead of 3°; **Q40** what M3 promises for a start held off balance; **Q41** a let-down that follows the floor (a full turn in about 60 s instead of 117);
   **Q42** a trial with no confirmed image behind it is not given up for the count of its starts.
+- **F1, the robot's recorded runs** ([PROPOSALS-F1](../firmware-spec/PROPOSALS-F1.md), behaviour only): run 00 of 2026-12-16 ended at 0.7 s because **the body was still held until about 0.5 s**, 1.2 to 1.4° off, started
+  while it was being moved (the data pack's own model shows it). 2.0.0 in simulation stands that start, with a wheel at 60 in one of eight. Eight proposals; the ones 2.0.0 does not meet yet: wheels above 30 after a start held
+  at the balance point, a jolt front to back of 54 °/s in 1 of 20 starts 1.25° off, and it creeps 3 to 5 cm in 30 s where today's robot keeps within 1. For the owner: **Q43** how still for a start (0.4° in 0.5 s?),
+  **Q44** creep or hold the place, **Q45** the app's wheel limit of 60 against SF-3's 60 for 1 s.
 
 ## 5. Next, in this order
 

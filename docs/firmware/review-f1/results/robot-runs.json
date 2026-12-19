@@ -1,0 +1,305 @@
+{
+ "2026-12-16-a-00": {
+  "seconds_on": 0.72,
+  "lean_at_start": 1.97,
+  "pitch_at_start": -0.25,
+  "before": {
+   "lean_moved_last_0.5_s": 0.66,
+   "lean_moved_last_1_s": 0.84,
+   "rate_at_start_deg_s": 6.3,
+   "gyro_sd_deg_s": [
+    3.12,
+    3.46,
+    3.73
+   ]
+  },
+  "first_command": [
+   596,
+   159,
+   1632
+  ],
+  "pitch_rate_peak_first_0.5_s": 46.5,
+  "wheels_at_0.5_s": [
+   54,
+   -48
+  ],
+  "free": [
+   {
+    "balance_point": 3.0,
+    "from_s": 0.0,
+    "recorded_after_0.15_s": 2.59,
+    "free_path_after_0.15_s": 2.3
+   },
+   {
+    "balance_point": 3.0,
+    "from_s": 0.1,
+    "recorded_after_0.15_s": 2.49,
+    "free_path_after_0.15_s": 2.93
+   },
+   {
+    "balance_point": 3.0,
+    "from_s": 0.2,
+    "recorded_after_0.15_s": 2.83,
+    "free_path_after_0.15_s": 4.17
+   },
+   {
+    "balance_point": 3.0,
+    "from_s": 0.3,
+    "recorded_after_0.15_s": 3.01,
+    "free_path_after_0.15_s": 5.57
+   },
+   {
+    "balance_point": 3.0,
+    "from_s": 0.4,
+    "recorded_after_0.15_s": 3.59,
+    "free_path_after_0.15_s": 7.31
+   },
+   {
+    "balance_point": 3.0,
+    "from_s": 0.5,
+    "recorded_after_0.15_s": 4.81,
+    "free_path_after_0.15_s": 6.97
+   },
+   {
+    "balance_point": 3.4,
+    "from_s": 0.0,
+    "recorded_after_0.15_s": 2.59,
+    "free_path_after_0.15_s": 1.94
+   },
+   {
+    "balance_point": 3.4,
+    "from_s": 0.1,
+    "recorded_after_0.15_s": 2.49,
+    "free_path_after_0.15_s": 2.57
+   },
+   {
+    "balance_point": 3.4,
+    "from_s": 0.2,
+    "recorded_after_0.15_s": 2.83,
+    "free_path_after_0.15_s": 3.81
+   },
+   {
+    "balance_point": 3.4,
+    "from_s": 0.3,
+    "recorded_after_0.15_s": 3.01,
+    "free_path_after_0.15_s": 5.21
+   },
+   {
+    "balance_point": 3.4,
+    "from_s": 0.4,
+    "recorded_after_0.15_s": 3.59,
+    "free_path_after_0.15_s": 6.95
+   },
+   {
+    "balance_point": 3.4,
+    "from_s": 0.5,
+    "recorded_after_0.15_s": 4.81,
+    "free_path_after_0.15_s": 6.61
+   },
+   {
+    "balance_point": 3.8,
+    "from_s": 0.0,
+    "recorded_after_0.15_s": 2.59,
+    "free_path_after_0.15_s": 1.58
+   },
+   {
+    "balance_point": 3.8,
+    "from_s": 0.1,
+    "recorded_after_0.15_s": 2.49,
+    "free_path_after_0.15_s": 2.21
+   },
+   {
+    "balance_point": 3.8,
+    "from_s": 0.2,
+    "recorded_after_0.15_s": 2.83,
+    "free_path_after_0.15_s": 3.45
+   },
+   {
+    "balance_point": 3.8,
+    "from_s": 0.3,
+    "recorded_after_0.15_s": 3.01,
+    "free_path_after_0.15_s": 4.85
+   },
+   {
+    "balance_point": 3.8,
+    "from_s": 0.4,
+    "recorded_after_0.15_s": 3.59,
+    "free_path_after_0.15_s": 6.59
+   },
+   {
+    "balance_point": 3.8,
+    "from_s": 0.5,
+    "recorded_after_0.15_s": 4.81,
+    "free_path_after_0.15_s": 6.25
+   }
+  ]
+ },
+ "2026-12-16-a-01": {
+  "seconds_on": 30.11,
+  "lean_at_start": 3.43,
+  "pitch_at_start": 1.12,
+  "before": {
+   "lean_moved_last_0.5_s": 0.07,
+   "lean_moved_last_1_s": 0.33,
+   "rate_at_start_deg_s": -0.5,
+   "gyro_sd_deg_s": [
+    0.59,
+    0.31,
+    0.96
+   ]
+  },
+  "first_command": [
+   -158,
+   158,
+   -171
+  ],
+  "pitch_rate_peak_first_0.5_s": 1.0,
+  "wheels_at_0.5_s": [
+   -1,
+   4
+  ],
+  "free": [
+   {
+    "balance_point": 3.15,
+    "from_s": 0.0,
+    "recorded_after_0.15_s": 3.42,
+    "free_path_after_0.15_s": 3.6
+   },
+   {
+    "balance_point": 3.15,
+    "from_s": 0.1,
+    "recorded_after_0.15_s": 3.38,
+    "free_path_after_0.15_s": 3.68
+   },
+   {
+    "balance_point": 3.15,
+    "from_s": 0.2,
+    "recorded_after_0.15_s": 3.37,
+    "free_path_after_0.15_s": 3.54
+   },
+   {
+    "balance_point": 3.15,
+    "from_s": 0.3,
+    "recorded_after_0.15_s": 3.42,
+    "free_path_after_0.15_s": 3.57
+   },
+   {
+    "balance_point": 3.15,
+    "from_s": 0.4,
+    "recorded_after_0.15_s": 3.34,
+    "free_path_after_0.15_s": 3.23
+   },
+   {
+    "balance_point": 3.15,
+    "from_s": 0.5,
+    "recorded_after_0.15_s": 3.12,
+    "free_path_after_0.15_s": 2.36
+   }
+  ],
+  "standing": {
+   "lean_sd": 0.138,
+   "pitch_sd": 0.458,
+   "wheel_peak": [
+    13,
+    21
+   ],
+   "wheels_apart_mean": 8.2,
+   "place_range_counts": 97,
+   "heading_range": 3.0,
+   "pitch_rate_2_7_hz": 9.7,
+   "drive_command_2_7_hz": 501,
+   "pitch_rate_2_7_hz_by_5_s": [
+    5.6,
+    6.2,
+    7.0,
+    9.7,
+    13.9,
+    15.2
+   ]
+  }
+ },
+ "2026-12-16-a-02": {
+  "seconds_on": 30.07,
+  "lean_at_start": 3.07,
+  "pitch_at_start": 0.6,
+  "before": {
+   "lean_moved_last_0.5_s": 0.07,
+   "lean_moved_last_1_s": 0.13,
+   "rate_at_start_deg_s": -0.6,
+   "gyro_sd_deg_s": [
+    0.45,
+    0.4,
+    0.74
+   ]
+  },
+  "first_command": [
+   -30,
+   -13,
+   570
+  ],
+  "pitch_rate_peak_first_0.5_s": 26.5,
+  "wheels_at_0.5_s": [
+   0,
+   0
+  ],
+  "free": [
+   {
+    "balance_point": 3.19,
+    "from_s": 0.0,
+    "recorded_after_0.15_s": 3.06,
+    "free_path_after_0.15_s": 2.84
+   },
+   {
+    "balance_point": 3.19,
+    "from_s": 0.1,
+    "recorded_after_0.15_s": 3.06,
+    "free_path_after_0.15_s": 3.0
+   },
+   {
+    "balance_point": 3.19,
+    "from_s": 0.2,
+    "recorded_after_0.15_s": 3.08,
+    "free_path_after_0.15_s": 3.0
+   },
+   {
+    "balance_point": 3.19,
+    "from_s": 0.3,
+    "recorded_after_0.15_s": 3.03,
+    "free_path_after_0.15_s": 2.93
+   },
+   {
+    "balance_point": 3.19,
+    "from_s": 0.4,
+    "recorded_after_0.15_s": 2.86,
+    "free_path_after_0.15_s": 2.75
+   },
+   {
+    "balance_point": 3.19,
+    "from_s": 0.5,
+    "recorded_after_0.15_s": 2.58,
+    "free_path_after_0.15_s": 2.45
+   }
+  ],
+  "standing": {
+   "lean_sd": 0.202,
+   "pitch_sd": 0.516,
+   "wheel_peak": [
+    30,
+    31
+   ],
+   "wheels_apart_mean": 1.7,
+   "place_range_counts": 546,
+   "heading_range": 11.4,
+   "pitch_rate_2_7_hz": 6.42,
+   "drive_command_2_7_hz": 293,
+   "pitch_rate_2_7_hz_by_5_s": [
+    7.3,
+    14.1,
+    3.3,
+    3.7,
+    2.8,
+    5.2
+   ]
+  }
+ }
+}

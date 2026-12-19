@@ -22,6 +22,7 @@ Implementing session: read [CLEANROOM.md](CLEANROOM.md) first.
 | [07-bootloader.md](07-bootloader.md) | a Bluetooth update bootloader: flash layout, update protocol, verification, rollback, recovery by the ROM loader |
 | [08-acceptance.md](08-acceptance.md) | all acceptance tests: host, replay of the data pack, plant model, bench and robot |
 | [09-open-points.md](09-open-points.md) | what is not known yet, and how to find it out without vendor material |
+| [PROPOSALS-F1.md](PROPOSALS-F1.md) | proposals from the robot's recorded runs of 2026-12-16: behaviour only, not requirements until the owner agrees |
 
 ## Words
 

@@ -1,0 +1,126 @@
+{
+ "standing 30 s": {
+  "robots": 40,
+  "lean_sd": {
+   "middle": 0.09,
+   "19_of_20": 0.17,
+   "most": 0.17
+  },
+  "pitch_sd": {
+   "middle": 0.2,
+   "19_of_20": 0.3,
+   "most": 0.63
+  },
+  "wheel_peak": {
+   "middle": 9.0,
+   "19_of_20": 16.1,
+   "most": 19.0
+  },
+  "wheels_apart_mean": {
+   "middle": -0.03,
+   "19_of_20": 0.96,
+   "most": 3.84
+  },
+  "place_range_counts": {
+   "middle": 360.0,
+   "19_of_20": 520.45,
+   "most": 614.0
+  },
+  "heading_range": {
+   "middle": 0.44,
+   "19_of_20": 0.97,
+   "most": 0.99
+  },
+  "pitch_rate_2_7_hz": {
+   "middle": 1.45,
+   "19_of_20": 4.34,
+   "most": 21.82
+  },
+  "drive_command_2_7_hz": {
+   "middle": 82.75,
+   "19_of_20": 227.46,
+   "most": 794.53
+  }
+ },
+ "held 1.4 and 1.25 deg off, let go after 0.5 s": {
+  "robots": 299,
+  "wheel": {
+   "middle": 49.0,
+   "19_of_20": 64.0,
+   "most": 72.0,
+   "at_60_or_more": 35,
+   "over_30": 299
+  }
+ },
+ "1.4 and 1.25 deg off, let go with the start": {
+  "robots": 299,
+  "wheel": {
+   "middle": 16.0,
+   "19_of_20": 25.1,
+   "most": 76.0,
+   "at_60_or_more": 2,
+   "over_30": 4
+  }
+ },
+ "0.3 deg off, let go with the start": {
+  "robots": 299,
+  "wheel": {
+   "middle": 9.0,
+   "19_of_20": 19.0,
+   "most": 26.0,
+   "at_60_or_more": 0,
+   "over_30": 0
+  }
+ },
+ "held 0.3 deg off, let go after 0.5 s": {
+  "robots": 299,
+  "wheel": {
+   "middle": 34.0,
+   "19_of_20": 43.0,
+   "most": 51.0,
+   "at_60_or_more": 0,
+   "over_30": 217
+  }
+ },
+ "held at the balance point, let go after 0.5 s": {
+  "robots": 299,
+  "wheel": {
+   "middle": 31.0,
+   "19_of_20": 37.1,
+   "most": 42.0,
+   "at_60_or_more": 0,
+   "over_30": 197
+  }
+ },
+ "free start 1.25 deg off front to back": {
+  "robots": 100,
+  "pitch_rate_peak": {
+   "middle": 19.95,
+   "19_of_20": 54.4,
+   "most": 65.65
+  },
+  "drive_command_peak": {
+   "middle": 1316.0,
+   "19_of_20": 2247.7,
+   "most": 2649.0
+  }
+ },
+ "rocking at 2 to 7 Hz over 120 s": {
+  "robots": 40,
+  "first_10_s": {
+   "middle": 1.42,
+   "19_of_20": 4.57,
+   "most": 21.91
+  },
+  "last_10_s": {
+   "middle": 1.45,
+   "19_of_20": 5.68,
+   "most": 22.6
+  },
+  "last_over_first": {
+   "middle": 1.17,
+   "19_of_20": 1.91,
+   "most": 2.65
+  }
+ }
+}

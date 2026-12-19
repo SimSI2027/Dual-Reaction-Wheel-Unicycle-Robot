@@ -16,6 +16,13 @@ python turns.py b395 "-DBURST_COMMON=79.0f" q   # 39.5 for each burst
 python turns.py adapt2 "-DBLEED_ADAPT=2.0f" q   # the let-down follows the floor, up to 20 a second
 ```
 
+For the [proposals](../../firmware-spec/PROPOSALS-F1.md):
+
+```
+python robot_runs.py                            # the robot's three recorded runs of 2026-12-16, from the data pack (needs no copy)
+python as_the_robot.py                          # 2.0.0 in simulation, measured the same way
+```
+
 The Monte Carlo studies use the copy's own `firmware/scripts/monte_carlo.py`, from the copy's folder, with the compiler and the build folder named in the environment:
 
 | Study | Command, after `CC="python -m ziglang cc <flags>"` and `FW_MODEL_BUILD=<a name>` |
@@ -33,5 +40,7 @@ The Monte Carlo studies use the copy's own `firmware/scripts/monte_carlo.py`, fr
 | `turns.json` | 20 seeds a case, both drives: as built, 39.5 a burst, catch-up 8, let-down 15, let-down following the floor up to 20 and 30 |
 | `weak-motors-and-noise.json` | 2000 robots a case |
 | `trial.txt` | what the decision code answers |
+| `robot-runs.json` | the recorded runs: how still before the start, free or held, sway, wheels, rocking, place |
+| `as-the-robot.json` | 2.0.0 simulated: standing 30 s and 120 s, starts held and let go late, the jolt front to back |
 
 The variant "let-down following the floor" is a sketch made for this review, in `make_lab.py`. It shows the size of the gain; it is not a design, and nothing of it is in `firmware/`.
