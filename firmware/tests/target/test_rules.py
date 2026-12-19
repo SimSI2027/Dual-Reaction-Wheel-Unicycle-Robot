@@ -109,6 +109,16 @@ class Run:
             at += 1
         return out
 
+    def modes(self) -> list[int]:
+        """The mode in every F2 frame so far, repeats left out."""
+        out, at, data = [], 0, bytes(self.chip.usb_out)
+        while (at := data.find(b"\xaa\xaa\xf2\x22", at)) >= 0:
+            if len(data) >= at + 39 and sum(data[at:at + 38]) & 0xFF == data[at + 38]:
+                out += [data[at + 6]] * (out[-1:] != [data[at + 6]])
+                at += 38
+            at += 1
+        return out
+
     def off_within(self, ticks: int, reasons: tuple[int, ...], rx: bytes = b"") -> int:
         """The ticks until the motors are off."""
         for n in range(1, ticks + 1):
@@ -379,7 +389,17 @@ def held_start(r: Run) -> str:
     r.start()
     r.steps(1200)
     need(r.step(scenario.key(1)), f"it starts: {r.events()[-1:]}")
-    return f"{r.off_within(404, (11,))} ticks after a start in the hands"
+    ticks = r.off_within(404, (11,))
+    need(r.modes() == [0, 1, 3], f"F2 says off, starting, fault hold: {r.modes()}")  # never 2: it was never running
+    return f"{ticks} ticks after a start in the hands; F2: off, starting, fault hold"
+
+
+def free_start(r: Run) -> str:
+    r.stand()
+    need(r.modes() == [0, 1, 2], f"F2 says off, starting, running: {r.modes()}")
+    r.off_within(2, (0,), scenario.key(2))
+    need(r.modes() == [0, 1, 2, 0], f"and off again: {r.modes()}")
+    return "F2: off, starting, running, off"
 
 
 def start_checks(r: Run) -> str:
@@ -434,7 +454,7 @@ CASES = {
     "SF-21 lifted": lifted, "SF-6 link lost": link_lost, "SF-7 held direction": held_direction, "SF-8 frozen": frozen_sensor,
     "SF-8 unplugged": sensor_unplugged, "SF-8 no ready signal": no_data_ready, "SF-8 false readings": false_readings, "SF-8 false edges": false_edges,
     "SF-9 slow step": slow_wires, "SF-10 watchdog": hangs, "SF-22 no number": no_number, "SF-17 stop": stop_key, "SF-16 SF-19 refused": not_while_running,
-    "SF-12 fault hold": fault_hold, "SF-14 held start": held_start, "SF-13 SF-18 start checks": start_checks, "SF-20 no sensor": sensor_missing,
+    "SF-12 fault hold": fault_hold, "SF-14 held start": held_start, "CT-13 free start told": free_start, "SF-13 SF-18 start checks": start_checks, "SF-20 no sensor": sensor_missing,
     "SF-20 no crystal": crystal_dead,
 }
 

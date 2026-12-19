@@ -153,3 +153,18 @@ the image starts. The answers are those of `review-f1/trial.c`. **Q42 keeps this
 
 - **The plan asked for none, and it is 1 in 100 at the edge** when the hands open late. Before, at 2.5°, it was 21 of 289. A narrower window is the owner's question, not mine; hold it level and let go with the start.
 - Every recorded start (R9) lies inside the new window.
+
+### Step 5, PLAN-F1 tasks 10 and 11: looked into, nothing changed
+
+- **11, the throw front to back at a free start, waits for bench day 2.** The suspect was the motor running into the end of the belt's slack. Letting it close the gap more slowly does not help (19 of 20: 51 °/s, then 46 and 45; and one robot
+  in 184 falls that stood before). What makes the tail is the **sensor's delay**: 1.25° off, with no extra delay 24 °/s in 19 of 20, with 5 ms 31, with 10 ms 58. Asked are 25. So whether there is anything to repair is known when the
+  delay has been measured (part C).
+- **10, held and let go late**, is not a question of the delay (57, 57 and 61 at 1.0° off, for 0, 5 and 10 ms) but of how strongly a robot's wheels push its body (correlation -0.8): a weaker push needs more speed for the same lean. The two ways
+  tried in the review gain nothing. What is left is to end such a start earlier, and that is a new stop rule: the owner's. It stays the known gap of Q40.
+
+### Step 5, PLAN-F1 tasks 14 and 15: the list, and the start in the recording
+
+- **15** was thought to be there already. The test showed it was **not**: the state frame comes once a second, a soft start lasts about half a second, so a recording mostly never said "starting". Now F2 is also sent at every change of mode, after
+  the event that belongs to it; one F1 is left out for it each time. Proven on the linked program (`test_rules.py`): the state frame says off, *starting*, running, off in a free start; off, *starting*, fault hold in a held one, reason 11, and never "running".
+- **14**: the list S1 to S7 is in [BENCH-DAY-2](BENCH-DAY-2.md), part G, with the reading that proves each. S1 to S3 move nothing. **S8 (a damaged stop) cannot be done**: no tool may send such a frame, and none should without the owner's approval.
+- **5, 13 and 21 are skipped**: their rows ask for the owner's agreement first.

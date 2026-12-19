@@ -5,8 +5,8 @@
  * function byte, a length byte, the payload, the low 8 bits of the sum of all
  * bytes before. Multi-byte values big-endian.
  *
- * One frame a tick. F1 is the usual one; F2 once a second and F3 events (at
- * most five a second) take its place.
+ * One frame a tick. F1 is the usual one; F2 once a second and at every change
+ * of mode, and F3 events (at most five a second) take its place.
  */
 #include <string.h>
 
@@ -29,6 +29,7 @@ static struct {
     uint16_t late;
     uint32_t valid_at_last_f2;
     bool     f2_owed;            /* it did not get out */
+    uint8_t  mode_told;          /* in the last F2: a soft start is over in half a second, so a change is told at once */
     uint8_t  built;              /* the last frame, and what to put back if it does not get out */
     uint16_t step_max_before;
     uint32_t valid_before;
@@ -101,6 +102,7 @@ static uint16_t build_f2(const telemetry_in_t *in)
     uint8_t *p = tm.frame + 4;
     p = put16(p, FW_VERSION);
     *p++ = in->mode;
+    tm.mode_told = in->mode;
     *p++ = in->reason;
     p = put16(p, in->flags);
     p = put16(p, (uint16_t)in->zero_roll_cd);
@@ -156,6 +158,7 @@ uint16_t telemetry_tick(const telemetry_in_t *in, const uint8_t **frame)
         tm.window_events++;
         return build_f3();
     }
+    if (in->mode != tm.mode_told) { return build_f2(in); }
     return build_f1(in);
 }
 

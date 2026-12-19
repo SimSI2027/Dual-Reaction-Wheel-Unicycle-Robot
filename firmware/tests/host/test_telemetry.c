@@ -78,6 +78,7 @@ static void test_f2(void)
         in.sample_late = t % 100 == 0;
         in.valid_frames += t % 50 == 0;
         uint16_t len = step();
+        if (t == 1) { CHECK(frame_ok(len, 0xF2, TELEMETRY_F2_SIZE)); continue; } /* the mode is new */
         if (frame[2] != 0xF2) { CHECK(frame_ok(len, 0xF1, TELEMETRY_F1_SIZE)); continue; }
         f2++;
         CHECK(frame_ok(len, 0xF2, TELEMETRY_F2_SIZE));
@@ -96,6 +97,25 @@ static void test_f2(void)
         CHECK_EQ(be16(p + 32), 3);
     }
     CHECK_EQ(f2, 5); /* once a second */
+}
+
+/* A soft start may be over between two seconds: every change of mode is told, after the event that came with it. */
+static void test_f2_at_a_change(void)
+{
+    const sup_event_t taken = {SUP_EV_START_TAKEN, 300, 100, 2400};
+    reset();
+    in.tick = 10;
+    CHECK(frame_ok(step(), 0xF1, TELEMETRY_F1_SIZE));
+    in.mode = MODE_STARTING;
+    telemetry_event(&taken, in.tick);
+    CHECK(frame_ok(step(), 0xF3, TELEMETRY_F3_SIZE));
+    CHECK(frame_ok(step(), 0xF2, TELEMETRY_F2_SIZE) && frame[4 + 2] == MODE_STARTING);
+    telemetry_not_sent();
+    CHECK(frame_ok(step(), 0xF2, TELEMETRY_F2_SIZE) && frame[4 + 2] == MODE_STARTING);
+    for (int i = 0; i < 50; i++) { CHECK(frame_ok(step(), 0xF1, TELEMETRY_F1_SIZE)); }
+    in.mode = MODE_RUNNING;
+    CHECK(frame_ok(step(), 0xF2, TELEMETRY_F2_SIZE) && frame[4 + 2] == MODE_RUNNING);
+    CHECK(frame_ok(step(), 0xF1, TELEMETRY_F1_SIZE));
 }
 
 static void test_f3(void)
@@ -178,6 +198,7 @@ int main(int argc, char **argv)
 {
     test_f1();
     test_f2();
+    test_f2_at_a_change();
     test_f3();
     test_not_sent();
     if (argc > 1) { /* F1 frames for the data pack's decoder: a ramp with known values */

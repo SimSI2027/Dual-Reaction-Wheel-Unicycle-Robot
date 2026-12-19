@@ -223,10 +223,12 @@ of all bytes before it.
 53 bytes. These are the data pack's columns, in its units and signs.
 
 - **PR-15** One F1 frame is started each tick if the previous transfer has finished: at least 199 a second. The other frames below
-  take the place of an F1 frame, at most one per second in all, except events, which may take up to five in a second. *(S9)* If the previous
+  take the place of an F1 frame, at most one per second in all, except events, which may take up to five in a second, and an F2 at each change of mode *(S18)*. *(S9)* If the previous
   transfer has not finished, an F1 is left out; an F2 or an event is sent in the next tick instead.
 
 ### F2, state, once a second (new layout)
+
+*(S18)* And in the step after every change of mode: a soft start may begin and end between two seconds.
 
 Length byte `22` (34 bytes of payload), so decoders can tell it from the 1.x layout.
 

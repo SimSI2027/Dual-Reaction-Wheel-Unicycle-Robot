@@ -156,6 +156,22 @@ What helps: level sideways first and best, and open the hands **on** "GO", not a
 | G3 | Both | F2 to F10 with **30 s**, three times (test U1) | as G1, all three |
 | G4 | PC | Export the session; `python docs/research/data-pack/prep/import_session.py <folder> --check` | nothing wrong found |
 
+*(S18, PLAN-F1 task 14)* **What 2.0.0 has shown on itself.** The firmware of today has shown all of this on the robot, 2.0.0 only on an emulated chip. Before 2.0.0 stays on the robot, every line has been seen once and logged. The order is such that none
+needs more than the one before; what is not reached today stays open for the next day. The events (`F3`) and the state (`F2`) are in the recording of `uni record`.
+
+| # | When | Do | The proof |
+|---|---|---|---|
+| S1 | after E7, battery **off**, USB in, app connected, lying | Owner presses the robot's button | nothing moves; start refused, reason **23** (USB power alone) |
+| S2 | that is E11, battery on, lying | the same | nothing moves; reason **20** |
+| S3 | after E14, disconnected for two seconds, lying | the same | nothing moves; reason **26** (nobody is listening) |
+| S4 | G2a, in the run of 10 s | "stop", or Space | `F3` run ended, reason 0, asked for by the key; motors off within 0.1 s of it |
+| S5 | a run of 3 s after G3 | Owner keeps both hands on it, **loosely, away from the wheels**, until it gives up | motors off by itself within 2.0 s, reason **11**; `F2` says "starting" until then, never "running" |
+| S6 | a start after S5 | Owner rocks it a few degrees while the PC starts | nothing moves; reason **21**. If it does start: that is S5, hold on until it gives up |
+| S7 | a run of 10 s, mat all round | PC closes the app's connection without a stop, hand on "connect"; Owner at the power switch | motors off 3.0 s after the last frame, reason **7**. The robot falls: let it |
+| S8 | **not possible yet** | a damaged stop does nothing, the next one is taken | no tool may send a damaged frame. It needs the owner's approval for that one frame, or it stays proven on the emulated chip only |
+
+S5 to S7 each need the owner's yes of their own on the day.
+
 Expect a small rocking front to back. One fall or one stop by a safety rule: no longer run today, look at the recording first. **No driving and no turning today**, whatever the mood: that is U3 and later, with its own plan.
 
 ## H. The end of the day, always
