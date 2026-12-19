@@ -69,6 +69,7 @@
     <CornerRadius x:Key="Radius.Stop">8</CornerRadius>
     <CornerRadius x:Key="Radius.AccentBar">8,0,0,8</CornerRadius>
     <CornerRadius x:Key="Radius.Round">14</CornerRadius>
+    <CornerRadius x:Key="Radius.Bar">3</CornerRadius>
 
     <!-- Strokes -->
     <Thickness x:Key="Stroke.Hairline">1</Thickness>
@@ -131,6 +132,12 @@
     <sys:Double x:Key="Size.Pane.Breakpoint">1200</sys:Double>
     <!--  The "Now / Steering / Last frame" block next to the direction pad; it wraps below the pad in a narrow window.  -->
     <sys:Double x:Key="Size.DriveInfo">200</sys:Double>
+    <!--  The robot's picture: at least this tall; an axis card beside it; the bar under an axis read-out.  -->
+    <sys:Double x:Key="Size.Scene">440</sys:Double>
+    <sys:Double x:Key="Size.Scene.Small">220</sys:Double>
+    <sys:Double x:Key="Size.AxisColumn">340</sys:Double>
+    <sys:Double x:Key="Size.AxisBar">6</sys:Double>
+    <sys:Double x:Key="Size.AxisKey">12</sys:Double>
     <sys:Double x:Key="Size.Window.Width">1280</sys:Double>
     <sys:Double x:Key="Size.Window.Height">840</sys:Double>
     <sys:Double x:Key="Size.Window.MinWidth">960</sys:Double>
@@ -150,6 +157,8 @@
     <Duration x:Key="Motion.Normal">0:0:0.167</Duration>
     <Duration x:Key="Motion.Slow">0:0:0.333</Duration>
     <CubicEase x:Key="Motion.EaseOut" EasingMode="EaseOut" />
+    <!--  Live values glide to a new reading in this time (seconds): long enough to follow, short enough to be true.  -->
+    <sys:Double x:Key="Motion.Follow">0.15</sys:Double>
     <!-- Entrance slide distance, the cue's low point, and the pressed STOP -->
     <sys:Double x:Key="Motion.Offset">8</sys:Double>
     <sys:Double x:Key="Opacity.Pulse">0.62</sys:Double>

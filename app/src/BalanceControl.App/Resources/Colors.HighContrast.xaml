@@ -55,4 +55,26 @@
     <SolidColorBrush x:Key="Brush.StatusBarBorder" Color="{x:Static SystemColors.WindowTextColor}" />
     <SolidColorBrush x:Key="Brush.Meter" Color="{x:Static SystemColors.WindowColor}" />
     <SolidColorBrush x:Key="Brush.MeterBorder" Color="{x:Static SystemColors.WindowTextColor}" />
+    <!--  The three axes (docs/design/BRAND.md): one colour for one axis in every picture, chart and read-out. Each reads as text on a card and on the page.  -->
+    <SolidColorBrush x:Key="Brush.Axis.Roll" Color="{x:Static SystemColors.HighlightColor}" />
+    <SolidColorBrush x:Key="Brush.Axis.Pitch" Color="{x:Static SystemColors.HotTrackColor}" />
+    <SolidColorBrush x:Key="Brush.Axis.Yaw" Color="{x:Static SystemColors.WindowTextColor}" />
+    <!--  The same three as a tint: the track of a meter, the wedge of a lean.  -->
+    <SolidColorBrush x:Key="Brush.Axis.RollSoft" Color="{x:Static SystemColors.GrayTextColor}" />
+    <SolidColorBrush x:Key="Brush.Axis.PitchSoft" Color="{x:Static SystemColors.GrayTextColor}" />
+    <SolidColorBrush x:Key="Brush.Axis.YawSoft" Color="{x:Static SystemColors.GrayTextColor}" />
+    <!--  The robot's picture: the robot itself has no colour of its own, so that colour always means an axis or a state.  -->
+    <SolidColorBrush x:Key="Brush.Scene.Body" Color="{x:Static SystemColors.WindowColor}" />
+    <SolidColorBrush x:Key="Brush.Scene.BodyEdge" Color="{x:Static SystemColors.WindowTextColor}" />
+    <SolidColorBrush x:Key="Brush.Scene.Wheel" Color="{x:Static SystemColors.WindowTextColor}" />
+    <SolidColorBrush x:Key="Brush.Scene.WheelSide" Color="{x:Static SystemColors.GrayTextColor}" />
+    <SolidColorBrush x:Key="Brush.Scene.Floor" Color="{x:Static SystemColors.WindowColor}" />
+    <SolidColorBrush x:Key="Brush.Scene.FloorLine" Color="{x:Static SystemColors.GrayTextColor}" />
+    <SolidColorBrush x:Key="Brush.Scene.Plumb" Color="{x:Static SystemColors.WindowTextColor}" />
+    <SolidColorBrush x:Key="Brush.Scene.Shadow" Color="{x:Static SystemColors.GrayTextColor}" />
+    <!--  Ink: the brand's accent for controls (owner question D2; not applied to the controls yet). Brand ground: the mark's tile.  -->
+    <SolidColorBrush x:Key="Brush.Ink" Color="{x:Static SystemColors.WindowTextColor}" />
+    <SolidColorBrush x:Key="Brush.OnInk" Color="{x:Static SystemColors.WindowColor}" />
+    <SolidColorBrush x:Key="Brush.Brand.Ground" Color="{x:Static SystemColors.WindowColor}" />
+    <SolidColorBrush x:Key="Brush.Brand.OnGround" Color="{x:Static SystemColors.WindowTextColor}" />
 </ResourceDictionary>

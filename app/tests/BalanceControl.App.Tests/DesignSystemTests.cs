@@ -97,6 +97,34 @@ public sealed partial class DesignSystemTests
         }
     }
 
+    /// <summary>
+    /// The three axis colours (docs/design/BRAND.md) carry numbers and names, so each must read as text on a card
+    /// and on the page; and none may be taken for a state: an axis is never green, yellow or red.
+    /// </summary>
+    [Theory]
+    [InlineData("Resources/Colors.Light.xaml", "#FFFFFF")]
+    [InlineData("Resources/Colors.Light.xaml", "#F3F3F3")]
+    [InlineData("Resources/Colors.Dark.xaml", "#2B2B2B")]
+    [InlineData("Resources/Colors.Dark.xaml", "#202020")]
+    public void Axis_colours_are_readable_as_text_and_are_not_state_colours(string file, string background)
+    {
+        var colours = Colours(file);
+        var bg = Parse(background);
+        foreach (var key in new[] { "Brush.Axis.Roll", "Brush.Axis.Pitch", "Brush.Axis.Yaw" })
+        {
+            var ratio = Contrast(colours[key], bg);
+            Assert.True(ratio >= 4.5, $"{key} on {background}: {ratio:F2}:1, needs 4.5:1.");
+            var c = colours[key];
+            Assert.True(c.B >= c.R, $"{key} is a warm colour: warm colours are states."); // blue, violet, teal
+            foreach (var state in new[] { "Brush.Safe", "Brush.Caution", "Brush.Critical", "Brush.Stop" })
+            {
+                Assert.NotEqual(colours[state], c);
+            }
+        }
+
+        Assert.Equal(3, new[] { "Brush.Axis.Roll", "Brush.Axis.Pitch", "Brush.Axis.Yaw" }.Select(k => colours[k]).Distinct().Count());
+    }
+
     [Theory]
     [InlineData("Resources/Colors.Light.xaml")]
     [InlineData("Resources/Colors.Dark.xaml")]

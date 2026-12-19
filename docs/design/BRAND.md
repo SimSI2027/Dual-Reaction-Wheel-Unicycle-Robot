@@ -93,7 +93,7 @@ Everything else is ink on paper: text, buttons, toggles, the selected page. **Th
 | **Bytes** | Cascadia Mono, else Consolas | frames, checksums, file names. Nothing else |
 
 Bahnschrift is the DIN lettering of dials, type plates and road signs: figures built to be read at a glance, from an angle, by someone whose hands are busy. It ships with Windows 10 and 11, so the single exe needs no
-font file. Its figures all have the same width, so a changing number does not shake. Where it is missing (another system rendering a figure), DIN Alternate or Segoe UI stands in.
+font file. With tabular figures switched on, as every read-out style does, its figures all have the same width, so a changing number does not shake. Where it is missing (another system rendering a figure), DIN Alternate or Segoe UI stands in.
 
 Sentence case everywhere. No capitals for labels, no letter-spacing tricks, no italics for emphasis; bold only for the one thing that must be seen.
 
@@ -101,10 +101,13 @@ Sentence case everywhere. No capitals for labels, no letter-spacing tricks, no i
 
 The robot's own outline, which no other machine has: **one ring standing on a point, two smaller rings above it, leaning together like a roof, and the plumb line through the point.**
 
-- Ground: graphite tile, corners as Windows 11 rounds them. Rings: white. Plumb line and contact point: the sideways blue.
+- Ground: graphite tile with a hairline edge (it must not vanish on a dark taskbar), corners as Windows 11 rounds them. Rings: white. Plumb line and contact point: the sideways blue.
 - At 16 and 24 px: the large ring, the point under it, two dots above. No line.
 - Clear space: half the large ring's radius on all sides. Never on a photograph without its tile, never tilted, never in a state colour.
-- Drawn by `Assets/make-icon.ps1`, from numbers; no bitmap is edited by hand.
+- Drawn from numbers; no bitmap is edited by hand. The proposal: [`mark/make-mark.ps1`](mark/make-mark.ps1) draws [every size on one sheet](mark/mark-sheet.png). The app's icon
+  (`Assets/make-icon.ps1`) is unchanged until the owner agrees (D3).
+
+![The proposed mark at 256, 64, 32, 24 and 16 pixels, on a light and on a dark page](mark/mark-sheet.png)
 
 The wordmark is "Balance Control" in Bahnschrift SemiBold, sentence case, ink, to the right of the mark, its x-height the large ring's radius.
 
