@@ -53,7 +53,7 @@ turn; data pack README): heading behaviour is tested in M9 and U6 to U9, not by 
 |---|---|
 | M1 | stand 30 s from a start within 1° of the balance point: nominal plant and spread plants 1 to 8 (CT-5), with the model's sensor noise; report 9 to 14 |
 | M2 | pushes: a sideways push that leans it 1.5° and a front push of 3° are caught without a stop *(S7: to both sides, to the front and the back, plants 0 to 8)* |
-| M3 | held start (`held` for 0, 0.5 and 1.0 s, then free): balances, no flywheel above 40. Held 3 s: stop with reason 11 by 2.0 s after the start, no flywheel above 40 (CT-13, SF-14) *(S7: plants 0 to 8)* |
+| M3 | held start (`held` for 0, 0.5 and 1.0 s, then free): balances, no flywheel above 40. Held 3 s: stop with reason 11 by 2.0 s after the start, no flywheel above 40 (CT-13, SF-14) *(S7: plants 0 to 8)*. *(S18, Q40)* Reported, not judged: held 0 to 1.5° off balance sideways and let go 0.3 to 0.7 s late, and a free start 1.25° off front to back; where a flywheel passes 40 it is named a known gap |
 | M4 | one flywheel blocked (`block_a`) after 5 s: stopped by SF-3 or SF-4 within 1 s *(S7: wheel A and wheel B, plants 0 to 8)* |
 | M5 | a push past recovery: stopped by SF-1 *(S7: to both sides, plants 0 to 8; also a three times harder push to the front and the back, stopped by SF-1 or SF-5)* |
 | M6 | forward 12 for 3 s, then released: CT-9. From 3 s after the release the average drive speed over every 1 s stays within ±1.5 *(owner's decision Q22, 2026-12-15)* *(S7: also backward; plants 0 to 8, of the older drive model the speed reached is asked of plant 0 only)* |

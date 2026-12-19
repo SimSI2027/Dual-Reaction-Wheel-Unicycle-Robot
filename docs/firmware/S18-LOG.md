@@ -60,3 +60,19 @@ Before any change: host tests, replays and model tests ALL PASSED on this commit
   never turns anything round by itself.
 - After the checksum it prints three lines about the trial: the first reset counts; no other port open; leave it lying and wait for "confirmed".
 - **Tests** (`test_fill_and_build.py`): each wheel typed the other way round, both the same way, only the second recording the other way round, a board file with another value: refused each time, and the whole command answers NO GO.
+
+### Step 2, task 3: M3 with the body held off balance and let go late
+
+Reported, not judged (Q40). 60 robots a row (5000 to 5059, those of REVIEW-F1), every second one to the other side. Fastest reaction wheel of those that stood: middle / 19 of 20 / most. The belt; the older drive model gives the same within 4.
+
+| Held off sideways | let go 0.3 s late | 0.5 s | 0.7 s | |
+|---|---|---|---|---|
+| 0° | 25 / 37 / 39 | 32 / 37 / 40 | 31 / 36 / 40 | 300 robots reached 43 to 44 (REVIEW-F1) |
+| 0.3° | 34 / 45 / 48 | 34 / 43 / 45 | 34 / 42 / 50 | known gap |
+| 0.5° | 38 / 48 / 52 | 38 / 46 / 50 | 36 / 46 / 52 | known gap |
+| 1.0° | 45 / 57 / 63 | 45 / 54 / 63 | 43 / 53 / 63 | known gap |
+| 1.5° | 50 / 64 / 71 | 49 / 62 / 70 | 50 / 61 / 72 | known gap |
+
+Free start 1.25° off front to back: 17 / 51 / 66 °/s in the first half second with the belt, 16 / 26 / 30 on the older drive; the wheels stay under 20. So the jolt is the belt's slack (PLAN-F1, task 11).
+
+None of these starts was stopped by a rule. The rows take 10 s; M3's own limits are unchanged and still judged. The acceptance report prints the rows with "known gap" where a wheel passes 40.

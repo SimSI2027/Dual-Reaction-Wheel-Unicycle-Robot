@@ -144,6 +144,59 @@ def m3(fw, check):
         if end is not None:
             ends.append((end - start, f"plant {variant}, reason {reason}"))
     worst_of(check, "held 3 s: stopped after", ends, "s")
+    off_balance(fw, check)
+
+
+# M3's other rows (PLAN-F1, task 3; question Q40): the starts as hands make them. Reported, not judged: the limit of 40 stays what the specification asks, and
+# where these pass it, that is a known gap and is called so. Robots of monte_carlo.py, not the plants above: the ones REVIEW-F1 counted with.
+LATE_ROBOTS = range(5000, 5060)
+HELD_OFF, LET_GO = (0.0, 0.3, 0.5, 1.0, 1.5), (0.3, 0.5, 0.7)
+FREE_PITCH = 1.25
+
+
+def one_start(job: tuple) -> dict:
+    """One robot, so far off its true balance point (every second one to the other side), let go so late: how it went, the fastest reaction wheel, and the
+    largest front-to-back rate of the first half second (over 20 ms each, so that the sensor's noise is not counted)."""
+    import monte_carlo
+    number, belt, roll_off, pitch_off, late = job
+    p, extra = monte_carlo.robot(number, monte_carlo.SLACK if belt else None)
+    way = 1 if number % 2 else -1
+    scn = scenario.load("m3-held")
+    next(a for a in scn["actions"] if a["do"] == "hold")["at"] = 6.0 + late
+    rec = scenario.play(WORKER[0], scn, params=p, roll=p["place"]["roll_balance"] + way * roll_off, pitch=p["place"]["pitch_balance"] + way * pitch_off,
+                        delay_ticks=extra["delay_ticks"], seed=number, stop_after_run=0.2)
+    start, end, reason = first_run(rec)
+    if start is None:
+        return {"started": False, "stood": False}
+    angle = [rec.truth[k][1] for k in rec.window(start, start + 0.5)]
+    return {"started": True, "stood": end is None, "reason": reason, "fly": peak_fly(rec), "rate": max(abs(b - a) / 0.02 for a, b in zip(angle, angle[4:]))}
+
+
+def off_balance(fw, check) -> None:
+    cases = [(off, 0.0, late) for off in HELD_OFF for late in LET_GO] + [(0.0, FREE_PITCH, 0.0)]
+    jobs = [(number, worlds.WITH_BELT[0], *case) for case in cases for number in LATE_ROBOTS]
+    with multiprocessing.Pool(initializer=open_library, initargs=(fw.lib._name,)) as pool:
+        runs = pool.map(one_start, jobs, chunksize=4)
+    n = len(LATE_ROBOTS)
+    rows = {case: [r for r in runs[k * n:(k + 1) * n] if r["started"]] for k, case in enumerate(cases)}
+
+    def three(values: list[float]) -> str:
+        return f"{percentile(values, 0.5):.0f}/{percentile(values, 0.95):.0f}/{max(values):.0f}" if values else "none"
+
+    def stopped(starts: list[list[dict]]) -> str:
+        ended = [r["reason"] for s in starts for r in s if not r["stood"]]
+        return f"; {len(ended)} of {sum(map(len, starts))} stopped, reasons {sorted(set(ended))}" if ended else ""
+
+    for off in HELD_OFF:
+        starts = [rows[off, 0.0, late] for late in LET_GO]
+        wheels = [[r["fly"] for r in s if r["stood"]] for s in starts]
+        gap = ", above 40: known gap (Q40)" if max(map(max, filter(None, wheels)), default=0) > 40 else ""
+        check.say(f"reported: held {off:g} deg off sideways, let go {', '.join(f'{x:g}' for x in LET_GO)} s late: fastest wheel, middle/19 of 20/most "
+                  f"{', '.join(map(three, wheels))}{gap}{stopped(starts)}")
+    free = rows[0.0, FREE_PITCH, 0.0]
+    check.say(f"reported: free start {FREE_PITCH:g} deg off front to back: front-to-back rate in the first 0.5 s {three([r['rate'] for r in free if r['stood']])} deg/s, "
+              f"fastest wheel {three([r['fly'] for r in free if r['stood']])}{stopped([free])}")
+    check.ok(all(rows.values()), "a row in which no robot started says nothing")
 
 
 def m4(fw, check):
