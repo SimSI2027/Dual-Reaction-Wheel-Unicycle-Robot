@@ -35,6 +35,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
     private HealthIssue? _alarmed;
     private int _guideShown = -1;
     private readonly WheelMonitor _wheels;
+    private readonly AxesMonitor _axes = new(TimeProvider.System);
     private bool _wasRunning;
     private IReadOnlyList<string>? _guideLabels;
 
@@ -494,6 +495,10 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
 
         _wasRunning = status.IsRunning;
         var frame = _wheels.Update(snapshot, turning: status.IsRunning && (status.Turning || status.Current.Steering != 0));
+        var axes = _axes.Update(snapshot);
+        Axes = axes;
+        HasAxes = axes is not null;
+        StopLean = snapshot.Profile.Balance?.StopLean ?? StopLean;
         Wheels = frame;
         HasWheels = frame is not null;
         if (frame is null)

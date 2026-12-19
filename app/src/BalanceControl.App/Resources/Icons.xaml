@@ -11,6 +11,7 @@
     <sys:String x:Key="Glyph.Dashboard">&#xF246;</sys:String>
     <sys:String x:Key="Glyph.Drive">&#xE7FC;</sys:String>
     <sys:String x:Key="Glyph.Telemetry">&#xE9D9;</sys:String>
+    <sys:String x:Key="Glyph.Robot">&#xE99A;</sys:String>
     <sys:String x:Key="Glyph.EventLog">&#xE81C;</sys:String>
     <sys:String x:Key="Glyph.Settings">&#xE713;</sys:String>
     <sys:String x:Key="Glyph.Simulator">&#xEC7A;</sys:String>

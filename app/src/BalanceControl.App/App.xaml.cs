@@ -240,6 +240,7 @@ public partial class App
         services.AddSingleton<RunViewModel>();
         services.AddSingleton<DriveViewModel>();
         services.AddSingleton<TelemetryViewModel>();
+        services.AddSingleton<RobotViewModel>();
         services.AddSingleton<EventLogViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<SimulatorViewModel>();
@@ -250,6 +251,7 @@ public partial class App
         services.AddSingleton<DashboardPage>();
         services.AddSingleton<DrivePage>();
         services.AddSingleton<TelemetryPage>();
+        services.AddSingleton<RobotPage>();
         services.AddSingleton<EventLogPage>();
         services.AddSingleton<SettingsPage>();
         services.AddSingleton<SimulatorPage>();

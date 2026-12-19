@@ -78,6 +78,15 @@
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem
+                    AutomationProperties.Name="Robot"
+                    Content="Robot"
+                    NavigationCacheMode="Required"
+                    TargetPageType="{x:Type pages:RobotPage}">
+                    <ui:NavigationViewItem.Icon>
+                        <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Robot}" />
+                    </ui:NavigationViewItem.Icon>
+                </ui:NavigationViewItem>
+                <ui:NavigationViewItem
                     AutomationProperties.Name="Telemetry"
                     Content="Telemetry"
                     NavigationCacheMode="Required"

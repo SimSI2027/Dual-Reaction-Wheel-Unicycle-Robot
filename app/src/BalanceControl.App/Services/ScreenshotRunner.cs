@@ -51,6 +51,7 @@ public sealed class ScreenshotRunner(
     [
         (typeof(DashboardPage), "dashboard"),
         (typeof(DrivePage), "drive"),
+        (typeof(RobotPage), "robot"),
         (typeof(TelemetryPage), "telemetry"),
         (typeof(EventLogPage), "event-log"),
         (typeof(SettingsPage), "settings"),
@@ -375,6 +376,16 @@ public sealed class ScreenshotRunner(
             await Capture("state-recordings-playing");
             await Shoot(typeof(DashboardPage), "state-replay-dashboard");
             await Shoot(typeof(DrivePage), "state-replay-drive");
+
+            // The robot's picture, from the recorded run: leaving the Drive page ends a live run, a replay goes on.
+            for (var i = 0; i < 40 && !(live.Axes is { Live: true } axes && Math.Abs(axes.Roll.Speed ?? 0) + Math.Abs(axes.Pitch.Speed ?? 0) >= 6); i++)
+            {
+                recordings.JumpCommand.Execute("3"); // on to a moment at which the wheels work
+                await Settle(400);
+                live.Refresh();
+            }
+
+            await Shoot(typeof(RobotPage), "state-replay-robot");
             await recordings.StopReplayCommand.ExecuteAsync(null);
 
             if (_auditing)

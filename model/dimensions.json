@@ -1,0 +1,29 @@
+{
+  "about": "The robot's shape for its pictures: the renders (model/build_robot.py) and the app's drawing (RobotShape in the app's Core; a test compares the two). Millimetres and degrees. Body frame: x forward, y to the robot's left, z up; the origin is the point where the drive wheel touches the floor. 'measured: false' means assumed: change the value here once it is measured, then run the script and the app's tests.",
+  "units": "mm",
+  "dimensions": {
+    "drive_wheel_radius":    { "value": 50,  "measured": false, "note": "Bench day 2, step B9 (across the drive wheel, twice)." },
+    "drive_wheel_width":     { "value": 28,  "measured": false },
+    "plate_height":          { "value": 116, "measured": false, "note": "Underside of the body plate above the floor." },
+    "plate_half_length":     { "value": 82,  "measured": false },
+    "plate_half_width":      { "value": 46,  "measured": false },
+    "plate_thickness":       { "value": 5,   "measured": false },
+    "plate_corner_cut":      { "value": 26,  "measured": false, "note": "One corner of the plate is cut off; which one is not recorded." },
+    "reaction_wheel_radius": { "value": 45,  "measured": false },
+    "reaction_wheel_width":  { "value": 10,  "measured": false },
+    "reaction_wheel_height": { "value": 186, "measured": false, "note": "Hub above the floor, both wheels the same." },
+    "reaction_wheel_offset": { "value": 56,  "measured": false, "note": "Hub in front of and behind the middle. Which of A and B is in front is not recorded." },
+    "reaction_wheel_tilt":   { "value": 30,  "measured": false, "note": "Degrees from vertical, tops together like a roof. 'About 30' in docs/devices/unicycle/hardware.md, from the robot's documents; not measured by us." },
+    "weight_height":         { "value": 150, "measured": false, "note": "Where the pictures take the robot's weight to be. Not the sensor's height." }
+  },
+  "render_only": {
+    "sensor_height":         { "value": 150, "measured": false, "note": "Bench day 2, step B10 (floor to the sensor's chip). The simulation assumes the same 150." },
+    "board_length":          { "value": 96,  "measured": false },
+    "board_width":           { "value": 62,  "measured": false },
+    "battery_length":        { "value": 104, "measured": false },
+    "battery_width":         { "value": 34,  "measured": false },
+    "battery_height":        { "value": 24,  "measured": false },
+    "motor_radius":          { "value": 16,  "measured": false },
+    "motor_length":          { "value": 30,  "measured": false }
+  }
+}

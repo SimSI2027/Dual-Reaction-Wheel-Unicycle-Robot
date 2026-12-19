@@ -157,6 +157,16 @@ public sealed partial class LiveStatus
 
     [ObservableProperty] public partial Tone WheelsTone { get; set; }
 
+    // ---- the three axes (robots with two reaction wheels and a drive wheel) ----
+
+    /// <summary>Sideways, front to back and turning now, for the robot's picture; null for a robot without them.</summary>
+    [ObservableProperty] public partial AxesFrame? Axes { get; set; }
+
+    [ObservableProperty] public partial bool HasAxes { get; set; }
+
+    /// <summary>The lean at which the app stops a run: the outer ring of the picture, the full scale of a lean bar.</summary>
+    [ObservableProperty] public partial double StopLean { get; set; } = 8;
+
     /// <summary>Where the warning starts and who stops where.</summary>
     [ObservableProperty] public partial string WheelsLegend { get; set; } = string.Empty;
 

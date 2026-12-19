@@ -1,0 +1,110 @@
+<Page
+    x:Class="BalanceControl.App.Views.Pages.RobotPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:BalanceControl.App.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="clr-namespace:BalanceControl.App.ViewModels"
+    Title="Robot"
+    d:DataContext="{d:DesignInstance vm:RobotViewModel}"
+    mc:Ignorable="d">
+    <!--
+      The reference screen of the design system (docs/design/SCREENS.md, "Robot"): what a robot on one wheel has
+      to do, all of it at once. The picture is the one loud thing; each axis has its colour here and everywhere;
+      every number says what it is and where it comes from. The page only shows: it has no button that sends.
+    -->
+    <StackPanel MaxWidth="{StaticResource Size.ContentMax}" Margin="{StaticResource Pad.Page}">
+        <DockPanel>
+            <Border VerticalAlignment="Top" c:Semantic.Tone="{Binding Live.TelemetryTone}" DockPanel.Dock="Right" Style="{StaticResource Pill}">
+                <TextBlock Style="{StaticResource Pill.Text}" Text="{Binding Live.RateText}" />
+            </Border>
+            <TextBlock Style="{StaticResource Page.Title}" Text="Robot" />
+        </DockPanel>
+        <TextBlock Style="{StaticResource Page.Subtitle}" Text="One wheel on the floor, upright in two directions at once. This is what it takes." />
+
+        <!--  A robot without the three axes: say what this page is for.  -->
+        <Border Style="{StaticResource Card.Subtle}" Visibility="{Binding Live.HasAxes, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Text.BodyStrong}" Text="This robot has no picture here" />
+                <TextBlock Margin="{StaticResource Gap.Above.XS}" MaxWidth="{StaticResource Size.TextMax}" HorizontalAlignment="Left" Style="{StaticResource Text.Secondary}"
+                           Text="The page draws a robot that stands on one wheel, with two reaction wheels and a drive wheel. Connect one, or choose it on the Simulator page." />
+            </StackPanel>
+        </Border>
+
+        <Grid Visibility="{Binding Live.HasAxes, Converter={StaticResource VisibleWhen}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!--  The picture  -->
+            <Border MinHeight="{StaticResource Size.Scene}" Margin="{StaticResource Gap.Card}" Style="{StaticResource Card}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Margin="{StaticResource Gap.Above.S}" Style="{StaticResource Text.Caption}"
+                               Text="Leans up to 10° are drawn 4 times larger. The dot on the floor lies under the robot's weight; the outer ring is the lean at which the app stops the run. An arrow is as long as the push: how fast the wheels of that direction change their speed." />
+                    <c:RobotScene
+                        TextElement.FontFamily="{StaticResource Font.Text}"
+                        AutomationProperties.Name="The robot, drawn, with its three directions"
+                        Axes="{Binding Live.Axes}"
+                        Body="{DynamicResource Brush.Scene.Body}"
+                        BodyEdge="{DynamicResource Brush.Scene.BodyEdge}"
+                        Floor="{DynamicResource Brush.Scene.Floor}"
+                        FloorLine="{DynamicResource Brush.Scene.FloorLine}"
+                        LabelFontSize="{StaticResource FontSize.Caption}"
+                        Pitch="{DynamicResource Brush.Axis.Pitch}"
+                        PitchSoft="{DynamicResource Brush.Axis.PitchSoft}"
+                        Plumb="{DynamicResource Brush.Scene.Plumb}"
+                        Roll="{DynamicResource Brush.Axis.Roll}"
+                        RollSoft="{DynamicResource Brush.Axis.RollSoft}"
+                        Shadow="{DynamicResource Brush.Scene.Shadow}"
+                        StopLean="{Binding Live.StopLean}"
+                        Subtle="{DynamicResource TextFillColorSecondaryBrush}"
+                        ToolTip="The robot seen from the front right. It leans as the readings say, and each wheel turns with its reading. The push is worked out from the status lines; which way is positive follows the sign of the readings."
+                        Wheel="{DynamicResource Brush.Scene.Wheel}"
+                        WheelSide="{DynamicResource Brush.Scene.WheelSide}"
+                        Yaw="{DynamicResource Brush.Axis.Yaw}"
+                        YawSoft="{DynamicResource Brush.Axis.YawSoft}" />
+                </DockPanel>
+            </Border>
+
+            <!--  The three axes in numbers  -->
+            <StackPanel Grid.Column="1" Width="{StaticResource Size.AxisColumn}">
+                <ContentControl Margin="{StaticResource Gap.CardRow}" Content="{Binding Live.Axes.Roll}" ContentTemplate="{StaticResource AxisCard}" Focusable="False" Tag="{Binding Live.StopLean}" />
+                <ContentControl Margin="{StaticResource Gap.CardRow}" Content="{Binding Live.Axes.Pitch}" ContentTemplate="{StaticResource AxisCard}" Focusable="False" Tag="{Binding Live.StopLean}" />
+                <ContentControl Margin="{StaticResource Gap.CardRow}" Content="{Binding Live.Axes.Yaw}" ContentTemplate="{StaticResource AxisCard}" Focusable="False" Tag="{Binding Live.StopLean}" />
+            </StackPanel>
+
+            <!--  Why it is hard, in three sentences  -->
+            <Border Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource Card.Subtle}">
+                <StackPanel>
+                    <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource Text.BodyStrong}" Text="How it stands" />
+                    <Grid Margin="{StaticResource Gap.Above.S}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Border Background="{DynamicResource Brush.Axis.Roll}" Style="{StaticResource Axis.Swatch}" />
+                        <TextBlock Grid.Column="1" Margin="{StaticResource Gap.Left.M}" Style="{StaticResource Text.Body}"
+                                   Text="Sideways nothing can roll. The two reaction wheels speed up against each other, and the body is pushed the other way. They can only push while they change speed, and they run out of speed: at the limit the run is stopped." />
+                        <Border Grid.Row="1" Background="{DynamicResource Brush.Axis.Pitch}" Style="{StaticResource Axis.Swatch}" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Margin="{StaticResource Gap.Left.M}" Style="{StaticResource Text.Body}"
+                                   Text="Front to back the drive wheel rolls under the body, as a hand moves under a broom it balances." />
+                        <Border Grid.Row="2" Background="{DynamicResource Brush.Axis.Yaw}" Style="{StaticResource Axis.Swatch}" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Margin="{StaticResource Gap.Left.M}" Style="{StaticResource Text.Body}"
+                                   Text="Turning uses the same two reaction wheels, both the same way. So turning and standing up sideways share two motors, and standing comes first." />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </StackPanel>
+</Page>
