@@ -1,12 +1,24 @@
 # Open firmware 2.0.0 for the Dual-Reaction-Wheel Unicycle Robot: status
 
-*As of 2026-12-16, after session S13.*
+*As of 2026-12-19, after session S18.*
 
 **In simulation it balances, drives and turns. It has never run on the robot.** Everything below was built and tested on a PC.
 
 ![The simulated robot from the side and from behind: started in the hand, let go, pushed twice, driven forward](figures/simulated-robot.gif)
 
 *Our own plain drawing of one simulated run. The lean is drawn five times larger than it is.*
+
+## New in S18
+
+Details: [S18-LOG](S18-LOG.md).
+
+- **A start must be calmer and more upright**: within 2° sideways (3° front to back), moved by less than 0.4° in the last half second. Played through the firmware, the recorded start that failed is refused and the 17 others since 2026-12-14 are taken.
+  Of the first day's 15 hand-held starts 14 would be refused.
+- **Bench day 2 needs one session only**: the build reads the measured values from a file and writes nothing into the firmware's folder. A delay under 2 ms or a reaction wheel that counts the wrong way stops it.
+- **No update can begin while no key is built in**, so it cannot destroy the only program either.
+- **A recording shows the soft start** now: the state frame also comes just after every change of mode.
+- **Proven in simulation, not in the robot's program**: wheels let down as fast as the floor holds. A full turn then takes 50 to 59 s instead of 62 to 117.
+- **Found**: a small rocking and the jolt at the start both come from the angle sensor's delay. Bench day 2 measures it.
 
 ## New in S13
 

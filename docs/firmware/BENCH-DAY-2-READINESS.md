@@ -16,12 +16,12 @@
 
 ## 2. Clean-room work is done ([PLAN-F1](PLAN-F1.md), part 1)
 
-- [ ] Task 1: `sensor_delay.py` answers NO RESULT under 2 ms and prints each wheel's direction.
-- [ ] Task 2: `fill_and_build.py` checks the reaction wheels' directions and prints the three lines about the trial.
-- [ ] Task 3: M3's new rows are in the acceptance report (reported, not judged: Q40).
-- [ ] Task 4: H7 has the rows for the counting of resets.
-- [ ] All host tests, acceptance and Monte Carlo green on the commit that will be built; the step time under 2.0 ms in the emulation.
-- [ ] The commit to build is named in the ledger. Nothing under `firmware/` changes between that commit and the end of the day, the five values included: they go into the copy beside the image.
+- [x] Task 1: `sensor_delay.py` answers NO RESULT under 2 ms and prints each wheel's direction.
+- [x] Task 2: `fill_and_build.py` checks the reaction wheels' directions and prints the three lines about the trial.
+- [x] Task 3: M3's new rows are in the acceptance report (reported, not judged: Q40).
+- [x] Task 4: H7 has the rows for the counting of resets.
+- [x] All host tests, acceptance and Monte Carlo green on the commit that will be built; the step time under 2.0 ms in the emulation. *(S18, 2026-12-19, on `f97750c`: step at most 1.45 ms)*
+- [x] The commit to build is named in the ledger. *(`f97750c`)* Nothing under `firmware/` changes between that commit and the end of the day, the five values included: they go into the copy beside the image.
 
 ## 3. The write tool is ready (bench-mode session, private)
 

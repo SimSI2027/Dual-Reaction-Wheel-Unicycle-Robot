@@ -136,7 +136,7 @@ Mat on a hard, smooth floor, two metres clear, glasses on. **Stop = Space, or sa
 | F9 | Owner | Let it come down, lay it on its front | wheels run out. Else power switch |
 | F10 | Both | Say what you saw. PC writes it down with the time | |
 
-Refused? Nothing moved. 21 = not still enough, 20 = not upright, 22 = a wheel still turns: begin again at F3. Any other reason: stop and look it up in [04-safety](../firmware-spec/04-safety.md).
+Refused? Nothing moved. 21 = not still enough *(S18: since now 0.4° in half a second; hold still, then GO)*, 20 = not upright *(2° sideways, 3° front to back)*, 22 = a wheel still turns: begin again at F3. Any other reason: stop and look it up in [04-safety](../firmware-spec/04-safety.md).
 
 **"Held too long" (reason 11)?** The hands opened too late; 2.0.0 gives up after 2 s at most. Once more is fine. Twice: stop.
 

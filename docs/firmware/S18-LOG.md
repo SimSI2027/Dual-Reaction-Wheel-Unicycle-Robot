@@ -182,3 +182,23 @@ the image starts. The answers are those of `review-f1/trial.c`. **Q42 keeps this
 - The review's one robot of 40 was one with 10 ms; its neighbours in that group do the same. They rock from the first second and stand. It more than doubles in 2 of 159 robots, so growth is rare in simulation.
 - **For bench day 2:** if part C measures a long delay, expect rocking, and look at it in the first 3 s run before a longer one. If it measures a short one, there is nothing to repair here.
 - Left in the plan: 16, 17, 19 and 20 wait for recordings or the measured delay; 5, 13 and 21 for the owner. **Step 5 ends here.**
+
+### Step 4: verification, on the last commit that changed `firmware/` (`f97750c`)
+
+Done once at the end, because step 5 changed the firmware after step 3. **This commit is the one to build on bench day 2.**
+
+| Test | Result |
+|---|---|
+| `host_tests.py`: host programs, R1 to R9, 31 model tests; M9 to M11 and M21 over 20 seeds, M1 to M6, M9 to M12, M14 to M21 on both drive models | all passed |
+| `test_target.py`: the linked programs on the emulated chip | 85 checks, 0 failed |
+| `test_rules.py`, `test_power.py --cuts 20`, `fuzz.py`, `test_bench_day.py` | 25 faults, 20 cut updates, 6 fuzz jobs, 1 bench day: 0 failed |
+| `budget.py`: longest control step | 1.45 ms of 2.0 |
+| `test_fill_and_build.py`: the dry run of the day's build with made-up values | all passed; image 76,316 bytes, the same from two folders; nothing under `firmware/` touched; its output deleted (the values are not the robot's) |
+| Monte Carlo, 999 robots on each drive | 996 and 995 stand, as before |
+| `fault_campaign.py`, 1000 robots; `rare_robots.py`; `soak.py` 8 robots of 10 min; `test_sensor_delay.py`; `test_refit.py` | 0 wrong; 23 of 23; passed |
+| toolkit: pytest, ruff | 616 passed, clean |
+
+- **Bench programs rebuilt: the same checksums** as in [BENCH-GUIDE](BENCH-GUIDE.md), part A. Nothing they contain has changed. The checksum of 2.0.0 itself exists only on the day, with the measured values in it.
+- **Not run: the two-hour campaign** (`campaign.py`, 10,000 robots a set). Its last full run is from S12; S17 ran nine sets of 1000. What changed in the robot's program since is who may start, when a state frame is sent, and the bootloader's refusal;
+  the control law is the same.
+- Ticked in [READINESS](BENCH-DAY-2-READINESS.md): the whole of part 2.

@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-19 (S18, first part, bench mode, no robot, nothing changed under `firmware/`): D1 to D4 and Q39 to Q46 answered or left open on purpose (section 4d, [S18-LOG](../firmware/S18-LOG.md)). Before it, the same day: review F1. Firmware 1.0.0 is on the robot. **Next: a clean-room session for the four tasks before the day (first prompt in section 6), then [what must be ready](../firmware/BENCH-DAY-2-READINESS.md), then [bench day 2](../firmware/BENCH-DAY-2.md) (second prompt).**
+Last update: 2026-12-19 (S18 finished, clean-room mode, no robot: [S18-LOG](../firmware/S18-LOG.md)). Firmware 1.0.0 is on the robot. **The commit to build on bench day 2 is `f97750c`**; nothing under `firmware/` may change between it and the end of the day. **Next: the bench session that prepares the write tool and tries the build steps once (first prompt in section 6), the app's group A, then [bench day 2](../firmware/BENCH-DAY-2.md) (second prompt), when every line of [the readiness list](../firmware/BENCH-DAY-2-READINESS.md) has its yes.**
 
 ## 1. Current state
 
@@ -124,10 +124,13 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - **S13**: the sensor's clock keeps 400 kHz (Q35). **The bench program's own `delay` can call a late sensor GOOD** when the body swings: `sensor_delay.py` on the USB recording decides instead. `fill_and_build.py` checks the last values, builds 2.0.0 as one file for the whole chip
   (over USB, not signed) and runs it on an emulated robot wired like the real one before it prints the checksum.
 - **S17**: the 360° turn on a floor with twice the grip takes at most 117.3 s in 19 of 20 runs on that fit (was 123, limit 118), 112 s on the model in use; M9 tests both. 45 °/s, 37.5 per burst and the drive ramp are unchanged. Nine sets of 1000 robots: as good as before.
-- **Known gaps**: turns on a floor with much grip are still near their limits (0.7 s); hands with play let it balance on (Q32, accepted: stop it with Space or by saying "stop", never by grabbing); long drives on heavy carpet or with weak motors end in falls (first long drive: hard floor, full battery).
+- **S18** ([log](../firmware/S18-LOG.md)): a start is taken only within 2° sideways and 3° front to back (Q39) and only if the robot was held still, 0.4° in 0.5 s and 3 °/s (Q43). **Of the first day's 15 hand-held starts 14 would be refused now, of the 18
+  since then only run 00**: level, hold still half a second, start. `begin` of an update is refused while no key is built in. The USB state frame is also sent just after each change of mode, so a recording shows the soft start. The bench build writes nothing under `firmware/`.
+  The let-down that follows the floor is proven in simulation (a full turn in 50 to 59 s, test M21) and in no build for the robot (Q41). **Rocking and the throw at a start come from the sensor's delay** (`rocking.py`): know it first.
+- **Known gaps**: a start held off balance or let go late passes 40 on a wheel (Q40); turns on a floor with much grip are still near their limits (0.7 s); hands with play let it balance on (Q32, accepted: stop it with Space or by saying "stop", never by grabbing); long drives on heavy carpet or with weak motors end in falls (first long drive: hard floor, full battery).
 - **Bench program** (`firmware/bench/`, `build_target.py --bench`): two builds, without start, balance or button; "look" has no motor code, "push" gives one motor one confirmed push.
   Day plan: [BENCH-GUIDE](../firmware/BENCH-GUIDE.md).
-- **Tests:** `host_tests.py` (25 programs, R1 to R8, 29 model tests), `test_target.py` (85 checks on an emulated chip), `rare_robots.py` (robots that once fell). At scale: `campaign.py`, `fault_campaign.py`,
+- **Tests:** `host_tests.py` (25 programs, R1 to R9, 31 model tests), `test_target.py` (85 checks on an emulated chip), `rare_robots.py` (robots that once fell). At scale: `campaign.py`, `fault_campaign.py`,
   `soak.py`, `false_stops.py`, `soft_hands.py`, `heading_hold.py`; the automatic fit: `test_refit.py`; the way of a recording through the toolkit, the app's export and the importer: `test_export_chain.py`; on the emulated chip `test_rules.py`, `test_power.py`, `fuzz.py`, `test_bench_day.py`; for bench day 2 `test_sensor_delay.py`, `test_fill_and_build.py`. Run `build_target.py` before a push.
 - **5 board values are open**: counts per turn, wheel radius, sensor height, drive direction seen, sensor delay. A robot build does not compile until all are in. Tests use invented ones (`firmware/tests/board/`), never for the robot.
 - **For the owner:** whether the app may send settings frames for page 6 ([APP-CHANGES](../firmware/APP-CHANGES.md), row 7). **Q36, approved by the owner (2026-12-17): 2.0.0 may go onto the robot unsigned, over USB, for bench day 2** (part E; each write still needs the yes on the day).
@@ -167,8 +170,8 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - **Q39** yes: start check 2.0° sideways, 3.0° front to back. **Q43** yes: 0.4° in 0.5 s and 3 °/s. Both only refuse more.
 - **Q40** "no flywheel above 40" stays; M3's new rows are reported, not judged. **Q42** no change: three starts end a trial. **Q45** the app keeps 60 at once, SF-3 stays. The proposals for Q40 and Q42 would have loosened something.
 - **Q41** open until U6 (a turning test, so not bench day 2); in simulation it may be built, off by default. **Q44** open until 2.0.0 has been recorded standing.
-- **Q46** Claude Code runs the three build commands, in a clean-room session beside the bench session; the owner only gives the written flash approval on the day. Each write still needs the yes.
-- **Still to do in clean-room mode**: these answers into `firmware/QUESTIONS.md`. **Q37** was not part of it: 37.5 stays as built.
+- **Q46**, changed in S18: Claude Code runs the build commands in the bench session that leads the day, one session is enough; they read and write only in `build/bench-day-2/`. The owner gives the written flash approval on the day. Each write still needs the yes.
+- All are in `firmware/QUESTIONS.md`; Q39, Q43 and (simulation only) Q41 are built. **Q37** was not part of it: 37.5 stays as built.
 
 ## 5. Next, in this order
 
@@ -186,7 +189,7 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 | Bench day 1 | 11 board values measured, sensor delay not valid, 1.0.0 back on ([09-open-points](../firmware-spec/09-open-points.md)) | done, 2026-12-16 |
 | S13 | its values and recordings, fill-and-build, the plan for day 2 ([S13-LOG](../firmware/S13-LOG.md)) | done |
 | S17 | pushing from the default mode, the full turn on a grippy floor ([S17-LOG](../firmware/S17-LOG.md)) | done |
-| S18 | decisions recorded ([S18-LOG](../firmware/S18-LOG.md)); **still to do, clean-room mode: PLAN-F1 tasks 1 to 4, the verification, then further tasks** | begun |
+| S18 | the decisions built, PLAN-F1 tasks 1 to 4, 6, 8, 9, 12, 14, 15, 18, the bench build outside `firmware/` ([S18-LOG](../firmware/S18-LOG.md)) | done |
 | **Then: bench day 2** | [BENCH-DAY-2](../firmware/BENCH-DAY-2.md), in bench mode: the last 5 values, GO or NO GO, then the first start of 2.0.0. **Each write to the chip needs the owner's yes on the day**: "never flash" holds until then | yes |
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
 
@@ -194,12 +197,11 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 1. Is a spoken "stop" heard over the motors? Until that is shown, Space is the stop. *(F1: tried once in the 10 s run, step G2a; it counts only after three of three.)*
 2. Does "Go!" come early enough to let go? *(F1: yes by simulation; half a second late costs wheel speed, not the stand. Not the loudspeaker is measured but the soft start's length in the recording, step G1a.)*
 
-**Before bench day 2** ([its F1 review](../firmware/BENCH-DAY-2-REVIEW-F1.md), with the GO and NO GO list): **Q46, answered**: the build steps of the day write under `firmware/`, which the bench session may not;
-Claude Code runs them in a clean-room session beside it. **The write tool does not cover 2.0.0 yet** (about 76 KB, pages 0 to 37, also on the way back) and lacks the day's two checksums: to be
+**Before bench day 2** ([its F1 review](../firmware/BENCH-DAY-2-REVIEW-F1.md), with the GO and NO GO list): **Q46, settled**: the bench session builds by itself, outside `firmware/`. **The write tool does not cover 2.0.0 yet** (about 76 KB, pages 0 to 37, also on the way back) and lacks the day's two checksums: to be
 prepared and tried on the simulated chip in a bench session before the day. The plan itself has its F1 changes: 16 pushes a set, delay between 2 and 10 ms, the reaction wheels' direction read again, "confirmed"
 before anything else, wheel limits 60 and 40.
 
-**The day is set only when every line of [the readiness list](../firmware/BENCH-DAY-2-READINESS.md) has its yes**: the owner's decisions (a new flash approval among them), [PLAN-F1](../firmware/PLAN-F1.md) tasks 1 to 4 in a clean-room session, the write tool in a bench session, [WORKPLAN](../design/WORKPLAN.md) group A in the app.
+**The day is set only when every line of [the readiness list](../firmware/BENCH-DAY-2-READINESS.md) has its yes**: the owner's decisions (a new flash approval among them), the write tool in a bench session (PLAN-F1 tasks 1 to 4 are done), [WORKPLAN](../design/WORKPLAN.md) group A in the app.
 
 Before the first open firmware on the robot: [what the app needs](../firmware/APP-CHANGES.md) (at least its points 1 and 2).
 
@@ -208,20 +210,18 @@ Besides: **0.6.2 on the unicycle**, owner at the robot, firmware 1.0.0: one norm
 motors, is the voice early enough to let go). **Bike**:
 battery and charger check, then 0.6.2 on the bike.
 
-**For the owner to decide**: whether the app may ever send the open firmware's update (`50`) and save (`30`) commands; a run limit over 30 s (a 360° turn and
+**For the owner to decide**: PLAN-F1 task 5 (a start that answers the wrong way ends early, with a reason of its own), 13 (a fuller report for the Firmware page), 21 (SF-2 counts up and down), and one damaged stop frame to prove S8 of the day's list; whether the app may ever send the open firmware's update (`50`) and save (`30`) commands; a run limit over 30 s (a 360° turn and
 test U9 need it). Until then both stay out of the app and the scripts.
 
 The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadmap.md). Background: [development log](development-log.md).
 
 ## 6. Start prompts
 
-**First: S18, the rest (Opus 5.5 High, no robot)**
+**First: the write tool and one try of the build (Opus 5.5 High, no robot)**
 
-> (Start with plain `claude`, a new conversation, **not** `.\bench.ps1`; if the session says BENCH MODE, stop.) Read .claude/CLAUDE.md, docs/firmware-spec/CLEANROOM.md, docs/development/LEDGER.md (section 4d), docs/firmware/S18-LOG.md, PLAN-F1.md,
-> REVIEW-F1.md, BENCH-DAY-2-REVIEW-F1.md, BENCH-DAY-2-READINESS.md, docs/firmware-spec/PROPOSALS-F1.md and firmware/QUESTIONS.md. Never reach for the private folder or vendor material; no forks, subagents or parallel workers; no robot, no flashing, no
-> signing key, no release; never loosen a limit or safety rule. Log in S18-LOG.md, one commit per step (as ED, no co-author lines), push only with push.ps1. 1. Enter D1 to D4 and Q39 to Q46 into QUESTIONS.md as the ledger has them. 2. PLAN-F1 tasks 1 to 4,
-> each with tests. 3. Full acceptance campaign over 20 seeds, emulated chip, fill_and_build.py dry run with test values; rebuild the bench programs if anything in them changed, and update every checksum; tick the done lines in
-> BENCH-DAY-2-READINESS.md. 4. Further PLAN-F1 tasks that need no robot data, the let-down that follows the floor first (in simulation, off by default: Q41), one commit each. Finish: tests, CI and Privacy green, ledger updated.
+> (Start in bench mode.) Read .claude/CLAUDE.md, both ledgers, docs/firmware/BENCH-DAY-2.md and docs/firmware/BENCH-DAY-2-READINESS.md. No robot, nothing written to a chip, nothing changed under firmware/, no forks or subagents.
+> 1. Section 3 of the readiness list, line by line: the build steps tried once with made-up values into build/trial-run (then deleted), the write tool for 2.0.0 and the way back, the whole day on the simulated chip, the tool locked again.
+> 2. Tick what is done, say what is not. Log, ledger, commit.
 
 **Then: bench day 2 (Opus 5.5 High, the owner at the robot)**
 
