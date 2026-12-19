@@ -137,3 +137,19 @@ the image starts. The answers are those of `review-f1/trial.c`. **Q42 keeps this
   If it annoys, that is a new question for the owner, not a reason to go round it. The app's *Start by itself* already waits for 1 s of stillness.
 - Simulated starts (clamped hands): none refused that was taken before (800 robots on each drive).
 - The app's sentence for 21 still says "1.5° in half a second"; that is right for 1.x, and needs its own words for 2.x (app work).
+
+### Step 5, PLAN-F1 task 9: the start window sideways is 2.0° (Q39)
+
+- Reason 20 now from 2.0° sideways; front to back stays 3.0°. H1 at both thresholds.
+- Simulated, 100 robots on each drive at every offset from the zeros (the true balance point lies up to 0.6° elsewhere), let go at once or 0.3, 0.5, 0.7 s late:
+
+| Off the zeros | Let go at once | Let go late |
+|---|---|---|
+| sideways up to 1.0° | all stand | all stand |
+| sideways 1.5° | all stand | 2 of 1200 stopped (tilt) |
+| sideways 1.9° | all that start stand | **12 of 1188 stopped (tilt)** |
+| sideways 2.3° | all refused | all refused |
+| front to back 2.0 and 2.9° | all that start stand | all that start stand |
+
+- **The plan asked for none, and it is 1 in 100 at the edge** when the hands open late. Before, at 2.5°, it was 21 of 289. A narrower window is the owner's question, not mine; hold it level and let go with the start.
+- Every recorded start (R9) lies inside the new window.

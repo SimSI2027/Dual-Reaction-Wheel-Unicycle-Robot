@@ -141,8 +141,8 @@ static fw_reason_t start_refusal(const sup_t *sup, const sup_in_t *in)
     if (sup->tick < START_UPTIME_TICKS || !in->attitude_settled || !s->sample_new) { return REASON_START_UNSETTLED; }
     if (sup->link_age > START_LINK_TICKS) { return REASON_START_NO_LINK; }
     if (s->battery_mv < START_BATTERY_MV) { return REASON_START_BATTERY; } /* also USB power only (HW-8) */
-    if (abs32(s->roll_cd - s->zero_roll_cd) > START_NEAR_CD
-        || abs32(angle_diff_cd(s->pitch_cd, s->zero_pitch_cd)) > START_NEAR_CD) {
+    if (abs32(s->roll_cd - s->zero_roll_cd) > START_NEAR_ROLL_CD
+        || abs32(angle_diff_cd(s->pitch_cd, s->zero_pitch_cd)) > START_NEAR_PITCH_CD) {
         return REASON_START_POSTURE;
     }
     if (!settled_half_second(sup, s)) { return REASON_START_MOVING; }

@@ -166,9 +166,11 @@ static void test_start_checks(void)
     ready(); in.s.battery_mv = 23000; CHECK_EQ(start(), 0);
     ready(); in.s.battery_mv = 4800; CHECK_EQ(start(), REASON_START_BATTERY);
 
-    /* 20: within 3 deg of the zeros in use */
-    ready(); in.s.zero_roll_cd = 300 - 301; CHECK_EQ(start(), REASON_START_POSTURE);
-    ready(); in.s.zero_roll_cd = 300 - 300; CHECK_EQ(start(), 0);
+    /* 20: within 2 deg of the zeros in use sideways (Q39), 3 deg front to back */
+    ready(); in.s.zero_roll_cd = 300 - 201; CHECK_EQ(start(), REASON_START_POSTURE);
+    ready(); in.s.zero_roll_cd = 300 + 201; CHECK_EQ(start(), REASON_START_POSTURE);
+    ready(); in.s.zero_roll_cd = 300 - 200; CHECK_EQ(start(), 0);
+    ready(); in.s.zero_roll_cd = 300 + 200; CHECK_EQ(start(), 0);
     ready(); in.s.zero_pitch_cd = 100 + 301; CHECK_EQ(start(), REASON_START_POSTURE);
     ready(); in.s.zero_pitch_cd = 100 + 300; CHECK_EQ(start(), 0);
 

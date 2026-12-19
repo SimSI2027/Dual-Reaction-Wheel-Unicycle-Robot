@@ -138,7 +138,8 @@ typedef enum {
 #define STILL_WHEEL           3      /* below */
 #define STILL_TICKS           400
 /* SF-13 start checks. */
-#define START_NEAR_CD         300    /* within 3.00 deg of the zeros */
+#define START_NEAR_ROLL_CD    200    /* sideways within 2.00 deg of the zeros (owner's decision Q39, 2026-12-19; was 3.00) */
+#define START_NEAR_PITCH_CD   300    /* front to back within 3.00 */
 #define START_MOVE_CD         40     /* less than 0.40 deg ... (owner's decision Q43, 2026-12-19; was 1.50) */
 #define START_MOVE_TICKS      100    /* ... over the last 0.5 s */
 #define START_RATE_CD         30     /* and less than 0.30 deg, 3 deg/s on average, ... */

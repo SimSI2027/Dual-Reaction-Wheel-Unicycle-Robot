@@ -157,7 +157,7 @@ A:<roll>B:<pitch>C:<volts>VD:<fly A>E:<fly B>F:<drive>G<g>H<h>I<i>J<j>K<k>;
 
 | Reason | Meaning | Reason | Meaning |
 |---|---|---|---|
-| 1 | leaned more than 15° | 20 | start refused: not within 3° of the zeros |
+| 1 | leaned more than 15° | 20 | start refused: not within 2° of the zeros sideways or 3° front to back |
 | 2 | battery under 22.2 V for 5 s | 21 | start refused: still moving |
 | 3 | flywheel too fast | 22 | start refused: a wheel is turning |
 | 4 | flywheel command at its limit too long | 23 | start refused: battery under 23.0 V, or USB power only |
