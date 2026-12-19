@@ -1,0 +1,306 @@
+{
+ "accel-100-belt": {
+  "good": 1990,
+  "robots": 2000,
+  "sway_roll": {
+   "median": 0.09,
+   "p95": 0.17,
+   "worst": 0.41
+  },
+  "sway_pitch": {
+   "median": 0.22,
+   "p95": 0.65,
+   "worst": 1.83
+  },
+  "estimate_error": {
+   "median": 0.04,
+   "p95": 0.13,
+   "worst": 0.3
+  },
+  "stopped_by": {
+   "24": 8,
+   "5": 2
+  }
+ },
+ "accel-1000-belt": {
+  "good": 1931,
+  "robots": 2000,
+  "sway_roll": {
+   "median": 0.13,
+   "p95": 0.21,
+   "worst": 0.51
+  },
+  "sway_pitch": {
+   "median": 0.22,
+   "p95": 0.66,
+   "worst": 1.73
+  },
+  "estimate_error": {
+   "median": 0.09,
+   "p95": 0.27,
+   "worst": 0.55
+  },
+  "stopped_by": {
+   "24": 67,
+   "5": 2
+  }
+ },
+ "accel-300-belt": {
+  "good": 1990,
+  "robots": 2000,
+  "sway_roll": {
+   "median": 0.1,
+   "p95": 0.18,
+   "worst": 0.42
+  },
+  "sway_pitch": {
+   "median": 0.22,
+   "p95": 0.65,
+   "worst": 1.79
+  },
+  "estimate_error": {
+   "median": 0.04,
+   "p95": 0.15,
+   "worst": 0.32
+  },
+  "stopped_by": {
+   "24": 8,
+   "5": 2
+  }
+ },
+ "all-0.88-belt": {
+  "good": 1986,
+  "robots": 2000,
+  "sway_roll": {
+   "median": 0.1,
+   "p95": 0.22,
+   "worst": 1.05
+  },
+  "sway_pitch": {
+   "median": 0.26,
+   "p95": 0.39,
+   "worst": 0.98
+  },
+  "estimate_error": {
+   "median": 0.04,
+   "p95": 0.15,
+   "worst": 0.64
+  },
+  "stopped_by": {
+   "1": 1,
+   "24": 8,
+   "5": 5
+  }
+ },
+ "all-0.88-older": {
+  "good": 1965,
+  "robots": 2000,
+  "sway_roll": {
+   "median": 0.08,
+   "p95": 0.27,
+   "worst": 1.03
+  },
+  "sway_pitch": {
+   "median": 0.4,
+   "p95": 1.57,
+   "worst": 3.91
+  },
+  "estimate_error": {
+   "median": 0.04,
+   "p95": 0.15,
+   "worst": 1.25
+  },
+  "stopped_by": {
+   "1": 26,
+   "24": 8,
+   "6": 1
+  }
+ },
+ "all-0.94-belt": {
+  "good": 1989,
+  "robots": 2000,
+  "sway_roll": {
+   "median": 0.09,
+   "p95": 0.19,
+   "worst": 0.52
+  },
+  "sway_pitch": {
+   "median": 0.24,
+   "p95": 0.46,
+   "worst": 1.78
+  },
+  "estimate_error": {
+   "median": 0.04,
+   "p95": 0.14,
+   "worst": 0.44
+  },
+  "stopped_by": {
+   "24": 8,
+   "5": 3
+  }
+ },
+ "all-0.94-older": {
+  "good": 1988,
+  "robots": 2000,
+  "sway_roll": {
+   "median": 0.08,
+   "p95": 0.21,
+   "worst": 0.61
+  },
+  "sway_pitch": {
+   "median": 0.35,
+   "p95": 1.1,
+   "worst": 3.9
+  },
+  "estimate_error": {
+   "median": 0.04,
+   "p95": 0.14,
+   "worst": 0.47
+  },
+  "stopped_by": {
+   "1": 4,
+   "24": 8
+  }
+ },
+ "base-belt": {
+  "good": 1990,
+  "robots": 2000,
+  "sway_roll": {
+   "median": 0.09,
+   "p95": 0.18,
+   "worst": 0.4
+  },
+  "sway_pitch": {
+   "median": 0.22,
+   "p95": 0.65,
+   "worst": 1.79
+  },
+  "estimate_error": {
+   "median": 0.04,
+   "p95": 0.13,
+   "worst": 0.3
+  },
+  "stopped_by": {
+   "24": 8,
+   "5": 2
+  }
+ },
+ "base-older": {
+  "good": 1992,
+  "robots": 2000,
+  "sway_roll": {
+   "median": 0.08,
+   "p95": 0.17,
+   "worst": 0.55
+  },
+  "sway_pitch": {
+   "median": 0.33,
+   "p95": 0.75,
+   "worst": 2.72
+  },
+  "estimate_error": {
+   "median": 0.03,
+   "p95": 0.12,
+   "worst": 0.4
+  },
+  "stopped_by": {
+   "24": 8
+  }
+ },
+ "drive-0.88-belt": {
+  "good": 1988,
+  "robots": 2000,
+  "sway_roll": {
+   "median": 0.11,
+   "p95": 0.22,
+   "worst": 0.45
+  },
+  "sway_pitch": {
+   "median": 0.26,
+   "p95": 0.39,
+   "worst": 2.74
+  },
+  "estimate_error": {
+   "median": 0.04,
+   "p95": 0.15,
+   "worst": 0.49
+  },
+  "stopped_by": {
+   "24": 8,
+   "5": 4
+  }
+ },
+ "drive-0.88-older": {
+  "good": 1968,
+  "robots": 2000,
+  "sway_roll": {
+   "median": 0.09,
+   "p95": 0.26,
+   "worst": 0.78
+  },
+  "sway_pitch": {
+   "median": 0.4,
+   "p95": 1.57,
+   "worst": 4.21
+  },
+  "estimate_error": {
+   "median": 0.04,
+   "p95": 0.17,
+   "worst": 0.73
+  },
+  "stopped_by": {
+   "1": 20,
+   "24": 8,
+   "5": 3,
+   "3": 1
+  }
+ },
+ "drive-0.94-belt": {
+  "good": 1990,
+  "robots": 2000,
+  "sway_roll": {
+   "median": 0.1,
+   "p95": 0.19,
+   "worst": 0.37
+  },
+  "sway_pitch": {
+   "median": 0.24,
+   "p95": 0.46,
+   "worst": 2.03
+  },
+  "estimate_error": {
+   "median": 0.04,
+   "p95": 0.14,
+   "worst": 0.47
+  },
+  "stopped_by": {
+   "24": 8,
+   "5": 2
+  }
+ },
+ "drive-0.94-older": {
+  "good": 1988,
+  "robots": 2000,
+  "sway_roll": {
+   "median": 0.08,
+   "p95": 0.21,
+   "worst": 0.77
+  },
+  "sway_pitch": {
+   "median": 0.35,
+   "p95": 1.08,
+   "worst": 4.02
+  },
+  "estimate_error": {
+   "median": 0.03,
+   "p95": 0.14,
+   "worst": 1.17
+  },
+  "stopped_by": {
+   "1": 2,
+   "24": 8,
+   "5": 1,
+   "6": 1
+  }
+ }
+}

@@ -1,0 +1,7 @@
+reset 1 (the reset that leaves the ROM loader): firmware started, trial starts counted 1, rolled back 0
+reset 2 (a reset by the reset pin (a serial port opened)): firmware started, trial starts counted 2, rolled back 0
+reset 3 (a switch-on): firmware started, trial starts counted 3, rolled back 0
+reset 4 (a switch-on): UPDATE MODE, nothing started, trial starts counted 0, rolled back 1
+begin for the slot on trial, no key built in: accepted: the slot is erased
+begin for the confirmed slot: refused
+a watchdog reset after the first trial start: UPDATE MODE, nothing started

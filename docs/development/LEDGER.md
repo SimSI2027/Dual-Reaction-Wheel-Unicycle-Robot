@@ -133,6 +133,12 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - **For the owner:** whether the app may send settings frames for page 6 ([APP-CHANGES](../firmware/APP-CHANGES.md), row 7). **Q36, approved by the owner (2026-12-17): 2.0.0 may go onto the robot unsigned, over USB, for bench day 2** (part E; each write still needs the yes on the day).
   **Updates over Bluetooth stay off until a signing key exists.** **Q37, open**: may a burst change the reaction wheels by 39.5 each instead of 37.5? A single burst on the grippiest floor then turns 12.3° instead of 11.7° (limit 12). For updates over Bluetooth: a signing key outside
   the repository, its public half in `firmware/boot/bl_key.h` (all zeros now), and a program that sends them.
+- **F1 review of 2.0.0** (2026-12-19, simulation and reading only, [REVIEW-F1](../firmware/REVIEW-F1.md)): fit for a first supervised stand once the board values are in. For the day: **every reset counts
+  as a trial start and the single image has nothing to fall back to**, so confirm (flag 1024 gone) before anything else; **a wheel at 40 to 60 in the first 2 s is a normal start** when the robot was held half a
+  degree off or let go late (abort at 60, or above 40 after 2 s); sideways is the narrow way, front to back is not; a measured sensor delay under 2 ms is a wrong measurement. **Q37: the review says keep 37.5**
+  (the full turn's time is the wheels' fixed let-down, not the burst; owner still to decide). **Q38: both readings hold.** New questions for the owner, to be entered in `firmware/QUESTIONS.md` by the next
+  clean-room session: **Q39** start check 2° sideways instead of 3°; **Q40** what M3 promises for a start held off balance; **Q41** a let-down that follows the floor (a full turn in about 60 s instead of 117);
+  **Q42** a trial with no confirmed image behind it is not given up for the count of its starts.
 
 ## 5. Next, in this order
 
