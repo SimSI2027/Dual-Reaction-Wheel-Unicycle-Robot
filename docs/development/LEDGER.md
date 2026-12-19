@@ -176,7 +176,10 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - **The app's group A and the new icon are in** (S19, not released, simulator only, [decision 47](decisions.md)): on trial and confirmed, level, sound check, who stopped the last run, the firmware's timing from a USB recording, one wheel limit.
 - **Found in S19**: 2.0.0 keeps its last reason through a new start and a stop by the user (02-protocol.md says so), so after one fault every later run seemed stopped by the firmware. The app now tells the two apart where it can. For a clean-room
   session **after** the day: should a start that is taken clear the reason?
-- All are in `firmware/QUESTIONS.md` but the decisions of S19 and the last point; Q39, Q43 and (simulation only) Q41 are built. **Q37** was not part of it: 37.5 stays as built.
+- **Bench day 2, the user works alone** (CoS decisions, S20, [log](S20-LOG.md)): (1) the app gets a **"bench day" setting**, off by default, that stops a run at a wheel above 40 later than 2 s after GO, at any wheel at 60, or at a lean
+  over 5°; it can only stop sooner, never later, and Space, B and "stop" still stop. (2) The day's limits: standing only, runs of 3, 10, then 30 s. (3) **2.0.0 does not stay on the robot**: 1.0.0 goes back at the end of the day;
+  2.0.0 is kept only after its recordings are reviewed. (4) **The flash approval is the user's own**, typed in the bench session on the day; nothing written before is one.
+- All are in `firmware/QUESTIONS.md` but the decisions of S19 and S20 and the last point; Q39, Q43 and (simulation only) Q41 are built. **Q37** was not part of it: 37.5 stays as built.
 
 ## 5. Next, in this order
 
