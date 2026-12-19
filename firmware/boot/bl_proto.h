@@ -54,7 +54,8 @@ typedef enum {
     BL_REF_INCOMPLETE = 6,   /* end before everything arrived */
     BL_REF_FLASH = 7,        /* the flash refused or reads back wrong: begin again */
     BL_REF_NOT_VERIFIED = 8, /* activate without a successful "end" in this session */
-    BL_REF_UNKNOWN = 9       /* frame type */
+    BL_REF_UNKNOWN = 9,      /* frame type */
+    BL_REF_NO_KEY = 10       /* begin while no key is built in: no update can succeed, so nothing is erased */
 } bl_refusal_t;
 
 typedef struct {

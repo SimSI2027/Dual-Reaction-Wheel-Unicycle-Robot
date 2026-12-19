@@ -63,7 +63,7 @@ None changes the firmware's control law. The day can go ahead without task 5.
 
 ## Questions that gate tasks
 
-**Done in S18** (2026-12-19, [S18-LOG](S18-LOG.md)): tasks 1, 2, 3, 4, and 12 (built and proven, in no build for the robot until U6 and the owner's yes).
+**Done in S18** (2026-12-19, [S18-LOG](S18-LOG.md)): tasks 1, 2, 3, 4, 6, and 12 (built and proven, in no build for the robot until U6 and the owner's yes).
 
 **Answered on 2026-12-19 (CoS decision), reasons in [S18-LOG](S18-LOG.md).** Where an answer differs from what a task above proposes, the answer counts.
 

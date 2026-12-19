@@ -361,10 +361,34 @@ static void bad_images(void)
     }
     make_image(BL_SLOT_A, 2048, 1); /* built for the other slot */
     CHECK(upload(BL_SLOT_B, 2560) && ask(0x04, 0, 0) == 0x85 && to_host[6] == BL_IMG_ADDRESS);
-    memset(KEY, 0, sizeof KEY); /* no key built in: nothing is ever activated */
-    make_image(BL_SLOT_B, 2048, 1);
-    CHECK(upload(BL_SLOT_B, 2560) && ask(0x04, 0, 0) == 0x85 && to_host[6] == BL_IMG_KEY);
-    KEY[0] = 1; KEY[1] = 2; KEY[2] = 3;
+}
+
+/* PLAN-F1 task 6: without a key no update can succeed, so "begin" must not cost a program, not even a trial's only one. */
+static void no_key(void)
+{
+    static uint8_t before[FLASH_SIZE];
+    for (int only_a_trial = 0; only_a_trial < 2; only_a_trial++) {
+        install_first();
+        make_image(BL_SLOT_B, 2048, 1);
+        CHECK(upload(BL_SLOT_B, 2560) && ask(0x04, 0, 0) == 0x84);
+        if (only_a_trial) { /* as after bench day 2's writing: slot B on trial, nothing in slot A */
+            CHECK_EQ(ask_activate(BL_SLOT_B), 0x82);
+            memset(&flash[bl_slot_base(BL_SLOT_A) - BL_LOADER_BASE], 0xFF, BL_SLOT_SIZE);
+        }
+        boot();
+        memcpy(before, flash, sizeof flash);
+        memset(KEY, 0, sizeof KEY);
+        for (uint8_t slot = BL_SLOT_A; slot <= BL_SLOT_B; slot++) {
+            CHECK(ask_begin(slot, 2560, header_crc()) == 0x83 && code() == BL_REF_NO_KEY);
+            CHECK(ask_data(0, 248) == 0x83 && code() == BL_REF_NOT_BEGUN);
+            CHECK(ask(0x04, 0, 0) == 0x83 && code() == BL_REF_NOT_BEGUN);
+            CHECK(ask_activate(slot) == 0x83 && code() == BL_REF_NOT_VERIFIED);
+            CHECK_EQ(ask(0x06, 0, 0), 0x82); /* abort: nothing was begun, nothing is erased */
+        }
+        CHECK(memcmp(before, flash, sizeof flash) == 0);
+        CHECK(ask(0x01, 0, 0) == 0x81 && memcmp(&to_host[6 + BL_INFO_KEY], "\0\0\0\0", 4) == 0); /* it still answers, and says so */
+        KEY[0] = 1; KEY[1] = 2; KEY[2] = 3;
+    }
 }
 
 static void power_cuts(void)
@@ -446,6 +470,7 @@ int main(void)
     refusals();
     verified_is_forgotten();
     bad_images();
+    no_key();
     power_cuts();
     link_trouble();
     return t_done("bl_proto");

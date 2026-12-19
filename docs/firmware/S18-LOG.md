@@ -118,3 +118,11 @@ the image starts. The answers are those of `review-f1/trial.c`. **Q42 keeps this
 - 999 other robots on each drive (Monte Carlo): 996 and 995 stand, with and without it. Within the script's time 996 and 995 finish their quarter turn instead of 982 and 979; the fastest wheel is 7 to 8 units slower in the middle.
 - New test **M21**. M9 and M20 unchanged. `heading_hold.py` was not run with it: the law does nothing unless somebody turns. On a floor with **half** the grip it gains little, and single turns still end up to 3° off, as without it.
 - **Still owed before it can go on the robot**: U6, the owner's yes, and a new CT-11.
+
+### Step 5, PLAN-F1 task 6: no update begins while no key is built in
+
+- Task 5 (a start that answers the wrong way) is **skipped**: its row waits for the owner's agreement to a new rule and reason code.
+- In update mode `begin` is now refused (new code 10, "no key built in") before the slot is touched. Until now it erased the slot, and the image sent could never be activated. After bench day 2's writing, with slot A on trial and nothing
+  confirmed, that would have been the only program on the chip.
+- H7: without a key `begin`, `data`, `end`, `activate` and `abort`, for both slots, leave the whole flash as it was, also with only a trial on it; `hello` still answers and shows key id 0. The same on the linked bootloader on the emulated chip.
+- The bootloader grows by 32 bytes. The app shows codes by number; a sentence for code 10 belongs to the app's next work.

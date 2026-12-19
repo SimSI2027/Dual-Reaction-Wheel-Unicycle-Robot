@@ -90,7 +90,7 @@ end (2 bytes). Little-endian.
 | Type | From | Payload | Meaning |
 |---|---|---|---|
 | `01` hello | host | none | answered by info |
-| `02` begin | host | slot, total length (header + image), CRC-32 of the header | the slot must be the one not confirmed; the bootloader erases it (about 1.5 s, sending busy every 0.5 s), then acks |
+| `02` begin | host | slot, total length (header + image), CRC-32 of the header | the slot must be the one not confirmed; the bootloader erases it (about 1.5 s, sending busy every 0.5 s), then acks. *(S18)* Refused with code 10 while no key is built in |
 | `03` data | host | offset (4 bytes), up to 248 bytes | written at that offset if it is the next one expected; a repeat of the last frame is acked again without writing; a gap is refused with the expected offset |
 | `04` end | host | none | verify: header CRC, magic, slot address, size, SHA-256, signature. Answer verified or failed with a code |
 | `05` activate | host | slot | put a verified slot on trial, answer, then reset |
@@ -99,7 +99,7 @@ end (2 bytes). Little-endian.
 | `08` leave | host | none | reset, then start normally |
 | `81` info | bootloader | bootloader version, chip id, flash size, per slot: valid, version, confirmed, bad; slot on trial; rolled-back note; key id | |
 | `82` ack | bootloader | sequence, next expected offset | |
-| `83` refused | bootloader | sequence, code, next expected offset | |
+| `83` refused | bootloader | sequence, code, next expected offset | codes: 1 format, 2 slot, 3 size, 4 nothing begun, 5 offset, 6 incomplete, 7 flash, 8 not verified, 9 unknown frame, 10 no key built in |
 | `84` verified, `85` failed | bootloader | code | |
 | `86` busy | bootloader | progress | |
 
@@ -107,7 +107,8 @@ end (2 bytes). Little-endian.
   without an answer, at most 5 times, then gives up. The bootloader leaves update mode after 120 s without a valid frame and resets; a
   half-written slot is then invalid and the confirmed slot starts.
 - **BL-6** Erasing and writing only ever touch the slot named in begin, never the bootloader, never the boot-state pages through this
-  protocol, never the slot that is confirmed.
+  protocol, never the slot that is confirmed. *(S18)* While no key is built in, begin is refused before anything is erased: no update could succeed (BL-7), so it could only
+  destroy a program, on a fresh trial the only one there is.
 - **BL-7** Verification at `end` checks the signature; an image without a valid signature by the built-in key is never activated. Older
   versions are allowed (going back must stay possible).
 - **BL-8** In update mode the LED blinks twice a second and the status line is not sent; the bootloader answers only update frames.

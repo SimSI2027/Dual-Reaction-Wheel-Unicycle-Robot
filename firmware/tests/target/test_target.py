@@ -92,8 +92,11 @@ def update(images: dict) -> None:
     host = Host(chip)
     kind, info = host.ask(1)
     check(kind == 0x81 and info[21:25] == bytes(4) and chip.core_hz == 64e6, "an empty chip waits for an update; no key built in")
-    kind, code = host.upload(0, packed(images, "a", "2.0.0"))
-    check(kind == 0x85 and host.ask(5, b"\0")[0] == 0x83, f"without a key nothing can be activated ({kind:#x} {code.hex()})")
+    before = packed(images, "b", "2.0.0")
+    chip.put(SLOT["b"], before)
+    kind, code = host.upload(1, packed(images, "b", "2.0.1"))
+    check(kind == 0x83 and code[1] == 10 and bytes(chip.read(SLOT["b"], len(before))) == before and host.ask(5, b"\1")[0] == 0x83,
+          f"without a key an update is refused before anything is erased ({kind:#x} {code.hex()})")
 
     chip = chip_with_loader(images)
     host = Host(chip)

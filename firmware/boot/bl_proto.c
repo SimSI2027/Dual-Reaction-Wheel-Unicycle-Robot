@@ -72,10 +72,17 @@ static void busy(bl_proto_t *p, uint8_t percent, uint32_t now_ms)
     p->cfg.send(p->cfg.ctx, frame, build(frame, T_BUSY, p->done_seq, &percent, 1));
 }
 
+static bool key_built_in(const bl_proto_t *p)
+{
+    uint8_t any = 0;
+    for (int i = 0; i < 32; i++) { any |= p->cfg.public_key[i]; }
+    return any != 0u;
+}
+
 static void info(bl_proto_t *p)
 {
     uint8_t b[BL_INFO_SIZE] = {LOADER_VERSION_MAJOR, LOADER_VERSION_MINOR, LOADER_VERSION_PATCH};
-    uint8_t digest[32], any = 0;
+    uint8_t digest[32];
     const bl_state_t *st = &p->journal->state;
     sha256_t sha;
 
@@ -94,8 +101,7 @@ static void info(bl_proto_t *p)
     }
     b[BL_INFO_TRIAL] = st->trial;
     b[BL_INFO_ROLLED] = p->cfg.rolled_back ? 1u : 0u;
-    for (int i = 0; i < 32; i++) { any |= p->cfg.public_key[i]; }
-    if (any != 0u) {
+    if (key_built_in(p)) {
         sha256_init(&sha);
         sha256_update(&sha, p->cfg.public_key, 32);
         sha256_final(&sha, digest);
@@ -122,6 +128,7 @@ static void begin(bl_proto_t *p, const uint8_t *b, uint16_t len, uint32_t now_ms
 
     forget(p);
     if (len != 9u) { refuse(p, BL_REF_FORMAT); return; }
+    if (!key_built_in(p)) { refuse(p, BL_REF_NO_KEY); return; } /* BL-6: it could only destroy a program, perhaps the only one */
     p->total = le32(&b[1]);
     p->header_crc = le32(&b[5]);
     if (p->total < BL_HEADER_SIZE + 8u || p->total > BL_SLOT_SIZE || (p->total & 3u) != 0u) { refuse(p, BL_REF_SIZE); return; }
