@@ -59,9 +59,10 @@ public sealed partial class RunViewModel : ObservableObject
     private readonly BalancePointCheck _point;
     private readonly DialogService _dialogs;
 
-    public RunViewModel(LiveStatus live, SafetyController safety, BalancePointCheck point, DialogService dialogs)
+    public RunViewModel(LiveStatus live, SafetyController safety, BalancePointCheck point, DialogService dialogs, SoundCheckViewModel sound)
     {
         Live = live;
+        Sound = sound;
         _safety = safety;
         _point = point;
         _dialogs = dialogs;
@@ -69,6 +70,8 @@ public sealed partial class RunViewModel : ObservableObject
     }
 
     public LiveStatus Live { get; }
+
+    public SoundCheckViewModel Sound { get; }
 
     /// <summary>Start by itself once it is held still; only with supervised verification on.</summary>
     public bool AutoStart

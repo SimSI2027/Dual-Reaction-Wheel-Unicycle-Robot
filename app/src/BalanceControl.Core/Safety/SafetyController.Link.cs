@@ -103,7 +103,7 @@ public sealed partial class SafetyController
             _gainsState = GainsState.None;
             _supervised = false;
             _stopWatch = null;
-            EndRunLocked("The Bluetooth link was lost.");
+            EndRunLocked("link lost", "The Bluetooth link was lost.");
             ResetFirmwareLocked(); // the next connection reads it again
             if (_armed)
             {

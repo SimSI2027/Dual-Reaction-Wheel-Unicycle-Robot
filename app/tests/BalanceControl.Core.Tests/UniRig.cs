@@ -225,7 +225,7 @@ internal sealed class UniRig : IDisposable
             {
                 Pages[3][3] = why;
             }
-            else if (IsReworked && frame.Command.Kind == CommandKind.Start)
+            else if (IsReworked && !IsOpen && frame.Command.Kind == CommandKind.Start) // 2.x keeps the last reason
             {
                 Pages[3][3] = 0;
             }

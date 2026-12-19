@@ -79,8 +79,8 @@ public sealed class DemoOwner
                 unicycle.Hold(zero.ZeroRoll, zero.ZeroPitch + 3.5);
                 _cue = null;
                 break;
-            case "A little further back." when waited >= ReadTime:
-                unicycle.HoldAtZeros();
+            case { } cue when cue.StartsWith("A little ", StringComparison.Ordinal) && waited >= ReadTime:
+                unicycle.HoldAtBalancePoint();
                 _cue = null;
                 break;
             case "Go!" when waited >= (Mode == DemoOwnerMode.LetsGoLate ? TooLate : Reaction):

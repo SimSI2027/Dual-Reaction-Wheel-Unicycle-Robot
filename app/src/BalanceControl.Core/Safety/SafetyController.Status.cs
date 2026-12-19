@@ -33,6 +33,7 @@ public sealed partial class SafetyController
         RunLimit = RunLimitLocked(_link?.Profile ?? _telemetry.Profile),
         RunRemaining = _running ? RunRemainingLocked() : null,
         RunElapsed = _running ? _time.GetElapsedTime(_runStartedAt) : null,
+        LastRun = _outcome,
         StartGate = _startGate,
         AutoStart = _autoStart,
         CountdownOn = _countdownOn,
@@ -42,6 +43,7 @@ public sealed partial class SafetyController
         GainsNote = GainsNoteLocked(),
         Firmware = _firmware,
         FirmwareNote = _firmwareNote,
+        TrialUnread = _trialUnread,
         CalibrationNote = CalibrationNoteLocked(_time.GetTimestamp()),
         Calibrating = _calibratingSince is not null || _calibrateRequested is not null,
         Turning = _turn is not null,
@@ -59,7 +61,7 @@ public sealed partial class SafetyController
         lock (_gate)
         {
             armed = _armed;
-            signature = (_armed, _mode, _alert, _lockout, (_stopConfirmed, _stopAcknowledged, _balancing), _current, _inputLocked, _pauseNote, _baseline, _link, _policy, _stranded, _focusLost, (_supervised, _running, _runLimit, _startGate, _gainsState, _countdownOn, _countAsked), (_firmware, _firmwareNote, _calibratingSince, _calibrationRan, _round), (_turn?.Stage, _turnNote, _openFirmware));
+            signature = (_armed, _mode, _alert, _lockout, (_stopConfirmed, _stopAcknowledged, _balancing), _current, _inputLocked, _pauseNote, _baseline, _link, _policy, _stranded, _focusLost, (_supervised, _running, _runLimit, _startGate, _gainsState, _countdownOn, _countAsked), (_firmware, _firmwareNote, _calibratingSince, _calibrationRan, _round, _trialUnread, _outcome), (_turn?.Stage, _turnNote, _openFirmware));
             if (Equals(signature, _signature))
             {
                 signature = null!;

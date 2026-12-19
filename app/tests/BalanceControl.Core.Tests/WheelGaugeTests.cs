@@ -49,11 +49,11 @@ public sealed class WheelGaugeTests
     {
         var stock = WheelScale.Flywheels(Rules, Uni.ReadFirmware(UnicycleProfile.Page(300, 100, 0, 0, 0)), turning: false);
         Assert.Empty(stock.Firmware);
-        Assert.Equal("Warning from 45, the app stops at 60.", stock.Legend);
+        Assert.Equal("Warning from 45, the app stops above 60.", stock.Legend);
 
         var reworked = WheelScale.Flywheels(Rules, Reworked, turning: false);
         Assert.Equal([72, 85], reworked.Firmware.Select(f => f.Speed));
-        Assert.Equal("Warning from 45, the app stops at 60. Firmware: 72 for 0.5 s, 85 at once.", reworked.Legend);
+        Assert.Equal("Warning from 45, the app stops above 60. Firmware: 72 for 0.5 s, 85 at once.", reworked.Legend);
         Assert.Equal(WheelBand.Limit, reworked.Classify(61)); // the app's limit stays the one that counts
     }
 
@@ -83,6 +83,37 @@ public sealed class WheelGaugeTests
         Assert.Equal(WheelBand.Warning, reworked.Classify(-25));
         Assert.Equal(WheelBand.Limit, reworked.Classify(40));
         Assert.Equal("Warning from 25, the firmware stops at 40. Firmware: 25 for 0.5 s, 40 at once.", reworked.Legend);
+    }
+
+    /// <summary>The legend, the announcement and the sentence after the stop say the limit that is applied (Q45: the app keeps 60 at once).</summary>
+    [Theory]
+    [InlineData(false, 60)]
+    [InlineData(true, 100)]
+    public void Every_sentence_takes_the_limit_from_one_place(bool turning, int limit)
+    {
+        Assert.Equal(limit, Rules.WheelLimit(turning));
+        var scale = WheelScale.Flywheels(Rules, null, turning);
+        Assert.Equal(limit, scale.Stop);
+        Assert.Contains($"the app stops above {limit}", scale.Legend, StringComparison.Ordinal);
+        var monitor = new WheelMonitor(new FakeTimeProvider());
+        monitor.Update(Line(1, limit + 1, 0, 0), turning);
+        Assert.Contains($"the app stops above {limit}", monitor.Announcement, StringComparison.Ordinal);
+
+        using var rig = new UniRig();
+        rig.ReadyToStart();
+        Assert.True(rig.Safety.SetRunLimit(TimeSpan.FromSeconds(30)));
+        rig.Safety.RequestStart("test");
+        rig.Idle(1600);
+        (rig.WheelA, rig.WheelB) = (20, 20);
+        rig.Idle(400);
+        (rig.WheelA, rig.WheelB) = (limit, 0);
+        var held = turning ? new Protocol.DriveIntent(0, 1) : Protocol.DriveIntent.None;
+        rig.Hold(held, 250);
+        Assert.True(rig.Safety.Status.IsRunning); // at the limit it still runs
+        rig.WheelA = limit + 1;
+        rig.Hold(held, 300);
+        Assert.False(rig.Safety.Status.IsRunning);
+        Assert.Contains($"the app stops above {limit}{(turning ? " while turning" : string.Empty)}.", rig.Safety.Status.LastRun!.Why, StringComparison.Ordinal);
     }
 
     // ---- peaks and words --------------------------------------------------------------------------------
@@ -145,8 +176,8 @@ public sealed class WheelGaugeTests
         Assert.Equal("Reaction wheel B: -3, anticlockwise, calm, peak -3", frame.B.Spoken);
         Assert.Equal("Drive wheel: 0, still, peak 0", frame.Drive.Spoken);
         Assert.Equal(WheelBand.Warning, frame.Worst);
-        Assert.StartsWith("Reaction wheels, standing: Warning from 45, the app stops at 60.", frame.Legend, StringComparison.Ordinal);
-        Assert.Contains("while turning: Warning from 60, the app stops at 100", monitor.Update(Line(2, 47, -3, 0), true)!.Legend, StringComparison.Ordinal);
+        Assert.StartsWith("Reaction wheels, standing: Warning from 45, the app stops above 60.", frame.Legend, StringComparison.Ordinal);
+        Assert.Contains("while turning: Warning from 60, the app stops above 100", monitor.Update(Line(2, 47, -3, 0), true)!.Legend, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -171,11 +202,11 @@ public sealed class WheelGaugeTests
 
         time.Advance(TimeSpan.FromSeconds(0.2));
         monitor.Update(Line(6, 61, -64, 0), false);
-        Assert.Equal("Reaction wheel A at the stop limit: 61. Reaction wheel B at the stop limit: -64.", monitor.Announcement); // at once
+        Assert.Equal("Reaction wheel A at the limit, the app stops above 60: 61. Reaction wheel B at the limit, the app stops above 60: -64.", monitor.Announcement); // at once
 
         time.Advance(TimeSpan.FromSeconds(1));
         monitor.Update(Line(7, 3, 3, 0), false);
-        Assert.StartsWith("Reaction wheel A at the stop limit", monitor.Announcement, StringComparison.Ordinal);
+        Assert.StartsWith("Reaction wheel A at the limit", monitor.Announcement, StringComparison.Ordinal);
         time.Advance(WheelMonitor.AnnounceEvery);
         monitor.Update(Line(8, 3, 3, 0), false);
         Assert.Equal("All wheels calm.", monitor.Announcement);

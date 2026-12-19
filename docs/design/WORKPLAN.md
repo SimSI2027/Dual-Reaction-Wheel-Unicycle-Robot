@@ -21,6 +21,8 @@ screenshots can judge.
 
 ## A. Before bench day 2
 
+*Done on 2026-12-19 (S19), A1 to A6, and C2 with them: tests, the simulator and the screenshots, not a robot. Decision [47](../development/decisions.md).*
+
 | # | Task | Who | Why | Done when |
 |---|---|---|---|---|
 | A1 | **"Confirmed" as plain as "on trial".** A banner on the Dashboard and the firmware page while the firmware reports "on trial", and one line that stays when it has confirmed itself. When the firmware refuses a start, say its reason where the start was pressed ("Not started: the firmware is on trial") | Opus | the day's GO list has "on trial gone" as a line; today it is one flag text among others | simulator with firmware 2.0.0 on trial, confirmed, and refusing; three screenshots; Narrator announces the change once |

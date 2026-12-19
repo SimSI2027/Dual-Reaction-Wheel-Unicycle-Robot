@@ -116,6 +116,7 @@ public sealed partial class TestConductor : IDisposable
         _journal = journal;
         _time = time;
         _voice.Heard += OnHeard;
+        _voice.Loudness += OnLoudness;
         _timer = time.CreateTimer(_ => Watch(), null, Poll, Poll);
     }
 
@@ -247,6 +248,7 @@ public sealed partial class TestConductor : IDisposable
     {
         _timer.Dispose();
         _voice.Heard -= OnHeard;
+        _voice.Loudness -= OnLoudness;
         _voice.Listen(false);
         _voice.Quiet();
     }
@@ -279,6 +281,19 @@ public sealed partial class TestConductor : IDisposable
 
         Run(() =>
         {
+            if (_sound.Asking && heard.Command is VoiceCommand.Ready or VoiceCommand.Done)
+            {
+                // Said at the robot, between two words: it was heard there.
+                var sure = heard.Confidence >= _threshold && !heard.DuringSpeech && _soundSaid > 0;
+                VoiceLocked("heard", word, heard.Confidence, sure);
+                if (sure)
+                {
+                    EndSoundLocked(true, string.Create(CultureInfo.InvariantCulture, $"voice, confidence {heard.Confidence:0.00}"));
+                }
+
+                return;
+            }
+
             var taken = heard.Confidence >= _threshold && !heard.DuringSpeech && _view.Active && !_counting;
             VoiceLocked("heard", word, heard.Confidence, taken);
             if (taken)
@@ -407,7 +422,7 @@ public sealed partial class TestConductor : IDisposable
     {
         lock (_gate)
         {
-            if (_view.Countdown is null && (_checklist is not null || _view.Step is not { Auto: true }))
+            if (!_sound.Asking && _view.Countdown is null && (_checklist is not null || _view.Step is not { Auto: true }))
             {
                 return;
             }
@@ -415,6 +430,7 @@ public sealed partial class TestConductor : IDisposable
 
         Run(() =>
         {
+            WatchSoundLocked();
             if (_view.Countdown is not null)
             {
                 WatchCountdownLocked();
@@ -596,7 +612,7 @@ public sealed partial class TestConductor : IDisposable
 
     private void ListenAsNeeded()
     {
-        var on = _view.Active || _checklist is not null || _view.Countdown is not null;
+        var on = _view.Active || _checklist is not null || _view.Countdown is not null || _sound.Asking;
         if (on != _listening)
         {
             _listening = on;
@@ -615,7 +631,8 @@ public sealed partial class TestConductor : IDisposable
             change();
             after = [.. _after];
             _after.Clear();
-            changed = before != _view;
+            changed = before != _view || _soundChanged;
+            _soundChanged = false;
         }
 
         foreach (var action in after)

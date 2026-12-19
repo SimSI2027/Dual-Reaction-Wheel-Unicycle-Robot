@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
 using BalanceControl.App.Services;
+using BalanceControl.App.ViewModels;
+using BalanceControl.Core.Conductor;
 using BalanceControl.Core.Safety;
 
 namespace BalanceControl.App.Tests;
@@ -56,6 +58,22 @@ public sealed class CountdownUiTests
         Assert.Contains("<c:CountdownView x:Name=\"CountdownView\" Grid.Row=\"1\" DataContext", window, StringComparison.Ordinal);
         Assert.DoesNotContain("RowSpan", window[window.IndexOf("<c:CountdownView", StringComparison.Ordinal)..window.IndexOf("x:Name=\"ConductorBar\"", StringComparison.Ordinal)], StringComparison.Ordinal);
         Assert.DoesNotContain("Button", Sources.Read("Controls/CountdownView.xaml"), StringComparison.Ordinal); // nothing on it to press by mistake
+    }
+
+    /// <summary>The sound check can refuse a countdown. It has no way to begin one, and none to the safety controller.</summary>
+    [Fact]
+    public void The_sound_check_only_refuses()
+    {
+        Assert.DoesNotMatch("BeginCountdown|SafetyController|CountdownPress|PressEnter|StartCommand", Sources.Read("ViewModels/SoundCheckViewModel.cs"));
+        Assert.Contains("safety.CountdownBlocked = conductor.CountdownBlocked;", Sources.Read("App.xaml.cs"), StringComparison.Ordinal);
+
+        static string Text(SoundCheckView view, bool speak = true, bool hear = true) => string.Join(' ', SoundCheckViewModel.Describe(view, speak, hear));
+        Assert.Contains("say \u201Cready\u201D", Text(new SoundCheckView { Asking = true }), StringComparison.Ordinal);
+        Assert.DoesNotContain("ready", Text(new SoundCheckView { Asking = true }, hear: false), StringComparison.Ordinal);
+        Assert.Contains("on the screen only", Text(new SoundCheckView { Asking = true }, speak: false), StringComparison.Ordinal);
+        Assert.Contains("180 ms", Text(new SoundCheckView { Result = new SoundCheckResult(true, TimeSpan.FromMilliseconds(180)) }), StringComparison.Ordinal);
+        Assert.Contains("not measured", Text(new SoundCheckView { Result = new SoundCheckResult(true, null) }), StringComparison.Ordinal);
+        Assert.Contains("No countdown begins", Text(new SoundCheckView { Result = new SoundCheckResult(false, null) }), StringComparison.Ordinal);
     }
 
     [Fact]

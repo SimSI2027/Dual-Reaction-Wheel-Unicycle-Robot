@@ -12,6 +12,18 @@
     Focusable="False"
     mc:Ignorable="d">
     <StackPanel Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}">
+        <!--  After a run, until the next arming: who ended it, and why. The first thing asked.  -->
+        <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card.Accent}" Visibility="{Binding Live.HasLastRun, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="The last run">
+            <Grid>
+                <Border c:Semantic.Tone="{Binding Live.LastRunTone}" Style="{StaticResource AccentBar}" />
+                <StackPanel Margin="{StaticResource Pad.AccentCard}">
+                    <TextBlock Style="{StaticResource Text.BodyLarge}" Text="{Binding Live.LastRunTitle}" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Live.LastRunWhy}" />
+                    <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding Live.LastRunFirmware}" AutomationProperties.LiveSetting="Polite" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
         <!--  Set up while disarmed. Armed, the two cards make room: Start and the direction pad stay in view.  -->
         <StackPanel Visibility="{Binding Live.IsArmed, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
         <!--  1. The gate: start and movement frames are not verified on the robot yet  -->
@@ -123,7 +135,20 @@
                         </ItemsControl>
                     </StackPanel>
                     <CheckBox Margin="{StaticResource Gap.Above.S}" Content="Start by itself when I hold it still at its balance point" IsChecked="{Binding AutoStart}" IsEnabled="{Binding Live.SupervisedOn}" AutomationProperties.Name="Start by itself" />
-                    <TextBlock Style="{StaticResource Text.Caption}" Text="Countdown start is on: with this box ticked, the app waits for Enter or Start countdown, tells you which way to lean, and counts three, two, one, go." Visibility="{Binding Live.CountdownOn, Converter={StaticResource VisibleWhen}}" />
+                    <TextBlock Style="{StaticResource Text.Caption}" Text="Countdown start is on: with this box ticked, the app waits for Enter or Start countdown, tells you which way to lean, and counts three, two, one, go while you hold it level: 0.5° sideways, 1° front to back." Visibility="{Binding Live.CountdownOn, Converter={StaticResource VisibleWhen}}" />
+                    <!--  Once a session, before the first count: is the voice heard at the robot, and how late is it?  -->
+                    <StackPanel Margin="{StaticResource Gap.Above.S}" Visibility="{Binding Live.CountdownOn, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Sound check">
+                        <StackPanel Visibility="{Binding Live.IsRunning, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+                            <TextBlock c:Semantic.Tone="{Binding Sound.Tone}" Style="{StaticResource Text.Toned}" Text="{Binding Sound.Title}" AutomationProperties.LiveSetting="Polite" />
+                            <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding Sound.Text}" />
+                            <WrapPanel Margin="{StaticResource Gap.Above.XS}">
+                                <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding Sound.BeginCommand}" Content="{Binding Sound.BeginLabel}" IsEnabled="{Binding Live.CountdownAsked, Converter={StaticResource Not}}"
+                                           Visibility="{Binding Sound.IsAsking, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+                                <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding Sound.YesCommand}" Content="Yes, at the robot" Visibility="{Binding Sound.IsAsking, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Yes, I heard it at the robot" />
+                                <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding Sound.NoCommand}" Content="No" Visibility="{Binding Sound.IsAsking, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="No, I did not hear it" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </StackPanel>
                     <!--  The run time that is left, as a bar that empties, and the lean. The wheels have their own card below.  -->
                     <Grid Margin="{StaticResource Gap.Above.S}">
                         <Grid.ColumnDefinitions>

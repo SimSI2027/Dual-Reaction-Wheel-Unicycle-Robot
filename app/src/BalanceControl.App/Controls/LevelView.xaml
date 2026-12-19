@@ -1,0 +1,48 @@
+<UserControl
+    x:Class="BalanceControl.App.Controls.LevelView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:BalanceControl.App.Controls"
+    xmlns:core="clr-namespace:BalanceControl.Core.Telemetry;assembly=BalanceControl.Core"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="clr-namespace:BalanceControl.App.ViewModels"
+    d:DataContext="{d:DesignInstance vm:BalanceViewModel}"
+    AutomationProperties.Name="Level"
+    Focusable="False"
+    mc:Ignorable="d">
+    <!--  How far it is held from its balance point. The thin lines are the limits of "level"; the bars end at 2 degrees.  -->
+    <StackPanel Visibility="{Binding Live.HasLevel, Converter={StaticResource VisibleWhen}}">
+        <DockPanel LastChildFill="False">
+            <Border c:Semantic.Tone="Safe" Style="{StaticResource Pill}" Visibility="{Binding Live.IsLevel, Converter={StaticResource VisibleWhen}}">
+                <StackPanel Orientation="Horizontal">
+                    <c:Glyph Style="{StaticResource Pill.Icon}" Text="{StaticResource Glyph.Check}" />
+                    <TextBlock Style="{StaticResource Pill.Text}" Text="Level" />
+                </StackPanel>
+            </Border>
+            <Border c:Semantic.Tone="Caution" Style="{StaticResource Pill}" Visibility="{Binding Live.IsLevel, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+                <TextBlock Style="{StaticResource Pill.Text}" Text="Not level" />
+            </Border>
+            <TextBlock Margin="{StaticResource Gap.Left.M}" VerticalAlignment="Center" Style="{StaticResource Text.Secondary}" Text="{Binding Live.LevelText}" />
+        </DockPanel>
+        <Grid Margin="{StaticResource Gap.Above.M}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="{StaticResource Size.Column.LabelWidth}" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="{StaticResource Size.Column.ValueWidth}" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock VerticalAlignment="Center" Style="{StaticResource Text.Body}" Text="Sideways" />
+            <c:AxisBar Grid.Column="1" Height="{StaticResource Size.LevelBar}" VerticalAlignment="Center" Fill="{DynamicResource Brush.Axis.Roll}" Full="{x:Static core:LevelReading.FullScale}" Mark="{x:Static core:LevelReading.RollLimit}"
+                       Track="{DynamicResource Brush.Axis.RollSoft}" Value="{Binding Live.Level.Roll}" />
+            <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource Text.MetricSmall}" Text="{Binding Live.LevelRollText}" />
+            <TextBlock Grid.Row="1" Margin="{StaticResource Gap.Above.S}" VerticalAlignment="Center" Style="{StaticResource Text.Body}" Text="Front to back" />
+            <c:AxisBar Grid.Row="1" Grid.Column="1" Height="{StaticResource Size.LevelBar}" Margin="{StaticResource Gap.Above.S}" VerticalAlignment="Center" Fill="{DynamicResource Brush.Axis.Pitch}" Full="{x:Static core:LevelReading.FullScale}"
+                       Mark="{x:Static core:LevelReading.PitchLimit}" Track="{DynamicResource Brush.Axis.PitchSoft}" Value="{Binding Live.Level.Pitch}" />
+            <TextBlock Grid.Row="1" Grid.Column="2" Margin="{StaticResource Gap.Above.S}" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource Text.MetricSmall}" Text="{Binding Live.LevelPitchText}" />
+        </Grid>
+    </StackPanel>
+</UserControl>

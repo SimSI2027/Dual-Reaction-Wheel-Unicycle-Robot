@@ -28,6 +28,10 @@ public sealed partial class TestConductorTests : IDisposable
 
         public event EventHandler<VoiceHeard>? Heard;
 
+        public event EventHandler<int>? Loudness;
+
+        public void Level(int level) => Loudness?.Invoke(this, level);
+
         public void Say(string text) => Said.Add(text);
 
         public void Listen(bool on) => Listening = on;
@@ -294,6 +298,116 @@ public sealed partial class TestConductorTests : IDisposable
         Assert.Equal("The robot halted by itself. halt, halts, halting.", TestConductor.Speakable("The robot stopped by itself. Stop, stops, stopping."));
         _conductor.Begin(Script with { Steps = [new TestStep { Id = "1", Say = "Press stop." }] });
         Assert.Equal("Press halt.", _voice.Said[^1]);
+    }
+
+    // ---- the sound check ---------------------------------------------------------------------------------
+
+    private void SoundTime(int milliseconds)
+    {
+        for (var t = 0; t < milliseconds; t += 10)
+        {
+            _time.Advance(TimeSpan.FromMilliseconds(10));
+        }
+    }
+
+    [Fact]
+    public void Before_the_first_count_the_owner_must_have_heard_the_app()
+    {
+        Assert.Contains("sound check", _conductor.CountdownBlocked(), StringComparison.Ordinal);
+        _conductor.BeginSoundCheck();
+        Assert.Contains("sound check", _conductor.CountdownBlocked(), StringComparison.Ordinal);
+        SoundTime(1500);
+        Assert.Equal([TestConductor.SoundWord], _voice.Said);
+        SoundTime(10000);
+        Assert.Equal(3, _voice.Said.Count); // again and again, until it is answered
+        _conductor.AnswerSoundCheck(heard: false);
+        Assert.NotNull(_conductor.CountdownBlocked());
+        _conductor.BeginSoundCheck();
+        _conductor.AnswerSoundCheck(heard: true);
+        Assert.Null(_conductor.CountdownBlocked());
+        Assert.True(_conductor.Sound.Passed);
+        Assert.Null(_conductor.Sound.Result!.Delay); // no microphone heard it: nothing is claimed
+        Assert.Empty(_stops);
+    }
+
+    [Fact]
+    public void The_word_to_its_sound_is_measured_against_the_room()
+    {
+        var results = new List<SoundCheckResult>();
+        _conductor.SoundChecked += (_, r) => results.Add(r);
+        _conductor.BeginSoundCheck();
+        _voice.Level(20); // the room
+        SoundTime(1000);
+        for (var word = 0; word < 3; word++)
+        {
+            Assert.Equal(word + 1, _voice.Said.Count);
+            SoundTime(100);
+            _voice.Level(25); // still the room
+            SoundTime(80 + (word * 40));
+            _voice.Level(60); // the word
+            _voice.Level(70);
+            SoundTime(5000 - 180 - (word * 40));
+        }
+
+        _voice.Hear(VoiceCommand.Ready);
+        var result = Assert.Single(results);
+        Assert.True(result.Heard);
+        Assert.InRange(result.Delay!.Value.TotalMilliseconds, 200, 240); // the middle of 180, 220 and 260
+        Assert.Contains(_journal.Snapshot(), e => e.Message == "Sound check: heard at the robot" && e.Detail!.Contains("ms from the word", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_sound_long_after_the_word_is_not_the_word()
+    {
+        _conductor.BeginSoundCheck();
+        SoundTime(1100);
+        SoundTime(2500);
+        _voice.Level(90);
+        _conductor.AnswerSoundCheck(heard: true);
+        Assert.Null(_conductor.Sound.Result!.Delay);
+    }
+
+    [Theory]
+    [InlineData(0.5, false)]
+    [InlineData(0.95, true)]
+    public void A_weak_word_or_the_app_s_own_voice_does_not_answer_it(double confidence, bool duringSpeech)
+    {
+        _conductor.BeginSoundCheck();
+        SoundTime(1500);
+        _voice.Hear(VoiceCommand.Ready, confidence, duringSpeech);
+        Assert.True(_conductor.Sound.Asking);
+        Assert.NotNull(_conductor.CountdownBlocked());
+        _voice.Hear(VoiceCommand.Stop); // "stop" is a stop here too
+        Assert.Single(_stops);
+    }
+
+    [Fact]
+    public void Without_an_answer_it_ends_and_the_microphone_closes()
+    {
+        _conductor.BeginSoundCheck();
+        SoundTime(500);
+        Assert.True(_voice.Listening);
+        SoundTime(70000);
+        Assert.False(_conductor.Sound.Asking);
+        Assert.False(_conductor.Sound.Passed);
+        Assert.False(_voice.Listening);
+        Assert.Equal(TestConductor.SoundTimes, _voice.Said.Count);
+    }
+
+    [Fact]
+    public void The_word_is_never_said_into_a_run_or_a_count()
+    {
+        _status = _status with { IsArmed = true, IsRunning = true };
+        _conductor.BeginSoundCheck();
+        Assert.False(_conductor.Sound.Asking);
+        _status = _status with { IsArmed = false, IsRunning = false };
+        _conductor.BeginSoundCheck();
+        SoundTime(1500);
+        _status = _status with { IsArmed = true, IsRunning = true };
+        SoundTime(10000);
+        Assert.False(_conductor.Sound.Asking);
+        Assert.Single(_voice.Said);
+        Assert.NotNull(_conductor.CountdownBlocked());
     }
 
     [GeneratedRegex(@"\bstop", RegexOptions.IgnoreCase)]

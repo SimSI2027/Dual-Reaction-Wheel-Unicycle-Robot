@@ -152,6 +152,12 @@ public sealed record SafetyStatus
     /// <summary>What a reworked firmware said about the end of the last run, in a sentence; null when nothing.</summary>
     public string? FirmwareNote { get; init; }
 
+    /// <summary>
+    /// The robot did not answer when the app asked again whether its new firmware has confirmed itself. The app asks no more in this
+    /// connection.
+    /// </summary>
+    public bool TrialUnread { get; init; }
+
     /// <summary>A calibration of the balance zero is asked for or under way.</summary>
     public bool Calibrating { get; init; }
 
@@ -181,6 +187,9 @@ public sealed record SafetyStatus
 
     /// <summary>How long the current run has lasted; null when not running.</summary>
     public TimeSpan? RunElapsed { get; init; }
+
+    /// <summary>How the last run ended, until the next arming; null without one.</summary>
+    public RunOutcome? LastRun { get; init; }
 
     /// <summary>Why Start would be refused right now; null when it would be sent (or there is no start).</summary>
     public string? StartGate { get; init; }

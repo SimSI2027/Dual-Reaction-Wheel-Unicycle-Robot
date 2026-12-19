@@ -190,6 +190,9 @@
             </Grid>
         </Border>
 
+        <!-- Firmware on trial or confirmed: only for a robot that says so -->
+        <c:TrialBanner />
+
         <!-- Start guide: offered when the robot has one; the guide itself while it runs -->
         <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" Visibility="{Binding Live.GuideOffered, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="How to start">
             <Grid>

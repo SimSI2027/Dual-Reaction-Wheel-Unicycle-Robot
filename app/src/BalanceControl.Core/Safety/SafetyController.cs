@@ -233,6 +233,7 @@ public sealed partial class SafetyController : IDisposable
             _startRequested = null;
             _armedAt = _activeAt = _time.GetTimestamp();
             _seenLying = false;
+            _outcome = null;
             _lastSent = null;
             _refRoll = snapshot.Roll;
             if (_alert is { Level: not AlertLevel.Critical })
@@ -272,6 +273,7 @@ public sealed partial class SafetyController : IDisposable
             _journal.Add(EventCategory.Safety, EventSeverity.Warning, $"Emergency stop ({source})");
             if (_armed)
             {
+                _stopSource = source;
                 DisarmLocked("e-stop");
             }
 
@@ -523,7 +525,7 @@ public sealed partial class SafetyController : IDisposable
 
         _failSafe = true;
         _armed = false;
-        EndRunLocked();
+        EndRunLocked("internal error");
         _intent = DriveIntent.None;
         _inputLocked = true;
         _pauseNote = null;
@@ -801,6 +803,7 @@ public sealed partial class SafetyController : IDisposable
                 _journal.Add(EventCategory.Transmit, EventSeverity.Error, $"TX failed: {frame.Text}", message);
                 if (_armed)
                 {
+                    _runFault = $"A frame could not be sent ({message}).";
                     TripLocked("Bluetooth error", $"A frame could not be sent ({message}). Disarmed; the app is trying to send a stop.");
                 }
                 else if (frame.Command.AtRestOnly || frame.Command.Kind == CommandKind.ShowFlags)
@@ -858,7 +861,7 @@ public sealed partial class SafetyController : IDisposable
         _inputLocked = true;
         _focusLost = false;
         _pauseNote = null;
-        EndRunLocked();
+        EndRunLocked(stopReason);
         RequestStopLocked(stopReason);
     }
 

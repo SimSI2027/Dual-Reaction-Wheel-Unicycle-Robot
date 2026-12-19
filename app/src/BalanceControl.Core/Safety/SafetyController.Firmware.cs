@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using BalanceControl.Core.Devices;
+using BalanceControl.Core.Devices.Unicycle;
 using BalanceControl.Core.Journal;
 using BalanceControl.Core.Link;
 using BalanceControl.Core.Protocol;
@@ -85,6 +86,9 @@ public sealed partial class SafetyController
 
         /// <summary>Open firmware: set one value of the drive belt and read it back.</summary>
         Belt,
+
+        /// <summary>Open firmware on trial: has it confirmed itself? Only page 5, then back.</summary>
+        Trial,
     }
 
     /// <summary>
@@ -195,17 +199,29 @@ public sealed partial class SafetyController
         // A start asked for while the firmware still holds a fault is refused too, and the reason stays the fault's.
         var heldFault = _round == RoundPurpose.AfterRun && _startRefused && info.Reason != 0 && !info.ReasonIsRefusal;
         var refusal = info.ReasonIsRefusal || heldFault;
-        if (info.Reason != 0 && (before is null || before.Reason != info.Reason || _round == RoundPurpose.AfterRun))
+
+        // 1.x clears its reason at a start, 2.x keeps the last one (firmware/core/supervisor.c). The same reason as before a run that did
+        // begin: nothing tells it from the old one, so nobody is blamed for it.
+        var old = info.IsOpen && info.Reason != 0 && !_startRefused && info.Reason == _reasonBeforeRun && _outcome is not null;
+        if (info.Reason != 0 && !old && (before is null || before.Reason != info.Reason || _round == RoundPurpose.AfterRun))
         {
             _journal.Add(EventCategory.Safety, EventSeverity.Warning, refusal ? "The firmware refused the start" : "The firmware stopped by itself",
                 string.Create(CultureInfo.InvariantCulture, $"{info.ReasonText} (code {info.Reason})"));
         }
 
+        if (_round == RoundPurpose.AfterRun || (before is null && _outcome is { By: StoppedBy.Link, Firmware: null }))
+        {
+            _outcome = _outcome?.With(info.Reason == 0 ? null
+                : heldFault ? $"it still held its last fault ({info.ReasonText}) and must lie still for 2 seconds first"
+                : info.ReasonIsRefusal ? info.ReasonText![UnicycleFirmware.Refused.Length..]
+                : info.ReasonText, refusal, old);
+        }
+
         if (_round == RoundPurpose.AfterRun)
         {
-            _firmwareNote = info.Reason == 0 ? null
+            _firmwareNote = info.Reason == 0 || old ? null
                 : heldFault ? $"The robot refused the start: it still holds its last fault ({info.ReasonText}) and must lie still for 2 seconds first."
-                : info.ReasonIsRefusal ? $"The robot says: {info.ReasonText}."
+                : info.ReasonIsRefusal ? $"Not started: {info.ReasonText![UnicycleFirmware.Refused.Length..]}."
                 : $"The robot stopped by itself: {info.ReasonText}.";
             if (_firmwareNote is not null)
             {
@@ -264,11 +280,11 @@ public sealed partial class SafetyController
         _gainsRestSince = null;
         _gainsAwait = null;
         _gainsSeenLine = null;
-        _gainsTurns = purpose == RoundPurpose.Belt ? SettingsPages : 0; // only page 6, then back
+        _gainsTurns = purpose is RoundPurpose.Belt or RoundPurpose.Trial ? SettingsPages : 0; // only page 6 or 5, then back
         _gainsWritten = 0;
         _gainsKept.Clear();
         _flagsRead = purpose == RoundPurpose.Belt;
-        _beltRead = false;
+        _beltRead = purpose == RoundPurpose.Trial;
     }
 
     private void ResetFirmwareLocked()
@@ -282,6 +298,8 @@ public sealed partial class SafetyController
         _calibratingSince = null;
         _calibrationRan = false;
         _zerosBeforeRun = null;
+        _trialReadAt = null;
+        _trialUnread = false;
         _factoryZeroRequested = false;
         _firmwareNote = null;
         _autoCalibrationTried = false;
@@ -383,7 +401,7 @@ public sealed partial class SafetyController
         _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Run ended: the robot refused the start",
             string.Create(CultureInfo.InvariantCulture, $"no wheel moved in {ran.TotalSeconds:0.0} s; stop, then disarm"));
         RaiseAlertLocked(AlertLevel.Warning, "The robot refused the start",
-            "Its firmware checks a start: upright within 3° of its zeros, still, all wheels still, battery above 23 V, and 2 seconds of lying still after a fault. Its motors are off. Lay it down still and the app reads the reason.");
+            $"Its firmware checks a start: upright within {(_firmware.IsOpen ? "2° sideways and 3° front to back" : "3°")} of its zeros, still, all wheels still, battery above 23 V, and 2 seconds of lying still after a fault. Its motors are off. Lay it down still and the app reads the reason.");
     }
 
     // ---- the two zero commands -----------------------------------------------------------------------

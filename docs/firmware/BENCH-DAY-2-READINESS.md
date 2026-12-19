@@ -37,29 +37,72 @@
 
 ## 4. The app is ready ([WORKPLAN](../design/WORKPLAN.md), group A)
 
-- [ ] A1: "on trial" and "confirmed" are shown plainly; a refused start says the firmware's reason.
-- [ ] A4: after a stop, the reason is on the run card.
-- [ ] A2 and A3 (level seen; sound check) are in, **or** the day uses the count of bench day 1 by voice, as the plan says for the first start. The app's countdown start is not used for the first start in either case.
+- [x] *(S19)* A1: "on trial" and "confirmed" are shown plainly; a refused start says the firmware's reason.
+- [x] *(S19)* A4: after a stop, the reason is on the run card.
+- [x] *(S19)* A2 and A3 (level seen; sound check) are in, tried in the simulator only, **or** the day uses the count of bench day 1 by voice, as the plan says for the first start. The app's countdown start is not used for the first start in either case.
 - [ ] The app's own stops for the day are set and said aloud at the start: lean 8°, a wheel at 60, run length 3 s.
 - [ ] Recording on; `uni record` works on the USB port with the robot lying down (listen only).
-- [ ] The app and the toolkit were tried against the simulator with firmware 2.0.0 the evening before: connect, read the version, arm, start, stop, the recording written.
+- [ ] The app and the toolkit were tried against the simulator with firmware 2.0.0 the evening before: connect, read the version, arm, start, stop, the recording written. *(S19: the app did all of it against the simulator, but the evening before counts)*
 
 ## 5. On the table
 
-- [ ] A ruler or caliper (drive wheel across, twice, in two directions: B9) and a tape (floor to the sensor's chip: B10).
-- [ ] A multimeter, if the plan's level checks are to be done this time.
-- [ ] Paper and pen: the five values, the checksums, each GO line.
-- [ ] The mat on a hard floor, two metres clear all round. Safety glasses.
-- [ ] USB cable that sits firmly; the plug is not touched while 2.0.0 is on trial (a loose plug is a reset, and three resets end the trial).
-- [ ] Both battery packs charged: at least 24 V on the status line.
-- [ ] Speakers loud enough to hear a word over the reaction wheels from where the owner stands (tried once with the wheels of today's firmware running).
+For one person alone. Everything lies within reach of the mat **before** the battery goes on: nobody can hand anything over later. Ticked by the owner.
+
+- [ ] **Measuring**: a tape of two metres or more (five turns of the drive wheel, B7; floor to the sensor's chip, B10) and a caliper or a steel ruler (across the drive wheel, twice, B9).
+- [ ] A multimeter, only if the plan's level checks are to be done this time.
+- [ ] **Marks**: tape on the robot, FORWARD and LEFT as on bench day 1, a line on the tyre and one on the floor (B4, B6); a pen that writes on tape.
+- [ ] **Paper, written on already**: the checksums of the bench program, of firmware 1.0.0 and of the stock backup; empty lines for the five values, the checksum of 2.0.0, both delays, today's balance point, each GO line. The
+      owner writes; what is on the screen does not count as written.
+- [ ] **Floor**: hard and smooth, the mat on it, two metres clear all round, chairs and cables out of the way. Two thick soft cushions for part C.
+- [ ] **Safety glasses**, on from E8. No loose sleeves or cords.
+- [ ] **USB cable**: long, sits firmly, taped to the floor near the robot so that a foot cannot pull the plug. Nobody touches it from E4a to E6a: a loose plug is a reset, and three resets end the trial.
+- [ ] **Both battery packs charged**: at least 24 V on the status line. Charged the evening before, not left alone while charging.
+- [ ] **The PC**: on the mains, sleep and updates off for the day, its own loudspeaker (Bluetooth loudspeakers speak late), microphone on, the screen turned to the mat and readable from it. The app's window in front, the Drive page open.
+- [ ] **The sound check** done where the owner will stand, once quiet and once with the reaction wheels of today's firmware running; its milliseconds written down.
+- [ ] **A stop in the hand**: the game controller, paired, its B button tried against the simulator (B stops, A starts nothing in a countdown). It lies beside the mat, for the moment the hands are free.
+- [ ] A phone within reach, for help. Water. The door closed.
 
 ## 6. The people
 
-- [ ] The owner is rested and has the time: the day takes several hours, and no step is hurried.
-- [ ] Nobody else in the room.
+**One person: the owner, at the robot. Nobody else in the room.** "PC" in the plan is then the bench session (Claude Code); the app's Test Conductor is its voice. Who does what:
+
+| Task in the plan | Who does it when the owner is alone |
+|---|---|
+| Reads each step aloud, waits for the answer | the session writes it; the Test Conductor speaks the steps it has a script for; for the rest the owner reads the screen. Never two steps at once |
+| Types the commands of parts A to E, reads and compares files | the session |
+| Writes to the chip | the session, with the private tool, only after the owner's own written yes for that one image |
+| The arming checklist (F2) | read one point at a time; the owner, at the robot, confirms each one; only then may the session arm. No blanket yes |
+| Spoken levelling and the count (F4 to F6) | the session, as in the counted runs of 2026-12-16. The app's bars show the same. The app's own countdown is **not** used for the first start |
+| The hand over Space (F8) | **nobody sits there.** See below |
+| Writes down what was seen (F10) | the owner says it, the session writes it with the time |
+
+- [ ] **The empty chair at Space is decided (owner, in words, before the day).** The plan wants a person who presses Space at a wheel above 40 later than 2 s after GO, or at a lean of more than 5°. Alone, what is left is: the app's own
+      stops (a wheel at 60 at once, 8°), the firmware's, the word "stop", the controller's B button once the hands are free, and the power switch. None of them does the 40 or the 5°; they would be looked at after each run only. So
+      either a second person sits at the PC for part F and G, or the owner decides otherwise. Until then this line is open, and **part F does not begin**. Parts A to E do not need it.
+- [ ] The owner is rested and has the time: the day takes several hours, and no step is hurried. A pause after part C and before part F.
+- [ ] Somebody outside knows that the day is on, and calls at an agreed time.
 - [ ] The owner has read the plan once in full, and knows by heart: **open the hands on "GO", step back, never grab it, stand clear of the reaction wheels, the power switch once it is down.**
+- [ ] The owner has practised alone, robot switched **off**: lift it, level it, open the hands, step back, reach the switch once it lies. Ten times.
 - [ ] The session that leads the day is a bench session, reads both ledgers first, and reads each checklist point to the owner one by one. No blanket yes.
+
+**Alone means: if a step needs a third hand, the step is wrong, not the owner too slow.** Put the robot down, switch off, ask the session for another way.
+
+## The session order
+
+The whole day in one list; the steps are in the [plan](BENCH-DAY-2.md).
+
+1. Evening before: charge, lay out the table, checksums on paper, the app against the simulator, the ten dry lifts.
+2. Both ledgers read; every line above ticked; the owner gives the day's written approval.
+3. **A**: build the bench program, read the chip, compare. *Yes no. 1*: write the bench program.
+4. **B**, battery off: marks, drive direction, five turns twice, measure the wheel and the sensor's height.
+5. **C**, on the cushions: sixteen pushes, look after the first four; the whole once more. Battery off. Pause.
+6. **D**: fill in the values, build (a little over two minutes), compare with the paper. GO or part H.
+7. **E**: *Yes no. 2*: write 2.0.0. Connect at once, one minute hands off, "Firmware confirmed". Only then read out.
+8. **E8 to E14**, lying and held: nothing moves by itself; today's balance point. Pause.
+9. **F**: the first start, 3 s, only if the line about Space is decided.
+10. **G**: 10 s, then 30 s three times, then S5 to S7, each with its own yes. The first fall or stop by a rule ends the runs.
+11. **H**: *Yes no. 3*: firmware 1.0.0 back, or "leave it" after three good runs of 30 s. Switch off, USB out.
+12. Copy the recordings, log, ledger.
 
 ## 7. What ends the preparation with "not yet"
 

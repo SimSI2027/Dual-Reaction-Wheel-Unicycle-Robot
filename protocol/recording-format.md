@@ -96,6 +96,7 @@ led to it ("start (Enter key)"); do not parse it.
 | `set` | `name`, `value` | a setting of the app that changed during the session |
 | `mark` | `script`, `step`, `what`, `text` | test conductor: `what` is `begin`, `done`, `skip`, `repeat`, `back`, `confirm`, `note` or `end`. `step` is the step's id (`E3`, `B4`, ...) |
 | `voice` | `dir`, `text`, `conf`, `taken` | `dir` `said` (by the app) or `heard`. `conf` is the recogniser's confidence 0 to 1. `taken`: the app acted on it |
+| `sound` | `heard`, `ms` | the sound check before the first countdown: `heard` the owner's answer at the robot; `ms` from the moment the app said the word to its sound at the microphone, the middle of the measured ones, missing without a microphone. Written again at the head of each later session of the same app run |
 | `input` | `drive`, `turn` | the direction the operator holds, -1, 0 or 1 each (+ = forward, + = left), when it changes |
 | `end` | `why`, `lines` | the last line: `disconnected`, `lost`, `closed`. Missing after a crash |
 

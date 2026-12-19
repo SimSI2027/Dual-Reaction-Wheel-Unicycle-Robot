@@ -104,10 +104,10 @@ The robot's own outline, which no other machine has: **one ring standing on a po
 - Ground: graphite tile with a hairline edge (it must not vanish on a dark taskbar), corners as Windows 11 rounds them. Rings: white. Plumb line and contact point: the sideways blue.
 - At 16 and 24 px: the large ring, the point under it, two dots above. No line.
 - Clear space: half the large ring's radius on all sides. Never on a photograph without its tile, never tilted, never in a state colour.
-- Drawn from numbers; no bitmap is edited by hand. The proposal: [`mark/make-mark.ps1`](mark/make-mark.ps1) draws [every size on one sheet](mark/mark-sheet.png). The app's icon
-  (`Assets/make-icon.ps1`) is unchanged until the owner agrees (D3).
+- Drawn from numbers; no bitmap is edited by hand. [`mark/make-mark.ps1`](mark/make-mark.ps1) draws [every size on one sheet](mark/mark-sheet.png), and the app's icon
+  (`Assets/make-icon.ps1`) draws with the same functions (D3, done 2026-12-19).
 
-![The proposed mark at 256, 64, 32, 24 and 16 pixels, on a light and on a dark page](mark/mark-sheet.png)
+![The mark at 256, 64, 32, 24 and 16 pixels, on a light and on a dark page](mark/mark-sheet.png)
 
 The wordmark is "Balance Control" in Bahnschrift SemiBold, sentence case, ink, to the right of the mark, its x-height the large ring's radius.
 

@@ -137,6 +137,10 @@
     <sys:Double x:Key="Size.Scene.Small">220</sys:Double>
     <sys:Double x:Key="Size.AxisColumn">340</sys:Double>
     <sys:Double x:Key="Size.AxisBar">6</sys:Double>
+    <!--  Read from where the robot is held  -->
+    <sys:Double x:Key="Size.LevelBar">14</sys:Double>
+    <GridLength x:Key="Size.Column.LabelWidth">120</GridLength>
+    <GridLength x:Key="Size.Column.ValueWidth">96</GridLength>
     <sys:Double x:Key="Size.AxisKey">12</sys:Double>
     <sys:Double x:Key="Size.Window.Width">1280</sys:Double>
     <sys:Double x:Key="Size.Window.Height">840</sys:Double>

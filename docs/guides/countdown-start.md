@@ -6,24 +6,26 @@ For the unicycle's *Start by itself*. Without it the robot starts as soon as you
 waits for your key, tells you which way to lean, and counts three, two, one, go. You know when the motors come on and when to let go.
 
 It only makes that start later. The [balance window and all other conditions](../devices/unicycle/safety.md) stay as they are and must hold
-through the whole count.
+through the whole count. The count also wants the robot **level**: within 0.5° sideways and 1° front to back of the balance point you measured.
 
 ## How it goes
 
 1. Settings, Experimental: switch *Countdown start* on (not while armed). It stays on until you switch it off.
 2. On the Drive page as usual: supervised verification, the balance point, tick *Start by itself*, go through the checklist, arm.
+   **Once in each session, before you arm: the sound check.** Click *Sound check*, go to the robot and listen. Heard it there? Say "ready", or come back and click *Yes, at the robot*. No countdown begins before that.
+   With a microphone the app shows how late the sound is; "Go!" comes as late.
 3. Press **Enter** or click **Start countdown**. The large text opens over the page; the status bar and STOP stay visible.
-4. Lift the robot slowly and follow the voice:
+4. Lift the robot slowly and follow the voice. Two bars show how far you are from the balance point; the thin lines are the limits of "Level":
 
 | You hear | Meaning |
 |---|---|
 | "Countdown. Lift it slowly." | the countdown is on. "Lay it down first" is added if the app has not seen it lying since you armed |
 | "Good. Find the point slowly." | it is nearly upright |
 | "A little further back.", "forward.", "to the left.", "to the right." | which way to lean; the larger error first |
-| "Hold it still there." | the angles are right, it still moves |
+| "Hold it still there." | it is level, it still moves |
 | "Three. Two. One." | hold it exactly like that |
 | **"Go!"** | the motors are on: let go and step back |
-| "Wait." | something left the window. Correct it; the count begins again at three, without another key |
+| "Wait." | it is not level any more, or something left the window. Correct it; the count begins again at three, without another key |
 
 The run then ends as every run does, at its time limit or with a stop. Switch the robot off once it is down.
 

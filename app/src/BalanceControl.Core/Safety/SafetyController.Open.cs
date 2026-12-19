@@ -32,7 +32,15 @@ public sealed partial class SafetyController
     /// <summary>An older refusal may still show for a moment; the flag clears when the turn is taken.</summary>
     private static readonly TimeSpan TurnRefusal = TimeSpan.FromSeconds(1);
 
+    /// <summary>
+    /// A firmware on trial confirms itself after 30 s and then restarts once. Asked again only after that, so that the question does not
+    /// meet the restart; while it stays on trial, again after as long.
+    /// </summary>
+    internal static readonly TimeSpan TrialReadAgain = TimeSpan.FromSeconds(45);
+
     private bool _openFirmware;
+    private long? _trialReadAt; // when it last said that it is on trial
+    private bool _trialUnread; // it did not answer when asked again: no more questions in this connection
     private (BeltValue Which, int Value)? _beltWanted;
     private (int Tenths, TurnStage Stage, long At, long Line)? _turn;
     private string? _turnNote;
@@ -210,12 +218,18 @@ public sealed partial class SafetyController
         var before = info.AllFlags;
         _firmware = info with { AllFlags = all, FlagTexts = profile.DescribeFlags(all) };
         _telemetry.Firmware = _firmware;
+        _trialReadAt = _firmware.OnTrial == true ? _time.GetTimestamp() : null;
         if (before == all)
         {
             return;
         }
 
         _journal.Add(EventCategory.State, EventSeverity.Info, "Firmware flags", string.Create(CultureInfo.InvariantCulture, $"{all}: {string.Join(", ", _firmware.FlagTexts)}"));
+        if (info.OnTrial == true && _firmware.OnTrial == false)
+        {
+            _journal.Add(EventCategory.State, EventSeverity.Info, "The firmware has confirmed itself", $"{_firmware.Name}: the trial is over");
+        }
+
         var raised = all & ~(before ?? 0);
         const int hardware = UnicycleFirmware.FlagHardwareFault | UnicycleFirmware.FlagInternalClock;
         if ((raised & hardware) != 0)
@@ -227,6 +241,16 @@ public sealed partial class SafetyController
         {
             RaiseAlertLocked(AlertLevel.Warning, "The robot went back to its previous firmware",
                 $"The last update did not confirm itself. It now runs {_firmware.VersionText}.");
+        }
+    }
+
+    /// <summary>On trial, lying still and disarmed, long enough after the last answer: ask page 5 again, and nothing else.</summary>
+    private void ConsiderTrialReadLocked(long now, TelemetrySnapshot snapshot)
+    {
+        if (_openFirmware && _gainsState == GainsState.Done && _firmware is { OpenCommands: true, OnTrial: true }
+            && _trialReadAt is { } read && _time.GetElapsedTime(read, now) >= TrialReadAgain && GainsMaySendLocked(snapshot))
+        {
+            RestartRoundLocked(RoundPurpose.Trial);
         }
     }
 

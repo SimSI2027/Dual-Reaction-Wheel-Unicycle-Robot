@@ -9,6 +9,14 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **What bench day 2 needs** (tested in the simulator, with fakes; not on a robot):
+  - **"On trial" and "confirmed", equally plain.** A banner on the Dashboard and the Open firmware page while an open firmware 2.x is on trial, one line once it has confirmed itself. The app asks again by itself every 45 s
+    (page 5 and back, lying still, disarmed), and sends no start while it is on trial.
+  - **Level, seen.** The countdown and the start guide show both leans as bars against the balance point you measured. The count runs only within 0.5° sideways and 1° front to back, and says which way to go. The
+    start window itself is unchanged.
+  - **A sound check** before the first countdown of a session: the app says a word until you answer at the robot. With a microphone it measures the time from the word to its sound; the recording keeps it (line `sound`).
+  - **Who stopped the last run, and why**: on the Drive page until the next arming, with the number and its limit, the run's length, and the firmware's own reason once it was read.
+  - **The firmware's own timing** (longest control step, last soft start) on the Open firmware page, from the last recording over USB; "not reported" without one.
 - **A Robot page**: the unicycle drawn in three dimensions, leaning as the readings say, with the dot under its weight on the floor, the two directions it can fall in, and one arrow for what the motors of each axis
   do (the drive wheel front to back, reaction wheels A − B sideways, A + B turning). Beside it each axis in numbers. Leans up to 10° are drawn 4 times larger, and the page says so; the motors' push is worked out from the
   status lines. The page only shows and cannot send. A live run still has to be watched on the Drive page, because leaving it stops the run. The robot's sizes in the picture are assumed, not measured yet
@@ -22,8 +30,15 @@ project uses [Semantic Versioning](https://semver.org/).
   balance window starts the count again; Space, Esc, STOP and the word "stop" end it; no word can begin it. The balance window is
   unchanged. Tested in the simulator, not on a robot yet ([guide](docs/guides/countdown-start.md), [decisions](docs/development/decisions.md) 46).
 
+### Changed
+
+- **A new icon**: the robot's own outline ([brand](docs/design/BRAND.md#the-mark)).
+- The wheel limit is said the same way everywhere and comes from one place: "the app stops above 60", "above 100 while turning". The limit itself is unchanged.
+- Reasons 20 and 21 of firmware 2.x have their own words: its start window is not that of 1.x.
+
 ### Fixed
 
+- Firmware 2.x keeps its last reason through later runs. The app said "the robot stopped by itself" after a run you had stopped, if it showed an older reason. It now says that the reason may be the old one.
 - The note of a stop that is still owed is written again (for up to half a second) when another program, such as a virus scanner, holds its file.
   Before, one failed write left the old state on the disk.
 - Tests of that file and of the log no longer fail on a busy PC: closing may wait a minute for the disk there; the app itself still waits 2 seconds.

@@ -109,10 +109,12 @@ In `Styles.xaml` unless a file is named.
 | `StepDot`, `Check.Icon` | a step of a guide, a point of a checklist | guide, arm dialog |
 | `Sparkline` (`Controls/Sparkline.cs`) | the last seconds of one value | beside a number, never by itself |
 | `Text.Toned*`, `Icon.Toned` | text or an icon in a state's colour on a card | with `c:Semantic.Tone`; uses the `…OnSurface` colour so that it stays visible in high contrast (tested) |
+| `TrialBanner` (`Controls/TrialBanner.xaml`) | a firmware on trial, or confirmed | Dashboard and firmware page; a card on trial, one line once confirmed |
+| `LevelView` (`Controls/LevelView.xaml`) | how far the robot is held from its balance point | only while hands hold it: the countdown and the start guide. `AxisBar.Mark` draws the limits |
 
 Buttons: one primary button on a screen, the thing most people came to do. Everything else is a standard button. A button says what it does ("Find robots", "Set"), and the message after it uses the same word.
 
-**To do** as components: `SlotCard` (one firmware slot: version, checksum, state), `FlagList` (the firmware's safety flags in words), `TrialBanner` (on trial, with the resets left), `CountdownWord`
+**To do** as components: `SlotCard` (one firmware slot: version, checksum, state), `FlagList` (the firmware's safety flags in words), `CountdownWord`
 (the countdown's word in Bahnschrift, with the bar that runs down), `RunTimeline` (a recording with its events as marks).
 
 ## Themes

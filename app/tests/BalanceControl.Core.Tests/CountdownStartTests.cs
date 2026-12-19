@@ -2,6 +2,7 @@ using BalanceControl.Core.Conductor;
 using BalanceControl.Core.Devices;
 using BalanceControl.Core.Protocol;
 using BalanceControl.Core.Safety;
+using BalanceControl.Core.Telemetry;
 
 namespace BalanceControl.Core.Tests;
 
@@ -165,9 +166,30 @@ public sealed class CountdownStartTests
         Assert.Empty(rig.Frames);
     }
 
+    /// <summary>The app's sound check stands before it. It is asked at the press only, and its yes begins nothing.</summary>
+    [Fact]
+    public void A_sound_check_that_is_not_done_refuses_the_press()
+    {
+        var (rig, said) = Armed();
+        using var _ = rig;
+        string? blocked = "First the sound check.";
+        rig.Safety.CountdownBlocked = () => blocked;
+        var result = rig.Safety.BeginCountdown(CountdownPress.EnterKey);
+        Assert.Equal((false, blocked), (result.Success, result.Message));
+        Assert.Equal(blocked, rig.Safety.Status.PauseNote); // said where it was pressed
+        rig.Upright();
+        rig.Idle(8000);
+        blocked = null;
+        rig.Idle(8000); // the check is done now: still nobody pressed
+        Assert.Empty(said);
+        Assert.Empty(rig.Frames);
+        rig.Upright(1.7, -95);
+        Press(rig);
+    }
+
     // ---- the balance window ------------------------------------------------------------------------------
 
-    public static TheoryData<string> WaysOut => ["pitch", "roll", "jolt", "key", "wheel", "input"];
+    public static TheoryData<string> WaysOut => ["pitch", "roll", "not level", "jolt", "key", "wheel", "input"];
 
     [Theory]
     [MemberData(nameof(WaysOut))]
@@ -183,11 +205,14 @@ public sealed class CountdownStartTests
             case "pitch":
                 rig.Upright(pitch: 3.5);
                 break;
+            case "not level":
+                rig.Upright(roll: 3.6); // inside the window, 0.6 off sideways
+                break;
             case "roll":
                 rig.Upright(roll: 0.5);
                 break;
             case "jolt":
-                rig.Upright(roll: 4.0, pitch: 1.9); // still inside, but it was moved
+                rig.Upright(roll: 3.4, pitch: 0.1); // still inside and level, but it was moved
                 break;
             case "key":
                 rig.Hold(new DriveIntent(1, 0), 100);
@@ -212,9 +237,14 @@ public sealed class CountdownStartTests
         Assert.Equal(1, Starts(rig));
     }
 
-    /// <summary>What the start by itself refuses without the countdown it refuses with it, and the other way round.</summary>
+    /// <summary>What the start by itself refuses without the countdown it refuses with it. The count also wants the robot level.</summary>
     [Theory]
     [InlineData(0, 0)]
+    [InlineData(0.4, 0)]
+    [InlineData(0.5, -1.0)]
+    [InlineData(0.6, 0)]
+    [InlineData(-0.6, 0)]
+    [InlineData(0, 1.1)]
     [InlineData(1.9, 0)]
     [InlineData(0, -1.9)]
     [InlineData(2.0, 2.0)]
@@ -240,7 +270,7 @@ public sealed class CountdownStartTests
 
         var plain = StartsWith(countdown: false);
         Assert.Equal(Math.Max(Math.Abs(roll), Math.Abs(pitch)) <= 2.0, plain);
-        Assert.Equal(plain, StartsWith(countdown: true));
+        Assert.Equal(plain && Math.Abs(roll) <= 0.5 && Math.Abs(pitch) <= 1.0, StartsWith(countdown: true));
     }
 
     [Fact]
@@ -264,14 +294,57 @@ public sealed class CountdownStartTests
         Assert.All(said.Skip(1).Zip(said.Skip(2)), p => Assert.True((p.Second.Time - p.First.Time).TotalSeconds >= 1.9)); // no chatter
     }
 
+    /// <summary>The hands are led to the point that was measured today, not to the firmware's zeros.</summary>
+    [Fact]
+    public void Level_is_against_the_measured_balance_point()
+    {
+        using var rig = new UniRig();
+        Assert.True(rig.Safety.SetCountdown(true));
+        rig.Connect();
+        rig.MeasureBalancePoint(roll: 3.9, pitch: 1.5);
+        Assert.True(rig.Safety.SetSupervised(true, confirmed: true).Success);
+        Assert.True(rig.Safety.SetAutoStart(true));
+        var said = new List<string>();
+        rig.Safety.CountdownCue += (_, e) => said.Add(e.Text);
+        Assert.True(rig.Safety.Arm(DriveMode.Supervised, confirmed: true).Success);
+        rig.Idle(500);
+        Press(rig);
+        rig.Upright(); // the zeros: 0.9 off sideways
+        rig.Idle(9000);
+        Assert.Null(rig.Safety.Status.StartGate); // the window of the start is open
+        Assert.Contains("A little to the left.", said);
+        Assert.DoesNotContain("Three.", said);
+        Assert.Empty(rig.Frames);
+        rig.Upright(3.9, 1.5);
+        rig.Idle(6000);
+        Assert.Equal("Go!", said[^1]);
+        Assert.Equal(1, Starts(rig));
+    }
+
+    [Fact]
+    public void Level_needs_readings_and_says_what_it_is_measured_against()
+    {
+        using var rig = new UniRig();
+        rig.Connect();
+        rig.Upright(3.4, 0.2);
+        rig.Advance(400);
+        var level = LevelReading.From(rig.Telemetry.Snapshot(), rig.Point.Evaluate())!;
+        Assert.Equal((0.4, -0.8, false, true), (Math.Round(level.Roll, 3), Math.Round(level.Pitch, 3), level.Measured, level.IsLevel));
+        Assert.False(new LevelReading(double.NaN, 0, true).IsLevel);
+        rig.Silent = true;
+        rig.Advance(2000);
+        Assert.Null(LevelReading.From(rig.Telemetry.Snapshot(), null));
+    }
+
     [Theory]
     [InlineData(0.5, 3.0, "A little further back.")]
     [InlineData(0.5, -3.0, "A little further forward.")]
     [InlineData(3.0, 0.5, "A little to the right.")] // plus leans to the left
     [InlineData(-3.0, 0.5, "A little to the left.")]
-    [InlineData(1.0, -1.0, "Hold it still there.")]
+    [InlineData(1.0, -1.0, "A little to the right.")] // twice its limit, the other only at it
+    [InlineData(0.5, -1.0, "Hold it still there.")]
     public void It_names_the_side_that_is_further_off(double roll, double pitch, string expected) =>
-        Assert.Equal(expected, CountdownStart.Hint(roll, pitch, 2.0));
+        Assert.Equal(expected, CountdownStart.Hint(new LevelReading(roll, pitch, true)));
 
     // ---- what ends it ------------------------------------------------------------------------------------
 

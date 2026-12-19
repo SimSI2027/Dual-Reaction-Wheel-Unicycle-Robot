@@ -84,6 +84,7 @@ public sealed class RecordingExport(Sanitiser clean)
         ["page"] = [("page", Field.Number), ("values", Field.Numbers)],
         ["mark"] = [("script", Field.Text), ("step", Field.Text), ("what", Field.Text), ("text", Field.Text)],
         ["voice"] = [("dir", Field.Text), ("text", Field.Text), ("conf", Field.Number), ("taken", Field.Flag)],
+        ["sound"] = [("heard", Field.Flag), ("ms", Field.Number)],
         ["input"] = [("drive", Field.Number), ("turn", Field.Number)],
         ["end"] = [("why", Field.Text), ("lines", Field.Number)],
     };

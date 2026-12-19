@@ -17,6 +17,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <DockPanel LastChildFill="False">
             <TextBlock Style="{StaticResource Text.Subtitle}" Text="Countdown start" />
@@ -33,7 +34,8 @@
             <TextBlock Style="{StaticResource Text.Title}" Text="{Binding Countdown}" TextWrapping="NoWrap" AutomationProperties.LiveSetting="Assertive" />
         </Viewbox>
 
-        <c:RobotNow Grid.Row="2" Margin="{StaticResource Gap.Above.L}" />
-        <TextBlock Grid.Row="3" Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Text.BodyLarge}" Text="{Binding CountdownStopHint}" />
+        <c:LevelView Grid.Row="2" Margin="{StaticResource Gap.Above.L}" Visibility="{Binding Live.IsRunning, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+        <c:RobotNow Grid.Row="3" Margin="{StaticResource Gap.Above.L}" />
+        <TextBlock Grid.Row="4" Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Text.BodyLarge}" Text="{Binding CountdownStopHint}" />
     </Grid>
 </UserControl>

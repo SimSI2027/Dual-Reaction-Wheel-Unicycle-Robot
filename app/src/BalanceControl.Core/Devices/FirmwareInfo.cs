@@ -73,6 +73,15 @@ public sealed record FirmwareInfo
     /// <summary>All flags, also those from 32 up, from page 5 of an open firmware; null until it was read.</summary>
     public int? AllFlags { get; init; }
 
+    /// <summary>
+    /// An open firmware that has not confirmed itself yet refuses every start. False: it has, or it never was on trial. Null: the robot
+    /// did not say (another firmware, or page 5 was not read).
+    /// </summary>
+    public bool? OnTrial => !IsOpen ? null
+        : AllFlags is { } all ? (all & Unicycle.UnicycleFirmware.FlagTrial) != 0
+        : Reason == Unicycle.UnicycleFirmware.ReasonNotConfirmed ? true
+        : null;
+
     /// <summary>The drive belt settings in use, from page 6 of an open firmware; null until they were read.</summary>
     public BeltSettings? Belt { get; init; }
 

@@ -77,6 +77,9 @@
                     <ui:Button Grid.Column="2" Margin="{StaticResource Gap.Left.L}" VerticalAlignment="Center" Appearance="Primary" Command="{Binding StartGuideCommand}" Content="Try again" Visibility="{Binding Live.GuideFailed, Converter={StaticResource VisibleWhen}}" />
                 </Grid>
 
+                <!--  Holding it near balance: steps 3 and 4 of a robot that is started by command  -->
+                <c:LevelView Margin="{StaticResource Gap.Above.M}" Visibility="{Binding Live.GuideHolding, Converter={StaticResource VisibleWhen}}" />
+
                 <!--  The cue  -->
                 <Border c:Motion.Pulse="True" c:Semantic.Tone="Safe" Style="{StaticResource Cue}" Visibility="{Binding Live.GuideIsCue, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Assertive" AutomationProperties.Name="Release now">
                     <StackPanel Orientation="Horizontal">

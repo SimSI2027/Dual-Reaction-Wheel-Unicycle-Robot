@@ -314,8 +314,37 @@ public sealed class ScreenshotRunner(
             await Shoot(typeof(TelemetryPage), "state-unicycle-telemetry");
 
             // ---- the same robot with the open firmware 2.0.0 (Settings, Experimental) ----
+            // First on trial: the banner on both pages, a start refused, and the line once it has confirmed itself.
             await safety.DisconnectAsync("screenshots");
             settingsPage.OpenFirmware = true;
+            unicycle.TrialTime = TimeSpan.FromHours(1);
+            unicycle.SetFirmware(200, trial: true);
+            unicycle.LayDown();
+            await Settle(2000);
+            await dashboard.FindBikeCommand.ExecuteAsync(null);
+            await WaitFor(() => dashboard.Devices.Any(d => d.Name == unicycle.Name), 5);
+            await dashboard.ConnectCommand.ExecuteAsync(dashboard.Devices.First(d => d.Name == unicycle.Name));
+            await WaitFor(() => live.IsOnTrial && safety.Status.Gains == GainsState.Done, 25);
+            await Shoot(typeof(DashboardPage), "state-firmware-on-trial");
+            await Shoot(typeof(OpenFirmwarePage), "state-firmware-on-trial-page");
+            safety.SetSupervised(true, confirmed: true);
+            navigator.Navigate(typeof(DrivePage));
+            await WaitFor(() => safety.CheckReadiness(DriveMode.Supervised).CanArm, 25);
+            safety.Arm(DriveMode.Supervised, confirmed: true);
+            await Settle(500);
+            input.RequestStart("screenshots");
+            await Settle(300);
+            await Capture("state-firmware-on-trial-no-start");
+            safety.Disarm();
+            unicycle.TrialTime = TimeSpan.Zero;
+            await WaitFor(() => !unicycle.OnTrial, 5);
+            await safety.DisconnectAsync("screenshots"); // connecting again reads it at once; the app asks by itself only every 45 s
+            await Settle(2000);
+            await dashboard.ConnectCommand.ExecuteAsync(dashboard.Devices.First(d => d.Name == unicycle.Name));
+            await WaitFor(() => live.IsConfirmed, 25);
+            await Shoot(typeof(DashboardPage), "state-firmware-confirmed");
+
+            await safety.DisconnectAsync("screenshots");
             unicycle.SetFirmware(200);
             unicycle.LayDown();
             await Settle(2000);
@@ -357,14 +386,29 @@ public sealed class ScreenshotRunner(
             unicycle.LayDown();
             await Settle(2500);
             safety.SetAutoStart(true);
+            drive.Run.Sound.BeginCommand.Execute(null);
+            await Settle(400);
+            navigator.Navigate(typeof(DrivePage));
+            await Settle(700);
+            await ScrollTo<Wpf.Ui.Controls.Button>(b => b.Content is "Yes, at the robot");
+            await Capture("state-sound-check");
+            drive.Run.Sound.YesCommand.Execute(null);
+            await Settle(400);
+            await Capture("state-sound-check-heard");
             safety.Arm(DriveMode.Supervised, confirmed: true);
             await Settle(500);
             input.PressEnter();
+            await WaitFor(() => live.HasLevel && !live.IsLevel, 15);
+            await Capture("state-countdown-not-level", settle: false);
             await WaitFor(() => safety.Status.CountingDown, 15);
             await Capture("state-countdown", settle: false);
             safety.EmergencyStop("screenshots");
             settingsPage.CountdownStart = false;
             await Settle(500);
+            if (_auditing)
+            {
+                await ShootRunEnds(unicycle); // a run for each: once is enough
+            }
 
             // ---- the recordings: this run's own, and one of them played ----
             await safety.DisconnectAsync("screenshots");
@@ -405,6 +449,62 @@ public sealed class ScreenshotRunner(
             await safety.DisconnectAsync("screenshots finished");
             window.Close();
         }
+    }
+
+    /// <summary>How each way to end a run is told on the run card, until the next arming.</summary>
+    private async Task ShootRunEnds(SimulatedUnicycle unicycle)
+    {
+        async Task Run(string name, Func<Task> end, int seconds = 30)
+        {
+            safety.SetSupervised(true, confirmed: true);
+            safety.SetAutoStart(false);
+            safety.SetRunLimit(TimeSpan.FromSeconds(seconds));
+            unicycle.LayDown();
+            await WaitFor(() => safety.CheckReadiness(DriveMode.Supervised).CanArm, 25);
+            navigator.Navigate(typeof(DrivePage));
+            unicycle.HoldAtZeros();
+            await Settle(500);
+            safety.Arm(DriveMode.Supervised, confirmed: true);
+            await WaitFor(() => live.CanStart, 8);
+            input.RequestStart("screenshots");
+            await WaitFor(() => unicycle.State.Started, 3);
+            unicycle.Release();
+            await Settle(1200);
+            await end();
+            await WaitFor(() => live.HasLastRun, 6);
+            await Settle(name == "link" ? 3200 : 0); // its own dead-man
+            unicycle.LayDown();
+            await WaitFor(() => safety.Status.LastRun is { Firmware: not null }, 25);
+            await Capture($"state-last-run-{name}");
+        }
+
+        await Run("owner", () =>
+        {
+            safety.EmergencyStop("Space key");
+            return Task.CompletedTask;
+        });
+        await Run("time", () => Settle(2000), seconds: 3);
+        await Run("lean", () =>
+        {
+            unicycle.Hold(3.0, 11.0);
+            return Task.CompletedTask;
+        });
+        await Run("firmware", async () =>
+        {
+            unicycle.PauseTelemetry(TimeSpan.FromMilliseconds(800)); // it falls before the app can see it
+            unicycle.TipOver();
+            await Settle(900);
+        });
+        await Run("link", () =>
+        {
+            unicycle.DropConnection(TimeSpan.FromSeconds(4));
+            return Task.CompletedTask;
+        });
+        await Run("wheel", () =>
+        {
+            unicycle.HoldAtZeros(); // not let go: the reaction wheels run away
+            return Task.CompletedTask;
+        });
     }
 
     private async Task Shoot(Type page, string name, bool navigate = true)

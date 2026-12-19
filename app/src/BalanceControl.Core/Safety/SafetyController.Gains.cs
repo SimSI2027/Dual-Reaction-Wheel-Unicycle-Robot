@@ -72,6 +72,7 @@ public sealed partial class SafetyController
 
     private (IBikeLink Link, DriveFrame Frame, string Reason)? EvaluateGainsLocked(IBikeLink link, long now, TelemetrySnapshot snapshot)
     {
+        ConsiderTrialReadLocked(now, snapshot);
         if (_gainsState is not (GainsState.Waiting or GainsState.Working))
         {
             return null;
@@ -188,7 +189,7 @@ public sealed partial class SafetyController
         _baseline = shown; // from here on every change blocks driving again
         if (_round != RoundPurpose.Settings)
         {
-            _journal.Add(EventCategory.State, EventSeverity.Info, _round switch { RoundPurpose.AfterRun => "Firmware state read after the run", RoundPurpose.Belt => "Drive belt settings read", _ => "Zeros read back" },
+            _journal.Add(EventCategory.State, EventSeverity.Info, _round switch { RoundPurpose.AfterRun => "Firmware state read after the run", RoundPurpose.Belt => "Drive belt settings read", RoundPurpose.Trial => "Asked again whether the firmware has confirmed itself", _ => "Zeros read back" },
                 _firmware is { } f ? string.Create(CultureInfo.InvariantCulture, $"zeros {f.ZeroRoll:0.00} and {f.ZeroPitch:0.00}; reason {f.Reason}; flags {f.Flags}") : "no fourth page seen");
             _round = RoundPurpose.Settings;
             return;
@@ -212,6 +213,14 @@ public sealed partial class SafetyController
             return;
         }
 
+        if (_round == RoundPurpose.Trial)
+        {
+            // Nothing was written, and "switch it off" would cost a firmware on trial one of its three starts.
+            (_gainsState, _gainsAwait, _round, _trialReadAt, _trialUnread) = (GainsState.Done, null, RoundPurpose.Settings, null, true);
+            _journal.Add(EventCategory.State, EventSeverity.Warning, "The robot did not say whether its firmware has confirmed itself", $"{why}; not asked again in this connection");
+            return;
+        }
+
         _gainsState = GainsState.Failed;
         _gainsAwait = null;
         _lockout = "The balance settings were not taken. Switch the robot off and unplug USB, wait 5 seconds, then switch it on.";
@@ -222,6 +231,7 @@ public sealed partial class SafetyController
     private string? GainsNoteLocked() => _gainsState switch
     {
         GainsState.Waiting when _round == RoundPurpose.AfterRun => "Lay the robot down with its wheels still. The app then reads why the run ended, and the zeros.",
+        GainsState.Waiting when _round == RoundPurpose.Trial => "The firmware is on trial. Leave the robot lying still: the app asks again whether it has confirmed itself.",
         GainsState.Waiting when _round == RoundPurpose.Belt => "Lay the robot down with its wheels still. The app then sets and reads the drive belt values.",
         GainsState.Working when _round == RoundPurpose.Belt => "Setting the drive belt values. Leave it lying for a moment.",
         GainsState.Done when _firmware is { IsOpen: true } own => $"{own.Name} uses its own balance settings. The app leaves them alone.",

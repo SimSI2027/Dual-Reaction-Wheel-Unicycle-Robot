@@ -39,6 +39,9 @@ public interface IVoice
 
     event EventHandler<VoiceHeard>? Heard;
 
+    /// <summary>How loud the microphone is now, 0 to 100, while it listens. Nothing of the sound itself is kept.</summary>
+    event EventHandler<int>? Loudness;
+
     /// <summary>Says it now. What was being said is cut off.</summary>
     void Say(string text);
 

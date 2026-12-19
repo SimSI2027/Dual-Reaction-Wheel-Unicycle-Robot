@@ -29,6 +29,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
     private readonly StartupCoach _coach;
     private readonly CueSound _sound;
     private readonly DemoOwner _owner;
+    private readonly BalancePointCheck _point;
     private readonly DispatcherTimer _timer;
     private int _tick;
     private TuningSnapshot? _shownTuning;
@@ -47,7 +48,8 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         AppTransportProvider transports,
         StartupCoach coach,
         CueSound sound,
-        DemoOwner owner)
+        DemoOwner owner,
+        BalancePointCheck point)
     {
         _connection = connection;
         _safety = safety;
@@ -57,6 +59,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         _coach = coach;
         _sound = sound;
         _owner = owner;
+        _point = point;
         _wheels = new WheelMonitor(TimeProvider.System);
 
         // The tone starts on the thread that saw the packet: no wait for the next screen refresh.
@@ -76,6 +79,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         RefreshProfile(snapshot.Profile);
         RefreshConnection();
         RefreshTelemetry(snapshot);
+        RefreshLevel(snapshot);
         RefreshGuide();
         RefreshHealth();
         RefreshSafety(status, snapshot);
@@ -216,6 +220,34 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Never more than was read: a firmware without a reason of its own is not "fine", it only took the app's stop.</summary>
+    internal static string FirmwareSays(RunOutcome last, SafetyStatus status) => last.Firmware switch
+    {
+        { Length: > 0 } reason => $"Its firmware says: {reason}.",
+        { } => "Its firmware reports no reason of its own.",
+        null when status.Firmware is { IsReworked: false } => "This firmware reports no reasons.",
+        null when !status.IsConnected => "Its firmware's own reason is read after the next connection.",
+        null => "Its firmware's own reason is read once it lies still.",
+    };
+
+    private void RefreshLevel(TelemetrySnapshot snapshot)
+    {
+        // Lying down the bars would only be full.
+        var level = snapshot.Lean <= snapshot.Profile.Balance?.CutoffLean ? LevelReading.From(snapshot, _point.Evaluate()) : null;
+        Level = level;
+        HasLevel = level is not null;
+        IsLevel = level is { IsLevel: true };
+        if (level is null)
+        {
+            return;
+        }
+
+        var culture = CultureInfo.CurrentCulture;
+        LevelText = level.Measured ? "Against the balance point you measured" : "Against the robot's zeros: the balance point is not measured yet";
+        LevelRollText = string.Create(culture, $"{level.Roll:+0.0;-0.0;0.0}°");
+        LevelPitchText = string.Create(culture, $"{level.Pitch:+0.0;-0.0;0.0}°");
+    }
+
     private void RefreshHealth()
     {
         var report = IsConnected ? _health.Evaluate() : BalanceHealthReport.Unknown;
@@ -271,6 +303,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         GuideIsOutcome = status.IsOutcome;
         GuideFailed = status.IsOutcome && !status.Succeeded;
         GuideWaiting = status.Number is >= 1 and <= 3;
+        GuideHolding = status.Step is StartupStep.HoldNear or StartupStep.ReadyToStart;
         GuideNumber = status.Number;
         GuideTitle = status.Title;
         GuideInstruction = status.Instruction;
@@ -370,17 +403,36 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         ControllerStartText = status.Countdown ? "A does nothing now: a countdown begins with Enter or a click." : "A starts, like Enter.";
         StartLabel = status.Countdown ? "Start countdown" : "Start";
         StartHint = status.Countdown ? "Enter does the same. Nothing else begins the countdown." : "Enter does the same, and A on a controller";
+        CountdownAsked = status.CountdownAsked;
+        HasLastRun = status is { IsArmed: false, LastRun: not null };
+        if (status.LastRun is { } last)
+        {
+            LastRunTitle = last.Title;
+            LastRunWhy = last.Why;
+            LastRunFirmware = FirmwareSays(last, status);
+            LastRunTone = last.By switch
+            {
+                StoppedBy.Link => Tone.Critical,
+                StoppedBy.Firmware or StoppedBy.Refused => Tone.Caution,
+                StoppedBy.App => Tone.Caution,
+                _ => Tone.Neutral,
+            };
+        }
+
         RunText = status switch
         {
             { IsRunning: true, RunRemaining: { } left } => string.Create(culture, $"Running. It stops by itself in {left.TotalSeconds:0.0} s."),
             { IsArmed: true, CountingDown: true } => "Counting down. Hold it still.",
+            { IsArmed: true, CountdownAsked: true, StartGate: null } when !IsLevel => "The countdown is on. It counts once the robot is held level.",
             { IsArmed: true, CountdownAsked: true } => $"The countdown is on. {status.StartGate}",
+            { IsArmed: true, Countdown: true, PauseNote: { } note } => note,
             { IsArmed: true, Countdown: true } => "Press Enter or Start countdown. The app talks you in, counts three, two, one, and starts it at go.",
             { IsArmed: true, AutoStart: true, StartGate: { } gate } => $"It starts by itself. {gate}",
             { IsArmed: true, StartGate: { } gate } => gate,
             { IsArmed: true } => "Ready. Press Start, then let go at once.",
             { IsArmed: false, IsConnected: true, LooksActive: true } =>
                 "It is running, but the app is not armed, so the arrow keys do nothing. Space, Esc and STOP stop it.",
+            { IsConnected: true, Firmware.OnTrial: true } => "The firmware is on trial: it takes no start until it has confirmed itself.",
             { SupervisedOn: false } => "Switch supervised verification on first.",
             _ => "Measure the balance point, then arm.",
         };
@@ -452,6 +504,10 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         FirmwareTone = view.Tone;
         FirmwareDetail = view.Detail;
         ZerosInUseText = view.ZerosInUse;
+        TrialText = view.TrialText;
+        IsOnTrial = view.OnTrial;
+        IsConfirmed = view.TrialTitle.Length > 0 && !view.OnTrial;
+        TrialTitle = view.TrialTitle; // last: a screen reader is told when this changes
         DeadManText = view.DeadMan;
         DeadManTone = view.DeadManTone;
         LastStopText = view.LastStop;

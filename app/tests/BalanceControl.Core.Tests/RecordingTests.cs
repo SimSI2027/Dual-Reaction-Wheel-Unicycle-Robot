@@ -67,6 +67,7 @@ public sealed class RecordingTests : IDisposable
         recorder.Mark(new TestMark("u3", "fwd", "done", "Tap forward."));
         recorder.Voice(new VoiceEvent("heard", "done", 0.91234, true));
         recorder.Voice(new VoiceEvent("said", "Next.", null, false));
+        recorder.Sound(new SoundCheckResult(true, TimeSpan.FromMilliseconds(183.4)));
         _settings["experimental_fw2"] = true;
         recorder.NoteSettings();
         rig.Safety.EmergencyStop("Space key");
@@ -112,6 +113,7 @@ public sealed class RecordingTests : IDisposable
         Assert.Contains(lines, l => l.Kind == "event" && l.Text("cat") == "safety" && l.Text("msg")!.StartsWith("Emergency stop", StringComparison.Ordinal));
         Assert.Contains(lines, l => l.Kind == "mark" && l.Text("step") == "fwd");
         Assert.Contains(lines, l => l.Kind == "voice" && l.Number("conf") == 0.912);
+        Assert.Contains(lines, l => l.Kind == "sound" && l.Flag("heard") == true && l.Number("ms") == 183);
         Assert.Contains(lines, l => l.Kind == "set" && l.Text("name") == "experimental_fw2" && l.Flag("value") == true);
 
         // Not even the local file holds a name or an address.

@@ -115,6 +115,9 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
     private bool _calibrated;
     private bool _calibrationRefused;
     private (int Slack, int Change) _belt = (BeltSettings.BuiltIn.Slack, BeltSettings.BuiltIn.MaxChange);
+    private bool _trial; // the open firmware has not confirmed itself yet
+    private double _sinceStart; // seconds since the board started
+    private bool _framesSeen;
     private double _frameAge; // seconds since the last frame that was understood
     private double _stickAge;
     private double _turnLeft; // degrees still to turn, positive = left
@@ -172,6 +175,21 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
             }
         }
     }
+
+    /// <summary>The open firmware is on trial: it refuses every start, and confirms itself after <see cref="TrialTime"/>.</summary>
+    public bool OnTrial
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _trial;
+            }
+        }
+    }
+
+    /// <summary>On trial: motors off, lying, one frame heard, and this long since it started.</summary>
+    public TimeSpan TrialTime { get; set; } = TimeSpan.FromSeconds(30);
 
     public ulong Address { get; }
 
@@ -235,6 +253,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
             }
 
             _frameAge = 0;
+            _framesSeen = true;
             if (data.Length == 5 && data[0] == 0x79 && data[1] == 0x62 && data[3] == 0x0A && data[4] == 0x0D)
             {
                 KeyLocked(data[2]);
@@ -274,7 +293,10 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
     {
         switch (key)
         {
-            case 1 when _version > 0 && LeanLocked() > 3:
+            case 1 when _trial:
+                _reason = UnicycleFirmware.ReasonNotConfirmed;
+                break;
+            case 1 when _version > 0 && (Math.Abs(_roll - _zeroRoll) > 2 || Math.Abs(_pitch - StoredZeroPitch) > 3):
                 _reason = 20; // the open firmware refuses a start that is not near its zeros
                 break;
             case 1:
@@ -335,7 +357,8 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
     }
 
     private int FlagsLocked() => 2 + (_calibrated || _belt != (BeltSettings.BuiltIn.Slack, BeltSettings.BuiltIn.MaxChange) ? 4 : 0) + (_calibrationRefused ? 16 : 0)
-        + (_turnLeft != 0 ? 32 : 0) + (_calibrating > 0 ? 64 : 0) + (_refused ? 128 : 0);
+        + (_turnLeft != 0 ? 32 : 0) + (_calibrating > 0 ? 64 : 0) + (_refused ? 128 : 0)
+        + (_trial ? UnicycleFirmware.FlagTrial : 0);
 
     /// <summary>The five numbers of the page that is shown.</summary>
     private int[] ShownLocked() => _extraPage switch
@@ -441,12 +464,14 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
     // ---- the owner --------------------------------------------------------------------------------
 
     /// <summary>Another program on the board (0 or 200): as after an update, the robot has been switched off and on again.</summary>
-    public void SetFirmware(int version)
+    /// <param name="trial">The open firmware has only just been written and has not confirmed itself.</param>
+    public void SetFirmware(int version, bool trial = false)
     {
         PowerOff();
         lock (_gate)
         {
             _version = version;
+            _trial = trial && version > 0;
             _pages = version > 0 ? OpenPages() : FactoryPages();
         }
 
@@ -458,19 +483,27 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
         lock (_gate)
         {
             _powered = false;
-            _started = false;
-            _locked = false;
-            _stick = 510;
-            _zeroRoll = StoredZeroRoll; // the zeros come from the memory again
-            _zeroMoved = false;
-            _pages = _version > 0 ? OpenPages() : FactoryPages(); // RAM only
-            _page = _extraPage = _reason = 0;
-            _refused = _calibrated = _calibrationRefused = false;
-            _belt = (BeltSettings.BuiltIn.Slack, BeltSettings.BuiltIn.MaxChange);
-            _turnLeft = _calibrating = 0;
+            ForgetLocked();
         }
 
         LinkDropped?.Invoke();
+    }
+
+    /// <summary>Everything in its RAM is gone.</summary>
+    private void ForgetLocked()
+    {
+        _started = false;
+        _locked = false;
+        _stick = 510;
+        _zeroRoll = StoredZeroRoll; // the zeros come from the memory again
+        _zeroMoved = false;
+        _pages = _version > 0 ? OpenPages() : FactoryPages(); // RAM only
+        _page = _extraPage = _reason = 0;
+        _refused = _calibrated = _calibrationRefused = false;
+        _belt = (BeltSettings.BuiltIn.Slack, BeltSettings.BuiltIn.MaxChange);
+        _turnLeft = _calibrating = 0;
+        _sinceStart = 0;
+        _framesSeen = false;
     }
 
     public void PowerOn()
@@ -635,6 +668,15 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
 
     private void StepLocked(double dt)
     {
+        _sinceStart += dt;
+        if (_trial && _powered && _framesSeen && !_started && _posture == UnicyclePosture.Lying && _sinceStart >= TrialTime.TotalSeconds)
+        {
+            // It confirms itself and restarts once. Its Bluetooth module stays on, so the link holds.
+            _trial = false;
+            ForgetLocked();
+            _pausedUntil = Later(TimeSpan.FromSeconds(0.6));
+        }
+
         _settle *= 1 - (dt / 4);
         var motors = _powered && _started;
         if (motors)

@@ -112,6 +112,20 @@ public sealed partial class LiveStatus
 
     [ObservableProperty] public partial string LeanText { get; set; } = "—";
 
+    /// <summary>Held against the balance point; null while lying, without readings, or for a robot without one.</summary>
+    [ObservableProperty] public partial LevelReading? Level { get; set; }
+
+    [ObservableProperty] public partial bool HasLevel { get; set; }
+
+    [ObservableProperty] public partial bool IsLevel { get; set; }
+
+    /// <summary>What it is compared with.</summary>
+    [ObservableProperty] public partial string LevelText { get; set; } = string.Empty;
+
+    [ObservableProperty] public partial string LevelRollText { get; set; } = "—";
+
+    [ObservableProperty] public partial string LevelPitchText { get; set; } = "—";
+
     [ObservableProperty] public partial string BatteryText { get; set; } = "—";
 
     [ObservableProperty] public partial string BatteryPercentText { get; set; } = "Unknown";
@@ -199,6 +213,9 @@ public sealed partial class LiveStatus
 
     /// <summary>Steps 1 to 3: waiting for the owner or the robot.</summary>
     [ObservableProperty] public partial bool GuideWaiting { get; set; }
+
+    /// <summary>The robot is started by command and is held near its balance point now.</summary>
+    [ObservableProperty] public partial bool GuideHolding { get; set; }
 
     /// <summary>The "release now" moment.</summary>
     [ObservableProperty] public partial bool GuideIsCue { get; set; }
@@ -305,6 +322,21 @@ public sealed partial class LiveStatus
     /// <summary>The countdown start is switched on in the settings.</summary>
     [ObservableProperty] public partial bool CountdownOn { get; set; }
 
+    /// <summary>How the last run ended is shown until the next arming.</summary>
+    [ObservableProperty] public partial bool HasLastRun { get; set; }
+
+    [ObservableProperty] public partial string LastRunTitle { get; set; } = string.Empty;
+
+    [ObservableProperty] public partial string LastRunWhy { get; set; } = string.Empty;
+
+    /// <summary>What the firmware itself said about it.</summary>
+    [ObservableProperty] public partial string LastRunFirmware { get; set; } = string.Empty;
+
+    [ObservableProperty] public partial Tone LastRunTone { get; set; }
+
+    /// <summary>A countdown was begun and has not ended.</summary>
+    [ObservableProperty] public partial bool CountdownAsked { get; set; }
+
     [ObservableProperty] public partial string StartLabel { get; set; } = "Start";
 
     [ObservableProperty] public partial string StartHint { get; set; } = string.Empty;
@@ -337,6 +369,16 @@ public sealed partial class LiveStatus
     [ObservableProperty] public partial Tone FirmwareTone { get; set; }
 
     [ObservableProperty] public partial string FirmwareDetail { get; set; } = string.Empty;
+
+    /// <summary>"Firmware on trial" or "Firmware confirmed"; empty when the robot did not say.</summary>
+    [ObservableProperty] public partial string TrialTitle { get; set; } = string.Empty;
+
+    [ObservableProperty] public partial string TrialText { get; set; } = string.Empty;
+
+    [ObservableProperty] public partial bool IsOnTrial { get; set; }
+
+    /// <summary>Confirmed: the line that stays.</summary>
+    [ObservableProperty] public partial bool IsConfirmed { get; set; }
 
     /// <summary>The balance zeros in use and where they come from.</summary>
     [ObservableProperty] public partial string ZerosInUseText { get; set; } = string.Empty;

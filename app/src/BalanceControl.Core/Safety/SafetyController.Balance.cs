@@ -43,7 +43,7 @@ public sealed class CountdownCueEventArgs(string text) : EventArgs
 /// arming, and only after the robot was seen lying down since then: somebody stood it up. Not later
 /// than <see cref="BalanceRules.AutoStartWindow"/> after arming;</item>
 /// <item>with <see cref="SetCountdown"/> on as well, that start waits for a key or a click (<see cref="BeginCountdown"/>) and for a
-/// count of three, two, one through which the same gates stay open. Any stop, a lost focus or disarming ends it;</item>
+/// count of three, two, one through which the same gates stay open and the robot is held level. Any stop, a lost focus or disarming ends it;</item>
 /// <item>a robot started with its own button while armed counts as a run as well, with the same limits;</item>
 /// <item>right after a start, and every 200 ms for as long as no direction is held, the released stick is
 /// sent, so that no old joystick value can move it. A direction is sent three times 200 ms apart, then
@@ -115,12 +115,21 @@ public sealed partial class SafetyController
     private long? _backSince; // the link is back after a loss; null once it was looked at
     private bool _startedEvent;
     private RunEndedEventArgs? _endedEvent;
+    private RunOutcome? _outcome; // of the last run, until the next arming
+    private int _reasonBeforeRun; // the firmware keeps its last reason through later runs (02-protocol.md)
+    private string _stopSource = string.Empty; // what the operator pressed or said
 
     /// <summary>A start frame is on its way: the moment to let go.</summary>
     public event EventHandler? RunStarted;
 
     /// <summary>What to say next during a countdown start; only for a voice, it decides nothing.</summary>
     public event EventHandler<CountdownCueEventArgs>? CountdownCue;
+
+    /// <summary>
+    /// Asked at the press that begins a countdown: why not yet, or null. The app's sound check. It can only refuse; it is called outside
+    /// the lock.
+    /// </summary>
+    public Func<string?>? CountdownBlocked { get; set; }
 
     /// <summary>The run ended and the stop is on its way.</summary>
     public event EventHandler<RunEndedEventArgs>? RunEnded;
@@ -262,6 +271,7 @@ public sealed partial class SafetyController
     public ArmResult BeginCountdown(CountdownPress press)
     {
         var result = new ArmResult(true, "The countdown is on.");
+        var blocked = CountdownBlocked?.Invoke();
         Run(now =>
         {
             var why = !_armed || _link?.Profile.Balance is null ? "Arm it first."
@@ -271,10 +281,11 @@ public sealed partial class SafetyController
                 : !Enum.IsDefined(press) ? "A countdown begins with a key or a click."
                 : _intentAt == 0 || _time.GetElapsedTime(_intentAt, now) > SafetyLimits.InputTimeout ? "Click the Drive page first: no input arrives."
                 : _time.GetElapsedTime(_armedAt, now) > _link.Profile.Balance.AutoStartWindow ? Expired
-                : null;
+                : blocked;
             if (why is not null)
             {
                 result = new ArmResult(false, why);
+                _pauseNote = _armed && why == blocked ? why : _pauseNote; // said where it was pressed
                 return;
             }
 
@@ -418,15 +429,15 @@ public sealed partial class SafetyController
             return false;
         }
 
-        if (!_seenLying || snapshot is not { IsLive: true, Roll: { } roll, Pitch: { } pitch, ZerosInUse: { } zero })
+        if (!_seenLying || snapshot is not { IsLive: true, Roll: { } roll, Pitch: { } pitch, ZerosInUse: { } zero }
+            || LevelReading.From(snapshot, _balancePoint?.Evaluate()) is not { } level)
         {
             _countdown.Reset();
             return false;
         }
 
         // A line that is busy counts as a closed gate, so that "go" is never said without its start.
-        var (say, go) = _countdown.Step(_startGate is null && !LineBusyLocked(link, now), BalanceRules.AngleChange(roll, zero.Roll), BalanceRules.AngleChange(pitch, zero.Pitch),
-            rules.AutoStartTolerance);
+        var (say, go) = _countdown.Step(_startGate is null && !LineBusyLocked(link, now), BalanceRules.AngleChange(roll, zero.Roll), BalanceRules.AngleChange(pitch, zero.Pitch), level);
         if (say is not null)
         {
             CueLocked(say);
@@ -478,6 +489,7 @@ public sealed partial class SafetyController
         _turnNote = null;
         _firmwareNote = null;
         _startRefused = false;
+        _reasonBeforeRun = _firmware?.Reason ?? 0;
         _zerosBeforeRun = _firmware is { IsReworked: true } f ? new BalanceZeros(f.ZeroRoll, f.ZeroPitch) : null;
         OweStopLocked(link); // also without a start frame of ours: it runs until it is stopped
         _journal.Add(EventCategory.State, EventSeverity.Warning, title,
@@ -607,6 +619,11 @@ public sealed partial class SafetyController
             return _lockout;
         }
 
+        if (_firmware is { OnTrial: true })
+        {
+            return "The firmware is on trial: it takes no start until it has confirmed itself.";
+        }
+
         if (!fresh)
         {
             return "Click the Drive page first: no input arrives.";
@@ -673,10 +690,10 @@ public sealed partial class SafetyController
             return;
         }
 
-        var limit = _current.Steering != 0 || TurningLocked() ? rules.TurnStopWheel : rules.StopWheel;
-        if (snapshot.WheelPeak > limit)
+        var turning = _current.Steering != 0 || TurningLocked();
+        if (snapshot.WheelPeak > rules.WheelLimit(turning))
         {
-            TripRunLocked("Reaction wheel too fast", $"The reaction wheels read {snapshot.Wheel} and {snapshot.WheelB}; the limit is {limit}.");
+            TripRunLocked("Reaction wheel too fast", $"The reaction wheels read {snapshot.Wheel} and {snapshot.WheelB}; the app stops above {rules.WheelLimitText(turning)}.");
         }
         else if (snapshot.Lean > rules.StopLean)
         {
@@ -804,7 +821,7 @@ public sealed partial class SafetyController
     }
 
     /// <summary>Called by every disarm: closes the run, if there is one.</summary>
-    private void EndRunLocked(string? fault = null)
+    private void EndRunLocked(string reason, string? fault = null)
     {
         _startRequested = null;
         _startGate = null;
@@ -815,7 +832,9 @@ public sealed partial class SafetyController
         }
 
         _running = false;
-        _endedEvent = new RunEndedEventArgs(_time.GetElapsedTime(_runStartedAt), fault ?? _runFault);
+        fault ??= _runFault;
+        _endedEvent = new RunEndedEventArgs(_time.GetElapsedTime(_runStartedAt), fault);
+        _outcome = OutcomeLocked(reason, fault);
         _runFault = null;
         _startByFrame = false;
         _calibrateRequested = null;
@@ -834,6 +853,23 @@ public sealed partial class SafetyController
         }
 
         ReadAfterRunLocked();
+    }
+
+    private RunOutcome OutcomeLocked(string reason, string? fault)
+    {
+        var (by, why) = reason switch
+        {
+            "e-stop" => (StoppedBy.Owner, $"Stop: {_stopSource}."),
+            "disarm" => (StoppedBy.Owner, "Disarmed by hand."),
+            "closing" => (StoppedBy.Owner, "The connection or the app was closed."),
+            "supervised verification off" => (StoppedBy.Owner, "Supervised verification was switched off."),
+            "time limit" => (StoppedBy.App, string.Create(CultureInfo.CurrentCulture, $"The run time was over: {RunLimitLocked(_link?.Profile ?? _telemetry.Profile).TotalSeconds:0} s.")),
+            "link lost" => (StoppedBy.Link, "The app could not stop it then. It sends the stop as soon as the link is back."),
+            "start refused" => (StoppedBy.Refused, "No motor ran."),
+            "internal error" => (StoppedBy.App, "A problem in the app's own safety check."),
+            _ => (StoppedBy.App, fault ?? "A safety rule of the app."),
+        };
+        return new RunOutcome(by, why, _time.GetElapsedTime(_runStartedAt));
     }
 
     // ---- stop sequence ------------------------------------------------------------------------

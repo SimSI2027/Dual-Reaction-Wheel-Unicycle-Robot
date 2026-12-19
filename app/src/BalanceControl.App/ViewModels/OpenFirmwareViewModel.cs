@@ -1,7 +1,10 @@
 using System.Globalization;
+using System.IO;
 using System.Windows.Threading;
 using BalanceControl.App.Services;
 using BalanceControl.Core.Devices;
+using BalanceControl.Core.Devices.Unicycle;
+using BalanceControl.Core.Recording;
 using BalanceControl.Core.Safety;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -99,11 +102,13 @@ public sealed partial class BeltRow : ObservableObject
 public sealed partial class OpenFirmwareViewModel : ObservableObject
 {
     private readonly SafetyController _safety;
+    private readonly RecordingStore _recordings;
     private readonly DispatcherTimer _timer;
 
-    public OpenFirmwareViewModel(LiveStatus live, SafetyController safety)
+    public OpenFirmwareViewModel(LiveStatus live, SafetyController safety, RecordingStore recordings)
     {
         Live = live;
+        _recordings = recordings;
         _safety = safety;
         Rows =
         [
@@ -133,6 +138,42 @@ public sealed partial class OpenFirmwareViewModel : ObservableObject
 
     [ObservableProperty] public partial string? Message { get; set; }
 
+    /// <summary>Its longest control step, from the last recording over USB.</summary>
+    [ObservableProperty] public partial string LongestStep { get; set; } = NotReported;
+
+    /// <summary>The length of its last soft start, from the same recording.</summary>
+    [ObservableProperty] public partial string SoftStart { get; set; } = NotReported;
+
+    [ObservableProperty] public partial string TimingSource { get; set; } = NoUsb;
+
+    private const string NotReported = "not reported";
+
+    internal const string NoUsb = "Bluetooth does not carry these two. They are in a recording over USB (stm32bc uni record); the last one of this robot is shown here.";
+
+    /// <summary>The last recording over USB in the recordings' folder; read only, away from the user interface's thread.</summary>
+    internal async Task ReadTimingAsync()
+    {
+        var found = await Task.Run(() =>
+        {
+            foreach (var file in _recordings.List().Where(f => f.Header.Source == "usb" && f.Header.ProfileId == UnicycleProfile.Instance.Id))
+            {
+                try
+                {
+                    return ((RecordingFile File, FirmwareTiming Timing)?)(file, FirmwareTiming.From(RecordingReader.Read(file.Path)));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or RecordingException)
+                {
+                    // Not readable: the one before it.
+                }
+            }
+
+            return null;
+        }).ConfigureAwait(true);
+        (LongestStep, SoftStart, TimingSource) = found is { } last
+            ? (last.Timing.StepText, last.Timing.SoftStartText, string.Create(CultureInfo.CurrentCulture, $"From the recording over USB of {last.File.Began:g}."))
+            : (NotReported, NotReported, NoUsb);
+    }
+
     /// <summary>Called by the page: polled only while it is visible.</summary>
     public void SetVisible(bool visible)
     {
@@ -140,6 +181,7 @@ public sealed partial class OpenFirmwareViewModel : ObservableObject
         {
             Message = null;
             Refresh();
+            _ = ReadTimingAsync();
             _timer.Start();
         }
         else

@@ -52,6 +52,12 @@ public static class UnicycleFirmware
     public const int FlagTrial = 1024;
     public const int FlagWentBack = 2048;
 
+    /// <summary>The start was refused because the firmware is on trial.</summary>
+    public const int ReasonNotConfirmed = 28;
+
+    /// <summary>Every refusal's sentence begins with this.</summary>
+    public const string Refused = "start refused: ";
+
     /// <summary>The marks of pages 5 and 6.</summary>
     private const int FlagsPage = 5;
     private const int BeltPage = 6;
@@ -110,7 +116,7 @@ public static class UnicycleFirmware
         {
             Version = v[2],
             Reason = v[3],
-            ReasonText = v[3] == 0 ? null : DescribeReason(v[3]),
+            ReasonText = v[3] == 0 ? null : DescribeReason(v[3], open),
             ReasonIsRefusal = v[3] is >= 20 and <= 29,
             Flags = v[4],
             FlagTexts = DescribeFlags(v[4]),
@@ -173,8 +179,11 @@ public static class UnicycleFirmware
     }
 
     /// <summary>Why the firmware refused a start or stopped by itself, in the owner's words.</summary>
-    public static string DescribeReason(int reason) => reason switch
+    /// <param name="open">The open firmware 2.x: its start window is another one than that of 1.x.</param>
+    public static string DescribeReason(int reason, bool open = false) => reason switch
     {
+        20 when open => "start refused: it was more than 2° from its zeros sideways, or more than 3° front to back",
+        21 when open => "start refused: it was still moving (0.4° or more in the last half second, or faster than 3° a second)",
         0 => "nothing to report",
         1 => "it leaned more than 15° from its zeros",
         2 => "the battery was below 22.2 V for 5 seconds",
@@ -195,7 +204,7 @@ public static class UnicycleFirmware
         25 => "start refused: it was busy saving its settings",
         26 => "start refused: no live link to an app",
         27 => "start refused: a hardware fault (its angle sensor or its crystal)",
-        28 => "start refused: its new firmware has not confirmed itself yet",
+        ReasonNotConfirmed => "start refused: the firmware is on trial, it has not confirmed itself yet",
         _ => string.Create(CultureInfo.InvariantCulture, $"a reason this app does not know (code {reason})"),
     };
 

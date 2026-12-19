@@ -118,6 +118,13 @@ public sealed record BalanceRules
     /// <summary>The same limit while a turn is held: turning is done with the reaction wheels.</summary>
     public int TurnStopWheel { get; init; } = 100;
 
+    /// <summary>The limit in force: the one place the safety controller, the wheel display and every sentence take it from.</summary>
+    public int WheelLimit(bool turning) => turning ? TurnStopWheel : StopWheel;
+
+    /// <summary>"60", or "100 while turning": faster than this ends the run at once.</summary>
+    public string WheelLimitText(bool turning) =>
+        string.Create(System.Globalization.CultureInfo.CurrentCulture, $"{WheelLimit(turning)}{(turning ? " while turning" : string.Empty)}");
+
     /// <summary>The wheel display warns from this speed, or from three quarters of the limit in force when that is lower.</summary>
     public int WarnWheel { get; init; } = 60;
 

@@ -48,7 +48,7 @@ public sealed record WheelScale
     /// </summary>
     public static WheelScale Flywheels(BalanceRules rules, FirmwareInfo? firmware, bool turning)
     {
-        var stop = turning ? rules.TurnStopWheel : rules.StopWheel;
+        var stop = rules.WheelLimit(turning);
         var limits = firmware?.WheelLimits ?? [];
         var byFirmware = limits.Count > 0 && limits[^1].Speed < stop;
         if (byFirmware)
@@ -75,13 +75,16 @@ public sealed record WheelScale
             : new WheelScale { FullScale = rules.DriveFullScale, Warning = limits[0].Speed, Stop = limits[^1].Speed, StopBy = "the firmware", Firmware = limits };
     }
 
-    /// <summary>"Warning from 45, the app stops at 60. Firmware: 72 for 0.5 s, 85 at once." The firmware's own limits are always named when it has any.</summary>
+    /// <summary>"the app stops above 60", "the firmware stops at 85": each as it compares.</summary>
+    public string StopText => Stop is null ? "no limit" : string.Create(CultureInfo.CurrentCulture, $"{StopBy} stops {(StopBy == "the app" ? "above" : "at")} {Stop}");
+
+    /// <summary>"Warning from 45, the app stops above 60. Firmware: 72 for 0.5 s, 85 at once." The firmware's own limits are always named when it has any.</summary>
     public string Legend
     {
         get
         {
             var c = CultureInfo.CurrentCulture;
-            var own = Stop is null ? "No limit" : string.Create(c, $"Warning from {Warning}, {StopBy} stops at {Stop}");
+            var own = Stop is null ? "No limit" : string.Create(c, $"Warning from {Warning}, {StopText}");
             return Firmware.Count == 0
                 ? own + "."
                 : string.Create(c, $"{own}. Firmware: {string.Join(", ", Firmware.Select(f => string.Create(c, $"{f.Speed} {f.For}")))}.");
@@ -99,7 +102,7 @@ public sealed record WheelReading(string Name, int? Speed, int? Peak, WheelBand 
 
     public string BandText => Band switch
     {
-        WheelBand.Limit => "at the stop limit",
+        WheelBand.Limit => $"at the limit, {Scale.StopText}",
         WheelBand.Warning => "close to the limit",
         _ => Speed is null ? "no reading" : Speed == 0 ? "still" : "calm",
     };
@@ -125,7 +128,7 @@ public sealed record WheelsFrame(WheelReading A, WheelReading B, WheelReading Dr
 
     public WheelBand Worst => All.Max(w => w.Band);
 
-    /// <summary>"Warning from 45, the app stops at 60 (now, standing). ..."</summary>
+    /// <summary>"Warning from 45, the app stops above 60 (now, standing). ..."</summary>
     public string Legend => $"Reaction wheels, {(Turning ? "while turning" : "standing")}: {A.Scale.Legend} Drive wheel: {Drive.Scale.Legend}";
 
     public string Spoken => Live ? string.Join(". ", All.Select(w => w.Spoken)) + "." : "No live readings.";

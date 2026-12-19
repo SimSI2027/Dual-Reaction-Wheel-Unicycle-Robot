@@ -6,7 +6,7 @@ Four measurements, then a GO or NO GO, and only with a GO the first start of the
 old firmware back (H2). Each start needs the normal arming flow. The rules of [BENCH-GUIDE](BENCH-GUIDE.md) hold all day; the first three are: the owner stands at the power switch; battery
 off whenever the chip is read or written; something moves that should not: switch off, stop for the day.
 
-Owner = at the robot. PC = whoever sits at the computer. `<USB>` = the robot's USB port, `<BT>` = its outgoing Bluetooth port.
+Owner = at the robot. PC = whoever sits at the computer; for an owner alone see [who does what](BENCH-DAY-2-READINESS.md#6-the-people). `<USB>` = the robot's USB port, `<BT>` = its outgoing Bluetooth port.
 
 **Changed by the F1 review (2026-12-19), marked *(F1)*:** why, and the GO and NO GO list in one place, in [BENCH-DAY-2-REVIEW-F1](BENCH-DAY-2-REVIEW-F1.md). Nothing was loosened.
 
@@ -92,12 +92,12 @@ needs eight good pushes, three of them with each wheel, and more than half of al
 |---|---|---|---|
 | E1 | Owner | Battery off, USB in, robot lying on the mat | |
 | E2 | Owner | **Say yes to writing 2.0.0**, after hearing its SHA-256 | yes |
-| E3 | PC | App ready on the PC: 0.6.2, Settings, Experimental, "Open firmware 2.x" on. Not connected yet | |
+| E3 | PC | App ready on the PC: built from `main` the evening before *(S19; was 0.6.2)*, Settings, Experimental, "Open firmware 2.x" on. Not connected yet | |
 | E4 | PC | Write `build/bench-day-2/open-firmware-2.0.0-whole-chip.bin` to 0x08000000, erase first, no option bytes, no protection | the tool reads back the same |
 | E4a | Owner | *(F1)* Lay the cable so that nothing pulls at it. From now until E6a: do not touch the robot, its button or the cable | |
-| E5 | PC | Leave the ROM loader by a reset and **connect the app at once**. Open no other port, start no recorder | version 2.0.0, four pages of settings; the app says "new firmware on trial, not confirmed yet" |
+| E5 | PC | Leave the ROM loader by a reset and **connect the app at once**. Open no other port, start no recorder | version 2.0.0, four pages of settings; the app says "Firmware on trial" |
 | E6 | Owner | Hands off, leave it lying for one minute. *(S19)* PC: **no read-out and no look at the chip before E6a**; one look costs two starts, and with the first that is all three | after 30 s it restarts itself once |
-| E6a | PC | *(F1)* Read the flags in the app | **"on trial" is gone**: now it is confirmed. Still there after two minutes: stop, do not switch anything, look at [the review](BENCH-DAY-2-REVIEW-F1.md), point 1 |
+| E6a | PC | *(F1)* Read the flags in the app | **"on trial" is gone**: the Dashboard says "Firmware confirmed" *(S19: the app asks by itself every 45 s; disconnecting and connecting again asks at once, and Bluetooth resets nothing)*. Still there after two minutes: stop, do not switch anything, look at [the review](BENCH-DAY-2-REVIEW-F1.md), point 1 |
 | E7 | PC | Disconnect. Read out; `same_image.py <that file> <read-out> --started` | the same |
 
 ***(F1)* Before E6a says "confirmed", every reset counts, and the third is the last**: leaving the ROM loader is the first; a serial port opened on this board's USB adapter can be one; **with the battery off the board lives
@@ -149,7 +149,7 @@ What helps: level sideways first and best, and open the hands **on** "GO", not a
 
 | # | Who | Do | Good when |
 |---|---|---|---|
-| G1 | PC | Look at the run in the app: reaction wheels, lean, reason for the end | at most **60 in the first 2 s and 40 after** *(F1)*, at most 5 degrees, "time limit" |
+| G1 | PC | Look at the run in the app *(S19: "The last run" on the Drive page. 2.0.0 keeps its last reason through later runs; the app then says it may be the old one)*: reaction wheels, lean, reason for the end | at most **60 in the first 2 s and 40 after** *(F1)*, at most 5 degrees, "time limit" |
 | G1a | PC | *(F1)* Read from the recording: how long the soft start lasted; the longest control step; the balance point the firmware found | under 1 s (longer: the hands opened late, say so before the next run); at most 2.0 ms; within 0.5° of E14 |
 | G2 | Both | F2 to F10 with **10 s** | as G1 |
 | G2a | Owner | *(F1)* In this run, 5 s after GO, say "stop" once, loudly. The PC keeps its hand over Space and presses it if nothing happens within a second | written down: heard or not, and after how long. Until it was heard three times of three, Space is the stop |

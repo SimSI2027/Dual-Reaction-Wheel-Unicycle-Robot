@@ -65,6 +65,7 @@ public sealed class SessionRecorder : IDisposable
     private readonly HashSet<string> _devices = new(StringComparer.OrdinalIgnoreCase);
     private Sanitiser _clean;
     private Session? _current;
+    private SoundCheckResult? _sound;
     private bool _disposed;
 
     private sealed class Session(long start, DateTimeOffset began, IDeviceProfile profile, bool demo)
@@ -146,6 +147,22 @@ public sealed class SessionRecorder : IDisposable
 
     public void Mark(TestMark mark) => Write("mark", line => line
         .Add("script", mark.Script).Add("step", mark.Step.Length > 0 ? mark.Step : null).Add("what", mark.What).Add("text", _clean.Clean(mark.Text)));
+
+    /// <summary>The sound check, also when it was done before this connection.</summary>
+    public void Sound(SoundCheckResult result)
+    {
+        lock (_gate)
+        {
+            _sound = result;
+            if (_current is { } session)
+            {
+                SoundLocked(session, result);
+            }
+        }
+    }
+
+    private void SoundLocked(Session session, SoundCheckResult result) => WriteLocked(session, "sound", line => line
+        .Add("heard", result.Heard).Add("ms", result.Delay is { } delay ? Math.Round(delay.TotalMilliseconds) : null));
 
     public void Voice(VoiceEvent voice) => Write("voice", line =>
     {
@@ -229,6 +246,10 @@ public sealed class SessionRecorder : IDisposable
                 .Add("robot", RecordingLine.RobotId(profile.Id)).Add("demo", demo)
                 .Add("start_utc", session.Began.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture))
                 .Add("settings", new JsonObject(settings.Select(s => KeyValuePair.Create(s.Key, Node(s.Value))))));
+            if (_sound is { } sound)
+            {
+                SoundLocked(session, sound);
+            }
         }
 
         Changed?.Invoke(this, EventArgs.Empty);

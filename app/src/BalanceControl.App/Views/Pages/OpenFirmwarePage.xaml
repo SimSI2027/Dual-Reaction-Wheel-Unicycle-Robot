@@ -19,6 +19,8 @@
         </StackPanel>
         <TextBlock Style="{StaticResource Page.Subtitle}" Text="What the project's open firmware 2.x reports, and its drive belt settings. Turns by angle are on the Drive page." />
 
+        <c:TrialBanner />
+
         <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Reports">
             <StackPanel>
                 <StackPanel Orientation="Horizontal">
@@ -35,6 +37,19 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Its own timing">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Text.BodyStrong}" Text="Its own timing" />
+                <TextBlock Margin="{StaticResource Gap.Above.XS}" Style="{StaticResource Text.Body}">
+                    <Run Text="Longest control step: " /><Run Text="{Binding LongestStep, Mode=OneWay}" />
+                </TextBlock>
+                <TextBlock Style="{StaticResource Text.Body}">
+                    <Run Text="Last soft start: " /><Run Text="{Binding SoftStart, Mode=OneWay}" />
+                </TextBlock>
+                <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding TimingSource}" />
             </StackPanel>
         </Border>
 

@@ -1,11 +1,12 @@
-using BalanceControl.Core.Devices;
+using BalanceControl.Core.Telemetry;
 
 namespace BalanceControl.Core.Safety;
 
 /// <summary>
 /// Leads the hands into a start: says which way to lean until the app's own start gate is open, then counts three, two,
 /// one, go. It has no window of its own. The gate decides when the count begins, and a gate that closes ends the
-/// count, so nothing starts that would not start without it. It sends nothing: the safety controller asks it.
+/// count, so nothing starts that would not start without it. On top of the gate it wants the robot level (<see cref="LevelReading"/>):
+/// not level, it names the direction and does not count. It sends nothing: the safety controller asks it.
 /// </summary>
 /// <remarks>
 /// Why: with "Let go now" said as the motors came on, the first standing run of 2026-12-16 was probably still held and its reaction
@@ -43,12 +44,12 @@ public sealed class CountdownStart(TimeProvider time)
     /// <param name="open">The app's start gate is open at this moment.</param>
     /// <param name="roll">Degrees from the sideways zero; plus leans to the left.</param>
     /// <param name="pitch">Degrees from the front-to-back zero; plus leans forward.</param>
-    /// <param name="tolerance">The window of that gate, only to choose what to say.</param>
+    /// <param name="level">The same against the measured balance point: where the hands are led to.</param>
     /// <returns>What to say now, if anything, and whether this is the moment to start.</returns>
-    public (string? Say, bool Go) Step(bool open, double roll, double pitch, double tolerance)
+    public (string? Say, bool Go) Step(bool open, double roll, double pitch, LevelReading level)
     {
         var now = time.GetTimestamp();
-        if (open)
+        if (open && level.IsLevel)
         {
             _nearSince ??= now;
             _countSince ??= now;
@@ -96,12 +97,13 @@ public sealed class CountdownStart(TimeProvider time)
         }
 
         _hintAt = now;
-        return (Hint(roll, pitch, tolerance), false);
+        return (Hint(level), false);
     }
 
-    /// <summary>One direction at a time, the one that is further off.</summary>
-    internal static string Hint(double roll, double pitch, double tolerance) =>
-        Math.Max(Math.Abs(roll), Math.Abs(pitch)) <= tolerance ? "Hold it still there."
-        : Math.Abs(pitch) >= Math.Abs(roll) ? (pitch > 0 ? "A little further back." : "A little further forward.")
-        : roll > 0 ? "A little to the right." : "A little to the left.";
+    /// <summary>One direction at a time, the one that is further outside its own limit.</summary>
+    internal static string Hint(LevelReading level) =>
+        level.IsLevel ? "Hold it still there."
+        : Math.Abs(level.Pitch) / LevelReading.PitchLimit >= Math.Abs(level.Roll) / LevelReading.RollLimit
+            ? (level.Pitch > 0 ? "A little further back." : "A little further forward.")
+        : level.Roll > 0 ? "A little to the right." : "A little to the left.";
 }

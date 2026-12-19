@@ -562,6 +562,23 @@ Two runs of 2026-12-16 with a count-down before the start stood 30 s; the one be
 - **"Stop" is heard through the count.** The microphone opens with the key press and closes after the run. The app speaks nearly all the time
   then, so every other word is ignored.
 
+## 47. Before bench day 2: the app asks, tells and refuses more, and starts nothing sooner (2026-12-19)
+
+Work group A of the [work plan](../design/WORKPLAN.md). Everything here can only delay or refuse a start.
+
+- **On trial.** Firmware 2.x refuses starts until it has confirmed itself, and each power cycle costs it one of three trial starts. So the app says "do not switch it off", sends no start, and asks for page 5 again every
+  45 s while the robot lies still and the app is disarmed. The frames are the two it already had (`60`, key 8). If the answer does not come, the app stops asking in this connection and locks nothing: the usual advice
+  after an unanswered settings frame, "switch it off", would be wrong here.
+- **Level.** Half a degree off sideways at the start costs more wheel speed than letting go half a second late (review F1, simulation). The count therefore also waits for 0.5° sideways and 1° front to back, measured against the
+  owner's three measurements of the day and not against the firmware's zeros. The gate of the start (2° for 1 s) is the same as before and still has to be open. The start without the count does not look at it.
+- **Sound check.** The controller asks one question at the press that begins a countdown: is something in the way? The test conductor answers for the sound check. It can only refuse, and the owner's yes begins nothing.
+  The measured time runs from the order to speak until the microphone is 10 (of 100) louder than the room was. It contains the engine's, the loudspeaker's and the microphone's delay: an upper bound for "Go".
+- **The last run.** One record, made where a run ends: who, the sentence of the rule that tripped, the length. The firmware's reason is added when its page 4 is read after the run. Firmware 2.x keeps its last reason through a
+  new start and a stop by hand, so the same reason as before the run blames nobody. An answer to "was it the same reason twice?" is only in its events over USB.
+- **Timing.** The longest control step and the soft start are in the state and event frames over USB, not in anything Bluetooth carries. The app reads them from the last USB recording and asks the robot for nothing.
+- **The wheel limit (Q45).** The app keeps 60 at once, 100 while turning. `BalanceRules.WheelLimit` is the one source for the stop, the dial, the legend, the announcement and the sentence after the stop. The app trips *above* the
+  number, the firmware *at* its own, and the words say so.
+
 ## 40. The wheel display (2026-12-13)
 
 For robots with reaction wheels, on the Drive page and the Dashboard: a drawing of the robot as it is built, seen from the side (a flat body

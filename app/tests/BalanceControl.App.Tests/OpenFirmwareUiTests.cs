@@ -1,5 +1,10 @@
+using System.Text.RegularExpressions;
+using BalanceControl.App.Services;
 using BalanceControl.App.ViewModels;
 using BalanceControl.Core.Devices;
+using BalanceControl.Core.Devices.Unicycle;
+using BalanceControl.Core.Safety;
+using BalanceControl.Core.Telemetry;
 
 namespace BalanceControl.App.Tests;
 
@@ -70,5 +75,43 @@ public sealed class OpenFirmwareUiTests
         Assert.Contains("_safety.EmergencyStop(StopSource(key))", input, StringComparison.Ordinal);
         Assert.Contains("window.Activated +=", input, StringComparison.Ordinal);
         Assert.Contains("after the window came to the front", input, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Trial_and_confirmed_are_said_as_plainly_as_each_other()
+    {
+        static FirmwareView View(int? flags, bool connected = true, bool unread = false) => FirmwareView.From(
+            new SafetyStatus
+            {
+                IsConnected = connected, Profile = UnicycleProfile.Instance, OpenFirmwareSupport = true, TrialUnread = unread,
+                Firmware = new FirmwareInfo { Version = 200, AllFlags = flags, ZeroRoll = 3, ZeroPitch = 1 },
+            },
+            new TelemetrySnapshot { Profile = UnicycleProfile.Instance });
+
+        var trial = View(1026);
+        Assert.Equal(("Firmware on trial", true), (trial.TrialTitle, trial.OnTrial));
+        Assert.Contains("takes no start until it has confirmed itself", trial.TrialText, StringComparison.Ordinal);
+        Assert.Contains("Do not switch it off", trial.TrialText, StringComparison.Ordinal);
+        Assert.Contains("disconnect and connect", View(1026, unread: true).TrialText, StringComparison.Ordinal);
+        var confirmed = View(2);
+        Assert.Equal(("Firmware confirmed", false), (confirmed.TrialTitle, confirmed.OnTrial));
+        Assert.Contains("has confirmed itself", confirmed.TrialText, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, View(null).TrialTitle); // it did not say: nothing is claimed
+        Assert.Equal(string.Empty, View(1026, connected: false).TrialTitle);
+    }
+
+    [Fact]
+    public void The_trial_banner_is_on_both_pages_and_tells_a_screen_reader_once()
+    {
+        Assert.Single(Regex.Matches(Sources.Read("Views/Pages/DashboardPage.xaml"), "<c:TrialBanner />"));
+        Assert.Single(Regex.Matches(Sources.Read("Views/Pages/OpenFirmwarePage.xaml"), "<c:TrialBanner />"));
+        var banner = Sources.Read("Controls/TrialBanner.xaml");
+        Assert.Single(Regex.Matches(banner, "LiveSetting"));
+        Assert.Contains("Visibility=\"{Binding Live.IsOnTrial", banner, StringComparison.Ordinal);
+        Assert.Contains("Visibility=\"{Binding Live.IsConfirmed", banner, StringComparison.Ordinal);
+        Assert.DoesNotContain("Button", banner, StringComparison.Ordinal);
+        var code = Sources.Read("Controls/TrialBanner.xaml.cs");
+        Assert.Contains("if (IsVisible &&", code, StringComparison.Ordinal);
+        Assert.Contains("LiveRegionChanged", code, StringComparison.Ordinal);
     }
 }

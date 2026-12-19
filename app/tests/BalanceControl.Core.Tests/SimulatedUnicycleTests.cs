@@ -70,9 +70,9 @@ public sealed class SimulatedUnicycleTests
         }
 
         /// <summary>Another program on the board; it takes a moment to start.</summary>
-        public void Board(int version)
+        public void Board(int version, bool trial = false)
         {
-            Robot.SetFirmware(version);
+            Robot.SetFirmware(version, trial);
             Advance(1500);
         }
 
@@ -537,5 +537,83 @@ public sealed class SimulatedUnicycleTests
         Assert.False(world.Robot.State.Started);
         Assert.True(world.Safety.Status.StopConfirmed);
         Assert.False(world.Safety.IsArmed);
+    }
+
+    // ---- an open firmware on trial -------------------------------------------------------------------
+
+    [Fact]
+    public void A_firmware_on_trial_confirms_itself_restarts_once_and_the_app_sees_it()
+    {
+        using var world = new World();
+        Assert.True(world.Safety.SetOpenFirmware(true));
+        world.Board(200, trial: true);
+        world.Connect();
+        Assert.True(world.Safety.Status.Firmware!.OnTrial);
+        world.Advance(65000);
+        Assert.False(world.Robot.OnTrial);
+        Assert.False(world.Safety.Status.Firmware!.OnTrial);
+        Assert.True(world.Connection.IsConnected); // the restart does not touch the link
+        Assert.Null(world.Safety.Status.Lockout);
+        Assert.False(world.Safety.Status.TrialUnread);
+    }
+
+    [Fact]
+    public void On_trial_it_takes_no_start_and_moves_nothing()
+    {
+        using var world = new World();
+        world.Board(200, trial: true);
+        world.Robot.HoldAtZeros();
+        world.Robot.Receive([0x79, 0x62, 0x01, 0x0A, 0x0D]);
+        world.Advance(2000);
+        Assert.False(world.Robot.State.Started);
+        Assert.Equal(0, world.Robot.State.FlywheelA);
+        world.Advance(60000);
+        Assert.True(world.Robot.OnTrial); // held, so it does not confirm itself either
+    }
+
+    // ---- after a stop, the reason -----------------------------------------------------------------------
+
+    /// <summary>Every way a simulated run can end, with the sentence of the run card.</summary>
+    [Theory]
+    [InlineData("space", StoppedBy.Owner, "Stop: Space key.", "")]
+    [InlineData("time", StoppedBy.App, "The run time was over: 3 s.", "")]
+    [InlineData("lean", StoppedBy.App, "away from its zeros; the limit is 8°.", "")]
+    [InlineData("wheel", StoppedBy.App, "the app stops above 60.", "")]
+    [InlineData("battery", StoppedBy.App, "V, below ", "")]
+    [InlineData("link", StoppedBy.Link, "It sends the stop as soon as the link is back.", "no command arrived for 3 seconds (its dead-man)")]
+    [InlineData("firmware", StoppedBy.Firmware, "The app's side: ", "it leaned more than 15° from its zeros")]
+    public void Every_end_of_a_run_is_told(string how, StoppedBy by, string why, string firmware)
+    {
+        using var world = new World();
+        Assert.True(world.Safety.SetOpenFirmware(true));
+        world.Board(200);
+        world.Run(how == "time" ? 3 : 30);
+        world.Hold(DriveIntent.None, 1000);
+        Assert.True(world.Safety.Status.IsRunning);
+        switch (how)
+        {
+            case "space": world.Safety.EmergencyStop("Space key"); break;
+            case "lean": world.Robot.Hold(3.0, 11.0); break; // a fall is through 15° before the next status line
+            case "wheel": world.Robot.HoldAtZeros(); break;
+            case "battery": world.Robot.SetBattery(22.0); break;
+            case "link": world.Robot.DropConnection(TimeSpan.FromSeconds(4)); break;
+            case "firmware":
+                world.Robot.PauseTelemetry(TimeSpan.FromMilliseconds(800));
+                world.Robot.TipOver();
+                break;
+        }
+
+        world.Hold(DriveIntent.None, how == "link" ? 3500 : 2500);
+        Assert.False(world.Safety.Status.IsRunning);
+        world.Robot.LayDown();
+        for (var i = 0; i < 300 && world.Safety.Status.LastRun!.Firmware is null; i++)
+        {
+            world.Advance(100);
+        }
+
+        var end = world.Safety.Status.LastRun!;
+        Assert.Equal((by, firmware), (end.By, end.Firmware));
+        Assert.Contains(why, end.Why, StringComparison.Ordinal);
+        Assert.InRange(end.Ran.TotalSeconds, 1, 4);
     }
 }

@@ -119,7 +119,7 @@ Drive                                  [ Armed · Supervised verification ]
 | 2 | The run's time as a bar that fills, with the time at which it stops | "26 s left" is the number asked for most during a run |
 | 3 | The wheels card keeps the flat drawing: it is the only place that shows the limits and who stops where | the picture shows what happens, the flat drawing how close to a stop |
 | 4 | After a stop, the reason takes the run card's place until the next arming: who stopped it (the app, the firmware, the owner), the number that tripped, the firmware's own reason in words | today the reason is in the event log and the health line |
-| 5 | The wheel limit question (Q45) is settled before the limit's text changes | the app stops at 60; the firmware's rule differs |
+| 5 | The wheel limit question (Q45) is settled before the limit's text changes | settled 2026-12-19: the app keeps 60 at once, and every text takes it from one place (A6) |
 
 **Keyboard**: unchanged. W A S D and the arrows drive while held; Space and Esc stop; Enter arms from the dialog only. Tab order: arm, start, pad, the rest.
 

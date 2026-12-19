@@ -36,6 +36,14 @@ public sealed record FirmwareView
     /// <summary>The firmware has the two zero commands.</summary>
     public bool HasZeroCommands { get; init; }
 
+    /// <summary>"On trial" or "Confirmed"; empty when the robot did not say.</summary>
+    public string TrialTitle { get; init; } = string.Empty;
+
+    public string TrialText { get; init; } = string.Empty;
+
+    /// <summary>On trial: the banner. False with a title: confirmed, one line.</summary>
+    public bool OnTrial { get; init; }
+
     public static FirmwareView From(SafetyStatus status, TelemetrySnapshot snapshot)
     {
         var culture = CultureInfo.CurrentCulture;
@@ -67,13 +75,24 @@ public sealed record FirmwareView
             : status.FirmwareNote is { } note ? (note, Tone.Caution)
             : firmware.ReasonText is { } reason ? ($"Its last report: {reason}.", Tone.Caution)
             : ("Its last report: nothing. No refused start, no stop by itself.", Tone.Neutral);
+        var (trialTitle, trialText) = !status.IsConnected ? (string.Empty, string.Empty) : firmware.OnTrial switch
+        {
+            true => ("Firmware on trial", status.TrialUnread
+                ? $"{firmware.Name} takes no start until it has confirmed itself. The robot did not answer when the app asked again: disconnect and connect to read it. Do not switch the robot off."
+                : $"{firmware.Name} takes no start until it has confirmed itself. Leave the robot lying still, powered and connected: that takes about half a minute, then it restarts once. Do not switch it off."),
+            false => ("Firmware confirmed", $"{firmware.Name} has confirmed itself. It is the robot's program."),
+            null => (string.Empty, string.Empty),
+        };
         return new FirmwareView
         {
+            TrialTitle = trialTitle,
+            TrialText = trialText,
+            OnTrial = trialTitle.Length > 0 && firmware.OnTrial == true,
             Name = firmware.Name,
             Tone = firmware.IsReworked ? Tone.Safe : Tone.Neutral,
             Detail = !firmware.IsReworked ? "The program the robot came with. It checks nothing before a start and has no time-out: the app does both."
                 : firmware.StartChecks ? "It checks a start itself, limits its wheels and has a time-out. The app keeps all its own checks."
-                : firmware.IsOpen && !status.OpenFirmwareSupport ? "The project's open firmware. Start, stop and driving work. For everything else switch its support on (Settings, Experimental)."
+                : firmware.IsOpen && !status.OpenFirmwareSupport ? "The project's open firmware. Start, stop and driving work. For everything else, also whether it is on trial, switch its support on (Settings, Experimental)."
                 : "Newer than this app knows: its zeros are used, its extra commands are not.",
             Zeros = zeros,
             ZerosInUse = $"{zeros} ({origin}).",

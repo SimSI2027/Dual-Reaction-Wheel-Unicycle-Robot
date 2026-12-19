@@ -16,6 +16,9 @@ public sealed class AxisBar : FrameworkElement
     public static readonly DependencyProperty FullProperty = DependencyProperty.Register(
         nameof(Full), typeof(double), typeof(AxisBar), new FrameworkPropertyMetadata(1.0, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty MarkProperty = DependencyProperty.Register(
+        nameof(Mark), typeof(double), typeof(AxisBar), new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty FillProperty = DependencyProperty.Register(
         nameof(Fill), typeof(Brush), typeof(AxisBar), new FrameworkPropertyMetadata(Brushes.Gray, FrameworkPropertyMetadataOptions.AffectsRender));
 
@@ -26,6 +29,9 @@ public sealed class AxisBar : FrameworkElement
 
     /// <summary>The value at which a half is full.</summary>
     public double Full { get => (double)GetValue(FullProperty); set => SetValue(FullProperty, value); }
+
+    /// <summary>A limit on both sides, drawn as a thin line; 0: none.</summary>
+    public double Mark { get => (double)GetValue(MarkProperty); set => SetValue(MarkProperty, value); }
 
     public Brush Fill { get => (Brush)GetValue(FillProperty); set => SetValue(FillProperty, value); }
 
@@ -50,6 +56,13 @@ public sealed class AxisBar : FrameworkElement
         if (reach >= 1)
         {
             dc.DrawRoundedRectangle(Fill, null, new Rect(share < 0 ? middle - reach : middle, 0, reach, height), radius, radius);
+        }
+
+        var mark = Share(Mark, Full) * middle;
+        if (mark > 0)
+        {
+            dc.DrawRectangle(Fill, null, new Rect(middle - mark - 0.5, -2, 1, height + 4));
+            dc.DrawRectangle(Fill, null, new Rect(middle + mark - 0.5, -2, 1, height + 4));
         }
 
         // The tick at nothing, a little taller than the bar.

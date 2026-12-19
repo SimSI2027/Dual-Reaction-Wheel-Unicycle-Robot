@@ -56,6 +56,8 @@ public sealed class WindowsVoice(ILogger<WindowsVoice> logger) : IVoice, IDispos
 
     public event EventHandler<VoiceHeard>? Heard;
 
+    public event EventHandler<int>? Loudness;
+
     // Read without the lock: opening the engine holds it for seconds, and the screen asks.
     public bool CanSpeak => _speaker is not null;
 
@@ -224,6 +226,7 @@ public sealed class WindowsVoice(ILogger<WindowsVoice> logger) : IVoice, IDispos
             var ear = CreateEar(engine);
             ear.SetInputToDefaultAudioDevice();
             ear.SpeechRecognized += OnRecognized;
+            ear.AudioLevelUpdated += (_, e) => Loudness?.Invoke(this, e.AudioLevel);
             _ear = ear;
         }
         catch (Exception ex) when (IsSpeechFailure(ex))
@@ -323,6 +326,12 @@ public sealed class SilentVoice : IVoice
     public string? Problem => "Speech is off while screenshots are taken.";
 
     public event EventHandler<VoiceHeard>? Heard
+    {
+        add { }
+        remove { }
+    }
+
+    public event EventHandler<int>? Loudness
     {
         add { }
         remove { }

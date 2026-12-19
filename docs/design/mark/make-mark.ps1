@@ -1,7 +1,8 @@
-# Draws the proposed mark (docs/design/BRAND.md, "The mark") with WPF, from numbers: the robot's own outline.
+# Draws the mark (docs/design/BRAND.md, "The mark") with WPF, from numbers: the robot's own outline.
 # One ring standing on a point, two smaller rings above it leaning together like a roof, the plumb line through the point.
-# A proposal: the app's icon (app/src/BalanceControl.App/Assets) is not changed by this script.
+# The app's icon (app/src/BalanceControl.App/Assets/make-icon.ps1) draws with the functions of this file, so there is one mark.
 #   pwsh -File docs/design/mark/make-mark.ps1
+param([switch]$DefinitionsOnly)
 Add-Type -AssemblyName PresentationCore, PresentationFramework, WindowsBase
 $out = $PSScriptRoot
 
@@ -47,6 +48,8 @@ function Draw-Mark($dc, [int]$size, [bool]$tile) {
     }
     $dc.Pop()
 }
+
+if ($DefinitionsOnly) { return }
 
 function Save-Png($visual, [int]$width, [int]$height, [string]$path) {
     $bitmap = [Windows.Media.Imaging.RenderTargetBitmap]::new($width, $height, 96, 96, [Windows.Media.PixelFormats]::Pbgra32)

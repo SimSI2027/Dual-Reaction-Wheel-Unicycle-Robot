@@ -229,10 +229,13 @@ public partial class App
             var recorder = sp.GetRequiredService<SessionRecorder>();
             conductor.Marked += (_, mark) => recorder.Mark(mark);
             conductor.VoiceUsed += (_, voice) => recorder.Voice(voice);
+            conductor.SoundChecked += (_, result) => recorder.Sound(result);
+            safety.CountdownBlocked = conductor.CountdownBlocked; // the sound check can refuse a countdown, nothing else
             safety.CountdownCue += (_, cue) => conductor.Cue(cue.Text); // the controller counts, the conductor is only its voice
             return conductor;
         });
         services.AddSingleton<ConductorViewModel>();
+        services.AddSingleton<SoundCheckViewModel>();
 
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<BalanceViewModel>();

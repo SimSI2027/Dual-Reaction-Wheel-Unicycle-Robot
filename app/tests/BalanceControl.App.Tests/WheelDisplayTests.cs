@@ -149,7 +149,7 @@ public sealed class WheelDisplayTests
         var frame = monitor.Update(Snapshot(61, 50, 0), turning: false)!;
         var row = new WheelRow();
         row.Show(frame.A, live: true);
-        Assert.Equal((Tone.Critical, "at the stop limit", "61"), (row.Tone, row.BandText, row.SpeedText));
+        Assert.Equal((Tone.Critical, "at the limit, the app stops above 60", "61"), (row.Tone, row.BandText, row.SpeedText));
         Assert.Equal((120.0, 60.0), (row.Range, row.Limit));
         row.Show(frame.B, live: true);
         Assert.Equal((Tone.Caution, "close to the limit"), (row.Tone, row.BandText));
