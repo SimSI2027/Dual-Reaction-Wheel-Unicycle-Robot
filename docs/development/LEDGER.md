@@ -171,7 +171,9 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - **Q40** "no flywheel above 40" stays; M3's new rows are reported, not judged. **Q42** no change: three starts end a trial. **Q45** the app keeps 60 at once, SF-3 stays. The proposals for Q40 and Q42 would have loosened something.
 - **Q41** open until U6 (a turning test, so not bench day 2); in simulation it may be built, off by default. **Q44** open until 2.0.0 has been recorded standing.
 - **Q46**, changed in S18: Claude Code runs the build commands in the bench session that leads the day, one session is enough; they read and write only in `build/bench-day-2/`. The owner gives the written flash approval on the day. Each write still needs the yes.
-- All are in `firmware/QUESTIONS.md`; Q39, Q43 and (simulation only) Q41 are built. **Q37** was not part of it: 37.5 stays as built.
+- **PLAN-F1 tasks 5, 13 and 21 wait until after bench day 2** (CoS decision, S19): a new stop rule, a new report and a changed SF-2 would all be untried code on the day.
+- **One damaged stop frame may be sent as a test, only while the motors are disarmed, never during a run** (CoS decision, S19; point S8 of the day's list). No tool can send it today, and the app's and the toolkit's whitelists are unchanged.
+- All are in `firmware/QUESTIONS.md` but the last two; Q39, Q43 and (simulation only) Q41 are built. **Q37** was not part of it: 37.5 stays as built.
 
 ## 5. Next, in this order
 
@@ -210,7 +212,7 @@ Besides: **0.6.2 on the unicycle**, owner at the robot, firmware 1.0.0: one norm
 motors, is the voice early enough to let go). **Bike**:
 battery and charger check, then 0.6.2 on the bike.
 
-**For the owner to decide**: PLAN-F1 task 5 (a start that answers the wrong way ends early, with a reason of its own), 13 (a fuller report for the Firmware page), 21 (SF-2 counts up and down), and one damaged stop frame to prove S8 of the day's list; whether the app may ever send the open firmware's update (`50`) and save (`30`) commands; a run limit over 30 s (a 360° turn and
+**For the owner to decide** (PLAN-F1 tasks 5, 13, 21 and the damaged stop frame are settled, section 4d): whether the app may ever send the open firmware's update (`50`) and save (`30`) commands; a run limit over 30 s (a 360° turn and
 test U9 need it). Until then both stay out of the app and the scripts.
 
 The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadmap.md). Background: [development log](development-log.md).

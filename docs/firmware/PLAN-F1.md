@@ -77,5 +77,6 @@ change: 10, 11 and 18 (11 and 18 hang on the sensor's delay, so on bench day 2; 
 | Q43 | 8 | yes: 0.4° in 0.5 s and 3 °/s |
 | Q44 | 17 | open until 2.0.0 has been recorded standing |
 | Q46 | the day itself | Claude Code runs the build commands, in the bench session that leads the day; they write nothing under `firmware/` (S18) |
+| 5, 13, 21 | the new rules and the new report | **wait until after bench day 2** (CoS decision, 2026-12-19): nothing untried is added to the firmware before the day |
 
 All are in the [ledger](../development/LEDGER.md).

@@ -168,7 +168,7 @@ needs more than the one before; what is not reached today stays open for the nex
 | S5 | a run of 3 s after G3 | Owner keeps both hands on it, **loosely, away from the wheels**, until it gives up | motors off by itself within 2.0 s, reason **11**; `F2` says "starting" until then, never "running" |
 | S6 | a start after S5 | Owner rocks it a few degrees while the PC starts | nothing moves; reason **21**. If it does start: that is S5, hold on until it gives up |
 | S7 | a run of 10 s, mat all round | PC closes the app's connection without a stop, hand on "connect"; Owner at the power switch | motors off 3.0 s after the last frame, reason **7**. The robot falls: let it |
-| S8 | **not possible yet** | a damaged stop does nothing, the next one is taken | no tool may send a damaged frame. It needs the owner's approval for that one frame, or it stays proven on the emulated chip only |
+| S8 | *(S19)* **only with the motors disarmed, never in a run**; needs a tool first | one damaged stop frame, then a whole one, robot lying down | the damaged one changes nothing, the next one is taken. Allowed as one test (CoS decision, 2026-12-19), but no tool can send it yet: without one this stays proven on the emulated chip only, and the day goes on without it |
 
 S5 to S7 each need the owner's yes of their own on the day.
 
