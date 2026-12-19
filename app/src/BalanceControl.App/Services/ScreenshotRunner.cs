@@ -473,6 +473,7 @@ public sealed class ScreenshotRunner(
             await end();
             await WaitFor(() => live.HasLastRun, 6);
             await Settle(name == "link" ? 3200 : 0); // its own dead-man
+            await WaitFor(() => !unicycle.State.Started, 5); // laid down before the stop arrives, it would report the lean
             unicycle.LayDown();
             await WaitFor(() => safety.Status.LastRun is { Firmware: not null }, 25);
             await Capture($"state-last-run-{name}");
@@ -484,16 +485,17 @@ public sealed class ScreenshotRunner(
             return Task.CompletedTask;
         });
         await Run("time", () => Settle(2000), seconds: 3);
-        await Run("lean", () =>
-        {
-            unicycle.Hold(3.0, 11.0);
-            return Task.CompletedTask;
-        });
+        // Before "lean": a 2.x keeps its last reason, and the same one twice could be the old one.
         await Run("firmware", async () =>
         {
             unicycle.PauseTelemetry(TimeSpan.FromMilliseconds(800)); // it falls before the app can see it
             unicycle.TipOver();
             await Settle(900);
+        });
+        await Run("lean", () =>
+        {
+            unicycle.Hold(3.0, 11.0);
+            return Task.CompletedTask;
         });
         await Run("link", () =>
         {
