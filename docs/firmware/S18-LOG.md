@@ -126,3 +126,14 @@ the image starts. The answers are those of `review-f1/trial.c`. **Q42 keeps this
   confirmed, that would have been the only program on the chip.
 - H7: without a key `begin`, `data`, `end`, `activate` and `abort`, for both slots, leave the whole flash as it was, also with only a trial on it; `hello` still answers and shows key id 0. The same on the linked bootloader on the emulated chip.
 - The bootloader grows by 32 bytes. The app shows codes by number; a sentence for code 10 belongs to the app's next work.
+
+### Step 5, PLAN-F1 task 8: a body that is still being moved is not started (Q43)
+
+- Reason 21 now comes from 0.4° in the last 0.5 s or 3 °/s on average over the last 0.1 s, in either angle. Before: 1.5° in 0.5 s.
+- **The recordings found a wrong reading of it.** Judged from the present angle, as the old check did, run 00 would have been **started**: it swung to and fro over 0.56° and was never more than 0.39° from where it ended. The proposal's figures are the
+  largest angle less the smallest, so that is what counts now. It only refuses more.
+- New test **R9**: 33 recorded starts through the whole firmware. Run 00 is refused, the 17 others since 2026-12-14 are taken.
+- **To know for bench day 2:** of the 15 hand-held starts of the first day (2026-12-13) 14 would be refused, though most of them stood 20 s and more. The limit asks for hands as calm as on the later days: level, hold still for half a second, start.
+  If it annoys, that is a new question for the owner, not a reason to go round it. The app's *Start by itself* already waits for 1 s of stillness.
+- Simulated starts (clamped hands): none refused that was taken before (800 robots on each drive).
+- The app's sentence for 21 still says "1.5° in half a second"; that is right for 1.x, and needs its own words for 2.x (app work).

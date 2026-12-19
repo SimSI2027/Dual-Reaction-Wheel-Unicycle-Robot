@@ -139,8 +139,10 @@ typedef enum {
 #define STILL_TICKS           400
 /* SF-13 start checks. */
 #define START_NEAR_CD         300    /* within 3.00 deg of the zeros */
-#define START_MOVE_CD         150    /* less than 1.50 deg ... */
+#define START_MOVE_CD         40     /* less than 0.40 deg ... (owner's decision Q43, 2026-12-19; was 1.50) */
 #define START_MOVE_TICKS      100    /* ... over the last 0.5 s */
+#define START_RATE_CD         30     /* and less than 0.30 deg, 3 deg/s on average, ... */
+#define START_RATE_TICKS      20     /* ... over the last 0.1 s */
 #define START_BATTERY_MV      23000
 #define USB_ONLY_MV           6000   /* HW-8 */
 #define START_UPTIME_TICKS    1000   /* 5 s since power-on */

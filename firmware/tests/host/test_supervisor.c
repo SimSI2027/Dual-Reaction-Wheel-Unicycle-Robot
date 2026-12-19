@@ -58,6 +58,17 @@ static void ready(void)
     sup_on_valid_frame(&sup);
 }
 
+/* Moved evenly by `by` in n ticks; the last of them is the next start()'s. */
+static void drift(int32_t *angle, int by, int n)
+{
+    const int32_t from = *angle;
+    for (int i = 1; i < n; i++) {
+        *angle = from + by * i / n;
+        tick();
+    }
+    *angle = from + by;
+}
+
 static bool has_event(uint8_t id, int a)
 {
     for (int i = 0; i < out.n_events; i++) {
@@ -161,12 +172,24 @@ static void test_start_checks(void)
     ready(); in.s.zero_pitch_cd = 100 + 301; CHECK_EQ(start(), REASON_START_POSTURE);
     ready(); in.s.zero_pitch_cd = 100 + 300; CHECK_EQ(start(), 0);
 
-    /* 21: both angles changed by less than 1.5 deg over the last 0.5 s */
-    ready(); in.s.roll_cd = 300 + 150; ticks(START_MOVE_TICKS); in.s.roll_cd = 300; CHECK_EQ(start(), REASON_START_MOVING);
-    ready(); in.s.roll_cd = 300 + 149; ticks(START_MOVE_TICKS); in.s.roll_cd = 300; CHECK_EQ(start(), 0);
-    ready(); in.s.pitch_cd = 100 - 150; ticks(START_MOVE_TICKS); in.s.pitch_cd = 100; CHECK_EQ(start(), REASON_START_MOVING);
-    /* ... and 0.5 s later it has settled */
-    ticks(START_MOVE_TICKS - 1); CHECK_EQ(start(), 0);
+    /* 21 (Q43): both angles changed by less than 0.4 deg over the last 0.5 s ... */
+    ready(); drift(&in.s.roll_cd, 50, 90); CHECK_EQ(start(), REASON_START_MOVING);
+    ready(); drift(&in.s.roll_cd, 40, 90); CHECK_EQ(start(), REASON_START_MOVING);
+    ready(); drift(&in.s.roll_cd, 39, 90); CHECK_EQ(start(), 0);
+    ready(); drift(&in.s.roll_cd, -30, 90); CHECK_EQ(start(), 0);
+    ready(); drift(&in.s.pitch_cd, -40, 90); CHECK_EQ(start(), REASON_START_MOVING);
+    ready(); drift(&in.s.pitch_cd, -39, 90); CHECK_EQ(start(), 0);
+    /* ... anywhere in between, also if it comes back (Q12) */
+    ready(); in.s.roll_cd += 40; ticks(50); in.s.roll_cd -= 40; ticks(48); CHECK_EQ(start(), REASON_START_MOVING);
+    ready(); in.s.roll_cd += 40; ticks(50); in.s.roll_cd -= 40; ticks(START_MOVE_TICKS - 1); CHECK_EQ(start(), 0);
+    ready(); in.s.roll_cd += 25; ticks(40); in.s.roll_cd -= 45; ticks(30); in.s.roll_cd += 20; ticks(25); CHECK_EQ(start(), REASON_START_MOVING); /* to and fro: 0.45 in all, never 0.4 from now */
+    ready(); in.s.pitch_cd += 20; ticks(40); in.s.pitch_cd -= 39; ticks(30); in.s.pitch_cd += 19; ticks(25); CHECK_EQ(start(), 0);
+    /* ... and by less than 3 deg/s on average over the last 0.1 s */
+    ready(); drift(&in.s.roll_cd, 30, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_MOVING);
+    ready(); drift(&in.s.roll_cd, -29, START_RATE_TICKS); CHECK_EQ(start(), 0);
+    ready(); drift(&in.s.pitch_cd, 30, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_MOVING);
+    ready(); drift(&in.s.pitch_cd, 29, START_RATE_TICKS); CHECK_EQ(start(), 0);
+    ready(); drift(&in.s.roll_cd, 30, START_RATE_TICKS); tick(); CHECK_EQ(start(), 0); /* slower by then, and 0.3 deg in all */
 
     /* 22: every wheel below 3 */
     ready(); in.s.fly_a = 3; CHECK_EQ(start(), REASON_START_WHEEL);

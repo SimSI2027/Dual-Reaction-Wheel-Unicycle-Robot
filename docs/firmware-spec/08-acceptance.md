@@ -42,6 +42,7 @@ The data pack's runs, tick by tick, through the firmware's code (the code observ
 | R5 | balance-point estimate (CT-14) on runs without keys | after 10 s of calm standing within 0.1° of the run's mean lean: s4-03 3.48, s4-09 3.58, s5-00 3.11, u10-7-00 3.05 |
 | R6 | calibration waiting for calm (CT-15) | `C1` at 1.7 s in s5-00 taken by 8.0 s with roll 3.07 ± 0.05; in s4-03 taken with roll 3.49 ± 0.05 |
 | R7 | the data pack's `scripts/tables.py` run unchanged on new recordings in the data pack's format | the standing table and the limits table come out for new runs, so U1 compares like with like |
+| R9 | *(S18, Q43)* the recorded starts through the whole firmware, from 2 s before the start key | 2026-12-16-a-00, started while it was still being levelled, refused with 21; every other start since 2026-12-14 taken |
 | R8 | *(S12)* a session exported as `protocol/recording-format.md` says, taken into a copy of the data pack | every step comes in once, older runs are untouched, the pack's scripts and R1 take the new runs; a spoiled, simulated or not sanitised export changes nothing; a run that this firmware stopped itself is stopped by R1 for the same reason, ±0.05 s |
 
 The recorded heading comes from the old angle sensor's own processor and does not match the integrated gyro closely (up to 30 % over a

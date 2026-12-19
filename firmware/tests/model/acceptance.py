@@ -851,6 +851,30 @@ def replay_control(fw, run_id: str, until: float, at_tick=None) -> list[int]:
     return out
 
 
+def r9(fw, check):
+    """SF-13 (21), question Q43: the recorded starts through the whole firmware, from 2 s before the start key to it. The motors' answer is not used."""
+    with open(PACK / "runs" / "index.csv", encoding="utf-8") as f:
+        ids = [row["run"] for row in csv.DictReader(f)]
+    refused = {}
+    for run_id in ids:
+        rows = [{**r, "speed": 0.0} for r in recorded(run_id) if r["t"] >= -2.0]
+        first = next((k for k, r in enumerate(rows) if r["t"] >= 0.0), 0)
+        if first < 200:
+            continue
+        fw.power_on()
+        rest = raw_of({**rows[0], "gyro_roll": 0.0, "gyro_pitch": 0.0, "gyro_yaw": 0.0}, rows[0])
+        for k in range(-1100, first + 1):  # 5.5 s at rest, made up; then as recorded
+            imu = rest if k < 0 else raw_of(rows[k], rows[k])
+            out, _ = fw.tick([*imu, 0, 0, 0, 24000, 1, 400, 0, 0], scenario.key(1) if k == first else b"")
+        refused[run_id] = 0 if out[3] else out[5]
+    check.ok(len(refused) >= 30, f"only {len(refused)} starts found")
+    check.ok(refused.get("2026-12-16-a-00") == 21, f"the start while it was still being levelled: {refused.get('2026-12-16-a-00')}, not 21")
+    calm = {r: why for r, why in refused.items() if r >= "2026-12-14" and r != "2026-12-16-a-00"}
+    check.ok(not any(calm.values()), f"calm starts refused: { {r: why for r, why in calm.items() if why} }")
+    first_day = [why for r, why in refused.items() if r < "2026-12-14"]
+    check.say(f"2026-12-16-a-00 refused (21); {len(calm)} other starts since 2026-12-14 taken; of the first day's {len(first_day)} hand-held starts {sum(w > 0 for w in first_day)} refused: {sorted(set(first_day))}")
+
+
 def r5(fw, check):
     for run_id, lean in (("2026-12-14-s4-03", 3.48), ("2026-12-14-s4-09", 3.58), ("2026-12-14-s5-00", 3.11),
                          ("2026-12-13-u10-7-00", 3.05)):
@@ -925,6 +949,7 @@ TESTS = {
     "ATT": (att, "", "the attitude filter on the recorded runs"),
     "R5": (r5, "control", "balance-point estimate on recorded runs"),
     "R6": (r6, "control", "calibration waiting for calm, on recorded runs"),
+    "R9": (r9, "", "the recorded starts: the one still being moved is refused, the calm ones are taken (Q43)"),
 }
 
 

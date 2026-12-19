@@ -108,17 +108,23 @@ static void track_history(sup_t *sup, const sf_sample_t *s)
     if (sup->hist_count < SUP_HISTORY) { sup->hist_count++; }
 }
 
-/* True if the angles stayed within 1.5 deg of where they are now for 0.5 s. */
+/* SF-13, reason 21 (Q43). Over the last 0.5 s: between the largest and the smallest angle less than START_MOVE_CD, so that a body rocked to and fro by
+   hands is seen too; over the last 0.1 s less than START_RATE_CD from its begin to now. */
 static bool settled_half_second(const sup_t *sup, const sf_sample_t *s)
 {
     if (sup->hist_count < SUP_HISTORY) { return false; }
+    const uint16_t ago = (uint16_t)((sup->hist_pos + SUP_HISTORY - 1u - START_RATE_TICKS) % SUP_HISTORY); /* the newest is this tick's */
+    int32_t roll_lo = 0, roll_hi = 0, pitch_lo = 0, pitch_hi = 0; /* against now */
+
     for (uint16_t i = 0; i < SUP_HISTORY; i++) {
-        if (abs32(s->roll_cd - sup->hist_roll[i]) >= START_MOVE_CD
-            || abs32(angle_diff_cd(s->pitch_cd, sup->hist_pitch[i])) >= START_MOVE_CD) {
-            return false;
-        }
+        const int32_t roll = sup->hist_roll[i] - s->roll_cd, pitch = angle_diff_cd(sup->hist_pitch[i], s->pitch_cd);
+        if (i == ago && (abs32(roll) >= START_RATE_CD || abs32(pitch) >= START_RATE_CD)) { return false; }
+        if (roll < roll_lo) { roll_lo = roll; }
+        if (roll > roll_hi) { roll_hi = roll; }
+        if (pitch < pitch_lo) { pitch_lo = pitch; }
+        if (pitch > pitch_hi) { pitch_hi = pitch; }
     }
-    return true;
+    return roll_hi - roll_lo < START_MOVE_CD && pitch_hi - pitch_lo < START_MOVE_CD;
 }
 
 /* SF-13. The order decides which reason is shown when several apply. */
