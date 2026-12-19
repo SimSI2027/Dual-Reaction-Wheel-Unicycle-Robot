@@ -25,7 +25,7 @@ GOOD = {"sign": [-1, -1], "counts": [2356, 2349], "five_turns_mm": [2360.0, 2355
 nan = float("nan")
 REFUSED = [("sign", [1, 1]), ("sign", [-1, 1]), ("counts", [2356, 2400]), ("counts", [300, 300]), ("counts", [9000, 9000]), ("five_turns_mm", [2360.0, 2300.0]),
            ("five_turns_mm", [1888.0, 1884.0]), ("five_turns_mm", [236.0, 235.0]), ("diameter_mm", [151.0, 148.0]), ("diameter_mm", [75.0, 75.0]), ("height_mm", [148.0, 154.0]),
-           ("height_mm", [14.8, 15.0]), ("height_mm", [nan, 150.0]), ("delay_ms", [10.5, 9.5]), ("delay_ms", [2.0, 5.0]), ("delay_ms", [-0.5, 0.5]), ("delay_ms", [nan, nan]),
+           ("height_mm", [14.8, 15.0]), ("height_mm", [nan, 150.0]), ("delay_ms", [10.5, 9.5]), ("delay_ms", [2.5, 5.0]), ("delay_ms", [1.9, 2.1]), ("delay_ms", [-0.5, 0.5]), ("delay_ms", [nan, nan]),
            ("counts", [2356])]
 
 

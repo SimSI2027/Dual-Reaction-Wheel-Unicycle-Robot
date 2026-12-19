@@ -40,3 +40,15 @@ A new conversation in clean-room mode. Nothing private was read, no robot, no fl
 
 The eight answers are in [`firmware/QUESTIONS.md`](../../firmware/QUESTIONS.md) as the [ledger](../development/LEDGER.md), section 4d, has them: Q39 and Q43 decided and to be built (they only refuse more), Q40, Q42 and Q45 decided
 without a change, Q41 and Q44 open until there is robot data, Q46 decided (and changed again in step 3). D1 to D4 are about the app and stay in the ledger.
+
+Before any change: host tests, replays and model tests ALL PASSED on this commit.
+
+### Step 2, task 1: `sensor_delay.py` does not believe a delay under 2 ms
+
+- **Under 2.0 ms: NO RESULT**, with the reason (the sensor's own filter is 2.8 ms late by its datasheet). `fill_and_build.py` takes 2 to 10 ms now, from the same two constants.
+- **Directions.** Every push says which way its wheel counted and which way the body was kicked (the gyro axis and sign of its first motion); at the end once more for each wheel, and loudly if the same direction did not always kick the same way.
+  The bench program announces each push with its direction pin on USB too; `directions()` reads both, so that task 2 can check what was typed against what was recorded.
+- **Safe.** It says from which push on the answer stays the same, also with any single push left out: push 9 at best. Eight good ones stay a result, as before.
+- **Tests** (`test_sensor_delay.py`): made-up recordings of 1 ms NO RESULT, 4 ms GOOD, 12 ms TOO LATE; the borders 1.99, 2.0, 10.0, 10.01; both signs of both wheels; a lost announcing line is not guessed; 1 ms on eleven supports is
+  never believed. The accuracy over 66 bodies is as it was (0.38 ms at most).
+- *Tried without gain*: reading the kick from the fit (its wheel term). On swinging supports the sign was not reliable; the first three ticks of motion are.

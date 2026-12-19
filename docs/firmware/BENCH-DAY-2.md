@@ -58,16 +58,16 @@ Day 1's test was not valid: the robot bounced. The bench program's own `delay` i
 | C5 | Owner | Hands off. Battery **on**. Hand on the switch | | nothing moves |
 | C6 | PC | Right level first | `enable 0` | taken |
 | C7 | PC | One push. Watch: the wheel turns, the frame sways | `pulse a 1 300 400`, then `go` with its number | "Push over: its time was over" |
-| C7a | PC | *(F1)* Look at the lines of this push in the window of C4 (they begin with T; the fifth and sixth number are wheels A and B): which way did the wheel count? | | direction 1: **up** (positive); direction 0: down; the same for A and B, as on bench day 1. Else stop: a direction is not as noted, **NO GO** |
+| C7a | PC | *(F1)* `python firmware/scripts/sensor_delay.py <the .bin so far>` in a third window *(S18)*: "push 1: wheel A counted …". Write it down | | direction 1: **up** (positive); direction 0: down; the same for A and B, as on bench day 1. Else stop: a direction is not as noted, **NO GO** |
 | C8 | PC | Wait until it lies still. The next push, the same way | `a 0`, `b 1`, `b 0`, then all four again, **four times in all** *(F1: was twice)* | sixteen pushes, eight with each wheel |
-| C8a | PC | *(F1)* After the first four: `python firmware/scripts/sensor_delay.py <the .bin so far>` in a third window | | each of the four says "explained" 95 % or more. Else: other cushions now, not after sixteen |
+| C8a | PC | *(F1)* After the first four: the same command again | | each of the four says "explained" 95 % or more, and which way its wheel counted: A and B, up at direction 1, down at 0. Else: other cushions now, not after sixteen. *(S18)* Once it says "safe since push …", the set is enough |
 | C9 | PC | End the window of C4; `python firmware/scripts/sensor_delay.py <its .bin file>` | | **GOOD**, with its ms, **and between 2 and 10 ms** *(F1)* |
 | C10 | Both | C4 to C9 once more, `--label delay-2` | | GOOD, within 2 ms of the first |
 | C11 | Owner | Battery **off** | | |
 
 "NO RESULT": it bounced or the cable pulled. Other cushions, repeat. "TOO LATE": **NO GO**, go to part H.
 
-*(F1)* **Under 2 ms is not GOOD, whatever the script says.** The sensor's own filter is 2.8 ms late by its datasheet; about 3 ms is what to expect. A smaller number means the measurement is wrong: repeat. The script
+*(F1)* **Under 2 ms is not GOOD**, and since S18 the script says NO RESULT then. The sensor's own filter is 2.8 ms late by its datasheet; about 3 ms is what to expect. A smaller number means the measurement is wrong: repeat. The script
 needs eight good pushes, three of them with each wheel, and more than half of all; sixteen leave room for some that do not count.
 
 ## D. GO or NO GO

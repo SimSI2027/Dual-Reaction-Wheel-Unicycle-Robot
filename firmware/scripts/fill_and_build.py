@@ -43,7 +43,7 @@ COUNTS = (500, 6000)
 RADIUS_MM = (30.0, 150.0)
 HEIGHT_MM = (50.0, 400.0)
 MM_PER_COUNT = (0.05, 0.6)
-DELAY_MS = (0.0, 10.0)                     # 10: board_config.h, BOARD_IMU_DELAY_US_MOST
+DELAY_MS = (sensor_delay.LEAST_MS, sensor_delay.GOOD_MS)  # 2 to 10: less is a wrong measurement; 10 is BOARD_IMU_DELAY_US_MOST of board_config.h
 # How far the two measurements may be apart
 COUNTS_APART, ROLLED_APART, RADII_APART = 0.01, 0.01, 0.03
 DIAMETER_APART_MM, HEIGHT_APART_MM, DELAY_APART_MS = 2.0, 5.0, 2.0
@@ -214,7 +214,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     for name, kind, what in (("sign", int, "DRIVE_ENCODER_SIGN as the bench program printed it after each roll FORWARD"), ("counts", int, "DRIVE_COUNTS_PER_TURN, the same two rolls"),
                              ("five-turns-mm", float, "way over the floor of five full turns"), ("diameter-mm", float, "drive wheel, across its middle"),
-                             ("height-mm", float, "floor to the sensor's chip, robot upright"), ("delay-from", Path, "the USB recordings of two sets of eight pushes")):
+                             ("height-mm", float, "floor to the sensor's chip, robot upright"), ("delay-from", Path, "the USB recordings of the two sets of pushes")):
         parser.add_argument(f"--{name}", type=kind, nargs=2, required=True, metavar=("FIRST", "SECOND"), help=what)
     parser.add_argument("--check", action="store_true", help="only judge the values")
     args = vars(parser.parse_args(argv))
