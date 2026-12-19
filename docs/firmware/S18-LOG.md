@@ -32,7 +32,11 @@ Two things follow from Q46, and are in the [plan of the day](BENCH-DAY-2.md):
 
 **Not decided**: Q37 (the review says keep 37.5; 37.5 is what is built).
 
-## Steps 2 to 4: not begun
+## Second part: clean-room mode (2026-12-19)
 
-To do in clean-room mode, in this order: the decisions into `firmware/QUESTIONS.md`; PLAN-F1 tasks 1 to 4; the verification (20 seeds, emulated chip, dry run, checksums); then 9, 8 and the others that need no robot data.
-The start prompt is in the [ledger](../development/LEDGER.md), section 6.
+A new conversation in clean-room mode. Nothing private was read, no robot, no flashing, no key. The order's steps, numbered on from step 1:
+
+### Step 1, completed: Q39 to Q46 in QUESTIONS.md
+
+The eight answers are in [`firmware/QUESTIONS.md`](../../firmware/QUESTIONS.md) as the [ledger](../development/LEDGER.md), section 4d, has them: Q39 and Q43 decided and to be built (they only refuse more), Q40, Q42 and Q45 decided
+without a change, Q41 and Q44 open until there is robot data, Q46 decided (and changed again in step 3). D1 to D4 are about the app and stay in the ledger.
