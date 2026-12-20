@@ -216,6 +216,27 @@
         <Setter Property="Padding" Value="{StaticResource Gap.None}" />
     </Style>
 
+    <!-- The robot, drawn: its colours in every place it stands -->
+    <Style x:Key="Scene" TargetType="c:RobotScene">
+        <Setter Property="TextElement.FontFamily" Value="{StaticResource Font.Text}" />
+        <Setter Property="LabelFontSize" Value="{StaticResource FontSize.Caption}" />
+        <Setter Property="Body" Value="{DynamicResource Brush.Scene.Body}" />
+        <Setter Property="BodyEdge" Value="{DynamicResource Brush.Scene.BodyEdge}" />
+        <Setter Property="Floor" Value="{DynamicResource Brush.Scene.Floor}" />
+        <Setter Property="FloorLine" Value="{DynamicResource Brush.Scene.FloorLine}" />
+        <Setter Property="Pitch" Value="{DynamicResource Brush.Axis.Pitch}" />
+        <Setter Property="PitchSoft" Value="{DynamicResource Brush.Axis.PitchSoft}" />
+        <Setter Property="Plumb" Value="{DynamicResource Brush.Scene.Plumb}" />
+        <Setter Property="Roll" Value="{DynamicResource Brush.Axis.Roll}" />
+        <Setter Property="RollSoft" Value="{DynamicResource Brush.Axis.RollSoft}" />
+        <Setter Property="Shadow" Value="{DynamicResource Brush.Scene.Shadow}" />
+        <Setter Property="Subtle" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Wheel" Value="{DynamicResource Brush.Scene.Wheel}" />
+        <Setter Property="WheelSide" Value="{DynamicResource Brush.Scene.WheelSide}" />
+        <Setter Property="Yaw" Value="{DynamicResource Brush.Axis.Yaw}" />
+        <Setter Property="YawSoft" Value="{DynamicResource Brush.Axis.YawSoft}" />
+    </Style>
+
     <!-- Numbered step: a small circle, filled when it is the current step -->
     <Style x:Key="StepDot" TargetType="Border">
         <Setter Property="Width" Value="{StaticResource Size.Step}" />

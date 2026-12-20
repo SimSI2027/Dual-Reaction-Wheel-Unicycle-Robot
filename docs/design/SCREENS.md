@@ -85,7 +85,7 @@ request, never with every number. Card titles are level-2 headings.
 2. Which way a positive reading leans or turns on the real robot is not confirmed (bench day 2, C7a). Until it is, the picture follows the sign of the readings and uses no "left", "right", "forward".
 3. No heading: the status line has none. With the open firmware's turns, show the heading as a mark on the teal ring.
 4. The shape is assumed, not measured (wheel size, sensor height: bench day 2, B9 and B10). Change `dimensions.json`, run the script and the tests.
-5. A view from the other side, and the picture frozen at the moment of a stop ("where it was when it fell").
+5. A view from behind. (The picture kept at the moment of a stop stands on the last run's card on the Drive page since S22: the reading the run ended with, still, with both leans in words.)
 
 ---
 

@@ -20,6 +20,12 @@
                     <TextBlock Style="{StaticResource Text.BodyLarge}" Text="{Binding Live.LastRunTitle}" AutomationProperties.LiveSetting="Polite" />
                     <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Live.LastRunWhy}" />
                     <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding Live.LastRunFirmware}" AutomationProperties.LiveSetting="Polite" />
+                    <!--  The live picture shows it lying by now; this one keeps the reading the run ended with  -->
+                    <StackPanel Margin="{StaticResource Gap.Above.M}" Visibility="{Binding Live.HasStoppedAxes, Converter={StaticResource VisibleWhen}}">
+                        <c:RobotScene Width="{StaticResource Size.Scene.Stop}" Height="{StaticResource Size.Scene.Stop}" HorizontalAlignment="Left" AutomationProperties.Name="The robot when the run stopped" Axes="{Binding Live.StoppedAxes}"
+                                      ShowNames="False" Still="True" StopLean="{Binding Live.StopLean}" Style="{StaticResource Scene}" ToolTip="One kept reading; about five come a second. Leans up to 10° are drawn 4 times larger." />
+                        <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding Live.StoppedText}" />
+                    </StackPanel>
                 </StackPanel>
             </Grid>
         </Border>

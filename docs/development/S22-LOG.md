@@ -103,3 +103,11 @@ starts that worked and starts refused, and the difference in %. Definitions at t
 - The order for the countdown still names the key: an existing countdown test holds that, and it was the text that changed, not the test.
 - First version at 200 % text: the picture took the room and the instruction was cut. Now the picture goes first.
 - The conductor still gets the state and the stop, nothing else; the existing tests for that pass unchanged.
+
+## Step 2, B4 (c): where it was when it stopped (done)
+
+![The app stopped it for its lean, simulated](../design/screens/last-run-lean-light.png)
+
+- The first version kept the last reading *during* the run. The screenshot gave it away: "the app stopped it, 10.0° away" beside "sideways +0.2°". The reading that trips a limit is the one that ends the run; it is kept now,
+  and a test holds it. When no reading came with the stop (a lost link), the last one stands in, and the card says
+  "the last reading that arrived before it stopped", not where the robot was.

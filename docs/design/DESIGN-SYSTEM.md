@@ -118,6 +118,7 @@ In `Styles.xaml` unless a file is named.
 | `ConnectStepList` (`Controls/ConnectStepList.xaml`) | the steps of connecting, each with a mark and its name; one sentence, spoken once a step | Dashboard |
 | `CountdownWord` (`Controls/CountdownWord.xaml`) | the word said now in Bahnschrift, with the bar that runs down to "Go!" | Countdown start. Set by the words, not by a clock |
 | `Room` (`Controls/Room.cs`) | whether a view has room for a picture beside its words (`Size.Roomy.*`) | the views read from the robot: in a small window the words win |
+| style `Scene` | the colours of `RobotScene`, the same wherever it stands; `Still="True"` for one kept moment | Robot, Drive, the last run |
 | `RunTimeline` (`Controls/RunTimeline.cs`) | a recording over its time: three traces in axis colours, marks with words, a handle | Recordings. It only asks for a moment; `Size.Timeline` |
 | `LevelView` (`Controls/LevelView.xaml`) | how far the robot is held from its balance point | only while hands hold it: the countdown and the start guide. `AxisBar.Mark` draws the limits |
 

@@ -120,6 +120,50 @@ public sealed class RobotSceneTests
     public void A_bar_fills_one_half_from_the_middle_and_no_further(double? value, double full, double share) =>
         Assert.Equal(share, AxisBar.Share(value, full));
 
+    [Fact]
+    public void After_a_stop_the_reading_it_ended_with_is_kept_until_the_next()
+    {
+        var picture = new StopPicture();
+        var (before, inRun, tripped, fallen) = (Frame(0.1, 0, 0, 0, 0, push: false), Frame(0.2, 0, 60, -40, 3, push: false), Frame(9.9, 1.2, 60, -40, 3, push: false), Frame(40, 80, 0, 0, 0, push: false));
+        picture.Update(false, before);
+        Assert.Null(picture.At); // nothing ran yet
+        picture.Update(true, before);
+        picture.Update(true, inRun);
+        Assert.Null(picture.At);
+        picture.Update(false, tripped); // the reading beyond the limit is what ended the run
+        picture.Update(false, fallen);
+        Assert.Same(tripped, picture.At);
+        Assert.Equal($"Where it was when it stopped: sideways {tripped.Roll.LeanText}, front to back {tripped.Pitch.LeanText}.", picture.Text);
+        picture.Update(true, before); // the next run begins
+        Assert.Null(picture.At);
+        Assert.Equal(string.Empty, picture.Text);
+
+        picture.Update(true, inRun);
+        picture.Update(true, inRun with { Live = false }); // the link went: the last live reading counts
+        picture.Update(false, inRun with { Live = false });
+        Assert.Same(inRun, picture.At);
+        Assert.StartsWith("The last reading that arrived before it stopped: ", picture.Text, StringComparison.Ordinal); // not more than is known
+    }
+
+    [Fact]
+    public void A_kept_moment_stands_still() => OnUiThread(() =>
+    {
+        var before = (Motion.Suppressed, Motion.WindowsSetting);
+        try
+        {
+            (Motion.Suppressed, Motion.WindowsSetting) = (false, true);
+            var scene = new RobotScene { Still = true, Axes = Frame(roll: 2, pitch: -1, a: 30, b: -30, drive: 12, push: true) };
+            Assert.Equal((8, -4), scene.DrawnLean); // at once, not gliding
+            scene.Step(0.5);
+            Assert.Equal((0, 0, 0), (scene.SpinAngle(0), scene.SpinAngle(1), scene.SpinAngle(2)));
+            Assert.False(scene.IsAnimating);
+        }
+        finally
+        {
+            (Motion.Suppressed, Motion.WindowsSetting) = before;
+        }
+    });
+
     /// <summary>A run ends when the Drive page is left, so the picture that shows it has to be on that page.</summary>
     [Fact]
     public void The_drive_page_shows_the_robot_first_small_and_cannot_send_through_it()

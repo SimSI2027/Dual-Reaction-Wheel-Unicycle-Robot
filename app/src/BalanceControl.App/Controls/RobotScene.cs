@@ -39,6 +39,9 @@ public sealed class RobotScene : FrameworkElement
     public static readonly DependencyProperty ShowNamesProperty = DependencyProperty.Register(
         nameof(ShowNames), typeof(bool), typeof(RobotScene), new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty StillProperty = DependencyProperty.Register(
+        nameof(Still), typeof(bool), typeof(RobotScene), new FrameworkPropertyMetadata(false, (d, _) => ((RobotScene)d).Follow(((RobotScene)d).Axes)));
+
     public static readonly DependencyProperty LabelFontSizeProperty = DependencyProperty.Register(
         nameof(LabelFontSize), typeof(double), typeof(RobotScene), new FrameworkPropertyMetadata(12.0, FrameworkPropertyMetadataOptions.AffectsRender));
 
@@ -113,6 +116,9 @@ public sealed class RobotScene : FrameworkElement
 
     /// <summary>The names in the picture; off for a small one that sits beside its own legend.</summary>
     public bool ShowNames { get => (bool)GetValue(ShowNamesProperty); set => SetValue(ShowNamesProperty, value); }
+
+    /// <summary>One moment, kept: nothing glides or turns. For the picture of a run's end.</summary>
+    public bool Still { get => (bool)GetValue(StillProperty); set => SetValue(StillProperty, value); }
 
     public double LabelFontSize { get => (double)GetValue(LabelFontSizeProperty); set => SetValue(LabelFontSizeProperty, value); }
 
@@ -268,15 +274,17 @@ public sealed class RobotScene : FrameworkElement
 
         // A − B and A + B back to the two wheels.
         var (difference, sum) = (frame?.Roll.Speed ?? 0, frame?.Yaw.Speed ?? 0);
-        _spins[0].Target = live ? (sum + difference) / 2 : 0;
-        _spins[1].Target = live ? (sum - difference) / 2 : 0;
-        _spins[2].Target = live ? frame!.Pitch.Speed ?? 0 : 0;
-        UpdateClock();
-        if (!Motion.Enabled)
+        var turning = live && !Still;
+        _spins[0].Target = turning ? (sum + difference) / 2 : 0;
+        _spins[1].Target = turning ? (sum - difference) / 2 : 0;
+        _spins[2].Target = turning ? frame!.Pitch.Speed ?? 0 : 0;
+        if (Still || !Motion.Enabled)
         {
-            _target.CopyTo(_shown, 0); // reduced motion: the picture shows the reading as it is, at once
+            _target.CopyTo(_shown, 0); // reduced motion, or a kept moment: the picture shows the reading as it is, at once
             InvalidateVisual();
         }
+
+        UpdateClock();
     }
 
     // ---- the clock ------------------------------------------------------------------------------------------

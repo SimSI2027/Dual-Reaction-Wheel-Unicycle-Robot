@@ -333,6 +333,13 @@ public sealed partial class LiveStatus
     /// <summary>How the last run ended is shown until the next arming.</summary>
     [ObservableProperty] public partial bool HasLastRun { get; set; }
 
+    /// <summary>The robot in the reading the last run ended with (<see cref="StopPicture"/>).</summary>
+    [ObservableProperty] public partial AxesFrame? StoppedAxes { get; set; }
+
+    [ObservableProperty] public partial bool HasStoppedAxes { get; set; }
+
+    [ObservableProperty] public partial string StoppedText { get; set; } = string.Empty;
+
     [ObservableProperty] public partial string LastRunTitle { get; set; } = string.Empty;
 
     [ObservableProperty] public partial string LastRunWhy { get; set; } = string.Empty;

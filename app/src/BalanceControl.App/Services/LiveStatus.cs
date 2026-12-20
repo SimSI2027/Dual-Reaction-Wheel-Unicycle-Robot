@@ -30,6 +30,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
     private readonly CueSound _sound;
     private readonly DemoOwner _owner;
     private readonly BalancePointCheck _point;
+    private readonly StopPicture _stop = new();
     private readonly DispatcherTimer _timer;
     private int _tick;
     private TuningSnapshot? _shownTuning;
@@ -572,6 +573,10 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         var axes = _axes.Update(snapshot);
         Axes = axes;
         HasAxes = axes is not null;
+        _stop.Update(status.IsRunning, axes);
+        StoppedAxes = _stop.At;
+        StoppedText = _stop.Text;
+        HasStoppedAxes = _stop.At is not null && status is { IsArmed: false, LastRun: not null };
         StopLean = status.BenchDayOn ? BenchDay.Lean : snapshot.Profile.Balance?.StopLean ?? StopLean;
         Wheels = frame;
         HasWheels = frame is not null;

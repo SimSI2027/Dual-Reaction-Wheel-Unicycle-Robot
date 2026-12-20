@@ -48,27 +48,11 @@
                     <TextBlock DockPanel.Dock="Bottom" Margin="{StaticResource Gap.Above.S}" Style="{StaticResource Text.Caption}"
                                Text="Leans up to 10° are drawn 4 times larger. The dot on the floor lies under the robot's weight; the outer ring is the lean at which the app stops the run. An arrow is as long as the push: how fast the wheels of that direction change their speed." />
                     <c:RobotScene
-                        TextElement.FontFamily="{StaticResource Font.Text}"
                         AutomationProperties.Name="The robot, drawn, with its three directions"
+                        Style="{StaticResource Scene}"
                         Axes="{Binding Live.Axes}"
-                        Body="{DynamicResource Brush.Scene.Body}"
-                        BodyEdge="{DynamicResource Brush.Scene.BodyEdge}"
-                        Floor="{DynamicResource Brush.Scene.Floor}"
-                        FloorLine="{DynamicResource Brush.Scene.FloorLine}"
-                        LabelFontSize="{StaticResource FontSize.Caption}"
-                        Pitch="{DynamicResource Brush.Axis.Pitch}"
-                        PitchSoft="{DynamicResource Brush.Axis.PitchSoft}"
-                        Plumb="{DynamicResource Brush.Scene.Plumb}"
-                        Roll="{DynamicResource Brush.Axis.Roll}"
-                        RollSoft="{DynamicResource Brush.Axis.RollSoft}"
-                        Shadow="{DynamicResource Brush.Scene.Shadow}"
                         StopLean="{Binding Live.StopLean}"
-                        Subtle="{DynamicResource TextFillColorSecondaryBrush}"
-                        ToolTip="The robot seen from the front right. It leans as the readings say, and each wheel turns with its reading. The push is worked out from the status lines; which way is positive follows the sign of the readings."
-                        Wheel="{DynamicResource Brush.Scene.Wheel}"
-                        WheelSide="{DynamicResource Brush.Scene.WheelSide}"
-                        Yaw="{DynamicResource Brush.Axis.Yaw}"
-                        YawSoft="{DynamicResource Brush.Axis.YawSoft}" />
+                        ToolTip="The robot seen from the front right. It leans as the readings say, and each wheel turns with its reading. The push is worked out from the status lines; which way is positive follows the sign of the readings." />
                 </DockPanel>
             </Border>
 
