@@ -1,18 +1,24 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""Bench day: takes the last measured values, checks them, builds open firmware 2.0.0 and prints its checksum. It connects to nothing.
+"""Bench day: takes the measured sizes and the computed sensor delay, checks them, builds open firmware 2.0.0 and prints its checksum. It connects to nothing.
 
-    python firmware/scripts/fill_and_build.py --delay build/bench-day-3/delay.txt
-    python firmware/scripts/fill_and_build.py <values file> --delay <recording> [<another> ...] [--out <folder>] [--check]
+    python firmware/scripts/fill_and_build.py
+    python firmware/scripts/fill_and_build.py [<values file>] [--pushes <recording> ...] [--out <folder>] [--check]
 
 **It writes nothing under firmware/**, so the bench session that leads the day may run it (Q46). The sizes come from a file outside firmware/:
-docs/firmware/bench-day-3-values.toml holds what is measured already; a copy of it can hold another reading. What it makes goes to build/bench-day-3/, which git ignores.
+docs/firmware/bench-day-3-values.toml holds what is measured already; a copy of it can hold another reading. What it makes goes to build/bench-day-4/, which git ignores.
 
 **One reading of each size is enough** (S21-LOG, steps 1 and 2): the robot stands, stops and falls no differently with a way per count 0.7 to 1.5 times the right one
 and a sensor height half to twice the right one. One reading can hide a gross mistake, so two independent ways to the same number must agree: wheel diameter and counts
-per turn against a roll along a tape. The delay is worked out here, from the USB recording of the pushes (push_runner.py, sensor_delay.py); what the bench program
-itself says about it does not count. The reaction wheels' directions are read from the same recording, both levels of both wheels, and must be the board file's.
-Whatever does not fit ends it here. **Never widen a limit of this file to make it build.**
+per turn against a roll along a tape.
+
+**The sensor's delay is computed, not measured** (F2-LOG, step 1, decision CD-11): delay_budget.py works it out from the sensor settings this firmware writes, the maker's
+table, the bus and the step's time, at its worst and with a margin; delay_proof.py is the proof that 2.0.0 stands with the sensor up to 10 ms later, and it must be
+a proof of the sources as they are now. Both are checked here; neither can be skipped. The measurement that two bench days could not make by pushes is no longer a
+condition; sensor_filter.py checks the one part the firmware cannot time itself, on the day, from 2.0.0's own recording at rest.
+
+The reaction wheels' directions are read from recordings of pushes, both levels of both wheels, and must be the board file's: the sets of bench day 3 in the data pack,
+unless --pushes names others. Whatever does not fit ends it here. **Never widen a limit of this file to make it build.**
 
 --check: only judge the values. Without it, and only if all are good, in this order:
 1. the 5 values go into a copy of board_config.h, and 2.0.0 is built for the robot from that;
@@ -40,13 +46,16 @@ import tomllib
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # not even a cache under firmware/
+import delay_budget  # noqa: E402
+import delay_proof  # noqa: E402
 import sensor_delay  # noqa: E402
 
 FW = Path(__file__).resolve().parents[1]
 ROOT = FW.parent
 BOARD = FW / "board" / "board_config.h"
-OUT = ROOT / "build" / "bench-day-3"
+OUT = ROOT / "build" / "bench-day-4"
 VALUES = ROOT / "docs" / "firmware" / "bench-day-3-values.toml"
+PUSHES = sorted((ROOT / "docs" / "research" / "data-pack" / "delay").glob("2026-12-20-*.txt"))  # bench day 3: five sets, the same wiring
 NAME = "open-firmware-2.0.0-whole-chip.bin"
 # The values file: what it must hold, and how many readings of each at least. int: whole numbers only.
 KINDS = {"sign": (int, 2), "counts": (int, 1), "diameter_mm": (float, 1), "height_mm": (float, 1), "tape_mm": (float, 1), "tape_counts": (int, 1)}
@@ -57,7 +66,7 @@ COUNTS = (500, 6000)
 RADIUS_MM = (30.0, 150.0)
 HEIGHT_MM = (50.0, 400.0)
 MM_PER_COUNT = (0.05, 0.6)
-DELAY_MS = (sensor_delay.LEAST_MS, sensor_delay.GOOD_MS)  # 2 to 10: less is a wrong measurement; 10 is BOARD_IMU_DELAY_US_MOST of board_config.h
+DELAY_MS = (sensor_delay.LEAST_MS, sensor_delay.GOOD_MS)  # 2 to 10: less than the sensor's own filter cannot be; 10 is BOARD_IMU_DELAY_US_MOST of board_config.h
 TAPE_LEAST_MM = 300.0
 # How far several readings of one value may be apart, and the two ways to the way per count. Proven harmless is far more (scripts/sensitivity.py, PROVEN; the test
 # holds these inside it): way 0.7 to 1.5 times, height 0.5 to 2 times. These only catch gross mistakes.
@@ -134,6 +143,22 @@ def judge(v: dict[str, list[float]]) -> tuple[dict[str, int], list[str]]:
     return ({} if bad else values), bad
 
 
+def computed_delay() -> tuple[list[float], list[str]]:
+    """(the delay for the gate, ms: at its worst, with margin; what is wrong with it or with its proof)."""
+    bad = []
+    found = delay_budget.settings()
+    if changed := {name: found.get(name) for name, value in delay_budget.MADE_FOR.items() if found.get(name) != value}:
+        return [], [f"sensor delay: the firmware sets the sensor otherwise than the delay was computed for ({changed}); delay_budget.py and delay_proof.py first"]
+    try:
+        b = delay_budget.budget(found)
+    except ValueError as why:
+        return [], [f"sensor delay: {why}"]
+    said: list[str] = []
+    if delay_proof.check(say=said.append):
+        bad += [f"sensor delay: {x}" for x in said]
+    return [b["gate_us"] / 1000], bad
+
+
 def ways_of(text: str) -> dict[tuple[str, int], int]:
     """From board_config.h: (reaction wheel, level of its direction pin) -> 1 if the bench program's count goes up, -1 if down."""
     out = {}
@@ -170,8 +195,9 @@ TRIAL = """Before it has confirmed itself, 2.0.0 is on trial, and there is no ot
 def filled(text: str, values: dict[str, int], day: str) -> str:
     """board_config.h with the values in it. Nothing else changes."""
     for name, value in values.items():
-        text, n = re.subn(rf"^(#define BOARD_{name}\s+)(?:BOARD_OPEN|\d+)\b\s*/\* (.*?)(?:\. Measured [\d-]+)? \*/$",
-                          lambda m, v=value: f"{m[1]}{v:<10}  /* {m[2]}. Measured {day} */", text, flags=re.MULTILINE)
+        how = "Computed" if name == "IMU_DELAY_US" else "Measured"
+        text, n = re.subn(rf"^(#define BOARD_{name}\s+)(?:BOARD_OPEN|\d+)\b\s*/\* (.*?)(?:\. (?:Measured|Computed) [\d-]+)? \*/$",
+                          lambda m, v=value, how=how: f"{m[1]}{v:<10}  /* {m[2]}. {how} {day} */", text, flags=re.MULTILINE)
         if n != 1:
             raise SystemExit(f"board_config.h: BOARD_{name} is not where it should be")
     return text
@@ -201,8 +227,8 @@ def build(text: str, out: Path) -> bytes:
 
 
 def try_out(chip_image: bytes, values: dict[str, int], library: Path, robot_is=None, say=print) -> list[str]:
-    """The file itself on the emulated chip, around it a simulated robot wired and as big as the real one. Returns what went wrong.
-    library: the simulated robot's, from fwcore.build()."""
+    """The file itself on the emulated chip, around it a simulated robot wired and as big as the real one, its sensor as late as the gate was told
+    (IMU_DELAY_US: the computed delay at its worst). Returns what went wrong. library: the simulated robot's, from fwcore.build()."""
     import fwcore
     import rig
     import scenario
@@ -242,7 +268,7 @@ def try_out(chip_image: bytes, values: dict[str, int], library: Path, robot_is=N
     chip.power_on()
     if not PLANT:
         PLANT.append(fwcore.Firmware(library).lib)  # once
-    world = worlds.World(worlds.parameters(0), roll=3.2, pitch=1.2, seed=3, lib=PLANT[0])
+    world = worlds.World(worlds.parameters(0), roll=3.2, pitch=1.2, delay_ticks=values["IMU_DELAY_US"] / 5000, seed=3, lib=PLANT[0])
     world.set(held=True)
     firmware = Firmware(chip)
     robot = (robot_is or MeasuredRobot)(firmware, world)
@@ -284,7 +310,7 @@ def try_out(chip_image: bytes, values: dict[str, int], library: Path, robot_is=N
     if chip.broken:
         wrong.append(f"rules of the chip: {chip.broken[:3]}")
     if not wrong:
-        say(f"on the emulated chip: confirmed itself lying down, stood 20 s, took a push (lean {lean:.1f} degrees at most), drove {way * worlds.METRES_PER_DRIVE_COUNT:.2f} m forward, stopped")
+        say(f"on the emulated chip, sensor {values['IMU_DELAY_US'] / 1000:g} ms late: confirmed itself lying down, stood 20 s, took a push (lean {lean:.1f} degrees at most), drove {way * worlds.METRES_PER_DRIVE_COUNT:.2f} m forward, stopped")
     return wrong
 
 
@@ -298,7 +324,7 @@ def no_go(bad: list[str], then: str) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("values", type=Path, nargs="?", default=VALUES, help="the measured sizes; default: docs/firmware/bench-day-3-values.toml. Never inside firmware/")
-    parser.add_argument("--delay", type=Path, nargs="+", required=True, help="the recording of push_runner.py; with several, each must be good and they must agree")
+    parser.add_argument("--pushes", type=Path, nargs="+", default=PUSHES, help="recordings of pushes, for the reaction wheels' directions; default: the five sets of bench day 3 in the data pack")
     parser.add_argument("--out", type=Path, default=OUT, help="folder for everything it makes: in the repository, outside firmware/, ignored by git")
     parser.add_argument("--check", action="store_true", help="only judge the values")
     args = parser.parse_args(argv)
@@ -314,19 +340,20 @@ def main(argv: list[str] | None = None) -> int:
     given, bad = read_values(path)
     if bad:
         return no_go(bad, "Nothing was built. Correct the values file.")
-    if missing := [x for x in args.delay if not x.is_file()]:
-        return no_go([f"the recording {x.name} is not there" for x in missing], "Nothing was built.")
+    if missing := [x for x in args.pushes if not x.is_file()] or not args.pushes:
+        return no_go([f"the recording {x.name} is not there" for x in missing] or ["no recording of pushes: the reaction wheels' directions cannot be checked"], "Nothing was built.")
     for name, x in given.items():
         print(f"  read   {name:14} {'  '.join(map(str, x))}")
-    recordings = [x.read_text(encoding="ascii", errors="replace") for x in args.delay]
-    sets = [sensor_delay.judge(sensor_delay.read(text)) for text in recordings]
-    same = len(set(recordings)) < len(recordings)
-    values, bad = judge({**given, "delay_ms": [math.nan if x is None or same else x for x in sets]})
-    if None in sets or same:
-        bad.insert(0, "sensor delay: " + ("the same recording twice" if same else "no result, see above"))
+    recordings = [x.read_text(encoding="ascii", errors="replace") for x in args.pushes]
+    delay, no_delay = computed_delay()
+    values, bad = judge({**given, "delay_ms": delay or [math.nan]})
+    bad = no_delay + [x for x in bad if no_delay == [] or "delay" not in x]
+    if len(set(recordings)) < len(recordings):
+        bad.append("reaction wheels: the same recording twice")
     bad += judge_ways(recordings, BOARD.read_text(encoding="utf-8"))
     if bad:
-        return no_go(bad, "Nothing was built. Measure again what is named above.")
+        return no_go(bad, "Nothing was built. Put right what is named above.")
+    print(f"  good   sensor delay computed: {delay[0]:g} ms at its worst, with margin; proven in simulation up to {delay_budget.PROVEN_MS:g} ms, for these sources")
     for name, value in values.items():
         print(f"  good   BOARD_{name} {value}")
     print("  good   both reaction wheels count as board_config.h has them")
@@ -344,7 +371,7 @@ def main(argv: list[str] | None = None) -> int:
     chip_file.write_bytes(data)
     sum_file.write_text(f"{digest}  {NAME}\n", encoding="ascii", newline="\n")
     print(f"GO as far as the PC can tell. 2.0.0 for the whole chip: {chip_file.relative_to(ROOT).as_posix()}, {len(data):,} bytes\nSHA-256 {digest}")
-    print("Writing it to the robot needs the owner's approval in words (BENCH-DAY-3.md).\n" + TRIAL)
+    print("Writing it to the robot needs the owner's approval in words (BENCH-DAY-4.md).\n" + TRIAL)
     return 0
 
 

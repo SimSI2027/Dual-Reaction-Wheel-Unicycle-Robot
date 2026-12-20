@@ -127,15 +127,33 @@ def main() -> int:
 
     # the whole command, as the day runs it: in a process of its own, building
     good = values_file("good")
-    day = subprocess.Popen([sys.executable, str(FW / "scripts" / "fill_and_build.py"), str(good), "--delay", str(OUT / "one.bin"), "--out", str(OUT / "day")],
+    day = subprocess.Popen([sys.executable, str(FW / "scripts" / "fill_and_build.py"), str(good), "--pushes", str(OUT / "one.bin"), "--out", str(OUT / "day")],
                            stdout=subprocess.PIPE, text=True, encoding="utf-8")
 
     def command(path: Path, *recordings: str) -> int:
-        return fab.main([str(path), "--out", str(OUT / "check"), "--check", "--delay", *(str(OUT / f"{x}.bin") for x in recordings or ("one",))])
+        return fab.main([str(path), "--out", str(OUT / "check"), "--check", "--pushes", *(str(OUT / f"{x}.bin") for x in recordings or ("one",))])
 
-    check(command(good) == 0 and command(good, "one", "two") == 0, "the values from the file, with one recording and with two: good")
-    for recordings in (("late",), ("early",), ("not there",), ("one", "one"), ("one", "late"), ("one", "early"), ("one", "not there")):
+    check(command(good) == 0 and command(good, "one", "two") == 0, "the values from the file, with one recording of pushes and with two: good")
+    check(command(good, "late") == 0 and command(good, "one", "early") == 0, "what a set of pushes says about the delay no longer counts: only the wheels' directions are read from it")
+    for recordings in (("not there",), ("one", "one"), ("one", "not there")):
         check(command(good, *recordings) == 1, f"recordings {recordings}: NO GO")
+    check(fab.main([str(good), "--out", str(OUT / "check"), "--check"]) == 0 and len(fab.PUSHES) == 5, "without --pushes: the five sets of bench day 3 in the data pack, and they agree with the board file")
+    delay, bad = fab.computed_delay()
+    check(not bad and delay == [fab.delay_budget.budget()["gate_us"] / 1000] and fab.DELAY_MS[0] <= delay[0] <= fab.DELAY_MS[1], f"the computed delay, at its worst and with margin: {delay} ms, inside the gate")
+    proof, real_settings = fab.delay_proof.OUT, fab.delay_budget.settings
+    other = json.loads(proof.read_text(encoding="utf-8"))
+    for what, change in (("of other sources", {"sources": "0" * 64}), ("with a fall in it", {"verdict": "does not stand"}), ("that ends at 6 ms", {"delays_ms": [0.0, 6.0]}), ("with 5 seeds", {"seeds": 5})):
+        fab.delay_proof.OUT = OUT / "proof.json"
+        fab.delay_proof.OUT.write_text(json.dumps({**other, **change}), encoding="utf-8")
+        check(fab.computed_delay()[1] != [] and command(good) == 1, f"a proof {what}: NO GO")
+    fab.delay_proof.OUT = OUT / "none.json"
+    check(command(good) == 1, "no proof at all: NO GO")
+    fab.delay_proof.OUT = proof
+    for name, value in (("REG_CONFIG", 0x03), ("REG_CONFIG", 0x00), ("REG_SMPLRT_DIV", 9), ("REG_INT_ENABLE", 0)):
+        fab.delay_budget.settings = lambda name=name, value=value: {**real_settings(), name: value}
+        check(command(good) == 1, f"a firmware that sets the sensor's {name} to {value}: NO GO until the delay is computed and proven again")
+    fab.delay_budget.settings = real_settings
+    check(command(good) == 0, "with the proof and the settings as they are: good again")
     for name, x in REFUSED:
         if name != "delay_ms":
             check(command(values_file("bad", **{name: x})) == 1, f"{name} {x} in the file: NO GO")
@@ -153,7 +171,7 @@ def main() -> int:
     inside = FW / "board" / "board_config.h"
     check(command(inside) == 1, "a values file inside firmware/: NO GO")
     for place in (FW / "build" / "robot", FW, fab.ROOT.parent, fab.ROOT / "docs"):
-        check(fab.main([str(good), "--delay", str(OUT / "one.bin"), "--out", str(place)]) == 1, f"output into {'firmware/' if place.is_relative_to(FW) else 'a place git does not ignore, or outside'}: refused")
+        check(fab.main([str(good), "--pushes", str(OUT / "one.bin"), "--out", str(place)]) == 1, f"output into {'firmware/' if place.is_relative_to(FW) else 'a place git does not ignore, or outside'}: refused")
 
     text = fab.BOARD.read_text(encoding="utf-8")
     one, two = ((OUT / f"{name}.bin").read_text(encoding="ascii") for name in ("one", "two"))
@@ -173,7 +191,8 @@ def main() -> int:
 
     full = fab.filled(text, values, "2031-01-02")
     changed = [b for a, b in zip(text.splitlines(), full.splitlines(), strict=True) if a != b]
-    check(len(changed) == 5 and all("Measured 2031-01-02" in line for line in changed), f"{len(changed)} lines of the copy of board_config.h differ")
+    check(len(changed) == 5 and sum("Measured 2031-01-02" in line for line in changed) == 4 and sum("BOARD_IMU_DELAY_US" in line and "Computed 2031-01-02" in line for line in changed) == 1,
+          f"{len(changed)} lines of the copy of board_config.h differ: four measured, the delay computed")
     check(fab.filled(full, values, "2031-01-02") == full, "filling in twice changes nothing more")
 
     data = fab.build(full, OUT / "a")
@@ -199,8 +218,10 @@ def main() -> int:
     digest = hashlib.sha256(built.read_bytes()).hexdigest() if built.exists() else "no file"
     check(day.returncode == 0 and "GO as far as the PC can tell" in said and f"SHA-256 {digest}\n" in said and said.rstrip().endswith(fab.TRIAL.splitlines()[-1].strip()), f"the whole command builds: SHA-256 {digest[:12]}...")
     check((OUT / "day" / f"{fab.NAME}.sha256").read_text(encoding="ascii") == f"{digest}  {fab.NAME}\n", "the checksum lies beside it")
-    check("Measured" in (OUT / "day" / "board" / "board_config.h").read_text(encoding="utf-8").split("BOARD_IMU_DELAY_US ")[1].split("\n")[0], "the filled board file lies beside it too")
-    check(fab.main([str(values_file("bad", counts=[300])), "--delay", str(OUT / "one.bin"), "--out", str(OUT / "day")]) == 1 and not built.exists() and not built.with_name(f"{fab.NAME}.sha256").exists(),
+    line = (OUT / "day" / "board" / "board_config.h").read_text(encoding="utf-8").split("BOARD_IMU_DELAY_US ")[1].split("\n")[0]
+    check("Computed" in line and line.split()[0] == str(fab.delay_budget.budget()["gate_us"]), "the filled board file lies beside it too, with the computed delay")
+    check("sensor 8.1 ms late" in said, "the day's file ran on the emulated chip with the sensor as late as computed")
+    check(fab.main([str(values_file("bad", counts=[300])), "--pushes", str(OUT / "one.bin"), "--out", str(OUT / "day")]) == 1 and not built.exists() and not built.with_name(f"{fab.NAME}.sha256").exists(),
           "refused values leave no older file that could be taken for a new one")
 
     shutil.rmtree(OUT)

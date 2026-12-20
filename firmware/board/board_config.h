@@ -69,7 +69,7 @@
 #define BOARD_IMU_PITCH_AXIS        0           /* measured 2026-12-16 */
 #define BOARD_IMU_PITCH_SIGN        (-1)        /* measured 2026-12-16 */
 #define BOARD_IMU_HEIGHT_MM         BOARD_OPEN  /* O5: above the floor, for CT-3 */
-#define BOARD_IMU_DELAY_US          BOARD_OPEN  /* how late the gyro is, from the bench program's "delay" with a fit it trusts. Nothing computes with it: it is a gate */
+#define BOARD_IMU_DELAY_US          BOARD_OPEN  /* how late the sensor is at its worst, computed from its settings (scripts/delay_budget.py) and proven in simulation (scripts/delay_proof.py). Nothing computes with it: it is a gate */
 #define BOARD_IMU_DELAY_US_MOST     10000       /* more, and the balance law has too little margin (CONTROL.md): no build for the robot */
 
 /* ---- EEPROM, 24-series, on a bit-banged bus of its own (06-storage) ---- */
