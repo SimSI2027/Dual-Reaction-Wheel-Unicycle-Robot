@@ -122,5 +122,7 @@ The owner's order counts the two remaining 30 s runs (run 4 and run 5) afresh wi
 
 | 7 | 120 s stand | **stood 120 s**, time limit; motors off 16 ms after | 64 (-62 / 64 at 6 s, opposite: the sideways share after the start; 59 in the first 3 s) | 2.42° | 1.32 ms | 0.66° | -19 → -54° over 100 s, then held |
 
+| 8 | 30 s: forward 0.8 s at 5 s, back 0.8 s at 12 s | **fell at 7.1 s**: the firmware's lean stop (reason 1, over 15°), the app's lean stop at 11.7° the same moment | 72 (-69 / 71, opposite) | fell | 1.28 ms | 0.71° | -12 → -35°, 17° of it in 0.6 s during the drive |
 - Run 6: the longest stand of 2.0.0 so far. The heading crept by about -0.4°/s; at 12 s and 44 s the hold pulled it back with a kick on the wheel sum (A+B -25 and -39). The sideways share stayed within ±45.
 - Run 7: two minutes. The start's sideways share peaked at -62 / 64 at 6 s (it would have ended under the old 60), then came down to 15 to 25 for the rest. The heading drifted -35° over 100 s, slower towards the end, with the wheel sum small (within -26).
+- Run 8, in one line: the sideways share was already climbing (-39 / 13 at 5.4 s) when the forward key came at 5.1 s; during the drive the heading swung 17° in 0.6 s and the wheels ran opposite to -69 / 71, where the control law stops asking for more (70), and it fell sideways. The drive wheel itself hardly moved (speed at most 7). Battery 24.17 V at the start, 23.3 V under load at 1.7 s.
