@@ -582,6 +582,7 @@ Work group A of the [work plan](../design/WORKPLAN.md). Everything here can only
 ## 48. The bench day setting adds stops and takes none away (2026-12-19)
 
 On bench day 2 the user is alone, and the plan's hand over Space has nobody to belong to (CoS decision). `BenchDay` (Core, Safety) holds the three limits: a reaction wheel at 60, one above 40 later than 2 s after GO, a lean over 5°.
+**Since bench day 5 (CoS decision, 2026-12-20): above 50 later than 3 s after GO**; 60 stays an instant stop, the lean 5°, the firmware's limits unchanged. Three of six starts of 2.0.0 had ended at 41 to 50, 2.1 to 2.7 s after GO, while the robot stood: a lean at the start plus heading drift stacked on one wheel.
 
 - **One question more, at the end of the questions about a run.** Link, battery and garbled lines come first, then the bench day, then the two rules that always hold. Those are asked exactly as before whenever the bench day has no
   objection, so a run can only end at the same moment or sooner. A test plays 400 made-up runs with and without it.

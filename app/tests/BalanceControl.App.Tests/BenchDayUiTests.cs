@@ -39,7 +39,7 @@ public sealed class BenchDayUiTests
         var start = panel.IndexOf("AutomationProperties.Name=\"Start and stop\"", StringComparison.Ordinal);
         Assert.True(start > 0 && panel.IndexOf("Text=\"Bench day is on\"", StringComparison.Ordinal) > start);
         Assert.Contains("Visibility=\"{Binding Live.BenchDayOn, Converter={StaticResource VisibleWhen}}\"", panel, StringComparison.Ordinal);
-        Assert.Equal("The app stops a run at a reaction wheel above 40 later than 2 s after GO, at any reaction wheel at 60, and at a lean over 5\u00B0.", BenchDay.Text);
+        Assert.Equal("The app stops a run at a reaction wheel above 50 later than 3 s after GO, at any reaction wheel at 60, and at a lean over 5\u00B0.", BenchDay.Text);
         Assert.Contains("{BenchDay.Text}", Sources.Read("ViewModels/RunViewModel.cs"), StringComparison.Ordinal);
         Assert.Contains("BenchDay.Text}", Sources.Read("Services/Experimental.cs"), StringComparison.Ordinal);
     }

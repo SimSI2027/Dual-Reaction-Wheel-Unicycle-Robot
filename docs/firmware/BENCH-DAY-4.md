@@ -14,7 +14,7 @@ Bench day 5 follows this plan again from step 1, with three changes (CoS decisio
 
 1. **`sensor_filter.py` is advisory only from today.** Firmware 1.0.0 fails the same check and balances fine, so the check is wrong, not the sensor. It is run and logged; it never blocks anything. Its lines in step 2,
    in "When something is not good", in the GO list and in "A failure" below no longer stop a start or count as a failure.
-2. **No new gates today.** Safety is the firmware's own stops, the app's "Bench day" setting **on** (lean 5°, wheel 40 after 2 s, wheel 60), Space and B. The microphone is not required.
+2. **No new gates today.** Safety is the firmware's own stops, the app's "Bench day" setting **on** (lean 5°, wheel 40 after 2 s, since decision 4 wheel 50 after 3 s, wheel 60), Space and B. The microphone is not required.
 3. **2.0.0 stays on the robot.** After a fall or a stop: the recording is checked, what happened is said in one line, and the step is tried again, **at most three tries per step**. Firmware 1.0.0 is written back
    only if 2.0.0 cannot stand at all after three tries. This replaces "After a failure: no further run with 2.0.0 today".
 

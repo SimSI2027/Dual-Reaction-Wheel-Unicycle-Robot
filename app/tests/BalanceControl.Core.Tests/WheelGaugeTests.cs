@@ -117,12 +117,12 @@ public sealed class WheelGaugeTests
         Assert.Contains($"the app stops above {limit}{(turning ? " while turning" : string.Empty)}.", rig.Safety.Status.LastRun!.Why, StringComparison.Ordinal);
     }
 
-    /// <summary>With the bench day setting on the dial shows its limit: 60 itself in the first 2 s, then above 40, and no more while turning.</summary>
+    /// <summary>With the bench day setting on the dial shows its limit: 60 itself in the first 3 s, then above 50, and no more while turning.</summary>
     [Fact]
     public void The_bench_day_limit_is_the_one_shown()
     {
-        Assert.Equal((60, 60, 40, 40), (BenchDay.WheelLimit(TimeSpan.Zero), BenchDay.WheelLimit(TimeSpan.FromSeconds(2)),
-            BenchDay.WheelLimit(TimeSpan.FromSeconds(2.1)), BenchDay.WheelLimit(null)));
+        Assert.Equal((60, 60, 50, 50), (BenchDay.WheelLimit(TimeSpan.Zero), BenchDay.WheelLimit(TimeSpan.FromSeconds(3)),
+            BenchDay.WheelLimit(TimeSpan.FromSeconds(3.1)), BenchDay.WheelLimit(null)));
         Assert.Equal("Warning from 45, the app stops at 60.", WheelScale.Flywheels(Rules, null, false, 60).Legend);
         Assert.Equal("Warning from 30, the app stops above 40.", WheelScale.Flywheels(Rules, null, false, 40).Legend);
         Assert.Equal((40, "the app"), (WheelScale.Flywheels(Rules, Reworked, true, 40).Stop, WheelScale.Flywheels(Rules, Reworked, true, 40).StopBy));

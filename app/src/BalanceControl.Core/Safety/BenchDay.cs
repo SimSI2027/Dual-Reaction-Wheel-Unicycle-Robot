@@ -20,10 +20,10 @@ public static class BenchDay
     public const int WheelAtOnce = 60;
 
     /// <summary>Later than <see cref="StartTime"/> after GO, a reaction wheel above this ends it.</summary>
-    public const int Wheel = 40;
+    public const int Wheel = 50;
 
-    /// <summary>A normal start may take a wheel to 40 to 60 for this long (review F1).</summary>
-    public static readonly TimeSpan StartTime = TimeSpan.FromSeconds(2);
+    /// <summary>A normal start may take a wheel to 40 to 60 for this long (review F1). 3 s since the CoS decision of bench day 5 (2026-12-20): a lean at the start plus heading drift took one wheel past 40 at 2.1 to 2.7 s while the robot stood.</summary>
+    public static readonly TimeSpan StartTime = TimeSpan.FromSeconds(3);
 
     /// <summary>Degrees from the balance zeros, in the worse direction, as for <see cref="Devices.BalanceRules.StopLean"/>.</summary>
     public const double Lean = 5.0;
@@ -38,7 +38,7 @@ public static class BenchDay
     /// <summary>Why this reading ends a run that has lasted <paramref name="ran"/>; null when it does not.</summary>
     public static BenchDayStop? Check(TimeSpan ran, TelemetrySnapshot snapshot)
     {
-        // A reading belongs to the moment it arrived: one from the first two seconds is judged as one, also if it is looked at later.
+        // A reading belongs to the moment it arrived: one from the first three seconds is judged as one, also if it is looked at later.
         var at = ran - snapshot.Age;
         if (snapshot.WheelPeak >= WheelAtOnce)
         {
