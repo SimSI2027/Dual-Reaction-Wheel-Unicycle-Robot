@@ -127,6 +127,7 @@ The owner's order counts the two remaining 30 s runs (run 4 and run 5) afresh wi
 | 9b | 30 s: 15° left at 4 s | **fell at 4.9 s**: the firmware's lean stop (reason 1); the app's 72 stop the same moment; the turn was not sent (its button not available by then) | 77 (-71 / 77, opposite) | fell | 1.30 ms | 0.44° | -19 → -33° |
 | 10 | 120 s: 90° left at 4 s | **ended at 4.8 s** by the app's wheel stop (-71 / 74), then fell; the turn was not sent (the app turns only with both wheels below 40) | 74 | fell | — | — | — |
 | 10b | 120 s: 90° left at 4 s | **ended at 1.75 s by the firmware's held-start stop** (reason 11: a wheel at 60 within the first 2 s), then fell | 59 at the stop | fell | — | — | -24 → -35° in 1.6 s |
+| 11 | 120 s: 15° left from 20 s | **ended at 1.7 s by the firmware's held-start stop** (reason 11), then fell | — | fell | — | — | — |
 - Run 6: the longest stand of 2.0.0 so far. The heading crept by about -0.4°/s; at 12 s and 44 s the hold pulled it back with a kick on the wheel sum (A+B -25 and -39). The sideways share stayed within ±45.
 - Run 7: two minutes. The start's sideways share peaked at -62 / 64 at 6 s (it would have ended under the old 60), then came down to 15 to 25 for the rest. The heading drifted -35° over 100 s, slower towards the end, with the wheel sum small (within -26).
 - Run 8, in one line: the sideways share was already climbing (-39 / 13 at 5.4 s) when the forward key came at 5.1 s; during the drive the heading swung 17° in 0.6 s and the wheels ran opposite to -69 / 71, where the control law stops asking for more (70), and it fell sideways. The drive wheel itself hardly moved (speed at most 7). Battery 24.17 V at the start, 23.3 V under load at 1.7 s.
@@ -137,3 +138,11 @@ The owner's order counts the two remaining 30 s runs (run 4 and run 5) afresh wi
 - **What tells the falls from the stands**: the sway in the first 4 s. Roll's standard deviation from 0.6 to 4 s after GO: 0.21, 0.14 and 0.62° in the runs that stood 10, 60 and 120 s; 1.14, 2.54, 0.97 and 0.69° in the four that fell by 7 s. The mean roll was about the same (2.5 to 3.2°).
 - The guide now keeps trying a planned turn for 25 s, so the turn goes when the wheels have calmed below 40.- Run 10b, in one line: GO right on the point (0.0 / -0.1); roll swung 2.4 to 3.9° in the first second, wheel B ran ahead of A (sum to +26) while the heading drifted 10°, and B reached 59 at 1.75 s, which 2.0.0 takes for hands still on it (SF-14).
 - **The owner, at the robot**: "physically in the real world, i see nothing wrong, its almost as if it is too sensitive. it should be, but we should also be able to work through hard times." Agreed by the data: the robot quits at a start disturbance it could ride out, by three firmware choices together: the speed ceiling of 70, the held-start rule at 60 in the first 2 s, and a heading hold that adds to one wheel. For the tuning session.
+- **Battery against outcome, every run of the day** (start voltage at rest; from the firmware's own start event):
+
+| Start voltage | Runs | Outcome |
+|---|---|---|
+| 24.33 to 24.66 V | 12 | every one stood until a limit ended it: the time (3, 10, 30, 60, 120 s), "Bench day" (40 or 50) or the app's 60; one held start (24.40 V) |
+| 24.07 to 24.17 V | 6 | every one failed within 7 s: three falls (firmware's lean stop), one app 72 stop as it fell, two held-start stops |
+
+  The difference is only about 1 % of voltage, and it comes with an hour of runs (warmer motors), so it is a correlation, not a cause yet. Decision: charge now (and let the motors cool), then the long runs again. The sag under load was 0.3 to 0.8 V in both groups (one 23.0 V dip at a fall).
