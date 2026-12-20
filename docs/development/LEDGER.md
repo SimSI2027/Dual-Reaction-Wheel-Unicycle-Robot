@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-20, start of bench day 5 (section 4l; bench mode, the owner alone at the robot). **CoS decisions for today: the sensor check is advisory only, no new gates, 2.0.0 stays** (at most three tries per step; 1.0.0 back only if 2.0.0 cannot stand at all). The robot carries firmware 1.0.0 until 2.0.0 is written again today.
+Last update: 2026-12-20, bench day 5 paused for about an hour (section 4l; bench mode, the owner alone at the robot). **Open firmware 2.0.0 is on the robot, confirmed, and stood on its own for the first time: 3 s, 10 s and 30 s to their time limits.** Three starts were ended by the app's "Bench day" limit (one wheel above 40 after 2 s), two of them in run 4, which has one try left. Next: run 4's last try, run 5, the data runs, CD-19, CD-20, the comparison ([BD5-LOG](../firmware/BD5-LOG.md)).
 
 ## 1. Current state
 
@@ -284,6 +284,15 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - **`sensor_filter.py` is advisory only from today**: firmware 1.0.0 fails the same check and balances fine, so the check is wrong, not the sensor. Run and logged, never a gate.
 - **No new gates today.** Safety = the firmware's own stops, "Bench day" on (lean 5°, wheel 40 after 2 s, wheel 60), Space and B. Microphone not required.
 - **2.0.0 stays on the robot.** After a fall or a stop: check the recording, say what happened in one line, try again, at most three tries per step. 1.0.0 goes back only if 2.0.0 cannot stand at all after three tries.
+
+So far (paused after run 4, try 2):
+
+- **Step 1**: the owner's approval ("i approve") and yes; 2.0.0 written, every byte right. It came up in **hardware fault** (the angle sensor did not answer; most likely hung through the read-out's reset of 1.0.0 while USB kept the board fed); USB out for 5 s cured it (the second of three trial starts). Then **"Firmware confirmed"** and read back the same.
+- **Step 2**: nothing moved, 25.0 V, step 0.96 ms. `sensor_filter.py` NOT CONFIRMED (0.52/0.49/0.50), advisory, logged.
+- **Step 3**: three holds that agree on the second try, 2.7/0.7, 2.9/0.7, 2.8/0.1; front to back grows towards FORWARD.
+- **Standing**: **3 s, 10 s and 30 s to their time limits** (the first stands of the open firmware on the robot): wheels at most 22 to 27 in the first 2 s, lean at most 1.5°, step at most 1.32 ms, rocking front to back 0.19 to 0.32°, motors off within 16 ms of every stop.
+  Three starts were ended by "Bench day" at 2.1 to 2.7 s, wheels 41 to 50: after a lean-out at the release, the heading hold's share stacked on one wheel's balance share (sum of the two up to about 29, the heading drifting 4°). Whether that limit fits 2.0.0 is for the owner or the CoS.
+- Fixed on the way: the PC's voice guide took the app's battery warning under load for a stop and said "let it fall" 2.5 s early in run 3.
 
 ## 5. Next, in this order
 

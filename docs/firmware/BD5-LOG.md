@@ -49,3 +49,19 @@ BENCH-DAY-4; then CD-19 (2.0.0's link-loss stop on the robot) and CD-20 (the lin
 - **The first stand of the open firmware 2.0.0 on the real robot**: run 1, 3 s.
 - Run 2, try 1, in one line: it stood, but from 0.7 to 1.5 s it leaned 0.6 to 0.9° to one side after the release and the reaction wheels ran up against it (about 15 a second) to Bench day's 40 before the slow trim brought them down. No fault of the firmware's; tried again (CoS: three tries a step).
 - Rocking is the standard deviation of front to back from 1.5 s to the end in these short runs.
+| 3 | 30 s | **stood**, time limit; motors off 15 ms after | 24 / 42 (wheel B at 40 to 42 for about 0.05 s at 18.5 s, in a sway to 4.3° sideways; the app's 5 Hz lines did not show it, no stop) | 1.49° | 0.26 s | 1.32 ms | 0.32° |
+| 4, try 1 | 30 s | stopped at 2.1 s by "Bench day" (wheels -14 / 46) | 47 / 54 at the stop | 1.33° | 0.55 s | 1.28 ms | — |
+| 4, try 2 | 30 s | stopped at 2.1 s by "Bench day" (wheels -23 / 50) | — / 57 at the stop | — | — | — | — |
+
+- **Three stands of 2.0.0 to their time limit: 3 s, 10 s, 30 s.** No fall while the motors ran; every run ended by the app (time limit or "Bench day"), the motors off within 16 ms of the stop. Longest step 1.32 ms of 2.0. Rocking front to back 0.19 to 0.32°.
+- **The three "Bench day" stops (run 2 try 1, run 4 tries 1 and 2) look alike**: within 2 s after the release the robot leans out sideways by 0.5 to 1°; the reaction wheels take about 27 each to hold it (as in the good runs); and in run 4 the
+  two wheels then part: their sum grows to about +29 within 0.6 s while the heading drifts 4° (from -10 to -14). The heading hold's share adds to one wheel's balance share, so **one wheel passes 40 while the sideways share alone stays near 27**.
+  Not proven: whether the release turns the body (the hands) or the heading hold answers too hard. In the good runs the wheels stayed nearly opposite (sum within a few counts).
+- A guide fault, fixed: in run 3 the PC's voice guide took the app's battery warning under load (23.9 V at 28 s) for a stop and said "Stopped. Let it fall" 2.5 s too early, while the robot still balanced. It now ends only on a real stop line.
+- The USB recorder ended by itself after run 3 (the stream froze for 2 s, a dropout while the robot was handled); restarted at once, nothing of a run lost.
+
+## Paused (the owner, after run 4 try 2: "lets continue in about an hour")
+
+- **2.0.0 stays on the robot**, confirmed, switched off, lying, USB in. The app disconnected and disarmed; the recorder stopped. Today's flash approval is still open for the way back (1.0.0 only if 2.0.0 cannot stand at all after three tries); the write tool is locked.
+- **Where it stands**: standing runs 1, 2, 3 done; **run 4 has one try left** (CoS: three a step), then run 5. Then the data runs (6 to 10), CD-19, CD-20, the comparison with `compare_firmware.py`.
+- **For the owner (CoS) before run 4's last try**: the "Bench day" limit of 40 per wheel after 2 s ended three of six starts while the robot stood upright, within 1.5° of its balance point. The F1 review called 40 to 60 in the first seconds a normal start. Changing that limit is not the PC's to decide; trying again as it is, is.
