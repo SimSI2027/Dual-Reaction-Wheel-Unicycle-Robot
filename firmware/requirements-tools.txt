@@ -2,6 +2,7 @@
 -r requirements-test.txt
 matplotlib==3.11.2
 pyelftools==0.33
+pyserial==3.5
 scipy==1.18.1
 unicorn==2.1.4
 ziglang==0.17.1

@@ -44,6 +44,8 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `hal/stm32f1/ticker.c` | 05-timing TM-1, SF-8, SF-9; RM0008 (external interrupts, basic timer); the rule for early edges is ours (REVIEW-S6, S3) |
 | `bench/` | 08-acceptance B1 to B4, 09-open-points "Still to be measured", REVIEW-S6 G1, G2 and section 5; pose and sign conventions from 03-control and `core/attitude.c`; RM0008 for the pins; commands, texts and the delay fit are ours |
 | `scripts/sensor_delay.py` | a body on a spring with damping, pushed by a wheel's reaction (textbook mechanics), least squares; ours |
+| `scripts/push_runner.py` | the texts of our own `bench/bench.c`; ours |
+| `scripts/sensitivity.py` | Ours; the data pack's plant and our own model tests |
 | `scripts/fill_and_build.py` | 07-bootloader (layout, header, journal), 09-open-points "Measured on the robot"; the limits are the simulation's and the bench program's, ours |
 | `tests/board/invented_values.h` | invented, and says so |
 | `tests/host/sim_chip.h`, `tests/target/` | RM0008, PM0075 and the Unicorn emulator: our own model of the chip |

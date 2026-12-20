@@ -38,3 +38,45 @@ with 20 seeds x 10 robots. Each robot stands, is pushed both ways, drives 2 s; t
 - The first version of the test compared with a single run and called chance a change; thrown over too hard, the simulated robot lay on the floor before the rule could act. Both corrected before these numbers.
 - Runs in CI with 60 robots (`--quick`): there only falls and missed stops count.
 - For this the simulation learned two things: a firmware that is told another size than the robot has (`sim_geometry`), and delays that are no whole ticks. Nothing in the robot's program changed.
+
+## Step 3: the delay test runs by itself (done)
+
+**Why day 1 gave no result** (its two recordings, looked at again; on day 2 the test was never reached):
+
+1. **The encoder sleeps.** From rest a reaction wheel's encoder says nothing for 1 to 3 ticks and then gives all the missed counts in one tick (34 to 56). The script took that number for a speed. So its answers stuck to whole ticks: 0, 5 and 10 ms.
+2. **The support was hard.** With wheel A the body moved by 21 to 39 counts, with B by 42 to 63; on soft cushions it would be 100 to 250. A hard support does not behave like a spring, and then each stretch of the push gives another answer.
+3. The script did not notice the second thing, only that the fit was poor.
+
+**What is new in `sensor_delay.py`:**
+
+- The wheel's speed is a smooth curve through the ticks after the encoder woke up, run back to standstill.
+- Each push is looked at three times, up to 125, 200 and 300 ms after the wheel started. **It counts only if all three explain 95 % and agree within 2 ms.**
+- **Eight good pushes with each wheel** (was: eight together), scatter at most 2 ms, wheel A and B at most 2 ms apart, first and second half at most 2 ms apart. Under 2 ms is still NO RESULT, over 10 ms still TOO LATE.
+- The body must move by 20 counts (was 40); the noise is 1 to 1.5. The 95 % do the real work.
+
+**Proof** (`test_sensor_delay.py`): made-up pushes now have what the recordings show (sleeping encoder, its error once a turn, noise, hard, rubbing and bouncing supports). 1344 sets, old and new script on the same ones, 16 pushes for the old, 24 for the new:
+
+| | Old script | New script |
+|---|---|---|
+| Soft supports, 768 sets: no result | 189 | **0** |
+| off by, 95 % of the answers | -2.8 to +1.6 ms | **-0.5 to +0.3 ms** |
+| Hard supports, 576 sets: no result | 318 | 328 |
+| off by, worst | 3.8 ms | **1.3 ms** |
+| Sensor 12 ms late, 168 sets: called GOOD | **25** | **0** |
+
+On day 1's recordings the new script still says NO RESULT, as it must: 2 of 16 pushes count, both with wheel B, 5.0 and 5.25 ms. That is no measurement, but it points where the estimates did.
+
+**`push_runner.py` does the whole test:** the user lays the robot on the cushions and switches on. The program waits until the wheels stand and the body is quiet, asks for a push, sends the number back, looks at it, and goes on until eight count with each
+wheel: about 17 pushes, 3 to 4 minutes. It looks at which way each wheel counted, and ends at once, with "stop", at anything unexpected. **After four pushes without a good one, or eight with fewer than half, it ends and asks for more cushion.**
+
+- Tests (`test_push_runner.py`): 8 soft supports with 3 delays each, 2 hard ones, 15 kinds of trouble (wrong direction, another wheel, no answer, USB or Bluetooth gone, battery low or switched off, watchdog reset, lost rows ...), and **the linked bench
+  program itself on the emulated chip**, word for word. The bench program is unchanged, so its checksum is too.
+- The writing is in `toolkit/src/stm32bc/bench_push.py`: five kinds of line and no other (`enable 0`, `pulse a|b 0|1 300 400`, `go NN`, `stop`), only to an outgoing Bluetooth port. `test_no_transmit.py` names it as the third and last place that may write text or keys.
+- `test_bench_day.py`: the made-up robot's wheels now speed up as the recorded ones do (they took five times too long at the start).
+
+**CoS decisions:**
+
+- **CD-1** The program sends the number that confirms each push. Until now a person typed it. Ordered by the user. In its place: rest is checked before every push, the bench program still refuses while anything moves and ends each push after 0.4 s by its own clock, and the user's hand
+  stays on the power switch. Pushes are never stronger or longer than on bench day 1.
+- **CD-2** One set of 8 + 8 good pushes replaces two sets of 8. The same number of good pushes; more with each wheel; the two halves must agree as the two sets had to.
+- **CD-3** A push counts from 20 counts of movement on instead of 40. Made safe by the three looks at each push; proof in the table.

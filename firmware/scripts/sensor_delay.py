@@ -11,11 +11,14 @@ it reads many ms too early (S13-LOG, step 5). Here the support is part of the fi
     rate = -k * wheel(t - delay) - damping * angle - spring * (the angle, added up) + a constant,
 
 and the angle is the gyro's own, added up, so it is as late as the rate and the delay stays in one place. Axes may pull at each other. What does not fit this is
-a body that leaves its support and lands again: then little is explained, or the pushes disagree, and the answer is NO RESULT.
+a support that gets harder the further the body leans on it, or rubs.
+
+Bench day 1 showed two more things (S21-LOG, step 3). The reaction wheel's encoder sleeps: from rest it says nothing for the first 1 to 3 ticks and then gives all of it in one, so its first
+number is worthless, and with it in the fit the answer locks onto whole ticks (0, 5, 10 ms). So the wheel's speed is a smooth curve through the ticks after the first, run back to standstill. And
+a stiff support gives another answer for each stretch of the push one looks at. So each push is looked at three times, up to 125, 200 and 300 ms after the wheel started: it counts only if all three say the same.
 
 Under 2 ms it is NO RESULT too (REVIEW-F1, finding 5): the sensor's own filter is 2.8 ms late by its datasheet, so the measurement is wrong, not the sensor fast.
-For each push it says which way the wheel counted and which way the body was kicked (gyro axis and sign, as the chip has them), at the end both once more for
-each wheel, and from which push on the result no longer hangs on any single one.
+For each push it says which way the wheel counted and which way the body was kicked (gyro axis and sign, as the chip has them), at the end both once more for each wheel.
 """
 
 from __future__ import annotations
@@ -30,10 +33,12 @@ import numpy as np
 DT_MS = 5.0
 LEAD = 20                                  # ticks before the motor comes on
 SHIFTS = np.arange(-10.0, 30.01, 0.25)     # ms
-MARGIN = 7                                 # ticks at both ends that some shift would look beyond
-MOVED = 40                                 # counts: less (2.4 deg/s) says nothing
-EXPLAINED = 0.95                           # of the movement, at least, in a push that counts
-PUSHES, SPREAD_MS, APART_MS = 8, 2.0, 2.0  # good pushes; their scatter (from the median, 1.48 x the middle deviation); wheel A against wheel B
+VIEWS = ((25, 2), (40, 3), (60, 4))        # ticks after the wheel's first count; degree of the curve through its speed
+AWAKE = 3                                  # counts in a tick: the encoder has woken up
+MOVED = 20                                 # counts (1.2 deg/s), about 15 times the noise: less says nothing
+EXPLAINED = 0.95                           # of the movement, at least, in every view of a push that counts
+VIEWS_APART_MS = 2.0                       # how far the three views of one push may differ
+EACH, SPREAD_MS, APART_MS = 8, 2.0, 2.0    # good pushes with each wheel; their scatter (from the median, 1.48 x the middle deviation); wheel A against B, first half against second
 GOOD_MS = 10.0
 LEAST_MS = 2.0                             # less is not believed: the sensor's low-pass alone is 2.8 ms late (datasheet, 98 Hz)
 READY = re.compile(r"READY: wheel ([AB]), direction pin ([01])")
@@ -84,6 +89,35 @@ def first_motion(rate: np.ndarray) -> np.ndarray:
     return rate[k:k + 3].mean(0)
 
 
+def wheel_speed(counts: np.ndarray, first: int, ticks: int, degree: int):
+    """The wheel's speed at any moment, from the ticks after the encoder woke up (tick `first`); before that a parabola through the first 16 of them, back to standstill."""
+    k = np.arange(first + 1, first + 1 + ticks)
+    curve = np.polyfit((k - first) / 20, counts[k], degree)
+    start = np.polyfit((k[:16] - first) / 20, counts[k[:16]], 2)
+    before = np.arange(first - 6, first + 1.5, 0.02)
+    turned = np.polyval(start, (before - first) / 20) * np.sign(counts[k[5]])
+    rest = before[turned <= 0][-1] if np.any(turned <= 0) else first - 6
+
+    def at(t: np.ndarray) -> np.ndarray:
+        return np.where(t <= rest, 0.0, np.where(t < first + 1.5, np.polyval(start, (t - first) / 20), np.polyval(curve, (t - first) / 20)))
+    return at
+
+
+def view(rate: np.ndarray, counts: np.ndarray, first: int, ticks: int, degree: int) -> tuple[float, float]:
+    """(the delay that explains most of the movement up to `ticks` after the wheel's first count, how much it explains)"""
+    angle = np.cumsum(rate, 0) - rate / 2
+    added = np.cumsum(angle, 0) - angle / 2
+    k = np.arange(LEAD - 13, first + ticks)
+    target = rate[k]
+    held, _ = np.linalg.qr(np.column_stack([np.ones(len(k)), angle[k] / 10, added[k] / 100]))
+    speeds = wheel_speed(counts, first, ticks + 4, degree)(k[:, None] - SHIFTS / DT_MS + 0.5)  # row k holds the way from k - 1 to k: the speed in the middle of the two
+    speeds = speeds - held @ (held.T @ speeds)
+    rest = target - held @ (held.T @ target)
+    left = (rest ** 2).sum() - ((speeds.T @ rest) ** 2).sum(1) / np.maximum((speeds ** 2).sum(0), 1e-9)
+    best = int(np.argmin(left))
+    return float(SHIFTS[best]), float(1 - left[best] / ((target - target.mean(0)) ** 2).sum())
+
+
 def one(push: np.ndarray) -> tuple[str, float, float, np.ndarray] | str:
     """(wheel, delay in ms, share explained, the kick: the body's first motion, three axes) of one push, or why it does not count."""
     if len(push) < LEAD + 40 or np.any(np.diff(push[:, 0]) != 1):
@@ -94,27 +128,19 @@ def one(push: np.ndarray) -> tuple[str, float, float, np.ndarray] | str:
         return "the drive wheel"
     if np.abs(wheels[:, 1 - which]).sum() > 0.1 * np.abs(wheels[:, which]).sum():
         return "both reaction wheels moved"
+    first = int(np.argmax(np.abs(wheels[:, which]) >= AWAKE))
+    if first < LEAD or first + VIEWS[-1][0] + 5 > len(push):
+        return "the wheel started too early or too late"
     rate = gyro - gyro[:LEAD].mean(0)
     if np.abs(rate).max() < MOVED:
         return "the body hardly moved"
-    angle = np.cumsum(rate, 0) - rate / 2
-    added = np.cumsum(angle, 0) - angle / 2
-    k = np.arange(MARGIN, len(push) - MARGIN)
-    held = np.column_stack([np.ones(len(k)), angle[k] / 10, added[k] / 100])
-    target = rate[k]
-    speed = wheels[:, which]
-    left = []
-    for shift in SHIFTS:
-        x = k - shift / DT_MS + 0.5        # row k holds the way from k - 1 to k: the speed in the middle of the two
-        i = np.floor(x).astype(int)
-        w = speed[i] * (1 - (x - i)) + speed[i + 1] * (x - i)
-        a = np.column_stack([held, w])
-        answer, *_ = np.linalg.lstsq(a, target, rcond=None)
-        left.append(((target - a @ answer) ** 2).sum())
-    best = int(np.argmin(left))
-    if best in (0, len(SHIFTS) - 1):
+    seen = [view(rate, wheels[:, which], first, *x) for x in VIEWS]
+    delays, explained = [x[0] for x in seen], min(x[1] for x in seen)
+    if min(delays) == SHIFTS[0] or max(delays) == SHIFTS[-1]:
         return "no clear best delay"
-    return "AB"[which], float(SHIFTS[best]), 1 - left[best] / ((target - target.mean(0)) ** 2).sum(), first_motion(rate)
+    if explained >= EXPLAINED and max(delays) - min(delays) > VIEWS_APART_MS:
+        return f"its beginning says {delays[0]:g} ms, its longer stretches {delays[1]:g} and {delays[2]:g}: the support is too stiff or rubs"
+    return "AB"[which], float(np.median(delays)), explained, first_motion(rate)
 
 
 def axis(kick: np.ndarray) -> str:
@@ -122,36 +148,28 @@ def axis(kick: np.ndarray) -> str:
     return f"gyro {'xyz'[n]} {'+' if kick[n] > 0 else '-'}"
 
 
+def counts(r) -> bool:
+    return not isinstance(r, str) and r[2] >= EXPLAINED
+
+
 def weigh(results: list) -> tuple[str, float | None, str]:
     """What these pushes say together: ("GOOD", "TOO LATE" or "NO RESULT", the delay they agree on or None, the sentence)."""
-    good = {w: [r[1] for r in results if not isinstance(r, str) and r[0] == w and r[2] >= EXPLAINED] for w in "AB"}
+    good = {w: [r[1] for r in results if counts(r) and r[0] == w] for w in "AB"}
     every = np.array(good["A"] + good["B"])
-    each = PUSHES // 2 - 1
-    if len(every) < PUSHES or min(len(x) for x in good.values()) < each:
-        return "NO RESULT", None, f"{len(good['A'])} good pushes with wheel A, {len(good['B'])} with B; {PUSHES} are needed, {each} of them with each wheel"
+    if min(len(x) for x in good.values()) < EACH:
+        return "NO RESULT", None, f"{len(good['A'])} good pushes with wheel A, {len(good['B'])} with B; {EACH} are needed with each wheel"
     if 2 * len(every) < len(results):
-        return "NO RESULT", None, "more than half of the pushes do not fit. The body must rock without leaving its support"
+        return "NO RESULT", None, "more than half of the pushes do not fit. The body must rock softly: more cushion"
     middle = float(np.median(every))
     spread = 1.48 * float(np.median(np.abs(every - middle)))
     apart = abs(float(np.median(good["A"]) - np.median(good["B"])))
-    said = f"{len(every)} good pushes: {middle:.1f} ms, scatter {spread:.1f} ms, wheel A and B {apart:.1f} ms apart"
-    if spread > SPREAD_MS or apart > APART_MS:
+    halves = abs(float(np.median([x for g in good.values() for x in g[:len(g) // 2]]) - np.median([x for g in good.values() for x in g[len(g) // 2:]])))
+    said = f"{len(every)} good pushes: {middle:.1f} ms, scatter {spread:.1f} ms, wheel A and B {apart:.1f} ms apart, first and second half {halves:.1f}"
+    if spread > SPREAD_MS or apart > APART_MS or halves > APART_MS:
         return "NO RESULT", None, f"{said}. They disagree (at most {SPREAD_MS:g} ms scatter, {APART_MS:g} ms apart)"
     if middle < LEAST_MS:
         return "NO RESULT", middle, f"{said}. Under {LEAST_MS:g} ms is a wrong measurement, not a fast sensor: the sensor's own filter is 2.8 ms late. Other cushions, again"
     return "GOOD" if middle <= GOOD_MS else "TOO LATE", middle, f"{said}. The limit is {GOOD_MS:g} ms"
-
-
-def safe_from(results: list) -> int | None:
-    """The push from which on the answer stays, also with any single push left out. None: it still hangs on one."""
-    answer, since = weigh(results)[0], None
-    for n in range(PUSHES, len(results) + 1):
-        seen = results[:n]
-        if all(weigh(x)[0] == answer for x in (seen, *(seen[:k] + seen[k + 1:] for k in range(n)))):
-            since = since or n
-        else:
-            since = None
-    return since
 
 
 def judge(pushes: list[np.ndarray], say=print) -> float | None:
@@ -165,9 +183,9 @@ def judge(pushes: list[np.ndarray], say=print) -> float | None:
             say(f"  push {n}: {turned}left out, {r}")
             continue
         _, delay, explained, kick = r
-        counts = explained >= EXPLAINED
-        say(f"  push {n}: {turned}body kicked {axis(kick)}, {delay:.2f} ms, {100 * explained:.0f} % explained{'' if counts else ', left out: too little'}")
-        if counts and way:
+        good = counts(r)
+        say(f"  push {n}: {turned}body kicked {axis(kick)}, {delay:.2f} ms, {100 * explained:.0f} % explained{'' if good else ', left out: too little'}")
+        if good and way:
             kicks.setdefault(way, []).append(kick)
     for (wheel, way), found in sorted(kicks.items(), key=lambda x: (x[0][0], -x[0][1])):
         middle = np.mean(found, 0)
@@ -175,9 +193,6 @@ def judge(pushes: list[np.ndarray], say=print) -> float | None:
         say(f"  wheel {wheel} counting {'up' if way > 0 else 'down'} ({len(found)} good pushes) kicks the body {axis(middle)}{'' if same else ', BUT NOT EVERY TIME: look at the recording'}")
     answer, middle, why = weigh(results)
     say(f"{answer}: {why}")
-    if answer != "NO RESULT":
-        since = safe_from(results)
-        say(f"This is safe since push {since}: it stays with any one push left out" if since else "It still hangs on a single push: with one of them left out there is another answer. A few more make it safe")
     return None if answer == "NO RESULT" else middle
 
 

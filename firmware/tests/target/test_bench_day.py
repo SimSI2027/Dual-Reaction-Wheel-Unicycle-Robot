@@ -75,7 +75,8 @@ class Robot:
         for i in (0, 1):
             way = 1 if dirs[i] == self.truth[f"FLY_{'AB'[i]}_DIR_POSITIVE"] else -1
             push = way * max(0.0, duty[i] - self.fly_friction) if fly_on else 0.0
-            self.speed[i] += 0.02 * push - 0.01 * self.speed[i]
+            # as recorded on bench day 1: 26,600 to 35,200 counts in 0.4 s at 300, a time constant of about 0.12 s; it runs out far more slowly
+            self.speed[i] += 0.042 * (2.6 * push - self.speed[i]) if push else -0.01 * self.speed[i]
         push = (duty[2] - duty[3]) * (1 if self.truth["DRIVE_FWD_IS_CH1"] else -1) if drive_on else 0.0
         self.speed[2] += 0.2 * (np.sign(push) * max(0.0, abs(push) - self.drive_friction) * 0.03 - self.speed[2])
         before = self.past[-1]
@@ -84,7 +85,7 @@ class Robot:
         at = self.late / 5.0
         whole, share = int(at), at - int(at)
         then = self.past[-1 - whole] * (1 - share) + self.past[-2 - whole] * share
-        rate = np.array([-0.8 * (then[0] - then[1]), 0.2 * (then[0] + then[1]), 0.0]) + self.rng.normal(0, 1.5, 3)
+        rate = np.array([-0.4 * (then[0] - then[1]), 0.1 * (then[0] + then[1]), 0.0]) + self.rng.normal(0, 1.5, 3)
         gyro = self.mount @ rate
         accel = self.mount @ self.up * 16384 + self.rng.normal(0, 30, 3)
         # what the encoders count is the way: the mean of the speeds at both ends of the tick
@@ -277,8 +278,9 @@ def day(number: int) -> str:
     answer = s.type("delay")
     told = re.search(r"The gyro is (\d+\.\d) ms behind the wheel \(8 pushes, fit (\d+) %\)", answer)
     need(told is not None and abs(float(told[1]) - robot.late) <= 1.5, f"{robot.late:.1f} ms late: {answer!r}")
-    late = sensor_delay.judge(sensor_delay.read(bytes(s.chip.usb_out[usb_at:]).decode("ascii")), say=lambda _: None)
-    need(late is not None and abs(late - robot.late) <= 1.5, f"{robot.late:.1f} ms late, from the USB lines: {late}")
+    each = [sensor_delay.one(p) for p in sensor_delay.read(bytes(s.chip.usb_out[usb_at:]).decode("ascii"))]
+    good = [x[1] for x in each if sensor_delay.counts(x)]  # sixteen pushes and its whole verdict: scripts/test_push_runner.py
+    need(len(each) == 8 and len(good) >= 4 and abs(np.median(good) - robot.late) <= 1.5, f"{robot.late:.1f} ms late, from the USB lines: {each}")
     # it reads up to 1.5 ms off (as in tests/host/test_bench.c), hardly ever too early: a late sensor must not be called good
     need("GOOD" not in answer if robot.late > 11.25 else "GOOD" in answer or robot.late > 8.75, f"the verdict at {robot.late:.1f} ms: {answer!r}")
     s.compare(s.type("board", 250), robot.truth)
