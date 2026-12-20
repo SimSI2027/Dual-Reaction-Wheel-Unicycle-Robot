@@ -20,8 +20,13 @@ BENCH-DAY-4; then CD-19 (2.0.0's link-loss stop on the robot) and CD-20 (the lin
 - **The owner's flash approval, typed: "i approve"** (2.0.0 today; 1.0.0 back only if 2.0.0 cannot stand after three tries). The checksum `2f120c54...` read aloud and shown; **the owner's yes: "yes"**.
 - **2.0.0 written and read back: every byte right**, 94 s.
 - **Found: 2.0.0 came up in "hardware fault"** (mode 4, flag 256): the angle sensor did not answer at all, every tick late, angles and wheels 0, motors off. The app therefore did not see the robot lying and did not read its version.
-  Most likely the sensor (or its bus) hung during the morning's read-out reset of 1.0.0, while USB fed the board the whole time; nothing resets the sensor but a power-off. On bench day 4 the same sequence worked.
+  Most likely the sensor (or its bus) hung during the read-out's reset of 1.0.0 just before the write, while USB fed the board the whole time; nothing resets the sensor but a power-off. On bench day 4 the same sequence worked.
   **Fix: USB out for 5 s, then in** (switch off throughout; the second of 2.0.0's three trial starts). After it the sensor answered at once.
 - The app connected: Open firmware 2.0.0 on trial; the confirming restart (0.6 s gap, a garbled line); connected again: **"Firmware confirmed"**, flag 1024 gone.
 - Read out once more: **the same as the written file** (`same_image.py --started`). After that reset the sensor answered normally (mode 0, flags 2).
 - **For the firmware (clean-room)**: a sensor that does not answer at power-on is held as a hardware fault until power-off, which is as specified (03-control). Whether 2.0.0 should free a hung sensor bus itself at power-on (the usual nine clock pulses) is a question for a clean-room session.
+
+## Step 2: switched on
+
+- Switched on, hands off for 20 s: **nothing moved** (every motor command 0), battery 25.0 V, longest control step 0.96 ms, the sensor late in 0 ticks, no watchdog reset.
+- `sensor_filter.py`, **advisory only (CoS)**: NOT CONFIRMED, 0.52 / 0.49 / 0.50 (limit 0.55; noise about one count), as on bench day 4 and as 1.0.0. Logged, no gate.
