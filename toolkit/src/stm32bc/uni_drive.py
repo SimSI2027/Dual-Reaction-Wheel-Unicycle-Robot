@@ -63,7 +63,7 @@ SETTLED_FOR = 3.0  # seconds; after switching on, the angles creep for 10 to 20 
 SETTLED_CHANGE = 0.25  # degrees, while it lies
 GARBLED_LINES = 3  # unreadable lines within one second
 REST_FOR = 1.0  # a balancing robot's wheels pass through zero; only this long still is at rest
-ARM_BATTERY = 24.0
+ARM_BATTERY = 23.5  # CoS decision, bench day 5 (2026-12-20); was 24.0
 RUN_BATTERY = 23.0
 SETTLE_BEFORE_MOVE = 1.5  # seconds after the start
 # "Released" goes out every RESEND, so no old joystick value can move it. A held direction: two

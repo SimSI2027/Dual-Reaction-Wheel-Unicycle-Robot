@@ -579,7 +579,7 @@
         [32, 9, 3, 1400, 3],
         [40, 390, 64, 25, 30]
       ],
-      "arm_battery": 24.0,
+      "arm_battery": 23.5,
       "run_battery": 23.0,
       "cutoff_battery": 22.2,
       "telemetry_max_age_s": 0.6,

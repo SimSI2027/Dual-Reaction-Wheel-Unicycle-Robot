@@ -51,7 +51,7 @@ The unicycle falls when it stops, and its start, forward, back and spins have ru
 | Frames that exist | keys 1 and 2, the released joystick and eight directions, byte for byte. Keys 3 to 9, other angles and `AA AF` cannot be built in the app or `uni drive` |
 | Always allowed | stop (key 2) and released, also disarmed and unsupervised |
 | Start and directions | only while armed in supervised verification. It is switched on and confirmed in each session and goes off with the link |
-| Arming | supervised on, live telemetry, battery at least 24.0 V, wheels still, balance point measured three times and at most 2° from the stored zeros, no fast run since switch-on, checklist confirmed |
+| Arming | supervised on, live telemetry, battery at least 23.5 V (24.0 V until the CoS decision of 2026-12-20), wheels still, balance point measured three times and at most 2° from the stored zeros, no fast run since switch-on, checklist confirmed |
 | While armed, not started | nothing is sent |
 | Started with its own button while armed | counts as a run: same time limit, same stops, directions after 1.5 s; no start frame is sent. Without the app in front it is stopped at once. While disarmed the app only watches, but Space, Esc and STOP still stop it |
 | Start | both angles within 1° of the zeros for 1.5 s (by itself: 2° for 1 s), changing by at most 0.6° from line to line, wheels still, no key held. Refused with the reason, never sent later |

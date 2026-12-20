@@ -92,7 +92,7 @@ public sealed class UnicycleSafetyTests
         }
 
         rig.Safety.SetSupervised(true, confirmed: true);
-        rig.Volts = what == "battery" ? 23.9 : 24.5;
+        rig.Volts = what == "battery" ? 23.4 : 24.5; // the start limit is 23.5 V
         rig.WheelB = what == "wheels" ? 9 : 0;
         rig.Silent = what == "telemetry";
         rig.Advance(1000);

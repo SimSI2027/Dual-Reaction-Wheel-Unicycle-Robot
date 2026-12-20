@@ -74,7 +74,7 @@ Evidence and numbers: [unicycle findings](../devices/unicycle/findings.md).
 
 | | Bike | Unicycle |
 |---|---|---|
-| Battery | 3.7 V per cell to send | 24.0 V to arm, 23.0 V while running |
+| Battery | 3.7 V per cell to send | 23.5 V to arm (CoS, 2026-12-20; was 24.0), 23.0 V while running |
 | Telemetry age | 0.3 s | 0.6 s |
 | Frame gap | 50 ms | 200 ms |
 | Stop without input | 0.3 s; disarms after 5 min | 0.3 s; run limit 3, 10 or 30 s |
@@ -294,8 +294,9 @@ So far (paused after run 4, try 2):
   Three starts were ended by "Bench day" at 2.1 to 2.7 s, wheels 41 to 50: after a lean-out at the release, the heading hold's share stacked on one wheel's balance share (sum of the two up to about 29, the heading drifting 4°). Whether that limit fits 2.0.0 is for the owner or the CoS.
 - Fixed on the way: the PC's voice guide took the app's battery warning under load for a stop and said "let it fall" 2.5 s early in run 3.
 - **CoS decision after the pause**: the cause of the three "Bench day" stops is the lean at the start plus the heading drift, not the firmware. So **the "Bench day" wheel stop goes to above 50 after 3 s** (was above 40 after 2 s); **a wheel at 60 stays an instant stop**; the firmware's own limits are unchanged. **2.0.0 stays on the robot.**
-  To build before run 4's last try: change `BenchDay.Wheel` to 50 and `BenchDay.StartTime` to 3 s in `app/src/BalanceControl.Core/Safety/BenchDay.cs`, with its tests and decision 48's text, before run 4's last try. All three stops of today (41, 46, 50, each at 2.1 to 2.7 s) would have run on under it.
+  Built before run 4's last try: changed `BenchDay.Wheel` to 50 and `BenchDay.StartTime` to 3 s in `app/src/BalanceControl.Core/Safety/BenchDay.cs`, with its tests and decision 48's text, before run 4's last try. All three stops of today (41, 46, 50, each at 2.1 to 2.7 s) would have run on under it.
 - Resumed the same evening (owner's order): no writes to the chip, 2.0.0 stays; the write tool's date cleared (DAY = None, file LOCKED).
+- Run 4 failed three more tries under the new limit (Bench day at 3.4 and 3.6 s, wheels 54 to 55; once the firmware's held-start stop at 1.8 s). **CoS decisions then**: "Bench day" OFF for the rest of the day (the app's 60 and 8°, the firmware's stops, Space and B stay); **battery start limit 23.5 V** (firmware's own low-battery stop unchanged); run 5, the data runs, CD-19, CD-20 and the comparison without asking again unless a firmware stop or a fall. **Top item for the next clean-room tuning session: the slow wheel build-up (heading pull plus lean after the release).**
 
 ## 5. Next, in this order
 

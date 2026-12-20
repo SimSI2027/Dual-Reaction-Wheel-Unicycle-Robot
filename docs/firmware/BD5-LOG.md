@@ -89,3 +89,11 @@ The owner's order counts the two remaining 30 s runs (run 4 and run 5) afresh wi
 - First call of this try did not start: the app had lost the foreground (my window took it), so the guide could not press Enter. Brought to the front; the owner stood it up again.
 - The owner heard **two voices at a stop**: the app's Bench day sentence and the guide's "Stopped. Let it fall." at the same time. The guide now stays silent on a Bench day stop (the app speaks).- Run 4, try 5, in one line: GO at 2.8 / 0.2, right on the day's point; then a sideways swing of 1.9 to 4.2° every 1.2 s or so, the heading swinging 12.5 → -10.8 → 1.6° within a second, and the sideways share of the wheels going from +99 to -54 (A-B). At the stop wheel A carried both shares (-54 with B at 4). Battery 24.36 V at the start, 23.7 V under load (the app says charge).
 - **Run 4 failed all three tries under the new limit** (and both before the pause). Before the pause, runs 1 to 3 stood at 24.6 V; the three tries since started at 24.48, 24.40 and 24.36 V. Not proven that the battery is the cause; the motion grows faster than before (sideways swing, the heading wandering ±10°).
+
+## CoS decisions after run 4 (2026-12-20, about 18:25)
+
+- **"Bench day" OFF for the rest of today, all runs.** The app's own stops (a reaction wheel at 60, a lean over 8°), the firmware's own stops, Space and B stay.
+- **The app's battery start limit lowered to 23.5 V** (was 24.0; `UnicycleProfile.Rules.MinBattery`, `arm_battery` in `protocol/test-vectors.json`, `ARM_BATTERY` in `uni_drive.py`); the app's 23.0 V run limit and the firmware's own low-battery stop are unchanged. Tests: 1019 C#, 619 Python pass.
+- Then run 5 (30 s), all the data runs, CD-19, CD-20 and the comparison, without asking again unless a firmware stop or a fall happens.
+- **Top item for the next clean-room tuning session: the slow wheel build-up** (the heading pull plus the lean after the release): in the failed tries one or both reaction wheels kept rising at 15 to 20 a second instead of levelling off as in runs 1 to 3.
+- The owner, at the robot: "the wheels hardly ran very fast … we shut them down after like 5% capacity"; "its balancing, i dont know what the problem is". The battery is fine (the owner); charging it.

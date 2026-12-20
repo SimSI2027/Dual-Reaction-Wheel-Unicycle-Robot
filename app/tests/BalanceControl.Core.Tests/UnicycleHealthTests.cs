@@ -95,7 +95,7 @@ public sealed class UnicycleHealthTests
 
     [Theory]
     [InlineData(24.1, null)]
-    [InlineData(23.8, HealthLevel.Warning)]
+    [InlineData(23.4, HealthLevel.Warning)] // below the start limit of 23.5 V, above the run limit of 23.0 V
     [InlineData(22.8, HealthLevel.Critical)]
     public void Battery_levels(double volts, HealthLevel? expected)
     {
