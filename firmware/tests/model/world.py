@@ -130,9 +130,9 @@ NOISE_CHUNK = 2000
 
 
 class World:
-    """The same through plant_port.c."""
+    """The same through plant_port.c. delay_ticks: here also a part of a tick (1.4: 7 ms), drawn in a straight line between two samples."""
 
-    def __init__(self, params: dict, roll: float, pitch: float, delay_ticks: int = 0, seed: int = 0, lib=None):
+    def __init__(self, params: dict, roll: float, pitch: float, delay_ticks: float = 0, seed: int = 0, lib=None):
         self.lib, self.full = lib, "body" in params
         flat = flatten(params)
         assert len(flat) == lib.port_params()
@@ -154,7 +154,9 @@ class World:
         lib.port_ground(self.state, ctypes.c_double(self.conditions["resist"]), ctypes.c_double(self.conditions["slope"]))
         self._refill()
         o = self._read()
-        self.line = collections.deque([[int(x) for x in o[9:15]]] * (delay_ticks + 1), maxlen=delay_ticks + 1)
+        whole = math.ceil(delay_ticks)
+        self.newer = whole - delay_ticks                # the share of the sample after the oldest one
+        self.line = collections.deque([[int(x) for x in o[9:15]]] * (whole + 1), maxlen=whole + 1)
 
     def _refill(self) -> None:
         self._noise = np.concatenate([self.rng.standard_normal((NOISE_CHUNK, 9)), self.rng_accel.standard_normal((NOISE_CHUNK, 3))], axis=1)
@@ -180,6 +182,8 @@ class World:
         self.lib.port_push(self.state, ctypes.c_double(roll), ctypes.c_double(pitch), ctypes.c_double(yaw), int(round(seconds / DT)))
 
     def sensors(self) -> tuple[list[int], list[int]]:
+        if self.newer:
+            return [round(a + self.newer * (b - a)) for a, b in zip(self.line[0], self.line[1])], self.encoders
         return self.line[0], self.encoders
 
     def step(self, fly_a: int, fly_b: int, drive: int, enable: bool) -> None:

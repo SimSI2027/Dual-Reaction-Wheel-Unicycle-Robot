@@ -119,6 +119,10 @@ jobs:
       - name: 200 robots, each with one fault; stands on or stops, as the specification says
         run: python3 firmware/scripts/fault_campaign.py --runs 200
         timeout-minutes: 10
+      - name: The measured sizes may be wrong by the proven tolerances (S21)
+        if: success() || failure()  # a red step above must not hide this one
+        run: python3 firmware/scripts/sensitivity.py --quick
+        timeout-minutes: 10
       - name: The rare robots that once fell
         if: success() || failure()  # a red step above must not hide this one
         run: python3 firmware/scripts/rare_robots.py

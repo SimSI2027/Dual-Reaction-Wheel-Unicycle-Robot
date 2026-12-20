@@ -46,6 +46,14 @@ fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in)
 void sim_effort(int32_t off) { memset(&effort, 0, sizeof effort); effort.off = off != 0; }
 int32_t sim_effort_longest(void) { return effort.longest; }
 
+/* What the firmware is told about this body: the way per count of the drive encoder and the sensor's height, in metres. The simulated robot has its
+   own numbers (world.py), so that a wrong measurement can be tried (scripts/sensitivity.py). The axes are the simulation's, as built in. */
+void sim_geometry(double metres_per_count, double height)
+{
+    const attitude_config_t told = {0, 1, 1, -1, (float)metres_per_count, (float)height};
+    attitude_configure(&told);
+}
+
 /* A power-on with everything healthy and an empty EEPROM. */
 void sim_power_on(void)
 {

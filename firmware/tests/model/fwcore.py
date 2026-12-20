@@ -69,6 +69,10 @@ class Firmware:
         self.lib.sim_tick(self._in, rx, len(rx), self._out, self._usb)
         return list(self._out), bytes(self._usb[: self._out[4]])
 
+    def geometry(self, metres_per_count: float, height: float) -> None:
+        """What board_config.h would tell the firmware; stays until told otherwise. Without it: the built-in 0.0002 and 0.15 m."""
+        self.lib.sim_geometry(ctypes.c_double(metres_per_count), ctypes.c_double(height))
+
     def effort(self, off: bool = False) -> None:
         """Before a run: forget the longest stretch of SF-5's third clause. off: the clause never stops that run."""
         self.lib.sim_effort(int(off))
