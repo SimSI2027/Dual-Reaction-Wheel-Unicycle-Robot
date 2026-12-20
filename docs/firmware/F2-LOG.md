@@ -46,7 +46,7 @@ So a motion test needs a body that swings freely **and** a push from outside the
 ### The proof
 
 `python firmware/scripts/delay_proof.py` (46 s; [numbers](figures/delay-proof.json)). 20 seeds x 5 robots, as big as measured, on both drive models; each makes the runs of the bench day with its sensor 0, 2, 4.3, 6, 8.1 and 10 ms later
-than the recordings already contain: stands 30 s, is pushed sideways and front to back, drives 0.8 s each way, turns 90° each way. 5990 runs. "Later than the recordings contain" takes **all** of 2.0.0's delay as extra, although the recordings,
+than the recordings already contain: stands 30 s, is pushed sideways and front to back, drives 0.8 s each way, turns 90° each way. 5980 runs (one robot in a hundred, with a noisy sensor, is refused its start at 0 and at 10 ms). "Later than the recordings contain" takes **all** of 2.0.0's delay as extra, although the recordings,
 made by two other programs on the same sensor, hold a delay of their own: the careful reading.
 
 | Sensor later by | Fell | Stopped by the firmware | Ended by the app's limits, belt / older drive, of 500 runs each | Rocking front to back, 19 of 20 | Fastest wheel standing / turning |
@@ -118,7 +118,7 @@ Every start in the data pack is a start out of the owner's hands: 40 in all. The
 | since 14 December, by the app, held with both hands: 25 | 0.05 to 0.26°; one 0.66° | up to 0.08° | 24 of 25 | 25 of 25 |
 | **All 40** | | | **25 (62 %)** | **39 (97.5 %)** |
 
-- Of the 14 good starts of the first day that the limits of yesterday refuse, 8 stood their full 30 s and none failed because of its start.
+- Of the 13 good starts of the first day that the limits of yesterday refuse, 7 stood their full 30 s and none failed at its start: the shortest ran 6 s.
 - **How still it was held says nothing about how the start went.** What failed at the start, in all 40: one robot that was tipping (refused, then and now), and four starts with the hands still on it
   (s4-00, s4-01, s4-07: wheels to 101 in a third of a second; 2026-12-16-a-00: wheels at 65 when the app ended it). Those four were held as still as any.
 - The level check (2° sideways, 3° front to back from the zeros) takes all 40: the furthest was 1.47° sideways and 2.69° front to back, both in u9b-00. It stays as it is.
@@ -163,9 +163,9 @@ goes to full strength and runs the wheels up against the hand. With the firmware
 | Held 3 Hz softly, half a degree off sideways, opened | Before: of 39 | With the new rule: of 39 |
 |---|---|---|
 | 0.3 s late | all stand, wheels to 52 | the same |
-| 0.5 s late | 4 fall, 3 stopped at 86 | **26 stopped in the hand at 60 to 62, 13 stand, none falls** |
-| 0.7 s late | 9 fall, 19 stopped at 86 | 35 stopped in the hand, 4 stand, none falls |
-| 1.0 s late | 5 fall, 32 stopped at 86 | 38 stopped in the hand, 1 stands, none falls |
+| 0.5 s late | 4 fall, 3 stopped at 86 | **22 stopped at 60 to 62 with reason 11, 17 stand, none falls** |
+| 0.7 s late | 9 fall, 19 stopped at 86 | 35 stopped at 60 to 62, 4 stand, none falls |
+| 1.0 s late | 5 fall, 32 stopped at 86 | 38 stopped at 60 to 62, 1 stands, none falls |
 | in a clamp, any of these | all stand, wheels to 45 | the same |
 
 Over all kinds of hands, of 390 starts held 0.4 s or longer: **38 fell and 48 ran to SF-3's limit of 85** before; none falls now, and none passes 63. S18 saw the clamp's half of this (wheels to 63, "known gap", Q40) and left a new stop rule to the owner.
@@ -173,22 +173,22 @@ Two recorded runs are this case on the real robot, with 1.0.0: 2026-12-16-a-00 (
 
 **The rule** (SF-14, question Q48): in the first 2.0 s after a start, a reaction wheel at 60 or more for three ticks in a row is a held start: motors off, reason 11.
 
-| Tried | Starts let go within 0.3 s that are ended, of 695 | Falls among those held longer, of 550 | Fastest wheel |
+| Tried | Starts let go within 0.3 s that are ended | Falls among those held longer | Fastest wheel |
 |---|---|---|---|
-| no rule | 7 | 38 | 86 |
-| 55 | 24 | 0 | 59 |
-| **60** | **19** | **0** | **65** |
-| 65 | 13 | 0 | 68 |
-| 70 | 12 | 12 | 72 |
+| no rule (six kinds of hands, without the one that opens too early) | 7 of 598 | 38 of 565 | 86 |
+| 55 | 24 of 695 | 0 of 550 | 59 |
+| **60** | **19 of 695** | **0 of 550** | **65** |
+| 65 | 13 of 695 | 0 of 550 | 68 |
+| 70 | 12 of 695 | 12 of 550 | 72 |
 | 55, only in the first second | | falls come back when held 1.5 s | 85 |
 
 - 60 is the number the firmware already has for "too fast for a second" (SF-3) and the one the app's "Bench day" ends a run at. In the first two seconds it now acts within three ticks, in the firmware, instead of over Bluetooth.
-- **What it costs**: a start that is half a degree or more off sideways **and** let go 0.2 to 0.3 s late is ended in about 1 of 25 cases where it would have stood, with the wheels at 60. The robot is then free, with its motors off: it tips over.
-  Let go on the word, that is 1 in 100.
+- **What it costs**: of the starts let go 0.2 to 0.3 s late, about 1 in 25 is ended where it would have stood (5 of 121), with the wheels at 60; each of the five was more than half a degree off sideways. The robot is then free, with its
+  motors off: it tips over. Let go within 0.2 s, that is 1 in about 300.
 - Through the recorded runs (R1): u9b-00 now ends at 0.145 s as a held start instead of at 0.345 s lying at 15°; 2026-12-16-a-00 ends at 0.57 s instead of by the app at 0.72 s. No other recorded run meets the rule; the fastest wheel in a good
   recorded start was 43.
 - In M3 (clamp, held 1° off, let go late) the fastest wheel is now 59 instead of 63, and 6 of 180 are ended as held; at 1.5° off 58 instead of 72, 15 of 174.
-- None of the campaigns stops a run more than before: `monte_carlo.py` on both drives, `fault_campaign.py`, `sensitivity.py`, `bench_day_runs.py`, `rare_robots.py`, `soak.py` and `delay_proof.py` (again no stop by the firmware in 5990 runs) all pass unchanged.
+- None of the campaigns stops a run more than before: `monte_carlo.py` on both drives, `fault_campaign.py`, `sensitivity.py`, `bench_day_runs.py`, `rare_robots.py`, `soak.py` and `delay_proof.py` (again no stop by the firmware in 5980 runs) all pass unchanged.
 
 ### What changed
 

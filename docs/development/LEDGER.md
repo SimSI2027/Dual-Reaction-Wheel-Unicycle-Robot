@@ -250,14 +250,14 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 
 - **The sensor's delay is computed, not measured** (`firmware/scripts/delay_budget.py`): 4.3 ms expected, 6.0 at worst, **8.1 with margin**; the gate stays 10 ms. From the sensor settings the firmware writes and reads back, the maker's public
   table, the bus and the step's time. The margin is a sensor one filter step slower than set.
-- **The proof** (`delay_proof.py`: 20 seeds x 5 robots, both drive models, the runs of the day, 5990 runs): **no fall and no stop by the firmware with the sensor up to 10 ms late.** At 10 ms on the older drive model the app's "Bench day" limit ends 4 of 99
+- **The proof** (`delay_proof.py`: 20 seeds x 5 robots, both drive models, the runs of the day, 5980 runs): **no fall and no stop by the firmware with the sensor up to 10 ms late.** At 10 ms on the older drive model the app's "Bench day" limit ends 4 of 99
   gentle drives; reported, beyond the computed delay.
 - **The delay cannot be read from standing recordings either** (tried: 30 to 90 ms whatever the truth). What is checked on the day instead: the sensor's low-pass, from its noise in 15 s lying still (`sensor_filter.py`), and the step time the
   firmware reports. **Not tried on a real recording**: there is none of 2.0.0.
 - `fill_and_build.py` needs no recording of the day: it takes the computed delay, refuses if the proof is not of these sources, and reads the reaction wheels' directions from the five push sets of bench day 3. **The bench program is not needed any more.**
 - **Start checks** (Q47): still enough is now 1.5° in half a second and 0.7° in a tenth (were 0.4° and 0.3°). **39 of the 40 recorded hand-held starts are taken (were 25)**; the one refused was tipping over. The level check is unchanged.
 - **A new stop, found on the way** (Q48): hands that give way (a spring, not the clamp of every test so far) let the body "answer" and hold it all the same; the wheels ran up against them. Simulated, of 390 starts held 0.4 s or longer
-  38 fell and 48 ran to 85. **Now a wheel at 60 in the first 2 s ends the start, reason 11: none falls.** Cost: about 1 start in 25 of those that are both half a degree off sideways and let go 0.2 to 0.3 s late.
+  38 fell and 48 ran to 85. **Now a wheel at 60 in the first 2 s ends the start, reason 11: none falls.** Cost: about 1 in 25 of the starts let go 0.2 to 0.3 s late is ended where it would have stood, each of them more than half a degree off sideways; let go within 0.2 s, 1 in about 300.
   **It is a new stop rule, taken as a CoS decision (CD-16); the owner may strike it.**
 - No stop limit was loosened. Every campaign passes unchanged.
 - The app: the sentences for reasons 21 and 11 of 2.x say the new numbers. `Check-Microphone.ps1`: the PC checks the microphone by itself (level only, nothing kept); tried silently, its spoken part not.
