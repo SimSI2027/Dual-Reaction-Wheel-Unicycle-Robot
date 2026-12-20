@@ -81,5 +81,9 @@ The owner's order counts the two remaining 30 s runs (run 4 and run 5) afresh wi
 | Run | Length | Result | Wheels first 3 s / after | Lean max | Soft start | Longest step | Rocking front to back |
 |---|---|---|---|---|---|---|---|
 | 4, try 3 (new limit, try 1) | 30 s | stopped at 3.4 s by "Bench day" (wheels -47 / 55, limit 50 from 3 s); motors off 15 ms after | 52 / 64 at the stop | 1.68° | 0.55 s | 1.29 ms | 0.19° |
+| 4, try 4 (new limit, try 2) | 30 s | **ended by the firmware's held-start stop at 1.81 s** (reason 11), then fell; the app's "Bench day" lean stop followed at 13.5°; motors off 16 ms after | 60 / — | 1.20° before the stop | 0.50 s | 1.29 ms | — |
 
 - Run 4, try 3, in one line: it leaned out to 3.6° sideways at 1 s, swung back to 1.3° at 2.25 s, and the reaction wheels ran up against it **opposite each other** (sum within 10, so not the heading this time) at about 17 a second, to 55 at 3.25 s. Battery 24.48 V at the start, 23.8 V under load at 3 s.
+- Run 4, try 4, in one line: GO at 3.1 / 1.1 (front to back 0.6 above the day's 0.5); from 0.6 s wheel B ran up alone (A -29, B +59 at 1.8 s, sum up to 30) while the heading jumped about 6° at 1.2 to 1.4 s, and the firmware judged a held start and switched off; without motors it fell. Whether a hand was still on it or the body turned by itself is not clear from the data.
+- First call of this try did not start: the app had lost the foreground (my window took it), so the guide could not press Enter. Brought to the front; the owner stood it up again.
+- The owner heard **two voices at a stop**: the app's Bench day sentence and the guide's "Stopped. Let it fall." at the same time. The guide now stays silent on a Bench day stop (the app speaks).
