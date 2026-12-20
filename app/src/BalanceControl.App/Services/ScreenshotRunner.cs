@@ -261,6 +261,8 @@ public sealed class ScreenshotRunner(
             await Shoot(typeof(DashboardPage), "state-unicycle-dashboard");
             await Shoot(typeof(DrivePage), "state-unicycle-drive");
             await Shoot(typeof(SimulatorPage), "state-unicycle-simulator");
+            await WaitFor(() => live.HasFirmwarePage, 15);
+            await Shoot(typeof(FirmwarePage), "state-firmware");
             navigator.Navigate(typeof(DrivePage));
             await Settle(400);
             var turningOn = drive.Run.ToggleSupervisedCommand.ExecuteAsync(null);
@@ -332,7 +334,7 @@ public sealed class ScreenshotRunner(
             await dashboard.ConnectCommand.ExecuteAsync(dashboard.Devices.First(d => d.Name == unicycle.Name));
             await WaitFor(() => live.IsOnTrial && safety.Status.Gains == GainsState.Done, 25);
             await Shoot(typeof(DashboardPage), "state-firmware-on-trial");
-            await Shoot(typeof(OpenFirmwarePage), "state-firmware-on-trial-page");
+            await Shoot(typeof(FirmwarePage), "state-firmware-on-trial-page");
             safety.SetSupervised(true, confirmed: true);
             navigator.Navigate(typeof(DrivePage));
             await WaitFor(() => safety.CheckReadiness(DriveMode.Supervised).CanArm, 25);
@@ -359,7 +361,7 @@ public sealed class ScreenshotRunner(
             await dashboard.ConnectCommand.ExecuteAsync(dashboard.Devices.First(d => d.Name == unicycle.Name));
             await WaitFor(() => safety.WhyNoBelt() is null, 20);
             await Settle(500);
-            await Shoot(typeof(OpenFirmwarePage), "state-open-firmware");
+            await Shoot(typeof(FirmwarePage), "state-open-firmware");
             navigator.Navigate(typeof(SettingsPage));
             await Settle(400);
             await ScrollTo<Wpf.Ui.Controls.ToggleSwitch>(s => s.DataContext is SettingsViewModel && System.Windows.Automation.AutomationProperties.GetName(s).StartsWith("Open firmware", StringComparison.Ordinal));

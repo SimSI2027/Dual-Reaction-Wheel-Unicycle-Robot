@@ -2,9 +2,9 @@ using BalanceControl.App.ViewModels;
 
 namespace BalanceControl.App.Views.Pages;
 
-public partial class OpenFirmwarePage
+public partial class FirmwarePage
 {
-    public OpenFirmwarePage(OpenFirmwareViewModel viewModel)
+    public FirmwarePage(FirmwareViewModel viewModel)
     {
         DataContext = viewModel;
         InitializeComponent();

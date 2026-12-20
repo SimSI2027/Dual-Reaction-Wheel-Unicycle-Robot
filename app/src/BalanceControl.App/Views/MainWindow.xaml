@@ -124,11 +124,11 @@
                     </ui:NavigationViewItem.Icon>
                 </ui:NavigationViewItem>
                 <ui:NavigationViewItem
-                    AutomationProperties.Name="Open firmware"
-                    Content="Open firmware"
+                    AutomationProperties.Name="Firmware"
+                    Content="Firmware"
                     NavigationCacheMode="Required"
-                    TargetPageType="{x:Type pages:OpenFirmwarePage}"
-                    Visibility="{Binding Live.OpenFirmwareOn, Converter={StaticResource VisibleWhen}}">
+                    TargetPageType="{x:Type pages:FirmwarePage}"
+                    Visibility="{Binding Live.HasFirmwarePage, Converter={StaticResource VisibleWhen}}">
                     <ui:NavigationViewItem.Icon>
                         <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Tuning}" />
                     </ui:NavigationViewItem.Icon>

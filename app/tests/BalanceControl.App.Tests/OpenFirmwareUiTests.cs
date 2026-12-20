@@ -15,8 +15,17 @@ public sealed class OpenFirmwareUiTests
     public void Nothing_of_it_is_shown_until_it_is_switched_on()
     {
         var window = Sources.Read("Views/MainWindow.xaml");
-        var item = window[window.IndexOf("AutomationProperties.Name=\"Open firmware\"", StringComparison.Ordinal)..];
-        Assert.Contains("Visibility=\"{Binding Live.OpenFirmwareOn", item[..item.IndexOf('>')], StringComparison.Ordinal);
+        var item = window[window.IndexOf("AutomationProperties.Name=\"Firmware\"", StringComparison.Ordinal)..];
+        Assert.Contains("Visibility=\"{Binding Live.HasFirmwarePage", item[..item.IndexOf('>')], StringComparison.Ordinal);
+
+        // The page is there for every robot that names its program; what is experimental on it is not.
+        var page = Sources.Read("Views/Pages/FirmwarePage.xaml");
+        foreach (var card in new[] { "Reports", "Its own timing", "Drive belt" })
+        {
+            var at = page[page.IndexOf($"AutomationProperties.Name=\"{card}\"", StringComparison.Ordinal)..];
+            Assert.Contains("Visibility=\"{Binding Live.OpenFirmwareOn", at[..at.IndexOf('>')], StringComparison.Ordinal);
+        }
+
         Assert.Contains("Visibility=\"{Binding Live.HasTurns", Sources.Read("Controls/RunPanel.xaml"), StringComparison.Ordinal);
         Assert.Contains("HasTurns = status is { OpenFirmwareSupport: true, Firmware.OpenCommands: true }", Sources.Read("Services/LiveStatus.cs"), StringComparison.Ordinal);
 
@@ -28,10 +37,68 @@ public sealed class OpenFirmwareUiTests
     }
 
     [Theory]
-    [InlineData("RequestBelt(", "ViewModels/OpenFirmwareViewModel.cs")]
+    [InlineData("RequestBelt(", "ViewModels/FirmwareViewModel.cs")]
     [InlineData("RequestTurn(", "ViewModels/RunViewModel.cs")]
     public void Its_commands_go_only_through_the_safety_controller(string call, string from) =>
         Assert.Equal([from], Sources.Files("*.cs").Where(f => File.ReadAllText(f).Contains(call, StringComparison.Ordinal)).Select(Sources.Relative));
+
+    /// <summary>The page shows; its one button sets a belt value. Saving, updating and everything else of the firmware's commands stay out.</summary>
+    [Fact]
+    public void The_firmware_page_offers_no_save_and_no_update()
+    {
+        var page = Sources.Read("Views/Pages/FirmwarePage.xaml");
+        Assert.Equal(["{Binding DataContext.SetCommand, RelativeSource={RelativeSource AncestorType=Page}}"],
+            Regex.Matches(page, " Command=\"(?<c>[^\"]*)\"").Select(m => m.Groups["c"].Value));
+        Assert.Single(Regex.Matches(page, "<(ui:)?(Button|HyperlinkButton|ToggleSwitch|CheckBox)\\b"));
+        foreach (var part in new[] { "Controls/SlotCard.xaml", "Controls/FlagList.xaml", "Controls/TrialBanner.xaml" })
+        {
+            Assert.DoesNotContain("Command=", Sources.Read(part), StringComparison.Ordinal);
+            Assert.DoesNotContain("Button", Sources.Read(part), StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("SafetyController", Sources.Read("Services/FirmwareReport.cs"), StringComparison.Ordinal);
+        var code = Sources.Read("ViewModels/FirmwareViewModel.cs");
+        Assert.Single(Regex.Matches(code, @"\[RelayCommand\]"));
+        Assert.Equal(["_safety.RequestBelt("], Regex.Matches(code, @"_safety\.(Request|Arm|Set|Send|Start|Emergency)\w*\(").Select(m => m.Value));
+    }
+
+    [Fact]
+    public void A_rule_is_ticked_only_when_the_version_is_known_to_have_it()
+    {
+        static FirmwareReport Report(FirmwareInfo? firmware, bool connected = true) => FirmwareReport.From(
+            new SafetyStatus { IsConnected = connected, Profile = UnicycleProfile.Instance, Firmware = firmware });
+        static FirmwareInfo Read(int version, int flags) =>
+            UnicycleFirmware.Read(new TuningSnapshot(new[] { ("G", 300), ("H", 100), ("I", version), ("J", 0), ("K", flags) }
+                .Select(v => new KeyValuePair<string, string>(v.Item1, $"{v.Item2}"))), UnicycleProfile.Instance.Balance!)!;
+
+        var reworked = Report(Read(100, 1));
+        Assert.Equal("Reworked firmware 1.0.0", reworked.Running.ProgramText);
+        Assert.Contains(new FirmwareRule("Stops at 15° of lean", RuleState.Has), reworked.Rules);
+        Assert.Contains(new FirmwareRule("Stops 3 s after the last command, if the link is lost", RuleState.Has), reworked.Rules);
+        Assert.Contains(new FirmwareRule("Stops a reaction wheel at 72 for 0.5 s, 85 at once", RuleState.Has), reworked.Rules);
+        Assert.Contains(reworked.Rules, r => r.Text.StartsWith("Stops the drive wheel at 25", StringComparison.Ordinal));
+        Assert.DoesNotContain(reworked.Rules, r => r.Text.Contains("on trial", StringComparison.Ordinal)); // it has no trial
+
+        // The program it came with: the lean is its only rule, and the missing ones are said.
+        var stock = Report(Read(0, 0));
+        Assert.Equal("Stock firmware", stock.Running.ProgramText);
+        Assert.Equal([RuleState.Has, RuleState.HasNot, RuleState.HasNot, RuleState.HasNot, RuleState.HasNot], stock.Rules.Select(r => r.State));
+
+        // A version the app does not know: nothing is claimed, and no number is shown.
+        var unknown = Report(new FirmwareInfo { Version = 310, ZeroRoll = 3, ZeroPitch = 1 });
+        Assert.All(unknown.Rules, r => Assert.Equal(("Not reported", false), (r.StateText, r.Text.Any(char.IsDigit))));
+
+        // Nobody reports slots or a checksum yet: it is said, not left blank or guessed.
+        foreach (var report in new[] { reworked, stock, unknown, Report(null), Report(null, connected: false) })
+        {
+            Assert.Equal((FirmwareSlot.NotSaid, FirmwareSlot.NotSaid), (report.Running.PlaceText, report.Running.ChecksumText));
+            Assert.Equal((FirmwareSlot.NotSaid, FirmwareSlot.NotSaid), (report.Other.ProgramText, report.Other.ChecksumText));
+        }
+
+        Assert.Empty(Report(null).Rules);
+        Assert.True(reworked.SameAs(Report(Read(100, 1))));
+        Assert.False(reworked.SameAs(stock));
+    }
 
     [Fact]
     public void The_belt_row_speaks_in_counts_and_sends_the_robots_numbers()
@@ -104,7 +171,7 @@ public sealed class OpenFirmwareUiTests
     public void The_trial_banner_is_on_both_pages_and_tells_a_screen_reader_once()
     {
         Assert.Single(Regex.Matches(Sources.Read("Views/Pages/DashboardPage.xaml"), "<c:TrialBanner />"));
-        Assert.Single(Regex.Matches(Sources.Read("Views/Pages/OpenFirmwarePage.xaml"), "<c:TrialBanner />"));
+        Assert.Single(Regex.Matches(Sources.Read("Views/Pages/FirmwarePage.xaml"), "<c:TrialBanner />"));
         var banner = Sources.Read("Controls/TrialBanner.xaml");
         Assert.Single(Regex.Matches(banner, "LiveSetting"));
         Assert.Contains("Visibility=\"{Binding Live.IsOnTrial", banner, StringComparison.Ordinal);

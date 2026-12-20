@@ -254,7 +254,7 @@ public partial class App
         services.AddSingleton<EventLogViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<SimulatorViewModel>();
-        services.AddSingleton<OpenFirmwareViewModel>();
+        services.AddSingleton<FirmwareViewModel>();
         services.AddSingleton<RecordingsViewModel>();
 
         services.AddSingleton<MainWindow>();
@@ -265,7 +265,7 @@ public partial class App
         services.AddSingleton<EventLogPage>();
         services.AddSingleton<SettingsPage>();
         services.AddSingleton<SimulatorPage>();
-        services.AddSingleton<OpenFirmwarePage>();
+        services.AddSingleton<FirmwarePage>();
         services.AddSingleton<ConductorPage>();
         services.AddSingleton<RecordingsPage>();
     }

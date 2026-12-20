@@ -1,5 +1,5 @@
 <Page
-    x:Class="BalanceControl.App.Views.Pages.OpenFirmwarePage"
+    x:Class="BalanceControl.App.Views.Pages.FirmwarePage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:c="clr-namespace:BalanceControl.App.Controls"
@@ -7,28 +7,44 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:vm="clr-namespace:BalanceControl.App.ViewModels"
-    Title="Open firmware"
-    d:DataContext="{d:DesignInstance vm:OpenFirmwareViewModel}"
+    Title="Firmware"
+    d:DataContext="{d:DesignInstance vm:FirmwareViewModel}"
     mc:Ignorable="d">
     <StackPanel MaxWidth="{StaticResource Size.ContentMax}" Margin="{StaticResource Pad.Page}">
-        <StackPanel Orientation="Horizontal">
-            <TextBlock Style="{StaticResource Page.Title}" Text="Open firmware" />
-            <Border Margin="{StaticResource Gap.Left.M}" c:Semantic.Tone="Caution" Style="{StaticResource Pill}">
-                <TextBlock Style="{StaticResource Pill.Text}" Text="Experimental" />
+        <DockPanel>
+            <Border DockPanel.Dock="Right" VerticalAlignment="Top" c:Semantic.Tone="{Binding Live.FirmwareTone}" Style="{StaticResource Pill}">
+                <TextBlock Style="{StaticResource Pill.Text}" Text="{Binding Live.FirmwareName}" AutomationProperties.LiveSetting="Polite" />
             </Border>
-        </StackPanel>
-        <TextBlock Style="{StaticResource Page.Subtitle}" Text="What the project's open firmware 2.x reports, and its drive belt settings. Turns by angle are on the Drive page." />
+            <TextBlock Style="{StaticResource Page.Title}" Text="Firmware" />
+        </DockPanel>
+        <TextBlock Style="{StaticResource Page.Subtitle}" Text="Which program runs on the robot, and which safety rules it has. The app cannot install, save or update one." />
 
         <c:TrialBanner />
 
-        <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Reports">
+        <!--  The two places for a program. What the robot does not report is said in words.  -->
+        <Grid Margin="{StaticResource Gap.CardRow}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <c:SlotCard Margin="{StaticResource Gap.Right.L}" DataContext="{Binding Report.Running}" />
+            <c:SlotCard Grid.Column="1" DataContext="{Binding Report.Other}" />
+        </Grid>
+
+        <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Safety rules">
             <StackPanel>
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Style="{StaticResource Text.BodyStrong}" Text="Reports" />
-                    <Border Margin="{StaticResource Gap.Left.M}" c:Semantic.Tone="{Binding Live.FirmwareTone}" Style="{StaticResource Pill}">
-                        <TextBlock Style="{StaticResource Pill.Text}" Text="{Binding Live.FirmwareName}" />
-                    </Border>
-                </StackPanel>
+                <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource Text.BodyStrong}" Text="Its own safety rules" />
+                <TextBlock MaxWidth="{StaticResource Size.TextMax}" HorizontalAlignment="Left" Style="{StaticResource Text.Secondary}" Text="{Binding Report.RulesNote}" />
+                <c:FlagList Margin="{StaticResource Gap.Above.S}" DataContext="{Binding Report.Rules}" />
+                <TextBlock Margin="{StaticResource Gap.Above.M}" c:Semantic.Tone="{Binding Live.LastStopTone}" Style="{StaticResource Text.Toned}" Text="{Binding Live.LastStopText}" Visibility="{Binding Live.LastStopText, Converter={StaticResource VisibleWhen}}" />
+            </StackPanel>
+        </Border>
+
+        <!--  Below: only with the experimental support for the open firmware 2.x  -->
+
+        <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Reports" Visibility="{Binding Live.OpenFirmwareOn, Converter={StaticResource VisibleWhen}}">
+            <StackPanel>
+                <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource Text.BodyStrong}" Text="Its reports" />
                 <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding WarningsNote}" AutomationProperties.LiveSetting="Polite" />
                 <ItemsControl Focusable="False" IsTabStop="False" ItemsSource="{Binding Warnings}">
                     <ItemsControl.ItemTemplate>
@@ -40,9 +56,9 @@
             </StackPanel>
         </Border>
 
-        <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Its own timing">
+        <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Its own timing" Visibility="{Binding Live.OpenFirmwareOn, Converter={StaticResource VisibleWhen}}">
             <StackPanel>
-                <TextBlock Style="{StaticResource Text.BodyStrong}" Text="Its own timing" />
+                <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource Text.BodyStrong}" Text="Its own timing" />
                 <TextBlock Margin="{StaticResource Gap.Above.XS}" Style="{StaticResource Text.Body}">
                     <Run Text="Longest control step: " /><Run Text="{Binding LongestStep, Mode=OneWay}" />
                 </TextBlock>
@@ -53,9 +69,14 @@
             </StackPanel>
         </Border>
 
-        <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Drive belt">
+        <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Drive belt" Visibility="{Binding Live.OpenFirmwareOn, Converter={StaticResource VisibleWhen}}">
             <StackPanel>
-                <TextBlock Style="{StaticResource Text.BodyStrong}" Text="Drive belt" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource Text.BodyStrong}" Text="Drive belt" />
+                    <Border Margin="{StaticResource Gap.Left.M}" c:Semantic.Tone="Caution" Style="{StaticResource Pill}">
+                        <TextBlock Style="{StaticResource Pill.Text}" Text="Experimental" />
+                    </Border>
+                </StackPanel>
                 <TextBlock Style="{StaticResource Text.Secondary}" Text="One value at a time, robot lying down, disarmed, wheels still. It lasts until the robot is switched off: the app never saves it." />
                 <TextBlock Margin="{StaticResource Gap.Above.S}" c:Semantic.Tone="Caution" Style="{StaticResource Text.Toned}" Text="{Binding Blocked}" Visibility="{Binding Blocked, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                 <ItemsControl Focusable="False" IsTabStop="False" ItemsSource="{Binding Rows}">

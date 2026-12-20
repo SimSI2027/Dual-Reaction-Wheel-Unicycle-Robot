@@ -43,3 +43,14 @@ starts that worked and starts refused, and the difference in %. Definitions at t
 - **High contrast is left as it was.** The plan asked for ink there too. The control library fills its controls from the contrast theme itself, so our label colour on its fill could have been unreadable in some themes. Switching to a contrast
   theme takes every ink resource out first.
 - Tests: labels on ink at least 4.5 : 1, at rest, under the pointer and pressed; ink on a card at least 3 : 1; nothing of it left behind for a contrast theme. Looked at in all three themes. Not tried: a real contrast theme switched on by hand.
+
+## Step 2, B3: the Firmware page (done)
+
+![A simulated 2.0.0 on trial](../design/screens/firmware-trial-dark.png)
+
+- "Open firmware" became **Firmware**. It is in the menu for every robot that said which program it runs, no longer only with the experimental support on. What is experimental on it (reports, timing, drive belt) still needs the setting.
+- **Safety rules as sentences with their numbers**, from the same table the app's limits use (`FirmwareInfo`). The spec's heading was "Safety rules it reports"; no firmware reports them, so the page says they are known from the version.
+  For an unknown version every line says "Not reported" and shows no number.
+- **Slot, checksum, the other slot**: no firmware reports them, so the page says so. No Copy button without a checksum.
+- The page's only button is still Set for a belt value, through the safety controller. New test: no save, no update, no other request. `OpenFirmwareUiTests` was changed where it held the old menu name and condition; its belt and turn
+  tests are as they were.

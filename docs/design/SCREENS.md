@@ -210,9 +210,14 @@ complete.
 
 **For**: knowing which program runs on the robot, whether it is the one that was meant, what state an update is in, and what the firmware's own safety rules say.
 
-**Built**: "Open firmware" (experimental): what the firmware reports, in words, and the two drive belt values with Set.
+**Built** (S22): the page "Firmware", in the menu for every robot that said which program it runs: the running program, the trial banner, the safety rules as sentences, the last stop. With the experimental support on, also the
+reports, the timing and the two drive belt values with Set.
 
-**To do**: the page becomes "Firmware" and is there for every robot whose firmware reports a version. The values in the sketch are examples of the form, not readings.
+![The Firmware page, a simulated open firmware on trial](screens/firmware-trial-dark.png)
+
+**The rules are what the app knows for the reported version**, and the page says so: no firmware lists them itself. A tick means the version is known to have the rule; "Not reported" never gets one.
+
+**To do** as soon as a firmware reports them: slots, checksum with Copy, starts left in a trial. Until then the cards say "This firmware does not say". The values in the sketch are examples of the form, not readings.
 
 ```
 Firmware                                             [ On trial ]

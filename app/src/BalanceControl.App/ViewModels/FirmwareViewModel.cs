@@ -96,16 +96,16 @@ public sealed partial class BeltRow : ObservableObject
 }
 
 /// <summary>
-/// The page "Open firmware" (Settings, Experimental): every warning of an open firmware 2.x and its two drive belt
-/// settings. Everything goes through the safety controller; values are for this switch-on only.
+/// The page "Firmware": which program the robot runs and its safety rules (<see cref="FirmwareReport"/>); with the
+/// experimental support on, also every warning of an open firmware 2.x and its two drive belt settings. Everything goes through the safety controller; values are for this switch-on only.
 /// </summary>
-public sealed partial class OpenFirmwareViewModel : ObservableObject
+public sealed partial class FirmwareViewModel : ObservableObject
 {
     private readonly SafetyController _safety;
     private readonly RecordingStore _recordings;
     private readonly DispatcherTimer _timer;
 
-    public OpenFirmwareViewModel(LiveStatus live, SafetyController safety, RecordingStore recordings)
+    public FirmwareViewModel(LiveStatus live, SafetyController safety, RecordingStore recordings)
     {
         Live = live;
         _recordings = recordings;
@@ -127,6 +127,8 @@ public sealed partial class OpenFirmwareViewModel : ObservableObject
     public LiveStatus Live { get; }
 
     public IReadOnlyList<BeltRow> Rows { get; }
+
+    [ObservableProperty] public partial FirmwareReport Report { get; set; } = FirmwareReport.From(new SafetyStatus());
 
     /// <summary>The robot's flags, one line each.</summary>
     [ObservableProperty] public partial IReadOnlyList<string> Warnings { get; set; } = [];
@@ -195,7 +197,7 @@ public sealed partial class OpenFirmwareViewModel : ObservableObject
     {
         if (row is not null)
         {
-            Message = _safety.RequestBelt(row.Which, row.Wanted, "Open firmware page").Message;
+            Message = _safety.RequestBelt(row.Which, row.Wanted, "Firmware page").Message;
             Refresh();
         }
     }
@@ -204,6 +206,12 @@ public sealed partial class OpenFirmwareViewModel : ObservableObject
     {
         var status = _safety.Status;
         var firmware = status is { IsConnected: true } ? status.Firmware : null;
+        var report = FirmwareReport.From(status);
+        if (!report.SameAs(Report))
+        {
+            Report = report; // only when it changed: a screen reader keeps its place in the list
+        }
+
         var read = firmware is { IsOpen: true, AllFlags: not null };
         var texts = read ? firmware!.FlagTexts : [];
         if (!texts.SequenceEqual(Warnings))

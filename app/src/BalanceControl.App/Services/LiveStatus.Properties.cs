@@ -402,6 +402,9 @@ public sealed partial class LiveStatus
     /// <summary>The support for the open firmware 2.x is switched on (Settings, Experimental).</summary>
     [ObservableProperty] public partial bool OpenFirmwareOn { get; set; }
 
+    /// <summary>The robot said which program it runs, or the support for the open firmware is on: the Firmware page is in the menu.</summary>
+    [ObservableProperty] public partial bool HasFirmwarePage { get; set; }
+
     /// <summary>The robot runs an open firmware the app knows, and its support is on: turns by angle can be offered.</summary>
     [ObservableProperty] public partial bool HasTurns { get; set; }
 

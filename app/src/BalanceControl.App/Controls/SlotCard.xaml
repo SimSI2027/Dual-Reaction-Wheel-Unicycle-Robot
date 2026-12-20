@@ -1,0 +1,45 @@
+<UserControl
+    x:Class="BalanceControl.App.Controls.SlotCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:BalanceControl.App.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:s="clr-namespace:BalanceControl.App.Services"
+    Focusable="False"
+    mc:Ignorable="d">
+    <!--  One place for a program in the robot (a FirmwareSlot). What the robot does not say is said in words, never left blank.  -->
+    <Border Style="{StaticResource Card}" AutomationProperties.Name="{Binding Title}">
+        <StackPanel>
+            <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource Text.Caption}" Text="{Binding Title}" />
+            <TextBlock Style="{StaticResource Text.Subtitle}" Text="{Binding ProgramText}" />
+            <TextBlock Margin="{StaticResource Gap.Above.XS}" Style="{StaticResource Text.Secondary}" Text="{Binding Note}" />
+            <!--  Nothing is known about the program: then its place and its checksum are not asked after either.  -->
+            <Grid Margin="{StaticResource Gap.Above.M}" Visibility="{Binding Program, Converter={StaticResource VisibleWhen}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="{StaticResource Size.Column.ValueWidth}" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Style="{StaticResource Text.Secondary}" Text="Slot" />
+                <TextBlock Grid.Column="1" Style="{StaticResource Text.Body}" Text="{Binding PlaceText}" AutomationProperties.Name="{Binding PlaceText, StringFormat='Slot: {0}'}" />
+                <TextBlock Grid.Row="1" Style="{StaticResource Text.Secondary}" Text="Checksum" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ChecksumText}" AutomationProperties.Name="{Binding ChecksumText, StringFormat='Checksum: {0}'}">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Mono}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Checksum}" Value="{x:Null}">
+                                    <Setter Property="FontFamily" Value="{StaticResource Font.Text}" />
+                                    <Setter Property="FontSize" Value="{StaticResource FontSize.Body}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -516,6 +516,9 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         HasZeroCommands = view.HasZeroCommands;
         CalibrationNote = status.CalibrationNote;
         OpenFirmwareOn = status.OpenFirmwareSupport;
+
+        // For every robot that said which program it runs; it stays after a disconnect, so the page does not go away under one's hands.
+        HasFirmwarePage = OpenFirmwareOn || (status.IsConnected ? status.Firmware is not null : HasFirmwarePage);
         HasTurns = status is { OpenFirmwareSupport: true, Firmware.OpenCommands: true };
         IsTurningBy = status.Turning;
         TurnNote = status.TurnNote;
