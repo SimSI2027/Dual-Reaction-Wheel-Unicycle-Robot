@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using System.Windows.Media;
 using System.Xml.Linq;
+using BalanceControl.App.Services;
 
 namespace BalanceControl.App.Tests;
 
@@ -132,6 +133,59 @@ public sealed partial class DesignSystemTests
     {
         var colours = Colours(file);
         Assert.True(Contrast(colours["Brush.StopForeground"], colours["Brush.Stop"]) >= 4.5);
+    }
+
+    /// <summary>Controls are ink (owner question D2): a label on a filled control, and a pressed key, read well; and neither is an axis or a state.</summary>
+    [Theory]
+    [InlineData("Resources/Colors.Light.xaml", "#FFFFFF")]
+    [InlineData("Resources/Colors.Dark.xaml", "#2B2B2B")]
+    public void Controls_are_ink_and_their_labels_are_readable(string file, string card)
+    {
+        var colours = Colours(file);
+        var surface = Parse(card);
+        foreach (var (fill, label) in new[] { ("Brush.Ink", "Brush.OnInk"), ("Brush.KeyActive", "Brush.KeyActiveForeground"), ("Brush.PadActive", "Brush.PadActiveForeground") })
+        {
+            Assert.Equal(colours["Brush.Ink"], colours[fill]);
+            Assert.True(Contrast(colours[label], colours[fill]) >= 4.5, $"{label} on {fill}");
+            Assert.True(Contrast(colours[fill], surface) >= 3, $"{fill} on {card}");
+        }
+
+        // Under the pointer and pressed, the ink lets some of the card through: the label must still read.
+        foreach (var (key, value) in InkAccent.Resources(colours["Brush.Ink"], colours["Brush.OnInk"]))
+        {
+            if (value is SolidColorBrush brush && key.StartsWith("AccentFillColor", StringComparison.Ordinal))
+            {
+                Assert.True(Contrast(colours["Brush.OnInk"], Over(brush.Color, brush.Opacity, surface)) >= 4.5, key);
+            }
+        }
+    }
+
+    [Fact]
+    public void The_windows_accent_colour_is_never_taken()
+    {
+        var theme = Sources.Read("Services/ThemeController.cs");
+        Assert.DoesNotContain("updateAccent: true", theme, StringComparison.Ordinal);
+        Assert.DoesNotContain("updateAccents: true", theme, StringComparison.Ordinal);
+        Assert.Equal(2, theme.Split("UseInk(theme);").Length - 1); // with a new theme, and when the same one is applied again
+
+        // A contrast theme switched on while the app is open: the ink is taken away before the system's colours come.
+        Assert.True(theme.IndexOf("InkAccent.Remove(", StringComparison.Ordinal) is var removed && removed > 0
+            && removed < theme.IndexOf("updateAccent: contrast", StringComparison.Ordinal));
+        var resources = new System.Windows.ResourceDictionary { ["Other"] = 1 };
+        foreach (var (key, value) in InkAccent.Resources(Colors.Black, Colors.White))
+        {
+            resources[key] = value;
+        }
+
+        InkAccent.Remove(resources);
+        Assert.Equal(["Other"], resources.Keys.Cast<string>());
+        Assert.DoesNotContain(Sources.Files("*.cs"), f => File.ReadAllText(f).Contains("ApplySystemAccent", StringComparison.Ordinal));
+    }
+
+    private static Color Over(Color top, double opacity, Color under)
+    {
+        byte Mix(byte a, byte b) => (byte)Math.Round((a * opacity) + (b * (1 - opacity)));
+        return Color.FromRgb(Mix(top.R, under.R), Mix(top.G, under.G), Mix(top.B, under.B));
     }
 
     private static HashSet<string> Keys(string file) =>

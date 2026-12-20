@@ -35,7 +35,7 @@ All in `app/src/BalanceControl.App/Resources/`. Views use keys only: `DesignSyst
 | The picture | `Brush.Scene.Body`, `.BodyEdge`, `.Wheel`, `.WheelSide`, `.Floor`, `.FloorLine`, `.Plumb`, `.Shadow` | now. The robot has no colour of its own |
 | State | `Brush.Safe`, `.Caution`, `.Critical`, `.Demo`, `.Neutral`, each with `…Background` and, for text on a card, `…OnSurface` | unchanged, 4.5 : 1 as text (tested) |
 | Stop | `Brush.Stop`, `.StopHover`, `.StopPressed`, `.StopForeground`, `.StopBorder`, `.StopDisabled` | unchanged |
-| Brand | `Brush.Ink`, `Brush.OnInk`, `Brush.Brand.Ground`, `Brush.Brand.OnGround` | now as resources. **To do** (owner question D2): the controls' accent becomes ink, in `ThemeController` |
+| Brand | `Brush.Ink`, `Brush.OnInk`, `Brush.Brand.Ground`, `Brush.Brand.OnGround` | now. `InkAccent` puts the ink into the control library in light and dark: buttons, toggles, the selected page, pressed keys. A contrast theme keeps the colours Windows gives its controls |
 | Charts and gauges | `Brush.Chart.*`, `Brush.Gauge.*` | `Brush.Chart.Roll` is the roll blue now. **To do**: the charts take the axis colours by what they show |
 | Surfaces and text | WPF UI's own (`CardBackgroundFillColorDefaultBrush`, `TextFillColorPrimaryBrush`, …) | unchanged |
 

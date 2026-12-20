@@ -36,3 +36,10 @@ starts that worked and starts refused, and the difference in %. Definitions at t
 - Looked at in light 100 %, light 200 %, dark 100 % and contrast 200 %: the page scrolls at 960 × 640, STOP stays.
 - **How the pictures are made in clean-room mode**: the guard allows nothing in the local build folder, so the app is built a second time into `build/app` (`dotnet build -c Release -p:ArtifactsPath=…`) and run from there with `--screenshots`
   (demo mode, throw-away settings). Nothing of the local folder is read or started.
+
+## Step 2, C1 (D2): controls in ink (done)
+
+- Buttons, toggles, radio buttons, the selected page, pressed keys and the direction pad are ink in light and dark (`InkAccent`, called by `ThemeController`). The Windows accent colour is no longer read there, also when it changes while the app is open.
+- **High contrast is left as it was.** The plan asked for ink there too. The control library fills its controls from the contrast theme itself, so our label colour on its fill could have been unreadable in some themes. Switching to a contrast
+  theme takes every ink resource out first.
+- Tests: labels on ink at least 4.5 : 1, at rest, under the pointer and pressed; ink on a card at least 3 : 1; nothing of it left behind for a contrast theme. Looked at in all three themes. Not tried: a real contrast theme switched on by hand.

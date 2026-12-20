@@ -37,6 +37,7 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Controls are black on white, or white on black**, no longer in the Windows accent colour: colour in the app now always means an axis or a state. High contrast themes are unchanged.
 - **A new icon**: the robot's own outline ([brand](docs/design/BRAND.md#the-mark)).
 - The wheel limit is said the same way everywhere and comes from one place: "the app stops above 60", "above 100 while turning". The limit itself is unchanged.
 - Reasons 20 and 21 of firmware 2.x have their own words: its start window is not that of 1.x.

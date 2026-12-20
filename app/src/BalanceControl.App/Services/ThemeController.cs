@@ -9,7 +9,8 @@ namespace BalanceControl.App.Services;
 
 /// <summary>
 /// Applies System, Light or Dark (and high contrast whenever Windows uses it) to WPF UI and swaps
-/// the app's semantic colour dictionary to match.
+/// the app's semantic colour dictionary to match. Controls take the theme's ink (<see cref="InkAccent"/>), never the
+/// Windows accent colour; a contrast theme keeps its own.
 /// </summary>
 public sealed class ThemeController
 {
@@ -111,7 +112,7 @@ public sealed class ThemeController
             theme = ApplicationThemeManager.GetSystemTheme() == SystemTheme.Dark ? ApplicationTheme.Dark : ApplicationTheme.Light;
             if (loaded && Backdrop != WindowBackdropType.None)
             {
-                SystemThemeWatcher.Watch(_window!, Backdrop, updateAccents: true);
+                SystemThemeWatcher.Watch(_window!, Backdrop, updateAccents: false); // controls are in ink (InkAccent)
                 _watching = true;
             }
         }
@@ -128,7 +129,14 @@ public sealed class ThemeController
             stale.WindowBackdropType = WindowBackdropType.None;
         }
 
-        ApplicationThemeManager.Apply(theme, backdrop, updateAccent: true);
+        // A contrast theme keeps the colours Windows gives its controls; the ink of the theme before it goes first.
+        var contrast = theme == ApplicationTheme.HighContrast;
+        if (contrast)
+        {
+            InkAccent.Remove(Application.Current.Resources);
+        }
+
+        ApplicationThemeManager.Apply(theme, backdrop, updateAccent: contrast);
         UseSemantic(theme, reload);
         if (loaded)
         {
@@ -158,6 +166,7 @@ public sealed class ThemeController
         var wanted = new Uri($"pack://application:,,,/BalanceControl;component/{SemanticPrefix}{name}.xaml", UriKind.Absolute);
         if (current?.Source == wanted && !reload)
         {
+            UseInk(theme);
             return;
         }
 
@@ -169,6 +178,16 @@ public sealed class ThemeController
         else
         {
             dictionaries[dictionaries.IndexOf(current)] = replacement;
+        }
+
+        UseInk(theme);
+    }
+
+    private static void UseInk(ApplicationTheme theme)
+    {
+        if (theme != ApplicationTheme.HighContrast)
+        {
+            InkAccent.Apply(Application.Current.Resources);
         }
     }
 }

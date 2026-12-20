@@ -41,11 +41,11 @@
     <SolidColorBrush x:Key="Brush.Gauge.Rim" Color="#E0E0E0" />
     <SolidColorBrush x:Key="Brush.Key" Color="#FFFFFF" />
     <SolidColorBrush x:Key="Brush.KeyBorder" Color="#D1D1D1" />
-    <SolidColorBrush x:Key="Brush.KeyActive" Color="#005FB8" />
+    <SolidColorBrush x:Key="Brush.KeyActive" Color="#1B1B1B" />
     <SolidColorBrush x:Key="Brush.KeyActiveForeground" Color="#FFFFFF" />
     <SolidColorBrush x:Key="Brush.Pad" Color="#F7F7F7" />
     <SolidColorBrush x:Key="Brush.PadBorder" Color="#E0E0E0" />
-    <SolidColorBrush x:Key="Brush.PadActive" Color="#005FB8" />
+    <SolidColorBrush x:Key="Brush.PadActive" Color="#1B1B1B" />
     <SolidColorBrush x:Key="Brush.PadActiveForeground" Color="#FFFFFF" />
     <SolidColorBrush x:Key="Brush.PadLocked" Color="#FFF4CE" />
     <SolidColorBrush x:Key="Brush.StatusBar" Color="#F3F3F3" />
@@ -69,7 +69,7 @@
     <SolidColorBrush x:Key="Brush.Scene.FloorLine" Color="#30000000" />
     <SolidColorBrush x:Key="Brush.Scene.Plumb" Color="#1B1B1B" />
     <SolidColorBrush x:Key="Brush.Scene.Shadow" Color="#30000000" />
-    <!--  Ink: the brand's accent for controls (owner question D2; not applied to the controls yet). Brand ground: the mark's tile.  -->
+    <!--  Ink: the brand's accent for controls (InkAccent puts it into the control library). Brand ground: the mark's tile.  -->
     <SolidColorBrush x:Key="Brush.Ink" Color="#1B1B1B" />
     <SolidColorBrush x:Key="Brush.OnInk" Color="#FFFFFF" />
     <SolidColorBrush x:Key="Brush.Brand.Ground" Color="#1D2026" />
