@@ -52,7 +52,7 @@
                         Style="{StaticResource Scene}"
                         Axes="{Binding Live.Axes}"
                         StopLean="{Binding Live.StopLean}"
-                        ToolTip="The robot seen from the front right. It leans as the readings say, and each wheel turns with its reading. The push is worked out from the status lines; which way is positive follows the sign of the readings." />
+                        ToolTip="It leans as the readings say, and each wheel turns with its reading. The push is worked out from the status lines; which way is positive follows the sign of the readings." />
                 </DockPanel>
             </Border>
 

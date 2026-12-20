@@ -85,6 +85,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty] public partial ThemeChoice Theme { get; set; }
 
+    [ObservableProperty] public partial bool SceneFromBehind { get; set; }
+
     [ObservableProperty] public partial bool AllowUnverifiedSpeeds { get; set; }
 
     [ObservableProperty] public partial double SpeedLimit { get; set; }
@@ -159,6 +161,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             _settings.Update(s => s with { Theme = value });
             _theme.Apply(value);
+        }
+    }
+
+    partial void OnSceneFromBehindChanged(bool value)
+    {
+        if (!_loading)
+        {
+            _settings.Update(s => s with { SceneFromBehind = value });
         }
     }
 
@@ -265,6 +275,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         CountdownStart = s.CountdownStart;
         BenchDay = s.BenchDay;
         Theme = s.Theme;
+        SceneFromBehind = s.SceneFromBehind;
         AllowUnverifiedSpeeds = s.AllowUnverifiedSpeeds;
         SpeedLimit = s.SpeedLimit / 100.0;
         DemoMode = _session.DemoMode;

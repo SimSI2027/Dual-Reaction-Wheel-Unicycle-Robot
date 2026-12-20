@@ -220,6 +220,7 @@
     <Style x:Key="Scene" TargetType="c:RobotScene">
         <Setter Property="TextElement.FontFamily" Value="{StaticResource Font.Text}" />
         <Setter Property="LabelFontSize" Value="{StaticResource FontSize.Caption}" />
+        <Setter Property="FromBehind" Value="{Binding Live.SceneFromBehind}" />
         <Setter Property="Body" Value="{DynamicResource Brush.Scene.Body}" />
         <Setter Property="BodyEdge" Value="{DynamicResource Brush.Scene.BodyEdge}" />
         <Setter Property="Floor" Value="{DynamicResource Brush.Scene.Floor}" />

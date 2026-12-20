@@ -11,6 +11,7 @@ project uses [Semantic Versioning](https://semver.org/).
 
 - **The robot on the Drive page**: the Robot page's picture, small, with all three axes and their pushes under it, so that a run can be watched where it is driven. Beside it the run's time fills up to the moment the app stops it.
   STOP is first in the side column, the arm state under it. Tried in the simulator, not on a robot ([screens](docs/design/SCREENS.md#drive)).
+- **See the robot from behind**: a switch in Settings. And a robot that lies towards you is no longer drawn over the words under its picture.
 - **After a stop**, the last run's card shows the robot as it was when it stopped, with both leans. Tried in the simulator.
 - **Test conductor**: a dot for each step, instructions of at most twelve words, the robot's picture, what was heard and what it did, a bar for the ten-second holds, and a summary at the end. Tried in the simulator.
 - **Countdown start**: a bar under the word runs down to "Go!", and after it the robot's picture and the run's time are on the same view. The count itself is unchanged. Tried in the simulator.

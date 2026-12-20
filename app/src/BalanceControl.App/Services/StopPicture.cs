@@ -21,7 +21,8 @@ public sealed class StopPicture
         ? $"{(_seen ? "Where it was when it stopped" : "The last reading that arrived before it stopped")}: sideways {at.Roll.LeanText}, front to back {at.Pitch.LeanText}."
         : string.Empty;
 
-    public void Update(bool running, AxesFrame? now)
+    /// <param name="linkLost">The run ended with the link: the reading at hand is an old one, however fresh it looks.</param>
+    public void Update(bool running, AxesFrame? now, bool linkLost = false)
     {
         if (running)
         {
@@ -34,7 +35,7 @@ public sealed class StopPicture
         }
         else if (_wasRunning)
         {
-            _seen = now is { Live: true };
+            _seen = now is { Live: true } && !linkLost;
             At = _seen ? now : _inRun;
         }
 

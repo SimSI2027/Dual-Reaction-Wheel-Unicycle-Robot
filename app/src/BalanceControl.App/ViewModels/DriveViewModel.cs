@@ -162,6 +162,7 @@ public sealed partial class DriveViewModel : ObservableObject
         BackKey = KeyName(s.Keys.Back);
         LeftKey = KeyName(s.Keys.Left);
         RightKey = KeyName(s.Keys.Right);
+        Live.SceneFromBehind = s.SceneFromBehind;
         if (!Live.HasSpeed)
         {
             return; // this robot has one fixed speed; the slider is hidden and keeps the other robot's values

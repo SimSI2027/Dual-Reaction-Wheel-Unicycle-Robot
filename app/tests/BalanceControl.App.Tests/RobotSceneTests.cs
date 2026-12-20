@@ -24,18 +24,53 @@ public sealed class RobotSceneTests
         Assert.Equal(100, RobotScene.Lean(new Vector3D(0, 0, 100), 17, 23).Length, 6); // nothing stretches
     }
 
-    [Fact]
-    public void Up_is_up_in_the_picture_and_both_directions_of_falling_show()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Up_is_up_in_the_picture_and_both_directions_of_falling_show(bool behind)
     {
-        var origin = RobotScene.Flat(default);
-        var up = RobotScene.Flat(new Vector3D(0, 0, 100));
+        var camera = behind ? RobotScene.Behind : RobotScene.InFront;
+        var origin = camera.Flat(default);
+        var up = camera.Flat(new Vector3D(0, 0, 100));
         Assert.Equal(origin.X, up.X, 6);
         Assert.True(up.Y < origin.Y - 90);
 
         // Forward and sideways both move a point well across the picture: neither lean hides behind the other.
-        Assert.True(Math.Abs(RobotScene.Flat(new Vector3D(100, 0, 0)).X) > 50);
-        Assert.True(Math.Abs(RobotScene.Flat(new Vector3D(0, 100, 0)).X) > 50);
+        Assert.True(Math.Abs(camera.Flat(new Vector3D(100, 0, 0)).X) > 50);
+        Assert.True(Math.Abs(camera.Flat(new Vector3D(0, 100, 0)).X) > 50);
     }
+
+    /// <summary>The same lean: towards the one who looks from in front, away from the one behind; left and right change places.</summary>
+    [Fact]
+    public void From_behind_the_same_lean_goes_the_other_way()
+    {
+        var (forward, aside) = (new Vector3D(100, 0, 0), new Vector3D(0, 100, 0));
+        Assert.True(RobotScene.InFront.Flat(forward).Y > 0); // nearer is lower in the picture
+        Assert.True(RobotScene.Behind.Flat(forward).Y < 0);
+        Assert.True(RobotScene.InFront.Flat(aside).X > 50);
+        Assert.True(RobotScene.Behind.Flat(aside).X < -50);
+        Assert.False(new AppSettings().SceneFromBehind);
+        Assert.Contains("Property=\"FromBehind\" Value=\"{Binding Live.SceneFromBehind}\"", Sources.Read("Resources/Styles.xaml"), StringComparison.Ordinal); // every picture alike
+    }
+
+    /// <summary>Whatever way it lies, it lies inside its picture: not over the words under it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Standing_or_lying_it_stays_inside_its_picture(bool behind) => OnUiThread(() =>
+    {
+        foreach (var (roll, pitch) in new (double, double)[] { (0, 0), (8, -8), (0, -95), (0, 95), (90, 0), (-90, 0), (60, 60), (-60, -60) })
+        {
+            var scene = new RobotScene { FromBehind = behind, Still = true, Axes = Frame(roll, pitch, 30, -30, 5, push: true) };
+            scene.Measure(new Size(460, 440));
+            scene.Arrange(new Rect(scene.DesiredSize));
+            scene.UpdateLayout();
+            var drawn = System.Windows.Media.VisualTreeHelper.GetDrawing(scene).Bounds;
+            var room = new Rect(scene.RenderSize);
+            room.Inflate(2, 2);
+            Assert.True(room.Contains(drawn), $"{roll}, {pitch}: {drawn} in {room}");
+        }
+    });
 
     [Theory]
     [InlineData(0, 0)]
@@ -143,6 +178,11 @@ public sealed class RobotSceneTests
         picture.Update(false, inRun with { Live = false });
         Assert.Same(inRun, picture.At);
         Assert.StartsWith("The last reading that arrived before it stopped: ", picture.Text, StringComparison.Ordinal); // not more than is known
+
+        picture.Update(true, before);
+        picture.Update(true, inRun);
+        picture.Update(false, inRun, linkLost: true); // the last reading still looks fresh when the link drops
+        Assert.StartsWith("The last reading that arrived", picture.Text, StringComparison.Ordinal);
     }
 
     [Fact]

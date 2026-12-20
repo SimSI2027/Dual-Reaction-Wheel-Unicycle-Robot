@@ -50,6 +50,19 @@
 
         <ui:CardControl Margin="{StaticResource Gap.Below.XS}">
             <ui:CardControl.Icon>
+                <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Robot}" />
+            </ui:CardControl.Icon>
+            <ui:CardControl.Header>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Text.Body}" Text="See the robot from behind" />
+                    <TextBlock Style="{StaticResource Text.Caption}" Text="For when you stand behind it. Its front is the side that positive front-to-back readings lean to; that is not confirmed on the real robot yet." />
+                </StackPanel>
+            </ui:CardControl.Header>
+            <ui:ToggleSwitch IsChecked="{Binding SceneFromBehind}" AutomationProperties.Name="See the robot from behind" />
+        </ui:CardControl>
+
+        <ui:CardControl Margin="{StaticResource Gap.Below.XS}">
+            <ui:CardControl.Icon>
                 <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Volume}" />
             </ui:CardControl.Icon>
             <ui:CardControl.Header>

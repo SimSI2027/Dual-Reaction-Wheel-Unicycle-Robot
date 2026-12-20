@@ -573,7 +573,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         var axes = _axes.Update(snapshot);
         Axes = axes;
         HasAxes = axes is not null;
-        _stop.Update(status.IsRunning, axes);
+        _stop.Update(status.IsRunning, axes, linkLost: status.LastRun is { By: StoppedBy.Link });
         StoppedAxes = _stop.At;
         StoppedText = _stop.Text;
         HasStoppedAxes = _stop.At is not null && status is { IsArmed: false, LastRun: not null };

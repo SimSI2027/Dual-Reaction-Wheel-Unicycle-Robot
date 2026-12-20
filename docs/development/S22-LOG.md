@@ -111,3 +111,13 @@ starts that worked and starts refused, and the difference in %. Definitions at t
 - The first version kept the last reading *during* the run. The screenshot gave it away: "the app stopped it, 10.0° away" beside "sideways +0.2°". The reading that trips a limit is the one that ends the run; it is kept now,
   and a test holds it. When no reading came with the stop (a lost link), the last one stands in, and the card says
   "the last reading that arrived before it stopped", not where the robot was.
+
+## Step 2, B4 (e): the robot from behind (done)
+
+![The same robot from behind, simulated](../design/screens/robot-behind-light.png)
+
+- A switch in Settings, not on the Robot page: that page has no button, and a test holds it.
+- Found on the way, in the front view as well: a robot lying towards the viewer was drawn over the caption. The picture now moves over and shrinks as far as needed; a test draws eight ways of standing and lying from
+  both sides and compares the drawing's bounds with its place.
+- After a lost link the last reading looks fresh for a moment, so the card claimed to know where the robot was. Who ended the run decides the words now.
+- B4 (a), (b) and (d) wait for the bench day and for firmware that reports it.

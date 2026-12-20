@@ -51,6 +51,9 @@ public sealed record AppSettings
 
     public ThemeChoice Theme { get; init; } = ThemeChoice.System;
 
+    /// <summary>The robot's picture is seen from behind, not from the front.</summary>
+    public bool SceneFromBehind { get; init; }
+
     public bool DemoMode { get; init; }
 
     /// <summary>Off: only the verified speed (6.00) is sent. On: 5.25 up to the speed limit.</summary>

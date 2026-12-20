@@ -178,6 +178,9 @@ public sealed partial class LiveStatus
 
     [ObservableProperty] public partial bool HasAxes { get; set; }
 
+    /// <summary>The robot's picture is seen from behind (Settings).</summary>
+    [ObservableProperty] public partial bool SceneFromBehind { get; set; }
+
     /// <summary>The lean at which the app stops a run: the outer ring of the picture, the full scale of a lean bar.</summary>
     [ObservableProperty] public partial double StopLean { get; set; } = 8;
 

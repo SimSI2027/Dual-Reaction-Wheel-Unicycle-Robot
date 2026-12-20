@@ -61,9 +61,12 @@ public sealed class RobotScene : FrameworkElement
     public static readonly DependencyProperty YawSoftProperty = Paint(nameof(YawSoft), Brushes.PaleTurquoise);
     public static readonly DependencyProperty SubtleProperty = Paint(nameof(Subtle), Brushes.DimGray);
 
-    /// <summary>Where the picture is seen from: in front and to the right of the robot, a little above it. Degrees.</summary>
-    internal const double Azimuth = -38;
-    internal const double Elevation = 17;
+    public static readonly DependencyProperty FromBehindProperty = DependencyProperty.Register(
+        nameof(FromBehind), typeof(bool), typeof(RobotScene), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>Where the picture is seen from, always a little above it and from the same side: in front of the robot, or behind it.</summary>
+    internal static readonly Camera InFront = new(-38, 17);
+    internal static readonly Camera Behind = new(-142, 17);
 
     /// <summary>An arrow reaches its full length (<see cref="FullSweep"/>) at this push; shorter ones grow with its square root, so that a small push still shows.</summary>
     internal const double FullPush = AxesMonitor.FullPush;
@@ -81,9 +84,6 @@ public sealed class RobotScene : FrameworkElement
     private const double NoDataOpacity = 0.45;
     private const double Settled = 0.01;
 
-    private static readonly Vector3D Right;
-    private static readonly Vector3D Up;
-    private static readonly Vector3D Toward;
     private static readonly Vector3D X = new(1, 0, 0);
     private static readonly Vector3D Y = new(0, 1, 0);
     private static readonly Vector3D Z = new(0, 0, 1);
@@ -94,13 +94,32 @@ public sealed class RobotScene : FrameworkElement
     private TimeSpan? _lastRender;
     private bool _ticking;
 
-    static RobotScene()
+    /// <summary>A direction the picture is seen from, in degrees: round the robot from its front, and above the floor.</summary>
+    internal sealed class Camera
     {
-        var (a, e) = (Azimuth * Math.PI / 180, Elevation * Math.PI / 180);
-        Right = new Vector3D(-Math.Sin(a), Math.Cos(a), 0);
-        Up = new Vector3D(-Math.Sin(e) * Math.Cos(a), -Math.Sin(e) * Math.Sin(a), Math.Cos(e));
-        Toward = new Vector3D(Math.Cos(e) * Math.Cos(a), Math.Cos(e) * Math.Sin(a), Math.Sin(e));
+        public Camera(double azimuth, double elevation)
+        {
+            var (a, e) = (azimuth * Math.PI / 180, elevation * Math.PI / 180);
+            Right = new Vector3D(-Math.Sin(a), Math.Cos(a), 0);
+            Up = new Vector3D(-Math.Sin(e) * Math.Cos(a), -Math.Sin(e) * Math.Sin(a), Math.Cos(e));
+            Toward = new Vector3D(Math.Cos(e) * Math.Cos(a), Math.Cos(e) * Math.Sin(a), Math.Sin(e));
+            Nearest = new Vector3D(Math.Cos(a), Math.Sin(a), 0);
+        }
+
+        public Vector3D Right { get; }
+
+        public Vector3D Up { get; }
+
+        public Vector3D Toward { get; }
+
+        /// <summary>On the floor, towards the one who looks.</summary>
+        public Vector3D Nearest { get; }
+
+        /// <summary>A point of the picture's space on the flat picture, in millimetres: x to the right, y down.</summary>
+        public Point Flat(Vector3D p) => new(Vector3D.DotProduct(p, Right), -Vector3D.DotProduct(p, Up));
     }
+
+    private Camera Seen => FromBehind ? Behind : InFront;
 
     public RobotScene()
     {
@@ -116,6 +135,9 @@ public sealed class RobotScene : FrameworkElement
 
     /// <summary>The names in the picture; off for a small one that sits beside its own legend.</summary>
     public bool ShowNames { get => (bool)GetValue(ShowNamesProperty); set => SetValue(ShowNamesProperty, value); }
+
+    /// <summary>The robot from behind, for someone who stands there.</summary>
+    public bool FromBehind { get => (bool)GetValue(FromBehindProperty); set => SetValue(FromBehindProperty, value); }
 
     /// <summary>One moment, kept: nothing glides or turns. For the picture of a run's end.</summary>
     public bool Still { get => (bool)GetValue(StillProperty); set => SetValue(StillProperty, value); }
@@ -172,8 +194,31 @@ public sealed class RobotScene : FrameworkElement
     /// <summary>A push as a share of an arrow's full length, -1 to 1.</summary>
     internal static double Share(double push) => Math.CopySign(Math.Sqrt(Math.Min(Math.Abs(push) / FullPush, 1)), push);
 
-    /// <summary>A point of the picture's space on the flat picture, in millimetres: x to the right, y down.</summary>
-    internal static Point Flat(Vector3D p) => new(Vector3D.DotProduct(p, Right), -Vector3D.DotProduct(p, Up));
+    /// <summary>
+    /// How far the picture moves over, in millimetres, and how much it shrinks, so that a robot that lies towards the viewer or far to one
+    /// side stays inside it with the floor. Nothing while it stands.
+    /// </summary>
+    private static (Vector Offset, double Shrink) Room(Camera camera, double sideways, double frontToBack)
+    {
+        (Vector3D Point, double Radius)[] ends =
+        [
+            ((X * -RobotShape.ReactionWheelOffset) + (Z * RobotShape.ReactionWheelHeight), RobotShape.ReactionWheelRadius + 16),
+            ((X * RobotShape.ReactionWheelOffset) + (Z * RobotShape.ReactionWheelHeight), RobotShape.ReactionWheelRadius + 16),
+            (Z * TurnHeight, TurnRadius + 8),
+        ];
+        double left = FloorRadius + 6, right = FloorRadius + 6, down = 0;
+        foreach (var (point, radius) in ends)
+        {
+            var at = camera.Flat(Lean(point, sideways, frontToBack));
+            left = Math.Max(left, radius - at.X);
+            right = Math.Max(right, at.X + radius);
+            down = Math.Max(down, at.Y + radius - ((ModelHeight / 2) - ModelMiddle));
+        }
+
+        var wide = left + right;
+        var aside = wide > ModelWidth ? (left - right) / 2 : Math.Max(0, left - (ModelWidth / 2)) - Math.Max(0, right - (ModelWidth / 2));
+        return (new Vector(aside, -down), Math.Min(1, ModelWidth / wide));
+    }
 
     /// <summary>The body's point after both leans, about the point where the wheel touches the floor.</summary>
     internal static Vector3D Lean(Vector3D p, double sideways, double frontToBack)
@@ -222,7 +267,8 @@ public sealed class RobotScene : FrameworkElement
             return;
         }
 
-        var view = new View(size, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        var room = Room(Seen, _shown[0], _shown[1]);
+        var view = new View(Seen, room, size, VisualTreeHelper.GetDpi(this).PixelsPerDip);
         var live = Axes is { Live: true };
         if (!live)
         {
@@ -355,7 +401,7 @@ public sealed class RobotScene : FrameworkElement
             if (ShowNames)
             {
                 var text = view.Text(string.Create(CultureInfo.CurrentCulture, $"{leans[i]:0.#}°"), LabelFontSize * 0.92, Subtle, this);
-                var at = view.At(Right * radius); // where a ring is widest in the picture
+                var at = view.At(view.Camera.Right * radius); // where a ring is widest in the picture
                 dc.DrawText(text, new Point(at.X + 3, at.Y - text.Height));
             }
         }
@@ -392,7 +438,7 @@ public sealed class RobotScene : FrameworkElement
 
     /// <summary>True vertical through the point the robot stands on: what the robot looks for.</summary>
     private void DrawPlumb(DrawingContext dc, View view) =>
-        dc.DrawLine(new Pen(Plumb, 1.25) { DashStyle = new DashStyle([5, 4], 0) }, view.At(default), view.At(Z * PlumbTop));
+        dc.DrawLine(new Pen(Plumb, 1.25) { DashStyle = new DashStyle([5, 4], 0) }, view.At(default), view.At(Z * (PlumbTop + (view.Offset.Y / view.Camera.Up.Z))));
 
     // ---- the robot ------------------------------------------------------------------------------------------
 
@@ -423,7 +469,7 @@ public sealed class RobotScene : FrameworkElement
             part.Draw();
         }
 
-        (double, Action) Part(Vector3D middle, Action draw) => (Vector3D.DotProduct(body(middle), Toward), draw);
+        (double, Action) Part(Vector3D middle, Action draw) => (Vector3D.DotProduct(body(middle), view.Camera.Toward), draw);
 
         void Strut(Vector3D from, Vector3D to) => dc.DrawLine(Round(BodyEdge, Math.Max(2, 5 * view.Scale)), view.At(body(from)), view.At(body(to)));
     }
@@ -446,7 +492,7 @@ public sealed class RobotScene : FrameworkElement
     private void DrawWheel(DrawingContext dc, View view, Func<Vector3D, Vector3D> body, Vector3D centre, Vector3D u, Vector3D v, double radius, double inner, double width, int spokes, double spin)
     {
         var axis = Vector3D.CrossProduct(u, v);
-        var facing = Vector3D.DotProduct(body(axis) - body(default), Toward) >= 0 ? 1 : -1;
+        var facing = Vector3D.DotProduct(body(axis) - body(default), view.Camera.Toward) >= 0 ? 1 : -1;
         var (front, back) = (centre + (axis * (facing * width / 2)), centre - (axis * (facing * width / 2)));
         Point[] Loop(Vector3D c, double r) => [.. Ring(c, u, v, r).Select(p => view.At(body(p)))];
 
@@ -476,14 +522,11 @@ public sealed class RobotScene : FrameworkElement
         var side = Y * -((RobotShape.DriveWheelWidth / 2) + 8);
         Arrow(dc, view, body, (Z * RobotShape.DriveWheelRadius) + side, Z, X, RobotShape.DriveWheelRadius + 15, _shown[3], Pitch, PitchSoft);
         Arrow(dc, view, body, Z * RobotShape.ReactionWheelHeight, Z, -Y, RobotShape.ReactionWheelRadius + 13, _shown[2], Roll, RollSoft);
-        Arrow(dc, view, body, Z * TurnHeight, TurnStart, Vector3D.CrossProduct(Z, TurnStart), TurnRadius, _shown[4], Yaw, YawSoft);
+        Arrow(dc, view, body, Z * TurnHeight, view.Camera.Nearest, Vector3D.CrossProduct(Z, view.Camera.Nearest), TurnRadius, _shown[4], Yaw, YawSoft);
     }
 
     private const double TurnHeight = RobotShape.ReactionWheelHeight + RobotShape.ReactionWheelRadius + 36;
     private const double TurnRadius = 54;
-
-    /// <summary>The turning arrow starts on the side the picture is seen from.</summary>
-    private static Vector3D TurnStart => new(Math.Cos(Azimuth * Math.PI / 180), Math.Sin(Azimuth * Math.PI / 180), 0);
 
     /// <summary>
     /// An arc about <paramref name="centre"/>, starting in the direction <paramref name="start"/> and turning towards
@@ -532,7 +575,7 @@ public sealed class RobotScene : FrameworkElement
         Centred("A", body((X * (-RobotShape.ReactionWheelOffset + (above * Math.Sin(tilt)) - 16)) + (Z * (RobotShape.ReactionWheelHeight + (above * Math.Cos(tilt))))), Plumb, bold: true);
         Centred("B", body((X * (RobotShape.ReactionWheelOffset - (above * Math.Sin(tilt)) + 16)) + (Z * (RobotShape.ReactionWheelHeight + (above * Math.Cos(tilt))))), Plumb, bold: true);
         Outward("Sideways", Y * -(FloorRadius + 6), Roll);
-        Outward("Front to back", X * (FloorRadius + 6), Pitch);
+        Outward("Front to back", X * ((FloorRadius + 6) * Math.Sign(view.Camera.Nearest.X)), Pitch); // at the near end of its line
         Centred("Turning", body(Z * (PlumbTop + 4)), Yaw, bold: true, lift: true);
 
         void Centred(string words, Vector3D where, Brush colour, bool bold, bool lift = false)
@@ -597,14 +640,18 @@ public sealed class RobotScene : FrameworkElement
     }
 
     /// <summary>The picture's space laid onto the element: millimetres to pixels, the floor's point below the middle.</summary>
-    private readonly struct View(Size size, double pixelsPerDip)
+    private readonly struct View(Camera camera, (Vector Offset, double Shrink) room, Size size, double pixelsPerDip)
     {
-        public double Scale { get; } = Math.Min(size.Width / ModelWidth, size.Height / ModelHeight);
+        public Camera Camera => camera;
+
+        public Vector Offset => room.Offset;
+
+        public double Scale { get; } = Math.Min(size.Width / ModelWidth, size.Height / ModelHeight) * room.Shrink;
 
         public Point At(Vector3D p)
         {
-            var flat = Flat(p);
-            return new Point((size.Width / 2) + (flat.X * Scale), (size.Height / 2) + ((flat.Y + ModelMiddle) * Scale));
+            var flat = camera.Flat(p);
+            return new Point((size.Width / 2) + ((flat.X + room.Offset.X) * Scale), (size.Height / 2) + ((flat.Y + room.Offset.Y + ModelMiddle) * Scale));
         }
 
         public Geometry Loop(IEnumerable<Vector3D> points)
