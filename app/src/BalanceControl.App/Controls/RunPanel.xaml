@@ -156,15 +156,7 @@
                             </WrapPanel>
                         </StackPanel>
                     </StackPanel>
-                    <!--  The run time that is left, as a bar that empties, and the lean. The wheels have their own card below.  -->
-                    <Grid Margin="{StaticResource Gap.Above.S}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <ProgressBar VerticalAlignment="Center" Style="{StaticResource Meter}" Value="{Binding Live.RunLeftPercent, Mode=OneWay}" AutomationProperties.Name="Run time left" AutomationProperties.HelpText="{Binding Live.RunLeftText}" />
-                        <TextBlock Grid.Column="1" Margin="{StaticResource Gap.Left.M}" Style="{StaticResource Text.Caption}" Text="{Binding Live.RunLeftText}" TextWrapping="NoWrap" />
-                    </Grid>
+                    <!--  The run's time is beside the picture; the wheels have their own card below.  -->
                     <TextBlock Margin="{StaticResource Gap.Above.XS}" Style="{StaticResource Text.Body}" Text="{Binding Live.LeanText}" />
                     <!--  Only with a firmware that has the command: the balance zero from the next five seconds of this run.  -->
                     <StackPanel Margin="{StaticResource Gap.Above.S}" Orientation="Horizontal" Visibility="{Binding Live.HasZeroCommands, Converter={StaticResource VisibleWhen}}">

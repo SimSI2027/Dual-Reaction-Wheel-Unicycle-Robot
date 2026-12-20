@@ -23,3 +23,16 @@ starts that worked and starts refused, and the difference in %. Definitions at t
 - **A new section in [BENCH-DAY-3](../firmware/BENCH-DAY-3.md#100-against-200)**: after 2.0.0 and once 1.0.0 is back, three runs of 30 s with the cable lifted.
 - Tests: `test_compare_firmware.py` (made-up runs with known numbers, 19 December, simulated runs; each of the seven parts passes), also in CI.
 - The limit for "settled" was first 0.3°: in simulation that was the ordinary slow sway and the times were chance (0.2 to 30 s). It is 0.5°, and 15 for the wheels.
+
+## Step 2, B1: the robot on the Drive page (done)
+
+![A run, simulated](../design/screens/drive-run-light.png)
+
+- **The picture** (`RobotPicture`): the Robot page's drawing, small, without names, at the top of the Drive page. Under it the three axes in their colours: lean sideways, lean front to back, A + B for turning, each with its push as a
+  number and a bar. A run can only be watched here, because leaving the page ends it.
+- **The run's time** fills beside it: "0:12 of 0:30", "Stops by itself at 0:30." (`RunTime`, tested). The bar in the run card that emptied is gone. The limit itself is where it was, in the safety controller.
+- **STOP, then the arm state, then the time** in the side column: STOP stays first and does not move. The arm card came from the top of the wide column, with the same buttons and bindings.
+- Nothing that is sent changed, and no code under `Core/Safety`. One existing test was changed: the time bar's name for screen readers is now on the page ("Run time"), no longer in the run card ("Run time left").
+- Looked at in light 100 %, light 200 %, dark 100 % and contrast 200 %: the page scrolls at 960 × 640, STOP stays.
+- **How the pictures are made in clean-room mode**: the guard allows nothing in the local build folder, so the app is built a second time into `build/app` (`dotnet build -c Release -p:ArtifactsPath=…`) and run from there with `--screenshots`
+  (demo mode, throw-away settings). Nothing of the local folder is read or started.

@@ -9,6 +9,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **The robot on the Drive page**: the Robot page's picture, small, with all three axes and their pushes under it, so that a run can be watched where it is driven. Beside it the run's time fills up to the moment the app stops it.
+  STOP is first in the side column, the arm state under it. Tried in the simulator, not on a robot ([screens](docs/design/SCREENS.md#drive)).
 - **Bench day, an experimental setting, off by default**, for somebody alone with the unicycle: the app also ends a run at a reaction wheel above 40 later than 2 s after the start, at any reaction wheel at 60, and at a lean
   over 5°. It shows the reason and says it aloud, and listens for the word "stop" while armed. It can only stop sooner, never later; every other rule and every stop key stays. Tested in the simulator, not on a robot
   ([decisions](docs/development/decisions.md) 48).

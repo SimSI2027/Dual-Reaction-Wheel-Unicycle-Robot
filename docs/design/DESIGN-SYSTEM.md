@@ -97,6 +97,8 @@ In `Styles.xaml` unless a file is named.
 | **`AxisBar`** (`Controls/AxisBar.cs`) | a bar that starts in the middle, with a tick at nothing | a signed value against a full scale. Never for a value that cannot be negative |
 | **`Axis.Swatch`** | a 12 px square of an axis colour | beside a sentence about that axis |
 | **`RobotScene`** (`Controls/RobotScene.cs`) | the robot drawn in three dimensions with its three axes | now, on the Robot page. See [Screens, Robot](SCREENS.md#robot) |
+| **`RobotPicture`** (`Controls/RobotPicture.xaml`) | the same drawing, small and without names, with an `AxisTile` for each axis under it | where a run is watched: Drive. It only shows |
+| **`AxisTile`** (data template for an `AxisReading`) | an axis in a third of a card: colour key, name, one number, push bar | under the small picture |
 | `WheelSchematic` (`Controls/WheelSchematic.cs`) | the flat drawing with a dial for each wheel and its limits | where the limits matter: the wheels card on Dashboard and Drive |
 | `AttitudeIndicator` | the roll gauge of a robot with one balancing axis | the bicycle |
 | `Pill`, `PillButton` | a state in a few words, with icon and tone | status bar, card headers. A pill that leads somewhere is a `PillButton` (tested) |

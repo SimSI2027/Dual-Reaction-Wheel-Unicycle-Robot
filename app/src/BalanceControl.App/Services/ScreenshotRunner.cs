@@ -300,6 +300,12 @@ public sealed class ScreenshotRunner(
             input.PointerIntent = new DriveIntent(1, 0);
             await Settle(700);
             await Capture("state-unicycle-running");
+            input.PointerIntent = DriveIntent.None;
+            await ScrollTo<Controls.RobotScene>(); // a run as it is watched: the picture and the run's time
+            await Settle(1200);
+            await Capture("state-unicycle-run-watched");
+            input.PointerIntent = new DriveIntent(1, 0);
+            await Settle(500);
 
             // The wheel display: driving ahead, then in a turn, where the reaction wheels speed up and the limit is higher.
             await ScrollTo<Controls.WheelsPanel>();

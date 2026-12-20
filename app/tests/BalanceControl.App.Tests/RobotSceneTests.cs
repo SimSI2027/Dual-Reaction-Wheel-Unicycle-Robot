@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation.Peers;
 using System.Windows.Media.Media3D;
 using BalanceControl.App.Controls;
+using BalanceControl.App.Services;
 using BalanceControl.Core.Devices.Unicycle;
 using BalanceControl.Core.Telemetry;
 using Microsoft.Extensions.Time.Testing;
@@ -119,6 +120,42 @@ public sealed class RobotSceneTests
     public void A_bar_fills_one_half_from_the_middle_and_no_further(double? value, double full, double share) =>
         Assert.Equal(share, AxisBar.Share(value, full));
 
+    /// <summary>A run ends when the Drive page is left, so the picture that shows it has to be on that page.</summary>
+    [Fact]
+    public void The_drive_page_shows_the_robot_first_small_and_cannot_send_through_it()
+    {
+        var page = Sources.Read("Views/Pages/DrivePage.xaml");
+        var picture = page.IndexOf("<c:RobotPicture", StringComparison.Ordinal);
+        Assert.InRange(picture, 1, page.IndexOf("<c:RunPanel", StringComparison.Ordinal));
+        Assert.True(page.IndexOf("StopButton.Large", StringComparison.Ordinal) < page.IndexOf("x:Name=\"ArmGlyph\"", StringComparison.Ordinal)); // STOP is first in its column
+
+        var view = Sources.Read("Controls/RobotPicture.xaml");
+        Assert.Contains("ShowNames=\"False\"", view, StringComparison.Ordinal);
+        foreach (var axis in new[] { "Roll", "Pitch", "Yaw" })
+        {
+            Assert.Contains($"Content=\"{{Binding Live.Axes.{axis}}}\"", view, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("Command", view, StringComparison.Ordinal);
+        Assert.DoesNotContain("Button", view, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true, 30.0, 30, 0, "0:00 of 0:30")]
+    [InlineData(true, 17.9, 30, 40, "0:12 of 0:30")]
+    [InlineData(true, 0.4, 30, 99, "0:29 of 0:30")] // full only when it is over
+    [InlineData(true, -0.2, 30, 100, "0:30 of 0:30")]
+    [InlineData(true, 65.0, 90, 28, "0:25 of 1:30")]
+    [InlineData(false, null, 30, 0, "0:00 of 0:30")]
+    public void The_runs_time_fills_up_to_the_moment_it_stops(bool running, double? left, int limit, int percent, string clock)
+    {
+        var time = RunTime.Of(running, left is { } s ? TimeSpan.FromSeconds(s) : null, TimeSpan.FromSeconds(limit));
+        Assert.Equal(percent, time.Percent, 0.7);
+        Assert.Equal(clock, time.Clock);
+        Assert.Equal($"Stops by itself at {limit / 60}:{limit % 60:00}.", time.Stop);
+        Assert.Equal(new RunTime(0, string.Empty, string.Empty), RunTime.Of(running, null, TimeSpan.Zero)); // a robot that is not started by command
+    }
+
     /// <summary>The Robot page only shows: no command, no key, nothing that reaches the safety controller.</summary>
     [Fact]
     public void The_robot_page_cannot_send()
@@ -126,7 +163,7 @@ public sealed class RobotSceneTests
         var page = Sources.Read("Views/Pages/RobotPage.xaml");
         Assert.DoesNotContain("Command", page, StringComparison.Ordinal);
         Assert.DoesNotContain("Button", page, StringComparison.Ordinal);
-        foreach (var file in new[] { "Views/Pages/RobotPage.xaml.cs", "ViewModels/RobotViewModel.cs", "Controls/RobotScene.cs", "Controls/AxisBar.cs" })
+        foreach (var file in new[] { "Views/Pages/RobotPage.xaml.cs", "ViewModels/RobotViewModel.cs", "Controls/RobotScene.cs", "Controls/RobotPicture.xaml.cs", "Controls/AxisBar.cs" })
         {
             var code = Sources.Read(file);
             Assert.DoesNotContain("SafetyController", code, StringComparison.Ordinal);

@@ -1,0 +1,53 @@
+<UserControl
+    x:Class="BalanceControl.App.Controls.RobotPicture"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:BalanceControl.App.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="clr-namespace:BalanceControl.App.ViewModels"
+    d:DataContext="{d:DesignInstance vm:DriveViewModel}"
+    AutomationProperties.Name="The robot now"
+    Focusable="False"
+    mc:Ignorable="d">
+    <!--
+      The Robot page's picture where a run is watched: no names in it, so it stays readable when small; the three
+      axes stand under it in their colours, each with its push. Nothing here can send.
+    -->
+    <StackPanel Visibility="{Binding Live.HasAxes, Converter={StaticResource VisibleWhen}}">
+        <c:RobotScene
+            Height="{StaticResource Size.Scene.Small}"
+            TextElement.FontFamily="{StaticResource Font.Text}"
+            AutomationProperties.Name="The robot, drawn, with its three directions"
+            Axes="{Binding Live.Axes}"
+            Body="{DynamicResource Brush.Scene.Body}"
+            BodyEdge="{DynamicResource Brush.Scene.BodyEdge}"
+            Floor="{DynamicResource Brush.Scene.Floor}"
+            FloorLine="{DynamicResource Brush.Scene.FloorLine}"
+            LabelFontSize="{StaticResource FontSize.Caption}"
+            Pitch="{DynamicResource Brush.Axis.Pitch}"
+            PitchSoft="{DynamicResource Brush.Axis.PitchSoft}"
+            Plumb="{DynamicResource Brush.Scene.Plumb}"
+            Roll="{DynamicResource Brush.Axis.Roll}"
+            RollSoft="{DynamicResource Brush.Axis.RollSoft}"
+            Shadow="{DynamicResource Brush.Scene.Shadow}"
+            ShowNames="False"
+            StopLean="{Binding Live.StopLean}"
+            Subtle="{DynamicResource TextFillColorSecondaryBrush}"
+            ToolTip="Leans up to 10° are drawn 4 times larger. The dot on the floor lies under the robot's weight; the outer ring is the lean at which the app stops the run. An arrow is as long as the push. The Robot page explains all of it."
+            Wheel="{DynamicResource Brush.Scene.Wheel}"
+            WheelSide="{DynamicResource Brush.Scene.WheelSide}"
+            Yaw="{DynamicResource Brush.Axis.Yaw}"
+            YawSoft="{DynamicResource Brush.Axis.YawSoft}" />
+        <Grid Margin="{StaticResource Gap.Above.S}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <ContentControl Margin="{StaticResource Gap.Right.L}" Content="{Binding Live.Axes.Roll}" ContentTemplate="{StaticResource AxisTile}" Focusable="False" />
+            <ContentControl Grid.Column="1" Margin="{StaticResource Gap.Right.L}" Content="{Binding Live.Axes.Pitch}" ContentTemplate="{StaticResource AxisTile}" Focusable="False" />
+            <ContentControl Grid.Column="2" Content="{Binding Live.Axes.Yaw}" ContentTemplate="{StaticResource AxisTile}" Focusable="False" />
+        </Grid>
+    </StackPanel>
+</UserControl>

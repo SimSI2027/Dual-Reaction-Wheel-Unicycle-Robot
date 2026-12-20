@@ -350,8 +350,8 @@ public sealed partial class LiveStatus
     /// <summary>What happens now, or what Start is waiting for.</summary>
     [ObservableProperty] public partial string RunText { get; set; } = string.Empty;
 
-    /// <summary>The share of the run that is left, 0 to 100; 0 when not running.</summary>
-    [ObservableProperty] public partial double RunLeftPercent { get; set; }
+    /// <summary>How far the run is and when it stops, for the bar that fills.</summary>
+    [ObservableProperty] public partial RunTime RunTime { get; set; } = new(0, string.Empty, string.Empty);
 
     /// <summary>"26.6 s of 30 s left"; says the run length while not running.</summary>
     [ObservableProperty] public partial string RunLeftText { get; set; } = string.Empty;

@@ -148,7 +148,7 @@ public sealed class DrivingFeelTests
         Assert.Contains("Text=\"{Binding Input.IgnoredNote}\"", page, StringComparison.Ordinal);
         Assert.Contains("Text=\"{Binding Live.AcceptedText}\"", page, StringComparison.Ordinal);
         var panel = Sources.Read("Controls/RunPanel.xaml");
-        Assert.Contains("AutomationProperties.Name=\"Run time left\"", panel, StringComparison.Ordinal);
+        Assert.Contains("AutomationProperties.Name=\"Run time\" AutomationProperties.HelpText", page, StringComparison.Ordinal);
         Assert.Contains("AutomationProperties.Name=\"Firmware\"", panel, StringComparison.Ordinal);
         Assert.Contains("AutomationProperties.Name=\"Calm settings\"", panel, StringComparison.Ordinal);
     }

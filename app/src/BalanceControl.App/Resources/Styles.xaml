@@ -563,4 +563,42 @@
             </DataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>
+    <!--
+      The same axis in the space of a third of a card, under the small picture: the name, one number, the push.
+      Turning has no angle, so its number is what the two wheels do together.
+    -->
+    <DataTemplate x:Key="AxisTile" DataType="{x:Type t:AxisReading}">
+        <StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <Border x:Name="Key" Margin="{StaticResource Gap.Right.S}" VerticalAlignment="Center" Style="{StaticResource Axis.Swatch}" />
+                <TextBlock Style="{StaticResource Text.BodyStrong}" Text="{Binding Name}" TextWrapping="NoWrap" />
+            </StackPanel>
+            <TextBlock x:Name="Number" AutomationProperties.Name="{Binding LeanText, StringFormat='Lean {0}'}" Style="{StaticResource Text.Readout}" Text="{Binding LeanText}" TextWrapping="NoWrap" />
+            <c:AxisBar x:Name="PushBar" Height="{StaticResource Size.AxisBar}" Margin="{StaticResource Gap.Above.XS}" Full="{x:Static t:AxesMonitor.FullPush}" Value="{Binding Push}" />
+            <TextBlock x:Name="Push" Margin="{StaticResource Gap.Above.XS}" Style="{StaticResource Text.Caption}" Text="{Binding PushText, StringFormat='lean · push {0}'}" TextWrapping="NoWrap" ToolTip="{Binding Motors}" />
+        </StackPanel>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Axis}" Value="Roll">
+                <Setter TargetName="Key" Property="Background" Value="{DynamicResource Brush.Axis.Roll}" />
+                <Setter TargetName="Number" Property="Foreground" Value="{DynamicResource Brush.Axis.Roll}" />
+                <Setter TargetName="PushBar" Property="Fill" Value="{DynamicResource Brush.Axis.Roll}" />
+                <Setter TargetName="PushBar" Property="Track" Value="{DynamicResource Brush.Axis.RollSoft}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Axis}" Value="Pitch">
+                <Setter TargetName="Key" Property="Background" Value="{DynamicResource Brush.Axis.Pitch}" />
+                <Setter TargetName="Number" Property="Foreground" Value="{DynamicResource Brush.Axis.Pitch}" />
+                <Setter TargetName="PushBar" Property="Fill" Value="{DynamicResource Brush.Axis.Pitch}" />
+                <Setter TargetName="PushBar" Property="Track" Value="{DynamicResource Brush.Axis.PitchSoft}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Axis}" Value="Yaw">
+                <Setter TargetName="Key" Property="Background" Value="{DynamicResource Brush.Axis.Yaw}" />
+                <Setter TargetName="Number" Property="Foreground" Value="{DynamicResource Brush.Axis.Yaw}" />
+                <Setter TargetName="PushBar" Property="Fill" Value="{DynamicResource Brush.Axis.Yaw}" />
+                <Setter TargetName="PushBar" Property="Track" Value="{DynamicResource Brush.Axis.YawSoft}" />
+                <Setter TargetName="Number" Property="Text" Value="{Binding SpeedText}" />
+                <Setter TargetName="Number" Property="AutomationProperties.Name" Value="{Binding SpeedText, StringFormat='Speed of both reaction wheels {0}'}" />
+                <Setter TargetName="Push" Property="Text" Value="{Binding PushText, StringFormat='A + B · push {0}'}" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
 </ResourceDictionary>

@@ -484,14 +484,13 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
     {
         var culture = CultureInfo.CurrentCulture;
         var limit = status.RunLimit;
+        RunTime = RunTime.Of(status.IsRunning, status.RunRemaining, HasStart ? limit : TimeSpan.Zero);
         if (status is { IsRunning: true, RunRemaining: { } left } && limit > TimeSpan.Zero)
         {
-            RunLeftPercent = Math.Clamp(left / limit * 100, 0, 100);
             RunLeftText = string.Create(culture, $"{left.TotalSeconds:0.0} s of {limit.TotalSeconds:0} s left");
         }
         else
         {
-            RunLeftPercent = 0;
             RunLeftText = HasStart ? string.Create(culture, $"A run lasts {limit.TotalSeconds:0} s") : string.Empty;
         }
     }

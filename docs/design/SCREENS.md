@@ -93,32 +93,35 @@ request, never with every number. Card titles are level-2 headings.
 
 **For**: arming, starting, driving and stopping, with both the robot and the screen in view.
 
-**Built**: the arm checklist, the direction pad with key caps, the run panel (supervised verification, start, time limit), the start guide, balance health, the wheels card with the flat drawing and its limits,
-"what is being sent", STOP. All of it holds; the layout has grown by addition and the eye has no first place to go.
+**Built** (S22): one order, by what is needed when. The eye goes to the robot; beside it, under STOP, what state it is in and how long it still runs.
 
-**To do**: one order, top to bottom, by what is needed when:
+![The Drive page during a run, simulated](screens/drive-run-light.png)
 
 ```
-Drive                                  [ Armed · Supervised verification ]
+Drive
 +--------------------------------------+ +-----------------------------+
-|                                      | | Run            00:12 of 0:30|
-|        [ RobotScene, compact ]       | | ━━━━━━━━━━──────────────    |
-|        three arrows, weight's dot    | | Stops by itself at 0:30     |
-|                                      | +-----------------------------+
-|  Sideways +0.3°   Front to back −0.2°| | Wheels  A +12  B −9  drive 3|
-+--------------------------------------+ |  [flat drawing with limits] |
-+--------------------------------------+ +-----------------------------+
-|  [ direction pad ]   Now: ahead 6.00 | | Start guide / Health        |
-|  W A S D   arrows    Last frame …    | |                             |
+|  (guide and warnings, when there are)| | [ STOP ]                    |
+|        [ RobotPicture ]              | +-----------------------------+
+|        three arrows, weight's dot    | | Running · Supervised        |
+|                                      | | [ Arm… / Disarm ]           |
+| ■Sideways  ■Front to back  ■Turning  | +-----------------------------+
+|  +0.3°      −0.2°           0        | | Run            0:12 of 0:30 |
+|  push bar   push bar        push bar | | ━━━━━━━━━━──────────────    |
++--------------------------------------+ | Stops by itself at 0:30.    |
+|  Start and stop, setup while disarmed| +-----------------------------+
+|  Wheels: flat drawing with limits    | | Keyboard, controller        |
+|  Direction pad, last frame           | |                             |
 +--------------------------------------+ +-----------------------------+
 ```
+
+The wheels card stays in the wide column: its drawing with the limits needs more than the side column has. A robot without three axes has no picture; its page starts with the direction pad.
 
 | # | Change | Why |
 |---|---|---|
-| 1 | The picture (`RobotScene`, compact, names off, the two leans under it) takes the top left | it is what the eyes return to between looks at the robot |
-| 2 | The run's time as a bar that fills, with the time at which it stops | "26 s left" is the number asked for most during a run |
+| 1 | Built: the picture (`RobotScene`, compact, names off, the three axes with their pushes under it) takes the top left | it is what the eyes return to between looks at the robot |
+| 2 | Built: the run's time as a bar that fills, with the time at which it stops | "26 s left" is the number asked for most during a run |
 | 3 | The wheels card keeps the flat drawing: it is the only place that shows the limits and who stops where | the picture shows what happens, the flat drawing how close to a stop |
-| 4 | After a stop, the reason takes the run card's place until the next arming: who stopped it (the app, the firmware, the owner), the number that tripped, the firmware's own reason in words | today the reason is in the event log and the health line |
+| 4 | Built (A4): after a stop, the reason takes the run card's place until the next arming: who stopped it (the app, the firmware, the owner), the number that tripped, the firmware's own reason in words | today the reason is in the event log and the health line |
 | 5 | The wheel limit question (Q45) is settled before the limit's text changes | settled 2026-12-19: the app keeps 60 at once, and every text takes it from one place (A6) |
 
 **Keyboard**: unchanged. W A S D and the arrows drive while held; Space and Esc stop; Enter arms from the dialog only. Tab order: arm, start, pad, the rest.

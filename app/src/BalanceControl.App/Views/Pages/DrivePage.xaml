@@ -21,46 +21,6 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel Grid.Column="0" Margin="{StaticResource Gap.Right.L}">
-                <!-- Arm state -->
-                <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card.Large}" AutomationProperties.Name="Arm state">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <c:Glyph x:Name="ArmGlyph" Margin="{StaticResource Gap.Right.L}" FontSize="{StaticResource Icon.Hero}" c:Semantic.Tone="{Binding Live.ArmTone}" Style="{StaticResource Icon.Toned}" Text="{StaticResource Glyph.Disarmed}" VerticalAlignment="Top" />
-                        <StackPanel Grid.Column="1">
-                            <TextBlock c:Semantic.Tone="{Binding Live.ArmTone}" Style="{StaticResource Text.Toned}" FontSize="{StaticResource FontSize.Subtitle}" Text="{Binding Live.ArmTitle}" AutomationProperties.LiveSetting="Assertive" />
-                            <TextBlock Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="{Binding Live.ArmDetail}" />
-                            <!--  Hidden, not collapsed, while armed: the card keeps its height and the page does not jump.  -->
-                            <ItemsControl MinHeight="{StaticResource Size.Readiness}" Focusable="False" IsTabStop="False" ItemsSource="{Binding Readiness}" Visibility="{Binding Live.IsArmed, Converter={StaticResource VisibleWhen}, ConverterParameter=InvertHide}" AutomationProperties.Name="Readiness">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Margin="{StaticResource Gap.Right.S}" c:Semantic.Tone="{Binding Tone}" Style="{StaticResource Pill}" ToolTip="{Binding Text}">
-                                            <TextBlock Style="{StaticResource Pill.Text}">
-                                                <Run Text="{Binding Title, Mode=OneWay}" /><Run Text=": " /><Run FontWeight="Normal" Text="{Binding Text, Mode=OneWay}" />
-                                            </TextBlock>
-                                        </Border>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                            <ui:Button MinWidth="{StaticResource Size.Button.Min}" Appearance="Primary" Command="{Binding ArmCommand}" Content="Arm…"
-                                       IsEnabled="{Binding CanOpenArm}" ToolTip="Choose where the robot is and confirm the checklist"
-                                       Visibility="{Binding Live.IsArmed, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
-                            <ui:Button MinWidth="{StaticResource Size.Button.Min}" Command="{Binding DisarmCommand}" Content="Disarm" ToolTip="Stop, then disarm"
-                                       Visibility="{Binding Live.IsArmed, Converter={StaticResource VisibleWhen}}" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-
                 <ui:InfoBar Margin="{StaticResource Gap.CardRow}" IsClosable="False" IsOpen="True"
                             Message="{Binding ArmMessage}" Severity="Warning" Title="Not armed" Visibility="{Binding ArmMessage, Converter={StaticResource VisibleWhen}}" />
 
@@ -71,6 +31,11 @@
                 <!-- The start guide (while it runs) and balance health -->
                 <c:GuidePanel DataContext="{Binding Balance}" />
                 <c:HealthPanel DataContext="{Binding Balance}" />
+
+                <!-- The robot as it stands now: a run can only be watched here, because leaving the page ends it -->
+                <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" Visibility="{Binding Live.HasAxes, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Picture">
+                    <c:RobotPicture />
+                </Border>
 
                 <!-- Robots that are started by command -->
                 <c:RunPanel DataContext="{Binding Run}" />
@@ -150,7 +115,7 @@
                 </Border>
             </StackPanel>
 
-            <!-- Side column: stop, speed, keys, controller -->
+            <!-- Side column: stop, arm state, run time, speed, keys, controller -->
             <StackPanel Grid.Column="1">
                 <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Emergency stop">
                     <Grid>
@@ -166,6 +131,57 @@
                             <TextBlock Margin="{StaticResource Gap.Above.XS}" c:Semantic.Tone="Critical" Style="{StaticResource Text.Toned}" Text="Last stop not confirmed" Visibility="{Binding Live.StopOwed, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Assertive" />
                         </StackPanel>
                     </Grid>
+                </Border>
+
+                <!-- Arm state: beside the picture, under STOP, so that neither moves the other -->
+                <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" AutomationProperties.Name="Arm state">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <c:Glyph x:Name="ArmGlyph" Margin="{StaticResource Gap.Right.M}" FontSize="{StaticResource Icon.XL}" c:Semantic.Tone="{Binding Live.ArmTone}" Style="{StaticResource Icon.Toned}" Text="{StaticResource Glyph.Disarmed}" VerticalAlignment="Top" />
+                            <StackPanel Grid.Column="1">
+                                <TextBlock c:Semantic.Tone="{Binding Live.ArmTone}" Style="{StaticResource Text.Toned}" FontSize="{StaticResource FontSize.Subtitle}" Text="{Binding Live.ArmTitle}" AutomationProperties.LiveSetting="Assertive" />
+                                <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding Live.ArmDetail}" />
+                            </StackPanel>
+                        </Grid>
+                    <!--  Hidden, not collapsed, while armed: the card keeps its height and the page does not jump.  -->
+                    <ItemsControl Margin="{StaticResource Gap.Above.M}" MinHeight="{StaticResource Size.Readiness}" Focusable="False" IsTabStop="False" ItemsSource="{Binding Readiness}" Visibility="{Binding Live.IsArmed, Converter={StaticResource VisibleWhen}, ConverterParameter=InvertHide}" AutomationProperties.Name="Readiness">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Margin="{StaticResource Gap.Wrap}" c:Semantic.Tone="{Binding Tone}" Style="{StaticResource Pill}" ToolTip="{Binding Text}">
+                                    <TextBlock Style="{StaticResource Pill.Text}" TextWrapping="Wrap">
+                                        <Run Text="{Binding Title, Mode=OneWay}" /><Run Text=": " /><Run FontWeight="Normal" Text="{Binding Text, Mode=OneWay}" />
+                                    </TextBlock>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                        <ui:Button HorizontalAlignment="Stretch" Appearance="Primary" Command="{Binding ArmCommand}" Content="Arm…"
+                                   IsEnabled="{Binding CanOpenArm}" ToolTip="Choose where the robot is and confirm the checklist"
+                                   Visibility="{Binding Live.IsArmed, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+                        <ui:Button HorizontalAlignment="Stretch" Command="{Binding DisarmCommand}" Content="Disarm" ToolTip="Stop, then disarm"
+                                   Visibility="{Binding Live.IsArmed, Converter={StaticResource VisibleWhen}}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- The run's time: it fills, and says when the app stops the run -->
+                <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Run time">
+                    <StackPanel>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Text.MetricSmall}" Text="{Binding Live.RunTime.Clock}" TextWrapping="NoWrap" />
+                            <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource Text.BodyStrong}" Text="Run" />
+                        </DockPanel>
+                        <ProgressBar Margin="{StaticResource Gap.Above.S}" Foreground="{DynamicResource Brush.Ink}" Style="{StaticResource Meter}" Value="{Binding Live.RunTime.Percent, Mode=OneWay}" AutomationProperties.Name="Run time" AutomationProperties.HelpText="{Binding Live.RunTime.Clock}" />
+                        <TextBlock Margin="{StaticResource Gap.Above.S}" Style="{StaticResource Text.Caption}" Text="{Binding Live.RunTime.Stop}" />
+                    </StackPanel>
                 </Border>
 
                 <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" Visibility="{Binding Live.HasSpeed, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Speed">
