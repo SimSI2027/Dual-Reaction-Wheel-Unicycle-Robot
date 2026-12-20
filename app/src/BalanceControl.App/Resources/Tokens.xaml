@@ -120,6 +120,9 @@
     <sys:Double x:Key="Size.RobotPicture">208</sys:Double>
     <!--  The picture with its three axes beside a large word: wide enough for their names.  -->
     <sys:Double x:Key="Size.Scene.Beside">440</sys:Double>
+    <!--  From this size on a view has room for the picture beside its words (Controls/Room.cs).  -->
+    <sys:Double x:Key="Size.Roomy.Width">1100</sys:Double>
+    <sys:Double x:Key="Size.Roomy.Height">640</sys:Double>
     <sys:Double x:Key="Size.RobotPicture.Small">120</sys:Double>
     <sys:Double x:Key="Size.DeviceIcon">40</sys:Double>
     <sys:Double x:Key="Size.DeviceIcon.Small">32</sys:Double>

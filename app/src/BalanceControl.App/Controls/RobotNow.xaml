@@ -1,5 +1,6 @@
 <UserControl
     x:Class="BalanceControl.App.Controls.RobotNow"
+    x:Name="Root"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:c="clr-namespace:BalanceControl.App.Controls"
@@ -14,13 +15,15 @@
             <TextBlock Style="{StaticResource Text.Caption}" Text="State" />
             <TextBlock c:Semantic.Tone="{Binding Live.ArmTone}" Style="{StaticResource Text.TonedLarge}" Text="{Binding Live.ArmTitle}" />
         </StackPanel>
-        <StackPanel Margin="{StaticResource Gap.Right.XL}">
-            <TextBlock Style="{StaticResource Text.Caption}" Text="Sideways" />
-            <TextBlock Style="{StaticResource Text.MetricLarge}" Text="{Binding Live.RollText}" />
-        </StackPanel>
-        <StackPanel Margin="{StaticResource Gap.Right.XL}" Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}">
-            <TextBlock Style="{StaticResource Text.Caption}" Text="Front to back" />
-            <TextBlock Style="{StaticResource Text.MetricLarge}" Text="{Binding Live.PitchText}" />
+        <StackPanel Orientation="Horizontal" Visibility="{Binding LeansShown, ElementName=Root, Converter={StaticResource VisibleWhen}}">
+            <StackPanel Margin="{StaticResource Gap.Right.XL}">
+                <TextBlock Style="{StaticResource Text.Caption}" Text="Sideways" />
+                <TextBlock Style="{StaticResource Text.MetricLarge}" Text="{Binding Live.RollText}" />
+            </StackPanel>
+            <StackPanel Margin="{StaticResource Gap.Right.XL}" Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}">
+                <TextBlock Style="{StaticResource Text.Caption}" Text="Front to back" />
+                <TextBlock Style="{StaticResource Text.MetricLarge}" Text="{Binding Live.PitchText}" />
+            </StackPanel>
         </StackPanel>
         <StackPanel Margin="{StaticResource Gap.Right.XL}">
             <TextBlock Style="{StaticResource Text.Caption}" Text="Reaction wheels" />

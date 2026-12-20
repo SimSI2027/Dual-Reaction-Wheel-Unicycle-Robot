@@ -3,6 +3,7 @@ using System.Speech.Recognition;
 using System.Speech.Synthesis;
 using System.Text.RegularExpressions;
 using BalanceControl.App.Services;
+using BalanceControl.App.ViewModels;
 using BalanceControl.Core.Conductor;
 
 namespace BalanceControl.App.Tests;
@@ -61,6 +62,38 @@ public sealed class ConductorUiTests
         Assert.True(window.IndexOf("x:Name=\"RobotView\"", StringComparison.Ordinal) < window.IndexOf("x:Name=\"DialogHost\"", StringComparison.Ordinal));
         Assert.Matches("x:Name=\"AlertBar\"\\s+Grid.Row=\"3\"", window);
         Assert.Matches("x:Name=\"StatusBar\"\\s+Grid.Row=\"4\"", window);
+    }
+
+    [Fact]
+    public void The_large_view_shows_the_steps_the_robot_and_the_hold()
+    {
+        var view = Sources.Read("Controls/RobotView.xaml");
+        Assert.Contains("ItemsSource=\"{Binding Steps}\"", view, StringComparison.Ordinal);
+        Assert.Contains("<c:RobotPicture", view, StringComparison.Ordinal);
+        Assert.Contains("{Binding HoldPercent, Mode=OneWay}", view, StringComparison.Ordinal);
+        Assert.Contains("{Binding HeardNow}", view, StringComparison.Ordinal);
+        Assert.Contains("{Binding ResultRecording}", view, StringComparison.Ordinal);
+        Assert.DoesNotContain("SafetyController", Sources.Read("ViewModels/ConductorViewModel.cs"), StringComparison.Ordinal);
+    }
+
+    /// <summary>In a small window the instruction must not be cut for the sake of the picture.</summary>
+    [Theory]
+    [InlineData("Controls/RobotView.xaml")]
+    [InlineData("Controls/CountdownView.xaml")]
+    public void The_picture_goes_when_the_words_need_the_room(string file)
+    {
+        var view = Sources.Read(file);
+        Assert.Contains("c:Room.Watch=\"True\"", view, StringComparison.Ordinal);
+        Assert.Matches("<Grid [^>]*\\(c:Room.IsRoomy\\), ElementName=Root, Converter={StaticResource VisibleWhen}}\">\\s*<c:RobotPicture", view);
+    }
+
+    [Fact]
+    public void A_step_is_told_in_words_not_only_by_its_colour()
+    {
+        Assert.Equal("Step 3, now", new ConductorStep(3, true, StepOutcome.Skipped).Spoken); // gone back to it
+        Assert.Equal("Step 1, done", new ConductorStep(1, false, StepOutcome.Done).Spoken);
+        Assert.Equal("Step 2, left out", new ConductorStep(2, false, StepOutcome.Skipped).Spoken);
+        Assert.Equal("Step 4, to come", new ConductorStep(4, false, StepOutcome.Open).Spoken);
     }
 
     [Fact]

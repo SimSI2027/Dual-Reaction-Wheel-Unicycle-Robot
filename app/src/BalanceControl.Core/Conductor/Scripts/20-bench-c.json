@@ -8,7 +8,7 @@
     { "id": "C1", "say": "Switch the robot off. Pull the USB plug." },
     { "id": "C1.meter", "say": "Put the meter on pin P B 14, against ground.", "show": "PB14 is the reaction wheels' enable line." },
     { "id": "C2", "say": "Hold the reset button down, and keep it down." },
-    { "id": "C3", "say": "With reset still held, switch the battery on for five seconds. Watch the wheels.", "show": "Good when no wheel moves. If one moves: switch off, end the script. The session is over for today." },
+    { "id": "C3", "say": "Reset still held: battery on for five seconds. Watch the wheels.", "show": "Good when no wheel moves. If one moves: switch off, end the script. The session is over for today." },
     { "id": "C4", "say": "Read the meter. Write the level of P B 14 down." },
     { "id": "C5", "say": "Meter on P B 15, the same again. It should read low.", "show": "PB15 is the drive enable. Low means the board pulls it down." },
     { "id": "C6", "say": "Switch the battery off. Then let go of reset." }

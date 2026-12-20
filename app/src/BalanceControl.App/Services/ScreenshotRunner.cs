@@ -376,7 +376,12 @@ public sealed class ScreenshotRunner(
             await conductor.BeginCommand.ExecuteAsync(conductor.Scripts.First(s => s.Id == "u3"));
             await Settle(700);
             await Capture("state-conductor-at-the-robot");
-            conductor.SkipCommand.Execute(null);
+            conductor.DoneCommand.Execute(null);
+            await WaitFor(() => conductor.WaitsForHold, 10);
+            unicycle.HoldAtBalancePoint();
+            await Settle(6000);
+            await Capture("state-conductor-hold", settle: false);
+            unicycle.LayDown();
             conductor.SkipCommand.Execute(null);
             safety.SetSupervised(true, confirmed: true);
             var armingByVoice = drive.ArmCommand.ExecuteAsync(null);
@@ -389,6 +394,15 @@ public sealed class ScreenshotRunner(
             conductor.HideCommand.Execute(null);
             await Settle(400);
             await Capture("state-conductor-bar");
+            conductor.OpenCommand.Execute(null);
+            while (conductor.IsRunning)
+            {
+                conductor.SkipCommand.Execute(null);
+                await Settle(60);
+            }
+
+            await Settle(300);
+            await Capture("state-conductor-finished");
             conductor.EndCommand.Execute(null);
 
             // ---- the countdown start (Settings, Experimental): the first number, large ----

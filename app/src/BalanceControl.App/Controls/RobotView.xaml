@@ -1,5 +1,6 @@
 <UserControl
     x:Class="BalanceControl.App.Controls.RobotView"
+    x:Name="Root"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:c="clr-namespace:BalanceControl.App.Controls"
@@ -9,18 +10,24 @@
     xmlns:vm="clr-namespace:BalanceControl.App.ViewModels"
     d:DataContext="{d:DesignInstance vm:ConductorViewModel}"
     AutomationProperties.Name="At the robot"
+    c:Room.Watch="True"
     Background="{DynamicResource ApplicationBackgroundBrush}"
     Focusable="False"
     mc:Ignorable="d">
     <Grid Margin="{StaticResource Pad.Page}">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
         <!--  Which test, which step, and whether the microphone is open  -->
-        <DockPanel LastChildFill="False">
+        <DockPanel Grid.ColumnSpan="2" LastChildFill="False">
             <TextBlock Style="{StaticResource Text.Subtitle}" Text="{Binding ScriptTitle}" />
             <TextBlock Margin="{StaticResource Gap.Left.L}" Style="{StaticResource Text.BodyLarge}" Text="{Binding Progress}" />
             <Border Margin="{StaticResource Gap.Left.L}" c:Semantic.Tone="Safe" Style="{StaticResource Pill}" Visibility="{Binding IsListening, Converter={StaticResource VisibleWhen}}">
@@ -29,24 +36,69 @@
             <Border Margin="{StaticResource Gap.Left.L}" c:Semantic.Tone="Caution" Style="{StaticResource Pill}" ToolTip="{Binding VoiceProblem}" Visibility="{Binding VoiceProblem, Converter={StaticResource VisibleWhen}}">
                 <TextBlock Style="{StaticResource Pill.Text}" Text="No voice: use the buttons" />
             </Border>
-            <ui:Button DockPanel.Dock="Right" Command="{Binding EndCommand}" Content="End the test" />
-            <ui:Button Margin="{StaticResource Gap.Right.S}" DockPanel.Dock="Right" Command="{Binding HideCommand}" Content="Drive page" ToolTip="Puts this view away. The test goes on." />
+            <ui:Button DockPanel.Dock="Right" Command="{Binding EndCommand}" Content="End the test" Visibility="{Binding IsFinished, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+            <ui:Button Margin="{StaticResource Gap.Right.S}" DockPanel.Dock="Right" Command="{Binding HideCommand}" Content="Drive page" ToolTip="Puts this view away. The test goes on." Visibility="{Binding IsFinished, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
         </DockPanel>
 
-        <!--  The instruction  -->
-        <ScrollViewer Grid.Row="1" Margin="{StaticResource Gap.Above.L}" Focusable="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-            <StackPanel>
-                <TextBlock Style="{StaticResource Text.AtRobot}" Text="{Binding Text}" AutomationProperties.LiveSetting="Assertive" />
-                <TextBlock Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Text.Subtitle}" FontWeight="Normal" Text="{Binding More}" Visibility="{Binding More, Converter={StaticResource VisibleWhen}}" />
-                <TextBlock Margin="{StaticResource Gap.Above.M}" c:Semantic.Tone="Caution" Style="{StaticResource Text.TonedLarge}" Text="{Binding Note}" Visibility="{Binding Note, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
-            </StackPanel>
-        </ScrollViewer>
+        <!--  How much is left, seen from two metres: a dot a step  -->
+        <ItemsControl Grid.Row="1" Grid.ColumnSpan="2" Margin="{StaticResource Gap.Above.M}" AutomationProperties.Name="Steps of the test" Focusable="False" IsTabStop="False" ItemsSource="{Binding Steps}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Border x:Name="Dot" c:Semantic.IsActive="{Binding IsCurrent}" AutomationProperties.Name="{Binding Spoken}" Style="{StaticResource StepDot}">
+                        <Grid>
+                            <TextBlock x:Name="Number" HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource Text.CaptionInherit}" FontWeight="SemiBold" Text="{Binding Number}" />
+                            <c:Glyph x:Name="Done" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="{StaticResource Icon.S}" Style="{StaticResource Text.IconInherit}" Text="{StaticResource Glyph.Check}" Visibility="Collapsed" />
+                        </Grid>
+                    </Border>
+                    <DataTemplate.Triggers>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsDone}" Value="True" />
+                                <Condition Binding="{Binding IsCurrent}" Value="False" />
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Dot" Property="c:Semantic.Tone" Value="Safe" />
+                            <Setter TargetName="Number" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Done" Property="Visibility" Value="Visible" />
+                        </MultiDataTrigger>
+                        <DataTrigger Binding="{Binding IsSkipped}" Value="True">
+                            <Setter TargetName="Number" Property="Text" Value="–" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!--  The instruction, and the robot beside it: "hold it upright" is seen, not only read  -->
+        <Grid Grid.Row="2" Margin="{StaticResource Gap.Above.L}" Visibility="{Binding IsFinished, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+            <ScrollViewer Focusable="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Text.AtRobot}" Text="{Binding Text}" AutomationProperties.LiveSetting="Assertive" />
+                    <StackPanel Margin="{StaticResource Gap.Above.L}" Visibility="{Binding WaitsForHold, Converter={StaticResource VisibleWhen}}">
+                        <ProgressBar Foreground="{DynamicResource Brush.Ink}" Style="{StaticResource Meter}" Value="{Binding HoldPercent, Mode=OneWay}" AutomationProperties.HelpText="{Binding HoldText}" AutomationProperties.Name="Held still" />
+                        <TextBlock Margin="{StaticResource Gap.Above.S}" Style="{StaticResource Text.Subtitle}" Text="{Binding HoldText}" />
+                    </StackPanel>
+                    <TextBlock Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Text.Subtitle}" Text="{Binding HeardNow}" Visibility="{Binding HeardNow, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Off" />
+                    <TextBlock Margin="{StaticResource Gap.Above.M}" c:Semantic.Tone="Caution" Style="{StaticResource Text.TonedLarge}" Text="{Binding Note}" Visibility="{Binding Note, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Text.Subtitle}" FontWeight="Normal" Text="{Binding More}" Visibility="{Binding More, Converter={StaticResource VisibleWhen}}" />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+        <Grid Grid.Row="2" Grid.RowSpan="2" Grid.Column="1" Margin="{StaticResource Gap.Above.L}" Visibility="{Binding IsFinished, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+            <Grid Visibility="{Binding (c:Room.IsRoomy), ElementName=Root, Converter={StaticResource VisibleWhen}}">
+                <c:RobotPicture x:Name="Picture" Width="{StaticResource Size.Scene.Beside}" Margin="{StaticResource Gap.Left.XL}" VerticalAlignment="Top" Visibility="{Binding Live.HasAxes, Converter={StaticResource VisibleWhen}}" />
+            </Grid>
+        </Grid>
 
         <!--  The robot now  -->
-        <c:RobotNow Grid.Row="2" Margin="{StaticResource Gap.Above.L}" />
+        <c:RobotNow Grid.Row="3" Margin="{StaticResource Gap.Above.L}" LeansShown="{Binding IsVisible, ElementName=Picture, Converter={StaticResource Not}}" Visibility="{Binding IsFinished, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
 
         <!--  The buttons do what the words do. Arm opens the arm dialog; its key arms.  -->
-        <StackPanel Grid.Row="3" Margin="{StaticResource Gap.Above.L}">
+        <StackPanel Grid.Row="4" Grid.ColumnSpan="2" Margin="{StaticResource Gap.Above.L}" Visibility="{Binding IsFinished, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
             <WrapPanel>
                 <ui:Button Margin="{StaticResource Gap.Wrap}" Padding="{StaticResource Pad.Cue}" Appearance="Primary" Command="{Binding DoneCommand}" Content="Done" FontSize="{StaticResource FontSize.Title}" />
                 <ui:Button Margin="{StaticResource Gap.Wrap}" Padding="{StaticResource Pad.Cue}" Command="{Binding RepeatCommand}" Content="Repeat" FontSize="{StaticResource FontSize.Title}" />
@@ -57,5 +109,21 @@
             </WrapPanel>
             <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding LastHeard}" AutomationProperties.LiveSetting="Off" />
         </StackPanel>
+
+        <!--  The end: what was done, what was left out, where it is kept  -->
+        <DockPanel Grid.Row="2" Grid.RowSpan="3" Grid.ColumnSpan="2" Margin="{StaticResource Gap.Above.L}" Visibility="{Binding IsFinished, Converter={StaticResource VisibleWhen}}">
+            <ui:Button Margin="{StaticResource Gap.Above.L}" HorizontalAlignment="Left" Padding="{StaticResource Pad.Cue}" Appearance="Primary" Command="{Binding EndCommand}" Content="Close" DockPanel.Dock="Bottom" FontSize="{StaticResource FontSize.Title}" />
+            <ScrollViewer Focusable="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Text.AtRobot}" Text="Finished" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Text.Subtitle}" Text="{Binding ResultText}" />
+                    <StackPanel Margin="{StaticResource Gap.Above.L}" Visibility="{Binding ResultSkipped, Converter={StaticResource VisibleWhen}}">
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="Left out" />
+                        <TextBlock Style="{StaticResource Text.BodyLarge}" Text="{Binding ResultSkipped}" />
+                    </StackPanel>
+                    <TextBlock Margin="{StaticResource Gap.Above.L}" Style="{StaticResource Text.BodyLarge}" Text="{Binding ResultRecording}" />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
     </Grid>
 </UserControl>

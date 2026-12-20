@@ -171,18 +171,17 @@ now; "Space, Esc or STOP end it at once"; a pill when the voice is not complete.
 
 **For**: hands-on tests led by voice, the owner at the robot. See [the guide](../guides/test-conductor.md).
 
-**Built**: the conductor page (scripts, run), the at-the-robot view with the instruction at 56 px, Listening, Done / Repeat / Back / Skip / Arm…, the last words heard, the robot's numbers now.
+**Built** (S16 and S22): the conductor page (scripts, run) and the at-the-robot view: the steps as dots, the instruction at 56 px, the robot's picture with its leans beside it, what was heard and what it did for two seconds under the
+instruction, a bar that fills while a hold is waited for, Done / Repeat / Back / Skip / Arm…, and at the end one screen with what was done, what was left out and the recording's name.
 
-**To do**
+![A hold is waited for (simulated)](screens/conductor-hold-light.png)
 
-| # | Change |
-|---|---|
-| 1 | Progress as steps (`StepDot`), not "4 of 11": the owner sees how much is left from two metres |
-| 2 | The instruction is one sentence of at most twelve words; what else there is to say goes under it, smaller. A script that needs more is two steps |
-| 3 | The robot's numbers now become the compact picture with the two leans: "hold it level" is then seen |
-| 4 | What the microphone heard appears where the eye is, beside the instruction, for two seconds, and what the app did with it ("Heard 'done': next step") |
-| 5 | A step that waits for the robot (still for 2 s, level within 0.5°) shows the thing it waits for as a bar that fills |
-| 6 | At the end: what was done, what was skipped, and the recording's name, on one screen |
+![The end of a test (simulated; most steps left out)](screens/conductor-finished-light.png)
+
+- **At most twelve words are spoken**, held by a test over every script. Often that is two or three very short sentences, not one: "Hold it upright, quite still. At the tone, let go at once." What else there is to say is under it, smaller.
+- The bar belongs to the ten-second holds of the balance point. It only shows; `BalancePointCheck.Record` still decides. The one second before a start by itself has no bar: only the safety controller knows it, and it was not opened up for a picture.
+- In a small window or with large text the picture goes and the numbers stay, so that the instruction is never cut (`Room`, from 1100 × 640 on).
+- A test that is ended early closes without the summary.
 
 **Rules that stay**: the conductor never gets the safety controller. Checklist points may be confirmed by voice, one by one; arming needs a key.
 

@@ -54,6 +54,15 @@ public sealed class RecordingStore(ILogger<RecordingStore> logger, string? folde
         }
     }
 
+    /// <summary>The name of the recording being written that began then, without its ending; null when there is none.</summary>
+    public string? NameOf(DateTimeOffset began)
+    {
+        lock (_gate)
+        {
+            return _open.TryGetValue(began, out var path) ? Path.GetFileNameWithoutExtension(path) : null;
+        }
+    }
+
     public void Finished(DateTimeOffset began)
     {
         string? path;

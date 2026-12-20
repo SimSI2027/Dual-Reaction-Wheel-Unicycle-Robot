@@ -1,10 +1,23 @@
+using System.Globalization;
 using BalanceControl.App.Services;
 using BalanceControl.App.Views.Pages;
 using BalanceControl.Core.Conductor;
+using BalanceControl.Core.Recording;
+using BalanceControl.Core.Telemetry;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace BalanceControl.App.ViewModels;
+
+/// <summary>One step of the row of dots.</summary>
+public sealed record ConductorStep(int Number, bool IsCurrent, StepOutcome Outcome)
+{
+    public bool IsDone => Outcome == StepOutcome.Done;
+
+    public bool IsSkipped => Outcome == StepOutcome.Skipped && !IsCurrent;
+
+    public string Spoken => $"Step {Number}, {(IsCurrent ? "now" : IsDone ? "done" : IsSkipped ? "left out" : "to come")}";
+}
 
 /// <summary>
 /// The test conductor's page, its large "at the robot" view and the bar that stays when that view is put away. The buttons do what the
@@ -16,10 +29,17 @@ public sealed partial class ConductorViewModel : ObservableObject
     private readonly IVoice _voice;
     private readonly SettingsStore _settings;
     private readonly Navigator _navigator;
+    private readonly BalancePointCheck _point;
+    private readonly SessionRecorder _recorder;
+    private readonly RecordingStore _recordings;
+    private readonly System.Windows.Threading.DispatcherTimer _tick;
     private bool _loading;
     private bool _preparing;
+    private string? _recording;
+    private DateTime _heardUntil;
 
-    public ConductorViewModel(LiveStatus live, TestConductor conductor, IVoice voice, SettingsStore settings, Navigator navigator, DriveViewModel drive)
+    public ConductorViewModel(LiveStatus live, TestConductor conductor, IVoice voice, SettingsStore settings, Navigator navigator, DriveViewModel drive,
+        BalancePointCheck point, SessionRecorder recorder, RecordingStore recordings)
     {
         Live = live;
         Drive = drive;
@@ -27,6 +47,11 @@ public sealed partial class ConductorViewModel : ObservableObject
         _voice = voice;
         _settings = settings;
         _navigator = navigator;
+        _point = point;
+        _recorder = recorder;
+        _recordings = recordings;
+        _tick = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        _tick.Tick += (_, _) => Tick();
         settings.Changed += (_, _) => Load();
         var dispatcher = System.Windows.Threading.Dispatcher.CurrentDispatcher;
         conductor.Changed += (_, _) => dispatcher.BeginInvoke(Refresh);
@@ -65,6 +90,29 @@ public sealed partial class ConductorViewModel : ObservableObject
     [ObservableProperty] public partial string? Note { get; set; }
 
     [ObservableProperty] public partial string LastHeard { get; set; } = "Nothing heard yet";
+
+    /// <summary>The word just heard and what the app did with it, for two seconds beside the instruction.</summary>
+    [ObservableProperty] public partial string? HeardNow { get; set; }
+
+    /// <summary>The script's steps as a row of dots.</summary>
+    [ObservableProperty] public partial IReadOnlyList<ConductorStep> Steps { get; set; } = [];
+
+    /// <summary>The step waits for ten seconds held still.</summary>
+    [ObservableProperty] public partial bool WaitsForHold { get; set; }
+
+    [ObservableProperty] public partial double HoldPercent { get; set; }
+
+    [ObservableProperty] public partial string HoldText { get; set; } = string.Empty;
+
+    /// <summary>The test came to its end: what was done takes the place of the instruction.</summary>
+    [ObservableProperty] public partial bool IsFinished { get; set; }
+
+    [ObservableProperty] public partial string ResultText { get; set; } = string.Empty;
+
+    /// <summary>The steps that were left out, one a line; null when there were none.</summary>
+    [ObservableProperty] public partial string? ResultSkipped { get; set; }
+
+    [ObservableProperty] public partial string ResultRecording { get; set; } = string.Empty;
 
     /// <summary>The microphone is open.</summary>
     [ObservableProperty] public partial bool IsListening { get; set; }
@@ -118,6 +166,7 @@ public sealed partial class ConductorViewModel : ObservableObject
         // The Drive page stays underneath: only there do keys drive, and leaving it disarms.
         _navigator.Navigate(typeof(DrivePage));
         IsOpen = true;
+        _recording = null;
         _conductor.Begin(script);
         Refresh();
         await PrepareAsync().ConfigureAwait(true);
@@ -181,15 +230,82 @@ public sealed partial class ConductorViewModel : ObservableObject
     {
         if (e.Direction == "heard")
         {
+            if (e.Effect is { } effect)
+            {
+                HeardNow = $"Heard \u201C{e.Text}\u201D: {effect}";
+                _heardUntil = DateTime.UtcNow + HeardFor;
+                _tick.Start();
+            }
+
             LastHeard = $"Heard \"{e.Text}\", {e.Confidence:P0} sure{(e.Taken ? string.Empty : ", not used")}";
+        }
+    }
+
+    private static readonly TimeSpan HeardFor = TimeSpan.FromSeconds(2);
+
+    /// <summary>Runs only while a word is shown or a hold is waited for.</summary>
+    private void Tick()
+    {
+        if (HeardNow is not null && DateTime.UtcNow >= _heardUntil)
+        {
+            HeardNow = null;
+        }
+
+        if (WaitsForHold)
+        {
+            var held = _point.Held();
+            HoldPercent = held * 100;
+            HoldText = held >= 1 ? "Held long enough: say done." : string.Create(CultureInfo.CurrentCulture, $"Held still: {Math.Floor(held * 10):0} of 10 s");
+        }
+        else if (HeardNow is null)
+        {
+            _tick.Stop();
+        }
+    }
+
+    private void RefreshSteps(ConductorView view)
+    {
+        ConductorStep[] steps = view.Finished is { } over
+            ? [.. over.Outcomes.Select((o, i) => new ConductorStep(i + 1, false, o))]
+            : [.. view.Outcomes.Select((o, i) => new ConductorStep(i + 1, i == view.Index, o))];
+        if (steps.Length > 0 && !steps.SequenceEqual(Steps))
+        {
+            Steps = steps;
+        }
+
+        WaitsForHold = view is { Confirming: false, Step.Check: StepCheck.RecordPoint };
+        if (WaitsForHold)
+        {
+            _tick.Start();
+        }
+
+        if (view.Script is not null)
+        {
+            // The robot is switched off before the end, and its recording is closed by then: the name is kept from before.
+            _recording = _recorder.Began is { } began ? _recordings.NameOf(began) ?? _recording : _recording;
+        }
+
+        if (view.Finished is { } result && !IsFinished)
+        {
+            var skipped = result.Skipped;
+            ResultText = $"{result.Done} of {result.Script.Steps.Count} steps done{(skipped.Count == 0 ? ", none left out" : $", {skipped.Count} left out")}.";
+            ResultSkipped = skipped.Count == 0 ? null : string.Join(Environment.NewLine, skipped.Select(s => s.Say));
+            ResultRecording = _recording is { } name ? $"Recording: {name}" : "No recording: the robot was not connected, or recording is off.";
+            IsFinished = true;
+            IsOpen = true;
+        }
+        else if (view.Finished is null)
+        {
+            IsFinished = false;
         }
     }
 
     private void Refresh()
     {
         var view = _conductor.View;
+        RefreshSteps(view);
         IsRunning = view.Script is not null;
-        ScriptTitle = view.Script?.Title ?? string.Empty;
+        ScriptTitle = (view.Script ?? view.Finished?.Script)?.Title ?? string.Empty;
         Progress = view.Progress;
         Text = view.Text;
         More = view.More;

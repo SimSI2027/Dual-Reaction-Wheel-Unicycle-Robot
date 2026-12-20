@@ -93,3 +93,13 @@ starts that worked and starts refused, and the difference in %. Definitions at t
 
 - `CountdownWord` shows what the voice says. The test runs the real count (`CountdownStart`) on a virtual clock and compares the bar with its words: 3/3, 2/3, 1/3, gone at "Go!".
 - Nothing in `BalanceControl.Core` was changed for it. All countdown tests pass as they were.
+
+## Step 2, B7: the test conductor (done)
+
+![A hold is waited for, simulated](../design/screens/conductor-hold-light.png)
+
+- The scripts' spoken texts were shortened to twelve words (33 sentences, most of them in several scripts); what fell out is in the small print, and the question of bench B3 became a step of its own ("If LEFT was not on your left, end the day here").
+  **For the owner**: read bench B, E and F once before they are used; they were reworded, not tried at the robot.
+- The order for the countdown still names the key: an existing countdown test holds that, and it was the text that changed, not the test.
+- First version at 200 % text: the picture took the room and the instruction was cut. Now the picture goes first.
+- The conductor still gets the state and the stop, nothing else; the existing tests for that pass unchanged.

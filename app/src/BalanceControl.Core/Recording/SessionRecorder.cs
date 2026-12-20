@@ -139,6 +139,18 @@ public sealed class SessionRecorder : IDisposable
         }
     }
 
+    /// <summary>When the session being recorded began; its file is named after it. Null when nothing is recorded.</summary>
+    public DateTimeOffset? Began
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _current is { Failed: false } session ? session.Began : null;
+            }
+        }
+    }
+
     /// <summary>Why the last session is not, or not completely, recorded; null when all is well.</summary>
     public string? Problem { get; private set; }
 

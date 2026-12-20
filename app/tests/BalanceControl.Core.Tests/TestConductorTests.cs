@@ -136,6 +136,82 @@ public sealed partial class TestConductorTests : IDisposable
         Assert.Null(_conductor.View.Step);
     }
 
+    [Fact]
+    public void It_keeps_what_was_done_and_what_was_left_out()
+    {
+        _conductor.Begin(Script);
+        Assert.All(_conductor.View.Outcomes, o => Assert.Equal(StepOutcome.Open, o));
+        _voice.Hear(VoiceCommand.Done);
+        _voice.Hear(VoiceCommand.Skip);
+        Assert.Equal([StepOutcome.Done, StepOutcome.Skipped, StepOutcome.Open, StepOutcome.Open], _conductor.View.Outcomes);
+        _voice.Hear(VoiceCommand.Back); // it is done again: what it was no longer counts
+        Assert.Equal([StepOutcome.Done, StepOutcome.Open, StepOutcome.Open, StepOutcome.Open], _conductor.View.Outcomes);
+        Assert.Null(_conductor.View.Finished);
+        _voice.Hear(VoiceCommand.Skip);
+        _status = _status with { IsRunning = true };
+        Tick(); // the step that goes on by itself
+        _voice.Hear(VoiceCommand.Done);
+
+        var result = _conductor.View.Finished!;
+        Assert.Equal((3, "2"), (result.Done, Assert.Single(result.Skipped).Id));
+        _conductor.End("closed");
+        Assert.Null(_conductor.View.Finished);
+
+        _conductor.Begin(Script);
+        _conductor.End("ended by the operator"); // not led to its end: nothing is summed up
+        Assert.Null(_conductor.View.Finished);
+    }
+
+    [Fact]
+    public void It_says_what_it_did_with_a_word()
+    {
+        string? Effect(VoiceCommand word, double confidence = 0.9, bool duringSpeech = false)
+        {
+            _used.Clear();
+            _voice.Hear(word, confidence, duringSpeech);
+            Assert.Equal("heard", _used[0].Direction); // the word first, then what the app says to it
+            return _used[0].Effect;
+        }
+
+        _conductor.Begin(Script);
+        Assert.Equal("said again", Effect(VoiceCommand.Repeat));
+        Assert.Equal("next step", Effect(VoiceCommand.Done));
+        Assert.Equal("not yet", Effect(VoiceCommand.Done)); // it does not lie down
+        Assert.Equal("read aloud", Effect(VoiceCommand.Angle));
+        Assert.Equal("not used, the app was speaking", Effect(VoiceCommand.Skip, duringSpeech: true));
+        Assert.Null(Effect(VoiceCommand.Skip, 0.2)); // noise
+        Assert.Equal("one step back", Effect(VoiceCommand.Back));
+        Assert.Equal("step left out", Effect(VoiceCommand.Skip));
+
+        var ticked = new List<(int, bool)>();
+        _conductor.ReadChecklist(["One.", "Two."], (i, on) => ticked.Add((i, on)), () => null);
+        Assert.Equal("point 1 confirmed", Effect(VoiceCommand.Ready));
+        Assert.Equal("not possible here", Effect(VoiceCommand.Skip));
+        Assert.Equal("point 1 taken back", Effect(VoiceCommand.Back));
+        Assert.Equal([(0, true), (0, false)], ticked);
+    }
+
+    /// <summary>The bar that fills is only a picture, but it must not promise a hold that is then refused, nor forget one that counts.</summary>
+    [Fact]
+    public void The_hold_fills_while_it_is_held_and_is_full_when_it_counts()
+    {
+        using var rig = new UniRig();
+        rig.Connect();
+        Assert.Equal(0, rig.Point.Held()); // it lies
+        rig.Upright();
+        rig.Advance(4000);
+        Assert.InRange(rig.Point.Held(), 0.3, 0.45);
+        Assert.NotNull(rig.Point.Record());
+        rig.Advance(6500);
+        Assert.Equal(1, rig.Point.Held());
+        Assert.Null(rig.Point.Record());
+        Assert.InRange(rig.Point.Held(), 0, 0.1); // the next hold begins anew
+        rig.Advance(4000);
+        rig.Upright(roll: 9.5); // moved too much
+        rig.Advance(600);
+        Assert.InRange(rig.Point.Held(), 0, 0.1);
+    }
+
     // ---- words -----------------------------------------------------------------------------------------
 
     [Fact]
@@ -272,11 +348,17 @@ public sealed partial class TestConductorTests : IDisposable
         Assert.All(script.Steps, step =>
         {
             Assert.InRange(step.Say.Length, 5, 140);
+            Assert.True(Words(step.Say) <= 12, $"{id} {step.Id}: {Words(step.Say)} words"); // heard once, with the robot in both hands
             Assert.DoesNotMatch(StopInAnyForm(), step.Say); // the microphone would hear the app say it
             Assert.False(step.Auto && step.Check == StepCheck.None, $"{step.Id} would go on at once");
         });
         Assert.Matches("switch", string.Join(' ', script.Steps.TakeLast(2).Select(s => s.Say)).ToLowerInvariant()); // it ends switched off
     }
+
+    private static int Words(string text) => text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+
+    [Fact]
+    public void The_countdowns_own_instruction_is_as_short() => Assert.InRange(Words(TestConductor.PressForCountdown), 1, 12);
 
     [Fact]
     public void Every_standing_test_is_there_except_the_one_that_needs_longer_runs()

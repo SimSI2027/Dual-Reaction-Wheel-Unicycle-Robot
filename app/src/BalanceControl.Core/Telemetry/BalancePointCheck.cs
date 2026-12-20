@@ -152,6 +152,48 @@ public sealed class BalancePointCheck
         return null;
     }
 
+    /// <summary>
+    /// How much of the ten seconds it has been held upright without moving too much: 0 to 1, for a bar that fills. Only a picture:
+    /// <see cref="Record"/> decides, and it may still find that the angle creeps.
+    /// </summary>
+    public double Held()
+    {
+        var snapshot = _telemetry.Snapshot();
+        if (snapshot.Profile.Balance is not { } rules || !snapshot.IsLive || snapshot.WheelPeak > rules.StillWheel)
+        {
+            return 0;
+        }
+
+        double from;
+        lock (_gate)
+        {
+            from = _points.Count is > 0 and < Needed && ReferenceEquals(_device, snapshot.Profile) ? _lastEnd : double.NegativeInfinity;
+        }
+
+        var samples = _telemetry.History(Window).Where(s => s.Pitch is not null).ToList();
+        double lowRoll = double.MaxValue, highRoll = double.MinValue, lowPitch = double.MaxValue, highPitch = double.MinValue;
+        var kept = 0;
+        for (var i = samples.Count - 1; i >= 0; i--, kept++)
+        {
+            var (roll, pitch) = (samples[i].Roll, samples[i].Pitch!.Value);
+            (lowRoll, highRoll) = (Math.Min(lowRoll, roll), Math.Max(highRoll, roll));
+            (lowPitch, highPitch) = (Math.Min(lowPitch, pitch), Math.Max(highPitch, pitch));
+            if (samples[i].Time < from || rules.Lean(roll, pitch, InUse()) > rules.CutoffLean || highRoll - lowRoll > MaxWobble || highPitch - lowPitch > MaxWobble)
+            {
+                break;
+            }
+        }
+
+        if (kept == 0)
+        {
+            return 0;
+        }
+
+        var span = samples[^1].Time - samples[samples.Count - kept].Time;
+        var enough = kept == samples.Count && kept >= MinSamples && span >= MinSpan.TotalSeconds;
+        return enough ? 1 : Math.Min(0.95, span / Window.TotalSeconds);
+    }
+
     public void Clear()
     {
         lock (_gate)

@@ -11,7 +11,27 @@ namespace BalanceControl.Core.Conductor;
 public sealed record TestMark(string Script, string Step, string What, string Text);
 
 /// <summary>Something was said by the app ("said") or understood by it ("heard").</summary>
-public sealed record VoiceEvent(string Direction, string Text, double? Confidence, bool Taken);
+public sealed record VoiceEvent(string Direction, string Text, double? Confidence, bool Taken)
+{
+    /// <summary>What the app did with a word it heard ("next step"); null when there is nothing to say about it. Shown, not recorded.</summary>
+    public string? Effect { get; init; }
+}
+
+/// <summary>What became of a step.</summary>
+public enum StepOutcome
+{
+    Open,
+    Done,
+    Skipped,
+}
+
+/// <summary>A script that was led to its end: what was done and what was left out.</summary>
+public sealed record TestResult(TestScript Script, IReadOnlyList<StepOutcome> Outcomes)
+{
+    public int Done => Outcomes.Count(o => o == StepOutcome.Done);
+
+    public IReadOnlyList<TestStep> Skipped => [.. Script.Steps.Where((_, i) => Outcomes[i] == StepOutcome.Skipped)];
+}
 
 /// <summary>What the conductor shows.</summary>
 public sealed record ConductorView
@@ -19,6 +39,12 @@ public sealed record ConductorView
     public TestScript? Script { get; init; }
 
     public int Index { get; init; }
+
+    /// <summary>What became of each step so far, in the script's order.</summary>
+    public IReadOnlyList<StepOutcome> Outcomes { get; init; } = [];
+
+    /// <summary>The script that has just come to its end; null while one runs, and when it was ended before.</summary>
+    public TestResult? Finished { get; init; }
 
     /// <summary>What to do now, large.</summary>
     public string Text { get; init; } = string.Empty;
@@ -173,7 +199,7 @@ public sealed partial class TestConductor : IDisposable
         Run(() =>
         {
             EndScriptLocked("another script was chosen");
-            _view = _view with { Script = script };
+            _view = _view with { Script = script, Outcomes = new StepOutcome[script.Steps.Count] };
             MarkLocked("begin", script.Title);
             ShowStepLocked();
         });
@@ -306,7 +332,7 @@ public sealed partial class TestConductor : IDisposable
             {
                 // Said at the robot, between two words: it was heard there.
                 var sure = heard.Confidence >= _threshold && !heard.DuringSpeech && _soundSaid > 0;
-                VoiceLocked("heard", word, heard.Confidence, sure);
+                VoiceLocked("heard", word, heard.Confidence, sure, sure ? "the sound check is answered" : null);
                 if (sure)
                 {
                     EndSoundLocked(true, string.Create(CultureInfo.InvariantCulture, $"voice, confidence {heard.Confidence:0.00}"));
@@ -316,12 +342,23 @@ public sealed partial class TestConductor : IDisposable
             }
 
             var taken = heard.Confidence >= _threshold && !heard.DuringSpeech && _view.Active && !_counting;
-            VoiceLocked("heard", word, heard.Confidence, taken);
             if (taken)
             {
-                DoLocked(heard.Command, string.Create(CultureInfo.InvariantCulture, $"voice, confidence {heard.Confidence:0.00}"));
+                var at = _after.Count; // the word is reported before what it does, as it was heard
+                _after.Add(() => { });
+                var effect = DoLocked(heard.Command, string.Create(CultureInfo.InvariantCulture, $"voice, confidence {heard.Confidence:0.00}"));
+                var used = new VoiceEvent("heard", word, heard.Confidence, true) { Effect = effect };
+                _after[at] = () => VoiceUsed?.Invoke(this, used);
+                return;
             }
-            else if (!heard.DuringSpeech && _view.Active && !_counting && heard.Confidence >= Noise)
+
+            VoiceLocked("heard", word, heard.Confidence, taken: false, heard.DuringSpeech && _view.Active ? "not used, the app was speaking" : null);
+            if (heard.DuringSpeech)
+            {
+                return;
+            }
+
+            if (_view.Active && !_counting && heard.Confidence >= Noise)
             {
                 NoteLocked(string.Create(CultureInfo.CurrentCulture, $"Perhaps \"{word}\" ({heard.Confidence:P0} sure). Not sure enough."));
                 var now = _time.GetTimestamp();
@@ -334,37 +371,38 @@ public sealed partial class TestConductor : IDisposable
         });
     }
 
-    private void DoLocked(VoiceCommand command, string source)
+    /// <returns>What was done, in words for the screen.</returns>
+    private string DoLocked(VoiceCommand command, string source)
     {
         switch (command)
         {
             case VoiceCommand.Stop:
                 _after.Add(() => _emergencyStop(source));
-                return;
+                return "the stop was sent";
             case VoiceCommand.Angle:
                 SayLocked(AngleText(_telemetry()));
-                return;
+                return ReadAloud;
             case VoiceCommand.Wheels:
                 SayLocked(WheelsText(_telemetry()));
-                return;
+                return ReadAloud;
             case VoiceCommand.Status:
                 SayLocked(StatusText(_status(), _telemetry(), _view));
-                return;
+                return ReadAloud;
         }
 
         if (_checklist is not null)
         {
-            ChecklistLocked(command, source);
+            return ChecklistLocked(command, source);
         }
-        else if (_view.Step is { } step)
-        {
-            StepLocked(command, step);
-        }
+
+        return _view.Step is { } step ? StepLocked(command, step) : "nothing to do";
     }
+
+    private const string ReadAloud = "read aloud";
 
     // ---- steps --------------------------------------------------------------------------------------
 
-    private void StepLocked(VoiceCommand command, TestStep step)
+    private string StepLocked(VoiceCommand command, TestStep step)
     {
         switch (command)
         {
@@ -374,36 +412,38 @@ public sealed partial class TestConductor : IDisposable
                     MarkLocked("note", missing);
                     NoteLocked(missing);
                     SayLocked(missing);
-                    return;
+                    return "not yet";
                 }
 
                 MoveLocked("done", 1);
-                break;
+                return _view.Step is null ? "that was the last step" : "next step";
             case VoiceCommand.Skip:
                 MoveLocked("skip", 1);
-                break;
+                return "step left out";
             case VoiceCommand.Back when _view.Index == 0:
                 ShowStepLocked();
-                break;
+                return "this is the first step";
             case VoiceCommand.Back:
                 MoveLocked("back", -1);
-                break;
+                return "one step back";
             default:
                 MarkLocked("repeat", step.Say);
                 ShowStepLocked();
-                break;
+                return "said again";
         }
     }
 
     private void MoveLocked(string what, int by)
     {
         MarkLocked(what, _view.Step!.Say);
-        _view = _view with { Index = _view.Index + by };
+        var outcomes = _view.Outcomes.ToArray();
+        outcomes[by > 0 ? _view.Index : _view.Index + by] = what switch { "done" => StepOutcome.Done, "skip" => StepOutcome.Skipped, _ => StepOutcome.Open };
+        _view = _view with { Index = _view.Index + by, Outcomes = outcomes };
         if (_view.Step is null)
         {
             var script = _view.Script!;
             EndScriptLocked("finished");
-            _view = _view with { Text = "Finished", More = script.Title };
+            _view = _view with { Text = "Finished", More = script.Title, Finished = new TestResult(script, outcomes) };
             SayLocked("That was all. Thank you.");
             return;
         }
@@ -424,7 +464,7 @@ public sealed partial class TestConductor : IDisposable
     }
 
     /// <summary>Instead of "let go at the tone": the countdown waits for this key.</summary>
-    internal const string PressForCountdown = "At the computer: press Enter for the countdown. Then go to the robot. I tell you when to let go.";
+    internal const string PressForCountdown = "At the computer: press Enter. Go to the robot, listen for Go.";
 
     private void EndScriptLocked(string why)
     {
@@ -491,7 +531,7 @@ public sealed partial class TestConductor : IDisposable
 
     // ---- checklist ----------------------------------------------------------------------------------
 
-    private void ChecklistLocked(VoiceCommand command, string source)
+    private string ChecklistLocked(VoiceCommand command, string source)
     {
         var list = _checklist!;
         switch (command)
@@ -505,20 +545,20 @@ public sealed partial class TestConductor : IDisposable
                 _after.Add(() => list.Tick(at, true));
                 _checklist = list with { At = at + 1 };
                 ReadItemLocked();
-                break;
+                return $"point {at + 1} confirmed";
             case VoiceCommand.Back when list.At > 0:
                 var previous = list.At - 1;
                 _after.Add(() => list.Tick(previous, false));
                 _checklist = list with { At = previous };
                 ReadItemLocked();
-                break;
+                return $"point {previous + 1} taken back";
             case VoiceCommand.Skip:
                 NoteLocked("A point of the checklist cannot be skipped.");
                 SayLocked("This list has no skipping.");
-                break;
+                return "not possible here";
             default:
                 ReadItemLocked();
-                break;
+                return "said again";
         }
     }
 
@@ -620,9 +660,9 @@ public sealed partial class TestConductor : IDisposable
 
     private void NoteLocked(string note) => _view = _view with { Note = note };
 
-    private void VoiceLocked(string direction, string text, double? confidence, bool taken)
+    private void VoiceLocked(string direction, string text, double? confidence, bool taken, string? effect = null)
     {
-        var used = new VoiceEvent(direction, text, confidence, taken);
+        var used = new VoiceEvent(direction, text, confidence, taken) { Effect = effect };
         _after.Add(() => VoiceUsed?.Invoke(this, used));
     }
 

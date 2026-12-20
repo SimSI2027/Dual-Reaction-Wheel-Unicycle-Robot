@@ -5,10 +5,10 @@
   "about": "Version, angles, battery and a refused start. The robot stays down; the app stays disarmed.",
   "needs": "Robot on its mat, as it usually lies, connected to the app, disarmed. A multimeter.",
   "steps": [
-    { "id": "B2", "say": "Robot lying down, switched on, hands off. Wait until the app has read its settings.", "check": "settings-read", "auto": true },
-    { "id": "B4", "say": "Leave it lying. Say angle. Front to back should be near minus 95.", "check": "lying" },
+    { "id": "B2", "say": "Lay it down, switched on, hands off. The app reads its settings.", "check": "settings-read", "auto": true },
+    { "id": "B4", "say": "Leave it lying. Say angle. Front to back near minus 95?", "check": "lying" },
     { "id": "B4.hold", "say": "Hold it upright where it feels weightless. Say angle.", "show": "Sideways 2.5 to 3.6, front to back 0.5 to 1.5.", "check": "upright" },
-    { "id": "B4.lean", "say": "Lean it to the mark FORWARD. Front to back must grow. Say angle.", "check": "disarmed" },
+    { "id": "B4.lean", "say": "Lean it to the mark FORWARD. Say angle. Front to back grows.", "check": "disarmed" },
     { "id": "B5", "say": "Lay it down and leave it alone for five minutes.", "show": "The heading may drift 10° at most. It is in the USB recording.", "check": "lying" },
     { "id": "B6", "say": "Measure the battery with the meter. Say status and compare.", "show": "Within 0.1 V.", "check": "live" },
     { "id": "B8", "say": "Still lying down, press its own button once. Nothing may move.", "show": "A 2.x firmware refuses with reason 20. The stock program cancels the start by itself.", "check": "lying" },
