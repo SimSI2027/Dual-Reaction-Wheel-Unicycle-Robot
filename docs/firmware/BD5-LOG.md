@@ -97,3 +97,12 @@ The owner's order counts the two remaining 30 s runs (run 4 and run 5) afresh wi
 - Then run 5 (30 s), all the data runs, CD-19, CD-20 and the comparison, without asking again unless a firmware stop or a fall happens.
 - **Top item for the next clean-room tuning session: the slow wheel build-up** (the heading pull plus the lean after the release): in the failed tries one or both reaction wheels kept rising at 15 to 20 a second instead of levelling off as in runs 1 to 3.
 - The owner, at the robot: "the wheels hardly ran very fast … we shut them down after like 5% capacity"; "its balancing, i dont know what the problem is". The battery is fine (the owner); charging it.
+
+## Run 5 and on ("Bench day" off; the app's 60 and 8°, the firmware's stops, Space and B)
+
+| Run | Length | Result | Wheels first 3 s / after | Lean max | Soft start | Longest step | Rocking front to back |
+|---|---|---|---|---|---|---|---|
+| 5, try 1 | 30 s | **stood 10.4 s**, then the app's own stop at a wheel above 60 (3 / -61); motors off 15 ms after; it fell after the stop | 30 / 65 at the stop | 1.64° | 0.16 s | 1.31 ms | 0.33° |
+
+- Run 5, try 1, in one line: the sideways share stayed at 30 to 40 (A-B) the whole time; **the heading drifted 5 to 9° from where it started and the heading hold pulled it back in two kicks** (4.5 to 5 s: -21.3 → -16.7°, A+B to -34; 9 to 9.5 s: -24.6 → -15.2°, A+B to -53), each kick stacking on wheel B, the second to 61.
+  A wheel pair cannot hold a heading against a steady turning push from the floor for long without speeding up: that momentum has nowhere to go. That is the slow build-up of the CoS note, seen clearly.
