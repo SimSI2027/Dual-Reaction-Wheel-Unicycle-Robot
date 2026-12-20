@@ -37,3 +37,15 @@ BENCH-DAY-4; then CD-19 (2.0.0's link-loss stop on the robot) and CD-20 (the lin
 - Try 2: **2.7 / 0.7, 2.9 / 0.7, 2.8 / 0.1: they agree**, sideways inside 2.5 to 3.6, front to back 0.1 to 0.7 (the plan says 0.3 to 1.3; the third a little low). The day's balance point: about 2.8 / 0.5.
 - Leaned towards FORWARD by hand: **front to back rose from 0.6° to 25°**, so it grows towards FORWARD.
 - The owner asked for every instruction to be spoken as well; from here on the PC says each one aloud.
+
+## Standing (each run: the checklist, one yes per point; "Bench day" on; the guide levels and counts; Enter on GO)
+
+| Run | Length | Result | Wheels first 2 s / after | Lean max | Soft start | Longest step | Rocking front to back |
+|---|---|---|---|---|---|---|---|
+| 1 | 3 s | **stood**, time limit; motors off 16 ms after the stop | 27 / 26 | 0.80° | 0.55 s | 1.32 ms | 0.24° |
+| 2, try 1 | 10 s | stopped at 2.7 s by "Bench day" (wheels -39 / 41, limit 40 from 2 s) | 35 / 52 at the stop | 1.13° | 0.55 s | 1.27 ms | 0.19° |
+| 2, try 2 | 10 s | **stood**, time limit; motors off 15 ms after | 22 / 34 | 0.93° | 0.36 s | 1.30 ms | 0.24° |
+
+- **The first stand of the open firmware 2.0.0 on the real robot**: run 1, 3 s.
+- Run 2, try 1, in one line: it stood, but from 0.7 to 1.5 s it leaned 0.6 to 0.9° to one side after the release and the reaction wheels ran up against it (about 15 a second) to Bench day's 40 before the slow trim brought them down. No fault of the firmware's; tried again (CoS: three tries a step).
+- Rocking is the standard deviation of front to back from 1.5 s to the end in these short runs.
