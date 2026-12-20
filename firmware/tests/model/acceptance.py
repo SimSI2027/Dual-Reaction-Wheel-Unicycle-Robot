@@ -234,6 +234,12 @@ def m5(fw, check):
                 check.ok(at is not None and end is not None and end >= at and reason in reasons,
                          f"pushed over, {axis} {'+' if way > 0 else '-'}, plant {variant}: {describe(rec)}")
     check.say(f"{4 * len(PLANTS)} falls, four directions")
+    for variant in PLANTS:  # in the first 2 s after a start the wheels' run-up may end it before the tilt does (SF-14, Q48)
+        scn = scenario.load("m5-fall")
+        next(a for a in scn["actions"] if a["do"] == "push")["at"] = 6.3
+        rec = scenario.play(fw, scn, variant=variant)
+        _, end, reason = first_run(rec)
+        check.ok(end is not None and end >= 6.3 and reason in (REASON_TILT, REASON_HELD), f"pushed over 0.3 s after the start, plant {variant}: {describe(rec)}")
 
 
 def m6(fw, check):
@@ -852,7 +858,8 @@ def replay_control(fw, run_id: str, until: float, at_tick=None) -> list[int]:
 
 
 def r9(fw, check):
-    """SF-13 (21), question Q43: the recorded starts through the whole firmware, from 2 s before the start key to it. The motors' answer is not used."""
+    """SF-13 (21), questions Q43 and Q47: the recorded starts through the whole firmware, from 2 s before the start key to it. The motors' answer is not used.
+    All of them are starts out of a person's hands; the one refused is the one that was tipping at 13 deg/s when the motors came on and lay 0.35 s later."""
     with open(PACK / "runs" / "index.csv", encoding="utf-8") as f:
         ids = [row["run"] for row in csv.DictReader(f)]
     refused = {}
@@ -868,11 +875,13 @@ def r9(fw, check):
             out, _ = fw.tick([*imu, 0, 0, 0, 24000, 1, 400, 0, 0], scenario.key(1) if k == first else b"")
         refused[run_id] = 0 if out[3] else out[5]
     check.ok(len(refused) >= 30, f"only {len(refused)} starts found")
-    check.ok(refused.get("2026-12-16-a-00") == 21, f"the start while it was still being levelled: {refused.get('2026-12-16-a-00')}, not 21")
-    calm = {r: why for r, why in refused.items() if r >= "2026-12-14" and r != "2026-12-16-a-00"}
-    check.ok(not any(calm.values()), f"calm starts refused: { {r: why for r, why in calm.items() if why} }")
-    first_day = [why for r, why in refused.items() if r < "2026-12-14"]
-    check.say(f"2026-12-16-a-00 refused (21); {len(calm)} other starts since 2026-12-14 taken; of the first day's {len(first_day)} hand-held starts {sum(w > 0 for w in first_day)} refused: {sorted(set(first_day))}")
+    check.ok(refused.get("2026-12-13-u9b-00") == 21, f"the start while it was tipping over: {refused.get('2026-12-13-u9b-00')}, not 21")
+    others = {r: why for r, why in refused.items() if r != "2026-12-13-u9b-00"}
+    check.ok(not any(others.values()), f"other hand-held starts refused: { {r: why for r, why in others.items() if why} }")
+    taken = sum(why == 0 for why in refused.values())
+    check.ok(taken >= 0.95 * len(refused), f"only {taken} of {len(refused)} recorded hand-held starts are taken")
+    check.say(f"2026-12-13-u9b-00 refused (21); the {len(others)} other recorded starts taken, {taken} of {len(refused)}. "
+              "2026-12-16-a-00, started while still being levelled, is taken now and ended by SF-14 (R1)")
 
 
 def r5(fw, check):
@@ -949,7 +958,7 @@ TESTS = {
     "ATT": (att, "", "the attitude filter on the recorded runs"),
     "R5": (r5, "control", "balance-point estimate on recorded runs"),
     "R6": (r6, "control", "calibration waiting for calm, on recorded runs"),
-    "R9": (r9, "", "the recorded starts: the one still being moved is refused, the calm ones are taken (Q43)"),
+    "R9": (r9, "", "the recorded hand-held starts: the one tipping over is refused, 19 of 20 or more are taken (Q43, Q47)"),
 }
 
 

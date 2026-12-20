@@ -96,6 +96,7 @@ From the data pack and its model; each point shapes a requirement below.
   speed is held within ±25 *(default)* until the body is seen to answer: roll has moved by 0.35° from its start value, or 0.5 s have
   passed with the opposed speed under 15. Then Running.
 - If the body does not answer within 2.0 s the robot is being held: motors off, Fault hold, reason 11 ([SF-14](04-safety.md)).
+- *(F2, Q48)* Hands that give way let the body answer and hold it all the same. So in the first 2.0 s after a start a flywheel at 60 or more ends the start too, with reason 11, whichever phase it is in.
 - A start held for up to 1 s and then released goes on to balance with no flywheel above 40 (model test M3). In the recordings, every
   held start of 1.0.0 ran the flywheels to 92 to 101.
 

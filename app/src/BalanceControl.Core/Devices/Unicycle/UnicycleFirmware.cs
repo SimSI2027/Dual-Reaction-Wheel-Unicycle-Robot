@@ -183,7 +183,8 @@ public static class UnicycleFirmware
     public static string DescribeReason(int reason, bool open = false) => reason switch
     {
         20 when open => "start refused: it was more than 2° from its zeros sideways, or more than 3° front to back",
-        21 when open => "start refused: it was still moving (0.4° or more in the last half second, or faster than 3° a second)",
+        21 when open => "start refused: it was still moving (1.5° or more in the last half second, or faster than 7° a second)",
+        11 when open => "it was held at the start: its body did not answer its wheels, or a reaction wheel reached 60 in the first 2 seconds",
         0 => "nothing to report",
         1 => "it leaned more than 15° from its zeros",
         2 => "the battery was below 22.2 V for 5 seconds",

@@ -140,9 +140,9 @@ typedef enum {
 /* SF-13 start checks. */
 #define START_NEAR_ROLL_CD    200    /* sideways within 2.00 deg of the zeros (owner's decision Q39, 2026-12-19; was 3.00) */
 #define START_NEAR_PITCH_CD   300    /* front to back within 3.00 */
-#define START_MOVE_CD         40     /* less than 0.40 deg ... (owner's decision Q43, 2026-12-19; was 1.50) */
+#define START_MOVE_CD         150    /* less than 1.50 deg ... (F2, decision CD-15, question Q47: a robot held by hand; was 0.40 since Q43) */
 #define START_MOVE_TICKS      100    /* ... over the last 0.5 s */
-#define START_RATE_CD         30     /* and less than 0.30 deg, 3 deg/s on average, ... */
+#define START_RATE_CD         70     /* and less than 0.70 deg, 7 deg/s on average, ... (was 0.30) */
 #define START_RATE_TICKS      20     /* ... over the last 0.1 s */
 #define START_BATTERY_MV      23000
 #define USB_ONLY_MV           6000   /* HW-8 */
@@ -157,6 +157,9 @@ typedef enum {
 #define SF14_LIMIT_TICKS      400    /* 2.0 s */
 #define SF14_FAST_TICKS       200    /* "within the first second" */
 #define SF14_OPPOSED_X2       70     /* opposed reaches 35: |A - B| at 70 */
+#define SF14_RUN_UP           60     /* a reaction wheel this fast, three ticks in a row, ... */
+#define SF14_RUN_UP_TICKS     400    /* ... within the first 2.0 s after the start: held by hands that give way (F2, decision CD-16, question Q48) */
+#define SF14_RUN_UP_TIMES     3
 /* SF-20 sensor health with the motors off. */
 #define SF20_WINDOW_TICKS     200
 #define SF20_MAX_LATE         20     /* more than 10 % late: hardware fault */

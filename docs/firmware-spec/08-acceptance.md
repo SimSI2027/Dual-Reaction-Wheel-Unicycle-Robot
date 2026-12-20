@@ -38,11 +38,11 @@ The data pack's runs, tick by tick, through the firmware's code (the code observ
 
 | Test | Checks | Expected |
 |---|---|---|
-| R1 | safety rules over every run, from the first motor tick to the first tick after the motors went off | u9b-00 tilt at 0.345 s; u10-4-00 flywheel speed at 14.60 s; held start s4-00 at 0.21 s, s4-01 at 0.48 s, s4-07 at 0.20 s (±0.02 s); no trip in any other run |
+| R1 | safety rules over every run, from the first motor tick to the first tick after the motors went off | u9b-00 held start at 0.145 s *(F2, Q48; before: tilt at 0.345 s)*; u10-4-00 flywheel speed at 14.60 s; held start s4-00 at 0.21 s, s4-01 at 0.48 s, s4-07 at 0.20 s, 2026-12-16-a-00 at 0.57 s *(F2)* (±0.02 s); no trip in any other run |
 | R5 | balance-point estimate (CT-14) on runs without keys | after 10 s of calm standing within 0.1° of the run's mean lean: s4-03 3.48, s4-09 3.58, s5-00 3.11, u10-7-00 3.05 |
 | R6 | calibration waiting for calm (CT-15) | `C1` at 1.7 s in s5-00 taken by 8.0 s with roll 3.07 ± 0.05; in s4-03 taken with roll 3.49 ± 0.05 |
 | R7 | the data pack's `scripts/tables.py` run unchanged on new recordings in the data pack's format | the standing table and the limits table come out for new runs, so U1 compares like with like |
-| R9 | *(S18, Q43)* the recorded starts through the whole firmware, from 2 s before the start key | 2026-12-16-a-00, started while it was still being levelled, refused with 21; every other start since 2026-12-14 taken |
+| R9 | *(S18, Q43; F2, Q47)* the recorded starts through the whole firmware, from 2 s before the start key. All are starts out of a person's hands | u9b-00, tipping at 13 °/s when the motors came on, refused with 21; every other start taken, 19 of 20 or more. *(Before F2: 2026-12-16-a-00, started while still being levelled, refused; it is taken now and ended by SF-14, see R1)* |
 | R8 | *(S12)* a session exported as `protocol/recording-format.md` says, taken into a copy of the data pack | every step comes in once, older runs are untouched, the pack's scripts and R1 take the new runs; a spoiled, simulated or not sanitised export changes nothing; a run that this firmware stopped itself is stopped by R1 for the same reason, ±0.05 s |
 
 The recorded heading comes from the old angle sensor's own processor and does not match the integrated gyro closely (up to 30 % over a
@@ -56,7 +56,7 @@ turn; data pack README): heading behaviour is tested in M9 and U6 to U9, not by 
 | M2 | pushes: a sideways push that leans it 1.5° and a front push of 3° are caught without a stop *(S7: to both sides, to the front and the back, plants 0 to 8)* |
 | M3 | held start (`held` for 0, 0.5 and 1.0 s, then free): balances, no flywheel above 40. Held 3 s: stop with reason 11 by 2.0 s after the start, no flywheel above 40 (CT-13, SF-14) *(S7: plants 0 to 8)*. *(S18, Q40)* Reported, not judged: held 0 to 1.5° off balance sideways and let go 0.3 to 0.7 s late, and a free start 1.25° off front to back; where a flywheel passes 40 it is named a known gap |
 | M4 | one flywheel blocked (`block_a`) after 5 s: stopped by SF-3 or SF-4 within 1 s *(S7: wheel A and wheel B, plants 0 to 8)* |
-| M5 | a push past recovery: stopped by SF-1 *(S7: to both sides, plants 0 to 8; also a three times harder push to the front and the back, stopped by SF-1 or SF-5)* |
+| M5 | a push past recovery: stopped by SF-1 *(S7: to both sides, plants 0 to 8; also a three times harder push to the front and the back, stopped by SF-1 or SF-5)* *(F2: the push comes 2.5 s after the start; 0.3 s after it, SF-1 or SF-14 stops it)* |
 | M6 | forward 12 for 3 s, then released: CT-9. From 3 s after the release the average drive speed over every 1 s stays within ±1.5 *(owner's decision Q22, 2026-12-15)* *(S7: also backward; plants 0 to 8, of the older drive model the speed reached is asked of plant 0 only)* |
 | M7 | no frames after the start: stop at 3.0 s, reason 7 (SF-6) |
 | M8 | angle sensor frozen, samples missing, a 12° jump: each stopped by SF-8 within its count |

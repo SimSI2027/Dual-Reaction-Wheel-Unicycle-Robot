@@ -87,11 +87,12 @@ PROGRAMS = ["app/main.c", "boot/boot_main.c"]  # bench/main.c is run with open v
 
 # R1, 08-acceptance: run -> (reason, seconds); every other run must not trip. Tolerance 0.02 s.
 R1_EXPECTED = {
-    "2026-12-13-u9b-00": (1, 0.345),
+    "2026-12-13-u9b-00": (11, 0.145),   # tipping when the motors came on; a wheel at 60 before it lay at 15 deg (0.345 s): the run-up rule of F2 (Q48)
     "2026-12-13-u10-4-00": (3, 14.60),
     "2026-12-14-s4-00": (11, 0.21),
     "2026-12-14-s4-01": (11, 0.48),
     "2026-12-14-s4-07": (11, 0.20),
+    "2026-12-16-a-00": (11, 0.57),      # started while still being levelled, held on: the run-up rule (Q48). The app ended it at 0.72 s, wheels at 65
 }
 R1_TOLERANCE = 0.02
 R1_VISIBLE = ("1", "3", "4", "5", "6", "11")

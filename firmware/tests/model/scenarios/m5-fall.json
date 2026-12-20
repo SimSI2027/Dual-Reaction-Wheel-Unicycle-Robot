@@ -5,6 +5,6 @@
   "actions": [
     {"at": 6.0, "do": "start"},
     {"at": 6.0, "do": "hold", "value": false},
-    {"at": 6.3, "do": "push", "roll": 600, "seconds": 0.5}
+    {"at": 8.5, "do": "push", "roll": 600, "seconds": 0.5}
   ]
 }

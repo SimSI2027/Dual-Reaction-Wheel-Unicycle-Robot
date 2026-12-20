@@ -108,7 +108,7 @@ static void track_history(sup_t *sup, const sf_sample_t *s)
     if (sup->hist_count < SUP_HISTORY) { sup->hist_count++; }
 }
 
-/* SF-13, reason 21 (Q43). Over the last 0.5 s: between the largest and the smallest angle less than START_MOVE_CD, so that a body rocked to and fro by
+/* SF-13, reason 21 (Q43, Q47). Over the last 0.5 s: between the largest and the smallest angle less than START_MOVE_CD, so that a body rocked to and fro by
    hands is seen too; over the last 0.1 s less than START_RATE_CD from its begin to now. */
 static bool settled_half_second(const sup_t *sup, const sf_sample_t *s)
 {

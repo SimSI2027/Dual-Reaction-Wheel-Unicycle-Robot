@@ -174,24 +174,24 @@ static void test_start_checks(void)
     ready(); in.s.zero_pitch_cd = 100 + 301; CHECK_EQ(start(), REASON_START_POSTURE);
     ready(); in.s.zero_pitch_cd = 100 + 300; CHECK_EQ(start(), 0);
 
-    /* 21 (Q43): both angles changed by less than 0.4 deg over the last 0.5 s ... */
-    ready(); drift(&in.s.roll_cd, 50, 90); CHECK_EQ(start(), REASON_START_MOVING);
-    ready(); drift(&in.s.roll_cd, 40, 90); CHECK_EQ(start(), REASON_START_MOVING);
-    ready(); drift(&in.s.roll_cd, 39, 90); CHECK_EQ(start(), 0);
-    ready(); drift(&in.s.roll_cd, -30, 90); CHECK_EQ(start(), 0);
-    ready(); drift(&in.s.pitch_cd, -40, 90); CHECK_EQ(start(), REASON_START_MOVING);
-    ready(); drift(&in.s.pitch_cd, -39, 90); CHECK_EQ(start(), 0);
+    /* 21 (Q43, Q47): both angles changed by less than 1.5 deg over the last 0.5 s ... */
+    ready(); drift(&in.s.roll_cd, 160, 90); CHECK_EQ(start(), REASON_START_MOVING);
+    ready(); drift(&in.s.roll_cd, 150, 90); CHECK_EQ(start(), REASON_START_MOVING);
+    ready(); drift(&in.s.roll_cd, 149, 90); CHECK_EQ(start(), 0);
+    ready(); drift(&in.s.roll_cd, -100, 90); CHECK_EQ(start(), 0);
+    ready(); drift(&in.s.pitch_cd, -150, 90); CHECK_EQ(start(), REASON_START_MOVING);
+    ready(); drift(&in.s.pitch_cd, -149, 90); CHECK_EQ(start(), 0);
     /* ... anywhere in between, also if it comes back (Q12) */
-    ready(); in.s.roll_cd += 40; ticks(50); in.s.roll_cd -= 40; ticks(48); CHECK_EQ(start(), REASON_START_MOVING);
-    ready(); in.s.roll_cd += 40; ticks(50); in.s.roll_cd -= 40; ticks(START_MOVE_TICKS - 1); CHECK_EQ(start(), 0);
-    ready(); in.s.roll_cd += 25; ticks(40); in.s.roll_cd -= 45; ticks(30); in.s.roll_cd += 20; ticks(25); CHECK_EQ(start(), REASON_START_MOVING); /* to and fro: 0.45 in all, never 0.4 from now */
-    ready(); in.s.pitch_cd += 20; ticks(40); in.s.pitch_cd -= 39; ticks(30); in.s.pitch_cd += 19; ticks(25); CHECK_EQ(start(), 0);
-    /* ... and by less than 3 deg/s on average over the last 0.1 s */
-    ready(); drift(&in.s.roll_cd, 30, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_MOVING);
-    ready(); drift(&in.s.roll_cd, -29, START_RATE_TICKS); CHECK_EQ(start(), 0);
-    ready(); drift(&in.s.pitch_cd, 30, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_MOVING);
-    ready(); drift(&in.s.pitch_cd, 29, START_RATE_TICKS); CHECK_EQ(start(), 0);
-    ready(); drift(&in.s.roll_cd, 30, START_RATE_TICKS); tick(); CHECK_EQ(start(), 0); /* slower by then, and 0.3 deg in all */
+    ready(); in.s.roll_cd += 150; ticks(50); in.s.roll_cd -= 150; ticks(48); CHECK_EQ(start(), REASON_START_MOVING);
+    ready(); in.s.roll_cd += 150; ticks(50); in.s.roll_cd -= 150; ticks(START_MOVE_TICKS - 1); CHECK_EQ(start(), 0);
+    ready(); in.s.roll_cd += 80; ticks(40); in.s.roll_cd -= 155; ticks(30); in.s.roll_cd += 75; ticks(25); CHECK_EQ(start(), REASON_START_MOVING); /* to and fro: 1.55 in all, never 1.5 from now */
+    ready(); in.s.pitch_cd += 75; ticks(40); in.s.pitch_cd -= 149; ticks(30); in.s.pitch_cd += 74; ticks(25); CHECK_EQ(start(), 0);
+    /* ... and by less than 7 deg/s on average over the last 0.1 s */
+    ready(); drift(&in.s.roll_cd, 70, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_MOVING);
+    ready(); drift(&in.s.roll_cd, -69, START_RATE_TICKS); CHECK_EQ(start(), 0);
+    ready(); drift(&in.s.pitch_cd, 70, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_MOVING);
+    ready(); drift(&in.s.pitch_cd, 69, START_RATE_TICKS); CHECK_EQ(start(), 0);
+    ready(); drift(&in.s.roll_cd, 70, START_RATE_TICKS); tick(); CHECK_EQ(start(), 0); /* slower by then, and 0.7 deg in all */
 
     /* 22: every wheel below 3 */
     ready(); in.s.fly_a = 3; CHECK_EQ(start(), REASON_START_WHEEL);
@@ -360,8 +360,10 @@ static void test_fault_hold(void)
     in.s.pitch_cd += 101; ticks(STILL_TICKS - 1); CHECK_EQ(sup.mode, MODE_FAULT_HOLD);
     tick(); tick(); CHECK_EQ(sup.mode, MODE_OFF);
 
-    /* every running rule leads here: one more example, the flywheel speed */
-    running(); in.s.fly_a = 90;
+    /* every running rule leads here: one more example, the flywheel speed (after the first 2.0 s; before, it is called held, Q48) */
+    running();
+    for (int i = 0; i < SF14_RUN_UP_TICKS; i++) { sup_on_valid_frame(&sup); tick(); }
+    in.s.fly_a = 90;
     for (int i = 0; i < SF3_FAST_TICKS; i++) { sup_on_valid_frame(&sup); tick(); }
     CHECK_EQ(out.mode, MODE_FAULT_HOLD); CHECK_EQ(sup.reason, REASON_FLY_SPEED);
 }

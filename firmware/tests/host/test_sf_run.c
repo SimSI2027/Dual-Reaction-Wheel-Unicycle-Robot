@@ -44,12 +44,12 @@ static int steps(int n, fw_reason_t *why)
     return 0;
 }
 
-/* A run that is past its soft start (the body answered by staying calm). */
+/* A run that is past its soft start (the body answered by staying calm) and past its first 2.0 s, in which a fast wheel means hands (Q48). */
 static void running(void)
 {
     calm();
     sf_run_begin(&run, in.roll_cd, in.pitch_cd);
-    CHECK_EQ(steps(SOFT_CALM_TICKS, 0), 0);
+    CHECK_EQ(steps(SF14_RUN_UP_TICKS, 0), 0);
     CHECK_EQ(run.phase, SF_PHASE_RUNNING);
 }
 
@@ -268,6 +268,22 @@ static void test_soft_start(void)
     CHECK_EQ(run.phase, SF_PHASE_RUNNING);
     CHECK(!sf_run_opposed_bounded(&run));
     in.fly_a = 40; in.fly_b = -40; CHECK_EQ(steps(50, 0), 0);
+
+    /* held by hands that give way (Q48): the body has answered, and a wheel reaches 60 within the first 2.0 s, three ticks in a row */
+    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);
+    in.roll_cd = 300 + 35; in.fly_a = 59; in.fly_b = -59; CHECK_EQ(steps(100, 0), 0); CHECK_EQ(run.phase, SF_PHASE_RUNNING);
+    in.fly_a = 60; CHECK_EQ(steps(5, &why), SF14_RUN_UP_TIMES); CHECK_EQ(why, REASON_HELD);
+    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);      /* either wheel, either way */
+    in.roll_cd = 300 + 35; in.fly_b = -60; CHECK_EQ(steps(5, &why), SF14_RUN_UP_TIMES); CHECK_EQ(why, REASON_HELD);
+    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);      /* twice, once not, twice: no stop */
+    in.roll_cd = 300 + 35; in.fly_a = 60; CHECK_EQ(steps(2, 0), 0); in.fly_a = 59; CHECK_EQ(steps(1, 0), 0); in.fly_a = 60; CHECK_EQ(steps(2, 0), 0);
+    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);      /* the last ticks of the 2.0 s still count: ticks 397, 398, 399 */
+    in.roll_cd = 300 + 35; in.fly_a = 20; in.fly_b = -20; CHECK_EQ(steps(SF14_RUN_UP_TICKS - SF14_RUN_UP_TIMES, 0), 0);
+    in.fly_a = 60; CHECK_EQ(steps(5, &why), SF14_RUN_UP_TIMES); CHECK_EQ(why, REASON_HELD);
+    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);      /* one tick later it is SF-3's business: 60 is allowed for a second */
+    in.roll_cd = 300 + 35; in.fly_a = 20; in.fly_b = -20; CHECK_EQ(steps(SF14_RUN_UP_TICKS - SF14_RUN_UP_TIMES + 1, 0), 0);
+    in.fly_a = 60; in.fly_b = -60; CHECK_EQ(steps(SF3_LONG_TICKS - 1, 0), 0);
+    CHECK_EQ(steps(5, &why), 1); CHECK_EQ(why, REASON_FLY_SPEED);
 
     /* it answers by staying calm: opposed speed under 15 for 0.5 s */
     calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);

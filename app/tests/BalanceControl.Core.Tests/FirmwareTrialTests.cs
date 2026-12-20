@@ -159,7 +159,9 @@ public sealed class FirmwareTrialTests
         Assert.Contains("within 3°", Text(100, 20), StringComparison.Ordinal);
         Assert.Contains("more than 2° from its zeros sideways, or more than 3° front to back", Text(200, 20), StringComparison.Ordinal);
         Assert.Contains("1.5°", Text(100, 21), StringComparison.Ordinal);
-        Assert.Contains("0.4° or more in the last half second, or faster than 3° a second", Text(200, 21), StringComparison.Ordinal);
+        Assert.Contains("1.5° or more in the last half second, or faster than 7° a second", Text(200, 21), StringComparison.Ordinal);
+        Assert.Contains("reached 60 in the first 2 seconds", Text(200, 11), StringComparison.Ordinal);
+        Assert.DoesNotContain("60", Text(100, 11), StringComparison.Ordinal);
         Assert.All([20, 21, 28], r => Assert.StartsWith(UnicycleFirmware.Refused, Text(200, r), StringComparison.Ordinal));
         Assert.Equal(Text(100, 22), Text(200, 22));
     }

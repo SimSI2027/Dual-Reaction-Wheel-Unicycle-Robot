@@ -48,6 +48,9 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `scripts/bench_day_runs.py` | Ours; robots and plants from `monte_carlo.py`, the app's limits from our own app |
 | `scripts/sensitivity.py` | Ours; the data pack's plant and our own model tests |
 | `scripts/fill_and_build.py` | 07-bootloader (layout, header, journal), 09-open-points "Measured on the robot"; the limits are the simulation's and the bench program's, ours |
+| `scripts/delay_budget.py` | The sensor maker's public register map (RM-MPU-6000A, register 26: bandwidth and delay of each low-pass setting; register 25: sample rate), the settings our own `hal/stm32f1/imu.c` writes, 05-timing, our own measurements of bench day 1 |
+| `scripts/delay_proof.py`, `scripts/hand_starts.py` | Ours; robots and plants from `monte_carlo.py`, the app's limits from our own app, hands from the data pack's `model/dyn.py`; the recorded holds they are set against are the data pack's runs |
+| `scripts/sensor_filter.py`, `scripts/test_sensor_filter.py` | Textbook signal processing (averaged periodograms, Welch 1967; a low-pass shapes white noise); the format of `stm32bc uni record`, ours |
 | `tests/board/invented_values.h` | invented, and says so |
 | `tests/host/sim_chip.h`, `tests/target/` | RM0008, PM0075 and the Unicorn emulator: our own model of the chip |
 | `scripts/soak.py` | 08-acceptance; the data pack's plant; the assumed warming is ours |

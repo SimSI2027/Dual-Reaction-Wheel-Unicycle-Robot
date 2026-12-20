@@ -53,7 +53,7 @@ typedef struct {
     sf_phase_t phase;
     uint16_t t;                        /* ticks since the start; 0 in the first motor tick */
     int32_t  roll_start_cd, pitch_start_cd;
-    uint16_t n_calm;
+    uint16_t n_calm, n_run_up;
 } sf_run_t;
 
 /* Call at the start (the tick the motors come on), with the angles of that tick. */

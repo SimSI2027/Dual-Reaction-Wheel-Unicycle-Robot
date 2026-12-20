@@ -69,6 +69,9 @@ static bool sensor_bad(sf_run_t *s, const sf_sample_t *in)
 /* SF-14 and the end of the soft start (CT-13). True: held, stop. */
 static bool held_start(sf_run_t *s, const sf_sample_t *in)
 {
+    /* Hands that give way let the body answer and hold it all the same: the wheels then run up against them, to SF-3's 85 or to a fall
+       when they open (F2, Q48). A free start does not get there: stop while it is still in the hands. */
+    if (in_a_row(&s->n_run_up, s->t < SF14_RUN_UP_TICKS && max32(abs32(in->fly_a), abs32(in->fly_b)) >= SF14_RUN_UP, SF14_RUN_UP_TIMES)) { return true; }
     if (s->phase != SF_PHASE_STARTING) { return false; }
     int32_t opposed_x2 = abs32((int32_t)in->fly_a - (int32_t)in->fly_b);
     bool moved = abs32(in->roll_cd - s->roll_start_cd) >= SOFT_ANSWER_ROLL_CD;
