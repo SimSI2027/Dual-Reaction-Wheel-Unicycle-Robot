@@ -73,3 +73,13 @@ BENCH-DAY-4; then CD-19 (2.0.0's link-loss stop on the robot) and CD-20 (the lin
 - **2.0.0 stays on the robot.**
 - Built in the app (`BenchDay.cs`, its tests, decision 48) before run 4's last try. Under the new limit none of today's three stops (41, 46, 50 at 2.1 to 2.7 s) would have ended its run.
 - Resumed (owner's order): no writes to the chip; the write tool's date cleared (DAY = None, file LOCKED).
+
+## Resumed: the new "Bench day" limit (above 50 after 3 s)
+
+The owner's order counts the two remaining 30 s runs (run 4 and run 5) afresh with up to three tries each under the new limit. App rebuilt with it (18:10), connected, 2.0.0 confirmed itself, 24.56 V.
+
+| Run | Length | Result | Wheels first 3 s / after | Lean max | Soft start | Longest step | Rocking front to back |
+|---|---|---|---|---|---|---|---|
+| 4, try 3 (new limit, try 1) | 30 s | stopped at 3.4 s by "Bench day" (wheels -47 / 55, limit 50 from 3 s); motors off 15 ms after | 52 / 64 at the stop | 1.68° | 0.55 s | 1.29 ms | 0.19° |
+
+- Run 4, try 3, in one line: it leaned out to 3.6° sideways at 1 s, swung back to 1.3° at 2.25 s, and the reaction wheels ran up against it **opposite each other** (sum within 10, so not the heading this time) at about 17 a second, to 55 at 3.25 s. Battery 24.48 V at the start, 23.8 V under load at 3 s.
