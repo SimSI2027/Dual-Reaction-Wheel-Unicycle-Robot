@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-20, end of F2 (section 4j; clean-room, no robot). **The robot carries firmware 1.0.0. 2.0.0 is ready for bench day 4**: its sensor delay is computed and proven instead of measured, its start checks take 39 of the 40 recorded hand-held starts, and a start held too long ends in the hands with the wheels at 60. Next: [BENCH-DAY-4](../firmware/BENCH-DAY-4.md), four steps, one write; **it needs a new flash approval**, and if every run is clean 2.0.0 stays on the robot.
+Last update: 2026-12-20, end of bench day 4 (section 4k; bench mode, the owner alone at the robot). **The robot carries firmware 1.0.0 again.** 2.0.0 was written, read back the same and confirmed itself, but **its sensor check said NOT CONFIRMED twice, so it never started** and 1.0.0 went back (read back the same, seen running). Next: a clean-room session on that check: is the sensor slower than set, or is its noise at rest not white? Firmware 1.0.0 fails the same check. A new bench day needs a new flash approval.
 
 ## 1. Current state
 
@@ -264,6 +264,19 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - **2.0.0 for the whole chip is now `2f120c54275cbb043b771f1e3a2ea0005c58e72f970ad09250236e0171ac39e1`** (the sum of S21 is void: the firmware changed).
 - The clean-room guard stopped three of my commands (a search word in a script's comment; a look at the bench-mode start script for its style; this ledger's own start prompt, which names that script). Nothing private was read or looked for.
 
+## 4k. Bench day 4 (2026-12-20, the owner alone at the robot; flash approval typed in the session)
+
+[BD4-LOG](../firmware/BD4-LOG.md). Two writes, each after its own yes and with its checksum read aloud, each read back the same.
+
+- The PC's part: `fill_and_build.py` GO with the plan's checksum `2f120c54...`; the write tool 40 of 40 on the simulated chip; app rebuilt; turns rehearsed in the simulator (the day's run guide had to learn to press the app's turn buttons).
+- **Step 1**: the chip read out as exactly 1.0.0; the owner's approval ("i approve") and yes; **2.0.0 written, read back the same, confirmed itself** (flag 1024 gone; the first connection missed the version in a garbled line, the second read it); read out again: the same as the file.
+- **Step 2**: switched on, nothing moved, step 0.96 ms, battery 25.1 V, no late tick, no watchdog reset. **`sensor_filter.py` NOT CONFIRMED twice** (mat 0.55/0.45/0.36; hard floor, untouched, 0.44/0.48/0.52; 0.55 asked). **A failure by the plan: no start.**
+- **Firmware 1.0.0 back** (owner's yes), the whole chip `28721a42...` as this morning, seen running with its four pages. Write tool locked, approval used up. No run with either firmware today.
+- **The open question, a suspicion only**: 1.0.0 lying on 19 December fails the same check (0.53/0.46/0.39); the numbers wander between axes and tries, though the sensor has one low-pass for all three; the noise is about one count. That points at
+  the check's assumption (white noise at rest; its tests used only that), not at the sensor. Both recordings: data pack `rest/`. **Do not just lower the limit**: first show whether a narrower filter could hide in noise like this.
+- The microphone: TOO QUIET before the day, NO SIGNAL at the second check. The controller was plugged in.
+- **CoS decisions given with the order**, recorded: the held-start stop (CD-16) stays; CD-18 (15° turn before the 90°) yes; CD-19 (2.0.0's link-loss stop on the robot) and CD-20 (the 1.0.0 lines of `.claude/CLAUDE.md`) apply on the day 2.0.0 stays: not due today, still open.
+
 ## 5. Next, in this order
 
 **The open-firmware series** (owner's plan, 2026-12-14):
@@ -288,12 +301,18 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 | S22 | section 4h | done |
 | Bench day 3 | NO GO for 2.0.0, no sensor delay; 1.0.0 stood three times 30 s without a cable (section 4i) | done, 2026-12-20 |
 | F2 | section 4j: the delay computed and proven, the start checks for one person, the held-start rule, the plan for day 4 ([F2-LOG](../firmware/F2-LOG.md)) | done, 2026-12-20 |
-| **Next: bench day 4** | [BENCH-DAY-4](../firmware/BENCH-DAY-4.md): four steps, one write, the first start of 2.0.0, standing, data runs. **2.0.0 stays if every run is clean; 1.0.0 goes back only after a failure** (the owner's order of 2026-12-20). **Needs a new flash approval, and the owner's yes for each write**: "never flash" holds until then | yes |
+| Bench day 4 | 2.0.0 written and confirmed, **sensor check NOT CONFIRMED twice, never started**; 1.0.0 back (section 4k) | done, 2026-12-20 |
+| **Next: clean-room session** | the sensor-filter check against the real gyro's noise at rest (data pack `rest/`, both firmwares): a check that tells a narrower filter from noise that is not white, with its proof; then a plan for bench day 5. **Never by lowering the limit alone** | no |
+| then: bench day 5 | as BENCH-DAY-4 from step 2, with the new check; **needs a new flash approval** | yes |
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
 
-**Before bench day 4:**
+**Later, after 2.0.0 balances (the owner's list, 2026-12-20; not before):** the simulator and the model with the reaction wheels exposed and visibly spinning; a GitHub demo page where visitors drive the robot and see every wheel react;
+the GPU (RTX 4090) for simulations and renders; a lighter CI; the OLED.
+
+**Before the next bench day** (kept from bench day 4's list, still true):
 - The evening list in [BENCH-DAY-4](../firmware/BENCH-DAY-4.md). The user's part: batteries, glasses, controller, the USB cable in and lying loose. No cushions, no pushes.
-- The write tool was set up for bench day 2 (folder, date, checksum of 2.0.0) and again for bench day 3, then locked: the session that leads the day sets it to `build/bench-day-4/` and tries it on the simulated chip.
+- The write tool was set up for bench days 2, 3 and 4 and locked again each time (DAY = None, file LOCKED). The session that leads the next day sets it to that day's build and checksum and tries it on the simulated chip; the made-up test build gets a new checksum whenever the sources change.
+- The microphone gave TOO QUIET and then NO SIGNAL on bench day 4: check it in Windows' sound settings before the day, or plan without a spoken stop.
 - The word "stop" was not heard on 19 December. Space (while the hands are free), B on the controller and the power switch are the stops. "Bench day" sees five status lines a second and needs the link; it replaces no switch. The PC checks the microphone itself now: `.\Check-Microphone.ps1`.
 - **If 2.0.0 stays**: its link-loss stop must be seen on the robot (the plan's last part), and the owner changes the two sentences of `.claude/CLAUDE.md` that say which firmware the robot carries.
 
@@ -311,13 +330,9 @@ The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadma
 
 ## 6. Start prompts
 
-**Bench day 4 (Opus 5.5 High, the owner at the robot)**
+**Next: clean-room session on the sensor check (Opus 5.5 High, no robot)**
 
-> (Start with `.\bench.ps1`: this day needs the private images and the write tool.) Read .claude/CLAUDE.md and follow it strictly (change nothing under `firmware/`; no forks, subagents or parallel
-> workers; create no signing key). Read both ledgers (here sections 4i, 4j and 5), docs/firmware/BENCH-DAY-4.md, docs/firmware/F2-LOG.md and the rules of docs/firmware/BENCH-GUIDE.md.
-> First do everything in "The evening before" that is the PC's, and tell me only what is left for me. Then lead me through the four steps of BENCH-DAY-4, one short instruction at a time, and wait for my answer each time.
-> Ask for my explicit yes before every write to the chip, and read me the checksum first. The build comes from fill_and_build.py only; never change a limit or a number to get a GO.
-> Check the microphone yourself with Check-Microphone.ps1 before the first start and tell me what it said.
-> Start 2.0.0 only if every line of the GO list is met. Then the standing runs and the data runs in the plan's order, each only after a good one, everything recorded, the USB cable in and lying loose.
-> A refused start, or one that ends in my hands with reason 11, is no failure. If every run was clean, 2.0.0 stays on the robot; firmware 1.0.0 goes back only after a failure, with my yes.
-> If anything moves that should not: tell me to switch off, stop for the day. Log everything.
+> Read .claude/CLAUDE.md, docs/development/LEDGER.md (sections 4j, 4k, 5), docs/firmware/F2-LOG.md (step 1) and docs/firmware/BD4-LOG.md. No forks, subagents or parallel workers.
+> Bench day 4 stopped at step 2: `sensor_filter.py` said NOT CONFIRMED twice on the real robot, and 1.0.0's recording fails it the same way (data pack `rest/`). Find out why, from those recordings and from the sensor maker's public papers:
+> a sensor slower than 2.0.0 sets it, or resting noise that is not white. Then a check that tells the two apart, tested on the real recordings as well as on made-up ones, with proof that a narrower filter is still caught; never only a lower limit.
+> If the delay cannot be confirmed on the day another way, say so plainly. Update BENCH-DAY-4 into a plan for bench day 5 (from its step 2; 2.0.0 has to be written again). Log as a new F-log; ledger at the end.
