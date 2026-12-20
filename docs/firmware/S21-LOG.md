@@ -39,6 +39,31 @@ with 20 seeds x 10 robots. Each robot stands, is pushed both ways, drives 2 s; t
 - Runs in CI with 60 robots (`--quick`): there only falls and missed stops count.
 - For this the simulation learned two things: a firmware that is told another size than the robot has (`sim_geometry`), and delays that are no whole ticks. Nothing in the robot's program changed.
 
+## Step 2: nothing left to measure by hand (done)
+
+**The sizes read on 19 December are good enough; none is measured again.** They are in [bench-day-3-values.toml](bench-day-3-values.toml), filled in and complete. `fill_and_build.py --delay <recording>` reads it by itself: nothing to copy or type on the day.
+
+| Value | Reading | Why one is enough |
+|---|---|---|
+| Counts per wheel turn | 3117, from the bench program's own `roll 5` (15,585 counts) | needed to 30 % |
+| Wheel diameter | 66 mm, caliper | needed to 30 % |
+| **Check of both** | 70 cm along the tape, out and back: 10,216 and 10,543 counts = 0.0675 mm a count; from the two above 0.0665 | **1.4 % apart, by a way that uses neither of them** |
+| Sensor height | 165 mm | half to double is harmless; `U3` or the chip 2 cm beside it does not matter |
+| Drive direction | -1 in all three rolls | a sign, not a size; contradicted by none on that day |
+
+- **What the script now wants:** at least one reading of each size; several of one kind within 10 % (height 30 mm); diameter and counts together within 15 % of the roll along the tape. Wheel turned four or six times instead of five, centimetres for millimetres, the radius typed for the
+  diameter: each is refused (33 bad values in the test). At the very worst the way per count is then 0.77 to 1.27 times the right one; 0.7 to 1.5 is proven, and the test holds the one inside the other.
+- **Directions of the reaction wheels** are no longer typed. They come from the recording, and both wheels must be seen at both levels. Until now a level that was missing in a recording went unnoticed; now it is refused.
+- Not changed: the drive's sign must be -1 every time, the ranges, the delay's 2 to 10 ms, the try-out on the emulated chip, no output into `firmware/`.
+- **The finished file does not depend on the delay**: nothing computes with it, it only opens the gate. Built with 3.5 and with 7 ms: the same file. So its checksum is known already, `eb46b16afff57219a3766de765f41e4c633a321ab84e4dbf37e0a4b73c04977b` (76,316 bytes), and another
+  one on the day means that something differs. The script takes 2 min 20 s.
+
+**CoS decisions:**
+
+- **CD-4** One reading instead of two within 1 %, and 15 % instead of 3 % between the two ways. Proof: step 1.
+- **CD-5** The sizes of bench day 2 are used as they are, although it was not confirmed that the mark was at the floor at both ends of the five turns and that the height went to `U3`. The roll along the tape settles the first, the tolerance the second.
+- **CD-6** The reaction wheels' directions come from the recording only; a person no longer types what he reads from the same recording.
+
 ## Step 3: the delay test runs by itself (done)
 
 **Why day 1 gave no result** (its two recordings, looked at again; on day 2 the test was never reached):

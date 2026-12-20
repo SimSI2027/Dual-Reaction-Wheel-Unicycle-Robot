@@ -1,0 +1,12 @@
+# Bench day 3: the robot's sizes as they were read on bench day 2 (2026-12-19) and the evening before, for firmware/scripts/fill_and_build.py.
+#
+# Nothing here has to be measured again: one reading of each is enough (S21-LOG, steps 1 and 2). Complete as it stands; the sensor's delay comes from the day's recording:
+#     python firmware/scripts/fill_and_build.py --delay build/bench-day-3/delay.txt
+# Another reading? Copy this file to build/bench-day-3/values.toml, add the number there, exactly as read, and name that file in the command.
+
+sign = [-1, -1, -1]           # DRIVE_ENCODER_SIGN as the bench program printed it, in three rolls towards FORWARD
+counts = [3117]               # DRIVE_COUNTS_PER_TURN: five turns, 15,585 counts
+diameter_mm = [66, 66]        # across the drive wheel, caliper
+height_mm = [165, 165]        # floor to the sensor; perhaps to the chip 2 cm beside it, which does not matter
+tape_mm = [700, 700]          # rolled along a tape, out and back: the second, independent way to the same number
+tape_counts = [10216, 10543]

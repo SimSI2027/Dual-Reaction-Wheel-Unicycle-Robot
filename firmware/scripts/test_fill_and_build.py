@@ -25,17 +25,18 @@ sys.path[:0] = [str(FW / "scripts"), str(FW / "tests" / "target"), str(FW / "tes
 import fill_and_build as fab  # noqa: E402
 import fwcore  # noqa: E402
 import numpy as np  # noqa: E402
+import sensitivity  # noqa: E402
 import test_sensor_delay  # noqa: E402
 from rig import LYING, Firmware, MeasuredRobot, new_chip  # noqa: E402
 
-GOOD = {"sign": [-1, -1], "counts": [2356, 2349], "five_turns_mm": [2360.0, 2355.0], "diameter_mm": [151.0, 150.0], "height_mm": [148.0, 150.0],
-        "delay_ms": [5.5, 5.0]}
-WAYS = {"wheel_a": ["up", "down"], "wheel_b": ["up", "down"]}
+GOOD = {"sign": [-1, -1], "counts": [2356], "diameter_mm": [150.0], "height_mm": [149.0], "tape_mm": [1000.0], "tape_counts": [5000], "delay_ms": [5.5]}
 nan = float("nan")
-REFUSED = [("sign", [1, 1]), ("sign", [-1, 1]), ("counts", [2356, 2400]), ("counts", [300, 300]), ("counts", [9000, 9000]), ("five_turns_mm", [2360.0, 2300.0]),
-           ("five_turns_mm", [1888.0, 1884.0]), ("five_turns_mm", [236.0, 235.0]), ("diameter_mm", [151.0, 148.0]), ("diameter_mm", [75.0, 75.0]), ("height_mm", [148.0, 154.0]),
-           ("height_mm", [14.8, 15.0]), ("height_mm", [nan, 150.0]), ("delay_ms", [10.5, 9.5]), ("delay_ms", [2.5, 5.0]), ("delay_ms", [1.9, 2.1]), ("delay_ms", [-0.5, 0.5]), ("delay_ms", [nan, nan]),
-           ("counts", [2356])]
+REFUSED = [("sign", [1, 1]), ("sign", [-1, 1]), ("sign", [-1, -1, 1]), ("sign", [-1]), ("counts", [2356, 2700]), ("counts", [300]), ("counts", [9000]), ("counts", []),
+           ("counts", [1178]), ("counts", [4712]), ("counts", [2945]), ("counts", [1963]), ("diameter_mm", [15.0]), ("diameter_mm", [75.0]), ("diameter_mm", [300.0]), ("diameter_mm", [120.0]),
+           ("diameter_mm", [150.0, 170.0]), ("height_mm", [148.0, 190.0]), ("height_mm", [14.9]), ("height_mm", [1490.0]), ("height_mm", [nan]), ("tape_mm", [100.0]),
+           ("tape_mm", [1000.0, 1000.0]), ("tape_counts", [4000]), ("tape_counts", [6100]), ("tape_counts", [-5000]), ("tape_counts", [0]), ("delay_ms", [10.5]), ("delay_ms", [2.5, 5.0]),
+           ("delay_ms", [1.9]), ("delay_ms", [-0.5]), ("delay_ms", [nan]), ("delay_ms", [])]
+TAKEN = [("counts", [2200]), ("counts", [2356, 2349, 2400]), ("diameter_mm", [141.0]), ("height_mm", [165.0, 145.0]), ("tape_counts", [5400]), ("delay_ms", [5.5, 4.0])]
 OUT = fab.ROOT / "build" / "fill-test"
 
 
@@ -56,7 +57,7 @@ def tracked() -> dict[str, str]:
 
 def values_file(name: str, **changed) -> Path:
     """The made-up values, as the owner's file would hold them. A change to None leaves a line out."""
-    v = {**{k: x for k, x in GOOD.items() if k != "delay_ms"}, **WAYS, "delay_from": ["one.bin", "two.bin"], **changed}
+    v = {**{k: x for k, x in GOOD.items() if k != "delay_ms"}, **changed}
     path = OUT / f"{name}.toml"
     path.write_text("".join(f"{k} = {json.dumps(x).replace('NaN', 'nan')}\n" for k, x in v.items() if x is not None), encoding="utf-8")
     return path
@@ -109,58 +110,65 @@ def main() -> int:
 
     before, all_before = tracked(), everything_in(FW)
     values, bad = fab.judge(GOOD)
-    check(not bad and values == {"DRIVE_DIRECTION_SEEN": 1, "DRIVE_COUNTS_PER_TURN": 2352, "WHEEL_RADIUS_MM": 75, "IMU_HEIGHT_MM": 149, "IMU_DELAY_US": 5500}, f"good values: {values} {bad}")
+    check(not bad and values == {"DRIVE_DIRECTION_SEEN": 1, "DRIVE_COUNTS_PER_TURN": 2356, "WHEEL_RADIUS_MM": 75, "IMU_HEIGHT_MM": 149, "IMU_DELAY_US": 5500}, f"good values: {values} {bad}")
     taken = [(name, x) for name, x in REFUSED if not fab.judge({**GOOD, name: x})[1]]
     check(not taken, f"{len(REFUSED)} bad ones are refused: {taken}")
+    refused = [(name, x, why) for name, x in TAKEN if (why := fab.judge({**GOOD, name: x})[1])]
+    check(not refused, f"{len(TAKEN)} that are a little off are taken: {refused}")
+    low, high = sensitivity.PROVEN["way"]
+    check(low <= (1 - fab.WAYS_APART) * (1 - fab.READINGS_APART) and (1 + fab.WAYS_APART) * (1 + fab.READINGS_APART) <= high,
+          "what it lets through stays inside the proven tolerance, with both differences the same way")
 
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir(parents=True)
     rng = np.random.default_rng(5)
-    for name, late in (("one", 5.0), ("two", 6.0), ("late", 13.0), ("early", 1.0)):
-        (OUT / f"{name}.bin").write_text(test_sensor_delay.pushes(rng, late, (0.6, 1.5), 0.1), encoding="ascii")
+    for name, late in (("one", 5.0), ("two", 6.0), ("late", 13.0), ("early", 0.5)):
+        (OUT / f"{name}.bin").write_text(test_sensor_delay.pushes(rng, late, (0.6, 1.5), 0.1, count=20), encoding="ascii")
 
     # the whole command, as the day runs it: in a process of its own, building
     good = values_file("good")
-    day = subprocess.Popen([sys.executable, str(FW / "scripts" / "fill_and_build.py"), str(good), "--out", str(OUT / "day")], stdout=subprocess.PIPE, text=True, encoding="utf-8")
+    day = subprocess.Popen([sys.executable, str(FW / "scripts" / "fill_and_build.py"), str(good), "--delay", str(OUT / "one.bin"), "--out", str(OUT / "day")],
+                           stdout=subprocess.PIPE, text=True, encoding="utf-8")
 
-    def command(path: Path, *more: str) -> int:
-        return fab.main([str(path), "--out", str(OUT / "check"), "--check", *more])
+    def command(path: Path, *recordings: str) -> int:
+        return fab.main([str(path), "--out", str(OUT / "check"), "--check", "--delay", *(str(OUT / f"{x}.bin") for x in recordings or ("one",))])
 
-    check(command(good) == 0, "the values from the file: good")
-    for recordings in (("one", "one"), ("one", "late"), ("late", "late"), ("early", "early"), ("one", "early"), ("one", "not there")):
-        check(command(values_file("bad", delay_from=[f"{x}.bin" for x in recordings])) == 1, f"recordings {recordings}: NO GO")
+    check(command(good) == 0 and command(good, "one", "two") == 0, "the values from the file, with one recording and with two: good")
+    for recordings in (("late",), ("early",), ("not there",), ("one", "one"), ("one", "late"), ("one", "early"), ("one", "not there")):
+        check(command(good, *recordings) == 1, f"recordings {recordings}: NO GO")
     for name, x in REFUSED:
         if name != "delay_ms":
             check(command(values_file("bad", **{name: x})) == 1, f"{name} {x} in the file: NO GO")
-    for changed in ({"counts": None}, {"counts": [2356.5, 2349]}, {"counts": ["2356", "2349"]}, {"sign": [True, True]}, {"height_mm": 148.0}, {"wheel_a": ["up", "Up"]}, {"wheel_b": ["up"]},
-                    {"delay_ms": [5.0, 5.0]}, {"wheel_a": None, "wheel_b": None}):
+    for changed in ({"counts": None}, {"counts": [2356.5]}, {"counts": ["2356"]}, {"sign": [True, True]}, {"height_mm": 148.0}, {"tape_mm": None, "tape_counts": None},
+                    {"delay_ms": [5.0]}, {"wheel_a": ["up", "down"]}):
         check(command(values_file("bad", **changed)) == 1, f"a file with {changed}: NO GO")
     (OUT / "bad.toml").write_text("counts = [2356,", encoding="utf-8")
     check(command(OUT / "bad.toml") == 1 and command(OUT / "none.toml") == 1, "a broken file, and none: NO GO")
-    template = fab.ROOT / "docs" / "firmware" / "bench-day-2-values.toml"
-    check(list(fab.tomllib.loads(template.read_text(encoding="utf-8"))) == list(fab.KINDS) and len(fab.read_values(template)[1]) >= 5 and command(template) == 1,
-          "the template holds every value, and as it stands it is refused")
+    real, bad = fab.read_values(fab.VALUES)
+    sizes, worse = fab.judge({**real, "delay_ms": [5.0]})
+    check(not bad and not worse and command(fab.VALUES) == 0
+          and sizes == {"DRIVE_DIRECTION_SEEN": 1, "DRIVE_COUNTS_PER_TURN": 3117, "WHEEL_RADIUS_MM": 33, "IMU_HEIGHT_MM": 165, "IMU_DELAY_US": 5000},
+          f"the robot's own file lacks only the delay: {sizes} {bad} {worse}")
+    check(command(fab.VALUES.with_name("bench-day-2-values.toml")) == 1, "bench day 2's empty file: NO GO")
     inside = FW / "board" / "board_config.h"
     check(command(inside) == 1, "a values file inside firmware/: NO GO")
     for place in (FW / "build" / "robot", FW, fab.ROOT.parent, fab.ROOT / "docs"):
-        check(fab.main([str(good), "--out", str(place)]) == 1, f"output into {'firmware/' if place.is_relative_to(FW) else 'a place git does not ignore, or outside'}: refused")
+        check(fab.main([str(good), "--delay", str(OUT / "one.bin"), "--out", str(place)]) == 1, f"output into {'firmware/' if place.is_relative_to(FW) else 'a place git does not ignore, or outside'}: refused")
 
     text = fab.BOARD.read_text(encoding="utf-8")
     one, two = ((OUT / f"{name}.bin").read_text(encoding="ascii") for name in ("one", "two"))
-    right = {"A": ["up", "down"], "B": ["up", "down"]}
-    check(fab.ways_of(text) == {("A", 1): 1, ("A", 0): -1, ("B", 1): 1, ("B", 0): -1} and not fab.judge_ways(right, [one, two], text), "the reaction wheels' directions as bench day 1 found them")
+    check(fab.ways_of(text) == {("A", 1): 1, ("A", 0): -1, ("B", 1): 1, ("B", 0): -1} and not fab.judge_ways([one, two], text), "the reaction wheels' directions as bench day 1 found them")
     for wheel in "AB":
-        for typed in (["down", "up"], ["up", "up"], ["down", "down"]):
-            bad = fab.judge_ways({**right, wheel: typed}, [one, two], text)
-            check(len(bad) == sum(a != b for a, b in zip(typed, right[wheel])) and all(x.startswith(f"reaction wheel {wheel} counted ") and "as typed" in x for x in bad),
-                  f"wheel {wheel} typed {typed}: {len(bad)} refused, {bad[0]}")
-            check(command(values_file("bad", **{f"wheel_{wheel.lower()}": typed})) == 1, "the whole command with it: NO GO")
         swapped = re.sub(rf"(wheel {wheel}, direction pin )([01])", lambda m: f"{m[1]}{1 - int(m[2])}", two)
-        bad = fab.judge_ways(right, [one, swapped], text)
+        bad = fab.judge_ways([one, swapped], text)
         check(len(bad) == 2 and all(f"wheel {wheel} " in x and "in recording 2" in x for x in bad), f"wheel {wheel} the other way round only in the second recording: refused")
+        (OUT / "swapped.bin").write_text(swapped, encoding="ascii")
+        check(command(good, "swapped") == 1, "the whole command with it: NO GO")
+        unseen = re.sub(rf"READY: wheel {wheel}, direction pin 0", "lost", one)
+        check(fab.judge_ways([unseen], text) == [f"reaction wheel {wheel} was not seen at direction 0 in recording 1"], f"wheel {wheel} never seen at direction 0: refused")
         for name in (f"FLY_{wheel}_DIR_POSITIVE", f"FLY_{wheel}_ENCODER_SIGN"):
             other = re.sub(rf"(#define BOARD_{name}\s+)(\S+)", lambda m: m[1] + {"0": "1", "(-1)": "1"}[m[2]], text)
-            check(other != text and len(fab.judge_ways(right, [one, two], other)) == 6, f"a board file with another {name} is refused")
+            check(other != text and len(fab.judge_ways([one, two], other)) == 4, f"a board file with another {name} is refused")
     check([x.strip()[:2] for x in fab.TRIAL.splitlines()[1:]] == ["1.", "2.", "3."] and all(x in fab.TRIAL for x in ("the first counts", "no other port", '"confirmed"')), "three lines about the trial")
 
     full = fab.filled(text, values, "2031-01-02")
@@ -192,7 +200,7 @@ def main() -> int:
     check(day.returncode == 0 and "GO as far as the PC can tell" in said and f"SHA-256 {digest}\n" in said and said.rstrip().endswith(fab.TRIAL.splitlines()[-1].strip()), f"the whole command builds: SHA-256 {digest[:12]}...")
     check((OUT / "day" / f"{fab.NAME}.sha256").read_text(encoding="ascii") == f"{digest}  {fab.NAME}\n", "the checksum lies beside it")
     check("Measured" in (OUT / "day" / "board" / "board_config.h").read_text(encoding="utf-8").split("BOARD_IMU_DELAY_US ")[1].split("\n")[0], "the filled board file lies beside it too")
-    check(fab.main([str(values_file("bad", counts=[300, 300])), "--out", str(OUT / "day")]) == 1 and not built.exists() and not built.with_name(f"{fab.NAME}.sha256").exists(),
+    check(fab.main([str(values_file("bad", counts=[300])), "--delay", str(OUT / "one.bin"), "--out", str(OUT / "day")]) == 1 and not built.exists() and not built.with_name(f"{fab.NAME}.sha256").exists(),
           "refused values leave no older file that could be taken for a new one")
 
     shutil.rmtree(OUT)

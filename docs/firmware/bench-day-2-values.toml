@@ -1,3 +1,5 @@
+# SUPERSEDED (S21, 2026-12-20) by bench-day-3-values.toml, which is filled in already. Kept as the record of bench day 2; fill_and_build.py refuses it.
+#
 # Bench day 2: the values as they are read on the day, for firmware/scripts/fill_and_build.py.
 #
 # Copy this file to build/bench-day-2/values.toml (git ignores that folder), fill in the copy, then run:

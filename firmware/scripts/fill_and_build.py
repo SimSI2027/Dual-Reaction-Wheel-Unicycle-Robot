@@ -1,17 +1,18 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""Bench day 2: takes the last measured values from a file, checks them, builds open firmware 2.0.0 and prints its checksum. It connects to nothing.
+"""Bench day: takes the last measured values, checks them, builds open firmware 2.0.0 and prints its checksum. It connects to nothing.
 
-    python firmware/scripts/fill_and_build.py                           # build/bench-day-2/values.toml
-    python firmware/scripts/fill_and_build.py <values file> [--out <folder>] [--check]
+    python firmware/scripts/fill_and_build.py --delay build/bench-day-3/delay.txt
+    python firmware/scripts/fill_and_build.py <values file> --delay <recording> [<another> ...] [--out <folder>] [--check]
 
-**It writes nothing under firmware/**, so the bench session that leads the day may run it (Q46). The values come from a file outside firmware/: a copy of
-docs/firmware/bench-day-2-values.toml, filled in. Everything it makes goes to build/bench-day-2/, which git ignores.
+**It writes nothing under firmware/**, so the bench session that leads the day may run it (Q46). The sizes come from a file outside firmware/:
+docs/firmware/bench-day-3-values.toml holds what is measured already; a copy of it can hold another reading. What it makes goes to build/bench-day-3/, which git ignores.
 
-Every value is measured twice, and both go in as they were read (BENCH-DAY-2.md says where each comes from). The delay is worked out here, from the two USB
-recordings of the pushes (sensor_delay.py); what the bench program itself says about it does not count. The reaction wheels' directions are measured already:
-they go in as read on the day (which way each counted at direction 1 and at 0) and must be the board file's. One that is out of its range, or
-differs too much between its two measurements, ends it here: measure again. **Never widen a limit of this file to make it build.**
+**One reading of each size is enough** (S21-LOG, steps 1 and 2): the robot stands, stops and falls no differently with a way per count 0.7 to 1.5 times the right one
+and a sensor height half to twice the right one. One reading can hide a gross mistake, so two independent ways to the same number must agree: wheel diameter and counts
+per turn against a roll along a tape. The delay is worked out here, from the USB recording of the pushes (push_runner.py, sensor_delay.py); what the bench program
+itself says about it does not count. The reaction wheels' directions are read from the same recording, both levels of both wheels, and must be the board file's.
+Whatever does not fit ends it here. **Never widen a limit of this file to make it build.**
 
 --check: only judge the values. Without it, and only if all are good, in this order:
 1. the 5 values go into a copy of board_config.h, and 2.0.0 is built for the robot from that;
@@ -44,10 +45,11 @@ import sensor_delay  # noqa: E402
 FW = Path(__file__).resolve().parents[1]
 ROOT = FW.parent
 BOARD = FW / "board" / "board_config.h"
-OUT = ROOT / "build" / "bench-day-2"
+OUT = ROOT / "build" / "bench-day-3"
+VALUES = ROOT / "docs" / "firmware" / "bench-day-3-values.toml"
 NAME = "open-firmware-2.0.0-whole-chip.bin"
-# The values file: what it must hold, two of each. int: whole numbers only.
-KINDS = {"sign": int, "counts": int, "five_turns_mm": float, "diameter_mm": float, "height_mm": float, "wheel_a": str, "wheel_b": str, "delay_from": str}
+# The values file: what it must hold, and how many readings of each at least. int: whole numbers only.
+KINDS = {"sign": (int, 2), "counts": (int, 1), "diameter_mm": (float, 1), "height_mm": (float, 1), "tape_mm": (float, 1), "tape_counts": (int, 1)}
 LOADER, STATE, SLOT_A = 0x08000000, 0x08008000, 0x08009000
 
 # Ranges. Height and way per count: inside what stood in simulation (S13-LOG, step 3: 50 to 600 mm, 0.05 to 0.8 mm).
@@ -56,30 +58,26 @@ RADIUS_MM = (30.0, 150.0)
 HEIGHT_MM = (50.0, 400.0)
 MM_PER_COUNT = (0.05, 0.6)
 DELAY_MS = (sensor_delay.LEAST_MS, sensor_delay.GOOD_MS)  # 2 to 10: less is a wrong measurement; 10 is BOARD_IMU_DELAY_US_MOST of board_config.h
-# How far the two measurements may be apart
-COUNTS_APART, ROLLED_APART, RADII_APART = 0.01, 0.01, 0.03
-DIAMETER_APART_MM, HEIGHT_APART_MM, DELAY_APART_MS = 2.0, 5.0, 2.0
+TAPE_LEAST_MM = 300.0
+# How far several readings of one value may be apart, and the two ways to the way per count. Proven harmless is far more (scripts/sensitivity.py, PROVEN; the test
+# holds these inside it): way 0.7 to 1.5 times, height 0.5 to 2 times. These only catch gross mistakes.
+READINGS_APART, WAYS_APART, HEIGHT_APART_MM, DELAY_APART_MS = 0.10, 0.15, 30.0, 2.0
 PLANT: list = []  # the simulated robot's library, loaded at the first use
 
 
 def read_values(path: Path) -> tuple[dict[str, list], list[str]]:
-    """(the values file as it stands, what is wrong with it). Here only its form; judge() and judge_ways() look at the values."""
+    """(the values file as it stands, what is wrong with it). Here only its form; judge() looks at the values."""
     try:
         found = tomllib.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as why:
         return {}, [f"the values file cannot be read: {type(why).__name__}: {why}"]
     bad = [f"the values file holds {name!r}, which is not asked for" for name in found if name not in KINDS]
-    for name, kind in KINDS.items():
+    for name, (kind, least) in KINDS.items():
         x = found.get(name)
         fits = (int, float) if kind is float else kind
-        if not isinstance(x, list) or len(x) != 2 or not all(isinstance(y, fits) and not isinstance(y, bool) for y in x):
-            what = {int: "whole numbers", float: "numbers", str: "texts"}[kind]
-            bad.append(f"the values file: {name} must be two {what}, [first, second]; it is {'missing' if x is None else x}")
-        elif name.startswith("wheel_") and not set(x) <= {"up", "down"}:
-            bad.append(f'the values file: {name} must be two of "up" and "down"; it is {x}')
-        elif name == "delay_from":
-            found[name] = [path.parent / y for y in x]  # seen from the file's own folder; a full path stays one
-            bad += [f"the values file: the recording {y} is not there" for y, full in zip(x, found[name]) if not full.is_file()]
+        if not isinstance(x, list) or len(x) < least or not all(isinstance(y, fits) and not isinstance(y, bool) for y in x):
+            what = "whole numbers" if kind is int else "numbers"
+            bad.append(f"the values file: {name} must be a list of {what}, at least {least}; it is {'missing' if x is None else x}")
     return found, bad
 
 
@@ -103,33 +101,37 @@ def judge(v: dict[str, list[float]]) -> tuple[dict[str, int], list[str]]:
     def within(x: list[float], limits: tuple[float, float], what: str) -> None:
         need(all(limits[0] <= y <= limits[1] for y in x), f"{what}: {x} is not within {limits[0]:g} to {limits[1]:g}")
 
-    if any(len(x) != 2 for x in v.values()):
-        return {}, ["every value is measured twice"]
+    def alike(x: list[float], what: str) -> None:
+        need(max(x) - min(x) <= READINGS_APART * min(x), f"{what}: {x} are more than {100 * READINGS_APART:.0f} % apart")
+
+    if short := [name for name, x in v.items() if len(x) < (KINDS[name][1] if name in KINDS else 1)]:
+        return {}, ["too few readings of: " + ", ".join(short)]
     if not all(math.isfinite(y) for x in v.values() for y in x):
         return {}, ["a value is missing or not a number: " + ", ".join(name for name, x in v.items() if not all(map(math.isfinite, x)))]
-    need(v["sign"] == [-1, -1], f"drive direction: {v['sign']}, both must be -1. +1 means: bench day 1 had the drive the wrong way round. NO GO; do not turn "
-                                "the sign by hand, the motor's direction hangs on it too")
+    need(set(v["sign"]) == {-1}, f"drive direction: {v['sign']}, all must be -1. +1 means: bench day 1 had the drive the wrong way round. NO GO; do not turn "
+                                 "the sign by hand, the motor's direction hangs on it too")
     within(v["counts"], COUNTS, "counts per turn")
-    need(abs(v["counts"][0] - v["counts"][1]) <= COUNTS_APART * min(v["counts"]), f"counts per turn: {v['counts']} are more than 1 % apart")
-    rolled = [x / (10 * math.pi) for x in v["five_turns_mm"]]
-    measured = sum(v["diameter_mm"]) / 4
-    within([round(x, 1) for x in rolled], RADIUS_MM, "radius from five turns, mm")
     within([x / 2 for x in v["diameter_mm"]], RADIUS_MM, "radius from the diameter, mm")
-    need(abs(rolled[0] - rolled[1]) <= ROLLED_APART * min(rolled), f"five turns: {v['five_turns_mm']} mm are more than 1 % apart")
-    need(abs(v["diameter_mm"][0] - v["diameter_mm"][1]) <= DIAMETER_APART_MM, f"diameter: {v['diameter_mm']} mm are more than {DIAMETER_APART_MM:g} mm apart")
-    radius = sum(rolled) / 2
-    need(abs(radius - measured) <= RADII_APART * measured, f"radius: {radius:.1f} mm from five turns, {measured:.1f} mm from the diameter, more than 3 % apart. Were it five turns?")
     within(v["height_mm"], HEIGHT_MM, "sensor height, mm")
-    need(abs(v["height_mm"][0] - v["height_mm"][1]) <= HEIGHT_APART_MM, f"sensor height: {v['height_mm']} mm are more than {HEIGHT_APART_MM:g} mm apart")
     within(v["delay_ms"], DELAY_MS, "sensor delay, ms")
-    need(abs(v["delay_ms"][0] - v["delay_ms"][1]) <= DELAY_APART_MS, f"sensor delay: {v['delay_ms']} ms are more than {DELAY_APART_MS:g} ms apart")
+    need(len(v["tape_mm"]) == len(v["tape_counts"]), f"rolls along the tape: {len(v['tape_mm'])} ways, but {len(v['tape_counts'])} counts")
+    need(min(v["tape_mm"]) >= TAPE_LEAST_MM and min(v["tape_counts"]) > 0, f"rolls along the tape: {v['tape_mm']} mm, {v['tape_counts']} counts; at least {TAPE_LEAST_MM:g} mm, counts above 0")
     if bad:
         return {}, bad
-    values = {"DRIVE_DIRECTION_SEEN": 1, "DRIVE_COUNTS_PER_TURN": round(sum(v["counts"]) / 2), "WHEEL_RADIUS_MM": round(radius), "IMU_HEIGHT_MM": round(sum(v["height_mm"]) / 2),
+    rolled = [mm / n for mm, n in zip(v["tape_mm"], v["tape_counts"])]
+    alike(v["counts"], "counts per turn")
+    alike(v["diameter_mm"], "diameter, mm")
+    alike([round(x, 4) for x in rolled], "way per count along the tape, mm")
+    need(max(v["height_mm"]) - min(v["height_mm"]) <= HEIGHT_APART_MM, f"sensor height: {v['height_mm']} mm are more than {HEIGHT_APART_MM:g} mm apart")
+    need(max(v["delay_ms"]) - min(v["delay_ms"]) <= DELAY_APART_MS, f"sensor delay: {v['delay_ms']} ms are more than {DELAY_APART_MS:g} ms apart")
+    mean = {name: sum(x) / len(x) for name, x in v.items()}
+    values = {"DRIVE_DIRECTION_SEEN": 1, "DRIVE_COUNTS_PER_TURN": round(mean["counts"]), "WHEEL_RADIUS_MM": round(mean["diameter_mm"] / 2), "IMU_HEIGHT_MM": round(mean["height_mm"]),
               "IMU_DELAY_US": round(max(v["delay_ms"]) * 1000)}
-    way = 2 * math.pi * values["WHEEL_RADIUS_MM"] / values["DRIVE_COUNTS_PER_TURN"]
+    way, along = 2 * math.pi * values["WHEEL_RADIUS_MM"] / values["DRIVE_COUNTS_PER_TURN"], sum(rolled) / len(rolled)
     need(MM_PER_COUNT[0] <= way <= MM_PER_COUNT[1], f"way per count: {way:.3f} mm is not within {MM_PER_COUNT[0]} to {MM_PER_COUNT[1]}")
-    return values, bad
+    need(abs(way - along) <= WAYS_APART * along, f"way per count: {way:.4f} mm from the diameter and the counts per turn, {along:.4f} mm along the tape, more than "
+                                                 f"{100 * WAYS_APART:.0f} % apart. One of the three is wrong. Were it whole turns, and millimetres?")
+    return ({} if bad else values), bad
 
 
 def ways_of(text: str) -> dict[tuple[str, int], int]:
@@ -144,17 +146,17 @@ def ways_of(text: str) -> dict[tuple[str, int], int]:
     return out
 
 
-def judge_ways(typed: dict[str, list[str]], recordings: list[str], text: str) -> list[str]:
-    """What is wrong with the reaction wheels' directions. typed: wheel -> what it did at direction 1 and at 0, "up" or "down". Nothing is turned round here:
+def judge_ways(recordings: list[str], text: str) -> list[str]:
+    """What is wrong with the reaction wheels' directions. Every recording must show both wheels at both levels of their direction pins. Nothing is turned round here:
     a start with a direction noted the wrong way runs the wheels to 94 in 0.3 s (BENCH-DAY-2-REVIEW-F1, finding 4)."""
     bad, word = [], {1: "up", -1: "down"}
     for (wheel, pin), way in sorted(ways_of(text).items(), key=lambda x: (x[0][0], -x[0][1])):
-        seen = {"as typed": {typed[wheel][1 - pin]}}
         for n, recording in enumerate(recordings, 1):
-            seen[f"in recording {n}"] = {word[x] for x in sensor_delay.directions(recording).get((wheel, pin), set())}
-        for where, ways in seen.items():
-            if ways - {word[way]}:
-                bad.append(f"reaction wheel {wheel} counted {' and '.join(sorted(ways))} at direction {pin} ({where}), board_config.h says {word[way]}. "
+            ways = {word[x] for x in sensor_delay.directions(recording).get((wheel, pin), set())}
+            if not ways:
+                bad.append(f"reaction wheel {wheel} was not seen at direction {pin} in recording {n}")
+            elif ways != {word[way]}:
+                bad.append(f"reaction wheel {wheel} counted {' and '.join(sorted(ways))} at direction {pin} in recording {n}, board_config.h says {word[way]}. "
                            "Do not change the file by hand; find out which of the two is wrong")
     return bad
 
@@ -295,7 +297,8 @@ def no_go(bad: list[str], then: str) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("values", type=Path, nargs="?", default=OUT / "values.toml", help="the filled copy of docs/firmware/bench-day-2-values.toml, outside firmware/")
+    parser.add_argument("values", type=Path, nargs="?", default=VALUES, help="the measured sizes; default: docs/firmware/bench-day-3-values.toml. Never inside firmware/")
+    parser.add_argument("--delay", type=Path, nargs="+", required=True, help="the recording of push_runner.py; with several, each must be good and they must agree")
     parser.add_argument("--out", type=Path, default=OUT, help="folder for everything it makes: in the repository, outside firmware/, ignored by git")
     parser.add_argument("--check", action="store_true", help="only judge the values")
     args = parser.parse_args(argv)
@@ -311,16 +314,17 @@ def main(argv: list[str] | None = None) -> int:
     given, bad = read_values(path)
     if bad:
         return no_go(bad, "Nothing was built. Correct the values file.")
+    if missing := [x for x in args.delay if not x.is_file()]:
+        return no_go([f"the recording {x.name} is not there" for x in missing], "Nothing was built.")
     for name, x in given.items():
-        if name != "delay_from":
-            print(f"  read   {name:14} {x[0]}  {x[1]}")
-    recordings = [x.read_text(encoding="ascii", errors="replace") for x in given["delay_from"]]
+        print(f"  read   {name:14} {'  '.join(map(str, x))}")
+    recordings = [x.read_text(encoding="ascii", errors="replace") for x in args.delay]
     sets = [sensor_delay.judge(sensor_delay.read(text)) for text in recordings]
-    same = recordings[0] == recordings[1]
-    values, bad = judge({**{name: given[name] for name in ("sign", "counts", "five_turns_mm", "diameter_mm", "height_mm")}, "delay_ms": [math.nan if x is None or same else x for x in sets]})
+    same = len(set(recordings)) < len(recordings)
+    values, bad = judge({**given, "delay_ms": [math.nan if x is None or same else x for x in sets]})
     if None in sets or same:
         bad.insert(0, "sensor delay: " + ("the same recording twice" if same else "no result, see above"))
-    bad += judge_ways({"A": given["wheel_a"], "B": given["wheel_b"]}, recordings, BOARD.read_text(encoding="utf-8"))
+    bad += judge_ways(recordings, BOARD.read_text(encoding="utf-8"))
     if bad:
         return no_go(bad, "Nothing was built. Measure again what is named above.")
     for name, value in values.items():
@@ -340,7 +344,7 @@ def main(argv: list[str] | None = None) -> int:
     chip_file.write_bytes(data)
     sum_file.write_text(f"{digest}  {NAME}\n", encoding="ascii", newline="\n")
     print(f"GO as far as the PC can tell. 2.0.0 for the whole chip: {chip_file.relative_to(ROOT).as_posix()}, {len(data):,} bytes\nSHA-256 {digest}")
-    print("Writing it to the robot needs the owner's approval in words (BENCH-DAY-2.md, part E).\n" + TRIAL)
+    print("Writing it to the robot needs the owner's approval in words (BENCH-DAY-3.md).\n" + TRIAL)
     return 0
 
 

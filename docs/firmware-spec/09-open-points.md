@@ -93,16 +93,16 @@ The sensor's axes on the body: up = +z, forward = +y, left = -x. Forward is the 
 
 ## Bench day 2 (2026-12-19): not complete, no GO
 
-With `bench_push`, battery off, no motor push. **Nothing here goes into `board_config.h` yet**: the build asks for two readings of each value.
+With `bench_push`, battery off, no motor push. **Nothing here goes into `board_config.h` yet.** *(S21, 2026-12-20)* But only the delay is still to be measured: one reading of each size is enough ([S21-LOG](../firmware/S21-LOG.md), steps 1 and 2), and they are in [bench-day-3-values.toml](../firmware/bench-day-3-values.toml).
 
 | Board value | Read | Still needed |
 |---|---|---|
 | `BOARD_IMU_*` axes and signs | 1, -1 and 0, -1 again | nothing |
-| `BOARD_DRIVE_ENCODER_SIGN` | **-1**: three rolls towards forward, all raw down | nothing; the build wants it noted with both counts |
-| `BOARD_DRIVE_COUNTS_PER_TURN` | 15,585 counts for five turns, 3117 a turn, once; that the mark was at the floor at both ends is not confirmed | a second one, within 1 % |
-| `BOARD_WHEEL_RADIUS_MM` | 66 and 66 mm across, caliper | the way of five turns, twice |
-| `BOARD_IMU_HEIGHT_MM` | 165 and 165 mm, tape | the height to `U3`, twice. The sensor is the 24-pin chip `U3` next to the print "INT=PB12" (photo; its own marking not legible, it answers 0x68 as an MPU-6050 does). Whether the 165 mm went to it or to the STM32 about 2 cm away is not confirmed |
-| `BOARD_IMU_DELAY_US` | not measured | two sets of pushes on soft cushions |
+| `BOARD_DRIVE_ENCODER_SIGN` | **-1**: three rolls towards forward, all raw down | nothing |
+| `BOARD_DRIVE_COUNTS_PER_TURN` | 15,585 counts for five turns, 3117 a turn, once; that the mark was at the floor at both ends is not confirmed | nothing *(S21)*: the roll along the tape agrees within 1.4 % |
+| `BOARD_WHEEL_RADIUS_MM` | 66 and 66 mm across, caliper | nothing *(S21)* |
+| `BOARD_IMU_HEIGHT_MM` | 165 and 165 mm, tape | nothing *(S21)*: half to double is harmless. The sensor is the 24-pin chip `U3` next to the print "INT=PB12" (photo; its own marking not legible, it answers 0x68 as an MPU-6050 does). Whether the 165 mm went to it or to the STM32 about 2 cm away is not confirmed |
+| `BOARD_IMU_DELAY_US` | not measured | one run of `push_runner.py` on soft cushions |
 
 ## Known limits of the evidence
 
