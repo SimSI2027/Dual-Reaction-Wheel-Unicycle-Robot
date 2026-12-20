@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-20, end of S21 (section 4g, [log](../firmware/S21-LOG.md)). **The robot carries firmware 1.0.0. 2.0.0 was never written. One number is missing, the sensor's delay, and it measures itself. Next: [BENCH-DAY-3](../firmware/BENCH-DAY-3.md), six steps at the robot up to the first start of 2.0.0; it needs a new flash approval.** The robot's programs are those of `f97750c`; S21 changed only tools, tests and papers.
+Last update: 2026-12-20, end of S22 (the app for 0.7.0 and the comparison tool: section 4h, [log](S22-LOG.md)). **The robot carries firmware 1.0.0. 2.0.0 was never written. One number is missing, the sensor's delay, and it measures itself. Next: [BENCH-DAY-3](../firmware/BENCH-DAY-3.md), six steps at the robot up to the first start of 2.0.0; it needs a new flash approval.** The robot's programs are those of `f97750c`; S21 changed only tools, tests and papers.
 
 ## 1. Current state
 
@@ -19,9 +19,9 @@ the open firmware 2.x. 0.6.2 made three runs on the unicycle (2026-12-16): 0.7 s
 It stops mistakes, not a program written to get round it. The clone the firmware was written in is retired; the branch `cleanroom/fw2-framework` stays on GitHub as a record.
 
 **On `main`, not released:** the [countdown start](../guides/countdown-start.md) for the unicycle, a third experimental setting, off by default: Enter or a click begins it,
-the voice says which way to lean and counts three, two, one, go; the balance window is unchanged ([decisions](decisions.md) 46). Group A of the work plan (section 4d). **"Bench day"** (S20, [decisions](decisions.md) 48), a fourth: stricter stops, shown and spoken. Simulator only so far.
+the voice says which way to lean and counts three, two, one, go; the balance window is unchanged ([decisions](decisions.md) 46). Group A of the work plan (section 4d). **"Bench day"** (S20, [decisions](decisions.md) 48), a fourth: stricter stops, shown and spoken. It was on in the four runs of 19 December and none reached its limits; its stops themselves were seen in the simulator only. **And the new pages of 0.7.0** (section 4h).
 
-**Tests:** 962 C#, 619 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
+**Tests:** 1019 C#, 619 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
 CI also measures the coverage of the safety core (90 % of its lines).
 
 **GitHub:** `main` and the `v*` tags are protected (no force push, no deletion), Dependabot opens pull requests, nothing merges by itself.
@@ -221,6 +221,18 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - **The day's runs are simulated** (`bench_day_runs.py`): standing and 0.8 s of driving stay inside "Bench day"; turns do not, so that setting goes off for the turns only, after everything else was good, and the app's usual limits hold.
 - Decisions CD-1 to CD-10 in the log; no limit in the app or the firmware changed.
 
+## 4h. S22: the comparison tool and the app for 0.7.0 (2026-12-20, clean-room, no robot)
+
+- **1.0.0 against 2.0.0**: `docs/research/data-pack/scripts/compare_firmware.py` takes 30 s standing recordings and gives, for each firmware, the wheels' peak, the rocking (both directions), the time to settle, the drift and the starts that worked,
+  with the difference in %; runs with a hanging cable are marked (the four of 19 December are) and left out as long as that firmware has others. The runs for it are in [BENCH-DAY-3](../firmware/BENCH-DAY-3.md), after 1.0.0 is back, cable overhead.
+  Against 20 simulated runs of 2.0.0: wheels' peak 42 to 10, rocking 37 % less, 15 mm from its place instead of 5. **Simulated, not a result.**
+- **The app, [WORKPLAN](../design/WORKPLAN.md) groups B and C, is built** but for what waits for the robot: the robot's picture on the Drive page, controls in ink, the first screen, the Firmware page, Recordings (what happened, a time line, two runs side by side), countdown,
+  test conductor, the picture kept at a stop, the view from behind, charts in axis colours, the words, the measured wheel in the pictures. **Simulator only; the version is still 0.6.2, nothing is released.**
+- **No stop, limit, frame or way to arm changed**: `Core/Safety`, `Core/Protocol`, `Core/Devices` and the Bluetooth layer are as they were in S21, and their tests in Core, with those of the countdown and "Bench day", pass unaltered. Three tests of the pages look for a text in its new file or under its new name.
+- **For the owner**: the conductor's sentences are at most twelve words now; read bench B, E and F once before they are used. Which side is the robot's front (positive front-to-back readings) is not confirmed: the pictures assume it.
+- **Left for 0.7.0**: one supervised run on the robot with the new Drive page; then left/right/forward/back in the picture (B4 a), the heading and the motors' own commands where a firmware reports them (B4 b, d); the owner's answer whether experimental switches go off at each start; the
+  test sentence and loudness for the voice in Settings; the version, the changelog's heading and the release.
+
 ## 5. Next, in this order
 
 **The open-firmware series** (owner's plan, 2026-12-14):
@@ -242,6 +254,7 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 | S20 | the app's "Bench day" setting, the day's plan for the user alone ([S20-LOG](S20-LOG.md)) | done |
 | Bench day 2 | NO GO for 2.0.0, values missing; 1.0.0 stood 3, 3, 10 and 30 s (section 4f) | done, 2026-12-19 |
 | S21 | section 4g | done |
+| S22 | section 4h | done |
 | **Then: bench day 3** | [BENCH-DAY-3](../firmware/BENCH-DAY-3.md): six steps, the first start of 2.0.0, standing, data runs, 1.0.0 back. **Needs a new flash approval, and the owner's yes for each write**: "never flash" holds until then | yes |
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
 

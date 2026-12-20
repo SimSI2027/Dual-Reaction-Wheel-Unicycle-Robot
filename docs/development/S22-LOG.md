@@ -143,3 +143,9 @@ starts that worked and starts refused, and the difference in %. Definitions at t
 - C7 above says that C6 waits. It did not have to: bench day 2 measured the drive wheel (66 and 66 mm across) and the sensor's height (165 and 165 mm, perhaps to the chip beside it). Both are in `model/dimensions.json` now,
   the wheel also in the app's drawing, and all renders were made again with Blender.
 - The plate stayed at its assumed height, so the fork under it is longer than before. Plate, reaction wheels and board are still guesses: a tape measure on the next bench day settles them.
+
+## Finish
+
+- 1019 C# and 619 Python tests pass, ruff is clean; pictures looked at in light, dark and a contrast theme, the larger views also at 200 %.
+- Nothing under `firmware/`, `Core/Safety`, `Core/Protocol`, `Core/Devices` or in the Bluetooth layer differs from the end of S21. No robot was connected, nothing was flashed, nothing released.
+- What is left for 0.7.0: [ledger](LEDGER.md), section 4h.

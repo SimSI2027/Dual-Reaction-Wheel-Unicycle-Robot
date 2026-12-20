@@ -593,6 +593,16 @@ On bench day 2 the user is alone, and the plan's hand over Space has nobody to b
 - **The sentence is heard to its end.** A test script that goes on by itself when the run is over waits seven seconds. The sentence says "ended", not "stop", so that the app does not hear itself, and not "stopped", which it cannot know.
 - **What it is not**: a fast stop. Up to 0.2 s pass until the next status line, and it needs the link. The firmware's own rules and the power switch stay where they were.
 
+## 49. The pages of 0.7.0 show more and decide nothing (2026-12-20)
+
+The robot's picture, the bars, the time line and the conductor's dots read what the app already knew. None of them can send, arm, stop or delay a stop; the source guard holds the picture and its pages to that.
+
+- A picture never claims more than its reading. At a stop it keeps the reading that came with the stop; without one, or after a lost link, it says "the last reading that arrived before it stopped".
+- One colour for one axis everywhere: roll blue, pitch violet, yaw teal. Two traces of one axis differ by a dash, so that they can be told apart without colour. The bike has one balancing axis and keeps its own colours.
+- Green, yellow and red stay for states. Controls are ink, so a button is never taken for an axis or a state.
+- What the firmware does not report is said as "not reported", not left out: the owner should see the gap.
+- The safety controller's messages keep their words: tests and recordings hold them.
+
 ## 40. The wheel display (2026-12-13)
 
 For robots with reaction wheels, on the Drive page and the Dashboard: a drawing of the robot as it is built, seen from the side (a flat body
