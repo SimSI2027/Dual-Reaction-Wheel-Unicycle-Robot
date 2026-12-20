@@ -16,9 +16,9 @@
     { "id": "F9", "say": "Wheel B, one direction, then the other.", "show": "pulse b 1 300, go NN, then pulse b 0 300, go NN. Copy BOARD_FLY_B_DIR_POSITIVE: the same both times." },
     { "id": "F10", "say": "Drive wheel: from 400, 100 more each time. At most 800.", "show": "Until it turns. pulse d 1 400, go NN, and so on. Copy BOARD_DRIVE_FWD_IS_CH1." },
     { "id": "F11", "say": "Drive wheel, the other direction, same power.", "show": "pulse d 0 …, go NN. The same value must come again." },
-    { "id": "F12", "say": "Put it so the body can rock a little. Step back.", "show": "For the sensor delay." },
-    { "id": "F12.push", "say": "Type delay clear. Eight pushes: A and B, both ways, 400 milliseconds.", "show": "pulse a 1 300 400, pulse a 0 300 400, pulse b 1 300 400, pulse b 0 300 400, and the four once more." },
-    { "id": "F13", "say": "Type: delay. Read the answer.", "show": "\"GOOD: at most 10 ms\". \"TOO LATE\": the balance firmware does not go on this robot yet." },
+    { "id": "F12", "say": "Lay it on two soft cushions. It must sway, not knock.", "show": "For the sensor delay. Only the frame touches the cushions, all three wheels are free." },
+    { "id": "F12.push", "say": "Hands off. The PC does the pushes by itself. Please wait.", "show": "push_runner.py: about 17 pushes in 3 to 4 minutes, each wheel for 0.4 s. One hand near the power switch." },
+    { "id": "F13", "say": "The PC must say GOOD, between 2 and 10 milliseconds.", "show": "MORE CUSHION: another cushion under the frame, then the step before once more. TOO LATE: the balance firmware does not go on this robot yet. The bench program's own answer to delay does not count." },
     { "id": "F14", "say": "Type: board. Nothing may be open any more. Copy it." },
     { "id": "F15", "say": "Switch the battery off." }
   ]

@@ -3,12 +3,12 @@
   "title": "Bench B: marks for front, left and the wheels",
   "source": "bench guide, section B",
   "about": "Which way the angles and the wheel speeds count. With the firmware that is on the robot now. The motors stay off.",
-  "needs": "Tape, pen and a ruler. Robot on its mat, connected to the app, disarmed.",
+  "needs": "Tape and a pen. Nothing is measured: wheel and sensor height are known since bench day 2. Robot on its mat, connected to the app, disarmed.",
   "steps": [
     { "id": "B1", "say": "Lay the robot on its side and switch it on.", "check": "live" },
-    { "id": "B2", "say": "Hold it upright. Lean it until front to back grows.", "show": "Say angle to hear the number.", "check": "disarmed" },
+    { "id": "B2", "say": "Hold it upright. Say angle. Lean it until front to back grows.", "show": "Say angle again after leaning: the second number must be larger. If it is smaller, lean it the other way.", "check": "disarmed" },
     { "id": "B2.mark", "say": "Tape the word FORWARD on the side it leaned to." },
-    { "id": "B3", "say": "Upright again. Lean it until sideways grows." , "check": "disarmed" },
+    { "id": "B3", "say": "Upright again. Say angle. Lean it until sideways grows.", "show": "As before, with the first number.", "check": "disarmed" },
     { "id": "B3.mark", "say": "Tape the word LEFT on the side it leaned to." },
     { "id": "B3.look", "say": "From behind, FORWARD away from you: is LEFT on your left?" },
     { "id": "B3.end", "say": "If LEFT was not on your left, end the day here.", "show": "If LEFT is on the right, the recordings are understood wrongly and every later sign would be too. End the script and write it down. Otherwise go on." },
@@ -18,8 +18,6 @@
     { "id": "B5", "say": "Now wheel B. Say wheels. Which way reads plus?", "show": "Slowly, by hand. Say wheels while it turns.", "check": "disarmed" },
     { "id": "B5.mark", "say": "Tape an arrow on wheel B, the way that reads plus." },
     { "id": "B6", "say": "Roll it towards FORWARD. Say wheels. Does the drive read plus?", "show": "On its drive wheel. Write the answer down.", "check": "disarmed" },
-    { "id": "B7", "say": "Measure the radius of the drive wheel. Write it down in millimetres." },
-    { "id": "B7.height", "say": "Hold it upright. Measure the angle sensor's height above the floor.", "show": "Write it down in millimetres." },
     { "id": "B8", "say": "Lay it down, switch it off and pull the USB plug." }
   ]
 }

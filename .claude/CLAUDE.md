@@ -141,6 +141,9 @@ are about the bike; for the unicycle:
   that a power cycle restores it. Stop and ask if something gets worse twice in a row or behaves oddly. If a frame is
   not taken: send nothing more, power off and unplug USB. The zeros cannot be set this way. Over BLE only after one
   read-back test lying down.
+- **Automatic delay pushes** (owner's approval 2026-12-20): `python firmware/scripts/push_runner.py <outgoing Bluetooth port> <USB port> --record <file>`, only with the bench program
+  `bench_push.bin` on the chip, the robot lying on cushions with all wheels free, hands off, the owner at the power switch. It may type only the lines fixed in `toolkit/src/stm32bc/bench_push.py`
+  (`enable 0`, `pulse a|b 0|1 300 400`, the `go NN` that confirms a push, `stop`), only over Bluetooth, at most 40 pushes; USB is listened to only. Any other power, length, line or the drive wheel needs a new approval.
 - **Command path proven** (U3, `uni check`): the firmware reads our frames over classic SPP and over
   BLE. The stop key works on a *running* robot (seen 2026-12-13), but it needs a healthy link and parser: the
   power switch stays the only dependable stop.

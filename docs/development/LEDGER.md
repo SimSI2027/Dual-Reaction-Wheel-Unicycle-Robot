@@ -187,7 +187,7 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
   it does not count as a stop. Space, B on the controller, the app's limits and the power switch do.
 - **Measured, provisional**: sensor height 165 mm twice (the owner is not sure it was the right chip); drive wheel about 70 mm across, once; rolled by hand 70 cm out and back, 10,216 and 10,543 counts, so 0.067 mm a count (3 % apart). Owed: the second diameter, a look at
   the chip's marking, and the five turns, the directions and the sensor's delay with the bench program.
-- **USB drops out when the robot is handled** (seven times in three minutes). Another cable or a taped plug before 2.0.0 is written: until it is confirmed, every dropout is a reset.
+- **USB drops out when the robot is handled** (seven times in three minutes). Another cable or a taped plug before 2.0.0 is written: until it is confirmed, every dropout is a reset. *(Wrong, found on 2026-12-20: see section 4f.)*
 - **Decided** (CoS): driving and turning on this bench day only with 2.0.0 and only if every standing run was clean: one more 30 s stand, a short gentle drive forward and back, 90° each way, each only if simulation stays inside the "Bench day" limits. This replaces
   "standing only" of section 4d. A run of 60 s and the 360° turn wait for a later day. After a NO GO firmware 1.0.0 makes standing runs of up to 30 s only. The bench program's own write is fine. **The flash approval is still to be typed, on the day.**
 
@@ -206,7 +206,8 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
   decided beforehand**, or no "Bench day" setting.
 - **The sensor chip is found, its print is not read.** The owner's photo shows the only small 24-pin chip on the visible side of the controller board: `U3`, next to the print "INT=PB12", about 2 cm from the large STM32. The letters on it are blurred. By software it is an MPU-6050 or one that answers like it: the bench program takes the sensor only if it replies 0x68. Not confirmed: that the
   165 mm were measured to `U3` and not to the STM32. **Next time: floor to `U3`, twice.**
-- USB: twelve short dropouts in two minutes while the robot was held, although the plug had been secured. **Settle it before 2.0.0 is written** (each one is a reset while it is on trial).
+- USB: twelve short dropouts in two minutes while the robot was held, although the plug had been secured. **Corrected on 2026-12-20 from the recordings: the robot never restarted at any dropout of that evening**, not even at one of 13 s: its tick counter runs straight through. The cable went on feeding the board, only the data link broke, and only while the robot
+  was held or lifted. So such a dropout uses up no trial start of 2.0.0; a plug that really comes out with the battery off still does. Which part it is (data pins, cable, the PC's port) is not proven.
 - **The four runs are in the data pack**, sanitised, as [`incoming/2026-12-19-a`](../research/data-pack/incoming/2026-12-19-a/README.txt), and **stay there on purpose**: what is in `runs/` goes into the fits, and these runs have the cable's pull in them. Do not import them.
 
 ## 4g. S21: as little measuring as possible (2026-12-20, clean-room, no robot)
