@@ -13,3 +13,15 @@ CoS decisions given with the session's order (also in [BENCH-DAY-4](BENCH-DAY-4.
 
 The day's order: write 2.0.0 (the owner's approval and yes), read back, confirm; the switch-on check (battery, timing, nothing moves); the balance point, three holds; standing 3 s, 10 s, 30 s three times; the data runs of
 BENCH-DAY-4; then CD-19 (2.0.0's link-loss stop on the robot) and CD-20 (the lines of `.claude/CLAUDE.md`, the owner approves); `compare_firmware.py` on today's 30 s runs against bench day 3's runs of 1.0.0.
+
+## Step 1: 2.0.0 written and confirmed
+
+- The robot lying, switched off, USB in. Heard over USB: firmware 1.0.0, battery 3.6 V. Read out (read-only, two reads the same): exactly firmware 1.0.0, as on bench day 4.
+- **The owner's flash approval, typed: "i approve"** (2.0.0 today; 1.0.0 back only if 2.0.0 cannot stand after three tries). The checksum `2f120c54...` read aloud and shown; **the owner's yes: "yes"**.
+- **2.0.0 written and read back: every byte right**, 94 s.
+- **Found: 2.0.0 came up in "hardware fault"** (mode 4, flag 256): the angle sensor did not answer at all, every tick late, angles and wheels 0, motors off. The app therefore did not see the robot lying and did not read its version.
+  Most likely the sensor (or its bus) hung during the morning's read-out reset of 1.0.0, while USB fed the board the whole time; nothing resets the sensor but a power-off. On bench day 4 the same sequence worked.
+  **Fix: USB out for 5 s, then in** (switch off throughout; the second of 2.0.0's three trial starts). After it the sensor answered at once.
+- The app connected: Open firmware 2.0.0 on trial; the confirming restart (0.6 s gap, a garbled line); connected again: **"Firmware confirmed"**, flag 1024 gone.
+- Read out once more: **the same as the written file** (`same_image.py --started`). After that reset the sensor answered normally (mode 0, flags 2).
+- **For the firmware (clean-room)**: a sensor that does not answer at power-on is held as a hardware fault until power-off, which is as specified (03-control). Whether 2.0.0 should free a hung sensor bus itself at power-on (the usual nine clock pulses) is a question for a clean-room session.
