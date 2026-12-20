@@ -18,6 +18,8 @@ Bench day 5 follows this plan again from step 1, with three changes (CoS decisio
 3. **2.0.0 stays on the robot.** After a fall or a stop: the recording is checked, what happened is said in one line, and the step is tried again, **at most three tries per step**. Firmware 1.0.0 is written back
    only if 2.0.0 cannot stand at all after three tries. This replaces "After a failure: no further run with 2.0.0 today".
 
+4. **(CoS, after bench day 5's pause)** The "Bench day" wheel stop becomes **above 50 after 3 s** (was 40 after 2 s); a wheel at 60 stays an instant stop; the firmware's limits are unchanged. Cause of the stops it replaces: the start lean plus heading drift. 2.0.0 stays on the robot.
+
 The write of 2.0.0 still needs the owner's flash approval for the day and his yes after the checksum was read aloud. CD-19 (2.0.0's link-loss stop on the robot) and CD-20 (the owner approves the update of `.claude/CLAUDE.md`) follow the standing runs.
 Log: [BD5-LOG](BD5-LOG.md).
 

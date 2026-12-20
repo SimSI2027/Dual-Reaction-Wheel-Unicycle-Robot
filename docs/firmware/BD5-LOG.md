@@ -65,3 +65,11 @@ BENCH-DAY-4; then CD-19 (2.0.0's link-loss stop on the robot) and CD-20 (the lin
 - **2.0.0 stays on the robot**, confirmed, switched off, lying, USB in. The app disconnected and disarmed; the recorder stopped. Today's flash approval is still open for the way back (1.0.0 only if 2.0.0 cannot stand at all after three tries); the write tool is locked.
 - **Where it stands**: standing runs 1, 2, 3 done; **run 4 has one try left** (CoS: three a step), then run 5. Then the data runs (6 to 10), CD-19, CD-20, the comparison with `compare_firmware.py`.
 - **For the owner (CoS) before run 4's last try**: the "Bench day" limit of 40 per wheel after 2 s ended three of six starts while the robot stood upright, within 1.5° of its balance point. The F1 review called 40 to 60 in the first seconds a normal start. Changing that limit is not the PC's to decide; trying again as it is, is.
+
+## CoS decision after the pause (2026-12-20)
+
+- **Cause of the three "Bench day" stops**: the lean at the start plus the heading drift (the heading hold's share stacked on one wheel's balance share), not the firmware.
+- **The "Bench day" wheel stop goes to above 50 after 3 s** (was above 40 after 2 s). **A wheel at 60 stays an instant stop.** The firmware's own limits are unchanged.
+- **2.0.0 stays on the robot.**
+- Built in the app (`BenchDay.cs`, its tests, decision 48) before run 4's last try. Under the new limit none of today's three stops (41, 46, 50 at 2.1 to 2.7 s) would have ended its run.
+- Resumed (owner's order): no writes to the chip; the write tool's date cleared (DAY = None, file LOCKED).

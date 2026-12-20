@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-20, bench day 5 paused for about an hour (section 4l; bench mode, the owner alone at the robot). **Open firmware 2.0.0 is on the robot, confirmed, and stood on its own for the first time: 3 s, 10 s and 30 s to their time limits.** Three starts were ended by the app's "Bench day" limit (one wheel above 40 after 2 s), two of them in run 4, which has one try left. Next: run 4's last try, run 5, the data runs, CD-19, CD-20, the comparison ([BD5-LOG](../firmware/BD5-LOG.md)).
+Last update: 2026-12-20, bench day 5 resumed after the pause (section 4l; bench mode, the owner alone at the robot). **Open firmware 2.0.0 is on the robot, confirmed, and stood on its own for the first time: 3 s, 10 s and 30 s to their time limits.** Three starts were ended by the app's "Bench day" limit (one wheel above 40 after 2 s), two of them in run 4, which has one try left. **CoS decision: the "Bench day" wheel stop becomes above 50 after 3 s** (60 stays an instant stop; the firmware's limits unchanged); 2.0.0 stays on the robot. Next: build that change, then run 4's last try, run 5, the data runs, CD-19, CD-20, the comparison ([BD5-LOG](../firmware/BD5-LOG.md)).
 
 ## 1. Current state
 
@@ -293,6 +293,9 @@ So far (paused after run 4, try 2):
 - **Standing**: **3 s, 10 s and 30 s to their time limits** (the first stands of the open firmware on the robot): wheels at most 22 to 27 in the first 2 s, lean at most 1.5°, step at most 1.32 ms, rocking front to back 0.19 to 0.32°, motors off within 16 ms of every stop.
   Three starts were ended by "Bench day" at 2.1 to 2.7 s, wheels 41 to 50: after a lean-out at the release, the heading hold's share stacked on one wheel's balance share (sum of the two up to about 29, the heading drifting 4°). Whether that limit fits 2.0.0 is for the owner or the CoS.
 - Fixed on the way: the PC's voice guide took the app's battery warning under load for a stop and said "let it fall" 2.5 s early in run 3.
+- **CoS decision after the pause**: the cause of the three "Bench day" stops is the lean at the start plus the heading drift, not the firmware. So **the "Bench day" wheel stop goes to above 50 after 3 s** (was above 40 after 2 s); **a wheel at 60 stays an instant stop**; the firmware's own limits are unchanged. **2.0.0 stays on the robot.**
+  To build before run 4's last try: change `BenchDay.Wheel` to 50 and `BenchDay.StartTime` to 3 s in `app/src/BalanceControl.Core/Safety/BenchDay.cs`, with its tests and decision 48's text, before run 4's last try. All three stops of today (41, 46, 50, each at 2.1 to 2.7 s) would have run on under it.
+- Resumed the same evening (owner's order): no writes to the chip, 2.0.0 stays; the write tool's date cleared (DAY = None, file LOCKED).
 
 ## 5. Next, in this order
 
@@ -347,10 +350,10 @@ The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadma
 
 ## 6. Start prompts
 
-**Now: bench day 5, resumed (bench mode, the owner at the robot)**
+**Now: bench day 5, continued (bench mode, the owner at the robot)**
 
 > Bench mode. Read .claude/CLAUDE.md, docs/development/LEDGER.md (section 4l), docs/firmware/BD5-LOG.md, BENCH-DAY-4.md (CoS decisions at its head) and, in the private folder, LEDGER.md and docs/session-summary-BD5.md (its Handoff part). No forks, subagents or parallel workers.
-> 2.0.0 is on the robot, confirmed. Continue: run 4 (30 s, one try left), run 5, the data runs, CD-19, CD-20, compare_firmware.py; speak every instruction aloud; one yes per checklist point; log in session-summary-BD5.md; commit after every part.
+> 2.0.0 is on the robot, confirmed, and stays (CoS). First build the CoS decision of section 4l: "Bench day" wheel stop above 50 after 3 s (BenchDay.Wheel 50, BenchDay.StartTime 3 s; 60 stays instant), with its tests, the texts and decision 48; the firmware's limits unchanged. The write tool is locked; a write needs a new approval. Then continue: run 4 (30 s, one try left), run 5, the data runs, CD-19, CD-20, compare_firmware.py; speak every instruction aloud; one yes per checklist point; log in session-summary-BD5.md; commit after every part.
 
 **Next: clean-room session on the sensor check (Opus 5.5 High, no robot)**
 
