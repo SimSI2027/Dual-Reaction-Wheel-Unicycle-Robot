@@ -131,6 +131,8 @@ Anything else: battery off, part H.
 *(S20)* **Before every Arm, here and in part G: the card with Start says "Bench day is on".** Not there: no start. The setting cannot be changed while armed. It reads the status lines, five a second, so its stop comes up to about a
 quarter of a second after the robot passed the limit; it needs the link. It replaces nobody's eyes for a noise, a smell or a loose part: say "stop".
 
+*(Owner, 2026-12-19)* **The USB cable is lifted overhead, or it is out and the run is recorded over Bluetooth only.** Hanging to one side it probably pulled the robot about 0.5° sideways in that evening's runs.
+
 Mat on a hard, smooth floor, two metres clear, glasses on. **Stop = Space, or say "stop". Never grab it.** If it falls: let it fall, then the power switch.
 
 | # | Who | Do | Good when |

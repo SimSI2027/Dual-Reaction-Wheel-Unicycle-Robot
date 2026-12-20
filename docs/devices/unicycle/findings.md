@@ -696,7 +696,10 @@ by script after the owner confirmed the five checklist items one by one (logged)
 
 ## 2026-12-19: four standing runs with firmware 1.0.0 (bench day 2)
 
-Countdown by voice, hands off at "go", the app's "Bench day" setting on, battery 24.9 to 25.0 V, recorded at 200 Hz. Every run ended by its time limit. Confidence: high for the numbers, low for the cause.
+Countdown by voice, hands off at "go", the app's "Bench day" setting on, battery 24.9 to 25.0 V, recorded at 200 Hz. Every run ended by its time limit. Confidence: high for the numbers, medium for the cause.
+
+**The USB cable hung to one side in all four runs and probably pulled the robot sideways (owner's note, the same evening).** The sideways angles and the reaction wheels' speeds below are those of robot and cable together, not the robot's own:
+no zero, no balance point and no model fit may be taken from them.
 
 | Run | Stood | Started at (sideways, front to back) | Fastest reaction wheel: first 2 s, after | At the end (A, B) | Sideways while standing |
 |---|---|---|---|---|---|
@@ -705,9 +708,10 @@ Countdown by voice, hands off at "go", the app's "Bench day" setting on, battery
 | 3 | 10 s | 2.8, 0.7 | 36, 40 | -14, 27 | 2.4 |
 | 4 | 30 s | 2.6, 0.9 | 36, 40 | -5, 16 | 2.4 to 2.7 |
 
-- **The balance point stood about 0.5° under the stored zero of 3.0**, which shows as reaction wheels about 28 against each other, as in the runs of 2026-12-14 on the other side of it. They are fastest at 3 s; the slow trim then takes about 12 s to bring them under 20.
-- Held by hand with light fingers the same evening it read 3.5, 3.2 and 3.1: **the hold by hand was 0.6 to 1° off the point where it then stood.** Why is not known.
-- Run 4 asked for the calibration (C1) by itself at 11.6 s with the wheels at -10 and 23; the robot refused it.
+- **It stood about 0.5° under the stored zero of 3.0, probably because of the cable**, which shows as reaction wheels about 28 against each other, as in the runs of 2026-12-14 on the other side of it. They are fastest at 3 s; the slow trim then takes about 12 s to bring them under 20.
+- Held by hand with light fingers the same evening it read 3.5, 3.2 and 3.1: 0.6 to 1° from where it then stood. That fits a sideways pull: the hands take it up, and the free robot has to lean against it. To be proven by a run without the cable.
+- Run 4 asked for the calibration (C1) by itself at 11.6 s with the wheels at -10 and 23; the robot refused it. Just as well: it would have taken the cable's pull into the zero.
+- **Future runs: the cable lifted overhead, or Bluetooth only.**
 
 ## 2026-12-12: why the reaction wheels run off (from source, not yet seen in telemetry)
 
