@@ -84,7 +84,7 @@ request, never with every number. Card titles are level-2 headings.
    learning what the robot does.
 2. Which way a positive reading leans or turns on the real robot is not confirmed (bench day 2, C7a). Until it is, the picture follows the sign of the readings and uses no "left", "right", "forward".
 3. No heading: the status line has none. With the open firmware's turns, show the heading as a mark on the teal ring.
-4. The shape is assumed, not measured (wheel size, sensor height: bench day 2, B9 and B10). Change `dimensions.json`, run the script and the tests.
+4. Of the shape only the drive wheel is measured (bench day 2: 66 mm across; the sensor's height, 165 mm, too, but it is not drawn). The rest is assumed. Change `dimensions.json`, run the script and the tests.
 5. The picture kept at the moment of a stop stands on the last run's card on the Drive page since S22. When no reading came with the stop, the card says "the last reading that arrived before it stopped".
 6. A view from behind, for someone who stands there: one switch in Settings, for every place the picture stands ([picture](screens/robot-behind-light.png)). Its front is the side that positive front-to-back readings
    lean to, which point 2 still has to confirm.

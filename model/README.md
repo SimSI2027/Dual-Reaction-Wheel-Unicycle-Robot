@@ -26,7 +26,7 @@ together, electronics on top. The sizes are guesses that look right. Where the m
 
 | Size | mm (or °) | | Used by | Note |
 |---|---|---|---|---|
-| `drive_wheel_radius` | 50 | **assumed** | the app's drawing and the renders | Bench day 2, step B9 (across the drive wheel, twice). |
+| `drive_wheel_radius` | 33 | measured | the app's drawing and the renders | Bench day 2, 2026-12-19: 66 and 66 mm across, with a caliper. |
 | `drive_wheel_width` | 28 | **assumed** | the app's drawing and the renders |  |
 | `plate_height` | 116 | **assumed** | the app's drawing and the renders | Underside of the body plate above the floor. |
 | `plate_half_length` | 82 | **assumed** | the app's drawing and the renders |  |
@@ -39,7 +39,7 @@ together, electronics on top. The sizes are guesses that look right. Where the m
 | `reaction_wheel_offset` | 56 | **assumed** | the app's drawing and the renders | Hub in front of and behind the middle. Which of A and B is in front is not recorded. |
 | `reaction_wheel_tilt` | 30 | **assumed** | the app's drawing and the renders | Degrees from vertical, tops together like a roof. 'About 30' in docs/devices/unicycle/hardware.md, from the robot's documents; not measured by us. |
 | `weight_height` | 150 | **assumed** | the app's drawing and the renders | Where the pictures take the robot's weight to be. Not the sensor's height. |
-| `sensor_height` | 150 | **assumed** | the renders only | Bench day 2, step B10 (floor to the sensor's chip). The simulation assumes the same 150. |
+| `sensor_height` | 165 | measured | the renders only | Bench day 2, 2026-12-19: 165 and 165 mm above the floor; perhaps to the large chip 2 cm beside the sensor. |
 | `board_length` | 96 | **assumed** | the renders only |  |
 | `board_width` | 62 | **assumed** | the renders only |  |
 | `battery_length` | 86 | **assumed** | the renders only |  |
@@ -48,7 +48,7 @@ together, electronics on top. The sizes are guesses that look right. Where the m
 | `motor_radius` | 16 | **assumed** | the renders only |  |
 | `motor_length` | 30 | **assumed** | the renders only |  |
 
-The drive wheel's size and the sensor's height are measured on bench day 2 (plan steps B9 and B10).
+Two sizes are measured so far: the drive wheel's and the sensor's height (bench day 2).
 
 ## When a size has been measured
 

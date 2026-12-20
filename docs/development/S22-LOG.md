@@ -135,3 +135,11 @@ starts that worked and starts refused, and the difference in %. Definitions at t
   and the pictures in `docs/screenshots/` were taken again.
 - Left as they are: the messages of the safety controller ("Garbled telemetry packet", "Stop not confirmed"), because existing safety tests hold them and this session was not to touch that code.
 - C6 waits for measured sizes.
+
+## Step 2, C6: measured sizes (done)
+
+![The robot with the measured wheel](../../model/renders/robot-axes-light.png)
+
+- C7 above says that C6 waits. It did not have to: bench day 2 measured the drive wheel (66 and 66 mm across) and the sensor's height (165 and 165 mm, perhaps to the chip beside it). Both are in `model/dimensions.json` now,
+  the wheel also in the app's drawing, and all renders were made again with Blender.
+- The plate stayed at its assumed height, so the fork under it is longer than before. Plate, reaction wheels and board are still guesses: a tape measure on the next bench day settles them.

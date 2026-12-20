@@ -2,7 +2,7 @@
   "about": "The robot's shape for its pictures: the renders (model/build_robot.py) and the app's drawing (RobotShape in the app's Core; a test compares the two). Millimetres and degrees. Body frame: x forward, y to the robot's left, z up; the origin is the point where the drive wheel touches the floor. 'measured: false' means assumed: change the value here once it is measured, then run the script and the app's tests.",
   "units": "mm",
   "dimensions": {
-    "drive_wheel_radius":    { "value": 50,  "measured": false, "note": "Bench day 2, step B9 (across the drive wheel, twice)." },
+    "drive_wheel_radius":    { "value": 33,  "measured": true,  "note": "Bench day 2, 2026-12-19: 66 and 66 mm across, with a caliper." },
     "drive_wheel_width":     { "value": 28,  "measured": false },
     "plate_height":          { "value": 116, "measured": false, "note": "Underside of the body plate above the floor." },
     "plate_half_length":     { "value": 82,  "measured": false },
@@ -17,7 +17,7 @@
     "weight_height":         { "value": 150, "measured": false, "note": "Where the pictures take the robot's weight to be. Not the sensor's height." }
   },
   "render_only": {
-    "sensor_height":         { "value": 150, "measured": false, "note": "Bench day 2, step B10 (floor to the sensor's chip). The simulation assumes the same 150." },
+    "sensor_height":         { "value": 165, "measured": true,  "note": "Bench day 2, 2026-12-19: 165 and 165 mm above the floor; perhaps to the large chip 2 cm beside the sensor." },
     "board_length":          { "value": 96,  "measured": false },
     "board_width":           { "value": 62,  "measured": false },
     "battery_length":        { "value": 86,  "measured": false },

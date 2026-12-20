@@ -11,6 +11,7 @@ project uses [Semantic Versioning](https://semver.org/).
 
 - **The robot on the Drive page**: the Robot page's picture, small, with all three axes and their pushes under it, so that a run can be watched where it is driven. Beside it the run's time fills up to the moment the app stops it.
   STOP is first in the side column, the arm state under it. Tried in the simulator, not on a robot ([screens](docs/design/SCREENS.md#drive)).
+- **The robot's pictures have the measured drive wheel**, 66 mm across; it was drawn half as large again. The other sizes are still assumed.
 - **Words**: the pages say *reading* and *command* where some said packet and frame, and *confirmed* where one said acknowledged.
 - **Charts take the colour of their axis**: the lean and the reaction wheels blue, the drive wheel violet, as everywhere else; wheel B is dashed. The bike keeps its colours.
 - **See the robot from behind**: a switch in Settings. And a robot that lies towards you is no longer drawn over the words under its picture.

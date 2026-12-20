@@ -215,12 +215,12 @@ public static class LeanDrawing
 /// <summary>
 /// The robot's shape for its picture, in millimetres, body frame: x forward, y to its left, z up, the origin where
 /// the drive wheel touches the floor. The same numbers as <c>model/dimensions.json</c>, from which the
-/// renders are built (a test compares the two). <b>Assumed, not measured</b>, except the reaction wheels' angle:
-/// the drive wheel's size and the sensor's height are measured on bench day 2 (plan steps B9 and B10).
+/// renders are built (a test compares the two). The drive wheel's size is measured (bench day 2, 66 mm
+/// across), the reaction wheels' angle is from the robot's documents; <b>the rest is assumed</b>.
 /// </summary>
 public static class RobotShape
 {
-    public const double DriveWheelRadius = 50;
+    public const double DriveWheelRadius = 33;
     public const double DriveWheelWidth = 28;
     public const double PlateHeight = 116;
     public const double PlateHalfLength = 82;
