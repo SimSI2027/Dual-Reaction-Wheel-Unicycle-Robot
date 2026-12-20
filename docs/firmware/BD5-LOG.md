@@ -120,4 +120,7 @@ The owner's order counts the two remaining 30 s runs (run 4 and run 5) afresh wi
 |---|---|---|---|---|---|---|---|
 | 6 | 60 s stand | **stood 60 s**, time limit; motors off 16 ms after | 45 (27 in the first 3 s) | 2.76° | 1.32 ms | 0.50° | -15 → -36° over 52 s, then back to -29 |
 
+| 7 | 120 s stand | **stood 120 s**, time limit; motors off 16 ms after | 64 (-62 / 64 at 6 s, opposite: the sideways share after the start; 59 in the first 3 s) | 2.42° | 1.32 ms | 0.66° | -19 → -54° over 100 s, then held |
+
 - Run 6: the longest stand of 2.0.0 so far. The heading crept by about -0.4°/s; at 12 s and 44 s the hold pulled it back with a kick on the wheel sum (A+B -25 and -39). The sideways share stayed within ±45.
+- Run 7: two minutes. The start's sideways share peaked at -62 / 64 at 6 s (it would have ended under the old 60), then came down to 15 to 25 for the rest. The heading drifted -35° over 100 s, slower towards the end, with the wheel sum small (within -26).
