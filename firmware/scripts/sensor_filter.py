@@ -38,7 +38,14 @@ GOOD, NOT_CONFIRMED, NO_RESULT = 0, 1, 2
 def read(path: Path) -> tuple[list[np.ndarray], dict]:
     """(stretches of rest: gyro counts, one row a tick; what the firmware's state frames say)."""
     with (gzip.open(path, "rt", encoding="utf-8") if path.read_bytes()[:2] == b"\x1f\x8b" else path.open(encoding="utf-8")) as f:
-        lines = [json.loads(x) for x in f if x.strip().startswith("{")]
+        raw = [x for x in f if x.strip().startswith("{")]
+    lines = []
+    for k, x in enumerate(raw):
+        try:
+            lines.append(json.loads(x))
+        except json.JSONDecodeError:
+            if k < len(raw) - 1:   # only the last line may be cut short: the recorder is still writing
+                raise
     stretches, now, last_t, state = [], [], None, {"step_us": None, "late": None, "version": None}
     for line in lines:
         kind, t = line.get("k"), line.get("t")

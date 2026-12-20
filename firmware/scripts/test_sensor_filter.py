@@ -97,6 +97,9 @@ def main() -> int:
         path = folder / "r.jsonl"
         path.write_text("\n".join(json.dumps(x) for x in lines(sensor(98, 2, 12.0, 10))) + "\n", encoding="utf-8")
         ok(sensor_filter.main([str(path)]) == GOOD, "the whole command on a good recording: exit status 0")
+        with path.open("a", encoding="utf-8") as f:
+            f.write('{"k": "f1", "t": 12.0, "v": [90.0, 1.')
+        ok(sensor_filter.main([str(path)]) == GOOD, "a recording that is still being written, its last line cut short: read up to there")
         slow = lines(sensor(98, 2, 12.0, 11))
         for line in slow:
             if line["k"] == "f2":

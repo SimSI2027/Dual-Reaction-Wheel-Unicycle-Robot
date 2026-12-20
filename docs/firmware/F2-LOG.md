@@ -240,6 +240,7 @@ Tests: H1 (both new limits at their edges, the new rule at 59 and 60, at two and
 - **The microphone**: `.\Check-Microphone.ps1`, for the PC to run by itself. Windows' own speech engine on the default microphone, as the app listens; it says a sentence and reads how loud it comes back, 0 to 100. It keeps and recognises nothing.
   Tried here without the spoken part: 2 of 100 in a quiet room, so the microphone of this PC gives a signal today; the script then says TOO QUIET, as it should for silence. **The spoken part was not tried** (it would have spoken aloud unasked).
 - **The app's sentences** for the open firmware's reasons 21 and 11 said the old numbers; they say the new ones, with their test (784 of the app's Core tests pass). Nothing in the app's safety code was touched.
+- **The sensor check reads a recording that is still being written**: step 2 of the day runs it while the recorder runs, and a last line cut short stopped it. Now it reads up to there; a cut line anywhere else is still an error. Tested.
 - **The checksum** on the day's paper, the output folder `build/bench-day-4/`, and the start prompt of the day in the ledger.
 - Not done, and said here: `docs/firmware/figures/hands.json` (the grabbed and lifted robots of S11, a report outside CI) was not made again with the new rule; the rule acts only in the first 2 s after a start, those robots are grabbed later.
 
