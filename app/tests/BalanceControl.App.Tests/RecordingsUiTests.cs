@@ -1,4 +1,5 @@
 using System.IO;
+using BalanceControl.App.Controls;
 using BalanceControl.App.Services;
 using BalanceControl.App.ViewModels;
 using BalanceControl.Core.Recording;
@@ -96,5 +97,78 @@ public sealed class RecordingsUiTests : IDisposable
         static string Tell(string json) => RecordingsViewModel.Tell(RecordingReader.Read(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Head + "\n" + json))).Single());
         Assert.EndsWith(" s: sent start (start (Enter key))", Tell("""{"k":"tx","t":12,"n":1,"name":"start","why":"start (Enter key)"}"""), StringComparison.Ordinal);
         Assert.EndsWith(" s: Armed", Tell("""{"k":"event","t":12,"msg":"Armed"}"""), StringComparison.Ordinal);
+    }
+
+    private static RecordingTimeline Line(string json) =>
+        RecordingTimeline.From(RecordingReader.Read(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(Head + "\n" + json))), BalanceControl.Core.Devices.DeviceProfiles.Find("dual-reaction-wheel-unicycle"));
+
+    private const string TwoRuns = """
+        {"k":"state","t":10,"armed":true,"running":true}
+        {"k":"s","t":11,"roll":1,"pitch":1,"fly_a":5,"fly_b":-5}
+        {"k":"state","t":13,"armed":false,"running":false}
+        {"k":"state","t":40,"armed":true,"running":true}
+        {"k":"state","t":70,"armed":false,"running":false}
+        {"k":"end","t":71}
+        """;
+
+    [Fact]
+    public void A_recording_is_shown_whole_or_one_run_at_a_time()
+    {
+        var windows = TimelineWindow.All(Line(TwoRuns));
+        Assert.Equal([(0, 71, 0), (8, 16, 10), (38, 71, 40)], windows.Select(w => (w.From, w.To, w.Origin)));
+        Assert.Equal("Whole recording", windows[0].ToString());
+    }
+
+    [Fact]
+    public void Two_runs_are_drawn_on_the_same_scale_from_their_starts()
+    {
+        var line = Line(TwoRuns);
+        var row = new RecordingRow(new RecordingFile("a-app.jsonl.gz", new RecordingHeader(1, "app", "x", "dual-reaction-wheel-unicycle", false, null), DateTime.Now, TimeSpan.Zero, 1), hasUsb: false);
+        var (a, b) = ComparedRun.Pair((new RunChoice(row, line.Story.Runs[0]), line), (new RunChoice(row, line.Story.Runs[1]), line));
+        Assert.Equal(a.To - a.From, b.To - b.From);
+        Assert.Equal((1, 1), (a.Origin - a.From, b.Origin - b.From));
+        Assert.Contains("run 2: Ran ", b.Title, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_time_line_keeps_every_peak_and_its_scale_stays_readable()
+    {
+        double[] t = [0, 0.1, 0.2, 5, 10];
+        var columns = RunTimeline.Columns(t, [1, 9, -3, 2, 4], 0, 10, 100);
+        Assert.Contains(columns, c => c.High == 9);
+        Assert.Contains(columns, c => c.Low == -3);
+        Assert.True(RunTimeline.Columns(t, [1, 9, -3, 2, 4], 0, 10, 10)[0] is { Low: -3, High: 9 }); // one column, both peaks
+        Assert.Empty(RunTimeline.Columns(t, [], 0, 10, 100));
+        foreach (var span in new double[] { 5, 35, 937, 1316, 7200 })
+        {
+            var step = RunTimeline.ScaleStep(span, 800, 54);
+            Assert.True(step / span * 800 >= 54 && span / step <= 15, $"{span}: {step}");
+        }
+    }
+
+    [Fact]
+    public void The_time_line_only_asks_for_a_moment_and_the_export_says_first_what_it_leaves_out()
+    {
+        var control = Sources.Read("Controls/RunTimeline.cs");
+        Assert.DoesNotContain("SafetyController", control, StringComparison.Ordinal);
+        Assert.DoesNotContain("Transport", control, StringComparison.Ordinal);
+
+        var model = Sources.Read("ViewModels/RecordingsViewModel.cs");
+        Assert.DoesNotContain("SafetyController", model, StringComparison.Ordinal);
+        var export = model[model.IndexOf("Task ExportAsync", StringComparison.Ordinal)..];
+        Assert.True(export.IndexOf("ShowAsync(question)", StringComparison.Ordinal) < export.IndexOf("RecordingExport(", StringComparison.Ordinal));
+        foreach (var word in new[] { "time of day", "Bluetooth addresses", "names of people", "paths" })
+        {
+            Assert.Contains(word, RecordingsViewModel.ExportNote, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void The_size_of_an_export_is_the_size_of_its_files()
+    {
+        File.WriteAllBytes(Path.Combine(_folder, "a"), new byte[2048]);
+        Directory.CreateDirectory(Path.Combine(_folder, "runs"));
+        File.WriteAllBytes(Path.Combine(_folder, "runs", "b"), new byte[1024]);
+        Assert.Equal("3 KB in 2 files", RecordingsViewModel.SizeOf(_folder));
     }
 }

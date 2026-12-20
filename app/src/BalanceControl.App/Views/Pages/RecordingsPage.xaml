@@ -36,12 +36,34 @@
             <StackPanel>
                 <TextBlock Style="{StaticResource Text.BodyStrong}" Text="{Binding ReplayTitle, StringFormat='Playing the recording of {0}'}" />
                 <TextBlock Style="{StaticResource Text.Secondary}" Text="In the simulator: the other pages show it as it was. Nothing can be sent." />
-                <ProgressBar Margin="{StaticResource Gap.Above.S}" Maximum="{Binding ReplayLength}" Value="{Binding ReplayPosition, Mode=OneWay}" AutomationProperties.Name="Position in the recording" />
+                <c:RunTimeline
+                    Height="{StaticResource Size.Timeline}"
+                    Margin="{StaticResource Gap.Above.M}"
+                    AutomationProperties.Name="The recording, drawn over its time"
+                    From="{Binding Window.From}"
+                    Grid="{DynamicResource Brush.Chart.Grid}"
+                    Ink="{DynamicResource Brush.Ink}"
+                    LabelFontSize="{StaticResource FontSize.Caption}"
+                    Origin="{Binding Window.Origin}"
+                    Pitch="{DynamicResource Brush.Axis.Pitch}"
+                    Roll="{DynamicResource Brush.Axis.Roll}"
+                    Subtle="{DynamicResource TextFillColorSecondaryBrush}"
+                    TextElement.FontFamily="{StaticResource Font.Text}"
+                    Timeline="{Binding Timeline}"
+                    To="{Binding Window.To}"
+                    Warning="{DynamicResource Brush.CautionOnSurface}"
+                    Position="{Binding ReplayPosition, Mode=OneWay}"
+                    SeekCommand="{Binding SeekCommand}"
+                    ToolTip="Drag to another moment. Leans reach the edge of their lane at 10°, the wheels at 100."
+                    Visibility="{Binding Timeline, Converter={StaticResource VisibleWhen}}" />
+                <ProgressBar Margin="{StaticResource Gap.Above.S}" Foreground="{DynamicResource Brush.Ink}" Maximum="{Binding ReplayLength}" Value="{Binding ReplayPosition, Mode=OneWay}" AutomationProperties.Name="Position in the recording" />
                 <TextBlock Margin="{StaticResource Gap.Above.S}" Style="{StaticResource Text.Body}">
                     <Run Text="{Binding ReplayPosition, Mode=OneWay, StringFormat='{}{0:0}'}" /><Run Text=" of " /><Run Text="{Binding ReplayLength, Mode=OneWay, StringFormat='{}{0:0} s'}" />
                 </TextBlock>
                 <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding ReplayStory}" />
                 <WrapPanel Margin="{StaticResource Gap.Above.S}">
+                    <ComboBox Margin="{StaticResource Gap.Wrap}" MinWidth="{StaticResource Size.Filter}" ItemsSource="{Binding Windows}" SelectedItem="{Binding Window}" ToolTip="All of it, or one run: that is played from just before its start" AutomationProperties.Name="Part of the recording" />
+                    <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding PauseCommand}" Content="{Binding PauseText}" />
                     <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding JumpCommand}" CommandParameter="-10" Content="10 s back" />
                     <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding JumpCommand}" CommandParameter="10" Content="10 s ahead" />
                     <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding StopReplayCommand}" Content="End the replay" />
@@ -49,9 +71,62 @@
             </StackPanel>
         </Border>
 
+        <!--  Two runs on one scale, counted from their starts  -->
+        <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" Visibility="{Binding CanCompare, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Two runs side by side">
+            <StackPanel>
+                <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource Text.BodyStrong}" Text="Two runs side by side" />
+                <TextBlock Style="{StaticResource Text.Secondary}" Text="Pick two. Both are drawn on the same scale, counted from their starts." />
+                <Grid Margin="{StaticResource Gap.Above.S}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox Margin="{StaticResource Gap.Right.S}" ItemsSource="{Binding Runs}" SelectedItem="{Binding FirstRun}" AutomationProperties.Name="First run" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding Runs}" SelectedItem="{Binding SecondRun}" AutomationProperties.Name="Second run" />
+                </Grid>
+                <StackPanel Visibility="{Binding Second, Converter={StaticResource VisibleWhen}}">
+                    <TextBlock Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Text.Secondary}" Text="{Binding First.Title}" />
+                    <c:RunTimeline
+                        Height="{StaticResource Size.Timeline}"
+                        Margin="{StaticResource Gap.Above.M}"
+                        AutomationProperties.Name="The first run, drawn over its time"
+                        From="{Binding First.From}"
+                        Grid="{DynamicResource Brush.Chart.Grid}"
+                        Ink="{DynamicResource Brush.Ink}"
+                        LabelFontSize="{StaticResource FontSize.Caption}"
+                        Origin="{Binding First.Origin}"
+                        Pitch="{DynamicResource Brush.Axis.Pitch}"
+                        Roll="{DynamicResource Brush.Axis.Roll}"
+                        Subtle="{DynamicResource TextFillColorSecondaryBrush}"
+                        TextElement.FontFamily="{StaticResource Font.Text}"
+                        Timeline="{Binding First.Timeline}"
+                        To="{Binding First.To}"
+                        Warning="{DynamicResource Brush.CautionOnSurface}" />
+                    <TextBlock Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Text.Secondary}" Text="{Binding Second.Title}" />
+                    <c:RunTimeline
+                        Height="{StaticResource Size.Timeline}"
+                        Margin="{StaticResource Gap.Above.M}"
+                        AutomationProperties.Name="The second run, drawn over its time"
+                        From="{Binding Second.From}"
+                        Grid="{DynamicResource Brush.Chart.Grid}"
+                        Ink="{DynamicResource Brush.Ink}"
+                        LabelFontSize="{StaticResource FontSize.Caption}"
+                        Origin="{Binding Second.Origin}"
+                        Pitch="{DynamicResource Brush.Axis.Pitch}"
+                        Roll="{DynamicResource Brush.Axis.Roll}"
+                        Subtle="{DynamicResource TextFillColorSecondaryBrush}"
+                        TextElement.FontFamily="{StaticResource Font.Text}"
+                        Timeline="{Binding Second.Timeline}"
+                        To="{Binding Second.To}"
+                        Warning="{DynamicResource Brush.CautionOnSurface}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
         <TextBlock Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.BodyStrong}" Text="{Binding Message}" Visibility="{Binding Message, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
         <TextBlock Style="{StaticResource Text.Secondary}" Text="No recordings yet. Connect to a robot, and one begins by itself." Visibility="{Binding IsEmpty, Converter={StaticResource VisibleWhen}}" />
-        <ItemsControl Focusable="False" IsTabStop="False" ItemsSource="{Binding Rows}">
+        <!--  The arrows move from button to button, Enter presses one; Space and Esc stay the stop  -->
+        <ItemsControl Focusable="False" IsTabStop="False" ItemsSource="{Binding Rows}" KeyboardNavigation.DirectionalNavigation="Contained">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <Border Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Card}" AutomationProperties.Name="{Binding When, StringFormat='Recording of {0}'}">
@@ -67,12 +142,16 @@
                                         <TextBlock Style="{StaticResource Pill.Text}" Text="Simulated" />
                                     </Border>
                                 </StackPanel>
-                                <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Robot}" />
-                                <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Detail}" />
+                                <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Story}" />
+                                <TextBlock Style="{StaticResource Text.Caption}">
+                                    <Run Text="{Binding Robot, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Detail, Mode=OneWay}" />
+                                </TextBlock>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Margin="{StaticResource Gap.Left.L}" VerticalAlignment="Center" Orientation="Horizontal">
-                                <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="Play" IsEnabled="{Binding CanPlay}" ToolTip="Plays it in the simulator"
-                                           AutomationProperties.Name="{Binding When, StringFormat='Play the recording of {0}'}" />
+                                <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding DataContext.PlayCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="{Binding PlayText}" IsEnabled="{Binding CanPlay}" ToolTip="Plays it in the simulator; again: holds it"
+                                           AutomationProperties.HelpText="{Binding PlayText}" AutomationProperties.Name="{Binding When, StringFormat='Play or hold the recording of {0}'}" />
+                                <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding DataContext.PlayOnRobotPageCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="On the Robot page" IsEnabled="{Binding CanPlay}"
+                                           ToolTip="Plays it on the Robot page, from just before its longest run" AutomationProperties.Name="{Binding When, StringFormat='Play the recording of {0} on the Robot page'}" />
                                 <ui:Button Command="{Binding DataContext.ExportCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="Export…" ToolTip="A sanitised copy in a folder you choose"
                                            AutomationProperties.Name="{Binding When, StringFormat='Export the recording of {0}'}" />
                             </StackPanel>

@@ -11,6 +11,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 - **The robot on the Drive page**: the Robot page's picture, small, with all three axes and their pushes under it, so that a run can be watched where it is driven. Beside it the run's time fills up to the moment the app stops it.
   STOP is first in the side column, the arm state under it. Tried in the simulator, not on a robot ([screens](docs/design/SCREENS.md#drive)).
+- **Recordings say what happened**: each row gives the length of its run and what ended it. The recording being played is drawn over its time, whole or one run at a time, with a handle to drag; it can be held; "On the Robot page" plays it there
+  from just before the longest run. Two runs can be put side by side, counted from their starts. The export says what it leaves out before it writes. Tried in the simulator and on the two public sessions.
 - **A Firmware page** for every robot that says which program it runs: its name, whether it is on trial, and its own safety rules as sentences with their numbers. What a firmware does not report (slots, checksum) is said, not
   guessed. The app cannot install, save or update a firmware. The drive belt values stay behind the experimental setting. Tried in the simulator.
 - **Bench day, an experimental setting, off by default**, for somebody alone with the unicycle: the app also ends a run at a reaction wheel above 40 later than 2 s after the start, at any reaction wheel at 60, and at a lean

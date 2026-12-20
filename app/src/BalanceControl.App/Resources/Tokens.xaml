@@ -137,6 +137,8 @@
     <sys:Double x:Key="Size.Scene.Small">280</sys:Double>
     <sys:Double x:Key="Size.AxisColumn">340</sys:Double>
     <sys:Double x:Key="Size.AxisBar">6</sys:Double>
+    <!--  A recording over its time: three traces, a row of words above and the scale below.  -->
+    <sys:Double x:Key="Size.Timeline">200</sys:Double>
     <!--  Read from where the robot is held  -->
     <sys:Double x:Key="Size.LevelBar">14</sys:Double>
     <GridLength x:Key="Size.Column.LabelWidth">120</GridLength>

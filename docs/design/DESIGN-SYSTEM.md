@@ -114,12 +114,13 @@ In `Styles.xaml` unless a file is named.
 | `TrialBanner` (`Controls/TrialBanner.xaml`) | a firmware on trial, or confirmed | Dashboard and firmware page; a card on trial, one line once confirmed |
 | `SlotCard` (`Controls/SlotCard.xaml`) | one place for a program in the robot: name, slot, checksum | Firmware. What is not reported is said in words |
 | `FlagList` (`Controls/FlagList.xaml`) | rules as sentences, each with a mark and a word | Firmware. A tick only for what is known |
+| `RunTimeline` (`Controls/RunTimeline.cs`) | a recording over its time: three traces in axis colours, marks with words, a handle | Recordings. It only asks for a moment; `Size.Timeline` |
 | `LevelView` (`Controls/LevelView.xaml`) | how far the robot is held from its balance point | only while hands hold it: the countdown and the start guide. `AxisBar.Mark` draws the limits |
 
 Buttons: one primary button on a screen, the thing most people came to do. Everything else is a standard button. A button says what it does ("Find robots", "Set"), and the message after it uses the same word.
 
 **To do** as components: `CountdownWord`
-(the countdown's word in Bahnschrift, with the bar that runs down), `RunTimeline` (a recording with its events as marks).
+(the countdown's word in Bahnschrift, with the bar that runs down).
 
 ## Themes
 

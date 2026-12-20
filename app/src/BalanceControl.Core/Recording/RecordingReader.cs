@@ -70,19 +70,20 @@ public static class RecordingReader
     }
 
     /// <summary>Every line after the first.</summary>
-    public static IEnumerable<RecordedLine> Read(string path)
+    /// <param name="leaveOut">Kinds the caller does not need. Their lines are passed over without being read, which is most of the work.</param>
+    public static IEnumerable<RecordedLine> Read(string path, IReadOnlySet<string>? leaveOut = null)
     {
         using var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        foreach (var line in Read(stream))
+        foreach (var line in Read(stream, leaveOut))
         {
             yield return line;
         }
     }
 
-    public static IEnumerable<RecordedLine> Read(Stream stream)
+    public static IEnumerable<RecordedLine> Read(Stream stream, IReadOnlySet<string>? leaveOut = null)
     {
         var first = true;
-        foreach (var line in Lines(stream))
+        foreach (var line in Lines(stream, leaveOut))
         {
             if (first)
             {
@@ -120,12 +121,18 @@ public static class RecordingReader
             DateTimeOffset.TryParse(line.Text("start_utc"), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var start) ? start : null);
     }
 
-    private static IEnumerable<RecordedLine> Lines(Stream stream)
+    private static IEnumerable<RecordedLine> Lines(Stream stream, IReadOnlySet<string>? leaveOut = null)
     {
+        var starts = leaveOut?.Select(k => $"{{\"k\":\"{k}\",").ToArray() ?? [];
         using var text = new StreamReader(Unpacked(stream), Encoding.UTF8);
         while (NextLine(text) is { } line)
         {
-            if (Parse(line) is { } parsed)
+            if (Array.Exists(starts, s => line.StartsWith(s, StringComparison.Ordinal)))
+            {
+                continue;
+            }
+
+            if (Parse(line) is { } parsed && leaveOut?.Contains(parsed.Kind) != true)
             {
                 yield return parsed;
             }

@@ -32,9 +32,14 @@ date stays), names of people and PCs, Bluetooth addresses, device names, ids, po
 once more; if anything is found, the export is deleted and says so. Read through it yourself before you publish it all the same: the notes are
 free text.
 
+## What happened
+
+Each row of the list says how long its run lasted and what ended it, in the words the recording holds. **Two runs side by side** draws any two of them on one scale, counted from their starts.
+
 ## Play
 
 **Play** shows a recording again in the simulator, at its own pace, on all pages. Nothing can be sent to it, not even a stop, and the app
-refuses while a real robot is connected.
+refuses while a real robot is connected. The time line shows both leans, the reaction wheels against each other and every start and stop; drag its handle to another moment, or pick one run. **On the Robot page** plays it there, from just
+before the longest run. While it is held, the other pages say that the readings stopped.
 
 The format: [protocol/recording-format.md](../../protocol/recording-format.md).

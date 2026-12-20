@@ -422,11 +422,33 @@ public sealed class ScreenshotRunner(
             // ---- the recordings: this run's own, and one of them played ----
             await safety.DisconnectAsync("screenshots");
             await Settle(1500);
+            safety.DismissAlert(); // of the last run above
             await Shoot(typeof(RecordingsPage), "state-recordings");
+            for (var i = 0; i < 40 && recordings.Runs.Count == 0; i++)
+            {
+                await Settle(250); // the list is there first, then what happened in each
+            }
+
+            var longest = recordings.Runs.OrderByDescending(r => r.Run.Seconds).Take(2).ToList();
+            if (longest.Count == 2)
+            {
+                (recordings.FirstRun, recordings.SecondRun) = (longest[0], longest[1]);
+                await Settle(800);
+                await Capture("state-recordings-two-runs");
+                (recordings.FirstRun, recordings.SecondRun) = (null, null);
+            }
+
             await recordings.PlayCommand.ExecuteAsync(recordings.Rows.Where(r => r.Robot.Contains("unicycle", StringComparison.OrdinalIgnoreCase)).MaxBy(r => r.File.Length));
             recordings.JumpCommand.Execute("12");
             await Settle(2500);
             await Capture("state-recordings-playing");
+            if (recordings.Windows.Skip(1).MaxBy(w => w.To - w.From) is { } one)
+            {
+                recordings.Window = one;
+                await Settle(3000);
+                await Capture("state-recordings-one-run");
+            }
+
             await Shoot(typeof(DashboardPage), "state-replay-dashboard");
             await Shoot(typeof(DrivePage), "state-replay-drive");
 

@@ -262,29 +262,18 @@ mono type, the only place on the page.
 
 **For**: finding a run again, seeing what happened in it, playing it, and giving it to someone without giving away anything private. See [the guide](../guides/recordings.md).
 
-**Built**: the list, play with jump, the replay shown on Dashboard, Drive and Robot as if live (marked REPLAY, nothing can be sent), sanitised export.
+**Built** (S22): each row says what happened in one line (how long it ran, what ended it); play, hold, go on and jump; the replay shown on Dashboard, Drive and Robot as if live (marked REPLAY, nothing can be sent); "On the Robot page"
+from just before the longest run; the time line of the recording being played, whole or one run; two runs side by side, counted from their starts; the sanitised export, which first says what it leaves out and then shows its size.
 
-**To do**
+![A run being played, simulated](screens/recordings-run-dark.png)
 
-```
-Recordings                                      [ Export… ] [ Folder ]
- Today
- 14:02  Unicycle  0:31  Stood 30 s · stopped by the time limit     ▶
- 13:58  Unicycle  0:01  Stopped at 0.7 s · reaction wheel 65       ▶
- ─────────────────────────────────────────────────────────────────
- ▶ 13:58   |·····▲start·····■stop···················|  0:07 / 0:31
-            sideways ~~~~~~~   front to back ~~~~~~~   wheels ~~~~~
-```
+![Two simulated runs side by side](screens/recordings-two-runs-light.png)
 
-| # | Change |
-|---|---|
-| 1 | Each row says what happened in the run in one line: how long it stood, who stopped it and why. The file name moves to the details |
-| 2 | A timeline for the recording being played (`RunTimeline`): events as marks (armed, start, let go, stop, each stop's reason), three thin traces in the axis colours, a handle to drag |
-| 3 | "Play on the Robot page" from a row: the fastest way to see a run again |
-| 4 | Two runs side by side on the same time axis from "start" (run 1 against run 2 of bench day 1 is the case this is for) |
-| 5 | Export says what it removes (addresses, names, paths) before it writes, and shows the result's size |
+- The words for an end are the recording's own. Nothing is worked out from them, and a run without a stop frame says "no stop was sent". What the firmware reported after it stands beside them, not as the cause: a recording does not hold which came first.
+- Marks: armed, start, stop with its words, and every error. "Let go" is not among them: a recording does not hold that moment.
+- A lean reaches the edge of its lane at 10°, the wheels at 100. Each column of the picture keeps the lowest and the highest reading in it, so no peak is lost in a long recording.
 
-**Keyboard**: arrows move in the list, Enter plays and pauses. Space and Esc stay what they are everywhere: stop.
+**Keyboard**: arrows move between the buttons of the list, Enter on Play plays and holds. Space and Esc stay what they are everywhere: stop.
 
 ---
 

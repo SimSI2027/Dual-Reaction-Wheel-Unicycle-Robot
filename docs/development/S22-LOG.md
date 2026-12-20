@@ -54,3 +54,13 @@ starts that worked and starts refused, and the difference in %. Definitions at t
 - **Slot, checksum, the other slot**: no firmware reports them, so the page says so. No Copy button without a checksum.
 - The page's only button is still Set for a belt value, through the safety controller. New test: no save, no update, no other request. `OpenFirmwareUiTests` was changed where it held the old menu name and condition; its belt and turn
   tests are as they were.
+
+## Step 2, B5: Recordings (done)
+
+![A simulated run being played](../design/screens/recordings-run-dark.png)
+
+- `RecordingStory` and `RecordingTimeline` (Core) read a recording; `RunTimeline` draws it. Checked against the two public sessions: 0.7 s "Reaction wheel too fast", 30.0 and 30.0 s "time limit" (16 Dec); 3.0, 3.0, 10.0 and 30.0 s "time limit" (19 Dec).
+- The recorder and the format are unchanged: old recordings get their line too.
+- **Not true at first**: "time limit; its firmware: it leaned more than 15°" read as if the firmware had ended the run. It fell after the stop. Now it says what the firmware *reported*, and the guide says the order is not known.
+- The list is read in the background, each file once, and passes over the readings, which are most of a file.
+- A replay still never sends: `ReplayTests` and the profile "monitor only" are unchanged; the new control and the page's model do not know the safety controller (new test).
