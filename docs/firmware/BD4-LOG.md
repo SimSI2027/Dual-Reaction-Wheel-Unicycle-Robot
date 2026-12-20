@@ -21,8 +21,44 @@ helpers, is in the owner's private folder.
 ## Step 1: 2.0.0 written
 
 - The robot lying on its side, switched off, USB in. Heard over USB: firmware 1.0.0, battery 3.6 V. Read out (read-only, two reads the same): exactly firmware 1.0.0, byte for byte as on 19 and 20 December.
-- **The owner's flash approval, typed: "i approve"** (2.0.0 today, 1.0.0 back only after a failure). The checksum read aloud and shown; **his yes to the write: "yes"**.
+- **The owner's flash approval, typed: "i approve"** (2.0.0 today, 1.0.0 back only after a failure). The checksum read aloud and shown; **the owner's yes to the write: "yes"**.
 - **2.0.0 written and read back: every byte right, option bytes unchanged**, 94 s. Then the app over Bluetooth, the board fed by USB alone. The first connection did not read the version (a garbled status line and 0.6 s without telemetry,
   most likely the confirming restart). Connected again: **Open firmware 2.0.0, flag 1024 gone: "Firmware confirmed"**.
 - App disconnected; read out once more: **the same as the written file** apart from the bootloader's own notes (`same_image.py --started`), the rest of the chip blank. Running again: version 200, longest control step 0.96 ms,
   no late sensor tick, no watchdog reset. The write tool is locked again.
+
+## Step 2: switched on, and the sensor check fails twice
+
+- Switched on, hands off 20 s: **nothing moved** (all wheels and all motor commands 0). Battery 25.07 V; longest control step 0.96 ms; no late sensor tick; no watchdog reset.
+- **`sensor_filter.py`: NOT CONFIRMED.** Noise at 60 to 95 Hz against 5 to 30 Hz, gyro x y z, at least 0.55 asked:
+
+  | Stretch | x | y | z |
+  |---|---|---|---|
+  | on the mat, 33 s (before and after switch-on) | 0.55 | 0.45 | 0.36 |
+  | the same, battery off only (13 s) | 0.55 | 0.60 | 0.34 |
+  | the same, switched on only (40 s) | 0.56 | 0.44 | 0.44 |
+  | **second try: on a hard floor, untouched, 26 s** | 0.44 | 0.48 | 0.52 |
+
+- **By the plan that is a failure: no start of 2.0.0 today, firmware 1.0.0 back.** No limit and no number was changed for a GO.
+- The microphone gave **NO SIGNAL** at the second check (0 of 100; TOO QUIET, 3 of 100, before the day).
+- **For the clean-room session, a suspicion and not a result**: the same check on firmware 1.0.0 lying still on 19 December says the same (0.53, 0.46, 0.39). The sensor has one low-pass for all three axes, yet the numbers wander from axis to axis
+  and from try to try (z 0.34, 0.44, 0.52). The noise is about one count. That looks more like a gyro whose resting noise is not white, which the check assumes (its tests used white noise only), than like a narrower filter. Both recordings
+  are in the data pack now ([rest/](../research/data-pack/rest/README.txt)). The check's limit must not simply be lowered to them: whether a narrower filter could hide in this noise is the question.
+
+## The way back: firmware 1.0.0
+
+- Switched off, lying, USB in. The owner's yes to writing 1.0.0 back ("yes", after its checksum `66e2bfad...` was read aloud and shown).
+- **Firmware 1.0.0 written and read back: every byte right, option bytes unchanged; the whole chip `28721a42...`, the same as this morning's read-out.** 94 s.
+- Switched on once: the app reads **Reworked firmware 1.0.0**, four pages of settings, zeros 3.00 and 1.00, battery 25.0 V. Switched off.
+- **The write tool is locked for good; today's approval is used up.** The app's setting "open firmware 2.x" is off again; "Bench day" stays on.
+
+## The day in short
+
+| | |
+|---|---|
+| 2.0.0 written, read back, confirmed itself | yes |
+| Switched on with 2.0.0: nothing moved, step 0.96 ms, battery 25.1 V | yes |
+| Sensor filter | **NOT CONFIRMED twice: no start** |
+| Runs with 2.0.0 | none |
+| On the robot now | **firmware 1.0.0**, written back and seen running |
+| The link-loss stop of 2.0.0 (CD-19), the lines of `.claude/CLAUDE.md` (CD-20) | not due: 2.0.0 did not stay |
