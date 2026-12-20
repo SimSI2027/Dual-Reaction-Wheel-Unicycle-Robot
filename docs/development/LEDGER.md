@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-20, end of bench day 4 (section 4k; bench mode, the owner alone at the robot). **The robot carries firmware 1.0.0 again.** 2.0.0 was written, read back the same and confirmed itself, but **its sensor check said NOT CONFIRMED twice, so it never started** and 1.0.0 went back (read back the same, seen running). Next: a clean-room session on that check: is the sensor slower than set, or is its noise at rest not white? Firmware 1.0.0 fails the same check. A new bench day needs a new flash approval.
+Last update: 2026-12-20, start of bench day 5 (section 4l; bench mode, the owner alone at the robot). **CoS decisions for today: the sensor check is advisory only, no new gates, 2.0.0 stays** (at most three tries per step; 1.0.0 back only if 2.0.0 cannot stand at all). The robot carries firmware 1.0.0 until 2.0.0 is written again today.
 
 ## 1. Current state
 
@@ -276,6 +276,14 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
   the check's assumption (white noise at rest; its tests used only that), not at the sensor. Both recordings: data pack `rest/`. **Do not just lower the limit**: first show whether a narrower filter could hide in noise like this.
 - The microphone: TOO QUIET before the day, NO SIGNAL at the second check. The controller was plugged in.
 - **CoS decisions given with the order**, recorded: the held-start stop (CD-16) stays; CD-18 (15° turn before the 90°) yes; CD-19 (2.0.0's link-loss stop on the robot) and CD-20 (the 1.0.0 lines of `.claude/CLAUDE.md`) apply on the day 2.0.0 stays: not due today, still open.
+
+## 4l. Bench day 5 (2026-12-20, evening; the owner alone at the robot)
+
+[BD5-LOG](../firmware/BD5-LOG.md). BENCH-DAY-4 again from step 1, with three **CoS decisions** given with the order (also at the head of [BENCH-DAY-4](../firmware/BENCH-DAY-4.md)):
+
+- **`sensor_filter.py` is advisory only from today**: firmware 1.0.0 fails the same check and balances fine, so the check is wrong, not the sensor. Run and logged, never a gate.
+- **No new gates today.** Safety = the firmware's own stops, "Bench day" on (lean 5°, wheel 40 after 2 s, wheel 60), Space and B. Microphone not required.
+- **2.0.0 stays on the robot.** After a fall or a stop: check the recording, say what happened in one line, try again, at most three tries per step. 1.0.0 goes back only if 2.0.0 cannot stand at all after three tries.
 
 ## 5. Next, in this order
 

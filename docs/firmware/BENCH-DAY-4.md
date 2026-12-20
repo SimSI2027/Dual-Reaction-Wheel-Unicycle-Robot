@@ -8,6 +8,19 @@ The arming checklist is confirmed point by point before every start. The power s
 
 You = the user, alone at the robot. PC = the bench session (Claude Code). It says one step, waits for the answer, and then the next. About 40 minutes at the robot.
 
+## CoS decisions for bench day 5 (2026-12-20, evening; they override this plan where they differ)
+
+Bench day 5 follows this plan again from step 1, with three changes (CoS decisions, given with the session's order):
+
+1. **`sensor_filter.py` is advisory only from today.** Firmware 1.0.0 fails the same check and balances fine, so the check is wrong, not the sensor. It is run and logged; it never blocks anything. Its lines in step 2,
+   in "When something is not good", in the GO list and in "A failure" below no longer stop a start or count as a failure.
+2. **No new gates today.** Safety is the firmware's own stops, the app's "Bench day" setting **on** (lean 5°, wheel 40 after 2 s, wheel 60), Space and B. The microphone is not required.
+3. **2.0.0 stays on the robot.** After a fall or a stop: the recording is checked, what happened is said in one line, and the step is tried again, **at most three tries per step**. Firmware 1.0.0 is written back
+   only if 2.0.0 cannot stand at all after three tries. This replaces "After a failure: no further run with 2.0.0 today".
+
+The write of 2.0.0 still needs the owner's flash approval for the day and his yes after the checksum was read aloud. CD-19 (2.0.0's link-loss stop on the robot) and CD-20 (the owner approves the update of `.claude/CLAUDE.md`) follow the standing runs.
+Log: [BD5-LOG](BD5-LOG.md).
+
 ## The evening before
 
 - [ ] **You**: batteries charged. Ready beside the mat: safety glasses, the game controller, the FORWARD mark on the robot, the checksum on paper (below).
