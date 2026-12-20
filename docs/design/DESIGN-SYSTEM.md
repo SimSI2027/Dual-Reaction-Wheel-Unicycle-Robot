@@ -116,13 +116,11 @@ In `Styles.xaml` unless a file is named.
 | `FlagList` (`Controls/FlagList.xaml`) | rules as sentences, each with a mark and a word | Firmware. A tick only for what is known |
 | `ConnectPanel` (`Controls/ConnectPanel.xaml`) | the first screen | Dashboard, while there is no robot. `Size.Mark`, `Size.RobotPicture`, `Brush.RobotPicture` |
 | `ConnectStepList` (`Controls/ConnectStepList.xaml`) | the steps of connecting, each with a mark and its name; one sentence, spoken once a step | Dashboard |
+| `CountdownWord` (`Controls/CountdownWord.xaml`) | the word said now in Bahnschrift, with the bar that runs down to "Go!" | Countdown start. Set by the words, not by a clock |
 | `RunTimeline` (`Controls/RunTimeline.cs`) | a recording over its time: three traces in axis colours, marks with words, a handle | Recordings. It only asks for a moment; `Size.Timeline` |
 | `LevelView` (`Controls/LevelView.xaml`) | how far the robot is held from its balance point | only while hands hold it: the countdown and the start guide. `AxisBar.Mark` draws the limits |
 
 Buttons: one primary button on a screen, the thing most people came to do. Everything else is a standard button. A button says what it does ("Find robots", "Set"), and the message after it uses the same word.
-
-**To do** as components: `CountdownWord`
-(the countdown's word in Bahnschrift, with the bar that runs down).
 
 ## Themes
 

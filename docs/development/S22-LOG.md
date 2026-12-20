@@ -86,3 +86,10 @@ starts that worked and starts refused, and the difference in %. Definitions at t
 - **Not done**: switches that go off by themselves at the next start (SCREENS, Settings, 3). It would take "Bench day" off somebody who counts on it.
 - `BenchDayUiTests` looks for the shared limit sentence where it now lives; what it asks is the same.
 - Looked at in light, dark and a contrast theme.
+
+## Step 2, B6: the countdown's bar, and the run after "Go!" (done)
+
+![After Go, simulated](../design/screens/countdown-run-light.png)
+
+- `CountdownWord` shows what the voice says. The test runs the real count (`CountdownStart`) on a virtual clock and compares the bar with its words: 3/3, 2/3, 1/3, gone at "Go!".
+- Nothing in `BalanceControl.Core` was changed for it. All countdown tests pass as they were.

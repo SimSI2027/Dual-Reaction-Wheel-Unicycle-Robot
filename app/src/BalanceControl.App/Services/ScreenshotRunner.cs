@@ -413,6 +413,9 @@ public sealed class ScreenshotRunner(
             await Capture("state-countdown-not-level", settle: false);
             await WaitFor(() => safety.Status.CountingDown, 15);
             await Capture("state-countdown", settle: false);
+            await WaitFor(() => live.IsRunning, 10);
+            await Settle(1200);
+            await Capture("state-countdown-run", settle: false);
             safety.EmergencyStop("screenshots");
             settingsPage.CountdownStart = false;
             await Settle(500);

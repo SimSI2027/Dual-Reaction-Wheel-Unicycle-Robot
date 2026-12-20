@@ -1,0 +1,22 @@
+<UserControl
+    x:Class="BalanceControl.App.Controls.CountdownWord"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Name="Root"
+    Focusable="False">
+    <DockPanel>
+        <!--  Full at "Three.", empty at "Go!". Only a picture of the time: the word is what is spoken, and the count itself is not here  -->
+        <Grid x:Name="Track" DockPanel.Dock="Bottom" Height="{StaticResource Size.Meter}" Margin="{StaticResource Gap.Above.M}">
+            <Rectangle Fill="{DynamicResource Brush.Chart.Grid}" />
+            <Rectangle Fill="{DynamicResource Brush.Ink}">
+                <Rectangle.RenderTransform>
+                    <ScaleTransform x:Name="Left" ScaleX="0" />
+                </Rectangle.RenderTransform>
+            </Rectangle>
+        </Grid>
+        <!--  The word fills the room there is: it is read from across the room  -->
+        <Viewbox>
+            <TextBlock FontFamily="{StaticResource Font.Readout}" Style="{StaticResource Text.Title}" Text="{Binding Word, ElementName=Root}" TextWrapping="NoWrap" AutomationProperties.LiveSetting="Assertive" />
+        </Viewbox>
+    </DockPanel>
+</UserControl>

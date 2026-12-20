@@ -118,6 +118,8 @@
     <!--  The first screen: the mark, and the picture of the robot.  -->
     <sys:Double x:Key="Size.Mark">72</sys:Double>
     <sys:Double x:Key="Size.RobotPicture">208</sys:Double>
+    <!--  The picture with its three axes beside a large word: wide enough for their names.  -->
+    <sys:Double x:Key="Size.Scene.Beside">440</sys:Double>
     <sys:Double x:Key="Size.RobotPicture.Small">120</sys:Double>
     <sys:Double x:Key="Size.DeviceIcon">40</sys:Double>
     <sys:Double x:Key="Size.DeviceIcon.Small">32</sys:Double>

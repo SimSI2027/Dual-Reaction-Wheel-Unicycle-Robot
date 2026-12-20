@@ -29,12 +29,24 @@
             </Border>
         </DockPanel>
 
-        <!--  The cue fills the room there is: one number is read from across the room  -->
-        <Viewbox Grid.Row="1" Margin="{StaticResource Gap.Above.L}">
-            <TextBlock Style="{StaticResource Text.Title}" Text="{Binding Countdown}" TextWrapping="NoWrap" AutomationProperties.LiveSetting="Assertive" />
-        </Viewbox>
+        <!--  Until "Go!" the word has all the room. Then the robot's picture stands beside it: the same view serves the run  -->
+        <Grid Grid.Row="1" Margin="{StaticResource Gap.Above.L}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <c:CountdownWord Word="{Binding Countdown}" />
+            <c:RobotPicture Grid.Column="1" Width="{StaticResource Size.Scene.Beside}" Margin="{StaticResource Gap.Left.XL}" VerticalAlignment="Center" Visibility="{Binding Live.IsRunning, Converter={StaticResource VisibleWhen}}" />
+        </Grid>
 
         <c:LevelView Grid.Row="2" Margin="{StaticResource Gap.Above.L}" Visibility="{Binding Live.IsRunning, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+        <StackPanel Grid.Row="2" Margin="{StaticResource Gap.Above.L}" Visibility="{Binding Live.IsRunning, Converter={StaticResource VisibleWhen}}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Text.Secondary}" VerticalAlignment="Bottom" Text="{Binding Live.RunTime.Stop}" />
+                <TextBlock Style="{StaticResource Text.MetricLarge}" Text="{Binding Live.RunTime.Clock}" TextWrapping="NoWrap" />
+            </DockPanel>
+            <ProgressBar Margin="{StaticResource Gap.Above.XS}" Foreground="{DynamicResource Brush.Ink}" Style="{StaticResource Meter}" Value="{Binding Live.RunTime.Percent, Mode=OneWay}" AutomationProperties.Name="Run time" AutomationProperties.HelpText="{Binding Live.RunTime.Clock}" />
+        </StackPanel>
         <c:RobotNow Grid.Row="3" Margin="{StaticResource Gap.Above.L}" />
         <TextBlock Grid.Row="4" Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Text.BodyLarge}" Text="{Binding CountdownStopHint}" />
     </Grid>

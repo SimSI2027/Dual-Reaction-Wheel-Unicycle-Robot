@@ -153,19 +153,15 @@ one that failed; the three usual causes when nothing is found. The gauges come w
 
 **For**: starting with both hands on the robot and nobody at the keyboard. See [the guide](../guides/countdown-start.md).
 
-**Built**: a view over the whole window: the word ("Three."), the state, the two leans, the reaction wheels, the battery, "Space, Esc or STOP end it at once. The app cannot hear you.", a pill when the voice is not
-complete.
+**Built** (S19 and S22): a view over the whole window. The word in Bahnschrift with a bar under it that runs down to "Go!" (`CountdownWord`); both leans against the balance point measured that day, with "Level" or "Not level"; the robot
+now; "Space, Esc or STOP end it at once"; a pill when the voice is not complete. After "Go!" the robot's picture stands beside the word and the run's time takes the place of the two leans. The sound check before the first count is on Drive.
 
-**To do**
+![Three, with the bar still full (simulated)](screens/countdown-light.png)
 
-| # | Change | Why |
-|---|---|---|
-| 1 | The word in Bahnschrift, with a bar under it that runs down to "Go" | the word alone does not show how long is left; the bar does, and it is seen from the side of the eye |
-| 2 | The two leans as bars (`AxisBar`) against 0.5°, each in its axis colour, with a tick at the balance point learned that day | bench day 1: levelling sideways within half a degree matters more than the moment of letting go. The owner needs to see level, not read a number |
-| 3 | "Level" appears beside a bar while it is within 0.5°; "Not level" stops the count before "Go" if either is outside, and says which | a start that is not level costs wheel speed (review F1, start window) |
-| 4 | The words are the same every time and never change length: "Three." "Two." "One." "Go." | a count that stumbles is worse than none |
-| 5 | A sound check before the first count of a session: one word, and the owner confirms it was heard at the robot | bench day 2 asks whether "Go" is early enough and "stop" is heard over the motors |
-| 6 | After "Go": the picture and the run's time, as on Drive | the same view serves the run |
+![After Go: the same view serves the run (simulated)](screens/countdown-run-light.png)
+
+- **The bar has no clock of its own.** Each word of the count sets it anew, and any other word ("Wait.") takes it away, so it cannot show another time than the one that is said. With reduced motion it steps once a word.
+- The count itself, its words, its beat and what ends it are as they were.
 
 **Sound and screen**: every word is on the screen at the moment it is spoken. Voice can never arm or start; a spoken "stop" is an extra stop only.
 

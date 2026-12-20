@@ -1,8 +1,10 @@
 using System.Text.RegularExpressions;
+using BalanceControl.App.Controls;
 using BalanceControl.App.Services;
 using BalanceControl.App.ViewModels;
 using BalanceControl.Core.Conductor;
 using BalanceControl.Core.Safety;
+using BalanceControl.Core.Telemetry;
 
 namespace BalanceControl.App.Tests;
 
@@ -79,4 +81,34 @@ public sealed class CountdownUiTests
     [Fact]
     public void The_presses_are_a_key_and_a_click() =>
         Assert.Equal(["EnterKey", "StartButton"], Enum.GetNames<CountdownPress>());
+
+    /// <summary>The bar follows the words of the count itself, so it can never show another time than the one that is said.</summary>
+    [Fact]
+    public void The_bar_runs_down_with_the_words_of_the_count_and_only_with_them()
+    {
+        var time = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
+        var count = new CountdownStart(time);
+        var level = new LevelReading(0, 0, Measured: true);
+        var shares = new List<double?>();
+        for (var i = 0; i < 4; i++)
+        {
+            var (say, go) = count.Step(true, 0, 0, level);
+            Assert.Equal(i == 3, go);
+            shares.Add(CountdownWord.LeftAt(say));
+            time.Advance(CountdownStart.Beat);
+        }
+
+        Assert.Equal([1, 2 / 3.0, 1 / 3.0, null], shares);
+        Assert.All(new[] { "Wait.", "Hold it still there.", "Hands off.", null }, w => Assert.Null(CountdownWord.LeftAt(w)));
+        Assert.DoesNotMatch("SafetyController|Command|BeginCountdown", Sources.Read("Controls/CountdownWord.xaml.cs"));
+    }
+
+    [Fact]
+    public void After_go_the_view_shows_the_robot_and_the_runs_time()
+    {
+        var view = Sources.Read("Controls/CountdownView.xaml");
+        Assert.Matches("<c:RobotPicture [^>]*Visibility=\"{Binding Live.IsRunning, Converter={StaticResource VisibleWhen}}\"", view);
+        Assert.Contains("{Binding Live.RunTime.Percent, Mode=OneWay}", view, StringComparison.Ordinal);
+        Assert.Contains("CountdownStopHint", view, StringComparison.Ordinal);
+    }
 }
