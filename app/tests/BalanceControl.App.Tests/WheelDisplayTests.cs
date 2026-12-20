@@ -116,13 +116,13 @@ public sealed class WheelDisplayTests
     [Fact]
     public void The_drawing_is_a_named_picture_whose_description_is_every_wheel() => OnUiThread(() =>
     {
-        var drawing = Shown(Frame(47, -3, 6));
+        var drawing = Shown(Frame(57, -3, 6));
         var peer = UIElementAutomationPeer.CreatePeerForElement(drawing);
         Assert.Equal(AutomationControlType.Image, peer.GetAutomationControlType());
         Assert.Equal("Wheel speeds", peer.GetName());
         Assert.True(peer.IsControlElement());
         var help = peer.GetHelpText();
-        Assert.Contains("Reaction wheel A: 47, clockwise, close to the limit", help, StringComparison.Ordinal);
+        Assert.Contains("Reaction wheel A: 57, clockwise, close to the limit", help, StringComparison.Ordinal);
         Assert.Contains("Reaction wheel B: -3, anticlockwise, calm", help, StringComparison.Ordinal);
         Assert.Contains("Drive wheel: 6, clockwise", help, StringComparison.Ordinal);
 
@@ -146,11 +146,11 @@ public sealed class WheelDisplayTests
     public void A_row_says_in_words_what_its_colour_says()
     {
         var monitor = new WheelMonitor(new FakeTimeProvider());
-        var frame = monitor.Update(Snapshot(61, 50, 0), turning: false)!;
+        var frame = monitor.Update(Snapshot(73, 60, 0), turning: false)!;
         var row = new WheelRow();
         row.Show(frame.A, live: true);
-        Assert.Equal((Tone.Critical, "at the limit, the app stops above 60", "61"), (row.Tone, row.BandText, row.SpeedText));
-        Assert.Equal((120.0, 60.0), (row.Range, row.Limit));
+        Assert.Equal((Tone.Critical, "at the limit, the app stops above 72", "73"), (row.Tone, row.BandText, row.SpeedText));
+        Assert.Equal((120.0, 72.0), (row.Range, row.Limit));
         row.Show(frame.B, live: true);
         Assert.Equal((Tone.Caution, "close to the limit"), (row.Tone, row.BandText));
         row.Show(frame.Drive, live: true);

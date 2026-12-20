@@ -106,3 +106,10 @@ The owner's order counts the two remaining 30 s runs (run 4 and run 5) afresh wi
 
 - Run 5, try 1, in one line: the sideways share stayed at 30 to 40 (A-B) the whole time; **the heading drifted 5 to 9° from where it started and the heading hold pulled it back in two kicks** (4.5 to 5 s: -21.3 → -16.7°, A+B to -34; 9 to 9.5 s: -24.6 → -15.2°, A+B to -53), each kick stacking on wheel B, the second to 61.
   A wheel pair cannot hold a heading against a steady turning push from the floor for long without speeding up: that momentum has nowhere to go. That is the slow build-up of the CoS note, seen clearly.
+
+## Owner's approvals for longer runs, and data-collection mode (2026-12-20, about 18:35)
+
+- The owner, at the robot: "you need to do longer runs, it is running really good.. collect data on longer runs". **Approved**: the app's always-on reaction-wheel stop **60 → 72** (standing; above 100 while turning unchanged) and **run lengths of 60 s and 120 s** besides 3, 10 and 30 s.
+  The firmware's own stops are unchanged (2.0.0: a wheel at 60 for 1 s, 72 for 0.5 s, 85 at once). Built in `UnicycleProfile` (and `uni_drive.py`, `protocol/test-vectors.json`); 1019 C# and 619 Python tests pass.
+- **CoS decision: data-collection mode for the rest of today.** Safety: the firmware's own stops, the app's wheel stop 72 and lean 8°, Space and B; "Bench day" off. No questions between runs but physical steps or a firmware fault (the arming checklist is still confirmed point by point before each run).
+  Run list: 60 s stand, 120 s stand, gentle drive forward and back, 15° left, 90° each way, 180° each way (two 90° turns), 360° each way (four 90° turns), then 120 s stands until the battery is done. Then: the data pack, `compare_firmware.py`, a findings report for the tuning session, push.

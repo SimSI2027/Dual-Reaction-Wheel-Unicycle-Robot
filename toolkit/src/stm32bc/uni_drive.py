@@ -45,13 +45,13 @@ from .unicycle import angle_change
 # The app's calm settings (protocol/devices/unicycle.yaml, calm_settings). Never sent from here.
 CALM_PAGES = ((700, 3, 33, 5, 13), (32, 9, 3, 1400, 3), (40, 390, 64, 25, 30))
 
-RUN_LIMITS = (3, 10, 30)  # seconds; the first is the default
+RUN_LIMITS = (3, 10, 30, 60, 120)  # seconds; the first is the default; 60 and 120: owner's approval 2026-12-20
 START_TOLERANCE = 1.0  # degrees from both balance zeros
 START_HOLD = 1.5  # seconds within that tolerance
 START_STEP = 0.6  # degrees between two status lines; more means it is tipping
 STOP_LEAN = 8.0  # degrees; the firmware itself cuts at 15
 CUTOFF_LEAN = 15.0
-STOP_WHEEL = 60  # either reaction wheel, in the status line's own units
+STOP_WHEEL = 72  # either reaction wheel, in the status line's own units; owner's approval 2026-12-20 (was 60)
 TURN_STOP_WHEEL = 100  # turning is done with the reaction wheels
 TURN_RELEASE_WHEEL = 30  # a turn is let go of once a reaction wheel is this fast in its direction
 TURN_MAX_HOLD = 0.6  # seconds; a status line can come late, so no turn is longer than this

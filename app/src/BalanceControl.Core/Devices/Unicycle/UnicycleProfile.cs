@@ -62,6 +62,8 @@ public sealed class UnicycleProfile : IDeviceProfile
         ZeroRoll = 3.0,
         ZeroPitch = 1.0,
         RunMinBattery = 23.0, // above the firmware's own warning at 22.9
+        StopWheel = 72, // owner's approval, bench day 5 (2026-12-20): was 60; the firmware's own stops (60 for 1 s, 72 for 0.5 s, 85) are unchanged
+        RunLimits = [TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(120)], // 60 and 120 s: owner's approval, bench day 5
         CutoffBattery = 22.2,
     };
 

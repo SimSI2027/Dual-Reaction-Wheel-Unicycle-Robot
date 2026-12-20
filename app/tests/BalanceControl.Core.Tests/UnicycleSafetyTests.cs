@@ -380,7 +380,7 @@ public sealed class UnicycleSafetyTests
     [Fact]
     public void A_run_started_with_the_button_ends_at_the_limit_or_when_a_flywheel_gets_fast()
     {
-        foreach (var wheel in new[] { 15, 61 })
+        foreach (var wheel in new[] { 15, 73 })
         {
             using var rig = new UniRig();
             rig.ReadyToStart();
@@ -388,7 +388,7 @@ public sealed class UnicycleSafetyTests
             rig.Idle(800);
             Assert.True(rig.Safety.Status.IsRunning);
             rig.WheelA = wheel;
-            rig.Idle(wheel > 60 ? 800 : 3000);
+            rig.Idle(wheel > 72 ? 800 : 3000);
             Assert.False(rig.Safety.IsArmed);
             Assert.Equal([UniRig.Stop, UniRig.Neutral], rig.Names.TakeLast(2));
         }
@@ -504,7 +504,7 @@ public sealed class UnicycleSafetyTests
             case "page": rig.Safety.ReleaseInput("left the page"); break;
             case "silence": rig.Silent = true; break;
             case "battery": rig.Volts = 22.95; break;
-            case "runaway": rig.WheelA = 61; rig.WheelB = -61; break;
+            case "runaway": rig.WheelA = 73; rig.WheelB = -73; break;
             case "lean": rig.Pitch = 9.5; break;
             case "gains": rig.Gains = [700, 3, 33, 5, 26]; break;
             case "garbled":

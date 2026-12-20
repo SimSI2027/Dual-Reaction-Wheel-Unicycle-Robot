@@ -33,7 +33,7 @@ public sealed class RunOutcomeTests
     [InlineData("disarm", StoppedBy.Owner, "Disarmed by hand.")]
     [InlineData("supervised", StoppedBy.Owner, "Supervised verification was switched off.")]
     [InlineData("lean", StoppedBy.App, "It is 9.0° away from its zeros; the limit is 8°.")]
-    [InlineData("wheel", StoppedBy.App, "The reaction wheels read 61 and -6; the app stops above 60.")]
+    [InlineData("wheel", StoppedBy.App, "The reaction wheels read 73 and -6; the app stops above 72.")]
     [InlineData("battery", StoppedBy.App, "V, below ")]
     [InlineData("time", StoppedBy.App, "The run time was over: 3 s.")]
     [InlineData("silent", StoppedBy.App, "No telemetry for ")]
@@ -50,7 +50,7 @@ public sealed class RunOutcomeTests
                 case "disarm": r.Safety.Disarm(); break;
                 case "supervised": r.Safety.SetSupervised(false); break;
                 case "lean": r.Upright(12.0); r.Idle(300); break;
-                case "wheel": r.WheelA = 61; r.Idle(300); break;
+                case "wheel": r.WheelA = 73; r.Idle(300); break;
                 case "battery": r.Volts = 22.0; r.Idle(1200); break;
                 case "time": r.Idle(2000); break;
                 case "silent": r.Silent = true; r.Idle(1500); break;

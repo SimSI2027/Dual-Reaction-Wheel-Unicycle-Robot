@@ -78,7 +78,7 @@ public sealed class BenchDayTests
     {
         Assert.Equal((60, 50, 3.0, 5.0), (BenchDay.WheelAtOnce, BenchDay.Wheel, BenchDay.StartTime.TotalSeconds, BenchDay.Lean));
         var rules = UnicycleProfile.Instance.Balance!;
-        Assert.Equal((60, 100, 8.0), (rules.StopWheel, rules.TurnStopWheel, rules.StopLean)); // unchanged
+        Assert.Equal((72, 100, 8.0), (rules.StopWheel, rules.TurnStopWheel, rules.StopLean)); // 72 since the owner's approval of 2026-12-20
         Assert.True(BenchDay.WheelAtOnce <= rules.StopWheel && BenchDay.Lean < rules.StopLean);
     }
 
@@ -287,7 +287,7 @@ public sealed class BenchDayTests
 
     /// <summary>From one status line to the next a wheel or the lean can pass both limits: ended at the same moment, and told aloud.</summary>
     [Theory]
-    [InlineData(61, 0, 3.0)]
+    [InlineData(73, 0, 3.0)]
     [InlineData(-120, 90, 3.0)]
     [InlineData(6, -6, 12.0)]
     [InlineData(6, -6, 25.0)]

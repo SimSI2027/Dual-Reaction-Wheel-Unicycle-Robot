@@ -42,7 +42,7 @@ public sealed class UnicycleHealthTests
         using var rig = new UniRig();
         rig.Connect();
         rig.Upright();
-        foreach (var speed in new[] { 62, 58, 63, 55, 61 })
+        foreach (var speed in new[] { 74, 70, 75, 67, 73 }) // around the app's 72
         {
             rig.WheelA = speed;
             rig.Advance(400);

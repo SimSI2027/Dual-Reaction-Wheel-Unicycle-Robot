@@ -563,7 +563,7 @@
       "auto_start_hold_s": 1.0,
       "stop_lean": 8.0,
       "cutoff_lean": 15.0,
-      "stop_wheel": 60,
+      "stop_wheel": 72,
       "turn_stop_wheel": 100,
       "turn_release_wheel": 30,
       "turn_max_hold_s": 0.6,
@@ -587,7 +587,9 @@
       "run_limits_s": [
         3,
         10,
-        30
+        30,
+        60,
+        120
       ],
       "settle_before_move_s": 1.5
     },
