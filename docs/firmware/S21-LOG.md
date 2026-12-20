@@ -122,3 +122,29 @@ wheel: about 17 pushes, 3 to 4 minutes. It looks at which way each wheel counted
 - **Sideways nothing is concluded**: angle, balance point and wheel speeds there are robot and cable together.
 - Front to back it stood at 0.85 degrees in both runs and swayed by 0.4. The simulated 2.0.0 cannot be compared with that: it is another control law.
 - **What this does not show:** how fast the body falls. A robot that stands hides it (MODEL.md), then as now.
+
+## Step 5: the plan for bench day 3
+
+[BENCH-DAY-3](BENCH-DAY-3.md) replaces the plan of bench day 2: six steps for the user in one block, and the sixth is the first start. No tape, no marks, no numbers to type.
+
+**The day's runs, simulated before they were planned** (`firmware/scripts/bench_day_runs.py`, half a minute; [numbers](figures/bench-day-runs.json)): 300 robots on each of the two drive models, with the sizes of bench day 2, watched as the app
+watches them, five lines a second. Ended by a limit, of 300 (belt / older drive); no run was ended by the firmware:
+
+| Run | "Bench day" limits | The app's usual limits | Fastest reaction wheel: middle / 19 of 20 / worst |
+|---|---|---|---|
+| Stand 30 s | 0 / 0 | 0 / 0 | 5 / 10 / 15 |
+| Drive 0.8 s forward, 0.8 s back | 0 / 2 | 0 / 1 | 7 / 13 / 26 |
+| 15° left, right | 76 to 83 | 0 / 0 | 38 / 46 / 60 |
+| 90° left, right in 30 s | 236 to 241 | 0 / 0 | 54 / 59 / 63 |
+
+- Driving 1.0 s was planned first. It went over the 3 % I had set beforehand (10 of 300 with the older drive, lean over 5°). The run was made gentler, not the limit wider: at 0.8 s 6 of 600, at 0.6 s 4 of 600.
+- One robot in twenty is at about 70° when the 30 s of a 90° turn are over. No fault, and no reason for a longer run.
+
+**What was owed for dropping steps**: that 2.0.0 itself moves nothing when switched on had been shown for the two bench programs only. New in `test_target.py`: `switched_on()`, five times through the bootloader into the confirmed 2.0.0, lying, the pins
+looked at every 5000 instructions, the app linked and the robot's button pressed. Nothing is driven. The same look notices every tick of a robot that does run. The test's parts now run side by side: 3.5 minutes instead of 7.
+
+**CoS decisions**
+- **CD-7** Before the first start the robot is switched on once and held upright once, instead of five and three times; the button is not pressed. Proof: `switched_on()`; and the start itself refuses beyond 2° and 3°.
+- **CD-8** Driving (0.8 s each way) is allowed on the day after five good standing runs, inside the "Bench day" limits. Until now: standing only (S20). Proof: the table.
+- **CD-9** For the turns only, after everything else was good, "Bench day" is switched off and the app's usual limits hold. No limit in app or firmware is changed. Proof: the table; before 90° a single 15° each way must have been good.
+- **CD-10** The proofs S1 to S7 no longer stand before the data runs. They stay a condition for 2.0.0 to remain on the robot. Firmware 1.0.0 goes back last, always.

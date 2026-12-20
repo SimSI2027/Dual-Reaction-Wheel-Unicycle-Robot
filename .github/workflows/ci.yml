@@ -123,6 +123,10 @@ jobs:
         if: success() || failure()  # a red step above must not hide this one
         run: python3 firmware/scripts/sensitivity.py --quick
         timeout-minutes: 10
+      - name: The runs of bench day 3, under the app's limits
+        if: success() || failure()
+        run: python3 firmware/scripts/bench_day_runs.py --runs 60
+        timeout-minutes: 10
       - name: The rare robots that once fell
         if: success() || failure()  # a red step above must not hide this one
         run: python3 firmware/scripts/rare_robots.py

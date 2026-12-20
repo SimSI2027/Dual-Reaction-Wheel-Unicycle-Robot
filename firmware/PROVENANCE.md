@@ -45,6 +45,7 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `bench/` | 08-acceptance B1 to B4, 09-open-points "Still to be measured", REVIEW-S6 G1, G2 and section 5; pose and sign conventions from 03-control and `core/attitude.c`; RM0008 for the pins; commands, texts and the delay fit are ours |
 | `scripts/sensor_delay.py` | a body on a spring with damping, pushed by a wheel's reaction (textbook mechanics), least squares; ours |
 | `scripts/push_runner.py` | the texts of our own `bench/bench.c`; ours |
+| `scripts/bench_day_runs.py` | Ours; robots and plants from `monte_carlo.py`, the app's limits from our own app |
 | `scripts/sensitivity.py` | Ours; the data pack's plant and our own model tests |
 | `scripts/fill_and_build.py` | 07-bootloader (layout, header, journal), 09-open-points "Measured on the robot"; the limits are the simulation's and the bench program's, ours |
 | `tests/board/invented_values.h` | invented, and says so |

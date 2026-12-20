@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import ctypes
 import json
+import multiprocessing
+import os
 import re
 import struct
 import sys
@@ -232,6 +234,48 @@ def ready(images: dict, slot: str = "a"):
     return chip
 
 
+def driven(chip) -> tuple | None:
+    """What drives a motor right now; None = nothing: both bridges off (or left to the board) and no duty on any of the four outputs."""
+    fly, drive = chip.driven("BOARD_FLY_ENABLE_PIN"), chip.driven("BOARD_DRIVE_ENABLE_PIN")
+    return (fly, drive, chip.motors()) if fly not in (None, 1) or drive not in (None, 0) or any(chip.motors()[1:]) else None
+
+
+def switched_on(images: dict) -> None:
+    """2.0.0 in a robot that lies on its side (bench day 3, step 4): switched on five times, the pins looked at every 5000 instructions from the
+    first one on, through the bootloader into the firmware, then 3 s of ticks with the app linked and one press of the robot's button. No motor."""
+    chip, loud = chip_with_loader(images), []
+    host = Host(chip)
+    check(host.upload(0, packed(images, "a", "2.0.0"))[0] == 0x84 and host.ask(5, b"\0")[0] == 0x82, "upload into slot A, and activate")
+    until_reset(lambda: chip.run(1_000_000), 400)
+    chip.reset()
+    firmware = firmware_runs(chip, "a")
+    check(until_reset(lambda: beats(firmware, 40), 200) == "reset", "it confirms itself")
+    chip.reset()  # the bootloader writes it down; without this the third switching on would end the trial
+    firmware_runs(chip, "a")
+
+    def look() -> None:
+        if driven(chip):
+            loud.append(driven(chip))
+
+    for start in range(5):
+        chip.power_on()
+        firmware = Firmware(chip)
+        firmware.sample(LYING)
+        looks = 0
+        while not chip.reg.get(0xE000E104, 0) >> 22 & 1 and looks < 40_000:
+            look()
+            chip.run(5000)
+            looks += 1
+        check(chip.reg[0xE000ED08] == SLOT["a"] + 512, f"switched on {start + 1}: no firmware after {looks} looks")
+        for k in range(600):
+            if k % 40 == 0:
+                chip.bluetooth(scenario.joystick(None))
+            chip.button = 400 <= k < 430
+            firmware.tick()
+            look()
+        check(not loud, f"switched on {start + 1}, lying, linked, button pressed: nothing is ever driven: {loud[:2]}")
+
+
 def arithmetic(images: dict) -> None:
     """The float helpers as compiled for the chip, and that these are the ones the program calls. test_soft_float tries millions on the PC."""
     chip = ready(images)
@@ -320,7 +364,7 @@ def balance(images: dict) -> dict:
     firmware = Firmware(chip)
     firmware.start()
     robot = Robot(firmware, world)
-    roll, pitch, on_ticks = [], [], 0
+    roll, pitch, on_ticks, seen_on = [], [], 0, 0
     stop = 6000
     for k in range(stop + 100):
         rx = b""
@@ -347,10 +391,12 @@ def balance(images: dict) -> dict:
         if (bool(out[3]), *out[:3]) != robot.motors:
             differ.append((k, out[:4], robot.motors))
         on_ticks += robot.motors[0]
+        seen_on += driven(chip) is not None
         if 2000 <= k < 2600:
             roll.append(world.sensed["roll"])
             pitch.append(world.sensed["pitch"])
     check(abs(on_ticks - (stop - 1000)) <= 2, f"motors on from the start key to the stop key ({on_ticks} ticks)")
+    check(seen_on >= on_ticks, f"and the look at the pins that switched_on() takes notices every one of them ({seen_on})")
     check(not differ, f"chip and PC give the same motor commands in {stop + 100} ticks; different in {len(differ)}, first {differ[:1]}")
     sway = max(max(roll) - min(roll), max(pitch) - min(pitch))
     check(sway < 3.0, f"it stands: sway {sway:.2f} deg peak to peak")
@@ -429,22 +475,34 @@ def bench(images: dict) -> None:
         check(stuck == "watchdog", f"{name}: the watchdog ends it when it stands still")
 
 
+def part(job: tuple) -> tuple[str, int, int, float, dict | None]:
+    """One of the parts in a process of its own: (name, checks, failed, seconds, what it returned)."""
+    name, images = job
+    begin = time.time()
+    result = PARTS[name](images)
+    return name, checks, failed, time.time() - begin, result
+
+
+PARTS = {"update": update, "switched_on": switched_on, "balance": balance, "bench": bench, "flash_guard": flash_guard, "wires": wires, "arithmetic": arithmetic}
+
+
 def main() -> int:
+    global checks, failed
     started = time.time()
     interrupted_condition()
-    images = {}
+    images, counts = {}, {}
     for name in build_target.PLACES:
         elf = build_target.link(name)
         images[name] = build_target.image(elf)
         check(len(images[name]) <= build_target.PLACES[name][1], f"{name} fits")
-    bench(images)
-    arithmetic(images)
-    wires(images)
-    flash_guard(images)
-    update(images)
-    counts = balance(images)
+    fwcore.build()  # before the parts ask for it at the same time
+    took = []
+    with multiprocessing.Pool(min(4, os.cpu_count() or 1), maxtasksperchild=1) as pool:  # each part has a chip of its own
+        for name, n, bad, seconds, result in pool.imap_unordered(part, [(name, images) for name in PARTS], chunksize=1):
+            checks, failed, counts = checks + n, failed + bad, result or counts
+            took.append(f"{name} {seconds:.0f}")
     (build_target.OUT / "counts.json").write_text(json.dumps(counts), encoding="utf-8")
-    print(f"{'FAIL' if failed else 'ok  '} target: {checks} checks on the linked programs, {failed} failed ({time.time() - started:.0f} s); {counts}")
+    print(f"{'FAIL' if failed else 'ok  '} target: {checks} checks on the linked programs, {failed} failed ({time.time() - started:.0f} s: {', '.join(took)}); {counts}")
     return 1 if failed else 0
 
 

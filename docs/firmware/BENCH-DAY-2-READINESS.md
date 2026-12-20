@@ -1,5 +1,7 @@
 # Bench day 2: ready for the day?
 
+> **Over.** For the next day the list is in [BENCH-DAY-3](BENCH-DAY-3.md), "The evening before" (2026-12-20).
+
 2026-12-19, review F1. What must be true **before the day is set**, so that the day itself is spent on the robot and not on finding out what is missing. The day's own steps are in the
 [plan](BENCH-DAY-2.md); its GO / NO GO list for the first start is in the [review](BENCH-DAY-2-REVIEW-F1.md#go--no-go-for-the-first-start-of-200).
 

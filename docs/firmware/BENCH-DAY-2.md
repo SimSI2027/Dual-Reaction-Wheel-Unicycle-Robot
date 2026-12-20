@@ -1,5 +1,7 @@
 # Bench day 2
 
+> **Over, and replaced by [BENCH-DAY-3](BENCH-DAY-3.md)** (2026-12-20). Kept as the record of the day and for the proofs S1 to S7 in part G.
+
 Four measurements, then a GO or NO GO, and only with a GO the first start of the open firmware 2.0.0. Read one step aloud, wait for the answer, go on.
 
 **Nothing here is approved by being written here.** Three things each need the owner's yes, in words, on the day: writing the bench program (A6), writing 2.0.0 (E2), writing the

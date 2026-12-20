@@ -25,7 +25,7 @@ Details: [S18-LOG](S18-LOG.md).
 Details: [S13-LOG](S13-LOG.md).
 
 - **Eleven values of the real board are in** (bench day 1). On a simulated robot wired like the real one, the finished program stands, takes a push and drives forward. With one direction wrong it falls at once.
-- **Five things are still open**, and a build for the robot refuses until all are in: the drive direction seen right, wheel size (two values), sensor height, sensor delay. [BENCH-DAY-2](BENCH-DAY-2.md) measures them; one script checks them, builds and prints the checksum.
+- **Five things are still open**, and a build for the robot refuses until all are in: the drive direction seen right, wheel size (two values), sensor height, sensor delay. [BENCH-DAY-2](BENCH-DAY-2.md) measures them; one script checks them, builds and prints the checksum. *(S21: four of the five are in and good enough; only the delay is left, and it measures itself: [BENCH-DAY-3](BENCH-DAY-3.md).)*
 - **The plant model describes the robot of bench day 1** as well as the older recordings, or better. Fitted again with the new runs it is the same.
 - **That fitted model just missed two tests**: a 360° turn on a floor with much grip (123 s, limit 118) and the margin front to back (3.57, limit 3.5). It is not in use; the one in use passes. Turning is the weak spot, not standing.
   *(S17: the full turn is repaired, at most 117 s in 19 of 20 runs, and tested for good. A single burst there still turns 11.7° instead of 12: [Q37](../../firmware/QUESTIONS.md), for the owner.)*
@@ -200,7 +200,7 @@ started again.
 
 | Missing | Without it |
 |---|---|
-| 5 values of this board: counts per wheel turn, wheel radius, sensor height, the confirmed drive direction, the sensor's delay ([BENCH-DAY-2](BENCH-DAY-2.md)) | a build for the robot refuses to compile; all tests use invented values |
+| 1 value of this board: the sensor's delay ([BENCH-DAY-3](BENCH-DAY-3.md), step 2). The other four are read and within what simulation allows ([S21](S21-LOG.md)) | a build for the robot refuses to compile; all tests use invented values |
 | Every test on the real chip and the real robot | nothing here is proven outside the PC |
 | The owner's signing key | the bootloader accepts no update |
 | Small changes in the app | [APP-CHANGES.md](APP-CHANGES.md) |
