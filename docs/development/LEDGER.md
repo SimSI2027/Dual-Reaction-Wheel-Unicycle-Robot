@@ -347,6 +347,11 @@ The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadma
 
 ## 6. Start prompts
 
+**Now: bench day 5, resumed (bench mode, the owner at the robot)**
+
+> Bench mode. Read .claude/CLAUDE.md, docs/development/LEDGER.md (section 4l), docs/firmware/BD5-LOG.md, BENCH-DAY-4.md (CoS decisions at its head) and, in the private folder, LEDGER.md and docs/session-summary-BD5.md (its Handoff part). No forks, subagents or parallel workers.
+> 2.0.0 is on the robot, confirmed. Continue: run 4 (30 s, one try left), run 5, the data runs, CD-19, CD-20, compare_firmware.py; speak every instruction aloud; one yes per checklist point; log in session-summary-BD5.md; commit after every part.
+
 **Next: clean-room session on the sensor check (Opus 5.5 High, no robot)**
 
 > Read .claude/CLAUDE.md, docs/development/LEDGER.md (sections 4j, 4k, 5), docs/firmware/F2-LOG.md (step 1) and docs/firmware/BD4-LOG.md. No forks, subagents or parallel workers.
