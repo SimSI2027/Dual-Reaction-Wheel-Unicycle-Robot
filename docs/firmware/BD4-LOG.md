@@ -17,3 +17,12 @@ helpers, is in the owner's private folder.
 - Rehearsed in the simulator (app in demo mode): 2.0.0 on trial, confirmed after half a minute of lying still; three holds of the balance point; a run of 10 s with "Bench day" on and a gentle drive forward and back (time limit, peak 25);
   the 15° turn with "Bench day" off. Found and fixed in the day's helpers (private): the run guide could hold keys but not press the app's turn buttons; it can now, and tries for up to 3 s while the app's gate (settled, wheels below 40,
   run time left) is not yet open. Its first search found an item of the list with the button's name instead of the button.
+
+## Step 1: 2.0.0 written
+
+- The robot lying on its side, switched off, USB in. Heard over USB: firmware 1.0.0, battery 3.6 V. Read out (read-only, two reads the same): exactly firmware 1.0.0, byte for byte as on 19 and 20 December.
+- **The owner's flash approval, typed: "i approve"** (2.0.0 today, 1.0.0 back only after a failure). The checksum read aloud and shown; **his yes to the write: "yes"**.
+- **2.0.0 written and read back: every byte right, option bytes unchanged**, 94 s. Then the app over Bluetooth, the board fed by USB alone. The first connection did not read the version (a garbled status line and 0.6 s without telemetry,
+  most likely the confirming restart). Connected again: **Open firmware 2.0.0, flag 1024 gone: "Firmware confirmed"**.
+- App disconnected; read out once more: **the same as the written file** apart from the bootloader's own notes (`same_image.py --started`), the rest of the chip blank. Running again: version 200, longest control step 0.96 ms,
+  no late sensor tick, no watchdog reset. The write tool is locked again.
