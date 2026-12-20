@@ -105,3 +105,20 @@ wheel: about 17 pushes, 3 to 4 minutes. It looks at which way each wheel counted
   stays on the power switch. Pushes are never stronger or longer than on bench day 1.
 - **CD-2** One set of 8 + 8 good pushes replaces two sets of 8. The same number of good pushes; more with each wheel; the two halves must agree as the two sets had to.
 - **CD-3** A push counts from 20 counts of movement on instead of 40. Made safe by the three looks at each push; proof in the table.
+
+## Step 4: the plant model against the runs of 19 December (done)
+
+`python docs/research/data-pack/scripts/check_incoming.py 2026-12-19-a`: nothing fitted, nothing taken into the pack; the session stays in `incoming/`. From the recorded motor commands alone, RMS errors, on the two runs of 5 s and more:
+
+| | Wheel A, after 0.5 s | Wheel B | Turn rate | Drive, after 0.15 s | Body front to back, after 0.15 s |
+|---|---|---|---|---|---|
+| 10 s run | 1.02 | 0.59 | 1.58 °/s | 8.3 counts | 5.3 °/s |
+| 30 s run | 0.97 | 0.87 | 1.80 °/s | 7.6 counts | 4.9 °/s |
+| the 27 known runs one by one, middle | 0.88 | 0.97 | 2.65 | 7.6 | 6.4 |
+| their best to worst tenth | 0.5 to 1.4 | 0.6 to 1.4 | 1.3 to 4.7 | 5.7 to 10.1 | 4.5 to 7.9 |
+
+- **Front to back the model fits the robot of 19 December as well as every run before it**, the body a little better than usual. "It goes on as it was" would miss by 65 counts and 15.8 °/s: the model leaves 1 % and 10 % of that (squared). No reason to fit again.
+- The reaction wheels' speeds fit too. They hang on their motors, not on what pulls at the body. The turn rate fits, but the cable may have pulled there: not used as evidence.
+- **Sideways nothing is concluded**: angle, balance point and wheel speeds there are robot and cable together.
+- Front to back it stood at 0.85 degrees in both runs and swayed by 0.4. The simulated 2.0.0 cannot be compared with that: it is another control law.
+- **What this does not show:** how fast the body falls. A robot that stands hides it (MODEL.md), then as now.
