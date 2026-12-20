@@ -17,7 +17,7 @@
                 <TextBlock Style="{StaticResource Pill.Text}" Text="Demo mode only" />
             </Border>
         </StackPanel>
-        <TextBlock Style="{StaticResource Page.Subtitle}" Text="See inside the simulated robot, run a start-up and inject faults to check how the app reacts. No real robot is involved." />
+        <TextBlock Style="{StaticResource Page.Subtitle}" Text="See inside the simulated robot, run a start-up and cause faults to see how the app reacts. No real robot is involved." />
 
         <!--  The robot in use decides which set is shown  -->
         <Grid Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}">
@@ -46,7 +46,7 @@
                         <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Text.Body}" Text="{Binding UniWheels}" />
                         <TextBlock Grid.Row="2" Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="Firmware" />
                         <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Text.Body}" Text="{Binding UniFirmware}" />
-                        <TextBlock Grid.Row="3" Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="Last frame" />
+                        <TextBlock Grid.Row="3" Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="Last command" />
                         <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Text.Mono}" Text="{Binding UniLastFrame}" />
                         <TextBlock Grid.Row="4" Style="{StaticResource Text.Secondary}" Text="Battery" />
                         <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Text.Body}" Text="{Binding UniBattery}" />
@@ -117,7 +117,7 @@
                         <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource Text.Body}" Text="{Binding RearText}" />
                         <TextBlock Grid.Row="2" Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="Steering servo" />
                         <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Text.Body}" Text="{Binding ServoText}" />
-                        <TextBlock Grid.Row="3" Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="Last frame" />
+                        <TextBlock Grid.Row="3" Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="Last command" />
                         <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Text.Mono}" Text="{Binding LastFrameText}" />
                         <TextBlock Grid.Row="4" Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Secondary}" Text="Battery" />
                         <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource Text.Body}" Text="{Binding BatteryText}" />

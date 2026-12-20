@@ -53,7 +53,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <StackPanel Grid.Column="1" Margin="{StaticResource Gap.Right.M}" VerticalAlignment="Center" Orientation="Horizontal" ToolTip="The release tone can be turned on or off in Settings">
+                    <StackPanel Grid.Column="1" Margin="{StaticResource Gap.Right.M}" VerticalAlignment="Center" Orientation="Horizontal" ToolTip="The tone to let go can be turned on or off in Settings">
                         <c:Glyph x:Name="SoundGlyph" Margin="{StaticResource Gap.Right.XS}" Style="{StaticResource Text.Icon}" Text="{StaticResource Glyph.Volume}" Visibility="{Binding Live.SoundOn, Converter={StaticResource VisibleWhen}}" />
                         <c:Glyph Margin="{StaticResource Gap.Right.XS}" Style="{StaticResource Text.Icon}" Text="{StaticResource Glyph.Mute}" Visibility="{Binding Live.SoundOn, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
                         <TextBlock Style="{StaticResource Text.Caption}" Text="Sound on" Visibility="{Binding Live.SoundOn, Converter={StaticResource VisibleWhen}}" />

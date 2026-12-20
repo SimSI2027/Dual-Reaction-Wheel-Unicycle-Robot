@@ -14,7 +14,7 @@ through the whole count. The count also wants the robot **level**: within 0.5° 
 2. On the Drive page as usual: supervised verification, the balance point, tick *Start by itself*, go through the checklist, arm.
    **Once in each session, before you arm: the sound check.** Click *Sound check*, go to the robot and listen. Heard it there? Say "ready", or come back and click *Yes, at the robot*. No countdown begins before that.
    With a microphone the app shows how late the sound is; "Go!" comes as late.
-3. Press **Enter** or click **Start countdown**. The large text opens over the page; the status bar and STOP stay visible.
+3. Press **Enter** or click **Start countdown**. The large text opens over the page; the status bar and STOP stay visible. A bar under the word runs down to "Go!".
 4. Lift the robot slowly and follow the voice. Two bars show how far you are from the balance point; the thin lines are the limits of "Level":
 
 | You hear | Meaning |
@@ -27,7 +27,7 @@ through the whole count. The count also wants the robot **level**: within 0.5° 
 | **"Go!"** | the motors are on: let go and step back |
 | "Wait." | it is not level any more, or something left the window. Correct it; the count begins again at three, without another key |
 
-The run then ends as every run does, at its time limit or with a stop. Switch the robot off once it is down.
+After "Go!" the same view shows the robot's picture and the run's time. The run then ends as every run does, at its time limit or with a stop. Switch the robot off once it is down.
 
 ## What ends it
 

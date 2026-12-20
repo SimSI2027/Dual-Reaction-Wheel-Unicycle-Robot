@@ -152,7 +152,7 @@
                                            AutomationProperties.HelpText="{Binding PlayText}" AutomationProperties.Name="{Binding When, StringFormat='Play or hold the recording of {0}'}" />
                                 <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding DataContext.PlayOnRobotPageCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="On the Robot page" IsEnabled="{Binding CanPlay}"
                                            ToolTip="Plays it on the Robot page, from just before its longest run" AutomationProperties.Name="{Binding When, StringFormat='Play the recording of {0} on the Robot page'}" />
-                                <ui:Button Command="{Binding DataContext.ExportCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="Export…" ToolTip="A sanitised copy in a folder you choose"
+                                <ui:Button Command="{Binding DataContext.ExportCommand, RelativeSource={RelativeSource AncestorType=Page}}" CommandParameter="{Binding}" Content="Export…" ToolTip="A copy without names, addresses and clock times, in a folder you choose"
                                            AutomationProperties.Name="{Binding When, StringFormat='Export the recording of {0}'}" />
                             </StackPanel>
                         </Grid>

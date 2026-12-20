@@ -20,7 +20,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <TextBlock Style="{StaticResource Page.Title}" Text="Event log" />
-        <TextBlock Grid.Row="1" Style="{StaticResource Page.Subtitle}" Text="Every frame sent, every safety event and every state change, newest first." />
+        <TextBlock Grid.Row="1" Style="{StaticResource Page.Subtitle}" Text="Every command sent, every safety event and every state change, newest first." />
 
         <Grid Grid.Row="2" Margin="{StaticResource Gap.Below.XS}">
             <Grid.ColumnDefinitions>

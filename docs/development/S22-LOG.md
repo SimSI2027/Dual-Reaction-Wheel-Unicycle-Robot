@@ -128,3 +128,10 @@ starts that worked and starts refused, and the difference in %. Definitions at t
 
 - The trace of wheel B was a thin grey line; it has its axis' colour now and is dashed, so the two are told apart without colour too. The trends on the dashboard and beside the wheels follow the same rule, and the lean
   gauge's robot is the roll blue. C2 (the icon) was done in S19 and only lacked its mark in the plan.
+
+## Step 2, C7: words (done for the pages)
+
+- All visible strings were listed and read against the voice table (about 350 in the pages, and those in the app's code). Twelve places changed; the list is in the commit message. README and the guides follow the new pages,
+  and the pictures in `docs/screenshots/` were taken again.
+- Left as they are: the messages of the safety controller ("Garbled telemetry packet", "Stop not confirmed"), because existing safety tests hold them and this session was not to touch that code.
+- C6 waits for measured sizes.

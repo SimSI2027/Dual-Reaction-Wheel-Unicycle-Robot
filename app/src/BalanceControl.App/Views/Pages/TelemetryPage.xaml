@@ -53,7 +53,7 @@
                 TextWrapping="Wrap"
                 Visibility="{Binding Recorder.Problem, Converter={StaticResource VisibleWhen}}"
                 AutomationProperties.LiveSetting="Assertive" />
-            <ui:Button x:Name="RecordButton" Grid.Column="4" Command="{Binding ToggleRecordingCommand}" AutomationProperties.Name="Record to CSV" ToolTip="Save every telemetry packet to a CSV file">
+            <ui:Button x:Name="RecordButton" Grid.Column="4" Command="{Binding ToggleRecordingCommand}" AutomationProperties.Name="Record to CSV" ToolTip="Save every reading to a CSV file">
                 <StackPanel Orientation="Horizontal">
                     <c:Glyph Margin="{StaticResource Gap.Right.S}" Style="{StaticResource Text.IconInherit}" Text="{StaticResource Glyph.Record}" />
                     <TextBlock x:Name="RecordText" Text="Record to CSV" />

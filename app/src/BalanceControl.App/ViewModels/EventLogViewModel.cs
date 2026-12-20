@@ -45,7 +45,7 @@ public sealed partial class EventLogViewModel : ObservableObject
     public IReadOnlyList<FilterOption<EventCategory?>> Categories { get; } =
     [
         new(null, "All events"),
-        new(EventCategory.Transmit, "Sent frames"),
+        new(EventCategory.Transmit, "Sent commands"),
         new(EventCategory.Safety, "Safety"),
         new(EventCategory.State, "State changes"),
         new(EventCategory.Connection, "Connection"),

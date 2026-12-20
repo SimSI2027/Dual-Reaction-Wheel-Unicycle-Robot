@@ -65,8 +65,8 @@
                                     <TextBlock Style="{StaticResource KeyCap.Text}" Text="Right" />
                                 </Border>
                             </StackPanel>
-                            <TextBlock Style="{StaticResource Text.Caption}" Text="Last frame sent" />
-                            <TextBlock Text="{Binding Live.FrameText}" ToolTip="Exactly what was written to the robot" AutomationProperties.Name="{Binding Live.FrameText, StringFormat='Last frame sent: {0}'}">
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="Last command sent" />
+                            <TextBlock Text="{Binding Live.FrameText}" ToolTip="Exactly what was written to the robot" AutomationProperties.Name="{Binding Live.FrameText, StringFormat='Last command sent: {0}'}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource Text.MonoLarge}">
                                         <Style.Triggers>
@@ -80,7 +80,7 @@
                             </TextBlock>
                             <!-- One line only: this text changes every 200 ms, and a wrap would make the centred column jump -->
                             <TextBlock x:Name="FrameDetailText" Style="{StaticResource Text.Caption}" Text="{Binding Live.FrameDetail}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding Live.FrameDetail}" />
-                            <TextBlock c:Semantic.Tone="{Binding Live.AcceptedTone}" Style="{StaticResource Text.TonedCaption}" Text="{Binding Live.AcceptedText}" TextWrapping="NoWrap" ToolTip="How long ago the robot last acknowledged a frame" Visibility="{Binding Live.CanCommand, Converter={StaticResource VisibleWhen}}" />
+                            <TextBlock c:Semantic.Tone="{Binding Live.AcceptedTone}" Style="{StaticResource Text.TonedCaption}" Text="{Binding Live.AcceptedText}" TextWrapping="NoWrap" ToolTip="How long ago the robot last confirmed a command" Visibility="{Binding Live.CanCommand, Converter={StaticResource VisibleWhen}}" />
                             <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.TxCountText, StringFormat='{}{0} frames sent this session'}" TextWrapping="NoWrap" Visibility="{Binding Live.CanCommand, Converter={StaticResource VisibleWhen}}" />
                         </StackPanel>
                     </WrapPanel>

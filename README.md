@@ -82,8 +82,10 @@ In one line each:
 
 | | |
 |---|---|
+| ![The first screen](docs/design/screens/connect-dark.png) | ![The Robot page](docs/screenshots/state-replay-robot-light-100.png) |
+| **The first screen**: look for your robot, or try a simulated one | **Robot**: both leans, the turning, and what the motors do about them |
 | ![Dashboard in dark mode](docs/screenshots/dashboard-dark-100.png) | ![Drive page while armed](docs/screenshots/state-armed-driving-light-100.png) |
-| **Dashboard**: attitude, wheels, battery, settings (read only) | **Drive**: hold a key to move, let go to stop |
+| **Dashboard**: lean, wheels, battery, settings (read only) | **Drive**: hold a key to move, let go to stop |
 | ![Balance health card for a runaway](docs/screenshots/state-runaway-drive-page-light-100.png) | ![Unicycle on the Drive page](docs/screenshots/state-unicycle-running-dark-100.png) |
 | **Balance health**: what is wrong and what to do | **Unicycle**: a supervised run |
 | ![Wheel display of the unicycle](docs/screenshots/state-unicycle-wheels-light-100.png) | ![Wheel display in high contrast](docs/screenshots/state-unicycle-wheels-contrast-100.png) |
@@ -96,7 +98,7 @@ Every session is recorded on your PC and can be played again in the simulator or
 hands-on tests by voice, a spoken [countdown start](docs/guides/countdown-start.md) for the unicycle, stricter stops for a
 bench day alone with it, and support for the project's open firmware 2.x.
 
-Also: telemetry charts with CSV recording, an event log of every frame sent and every safety event, a robot
+Also: telemetry charts with CSV recording, an event log of every command sent and every safety event, a robot
 picker, light, dark and high contrast, full keyboard use and screen reader names.
 [More screenshots](docs/screenshots).
 

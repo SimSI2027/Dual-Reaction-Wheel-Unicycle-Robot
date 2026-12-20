@@ -270,7 +270,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         HealthMonitored = IsConnected && Profile.MonitorsHealth;
         GyroRestText = report.GyroAtRest is { } rest ? string.Create(CultureInfo.CurrentCulture, $"At rest: {rest}") : null;
         var acknowledged = report.Findings.Where(f => f.Acknowledged).Select(f => f.Title).ToList();
-        HealthAcknowledged = acknowledged.Count == 0 ? null : "Acknowledged: " + string.Join(", ", acknowledged);
+        HealthAcknowledged = acknowledged.Count == 0 ? null : "Already seen: " + string.Join(", ", acknowledged);
 
         var cards = report.Open.Select(f => new HealthCard(
             f.Issue,
@@ -466,8 +466,8 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
             FrameText = tx.Text;
             var ack = tx.Acknowledged switch
             {
-                true => "acknowledged",
-                false => "not acknowledged",
+                true => "confirmed",
+                false => "not confirmed",
                 null => "sending",
             };
             FrameDetail = string.Create(culture, $"{tx.Reason}, {ack}, {tx.Time.ToLocalTime():HH:mm:ss.fff}");
@@ -475,8 +475,8 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
 
         var age = status.LastAccepted is { } accepted ? DateTimeOffset.Now - accepted : (TimeSpan?)null;
         AcceptedText = !CanCommand ? string.Empty
-            : age is { } old ? $"Last accepted {InputFeedback.Ago(old)}"
-            : "No frame accepted yet";
+            : age is { } old ? $"Last confirmed {InputFeedback.Ago(old)}"
+            : "No command confirmed yet";
         AcceptedTone = status.IsArmed && status.IsRunning && age > TimeSpan.FromSeconds(1) ? Tone.Caution : Tone.Neutral;
         TxCountText = status.TxCount.ToString("N0", culture);
         DriveHint = status switch

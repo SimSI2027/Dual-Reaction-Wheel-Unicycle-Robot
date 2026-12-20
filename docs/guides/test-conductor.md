@@ -1,6 +1,6 @@
 # The test conductor: hands-on tests by voice
 
-*Experimental, off by default: Settings, Experimental, Test conductor. Not used on a robot yet (2026-12-16).*
+*Experimental, off by default: Settings, Experimental, Test conductor. Tried in the simulator only. On 2026-12-19 the microphone gave no signal and a spoken "stop" was not heard: do not rely on it.*
 
 In a hands-on test you hold the robot and cannot look at the screen. The test conductor speaks one short instruction at a time, waits
 for you, and checks in the telemetry what it can check. The instruction also stands in large letters on the screen, with the robot's picture beside it, a dot for each step, and for two seconds

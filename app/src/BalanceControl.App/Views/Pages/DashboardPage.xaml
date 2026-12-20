@@ -85,7 +85,7 @@
                                 <c:Glyph Margin="{StaticResource Gap.Right.XS}" Style="{StaticResource Text.Icon}" Text="{StaticResource Glyph.Signal}" />
                                 <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Live.SignalText, StringFormat='Signal: {0}'}" />
                             </StackPanel>
-                            <StackPanel Orientation="Horizontal" ToolTip="Telemetry packets per second">
+                            <StackPanel Orientation="Horizontal" ToolTip="Readings per second from the robot">
                                 <c:Glyph Margin="{StaticResource Gap.Right.XS}" Style="{StaticResource Text.Icon}" Text="{StaticResource Glyph.Pulse}" />
                                 <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Live.RateText, StringFormat='Telemetry: {0}'}" />
                             </StackPanel>
