@@ -32,8 +32,8 @@ So a motion test needs a body that swings freely **and** a push from outside the
 | The sensor's own low-pass, gyro (accelerometer 3.0 ms) | 2.80 ms | 2.86 ms | register 26 = 2, written and read back at every switch-on (`imu.c`); the maker's register map; clock 2 % off |
 | The sample waits in the sensor (it hands out one of five) | 0 | 1.00 ms | register 25 = 4; one inner sample of 1 kHz |
 | Data-ready edge to the start of the step | 0.01 ms | 0.05 ms | highest interrupt priority in use; the main loop's lock is 11 µs |
-| Read over the two wires, 156 bits | 0.43 ms | 0.48 ms | 360 to 400 kHz (Q35); 0.41 ms at most on the real chip (bench day 1) |
-| Arithmetic, to the motor commands | 1.02 ms | 1.52 ms | longest step found 1.45 ms; 2.0 ms allowed (05-timing); **timed by the firmware in every step** and reported |
+| Read over the two wires, 156 bits | 0.43 ms | 0.49 ms | 360 to 400 kHz (Q35); 0.49 ms on the emulated chip (BUDGET.md); 0.41 ms at most on the real chip (bench day 1) |
+| Arithmetic, to the motor commands | 1.02 ms | 1.51 ms | longest step found 1.45 ms; 2.0 ms allowed for read and arithmetic together (05-timing); **timed by the firmware in every step** and reported |
 | The motor drivers' next period | 0.05 ms | 0.10 ms | 20 kHz and 10 kHz |
 | **From the body moving to the motors answering** | **4.3 ms** | **6.0 ms** | |
 | Margin: a sensor one filter step slower than set (its print was never read) | | + 2.0 ms | the next row of the maker's table: 4.8 instead of 2.8 ms |
@@ -211,3 +211,44 @@ Tests: H1 (both new limits at their edges, the new rule at 59 and 60, at two and
 - **CD-17** The level check and the app's windows stay as they are: they took every recorded start.
 
 **For the owner at the robot:** let go **on** "go"; do not wait to feel the motors. If you are late, it stops in your hands with reason 11 and the wheels run out: hold it, lay it down, start again. That is not a failed run.
+
+## Step 3: the plan for bench day 4 (done)
+
+[BENCH-DAY-4](BENCH-DAY-4.md). Four steps at the robot instead of six, one write instead of three, about 40 minutes:
+
+1. Lying, switched off, USB in: the PC builds, reads the checksum, **writes 2.0.0** after the typed yes, and 2.0.0 confirms itself.
+2. Switched on, lying, hands off: nothing moves, battery, step time, **the sensor's low-pass from its noise** (`sensor_filter.py`), **the microphone** (`Check-Microphone.ps1`).
+3. The balance point: three short holds, the plate pinched; the GO list is read aloud.
+4. The first start, 3 s. Then 10 s, three times 30 s; then the data runs: 30 s standing, 0.8 s forward and back, 15° left, 90° each way.
+
+- **The bench program is not needed**, so it is not written.
+- **2.0.0 stays if every run is clean; firmware 1.0.0 goes back only after a failure** (given in the order). The plan says what a failure is, and that a refused start or a start ended in the hands (11) is none.
+- **The USB cable stays in and lies loose** (given in the order).
+- New GO line: "the build said GO with the checksum on the paper: the computed delay is under the gate, and its proof is of these sources."
+- 2.0.0 for the whole chip, as `fill_and_build.py` builds it now: `2f120c54275cbb043b771f1e3a2ea0005c58e72f970ad09250236e0171ac39e1`, 76,500 bytes. The sum of S21 (`eb46b16a...`) is void: the firmware changed in step 2.
+  Built once here; on the emulated chip, with the sensor 8.1 ms late, that file confirmed itself, stood 20 s, took a push and drove.
+
+### CoS decisions
+
+- **CD-18** One run more than the order lists: 15° left before the 90° turns, with "Bench day" off as for them. It is the old plan's guard against a floor that grips more than any simulated one, and costs ten seconds.
+- **CD-19** If 2.0.0 stays, its link-loss stop (3 s without a frame) is to be seen on the robot before the day is over, with the owner's yes: the earlier plan asked for all of S1 to S7 before 2.0.0 may stay, the order says it stays after clean runs,
+  and of the seven this is the one the runs themselves do not show. The stop key is shown by every run that ends on its time; a held start shows itself. **If it is left out, the ledger must say that 2.0.0's link-loss stop is unproven on the robot.**
+- **CD-20** `.claude/CLAUDE.md` still says that firmware 1.0.0 is on the robot and stays, and that 2.x is on no robot. I did not touch it: its rules are the owner's. The plan lists it as the owner's line for the day 2.0.0 stays.
+
+## Step 4: what else would have blocked the day (done)
+
+- **The microphone**: `.\Check-Microphone.ps1`, for the PC to run by itself. Windows' own speech engine on the default microphone, as the app listens; it says a sentence and reads how loud it comes back, 0 to 100. It keeps and recognises nothing.
+  Tried here without the spoken part: 2 of 100 in a quiet room, so the microphone of this PC gives a signal today; the script then says TOO QUIET, as it should for silence. **The spoken part was not tried** (it would have spoken aloud unasked).
+- **The app's sentences** for the open firmware's reasons 21 and 11 said the old numbers; they say the new ones, with their test (784 of the app's Core tests pass). Nothing in the app's safety code was touched.
+- **The checksum** on the day's paper, the output folder `build/bench-day-4/`, and the start prompt of the day in the ledger.
+- Not done, and said here: `docs/firmware/figures/hands.json` (the grabbed and lifted robots of S11, a report outside CI) was not made again with the new rule; the rule acts only in the first 2 s after a start, those robots are grabbed later.
+
+## Finish
+
+- `host_tests.py`: ALL PASSED. The campaign, each script as CI runs it, all 23 with exit 0: `delay_proof.py` (again, for the changed sources) and `--check`, `design_control.py --check`, `monte_carlo.py` on both drives, `fault_campaign.py`,
+  `sensitivity.py --quick`, `bench_day_runs.py`, the comparison test, `rare_robots.py`, `soak.py`, `test_refit.py`, `build_target.py`, `test_target.py`, `budget.py`, `test_rules.py`, `test_power.py`, `fuzz.py`, `test_sensor_delay.py`,
+  `test_sensor_filter.py`, `test_push_runner.py`, `test_fill_and_build.py`, `test_bench_day.py`. `hand_starts.py` full and `--quick`. `bench_day_runs.py` with 300 robots: the numbers of the day's table are unchanged.
+- **The clean-room guard stopped three of my commands in all**: the one of step 1; a look at the bench-mode start script, to copy its style for the microphone script (I wrote it without); and the ledger's start prompt for the day, which names that
+  script, so I left that line of the ledger as it was and changed the lines after it. Nothing private was read, looked for or reached.
+
+**For the owner, in one place:** CD-16 (the new held-start rule) is the one decision of this session that S18 had left to you. CD-15 widens a check that you tightened yesterday, on your order of today. Both are two constants each.

@@ -159,7 +159,7 @@ The original program goes back the same way; that was proven on 2026-12-14, all 
 
 **On to the open firmware** (another day, its own approvals):
 
-1. The values still open go in with `fill_and_build.py` ([BENCH-DAY-3](BENCH-DAY-3.md)), which checks them and builds.
+1. The values still open go in with `fill_and_build.py` ([BENCH-DAY-4](BENCH-DAY-4.md)), which checks them and builds. The sensor's delay is computed, not measured (F2).
 2. The owner makes a signing key (`pack_image.py keygen`, kept off this repository) and puts its public half into the bootloader before it is built.
 3. The bootloader is written to 0x08000000 through the ROM loader, like the bench program. It finds no firmware, so it waits for an update and cannot move a motor.
 4. The signed firmware goes over Bluetooth into slot A as an update ([07-bootloader](../firmware-spec/07-bootloader.md)); it runs on trial and confirms itself lying down.

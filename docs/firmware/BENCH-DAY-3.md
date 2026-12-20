@@ -1,5 +1,7 @@
 # Bench day 3
 
+> **Replaced by [BENCH-DAY-4](BENCH-DAY-4.md)** (F2, 2026-12-20): the delay is computed instead of measured, the bench program and the pushes are gone. Kept as the record of the day.
+
 > **Done on 2026-12-20, up to step 2: NO GO.** The delay test gave no result five times; 2.0.0 was not written. Firmware 1.0.0 stood its three runs ([ledger, section 4i](../development/LEDGER.md)).
 > Before this plan is used again: (1) the delay measurement needs a clean-room session first; (2) step 5 needs **three** holds within 1° of each other, or the app does not arm: short ones, about 12 s, the plate pinched at the middle of its long edges; (3) the PC checks by gravity that the robot lies on its **side**, not on its back, before it pushes.
 
