@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-20, end of S22 (the app for 0.7.0 and the comparison tool: section 4h, [log](S22-LOG.md)). **The robot carries firmware 1.0.0. 2.0.0 was never written. One number is missing, the sensor's delay, and it measures itself. Next: [BENCH-DAY-3](../firmware/BENCH-DAY-3.md), six steps at the robot up to the first start of 2.0.0; it needs a new flash approval.** The robot's programs are those of `f97750c`; S21 changed only tools, tests and papers.
+Last update: 2026-12-20, end of bench day 3 (section 4i). **The robot carries firmware 1.0.0 and stood three times 30 s with it, without a cable. 2.0.0 was never written: NO GO, because the sensor's delay could not be measured** (five sets of pushes, no result). Next: a clean-room session on that measurement, before anybody is asked to the robot again. The flash approval is used up.
 
 ## 1. Current state
 
@@ -200,7 +200,7 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - **What is missing for a GO**: the second count of five turns; the way of five turns, twice; the height of the sensor chip once more (below); the sensor's delay (cushions, two sets of 16 pushes). The plan should ask less of the hands: both rolls in one go, beside one fixed tape measure.
 - **Four standing runs with 1.0.0, "Bench day" on, all to their time limit**: 3, 3, 10 and 30 s. Reaction wheels 36 at most in the first 2 s and **40 at about 3 s in three of them, where the limit is "above 40"**; then the slow trim brought them down, to 20 and less from 15 s on. Lean at most 1.4° from the zeros. In the 30 s: 1 mm of
   way, 2.5° of turn. No stop by a rule.
-- **The USB cable hung to one side in all four runs and probably pulled the robot sideways (owner).** It stood at 2.4 to 2.6°; held by hand the balance point read 3.1 to 3.5°, and 3.1 to 3.2° on bench day 1. **So this is not the robot's own offset**: take no zero, no balance point and no fit of the plant model from these runs, and read the wheels' 40 as robot and cable together. Not proven: no run
+- **The USB cable hung to one side in all four runs and probably pulled the robot sideways (owner).** It stood at 2.4 to 2.6°; held by hand the balance point read 3.1 to 3.5°, and 3.1 to 3.2° on bench day 1. *(Withdrawn on 2026-12-20: without a cable it stood at 2.6 to 2.7° too, section 4i.)* Take no zero, no balance point and no fit of the plant model from these runs, and read the wheels' 40 as robot and cable together. Not proven: no run
   without the cable was made. **Future runs: the cable lifted overhead, or Bluetooth only** (then about 5 status lines a second instead of 200 Hz). The automatic C1 was sent once, at 11.6 s; the robot refused it.
 - **Part D in simulation, before the day** (299 made-up robots on each drive model): a drive of 1 s stays inside the "Bench day" limits (0 stops; 5 and 2 on the older drive model); **a 90° turn does not: the app would stop 226 to 228 of 299** (a wheel above 40), a single 15° burst 60 to 70. **A day with turning needs its own limits,
   decided beforehand**, or no "Bench day" setting.
@@ -234,6 +234,16 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - **Left for 0.7.0**: one supervised run on the robot with the new Drive page; then left/right/forward/back in the picture (B4 a), the heading and the motors' own commands where a firmware reports them (B4 b, d); the owner's answer whether experimental switches go off at each start; the
   test sentence and loudness for the voice in Settings; the version, the changelog's heading and the release.
 
+## 4i. Bench day 3 (2026-12-20, the owner alone at the robot; flash approval typed in the session)
+
+- **NO GO for 2.0.0 at step 2: the delay test gave no result five times** (the plan allows three; the owner allowed more). On cushions the body hardly moves; on pillows, lying on its side, 2 of 8 pushes counted, at -0.5 ms, which is a wrong measurement. No limit and no number was changed. 2.0.0 was not built and not written.
+- **Two writes, each with its own yes, each read back the same**: the bench program, then firmware 1.0.0. The write tool is locked.
+- **Three runs of 30 s with 1.0.0, no cable, all to the time limit**: wheels 28 to 30 at most, 2.64 to 2.70° sideways, 0.79 to 0.88° front to back. They are the 1.0.0 side of the comparison. **There is no measured 2.0.0 side**; against 20 simulated runs the wheels' peak is 72 % lower, rocking sideways 40 % less, front to back 6 % more. Simulated, not a result.
+- **The stand at 2.6° is not the cable's doing** (section 4f said so): without one it is the same. Held by hand it reads about 1° more.
+- **What the plan got wrong, to change in BENCH-DAY-3 before it is used again**: the app arms only after **three** holds that agree within 1°, not one; "on its side" was taken for the way it usually rests, on its back, so the PC has to check the position by gravity before a push; a full grip spoils the holds, the plate pinched like an axle works.
+- **For the clean-room session**: the five sets are in `docs/research/data-pack/delay/`. Why does a soft support read early (rubbing fabric?), and is there a way to the delay without a swinging body? Standing recordings do not give it: the fit jumps between -5 and 40 ms.
+- Not available that day: the microphone gave no signal, so "stop" by voice would not have worked, and no controller was connected. Check both before the next day.
+
 ## 5. Next, in this order
 
 **The open-firmware series** (owner's plan, 2026-12-14):
@@ -256,12 +266,14 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 | Bench day 2 | NO GO for 2.0.0, values missing; 1.0.0 stood 3, 3, 10 and 30 s (section 4f) | done, 2026-12-19 |
 | S21 | section 4g | done |
 | S22 | section 4h | done |
-| **Then: bench day 3** | [BENCH-DAY-3](../firmware/BENCH-DAY-3.md): six steps, the first start of 2.0.0, standing, data runs, 1.0.0 back. **Needs a new flash approval, and the owner's yes for each write**: "never flash" holds until then | yes |
+| Bench day 3 | NO GO for 2.0.0, no sensor delay; 1.0.0 stood three times 30 s without a cable (section 4i) | done, 2026-12-20 |
+| **Next: S23** | clean-room: the delay measurement from the five sets, and BENCH-DAY-3 corrected by section 4i | no |
+| then: bench day 4 | [BENCH-DAY-3](../firmware/BENCH-DAY-3.md) again: six steps, the first start of 2.0.0, standing, data runs, 1.0.0 back. **Needs a new flash approval, and the owner's yes for each write**: "never flash" holds until then | yes |
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
 
-**Before bench day 3:**
-- The evening list in [BENCH-DAY-3](../firmware/BENCH-DAY-3.md). The user's part: the yes or no to the automatic pushes, batteries, two thick soft cushions, the cable from above with its plug secured.
-- The write tool was set up for bench day 2 (folder, date, checksum of 2.0.0): the session that leads the day sets it to `build/bench-day-3/` and tries it on the simulated chip.
+**Before bench day 4:**
+- The evening list in [BENCH-DAY-3](../firmware/BENCH-DAY-3.md). The automatic pushes are in the rules since 2026-12-20. The user's part: batteries, two thick soft cushions, the cable from above with its plug secured.
+- The write tool was set up for bench day 2 (folder, date, checksum of 2.0.0) and again for bench day 3, then locked: the session that leads the day sets it to `build/bench-day-3/` and tries it on the simulated chip.
 - The word "stop" was not heard on 19 December. Space (while the hands are free), B on the controller and the power switch are the stops. "Bench day" sees five status lines a second and needs the link; it replaces no switch.
 
 Before the first open firmware on the robot: [what the app needs](../firmware/APP-CHANGES.md) (at least its points 1 and 2).
@@ -278,7 +290,7 @@ The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadma
 
 ## 6. Start prompts
 
-**Bench day 3 (Opus 5.5 High, the owner at the robot)**
+**Bench day 4, after S23 (Opus 5.5 High, the owner at the robot)**
 
 > (Start with `.\bench.ps1`: this day needs the private images and the write tool.) Read .claude/CLAUDE.md and follow it strictly (change nothing under `firmware/`; no forks, subagents or parallel
 > workers; create no signing key). Read both ledgers (here sections 4f, 4g and 5), docs/firmware/BENCH-DAY-3.md and the rules of docs/firmware/BENCH-GUIDE.md.

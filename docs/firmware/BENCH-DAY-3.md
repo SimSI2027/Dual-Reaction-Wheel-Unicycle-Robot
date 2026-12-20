@@ -1,5 +1,8 @@
 # Bench day 3
 
+> **Done on 2026-12-20, up to step 2: NO GO.** The delay test gave no result five times; 2.0.0 was not written. Firmware 1.0.0 stood its three runs ([ledger, section 4i](../development/LEDGER.md)).
+> Before this plan is used again: (1) the delay measurement needs a clean-room session first; (2) step 5 needs **three** holds within 1° of each other, or the app does not arm: short ones, about 12 s, the plate pinched at the middle of its long edges; (3) the PC checks by gravity that the robot lies on its **side**, not on its back, before it pushes.
+
 Replaces [BENCH-DAY-2](BENCH-DAY-2.md) and its readiness list (S21, 2026-12-20). Nothing is measured by hand any more. **Six steps at the robot, one after the other, and the sixth is the first start of 2.0.0.**
 
 **Nothing here is approved by being written here.** The flash approval is typed by the user on the day. Besides, each of the three writes (bench program, 2.0.0, firmware 1.0.0 back) needs a typed yes of its own, after its checksum was read out.

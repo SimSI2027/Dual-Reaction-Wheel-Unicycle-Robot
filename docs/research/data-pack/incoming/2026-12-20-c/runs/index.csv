@@ -1,0 +1,2 @@
+run,session,firmware,settings,features,start_rec_s,seconds_on,roll_at_start,pitch_at_start,peak_fly,peak_drive,firmware_reason_after,started_by,ended_by,keys,note,source,rate_hz
+2026-12-20-c-00,2026-12-20-c,rework 1.0.0,700 3 33 5 13 | 32 9 3 1400 3 | 40 390 64 25 30,,58.572,30.01,3.20,0.10,28,5,,app (start (Enter key)),app (time limit),,,bluetooth,5.9
