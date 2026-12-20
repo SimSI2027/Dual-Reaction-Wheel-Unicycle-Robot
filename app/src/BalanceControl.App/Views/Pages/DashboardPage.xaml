@@ -188,14 +188,14 @@
                         <TextBlock Grid.Column="1" Style="{StaticResource Text.MetricSmall}" Text="{Binding Live.WheelText}" />
                     </Grid>
                     <c:Sparkline Height="{StaticResource Size.Sparkline}" AutomationProperties.Name="{Binding Live.Profile.Labels.Actuator, StringFormat='{}{0}, last 10 seconds'}"
-                                 Baseline="{DynamicResource Brush.Chart.Grid}" MinimumSpan="20" Stroke="{DynamicResource Brush.Chart.Wheel}" Values="{Binding Live.WheelHistory}" />
+                                 Baseline="{DynamicResource Brush.Chart.Grid}" MinimumSpan="20" Style="{StaticResource Trend.Actuator}" Values="{Binding Live.WheelHistory}" />
                     <StackPanel Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}">
                         <Grid>
                             <TextBlock Style="{StaticResource Text.Secondary}" Text="Reaction wheel B" />
                             <TextBlock HorizontalAlignment="Right" Style="{StaticResource Text.MetricSmall}" Text="{Binding Live.WheelBText}" />
                         </Grid>
                         <c:Sparkline Height="{StaticResource Size.Sparkline}" AutomationProperties.Name="Reaction wheel B, last 10 seconds"
-                                     Baseline="{DynamicResource Brush.Chart.Grid}" MinimumSpan="20" Stroke="{DynamicResource Brush.Chart.Wheel}" Values="{Binding Live.WheelBHistory}" />
+                                     Baseline="{DynamicResource Brush.Chart.Grid}" MinimumSpan="20" Style="{StaticResource Trend.Actuator}" Values="{Binding Live.WheelBHistory}" />
                     </StackPanel>
                     <TextBlock Margin="{StaticResource Gap.Below.L}" Style="{StaticResource Text.Caption}" Text="{Binding Live.WheelRangeText, StringFormat='Range {0}'}" Visibility="{Binding Live.WheelRangeText, Converter={StaticResource VisibleWhen}, ConverterParameter=Hide}" />
                     <Grid>
@@ -207,7 +207,7 @@
                         <TextBlock Grid.Column="1" Style="{StaticResource Text.MetricSmall}" Text="{Binding Live.GyroText}" />
                     </Grid>
                     <c:Sparkline Height="{StaticResource Size.Sparkline}" AutomationProperties.Name="{Binding Live.Profile.Labels.Rate, StringFormat='{}{0}, last 10 seconds'}"
-                                 Baseline="{DynamicResource Brush.Chart.Grid}" MinimumSpan="20" Stroke="{DynamicResource Brush.Chart.Gyro}" Values="{Binding Live.GyroHistory}" />
+                                 Baseline="{DynamicResource Brush.Chart.Grid}" MinimumSpan="20" Style="{StaticResource Trend.Rate}" Values="{Binding Live.GyroHistory}" />
                     <Grid Margin="{StaticResource Gap.Below.M}">
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.GyroRangeText, StringFormat='Range {0}'}" Visibility="{Binding Live.GyroRangeText, Converter={StaticResource VisibleWhen}, ConverterParameter=Hide}" />
                         <TextBlock HorizontalAlignment="Right" Style="{StaticResource Text.Caption}" Text="{Binding Live.GyroRestText}" ToolTip="The gyro reading while the robot lies still. A value far from the usual one points to a sensor offset." />

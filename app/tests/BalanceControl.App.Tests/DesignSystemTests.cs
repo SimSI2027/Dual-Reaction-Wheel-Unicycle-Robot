@@ -98,6 +98,20 @@ public sealed partial class DesignSystemTests
         }
     }
 
+    /// <summary>One colour for one axis everywhere: charts, trends and the lean gauge. The bike, with one balancing axis, keeps its own.</summary>
+    [Fact]
+    public void Charts_take_the_colour_of_the_axis_they_show()
+    {
+        Assert.Equal(("Brush.Axis.Pitch", "Brush.Axis.Roll"), (Views.Pages.TelemetryPage.RateColour(true), Views.Pages.TelemetryPage.ActuatorColour(true)));
+        Assert.Equal(("Brush.Chart.Gyro", "Brush.Chart.Wheel"), (Views.Pages.TelemetryPage.RateColour(false), Views.Pages.TelemetryPage.ActuatorColour(false)));
+        foreach (var file in new[] { "Resources/Colors.Light.xaml", "Resources/Colors.Dark.xaml" })
+        {
+            Assert.Equal(Colours(file)["Brush.Axis.Roll"], Colours(file)["Brush.Gauge.Symbol"]);
+        }
+
+        Assert.Contains("LinePattern.Dashed", Sources.Read("Views/Pages/TelemetryPage.xaml.cs"), StringComparison.Ordinal); // A and B without colour
+    }
+
     /// <summary>
     /// The three axis colours (docs/design/BRAND.md) carry numbers and names, so each must read as text on a card
     /// and on the page; and none may be taken for a state: an axis is never green, yellow or red.

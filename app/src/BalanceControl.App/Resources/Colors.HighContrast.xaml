@@ -27,7 +27,6 @@
     <SolidColorBrush x:Key="Brush.StopForeground" Color="{x:Static SystemColors.HighlightTextColor}" />
     <SolidColorBrush x:Key="Brush.StopBorder" Color="{x:Static SystemColors.WindowTextColor}" />
     <SolidColorBrush x:Key="Brush.StopDisabled" Color="{x:Static SystemColors.GrayTextColor}" />
-    <SolidColorBrush x:Key="Brush.Chart.Roll" Color="{x:Static SystemColors.HighlightColor}" />
     <SolidColorBrush x:Key="Brush.Chart.Gyro" Color="{x:Static SystemColors.HotTrackColor}" />
     <SolidColorBrush x:Key="Brush.Chart.Wheel" Color="{x:Static SystemColors.WindowTextColor}" />
     <SolidColorBrush x:Key="Brush.Chart.Band" Color="{x:Static SystemColors.WindowColor}" />

@@ -238,6 +238,32 @@
         <Setter Property="YawSoft" Value="{DynamicResource Brush.Axis.YawSoft}" />
     </Style>
 
+    <!-- A trend takes the colour of the axis it acts on; a robot with one balancing axis has no axes to tell apart -->
+    <Style x:Key="Trend.Actuator" TargetType="c:Sparkline">
+        <Setter Property="Stroke" Value="{DynamicResource Brush.Chart.Wheel}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Live.HasAxes}" Value="True">
+                <Setter Property="Stroke" Value="{DynamicResource Brush.Axis.Roll}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Trend.Rate" TargetType="c:Sparkline">
+        <Setter Property="Stroke" Value="{DynamicResource Brush.Chart.Gyro}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding Live.HasAxes}" Value="True">
+                <Setter Property="Stroke" Value="{DynamicResource Brush.Axis.Pitch}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="Trend.WheelRow" TargetType="c:Sparkline">
+        <Setter Property="Stroke" Value="{DynamicResource Brush.Axis.Roll}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsDrive}" Value="True">
+                <Setter Property="Stroke" Value="{DynamicResource Brush.Axis.Pitch}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
     <!-- Numbered step: a small circle, filled when it is the current step -->
     <Style x:Key="StepDot" TargetType="Border">
         <Setter Property="Width" Value="{StaticResource Size.Step}" />

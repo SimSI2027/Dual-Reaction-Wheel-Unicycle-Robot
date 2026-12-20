@@ -164,7 +164,7 @@ public sealed partial class LiveStatus
     [ObservableProperty] public partial bool HasWheels { get; set; }
 
     /// <summary>Reaction wheel A, reaction wheel B, drive wheel: the rows beside the drawing.</summary>
-    public IReadOnlyList<WheelRow> WheelRows { get; } = [new(), new(), new()];
+    public IReadOnlyList<WheelRow> WheelRows { get; } = [new(), new(), new() { IsDrive = true }];
 
     /// <summary>"Calm", "Close to the limit", "At the stop limit", "No readings".</summary>
     [ObservableProperty] public partial string WheelsState { get; set; } = "No readings";

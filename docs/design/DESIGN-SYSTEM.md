@@ -36,7 +36,7 @@ All in `app/src/BalanceControl.App/Resources/`. Views use keys only: `DesignSyst
 | State | `Brush.Safe`, `.Caution`, `.Critical`, `.Demo`, `.Neutral`, each with `…Background` and, for text on a card, `…OnSurface` | unchanged, 4.5 : 1 as text (tested) |
 | Stop | `Brush.Stop`, `.StopHover`, `.StopPressed`, `.StopForeground`, `.StopBorder`, `.StopDisabled` | unchanged |
 | Brand | `Brush.Ink`, `Brush.OnInk`, `Brush.Brand.Ground`, `Brush.Brand.OnGround` | now. `InkAccent` puts the ink into the control library in light and dark: buttons, toggles, the selected page, pressed keys. A contrast theme keeps the colours Windows gives its controls |
-| Charts and gauges | `Brush.Chart.*`, `Brush.Gauge.*` | `Brush.Chart.Roll` is the roll blue now. **To do**: the charts take the axis colours by what they show |
+| Charts and gauges | `Brush.Chart.*`, `Brush.Gauge.*` | a trace takes the colour of the axis it shows (styles `Trend.*`, `TelemetryPage.RateColour`); `Brush.Chart.Gyro` and `Brush.Chart.Wheel` are left for a robot with one balancing axis. Two traces of one axis: the second is dashed |
 | Surfaces and text | WPF UI's own (`CardBackgroundFillColorDefaultBrush`, `TextFillColorPrimaryBrush`, …) | unchanged |
 
 Surfaces have three levels and no more: page, card, and the subtle card for explanations. A dialog is the only raised surface.

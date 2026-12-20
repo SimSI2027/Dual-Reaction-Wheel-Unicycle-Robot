@@ -24,7 +24,6 @@
     <SolidColorBrush x:Key="Brush.StopForeground" Color="#FFFFFF" />
     <SolidColorBrush x:Key="Brush.StopBorder" Color="#E0584A" />
     <SolidColorBrush x:Key="Brush.StopDisabled" Color="#5A2A26" />
-    <SolidColorBrush x:Key="Brush.Chart.Roll" Color="#7CCBFF" />
     <SolidColorBrush x:Key="Brush.Chart.Gyro" Color="#4FD1C5" />
     <SolidColorBrush x:Key="Brush.Chart.Wheel" Color="#B4A0FF" />
     <SolidColorBrush x:Key="Brush.Chart.Band" Color="#336CCB5F" />
@@ -34,7 +33,7 @@
     <SolidColorBrush x:Key="Brush.Gauge.Sky" Color="#1F3A55" />
     <SolidColorBrush x:Key="Brush.Gauge.Ground" Color="#3A3026" />
     <SolidColorBrush x:Key="Brush.Gauge.Horizon" Color="#D6D6D6" />
-    <SolidColorBrush x:Key="Brush.Gauge.Symbol" Color="#60CDFF" />
+    <SolidColorBrush x:Key="Brush.Gauge.Symbol" Color="#7CCBFF" />
     <SolidColorBrush x:Key="Brush.Gauge.Band" Color="#6CCB5F" />
     <SolidColorBrush x:Key="Brush.Gauge.Held" Color="#FCE100" />
     <SolidColorBrush x:Key="Brush.Gauge.Tick" Color="#A19F9D" />

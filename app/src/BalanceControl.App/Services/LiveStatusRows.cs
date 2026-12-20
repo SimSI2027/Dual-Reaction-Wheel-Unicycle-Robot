@@ -42,6 +42,9 @@ public sealed record GuideStepRow(int Number, string Label, bool IsDone, bool Is
 /// <summary>One wheel beside the drawing: its name, speed, band in words, peak and the last ten seconds.</summary>
 public sealed partial class WheelRow : CommunityToolkit.Mvvm.ComponentModel.ObservableObject
 {
+    /// <summary>The drive wheel works front to back, the two reaction wheels sideways: each trend takes that axis' colour.</summary>
+    public bool IsDrive { get; init; }
+
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] public partial string Name { get; set; } = string.Empty;
 
     [CommunityToolkit.Mvvm.ComponentModel.ObservableProperty] public partial string SpeedText { get; set; } = "—";

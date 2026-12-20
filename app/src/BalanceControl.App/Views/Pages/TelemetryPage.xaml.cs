@@ -57,6 +57,12 @@ public partial class TelemetryPage
         };
     }
 
+    /// <summary>The second chart: a robot on one wheel has its drive wheel there, which works front to back. The other keeps its gyro's own colour.</summary>
+    internal static string RateColour(bool threeAxes) => threeAxes ? "Brush.Axis.Pitch" : "Brush.Chart.Gyro";
+
+    /// <summary>The third chart: the reaction wheels, which hold such a robot sideways.</summary>
+    internal static string ActuatorColour(bool threeAxes) => threeAxes ? "Brush.Axis.Roll" : "Brush.Chart.Wheel";
+
     /// <summary>Draws once now (screenshots).</summary>
     public void RedrawNow() => Redraw(force: true);
 
@@ -91,9 +97,10 @@ public partial class TelemetryPage
         }
 
         var bands = _viewModel.Live.Profile.Rules.Bands;
-        Draw(RollPlot, xs, roll, "Brush.Chart.Roll", window, (bands.UprightMin, bands.UprightMax), minSpan: 20, timeLabel: false, fit: _viewModel.FitToData);
-        Draw(GyroPlot, xs, gyro, "Brush.Chart.Gyro", window, null, minSpan: 40, timeLabel: false);
-        Draw(WheelPlot, xs, wheel, "Brush.Chart.Wheel", window, null, minSpan: 40, timeLabel: true, second: second);
+        Draw(RollPlot, xs, roll, "Brush.Axis.Roll", window, (bands.UprightMin, bands.UprightMax), minSpan: 20, timeLabel: false, fit: _viewModel.FitToData);
+        var axes = _viewModel.Live.HasAxes;
+        Draw(GyroPlot, xs, gyro, RateColour(axes), window, null, minSpan: 40, timeLabel: false);
+        Draw(WheelPlot, xs, wheel, ActuatorColour(axes), window, null, minSpan: 40, timeLabel: true, second: second);
     }
 
     private void Draw(WpfPlot control, double[] xs, double[] ys, string brushKey, int window, (double Min, double Max)? band, double minSpan, bool timeLabel, bool fit = false, double[]? second = null)
@@ -138,8 +145,9 @@ public partial class TelemetryPage
             if (second is not null)
             {
                 var other = plot.Add.SignalXY(xs, second);
-                other.Color = axis;
-                other.LineWidth = 1f;
+                other.Color = Colour(brushKey); // the same axis, so the same colour; the dashes tell B from A, also without colour
+                other.LinePattern = ScottPlot.LinePattern.Dashed;
+                other.LineWidth = 1.5f;
                 other.MarkerSize = 0;
                 min = Math.Min(min, second.Min());
                 max = Math.Max(max, second.Max());

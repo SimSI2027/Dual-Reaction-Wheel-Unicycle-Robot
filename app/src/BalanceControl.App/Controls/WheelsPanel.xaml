@@ -31,7 +31,7 @@
             <WrapPanel>
                 <c:WheelSchematic x:Name="Schematic" Width="{StaticResource Size.Schematic}" Margin="{StaticResource Gap.Right.L}" TextElement.FontFamily="{StaticResource Font.Text}"
                                   Frame="{Binding Live.Wheels}" LabelFontSize="{StaticResource FontSize.Caption}" ValueFontSize="{StaticResource FontSize.Subtitle}"
-                                  Body="{DynamicResource Brush.Gauge.Tick}" Ink="{DynamicResource TextFillColorPrimaryBrush}" Rotor="{DynamicResource Brush.Gauge.Symbol}"
+                                  Body="{DynamicResource Brush.Gauge.Tick}" Ink="{DynamicResource TextFillColorPrimaryBrush}" Rotor="{DynamicResource Brush.Ink}"
                                   Stop="{DynamicResource Brush.CriticalOnSurface}" Subtle="{DynamicResource TextFillColorSecondaryBrush}" Surface="{DynamicResource Brush.Pad}"
                                   Track="{DynamicResource Brush.Gauge.Rim}" Warn="{DynamicResource Brush.CautionOnSurface}"
                                   ToolTip="The robot seen from the side. Each wheel turns as its reading says: clockwise for positive numbers. The dashed band warns, the solid band is where the run is stopped."
@@ -55,7 +55,7 @@
                                     </StackPanel>
                                 </Grid>
                                 <c:Sparkline Height="{StaticResource Size.Sparkline.Small}" Baseline="{DynamicResource Brush.Chart.Grid}" Limit="{Binding Limit}" LimitStroke="{DynamicResource Brush.CriticalOnSurface}"
-                                             Range="{Binding Range}" Stroke="{DynamicResource Brush.Chart.Wheel}" Values="{Binding History}"
+                                             Range="{Binding Range}" Style="{StaticResource Trend.WheelRow}" Values="{Binding History}"
                                              AutomationProperties.Name="{Binding Name, StringFormat='{}{0}, last 10 seconds'}" />
                             </StackPanel>
                         </DataTemplate>

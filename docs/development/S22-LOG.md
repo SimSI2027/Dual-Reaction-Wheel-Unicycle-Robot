@@ -121,3 +121,10 @@ starts that worked and starts refused, and the difference in %. Definitions at t
   both sides and compares the drawing's bounds with its place.
 - After a lost link the last reading looks fresh for a moment, so the card claimed to know where the robot was. Who ended the run decides the words now.
 - B4 (a), (b) and (d) wait for the bench day and for firmware that reports it.
+
+## Step 2, C3: charts by axis (done)
+
+![The charts in axis colours, simulated](../design/screens/telemetry-axes-light.png)
+
+- The trace of wheel B was a thin grey line; it has its axis' colour now and is dashed, so the two are told apart without colour too. The trends on the dashboard and beside the wheels follow the same rule, and the lean
+  gauge's robot is the roll blue. C2 (the icon) was done in S19 and only lacked its mark in the plan.

@@ -110,7 +110,7 @@
                     <Grid>
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Text.BodyStrong}" Text="{Binding Live.Profile.Labels.Actuator}" />
-                            <TextBlock Style="{StaticResource Text.BodyStrong}" Text=" and B (thin line)" Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}" />
+                            <TextBlock Style="{StaticResource Text.BodyStrong}" Text=" and B (dashed)" Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}" />
                         </StackPanel>
                         <TextBlock HorizontalAlignment="Right" Style="{StaticResource Text.Mono}" Text="{Binding Live.WheelsText}" />
                     </Grid>
