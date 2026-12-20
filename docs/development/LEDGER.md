@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-19 (S20 finished, no robot: the app's "Bench day" setting for the user alone, [log](S20-LOG.md)). Firmware 1.0.0 is on the robot. **The commit to build on bench day 2 is `f97750c`**; nothing under `firmware/` may change between it and the end of the day. **Next: the owner's open lines in [the readiness list](../firmware/BENCH-DAY-2-READINESS.md), then [bench day 2](../firmware/BENCH-DAY-2.md) (prompt in section 6).**
+Last update: 2026-12-19, late evening (bench day 2 begun: simulator and tape measure only, nothing written or sent to the robot; it goes on the next day, section 4e). Firmware 1.0.0 is on the robot. **The commit to build on bench day 2 is `f97750c`**; nothing under `firmware/` may change between it and the end of the day. **Next: the owner's open lines in [the readiness list](../firmware/BENCH-DAY-2-READINESS.md), then [bench day 2](../firmware/BENCH-DAY-2.md) (prompt in section 6).**
 
 ## 1. Current state
 
@@ -180,6 +180,16 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
   over 5°; it can only stop sooner, never later, and Space, B and "stop" still stop. (2) The day's limits: standing only, runs of 3, 10, then 30 s. (3) **2.0.0 does not stay on the robot**: 1.0.0 goes back at the end of the day;
   2.0.0 is kept only after its recordings are reviewed. (4) **The flash approval is the user's own**, typed in the bench session on the day; nothing written before is one.
 - All are in `firmware/QUESTIONS.md` but the decisions of S19 and S20 and the last point; Q39, Q43 and (simulation only) Q41 are built. **Q37** was not part of it: 37.5 stays as built.
+
+## 4e. Bench day 2, the evening before (2026-12-19; robot switched off, USB only, listened to)
+
+- **Simulator, loudspeaker on**: the "Bench day" stop ended a run at a wheel of 62, and the owner understood its sentence beside the mat. **The spoken "stop" was not heard**: the microphone gave no signal, and the app did not say so. The owner works without voice:
+  it does not count as a stop. Space, B on the controller, the app's limits and the power switch do.
+- **Measured, provisional**: sensor height 165 mm twice (the owner is not sure it was the right chip); drive wheel about 70 mm across, once; rolled by hand 70 cm out and back, 10,216 and 10,543 counts, so 0.067 mm a count (3 % apart). Owed: the second diameter, a look at
+  the chip's marking, and the five turns, the directions and the sensor's delay with the bench program.
+- **USB drops out when the robot is handled** (seven times in three minutes). Another cable or a taped plug before 2.0.0 is written: until it is confirmed, every dropout is a reset.
+- **Decided** (CoS): driving and turning on this bench day only with 2.0.0 and only if every standing run was clean: one more 30 s stand, a short gentle drive forward and back, 90° each way, each only if simulation stays inside the "Bench day" limits. This replaces
+  "standing only" of section 4d. A run of 60 s and the 360° turn wait for a later day. After a NO GO firmware 1.0.0 makes standing runs of up to 30 s only. The bench program's own write is fine. **The flash approval is still to be typed, on the day.**
 
 ## 5. Next, in this order
 
