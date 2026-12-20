@@ -90,11 +90,33 @@ Only if all five standing runs were good. In this order, each only after a good 
 - A 90° turn may still be at 70° when its 30 s are over (1 in 20 robots). That is no fault; do not repeat it.
 - The cable: it winds up by a quarter turn. If it could reach the robot, take USB out for runs 8 to 10 and record over Bluetooth alone.
 
+## 1.0.0 against 2.0.0
+
+Which stands better, and by how much? Only the same runs on the same day, on the same mat and without the cable can say it. The runs of 19 December cannot: the cable hung to one side in all four.
+
+**After 2.0.0 has stood its three runs of 30 s (runs 3 to 5), and after firmware 1.0.0 is back on the robot** (the next part, steps 1 to 3):
+
+- [ ] **You**: the USB cable **lifted overhead**, with slack, as in the runs of 2.0.0. If it was out then, it stays out now: both firmwares are recorded the same way.
+- [ ] **PC**: "Bench day" on, run length 30 s, recording on, and `stm32bc uni record` again if the cable is in.
+- [ ] **Three times 30 s with 1.0.0**, touched by nothing, each with the arming checklist, the levelling and the count. One fall or one stop by a limit: no further run, the comparison is made with what there is. *(2.0.0 stopped before its runs of 30 s: nothing to compare, leave this part out.)*
+- [ ] A start that is refused or falls counts too: say nothing, change nothing, the recording has it.
+- [ ] If the cable pulled or touched anything in a run: say so at once, with the run's number.
+- [ ] **PC**: exports the recordings and compares:
+
+```
+python docs/research/data-pack/scripts/compare_firmware.py <exported session> [<another>] [--cable <run> ...] --out build/bench-day-3/comparison.md
+```
+
+It says for each firmware the wheels' peak, how much it rocks (both directions), how long it takes to settle, how far it drifts and how many starts worked, and the difference of each in %. A run named with `--cable` is marked and left out. "Apart: yes" = every run of one
+is better than every run of the other; with three runs of each, anything else may be chance. Both firmwares work out their angles themselves, each in its own way, so a small difference in rocking proves little; the wheels and the way come from the same counters.
+
+What to expect, from simulated robots and the 1.0.0 runs without a cable so far: 2.0.0 with much slower wheels (peak about 10 against 20 to 50) and wandering a little further from its place (about 15 mm against 5).
+
 ## Firmware 1.0.0 back, always last
 
 1. **You**: switch off, USB in, robot lying. **PC**: ends `uni record`, copies the recordings and `build/bench-day-3/`.
 2. **PC** reads you the checksum of firmware 1.0.0; **you** type your yes. It writes it, reads it out, compares with `--whole`: "the same".
-3. **You**: switch on once. **PC**: version 1.0.0, four pages of settings. **You**: switch off, USB out. Now the day is over.
+3. **You**: switch on once. **PC**: version 1.0.0, four pages of settings. Then the three runs of [1.0.0 against 2.0.0](#100-against-200), if 2.0.0 stood its own. **You**: switch off, USB out. Now the day is over.
 4. **PC**: ledger and log: 1.0.0 is on the robot. The recordings wait for review; 2.0.0 stays on the robot only on a later day.
 
 ## What bench day 2 asked for and this day does not
