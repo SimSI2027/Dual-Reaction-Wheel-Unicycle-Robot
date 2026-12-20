@@ -30,3 +30,10 @@ BENCH-DAY-4; then CD-19 (2.0.0's link-loss stop on the robot) and CD-20 (the lin
 
 - Switched on, hands off for 20 s: **nothing moved** (every motor command 0), battery 25.0 V, longest control step 0.96 ms, the sensor late in 0 ticks, no watchdog reset.
 - `sensor_filter.py`, **advisory only (CoS)**: NOT CONFIRMED, 0.52 / 0.49 / 0.50 (limit 0.55; noise about one count), as on bench day 4 and as 1.0.0. Logged, no gate.
+
+## Step 3: the balance point
+
+- Try 1: 3.1 / 0.5, 2.0 / 0.3, 1.3 / 0.9 (sideways / front to back): 1.8° apart, the app refused them. The third slid down to the left during its hold.
+- Try 2: **2.7 / 0.7, 2.9 / 0.7, 2.8 / 0.1: they agree**, sideways inside 2.5 to 3.6, front to back 0.1 to 0.7 (the plan says 0.3 to 1.3; the third a little low). The day's balance point: about 2.8 / 0.5.
+- Leaned towards FORWARD by hand: **front to back rose from 0.6° to 25°**, so it grows towards FORWARD.
+- The owner asked for every instruction to be spoken as well; from here on the PC says each one aloud.
