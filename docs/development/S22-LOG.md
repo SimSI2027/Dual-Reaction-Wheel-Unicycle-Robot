@@ -64,3 +64,14 @@ starts that worked and starts refused, and the difference in %. Definitions at t
 - **Not true at first**: "time limit; its firmware: it leaned more than 15°" read as if the firmware had ended the run. It fell after the stop. Now it says what the firmware *reported*, and the guide says the order is not known.
 - The list is read in the background, each file once, and passes over the readings, which are most of a file.
 - A replay still never sends: `ReplayTests` and the profile "monitor only" are unchanged; the new control and the page's model do not know the safety controller (new test).
+
+## Step 2, B2: the first screen (done)
+
+![Not connected, simulated](../design/screens/connect-dark.png)
+
+- `ConnectPanel` takes the Dashboard's place while there is nothing to show. What was there before (picker, scanning, Bluetooth off) moved into it; reconnecting and lost stay on the Dashboard, above the last readings.
+- `ConnectSteps` reads the phase, the first status line and whether the program was read. It starts nothing.
+- **Corrected**: "nothing is sent until you arm" (not true for the unicycle's calm settings) is now "nothing that moves it is sent until you arm".
+- New setting `LastRobot`: name, type, day. `ConnectTests` holds that no address goes in and that the drive policy is the same before and after. `UxTests.The_first_screen_offers_the_demo` reads the new file; what it asks is the same.
+- The render of the robot (half of C5) is here already.
+- The clean-room guard stopped one command because the text of these notes held its search word; no search was meant or made.

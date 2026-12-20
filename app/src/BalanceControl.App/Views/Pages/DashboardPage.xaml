@@ -10,89 +10,18 @@
     Title="Dashboard"
     d:DataContext="{d:DesignInstance vm:DashboardViewModel}"
     mc:Ignorable="d">
-    <Page.Resources>
-        <!--  One robot in range. Name, type and limits all come from its device profile.  -->
-        <DataTemplate x:Key="DeviceRowTemplate" DataType="{x:Type vm:DeviceRow}">
-            <Border Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Card.Subtle}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <c:DeviceIcon Width="{StaticResource Size.DeviceIcon.Small}" Height="{StaticResource Size.DeviceIcon.Small}" Margin="{StaticResource Gap.Right.L}" VerticalAlignment="Center" ProfileId="{Binding ProfileId}" Stroke="{DynamicResource TextFillColorPrimaryBrush}" />
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Text.BodyStrong}" Text="{Binding Name}" />
-                            <Border Margin="{StaticResource Gap.Left.M}" Style="{StaticResource Pill}" ToolTip="{Binding Note}" Visibility="{Binding MonitorOnly, Converter={StaticResource VisibleWhen}}">
-                                <StackPanel Orientation="Horizontal">
-                                    <c:Glyph Style="{StaticResource Pill.Icon}" Text="{StaticResource Glyph.View}" />
-                                    <TextBlock Style="{StaticResource Pill.Text}" Text="Monitor only" />
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-                        <TextBlock Style="{StaticResource Text.Body}" Text="{Binding TypeName}" />
-                        <TextBlock Style="{StaticResource Text.Caption}">
-                            <Run Text="{Binding Summary, Mode=OneWay}" /><Run Text=" Signal: " /><Run Text="{Binding Signal, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding MaskedAddress, Mode=OneWay}" />
-                        </TextBlock>
-                    </StackPanel>
-                    <ui:Button
-                        Grid.Column="2"
-                        MinWidth="{StaticResource Size.Button.Min}"
-                        Margin="{StaticResource Gap.Left.L}"
-                        VerticalAlignment="Center"
-                        Appearance="Primary"
-                        Command="{Binding DataContext.ConnectCommand, RelativeSource={RelativeSource AncestorType=Page}}"
-                        CommandParameter="{Binding}"
-                        Content="{Binding Action}"
-                        AutomationProperties.Name="{Binding Spoken}" />
-                </Grid>
-            </Border>
-        </DataTemplate>
-    </Page.Resources>
     <StackPanel MaxWidth="{StaticResource Size.ContentMax}" Margin="{StaticResource Pad.Page}">
+        <!--  Not connected: the first screen. The gauges come once there is something to show.  -->
+        <c:ConnectPanel Visibility="{Binding HasDashboard, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+        <StackPanel Visibility="{Binding HasDashboard, Converter={StaticResource VisibleWhen}}">
         <TextBlock Style="{StaticResource Page.Title}" Text="Dashboard" />
         <TextBlock Style="{StaticResource Page.Subtitle}" Text="Connection, balance and battery at a glance." />
 
         <!-- Connection: one card, one state at a time -->
         <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card.Large}" AutomationProperties.Name="Connection">
             <Grid>
-                <!-- First run -->
-                <Grid c:Motion.Entrance="True" Visibility="{Binding View, Converter={StaticResource VisibleWhenEquals}, ConverterParameter=Welcome}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <c:Glyph Margin="{StaticResource Gap.Right.XL}" FontSize="{StaticResource Icon.Hero}" Style="{StaticResource Text.Icon}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Text="{StaticResource Glyph.Bluetooth}" VerticalAlignment="Top" />
-                    <StackPanel Grid.Column="1">
-                        <TextBlock Style="{StaticResource Text.Subtitle}" Text="Connect to your robot" />
-                        <TextBlock Margin="{StaticResource Gap.Below.L}" MaxWidth="{StaticResource Size.TextMax}" HorizontalAlignment="Left" Style="{StaticResource Text.Secondary}"
-                                   Text="Switch the robot on and keep it within a few metres. Balance Control finds it over Bluetooth and only listens: nothing is sent until you arm on the Drive page." />
-                        <StackPanel Orientation="Horizontal">
-                            <ui:Button Margin="{StaticResource Gap.Right.S}" Appearance="Primary" Command="{Binding FindBikeCommand}" Content="Find robots" />
-                            <ui:Button Command="{Binding UseDemoCommand}" Content="Try demo" ToolTip="Use simulated robots. Nothing is sent over Bluetooth." Visibility="{Binding Live.IsDemo, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
-                        </StackPanel>
-                    </StackPanel>
-                </Grid>
-
-                <!-- Idle (not first run) -->
-                <Grid c:Motion.Entrance="True" Visibility="{Binding View, Converter={StaticResource VisibleWhenEquals}, ConverterParameter=Idle}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock Style="{StaticResource Text.Subtitle}" Text="Not connected" />
-                        <TextBlock Style="{StaticResource Text.Secondary}" Text="Switch the robot on, then find it." />
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Orientation="Horizontal">
-                        <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding UseDemoCommand}" Content="Try demo" Visibility="{Binding Live.IsDemo, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
-                        <ui:Button Appearance="Primary" Command="{Binding FindBikeCommand}" Content="Find robots" />
-                    </StackPanel>
-                </Grid>
-
-                <!-- Scanning / connecting / reconnecting. While scanning, robots are listed as they answer. -->
-                <StackPanel Visibility="{Binding View, Converter={StaticResource VisibleWhenEquals}, ConverterParameter=Scanning|Connecting|Reconnecting}">
+                <!-- Reconnecting: the last readings stay below -->
+                <StackPanel Visibility="{Binding View, Converter={StaticResource VisibleWhenEquals}, ConverterParameter=Reconnecting}">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
@@ -106,28 +35,10 @@
                         </StackPanel>
                         <ui:Button Grid.Column="2" VerticalAlignment="Center" Command="{Binding CancelCommand}" Content="Cancel" />
                     </Grid>
-                    <ItemsControl Margin="{StaticResource Gap.Above.L}" Focusable="False" IsTabStop="False" ItemTemplate="{StaticResource DeviceRowTemplate}" ItemsSource="{Binding Devices}"
-                                  Visibility="{Binding View, Converter={StaticResource VisibleWhenEquals}, ConverterParameter=Scanning}" AutomationProperties.Name="Robots found so far" />
                 </StackPanel>
 
-                <!-- The robot picker -->
-                <StackPanel c:Motion.Entrance="True" Visibility="{Binding View, Converter={StaticResource VisibleWhenEquals}, ConverterParameter=Choose}">
-                    <Grid Margin="{StaticResource Gap.Below.M}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource Text.Subtitle}" Text="Choose a robot" />
-                            <TextBlock Style="{StaticResource Text.Secondary}" Text="The closest is listed first. Connecting only listens; nothing is sent until you arm." />
-                        </StackPanel>
-                        <ui:Button Grid.Column="1" VerticalAlignment="Center" Command="{Binding FindBikeCommand}" Content="Scan again" />
-                    </Grid>
-                    <ItemsControl Focusable="False" IsTabStop="False" ItemTemplate="{StaticResource DeviceRowTemplate}" ItemsSource="{Binding Devices}" AutomationProperties.Name="Robots found" />
-                </StackPanel>
-
-                <!-- Nothing found, Bluetooth off, lost, failed -->
-                <Grid c:Motion.Entrance="True" Visibility="{Binding View, Converter={StaticResource VisibleWhenEquals}, ConverterParameter=NoBike|BluetoothOff|Lost|Failed}">
+                <!-- Lost: the last readings stay below -->
+                <Grid c:Motion.Entrance="True" Visibility="{Binding View, Converter={StaticResource VisibleWhenEquals}, ConverterParameter=Lost}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
@@ -138,8 +49,6 @@
                         <TextBlock Margin="{StaticResource Gap.Below.L}" MaxWidth="{StaticResource Size.TextMax}" HorizontalAlignment="Left" Style="{StaticResource Text.Secondary}" Text="{Binding Live.ConnectionDetail}" />
                         <WrapPanel>
                             <ui:Button Margin="{StaticResource Gap.Right.S}" Appearance="Primary" Command="{Binding FindBikeCommand}" Content="Try again" />
-                            <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding OpenBluetoothSettingsCommand}" Content="Open Bluetooth settings"
-                                       Visibility="{Binding View, Converter={StaticResource VisibleWhenEquals}, ConverterParameter=BluetoothOff}" />
                             <ui:Button Command="{Binding UseDemoCommand}" Content="Try demo" Visibility="{Binding Live.IsDemo, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
                         </WrapPanel>
                     </StackPanel>
@@ -181,6 +90,7 @@
                                 <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Live.RateText, StringFormat='Telemetry: {0}'}" />
                             </StackPanel>
                         </WrapPanel>
+                        <c:ConnectStepList DataContext="{Binding Live}" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Orientation="Horizontal">
                         <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding DisconnectCommand}" Content="Disconnect" ToolTip="Sends stop if anything was sent, then disconnects" />
@@ -377,5 +287,6 @@
                 </StackPanel>
             </StackPanel>
         </Border>
+        </StackPanel>
     </StackPanel>
 </Page>

@@ -77,4 +77,7 @@
     <SolidColorBrush x:Key="Brush.OnInk" Color="{x:Static SystemColors.WindowColor}" />
     <SolidColorBrush x:Key="Brush.Brand.Ground" Color="{x:Static SystemColors.WindowColor}" />
     <SolidColorBrush x:Key="Brush.Brand.OnGround" Color="{x:Static SystemColors.WindowTextColor}" />
+
+    <!--  No render in a contrast theme: the mark beside it stands for the robot.  -->
+    <SolidColorBrush x:Key="Brush.RobotPicture" Color="Transparent" />
 </ResourceDictionary>

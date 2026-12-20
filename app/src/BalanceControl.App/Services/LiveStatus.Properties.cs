@@ -246,6 +246,11 @@ public sealed partial class LiveStatus
 
     [ObservableProperty] public partial string ArmTitle { get; set; } = "Disarmed";
 
+    /// <summary>The steps of connecting, while there is one to wait for or one that failed.</summary>
+    [ObservableProperty] public partial ConnectSteps ConnectSteps { get; set; } = ConnectSteps.None;
+
+    [ObservableProperty] public partial bool HasConnectSteps { get; set; }
+
     [ObservableProperty] public partial string ArmDetail { get; set; } = "Nothing will be sent until you arm.";
 
     [ObservableProperty] public partial Tone ArmTone { get; set; }

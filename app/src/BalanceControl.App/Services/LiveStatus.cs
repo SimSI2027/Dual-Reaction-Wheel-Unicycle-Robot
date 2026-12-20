@@ -78,6 +78,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         var status = _safety.Status;
         RefreshProfile(snapshot.Profile);
         RefreshConnection();
+        RefreshConnectSteps(status, snapshot);
         RefreshTelemetry(snapshot);
         RefreshLevel(snapshot);
         RefreshGuide();
@@ -163,6 +164,19 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
                 Discovered.Add(b);
             }
         }
+    }
+
+    private void RefreshConnectSteps(SafetyStatus status, TelemetrySnapshot snapshot)
+    {
+        // A robot that balances says which program it runs, and the app asks it only where it may send. Not while it runs: then nothing is read.
+        bool? program = HasStart && CanCommand && !status.IsRunning ? status.Firmware is not null : null;
+        var steps = ConnectSteps.From(Phase, Discovered.Count > 0, snapshot.Roll is not null, program);
+        if (!steps.SameAs(ConnectSteps))
+        {
+            ConnectSteps = steps;
+        }
+
+        HasConnectSteps = steps.Steps.Count > 0;
     }
 
     private void RefreshTelemetry(TelemetrySnapshot s)

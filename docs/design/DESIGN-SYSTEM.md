@@ -114,6 +114,8 @@ In `Styles.xaml` unless a file is named.
 | `TrialBanner` (`Controls/TrialBanner.xaml`) | a firmware on trial, or confirmed | Dashboard and firmware page; a card on trial, one line once confirmed |
 | `SlotCard` (`Controls/SlotCard.xaml`) | one place for a program in the robot: name, slot, checksum | Firmware. What is not reported is said in words |
 | `FlagList` (`Controls/FlagList.xaml`) | rules as sentences, each with a mark and a word | Firmware. A tick only for what is known |
+| `ConnectPanel` (`Controls/ConnectPanel.xaml`) | the first screen | Dashboard, while there is no robot. `Size.Mark`, `Size.RobotPicture`, `Brush.RobotPicture` |
+| `ConnectStepList` (`Controls/ConnectStepList.xaml`) | the steps of connecting, each with a mark and its name; one sentence, spoken once a step | Dashboard |
 | `RunTimeline` (`Controls/RunTimeline.cs`) | a recording over its time: three traces in axis colours, marks with words, a handle | Recordings. It only asks for a moment; `Size.Timeline` |
 | `LevelView` (`Controls/LevelView.xaml`) | how far the robot is held from its balance point | only while hands hold it: the countdown and the start guide. `AxisBar.Mark` draws the limits |
 

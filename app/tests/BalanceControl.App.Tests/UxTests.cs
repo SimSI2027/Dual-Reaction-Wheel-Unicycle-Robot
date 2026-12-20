@@ -119,9 +119,9 @@ public sealed class UxTests
     [Fact]
     public void The_first_screen_offers_the_demo()
     {
-        var page = Sources.Read("Views/Pages/DashboardPage.xaml");
-        var start = page.IndexOf("<!-- First run -->", StringComparison.Ordinal);
-        var firstRun = page[start..page.IndexOf("<!-- Idle", start, StringComparison.Ordinal)];
+        var page = Sources.Read("Controls/ConnectPanel.xaml");
+        var start = page.IndexOf("<!-- First run, or not connected -->", StringComparison.Ordinal);
+        var firstRun = page[start..page.IndexOf("<!-- End of the first screen's offers -->", start, StringComparison.Ordinal)];
         Assert.Contains("Command=\"{Binding UseDemoCommand}\" Content=\"Try demo\"", firstRun, StringComparison.Ordinal);
         Assert.Contains("_session.SetDemoModeAsync(true)", Sources.Read("ViewModels/DashboardViewModel.cs"), StringComparison.Ordinal);
     }

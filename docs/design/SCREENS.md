@@ -134,30 +134,16 @@ The wheels card stays in the wide column: its drawing with the limits needs more
 
 **For**: getting from "the app is open" to "I see my robot's numbers", and saying plainly that nothing is sent.
 
-**Built**: on the Dashboard: "Connect to your robot" with Find robots, the picker, scanning, nothing found, reconnecting, the first run's offer of the demo. The sentence "only listens: nothing is sent until you arm
-on the Drive page" is already the right one.
+**Built** (S22), in the Dashboard's place while there is no robot: the mark, the tagline and the robot's picture; the robot used last with one button; Find robots and the demo; the picker; the steps of connecting as they happen and the
+one that failed; the three usual causes when nothing is found. The gauges come with the first connection and stay while the app reconnects or has lost the robot.
 
-**To do**
+![Not connected, the robot used last is offered first (simulated)](screens/connect-dark.png)
 
-```
-            (the mark, large)   Balance Control
-            See what it takes to stand on one wheel.
+![Connecting, step by step (simulated)](screens/connecting-dark.png)
 
-   +---------------------------+  +---------------------------+
-   | Find robots               |  | Try the demo              |
-   | Bluetooth. Only listens.  |  | A simulated robot. Nothing|
-   | [ Find robots ]           |  | is sent anywhere.         |
-   +---------------------------+  +---------------------------+
-   Found: (o) Unicycle · JDY-31-SPP · last used yesterday   [Connect]
-```
-
-| # | Change |
-|---|---|
-| 1 | Not connected: the first screen is this one, not a dashboard of dashes. The gauges appear once there is something to show |
-| 2 | The mark and the tagline here, once. Nowhere else in the app |
-| 3 | The last robot used is offered first, with one button |
-| 4 | Connecting shows its steps as they happen (found, connected, first status line, firmware read) and which one failed, with what to do |
-| 5 | "Nothing found" names the three usual causes in order: switched off, out of reach, held by another program (the toolkit and the app share one lock per robot) |
+- **"Nothing that moves it is sent until you arm."** The old sentence, "nothing is sent until you arm", was not true for the unicycle: after switching on the app may send it the calm settings by itself.
+- The last robot is kept by name and type, never by address. If two in range have that name, the list is shown instead.
+- The last step, "Its program read", is only there for a robot that says its program.
 
 **Narrator**: each step of connecting is announced once. The picker's rows never show a full address (tested).
 

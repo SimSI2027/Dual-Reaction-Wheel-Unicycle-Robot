@@ -32,6 +32,7 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\*.png" />
+    <Resource Include="..\..\..\model\export\app\robot-*.png" Link="Assets\Robot\%(Filename)%(Extension)" />
   </ItemGroup>
   <!-- Licence notices sit next to the exe (Settings > About > View opens the first). -->
   <ItemGroup>

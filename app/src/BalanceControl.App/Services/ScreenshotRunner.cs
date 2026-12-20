@@ -257,6 +257,7 @@ public sealed class ScreenshotRunner(
             await dashboard.DisconnectCommand.ExecuteAsync(null);
             await Settle(500);
             await dashboard.ConnectCommand.ExecuteAsync(dashboard.Devices.First(d => d.Name == unicycle.Name));
+            await Shoot(typeof(DashboardPage), "state-connecting"); // its program is still to be read
             await Settle(2500);
             await Shoot(typeof(DashboardPage), "state-unicycle-dashboard");
             await Shoot(typeof(DrivePage), "state-unicycle-drive");
@@ -422,6 +423,7 @@ public sealed class ScreenshotRunner(
             // ---- the recordings: this run's own, and one of them played ----
             await safety.DisconnectAsync("screenshots");
             await Settle(1500);
+            await Shoot(typeof(DashboardPage), "state-not-connected"); // the robot used last is offered first
             safety.DismissAlert(); // of the last run above
             await Shoot(typeof(RecordingsPage), "state-recordings");
             for (var i = 0; i < 40 && recordings.Runs.Count == 0; i++)

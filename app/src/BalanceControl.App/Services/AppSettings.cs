@@ -66,6 +66,9 @@ public sealed record AppSettings
 
     public bool Welcomed { get; init; }
 
+    /// <summary>The robot connected last: its name and type, never its address. Simulated ones are not kept.</summary>
+    public LastRobot? LastRobot { get; init; }
+
     public int TelemetryWindowSeconds { get; init; } = 30;
 
     /// <summary>The "release now" tone and the runaway warning tone.</summary>

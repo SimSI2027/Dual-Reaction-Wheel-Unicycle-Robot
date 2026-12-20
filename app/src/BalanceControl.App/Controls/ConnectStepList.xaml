@@ -1,0 +1,45 @@
+<UserControl
+    x:Class="BalanceControl.App.Controls.ConnectStepList"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:BalanceControl.App.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:s="clr-namespace:BalanceControl.App.Services"
+    Focusable="False"
+    mc:Ignorable="d">
+    <!--  DataContext: LiveStatus. Shown only while there is a step to wait for, or one that failed.  -->
+    <StackPanel Margin="{StaticResource Gap.Above.M}" Visibility="{Binding HasConnectSteps, Converter={StaticResource VisibleWhen}}">
+        <ItemsControl Focusable="False" IsTabStop="False" ItemsSource="{Binding ConnectSteps.Steps}" AutomationProperties.Name="Steps of connecting">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type s:ConnectStep}">
+                    <StackPanel Margin="{StaticResource Gap.Right.L}" Orientation="Horizontal" AutomationProperties.Name="{Binding}">
+                        <c:Glyph x:Name="Mark" Margin="{StaticResource Gap.Right.XS}" c:Semantic.Tone="Neutral" Style="{StaticResource Icon.Toned}" Text="{StaticResource Glyph.Circle}" />
+                        <TextBlock x:Name="Words" Style="{StaticResource Text.Secondary}" Text="{Binding Text}" />
+                    </StackPanel>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding State}" Value="Done">
+                            <Setter TargetName="Mark" Property="Text" Value="{StaticResource Glyph.CheckCircle}" />
+                            <Setter TargetName="Mark" Property="c:Semantic.Tone" Value="Safe" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding State}" Value="Now">
+                            <Setter TargetName="Mark" Property="Text" Value="{StaticResource Glyph.Clock}" />
+                            <Setter TargetName="Words" Property="Style" Value="{StaticResource Text.BodyStrong}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding State}" Value="Failed">
+                            <Setter TargetName="Mark" Property="Text" Value="{StaticResource Glyph.Error}" />
+                            <Setter TargetName="Mark" Property="c:Semantic.Tone" Value="Critical" />
+                            <Setter TargetName="Words" Property="Style" Value="{StaticResource Text.BodyStrong}" />
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Margin="{StaticResource Gap.Above.XS}" Style="{StaticResource Text.Secondary}" Text="{Binding ConnectSteps.Line}" AutomationProperties.LiveSetting="Polite" />
+    </StackPanel>
+</UserControl>
