@@ -148,3 +148,18 @@ looked at every 5000 instructions, the app linked and the robot's button pressed
 - **CD-8** Driving (0.8 s each way) is allowed on the day after five good standing runs, inside the "Bench day" limits. Until now: standing only (S20). Proof: the table.
 - **CD-9** For the turns only, after everything else was good, "Bench day" is switched off and the app's usual limits hold. No limit in app or firmware is changed. Proof: the table; before 90° a single 15° each way must have been good.
 - **CD-10** The proofs S1 to S7 no longer stand before the data runs. They stay a condition for 2.0.0 to remain on the robot. Firmware 1.0.0 goes back last, always.
+
+## Finish: everything run again (2026-12-20)
+
+| What | Result |
+|---|---|
+| `host_tests.py` (host, acceptance, replays) | all passed |
+| `test_target.py`, `test_rules.py`, `test_power.py --cuts 20`, `fuzz.py`, `budget.py` | 100 checks, 25 faults, 20 cut updates, 6 jobs: 0 failed; budget kept |
+| `test_bench_day.py --robots 8`, `test_push_runner.py`, `test_sensor_delay.py`, `test_fill_and_build.py` | 0 failed |
+| `monte_carlo.py` (both drive models), `fault_campaign.py`, `rare_robots.py`, `soak.py`, `sensitivity.py --quick`, `bench_day_runs.py`, `design_control.py --check`, `test_refit.py` | passed |
+| Toolkit | 619 passed, ruff clean |
+
+The app was not changed, so its C# tests ran in CI only. The robot's programs are the same as at `f97750c`; the bench program's checksum is the guide's.
+Suites that build the simulation library must not run side by side in one folder: the first try of `host_tests.py` failed three times on a locked file, not on a test. `FW_MODEL_BUILD=<another name>` keeps them apart.
+
+**Not done:** the project's rules (`.claude/CLAUDE.md`) do not list the automatic pushes of `push_runner.py`. The automatic check refused that change; it is the owner's to make.
