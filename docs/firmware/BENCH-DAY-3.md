@@ -9,6 +9,7 @@ You = the user, alone at the robot. PC = the bench session (Claude Code). It say
 
 ## The evening before
 
+- [ ] **You**: say whether the PC may send the pushes of step 2 by itself. The project's rules (`.claude/CLAUDE.md`) do not list `push_runner.py` yet, and only you change them. Without it step 2 cannot run.
 - [ ] **You**: batteries charged. Ready beside the mat: two **thick, soft** cushions, safety glasses, the game controller, the FORWARD mark on the robot, the checksums on paper (table below).
 - [ ] **You**: the USB cable hangs **from above**, with slack, so that it pulls to no side, and its plug is secured: on bench day 2 it dropped out twelve times in two minutes, and while 2.0.0 is on trial each dropout is a reset. A better cable if there is one.
 - [ ] **PC**: the commands of the day tried once against the simulator and the simulated chip: the write tool with `build/bench-day-3/` and today's images, the app with "Open firmware 2.x" and "Bench day" on, loudspeaker on.

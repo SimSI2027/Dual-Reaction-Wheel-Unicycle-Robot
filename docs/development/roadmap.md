@@ -25,7 +25,7 @@ removes that. It needs a firmware change.
 **Nothing in this repository writes firmware**, and its safety rules forbid it again since that session.
 
 **The open firmware** (2.0.0, in `firmware/`, never on a robot) was reviewed on 2026-12-19 and found fit for a first supervised stand. What comes next, in order:
-[what must be ready](../firmware/BENCH-DAY-2-READINESS.md), [bench day 2](../firmware/BENCH-DAY-2.md), then the [clean-room plan](../firmware/PLAN-F1.md).
+[bench day 3](../firmware/BENCH-DAY-3.md), then the [clean-room plan](../firmware/PLAN-F1.md).
 
 ## 2a. The app, 0.7.0: the robot on the screen
 

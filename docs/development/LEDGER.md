@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-19, end of bench day 2 (section 4f): **NO GO for 2.0.0, measurements not complete, 2.0.0 never written. Firmware 1.0.0 is back, verified, and stood 3, 3, 10 and 30 s.** The write tool is locked, the flash approval is used up. The commit to build stays `f97750c` until the last measurements are in. **Next: section 4f, "What is missing"; it needs a new flash approval.**
+Last update: 2026-12-20, end of S21 (section 4g, [log](../firmware/S21-LOG.md)). **The robot carries firmware 1.0.0. 2.0.0 was never written. One number is missing, the sensor's delay, and it measures itself. Next: [BENCH-DAY-3](../firmware/BENCH-DAY-3.md), six steps at the robot up to the first start of 2.0.0; it needs a new flash approval.** The robot's programs are those of `f97750c`; S21 changed only tools, tests and papers.
 
 ## 1. Current state
 
@@ -21,7 +21,7 @@ It stops mistakes, not a program written to get round it. The clone the firmware
 **On `main`, not released:** the [countdown start](../guides/countdown-start.md) for the unicycle, a third experimental setting, off by default: Enter or a click begins it,
 the voice says which way to lean and counts three, two, one, go; the balance window is unchanged ([decisions](decisions.md) 46). Group A of the work plan (section 4d). **"Bench day"** (S20, [decisions](decisions.md) 48), a fourth: stricter stops, shown and spoken. Simulator only so far.
 
-**Tests:** 962 C#, 616 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
+**Tests:** 962 C#, 619 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
 CI also measures the coverage of the safety core (90 % of its lines).
 
 **GitHub:** `main` and the `v*` tags are protected (no force push, no deletion), Dependabot opens pull requests, nothing merges by itself.
@@ -130,9 +130,9 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - **Known gaps**: a start held off balance or let go late passes 40 on a wheel (Q40); turns on a floor with much grip are still near their limits (0.7 s); hands with play let it balance on (Q32, accepted: stop it with Space or by saying "stop", never by grabbing); long drives on heavy carpet or with weak motors end in falls (first long drive: hard floor, full battery).
 - **Bench program** (`firmware/bench/`, `build_target.py --bench`): two builds, without start, balance or button; "look" has no motor code, "push" gives one motor one confirmed push.
   Day plan: [BENCH-GUIDE](../firmware/BENCH-GUIDE.md).
-- **Tests:** `host_tests.py` (25 programs, R1 to R9, 31 model tests), `test_target.py` (85 checks on an emulated chip), `rare_robots.py` (robots that once fell). At scale: `campaign.py`, `fault_campaign.py`,
+- **Tests:** `host_tests.py` (25 programs, R1 to R9, 31 model tests), `test_target.py` (100 checks on an emulated chip), `rare_robots.py` (robots that once fell). At scale: `campaign.py`, `fault_campaign.py`,
   `soak.py`, `false_stops.py`, `soft_hands.py`, `heading_hold.py`; the automatic fit: `test_refit.py`; the way of a recording through the toolkit, the app's export and the importer: `test_export_chain.py`; on the emulated chip `test_rules.py`, `test_power.py`, `fuzz.py`, `test_bench_day.py`; for bench day 2 `test_sensor_delay.py`, `test_fill_and_build.py`. Run `build_target.py` before a push.
-- **5 board values are open**: counts per turn, wheel radius, sensor height, drive direction seen, sensor delay. A robot build does not compile until all are in. Tests use invented ones (`firmware/tests/board/`), never for the robot.
+- **1 board value is open**: the sensor's delay *(S21; the other four are read and good enough)*. A robot build does not compile until all are in. Tests use invented ones (`firmware/tests/board/`), never for the robot.
 - **For the owner:** whether the app may send settings frames for page 6 ([APP-CHANGES](../firmware/APP-CHANGES.md), row 7). **Q36, approved by the owner (2026-12-17): 2.0.0 may go onto the robot unsigned, over USB, for bench day 2** (part E; each write still needs the yes on the day).
   **Updates over Bluetooth stay off until a signing key exists.** **Q37, open**: may a burst change the reaction wheels by 39.5 each instead of 37.5? A single burst on the grippiest floor then turns 12.3° instead of 11.7° (limit 12). For updates over Bluetooth: a signing key outside
   the repository, its public half in `firmware/boot/bl_key.h` (all zeros now), and a program that sends them.
@@ -209,6 +209,18 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - USB: twelve short dropouts in two minutes while the robot was held, although the plug had been secured. **Settle it before 2.0.0 is written** (each one is a reset while it is on trial).
 - **The four runs are in the data pack**, sanitised, as [`incoming/2026-12-19-a`](../research/data-pack/incoming/2026-12-19-a/README.txt), and **stay there on purpose**: what is in `runs/` goes into the fits, and these runs have the cable's pull in them. Do not import them.
 
+## 4g. S21: as little measuring as possible (2026-12-20, clean-room, no robot)
+
+- **How exact must the numbers be?** (`sensitivity.py`) Wheel radius and counts together 0.7 to 1.5 times, the sensor's height half to double: no difference in standing, stops or falls. The sensor's delay: up to 10 ms, known to about 2 ms.
+- **So nothing is measured by hand again.** Counts 3117, wheel 66 mm, height 165 mm, sign -1, all from bench day 2, are in [`bench-day-3-values.toml`](../firmware/bench-day-3-values.toml). `fill_and_build.py` takes one reading of each and checks them against the roll along the tape.
+- **The delay test runs by itself** (`push_runner.py`): about 17 pushes in 3 to 4 minutes until eight count with each wheel, or it says "more cushion" after the first few. Days 1 and 2 could not get a result: the script trusted the encoder's
+  first number while the wheel still stood, and a stiffly lying body hardly moves. In 1344 made-up sets no sensor 12 ms late was called good (the old script: 25 of 168).
+- **Open for the owner: the project's rules do not list the automatic pushes yet.** `push_runner.py` can send only the bench program's `enable 0`, pushes of 0.4 s at 300, their confirmation and `stop`, at most 40. Whether that goes into `.claude/CLAUDE.md` the owner decides.
+- **The finished 2.0.0 does not depend on the delay**, only its release does. So its checksum is known already: `eb46b16afff57219a3766de765f41e4c633a321ab84e4dbf37e0a4b73c04977b`, 76,316 bytes.
+- **The plant model fits 19 December front to back** as well as any run before. Sideways nothing is concluded (cable).
+- **The day's runs are simulated** (`bench_day_runs.py`): standing and 0.8 s of driving stay inside "Bench day"; turns do not, so that setting goes off for the turns only, after everything else was good, and the app's usual limits hold.
+- Decisions CD-1 to CD-10 in the log; no limit in the app or the firmware changed.
+
 ## 5. Next, in this order
 
 **The open-firmware series** (owner's plan, 2026-12-14):
@@ -229,20 +241,14 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 | S19 | the write tool, the build tried in bench mode, the app's group A, the readiness list for one person (bench mode) | done |
 | S20 | the app's "Bench day" setting, the day's plan for the user alone ([S20-LOG](S20-LOG.md)) | done |
 | Bench day 2 | NO GO for 2.0.0, values missing; 1.0.0 stood 3, 3, 10 and 30 s (section 4f) | done, 2026-12-19 |
-| **Then: the rest of it** | what section 4f lists, by [BENCH-DAY-2](../firmware/BENCH-DAY-2.md), in bench mode; then GO or NO GO and the first start of 2.0.0. **Needs a new flash approval, and the owner's yes for each write**: "never flash" holds until then | yes |
+| S21 | section 4g | done |
+| **Then: bench day 3** | [BENCH-DAY-3](../firmware/BENCH-DAY-3.md): six steps, the first start of 2.0.0, standing, data runs, 1.0.0 back. **Needs a new flash approval, and the owner's yes for each write**: "never flash" holds until then | yes |
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
 
-**Open for bench day 2, to be settled on the day, motors running:**
-1. Is a spoken "stop" heard over the motors? Until that is shown, Space is the stop. *(F1: tried once in the 10 s run, step G2a; it counts only after three of three.)*
-2. Does "Go!" come early enough to let go? *(F1: yes by simulation; half a second late costs wheel speed, not the stand. Not the loudspeaker is measured but the soft start's length in the recording, step G1a.)*
-
-**Before bench day 2** (S19 did everything that needs no robot and no decision):
-- The write tool (private, locked) covers the bench program, 2.0.0 and both ways back, pages 0 to 37, with typed checksums and read-back; the whole day ran on the simulated chip. The day's build steps ran once in bench mode: the guard
-  blocked nothing, nothing under `firmware/` changed, D1 takes a little over two minutes.
-- **The day is set only when every line of [the readiness list](../firmware/BENCH-DAY-2-READINESS.md) has its yes.** S20 settled three: the day's limits, 1.0.0 back at the end, and the empty chair at Space (the app's "Bench day" setting).
-  Open are the user's: the flash approval, typed on the day; the checksums on paper; the table and floor; the evening before: the app against the simulator **with "Bench day" on and the loudspeaker on** (its sentence and the spoken
-  "stop" have not been heard by anybody yet), the dry lifts.
-- **What "Bench day" cannot do**: it sees five status lines a second and needs the link. It is no replacement for the power switch, and it does not work in S7 (the app disconnected).
+**Before bench day 3:**
+- The evening list in [BENCH-DAY-3](../firmware/BENCH-DAY-3.md). The user's part: the yes or no to the automatic pushes, batteries, two thick soft cushions, the cable from above with its plug secured.
+- The write tool was set up for bench day 2 (folder, date, checksum of 2.0.0): the session that leads the day sets it to `build/bench-day-3/` and tries it on the simulated chip.
+- The word "stop" was not heard on 19 December. Space (while the hands are free), B on the controller and the power switch are the stops. "Bench day" sees five status lines a second and needs the link; it replaces no switch.
 
 Before the first open firmware on the robot: [what the app needs](../firmware/APP-CHANGES.md) (at least its points 1 and 2).
 
@@ -258,11 +264,11 @@ The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadma
 
 ## 6. Start prompts
 
-**Bench day 2 (Opus 5.5 High, the owner at the robot)**
+**Bench day 3 (Opus 5.5 High, the owner at the robot)**
 
 > (Start with `.\bench.ps1`: this day needs the private images and the write tool.) Read .claude/CLAUDE.md and follow it strictly (change nothing under `firmware/`; no forks, subagents or parallel
-> workers; create no signing key). Read docs/development/LEDGER.md (section 5: the two open items of the day; Q36 is approved), PRIVATE/private/LEDGER.md, docs/development/S20-LOG.md, docs/firmware/S13-LOG.md, docs/firmware/BENCH-GUIDE.md (its rules), docs/firmware/BENCH-DAY-2.md, docs/firmware/BENCH-DAY-2-REVIEW-F1.md (its GO and NO GO list is the day's) and docs/firmware/BENCH-DAY-2-READINESS.md (if a line there is open, say so and do not begin; its section 6 says who does what when the owner is alone, and its last list is the order).
-> Lead me through BENCH-DAY-2 from A to H, one short instruction at a time, and wait for my answer each time. Ask for my explicit yes before every write to the chip, and read me the checksum first.
-> The sensor delay comes from sensor_delay.py only, the build from fill_and_build.py only; never change a limit or a number to get a GO. Start 2.0.0 only if every point of part D is met, with spoken
-> levelling and a countdown, everything recorded. The app's "Bench day" setting is on for every start: read "Bench day is on" beside Start to me before each Arm. Runs of 3, 10, then 30 s, standing only.
+> workers; create no signing key). Read both ledgers (here sections 4f, 4g and 5), docs/firmware/BENCH-DAY-3.md and the rules of docs/firmware/BENCH-GUIDE.md.
+> First do everything in "The evening before" that is the PC's, and tell me only what is left for me. Then lead me through the six steps of BENCH-DAY-3, one short instruction at a time, and wait for my answer each time.
+> Ask for my explicit yes before every write to the chip, and read me the checksum first. The delay comes from push_runner.py only, the build from fill_and_build.py only; never change a limit or a number to get a GO.
+> Start 2.0.0 only if every line of the GO list is met. Then the standing runs and the data runs in the plan's order, each only after a good one, everything recorded, the cable overhead or Bluetooth only.
 > The last step of the day is always firmware 1.0.0 back on the robot. If anything moves that should not: tell me to switch off, stop for the day. Log everything.
