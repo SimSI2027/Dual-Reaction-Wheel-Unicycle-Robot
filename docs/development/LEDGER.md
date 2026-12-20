@@ -197,14 +197,17 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - **NO GO, because measurements are missing, not because one was bad.** Without a mark on the wheel two of the three rolls had no known end; then the owner ended the measuring. Nothing was worked out in place of a reading and no limit was changed.
 - **Measured**: the poses as on bench day 1; the drive's raw count goes **down** towards FORWARD in all three rolls (sign -1); one roll of five turns, 15,585 counts (3117 a turn; whether the mark was at the floor at both ends was not confirmed); the drive wheel 66 and 66 mm
   across with a caliper, which replaces the tape's "about 70"; the sensor 165 and 165 mm high, if it was the right chip.
-- **What is missing for a GO**: the second count of five turns; the way of five turns, twice; a look at the sensor chip's marking; the sensor's delay (cushions, two sets of 16 pushes). The plan should ask less of the hands: both rolls in one go, beside one fixed tape measure.
+- **What is missing for a GO**: the second count of five turns; the way of five turns, twice; the height of the sensor chip once more (below); the sensor's delay (cushions, two sets of 16 pushes). The plan should ask less of the hands: both rolls in one go, beside one fixed tape measure.
 - **Four standing runs with 1.0.0, "Bench day" on, all to their time limit**: 3, 3, 10 and 30 s. Reaction wheels 36 at most in the first 2 s and **40 at about 3 s in three of them, where the limit is "above 40"**; then the slow trim brought them down, to 20 and less from 15 s on. Lean at most 1.4° from the zeros. In the 30 s: 1 mm of
   way, 2.5° of turn. No stop by a rule.
 - **The USB cable hung to one side in all four runs and probably pulled the robot sideways (owner).** It stood at 2.4 to 2.6°; held by hand the balance point read 3.1 to 3.5°, and 3.1 to 3.2° on bench day 1. **So this is not the robot's own offset**: take no zero, no balance point and no fit of the plant model from these runs, and read the wheels' 40 as robot and cable together. Not proven: no run
   without the cable was made. **Future runs: the cable lifted overhead, or Bluetooth only** (then about 5 status lines a second instead of 200 Hz). The automatic C1 was sent once, at 11.6 s; the robot refused it.
 - **Part D in simulation, before the day** (299 made-up robots on each drive model): a drive of 1 s stays inside the "Bench day" limits (0 stops; 5 and 2 on the older drive model); **a 90° turn does not: the app would stop 226 to 228 of 299** (a wheel above 40), a single 15° burst 60 to 70. **A day with turning needs its own limits,
   decided beforehand**, or no "Bench day" setting.
-- USB: twelve short dropouts in two minutes while the robot was held, although the plug had been secured. **Settle it before 2.0.0 is written** (each one is a reset while it is on trial). Not done: the sanitised export of the runs into the data pack (recordings are kept; no robot needed).
+- **The sensor chip is found, its print is not read.** The owner's photo shows the only small 24-pin chip on the visible side of the controller board: `U3`, next to the print "INT=PB12", about 2 cm from the large STM32. The letters on it are blurred. By software it is an MPU-6050 or one that answers like it: the bench program takes the sensor only if it replies 0x68. Not confirmed: that the
+  165 mm were measured to `U3` and not to the STM32. **Next time: floor to `U3`, twice.**
+- USB: twelve short dropouts in two minutes while the robot was held, although the plug had been secured. **Settle it before 2.0.0 is written** (each one is a reset while it is on trial).
+- **The four runs are in the data pack**, sanitised, as [`incoming/2026-12-19-a`](../research/data-pack/incoming/2026-12-19-a/README.txt), and **stay there on purpose**: what is in `runs/` goes into the fits, and these runs have the cable's pull in them. Do not import them.
 
 ## 5. Next, in this order
 

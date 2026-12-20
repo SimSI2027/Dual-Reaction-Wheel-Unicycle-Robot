@@ -712,6 +712,8 @@ no zero, no balance point and no model fit may be taken from them.
 - Held by hand with light fingers the same evening it read 3.5, 3.2 and 3.1: 0.6 to 1° from where it then stood. That fits a sideways pull: the hands take it up, and the free robot has to lean against it. To be proven by a run without the cable.
 - Run 4 asked for the calibration (C1) by itself at 11.6 s with the wheels at -10 and 23; the robot refused it. Just as well: it would have taken the cable's pull into the zero.
 - **Future runs: the cable lifted overhead, or Bluetooth only.**
+- The recordings are in the data pack, [`incoming/2026-12-19-a`](../../research/data-pack/incoming/2026-12-19-a/README.txt), kept out of every fit.
+- **Angle sensor**: on the owner's photo the chip `U3` (24 pins, next to the print "INT=PB12") on the controller board. Its marking could not be read from the photo. The bench program found it at once, and it accepts only a sensor that answers 0x68, the MPU-6050's number. Confidence: high for the place, high for "works like an MPU-6050", none for the print.
 
 ## 2026-12-12: why the reaction wheels run off (from source, not yet seen in telemetry)
 
