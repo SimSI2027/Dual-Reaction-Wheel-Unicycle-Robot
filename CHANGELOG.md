@@ -11,6 +11,7 @@ project uses [Semantic Versioning](https://semver.org/).
 
 - **The robot on the Drive page**: the Robot page's picture, small, with all three axes and their pushes under it, so that a run can be watched where it is driven. Beside it the run's time fills up to the moment the app stops it.
   STOP is first in the side column, the arm state under it. Tried in the simulator, not on a robot ([screens](docs/design/SCREENS.md#drive)).
+- **Settings, Experimental** stands apart, and each switch says what it turns on, what was tried and where, and what stays as it is. About has the mark, the tagline and the robot's picture.
 - **A first screen** in place of a dashboard of dashes: the mark, what the app is for, the robot used last with one button, Find robots and the demo. Connecting shows its steps as they happen, and which one failed. "Nothing found" names the
   three usual causes. The last robot is kept by name and type, never by address. Tried in the simulator.
 - **Recordings say what happened**: each row gives the length of its run and what ended it. The recording being played is drawn over its time, whole or one run at a time, with a handle to drag; it can be held; "On the Robot page" plays it there

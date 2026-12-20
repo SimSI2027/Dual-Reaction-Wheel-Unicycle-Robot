@@ -267,16 +267,18 @@ from just before the longest run; the time line of the recording being played, w
 
 **For**: the few choices that are the user's, and a clear fence round what is not finished.
 
-**Built**: four sections: General, Driving, Experimental (each switch off by default) and About.
+**Built** (S22): four sections: General, Driving, Experimental and About. Experimental stands behind a bar in the caution colour with one sentence on top, and each switch says what it turns on, what was tried and where, and what stays as it
+is. About has the mark, the tagline and the robot's picture.
+
+![The fence round what is not finished](screens/settings-experimental-light.png)
+
+- The three sentences live in `Services/Experimental.cs`. "Tried" follows the [ledger](../development/LEDGER.md): change it on the day something was tried.
 
 **To do**
 
 | # | Change |
 |---|---|
-| 1 | Experimental is set apart from the rest: its own card with a caution tone and one sentence on top: "Not finished. Each of these has been tried only as far as it says." |
-| 2 | Each experimental switch says, in one sentence each: what it turns on, what has been tried and where (simulator only, or on the robot, with the date), and what stays forbidden with it on |
-| 3 | A switch that needs the owner at the robot says so, and is off again at the next start of the app |
-| 4 | "About" gains the mark and the tagline: the only place they appear besides the first screen |
+| 3 | A switch that needs the owner at the robot is off again at the next start of the app. **Not done, owner's decision**: "Bench day" adds stops, and a setting that adds stops should not switch itself off |
 | 5 | Sound: the voice used, a test sentence, and the level, here and in the countdown's sound check |
 
 ---

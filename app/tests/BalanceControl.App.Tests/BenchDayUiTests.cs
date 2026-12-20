@@ -41,7 +41,7 @@ public sealed class BenchDayUiTests
         Assert.Contains("Visibility=\"{Binding Live.BenchDayOn, Converter={StaticResource VisibleWhen}}\"", panel, StringComparison.Ordinal);
         Assert.Equal("The app stops a run at a reaction wheel above 40 later than 2 s after GO, at any reaction wheel at 60, and at a lean over 5\u00B0.", BenchDay.Text);
         Assert.Contains("{BenchDay.Text}", Sources.Read("ViewModels/RunViewModel.cs"), StringComparison.Ordinal);
-        Assert.Contains("BenchDay.Text}", Sources.Read("ViewModels/SettingsViewModel.cs"), StringComparison.Ordinal);
+        Assert.Contains("BenchDay.Text}", Sources.Read("Services/Experimental.cs"), StringComparison.Ordinal);
     }
 
     /// <summary>It never promises a voice or an ear that is not there.</summary>

@@ -118,6 +118,7 @@
     <!--  The first screen: the mark, and the picture of the robot.  -->
     <sys:Double x:Key="Size.Mark">72</sys:Double>
     <sys:Double x:Key="Size.RobotPicture">208</sys:Double>
+    <sys:Double x:Key="Size.RobotPicture.Small">120</sys:Double>
     <sys:Double x:Key="Size.DeviceIcon">40</sys:Double>
     <sys:Double x:Key="Size.DeviceIcon.Small">32</sys:Double>
     <sys:Double x:Key="Size.Cue.Icon">56</sys:Double>

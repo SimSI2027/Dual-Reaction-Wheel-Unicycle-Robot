@@ -5,11 +5,27 @@
     xmlns:c="clr-namespace:BalanceControl.App.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:s="clr-namespace:BalanceControl.App.Services"
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     xmlns:vm="clr-namespace:BalanceControl.App.ViewModels"
     Title="Settings"
     d:DataContext="{d:DesignInstance vm:SettingsViewModel}"
     mc:Ignorable="d">
+    <Page.Resources>
+        <!--  An experimental switch: what it turns on, what was tried and where, what stays  -->
+        <DataTemplate x:Key="ExperimentalText" DataType="{x:Type s:Experimental}">
+            <StackPanel MaxWidth="{StaticResource Size.TextMax}" HorizontalAlignment="Left">
+                <TextBlock Style="{StaticResource Text.BodyStrong}" Text="{Binding Name, Mode=OneTime}" />
+                <TextBlock Style="{StaticResource Text.Body}" Text="{Binding TurnsOn, Mode=OneTime}" />
+                <TextBlock Margin="{StaticResource Gap.Above.XS}" Style="{StaticResource Text.Caption}">
+                    <Run Text="Tried:" /><Run Text=" " /><Run Text="{Binding Tried, Mode=OneTime}" />
+                </TextBlock>
+                <TextBlock Margin="{StaticResource Gap.Above.XS}" Style="{StaticResource Text.Caption}">
+                    <Run Text="Stays:" /><Run Text=" " /><Run Text="{Binding Stays, Mode=OneTime}" />
+                </TextBlock>
+            </StackPanel>
+        </DataTemplate>
+    </Page.Resources>
     <StackPanel MaxWidth="{StaticResource Size.ContentMax}" Margin="{StaticResource Pad.Page}">
         <TextBlock Style="{StaticResource Page.Title}" Text="Settings" />
         <TextBlock Style="{StaticResource Page.Subtitle}" Text="Changes are saved as you make them." />
@@ -128,55 +144,52 @@
             </StackPanel>
         </Border>
 
+        <!--  A fence round what is not finished: a bar in the caution colour, one sentence on top, three sentences a switch  -->
         <TextBlock Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Section.Title}" Text="Experimental" />
-        <ui:CardControl Margin="{StaticResource Gap.Below.XS}" IsEnabled="{Binding Live.IsArmed, Converter={StaticResource Not}}">
-            <ui:CardControl.Icon>
-                <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Tuning}" />
-            </ui:CardControl.Icon>
-            <ui:CardControl.Header>
-                <StackPanel>
-                    <TextBlock Style="{StaticResource Text.Body}" Text="Open firmware 2.x" />
-                    <TextBlock Style="{StaticResource Text.Caption}" Text="For a unicycle that runs the project's open firmware: all its warnings, the drive belt settings and turns by angle. Not tried on a real robot yet. Other firmware never gets these commands." />
+        <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card.Accent}" AutomationProperties.Name="Experimental settings">
+            <Grid>
+                <Border c:Semantic.Tone="Caution" Style="{StaticResource AccentBar}" />
+                <StackPanel Margin="{StaticResource Pad.AccentCard}">
+                    <TextBlock Margin="{StaticResource Gap.Below.M}" Style="{StaticResource Text.Body}" Text="{x:Static s:Experimental.Fence}" />
+                    <ui:CardControl Margin="{StaticResource Gap.Below.XS}" IsEnabled="{Binding Live.IsArmed, Converter={StaticResource Not}}">
+                        <ui:CardControl.Icon>
+                            <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Tuning}" />
+                        </ui:CardControl.Icon>
+                        <ui:CardControl.Header>
+                            <ContentControl Content="{x:Static s:Experimental.OpenFirmware}" ContentTemplate="{StaticResource ExperimentalText}" Focusable="False" />
+                        </ui:CardControl.Header>
+                        <ui:ToggleSwitch IsChecked="{Binding OpenFirmware}" AutomationProperties.Name="Open firmware 2.x" />
+                    </ui:CardControl>
+                    <ui:CardControl Margin="{StaticResource Gap.Below.XS}">
+                        <ui:CardControl.Icon>
+                            <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Conductor}" />
+                        </ui:CardControl.Icon>
+                        <ui:CardControl.Header>
+                            <ContentControl Content="{x:Static s:Experimental.Conductor}" ContentTemplate="{StaticResource ExperimentalText}" Focusable="False" />
+                        </ui:CardControl.Header>
+                        <ui:ToggleSwitch IsChecked="{Binding TestConductor}" AutomationProperties.Name="Test conductor" />
+                    </ui:CardControl>
+                    <ui:CardControl Margin="{StaticResource Gap.Below.XS}" IsEnabled="{Binding Live.IsArmed, Converter={StaticResource Not}}">
+                        <ui:CardControl.Icon>
+                            <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Volume}" />
+                        </ui:CardControl.Icon>
+                        <ui:CardControl.Header>
+                            <ContentControl Content="{x:Static s:Experimental.Countdown}" ContentTemplate="{StaticResource ExperimentalText}" Focusable="False" />
+                        </ui:CardControl.Header>
+                        <ui:ToggleSwitch IsChecked="{Binding CountdownStart}" AutomationProperties.Name="Countdown start" />
+                    </ui:CardControl>
+                    <ui:CardControl Margin="{StaticResource Gap.Below.XS}" IsEnabled="{Binding Live.IsArmed, Converter={StaticResource Not}}">
+                        <ui:CardControl.Icon>
+                            <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Shield}" />
+                        </ui:CardControl.Icon>
+                        <ui:CardControl.Header>
+                            <ContentControl Content="{x:Static s:Experimental.BenchDay}" ContentTemplate="{StaticResource ExperimentalText}" Focusable="False" />
+                        </ui:CardControl.Header>
+                        <ui:ToggleSwitch IsChecked="{Binding BenchDay}" AutomationProperties.Name="Bench day" />
+                    </ui:CardControl>
                 </StackPanel>
-            </ui:CardControl.Header>
-            <ui:ToggleSwitch IsChecked="{Binding OpenFirmware}" AutomationProperties.Name="Open firmware 2.x" />
-        </ui:CardControl>
-        <ui:CardControl Margin="{StaticResource Gap.Below.XS}">
-            <ui:CardControl.Icon>
-                <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Conductor}" />
-            </ui:CardControl.Icon>
-            <ui:CardControl.Header>
-                <StackPanel>
-                    <TextBlock Style="{StaticResource Text.Body}" Text="Test conductor" />
-                    <TextBlock Style="{StaticResource Text.Caption}" Text="Leads you through hands-on tests by voice. Windows' own speech engine, on this PC only; the microphone is open only while a test runs. Nothing you say can arm the robot or start a motor." />
-                </StackPanel>
-            </ui:CardControl.Header>
-            <ui:ToggleSwitch IsChecked="{Binding TestConductor}" AutomationProperties.Name="Test conductor" />
-        </ui:CardControl>
-        <ui:CardControl Margin="{StaticResource Gap.Below.XS}" IsEnabled="{Binding Live.IsArmed, Converter={StaticResource Not}}">
-            <ui:CardControl.Icon>
-                <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Volume}" />
-            </ui:CardControl.Icon>
-            <ui:CardControl.Header>
-                <StackPanel>
-                    <TextBlock Style="{StaticResource Text.Body}" Text="Countdown start" />
-                    <TextBlock Style="{StaticResource Text.Caption}" Text="For the unicycle's start by itself: the voice tells you which way to lean, then counts three, two, one, go. It begins only with Enter or a click, never with a word. Space, Esc, STOP and the word “stop” end it. Not tried on a real robot yet." />
-                </StackPanel>
-            </ui:CardControl.Header>
-            <ui:ToggleSwitch IsChecked="{Binding CountdownStart}" AutomationProperties.Name="Countdown start" />
-        </ui:CardControl>
-        <ui:CardControl Margin="{StaticResource Gap.Below.XS}" IsEnabled="{Binding Live.IsArmed, Converter={StaticResource Not}}">
-            <ui:CardControl.Icon>
-                <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Shield}" />
-            </ui:CardControl.Icon>
-            <ui:CardControl.Header>
-                <StackPanel>
-                    <TextBlock Style="{StaticResource Text.Body}" Text="Bench day" />
-                    <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding BenchDayText, Mode=OneTime}" />
-                </StackPanel>
-            </ui:CardControl.Header>
-            <ui:ToggleSwitch IsChecked="{Binding BenchDay}" AutomationProperties.Name="Bench day" />
-        </ui:CardControl>
+            </Grid>
+        </Border>
 
         <TextBlock Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Section.Title}" Text="About" />
         <Border Style="{StaticResource Card}" AutomationProperties.Name="About">
@@ -185,10 +198,13 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Image Width="{StaticResource Icon.Hero}" Height="{StaticResource Icon.Hero}" Margin="{StaticResource Gap.Right.L}" Source="pack://application:,,,/BalanceControl;component/Assets/AppIcon-64.png" AutomationProperties.Name="Balance Control" />
-                    <StackPanel Grid.Column="1">
-                        <TextBlock Style="{StaticResource Text.BodyStrong}" Text="Balance Control" />
+                    <Image Width="{StaticResource Size.Mark}" Height="{StaticResource Size.Mark}" Margin="{StaticResource Gap.Right.L}" VerticalAlignment="Center" Source="pack://application:,,,/BalanceControl;component/Assets/AppIcon-256.png" AutomationProperties.Name="The mark of Balance Control" />
+                    <Rectangle Grid.Column="2" Width="{StaticResource Size.RobotPicture.Small}" Height="{StaticResource Size.RobotPicture.Small}" Fill="{DynamicResource Brush.RobotPicture}" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Style="{StaticResource Text.Subtitle}" Text="Balance Control" />
+                        <TextBlock Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.Body}" Text="See what it takes to stand on one wheel." />
                         <TextBlock Style="{StaticResource Text.Body}" Text="The app of the Dual-Reaction-Wheel Unicycle Robot" />
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Version, StringFormat='Version {0}, a preview: not yet v1'}" />
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Copyright}" />

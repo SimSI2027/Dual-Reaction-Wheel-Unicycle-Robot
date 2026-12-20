@@ -365,8 +365,10 @@ public sealed class ScreenshotRunner(
             await Shoot(typeof(FirmwarePage), "state-open-firmware");
             navigator.Navigate(typeof(SettingsPage));
             await Settle(400);
-            await ScrollTo<Wpf.Ui.Controls.ToggleSwitch>(s => s.DataContext is SettingsViewModel && System.Windows.Automation.AutomationProperties.GetName(s).StartsWith("Open firmware", StringComparison.Ordinal));
+            await ScrollTo<Wpf.Ui.Controls.ToggleSwitch>(s => s.DataContext is SettingsViewModel && System.Windows.Automation.AutomationProperties.GetName(s).StartsWith("Countdown", StringComparison.Ordinal));
             await Capture("state-settings-experimental");
+            await ScrollTo<System.Windows.Controls.Border>(b => b.DataContext is SettingsViewModel && System.Windows.Automation.AutomationProperties.GetName(b) == "About");
+            await Capture("state-settings-about");
 
             // ---- the test conductor (Settings, Experimental); no sound and no microphone here ----
             settingsPage.TestConductor = true;

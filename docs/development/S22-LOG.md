@@ -75,3 +75,14 @@ starts that worked and starts refused, and the difference in %. Definitions at t
 - New setting `LastRobot`: name, type, day. `ConnectTests` holds that no address goes in and that the drive policy is the same before and after. `UxTests.The_first_screen_offers_the_demo` reads the new file; what it asks is the same.
 - The render of the robot (half of C5) is here already.
 - The clean-room guard stopped one command because the text of these notes held its search word; no search was meant or made.
+
+## Step 2, C4 and C5: Settings, About, the renders (done)
+
+![Experimental settings, simulated](../design/screens/settings-experimental-light.png)
+
+- What was tried is written from the ledger and the recording of 19 December: "Bench day" was on in all four runs on the unicycle, and none reached its limits; its stops were seen in the simulator only. The test conductor's line says that
+  the spoken "stop" was not heard on that day.
+- The renders (0.34 MB) come from `model/export/app`, the same files as in the repository. A contrast theme leaves them out and shows the mark.
+- **Not done**: switches that go off by themselves at the next start (SCREENS, Settings, 3). It would take "Bench day" off somebody who counts on it.
+- `BenchDayUiTests` looks for the shared limit sentence where it now lives; what it asks is the same.
+- Looked at in light, dark and a contrast theme.
