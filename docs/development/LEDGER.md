@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-19, late evening (bench day 2 begun: simulator and tape measure only, nothing written or sent to the robot; it goes on the next day, section 4e). Firmware 1.0.0 is on the robot. **The commit to build on bench day 2 is `f97750c`**; nothing under `firmware/` may change between it and the end of the day. **Next: the owner's open lines in [the readiness list](../firmware/BENCH-DAY-2-READINESS.md), then [bench day 2](../firmware/BENCH-DAY-2.md) (prompt in section 6).**
+Last update: 2026-12-19, end of bench day 2 (section 4f): **NO GO for 2.0.0, measurements not complete, 2.0.0 never written. Firmware 1.0.0 is back, verified, and stood 3, 3, 10 and 30 s.** The write tool is locked, the flash approval is used up. The commit to build stays `f97750c` until the last measurements are in. **Next: section 4f, "What is missing"; it needs a new flash approval.**
 
 ## 1. Current state
 
@@ -191,6 +191,20 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 - **Decided** (CoS): driving and turning on this bench day only with 2.0.0 and only if every standing run was clean: one more 30 s stand, a short gentle drive forward and back, 90° each way, each only if simulation stays inside the "Bench day" limits. This replaces
   "standing only" of section 4d. A run of 60 s and the 360° turn wait for a later day. After a NO GO firmware 1.0.0 makes standing runs of up to 30 s only. The bench program's own write is fine. **The flash approval is still to be typed, on the day.**
 
+## 4f. Bench day 2 (2026-12-19, the owner alone at the robot; flash approval typed in the session)
+
+- **Two writes, each with its own yes, each read back the same**: the bench program, then firmware 1.0.0 again. Before them the chip was read out: exactly 1.0.0. **2.0.0 was not built and not written.**
+- **NO GO, because measurements are missing, not because one was bad.** Without a mark on the wheel two of the three rolls had no known end; then the owner ended the measuring. Nothing was worked out in place of a reading and no limit was changed.
+- **Measured**: the poses as on bench day 1; the drive's raw count goes **down** towards FORWARD in all three rolls (sign -1); one roll of five turns, 15,585 counts (3117 a turn; whether the mark was at the floor at both ends was not confirmed); the drive wheel 66 and 66 mm
+  across with a caliper, which replaces the tape's "about 70"; the sensor 165 and 165 mm high, if it was the right chip.
+- **What is missing for a GO**: the second count of five turns; the way of five turns, twice; a look at the sensor chip's marking; the sensor's delay (cushions, two sets of 16 pushes). The plan should ask less of the hands: both rolls in one go, beside one fixed tape measure.
+- **Four standing runs with 1.0.0, "Bench day" on, all to their time limit**: 3, 3, 10 and 30 s. Reaction wheels 36 at most in the first 2 s and **40 at about 3 s in three of them, where the limit is "above 40"**; then the slow trim brought them down, to 20 and less from 15 s on. Lean at most 1.4° from the zeros. In the 30 s: 1 mm of
+  way, 2.5° of turn. No stop by a rule.
+- **It stood at 2.4 to 2.6° sideways; held by hand the balance point read 3.1 to 3.5**, and 3.1 to 3.2 on bench day 1. The cause is not known (the USB cable's pull and the battery's place are guesses). That offset is what drives the wheels to 40. The automatic C1 was sent once, at 11.6 s; the robot refused it.
+- **Part D in simulation, before the day** (299 made-up robots on each drive model): a drive of 1 s stays inside the "Bench day" limits (0 stops; 5 and 2 on the older drive model); **a 90° turn does not: the app would stop 226 to 228 of 299** (a wheel above 40), a single 15° burst 60 to 70. **A day with turning needs its own limits,
+  decided beforehand**, or no "Bench day" setting.
+- USB: twelve short dropouts in two minutes while the robot was held, although the plug had been secured. **Settle it before 2.0.0 is written** (each one is a reset while it is on trial). Not done: the sanitised export of the runs into the data pack (recordings are kept; no robot needed).
+
 ## 5. Next, in this order
 
 **The open-firmware series** (owner's plan, 2026-12-14):
@@ -210,7 +224,8 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
 | S18 | the decisions built, PLAN-F1 tasks 1 to 4, 6, 8, 9, 12, 14, 15, 18, the bench build outside `firmware/` ([S18-LOG](../firmware/S18-LOG.md)) | done |
 | S19 | the write tool, the build tried in bench mode, the app's group A, the readiness list for one person (bench mode) | done |
 | S20 | the app's "Bench day" setting, the day's plan for the user alone ([S20-LOG](S20-LOG.md)) | done |
-| **Then: bench day 2** | [BENCH-DAY-2](../firmware/BENCH-DAY-2.md), in bench mode: the last 5 values, GO or NO GO, then the first start of 2.0.0. **Each write to the chip needs the owner's yes on the day**: "never flash" holds until then | yes |
+| Bench day 2 | NO GO for 2.0.0, values missing; 1.0.0 stood 3, 3, 10 and 30 s (section 4f) | done, 2026-12-19 |
+| **Then: the rest of it** | what section 4f lists, by [BENCH-DAY-2](../firmware/BENCH-DAY-2.md), in bench mode; then GO or NO GO and the first start of 2.0.0. **Needs a new flash approval, and the owner's yes for each write**: "never flash" holds until then | yes |
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
 
 **Open for bench day 2, to be settled on the day, motors running:**

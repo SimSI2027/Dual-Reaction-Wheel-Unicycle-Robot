@@ -694,6 +694,21 @@ by script after the owner confirmed the five checklist items one by one (logged)
 - An emergency stop by the Space key was logged at 20:05:41, before run 2 was armed, the robot lying down and disarmed. Harmless; its cause is not known.
 - Files: private folder, `captures/20261214_s5-usb.*`, `20261214_s5-run1-guide.txt`, `20261214_s5-run2-guide.txt`, `20261214_s5-confirmations.txt` (not in git).
 
+## 2026-12-19: four standing runs with firmware 1.0.0 (bench day 2)
+
+Countdown by voice, hands off at "go", the app's "Bench day" setting on, battery 24.9 to 25.0 V, recorded at 200 Hz. Every run ended by its time limit. Confidence: high for the numbers, low for the cause.
+
+| Run | Stood | Started at (sideways, front to back) | Fastest reaction wheel: first 2 s, after | At the end (A, B) | Sideways while standing |
+|---|---|---|---|---|---|
+| 1 | 3 s | 3.3, 0.9; held for 1.1 s more | 28, 40 | -18, 38 | 2.5 |
+| 2 | 3 s | 2.8, 0.3 | 34, 37 | -20, 36 | 2.4 |
+| 3 | 10 s | 2.8, 0.7 | 36, 40 | -14, 27 | 2.4 |
+| 4 | 30 s | 2.6, 0.9 | 36, 40 | -5, 16 | 2.4 to 2.7 |
+
+- **The balance point stood about 0.5° under the stored zero of 3.0**, which shows as reaction wheels about 28 against each other, as in the runs of 2026-12-14 on the other side of it. They are fastest at 3 s; the slow trim then takes about 12 s to bring them under 20.
+- Held by hand with light fingers the same evening it read 3.5, 3.2 and 3.1: **the hold by hand was 0.6 to 1° off the point where it then stood.** Why is not known.
+- Run 4 asked for the calibration (C1) by itself at 11.6 s with the wheels at -10 and 23; the robot refused it.
+
 ## 2026-12-12: why the reaction wheels run off (from source, not yet seen in telemetry)
 
 Control each 5 ms (`EXTI15_10_IRQHandler`, `R_balance_Control`, `Velocity_Control_A`,

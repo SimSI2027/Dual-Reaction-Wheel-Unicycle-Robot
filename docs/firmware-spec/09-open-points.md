@@ -91,6 +91,19 @@ The sensor's axes on the body: up = +z, forward = +y, left = -x. Forward is the 
 - **Reaction wheels** at 300 for 0.4 s, from rest: A about 26,600 counts, B about 35,200, the same in both directions. The first motion comes 6 to 20 ms after the motor is switched on.
 - Not done: the pin levels of PB14 and PB15 with a meter, the battery reading against a meter, half an hour at rest (gyro drift with temperature), O7, O10, O11, O12.
 
+## Bench day 2 (2026-12-19): not complete, no GO
+
+With `bench_push`, battery off, no motor push. **Nothing here goes into `board_config.h` yet**: the build asks for two readings of each value.
+
+| Board value | Read | Still needed |
+|---|---|---|
+| `BOARD_IMU_*` axes and signs | 1, -1 and 0, -1 again | nothing |
+| `BOARD_DRIVE_ENCODER_SIGN` | **-1**: three rolls towards forward, all raw down | nothing; the build wants it noted with both counts |
+| `BOARD_DRIVE_COUNTS_PER_TURN` | 15,585 counts for five turns, 3117 a turn, once; that the mark was at the floor at both ends is not confirmed | a second one, within 1 % |
+| `BOARD_WHEEL_RADIUS_MM` | 66 and 66 mm across, caliper | the way of five turns, twice |
+| `BOARD_IMU_HEIGHT_MM` | 165 and 165 mm, tape | a look at the chip: is it the angle sensor? |
+| `BOARD_IMU_DELAY_US` | not measured | two sets of pushes on soft cushions |
+
 ## Known limits of the evidence
 
 - The plant model is too quiet sideways (3 to 5 times) and does not reproduce the drive's dead zone or the size of the 14 Hz shake
