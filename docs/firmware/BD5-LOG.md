@@ -113,3 +113,11 @@ The owner's order counts the two remaining 30 s runs (run 4 and run 5) afresh wi
   The firmware's own stops are unchanged (2.0.0: a wheel at 60 for 1 s, 72 for 0.5 s, 85 at once). Built in `UnicycleProfile` (and `uni_drive.py`, `protocol/test-vectors.json`); 1019 C# and 619 Python tests pass.
 - **CoS decision: data-collection mode for the rest of today.** Safety: the firmware's own stops, the app's wheel stop 72 and lean 8°, Space and B; "Bench day" off. No questions between runs but physical steps or a firmware fault (the arming checklist is still confirmed point by point before each run).
   Run list: 60 s stand, 120 s stand, gentle drive forward and back, 15° left, 90° each way, 180° each way (two 90° turns), 360° each way (four 90° turns), then 120 s stands until the battery is done. Then: the data pack, `compare_firmware.py`, a findings report for the tuning session, push.
+
+## Data runs (data-collection mode; "Bench day" off; app stop 72, lean 8°)
+
+| Run | What | Result | Wheels max | Lean max | Longest step | Rocking front to back | Heading |
+|---|---|---|---|---|---|---|---|
+| 6 | 60 s stand | **stood 60 s**, time limit; motors off 16 ms after | 45 (27 in the first 3 s) | 2.76° | 1.32 ms | 0.50° | -15 → -36° over 52 s, then back to -29 |
+
+- Run 6: the longest stand of 2.0.0 so far. The heading crept by about -0.4°/s; at 12 s and 44 s the hold pulled it back with a kick on the wheel sum (A+B -25 and -39). The sideways share stayed within ±45.
