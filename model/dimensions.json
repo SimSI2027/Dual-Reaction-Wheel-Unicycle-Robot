@@ -12,8 +12,8 @@
     "reaction_wheel_radius": {"value": 78.5, "measured": false, "note": "157 mm across. The owner's word, about (work order S24, 2026-12-21); not measured with a caliper."},
     "reaction_wheel_width":  {"value": 6, "measured": false},
     "reaction_wheel_height": {"value": 193, "measured": false, "note": "Hub above the floor, both wheels the same: the rims just clear the plate."},
-    "reaction_wheel_offset": {"value": 49, "measured": false, "note": "Hub in front of and behind the middle. Which of A and B is in front is not recorded."},
-    "reaction_wheel_tilt":   {"value": 30, "measured": false, "note": "Degrees from vertical, a symmetric V: bottoms together, tops apart (owner, S24; the pictures before had the tops together). 'About 30' in docs/devices/unicycle/hardware.md, from the robot's documents; not measured by us."},
+    "reaction_wheel_offset": {"value": 49, "measured": false, "note": "Hub in front of and behind the middle: A in front, B behind (the recordings' signs with the owner's look at the robot, bench day 6)."},
+    "reaction_wheel_tilt":   {"value": 30, "measured": false, "note": "Degrees from vertical, like a roof: tops together, bottoms apart (the owner's look at the robot, bench day 6). 'About 30' in docs/devices/unicycle/hardware.md, from the robot's documents; not measured by us."},
     "weight_height":         {"value": 150, "measured": false, "note": "Where the pictures take the robot's weight to be. Not the sensor's height."}
   },
   "render_only": {

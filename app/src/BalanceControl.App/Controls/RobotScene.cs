@@ -477,8 +477,8 @@ public sealed partial class RobotScene : FrameworkElement
         var plate = Z * RobotShape.PlateHeight;
         var top = Z * (RobotShape.PlateHeight + RobotShape.PlateThickness);
         var tilt = RobotShape.ReactionWheelTilt * Math.PI / 180;
-        var hubA = (X * -RobotShape.ReactionWheelOffset) + (Z * RobotShape.ReactionWheelHeight);
-        var hubB = (X * RobotShape.ReactionWheelOffset) + (Z * RobotShape.ReactionWheelHeight);
+        var hubA = (X * RobotShape.ReactionWheelOffset) + (Z * RobotShape.ReactionWheelHeight);
+        var hubB = (X * -RobotShape.ReactionWheelOffset) + (Z * RobotShape.ReactionWheelHeight);
 
         // Each part with the depth of its middle; the far ones first.
         var parts = new List<(double Depth, Action Draw)>
@@ -487,8 +487,8 @@ public sealed partial class RobotScene : FrameworkElement
             Part(axle + (Y * Fork) + (Z * 30), () => Strut(axle + (Y * Fork), plate + (Y * Fork))),
             Part(axle - (Y * Fork) + (Z * 30), () => Strut(axle - (Y * Fork), plate - (Y * Fork))),
             Part(plate, () => DrawPlate(dc, view, body)),
-            Part(hubA - (Z * 30), () => Strut(top + (X * -RobotShape.ReactionWheelOffset), hubA)),
-            Part(hubB - (Z * 30), () => Strut(top + (X * RobotShape.ReactionWheelOffset), hubB)),
+            Part(hubA - (Z * 30), () => Strut(top + (X * RobotShape.ReactionWheelOffset), hubA)),
+            Part(hubB - (Z * 30), () => Strut(top + (X * -RobotShape.ReactionWheelOffset), hubB)),
             Part(hubA, () => DrawWheel(dc, view, body, hubA, Y, (X * -Math.Sin(tilt)) + (Z * Math.Cos(tilt)), RobotShape.ReactionWheelRadius, 0.78, RobotShape.ReactionWheelWidth, 3, _spins[0].Angle)),
             Part(hubB, () => DrawWheel(dc, view, body, hubB, Y, (X * Math.Sin(tilt)) + (Z * Math.Cos(tilt)), RobotShape.ReactionWheelRadius, 0.78, RobotShape.ReactionWheelWidth, 3, _spins[1].Angle)),
         };
@@ -599,9 +599,10 @@ public sealed partial class RobotScene : FrameworkElement
     {
         var size = LabelFontSize;
         var tilt = RobotShape.ReactionWheelTilt * Math.PI / 180;
-        var above = RobotShape.ReactionWheelRadius + 13;
-        Centred("A", body((X * (-RobotShape.ReactionWheelOffset - (above * Math.Sin(tilt)))) + (Z * (RobotShape.ReactionWheelHeight + (above * Math.Cos(tilt))))), Plumb, bold: true);
-        Centred("B", body((X * (RobotShape.ReactionWheelOffset + (above * Math.Sin(tilt)))) + (Z * (RobotShape.ReactionWheelHeight + (above * Math.Cos(tilt))))), Plumb, bold: true);
+        const double Out = 50; // the tops meet, so the letters stand outside, beyond each wheel's motor
+        var (forward, up) = (RobotShape.ReactionWheelOffset + (Out * Math.Cos(tilt)), RobotShape.ReactionWheelHeight + (Out * Math.Sin(tilt)));
+        Centred("A", body((X * forward) + (Z * up)), Plumb, bold: true);
+        Centred("B", body((X * -forward) + (Z * up)), Plumb, bold: true);
         Outward("Sideways", Y * -(FloorRadius + 6), Roll);
         Outward("Front to back", X * ((FloorRadius + 6) * Math.Sign(view.Camera.Nearest.X)), Pitch); // at the near end of its line
         Centred("Turning", body(Z * (PlumbTop + 4)), Yaw, bold: true, lift: true);

@@ -21,11 +21,11 @@ On the app's Robot page the robot is this model (`RobotScene.Solid.cs` reads `ro
 
 ## Every size is assumed until it is measured
 
-**The robot without its shrouds, not too detailed.** One drive wheel under the middle, driven by a belt from a white pulley; a flat aluminium plate about 182 x 181 mm with cut corners and holes; two clear reaction wheels about 157 mm across in a symmetric V, each with its motor at the hub; the control board on top. That is the owner's word (S24, 2026-12-21), with "about" where it says so. **Everything not named there is a guess that looks right**: the pulleys, the battery, the screws, where exactly the board and the motors sit.
+**The robot without its shrouds, not too detailed.** One drive wheel under the middle, driven by a belt from a white pulley; a flat aluminium plate about 182 x 181 mm with cut corners and holes; two clear reaction wheels about 157 mm across like a roof, tops together,, each with its motor at the hub; the control board on top. That is the owner's word (S24, 2026-12-21), with "about" where it says so. **Everything not named there is a guess that looks right**: the pulleys, the battery, the screws, where exactly the board and the motors sit.
 
-Until S24 the pictures had the reaction wheels with their tops together, after the robot's documents. The owner's order says V, so all pictures of the robot changed. The brand's mark still leans the old way ([brand](../docs/design/BRAND.md)).
+The reaction wheels lean like a roof, as the brand's mark has them ([brand](../docs/design/BRAND.md)). For one day (S24) the pictures had them as a V, after a work order; on bench day 6 the owner looked at the robot: tops together.
 
-Which wheel is in front follows from the plant model's signs, not from a look at the robot: with A behind and B in front, a V gives what the recordings show, A minus B pushes the body to its left and A plus B turns it to its right.
+Which wheel is in front follows from the recordings and that look: A minus B pushes the body to its left and A plus B turns it to its right, and wheels that lean like a roof do that only with A in front.
 
 | Size | mm (or °) | | Used by | Note |
 |---|---|---|---|---|
@@ -39,8 +39,8 @@ Which wheel is in front follows from the plant model's signs, not from a look at
 | `reaction_wheel_radius` | 78.5 | **assumed** | the app's drawing and the renders | 157 mm across. The owner's word, about (work order S24, 2026-12-21); not measured with a caliper. |
 | `reaction_wheel_width` | 6 | **assumed** | the app's drawing and the renders |  |
 | `reaction_wheel_height` | 193 | **assumed** | the app's drawing and the renders | Hub above the floor, both wheels the same: the rims just clear the plate. |
-| `reaction_wheel_offset` | 49 | **assumed** | the app's drawing and the renders | Hub in front of and behind the middle. Which of A and B is in front is not recorded. |
-| `reaction_wheel_tilt` | 30 | **assumed** | the app's drawing and the renders | Degrees from vertical, a symmetric V: bottoms together, tops apart (owner, S24; the pictures before had the tops together). 'About 30' in docs/devices/unicycle/hardware.md, from the robot's documents; not measured by us. |
+| `reaction_wheel_offset` | 49 | **assumed** | the app's drawing and the renders | Hub in front of and behind the middle: A in front, B behind (the recordings' signs with the owner's look at the robot, bench day 6). |
+| `reaction_wheel_tilt` | 30 | **assumed** | the app's drawing and the renders | Degrees from vertical, like a roof: tops together, bottoms apart (the owner's look at the robot, bench day 6). 'About 30' in docs/devices/unicycle/hardware.md, from the robot's documents; not measured by us. |
 | `weight_height` | 150 | **assumed** | the app's drawing and the renders | Where the pictures take the robot's weight to be. Not the sensor's height. |
 | `sensor_height` | 165 | measured | the renders and the app's solid model | Bench day 2, 2026-12-19: 165 and 165 mm above the floor; perhaps to the large chip 2 cm beside the sensor. |
 | `board_length` | 96 | **assumed** | the renders and the app's solid model | Across the robot, between the two wheels. |

@@ -7,7 +7,7 @@
 
 ## Try it in the browser
 
-[![The robot on one wheel, two clear reaction wheels in a V above it](web/site/preview.jpg)](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/)
+[![The robot on one wheel, two clear reaction wheels above it, leaning together like a roof](web/site/preview.jpg)](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/)
 
 **[Drive the robot in your browser](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/)**: its own firmware on a model fitted to the real robot, and replays of real runs. Nothing to install.
 

@@ -216,7 +216,7 @@ public static class LeanDrawing
 /// The robot's shape for its picture, in millimetres, body frame: x forward, y to its left, z up, the origin where
 /// the drive wheel touches the floor. The same numbers as <c>model/dimensions.json</c>, from which the
 /// renders are built (a test compares the two). The drive wheel's size is measured (bench day 2, 66 mm
-/// across); the plate, the reaction wheels' size and their V are the owner's word (S24, "about"); the wheels' angle is from
+/// across); the plate and the reaction wheels' size are the owner's word (S24, "about"), that they lean like a roof what the owner saw on bench day 6; the angle is from
 /// the robot's documents; <b>the rest is assumed</b>. The robot is drawn without the shrouds of its reaction wheels.
 /// </summary>
 public static class RobotShape
@@ -233,9 +233,11 @@ public static class RobotShape
     public const double ReactionWheelRadius = 78.5;
     public const double ReactionWheelWidth = 6;
     public const double ReactionWheelHeight = 193;
+
+    /// <summary>A's hub is this far in front of the middle, B's this far behind it (bench day 6).</summary>
     public const double ReactionWheelOffset = 49;
 
-    /// <summary>Each reaction wheel leans this far from vertical, the two a symmetric V: bottoms together, tops apart.</summary>
+    /// <summary>Each reaction wheel leans this far from vertical, like a roof: tops together, bottoms apart.</summary>
     public const double ReactionWheelTilt = 30;
 
     /// <summary>Where the picture takes the robot's weight to be: above the wheel's contact point.</summary>

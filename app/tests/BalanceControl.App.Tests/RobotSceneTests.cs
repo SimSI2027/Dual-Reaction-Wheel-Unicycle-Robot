@@ -92,8 +92,8 @@ public sealed class RobotSceneTests
             Assert.Equal((x, z), (Math.Round(hub.X, 1), Math.Round(hub.Z, 1)));
         }
 
-        At("Reaction wheel A", -RobotShape.ReactionWheelOffset, RobotShape.ReactionWheelHeight); // A is the one behind
-        At("Reaction wheel B", RobotShape.ReactionWheelOffset, RobotShape.ReactionWheelHeight);
+        At("Reaction wheel A", RobotShape.ReactionWheelOffset, RobotShape.ReactionWheelHeight); // A is the one in front (bench day 6)
+        At("Reaction wheel B", -RobotShape.ReactionWheelOffset, RobotShape.ReactionWheelHeight);
         At("Drive wheel", 0, RobotShape.DriveWheelRadius);
 
         // A positive reading is a positive turn about the part's own axis. These three axes give what the plant model has: rolling forward for plus,

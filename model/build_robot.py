@@ -8,7 +8,7 @@ Cycles renders on the graphics card (OptiX) where there is one, else on the proc
 
 What the pictures show and what they do not:
 - the layout is the robot's as its owner describes it, WITHOUT the shrouds it runs with: a flat aluminium plate with
-  cut corners and holes, two clear reaction wheels in a symmetric V with a motor at each hub, one drive wheel at the
+  cut corners and holes, two clear reaction wheels like a roof (tops together) with a motor at each hub, one drive wheel at the
   bottom driven by a belt from a white pulley, the control board on top;
 - it is plain on purpose, and what nobody measured is assumed: where the motors and the two battery packs sit, how
   the parts are held, what is on the board, the holes in the plate and the wheels;
@@ -312,13 +312,12 @@ def build_robot(d):
         centre = (side * (length - d["battery_width"] / 2 - 8), 0, plate_low - d["battery_height"] / 2 - 0.5)
         box(f"Battery pack {'front' if side > 0 else 'rear'}", (d["battery_width"], d["battery_length"], d["battery_height"]), centre, pack, robot, bevel=3)
 
-    # The control board on top, in the opening of the V, on four posts, the sensor's chip at the sensor's height.
+    # The control board on top, under the roof of the wheels, on four posts, the sensor's chip at the sensor's height.
     board_top = d["sensor_height"] - 1
     half_x, half_y = d["board_width"] / 2, d["board_length"] / 2
     pcb = sheet("Control board", [(-half_x, -half_y), (half_x, -half_y), (half_x, half_y), (-half_x, half_y)],
                 [circle(1.7, (sx * (half_x - 4), sy * (half_y - 4)), 16) for sx in (-1, 1) for sy in (-1, 1)], 1.6, board, robot, bevel=0.2)
     pcb.location = z * (board_top - 0.8) * MM
-    # The posts stand outside the wheels' rims: near the plate's middle the V leaves no room for them.
     for sx in (-1, 1):
         for sy in (-1, 1):
             top = Vector((sx * (half_x - 4), sy * (half_y - 4), 0))
@@ -331,15 +330,15 @@ def build_robot(d):
     for i in range(3):
         box("Connector", (7, 10, 6), (-half_x + 6, 8 + 13 * i, board_top + 3), white, robot, bevel=0.4)
 
-    # The two reaction wheels: clear discs at the same height, each leaning 30 degrees from vertical, a V: bottoms together, tops apart.
+    # The two reaction wheels: clear discs at the same height, each leaning 30 degrees from vertical, like a roof: tops together, bottoms apart. A is in front.
     tilt = math.radians(d["reaction_wheel_tilt"])
     rr, rw = d["reaction_wheel_radius"], d["reaction_wheel_width"]
-    for name, side in (("A", -1), ("B", 1)):
+    for name, side in (("A", 1), ("B", -1)):
         hub = x * side * d["reaction_wheel_offset"] + z * d["reaction_wheel_height"]
-        outward = Vector((side * math.cos(tilt), 0, -math.sin(tilt)))  # away from the middle and down: where the motor is
-        # Local z points inwards and up, so that a positive reading is a positive turn about it, for both wheels. That follows from the plant model's signs
-        # (docs/research/data-pack/model: A - B pushes the body to its left, A + B turns it to its right), and only a V with A behind gives both.
-        turning = node(f"Reaction wheel {name}", hub, -outward, robot)
+        outward = Vector((side * math.cos(tilt), 0, math.sin(tilt)))  # away from the middle and up: where the motor is (its side is assumed)
+        # Local z points outwards and up, so that a positive reading is a positive turn about it, for both wheels. That follows from the plant model's signs
+        # (docs/research/data-pack/model: A - B pushes the body to its left, A + B turns it to its right), and with the roof seen on bench day 6 that puts A in front.
+        turning = node(f"Reaction wheel {name}", hub, outward, robot)
         holes = [circle(rr * 0.17, (rr * 0.56 * math.cos(2 * math.pi * (i + 0.5) / 6), rr * 0.56 * math.sin(2 * math.pi * (i + 0.5) / 6)), 40) for i in range(6)]
         sheet(f"Reaction wheel {name} disc", circle(rr, points=128), holes, rw, glass, turning, bevel=0.6)
         cylinder(f"Reaction wheel {name} hub", rr * 0.16, rw + 5, origin, z, dark_metal, turning, vertices=48)
@@ -359,10 +358,10 @@ def build_robot(d):
 
         cylinder(f"Motor {name}", d["motor_radius"], d["motor_length"], hub + outward * (rw / 2 + 4 + d["motor_length"] / 2), outward, dark_metal, robot, vertices=96)
         cylinder(f"Motor cap {name}", d["motor_radius"] * 0.8, 3, hub + outward * (rw / 2 + 5 + d["motor_length"] + 1), outward, aluminium, robot, vertices=64)
-        # An arm on each side of the motor, from its back down to the plate.
+        # An arm on each side of the motor, from its back round the wheel's rim down to the plate.
         back = hub + outward * (rw / 2 + 4 + d["motor_length"] * 0.7)
         for sy in (-1, 1):
-            bar(f"Motor arm {name}", Vector((side * (length - 12), sy * 26, plate_top)), back + y * sy * (d["motor_radius"] + 1), 14, 3, aluminium, robot)
+            bar(f"Motor arm {name}", Vector((side * (length - 3), sy * 61, plate_top)), back + y * sy * (d["motor_radius"] + 1), 14, 3, aluminium, robot)
 
     return robot
 

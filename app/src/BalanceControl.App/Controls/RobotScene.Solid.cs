@@ -7,7 +7,7 @@ using BalanceControl.Core.Telemetry;
 namespace BalanceControl.App.Controls;
 
 /// <summary>
-/// The same picture with the robot as a solid model (<see cref="RobotModel"/>) between the floor and the arrows: clear reaction wheels in their V, the belt, the board.
+/// The same picture with the robot as a solid model (<see cref="RobotModel"/>) between the floor and the arrows: clear reaction wheels like a roof, the belt, the board.
 /// It is seen through the same camera as the lines, so everything drawn round it fits. Each wheel turns as fast as the real one, and what is faster
 /// than an eye or a screen can follow is smeared as a camera would smear it. A contrast theme keeps the lines.
 /// </summary>
@@ -237,8 +237,8 @@ public sealed partial class RobotScene
             _view.Viewport = new Rect(size);
             _view.Opacity = live ? 1 : NoDataOpacity;
 
-            // Light goes through both clear wheels only if the far one is drawn first. A is the one behind the middle.
-            var farFirst = Vector3D.DotProduct(x, view.Camera.Toward) >= 0 ? 0 : 1;
+            // Light goes through both clear wheels only if the far one is drawn first. A is the one in front of the middle.
+            var farFirst = Vector3D.DotProduct(x, view.Camera.Toward) >= 0 ? 1 : 0;
             if (_clear.Children.Count == 0 || !ReferenceEquals(_clear.Children[0], _discs[farFirst]))
             {
                 _clear.Children = [_discs[farFirst], _discs[1 - farFirst]];
