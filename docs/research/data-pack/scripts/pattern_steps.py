@@ -4,7 +4,8 @@
 
     python pattern_steps.py ../incoming/2026-12-21-a ../incoming/2026-12-21-b [--robots 40] [--out steps.md]
 
-A real run is one whose `keys` in runs/index.csv are the moves of the app's test pattern, at 200 Hz; a run whose recording broke off gives the steps it has.
+A real run is one whose `keys` in runs/index.csv are the moves of the app's test pattern; a run whose recording broke off gives the steps it has. A run that came over Bluetooth
+(no cable) has five lines a second and no heading: its wheel peaks may be a little low, its heading is left open. A turn the app left out has no line of its own.
 The simulated ones are firmware/scripts/test_pattern.py's: same firmware sources, same steps, robots on bench day 6's floor (bench_robot()), each a little
 different, the sensor as late as computed at its worst.
 A step is compared with the same step, never by the clock.
@@ -18,6 +19,7 @@ from __future__ import annotations
 import argparse
 import csv
 import gzip
+import itertools
 import multiprocessing
 import re
 import sys
@@ -34,7 +36,7 @@ TURNS = range(3, 9)
 
 
 def measures(t, roll, pitch, yaw, wheel, a, b) -> dict:
-    k = (t >= a) & (t < b)
+    k = (t >= a) & (t < b) & np.isfinite(wheel)
     edge = max(1, min(20, k.sum() // 4))
     return {"wheel": float(wheel[k].max()), "side": float(np.std(roll[k])), "drive": float(np.std(pitch[k])),
             "turned": float(yaw[k][-edge:].mean() - yaw[k][:edge].mean()), "took": b - a}
@@ -43,12 +45,13 @@ def measures(t, roll, pitch, yaw, wheel, a, b) -> dict:
 def real(folder: Path) -> list[tuple[str, dict]]:
     out = []
     for meta in csv.DictReader((folder / "runs/index.csv").read_text("utf-8").splitlines()):
-        moves = [(float(a) * CSV_CLOCK, float(b) * CSV_CLOCK) for a, b in re.findall(r"([\d.]+) to ([\d.]+) \(test pattern\)", meta["keys"])]
-        if len(moves) < 3 or meta["source"] != "usb":
+        clock = CSV_CLOCK if meta["source"] == "usb" else 1.0
+        moves = [(float(a) * clock, float(b) * clock) for a, b in re.findall(r"([\d.]+) to ([\d.]+) \(test pattern\)", meta["keys"])]
+        if len(moves) < 3:
             continue
         with gzip.open(folder / "runs" / (meta["run"] + ".csv.gz"), "rt", encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
-        t, roll, pitch, yaw, a, b = (np.array([float(r[c] or "nan") for r in rows]) for c in ("t", "roll", "pitch", "yaw", "fly_a", "fly_b"))
+        t, roll, pitch, yaw, a, b = (np.array([float(r.get(c) or "nan") for r in rows]) for c in ("t", "roll", "pitch", "yaw", "fly_a", "fly_b"))
         yaw, wheel, length = np.degrees(np.unwrap(np.radians(yaw))), np.maximum(abs(a), abs(b)), float(meta["seconds_on"])
         starts = [0.0, *(m[0] for m in moves)]
         whole = len(moves) == 8 and length > moves[-1][1] + END - 5
@@ -57,7 +60,7 @@ def real(folder: Path) -> list[tuple[str, dict]]:
         steps = {n: measures(t, roll, pitch, yaw, wheel, x, y) for n, (x, y) in enumerate(zip(starts, ends, strict=True)) if y - x > 0.5}
         if not whole:
             steps.pop(max(steps))  # the step the recording broke off in
-        out.append((meta["run"], steps))
+        out.append((meta["run"] + ("" if meta["source"] == "usb" else " (Bluetooth)"), steps))
     return out
 
 
@@ -70,7 +73,7 @@ def simulated(task) -> dict | None:
     truth, seen, wheel = np.array(rec.truth), np.array(rec.estimate), np.abs(np.array(rec.wheels, float)[:, :2]).max(1)
     t = np.arange(len(truth)) * 0.005 - tp.GO
     edges = [0.0, tp.FORWARD_AT, tp.BACK_AT, *(x - tp.GO for x, _ in times), times[-1][1] - tp.GO]
-    steps = {n: measures(t, seen[:, 0], seen[:, 1], truth[:, 2], wheel, x, y) for n, (x, y) in enumerate(zip(edges, edges[1:]))}  # the angles as the robot reads them, as in its recordings
+    steps = {n: measures(t, seen[:, 0], seen[:, 1], truth[:, 2], wheel, x, y) for n, (x, y) in enumerate(itertools.pairwise(edges))}  # the angles as the robot reads them, as in its recordings
     steps[9] = measures(t, seen[:, 0], seen[:, 1], truth[:, 2], wheel, t[-1] - END, t[-1])
     return steps
 
@@ -81,12 +84,12 @@ def table(runs: list[tuple[str, dict]], robots: list[dict]) -> str:
         for key, title, digits in (("wheel", "wheel peak", 0), ("side", "rocking sideways, °", 2), ("drive", "rocking front to back, °", 2), ("turned", "heading went, °", 0), ("took", "took, s", 0)):
             if key == "took" and n not in TURNS:
                 continue
-            have = [steps[n][key] for _, steps in runs if n in steps]
+            have = [steps[n][key] for _, steps in runs if n in steps and np.isfinite(steps[n][key])]
             if not have:
                 continue
             low, middle, high = np.percentile([r[n][key] for r in robots], (5, 50, 95))
             outside = sum(not low <= x <= high for x in have)
-            cells = [f"{steps[n][key]:.{digits}f}" if n in steps else "–" for _, steps in runs]
+            cells = [f"{steps[n][key]:.{digits}f}" if n in steps and np.isfinite(steps[n][key]) else "–" for _, steps in runs]
             lines.append(f"| {name if key == 'wheel' else ''} | {title} | " + " | ".join(cells) + f" | {np.median(have):.{digits}f} | {middle:.{digits}f} ({low:.{digits}f} to {high:.{digits}f}) | {outside} of {len(have)} |")
     return "\n".join(lines)
 
