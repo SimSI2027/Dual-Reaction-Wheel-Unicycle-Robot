@@ -195,6 +195,25 @@ public sealed class SimulatedUnicycleTests
         Assert.Equal(lines.Count(l => l.Kind == "tx"), lines.Count(l => l.Kind == "ack" && l.Flag("ok") == true));
         Assert.DoesNotContain(lines, l => l.Kind == "input"); // no key was held at any time
         Assert.Equal("disconnected", lines[^1].Text("why"));
+
+        // Its export says what moved the robot, although no key was held: else the whole run would read as standing.
+        var folder = Directory.CreateTempSubdirectory("pattern-export").FullName;
+        try
+        {
+            var recording = Path.Combine(folder, "20260102-030405-app.jsonl");
+            File.WriteAllText(recording, store.Text.ToString());
+            var result = new RecordingExport(new Sanitiser()).Write(recording, null, folder);
+            Assert.True(result.Success, result.Message);
+            var row = Assert.Single(File.ReadAllLines(Path.Combine(result.Folder!, "runs", "index.csv")).Skip(1));
+            var moves = TestPattern.BenchDay6.Steps.Where(s => s.Action != PatternAction.Stand).Select(s => s.Text).ToList();
+            Assert.Equal(moves.Count, row.Split("(test pattern)").Length - 1);
+            Assert.All(moves, m => Assert.Contains(m, row, StringComparison.Ordinal));
+            Assert.DoesNotContain("stand", row, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Theory]

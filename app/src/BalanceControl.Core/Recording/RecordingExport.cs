@@ -537,7 +537,10 @@ public sealed class RecordingExport(Sanitiser clean)
         return string.Join(',', fields.Select(f => double.TryParse(f, NumberStyles.Float, CultureInfo.InvariantCulture, out _) ? f : Journal.EventJournal.Csv(clean.Clean(f))));
     }
 
-    /// <summary>"forward 5.2 to 6.0; left 8.1 to 8.6": the directions held, in seconds since the start.</summary>
+    /// <summary>
+    /// "forward 5.2 to 6.0; left 8.1 to 8.6": the directions held, in seconds since the start; then what the app's test pattern moved with no key
+    /// held, "90° left 22.6 to 39.4 (test pattern)". A run with nothing here stood untouched from its start to its end.
+    /// </summary>
     private static string Keys(List<RecordedLine> app, double start, double end)
     {
         var held = new List<string>();
@@ -553,6 +556,17 @@ public sealed class RecordingExport(Sanitiser clean)
             var turn = line.Fields.ValueKind == JsonValueKind.Object ? line.Number("turn") ?? 0 : 0;
             var name = string.Join(' ', new[] { drive > 0 ? "forward" : drive < 0 ? "back" : null, turn > 0 ? "left" : turn < 0 ? "right" : null }.OfType<string>());
             now = name.Length > 0 ? (name, line.T) : null;
+        }
+
+        // The last step ends with the pattern's own note or with the run.
+        var steps = app.Where(l => l.Kind == "event" && l.T >= start - 1.5 && l.T <= end + 1.5 && l.Text("msg")?.StartsWith("Test pattern", StringComparison.Ordinal) == true).ToList();
+        for (var i = 0; i < steps.Count; i++)
+        {
+            if (steps[i].Text("msg")!.StartsWith("Test pattern: step", StringComparison.Ordinal) && steps[i].Text("detail") is { } step && !step.StartsWith("stand", StringComparison.Ordinal))
+            {
+                var over = i + 1 < steps.Count ? Math.Min(steps[i + 1].T, end) : end;
+                held.Add(string.Create(CultureInfo.InvariantCulture, $"{step} {steps[i].T - start:0.0} to {over - start:0.0} (test pattern)"));
+            }
         }
 
         return string.Join("; ", held);

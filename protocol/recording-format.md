@@ -124,7 +124,7 @@ false.
   columns Bluetooth does not carry **empty**, `t` from the start frame; `rate_hz` is then about 5. **A reader that fits a model takes
   only runs whose `source` is `usb`.**
 - `index.csv`: `firmware` is `stock`, `rework 1.0.0` or `open 2.0.0` by the version the robot reported (`unknown` if it was never read); `settings` the
-  three pages of gains as they were at the start; `keys` the directions held with their times; `started_by`, `ended_by` from the app's
+  three pages of gains as they were at the start; `keys` the directions held with their times, and the moves of the app's test pattern (no key is held), each marked `(test pattern)`; `started_by`, `ended_by` from the app's
   recording; `note` the conductor's script and step, if one was running.
 - The gzip header carries no file name and no time, so the same recording gives the same bytes.
 
