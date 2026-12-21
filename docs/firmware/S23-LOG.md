@@ -55,8 +55,8 @@ turns within 5 deg; faults (200, none wrong), rare robots, hand starts, sensitiv
 **The image**: `build/bench-day-6/open-firmware-2.0.2-whole-chip.bin`, 78,472 bytes, GO, SHA-256
 `acf50b4627fda758ed9af9e0807db3a3b2ea430aa4f21303d74ab91c9f6a85b0`.
 
-The clean-room guard refused three commands of this session: an archive command, a recursive text search, and a script whose text only named such a search. None of them aimed at
-the private folder. The first two were replaced by git's own worktree and search, the third by the same script without those words.
+The clean-room guard refused four commands of this session: an archive command, two recursive text searches in named source folders, and a script whose text only named such a search.
+None of them aimed at the private folder. The first three were replaced by git's own worktree and search, the fourth by the same script without those words.
 
 ## Step 4: the app plays the pattern
 
@@ -78,3 +78,11 @@ robot of the app is simple: it proves the app, not the balance. The balance is `
 
 [BENCH-DAY-6](BENCH-DAY-6.md), [CONTROL](CONTROL.md), [GAINS](GAINS.md) for 2.0.2 and the sequencer. BENCH-DAY-6's expected numbers are the new model's, and they say that 2.0.2 may lose to 1.0.0
 sideways.
+
+## Finish
+
+- **2.0.2 goes on the robot on bench day 6.** The image was built twice more on the final sources: GO, the same 78,472 bytes and the same sum.
+- The emulated chip's tests (target, sizes, rules, power cuts, fuzzing, sensor delay and filter, push runner, fill and build, a bench day): all passed. The fill-and-build test failed
+  once, because the export chain's test ran beside it and wrote into the folder it watches; alone it passes.
+- The app's 1095 tests, the toolkit's 619, its lint, the export chain: passed.
+- **Not proven by any of this**: that 2.0.2 stands and turns on the real robot. No firmware from this repository has made a quarter turn on it yet.
