@@ -30,7 +30,10 @@ import world as worlds  # noqa: E402  (it also finds the data pack's model)
 import dyn  # noqa: E402  isort: skip
 
 # (name, the made-up robot's value as a factor of the nominal one, how near the fit must come)
-OTHER = {"slack": (1.4, 0.15), "kv": (0.88, 0.08), "lag": (1.0, 0.5)}
+# The slack, since F3: the body feels the drive through its springy train and no longer through the slack (dyn.sway), so the slack's size shows only
+# in how the motor runs while it is free. That there is one shows clearly (the misfit nearly doubles without it); how big, hardly: between 4 and 17
+# counts the misfit of these runs changes by 7 % (F3-LOG, step 4). The fit must come within half; it was 15 % while the body felt the slack.
+OTHER = {"slack": (1.4, 0.5), "kv": (0.88, 0.08), "lag": (1.0, 0.5)}
 
 
 def robot() -> dict:

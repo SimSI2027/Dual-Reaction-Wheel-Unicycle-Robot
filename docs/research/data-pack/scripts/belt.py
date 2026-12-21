@@ -16,6 +16,7 @@ Needs numpy, matplotlib and scipy.
 from __future__ import annotations
 
 import json
+import math
 import multiprocessing
 import sys
 
@@ -179,9 +180,16 @@ def windows(runs):
 
 
 def predict(p, data, sub=2):
-    """counts travelled and body rate over the next AHEAD ticks; the equations of dyn.belt_step"""
+    """counts travelled and body rate over the next AHEAD ticks; the equations of dyn.belt_step. With p['sway'] = (Hz, damping ratio) the body
+    feels the motor's speed through the springy drive train (dyn.sway); those two numbers are drive_sway.py's and are not fitted here."""
     U, V, R, TH = data
     n, h = len(U), T / sub
+    springy = "sway" in p
+    if springy:
+        w, z = 2 * math.pi * p["sway"][0], p["sway"][1]
+        wd = w * math.sqrt(max(1 - z * z, 1e-9))
+        e, co, si = math.exp(-z * w * h), math.cos(wd * h), math.sin(wd * h)
+        vr, ar = np.zeros(n), np.zeros(n)
     whole, part = int(p["lag"]), p["lag"] - int(p["lag"])
     torque, gap, wheel, felt, gone = (np.zeros(n) for _ in range(5))
     v = V[:, BEFORE - 3:BEFORE].mean(1)
@@ -210,10 +218,15 @@ def predict(p, data, sub=2):
             rest = np.where(np.abs(gap) > p["slack"] / 2, gap - np.sign(gap) * p["slack"] / 2, 0.0)
             wheel, gap = wheel + rest * sub, gap - rest
             new = felt + (wheel - felt) * share(p["stretch"])
+            if springy:
+                d, dd = vr - x, ar
+                swayed, ar = x + e * (d * co + (dd + z * w * d) / wd * si), e * (dd * co - (w * w * d + z * w * dd) / wd * si)
             if k >= BEFORE:
-                rate = rate + (W2 * lean + p["cv"] * new) * h + p["c"] * (new - felt)
+                rate = rate + (W2 * lean + p["cv"] * new) * h + p["c"] * ((swayed - vr) if springy else (new - felt))
                 lean = lean + rate * h
             felt = new
+            if springy:
+                vr = swayed
         if k >= BEFORE:
             counts[:, k - BEFORE], rates[:, k - BEFORE] = gone, rate
     return counts, rates
@@ -251,18 +264,20 @@ def fit(job):
     return params(q), cost(q)
 
 
-def fit_all(ids=None, draws=14) -> dict:
-    """the nominal fit, the same without a gap, and 14 fits to runs drawn at random (with repeats) for the spread. ids: only these runs"""
+def fit_all(ids=None, draws=14, keep=None) -> dict:
+    """the nominal fit, the same without a gap, and 14 fits to runs drawn at random (with repeats) for the spread. ids: only these runs.
+    keep: numbers that are not fitted and go along as they are (the drive train's spring, 'sway')"""
+    keep = dict(keep or {})
     ids = list(ids or load())
     train = [i for i in ids if i not in HELD_OUT]
     rng = np.random.default_rng(3)
-    jobs = [(train, {}, 0), (train, dict(slack=0.0, coast=.02, free=1.0), 0)]
-    jobs += [(list(rng.choice(train, len(train))), {}, k) for k in range(1, draws + 1)]
+    jobs = [(train, keep, 0), (train, dict(slack=0.0, coast=.02, free=1.0, **keep), 0)]
+    jobs += [(list(rng.choice(train, len(train))), keep, k) for k in range(1, draws + 1)]
     with multiprocessing.Pool(maxtasksperchild=1) as pool:
         fits = pool.map(fit, jobs, chunksize=1)
     runs = load()
     held = windows({i: runs[i] for i in ids if i in HELD_OUT})
-    rounded = lambda p: {n: float(f"{p[n]:.4g}") for n in NAMES}
+    rounded = lambda p: {**{n: float(f"{p[n]:.4g}") for n in NAMES}, **keep}
     return {"about": "The drive with a slack belt: equations in dyn.belt_step, fitted by scripts/belt.py --fit. Replaces the "
                      "drive part of params.json's pitch numbers; w2 and ng stay.",
             "nominal": rounded(fits[0][0]), "spread": [rounded(p) for p, _ in fits[2:]], "without_slack": rounded(fits[1][0]),

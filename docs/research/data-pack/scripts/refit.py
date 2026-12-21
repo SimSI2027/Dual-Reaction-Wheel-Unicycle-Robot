@@ -224,7 +224,7 @@ HEAD = "| Runs | " + " | ".join(f"{m}, {u}" for m, u in zip(MEASURES, UNITS)) + 
 def check() -> str:
     """The model as it is, on every session."""
     p = plant.load(belt=True)
-    side, drive = as_floats(p["side"]), {k: p["pitch"][k] for k in belt.NAMES}
+    side, drive = as_floats(p["side"]), {k: p["pitch"][k] for k in (*belt.NAMES, "sway") if k in p["pitch"]}
     lines = [row(f"{s} ({len(ids)})", errors(side, drive, ids)) for s, ids in by_session(long_runs()).items()]
     return "# How well the model describes each session\n\nRMS errors, smaller is better.\n\n" + HEAD + "\n" + "\n".join(lines) + "\n"
 
@@ -256,12 +256,13 @@ def refit(out: Path, since: str = "", quick: bool = False) -> str:
     drive = json.loads((plant.NUMBERS / "belt.json").read_text(encoding="utf-8"))
     old_side, old_drive = as_floats(params["nominal"]["side"]), dict(drive["nominal"])
     side = fit_side(old_side, side_windows(train))
+    keep = {"sway": old_drive["sway"]} if "sway" in old_drive else {}   # the drive train's spring: drive_sway.py's, not fitted here
     if quick:
-        best = min((belt.fit((train, {}, seed)) for seed in (0, 1)), key=lambda r: r[1])[0]
-        nominal = {n: float(f"{best[n]:.4g}") for n in belt.NAMES}
+        best = min((belt.fit((train, keep, seed)) for seed in (0, 1)), key=lambda r: r[1])[0]
+        nominal = {**{n: float(f"{best[n]:.4g}") for n in belt.NAMES}, **keep}
         drive = {**drive, "nominal": nominal, "spread": [along(old_drive, nominal, v) for v in drive["spread"]]}
     else:
-        drive = belt.fit_all(ids)
+        drive = belt.fit_all(ids, keep=keep)
     before, after = errors(old_side, old_drive, held), errors(side, drive["nominal"], held)
     params["spread"] = [{**v, "side": along(old_side, side, v["side"])} for v in params["spread"]]
     params["nominal"]["side"] = {k: list(v) if isinstance(v, tuple) else v for k, v in side.items()}
@@ -289,7 +290,7 @@ def refit(out: Path, since: str = "", quick: bool = False) -> str:
     lines += [f"| belt.{k} | {old_drive[k]:.4g} | {drive['nominal'][k]:.4g} |" for k in belt.NAMES]
     if at:
         lines.append(f"| balance point, roll and pitch | {was['roll_balance'] - move[0]:.2f}, {was['pitch_balance'] - move[1]:.2f} | {at[0]:.2f}, {at[1]:.2f} |")
-    lines += ["", "Not fitted: side.w2r, side.kr, pitch.w2, the noise, the older drive (see refit.py).", ""]
+    lines += ["", "Not fitted: side.w2r, side.kr, pitch.w2, the drive train's spring (belt.sway, by drive_sway.py), the noise, the older drive (see refit.py).", ""]
     text = "\n".join(lines)
     (out / "refit.md").write_text(text, encoding="utf-8", newline="\n")
     (out / "refit.json").write_text(json.dumps({"verdict": said, "held_out": {"was": before, "is": after}, "fitted_on": train, "judged_on": held}, indent=1) + "\n",
