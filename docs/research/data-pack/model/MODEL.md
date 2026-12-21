@@ -168,3 +168,17 @@ s = p.step(pwm_a, pwm_b, pwm_c)        # one 5 ms tick; s["roll"], s["gyro_yaw"]
 
 Faults can be switched on at any time: `p.held = True` (hands hold it), `p.block_a = True` (a flywheel cannot turn), `p.floor = 2.0`
 (more floor friction against turning), `p.push(roll=..., seconds=...)`. Units and signs are those of the data pack's CSV columns.
+
+## What turns the robot, and the sensor's misfit (S25, 2026-12-21)
+
+Bench day 6 did what the model of S23 did not: the heading swung 28 to 35 degrees in the first forward drive, right turns took up to 46 s, the heading crept, and after moves the
+body rocked two to four times as much front to back. Fitted again from those runs (`scripts/turning.py`, `results/turning.md`); what is new:
+
+- `side.kyv` -18: a wheel that rolls turns the body, forward to the right, by 18 deg/s2 for each count a tick. It was -2.4.
+- `side.patch` 405, 3.3, 64, 2.2, +20: the tyre holds twice as much as thought while the wheel stands, and lets go nearly three times as fast while it rolls.
+- `sense.wander` [15, 15, 0.04]: a twist about the vertical that wanders (deg/s2; more for each count a tick; Hz). What it is, is open: the USB cable is possible.
+- `sense.tilt` [2.2, -0.5]: how far the accelerometer's upright is from the gyro's, deg. In a turn the gyro then shows a pitch that is not there.
+- `tyre` 24 over 35 counts (was 36 over 25).
+
+With this the simulated 2.0.2 plays the pattern as the robot did: `results/pattern-bd6-s25.md`, 80 robots beside the three real runs. What it still gets wrong: 31 of the 80 do not finish
+(all three real runs were still up when they ended), and in the drive the body rocks less than it did (0.48 against 0.80 degrees). It is the harder test, not the kinder one.

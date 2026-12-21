@@ -32,6 +32,8 @@ typedef struct {
     double tyre_most, tyre_reach;                                                      /* dyn.tyre(): the tyre resists rolling; most 0: none */
     double patch_most, patch_reach, patch_counts, patch_viscous, patch_twist;          /* dyn.patch(): the tyre's patch holds the heading; most 0: cz, dz and czv do */
     double unrest_pitch, unrest_roll, unrest_hz;                                       /* slow pushes made from the jolts' random numbers; hz 0: none */
+    double wander_still, wander_roll, wander_hz;                                       /* a twist about the vertical that wanders; hz 0: none */
+    double tilt_roll, tilt_pitch;                                                      /* deg: how far the accelerometer's zero is off the gyro's axes */
 } params_t;
 
 typedef struct { double roll, pitch, yaw; int32_t ticks; } push_t;
@@ -50,6 +52,7 @@ typedef struct {
     double roll_z; /* dyn.tyre(): how far the tyre's resistance is built up, counts */
     double patch_z; /* dyn.patch(): how far the tyre's patch is twisted, deg */
     double unrest[2]; /* roll, pitch, in units of their sd */
+    double wander;    /* in units of its sd */
     double frac[3];
     push_t push[PUSHES];
     double lying_r, lying_th;
@@ -424,7 +427,8 @@ static void sense(port_t *w, const int32_t cnt[3], const double *n, double *out)
     double forward = dv / DT * q->metres_per_count + q->height * (dom * PI / 180), sideways = q->height * (dwr * PI / 180);
     double r = out[0] * PI / 180, p = out[1] * PI / 180, sr = sin(r), cr = cos(r), sp = sin(p), cp = cos(p);
     double gr = out[3], gp = out[4], gy = out[5];
-    const double gyro[3] = {gr * cp + gy * sp * cr, -gp + gy * sr, -gr * sp + gy * cp * cr};
+    const double tr = r - q->tilt_roll * PI / 180, tp = p - q->tilt_pitch * PI / 180; /* what the gyro's own axes lean by */
+    const double gyro[3] = {gr * cos(tp) + gy * sin(tp) * cos(tr), -gp + gy * sin(tr), -gr * sin(tp) + gy * cos(tp) * cos(tr)};
     double acc[3] = {sp * cr - cp * forward / G, sr - cr * sideways / G, cp * cr + sp * forward / G};
     if (q->body_yaw >= 0) { /* body.felt() */
         const double deg = PI / 180, axle = body_of(q).axle, above = q->height - axle, metres = q->metres_per_count / DT;
@@ -503,6 +507,11 @@ void port_step(port_t *w, double pwm_a, double pwm_b, double pwm_c, int32_t enab
         w->unrest[1] = keep * w->unrest[1] + fresh * (w->p.jolt_pitch != 0 ? noise[1] : 0);
         pr += w->p.unrest_roll * w->unrest[0];
         pp += w->p.unrest_pitch * w->unrest[1];
+    }
+    if (w->p.wander_hz > 0) {
+        const double keep = exp(-2 * PI * w->p.wander_hz * DT);
+        w->wander = keep * w->wander + sqrt(1 - keep * keep) * (w->p.jolt_yaw != 0 ? noise[2] : 0);
+        py += (w->p.wander_still + w->p.wander_roll * fabs(rolling(w))) * w->wander;
     }
     for (int i = 0; i < PUSHES; i++) {
         if (w->push[i].ticks > 0) {

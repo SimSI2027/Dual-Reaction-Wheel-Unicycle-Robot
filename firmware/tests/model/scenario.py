@@ -17,6 +17,8 @@ A scenario (JSON, scenarios/*.json):
         start / stop / button                      key 1, key 2, a click of the robot's button
         drive angle, for                           the joystick held at angle for seconds, then released
         turn  deg                                  command 10
+        turns deg: [..], then                      as the app plays its pattern: each turn once the last is over and both wheels are below 40; the run ends
+                                                   `then` seconds after the last (notes: "turn_times", a list of (asked, over))
         command code, arg                          any 79 78 command
         settings values                            a settings frame for the page shown; null leaves a value alone
         calibrate                                  79 76 C1
@@ -43,6 +45,7 @@ SCENARIOS = Path(__file__).resolve().parent / "scenarios"
 DT = worlds.DT
 HEARTBEAT_TICKS = 40
 RX_PER_TICK = 32
+FLAG_TURNING, TURN_READY = 32, 40      # the status flag; the app asks for a turn only while both reaction wheels are below this
 # M15 and M16 (questions Q27 and Q33, decided 2026-12-16): a grabbed or lifted robot whose wheels rest in the hands is no hazard. "Idle": reaction wheels below 10 units
 # and 1000 PWM, drive wheel below 5 counts a tick and 3000 PWM, in every tick since the grab. From the first tick beyond that, IDLE_STOP seconds.
 IDLE_WHEELS, IDLE_COMMANDS, IDLE_STOP = (10, 10, 5), (1000, 1000, 3000), 2.0
@@ -142,7 +145,7 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
     if robot.get("spins"):
         params = {**params, "side": {**{k: v for k, v in params["side"].items() if k != "patch"}, **worlds.SPINS}}
     if robot.get("quiet"):
-        params = {**params, "sense": {k: v for k, v in params["sense"].items() if k != "unrest"}}
+        params = {**params, "sense": {k: v for k, v in params["sense"].items() if k not in ("unrest", "wander")}}
     if "side" in robot:
         params = {**params, "side": {**params["side"], **robot["side"]}}
     if "strength" in robot:
@@ -157,6 +160,7 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
     actions = sorted(scn["actions"], key=lambda a: a["at"])
     pending, link, angle, angle_until, fault, frozen, battery = bytearray(), True, None, 0.0, "none", None, 24000
     ended_at, fault_from, every, skip, a_false = None, 0, 1, 1, {}
+    queue, then, next_turn, last_tick = None, 0.0, 0, None
     for k in range(round(scn["duration_s"] / DT)):
         t = k * DT
         button = 0
@@ -179,6 +183,8 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                 pending += joystick(angle)
             elif do == "turn":
                 pending += command(0x10, round(a["deg"] * 10))
+            elif do == "turns":
+                queue, then, rec.notes["turn_times"] = list(a["deg"]), a["then"], []
             elif do == "command":
                 pending += command(a["code"], a["arg"])
             elif do == "settings":
@@ -201,6 +207,19 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                 firmware.stub(a.get("fly_a", 0), a.get("fly_b", 0), a.get("drive", 0))
             else:
                 raise ValueError(f"unknown action {do!r}")
+        if queue is not None and k >= next_turn and not rec.flags[-1] & FLAG_TURNING:
+            times = rec.notes["turn_times"]
+            if times and times[-1][1] is None:
+                times[-1] = (times[-1][0], t)
+            if max(abs(w) for w in rec.wheels[-1][:2]) < TURN_READY:
+                if queue:
+                    pending += command(0x10, round(queue.pop(0) * 10))
+                    times.append((t, None))
+                    next_turn = k + HEARTBEAT_TICKS
+                else:
+                    queue, last_tick = None, k + round(then / DT)
+        if last_tick is not None and k >= last_tick:
+            break
         if angle is not None and t >= angle_until:
             angle = None
             if link:

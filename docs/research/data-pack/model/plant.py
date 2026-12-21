@@ -74,6 +74,7 @@ class Plant:
         self.line = [(0.0, 0.0, 0.0)] * 12             # commands on their way to the motors
         self.acts = [0.0, 0.0]                         # what the reaction wheels' drivers act on
         self.unrest = [0.0, 0.0]                       # the slow pushes now, in units of their sd
+        self.wander = 0.0                              # the wandering twist now, in units of its sd
         self.ring = (0.0, 0.0)                         # the frame's own swing at the sensor: deg, deg/s
         self.frac = [0.0, 0.0, 0.0]; self.grip = None; self.pushes = []; self.fallen = False; self.lying = None; self.t = 0
         return self.sense(0, 0, 0)
@@ -105,6 +106,10 @@ class Plant:
             sd_p, sd_r, hz = self.sen['unrest']; keep = math.exp(-2 * math.pi * hz * DT); new = math.sqrt(1 - keep * keep)
             self.unrest = [keep * q + new * x / (self.sen[k] or 1.0) for q, x, k in zip(self.unrest, (pr, pp), ('jolt_roll', 'jolt_pitch'))]
             pr += sd_r * self.unrest[0]; pp += sd_p * self.unrest[1]
+        if 'wander' in self.sen:                       # a twist about the vertical that wanders, and more so the faster the wheel rolls: deg/s2, deg/s2 per count a tick, Hz (bench day 6)
+            still, roll, hz = self.sen['wander']; keep = math.exp(-2 * math.pi * hz * DT)
+            self.wander = keep * self.wander + math.sqrt(1 - keep * keep) * py / (self.sen['jolt_yaw'] or 1.0)
+            py += (still + roll * abs(self.rolling())) * self.wander
         for q in self.pushes: pr += q[0]; pp += q[1]; py += q[2]; q[3] -= 1
         self.pushes = [q for q in self.pushes if q[3] > 0]
         hold = 1.0 if (self.held or self.fallen) else 0.0; soft = bool(self.held and self.hands); air = soft and self.held == 'air'

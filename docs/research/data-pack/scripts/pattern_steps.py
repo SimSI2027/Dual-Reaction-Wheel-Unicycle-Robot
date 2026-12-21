@@ -5,11 +5,12 @@
     python pattern_steps.py ../incoming/2026-12-21-a ../incoming/2026-12-21-b [--robots 40] [--out steps.md]
 
 A real run is one whose `keys` in runs/index.csv are the moves of the app's test pattern, at 200 Hz; a run whose recording broke off gives the steps it has.
-The simulated ones are firmware/scripts/test_pattern.py's: same firmware sources, same steps, each robot a little different, the sensor as late as computed at its worst.
-There the turns begin every 50 s, on the robot as soon as the last one is over: a step is compared with the same step, never by the clock.
+The simulated ones are firmware/scripts/test_pattern.py's: same firmware sources, same steps, robots on bench day 6's floor (bench_robot()), each a little
+different, the sensor as late as computed at its worst.
+A step is compared with the same step, never by the clock.
 
 Of each step: the fastest reaction wheel; rocking (standard deviation) sideways and front to back; how far the heading went; for a turn also how long it took:
-on the robot until the firmware called it over (or gave up, after 46 s), simulated until the heading stayed within 2 degrees of its target for the first time.
+until the firmware called it over (or gave up, after 46 s), on the robot as in the simulation.
 """
 
 from __future__ import annotations
@@ -61,32 +62,16 @@ def real(folder: Path) -> list[tuple[str, dict]]:
 
 
 def simulated(task) -> dict | None:
-    import monte_carlo
     import test_pattern as tp
-    from monte_carlo import scenario
-    number, late = task
-    p, extra = monte_carlo.robot(number, monte_carlo.BELT[0])
-    script = {"title": "bench day 6's pattern", "duration_s": tp.GO + tp.LENGTH, "robot": {},
-              "actions": [{"at": tp.GO, "do": "start"}, {"at": tp.GO, "do": "hold", "value": False}, *tp.actions()]}
-    rec = scenario.play(monte_carlo.FIRMWARE[0], script, params=p, roll=p["place"]["roll_balance"] + extra["start"][0], pitch=p["place"]["pitch_balance"] + extra["start"][1],
-                        delay_ticks=late / 5, seed=number)
-    if not rec.runs() or rec.runs()[0][1] is not None:
+    rec, _ = tp.play(*task, robot=tp.bench_robot)
+    times = rec.notes.get("turn_times", [])
+    if not rec.runs() or rec.runs()[0][1] is not None or len(times) < len(tp.TURNS) or times[-1][1] is None:
         return None
-    truth, wheel = np.array(rec.truth), np.abs(np.array(rec.wheels, float)[:, :2]).max(1)
+    truth, seen, wheel = np.array(rec.truth), np.array(rec.estimate), np.abs(np.array(rec.wheels, float)[:, :2]).max(1)
     t = np.arange(len(truth)) * 0.005 - tp.GO
-    turn_at = [tp.TURNS_AT + tp.QUARTER_S * n for n in range(len(tp.TURNS) + 1)]
-    out = {n: (a, b) for n, (a, b) in enumerate([(0, tp.FORWARD_AT), (tp.FORWARD_AT, tp.BACK_AT), (tp.BACK_AT, tp.TURNS_AT)])}
-    took = {}
-    for n, deg in enumerate(tp.TURNS):
-        k = (t >= turn_at[n]) & (t < turn_at[n + 1])
-        there = np.abs(truth[k, 2] - truth[k, 2][0] - deg) <= tp.THERE_DEG
-        took[n + 3] = float(np.argmax(there)) * 0.005 if there.any() else tp.QUARTER_S
-        out[n + 3] = (turn_at[n], turn_at[n] + max(took[n + 3], 1.0))
-    out[9] = (tp.LENGTH - END, tp.LENGTH)
-    steps = {n: measures(t, truth[:, 0], truth[:, 1], truth[:, 2], wheel, a, b) for n, (a, b) in out.items()}
-    for n, x in took.items():
-        slot = (t >= turn_at[n - 3]) & (t < turn_at[n - 2])
-        steps[n] |= {"took": x, "turned": float(truth[slot, 2][-200:].mean() - truth[slot, 2][0])}  # where it had got to when the next step began
+    edges = [0.0, tp.FORWARD_AT, tp.BACK_AT, *(x - tp.GO for x, _ in times), times[-1][1] - tp.GO]
+    steps = {n: measures(t, seen[:, 0], seen[:, 1], truth[:, 2], wheel, x, y) for n, (x, y) in enumerate(zip(edges, edges[1:]))}  # the angles as the robot reads them, as in its recordings
+    steps[9] = measures(t, seen[:, 0], seen[:, 1], truth[:, 2], wheel, t[-1] - END, t[-1])
     return steps
 
 
@@ -111,6 +96,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("sessions", nargs="+", type=Path)
     parser.add_argument("--robots", type=int, default=40)
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--library", type=Path, help="another firmware than the one here: a library fwcore.build() made of its sources")
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
     runs = [r for folder in args.sessions for r in real(folder)]
@@ -118,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
     import delay_proof
     import monte_carlo
     late = delay_budget.budget()["gate_us"] / 1000
-    with multiprocessing.Pool(initializer=delay_proof.prepare, initargs=(str(monte_carlo.fwcore.build()), monte_carlo.SLACK)) as pool:
+    with multiprocessing.Pool(initializer=delay_proof.prepare, initargs=(str(args.library or monte_carlo.fwcore.build()), monte_carlo.SLACK)) as pool:
         robots = [r for r in pool.map(simulated, [(delay_proof.FIRST + n, late) for n in range(args.robots)], chunksize=1) if r]
     text = f"{len(runs)} real runs of the pattern beside {len(robots)} of {args.robots} simulated robots that made it whole.\n\n{table(runs, robots)}\n"
     print(text)

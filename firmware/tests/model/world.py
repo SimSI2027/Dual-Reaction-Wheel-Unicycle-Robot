@@ -73,7 +73,7 @@ def parameters(variant: int = 0, ideal: bool = False, roll_balance: float | None
     return p
 
 
-def raw_sensor(s: dict, v: float, om: float, wr: float, wy: float, previous: tuple[float, float, float, float], noise, axle: float | None) -> list[int]:
+def raw_sensor(s: dict, v: float, om: float, wr: float, wy: float, previous: tuple[float, float, float, float], noise, axle: float | None, tilt=(0.0, 0.0)) -> list[int]:
     """gyro x y z, accel x y z in counts, from plant.py's angles and rates, the speeds now and one tick ago. axle: its height, for the
     body's full motion; None: small angles."""
     dv, dom, dwr, dwy = ((now - before) / DT for now, before in zip((v, om, wr, wy), previous))
@@ -86,6 +86,8 @@ def raw_sensor(s: dict, v: float, om: float, wr: float, wy: float, previous: tup
         metres = METRES_PER_DRIVE_COUNT / DT
         accel = list(body.felt(r, p, *(math.radians(x) for x in (wr, om, wy, dwr, dom, dwy)), metres * v, metres * dv, axle, SENSOR_HEIGHT_M - axle))
     gr, gp, gy = s["gyro_roll"], s["gyro_pitch"], s["gyro_yaw"]
+    r, p = r - math.radians(tilt[0]), p - math.radians(tilt[1])  # what the gyro's own axes lean by: the accelerometer's zero is off (S25, sense.tilt)
+    sr, cr, sp, cp = math.sin(r), math.cos(r), math.sin(p), math.cos(p)
     gyro = [gr * cp + gy * sp * cr, -gp + gy * sr, -gr * sp + gy * cp * cr]
     return [clamp(g + b) for g, b in zip(gyro, GYRO_BIAS_COUNTS)] + [
         clamp(a * ONE_G + ACCEL_NOISE_COUNTS * n) for a, n in zip(accel, noise)]
@@ -108,7 +110,7 @@ class Reference:
         now = (self.plant.rolling(), self.plant.p["om"], self.plant.s["wr"], self.plant.s["wy"])
         in_air = self.plant.held == "air"  # the wheel turns without moving the body, so the accelerometer feels nothing of it
         seen, before = ((0.0, *x[1:]) if in_air else x for x in (now, self.previous))
-        out = raw_sensor(s, *seen, before, self.rng.standard_normal(3), self.axle)
+        out = raw_sensor(s, *seen, before, self.rng.standard_normal(3), self.axle, self.plant.sen.get("tilt", (0.0, 0.0)))
         self.previous = now
         return out
 
@@ -207,7 +209,8 @@ def flatten(params: dict) -> list[float]:
     side, pitch, sense, place = params["side"], params["pitch"], params["sense"], params["place"]
     return [*side["fa"], *side["fb"], *(side[k] for k in SIDE), *(pitch.get(k, 0.0) for k in PITCH), *(pitch.get(k, -1.0) for k in BELT), *(sense[k] for k in SENSE),
             *(place[k] for k in PLACE), SENSOR_HEIGHT_M, METRES_PER_DRIVE_COUNT, ACCEL_NOISE_COUNTS, *GYRO_BIAS_COUNTS,
-            *(params.get("body", {}).get(k, -1.0) for k in BODY), *side.get("rise", (0.0, 0.0)), *side.get("vib", (0.0, 0.0, 0.0)), *pitch.get("sway", (0.0, 0.0)), *pitch.get("tyre", (0.0, 0.0)), *side.get("patch", (0.0,) * 5), *sense.get("unrest", (0.0, 0.0, 0.0))]
+            *(params.get("body", {}).get(k, -1.0) for k in BODY), *side.get("rise", (0.0, 0.0)), *side.get("vib", (0.0, 0.0, 0.0)), *pitch.get("sway", (0.0, 0.0)), *pitch.get("tyre", (0.0, 0.0)), *side.get("patch", (0.0,) * 5), *sense.get("unrest", (0.0, 0.0, 0.0)), *sense.get("wander", (0.0, 0.0, 0.0)),
+            *sense.get("tilt", (0.0, 0.0))]
 
 
 def clamp(x: float) -> int:
