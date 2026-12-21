@@ -347,6 +347,8 @@ public sealed class UnicycleSafetyTests
         using var rig = new UniRig();
         rig.ReadyToStart();
         Assert.False(rig.Safety.SetRunLimit(TimeSpan.FromMinutes(5)));
+        Assert.False(rig.Safety.SetRunLimit(TimeSpan.FromMinutes(10)));
+        Assert.True(rig.Safety.SetRunLimit(TimeSpan.FromMinutes(7))); // bench day 6's one test pattern
         Assert.True(rig.Safety.SetRunLimit(TimeSpan.FromSeconds(10)));
         rig.Safety.RequestStart("test");
         rig.Idle(25);

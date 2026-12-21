@@ -147,6 +147,26 @@ def test_starts(tmp: Path) -> None:
     assert r["starts"]["new"]["refused"] == 3
 
 
+def test_pattern(tmp: Path) -> None:
+    """Bench day 6: one run stands, drives, turns and stands again. Its end is compared as a standing run; its start's wheel peak goes along."""
+    folder = session(tmp / "2026-01-07-a", [
+        dict(), dict(), dict(),
+        dict(firmware=cf.NEW, seconds=200.0, keys="forward 10.0 to 11.0", early=80.0, wheel=40.0, until=130.0, rock=(0.05, 0.2)),
+        dict(firmware=cf.NEW, seconds=50.0, keys="forward 10.0 to 11.0"),                      # ended before its last stand: a start, nothing more
+    ])
+    r, runs = compared(folder)
+    assert not r["runs"]["new"] and r["starts"]["new"]["of"] == 2
+    runs += [cf.stand_of(x, 10.0, 60.0) for x in runs if x.keys.strip() and x.seconds >= 70.0]
+    r = cf.compare(runs, {})
+    (part,) = r["runs"]["new"]
+    assert part.part and part.name.endswith(", last 60 s") and part.seconds == 60.0
+    assert r["starts"]["new"] == {"good": 2, "of": 2, "refused": 0, "ended_by_user": 0}, r["starts"]   # the part is no start of its own
+    assert part.values["peak"] == 80.0 and part.values["peak_late"] == 40.0, part.values                 # the start's first second, then the rest of its ten; 5 at the end
+    near(part.values["rock_roll"], 0.05, 0.02)
+    near(part.values["rock_pitch"], 0.2, 0.02)
+    assert part.values["settle"] == 0.0, part.values                                                      # the turning before it is not in it
+
+
 def test_bluetooth(tmp: Path) -> None:
     """One firmware over USB, one over Bluetooth: both are read at 5 a second."""
     r, runs = compared(session(tmp / "2026-01-06-a", [dict(), dict(firmware=cf.NEW, bluetooth=True)]))

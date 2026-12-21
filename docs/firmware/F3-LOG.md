@@ -9,7 +9,8 @@ retune, build 2.0.1, and write one short test pattern for the next bench session
 Before any change: `host_tests.py` ALL PASSED on commit `f79200b`.
 
 The clean-room guard blocked one shell command of this session (a recursive text search started from the repository's root, which also holds what
-this mode may not see). Nothing private was read or looked for; the search was done with the search tool on named folders instead.
+this mode may not see), and a second one of the same kind in step 5 (a recursive search under `app/`). Nothing private was read or looked for; both
+searches were done with `git grep` on named folders instead, as the guard's message says.
 
 ## Step 1: the model, fitted again from every 200 Hz run of 19 and 20 December (done)
 
@@ -153,11 +154,11 @@ Simulated under these limits (`bench_day_runs.py --runs 60`, belt model): no run
 turn takes the wheels to 47 (middle) and 68 (worst), a 90 deg turn to 64 and 81. `dotnet test`: 1019 passed; toolkit: 619 passed, ruff clean.
 The build wrote its output where the app's project file puts it (the build folder that this mode does not read); nothing was read from there.
 
-### Still to do in this step
+### The spec
 
-The spec's SF-3, SF-14 and CT-12: next commit.
+SF-3, SF-14 and CT-12 say the new limits and rules since the commit after this one (step 3, "The spec, the questions, CI").
 
-## Step 3: the retune (control law done; campaigns and documents follow)
+## Step 3: the retune
 
 ### What was wrong with 2.0.0, front to back: a spring the model did not have
 
@@ -344,3 +345,83 @@ with the sensor up to 10 ms late, 1 of 500 runs ended by the app's limits at 8.1
 M9's full turn on floor 1 ends 1.9 deg off at 95 % (limit 2): a thin margin, said here.
 
 `fill_and_build.py` takes the version from `fw_defs.h`, names the file by it and writes to `build/bench-day-6/`.
+
+**The model's bookkeeping.** `refit.py`'s self-test (`test_refit.py`) had not been run since the model got its spring, and failed: the belt fit knew
+no spring and read the made-up robot's motor gain 14 % wrong. `belt.py` now predicts with `sway` when the model has it and keeps the two numbers as
+they are (they are `drive_sway.py`'s; "not fitted" in the report). One thing changed for good: with the spring the body no longer feels the belt's
+slack, so the slack's *size* hardly shows in recordings (the misfit of the test's runs changes by 7 % between 4 and 17 counts; without any slack it
+nearly doubles). The self-test asks for the slack within half instead of 15 %, and says why.
+
+**Everything in CI's list, on the final sources** (commit of this entry): `host_tests.py` and `host_tests.py --sanitize` ALL PASSED;
+`design_control.py --check`; `monte_carlo.py --runs 200 --least 0.985`; `fault_campaign.py --runs 200` (0 wrong); `sensitivity.py --quick`;
+`bench_day_runs.py --runs 60`; `delay_budget.py --check`, `delay_proof.py --check` and `--quick`; `hand_starts.py --quick` (hands from pinched to
+restless: 153 of 160 starts taken, 96 %; 2.0.0: 127; none of the taken starts falls or is stopped); `test_compare_firmware.py --must`;
+`rare_robots.py`; `soak.py --runs 8 --minutes 10` (8 of 8); `test_export_chain.py --must`; `test_refit.py`; `build_target.py`, `test_target.py`
+(100 checks on the linked programs), `budget.py`; `test_rules.py` (25 faults on the emulated chip), `test_power.py --cuts 20`, `fuzz.py --jobs 1`,
+`test_sensor_delay.py`, `test_sensor_filter.py`, `test_push_runner.py`, `test_fill_and_build.py`, `test_bench_day.py --robots 1`. The app's 1019 and
+the toolkit's 619 tests pass.
+
+**The build.** `python firmware/scripts/fill_and_build.py`: "GO as far as the PC can tell. 2.0.1 for the whole chip:
+`build/bench-day-6/open-firmware-2.0.1-whole-chip.bin`, 78,428 bytes", **SHA-256 `26755abcf1336599588e19d0a29d2b728ddc87390deca914c0f918edb1acd4a1`**,
+twice the same. On the emulated chip, sensor 8.1 ms late: confirmed itself lying down, stood 20 s, took a push (lean 1.3 deg at most), drove 0.25 m
+forward, stopped. Nothing was written to a robot; that needs the owner's flash approval on the day.
+
+## Step 5: one test pattern for bench day 6 (20 December 2026)
+
+[BENCH-DAY-6](BENCH-DAY-6.md): one write, then after one hand release: stand 10 s, forward 1 s, back 1 s, 90 deg left, 90 deg right, a full turn,
+stand 60 s; three times, recorded at 200 readings a second; then `compare_firmware.py` against the three runs of 1.0.0.
+
+- **The full turn is four quarter turns.** The app's approved turns are 15, 45 and 90 deg; a single 360 deg would be a new frame. Bench day 5 did
+  the same.
+- **CoS decision CD-26: a run length of 420 s in the app and the toolkit**, for this pattern only. The pattern cannot fit into the longest run
+  there was (120 s): it stands 70 s by itself. In simulation (`test_pattern.py`, 60 robots on floors that hold one to two times what the recorded one
+  does, sensor 8.1 ms late) it takes 258 s in the middle and 406 s at most. **The ledger forbids unicycle runs over 120 s without a written plan and
+  the owner's approval**: BENCH-DAY-6 is the plan and asks for that approval on the day, typed; nothing runs that long before. Changed:
+  `UnicycleProfile.RunLimits`, `uni_drive.RUN_LIMITS`, `protocol/test-vectors.json`, one test. The line `--limit 3|10|30` in `.claude/CLAUDE.md` is the
+  owner's to change.
+- **`firmware/scripts/test_pattern.py`** (in CI, 20 robots): the pattern in simulation. 60 of 60 robots made all of it; 349 of 360 quarter turns
+  ended within 5 deg (0.5 deg off in the middle); wheels 71 in the middle and 80 at most in the turns, 14 and 27 in the first 10 s, 13 and 20 in the
+  last 50 s; rocking in the last 50 s 0.10 deg sideways and 0.19 deg front to back in the middle (0.33 and 0.36 at most).
+- **`compare_firmware.py --pattern 10 60`**: the last 60 s of a pattern are measured as a standing run, with the wheel peak of its first 10 s; the
+  whole run counts as one start. Without it a run with keys gave no numbers at all. Test added.
+- **Not built, and said in the plan:** the app has no sequencer in this repository. The bench session plays the table through the app's own
+  controls, as it played bench day 5's data runs; how it did that is in its own tools, which a clean-room session cannot see. An automatic sequencer
+  inside the app would send movement frames with no key held, which is a change of the app's transmit rules and needs the owner's approval first.
+
+## Finish
+
+**What was wrong with 2.0.0.** (1) The model had no springy drive train (18.8 Hz, lightly damped), so its drive law looked calm in simulation and
+rocked on the robot. (2) The wheel limits (control ceiling 70, stops at 60 and 72) were set from caution: in the falls both wheels sat at the
+ceiling of 70 with the holding command and nothing more (the ceiling took the torque, not the motors), and the stops ended runs that were healthy. (3) The heading hold fought a steady pull with bursts that stacked on one wheel. (4) Every
+start began from a stored zero up to a degree off the real balance point. (5) Hands that held on a moment too long were taken for a runaway.
+
+**What changed in 2.0.1.** The model fitted again from the 200 Hz runs (drivers' rise, motors' delay, the spring, what the motors can do). The drive
+law retuned on it, with the friction fed forward by direction. The wheel stage no longer reverses a motor for every wish; the sideways share wins
+near the ceiling. The run starts from the angle it is held at and trims fast in the first seconds. More sideways damping. The heading hold has a
+dead band, lets the wheels down between bursts, and tells a body that is held from one that was thrown. The held-start rule asks whether the body's
+own motion explains the wheels' speed.
+
+**The new limits, and why** (CD-22): the firmware stops at a reaction wheel of 90 for 1 s, 100 for 0.5 s, 110 at once (were 60, 72, 85); the control
+ceiling is 80 fading to 95 (was 70); the app stops above 100 (was 72). Measured in the recordings: the fastest wheel ran 113 units with no bend in the
+line of the holding command (556 PWM of 3500 at 70); the hardest pushes were as hard at 100 units as at 40; by the fitted line 86 % of the push at
+rest is left at 100; the battery (24.6 to 24.2 V, sagging to 23.0 V in the falls) did not weaken them. The stop at once, 110, is still inside what
+was recorded, so nothing about the motors is carried on beyond the data. Kept: the lean stop, link loss, low battery,
+Space and B.
+
+**Simulated 2.0.1 against 1.0.0 on the robot** (20 simulated robots, 30 s standing, `compare_firmware.py`'s own measures):
+
+| | 1.0.0, robot | 2.0.0, robot | 2.0.1, simulated |
+|---|---|---|---|
+| Wheel peak | 29 (28 to 30) | 40 | **13** (7 to 24) |
+| Rocking sideways | 0.153 deg | 0.27 deg | **0.084 deg** (0.04 to 0.30) |
+| Rocking front to back | 0.275 deg | 0.56 deg | **0.248 deg** (0.18 to 0.42) |
+| Starts | 3 of 3 | 7 of 17 | 20 of 20; from hands, pinched to restless: 96 % taken, none of them lost |
+| Turns of 90 deg | | | 197 of 200 within 5 deg; a full turn in 73 s (recorded floor) to 128 s (twice the grip) |
+
+**How far to trust it.** The wheel peak and the sideways rocking have room to spare. **Front to back does not**: the model read 2.0.0's rocking
+1.8 times too low, and if it reads 2.0.1 as badly, 2.0.1 rocks 0.35 to 0.45 deg there and loses to 1.0.0 on that one measure. The steady heading
+drift seen on the robot (0.35 deg a second) is not in the model either. Both are the first things BENCH-DAY-6 looks at.
+
+**Open, for the owner:** the flash approval and the 420 s run on the day (BENCH-DAY-6); Q49 (M21's let-down); the two sentences in
+`.claude/CLAUDE.md` about which firmware is on the robot, and its `--limit` line. Not released. `docs/firmware/CONTROL.md` and `GAINS.md` still
+describe 2.0.0's law in places; the spec, the questions and this log are current.

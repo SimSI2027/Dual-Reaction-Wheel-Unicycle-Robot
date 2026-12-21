@@ -45,8 +45,9 @@ from .unicycle import angle_change
 # The app's calm settings (protocol/devices/unicycle.yaml, calm_settings). Never sent from here.
 CALM_PAGES = ((700, 3, 33, 5, 13), (32, 9, 3, 1400, 3), (40, 390, 64, 25, 30))
 
-# seconds; the first is the default; 60 and 120: owner's approval 2026-12-20
-RUN_LIMITS = (3, 10, 30, 60, 120)
+# seconds; the first is the default; 60 and 120: owner's approval 2026-12-20;
+# 420: bench day 6's one test pattern (owner's order, 2026-12-20)
+RUN_LIMITS = (3, 10, 30, 60, 120, 420)
 START_TOLERANCE = 1.0  # degrees from both balance zeros
 START_HOLD = 1.5  # seconds within that tolerance
 START_STEP = 0.6  # degrees between two status lines; more means it is tipping

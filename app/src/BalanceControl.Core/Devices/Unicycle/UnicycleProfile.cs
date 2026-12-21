@@ -65,7 +65,8 @@ public sealed class UnicycleProfile : IDeviceProfile
         // 100: from what the motors were measured to do (owner's decision 2026-12-20, F3-LOG CD-22; was 72, before that 60). Open firmware 2.0.1 stops
         // by itself at 90 for 1 s, 100 for 0.5 s and 110 at once; an older firmware keeps its own, lower stops.
         StopWheel = 100,
-        RunLimits = [TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(120)], // 60 and 120 s: owner's approval, bench day 5
+        RunLimits = [TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(120),
+            TimeSpan.FromSeconds(420)], // 60 and 120 s: owner's approval, bench day 5; 420 s: the one test pattern of bench day 6 (owner's order, 2026-12-20)
         CutoffBattery = 22.2,
     };
 

@@ -144,6 +144,10 @@ jobs:
         if: success() || failure()
         run: python3 docs/research/data-pack/scripts/test_compare_firmware.py --must
         timeout-minutes: 5
+      - name: Bench day 6's one test pattern, 20 robots (F3)
+        if: success() || failure()
+        run: python3 firmware/scripts/test_pattern.py
+        timeout-minutes: 5
       - name: The rare robots that once fell
         if: success() || failure()  # a red step above must not hide this one
         run: python3 firmware/scripts/rare_robots.py

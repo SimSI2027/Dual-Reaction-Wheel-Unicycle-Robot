@@ -23,6 +23,11 @@ the comparison as long as the same firmware has free ones; if it has none they a
 If a run came over Bluetooth (5 readings a second instead of 200) every run is read at 5 a second, so that both firmwares are looked at through the same
 keyhole; the way is then not known.
 
+--pattern FIRST LAST (bench day 6: --pattern 10 60): a run with keys that is FIRST + LAST seconds or longer is one test pattern, which stands FIRST
+seconds after the start and LAST seconds at its end. Its end is then measured as a standing run of its own, named "<run>, last <LAST> s"; its two
+wheel peaks also take in the first FIRST seconds, where the start is. The whole run still counts as one start, and its driving and turning are not
+compared: firmware 1.0.0 has no such runs.
+
 The middle of the runs is compared (median). "Apart" = every run of one firmware lies on the same side of every run of the other, with three of each at least.
 """
 
@@ -77,6 +82,8 @@ class Run:
     columns: dict[str, np.ndarray] = field(repr=False, default_factory=dict)
     values: dict[str, float] = field(default_factory=dict)
     settled: bool = True
+    part: bool = False                              # the standing end of a test pattern (--pattern): no start of its own
+    start_peaks: tuple[float, float] | None = None  # of that pattern's first seconds: the wheel peak, and the one later than 2 s
 
     @property
     def standing(self) -> bool:
@@ -159,6 +166,8 @@ def measure(run: Run, coarse: bool) -> None:
     wheel = np.maximum(np.abs(c["fly_a"]), np.abs(c["fly_b"]))
     v = run.values
     v["peak"], v["peak_late"] = float(wheel[on].max()), float(wheel[on & (t > EARLY)].max())
+    if run.start_peaks:
+        v["peak"], v["peak_late"] = max(v["peak"], run.start_peaks[0]), max(v["peak_late"], run.start_peaks[1])
     away = smooth(wheel[on], round(MEAN_S / step)) > STILL_WHEEL
     for axis in ("roll", "pitch"):
         x = c[axis]
@@ -173,6 +182,17 @@ def measure(run: Run, coarse: bool) -> None:
         way = np.cumsum(c["drive"][moved]) * MM_PER_COUNT
         v["way_end"], v["way_most"] = abs(float(way[-1])), float(np.abs(way).max())
         v["turned"] = abs(float(c["yaw"][moved][-1] - c["yaw"][moved][0]))
+
+
+def stand_of(run: Run, first: float, last: float) -> Run:
+    """The standing end of a test pattern as a run of its own: its last `last` seconds, and the wheel peaks of its first `first` seconds."""
+    c, begins = run.columns, run.seconds - last
+    wheel, keep = np.maximum(np.abs(c["fly_a"]), np.abs(c["fly_b"])), c["t"] >= begins
+    cut = {k: v[keep] for k, v in c.items()}
+    cut["t"] = cut["t"] - begins
+    early = (c["t"] >= 0) & (c["t"] <= first)
+    peaks = (float(wheel[early].max()), float(wheel[early & (c["t"] > EARLY)].max()))
+    return Run(f"{run.name}, last {last:g} s", run.firmware, last, run.ended_by, run.reason, "", run.cable, run.bluetooth, run.simulated, cut, part=True, start_peaks=peaks)
 
 
 def chosen(runs: list[Run], firmware: str) -> tuple[list[Run], bool]:
@@ -200,8 +220,9 @@ def compare(runs: list[Run], refused: dict[str, int], old: str = OLD, new: str =
         rows[key] = row
     starts = {}
     for side, name in (("old", old), ("new", new)):
-        each = [r.start for r in runs if r.firmware == name and r.start]
-        starts[side] = {"good": each.count("good"), "of": len(each), "refused": refused.get(name, 0), "ended_by_user": sum(r.firmware == name and not r.start for r in runs)}
+        whole = [r for r in runs if r.firmware == name and not r.part]
+        each = [r.start for r in whole if r.start]
+        starts[side] = {"good": each.count("good"), "of": len(each), "refused": refused.get(name, 0), "ended_by_user": sum(not r.start for r in whole)}
     if all(s["of"] for s in starts.values()):
         starts["points"] = 100 * (starts["new"]["good"] / starts["new"]["of"] - starts["old"]["good"] / starts["old"]["of"])
     return {"old": old, "new": new, "runs": {"old": a, "new": b}, "cable": {"old": cable_a, "new": cable_b}, "coarse": coarse, "metrics": rows, "starts": starts, "unknown_refused": refused.get("unknown", 0)}
@@ -307,6 +328,7 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--old", default=OLD, help=f"firmware of the left column (default: {OLD})")
     ap.add_argument("--new", default=NEW, help=f"firmware of the right column (default: {NEW})")
     ap.add_argument("--simulate", type=int, default=0, metavar="N", help="add N runs of 2.0.0 on simulated robots (needs a C compiler, as the firmware's tests do)")
+    ap.add_argument("--pattern", nargs=2, type=float, metavar=("FIRST", "LAST"), help="runs with keys are test patterns that stand FIRST s at the start and LAST s at the end; the end is compared")
     ap.add_argument("--out", type=Path, help="write the report to this file too")
     args = ap.parse_args(argv)
     runs, refused = [], {}
@@ -324,6 +346,8 @@ def main(argv: list[str]) -> int:
         raise SystemExit(f"no such run: {', '.join(sorted(unknown))}. There are: {', '.join(r.name for r in runs)}")
     others = sorted({r.firmware for r in runs} - {args.old, args.new})
     runs = [r for r in runs if r.name not in args.leave and r.firmware in (args.old, args.new)]
+    if args.pattern:
+        runs += [stand_of(r, *args.pattern) for r in runs if r.keys.strip() and r.seconds >= sum(args.pattern)]
     result = compare(runs, refused, args.old, args.new)
     text = report(result, runs)
     if others:
