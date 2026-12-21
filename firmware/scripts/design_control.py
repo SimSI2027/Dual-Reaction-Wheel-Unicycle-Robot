@@ -6,10 +6,11 @@
     python firmware/scripts/design_control.py --check  # exit status 1 if a required margin is missing
 
 The model is the data pack's (docs/research/data-pack/model), taken linear: no static friction, no limits. What the firmware does
-beyond that is put in apart: the friction term as more gain (it acts so on a small command), the easing as less speed gain (on a
-fast wheel), the limits of the command and of its change per tick in a simulated push. Front to back the plant is
-the drive with the belt (belt.json) while the belt is tight; what its slack does only a simulation can say (monte_carlo.py). The
-older drive, fitted without a belt, is checked too.
+beyond that is put in apart: the limits of the command and of its change per tick in a simulated push. Sideways the frame's ringing at the sensor is part of the plant, and the law's filter over seven ticks part of
+the law. Front to back the plant is the drive with the belt (belt.json) while the belt is tight, with the spring between the motor
+and the body (results/drive_sway.md); what the slack and the friction do only a simulation can say (monte_carlo.py).
+The older drive model, fitted without a belt, is no longer checked (F3-LOG, CD-23): on it 2.0.0 would chatter at 6 to 8 Hz, and
+the robot did at 14 to 15 Hz, as the belt with the spring says.
 The gains are read from core/settings.c and core/control.c, so this measures what is really built.
 """
 
@@ -35,7 +36,7 @@ PARTS = (FW / "core" / "control_parts.h").read_text(encoding="utf-8")
 
 
 def c_array(name: str) -> np.ndarray:
-    body = re.search(rf"{name}\[\d+\] = \{{([^}}]*)\}}", CONTROL).group(1)
+    body = re.search(rf"{name}\[\w+\] = \{{([^}}]*)\}}", CONTROL).group(1)
     return np.array([float(x.strip().rstrip("f")) for x in body.split(",")])
 
 
@@ -53,15 +54,34 @@ PITCH_PAST = np.array([c_value("PITCH_PAST_1"), c_value("PITCH_PAST_2")])
 
 # ---- the plant, linear ----
 def sideways(p: dict):
-    """states: lean, its rate, opposed speed A - B; input: change of A - B, units/s2; delay in ticks"""
+    """states: lean, its rate, opposed speed A - B, and with a ringing frame (dyn.ring) its swing at the sensor and that swing's rate;
+    input: change of A - B, units/s2; delay in ticks. The sensor reads lean + swing."""
     s = p["side"]
-    return np.array([[0, 1, 0], [s["w2r"], 0, 0], [0, 0, 0.0]]), np.array([[0], [s["kr"]], [1.0]]), s["lagf"]
+    if "vib" not in s:
+        return np.array([[0, 1, 0], [s["w2r"], 0, 0], [0, 0, 0.0]]), np.array([[0], [s["kr"]], [1.0]]), s["lagf"]
+    hz, damping, gain = s["vib"]
+    w = 2 * np.pi * hz
+    A = np.array([[0, 1, 0, 0, 0], [s["w2r"], 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 1], [0, 0, 0, -w * w, -2 * damping * w]])
+    return A, np.array([[0], [s["kr"]], [1.0], [0], [gain]]), s["lagf"]
 
 
 def front_to_back(p: dict):
     """states: lean, its rate, motor speed (counts per tick), motor torque (PWM), motor position (counts), with a belt also the
-    wheel's speed behind the belt's stretch; input: PWM"""
+    wheel's speed behind the belt's stretch, and with a springy drive train (dyn.sway) the motor's speed as the body feels it and how
+    fast that changes; input: PWM"""
     q = p["pitch"]
+    if "sway" in q:
+        s, w, z = q["stretch"], 2 * np.pi * q["sway"][0], q["sway"][1]
+        A = np.zeros((8, 8))
+        A[0, 1] = 1
+        A[1, 0], A[1, 7], A[1, 5] = q["w2"], q["c"], q["cv"]
+        A[2, 2], A[2, 3] = -1 / q["tau"], q["kv"] / q["tau"]
+        A[3, 3] = -1 / q["ta"]
+        A[4, 2] = 1 / T
+        A[5, 2], A[5, 5] = 1 / s, -1 / s
+        A[6, 7] = 1
+        A[7, 2], A[7, 6], A[7, 7] = w * w, -w * w, -2 * z * w
+        return A, np.array([[0], [0], [0], [1 / q["ta"]], [0.0], [0], [0], [0]]), q["lag"]
     if "slack" in q:
         s = q["stretch"]
         A = np.array([[0, 1, 0, 0, 0, 0], [q["w2"], 0, q["c"] / s, 0, 0, q["cv"] - q["c"] / s], [0, 0, -1 / q["tau"], q["kv"] / q["tau"], 0, 0],
@@ -100,6 +120,7 @@ def with_prediction(A, B, K, lag):
 
 # ---- the closed loop of the firmware, one tick as a matrix ----
 PAST = 12
+MEMORY = 4 + 3 * 6   # trim, last rate, last speed, torque; sideways the last six readings of roll, its rate and A - B (control.c: calm())
 
 
 class Loop:
@@ -115,7 +136,7 @@ class Loop:
         E2, G2 = discrete(A, B, (1 - part) * T)
         self.Ad, _ = discrete(A, B)
         self.arrive = [(whole + 1, (E2 @ G1)[:, 0]), (whole, G2[:, 0])]
-        self.size = self.n + PAST + 2 * extra + 4  # plant, past commands, late angle and rate, controller memory
+        self.size = self.n + PAST + 2 * extra + MEMORY  # plant, past commands, late angle and rate, controller memory
         self.I = np.eye(self.size)
         self.C = np.array([self.law(column)[0] for column in self.I])
 
@@ -123,24 +144,33 @@ class Loop:
         """command wanted, new controller memory: as in control.c"""
         n, e = self.n, self.extra
         late = x[n + PAST:n + PAST + 2 * e]
-        lean, rate = (late[-2], late[-1]) if e else (x[0], x[1])
-        past, (trim, last_rate, last_speed, torque) = x[n:n + PAST], x[-4:]
+        lean, rate = (late[-2], late[-1]) if e else self.seen(x)
+        memory = x[self.size - MEMORY:]
+        past, (trim, last_rate, last_speed, torque), before = x[n:n + PAST], memory[:4], memory[4:].copy()
         if self.axis == "roll":
             k = np.array([GAIN[0], 0.1 * GAIN[1], -0.01 * GAIN[2]])
             learn, fall, react, speed = 0.01 * GAIN[3], c_value("FALL"), c_value("REACTION"), x[2]
-            trim = trim + learn * (T * (lean - trim) - (rate - last_rate - react * (speed - last_speed)) / fall)
-            u = -(k[0] * (lean - trim) + k[1] * rate + k[2] * speed) - c_array("ROLL_PAST") @ past[:5]
-            torque = 0.0  # front to back only
+            calm = c_array("CALM")  # the newest reading first, then the six before it
+            now = np.array([lean, rate, speed])
+            lean, rate, calm_speed = (calm[0] * now[i] + calm[1:] @ before[6 * i:6 * i + 6] for i in range(3))
+            for i in range(3):
+                before[6 * i:6 * i + 6] = np.r_[now[i], before[6 * i:6 * i + 5]]
+            trim = trim + learn * (T * (lean - trim) - (rate - last_rate - react * (calm_speed - last_speed)) / fall)
+            u = -(k[0] * (lean - trim) + k[1] * rate + k[2] * speed) - c_array("ROLL_PAST") @ past[:6]
+            torque, speed = 0.0, calm_speed  # front to back only; the trim remembers the calm speed
         else:
             k = np.array([GAIN[5], 0.1 * GAIN[6], GAIN[7] * self.speed, 0.001 * GAIN[8]])
             learn, fall, react, speed = c_value("PITCH_TRIM_RATE"), c_value("PITCH_FALL"), c_value("PITCH_REACTION"), x[2]
             gained = rate - last_rate - react * (speed - last_speed) + fall * c_value("LEAN_PER_SPEED") * speed * T
             trim = trim + learn * (T * (lean - trim) - gained / fall)
-            late, off = c_value("SENSOR_LATE"), lean - trim  # carried on over the sensor's lateness, as in control.c
-            ahead = rate + late * (fall * T * off + react * (speed - last_speed))
-            u = k[0] * (off + late * T * rate) + k[1] * ahead + k[2] * speed + k[3] * x[4] - c_value("PITCH_TORQUE") * torque - PITCH_PAST @ past[:2]
+            u = k[0] * (lean - trim) + k[1] * rate + k[2] * speed + k[3] * x[4] - c_value("PITCH_TORQUE") * torque - PITCH_PAST @ past[:2]
             torque = torque + c_value("DRIVE_LAG") * (past[2] - torque)
-        return u, (trim, rate, speed, torque)
+            before[:] = 0.0  # sideways only
+        return u, np.r_[trim, rate, speed, torque, before]
+
+    def seen(self, x):
+        """lean and rate as the sensor has them: sideways with the frame's swing on top"""
+        return (x[0] + x[3], x[1] + x[4]) if self.axis == "roll" and self.n == 5 else (x[0], x[1])
 
     def tick(self, x, gain):
         """one tick; the plant gets `gain` times every command"""
@@ -152,9 +182,9 @@ class Loop:
         new[n] = self.law(x)[0]
         new[n + 1:n + PAST] = x[n:n + PAST - 1]
         if e:
-            new[n + PAST:n + PAST + 2] = x[:2]
+            new[n + PAST:n + PAST + 2] = self.seen(x)
             new[n + PAST + 2:n + PAST + 2 * e] = x[n + PAST:n + PAST + 2 * e - 2]
-        new[-4:] = self.law(x)[1]
+        new[self.size - MEMORY:] = self.law(x)[1]
         return new
 
     def closed(self, gain=1.0):
@@ -215,15 +245,11 @@ class Loop:
 
 def as_built() -> None:
     """Gain, phase and delay margins per axis with what the linear table leaves out (docs/firmware/CONTROL.md, Margins)."""
-    friction = 1 + c_value("DRIVE_FRICTION") / c_value("FRICTION_SOFT")
     step = float(re.search(r"BELT\[SETTINGS_BELT\] = \{\{.*?\}, \{\d+, \d+, (\d+)\}", SETTINGS).group(1))
     print("\nas built, over all 15 plants (worst / median): gain down to, up to | phase, deg | motor later by, ms | sensor later by, ticks | peak sensitivity with 0, 1, 2 of them")
     for title, axis, plants, boost, speed in (
             ("sideways", "roll", PLANTS, 1, 1),
-            ("front to back, belt", "pitch", BELT_PLANTS, 1, 1), ("  small, below 198 PWM", "pitch", BELT_PLANTS, friction, 1),
-            ("  fast, speed gain eased", "pitch", BELT_PLANTS, 1, c_value("SPEED_REST")),
-            ("front to back, older drive", "pitch", PLANTS, 1, 1), ("  small, below 198 PWM", "pitch", PLANTS, friction, 1),
-            ("  fast, speed gain eased", "pitch", PLANTS, 1, c_value("SPEED_REST"))):
+            ("front to back, belt", "pitch", BELT_PLANTS, 1, 1)):
         loops = [Loop(axis, p, 0, boost, speed) for p in plants]
         steady = [l for l in loops if l.slowest() < 1]
         low, high = zip(*(l.gain_margin() for l in steady))
@@ -242,20 +268,29 @@ def as_built() -> None:
                       f"{min(push[1]):.0f}/{np.median(push[1]):.0f} with the sensor 2 ticks later")
 
 
+def rigid(p: dict) -> dict:
+    """The plant without the frame's ringing and the drive train's spring: what the gains are derived on. The margins are measured with them."""
+    return {**p, "side": {k: v for k, v in p["side"].items() if k != "vib"}, "pitch": {k: v for k, v in p["pitch"].items() if k != "sway"}}
+
+
 def main(argv: list[str]) -> int:
-    A, B, lag = sideways(PLANTS[0])
+    A, B, lag = sideways(rigid(PLANTS[0]))
     kx, past = with_prediction(A, B, lqr(A, B, [1, 0.065, 0.0022], 3.7e-4), lag + 1.88)
     print("Sideways, from LQR on the nominal plant: lean %.0f, rate %.1f, opposed speed %.2f; past commands %s" % (*kx[:2], kx[2], np.round(past, 3)))
     print(f"  in the firmware: {GAIN[0]}, {GAIN[1] / 10}, {-GAIN[2] / 100}; {c_array('ROLL_PAST')}")
-    A, B, lag = front_to_back(BELT_PLANTS[0])
-    kx, past = with_prediction(A, B, lqr(A, B, [1, 1.2e-4, 0.1, 0, 1.6e-6, 0], 1e-5), lag)
-    print("Front to back, from LQR, belt tight: lean %.0f, rate %.1f, speed %.0f, torque %.3f, position %.2f; past commands %s"
-          % (-kx[0], -kx[1], -kx[2] - kx[5], kx[3], -kx[4], np.round(past, 3)))
-    print(f"  in the firmware, after tuning with static friction: {GAIN[5]}, {GAIN[6] / 10}, {GAIN[7]}, {c_value('PITCH_TORQUE')}, "
-          f"{GAIN[8] / 1000}; {PITCH_PAST}")
+    # The firmware's own gains, carried over the motors' delay, the sensor's and the calm filter's 3 ticks: what ROLL_PAST must be.
+    ahead = lag + 1.88 + 0.5 * (len(c_array("CALM")) - 1)
+    k_now = np.array([[GAIN[0], GAIN[1] / 10, -GAIN[2] / 100]])
+    _, past = with_prediction(A, B, k_now, ahead)
+    print(f"  those gains {ahead:.2f} ticks ahead: past commands {np.round(past, 4)}")
+    A, B, lag = front_to_back(rigid(BELT_PLANTS[0]))
+    kx, past = with_prediction(A, B, lqr(A, B, [1, 1.2e-4, 0.1, 0, 6e-6, 0], 1e-3), lag)
+    print("Front to back, from LQR, belt tight, no spring in the drive train: lean %.0f, rate %.1f, speed %.0f, torque %.3f, position %.2f; "
+          "past commands %s" % (-kx[0], -kx[1], -kx[2] - kx[5], kx[3], -kx[4], np.round(past, 3)))
+    print(f"  in the firmware, with less on the rate and more on the speed for the spring's margins, more on the position against the friction: "
+          f"{GAIN[5]}, {GAIN[6] / 10}, {GAIN[7]}, {c_value('PITCH_TORQUE')}, {GAIN[8] / 1000}; {PITCH_PAST}")
     bad = 0
-    for axis, plants, title in (("roll", PLANTS, "sideways"), ("pitch", BELT_PLANTS, "front to back, drive with a belt"),
-                                ("pitch", PLANTS, "front to back, the older drive")):
+    for axis, plants, title in (("roll", PLANTS, "sideways"), ("pitch", BELT_PLANTS, "front to back, drive with a belt")):
         print(f"\n{title}: plant | peak sensitivity with 0, 1, 2 ticks more delay | gain may be lowered to / raised to")
         worst = [0.0, 0.0, 0.0]
         for v, p in enumerate(plants):

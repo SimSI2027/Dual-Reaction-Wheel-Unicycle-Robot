@@ -95,7 +95,12 @@ static void roll_trim(void)
         ticks(20);
         CHECK((before - c.trim) * (float)dir > 0.1f); /* towards the lean: asks for less */
         before = c.trim;
-        for (int k = 0; k < 20; k++) { att.roll_rate -= 5.0f * (float)dir; ticks(1); } /* would move the trim with dir */
+        for (int k = 0; k < 20 + CALM_TAPS; k++) { /* would move the trim with dir, once the rate has come through its filter (2.0.1) */
+            if (k == CALM_TAPS) { before = c.trim; }
+            att.roll_rate -= 5.0f * (float)dir;
+            ticks(1);
+            CHECK((c.trim - before) * (float)dir <= 0.0f);
+        }
         CHECK(abs(out.fly_a) == 175 && abs(out.fly_b) == 175 && c.trim == before);
 
         fresh(1000);
@@ -111,7 +116,15 @@ static void tight(void)
     CHECK(settings_apply(&s));
 }
 
-/* Step limit and soft start hold the command back: the prediction holds what went out, not what was asked. */
+/* What the law adds for the drive's friction, as control.c works it out. */
+static float rolling(void)
+{
+    const float x = c.pace / FRICTION_PACE;
+    return c.moved_age < FRICTION_TICKS ? c.moved * FRICTION_SHARE * (FRICTION_FAST + (FRICTION_CRAWL - FRICTION_FAST) * expf(-x * x)) : 0.0f;
+}
+
+/* Step limit and soft start hold the command back: the prediction holds what went out, not what was asked. What is added for the drive's
+   friction is no push on the body: a standing wheel gets none (2.0.1), a rolling one gets it the way it rolls, and the prediction leaves it out. */
 static void prediction(void)
 {
     fresh(1000);
@@ -120,12 +133,27 @@ static void prediction(void)
     att.pitch_deg = 5.0f;
     ticks(1);
     CHECK(out.drive == -380);
-    CHECK(fabsf(c.pitch_past[0] - (380.0f - DRIVE_FRICTION)) < 1.0f);
+    CHECK(rolling() == 0.0f && fabsf(c.pitch_past[0] - 380.0f) < 1.0f);
     fresh(50);
     tight();
     att.pitch_deg = 5.0f;
     ticks(30);
-    CHECK(out.drive == -300 && fabsf(c.pitch_past[0] - (300.0f - DRIVE_FRICTION)) < 1.0f);
+    CHECK(out.drive == -300 && fabsf(c.pitch_past[0] - 300.0f) < 1.0f);
+    for (int dir = -1; dir <= 1; dir += 2) { /* rolling, either way */
+        fresh(50);
+        tight();
+        in.enc_drive = (int16_t)(3 * dir);
+        att.pitch_deg = 5.0f;
+        ticks(30);
+        CHECK(c.moved == (float)dir && fabsf(rolling()) > 0.5f * FRICTION_FAST && fabsf(rolling()) < FRICTION_CRAWL);
+        CHECK(fabsf(c.pitch_past[0] - (c.drive - rolling())) < 1.0f);
+        CHECK(dir < 0 || out.drive == -300); /* rolling the way of the push, the limit holds it back as well */
+        in.enc_drive = 0; /* it stands: the share for friction goes after FRICTION_TICKS */
+        ticks(FRICTION_TICKS - 1);
+        CHECK(rolling() != 0.0f);
+        ticks(1);
+        CHECK(rolling() == 0.0f && fabsf(c.pitch_past[0] - 300.0f) < 1.0f);
+    }
 }
 
 /*
@@ -136,17 +164,23 @@ static void strength(void)
 {
     static const float REAL[] = {0.5f, 0.7f, 0.85f, 1.0f, 1.05f, 1.3f}; /* of the model's */
     for (size_t k = 0; k < sizeof REAL / sizeof REAL[0]; k++) {
-        float speed = 10.0f, acc[3] = {0.0f, 0.0f, 0.0f};
+        float speed = 10.0f, real[2] = {0.0f, 0.0f}, acts = 0.0f;
         fresh(1000);
         for (int n = 0; n < 4000; n++) {
             const float want = (n / 40 % 2 == 0 ? 60.0f : -60.0f) + 4.0f * (15.0f - speed); /* speeding up and braking, always turning one way */
-            const float u = c.a.more * wheel_command(&WHEEL_A, speed + DT * (acc[0] + acc[1]), want);
-            remember(c.a.acc, 3, want);
+            const spin_t a = spin_of(&WHEEL_A, &c.a, speed + DT * c.a.acc[0], want);
+            float acc = unreversed(&a, want);
+            acc += braked(&a, want - acc);
+            const float asked = command_for(&a, acc), u = c.a.more * asked;
+            remember(c.a.acc, 3, arrives(&a, asked));
             remember(c.a.u, 3, u);
-            const float s = speed + DT * (acc[0] + acc[1]), pushed = REAL[k] * u; /* what this motor makes of it */
-            remember(acc, 3, pushed > 0.0f ? WHEEL_A.push * (pushed - WHEEL_A.back * s - WHEEL_A.dead) - WHEEL_A.drag
-                                           : WHEEL_A.brake * (pushed + WHEEL_A.brake_dead) - WHEEL_A.drag);
-            speed += DT * acc[2];
+            /* what this motor makes of it: its driver builds the command up as the model's, and all of it is worth REAL[k] */
+            const float had = u * acts < 0.0f ? 0.0f : fabsf(acts);
+            acts = (u < 0.0f ? -1.0f : 1.0f) * fminf(fabsf(u), had + c.a.more * WHEEL_A.rise);
+            const float pushed = REAL[k] * acts;
+            remember(real, 2, pushed > 0.0f ? WHEEL_A.push * fmaxf(pushed - WHEEL_A.back * speed - WHEEL_A.dead, 0.0f) - WHEEL_A.drag
+                                            : -WHEEL_A.brake * fmaxf(-pushed - WHEEL_A.brake_dead, 0.0f) - WHEEL_A.drag);
+            speed += DT * (0.2f * real[0] + 0.8f * real[1]); /* the motors answer 0.8 ticks late */
             learn_strength(&c.a, &WHEEL_A, speed);
             CHECK(c.a.more >= STRENGTH_LEAST && c.a.more <= STRENGTH_MOST);
         }

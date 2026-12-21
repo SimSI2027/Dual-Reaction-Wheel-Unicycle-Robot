@@ -88,24 +88,25 @@ static void test_battery(void)
 
 static void test_flywheels(void)
 {
-    TRIPS_AT(in.fly_a = 85, SF3_FAST_TICKS, REASON_FLY_SPEED);
-    TRIPS_AT(in.fly_b = -85, SF3_FAST_TICKS, REASON_FLY_SPEED);
-    TRIPS_AT(in.fly_a = 72, SF3_HIGH_TICKS, REASON_FLY_SPEED);
-    TRIPS_AT(in.fly_b = -84, SF3_HIGH_TICKS, REASON_FLY_SPEED);
-    NEVER(in.fly_a = 71, SF3_LONG_TICKS - 1); /* longer is the rule below, added in S7 */
-    NEVER((in.fly_a = 71, in.fly_b = -71), SF3_LONG_TICKS - 1);
-    /* S7: held at 60 or more for 1 s (Q26, was 2 s), also when it dips below now and then */
-    TRIPS_AT(in.fly_a = 60, 200, REASON_FLY_SPEED); /* the number itself, not its name */
-    TRIPS_AT(in.fly_a = 60, SF3_LONG_TICKS, REASON_FLY_SPEED);
-    TRIPS_AT(in.fly_b = -71, SF3_LONG_TICKS, REASON_FLY_SPEED);
-    NEVER((in.fly_a = 59, in.fly_b = -59), 3000);
+    /* 2.0.1 (CD-22): 110 at once, 100 for half a second, 90 for a second; the law asks a wheel for less from 80 and for nothing more at 95 */
+    TRIPS_AT(in.fly_a = 110, SF3_FAST_TICKS, REASON_FLY_SPEED);
+    TRIPS_AT(in.fly_b = -110, SF3_FAST_TICKS, REASON_FLY_SPEED);
+    TRIPS_AT(in.fly_a = 100, SF3_HIGH_TICKS, REASON_FLY_SPEED);
+    TRIPS_AT(in.fly_b = -109, SF3_HIGH_TICKS, REASON_FLY_SPEED);
+    NEVER(in.fly_a = 99, SF3_LONG_TICKS - 1); /* longer is the rule below, added in S7 */
+    NEVER((in.fly_a = 99, in.fly_b = -99), SF3_LONG_TICKS - 1);
+    /* S7: held at 90 or more for 1 s (Q26, was 2 s), also when it dips below now and then */
+    TRIPS_AT(in.fly_a = 90, 200, REASON_FLY_SPEED); /* the number itself, not its name */
+    TRIPS_AT(in.fly_a = 90, SF3_LONG_TICKS, REASON_FLY_SPEED);
+    TRIPS_AT(in.fly_b = -99, SF3_LONG_TICKS, REASON_FLY_SPEED);
+    NEVER((in.fly_a = 89, in.fly_b = -89), 3000);
     fw_reason_t why = REASON_NONE;
     int n = 0;
     running();
-    while (n < 3000 && why == REASON_NONE) { in.fly_a = n % 10 < 8 ? 62 : 55; why = step(); n++; }
+    while (n < 3000 && why == REASON_NONE) { in.fly_a = n % 10 < 8 ? 92 : 85; why = step(); n++; }
     CHECK(why == REASON_FLY_SPEED && n > 300 && n < 350);
-    running(); /* bursts of 0.5 s with as long between them are no runaway; the longest good recording held 60 for 0.42 s */
-    for (n = 0; n < 4000; n++) { in.fly_a = n % 200 < 100 ? 65 : 30; CHECK_EQ(step(), REASON_NONE); }
+    running(); /* bursts of 0.5 s with as long between them are no runaway: a turn's bursts take a wheel to 70 and more */
+    for (n = 0; n < 4000; n++) { in.fly_a = n % 200 < 100 ? 95 : 60; CHECK_EQ(step(), REASON_NONE); }
     TRIPS_AT(in.cmd_a = 3500, SF4_TICKS, REASON_FLY_CMD);
     TRIPS_AT(in.cmd_b = -3500, SF4_TICKS, REASON_FLY_CMD);
     NEVER((in.cmd_a = 3499, in.cmd_b = -3499), 3000);
@@ -269,20 +270,32 @@ static void test_soft_start(void)
     CHECK(!sf_run_opposed_bounded(&run));
     in.fly_a = 40; in.fly_b = -40; CHECK_EQ(steps(50, 0), 0);
 
-    /* held by hands that give way (Q48): the body has answered, and a wheel reaches 60 within the first 2.0 s, three ticks in a row */
-    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);
+    /* Held by hands that give way (Q48; 2.0.1): the body has answered, and within the first 2.0 s a wheel reaches 60, three ticks in a row, with
+       speed that the body's own motion does not account for. The wheels stand at the first tick: what they gain is counted from there. */
+    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd); CHECK_EQ(step(), REASON_NONE);
     in.roll_cd = 300 + 35; in.fly_a = 59; in.fly_b = -59; CHECK_EQ(steps(100, 0), 0); CHECK_EQ(run.phase, SF_PHASE_RUNNING);
     in.fly_a = 60; CHECK_EQ(steps(5, &why), SF14_RUN_UP_TIMES); CHECK_EQ(why, REASON_HELD);
-    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);      /* either wheel, either way */
+    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd); CHECK_EQ(step(), REASON_NONE);      /* either wheel, either way */
     in.roll_cd = 300 + 35; in.fly_b = -60; CHECK_EQ(steps(5, &why), SF14_RUN_UP_TIMES); CHECK_EQ(why, REASON_HELD);
-    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);      /* twice, once not, twice: no stop */
+    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd); CHECK_EQ(step(), REASON_NONE);      /* twice, once not, twice: no stop */
     in.roll_cd = 300 + 35; in.fly_a = 60; CHECK_EQ(steps(2, 0), 0); in.fly_a = 59; CHECK_EQ(steps(1, 0), 0); in.fly_a = 60; CHECK_EQ(steps(2, 0), 0);
-    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);      /* the last ticks of the 2.0 s still count: ticks 397, 398, 399 */
-    in.roll_cd = 300 + 35; in.fly_a = 20; in.fly_b = -20; CHECK_EQ(steps(SF14_RUN_UP_TICKS - SF14_RUN_UP_TIMES, 0), 0);
-    in.fly_a = 60; CHECK_EQ(steps(5, &why), SF14_RUN_UP_TIMES); CHECK_EQ(why, REASON_HELD);
-    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);      /* one tick later it is SF-3's business: 60 is allowed for a second */
-    in.roll_cd = 300 + 35; in.fly_a = 20; in.fly_b = -20; CHECK_EQ(steps(SF14_RUN_UP_TICKS - SF14_RUN_UP_TIMES + 1, 0), 0);
-    in.fly_a = 60; in.fly_b = -60; CHECK_EQ(steps(SF3_LONG_TICKS - 1, 0), 0);
+    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd); CHECK_EQ(step(), REASON_NONE);      /* half a second in, after a calm beginning */
+    in.roll_cd = 300 + 35; in.fly_a = 20; in.fly_b = -20; CHECK_EQ(steps(100, 0), 0);
+    in.fly_a = 60; in.fly_b = -60; CHECK_EQ(steps(5, &why), SF14_RUN_UP_TIMES); CHECK_EQ(why, REASON_HELD);
+    /* A free start 0.75 deg off its balance point (2026-12-20: three such were stopped at 60): gravity pulls, the wheels' speed is what holds
+       against it, and nothing is missing. The wheels pass 60 within the 2.0 s and it runs on. */
+    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd); CHECK_EQ(step(), REASON_NONE);
+    in.roll_cd = 300 - 75;
+    for (int k = 1; k < SF14_RUN_UP_TICKS; k++) {
+        const int each = 17 * k / 100; /* units: 0.75 deg x 68 /s2 / 0.75 deg/s per unit of A - B = 68 units of A - B a second, 0.34 a tick */
+        in.fly_a = (int16_t)each; in.fly_b = (int16_t)-each;
+        CHECK_EQ(step(), REASON_NONE);
+    }
+    CHECK(in.fly_a >= 65);
+    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);      /* after the 2.0 s it is SF-3's business: 60 is nothing to it */
+    in.roll_cd = 300 + 35; in.fly_a = 20; in.fly_b = -20; CHECK_EQ(steps(SF14_RUN_UP_TICKS, 0), 0);
+    in.fly_a = 60; in.fly_b = -60; CHECK_EQ(steps(3000, 0), 0);
+    in.fly_a = 90; in.fly_b = -90; CHECK_EQ(steps(SF3_LONG_TICKS - 1, 0), 0);
     CHECK_EQ(steps(5, &why), 1); CHECK_EQ(why, REASON_FLY_SPEED);
 
     /* it answers by staying calm: opposed speed under 15 for 0.5 s */

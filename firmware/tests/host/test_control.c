@@ -217,7 +217,7 @@ static void turns(void)
         if (how == 0) { sup.direction_active = true; sup.direction_angle = 270; }
         if (how == 1) { CHECK(control_turn_end()); }
         if (how == 2) { motors(MODE_FAULT_HOLD); }
-        e = until(EVENT_TURN_ENDED, how == 3 ? 2700 : 1);
+        e = until(EVENT_TURN_ENDED, how == 3 ? 2900 : 1); /* 10 s and 0.4 s a degree (2.0.1) */
         CHECK(e && e->b == (how == 3 ? 2 : how == 2 ? 3 : 1));
         CHECK(!(out.flags & FLAG_TURNING) && !control_turning());
     }
@@ -376,23 +376,33 @@ static void balance_point(void)
 {
     int16_t roll, pitch;
     fresh();
-    motors(MODE_RUNNING);
     att.roll_deg = 3.5f;
+    ticks(10);
+    motors(MODE_RUNNING);
+    tick(); /* 2.0.1: a run begins where the hands hold the body, no more than 1 deg from the estimate */
     float before = zero_roll_target();
+    CHECK(fabsf(before - 3.5f) < 0.01f);
+    att.roll_deg = 3.8f; /* and from there the target is slow, as it always was */
     for (int k = 0; k < 4000; k++) {
         tick();
         float now = zero_roll_target();
         CHECK(fabsf(now - before) <= 0.03f * DT + 1e-6f);
         before = now;
     }
-    CHECK(out.balance_roll_cd == 350 && fabsf(before - 3.5f) < 0.01f);
+    CHECK(out.balance_roll_cd == 380 && fabsf(before - 3.8f) < 0.01f);
     motors(MODE_OFF);
     ticks(50);
     control_balance_point(&roll, &pitch);
-    CHECK(roll == 350 && pitch == 100);
+    CHECK(roll == 380 && pitch == 100);
     motors(MODE_RUNNING);
     tick();
-    CHECK(fabsf(zero_roll_target() - 3.5f) < 0.01f); /* the start target of the next run */
+    CHECK(fabsf(zero_roll_target() - 3.8f) < 0.01f); /* the start target of the next run */
+    motors(MODE_OFF);
+    ticks(50);
+    att.roll_deg = 5.3f; /* held 1.5 deg from the estimate: the target begins 1 deg from it */
+    motors(MODE_RUNNING);
+    tick();
+    CHECK(fabsf(zero_roll_target() - 4.8f) < 0.01f);
 
     att.roll_deg = 5.5f; /* beyond 1.5 deg from the zeros */
     ticks(20000);

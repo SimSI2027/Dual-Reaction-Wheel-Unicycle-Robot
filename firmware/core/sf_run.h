@@ -54,6 +54,7 @@ typedef struct {
     uint16_t t;                        /* ticks since the start; 0 in the first motor tick */
     int32_t  roll_start_cd, pitch_start_cd;
     uint16_t n_calm, n_run_up;
+    int32_t  apart_start, lean_sum_cd, roll_past_cd[SF14_RATE_TICKS]; /* SF-14: A - B at the start, the lean added up, the roll of the last ticks */
 } sf_run_t;
 
 /* Call at the start (the tick the motors come on), with the angles of that tick. */

@@ -58,7 +58,7 @@ class Plant:
     def __init__(self, params=None, seed=0):
         self.P = json.loads(json.dumps(params or load())); self.rng = np.random.default_rng(seed)
         self.side = {k: (tuple(v) if isinstance(v, list) else float(v)) for k, v in self.P['side'].items()}
-        self.pit = {k: float(v) for k, v in self.P['pitch'].items()}
+        self.pit = {k: (tuple(v) if isinstance(v, list) else float(v)) for k, v in self.P['pitch'].items()}
         self.body = self.P.get('body'); self.belt = 'slack' in self.pit; self.sen = self.P['sense']; self.place = self.P['place']
         self.roll_balance = self.place['roll_balance']; self.pitch_balance = self.place['pitch_balance']
         self.held = False; self.hands = self.grip = None; self.block_a = self.block_b = self.block_c = False; self.floor = 1.0; self.resist = self.slope = 0.0
@@ -67,10 +67,10 @@ class Plant:
     def reset(self, roll=None, pitch=None, yaw=0.0, sa=0.0, sb=0.0, v=0.0):
         """Upright and still at these readings. Default: exactly in balance."""
         self.x = 0.0; self.arc = 0.0                   # drive wheel position, counts; heading change of this tick from rolling
-        self.p = dict(th=0.0, om=0.0, v=float(v), ua=0.0, gap=0.0, vm=float(v), vb=float(v))
+        self.p = dict(th=0.0, om=0.0, v=float(v), ua=0.0, gap=0.0, vm=float(v), vb=float(v), vr=float(v), ar=0.0)
         r = 0.0 if roll is None else roll - self.balance_roll(); th = 0.0 if pitch is None else pitch - self.pitch_balance
         self.s = dict(sa=float(sa), sb=float(sb), r=float(r), wr=0.0, wy=0.0, y=float(yaw))
-        self.p = dict(th=float(th), om=0.0, v=float(v), ua=0.0, gap=0.0, vm=float(v), vb=float(v))
+        self.p = dict(th=float(th), om=0.0, v=float(v), ua=0.0, gap=0.0, vm=float(v), vb=float(v), vr=float(v), ar=0.0)
         self.line = [(0.0, 0.0, 0.0)] * 12             # commands on their way to the motors
         self.acts = [0.0, 0.0]                         # what the reaction wheels' drivers act on
         self.ring = (0.0, 0.0)                         # the frame's own swing at the sensor: deg, deg/s

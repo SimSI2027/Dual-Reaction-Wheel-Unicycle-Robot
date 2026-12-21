@@ -66,12 +66,38 @@ static bool sensor_bad(sf_run_t *s, const sf_sample_t *in)
     return bad;
 }
 
+/*
+ * Whose push was it? A free body obeys  d(rate)/dt = FALL (lean - balance) + REACTION d(A - B)/dt,  so since the start
+ *     rate = FALL * sum(lean) * tick + REACTION * (change of A - B)
+ * if it balances where it stood when the motors came on. What is missing from that went into hands. A body that was let go a little off
+ * its balance point is short of it too, by FALL * that * time: so much is allowed for (SF14_OFF_CD). True: at least half of what the
+ * wheels gave is missing even so. All in 0.0001 deg/s.
+ */
+static bool wheels_into_hands(sf_run_t *s, const sf_sample_t *in)
+{
+    const int32_t apart = (int32_t)in->fly_a - (int32_t)in->fly_b;
+    if (s->t == 0u) {
+        s->apart_start = apart;
+        s->lean_sum_cd = 0;
+        for (int i = 0; i < SF14_RATE_TICKS; i++) { s->roll_past_cd[i] = in->roll_cd; }
+    }
+    s->lean_sum_cd += in->roll_cd - s->roll_start_cd;
+    const int32_t wheels = 100 * SF14_REACTION_CD * (apart - s->apart_start);
+    const int32_t gravity = SF14_FALL * 100 / (int32_t)TICK_HZ * s->lean_sum_cd;
+    const int32_t rate = 100 * (int32_t)TICK_HZ / SF14_RATE_TICKS * (in->roll_cd - s->roll_past_cd[s->t % SF14_RATE_TICKS]);
+    s->roll_past_cd[s->t % SF14_RATE_TICKS] = in->roll_cd;
+    const int32_t missing = wheels + gravity - rate, allowed = SF14_FALL * 100 / (int32_t)TICK_HZ * SF14_OFF_CD * (int32_t)s->t;
+    return (wheels < 0 ? -missing : missing) - allowed >= abs32(wheels) / 2;
+}
+
 /* SF-14 and the end of the soft start (CT-13). True: held, stop. */
 static bool held_start(sf_run_t *s, const sf_sample_t *in)
 {
-    /* Hands that give way let the body answer and hold it all the same: the wheels then run up against them, to SF-3's 85 or to a fall
-       when they open (F2, Q48). A free start does not get there: stop while it is still in the hands. */
-    if (in_a_row(&s->n_run_up, s->t < SF14_RUN_UP_TICKS && max32(abs32(in->fly_a), abs32(in->fly_b)) >= SF14_RUN_UP, SF14_RUN_UP_TIMES)) { return true; }
+    /* Hands that give way let the body answer and hold it all the same: the wheels then run up against them, to SF-3's limit or to a fall
+       when they open (F2, Q48). A free start gets there too, when it begins off its balance point (2026-12-20: three of them were stopped
+       at 60): so the wheels' speed alone does not say it, but speed that the body's own motion does not account for (2.0.1). */
+    const bool hands = s->t < SF14_RUN_UP_TICKS && wheels_into_hands(s, in);
+    if (in_a_row(&s->n_run_up, hands && max32(abs32(in->fly_a), abs32(in->fly_b)) >= SF14_RUN_UP, SF14_RUN_UP_TIMES)) { return true; }
     if (s->phase != SF_PHASE_STARTING) { return false; }
     int32_t opposed_x2 = abs32((int32_t)in->fly_a - (int32_t)in->fly_b);
     bool moved = abs32(in->roll_cd - s->roll_start_cd) >= SOFT_ANSWER_ROLL_CD;

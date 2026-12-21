@@ -363,7 +363,7 @@ static void test_fault_hold(void)
     /* every running rule leads here: one more example, the flywheel speed (after the first 2.0 s; before, it is called held, Q48) */
     running();
     for (int i = 0; i < SF14_RUN_UP_TICKS; i++) { sup_on_valid_frame(&sup); tick(); }
-    in.s.fly_a = 90;
+    in.s.fly_a = SF3_FAST;
     for (int i = 0; i < SF3_FAST_TICKS; i++) { sup_on_valid_frame(&sup); tick(); }
     CHECK_EQ(out.mode, MODE_FAULT_HOLD); CHECK_EQ(sup.reason, REASON_FLY_SPEED);
 }

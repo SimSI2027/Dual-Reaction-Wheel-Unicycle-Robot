@@ -88,11 +88,14 @@ typedef enum {
 #define SF2_TICKS             1000
 #define SF2_WARN_MV           22900
 /* SF-3 flywheel speed. */
-#define SF3_FAST              85
+/* 2.0.1, decision CD-22 (F3-LOG): from what the motors were measured to do, not from caution. Recorded: 113 units, the holding command a straight
+   line up to there, and at 100 the motors pushed as hard as at 40. The control law asks a wheel for less from 80 on and for nothing more at 95
+   (control.c). Were 85, 72 and 60. */
+#define SF3_FAST              110    /* at once: beyond what the law can reach by itself, and still inside what was recorded */
 #define SF3_FAST_TICKS        5
-#define SF3_HIGH              72
+#define SF3_HIGH              100    /* above where the law stops asking: half a second there is a wheel it no longer holds */
 #define SF3_HIGH_TICKS        100
-#define SF3_LONG              60     /* S7: the control law holds a runaway wheel just below SF3_HIGH */
+#define SF3_LONG              90     /* S7: the control law holds a runaway wheel just below SF3_HIGH */
 #define SF3_LONG_TICKS        200    /* 1 s (owner's decision Q26, 2026-12-16; was 2 s), counted up at or above, down below */
 /* SF-4 flywheel command at its limit. */
 #define SF4_TICKS             60
@@ -160,6 +163,13 @@ typedef enum {
 #define SF14_RUN_UP           60     /* a reaction wheel this fast, three ticks in a row, ... */
 #define SF14_RUN_UP_TICKS     400    /* ... within the first 2.0 s after the start: held by hands that give way (F2, decision CD-16, question Q48) */
 #define SF14_RUN_UP_TIMES     3
+/* ... and the body's motion does not account for it (2.0.1, BD5 finding 5; sf_run.c). The recorded held starts (1.0.0, 2026-12-14 and 16) had a
+   wheel at 60 after 0.24 to 0.55 s with 95 to 124 % of the wheels' speed unaccounted for; the three free starts that 2.0.0 stopped on
+   2026-12-20 got there after 1.65 to 1.79 s, let go 0.1 to 0.6 deg off their balance point, which accounts for all of it. */
+#define SF14_FALL             68     /* 1/s2, control_parts.h: FALL */
+#define SF14_REACTION_CD      75     /* 0.01 deg/s of roll per unit of A - B, control_parts.h: REACTION */
+#define SF14_OFF_CD           75     /* 0.01 deg: so far off its balance point hands may have let it go */
+#define SF14_RATE_TICKS       4      /* the roll rate is the change over so many ticks */
 /* SF-20 sensor health with the motors off. */
 #define SF20_WINDOW_TICKS     200
 #define SF20_MAX_LATE         20     /* more than 10 % late: hardware fault */

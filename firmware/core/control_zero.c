@@ -20,6 +20,7 @@
 #define CALM_RATE       8.0f     /* deg/s */
 #define SETTLE_TICKS    100      /* after a disturbance */
 #define ESTIMATE_REACH  1.5f     /* deg from the zeros (CT-14) */
+#define START_REACH     1.0f     /* deg from its goal that the roll target may begin at: where the hands hold the body */
 
 /* Calibration: 5 s as 50 blocks of 0.1 s, the window moves on by a block. */
 #define BLOCK_TICKS  20
@@ -76,19 +77,19 @@ void control_balance_point(int16_t *roll_cd, int16_t *pitch_cd)
 static void estimate(const view_t *v, bool still)
 {
     const attitude_t *a = v->att;
-    if (!still || fabsf(a->roll_deg - z.target) > CALM_LEAN + ESTIMATE_REACH || fabsf(a->roll_rate) > CALM_RATE) {
+    if (!still || fabsf(v->roll - z.target) > CALM_LEAN + ESTIMATE_REACH || fabsf(v->roll_rate) > CALM_RATE) {
         z.calm = -SETTLE_TICKS;
     } else {
         z.calm++;
     }
     if (z.calm > 0) {
         float n = fminf((float)z.calm, ESTIMATE_MEMORY);
-        float now = a->roll_deg - (a->roll_rate - z.last_rate - REACTION * (v->opposed - z.last_opposed)) / (FALL * DT);
+        float now = v->roll - (v->roll_rate - z.last_rate - REACTION * (v->opposed_calm - z.last_opposed)) / (FALL * DT);
         z.mean = z.calm == 1 ? now : z.mean + (now - z.mean) / n;
         z.mean_pitch = z.calm == 1 ? a->pitch_deg : z.mean_pitch + (a->pitch_deg - z.mean_pitch) / n;
     }
-    z.last_rate = a->roll_rate;
-    z.last_opposed = v->opposed;
+    z.last_rate = v->roll_rate;
+    z.last_opposed = v->opposed_calm;
     if (z.calm >= ESTIMATE_FROM) {
         const float zero_roll = 0.01f * (float)z.seen_roll_cd, zero_pitch = 0.01f * (float)z.seen_pitch_cd;
         z.roll = zero_roll + clampf(z.mean - zero_roll, ESTIMATE_REACH);
@@ -178,7 +179,14 @@ void zero_step(const view_t *v, bool still)
         take_zeros(s);
         if (adopted) { z.roll = z.target = roll; z.pitch = pitch; } /* command 24: the same numbers, unrounded */
     }
-    if (v->run_started) { z.target = (v->features & 1u) ? z.roll : 0.01f * (float)s->zero_roll_cd; }
+    if (v->run_started) {
+        /* 2.0.1 (BD5, finding 3): a start is from hands that hold the body where it balances, and that is where the body is first asked to stay.
+           The zeros and the estimate are a day or a place old; half a degree between them and the hands cost a sway of 0.6 deg and 20 units of
+           wheel speed in every start. From there the target goes to its goal as before, and control.c's trim learns the rest.
+           With feature bit 0 off the target is the zero and nothing else, as before. */
+        if (v->features & 1u) { z.target = z.roll + clampf(v->roll - z.roll, START_REACH); }
+        else { z.target = 0.01f * (float)s->zero_roll_cd; }
+    }
     calibrate(v, still);
     estimate(v, still);
     if (still) {

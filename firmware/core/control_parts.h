@@ -17,11 +17,17 @@
 #define DT       0.005f /* s, one tick */
 #define FALL     68.0f  /* 1/s2: how fast the body falls sideways, data pack: w2r */
 #define REACTION 0.75f  /* deg/s2 of roll per unit/s2 of A - B, data pack: kr */
+#ifndef FW_APART
+#define FW_APART          20.0f       /* units of A - B the wheels idle at: 10 each, opposite ways (2.0.1). A wheel near standstill has to be reversed for every small
+                                         correction and its driver begins at nothing each time; apart, A - B grows by two pushes and shrinks by two wheels let run,
+                                         and neither turns the body. 1.0.0 stood so on the robot (12 and 25) */
+#endif
 
 /* What one tick looks like to all three parts. Speeds are in reaction-wheel units (encoder counts / 20). */
 typedef struct {
     const attitude_t *att;
     float opposed;          /* A - B: leans the body */
+    float roll, roll_rate, opposed_calm; /* deg, deg/s, units: roll, its rate and A - B without the frame's ringing, 3 ticks late (control.c, CALM) */
     float common;           /* A + B: turns it */
     float drive;            /* drive wheel, counts per tick */
     bool  running;          /* the soft start is over */
@@ -40,6 +46,7 @@ void control_event(uint8_t id, float a, float b, float c); /* rounded and limite
 void  turn_init(void);
 float turn_step(const view_t *v);
 void  turn_abort(const view_t *v);      /* the motors went off */
+bool  turn_firm(void);                  /* a burst: what it asks of A + B is worth reversing a motor for */
 
 /* control_zero.c */
 void  zero_init(void);

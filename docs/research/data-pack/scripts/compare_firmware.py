@@ -263,7 +263,8 @@ def report(result: dict, runs: list[Run]) -> str:
 
 
 def simulate(number_of: int, parent: Path, seconds: float = 30.0, first: int = 0) -> Path:
-    """number_of standing runs of 2.0.0 on simulated robots (monte_carlo.py's, as big as measured, half with each drive model), as an exported session.
+    """number_of standing runs of the firmware in firmware/ on simulated robots (monte_carlo.py's, as big as measured, the drive with its belt and
+    the spring behind it; the older drive model no longer judges, F3-LOG CD-23), as an exported session.
     Compiles the firmware for the PC into build/compare; changes nothing under firmware/."""
     fw = REPO / "firmware"
     sys.path[:0] = [str(fw / "scripts"), str(fw / "tests" / "model"), str(fw / "tests" / "replay")]
@@ -278,7 +279,7 @@ def simulate(number_of: int, parent: Path, seconds: float = 30.0, first: int = 0
     firmware = LIBRARY[0]
     go, records = 6.0, []
     for n in range(first, first + number_of):
-        p, extra = monte_carlo.robot(n, monte_carlo.SLACK if n % 2 == 0 else None)
+        p, extra = monte_carlo.robot(n, monte_carlo.SLACK)
         script = {"title": "stand", "duration_s": go + seconds + 1.5, "robot": {}, "actions": [
             {"at": go, "do": "start"}, {"at": go, "do": "hold", "value": False}, {"at": go + seconds, "do": "stop"}, {"at": go + seconds + 0.1, "do": "hold", "value": True}]}
         records.append(scenario.play(firmware, script, params=p, roll=p["place"]["roll_balance"] + extra["start"][0], pitch=p["place"]["pitch_balance"] + extra["start"][1],

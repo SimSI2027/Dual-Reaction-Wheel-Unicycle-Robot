@@ -56,6 +56,9 @@ def robot(number: int, belt: tuple[float, float] | None = None) -> tuple[dict, d
         for name in ("coast", "stretch", "free"):
             p["pitch"][name] *= own.uniform(1 - SPREAD, 1 + SPREAD)
         p["pitch"]["slack"] = own.uniform(*belt)
+        if "sway" in p["pitch"]:  # the spring between the drive motor and the body (F3, data pack results/drive_sway.md): Hz and damping, a little wider than the groups of runs say
+            springy = np.random.default_rng(490000 + number)
+            p["pitch"]["sway"] = [springy.uniform(16.5, 22.5), springy.uniform(0.14, 0.32)]
     for wheel in ("fa", "fb"):
         p["side"][wheel] = [x * rng.uniform(1 - SPREAD, 1 + SPREAD) for x in p["side"][wheel]]
     if "rise" in p["side"]:  # what 2.0.0's runs showed (F3, data pack results/motors.md): its own random numbers, so every robot keeps the rest of itself

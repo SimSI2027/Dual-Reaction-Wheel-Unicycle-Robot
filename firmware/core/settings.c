@@ -15,9 +15,9 @@ typedef struct { uint32_t lo, hi, def; } gain_t;
 
 static const gain_t GAIN[SETTINGS_GAINS] = {
     /* page 1: sideways balance (reaction wheels, differential) */
-    {200, 600, 400}, {250, 750, 500}, {150, 600, 350}, {0, 800, 300}, {0, 30, 30},
+    {240, 720, 480}, {300, 900, 600}, {150, 600, 350}, {0, 800, 300}, {0, 30, 30},
     /* page 2: front-to-back balance and drive (drive wheel) */
-    {301, 903, 602}, {455, 1365, 910}, {187, 563, 375}, {0, 3000, 1500}, {0, 900, 560},
+    {180, 540, 360}, {230, 690, 460}, {87, 263, 175}, {0, 500, 250}, {0, 900, 560},
     /* page 3: heading (reaction wheels, common) and turns */
     {20, 90, 60}, {10, 100, 20}, {0, 10, 10}, {10, 45, 45}, {5, 15, 15},
 };

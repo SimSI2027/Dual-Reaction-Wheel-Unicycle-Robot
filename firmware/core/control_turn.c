@@ -26,7 +26,7 @@
 #define CATCH_MOST      6.0f    /* deg/s more, or less, at most */
 #define CATCH_FROM      10      /* ticks into the burst */
 
-#define BURST_COMMON    75.0f   /* change of A + B in a burst: 37.5 each (CT-12) */
+#define BURST_COMMON    100.0f  /* change of A + B in a burst: 50 each (CT-12; 2.0.1, CD-22: was 75, and on a floor that holds twice as much that bought 12 of the 15 deg) */
 #define BURST_TICKS     200     /* 1 s: longer than any burst that works */
 #define STOPPED_RATE    1.0f    /* deg/s */
 #define SLIPS_RATE      2.5f    /* deg/s: the floor lets go while the wheels are let down. The warm gyro alone may read 1.5 (S10: at 1.0 the wheels kept their speed for good) */
@@ -37,13 +37,24 @@
 #define REACHED_DEG     1.0f    /* turn by angle, inside the 2 of CT-12 */
 #define HOLD_IN_VAIN    0.3f    /* a burst of the hold that turns the body by less than this share of what it was to: hands or the floor keep it, let it be */
 #define HOLD_DRIVING    2.5f    /* driving, the heading may be off by this much more: the wheel rolls along a slight arc */
-#define WHEEL_ROOM      54.0f   /* a burst ends when one wheel gets here: the rest up to 60 is for the balance */
-#define OPPOSED_READY   24.0f   /* |A - B| a burst may start from: 12 each */
+#define WHEEL_ROOM      70.0f   /* a burst ends when one wheel gets here: the rest up to 80, where control.c begins to hold a wheel back, is for the balance (2.0.1; was 54 of 58) */
+#define OPPOSED_READY   (24.0f + FW_APART)   /* |A - B| a burst may start from: 12 each more than they idle at */
 #define READY_TICKS     400     /* ... but it waits no longer than 2 s for that */
-#define COMMON_READY    28.0f   /* |A + B| a burst may start from if it makes it larger: no wheel above 60 (CT-12). S17, was 34: WHEEL_ROOM then cut most bursts short */
+#define COMMON_READY    (28.0f + FW_IDLE)   /* |A + B| a burst may start from if it makes it larger: no wheel above 60 (CT-12). S17, was 34: WHEEL_ROOM then cut most bursts short */
 #define LAST_BURST      10.0f   /* deg: the last burst of a turn by angle, if it is shorter than this, changes the wheels' speed less ... */
 #define LAST_SPARE      4.0f    /* ... by at least this much for each degree, and may start from so much more. WHEEL_ROOM still ends it */
-#define TRACK           6.0f    /* 1/s: the wheels' common speed follows its plan */
+#define COAST_MOST      0.5f    /* s: the most that is learned (2.0.1: was 0.2; on a floor that holds half as much the hold's bursts ran on for longer and went too far) */
+#define SMALL_RATE      12.0f   /* deg/s: a burst shorter than a full one is this fast ... */
+#define SMALL_MORE      3.0f    /* ... and so much faster for every degree */
+#define TRACK           6.0f    /* 1/s: the wheels' common speed follows its plan ... */
+#define TRACK_TURN      2.0f    /* ... and so between the bursts of a turn by angle (2.0.1). With 6 there, what it added to the let-down was more than the floor
+                                   holds: the body crept back 0.2 to 0.3 deg after every burst, the gyro's bias was learned from that, and a full turn ended
+                                   1 to 2.4 deg short. The heading hold needs the 6: with less it lost 35 to 75 deg in M20 */
+#ifndef FW_IDLE
+#define FW_IDLE         0.0f    /* A + B the wheels are let down to. F3 tried 20 (10 each, the same way round), so that no wheel stands still: the body rocked
+                                   less, but every push then speeds A + B up, and on a slippery floor the heading crept by 24 deg in a minute. The wheels idle
+                                   apart instead (control.c, FW_APART), which turns nothing. */
+#endif
 
 /* PLAN-F1 task 12 (question Q41): between the bursts of a turn the let-down may follow the floor, up to this many units a second. Proven in simulation
    only (M21). 0: it is not even compiled, and CT-11's 10 holds. A build for the robot may not ask for more: its floor is not known before test U6. */
@@ -90,6 +101,8 @@ void turn_init(void)
 }
 
 bool control_turning(void) { return t.by_angle || t.by_key || t.ask; }
+
+bool turn_firm(void) { return t.phase == BURST; }
 
 bool control_turn_by(int16_t tenths)
 {
@@ -164,6 +177,9 @@ static float letdown_extra(const view_t *v, float body)
 }
 #endif
 
+/* Where the wheels' common speed is let down to: the idle speed, the way they turn now. */
+static float idle(void) { return t.plan < 0.0f ? -FW_IDLE : FW_IDLE; }
+
 /* Slow the wheels down together, gently enough for the floor to hold the body. */
 static float bleed(const view_t *v)
 {
@@ -175,7 +191,7 @@ static float bleed(const view_t *v)
 #endif
     if (body > SLIPS_RATE) { step = 0.0f; } /* the body starts to slip back */
     float before = t.plan;
-    t.plan = towards(t.plan, 0.0f, step);
+    t.plan = towards(t.plan, idle(), step);
     return (t.plan - before) / DT;
 }
 
@@ -188,7 +204,7 @@ static void requests(const view_t *v)
         t.target = t.begun + t.ask_deg;
         t.bursts = 0;
         t.time = 0;
-        t.limit = (int)(200.0f * (10.0f + 0.3f * fabsf(t.ask_deg)));
+        t.limit = (int)(200.0f * (10.0f + 0.4f * fabsf(t.ask_deg))); /* 2.0.1: was 0.3 s a degree, and a full turn on a floor that holds twice as much takes 0.35 */
         control_event(EVENT_TURN_BEGUN, 10.0f * t.target, 10.0f * t.begun, 0.5f * v->common);
     }
     if (t.by_angle) {
@@ -228,7 +244,7 @@ float turn_step(const view_t *v)
     const float dir = t.by_key ? (float)v->joy.turn : left > 0.0f ? 1.0f : -1.0f;
     const float spare = t.by_angle ? LAST_SPARE * fmaxf(0.0f, LAST_BURST - fabsf(left)) : 0.0f;
     const bool room = -dir * v->common < COMMON_READY + spare; /* a turn to the left speeds both wheels up to the right */
-    if (t.phase == BLEEDING && ((t.ticks > BLEED_TICKS && room) || fabsf(v->common) < BLEED_DONE || !(v->features & 4u))) { enter(HOLDING); }
+    if (t.phase == BLEEDING && ((t.ticks > BLEED_TICKS && room) || fabsf(v->common - idle()) < BLEED_DONE || !(v->features & 4u))) { enter(HOLDING); }
     if (t.phase == HOLDING) {
         const float off = 0.1f * (float)v->gain[11] * (v->joy.drive_target != 0 ? HOLD_DRIVING : 1.0f);
         const float full = (float)v->gain[14], fast = (float)v->gain[13];
@@ -239,7 +255,7 @@ float turn_step(const view_t *v)
         } else if (fabsf(v->opposed) > OPPOSED_READY && t.ticks < READY_TICKS) {
             /* the balance is busy: later */
         } else if (t.by_angle || ((v->features & 2u) && room && fabsf(left) > off && fabsf(rate) < STOPPED_RATE)) {
-            begin_burst(v, dir, fminf(fabsf(left), full), fminf(fast, 12.0f + 3.0f * fabsf(left)));
+            begin_burst(v, dir, fminf(fabsf(left), full), fminf(fast, SMALL_RATE + SMALL_MORE * fabsf(left)));
             t.for_hold = !t.by_angle;
             if (t.for_hold) { t.target = heading + clampf(left, full); } /* turned further than one burst undoes: not all the way back */
         }
@@ -268,7 +284,7 @@ float turn_step(const view_t *v)
         if (fabsf(rate) < STOPPED_RATE || t.ticks > COAST_TICKS) {
             if (t.end_rate > 10.0f) {
                 float seen = (heading - t.end_heading) * t.dir / t.end_rate;
-                t.coast = fminf(0.2f, fmaxf(0.02f, t.coast + 0.5f * (seen - t.coast)));
+                t.coast = fminf(COAST_MOST, fmaxf(0.02f, t.coast + 0.5f * (seen - t.coast)));
             }
             /* CT-11: after a turn, hold where the body really is. The hold's own bursts do not move what it holds (Q34): on a slippery floor
                each goes a little too far, and taking that for the new target let the errors add up, 190 deg in a minute once. */
@@ -278,7 +294,7 @@ float turn_step(const view_t *v)
         }
         break;
     default:
-        acc = bleed(v) + TRACK * (t.plan - v->common);
+        acc = bleed(v) + (t.by_angle && t.phase == BLEEDING ? TRACK_TURN : TRACK) * (t.plan - v->common);
         break;
     }
     return acc;

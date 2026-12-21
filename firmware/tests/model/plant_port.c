@@ -28,6 +28,7 @@ typedef struct {
     double body_yaw, body_lever, body_share;                                           /* body.py; yaw < 0: dyn.py's small angles */
     double rise_a, rise_b;                                                             /* dyn.driver(): PWM a tick; 0 or less: none */
     double vib_hz, vib_damping, vib_gain;                                              /* dyn.ring(): the frame's swing at the sensor; hz 0 or less: none */
+    double sway_hz, sway_damping;                                                      /* dyn.sway(): the springy drive train; hz 0 or less: none */
 } params_t;
 
 typedef struct { double roll, pitch, yaw; int32_t ticks; } push_t;
@@ -42,6 +43,7 @@ typedef struct {
     double line[LINE][3];
     double acts[2]; /* dyn.driver(): what the reaction wheels' drivers act on */
     double ring_q, ring_dq; /* dyn.ring(): deg, deg/s */
+    double vr, ar; /* dyn.sway(): the drive's speed as the body feels it, and how fast it changes */
     double frac[3];
     push_t push[PUSHES];
     double lying_r, lying_th;
@@ -214,6 +216,13 @@ static double belt_substep(port_t *w, double u, double h, double block, double *
     double nvb = w->vb + (w->vm - w->vb) * (1 - exp(-h / max(P->stretch, 1e-5))), am = (nvb - w->vb) / h;
     w->vb = nvb;
     *more = P->cv * nvb - load;
+    if (P->sway_hz > 0) { /* dyn.sway() */
+        const double wn = 2 * PI * P->sway_hz, z = P->sway_damping, wd = wn * sqrt(max(1 - z * z, 1e-9)), e = exp(-z * wn * h), c = cos(wd * h), s = sin(wd * h);
+        const double x = w->vr - w->v, dx = w->ar, nvr = w->v + e * (x * c + (dx + z * wn * x) / wd * s);
+        w->ar = e * (dx * c - (wn * wn * x + z * wn * dx) / wd * s);
+        am = (nvr - w->vr) / h;
+        w->vr = nvr;
+    }
     return am;
 }
 

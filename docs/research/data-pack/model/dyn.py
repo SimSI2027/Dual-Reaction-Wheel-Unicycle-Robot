@@ -46,6 +46,18 @@ def ring(vib, state, opposed_acc):
     x, v = q - rest, dq
     return (rest + e * (x * c + (v + damping * w * x) / wd * s), e * (v * c - (w * w * x + damping * w * v) / wd * s))
 
+def sway(P, st, v, h):
+    """What the body feels of the drive: with P['sway'] = (Hz, damping ratio) the motor's speed v (what the encoder counts) through a second-order
+    answer, one substep, exact for a speed that is steady over it: the drive train is springy (results/motors.md: the pitch gyro answers a count
+    of encoder speed 2.4 times as strongly at 15 Hz as at 5, and hardly at 30), and the slack that the encoder shows is none for the body. st['vr'],
+    st['ar']: that speed and how fast it changes. Without P['sway']: None, and the belt's stretch stays a plain lag behind the wheel.
+    Returns (new vr, new ar)."""
+    if 'sway' not in P: return None
+    hz, damping = P['sway']; w = 2 * math.pi * hz
+    wd = w * math.sqrt(max(1 - damping * damping, 1e-9)); e = math.exp(-damping * w * h); c, s = math.cos(wd * h), math.sin(wd * h)
+    x, dx = st.get('vr', 0.) - v, st.get('ar', 0.)
+    return v + e * (x * c + (dx + damping * w * x) / wd * s), e * (dx * c - (w * w * x + damping * w * dx) / wd * s)
+
 def fly_step(p, s, u, en, h):
     """One flywheel, one substep. The motor only pushes: forward once the command is above what the present speed needs
     (b |s| + c), backward (braking) when the command is reversed; in between the wheel only feels its friction f.
@@ -147,6 +159,10 @@ def _belt_loaded(P, st, ua, h, block, load):
     over = np.where(np.abs(gap) > half, gap - np.sign(gap) * half, 0.) * (1 - block)
     vm = vm + over * DT / h; gap = np.clip(gap, -half, half)
     nvb = st['vb'] + (vm - st['vb']) * (1 - np.exp(-h / np.maximum(P['stretch'], 1e-5)))
+    felt = sway(P, st, v, h)
+    if felt:
+        return (dict(st, v=v, ua=ua, gap=gap, vm=vm, vb=nvb, vr=felt[0], ar=felt[1]), (felt[0] - st.get('vr', 0.)) / h,
+                P['cv'] * nvb - np.where(loose, 0., react * carried(P, ua, v, load, stick)))
     return (dict(st, v=v, ua=ua, gap=gap, vm=vm, vb=nvb), (nvb - st['vb']) / h,
             P['cv'] * nvb - np.where(loose, 0., react * carried(P, ua, v, load, stick)))
 
@@ -168,6 +184,8 @@ def belt_substep(P, st, u, h, block=0., load=(0., 0., 0.)):
     over = np.where(np.abs(gap) > half, gap - np.sign(gap) * half, 0.) * (1 - block)
     vm = vm + over * DT / h; gap = np.clip(gap, -half, half)
     nvb = vb + (vm - vb) * share(P['stretch'])
+    felt = sway(P, st, v, h)
+    if felt: return dict(st, v=v, ua=ua, gap=gap, vm=vm, vb=nvb, vr=felt[0], ar=felt[1]), (felt[0] - st.get('vr', 0.)) / h, P['cv'] * nvb
     return dict(st, v=v, ua=ua, gap=gap, vm=vm, vb=nvb), (nvb - vb) / h, P['cv'] * nvb
 
 def belt_step(P, st, u, sub=2, hold=0., push=0., block=0.):
