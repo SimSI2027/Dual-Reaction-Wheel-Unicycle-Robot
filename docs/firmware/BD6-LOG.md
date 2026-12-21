@@ -13,3 +13,11 @@ is in the owner's private folder.
 - The app arms only with a balance point measured in the last 12 hours, which the plan does not mention: three holds are needed before the first run.
 - **Which wheel is A, from the recordings** (10 runs at 200 Hz): when A speeds up, the body leans to its left and turns to its right; when B does, it leans to its right and turns to its right. So A's axle points forwards and up, and the top
   of wheel A leans to the rear, the top of B to the front. That leaves one question for the eye: tops apart (a V) means A is the rear wheel, tops together (a roof) means A is the front one.
+
+## Step 1: 2.0.2 written and confirmed
+
+- The robot lying, switched off (3.6 V), USB in. **The owner's flash approval, typed: "i approve"; then a separate yes: "yes"** (the sum shown, its two ends read aloud).
+- The write tool read the whole chip first (exactly last night's 2.0.0), wrote 2.0.2 and read all 256 KB back: **every byte right**, option bytes unchanged, 95 s.
+- The app: 2.0.2 on trial (flags 1026), the confirming restart after about half a minute, connected again: **"Firmware confirmed"** (flags 2). The angle sensor answered at once; last night's hung sensor did not come back.
+- No second read-out after the confirmation: it would have been one more reset with USB feeding the board, which is what hung the sensor last night, and the write's own read-back is complete.
+- **2.0.2 stays on the robot.** The write tool is locked again.
