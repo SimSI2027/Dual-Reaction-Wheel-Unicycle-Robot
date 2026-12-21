@@ -1,5 +1,8 @@
 name: CI
 
+# The quick checks, on every push and pull request: does it build, do the unit tests pass. Aim: under 10 minutes. Privacy is its own workflow (privacy.yml), on every push too.
+# What needs long (the balance simulated on many robots, the program on the emulated chip, the automatic fit) is in campaign.yml: every night and on demand.
+
 on:
   push:
     branches: [main, 'cleanroom/**']
@@ -73,9 +76,9 @@ jobs:
         timeout-minutes: 10
 
   firmware:
-    name: Firmware host tests (${{ matrix.cc }})
+    name: Firmware unit tests (${{ matrix.cc }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -89,102 +92,15 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --only-binary=:all: -r firmware/requirements-test.txt
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
-      - name: Host tests and replay, under the address and undefined-behaviour sanitizers
+      - name: Unit tests and replay R1, under the address and undefined-behaviour sanitizers
         env:
           CC: ${{ matrix.cc }}
-        run: python3 firmware/scripts/host_tests.py --sanitize
-        timeout-minutes: 10
+        run: python3 .github/scripts/firmware_quick.py --sanitize
 
-  firmware-model:
-    name: Firmware control margins and Monte Carlo
+  firmware-build:
+    name: Firmware for the chip builds
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Python packages for the tools
-        run: |
-          python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --only-binary=:all: -r firmware/requirements-tools.txt
-          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
-      - name: Stability margins of the built-in gains, all plants
-        run: python3 firmware/scripts/design_control.py --check
-      - name: 200 simulated robots, none like the other
-        run: python3 firmware/scripts/monte_carlo.py --runs 200 --least 0.985
-        timeout-minutes: 10
-      - name: The same 200 on the older drive model, without a belt (reported only since F3, decision CD-23)
-        run: python3 firmware/scripts/monte_carlo.py --runs 200 --older-drive --least 0
-        timeout-minutes: 10
-      - name: 200 robots, each with one fault; stands on or stops, as the specification says
-        run: python3 firmware/scripts/fault_campaign.py --runs 200
-        timeout-minutes: 10
-      - name: The measured sizes may be wrong by the proven tolerances (S21)
-        if: success() || failure()  # a red step above must not hide this one
-        run: python3 firmware/scripts/sensitivity.py --quick
-        timeout-minutes: 10
-      - name: The runs of bench day 3, under the app's limits
-        if: success() || failure()
-        run: python3 firmware/scripts/bench_day_runs.py --runs 60
-        timeout-minutes: 10
-      - name: The sensor's delay, computed; its proof is of these sources (F2)
-        if: success() || failure()
-        run: |
-          python3 firmware/scripts/delay_budget.py --check
-          python3 firmware/scripts/delay_proof.py --check
-      - name: 2.0.0 with the sensor up to 10 ms late, 20 seeds
-        if: success() || failure()
-        run: python3 firmware/scripts/delay_proof.py --quick
-        timeout-minutes: 10
-      - name: Starts out of a person's hands, 20 seeds (F2)
-        if: success() || failure()
-        run: python3 firmware/scripts/hand_starts.py --quick
-        timeout-minutes: 10
-      - name: The comparison of 1.0.0 and 2.0.0, on runs of 19 December and simulated ones
-        if: success() || failure()
-        run: python3 docs/research/data-pack/scripts/test_compare_firmware.py --must
-        timeout-minutes: 5
-      - name: Bench day 6's one test pattern, 20 robots (F3)
-        if: success() || failure()
-        run: python3 firmware/scripts/test_pattern.py
-        timeout-minutes: 5
-      - name: The rare robots that once fell
-        if: success() || failure()  # a red step above must not hide this one
-        run: python3 firmware/scripts/rare_robots.py
-      - name: Ten minutes at a stretch while motors and sensor get warm
-        if: success() || failure()  # a red step above must not hide this one
-        run: python3 firmware/scripts/soak.py --runs 48 --minutes 10 --stops 4
-        timeout-minutes: 10
-
-  firmware-refit:
-    name: New recordings, import and automatic fit of the plant model
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Python packages for the tools
-        run: |
-          python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --only-binary=:all: -r firmware/requirements-tools.txt
-          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: 10.0.x
-      - name: A recording goes through the toolkit's recorder, the app's export and the importer
-        run: |
-          "$RUNNER_TEMP/venv/bin/pip" install --only-binary=:all: pyserial==3.5
-          python3 firmware/scripts/test_export_chain.py --must
-        timeout-minutes: 10
-      - name: A made-up robot is recorded, imported and fitted; the fit finds its numbers
-        run: python3 firmware/scripts/test_refit.py
-        timeout-minutes: 25
-
-  firmware-target:
-    name: Firmware for the chip, on an emulated chip
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -196,43 +112,10 @@ jobs:
           echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - name: Link bootloader and firmware (compile and link only, nothing is uploaded)
         run: python3 firmware/scripts/build_target.py
-      - name: Run them on the emulated chip
-        run: python3 firmware/tests/target/test_target.py
-        timeout-minutes: 20
-      - name: Time and size budget
-        run: python3 firmware/scripts/budget.py
-
-  firmware-campaign:
-    name: Firmware on the emulated chip, small campaigns
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Python packages for the tools
+      - name: Stability margins of the built-in gains, all plants
+        run: python3 firmware/scripts/design_control.py --check
+      - name: The sensor's delay, computed; its proof is of these sources (F2)
+        if: success() || failure()
         run: |
-          python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --only-binary=:all: -r firmware/requirements-tools.txt
-          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
-      - name: Every safety rule, with its fault
-        run: python3 firmware/tests/target/test_rules.py
-        timeout-minutes: 15
-      - name: Updates with the power cut
-        run: python3 firmware/tests/target/test_power.py --cuts 20
-        timeout-minutes: 10
-      - name: Random bytes to firmware and bootloader
-        run: python3 firmware/tests/target/fuzz.py --jobs 1
-        timeout-minutes: 10
-      - name: The sensor's delay on many supports
-        run: python3 firmware/scripts/test_sensor_delay.py
-      - name: The sensor's low-pass, read from its noise at rest (F2)
-        run: python3 firmware/scripts/test_sensor_filter.py
-      - name: The delay test that runs by itself, against the bench program
-        run: python3 firmware/scripts/test_push_runner.py
-        timeout-minutes: 10
-      - name: Bench day, the fill-and-build script with made-up values
-        run: python3 firmware/scripts/test_fill_and_build.py
-      - name: The bench session of the guide
-        run: python3 firmware/tests/target/test_bench_day.py --robots 1
-        timeout-minutes: 10
+          python3 firmware/scripts/delay_budget.py --check
+          python3 firmware/scripts/delay_proof.py --check
