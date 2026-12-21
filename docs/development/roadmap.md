@@ -24,7 +24,7 @@ removes that. It needs a firmware change.
 
 **Nothing in this repository writes firmware**, and its safety rules forbid it again since that session.
 
-**The open firmware** (in `firmware/`; 2.0.0 on the robot since 2026-12-20, 2.0.2 since 2026-12-21) was reviewed on 2026-12-19 and found fit for a first supervised stand. What comes next, in order:
+**The open firmware** (in `firmware/`; 2.0.0 on the robot since 2026-12-20, 2.0.2 and then 2.0.3 since 2026-12-21) was reviewed on 2026-12-19 and found fit for a first supervised stand. What comes next, in order:
 [bench day 4](../firmware/BENCH-DAY-4.md) (the sensor's delay is computed now, not measured: [F2](../firmware/F2-LOG.md)), then the [clean-room plan](../firmware/PLAN-F1.md).
 
 ## 2a. The app, 0.7.0: the robot on the screen

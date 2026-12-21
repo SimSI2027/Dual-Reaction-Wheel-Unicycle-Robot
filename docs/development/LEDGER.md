@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-21, end of S25 (section 4q). **Open firmware 2.0.2 is on the robot and stays** (78,472 bytes, SHA-256 `acf50b4627fda758ed9af9e0807db3a3b2ea430aa4f21303d74ab91c9f6a85b0`). **2.0.3 is built and waits for bench day 7** ([BENCH-DAY-7](../firmware/BENCH-DAY-7.md), 79,360 bytes, SHA-256 `a7037c1743857590e7cd7a9e68fe44d7663f4a9e581b8d56e1c36f6c6e43ddab`): on a model that now reproduces what 2.0.2 did on the robot, it beats the real 1.0.0 by more than 30 % standing (wheel 17, 0.091°, 0.184°) and turns a quarter in 8 to 10 s. **Next: bench day 7** (section 6); a write needs the owner's flash approval, typed on the day. The robot is switched off.
+Last update: 2026-12-21, end of bench day 7 (section 4r). **Open firmware 2.0.3 is on the robot and stays** (79,360 bytes, SHA-256 `a7037c1743857590e7cd7a9e68fe44d7663f4a9e581b8d56e1c36f6c6e43ddab`; the way back: 2.0.2, `acf50b4627fda758ed9af9e0807db3a3b2ea430aa4f21303d74ab91c9f6a85b0`). The test pattern three times out of three. **Without the USB cable it stands better than 1.0.0 in everything** (wheel 17 against 29, 0.05° against 0.15°, 0.18° against 0.27°; one run) and turns a quarter in 5 to 8 s; with the cable the wheel peak is still 32. The cable is most of the twist (Q56). **Next: a clean-room tune** ([BD7-FINDINGS](../firmware/BD7-FINDINGS.md), section 6). The robot is switched off.
 
 ## 1. Current state
 
@@ -39,7 +39,7 @@ name in every release: the README's download link depends on it.
 **Bike.** Drives from the PC keyboard and from the app, and balances when it is let go at the right moment: 12 of 12 starts on the
 app's cue. Its settings were never changed. The app was last run on it as 0.3.0.
 
-**Unicycle. Since bench day 5 (2026-12-20) it carries open firmware 2.0.0, which stays** (CoS); `.claude/CLAUDE.md` still names 1.0.0 (CD-20, the owner changes it). Before that: the private reworked firmware 1.0.0 since 2026-12-14; **it passed stage 4 and stays** (owner). Nothing of the firmware is in
+**Unicycle. Since bench day 7 (2026-12-21) it carries open firmware 2.0.3, which stays**; `.claude/CLAUDE.md` still names 2.0.2 (the owner changes it, or orders it). Before that 2.0.0 (bench day 5) and 2.0.2 (bench day 6), and before those the private reworked firmware 1.0.0 since 2026-12-14; **it passed stage 4 and stays** (owner). Nothing of the firmware is in
 this repository. It balances 30 s with its new control parts on; its stop key, a damaged frame, a cut link (it stopped 3.0 s after the last frame) and
 its reaction-wheel-speed stop worked on the robot. Not tested: its stop on a frozen sensor. With 0.6.1 (late evening): two 30 s runs, reaction wheel peaks 17 and 31.
 **Rules since 2026-12-14** ([safety](../guides/safety.md)): never flash; starts follow the normal arming flow; a script may tick the arm checklist, arm and
@@ -374,6 +374,14 @@ Log: [S25-LOG](../firmware/S25-LOG.md). Not released.
 
 Log: [BD7-LOG](../firmware/BD7-LOG.md).
 
+Findings: [BD7-FINDINGS](../firmware/BD7-FINDINGS.md).
+
+- **2.0.3 written, read back the same, confirmed by itself; it stays.** Flash approval and yes typed; the write tool is locked again.
+- **The test pattern three times out of three** (126, 179, 167 s), no fall, no rule stop. Run 1 without the USB cable. In run 2 the app left out one turn (a wheel at 40).
+- **Middle of three, against 1.0.0 / 2.0.2**: wheel peak 32 (+10 % / -11 %), sideways 0.14° (-9 % / -29 %), front to back 0.18° (-36 % / -52 %). **Without the cable, one run**: 17, 0.05°, 0.18° (-41, -66, -36 % against 1.0.0).
+- **Q56, cable or robot: mostly the cable.** Left turns 6 s without it, 18 s with it; both wheels together stood at 0 without it, at up to -62 with it; its twist changes sign. Without a cable there is no heading in the app's recording, so the robot's own twist is not measured yet.
+- **Against the simulation**: as computed now, also after the first drive, without the cable; the model's steady twist was fitted to cable runs.
+- **To change in the app**: the balance point expires after 12 hours; a pattern with a turn left out counts as whole.
 - **CoS decisions given with the order** (a clean-room session copies them to `firmware/QUESTIONS.md`): **balance point** = a fixed property of the robot, the stored value is used, no holds on bench days unless the robot is rebuilt (the app still forgets it after 12 hours: to change);
   **Q58** accepted for now, bench days use 1 s drives, fixed in the next tune; **Q59** the fit is judged on all held-out runs with one combined score and a "same" band; **Q60** a known gap, the rule stays, turns are steps of 90°.
 
@@ -409,8 +417,9 @@ Log: [BD7-LOG](../firmware/BD7-LOG.md).
 | ~~clean-room tuning session~~ (was F3) | [BD5-FINDINGS](../firmware/BD5-FINDINGS.md): the five changes, from the data pack (d to i) and simulation; the reaction-wheel limits from the motors' measured capability (command against speed in the recordings); a 2.0.1 build. **Minimal testing** (owner): a robot test only for what was never tested | no |
 | Bench day 6 | section 4p: 2.0.2 on the robot, the pattern three of three, the link-loss stop, A in front ([BD6-LOG](../firmware/BD6-LOG.md)) | done, 2026-12-21 |
 | S25 | section 4q: the model after bench day 6, 2.0.3 built ([S25-LOG](../firmware/S25-LOG.md)) | done, 2026-12-21 |
-| **Next: bench day 7** | [BENCH-DAY-7](../firmware/BENCH-DAY-7.md): write 2.0.3, the same pattern three times, the first without the USB cable; **a write needs a new flash approval** | yes |
-| then | from bench day 7's data: Q56 (cable or robot), Q58 (longer drives), the model again where it misses | no |
+| Bench day 7 | section 4r: 2.0.3 on the robot, the pattern three of three, the cable is most of the twist ([BD7-LOG](../firmware/BD7-LOG.md)) | done, 2026-12-21 |
+| **Next: clean-room tune** | [BD7-FINDINGS](../firmware/BD7-FINDINGS.md): the CoS decisions into `firmware/QUESTIONS.md`; the heading into the Bluetooth status; the twist fitted again, cable and robot apart, by Q59's rule; Q58 | no |
+| then | the pattern twice more **without the USB cable**, for three against three with 1.0.0 | yes |
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
 
 **Later, after 2.0.0 balances (the owner's list, 2026-12-20; not before):** the GPU (RTX 4090) for simulations; the OLED. (The model with bare spinning wheels, the demo page, GPU renders and the lighter CI are done, S24.)
@@ -435,8 +444,10 @@ The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadma
 
 ## 6. Start prompts
 
-**Next: bench day 7 (the owner starts the session for it; the owner at the robot)**
+**Next: the clean-room tune after bench day 7 (plain `claude`, a new conversation, no robot)**
 
-> Read .claude/CLAUDE.md, docs/development/LEDGER.md (sections 3, 4q and 5) and docs/firmware/BENCH-DAY-7.md. No forks, subagents or parallel workers.
-> Lead bench day 7 along BENCH-DAY-7.md: check fill_and_build.py's sum against the page; write 2.0.3 only after my typed flash approval and my yes to the sum read out; then the test pattern three times, the first without the USB cable (plug changed only with the switch off), each started by the normal arming flow with the checklist read to me item by item.
-> After each run, read its recording against the page's table before the next. If 2.0.3 cannot stand 10 s in three tries, or anything moves that should not, 2.0.2 goes back with its own typed yes. At the end: compare_firmware.py and pattern_steps.py, the session into the data pack, findings, ledger and log.
+> Read .claude/CLAUDE.md, docs/development/LEDGER.md (sections 4q, 4r and 5) and docs/firmware/BD7-FINDINGS.md. No forks, subagents or parallel workers. No robot, no flashing.
+> 1. Copy the CoS decisions of section 4r (balance point, Q58, Q59, Q60) into firmware/QUESTIONS.md, and close Q56 with BD7-FINDINGS.
+> 2. Put the heading and the turn rate into the open firmware's Bluetooth status, so that a run without the USB cable can be judged; say what the app must read.
+> 3. Fit the twist again, cable and robot apart (2026-12-21-d without, -a, -b and -e with the cable), judged on all held-out runs by one combined score with a "same" band (Q59).
+> 4. Fix Q58 (drives of 2 s) on that model; build the next 2.0.x; write the next bench day's plan: the pattern without the USB cable.
