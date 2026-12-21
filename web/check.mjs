@@ -1,5 +1,5 @@
 // Copyright (c) 2026 ED. MIT licence, see LICENSE.
-// Run by check.py, which writes the reference first.
+// Run by check.py, which writes the reference first. With --alone: only the second part, which needs no reference.
 import { readFileSync } from 'node:fs';
 import { load, DIRECTIONS, STEP } from './site/robot.js';
 
@@ -11,7 +11,7 @@ const check = (ok, text) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${text}`); if
 const wrap = degrees => ((degrees + 180) % 360 + 360) % 360 - 180;
 
 // 1. The same run as the firmware's own test harness, step by step.
-{
+if (!process.argv.includes('--alone')) {
   const reference = JSON.parse(readFileSync(at('build/reference.json')));
   const noise = new Float64Array(readFileSync(at('build/noise.bin')).buffer.slice(0));
   const robot = await load(wasm, plant);
@@ -72,4 +72,4 @@ for (let seed = 1; seed <= 10; seed++) {
 check(stands.every(s => s.running), `it still stands after driving, a turn and a push: ${stands.filter(s => s.running).length} of ${stands.length} ${stands.filter(s => !s.running).map(s => s.reason)}`);
 check(stands.every(s => s.forward > 0.5 && s.back < -0.5), `forward rolls forward and back rolls back: turns of the wheel in 3 s: ${stands.map(s => `${s.forward.toFixed(1)}/${s.back.toFixed(1)}`).join(' ')}`);
 check(stands.every(s => Math.abs(wrap(s.turned - 90)) < 8), `90 degrees left is 90 degrees left: ${stands.map(s => s.turned.toFixed(0)).join(' ')}`);
-process.exit(failed ? 1 : 0);
+process.exitCode = failed ? 1 : 0; // not exit(): on Linux it hung with WebAssembly still being compiled

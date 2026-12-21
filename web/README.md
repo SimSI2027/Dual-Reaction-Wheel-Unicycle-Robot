@@ -7,7 +7,7 @@
 | `site/` | the page: `main.js` (what the visitor does), `scene.js` (three.js), `plots.js`, `robot.js` (the firmware and the plant behind plain names) |
 | `sim/sim.c` | the way into the WebAssembly: the open firmware's C files and the fitted plant (`firmware/tests/model/plant_port.c`), both unchanged |
 | `build.py` | makes `dist/`: compiles with zig, copies three.js and `model/export/robot.glb`, packs three runs of the [data pack](../docs/research/data-pack) |
-| `check.py`, `check.mjs` | plays one run in the firmware's own test harness and in the page's robot and compares every step; then drives, turns and pushes ten robots |
+| `check.py`, `check.mjs` | plays one run in the firmware's own test harness and in the page's robot and compares every step (Windows only, the file says why); then drives, turns and pushes ten robots |
 | `look.mjs` | opens the page in Chrome or Edge and uses it. `node web/look.mjs - <folder>` also takes pictures; with an address it tries the published page |
 
 ```powershell

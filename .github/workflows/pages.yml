@@ -43,8 +43,9 @@ jobs:
           npm ci --prefix web --ignore-scripts
       - name: Build
         run: python3 web/build.py
-      - name: The robot in the page is the firmware's own robot
-        run: python3 web/check.py
+      - name: Ten robots stand, drive, turn and take a push
+        run: node web/check.mjs --alone
+        timeout-minutes: 2
       - name: The page works in a browser
         run: node web/look.mjs
         timeout-minutes: 5
@@ -53,10 +54,31 @@ jobs:
         with:
           path: web/dist
 
+  same:
+    name: The robot in the page is the firmware's own robot
+    runs-on: windows-latest # why: web/check.py
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: python -m pip install --only-binary=:all: -r web/requirements.txt
+      - run: npm ci --prefix web --ignore-scripts
+      - run: python web/build.py
+      - name: Every step of a run of 60 s is the same
+        run: python web/check.py
+        timeout-minutes: 5
+
   publish:
     name: Publish
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: build
+    needs: [build, same]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -4,11 +4,16 @@
 same random numbers and the same bytes: every step must agree. Then robot.js alone: does it stand, drive, turn and take a push (check.mjs)?
 
     python web/build.py && python web/check.py
+
+Only on Windows, with zig: there both sides have the same sin, cos and exp to the last digit. With another maths library (glibc) one rounding step, 2e-16, is enough
+for another run after nine seconds: the same stops, the heading up to 9 degrees off. That is the robot's nature and no fault, but it cannot be compared step by step.
+Elsewhere: node web/check.mjs --alone.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -51,6 +56,9 @@ def noise(steps: int) -> np.ndarray:
 
 
 def main() -> int:
+    if os.name != "nt":
+        sys.exit("Only on Windows (see the top of this file). Here: node web/check.mjs --alone")
+    os.environ["CC"] = f'"{Path(sys.executable).as_posix()}" -m ziglang cc'
     firmware = Listening(fwcore.build(WEB / "build" / "model"))
     record = scenario.play(firmware, RUN, stop_after_run=None)
     (WEB / "build" / "noise.bin").write_bytes(noise(len(record.t)).astype("<f8").tobytes())
