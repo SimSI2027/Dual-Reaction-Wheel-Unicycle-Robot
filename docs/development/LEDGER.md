@@ -370,6 +370,13 @@ Log: [S25-LOG](../firmware/S25-LOG.md). Not released.
 - The app knows 2.0.3's gains.
 - **After the nightly campaign** (CI, Linux): full turns arrived within 1° by the gyro, which after 360° is up to 1.5° off; a turn of more than 135° now arrives within 0.6° (M9). `test_refit.py`'s made-up robot leaves out the wander, which the fit does not cover (Q59 for real sessions). **2.0.3 was built again: 79,360 bytes, the sum above**; the first sum is void. Still red in that campaign, each with a question for the owner: soak (Q58), M9's full turn on Linux (Q60: 96 % within 2°, the gyro's heading over a minute), the refit's verdict on two runs (Q59). No full turns on the robot; quarter turns are not affected.
 
+## 4r. Bench day 7 (2026-12-21, evening; the owner alone at the robot)
+
+Log: [BD7-LOG](../firmware/BD7-LOG.md).
+
+- **CoS decisions given with the order** (a clean-room session copies them to `firmware/QUESTIONS.md`): **balance point** = a fixed property of the robot, the stored value is used, no holds on bench days unless the robot is rebuilt (the app still forgets it after 12 hours: to change);
+  **Q58** accepted for now, bench days use 1 s drives, fixed in the next tune; **Q59** the fit is judged on all held-out runs with one combined score and a "same" band; **Q60** a known gap, the rule stays, turns are steps of 90°.
+
 ## 5. Next, in this order
 
 **The open-firmware series** (owner's plan, 2026-12-14):
