@@ -339,7 +339,7 @@ Log: [S23-LOG](../firmware/S23-LOG.md).
 Log: [S24-LOG](S24-LOG.md). Not released: all of it is under "Unreleased" in the [changelog](../../CHANGELOG.md).
 
 - **"Calibrate zero" is accepted at 0.15°** (CoS, answers Q57). The row in `firmware/QUESTIONS.md` still says "open": the next firmware session closes it.
-- **CI** on every push takes under 2 minutes instead of 20 to 35. The long campaign runs every night at 02:23 UTC and on demand (`gh workflow run campaign.yml`): **run it by hand after a change under `firmware/` and before a release.** Privacy is unchanged, on every push.
+- **CI** on every push takes 2 to 3 minutes instead of 15 to 35. The long campaign runs every night at 02:23 UTC and on demand (`gh workflow run campaign.yml`): **run it by hand after a change under `firmware/` and before a release.** Privacy is unchanged, on every push.
 - **The robot's model** ([model/](../../model/README.md)): without shrouds, plate 182 x 181 mm, clear reaction wheels in a V, belt drive; renders, turntable, glTF. Visual only.
 - **The app**: the solid model on the Robot page with its wheels at real speed; a replay of any recording there, with its charts beside it. The sideways lean was drawn to the wrong side and is right now.
 - **The demo page**: <https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/> ([web/](../../web/README.md)), built, checked and published by `pages.yml` from `main`. It runs the firmware's own C files, so it follows them.

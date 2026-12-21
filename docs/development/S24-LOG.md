@@ -59,3 +59,9 @@ rendered on the graphics card, in the app's Robot view; (4) replay of any record
 - **Found on the build server**: on Linux the page's robot and the harness did not agree (heading up to 9° apart), on Windows they agree to the last digit. The cause is the maths library: one rounding step (2e-16) in `sin`, `cos` or `exp` gives the same picture on this PC
   (`same stops, 3.9 to 7.4°`). A robot on a slipping tyre does not forgive a digit after nine seconds. So the step-by-step comparison runs on a Windows runner with zig, where both sides share one library; it was not loosened. The page's own robot is the same everywhere.
 - **Also**: node hung when a script left with `process.exit` while WebAssembly was still being compiled (Linux); it now ends by itself.
+
+## Finish
+
+- **Demo page**: <https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/>, published from `426afc2`; tried at that address with `web/look.mjs`: all of it works, no errors, nothing loaded from elsewhere.
+- **CI on every push**: 30 min 26 s before; after: 1 min 40 s (`efc0f37`), 2 min 51 s (`426afc2`). Privacy under a minute. The demo page's own run, only when its sources change: 3 min 27 s.
+- **Open**: Q57's row in `firmware/QUESTIONS.md`; one look at the robot (is A the rear wheel, do the wheels stand in a V); the brand's mark, whose wheels lean like a roof (the owner's). The app is not released.
