@@ -30,11 +30,17 @@
 #define BURST_TICKS     200     /* 1 s: longer than any burst that works */
 #define STOPPED_RATE    1.0f    /* deg/s */
 #define SLIPS_RATE      2.5f    /* deg/s: the floor lets go while the wheels are let down. The warm gyro alone may read 1.5 (S10: at 1.0 the wheels kept their speed for good) */
+#define SLIPS_TURNING   5.0f    /* ... in a turn by angle: the body turns to and fro by 5 to 9 deg/s RMS (S23), and at 2.5 half of the let-down was lost to that.
+                                   The heading hold keeps the 2.5: with more, a body jerked round again and again lost 20 deg (M20) */
+#define TURN_LETDOWN    1.8f    /* 2.0.2 (Q41, the owner's approval of 2026-12-21): between the bursts of a turn by angle the wheels are let down 1.8 times as fast as
+                                   gain 12 says, 18 units/s of 10. Most of a turn's time was this wait: a full turn on a floor that holds twice as much took 122 s, now 76 */
+#define TURN_FROM_HELD  3.0f    /* deg: a turn by angle starts from the heading that was held, if the body is this near it. Four quarter turns are then a full one:
+                                   from where the body just was, the 1 to 2 deg each one was short of added up to 7 */
 #define COAST_TICKS     100     /* it has stopped by then, or something else is wrong */
 #define BLEED_TICKS     600     /* 3 s (CT-12) */
 #define SURELY_HELD     40      /* ticks into the pause */
 #define BLEED_DONE      10.0f   /* |A + B|: 5 each */
-#define REACHED_DEG     1.0f    /* turn by angle, inside the 2 of CT-12 */
+#define REACHED_DEG     0.6f    /* turn by angle, inside the 2 of CT-12 (2.0.2: was 1.0, which left M9 1.5 of the 2 deg) */
 #define HOLD_IN_VAIN    0.3f    /* a burst of the hold that turns the body by less than this share of what it was to: hands or the floor keep it, let it be */
 #define HOLD_DRIVING    2.5f    /* driving, the heading may be off by this much more: the wheel rolls along a slight arc */
 #define WHEEL_ROOM      70.0f   /* a burst ends when one wheel gets here: the rest up to 80, where control.c begins to hold a wheel back, is for the balance (2.0.1; was 54 of 58) */
@@ -47,7 +53,7 @@
 #define SMALL_RATE      12.0f   /* deg/s: a burst shorter than a full one is this fast ... */
 #define SMALL_MORE      3.0f    /* ... and so much faster for every degree */
 #define TRACK           6.0f    /* 1/s: the wheels' common speed follows its plan ... */
-#define TRACK_TURN      2.0f    /* ... and so between the bursts of a turn by angle (2.0.1). With 6 there, what it added to the let-down was more than the floor
+#define TRACK_TURN      4.0f    /* ... and so between the bursts of a turn by angle (2.0.2; 2.0.1 had 2, which left the wheels fast for longer: S23). With 6 there, what it added to the let-down was more than the floor
                                    holds: the body crept back 0.2 to 0.3 deg after every burst, the gyro's bias was learned from that, and a full turn ended
                                    1 to 2.4 deg short. The heading hold needs the 6: with less it lost 35 to 75 deg in M20 */
 #ifndef FW_IDLE
@@ -187,12 +193,12 @@ static float idle(void) { return t.plan < 0.0f ? -FW_IDLE : FW_IDLE; }
 static float bleed(const view_t *v)
 {
     if (!(v->features & 4u)) { return 0.0f; }
-    float step = 2.0f * (float)v->gain[12] * DT;
+    float step = 2.0f * (float)v->gain[12] * (t.by_angle ? TURN_LETDOWN : 1.0f) * DT;
     float body = v->att->turn_rate * (v->common > 0.0f ? 1.0f : -1.0f);
 #if FW_LETDOWN_MOST
     step += 2.0f * letdown_extra(v, body) * DT;
 #endif
-    if (body > SLIPS_RATE) { step = 0.0f; } /* the body starts to slip back */
+    if (body > (t.by_angle ? SLIPS_TURNING : SLIPS_RATE)) { step = 0.0f; } /* the body starts to slip back */
     float before = t.plan;
     t.plan = towards(t.plan, idle(), step);
     return (t.plan - before) / DT;
@@ -204,7 +210,7 @@ static void requests(const view_t *v)
         t.ask = false;
         t.by_angle = true;
         t.begun = v->att->heading_deg;
-        t.target = t.begun + t.ask_deg;
+        t.target = (fabsf(t.target - t.begun) < TURN_FROM_HELD ? t.target : t.begun) + t.ask_deg;
         t.bursts = 0;
         t.time = 0;
         t.limit = (int)(200.0f * (10.0f + 0.4f * fabsf(t.ask_deg))); /* 2.0.1: was 0.3 s a degree, and a full turn on a floor that holds twice as much takes 0.35 */

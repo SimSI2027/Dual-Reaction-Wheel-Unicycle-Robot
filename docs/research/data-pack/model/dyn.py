@@ -58,6 +58,27 @@ def sway(P, st, v, h):
     x, dx = st.get('vr', 0.) - v, st.get('ar', 0.)
     return v + e * (x * c + (dx + damping * w * x) / wd * s), e * (dx * c - (w * w * x + damping * w * dx) / wd * s)
 
+def tyre(P, st, v, h):
+    """How the tyre resists rolling, one substep, exact: with P['tyre'] = (deg/s2 the body gets once it rolls, counts) the resistance builds up over
+    about that many counts after every reversal, like a spring, and then stays (Dahl's friction). st['roll_z']: how far it is built up, counts.
+    The body gets it against the way the drive's encoder turns. Without P['tyre']: none, as the model was until 2026-12-21. Fitted by
+    scripts/tyre.py from every long run (results/tyre.md). Returns (new roll_z, deg/s2)."""
+    if 'tyre' not in P: return st.get('roll_z', 0.), 0.
+    most, reach = P['tyre']; end = np.sign(v) * reach
+    z = end + (st.get('roll_z', 0.) - end) * np.exp(-np.abs(v) * h / DT / reach) if v else st.get('roll_z', 0.)
+    return z, -most * z / reach
+
+def patch(S, side, v, h, floor):
+    """How the floor holds the heading, one substep: with S['patch'] = (most, reach, counts, viscous, twist) the tyre's patch is twisted by the turning
+    body like a spring (deg/s2: most x twisted / reach), gives way after about `reach` deg of turning, and lets go of its twist while the wheel
+    rolls, within about `counts` of it. So a steady twisting push (twist, deg/s2: cable, floor, a leaning wheel; its cause is open) that a
+    standing wheel holds for ever turns a robot that rocks on its wheel slowly round. It takes the place of cz, dz and czv; without it they
+    stay. Fitted by scripts/tyre.py (results/tyre.md). side['patch_z']: deg twisted. Returns (new patch_z, deg/s2, viscous)."""
+    most, reach, counts, viscous, twist = S['patch']; wy = side['wy']
+    if floor <= 0: return wy * 0., 0., 0.
+    z = (side.get('patch_z', 0.) + wy * h) / (1 + (np.abs(wy) / reach + np.abs(v) / DT / counts) * h)
+    return z, twist - floor * most * z / reach, floor * viscous
+
 def fly_step(p, s, u, en, h):
     """One flywheel, one substep. The motor only pushes: forward once the command is above what the present speed needs
     (b |s| + c), backward (braking) when the command is reversed; in between the wheel only feels its friction f.
@@ -75,19 +96,20 @@ def fly_step(p, s, u, en, h):
 def side_step(P, st, ua, ub, en, v=0., sub=2, hold=0., push_r=0., push_y=0., floor=1.):
     """Roll, yaw and both flywheels, one 5 ms tick. st = dict(sa, sb, r, wr, wy, y); r is the lean away from balance.
     v: drive wheel speed (counts per tick). hold: 1 = the robot is held (angles do not answer). floor: friction scale."""
-    h = DT / sub; sa, sb, r, wr, wy, y = st['sa'], st['sb'], st['r'], st['wr'], st['wy'], st['y']
+    h = DT / sub; sa, sb, r, wr, wy, y, z = st['sa'], st['sb'], st['r'], st['wr'], st['wy'], st['y'], st.get('patch_z', 0.)
     for _ in range(sub):
         sa, aa = fly_step(P['fa'], sa, ua, en, h)
         sb, ab = fly_step(P['fb'], sb, ub, en, h)
         acc_r = P['w2r'] * (r - P['tk'] * np.clip(r, -P['tr'], P['tr'])) + P['kr'] * (aa - ab) - P['dr'] * wr + P['kyr'] * wy * (sa + sb) / 100 + push_r
         drive = -P['kz'] * (aa + ab) + P['kyv'] * v + push_y
         cz = floor * P['cz'] / (1 + P['czv'] * np.abs(v)); dz = floor * P['dz']
+        if 'patch' in P: z, held, dz = patch(P, dict(wy=wy, patch_z=z), v, h, floor); drive = drive + held; cz = 0.
         stuck = (np.abs(wy) < .5) & (np.abs(drive) < cz)
         acc_y = np.where(stuck, -wy / h, drive - cz * np.where(np.abs(wy) < .5, np.sign(drive), np.sign(wy)) - dz * wy)
         nwy = wy + acc_y * h; nwy = np.where((nwy * wy < 0) & (np.abs(drive) < cz), 0., nwy)
         wr = (wr + acc_r * h) * (1 - hold); r = r + wr * h
         wy = nwy * (1 - hold); y = y + wy * h
-    return dict(sa=sa, sb=sb, r=r, wr=wr, wy=wy, y=y)
+    return dict(sa=sa, sb=sb, r=r, wr=wr, wy=wy, y=y, patch_z=z)
 
 def ground(P, resist, slope, lever=body.BODY['lever']):
     """What a floor asks of the drive wheel, for drive_substep, belt_substep and full_step (load). Not fitted: no recording has it. resist: rolling
@@ -159,12 +181,12 @@ def _belt_loaded(P, st, ua, h, block, load):
     over = np.where(np.abs(gap) > half, gap - np.sign(gap) * half, 0.) * (1 - block)
     vm = vm + over * DT / h; gap = np.clip(gap, -half, half)
     nvb = st['vb'] + (vm - st['vb']) * (1 - np.exp(-h / np.maximum(P['stretch'], 1e-5)))
-    felt = sway(P, st, v, h)
+    felt = sway(P, st, v, h); z, held_back = tyre(P, st, v, h)
     if felt:
-        return (dict(st, v=v, ua=ua, gap=gap, vm=vm, vb=nvb, vr=felt[0], ar=felt[1]), (felt[0] - st.get('vr', 0.)) / h,
-                P['cv'] * nvb - np.where(loose, 0., react * carried(P, ua, v, load, stick)))
-    return (dict(st, v=v, ua=ua, gap=gap, vm=vm, vb=nvb), (nvb - st['vb']) / h,
-            P['cv'] * nvb - np.where(loose, 0., react * carried(P, ua, v, load, stick)))
+        return (dict(st, v=v, ua=ua, gap=gap, vm=vm, vb=nvb, vr=felt[0], ar=felt[1], roll_z=z), (felt[0] - st.get('vr', 0.)) / h,
+                P['cv'] * nvb + held_back - np.where(loose, 0., react * carried(P, ua, v, load, stick)))
+    return (dict(st, v=v, ua=ua, gap=gap, vm=vm, vb=nvb, roll_z=z), (nvb - st['vb']) / h,
+            P['cv'] * nvb + held_back - np.where(loose, 0., react * carried(P, ua, v, load, stick)))
 
 def belt_substep(P, st, u, h, block=0., load=(0., 0., 0.)):
     """As drive_substep, with a slack belt between the motor and the wheel: see belt_step."""
@@ -184,9 +206,9 @@ def belt_substep(P, st, u, h, block=0., load=(0., 0., 0.)):
     over = np.where(np.abs(gap) > half, gap - np.sign(gap) * half, 0.) * (1 - block)
     vm = vm + over * DT / h; gap = np.clip(gap, -half, half)
     nvb = vb + (vm - vb) * share(P['stretch'])
-    felt = sway(P, st, v, h)
-    if felt: return dict(st, v=v, ua=ua, gap=gap, vm=vm, vb=nvb, vr=felt[0], ar=felt[1]), (felt[0] - st.get('vr', 0.)) / h, P['cv'] * nvb
-    return dict(st, v=v, ua=ua, gap=gap, vm=vm, vb=nvb), (nvb - vb) / h, P['cv'] * nvb
+    felt = sway(P, st, v, h); z, held_back = tyre(P, st, v, h)
+    if felt: return dict(st, v=v, ua=ua, gap=gap, vm=vm, vb=nvb, vr=felt[0], ar=felt[1], roll_z=z), (felt[0] - st.get('vr', 0.)) / h, P['cv'] * nvb + held_back
+    return dict(st, v=v, ua=ua, gap=gap, vm=vm, vb=nvb, roll_z=z), (nvb - vb) / h, P['cv'] * nvb + held_back
 
 def belt_step(P, st, u, sub=2, hold=0., push=0., block=0.):
     """Pitch and a drive wheel behind a slack belt, one 5 ms tick. st = dict(th, om, v, ua, gap, vm, vb): v the motor's speed
@@ -225,9 +247,11 @@ def full_step(S, P, B, side, pitch, ua, ub, uc, en, hold=0., push_r=0., push_y=0
         if air: v = am = more = 0.
         extra = (-S['w2r'] * S['tk'] * np.clip(r, -S['tr'], S['tr']) - S['dr'] * wr + S['kyr'] * wy * (s['sa'] + s['sb']) / 100 + push_r,
                  more + push_p, S['kyv'] * v + push_y)
-        coulomb = floor * S['cz'] / (1 + S['czv'] * abs(v))
+        coulomb, viscous = floor * S['cz'] / (1 + S['czv'] * abs(v)), floor * S['dz']
+        if 'patch' in S:
+            s['patch_z'], held, viscous = patch(S, s, v, h, floor); coulomb = 0.; extra = (*extra[:2], extra[2] + held)
         ar, ap, ay, drive = body.accelerations((S['w2r'], P['w2'], S['kr'], S['kz'], P['c']), B, (r, p['th'], wr, p['om'], wy),
-                                               (v, am), (s['sa'], s['sb']), (aa, ab), extra, (coulomb, floor * S['dz'], h))
+                                               (v, am), (s['sa'], s['sb']), (aa, ab), extra, (coulomb, viscous, h))
         nwy = wy + ay * h; nwy = 0. if nwy * wy < 0 and abs(drive) < coulomb else nwy
         s['wr'] = (wr + ar * h) * (1 - hold); s['r'] = r + s['wr'] * h
         s['wy'] = nwy * (1 - hold); s['y'] = s['y'] + s['wy'] * h

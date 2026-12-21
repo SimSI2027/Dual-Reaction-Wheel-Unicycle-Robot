@@ -1,7 +1,8 @@
 # How the open firmware balances, drives and turns
 
 Design of `core/attitude.c`, `core/control.c`, `core/control_zero.c` and `core/control_turn.c`: where the numbers come from, how much
-they may be wrong, and what is not proven. Everything here is simulation and replay of recordings; **nothing has run on the robot.**
+they may be wrong, and what is not proven. Everything here is simulation and replay of recordings. **2.0.0 has run on the robot (bench day 5); 2.0.1 and 2.0.2 have not.**
+The numbers of the table and of the chapters after the next one are those of the session they name; the next chapter is the law as it is now.
 
 | Question | Answer (simulated) |
 |---|---|
@@ -13,6 +14,46 @@ they may be wrong, and what is not proven. Everything here is simulation and rep
 Numbers: `python firmware/scripts/design_control.py` (derivation and margins) and `python firmware/scripts/monte_carlo.py`
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
+
+## 2.0.2: what it does differently (S23)
+
+The model was wrong in two places, both found in the 200 Hz recordings of 19 and 20 December ([tyre.md](../research/data-pack/results/tyre.md), [S23-LOG](S23-LOG.md)):
+
+- **The tyre resists rolling**, up to 36 °/s² on the body, built up over 25 encoder counts after every reversal. Around standstill, where the robot lives, the drive wheel does
+  less than the law thinks. With slow pushes of 14 °/s² for what is still unexplained, the simulated 2.0.0 rocks as the robot did.
+- **The tyre's contact patch gives way**: it twists like a spring, and every bit of rolling lets some of it go. A small steady twist, which every run of 20 December shows, then
+  turns the body round slowly: the heading's drift.
+
+| On that model, 20 robots, standing 30 s (middle) | 1.0.0 on the robot | 2.0.1 | 2.0.2 |
+|---|---|---|---|
+| Rocking front to back | 0.27° | 0.33° | **0.24°** (0.17 to 0.51) |
+| Rocking sideways | **0.15°** | 0.20° | 0.18° (0.10 to 0.27) |
+| Wheel peak | 29 | 20 | 20 (10 to 30) |
+
+The left column is three real runs, the others are simulated. Sideways 2.0.2 is not expected to be better than 1.0.0.
+
+**Front to back**: a stiffer lean gain (440 for 360), with the commands under way counted 1.4 times as much so that the loop stays damped; the slack of the belt is taken up from
+130 PWM on, not 170; and the pitch trim follows at 0.15 a second, not 0.5: it had run after every swing and pushed the next one. Margins (worst of 15 plants): sensitivity 2.7, 2.3
+and 3.5 with the sensor 0, 1 and 2 ticks later; the gain may fall to 0.65 or grow to 1.8 times.
+
+**Only the drive wheel can balance front to back.** The reaction wheels' difference tilts the body sideways and their sum turns it; neither has a part about the drive wheel's axle.
+They do all of the sideways balance and all of the turning.
+
+**Turns by angle** (all of it only there; standing, driving and the spin keys are as before):
+
+- Between two bursts the wheels are let down 1.8 times as fast, 18 units a second (question Q41, the owner's approval of 2026-12-21). That wait was most of a turn's time.
+- The body may slip by 5 °/s before the let-down pauses, not 2.5: a standing robot turns to and fro by that much anyway. The heading hold keeps the 2.5.
+- A turn starts from the heading that was held, if the body is within 3° of it, and counts as there within 0.6°, not 1°. Four quarter turns are then one full turn.
+
+| Bench day 6's pattern, the same 60 random robots of the new model (middle, 95 %) | 2.0.1 | 2.0.2 |
+|---|---|---|
+| a quarter turn is there after | 34, 50 s | **16, 24 s** |
+| ... and off by | 1.8, 34° | **0.9, 2.5°** |
+| ... not there within 50 s | 20 % | **none** |
+| four quarter turns together off by | 8, 119° | **3.0, 7.1°** |
+| four quarter turns together take | 153, 212 s | **79, 108 s** |
+
+2.0.1 was made on the model without the patch, where it finished its turns.
 
 ## Attitude
 

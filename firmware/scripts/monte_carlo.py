@@ -66,6 +66,12 @@ def robot(number: int, belt: tuple[float, float] | None = None) -> tuple[dict, d
         p["side"]["rise"] = [x * fast.uniform(1 - SPREAD, 1 + SPREAD) for x in p["side"]["rise"]]
         p["side"]["lagf"] = fast.uniform(0.5, 1.5)             # ticks: the recordings allow that much
         p["side"]["vib"] = [fast.uniform(44.0, 50.0), fast.uniform(0.04, 0.10), fast.uniform(1.6, 4.4)]  # the frame: Hz, damping, gain, as wide as the runs' own fits
+    if "patch" in p["side"]:  # how the tyre holds, resists and is pushed (S23, data pack results/tyre.md): its own random numbers again
+        tyre = np.random.default_rng(590000 + number)
+        most, reach, counts, viscous, _ = p["side"]["patch"]
+        p["side"]["patch"] = [most * tyre.uniform(0.7, 1.4), reach * tyre.uniform(0.7, 1.4), counts * tyre.uniform(0.5, 1.5), viscous * tyre.uniform(0.5, 1.5), tyre.uniform(-45.0, 20.0)]
+        p["pitch"]["tyre"] = [tyre.uniform(25.0, 50.0), tyre.uniform(15.0, 40.0)]
+        p["sense"]["unrest"] = [tyre.uniform(6.0, 18.0), tyre.uniform(6.0, 18.0), tyre.uniform(0.7, 1.4)]
     noise = math.exp(rng.uniform(math.log(0.5), math.log(2.0)))
     for name in ("gyro_roll", "gyro_yaw", "angle", "jolt_roll", "jolt_pitch", "jolt_yaw"):
         p["sense"][name] *= noise

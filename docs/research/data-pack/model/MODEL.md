@@ -134,6 +134,20 @@ and on the spread plant with the sharpest frame it falls after 5.8 s and runs a 
 lean on the difference. Which of the three numbers is short is not known; the gain of the frame is already the upper end of what its measurement allows.
 The fifteen plants of `params.json` carry the six runs' own frames, one after the other.
 
+## The tyre (S23, 2026-12-21)
+
+Fitted by `scripts/tyre.py` to the standing runs at 200 a second, [results/tyre.md](../results/tyre.md):
+
+| What | In the model | Numbers |
+|---|---|---|
+| **Rolling resistance**: a push against every rolling, built up over some counts after each reversal | `dyn.py`, `pitch.tyre` | 36 deg/s2, 25 counts |
+| **The contact patch** holds the heading as a spring that gives way and lets go a little with every count rolled; and a steady twist | `side.patch` | 202 deg/s2, 1.36 deg, 170 counts, 2.6, -25 deg/s2 |
+| **Slow pushes** for what is still unexplained, below about 1 Hz | `sense.unrest` | 14 deg/s2 front to back, 16 sideways; set, not fitted |
+
+The third row is there so that a simulated 2.0.0 rocks as the robot did; it is not an explanation. The patch comes from runs in which nobody turned. The recorded spins and
+turns are told as well or better by the friction before it (`world.SPINS` in `firmware/tests/model/`). The simulated heading creeps at up to about 0.1 deg/s, the robot's did at
+0.13 to 0.35: **the drift is still told too small.** What twists the robot is open (QUESTIONS.md, Q56).
+
 ## Where it disagrees with the robot (found later)
 
 | Quantity | Model | Robot |

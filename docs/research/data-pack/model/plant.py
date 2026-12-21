@@ -67,12 +67,13 @@ class Plant:
     def reset(self, roll=None, pitch=None, yaw=0.0, sa=0.0, sb=0.0, v=0.0):
         """Upright and still at these readings. Default: exactly in balance."""
         self.x = 0.0; self.arc = 0.0                   # drive wheel position, counts; heading change of this tick from rolling
-        self.p = dict(th=0.0, om=0.0, v=float(v), ua=0.0, gap=0.0, vm=float(v), vb=float(v), vr=float(v), ar=0.0)
+        self.p = dict(th=0.0, om=0.0, v=float(v), ua=0.0, gap=0.0, vm=float(v), vb=float(v), vr=float(v), ar=0.0, roll_z=0.0)
         r = 0.0 if roll is None else roll - self.balance_roll(); th = 0.0 if pitch is None else pitch - self.pitch_balance
-        self.s = dict(sa=float(sa), sb=float(sb), r=float(r), wr=0.0, wy=0.0, y=float(yaw))
-        self.p = dict(th=float(th), om=0.0, v=float(v), ua=0.0, gap=0.0, vm=float(v), vb=float(v), vr=float(v), ar=0.0)
+        self.s = dict(sa=float(sa), sb=float(sb), r=float(r), wr=0.0, wy=0.0, y=float(yaw), patch_z=0.0)
+        self.p = dict(th=float(th), om=0.0, v=float(v), ua=0.0, gap=0.0, vm=float(v), vb=float(v), vr=float(v), ar=0.0, roll_z=0.0)
         self.line = [(0.0, 0.0, 0.0)] * 12             # commands on their way to the motors
         self.acts = [0.0, 0.0]                         # what the reaction wheels' drivers act on
+        self.unrest = [0.0, 0.0]                       # the slow pushes now, in units of their sd
         self.ring = (0.0, 0.0)                         # the frame's own swing at the sensor: deg, deg/s
         self.frac = [0.0, 0.0, 0.0]; self.grip = None; self.pushes = []; self.fallen = False; self.lying = None; self.t = 0
         return self.sense(0, 0, 0)
@@ -100,6 +101,10 @@ class Plant:
         self.line.append((self.acts[0], self.acts[1], float(pwm_c) if en else 0.0)); self.line.pop(0)
         ua, ub = self.delayed(self.side['lagf'], 0), self.delayed(self.side['lagf'], 1); uc = -self.delayed(self.pit['lag'], 2)
         pr, pp, py = (float(self.rng.normal(0, self.sen[k])) for k in ('jolt_roll', 'jolt_pitch', 'jolt_yaw'))   # small jolts: floor, bearings, cables
+        if 'unrest' in self.sen:                       # slow pushes nothing in the equations explains, made from the same jolts: sd front to back, sideways (deg/s2), Hz
+            sd_p, sd_r, hz = self.sen['unrest']; keep = math.exp(-2 * math.pi * hz * DT); new = math.sqrt(1 - keep * keep)
+            self.unrest = [keep * q + new * x / (self.sen[k] or 1.0) for q, x, k in zip(self.unrest, (pr, pp), ('jolt_roll', 'jolt_pitch'))]
+            pr += sd_r * self.unrest[0]; pp += sd_p * self.unrest[1]
         for q in self.pushes: pr += q[0]; pp += q[1]; py += q[2]; q[3] -= 1
         self.pushes = [q for q in self.pushes if q[3] > 0]
         hold = 1.0 if (self.held or self.fallen) else 0.0; soft = bool(self.held and self.hands); air = soft and self.held == 'air'

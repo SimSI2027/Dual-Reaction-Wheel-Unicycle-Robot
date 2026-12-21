@@ -181,7 +181,8 @@ def windows(runs):
 
 def predict(p, data, sub=2):
     """counts travelled and body rate over the next AHEAD ticks; the equations of dyn.belt_step. With p['sway'] = (Hz, damping ratio) the body
-    feels the motor's speed through the springy drive train (dyn.sway); those two numbers are drive_sway.py's and are not fitted here."""
+    feels the motor's speed through the springy drive train (dyn.sway), with p['tyre'] what the tyre resists (dyn.tyre): drive_sway.py's and tyre.py's
+    numbers, not fitted here."""
     U, V, R, TH = data
     n, h = len(U), T / sub
     springy = "sway" in p
@@ -190,6 +191,8 @@ def predict(p, data, sub=2):
         wd = w * math.sqrt(max(1 - z * z, 1e-9))
         e, co, si = math.exp(-z * w * h), math.cos(wd * h), math.sin(wd * h)
         vr, ar = np.zeros(n), np.zeros(n)
+    most, reach = p.get("tyre", (0.0, 1.0))
+    rolled = np.zeros(n)
     whole, part = int(p["lag"]), p["lag"] - int(p["lag"])
     torque, gap, wheel, felt, gone = (np.zeros(n) for _ in range(5))
     v = V[:, BEFORE - 3:BEFORE].mean(1)
@@ -213,6 +216,8 @@ def predict(p, data, sub=2):
                 new = np.where(weak & (slow | (new * v < 0)), 0.0, new)
                 v = x = new
                 gone = gone + v / sub
+            if most:
+                rolled = np.sign(x) * reach + (rolled - np.sign(x) * reach) * np.exp(-np.abs(x) / sub / reach)
             wheel = wheel * np.exp(-h / p["coast"])
             gap = gap + (x - wheel) / sub
             rest = np.where(np.abs(gap) > p["slack"] / 2, gap - np.sign(gap) * p["slack"] / 2, 0.0)
@@ -222,7 +227,7 @@ def predict(p, data, sub=2):
                 d, dd = vr - x, ar
                 swayed, ar = x + e * (d * co + (dd + z * w * d) / wd * si), e * (dd * co - (w * w * d + z * w * dd) / wd * si)
             if k >= BEFORE:
-                rate = rate + (W2 * lean + p["cv"] * new) * h + p["c"] * ((swayed - vr) if springy else (new - felt))
+                rate = rate + (W2 * lean + p["cv"] * new - most * rolled / reach) * h + p["c"] * ((swayed - vr) if springy else (new - felt))
                 lean = lean + rate * h
             felt = new
             if springy:
@@ -266,7 +271,7 @@ def fit(job):
 
 def fit_all(ids=None, draws=14, keep=None) -> dict:
     """the nominal fit, the same without a gap, and 14 fits to runs drawn at random (with repeats) for the spread. ids: only these runs.
-    keep: numbers that are not fitted and go along as they are (the drive train's spring, 'sway')"""
+    keep: numbers that are not fitted and go along as they are (the drive train's spring 'sway', the 'tyre')"""
     keep = dict(keep or {})
     ids = list(ids or load())
     train = [i for i in ids if i not in HELD_OUT]

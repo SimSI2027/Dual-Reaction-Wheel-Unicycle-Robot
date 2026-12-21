@@ -10,7 +10,7 @@
 What is fitted, from the recorded motor commands alone:
   - both reaction wheels with their motors (fa, fb, lagf): speed over 0.5 s, motors on and off. How fast their drivers let a command rise
     (rise) is taken as it is: motors.py fits it, from recordings whose commands jump
-  - the heading (kz, cz, dz, czv, kyv): turn rate over 0.5 s
+  - the heading (kz, kyv and how the tyre's patch holds: tyre.py's 'patch' without its twist; an older model: cz, dz, czv): turn rate over 0.5 s
   - the drive with its belt (belt.json): as belt.py --fit, 0.15 s ahead
   - the balance point: where the robot stood
 What is not, and why: how fast the body falls (w2r, w2) and what a reaction wheel's push does sideways (kr). A robot that stands does not show
@@ -41,6 +41,7 @@ import plant  # noqa: E402
 AHEAD, EVERY, BEFORE = 100, 50, 10      # ticks: predicted, between two windows, of commands before a window (the motors answer late)
 WHEEL = ("fa", "fb")
 HEADING = ("kz", "cz", "dz", "czv", "kyv")
+PATCH, SETTLE = ("most", "reach", "counts", "viscous"), 100   # of dyn.patch(); ticks before a window that say how far it is twisted then
 MEASURES = ("wheel A", "wheel B", "turn rate", "drive", "body rate")
 UNITS = ("units after 0.5 s", "units after 0.5 s", "deg/s after 0.5 s", "counts after 0.15 s", "deg/s after 0.15 s")
 
@@ -49,7 +50,7 @@ UNITS = ("units after 0.5 s", "units after 0.5 s", "deg/s after 0.5 s", "counts 
 
 def side_windows(ids) -> dict[str, np.ndarray]:
     """Stretches of 0.5 s with the motors on all the time, or off all the time (just after a run, the wheels still turning)."""
-    out = {k: [] for k in ("ua", "ub", "a", "b", "rate", "v", "on")}
+    out = {k: [] for k in ("ua", "ub", "a", "b", "rate", "v", "on", "rate_before", "v_before")}
     for run in ids:
         r = pack.run(run)
         whole = lambda x: x + 0.5 * np.sign(x)                    # the reading is cut towards 0: half a unit is missing on average
@@ -61,7 +62,8 @@ def side_windows(ids) -> dict[str, np.ndarray]:
                 continue
             s, c = slice(k, k + AHEAD + 1), slice(k - BEFORE, k + AHEAD)
             for name, x in (("ua", r["pwm_a"][c]), ("ub", r["pwm_b"][c]), ("a", whole(r["fly_a"][s])), ("b", whole(r["fly_b"][s])),
-                            ("rate", r["gyro_yaw"][s] / pack.GYRO_PER_DEG_S), ("v", r["drive"][s]), ("on", bool(state.all()))):
+                            ("rate", r["gyro_yaw"][s] / pack.GYRO_PER_DEG_S), ("v", r["drive"][s]), ("on", bool(state.all())),
+                            ("rate_before", r["gyro_yaw"][np.maximum(np.arange(k - SETTLE, k), 0)] / pack.GYRO_PER_DEG_S), ("v_before", r["drive"][np.maximum(np.arange(k - SETTLE, k), 0)])):
                 out[name].append(x)
     return {k: np.array(v) for k, v in out.items()}
 
@@ -108,6 +110,10 @@ def rate_path(side, w):
     lanes = len(w["on"])
     st = dict(sa=w["a"][:, 0].copy(), sb=w["b"][:, 0].copy(), r=np.zeros(lanes), wr=np.zeros(lanes), wy=w["rate"][:, 0].copy(), y=np.zeros(lanes))
     out = np.zeros((lanes, AHEAD))
+    if "patch" in side:
+        st["patch_z"] = np.zeros(lanes)
+        for k in range(SETTLE):
+            st["patch_z"] = dyn.patch(side, dict(wy=w["rate_before"][:, k], patch_z=st["patch_z"]), w["v_before"][:, k], pack.TICK, 1.0)[0]
     ua, ub = acted(w["ua"], rises(side)[0]), acted(w["ub"], rises(side)[1])
     for k in range(AHEAD):
         st = dyn.side_step(side, st, late(ua, side["lagf"], k), late(ub, side["lagf"], k), w["on"], v=w["v"][:, k])
@@ -153,8 +159,13 @@ def fit_side(side: dict, w: dict) -> dict:
     count = turning(w["a"]) & turning(w["b"])
     m = w["on"] & count[:, 10]
     both, count = {k: x[m] for k, x in w.items()}, count[m][:, 10::10]
-    q = shrink(lambda q: clipped(rate_path({**new, **dict(zip(HEADING, q))}, both)[:, 9::10] - both["rate"][:, 10::10], 40, count), [new[k] for k in HEADING])
-    return {**new, **{k: float(x) for k, x in zip(HEADING, q)}}
+    if "patch" in side:
+        names, put = ("kz", "kyv"), lambda q: {**new, "kz": float(q[0]), "kyv": float(q[1]), "patch": (*(float(x) for x in q[2:]), new["patch"][4])}
+        start = [new["kz"], new["kyv"], *new["patch"][:4]]
+    else:
+        names, put = HEADING, lambda q: {**new, **{k: float(x) for k, x in zip(HEADING, q)}}
+        start = [new[k] for k in names]
+    return put(shrink(lambda q: clipped(rate_path(put(q), both)[:, 9::10] - both["rate"][:, 10::10], 40, count), start))
 
 
 def stood_at(ids) -> tuple[float, float] | None:
@@ -224,7 +235,7 @@ HEAD = "| Runs | " + " | ".join(f"{m}, {u}" for m, u in zip(MEASURES, UNITS)) + 
 def check() -> str:
     """The model as it is, on every session."""
     p = plant.load(belt=True)
-    side, drive = as_floats(p["side"]), {k: p["pitch"][k] for k in (*belt.NAMES, "sway") if k in p["pitch"]}
+    side, drive = as_floats(p["side"]), {k: p["pitch"][k] for k in (*belt.NAMES, "sway", "tyre") if k in p["pitch"]}
     lines = [row(f"{s} ({len(ids)})", errors(side, drive, ids)) for s, ids in by_session(long_runs()).items()]
     return "# How well the model describes each session\n\nRMS errors, smaller is better.\n\n" + HEAD + "\n" + "\n".join(lines) + "\n"
 
@@ -256,7 +267,7 @@ def refit(out: Path, since: str = "", quick: bool = False) -> str:
     drive = json.loads((plant.NUMBERS / "belt.json").read_text(encoding="utf-8"))
     old_side, old_drive = as_floats(params["nominal"]["side"]), dict(drive["nominal"])
     side = fit_side(old_side, side_windows(train))
-    keep = {"sway": old_drive["sway"]} if "sway" in old_drive else {}   # the drive train's spring: drive_sway.py's, not fitted here
+    keep = {k: old_drive[k] for k in ("sway", "tyre") if k in old_drive}   # the drive train's spring and the tyre: drive_sway.py's and tyre.py's, not fitted here
     if quick:
         best = min((belt.fit((train, keep, seed)) for seed in (0, 1)), key=lambda r: r[1])[0]
         nominal = {**{n: float(f"{best[n]:.4g}") for n in belt.NAMES}, **keep}
@@ -284,13 +295,13 @@ def refit(out: Path, since: str = "", quick: bool = False) -> str:
         if not s.startswith(pack.FIRST_SESSIONS):
             lines += [row(f"{s}, as it was", errors(old_side, old_drive, some)), row(f"{s}, fitted again", errors(side, drive["nominal"], some))]
     lines += ["", f"**Verdict: {said}.**", "", "| Number | was | is |", "|---|---|---|"]
-    for k in (*WHEEL, "lagf", *HEADING):
+    for k in (*WHEEL, "lagf", *(("kz", "kyv", "patch") if "patch" in side else HEADING)):
         show = lambda x: ", ".join(f"{y:.4g}" for y in x) if isinstance(x, tuple) else f"{x:.4g}"
         lines.append(f"| side.{k} | {show(old_side[k])} | {show(side[k])} |")
     lines += [f"| belt.{k} | {old_drive[k]:.4g} | {drive['nominal'][k]:.4g} |" for k in belt.NAMES]
     if at:
         lines.append(f"| balance point, roll and pitch | {was['roll_balance'] - move[0]:.2f}, {was['pitch_balance'] - move[1]:.2f} | {at[0]:.2f}, {at[1]:.2f} |")
-    lines += ["", "Not fitted: side.w2r, side.kr, pitch.w2, the drive train's spring (belt.sway, by drive_sway.py), the noise, the older drive (see refit.py).", ""]
+    lines += ["", "Not fitted: side.w2r, side.kr, pitch.w2, the drive train's spring (belt.sway, by drive_sway.py), the tyre (belt.tyre) and what twists the patch (patch, last number; both by tyre.py), the noise, the older drive (see refit.py).", ""]
     text = "\n".join(lines)
     (out / "refit.md").write_text(text, encoding="utf-8", newline="\n")
     (out / "refit.json").write_text(json.dumps({"verdict": said, "held_out": {"was": before, "is": after}, "fitted_on": train, "judged_on": held}, indent=1) + "\n",

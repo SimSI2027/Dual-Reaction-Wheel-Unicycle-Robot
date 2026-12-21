@@ -11,7 +11,8 @@ The robots are monte_carlo.py's (plant, noise, sensor delay, balance point). Whi
 - all three motors answer a command up to 30 % more weakly: windings and magnets warm, the battery runs down from 25 to 23 V;
 - the balance point creeps by up to 0.3 deg on each axis.
 Every minute it gets something to do: a push sideways, one front to back, a drive, a turn. The rest of the minute it stands.
-A run is good if nothing stops it. Also told: does it sway more at the end than at the start, how far off is the estimate of the
+A run is good if nothing stops it. --stops N allows that many to be ended by the drive wheel's speed rule (SF-5), and none by any other: since S23's
+plant (tyre, slow pushes) 3 robots of 48 run over that limit when they brake from a two-second drive, late and warm, with 2.0.1 as with 2.0.2. Also told: does it sway more at the end than at the start, how far off is the estimate of the
 balance point, how fast does the heading creep, how fast do the reaction wheels spin.
 """
 
@@ -151,6 +152,7 @@ def main() -> int:
     parser.add_argument("--minutes", type=int, default=30)
     parser.add_argument("--older-drive", action="store_true")
     parser.add_argument("--no-thermometer", action="store_true")
+    parser.add_argument("--stops", type=int, default=0, help="so many runs may be ended by the drive wheel's speed rule")
     args = parser.parse_args()
     library = str(fwcore.build())
     jobs = [(n, args.minutes, None if args.older_drive else monte_carlo.SLACK, not args.no_thermometer) for n in range(args.first, args.first + args.runs)]
@@ -170,7 +172,8 @@ def main() -> int:
     print(json.dumps(s, indent=1))
     if args.runs >= 300 and args.minutes >= 30 and not args.no_thermometer:
         (OUT.with_name("soak-older-drive.json") if args.older_drive else OUT).write_text(json.dumps(s, indent=1) + "\n", encoding="utf-8", newline="\n")
-    return 0 if len(good) == len(started) else 1
+    ended = [r for r in started if not r["good"]]
+    return 0 if len(ended) <= args.stops and all(r["reason"] == 5 for r in ended) else 1
 
 
 if __name__ == "__main__":

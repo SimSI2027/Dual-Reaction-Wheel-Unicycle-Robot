@@ -40,6 +40,9 @@ GYRO_BIAS_COUNTS = (12, -8, 5)      # a fixed offset the filter has to find (CT-
 
 PITCH = ("w2", "c", "cv", "kv", "tau", "us", "uc", "vs", "lag", "ta", "cu", "ng", "play")
 BELT = ("slack", "coast", "stretch", "free")   # only in plants with a slack belt, which have no cu and no play
+# The floor under a turn. Since S23 the model holds the heading with the tyre's patch (dyn.patch), fitted to 2.0.0's 200 Hz runs, in which nobody turned.
+# The recorded spins and turns (stock, 1.0.0) are told as well or better by the friction before it (results/tyre.md): with these two, and no patch.
+SPINS = {"kz": 2.07, "kyv": -2.03}
 SIDE = ("lagf", "w2r", "tk", "tr", "kr", "dr", "kz", "cz", "dz", "czv", "kyr", "kyv")
 SENSE = ("scale_roll", "scale_pitch", "scale_yaw", "gyro_roll", "gyro_yaw", "angle", "jolt_roll", "jolt_pitch", "jolt_yaw")
 PLACE = ("roll_balance", "pitch_balance", "wob_roll", "wob_counts", "wob_phase", "wob_speed", "arc")
@@ -204,7 +207,7 @@ def flatten(params: dict) -> list[float]:
     side, pitch, sense, place = params["side"], params["pitch"], params["sense"], params["place"]
     return [*side["fa"], *side["fb"], *(side[k] for k in SIDE), *(pitch.get(k, 0.0) for k in PITCH), *(pitch.get(k, -1.0) for k in BELT), *(sense[k] for k in SENSE),
             *(place[k] for k in PLACE), SENSOR_HEIGHT_M, METRES_PER_DRIVE_COUNT, ACCEL_NOISE_COUNTS, *GYRO_BIAS_COUNTS,
-            *(params.get("body", {}).get(k, -1.0) for k in BODY), *side.get("rise", (0.0, 0.0)), *side.get("vib", (0.0, 0.0, 0.0)), *pitch.get("sway", (0.0, 0.0))]
+            *(params.get("body", {}).get(k, -1.0) for k in BODY), *side.get("rise", (0.0, 0.0)), *side.get("vib", (0.0, 0.0, 0.0)), *pitch.get("sway", (0.0, 0.0)), *pitch.get("tyre", (0.0, 0.0)), *side.get("patch", (0.0,) * 5), *sense.get("unrest", (0.0, 0.0, 0.0))]
 
 
 def clamp(x: float) -> int:

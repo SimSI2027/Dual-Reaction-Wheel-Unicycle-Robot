@@ -153,7 +153,7 @@ jobs:
         run: python3 firmware/scripts/rare_robots.py
       - name: Ten minutes at a stretch while motors and sensor get warm
         if: success() || failure()  # a red step above must not hide this one
-        run: python3 firmware/scripts/soak.py --runs 8 --minutes 10
+        run: python3 firmware/scripts/soak.py --runs 48 --minutes 10 --stops 4
         timeout-minutes: 10
 
   firmware-refit:

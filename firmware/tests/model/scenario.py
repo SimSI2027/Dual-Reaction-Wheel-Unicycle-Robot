@@ -8,6 +8,8 @@ A scenario (JSON, scenarios/*.json):
     robot      variant (0 to 14), ideal (bool), roll, pitch (where it is held at power-on), roll_balance, pitch_balance,
                floor, delay_ticks (extra sensor delay), seed, belt (bool: the plant with the drive belt), slack (counts)
                side: {name: value} (numbers of the plant's sideways and heading part to change)
+               spins: true: the floor as the recorded spins and turns have it (world.SPINS), not the tyre's patch of S23
+               quiet: true: without the slow pushes that S23 found (sense.unrest)
     actions    [{"at": seconds, "do": ..., ...}], times from power-on:
         hold  value: true | false | "air"          hands hold it (power-on: true)
               hands: [Hz, damping ratio, play in deg]   they give way (dyn.hand) instead of holding like a clamp
@@ -137,6 +139,10 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
     robot = {**scn["robot"], **robot_changes}
     params = params or worlds.parameters(robot.get("variant", 0), robot.get("ideal", False), robot.get("roll_balance"),
                                          robot.get("pitch_balance"), robot.get("floor", 1.0), robot.get("belt"), robot.get("slack"))
+    if robot.get("spins"):
+        params = {**params, "side": {**{k: v for k, v in params["side"].items() if k != "patch"}, **worlds.SPINS}}
+    if robot.get("quiet"):
+        params = {**params, "sense": {k: v for k, v in params["sense"].items() if k != "unrest"}}
     if "side" in robot:
         params = {**params, "side": {**params["side"], **robot["side"]}}
     if "strength" in robot:

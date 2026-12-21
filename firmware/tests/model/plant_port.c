@@ -29,6 +29,9 @@ typedef struct {
     double rise_a, rise_b;                                                             /* dyn.driver(): PWM a tick; 0 or less: none */
     double vib_hz, vib_damping, vib_gain;                                              /* dyn.ring(): the frame's swing at the sensor; hz 0 or less: none */
     double sway_hz, sway_damping;                                                      /* dyn.sway(): the springy drive train; hz 0 or less: none */
+    double tyre_most, tyre_reach;                                                      /* dyn.tyre(): the tyre resists rolling; most 0: none */
+    double patch_most, patch_reach, patch_counts, patch_viscous, patch_twist;          /* dyn.patch(): the tyre's patch holds the heading; most 0: cz, dz and czv do */
+    double unrest_pitch, unrest_roll, unrest_hz;                                       /* slow pushes made from the jolts' random numbers; hz 0: none */
 } params_t;
 
 typedef struct { double roll, pitch, yaw; int32_t ticks; } push_t;
@@ -44,6 +47,9 @@ typedef struct {
     double acts[2]; /* dyn.driver(): what the reaction wheels' drivers act on */
     double ring_q, ring_dq; /* dyn.ring(): deg, deg/s */
     double vr, ar; /* dyn.sway(): the drive's speed as the body feels it, and how fast it changes */
+    double roll_z; /* dyn.tyre(): how far the tyre's resistance is built up, counts */
+    double patch_z; /* dyn.patch(): how far the tyre's patch is twisted, deg */
+    double unrest[2]; /* roll, pitch, in units of their sd */
     double frac[3];
     push_t push[PUSHES];
     double lying_r, lying_th;
@@ -95,6 +101,15 @@ static double fly(const fly_t *p, double s, double u, bool en, double h, double 
     return ns;
 }
 
+/* dyn.patch(): one substep of the tyre's patch; returns deg/s2 and the viscous part */
+static double patch(port_t *w, double v, double h, double floor, double *viscous)
+{
+    const params_t *P = &w->p;
+    *viscous = floor > 0 ? floor * P->patch_viscous : 0;
+    w->patch_z = floor > 0 ? (w->patch_z + w->wy * h) / (1 + (fabs(w->wy) / P->patch_reach + fabs(v) / DT / P->patch_counts) * h) : 0;
+    return floor > 0 ? P->patch_twist - floor * P->patch_most * w->patch_z / P->patch_reach : 0;
+}
+
 static void side_step(port_t *w, double ua, double ub, bool en, double hold, double push_r, double push_y)
 {
     const params_t *P = &w->p;
@@ -107,6 +122,7 @@ static void side_step(port_t *w, double ua, double ub, bool en, double hold, dou
                      + P->kyr * w->wy * (w->sa + w->sb) / 100 + push_r;
         double drive = -P->kz * (aa + ab) + P->kyv * v + push_y;
         double cz = w->floor * P->cz / (1 + P->czv * fabs(v)), dz = w->floor * P->dz;
+        if (P->patch_most > 0) { drive += patch(w, v, h, w->floor, &dz); cz = 0; }
         bool slow = fabs(w->wy) < .5, stuck = slow && fabs(drive) < cz;
         double acc_y = stuck ? -w->wy / h : drive - cz * (slow ? sign(drive) : sign(w->wy)) - dz * w->wy;
         double nwy = w->wy + acc_y * h;
@@ -216,6 +232,11 @@ static double belt_substep(port_t *w, double u, double h, double block, double *
     double nvb = w->vb + (w->vm - w->vb) * (1 - exp(-h / max(P->stretch, 1e-5))), am = (nvb - w->vb) / h;
     w->vb = nvb;
     *more = P->cv * nvb - load;
+    if (P->tyre_most != 0) { /* dyn.tyre() */
+        const double end = sign(w->v) * P->tyre_reach;
+        if (w->v != 0) { w->roll_z = end + (w->roll_z - end) * exp(-fabs(w->v) * h / DT / P->tyre_reach); }
+        *more -= P->tyre_most * w->roll_z / P->tyre_reach;
+    }
     if (P->sway_hz > 0) { /* dyn.sway() */
         const double wn = 2 * PI * P->sway_hz, z = P->sway_damping, wd = wn * sqrt(max(1 - z * z, 1e-9)), e = exp(-z * wn * h), c = cos(wd * h), s = sin(wd * h);
         const double x = w->vr - w->v, dx = w->ar, nvr = w->v + e * (x * c + (dx + z * wn * x) / wd * s);
@@ -309,9 +330,13 @@ static void full_step(port_t *w, double ua, double ub, double uc, bool en, doubl
         double more, am = motor_substep(w, uc, h, block, &more);
         if (air) { more = am = 0; }
         const double v = air ? 0 : P->slack >= 0 ? w->vb : w->vm;
-        const double extra[3] = {-P->w2r * P->tk * clip(w->r, -P->tr, P->tr) - P->dr * w->wr + P->kyr * w->wy * (w->sa + w->sb) / 100 + push_r,
+        double extra[3] = {-P->w2r * P->tk * clip(w->r, -P->tr, P->tr) - P->dr * w->wr + P->kyr * w->wy * (w->sa + w->sb) / 100 + push_r,
                                  more + push_p, P->kyv * v + push_y};
-        const double cz = floor * P->cz / (1 + P->czv * fabs(v)), dz = floor * P->dz;
+        double cz = floor * P->cz / (1 + P->czv * fabs(v)), dz = floor * P->dz;
+        if (P->patch_most > 0) { /* dyn.patch() */
+            extra[2] += patch(w, v, h, floor, &dz);
+            cz = 0;
+        }
         const double rate[3] = {w->wr * deg, w->om * deg, w->wy * deg};
         const axes_t d = directions(w->r * deg, w->th * deg);
         const v3 arm = {0, 0, q.above}, whole = add(times(q.axle, d.radius), arm);
@@ -472,6 +497,13 @@ void port_step(port_t *w, double pwm_a, double pwm_b, double pwm_c, int32_t enab
     w->line[LINE - 1][2] = en ? pwm_c : 0;
     double ua = delayed(w, w->p.lagf, 0), ub = delayed(w, w->p.lagf, 1), uc = -delayed(w, w->p.lag, 2);
     double pr = w->p.jolt_roll * noise[0], pp = w->p.jolt_pitch * noise[1], py = w->p.jolt_yaw * noise[2];
+    if (w->p.unrest_hz > 0) {
+        const double keep = exp(-2 * PI * w->p.unrest_hz * DT), fresh = sqrt(1 - keep * keep);
+        w->unrest[0] = keep * w->unrest[0] + fresh * (w->p.jolt_roll != 0 ? noise[0] : 0);
+        w->unrest[1] = keep * w->unrest[1] + fresh * (w->p.jolt_pitch != 0 ? noise[1] : 0);
+        pr += w->p.unrest_roll * w->unrest[0];
+        pp += w->p.unrest_pitch * w->unrest[1];
+    }
     for (int i = 0; i < PUSHES; i++) {
         if (w->push[i].ticks > 0) {
             pr += w->push[i].roll; pp += w->push[i].pitch; py += w->push[i].yaw;

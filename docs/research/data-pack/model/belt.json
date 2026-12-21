@@ -1,5 +1,5 @@
 {
- "about": "The drive with a slack belt: equations in dyn.belt_step, fitted by scripts/belt.py --fit. Replaces the drive part of params.json's pitch numbers; w2 and ng stay. 'sway' (Hz, damping ratio) and 'c' with it: the springy drive train, dyn.sway(), fitted by scripts/drive_sway.py (2026-12-20).",
+ "about": "The drive with a slack belt: equations in dyn.belt_step, fitted by scripts/belt.py --fit. Replaces the drive part of params.json's pitch numbers; w2 and ng stay. 'sway' (Hz, damping ratio) and 'c' with it: the springy drive train, dyn.sway(), fitted by scripts/drive_sway.py (2026-12-20). 'tyre' (deg/s2, counts), and 'c' and 'cv' with it: dyn.tyre(), by scripts/tyre.py (2026-12-21).",
  "nominal": {
   "kv": 0.01094,
   "tau": 0.05981,
@@ -11,12 +11,16 @@
   "slack": 8.505,
   "coast": 0.01112,
   "stretch": 0.005108,
-  "c": -5.1039,
-  "cv": -5.306,
+  "c": -5.0018,
+  "cv": -1.061,
   "free": 0.5324,
   "sway": [
    18.843,
    0.1874
+  ],
+  "tyre": [
+   36.0,
+   25.0
   ]
  },
  "spread": [
@@ -31,12 +35,16 @@
    "slack": 9.047,
    "coast": 0.014,
    "stretch": 0.004907,
-   "c": -5.1021,
-   "cv": -5.628,
+   "c": -5.0001,
+   "cv": -1.126,
    "free": 0.4837,
    "sway": [
     20.805,
     0.2081
+   ],
+   "tyre": [
+    36.0,
+    25.0
    ]
   },
   {
@@ -50,12 +58,16 @@
    "slack": 9.353,
    "coast": 0.01171,
    "stretch": 0.004801,
-   "c": -5.1544,
-   "cv": -4.307,
+   "c": -5.0513,
+   "cv": -0.861,
    "free": 0.4888,
    "sway": [
     21.295,
     0.2905
+   ],
+   "tyre": [
+    36.0,
+    25.0
    ]
   },
   {
@@ -69,12 +81,16 @@
    "slack": 8.206,
    "coast": 0.01232,
    "stretch": 0.005463,
-   "c": -5.136,
-   "cv": -5.367,
+   "c": -5.0333,
+   "cv": -1.073,
    "free": 0.5271,
    "sway": [
     21.957,
     0.3024
+   ],
+   "tyre": [
+    36.0,
+    25.0
    ]
   },
   {
@@ -88,12 +104,16 @@
    "slack": 8.415,
    "coast": 0.01126,
    "stretch": 0.005384,
-   "c": -5.114,
-   "cv": -5.134,
+   "c": -5.0117,
+   "cv": -1.027,
    "free": 0.542,
    "sway": [
     17.494,
     0.1494
+   ],
+   "tyre": [
+    36.0,
+    25.0
    ]
   },
   {
@@ -107,12 +127,16 @@
    "slack": 8.426,
    "coast": 0.01095,
    "stretch": 0.004961,
-   "c": -5.1094,
-   "cv": -5.049,
+   "c": -5.0072,
+   "cv": -1.01,
    "free": 0.5369,
    "sway": [
     18.843,
     0.1874
+   ],
+   "tyre": [
+    36.0,
+    25.0
    ]
   },
   {
@@ -126,12 +150,16 @@
    "slack": 8.826,
    "coast": 0.01149,
    "stretch": 0.005077,
-   "c": -5.1617,
-   "cv": -3.817,
+   "c": -5.0585,
+   "cv": -0.763,
    "free": 0.5203,
    "sway": [
     20.805,
     0.2081
+   ],
+   "tyre": [
+    36.0,
+    25.0
    ]
   },
   {
@@ -145,12 +173,16 @@
    "slack": 8.107,
    "coast": 0.01088,
    "stretch": 0.005709,
-   "c": -5.0782,
-   "cv": -4.178,
+   "c": -4.9766,
+   "cv": -0.836,
    "free": 0.5517,
    "sway": [
     21.295,
     0.2905
+   ],
+   "tyre": [
+    36.0,
+    25.0
    ]
   },
   {
@@ -164,12 +196,16 @@
    "slack": 8.169,
    "coast": 0.009953,
    "stretch": 0.005362,
-   "c": -5.0158,
-   "cv": -5.734,
+   "c": -4.9155,
+   "cv": -1.147,
    "free": 0.5859,
    "sway": [
     21.957,
     0.3024
+   ],
+   "tyre": [
+    36.0,
+    25.0
    ]
   },
   {
@@ -183,12 +219,16 @@
    "slack": 8.407,
    "coast": 0.01104,
    "stretch": 0.00527,
-   "c": -5.1287,
-   "cv": -4.673,
+   "c": -5.0261,
+   "cv": -0.935,
    "free": 0.5481,
    "sway": [
     17.494,
     0.1494
+   ],
+   "tyre": [
+    36.0,
+    25.0
    ]
   },
   {
@@ -202,12 +242,16 @@
    "slack": 8.352,
    "coast": 0.01078,
    "stretch": 0.004836,
-   "c": -5.0956,
-   "cv": -5.446,
+   "c": -4.9937,
+   "cv": -1.089,
    "free": 0.5681,
    "sway": [
     18.843,
     0.1874
+   ],
+   "tyre": [
+    36.0,
+    25.0
    ]
   },
   {
@@ -221,12 +265,16 @@
    "slack": 8.411,
    "coast": 0.01091,
    "stretch": 0.005153,
-   "c": -5.158,
-   "cv": -4.656,
+   "c": -5.0548,
+   "cv": -0.931,
    "free": 0.5433,
    "sway": [
     20.805,
     0.2081
+   ],
+   "tyre": [
+    36.0,
+    25.0
    ]
   },
   {
@@ -240,12 +288,16 @@
    "slack": 8.627,
    "coast": 0.01123,
    "stretch": 0.004496,
-   "c": -5.1562,
-   "cv": -6.22,
+   "c": -5.0531,
+   "cv": -1.244,
    "free": 0.5078,
    "sway": [
     21.295,
     0.2905
+   ],
+   "tyre": [
+    36.0,
+    25.0
    ]
   },
   {
@@ -259,12 +311,16 @@
    "slack": 8.501,
    "coast": 0.01149,
    "stretch": 0.005391,
-   "c": -5.1287,
-   "cv": -4.527,
+   "c": -5.0261,
+   "cv": -0.905,
    "free": 0.4827,
    "sway": [
     21.957,
     0.3024
+   ],
+   "tyre": [
+    36.0,
+    25.0
    ]
   },
   {
@@ -278,12 +334,16 @@
    "slack": 8.339,
    "coast": 0.01207,
    "stretch": 0.00539,
-   "c": -5.069,
-   "cv": -5.801,
+   "c": -4.9676,
+   "cv": -1.16,
    "free": 0.488,
    "sway": [
     17.494,
     0.1494
+   ],
+   "tyre": [
+    36.0,
+    25.0
    ]
   }
  ],

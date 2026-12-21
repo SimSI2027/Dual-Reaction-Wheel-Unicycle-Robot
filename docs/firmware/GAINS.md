@@ -6,21 +6,32 @@ No safety rule reads a gain: every limit of [04-safety](../firmware-spec/04-safe
 the pages of the robot's original settings, so that a 1.x tool written for those changes nothing. The bounds of the balance gains are half
 to one and a half times the built-in value.
 
+The table is **2.0.2's** (S23). What changed on the way, all of it on page 1 and 2:
+
+| | 1 G | 1 H | 2 G | 2 H | 2 I | 2 J | 2 K |
+|---|---|---|---|---|---|---|---|
+| 2.0.0 | 400 | 500 | 602 | 910 | 375 | 1500 | 560 |
+| 2.0.1 | 480 | 600 | 360 | 460 | 175 | 250 | 560 |
+| **2.0.2** | 480 | 600 | **440** | **500** | **180** | **200** | 560 |
+
+With page 2's gains go constants in `core/control.c` that no page shows: the commands under way (`PITCH_PAST_1`, `PITCH_PAST_2`, `PITCH_TORQUE`), the pitch trim's rate, the
+command from which the slack is taken up. `python firmware/scripts/design_control.py --check` judges them together.
+
 | Page | Slot | Gain | Unit | Built-in | Bounds |
 |---|---|---|---|---|---|
-| 1 | G | roll, lean | units/s² of A − B per degree | 400 | 200 to 600 |
-| 1 | H | roll, rate | units/s² per 10 °/s | 500 | 250 to 750 |
+| 1 | G | roll, lean | units/s² of A − B per degree | 480 | 240 to 720 |
+| 1 | H | roll, rate | units/s² per 10 °/s | 600 | 300 to 900 |
 | 1 | I | roll, opposed speed: brings A − B back to zero | units/s² per 100 units | 350 | 150 to 600 |
 | 1 | J | how fast the roll loop follows the moving balance point | 0.01 per second | 300 | 0 to 800 |
 | 1 | K | how fast the roll target follows the estimate (CT-14: at most 30) | 0.001 °/s | 30 | 0 to 30 |
-| 2 | G | pitch, lean | PWM per degree | 602 | 301 to 903 |
-| 2 | H | pitch, rate | PWM per 10 °/s | 910 | 455 to 1365 |
-| 2 | I | speed of the drive wheel itself, not of its motor | PWM per count per tick | 375 | 187 to 563 |
-| 2 | J | position hold | PWM per 1000 counts | 1500 | 0 to 3000 |
+| 2 | G | pitch, lean | PWM per degree | 440 | 220 to 660 |
+| 2 | H | pitch, rate | PWM per 10 °/s | 500 | 250 to 750 |
+| 2 | I | speed of the drive wheel itself, not of its motor | PWM per count per tick | 180 | 90 to 270 |
+| 2 | J | position hold | PWM per 1000 counts | 200 | 0 to 500 |
 | 2 | K | kick against static friction, motor torque aimed at | PWM | 560 | 0 to 900 |
 | 3 | G | burst, turn-rate error | 1/s | 60 | 20 to 90 |
 | 3 | H | heading hold acts beyond | 0.1° | 20 | 10 to 100 |
-| 3 | I | common-speed bleed (CT-11) | units per second | 10 | 0 to 10 |
+| 3 | I | common-speed bleed (CT-11); between the bursts of a turn by angle 1.8 times as much *(2.0.2, CT-12)* | units per second | 10 | 0 to 10 |
 | 3 | J | turn rate of a burst (CT-12) | degrees per second | 45 | 10 to 45 |
 | 3 | K | angle of a burst (CT-12) | degrees | 15 | 5 to 15 |
 

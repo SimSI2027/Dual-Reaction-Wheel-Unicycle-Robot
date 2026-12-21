@@ -53,10 +53,11 @@ static const float ROLL_PAST[ROLL_PASTS] = {0.1352f, 0.1413f, 0.1477f, 0.1544f, 
 #define CALM_TAPS 7
 static const float CALM[CALM_TAPS] = {0.0625f, 0.125f, 0.1875f, 0.25f, 0.1875f, 0.125f, 0.0625f};
 /* Front to back (2.0.1): between the drive motor and the body there is a spring (data pack, results/drive_sway.md: 17 to 22 Hz, little
-   damping). The gains of 2.0.0 left no margin against it. These are from design_control.py, with the margins measured on the plant with the spring. */
-#define PITCH_PAST_1 0.072f
-#define PITCH_PAST_2 0.074f
-#define PITCH_TORQUE 0.054f              /* PWM per PWM of motor torque on its way */
+   damping). The gains of 2.0.0 left no margin against it. 2.0.2: with the stiffer law of S23 (the tyre's resistance asks for it: data pack,
+   results/tyre.md) the commands under way count 1.4 times as much; margins from design_control.py, on the plant with the spring. */
+#define PITCH_PAST_1 0.101f
+#define PITCH_PAST_2 0.104f
+#define PITCH_TORQUE 0.076f              /* PWM per PWM of motor torque on its way */
 
 /* ---- limits ---- */
 #define OPPOSED_ACC_MAX   1500.0f     /* units/s2 of A - B */
@@ -69,7 +70,7 @@ static const float CALM[CALM_TAPS] = {0.0625f, 0.125f, 0.1875f, 0.25f, 0.1875f, 
 #define PROBE_DEG         0.5f        /* soft start: lean asked for, to see whether the body answers */
 #define SPEED_RAMP        0.03f       /* counts per tick per tick: 6 units a second. S9: at 10, robots with a late sensor began to swing and fell */
 #define SPEED_BRAKE       0.05f       /* 10 units a second, the most CT-9 allows */
-#define PITCH_TRIM_RATE   0.5f        /* 1/s, later; at the start 1 / (time + 0.2 s), as a mean would learn */
+#define PITCH_TRIM_RATE   0.15f       /* 1/s, later; at the start 1 / (time + 0.2 s), as a mean would learn. 2.0.2: was 0.5, and the trim ran after every swing (S23) */
 #define PITCH_FALL        49.4f       /* 1/s2, data pack: w2 */
 #define PITCH_REACTION    -5.10f      /* deg/s2 per count per tick per second, data pack, belt: c */
 #define PITCH_TRIM_MAX    1.5f
@@ -106,7 +107,7 @@ static const float CALM[CALM_TAPS] = {0.0625f, 0.125f, 0.1875f, 0.25f, 0.1875f, 
 #define POSITION_DRIVING  600.0f
 
 /* ---- the slack of the drive belt: a gentle push closes it before the law pushes the body ---- */
-#define TAKE_UP_LEAST  170.0f          /* PWM the law must ask for, towards the loose side; 2.0.1: was 286, as KICK_LEAST */
+#define TAKE_UP_LEAST  130.0f          /* PWM the law must ask for, towards the loose side; 2.0.2: was 170 at 360 PWM a degree, 2.0.0 had 286 */
 #define TAKE_UP_SPEED  2.52f           /* counts per tick the motor may reach in the gap ... */
 #define TAKE_UP_MORE   3.96f           /* ... and this much more for every 1000 PWM the law asks for */
 #define TAKE_UP_START  528.0f         /* PWM that sets the motor going */
