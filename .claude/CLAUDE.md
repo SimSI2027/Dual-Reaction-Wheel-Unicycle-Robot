@@ -107,13 +107,13 @@ are about the bike; for the unicycle:
   **Calm settings** (owner's approval 2026-12-13): after each switch-on the app may, by itself and without arming, send key 8 and the three
   approved pages of gains (`UnicycleProfile.CalmGains`, RAM only): robot lying down, wheels still for 2 s, only over exact factory
   values, read back. Not taken = nothing more is sent, arming blocked. A value gets in there only after its own good run.
-  **Reworked firmware** (owner's work order 2026-12-13; private; **on the robot since 2026-12-14**): once the app has read a version on the fourth
+  **Reworked firmware** (owner's work order 2026-12-13; private; on the robot from 2026-12-14 to 2026-12-20): once the app has read a version on the fourth
   settings page in the same connection, it may also send `79 76 C1 0A 0D` (calibrate the zero: once per click, supervised run,
   stick released) and `79 76 C2 0A 0D` (factory zeros: disarmed, lying still), both RAM only, and turn the four pages again after
   each run. **Automatic C1** (owner, 2026-12-14 and 2026-12-16): once per switch-on the app may send C1 by itself in the first supervised run, from
   8 s on, once the reaction wheels stopped drifting with the stick released, the same gates as the click; any result the robot takes is kept.
   Never to the stock program, never by itself to 2.x; key 9 and `79 76 C3` stay forbidden.
-  **Open firmware 2.x** (owner's work order 2026-12-16; not on a robot yet): only behind the app's experimental setting (off by default) and after a
+  **Open firmware 2.x** (owner's work order 2026-12-16; **on the robot since 2026-12-20**): only behind the app's experimental setting (off by default) and after a
   2.x version was read in the same connection: commands `60` and `61` (pages 5 and 6), one belt value per `AA AF` frame on page 6 (slack 0 to 200,
   change 250 to 1000; RAM only, lying still, read back), turns by ±15/45/90° (`10`) and their end (`11`) in a supervised run. Never `30` (save), `32`, `50` (update).
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
@@ -156,10 +156,9 @@ are about the bike; for the unicycle:
   an outgoing Bluetooth port.
 - Listen with `stm32bc uni monitor <COM port or address>` (never writes), or
   `stm32bc uni-listen <port> --link usb|bt`.
-- **The robot runs the private reworked firmware 1.0.0 since 2026-12-14; it passed stage 4 on the real robot and stays** (owner,
-  2026-12-14): it balanced 30 s, and its stop key, its link-loss stop (3.0 s) and its reaction-wheel-speed stop worked on the robot. Its
-  frozen-sensor stop is untested; its link-loss stop is a backup, never relied on. Starts follow the normal arming flow (supervised
-  verification, checklist), no longer the stage-4 plan. Its stock program is in `PRIVATE/Vendor/firmware/` (chip 0x414, 256 KB, never publish; differs from the vendor source), and
+- **The robot's firmware is the open 2.0.x** (owner, 2026-12-21): 2.0.0 since bench day 5 (2026-12-20); which 2.0.x comes next, with its checksum, is in the ledger, and each write still
+  needs the owner's flash approval on the day. Its link-loss stop is not yet seen on the robot and its frozen-sensor stop is untested: backups, never relied on. Starts follow the normal arming flow (supervised
+  verification, checklist). Before it the private reworked firmware 1.0.0 ran there (2026-12-14 to 2026-12-20; it passed stage 4). The robot's stock program is in `PRIVATE/Vendor/firmware/` (chip 0x414, 256 KB, never publish; differs from the vendor source), and
   writing it back is proven; that needs a new approval. Trust `docs/devices/unicycle/protocol.md`.
 - "Start balancing" (key 1 or the user button) only through the normal arming flow in supervised verification, never unattended.
 - Reaction wheels: if anything moves unexpectedly, the owner lets it fall and switches off; never
@@ -203,7 +202,7 @@ are about the bike; for the unicycle:
 .\.venv\Scripts\stm32bc.exe uni send COM6 stop           # unicycle: stop, neutral or page, once
 .\.venv\Scripts\stm32bc.exe uni check COM6               # unicycle: does the firmware read us? (key 8, four times)
 .\.venv\Scripts\stm32bc.exe uni tune COM6 pitch_d 40    # unicycle: one gain, one step of at most 20 % (RAM, lying down)
-.\.venv\Scripts\stm32bc.exe uni drive COM6 [--supervised] [--limit 3|10|30]   # unicycle keyboard fallback; supervised = owner present
+.\.venv\Scripts\stm32bc.exe uni drive <COM port> [--supervised] [--limit 3|10|30|60|120|420]   # unicycle keyboard fallback; supervised = owner present
 .\.venv\Scripts\stm32bc.exe dump COM3 [--id-only]   # read-only ROM bootloader dump
 ```
 

@@ -77,11 +77,11 @@ Evidence and numbers: [unicycle findings](../devices/unicycle/findings.md).
 | Battery | 3.7 V per cell to send | 23.5 V to arm (CoS, 2026-12-20; was 24.0), 23.0 V while running |
 | Telemetry age | 0.3 s | 0.6 s |
 | Frame gap | 50 ms | 200 ms |
-| Stop without input | 0.3 s; disarms after 5 min | 0.3 s; run limit 3, 10, 30, 60 or 120 s (60 and 120: owner, 2026-12-20); 420 s only for bench day 6's pattern and only after the owner's yes on the day (F3, CD-26) |
+| Stop without input | 0.3 s; disarms after 5 min | 0.3 s; run limit 3, 10, 30, 60, 120 or 420 s (60 and 120: owner, 2026-12-20; **420: owner, 2026-12-21, given via the CoS**, for bench day 6's pattern). **The app's automatic sequencer** may send movement frames with no key held (owner, 2026-12-21, via the CoS); Space, B and every stop of the firmware and the app end it at once |
 | Other | speed 7.00, steering 3.00, upright 78° to 98° | reaction wheel above 100, standing or turning (F3, CD-22, from the motors' measured capability; was 72 and 100); 2.0.1's own: 90 for 1 s, 100 for 0.5 s, 110 at once (2.0.0's, still on the robot: 60, 72, 85); "Bench day" (off since 2026-12-20): 90 after 3 s, 100 at once, lean 5°; turn 0.6 s or 30 gained, e-stop at 8° of lean (robot's own cut-off 15°), start within 1° for 1.5 s, by itself 2° for 1 s |
 
 **Never, without a new written plan and the owner's approval:** flashing; unicycle keys 3 and 9 (EEPROM) and writes to `FFE2`; tuning frames
-to the bike; anything sent over USB except the read-only dump; unicycle runs over 120 s (60 and 120 s approved by the owner on 2026-12-20; bench day 6's pattern of up to 420 s has its plan, [BENCH-DAY-6](../firmware/BENCH-DAY-6.md), and still needs the owner's yes on the day; the 360° plan of 90 s:
+to the bike; anything sent over USB except the read-only dump; unicycle runs over 420 s (60 and 120 s approved by the owner on 2026-12-20, up to 420 s on 2026-12-21 via the CoS: bench day 6's pattern, [BENCH-DAY-6](../firmware/BENCH-DAY-6.md); the 360° plan of 90 s:
 [plan](../devices/unicycle/turn-360-plan.md)).
 
 ## 4. Known issues
@@ -319,6 +319,14 @@ Log: [F3-LOG](../firmware/F3-LOG.md). Decisions CD-21 to CD-26, questions Q49 to
 - **How far to trust it**: the model read 2.0.0's rocking 1.8 times too low; with the same error 2.0.1 rocks 0.35 to 0.45° front to back and loses to 1.0.0 on that one measure. The heading drift seen on the robot (0.35° a second) is not in the model.
 - **For bench day 6**: [BENCH-DAY-6](../firmware/BENCH-DAY-6.md); `test_pattern.py` (the pattern on simulated robots: 60 of 60 made it, 258 s in the middle, 406 s at most); `compare_firmware.py --pattern 10 60`; a run length of 420 s in the app and the toolkit (CD-26). The app has no sequencer: the bench session plays the pattern through the app's own controls; a full turn is four quarter turns.
 - **Open**: Q49; `docs/firmware/CONTROL.md` and `GAINS.md` still describe 2.0.0's law in places; CD-19 and CD-20 from bench day 5; `.claude/CLAUDE.md`'s `--limit 3|10|30` line and its two sentences on the robot's firmware are the owner's to change.
+
+## 4n. S23 (2026-12-21; clean-room, no robot)
+
+Log: [S23-LOG](../firmware/S23-LOG.md).
+
+- **The owner's approvals, given via the CoS with the order of 2026-12-21**: (1) unicycle runs of up to 420 s; (2) an automatic sequencer in the app: it may send the approved movement frames with no key held, and Space, B and every stop of the
+  firmware and the app still end it at once; (3) the full turn is made as four turns of 90°. The flash approval is not among them: it is typed on the day.
+- **CD-20 done**: the owner had the lines of `.claude/CLAUDE.md` changed that named 1.0.0 as the robot's firmware (it is 2.0.x) and the run limits (3, 10, 30, 60, 120, 420).
 
 ## 5. Next, in this order
 
