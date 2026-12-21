@@ -24,6 +24,7 @@ namespace BalanceControl.Core.Safety;
 /// </summary>
 public sealed partial class SafetyController
 {
+    private const string PatternTurns = "The test pattern turns it by itself.";
     private const string OpenSupportOff = "The support for open firmware 2.x is switched off (Settings, Experimental).";
 
     /// <summary>The flags page must show within this time after it was asked for, and the turn begin after its frame.</summary>
@@ -271,7 +272,7 @@ public sealed partial class SafetyController
         var snapshot = _telemetry.Snapshot();
         lock (_gate)
         {
-            return _turn is not null ? "A turn is under way." : TurnGateLocked(tenths, _time.GetTimestamp(), snapshot);
+            return _turn is not null ? "A turn is under way." : _patternStep is not null ? PatternTurns : TurnGateLocked(tenths, _time.GetTimestamp(), snapshot);
         }
     }
 
@@ -282,7 +283,7 @@ public sealed partial class SafetyController
         var snapshot = _telemetry.Snapshot();
         Run(now =>
         {
-            if ((_turn is not null ? "A turn is under way." : TurnGateLocked(tenths, now, snapshot)) is { } why)
+            if ((_turn is not null ? "A turn is under way." : _patternStep is not null ? PatternTurns : TurnGateLocked(tenths, now, snapshot)) is { } why)
             {
                 result = new ArmResult(false, why);
                 return;

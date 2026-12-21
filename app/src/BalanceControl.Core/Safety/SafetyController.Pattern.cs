@@ -1,0 +1,234 @@
+using System.Globalization;
+using BalanceControl.Core.Journal;
+using BalanceControl.Core.Protocol;
+using BalanceControl.Core.Telemetry;
+
+namespace BalanceControl.Core.Safety;
+
+/// <summary>
+/// Plays a <see cref="TestPattern"/> in a run, step by step, with no key held (owner's approval, 2026-12-21). It only stands in for the
+/// operator's direction keys and turn buttons. Everything else holds as in any run: the operator arms and starts it, the Drive page must keep
+/// reporting its input (300 ms), and every stop of the operator, the app and the firmware ends it at once, because without a run nothing here is asked.
+/// A direction key takes over: the pattern ends and the robot balances on under the operator's hands.
+/// </summary>
+public sealed partial class SafetyController
+{
+    /// <summary>A turn has to be sent and over in this time; the firmware gives a quarter turn 46 s itself (CT-12).</summary>
+    internal static readonly TimeSpan PatternTurnMost = TimeSpan.FromSeconds(75);
+
+    private TestPattern? _pattern; // switched on; off again with the link
+    private int _patternRunsMade;
+    private int? _patternStep; // the step being played in this run
+    private long _patternStepAt;
+    private bool _patternTurnAsked;
+    private string? _patternNote;
+
+    /// <summary>Whether a pattern may be switched on now: null, or why not.</summary>
+    public string? WhyNoPattern()
+    {
+        lock (_gate)
+        {
+            return PatternGateLocked();
+        }
+    }
+
+    /// <summary>
+    /// The next runs play the pattern by themselves, as often as it says. Sets the run length it was approved for. Null switches it off, which
+    /// is always allowed: in a run the robot then balances on.
+    /// </summary>
+    public ArmResult SetPattern(TestPattern? pattern)
+    {
+        var result = new ArmResult(true, pattern is null ? "The test pattern is off." : "The next run plays the test pattern.");
+        Run(_ =>
+        {
+            if (pattern is null)
+            {
+                PatternOffLocked("switched off");
+                return;
+            }
+
+            if (PatternGateLocked() is { } why)
+            {
+                result = new ArmResult(false, why);
+                return;
+            }
+
+            if (_link?.Profile.Balance?.RunLimits.Contains(pattern.RunLimit) != true)
+            {
+                result = new ArmResult(false, "This robot has no run length for it.");
+                return;
+            }
+
+            _pattern = pattern;
+            _patternRunsMade = 0;
+            _patternNote = null;
+            _runLimit = pattern.RunLimit;
+            _journal.Add(EventCategory.Safety, EventSeverity.Warning, $"Test pattern ON: {pattern.Name}",
+                string.Create(CultureInfo.InvariantCulture, $"{pattern.Runs} runs of {pattern.Steps.Count} steps, run limit {pattern.RunLimit.TotalSeconds:0} s: {string.Join(", ", pattern.Steps.Select(s => s.Text))}"));
+        });
+        return result;
+    }
+
+    private string? PatternGateLocked() =>
+        _armed || _running ? "Disarm first."
+        : _link is not { IsConnected: true } ? "Connect first."
+        : !_openFirmware ? OpenSupportOff
+        : _firmware is not { IsOpen: true, OpenCommands: true } ? "Only open firmware 2.x can turn by an angle."
+        : !_supervised ? "Turn on supervised verification first."
+        : null;
+
+    private void PatternOffLocked(string why)
+    {
+        if (_pattern is not { } pattern)
+        {
+            return;
+        }
+
+        if (_patternStep is not null)
+        {
+            LeavePatternLocked($"The pattern ended: {why}.");
+        }
+
+        _pattern = null;
+        _journal.Add(EventCategory.Safety, EventSeverity.Info, $"Test pattern off: {pattern.Name}", why);
+    }
+
+    /// <summary>With the start frame of a run. Not for a start with the robot's own button: that one was not asked for here.</summary>
+    private void BeginPatternLocked(long now)
+    {
+        if (_pattern is not null)
+        {
+            _patternNote = null;
+            EnterStepLocked(0, now);
+        }
+    }
+
+    private void EnterStepLocked(int step, long now)
+    {
+        _patternStep = step;
+        _patternStepAt = now;
+        _patternTurnAsked = false;
+        _journal.Add(EventCategory.State, EventSeverity.Info, $"Test pattern: step {step + 1} of {_pattern!.Steps.Count}", _pattern.Steps[step].Text);
+    }
+
+    /// <summary>No more steps in this run; a turn of the pattern that is under way ends where the body is.</summary>
+    private void LeavePatternLocked(string note)
+    {
+        if (_running && _patternTurnAsked && _turn is { } turn)
+        {
+            if (turn.Stage is TurnStage.Asked or TurnStage.Flags)
+            {
+                FinishTurnLocked("The turn was not sent.");
+            }
+            else if (turn.Stage != TurnStage.Ending)
+            {
+                _turn = turn with { Stage = TurnStage.Ending, At = _time.GetTimestamp() };
+            }
+        }
+
+        _patternStep = null;
+        _patternTurnAsked = false;
+        _patternNote = note;
+        _journal.Add(EventCategory.State, EventSeverity.Info, "Test pattern", note);
+    }
+
+    /// <summary>
+    /// Asked once per look in a run that nothing has ended. Returns what the pattern asks for in place of the released keys; it may end the
+    /// run, and then the caller sends the stop.
+    /// </summary>
+    private DriveIntent StepPatternLocked(long now, TelemetrySnapshot snapshot)
+    {
+        if (_pattern is not { } pattern || _patternStep is not { } at)
+        {
+            return DriveIntent.None;
+        }
+
+        if (!_intent.IsNeutral)
+        {
+            LeavePatternLocked("A direction was pressed: you drive now. Space stops.");
+            return DriveIntent.None;
+        }
+
+        if (_inputLocked)
+        {
+            return DriveIntent.None; // nothing moves until the keys were seen released; the step waits with it
+        }
+
+        var step = pattern.Steps[at];
+        if (step.Action == PatternAction.Drive && _lastSent is not { IsNeutral: false, NeedsOpenFirmware: false })
+        {
+            _patternStepAt = now; // its time counts from its first frame, which may have to wait for its place on the line
+        }
+
+        var waited = _time.GetElapsedTime(_patternStepAt, now);
+        var over = step.Action switch
+        {
+            PatternAction.Turn => _patternTurnAsked && _turn is null,
+            _ => waited >= step.For,
+        };
+        if (over)
+        {
+            if (at + 1 < pattern.Steps.Count)
+            {
+                EnterStepLocked(at + 1, now);
+                return DriveIntent.None;
+            }
+
+            _patternRunsMade++;
+            LeavePatternLocked(string.Create(CultureInfo.CurrentCulture, $"The whole pattern was played: run {_patternRunsMade} of {pattern.Runs}."));
+            FinishRunLocked("test pattern done", AlertLevel.Info, null);
+            if (_patternRunsMade >= pattern.Runs)
+            {
+                PatternOffLocked("all its runs are made");
+            }
+
+            return DriveIntent.None;
+        }
+
+        switch (step.Action)
+        {
+            case PatternAction.Drive:
+                return new DriveIntent(step.Amount, 0);
+
+            case PatternAction.Turn when waited > PatternTurnMost:
+                LeavePatternLocked($"Step {at + 1} ({step.Text}) did not come to an end.");
+                FinishRunLocked("test pattern stuck", AlertLevel.Warning, "A turn of the test pattern did not come to an end.");
+                break;
+
+            case PatternAction.Turn when !_patternTurnAsked && TurnGateLocked(step.Amount, now, snapshot) is null:
+                _patternTurnAsked = true;
+                _turn = (step.Amount, TurnStage.Asked, now, snapshot.FastCount);
+                _turnNote = null;
+                _journal.Add(EventCategory.State, EventSeverity.Warning, "Turn by angle asked for",
+                    string.Create(CultureInfo.InvariantCulture, $"{step.Amount / 10.0:0.0}° (test pattern)"));
+                break;
+        }
+
+        return DriveIntent.None;
+    }
+
+    /// <summary>Called by every end of a run.</summary>
+    private void EndPatternLocked()
+    {
+        if (_pattern is { } pattern && _patternStep is { } at)
+        {
+            LeavePatternLocked($"The run ended in step {at + 1} of {pattern.Steps.Count} ({pattern.Steps[at].Text}). It does not count.");
+        }
+    }
+
+    private void ResetPatternLocked()
+    {
+        PatternOffLocked("the connection ended");
+        _patternStep = null;
+        _patternNote = null;
+    }
+
+    private string? PatternTextLocked() =>
+        _pattern is not { } pattern ? _patternNote
+        : _patternStep is { } at ? string.Create(CultureInfo.CurrentCulture, $"Run {_patternRunsMade + 1} of {pattern.Runs}, step {at + 1} of {pattern.Steps.Count}: {pattern.Steps[at].Text}. Space stops.")
+        : _patternNote is { } note ? $"{note} {NextPatternRunLocked(pattern)}"
+        : NextPatternRunLocked(pattern);
+
+    private string NextPatternRunLocked(TestPattern pattern) => _running ? string.Empty
+        : string.Create(CultureInfo.CurrentCulture, $"The next start plays run {_patternRunsMade + 1} of {pattern.Runs}.");
+}

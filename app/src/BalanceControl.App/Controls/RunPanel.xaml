@@ -132,12 +132,12 @@
                         </Border>
                         <TextBlock Margin="{StaticResource Gap.Above.XS}" Style="{StaticResource Text.Caption}" Text="{Binding BenchDayText}" />
                     </StackPanel>
-                    <StackPanel Margin="{StaticResource Gap.Above.S}" Orientation="Horizontal">
-                        <TextBlock Margin="{StaticResource Gap.Right.M}" VerticalAlignment="Center" Style="{StaticResource Text.Secondary}" Text="Stops by itself after" />
+                    <DockPanel Margin="{StaticResource Gap.Above.S}">
+                        <TextBlock DockPanel.Dock="Left" Margin="{StaticResource Gap.Right.M}" VerticalAlignment="Center" Style="{StaticResource Text.Secondary}" Text="Stops by itself after" />
                         <ItemsControl Focusable="False" IsTabStop="False" IsEnabled="{Binding Live.IsRunning, Converter={StaticResource Not}}" ItemsSource="{Binding Limits}" AutomationProperties.Name="Run length">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal" />
+                                    <WrapPanel />
                                 </ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
@@ -146,7 +146,7 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                    </StackPanel>
+                    </DockPanel>
                     <CheckBox Margin="{StaticResource Gap.Above.S}" Content="Start by itself when I hold it still at its balance point" IsChecked="{Binding AutoStart}" IsEnabled="{Binding Live.SupervisedOn}" AutomationProperties.Name="Start by itself" />
                     <TextBlock Style="{StaticResource Text.Caption}" Text="Countdown start is on: with this box ticked, the app waits for Enter or Start countdown, tells you which way to lean, and counts three, two, one, go while you hold it level: 0.5° sideways, 1° front to back." Visibility="{Binding Live.CountdownOn, Converter={StaticResource VisibleWhen}}" />
                     <!--  Once a session, before the first count: is the voice heard at the robot, and how late is it?  -->
@@ -191,6 +191,11 @@
                         </WrapPanel>
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.TurnNote}" Visibility="{Binding Live.TurnNote, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock c:Semantic.Tone="Caution" Style="{StaticResource Text.Toned}" Text="{Binding TurnMessage}" Visibility="{Binding TurnMessage, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+                        <ui:ToggleSwitch Margin="{StaticResource Gap.Above.S}" Content="Play the test pattern by itself" IsChecked="{Binding PlayPattern, Mode=TwoWay}"
+                                         ToolTip="After your hands let go: stand 10 s, forward, back, 90° left and right, 360° left in four turns, stand 60 s, stop. Three runs. Space, Esc or B stops it at once; a direction key takes over."
+                                         AutomationProperties.HelpText="Drives and turns with no key held. Space, Escape or B stops it at once." AutomationProperties.Name="Play the test pattern by itself" />
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.PatternText}" Visibility="{Binding Live.PatternText, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock c:Semantic.Tone="Caution" Style="{StaticResource Text.Toned}" Text="{Binding PatternMessage}" Visibility="{Binding PatternMessage, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                 </StackPanel>
                 <ui:Button Grid.Column="1" MinWidth="{StaticResource Size.Button.Min}" Margin="{StaticResource Gap.Left.L}" VerticalAlignment="Center" Appearance="Caution" Command="{Binding StartCommand}" Content="{Binding Live.StartLabel}"

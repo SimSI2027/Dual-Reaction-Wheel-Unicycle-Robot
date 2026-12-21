@@ -108,7 +108,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
     private bool _spinBlocked;
     private int _page;
     private int[][] _pages = FactoryPages();
-    private int _version; // 0: the program the robot came with; 200: the open firmware 2.0.0
+    private int _version; // 0: the program the robot came with; 202: the open firmware 2.0.2
     private int _extraPage; // 5 or 6 while such a page is shown
     private int _reason;
     private bool _refused;
@@ -164,7 +164,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
 
     public string Name => "JDY-31-SPP";
 
-    /// <summary>0: the program the robot came with. 200: the open firmware 2.0.0.</summary>
+    /// <summary>0: the program the robot came with. 202: the open firmware 2.0.2.</summary>
     public int FirmwareVersion
     {
         get
@@ -455,8 +455,8 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
     private static int[][] FactoryPages() =>
         [.. UnicycleProfile.GainPages.Select(p => p.Items.Select(i => int.Parse(i.Value, CultureInfo.InvariantCulture)).ToArray())];
 
-    private static int[][] OpenPages() =>
-        [.. UnicycleProfile.OpenPages.Select(p => p.Items.Select(i => int.Parse(i.Value, CultureInfo.InvariantCulture)).ToArray()), [0, 0, 0, 0, 0]];
+    private static int[][] OpenPages(int version) =>
+        [.. UnicycleProfile.OpenPages(version).Select(p => p.Items.Select(i => int.Parse(i.Value, CultureInfo.InvariantCulture)).ToArray()), [0, 0, 0, 0, 0]];
 
     private string GainsLocked() =>
         string.Concat(UnicycleStatusDecoder.GainTags.Zip(ShownLocked(), (tag, v) => tag + v.ToString(CultureInfo.InvariantCulture)));
@@ -472,7 +472,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
         {
             _version = version;
             _trial = trial && version > 0;
-            _pages = version > 0 ? OpenPages() : FactoryPages();
+            _pages = version > 0 ? OpenPages(version) : FactoryPages();
         }
 
         PowerOn();
@@ -497,7 +497,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
         _stick = 510;
         _zeroRoll = StoredZeroRoll; // the zeros come from the memory again
         _zeroMoved = false;
-        _pages = _version > 0 ? OpenPages() : FactoryPages(); // RAM only
+        _pages = _version > 0 ? OpenPages(_version) : FactoryPages(); // RAM only
         _page = _extraPage = _reason = 0;
         _refused = _calibrated = _calibrationRefused = false;
         _belt = (BeltSettings.BuiltIn.Slack, BeltSettings.BuiltIn.MaxChange);

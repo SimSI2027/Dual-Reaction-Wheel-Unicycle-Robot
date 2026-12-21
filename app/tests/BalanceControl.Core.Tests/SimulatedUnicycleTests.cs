@@ -1,8 +1,10 @@
+using System.Text;
 using BalanceControl.Core.Devices;
 using BalanceControl.Core.Devices.Unicycle;
 using BalanceControl.Core.Journal;
 using BalanceControl.Core.Link;
 using BalanceControl.Core.Protocol;
+using BalanceControl.Core.Recording;
 using BalanceControl.Core.Safety;
 using BalanceControl.Core.Telemetry;
 using BalanceControl.Simulator;
@@ -87,6 +89,8 @@ public sealed class SimulatedUnicycleTests
             }
         }
 
+        public void Disconnect() => Assert.True(Safety.DisconnectAsync().GetAwaiter().GetResult());
+
         public void Measure()
         {
             for (var i = 0; i < BalancePointCheck.Needed; i++)
@@ -98,12 +102,12 @@ public sealed class SimulatedUnicycleTests
         }
 
         /// <summary>Through the whole procedure up to a running, released robot.</summary>
-        public void Run(int limitSeconds = 30)
+        public void Run(int limitSeconds = 30, TestPattern? pattern = null)
         {
             Connect();
             Measure();
             Assert.True(Safety.SetSupervised(true, confirmed: true).Success);
-            Assert.True(Safety.SetRunLimit(TimeSpan.FromSeconds(limitSeconds)));
+            Assert.True(pattern is null ? Safety.SetRunLimit(TimeSpan.FromSeconds(limitSeconds)) : Safety.SetPattern(pattern).Success);
             Robot.HoldAtZeros();
             Advance(400);
             var armed = Safety.Arm(DriveMode.Supervised, confirmed: true);
@@ -126,6 +130,92 @@ public sealed class SimulatedUnicycleTests
         {
             public IReadOnlyList<IBikeTransport> Current { get; } = [transport];
         }
+    }
+
+    // ---- the test pattern, played by the app on the simulated robot, and recorded ------------------------
+
+    private sealed class TextStore : IRecordingStore
+    {
+        public StringWriter Text { get; } = new();
+
+        public TextWriter Open(DateTimeOffset began, bool demo) => Text;
+
+        public void Finished(DateTimeOffset began)
+        {
+        }
+
+        public List<RecordedLine> Lines() => [.. RecordingReader.Read(new MemoryStream(Encoding.UTF8.GetBytes(Text.ToString())))];
+    }
+
+    private static SessionRecorder Record(World w, TextStore store) => new(w.Telemetry, w.Connection, w.Safety, w.Journal, w.Time, store,
+        new RecorderOptions { Program = "test", Enabled = () => true, Demo = () => true, Settings = () => new Dictionary<string, object>(), People = [] });
+
+    /// <summary>BC_PATTERN_RECORDING names a file to keep the recording in (the proof in docs/firmware/S23-LOG.md).</summary>
+    [Fact]
+    public void The_test_pattern_plays_on_the_simulated_robot_and_is_recorded()
+    {
+        using var w = new World();
+        var store = new TextStore();
+        using (var recorder = Record(w, store))
+        {
+            w.Board(202);
+            w.Safety.SetOpenFirmware(true);
+            w.Run(pattern: TestPattern.BenchDay6);
+            var seen = new HashSet<string?>();
+            for (var i = 0; i < 420 && w.Safety.Status.IsRunning; i++)
+            {
+                seen.Add(w.Safety.Status.PatternText);
+                w.Hold(DriveIntent.None, 1000);
+            }
+
+            w.Advance(2000);
+            var status = w.Safety.Status;
+            Assert.Equal("The test pattern was played to its end.", status.LastRun!.Why);
+            Assert.InRange(status.LastRun.Ran.TotalSeconds, 90, 400);
+            Assert.True(status.StopConfirmed);
+            Assert.True(seen.Count >= TestPattern.BenchDay6.Steps.Count - 2, string.Join(" | ", seen)); // it says where it is
+            w.Disconnect();
+            w.Advance(1000);
+        }
+
+        if (Environment.GetEnvironmentVariable("BC_PATTERN_RECORDING") is { Length: > 0 } path)
+        {
+            File.WriteAllText(path, store.Text.ToString());
+        }
+
+        var lines = store.Lines();
+        var steps = lines.Where(l => l.Kind == "event" && l.Text("msg")!.StartsWith("Test pattern: step", StringComparison.Ordinal)).ToList();
+        Assert.Equal(TestPattern.BenchDay6.Steps.Count, steps.Count);
+        var sent = lines.Where(l => l.Kind == "tx").Select(l => l.Text("name")!).ToList();
+        const string left = "7978100384080A0D", right = "797810FC7C390A0D"; // by 90°
+        Assert.Equal([left, right, left, left, left, left], lines.Where(l => l.Kind == "tx" && l.Text("name") == "turn_by").Select(l => l.Text("hex")));
+        Assert.Contains("forward", sent);
+        Assert.Contains("back", sent);
+        Assert.Equal(1, sent.Count(n => n == "start"));
+        Assert.Equal(lines.Count(l => l.Kind == "tx"), lines.Count(l => l.Kind == "ack" && l.Flag("ok") == true));
+        Assert.DoesNotContain(lines, l => l.Kind == "input"); // no key was held at any time
+        Assert.Equal("disconnected", lines[^1].Text("why"));
+    }
+
+    [Theory]
+    [InlineData(10_400)] // driving
+    [InlineData(25_000)] // turning
+    [InlineData(4_000)]
+    public void Space_ends_the_pattern_on_the_simulated_robot(int after)
+    {
+        using var w = new World();
+        w.Board(202);
+        w.Safety.SetOpenFirmware(true);
+        w.Run(pattern: TestPattern.BenchDay6);
+        w.Hold(DriveIntent.None, after);
+        Assert.True(w.Safety.Status.PatternPlaying);
+        w.Safety.EmergencyStop("Space");
+        w.Advance(250);
+        Assert.False(w.Robot.State.Started);
+        var frames = w.Robot.ReceivedFrames.Count;
+        w.Hold(DriveIntent.None, 10_000);
+        Assert.False(w.Robot.State.Started);
+        Assert.All(w.Robot.ReceivedFrames.Skip(frames), f => Assert.Contains(f, new[] { "79 62 02 0A 0D", "79 64 FF FF 0A 0D", "79 62 08 0A 0D", "79 78 60 00 00" }.Append(f.StartsWith("79 78 6", StringComparison.Ordinal) ? f : "")));
     }
 
     // ---- the open firmware 2.0.0 on the simulated board -----------------------------------------------
@@ -323,7 +413,7 @@ public sealed class SimulatedUnicycleTests
     [Fact]
     public void A_good_run_balances_moves_and_stops()
     {
-        using var world = new World(quiet: false);
+        using var world = new World();
         world.Run();
         world.Hold(DriveIntent.None, 2000);
         Assert.Equal(HealthLevel.Ok, world.Health.Evaluate().Level);

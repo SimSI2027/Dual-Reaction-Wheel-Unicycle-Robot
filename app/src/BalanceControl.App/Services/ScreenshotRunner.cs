@@ -322,12 +322,12 @@ public sealed class ScreenshotRunner(
             await Settle(1500);
             await Shoot(typeof(TelemetryPage), "state-unicycle-telemetry");
 
-            // ---- the same robot with the open firmware 2.0.0 (Settings, Experimental) ----
+            // ---- the same robot with the open firmware 2.0.2 (Settings, Experimental) ----
             // First on trial: the banner on both pages, a start refused, and the line once it has confirmed itself.
             await safety.DisconnectAsync("screenshots");
             settingsPage.OpenFirmware = true;
             unicycle.TrialTime = TimeSpan.FromHours(1);
-            unicycle.SetFirmware(200, trial: true);
+            unicycle.SetFirmware(202, trial: true);
             unicycle.LayDown();
             await Settle(2000);
             await dashboard.FindBikeCommand.ExecuteAsync(null);
@@ -354,7 +354,7 @@ public sealed class ScreenshotRunner(
             await Shoot(typeof(DashboardPage), "state-firmware-confirmed");
 
             await safety.DisconnectAsync("screenshots");
-            unicycle.SetFirmware(200);
+            unicycle.SetFirmware(202);
             unicycle.LayDown();
             await Settle(2000);
             await dashboard.FindBikeCommand.ExecuteAsync(null);
@@ -363,6 +363,30 @@ public sealed class ScreenshotRunner(
             await WaitFor(() => safety.WhyNoBelt() is null, 20);
             await Settle(500);
             await Shoot(typeof(FirmwarePage), "state-open-firmware");
+
+            // The test pattern that the app plays by itself (owner's approval, 2026-12-21), up to its first turn; then Space.
+            safety.SetSupervised(true, confirmed: true);
+            await WaitFor(() => safety.CheckReadiness(DriveMode.Supervised).CanArm, 25);
+            navigator.Navigate(typeof(DrivePage));
+            drive.Run.PlayPattern = true;
+            await Settle(500);
+            await ScrollTo<Wpf.Ui.Controls.ToggleSwitch>(s => System.Windows.Automation.AutomationProperties.GetName(s) == "Play the test pattern by itself");
+            await Capture("state-test-pattern-on");
+            unicycle.HoldAtZeros();
+            await Settle(1000);
+            safety.Arm(DriveMode.Supervised, confirmed: true);
+            await WaitFor(() => live.CanStart, 8);
+            input.RequestStart("screenshots");
+            await Settle(400);
+            unicycle.Release();
+            await WaitFor(() => safety.Status.Turning, 40);
+            await Settle(2500);
+            await Capture("state-test-pattern-turning", settle: false);
+            safety.EmergencyStop("screenshots");
+            await Settle(1000);
+            unicycle.LayDown();
+            safety.SetSupervised(false);
+            await WaitFor(() => safety.WhyNoBelt() is null, 25);
             navigator.Navigate(typeof(SettingsPage));
             await Settle(400);
             await ScrollTo<Wpf.Ui.Controls.ToggleSwitch>(s => s.DataContext is SettingsViewModel && System.Windows.Automation.AutomationProperties.GetName(s).StartsWith("Countdown", StringComparison.Ordinal));

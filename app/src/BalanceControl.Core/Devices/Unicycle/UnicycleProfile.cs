@@ -114,15 +114,24 @@ public sealed class UnicycleProfile : IDeviceProfile
     ];
 
     /// <summary>
-    /// The gains built into the open firmware 2.0.0 (its docs/firmware/GAINS.md). Only to know them as harmless: the app never
-    /// writes one, and a 2.x robot with other gains is accepted as well.
+    /// The gains built into the open firmware (its docs/firmware/GAINS.md), by version, the newest last. Only to know them as harmless: the
+    /// app never writes one, and a 2.x robot with other gains is accepted as well.
     /// </summary>
-    public static IReadOnlyList<TuningSnapshot> OpenPages { get; } =
+    public static IReadOnlyList<(int Version, IReadOnlyList<TuningSnapshot> Pages)> OpenGains { get; } =
     [
-        Page(400, 500, 350, 300, 30),
-        Page(602, 910, 375, 1500, 560),
-        Page(60, 20, 10, 45, 15),
+        (200, OpenGainPages([400, 500, 350, 300, 30], [602, 910, 375, 1500, 560])),
+        (201, OpenGainPages([480, 600, 350, 300, 30], [360, 460, 175, 250, 560])),
+        (202, OpenGainPages([480, 600, 350, 300, 30], [440, 500, 180, 200, 560])),
     ];
+
+    /// <summary>The three pages of gains built into that version; the newest known one's for a version that is not in the list.</summary>
+    public static IReadOnlyList<TuningSnapshot> OpenPages(int version) =>
+        OpenGains.FirstOrDefault(g => g.Version == version, OpenGains[^1]).Pages;
+
+    private static IReadOnlyList<TuningSnapshot> OpenGainPages(int[] first, int[] second) =>
+        [Page(first), Page(second), Page(60, 20, 10, 45, 15)];
+
+    private static bool IsOpenGain(TuningSnapshot page) => OpenGains.Any(g => g.Pages.Contains(page));
 
     public TuningSnapshot? RecordedTuning => GainPages[0];
 
@@ -140,14 +149,14 @@ public sealed class UnicycleProfile : IDeviceProfile
 
     public IReadOnlyList<ApprovedGains> GoodGains => CalmGains;
 
-    public bool IsRecordedTuning(TuningSnapshot tuning) => GainPages.Contains(tuning) || IsGood(tuning) || OpenPages.Contains(tuning) || IsReport(tuning);
+    public bool IsRecordedTuning(TuningSnapshot tuning) => GainPages.Contains(tuning) || IsGood(tuning) || IsOpenGain(tuning) || IsReport(tuning);
 
     /// <summary>
     /// Turning the page is not a change; anything else is. Factory values where the approved ones were
     /// is a change too: the robot restarted.
     /// </summary>
     public bool SameTuning(TuningSnapshot before, TuningSnapshot now) =>
-        before == now || IsReport(before) || IsReport(now) || (OpenPages.Contains(before) && OpenPages.Contains(now)) || (GainPages.Contains(before) && GainPages.Contains(now)) || (IsGood(before) && IsGood(now));
+        before == now || IsReport(before) || IsReport(now) || OpenGains.Any(g => g.Pages.Contains(before) && g.Pages.Contains(now)) || (GainPages.Contains(before) && GainPages.Contains(now)) || (IsGood(before) && IsGood(now));
 
     public string BatteryTag => UnicycleStatusDecoder.BatteryTag;
 
@@ -209,7 +218,7 @@ public sealed class UnicycleProfile : IDeviceProfile
         // The three pages of gains. The fourth is a report, below; only the stock program's is in GainPages.
         for (var i = 0; i < CalmGains.Count; i++)
         {
-            if (GainPages[i] == page || CalmGains[i].Good == page || OpenPages[i] == page)
+            if (GainPages[i] == page || CalmGains[i].Good == page || OpenGains.Any(g => g.Pages[i] == page))
             {
                 return i + 1;
             }

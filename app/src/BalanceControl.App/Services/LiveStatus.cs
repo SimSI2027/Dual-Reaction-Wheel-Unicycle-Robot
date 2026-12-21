@@ -537,6 +537,8 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         HasTurns = status is { OpenFirmwareSupport: true, Firmware.OpenCommands: true };
         IsTurningBy = status.Turning;
         TurnNote = status.TurnNote;
+        PatternOn = status.PatternOn;
+        PatternText = status.PatternText;
         if (!HasZeroCommands)
         {
             CanCalibrate = CanFactoryZero = false;

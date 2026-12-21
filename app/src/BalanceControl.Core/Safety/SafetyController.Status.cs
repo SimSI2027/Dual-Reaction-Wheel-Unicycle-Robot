@@ -49,6 +49,9 @@ public sealed partial class SafetyController
         Calibrating = _calibratingSince is not null || _calibrateRequested is not null,
         Turning = _turn is not null,
         TurnNote = _turnNote,
+        PatternOn = _pattern is not null,
+        PatternPlaying = _patternStep is not null,
+        PatternText = PatternTextLocked(),
         OpenFirmwareSupport = _openFirmware,
         LastAccepted = _lastAccepted,
         Policy = _policy,
@@ -62,7 +65,7 @@ public sealed partial class SafetyController
         lock (_gate)
         {
             armed = _armed;
-            signature = (_armed, _mode, _alert, _lockout, (_stopConfirmed, _stopAcknowledged, _balancing), _current, _inputLocked, _pauseNote, _baseline, _link, _policy, _stranded, _focusLost, (_supervised, _running, _runLimit, _startGate, _gainsState, _countdownOn, _countAsked, _benchDay), (_firmware, _firmwareNote, _calibratingSince, _calibrationRan, _round, _trialUnread, _outcome), (_turn?.Stage, _turnNote, _openFirmware));
+            signature = (_armed, _mode, _alert, _lockout, (_stopConfirmed, _stopAcknowledged, _balancing), _current, _inputLocked, _pauseNote, _baseline, _link, _policy, _stranded, _focusLost, (_supervised, _running, _runLimit, _startGate, _gainsState, _countdownOn, _countAsked, _benchDay), (_firmware, _firmwareNote, _calibratingSince, _calibrationRan, _round, _trialUnread, _outcome), (_turn?.Stage, _turnNote, _openFirmware, _pattern, _patternStep, _patternRunsMade, _patternNote));
             if (Equals(signature, _signature))
             {
                 signature = null!;

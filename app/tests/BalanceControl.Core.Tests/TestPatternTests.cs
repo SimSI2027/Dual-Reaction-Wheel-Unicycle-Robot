@@ -1,0 +1,432 @@
+using BalanceControl.Core.Devices;
+using BalanceControl.Core.Devices.Unicycle;
+using BalanceControl.Core.Protocol;
+using BalanceControl.Core.Safety;
+
+namespace BalanceControl.Core.Tests;
+
+/// <summary>
+/// The test pattern that the app plays by itself (owner's approval, 2026-12-21): it drives and turns with no key held, and every stop ends
+/// it at once.
+/// </summary>
+public sealed class TestPatternTests
+{
+    private static readonly string[] Movements = ["forward", "back", "left", "right", "forward_left", "forward_right", "back_left", "back_right"];
+
+    private static UniRig Ready(bool pattern = true)
+    {
+        var rig = new UniRig();
+        rig.Open(202);
+        rig.Pages[0] = [480, 600, 350, 300, 30];
+        rig.Pages[1] = [440, 500, 180, 200, 560];
+        rig.Connect();
+        rig.MeasureBalancePoint();
+        Assert.True(rig.Safety.SetSupervised(true, confirmed: true).Success);
+        if (pattern)
+        {
+            var on = rig.Safety.SetPattern(TestPattern.BenchDay6);
+            Assert.True(on.Success, on.Message);
+        }
+
+        return rig;
+    }
+
+    private static void Start(UniRig rig)
+    {
+        rig.Upright();
+        rig.Advance(400);
+        var armed = rig.Safety.Arm(DriveMode.Supervised, confirmed: true);
+        Assert.True(armed.Success, armed.Message);
+        rig.Idle(1800);
+        rig.Safety.RequestStart("test");
+        rig.Idle(25);
+        (rig.WheelA, rig.WheelB) = (12, -12); // it balances
+        Assert.True(rig.Safety.Status.IsRunning);
+    }
+
+    /// <summary>Hands off the keys; a turn is over two seconds after it began.</summary>
+    private static void Play(UniRig rig, int milliseconds, Func<bool>? until = null)
+    {
+        var turning = 0;
+        for (var t = 0; t < milliseconds && until?.Invoke() != true; t += 25)
+        {
+            rig.Safety.ReportInput(DriveIntent.None);
+            rig.Advance(25);
+            turning = (rig.OpenFlags & UnicycleFirmware.FlagTurning) != 0 ? turning + 25 : 0;
+            if (turning >= 2000)
+            {
+                rig.OpenFlags &= ~UnicycleFirmware.FlagTurning;
+            }
+        }
+    }
+
+    private static List<(DateTimeOffset Time, string Name)> Moves(UniRig rig) =>
+        [.. rig.Frames.Concat(rig.OpenFrames).Where(f => Movements.Contains(f.Name) || f.Name.StartsWith("turn_", StringComparison.Ordinal)).OrderBy(f => f.Time)];
+
+    private static void Down(UniRig rig)
+    {
+        (rig.Roll, rig.Pitch, rig.WheelA, rig.WheelB) = (1.7, -95.0, 0, 0);
+        rig.Advance(9000);
+        rig.WaitForSettings();
+    }
+
+    [Fact]
+    public void It_plays_the_whole_pattern_and_then_stops()
+    {
+        using var rig = Ready();
+        Assert.Equal(TimeSpan.FromSeconds(420), rig.Safety.Status.RunLimit);
+        Assert.Null(rig.Safety.Status.Lockout);
+        Assert.Null(rig.Safety.Status.Alert); // the gains of 2.0.2 are known
+        rig.OpenFrames.Clear();
+        Start(rig);
+        var began = rig.Time.GetUtcNow();
+        Play(rig, 400_000, () => !rig.Safety.Status.IsRunning);
+        var moves = Moves(rig);
+        var order = moves.Select(m => m.Name).Aggregate(new List<string>(), (list, name) =>
+        {
+            if (list.Count == 0 || list[^1] != name || name.StartsWith("turn_", StringComparison.Ordinal))
+            {
+                list.Add(name);
+            }
+
+            return list;
+        });
+        Assert.Equal(["forward", "back", "turn_left_90", "turn_right_90", "turn_left_90", "turn_left_90", "turn_left_90", "turn_left_90"], order);
+
+        double At(string name) => (moves.First(m => m.Name == name).Time - began).TotalSeconds;
+        Assert.InRange(At("forward"), 9.9, 10.3);
+        Assert.InRange(At("back"), 15.9, 16.4);
+        Assert.InRange(At("turn_left_90"), 21.9, 22.9);
+        foreach (var way in new[] { "forward", "back" })
+        {
+            // Held for a second, then released.
+            Assert.InRange((moves.Last(m => m.Name == way).Time - moves.First(m => m.Name == way).Time).TotalSeconds, 0.35, 1.05);
+            var released = rig.Frames.First(f => f.Name == UniRig.Neutral && f.Time > moves.First(m => m.Name == way).Time);
+            Assert.InRange((released.Time - moves.First(m => m.Name == way).Time).TotalSeconds, 0.95, 1.25);
+        }
+
+        var stop = rig.Frames.Last(f => f.Name == UniRig.Stop);
+        Assert.InRange((stop.Time - moves[^1].Time).TotalSeconds, 60, 64); // the last turn, then a minute of standing
+        rig.Advance(600);
+        Assert.True(rig.Safety.Status.StopConfirmed);
+        Assert.Equal(StoppedBy.App, rig.Safety.Status.LastRun!.By);
+        Assert.Contains("run 1 of 3", rig.Safety.Status.PatternText, StringComparison.Ordinal);
+        Assert.Contains("plays run 2 of 3", rig.Safety.Status.PatternText, StringComparison.Ordinal);
+        rig.AssertGaps();
+    }
+
+    /// <summary>Every way a run can be stopped, while the pattern stands, drives and turns.</summary>
+    public static TheoryData<string, string> Stops()
+    {
+        var data = new TheoryData<string, string>();
+        foreach (var stop in new[]
+        {
+            "Space, Esc or B", "disarm", "focus lost", "page left", "no input", "lean", "reaction wheel", "battery", "supervised off", "closing", "telemetry",
+        })
+        {
+            foreach (var step in new[] { "stand", "forward", "back", "turn asked", "turning" })
+            {
+                data.Add(stop, step);
+            }
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Stops))]
+    public void Every_stop_ends_it_at_once(string stop, string step)
+    {
+        using var rig = Ready();
+        rig.OpenFrames.Clear();
+        Start(rig);
+        PlayTo(rig, step);
+        Assert.True(rig.Safety.Status.PatternPlaying);
+        var before = Moves(rig).Count;
+        var at = rig.Time.GetUtcNow();
+        var reports = true;
+        Task<bool>? closing = null;
+        switch (stop)
+        {
+            case "Space, Esc or B":
+                rig.Safety.EmergencyStop("Space");
+                break;
+            case "disarm":
+                rig.Safety.Disarm();
+                break;
+            case "focus lost":
+                rig.Safety.OnFocusLost();
+                break;
+            case "page left":
+                rig.Safety.ReleaseInput("page left");
+                reports = false;
+                break;
+            case "no input":
+                reports = false;
+                break;
+            case "lean":
+                rig.Roll += 9;
+                break;
+            case "reaction wheel":
+                rig.WheelA = 101;
+                break;
+            case "battery":
+                rig.Volts = 21.0;
+                break;
+            case "supervised off":
+                rig.Safety.SetSupervised(false);
+                break;
+            case "closing":
+                closing = rig.Safety.StopAndDisarmAsync("closing", TimeSpan.FromSeconds(2));
+                break;
+            case "telemetry":
+                rig.Silent = true;
+                break;
+        }
+
+        for (var t = 0; t < 10_000; t += 25)
+        {
+            if (reports)
+            {
+                rig.Safety.ReportInput(DriveIntent.None);
+            }
+
+            rig.Advance(25);
+        }
+
+        // By the operator: with the next free place on the line. By a rule: once the rule has seen it.
+        var limit = stop switch { "Space, Esc or B" or "disarm" or "supervised off" or "closing" => 230, "focus lost" => 260, "telemetry" => 1300, _ => 900 };
+        var sent = rig.Frames.First(f => f.Time >= at && f.Name == UniRig.Stop);
+        Assert.InRange((sent.Time - at).TotalMilliseconds, 0, limit);
+        Assert.DoesNotContain(Moves(rig).Skip(before), m => m.Time > sent.Time); // and nothing moves it any more
+        var status = rig.Safety.Status;
+        Assert.False(status.IsArmed || status.IsRunning || status.PatternPlaying);
+        Assert.True(status.StopConfirmed);
+        Assert.Null(closing?.IsCompleted == false ? "never closed" : null);
+        if (stop != "supervised off")
+        {
+            Assert.Contains("does not count", status.PatternText, StringComparison.Ordinal);
+            Assert.Contains("run 1 of 3", status.PatternText, StringComparison.Ordinal);
+        }
+
+        rig.AssertGaps();
+    }
+
+    [Theory]
+    [InlineData("Space, Esc or B")]
+    [InlineData("focus lost")]
+    public void No_movement_goes_out_after_the_operators_stop(string stop)
+    {
+        // At every 25 ms of the first 30 s: also between a step's begin and its frame.
+        foreach (var offset in Enumerable.Range(0, 60).Select(i => 9_800 + (i * 235)))
+        {
+            using var rig = Ready();
+            rig.OpenFrames.Clear();
+            Start(rig);
+            Play(rig, offset);
+            var before = Moves(rig).Count;
+            if (stop == "focus lost")
+            {
+                rig.Safety.OnFocusLost();
+            }
+            else
+            {
+                rig.Safety.EmergencyStop("Space");
+            }
+
+            Play(rig, 1500);
+            Assert.Equal(before, Moves(rig).Count);
+            Assert.False(rig.Safety.Status.IsRunning);
+        }
+    }
+
+    [Fact]
+    public void A_lost_link_ends_it_and_the_stop_goes_out_when_it_is_back()
+    {
+        using var rig = Ready();
+        Start(rig);
+        PlayTo(rig, "forward");
+        var before = Moves(rig).Count;
+        rig.Link.Drop();
+        rig.Advance(200);
+        Assert.False(rig.Safety.Status.IsRunning || rig.Safety.Status.PatternOn);
+        for (var i = 0; i < 2000 && !rig.Connection.IsConnected; i++)
+        {
+            rig.Advance(5);
+        }
+
+        Assert.True(rig.Connection.IsConnected);
+        rig.Advance(2000);
+        Assert.Equal(before, Moves(rig).Count);
+        Assert.True(rig.Link.Written.Count >= 2); // the stop and the released stick, before anything else
+        Assert.True(rig.Safety.Status.StopConfirmed);
+        Assert.False(rig.Safety.Status.IsArmed || rig.Safety.Status.PatternOn);
+    }
+
+    [Fact]
+    public void A_direction_key_takes_over_and_the_robot_balances_on()
+    {
+        using var rig = Ready();
+        rig.OpenFrames.Clear();
+        Start(rig);
+        PlayTo(rig, "turning");
+        rig.Hold(new DriveIntent(-1, 0), 600);
+        Assert.False(rig.Safety.Status.PatternPlaying);
+        Assert.True(rig.Safety.Status.IsRunning);
+        Assert.Contains(rig.Frames, f => f.Name == "back");
+        var turns = rig.OpenFrames.Count(f => f.Name.StartsWith("turn_", StringComparison.Ordinal));
+        Play(rig, 20_000);
+        Assert.True(rig.Safety.Status.IsRunning); // under the operator's hands, up to the time limit
+        Assert.Equal(turns, rig.OpenFrames.Count(f => f.Name.StartsWith("turn_", StringComparison.Ordinal)));
+        Assert.Equal(UniRig.Neutral, rig.Frames[^1].Name);
+    }
+
+    [Fact]
+    public void It_waits_for_calm_wheels_and_gives_up_on_a_turn_that_never_ends()
+    {
+        using var rig = Ready();
+        rig.OpenFrames.Clear();
+        Start(rig);
+        PlayTo(rig, "turning");
+        rig.OpenFlags &= ~UnicycleFirmware.FlagTurning;
+        rig.WheelA = 45;
+        rig.Idle(10_000);
+        Assert.Equal(1, rig.OpenFrames.Count(f => f.Name.StartsWith("turn_", StringComparison.Ordinal)));
+        rig.WheelA = 10;
+        rig.Idle(1500);
+        Assert.Equal(2, rig.OpenFrames.Count(f => f.Name.StartsWith("turn_", StringComparison.Ordinal)));
+        rig.Idle((int)SafetyController.PatternTurnMost.TotalMilliseconds + 1000); // its flag stays on
+        Assert.False(rig.Safety.Status.IsRunning);
+        Assert.Contains(rig.Frames.Skip(1), f => f.Name == UniRig.Stop);
+        Assert.Contains("did not come to an end", rig.Safety.Status.LastRun!.Why, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_run_limit_holds_over_the_pattern()
+    {
+        using var rig = Ready();
+        Start(rig);
+        for (var t = 0; t < 421_000 && rig.Safety.Status.IsRunning; t += 25)
+        {
+            // Turns that take 70 s each: the pattern would need eight minutes.
+            rig.Safety.ReportInput(DriveIntent.None);
+            rig.Advance(25);
+            if (t % 70_000 == 0)
+            {
+                rig.OpenFlags &= ~UnicycleFirmware.FlagTurning;
+            }
+        }
+
+        Assert.False(rig.Safety.Status.IsRunning);
+        Assert.InRange(rig.Safety.Status.LastRun!.Ran.TotalSeconds, 60, 420.2);
+    }
+
+    [Fact]
+    public void It_makes_three_runs_each_armed_and_started_anew_and_is_off_then()
+    {
+        using var rig = Ready();
+        for (var run = 1; run <= 3; run++)
+        {
+            Assert.True(rig.Safety.Status.PatternOn);
+            Start(rig);
+            Play(rig, 400_000, () => !rig.Safety.Status.IsRunning);
+            Assert.False(rig.Safety.Status.IsArmed);
+            var frames = Moves(rig).Count;
+            Down(rig);
+            Assert.Equal(frames, Moves(rig).Count); // nothing until the next start
+        }
+
+        Assert.False(rig.Safety.Status.PatternOn);
+        Assert.Equal(3, rig.Names.Count(n => n == UniRig.Start));
+        var moves = Moves(rig).Count;
+        Start(rig);
+        Play(rig, 30_000);
+        Assert.Equal(moves, Moves(rig).Count);
+    }
+
+    [Fact]
+    public void It_can_only_be_switched_on_for_an_open_firmware_supervised_and_disarmed()
+    {
+        using (var stock = new UniRig())
+        {
+            Assert.False(stock.Safety.SetPattern(TestPattern.BenchDay6).Success); // not connected
+            stock.Connect();
+            Assert.False(stock.Safety.SetPattern(TestPattern.BenchDay6).Success);
+        }
+
+        using var rig = Ready(pattern: false);
+        rig.Safety.SetSupervised(false);
+        Assert.Contains("supervised", rig.Safety.WhyNoPattern(), StringComparison.Ordinal);
+        rig.Safety.SetSupervised(true, confirmed: true);
+        Assert.Null(rig.Safety.WhyNoPattern());
+        rig.Upright();
+        rig.Advance(400);
+        Assert.True(rig.Safety.Arm(DriveMode.Supervised, confirmed: true).Success);
+        Assert.False(rig.Safety.SetPattern(TestPattern.BenchDay6).Success);
+        rig.Safety.Disarm();
+        Assert.True(rig.Safety.SetPattern(TestPattern.BenchDay6).Success);
+        Assert.True(rig.Safety.SetRunLimit(TimeSpan.FromSeconds(30)));
+        Assert.False(rig.Safety.Status.PatternOn); // it was approved for its own run length
+    }
+
+    [Fact]
+    public void A_start_with_the_robots_own_button_does_not_play_it()
+    {
+        using var rig = Ready();
+        rig.Upright();
+        rig.Advance(400);
+        Assert.True(rig.Safety.Arm(DriveMode.Supervised, confirmed: true).Success);
+        rig.Idle(1000);
+        (rig.WheelA, rig.WheelB) = (25, -25);
+        rig.Idle(600);
+        Assert.True(rig.Safety.Status.IsRunning);
+        (rig.WheelA, rig.WheelB) = (8, -8);
+        rig.Idle(30_000);
+        Assert.False(rig.Safety.Status.PatternPlaying);
+        Assert.Empty(Moves(rig));
+    }
+
+    [Fact]
+    public void Its_turn_buttons_wait_while_it_plays()
+    {
+        using var rig = Ready();
+        Start(rig);
+        Play(rig, 4000);
+        Assert.False(rig.Safety.RequestTurn(900, "test").Success);
+        Assert.Contains("test pattern", rig.Safety.WhyNoTurn(900), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Every_step_is_a_frame_the_app_may_send_anyway()
+    {
+        foreach (var step in TestPattern.BenchDay6.Steps)
+        {
+            Assert.True(step.Action != PatternAction.Turn || UnicycleFrameCodec.Turns.Contains(step.Amount));
+            Assert.True(step.Action != PatternAction.Drive || Math.Abs(step.Amount) == 1);
+        }
+
+        Assert.Contains(TestPattern.BenchDay6.RunLimit, UnicycleProfile.Instance.Balance!.RunLimits);
+    }
+
+    private static void PlayTo(UniRig rig, string step)
+    {
+        var turns = rig.OpenFrames.Count(f => f.Name.StartsWith("turn_", StringComparison.Ordinal));
+        switch (step)
+        {
+            case "stand":
+                Play(rig, 4000);
+                break;
+            case "turn asked":
+                Play(rig, 60_000, () => rig.Safety.Status.Turning);
+                break;
+            case "turning":
+                Play(rig, 60_000, () => rig.OpenFrames.Count(f => f.Name.StartsWith("turn_", StringComparison.Ordinal)) > turns);
+                Play(rig, 500);
+                Assert.True(rig.Safety.Status.Turning);
+                break;
+            default:
+                Play(rig, 60_000, () => rig.Names.Contains(step));
+                break;
+        }
+    }
+}

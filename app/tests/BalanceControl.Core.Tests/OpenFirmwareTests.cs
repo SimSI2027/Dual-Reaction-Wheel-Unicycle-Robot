@@ -112,7 +112,7 @@ public sealed class OpenFirmwareTests
         Assert.Equal(4, Uni.PageNumber(UnicycleProfile.Page(300, 100, 100, 0, 2)));
         Assert.Equal([1, 2, 3, 4], UnicycleProfile.GainPages.Select(p => Uni.PageNumber(p)));
         Assert.Equal([1, 2, 3], UnicycleProfile.CalmGains.Select(g => Uni.PageNumber(g.Good)));
-        Assert.Equal([1, 2, 3], UnicycleProfile.OpenPages.Select(p => Uni.PageNumber(p)));
+        Assert.Equal([1, 2, 3], UnicycleProfile.OpenGains.Last().Pages.Select(p => Uni.PageNumber(p)));
         Assert.Null(Uni.PageNumber(UnicycleProfile.Page(1, 2, 3, 4, 5)));
     }
 

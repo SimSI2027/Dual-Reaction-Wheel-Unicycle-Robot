@@ -85,6 +85,25 @@ public sealed partial class RunViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// The next runs play the bench day's test pattern by themselves (owner's approval, 2026-12-21). The safety controller refuses with the
+    /// reason; Space, Esc, B and every stop end it at once, a direction key takes over.
+    /// </summary>
+    public bool PlayPattern
+    {
+        get => Live.PatternOn;
+        set
+        {
+            var result = _safety.SetPattern(value ? TestPattern.BenchDay6 : null);
+            PatternMessage = result.Success ? null : result.Message;
+            Live.Refresh();
+            Refresh();
+        }
+    }
+
+    /// <summary>Why the test pattern was not switched on.</summary>
+    [ObservableProperty] public partial string? PatternMessage { get; set; }
+
     [ObservableProperty] public partial string PointSummary { get; set; } = string.Empty;
 
     [ObservableProperty] public partial Tone PointTone { get; set; }
@@ -102,6 +121,7 @@ public sealed partial class RunViewModel : ObservableObject
     public void Refresh()
     {
         OnPropertyChanged(nameof(AutoStart)); // it goes off with the link
+        OnPropertyChanged(nameof(PlayPattern));
         BenchDayText = $"{BenchDay.Text} {Sound.BenchDayVoice}";
         var report = _point.Evaluate();
         PointSummary = report.Summary;

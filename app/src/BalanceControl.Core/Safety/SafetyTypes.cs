@@ -173,6 +173,15 @@ public sealed record SafetyStatus
     /// <summary>What became of the last turn by angle in this run; null before the first.</summary>
     public string? TurnNote { get; init; }
 
+    /// <summary>The next start plays a test pattern by itself, or this run does.</summary>
+    public bool PatternOn { get; init; }
+
+    /// <summary>A step of the test pattern is being played.</summary>
+    public bool PatternPlaying { get; init; }
+
+    /// <summary>Where the test pattern is, or how it ended; null when there is nothing to say.</summary>
+    public string? PatternText { get; init; }
+
     /// <summary>The operator switched the support for the open firmware 2.x on (Settings, Experimental).</summary>
     public bool OpenFirmwareSupport { get; init; }
 

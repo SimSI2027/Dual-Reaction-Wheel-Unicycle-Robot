@@ -164,6 +164,7 @@ public sealed partial class SafetyController
                 _supervised = false;
                 _autoStart = false;
                 CancelCountLocked();
+                PatternOffLocked("supervised verification off");
                 _journal.Add(EventCategory.Safety, EventSeverity.Info, "Supervised verification off");
                 return;
             }
@@ -196,6 +197,10 @@ public sealed partial class SafetyController
             {
                 _runLimit = limit;
                 accepted = true;
+                if (_pattern is { } pattern && pattern.RunLimit != limit)
+                {
+                    PatternOffLocked("another run length was chosen");
+                }
             }
         });
         return accepted;
@@ -423,6 +428,7 @@ public sealed partial class SafetyController
         _startByFrame = true; // a reworked firmware may refuse it: see WatchStartTakenLocked
         _startLine = snapshot.FastCount;
         _wheelMoved = false;
+        BeginPatternLocked(now);
         return send;
     }
 
@@ -541,15 +547,19 @@ public sealed partial class SafetyController
             FinishRunLocked("time limit", AlertLevel.Info, null);
         }
 
+        // Only in a run that nothing above has ended: the test pattern stands in for released keys, never for a held one.
+        var played = _armed ? StepPatternLocked(now, snapshot) : DriveIntent.None;
+
         if (!_armed)
         {
             return StopDueLocked(now) ? PrepareLocked(link, NextStopLocked(link.Profile), _stopReason, now, snapshot) : null;
         }
 
         var settled = _time.GetElapsedTime(_runStartedAt, now) >= rules.SettleBeforeMove;
-        var desired = _inputLocked || _intent.IsNeutral || !settled
+        var asked = _intent.IsNeutral ? played : _intent;
+        var desired = _inputLocked || asked.IsNeutral || !settled
             ? DriveCommand.Neutral
-            : _policy.CommandFor(_intent, link.Profile.Caps);
+            : _policy.CommandFor(asked, link.Profile.Caps);
         if (desired.Steering == 0)
         {
             _turnSince = null;
@@ -867,6 +877,7 @@ public sealed partial class SafetyController
         }
 
         _running = false;
+        EndPatternLocked();
         fault ??= _runFault;
         _endedEvent = new RunEndedEventArgs(_time.GetElapsedTime(_runStartedAt), fault) { BenchDay = _benchDayStop };
         _outcome = OutcomeLocked(reason, fault);
@@ -899,6 +910,7 @@ public sealed partial class SafetyController
             "closing" => (StoppedBy.Owner, "The connection or the app was closed."),
             "supervised verification off" => (StoppedBy.Owner, "Supervised verification was switched off."),
             "time limit" => (StoppedBy.App, string.Create(CultureInfo.CurrentCulture, $"The run time was over: {RunLimitLocked(_link?.Profile ?? _telemetry.Profile).TotalSeconds:0} s.")),
+            "test pattern done" => (StoppedBy.App, "The test pattern was played to its end."),
             "link lost" => (StoppedBy.Link, "The app could not stop it then. It sends the stop as soon as the link is back."),
             "start refused" => (StoppedBy.Refused, "No motor ran."),
             "internal error" => (StoppedBy.App, "A problem in the app's own safety check."),
@@ -977,6 +989,7 @@ public sealed partial class SafetyController
         CancelCountLocked();
         _seenLying = false;
         _lastAngles = null;
+        ResetPatternLocked();
         _runLimit = null;
         _nearSince = null;
         _autoNearSince = null;
