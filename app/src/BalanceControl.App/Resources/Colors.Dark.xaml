@@ -1,7 +1,8 @@
 <!-- Semantic colours, Dark theme. ThemeService swaps this dictionary with the app theme. -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
     <SolidColorBrush x:Key="Brush.Safe" Color="#6CCB5F" />
     <SolidColorBrush x:Key="Brush.SafeBackground" Color="#393D1B" />
     <SolidColorBrush x:Key="Brush.SafeBorder" Color="#393D1B" />
@@ -60,6 +61,8 @@
     <SolidColorBrush x:Key="Brush.Axis.PitchSoft" Color="#409B7CFF" />
     <SolidColorBrush x:Key="Brush.Axis.YawSoft" Color="#332FD5C0" />
     <!--  The robot's picture: the robot itself has no colour of its own, so that colour always means an axis or a state.  -->
+    <!--  The Robot page draws the robot as a solid model; with a contrast theme as lines.  -->
+    <sys:Boolean x:Key="Scene.Solid">True</sys:Boolean>
     <SolidColorBrush x:Key="Brush.Scene.Body" Color="#3A3F47" />
     <SolidColorBrush x:Key="Brush.Scene.BodyEdge" Color="#98A1AD" />
     <SolidColorBrush x:Key="Brush.Scene.Wheel" Color="#E3E7EC" />

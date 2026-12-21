@@ -9,6 +9,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **The robot as it is, solid, on the Robot page**: a flat plate with cut corners, two clear reaction wheels in a V, the belt-driven wheel, the board. Its wheels turn at their real speed; what is too fast to see is smeared, as a camera would.
+  New renders and a turntable from the same model ([model/](model/README.md)). A sideways lean is now drawn to the side it goes to. A contrast theme keeps the drawing in lines.
 - **The open firmware 2.x, for a start out of one person's hands** (simulated, not on a robot): its start check takes a robot that is held by hand (up to 1.5° of movement in half a second); a start that is held too long ends in the hands (reason 11: a reaction wheel at 60 in the first 2 s); the app's sentences for reasons 21 and 11 say so. The sensor's delay is computed and proven in simulation instead of measured by pushes. `Check-Microphone.ps1`: the PC finds out by itself whether the microphone hears anything, and keeps nothing ([log](docs/firmware/F2-LOG.md), [bench day 4](docs/firmware/BENCH-DAY-4.md)).
 - **The robot on the Drive page**: the Robot page's picture, small, with all three axes and their pushes under it, so that a run can be watched where it is driven. Beside it the run's time fills up to the moment the app stops it.
   STOP is first in the side column, the arm state under it. Tried in the simulator, not on a robot ([screens](docs/design/SCREENS.md#drive)).

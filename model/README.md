@@ -13,40 +13,50 @@ Our own pictures of the robot, built from numbers: a Blender script, the sizes i
 | [`finish_pictures.py`](finish_pictures.py) | puts the turntable's frames into one animated picture and removes the metadata Blender writes into the pictures |
 | `renders/robot-hero-dark.png`, `robot-hero-light.png` | the robot alone, on the brand's graphite and on a light ground (1600 × 1200) |
 | `renders/robot-axes-dark.png`, `robot-axes-light.png` | the same with the three axes: the two lines it can fall along, the rings at 2°, 5° and 8° of lean, true vertical, and one arrow for each axis |
-| `renders/robot-turntable.webp` | once round, 48 frames |
+| `renders/robot-turntable.webp` | once round, 120 frames, the wheels turning |
 | `export/app/robot-dark.png`, `robot-light.png` | the robot on nothing, lit as on a dark and a light page (800 × 800, transparent): for the app's first screen and About ([work plan](../docs/design/WORKPLAN.md), C5) |
-| `export/robot.glb` | the model as glTF, for a later three-dimensional view |
+| `export/robot.glb` | the model as glTF, for the app's Robot page and the demo page. What turns is a node of its own, its z the axle: `Reaction wheel A`, `Reaction wheel B`, `Drive wheel`, `Drive pulley`; a positive reading is a positive turn about it |
 
-The app's own drawing of the robot (`RobotScene`) is made of lines in code, not from these files; it uses the same sizes, and a test (`AxesTests`) fails if `dimensions.json` and the app's copy differ.
+On the app's Robot page the robot is this model (`RobotScene.Solid.cs` reads `robot.glb`, which is built into the app). The small picture on the Drive page, and every picture with a contrast theme, is made of lines in code (`RobotScene.cs`). Both use the same sizes: a test (`AxesTests`) fails if `dimensions.json` and the app's copy differ, another (`RobotSceneTests`) if the wheels of `robot.glb` sit elsewhere.
 
 ## Every size is assumed until it is measured
 
-**Nothing here was measured yet.** The layout is the robot's: one drive wheel under the middle of a flat plate with one corner cut off, two reaction wheels at the same height, each about 30° from vertical with their tops
-together, electronics on top. The sizes are guesses that look right. Where the motors sit, where the two battery packs hang and what the board looks like was never recorded, so they are drawn plain.
+**The robot without its shrouds, not too detailed.** One drive wheel under the middle, driven by a belt from a white pulley; a flat aluminium plate about 182 x 181 mm with cut corners and holes; two clear reaction wheels about 157 mm across in a symmetric V, each with its motor at the hub; the control board on top. That is the owner's word (S24, 2026-12-21), with "about" where it says so. **Everything not named there is a guess that looks right**: the pulleys, the battery, the screws, where exactly the board and the motors sit.
+
+Until S24 the pictures had the reaction wheels with their tops together, after the robot's documents. The owner's order says V, so all pictures of the robot changed. The brand's mark still leans the old way ([brand](../docs/design/BRAND.md)).
+
+Which wheel is in front follows from the plant model's signs, not from a look at the robot: with A behind and B in front, a V gives what the recordings show, A minus B pushes the body to its left and A plus B turns it to its right.
 
 | Size | mm (or °) | | Used by | Note |
 |---|---|---|---|---|
 | `drive_wheel_radius` | 33 | measured | the app's drawing and the renders | Bench day 2, 2026-12-19: 66 and 66 mm across, with a caliper. |
-| `drive_wheel_width` | 28 | **assumed** | the app's drawing and the renders |  |
+| `drive_wheel_width` | 26 | **assumed** | the app's drawing and the renders |  |
 | `plate_height` | 116 | **assumed** | the app's drawing and the renders | Underside of the body plate above the floor. |
-| `plate_half_length` | 82 | **assumed** | the app's drawing and the renders |  |
-| `plate_half_width` | 46 | **assumed** | the app's drawing and the renders |  |
-| `plate_thickness` | 5 | **assumed** | the app's drawing and the renders |  |
-| `plate_corner_cut` | 26 | **assumed** | the app's drawing and the renders | One corner of the plate is cut off; which one is not recorded. |
-| `reaction_wheel_radius` | 45 | **assumed** | the app's drawing and the renders |  |
-| `reaction_wheel_width` | 10 | **assumed** | the app's drawing and the renders |  |
-| `reaction_wheel_height` | 186 | **assumed** | the app's drawing and the renders | Hub above the floor, both wheels the same. |
-| `reaction_wheel_offset` | 56 | **assumed** | the app's drawing and the renders | Hub in front of and behind the middle. Which of A and B is in front is not recorded. |
-| `reaction_wheel_tilt` | 30 | **assumed** | the app's drawing and the renders | Degrees from vertical, tops together like a roof. 'About 30' in docs/devices/unicycle/hardware.md, from the robot's documents; not measured by us. |
+| `plate_half_length` | 91 | **assumed** | the app's drawing and the renders | 182 mm long. The owner's word, about (work order S24, 2026-12-21); not measured with a caliper. |
+| `plate_half_width` | 90.5 | **assumed** | the app's drawing and the renders | 181 mm wide. The owner's word, about (work order S24, 2026-12-21); not measured with a caliper. |
+| `plate_thickness` | 4 | **assumed** | the app's drawing and the renders |  |
+| `plate_corner_cut` | 24 | **assumed** | the app's drawing and the renders | The corners are cut (owner, S24); how much is assumed. |
+| `reaction_wheel_radius` | 78.5 | **assumed** | the app's drawing and the renders | 157 mm across. The owner's word, about (work order S24, 2026-12-21); not measured with a caliper. |
+| `reaction_wheel_width` | 6 | **assumed** | the app's drawing and the renders |  |
+| `reaction_wheel_height` | 193 | **assumed** | the app's drawing and the renders | Hub above the floor, both wheels the same: the rims just clear the plate. |
+| `reaction_wheel_offset` | 49 | **assumed** | the app's drawing and the renders | Hub in front of and behind the middle. Which of A and B is in front is not recorded. |
+| `reaction_wheel_tilt` | 30 | **assumed** | the app's drawing and the renders | Degrees from vertical, a symmetric V: bottoms together, tops apart (owner, S24; the pictures before had the tops together). 'About 30' in docs/devices/unicycle/hardware.md, from the robot's documents; not measured by us. |
 | `weight_height` | 150 | **assumed** | the app's drawing and the renders | Where the pictures take the robot's weight to be. Not the sensor's height. |
-| `sensor_height` | 165 | measured | the renders only | Bench day 2, 2026-12-19: 165 and 165 mm above the floor; perhaps to the large chip 2 cm beside the sensor. |
-| `board_length` | 96 | **assumed** | the renders only |  |
-| `board_width` | 62 | **assumed** | the renders only |  |
-| `battery_length` | 86 | **assumed** | the renders only |  |
-| `battery_width` | 34 | **assumed** | the renders only |  |
-| `battery_height` | 24 | **assumed** | the renders only |  |
-| `motor_radius` | 16 | **assumed** | the renders only |  |
-| `motor_length` | 30 | **assumed** | the renders only |  |
+| `sensor_height` | 165 | measured | the renders and the app's solid model | Bench day 2, 2026-12-19: 165 and 165 mm above the floor; perhaps to the large chip 2 cm beside the sensor. |
+| `board_length` | 96 | **assumed** | the renders and the app's solid model | Across the robot, between the two wheels. |
+| `board_width` | 58 | **assumed** | the renders and the app's solid model |  |
+| `battery_length` | 100 | **assumed** | the renders and the app's solid model |  |
+| `battery_width` | 34 | **assumed** | the renders and the app's solid model |  |
+| `battery_height` | 26 | **assumed** | the renders and the app's solid model |  |
+| `motor_radius` | 21 | **assumed** | the renders and the app's solid model | The two reaction wheel motors, at the hubs. |
+| `motor_length` | 26 | **assumed** | the renders and the app's solid model |  |
+| `drive_motor_radius` | 14 | **assumed** | the renders and the app's solid model |  |
+| `drive_motor_length` | 52 | **assumed** | the renders and the app's solid model |  |
+| `drive_motor_height` | 92 | **assumed** | the renders and the app's solid model |  |
+| `drive_motor_offset` | -30 | **assumed** | the renders and the app's solid model | Behind the wheel's axle. |
+| `drive_pulley_radius` | 9 | **assumed** | the renders and the app's solid model | The white pulley on the motor. |
+| `wheel_pulley_radius` | 18 | **assumed** | the renders and the app's solid model | The pulley on the drive wheel's axle. |
+| `belt_width` | 7 | **assumed** | the renders and the app's solid model |  |
 
 Two sizes are measured so far: the drive wheel's and the sensor's height (bench day 2).
 
@@ -62,12 +72,12 @@ Blender 5.2 (`winget install BlenderFoundation.Blender`; it is not part of the r
 
 ```powershell
 $blender = Join-Path $env:ProgramFiles "Blender Foundation\Blender 5.2\blender.exe"   # where winget puts it
-& $blender --background --python model/build_robot.py                       # everything, a few minutes on a processor
+& $blender --background --python model/build_robot.py                       # everything: about ten minutes with OptiX on an RTX 4090; --cpu without a graphics card
 & $blender --background --python model/build_robot.py -- --what axes --quick   # one kind, small and fast, to look at a change
 .\.venv\Scripts\python.exe model/finish_pictures.py                         # after the turntable's frames
 ```
 
-`--what` takes any of `hero`, `axes`, `turntable`, `app`, `glb`. The script prints the list of assumed sizes each time it runs.
+`--what` takes any of `hero`, `axes`, `turntable`, `app`, `glb`. With a graphics card Cycles uses OptiX, and the script says so ("RENDERS WITH OPTIX"). The script prints the list of assumed sizes each time it runs.
 
 ## Rules for the pictures
 

@@ -25,10 +25,10 @@ namespace BalanceControl.App.Controls;
 /// last reading, and the numbers beside it say the same;</item>
 /// <item>every colour has its name in the picture, and each arrow its own place, so high contrast loses nothing.</item>
 /// </list>
-/// Which way a positive reading leans or turns on the real robot is confirmed on bench day 2; the picture follows
-/// the sign of the readings.
+/// A positive sideways reading is a lean to the robot's left, a positive front-to-back reading one towards its front (bench days 1 and 2;
+/// docs/research/data-pack/model/body.py).
 /// </summary>
-public sealed class RobotScene : FrameworkElement
+public sealed partial class RobotScene : FrameworkElement
 {
     public static readonly DependencyProperty AxesProperty = DependencyProperty.Register(
         nameof(Axes), typeof(AxesFrame), typeof(RobotScene), new FrameworkPropertyMetadata(null, OnAxesChanged));
@@ -76,11 +76,11 @@ public sealed class RobotScene : FrameworkElement
     internal const double SmallestSweep = 11;
 
     /// <summary>The picture's own space, in millimetres: what must fit, sideways and upwards.</summary>
-    private const double ModelWidth = 420;
-    private const double ModelHeight = 384;
-    private const double ModelMiddle = 110;
-    private const double FloorRadius = 168;
-    private const double PlumbTop = 284;
+    private const double ModelWidth = 440;
+    private const double ModelHeight = 420;
+    private const double ModelMiddle = 128;
+    private const double FloorRadius = 176;
+    private const double PlumbTop = 322;
     private const double NoDataOpacity = 0.45;
     private const double Settled = 0.01;
 
@@ -224,8 +224,8 @@ public sealed class RobotScene : FrameworkElement
     internal static Vector3D Lean(Vector3D p, double sideways, double frontToBack)
     {
         var (r, t) = (sideways * Math.PI / 180, frontToBack * Math.PI / 180);
-        var y = (p.Y * Math.Cos(r)) - (p.Z * Math.Sin(r));
-        var z = (p.Y * Math.Sin(r)) + (p.Z * Math.Cos(r));
+        var y = (p.Y * Math.Cos(r)) + (p.Z * Math.Sin(r));
+        var z = (-p.Y * Math.Sin(r)) + (p.Z * Math.Cos(r));
         return new Vector3D((p.X * Math.Cos(t)) + (z * Math.Sin(t)), y, (-p.X * Math.Sin(t)) + (z * Math.Cos(t)));
     }
 
@@ -247,6 +247,7 @@ public sealed class RobotScene : FrameworkElement
             spin.Advance(seconds);
         }
 
+        TurnSolid(seconds);
         InvalidateVisual();
     }
 
@@ -269,7 +270,7 @@ public sealed class RobotScene : FrameworkElement
 
         var room = Room(Seen, _shown[0], _shown[1]);
         var view = new View(Seen, room, size, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-        var live = Axes is { Live: true };
+        var live = Moment is not null || Axes is { Live: true };
         if (!live)
         {
             dc.PushOpacity(NoDataOpacity);
@@ -279,18 +280,35 @@ public sealed class RobotScene : FrameworkElement
         Vector3D Body(Vector3D p) => Lean(p, sideways, frontToBack);
 
         DrawFloor(dc, view);
-        DrawRobot(dc, view, Body);
-        DrawWeight(dc, view, Body(Z * RobotShape.WeightHeight));
-        DrawPlumb(dc, view);
-        DrawArrows(dc, view, Body);
-        if (ShowNames)
+        if (_solid is null)
         {
-            DrawNames(dc, view, Body);
+            DrawRobot(dc, view, Body);
+            DrawAround(dc);
+        }
+        else
+        {
+            // The model is a layer of its own above this drawing, and what explains it one more above that.
+            _solid.Place(view, size, sideways, frontToBack, live);
+            using var over = _over.RenderOpen();
+            over.PushOpacity(live ? 1 : NoDataOpacity);
+            DrawAround(over);
+            over.Pop();
         }
 
         if (!live)
         {
             dc.Pop();
+        }
+
+        void DrawAround(DrawingContext on)
+        {
+            DrawWeight(on, view, Body(Z * RobotShape.WeightHeight));
+            DrawPlumb(on, view);
+            DrawArrows(on, view, Body);
+            if (ShowNames)
+            {
+                DrawNames(on, view, Body);
+            }
         }
     }
 
@@ -300,6 +318,11 @@ public sealed class RobotScene : FrameworkElement
     private static void OnAxesChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var self = (RobotScene)d;
+        if (self.Moment is not null)
+        {
+            return; // a replay is shown
+        }
+
         var (before, now) = ((AxesFrame?)e.OldValue, (AxesFrame?)e.NewValue);
         self.Follow(now);
         if (UIElementAutomationPeer.FromElement(self) is { } peer && before?.Live != now?.Live)
@@ -309,7 +332,7 @@ public sealed class RobotScene : FrameworkElement
         }
     }
 
-    private void Follow(AxesFrame? frame)
+    private bool Aim(AxesFrame? frame)
     {
         var live = frame is { Live: true };
         _target[0] = live ? LeanDrawing.Shown(frame!.Roll.Lean ?? 0) : 0;
@@ -317,7 +340,12 @@ public sealed class RobotScene : FrameworkElement
         _target[2] = live ? Share(frame!.Roll.Push ?? 0) : 0;
         _target[3] = live ? Share(frame!.Pitch.Push ?? 0) : 0;
         _target[4] = live ? Share(frame!.Yaw.Push ?? 0) : 0;
+        return live;
+    }
 
+    private void Follow(AxesFrame? frame)
+    {
+        var live = Aim(frame);
         // A − B and A + B back to the two wheels.
         var (difference, sum) = (frame?.Roll.Speed ?? 0, frame?.Yaw.Speed ?? 0);
         var turning = live && !Still;
@@ -339,7 +367,7 @@ public sealed class RobotScene : FrameworkElement
 
     private void UpdateClock()
     {
-        if (IsLoaded && IsVisible && Motion.Enabled && Moving)
+        if (Moment is null && IsLoaded && IsVisible && Motion.Enabled && Moving)
         {
             if (!_ticking)
             {
@@ -461,8 +489,8 @@ public sealed class RobotScene : FrameworkElement
             Part(plate, () => DrawPlate(dc, view, body)),
             Part(hubA - (Z * 30), () => Strut(top + (X * -RobotShape.ReactionWheelOffset), hubA)),
             Part(hubB - (Z * 30), () => Strut(top + (X * RobotShape.ReactionWheelOffset), hubB)),
-            Part(hubA, () => DrawWheel(dc, view, body, hubA, Y, (X * Math.Sin(tilt)) + (Z * Math.Cos(tilt)), RobotShape.ReactionWheelRadius, 0.78, RobotShape.ReactionWheelWidth, 3, _spins[0].Angle)),
-            Part(hubB, () => DrawWheel(dc, view, body, hubB, Y, (X * -Math.Sin(tilt)) + (Z * Math.Cos(tilt)), RobotShape.ReactionWheelRadius, 0.78, RobotShape.ReactionWheelWidth, 3, _spins[1].Angle)),
+            Part(hubA, () => DrawWheel(dc, view, body, hubA, Y, (X * -Math.Sin(tilt)) + (Z * Math.Cos(tilt)), RobotShape.ReactionWheelRadius, 0.78, RobotShape.ReactionWheelWidth, 3, _spins[0].Angle)),
+            Part(hubB, () => DrawWheel(dc, view, body, hubB, Y, (X * Math.Sin(tilt)) + (Z * Math.Cos(tilt)), RobotShape.ReactionWheelRadius, 0.78, RobotShape.ReactionWheelWidth, 3, _spins[1].Angle)),
         };
         foreach (var part in parts.OrderBy(p => p.Depth))
         {
@@ -474,11 +502,11 @@ public sealed class RobotScene : FrameworkElement
         void Strut(Vector3D from, Vector3D to) => dc.DrawLine(Round(BodyEdge, Math.Max(2, 5 * view.Scale)), view.At(body(from)), view.At(body(to)));
     }
 
-    /// <summary>The flat body plate with one corner cut off.</summary>
+    /// <summary>The flat body plate, its corners cut.</summary>
     private void DrawPlate(DrawingContext dc, View view, Func<Vector3D, Vector3D> body)
     {
         const double L = RobotShape.PlateHalfLength, W = RobotShape.PlateHalfWidth, C = RobotShape.PlateCornerCut;
-        (double X, double Y)[] outline = [(-L, -W), (L - C, -W), (L, -W + C), (L, W), (-L, W)];
+        (double X, double Y)[] outline = [(-L, -W + C), (-L + C, -W), (L - C, -W), (L, -W + C), (L, W - C), (L - C, W), (-L + C, W), (-L, W - C)];
         Point[] Face(double z) => [.. outline.Select(p => view.At(body(new Vector3D(p.X, p.Y, z))))];
         var (under, upper) = (Face(RobotShape.PlateHeight), Face(RobotShape.PlateHeight + RobotShape.PlateThickness));
         dc.DrawGeometry(BodyEdge, null, View.Polygon(Hull([.. under, .. upper])));
@@ -521,11 +549,11 @@ public sealed class RobotScene : FrameworkElement
     {
         var side = Y * -((RobotShape.DriveWheelWidth / 2) + 8);
         Arrow(dc, view, body, (Z * RobotShape.DriveWheelRadius) + side, Z, X, RobotShape.DriveWheelRadius + 15, _shown[3], Pitch, PitchSoft);
-        Arrow(dc, view, body, Z * RobotShape.ReactionWheelHeight, Z, -Y, RobotShape.ReactionWheelRadius + 13, _shown[2], Roll, RollSoft);
+        Arrow(dc, view, body, Z * RobotShape.ReactionWheelHeight, Z, Y, RobotShape.ReactionWheelRadius + 13, _shown[2], Roll, RollSoft);
         Arrow(dc, view, body, Z * TurnHeight, view.Camera.Nearest, Vector3D.CrossProduct(Z, view.Camera.Nearest), TurnRadius, _shown[4], Yaw, YawSoft);
     }
 
-    private const double TurnHeight = RobotShape.ReactionWheelHeight + RobotShape.ReactionWheelRadius + 36;
+    private const double TurnHeight = RobotShape.ReactionWheelHeight + RobotShape.ReactionWheelRadius + 24;
     private const double TurnRadius = 54;
 
     /// <summary>
@@ -572,8 +600,8 @@ public sealed class RobotScene : FrameworkElement
         var size = LabelFontSize;
         var tilt = RobotShape.ReactionWheelTilt * Math.PI / 180;
         var above = RobotShape.ReactionWheelRadius + 13;
-        Centred("A", body((X * (-RobotShape.ReactionWheelOffset + (above * Math.Sin(tilt)) - 16)) + (Z * (RobotShape.ReactionWheelHeight + (above * Math.Cos(tilt))))), Plumb, bold: true);
-        Centred("B", body((X * (RobotShape.ReactionWheelOffset - (above * Math.Sin(tilt)) + 16)) + (Z * (RobotShape.ReactionWheelHeight + (above * Math.Cos(tilt))))), Plumb, bold: true);
+        Centred("A", body((X * (-RobotShape.ReactionWheelOffset - (above * Math.Sin(tilt)))) + (Z * (RobotShape.ReactionWheelHeight + (above * Math.Cos(tilt))))), Plumb, bold: true);
+        Centred("B", body((X * (RobotShape.ReactionWheelOffset + (above * Math.Sin(tilt)))) + (Z * (RobotShape.ReactionWheelHeight + (above * Math.Cos(tilt))))), Plumb, bold: true);
         Outward("Sideways", Y * -(FloorRadius + 6), Roll);
         Outward("Front to back", X * ((FloorRadius + 6) * Math.Sign(view.Camera.Nearest.X)), Pitch); // at the near end of its line
         Centred("Turning", body(Z * (PlumbTop + 4)), Yaw, bold: true, lift: true);

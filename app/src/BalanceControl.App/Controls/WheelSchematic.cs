@@ -10,8 +10,8 @@ namespace BalanceControl.App.Controls;
 
 /// <summary>
 /// A robot with two reaction wheels and a drive wheel, drawn as it is built and seen from the side: a flat body plate
-/// with one corner cut off and the electronics on top, the two reaction wheels at the same height leaning together
-/// like a roof (each about 30° from vertical), and the drive wheel under the middle. The real discs are seen
+/// with its corners cut off and the electronics on top, the two reaction wheels at the same height in a symmetric V
+/// (each about 30° from vertical, tops apart), and the drive wheel under the middle. The real discs are seen
 /// almost edge-on from there; here each is opened towards the viewer so that its turning can be seen. Our own
 /// drawing, made of lines in code.
 /// <list type="bullet">
@@ -60,8 +60,8 @@ public sealed class WheelSchematic : FrameworkElement
     internal static readonly Point[] Centres = [new(176, 132), new(344, 132), new(260, 272)];
     private static readonly double[] Radii = [50, 50, 36];
 
-    /// <summary>The lean of each reaction wheel in the drawing, clockwise: tops together, as on the robot.</summary>
-    internal static readonly double[] Tilts = [30, -30, 0];
+    /// <summary>The lean of each reaction wheel in the drawing, clockwise: tops apart, as on the robot.</summary>
+    internal static readonly double[] Tilts = [-30, 30, 0];
 
     private readonly VisualCollection _visuals;
     private readonly DrawingVisual _back = new();

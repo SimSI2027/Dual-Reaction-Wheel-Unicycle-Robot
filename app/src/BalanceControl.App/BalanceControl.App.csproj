@@ -33,6 +33,9 @@
   <ItemGroup>
     <Resource Include="Assets\*.png" />
     <Resource Include="..\..\..\model\export\app\robot-*.png" Link="Assets\Robot\%(Filename)%(Extension)" />
+    <!-- The solid robot of the Robot page, and the run it can always play: 120 s on the real robot, 20 December 2026, from the public data pack. -->
+    <EmbeddedResource Include="..\..\..\model\export\robot.glb" LogicalName="Robot/robot.glb" Visible="false" />
+    <EmbeddedResource Include="..\..\..\docs\research\data-pack\incoming\2026-12-20-h\runs\2026-12-20-h-01.csv.gz" LogicalName="Robot/example-run.csv.gz" Visible="false" />
   </ItemGroup>
   <!-- Licence notices sit next to the exe (Settings > About > View opens the first). -->
   <ItemGroup>

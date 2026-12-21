@@ -51,6 +51,7 @@
                         AutomationProperties.Name="The robot, drawn, with its three directions"
                         Style="{StaticResource Scene}"
                         Axes="{Binding Live.Axes}"
+                        Solid="{DynamicResource Scene.Solid}"
                         StopLean="{Binding Live.StopLean}"
                         ToolTip="It leans as the readings say, and each wheel turns with its reading. The push is worked out from the status lines; which way is positive follows the sign of the readings." />
                 </DockPanel>

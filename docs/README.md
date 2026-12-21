@@ -39,7 +39,7 @@
 - [Design system](design/DESIGN-SYSTEM.md): tokens, components, motion, themes, accessibility
 - [Key screens](design/SCREENS.md): a spec for each, with the Robot page as the worked example
 - [Work plan for the app, 0.7.0](design/WORKPLAN.md)
-- [The robot's model](../model/README.md): a Blender script, renders and a turntable, from one file of sizes (all assumed until measured)
+- [The robot's model](../model/README.md): a Blender script, renders and a turntable, from one file of sizes (each marked measured or assumed)
 
 ## Development
 

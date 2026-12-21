@@ -4,7 +4,8 @@
 -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
     <SolidColorBrush x:Key="Brush.Safe" Color="{x:Static SystemColors.WindowTextColor}" />
     <SolidColorBrush x:Key="Brush.SafeBackground" Color="{x:Static SystemColors.WindowColor}" />
     <SolidColorBrush x:Key="Brush.SafeBorder" Color="{x:Static SystemColors.WindowTextColor}" />
@@ -63,6 +64,8 @@
     <SolidColorBrush x:Key="Brush.Axis.PitchSoft" Color="{x:Static SystemColors.GrayTextColor}" />
     <SolidColorBrush x:Key="Brush.Axis.YawSoft" Color="{x:Static SystemColors.GrayTextColor}" />
     <!--  The robot's picture: the robot itself has no colour of its own, so that colour always means an axis or a state.  -->
+    <!--  The Robot page draws the robot as a solid model; with a contrast theme as lines.  -->
+    <sys:Boolean x:Key="Scene.Solid">False</sys:Boolean>
     <SolidColorBrush x:Key="Brush.Scene.Body" Color="{x:Static SystemColors.WindowColor}" />
     <SolidColorBrush x:Key="Brush.Scene.BodyEdge" Color="{x:Static SystemColors.WindowTextColor}" />
     <SolidColorBrush x:Key="Brush.Scene.Wheel" Color="{x:Static SystemColors.WindowTextColor}" />

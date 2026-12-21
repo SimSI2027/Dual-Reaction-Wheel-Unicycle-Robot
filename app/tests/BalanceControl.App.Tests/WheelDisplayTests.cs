@@ -33,7 +33,7 @@ public sealed class WheelDisplayTests
 
     /// <summary>
     /// The robot seen from the side: the reaction wheels at the same height, mirrored about the middle and leaning
-    /// together by the same angle, the drive wheel under the middle and below both.
+    /// apart by the same angle, the drive wheel under the middle and below both.
     /// </summary>
     [Fact]
     public void The_drawing_has_the_robots_layout()
@@ -43,7 +43,7 @@ public sealed class WheelDisplayTests
         Assert.Equal(WheelSchematic.DesignWidth, a.X + b.X);
         Assert.Equal(WheelSchematic.DesignWidth / 2, drive.X);
         Assert.True(drive.Y > a.Y + 100);
-        Assert.Equal((30, -30, 0), (WheelSchematic.Tilts[0], WheelSchematic.Tilts[1], WheelSchematic.Tilts[2]));
+        Assert.Equal((-30, 30, 0), (WheelSchematic.Tilts[0], WheelSchematic.Tilts[1], WheelSchematic.Tilts[2]));
     }
 
     [Fact]

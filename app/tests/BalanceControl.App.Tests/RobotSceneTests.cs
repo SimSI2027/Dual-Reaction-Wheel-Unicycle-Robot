@@ -4,6 +4,7 @@ using System.Windows.Media.Media3D;
 using BalanceControl.App.Controls;
 using BalanceControl.App.Services;
 using BalanceControl.Core.Devices.Unicycle;
+using BalanceControl.Core.Recording;
 using BalanceControl.Core.Telemetry;
 using Microsoft.Extensions.Time.Testing;
 
@@ -19,8 +20,8 @@ public sealed class RobotSceneTests
         Assert.Equal(default, RobotScene.Lean(default, 20, -30));
         var top = RobotScene.Lean(new Vector3D(0, 0, 100), 0, 30); // front to back: the top goes forward
         Assert.Equal((50, 0), (Math.Round(top.X, 6), Math.Round(top.Y, 6)));
-        var side = RobotScene.Lean(new Vector3D(0, 0, 100), 30, 0); // sideways: the top goes to one side only
-        Assert.Equal((0, -50), (Math.Round(side.X, 6), Math.Round(side.Y, 6)));
+        var side = RobotScene.Lean(new Vector3D(0, 0, 100), 30, 0); // sideways: plus is to the robot's left
+        Assert.Equal((0, 50), (Math.Round(side.X, 6), Math.Round(side.Y, 6)));
         Assert.Equal(100, RobotScene.Lean(new Vector3D(0, 0, 100), 17, 23).Length, 6); // nothing stretches
     }
 
@@ -59,16 +60,88 @@ public sealed class RobotSceneTests
     [InlineData(true)]
     public void Standing_or_lying_it_stays_inside_its_picture(bool behind) => OnUiThread(() =>
     {
+        foreach (var solid in new[] { false, true })
         foreach (var (roll, pitch) in new (double, double)[] { (0, 0), (8, -8), (0, -95), (0, 95), (90, 0), (-90, 0), (60, 60), (-60, -60) })
         {
-            var scene = new RobotScene { FromBehind = behind, Still = true, Axes = Frame(roll, pitch, 30, -30, 5, push: true) };
+            var scene = new RobotScene { Solid = solid, FromBehind = behind, Still = true, Axes = Frame(roll, pitch, 30, -30, 5, push: true) };
             scene.Measure(new Size(460, 440));
             scene.Arrange(new Rect(scene.DesiredSize));
             scene.UpdateLayout();
             var drawn = System.Windows.Media.VisualTreeHelper.GetDrawing(scene).Bounds;
+            if (solid)
+            {
+                drawn.Union(scene.SolidBounds()); // every corner of the model, as its camera sees it
+            }
+
             var room = new Rect(scene.RenderSize);
             room.Inflate(2, 2);
-            Assert.True(room.Contains(drawn), $"{roll}, {pitch}: {drawn} in {room}");
+            Assert.True(room.Contains(drawn), $"{roll}, {pitch}, solid {solid}: {drawn} in {room}");
+        }
+    });
+
+    /// <summary>The model in the app is the one of the renders: its parts are where model/dimensions.json has them.</summary>
+    [Fact]
+    public void The_solid_robot_has_the_shape_the_lines_have() => OnUiThread(() =>
+    {
+        var model = RobotModel.Shared;
+        Assert.Equal(RobotModel.Turning.Order(StringComparer.Ordinal), model.Rest.Keys.Order(StringComparer.Ordinal));
+        Point3D Hub(string name) => model.Rest[name].Transform(default(Point3D));
+        void At(string name, double x, double z)
+        {
+            var hub = Hub(name);
+            Assert.Equal((x, z), (Math.Round(hub.X, 1), Math.Round(hub.Z, 1)));
+        }
+
+        At("Reaction wheel A", -RobotShape.ReactionWheelOffset, RobotShape.ReactionWheelHeight); // A is the one behind
+        At("Reaction wheel B", RobotShape.ReactionWheelOffset, RobotShape.ReactionWheelHeight);
+        At("Drive wheel", 0, RobotShape.DriveWheelRadius);
+
+        // A positive reading is a positive turn about the part's own axis. These three axes give what the plant model has: rolling forward for plus,
+        // A minus B pushes the body to its left, A plus B turns it to its right.
+        Vector3D Axle(string name) => model.Rest[name].Transform(new Vector3D(0, 0, 1));
+        var (a, b, drive) = (Axle("Reaction wheel A"), Axle("Reaction wheel B"), Axle("Drive wheel"));
+        Assert.Equal((1, 1, 1), (Math.Round(a.Length, 6), Math.Round(b.Length, 6), Math.Round(drive.Length, 6)));
+        Assert.Equal((0, 1), (Math.Round(drive.X, 3), Math.Round(drive.Y, 3)));
+        Assert.Equal((0.866, -0.866), (Math.Round(a.X, 3), Math.Round(b.X, 3)));
+        Assert.Equal((0.5, 0.5), (Math.Round(a.Z, 3), Math.Round(b.Z, 3)));
+
+        var points = model.Parts.Where(p => p.Owner == "Reaction wheel A" && !p.IsMark).SelectMany(p => p.Mesh.Positions).ToList();
+        Assert.Equal(RobotShape.ReactionWheelRadius, points.Max(p => Math.Sqrt((p.X * p.X) + (p.Y * p.Y))), 1.0);
+        Assert.InRange(model.Parts.Sum(p => p.Mesh.TriangleIndices.Count / 3), 1000, 60000); // light enough for any PC
+    });
+
+    /// <summary>What a wheel does at 60 turns a second cannot be seen: the marks become a ring, as in a photograph, and stand sharp when it is slow.</summary>
+    [Fact]
+    public void A_fast_wheel_is_smeared_and_a_slow_one_is_sharp() => OnUiThread(() =>
+    {
+        var before = (Motion.Suppressed, Motion.WindowsSetting);
+        try
+        {
+            (Motion.Suppressed, Motion.WindowsSetting) = (false, true);
+            var scene = new RobotScene { Solid = true };
+            scene.Measure(new Size(600, 520));
+            scene.Arrange(new Rect(scene.DesiredSize));
+            TrackMoment At(double turnsA, double rateA) => new(0, Frame(1, 0, 0, 0, 0, push: false), null, 0, 0, 0, new(turnsA, 0, 0), new(rateA, 0, 0));
+            scene.Moment = At(2.25, 0.2);
+            Assert.Equal((810, 1), (scene.SolidAngle(0), scene.SmearOf(0)));
+            Assert.Equal((4, 0), scene.DrawnLean); // at once: a recording is asked for any moment
+            scene.Moment = At(3, 50);
+            Assert.Equal((1080, RobotScene.Ghosts), (scene.SolidAngle(0), scene.SmearOf(0)));
+            Assert.False(scene.IsAnimating); // the replay moves it, not its own clock
+            scene.Axes = Frame(8, 0, 30, 30, 0, push: false);
+            Assert.Equal((4, 0), scene.DrawnLean); // readings that arrive meanwhile change nothing
+            scene.Moment = null;
+            for (var i = 0; i < 120; i++)
+            {
+                scene.Step(1 / 60.0);
+            }
+
+            Assert.Equal(32, scene.DrawnLean.Sideways, 3); // and then they do again
+            Assert.True(scene.SolidAngle(0) > 1080 + (20 * 360)); // 30 is 29 turns a second
+        }
+        finally
+        {
+            (Motion.Suppressed, Motion.WindowsSetting) = before;
         }
     });
 
@@ -247,7 +320,7 @@ public sealed class RobotSceneTests
         var page = Sources.Read("Views/Pages/RobotPage.xaml");
         Assert.DoesNotContain("Command", page, StringComparison.Ordinal);
         Assert.DoesNotContain("Button", page, StringComparison.Ordinal);
-        foreach (var file in new[] { "Views/Pages/RobotPage.xaml.cs", "ViewModels/RobotViewModel.cs", "Controls/RobotScene.cs", "Controls/RobotPicture.xaml.cs", "Controls/AxisBar.cs" })
+        foreach (var file in new[] { "Views/Pages/RobotPage.xaml.cs", "ViewModels/RobotViewModel.cs", "Controls/RobotScene.cs", "Controls/RobotScene.Solid.cs", "Controls/RobotModel.cs", "Controls/RobotPicture.xaml.cs", "Controls/AxisBar.cs" })
         {
             var code = Sources.Read(file);
             Assert.DoesNotContain("SafetyController", code, StringComparison.Ordinal);

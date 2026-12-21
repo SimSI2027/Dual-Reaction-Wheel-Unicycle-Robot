@@ -101,6 +101,8 @@ Sentence case everywhere. No capitals for labels, no letter-spacing tricks, no i
 
 The robot's own outline, which no other machine has: **one ring standing on a point, two smaller rings above it, leaning together like a roof, and the plumb line through the point.**
 
+The robot itself stands the other way: its reaction wheels are a V, bottoms together (owner, 2026-12-21, S24), and so are the renders and the app's pictures since then. The mark was not changed: whether it follows is the owner's decision.
+
 - Ground: graphite tile with a hairline edge (it must not vanish on a dark taskbar), corners as Windows 11 rounds them. Rings: white. Plumb line and contact point: the sideways blue.
 - At 16 and 24 px: the large ring, the point under it, two dots above. No line.
 - Clear space: half the large ring's radius on all sides. Never on a photograph without its tile, never tilted, never in a state colour.
@@ -116,11 +118,11 @@ The wordmark is "Balance Control" in Bahnschrift SemiBold, sentence case, ink, t
 - **Our own artwork only.** The robot is drawn and rendered from our own numbers ([`model/`](../../model/README.md)). The vendor's manual and photographs are never copied or traced.
 - The render's look: the robot on a graphite ground, lit from the upper left, the three axes drawn as thin arcs in their colours where a picture explains. No lens flares, no glow for its own sake.
 - Screenshots are made by the app itself (`--screenshots`), in demo mode, at 100 %.
-- What is assumed in a picture is said under it: only the drive wheel's size and the sensor's height are measured.
+- What is assumed in a picture is said under it: only the drive wheel's size and the sensor's height are measured; the plate, the clear reaction wheels and their V are as the owner describes the robot (S24).
 
-![The robot on its one wheel: a drive wheel under a flat plate, two reaction wheels above it leaning together](../../model/renders/robot-hero-dark.png)
+![The robot on its one wheel: a drive wheel under a flat plate, two clear reaction wheels above it in a V](../../model/renders/robot-hero-dark.png)
 
-*Rendered from [`model/dimensions.json`](../../model/dimensions.json). The drive wheel (66 mm across) and the sensor's height are measured, every other size is assumed. Also: [with the three axes](../../model/renders/robot-axes-dark.png),
+*Rendered from [`model/dimensions.json`](../../model/dimensions.json), without the shrouds of the reaction wheels. The drive wheel (66 mm across) and the sensor's height are measured; the plate, the reaction wheels and their V are the owner's word, about; the rest is assumed. Also: [with the three axes](../../model/renders/robot-axes-dark.png),
 [on a light ground](../../model/renders/robot-hero-light.png), [once round](../../model/renders/robot-turntable.webp).*
 
 ## Answered (CoS decision, 2026-12-19)
