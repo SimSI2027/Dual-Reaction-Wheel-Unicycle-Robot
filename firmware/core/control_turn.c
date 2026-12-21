@@ -41,7 +41,11 @@
 #define HOLD_READY      20.0f
 #define HOLD_RATE       30.0f   /* deg/s of the hold's bursts (2.0.2: 12 to 20, and most of each sprang back) */
 #define HOLD_OVER       1.0f    /* deg it goes past what it holds */
-#define REACHED_DEG     1.0f    /* a turn by angle is over; CT-12 allows 2, */
+#define REACHED_DEG     1.0f    /* a turn by angle is over, by the gyro; CT-12 allows 2, by the truth ... */
+#define REACHED_FAR     0.6f    /* ... and over this for a turn of more than REACHED_FAR_FROM: what the gyro's heading is off grows with the angle turned. After a
+                                   full turn it was off by up to 1.5 deg, and 18 of 200 ended more than 2 deg off by the truth (S25); 0.6 for every turn cost the 15 deg
+                                   burst its angle on a floor that grips more (M9) */
+#define REACHED_FAR_FROM 135.0f
 #define REACHED_LATER   2.0f    /* and that is enough once half its time is over (23 s of a quarter turn): near the target the smallest burst may throw the
                                    body past it again and again */
 #define BACK_FIRST      6.0f    /* deg the last burst of a turn goes past the target, at first ... */
@@ -285,7 +289,7 @@ float turn_step(const view_t *v)
         if (!t.by_angle) { t.rest = 0.0f; }
         enter(BLEEDING);
     }
-    const float left = t.target - heading, near = t.time > t.limit / 2 ? REACHED_LATER : REACHED_DEG;
+    const float left = t.target - heading, near = t.time > t.limit / 2 ? REACHED_LATER : fabsf(t.ask_deg) > REACHED_FAR_FROM ? REACHED_FAR : REACHED_DEG;
     const float dir = t.by_key ? (float)v->joy.turn : left > 0.0f ? 1.0f : -1.0f;
     const float spare = t.by_angle ? LAST_SPARE * fmaxf(0.0f, LAST_BURST - fabsf(left)) : 0.0f;
     const bool room = -dir * v->common < (t.by_angle || t.by_key ? TURN_READY : HOLD_READY) + spare; /* a turn to the left speeds both wheels up to the right */

@@ -36,7 +36,7 @@ Unchanged from 2.0.2: every stop of the firmware (90 for 1 s, 100 for 0.5 s, 110
 
 | File | Bytes | SHA-256 |
 |---|---|---|
-| 2.0.3 for the whole chip, `build/bench-day-6/open-firmware-2.0.3-whole-chip.bin`, as it comes out of `fill_and_build.py` | 79,372 | `de9af2a87a64818c190ab035cfae04080aee2204a80c519c5cd8f9a791fcbf28` |
+| 2.0.3 for the whole chip, `build/bench-day-6/open-firmware-2.0.3-whole-chip.bin`, as it comes out of `fill_and_build.py` | 79,360 | `a7037c1743857590e7cd7a9e68fe44d7663f4a9e581b8d56e1c36f6c6e43ddab` |
 | 2.0.2 (on the robot now), to go back to | 78,472 | `acf50b4627fda758ed9af9e0807db3a3b2ea430aa4f21303d74ab91c9f6a85b0` ([BENCH-DAY-6](BENCH-DAY-6.md)) |
 
 The sum holds for the commit this page is in. Any later change under `firmware/core`, `hal`, `app`, `boot`, `board` or `link` changes it: then the

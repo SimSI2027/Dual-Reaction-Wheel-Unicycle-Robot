@@ -65,8 +65,29 @@ Demo page: `web/build.py`, `check.py`, `check.mjs`: pass, after its count of pla
 **`soak.py`: not met** (above). **The nightly campaign (`campaign.yml`) is therefore red in its soak step** (`--runs 48 --minutes 10 --stops 4`: 5 of 48 stopped, robots 4, 22, 31 and 45 by SF-5 and 38 by SF-3, each within a second of the end of a 2 s drive), until Q58 is decided. Its other steps run all the same.
 Also `test_bench_day.py`, `test_push_runner.py`, `test_sensor_delay.py`, `test_sensor_filter.py`, `test_export_chain.py`, `test_refit.py` (after `belt.py` learned the tyre's third number), `test_fill_and_build.py`, `budget.py`: pass.
 
-**The build**: `fill_and_build.py`: GO. **2.0.3 for the whole chip, 79,372 bytes, SHA-256 `de9af2a87a64818c190ab035cfae04080aee2204a80c519c5cd8f9a791fcbf28`**; on the emulated chip, sensor 8.1 ms late, it confirmed itself lying down, stood 20 s, took a push (1.3 deg), drove 0.20 m and stopped.
+**The build** (first; replaced below, after the nightly campaign): `fill_and_build.py`: GO. 2.0.3 for the whole chip, 79,372 bytes, SHA-256 `de9af2a87a64818c190ab035cfae04080aee2204a80c519c5cd8f9a791fcbf28`; on the emulated chip, sensor 8.1 ms late, it confirmed itself lying down, stood 20 s, took a push (1.3 deg), drove 0.20 m and stopped.
 Longest step on the emulated chip 1.68 ms of 2.0 (2.0.2: 1.60; `BUDGET.md`); flash 41,972 bytes of 112,128.
+
+**The nightly campaign on the build commit (CI, Linux, gcc and clang)** was red in more than its soak step, and two of the failures were real:
+
+- **M9, a full turn on the nominal floor, ended 2.4 deg off in 1 of 20** (limit 2). On 200 seeds: 18 of 200 ended more than 2 deg off, 2.0.2 none.
+  The cause: a turn has arrived within 1 deg *by the gyro's heading*, and after 360 deg that heading is off by up to 1.5 deg from the truth; 2.0.2
+  came in slower, with more chances to correct. The sensor's misfit is not the cause (2.0.3 without its correction: 41 of 200 over 2). **Change**: a turn of more than 135 deg
+  has arrived within 0.6 deg (`REACHED_FAR`), every other within 1 as before. Also tried: 0.6 for every turn, which cost the 15 deg burst its angle on the grippier
+  floor (30 of 200 under 12); a slower burst (gain 15 at 60 or 45), no better. Now 8 of 200 over 2 deg (95 %: 1.90); M9 and M21 pass. Quarter turns, the
+  pattern and the hold are unchanged (they turn 90 deg or less).
+- **`test_refit.py`: the verdict on the made-up robot was "worse"**, although every number was found. One of five measures, the held-out turn rate, came out 10 %
+  worse (4.16 to 4.58 deg/s); locally 5 of 5 seeds said "better". With S25's wandering twist that measure on two held-out runs is chance (2.3 to 5.2 deg/s
+  across seeds before the fit), and `refit.py` does not fit the wander. **Change**: the made-up robot leaves the wander out (it keeps the slow pushes it had
+  when the test passed); the fit then lowers the turn rate by 40 to 57 % in every seed. **Question Q59**: the same chance lies in a verdict on real sessions.
+- The soak step: as above (Q58), left red.
+
+After the change: host tests (all), M1 to M21 and the rest of the model group, Monte Carlo 199 of 200, `test_compare_firmware.py --must`, `delay_proof.py` (remade, `--check`),
+`budget.py`, `test_target.py`, `test_rules.py`, `test_bench_day.py`, `test_refit.py`, `test_fill_and_build.py`: pass.
+
+**The build, again**: `fill_and_build.py`: GO. **2.0.3 for the whole chip, 79,360 bytes, SHA-256 `a7037c1743857590e7cd7a9e68fe44d7663f4a9e581b8d56e1c36f6c6e43ddab`**; on the emulated chip, sensor 8.1 ms late,
+it confirmed itself lying down, stood 20 s, took a push (1.3 deg), drove 0.20 m and stopped. Longest step 1.68 ms of 2.0; flash 41,960 bytes. **This sum replaces the first one**;
+BENCH-DAY-7 and the ledger carry it.
 
 ## Step 4: bench day 7
 

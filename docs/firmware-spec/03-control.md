@@ -84,8 +84,8 @@ From the data pack and its model; each point shapes a requirement below.
   *(2.0.3, CD-32)* **While it drives, and until the wheel has come to rest after it (0.3 to 1.5 s), the reaction wheels steer all the time**: a wheel that rolls turns the body
   (data pack, `results/turning.md`), and the rolling tyre holds little against it. They push against that and towards the heading that is held, up to a wheel speed of 45.
 - **CT-12 Turns are bursts.** *(2.0.3, CD-31: a burst is 25° at 90 °/s, or 70 of common speed; between the bursts of a turn by angle the wheels are let down four times as fast as gain 12 says, to a
-  common speed of 7 to 8 each on the side the next burst starts from, not to 0; the last burst goes past the target by what the body came back after earlier ones, learned for each direction. Within 1°,
-  or within 2° once half of the time limit is over, the turn has arrived. What follows is the rule as it was up to 2.0.2; where the two differ, these numbers hold.)* A burst advances the target heading at up to 45 °/s *(default; was 40)* and ends when the body has turned 15°
+  common speed of 7 to 8 each on the side the next burst starts from, not to 0; the last burst goes past the target by what the body came back after earlier ones, learned for each direction. Within 1° by the
+  gyro's heading (0.6° for a turn of more than 135°: the gyro's error grows with the angle turned, S25), or within 2° once half of the time limit is over, the turn has arrived. What follows is the rule as it was up to 2.0.2; where the two differ, these numbers hold.)* A burst advances the target heading at up to 45 °/s *(default; was 40)* and ends when the body has turned 15°
   *(default)* or when the common flywheel speed has changed by 50 *(2.0.1, F3-LOG CD-22; was 37.5, before that 35: owner's
   decision, 2026-12-15)* since the burst began, or when a flywheel reaches 70, whichever comes first. The limit
   is relative to the burst's own start, never an absolute speed. Then the firmware holds the reached heading and bleeds the common speed

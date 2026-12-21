@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-21, end of S25 (section 4q). **Open firmware 2.0.2 is on the robot and stays** (78,472 bytes, SHA-256 `acf50b4627fda758ed9af9e0807db3a3b2ea430aa4f21303d74ab91c9f6a85b0`). **2.0.3 is built and waits for bench day 7** ([BENCH-DAY-7](../firmware/BENCH-DAY-7.md), 79,372 bytes, SHA-256 `de9af2a87a64818c190ab035cfae04080aee2204a80c519c5cd8f9a791fcbf28`): on a model that now reproduces what 2.0.2 did on the robot, it beats the real 1.0.0 by more than 30 % standing (wheel 17, 0.091°, 0.184°) and turns a quarter in 8 to 10 s. **Next: bench day 7** (section 6); a write needs the owner's flash approval, typed on the day. The robot is switched off.
+Last update: 2026-12-21, end of S25 (section 4q). **Open firmware 2.0.2 is on the robot and stays** (78,472 bytes, SHA-256 `acf50b4627fda758ed9af9e0807db3a3b2ea430aa4f21303d74ab91c9f6a85b0`). **2.0.3 is built and waits for bench day 7** ([BENCH-DAY-7](../firmware/BENCH-DAY-7.md), 79,360 bytes, SHA-256 `a7037c1743857590e7cd7a9e68fe44d7663f4a9e581b8d56e1c36f6c6e43ddab`): on a model that now reproduces what 2.0.2 did on the robot, it beats the real 1.0.0 by more than 30 % standing (wheel 17, 0.091°, 0.184°) and turns a quarter in 8 to 10 s. **Next: bench day 7** (section 6); a write needs the owner's flash approval, typed on the day. The robot is switched off.
 
 ## 1. Current state
 
@@ -368,6 +368,7 @@ Log: [S25-LOG](../firmware/S25-LOG.md). Not released.
 - **Looser tests, each with a reason** (08-acceptance): M6 asks for 7 instead of 10 (the drive is held to 8, Q58); M2 front to back with three seeds, 1 of 27 may be lost; `heading_hold.py` counts 75° as lost, was 20.
 - **Not met**: `soak.py`. Drives of 2 s still end in a stop about once in 80 in simulation (2.0.2: far more often), beyond what any recording covers. No long drives on the robot until one is recorded (Q58). **The nightly campaign's soak step is red for that reason** (5 of 48, limit 4); every other step is meant to be green.
 - The app knows 2.0.3's gains.
+- **After the nightly campaign** (CI, Linux): full turns arrived within 1° by the gyro, which after 360° is up to 1.5° off; a turn of more than 135° now arrives within 0.6° (M9). `test_refit.py`'s made-up robot leaves out the wander, which the fit does not cover (Q59 for real sessions). **2.0.3 was built again: 79,360 bytes, the sum above**; the first sum is void.
 
 ## 5. Next, in this order
 
