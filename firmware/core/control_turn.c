@@ -82,6 +82,7 @@ static struct {
     float target;               /* heading to hold, or to reach */
     float begun;                /* heading at the start of the turn */
     float burst_from, burst_common, burst_rate, burst_angle, dir;
+    float burst_most;           /* deg: the furthest the body was from where the burst began, either way, until it stood again */
     float coast;                /* s: way after a burst per deg/s at its end, learned */
     float end_rate, end_heading;
     float plan;                 /* common speed the wheels should have */
@@ -148,6 +149,7 @@ static void begin_burst(const view_t *v, float dir, float angle, float rate)
     t.burst_common = v->common;
     t.burst_angle = angle;
     t.burst_rate = rate;
+    t.burst_most = 0.0f;
     t.bursts++;
     enter(BURST);
 }
@@ -264,6 +266,7 @@ float turn_step(const view_t *v)
 
     attitude_heading_held(v->joy.released && (t.phase == HOLDING || (t.phase == BLEEDING && t.ticks > SURELY_HELD)));
 
+    if (t.phase == BURST || t.phase == COASTING) { t.burst_most = fmaxf(t.burst_most, fabsf(heading - t.burst_from)); }
     switch (t.phase) {
     case BURST: {
         const float turned = (heading - t.burst_from) * t.dir, forward = rate * t.dir;
@@ -289,7 +292,9 @@ float turn_step(const view_t *v)
             }
             /* CT-11: after a turn, hold where the body really is. The hold's own bursts do not move what it holds (Q34): on a slippery floor
                each goes a little too far, and taking that for the new target let the errors add up, 190 deg in a minute once. */
-            const bool in_vain = (heading - t.burst_from) * t.dir < HOLD_IN_VAIN * t.burst_angle;
+            /* 2.0.1 (Q54): held is not thrown. A jerk that came with the burst took the body far from where the burst began; taken for hands,
+               that jerk became the new target once in the campaign (M20: 19.8 deg). Held means it stayed all the while. The hold tries again. */
+            const bool in_vain = t.burst_most < HOLD_IN_VAIN * t.burst_angle;
             if (!t.by_angle && (!t.for_hold || in_vain)) { t.target = heading; }
             enter(BLEEDING);
         }

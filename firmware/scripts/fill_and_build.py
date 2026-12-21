@@ -1,27 +1,27 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""Bench day: takes the measured sizes and the computed sensor delay, checks them, builds open firmware 2.0.0 and prints its checksum. It connects to nothing.
+"""Bench day: takes the measured sizes and the computed sensor delay, checks them, builds the open firmware as it is (2.0.1 since F3) and prints its checksum. It connects to nothing.
 
     python firmware/scripts/fill_and_build.py
     python firmware/scripts/fill_and_build.py [<values file>] [--pushes <recording> ...] [--out <folder>] [--check]
 
 **It writes nothing under firmware/**, so the bench session that leads the day may run it (Q46). The sizes come from a file outside firmware/:
-docs/firmware/bench-day-3-values.toml holds what is measured already; a copy of it can hold another reading. What it makes goes to build/bench-day-4/, which git ignores.
+docs/firmware/bench-day-3-values.toml holds what is measured already; a copy of it can hold another reading. What it makes goes to build/bench-day-6/, which git ignores.
 
 **One reading of each size is enough** (S21-LOG, steps 1 and 2): the robot stands, stops and falls no differently with a way per count 0.7 to 1.5 times the right one
 and a sensor height half to twice the right one. One reading can hide a gross mistake, so two independent ways to the same number must agree: wheel diameter and counts
 per turn against a roll along a tape.
 
 **The sensor's delay is computed, not measured** (F2-LOG, step 1, decision CD-11): delay_budget.py works it out from the sensor settings this firmware writes, the maker's
-table, the bus and the step's time, at its worst and with a margin; delay_proof.py is the proof that 2.0.0 stands with the sensor up to 10 ms later, and it must be
+table, the bus and the step's time, at its worst and with a margin; delay_proof.py is the proof that it stands with the sensor up to 10 ms later, and it must be
 a proof of the sources as they are now. Both are checked here; neither can be skipped. The measurement that two bench days could not make by pushes is no longer a
-condition; sensor_filter.py checks the one part the firmware cannot time itself, on the day, from 2.0.0's own recording at rest.
+condition; sensor_filter.py checks the one part the firmware cannot time itself, on the day, from the firmware's own recording at rest.
 
 The reaction wheels' directions are read from recordings of pushes, both levels of both wheels, and must be the board file's: the sets of bench day 3 in the data pack,
 unless --pushes names others. Whatever does not fit ends it here. **Never widen a limit of this file to make it build.**
 
 --check: only judge the values. Without it, and only if all are good, in this order:
-1. the 5 values go into a copy of board_config.h, and 2.0.0 is built for the robot from that;
+1. the 5 values go into a copy of board_config.h, and the firmware is built for the robot from that;
 2. one file for the whole chip is made: bootloader, "slot A is on trial", firmware. It holds no signature (there is no key yet), so it can only be
    written over USB, like the bench program. The bootloader checks its hash at every start, and takes no update over Bluetooth until a key is built in;
 3. that very file runs on the emulated chip, on a simulated robot wired as bench day 1 found the real one and as big as measured now: it must
@@ -53,10 +53,12 @@ import sensor_delay  # noqa: E402
 FW = Path(__file__).resolve().parents[1]
 ROOT = FW.parent
 BOARD = FW / "board" / "board_config.h"
-OUT = ROOT / "build" / "bench-day-4"
+OUT = ROOT / "build" / "bench-day-6"
 VALUES = ROOT / "docs" / "firmware" / "bench-day-3-values.toml"
 PUSHES = sorted((ROOT / "docs" / "research" / "data-pack" / "delay").glob("2026-12-20-*.txt"))  # bench day 3: five sets, the same wiring
-NAME = "open-firmware-2.0.0-whole-chip.bin"
+_NUMBER = int(re.search(r"#define FW_VERSION\s+(\d+)u", (FW / "core" / "fw_defs.h").read_text(encoding="utf-8")).group(1))
+VERSION = f"{_NUMBER // 100}.{_NUMBER // 10 % 10}.{_NUMBER % 10}"  # the one the firmware itself reports on settings page 4
+NAME = f"open-firmware-{VERSION}-whole-chip.bin"
 # The values file: what it must hold, and how many readings of each at least. int: whole numbers only.
 KINDS = {"sign": (int, 2), "counts": (int, 1), "diameter_mm": (float, 1), "height_mm": (float, 1), "tape_mm": (float, 1), "tape_counts": (int, 1)}
 LOADER, STATE, SLOT_A = 0x08000000, 0x08008000, 0x08009000
@@ -186,7 +188,7 @@ def judge_ways(recordings: list[str], text: str) -> list[str]:
     return bad
 
 
-TRIAL = """Before it has confirmed itself, 2.0.0 is on trial, and there is no other program to fall back to:
+TRIAL = """Before it has confirmed itself, the new firmware is on trial, and there is no other program to fall back to:
   1. every reset is one of three starts, and the first counts too: the one that leaves the ROM loader. A loose USB plug is a reset.
   2. no other port may be open and no recorder may run: opening a serial port can be a reset.
   3. leave it lying and wait for "confirmed" (the app no longer says "on trial") before anything else."""
@@ -212,7 +214,7 @@ def whole_chip(loader: bytes, firmware: bytes) -> bytes:
         raise SystemExit("the bootloader does not fit")
     record = struct.pack("<HHBBBBB5x", 0x4A42, 1, 0xFF, 0, 0, 2, 2)
     record += struct.pack("<H", crc16(record))
-    slot = pack_image.pack(firmware, "A", None, pack_image.parse_version("2.0.0"), 1)
+    slot = pack_image.pack(firmware, "A", None, pack_image.parse_version(VERSION), 1)
     return (loader.ljust(STATE - LOADER, b"\xff") + record).ljust(SLOT_A - LOADER, b"\xff") + slot
 
 
@@ -370,8 +372,8 @@ def main(argv: list[str] | None = None) -> int:
     digest = hashlib.sha256(data).hexdigest()
     chip_file.write_bytes(data)
     sum_file.write_text(f"{digest}  {NAME}\n", encoding="ascii", newline="\n")
-    print(f"GO as far as the PC can tell. 2.0.0 for the whole chip: {chip_file.relative_to(ROOT).as_posix()}, {len(data):,} bytes\nSHA-256 {digest}")
-    print("Writing it to the robot needs the owner's approval in words (BENCH-DAY-4.md).\n" + TRIAL)
+    print(f"GO as far as the PC can tell. {VERSION} for the whole chip: {chip_file.relative_to(ROOT).as_posix()}, {len(data):,} bytes\nSHA-256 {digest}")
+    print("Writing it to the robot needs the owner's approval in words (BENCH-DAY-6.md).\n" + TRIAL)
     return 0
 
 

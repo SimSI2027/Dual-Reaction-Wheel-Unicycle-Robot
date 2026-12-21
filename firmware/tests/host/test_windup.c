@@ -119,14 +119,17 @@ static void tight(void)
 /* What the law adds for the drive's friction, as control.c works it out. */
 static float rolling(void)
 {
-    const float x = c.pace / FRICTION_PACE;
-    return c.moved_age < FRICTION_TICKS ? c.moved * FRICTION_SHARE * (FRICTION_FAST + (FRICTION_CRAWL - FRICTION_FAST) * expf(-x * x)) : 0.0f;
+    return c.moved_age < FRICTION_TICKS ? c.moved * drive_friction(c.pace) : 0.0f;
 }
 
 /* Step limit and soft start hold the command back: the prediction holds what went out, not what was asked. What is added for the drive's
    friction is no push on the body: a standing wheel gets none (2.0.1), a rolling one gets it the way it rolls, and the prediction leaves it out. */
 static void prediction(void)
 {
+    for (float pace = 0.0f; pace < 30.0f; pace += 0.25f) { /* the friction's curve without an exponential function: within 5 PWM of the model's */
+        const float x = pace / FRICTION_PACE, model = FRICTION_SHARE * (FRICTION_FAST + (FRICTION_CRAWL - FRICTION_FAST) * expf(-x * x));
+        CHECK(fabsf(drive_friction(pace) - model) < 5.0f);
+    }
     fresh(1000);
     tight();
     ticks(5);

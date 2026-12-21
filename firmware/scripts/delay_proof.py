@@ -1,11 +1,12 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""The proof behind the computed sensor delay: 2.0.0 on simulated robots whose sensor is 0 to 10 ms later than the recordings already contain. No robot.
+"""The proof behind the computed sensor delay: the firmware as it is (2.0.1) on simulated robots whose sensor is 0 to 10 ms later than the recordings already contain. No robot.
 
     python firmware/scripts/delay_proof.py           # 20 seeds x 5 robots, six delays, both drive models; writes docs/firmware/figures/delay-proof.json (about two minutes)
     python firmware/scripts/delay_proof.py --quick   # 20 seeds x 2 robots, 0, 6 and 10 ms, the belt; only falls and stops by the firmware are judged; writes nothing (CI)
     python firmware/scripts/delay_proof.py --check   # no simulation: is the written proof good, and is it of the firmware as it is now?
 Exit status 1 if a robot falls, if a run of the bench day is ended more often than its plan allows, or (--check) if the proof is of another firmware.
+The drive with its belt judges; the older drive model is run in the full proof and reported only (F3-LOG, decision CD-23).
 
 The delays are those of delay_budget.py (expected, at worst, with margin) and 0, 2 and 10 ms around them. "Later than the recordings contain": the plant model was fitted to
 recordings of two other programs, whose own lateness is in it and is not known. Taking all of 2.0.0's delay as extra is the careful reading (REVIEW-F1, section 2).
@@ -131,7 +132,7 @@ def main(argv: list[str] | None = None) -> int:
         return check()
     began, each, steps = time.time(), 2 if args.quick else 5, delays(args.quick)
     robots = [FIRST + SEEDS * k + s for k in range(each) for s in range(SEEDS)]
-    library, bad, beyond = str(fwcore.build()), [], []
+    library, bad, beyond, older = str(fwcore.build()), [], [], []
     report = {"sources": sources_digest(), "seeds": SEEDS, "robots_each_seed": each, "delays_ms": steps, "computed_us": {k: delay_budget.budget()[k] for k in ("expected_us", "worst_us", "gate_us")}}
     for drive, belt in (("belt", monte_carlo.SLACK), ("older drive", None))[:1 if args.quick else 2]:
         with multiprocessing.Pool(initializer=prepare, initargs=(library, belt)) as pool:
@@ -141,22 +142,25 @@ def main(argv: list[str] | None = None) -> int:
             report[drive][f"{d:g} ms"] = at = {}
             for name, (_, _, rules) in RUNS.items():
                 s = at[name] = summary([r for r in rows if r["delay"] == d and r["run"] == name], len(robots))
+                judged = bad if belt is not None else older  # F3-LOG, decision CD-23: the older drive model is reported, and no longer judges
                 if s["fell"] or s["firmware"]:
-                    bad.append(f"{drive}, {d:g} ms, {name}: {s['fell']} fell, {s['firmware']} stopped by the firmware {s['reasons']}, of {s['robots']}")
+                    judged.append(f"{drive}, {d:g} ms, {name}: {s['fell']} fell, {s['firmware']} stopped by the firmware {s['reasons']}, of {s['robots']}")
                 if s["app"] > MOST * len(robots) and not args.quick:   # too few robots in the quick run to count 2 in 100
-                    (bad if d * 1000 <= report["computed_us"]["gate_us"] else beyond).append(f"{drive}, {d:g} ms, {name}: {s['app']} of {s['robots']} ended by the app's {rules} limits")
+                    (judged if d * 1000 <= report["computed_us"]["gate_us"] else beyond).append(f"{drive}, {d:g} ms, {name}: {s['app']} of {s['robots']} ended by the app's {rules} limits")
             stand = at["stand 30 s"]
             print(f"{drive:11} {d:4g} ms  fell {sum(s['fell'] for s in at.values())}, stopped by the firmware {sum(s['firmware'] for s in at.values())}, by the app's limits "
                   f"{sum(s['app'] for s in at.values())} of {sum(s['robots'] for s in at.values())} runs; standing: sway {stand['sway_side'][1]:.2f} / {stand['sway_front'][1]:.2f} deg, "
                   f"wheel {stand['wheel'][1]:.0f} (19 of 20), {stand['wheel'][2]:.0f} at most; turning: wheel {max(at[n]['wheel'][2] for n in at if 'deg' in n):.0f} at most")
     report["verdict"] = "stands" if not bad else "does not stand"
-    report["bad"], report["beyond_the_computed_delay"] = bad, beyond
+    report["bad"], report["beyond_the_computed_delay"], report["older_drive_reported_only"] = bad, beyond, older
     if not args.quick:
         OUT.write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8", newline="\n")
-    print("\n".join(bad) or f"2.0.0 stands, drives and turns with the sensor up to {max(steps):g} ms later: no fall, no stop by the firmware; up to the computed "
+    print("\n".join(bad) or f"The firmware stands, drives and turns with the sensor up to {max(steps):g} ms later: no fall, no stop by the firmware; up to the computed "
                            f"{report['computed_us']['gate_us'] / 1000:g} ms no run is ended more often than the plan allows")
     for line in beyond:
         print(f"beyond the computed delay, reported: {line}")
+    for line in older:
+        print(f"older drive model, reported only: {line}")
     print(f"({time.time() - began:.0f} s)")
     return 1 if bad else 0
 

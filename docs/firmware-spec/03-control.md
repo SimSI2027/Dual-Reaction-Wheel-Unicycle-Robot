@@ -74,7 +74,9 @@ From the data pack and its model; each point shapes a requirement below.
 - **CT-11 Heading hold.** Without a turn in progress the firmware holds a target heading: the heading at the start, then the heading at
   the end of each turn, taken from where the body really is at that moment. *(S12, owner's decision Q34, 2026-12-16; was "each turn or
   burst")* A burst that only puts the heading right does not move the target, or on a slippery floor its errors add up. Two exceptions: such
-  a burst that turns the body by less than 30 % of what it was to (hands or the floor hold it) makes the place where it stands the new target;
+  a burst that turns the body by less than 30 % of what it was to (hands or the floor hold it) makes the place where it stands the new target
+  *(2.0.1, Q54, decision CD-25: only if the body stayed within those 30 % of where the burst began, either way, until it stood again; a body
+  thrown round during the burst is not held, and the target stays)*;
   and what has turned the body further than one burst's 15° is brought back by 15° only. Standing 28 s without keys, the heading changes by
   at most 3° (1.0.0: 0 to 7.7°). While holding, the common flywheel speed is brought towards 0 at no more than 10 units a second
   *(default)*, slower if the body starts to slip back (turn rate above 2.5 °/s against the hold; *S10: was 1, which a warm gyro's drift of up to 1.5 °/s

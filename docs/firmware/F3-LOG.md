@@ -317,3 +317,30 @@ PASSED (31 model tests), `design_control.py --check` exit 0, `fault_campaign.py 
 `04-safety.md` (SF-3, SF-14), `03-control.md` (CT-12 to CT-14), `08-acceptance.md` (R1, M9, M19, M21, which drive model judges) say what 2.0.1
 does, each change marked with its decision. `firmware/QUESTIONS.md`: Q49 to Q53. CI: the 200 robots on the older drive model still run, and fail
 nothing (`--least 0`).
+
+## Step 4: 2.0.1 built (20 December 2026)
+
+**Version.** `FW_VERSION 201`: the status line's fourth page and the F2 frame say 2.0.1; the app shows 2.0.1's own wheel limits from that number on.
+
+**Two things the build found, both fixed in the law and tested on the PC:**
+
+1. *The chip has no exponential function.* The drive's friction curve used `expf`; the host build links the PC's maths library, the chip's build
+   has none, and `fill_and_build.py` stopped at the compiler. `drive_friction()` now takes exp(-x2) as 1 / (1 + x2 + x2^2/2 + x2^3/6); a host test
+   holds it within 5 PWM of the model's curve at every pace (the curve spans 143 to 294 PWM). No test before the target build could have seen it:
+   noted for the list of checks (below).
+2. *The heading hold took a jerk for hands* (**CoS decision CD-25**, question Q54). M20 is chaotic: after change 1, a jerk happened to come 0.1 s
+   into one of the hold's own bursts on one robot, the burst was "in vain", CT-11's exception made the place where the body then stood the new
+   target, and M20 read 19.8 deg (limit 15; it was 11.7 before and 18.7 with 2.0.0 on this model). The exception is for a body that is *held*:
+   it now applies only if the body stayed within 30 % of the burst's angle of where the burst began, either way, until it stood again
+   (`burst_most` in `control_turn.c`). Host test: 36 cases (4 floors, 3 jerks, 3 timings): all back within 5 deg; without the change 18 of them
+   stay up to 19.6 deg off. M20 now 13.1 and 11.9 deg. Hands that hold the body still are given way to as before (test unchanged).
+
+**The older drive model** is reported only also in `delay_proof.py` (CD-23); the belt judges.
+
+**Checks on these sources:** `host_tests.py` ALL PASSED (31 model tests); `monte_carlo.py --runs 200 --least 0.985`: 200 of 200 stand, 197 of 200
+turn to within 5 deg, turn error 0.52 deg in the middle and 1.94 at 95 %, fastest wheel 66 / 77 / 81, rocking 0.08 deg sideways and 0.21 front to
+back in the middle; `rare_robots.py` exit 0 (slippery floor: 12.1 and 9.8 deg, limit 20); `delay_proof.py`: no fall and no stop by the firmware
+with the sensor up to 10 ms late, 1 of 500 runs ended by the app's limits at 8.1 ms (2 in 100 allowed); `delay_budget.py --check` good.
+M9's full turn on floor 1 ends 1.9 deg off at 95 % (limit 2): a thin margin, said here.
+
+`fill_and_build.py` takes the version from `fw_defs.h`, names the file by it and writes to `build/bench-day-6/`.

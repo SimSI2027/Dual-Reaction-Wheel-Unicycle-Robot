@@ -336,6 +336,23 @@ static void hold_gives_up(void)
     body_turns(8000);
     CHECK(att.heading_deg == 8.0f && hold_bursts >= 1 && hold_bursts <= 2);
 
+    /* 2.0.1 (Q54): held is not thrown. A second jerk comes while the hold's burst runs and takes the body away from where the burst began: that
+       is not hands, the target stays, and the body comes back (all the way, or by one burst's 15 deg). Before, it stayed up to 19.6 deg off. */
+    for (int f = 0; f < 4; f++) {
+        for (int j = 0; j < 3; j++) {
+            for (int late = 0; late <= 20; late += 10) {
+                body_stands((float[]){0.3f, 0.5f, 1.0f, 2.0f}[f]);
+                body_turns(200);
+                jerk(4.0f);
+                while (hold_bursts == 0) { body_turns(1); }
+                body_turns(late);
+                jerk((float[]){6.0f, 10.0f, 20.0f}[j]);
+                body_turns(8000);
+                CHECK(fabsf(att.heading_deg) <= 5.0f);
+            }
+        }
+    }
+
     for (int way = -1; way <= 1; way += 2) { /* somebody turned it far: it comes back by one burst's way, not all of it */
         body_stands(1.0f);
         body_turns(200);

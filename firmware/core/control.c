@@ -495,6 +495,14 @@ static float take_up(float u, float motor)
     return dir * fminf(TAKE_UP_MOST, fmaxf(0.0f, push));
 }
 
+/* What is added for the drive's friction at this pace. The model's exp(-x2) is taken as 1 / (1 + x2 + x2^2 / 2 + x2^3 / 6): the chip has no
+   exponential function, and the two differ by less than 5 PWM at any pace. */
+static float drive_friction(float pace)
+{
+    const float x2 = (pace / FRICTION_PACE) * (pace / FRICTION_PACE);
+    return FRICTION_SHARE * (FRICTION_FAST + (FRICTION_CRAWL - FRICTION_FAST) / (1.0f + x2 * (1.0f + x2 * (0.5f + x2 / 6.0f))));
+}
+
 static void balance_front_to_back(const control_in_t *in, const view_t *v, control_out_t *out)
 {
     const float limit = (float)DRIVE_CMD_MAX * 0.001f * (float)in->sup->authority_permille;
@@ -529,7 +537,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     if (v->drive != 0.0f) { c.moved = v->drive > 0.0f ? 1.0f : -1.0f; c.moved_age = 0; }
     else if (c.moved_age < 1000) { c.moved_age++; }
     c.pace += 0.25f * (fabsf(v->drive) - c.pace);
-    const float friction = FRICTION_SHARE * (FRICTION_FAST + (FRICTION_CRAWL - FRICTION_FAST) * expf(-(c.pace / FRICTION_PACE) * (c.pace / FRICTION_PACE)));
+    const float friction = drive_friction(c.pace);
     const float rolling = c.moved_age < FRICTION_TICKS ? friction * c.moved : 0.0f; /* standing still it gets none: the kick is for that */
     if (loose > BELT_TIGHT && fabsf(push) > TAKE_UP_LEAST) {
         asked = 0.0f; /* nothing of this reaches the body */
