@@ -45,10 +45,17 @@ def windows(r: dict, P: dict):
     for k in range(first, last, STEP):
         if not r["on"][k:k + WINDOW].all():
             continue
-        hist = [(float(r["pwm_a"][j]), float(r["pwm_b"][j])) for j in range(k - 12, k)]
+        rise = P.get("rise", (0.0, 0.0))                             # the drivers let a command rise only so fast (dyn.driver)
+        acts = [float(r["pwm_a"][k - 13]), float(r["pwm_b"][k - 13])]
+
+        def through(j):
+            for n, name in enumerate(("pwm_a", "pwm_b")):
+                acts[n] = float(dyn.driver(np.float64(acts[n]), np.float64(r[name][j]), rise[n]))
+            return acts[0], acts[1]
+        hist = [through(j) for j in range(k - 12, k)]
         st = dict(sa=float(r["fly_a"][k]), sb=float(r["fly_b"][k]), r=0.0, wr=0.0, wy=float(r["gyro_yaw"][k]) / GYRO_PER_DEG_S, y=0.0)
         for j in range(k, k + WINDOW):
-            hist.append((float(r["pwm_a"][j]), float(r["pwm_b"][j])))
+            hist.append(through(j))
             ua, ub = delayed(hist, P["lagf"], 0), delayed(hist, P["lagf"], 1)
             st = dyn.side_step(P, st, np.float64(ua), np.float64(ub), True, v=float(r["drive"][j]))
             st = {key: float(v) for key, v in st.items()}

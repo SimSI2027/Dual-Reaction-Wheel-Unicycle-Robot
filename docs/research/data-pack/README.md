@@ -40,6 +40,7 @@ Two programs ran on it:
 | `scripts/coupling.py` | do leaning, pitching and turning influence each other? -> `results/coupling.md` |
 | `scripts/compare_firmware.py` | **1.0.0 against 2.0.0** on 30 s standing runs: wheel peak, rocking, settling, drift, starts, and the difference in %; runs with a hanging cable are marked and left out ([bench day 3](../../firmware/BENCH-DAY-3.md#100-against-200)) |
 | `scripts/refit.py` | fits the model again to the runs in the pack, and says whether that made it better (needs scipy) |
+| `scripts/motors.py` | the reaction wheels' motors and drivers from every 200 Hz run: the drivers' rise, the delay, the ringing frame, what the motors can do, the battery -> `results/motors.md` (needs scipy) |
 | `prep/import_session.py` | takes an exported session of the app or the toolkit into the pack |
 | `prep/extract.py`, `prep/sources.json` | how the CSV files were made from the raw recordings, and what was known about each run |
 | `results/`, `figures/` | the outputs, as committed |

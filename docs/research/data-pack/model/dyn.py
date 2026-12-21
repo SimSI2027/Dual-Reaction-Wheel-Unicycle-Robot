@@ -26,6 +26,26 @@ SIDE = ('lagf', 'w2r', 'tk', 'tr', 'kr', 'dr', 'kz', 'cz', 'dz', 'czv', 'kyr', '
 PITCH = ('w2', 'c', 'cv', 'kv', 'tau', 'us', 'uc', 'vs', 'lag', 'ta', 'cu', 'ng', 'play')
 BELT = ('kv', 'tau', 'us', 'uc', 'vs', 'lag', 'ta', 'slack', 'coast', 'stretch', 'c', 'cv', 'free')
 
+def driver(acts, u, rise):
+    """A reaction wheel's driver, one tick: what it acts on, from what it acted on and the command now (PWM). The size follows a larger
+    command by `rise` PWM a tick and a smaller one at once; after a reversal it begins at nothing. rise <= 0: it follows at once (the
+    model as it was until 2026-12-20). Seen in the recordings of the open firmware 2.0.0, whose commands change sign almost every tick;
+    the older programs' never did, and for them it changes nothing (scripts/motors.py, results/motors.md). It sits in front of the
+    delay (lagf): plant.py applies it to the command as it comes in."""
+    if rise <= 0: return u * 1.
+    had = np.where(u * acts < 0, 0., np.abs(acts))
+    return np.sign(u) * np.minimum(np.abs(u), had + rise)
+
+def ring(vib, state, opposed_acc):
+    """The frame's own swing at the angle sensor, one tick: vib = (Hz, damping ratio, deg/s2 of it per unit/s2 of A - B). state = (deg, deg/s),
+    added to what the sensor reads sideways; opposed_acc: the reaction wheels' accelerations apart over this tick, taken as steady. Exact
+    for that, so 5 ms steps are fine at 50 Hz. The body itself does not feel it."""
+    hz, damping, gain = vib; w = 2 * math.pi * hz; q, dq = state
+    rest = gain * opposed_acc / (w * w)                              # where it would settle
+    wd = w * math.sqrt(max(1 - damping * damping, 1e-9)); e = math.exp(-damping * w * DT); c, s = math.cos(wd * DT), math.sin(wd * DT)
+    x, v = q - rest, dq
+    return (rest + e * (x * c + (v + damping * w * x) / wd * s), e * (v * c - (w * w * x + damping * w * v) / wd * s))
+
 def fly_step(p, s, u, en, h):
     """One flywheel, one substep. The motor only pushes: forward once the command is above what the present speed needs
     (b |s| + c), backward (braking) when the command is reversed; in between the wheel only feels its friction f.

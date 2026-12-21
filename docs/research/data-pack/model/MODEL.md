@@ -113,6 +113,27 @@ from there, and `model/` changes only by decision.
   little more against turning (`cz` 75 instead of 60, `kz` 2.3 instead of 2.1). That helps two of the four runs that judge it, so the numbers in use stay.
 - **On a made-up robot** with other numbers, recorded in the simulation, it finds them: `firmware/scripts/test_refit.py`.
 
+## The drivers' rise, the motors' delay and the ringing frame (added 2026-12-20)
+
+The open firmware 2.0.0 balanced on the robot on 2026-12-20, worse than 1.0.0, and the model above told its wheels' speed half a second ahead to
+17 units where it tells the older programs' to 1. 2.0.0's commands change sign almost every tick, at 40 to 50 Hz; no older program's ever did.
+Its runs showed three things no smooth command can show ([results/motors.md](../results/motors.md), `scripts/motors.py`):
+
+| What | In the model | Numbers |
+|---|---|---|
+| **The reaction wheels' drivers let the size of a command rise only so fast**, drop it at once, and begin at nothing after a reversal | `dyn.driver()`, before the delay | `side.rise`: 81 (A) and 106 (B) PWM a tick |
+| **The motors answer sooner than fitted before**: the half-second windows hardly see the delay, the phase of the wheels' answer at 40 to 50 Hz does | `side.lagf` | 0.80 ticks (was 2.47) |
+| **The frame rings near 48 Hz under the reaction wheels' torque, and the angle sensor sits on it**: the roll gyro reads up to 20 times the rigid body's answer there | `dyn.ring()`: one mode, added to what the sensor reads sideways; the body does not feel it | `side.vib`: 48.1 Hz, damping 0.077, 3.3 deg/s2 per unit/s2 of A - B |
+
+The motor behind the driver is the one the model had; its seven numbers per wheel moved little. With them the older runs are told as before (0.97 and 0.98 units,
+held out 0.97 and 1.10) and 2.0.0's to 3.6 to 4.2 instead of 17. Without `rise` (0 or absent) and `vib` (absent) the code is the model as it was.
+
+**How far it is right.** Simulated, firmware 2.0.0 now does what it did on the robot: its commands change sign in 34 % of the ticks (robot 35 %) with a line at 45 Hz (48),
+and on the spread plant with the sharpest frame it falls after 5.8 s and runs a wheel to 70 in a held start. It still swings less than the robot did
+(command 570 against 760 PWM, wheel peak 17 against 44 on the nominal plant): the model is not the careful side there, and a control law must not
+lean on the difference. Which of the three numbers is short is not known; the gain of the frame is already the upper end of what its measurement allows.
+The fifteen plants of `params.json` carry the six runs' own frames, one after the other.
+
 ## Where it disagrees with the robot (found later)
 
 | Quantity | Model | Robot |

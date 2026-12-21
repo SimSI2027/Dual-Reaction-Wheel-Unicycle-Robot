@@ -7,7 +7,7 @@
     python firmware/scripts/monte_carlo.py --runs 60  # fewer; writes nothing
 
 Each robot starts from one of the data pack's 15 fitted plants; then every number of its plant is changed by up to 20 %
-on its own, its sensor noise and jolts by a factor of 0.5 to 2, its balance point lies anywhere in 2.5 to 3.6 deg
+on its own (the reaction wheels' delay 0.5 to 1.5 ticks, the frame's ringing 44 to 50 Hz with damping 0.04 to 0.10 and gain 1.6 to 4.4), its sensor noise and jolts by a factor of 0.5 to 2, its balance point lies anywhere in 2.5 to 3.6 deg
 sideways and 0.3 to 1.3 deg front to back, the floor holds 1 to 2 times as much, and the sensor is up to 2 ticks late.
 The body moves without small-angle shortcuts (body.py), and its three reasoned ratios vary too: inertia about the vertical 0.25 to 0.8, the others by 10 and 15 %.
 It starts up to 1 deg off balance, stands, is pushed sideways and front to back, drives forward 2 s, turns 90 deg, stands.
@@ -58,6 +58,11 @@ def robot(number: int, belt: tuple[float, float] | None = None) -> tuple[dict, d
         p["pitch"]["slack"] = own.uniform(*belt)
     for wheel in ("fa", "fb"):
         p["side"][wheel] = [x * rng.uniform(1 - SPREAD, 1 + SPREAD) for x in p["side"][wheel]]
+    if "rise" in p["side"]:  # what 2.0.0's runs showed (F3, data pack results/motors.md): its own random numbers, so every robot keeps the rest of itself
+        fast = np.random.default_rng(390000 + number)
+        p["side"]["rise"] = [x * fast.uniform(1 - SPREAD, 1 + SPREAD) for x in p["side"]["rise"]]
+        p["side"]["lagf"] = fast.uniform(0.5, 1.5)             # ticks: the recordings allow that much
+        p["side"]["vib"] = [fast.uniform(44.0, 50.0), fast.uniform(0.04, 0.10), fast.uniform(1.6, 4.4)]  # the frame: Hz, damping, gain, as wide as the runs' own fits
     noise = math.exp(rng.uniform(math.log(0.5), math.log(2.0)))
     for name in ("gyro_roll", "gyro_yaw", "angle", "jolt_roll", "jolt_pitch", "jolt_yaw"):
         p["sense"][name] *= noise

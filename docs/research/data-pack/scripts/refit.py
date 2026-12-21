@@ -8,7 +8,8 @@
     python refit.py --check                   # only: how well does the model in model/ describe each session?
 
 What is fitted, from the recorded motor commands alone:
-  - both reaction wheels with their motors (fa, fb, lagf): speed over 0.5 s, motors on and off
+  - both reaction wheels with their motors (fa, fb, lagf): speed over 0.5 s, motors on and off. How fast their drivers let a command rise
+    (rise) is taken as it is: motors.py fits it, from recordings whose commands jump
   - the heading (kz, cz, dz, czv, kyv): turn rate over 0.5 s
   - the drive with its belt (belt.json): as belt.py --fit, 0.15 s ahead
   - the balance point: where the robot stood
@@ -76,8 +77,24 @@ def late(U, lag, k):
     return U[:, BEFORE + k - i] * (1 - f) + U[:, BEFORE + k - 1 - i] * f
 
 
-def wheel_path(p, lag, U, start, on):
+def acted(U, rise):
+    """The commands as the driver acts on them (dyn.driver): it lets them rise only so fast. Fitted by motors.py, not here."""
+    if rise <= 0:
+        return U
+    out = np.empty_like(U)
+    out[:, 0] = U[:, 0]
+    for k in range(1, U.shape[1]):
+        out[:, k] = dyn.driver(out[:, k - 1], U[:, k], rise)
+    return out
+
+
+def rises(side) -> tuple[float, float]:
+    return tuple(side.get("rise", (0.0, 0.0)))
+
+
+def wheel_path(p, lag, U, start, on, rise=0.0):
     s, out = start.copy(), np.zeros((len(start), AHEAD))
+    U = acted(U, rise)
     for k in range(AHEAD):
         u = late(U, lag, k)
         for _ in range(2):
@@ -91,8 +108,9 @@ def rate_path(side, w):
     lanes = len(w["on"])
     st = dict(sa=w["a"][:, 0].copy(), sb=w["b"][:, 0].copy(), r=np.zeros(lanes), wr=np.zeros(lanes), wy=w["rate"][:, 0].copy(), y=np.zeros(lanes))
     out = np.zeros((lanes, AHEAD))
+    ua, ub = acted(w["ua"], rises(side)[0]), acted(w["ub"], rises(side)[1])
     for k in range(AHEAD):
-        st = dyn.side_step(side, st, late(w["ua"], side["lagf"], k), late(w["ub"], side["lagf"], k), w["on"], v=w["v"][:, k])
+        st = dyn.side_step(side, st, late(ua, side["lagf"], k), late(ub, side["lagf"], k), w["on"], v=w["v"][:, k])
         out[:, k] = st["wy"]
     return out
 
@@ -120,14 +138,14 @@ def shrink(cost, start, rounds=3):
 def fit_side(side: dict, w: dict) -> dict:
     new, lags = dict(side), []
     for fixed in (False, True):                                   # first each wheel with a delay of its own, then both with their mean
-        for name, u, s in (("fa", "ua", "a"), ("fb", "ub", "b")):
+        for name, u, s, rise in (("fa", "ua", "a", rises(side)[0]), ("fb", "ub", "b", rises(side)[1])):
             count = turning(w[s])
             m = count[:, 10]                                      # at least 10 ticks to compare
             U, X, on, count = w[u][m], w[s][m], w["on"][m], count[m][:, 10::10]
 
-            def cost(q, U=U, X=X, on=on, count=count):
+            def cost(q, U=U, X=X, on=on, count=count, rise=rise):
                 lag = new["lagf"] if fixed else q[7]
-                return 1e9 if lag > BEFORE - 2 else clipped(wheel_path(tuple(q[:7]), lag, U, X[:, 0], on)[:, 9::10] - X[:, 10::10], 10, count)
+                return 1e9 if lag > BEFORE - 2 else clipped(wheel_path(tuple(q[:7]), lag, U, X[:, 0], on, rise)[:, 9::10] - X[:, 10::10], 10, count)
             q = shrink(cost, [*new[name]] if fixed else [*new[name], new["lagf"]], 1 if fixed else 3)
             new[name] = tuple(float(x) for x in q[:7])
             lags += [] if fixed else [float(q[7])]
@@ -158,9 +176,9 @@ def errors(side: dict, drive: dict, ids) -> list[float]:
     w = side_windows(ids)
     w = {k: x[w["on"]] for k, x in w.items()}
     out = []
-    for n, u, s in (("fa", "ua", "a"), ("fb", "ub", "b")):
+    for n, u, s, rise in (("fa", "ua", "a", rises(side)[0]), ("fb", "ub", "b", rises(side)[1])):
         m = turning(w[s])[:, -1]
-        out.append(np.sqrt(clipped(wheel_path(side[n], side["lagf"], w[u][m], w[s][m, 0], w["on"][m])[:, -1] - w[s][m, -1], 30)) if m.any() else np.nan)
+        out.append(np.sqrt(clipped(wheel_path(side[n], side["lagf"], w[u][m], w[s][m, 0], w["on"][m], rise)[:, -1] - w[s][m, -1], 30)) if m.any() else np.nan)
     both = {k: x[(turning(w["a"]) & turning(w["b"]))[:, -1]] for k, x in w.items()}
     out.append(np.sqrt(clipped(rate_path(side, both)[:, -1] - both["rate"][:, -1], 90)) if len(both["on"]) else np.nan)
     runs = belt.load()

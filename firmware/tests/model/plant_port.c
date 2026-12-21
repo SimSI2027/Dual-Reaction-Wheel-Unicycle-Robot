@@ -26,6 +26,8 @@ typedef struct {
     double roll_balance, pitch_balance, wob_roll, wob_counts, wob_phase, wob_speed, arc; /* place */
     double height, metres_per_count, accel_noise, bias[3];                             /* world.py */
     double body_yaw, body_lever, body_share;                                           /* body.py; yaw < 0: dyn.py's small angles */
+    double rise_a, rise_b;                                                             /* dyn.driver(): PWM a tick; 0 or less: none */
+    double vib_hz, vib_damping, vib_gain;                                              /* dyn.ring(): the frame's swing at the sensor; hz 0 or less: none */
 } params_t;
 
 typedef struct { double roll, pitch, yaw; int32_t ticks; } push_t;
@@ -38,6 +40,8 @@ typedef struct {
     double th, om, v, ua, gap, vm, vb;      /* pitch */
     double x, arc_now;
     double line[LINE][3];
+    double acts[2]; /* dyn.driver(): what the reaction wheels' drivers act on */
+    double ring_q, ring_dq; /* dyn.ring(): deg, deg/s */
     double frac[3];
     push_t push[PUSHES];
     double lying_r, lying_th;
@@ -55,6 +59,26 @@ int32_t port_params(void) { return (int32_t)(sizeof(params_t) / sizeof(double));
 static double sign(double x) { return x > 0 ? 1.0 : x < 0 ? -1.0 : 0.0; }
 static double max(double a, double b) { return a > b ? a : b; }
 static double clip(double x, double lo, double hi) { return x < lo ? lo : x > hi ? hi : x; }
+
+/* dyn.driver(): the size follows a larger command by `rise` a tick and a smaller one at once; after a reversal it begins at nothing. */
+static double driver(double acts, double u, double rise)
+{
+    if (rise <= 0) { return u; }
+    const double had = u * acts < 0 ? 0.0 : fabs(acts), size = fabs(u) < had + rise ? fabs(u) : had + rise;
+    return sign(u) * size;
+}
+
+/* dyn.ring(): the frame rings under the reaction wheels' torque; exact for an acceleration that is steady over the tick. */
+static void ring(port_t *w, double opposed_acc)
+{
+    const params_t *p = &w->p;
+    if (p->vib_hz <= 0) { return; }
+    const double om = 2 * PI * p->vib_hz, z = p->vib_damping, rest = p->vib_gain * opposed_acc / (om * om);
+    const double wd = om * sqrt(max(1 - z * z, 1e-9)), e = exp(-z * om * DT), c = cos(wd * DT), sn = sin(wd * DT);
+    const double x = w->ring_q - rest, v = w->ring_dq;
+    w->ring_q = rest + e * (x * c + (v + z * om * x) / wd * sn);
+    w->ring_dq = e * (v * c - (om * om * x + z * om * v) / wd * sn);
+}
 
 static double fly(const fly_t *p, double s, double u, bool en, double h, double *acc)
 {
@@ -348,10 +372,10 @@ static void sense(port_t *w, const int32_t cnt[3], const double *n, double *out)
 {
     const params_t *q = &w->p;
     double on = w->t ? 1.0 : 0.0;
-    out[0] = w->r + balance_roll(w) + q->angle * n[0];
+    out[0] = w->r + w->ring_q + balance_roll(w) + q->angle * n[0];
     out[1] = w->th + q->pitch_balance + q->angle * n[1];
     out[2] = w->y + q->angle * n[2];
-    out[3] = nearbyint(w->wr / q->scale_roll * 16.4 + (1.0 + on * q->gyro_roll) * n[3]);
+    out[3] = nearbyint((w->wr + w->ring_dq) / q->scale_roll * 16.4 + (1.0 + on * q->gyro_roll) * n[3]);
     out[4] = nearbyint(w->om / q->scale_pitch * 16.4 + (1.0 + on * q->ng) * n[4]);
     out[5] = nearbyint((w->wy + w->arc_now / DT) / q->scale_yaw * 16.4 + (1.0 + on * q->gyro_yaw) * n[5]);
     for (int i = 0; i < 3; i++) { out[6 + i] = cnt[i]; }
@@ -432,8 +456,10 @@ void port_step(port_t *w, double pwm_a, double pwm_b, double pwm_c, int32_t enab
     bool en = enabled != 0;
     w->t++;
     memmove(w->line[0], w->line[1], sizeof w->line - sizeof w->line[0]);
-    w->line[LINE - 1][0] = en ? pwm_a : 0;
-    w->line[LINE - 1][1] = en ? pwm_b : 0;
+    w->acts[0] = driver(w->acts[0], en ? pwm_a : 0, w->p.rise_a);
+    w->acts[1] = driver(w->acts[1], en ? pwm_b : 0, w->p.rise_b);
+    w->line[LINE - 1][0] = w->acts[0];
+    w->line[LINE - 1][1] = w->acts[1];
     w->line[LINE - 1][2] = en ? pwm_c : 0;
     double ua = delayed(w, w->p.lagf, 0), ub = delayed(w, w->p.lagf, 1), uc = -delayed(w, w->p.lag, 2);
     double pr = w->p.jolt_roll * noise[0], pp = w->p.jolt_pitch * noise[1], py = w->p.jolt_yaw * noise[2];
@@ -457,7 +483,7 @@ void port_step(port_t *w, double pwm_a, double pwm_b, double pwm_c, int32_t enab
     }
     if (w->block_a) { w->sa = 0; }
     if (w->block_b) { w->sb = 0; }
-    const double stuck = w->block_c || w->held == 1 ? 1.0 : 0.0;
+    const double stuck = w->block_c || w->held == 1 ? 1.0 : 0.0, sa0 = w->sa, sb0 = w->sb;
     if (w->p.body_yaw >= 0) {
         full_step(w, ua, ub, uc, en, hold, pr, py, pp, stuck);
     } else {
@@ -466,6 +492,7 @@ void port_step(port_t *w, double pwm_a, double pwm_b, double pwm_c, int32_t enab
     }
     if (w->block_a) { w->sa = 0; }
     if (w->block_b) { w->sb = 0; }
+    ring(w, ((w->sa - sa0) - (w->sb - sb0)) / DT);
     w->x += rolling(w);
     w->arc_now = soft_air(w) ? 0 : w->p.arc * rolling(w);
     w->y += w->arc_now;

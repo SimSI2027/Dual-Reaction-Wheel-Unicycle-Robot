@@ -72,6 +72,8 @@ class Plant:
         self.s = dict(sa=float(sa), sb=float(sb), r=float(r), wr=0.0, wy=0.0, y=float(yaw))
         self.p = dict(th=float(th), om=0.0, v=float(v), ua=0.0, gap=0.0, vm=float(v), vb=float(v))
         self.line = [(0.0, 0.0, 0.0)] * 12             # commands on their way to the motors
+        self.acts = [0.0, 0.0]                         # what the reaction wheels' drivers act on
+        self.ring = (0.0, 0.0)                         # the frame's own swing at the sensor: deg, deg/s
         self.frac = [0.0, 0.0, 0.0]; self.grip = None; self.pushes = []; self.fallen = False; self.lying = None; self.t = 0
         return self.sense(0, 0, 0)
 
@@ -93,7 +95,9 @@ class Plant:
 
     def step(self, pwm_a, pwm_b, pwm_c, enabled=True):
         en = bool(enabled); self.t += 1
-        self.line.append((float(pwm_a) if en else 0.0, float(pwm_b) if en else 0.0, float(pwm_c) if en else 0.0)); self.line.pop(0)
+        rise = self.side.get('rise', (0.0, 0.0))                  # the drivers let a command rise only so fast (dyn.driver)
+        self.acts = [float(dyn.driver(np.float64(a), np.float64(u if en else 0.0), r)) for a, u, r in zip(self.acts, (pwm_a, pwm_b), rise)]
+        self.line.append((self.acts[0], self.acts[1], float(pwm_c) if en else 0.0)); self.line.pop(0)
         ua, ub = self.delayed(self.side['lagf'], 0), self.delayed(self.side['lagf'], 1); uc = -self.delayed(self.pit['lag'], 2)
         pr, pp, py = (float(self.rng.normal(0, self.sen[k])) for k in ('jolt_roll', 'jolt_pitch', 'jolt_yaw'))   # small jolts: floor, bearings, cables
         for q in self.pushes: pr += q[0]; pp += q[1]; py += q[2]; q[3] -= 1
@@ -118,6 +122,8 @@ class Plant:
             p = (dyn.belt_step if self.belt else dyn.pitch_step)(self.pit, self.p, uc, hold=hold, push=pp, block=stuck)
         if self.block_a: s['sa'] = 0.0
         if self.block_b: s['sb'] = 0.0
+        if 'vib' in self.side:                         # the frame rings under the reaction wheels' torque, and the angle sensor sits on it (dyn.ring)
+            self.ring = dyn.ring(self.side['vib'], self.ring, ((s['sa'] - s0['sa']) - (s['sb'] - s0['sb'])) / DT)
         self.s = {k: float(v) for k, v in s.items()}; self.p = {k: float(v) for k, v in p.items()}
         self.x += self.rolling(); self.arc = 0.0 if air else self.place['arc'] * self.rolling()          # rolling carries the heading along a slight arc
         self.s['y'] += self.arc
@@ -138,8 +144,8 @@ class Plant:
     def sense(self, ca, cb, cc):
         n = self.rng.normal; q = self.sen; on = 1.0 if self.t else 0.0
         g = lambda rate, scale, sd: float(round(rate / scale * 16.4 + n(0, 1.0 + on * sd)))
-        return dict(roll=self.s['r'] + self.balance_roll() + n(0, q['angle']), pitch=self.p['th'] + self.pitch_balance + n(0, q['angle']),
+        return dict(roll=self.s['r'] + self.ring[0] + self.balance_roll() + n(0, q['angle']), pitch=self.p['th'] + self.pitch_balance + n(0, q['angle']),
                     yaw=self.s['y'] + n(0, q['angle']),
-                    gyro_roll=g(self.s['wr'], q['scale_roll'], q['gyro_roll']), gyro_pitch=g(self.p['om'], q['scale_pitch'], self.pit['ng']),
+                    gyro_roll=g(self.s['wr'] + self.ring[1], q['scale_roll'], q['gyro_roll']), gyro_pitch=g(self.p['om'], q['scale_pitch'], self.pit['ng']),
                     gyro_yaw=g(self.s['wy'] + self.arc / DT, q['scale_yaw'], q['gyro_yaw']),
                     enc_a=float(int(ca / 20)), enc_b=float(int(cb / 20)), enc_c=float(cc), cnt_a=int(ca), cnt_b=int(cb))
