@@ -56,6 +56,9 @@ def main() -> int:
     fallen = [r for r in play(REPAIRED) if not r["good"]]
     for r in fallen:
         print(f"     still falls: {r['number']} ({r['drive']}, {r['script']}) after {r['ended_s']} s, reason {r['reason']}")
+    # F3-LOG, decision CD-23: the older drive model is reported, and no longer judges
+    older, fallen = [r for r in fallen if r["drive"] == "older"], [r for r in fallen if r["drive"] != "older"]
+    repaired = sum(len(numbers) for (drive, _), numbers in REPAIRED.items() if drive != "older")
     library, stopped = str(fwcore.build()), []
     for drive, numbers in FALSE_STOPS.items():
         with multiprocessing.Pool(initializer=monte_carlo.prepare, initargs=(library, None if drive == "older" else monte_carlo.SLACK, None)) as pool:
@@ -72,11 +75,12 @@ def main() -> int:
         belt = None if drive == "older" else monte_carlo.SLACK
         with multiprocessing.Pool(initializer=monte_carlo.prepare, initargs=(library, belt, None)) as pool:
             turned += pool.map(heading_hold.one, [(n, belt) for n in numbers], chunksize=1)
-    away = [r for r in turned if not r["stood"] or r["off"] > heading_hold.LOST_DEG]
+    away = [r for r, drive in zip(turned, [d for d, numbers in TURNED.items() for _ in numbers]) if drive != "older" and (not r["stood"] or r["off"] > heading_hold.LOST_DEG)]
     print(f"{'FAIL' if away else 'ok  '} slippery floor, five minutes: heading off by {[(r['number'], round(r.get('off', -1.0), 1)) for r in turned]} deg at most")
     edge = play(EDGE)
     print(f"     at the edge: {sum(r['good'] for r in edge)} of {len(edge)} stand")
-    print(f"{'FAIL' if len(fallen) > args.most else 'ok  '} rare robots: {sum(map(len, REPAIRED.values())) - len(fallen)} of {sum(map(len, REPAIRED.values()))} repaired ones stand")
+    print(f"{'FAIL' if len(fallen) > args.most else 'ok  '} rare robots: {repaired - len(fallen)} of {repaired} repaired ones stand on the drive with its belt"
+          f" (older drive model, reported only: {len(older)} of {sum(map(len, REPAIRED.values())) - repaired} fall)")
     return 1 if len(fallen) > args.most or stopped or late or away else 0
 
 

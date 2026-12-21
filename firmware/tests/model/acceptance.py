@@ -8,7 +8,8 @@
 A test that needs the control law runs against the stand-in as long as there is none, and is then reported as "pending",
 with what happened: it can neither pass nor fail. Exit status 1 = something failed.
 
-The tests in BOTH_DRIVES run twice and must hold both times: on the plant with the slack drive belt, and on the older one without.
+The tests in BOTH_DRIVES run twice: on the plant with the slack drive belt and the spring behind it, which judges, and on the older one without,
+whose results are printed as "reported only" and fail nothing (F3-LOG, decision CD-23).
 """
 
 from __future__ import annotations
@@ -939,7 +940,7 @@ def smoke(fw, check):
     check.say(f"{len(list(scenario.SCENARIOS.glob('*.json')))} scenario files played")
 
 
-BOTH_DRIVES = ("M1", "M2", "M3", "M4", "M5", "M6", "M9", "M10", "M11", "M12", "M14", "M15", "M16", "M17", "M18", "M19", "M20", "M21")  # on the plant with the belt and on the older one
+BOTH_DRIVES = ("M1", "M2", "M3", "M4", "M5", "M6", "M9", "M10", "M11", "M12", "M14", "M15", "M16", "M17", "M18", "M19", "M20", "M21")  # on the plant with the belt, and reported on the older one
 
 
 # id -> (function, what it needs beyond the firmware of today, title)

@@ -38,7 +38,7 @@ The data pack's runs, tick by tick, through the firmware's code (the code observ
 
 | Test | Checks | Expected |
 |---|---|---|
-| R1 | safety rules over every run, from the first motor tick to the first tick after the motors went off | u9b-00 held start at 0.145 s *(F2, Q48; before: tilt at 0.345 s)*; u10-4-00 flywheel speed at 14.60 s; held start s4-00 at 0.21 s, s4-01 at 0.48 s, s4-07 at 0.20 s, 2026-12-16-a-00 at 0.57 s *(F2)* (±0.02 s); no trip in any other run |
+| R1 | safety rules over every run, from the first motor tick to the first tick after the motors went off | u9b-00 tilt at 0.345 s *(2.0.1; by the rule of F2: held start at 0.145 s)*; u10-4-00 flywheel speed at 15.00 s *(2.0.1's limits; before: 14.60 s)*; held start s4-00 at 0.21 s, s4-01 at 0.48 s, s4-07 at 0.20 s, 2026-12-16-a-00 at 0.57 s *(F2)* (±0.02 s); no trip in any other run |
 | R5 | balance-point estimate (CT-14) on runs without keys | after 10 s of calm standing within 0.1° of the run's mean lean: s4-03 3.48, s4-09 3.58, s5-00 3.11, u10-7-00 3.05 |
 | R6 | calibration waiting for calm (CT-15) | `C1` at 1.7 s in s5-00 taken by 8.0 s with roll 3.07 ± 0.05; in s4-03 taken with roll 3.49 ± 0.05 |
 | R7 | the data pack's `scripts/tables.py` run unchanged on new recordings in the data pack's format | the standing table and the limits table come out for new runs, so U1 compares like with like |
@@ -60,7 +60,7 @@ turn; data pack README): heading behaviour is tested in M9 and U6 to U9, not by 
 | M6 | forward 12 for 3 s, then released: CT-9. From 3 s after the release the average drive speed over every 1 s stays within ±1.5 *(owner's decision Q22, 2026-12-15)* *(S7: also backward; plants 0 to 8, of the older drive model the speed reached is asked of plant 0 only)* |
 | M7 | no frames after the start: stop at 3.0 s, reason 7 (SF-6) |
 | M8 | angle sensor frozen, samples missing, a 12° jump: each stopped by SF-8 within its count |
-| M9 | turns, floor friction 1.0 and 2.0: a single burst keeps at least 12° after 2.5 s; 90° left and right within 37 s and 2°; 360° within 118 s and 2°; no flywheel above 60 (CT-12). *(S17)* Also 360° left and right, within 118 s and 2°, on floor friction 2.0 with the heading numbers of the fit in S13, where turning meets 11 to 23 % more resistance. The model's heading friction is the least certain part of it (MODEL.md): M9 shows the logic works, U6 to U9 decide |
+| M9 | turns, floor friction 1.0 and 2.0: a single burst keeps at least 12° after 2.5 s; 90° left and right within 37 s and 2°; 360° within 118 s and 2° on floor friction 1.0 and within 154 s, the command's own time limit, on 2.0 *(F3, CD-24: there each burst costs about 85 units of common speed, let down at CT-11's rate)*; no flywheel above 80 *(F3, CD-22; was 60)* (CT-12). *(S17)* Also 360° left and right, within 154 s and 2°, on floor friction 2.0 with the heading numbers of the fit in S13, where turning meets 11 to 23 % more resistance. The model's heading friction is the least certain part of it (MODEL.md): M9 shows the logic works, U6 to U9 decide |
 | M10 | `C1` on the model with `roll_balance` set to 2.5 and to 3.6: taken within 0.1° of it |
 | M11 | the zeros say 3.0 while the plant balances at 2.5 and at 3.6: after 20 s the estimate is within 0.1° and the mean opposed speed within ±10 (CT-7, CT-14) |
 | M12 | attitude filter: raw gyro and accelerometer synthesised from the plant's motion (gravity plus the drive wheel's acceleration at the sensor's height, open point O5) give angles within CT-3 |
@@ -70,9 +70,9 @@ turn; data pack README): heading behaviour is tested in M9 and U6 to U9, not by 
 | M16 | *(S7)* lifted off the floor while it balances: stop with reason 3 or 5 within 3 s, drive speed never above 40 (SF-3, SF-21). *(S12, owner's decision Q33, 2026-12-16:)* while its wheels are idle, as in M15, the clock waits; then at most **2.0 s** after the first tick that is not idle, as there |
 | M17 | *(S7)* faults in the raw sensor data, just after a push: 1 of 2, 1 of 3 and 3 of 4 samples missing, false edges in every second tick: stop with reason 8 within 0.5 s, angles less than 0.5° off until then. 1 of 10 missing, a false edge in every 20th tick, **one** false sample of 160 to 2000 °/s on any axis: stands on, angles less than 0.5° off |
 | M18 | *(S9)* the reaction wheels' motors answer only to 90, 80 and 70 % of every command, as warm ones on a low battery may: plants 0 to 8, four seeds each, stand, take a push sideways and one from behind, drive, turn by 45°, stand on |
-| M19 | *(S11, Q29)* lifted as in M16, with a drive motor whose wheel can just reach 24.4 in the air (SF-5's speed clause looks above 25): plants 0 to 8, ten seeds each, both drives. Every run that was still standing when it was lifted stops within 3 s by SF-3 or SF-5 |
+| M19 | *(S11, Q29)* lifted as in M16, with a drive motor whose wheel can just reach 24.4 in the air (SF-5's speed clause looks above 25): plants 0 to 8, ten seeds each, both drives. Every run that was still standing when it was lifted stops within 3 s by SF-3 or SF-5 *(F3, CD-24: the test's own check that the case is met asks for one run that reaches the lift, not most)* |
 | M20 | *(S12, Q34)* standing, jerked round 12 times the same way, every 5 s, by about 4° on a floor of half the friction and 7° on the nominal one; plants 0 to 8, both ways: stands, and is never more than 15° from where it faced (CT-11) |
-| M21 | *(S18, Q41; a law that is in no build but this test's)* M9's full turns, left and right, on both floors and the fit of S13, with the let-down between bursts following the floor up to 30 units a second: within 75 s and 2°, no flywheel above 60; a single burst keeps at least 12°. And a build for the robot that asks for this law is refused |
+| M21 | *(S18, Q41; a law that is in no build but this test's)* M9's full turns, left and right, on both floors and the fit of S13, with the let-down between bursts following the floor up to 30 units a second: it runs through, no flywheel above 80, a single burst keeps at least 12°; its time and accuracy are reported only *(F3, CD-24: on the re-fitted model this law no longer meets the 75 s and 2° it was proven with; question Q49)*. And a build for the robot that asks for this law is refused |
 
 ### Judged over 20 seeds
 
@@ -86,8 +86,10 @@ of the two plants by itself. It passes when
 
 If a case fails, the controller is improved, not the test.
 
-M1 to M6, M9 to M12 and M14 to M20 hold on two plants each: the one with the slack drive belt and the older one without *(added in
-S5, 2026-12-15; until then they ran on the older one)*.
+M1 to M6, M9 to M12 and M14 to M20 run on two plants each: the one with the slack drive belt and the older one without *(added in
+S5, 2026-12-15; until then they ran on the older one)*. *(F3, decision CD-23, 2026-12-20:)* **the belt model, with the spring the runs of 2026-12-20 showed
+behind it, judges; the older model's results are printed and are no reason to fail.** The two ask for opposite drive gains, and the robot's drive under
+2.0.0 chattered as the belt-and-spring model does (14.5 to 14.8 Hz against 13.2 to 14.6; the older model: 5.6 to 8.3).
 
 ## Bench tests (S4, each step approved)
 

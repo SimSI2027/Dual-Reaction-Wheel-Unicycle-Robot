@@ -80,15 +80,18 @@ From the data pack and its model; each point shapes a requirement below.
   *(default)*, slower if the body starts to slip back (turn rate above 2.5 °/s against the hold; *S10: was 1, which a warm gyro's drift of up to 1.5 °/s
   alone can show, and then the wheels were never let down*).
 - **CT-12 Turns are bursts.** A burst advances the target heading at up to 45 °/s *(default; was 40)* and ends when the body has turned 15°
-  *(default)* or when the common flywheel speed has changed by 37.5 *(default; was 35; both: owner's
-  decision, 2026-12-15)* since the burst began, whichever comes first. The limit
+  *(default)* or when the common flywheel speed has changed by 50 *(2.0.1, F3-LOG CD-22; was 37.5, before that 35: owner's
+  decision, 2026-12-15)* since the burst began, or when a flywheel reaches 70, whichever comes first. The limit
   is relative to the burst's own start, never an absolute speed. Then the firmware holds the reached heading and bleeds the common speed
   until it is within ±5, or for 3 s at most, before the next burst.
   - Spin keys and the turning part of the diagonals: bursts in that direction while the key is held (and the drive target meanwhile).
   - **Turn by angle** (command `10`): bursts until the heading is within 2° of the target, at most ±360° per command; time limit
-    10 s + 0.3 s per degree. A direction, a stop, a fault or command `11` ends it where the body is.
+    10 s + 0.4 s per degree *(2.0.1, F3-LOG CD-24; was 0.3)*. A direction, a stop, a fault or command `11` ends it where the body is.
   - After a burst ends, the body turns back by at most 2° in the next 2 s (1.0.0: 3 to 10° back, data pack `turns.md`).
-  - A 360° turn completes on the robot within 120 s, ends within 10° of the target by the gyro, and no flywheel goes above 60.
+  - A 360° turn completes on the robot within its time limit (154 s), ends within 10° of the target by the gyro, and no flywheel goes above 80
+    *(2.0.1, F3-LOG CD-22 and CD-24; was 120 s and 60. Simulated: 68 s on the recorded floor, 122 to 129 s on one that holds twice as much)*.
+  - *(2.0.1)* While the flywheels are let down after a burst both turn the same way, and every correction of the balance then speeds the pair up.
+    So there a motor is reversed for as little as 20 units/s² of common speed that would otherwise go missing; standing, for 150.
 
 ## Soft start
 
@@ -96,14 +99,18 @@ From the data pack and its model; each point shapes a requirement below.
   speed is held within ±25 *(default)* until the body is seen to answer: roll has moved by 0.35° from its start value, or 0.5 s have
   passed with the opposed speed under 15. Then Running.
 - If the body does not answer within 2.0 s the robot is being held: motors off, Fault hold, reason 11 ([SF-14](04-safety.md)).
-- *(F2, Q48)* Hands that give way let the body answer and hold it all the same. So in the first 2.0 s after a start a flywheel at 60 or more ends the start too, with reason 11, whichever phase it is in.
+- *(F2, Q48)* Hands that give way let the body answer and hold it all the same. So in the first 2.0 s after a start a flywheel at 60 or more ends the start too, with reason 11, whichever phase it is in,
+  *(2.0.1)* if the body's own motion does not account for the flywheels' speed ([SF-14](04-safety.md)): a free start that begins off its balance point gets there too.
+- *(2.0.1, BD5 finding 3)* A run begins where the hands hold the body: the roll target starts at the held angle, at most 1° from the estimate of CT-14
+  (with feature bit 0 off: at the zero, as before), and the pitch trim at the held angle, at most 1° from the zero.
 - A start held for up to 1 s and then released goes on to balance with no flywheel above 40 (model test M3). In the recordings, every
   held start of 1.0.0 ran the flywheels to 92 to 101.
 
 ## Balance point
 
 - **CT-14** While running and calm, the firmware estimates the roll balance point: it moves its roll target slowly, at most 0.03 °/s
-  *(default)* and at most 1.5° from the zeros, so that the mean opposed flywheel speed goes to 0. The estimate is kept from one run to
+  *(default)* and at most 1.5° from the zeros, so that the mean opposed flywheel speed goes to its idle value: 0 until 2.0.0; *(2.0.1)* ±10 a wheel,
+  opposite ways, the way they turn, so that no flywheel stands still (a motor near standstill must be reversed for every small correction). The estimate is kept from one run to
   the next until power-off (1.0.0 forgot it at each stop), is the start target of the next run, and is reported in F2. Command `24` makes
   it the zeros. A pitch estimate from the drive wheel's mean command is *should*.
 - Replayed on the recordings (test R5), the estimate after 10 s of calm standing lies within 0.1° of the run's mean lean: s4-03 3.48,

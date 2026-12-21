@@ -228,8 +228,8 @@ stays within 14 deg and the wheels within 80. **The steady drift of -0.35 deg/s 
 11. Between the bursts of a turn by angle the wheels' common speed follows its plan with 2 /s, not 6: added to the let-down, 6 asked for more than the
     floor holds, the body crept back 0.2 to 0.3 deg after every burst, the gyro's bias was learned from that, and full turns ended 1 to 2.4 deg short.
     The heading hold keeps 6: with less it lost 35 to 75 deg when jerked round (M20).
-12. The coast after a burst is learned up to 0.5 s (was 0.2): on a floor that holds half as much the hold's bursts ran on and went too far (M20:
-    17 to 20 deg, limit 15; 2.0.0 on this model 18.7).
+12. *(Taken back, see "The rare robots" below.)* The coast after a burst was learned up to 0.5 s instead of 0.2, for M20 (17 to 20 deg, limit 15;
+    2.0.0 on this model 18.7). The fix for the stalled turns answers M20 better, and the 0.2 are back.
 13. A turn's time limit is 10 s and 0.4 s a degree (was 0.3). On a floor that holds twice as much, each 14 deg burst costs about 85 units of A + B,
     let down at CT-11's 10 units/s: 122 to 129 s for 360 deg.
 
@@ -287,3 +287,33 @@ the robots that stalled: tracking 2 with a slack of 20, or tracking 6 with 60, b
 
 M9 after the fix (19 of 20): 90 deg in 15 to 16 s on floor 1 and 27 to 29 s on floor 2, error 1.2 deg at most; 360 deg in 68 s (1.6 deg) on floor 1
 and 122 to 129 s (1.5 to 1.8 deg) on floor 2. M20: 10.9 and 11.7 deg at worst (were 14.0 and 13.0). `host_tests.py`: ALL PASSED, 31 model tests.
+
+### The rare robots: a heading that swings on a slippery floor (fixed), the older drive reported only
+
+`rare_robots.py` after the fix above: two robots on a slippery floor lost 30 and 21 deg in five minutes (limit 20; 2.0.0: under 20). Traced on the
+worse one, whose floor holds a third of what the recorded one does: standing, one wheel had run through standstill, both then turned the same way,
+the pair ran up by 30 units a second (the same pumping as after a burst), the floor let go and the body slid 10 deg; the heading hold kicked it back
+and went too far; and so on, every few seconds.
+
+Two changes: (1) the small slack of the let-down holds **whenever both wheels turn the same way** (`same_way` in `control.c`), not only after a
+burst; (2) the learned coast is capped at 0.2 s again, as in 2.0.0 (item 12). Then: 11.6 and 4.3 deg. With only one of the two: 29 and 7 (the
+first), 12 and 4 (the second).
+
+**What stays weaker than in 2.0.0, said plainly:** the new wheel stage does not reverse a motor for every wish, so it cannot give every change of
+A + B exactly; on a floor that holds little, what goes missing turns the body a little, and the heading hold has more to do. On the recorded floor
+and above, the campaign shows no cost (table below); the worst robot of the slippery set still swings by several degrees. On the robot: watch the
+heading while it stands.
+
+The check's 20 robots of the older drive model are reported only (CD-23): 8 of them fall with 2.0.1's drive law, as that model asks for other gains.
+
+After these changes: `monte_carlo.py --runs 200`: 200 of 200 stand, **196 of 200 turn to within 5 deg**, turn error 0.49 deg in the middle and
+1.49 at 95 %, fastest wheel 65.5 / 77 / 85 (middle, 95 %, worst), rocking 0.08 deg sideways and 0.21 front to back in the middle. M9: 90 deg in
+15 to 16 s (floor 1) and 28 s (floor 2), 360 deg in 68 s and 121 to 128 s, error 1.6 deg at most; M20: 12.1 and 11.7 deg. `host_tests.py` ALL
+PASSED (31 model tests), `design_control.py --check` exit 0, `fault_campaign.py --runs 200` 0 wrong, `sensitivity.py --quick` holds,
+`bench_day_runs.py --runs 60` no run ended, `rare_robots.py` exit 0.
+
+### The spec, the questions, CI
+
+`04-safety.md` (SF-3, SF-14), `03-control.md` (CT-12 to CT-14), `08-acceptance.md` (R1, M9, M19, M21, which drive model judges) say what 2.0.1
+does, each change marked with its decision. `firmware/QUESTIONS.md`: Q49 to Q53. CI: the 200 robots on the older drive model still run, and fail
+nothing (`--least 0`).

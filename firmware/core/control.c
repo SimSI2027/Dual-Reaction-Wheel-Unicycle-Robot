@@ -86,7 +86,9 @@ static const float CALM[CALM_TAPS] = {0.0625f, 0.125f, 0.1875f, 0.25f, 0.1875f, 
 #define COMMON_SLACK      150.0f      /* units/s2 of A + B that may go missing before a motor is reversed for them, outside a turn's burst */
 #define LETDOWN_SLACK     20.0f       /* ... and while the wheels are let down after a burst. Both turn the same way then: a wheel can speed up at once but
                                          slow down only by braking, so every correction of the balance speeds the pair up, whichever way it goes. With 150
-                                         the pair ran up to 100 and stayed there, and 120 of 200 random robots did not finish a turn of 90 deg (F3-LOG) */
+                                         the pair ran up to 100 and stayed there, and 120 of 200 random robots did not finish a turn of 90 deg. The same holds
+                                         whenever both turn the same way: standing, one that had run through standstill let the pair run away, the floor
+                                         let go, and the heading hold kicked it back, again and again (F3-LOG) */
 #define HELD_BACK         1.0f        /* PWM: less is rounding */
 #define STALL_ACC         10.0f       /* units/s2 asked for */
 #define STALL_TICKS       16          /* ticks of that without one encoder count: the wheel sticks or is blocked */
@@ -409,7 +411,8 @@ static void drive_wheels_apart_and_together(const control_in_t *in, float oppose
     acc_b = unreversed(&b, want_b - short_a);
     /* What is missing even so can only come from a reversed motor: of A - B all of it, of A + B what a turn's burst asks for. */
     const float apart = (want_a - want_b) - (acc_a - acc_b), all = (want_a + want_b) - (acc_a + acc_b);
-    const float slack = turn_firm() ? 0.0f : turn_lets_down() ? LETDOWN_SLACK : COMMON_SLACK;
+    const bool same_way = speed_a * speed_b > 0.0f; /* after a burst, or once one of them has run through standstill */
+    const float slack = turn_firm() ? 0.0f : (turn_lets_down() || same_way) ? LETDOWN_SLACK : COMMON_SLACK;
     const float together = stalled() ? 0.0f : all - clampf(all, slack);
     acc_a += braked(&a, 0.5f * (together + apart));
     acc_b += braked(&b, 0.5f * (together - apart));

@@ -40,10 +40,10 @@
 #define WHEEL_ROOM      70.0f   /* a burst ends when one wheel gets here: the rest up to 80, where control.c begins to hold a wheel back, is for the balance (2.0.1; was 54 of 58) */
 #define OPPOSED_READY   (24.0f + FW_APART)   /* |A - B| a burst may start from: 12 each more than they idle at */
 #define READY_TICKS     400     /* ... but it waits no longer than 2 s for that */
-#define COMMON_READY    (28.0f + FW_IDLE)   /* |A + B| a burst may start from if it makes it larger: no wheel above 60 (CT-12). S17, was 34: WHEEL_ROOM then cut most bursts short */
+#define COMMON_READY    (28.0f + FW_IDLE)   /* |A + B| a burst may start from if it makes it larger (CT-12). S17, was 34: WHEEL_ROOM then cut most bursts short */
 #define LAST_BURST      10.0f   /* deg: the last burst of a turn by angle, if it is shorter than this, changes the wheels' speed less ... */
 #define LAST_SPARE      4.0f    /* ... by at least this much for each degree, and may start from so much more. WHEEL_ROOM still ends it */
-#define COAST_MOST      0.5f    /* s: the most that is learned (2.0.1: was 0.2; on a floor that holds half as much the hold's bursts ran on for longer and went too far) */
+#define COAST_MOST      0.2f    /* s: the most that is learned. F3 tried 0.5: two rare robots on a slippery floor then lost 21 and 30 deg in five minutes (rare_robots.py) */
 #define SMALL_RATE      12.0f   /* deg/s: a burst shorter than a full one is this fast ... */
 #define SMALL_MORE      3.0f    /* ... and so much faster for every degree */
 #define TRACK           6.0f    /* 1/s: the wheels' common speed follows its plan ... */

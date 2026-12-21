@@ -61,6 +61,7 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `tests/model/`, `tests/replay/r7.py` | 08-acceptance; the data pack's `model/` (plant), `prep/extract.py`, `scripts/` |
 | `tests/` | 08-acceptance H1 to H7, R1; the data pack's runs and `runs/index.csv` |
 | `scripts/host_tests.py`, `scripts/privacy_scan.py` | 08-acceptance, CLEANROOM.md; our own |
+| 2.0.1's control and safety changes (`core/control*.c`, `core/sf_run.c`, `core/fw_defs.h`, `core/settings.c`) | The data pack's own results from the public recordings of 2026-12-19 and 20 (`results/motors.md`, `results/drive_sway.md`), the model in `model/`, `scripts/design_control.py`; [F3-LOG](../docs/firmware/F3-LOG.md). Nothing from the robot's original program or its maker |
 
 Public code of this repository that was read for the 1.x interface (what the app sends and accepts), not copied:
 `app/src/BalanceControl.Core/Devices/Unicycle/UnicycleFirmware.cs`, `UnicycleFrameCodec.cs`, `UnicycleStatusDecoder.cs` and
