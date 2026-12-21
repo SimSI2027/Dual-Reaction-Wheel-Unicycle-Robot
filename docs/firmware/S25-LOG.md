@@ -62,7 +62,7 @@ the drive was held to 8, 8 of 192 after. The model carries its fit beyond the da
 `sensitivity.py`, `false_stops.py` (400), `delay_proof.py`, `delay_budget.py --check`, `test_pattern.py` (200 robots: 1200 of 1200 quarter turns within 5 deg, none given up), `heading_hold.py` (see above),
 `test_compare_firmware.py --must`: pass. On the emulated chip: `test_target.py`, `test_power.py`, `fuzz.py`, `test_rules.py` (25 faults): pass. Toolkit: 619 tests and ruff, pass. App: 1111 tests, pass.
 Demo page: `web/build.py`, `check.py`, `check.mjs`: pass, after its count of plant numbers was brought up to 91 (it had been 85 since step 2's model: the page did not build from that commit on).
-**`soak.py`: not met** (above).
+**`soak.py`: not met** (above). **The nightly campaign (`campaign.yml`) is therefore red in its soak step** (`--runs 48 --minutes 10 --stops 4`: 5 of 48 stopped, robots 4, 22, 31 and 45 by SF-5 and 38 by SF-3, each within a second of the end of a 2 s drive), until Q58 is decided. Its other steps run all the same.
 Also `test_bench_day.py`, `test_push_runner.py`, `test_sensor_delay.py`, `test_sensor_filter.py`, `test_export_chain.py`, `test_refit.py` (after `belt.py` learned the tyre's third number), `test_fill_and_build.py`, `budget.py`: pass.
 
 **The build**: `fill_and_build.py`: GO. **2.0.3 for the whole chip, 79,372 bytes, SHA-256 `de9af2a87a64818c190ab035cfae04080aee2204a80c519c5cd8f9a791fcbf28`**; on the emulated chip, sensor 8.1 ms late, it confirmed itself lying down, stood 20 s, took a push (1.3 deg), drove 0.20 m and stopped.
