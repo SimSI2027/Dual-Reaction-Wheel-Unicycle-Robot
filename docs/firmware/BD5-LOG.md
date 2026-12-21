@@ -146,3 +146,11 @@ The owner's order counts the two remaining 30 s runs (run 4 and run 5) afresh wi
 | 24.07 to 24.17 V | 6 | every one failed within 7 s: three falls (firmware's lean stop), one app 72 stop as it fell, two held-start stops |
 
   The difference is only about 1 % of voltage, and it comes with an hour of runs (warmer motors), so it is a correlation, not a cause yet. Decision: charge now (and let the motors cool), then the long runs again. The sag under load was 0.3 to 0.8 V in both groups (one 23.0 V dip at a fall).
+
+## End of the day (the owner: "Stop testing for today")
+
+- While the battery charged: the data pack (`incoming/2026-12-20-d` to `-i`, sanitised by the app's own export; duplicates named in each README), `compare_firmware.py` (in [BD5-FINDINGS](BD5-FINDINGS.md)), the findings report.
+- **Owner's decisions**: (1) **minimal testing**: new tests at the robot only for things never tested before; everything else from recorded data and simulation. (2) **The reaction-wheel speed limits will be set from the motors' measured capability**; the test space is secure.
+- Not done: CD-19 (link loss on the robot), CD-20 (`.claude/CLAUDE.md`, the owner), any turn of 2.0.0.
+- 2.0.0 stays on the robot; robot off; the app closed; the write tool locked (DAY = None, file LOCKED).
+
