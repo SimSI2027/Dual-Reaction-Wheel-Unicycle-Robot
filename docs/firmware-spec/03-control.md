@@ -127,6 +127,7 @@ From the data pack and its model; each point shapes a requirement below.
   at most 0.5°, no direction and no turn. If calm breaks, the 5 s start again; if no full window fits in 15 s, the calibration is refused
   (flag 16, event outcome 3). A result more than 2° from the factory zeros is refused. A taken result goes into RAM (flag 4) and becomes
   the start target and the estimate of CT-14. A direction, a stop or a fault cancels it (flag 16, outcome 2).
+  *(S24: how exact: within 0.15° of the true balance point in 95 % of the runs, accepted by CoS decision 2026-12-21, Q57; test M10.)*
   - Replay test R6: `C1` at 1.7 s in run s5-00 (where 1.0.0 refused it because the flywheels were still settling) is taken by 8.0 s with
     roll 3.07 ± 0.05; in run s4-03 it is taken with roll 3.49 ± 0.05.
 - **By value**: commands `22` and `23` with the motors off. **Factory zeros**: `C2`. **Saved**: only by command `30`

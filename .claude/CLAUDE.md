@@ -119,6 +119,10 @@ are about the bike; for the unicycle:
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
   one by one, logged; arming needs a deliberate key press. `TestConductor` never gets the `SafetyController`.
+- **Automatic test pattern** (owner's approval 2026-12-21, given via the CoS): in a supervised run with a firmware 2.x the app may play its one fixed pattern
+  (`TestPattern.BenchDay6`: stand, forward 1 s, back 1 s, turns by 90°, stand, stop) by itself **after one hand release**: movement frames with no key held, runs of up to 420 s.
+  Off by default, switched on by hand, started only through the normal arming flow, three runs. **Space, Esc, B, STOP, a spoken "stop" and every stop of the app and the firmware end it
+  at once**, and nothing more of it is sent. No frame, limit or way to arm is added; another pattern needs a new approval.
 - **Arming by script** (owner, 2026-12-14): for each run, read the arm checklist to the owner item by item; the owner, at the
   robot, confirms every item (spoken or typed); only then may a script tick it, arm and start. Never a blanket yes, never when the
   owner is not at the robot. Log each confirmation with the run (time, item, the owner's words).
