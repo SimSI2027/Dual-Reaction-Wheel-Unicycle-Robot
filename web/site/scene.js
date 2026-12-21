@@ -1,0 +1,160 @@
+// Copyright (c) 2026 ED. MIT licence, see LICENSE.
+// The robot's model (model/build_robot.py) on a floor. Axes of the glTF: x to the robot's front, y up, z to its right; the origin is where the wheel touches the floor.
+import * as THREE from './three/three.module.js';
+import { GLTFLoader } from './three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from './three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from './three/addons/environments/RoomEnvironment.js';
+
+const DEG = Math.PI / 180;
+const WHEEL = 0.033;             // the drive wheel's radius, m: measured
+const CELL = 0.1;                // the floor's grid, m
+const GHOSTS = 10;               // a fast wheel's marks are drawn this often, along the way they went in one picture
+const SHARP = 5 * DEG;
+const PULLEYS = 2;               // the motor's pulley turns twice for one turn of the wheel
+
+/** Leans up to 10 degrees four times larger, larger ones never smaller than that: as in the app (LeanDrawing). */
+export const drawn = lean => Math.sign(lean) * Math.min(90, Math.abs(lean) <= 10 ? 4 * Math.abs(lean) : Math.max(40, Math.abs(lean)));
+
+export class Scene {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.scene = new THREE.Scene();
+    const rooms = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = rooms.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.camera = new THREE.PerspectiveCamera(30, 1, 0.05, 20);
+    this.controls = new OrbitControls(this.camera, canvas);
+    Object.assign(this.controls, { enablePan: false, enableZoom: false, minPolarAngle: 0.5, maxPolarAngle: 1.5 });
+    this.controls.target.set(0, 0.125, 0);
+    this.look(true);
+
+    const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+    sun.position.set(0.6, 1.4, -0.5);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    Object.assign(sun.shadow.camera, { left: -0.4, right: 0.4, top: 0.4, bottom: -0.4, near: 0.5, far: 3 });
+    this.scene.add(sun);
+
+    this.floor = new THREE.Group();
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.ShadowMaterial({ opacity: 0.35 }));
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.receiveShadow = true;
+    this.body = new THREE.Group();
+    this.scene.add(shadow, this.floor, this.body);
+    this.colours();
+    matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => this.colours());
+    new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
+    this.resize();
+  }
+
+  /** The floor's lines take the page's colours. */
+  colours() {
+    const css = getComputedStyle(document.documentElement);
+    const colour = name => new THREE.Color(css.getPropertyValue(name).trim());
+    this.scene.fog = new THREE.Fog(colour('--card'), 1.1, 2.4);
+    this.floor.clear();
+    this.grid = new THREE.GridHelper(4, Math.round(4 / CELL), colour('--edge'), colour('--edge'));
+    const line = (from, to, name) => new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, to]), new THREE.LineBasicMaterial({ color: colour(name) }));
+    this.axes = new THREE.Group();
+    this.axes.add(
+      line(new THREE.Vector3(-0.2, 0.001, 0), new THREE.Vector3(0.2, 0.001, 0), '--pitch'),
+      line(new THREE.Vector3(0, 0.001, -0.2), new THREE.Vector3(0, 0.001, 0.2), '--roll'));
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.026, 16), new THREE.MeshBasicMaterial({ color: colour('--pitch') })); // which way is its front
+    nose.position.set(0.21, 0.002, 0);
+    nose.rotation.z = -Math.PI / 2;
+    this.axes.add(nose);
+    this.floor.add(this.grid, this.axes);
+  }
+
+  async load(url) {
+    const { scene } = await new GLTFLoader().loadAsync(url);
+    scene.traverse(part => {
+      if (part.isMesh) {
+        const clear = part.material.name === 'Clear plastic';
+        part.castShadow = !clear;
+        if (clear) Object.assign(part.material, { depthWrite: false, side: THREE.DoubleSide, opacity: 0.2 });
+      }
+    });
+    const part = name => scene.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(name));
+    this.wheels = ['Reaction wheel A', 'Reaction wheel B'].map(name => this.reactionWheel(part(name), part(`${name} marks`)));
+    this.drive = this.turning(part('Drive wheel'));
+    this.pulley = this.turning(part('Drive pulley'));
+    this.body.add(scene);
+  }
+
+  /** Every turning part has its axle as its own y here: the exporter turns Blender's z up into glTF's y up. */
+  turning(node) {
+    const rest = node.quaternion.clone(), turn = new THREE.Quaternion(), axle = new THREE.Vector3(0, 1, 0);
+    return angle => node.quaternion.copy(rest).multiply(turn.setFromAxisAngle(axle, angle));
+  }
+
+  /** A wheel and copies of its bolts and tape: together they are the smear a camera would see. */
+  reactionWheel(node, marks) {
+    const own = new Map();
+    marks.traverse(part => {
+      if (part.isMesh) {
+        if (!own.has(part.material)) own.set(part.material, part.material.clone());
+        part.material = own.get(part.material);
+      }
+    });
+    const ghosts = [marks], axle = new THREE.Vector3(0, 1, 0);
+    for (let i = 1; i < GHOSTS; i++) {
+      ghosts.push(marks.clone());
+      node.add(ghosts[i]);
+    }
+    const rest = marks.quaternion.clone(), turn = this.turning(node);
+    return (angle, way) => {
+      const count = Math.min(GHOSTS, Math.max(1, Math.ceil(Math.abs(way) / SHARP)));
+      turn(angle);
+      ghosts.forEach((ghost, i) => {
+        ghost.visible = i < count;
+        ghost.quaternion.setFromAxisAngle(axle, -way * i / count).multiply(rest);
+      });
+      for (const material of own.values()) {
+        const smeared = count > 1;
+        if (material.transparent !== smeared) material.needsUpdate = true;
+        Object.assign(material, { opacity: count ** -0.7, transparent: smeared, depthWrite: !smeared });
+      }
+    };
+  }
+
+  /** The robot at a moment. lean: degrees; turns: of wheel A, B and the drive wheel; before: those of the last picture; place: m from where it began. */
+  show({ lean, heading, turns, before, place }) {
+    if (!this.wheels) return;
+    this.body.rotation.set(-drawn(lean[0]) * DEG, heading * DEG, -drawn(lean[1]) * DEG, 'YZX');
+    this.axes.rotation.y = heading * DEG;
+    const whole = 2 * Math.PI;
+    this.wheels.forEach((wheel, i) => wheel((turns[i] % 1) * whole, Math.max(-whole, Math.min(whole, (turns[i] - before[i]) * whole))));
+    this.drive((turns[2] % 1) * whole);
+    this.pulley((turns[2] * PULLEYS % 1) * whole);
+    this.grid.position.set(-(place[0] % CELL), 0, -(place[1] % CELL)); // the robot stays in the middle and the floor goes past
+  }
+
+  /** From behind, its left is on the left. */
+  look(behind) {
+    this.behind = behind;
+    this.camera.position.copy(this.controls.target).add(new THREE.Vector3(behind ? -0.86 : 0.86, 0.34, behind ? 0.5 : 0.62));
+    this.controls.update();
+  }
+
+  resize() {
+    const { clientWidth: width, clientHeight: height } = this.canvas.parentElement;
+    if (width && height) {
+      this.renderer.setSize(width, height, false);
+      this.camera.aspect = width / height;
+      this.camera.fov = Math.min(60, 30 * Math.max(1, 1.05 / this.camera.aspect));
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  render() { this.renderer.render(this.scene, this.camera); }
+}
+
+/** The way rolled by a part of a turn of the drive wheel, along a heading in degrees, as x and z. */
+export const rolled = (turns, heading) => {
+  const metres = turns * 2 * Math.PI * WHEEL;
+  return [metres * Math.cos(heading * DEG), -metres * Math.sin(heading * DEG)];
+};

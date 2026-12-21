@@ -5,6 +5,12 @@
 
 [![Download for Windows](docs/assets/download-for-windows.svg)](https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/releases/latest/download/BalanceControl.exe)
 
+## Try it in the browser
+
+[![The robot on one wheel, two clear reaction wheels in a V above it](web/site/preview.jpg)](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/)
+
+**[Drive the robot in your browser](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/)**: its own firmware on a model fitted to the real robot, and replays of real runs. Nothing to install.
+
 ## Download and run
 
 1. **Download** [`BalanceControl.exe`](https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/releases/latest/download/BalanceControl.exe), always the newest version.
@@ -27,6 +33,7 @@ a Windows app and a Python toolkit that talk to it over Bluetooth, its protocol 
   without any hardware.
 - **`stm32bc`** (`toolkit/`): a command line toolkit to find, record, decode and, within a fixed whitelist,
   command the robots.
+- **Demo page** (`web/`): the robot in the browser, [here](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/).
 - **Documentation** (`docs/`): protocols, findings with evidence, safety rules and methodology.
 
 > [!WARNING]

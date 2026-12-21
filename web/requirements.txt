@@ -1,0 +1,4 @@
+# Needed to build and check the demo page (web/build.py, web/check.py).
+cryptography==51.0.1
+numpy==2.5.5
+ziglang==0.17.1

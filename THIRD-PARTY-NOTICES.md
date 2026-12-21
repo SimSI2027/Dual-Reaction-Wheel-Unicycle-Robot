@@ -45,6 +45,16 @@ Installed by `pip` from PyPI, not part of this repository or its releases.
 For development only: pytest (MIT), ruff (MIT) and, for the app's tests, xunit.v3 (Apache-2.0) and
 Microsoft.Extensions.TimeProvider.Testing (MIT).
 
+## Demo page
+
+The page made from `web/` carries three.js and serves its licence beside it (`three/LICENSE`). It is fetched by `npm` when the page is built and is not in this repository.
+
+| Package | Version | Licence | Copyright | Project |
+|---|---|---|---|---|
+| three.js | 0.188.0 | MIT | three.js authors | https://github.com/mrdoob/three.js |
+
+Its WebAssembly is made with zig (ziglang 0.17.1, MIT) from this repository's own C files.
+
 ## Referred to, not included
 
 The documents describe the behaviour of vendor firmware and apps in our own words and compare it with two open

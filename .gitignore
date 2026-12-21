@@ -43,3 +43,6 @@ app/**/TestResults/
 
 # The turntable's single frames: the assembled animation is committed, the frames are not
 model/renders/turntable/
+
+# The demo page: installed and built, never committed (web/build.py)
+web/node_modules/

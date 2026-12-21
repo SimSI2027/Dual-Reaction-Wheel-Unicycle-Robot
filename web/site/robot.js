@@ -1,0 +1,98 @@
+// Copyright (c) 2026 ED. MIT licence, see LICENSE.
+// The simulated robot: robot.wasm holds the open firmware, unchanged, and the model fitted to the real robot's recordings (web/sim/sim.c).
+// This file feeds it as the app feeds the real one: a joystick frame every 0.2 s while it is connected, a start, a stop.
+
+export const STEP = 0.005;
+const HEARTBEAT = 40;            // steps between two frames
+const RX_PER_STEP = 32;
+
+/** What a reading means in turns: the reaction wheels' sensors give 4096 counts a turn (from the robot's documents), the drive wheel 3117 (measured). */
+export const COUNTS = { a: 4096, b: 4096, drive: 3117 };
+/** The robot's own unit for a reaction wheel: counts of 5 ms divided by 20. */
+export const UNIT = 20;
+
+export const DIRECTIONS = { none: 510, forward: 270, back: 90, left: 180, right: 0 };
+
+// The firmware's own rules, in words (docs/firmware-spec/04-safety.md).
+export const REASONS = {
+  1: 'it leaned more than 15 degrees', 2: 'the battery was low', 3: 'a reaction wheel was too fast', 4: 'a reaction wheel had full power for too long',
+  5: 'the drive wheel was too fast', 6: 'the drive wheel had full power for too long', 7: 'no frame came for 3 seconds', 8: 'the angle sensor did not make sense',
+  9: 'the program was started again', 10: 'a control step was late', 11: 'it was held at the start',
+};
+
+const crc8 = bytes => bytes.reduce((crc, byte) => {
+  crc ^= byte;
+  for (let i = 0; i < 8; i++) crc = crc & 0x80 ? ((crc << 1) ^ 0x07) & 0xFF : (crc << 1) & 0xFF;
+  return crc;
+}, 0);
+const joystick = angle => [0x79, 0x64, Math.min(angle, 255), angle - Math.min(angle, 255), 0x0A, 0x0D];
+const key = k => [0x79, 0x62, k, 0x0A, 0x0D];
+const command = (code, value) => {
+  const body = [code, (value >> 8) & 0xFF, value & 0xFF];
+  return [0x79, 0x78, ...body, crc8(body), 0x0A, 0x0D];
+};
+
+export async function load(bytes, plant) {
+  const { instance } = await WebAssembly.instantiate(bytes, {});
+  const wasm = instance.exports;
+  wasm._initialize?.();
+  if (!wasm.fits()) throw new Error('robot.wasm and plant.json do not belong together');
+  new Float64Array(wasm.memory.buffer, wasm.params_at(), plant.params.length).set(plant.params);
+  return new Robot(wasm, plant);
+}
+
+export class Robot {
+  constructor(wasm, plant) {
+    this.wasm = wasm;
+    this.plant = plant;
+    this.view = new Float64Array(wasm.memory.buffer, wasm.view_at(), 20);
+    this.rx = new Uint8Array(wasm.memory.buffer, wasm.rx_at(), RX_PER_STEP);
+    this.powerOn(1);
+  }
+
+  /** Switched on, held upright by hands. */
+  powerOn(seed) {
+    this.wasm.power_on(this.plant.roll, this.plant.pitch, seed, 0);
+    this.steps = 0;
+    this.pending = [];
+    this.direction = DIRECTIONS.none;
+    this.held = true;
+    this.ran = false;            // it has balanced since it was switched on
+    this.turns = [0, 0, 0];      // how far each wheel has turned: A, B, drive
+  }
+
+  get seconds() { return this.steps * STEP; }
+  get lean() { return [this.view[0], this.view[1]]; }
+  get heading() { return this.view[2]; }
+  get running() { return this.view[9] !== 0; }
+  get reason() { return this.view[10]; }
+  get fallen() { return Math.abs(this.view[0]) > 30 || Math.abs(this.view[1]) > 30; }
+
+  start() { this.pending.push(...key(1)); }
+  stop() { this.pending.push(...key(2)); }
+  letGo() { this.held = false; this.wasm.hold(0); }
+  /** A turn by an angle, plus to the left. */
+  turn(degrees) { this.pending.push(...command(0x10, Math.round(degrees * 10))); }
+  endTurn() { this.pending.push(...command(0x11, 0)); }
+  push(roll, pitch, yaw, seconds) { this.wasm.push(roll, pitch, yaw, Math.round(seconds / STEP)); }
+
+  /** The direction whose key is held. */
+  drive(direction) {
+    if (direction !== this.direction) {
+      this.direction = direction;
+      this.pending.push(...joystick(direction));
+    }
+  }
+
+  step() {
+    if (this.steps % HEARTBEAT === 0 && this.pending.length === 0) this.pending.push(...joystick(this.direction));
+    const bytes = this.pending.splice(0, RX_PER_STEP);
+    this.rx.set(bytes);
+    this.wasm.step(bytes.length, 0);
+    this.steps++;
+    this.ran ||= this.running;
+    this.turns[0] += this.view[3] / COUNTS.a;
+    this.turns[1] += this.view[4] / COUNTS.b;
+    this.turns[2] += this.view[5] / COUNTS.drive;
+  }
+}

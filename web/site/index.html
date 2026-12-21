@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Balance Control: a robot on one wheel, in your browser</title>
+<meta name="description" content="Drive a one-wheeled robot with two reaction wheels. The robot's own firmware runs in the page on a model fitted to the real one, next to recordings of real runs.">
+<meta property="og:title" content="A robot on one wheel. Drive it.">
+<meta property="og:description" content="The robot's own firmware, in your browser, on a model fitted to the real robot. And real runs to watch.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/preview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt=""><span>Balance Control</span></a>
+  <a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot">The project on GitHub</a>
+</header>
+<main>
+  <div class="intro">
+    <h1>A robot on one wheel. Drive it.</h1>
+    <p>Nothing holds it up but three motors. Its own firmware runs in this page, on a model fitted to the real robot.</p>
+  </div>
+
+  <div class="modes" role="group" aria-label="What is shown">
+    <button id="mode-sim" aria-pressed="true">Drive it <small>simulated</small></button>
+    <button id="mode-run" aria-pressed="false">Real runs <small>recorded</small></button>
+  </div>
+
+  <div class="stage">
+    <section class="picture" aria-label="The robot">
+      <canvas id="scene" role="img" aria-label="The robot in three dimensions: one drive wheel below a plate, two clear reaction wheels above it in a V. Drag to look from another side."></canvas>
+      <p id="source" class="pill"></p>
+      <button id="wake" class="primary wake" hidden>Start</button>
+      <div class="words">
+        <p id="status" class="status" role="status">Loading…</p>
+        <p class="hint">Leans up to 10° are drawn 4 times larger. Drag to look from another side.</p>
+      </div>
+    </section>
+
+    <section class="plots" aria-label="What it does, over time">
+      <canvas id="plots" role="img" aria-label="Plots of the leans, the heading and the speeds of the three wheels"></canvas>
+    </section>
+  </div>
+
+  <section id="sim-controls" class="controls" aria-label="Controls">
+    <div class="pad" role="group" aria-label="Drive: hold a button, or an arrow key">
+      <button data-drive="forward" class="up">Forward</button>
+      <button data-drive="left" class="left">Turn left</button>
+      <button data-drive="right" class="right">Turn right</button>
+      <button data-drive="back" class="down">Back</button>
+    </div>
+    <div class="row">
+      <button id="quarter-left">Quarter turn left</button>
+      <button id="quarter-right">Quarter turn right</button>
+      <button id="shove">Give it a push</button>
+      <button id="again">Stand it up again</button>
+    </div>
+    <p class="note">Hold a button or an arrow key. It turns only by speeding up both reaction wheels together, so a quarter turn takes 10 to 30 seconds.</p>
+  </section>
+
+  <section id="run-controls" class="controls" aria-label="Recorded runs" hidden>
+    <div id="runs" class="runs" role="group" aria-label="Which run"></div>
+    <div class="row">
+      <button id="play">Pause</button>
+      <label class="seek">Time <input id="seek" type="range" min="0" max="1" step="0.01" value="0"></label>
+      <output id="clock"></output>
+    </div>
+    <p id="run-text" class="note"></p>
+  </section>
+
+  <div class="row options">
+    <label>Speed <select id="pace"><option value="1">Real</option><option value="0.25">A quarter</option><option value="0.05">A twentieth</option></select></label>
+    <button id="view">Look from the front</button>
+  </div>
+
+  <section class="how">
+    <h2>How it stands</h2>
+    <dl>
+      <div class="roll"><dt>Sideways</dt><dd>Nothing can roll sideways. The two reaction wheels speed up against each other and push the body the other way. They push only while they change speed, and they run out of speed.</dd></div>
+      <div class="pitch"><dt>Front to back</dt><dd>The drive wheel rolls under the body, as a hand moves under a broom it balances.</dd></div>
+      <div class="yaw"><dt>Turning</dt><dd>The same two reaction wheels, both the same way. Turning and standing share two motors, and standing comes first.</dd></div>
+    </dl>
+  </section>
+
+  <section class="how">
+    <h2>What is real here</h2>
+    <ul>
+      <li><strong>The control law is the robot's.</strong> The open firmware <span id="version"></span> is compiled for the browser from the same files, unchanged, and gets the frames the app sends.</li>
+      <li><strong>The body is a model.</strong> It was fitted to recordings of the real robot: weight, motors, belt slack, tyre. It is close, not exact, and kinder than a real floor.</li>
+      <li><strong>The real runs are measurements</strong>, about 200 a second, from the project's <a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/tree/main/docs/research/data-pack">data pack</a>. The version simulated here has not run on the robot yet; each recording names the version it was made with.</li>
+      <li><strong>The picture is our own drawing</strong>, without the shrouds of the reaction wheels. Only the drive wheel's size and the sensor's height are measured. The speed of the reaction wheels counts 4096 steps a turn, from the robot's documents.</li>
+    </ul>
+    <p>This page sends nothing to a robot, loads nothing from elsewhere and keeps nothing about you.</p>
+  </section>
+</main>
+<footer>
+  <p>MIT licence. Drawn with <a href="three/LICENSE">three.js</a>, MIT licence, © three.js authors.</p>
+</footer>
+<noscript><p>This page needs JavaScript and WebGL.</p></noscript>
+</body>
+</html>

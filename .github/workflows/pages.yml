@@ -1,0 +1,70 @@
+name: Demo page
+
+# Builds the public demo page (web/), checks that its robot is the firmware's own and that the page works in a browser, and publishes it on GitHub Pages.
+# Published only from main, and only if every check passed. Nothing is committed: the page is made from the sources each time.
+
+on:
+  push:
+    branches: [main]
+    paths: &what
+      - web/**
+      - model/export/robot.glb
+      - firmware/**
+      - docs/research/data-pack/incoming/**
+      - .github/workflows/pages.yml
+  pull_request:
+    paths: *what
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Compiler, numpy and three.js, all at fixed versions
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --only-binary=:all: -r web/requirements.txt
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+          npm ci --prefix web --ignore-scripts
+      - name: Build
+        run: python3 web/build.py
+      - name: The robot in the page is the firmware's own robot
+        run: python3 web/check.py
+      - name: The page works in a browser
+        run: node web/look.mjs
+        timeout-minutes: 5
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: web/dist
+
+  publish:
+    name: Publish
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

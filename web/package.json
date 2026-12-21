@@ -1,0 +1,10 @@
+{
+  "name": "balance-control-demo",
+  "private": true,
+  "description": "The demo page's one dependency. Nothing here runs when it is installed.",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "three": "0.188.0"
+  }
+}
