@@ -191,7 +191,7 @@ def predict(p, data, sub=2):
         wd = w * math.sqrt(max(1 - z * z, 1e-9))
         e, co, si = math.exp(-z * w * h), math.cos(wd * h), math.sin(wd * h)
         vr, ar = np.zeros(n), np.zeros(n)
-    most, reach = p.get("tyre", (0.0, 1.0))
+    most, reach, fades = (*p.get("tyre", (0.0, 1.0)), 0.0)[:3]   # the third (S25): the speed, counts a tick, at which half of it is left (dyn.tyre)
     rolled = np.zeros(n)
     whole, part = int(p["lag"]), p["lag"] - int(p["lag"])
     torque, gap, wheel, felt, gone = (np.zeros(n) for _ in range(5))
@@ -227,7 +227,7 @@ def predict(p, data, sub=2):
                 d, dd = vr - x, ar
                 swayed, ar = x + e * (d * co + (dd + z * w * d) / wd * si), e * (dd * co - (w * w * d + z * w * dd) / wd * si)
             if k >= BEFORE:
-                rate = rate + (W2 * lean + p["cv"] * new - most * rolled / reach) * h + p["c"] * ((swayed - vr) if springy else (new - felt))
+                rate = rate + (W2 * lean + p["cv"] * new - most * rolled / reach / (1 + (x / fades) ** 2 if fades else 1)) * h + p["c"] * ((swayed - vr) if springy else (new - felt))
                 lean = lean + rate * h
             felt = new
             if springy:

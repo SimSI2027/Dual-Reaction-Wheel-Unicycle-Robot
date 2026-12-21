@@ -56,3 +56,20 @@ standing, the wheel and the rocking in the last minute are within the real sprea
 
 **Not met, and left standing**: `soak.py`. 47 of 200 robots are stopped within 20 minutes, 43 of them as they brake from one of the 20 drives of 2 s (1.3 % of those drives). 2.0.2 on the same model: 28 of 48 in 8 minutes; 2.0.3: 4 of 48 before
 the drive was held to 8, 8 of 192 after. The model carries its fit beyond the data there (no drive over 1.1 s was ever recorded). Bench day 7 has no such drive.
+
+**The acceptance campaign, by hand, on the final sources** (commit of step 3 and the delay proof after it): host tests, all 25 and the replay; model tests M1 to M21, PORT, BODY, FLOOR, HANDS, CLOCK, SMOKE, ATT, R5, R6, R9: pass.
+`design_control.py --check`: pass. Monte Carlo: 199 of 200, 995 of 1000 (needs 98.5 %); older drive model, reported only: 180 of 200. Faults: 400 robots, 0 wrong. `rare_robots.py`, `bench_day_runs.py` (200), `hand_starts.py`,
+`sensitivity.py`, `false_stops.py` (400), `delay_proof.py`, `delay_budget.py --check`, `test_pattern.py` (200 robots: 1200 of 1200 quarter turns within 5 deg, none given up), `heading_hold.py` (see above),
+`test_compare_firmware.py --must`: pass. On the emulated chip: `test_target.py`, `test_power.py`, `fuzz.py`, `test_rules.py` (25 faults): pass. Toolkit: 619 tests and ruff, pass. App: 1111 tests, pass.
+Demo page: `web/build.py`, `check.py`, `check.mjs`: pass, after its count of plant numbers was brought up to 91 (it had been 85 since step 2's model: the page did not build from that commit on).
+**`soak.py`: not met** (above).
+Also `test_bench_day.py`, `test_push_runner.py`, `test_sensor_delay.py`, `test_sensor_filter.py`, `test_export_chain.py`, `test_refit.py` (after `belt.py` learned the tyre's third number), `test_fill_and_build.py`, `budget.py`: pass.
+
+**The build**: `fill_and_build.py`: GO. **2.0.3 for the whole chip, 79,372 bytes, SHA-256 `de9af2a87a64818c190ab035cfae04080aee2204a80c519c5cd8f9a791fcbf28`**; on the emulated chip, sensor 8.1 ms late, it confirmed itself lying down, stood 20 s, took a push (1.3 deg), drove 0.20 m and stopped.
+Longest step on the emulated chip 1.68 ms of 2.0 (2.0.2: 1.60; `BUDGET.md`); flash 41,972 bytes of 112,128.
+
+## Step 4: bench day 7
+
+[BENCH-DAY-7](BENCH-DAY-7.md): write 2.0.3, then the pattern three times, the first without the USB cable (plug changed only with the switch off), the same automatic pattern and rules as bench day 6.
+No long drives. The way back: 2.0.2 with its sum.
+
