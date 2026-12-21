@@ -89,6 +89,22 @@ After the change: host tests (all), M1 to M21 and the rest of the model group, M
 it confirmed itself lying down, stood 20 s, took a push (1.3 deg), drove 0.20 m and stopped. Longest step 1.68 ms of 2.0; flash 41,960 bytes. **This sum replaces the first one**;
 BENCH-DAY-7 and the ledger carry it.
 
+**The nightly campaign again, on that commit**: two things are still red besides the soak step, and both are left standing with a question:
+
+- **M9, floor 1, 360 deg: 2.43 deg in 19 of 20 on Linux** (gcc and clang; on Windows 1.66 with the same seeds 0 to 19: the floating point differs, so does every run after
+  a few seconds). On 200 seeds 2.0.3 ends within 2 deg in 96 % (95th percentile 1.90; 2.0.2: 1.31). Where the rest comes from, measured: the firmware arrives on its own
+  target to within 0.05 deg in the worst runs; the gap is the gyro's heading against the truth, which grows through the minute of turning (seed 109: 1.5 deg at 40 s,
+  2.1 at arrival, 3.0 a minute later), as much for 2.0.2 (spread of that gap 1.05 deg in both). Without jolts, wobble and arc both end 0.35 deg short on average,
+  spread 0.92 (2.0.3) and 0.67 (2.0.2). Tried and dropped, each on 200 seeds: arrival only once the wheels are let down to 0 (6 over 2 deg, no better); no learning of
+  the gyro's bias between the bursts of a turn (8, the same); none at all (19 and 26: worse, it is needed); 0.4 or 0.3 instead of 0.6 (no better; 0.4 worse turning right).
+  Judging on 100 seeds would pass (1.72) but changes the owner's method (Q23: seeds 0 to 19), so it was not done. **Question Q60.** The robot never turns more than 90 deg by angle
+  (the app offers 15, 45 and 90).
+- **`test_refit.py`, second session: "better" on Linux**, for the same robot: the drive measure fell from 2.44 to 2.12 (13 %). Locally, four pairs of seeds: the same, worse, worse,
+  the same; never better. The drive measure of two held-out runs spreads from 2.12 to 2.51 across seeds of one robot. This is Q59 again, in another measure: the
+  verdict rule of `refit.py` judges real sessions too, so it is the owner's to change. **Q59 widened**; the step stays red.
+
+Nothing of the firmware changed after the second build; its sum stands.
+
 ## Step 4: bench day 7
 
 [BENCH-DAY-7](BENCH-DAY-7.md): write 2.0.3, then the pattern three times, the first without the USB cable (plug changed only with the switch off), the same automatic pattern and rules as bench day 6.

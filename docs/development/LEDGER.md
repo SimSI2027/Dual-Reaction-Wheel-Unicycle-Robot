@@ -368,7 +368,7 @@ Log: [S25-LOG](../firmware/S25-LOG.md). Not released.
 - **Looser tests, each with a reason** (08-acceptance): M6 asks for 7 instead of 10 (the drive is held to 8, Q58); M2 front to back with three seeds, 1 of 27 may be lost; `heading_hold.py` counts 75° as lost, was 20.
 - **Not met**: `soak.py`. Drives of 2 s still end in a stop about once in 80 in simulation (2.0.2: far more often), beyond what any recording covers. No long drives on the robot until one is recorded (Q58). **The nightly campaign's soak step is red for that reason** (5 of 48, limit 4); every other step is meant to be green.
 - The app knows 2.0.3's gains.
-- **After the nightly campaign** (CI, Linux): full turns arrived within 1° by the gyro, which after 360° is up to 1.5° off; a turn of more than 135° now arrives within 0.6° (M9). `test_refit.py`'s made-up robot leaves out the wander, which the fit does not cover (Q59 for real sessions). **2.0.3 was built again: 79,360 bytes, the sum above**; the first sum is void.
+- **After the nightly campaign** (CI, Linux): full turns arrived within 1° by the gyro, which after 360° is up to 1.5° off; a turn of more than 135° now arrives within 0.6° (M9). `test_refit.py`'s made-up robot leaves out the wander, which the fit does not cover (Q59 for real sessions). **2.0.3 was built again: 79,360 bytes, the sum above**; the first sum is void. Still red in that campaign, each with a question for the owner: soak (Q58), M9's full turn on Linux (Q60: 96 % within 2°, the gyro's heading over a minute), the refit's verdict on two runs (Q59). No full turns on the robot; quarter turns are not affected.
 
 ## 5. Next, in this order
 
