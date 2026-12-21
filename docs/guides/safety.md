@@ -93,6 +93,10 @@ raised twice, the frame list grew from 6 to 10, and the app was added.
 - **Open firmware 2.x** (owner's work order, 2026-12-16): behind an experimental setting, off by default, and only after a 2.x version was read in
   the same connection, the app may show its pages 5 and 6, set its two drive belt values (RAM only, within bounds) and ask for turns by
   ±15°, ±45° or ±90° in a supervised run. Saving, updating and runs over 30 s stay forbidden ([details](../devices/unicycle/protocol.md#open-firmware-2x-from-app-062-experimental)).
+- **The test pattern** (owner's approval, 2026-12-21, given via the CoS): in a supervised run with a firmware 2.x the app may play one fixed pattern by itself (stand, forward 1 s, back 1 s,
+  turns by 90°, stand, stop), so **movement frames with no key held**, and runs of up to 420 s. It is switched on by hand, starts only through the normal arming flow and counts three runs.
+  Space, Esc, B, STOP, a spoken "stop" and every stop of the app and the firmware end it at once and nothing more of it is sent. It sends no frame that the app may not send otherwise.
+  The arming checklist, the owner at the switch and two metres of room stay as they are.
 - One attempt at a 360° turn in short bursts may use one run of up to 90 s (one attempt, not a standing limit).
 
 ### One session of writing the unicycle's chip (2026-12-14, over)

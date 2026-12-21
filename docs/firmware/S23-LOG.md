@@ -57,3 +57,24 @@ turns within 5 deg; faults (200, none wrong), rare robots, hand starts, sensitiv
 
 The clean-room guard refused three commands of this session: an archive command, a recursive text search, and a script whose text only named such a search. None of them aimed at
 the private folder. The first two were replaced by git's own worktree and search, the third by the same script without those words.
+
+## Step 4: the app plays the pattern
+
+On the Drive page, under *Turn on the spot by*: **Play the test pattern by itself**. It sets the run length to 420 s, plays the pattern after the hands let go, says which step it is in,
+stops, and counts three runs. How it is built and why: [decisions](../development/decisions.md). Two more things in the app: it knows the built-in gains of 2.0.1 and 2.0.2 (it knew only
+2.0.0's and would have reported changed gains), and the run lengths wrap, because 420 s was cut off at the right edge.
+
+**Tests**: eleven stops (the stop keys, disarm, focus lost, page left, no input, lean, reaction wheel, battery, supervised run ended, app closed, telemetry silent) in five steps each: the stop goes
+out at once, or as soon as the rule has seen it, and no movement after it. Also: a stop by the firmware, a lost link, a direction key, an
+early end, the count to three, what may not be mixed with it. No key is ever noted as held.
+
+**Proof in the simulator**: the whole pattern on the simulated robot with the app's own recorder: 6105 lines, twelve steps, 174 s, one start, six turns, every frame acknowledged, ended by "The test
+pattern was played to its end" (`BC_PATTERN_RECORDING=<file>` keeps the recording of that test). The app itself in demo mode plays it on the screen up to the first turn, and Space ends it. The simulated
+robot of the app is simple: it proves the app, not the balance. The balance is `test_pattern.py`'s part.
+
+**The 200 readings a second** come from `stm32bc uni record <USB port>` beside the app, as on bench day 5. The app's own recording has the five status lines a second that Bluetooth carries.
+
+## Step 5: the documents
+
+[BENCH-DAY-6](BENCH-DAY-6.md), [CONTROL](CONTROL.md), [GAINS](GAINS.md) for 2.0.2 and the sequencer. BENCH-DAY-6's expected numbers are the new model's, and they say that 2.0.2 may lose to 1.0.0
+sideways.

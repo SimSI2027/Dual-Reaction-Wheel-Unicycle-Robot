@@ -660,3 +660,16 @@ A **Firmware** card shows what the robot said about itself in this connection: s
 has a dead-man, the balance zeros in use and where they come from, its last report in words, its flags. Before it is read the
 card says so and promises nothing. The two zero commands are buttons that exist only when that firmware reported itself;
 whether one goes out is the safety controller's decision (decision 39), and the button's tooltip is its reason.
+
+## 50. The app plays the test pattern itself (2026-12-21)
+
+Bench day 6 asks for the same 200 s three times, from one hand release. A person who presses twelve keys by the clock makes three different runs. Approved by the owner; until then
+every movement needed a held key.
+
+- **One fixed list in the code** (`TestPattern.BenchDay6`), no editor and no file. A pattern that can be typed in is a way to send anything.
+- **It lives in the safety controller** (`SafetyController.Pattern.cs`) and gives it an intent, as a key does. So it goes through the same whitelist, the same gap between frames, the same
+  caps and the same stops. It has no way to write of its own, and `SourceGuardTests` see to that.
+- **Every stop ends it for good.** Nothing goes on after a stop; the run does not count. Eleven kinds of stop are tested in five steps each.
+- **A direction key ends the pattern but not the run**: somebody who takes hold of the controls wants to drive, and a robot that is stopped falls over.
+- **A step begins when the last one is over**: a turn when the firmware says so and both wheels are below 40, a drive with its first frame. Not by the clock alone, since a turn takes 13 to 28 s.
+- **It turns itself off** after three whole runs, when the link is lost, when the supervised run ends, and when another run length is chosen.

@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-20, night, end of F3 (section 4m; clean-room, no robot). **Open firmware 2.0.1 is built and tested on the PC, not on a robot: `build/bench-day-6/open-firmware-2.0.1-whole-chip.bin`, SHA-256 `26755abcf1336599588e19d0a29d2b728ddc87390deca914c0f918edb1acd4a1`.** 2.0.0 is still on the robot. In simulation 2.0.1 beats 1.0.0's real numbers (wheel peak 13 against 29, rocking 0.08° against 0.15° sideways and 0.25° against 0.28° front to back, 20 of 20 starts); front to back has no margin for the model's known error. **Next: bench day 6 ([plan](../firmware/BENCH-DAY-6.md)): one write, one test pattern three times, one comparison** (section 6). It needs the owner's flash approval and his yes for a run of up to 420 s, both typed on the day. Not released.
+Last update: 2026-12-21, end of S23 (section 4n; clean-room, no robot). **Open firmware 2.0.2 is built and tested on the PC, not on a robot: `build/bench-day-6/open-firmware-2.0.2-whole-chip.bin`, 78,472 bytes, SHA-256 `acf50b4627fda758ed9af9e0807db3a3b2ea430aa4f21303d74ab91c9f6a85b0`.** 2.0.0 is still on the robot; 2.0.1 is skipped. On the corrected model 2.0.2 rocks 0.24° front to back (1.0.0 on the robot: 0.27°), 0.18° sideways (0.15°: may lose), wheel peak 20 (29). **Next: bench day 6 ([plan](../firmware/BENCH-DAY-6.md))**: one write, then the app plays the test pattern three times, one comparison (section 6). It needs the owner's flash approval, typed on the day; runs of 420 s and the app's sequencer are approved.
 
 ## 1. Current state
 
@@ -328,6 +328,12 @@ Log: [S23-LOG](../firmware/S23-LOG.md).
   firmware and the app still end it at once; (3) the full turn is made as four turns of 90°. The flash approval is not among them: it is typed on the day.
 - **CD-20 done**: the owner had the lines of `.claude/CLAUDE.md` changed that named 1.0.0 as the robot's firmware (it is 2.0.x) and the run limits (3, 10, 30, 60, 120, 420).
 
+- **The model's gaps**: front to back closed (the tyre resists rolling, and slow pushes whose size is set, not explained); the heading's drift only in part (the tyre lets go as it rolls; 0.1° a second simulated, up to 0.35 on the robot; what twists the robot is open, Q56).
+- **2.0.2** (CD-27, CD-28): 2.0.1 loses to 1.0.0 front to back on that model (0.33° against 0.27°) and leaves a fifth of the quarter turns unfinished. 2.0.2 has a stiffer drive law, and a quarter turn takes 16 s in the middle instead of 34. Conditions of five model tests and of the soak test were changed, with reasons (08-acceptance).
+- **The app plays bench day 6's pattern by itself** ("Play the test pattern by itself" on the Drive page). It knows the gains of 2.0.1 and 2.0.2.
+- **The robot stayed switched off.** The owner allowed all testing for the night; the write was not made (it is typed on the day, and the tool is not in reach of this mode) and nothing was sent.
+- **Open**: Q56; `.claude/CLAUDE.md` does not name the sequencer yet (the owner's to add).
+
 ## 5. Next, in this order
 
 **The open-firmware series** (owner's plan, 2026-12-14):
@@ -354,9 +360,10 @@ Log: [S23-LOG](../firmware/S23-LOG.md).
 | F2 | section 4j: the delay computed and proven, the start checks for one person, the held-start rule, the plan for day 4 ([F2-LOG](../firmware/F2-LOG.md)) | done, 2026-12-20 |
 | Bench day 4 | 2.0.0 written and confirmed, **sensor check NOT CONFIRMED twice, never started**; 1.0.0 back (section 4k) | done, 2026-12-20 |
 | Bench day 5 | 2.0.0 written and stays; stood 3, 10, 30, 60 and 120 s; 11 of 18 starts ended within 5 s; findings and top five (section 4l) | done, 2026-12-20 |
+| S23 | section 4n: the model's gaps, 2.0.2, the app's sequencer ([S23-LOG](../firmware/S23-LOG.md)) | done, 2026-12-21 |
 | F3 | section 4m: 2.0.1 from the recordings, the wheel limits, the plan for day 6 ([F3-LOG](../firmware/F3-LOG.md)) | done, 2026-12-20 |
 | ~~clean-room tuning session~~ (was F3) | [BD5-FINDINGS](../firmware/BD5-FINDINGS.md): the five changes, from the data pack (d to i) and simulation; the reaction-wheel limits from the motors' measured capability (command against speed in the recordings); a 2.0.1 build. **Minimal testing** (owner): a robot test only for what was never tested | no |
-| **Next: bench day 6** ([plan](../firmware/BENCH-DAY-6.md)) | 2.0.1 written; one test pattern three times; the comparison with 1.0.0; and, as before, only what was never tested: the new build's start and its turns, CD-19 (link loss); CD-20 (the owner); **a write needs a new flash approval** | yes |
+| **Next: bench day 6** ([plan](../firmware/BENCH-DAY-6.md)) | 2.0.2 written; one test pattern three times, played by the app; the comparison with 1.0.0; and, as before, only what was never tested: the new build's start and its turns, CD-19 (link loss); CD-20 (the owner); **a write needs a new flash approval** | yes |
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
 
 **Later, after 2.0.0 balances (the owner's list, 2026-12-20; not before):** the simulator and the model with the reaction wheels exposed and visibly spinning; a GitHub demo page where visitors drive the robot and see every wheel react;
@@ -385,6 +392,6 @@ The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadma
 
 **Next: bench day 6 (bench mode, started by the owner; the owner at the robot)**
 
-> Read .claude/CLAUDE.md, docs/development/LEDGER.md (sections 3, 4m and 5), docs/firmware/BENCH-DAY-6.md and docs/firmware/F3-LOG.md (its "Finish"). No forks, subagents or parallel workers.
-> 2.0.0 is on the robot; 2.0.1 is built by `python firmware/scripts/fill_and_build.py` (GO, the checksum in BENCH-DAY-6). Follow BENCH-DAY-6: the owner's flash approval and his yes after the checksum, then his yes for a run of up to 420 s, then the test pattern three times with the arming checklist confirmed point by point each time, all recorded at 200 Hz, then `compare_firmware.py ... --new "open 2.0.1" --pattern 10 60` against the three runs of 1.0.0.
-> Look first at rocking front to back, the heading while it stands, and the first forward second. Log as BD6-LOG; ledger at the end.
+> Read .claude/CLAUDE.md, docs/development/LEDGER.md (sections 3, 4n and 5), docs/firmware/BENCH-DAY-6.md and docs/firmware/S23-LOG.md. No forks, subagents or parallel workers.
+> 2.0.0 is on the robot; 2.0.2 is built by `python firmware/scripts/fill_and_build.py` (GO, the checksum in BENCH-DAY-6). Follow BENCH-DAY-6: the owner's flash approval and his yes after the checksum, then the test pattern three times, played by the app ("Play the test pattern by itself"; 420 s and the sequencer are approved), with the arming checklist confirmed point by point each time, all recorded at 200 Hz, then `compare_firmware.py ... --new "open 2.0.2" --pattern 10 60` against the three runs of 1.0.0.
+> Look first at rocking sideways, the heading while it stands, and the first forward second. Log as BD6-LOG; ledger at the end.
