@@ -1,0 +1,7 @@
+run,session,firmware,settings,features,start_rec_s,seconds_on,roll_at_start,pitch_at_start,peak_fly,peak_drive,firmware_reason_after,started_by,ended_by,keys,note,source,rate_hz
+2026-12-20-d-00,2026-12-20-d,open 2.0.0,400 500 350 300 30 | 602 910 375 1500 560 | 60 20 10 45 15,7,1089.129,3.09,2.98,0.72,27,3,0,app (start (Enter key)),app (time limit),,,usb,200
+2026-12-20-d-01,2026-12-20-d,open 2.0.0,400 500 350 300 30 | 602 910 375 1500 560 | 60 20 10 45 15,7,1181.035,2.85,2.96,0.56,52,3,0,app (start (Enter key)),app (safety),,,usb,200
+2026-12-20-d-02,2026-12-20-d,open 2.0.0,400 500 350 300 30 | 602 910 375 1500 560 | 60 20 10 45 15,7,1266.363,10.01,2.65,1.18,34,4,0,app (start (Enter key)),app (time limit),,,usb,200
+2026-12-20-d-03,2026-12-20-d,open 2.0.0,400 500 350 300 30 | 602 910 375 1500 560 | 60 20 10 45 15,7,1338.051,29.99,2.62,0.06,42,5,0,app (start (Enter key)),app (time limit),,,usb,200
+2026-12-20-d-04,2026-12-20-d,open 2.0.0,400 500 350 300 30 | 602 910 375 1500 560 | 60 20 10 45 15,,1463.368,2.10,2.90,0.50,46,2,,app (start (Enter key)),app (safety),,,bluetooth,4.8
+2026-12-20-d-05,2026-12-20-d,open 2.0.0,400 500 350 300 30 | 602 910 375 1500 560 | 60 20 10 45 15,,1523.845,2.12,3.10,1.20,50,2,,app (start (Enter key)),app (safety),,,bluetooth,4.8

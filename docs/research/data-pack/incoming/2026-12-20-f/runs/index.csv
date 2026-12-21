@@ -1,0 +1,4 @@
+run,session,firmware,settings,features,start_rec_s,seconds_on,roll_at_start,pitch_at_start,peak_fly,peak_drive,firmware_reason_after,started_by,ended_by,keys,note,source,rate_hz
+2026-12-20-f-00,2026-12-20-f,open 2.0.0,400 500 350 300 30 | 602 910 375 1500 560 | 60 20 10 45 15,7,106.410,3.47,3.01,0.61,64,4,0,app (start (Enter key)),app (safety),,,usb,200
+2026-12-20-f-01,2026-12-20-f,open 2.0.0,400 500 350 300 30 | 602 910 375 1500 560 | 60 20 10 45 15,7,350.504,1.81,3.00,1.11,60,5,11,app (start (Enter key)),app (safety),,,usb,200
+2026-12-20-f-02,2026-12-20-f,open 2.0.0,400 500 350 300 30 | 602 910 375 1500 560 | 60 20 10 45 15,7,508.379,3.62,2.82,0.17,64,6,11,app (start (Enter key)),app (safety),,,usb,200
