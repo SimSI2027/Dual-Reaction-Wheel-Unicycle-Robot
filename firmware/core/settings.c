@@ -15,11 +15,11 @@ typedef struct { uint32_t lo, hi, def; } gain_t;
 
 static const gain_t GAIN[SETTINGS_GAINS] = {
     /* page 1: sideways balance (reaction wheels, differential) */
-    {240, 720, 480}, {300, 900, 600}, {150, 600, 350}, {0, 800, 300}, {0, 30, 30},
+    {360, 1080, 720}, {450, 1350, 900}, {300, 900, 600}, {0, 800, 100}, {0, 30, 10},
     /* page 2: front-to-back balance and drive (drive wheel) */
-    {220, 660, 440}, {250, 750, 500}, {90, 270, 180}, {0, 500, 200}, {0, 900, 560},
+    {310, 930, 620}, {280, 840, 560}, {100, 300, 200}, {0, 500, 250}, {0, 900, 300},
     /* page 3: heading (reaction wheels, common) and turns */
-    {20, 90, 60}, {10, 100, 20}, {0, 10, 10}, {10, 45, 45}, {5, 15, 15},
+    {20, 90, 60}, {10, 100, 20}, {0, 10, 10}, {10, 90, 90}, {5, 30, 25},
 };
 
 /* Page 6: the slack of the drive belt in 0.1 counts of its encoder (0: none, no take-up); the drive command's largest change a tick. */

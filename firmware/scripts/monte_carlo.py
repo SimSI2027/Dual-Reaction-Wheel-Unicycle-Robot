@@ -70,11 +70,11 @@ def robot(number: int, belt: tuple[float, float] | None = None) -> tuple[dict, d
         tyre = np.random.default_rng(590000 + number)
         most, reach, counts, viscous, _ = p["side"]["patch"]
         p["side"]["patch"] = [most * tyre.uniform(0.6, 1.4), reach * tyre.uniform(0.7, 1.3), counts * tyre.uniform(0.7, 1.9), viscous * tyre.uniform(0.5, 2.0), tyre.uniform(-35.0, 45.0)]
-        p["pitch"]["tyre"] = [tyre.uniform(8.0, 40.0), tyre.uniform(15.0, 60.0)]
-        p["sense"]["unrest"] = [tyre.uniform(6.0, 18.0), tyre.uniform(6.0, 18.0), tyre.uniform(0.7, 1.4)]
+        p["pitch"]["tyre"] = [tyre.uniform(25.0, 85.0), tyre.uniform(15.0, 50.0), tyre.uniform(3.0, 8.0)]
+        p["sense"]["unrest"] = [tyre.uniform(2.0, 14.0), tyre.uniform(4.0, 12.0), tyre.uniform(0.6, 3.0)]
         if "wander" in p["sense"]:  # bench day 6 (S25, data pack results/turning.md): a rolling wheel turns the body, a twist wanders, and the accelerometer's zero is off
             p["side"]["kyv"] = tyre.uniform(-26.0, -4.0)
-            p["sense"]["wander"] = [tyre.uniform(8.0, 25.0), tyre.uniform(8.0, 22.0), tyre.uniform(0.03, 0.06)]
+            p["sense"]["wander"] = [tyre.uniform(3.0, 15.0), tyre.uniform(8.0, 22.0), tyre.uniform(0.03, 0.06)]
             p["sense"]["tilt"] = [tyre.uniform(1.4, 3.0), tyre.uniform(-1.2, 0.2)]
     noise = math.exp(rng.uniform(math.log(0.5), math.log(2.0)))
     for name in ("gyro_roll", "gyro_yaw", "angle", "jolt_roll", "jolt_pitch", "jolt_yaw"):

@@ -41,7 +41,7 @@ A wound-up cable would push back: less for more to the left. It does not show. A
 ## What the model takes
 
 ```json
-{"kz": 2.6, "kyv": -18.0, "patch": [405.0, 3.3, 64.0, 2.2, 20.0], "wander": [15.0, 15.0, 0.04], "tilt": [2.2, -0.5], "tyre": [24.0, 35.0]}
+{"kz": 2.6, "kyv": -18.0, "patch": [405.0, 3.3, 64.0, 2.2, 20.0], "unrest": [5.0, 8.0, 2.5], "wander": [5.0, 15.0, 0.04], "tilt": [2.2, -0.5], "tyre": [60.0, 30.0, 4.0]}
 ```
 
-`tilt` is the misfit. `wander`: a push that wanders about the vertical, 15 deg/s2 and 15 more for each count a tick, over about 4 s: chosen from the scatter above, not fitted. `tyre` (what resists rolling, tyre.md had 36 over 25 counts): the drives of these runs fit 28 over 36, and the pattern's drive went as far as it did (2800 counts) with about 10 to 28.
+`tilt` is the misfit. `wander`: a push that wanders about the vertical, 5 deg/s2 and 15 more for each count a tick, over about 4 s: chosen from the scatter above, not fitted. `unrest` (slow pushes: deg/s2 front to back, sideways, and up to how many Hz) was 14, 16 and 1 (S23): with that a simulated 2.0.2 rolled to and fro over 480 counts in the first nine seconds, the robot over 78 to 215. Chosen by playing 2.0.2 against 16 calm stretches of 9 s of the real runs. `tyre` (what resists rolling, tyre.md had 36 over 25 counts): 60 over 30 counts standing, and half of it at 4 counts a tick. Standing needs that much, and the pattern's drives went as far as they did (2800 counts) only with less than half of it.

@@ -70,7 +70,7 @@ class Firmware:
         return list(self._out), bytes(self._usb[: self._out[4]])
 
     def geometry(self, metres_per_count: float, height: float) -> None:
-        """What board_config.h would tell the firmware; stays until told otherwise. Without it: the built-in 0.0002 and 0.15 m."""
+        """What board_config.h would tell the firmware; stays until told otherwise. Without it: the built-in sizes, as measured on bench day 2."""
         self.lib.sim_geometry(ctypes.c_double(metres_per_count), ctypes.c_double(height))
 
     def effort(self, off: bool = False) -> None:

@@ -14,10 +14,15 @@ for folder in ("scripts", "tests/model"):
     sys.path.insert(0, str(FW / folder))
 
 from chip import Chip, Reset  # noqa: E402
+import world as worlds  # noqa: E402
 
 IRQ_TICK, IRQ_MS = 40, 54
 UPRIGHT, LYING = [0, 0, 0, 286, 857, 16359], [0, 0, 0, 0, 16300, 1600]   # the sensor's counts at rest
 IDLE = 1500   # instructions of the main loop run between two ticks; the rest of the time is skipped
+
+# The programs tested here are built for an invented board (tests/board/invented_values.h: wheel radius 75 mm, 2356 counts a turn, sensor at 200 mm), so the simulated
+# robot around them has that board's sizes and not the real ones world.py has since S25.
+worlds.METRES_PER_DRIVE_COUNT, worlds.SENSOR_HEIGHT_M = 2 * 3.14159265 * 0.075 / 2356, 0.2
 
 
 def crc16(data: bytes) -> int:

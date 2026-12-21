@@ -130,7 +130,7 @@ def understood(chip, firmware) -> None:
 def twin(rng, ticks: int) -> tuple[int, int]:
     chip, firmware = firmware_chip()
     pc = GIVEN[1]
-    pc.lib.attitude_configure(ctypes.byref(t.SensorPlace(0, 1, 1, -1, float(f32(75) * f32(0.001) * f32(6.2831853) / f32(2356)), float(f32(200) * f32(0.001)))))
+    pc.lib.attitude_configure(ctypes.byref(t.SensorPlace(0, 1, 1, -1, float(f32(75) * f32(0.001) * f32(6.2831853) / f32(2356)), float(f32(200) * f32(0.001)), *t.MISFIT)))
     pc.power_on()
     sent, usb, on, starts, recent = 0, b"", False, 0, b""
     skipped = len(chip.usb_out)

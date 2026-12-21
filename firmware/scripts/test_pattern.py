@@ -52,8 +52,10 @@ def bench_robot(number: int):
     day = np.random.default_rng(690000 + number)
     p["floor"] = 1.0
     p["side"].update(kz=2.6, kyv=-18.0, patch=[405.0, 3.3, 64.0, 2.2, float(day.normal(20.0, 12.0))])
-    p["pitch"]["tyre"] = [day.uniform(10.0, 28.0), day.uniform(25.0, 60.0)]
-    p["sense"].update(wander=[15.0, 15.0, 0.04], tilt=[2.2, -0.5])
+    p["pitch"]["tyre"] = [day.uniform(55.0, 90.0), day.uniform(20.0, 40.0), day.uniform(3.0, 5.0)]
+    p["sense"].update(wander=[5.0, 15.0, 0.04], tilt=[2.2, -0.5], unrest=[5.0, 8.0, 2.5])
+    for name in ("gyro_roll", "jolt_roll"):
+        p["sense"][name] *= 0.6  # the four starts of that day were calmer sideways than the runs the noise came from
     return p, extra
 
 

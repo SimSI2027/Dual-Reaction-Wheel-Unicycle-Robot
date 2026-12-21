@@ -62,11 +62,12 @@ def tyre(P, st, v, h):
     """How the tyre resists rolling, one substep, exact: with P['tyre'] = (deg/s2 the body gets once it rolls, counts) the resistance builds up over
     about that many counts after every reversal, like a spring, and then stays (Dahl's friction). st['roll_z']: how far it is built up, counts.
     The body gets it against the way the drive's encoder turns. Without P['tyre']: none, as the model was until 2026-12-21. Fitted by
-    scripts/tyre.py from every long run (results/tyre.md). Returns (new roll_z, deg/s2)."""
+    scripts/tyre.py from every long run (results/tyre.md). A third number (S25): the speed, counts a tick, at which half of it is left; the drives of
+    bench day 6 ran as if it were less than half of what standing needs. Returns (new roll_z, deg/s2)."""
     if 'tyre' not in P: return st.get('roll_z', 0.), 0.
-    most, reach = P['tyre']; end = np.sign(v) * reach
+    most, reach, fades = (*P['tyre'], 0.)[:3]; end = np.sign(v) * reach
     z = end + (st.get('roll_z', 0.) - end) * np.exp(-np.abs(v) * h / DT / reach) if v else st.get('roll_z', 0.)
-    return z, -most * z / reach
+    return z, -most * z / reach / (1 + (v / fades) ** 2 if fades else 1)
 
 def patch(S, side, v, h, floor):
     """How the floor holds the heading, one substep: with S['patch'] = (most, reach, counts, viscous, twist) the tyre's patch is twisted by the turning

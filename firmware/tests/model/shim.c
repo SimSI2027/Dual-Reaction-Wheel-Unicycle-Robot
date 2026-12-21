@@ -50,7 +50,7 @@ int32_t sim_effort_longest(void) { return effort.longest; }
    own numbers (world.py), so that a wrong measurement can be tried (scripts/sensitivity.py). The axes are the simulation's, as built in. */
 void sim_geometry(double metres_per_count, double height)
 {
-    const attitude_config_t told = {0, 1, 1, -1, (float)metres_per_count, (float)height};
+    const attitude_config_t told = {0, 1, 1, -1, (float)metres_per_count, (float)height, 0.0384f, -0.0087f};
     attitude_configure(&told);
 }
 

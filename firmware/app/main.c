@@ -56,7 +56,8 @@ static bool ee_busy(void *ctx) { (void)ctx; return hal_eeprom_busy(); }
 static const attitude_config_t SENSOR = {
     (uint8_t)BOARD_IMU_ROLL_AXIS, (uint8_t)BOARD_IMU_PITCH_AXIS, BOARD_IMU_ROLL_SIGN, BOARD_IMU_PITCH_SIGN,
     (float)BOARD_WHEEL_RADIUS_MM * 0.001f * 6.2831853f / (float)BOARD_DRIVE_COUNTS_PER_TURN,
-    (float)BOARD_IMU_HEIGHT_MM * 0.001f};
+    (float)BOARD_IMU_HEIGHT_MM * 0.001f,
+    (float)BOARD_IMU_MISFIT_ROLL_CD * 1.7453293e-4f, (float)BOARD_IMU_MISFIT_PITCH_CD * 1.7453293e-4f};
 
 /*
  * Five times a second the status line (TM-4), and the LED: dark for a moment

@@ -176,9 +176,14 @@ body rocked two to four times as much front to back. Fitted again from those run
 
 - `side.kyv` -18: a wheel that rolls turns the body, forward to the right, by 18 deg/s2 for each count a tick. It was -2.4.
 - `side.patch` 405, 3.3, 64, 2.2, +20: the tyre holds twice as much as thought while the wheel stands, and lets go nearly three times as fast while it rolls.
-- `sense.wander` [15, 15, 0.04]: a twist about the vertical that wanders (deg/s2; more for each count a tick; Hz). What it is, is open: the USB cable is possible.
+- `sense.wander` [5, 15, 0.04]: a twist about the vertical that wanders (deg/s2; more for each count a tick; Hz). What it is, is open: the USB cable is possible.
 - `sense.tilt` [2.2, -0.5]: how far the accelerometer's upright is from the gyro's, deg. In a turn the gyro then shows a pitch that is not there.
-- `tyre` 24 over 35 counts (was 36 over 25).
+- `sense.unrest` [5, 8, 2.5]: the slow pushes above are weaker and quicker than S23 had them (14, 16, 1), chosen on 16 calm stretches of the real runs.
+- `tyre` [60, 30, 4] (was [36, 25]): it resists more than thought while the wheel stands, and only half as much at 4 counts a tick. So a lean that suits 12 counts a tick drives it to 20.
+- The simulated sensor sits 165 mm above the floor and an encoder count is 0.067 mm, as measured on bench day 2; until S25 the tests had 150 mm and 0.2 mm.
 
-With this the simulated 2.0.2 plays the pattern as the robot did: `results/pattern-bd6-s25.md`, 80 robots beside the three real runs. What it still gets wrong: 31 of the 80 do not finish
-(all three real runs were still up when they ended), and in the drive the body rocks less than it did (0.48 against 0.80 degrees). It is the harder test, not the kinder one.
+With this the simulated 2.0.2 plays the pattern as the robot did: `results/pattern-bd6-s25.md`, 80 robots beside the three real runs.
+
+**Where it falls short**: in the middle robot the drive's swing (2° against the robot's 28 to 35) and the creep while standing (2° in a minute against 7 and 49) are too small; only a robot in twenty shows them as large. A twist the model does not know, the USB cable perhaps, may be the rest.
+
+**Where it is a guess**: no recording has a drive of more than 1.1 s. What it says of the wheel above some 10 counts a tick (the floor lets go, the body spins) is the fit carried on beyond the data.

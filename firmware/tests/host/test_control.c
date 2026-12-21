@@ -198,13 +198,15 @@ static void turns(void)
     /* the body follows: 30 deg a second, the floor stops it after each burst */
     e = NULL;
     for (int k = 0; k < 8000 && !e; k++) {
-        bool pushing = out.fly_a + out.fly_b < -500;
-        att.turn_rate += (pushing ? 4.0f : -4.0f);
-        att.turn_rate = att.turn_rate < 0.0f ? 0.0f : fminf(att.turn_rate, 40.0f);
+        /* 2.0.3: both ways. A turn's last burst goes past the target, for a floor that springs back; this one does not, so the turn has to come back by itself */
+        const int both = out.fly_a + out.fly_b;
+        if (both < -500) { att.turn_rate = fminf(att.turn_rate + 4.0f, 40.0f); }
+        else if (both > 500) { att.turn_rate = fmaxf(att.turn_rate - 4.0f, -40.0f); }
+        else { att.turn_rate = att.turn_rate > 0.0f ? fmaxf(att.turn_rate - 4.0f, 0.0f) : fminf(att.turn_rate + 4.0f, 0.0f); }
         att.heading_deg += 0.005f * att.turn_rate;
         e = until(EVENT_TURN_ENDED, 1);
     }
-    CHECK(e && e->b == 0 && abs(e->a - 900) <= 20 && e->c >= 6);
+    CHECK(e && e->b == 0 && abs(e->a - 900) <= 20 && e->c >= 4); /* 2.0.3: bursts of up to 25 deg; was 6 of 15 */
     CHECK(!control_turning());
 
     /* a direction, command 11, a stop, the time limit */
@@ -358,7 +360,7 @@ static void hold_gives_up(void)
         body_turns(200);
         jerk(90.0f * (float)way);
         body_turns(8000);
-        CHECK((float)way * att.heading_deg > 72.0f && (float)way * att.heading_deg < 79.0f);
+        CHECK((float)way * att.heading_deg > 62.0f && (float)way * att.heading_deg < 69.0f); /* 2.0.3: a burst is 25 deg; was 15 */
     }
 }
 
@@ -400,10 +402,10 @@ static void balance_point(void)
     float before = zero_roll_target();
     CHECK(fabsf(before - 3.5f) < 0.01f);
     att.roll_deg = 3.8f; /* and from there the target is slow, as it always was */
-    for (int k = 0; k < 4000; k++) {
+    for (int k = 0; k < 8000; k++) { /* 2.0.3: 0.01 deg a second; was 0.03 */
         tick();
         float now = zero_roll_target();
-        CHECK(fabsf(now - before) <= 0.03f * DT + 1e-6f);
+        CHECK(fabsf(now - before) <= 0.01f * DT + 1e-6f);
         before = now;
     }
     CHECK(out.balance_roll_cd == 380 && fabsf(before - 3.8f) < 0.01f);
@@ -510,7 +512,7 @@ static void let_down(void)
             fresh();
             view_t v = {.att = &att, .common = 50.0f * (float)way, .running = true, .run_started = true, .features = 7,
                         .gain = settings_get()->gain, .joy = {.released = true}};
-            att.turn_rate = (drifts ? 1.5f : 4.0f) * (float)way; /* 4 deg/s: it really slips */
+            att.turn_rate = (drifts ? 1.5f : 7.0f) * (float)way; /* 7 deg/s: it really slips. 2.0.3: was 4, but the hold's let-down goes on up to 5 (control_turn.c) */
             float acc = 0.0f;
             for (int k = 0; k < 200; k++) { acc = turn_step(&v) * (float)way; v.run_started = false; }
             CHECK(drifts ? acc < -60.0f : acc == 0.0f);

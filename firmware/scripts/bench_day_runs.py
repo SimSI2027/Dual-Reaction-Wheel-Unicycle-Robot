@@ -53,6 +53,8 @@ def watched(rec, ends: float, phase: int, turns: bool) -> dict:
         if over.any():
             seen[name] = round(float(at[np.argmax(over)]), 2)
     late = at > START_S
+    if not late.any():  # it ended before the first reading that counts
+        return {**seen, "wheel": int(wheels.max(initial=0)), "lean": round(float(lean.max(initial=0.0)), 2)}
     return {**seen, "wheel": int(wheels[late].max()), "lean": round(float(lean[late].max()), 2)}
 
 

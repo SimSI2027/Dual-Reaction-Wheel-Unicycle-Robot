@@ -90,6 +90,7 @@ class Record:
     cmd: list[tuple[int, int, int]] = field(default_factory=list)
     wheels: list[tuple[int, int, int]] = field(default_factory=list)       # units: A, B, drive
     truth: list[tuple[float, float, float]] = field(default_factory=list)  # roll, pitch, yaw
+    balance_true: list[float] = field(default_factory=list)  # the sideways balance point of the place where it stood in each tick
     estimate: list[tuple[float, float]] = field(default_factory=list)       # the firmware's roll, pitch
     zeros: list[tuple[float, float]] = field(default_factory=list)
     balance_roll: list[tuple[float, float]] = field(default_factory=list)   # (t, F2's balance point)
@@ -258,6 +259,7 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
             rec.balance_roll.append((t, int.from_bytes(usb[14:16], "big", signed=True) / 100))
 
         w.step(out[0], out[1], out[2], bool(out[3]))
+        rec.balance_true.append(w.balance_roll)
         if stop_after_run is not None:
             if ended_at is None and k > 0 and rec.enable[-2] and not rec.enable[-1]:
                 ended_at = t

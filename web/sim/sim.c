@@ -11,7 +11,7 @@
 
 #define EXPORT(name) __attribute__((export_name(#name))) name
 
-enum { PARAMS = 85, NOISE = 12, STATE = 8192, RX = 32, HANDS_FREE = 0 };
+enum { PARAMS = 91, NOISE = 12, STATE = 8192, RX = 32, HANDS_FREE = 0 };
 
 int32_t port_size(void);
 int32_t port_params(void);

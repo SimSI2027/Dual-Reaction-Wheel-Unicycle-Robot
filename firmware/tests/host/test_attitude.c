@@ -18,7 +18,7 @@
 #define DT  0.005
 #define M_PER_COUNT 0.0002
 
-static const attitude_config_t SIM = {0, 1, 1, -1, (float)M_PER_COUNT, 0.0f};
+static const attitude_config_t SIM = {0, 1, 1, -1, (float)M_PER_COUNT, 0.0f, 0.0f, 0.0f};
 static attitude_config_t mount;
 static double bias[3]; /* counts, body axes */
 static double noise_g, noise_a;
@@ -96,7 +96,7 @@ static void test_conventions(void)
     int mountings = 0;
     for (int a = 0; a < 3; a++) for (int b = 0; b < 3; b++) for (int sa = -1; sa <= 1; sa += 2) for (int sb = -1; sb <= 1; sb += 2) {
         if (a == b) { continue; }
-        const attitude_config_t c = {(uint8_t)a, (uint8_t)b, (int8_t)sa, (int8_t)sb, (float)M_PER_COUNT, 0.0f};
+        const attitude_config_t c = {(uint8_t)a, (uint8_t)b, (int8_t)sa, (int8_t)sb, (float)M_PER_COUNT, 0.0f, 0.0f, 0.0f};
         mountings++;
         fresh(&c);
         rest(3.0, 1.0, 1.5);
@@ -283,10 +283,39 @@ static void test_warm_gyro(void)
     CHECK(warm_drift(0.0, false, 0, GARBAGE, 0.1) < 20.0);
 }
 
+/* S25: the accelerometer's upright is 2.2 deg left and 0.5 deg behind the gyro's. Turning on the spot must not look like a lean, and does without the correction. */
+static double turning_on_the_spot(float roll, float pitch)
+{
+    const attitude_config_t c = {0, 1, 1, -1, (float)M_PER_COUNT, 0.0f, roll, pitch};
+    fresh(&c);
+    double worst = 0;
+    const double r = 2.2 * RAD, p = -0.5 * RAD; /* the gyro's axes in the accelerometer's body */
+    for (int i = 0; i < 600; i++) {
+        motion_t m = {0, 0, 0, 0, i < 300 ? 0.0 : 90.0, 0, 0};
+        int16_t g[3], a[3];
+        sense(&m, g, a);
+        /* mounted as SIM the sensor's axes are the body's; the gyro's own stand r and p askew to them */
+        const double x = g[0], y = g[1], z = g[2];
+        g[0] = (int16_t)lround(x - p * z);
+        g[1] = (int16_t)lround(y - r * z);
+        g[2] = (int16_t)lround(z + p * x + r * y);
+        attitude_update(g, a, 0, true, true, &at);
+        worst = fmax(worst, off(0, 0));
+    }
+    return worst;
+}
+
+static void test_misfit(void)
+{
+    const double with = turning_on_the_spot((float)(2.2 * RAD), (float)(-0.5 * RAD)), without = turning_on_the_spot(0.0f, 0.0f);
+    if (with >= 0.1 || without <= 1.0) { printf("  misfit: worst %.2f deg with the correction, %.2f without\n", with, without); }
+    CHECK(with < 0.1 && without > 1.0);
+}
+
 /* S7: the sensor sits 0.2 m up and swings with the body. Rocking sideways at 1.2 Hz must not pull the roll along. */
 static double rocking(float height)
 {
-    const attitude_config_t high = {0, 1, 1, -1, (float)M_PER_COUNT, height};
+    const attitude_config_t high = {0, 1, 1, -1, (float)M_PER_COUNT, height, 0.0f, 0.0f};
     fresh(&high);
     rest(3.0, 1.0, 2.0);
     double worst = 0;
@@ -457,6 +486,7 @@ int main(void)
     test_warm_gyro();
     test_circling();
     test_swing();
+    test_misfit();
     test_driving();
     test_samples();
     test_gaps();

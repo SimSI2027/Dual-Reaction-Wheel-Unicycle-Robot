@@ -103,16 +103,21 @@ PLANTS = range(9)  # the nominal one and the spread that 08-acceptance asks to s
 
 
 def m2(fw, check):
-    """Both ways, plants 0 to 8. The push is sized until the body leans as far as the test asks; then it must have been caught."""
-    for axis, lean in (("roll", 1.5), ("pitch", 3.0)):
+    """Both ways, plants 0 to 8. The push is sized until the body leans as far as the test asks; then it must have been caught. S25: front to back with three
+    seeds a plant, of which 1 in 20 may be lost. 2.0.3 is stiffer, so the push that leans it 3 deg (some 850 deg/s2) is near what the drive motor can
+    catch at all, and there luck decides: over 108 draws 2.0.2 and 2.0.3 each caught 107 at 860 deg/s2, and 38 and 53 at 1160."""
+    for axis, lean, seeds in (("roll", 1.5, (0,)), ("pitch", 3.0, (0, 1, 2))):
         for way in (1, -1):
-            found = []
-            for variant in PLANTS:
-                label = f"{axis} {'+' if way > 0 else '-'}, plant {variant}"
-                for strength in (20, 30, 45, 65, 90, 130, 180, 260, 370, 520, 740, 1050, 1480):  # S9: the last one; plant 2, older drive, leaned only 2.9 deg before
+            found, lost, cases = [], [], 0
+            for variant, seed in ((v, s) for v in PLANTS for s in seeds):
+                label = f"{axis} {'+' if way > 0 else '-'}, plant {variant}, seed {seed}"
+                cases += 1
+                for strength in (20, 45, 90, 130, 180, 260, 370, 520, 740, 800, 860, 930, 1000, 1080, 1160, 1250, 1350, 1480):  # S9: the last one; plant 2, older drive, leaned only 2.9 deg before
+                    if axis == "pitch" and strength < 260:
+                        continue
                     scn = scenario.load("m2-push")
                     next(a for a in scn["actions"] if a["do"] == "push")[axis] = way * strength
-                    rec = scenario.play(fw, scn, variant=variant)
+                    rec = scenario.play(fw, scn, variant=variant, seed=seed)
                     at = rec.notes.get("push")
                     if at is None or not rec.enable[at_time(rec, at)]:
                         check.ok(False, f"{label}: not running when the push came, {describe(rec)}")
@@ -121,11 +126,16 @@ def m2(fw, check):
                     before = rec.truth[at_time(rec, at)][i]
                     worst = max(abs(rec.truth[k][i] - before) for k in rec.window(at, at + 2.0))
                     if worst >= lean:
-                        stood(check, rec, at - first_run(rec)[0] + 5.0, f"{label}: push of {strength} deg/s2 leaning {worst:.1f} deg")
-                        found.append((worst, f"plant {variant}, {strength} deg/s2"))
+                        if first_run(rec)[1] is None:
+                            found.append((worst, f"plant {variant}, {strength} deg/s2"))
+                        else:
+                            lost.append(f"{label}, {strength} deg/s2: {describe(rec)}")
                         break
                 else:
                     check.ok(False, f"{label}: no push leaned it {lean} deg while running")
+            check.ok(len(lost) <= 0.05 * cases, f"{axis} {'+' if way > 0 else '-'}: {len(lost)} of {cases} not caught: {lost[:3]}")
+            if lost:
+                check.say(f"{len(lost)} of {cases} not caught: {lost[0]}")
             worst_of(check, f"{axis} {'+' if way > 0 else '-'}, leaned by the push", found, "deg")
 
 
@@ -244,8 +254,10 @@ def m5(fw, check):
 
 
 def m6(fw, check):
+    """S25 (CD-33): the wheel has to reach 7 on 8 plants of 9; was 10 on all. 2.0.3 drives at 8 when 12 is asked for: held for 2 s or more, 2.0.2's wheel ran on to 20,
+    the floor let go and the body spun (soak.py: 28 robots of 48 were stopped or fell within 8 minutes)."""
     for angle, name in ((270, "forward"), (90, "back")):
-        rests, leans = [], []
+        rests, leans, slow = [], [], []
         for variant in PLANTS:
             label = f"{name}, plant {variant}"
             scn = scenario.load("m6-drive")
@@ -259,10 +271,8 @@ def m6(fw, check):
             way = 1 if name == "forward" else -1
             balance = statistics.mean(rec.truth[k][1] for k in rec.window(at - 2.0, at))
             fastest = max(way * rec.wheels[k][2] for k in rec.window(at, at + 3.0))
-            if variant == 0 or worlds.WITH_BELT[0]:
-                check.ok(fastest >= 10, f"{label}: the wheel did not reach 10")
-            elif fastest < 10:
-                check.say(f"{label} (reported only, as a spread plant of the older model): the wheel reached {fastest}")
+            if fastest < 7:
+                slow.append(f"plant {variant} reached {fastest}")
             lean = max(abs(rec.truth[k][1] - balance) for k in rec.window(at, at + 3.0))
             check.ok(lean <= 5.0, f"{label}: pitch left 5 deg of its balance: {lean:.2f}")
             leans.append((lean, f"plant {variant}"))
@@ -278,6 +288,8 @@ def m6(fw, check):
                 now = abs(rec.truth[k][1] - balance) > 2.0
                 swings, above = swings + (now and not above), now
             check.ok(swings <= 2, f"{label}: {swings} swings of pitch above 2 deg after the release")
+        check.ok(len(slow) <= 1 or not worlds.WITH_BELT[0], f"{name}: did not reach 7: {slow}")
+        check.say(f"{name}: did not reach 7: {slow or 'none'}")
         worst_of(check, f"{name}: largest lean while driving", leans, "deg")
         worst_of(check, f"{name}: at rest, the average speed over any 1 s up to", rests, "")
 
@@ -336,6 +348,9 @@ def one_seed(job: tuple) -> dict:
     if name == "m10-calibrate":
         return {**out, "error": abs(rec.zeros[-1][0] - balance)}
     estimate = rec.balance_roll[-1][1] if rec.balance_roll else math.inf
+    # S25: against the balance point of the place where it stands, over the 4 s that the estimate remembers. The plant moves it by up to 0.18 deg with
+    # the 130 counts that the wheel may roll in this half minute, and the estimate follows, as it should; the body's mean lean says the same.
+    balance = statistics.mean(rec.balance_true[-800:])
     opposed = statistics.mean((rec.wheels[k][0] - rec.wheels[k][1]) / 2 for k in rec.window(start + 20.0, start + 30.0))
     return {**out, "error": abs(estimate - balance), "opposed": abs(opposed)}
 

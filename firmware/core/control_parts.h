@@ -18,7 +18,7 @@
 #define FALL     68.0f  /* 1/s2: how fast the body falls sideways, data pack: w2r */
 #define REACTION 0.75f  /* deg/s2 of roll per unit/s2 of A - B, data pack: kr */
 #ifndef FW_APART
-#define FW_APART          20.0f       /* units of A - B the wheels idle at: 10 each, opposite ways (2.0.1). A wheel near standstill has to be reversed for every small
+#define FW_APART          2.0f       /* units of A - B the wheels idle at (2.0.1: 20, 10 each, opposite ways; 2.0.3: hardly any more, the wheel's peak was made of it). A wheel near standstill has to be reversed for every small
                                          correction and its driver begins at nothing each time; apart, A - B grows by two pushes and shrinks by two wheels let run,
                                          and neither turns the body. 1.0.0 stood so on the robot (12 and 25) */
 #endif
@@ -30,6 +30,8 @@ typedef struct {
     float roll, roll_rate, opposed_calm; /* deg, deg/s, units: roll, its rate and A - B without the frame's ringing, 3 ticks late (control.c, CALM) */
     float common;           /* A + B: turns it */
     float drive;            /* drive wheel, counts per tick */
+    float drive_calm;       /* the same, smoothed */
+    bool  rolls;            /* a drive, or just after one: the heading is steered (control_turn.c) */
     bool  running;          /* the soft start is over */
     bool  run_started;      /* first tick of a run */
     joy_cmd_t joy;          /* what the joystick asks for */

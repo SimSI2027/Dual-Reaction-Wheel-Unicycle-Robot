@@ -27,7 +27,8 @@ from monte_carlo import FW, fwcore, scenario  # noqa: E402
 
 OUT = FW.parent / "docs" / "firmware" / "figures" / "heading-hold.json"
 MINUTES = 5
-LOST_DEG = 20.0  # further than any one push turns it
+LOST_DEG = 75.0  # further than any one push turns it. S25: was 20; since bench day 6 the model knows that rolling turns the body, and a push that sends the wheel off at 20
+                 # counts a tick turns it by 25 to 45 deg at once on such a floor. The hold does not undo that much; between the pushes it holds within a few
 
 
 def one(job: tuple) -> dict:

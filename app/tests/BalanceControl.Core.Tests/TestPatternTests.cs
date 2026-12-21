@@ -13,12 +13,13 @@ public sealed class TestPatternTests
 {
     private static readonly string[] Movements = ["forward", "back", "left", "right", "forward_left", "forward_right", "back_left", "back_right"];
 
-    private static UniRig Ready(bool pattern = true)
+    private static UniRig Ready(bool pattern = true, int version = 202)
     {
         var rig = new UniRig();
-        rig.Open(202);
-        rig.Pages[0] = [480, 600, 350, 300, 30];
-        rig.Pages[1] = [440, 500, 180, 200, 560];
+        rig.Open(version);
+        rig.Pages[0] = version == 203 ? [720, 900, 600, 100, 10] : [480, 600, 350, 300, 30];
+        rig.Pages[1] = version == 203 ? [620, 560, 200, 250, 300] : [440, 500, 180, 200, 560];
+        if (version == 203) { rig.Pages[2] = [60, 20, 10, 90, 25]; }
         rig.Connect();
         rig.MeasureBalancePoint();
         Assert.True(rig.Safety.SetSupervised(true, confirmed: true).Success);
@@ -70,13 +71,15 @@ public sealed class TestPatternTests
         rig.WaitForSettings();
     }
 
-    [Fact]
-    public void It_plays_the_whole_pattern_and_then_stops()
+    [Theory]
+    [InlineData(202)]
+    [InlineData(203)]
+    public void It_plays_the_whole_pattern_and_then_stops(int version)
     {
-        using var rig = Ready();
+        using var rig = Ready(version: version);
         Assert.Equal(TimeSpan.FromSeconds(420), rig.Safety.Status.RunLimit);
         Assert.Null(rig.Safety.Status.Lockout);
-        Assert.Null(rig.Safety.Status.Alert); // the gains of 2.0.2 are known
+        Assert.Null(rig.Safety.Status.Alert); // the gains of 2.0.2 and 2.0.3 are known
         rig.OpenFrames.Clear();
         Start(rig);
         var began = rig.Time.GetUtcNow();

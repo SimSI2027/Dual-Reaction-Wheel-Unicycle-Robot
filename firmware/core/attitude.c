@@ -74,7 +74,7 @@
 #define MISSED_MOST     3      /* ticks turned by the last rate; from the fourth on nobody knows (SF-8 stops a run there) */
 #define ROLLING_TICKS   100    /* the wheel turned within the last half second, motors on or not */
 
-static attitude_config_t cfg = {0, 1, 1, -1, 0.0002f, 0.15f}; /* the simulation's sensor; the robot's comes from board_config.h */
+static attitude_config_t cfg = {0, 1, 1, -1, 6.652073e-5f, 0.165f, 0.0384f, -0.0087f}; /* the simulation's sensor, sizes as measured; the robot's comes from board_config.h */
 
 static struct {
     bool  have, settled;
@@ -180,6 +180,19 @@ static void to_body(const int16_t s[3], float b[3])
     b[2] = (float)(sign * s[third]);
 }
 
+/*
+ * 2.0.3 (S25, data pack results/turning.md): the two halves of the sensor do not agree about upright. The accelerometer's zero is up to 50 mg off
+ * (datasheet), 2.9 degrees; every turn about the vertical then looked like a slow pitch to the gyro, 0.04 degrees for each degree turned, the drive
+ * wheel rolled after it, and where it rolls the floor holds less. The angles stay the accelerometer's, so the zeros do; the gyro is turned to fit.
+ */
+static void fit_to_accel(float b[3])
+{
+    const float x = b[0], y = b[1], z = b[2];
+    b[0] = x + cfg.misfit_pitch * z;
+    b[1] = y + cfg.misfit_roll * z;
+    b[2] = z - cfg.misfit_pitch * x - cfg.misfit_roll * y;
+}
+
 static void block_reset(void)
 {
     a.n = 0;
@@ -251,6 +264,7 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
     if (sample_new) {
         float raw[3], force[3], felt, w[3];
         to_body(gyro, raw);
+        fit_to_accel(raw);
         to_body(accel, force);
         for (int i = 0; i < 3; i++) { force[i] *= G_PER_COUNT; }
         felt = force[0] * force[0] + force[1] * force[1] + force[2] * force[2];

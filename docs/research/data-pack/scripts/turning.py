@@ -30,7 +30,7 @@ import motors  # noqa: E402
 
 DT, COUNTS = 0.005, 16.4
 SESSIONS = ("2026-12-21-a", "2026-12-21-b")
-ADOPTED = {"kz": 2.6, "kyv": -18.0, "patch": [405.0, 3.3, 64.0, 2.2, 20.0], "wander": [15.0, 15.0, 0.04], "tilt": [2.2, -0.5], "tyre": [24.0, 35.0]}
+ADOPTED = {"kz": 2.6, "kyv": -18.0, "patch": [405.0, 3.3, 64.0, 2.2, 20.0], "unrest": [5.0, 8.0, 2.5], "wander": [5.0, 15.0, 0.04], "tilt": [2.2, -0.5], "tyre": [60.0, 30.0, 4.0]}
 BURN, AHEAD, STEP = 120, 400, 150          # ticks: the tyre's state settles on the measured rate, then the model runs by itself
 NOW = (2.72, 202.0, 1.36, 170.0, 2.6, -2.4)  # kz, most, reach, counts, viscous, kyv: tyre.py's, until S25
 
@@ -138,7 +138,7 @@ def adopt() -> None:
                 v["tyre"] = ADOPTED["tyre"]
                 continue
             v["side"].update(kz=round(ADOPTED["kz"] * v["side"]["kz"] / nominal, 4), kyv=ADOPTED["kyv"], patch=ADOPTED["patch"])
-            v["sense"].update(wander=ADOPTED["wander"], tilt=ADOPTED["tilt"])
+            v["sense"].update(unrest=ADOPTED["unrest"], wander=ADOPTED["wander"], tilt=ADOPTED["tilt"])
         path.write_text(json.dumps(model, indent=1) + "\n", "utf-8", newline="\n")
 
 
@@ -191,8 +191,11 @@ def main(argv: list[str] | None = None) -> int:
         lines.append(f"| {name} | {twist[k].mean():+.0f} | {twist[k].std():.0f} | {twist[k & ~fast].std():.0f} | {twist[k & fast].std():.0f} | {wound:+.0f} |")
     lines += ["", "A wound-up cable would push back: less for more to the left. It does not show. A cable that drags now and then could still be a part of the scatter; the runs of bench day 7 without it will tell.", "",
               "## What the model takes", "", "```json", json.dumps(ADOPTED), "```", "",
-              "`tilt` is the misfit. `wander`: a push that wanders about the vertical, 15 deg/s2 and 15 more for each count a tick, over about 4 s: chosen from the scatter above, not fitted. "
-              "`tyre` (what resists rolling, tyre.md had 36 over 25 counts): the drives of these runs fit 28 over 36, and the pattern's drive went as far as it did (2800 counts) with about 10 to 28.", ""]
+              "`tilt` is the misfit. `wander`: a push that wanders about the vertical, 5 deg/s2 and 15 more for each count a tick, over about 4 s: chosen from the scatter above, not fitted. "
+              "`unrest` (slow pushes: deg/s2 front to back, sideways, and up to how many Hz) was 14, 16 and 1 (S23): with that a simulated 2.0.2 rolled to and fro over 480 counts in the first nine "
+              "seconds, the robot over 78 to 215. Chosen by playing 2.0.2 against 16 calm stretches of 9 s of the real runs. "
+              "`tyre` (what resists rolling, tyre.md had 36 over 25 counts): 60 over 30 counts standing, and half of it at 4 counts a tick. Standing needs that much, and the "
+              "pattern's drives went as far as they did (2800 counts) only with less than half of it.", ""]
     text = "\n".join(lines)
     sys.stdout.reconfigure(encoding="utf-8")
     print(text)

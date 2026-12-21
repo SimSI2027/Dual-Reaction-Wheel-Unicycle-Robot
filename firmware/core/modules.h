@@ -53,6 +53,7 @@ typedef struct {                     /* from board_config.h: O5, O6 */
     int8_t  roll_sign, pitch_sign;   /* +1: that axis' gyro reads positive while the angle grows */
     float   metres_per_count;        /* way over the floor per count of the drive encoder */
     float   height;                  /* m, of the sensor above the floor: it swings with the body */
+    float   misfit_roll, misfit_pitch; /* rad: how much further left, forward the accelerometer says the gyro's own upright leans (2.0.3) */
 } attitude_config_t;
 void attitude_configure(const attitude_config_t *c); /* once, before the first tick; attitude_init() keeps it */
 void attitude_init(void);

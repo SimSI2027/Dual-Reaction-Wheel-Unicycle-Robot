@@ -63,6 +63,7 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `scripts/host_tests.py`, `scripts/privacy_scan.py` | 08-acceptance, CLEANROOM.md; our own |
 | 2.0.1's control and safety changes (`core/control*.c`, `core/sf_run.c`, `core/fw_defs.h`, `core/settings.c`) | The data pack's own results from the public recordings of 2026-12-19 and 20 (`results/motors.md`, `results/drive_sway.md`), the model in `model/`, `scripts/design_control.py`; [F3-LOG](../docs/firmware/F3-LOG.md). Nothing from the robot's original program or its maker |
 | 2.0.2's control changes (`core/control.c`, `core/control_turn.c`, `core/settings.c`, `core/fw_defs.h`) | The data pack's `results/tyre.md` (our own fit of the public recordings of 2026-12-13 to 20), the model in `model/`, `scripts/design_control.py`; [S23-LOG](../docs/firmware/S23-LOG.md) |
+| 2.0.3's control changes (`core/control.c`, `core/control_turn.c`, `core/attitude.c`, `core/settings.c`, `core/fw_defs.h`, the misfit in `board/board_config.h`) | The data pack's `results/turning.md` (our own fit of the public recordings of 2026-12-21), the model in `model/`, `scripts/design_control.py`; [S25-LOG](../docs/firmware/S25-LOG.md) |
 
 Public code of this repository that was read for the 1.x interface (what the app sends and accepts), not copied:
 `app/src/BalanceControl.Core/Devices/Unicycle/UnicycleFirmware.cs`, `UnicycleFrameCodec.cs`, `UnicycleStatusDecoder.cs` and

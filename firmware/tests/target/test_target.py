@@ -341,11 +341,14 @@ def wires(images: dict) -> None:
     check(chip.core_hz == 64e6 and not chip.motors()[0] and not chip.broken, "a 12 MHz crystal: 64 MHz, and no start")
 
 
+MISFIT = tuple(float(numpy.float32(cd) * numpy.float32(1.7453293e-4)) for cd in (220, -50))  # board_config.h; main.c multiplies in single precision
+
+
 class SensorPlace(ctypes.Structure):
     """attitude_config_t of core/modules.h"""
     _fields_ = [("roll_axis", ctypes.c_uint8), ("pitch_axis", ctypes.c_uint8), ("roll_sign", ctypes.c_int8),
                 ("pitch_sign", ctypes.c_int8), ("metres_per_count", ctypes.c_float),
-                ("height", ctypes.c_float)]
+                ("height", ctypes.c_float), ("misfit_roll", ctypes.c_float), ("misfit_pitch", ctypes.c_float)]
 
 
 def balance(images: dict) -> dict:
@@ -355,7 +358,7 @@ def balance(images: dict) -> dict:
     twin = fwcore.Firmware(fwcore.build())
     f32 = numpy.float32
     twin.lib.attitude_configure(ctypes.byref(SensorPlace(0, 1, 1, -1, float(f32(75) * f32(0.001) * f32(6.2831853) / f32(2356)),
-                                                        float(f32(200) * f32(0.001)))))
+                                                        float(f32(200) * f32(0.001)), *MISFIT)))
     twin.power_on()
     differ = []
     world = worlds.World(worlds.parameters(0), roll=3.2, pitch=1.2, seed=3, lib=twin.lib)

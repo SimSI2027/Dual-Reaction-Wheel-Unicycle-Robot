@@ -1,8 +1,8 @@
 # How the open firmware balances, drives and turns
 
 Design of `core/attitude.c`, `core/control.c`, `core/control_zero.c` and `core/control_turn.c`: where the numbers come from, how much
-they may be wrong, and what is not proven. Everything here is simulation and replay of recordings. **2.0.0 has run on the robot (bench day 5); 2.0.1 and 2.0.2 have not.**
-The numbers of the table and of the chapters after the next one are those of the session they name; the next chapter is the law as it is now.
+they may be wrong, and what is not proven. Everything here is simulation and replay of recordings. **2.0.0 (bench day 5) and 2.0.2 (bench day 6) have run on the robot; 2.0.1 and 2.0.3 have not.**
+The numbers of the table and of the later chapters are those of the session they name; the next chapter is the law as it is now.
 
 | Question | Answer (simulated) |
 |---|---|
@@ -14,6 +14,31 @@ The numbers of the table and of the chapters after the next one are those of the
 Numbers: `python firmware/scripts/design_control.py` (derivation and margins) and `python firmware/scripts/monte_carlo.py`
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
+
+## 2.0.3: what it does differently (S25)
+
+Bench day 6 showed what 2.0.2 does wrong ([BD6-FINDINGS](BD6-FINDINGS.md)). Four causes, found in its 200 Hz runs ([turning.md](../research/data-pack/results/turning.md)), and an answer to each:
+
+| Cause | What it did | 2.0.3 |
+|---|---|---|
+| The accelerometer's upright lies 2.2° to the left of the gyro's | every degree turned added 0.04° of false pitch, the drive wheel rolled after it, and a rolling wheel lets the floor go: rocking after every move, turns that sprang back | `attitude.c` turns the gyro's rates by the measured misfit (`board_config.h`) |
+| Rolling turns the body, forward to the right: 18 °/s² for each count a tick | the heading swung 28 to 35° in the first drive | in a drive and until the wheel rests the reaction wheels steer all the time, against that push too |
+| The tyre resists half as much when it rolls fast | asked for 12, the wheel ran to 20 | a third of the lean for the speed asked, a drive speed of 8, a position hold that may insist |
+| The tyre gives like a spring, 3° and more, and a steady twist of about 20 °/s² pushes to the left | short bursts sprang back; right turns took up to 46 s; the heading crept | bursts of 25° at 90 °/s; the wheels come down four times as fast, to the side the next burst starts from; the last burst goes past the target by what the body came back before, learned for each side |
+
+Both balance loops are stiffer (sideways 1.5 times, front to back 1.4), with the commands under way counted accordingly, and every slow part (roll target, pitch trim) is three times slower: they
+had followed the rocking. Margins (`design_control.py --check`, worst of 15 plants): sensitivity 2.9, 2.5 and 3.7 with the sensor 0, 1 and 2 ticks later.
+
+| Standing, middle | 1.0.0, real | 2.0.2, real | 2.0.2, simulated | **2.0.3, simulated** | asked for: 30 % under 1.0.0 |
+|---|---|---|---|---|---|
+| wheel peak, first 30 s; last 60 s of the pattern | 29 | 36 | 28; 34 | **17; 19** | 20.3 |
+| rocking sideways, ° | 0.153 | 0.19 | 0.119; 0.199 | **0.091; 0.094** | 0.107 |
+| rocking front to back, ° | 0.275 | 0.37 | 0.231; 0.373 | **0.184; 0.173** | 0.193 |
+
+64 robots, measured as 1.0.0 was (five readings a second). In the pattern: quarter turns left in 8 s, right in 10 (95 %: 16 and 19), none of 384 out of time; heading in the forward drive 5° off (95 %: 11).
+
+**Known limit: long drives.** Held for 2 s, one drive in 80 still ends with the floor letting go and the drive wheel stopped by SF-5, in simulation (2.0.2: more than half of the robots within eight drives).
+No recording has a drive longer than 1.1 s, so nobody knows whether the real floor does that. Until it is known: drives of 1 s.
 
 ## 2.0.2: what it does differently (S23)
 

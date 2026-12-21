@@ -29,7 +29,7 @@ typedef struct {
     double rise_a, rise_b;                                                             /* dyn.driver(): PWM a tick; 0 or less: none */
     double vib_hz, vib_damping, vib_gain;                                              /* dyn.ring(): the frame's swing at the sensor; hz 0 or less: none */
     double sway_hz, sway_damping;                                                      /* dyn.sway(): the springy drive train; hz 0 or less: none */
-    double tyre_most, tyre_reach;                                                      /* dyn.tyre(): the tyre resists rolling; most 0: none */
+    double tyre_most, tyre_reach, tyre_fades;                                                   /* dyn.tyre(): the tyre resists rolling; most 0: none */
     double patch_most, patch_reach, patch_counts, patch_viscous, patch_twist;          /* dyn.patch(): the tyre's patch holds the heading; most 0: cz, dz and czv do */
     double unrest_pitch, unrest_roll, unrest_hz;                                       /* slow pushes made from the jolts' random numbers; hz 0: none */
     double wander_still, wander_roll, wander_hz;                                       /* a twist about the vertical that wanders; hz 0: none */
@@ -238,7 +238,7 @@ static double belt_substep(port_t *w, double u, double h, double block, double *
     if (P->tyre_most != 0) { /* dyn.tyre() */
         const double end = sign(w->v) * P->tyre_reach;
         if (w->v != 0) { w->roll_z = end + (w->roll_z - end) * exp(-fabs(w->v) * h / DT / P->tyre_reach); }
-        *more -= P->tyre_most * w->roll_z / P->tyre_reach;
+        *more -= P->tyre_most * w->roll_z / P->tyre_reach / (P->tyre_fades != 0 ? 1 + (w->v / P->tyre_fades) * (w->v / P->tyre_fades) : 1);
     }
     if (P->sway_hz > 0) { /* dyn.sway() */
         const double wn = 2 * PI * P->sway_hz, z = P->sway_damping, wd = wn * sqrt(max(1 - z * z, 1e-9)), e = exp(-z * wn * h), c = cos(wd * h), s = sin(wd * h);
@@ -390,6 +390,9 @@ static double balance_roll(const port_t *w)
     double k = 2 * PI / q->wob_counts;
     return q->roll_balance + q->wob_roll * (sin(k * w->x + q->wob_phase) - sin(q->wob_phase)) + q->wob_speed * rolling(w);
 }
+
+/* where it stands now: the sideways balance point moves with the place (acceptance.py, M11) */
+double port_balance_roll(const port_t *w) { return balance_roll(w); }
 
 static double delayed(const port_t *w, double lag, int k)
 {

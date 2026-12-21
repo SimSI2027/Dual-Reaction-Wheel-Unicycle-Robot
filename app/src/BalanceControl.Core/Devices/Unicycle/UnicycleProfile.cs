@@ -122,14 +122,15 @@ public sealed class UnicycleProfile : IDeviceProfile
         (200, OpenGainPages([400, 500, 350, 300, 30], [602, 910, 375, 1500, 560])),
         (201, OpenGainPages([480, 600, 350, 300, 30], [360, 460, 175, 250, 560])),
         (202, OpenGainPages([480, 600, 350, 300, 30], [440, 500, 180, 200, 560])),
+        (203, OpenGainPages([720, 900, 600, 100, 10], [620, 560, 200, 250, 300], [60, 20, 10, 90, 25])),
     ];
 
     /// <summary>The three pages of gains built into that version; the newest known one's for a version that is not in the list.</summary>
     public static IReadOnlyList<TuningSnapshot> OpenPages(int version) =>
         OpenGains.FirstOrDefault(g => g.Version == version, OpenGains[^1]).Pages;
 
-    private static IReadOnlyList<TuningSnapshot> OpenGainPages(int[] first, int[] second) =>
-        [Page(first), Page(second), Page(60, 20, 10, 45, 15)];
+    private static IReadOnlyList<TuningSnapshot> OpenGainPages(int[] first, int[] second, int[]? third = null) =>
+        [Page(first), Page(second), Page(third ?? [60, 20, 10, 45, 15])]; // the third page is the same up to 2.0.2
 
     private static bool IsOpenGain(TuningSnapshot page) => OpenGains.Any(g => g.Pages.Contains(page));
 

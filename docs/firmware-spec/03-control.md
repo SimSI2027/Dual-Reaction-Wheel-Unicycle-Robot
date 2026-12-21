@@ -60,7 +60,7 @@ From the data pack and its model; each point shapes a requirement below.
 
 ## Drive
 
-- **CT-9** Forward and back are wheel-speed targets (12, or 10 in the diagonals), reached along a ramp of at most 10 drive units per
+- **CT-9** Forward and back are wheel-speed targets (12, or 10 in the diagonals; *2.0.3, CD-33: held to 8 by the firmware, question Q58*), reached along a ramp of at most 10 drive units per
   second *(default; owner's decision, 2026-12-15: was 24)*; gaining speed, at most 6 a second, so 2 s to full speed *(owner's decision, 2026-12-16)*. While driving at 12 the pitch stays within 5° of its balance point (stock: up to 4.4°, findings U7). After
   release the wheel is at rest within 3 s with at most two swings of the pitch above 2°. At rest means: the average drive speed
   over any 1 s stays within ±1.5 *(owner's decision Q22, 2026-12-15: was |speed| ≤ 1, which the wheel that also balances the body
@@ -77,11 +77,15 @@ From the data pack and its model; each point shapes a requirement below.
   a burst that turns the body by less than 30 % of what it was to (hands or the floor hold it) makes the place where it stands the new target
   *(2.0.1, Q54, decision CD-25: only if the body stayed within those 30 % of where the burst began, either way, until it stood again; a body
   thrown round during the burst is not held, and the target stays)*;
-  and what has turned the body further than one burst's 15° is brought back by 15° only. Standing 28 s without keys, the heading changes by
+  and what has turned the body further than one burst's angle is brought back by that angle only. Standing 28 s without keys, the heading changes by
   at most 3° (1.0.0: 0 to 7.7°). While holding, the common flywheel speed is brought towards 0 at no more than 10 units a second
-  *(default)*, slower if the body starts to slip back (turn rate above 2.5 °/s against the hold, 5 °/s within a turn by angle *(2.0.2)*; *S10: was 1, which a warm gyro's drift of up to 1.5 °/s
+  *(default; 2.0.3, CD-31: 15 at the default gain)*, slower if the body starts to slip back (turn rate above 5 °/s against the hold, 12 °/s within a turn by angle *(2.0.3; 2.0.2: 2.5 and 5)*; *S10: was 1, which a warm gyro's drift of up to 1.5 °/s
   alone can show, and then the wheels were never let down*).
-- **CT-12 Turns are bursts.** A burst advances the target heading at up to 45 °/s *(default; was 40)* and ends when the body has turned 15°
+  *(2.0.3, CD-32)* **While it drives, and until the wheel has come to rest after it (0.3 to 1.5 s), the reaction wheels steer all the time**: a wheel that rolls turns the body
+  (data pack, `results/turning.md`), and the rolling tyre holds little against it. They push against that and towards the heading that is held, up to a wheel speed of 45.
+- **CT-12 Turns are bursts.** *(2.0.3, CD-31: a burst is 25° at 90 °/s, or 70 of common speed; between the bursts of a turn by angle the wheels are let down four times as fast as gain 12 says, to a
+  common speed of 7 to 8 each on the side the next burst starts from, not to 0; the last burst goes past the target by what the body came back after earlier ones, learned for each direction. Within 1°,
+  or within 2° once half of the time limit is over, the turn has arrived. What follows is the rule as it was up to 2.0.2; where the two differ, these numbers hold.)* A burst advances the target heading at up to 45 °/s *(default; was 40)* and ends when the body has turned 15°
   *(default)* or when the common flywheel speed has changed by 50 *(2.0.1, F3-LOG CD-22; was 37.5, before that 35: owner's
   decision, 2026-12-15)* since the burst began, or when a flywheel reaches 70, whichever comes first. The limit
   is relative to the burst's own start, never an absolute speed. Then the firmware holds the reached heading and bleeds the common speed

@@ -12,7 +12,9 @@ The robots are monte_carlo.py's (plant, noise, sensor delay, balance point). Whi
 - the balance point creeps by up to 0.3 deg on each axis.
 Every minute it gets something to do: a push sideways, one front to back, a drive, a turn. The rest of the minute it stands.
 A run is good if nothing stops it. --stops N allows that many to be ended by the drive wheel's speed rule (SF-5), and none by any other: since S23's
-plant (tyre, slow pushes) 3 robots of 48 run over that limit when they brake from a two-second drive, late and warm, with 2.0.1 as with 2.0.2. Also told: does it sway more at the end than at the start, how far off is the estimate of the
+plant (tyre, slow pushes) 3 robots of 48 run over that limit when they brake from a two-second drive, late and warm, with 2.0.1 as with 2.0.2.
+S25: on the model of bench day 6 (a tyre that resists less as it rolls faster) 2.0.2 is stopped in 28 runs of 48 within 8 minutes, 2.0.3 in about 1 of 25, nearly all
+as it brakes from a drive of 2 s: past what any recording covers (QUESTIONS.md, Q58). Also told: does it sway more at the end than at the start, how far off is the estimate of the
 balance point, how fast does the heading creep, how fast do the reaction wheels spin.
 """
 

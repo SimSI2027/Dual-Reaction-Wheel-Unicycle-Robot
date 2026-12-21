@@ -33,8 +33,8 @@ import plant as data_pack_plant  # noqa: E402
 DT = 0.005
 G = 9.81
 ONE_G = 16384                       # counts at +-2 g full scale
-SENSOR_HEIGHT_M = 0.15              # assumed (O5)
-METRES_PER_DRIVE_COUNT = 0.0002     # assumed (O5): 12 drive units are 0.48 m/s
+SENSOR_HEIGHT_M = 0.165             # measured on bench day 2; until S25 the tests still had what was assumed before it, 0.15 ...
+METRES_PER_DRIVE_COUNT = math.pi * 0.066 / 3117  # ... and 0.0002, three times as much: 12 drive units are 0.16 m/s
 ACCEL_NOISE_COUNTS = 30.0           # assumed
 GYRO_BIAS_COUNTS = (12, -8, 5)      # a fixed offset the filter has to find (CT-4)
 
@@ -144,6 +144,7 @@ class World:
         self.state = ctypes.create_string_buffer(lib.port_size())
         self._out = (ctypes.c_double * 20)()
         self._step = lib.port_step
+        lib.port_balance_roll.restype = ctypes.c_double
         self._step.argtypes = [ctypes.c_char_p, ctypes.c_double, ctypes.c_double, ctypes.c_double, ctypes.c_int32,
                                ctypes.c_void_p, ctypes.c_void_p]
         self.rng, self.rng_accel = np.random.default_rng(seed), np.random.default_rng(seed + 1000)
@@ -198,6 +199,7 @@ class World:
             fly_a, fly_b = round(fly_a * self.strength), round(fly_b * self.strength)
         if self.drive_strength != 1.0:
             drive = round(drive * self.drive_strength)
+        self.balance_roll = self.lib.port_balance_roll(self.state)
         self._step(self.state, fly_a, fly_b, drive, int(enable), self._noise_ptr + self._noise_at * 96, ctypes.addressof(self._out))
         self._noise_at += 1
         o = self._read()
@@ -209,7 +211,7 @@ def flatten(params: dict) -> list[float]:
     side, pitch, sense, place = params["side"], params["pitch"], params["sense"], params["place"]
     return [*side["fa"], *side["fb"], *(side[k] for k in SIDE), *(pitch.get(k, 0.0) for k in PITCH), *(pitch.get(k, -1.0) for k in BELT), *(sense[k] for k in SENSE),
             *(place[k] for k in PLACE), SENSOR_HEIGHT_M, METRES_PER_DRIVE_COUNT, ACCEL_NOISE_COUNTS, *GYRO_BIAS_COUNTS,
-            *(params.get("body", {}).get(k, -1.0) for k in BODY), *side.get("rise", (0.0, 0.0)), *side.get("vib", (0.0, 0.0, 0.0)), *pitch.get("sway", (0.0, 0.0)), *pitch.get("tyre", (0.0, 0.0)), *side.get("patch", (0.0,) * 5), *sense.get("unrest", (0.0, 0.0, 0.0)), *sense.get("wander", (0.0, 0.0, 0.0)),
+            *(params.get("body", {}).get(k, -1.0) for k in BODY), *side.get("rise", (0.0, 0.0)), *side.get("vib", (0.0, 0.0, 0.0)), *pitch.get("sway", (0.0, 0.0)), *(*pitch.get("tyre", (0.0, 1.0)), 0.0)[:3], *side.get("patch", (0.0,) * 5), *sense.get("unrest", (0.0, 0.0, 0.0)), *sense.get("wander", (0.0, 0.0, 0.0)),
             *sense.get("tilt", (0.0, 0.0))]
 
 

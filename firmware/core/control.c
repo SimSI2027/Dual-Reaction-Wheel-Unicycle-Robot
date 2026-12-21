@@ -41,11 +41,13 @@ static const wheel_t WHEEL_B = {0.856f, 4.63f, 147.0f, 1.141f, 108.9f, 12.3f, 10
 #define FRICTION_SHARE      0.8f
 #define FRICTION_TICKS      6
 #define LEAN_PER_SPEED      0.09f    /* deg per count per tick: lean while rolling; the belt's plants say 0.06 to 0.12 */
+#define LEAN_TO_DRIVE       0.05f    /* the same for the speed asked for. 2.0.3: was LEAN_PER_SPEED too; but the faster the wheel rolls the less the tyre resists (data pack,
+                                        results/turning.md), so 12 became 20 counts a tick, and the faster it rolls the harder rolling turns the body */
 #define WHEEL_COASTS        0.64f    /* of its speed a wheel keeps in a tick while the belt is loose: exp(-5 ms / 11 ms) */
 
 /* ---- feedback on commands under way, newest first (design_control.py) ---- */
 #define ROLL_PASTS 6
-static const float ROLL_PAST[ROLL_PASTS] = {0.1352f, 0.1413f, 0.1477f, 0.1544f, 0.1614f, 0.1131f};
+static const float ROLL_PAST[ROLL_PASTS] = {0.1758f, 0.1837f, 0.1920f, 0.2007f, 0.2098f, 0.1470f}; /* 2.0.3: with 1.5 times the gains, 1.3 times 2.0.2's */
 
 /* ---- the frame rings near 48 Hz under the reaction wheels' torque, and the angle sensor sits on it (2.0.1; data pack, results/motors.md) ----
    What the sideways loop reads goes through the mean of 4 ticks, twice: nothing of 50 Hz, a fiftieth and less of 44 to 55 Hz, and 3 ticks late,
@@ -54,10 +56,10 @@ static const float ROLL_PAST[ROLL_PASTS] = {0.1352f, 0.1413f, 0.1477f, 0.1544f, 
 static const float CALM[CALM_TAPS] = {0.0625f, 0.125f, 0.1875f, 0.25f, 0.1875f, 0.125f, 0.0625f};
 /* Front to back (2.0.1): between the drive motor and the body there is a spring (data pack, results/drive_sway.md: 17 to 22 Hz, little
    damping). The gains of 2.0.0 left no margin against it. 2.0.2: with the stiffer law of S23 (the tyre's resistance asks for it: data pack,
-   results/tyre.md) the commands under way count 1.4 times as much; margins from design_control.py, on the plant with the spring. */
-#define PITCH_PAST_1 0.101f
-#define PITCH_PAST_2 0.104f
-#define PITCH_TORQUE 0.076f              /* PWM per PWM of motor torque on its way */
+   results/tyre.md) the commands under way count 1.4 times as much; 2.0.3: stiffer again, 1.9 times that; margins from design_control.py, on the plant with the spring. */
+#define PITCH_PAST_1 0.192f
+#define PITCH_PAST_2 0.198f
+#define PITCH_TORQUE 0.144f              /* PWM per PWM of motor torque on its way */
 
 /* ---- limits ---- */
 #define OPPOSED_ACC_MAX   1500.0f     /* units/s2 of A - B */
@@ -69,8 +71,9 @@ static const float CALM[CALM_TAPS] = {0.0625f, 0.125f, 0.1875f, 0.25f, 0.1875f, 
 #define SOFT_LEARN        20.0f       /* 1/s2: how fast the soft start finds out what these motors need */
 #define PROBE_DEG         0.5f        /* soft start: lean asked for, to see whether the body answers */
 #define SPEED_RAMP        0.03f       /* counts per tick per tick: 6 units a second. S9: at 10, robots with a late sensor began to swing and fell */
+#define SPEED_TOP         8.0f        /* counts a tick. 2.0.3: the joystick asks for 12. Held for 2 s the wheel ran on to 18 or 20, the floor let go and the body spun (S25-LOG) */
 #define SPEED_BRAKE       0.05f       /* 10 units a second, the most CT-9 allows */
-#define PITCH_TRIM_RATE   0.15f       /* 1/s, later; at the start 1 / (time + 0.2 s), as a mean would learn. 2.0.2: was 0.5, and the trim ran after every swing (S23) */
+#define PITCH_TRIM_RATE   0.045f      /* 1/s, later; at the start 1 / (time + 0.2 s), as a mean would learn. 2.0.3; 2.0.2 had 0.15, 2.0.1 0.5, and the trim ran after every swing (S23) */
 #define PITCH_FALL        49.4f       /* 1/s2, data pack: w2 */
 #define PITCH_REACTION    -5.10f      /* deg/s2 per count per tick per second, data pack, belt: c */
 #define PITCH_TRIM_MAX    1.5f
@@ -104,7 +107,13 @@ static const float CALM[CALM_TAPS] = {0.0625f, 0.125f, 0.1875f, 0.25f, 0.1875f, 
 #define STRENGTH_HARD     150.0f      /* units/s2 a wheel is to gain: a hard push */
 #define STRENGTH_SPEED    5.0f        /* units: slower, friction decides, not the motor (S9: from 1 on, a wheel with more friction got too much help) */
 #define POSITION_STANDING 1500.0f     /* counts of error the position hold acts on (CT-10) */
-#define POSITION_DRIVING  600.0f
+#define POSITION_DRIVING  2000.0f     /* 2.0.3: was 600. How hard the drive may insist on its speed: with 600 some robots crawled at 3 counts a tick and others ran on to 20 */
+
+/* ---- after a drive ---- */
+#define ROLL_OUT      60              /* ticks: so long after it the heading is still steered as in it (control_turn.c) ... */
+#define ROLL_OUT_MOST 300             /* ... and up to so long while the wheel still rolls. Not longer: one that rocks would be steered for ever (S25) */
+#define ROLLS_ON      1.5f            /* counts a tick */
+#define ROLL_CALM     0.15f           /* share a tick: the wheel's speed, smoothed */
 
 /* ---- the slack of the drive belt: a gentle push closes it before the law pushes the body ---- */
 #define TAKE_UP_LEAST  130.0f          /* PWM the law must ask for, towards the loose side; 2.0.2: was 170 at 360 PWM a degree, 2.0.0 had 286 */
@@ -151,6 +160,8 @@ static struct {
     float wheel;                   /* counts per tick: the wheel's own speed, behind the belt */
     float position;                /* counts from where the wheel should be */
     float speed;                   /* wanted, after the ramp */
+    float calm_drive;              /* counts per tick: the drive wheel's speed, smoothed */
+    int   rolled;                  /* ticks since the drive, while the heading is steered; 0: it is not */
     float fly_a, fly_b, drive;     /* last commands */
     float kick;                    /* learned size as a share of its gain; kept between runs */
     float kick_dir;
@@ -510,7 +521,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     const bool moving = c.speed != 0.0f;
     const float slack = 0.1f * (float)v->belt[BELT_SLACK], step = (float)v->belt[BELT_STEP];
     follow_belt(v->drive, slack);
-    const float goal = v->running ? (float)v->joy.drive_target : 0.0f;
+    const float goal = v->running ? clampf((float)v->joy.drive_target, SPEED_TOP) : 0.0f;
     c.speed = towards(c.speed, goal, fabsf(goal) > fabsf(c.speed) ? SPEED_RAMP : SPEED_BRAKE);
     if (moving && c.speed == 0.0f) { c.position = 0.0f; } /* stand where it is now */
     c.position = clampf(c.position + unwound(c.wheel - c.speed, 1.0f, c.drive_short), c.speed != 0.0f ? POSITION_DRIVING : POSITION_STANDING);
@@ -522,7 +533,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
         c.stood += DT;
         c.pitch_trim = clampf(c.pitch_trim + unwound(learn * (DT * off - gained / PITCH_FALL), -1.0f, c.drive_short), PITCH_TRIM_MAX);
     }
-    const float lean = v->att->pitch_deg - zero_pitch_target() - c.pitch_trim - LEAN_PER_SPEED * c.speed;
+    const float lean = v->att->pitch_deg - zero_pitch_target() - c.pitch_trim - LEAN_TO_DRIVE * c.speed;
     const float rate = v->att->pitch_rate;
     c.last_pitch_rate = v->att->pitch_rate;
     c.last_drive = c.wheel;
@@ -565,7 +576,7 @@ static bool all_finite(const attitude_t *a, float common_acc)
                          zero_roll_target(), c.roll_past[0], c.roll_past[ROLL_PASTS - 1], c.pitch_past[0], c.pitch_past[2], c.a.acc[0], c.a.acc[2],
                          c.b.acc[0], c.b.acc[2], c.a.more, c.b.more, c.swing, c.a.acts, c.b.acts, c.roll_in[0], c.rate_in[0], c.opposed_in[0],
                          c.a.lacked, c.a.worth, c.b.lacked, c.b.worth, c.trim, c.last_rate, c.pitch_trim, c.last_pitch_rate, c.last_drive, c.soft, c.torque,
-                         c.gap, c.wheel, c.position, c.speed, c.fly_a, c.fly_b, c.drive, c.kick, c.torque_now, c.pace, c.apart};
+                         c.gap, c.wheel, c.position, c.speed, c.fly_a, c.fly_b, c.drive, c.kick, c.torque_now, c.pace, c.apart, c.calm_drive};
     for (size_t i = 0; i < sizeof all / sizeof all[0]; i++) {
         if (!fw_finite(all[i])) { return false; }
     }
@@ -604,6 +615,11 @@ void control_step(const control_in_t *in, control_out_t *out)
         zero_step(&v, false);
     } else {
         calm_view(&v);
+        c.calm_drive += ROLL_CALM * (v.drive - c.calm_drive);
+        if (v.joy.drive_target != 0 || c.speed != 0.0f) { c.rolled = 1; }
+        else if (c.rolled > 0 && ++c.rolled > (fabsf(c.calm_drive) > ROLLS_ON ? ROLL_OUT_MOST : ROLL_OUT)) { c.rolled = 0; }
+        v.drive_calm = c.calm_drive;
+        v.rolls = c.rolled > 0;
         common_acc = turn_step(&v);
         zero_step(&v, v.running && v.joy.released && c.speed == 0.0f && !control_turning());
         if (in->sup->opposed_bounded) { common_acc -= SOFT_COMMON * v.common; }

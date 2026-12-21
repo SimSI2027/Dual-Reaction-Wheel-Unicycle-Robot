@@ -253,12 +253,12 @@ static void test_settings_commands(void)
     running(); ticks(100); key(2); tick(); command(0x24, 0); expect(0x24, 0, false); /* a short run */
 
     /* 32: built-in gains and factory zeros, motors off; argument 0x4446 */
-    ready(); settings_set_gain(0, 333); settings_set_zeros(350, 50);
+    ready(); settings_set_gain(0, 433); settings_set_zeros(350, 50);
     command(0x32, 0x4446);
     CHECK(settings_get()->zero_roll_cd == 300 && settings_get()->gain[0] == built_in(0));
     CHECK(last_event(EVENT_SETTINGS) && last_event(EVENT_SETTINGS)->a == SETTINGS_EVENT_DEFAULTS);
     expect(0x32, 0x4446, true);
-    ready(); settings_set_gain(0, 333); command(0x32, 0x4445); CHECK_EQ(settings_get()->gain[0], 333); expect(0x32, 0x4445, false);
+    ready(); settings_set_gain(0, 433); command(0x32, 0x4445); CHECK_EQ(settings_get()->gain[0], 433); expect(0x32, 0x4445, false);
     running(); command(0x32, 0x4446); expect(0x32, 0x4446, false);
 
     /* 40: features, motors off */
