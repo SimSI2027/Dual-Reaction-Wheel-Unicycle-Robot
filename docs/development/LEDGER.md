@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-20, end of bench day 5 (section 4l; bench mode, the owner alone at the robot). **Open firmware 2.0.0 is on the robot and stays: it stood 3, 10, 30, 60 and 120 s to their time limits, but 11 of 18 starts ended within 5 s** (findings: [BD5-FINDINGS](../firmware/BD5-FINDINGS.md)). Testing stopped by the owner; robot off. **Owner's decisions at the end: (1) minimal testing: new robot tests only for what was never tested; everything else from data and simulation. (2) Reaction-wheel speed limits will be set from the motors' measured capability; the test space is secure.** Next: the clean-room tuning session (section 6).
+Last update: 2026-12-20, night, end of F3 (section 4m; clean-room, no robot). **Open firmware 2.0.1 is built and tested on the PC, not on a robot: `build/bench-day-6/open-firmware-2.0.1-whole-chip.bin`, SHA-256 `26755abcf1336599588e19d0a29d2b728ddc87390deca914c0f918edb1acd4a1`.** 2.0.0 is still on the robot. In simulation 2.0.1 beats 1.0.0's real numbers (wheel peak 13 against 29, rocking 0.08° against 0.15° sideways and 0.25° against 0.28° front to back, 20 of 20 starts); front to back has no margin for the model's known error. **Next: bench day 6 ([plan](../firmware/BENCH-DAY-6.md)): one write, one test pattern three times, one comparison** (section 6). It needs the owner's flash approval and his yes for a run of up to 420 s, both typed on the day. Not released.
 
 ## 1. Current state
 
@@ -77,11 +77,11 @@ Evidence and numbers: [unicycle findings](../devices/unicycle/findings.md).
 | Battery | 3.7 V per cell to send | 23.5 V to arm (CoS, 2026-12-20; was 24.0), 23.0 V while running |
 | Telemetry age | 0.3 s | 0.6 s |
 | Frame gap | 50 ms | 200 ms |
-| Stop without input | 0.3 s; disarms after 5 min | 0.3 s; run limit 3, 10, 30, 60 or 120 s (60 and 120: owner, 2026-12-20) |
-| Other | speed 7.00, steering 3.00, upright 78° to 98° | reaction wheel above 72 standing (owner, 2026-12-20; was 60), above 100 while turning; 2.0.0's own: 60 for 1 s, 72 for 0.5 s, 85 at once; "Bench day" (off since 2026-12-20): 50 after 3 s, 60 at once, lean 5°; turn 0.6 s or 30 gained, e-stop at 8° of lean (robot's own cut-off 15°), start within 1° for 1.5 s, by itself 2° for 1 s |
+| Stop without input | 0.3 s; disarms after 5 min | 0.3 s; run limit 3, 10, 30, 60 or 120 s (60 and 120: owner, 2026-12-20); 420 s only for bench day 6's pattern and only after the owner's yes on the day (F3, CD-26) |
+| Other | speed 7.00, steering 3.00, upright 78° to 98° | reaction wheel above 100, standing or turning (F3, CD-22, from the motors' measured capability; was 72 and 100); 2.0.1's own: 90 for 1 s, 100 for 0.5 s, 110 at once (2.0.0's, still on the robot: 60, 72, 85); "Bench day" (off since 2026-12-20): 90 after 3 s, 100 at once, lean 5°; turn 0.6 s or 30 gained, e-stop at 8° of lean (robot's own cut-off 15°), start within 1° for 1.5 s, by itself 2° for 1 s |
 
 **Never, without a new written plan and the owner's approval:** flashing; unicycle keys 3 and 9 (EEPROM) and writes to `FFE2`; tuning frames
-to the bike; anything sent over USB except the read-only dump; unicycle runs over 120 s (60 and 120 s approved by the owner on 2026-12-20; the 360° plan of 90 s:
+to the bike; anything sent over USB except the read-only dump; unicycle runs over 120 s (60 and 120 s approved by the owner on 2026-12-20; bench day 6's pattern of up to 420 s has its plan, [BENCH-DAY-6](../firmware/BENCH-DAY-6.md), and still needs the owner's yes on the day; the 360° plan of 90 s:
 [plan](../devices/unicycle/turn-360-plan.md)).
 
 ## 4. Known issues
@@ -308,6 +308,18 @@ The day (runs 1 to 4 before an hour's pause, the rest after it):
 - **Owner's decisions at the end** (2026-12-20): **(1) minimal testing**: new tests at the robot only for things never tested before; everything else from recorded data and simulation. **(2) The reaction-wheel speed limits will be set from the motors' measured capability**; the test space is secure.
 - End: testing stopped by the owner; the app closed; the write tool locked (DAY = None, file LOCKED); robot off. "Bench day" left off in the app's settings.
 
+## 4m. F3: open firmware 2.0.1 (2026-12-20, night; clean-room, no robot)
+
+Log: [F3-LOG](../firmware/F3-LOG.md). Decisions CD-21 to CD-26, questions Q49 to Q54.
+
+- **What was wrong with 2.0.0**: the model had no springy drive train (18.8 Hz), so the drive law rocked on the robot; the wheel limits came from caution (ceiling 70, stops 60 and 72); the heading hold stacked its bursts on one wheel; starts began from a stored zero; hands that held on were taken for a runaway.
+- **2.0.1**: the model fitted again from the 200 Hz runs of 19 and 20 December (CD-21); wheel limits from what the motors can do (CD-22: ceiling 80 to 95, stops 90 for 1 s, 100 for 0.5 s, 110 at once; the app stops above 100); the laws retuned (BD5's top five); the older drive model is reported only (CD-23); what the tests ask of turns (CD-24); the heading hold tells a held body from a thrown one (CD-25).
+- **Checked**: everything in CI's list on the final sources, the app's 1019 and the toolkit's 619 tests. `fill_and_build.py`: GO, the sum above.
+- **Simulated 2.0.1 against 1.0.0 on the robot** (20 robots, 30 s): wheel peak 13 (7 to 24) against 29; rocking sideways 0.084° against 0.153°; front to back 0.248° against 0.275°; starts 20 of 20; 197 of 200 quarter turns within 5°.
+- **How far to trust it**: the model read 2.0.0's rocking 1.8 times too low; with the same error 2.0.1 rocks 0.35 to 0.45° front to back and loses to 1.0.0 on that one measure. The heading drift seen on the robot (0.35° a second) is not in the model.
+- **For bench day 6**: [BENCH-DAY-6](../firmware/BENCH-DAY-6.md); `test_pattern.py` (the pattern on simulated robots: 60 of 60 made it, 258 s in the middle, 406 s at most); `compare_firmware.py --pattern 10 60`; a run length of 420 s in the app and the toolkit (CD-26). The app has no sequencer: the bench session plays the pattern through the app's own controls; a full turn is four quarter turns.
+- **Open**: Q49; `docs/firmware/CONTROL.md` and `GAINS.md` still describe 2.0.0's law in places; CD-19 and CD-20 from bench day 5; `.claude/CLAUDE.md`'s `--limit 3|10|30` line and its two sentences on the robot's firmware are the owner's to change.
+
 ## 5. Next, in this order
 
 **The open-firmware series** (owner's plan, 2026-12-14):
@@ -334,8 +346,9 @@ The day (runs 1 to 4 before an hour's pause, the rest after it):
 | F2 | section 4j: the delay computed and proven, the start checks for one person, the held-start rule, the plan for day 4 ([F2-LOG](../firmware/F2-LOG.md)) | done, 2026-12-20 |
 | Bench day 4 | 2.0.0 written and confirmed, **sensor check NOT CONFIRMED twice, never started**; 1.0.0 back (section 4k) | done, 2026-12-20 |
 | Bench day 5 | 2.0.0 written and stays; stood 3, 10, 30, 60 and 120 s; 11 of 18 starts ended within 5 s; findings and top five (section 4l) | done, 2026-12-20 |
-| **Next: clean-room tuning session** | [BD5-FINDINGS](../firmware/BD5-FINDINGS.md): the five changes, from the data pack (d to i) and simulation; the reaction-wheel limits from the motors' measured capability (command against speed in the recordings); a 2.0.1 build. **Minimal testing** (owner): a robot test only for what was never tested | no |
-| then: bench day 6 | only what was never tested: the new build's start and its turns, CD-19 (link loss); CD-20 (the owner); **a write needs a new flash approval** | yes |
+| F3 | section 4m: 2.0.1 from the recordings, the wheel limits, the plan for day 6 ([F3-LOG](../firmware/F3-LOG.md)) | done, 2026-12-20 |
+| ~~clean-room tuning session~~ (was F3) | [BD5-FINDINGS](../firmware/BD5-FINDINGS.md): the five changes, from the data pack (d to i) and simulation; the reaction-wheel limits from the motors' measured capability (command against speed in the recordings); a 2.0.1 build. **Minimal testing** (owner): a robot test only for what was never tested | no |
+| **Next: bench day 6** ([plan](../firmware/BENCH-DAY-6.md)) | 2.0.1 written; one test pattern three times; the comparison with 1.0.0; and, as before, only what was never tested: the new build's start and its turns, CD-19 (link loss); CD-20 (the owner); **a write needs a new flash approval** | yes |
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
 
 **Later, after 2.0.0 balances (the owner's list, 2026-12-20; not before):** the simulator and the model with the reaction wheels exposed and visibly spinning; a GitHub demo page where visitors drive the robot and see every wheel react;
@@ -362,8 +375,8 @@ The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadma
 
 ## 6. Start prompts
 
-**Next: clean-room tuning session (Opus 5.5 High, no robot)**
+**Next: bench day 6 (bench mode, started by the owner; the owner at the robot)**
 
-> Read .claude/CLAUDE.md, docs/development/LEDGER.md (sections 4l and 5), docs/firmware/BD5-FINDINGS.md and docs/firmware/BD5-LOG.md. No forks, subagents or parallel workers.
-> 2.0.0 is on the robot and stays. Work through BD5-FINDINGS' top five changes from the data pack (incoming/2026-12-20-d to -i, 200 Hz over USB) and the simulation: fit the model to the starts that failed and the ones that stood, then show each change in simulation against those same starts.
-> Set the reaction-wheel speed limits from the motors' measured capability (motor command against wheel speed in the recordings). Minimal testing (owner): plan a robot test only for what was never tested. Log as a new F-log; ledger at the end.
+> Read .claude/CLAUDE.md, docs/development/LEDGER.md (sections 3, 4m and 5), docs/firmware/BENCH-DAY-6.md and docs/firmware/F3-LOG.md (its "Finish"). No forks, subagents or parallel workers.
+> 2.0.0 is on the robot; 2.0.1 is built by `python firmware/scripts/fill_and_build.py` (GO, the checksum in BENCH-DAY-6). Follow BENCH-DAY-6: the owner's flash approval and his yes after the checksum, then his yes for a run of up to 420 s, then the test pattern three times with the arming checklist confirmed point by point each time, all recorded at 200 Hz, then `compare_firmware.py ... --new "open 2.0.1" --pattern 10 60` against the three runs of 1.0.0.
+> Look first at rocking front to back, the heading while it stands, and the first forward second. Log as BD6-LOG; ledger at the end.

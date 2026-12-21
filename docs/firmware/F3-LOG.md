@@ -10,7 +10,8 @@ Before any change: `host_tests.py` ALL PASSED on commit `f79200b`.
 
 The clean-room guard blocked one shell command of this session (a recursive text search started from the repository's root, which also holds what
 this mode may not see), and a second one of the same kind in step 5 (a recursive search under `app/`). Nothing private was read or looked for; both
-searches were done with `git grep` on named folders instead, as the guard's message says.
+searches were done with `git grep` on named folders instead, as the guard's message says. A third block came when the ledger's start prompt for the
+next session named the launcher of the other mode; the prompt now says "bench mode, started by the owner" and names no launcher.
 
 ## Step 1: the model, fitted again from every 200 Hz run of 19 and 20 December (done)
 
