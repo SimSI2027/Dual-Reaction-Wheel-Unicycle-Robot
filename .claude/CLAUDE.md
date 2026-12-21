@@ -160,8 +160,11 @@ are about the bike; for the unicycle:
   an outgoing Bluetooth port.
 - Listen with `stm32bc uni monitor <COM port or address>` (never writes), or
   `stm32bc uni-listen <port> --link usb|bt`.
-- **The robot's firmware is the open 2.0.2, which stays** (owner, 2026-12-21; written on bench day 6). Which 2.0.x comes next, with its checksum, is in the ledger, and each write still
-  needs the owner's flash approval on the day. Its link-loss stop was seen on the robot on 2026-12-21 (motors off 3.0 s after the last frame, reason 7); its frozen-sensor stop is untested: backups, never relied on. Starts follow the normal arming flow (supervised
+- **The robot's firmware is the open 2.0.3, which stays** (owner, 2026-12-21; written on bench day 7; before it 2.0.2, bench day 6). Which 2.0.x comes next, with its checksum, is in the ledger, and each write still
+  needs the owner's flash approval on the day.
+- **Runs are made without the USB cable** (owner, 2026-12-21: the cable causes most of the twist). USB is plugged in only to write firmware; the plug is changed only with the switch off,
+  and it is out before any start. What a run needs is recorded over Bluetooth. **The balance point is a fixed property of the robot**: the stored value is used, the app never forgets it, and
+  no balance-point holds are made on bench days unless the robot is rebuilt. Its link-loss stop was seen on the robot on 2026-12-21 (motors off 3.0 s after the last frame, reason 7); its frozen-sensor stop is untested: backups, never relied on. Starts follow the normal arming flow (supervised
   verification, checklist). Before it the private reworked firmware 1.0.0 ran there (2026-12-14 to 2026-12-20; it passed stage 4). The robot's stock program is in `PRIVATE/Vendor/firmware/` (chip 0x414, 256 KB, never publish; differs from the vendor source), and
   writing it back is proven; that needs a new approval. Trust `docs/devices/unicycle/protocol.md`.
 - "Start balancing" (key 1 or the user button) only through the normal arming flow in supervised verification, never unattended.

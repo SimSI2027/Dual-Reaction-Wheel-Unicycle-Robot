@@ -7,7 +7,7 @@
 A made-up robot that is not the one of the data pack (other belt, other motors, other floor, another balance point) is recorded in the simulation: eight
 runs of 30 s in which it stands, drives and turns. They are exported, imported into a copy of the data pack and fitted there, from that session on. The
 fit must come near the numbers the robot was made with, describe the runs it has not seen better than the old model, and say so. Then that fit is the
-model in use, the same robot is recorded again, and the fit to the new session must not claim to be better: nothing about the robot has changed.
+model in use, the same robot is recorded again, and the fit to the new session must say "the same": nothing about the robot has changed.
 """
 
 from __future__ import annotations
@@ -46,10 +46,9 @@ def robot() -> dict:
     p["side"]["fb"] = [p["side"]["fb"][0] * 1.10, *p["side"]["fb"][1:]]
     p["side"]["kz"] *= 1.25
     p["place"].update(roll_balance=3.4, pitch_balance=1.1)
-    # S25: without the wandering twist (sense.wander) that bench day 6 showed. refit.py does not fit it, and with it the turn rate of the two runs that
-    # judge was chance: 2.3 to 5.2 deg/s with the model as it was, five seeds, and once (CI, Linux) 10 % worse after the fit, which made the verdict
-    # "worse" although every number was found (S25-LOG, Q59).
-    p["sense"].pop("wander", None)
+    # The wandering twist (sense.wander) that bench day 6 showed stays in. refit.py does not fit it, and with it the turn rate of the runs that judge is partly
+    # chance. S25 left it out, because the verdict then took each error by itself; since F4 the verdict is one combined score with a band (Q59), which the
+    # same robot stays inside with the wander as without it (0.96 to 1.00 and 0.95 to 1.03, six seeds each).
     return p
 
 
@@ -112,11 +111,11 @@ def main() -> int:
             failed += [] if good else [name]
             print(f"  {'ok  ' if good else 'FAIL'} {name}: {at[name]:.2f}, made with {truth['place'][name]:.2f} (within {limit} deg)")
         if said["verdict"] != "better":
-            failed.append(f"verdict on another robot: {said['verdict']}")
+            failed.append(f"verdict on another robot: {said['verdict']} (score {said['score']})")
         _, _, said, text = fitted(fw, where, "2031-01-03-a", 200)
         print(text)
-        if said["verdict"] == "better":
-            failed.append("claims to be better although the robot is the same")
+        if said["verdict"] != "the same":
+            failed.append(f"says {said['verdict']} (score {said['score']}) although the robot is the same")
     print(f"{'FAIL ' + '; '.join(failed) if failed else 'ok  '} the automatic fit finds a made-up robot's numbers")
     return 1 if failed else 0
 

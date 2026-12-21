@@ -17,9 +17,11 @@ What is not, and why: how fast the body falls (w2r, w2) and what a reaction whee
 them: the balance law hides them, and a fit to these runs gives 4 1/s2 instead of 68. They belong to the body and change only with it. The noise (sense)
 and the older drive without a belt stay as well; the latter's fit needs the robot's old control law, which is not in this pack.
 
-Judged on runs that no fit has seen (pack.held_out). "Better" means: none of the five errors grows by more than 3 %, and one
-shrinks by more than 3 %, in at least three of four of those runs. A single odd run must not decide it. With fewer than four such runs it must
-shrink by more than 10 %: two runs of one and the same robot differ by up to 8 % by chance, another robot by 38 % or more (S13-LOG).
+Judged on all runs that no fit has seen (pack.held_out) of the sessions in use, taken together, by one number (owner's decision, QUESTIONS.md Q59): the
+score is the geometric mean of the five errors after the fit, each as a share of what it was before. 1 is no change, 0.5 is every error halved.
+Below 1 - BAND the fit is "better", above 1 + BAND "worse", in between "the same". BAND is 7 %: a made-up robot recorded again and fitted again,
+twelve times with other noise, scored 0.95 to 1.03 (mean 0.985, standard deviation 0.022); another robot 0.46 and 0.52 (F4-LOG, step 1). The rule before
+it took each error by itself, with 3 %, and called those twelve fits "worse" five times and "better" twice.
 Another folder than model/ is used by: UNICYCLE_MODEL=<folder>. Needs numpy and scipy.
 """
 
@@ -197,16 +199,19 @@ def errors(side: dict, drive: dict, ids) -> list[float]:
     return [float(x) for x in (*out, counts, rate)]
 
 
-def verdict(old: list[float], new: list[float], runs: list[tuple[list[float], list[float]]]) -> str:
-    """old, new: errors over all runs that judge; runs: the same for each of them alone."""
-    if any(b > 1.03 * a for a, b in zip(old, new)):
-        return "worse"
-    least = 0.97 if len(runs) >= 4 else 0.90
-    for k, (a, b) in enumerate(zip(old, new)):
-        fewer = [after[k] < before[k] for before, after in runs if np.isfinite(before[k])]
-        if b < least * a and sum(fewer) >= 0.75 * len(fewer):
-            return "better"
-    return "the same"
+BAND = 0.07
+
+
+def score(old: list[float], new: list[float]) -> float:
+    """One number for all MEASURES over all runs that judge: the geometric mean of new error / old error. A measure that these runs do not show is left out."""
+    shares = [max(b, 1e-9) / a for a, b in zip(old, new) if np.isfinite(a) and np.isfinite(b) and a > 0]
+    return float(np.exp(np.mean(np.log(shares)))) if shares else 1.0
+
+
+def verdict(old: list[float], new: list[float]) -> str:
+    """old, new: errors over all runs that judge."""
+    s = score(old, new)
+    return "better" if s < 1 - BAND else "worse" if s > 1 + BAND else "the same"
 
 
 def as_floats(side: dict) -> dict:
@@ -288,13 +293,14 @@ def refit(out: Path, since: str = "", quick: bool = False) -> str:
     (out / "params.json").write_text(json.dumps(params, indent=1) + "\n", encoding="utf-8", newline="\n")
     (out / "belt.json").write_text(json.dumps(drive, indent=1) + "\n", encoding="utf-8", newline="\n")
 
-    said = verdict(before, after, [(errors(old_side, old_drive, [i]), errors(side, drive["nominal"], [i])) for i in held])
+    said, combined = verdict(before, after), score(before, after)
     lines = ["# The plant model, fitted again", "", f"Fitted on {len(train)} runs of {len(use)} sessions" + (f" (from {since} on)" if since else "") +
              f", judged on {len(held)} that no fit has seen. RMS errors, smaller is better.", "", HEAD, row("held out, model as it was", before), row("held out, fitted again", after)]
     for s, some in by_session(ids).items():
         if not s.startswith(pack.FIRST_SESSIONS):
             lines += [row(f"{s}, as it was", errors(old_side, old_drive, some)), row(f"{s}, fitted again", errors(side, drive["nominal"], some))]
-    lines += ["", f"**Verdict: {said}.**", "", "| Number | was | is |", "|---|---|---|"]
+    lines += ["", f"**Verdict: {said}.** Combined score {combined:.3f}: the geometric mean of the five errors on the held-out runs, each as a share of what it was "
+              f"(1 = no change; below {1 - BAND:.2f} better, above {1 + BAND:.2f} worse).", "", "| Number | was | is |", "|---|---|---|"]
     for k in (*WHEEL, "lagf", *(("kz", "kyv", "patch") if "patch" in side else HEADING)):
         show = lambda x: ", ".join(f"{y:.4g}" for y in x) if isinstance(x, tuple) else f"{x:.4g}"
         lines.append(f"| side.{k} | {show(old_side[k])} | {show(side[k])} |")
@@ -304,7 +310,7 @@ def refit(out: Path, since: str = "", quick: bool = False) -> str:
     lines += ["", "Not fitted: side.w2r, side.kr, pitch.w2, the drive train's spring (belt.sway, by drive_sway.py), the tyre (belt.tyre) and what twists the patch (patch, last number; both by tyre.py), the noise, the older drive (see refit.py).", ""]
     text = "\n".join(lines)
     (out / "refit.md").write_text(text, encoding="utf-8", newline="\n")
-    (out / "refit.json").write_text(json.dumps({"verdict": said, "held_out": {"was": before, "is": after}, "fitted_on": train, "judged_on": held}, indent=1) + "\n",
+    (out / "refit.json").write_text(json.dumps({"verdict": said, "score": round(combined, 4), "held_out": {"was": before, "is": after}, "fitted_on": train, "judged_on": held}, indent=1) + "\n",
                                     encoding="utf-8", newline="\n")
     return text
 
