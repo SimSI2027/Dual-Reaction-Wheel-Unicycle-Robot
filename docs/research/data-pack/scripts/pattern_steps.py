@@ -27,7 +27,7 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[4]
 sys.path[:0] = [str(REPO / "firmware/scripts"), str(REPO / "firmware/tests/model")]
 END = 60.0
-CSV_CLOCK = 0.9935      # one step a second gives its place on the USB line to the state frame, so t in a run's CSV (5 ms a row) runs this much slow; `keys` has the app's clock
+CSV_CLOCK = 0.9935      # t in a run's CSV counts 5 ms a row, and steps whose frame carries no reading have no row: this much slow against the app's clock, which `keys` has (292.9 s of 294.8)
 STEPS = ("stand 10 s", "forward 1 s, then 5 s", "back 1 s, then 5 s", "90° left", "90° right", "left, 1 of 4", "left, 2 of 4", "left, 3 of 4", "left, 4 of 4", "stand 60 s")
 TURNS = range(3, 9)
 
@@ -61,9 +61,9 @@ def real(folder: Path) -> list[tuple[str, dict]]:
 
 
 def simulated(task) -> dict | None:
+    import monte_carlo
     import test_pattern as tp
     from monte_carlo import scenario
-    import monte_carlo
     number, late = task
     p, extra = monte_carlo.robot(number, monte_carlo.BELT[0])
     script = {"title": "bench day 6's pattern", "duration_s": tp.GO + tp.LENGTH, "robot": {},

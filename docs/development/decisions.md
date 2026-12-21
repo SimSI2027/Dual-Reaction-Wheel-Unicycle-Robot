@@ -612,8 +612,8 @@ The robot's picture, the bars, the time line and the conductor's dots read what 
 ## 40. The wheel display (2026-12-13)
 
 For robots with reaction wheels, on the Drive page and the Dashboard: a drawing of the robot as it is built, seen from the side (a flat body
-plate, the two reaction wheels at the same height in a symmetric V, about 30° from vertical, the drive wheel under the
-middle; until S24 it had them like a roof) whose wheels turn with their readings. The real discs are seen almost edge-on from the side; the drawing opens each
+plate, the two reaction wheels at the same height like a roof, about 30° from vertical, A in front, the drive wheel under the
+middle; for one day, S24, it had them as a V) whose wheels turn with their readings. The real discs are seen almost edge-on from the side; the drawing opens each
 towards the viewer so that its turning shows. Our own drawing, made of
 lines in code.
 

@@ -30,7 +30,7 @@ rendered on the graphics card, in the app's Robot view; (4) replay of any record
 - **Finding: the older documents had the V upside down.** `hardware.md` says 30 degrees "from the robot's documents", and every picture had the tops together, like a roof. The order says V. All pictures and the wheel display follow the order;
   **the brand's mark still leans like a roof: the owner decides.**
 - **Which wheel is where, and which way it turns**, follows from the plant model's signs (A minus B pushes the body to its left, A plus B turns it to its right): A behind, B in front, a positive reading a positive turn about an axle that
-  points inwards and up. Not looked up on the robot: one look on the next bench day settles it.
+  points inwards and up. Not looked up on the robot: one look on the next bench day settles it. **Settled on bench day 6 (2026-12-21): a roof, A in front, B behind. The V was wrong; the pictures were made again.**
 - **Finding: the app drew a sideways lean to the wrong side.** Plus is to the robot's left (`body.py`, `CountdownStart`, whose words were right on the bench days); the picture showed it to the right. Turned round, with its test.
 - **Rendered** with Cycles and OptiX on the RTX 4090: two heroes and two with the axes (1600 x 1200, 512 samples), a turntable of 120 frames with the wheels turning, the app's two pictures, `robot.glb` (0.95 MB). Looked at.
 - **In the app**: `RobotModel` reads the glTF, `RobotScene.Solid` puts it between the floor and the arrows, through the same camera. Real wheel speed: a reading of 1 is 0.977 turns a second (4096 counts a turn, claimed), the drive wheel 3117 counts a turn

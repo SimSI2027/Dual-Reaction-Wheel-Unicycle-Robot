@@ -41,3 +41,17 @@ One hand release each; then the app played it. **Three of three made the whole p
 - **Run 2 at 200 Hz only for its first 120 s**: the turning robot pulled the USB plug out. The rest is in the app's own recording, five lines a second. The owner thinks the cable drags on the robot; the turns wind it up by a full circle each run.
 - After run 2 the robot was silent on both links, switch on, plug in again. Switched off, USB out for 5 s: it came back with no fault recorded. Most likely the plug going in pulsed the board's reset line and left the chip in its ROM loader (motors off); not proven.
 - In run 3 the heading crept by 49° in the last 60 s of standing; in run 1 by 8°.
+
+## Step 4: the link-loss stop (CD-19), its first real test
+
+- The owner's checklist point by point, one hand release; 8.1 s after the start the app was ended from outside, so no stop frame was sent. **The firmware switched its motors off by itself, 3.0 s after the last frame, reason 7.** It then fell on its mat, as expected.
+- No backup was needed. Switched off afterwards. The hands-on part ended here.
+- Still never relied on: the power switch stays the only sure stop.
+
+## Step 5: the comparison and the data
+
+- All runs are in the data pack: `incoming/2026-12-21-a` (runs 1 and 2, 200 Hz), `-b` (run 3 and the link loss, 200 Hz), `-c` (runs 1 and 2 as the app saw them, because the plug was out for the end of run 2).
+- **A fault of ours, found and mended**: the app's export left the column `keys` empty for the test pattern, since no key is held; the comparison then took a whole pattern for standing. The export now names the pattern's moves, with a test.
+- The time in a run's 200 Hz table runs about 0.65 % slow against the app's clock (it counts 5 ms a row, and steps whose frame carries no reading have no row): `pattern_steps.py` allows for it.
+- 1.0.0 against 2.0.2, every step against 40 simulated robots, and what to tune next: [BD6-FINDINGS](BD6-FINDINGS.md).
+- **The robot's pictures follow step 2**: wheels like a roof, A in front, in the model, the app, the renders and the demo page. The mark stays.
