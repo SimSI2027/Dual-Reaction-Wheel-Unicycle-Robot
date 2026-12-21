@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-21, end of bench day 6 (section 4p). **Open firmware 2.0.2 is on the robot and stays** (78,472 bytes, SHA-256 `acf50b4627fda758ed9af9e0807db3a3b2ea430aa4f21303d74ab91c9f6a85b0`): it played the whole test pattern three times out of three, and its link-loss stop works. **1.0.0 still stands calmer** (wheel peak 29 against 36, 0.27° against 0.37° front to back). **Next: a clean-room tuning session from [BD6-FINDINGS](../firmware/BD6-FINDINGS.md)** (section 6); no robot. The robot is switched off.
+Last update: 2026-12-21, end of S25 (section 4q). **Open firmware 2.0.2 is on the robot and stays** (78,472 bytes, SHA-256 `acf50b4627fda758ed9af9e0807db3a3b2ea430aa4f21303d74ab91c9f6a85b0`). **2.0.3 is built and waits for bench day 7** ([BENCH-DAY-7](../firmware/BENCH-DAY-7.md), 79,372 bytes, SHA-256 `de9af2a87a64818c190ab035cfae04080aee2204a80c519c5cd8f9a791fcbf28`): on a model that now reproduces what 2.0.2 did on the robot, it beats the real 1.0.0 by more than 30 % standing (wheel 17, 0.091°, 0.184°) and turns a quarter in 8 to 10 s. **Next: bench day 7** (section 6); a write needs the owner's flash approval, typed on the day. The robot is switched off.
 
 ## 1. Current state
 
@@ -358,6 +358,17 @@ Log: [BD6-LOG](../firmware/BD6-LOG.md). Findings: [BD6-FINDINGS](../firmware/BD6
 - The app's export now names the test pattern's moves in `keys`; before, a pattern looked like standing.
 - After its USB plug was pulled and put back the robot was silent until switched off with USB out: a pulled plug stays out until the switch is off.
 
+## 4q. S25 (2026-12-21; clean-room, no robot)
+
+Log: [S25-LOG](../firmware/S25-LOG.md). Not released.
+
+- **Q57 closed** (0.15° accepted); `.claude/CLAUDE.md` says 2.0.2 is on the robot and stays, its link-loss stop was seen, the reaction wheels lean like a roof.
+- **The model** fitted again from bench day 6's 200 Hz runs (`results/turning.md`, `results/pattern-bd6-s25.md`). What 2.0.2 did, and why: the accelerometer's upright is 2.2° from the gyro's, so every turn added a false pitch and the wheel rolled after it; **rolling turns the body** (18 °/s² for each count a tick, forward to the right): the drive's swing; the tyre resists half as much at speed; a steady twist (+20 °/s², pushes left) and one that wanders: slow right turns, the creep. **The USB cable**: no sign of a wound-up cable; one that drags now and then is possible. Simulated 2.0.2 now: wheel 34, 0.199°, 0.373° in the last 60 s (the robot: 36, 0.19°, 0.37°).
+- **2.0.3** (CD-30 to CD-34): the misfit corrected; steering while the wheel rolls; bursts of 25° at 90 °/s that do not count on the floor; stiffer loops, slower trims; the drive held to 8. Simulated against the real 1.0.0 (29, 0.153°, 0.275°): **17, 0.091°, 0.184°**, all better by more than 30 %; quarter turns 8 s left and 10 s right, none of 384 out of time; drive swing 5°.
+- **Looser tests, each with a reason** (08-acceptance): M6 asks for 7 instead of 10 (the drive is held to 8, Q58); M2 front to back with three seeds, 1 of 27 may be lost; `heading_hold.py` counts 75° as lost, was 20.
+- **Not met**: `soak.py`. Drives of 2 s still end in a stop about once in 80 in simulation (2.0.2: far more often), beyond what any recording covers. No long drives on the robot until one is recorded (Q58).
+- The app knows 2.0.3's gains.
+
 ## 5. Next, in this order
 
 **The open-firmware series** (owner's plan, 2026-12-14):
@@ -389,8 +400,9 @@ Log: [BD6-LOG](../firmware/BD6-LOG.md). Findings: [BD6-FINDINGS](../firmware/BD6
 | F3 | section 4m: 2.0.1 from the recordings, the wheel limits, the plan for day 6 ([F3-LOG](../firmware/F3-LOG.md)) | done, 2026-12-20 |
 | ~~clean-room tuning session~~ (was F3) | [BD5-FINDINGS](../firmware/BD5-FINDINGS.md): the five changes, from the data pack (d to i) and simulation; the reaction-wheel limits from the motors' measured capability (command against speed in the recordings); a 2.0.1 build. **Minimal testing** (owner): a robot test only for what was never tested | no |
 | Bench day 6 | section 4p: 2.0.2 on the robot, the pattern three of three, the link-loss stop, A in front ([BD6-LOG](../firmware/BD6-LOG.md)) | done, 2026-12-21 |
-| **Next: clean-room tuning session** | [BD6-FINDINGS](../firmware/BD6-FINDINGS.md): a model that reproduces the heading's slides after a move, then turns, rocking and drives; Q57's row in `firmware/QUESTIONS.md` | no |
-| Bench day 7 | the next build, the same pattern, once without the USB cable first; CD-20; **a write needs a new flash approval** | yes |
+| S25 | section 4q: the model after bench day 6, 2.0.3 built ([S25-LOG](../firmware/S25-LOG.md)) | done, 2026-12-21 |
+| **Next: bench day 7** | [BENCH-DAY-7](../firmware/BENCH-DAY-7.md): write 2.0.3, the same pattern three times, the first without the USB cable; **a write needs a new flash approval** | yes |
+| then | from bench day 7's data: Q56 (cable or robot), Q58 (longer drives), the model again where it misses | no |
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
 
 **Later, after 2.0.0 balances (the owner's list, 2026-12-20; not before):** the GPU (RTX 4090) for simulations; the OLED. (The model with bare spinning wheels, the demo page, GPU renders and the lighter CI are done, S24.)
@@ -400,7 +412,6 @@ Log: [BD6-LOG](../firmware/BD6-LOG.md). Findings: [BD6-FINDINGS](../firmware/BD6
 - The write tool was set up for bench days 2, 3 and 4 and locked again each time (DAY = None, file LOCKED). The session that leads the next day sets it to that day's build and checksum and tries it on the simulated chip; the made-up test build gets a new checksum whenever the sources change.
 - The microphone gave TOO QUIET and then NO SIGNAL on bench day 4: check it in Windows' sound settings before the day, or plan without a spoken stop.
 - The word "stop" was not heard on 19 December. Space (while the hands are free), B on the controller and the power switch are the stops. "Bench day" sees five status lines a second and needs the link; it replaces no switch. The PC checks the microphone itself now: `.\Check-Microphone.ps1`.
-- **The owner's to change** in `.claude/CLAUDE.md`: the robot carries 2.0.2, and its link-loss stop was seen on 2026-12-21 (still a backup, never relied on).
 
 Before the first open firmware on the robot: [what the app needs](../firmware/APP-CHANGES.md) (at least its points 1 and 2).
 
@@ -416,8 +427,8 @@ The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadma
 
 ## 6. Start prompts
 
-**Next: tuning after bench day 6 (clean-room mode, a new conversation; no robot)**
+**Next: bench day 7 (the owner starts the session for it; the owner at the robot)**
 
-> Read .claude/CLAUDE.md, docs/development/LEDGER.md (sections 3, 4p and 5), docs/firmware-spec/CLEANROOM.md, docs/firmware/BD6-FINDINGS.md and docs/research/data-pack/results/pattern-bd6.md. No forks, subagents or parallel workers.
-> 2.0.2 is on the robot. First the model: a tyre that grips less against turning while it rolls, and the turning push of a drive, fitted to `incoming/2026-12-21-a` and `-b`, until the simulated pattern shows the slides the robot showed. Then the firmware, in BD6-FINDINGS' order: turns that do not trust the floor, the rocking after a move, the heading in a drive.
-> Judge every change by `pattern_steps.py`'s table and by 1.0.0's standing numbers (29, 0.15°, 0.27°). Remember that the USB cable may have caused part of it: change nothing that would be worse without a cable. Build 2.0.3 only if it is better in simulation on the new model. Log and ledger at the end.
+> Read .claude/CLAUDE.md, docs/development/LEDGER.md (sections 3, 4q and 5) and docs/firmware/BENCH-DAY-7.md. No forks, subagents or parallel workers.
+> Lead bench day 7 along BENCH-DAY-7.md: check fill_and_build.py's sum against the page; write 2.0.3 only after my typed flash approval and my yes to the sum read out; then the test pattern three times, the first without the USB cable (plug changed only with the switch off), each started by the normal arming flow with the checklist read to me item by item.
+> After each run, read its recording against the page's table before the next. If 2.0.3 cannot stand 10 s in three tries, or anything moves that should not, 2.0.2 goes back with its own typed yes. At the end: compare_firmware.py and pattern_steps.py, the session into the data pack, findings, ledger and log.
