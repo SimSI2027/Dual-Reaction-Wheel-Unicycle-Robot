@@ -365,7 +365,7 @@ def balance(images: dict) -> dict:
     firmware.start()
     robot = Robot(firmware, world)
     roll, pitch, on_ticks, seen_on = [], [], 0, 0
-    stop = 6000
+    stop = 7000  # 20 s after the turn was asked for: with the tyre's patch of S23 a quarter turn takes 16 s in the middle, and 15 s was too early
     for k in range(stop + 100):
         rx = b""
         if k == 1000:

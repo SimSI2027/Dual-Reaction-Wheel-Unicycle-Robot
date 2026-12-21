@@ -329,7 +329,7 @@ Log: [S23-LOG](../firmware/S23-LOG.md).
 - **CD-20 done**: the owner had the lines of `.claude/CLAUDE.md` changed that named 1.0.0 as the robot's firmware (it is 2.0.x) and the run limits (3, 10, 30, 60, 120, 420).
 
 - **The model's gaps**: front to back closed (the tyre resists rolling, and slow pushes whose size is set, not explained); the heading's drift only in part (the tyre lets go as it rolls; 0.1° a second simulated, up to 0.35 on the robot; what twists the robot is open, Q56).
-- **2.0.2** (CD-27, CD-28): 2.0.1 loses to 1.0.0 front to back on that model (0.33° against 0.27°) and leaves a fifth of the quarter turns unfinished. 2.0.2 has a stiffer drive law, and a quarter turn takes 16 s in the middle instead of 34. Conditions of five model tests and of the soak test were changed, with reasons (08-acceptance).
+- **2.0.2** (CD-27, CD-28): 2.0.1 loses to 1.0.0 front to back on that model (0.33° against 0.27°) and leaves a fifth of the quarter turns unfinished. 2.0.2 has a stiffer drive law, and a quarter turn takes 16 s in the middle instead of 34. Conditions of six model tests, the soak test, the chip's 90° turn and the fit's self-test were changed, with reasons (08-acceptance). **Calibration `C1` misses its aim of 0.1° in 5 to 7 % of the runs (Q57, the owner's).**
 - **The app plays bench day 6's pattern by itself** ("Play the test pattern by itself" on the Drive page). It knows the gains of 2.0.1 and 2.0.2.
 - **The robot stayed switched off.** The owner allowed all testing for the night; the write was not made (it is typed on the day, and the tool is not in reach of this mode) and nothing was sent.
 - **Open**: Q56; `.claude/CLAUDE.md` does not name the sequencer yet (the owner's to add).
