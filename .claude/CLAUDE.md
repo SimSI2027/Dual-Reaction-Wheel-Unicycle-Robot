@@ -95,7 +95,7 @@ If a step would break a rule, stop and explain instead. Full text: `docs/guides/
 
 ## Unicycle (second robot): start and joystick only in supervised verification
 
-A dual-reaction-wheel unicycle (two bare reaction wheels, 22 V; docs `docs/devices/unicycle/`). The rules above
+A dual-reaction-wheel unicycle (two bare reaction wheels that lean together like a roof, A in front, B behind; 22 V; docs `docs/devices/unicycle/`). The rules above
 are about the bike; for the unicycle:
 
 - **The app** (owner's work order U4, 2026-12-13): `SafetyController` may send the unicycle key 2 and the
@@ -160,14 +160,14 @@ are about the bike; for the unicycle:
   an outgoing Bluetooth port.
 - Listen with `stm32bc uni monitor <COM port or address>` (never writes), or
   `stm32bc uni-listen <port> --link usb|bt`.
-- **The robot's firmware is the open 2.0.x** (owner, 2026-12-21): 2.0.0 since bench day 5 (2026-12-20); which 2.0.x comes next, with its checksum, is in the ledger, and each write still
-  needs the owner's flash approval on the day. Its link-loss stop is not yet seen on the robot and its frozen-sensor stop is untested: backups, never relied on. Starts follow the normal arming flow (supervised
+- **The robot's firmware is the open 2.0.2, which stays** (owner, 2026-12-21; written on bench day 6). Which 2.0.x comes next, with its checksum, is in the ledger, and each write still
+  needs the owner's flash approval on the day. Its link-loss stop was seen on the robot on 2026-12-21 (motors off 3.0 s after the last frame, reason 7); its frozen-sensor stop is untested: backups, never relied on. Starts follow the normal arming flow (supervised
   verification, checklist). Before it the private reworked firmware 1.0.0 ran there (2026-12-14 to 2026-12-20; it passed stage 4). The robot's stock program is in `PRIVATE/Vendor/firmware/` (chip 0x414, 256 KB, never publish; differs from the vendor source), and
   writing it back is proven; that needs a new approval. Trust `docs/devices/unicycle/protocol.md`.
 - "Start balancing" (key 1 or the user button) only through the normal arming flow in supervised verification, never unattended.
 - Reaction wheels: if anything moves unexpectedly, the owner lets it fall and switches off; never
   ask to catch or hold it. Default: on its side, switched off. Ask before each power step.
-- The power switch is the only dependable stop (the reworked firmware's 3 s link-loss stop is a backup; the stock program has none).
+- The power switch is the only dependable stop (the 3 s link-loss stop of the open and the reworked firmware is a backup; the stock program has none).
 
 ## Known facts
 
