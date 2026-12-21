@@ -121,7 +121,7 @@ public sealed class TestPatternTests
         var data = new TheoryData<string, string>();
         foreach (var stop in new[]
         {
-            "Space, Esc or B", "disarm", "focus lost", "page left", "no input", "lean", "reaction wheel", "battery", "supervised off", "closing", "telemetry",
+            "Space, Esc or B", "disarm", "focus lost", "page left", "no input", "lean", "reaction wheel", "battery", "supervised off", "closing", "telemetry", "firmware",
         })
         {
             foreach (var step in new[] { "stand", "forward", "back", "turn asked", "turning" })
@@ -181,6 +181,11 @@ public sealed class TestPatternTests
                 break;
             case "telemetry":
                 rig.Silent = true;
+                break;
+            case "firmware": // its own reaction wheel limit: the motors are off and it falls
+                rig.Pages[3][3] = 3;
+                (rig.WheelA, rig.WheelB) = (0, 0);
+                rig.Upright(1.7, -95);
                 break;
         }
 

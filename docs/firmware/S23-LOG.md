@@ -64,8 +64,8 @@ On the Drive page, under *Turn on the spot by*: **Play the test pattern by itsel
 stops, and counts three runs. How it is built and why: [decisions](../development/decisions.md). Two more things in the app: it knows the built-in gains of 2.0.1 and 2.0.2 (it knew only
 2.0.0's and would have reported changed gains), and the run lengths wrap, because 420 s was cut off at the right edge.
 
-**Tests**: eleven stops (the stop keys, disarm, focus lost, page left, no input, lean, reaction wheel, battery, supervised run ended, app closed, telemetry silent) in five steps each: the stop goes
-out at once, or as soon as the rule has seen it, and no movement after it. Also: a stop by the firmware, a lost link, a direction key, an
+**Tests**: twelve stops (the stop keys, disarm, focus lost, page left, no input, lean, reaction wheel, battery, supervised run ended, app closed, telemetry silent, a stop by the firmware) in five steps each: the stop goes
+out at once, or as soon as the rule has seen it, and no movement after it. Also: a lost link, a direction key, an
 early end, the count to three, what may not be mixed with it. No key is ever noted as held.
 
 **Proof in the simulator**: the whole pattern on the simulated robot with the app's own recorder: 6105 lines, twelve steps, 174 s, one start, six turns, every frame acknowledged, ended by "The test
