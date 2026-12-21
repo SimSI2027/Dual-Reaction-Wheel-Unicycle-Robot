@@ -261,7 +261,7 @@ def test_the_time_limit_ends_the_run(monkeypatch):
     ("change", "reason"),
     [
         (lambda r: setattr(r, "angles", [12.0, 1.0]), "it leans"),
-        (lambda r: setattr(r, "wheels", [10, -73, 0]), "a reaction wheel reads 73"),
+        (lambda r: setattr(r, "wheels", [10, -101, 0]), "a reaction wheel reads 101"),
         (lambda r: setattr(r, "gains", [40, 8, 3, 1550, 3]), "gains changed"),
         (lambda r: setattr(r, "streaming", False), "telemetry stopped"),
     ],

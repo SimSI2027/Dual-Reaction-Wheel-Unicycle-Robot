@@ -578,7 +578,7 @@ public sealed class SimulatedUnicycleTests
     [InlineData("space", StoppedBy.Owner, "Stop: Space key.", "")]
     [InlineData("time", StoppedBy.App, "The run time was over: 3 s.", "")]
     [InlineData("lean", StoppedBy.App, "away from its zeros; the limit is 8°.", "")]
-    [InlineData("wheel", StoppedBy.App, "the app stops above 72.", "")]
+    [InlineData("wheel", StoppedBy.App, "the app stops above 100.", "")]
     [InlineData("battery", StoppedBy.App, "V, below ", "")]
     [InlineData("link", StoppedBy.Link, "It sends the stop as soon as the link is back.", "no command arrived for 3 seconds (its dead-man)")]
     [InlineData("firmware", StoppedBy.Firmware, "The app's side: ", "it leaned more than 15° from its zeros")]

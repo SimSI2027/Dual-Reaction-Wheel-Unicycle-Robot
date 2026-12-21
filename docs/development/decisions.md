@@ -584,6 +584,11 @@ Work group A of the [work plan](../design/WORKPLAN.md). Everything here can only
 On bench day 2 the user is alone, and the plan's hand over Space has nobody to belong to (CoS decision). `BenchDay` (Core, Safety) holds the three limits: a reaction wheel at 60, one above 40 later than 2 s after GO, a lean over 5°.
 **Since bench day 5 (CoS decision, 2026-12-20): above 50 later than 3 s after GO**; 60 stays an instant stop, the lean 5°, the firmware's limits unchanged. Three of six starts of 2.0.0 had ended at 41 to 50, 2.1 to 2.7 s after GO, while the robot stood: a lean at the start plus heading drift stacked on one wheel.
 
+**Since F3 (owner's decision, 2026-12-20; [F3-LOG](../firmware/F3-LOG.md), CD-22): the wheel limits come from what the motors were measured to do.** The app stops a run at a
+reaction wheel above 100, standing or turning (was 72 standing); bench day: above 90 later than 3 s after GO, at 100 at any time (were 50 and 60); the lean limits (8° and 5°)
+stay. Open firmware 2.0.1 stops by itself at 90 for 1 s, 100 for 0.5 s and 110 at once, and the wheel display names those from the version it reads; the reworked firmware's
+72 and 85 are lower than the app's 100, so there the display says that the firmware stops first. `stm32bc uni drive` has the same 100.
+
 - **One question more, at the end of the questions about a run.** Link, battery and garbled lines come first, then the bench day, then the two rules that always hold. Those are asked exactly as before whenever the bench day has no
   objection, so a run can only end at the same moment or sooner. A test plays 400 made-up runs with and without it.
 - **Asked before the 60 and 8° that always hold, only for the words.** Status lines come every 200 ms, and a wheel can go from 55 to 77 between two of them. Both rules end the run at that look; this way the reason is said aloud too.

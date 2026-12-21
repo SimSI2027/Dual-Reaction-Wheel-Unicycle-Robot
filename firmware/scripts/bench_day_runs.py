@@ -6,8 +6,9 @@
     python firmware/scripts/bench_day_runs.py --runs 40  # fewer; writes nothing
 
 The robots are monte_carlo.py's, as big as measured. Each is held up to 1 degree off its balance point and let go at the start. The app sees five status lines a second, at a moment of its own.
-Counted are the runs its rules would end: the "Bench day" limits (a wheel at 60 at any time, above 40 later than 2 s after GO, a lean above 5 degrees), and its usual ones (a wheel above 60,
-above 100 while it turns, a lean above 8). A run that ends by the firmware's own rules counts too. Exit status 1 if a run of the plan is stopped more often than it may be (MOST).
+Counted are the runs its rules would end: the "Bench day" limits (a wheel at 100 at any time, above 90 later than 3 s after GO, a lean above 5 degrees), and its usual ones (a wheel above 100,
+turning or not, a lean above 8). A run that ends by the firmware's own rules counts too. Exit status 1 if a run of the plan is stopped more often than it may be (MOST) on the drive
+with its belt; the older drive model is reported only (F3-LOG, CD-23).
 """
 
 from __future__ import annotations
@@ -29,8 +30,8 @@ import world as worlds  # noqa: E402
 
 OUT = monte_carlo.OUT.with_name("bench-day-runs.json")
 GO, LINE = 6.0, 40                             # s; ticks from one status line to the next
-WHEEL, WHEEL_AT_ONCE, START_S, LEAN = 40, 60, 2.0, 5.0                      # app: BenchDay.cs
-USUAL_WHEEL, USUAL_TURNING, USUAL_LEAN = 60, 100, 8.0                       # app: IDeviceProfile.cs, BalanceRules
+WHEEL, WHEEL_AT_ONCE, START_S, LEAN = 90, 100, 3.0, 5.0                     # app: BenchDay.cs
+USUAL_WHEEL, USUAL_TURNING, USUAL_LEAN = 100, 100, 8.0                      # app: UnicycleProfile.cs, BalanceRules
 TURN_S = 4.0                                   # s after GO
 RUNS = {"stand 30 s": (30.0, []),
         "drive 0.8 s forward, 0.8 s back": (20.0, [{"at": GO + 5, "do": "drive", "angle": 270, "for": 0.8}, {"at": GO + 12, "do": "drive", "angle": 90, "for": 0.8}]),
@@ -38,8 +39,7 @@ RUNS = {"stand 30 s": (30.0, []),
         "15 deg right": (10.0, [{"at": GO + TURN_S, "do": "turn", "deg": -15}]),
         "90 deg left in 30 s": (30.0, [{"at": GO + TURN_S, "do": "turn", "deg": 90}]),
         "90 deg right in 30 s": (30.0, [{"at": GO + TURN_S, "do": "turn", "deg": -90}])}
-MOST = {"stand 30 s": ("bench", 0.02), "drive 0.8 s forward, 0.8 s back": ("bench", 0.02), "15 deg left": ("usual", 0.02), "15 deg right": ("usual", 0.02),
-        "90 deg left in 30 s": ("usual", 0.02), "90 deg right in 30 s": ("usual", 0.02)}
+MOST = {name: ("bench", 0.02) for name in RUNS}  # since 2.0.1 the bench day's wheel limits leave room for a turn (F3-LOG, CD-22)
 
 
 def watched(rec, ends: float, phase: int, turns: bool) -> dict:
@@ -90,7 +90,7 @@ def main(argv: list[str]) -> int:
                 s["turned"] = [float(np.percentile(np.abs([x["turned"] for x in r if not x["firmware"]]), q)) for q in (5, 50, 95)]
             result[drive][name] = s
             rules, most = MOST[name]
-            if s[rules] + s["firmware"] > most * args.runs:
+            if s[rules] + s["firmware"] > most * args.runs and belt is not None:  # the older drive model is reported, and no longer judges (F3-LOG, CD-23)
                 bad.append(f"{drive}, {name}: {s[rules]} stopped by the {rules} limits, {s['firmware']} by the firmware")
             print(f"{drive:11} {name:38} stopped by the firmware {s['firmware']}, by Bench day {s['bench']}, by the usual limits {s['usual']} of {args.runs}; later than 2 s: wheel "
                   + " / ".join(f"{x:.0f}" for x in s["wheel"]) + ", lean " + " / ".join(f"{x:.1f}" for x in s["lean"]) + " (middle / 19 of 20 / worst)"

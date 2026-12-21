@@ -16,13 +16,13 @@ public sealed record BenchDayStop(string Title, string Why, string Say);
 /// </summary>
 public static class BenchDay
 {
-    /// <summary>A reaction wheel at this speed ends the run at any time.</summary>
-    public const int WheelAtOnce = 60;
+    /// <summary>A reaction wheel at this speed ends the run at any time. 100 since 2026-12-20 (F3-LOG, CD-22; was 60): the wheel limits come from what the motors were measured to do.</summary>
+    public const int WheelAtOnce = 100;
 
     /// <summary>Later than <see cref="StartTime"/> after GO, a reaction wheel above this ends it.</summary>
-    public const int Wheel = 50;
+    public const int Wheel = 90;
 
-    /// <summary>A normal start may take a wheel to 40 to 60 for this long (review F1). 3 s since the CoS decision of bench day 5 (2026-12-20): a lean at the start plus heading drift took one wheel past 40 at 2.1 to 2.7 s while the robot stood.</summary>
+    /// <summary>A normal start may take a wheel further for this long (review F1). 3 s since the CoS decision of bench day 5 (2026-12-20): a lean at the start plus heading drift took one wheel past 40 at 2.1 to 2.7 s while the robot stood.</summary>
     public static readonly TimeSpan StartTime = TimeSpan.FromSeconds(3);
 
     /// <summary>Degrees from the balance zeros, in the worse direction, as for <see cref="Devices.BalanceRules.StopLean"/>.</summary>

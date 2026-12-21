@@ -136,9 +136,26 @@ Replay of all 33 recorded 200 Hz runs through the rules (R1): the four held star
 0.35 s that 2.0.0's rule called "held" at 0.145 s, is now a fall at 0.345 s (15 deg), as the robot itself had it; the stock program's held spin
 (`u10-4-00`, both wheels to 112) is ended at 15.00 s by 110, where 60 for a second ended it at 14.60 s. No other run trips.
 
+### The app's wheel stop matches (done)
+
+| | Was | Is |
+|---|---|---|
+| The app ends a run at a reaction wheel above | 72 standing, 100 turning | **100**, standing or turning |
+| Bench day setting, later than 3 s after GO | above 50 | above **90** |
+| Bench day setting, at any time | at 60 | at **100** |
+| `stm32bc uni drive` | 72 and 100 | 100 |
+| The wheel display's "Firmware:" line | 60 for 1 s, 72 for 0.5 s, 85 at once | for 2.0.1 and later: 90 for 1 s, 100 for 0.5 s, 110 at once (2.0.0 and the reworked firmware keep theirs) |
+
+The app reads five status lines a second, so one reading above 100 is the firmware's own half-second limit seen once: with 2.0.1 the app's stop
+never comes before the firmware's, and it still ends a run whose firmware does not. On the robot's present firmware (limits 72 and 85) the
+firmware stops first and the display says so. The lean limits (8 deg, bench day 5 deg), Space, B and every other rule are unchanged.
+Simulated under these limits (`bench_day_runs.py --runs 60`, belt model): no run of the six kinds is ended by the app or the firmware; a 15 deg
+turn takes the wheels to 47 (middle) and 68 (worst), a 90 deg turn to 64 and 81. `dotnet test`: 1019 passed; toolkit: 619 passed, ruff clean.
+The build wrote its output where the app's project file puts it (the build folder that this mode does not read); nothing was read from there.
+
 ### Still to do in this step
 
-The app's wheel stop (it stops at 72 today), the spec's SF-3, SF-14 and CT-12, and the campaigns: next commits.
+The spec's SF-3, SF-14 and CT-12: next commit.
 
 ## Step 3: the retune (control law done; campaigns and documents follow)
 

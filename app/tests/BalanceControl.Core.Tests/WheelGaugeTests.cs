@@ -18,11 +18,11 @@ public sealed class WheelGaugeTests
 
     [Theory]
     [InlineData(0, false, WheelBand.Calm)]
-    [InlineData(53, false, WheelBand.Calm)]
-    [InlineData(54, false, WheelBand.Warning)] // three quarters of the limit in force
-    [InlineData(-71, false, WheelBand.Warning)]
-    [InlineData(72, false, WheelBand.Limit)] // the app stops a standing run here (owner, 2026-12-20; was 60)
-    [InlineData(-72, false, WheelBand.Limit)]
+    [InlineData(59, false, WheelBand.Calm)]
+    [InlineData(60, false, WheelBand.Warning)] // the warning starts at 60, or at three quarters of a lower limit
+    [InlineData(-99, false, WheelBand.Warning)]
+    [InlineData(100, false, WheelBand.Limit)] // the app stops a standing run here too (owner's decision 2026-12-20, F3-LOG CD-22; was 72, before that 60)
+    [InlineData(-100, false, WheelBand.Limit)]
     [InlineData(59, true, WheelBand.Calm)]
     [InlineData(60, true, WheelBand.Warning)] // while turning the warning starts at 60
     [InlineData(-99, true, WheelBand.Warning)]
@@ -38,8 +38,8 @@ public sealed class WheelGaugeTests
     [Fact]
     public void The_bands_are_the_ones_the_safety_controller_stops_at()
     {
-        Assert.Equal(72, WheelScale.Flywheels(Rules, null, turning: false).Stop);
-        Assert.Equal(54, WheelScale.Flywheels(Rules, null, turning: false).Warning);
+        Assert.Equal(100, WheelScale.Flywheels(Rules, null, turning: false).Stop);
+        Assert.Equal(60, WheelScale.Flywheels(Rules, null, turning: false).Warning);
         Assert.Equal(100, WheelScale.Flywheels(Rules, null, turning: true).Stop);
         Assert.Equal(60, WheelScale.Flywheels(Rules, null, turning: true).Warning);
         Assert.Equal(WheelBand.Calm, WheelScale.Flywheels(Rules, null, false).Classify(null));
@@ -50,18 +50,26 @@ public sealed class WheelGaugeTests
     {
         var stock = WheelScale.Flywheels(Rules, Uni.ReadFirmware(UnicycleProfile.Page(300, 100, 0, 0, 0)), turning: false);
         Assert.Empty(stock.Firmware);
-        Assert.Equal("Warning from 54, the app stops above 72.", stock.Legend);
+        Assert.Equal("Warning from 60, the app stops above 100.", stock.Legend);
 
         var reworked = WheelScale.Flywheels(Rules, Reworked, turning: false);
         Assert.Equal([72, 85], reworked.Firmware.Select(f => f.Speed));
-        Assert.Equal("Warning from 54, the app stops above 72. Firmware: 72 for 0.5 s, 85 at once.", reworked.Legend);
-        Assert.Equal(WheelBand.Limit, reworked.Classify(73)); // the app's limit stays the one that counts
+        Assert.Equal("Warning from 60, the firmware stops at 85. Firmware: 72 for 0.5 s, 85 at once.", reworked.Legend);
+        Assert.Equal(WheelBand.Warning, reworked.Classify(84)); // a firmware that stops below the app's 100 sets the limit shown
+        Assert.Equal(WheelBand.Limit, reworked.Classify(85));
+
+        // The open firmware names its own limits by version: 2.0.0 as built, 2.0.1 with the limits of F3 (CD-22).
+        var open200 = WheelScale.Flywheels(Rules, Uni.ReadFirmware(UnicycleProfile.Page(300, 100, 200, 0, 0)), turning: false);
+        Assert.Equal([60, 72, 85], open200.Firmware.Select(f => f.Speed));
+        var open201 = WheelScale.Flywheels(Rules, Uni.ReadFirmware(UnicycleProfile.Page(300, 100, 201, 0, 0)), turning: false);
+        Assert.Equal([90, 100, 110], open201.Firmware.Select(f => f.Speed));
+        Assert.Equal("Warning from 60, the app stops above 100. Firmware: 90 for 1 s, 100 for 0.5 s, 110 at once.", open201.Legend);
     }
 
     [Fact]
     public void While_turning_a_firmware_that_stops_earlier_than_the_app_sets_the_limit_shown()
     {
-        // Standing the app stops first (above 72, at once, against 72 for 0.5 s and 85); in a held turn the app waits until 100, the firmware does not.
+        // The app waits until 100, standing or turning; a firmware with lower limits of its own does not.
         var turning = WheelScale.Flywheels(Rules, Reworked, turning: true);
         Assert.Equal((60, 85, "the firmware"), (turning.Warning, turning.Stop, turning.StopBy));
         Assert.Equal(WheelBand.Limit, turning.Classify(-85));
@@ -86,9 +94,9 @@ public sealed class WheelGaugeTests
         Assert.Equal("Warning from 25, the firmware stops at 40. Firmware: 25 for 0.5 s, 40 at once.", reworked.Legend);
     }
 
-    /// <summary>The legend, the announcement and the sentence after the stop say the limit that is applied (Q45: the app keeps its limit at once; 72 since 2026-12-20).</summary>
+    /// <summary>The legend, the announcement and the sentence after the stop say the limit that is applied (Q45: the app keeps its limit at once; 100 since 2026-12-20).</summary>
     [Theory]
-    [InlineData(false, 72)]
+    [InlineData(false, 100)]
     [InlineData(true, 100)]
     public void Every_sentence_takes_the_limit_from_one_place(bool turning, int limit)
     {
@@ -117,14 +125,15 @@ public sealed class WheelGaugeTests
         Assert.Contains($"the app stops above {limit}{(turning ? " while turning" : string.Empty)}.", rig.Safety.Status.LastRun!.Why, StringComparison.Ordinal);
     }
 
-    /// <summary>With the bench day setting on the dial shows its limit: 60 itself in the first 3 s, then above 50, and no more while turning.</summary>
+    /// <summary>With the bench day setting on the dial shows its limit: 100 itself in the first 3 s, then above 90, and no more while turning.</summary>
     [Fact]
     public void The_bench_day_limit_is_the_one_shown()
     {
-        Assert.Equal((60, 60, 50, 50), (BenchDay.WheelLimit(TimeSpan.Zero), BenchDay.WheelLimit(TimeSpan.FromSeconds(3)),
+        Assert.Equal((100, 100, 90, 90), (BenchDay.WheelLimit(TimeSpan.Zero), BenchDay.WheelLimit(TimeSpan.FromSeconds(3)),
             BenchDay.WheelLimit(TimeSpan.FromSeconds(3.1)), BenchDay.WheelLimit(null)));
-        Assert.Equal("Warning from 45, the app stops at 60.", WheelScale.Flywheels(Rules, null, false, 60).Legend);
-        Assert.Equal("Warning from 30, the app stops above 40.", WheelScale.Flywheels(Rules, null, false, 40).Legend);
+        Assert.Equal("Warning from 60, the app stops at 100.", WheelScale.Flywheels(Rules, null, false, 100).Legend);
+        Assert.Equal("Warning from 60, the app stops above 90.", WheelScale.Flywheels(Rules, null, false, 90).Legend);
+        Assert.Equal("Warning from 30, the app stops above 40.", WheelScale.Flywheels(Rules, null, false, 40).Legend); // any lower limit: three quarters of it
         Assert.Equal((40, "the app"), (WheelScale.Flywheels(Rules, Reworked, true, 40).Stop, WheelScale.Flywheels(Rules, Reworked, true, 40).StopBy));
         Assert.Equal(WheelScale.Flywheels(Rules, null, true), WheelScale.Flywheels(Rules, null, true, null));
     }
@@ -183,13 +192,13 @@ public sealed class WheelGaugeTests
     public void Each_wheel_is_named_and_described_for_a_screen_reader()
     {
         var monitor = new WheelMonitor(new FakeTimeProvider());
-        var frame = monitor.Update(Line(1, 57, -3, 0), false)!;
+        var frame = monitor.Update(Line(1, 77, -3, 0), false)!;
         Assert.Equal(["Reaction wheel A", "Reaction wheel B", "Drive wheel"], frame.All.Select(w => w.Name));
-        Assert.Equal("Reaction wheel A: 57, clockwise, close to the limit, peak 57", frame.A.Spoken);
+        Assert.Equal("Reaction wheel A: 77, clockwise, close to the limit, peak 77", frame.A.Spoken);
         Assert.Equal("Reaction wheel B: -3, anticlockwise, calm, peak -3", frame.B.Spoken);
         Assert.Equal("Drive wheel: 0, still, peak 0", frame.Drive.Spoken);
         Assert.Equal(WheelBand.Warning, frame.Worst);
-        Assert.StartsWith("Reaction wheels, standing: Warning from 54, the app stops above 72.", frame.Legend, StringComparison.Ordinal);
+        Assert.StartsWith("Reaction wheels, standing: Warning from 60, the app stops above 100.", frame.Legend, StringComparison.Ordinal);
         Assert.Contains("while turning: Warning from 60, the app stops above 100", monitor.Update(Line(2, 57, -3, 0), true)!.Legend, StringComparison.Ordinal);
     }
 
@@ -214,8 +223,8 @@ public sealed class WheelGaugeTests
         Assert.Equal("Reaction wheel A close to the limit: 62.", monitor.Announcement); // the number alone is no news
 
         time.Advance(TimeSpan.FromSeconds(0.2));
-        monitor.Update(Line(6, 73, -76, 0), false);
-        Assert.Equal("Reaction wheel A at the limit, the app stops above 72: 73. Reaction wheel B at the limit, the app stops above 72: -76.", monitor.Announcement); // at once
+        monitor.Update(Line(6, 101, -104, 0), false);
+        Assert.Equal("Reaction wheel A at the limit, the app stops above 100: 101. Reaction wheel B at the limit, the app stops above 100: -104.", monitor.Announcement); // at once
 
         time.Advance(TimeSpan.FromSeconds(1));
         monitor.Update(Line(7, 3, 3, 0), false);

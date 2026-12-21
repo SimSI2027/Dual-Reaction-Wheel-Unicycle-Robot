@@ -77,7 +77,11 @@ public static class UnicycleFirmware
     public static readonly TimeSpan OpenCalibrationTime = TimeSpan.FromSeconds(15);
 
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedLimits = [new(72, "for 0.5 s"), new(85, "at once")];
-    private static readonly IReadOnlyList<FirmwareLimit> OpenLimits = [new(60, "for 1 s"), new(72, "for 0.5 s"), new(85, "at once")];
+    private static readonly IReadOnlyList<FirmwareLimit> OpenLimits = [new(90, "for 1 s"), new(100, "for 0.5 s"), new(110, "at once")];
+    private static readonly IReadOnlyList<FirmwareLimit> Open200Limits = [new(60, "for 1 s"), new(72, "for 0.5 s"), new(85, "at once")];
+
+    /// <summary>The first open firmware with the reaction wheel limits of F3 (decision CD-22).</summary>
+    private const int FirstWithHigherLimits = 201;
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 
     /// <summary>
@@ -129,7 +133,7 @@ public static class UnicycleFirmware
             CanCalibrate = known,
             OpenCommands = open,
             CalibrationTime = open ? OpenCalibrationTime : CalibrationTime,
-            WheelLimits = open ? OpenLimits : known ? ReworkedLimits : [],
+            WheelLimits = open ? (v[2] >= FirstWithHigherLimits ? OpenLimits : Open200Limits) : known ? ReworkedLimits : [],
             DriveLimits = known ? ReworkedDriveLimits : [],
         };
     }

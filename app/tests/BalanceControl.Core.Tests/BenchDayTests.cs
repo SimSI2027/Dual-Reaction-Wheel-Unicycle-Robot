@@ -7,8 +7,8 @@ using BalanceControl.Core.Telemetry;
 namespace BalanceControl.Core.Tests;
 
 /// <summary>
-/// The bench day setting, for an operator who is alone: a run also ends at a reaction wheel above 50 later than 3 s after GO, at any
-/// reaction wheel at 60, and at a lean over 5 degrees. It may end a run sooner than without it, never later. The zeros are 3.0 and 1.0.
+/// The bench day setting, for an operator who is alone: a run also ends at a reaction wheel above 90 later than 3 s after GO, at any
+/// reaction wheel at 100, and at a lean over 5 degrees. It may end a run sooner than without it, never later. The zeros are 3.0 and 1.0.
 /// </summary>
 public sealed class BenchDayTests
 {
@@ -76,43 +76,43 @@ public sealed class BenchDayTests
     [Fact]
     public void Its_limits_are_the_decided_ones_and_below_the_ones_that_always_hold()
     {
-        Assert.Equal((60, 50, 3.0, 5.0), (BenchDay.WheelAtOnce, BenchDay.Wheel, BenchDay.StartTime.TotalSeconds, BenchDay.Lean));
+        Assert.Equal((100, 90, 3.0, 5.0), (BenchDay.WheelAtOnce, BenchDay.Wheel, BenchDay.StartTime.TotalSeconds, BenchDay.Lean)); // wheels: F3-LOG, CD-22 (2026-12-20)
         var rules = UnicycleProfile.Instance.Balance!;
-        Assert.Equal((72, 100, 8.0), (rules.StopWheel, rules.TurnStopWheel, rules.StopLean)); // 72 since the owner's approval of 2026-12-20
+        Assert.Equal((100, 100, 8.0), (rules.StopWheel, rules.TurnStopWheel, rules.StopLean)); // 100 standing too since the owner's decision of 2026-12-20 (CD-22)
         Assert.True(BenchDay.WheelAtOnce <= rules.StopWheel && BenchDay.Lean < rules.StopLean);
     }
 
     // ---- each stop ----------------------------------------------------------------------------------------
 
     [Theory]
-    [InlineData(51, 0)]
-    [InlineData(0, -51)]
-    [InlineData(-59, 12)]
-    public void A_wheel_above_50_later_than_3_s_ends_it(int a, int b)
+    [InlineData(91, 0)]
+    [InlineData(0, -91)]
+    [InlineData(-99, 12)]
+    public void A_wheel_above_90_later_than_3_s_ends_it(int a, int b)
     {
         using var rig = Running();
         rig.Idle(3500);
         (rig.WheelA, rig.WheelB) = (a, b);
         Assert.InRange(EndsWithin(rig, 1000) ?? -1, 0, 250); // with the next status line
-        AssertStopped(rig, "s after GO; the limit is 50 from 3 s on.");
+        AssertStopped(rig, "s after GO; the limit is 90 from 3 s on.");
     }
 
     [Fact]
-    public void A_wheel_at_50_goes_on()
+    public void A_wheel_at_90_goes_on()
     {
         using var rig = Running();
         rig.Idle(3500);
-        (rig.WheelA, rig.WheelB) = (50, -50);
+        (rig.WheelA, rig.WheelB) = (90, -90);
         Assert.Null(EndsWithin(rig, 5000));
     }
 
-    /// <summary>40 to 60 in the first three seconds is a normal start (review F1, CoS 2026-12-20). Still above 50 after them, it is not.</summary>
+    /// <summary>Up to 100 in the first three seconds is a normal start (review F1, CoS 2026-12-20). Still above 90 after them, it is not.</summary>
     [Fact]
-    public void A_wheel_above_50_in_the_first_3_s_is_a_normal_start()
+    public void A_wheel_above_90_in_the_first_3_s_is_a_normal_start()
     {
         using (var rig = Running())
         {
-            (rig.WheelA, rig.WheelB) = (59, -55);
+            (rig.WheelA, rig.WheelB) = (99, -95);
             rig.Idle(2800);
             Assert.True(rig.Safety.Status.IsRunning);
             (rig.WheelA, rig.WheelB) = (20, -20);
@@ -120,18 +120,18 @@ public sealed class BenchDayTests
         }
 
         using var still = Running();
-        (still.WheelA, still.WheelB) = (55, -54);
+        (still.WheelA, still.WheelB) = (95, -94);
         Assert.InRange(EndsWithin(still, 5000) ?? -1, 2950, 3250); // 25 ms had passed already
-        AssertStopped(still, "Bench day: the reaction wheels read 55 and -54, 3.");
+        AssertStopped(still, "Bench day: the reaction wheels read 95 and -94, 3.");
     }
 
     /// <summary>The controller looks every 20 ms at lines that come every 200 ms: a line from 2.9 s is not held against the robot at 3.05 s.</summary>
     [Theory]
-    [InlineData(3050, 150, 55, false)]
-    [InlineData(3000, 0, 55, false)]
-    [InlineData(3050, 40, 55, true)]
-    [InlineData(3050, 40, 50, false)]
-    [InlineData(3050, 150, 60, true)]
+    [InlineData(3050, 150, 95, false)]
+    [InlineData(3000, 0, 95, false)]
+    [InlineData(3050, 40, 95, true)]
+    [InlineData(3050, 40, 90, false)]
+    [InlineData(3050, 150, 100, true)]
     public void A_reading_counts_for_the_moment_it_arrived(int ran, int age, int wheel, bool ends)
     {
         var snapshot = new TelemetrySnapshot { Profile = UnicycleProfile.Instance, Roll = 3.0, Pitch = 1.0, Wheel = wheel, WheelB = -wheel, Age = TimeSpan.FromMilliseconds(age) };
@@ -139,16 +139,16 @@ public sealed class BenchDayTests
     }
 
     [Theory]
-    [InlineData(60, 0, 300)]
-    [InlineData(0, -60, 300)]
-    [InlineData(60, 0, 5000)]
-    public void A_wheel_at_60_ends_it_at_any_time(int a, int b, int after)
+    [InlineData(100, 0, 300)]
+    [InlineData(0, -100, 300)]
+    [InlineData(100, 0, 5000)]
+    public void A_wheel_at_100_ends_it_at_any_time(int a, int b, int after)
     {
         using var rig = Running();
         rig.Idle(after);
         (rig.WheelA, rig.WheelB) = (a, b);
         Assert.InRange(EndsWithin(rig, 1000) ?? -1, 0, 250);
-        AssertStopped(rig, "the limit is 60 at any time.");
+        AssertStopped(rig, "the limit is 100 at any time.");
     }
 
     [Theory]
@@ -178,9 +178,9 @@ public sealed class BenchDayTests
     {
         using var rig = Running();
         rig.Idle(1700); // directions are taken from 1.5 s on
-        rig.WheelA = 60;
+        rig.WheelA = 100;
         rig.Hold(new DriveIntent(0, 1), 250);
-        Assert.False(rig.Safety.Status.IsRunning); // without the setting: 100 while turning
+        Assert.False(rig.Safety.Status.IsRunning); // without the setting: only above 100
     }
 
     [Fact]
@@ -287,7 +287,7 @@ public sealed class BenchDayTests
 
     /// <summary>From one status line to the next a wheel or the lean can pass both limits: ended at the same moment, and told aloud.</summary>
     [Theory]
-    [InlineData(73, 0, 3.0)]
+    [InlineData(101, 0, 3.0)]
     [InlineData(-120, 90, 3.0)]
     [InlineData(6, -6, 12.0)]
     [InlineData(6, -6, 25.0)]
@@ -404,8 +404,8 @@ public sealed class BenchDayTests
     // ---- shown and spoken --------------------------------------------------------------------------------------------
 
     [Theory]
-    [InlineData("wheel late", "above 50")]
-    [InlineData("wheel", "reached 60")]
+    [InlineData("wheel late", "above 90")]
+    [InlineData("wheel", "reached 100")]
     [InlineData("lean", "more than 5 degrees")]
     public void Each_stop_is_shown_and_spoken(string how, string words)
     {
@@ -418,8 +418,8 @@ public sealed class BenchDayTests
         Assert.Empty(voice.Said);
         switch (how)
         {
-            case "wheel late": rig.WheelB = -54; break;
-            case "wheel": rig.WheelA = 60; break;
+            case "wheel late": rig.WheelB = -94; break;
+            case "wheel": rig.WheelA = 100; break;
             default: rig.Upright(8.6); break;
         }
 

@@ -24,14 +24,14 @@ public sealed class UnicycleHealthTests
         using var rig = new UniRig();
         rig.Connect();
         rig.Upright();
-        rig.WheelA = 70;
-        rig.WheelB = -72;
+        rig.WheelA = 98;
+        rig.WheelB = -100;
         rig.Advance(400);
         var finding = Assert.Single(rig.Health.Evaluate().Findings);
         Assert.Equal((HealthIssue.WheelRunaway, HealthLevel.Critical), (finding.Issue, finding.Level));
         Assert.Equal("Power switch first.", finding.Steps[0]);
         Assert.Contains("against each other", finding.Why, StringComparison.Ordinal);
-        rig.WheelB = 72;
+        rig.WheelB = 100;
         rig.Advance(400);
         Assert.Contains("same way", rig.Health.Evaluate().Findings[0].Why, StringComparison.Ordinal);
     }
@@ -42,7 +42,7 @@ public sealed class UnicycleHealthTests
         using var rig = new UniRig();
         rig.Connect();
         rig.Upright();
-        foreach (var speed in new[] { 74, 70, 75, 67, 73 }) // around the app's 72
+        foreach (var speed in new[] { 102, 98, 103, 95, 101 }) // around the app's 100
         {
             rig.WheelA = speed;
             rig.Advance(400);
@@ -51,7 +51,7 @@ public sealed class UnicycleHealthTests
 
         rig.WheelA = 40;
         rig.Advance(400);
-        Assert.Empty(Issues(rig));
+        Assert.DoesNotContain(HealthIssue.WheelRunaway, Issues(rig)); // a wheel that was at 100 also asks for a restart: that finding stays
     }
 
     [Fact]
@@ -301,7 +301,7 @@ public sealed class UnicycleHealthTests
         Assert.True(rig.Coach.Begin(out _));
         rig.Safety.RequestStart("test");
         rig.Idle(500);
-        rig.WheelA = 80;
+        rig.WheelA = 101;
         rig.Idle(600);
         var status = rig.Coach.Evaluate();
         Assert.Equal(StartupStep.Fell, status.Step);
