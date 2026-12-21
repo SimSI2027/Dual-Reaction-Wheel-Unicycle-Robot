@@ -32,6 +32,11 @@ A spec that seems to need a rule changed is wrong.
 
 ![The Robot page, dark](../screenshots/state-replay-robot-dark-100.png)
 
+**A recorded run** (S24, `RunReplayPanel`, `RunReplayChart`, `TrackChart`, `RunReplayViewModel`, `Core/Recording/RunTrack.cs`): the charts take the place of the three cards, so robot and charts are seen at once; the controls stand under both.
+One moment feeds all of it: the leans, the three wheels at their real speed, the line in the charts and the number of each lane. The pill says "Recorded, not live". Files of their own, because they have buttons and this page has none; none of them can send.
+
+![The 120 s run of 20 December 2026, replayed](../screenshots/state-robot-replay-dark-100.png)
+
 **For**: seeing what the robot has to do, all of it at once: one wheel on the floor, upright in two directions, with three motors.
 
 ```
@@ -71,7 +76,7 @@ One wheel on the floor, upright in two directions at once. …
 **Push**: a wheel pushes the body only while its speed changes. The status line carries speeds, about five a second; the push is the change between two lines, a second, eased over 0.4 s. It is the nearest thing to the
 motors' force that the status line gives, and the page says it is worked out. Where a firmware reports what it commands its motors, show that instead and drop "worked out" (To do, with the open firmware).
 
-**States**: live; no live readings (the robot upright and greyed, numbers as dashes); a robot without three axes (a card that says what the page is for, no picture).
+**States**: live; a recorded run; no live readings (the robot upright and greyed, numbers as dashes); a robot without three axes (a card that says what the page is for, no picture).
 
 **Behaviour**: the page only shows. It has no button, and a test holds that it cannot reach the safety controller. Values glide in 0.15 s; with reduced motion they jump and nothing turns.
 
@@ -81,7 +86,7 @@ request, never with every number. Card titles are level-2 headings.
 **Known limits, and To do**
 
 1. **A live run cannot be watched here**: leaving the Drive page stops the run, by rule. So the picture belongs on the Drive page too (next section). This page serves a robot held in the hands, a replay, and
-   learning what the robot does.
+   learning what the robot does. A real run can be watched here afterwards (above).
 2. A positive reading is a lean to the robot's left, and towards its front (the plant model and the hold-steady guide agree, [body.py](../research/data-pack/model/body.py)). The picture follows that since S24; before, sideways was drawn the other way round. The words still name no side.
 3. No heading: the status line has none. With the open firmware's turns, show the heading as a mark on the teal ring.
 4. The picture is the solid model of [`model/`](../../model/README.md) since S24: clear reaction wheels in a V, the belt, the board; each wheel turns at its real speed and is smeared when it is fast. With a contrast theme, and in the small picture on the Drive page, the robot is drawn in lines. Of the shape only the drive wheel and the sensor's height are measured. Change `dimensions.json`, run the script and the tests.
@@ -246,7 +251,7 @@ mono type, the only place on the page.
 **For**: finding a run again, seeing what happened in it, playing it, and giving it to someone without giving away anything private. See [the guide](../guides/recordings.md).
 
 **Built** (S22): each row says what happened in one line (how long it ran, what ended it); play, hold, go on and jump; the replay shown on Dashboard, Drive and Robot as if live (marked REPLAY, nothing can be sent); "On the Robot page"
-from just before the longest run; the time line of the recording being played, whole or one run; two runs side by side, counted from their starts; the sanitised export, which first says what it leaves out and then shows its size.
+with its charts, from just before the longest run (S24: read from the file, no longer through the simulator); the time line of the recording being played, whole or one run; two runs side by side, counted from their starts; the sanitised export, which first says what it leaves out and then shows its size.
 
 ![A run being played, simulated](screens/recordings-run-dark.png)
 

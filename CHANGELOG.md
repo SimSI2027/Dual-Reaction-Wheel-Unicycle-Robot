@@ -9,6 +9,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Replay on the Robot page**: any recording, also the 200 Hz ones and exported runs, with the lean, all three wheels at their real speed and the charts beside it, in step. The 120 s run of 20 December 2026 is built in ([recordings](docs/guides/recordings.md#play)).
+- **A demo page**: <https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/>. Drive the robot in the browser, its own firmware on the fitted model, and watch three real runs ([web/](web/README.md)).
 - **The robot as it is, solid, on the Robot page**: a flat plate with cut corners, two clear reaction wheels in a V, the belt-driven wheel, the board. Its wheels turn at their real speed; what is too fast to see is smeared, as a camera would.
   New renders and a turntable from the same model ([model/](model/README.md)). A sideways lean is now drawn to the side it goes to. A contrast theme keeps the drawing in lines.
 - **The open firmware 2.x, for a start out of one person's hands** (simulated, not on a robot): its start check takes a robot that is held by hand (up to 1.5° of movement in half a second); a start that is held too long ends in the hands (reason 11: a reaction wheel at 60 in the first 2 s); the app's sentences for reasons 21 and 11 say so. The sensor's delay is computed and proven in simulation instead of measured by pushes. `Check-Microphone.ps1`: the PC finds out by itself whether the microphone hears anything, and keeps nothing ([log](docs/firmware/F2-LOG.md), [bench day 4](docs/firmware/BENCH-DAY-4.md)).

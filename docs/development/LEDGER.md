@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-21, end of S23 (section 4n; clean-room, no robot). **Open firmware 2.0.2 is built and tested on the PC, not on a robot: `build/bench-day-6/open-firmware-2.0.2-whole-chip.bin`, 78,472 bytes, SHA-256 `acf50b4627fda758ed9af9e0807db3a3b2ea430aa4f21303d74ab91c9f6a85b0`.** 2.0.0 is still on the robot; 2.0.1 is skipped. On the corrected model 2.0.2 rocks 0.24° front to back (1.0.0 on the robot: 0.27°), 0.18° sideways (0.15°: may lose), wheel peak 20 (29). **Next: bench day 6 ([plan](../firmware/BENCH-DAY-6.md))**: one write, then the app plays the test pattern three times, one comparison (section 6). It needs the owner's flash approval, typed on the day; runs of 420 s and the app's sequencer are approved.
+Last update: 2026-12-21, end of S24 (section 4o; clean-room, no robot, no release, firmware unchanged). **Open firmware 2.0.2 is built and tested on the PC, not on a robot: `build/bench-day-6/open-firmware-2.0.2-whole-chip.bin`, 78,472 bytes, SHA-256 `acf50b4627fda758ed9af9e0807db3a3b2ea430aa4f21303d74ab91c9f6a85b0`.** 2.0.0 is still on the robot; 2.0.1 is skipped. On the corrected model 2.0.2 rocks 0.24° front to back (1.0.0 on the robot: 0.27°), 0.18° sideways (0.15°: may lose), wheel peak 20 (29). **Next: bench day 6 ([plan](../firmware/BENCH-DAY-6.md))**: one write, then the app plays the test pattern three times, one comparison (section 6). It needs the owner's flash approval, typed on the day; runs of 420 s and the app's sequencer are approved.
 
 ## 1. Current state
 
@@ -332,7 +332,18 @@ Log: [S23-LOG](../firmware/S23-LOG.md).
 - **2.0.2** (CD-27, CD-28): 2.0.1 loses to 1.0.0 front to back on that model (0.33° against 0.27°) and leaves a fifth of the quarter turns unfinished. 2.0.2 has a stiffer drive law, and a quarter turn takes 16 s in the middle instead of 34. Conditions of six model tests, the soak test, the chip's 90° turn and the fit's self-test were changed, with reasons (08-acceptance). **Calibration `C1` misses its aim of 0.1° in 5 to 7 % of the runs (Q57, the owner's).**
 - **The app plays bench day 6's pattern by itself** ("Play the test pattern by itself" on the Drive page). It knows the gains of 2.0.1 and 2.0.2.
 - **The robot stayed switched off.** The owner allowed all testing for the night; the write was not made (it is typed on the day, and the tool is not in reach of this mode) and nothing was sent.
-- **Open**: Q56; `.claude/CLAUDE.md` does not name the sequencer yet (the owner's to add).
+- **Open**: Q56. (Q57 is answered and the sequencer is in `.claude/CLAUDE.md` since S24.)
+
+## 4o. S24 (2026-12-21; clean-room, no robot)
+
+Log: [S24-LOG](S24-LOG.md). Not released: all of it is under "Unreleased" in the [changelog](../../CHANGELOG.md).
+
+- **"Calibrate zero" is accepted at 0.15°** (CoS, answers Q57). The row in `firmware/QUESTIONS.md` still says "open": the next firmware session closes it.
+- **CI** on every push takes under 2 minutes instead of 20 to 35. The long campaign runs every night at 02:23 UTC and on demand (`gh workflow run campaign.yml`): **run it by hand after a change under `firmware/` and before a release.** Privacy is unchanged, on every push.
+- **The robot's model** ([model/](../../model/README.md)): without shrouds, plate 182 x 181 mm, clear reaction wheels in a V, belt drive; renders, turntable, glTF. Visual only.
+- **The app**: the solid model on the Robot page with its wheels at real speed; a replay of any recording there, with its charts beside it. The sideways lean was drawn to the wrong side and is right now.
+- **The demo page**: <https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/> ([web/](../../web/README.md)), built, checked and published by `pages.yml` from `main`. It runs the firmware's own C files, so it follows them.
+- **Open, one look on the next bench day**: is wheel A the rear one and B the front one, and do the wheels stand in a V as drawn? **For the owner**: the brand's mark still has the two wheels leaning together like a roof.
 
 ## 5. Next, in this order
 
@@ -361,13 +372,13 @@ Log: [S23-LOG](../firmware/S23-LOG.md).
 | Bench day 4 | 2.0.0 written and confirmed, **sensor check NOT CONFIRMED twice, never started**; 1.0.0 back (section 4k) | done, 2026-12-20 |
 | Bench day 5 | 2.0.0 written and stays; stood 3, 10, 30, 60 and 120 s; 11 of 18 starts ended within 5 s; findings and top five (section 4l) | done, 2026-12-20 |
 | S23 | section 4n: the model's gaps, 2.0.2, the app's sequencer ([S23-LOG](../firmware/S23-LOG.md)) | done, 2026-12-21 |
+| S24 | section 4o: faster CI, the robot's model, replay in the app, the demo page ([S24-LOG](S24-LOG.md)) | done, 2026-12-21 |
 | F3 | section 4m: 2.0.1 from the recordings, the wheel limits, the plan for day 6 ([F3-LOG](../firmware/F3-LOG.md)) | done, 2026-12-20 |
 | ~~clean-room tuning session~~ (was F3) | [BD5-FINDINGS](../firmware/BD5-FINDINGS.md): the five changes, from the data pack (d to i) and simulation; the reaction-wheel limits from the motors' measured capability (command against speed in the recordings); a 2.0.1 build. **Minimal testing** (owner): a robot test only for what was never tested | no |
 | **Next: bench day 6** ([plan](../firmware/BENCH-DAY-6.md)) | 2.0.2 written; one test pattern three times, played by the app; the comparison with 1.0.0; and, as before, only what was never tested: the new build's start and its turns, CD-19 (link loss); CD-20 (the owner); **a write needs a new flash approval** | yes |
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
 
-**Later, after 2.0.0 balances (the owner's list, 2026-12-20; not before):** the simulator and the model with the reaction wheels exposed and visibly spinning; a GitHub demo page where visitors drive the robot and see every wheel react;
-the GPU (RTX 4090) for simulations and renders; a lighter CI; the OLED.
+**Later, after 2.0.0 balances (the owner's list, 2026-12-20; not before):** the GPU (RTX 4090) for simulations; the OLED. (The model with bare spinning wheels, the demo page, GPU renders and the lighter CI are done, S24.)
 
 **Before the next bench day** (kept from bench day 4's list, still true):
 - The evening list in [BENCH-DAY-4](../firmware/BENCH-DAY-4.md). The user's part: batteries, glasses, controller, the USB cable in and lying loose. No cushions, no pushes.

@@ -149,6 +149,8 @@
     <sys:Double x:Key="Size.AxisBar">6</sys:Double>
     <!--  A recording over its time: three traces, a row of words above and the scale below.  -->
     <sys:Double x:Key="Size.Timeline">200</sys:Double>
+    <!--  A replayed run: up to six traces and the scale below.  -->
+    <sys:Double x:Key="Size.TrackChart">320</sys:Double>
     <!--  Read from where the robot is held  -->
     <sys:Double x:Key="Size.LevelBar">14</sys:Double>
     <GridLength x:Key="Size.Column.LabelWidth">120</GridLength>

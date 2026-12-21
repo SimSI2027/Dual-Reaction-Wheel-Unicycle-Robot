@@ -32,6 +32,9 @@ public sealed partial class RecordingRow(RecordingFile file, bool hasUsb) : Obse
     /// <summary>It holds Bluetooth data, from a robot this app knows.</summary>
     public bool CanPlay => !IsUsb && DeviceProfiles.Find(file.Header.ProfileId) is not null;
 
+    /// <summary>The Robot page can draw it: a robot with two reaction wheels, over Bluetooth or USB.</summary>
+    public bool CanShow => DeviceProfiles.Find(file.Header.ProfileId)?.Balance is not null;
+
     public string Detail => string.Create(CultureInfo.CurrentCulture,
         $"{(file.Length.TotalMinutes < 1 ? $"{file.Length.TotalSeconds:0} s" : $"{file.Length.TotalMinutes:0} min")}, {file.Bytes / 1024.0:0} KB{(IsUsb ? ", over USB (200 a second)" : hasUsb ? ", with a USB recording of the same time" : string.Empty)}");
 }
@@ -86,16 +89,18 @@ public sealed partial class RecordingsViewModel : ObservableObject
     private readonly Dictionary<string, RecordingStory> _stories = new(StringComparer.OrdinalIgnoreCase);
     private readonly Navigator _navigator;
     private readonly DialogService _dialogs;
+    private readonly RunReplayViewModel _onRobotPage;
     private int _listing;
     private int _comparing;
     private bool _loading;
 
     public RecordingsViewModel(
         RecordingStore store, SessionRecorder recorder, ReplayService replay, SettingsStore settings, Core.Link.ConnectionManager connection,
-        Navigator navigator, DialogService dialogs)
+        Navigator navigator, DialogService dialogs, RunReplayViewModel onRobotPage)
     {
         _navigator = navigator;
         _dialogs = dialogs;
+        _onRobotPage = onRobotPage;
         _store = store;
         _recorder = recorder;
         _replay = replay;
@@ -113,6 +118,11 @@ public sealed partial class RecordingsViewModel : ObservableObject
         replay.Changed += (_, _) =>
         {
             IsPlaying = replay.Robot is not null;
+            if (IsPlaying)
+            {
+                onRobotPage.Close(); // one recording at a time: the pages show the one in the simulator now
+            }
+
             ShowReplay();
             ShowPlayTexts();
         };
@@ -370,26 +380,24 @@ public sealed partial class RecordingsViewModel : ObservableObject
         return $"{size} in {files.Length} {(files.Length == 1 ? "file" : "files")}";
     }
 
-    /// <summary>The fastest way to see a run again: the Robot page, from just before the longest run.</summary>
+    /// <summary>The fastest way to see a run again: the Robot page, with the longest run of this recording, its charts and every wheel at its real speed.</summary>
     [RelayCommand]
     private async Task PlayOnRobotPageAsync(RecordingRow? row)
     {
-        if (row is not null && !IsThePlayed(row))
-        {
-            await PlayAsync(row).ConfigureAwait(true);
-        }
-
-        if (!IsPlaying)
+        if (row is null || IsBusy)
         {
             return;
         }
 
-        if (Timeline?.Story.Runs.MaxBy(r => r.Seconds) is { } run)
+        await _replay.StopAsync().ConfigureAwait(true);
+        if (await _onRobotPage.OpenAsync(row.File.Path, $"Recording of {row.When}").ConfigureAwait(true))
         {
-            Window = Windows.FirstOrDefault(w => w.Origin > 0 && w.Origin == run.Start) ?? Window;
+            _navigator.Navigate(typeof(Views.Pages.RobotPage));
         }
-
-        _navigator.Navigate(typeof(Views.Pages.RobotPage));
+        else
+        {
+            Message = _onRobotPage.Message ?? "The recording could not be read.";
+        }
     }
 
     /// <summary>One run: shown, and played from just before its start. All of it: shown, and the replay goes on where it is.</summary>

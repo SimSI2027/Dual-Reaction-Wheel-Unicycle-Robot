@@ -36,3 +36,26 @@ rendered on the graphics card, in the app's Robot view; (4) replay of any record
 - **In the app**: `RobotModel` reads the glTF, `RobotScene.Solid` puts it between the floor and the arrows, through the same camera. Real wheel speed: a reading of 1 is 0.977 turns a second (4096 counts a turn, claimed), the drive wheel 3117 counts a turn
   (measured by hand). Marks that go further than 5 degrees in one picture are drawn up to ten times along their way, so a fast wheel is a ring and does not seem to stand still or turn back.
 - **Tests**: the model's hubs, axles and radius against `RobotShape`; it stays inside its picture standing and lying; sharp when slow, smeared when fast; app 218 passed, core 860 passed.
+
+- **The campaign on demand** (run 50816008136, started by hand on `efc0f37`): all six jobs passed.
+
+## Step 4: replay in the app
+
+- **[`RunTrack`](../../app/src/BalanceControl.Core/Recording/RunTrack.cs)** reads this app's recordings, the toolkit's, the 200 Hz recordings over USB and exported runs, and answers for any moment: leans, heading, how far each wheel has turned and how fast.
+- **On the Robot page**: the picture leans and its three wheels turn as they did; the charts stand beside it, in place of the three cards, and show the same moment. Play, hold, 5 s back or ahead, click or drag in the charts, one run or everything, at 1, 1/2, 1/10 or 2 times
+  the speed. The 120 s run of 20 December is built in; "On the Robot page" in the list of recordings opens any other.
+- **Safety**: the page still has no button and no way to send; the replay has no robot in it, is refused beside a real one and ends when one is connected. The pill says "Recorded, not live".
+- **Changed after looking at the pictures**: the charts were under the picture and could not be seen with it; the page said "No data" and "no heading" during a replay that has both; the axis began with "-0 s"; at the default window the play buttons were cut off. Dark, light, the contrast theme and the smallest window were looked at.
+- **Tests**: core 869, the app's UI 222, toolkit 619 passed; ruff clean.
+
+## Step 5: the demo page
+
+- **The robot in the page is the firmware**: its C files and the fitted plant, unchanged, compiled to WebAssembly with zig (70 KB). One run of 60 s in the firmware's own harness and in the page: 12,000 steps, motors on and off in the same steps, motor commands and heading identical.
+  Ten robots driven forward and back for 3 s, turned by 90° and pushed: ten still stand; the turns end at 88° to 91°.
+- **The page**: drive with buttons, arrow keys or touch; quarter turns; a push; stand it up again, with the reason of the stop in words; live plots of pitch, roll, yaw and the three wheels; three real runs from the data pack (120 s stand, 30 s driven by hand, one that fell) with seek.
+  Dark and light, phone, reduced motion (it waits for "Start"). It says what is simulated, measured and guessed.
+- **Tried in a browser** by `web/look.mjs`: no errors, nothing loaded from elsewhere, 145 pictures a second on this PC.
+- **Published by [`pages.yml`](../../.github/workflows/pages.yml)** from `main`, after the build, the comparison with the firmware and the browser test passed. No built file is in the repository.
+- **Found on the build server**: on Linux the page's robot and the harness did not agree (heading up to 9° apart), on Windows they agree to the last digit. The cause is the maths library: one rounding step (2e-16) in `sin`, `cos` or `exp` gives the same picture on this PC
+  (`same stops, 3.9 to 7.4°`). A robot on a slipping tyre does not forgive a digit after nine seconds. So the step-by-step comparison runs on a Windows runner with zig, where both sides share one library; it was not loosened. The page's own robot is the same everywhere.
+- **Also**: node hung when a script left with `process.exit` while WebAssembly was still being compiled (Linux); it now ends by itself.

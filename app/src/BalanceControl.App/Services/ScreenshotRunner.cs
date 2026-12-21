@@ -35,6 +35,7 @@ public sealed class ScreenshotRunner(
     SimulatorViewModel simulator,
     ConductorViewModel conductor,
     RecordingsViewModel recordings,
+    RunReplayViewModel runReplay,
     SafetyController safety,
     DialogService dialogs,
     AppTransportProvider transports,
@@ -511,6 +512,16 @@ public sealed class ScreenshotRunner(
             await Capture("state-replay-robot-behind", settle: false);
             settingsPage.SceneFromBehind = false;
             await recordings.StopReplayCommand.ExecuteAsync(null);
+
+            // The run that is always there, 41 s into it: held at a moment, so that the picture is the same each time.
+            await safety.DisconnectAsync("screenshots");
+            await Shoot(typeof(RobotPage), "state-robot-nothing-to-draw");
+            await runReplay.PlayExampleCommand.ExecuteAsync(null);
+            runReplay.Pause();
+            runReplay.SeekCommand.Execute((runReplay.Stretch?.Origin ?? 0) + 41);
+            await Settle(700);
+            await Capture("state-robot-replay");
+            runReplay.Close();
 
             if (_auditing)
             {

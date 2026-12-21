@@ -250,6 +250,7 @@ public partial class App
         services.AddSingleton<RunViewModel>();
         services.AddSingleton<DriveViewModel>();
         services.AddSingleton<TelemetryViewModel>();
+        services.AddSingleton<RunReplayViewModel>();
         services.AddSingleton<RobotViewModel>();
         services.AddSingleton<EventLogViewModel>();
         services.AddSingleton<SettingsViewModel>();

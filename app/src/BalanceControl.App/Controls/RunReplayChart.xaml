@@ -1,0 +1,39 @@
+<UserControl
+    x:Class="BalanceControl.App.Controls.RunReplayChart"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="clr-namespace:BalanceControl.App.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="clr-namespace:BalanceControl.App.ViewModels"
+    d:DataContext="{d:DesignInstance vm:RunReplayViewModel}"
+    AutomationProperties.Name="The replayed run's charts"
+    Focusable="False"
+    mc:Ignorable="d">
+    <!--  The charts of a replayed run, beside its picture: both are seen at once, and show the same moment.  -->
+    <Border Style="{StaticResource Card}">
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Bottom" Margin="{StaticResource Gap.Above.S}" Style="{StaticResource Text.Caption}"
+                       Text="Leans from the balance point, plus to the robot's left and to its front. Wheels in turns a second, worked out from the readings: 4096 counts a turn for the reaction wheels (from the robot's documents), 3117 for the drive wheel (measured)." />
+            <c:TrackChart
+                MinHeight="{StaticResource Size.TrackChart}"
+                AutomationProperties.Name="The run, drawn over its time"
+                From="{Binding Stretch.From, FallbackValue=0}"
+                Grid="{DynamicResource Brush.Chart.Grid}"
+                Ink="{DynamicResource Brush.Ink}"
+                LabelFontSize="{StaticResource FontSize.Caption}"
+                Moment="{Binding Moment}"
+                Numbers="{StaticResource Font.Readout}"
+                Origin="{Binding Stretch.Origin, FallbackValue=0}"
+                Pitch="{DynamicResource Brush.Axis.Pitch}"
+                Roll="{DynamicResource Brush.Axis.Roll}"
+                SeekCommand="{Binding SeekCommand}"
+                Subtle="{DynamicResource TextFillColorSecondaryBrush}"
+                TextElement.FontFamily="{StaticResource Font.Text}"
+                To="{Binding Stretch.To, FallbackValue=1}"
+                ToolTip="Click or drag to another moment"
+                Track="{Binding Track}"
+                Yaw="{DynamicResource Brush.Axis.Yaw}" />
+        </DockPanel>
+    </Border>
+</UserControl>

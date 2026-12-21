@@ -1,0 +1,43 @@
+<UserControl
+    x:Class="BalanceControl.App.Controls.RunReplayPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    xmlns:vm="clr-namespace:BalanceControl.App.ViewModels"
+    d:DataContext="{d:DesignInstance vm:RunReplayViewModel}"
+    AutomationProperties.Name="Replay"
+    Focusable="False"
+    mc:Ignorable="d">
+    <!--  A recorded run in the picture above, its charts beside it (RunReplayChart). It reads a file: its buttons play, hold and seek, and none of them can send.  -->
+    <Border Style="{StaticResource Card}">
+        <StackPanel>
+            <DockPanel>
+                <WrapPanel DockPanel.Dock="Right">
+                    <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding PlayExampleCommand}" Content="Play the 120 s run" ToolTip="The real robot, 20 December 2026, standing for two minutes. From the public data pack" />
+                    <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding ChooseCommand}" Content="Open a recording…" ToolTip="A session of this app or of the toolkit, or one exported run" />
+                </WrapPanel>
+                <StackPanel>
+                    <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource Text.BodyStrong}" Text="Replay" />
+                    <TextBlock Style="{StaticResource Text.Secondary}" Text="A run that was recorded, in this picture. Every wheel turns as fast as it did." Visibility="{Binding IsOpen, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
+                    <TextBlock Style="{StaticResource Text.Secondary}" Visibility="{Binding IsOpen, Converter={StaticResource VisibleWhen}}">
+                        <Run Text="{Binding Title, Mode=OneWay}" /><Run Text=". " /><Run Text="{Binding Detail, Mode=OneWay}" />
+                    </TextBlock>
+                </StackPanel>
+            </DockPanel>
+            <TextBlock AutomationProperties.LiveSetting="Polite" Style="{StaticResource Text.BodyStrong}" Text="{Binding Message}" Visibility="{Binding Message, Converter={StaticResource VisibleWhen}}" />
+            <StackPanel Visibility="{Binding IsOpen, Converter={StaticResource VisibleWhen}}">
+                <WrapPanel Margin="{StaticResource Gap.Above.S}">
+                    <ui:Button MinWidth="{StaticResource Size.Button.Min}" Margin="{StaticResource Gap.Wrap}" Command="{Binding PlayOrPauseCommand}" Content="{Binding PlayText}" />
+                    <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding JumpCommand}" CommandParameter="-5" Content="5 s back" />
+                    <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding JumpCommand}" CommandParameter="5" Content="5 s ahead" />
+                    <ComboBox MinWidth="{StaticResource Size.Filter}" Margin="{StaticResource Gap.Wrap}" AutomationProperties.Name="Part of the recording" ItemsSource="{Binding Stretches}" SelectedItem="{Binding Stretch}" />
+                    <ComboBox MinWidth="{StaticResource Size.Filter}" Margin="{StaticResource Gap.Wrap}" AutomationProperties.Name="Speed of the replay" ItemsSource="{x:Static vm:ReplayPace.All}" SelectedItem="{Binding Pace}" ToolTip="At a tenth of the speed single turns of a reaction wheel can be seen" />
+                    <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding CloseCommand}" Content="End the replay" />
+                    <TextBlock Margin="{StaticResource Gap.Wrap}" VerticalAlignment="Center" Style="{StaticResource Text.MetricSmall}" Text="{Binding Clock}" />
+                </WrapPanel>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

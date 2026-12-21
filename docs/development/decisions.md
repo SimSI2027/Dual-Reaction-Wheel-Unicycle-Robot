@@ -673,3 +673,18 @@ every movement needed a held key.
 - **A direction key ends the pattern but not the run**: somebody who takes hold of the controls wants to drive, and a robot that is stopped falls over.
 - **A step begins when the last one is over**: a turn when the firmware says so and both wheels are below 40, a drive with its first frame. Not by the clock alone, since a turn takes 13 to 28 s.
 - **It turns itself off** after three whole runs, when the link is lost, when the supervised run ends, and when another run length is chosen.
+
+## 51. A run is replayed from its file, not through the simulator (2026-12-21)
+
+The replay of 0.7.0 feeds the status lines of a recording to the simulator, at five a second. On the Robot page that is too coarse for a wheel that turns fifty times a second, and it cannot show a 200 Hz recording at all.
+
+- **`RunTrack` reads the file once and answers for any moment.** Between two readings it goes in a straight line; the wheels' turns are the readings added up, so a wheel stands where it stood however the replay is paused, slowed or jumped.
+- **The picture, the numbers and the charts take one `TrackMoment`.** They cannot drift apart: there is one clock (`TrackClock`), read once for each picture of the screen.
+- **There is no robot in it**, simulated or real, so there is nothing to stop and nothing to send to. It is refused beside a real robot and ends when one is connected: what looks live must be live.
+- **The old replay stays** for the other pages, where the status line itself is what is looked at.
+
+## 52. The demo page runs the firmware, not a copy of it (2026-12-21)
+
+- **The open firmware's C files are compiled to WebAssembly**, with the fitted plant beside them. A rewrite in JavaScript would be a second control law that nobody tests. `web/check.py` plays one run in the firmware's own harness and in the page's robot: every step is the same.
+- **Built in CI and published from there** (`pages.yml`); no built file is committed. A change of the firmware changes the page, and a page whose robot falls is not published.
+- **No package manager's bundle, no fonts, no counters**: three.js is copied as it is, and the page's content policy forbids every other origin.

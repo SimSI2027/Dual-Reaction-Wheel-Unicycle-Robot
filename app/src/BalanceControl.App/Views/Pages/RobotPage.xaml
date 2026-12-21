@@ -13,32 +13,43 @@
       The reference screen of the design system (docs/design/SCREENS.md, "Robot"): what a robot on one wheel has
       to do, all of it at once. The picture is the one loud thing; each axis has its colour here and everywhere;
       every number says what it is and where it comes from. The page only shows: it has no button that sends.
+      A recorded run can be played in the same picture (RunReplayPanel); then nothing on the page is live, and the panel says so.
     -->
     <StackPanel MaxWidth="{StaticResource Size.ContentMax}" Margin="{StaticResource Pad.Page}">
         <DockPanel>
-            <Border VerticalAlignment="Top" c:Semantic.Tone="{Binding Live.TelemetryTone}" DockPanel.Dock="Right" Style="{StaticResource Pill}">
-                <TextBlock Style="{StaticResource Pill.Text}" Text="{Binding Live.RateText}" />
+            <Border VerticalAlignment="Top" c:Semantic.Tone="{Binding SourceTone}" DockPanel.Dock="Right" Style="{StaticResource Pill}">
+                <TextBlock Style="{StaticResource Pill.Text}" Text="{Binding SourceText}" />
             </Border>
             <TextBlock Style="{StaticResource Page.Title}" Text="Robot" />
         </DockPanel>
-        <TextBlock Style="{StaticResource Page.Subtitle}" Text="One wheel on the floor, upright in two directions at once. This is what it takes." />
+        <TextBlock Style="{StaticResource Page.Subtitle}" Text="One wheel on the floor, upright in two directions at once. This is what it takes." Visibility="{Binding Replay.IsOpen, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}" />
 
         <!--  A robot without the three axes: say what this page is for.  -->
-        <Border Style="{StaticResource Card.Subtle}" Visibility="{Binding Live.HasAxes, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+        <Border Style="{StaticResource Card.Subtle}" Visibility="{Binding HasPicture, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
             <StackPanel>
-                <TextBlock Style="{StaticResource Text.BodyStrong}" Text="This robot has no picture here" />
+                <TextBlock Style="{StaticResource Text.BodyStrong}" Text="No robot to draw" />
                 <TextBlock Margin="{StaticResource Gap.Above.XS}" MaxWidth="{StaticResource Size.TextMax}" HorizontalAlignment="Left" Style="{StaticResource Text.Secondary}"
-                           Text="The page draws a robot that stands on one wheel, with two reaction wheels and a drive wheel. Connect one, or choose it on the Simulator page." />
+                           Text="The page draws a robot that stands on one wheel, with two reaction wheels and a drive wheel. Connect one, choose it on the Simulator page, or play a recorded run below." />
             </StackPanel>
         </Border>
 
-        <Grid Visibility="{Binding Live.HasAxes, Converter={StaticResource VisibleWhen}}">
+        <Grid Visibility="{Binding HasPicture, Converter={StaticResource VisibleWhen}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition>
+                    <ColumnDefinition.Style>
+                        <Style TargetType="ColumnDefinition">
+                            <Setter Property="Width" Value="Auto" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Replay.IsOpen}" Value="True">
+                                    <Setter Property="Width" Value="*" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ColumnDefinition.Style>
+                </ColumnDefinition>
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
@@ -51,6 +62,7 @@
                         AutomationProperties.Name="The robot, drawn, with its three directions"
                         Style="{StaticResource Scene}"
                         Axes="{Binding Live.Axes}"
+                        Moment="{Binding Replay.Moment}"
                         Solid="{DynamicResource Scene.Solid}"
                         StopLean="{Binding Live.StopLean}"
                         ToolTip="It leans as the readings say, and each wheel turns with its reading. The push is worked out from the status lines; which way is positive follows the sign of the readings." />
@@ -58,38 +70,44 @@
             </Border>
 
             <!--  The three axes in numbers  -->
-            <StackPanel Grid.Column="1" Width="{StaticResource Size.AxisColumn}">
-                <ContentControl Margin="{StaticResource Gap.CardRow}" Content="{Binding Live.Axes.Roll}" ContentTemplate="{StaticResource AxisCard}" Focusable="False" Tag="{Binding Live.StopLean}" />
-                <ContentControl Margin="{StaticResource Gap.CardRow}" Content="{Binding Live.Axes.Pitch}" ContentTemplate="{StaticResource AxisCard}" Focusable="False" Tag="{Binding Live.StopLean}" />
-                <ContentControl Margin="{StaticResource Gap.CardRow}" Content="{Binding Live.Axes.Yaw}" ContentTemplate="{StaticResource AxisCard}" Focusable="False" Tag="{Binding Live.StopLean}" />
+            <StackPanel Grid.Column="1" Width="{StaticResource Size.AxisColumn}" Visibility="{Binding Replay.IsOpen, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+                <ContentControl Margin="{StaticResource Gap.CardRow}" Content="{Binding Axes.Roll}" ContentTemplate="{StaticResource AxisCard}" Focusable="False" Tag="{Binding Live.StopLean}" />
+                <ContentControl Margin="{StaticResource Gap.CardRow}" Content="{Binding Axes.Pitch}" ContentTemplate="{StaticResource AxisCard}" Focusable="False" Tag="{Binding Live.StopLean}" />
+                <ContentControl Margin="{StaticResource Gap.CardRow}" Content="{Binding Axes.Yaw}" ContentTemplate="{StaticResource AxisCard}" Focusable="False" Tag="{Binding Live.StopLean}" />
             </StackPanel>
 
-            <!--  Why it is hard, in three sentences  -->
-            <Border Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource Card.Subtle}">
-                <StackPanel>
-                    <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource Text.BodyStrong}" Text="How it stands" />
-                    <Grid Margin="{StaticResource Gap.Above.S}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <Border Background="{DynamicResource Brush.Axis.Roll}" Style="{StaticResource Axis.Swatch}" />
-                        <TextBlock Grid.Column="1" Margin="{StaticResource Gap.Left.M}" Style="{StaticResource Text.Body}"
-                                   Text="Sideways nothing can roll. The two reaction wheels speed up against each other, and the body is pushed the other way. They can only push while they change speed, and they run out of speed: at the limit the run is stopped." />
-                        <Border Grid.Row="1" Background="{DynamicResource Brush.Axis.Pitch}" Style="{StaticResource Axis.Swatch}" />
-                        <TextBlock Grid.Row="1" Grid.Column="1" Margin="{StaticResource Gap.Left.M}" Style="{StaticResource Text.Body}"
-                                   Text="Front to back the drive wheel rolls under the body, as a hand moves under a broom it balances." />
-                        <Border Grid.Row="2" Background="{DynamicResource Brush.Axis.Yaw}" Style="{StaticResource Axis.Swatch}" />
-                        <TextBlock Grid.Row="2" Grid.Column="1" Margin="{StaticResource Gap.Left.M}" Style="{StaticResource Text.Body}"
-                                   Text="Turning uses the same two reaction wheels, both the same way. So turning and standing up sideways share two motors, and standing comes first." />
-                    </Grid>
-                </StackPanel>
-            </Border>
+            <!--  The same in a replay: its charts, each with its number  -->
+            <c:RunReplayChart Grid.Column="1" Margin="{StaticResource Gap.CardRow}" DataContext="{Binding Replay}" Visibility="{Binding IsOpen, Converter={StaticResource VisibleWhen}}" />
         </Grid>
+
+        <!--  A recorded run in the picture above. Its panel is a file of its own: it has controls, and this page has none.  -->
+        <c:RunReplayPanel Margin="{StaticResource Gap.CardRow}" DataContext="{Binding Replay}" />
+
+        <!--  Why it is hard, in three sentences  -->
+        <Border Style="{StaticResource Card.Subtle}" Visibility="{Binding HasPicture, Converter={StaticResource VisibleWhen}}">
+            <StackPanel>
+                <TextBlock AutomationProperties.HeadingLevel="Level2" Style="{StaticResource Text.BodyStrong}" Text="How it stands" />
+                <Grid Margin="{StaticResource Gap.Above.S}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Border Background="{DynamicResource Brush.Axis.Roll}" Style="{StaticResource Axis.Swatch}" />
+                    <TextBlock Grid.Column="1" Margin="{StaticResource Gap.Left.M}" Style="{StaticResource Text.Body}"
+                               Text="Sideways nothing can roll. The two reaction wheels speed up against each other, and the body is pushed the other way. They can only push while they change speed, and they run out of speed: at the limit the run is stopped." />
+                    <Border Grid.Row="1" Background="{DynamicResource Brush.Axis.Pitch}" Style="{StaticResource Axis.Swatch}" />
+                    <TextBlock Grid.Row="1" Grid.Column="1" Margin="{StaticResource Gap.Left.M}" Style="{StaticResource Text.Body}"
+                               Text="Front to back the drive wheel rolls under the body, as a hand moves under a broom it balances." />
+                    <Border Grid.Row="2" Background="{DynamicResource Brush.Axis.Yaw}" Style="{StaticResource Axis.Swatch}" />
+                    <TextBlock Grid.Row="2" Grid.Column="1" Margin="{StaticResource Gap.Left.M}" Style="{StaticResource Text.Body}"
+                               Text="Turning uses the same two reaction wheels, both the same way. So turning and standing up sideways share two motors, and standing comes first." />
+                </Grid>
+            </StackPanel>
+        </Border>
     </StackPanel>
 </Page>

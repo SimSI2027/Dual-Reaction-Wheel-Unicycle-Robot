@@ -39,7 +39,10 @@ Each row of the list says how long its run lasted and what ended it, in the word
 ## Play
 
 **Play** shows a recording again in the simulator, at its own pace, on all pages. Nothing can be sent to it, not even a stop, and the app
-refuses while a real robot is connected. The time line shows both leans, the reaction wheels against each other and every start and stop; drag its handle to another moment, or pick one run. **On the Robot page** plays it there, from just
-before the longest run. While it is held, the other pages say that the readings stopped.
+refuses while a real robot is connected. The time line shows both leans, the reaction wheels against each other and every start and stop; drag its handle to another moment, or pick one run. While it is held, the other pages say that the readings stopped.
+
+**On the Robot page** shows it there without the simulator: the robot leans as it leant, each of its three wheels turns as fast as it did, and the charts beside it show the same moment. It takes this app's recordings, the toolkit's, the 200 Hz recordings
+made over USB, and a run exported as `.csv` or `.csv.gz`. Play, hold, 5 s back or ahead, click or drag in the charts, one run or the whole recording, at real, half, a tenth or twice the speed. **Play the 120 s run** is always there: the real robot
+on 20 December 2026. The page then says "Recorded, not live"; beside a real robot there is no replay, and it ends when one is connected.
 
 The format: [protocol/recording-format.md](../../protocol/recording-format.md).
