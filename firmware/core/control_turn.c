@@ -103,6 +103,7 @@ void turn_init(void)
 bool control_turning(void) { return t.by_angle || t.by_key || t.ask; }
 
 bool turn_firm(void) { return t.phase == BURST; }
+bool turn_lets_down(void) { return t.phase == COASTING || t.phase == BLEEDING; }
 
 bool control_turn_by(int16_t tenths)
 {

@@ -246,3 +246,27 @@ stays within 14 deg and the wheels within 80. **The steady drift of -0.35 deg/s 
   that is 2.0.0's 47 Hz swing, which the model has at three quarters of its real size and 2.0.1 does not have at all; but nothing in the data
   says how much. Sideways and in the wheels 2.0.1 has room for that factor; **front to back it has not** (0.247 x 1.8 = 0.44 against 0.275). The
   bench run decides.
+
+### The campaign found what the model tests had not: turns that stall (fixed)
+
+`monte_carlo.py --runs 200` on the state above: 199 of 200 stood, but **only 80 of 200 finished their 90 deg turn** (2.0.0 on the old model: 981 of
+1000). After a burst both wheels turn the same way. A wheel can then speed up at once but slow down only by braking, so the new wheel stage, which
+hands to the other wheel what one cannot give, answers every correction of the balance by speeding one of them up: the pair gains speed whichever way
+the balance corrects. Up to 150 units/s2 of A + B were allowed to go missing before a motor is reversed, and with the soft tracking of item 11 the
+pair ran up to about 100 and stayed there; no further burst had room. The model tests' plants are quieter than the campaign's robots (their noise is
+0.5 to 2 times the measured) and did not show it.
+
+The fix: while the wheels are let down after a burst, only 20 units/s2 may go missing (`LETDOWN_SLACK`); standing, the 150 stay. Scanned on six of
+the robots that stalled: tracking 2 with a slack of 20, or tracking 6 with 60, bring all six to 88 to 90 deg; the first keeps the full turns accurate.
+
+| 200 random robots, 74 s each: push, push, drive, turn 90 deg | 2.0.0, old model (1000) | 2.0.1 before the fix | 2.0.1 |
+|---|---|---|---|
+| Stood | 997 of 1000 | 199 of 200 | **200 of 200** |
+| Turned to within 5 deg | 981 of 1000 | 80 of 200 | **194 of 200** |
+| Turn error, median and 95 % | 0.41, 1.24 deg | 35, 77 deg | 0.46, 1.96 deg |
+| Lean after a push, median | 2.65 deg | 1.74 | 1.68 deg |
+| Fastest wheel, median, 95 %, worst | 56, 61, 71 | 68, 85, 93 | 66, 77, 82 |
+| Rocking front to back, 95 % and worst | 0.65, 1.5 deg | 0.34, 0.56 | 0.34, 0.56 deg |
+
+M9 after the fix (19 of 20): 90 deg in 15 to 16 s on floor 1 and 27 to 29 s on floor 2, error 1.2 deg at most; 360 deg in 68 s (1.6 deg) on floor 1
+and 122 to 129 s (1.5 to 1.8 deg) on floor 2. M20: 10.9 and 11.7 deg at worst (were 14.0 and 13.0). `host_tests.py`: ALL PASSED, 31 model tests.

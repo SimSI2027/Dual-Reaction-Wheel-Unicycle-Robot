@@ -47,6 +47,7 @@ void  turn_init(void);
 float turn_step(const view_t *v);
 void  turn_abort(const view_t *v);      /* the motors went off */
 bool  turn_firm(void);                  /* a burst: what it asks of A + B is worth reversing a motor for */
+bool  turn_lets_down(void);             /* after a burst the wheels are let down: both turn the same way then */
 
 /* control_zero.c */
 void  zero_init(void);
