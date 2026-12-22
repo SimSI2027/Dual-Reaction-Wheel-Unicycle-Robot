@@ -34,7 +34,7 @@ MODULES = {"build/three.module.js": "three.module.js", "build/three.core.js": "t
            "examples/jsm/utils/SkeletonUtils.js": "addons/utils/SkeletonUtils.js",
            "examples/jsm/controls/OrbitControls.js": "addons/controls/OrbitControls.js", "examples/jsm/environments/RoomEnvironment.js": "addons/environments/RoomEnvironment.js",
            "LICENSE": "LICENSE"}
-CORE = ["crc", "sample", "supervisor", "proto_parser", "joystick", "settings", "commands", "telemetry", "status_line", "storage", "update", "fw_tick",
+CORE = ["crc", "sample", "supervisor", "proto_parser", "joystick", "settings", "commands", "telemetry", "fast_data", "status_line", "storage", "update", "fw_tick",
         "control", "control_turn", "control_zero"]
 WRAPPED = {"attitude": "attitude_update", "sf_run": "sf_run_step"}  # as firmware/tests/model/fwcore.py builds them for shim.c
 INCLUDES = ["core", "boot", "board", "hal", "tests"]
