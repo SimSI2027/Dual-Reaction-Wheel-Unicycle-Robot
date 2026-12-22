@@ -41,7 +41,7 @@ int main(void)
     in.page = 3; expect("A:1.7B:-99.0C:24.60VD:0E:0F:0G1000H1100I1200J1300K1400;\r\n");
 
     in.page = 4; in.zero_roll_cd = 300; in.zero_pitch_cd = -50; in.reason = 23; in.flags = 0x0FFF;
-    expect("A:1.7B:-99.0C:24.60VD:0E:0F:0G300H-50I203J23K31;\r\n");   /* PR-16: flags 1 to 16 only */
+    expect("A:1.7B:-99.0C:24.60VD:0E:0F:0G300H-50I204J23K31;\r\n");   /* PR-16: flags 1 to 16 only */
     in.page = 5;
     expect("A:1.7B:-99.0C:24.60VD:0E:0F:0G5H4095I0J0K0;\r\n");         /* PR-17: all flags */
 

@@ -255,7 +255,9 @@ def m5(fw, check):
 
 def m6(fw, check):
     """S25 (CD-33): the wheel has to reach 7 on 8 plants of 9; was 10 on all. 2.0.3 drives at 8 when 12 is asked for: held for 2 s or more, 2.0.2's wheel ran on to 20,
-    the floor let go and the body spun (soak.py: 28 robots of 48 were stopped or fell within 8 minutes)."""
+    the floor let go and the body spun (soak.py: 28 robots of 48 were stopped or fell within 8 minutes).
+    F4: 7 on all 9 again, which 2.0.3's law meets. 10 it does not (forward 8 plants of 9, back 5, and those by running past the 8 it holds): that stays until
+    the law can tell that a warm drive motor answers more weakly (QUESTIONS.md Q58, F4-LOG step 4)."""
     for angle, name in ((270, "forward"), (90, "back")):
         rests, leans, slow = [], [], []
         for variant in PLANTS:
@@ -288,7 +290,7 @@ def m6(fw, check):
                 now = abs(rec.truth[k][1] - balance) > 2.0
                 swings, above = swings + (now and not above), now
             check.ok(swings <= 2, f"{label}: {swings} swings of pitch above 2 deg after the release")
-        check.ok(len(slow) <= 1 or not worlds.WITH_BELT[0], f"{name}: did not reach 7: {slow}")
+        check.ok(not slow or not worlds.WITH_BELT[0], f"{name}: did not reach 7: {slow}")
         check.say(f"{name}: did not reach 7: {slow or 'none'}")
         worst_of(check, f"{name}: largest lean while driving", leans, "deg")
         worst_of(check, f"{name}: at rest, the average speed over any 1 s up to", rests, "")

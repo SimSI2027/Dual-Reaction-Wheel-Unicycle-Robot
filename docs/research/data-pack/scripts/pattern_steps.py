@@ -67,7 +67,7 @@ def real(folder: Path) -> list[tuple[str, dict]]:
 
 def simulated(task) -> dict | None:
     import test_pattern as tp
-    rec, _ = tp.play(*task, robot=tp.bench_robot)
+    rec, _ = tp.play(*task[:2], robot=tp.bench_robot, cable=task[2])
     times = rec.notes.get("turn_times", [])
     if not rec.runs() or rec.runs()[0][1] is not None or len(times) < len(tp.TURNS) or times[-1][1] is None:
         return None
@@ -100,6 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("sessions", nargs="+", type=Path)
     parser.add_argument("--robots", type=int, default=40)
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--cable", action="store_true", help="the simulated robots with the USB cable in (results/twist.md); without, as runs are made since bench day 7")
     parser.add_argument("--library", type=Path, help="another firmware than the one here: a library fwcore.build() made of its sources")
     args = parser.parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
@@ -109,8 +110,8 @@ def main(argv: list[str] | None = None) -> int:
     import monte_carlo
     late = delay_budget.budget()["gate_us"] / 1000
     with multiprocessing.Pool(initializer=delay_proof.prepare, initargs=(str(args.library or monte_carlo.fwcore.build()), monte_carlo.SLACK)) as pool:
-        robots = [r for r in pool.map(simulated, [(delay_proof.FIRST + n, late) for n in range(args.robots)], chunksize=1) if r]
-    text = f"{len(runs)} real runs of the pattern beside {len(robots)} of {args.robots} simulated robots that made it whole.\n\n{table(runs, robots)}\n"
+        robots = [r for r in pool.map(simulated, [(delay_proof.FIRST + n, late, args.cable) for n in range(args.robots)], chunksize=1) if r]
+    text = f"{len(runs)} real runs of the pattern beside {len(robots)} of {args.robots} simulated robots that made it whole, {'with the USB cable in' if args.cable else 'without a cable'}.\n\n{table(runs, robots)}\n"
     print(text)
     if args.out:
         args.out.write_text(text, "utf-8")

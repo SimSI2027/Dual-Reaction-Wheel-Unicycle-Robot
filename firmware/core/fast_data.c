@@ -85,6 +85,15 @@ static void queue(packer_t *p)
     fd.count++;
 }
 
+/* A wheel's mean as a code. What the code cannot say stays in the sum for the next frame, so that the codes add up to the wheel's way: at 25 frames a
+   second a code is two counts of the drive wheel, and rounding each frame by itself lost up to a count a frame, always the same way (F4-LOG). */
+static int32_t carried(int32_t *sum, int32_t per_code)
+{
+    const int32_t code = divided(*sum, per_code);
+    *sum -= code * per_code;
+    return code;
+}
+
 /* ---- the two frames ---- */
 
 static void data_frame(const fast_in_t *in, uint8_t ticks)
@@ -94,9 +103,9 @@ static void data_frame(const fast_in_t *in, uint8_t ticks)
     put_signed(&p, in->att->roll_cd, 12);                               /* 0.01 deg, as it is in this tick; +-20.47 */
     put_signed(&p, in->att->pitch_cd, 12);
     put(&p, (uint32_t)in->att->heading_cd, 14);                         /* 0.01 deg modulo 163.84: the state frame has the rest */
-    put_signed(&p, divided(fd.fly_a, FLY_PER_CODE * ticks), 10);        /* quarter units, the mean since the last frame */
-    put_signed(&p, divided(fd.fly_b, FLY_PER_CODE * ticks), 10);
-    put_signed(&p, divided(fd.drive * DRIVE_CODES, ticks), 9);          /* quarter counts a tick, the mean */
+    put_signed(&p, carried(&fd.fly_a, FLY_PER_CODE * ticks), 10);       /* quarter units, the mean since the last frame */
+    put_signed(&p, carried(&fd.fly_b, FLY_PER_CODE * ticks), 10);
+    put_signed(&p, carried(&fd.drive, ticks / DRIVE_CODES), 9);         /* quarter counts a tick, the mean */
     put_signed(&p, divided(fd.cmd_a, FLY_CMD_STEP * ticks), 7);         /* the commands' means, as F1 has them */
     put_signed(&p, divided(fd.cmd_b, FLY_CMD_STEP * ticks), 7);
     put_signed(&p, divided(fd.cmd_drive, DRIVE_CMD_STEP * ticks), 7);
@@ -145,8 +154,9 @@ void fast_tick(const fast_in_t *in)
     fd.cmd_drive += in->motors.drive;
     fd.ticks++;
     if (in->tick % ticks != 0u) { return; }
-    if (fd.ticks == ticks) { data_frame(in, ticks); } /* the first stretch after it came on is short: no frame */
-    fd.fly_a = fd.fly_b = fd.drive = fd.cmd_a = fd.cmd_b = fd.cmd_drive = 0;
+    if (fd.ticks == ticks) { data_frame(in, ticks); }  /* the wheels' sums keep what their codes did not say */
+    else { fd.fly_a = fd.fly_b = fd.drive = 0; }       /* the first stretch after it came on is short: no frame */
+    fd.cmd_a = fd.cmd_b = fd.cmd_drive = 0;
     fd.ticks = 0;
 }
 

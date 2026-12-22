@@ -29,6 +29,9 @@ OUT = FW.parent / "docs" / "firmware" / "figures" / "heading-hold.json"
 MINUTES = 5
 LOST_DEG = 75.0  # further than any one push turns it. S25: was 20; since bench day 6 the model knows that rolling turns the body, and a push that sends the wheel off at 20
                  # counts a tick turns it by 25 to 45 deg at once on such a floor. The hold does not undo that much; between the pushes it holds within a few
+                 # F4: 20 cannot come back with this law: of 200 robots 101 end more than 20 deg off and 14 more than 75; the rare robots 59 and 45.
+                 # Those robots still carry the twist that was the USB cable's (data pack results/twist.md); what the floor does to a rolling robot
+                 # without a cable, bench day 8's heading over Bluetooth will show
 
 
 def one(job: tuple) -> dict:

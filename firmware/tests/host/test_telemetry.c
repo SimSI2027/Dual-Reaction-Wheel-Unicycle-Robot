@@ -84,7 +84,7 @@ static void test_f2(void)
         CHECK(frame_ok(len, 0xF2, TELEMETRY_F2_SIZE));
         const uint8_t *p = frame + 4;
         CHECK_EQ(frame[3], 34);
-        CHECK_EQ(be16(p), FW_VERSION); CHECK_EQ(FW_VERSION, 203); CHECK_EQ(p[2], MODE_RUNNING); CHECK_EQ(p[3], REASON_LINK); CHECK_EQ(be16(p + 4), 0x0ABC);
+        CHECK_EQ(be16(p), FW_VERSION); CHECK_EQ(FW_VERSION, 204); CHECK_EQ(p[2], MODE_RUNNING); CHECK_EQ(p[3], REASON_LINK); CHECK_EQ(be16(p + 4), 0x0ABC);
         CHECK_EQ(be16(p + 6), 310); CHECK_EQ((int16_t)be16(p + 8), -50); CHECK_EQ(be16(p + 10), 348); CHECK_EQ(be16(p + 12), 77);
         CHECK_EQ(be16(p + 14), 5);
         CHECK_EQ(be16(p + 16), 1900);                                           /* longest since power-on */

@@ -186,4 +186,12 @@ With this the simulated 2.0.2 plays the pattern as the robot did: `results/patte
 
 **Where it falls short**: in the middle robot the drive's swing (2° against the robot's 28 to 35) and the creep while standing (2° in a minute against 7 and 49) are too small; only a robot in twenty shows them as large. A twist the model does not know, the USB cable perhaps, may be the rest.
 
+**F4, the twist with cable and robot apart** (`scripts/twist.py`, `results/twist.md`; bench day 7 had one run without the USB cable): the steady twist and the
+wandering one were the cable's. What the runs with the cable share is +7 ± 10 deg/s2, no steady twist; the rest is 45 deg/s2 large (sd), changes sign within a run
+and lasts about 18 s. Without the cable both reaction wheels together stayed within 1 of zero for the last minute. So `firmware/scripts/test_pattern.py`'s bench
+robot has, without a cable, a steady twist of 0 (spread 10, a guess) and no wander; with one, the wander and the slow twist as pushes about the vertical, one a
+second. On the two runs no number came from, the model's error fell to 0.71 of what it was (five measures, one score, QUESTIONS.md Q59). `monte_carlo.py`'s robots
+keep the wider twist and the wander: the acceptance campaign stays as hard as a robot with a cable. Open: the twist without a cable while the wheel rolls or the
+robot turns (no heading was recorded without the cable; bench day 8's fast data will have it).
+
 **Where it is a guess**: no recording has a drive of more than 1.1 s. What it says of the wheel above some 10 counts a tick (the floor lets go, the body spins) is the fit carried on beyond the data.

@@ -173,10 +173,34 @@ static void test_queue_and_off(void)
     tick_at(901, FAST_25); CHECK_EQ(take(), 1); CHECK_EQ(got[0], 0xC0); CHECK_EQ(bits(got, 8, 24), 901);
 }
 
+/* What a code cannot say is carried: the codes of a stretch add up to the wheel's way (F4: at 25 a second each frame lost up to a count, always the same way). */
+static void test_carry(void)
+{
+    fast_init(); memset(&in, 0, sizeof in); memset(&att, 0, sizeof att);
+    int32_t drive = 0, fly = 0, way = 0, turned = 0;
+    for (uint32_t t = 2001; t <= 2000 + 8 * 41; t++) {
+        const int d = t % 8u == 3u ? -1 : 0, a = 7;     /* one count of the drive wheel in every frame: half a code; 7 counts a tick of wheel A: 2.8 codes a frame */
+        set(0, 0, 0, a, 0, d, 0, 0, 0);
+        tick_at(t, FAST_25);
+        way += d; turned += a;                            /* on at tick 2001: the first stretch is whole, its frame is that of tick 2008 */
+        const int n = take();
+        for (int i = 0; i < n; i++) {
+            const uint8_t *f = &got[(unsigned)i * FAST_FRAME_SIZE];
+            if (((f[0] >> 5) & 3u) == 2u) { continue; } /* a state frame */
+            CHECK_EQ((f[0] >> 5) & 3u, 1u);              /* data at 25 a second */
+            drive += sbits(f, 66, 9); fly += sbits(f, 46, 10);
+        }
+    }
+    CHECK_EQ(way, -41);
+    CHECK(way - 2 * drive <= 1 && 2 * drive - way <= 1);                           /* a code is two counts a frame: within half a code of the way */
+    CHECK(fly * 40 - turned <= 20 && turned - fly * 40 <= 20);                    /* a code is 40 counts a frame here */
+}
+
 int main(void)
 {
     test_off();
     test_data_frame();
+    test_carry();
     test_rates_and_state();
     test_queue_and_off();
     return t_done("fast");

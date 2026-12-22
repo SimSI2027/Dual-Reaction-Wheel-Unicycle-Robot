@@ -13,6 +13,10 @@ project uses [Semantic Versioning](https://semver.org/).
   50 times a second, in frames of 13 bytes between the status lines ([protocol](docs/firmware-spec/02-protocol.md#fast-data-bluetooth)). Behind the experimental switch "Fast data without the cable", off by default, the app asks for it
   while armed, shows the heading on the Dashboard and the Telemetry page, records every frame and exports such a run at 50 rows a second. If frames go missing it asks for 25 a second, then for none. No new frame is sent, and the
   stop rules read the status line as before ([recording format](protocol/recording-format.md)).
+- **Open firmware 2.0.4** (built and checked in simulation and on an emulated chip; not on a robot): 2.0.3's control law, unchanged, with the fast data. On 20 simulated runs of the test pattern its motor commands are
+  2.0.3's in every control step ([bench day 8](docs/firmware/BENCH-DAY-8.md)).
+- **The twist about the vertical, cable and robot apart** ([result](docs/research/data-pack/results/twist.md)): the steady twist and the wandering one in the model were the USB cable's. A simulated bench robot without a cable has
+  neither; with one it gets the cable's slow twist. Judged on the two runs no number came from, the model's error fell to 0.71 of what it was.
 
 - **Replay on the Robot page**: any recording, also the 200 Hz ones and exported runs, with the lean, all three wheels at their real speed and the charts beside it, in step. The 120 s run of 20 December 2026 is built in ([recordings](docs/guides/recordings.md#play)).
 - **A demo page**: <https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/>. Drive the robot in the browser, its own firmware on the fitted model, and watch three real runs ([web/](web/README.md)).

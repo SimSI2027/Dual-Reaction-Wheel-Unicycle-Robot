@@ -135,3 +135,189 @@ through the reader, the app's export and the importer, whole and with four frame
 `BUDGET.md` is written anew by `budget.py`. Its row for reading the sensor counts 896 instructions fewer than S25's report although that code did not change; the
 count includes the waits on the emulated bus. Not looked into further: every row is well inside the limit either way.
 
+## Step 4: the twist with cable and robot apart, Q58, and which firmware
+
+Done before step 2, because what step 2 can restore depends on the firmware that comes out of this one.
+
+### The twist (Q56), judged as Q59 says
+
+`docs/research/data-pack/scripts/twist.py`, result in `results/twist.md` (and `.json`).
+
+- **With the cable** (bench day 6's three runs with 2.0.2, bench day 7's two with 2.0.3; 200 rows a second, heading recorded): the push about the vertical that each
+  window of 2 s needs, with the tyre as `turning.py` adopted it, averaged over 10 s. Four runs give the numbers, `-e-01` is held out. Per run its mean is +9, +10, +41,
+  -38 (and -10 in the one held out); **what the four share is +7 ± 10 deg/s2: no steady twist.** What is left is 45 deg/s2 large (sd), changes sign within a run and lasts
+  about 18 s: in bench day 7's runs 0.76 to 0.84 of it is still there 10 s later, in bench day 6's 0.29 or less.
+- **Without the cable** (bench day 7's `-d-00`, Bluetooth, five lines a second, no heading): both reaction wheels together within 1 of zero for the whole last minute,
+  wheel peak 7 there. With the cable, `-e-01` had +9 to +36 in the same minute; `-e-00` had -12 to -69 for its first 110 s and came to rest near zero after that.
+- **CD-37, the model**: the steady twist of +20 (spread 12) and the twist that wanders (5 deg/s2 standing, 15 more per count a tick of rolling) were the cable's. A bench
+  robot without a cable has a steady twist of 0 (spread 10, a guess that covers the ± 10 above; one robot was measured) and no wander; with the cable it keeps the wander
+  and gets the slow twist as pushes about the vertical, one a second (`test_pattern.py`: `bench_robot(number, cable)`, `cable_pushes`, `ROBOT_TWIST`, `CABLE`).
+  `pattern_steps.py --cable` compares with those. **`monte_carlo.py`'s robots are left as they were** (twist -35 to +45, with the wander): the acceptance campaign stays
+  as hard as a robot with a cable, and no limit of it moves.
+- **Judged on the two runs no number came from** (`-e-01` with the cable, `-d-00` without), five things the twist shows itself in, each the real run against the middle
+  of 40 simulated robots with this firmware, read at five lines a second:
+
+  | | error of the model as it was | as it is now | share |
+  |---|---|---|---|
+  | Both wheels together, first stand | 8.0 | 7.2 | 0.90 |
+  | Both wheels together, last minute | 7.5 | 3.6 | 0.49 |
+  | Wheel peak, last 50 s | 20.4 | 9.7 | 0.48 |
+  | Left turns, s | 7.0 | 6.0 | 0.86 |
+  | Rocking sideways, last minute, deg | 0.07 | 0.07 | 0.98 |
+
+  **Combined score 0.71: better** (the band is 0.93 to 1.07). No single measure got worse.
+- How much of that is the wander: on 20 cable-free bench robots the last minute has both wheels together at 2.8 with the wander and 1.4 without (the run: 0.7), the wheel
+  peak 14 and 9 (the run: 7).
+- **A mistake of mine on the way, found and put right**: my first runs of these comparisons skipped the campaign's preparation (`delay_proof.prepare`: the drive with its
+  belt, the robot as measured), so they were of other robots; 8 of 40 did not even make the pattern. `twist.py` prepares as `pattern_steps.py` does; all 40 make it,
+  with and without the cable. No number in this log is from the wrong runs.
+- **Not shown**: the twist without a cable while the wheel rolls or the robot turns (no heading without the cable until the fast data), and it is one run. Simulated
+  turns take 9 s where that run's took 6 to 8: the floor grips the real robot less in a turn than the model says, or the model's turn is too careful.
+
+**Simulated against the real runs, after the fit** (`results/pattern-bd7-no-cable.md`: the pattern's last 60 s, 40 cable-free robots, this firmware's law):
+
+| | 1.0.0 on the robot | 2.0.3 on the robot, no cable (one run) | simulated, no cable: middle (5 to 95 %) | before the fit |
+|---|---|---|---|---|
+| Wheel peak | 29 | 11 | **14 (9 to 19)** | 20 (15 to 48) |
+| Rocking sideways | 0.153° | 0.06° | **0.10° (0.07 to 0.23)** | 0.09° (0.06 to 0.19) |
+| Rocking front to back | 0.275° | 0.17° | **0.17° (0.14 to 0.33)** | 0.17° (0.13 to 0.33) |
+
+The simulated robot without a cable beats the real 1.0.0 on all three, as the one real run did, and the real run now lies inside the simulated range on two of three
+(sideways it is calmer than 95 % of the simulated robots).
+
+### Q58, drives of 2 s: the cause is found, the remedy is held back
+
+`soak.py`, 200 robots, 20 minutes each, a drive of 2 s every minute (the campaign runs 48 for 10): **47 stopped** (37 by the drive wheel's rule, 5 by a reaction wheel's
+speed, 5 by lean), 45 of them in the drive or within four seconds of it. One stress taken away at a time:
+
+| The soak without | stopped of 200 |
+|---|---|
+| nothing taken away | 47 |
+| the gyro's drift | 46 |
+| the balance point's creep | 46 |
+| the front-to-back push 4 s before the drive | 37 |
+| **the drive motor answering 10 to 30 % more weakly as it warms** | **2** |
+
+**The cause is the warm drive motor.** The law finds out when a reaction wheel's motor answers more weakly and makes up for it ([CONTROL.md](CONTROL.md), "Weak motors": up to 1.6 times); for the drive
+motor it has nothing of the kind. How it goes wrong, from the traces: the wheel is slow to get going, the speed and place the drive asks for run ahead of it, and both
+ask the body to lean more; it leans 2° where 0.4° belongs to that speed, and the wheel then has to run to 25 or 30 counts a tick to catch that. Above 25 for half a
+second the rule stops it; at 18 to 20 the tyre lets go about the vertical and the body spins.
+
+What was tried on the law, each on the same 200 robots:
+
+| Change | stopped | and |
+|---|---|---|
+| the speed asked for eases into its goal | 39 | |
+| also: driving, the way lost is not made up for (the place leaks away in 1 s) | 30 to 32 | the usual drive now holds the 8 asked for (middle of 100 drives: 8.0, was 12 to 19 at 2 s) |
+| also: a drive waits until the wheel has come to rest (it may still be on its way back from a push) | 27 | |
+| also: the speed asked for never more than 2 counts ahead of the wheel | 23 | one drive in ten does not get going at all |
+| the lean the drive may ask for bounded to 1° | 180 | the same terms brake it: without them it runs off |
+| **every command to the drive motor 1.2 times as large** (nothing else changed) | **4** | 1.1 times: 16; 1.3: 9; 1.4: 29 |
+
+So the law as it is sits at the weak edge of what it bears: it holds from about 0.8 to 1.25 times the motor it was made for, and a warm motor is 0.7 to 0.9.
+**CD-38: none of this goes into 2.0.4.**
+
+- 1.2 times is the middle of the robot's life, not of the band: a cold robot then sits at 1.2, a tenth from the upper edge. On 200 cold robots it passes
+  (`monte_carlo.py`, the late sensor up to 10 ms, the test pattern), but a front-to-back push leans it further (95 %: 3.3°, was 2.4; worst 5.4°, was 3.9) and the
+  worst turn error doubles (28°, was 13).
+- The model's drive is not the robot's closely enough to decide a fifth of loop gain on it. In bench day 7's two runs with the cable the 1 s drives moved the wheel by
+  20 to 30 counts in the end and 67 to 260 at most; eight simulated bench robots move 40 to 1,800 (middle 500). The real drive is at the slow end of the model's.
+- A fixed factor is the wrong tool where the motor changes: the law should learn the drive motor's strength as it does the reaction wheels'. A first estimate, speed
+  against command while the motor drives the wheel, **does not read true**: on simulated robots, whose strength is 1, it says 0.4 to 1.3 (belt, load, friction); on the
+  real recordings 0.81 to 0.89. Not built.
+- The proven thing is 2.0.3's law, three patterns of three, and bench day 8 is to tell whether it beats 1.0.0 without the cable. A drive loop changed by a fifth
+  would be another firmware on trial in the same three runs.
+
+**What Q58 needs from the robot** (not asked for on bench day 8; the CoS decision stands, drives of 1 s): one recorded drive of 2 s cold and one after ten minutes of
+running, over the fast data. They show whether the real wheel runs past 8 at all, and how much weaker the warm drive answers. Until then: `SPEED_TOP` 8, drives of 1 s,
+the soak red (5 of 48 stopped, 4 allowed).
+
+### CD-39: 2.0.4 is built, and it is 2.0.3's control law
+
+"If it gives a real gain, build 2.0.4; otherwise keep 2.0.3." The twist fit changes the model, not the firmware, and Q58's remedy is held back: **the control law gains
+nothing and is not touched.** What 2.0.4 has is step 3's fast data, and that is the gain: without it a run without the cable has five lines a second and no heading
+(bench day 7's run 1), and the three cable-free patterns of bench day 8 could not be judged on heading, turns or the twist. 2.0.3 stays the way back.
+
+- **The motor commands of 2.0.4 are 2.0.3's, tick for tick**: the test pattern on 20 simulated robots, 647,818 ticks, 2.0.3's sources (commit `83d3873`) against these:
+  the same three commands, wheel readings and motor switch in every tick. With the fast data switched on (10 robots, 319,357 ticks, 76,747 frames sent) the commands
+  are the same as with it off.
+- `FW_VERSION` 204. The app takes a 2.0.4 as it took 2.0.3 (its gains are 2.0.3's; a version it has no entry for reads as the newest known).
+
+### CD-40: a wheel's way was lost in the fast data's rounding (found by the campaign, repaired)
+
+The first campaign failed in `test_fast_data.py`: robot 0 at 25 frames a second, the way driven forward and back, 189 counts over USB, 202 from the fast data. The
+frames were whole; the firmware rounded each frame's mean by itself. At 25 a second a code of the drive wheel is two counts, so a wheel that creeps one count a frame
+was told as a whole code, or as nothing, frame after frame, and always the same way. Step 3's check passed because its simulated robots happened to creep less; the
+bench robot without a cable (CD-37) creeps differently, and the error showed.
+
+**Repaired in `fast_data.c`**: what a code cannot say stays in the sum for the next frame (`carried`). The codes of a stretch add up to the wheel's way to within half
+a code, at both rates and for all three wheels. The specification says so (02-protocol, under the data frame's table), `test_fast.c` has a test that fails without
+it (41 frames with one count each: 41 counts told as 82 before, within one count now), and `test_fast_data.py` passes at both rates. The frame's layout and every decoder stay as
+they were. Both proofs of CD-39 were repeated after it, with the same result, and the whole campaign was run again from its start.
+
+## Step 2: the tests S25 loosened
+
+2.0.4's law is 2.0.3's, so each test is asked what 2.0.3's law can meet. Each was run with its former demand.
+
+| Test | S25 made it | Its former demand, run now | F4 |
+|---|---|---|---|
+| **M6**, drive held 3 s | the wheel reaches 7 (was 10) on 8 plants of 9 | reaches 7 on **9 of 9**, forward and back. Reaches 10 on 8 of 9 forward and 5 of 9 back, and those by running past the 8 it holds | **Restored in part: 7 on all 9 plants.** 10 stays out: the firmware holds 8 (CD-33), and that stays until Q58 is settled (above) |
+| **M2**, front-to-back push that leans it 3° | three seeds a plant, 1 of 27 may be lost (was one seed, none lost) | plant 0, seed 0, is lost at 930 °/s2 (stopped by the drive wheel's rule after 5.1 s): the former demand fails on the first plant | **Kept**, with S25's reason: the push that leans this stiffer law 3° is near what the drive motor can catch at all. 1 of 27 is lost today too |
+| **Heading hold**, `heading_hold.py`, lost from | 75° (was 20°) | of 200 robots 101 end more than 20° off after five minutes of pushes, 14 more than 75°; the rare robots 59° and 45° | **Kept.** A push that sends the wheel off turns the body 25 to 45° at once on the model's floor. Those robots still carry the cable's twist; what a rolling robot does without a cable, bench day 8's heading will show |
+| **The fit test**, `test_refit.py` | the twist's wander left out | | **Restored in step 1** (the wander is back; the verdict is Q59's) |
+| **Soak**, `soak.py --stops 4` | 4 stops by the drive wheel's rule allowed in 48 | 5 of 48 stopped | **Stays red**, not loosened further. Cause found (above); it turns green when the drive learns its motor's strength, or by the owner's decision on Q58 |
+
+`08-acceptance.md` (M2, M6), `acceptance.py` and `heading_hold.py` say so where the demand is written.
+
+## The acceptance campaign by hand, before the build
+
+All on the final sources (version 204, CD-40 in), one after the other on this PC, no parallel workers. The first pass was stopped at its two failures (the status
+line's test still expected version 203; CD-40) and begun again after both were mended.
+
+| Check | Result |
+|---|---|
+| `delay_proof.py` (full; the proof belongs to these sources), `--check`, `delay_budget.py --check` | good: 20 seeds of 5 robots each, up to 10 ms, no fall; computed delay 4.3 ms expected, 6.0 at worst, 8.1 with margin |
+| `host_tests.py --sanitize` (the C tests under the sanitizers, the model's acceptance tests, the replays) | ALL PASSED; M6 with its restored demand, the new carry test |
+| `design_control.py --check` | the margins hold |
+| `monte_carlo.py --runs 200 --least 0.985` | 199 of 200 good. With the older drive model (reported only): 180 of 200 |
+| `fault_campaign.py --runs 200` | 0 wrong |
+| `sensitivity.py --quick`, `bench_day_runs.py --runs 60`, `delay_proof.py --quick`, `hand_starts.py --quick` | the proven tolerances hold; every run of the plan inside its limits; no fall and no firmware stop up to 10 ms; no start that the checks take ends in a fall |
+| `test_compare_firmware.py --must`, `test_export_chain.py --must`, `test_refit.py` | ok |
+| `test_pattern.py` | 20 of 20 robots made the whole pattern; 120 of 120 quarter turns within 5° |
+| `test_fast_data.py --runs 6` | ok at 50 and at 25 a second: no frame missing, the heading as over USB, the way driven within 4 counts |
+| `twist.py --robots 40` | score 0.71, better; `test_pattern.py` has the numbers it finds |
+| `rare_robots.py` | 3 of 3 repaired ones stand |
+| **`soak.py --runs 48 --minutes 10 --stops 4`** | **red, as since S25: 43 of 48 good, 5 stopped (4 allowed), four by the drive wheel's rule. Q58, above** |
+| `build_target.py`, `test_target.py` | 123 checks on the linked programs, 0 failed. Fast data at 50 a second: 50.0 frames and 913 bytes a second, 95 % of 9600 baud; at 25: 588 bytes, 61 % |
+| `budget.py` | longest tick 62,046 instructions, **1.72 ms of 2.0** (balancing, 32 bytes of commands a tick, fast data at 50 a second); firmware 43,624 bytes of a slot's 112,128; stack 1,292 |
+| `test_rules.py`, `test_power.py --cuts 20`, `fuzz.py --jobs 1` | 25 faults, 0 failed; 20 updates cut, 0 wrong; 3 jobs, 0 failed |
+| `test_sensor_delay.py`, `test_sensor_filter.py`, `test_push_runner.py`, `test_fill_and_build.py` | ALL PASSED |
+| `test_bench_day.py --robots 1` | 0 failed |
+| toolkit: `pytest`, `ruff check toolkit` | 619 passed; clean |
+| The app's tests | not run again: 1139 of 1139 at step 3, and neither the app nor `protocol/` changed since |
+
+The budget's other rows moved by some 900 instructions against step 3 (the sensor read: 17,483 instead of 16,587). They were 17,483 before step 3 too: that number
+follows where the linker puts the code, not what F4 changed.
+
+## The build
+
+`fill_and_build.py`: **GO as far as the PC can tell.** On the emulated chip, the sensor 8.1 ms late, it confirmed itself lying down, stood 20 s, took a push (lean
+1.3° at most), drove 0.20 m forward, stopped.
+
+| | Bytes | SHA-256 |
+|---|---|---|
+| **2.0.4 for the whole chip**, `build/bench-day-6/open-firmware-2.0.4-whole-chip.bin` | **81,024** | **`c8705674537bc05fbaa31d6115703768aa82c9d1dcd25e37c8c7ee4208853d3e`** |
+| 2.0.3, on the robot, the way back | 79,360 | `a7037c1743857590e7cd7a9e68fe44d7663f4a9e581b8d56e1c36f6c6e43ddab` |
+
+Built twice: the same file both times. The sum holds for the commit of this step; a later change under `firmware/` changes it. Nothing was written to a robot, and
+nothing is released.
+
+## Step 5: the plan for bench day 8
+
+[BENCH-DAY-8](BENCH-DAY-8.md): one write over USB (the owner's approval on the day), the plug out with the switch off, then the link read lying down, then the test
+pattern three times without the cable, recorded over Bluetooth. No balance-point holds, drives of 1 s only, no new frame. What is new and the owner's to decide on
+the day is the switch "Fast data without the cable" (Q62). The page's table of what is good has, beside 1.0.0 and bench day 7's cable-free run, what 40 simulated
+bench robots without a cable do; their heading swings by 4.6° in the forward drive (8.9° at 95 %) and moves 1.1° in the last 60 s (2.8° at 95 %).
+
+**What the day measures that no simulation can**: the data rate through the real Bluetooth module (95 % of 9600 baud is asked of it), and the robot's own twist
+while it rolls and turns.

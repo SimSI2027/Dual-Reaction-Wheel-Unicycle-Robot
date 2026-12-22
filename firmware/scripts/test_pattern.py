@@ -22,6 +22,7 @@ if the firmware gives up more than 1 turn in 50 for its time, or if a pattern wo
 from __future__ import annotations
 
 import argparse
+import math
 import multiprocessing
 import sys
 import time
@@ -46,23 +47,40 @@ def actions() -> list[dict]:
             {"at": GO + TURNS_AT, "do": "turns", "deg": list(TURNS), "then": END_S}]
 
 
-def bench_robot(number: int):
-    """One of monte_carlo.py's on bench day 6's floor and with its sensor, as fitted (data pack results/turning.md): what the real runs are compared with"""
+ROBOT_TWIST, CABLE = (0.0, 10.0), (45.0, 18.0)  # deg/s2: a robot's own steady twist and its spread; the USB cable's slow twist (sd) and the seconds it lasts (data pack, results/twist.md)
+
+
+def bench_robot(number: int, cable: bool = False):
+    """One of monte_carlo.py's on bench day 6's floor and with its sensor, as fitted (data pack results/turning.md): what the real runs are compared with.
+    F4 (results/twist.md): the steady twist of +20 and the twist that wanders were the USB cable's. Without the cable, as runs are made since bench day 7, a robot has
+    neither; cable=True gives the wander back, and play() adds the cable's slow twist as pushes about the vertical."""
     p, extra = monte_carlo.robot(number, monte_carlo.BELT[0])
     day = np.random.default_rng(690000 + number)
+    day.normal(20.0, 12.0)  # until F4 the steady twist of every bench robot; drawn still, so that the robots stay what they were in all else
     p["floor"] = 1.0
-    p["side"].update(kz=2.6, kyv=-18.0, patch=[405.0, 3.3, 64.0, 2.2, float(day.normal(20.0, 12.0))])
+    p["side"].update(kz=2.6, kyv=-18.0, patch=[405.0, 3.3, 64.0, 2.2, float(np.random.default_rng(870000 + number).normal(*ROBOT_TWIST))])
     p["pitch"]["tyre"] = [day.uniform(55.0, 90.0), day.uniform(20.0, 40.0), day.uniform(3.0, 5.0)]
-    p["sense"].update(wander=[5.0, 15.0, 0.04], tilt=[2.2, -0.5], unrest=[5.0, 8.0, 2.5])
+    p["sense"].update(wander=[5.0, 15.0, 0.04] if cable else [0.0, 0.0, 0.04], tilt=[2.2, -0.5], unrest=[5.0, 8.0, 2.5])
     for name in ("gyro_roll", "jolt_roll"):
         p["sense"][name] *= 0.6  # the four starts of that day were calmer sideways than the runs the noise came from
     return p, extra
 
 
-def play(number: int, late: float, robot=None):
-    """The pattern on one robot: what happened, and the robot"""
-    p, extra = robot(number) if robot is not None else monte_carlo.robot(number, monte_carlo.BELT[0])
-    script = {"title": "the test pattern", "duration_s": GO + RUN_LENGTH_S, "robot": {}, "actions": [{"at": GO, "do": "start"}, {"at": GO, "do": "hold", "value": False}, *actions()]}
+def cable_pushes(number: int, begin: float, seconds: float) -> list[dict]:
+    """The USB cable's slow twist as pushes about the vertical, one a second: a random walk held to its size, forgetting itself in CABLE[1] seconds"""
+    rng, (sd, lasts) = np.random.default_rng(880000 + number), CABLE
+    keep, x, out = math.exp(-1.0 / lasts), rng.normal(0.0, sd), []
+    for k in range(int(seconds)):
+        out.append({"at": begin + k, "do": "push", "yaw": float(x), "seconds": 1.0})
+        x = keep * x + math.sqrt(1 - keep * keep) * rng.normal(0.0, sd)
+    return out
+
+
+def play(number: int, late: float, robot=None, cable: bool = False):
+    """The pattern on one robot: what happened, and the robot. cable: a bench robot with the USB cable in"""
+    p, extra = bench_robot(number, True) if cable else robot(number) if robot is not None else monte_carlo.robot(number, monte_carlo.BELT[0])
+    script = {"title": "the test pattern", "duration_s": GO + RUN_LENGTH_S, "robot": {},
+              "actions": sorted([{"at": GO, "do": "start"}, {"at": GO, "do": "hold", "value": False}, *actions(), *(cable_pushes(number, GO, RUN_LENGTH_S) if cable else [])], key=lambda a: a["at"])}
     return scenario.play(monte_carlo.FIRMWARE[0], script, params=p, roll=p["place"]["roll_balance"] + extra["start"][0], pitch=p["place"]["pitch_balance"] + extra["start"][1],
                          delay_ticks=late / 5, seed=number), p
 

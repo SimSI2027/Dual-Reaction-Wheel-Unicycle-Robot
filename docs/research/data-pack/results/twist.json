@@ -1,0 +1,97 @@
+{
+ "model": {
+  "shared": 6.543957173582997,
+  "shared_error": 9.76922603453133,
+  "sd": 45.328793824604105,
+  "lasts_s": 17.650442073833172,
+  "kept": [
+   0.5674753041076305,
+   0.3602743782675293,
+   0.314119998409317
+  ],
+  "robot": 0.0
+ },
+ "score": 0.7065384428092492,
+ "verdict": "better",
+ "measures": {
+  "A+B, first stand": [
+   7.983076718213904,
+   7.216339484500127
+  ],
+  "A+B, last minute": [
+   7.490710084460958,
+   3.6354123592454117
+  ],
+  "wheel peak, last 50 s": [
+   20.426698215815495,
+   9.72753822917186
+  ],
+  "left turns": [
+   7.004659609859708,
+   6.02695844726011
+  ],
+  "rocking sideways, last minute": [
+   0.06737890498926855,
+   0.0659947904364275
+  ]
+ },
+ "real": {
+  "2026-12-21-e-01": {
+   "A+B, first stand": 17.15,
+   "A+B, last minute": 15.713333333333333,
+   "wheel peak, last 50 s": 45.0,
+   "left turns": 17.9,
+   "rocking sideways, last minute": 0.1813337591906764,
+   "right turn": 5.200000000000005,
+   "signed": -17.15
+  },
+  "2026-12-21-d-00": {
+   "A+B, first stand": 2.0833333333333335,
+   "A+B, last minute": 0.7366344605475041,
+   "wheel peak, last 50 s": 7.0,
+   "left turns": 6.300000000000006,
+   "rocking sideways, last minute": 0.059258224661920364,
+   "right turn": 7.399999999999997,
+   "signed": -2.0833333333333335
+  }
+ },
+ "simulated": {
+  "old, cable": {
+   "A+B, first stand": 6.975,
+   "A+B, last minute": 8.413027210884355,
+   "wheel peak, last 50 s": 18.5,
+   "left turns": 8.172500000000003,
+   "rocking sideways, last minute": 0.09175991292212365,
+   "right turn": 10.424999999999997,
+   "signed": 5.225
+  },
+  "old, no cable": {
+   "A+B, first stand": 6.975,
+   "A+B, last minute": 8.413027210884355,
+   "wheel peak, last 50 s": 18.5,
+   "left turns": 8.172500000000003,
+   "rocking sideways, last minute": 0.09175991292212365,
+   "right turn": 10.424999999999997,
+   "signed": 5.225
+  },
+  "new, cable": {
+   "A+B, first stand": 6.95,
+   "A+B, last minute": 10.985,
+   "wheel peak, last 50 s": 32.0,
+   "left turns": 9.792499999999997,
+   "rocking sideways, last minute": 0.09579503617959473,
+   "right turn": 9.582499999999996,
+   "signed": -0.6625000000000001
+  },
+  "new, no cable": {
+   "A+B, first stand": 1.75,
+   "A+B, last minute": 2.755374149659864,
+   "wheel peak, last 50 s": 11.5,
+   "left turns": 8.93,
+   "rocking sideways, last minute": 0.09659120733313767,
+   "right turn": 8.797500000000003,
+   "signed": -0.0375
+  }
+ },
+ "robots": 40
+}

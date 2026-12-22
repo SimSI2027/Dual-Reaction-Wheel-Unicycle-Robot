@@ -259,7 +259,9 @@ stay at the end of their range, with their sign, when the number does not fit.
 | 7 | command of reaction wheel B | |
 | 7 | drive command, the mean, signed as in F1 | 96 PWM: ±6048 |
 
-The wheels' means are sums of encoder counts, so nothing of their way is lost between two frames. The first frame after the fast data comes on
+The wheels' means are sums of encoder counts, and what a code cannot say (it is rounded to 0.25) is carried into the next frame's sum: the codes of a stretch of
+frames add up to the wheel's way over it, to within half a code *(F4: without the carry 25 frames a second lost up to a count of the drive wheel a frame)*.
+The first frame after the fast data comes on
 is the first that covers a whole stretch of 4 (or 8) ticks.
 
 **State** (88 bits):

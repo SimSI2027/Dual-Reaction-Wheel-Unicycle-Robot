@@ -1,7 +1,7 @@
 # How the open firmware balances, drives and turns
 
 Design of `core/attitude.c`, `core/control.c`, `core/control_zero.c` and `core/control_turn.c`: where the numbers come from, how much
-they may be wrong, and what is not proven. Everything here is simulation and replay of recordings. **2.0.0 (bench day 5) and 2.0.2 (bench day 6) have run on the robot; 2.0.1 and 2.0.3 have not.**
+they may be wrong, and what is not proven. Everything here is simulation and replay of recordings. **2.0.0 (bench day 5), 2.0.2 (bench day 6) and 2.0.3 (bench day 7) have run on the robot; 2.0.1 has not. 2.0.4 is 2.0.3's law, unchanged, with the fast data over Bluetooth (F4), and has not run there yet.**
 The numbers of the table and of the later chapters are those of the session they name; the next chapter is the law as it is now.
 
 | Question | Answer (simulated) |
@@ -196,6 +196,12 @@ robots fell, 123 with the older drive model, as their motors became 10 to 30 % w
 - Both reaction wheels at 80 %, 5 minutes: 200 of 200 simulated robots stand, without the correction 142. At 70 %: 197, without 12. Test M18.
 - The half hour now *(S11)*: **296 of 300**, and 248 of 300 with the older drive model. What is left there is the **drive wheel**, which has no such
   correction: that model bears a drive at 80 % less well (170 of 200 robots, 5 minutes) than the one with the belt (199 of 200).
+- *(F4, [F4-LOG](F4-LOG.md) step 4, Q58)* **That is what ends drives of 2 s.** Of 200 robots that warm for 20 minutes with such a drive every minute, 47 are
+  stopped; 2 if only the drive motor keeps its strength. The wheel is slow to get going, the speed and the place the drive asks for run ahead and ask for more lean,
+  and the wheel then runs to 25 or 30 counts a tick to catch a lean of 2°. Every command to the drive 1.2 times as large leaves 4 of 200 (1.1: 16; 1.3: 9; 1.4: 29),
+  so the law bears about 0.8 to 1.25 times the motor it was made for and sits at the weak edge. **Not built in**: a cold robot would sit near the upper edge, and the
+  real drive is not known well enough. The drive needs the correction the reaction wheels have; a first estimate from speed against command does not read true
+  (0.4 to 1.3 on simulated robots of strength 1). Until then: 8 counts a tick at most, drives of 1 s on the robot.
 
 ### Reaction-wheel speeds
 
