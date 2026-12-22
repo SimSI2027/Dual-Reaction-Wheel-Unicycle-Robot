@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-22, session S28 (section 4v: the end beep; bench day 8 on a larger hard floor with the controller in hand). **Open firmware 2.0.3 is on the robot and stays until bench day 8** (79,360 bytes, SHA-256 `a7037c1743857590e7cd7a9e68fe44d7663f4a9e581b8d56e1c36f6c6e43ddab`). **The next firmware is 2.0.4, built, not on the robot: 81,024 bytes, SHA-256 `c8705674537bc05fbaa31d6115703768aa82c9d1dcd25e37c8c7ee4208853d3e`** (`build/bench-day-6/open-firmware-2.0.4-whole-chip.bin` out of `fill_and_build.py`; the sum holds while `firmware/` is as in commit `7ef4a71`). It is 2.0.3's control law, the same motor commands tick for tick, with the **fast data over Bluetooth** (50 frames a second on the emulated chip, 95 % of the link; the real module unproven). Runs are made without the USB cable. **Next: bench day 8** ([BENCH-DAY-8](../firmware/BENCH-DAY-8.md), section 6), with the fast data switched on and, after the three patterns, two forward drives of 2 s if the owner approves them that day (section 4t); each write needs the owner's flash approval on the day. The robot is switched off.
+Last update: 2026-12-22, session S28 (section 4v: the end beep; bench day 8 on a larger hard floor with the controller in hand; the wheel drawing made again; the tyre; the theme change mended). **Open firmware 2.0.3 is on the robot and stays until bench day 8** (79,360 bytes, SHA-256 `a7037c1743857590e7cd7a9e68fe44d7663f4a9e581b8d56e1c36f6c6e43ddab`). **The next firmware is 2.0.4, built, not on the robot: 81,024 bytes, SHA-256 `c8705674537bc05fbaa31d6115703768aa82c9d1dcd25e37c8c7ee4208853d3e`** (`build/bench-day-6/open-firmware-2.0.4-whole-chip.bin` out of `fill_and_build.py`; the sum holds while `firmware/` is as in commit `7ef4a71`). It is 2.0.3's control law, the same motor commands tick for tick, with the **fast data over Bluetooth** (50 frames a second on the emulated chip, 95 % of the link; the real module unproven). Runs are made without the USB cable. **Next: bench day 8** ([BENCH-DAY-8](../firmware/BENCH-DAY-8.md), section 6), with the fast data switched on and, after the three patterns, two forward drives of 2 s if the owner approves them that day (section 4t); each write needs the owner's flash approval on the day. The robot is switched off.
 
 ## 1. Current state
 
@@ -21,7 +21,7 @@ It stops mistakes, not a program written to get round it. The clone the firmware
 **On `main`, not released:** the [countdown start](../guides/countdown-start.md) for the unicycle, a third experimental setting, off by default: Enter or a click begins it,
 the voice says which way to lean and counts three, two, one, go; the balance window is unchanged ([decisions](decisions.md) 46). Group A of the work plan (section 4d). **"Bench day"** (S20, [decisions](decisions.md) 48), a fourth: stricter stops, shown and spoken. It was on in the four runs of 19 December and none reached its limits; its stops themselves were seen in the simulator only. **And the new pages of 0.7.0** (section 4h).
 
-**Tests:** 1170 C#, 619 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
+**Tests:** 1185 C#, 619 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
 CI also measures the coverage of the safety core (90 % of its lines).
 
 **GitHub:** `main` and the `v*` tags are protected (no force push, no deletion), Dependabot opens pull requests, nothing merges by itself.
@@ -434,7 +434,7 @@ Log: [F4-LOG](../firmware/F4-LOG.md). Not released.
 - **Checked**: the app's tests (1139 C#) and the toolkit's (619 Python) pass, the linter is clean; the app's Robot and Drive pages and the demo page were opened and looked at, in the light and the dark theme, with the wheels turning (the app in demo mode: the built-in 120 s run on the Robot page, a simulated run of 30 s on the Drive page; the demo page in a headless browser, `web/look.mjs`, all its checks ok).
 - Nothing under `firmware/` changed: `git diff --stat 7ef4a71 -- firmware` is empty, 2.0.4's sum holds.
 - **Screenshots**: the eleven of `docs/screenshots` that show the unicycle, and four of `docs/design/screens` (the first screen, About, the robot from behind, the conductor's hold), were taken again with the app's screenshot run (simulator). The other pictures of [S22-LOG](S22-LOG.md) are left as that day's record.
-- **Seen, not looked into**: switching the app's theme from light to dark while it runs left the surfaces light until the app was started again (dark to light was fine). It was started in each theme for the looks above. Not caused by this session's changes as far as can be told: only a picture's crop changed in the theme files.
+- **Seen, not looked into then**: switching the app's theme from light to dark while it runs left the surfaces light. Looked into and mended in S28 (section 4v).
 
 ## 4v. S28 (2026-12-22; bench mode, unattended, no robot, nothing flashed)
 
@@ -449,6 +449,42 @@ Log: [F4-LOG](../firmware/F4-LOG.md). Not released.
   - **Seen in the app, simulator**: a 10 s run beeped 7.005, 8.002 and 9.002 s after its start, the end tone came 1 ms after the run ended and 47 ms before the stop frame was on the line; a run stopped by the wheel limit buzzed at once. **Nobody has heard them yet from across a room**: that is bench day 8's check.
 - **[BENCH-DAY-8](../firmware/BENCH-DAY-8.md)** (the owner's order): after the write, with the plug out and the switch off, the owner carries the robot and its mat to a larger hard floor; **the same spot for every run, the floor and its distance to the PC written down**;
   the controller is in the owner's hand and **B is the stop there**; step 2, lying down at that spot, now also checks that B stops, that the link holds from there for a minute, and that the beeps are heard. Every run's description says when it beeps.
+- **The wheel drawing, made again** (the owner's order; [decision 54](decisions.md)). `WheelSchematic` in the Wheels panel is now a side view to scale (from the robot's right, the belt's side), and each reaction wheel is drawn once more
+  as seen along its axle from its motor, with its dial round it. Each wheel turns the way and as fast as the real one; a fast wheel blurs; the arrow at a motor is its push; both pulleys, the belt's teeth and the floor run with the
+  drive wheel; the body leans front to back, 4 times larger, and the drawing says so. Bands, peaks, numbers and the firmware's ticks are as they were. `WheelMotion` (Core, receive only) feeds it: the fast data when it arrives, the status lines otherwise.
+  - **Nothing the app sends, and no stop, changed.** The drawing holds a feed of readings; a test names the files that may arm and it is not among them.
+  - **A positive reading turns a reaction wheel anticlockwise as seen from its motor**, the drive wheel forwards (the model's axles, the firmware's signs; checked against the data pack's run of 21 December). The words beside the drawing
+    said "clockwise" before: that was the old drawing's way. They now say "anticlockwise seen from its motor", "forward", "back".
+  - **Watched** in the simulator through whole test patterns as sequences of pictures, light and dark (108 pictures each, about one a second, three in a row where a drive or a turn begins, one line of numbers beside each): standing,
+    forward, back, both turns, the end, lying. In every picture with a wheel above 2 units (67 for each reaction wheel, 8 for the drive wheel, both sequences) the drawn way is the data's, and steady speeds are the data's
+    (40.25 units told, 39.1 to 40.0 turns a second drawn; 39.3 is exact). Standing, the fast data's fractions of a unit show as a slow creep both ways; with status lines alone a 0 is drawn still.
+  - **One improvement pass after the first look** (as ordered, no review rounds): a fast wheel was a tangle of spokes and is now a tail, then an even haze; a lean beyond what is drawn is said ("more than is drawn"); the drawing says
+    how many readings a second it has and what the arrow is ("its command" with the fast data, "its push, worked out" without); what only explains gives way where a label would touch.
+  - **Measured, simulator, a whole pattern with the drawing on the screen** (173.5 s, this PC's 144 Hz display): **144 pictures a second**, none more than 25 ms after the one before (longest 20.8 ms); the drawing took 0.28 ms a picture
+    (3.3 ms at most). **Commands** reached the simulated robot every 219 ms on average with the drawing and with the panel hidden; **telemetry** every 16.4 ms in both; **a stop** posted the keyboard's way was a frame at the robot
+    after 32, 61 and 67 ms with the drawing shown. With the panel hidden the same posted stop took 124 to 166 ms and the screen drew 62 pictures a second: with nothing to draw, WPF wakes for a posted message only on a timer.
+    A real key press is a Windows message and wakes it at once, so that says nothing against the app without the drawing; it is written here so that nobody takes the hidden case for the faster one.
+  - **Decided here, for the owner to overrule**: the side view is from the right (the belt's side); the drive wheel's speed has a straight scale under the floor, not a dial; the lean is held at 16° drawn; the panel has the drawing on top
+    (up to 720 wide) and the three rows under it; the numbers beside the drawing stay the status line's whole units, also while the fast data moves the drawing (they can lag it by a fifth of a second).
+  - **Not seen on a robot**: the drawing has only had simulated data. Bench day 8 is the first time it gets real fast data; if a wheel there turns the other way than the real one, that is a finding for the drawing, not for the robot.
+- **The simulated unicycle** got two changes for it: its fast data now has small corrections while it stands (two slow waves of a fraction of a unit; none in the quiet mode the tests use) and motor commands of the real size and
+  sign (the drive motor's the other way round, HW-5); and it hands its bytes on in order. **That was a fault**: on a busy PC two timer steps could run at once, the later frame overtook the earlier, and the app counted 31 frames lost
+  and asked for 25 a second (seen once in the measuring, while a file search ran; not seen again since, through two more whole patterns with the renders running).
+- **The tyre** (the owner's order). The drive wheel is like a small bicycle wheel: a narrow tyre (17 mm, was 22), round in section, a light tread with a rib round the middle, on a grey rim (radius 23 mm, new in `dimensions.json`) with a
+  disc of five holes and a hub; **66 mm across as measured**. Shape and proportion by the owner's pictures in the private folder, **looked at only** (which: the owner's local ledger); nothing traced, no picture, crop or private file name here.
+  One full round: `build_robot.py`, all renders, the turntable, the app's two pictures, `robot.glb` (1.5 MB, was 1.1), the app's line drawing (`RobotScene.cs`), `RobotShape`, the demo page (built and opened in a headless browser, all checks ok).
+  The page's preview picture, which still showed S24's rejected look, is the new hero render now.
+- **The theme change, mended** ([decision 55](decisions.md)). Three faults, each reproduced in the running app (`--shot theme-settings`, `--shot theme-windows`): the window's background stayed one theme behind (a dark theme on a light
+  ground: the fault of section 4u); when the app follows Windows and Windows changes, everything inside the window kept the old theme; from the second change on a primary button kept the old ink, dark on dark.
+  **Not tried**: Windows itself switched between light and dark (this PC's settings were left alone), and no look at the real screen with the backdrop behind the window; a contrast theme takes the path it took before.
+- **Seen, not looked into**: in every run of the test pattern, also in those of 21 December, the event log has one gap of 0.4 s between two forward frames and one between two back frames (0.2 s is the rule). It is not the
+  drawing's (the same before it) and far from the robot's 3 s; whether a frame is left out or only not logged is open.
+- **CI was red after the end beep's push (e303cd5), mended here.** Its real-time test counted no beep on the build server: the beep's clock was a timer of the shared thread pool, and with that pool busy the timer waited for seconds.
+  Reproduced here (400 waiting jobs in the pool: one beep of three), then the beep got a thread of its own (`EndBeep.cs`): all three with the same load. That is also the better beep for a bench day on a busy PC. Nothing else of part A changed.
+- **Screenshots** (simulator, taken again on purpose): the three of the wheel drawing (light, dark, contrast), the eight more of `docs/screenshots` and the ten of `docs/design/screens` that show the robot, the Drive page or the Settings page
+  as they are now. Those stills hold the drawing at rest on purpose (a picture that differs every time is no reference); the moving drawing was looked at in the sequences above. **In the contrast theme the drawing was looked at in that one
+  still only**, not through a run; reduced motion and the screen reader's text are covered by tests (`WheelDisplayTests`), not tried by hand. The run's own check of names and keyboard focus: 2095 controls, no problem.
+- **Checked**: 1185 C# and 619 Python tests pass, the linter is clean; the app was started normally in demo mode after the theme change (the first try threw while the window loaded: the backdrop must not be changed then, which is now a rule in the code and a test).
 - Nothing under `firmware/` changed: `git diff --stat 7ef4a71 -- firmware` is empty, 2.0.4's sum holds.
 
 ## 5. Next, in this order
@@ -487,7 +523,7 @@ Log: [F4-LOG](../firmware/F4-LOG.md). Not released.
 | F4 | section 4s: fast data over Bluetooth, the twist with cable and robot apart, Q58's cause, 2.0.4 built ([F4-LOG](../firmware/F4-LOG.md)) | done, 2026-12-21 |
 | S26 | section 4t: Q62 decided, the two drives of 2 s planned for bench day 8, README and roadmap corrected; the robot's new look not started (reference pictures missing) | done, 2026-12-22 |
 | S27 | section 4u: bench day 8's order (the cold drive first, no rest), the app holds forward for 2 s (simulator), the robot's look made again from the real robot's shapes | done, 2026-12-22 |
-| S28 | section 4v: the end beep; bench day 8 on a larger hard floor, the controller in hand | done, 2026-12-22 |
+| S28 | section 4v: the end beep; bench day 8 on a larger hard floor, the controller in hand; the wheel drawing made again; the tyre; the theme change mended | done, 2026-12-22 |
 | **Next: bench day 8** | [BENCH-DAY-8](../firmware/BENCH-DAY-8.md): write 2.0.4, the plug out, **the robot and its mat carried to a larger hard floor**, the link, B and the end beep checked lying down there, the pattern three times **without the USB cable**, recorded over Bluetooth. With the owner's typed approval of both that day: a **cold** forward drive of 2 s before the patterns, a **warm** one straight after the third | yes |
 | then, clean-room | the runs' heading: the robot's own twist while it rolls and turns; the drive's correction for its motor's strength (Q58), if bench day 8's two drives of 2 s were made and recorded; Q62's decisions into `firmware/QUESTIONS.md` | no |
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |

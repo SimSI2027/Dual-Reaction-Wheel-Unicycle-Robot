@@ -3,7 +3,8 @@
   "units": "mm",
   "dimensions": {
     "drive_wheel_radius":    {"value": 33, "measured": true, "note": "Bench day 2, 2026-12-19: 66 and 66 mm across, with a caliper."},
-    "drive_wheel_width":     {"value": 22, "measured": false, "note": "By the pictures: it runs between the two side plates."},
+    "drive_wheel_width":     {"value": 17, "measured": false, "note": "By the pictures (S28): a narrow tyre, round in section like a small bicycle tyre, with room to both side plates."},
+    "drive_rim_radius":      {"value": 23, "measured": false, "note": "By the pictures (S28): the rim the tyre sits on; the tyre is about 10 mm high."},
     "plate_half_length":     {"value": 77, "measured": false, "note": "Each side plate is about 154 mm long, front to back. By the pictures."},
     "plate_half_gap":        {"value": 14, "measured": false, "note": "The middle of each side plate from the middle of the robot: the two plates are about 31 mm over all. By the pictures."},
     "plate_thickness":       {"value": 3, "measured": false},

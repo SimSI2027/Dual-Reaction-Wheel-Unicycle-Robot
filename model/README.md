@@ -2,7 +2,7 @@
 
 Our own pictures of the robot, built from numbers: a Blender script, the sizes it builds from, the renders, and what the app takes from them.
 
-**Where the shape comes from.** Photographs of the robot, and the outline drawing that came with it, were looked at for shape and proportion (S27, 2026-12-22). Nothing was traced or copied: no picture, outline or part of one was put under the model or into it, and none is in this repository. The model is built in code from the numbers in `dimensions.json`; two of them are measured, and the rest are estimates made by eye against the measured drive wheel.
+**Where the shape comes from.** Photographs of the robot, and the outline drawing that came with it, were looked at for shape and proportion (S27 and, for the tyre, S28, 2026-12-22). Nothing was traced or copied: no picture, outline or part of one was put under the model or into it, and none is in this repository. The model is built in code from the numbers in `dimensions.json`; two of them are measured, and the rest are estimates made by eye against the measured drive wheel.
 
 ![The robot on its one wheel, with its three axes: sideways blue, front to back violet, turning teal](renders/robot-axes-dark.png)
 
@@ -23,7 +23,7 @@ On the app's Robot page the robot is this model (`RobotScene.Solid.cs` reads `ro
 
 ## Every size is assumed until it is measured
 
-**The robot without its shrouds, not too detailed.** Two upright aluminium plates side by side, about 154 mm long and 156 mm high, with cut corners and a step at the upper front; the drive wheel between them at the bottom, driven by a belt from a white pulley on its axle; two clear reaction wheels about 95 mm across, each on three arms like a Y, leaning like a roof (tops together) through openings in both plates, each with its motor at the hub; the control board on top, in the step. **Everything else is a guess that looks right**: the battery, the screws and spacers, what is on the board, which end is the front and which side the belt is on.
+**The robot without its shrouds, not too detailed.** Two upright aluminium plates side by side, about 154 mm long and 156 mm high, with cut corners and a step at the upper front; the drive wheel between them at the bottom, like a small bicycle wheel (a narrow black tyre, round in section, with a light tread, on a grey rim; S28), driven by a belt from a white pulley on its axle; two clear reaction wheels about 95 mm across, each on three arms like a Y, leaning like a roof (tops together) through openings in both plates, each with its motor at the hub; the control board on top, in the step. **Everything else is a guess that looks right**: the battery, the screws and spacers, what is on the board, which end is the front and which side the belt is on.
 
 **Where the pictures and the owner's list differed, the pictures won** (work order S27). The list (S24) had one flat plate of about 182 x 181 mm and reaction wheels of about 157 mm. The photographs show two upright plates, and wheels of about 95 mm; the robot is about 181 mm high over all, and about 157 mm is what the whole robot measures across when seen from above. For the owner to confirm with a ruler; until then every such number says "by the pictures".
 
@@ -36,7 +36,8 @@ The wheels are clear, so they are made to show on a light and on a dark ground: 
 | Size | mm (or °) | | Used by | Note |
 |---|---|---|---|---|
 | `drive_wheel_radius` | 33 | measured | the app's drawing and the renders | Bench day 2, 2026-12-19: 66 and 66 mm across, with a caliper. |
-| `drive_wheel_width` | 22 | **assumed** | the app's drawing and the renders | By the pictures: it runs between the two side plates. |
+| `drive_wheel_width` | 17 | **assumed** | the app's drawing and the renders | By the pictures (S28): a narrow tyre, round in section like a small bicycle tyre, with room to both side plates. |
+| `drive_rim_radius` | 23 | **assumed** | the app's drawing and the renders | By the pictures (S28): the rim the tyre sits on; the tyre is about 10 mm high. |
 | `plate_half_length` | 77 | **assumed** | the app's drawing and the renders | Each side plate is about 154 mm long, front to back. By the pictures. |
 | `plate_half_gap` | 14 | **assumed** | the app's drawing and the renders | The middle of each side plate from the middle of the robot: the two plates are about 31 mm over all. By the pictures. |
 | `plate_thickness` | 3 | **assumed** | the app's drawing and the renders |  |

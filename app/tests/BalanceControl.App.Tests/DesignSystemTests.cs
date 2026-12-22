@@ -174,6 +174,40 @@ public sealed partial class DesignSystemTests
         }
     }
 
+    /// <summary>
+    /// Found in S28 by changing the theme while the app ran (<c>--shot theme-settings</c>, <c>--shot theme-windows</c>): the window kept
+    /// the old theme's background; when Windows changed the theme the window kept all of the old theme; and a primary button kept the
+    /// old theme's ink, dark on dark.
+    /// </summary>
+    [Fact]
+    public void A_change_between_light_and_dark_while_the_app_runs_reaches_the_whole_window()
+    {
+        var theme = Sources.Read("Services/ThemeController.cs");
+
+        // The ink goes in before WPF UI loads its theme, whose filled controls take the accent colour there is at that moment.
+        var apply = theme[theme.IndexOf("private void ApplyNow(", StringComparison.Ordinal)..];
+        Assert.True(apply.IndexOf("UseSemantic(theme);", StringComparison.Ordinal) is var ink && ink > 0
+            && ink < apply.IndexOf("ApplicationThemeManager.Apply(theme, backdrop, updateAccent: contrast);", StringComparison.Ordinal));
+
+        // The window's part comes last, and every time: its copies of the dictionaries, and the backdrop put on afresh.
+        Assert.True(apply.IndexOf("UseSemantic(theme, reload);", StringComparison.Ordinal) < apply.IndexOf("Seat(theme);", StringComparison.Ordinal));
+        var seat = theme[theme.IndexOf("private void Seat(", StringComparison.Ordinal)..theme.IndexOf("private void Follow(", StringComparison.Ordinal)];
+        Assert.Contains("ApplicationThemeManager.Apply(window);", seat, StringComparison.Ordinal);
+        Assert.True(seat.IndexOf("fluent.WindowBackdropType = WindowBackdropType.None;", StringComparison.Ordinal) is var off && off > 0
+            && off < seat.IndexOf("fluent.WindowBackdropType = Backdrop;", StringComparison.Ordinal));
+        Assert.Contains("if (!_loading)", seat, StringComparison.Ordinal); // not while the window loads: that throws inside WPF
+
+        // A change that WPF UI's watcher made (the app follows Windows) gets the same, once the watcher is done.
+        Assert.Contains("BeginInvoke(() => Follow(theme))", theme, StringComparison.Ordinal);
+        var follow = theme[theme.IndexOf("private void Follow(", StringComparison.Ordinal)..theme.IndexOf("private void ApplyNow(", StringComparison.Ordinal)];
+        Assert.Contains("ApplicationThemeManager.Apply(theme, Backdrop, updateAccent: false);", follow, StringComparison.Ordinal);
+        Assert.Contains("Seat(theme);", follow, StringComparison.Ordinal);
+
+        // The check itself stays in the app, and starts with the app's own backdrop.
+        Assert.Contains("await ThemeSwitch(", Sources.Read("Services/ScreenshotRunner.cs"), StringComparison.Ordinal);
+        Assert.Contains("options.Shot?.StartsWith(\"theme-\"", Sources.Read("App.xaml.cs"), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void The_windows_accent_colour_is_never_taken()
     {

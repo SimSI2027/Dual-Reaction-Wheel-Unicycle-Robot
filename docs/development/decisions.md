@@ -618,7 +618,7 @@ towards the viewer so that its turning shows. Our own drawing, made of
 lines in code.
 
 - **Turning is the integral of the speed.** Status lines arrive about five times a second; the drawing turns at the screen's
-  rate, with the speed eased towards the last reading (0.15 s). A positive reading turns clockwise. A reading of 60 turns twice
+  rate, with the speed eased towards the last reading (0.15 s). A positive reading turns clockwise (in that drawing; since decision 54 the wheels turn the real way and at the real speed). A reading of 60 turns twice
   a second; the rate is capped so the spokes never seem to stand still.
 - **Bands follow the limit in force**: the app stops a standing run at 60 and a turn at 100, so the warning band starts at 45
   while standing and at 60 while turning. The firmware's own limits are ticks outside the dial, shown only when a reworked
@@ -702,6 +702,78 @@ run that a rule stopped looks the same from that distance.
 - **A run stopped early gets no countdown.** With the run over there is nothing to count, so a stop at 2.5 s to go plays the buzz and neither "2", "1" nor the end tone. A beep more than half a second
   late is left out: a late beep would count wrongly.
 - **A run of 3 s does not beep as it starts**: it beeps at 2 and 1.
-- **Its own clock.** `RunEndSignal` (Core) decides, on any clock, which is how it is tested; `EndBeep` (App) looks every 25 ms on a timer of its own, not the screen's, so a busy picture cannot delay a
-  beep; the end's sound is started from another thread, so the thread that ends the run never waits for a loudspeaker. It holds a reading and a sound, never the safety controller (`EndBeepTests`).
+- **Its own clock.** `RunEndSignal` (Core) decides, on any clock, which is how it is tested; `EndBeep` (App) looks every 25 ms on a thread of its own, not the screen's, so a busy picture cannot delay a
+  beep; the end's sound is handed to that thread, so the thread that ends the run never waits for a loudspeaker. (First a timer of the shared thread pool: on the build server, with the pool busy, a whole
+  countdown went missing in the test, so it got its own thread the same day.) It holds a reading and a sound, never the safety controller (`EndBeepTests`).
 - **It follows the one sound setting.** A second switch would be one more thing to have wrong on a bench day. The screen shows the same: the time left, and who stopped the run.
+
+## 54. The wheel drawing is a drawing to scale that moves only as the data says (2026-12-22)
+
+The owner's order (S28): the drawing in the Wheels panel looked like an icon; make it a precise, living engineering drawing, calm, with no
+decoration without meaning. It replaces the flat drawing of decision 40; the bands, the peaks, the numbers, the firmware's ticks, the words
+for a screen reader and the rules for who stops where are that decision's, unchanged.
+
+- **One true view, to scale.** The robot from its right (the belt's side, the front to the right), 1.3 units of the drawing for a millimetre,
+  from `RobotShape`: the side plate with its cut corners and openings, the two reaction wheels as they really are from there (leaning discs,
+  almost edge-on, their motors at the hubs), the belt with both pulleys, the tyre on its rim, the board. No perspective: a side elevation.
+- **Each reaction wheel again in its own true view**, along its axle from its motor (A from the front, at the right; B from behind, at the
+  left), joined to its place in the robot by a thin line. That is where turning can be seen, and the dial with the bands is round it.
+- **The real way and the real speed.** A positive reading turns a reaction wheel **anticlockwise as seen from its motor** (the model's axle,
+  the firmware's sign; in the data pack's run of 21 December the motor's command and the wheel's speed agree in sign 95 % and 91 % of the
+  time) and the drive wheel forwards, clockwise from the right. A reading of 1 is 0.977 turns a second for a reaction wheel and 0.064 for the
+  drive wheel (`RunTrack`), and that is what is drawn: no cap, no minimum. The words beside the drawing say the same ("anticlockwise seen
+  from its motor", "forward"); they said "clockwise" before, which was the old drawing's way, not the robot's.
+- **Fast wheels are drawn as the eye sees them.** Above about 6 turns a second the arms get a tail behind them, above 12 they give way to an
+  even haze; the tail's length is the angle swept in 35 ms. The strip of tape shows which arm is which while it can be seen.
+- **The motor's push is separate from the speed**: an arc arrow round each motor. With the fast data it is the command the firmware reports
+  (of 3500 for a reaction wheel, of 6000 for the drive motor, whose sign is the other way round, HW-5); with the status lines alone it is the
+  change of speed, as on the Robot page, and the drawing's note says which ("its command", or "its push, worked out"). Its length grows with the square root.
+- **What runs with the drive wheel runs with it**: both pulleys (the motor's twice as fast), the belt's teeth, the marks on the floor, and the
+  drive wheel's own speed on a straight scale under the floor, forward to the right, with the same bands as a dial.
+- **The lean front to back is drawn 4 times larger, and the drawing says so** ("lean +0.3° · drawn 4× larger"), on a small scale above the
+  robot whose ticks are real degrees. More than 4° real is held at 16° drawn and the note changes to "more than is drawn": a robot that
+  lies is not drawn lying.
+- **Standing is alive, and only as far as the data is.** With the fast data a standing robot's wheels show their fractions of a unit (the
+  frame carries quarters): the arms creep and turn back. With status lines alone (whole units, five a second) a reading of 0 is drawn as
+  nothing moving: nothing is added to make it look alive. Without data nothing moves and the drawing is grey.
+- **The data decides the smoothness, not a filter with a memory.** `WheelMotion` (Core, receive only) adds up the way each wheel has turned
+  from the frames (mean speeds, lost frames counted in) or from the status lines; the drawing follows that way with a short ease (0.05 s on
+  fast data, 0.15 s on lines), so between two readings it moves at the speed last told and never further than the data went. After a gap it
+  jumps; it never spins to catch up.
+- **Cost, measured in the simulator through a whole test pattern with the drawing on the screen** (173.5 s, a 144 Hz display): 144 pictures
+  a second, none more than 25 ms after the one before (longest 20.8 ms); the drawing itself took 0.28 ms a picture, 3.3 ms at most. The
+  commands reached the simulated robot every 219 ms on average with the drawing and every 219 ms with the panel hidden; the telemetry
+  every 16.4 ms in both; a stop posted the keyboard's way was a frame at the robot 32 to 67 ms later with the drawing shown (three tries).
+  The clock runs only while the panel is visible and something moves; per picture a few transforms change and nothing is laid out again.
+  The feed is written on the telemetry's thread and read without a lock.
+- **Reduced motion**: nothing turns and nothing slides; the arrows, the numbers, the lean and the push still say everything. **Contrast
+  themes**: the same lines in the system's colours; the warning band dashed, the stop band solid. **Screen reader**: as before, one named
+  picture with every wheel's reading in words.
+- **Labels never touch**: a test lays the drawing out from 320 to 720 wide and compares every label's box with every other. Numbers and
+  names come first; what only explains (where a view is seen from, the scale's ends, the notes under the drawing) is left out where it
+  would touch.
+- **The panel**: the drawing takes the panel's width (up to 720), the three rows with their trends go under it side by side.
+- **To watch it**: `BalanceControl.exe --screenshots <folder> --shot watch-light` (or `watch-dark`, `watchslow-light`) saves the panel about
+  once a second through a whole test pattern, with one line of numbers a picture (what was sent, what the data said, what was drawn);
+  `--shot measure-light` measures the above. Simulator only.
+
+## 55. A theme change while the app runs reaches the whole window (2026-12-22)
+
+Seen in S27, looked into in S28 (`--shot theme-settings`, `--shot theme-windows`: the theme changed in the running app, with its real
+backdrop, and the colours an element inside the window gets written down after every change). Three faults, each with its own cause:
+
+- **The window's background stayed one theme behind** when the theme was changed in Settings: WPF UI restores a window's background from
+  the window's own copy of the theme, which at that moment is still the old one. So a dark theme sat on the light theme's background.
+  Now the backdrop is taken off and put on afresh after every change, which leaves the background clear for it. Not while the window
+  loads: changing the backdrop then throws inside WPF.
+- **Everything inside the window kept the old theme** when the app follows Windows and Windows changed: WPF UI's watcher changes the
+  application's dictionaries only, and the window holds copies (it must: without them the status bar kept the old colours, an earlier fix). The app now does its
+  part after the watcher: the window's copies, the backdrop, and WPF UI's theme loaded once more for the next point.
+- **A primary button kept the old theme's ink** from the second change on, dark on dark: WPF UI's theme gives its filled controls the
+  accent colour there is when the theme is loaded, and the ink was put in afterwards. The ink now goes in first.
+- The window's copies of the app's own dictionaries no longer pile up with every change.
+- **Tried in the app** (simulator): light, dark, light, dark by the setting, and dark, light, dark the way the watcher does it; after every
+  change the colours inside the window are the application's, the background is clear, the primary button reads. A contrast theme takes
+  the path it took before. **Not tried**: Windows itself changed between light and dark (this PC's settings were left alone), and no
+  look at the real screen with the backdrop behind the window.
+

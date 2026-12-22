@@ -155,6 +155,89 @@ def torus(name, major, minor, centre, axis, mat, parent):
     return finish(obj, name, mat, parent)
 
 
+def lathe(name, profile, mat, parent, steps=96):
+    """A shape turned about its own z: the profile is a closed loop of (radius, height) points."""
+    area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(profile, profile[1:] + profile[:1]))
+    if area > 0:  # the faces look outwards when the loop runs clockwise
+        profile = profile[::-1]
+    count = len(profile)
+    turn = [(math.cos(2 * math.pi * s / steps), math.sin(2 * math.pi * s / steps)) for s in range(steps)]
+    points = [(radius * MM * c, radius * MM * n, height * MM) for c, n in turn for radius, height in profile]
+    faces = [(s * count + i, s * count + (i + 1) % count, ((s + 1) % steps) * count + (i + 1) % count, ((s + 1) % steps) * count + i)
+             for s in range(steps) for i in range(count)]
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(points, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    return finish(obj, name, mat, parent)
+
+
+def tyre_crown(outer, rim, half, height):
+    """How far out a tyre's surface is at a height across it: round over the top, widest a third of the way up from the rim."""
+    widest = rim + (outer - rim) * 0.35
+    return widest + (outer - widest) * math.sqrt(max(0.0, 1 - (height / half) ** 2))
+
+
+def tyre_profile(outer, rim, width):
+    """The section of a small bicycle tyre: round, on a rim narrower than itself, with a low rib round the middle."""
+    half, seat = width / 2, width / 2 - 1.6
+    widest = rim + (outer - rim) * 0.35
+    rib, proud = 1.3, 0.5
+    profile = []
+    heights = [half * math.sin(math.radians(t)) for t in range(-90, 91, 6)]
+    for h in heights:  # over the top, from one side to the other
+        if abs(h) < rib:
+            continue
+        if h > 0 and profile and profile[-1][1] < 0:  # the rib, with a step at each side
+            profile += [(tyre_crown(outer, rim, half, -rib), -rib), (outer + proud, -rib), (outer + proud, rib), (tyre_crown(outer, rim, half, rib), rib)]
+        profile.append((tyre_crown(outer, rim, half, h), h))
+    for i in range(1, 7):  # the side wall, in to the rim
+        u = i / 6
+        profile.append((widest - (widest - rim) * u, seat + (half - seat) * math.cos(u * math.pi / 2)))
+    profile += [(rim - 1.5, seat - 0.8), (rim - 1.5, -seat + 0.8)]  # the part inside the rim
+    for i in range(6, 0, -1):
+        u = i / 6
+        profile.append((widest - (widest - rim) * u, -seat - (half - seat) * math.cos(u * math.pi / 2)))
+    return profile
+
+
+def tread(name, outer, rim, width, mat, parent, blocks=44):
+    """A light tread: low blocks on each shoulder, one side half a step after the other, a groove between each two."""
+    half = width / 2
+    points, faces = [], []
+    step = 2 * math.pi / blocks
+    for side in (-1, 1):
+        for n in range(blocks):
+            middle = n * step + (step / 2 if side > 0 else 0)
+            rings = []
+            for k in range(6):
+                h = side * (2.1 + (half - 3.4) * k / 5)
+                top, slant = tyre_crown(outer, rim, half, h) + 0.5, 0.12 * k / 5  # the blocks lean a little, like a tyre's
+                rings.append((h, top, middle + slant * side - step * 0.31, middle + slant * side + step * 0.31))
+            first = len(points)
+            for h, top, start, end in rings:
+                for radius, angle in ((top, start), (top, end), (top - 1.0, end), (top - 1.0, start)):
+                    points.append((radius * MM * math.cos(angle), radius * MM * math.sin(angle), h * MM))
+            for k in range(5):
+                a, b = first + 4 * k, first + 4 * (k + 1)
+                faces += [(a + i, a + (i + 1) % 4, b + (i + 1) % 4, b + i) for i in range(4)]
+            faces += [(first + 3, first + 2, first + 1, first), tuple(first + 20 + i for i in range(4))]
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(points, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    obj.select_set(False)
+    return finish(obj, name, mat, parent)
+
+
 def box(name, size, centre, mat, parent, axis=None, bevel=0.6):
     bpy.ops.mesh.primitive_cube_add(size=1, location=Vector(centre) * MM)
     obj = bpy.context.object
@@ -305,14 +388,19 @@ def build_robot(d):
         for side in (-1, 1):
             cylinder("Screw head", 3.0, 1.4, (px, side * (outside + 0.7), pz), y, steel, robot, vertices=24)
 
-    # The drive wheel between the plates: a black tyre on a grey hub, its axle across the robot.
+    # The drive wheel between the plates, like a small bicycle wheel: a narrow black tyre, round in section, with a light tread; a grey rim
+    # whose edges show beside the tyre; a disc with five holes from the rim to the hub, which shows that it turns. Its axle lies across the robot.
     axle = z * r
     wheel = node("Drive wheel", axle, y, robot)
-    cylinder("Drive wheel tyre", r, w, origin, z, rubber, wheel, bevel=5)
-    cylinder("Drive wheel hub", r * 0.66, w + 1.2, origin, z, grey, wheel, vertices=64, bevel=0.8)
-    for i in range(5):  # five shallow hollows in the hub show that it turns
-        a = 2 * math.pi * i / 5
-        cylinder("Drive wheel hollow", 3.6, w + 1.6, (r * 0.4 * math.cos(a), r * 0.4 * math.sin(a), 0), z, part, wheel, vertices=24)
+    rim = d["drive_rim_radius"]
+    lathe("Drive wheel tyre", tyre_profile(r - 0.5, rim, w), rubber, wheel)  # the rib round the middle stands 0.5 higher: 66 mm across, as measured
+    tread("Drive wheel tread", r - 0.5, rim, w, rubber, wheel)
+    lip = w / 2 - 1.2  # the rim is narrower than the tyre, as on a bicycle
+    lathe("Drive wheel rim", [(rim + 1.0, lip), (rim + 1.0, lip - 1.2), (rim - 1.6, lip - 2.2), (rim - 1.6, -lip + 2.2), (rim + 1.0, -lip + 1.2), (rim + 1.0, -lip),
+                              (rim - 4.2, -lip), (rim - 5.0, -lip + 1.4), (rim - 5.0, lip - 1.4), (rim - 4.2, lip)], grey, wheel)
+    holes = [circle(4.3, ((rim - 10.5) * math.cos(2 * math.pi * i / 5), (rim - 10.5) * math.sin(2 * math.pi * i / 5)), points=24) for i in range(5)]
+    sheet("Drive wheel disc", circle(rim - 4.6, points=64), holes, 4.0, grey, wheel)
+    cylinder("Drive wheel hub", 6.5, w + 1.2, origin, z, grey, wheel, vertices=48, bevel=0.8)
     cylinder("Axle", 3, 2 * outside + d["belt_width"] + 10, axle - y * (d["belt_width"] + 10) / 2, y, steel, robot, vertices=32)
 
     # The drive, on the robot's right (which side is not recorded): the motor between the plates under the roof of the two wheels, a small pulley on it,

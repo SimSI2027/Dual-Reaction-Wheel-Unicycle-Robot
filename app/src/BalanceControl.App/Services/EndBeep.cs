@@ -6,8 +6,10 @@ namespace BalanceControl.App.Services;
 /// <summary>
 /// The beeps of a run's end, for someone who stands a few metres from the PC: 3, 2, 1 before a planned end (the run's time limit, the end
 /// of the test pattern), one long tone at that end, and a short buzz when anything else stops the run. <see cref="RunEndSignal"/> decides
-/// which; this plays it, on its own clock, away from the screen's thread and from the thread that sends. It is given a reading and is told
-/// of a run's end. It cannot end a run or send anything, and it follows the sound setting like every other sound.
+/// which; this plays it, on its own clock and its own thread, away from the screen's thread and from the thread that sends. It is given
+/// a reading and is told of a run's end. It cannot end a run or send anything, and it follows the sound setting like every other sound.
+/// Its own thread, not a timer of the shared pool: when the PC is busy that pool can keep a timer waiting for seconds (seen on the build
+/// server, where a whole countdown went missing), and a beep that comes late counts wrongly.
 /// </summary>
 public sealed class EndBeep : IDisposable
 {
@@ -17,9 +19,12 @@ public sealed class EndBeep : IDisposable
     private readonly CueSound _sound;
     private readonly ILogger<EndBeep> _logger;
     private readonly RunEndSignal _signal = new();
-    private Func<TimeSpan?>? _plannedIn;
-    private Timer? _timer;
-    private int _looking;
+    private readonly System.Collections.Concurrent.ConcurrentQueue<EndCue> _ended = new();
+    private readonly AutoResetEvent _wake = new(false);
+    private readonly object _gate = new();
+    private volatile Func<TimeSpan?>? _plannedIn;
+    private volatile bool _closed;
+    private Thread? _thread;
 
     public EndBeep(CueSound sound, ILogger<EndBeep> logger)
     {
@@ -31,14 +36,15 @@ public sealed class EndBeep : IDisposable
     public void Watch(Func<TimeSpan?> plannedIn)
     {
         _plannedIn = plannedIn;
-        _timer ??= new Timer(_ => Look(), null, Every, Every);
+        Begin();
     }
 
     /// <summary>A run ended. Returns at once: the sound starts on another thread, so that nothing waits for the loudspeaker.</summary>
     public void RunEnded(bool planned)
     {
-        var cue = _signal.Ended(planned);
-        ThreadPool.QueueUserWorkItem(_ => Play(cue));
+        _ended.Enqueue(_signal.Ended(planned));
+        Begin();
+        _wake.Set();
     }
 
     /// <summary>For the check before a day's first run: the countdown, the end tone, then the stop sound, as they come in a run.</summary>
@@ -54,27 +60,70 @@ public sealed class EndBeep : IDisposable
         Play(EndCue.Stopped);
     }
 
-    public void Dispose() => _timer?.Dispose();
-
-    private void Look()
+    public void Dispose()
     {
-        // One look at a time: a look that is still busy when the next is due is not queued behind it.
-        if (Interlocked.Exchange(ref _looking, 1) == 1)
+        Thread? thread;
+        lock (_gate)
         {
-            return;
+            if (_closed)
+            {
+                return;
+            }
+
+            _closed = true;
+            thread = _thread;
         }
 
-        try
+        _wake.Set();
+        if (thread is not null && thread != Thread.CurrentThread)
         {
-            Play(_signal.Look(_plannedIn?.Invoke()));
+            thread.Join(TimeSpan.FromSeconds(1));
         }
-        catch (Exception ex)
+
+        _wake.Dispose();
+    }
+
+    private void Begin()
+    {
+        lock (_gate)
         {
-            _logger.LogError(ex, "The end beep failed");
+            if (_thread is not null || _closed)
+            {
+                return;
+            }
+
+            _thread = new Thread(Run) { IsBackground = true, Name = "End beep" };
+            _thread.Start();
         }
-        finally
+    }
+
+    /// <summary>The thread of the beeps: a run's end as soon as it is told, and a look at the time to the planned end every 25 ms.</summary>
+    private void Run()
+    {
+        while (!_closed)
         {
-            Volatile.Write(ref _looking, 0);
+            try
+            {
+                while (_ended.TryDequeue(out var cue))
+                {
+                    Play(cue);
+                }
+
+                Play(_signal.Look(_plannedIn?.Invoke()));
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "The end beep failed");
+            }
+
+            try
+            {
+                _wake.WaitOne(Every);
+            }
+            catch (ObjectDisposedException)
+            {
+                return;
+            }
         }
     }
 

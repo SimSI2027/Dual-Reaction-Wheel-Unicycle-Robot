@@ -6,8 +6,8 @@
     xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
     Focusable="False">
     <!--
-      The wheels of a robot with reaction wheels: a drawing of its layout whose wheels turn with the readings,
-      and beside it each wheel in words, with its trend. The page's view model brings Live.
+      The wheels of a robot with reaction wheels: a drawing of the robot whose wheels turn as the data says,
+      and under it each wheel in words, with its trend. The page's view model brings Live.
     -->
     <Border Margin="{StaticResource Gap.CardRow}" Style="{StaticResource Card}" Visibility="{Binding Live.HasWheels, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Wheels">
         <StackPanel>
@@ -27,41 +27,44 @@
                 </StackPanel>
                 <ui:Button Grid.Column="2" Command="{Binding Live.ResetPeaksCommand}" Content="Reset peaks" ToolTip="The peak of each wheel starts again. A new run does that by itself." AutomationProperties.Name="Reset the wheel peaks" />
             </Grid>
-            <!--  Side by side, and one under the other in a narrow window.  -->
-            <WrapPanel>
-                <c:WheelSchematic x:Name="Schematic" Width="{StaticResource Size.Schematic}" Margin="{StaticResource Gap.Right.L}" TextElement.FontFamily="{StaticResource Font.Text}"
-                                  Frame="{Binding Live.Wheels}" LabelFontSize="{StaticResource FontSize.Caption}" ValueFontSize="{StaticResource FontSize.Subtitle}"
-                                  Body="{DynamicResource Brush.Gauge.Tick}" Ink="{DynamicResource TextFillColorPrimaryBrush}" Rotor="{DynamicResource Brush.Ink}"
-                                  Stop="{DynamicResource Brush.CriticalOnSurface}" Subtle="{DynamicResource TextFillColorSecondaryBrush}" Surface="{DynamicResource Brush.Pad}"
-                                  Track="{DynamicResource Brush.Gauge.Rim}" Warn="{DynamicResource Brush.CautionOnSurface}"
-                                  ToolTip="The robot seen from the side. Each wheel turns as its reading says: clockwise for positive numbers. The dashed band warns, the solid band is where the run is stopped."
-                                  AutomationProperties.Name="Wheel speeds, drawing of the robot" />
-                <ItemsControl Width="{StaticResource Size.WheelRows}" VerticalAlignment="Center" Focusable="False" IsTabStop="False" ItemsSource="{Binding Live.WheelRows}" AutomationProperties.Name="Wheel speeds">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Margin="{StaticResource Gap.Below.S}" AutomationProperties.Name="{Binding Spoken}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel>
-                                        <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding Name}" />
-                                        <TextBlock c:Semantic.Tone="{Binding Tone}" Style="{StaticResource Text.Toned}" FontSize="{StaticResource FontSize.Caption}" Text="{Binding BandText}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" HorizontalAlignment="Right">
-                                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource Text.MetricSmall}" Text="{Binding SpeedText}" />
-                                        <TextBlock HorizontalAlignment="Right" Style="{StaticResource Text.Caption}" Text="{Binding PeakText}" />
-                                    </StackPanel>
-                                </Grid>
-                                <c:Sparkline Height="{StaticResource Size.Sparkline.Small}" Baseline="{DynamicResource Brush.Chart.Grid}" Limit="{Binding Limit}" LimitStroke="{DynamicResource Brush.CriticalOnSurface}"
-                                             Range="{Binding Range}" Style="{StaticResource Trend.WheelRow}" Values="{Binding History}"
-                                             AutomationProperties.Name="{Binding Name, StringFormat='{}{0}, last 10 seconds'}" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </WrapPanel>
+            <!--  The drawing takes the card's width; under it each wheel in words with its trend, side by side, and one under the other in a narrow window.  -->
+            <c:WheelSchematic x:Name="Schematic" MaxWidth="{StaticResource Size.Schematic}" MinWidth="{StaticResource Size.Schematic.Min}" Margin="{StaticResource Gap.Below.S}" HorizontalAlignment="Stretch" TextElement.FontFamily="{StaticResource Font.Text}"
+                              Frame="{Binding Live.Wheels}" Feed="{Binding Live.WheelMotion}" LabelFontSize="{StaticResource FontSize.Caption}" ValueFontSize="{StaticResource FontSize.Subtitle}"
+                              Body="{DynamicResource Brush.Gauge.Tick}" Ink="{DynamicResource TextFillColorPrimaryBrush}" Rotor="{DynamicResource Brush.Ink}"
+                              Stop="{DynamicResource Brush.CriticalOnSurface}" Subtle="{DynamicResource TextFillColorSecondaryBrush}" Surface="{DynamicResource Brush.Pad}"
+                              Track="{DynamicResource Brush.Gauge.Rim}" Warn="{DynamicResource Brush.CautionOnSurface}"
+                              ToolTip="The robot from its right side, the front on the right, and each reaction wheel as seen along its axle from its motor. Every wheel turns the way and as fast as the real one: a positive reading turns a reaction wheel anticlockwise here and rolls the drive wheel forward. The ring round a wheel and the scale under the floor are the speed: the dashed band warns, the solid band is where the run is stopped. The arrow at a motor is its push. The body's lean is drawn four times larger."
+                              AutomationProperties.Name="Wheel speeds, drawing of the robot" />
+            <ItemsControl Focusable="False" IsTabStop="False" ItemsSource="{Binding Live.WheelRows}" AutomationProperties.Name="Wheel speeds">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Width="{StaticResource Size.WheelRows}" Margin="{StaticResource Gap.WheelRow}" AutomationProperties.Name="{Binding Spoken}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding Name}" />
+                                    <TextBlock c:Semantic.Tone="{Binding Tone}" Style="{StaticResource Text.Toned}" FontSize="{StaticResource FontSize.Caption}" Text="{Binding BandText}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" HorizontalAlignment="Right">
+                                    <TextBlock HorizontalAlignment="Right" Style="{StaticResource Text.MetricSmall}" Text="{Binding SpeedText}" />
+                                    <TextBlock HorizontalAlignment="Right" Style="{StaticResource Text.Caption}" Text="{Binding PeakText}" />
+                                </StackPanel>
+                            </Grid>
+                            <c:Sparkline Height="{StaticResource Size.Sparkline.Small}" Baseline="{DynamicResource Brush.Chart.Grid}" Limit="{Binding Limit}" LimitStroke="{DynamicResource Brush.CriticalOnSurface}"
+                                         Range="{Binding Range}" Style="{StaticResource Trend.WheelRow}" Values="{Binding History}"
+                                         AutomationProperties.Name="{Binding Name, StringFormat='{}{0}, last 10 seconds'}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
             <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.WheelsLegend}" />
         </StackPanel>
     </Border>

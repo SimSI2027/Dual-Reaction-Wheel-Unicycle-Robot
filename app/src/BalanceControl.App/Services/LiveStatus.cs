@@ -50,8 +50,10 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         StartupCoach coach,
         CueSound sound,
         DemoOwner owner,
-        BalancePointCheck point)
+        BalancePointCheck point,
+        WheelMotion wheelMotion)
     {
+        WheelMotion = wheelMotion;
         _connection = connection;
         _safety = safety;
         _telemetry = telemetry;
@@ -70,6 +72,9 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         Refresh();
         _timer.Start();
     }
+
+    /// <summary>What the wheel drawing reads at every picture: the wheels as the data has them, finer than the status line when the fast data runs.</summary>
+    public WheelMotion WheelMotion { get; }
 
     /// <summary>Re-reads everything now (after an action, so the UI does not wait for the next tick).</summary>
     public void Refresh()
@@ -586,6 +591,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         StoppedText = _stop.Text;
         HasStoppedAxes = _stop.At is not null && status is { IsArmed: false, LastRun: not null };
         StopLean = status.BenchDayOn ? BenchDay.Lean : snapshot.Profile.Balance?.StopLean ?? StopLean;
+        WheelMotion.ZeroPitch = snapshot.ZerosInUse?.Pitch ?? 0;
         Wheels = frame;
         HasWheels = frame is not null;
         if (frame is null)

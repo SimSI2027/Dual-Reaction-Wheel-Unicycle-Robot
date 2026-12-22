@@ -94,6 +94,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
     private readonly bool _quiet;
     private readonly Random _random;
     private readonly ITimer _timer;
+    private readonly object _order = new();
     private readonly List<string> _received = [];
 
     private UnicyclePosture _posture = UnicyclePosture.Lying;
@@ -145,6 +146,10 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
     private double _mismatchRoll;
     private double _mismatchPitch;
     private double _settle; // how far the angles are still off after switching on
+    private double _fastA; // the wheels as the last frame of fast data had them: the change is what the motors push for
+    private double _fastB;
+    private double _fastDrive;
+    private bool _fastTold;
     private bool _powered = true;
     private long _linkReadyAt;
     private bool _away;
@@ -356,7 +361,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
                 if (_version >= UnicycleFirmware.FirstWithFastData && argument == 0 && _extraPage == 5 && _flagsAsked && _sinceFlags < 1)
                 {
                     _fast = (_fast + 1) % 3;
-                    _fastStateTold = false;
+                    _fastStateTold = _fastTold = false;
                 }
 
                 (_flagsAsked, _sinceFlags) = (true, 0);
@@ -678,6 +683,16 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
 
     private void Step()
     {
+        // One step at a time, from making its bytes to handing them on. On a busy PC two timer callbacks can run at once; the bytes of the
+        // later step then overtook the earlier one's, and the app counted frames in the wrong order as 31 lost (seen in S28).
+        lock (_order)
+        {
+            StepInOrder();
+        }
+    }
+
+    private void StepInOrder()
+    {
         List<byte[]>? pieces = null;
         lock (_gate)
         {
@@ -731,9 +746,33 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
         var every = _fast == 1 ? 4 : 8;
         if (_tick % every == 0 && (FastDataDropEvery == 0 || ++_fastSent % FastDataDropEvery != 0))
         {
-            var (a, b) = (_turn + _lean, _turn - _lean);
+            // A robot that stands is never quite still: its reaction wheels make small corrections, a fraction of a unit, which only the
+            // fast data is fine enough to show. Here they are two slow waves, the same in every run, and none while it does not balance.
+            var seconds = _tick * 0.005;
+            var unrest = _quiet || !_started ? 0 : (0.6 * Math.Sin(2 * Math.PI * 0.9 * seconds)) + (0.35 * Math.Sin((2 * Math.PI * 2.3 * seconds) + 1));
+            var (a, b) = (_turn + _lean + unrest, _turn - _lean - unrest);
+
+            // The commands as the real motors need them (docs/firmware-spec/01-hardware.md): a reaction wheel's holds its speed (about 4.8 a unit
+            // plus 145) and adds what speeds it up; the drive motor's has the other sign, a positive command makes the reading fall (HW-5).
+            var span = every * 0.005;
+            var (gainA, gainB, gainDrive) = _fastTold ? ((a - _fastA) / span, (b - _fastB) / span, (_drive - _fastDrive) / span) : (0, 0, 0);
+            (_fastA, _fastB, _fastDrive, _fastTold) = (a, b, _drive, true);
+            // A balancing motor is never commanded exactly nothing: a wheel at rest is held with the 145, A's one way and B's the other,
+            // and a command that passes through nothing on its way to the other side is sent as one step of the frame (56).
+            double Flywheel(double speed, double gain, int rest)
+            {
+                if (!_started)
+                {
+                    return 0;
+                }
+
+                var command = Math.Clamp((4.8 * speed) + (145 * (Math.Abs(speed) < 0.05 ? rest : Math.Sign(speed))) + (12 * gain), -3500, 3500);
+                return Math.Abs(command) >= 56 ? command : 56 * (command < 0 ? -1 : command > 0 ? 1 : rest);
+            }
+
+            var driveCommand = _started ? -Math.Clamp((96 * _drive) + (60 * gainDrive), -6000, 6000) : 0;
             frames.AddRange(UnicycleFastData.Data(every, _tick / every, _roll + _settle, _pitch - _settle, _heading, a, b, _drive,
-                _started ? 280 + (a * 20) : 0, _started ? -280 + (b * 20) : 0, _started ? 96 + (_drive * 96) : 0));
+                Flywheel(a, gainA, 1), Flywheel(b, gainB, -1), driveCommand));
         }
 
         return [.. frames];

@@ -510,7 +510,7 @@ public sealed partial class RobotScene : FrameworkElement
         DrawPlate(dc, view, body, -near * Gap);
         var between = new List<(double Depth, Action Draw)>
         {
-            (Depth(axle), () => DrawWheel(dc, view, body, axle, X, Z, RobotShape.DriveWheelRadius, 0.58, RobotShape.DriveWheelWidth, 5, _spins[2].Angle)),
+            (Depth(axle), () => DrawWheel(dc, view, body, axle, X, Z, RobotShape.DriveWheelRadius, RobotShape.DriveRimRadius / RobotShape.DriveWheelRadius, RobotShape.DriveWheelWidth, 5, _spins[2].Angle, TyreShoulder)),
         };
         foreach (var wheel in wheels)
         {
@@ -631,17 +631,22 @@ public sealed partial class RobotScene : FrameworkElement
     /// A wheel as a ring with spokes: its edge, the face towards the viewer, the hole one can see through, and the
     /// spokes turned by <paramref name="spin"/> degrees. <paramref name="u"/> and <paramref name="v"/> span its plane.
     /// </summary>
-    private void DrawWheel(DrawingContext dc, View view, Func<Vector3D, Vector3D> body, Vector3D centre, Vector3D u, Vector3D v, double radius, double inner, double width, int spokes, double spin)
+    /// <summary>How far out the drive wheel's tyre still is at its two sides, as a share of its radius: it is round in section, like a small bicycle tyre.</summary>
+    internal const double TyreShoulder = 0.82;
+
+    private void DrawWheel(DrawingContext dc, View view, Func<Vector3D, Vector3D> body, Vector3D centre, Vector3D u, Vector3D v, double radius, double inner, double width, int spokes, double spin, double shoulder = 1)
     {
         var axis = Vector3D.CrossProduct(u, v);
         var facing = Vector3D.DotProduct(body(axis) - body(default), view.Camera.Toward) >= 0 ? 1 : -1;
         var (front, back) = (centre + (axis * (facing * width / 2)), centre - (axis * (facing * width / 2)));
         Point[] Loop(Vector3D c, double r) => [.. Ring(c, u, v, r).Select(p => view.At(body(p)))];
 
-        var frontOuter = Loop(front, radius);
+        // A flat wheel is a short cylinder. A tyre that is round in section is widest in the middle and falls away to both sides.
+        var frontOuter = Loop(front, radius * shoulder);
         var frontInner = View.Polygon(Loop(front, radius * inner));
         var through = Geometry.Combine(frontInner, View.Polygon(Loop(back, radius * inner)), GeometryCombineMode.Intersect, null);
-        var solid = Geometry.Combine(View.Polygon(Hull([.. frontOuter, .. Loop(back, radius)])), through, GeometryCombineMode.Exclude, null);
+        Point[] outline = shoulder < 1 ? [.. frontOuter, .. Loop(centre, radius), .. Loop(back, radius * shoulder)] : [.. frontOuter, .. Loop(back, radius)];
+        var solid = Geometry.Combine(View.Polygon(Hull(outline)), through, GeometryCombineMode.Exclude, null);
         dc.DrawGeometry(WheelSide, null, solid);
         dc.DrawGeometry(Wheel, null, Geometry.Combine(View.Polygon(frontOuter), frontInner, GeometryCombineMode.Exclude, null));
 

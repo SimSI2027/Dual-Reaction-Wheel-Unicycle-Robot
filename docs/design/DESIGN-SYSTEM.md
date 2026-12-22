@@ -99,7 +99,7 @@ In `Styles.xaml` unless a file is named.
 | **`RobotScene`** (`Controls/RobotScene.cs`) | the robot drawn in three dimensions with its three axes | now, on the Robot page. See [Screens, Robot](SCREENS.md#robot) |
 | **`RobotPicture`** (`Controls/RobotPicture.xaml`) | the same drawing, small and without names, with an `AxisTile` for each axis under it | where a run is watched: Drive. It only shows |
 | **`AxisTile`** (data template for an `AxisReading`) | an axis in a third of a card: colour key, name, one number, push bar | under the small picture |
-| `WheelSchematic` (`Controls/WheelSchematic.cs`) | the flat drawing with a dial for each wheel and its limits | where the limits matter: the wheels card on Dashboard and Drive |
+| `WheelSchematic` (`Controls/WheelSchematic.cs`) | a side view to scale that moves as the data says, with a dial for each reaction wheel, a scale for the drive wheel and their limits ([decision 54](../development/decisions.md)) | where the limits matter: the wheels card on Dashboard and Drive |
 | `AttitudeIndicator` | the roll gauge of a robot with one balancing axis | the bicycle |
 | `Pill`, `PillButton` | a state in a few words, with icon and tone | status bar, card headers. A pill that leads somewhere is a `PillButton` (tested) |
 | `Banner`, WPF UI `InfoBar` | one sentence that must be read now | at most one on a screen; critical before caution |

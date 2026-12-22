@@ -26,7 +26,7 @@ namespace BalanceControl.App.Services;
 /// colours of the machine that runs it (see <see cref="ThemeController.ForceHighContrast"/>).
 /// </para>
 /// </summary>
-public sealed class ScreenshotRunner(
+public sealed partial class ScreenshotRunner(
     Navigator navigator,
     ThemeController theme,
     SettingsViewModel settingsPage,
@@ -112,7 +112,15 @@ public sealed class ScreenshotRunner(
                 throw new InvalidOperationException("Screenshots run in demo mode only.");
             }
 
-            switch (parts[0])
+            // --shot watch-dark, watchslow-light, measure-light: the wheel drawing watched through a whole test pattern (ScreenshotRunner.Watch.cs).
+            var watching = parts[0] is "watch" or "watchslow" or "measure" or "compare";
+            if (parts[0] == "theme")
+            {
+                await ThemeSwitch(parts.ElementAtOrDefault(1) ?? "settings"); // ScreenshotRunner.Theme.cs
+                return;
+            }
+
+            switch (watching ? parts.ElementAtOrDefault(1) ?? "light" : parts[0])
             {
                 case "dark":
                     settingsPage.Theme = ThemeChoice.Dark;
@@ -127,6 +135,11 @@ public sealed class ScreenshotRunner(
             }
 
             await Settle(900);
+            if (watching)
+            {
+                await Watch(parts[0], unicycle);
+                return;
+            }
 
             // ---- finding and choosing a robot ----
             await Shoot(typeof(DashboardPage), "state-first-run");
@@ -702,6 +715,20 @@ public sealed class ScreenshotRunner(
         {
             _audit.Record(window, name);
         }
+    }
+
+    /// <summary>
+    /// Arms the simulated robot for the watch and measure modes (ScreenshotRunner.Watch.cs). It is here so that every arming of this
+    /// class stays in this one file, which a test names as the only one beside the Drive page's (ConductorUiTests). Simulator only.
+    /// </summary>
+    private void ArmSimulated()
+    {
+        if (!transports.DemoMode)
+        {
+            throw new InvalidOperationException("Screenshots run in demo mode only.");
+        }
+
+        safety.Arm(DriveMode.Supervised, confirmed: true);
     }
 
     /// <summary>Scrolls the page until the first visible <typeparamref name="T"/> is in view.</summary>

@@ -113,15 +113,20 @@ public sealed record WheelReading(string Name, int? Speed, int? Peak, WheelBand 
         _ => Speed is null ? "no reading" : Speed == 0 ? "still" : "calm",
     };
 
-    /// <summary>The sign in words: the drawing turns clockwise for positive readings.</summary>
+    /// <summary>Which way a positive and a negative reading turn this wheel, in words, as the real wheel turns and the drawing shows it.</summary>
+    public string Positive { get; init; } = "clockwise";
+
+    public string Negative { get; init; } = "anticlockwise";
+
+    /// <summary>The sign in words.</summary>
     public string DirectionText => Speed switch
     {
         null or 0 => string.Empty,
-        > 0 => "clockwise",
-        _ => "anticlockwise",
+        > 0 => Positive,
+        _ => Negative,
     };
 
-    /// <summary>For a screen reader: "Reaction wheel A: 47, clockwise, close to the limit, peak 52".</summary>
+    /// <summary>For a screen reader: "Reaction wheel A: 47, anticlockwise seen from its motor, close to the limit, peak 52".</summary>
     public string Spoken => Speed is null
         ? $"{Name}: no reading"
         : string.Join(", ", new[] { $"{Name}: {SpeedText}", DirectionText, BandText, PeakText }.Where(t => t.Length > 0));
@@ -146,6 +151,13 @@ public sealed record WheelsFrame(WheelReading A, WheelReading B, WheelReading Dr
 /// </summary>
 public sealed class WheelMonitor(TimeProvider time)
 {
+    /// <summary>
+    /// A positive reading turns a reaction wheel anticlockwise for one who looks at it along its axle from its motor's side: wheel A from
+    /// the front, wheel B from behind (model/README.md: a positive turn about the axle that points outwards and up). It rolls the drive wheel forward.
+    /// </summary>
+    public const string FromMotor = "anticlockwise seen from its motor";
+    public const string FromMotorBack = "clockwise seen from its motor";
+
     /// <summary>The sentence for screen readers changes at most this often, except when a wheel reaches its limit.</summary>
     public static readonly TimeSpan AnnounceEvery = TimeSpan.FromSeconds(3);
 
@@ -200,9 +212,9 @@ public sealed class WheelMonitor(TimeProvider time)
         var flywheels = WheelScale.Flywheels(rules, s.Firmware, turning, benchDay);
         var drive = WheelScale.DriveWheel(rules, s.Firmware);
         var frame = new WheelsFrame(
-            Read(s.Profile.Labels.Actuator, live ? s.Wheel : null, _peakA, flywheels),
-            Read(OtherName(s.Profile.Labels.Actuator), live ? s.WheelB : null, _peakB, flywheels),
-            Read(s.Profile.Labels.Rate, live ? s.Gyro : null, _peakDrive, drive),
+            Read(s.Profile.Labels.Actuator, live ? s.Wheel : null, _peakA, flywheels) with { Positive = FromMotor, Negative = FromMotorBack },
+            Read(OtherName(s.Profile.Labels.Actuator), live ? s.WheelB : null, _peakB, flywheels) with { Positive = FromMotor, Negative = FromMotorBack },
+            Read(s.Profile.Labels.Rate, live ? s.Gyro : null, _peakDrive, drive) with { Positive = "forward", Negative = "back" },
             live,
             turning);
         Announce(frame);

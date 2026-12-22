@@ -223,7 +223,10 @@ public static class LeanDrawing
 public static class RobotShape
 {
     public const double DriveWheelRadius = 33;
-    public const double DriveWheelWidth = 22;
+
+    /// <summary>The tyre is round in section, like a small bicycle tyre: this wide, on a rim of this radius.</summary>
+    public const double DriveWheelWidth = 17;
+    public const double DriveRimRadius = 23;
 
     /// <summary>The body is two upright plates side by side, the drive wheel between them: each this far to the front and to the back.</summary>
     public const double PlateHalfLength = 77;

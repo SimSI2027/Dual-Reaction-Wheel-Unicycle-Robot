@@ -7,7 +7,7 @@
 
 ## Try it in the browser
 
-[![The robot on one wheel, two clear reaction wheels above it, leaning together like a roof](web/site/preview.jpg)](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/)
+[![The robot on its one wheel: two upright plates, two clear reaction wheels through them, leaning together like a roof](web/site/preview.jpg)](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/)
 
 **[Drive the robot in your browser](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/)**: its own firmware on a model fitted to the real robot, and replays of real runs. Nothing to install.
 
@@ -98,7 +98,7 @@ In one line each:
 | ![Balance health card for a runaway](docs/screenshots/state-runaway-drive-page-light-100.png) | ![Unicycle on the Drive page](docs/screenshots/state-unicycle-running-dark-100.png) |
 | **Balance health**: what is wrong and what to do | **Unicycle**: a supervised run |
 | ![Wheel display of the unicycle](docs/screenshots/state-unicycle-wheels-light-100.png) | ![Wheel display in high contrast](docs/screenshots/state-unicycle-wheels-contrast-100.png) |
-| **Wheels**: each wheel turns with its reading, with its limits and its peak | The same in **high contrast** |
+| **Wheels**: the robot from its side, to scale; each wheel turns the real way at its real speed, with its limits and its peak | The same in **high contrast** |
 | ![Large view of the test conductor](docs/screenshots/state-conductor-at-the-robot-light-100.png) | ![A recording being played](docs/screenshots/state-recordings-playing-light-100.png) |
 | **Test conductor** (experimental): large text to read from the robot | **Recordings**: one is played in the simulator |
 

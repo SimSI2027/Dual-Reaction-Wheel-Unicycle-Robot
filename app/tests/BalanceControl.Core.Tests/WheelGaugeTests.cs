@@ -194,9 +194,13 @@ public sealed class WheelGaugeTests
         var monitor = new WheelMonitor(new FakeTimeProvider());
         var frame = monitor.Update(Line(1, 77, -3, 0), false)!;
         Assert.Equal(["Reaction wheel A", "Reaction wheel B", "Drive wheel"], frame.All.Select(w => w.Name));
-        Assert.Equal("Reaction wheel A: 77, clockwise, close to the limit, peak 77", frame.A.Spoken);
-        Assert.Equal("Reaction wheel B: -3, anticlockwise, calm, peak -3", frame.B.Spoken);
+        // Each direction as the real wheel turns: a reaction wheel seen along its axle from its motor, the drive wheel by where it rolls.
+        Assert.Equal("Reaction wheel A: 77, anticlockwise seen from its motor, close to the limit, peak 77", frame.A.Spoken);
+        Assert.Equal("Reaction wheel B: -3, clockwise seen from its motor, calm, peak -3", frame.B.Spoken);
         Assert.Equal("Drive wheel: 0, still, peak 0", frame.Drive.Spoken);
+        var rolling = monitor.Update(Line(2, 0, 0, 12), false)!;
+        Assert.Equal("Drive wheel: 12, forward, calm, peak 12", rolling.Drive.Spoken);
+        Assert.Equal("Drive wheel: -9, back, calm, peak 12", monitor.Update(Line(3, 0, 0, -9), false)!.Drive.Spoken);
         Assert.Equal(WheelBand.Warning, frame.Worst);
         Assert.StartsWith("Reaction wheels, standing: Warning from 60, the app stops above 100.", frame.Legend, StringComparison.Ordinal);
         Assert.Contains("while turning: Warning from 60, the app stops above 100", monitor.Update(Line(2, 57, -3, 0), true)!.Legend, StringComparison.Ordinal);

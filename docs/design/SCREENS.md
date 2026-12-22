@@ -116,18 +116,18 @@ Drive
 |  push bar   push bar        push bar | | ━━━━━━━━━━──────────────    |
 +--------------------------------------+ | Stops by itself at 0:30.    |
 |  Start and stop, setup while disarmed| +-----------------------------+
-|  Wheels: flat drawing with limits    | | Keyboard, controller        |
+|  Wheels: drawing to scale, limits    | | Keyboard, controller        |
 |  Direction pad, last frame           | |                             |
 +--------------------------------------+ +-----------------------------+
 ```
 
-The wheels card stays in the wide column: its drawing with the limits needs more than the side column has. A robot without three axes has no picture; its page starts with the direction pad.
+The wheels card stays in the wide column: its drawing with the limits needs more than the side column has. Since S28 the drawing is a side view to scale that moves as the data says ([decision 54](../development/decisions.md)): each wheel the way and as fast as the real one, the motors' pushes, the belt, the floor and the lean; the three rows with their trends are under it. A robot without three axes has no picture; its page starts with the direction pad.
 
 | # | Change | Why |
 |---|---|---|
 | 1 | Built: the picture (`RobotScene`, compact, names off, the three axes with their pushes under it) takes the top left | it is what the eyes return to between looks at the robot |
 | 2 | Built: the run's time as a bar that fills, with the time at which it stops | "26 s left" is the number asked for most during a run |
-| 3 | The wheels card keeps the flat drawing: it is the only place that shows the limits and who stops where | the picture shows what happens, the flat drawing how close to a stop |
+| 3 | The wheels card keeps its own drawing: it is the only place that shows the limits and who stops where | the picture shows what happens, the wheel drawing how close to a stop |
 | 4 | Built (A4): after a stop, the reason takes the run card's place until the next arming: who stopped it (the app, the firmware, the owner), the number that tripped, the firmware's own reason in words | today the reason is in the event log and the health line |
 | 5 | The wheel limit question (Q45) is settled before the limit's text changes | settled 2026-12-19: the app keeps 60 at once, and every text takes it from one place (A6) |
 

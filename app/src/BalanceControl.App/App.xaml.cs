@@ -73,7 +73,12 @@ public partial class App
         var theme = _host.Services.GetRequiredService<ThemeController>();
         if (options.ScreenshotFolder is not null)
         {
-            theme.Backdrop = Wpf.Ui.Controls.WindowBackdropType.None;
+            // The check of the theme change (--shot theme-…) starts as the app really starts: with its backdrop.
+            if (options.Shot?.StartsWith("theme-", StringComparison.Ordinal) != true)
+            {
+                theme.Backdrop = Wpf.Ui.Controls.WindowBackdropType.None;
+            }
+
             Controls.Motion.Suppressed = true;
         }
 
@@ -120,6 +125,16 @@ public partial class App
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(sp => new EventJournal(sp.GetRequiredService<TimeProvider>()));
         services.AddSingleton(sp => new TelemetryMonitor(sp.GetRequiredService<TimeProvider>()));
+
+        // The wheel drawing's feed: it listens to what the telemetry decodes, on the thread that decoded it. It has no link.
+        services.AddSingleton(sp =>
+        {
+            var motion = new WheelMotion(sp.GetRequiredService<TimeProvider>());
+            var telemetry = sp.GetRequiredService<TelemetryMonitor>();
+            telemetry.PacketDecoded += (_, packet) => motion.Feed(packet);
+            telemetry.Cleared += (_, _) => motion.Forget();
+            return motion;
+        });
         services.AddSingleton<AppTransportProvider>();
         services.AddSingleton<ITransportProvider>(sp => sp.GetRequiredService<AppTransportProvider>());
         services.AddSingleton(sp => new ConnectionManager(

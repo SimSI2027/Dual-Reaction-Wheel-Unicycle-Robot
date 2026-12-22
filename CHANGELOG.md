@@ -9,9 +9,14 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **The wheel drawing, made again**: in the Wheels panel the robot is now drawn to scale from its right side, and each reaction wheel once more as seen along its axle from its motor. Every wheel turns the way and as fast as the
+  real one (a fast wheel blurs), the arrow at a motor is its push (the firmware's command where the fast data gives it), the belt, both pulleys and the floor run with the drive wheel, and the body leans front to back, 4 times
+  larger, which the drawing says. With the fast data a standing robot's small corrections show; without data nothing moves. Bands, peaks and numbers are as before. Measured in the simulator through a whole test pattern:
+  144 pictures a second on a 144 Hz display, 0.3 ms a picture, and no command, stop or telemetry later for it ([decision 54](docs/development/decisions.md)).
 - **The end beep**: before every planned end of a run (its time limit, the end of the test pattern) the PC beeps at 3, 2 and 1 s, then plays one long, higher tone at the end itself; when anything else stops a run (lean, a wheel too fast,
   the link, the battery, the firmware, B, Space, Esc) it plays a short low double buzz at once, and a run stopped early gets no countdown. Made to be heard a few metres from the PC and to be told from the start cue and the runaway warning.
-  It follows the sound setting; "Play end beeps" in Settings plays all of it. It only tells: no run ends sooner or later for it. Tried in the simulator ([decision 53](docs/development/decisions.md)).
+  It follows the sound setting; "Play end beeps" in Settings plays all of it. It only tells: no run ends sooner or later for it. It counts on a thread of its own, so a busy PC does not lose a beep.
+  Tried in the simulator ([decision 53](docs/development/decisions.md)).
 - **Runs without the USB cable keep their data** (simulated and on an emulated chip; not on a robot yet): an open firmware from 2.0.4 on can send its angles, its **heading**, all three wheels and the motor commands over Bluetooth
   50 times a second, in frames of 13 bytes between the status lines ([protocol](docs/firmware-spec/02-protocol.md#fast-data-bluetooth)). Behind the experimental switch "Fast data without the cable", off by default, the app asks for it
   while armed, shows the heading on the Dashboard and the Telemetry page, records every frame and exports such a run at 50 rows a second. If frames go missing it asks for 25 a second, then for none. No new frame is sent, and the
@@ -73,9 +78,16 @@ project uses [Semantic Versioning](https://semver.org/).
 - The wheel limit is said the same way everywhere and comes from one place: "the app stops above 60", "above 100 while turning". The limit itself is unchanged.
 - Reasons 20 and 21 of firmware 2.x have their own words: its start window is not that of 1.x.
 - **The balance point is kept**: the holds made for a start no longer lapse after 12 hours. It belongs to the robot, not to the day; hold it again only after the robot was rebuilt.
+- **The drive wheel looks like a small bicycle wheel**: a narrow tyre, round in section, with a light tread, on a grey rim with a disc and a hub; still 66 mm across. In the renders, `robot.glb`, the app and the demo page
+  ([model/](model/README.md)).
+- **A reaction wheel's direction is said as it is**: "anticlockwise seen from its motor" for a positive reading (it said "clockwise", which was the old drawing's way, not the robot's); the drive wheel says "forward" and "back".
+- The simulated unicycle's fast data is more like the real one's: a standing robot's wheels make small corrections, and the motor commands have the real sizes and signs.
 
 ### Fixed
 
+- **Changing the theme while the app runs** left the window's background in the old theme (a dark theme on a light ground), left the whole window in the old theme when Windows itself changed, and left a primary button dark on
+  dark. All three are mended ([decision 55](docs/development/decisions.md)).
+- The simulated unicycle could hand two frames of fast data on in the wrong order on a busy PC; the app then counted 31 frames as lost and asked for 25 a second.
 - **The test pattern counts a turn only if the robot made it.** A turn that the app's own gate held back (a reaction wheel too fast in that moment) is asked again within its step; a turn the robot refused ends the run, and that
   run does not count. Before, the pattern went on to the next step and counted as whole (bench day 7, run 2).
 - Firmware 2.x keeps its last reason through later runs. The app said "the robot stopped by itself" after a run you had stopped, if it showed an older reason. It now says that the reason may be the old one.
