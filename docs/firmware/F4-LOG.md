@@ -321,3 +321,20 @@ bench robots without a cable do; their heading swings by 4.6° in the forward dr
 
 **What the day measures that no simulation can**: the data rate through the real Bluetooth module (95 % of 9600 baud is asked of it), and the robot's own twist
 while it rolls and turns.
+
+## After the push: CI, the demo page, and the campaign on Linux
+
+Pushed with `push.ps1` (privacy scan: 5 commits, 4,198 lines, nothing found, the owner's own words searched for too). The app's tests before it: 1139 of 1139.
+
+- **CI of the push: green.**
+- **The demo page's workflow failed, and that was F4's doing**: `web/build.py` builds the firmware's core for the browser from its own list of sources, and the list
+  lacked step 3's `fast_data.c` (`fast_init`, `fast_tick` undefined at the link). No check on this PC builds the page, so it showed only after the push. **Mended**:
+  the file is in the list; the page builds here again, `web/check.py` (every step of a run of 60 s is the same as the firmware's own robot) and `web/check.mjs --alone`
+  (10 of 10 robots stand, drive, turn and take a push) pass. The page that was published stayed the one before, since it is published only if every check passed;
+  with the fix pushed (one more commit, privacy scan clean) the page's workflow is green again, and CI too.
+- **The campaign on Linux, run by hand on the pushed commit** (as `campaign.yml` asks after a change under `firmware/`): red in exactly the two places that may be.
+  **M9's full turn** on the nominal floor, 2.43° with the seeds 0 to 19, limit 2, under gcc and clang: the known gap of Q60, the same number as in S25, and the only
+  failed test of the host and model group there (M6 with its restored demand, M2 and the new carry test pass). **The soak**: Q58. Monte Carlo 199 of 200 (older drive
+  model 182), faults 0 wrong, the test pattern, the fast data's check, the firmware on the emulated chip and its small campaigns, the import and the automatic fit: pass.
+
+Next time: after a new file under `firmware/core`, look for every list of the firmware's sources (`host_tests.py`, `fwcore.py`, the target's build, `web/build.py`).
