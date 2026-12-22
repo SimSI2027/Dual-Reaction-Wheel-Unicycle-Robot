@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-21, end of session F4 (section 4s). **Open firmware 2.0.3 is on the robot and stays until bench day 8** (79,360 bytes, SHA-256 `a7037c1743857590e7cd7a9e68fe44d7663f4a9e581b8d56e1c36f6c6e43ddab`). **The next firmware is 2.0.4, built, not on the robot: 81,024 bytes, SHA-256 `c8705674537bc05fbaa31d6115703768aa82c9d1dcd25e37c8c7ee4208853d3e`** (`build/bench-day-6/open-firmware-2.0.4-whole-chip.bin` out of `fill_and_build.py`; the sum holds while `firmware/` is as in commit `7ef4a71`). It is 2.0.3's control law, the same motor commands tick for tick, with the **fast data over Bluetooth** (50 frames a second on the emulated chip, 95 % of the link; the real module unproven). Runs are made without the USB cable. **Next: bench day 8** ([BENCH-DAY-8](../firmware/BENCH-DAY-8.md), section 6); each write needs the owner's flash approval on the day. The robot is switched off.
+Last update: 2026-12-22, session S26 (section 4t: documents only; the robot's new look was not started). **Open firmware 2.0.3 is on the robot and stays until bench day 8** (79,360 bytes, SHA-256 `a7037c1743857590e7cd7a9e68fe44d7663f4a9e581b8d56e1c36f6c6e43ddab`). **The next firmware is 2.0.4, built, not on the robot: 81,024 bytes, SHA-256 `c8705674537bc05fbaa31d6115703768aa82c9d1dcd25e37c8c7ee4208853d3e`** (`build/bench-day-6/open-firmware-2.0.4-whole-chip.bin` out of `fill_and_build.py`; the sum holds while `firmware/` is as in commit `7ef4a71`). It is 2.0.3's control law, the same motor commands tick for tick, with the **fast data over Bluetooth** (50 frames a second on the emulated chip, 95 % of the link; the real module unproven). Runs are made without the USB cable. **Next: bench day 8** ([BENCH-DAY-8](../firmware/BENCH-DAY-8.md), section 6), with the fast data switched on and, after the three patterns, two forward drives of 2 s if the owner approves them that day (section 4t); each write needs the owner's flash approval on the day. The robot is switched off.
 
 ## 1. Current state
 
@@ -39,7 +39,7 @@ name in every release: the README's download link depends on it.
 **Bike.** Drives from the PC keyboard and from the app, and balances when it is let go at the right moment: 12 of 12 starts on the
 app's cue. Its settings were never changed. The app was last run on it as 0.3.0.
 
-**Unicycle. Since bench day 7 (2026-12-21) it carries open firmware 2.0.3, which stays**; `.claude/CLAUDE.md` still names 2.0.2 (the owner changes it, or orders it). Before that 2.0.0 (bench day 5) and 2.0.2 (bench day 6), and before those the private reworked firmware 1.0.0 since 2026-12-14; **it passed stage 4 and stays** (owner). Nothing of the firmware is in
+**Unicycle. Since bench day 7 (2026-12-21) it carries open firmware 2.0.3, which stays** (`.claude/CLAUDE.md` says so since F4). Before that 2.0.0 (bench day 5) and 2.0.2 (bench day 6), and before those the private reworked firmware 1.0.0 since 2026-12-14; **it passed stage 4 and stays** (owner). Nothing of the firmware is in
 this repository. It balances 30 s with its new control parts on; its stop key, a damaged frame, a cut link (it stopped 3.0 s after the last frame) and
 its reaction-wheel-speed stop worked on the robot. Not tested: its stop on a frozen sensor. With 0.6.1 (late evening): two 30 s runs, reaction wheel peaks 17 and 31.
 **Rules since 2026-12-14** ([safety](../guides/safety.md)): never flash; starts follow the normal arming flow; a script may tick the arm checklist, arm and
@@ -107,7 +107,7 @@ to the bike; anything sent over USB except the read-only dump; unicycle runs ove
   360°, soft start, balance-point estimate, C1 that waits for calm, zeros by value), 20 safety rules with acceptance tests (host, replay, model, bench,
   upright), timing, its own EEPROM layout, a Bluetooth update bootloader with rollback.
 
-## 4b. Open firmware: where it stands (on `main` since 2026-12-17, never on a robot)
+## 4b. Open firmware: where it stood before it went onto the robot (on `main` since 2026-12-17; on the robot since 2026-12-20, sections 4l to 4r)
 
 **[Status page](../firmware/STATUS.md)** with figures, [control law and margins](../firmware/CONTROL.md), [sine study](../firmware/TRIG-STUDY.md), logs of [S5](../firmware/S5-LOG.md),
 [S7](../firmware/S7-LOG.md), [S9](../firmware/S9-LOG.md), [S11](../firmware/S11-LOG.md), [S12](../firmware/S12-LOG.md), [S13](../firmware/S13-LOG.md) and [S17](../firmware/S17-LOG.md), [review S6](../firmware/REVIEW-S6.md).
@@ -400,7 +400,19 @@ Log: [F4-LOG](../firmware/F4-LOG.md). Not released.
 - **2.0.4** (CD-39): 2.0.3's law (the same commands in 647,818 ticks of 20 simulated patterns, fast data on or off) and the fast data. The gain is the data, not the balance. The campaign by hand: all pass but the soak.
 - **The loosened tests**: M6 asks 7 of all nine plants again (was 8 of 9); the fit test has its wander back. Kept, each with a written reason: M6's 7 instead of 10 (the firmware holds 8), M2's 1 of 27, the heading's 75°. **The soak stays red** (43 of 48, limit 4 stops; Q58).
 - **Fast data, a repair** (CD-40): each frame's wheel mean was rounded by itself, so at 25 a second a creeping drive wheel was told twice too fast; the remainder is carried now. Found by the campaign.
-- **Open for the owner**: Q62 (above); Q58's two long drives; the switch "Fast data without the cable" on bench day 8 is the owner's yes to `60` twice a second while armed.
+- **Open for the owner**: Q62 (above); Q58's two long drives; the switch "Fast data without the cable" on bench day 8 is the owner's yes to `60` twice a second while armed. *(All three decided in S26, section 4t.)*
+
+## 4t. S26 (2026-12-22; bench mode, unattended, no robot, nothing flashed)
+
+- **CoS decisions for the owner, given with the order** (the next clean-room session copies them to `firmware/QUESTIONS.md`; nothing under `firmware/` changed in S26):
+  **Q62** = no new frame; the link stays at 9600 baud; the app steps down to 25 a second by itself; **the switch "Fast data without the cable" goes on for bench day 8**.
+  **Two recorded forward drives of 2 s, one cold and one warm, are planned on bench day 8** (Q58), **subject to the owner's typed approval that day**: the decision plans them, it does not approve them.
+- **[BENCH-DAY-8](../firmware/BENCH-DAY-8.md)** has them as step 4, after the three patterns, no cable, recorded: warm = straight after a run (the third pattern), cold = after a rest. A stop by the firmware there is data, not a failure, and does not count against 2.0.4. Every line that said "no drives of 2 s that day" is corrected; the comparison is step 5.
+  **This session's own readings, the safer way each time, for the owner to overrule**: the drives are made only with the fast data arriving (a recording without it has no motor command); one try each, forward only, a run of 30 s with the pattern off; the rest before the cold drive is at least 30 minutes switched off (assumed: how fast the drive motor cools is not known);
+  the PC first tries in the simulator whether the app holds forward for 2 s as it is, and if it does not, the drives are not made that day.
+- **README and roadmap corrected from this ledger**: the open firmware has run on the robot since 2026-12-20 (2.0.3 there now); the app and the toolkit cannot write to a chip, but the open firmware is built here to be written and was, over USB, with a tool outside the repository, each time with the owner's approval; the README's roadmap names bench day 8, the long drives, updates over Bluetooth and the bike's battery.
+- **The robot's new look: not started.** The order named two private reference pictures and said to stop if either was missing; neither was in the private folder under the name given. So no change to the Blender script, the renders, the glTF, the app's Robot and Drive views, the demo page or the README's pictures: they are still S24's, which the owner has rejected. The order stands for a session that finds the pictures (start prompt in section 6).
+- Nothing under `firmware/` changed: `git diff --stat 7ef4a71 -- firmware` is empty, 2.0.4's sum holds.
 
 ## 5. Next, in this order
 
@@ -436,8 +448,10 @@ Log: [F4-LOG](../firmware/F4-LOG.md). Not released.
 | S25 | section 4q: the model after bench day 6, 2.0.3 built ([S25-LOG](../firmware/S25-LOG.md)) | done, 2026-12-21 |
 | Bench day 7 | section 4r: 2.0.3 on the robot, the pattern three of three, the cable is most of the twist ([BD7-LOG](../firmware/BD7-LOG.md)) | done, 2026-12-21 |
 | F4 | section 4s: fast data over Bluetooth, the twist with cable and robot apart, Q58's cause, 2.0.4 built ([F4-LOG](../firmware/F4-LOG.md)) | done, 2026-12-21 |
-| **Next: bench day 8** | [BENCH-DAY-8](../firmware/BENCH-DAY-8.md): write 2.0.4, the plug out, the link read lying down, the pattern three times **without the USB cable**, recorded over Bluetooth | yes |
-| then, clean-room | the runs' heading: the robot's own twist while it rolls and turns; the drive's correction for its motor's strength (Q58), once two long drives are approved and recorded | no |
+| S26 | section 4t: Q62 decided, the two drives of 2 s planned for bench day 8, README and roadmap corrected; the robot's new look not started (reference pictures missing) | done, 2026-12-22 |
+| **Next: bench day 8** | [BENCH-DAY-8](../firmware/BENCH-DAY-8.md): write 2.0.4, the plug out, the link read lying down, the pattern three times **without the USB cable**, recorded over Bluetooth; then, with the owner's typed approval, two forward drives of 2 s, warm and cold | yes |
+| besides, bench mode, no robot | the robot's look again (S26's order): the style of 31638bc, close to the real robot, once the two reference pictures are in the private folder | no |
+| then, clean-room | the runs' heading: the robot's own twist while it rolls and turns; the drive's correction for its motor's strength (Q58), if bench day 8's two drives of 2 s were made and recorded; Q62's decisions into `firmware/QUESTIONS.md` | no |
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
 
 **Later, after 2.0.0 balances (the owner's list, 2026-12-20; not before):** the GPU (RTX 4090) for simulations; the OLED. (The model with bare spinning wheels, the demo page, GPU renders and the lighter CI are done, S24.)
@@ -464,14 +478,20 @@ The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadma
 
 **Next: bench day 8 (`.\bench.ps1`, a new conversation, the owner at the robot)**
 
-> Read .claude/CLAUDE.md, docs/development/LEDGER.md (sections 4r, 4s and 5) and the owner's local ledger, then lead docs/firmware/BENCH-DAY-8.md step by step. No forks, subagents or parallel workers.
+> Read .claude/CLAUDE.md, docs/development/LEDGER.md (sections 4r, 4s, 4t and 5) and the owner's local ledger, then lead docs/firmware/BENCH-DAY-8.md step by step. No forks, subagents or parallel workers.
 > Before the robot: fill_and_build.py must say GO with 2.0.4's sum from the ledger (81,024 bytes, c8705674...53d3e); if `git diff --stat 7ef4a71 -- firmware` shows a change, read out the sum it prints instead.
-> The write needs my flash approval and a typed yes on the day. Then: plug out with the switch off, the link lying down (write down the rate that arrives), the test pattern three times without the cable.
-> No balance-point holds, drives of 1 s only, no run with the cable in. Afterwards: export, import into the data pack, compare with 1.0.0, findings, ledger.
+> In the simulator: does the app hold forward for 2 s in a 30 s run as it is? If not, say so and leave step 4 out; change nothing in the app for it.
+> The write needs my flash approval and a typed yes on the day. Then: plug out with the switch off, "Fast data without the cable" on (CoS, Q62), the link lying down (write down the rate that arrives), the test pattern three times without the cable.
+> Then step 4, only after I typed my approval of two forward drives of 2 s that day and only with the fast data arriving: one straight after the third pattern (warm), one after a rest of at least 30 minutes (cold), one try each. A firmware stop there is data, not a failure.
+> No balance-point holds, in the pattern drives of 1 s only, no run with the cable in. Afterwards: export, import into the data pack, compare with 1.0.0 (the three patterns only), findings, ledger.
 
 **After it: the clean-room session on its data (plain `claude`, a new conversation, no robot)**
 
 > Read .claude/CLAUDE.md, docs/development/LEDGER.md (sections 4s and 5), docs/firmware/F4-LOG.md and bench day 8's findings. No forks, subagents or parallel workers. No robot, no flashing.
 > 1. From the fast-data runs: the robot's own twist while it rolls and turns (twist.py, judged by Q59), and the turns' time against the model.
-> 2. Q58: if two long drives were approved and recorded, give the drive a correction for its motor's strength; else leave the law alone.
-> 3. Q62 as the owner decided it.
+> 2. Q58: if bench day 8's two drives of 2 s were made and recorded, give the drive a correction for its motor's strength; else leave the law alone.
+> 3. Copy S26's CoS decisions (ledger, section 4t) into firmware/QUESTIONS.md: Q62 = no new frame, 9600 baud stays, the step down to 25 a second by itself, the switch on for bench day 8; the two drives of 2 s as planned and as made.
+
+**Besides: the robot's look (`.\bench.ps1`, a new conversation, no robot)**
+
+> S26's order again, its second part only (the documents are done, ledger section 4t): the S24 look is rejected; back to the style of 31638bc, close to the real robot. First check that the two reference pictures the order names are in the private folder's reference folder; if either is missing, say so and stop. Nothing under firmware/ may change.

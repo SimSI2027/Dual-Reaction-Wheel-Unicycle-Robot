@@ -57,7 +57,9 @@ a Windows app and a Python toolkit that talk to it over Bluetooth, its protocol 
 
 These are kit robots sold under several names. Yours may look the same and run different firmware. The app
 checks what it can (telemetry format, battery, settings), but **check the protocol notes against your
-robot before you send anything**. No firmware is changed, ever: nothing here can flash a chip.
+robot before you send anything**. The app and the toolkit never change a robot's firmware: neither can write to a chip.
+The project's own open firmware in [`firmware/`](firmware/README.md) is another matter: it is built here to be written to a chip, and it has been
+written to our unicycle, over USB, each time after its owner's approval on the day. The tool that wrote it is not in this repository.
 
 ## Run from source
 
@@ -153,8 +155,9 @@ and copies a chip's program without ever writing to it. All commands: [toolkit/R
 Read the vendor's apps, listen to the robot in known positions, try three known command families, and when nothing moved, read the
 robot's own program through the chip's ROM bootloader (read-only) and follow it in Ghidra from the Bluetooth interrupt to the motors. The
 [methodology](docs/research/methodology.md) has the whole story, the [development log](docs/development/development-log.md) what each step
-taught. No vendor code, app or firmware is in this repository. The open firmware in [`firmware/`](firmware/README.md) (never run on a robot yet) is our
-own work, written under [clean-room rules](docs/firmware-spec/CLEANROOM.md).
+taught. No vendor code, app or firmware is in this repository. The open firmware in [`firmware/`](firmware/README.md) is our
+own work, written under [clean-room rules](docs/firmware-spec/CLEANROOM.md). It has run on our unicycle since 2026-12-20; version 2.0.3 is on it
+since 2026-12-21 ([state of the project](docs/development/LEDGER.md)).
 
 ## Documentation
 
@@ -171,10 +174,15 @@ The full index: [docs/](docs/README.md).
 
 The project is at 0.6.2, a preview; 1.0.0 is reserved for the showcase. Next, in this order:
 
-1. **Driving tests** with the unicycle and its reworked firmware (a private project with a command timeout, start checks and a parser
-   that cannot lock up). It is on the robot since 2026-12-14 and balances for 30 s with the app; turns on the spot are next.
-2. **Longer runs** and the four diagonals.
-3. **The bike's battery** and charger: the voltage collapses while the reaction wheel runs fast.
+1. **The open firmware on the unicycle.** Version 2.0.3 is on the robot since 2026-12-21 and played one fixed test pattern there three times
+   out of three: stand, drive forward and back for 1 s each, turns by 90°, stand; no fall and no stop by a rule. Next is a bench day with 2.0.4,
+   the same control law with fast data over Bluetooth, so that runs can be recorded without the USB cable, which caused most of the robot's twist.
+2. **Longer drives.** In simulation a drive of 2 s still ends in a stop by the firmware about once in 80, and no recording has a drive longer
+   than 1.1 s. Two recorded drives of 2 s come first, then the drive's law.
+3. **Updates over Bluetooth**: a signing key and a program that sends them. Until then the firmware is written over USB, by its owner.
+4. **The bike's battery** and charger: the voltage collapses while the reaction wheel runs fast.
+
+Not released yet, on `main`: the robot drawn in three dimensions in the app, replays there, and the pages of 0.7.0.
 
 Details and smaller open items: [docs/development/roadmap.md](docs/development/roadmap.md).
 

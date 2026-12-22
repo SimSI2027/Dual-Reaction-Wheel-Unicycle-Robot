@@ -5,9 +5,11 @@ and puts the bike check (number 3 here) first.
 
 ## 1. Unicycle: driving test
 
-Supervised runs with the app's calm settings: forward, back, spins and the four diagonals (never run
-yet), longer runs, carpet. Then decide which movements can leave supervised verification. Still
-untested: a Bluetooth drop during a run (the app's side of it was corrected in 0.5.1 and 0.5.2, in the simulator only).
+Supervised runs: forward, back, turns and the four diagonals (never run yet), longer runs, carpet. Then decide which
+movements can leave supervised verification. With the open firmware (section 2) the robot has driven forward and back for 1 s
+and turned by 90° at a time, in one fixed test pattern, three times out of three on bench days 6 and 7 (2026-12-21). Not yet:
+the diagonals, drives longer than about 1 s, a full turn in one go, carpet. A cut link was tried on the robot: the reworked
+and the open firmware switched the motors off 3.0 s after the last frame; that is a backup, and the power switch stays the only sure stop.
 
 ## 2. Unicycle: open firmware
 
@@ -22,10 +24,16 @@ removes that. It needs a firmware change.
 4. On the robot: **written on 2026-12-14; balances**, and its stops work there: the stop key, a damaged frame, a cut link (3.0 s), its own speed stop
    ([findings](../devices/unicycle/findings.md)). Open: the stop on a frozen sensor, calibrating its sideways zero, turns (360° on the spot).
 
-**Nothing in this repository writes firmware**, and its safety rules forbid it again since that session.
+**Nothing in this repository writes firmware.** Every write since then was made on a bench day, over USB, with a tool kept outside the
+repository, and each needed the owner's approval typed on that day. The app and the toolkit cannot write to a chip.
 
-**The open firmware** (in `firmware/`; 2.0.0 on the robot since 2026-12-20, 2.0.2 and then 2.0.3 since 2026-12-21) was reviewed on 2026-12-19 and found fit for a first supervised stand. What comes next, in order:
-[bench day 4](../firmware/BENCH-DAY-4.md) (the sensor's delay is computed now, not measured: [F2](../firmware/F2-LOG.md)), then the [clean-room plan](../firmware/PLAN-F1.md).
+**The open firmware** (in `firmware/`; 2.0.0 on the robot since 2026-12-20, 2.0.2 and then 2.0.3 since 2026-12-21). 2.0.3 stays on the robot until the next bench day. What comes next, in order
+([ledger](LEDGER.md), section 5):
+
+1. [Bench day 8](../firmware/BENCH-DAY-8.md): 2.0.4 (2.0.3's control law with fast data over Bluetooth) written to the robot, the test pattern three times
+   without the USB cable, then two recorded forward drives of 2 s, one warm and one cold, if the owner approves them on the day.
+2. A clean-room session on that day's data: the robot's own twist while it rolls and turns, and the drive's correction for its motor's strength.
+3. The rest of the bench and upright tests, a signing key and a sender for updates over Bluetooth, one approval at a time.
 
 ## 2a. The app, 0.7.0: the robot on the screen
 
