@@ -67,13 +67,14 @@
             </ui:CardControl.Icon>
             <ui:CardControl.Header>
                 <StackPanel>
-                    <TextBlock Style="{StaticResource Text.Body}" Text="Start cue and warning sounds" />
-                    <TextBlock Style="{StaticResource Text.Caption}" Text="A rising tone at the moment to let go, and a falling tone if a reaction wheel runs away. The screen always shows both." />
+                    <TextBlock Style="{StaticResource Text.Body}" Text="Start cue, warning and end sounds" />
+                    <TextBlock Style="{StaticResource Text.Caption}" Text="A rising tone at the moment to let go, and a falling tone if a reaction wheel runs away. Before a run's planned end a beep at 3, 2 and 1 seconds, then one long tone; a short low buzz when anything stops a run early. The screen always shows all of it." />
                 </StackPanel>
             </ui:CardControl.Header>
             <StackPanel Orientation="Horizontal">
-                <ui:Button Margin="{StaticResource Gap.Right.M}" Command="{Binding TestSoundCommand}" Content="Play" IsEnabled="{Binding CueSoundOn}" AutomationProperties.Name="Play the start cue sound" />
-                <ui:ToggleSwitch IsChecked="{Binding CueSoundOn}" AutomationProperties.Name="Start cue and warning sounds" />
+                <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding TestSoundCommand}" Content="Play" IsEnabled="{Binding CueSoundOn}" AutomationProperties.Name="Play the start cue sound" />
+                <ui:Button Margin="{StaticResource Gap.Right.M}" Command="{Binding TestEndBeepCommand}" Content="Play end beeps" IsEnabled="{Binding CueSoundOn}" AutomationProperties.Name="Play the end beeps: three, two, one, the end tone, then the stop sound" ToolTip="3, 2, 1, the end tone, then the sound of a run stopped early. Listen from where you will stand." />
+                <ui:ToggleSwitch IsChecked="{Binding CueSoundOn}" AutomationProperties.Name="Start cue, warning and end sounds" />
             </StackPanel>
         </ui:CardControl>
         <ui:CardControl Margin="{StaticResource Gap.CardRow}">

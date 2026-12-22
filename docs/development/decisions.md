@@ -688,3 +688,20 @@ The replay of 0.7.0 feeds the status lines of a recording to the simulator, at f
 - **The open firmware's C files are compiled to WebAssembly**, with the fitted plant beside them. A rewrite in JavaScript would be a second control law that nobody tests. `web/check.py` plays one run in the firmware's own harness and in the page's robot: every step is the same.
 - **Built in CI and published from there** (`pages.yml`); no built file is committed. A change of the firmware changes the page, and a page whose robot falls is not published.
 - **No package manager's bundle, no fonts, no counters**: three.js is copied as it is, and the page's content policy forbids every other origin.
+
+## 53. The end beep tells, and decides nothing (2026-12-22)
+
+The owner stands a few metres from the PC in a run, the controller in hand, eyes on the robot. A run that ends by its time limit or with the test pattern drops the robot with no warning there; and a
+run that a rule stopped looks the same from that distance.
+
+- **Three kinds of sound, each one thing.** A short high beep at 3, 2 and 1 s before a *planned* end (the run's time limit; the end of the test pattern's last step); one long tone, a fifth higher, at that
+  end; a short low double buzz when *anything else* ends the run. Chosen against the two sounds there were: single notes where "release now" rises and the warning falls, above the first and below the
+  second, the buzz rough where everything else is smooth, and all three at more than twice their level.
+- **What is planned is the controller's word**, not the page's guess: a run's end event says `Planned` for exactly two reasons ("time limit", "test pattern done"), and `PlannedEndIn` is the smaller of
+  the run's time left and the pattern's last step's. Both only read. No frame, limit, gate or moment of a stop changed, and the pattern's and the run limit's tests pass untouched.
+- **A run stopped early gets no countdown.** With the run over there is nothing to count, so a stop at 2.5 s to go plays the buzz and neither "2", "1" nor the end tone. A beep more than half a second
+  late is left out: a late beep would count wrongly.
+- **A run of 3 s does not beep as it starts**: it beeps at 2 and 1.
+- **Its own clock.** `RunEndSignal` (Core) decides, on any clock, which is how it is tested; `EndBeep` (App) looks every 25 ms on a timer of its own, not the screen's, so a busy picture cannot delay a
+  beep; the end's sound is started from another thread, so the thread that ends the run never waits for a loudspeaker. It holds a reading and a sound, never the safety controller (`EndBeepTests`).
+- **It follows the one sound setting.** A second switch would be one more thing to have wrong on a bench day. The screen shows the same: the time left, and who stopped the run.

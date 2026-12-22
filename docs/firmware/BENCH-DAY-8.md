@@ -1,14 +1,15 @@
 # Bench day 8
 
 Written in F4 (2026-12-21, clean-room, no robot; [F4-LOG](F4-LOG.md)); changed in S26 (2026-12-22, CoS decisions for the owner: the fast data is switched on, and
-two forward drives of 2 s are added) and in S27 (2026-12-22, CoS decision: the cold drive comes first, before the patterns, and no rest is needed).
+two forward drives of 2 s are added), in S27 (2026-12-22, CoS decision: the cold drive comes first, before the patterns, and no rest is needed) and in S28
+(2026-12-22, the owner's order: the runs are made on a larger hard floor, the controller in your hand, and the PC beeps before and at every end of a run).
 **One write over USB, the plug out, the link read lying down; then, if you approve them on the day, a forward drive of 2 s with the robot rested (cold); the test
 pattern three times without the cable, recorded over Bluetooth; and straight after the third pattern the second forward drive of 2 s (warm).** About 25 minutes at
 the robot once 2.0.4 is on it. The owner's rule: minimal testing; what can be read from data is not asked of the robot.
 **No balance-point holds**: the balance point is a fixed property of the robot, the app keeps the stored one.
 
-**What you do on the day:** type the flash approval, and a yes after the checksum was read out; pull the USB plug with the switch off; confirm the arming checklist
-point by point before each run; hold the robot up and let go, three times. The app does the rest. For the two drives of 2 s (steps 3 and 5): type your approval
+**What you do on the day:** type the flash approval, and a yes after the checksum was read out; pull the USB plug with the switch off; carry the robot and its mat
+to the larger hard floor; confirm the arming checklist point by point before each run; hold the robot up and let go, three times. The app does the rest. For the two drives of 2 s (steps 3 and 5): type your approval
 of both before the first, and hold it up and let go twice more.
 
 Approved and still standing (CLAUDE.md): the automatic test pattern (2026-12-21: runs of up to 420 s, the app playing its one fixed pattern with no key held after one
@@ -22,6 +23,18 @@ and not started; firmware 2.0.4 then sends 50 small frames a second beside its s
 run 1 of bench day 7 did: five lines a second, no heading.
 
 The power switch is the only sure stop. You = the owner, alone at the robot. PC = the bench session.
+
+## New in S28: a larger floor, the controller in your hand, and the end beep
+
+- **Where the runs are made.** After the write, with **the plug out and the switch off**, you carry the robot and its mat to a larger hard floor (step 1). **The same
+  spot for every run of the day**; the PC writes down which floor it is (wood, tile, vinyl, concrete) and how far from the PC. The PC stays where it is.
+- **Your stop there is B on the controller**, which you keep in your hand in every run. Space and Esc work only at the PC, a few metres away. The power switch is
+  still the only sure stop.
+- **The end beep.** Before every planned end of a run (its time limit, the end of the test pattern) the PC beeps **at 3, 2 and 1 s**: three short high beeps, a
+  second apart. **At the end itself: one long, higher tone.** The stop is sent with it and the robot falls onto its mat: step back at the beeps, never catch it.
+  **A short low double buzz** means something stopped the run early (lean, a wheel too fast, the link, the battery, B, Space, Esc, the firmware): it falls at once.
+  A run that is stopped early gets no countdown. The sounds follow the app's setting "Start cue, warning and end sounds" (on), and the screen shows the same.
+- **Checked lying down before the first run, from that spot** (step 2): B stops, the link holds, and you hear the beeps.
 
 ## What is on trial: open firmware 2.0.4
 
@@ -67,6 +80,8 @@ The sum holds for the commit this page is in. Any later change under `firmware/c
 - [ ] `python firmware/scripts/test_pattern.py` and `python firmware/scripts/test_fast_data.py --runs 6` say ok.
 - [ ] CI is green on this commit, but for the soak (red since S25, Q58: drives of 2 s; today's two are steps 3 and 5).
 - [ ] The app is built from this commit (`.\build.ps1 -Test`).
+- [ ] The app's settings: "Start cue, warning and end sounds" on, and Windows' volume up (the beeps are tried from the spot in step 2). A controller is plugged in
+  or paired, and the app's Drive page shows it: B is your stop at the robot.
 - [ ] The app's settings: "Open firmware 2.x" on, **"Fast data without the cable" on** (the CoS decision above; it cannot be changed while armed), supervised
   verification on, recording on, *Start by itself* off, "Bench day" off. On the Drive page, *Turn on the spot by*: "Play the test pattern by itself" off for the
   drives of steps 3 and 5 (run limit 30 s), on for step 4 (420 s, three runs).
@@ -85,15 +100,21 @@ out the sum, you type your yes; it writes, reads back, leaves the loader; **do n
 hands off for 20 s: nothing moves, the fourth settings page says **2.0.4**, battery at least 23.5 V, longest step at most 2.0 ms. The first three settings pages read
 720 900 600 100 10, 620 560 200 250 300 and 60 20 10 90 25, as with 2.0.3.
 
-**Then: switch off, pull the plug at the robot, coil the cable away from the mat, switch on**, and wait for the app to read 2.0.4 again over Bluetooth. The plug is
-changed only with the switch off, and it stays out for the rest of the day.
+**Then: switch off, pull the plug at the robot, and leave the cable where it is.** The plug is changed only with the switch off, and it stays out for the rest of the day.
+
+**Then, still switched off: carry the robot and its mat to the larger hard floor.** Lay the mat down, the robot lying on it, with two metres clear all round
+(the drives of steps 3 and 5 need the way in front clear). **This is the spot for every run today**: do not move the mat between runs. Tell the PC which floor it
+is and about how many metres it is from the PC; the PC writes both into the day's notes. Take the controller with you. **Switch on there**, and wait for the app to
+read 2.0.4 again over Bluetooth.
 
 Not good (another sum, NO GO, something moves, "on trial" after two minutes, other gains): as "When something is not good" in BENCH-DAY-4. Nothing more today.
 
-## Step 2: the link, lying down, before the first run
+## Step 2: lying down at the new spot, before the first run: the link, the stop with B, the beep
 
-Robot lying on its side, wheels free, hands off. Arm it as for a run (the checklist, point by point; *Start by itself* is off, so nothing starts). The app asks for
-the fast data only while armed.
+Robot lying on its side on the mat at the day's spot, wheels free, hands off; you stand where you will stand in the runs, the controller in your hand. Arm it as
+for a run (the checklist, point by point; *Start by itself* is off, so nothing starts). The app asks for the fast data only while armed.
+
+**The link, from there:**
 
 | Within 10 s of arming | Good | If not |
 |---|---|---|
@@ -103,7 +124,18 @@ the fast data only while armed.
 | The status line | five a second as always, battery and angles alive, no "garbled" in the journal | more than one garbled line in the 20 s: switch "Fast data without the cable" off (disarmed), go on without, and say so in the notes |
 | Firmware page, longest step | at most 2.0 ms | above: nothing more today |
 
-Disarm. Write the rate and the counts into the day's notes: **this is the Bluetooth data rate reached on the real link.**
+Write the rate and the counts into the day's notes: **this is the Bluetooth data rate reached on the real link**, at this distance.
+The status line must stay at five a second for a whole minute with you standing at the spot: if the app says "Stale", "Reconnecting" or "Connection lost" even once,
+the spot is too far from the PC. Move the mat nearer (switched off), and read the link again from there.
+
+**B stops it, from there:** still armed, lying, nothing started: press **B** on the controller. Good: the app's journal names the controller's B button as the
+stop, the stop is sent, and the app is disarmed, within a second. Not good (nothing happens, or late): no run until it does. Check that the controller is on and that the
+app's window is the one in front; without a working B at the robot there are no runs today.
+
+**The beep, from there:** the PC presses "Play end beeps" in the app's Settings. You hear, in this order: three short high beeps a second apart, one long higher
+tone, then, after a pause, a short low double buzz. Say what you heard. Not heard clearly over the room's noise: Windows' volume up, or the PC's loudspeaker turned
+towards the spot, and once more. Not heard at all: the runs can still be made (the screen shows the same and the stops do not depend on it), but then you watch the
+time yourself; the PC says so in the notes.
 
 ## Step 3: the cold drive: forward for 2 s, the robot rested (only with your typed approval on the day)
 
@@ -124,13 +156,15 @@ much more weakly the warm drive motor answers than the cold one. They change not
   the robot are clear, and you stand beside its way, not in it.
 - **The drive is one run**: run limit 30 s, "Play the test pattern by itself" **off**. Armed by the checklist, started by one hand release as always. It stands for
   10 s; then forward is held for 2 s through the app's own forward control and let go (no new frame: the approved forward direction, sent again while it is held, as a
-  held key is); it stands until the 30 s end the run. One drive in a run, forward only, no turn, nothing else sent.
+  held key is); it stands until the 30 s end the run: **beeps at 27, 28 and 29 s, the long tone at 30 s, and it falls**. One drive in a run, forward only, no turn,
+  nothing else sent.
 - **One try.** A start refused, or ended in the hands, is no try.
 - **A stop by the firmware in this drive is data, not a failure**: it does not count against 2.0.4, and the recording of it is what was wanted. Let it fall, switch
   off, tell the PC what you saw. The drive is not repeated to "get a good one". The same holds for a stop by the app.
 - **A stop in the cold drive does not cancel the patterns**: switch on again and go on with step 4. **Unless something moved that should not have** (a wheel that
   ran with the motors off, a start nobody asked for, a robot that did not stop on a stop): then nothing more today.
-- Space, Esc, B, STOP, a spoken "stop" and the power switch stop it as always. Stop it yourself if it runs towards anything.
+- **B on the controller in your hand**, Space, Esc, STOP, a spoken "stop" and the power switch stop it as always. Stop it yourself if it runs towards anything.
+  A short low double buzz from the PC says the run was stopped, by you or by a rule.
 
 The PC reads from the recording, before step 4: the drive wheel's speed against the 8 asked for, the drive motor's command, the lean front to back, how far it
 went, and how the run ended. Nothing is judged good or bad here. Then "Play the test pattern by itself" goes **on** again, with 420 s.
@@ -138,7 +172,8 @@ went, and how the run ended. Nothing is judged good or bad here. Then "Play the 
 ## Step 4: the test pattern, three times, no cable
 
 The same pattern, the same rules as on bench days 6 and 7: one hand release starts it; stand 10 s, forward 1 s, back 1 s, 90° left, 90° right, four quarter turns
-left, stand 60 s; Space, Esc, B, STOP, a spoken "stop" and every stop of the app and the firmware end it at once, and then nothing more of it is sent. The app counts
+left, stand 60 s; **in the last 3 s of that minute the PC beeps three times, and with the long tone the stop is sent and it falls**; B (in your hand), Space, Esc,
+STOP, a spoken "stop" and every stop of the app and the firmware end it at once (the short low double buzz), and then nothing more of it is sent. The app counts
 to three whole runs. At most three tries for each run; a refused start or a start ended in the hands is no try.
 
 - **In the pattern, drives of 1 s only** (the pattern's own), and no drive is held longer by hand in these three runs. The two drives of 2 s (question Q58)
@@ -147,9 +182,10 @@ to three whole runs. At most three tries for each run; a refused start or a star
 - **Watch first, and stop it yourself if you do not like it**: the first forward second, the turns (a burst is 25°, up to 90 °/s for a moment), the 60 s at the end.
   Stand clear of the reaction wheels. If anything moves that should not: let it fall, switch off.
 
-**Before each run**, read aloud: glasses on; mat on the hard floor, two metres clear, nobody else in the room; **the USB cable out and away from the mat**; app says
-recording, supervised, "Test pattern" on with 420 s, "Bench day" off; battery at least 23.5 V; you know: open on "GO", step back, never grab it, stand clear of the
-reaction wheels; you say "go".
+**Before each run**, read aloud: glasses on; **the mat on the day's spot, not moved**, two metres clear, nobody else in the room; **the USB cable out** (it stayed
+at the PC); **the controller in your hand, B is the stop**; app says recording, supervised, "Test pattern" on with 420 s, "Bench day" off, sounds on; battery at least
+23.5 V; you know: open on "GO", step back, never grab it, stand clear of the reaction wheels; three beeps and a long tone = its planned end, it falls; a short low
+buzz = it was stopped; you say "go".
 
 ## What is good, read from each recording before the next run
 
@@ -205,7 +241,8 @@ it is what the twist without a cable (Q56) and the turns are fitted to next.
 
 - **2.0.4 stays** if the three runs were made and nothing moved that should not have; otherwise **2.0.3 goes back** (a typed yes, its sum above). Which firmware is on
   the robot goes into the ledger. What happened in the two drives of 2 s does not change that.
-- You: switch off. The PC: the app's recordings and `build/bench-day-6/` copied, the session into the data pack, ledger and log.
+- You: switch off. The PC: the app's recordings and `build/bench-day-6/` copied, the session into the data pack, ledger and log, with the day's floor, the
+  distance to the PC, the link's rate there, and whether B and the beeps were good from the spot.
 
 ## Not today
 

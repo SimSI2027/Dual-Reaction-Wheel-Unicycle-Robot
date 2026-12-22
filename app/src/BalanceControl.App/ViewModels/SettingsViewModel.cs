@@ -39,10 +39,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     private bool _loading;
 
     private readonly CueSound _sound;
+    private readonly EndBeep _beep;
 
-    public SettingsViewModel(SettingsStore settings, ThemeController theme, SessionService session, LiveStatus live, CueSound sound)
+    public SettingsViewModel(SettingsStore settings, ThemeController theme, SessionService session, LiveStatus live, CueSound sound, EndBeep beep)
     {
         _sound = sound;
+        _beep = beep;
         _settings = settings;
         _theme = theme;
         _session = session;
@@ -161,6 +163,10 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [RelayCommand]
     private void TestSound() => _sound.PlayRelease();
+
+    /// <summary>The countdown, the end tone and the stop sound, as a run plays them: to hear from where one will stand.</summary>
+    [RelayCommand]
+    private Task TestEndBeep() => _beep.PlayAllAsync();
 
     [ObservableProperty] public partial string? KeyMessage { get; set; }
 

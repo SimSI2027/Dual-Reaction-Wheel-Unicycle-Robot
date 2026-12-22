@@ -9,6 +9,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **The end beep**: before every planned end of a run (its time limit, the end of the test pattern) the PC beeps at 3, 2 and 1 s, then plays one long, higher tone at the end itself; when anything else stops a run (lean, a wheel too fast,
+  the link, the battery, the firmware, B, Space, Esc) it plays a short low double buzz at once, and a run stopped early gets no countdown. Made to be heard a few metres from the PC and to be told from the start cue and the runaway warning.
+  It follows the sound setting; "Play end beeps" in Settings plays all of it. It only tells: no run ends sooner or later for it. Tried in the simulator ([decision 53](docs/development/decisions.md)).
 - **Runs without the USB cable keep their data** (simulated and on an emulated chip; not on a robot yet): an open firmware from 2.0.4 on can send its angles, its **heading**, all three wheels and the motor commands over Bluetooth
   50 times a second, in frames of 13 bytes between the status lines ([protocol](docs/firmware-spec/02-protocol.md#fast-data-bluetooth)). Behind the experimental switch "Fast data without the cable", off by default, the app asks for it
   while armed, shows the heading on the Dashboard and the Telemetry page, records every frame and exports such a run at 50 rows a second. If frames go missing it asks for 25 a second, then for none. No new frame is sent, and the

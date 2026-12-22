@@ -17,6 +17,9 @@ public sealed class RunEndedEventArgs(TimeSpan ran, string? fault) : EventArgs
 
     /// <summary>Set when a limit of the bench day setting ended it.</summary>
     public BenchDayStop? BenchDay { get; init; }
+
+    /// <summary>The run came to its planned end: its time was over, or the test pattern was played. Everything else stopped it early.</summary>
+    public bool Planned { get; init; }
 }
 
 /// <summary>
@@ -891,7 +894,7 @@ public sealed partial class SafetyController
         _running = false;
         EndPatternLocked();
         fault ??= _runFault;
-        _endedEvent = new RunEndedEventArgs(_time.GetElapsedTime(_runStartedAt), fault) { BenchDay = _benchDayStop };
+        _endedEvent = new RunEndedEventArgs(_time.GetElapsedTime(_runStartedAt), fault) { BenchDay = _benchDayStop, Planned = reason is "time limit" or "test pattern done" };
         _outcome = OutcomeLocked(reason, fault);
         _runFault = null;
         _startByFrame = false;
@@ -1048,6 +1051,33 @@ public sealed partial class SafetyController
     {
         var left = RunLimitLocked(_link?.Profile ?? _telemetry.Profile) - _time.GetElapsedTime(_runStartedAt);
         return left > TimeSpan.Zero ? left : TimeSpan.Zero;
+    }
+
+    /// <summary>
+    /// How long until the run in progress comes to its planned end: its time limit, or the end of the test pattern's last step where that
+    /// comes first. Null outside a run. For the end beep; it only tells, and nothing here decides when a run ends.
+    /// </summary>
+    public TimeSpan? PlannedEndIn
+    {
+        get
+        {
+            lock (_gate)
+            {
+                if (!_running)
+                {
+                    return null;
+                }
+
+                var left = RunRemainingLocked();
+                if (_pattern is { } pattern && _patternStep is { } at && at == pattern.Steps.Count - 1 && pattern.Steps[at] is { Action: not PatternAction.Turn } last)
+                {
+                    var step = last.For - _time.GetElapsedTime(_patternStepAt);
+                    left = step < left ? step : left;
+                }
+
+                return left > TimeSpan.Zero ? left : TimeSpan.Zero;
+            }
+        }
     }
 
     private void RaiseRunEvents()

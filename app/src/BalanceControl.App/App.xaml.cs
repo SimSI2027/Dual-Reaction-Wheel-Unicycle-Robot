@@ -156,6 +156,11 @@ public partial class App
             safety.CountdownCue += (_, cue) => owner.FollowCountdown(cue.Text);
             var runs = sp.GetRequiredService<RunLog>();
             safety.RunEnded += (_, e) => _ = runs.SaveAsync(e.Ran);
+
+            // The end beep reads how long the run still has and is told of its end. It has no way to end one.
+            var beep = sp.GetRequiredService<EndBeep>();
+            safety.RunEnded += (_, e) => beep.RunEnded(e.Planned);
+            beep.Watch(() => safety.PlannedEndIn);
             return safety;
         });
 
@@ -197,6 +202,7 @@ public partial class App
         services.AddSingleton<ReplayService>();
         services.AddSingleton<ThemeController>();
         services.AddSingleton<CueSound>();
+        services.AddSingleton<EndBeep>();
         services.AddSingleton<DemoOwner>();
         services.AddSingleton<LiveStatus>();
         services.AddSingleton<JournalFeed>();

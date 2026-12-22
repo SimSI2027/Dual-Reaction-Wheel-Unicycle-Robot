@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-22, session S27 (section 4u: bench day 8's order changed, the cold drive first; the robot's look made again from the real robot's shapes). **Open firmware 2.0.3 is on the robot and stays until bench day 8** (79,360 bytes, SHA-256 `a7037c1743857590e7cd7a9e68fe44d7663f4a9e581b8d56e1c36f6c6e43ddab`). **The next firmware is 2.0.4, built, not on the robot: 81,024 bytes, SHA-256 `c8705674537bc05fbaa31d6115703768aa82c9d1dcd25e37c8c7ee4208853d3e`** (`build/bench-day-6/open-firmware-2.0.4-whole-chip.bin` out of `fill_and_build.py`; the sum holds while `firmware/` is as in commit `7ef4a71`). It is 2.0.3's control law, the same motor commands tick for tick, with the **fast data over Bluetooth** (50 frames a second on the emulated chip, 95 % of the link; the real module unproven). Runs are made without the USB cable. **Next: bench day 8** ([BENCH-DAY-8](../firmware/BENCH-DAY-8.md), section 6), with the fast data switched on and, after the three patterns, two forward drives of 2 s if the owner approves them that day (section 4t); each write needs the owner's flash approval on the day. The robot is switched off.
+Last update: 2026-12-22, session S28 (section 4v: the end beep; bench day 8 on a larger hard floor with the controller in hand). **Open firmware 2.0.3 is on the robot and stays until bench day 8** (79,360 bytes, SHA-256 `a7037c1743857590e7cd7a9e68fe44d7663f4a9e581b8d56e1c36f6c6e43ddab`). **The next firmware is 2.0.4, built, not on the robot: 81,024 bytes, SHA-256 `c8705674537bc05fbaa31d6115703768aa82c9d1dcd25e37c8c7ee4208853d3e`** (`build/bench-day-6/open-firmware-2.0.4-whole-chip.bin` out of `fill_and_build.py`; the sum holds while `firmware/` is as in commit `7ef4a71`). It is 2.0.3's control law, the same motor commands tick for tick, with the **fast data over Bluetooth** (50 frames a second on the emulated chip, 95 % of the link; the real module unproven). Runs are made without the USB cable. **Next: bench day 8** ([BENCH-DAY-8](../firmware/BENCH-DAY-8.md), section 6), with the fast data switched on and, after the three patterns, two forward drives of 2 s if the owner approves them that day (section 4t); each write needs the owner's flash approval on the day. The robot is switched off.
 
 ## 1. Current state
 
@@ -21,7 +21,7 @@ It stops mistakes, not a program written to get round it. The clone the firmware
 **On `main`, not released:** the [countdown start](../guides/countdown-start.md) for the unicycle, a third experimental setting, off by default: Enter or a click begins it,
 the voice says which way to lean and counts three, two, one, go; the balance window is unchanged ([decisions](decisions.md) 46). Group A of the work plan (section 4d). **"Bench day"** (S20, [decisions](decisions.md) 48), a fourth: stricter stops, shown and spoken. It was on in the four runs of 19 December and none reached its limits; its stops themselves were seen in the simulator only. **And the new pages of 0.7.0** (section 4h).
 
-**Tests:** 1139 C#, 619 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
+**Tests:** 1170 C#, 619 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
 CI also measures the coverage of the safety core (90 % of its lines).
 
 **GitHub:** `main` and the `v*` tags are protected (no force push, no deletion), Dependabot opens pull requests, nothing merges by itself.
@@ -436,6 +436,21 @@ Log: [F4-LOG](../firmware/F4-LOG.md). Not released.
 - **Screenshots**: the eleven of `docs/screenshots` that show the unicycle, and four of `docs/design/screens` (the first screen, About, the robot from behind, the conductor's hold), were taken again with the app's screenshot run (simulator). The other pictures of [S22-LOG](S22-LOG.md) are left as that day's record.
 - **Seen, not looked into**: switching the app's theme from light to dark while it runs left the surfaces light until the app was started again (dark to light was fine). It was started in each theme for the looks above. Not caused by this session's changes as far as can be told: only a picture's crop changed in the theme files.
 
+## 4v. S28 (2026-12-22; bench mode, unattended, no robot, nothing flashed)
+
+- **The end beep** (the owner's order; [decision 53](decisions.md)). Before every planned end of a run (its time limit, the end of the test pattern's last step) the PC beeps at 3, 2 and 1 s, then plays one long, higher tone at the end itself.
+  Anything else that ends a run (lean, a wheel too fast, the link, the battery, the firmware, B, Space, Esc, a refused start) plays a short low double buzz at once; a run stopped early gets no countdown. It follows the one sound
+  setting ("Start cue, warning and end sounds"); "Play end beeps" in Settings plays all of it for the check from the spot.
+  - **Nothing the app sends, and no moment of a stop, changed.** The controller got two things that only read: `PlannedEndIn` and the run-end event's `Planned` (true for "time limit" and "test pattern done" only). `RunEndSignal` (Core) decides which sound is due;
+    `EndBeep` (App) plays it on a timer of its own, every 25 ms, not on the screen's thread.
+  - **Decided here, for the owner to overrule**: a run of 3 s beeps at 2 and 1 only (not as it starts); a beep more than half a second late is left out; a refused start plays the stop sound; a direction key that takes the test pattern over
+    cancels its countdown, and the run limit's own comes later; the sounds are single notes of 1047 Hz (0.13 s) and 1568 Hz (0.9 s) and a 233 Hz buzz (two of 0.09 s), at more than twice the level of the two older sounds; one setting for all sounds.
+  - **Tested on the clock**: 31 new tests (1170 C#), among them every kind of stop at 7.4 s of a 10 s run (after the beep at 3: the buzz, and neither 2, 1 nor the end tone), the whole test pattern, and the app's own timer in real time.
+  - **Seen in the app, simulator**: a 10 s run beeped 7.005, 8.002 and 9.002 s after its start, the end tone came 1 ms after the run ended and 47 ms before the stop frame was on the line; a run stopped by the wheel limit buzzed at once. **Nobody has heard them yet from across a room**: that is bench day 8's check.
+- **[BENCH-DAY-8](../firmware/BENCH-DAY-8.md)** (the owner's order): after the write, with the plug out and the switch off, the owner carries the robot and its mat to a larger hard floor; **the same spot for every run, the floor and its distance to the PC written down**;
+  the controller is in the owner's hand and **B is the stop there**; step 2, lying down at that spot, now also checks that B stops, that the link holds from there for a minute, and that the beeps are heard. Every run's description says when it beeps.
+- Nothing under `firmware/` changed: `git diff --stat 7ef4a71 -- firmware` is empty, 2.0.4's sum holds.
+
 ## 5. Next, in this order
 
 **The open-firmware series** (owner's plan, 2026-12-14):
@@ -472,7 +487,8 @@ Log: [F4-LOG](../firmware/F4-LOG.md). Not released.
 | F4 | section 4s: fast data over Bluetooth, the twist with cable and robot apart, Q58's cause, 2.0.4 built ([F4-LOG](../firmware/F4-LOG.md)) | done, 2026-12-21 |
 | S26 | section 4t: Q62 decided, the two drives of 2 s planned for bench day 8, README and roadmap corrected; the robot's new look not started (reference pictures missing) | done, 2026-12-22 |
 | S27 | section 4u: bench day 8's order (the cold drive first, no rest), the app holds forward for 2 s (simulator), the robot's look made again from the real robot's shapes | done, 2026-12-22 |
-| **Next: bench day 8** | [BENCH-DAY-8](../firmware/BENCH-DAY-8.md): write 2.0.4, the plug out, the link read lying down, the pattern three times **without the USB cable**, recorded over Bluetooth. With the owner's typed approval of both that day: a **cold** forward drive of 2 s before the patterns, a **warm** one straight after the third | yes |
+| S28 | section 4v: the end beep; bench day 8 on a larger hard floor, the controller in hand | done, 2026-12-22 |
+| **Next: bench day 8** | [BENCH-DAY-8](../firmware/BENCH-DAY-8.md): write 2.0.4, the plug out, **the robot and its mat carried to a larger hard floor**, the link, B and the end beep checked lying down there, the pattern three times **without the USB cable**, recorded over Bluetooth. With the owner's typed approval of both that day: a **cold** forward drive of 2 s before the patterns, a **warm** one straight after the third | yes |
 | then, clean-room | the runs' heading: the robot's own twist while it rolls and turns; the drive's correction for its motor's strength (Q58), if bench day 8's two drives of 2 s were made and recorded; Q62's decisions into `firmware/QUESTIONS.md` | no |
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
 
@@ -500,9 +516,12 @@ The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadma
 
 **Next: bench day 8 (`.\bench.ps1`, a new conversation, the owner at the robot)**
 
-> Read .claude/CLAUDE.md, docs/development/LEDGER.md (sections 4r, 4s, 4t, 4u and 5) and the owner's local ledger, then lead docs/firmware/BENCH-DAY-8.md step by step. No forks, subagents or parallel workers.
+> Read .claude/CLAUDE.md, docs/development/LEDGER.md (sections 4r, 4s, 4t, 4u, 4v and 5) and the owner's local ledger, then lead docs/firmware/BENCH-DAY-8.md step by step. No forks, subagents or parallel workers.
 > Before the robot: fill_and_build.py must say GO with 2.0.4's sum from the ledger (81,024 bytes, c8705674...53d3e); if `git diff --stat 7ef4a71 -- firmware` shows a change, read out the sum it prints instead.
-> The write needs my flash approval and a typed yes on the day. Then: plug out with the switch off, "Fast data without the cable" on (CoS, Q62), the link lying down (write down the rate that arrives).
+> The write needs my flash approval and a typed yes on the day. Then: plug out with the switch off; still switched off I carry the robot and its mat to the larger hard floor: the same spot for every run, write down the floor and its distance to the PC.
+> I keep the controller in my hand: B is my stop there. "Fast data without the cable" on (CoS, Q62), sounds on. Before the first run, lying down at that spot: the link (write down the rate that arrives; it must hold for a minute),
+> B stops it, and I hear the end beep from there ("Play end beeps" in Settings: three short beeps, a long tone, then the short low buzz of a stopped run).
+> In every run the PC beeps at 3, 2 and 1 s before the planned end and plays the long tone at the end; the buzz means the run was stopped early. Tell me before each run when its beeps come.
 > Ask me then to type my approval of two forward drives of 2 s today, before the first one; without it leave steps 3 and 5 out. With it, and only with the fast data arriving:
 > step 3, the COLD drive, right after the link check, the robot rested: a run of 30 s, the pattern off, forward held about 2.2 s (the app holds it: tried in the simulator, S27), one try. A stop there is data and does not cancel the patterns, unless something moved that should not have: then nothing more today.
 > Step 4: the test pattern three times without the cable. Step 5, the WARM drive: straight after the third pattern, within two minutes, no rest, the robot stays on, one try.
