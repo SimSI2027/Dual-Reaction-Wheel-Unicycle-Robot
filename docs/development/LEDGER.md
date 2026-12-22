@@ -433,6 +433,9 @@ Log: [F4-LOG](../firmware/F4-LOG.md). Not released.
   - **What still differs from the real robot**: every size but the drive wheel and the sensor's height is an estimate by eye; the board is two plain boards with a few blocks; the battery is one grey block; no wires, no encoder discs, no switch, no sockets; the plates have no small holes; the belt's teeth are not drawn; which end is the front and which side has the belt are assumed.
 - **Checked**: the app's tests (1139 C#) and the toolkit's (619 Python) pass, the linter is clean; the app's Robot and Drive pages and the demo page were opened and looked at, in the light and the dark theme, with the wheels turning (the app in demo mode: the built-in 120 s run on the Robot page, a simulated run of 30 s on the Drive page; the demo page in a headless browser, `web/look.mjs`, all its checks ok).
 - Nothing under `firmware/` changed: `git diff --stat 7ef4a71 -- firmware` is empty, 2.0.4's sum holds.
+- **Screenshots**: the eleven of `docs/screenshots` that show the unicycle, and four of `docs/design/screens` (the first screen, About, the robot from behind, the conductor's hold), were taken again with the app's screenshot run (simulator). The other pictures of [S22-LOG](S22-LOG.md) are left as that day's record.
+- **Seen, not looked into**: switching the app's theme from light to dark while it runs left the surfaces light until the app was started again (dark to light was fine). It was started in each theme for the looks above. Not caused by this session's changes as far as can be told: only a picture's crop changed in the theme files.
+
 ## 5. Next, in this order
 
 **The open-firmware series** (owner's plan, 2026-12-14):
