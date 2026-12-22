@@ -86,6 +86,12 @@ public sealed record AppSettings
     /// <summary>Experimental: pages 5 and 6, the drive belt and turns by angle of the open firmware 2.x.</summary>
     public bool OpenFirmware { get; init; }
 
+    /// <summary>
+    /// Experimental: while armed, an open firmware from 2.0.4 on is asked for its fast data over Bluetooth (heading, wheel speeds, motor
+    /// commands, 50 times a second), which is what the USB cable carried. Needs <see cref="OpenFirmware"/>.
+    /// </summary>
+    public bool FastData { get; init; }
+
     /// <summary>Experimental: hands-on tests led by voice.</summary>
     public bool TestConductor { get; init; }
 
@@ -107,6 +113,7 @@ public sealed record AppSettings
     public IReadOnlyDictionary<string, object> ForRecording() => new Dictionary<string, object>
     {
         ["experimental_fw2"] = OpenFirmware,
+        ["fast_data"] = FastData,
         ["test_conductor"] = TestConductor,
         ["countdown_start"] = CountdownStart,
         ["bench_day"] = BenchDay,

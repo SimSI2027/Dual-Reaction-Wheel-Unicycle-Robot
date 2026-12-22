@@ -121,6 +121,17 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
     private double _frameAge; // seconds since the last frame that was understood
     private double _stickAge;
     private double _turnLeft; // degrees still to turn, positive = left
+
+    // The fast data of the open firmware from 2.0.4 on (firmware-spec PR-19): frames between the status lines.
+    private int _fast; // 0 off, 1 = 50 a second, 2 = 25 a second
+    private bool _flagsAsked;
+    private double _sinceFlags; // seconds since the last command 60
+    private double _fastAge; // seconds since the last frame that was understood, motors on or off
+    private int _tick; // control steps of 5 ms since it was switched on
+    private double _heading; // degrees, positive = turned left
+    private bool _fastStateTold;
+    private int _fastModeTold;
+    private int _fastSent;
     private double _calibrating; // seconds of a calibration so far
     private bool _locked;
     private double _zeroRoll = StoredZeroRoll;
@@ -164,7 +175,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
 
     public string Name => "JDY-31-SPP";
 
-    /// <summary>0: the program the robot came with. 202: the open firmware 2.0.2.</summary>
+    /// <summary>0: the program the robot came with. 202: the open firmware 2.0.2. From 204 on it sends its fast data when asked.</summary>
     public int FirmwareVersion
     {
         get
@@ -172,6 +183,21 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
             lock (_gate)
             {
                 return _version;
+            }
+        }
+    }
+
+    /// <summary>For tests of a link that does not carry the fast data: every so-manyth data frame is lost on the way; 0: none.</summary>
+    public int FastDataDropEvery { get; set; }
+
+    /// <summary>Frames of fast data a second it sends now: 0, 25 or 50.</summary>
+    public int FastDataRate
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _fast == 1 ? 50 : _fast == 2 ? 25 : 0;
             }
         }
     }
@@ -253,6 +279,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
             }
 
             _frameAge = 0;
+            _fastAge = 0;
             _framesSeen = true;
             if (data.Length == 5 && data[0] == 0x79 && data[1] == 0x62 && data[3] == 0x0A && data[4] == 0x0D)
             {
@@ -310,9 +337,11 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
                 break;
             case 8 when _extraPage > 0:
                 _extraPage = _page = 0;
+                _fast = 0;
                 break;
             case 8:
                 _page = (_page + 1) % _pages.Length;
+                _fast = 0;
                 break;
         }
     }
@@ -323,10 +352,19 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
         switch (command)
         {
             case 0x60:
+                // Again within a second while page 5 is shown: the next rate of the fast data (off, 50, 25, off). One by itself only shows the page.
+                if (_version >= UnicycleFirmware.FirstWithFastData && argument == 0 && _extraPage == 5 && _flagsAsked && _sinceFlags < 1)
+                {
+                    _fast = (_fast + 1) % 3;
+                    _fastStateTold = false;
+                }
+
+                (_flagsAsked, _sinceFlags) = (true, 0);
                 _extraPage = 5;
                 break;
             case 0x61:
                 _extraPage = 6;
+                _fast = 0;
                 break;
             case 0x10:
                 _refused = !_started || _stick != 510 || _calibrating > 0;
@@ -504,6 +542,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
         _turnLeft = _calibrating = 0;
         _sinceStart = 0;
         _framesSeen = false;
+        (_fast, _flagsAsked, _tick, _heading, _fastStateTold) = (0, false, 0, 0, false);
     }
 
     public void PowerOn()
@@ -650,10 +689,17 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
             StepLocked(Period.TotalSeconds);
             _step = (_step + 1) % StatusEvery;
             var now = _time.GetTimestamp();
-            if (_step == 0 && _powered && now >= _linkReadyAt && now >= _pausedUntil)
+            var sending = _powered && now >= _linkReadyAt && now >= _pausedUntil;
+            byte[] bytes = _step == 0 && sending ? Encoding.ASCII.GetBytes(LineLocked()) : [];
+            if (sending)
             {
-                pieces = [.. Encoding.ASCII.GetBytes(LineLocked()).Chunk(Piece)];
-                if (now < _garbleUntil)
+                bytes = [.. bytes, .. FastFramesLocked()]; // a line that is due goes first, whole; the frames follow it
+            }
+
+            if (bytes.Length > 0)
+            {
+                pieces = [.. bytes.Chunk(Piece)];
+                if (now < _garbleUntil && _step == 0)
                 {
                     pieces.RemoveAt(1); // a notification lost on the way
                 }
@@ -666,9 +712,44 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
         }
     }
 
+    /// <summary>The frames of fast data that this step of 20 ms makes: the state once a second and when the mode changes, data every step or every other.</summary>
+    private byte[] FastFramesLocked()
+    {
+        if (_fast == 0)
+        {
+            return [];
+        }
+
+        var frames = new List<byte>();
+        var mode = _started ? 2 : 0;
+        if (!_fastStateTold || _tick % 200 == 0 || mode != _fastModeTold)
+        {
+            frames.AddRange(UnicycleFastData.State(_tick, mode, _reason, _volts, _heading, _zeroRoll, StoredZeroPitch, 0));
+            (_fastStateTold, _fastModeTold) = (true, mode);
+        }
+
+        var every = _fast == 1 ? 4 : 8;
+        if (_tick % every == 0 && (FastDataDropEvery == 0 || ++_fastSent % FastDataDropEvery != 0))
+        {
+            var (a, b) = (_turn + _lean, _turn - _lean);
+            frames.AddRange(UnicycleFastData.Data(every, _tick / every, _roll + _settle, _pitch - _settle, _heading, a, b, _drive,
+                _started ? 280 + (a * 20) : 0, _started ? -280 + (b * 20) : 0, _started ? 96 + (_drive * 96) : 0));
+        }
+
+        return [.. frames];
+    }
+
     private void StepLocked(double dt)
     {
         _sinceStart += dt;
+        _tick += 4;
+        _sinceFlags += dt;
+        _fastAge += dt;
+        if (_fastAge >= 3)
+        {
+            _fast = 0; // no frame for 3 s: whoever asked is gone
+        }
+
         if (_trial && _powered && _framesSeen && !_started && _posture == UnicyclePosture.Lying && _sinceStart >= TrialTime.TotalSeconds)
         {
             // It confirms itself and restarts once. Its Bluetooth module stays on, so the link holds.
@@ -758,7 +839,9 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
         if (_turnLeft != 0)
         {
             var step = 6 * dt; // 360° in a minute
+            var before = _turnLeft;
             _turnLeft = Math.Abs(_turnLeft) <= step ? 0 : _turnLeft - (Math.Sign(_turnLeft) * step);
+            _heading += before - _turnLeft;
         }
 
         if (_calibrating > 0 && (_calibrating += dt) >= 5)

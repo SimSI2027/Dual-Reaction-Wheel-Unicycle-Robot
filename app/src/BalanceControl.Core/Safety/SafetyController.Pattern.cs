@@ -118,7 +118,7 @@ public sealed partial class SafetyController
         {
             if (turn.Stage is TurnStage.Asked or TurnStage.Flags)
             {
-                FinishTurnLocked("The turn was not sent.");
+                FinishTurnLocked("The turn was not sent.", TurnEnd.Ended);
             }
             else if (turn.Stage != TurnStage.Ending)
             {
@@ -161,11 +161,30 @@ public sealed partial class SafetyController
         }
 
         var waited = _time.GetElapsedTime(_patternStepAt, now);
-        var over = step.Action switch
+        var over = step.Action != PatternAction.Turn && waited >= step.For;
+        if (step.Action == PatternAction.Turn && _patternTurnAsked && _turn is null)
         {
-            PatternAction.Turn => _patternTurnAsked && _turn is null,
-            _ => waited >= step.For,
-        };
+            // A step counts only for a turn the robot made (bench day 7: a turn that the app's own gate held back was passed over, and
+            // the pattern still counted as whole).
+            switch (_turnEnd)
+            {
+                case TurnEnd.Made:
+                    over = true;
+                    break;
+
+                case TurnEnd.NotSent:
+                    // Nothing went to the robot: asked again once the gate is open, within the step's time.
+                    _patternTurnAsked = false;
+                    _journal.Add(EventCategory.State, EventSeverity.Info, "Test pattern: the turn waits", _turnNote);
+                    break;
+
+                default:
+                    LeavePatternLocked($"Step {at + 1} ({step.Text}) was not made: {_turnNote} The run does not count.");
+                    FinishRunLocked("test pattern stuck", AlertLevel.Warning, "A turn of the test pattern was not made.");
+                    return DriveIntent.None;
+            }
+        }
+
         if (over)
         {
             if (at + 1 < pattern.Steps.Count)

@@ -118,6 +118,53 @@ public sealed class TestPatternTests
         rig.AssertGaps();
     }
 
+    /// <summary>
+    /// Bench day 7, run 2: both reaction wheels stood just under 40, one touched it as the first left turn was due, the app's own gate
+    /// held the turn back, and the pattern went on to the next step and counted as whole. Now the step waits and asks again.
+    /// </summary>
+    [Fact]
+    public void A_turn_that_the_gate_held_back_is_asked_again_and_the_step_counts_only_once_it_was_made()
+    {
+        using var rig = Ready(version: 203);
+        rig.OpenFrames.Clear();
+        Start(rig);
+        Play(rig, 60_000, () => rig.Journal.Snapshot().Any(e => e.Message == "Turn by angle asked for"));
+        var step = rig.Safety.Status.PatternText;
+        Assert.Contains("90° left", step, StringComparison.Ordinal);
+        (rig.WheelA, rig.WheelB) = (41, -12); // too fast for a turn in the very moment it would be sent
+        Play(rig, 3000);
+        Assert.DoesNotContain(rig.OpenFrames, f => f.Name.StartsWith("turn_", StringComparison.Ordinal));
+        Assert.Equal(step, rig.Safety.Status.PatternText); // it waits; it does not go on
+        Assert.Contains(rig.Journal.Snapshot(), e => e.Message == "Test pattern: the turn waits");
+        Assert.True(rig.Safety.Status.IsRunning);
+        Assert.Null(rig.Safety.Status.Alert); // and no warning for each try
+
+        (rig.WheelA, rig.WheelB) = (12, -12);
+        Play(rig, 400_000, () => !rig.Safety.Status.IsRunning);
+        var turns = rig.OpenFrames.Where(f => f.Name.StartsWith("turn_", StringComparison.Ordinal)).Select(f => f.Name).ToList();
+        Assert.Equal(["turn_left_90", "turn_right_90", "turn_left_90", "turn_left_90", "turn_left_90", "turn_left_90"], turns); // all six, each once
+        Assert.Contains("run 1 of 3", rig.Safety.Status.PatternText, StringComparison.Ordinal);
+        Assert.Contains("The whole pattern was played", rig.Safety.Status.PatternText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_turn_that_the_robot_refuses_ends_the_run_and_the_pattern_does_not_count()
+    {
+        using var rig = Ready(version: 203);
+        rig.OpenFrames.Clear();
+        rig.RefusesTurn = true;
+        Start(rig);
+        Play(rig, 60_000, () => !rig.Safety.Status.IsRunning);
+        Assert.False(rig.Safety.Status.IsRunning);
+        rig.Advance(600);
+        Assert.True(rig.Safety.Status.StopConfirmed);
+        Assert.Single(rig.OpenFrames, f => f.Name.StartsWith("turn_", StringComparison.Ordinal)); // not tried again: the robot has seen it
+        Assert.Contains("was not made", rig.Safety.Status.PatternText, StringComparison.Ordinal);
+        Assert.Contains("does not count", rig.Safety.Status.PatternText, StringComparison.Ordinal);
+        Assert.Contains("plays run 1 of 3", rig.Safety.Status.PatternText, StringComparison.Ordinal);
+        Assert.Contains(UniRig.Stop, rig.Names);
+    }
+
     /// <summary>Every way a run can be stopped, while the pattern stands, drives and turns.</summary>
     public static TheoryData<string, string> Stops()
     {

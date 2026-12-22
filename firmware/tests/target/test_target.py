@@ -22,7 +22,7 @@ import time
 import numpy
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from elftools.elf.elffile import ELFFile
-from rig import LYING, Firmware, Host, Reset, Robot, new_chip
+from rig import IRQ_MS, IRQ_TICK, LYING, UPRIGHT, Firmware, Host, Reset, Robot, new_chip
 from unicorn.arm_const import UC_ARM_REG_R1, UC_ARM_REG_XPSR
 
 import build_target
@@ -411,6 +411,103 @@ def balance(images: dict) -> dict:
             "tick_running_median": sorted(firmware.took[1101:stop])[(stop - 1101) // 2], "longest_lock": chip.longest_lock}
 
 
+LINE = rb"A:-?\d+\.\dB:-?\d+\.\dC:\d+\.\d\dVD:-?\d+E:-?\d+F:-?\d+G-?\d+H-?\d+I-?\d+J-?\d+K-?\d+;\r\n"
+SLICES = 20
+
+
+def spread_tick(firmware: Firmware) -> None:
+    """One tick in which the main loop comes round every quarter of a millisecond, as on the robot it does all the time: what the Bluetooth
+    link carries depends on how soon the next transfer follows the last (Firmware.tick() runs the main loop only just after the step)."""
+    c = firmware.chip
+    begin = c.seconds
+    firmware.took.append(c.interrupt(IRQ_TICK))
+    for i in range(SLICES):
+        c.run(150)
+        if i % 4 == 3:
+            c.interrupt(IRQ_MS)
+        c.wait(max(0.0, begin + (i + 1) * firmware.period / SLICES - c.seconds))
+
+
+def fast_data(images: dict) -> dict:
+    """PR-19 on the linked firmware, with the Bluetooth link's 9600 baud as the chip sends them: the frames come at their rate and none is lost,
+    the status lines stay whole and five a second, an app that never asks sees not one byte of it, and it ends by itself."""
+    fast = fwcore.host_tests.importlib.util.spec_from_file_location("pack_fast", fwcore.host_tests.PACK / "prep" / "fast_frames.py")
+    reader = fwcore.host_tests.importlib.util.module_from_spec(fast)
+    fast.loader.exec_module(reader)
+    chip = ready(images)
+    firmware = Firmware(chip)
+    firmware.start()
+    told: dict = {}
+
+    def stretch(ticks: int, send: dict | None = None, linked: bool = True, speeds: tuple = (0, 0, 0)) -> tuple[list, bytes, int, float]:
+        """So many ticks; send: tick -> bytes that arrive then. Returns (frames, the rest of what the link carried, bad start bytes, bytes a second)."""
+        at = len(chip.bt_out)
+        for k in range(ticks):
+            if send and k in send:
+                chip.bluetooth(send[k])
+            elif linked and k % 40 == 0:
+                chip.bluetooth(scenario.joystick(None))
+            chip.encoders(*speeds)
+            spread_tick(firmware)
+        out = bytes(chip.bt_out[at:])
+        return (*reader.split(out), len(out) / (ticks * 0.005))
+
+    def lines(text: bytes) -> int:
+        return len(re.findall(LINE, text)) if re.fullmatch(rb"(?:" + LINE + rb")*", text) else -1
+
+    for sample in (UPRIGHT, [0, 0, 0, -1400, -900, 16300]):    # the second leans the other way: both angles negative, the longest lines of a run
+        firmware.sample(sample)
+        frames, text, bad, rate = stretch(400)
+        check(not frames and not bad and lines(text) in (9, 10), f"never asked for: status lines and nothing else ({lines(text)} in 2 s, {rate:.0f} bytes a second)")
+    page5 = scenario.command(0x60, 0)
+    frames, text, bad, rate = stretch(400, {0: page5})
+    check(not frames and lines(text) == 10 and b"G5H" in text, "command 60 once: page 5, and nothing else")
+    frames, text, bad, rate = stretch(400, {0: page5, 250: page5})
+    check(not frames and lines(text) == 10, "60 again more than a second later: still nothing else")
+    stretch(250)
+
+    # on, and the busiest the link can get in a run: both wheels at -110, the drive wheel at -20, both angles negative. Every change is two commands 60
+    # within a second: on at 50 a second, then 25 a second, then off
+    pair, loud = {0: page5, 40: page5}, (-2200, 2200, -20)
+    for name, level, send, speeds in (("50 a second", 0, pair, loud), ("25 a second", 1, pair, loud), ("off again", None, pair, (0, 0, 0))):
+        stretch(100, send, speeds=speeds)
+        frames, text, bad, rate = stretch(2000, speeds=speeds)
+        data = [f for f in frames if f["kind"] == "data"]
+        rows = reader.rows(frames)
+        if level is None:
+            check(not frames and not bad and lines(text) == 50, f"{name}: lines only ({lines(text)} in 10 s)")
+            continue
+        per_second = len(data) / 10
+        gaps = sum(r["gap"] or 0 for r in rows)
+        check(abs(len(data) - (500, 250)[level]) <= 2 and all(f["every"] == (4, 8)[level] for f in data), f"{name}: {len(data)} data frames in 10 s")
+        check(gaps == 0 and bad == 0, f"{name}: none lost and none damaged ({gaps} missing, {bad} bad)")
+        check(lines(text) in (49, 50, 51), f"{name}: the status lines are whole and five a second ({lines(text)} in 10 s)")
+        check(9 <= sum(f["kind"] == "state" for f in frames) <= 11, f"{name}: the state once a second")
+        ticks = [r["tick"] for r in rows]
+        check(all(b - a == (4, 8)[level] for a, b in zip(ticks, ticks[1:])), f"{name}: one frame every {(4, 8)[level]} ticks, by its own count")
+        check(all(r["fly_a"] == -110.0 and r["fly_b"] == -110.0 and r["drive"] == -20.0 for r in rows[5:]), f"{name}: the wheels' speeds as the encoders gave them: {rows[-1]}")
+        told[name] = {"frames_a_second": per_second, "bytes_a_second": round(rate), "share_of_link": round(rate / 960, 3), "longest_line": max(map(len, re.findall(LINE, text)))}
+        print(f"     fast data {name}: {per_second:.1f} frames and {rate:.0f} bytes a second, {rate / 9.6:.0f} % of what 9600 baud carries; longest status line {told[name]['longest_line']} bytes")
+
+    # it ends by itself: key 8 leaves page 5; and an app that falls silent is gone after 3 s
+    stretch(100, pair)
+    frames, _, _, _ = stretch(200)
+    check(49 <= len(frames) <= 52, f"on again ({len(frames)} frames in a second)")
+    stretch(20, {0: scenario.key(8)})
+    frames, text, bad, _ = stretch(400)
+    check(not frames and lines(text) == 10, "key 8: page 1, and the fast data is over")
+    stretch(100, pair)
+    frames, _, _, _ = stretch(590, linked=False, send={0: scenario.joystick(None)})
+    check(145 <= len(frames) <= 155, f"no frame from the app: it goes on for 3 s ({len(frames)} frames)")
+    stretch(30, linked=False)
+    frames, text, bad, _ = stretch(400, linked=False)
+    check(not frames and lines(text) == 10, f"and then it is over; the status lines go on ({lines(text)} in 2 s)")
+    frames, text, _, _ = stretch(400, {0: page5})
+    check(not frames and lines(text) == 10, "an app that comes then and asks for page 5 gets page 5")
+    check(not chip.broken and chip.stopped != "watchdog", f"rules of the chip: {chip.broken[:3]}")
+    return {"fast_data": told, "fast_lock": chip.longest_lock, "fast_tick": max(firmware.took[2000:])}
+
+
 MOTOR_PINS = ("BOARD_FLY_ENABLE_PIN", "BOARD_DRIVE_ENABLE_PIN", "BOARD_FLY_A_PWM_PIN", "BOARD_FLY_B_PWM_PIN", "BOARD_DRIVE_PWM_FWD_PIN",
               "BOARD_DRIVE_PWM_REV_PIN")
 AT_REST = (None, 0, 0, 0, 0, 0)      # the reaction wheels' enable is not driven at all
@@ -486,7 +583,8 @@ def part(job: tuple) -> tuple[str, int, int, float, dict | None]:
     return name, checks, failed, time.time() - begin, result
 
 
-PARTS = {"update": update, "switched_on": switched_on, "balance": balance, "bench": bench, "flash_guard": flash_guard, "wires": wires, "arithmetic": arithmetic}
+PARTS = {"update": update, "switched_on": switched_on, "balance": balance, "bench": bench, "flash_guard": flash_guard, "wires": wires, "arithmetic": arithmetic,
+         "fast_data": fast_data}
 
 
 def main() -> int:
@@ -502,7 +600,7 @@ def main() -> int:
     took = []
     with multiprocessing.Pool(min(4, os.cpu_count() or 1), maxtasksperchild=1) as pool:  # each part has a chip of its own
         for name, n, bad, seconds, result in pool.imap_unordered(part, [(name, images) for name in PARTS], chunksize=1):
-            checks, failed, counts = checks + n, failed + bad, result or counts
+            checks, failed, counts = checks + n, failed + bad, {**counts, **(result or {})}
             took.append(f"{name} {seconds:.0f}")
     (build_target.OUT / "counts.json").write_text(json.dumps(counts), encoding="utf-8")
     print(f"{'FAIL' if failed else 'ok  '} target: {checks} checks on the linked programs, {failed} failed ({time.time() - started:.0f} s: {', '.join(took)}); {counts}")

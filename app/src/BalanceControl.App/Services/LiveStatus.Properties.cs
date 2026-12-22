@@ -105,6 +105,15 @@ public sealed partial class LiveStatus
 
     [ObservableProperty] public partial string PitchText { get; set; } = "—";
 
+    /// <summary>The open firmware's fast data arrives: there is a heading to show.</summary>
+    [ObservableProperty] public partial bool HasFastData { get; set; }
+
+    /// <summary>"Heading +123.4°": which way the robot points since it was switched on, positive = turned left.</summary>
+    [ObservableProperty] public partial string HeadingText { get; set; } = "—";
+
+    /// <summary>"Fast data: 50 a second, none lost".</summary>
+    [ObservableProperty] public partial string FastDataText { get; set; } = string.Empty;
+
     [ObservableProperty] public partial string WheelBText { get; set; } = "—";
 
     /// <summary>Both reaction wheels, or the one actuator.</summary>

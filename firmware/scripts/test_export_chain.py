@@ -7,6 +7,9 @@
 
 R8 makes its exports itself, as protocol/recording-format.md says. This test notices when the app, the toolkit and the importer understand that page
 differently. It needs pyserial and the .NET SDK; without them it is skipped, with --must (CI) it fails. No port is opened, no robot is needed.
+
+And the way of a run without the cable: the simulated firmware's fast data over Bluetooth (firmware-spec PR-19), read by the data pack's reader into the lines
+the app's recorder writes of it, through the app's export and the importer: a run of 50 rows a second with its heading, also when frames were lost on the way.
 """
 
 from __future__ import annotations
@@ -96,6 +99,80 @@ def app_recording(path: Path, start: str, version: int, at: float) -> None:
     path.write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8", newline="\n")
 
 
+def fast_recording(path: Path, start: str, rows: list[dict], states: list[dict], at: float) -> None:
+    """The app's recording of a run without the cable, as its recorder writes it: a line for every frame of fast data (fd, fs), and the status lines between
+    them, which alone would make a run of five rows a second."""
+    on = [r for r in rows if r["pwm_a"] or r["pwm_b"] or r["pwm_c"]]
+    first, last = on[0]["tick"], on[-1]["tick"]
+
+    def clock(tick: int) -> float:
+        return round(at + (tick - first) * 0.005, 3)
+
+    lines = [{"k": "recording", "t": 0, "format": 1, "source": "app", "program": "0.0.0", "robot": "dual-reaction-wheel-unicycle", "demo": True,
+              "start_utc": start, "settings": {"experimental_fw2": True, "fast_data": True}},
+             {"k": "fw", "t": 0.5, "version": 204, "name": "x", "reason": 0, "flags": 0, "zero_roll": 0.1, "zero_pitch": 0.2},
+             *({"k": "page", "t": 0.6, "page": n, "values": [1, 2, 3, 4, 5]} for n in (1, 2, 3))]
+    body = [{"k": "tx", "t": clock(first) - 0.05, "n": 1, "hex": "796201" + "0A0D", "name": "start", "why": "start (Enter key)"},
+            {"k": "state", "t": clock(first), "armed": True, "running": True, "supervised": True, "mode": "run"},
+            {"k": "tx", "t": clock(last) - 0.02, "n": 2, "hex": "796202" + "0A0D", "name": "stop", "why": "time limit"},
+            {"k": "state", "t": clock(last) + 0.03, "armed": True, "running": False, "supervised": True, "mode": "ready"}]
+    body += [{"k": "fd", "t": clock(r["tick"]), "tick": r["tick"], "every": r["every"], "roll": r["roll"], "pitch": r["pitch"], "yaw": r["heading"],
+              "fly_a": r["fly_a"], "fly_b": r["fly_b"], "drive": r["drive"], "pwm_a": r["pwm_a"], "pwm_b": r["pwm_b"], "pwm_c": r["pwm_c"],
+              **({"lost": r["gap"]} if r["gap"] else {})} for r in rows]
+    body += [{"k": "fs", "t": clock(x["tick"]), "tick": x["tick"], "mode": x["mode"], "reason": x["reason"], "battery_v": x["battery_v"], "yaw": x["heading"],
+              "est_roll": x["est_roll"], "est_pitch": x["est_pitch"], "late": x["late"]} for x in states]
+    body += [{"k": "s", "t": clock(r["tick"]) + 0.001, "roll": round(r["roll"], 1), "pitch": round(r["pitch"], 1), "fly_a": int(r["fly_a"]), "fly_b": int(r["fly_b"]),
+              "drive": int(r["drive"]), "battery": 24.1, "page": [1, 2, 3, 4, 5]} for r in rows[::10]]
+    lines += sorted(body, key=lambda x: x["t"])
+    lines.append({"k": "end", "t": lines[-1]["t"] + 4, "why": "disconnected", "lines": len(lines) + 1})
+    path.write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8", newline="\n")
+
+
+def without_cable(tool: list[str], fw, r8, tmp: Path) -> None:
+    """A run of 9 s with the fast data on, whole and with frames lost on the way."""
+    sys.path.insert(0, str(PACK / "prep"))
+    import fast_frames
+    rec = r8.run_of(fw, 9.0, 1, {"at": 3.0, "do": "command", "code": 0x60, "arg": 0}, {"at": 3.2, "do": "command", "code": 0x60, "arg": 0})
+    frames, _, bad = fast_frames.split(bytes(rec.fast))
+    ok(bad == 0 and sum(f["kind"] == "data" for f in frames) > 50 * 14, f"fast data: {len(frames)} frames, {bad} damaged")
+    data = [n for n, f in enumerate(frames) if f["kind"] == "data"]
+    states = [f for f in frames if f["kind"] == "state"]
+    for name, lost in (("whole", ()), ("frames lost", (data[300], data[301], data[450], data[600]))):
+        left = [f for n, f in enumerate(frames) if n not in lost]
+        rows = fast_frames.rows(left)
+        ok(sum(r["gap"] for r in rows) == len(lost), f"fast data, {name}: the reader counts {sum(r['gap'] for r in rows)} lost frames")
+        work = tmp / f"fast-{len(lost)}"
+        (work / "out").mkdir(parents=True)
+        (work / "local").mkdir()
+        shutil.copytree(PACK, work / "pack", ignore=shutil.ignore_patterns("__pycache__", "figures", "results"))
+        app = work / "local" / "x-app.jsonl"
+        fast_recording(app, "2026-01-01T10:00:00Z", rows, states, 300.0)
+        done = subprocess.run([*tool, str(app), "-", str(work / "out")], capture_output=True, text=True, timeout=120)
+        ok(done.returncode == 0, f"fast data, {name}: the app's export: {done.stdout}{done.stderr[-500:]}")
+        if done.returncode:
+            continue
+        folder = next((work / "out").iterdir())
+        done = subprocess.run([sys.executable, str(PACK / "prep" / "import_session.py"), str(folder), "--out", str(work / "pack"), "--allow-demo"], capture_output=True, text=True)
+        ok(done.returncode == 0 and "1 from fast data" in done.stdout, f"fast data, {name}: the importer: {done.stdout}{done.stderr[-500:]}")
+        if done.returncode:
+            continue
+        with (work / "pack" / "runs" / "index.csv").open(encoding="utf-8", newline="") as f:
+            index = [r for r in csv.DictReader(f) if r["session"] == folder.name]
+        ok([(r["source"], r["rate_hz"], r["firmware"]) for r in index] == [("fast", "50", "open 2.0.4")], f"fast data, {name}: the index: {index}")
+        ok(len(index) == 1 and abs(float(index[0]["seconds_on"]) - 9.0) < 0.1 and "Enter key" in index[0]["started_by"] and "time limit" in index[0]["ended_by"],
+           f"fast data, {name}: the index: {index}")
+        with gzip.open(work / "pack" / "runs" / f"{folder.name}-00.csv.gz", "rt", encoding="utf-8", newline="") as f:
+            got = list(csv.DictReader(f))
+        on = [r for r in rows if r["pwm_a"] or r["pwm_b"] or r["pwm_c"]]
+        want = [r for r in rows if on[0]["tick"] - 400 <= r["tick"] <= on[-1]["tick"] + 400]
+        same = len(got) == len(want) and all(
+            abs(float(g["t"]) - (w["tick"] - on[0]["tick"]) * 0.005) < 0.0006 and g["gyro_roll"] == "" and all(
+                abs(float(g[k]) - w[v]) < 0.006 for k, v in (("roll", "roll"), ("pitch", "pitch"), ("yaw", "heading"), ("fly_a", "fly_a"), ("fly_b", "fly_b"), ("drive", "drive"),
+                                                               ("pwm_a", "pwm_a"), ("pwm_b", "pwm_b"), ("pwm_c", "pwm_c")))
+            for g, w in zip(got, want))
+        ok(same, f"fast data, {name}: {len(got)} rows in the pack, {len(want)} frames of the simulation, or other values")
+
+
 def main() -> int:
     try:
         from stm32bc import recording as recorder
@@ -141,9 +218,10 @@ def main() -> int:
                 first = next(k for k, c in enumerate(rec.cmd) if any(c))
                 off = min(sum(tuple(int(r[k]) for k in ("pwm_a", "pwm_b", "pwm_c")) != c for r, c in zip(on, rec.cmd[first + late:])) for late in (0, 1))
                 ok(len(on) > 900 and off <= 12 + n * 4, f"{name}, run {n}: {off} of {len(on)} rows are not those of the simulation")
+        without_cable(tool, fw, r8, Path(tmp))
     for line in FAILED:
         print(f"  FAIL {line}")
-    print(f"{'FAIL' if FAILED else 'ok  '} the way of a recording: toolkit's recorder, app's export, importer; firmware 2.x and 1.x")
+    print(f"{'FAIL' if FAILED else 'ok  '} the way of a recording: toolkit's recorder, app's export, importer; firmware 2.x and 1.x; and a run without the cable, of fast data")
     return 1 if FAILED else 0
 
 

@@ -237,6 +237,56 @@ public sealed class SimulatedUnicycleTests
         Assert.All(w.Robot.ReceivedFrames.Skip(frames), f => Assert.Contains(f, new[] { "79 62 02 0A 0D", "79 64 FF FF 0A 0D", "79 62 08 0A 0D", "79 78 60 00 00" }.Append(f.StartsWith("79 78 6", StringComparison.Ordinal) ? f : "")));
     }
 
+    /// <summary>
+    /// A whole test pattern without the USB cable, on the simulated robot with a firmware that has the fast data: 50 frames a second
+    /// from arming to the end, none lost, and the heading through the pattern's turns, which the status line never carried.
+    /// </summary>
+    [Theory]
+    [InlineData(204, true, 50)]
+    [InlineData(204, false, 0)]
+    [InlineData(203, true, 0)]
+    public void The_pattern_is_played_with_the_fast_data_and_its_heading(int version, bool wanted, int rate)
+    {
+        using var w = new World();
+        w.Board(version);
+        w.Safety.SetOpenFirmware(true);
+        Assert.True(w.Safety.SetFastData(wanted));
+        var frames = new List<FastDataFrame>();
+        w.Telemetry.PacketDecoded += (_, p) =>
+        {
+            if (p is FastDataFrame frame)
+            {
+                frames.Add(frame);
+            }
+        };
+        w.Run(pattern: TestPattern.BenchDay6);
+        w.Hold(DriveIntent.None, 2000);
+        Assert.Equal(rate, w.Robot.FastDataRate);
+        Assert.Equal(rate == 0 ? null : rate, w.Telemetry.Snapshot().FastData?.PerSecond);
+        Assert.Equal(rate != 0, w.Telemetry.Snapshot().Heading is not null);
+        for (var i = 0; i < 4000 && w.Safety.Status.IsRunning; i++)
+        {
+            w.Hold(DriveIntent.None, 100);
+        }
+
+        Assert.Contains("The whole pattern was played", w.Safety.Status.PatternText, StringComparison.Ordinal);
+        Assert.False(w.Robot.State.Started);
+        if (rate == 0)
+        {
+            Assert.Empty(frames);
+            return;
+        }
+
+        var running = frames.Where(f => f.PwmA != 0 || f.PwmB != 0).ToList();
+        Assert.InRange(running.Count, 50 * 120, 50 * 200); // the pattern takes about three minutes
+        Assert.Equal(0, frames.Sum(f => f.Lost));
+        Assert.All(running.Zip(running.Skip(1)), pair => Assert.Equal(4, pair.Second.Tick!.Value - pair.First.Tick!.Value));
+        var headings = running.Select(f => f.Heading!.Value).ToList();
+        Assert.InRange(headings[^1] - headings[0], 350, 370); // left, right and four times left by 90 degrees
+        Assert.InRange(headings.Max() - headings.Min(), 350, 380);
+        Assert.Null(w.Safety.Status.Alert is { Title: "Fast data" } alert ? alert.Message : null);
+    }
+
     // ---- the open firmware 2.0.0 on the simulated board -----------------------------------------------
 
     [Fact]

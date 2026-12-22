@@ -16,6 +16,7 @@ import csv
 import gzip
 import hashlib
 import importlib.util
+import json
 import os
 import re
 import shlex
@@ -31,7 +32,7 @@ PACK = ROOT / "docs" / "research" / "data-pack"
 
 ED25519 = ["boot/bl_verify.c", "boot/ed25519/monocypher.c", "boot/ed25519/monocypher-ed25519.c"]
 CORE = ["core/crc.c", "core/sample.c", "core/sf_run.c", "core/supervisor.c", "core/proto_parser.c", "core/joystick.c", "core/settings.c", "core/commands.c",
-        "core/telemetry.c", "core/status_line.c", "core/storage.c", "core/update.c"]
+        "core/telemetry.c", "core/fast_data.c", "core/status_line.c", "core/storage.c", "core/update.c"]
 ATTITUDE = "core/attitude.c"  # apart from CORE: the simulation builds it under another name (tests/model/shim.c)
 CONTROL = ["core/control.c", "core/control_turn.c", "core/control_zero.c"]
 # The tick and update tests set the motor commands themselves, through a stand-in for the control law: tests only, never firmware.
@@ -56,6 +57,7 @@ TESTS = {
     "commands": ["tests/host/test_commands.c", "core/commands.c", "core/settings.c", "core/proto_parser.c", "core/crc.c",
                  "core/supervisor.c", "core/sf_run.c", "core/joystick.c"],
     "telemetry": ["tests/host/test_telemetry.c", "core/telemetry.c"],
+    "fast": ["tests/host/test_fast.c", "core/fast_data.c", "core/crc.c"],
     "storage": ["tests/host/test_storage.c", "core/storage.c", "core/settings.c", "core/crc.c"],
     "status": ["tests/host/test_status.c", "core/status_line.c"],
     "verify": ["tests/host/test_verify.c", "boot/bl_image.c", "boot/sha256.c", "core/crc.c", *ED25519],
@@ -272,6 +274,28 @@ def check_status_lines(output: str) -> int:
     return 1 if bad or not lines else 0
 
 
+def check_fast_frames(output: str) -> int:
+    """PR-19: the data pack's prep/fast_frames.py reads every frame of fast data that the test made, and the first data frame's values."""
+    spec = importlib.util.spec_from_file_location("pack_fast", PACK / "prep" / "fast_frames.py")
+    fast = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fast)
+    made = [bytes.fromhex(ln[5:]) for ln in output.split("\n") if ln.startswith("FAST ")]
+    frames, text, bad = fast.split(b"A:1.0B:2.0;\r\n".join(made))
+    first = next((f for f in frames if f["kind"] == "data"), {})
+    want = dict(every=4, count=28, roll=3.12, pitch=-0.95, heading_part=43.21, fly_a=12.0, fly_b=-13.0, drive=3.0, pwm_a=1008, pwm_b=-1176, pwm_c=384)
+    ok = len(made) > 500 and len(frames) == len(made) and not bad and text == b"A:1.0B:2.0;\r\n" * (len(made) - 1) and all(first.get(k) == v for k, v in want.items())
+    series = fast.rows(frames[:2])
+    ok = ok and len(series) == 1 and series[0]["tick"] == 1008 and series[0]["heading"] == 43.21
+    # The frames that the app's tests share (protocol/test-vectors.json): still what this firmware makes, and read with the same values.
+    shared = json.loads((FW.parent / "protocol" / "test-vectors.json").read_text(encoding="utf-8"))["unicycle"]["fast_data"]
+    for vector in shared["frames"]:
+        frame = bytes.fromhex(vector["hex"])
+        ok = ok and frame in made and fast.decode(frame) == {k: v for k, v in vector.items() if k != "hex"}
+    ok = ok and len(shared["frames"]) >= 8 and all(fast.decode(bytes.fromhex(x)) is None for x in shared["damaged"])
+    print(f"{'ok  ' if ok else 'FAIL'} PR-19: the data pack's decoder reads {len(frames)} of {len(made)} frames of fast data, and the {len(shared['frames'])} shared with the app's tests")
+    return 0 if ok else 1
+
+
 def check_f1_with_data_pack(path: Path) -> int:
     """H9: the data pack's prep/extract.py decodes the F1 frames unchanged."""
     spec = importlib.util.spec_from_file_location("pack_extract", PACK / "prep" / "extract.py")
@@ -367,7 +391,9 @@ def main() -> int:
             failures += compare_images()
             args_extra = ["build/host/packed-a.ubl", "build/host/packed-b.ubl"]
         result = subprocess.run([str(exe), *args_extra], capture_output=True, text=True, cwd=FW)
-        print("\n".join(ln for ln in result.stdout.splitlines() if ln.strip() and not ln.startswith("LINE ")))
+        print("\n".join(ln for ln in result.stdout.splitlines() if ln.strip() and not ln.startswith(("LINE ", "FAST "))))
+        if name == "fast":
+            failures += check_fast_frames(result.stdout)
         if name == "status":
             failures += check_status_lines(result.stdout)
         if name == "telemetry":

@@ -22,6 +22,9 @@ A run with a hanging cable is marked. It is one if its note in index.csv says "c
 the comparison as long as the same firmware has free ones; if it has none they are used, and the report says in its first lines what may not be concluded.
 If a run came over Bluetooth (5 readings a second instead of 200) every run is read at 5 a second, so that both firmwares are looked at through the same
 keyhole; the way is then not known.
+A run of the open firmware's fast data (source `fast`, 50 or 25 rows a second, no cable; firmware-spec PR-19) has everything but the gyro. Its wheel speeds are
+means over the control steps of a row and finer than USB's, which are cut to whole numbers; here they are cut the same way, and a run from USB that is compared
+with one is read as the fast data would have carried it (the mean of the same steps, the angles of the last). What is left: USB's speed may read up to 1 lower.
 
 --pattern FIRST LAST (bench day 6: --pattern 10 60): a run with keys that is FIRST + LAST seconds or longer is one test pattern, which stands FIRST
 seconds after the start and LAST seconds at its end. Its end is then measured as a standing run of its own, named "<run>, last <LAST> s"; its two
@@ -84,6 +87,11 @@ class Run:
     settled: bool = True
     part: bool = False                              # the standing end of a test pattern (--pattern): no start of its own
     start_peaks: tuple[float, float] | None = None  # of that pattern's first seconds: the wheel peak, and the one later than 2 s
+    rate: float = 200.0                             # rows a second: 200 from USB, 50 or 25 of fast data, about 5 of status lines
+
+    @property
+    def fast(self) -> bool:
+        return not self.bluetooth and self.rate < 200
 
     @property
     def standing(self) -> bool:
@@ -131,8 +139,9 @@ def load(folder: Path, cable: set[str], free: set[str]) -> tuple[list[Run], dict
     rows = list(csv.DictReader(io.StringIO(index.read_text(encoding="utf-8"))))
     for m in rows:
         marked = (m["run"] in cable or "cable" in m["note"].lower()) and m["run"] not in free
-        runs.append(Run(m["run"], m["firmware"], float(m["seconds_on"]), m["ended_by"], m["firmware_reason_after"], m["keys"], marked, m.get("source", "usb") == "bluetooth", simulated,
-                        read_run(folder / "runs" / f"{m['run']}.csv.gz")))
+        source = m.get("source", "usb")
+        runs.append(Run(m["run"], m["firmware"], float(m["seconds_on"]), m["ended_by"], m["firmware_reason_after"], m["keys"], marked, source == "bluetooth", simulated,
+                        read_run(folder / "runs" / f"{m['run']}.csv.gz"), rate=float(m.get("rate_hz") or 50) if source == "fast" else 1 / LINE if source == "bluetooth" else 1 / TICK))
     starts = [float(m["start_rec_s"]) for m in rows if m["start_rec_s"]]
     asked = [x["t"] for x in recordings.get("recording.jsonl.gz", []) if x.get("k") == "tx" and x.get("name") == "start"]
     said = [x for x in recordings.get("usb.jsonl.gz", []) if x.get("k") == "f3" and x.get("event") == 2]
@@ -143,10 +152,17 @@ def load(folder: Path, cable: set[str], free: set[str]) -> tuple[list[Run], dict
     return runs, refused
 
 
-def thin(c: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
-    """A run over USB as the status line would have shown it."""
-    step = round(LINE / TICK)
+def thin(c: dict[str, np.ndarray], rate: float = 1 / TICK) -> dict[str, np.ndarray]:
+    """A run over USB, or of fast data, as the status line would have shown it."""
+    step = round(LINE * rate)
     return {k: v[::step] for k, v in c.items()}
+
+
+def as_fast(c: dict[str, np.ndarray], rate: float) -> dict[str, np.ndarray]:
+    """A run over USB as the fast data would have carried it at `rate` rows a second: the speeds as means over the steps of a row, everything else as at its last step."""
+    n = round(1 / (TICK * rate))
+    whole = len(c["t"]) // n * n
+    return {k: v[:whole].reshape(-1, n).mean(1) if k in ("fly_a", "fly_b", "drive") else v[n - 1:whole:n] for k, v in c.items()}
 
 
 def smooth(x: np.ndarray, n: int) -> np.ndarray:
@@ -157,11 +173,17 @@ def smooth(x: np.ndarray, n: int) -> np.ndarray:
     return (s[at] - s[at - back]) / back
 
 
-def measure(run: Run, coarse: bool) -> None:
-    """Fills in run.values. coarse: at 5 readings a second, as Bluetooth has them."""
-    c = run.columns if run.bluetooth or not coarse else thin(run.columns)
+def measure(run: Run, coarse: bool, rate: float | None = None) -> None:
+    """Fills in run.values. coarse: at 5 readings a second, as Bluetooth has them. rate: a run of fast data is in the comparison, with this many rows a second."""
+    c, rows = run.columns, run.rate
+    if rate and not run.bluetooth and rows > rate:
+        c, rows = as_fast(c, rate), rate
+    if rows < 1 / TICK and not run.bluetooth:
+        c = {k: np.trunc(v) if k in ("fly_a", "fly_b") else v for k, v in c.items()}  # whole numbers, cut towards 0: as USB and the status line have them
+    if coarse and not run.bluetooth:
+        c = thin(c, rows)
     t, end = c["t"], run.seconds
-    step = LINE if coarse or run.bluetooth else TICK
+    step = LINE if coarse or run.bluetooth else 1 / rows
     on, calm, moved = (t >= 0) & (t <= end), (t >= CALM) & (t <= end - TAIL), (t >= EARLY) & (t <= end - TAIL)
     wheel = np.maximum(np.abs(c["fly_a"]), np.abs(c["fly_b"]))
     v = run.values
@@ -179,7 +201,7 @@ def measure(run: Run, coarse: bool) -> None:
     if not run.settled:
         v["settle"] = end
     if not coarse:
-        way = np.cumsum(c["drive"][moved]) * MM_PER_COUNT
+        way = np.cumsum(c["drive"][moved]) * step / TICK * MM_PER_COUNT  # counts a control step
         v["way_end"], v["way_most"] = abs(float(way[-1])), float(np.abs(way).max())
         v["turned"] = abs(float(c["yaw"][moved][-1] - c["yaw"][moved][0]))
 
@@ -192,7 +214,7 @@ def stand_of(run: Run, first: float, last: float) -> Run:
     cut["t"] = cut["t"] - begins
     early = (c["t"] >= 0) & (c["t"] <= first)
     peaks = (float(wheel[early].max()), float(wheel[early & (c["t"] > EARLY)].max()))
-    return Run(f"{run.name}, last {last:g} s", run.firmware, last, run.ended_by, run.reason, "", run.cable, run.bluetooth, run.simulated, cut, part=True, start_peaks=peaks)
+    return Run(f"{run.name}, last {last:g} s", run.firmware, last, run.ended_by, run.reason, "", run.cable, run.bluetooth, run.simulated, cut, part=True, start_peaks=peaks, rate=run.rate)
 
 
 def chosen(runs: list[Run], firmware: str) -> tuple[list[Run], bool]:
@@ -206,9 +228,10 @@ def compare(runs: list[Run], refused: dict[str, int], old: str = OLD, new: str =
     """Everything the report says, as numbers."""
     (a, cable_a), (b, cable_b) = chosen(runs, old), chosen(runs, new)
     coarse = any(r.bluetooth for r in a + b)
+    rate = min((r.rate for r in a + b if r.fast), default=None)
     for r in runs:
         if r.standing:
-            measure(r, coarse)
+            measure(r, coarse, rate)
     rows = {}
     for key, (_, _, _, least, _) in METRICS.items():
         x, y = ([r.values[key] for r in side if key in r.values] for side in (a, b))
@@ -225,7 +248,8 @@ def compare(runs: list[Run], refused: dict[str, int], old: str = OLD, new: str =
         starts[side] = {"good": each.count("good"), "of": len(each), "refused": refused.get(name, 0), "ended_by_user": sum(not r.start for r in whole)}
     if all(s["of"] for s in starts.values()):
         starts["points"] = 100 * (starts["new"]["good"] / starts["new"]["of"] - starts["old"]["good"] / starts["old"]["of"])
-    return {"old": old, "new": new, "runs": {"old": a, "new": b}, "cable": {"old": cable_a, "new": cable_b}, "coarse": coarse, "metrics": rows, "starts": starts, "unknown_refused": refused.get("unknown", 0)}
+    return {"old": old, "new": new, "runs": {"old": a, "new": b}, "cable": {"old": cable_a, "new": cable_b}, "coarse": coarse, "fast": rate, "metrics": rows, "starts": starts,
+            "unknown_refused": refused.get("unknown", 0)}
 
 
 def spread(x: list[float]) -> tuple[float, float, float] | None:
@@ -252,6 +276,8 @@ def report(result: dict, runs: list[Run]) -> str:
         out.append(f"**Only {few} run{'s' if few > 1 else ''} on one side**: a difference may be chance. {APART} of each are the least.")
     if result["coarse"]:
         out.append("A run came over Bluetooth: every run is read at 5 readings a second. Peaks between two readings are missed, the way is not known.")
+    elif result.get("fast"):
+        out.append(f"A run is made of fast data over Bluetooth: every run is read at {result['fast']:g} rows a second, the wheel speeds as means over a row. A speed from USB may read up to 1 lower.")
     marked = any(result["cable"].values())
     out += ["", f"| | {names['old']} | {names['new']} | Difference | Apart? |", "|---|---|---|---|---|"]
     for key, (title, unit, places, _, pulled) in METRICS.items():
@@ -276,7 +302,7 @@ def report(result: dict, runs: list[Run]) -> str:
         why = "yes" if id(r) in used else "no: cable" if r.cable and r.standing else "no: a key was used" if r.keys.strip() else "starts only"
         wheel = np.fmax(np.abs(r.columns["fly_a"]), np.abs(r.columns["fly_b"])).max()
         v = r.values
-        out.append(f"| {r.name}{' 🔌' if r.cable else ''}{' (Bluetooth)' if r.bluetooth else ''} | {r.firmware}{' sim.' if r.simulated else ''} | {r.seconds:.1f} s | {r.ended_by or '–'} | {r.start or 'ended by the user'} | {wheel:.0f} | "
+        out.append(f"| {r.name}{' 🔌' if r.cable else ''}{' (Bluetooth)' if r.bluetooth else f' (fast data, {r.rate:g}/s)' if r.fast else ''} | {r.firmware}{' sim.' if r.simulated else ''} | {r.seconds:.1f} s | {r.ended_by or '–'} | {r.start or 'ended by the user'} | {wheel:.0f} | "
                    + (f"{v['rock_roll']:.2f}° / {v['rock_pitch']:.2f}° | {'' if r.settled else '>'}{v['settle']:.1f} s" if v else "– | –") + f" | {why} |")
     if any(r.cable for r in runs):
         out += ["", "🔌 a USB cable hung from the robot and may have pulled at it."]

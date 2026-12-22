@@ -1,0 +1,163 @@
+/* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
+/* SPDX-License-Identifier: MIT */
+/*
+ * Fast data over Bluetooth (02-protocol PR-19): what a run needs recorded when
+ * no USB cable is plugged in. Short binary frames between the status lines,
+ * 50 or 25 a second, and the state once a second. Off until an app asks for
+ * it, and off again by itself: an app that does not know them never sees one.
+ *
+ * A frame is 13 bytes: a start byte with the top bit set (no byte of a status
+ * line has it), 88 bits of values packed first value first, highest bit first,
+ * and the CRC-8 of the command frames over the 12 bytes before it.
+ *
+ *   start   1 k k s s s s s    k: 0 data 50 a second, 1 data 25 a second, 2 state
+ *                              s: data: the tick it was made in, / 4 or / 8, modulo 32; state: 0
+ *
+ * The tick makes the frames and puts them in a queue; the main loop sends them
+ * (app/main.c). A full queue drops the newest frame, and the count in the
+ * start byte shows the gap.
+ */
+#include <string.h>
+
+#include "crc.h"
+#include "modules.h"
+
+#define KIND_STATE     2u
+#define STATE_TICKS    TICK_HZ   /* the state once a second, and at once after a change of mode */
+#define FLY_PER_CODE   5         /* encoder counts a tick for a quarter unit */
+#define DRIVE_CODES    4         /* codes for one count a tick */
+#define FLY_CMD_STEP   56        /* PWM for one code: 63 codes are 3528 */
+#define DRIVE_CMD_STEP 96        /* 63 codes are 6048 */
+
+static struct {
+    uint8_t queue[FAST_QUEUE][FAST_FRAME_SIZE];
+    uint8_t head, count;
+    uint8_t level;                                        /* of the stretch that is being summed */
+    uint8_t ticks;                                        /* summed so far */
+    int32_t fly_a, fly_b, drive, cmd_a, cmd_b, cmd_drive; /* sums over the stretch */
+    uint8_t late;                                         /* sensor samples that were late or missing since the last state frame */
+    uint8_t mode_told;
+    bool    state_told;                                   /* since it came on */
+} fd;
+
+void fast_init(void) { memset(&fd, 0, sizeof fd); }
+
+/* ---- packing ---- */
+
+typedef struct {
+    uint8_t  frame[FAST_FRAME_SIZE];
+    uint16_t at; /* bits written */
+} packer_t;
+
+static void begin(packer_t *p, uint8_t kind, uint8_t count)
+{
+    memset(p, 0, sizeof *p);
+    p->frame[0] = (uint8_t)(0x80u | (uint32_t)(kind << 5) | (count & 31u));
+    p->at = 8;
+}
+
+static void put(packer_t *p, uint32_t value, uint8_t bits)
+{
+    for (uint8_t i = bits; i > 0u; i--, p->at++) {
+        if ((value >> (i - 1u)) & 1u) { p->frame[p->at >> 3] |= (uint8_t)(0x80u >> (p->at & 7u)); }
+    }
+}
+
+/* A signed value in `bits` bits, two's complement; what does not fit stays at the largest value of its sign. */
+static void put_signed(packer_t *p, int32_t value, uint8_t bits)
+{
+    const int32_t most = (int32_t)((1u << (bits - 1u)) - 1u);
+    if (value > most) { value = most; }
+    if (value < -most) { value = -most; }
+    put(p, (uint32_t)value, bits);
+}
+
+static int32_t divided(int32_t sum, int32_t by) /* rounded, half away from zero */
+{
+    return sum >= 0 ? (sum + by / 2) / by : -((-sum + by / 2) / by);
+}
+
+static void queue(packer_t *p)
+{
+    p->frame[FAST_FRAME_SIZE - 1u] = crc8_smbus(p->frame, FAST_FRAME_SIZE - 1u);
+    if (fd.count >= FAST_QUEUE) { return; }
+    memcpy(fd.queue[(fd.head + fd.count) % FAST_QUEUE], p->frame, FAST_FRAME_SIZE);
+    fd.count++;
+}
+
+/* ---- the two frames ---- */
+
+static void data_frame(const fast_in_t *in, uint8_t ticks)
+{
+    packer_t p;
+    begin(&p, (uint8_t)(fd.level - 1u), (uint8_t)(in->tick / ticks));
+    put_signed(&p, in->att->roll_cd, 12);                               /* 0.01 deg, as it is in this tick; +-20.47 */
+    put_signed(&p, in->att->pitch_cd, 12);
+    put(&p, (uint32_t)in->att->heading_cd, 14);                         /* 0.01 deg modulo 163.84: the state frame has the rest */
+    put_signed(&p, divided(fd.fly_a, FLY_PER_CODE * ticks), 10);        /* quarter units, the mean since the last frame */
+    put_signed(&p, divided(fd.fly_b, FLY_PER_CODE * ticks), 10);
+    put_signed(&p, divided(fd.drive * DRIVE_CODES, ticks), 9);          /* quarter counts a tick, the mean */
+    put_signed(&p, divided(fd.cmd_a, FLY_CMD_STEP * ticks), 7);         /* the commands' means, as F1 has them */
+    put_signed(&p, divided(fd.cmd_b, FLY_CMD_STEP * ticks), 7);
+    put_signed(&p, divided(fd.cmd_drive, DRIVE_CMD_STEP * ticks), 7);
+    queue(&p);
+}
+
+static void state_frame(const fast_in_t *in)
+{
+    packer_t p;
+    begin(&p, KIND_STATE, 0);
+    put(&p, in->tick, 24);                                              /* since power-on, modulo 23 hours */
+    put(&p, in->mode, 3);
+    put(&p, in->reason > 63u ? 63u : in->reason, 6);
+    put(&p, in->battery_mv / 10u > 4095u ? 4095u : in->battery_mv / 10u, 12); /* 0.01 V */
+    put(&p, (uint32_t)divided(in->att->heading_cd, 10), 18);            /* 0.1 deg, modulo 26214.4 */
+    put_signed(&p, in->balance_roll_cd, 11);                            /* CT-14, 0.01 deg */
+    put_signed(&p, in->balance_pitch_cd, 11);
+    put(&p, fd.late, 3);
+    queue(&p);
+    fd.late = 0;
+    fd.mode_told = in->mode;
+    fd.state_told = true;
+}
+
+void fast_tick(const fast_in_t *in)
+{
+    const uint8_t ticks = in->level == FAST_50 ? 4u : 8u;
+
+    if (in->level != fd.level) { /* on, off or the other rate: what was summed is dropped, and off also what waits */
+        const uint8_t head = fd.head, count = in->level == FAST_OFF ? 0u : fd.count;
+        memset(&fd, 0, sizeof fd);
+        fd.head = head;
+        fd.count = count;
+        fd.level = in->level;
+    }
+    if (fd.level == FAST_OFF) { return; }
+
+    if (in->sample_late && fd.late < 7u) { fd.late++; }
+    if (!fd.state_told || in->tick % STATE_TICKS == 0u || in->mode != fd.mode_told) { state_frame(in); }
+
+    fd.fly_a += in->enc_fly_a;
+    fd.fly_b += in->enc_fly_b;
+    fd.drive += in->enc_drive;
+    fd.cmd_a += in->motors.fly_a;
+    fd.cmd_b += in->motors.fly_b;
+    fd.cmd_drive += in->motors.drive;
+    fd.ticks++;
+    if (in->tick % ticks != 0u) { return; }
+    if (fd.ticks == ticks) { data_frame(in, ticks); } /* the first stretch after it came on is short: no frame */
+    fd.fly_a = fd.fly_b = fd.drive = fd.cmd_a = fd.cmd_b = fd.cmd_drive = 0;
+    fd.ticks = 0;
+}
+
+uint16_t fast_take(uint8_t *dst, uint16_t max)
+{
+    uint16_t n = 0;
+    while (fd.count > 0u && n + FAST_FRAME_SIZE <= max) {
+        memcpy(dst + n, fd.queue[fd.head], FAST_FRAME_SIZE);
+        fd.head = (uint8_t)((fd.head + 1u) % FAST_QUEUE);
+        fd.count--;
+        n = (uint16_t)(n + FAST_FRAME_SIZE);
+    }
+    return n;
+}

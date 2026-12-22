@@ -170,7 +170,9 @@
                     </Grid>
                     <StackPanel Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}">
                         <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Live.PitchText, StringFormat='Front to back {0}'}" />
+                        <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Live.HeadingText}" Visibility="{Binding Live.HasFastData, Converter={StaticResource VisibleWhen}}" />
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.ZerosText}" />
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.FastDataText}" Visibility="{Binding Live.HasFastData, Converter={StaticResource VisibleWhen}}" />
                     </StackPanel>
                 </StackPanel>
             </Border>

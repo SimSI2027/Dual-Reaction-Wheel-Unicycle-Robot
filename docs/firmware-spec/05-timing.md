@@ -24,6 +24,7 @@ cycle counts on the host or in an emulator.
 | Safety rules | 0.05 ms |
 | Control | 0.3 ms |
 | USB frame (built from the state, sent by DMA) | 0.1 ms |
+| Fast data for the Bluetooth link, when asked for (PR-19): sums every tick, a frame of 13 bytes every fourth | 0.05 ms |
 | **Total** | **at most 2.0 ms (40 % of the tick)** |
 
 For comparison, firmware 1.0.0 measured about 2.45 ms at worst (data pack, `timing.md`), most of it reading the sensor's
@@ -31,6 +32,7 @@ on-chip-processor queue, which the open firmware does not use.
 
 - **TM-4** Formatting the status line (about 60 characters, five times a second) happens outside the tick, in the main loop. No
   `printf`-style formatting inside the tick.
+  *(F4)* The main loop also hands the frames of the fast data to the Bluetooth link (PR-20); the tick only makes them.
 - **TM-5** The main loop never blocks for more than 2 ms. EEPROM writes (5 ms per page) proceed one page per main-loop pass and only
   with the motors off. The EEPROM has a bus of its own (01-hardware), so a page write cannot collide with a sensor read.
 

@@ -88,13 +88,19 @@ public sealed record FirmwareInfo
     /// <summary>The app knows this version and may send it the commands of the open firmware 2.x.</summary>
     public bool OpenCommands { get; init; }
 
+    /// <summary>
+    /// An open firmware from 2.0.4 on: asked with two commands 60 within a second, it sends its fast data between the status lines
+    /// (heading, wheel speeds and motor commands 50 or 25 times a second), which is what the USB cable carried.
+    /// </summary>
+    public bool FastData { get; init; }
+
     /// <summary>The longest a calibration takes, with the firmware's own waiting for calm.</summary>
     public TimeSpan CalibrationTime { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>The same firmware without anything the app would do differently for it: its version, zeros and reports stay.</summary>
     public FirmwareInfo WithoutCommands() => this with
     {
-        DeadMan = null, StartChecks = false, CanCalibrate = false, OpenCommands = false, WheelLimits = [], DriveLimits = [],
+        DeadMan = null, StartChecks = false, CanCalibrate = false, OpenCommands = false, FastData = false, WheelLimits = [], DriveLimits = [],
     };
 
     /// <summary>Each flag that is set, in words.</summary>

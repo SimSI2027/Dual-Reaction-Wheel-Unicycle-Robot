@@ -167,5 +167,49 @@ int main(void)
         CHECK_EQ(last_event_id, EVENT_SETTINGS);
     }
 
+    /* PR-19 through the whole tick: asked for twice, the frames tell what the USB frame of the same tick tells; gone 3 s after the last frame */
+    {
+        uint8_t frames[64], flags_cmd[8] = {0x79, 0x78, 0x60, 0, 0, 0, 0x0A, 0x0D};
+        int data = 0;
+        flags_cmd[5] = crc8_smbus(&flags_cmd[2], 3);
+        running();
+        tick_with(flags_cmd, 8);
+        ticks(30);
+        CHECK_EQ(fw_fast_take(frames, sizeof frames), 0); /* once: page 5 only */
+        fw_status(&s);
+        CHECK_EQ(s.page, PAGE_ALL_FLAGS);
+        tick_with(flags_cmd, 8);
+        CHECK_EQ(fw_fast_take(frames, sizeof frames), FAST_FRAME_SIZE); /* the state, in the tick it came on */
+        CHECK_EQ(frames[0], 0xC0);
+        CHECK_EQ((frames[4] >> 5) & 7, MODE_RUNNING);
+        for (int i = 0; i < 400; i++) {
+            if (i % 40 == 0) { const uint8_t released[6] = {0x79, 0x64, 0xFF, 0xFF, 0x0A, 0x0D}; tick_with(released, 6); } else { tick(); }
+            const uint16_t n = fw_fast_take(frames, sizeof frames);
+            for (uint16_t at = 0; at < n; at += FAST_FRAME_SIZE) {
+                const uint8_t *f = &frames[at];
+                CHECK_EQ(crc8_smbus(f, FAST_FRAME_SIZE - 1u), f[FAST_FRAME_SIZE - 1u]);
+                if (f[0] == 0xC0) { continue; }
+                data++;
+                CHECK_EQ(f[0] & 0xE0, 0x80);
+                if (out.usb_len == TELEMETRY_F1_SIZE) { /* roll as F1 has it: 12 bits of 0.01 deg against a float in degrees */
+                    uint32_t raw = ((uint32_t)out.usb[4] << 24) | ((uint32_t)out.usb[5] << 16) | ((uint32_t)out.usb[6] << 8) | out.usb[7];
+                    float roll;
+                    memcpy(&roll, &raw, sizeof roll);
+                    const int coded = ((f[1] << 4) | (f[2] >> 4)) - ((f[1] & 0x80) ? 4096 : 0);
+                    CHECK(fabs((double)roll * 100.0 - coded) < 0.51);
+                }
+                CHECK_EQ(((f[9] & 0x1F) << 2) | (f[10] >> 6), 9);    /* command A, bits 75 to 81: the stand-in's 500 PWM is 9 x 56 */
+                CHECK_EQ(f[11] & 0x7F, 7);                           /* drive command, the last 7 bits: 700 PWM is 7 x 96 */
+            }
+        }
+        CHECK(data == 99 || data == 100); /* 2 s; the first stretch may have been a short one */
+        ticks(SF6_LINK_TICKS + 10); /* the app is gone: the run ends by SF-6, and so does the fast data */
+        fw_fast_take(frames, sizeof frames);
+        ticks(400);
+        CHECK_EQ(fw_fast_take(frames, sizeof frames), 0);
+        fw_status(&s);
+        CHECK_EQ(s.page, PAGE_ALL_FLAGS);
+    }
+
     return t_done("tick");
 }

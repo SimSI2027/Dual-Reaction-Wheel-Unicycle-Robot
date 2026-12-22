@@ -93,6 +93,9 @@ void control_balance_point(int16_t *roll_cd, int16_t *pitch_cd); /* CT-14, kept 
 #define ADOPT_MIN_RUN_TICKS 2000u    /* command 24: after a run of at least 10 s */
 typedef struct {
     uint8_t  page;                   /* 1 to 6, shown in the status line (PR-14, PR-17, PR-18) */
+    uint8_t  fast;                   /* PR-19: FAST_OFF, FAST_50 or FAST_25 */
+    bool     flags_asked;            /* a command 60 came, at flags_tick */
+    uint32_t flags_tick;
     uint16_t flags;                  /* FLAG_CMD_REFUSED */
     uint16_t reset_request;          /* 0, or the word for the backup register (update mode); acted on by the main loop */
     bool     save_request;           /* command 30 passed its checks: the main loop runs the save */
@@ -104,6 +107,7 @@ void commands_init(void);
 void commands_handle(const pp_frame_t *frame, sup_t *sup); /* calls sup_on_valid_frame() first: PR-8 */
 void commands_settings_refused(void);                      /* a damaged settings frame was dropped (PR-11) */
 void commands_clear_events(void);                          /* telemetry has taken them */
+void commands_link_lost(void);                             /* PR-19: no valid frame for 3 s; the fast data ends */
 bool commands_take_save_request(void);                     /* main loop */
 uint16_t commands_take_reset_request(void);                /* main loop */
 const commands_state_t *commands_state(void);
@@ -149,5 +153,25 @@ typedef struct {
 } status_in_t;
 #define STATUS_LINE_MAX 128u
 uint16_t status_line_format(char *dst, uint16_t size, const status_in_t *in); /* main loop only (TM-4); 0 = no room */
+
+/* ---- fast data over Bluetooth (02-protocol PR-19): short binary frames between the status lines, for runs without the USB cable ---- */
+#define FAST_FRAME_SIZE  13u
+#define FAST_QUEUE       12u         /* frames that may wait for the link: a status line takes as long as three of them */
+#define FAST_AGAIN_TICKS 200u        /* a command 60 less than a second after the one before, page 5 shown: the next level */
+enum { FAST_OFF = 0, FAST_50 = 1, FAST_25 = 2, FAST_LEVELS = 3 };
+typedef struct {
+    const attitude_t *att;
+    int16_t  enc_fly_a, enc_fly_b, enc_drive; /* raw counts this tick */
+    sup_motor_out_t motors;          /* as written to the pins */
+    uint8_t  mode, reason;
+    int16_t  balance_roll_cd, balance_pitch_cd;
+    uint16_t battery_mv;
+    uint32_t tick;
+    bool     sample_late;
+    uint8_t  level;                  /* FAST_OFF, FAST_50, FAST_25: what commands.c holds */
+} fast_in_t;
+void     fast_init(void);
+void     fast_tick(const fast_in_t *in);            /* every tick: sums, and queues a frame when one is due */
+uint16_t fast_take(uint8_t *dst, uint16_t max);     /* main loop, the tick locked out: whole frames, oldest first; returns the bytes */
 
 #endif

@@ -7,13 +7,13 @@ using Microsoft.Extensions.Logging;
 namespace BalanceControl.App.Services;
 
 /// <summary>
-/// Keeps the balance-point holds of the real robot for half a day, so that restarting the app does not
-/// cost another round. Holds made in demo mode are never saved and never reach the real robot.
+/// Keeps the balance-point holds of the real robot. The balance point is a fixed property of the robot (owner, 2026-12-21: "the app
+/// must never forget it"; QUESTIONS Q61): the stored holds have no time limit, and only the operator's own "clear" or a new round of
+/// holds replaces them, which is for a robot that was rebuilt. Until 2026-12-21 they lapsed after 12 hours. Holds made in demo mode
+/// are never saved and never reach the real robot.
 /// </summary>
 public sealed class BalancePointStore
 {
-    public static readonly TimeSpan ValidFor = TimeSpan.FromHours(12);
-
     private readonly BalancePointCheck _check;
     private readonly AppTransportProvider _transports;
     private readonly TimeProvider _time;
@@ -40,8 +40,7 @@ public sealed class BalancePointStore
         {
             if (!_transports.DemoMode && File.Exists(_path)
                 && JsonSerializer.Deserialize<Stored>(File.ReadAllText(_path)) is { } stored
-                && stored.Device == UnicycleProfile.Instance.Id
-                && _time.GetUtcNow() - stored.MeasuredAt is var age && age >= TimeSpan.Zero && age < ValidFor)
+                && stored.Device == UnicycleProfile.Instance.Id)
             {
                 points = stored.Points ?? [];
             }

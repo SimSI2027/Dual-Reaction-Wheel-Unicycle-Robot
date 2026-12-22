@@ -26,8 +26,9 @@ INDEX = ("run", "session", "firmware", "settings", "features", "start_rec_s", "s
          "firmware_reason_after", "started_by", "ended_by", "keys", "note", "source", "rate_hz")
 
 
-def made(seconds=30.0, rock=(0.1, 0.3), wheel=20.0, early=30.0, until=10.0, way=0, turned=0.0, lean_until=0.0, bluetooth=False):
-    """One run: rocking as sines of a known size, a wheel at `early` for 1 s, at `wheel` until `until` s and at 5 after, the place moving by `way` counts."""
+def made(seconds=30.0, rock=(0.1, 0.3), wheel=20.0, early=30.0, until=10.0, way=0, turned=0.0, lean_until=0.0, bluetooth=False, fast=0):
+    """One run: rocking as sines of a known size, a wheel at `early` for 1 s, at `wheel` until `until` s and at 5 after, the place moving by `way` counts.
+    fast: as the open firmware's fast data carries it, this many rows a second: the speeds as means over the steps of a row (finer than whole numbers), no gyro."""
     step = 0.2 if bluetooth else 0.005
     t = np.arange(round(-2 / step), round((seconds + 2) / step)) * step
     c = {k: np.zeros_like(t) for k in COLUMNS}
@@ -44,6 +45,13 @@ def made(seconds=30.0, rock=(0.1, 0.3), wheel=20.0, early=30.0, until=10.0, way=
     if bluetooth:
         for k in ("yaw", "gyro_roll", "gyro_pitch", "gyro_yaw", "pwm_a", "pwm_b", "pwm_c"):
             c[k] = np.full(len(t), np.nan)
+    if fast:
+        n = 200 // fast
+        first = int(np.flatnonzero(np.isclose(t, 0))[0]) % n + 1  # the row at 0 is the last step of its frame
+        rows = (len(t) - first) // n
+        for k in COLUMNS:
+            block = c[k][first:first + rows * n].reshape(rows, n)
+            c[k] = block.mean(1) + (0.25 if k == "fly_a" else 0) if k in ("fly_a", "fly_b", "drive") else np.full(rows, np.nan) if k.startswith("gyro") else block[:, -1]
     return c
 
 
@@ -59,7 +67,8 @@ def session(folder: Path, runs: list[dict], starts_sent: list[float] = (), refus
             w.writerow(COLUMNS)
             w.writerows([["" if np.isnan(x) else f"{x:.4f}" for x in row] for row in np.column_stack([c[k] for k in COLUMNS])])
         index.append({**dict.fromkeys(INDEX, ""), "run": name, "session": folder.name, "firmware": cf.OLD, "ended_by": "app (time limit)", "start_rec_s": f"{100 * (n + 1)}",
-                      "seconds_on": f"{given.get('seconds', 30.0):.2f}", "source": "bluetooth" if given.get("bluetooth") else "usb", **extra})
+                      "seconds_on": f"{given.get('seconds', 30.0):.2f}", "source": "bluetooth" if given.get("bluetooth") else "fast" if given.get("fast") else "usb",
+                      "rate_hz": str(given.get("fast") or ""), **extra})
     with open(folder / "runs" / "index.csv", "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, INDEX)
         w.writeheader()
@@ -173,6 +182,27 @@ def test_bluetooth(tmp: Path) -> None:
     assert r["coarse"] and r["metrics"]["way_end"]["old"] is None and r["metrics"]["turned"]["new"] is None
     near(r["metrics"]["rock_pitch"]["percent"], 0, 1)
     assert "5 readings a second" in cf.report(r, runs)
+
+
+def test_fast_data(tmp: Path) -> None:
+    """One firmware over USB, the other without the cable as fast data, and the two runs are the same run: nothing differs, and the way and the turn are known."""
+    for rate in (50, 25):
+        same = dict(rock=(0.2, 0.4), wheel=40, early=50, until=12, way=1000, turned=2.0)
+        r, runs = compared(session(tmp / f"2026-01-07-{'ab'[rate == 25]}", [dict(same), dict(same), dict(same, firmware=cf.NEW, fast=rate), dict(same, firmware=cf.NEW, fast=rate)]))
+        m = r["metrics"]
+        assert not r["coarse"] and r["fast"] == rate and [x.rate for x in runs] == [200, 200, rate, rate]
+        for key, by in (("peak", 0), ("peak_late", 0), ("rock_roll", 0.002), ("rock_pitch", 0.004), ("settle", 0.05), ("way_end", 0.5), ("way_most", 0.5), ("turned", 0.02)):
+            near(m[key]["new"][0], m[key]["old"][0], by)
+        near(m["peak"]["new"][0], 50, 0)       # 50.25 in the frame: cut to a whole number as USB has it
+        near(m["way_end"]["new"][0], 1000 * cf.MM_PER_COUNT, 0.5)
+        near(m["turned"]["new"][0], 2.0, 0.02)
+        text = cf.report(r, runs)
+        assert f"read at {rate} rows a second" in text and f"(fast data, {rate}/s)" in text and "5 readings a second" not in text, text
+    # Beside a run of status lines everything is read at 5 a second, the fast data too.
+    r, runs = compared(session(tmp / "2026-01-07-c", [dict(bluetooth=True), dict(firmware=cf.NEW, fast=50)]))
+    assert r["coarse"] and r["metrics"]["way_end"]["new"] is None
+    near(r["metrics"]["rock_pitch"]["percent"], 0, 2)
+    near(r["metrics"]["peak"]["percent"], 0, 0.01)
 
 
 def test_december(_: Path) -> None:

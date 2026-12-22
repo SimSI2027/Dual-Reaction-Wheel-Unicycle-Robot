@@ -63,28 +63,45 @@ static const attitude_config_t SENSOR = {
  * Five times a second the status line (TM-4), and the LED: dark for a moment
  * every second while all is well, blinking twice a second after a fault, five
  * times a second when the battery runs low (SF-2).
+ *
+ * PR-19: between two status lines the fast data, if an app asked for it. A
+ * line that is due goes first and in one piece; frames go in transfers of
+ * their own, at most four at a time, so that a line waits for 55 ms at most.
+ * With the fast data off the link carries what 2.0.3 sent.
  */
+#define FAST_AT_ONCE (4u * FAST_FRAME_SIZE)
+
 static void show(uint32_t now)
 {
     static uint32_t last;
     static uint8_t turn;
     static char line[STATUS_LINE_MAX];
+    static uint8_t frames[FAST_AT_ONCE];
+    static uint16_t line_waits, frames_wait; /* bytes that the link has not taken yet */
     status_in_t status;
     uint32_t lock;
 
-    if (now - last < 100u) { return; }
-    last = now;
-    turn = (uint8_t)((turn + 1u) % 10u);
-    lock = hal_lock();
-    fw_status(&status);
-    hal_unlock(lock);
-    if (turn % 2u == 0u) {
-        uint16_t len = status_line_format(line, sizeof line, &status);
-        if (len != 0u) { (void)hal_bt_send((const uint8_t *)line, len); }
+    if (now - last >= 100u) {
+        last = now;
+        turn = (uint8_t)((turn + 1u) % 10u);
+        lock = hal_lock();
+        fw_status(&status);
+        hal_unlock(lock);
+        if (turn % 2u == 0u) { line_waits = status_line_format(line, sizeof line, &status); }
+        if (status.battery_mv >= USB_ONLY_MV && status.battery_mv < SF2_WARN_MV) { hal_led(turn % 2u == 0u); }
+        else if (status.reason != 0u || (status.flags & FLAG_HW_FAULT) != 0u) { hal_led(turn % 5u < 3u); }
+        else { hal_led(turn != 0u); }
     }
-    if (status.battery_mv >= USB_ONLY_MV && status.battery_mv < SF2_WARN_MV) { hal_led(turn % 2u == 0u); }
-    else if (status.reason != 0u || (status.flags & FLAG_HW_FAULT) != 0u) { hal_led(turn % 5u < 3u); }
-    else { hal_led(turn != 0u); }
+    if (line_waits != 0u) {
+        if (hal_bt_send((const uint8_t *)line, line_waits)) { line_waits = 0u; }
+        return;
+    }
+    if (frames_wait == 0u) {
+        lock = hal_lock();
+        frames_wait = fw_fast_take(frames, sizeof frames);
+        hal_unlock(lock);
+    }
+    if (frames_wait != 0u && hal_bt_send(frames, frames_wait)) { frames_wait = 0u; }
 }
 
 int main(void)

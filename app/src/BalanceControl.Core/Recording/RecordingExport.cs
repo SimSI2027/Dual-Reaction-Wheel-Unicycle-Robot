@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using BalanceControl.Core.Devices;
+using BalanceControl.Core.Devices.Unicycle;
 using BalanceControl.Core.Telemetry;
 
 namespace BalanceControl.Core.Recording;
@@ -65,6 +66,16 @@ public sealed class RecordingExport(Sanitiser clean)
         ],
         ["tag"] = [("tag", Field.Text), ("raw", Field.Text)],
         ["bad"] = [("hex", Field.Received)],
+        ["fd"] =
+        [
+            ("tick", Field.Number), ("every", Field.Number), ("roll", Field.Number), ("pitch", Field.Number), ("yaw", Field.Number), ("fly_a", Field.Number),
+            ("fly_b", Field.Number), ("drive", Field.Number), ("pwm_a", Field.Number), ("pwm_b", Field.Number), ("pwm_c", Field.Number), ("lost", Field.Number),
+        ],
+        ["fs"] =
+        [
+            ("tick", Field.Number), ("mode", Field.Number), ("reason", Field.Number), ("battery_v", Field.Number), ("yaw", Field.Number),
+            ("est_roll", Field.Number), ("est_pitch", Field.Number), ("late", Field.Number),
+        ],
         ["f1"] = [("v", Field.Numbers)],
         ["f2"] = [("layout", Field.Number), .. State1.Union(State2).Select(n => (n, Field.Number))],
         ["f3"] = [("event", Field.Number), ("tick", Field.Number), ("args", Field.Numbers)],
@@ -126,7 +137,8 @@ public sealed class RecordingExport(Sanitiser clean)
             var session = NewFolder(parent, day, out folder);
             Directory.CreateDirectory(Path.Combine(folder, "runs"));
 
-            var lines = app is null ? [] : RecordingReader.Read(app).Where(l => l.Kind is not ("rx" or "bad" or "ack" or "voice")).ToList();
+            var all = app is null ? [] : RecordingReader.Read(app).Where(l => l.Kind is not ("rx" or "bad" or "ack" or "voice")).ToList();
+            var lines = all.Where(l => l.Kind is not ("fd" or "fs")).ToList();
             if (app is not null)
             {
                 Rewrite(app, Path.Combine(folder, "recording.jsonl.gz"));
@@ -140,7 +152,8 @@ public sealed class RecordingExport(Sanitiser clean)
                 runs.AddRange(UsbRuns(usb, shift, folder, session));
             }
 
-            // What was also recorded over USB, forty times as fine, is not written twice.
+            // What was also recorded more finely is not written twice: USB (200 a second) before the fast data (50 or 25), that before the status line (5).
+            runs.AddRange(FastRuns(all).Where(r => !runs.Any(x => r.Start < x.Start + x.SecondsOn + 1 && x.Start < r.Start + r.SecondsOn + 1)).ToList());
             runs.AddRange(AppRuns(lines, headers[0]).Where(r => !runs.Any(x => r.Start < x.Start + x.SecondsOn + 1 && x.Start < r.Start + r.SecondsOn + 1)).ToList());
             runs.Sort((x, y) => x.Start.CompareTo(y.Start));
             var index = new StringBuilder(IndexHeader).Append('\n');
@@ -192,15 +205,51 @@ public sealed class RecordingExport(Sanitiser clean)
             .Add("robot", Word(header.Robot)).Add("demo", header.Demo).Add("settings", Settings(from));
         writer.Write(first.ToString());
         writer.Write('\n');
+        var frames = FrameBytes(RecordingReader.Read(from).Where(l => l.Kind == "rx").Select(l => l.Bytes("hex") ?? []));
+        var received = 0;
         foreach (var line in RecordingReader.Read(from))
         {
-            if (Sanitised(line) is { } kept)
+            if (Sanitised(line, line.Kind == "rx" ? frames[received++] : null) is { } kept)
             {
                 writer.Write(kept);
                 writer.Write('\n');
             }
         }
     });
+
+    /// <summary>
+    /// For each notification, which of its bytes belong to a frame of the open firmware's fast data whose checksum is right. A frame
+    /// may begin in one notification and end in the next, so they are read as the one stream they were.
+    /// </summary>
+    internal static List<bool[]> FrameBytes(IEnumerable<byte[]> notifications)
+    {
+        var parts = notifications.ToList();
+        var stream = parts.SelectMany(p => p).ToArray();
+        var inFrame = new bool[stream.Length];
+        for (var at = 0; at < stream.Length;)
+        {
+            if (UnicycleFastData.IsStart(stream[at]) && at + UnicycleFastData.Size <= stream.Length
+                && UnicycleFastData.Decode(stream.AsSpan(at, UnicycleFastData.Size)) is not null)
+            {
+                inFrame.AsSpan(at, UnicycleFastData.Size).Fill(true);
+                at += UnicycleFastData.Size;
+            }
+            else
+            {
+                at++;
+            }
+        }
+
+        var result = new List<bool[]>(parts.Count);
+        var from = 0;
+        foreach (var part in parts)
+        {
+            result.Add(inFrame[from..(from + part.Length)]);
+            from += part.Length;
+        }
+
+        return result;
+    }
 
     private JsonObject? Settings(string from)
     {
@@ -223,7 +272,9 @@ public sealed class RecordingExport(Sanitiser clean)
         return kept;
     }
 
-    internal string? Sanitised(RecordedLine line)
+    /// <param name="line">One line of a recording.</param>
+    /// <param name="frames">For an <c>rx</c> line: which of its bytes belong to a frame of fast data (<see cref="FrameBytes"/>).</param>
+    internal string? Sanitised(RecordedLine line, bool[]? frames = null)
     {
         var kept = new RecordingLine(line.Kind, line.T);
         if (line.Kind == "set")
@@ -258,7 +309,7 @@ public sealed class RecordingExport(Sanitiser clean)
                     kept.Add(name, line.Bytes(name) is { Length: <= 20 } sent ? Convert.ToHexString(sent) : null);
                     break;
                 case Field.Received:
-                    if (line.Bytes(name) is not { } bytes || !LooksLikeARobot(bytes))
+                    if (line.Bytes(name) is not { } bytes || !(LooksLikeARobot(bytes) || LooksLikeFastData(bytes, frames)))
                     {
                         return null;
                     }
@@ -293,6 +344,20 @@ public sealed class RecordingExport(Sanitiser clean)
 
         // An address has these letters too, but a status line never has five pairs with colons in a row.
         return new Sanitiser().Find(Encoding.Latin1.GetString(bytes)).All(f => f != "[address]" && f != "[id]");
+    }
+
+    /// <summary>
+    /// A notification of an open firmware that sends its fast data: frames whose checksum is right, and between them nothing but the
+    /// letters of a status line. A frame holds numbers only (angles, speeds, commands); what does not check is not kept.
+    /// </summary>
+    private static bool LooksLikeFastData(byte[] bytes, bool[]? frames)
+    {
+        if (frames is null || frames.Length != bytes.Length || !frames.Contains(true))
+        {
+            return false;
+        }
+
+        return LooksLikeARobot([.. bytes.Where((_, i) => !frames[i])]);
     }
 
     private JsonNode? Value(JsonElement value) => value.ValueKind switch
@@ -444,6 +509,74 @@ public sealed class RecordingExport(Sanitiser clean)
         }
 
         File.WriteAllText(path, csv.ToString());
+    }
+
+    // ---- runs in the fast data -----------------------------------------------------------------
+
+    /// <summary>
+    /// Runs from the open firmware's fast data in the app's recording: as over USB a run is a stretch with a motor command, but a row
+    /// comes every 20 or 40 ms and carries no rates of turn. Its time is the robot's own count of control steps.
+    /// </summary>
+    private static List<Run> FastRuns(List<RecordedLine> lines)
+    {
+        var runs = new List<Run>();
+        var rows = lines.Where(l => l.Kind == "fd" && l.Number("tick") is not null && l.Number("yaw") is not null && l.Number("every") is 4.0 or 8.0).ToList();
+        var states = lines.Where(l => l.Kind == "fs").ToList();
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (!On(rows[i]))
+            {
+                continue;
+            }
+
+            // One run: the same rate, the robot's count going up (a switch-off begins it again), motors at rest for less than 0.5 s.
+            var (every, last) = (rows[i].Number("every")!.Value, i);
+            for (var j = i + 1; j < rows.Count && Follows(rows[j - 1], rows[j], every) && Tick(rows[j]) - Tick(rows[last]) <= Gap; j++)
+            {
+                last = On(rows[j]) ? j : last;
+            }
+
+            var first = i;
+            while (first > 0 && Follows(rows[first - 1], rows[first], every) && Tick(rows[i]) - Tick(rows[first - 1]) <= Pad)
+            {
+                first--;
+            }
+
+            var end = last;
+            while (end + 1 < rows.Count && Follows(rows[end], rows[end + 1], every) && Tick(rows[end + 1]) - Tick(rows[last]) <= Pad)
+            {
+                end++;
+            }
+
+            var csv = new StringBuilder("t,").AppendJoin(',', Columns).Append('\n');
+            for (var j = first; j <= end; j++)
+            {
+                csv.Append(CultureInfo.InvariantCulture, $"{(Tick(rows[j]) - Tick(rows[i])) * Step:0.000}");
+                foreach (var column in Columns)
+                {
+                    var digits = column is "roll" or "pitch" or "yaw" ? "0.00" : column is "fly_a" or "fly_b" or "drive" ? "0.##" : "0";
+                    csv.Append(',').Append(rows[j].Number(column)?.ToString(digits, CultureInfo.InvariantCulture));
+                }
+
+                csv.Append('\n');
+            }
+
+            var on = rows.GetRange(i, last - i + 1);
+            runs.Add(new Run
+            {
+                Start = rows[i].T, SecondsOn = (Tick(rows[last]) - Tick(rows[i]) + every) * Step, Csv = csv.ToString(), Source = "fast", Rate = 200 / every,
+                Roll = rows[i].Number("roll"), Pitch = rows[i].Number("pitch"),
+                PeakFly = on.Max(r => Math.Max(Math.Abs(r.Number("fly_a") ?? 0), Math.Abs(r.Number("fly_b") ?? 0))), PeakDrive = on.Max(r => Math.Abs(r.Number("drive") ?? 0)),
+                Reason = states.FirstOrDefault(s => s.T > rows[last].T)?.Number("reason")?.ToString("0", CultureInfo.InvariantCulture) ?? string.Empty,
+            });
+            i = end;
+        }
+
+        return runs;
+
+        static bool On(RecordedLine r) => r.Number("pwm_a") is not (null or 0) || r.Number("pwm_b") is not (null or 0) || r.Number("pwm_c") is not (null or 0);
+        static double Tick(RecordedLine r) => r.Number("tick")!.Value;
+        static bool Follows(RecordedLine before, RecordedLine after, double every) => after.Number("every") == every && Tick(after) > Tick(before);
     }
 
     // ---- runs in the app's recording ------------------------------------------------------------
@@ -607,7 +740,9 @@ public sealed class RecordingExport(Sanitiser clean)
         It was sanitised: no clock times, no names, no addresses or device ids, no file paths. Times are seconds
         since the recording began (recording.jsonl.gz, rec_s) or since the motors came on (t in runs/).
         Rows whose source in runs/index.csv is "bluetooth" come about five times a second and lack the columns
-        Bluetooth does not carry; do not fit a model to them.
+        Bluetooth does not carry; do not fit a model to them. Rows whose source is "fast" are the open firmware's
+        fast data over Bluetooth, 50 or 25 a second (rate_hz): no rates of turn, wheel speeds and commands as the
+        mean since the row before, t counted in the robot's own control steps.
 
         """);
 }

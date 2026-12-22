@@ -9,6 +9,11 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Runs without the USB cable keep their data** (simulated and on an emulated chip; not on a robot yet): an open firmware from 2.0.4 on can send its angles, its **heading**, all three wheels and the motor commands over Bluetooth
+  50 times a second, in frames of 13 bytes between the status lines ([protocol](docs/firmware-spec/02-protocol.md#fast-data-bluetooth)). Behind the experimental switch "Fast data without the cable", off by default, the app asks for it
+  while armed, shows the heading on the Dashboard and the Telemetry page, records every frame and exports such a run at 50 rows a second. If frames go missing it asks for 25 a second, then for none. No new frame is sent, and the
+  stop rules read the status line as before ([recording format](protocol/recording-format.md)).
+
 - **Replay on the Robot page**: any recording, also the 200 Hz ones and exported runs, with the lean, all three wheels at their real speed and the charts beside it, in step. The 120 s run of 20 December 2026 is built in ([recordings](docs/guides/recordings.md#play)).
 - **A demo page**: <https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/>. Drive the robot in the browser, its own firmware on the fitted model, and watch three real runs ([web/](web/README.md)).
 - **The robot as it is, solid, on the Robot page**: a flat plate with cut corners, two clear reaction wheels that lean together like a roof (wheel A in front), the belt-driven wheel, the board. Its wheels turn at their real speed; what is too fast to see is smeared, as a camera would.
@@ -60,9 +65,12 @@ project uses [Semantic Versioning](https://semver.org/).
 - **A new icon**: the robot's own outline ([brand](docs/design/BRAND.md#the-mark)).
 - The wheel limit is said the same way everywhere and comes from one place: "the app stops above 60", "above 100 while turning". The limit itself is unchanged.
 - Reasons 20 and 21 of firmware 2.x have their own words: its start window is not that of 1.x.
+- **The balance point is kept**: the holds made for a start no longer lapse after 12 hours. It belongs to the robot, not to the day; hold it again only after the robot was rebuilt.
 
 ### Fixed
 
+- **The test pattern counts a turn only if the robot made it.** A turn that the app's own gate held back (a reaction wheel too fast in that moment) is asked again within its step; a turn the robot refused ends the run, and that
+  run does not count. Before, the pattern went on to the next step and counted as whole (bench day 7, run 2).
 - Firmware 2.x keeps its last reason through later runs. The app said "the robot stopped by itself" after a run you had stopped, if it showed an older reason. It now says that the reason may be the old one.
 - The note of a stop that is still owed is written again (for up to half a second) when another program, such as a virus scanner, holds its file.
   Before, one failed write left the old state on the disk.

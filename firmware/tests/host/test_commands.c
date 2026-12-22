@@ -307,6 +307,42 @@ static void test_page_5_and_flag_128(void)
 }
 
 /* PR-18: page 6, the drive belt */
+/* PR-19: the fast data comes on by a second command 60 within a second, while page 5 is shown, and by nothing else. */
+static void test_fast_data(void)
+{
+    ready(); CHECK_EQ(commands_state()->fast, FAST_OFF);
+    command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_OFF); CHECK(reported(0x60, 0, 1));       /* once: the page, as ever */
+    ticks(40); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_50); CHECK(reported(0x60, FAST_50, 1));
+    CHECK(!refused()); CHECK_EQ(commands_state()->page, PAGE_ALL_FLAGS);
+    ticks(40); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_25);                            /* again: the slower rate */
+    ticks(40); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_OFF);                           /* again: off */
+    ticks(40); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_50);                            /* and round */
+    ticks(FAST_AGAIN_TICKS); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_50);             /* a second later: only the page, nothing changes */
+    ticks(FAST_AGAIN_TICKS - 1); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_25);         /* just within it */
+
+    /* an app that only reads its pages: 60, later 60 again, with or without other frames between: never on */
+    ready(); command(0x60, 0); ticks(FAST_AGAIN_TICKS + 1); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_OFF);
+    ticks(600); command(0x60, 0); joystick(0xFF, 0xFF); ticks(250); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_OFF);
+    /* not from another page: 60 right after key 8 or command 61 shows page 5 and no more, however soon after the last 60 */
+    ready(); command(0x60, 0); key(8); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_OFF); CHECK_EQ(commands_state()->page, 5);
+    ready(); command(0x60, 0); command(0x61, 0); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_OFF);
+    ready(); command(0x61, 0); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_OFF);
+    ready(); command(0x60, 1); command(0x60, 1); CHECK_EQ(commands_state()->fast, FAST_OFF); CHECK(refused()); /* an argument: not this command */
+
+    /* it ends with page 5: key 8, command 61; and when the link is lost */
+    ready(); command(0x60, 0); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_50);
+    key(8); CHECK_EQ(commands_state()->fast, FAST_OFF); CHECK_EQ(commands_state()->page, 1);
+    command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_OFF);                                      /* the 60 before it is too far back in pages, not in time */
+    command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_50);
+    command(0x61, 0); CHECK_EQ(commands_state()->fast, FAST_OFF); CHECK_EQ(commands_state()->page, PAGE_BELT);
+    ready(); command(0x60, 0); command(0x60, 0); commands_link_lost(); CHECK_EQ(commands_state()->fast, FAST_OFF);
+    CHECK_EQ(commands_state()->page, PAGE_ALL_FLAGS);                                                 /* the page stays, as before */
+    /* everything else leaves it alone: the stick, a start, a stop, a turn, a refused command */
+    running(); command(0x60, 0); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_50);
+    joystick(0x00, 0x2D); joystick(0xFF, 0xFF); tick(); command(0x10, 900); command(0x11, 0); command(0x99, 0); key(2); tick();
+    CHECK_EQ(commands_state()->fast, FAST_50);
+}
+
 static void test_page_6(void)
 {
     static const uint8_t BOTH[5] = {3, 3, 0, 0, 0}, SLACK[5] = {2, 0, 0, 0, 0}, STEP[5] = {0, 3, 0, 0, 0}, MARK[5] = {2, 0, 0, 0, 1},
@@ -398,6 +434,7 @@ int main(void)
     test_settings_commands();
     test_save_and_update();
     test_page_5_and_flag_128();
+    test_fast_data();
     test_page_6();
     test_settings_frame();
     return t_done("commands");

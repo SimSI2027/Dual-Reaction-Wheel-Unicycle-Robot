@@ -233,6 +233,7 @@ public sealed partial class SafetyController : IDisposable
             _startRequested = null;
             _armedAt = _activeAt = _time.GetTimestamp();
             _seenLying = false;
+            ResetFastDataLocked(connection: false);
             _outcome = null;
             _lastSent = null;
             _refRoll = snapshot.Roll;
@@ -677,6 +678,11 @@ public sealed partial class SafetyController : IDisposable
         _inFlight = true;
         _lastSendStart = now;
         _txCount++;
+        if (command.Kind == CommandKind.ShowFlags)
+        {
+            _flagsAskedAt = now; // two of them within a second step an open firmware's fast data: see SafetyController.FastData.cs
+        }
+
         if (command.IsAction)
         {
             OweStopLocked(link);

@@ -9,7 +9,7 @@ version 2.
 
 | Link | Port | Settings | In | Out |
 |---|---|---|---|---|
-| Bluetooth module (classic SPP and BLE, one serial stream) | USART2 | 9600 8N1 | commands | status line, about 5 a second |
+| Bluetooth module (classic SPP and BLE, one serial stream) | USART2 | 9600 8N1 | commands | status line, about 5 a second; if an app asks for it, [fast data](#fast-data-bluetooth) between the lines *(2.0.4)* |
 | USB serial | USART1 | 115200 8N1 | nothing: received bytes are ignored | binary telemetry, 200 frames a second |
 
 - **PR-1** Neither link may ever block the control tick. Receiving must go into a ring buffer (DMA or interrupt, at least 128 bytes),
@@ -117,7 +117,7 @@ value 0, no reflection, no final XOR: CRC-8/SMBUS, whose check value for the ASC
 | `32` | `0x4446` | built-in gains and factory zeros back, RAM | motors off |
 | `40` | feature mask ([CT-17](03-control.md#features)) | switch control features, for tests, RAM | motors off |
 | `50` | `0x5550` | restart into the update bootloader ([07-bootloader.md](07-bootloader.md)) | motors off, lying still for 2 s |
-| `60` | 0 | show [page 5](#page-5-all-flags) *(owner's decision Q14, 2026-12-14)*. Neither sets nor clears flag 128 | always |
+| `60` | 0 | show [page 5](#page-5-all-flags) *(owner's decision Q14, 2026-12-14)*. Neither sets nor clears flag 128. *(2.0.4)* Sent again within a second while page 5 is shown: the next level of the [fast data](#fast-data-bluetooth) (PR-19) | always |
 | `61` | 0 | show [page 6](#page-6-the-drive-belt) *(owner's work order S5, 2026-12-15)*. Neither sets nor clears flag 128 | always |
 | other | | ignored, flag 128 | |
 
@@ -210,6 +210,73 @@ A:<roll>B:<pitch>C:<volts>VD:<fly A>E:<fly B>F:<drive>G<g>H<h>I<i>J<j>K<k>;
   page 6 changes G and H under the conditions of PR-11, with the bounds of [CT-18](03-control.md#the-drive-belt); one that carries a
   value for I, J or K is refused. RAM only; command `30` saves both with the gains, command `32` brings the built-in values back, and
   flag 4 covers them. A 1.x app never asks for this page.
+
+## Fast data (Bluetooth)
+
+*(F4, 2026-12-21; from version 2.0.4. The owner's decision of bench day 7: runs are made without the USB cable, and what a run needs is recorded over Bluetooth.)*
+
+Short binary frames between the status lines: the angles, the heading, the three wheels and the three motor commands, 50 times a second. Off after
+every switch-on. Nothing of the 1.x interface changes, and an app that does not ask never receives one byte of it.
+
+- **PR-19** *Asking.* Command `60` shows page 5, as ever. A command `60` that arrives **less than 1 s after the command `60` before it, while page 5 is
+  shown**, steps the fast data to its next level: off → 50 frames a second → 25 a second → off. So two commands `60` within a second switch it on, and
+  two more change the rate. A command `60` at any other time only shows the page and leaves the level alone. The fast data ends, and its queue is
+  emptied, when the page changes (key 8, command `61`), when no valid frame came for 3.0 s (the time of SF-6: the app is gone), and with every reset.
+  The event of command `60` on USB carries the level as its argument. No app that only reads its pages sends `60` twice within a second; one that did
+  would get its status lines between frames it cannot read.
+- **PR-20** *Sending.* The status line keeps its form and its rate of 5 a second, and is always sent in one piece: a line that is due goes before
+  any frame that waits. Frames are made in the control tick and sent by the main loop, at most four in one transfer. Up to 12 frames wait for the
+  link; when 12 wait, the newest is dropped, and the count in the next frame's start byte shows the gap. Making a frame must fit in the
+  control step's budget of 2.0 ms ([05-timing](05-timing.md)).
+- **PR-21** *The link's capacity.* 9600 baud carry 960 bytes a second. 50 frames are 650, the state 13, the status lines 225 to 280:
+  93 to 98 % of the link. On the emulated chip, with the longest status lines a run can have, 50 a second arrive without a gap
+  (`tests/target/test_target.py`, part `fast_data`). Whether the Bluetooth module and the PC keep up is measured on the robot, lying down,
+  before the first cable-free run (BENCH-DAY-8); 25 a second (61 % of the link) is there for a link that does not.
+
+### The frames
+
+13 bytes: a start byte, 11 bytes of values, and the CRC-8 of the command frames (polynomial 0x07) over the 12 bytes before it. The start byte has its
+top bit set, which no byte of a status line has. Values are packed first value first, highest bit first; signed values are two's complement and
+stay at the end of their range, with their sign, when the number does not fit.
+
+| Start byte | Frame |
+|---|---|
+| `100c cccc` | data, 50 a second: made in every tick that divides by 4; `c` = (tick / 4) modulo 32 |
+| `101c cccc` | data, 25 a second: every tick that divides by 8; `c` = (tick / 8) modulo 32 |
+| `1100 0000` | state: in every tick that divides by 200, at once when it comes on, and in the tick the mode changes; before the data frame of the same tick |
+
+**Data** (88 bits):
+
+| Bits | Value | Unit and range |
+|---|---|---|
+| 12 | roll, as it is in this tick | 0.01°, signed: ±20.47° |
+| 12 | pitch, as it is in this tick | 0.01°, signed |
+| 14 | heading in this tick, modulo 163.84° | 0.01°; the state frame has the whole heading |
+| 10 | reaction wheel A, the mean since the frame before | 0.25 units, signed: ±127.75 |
+| 10 | reaction wheel B, the same | |
+| 9 | drive wheel, the mean since the frame before | 0.25 counts a tick, signed: ±63.75 |
+| 7 | command of reaction wheel A, the mean since the frame before | 56 PWM, signed: ±3528 |
+| 7 | command of reaction wheel B | |
+| 7 | drive command, the mean, signed as in F1 | 96 PWM: ±6048 |
+
+The wheels' means are sums of encoder counts, so nothing of their way is lost between two frames. The first frame after the fast data comes on
+is the first that covers a whole stretch of 4 (or 8) ticks.
+
+**State** (88 bits):
+
+| Bits | Value | Unit and range |
+|---|---|---|
+| 24 | ticks since power-on, modulo 2²⁴ (23 hours) | the data frames after it count on from here |
+| 3 | mode, as in F2 | |
+| 6 | reason, as on page 4 | 63: 63 or more |
+| 12 | battery | 0.01 V |
+| 18 | heading, whole | 0.1°, signed |
+| 11 | balance-point estimate, roll (CT-14) | 0.01°, signed |
+| 11 | balance-point estimate, pitch | 0.01°, signed |
+| 3 | sensor samples that were late or missing since the last state frame | 7: seven or more |
+
+Gyro rates are not sent: at 50 a second they are the angles' differences. A reader: [`prep/fast_frames.py`](../research/data-pack/prep/fast_frames.py)
+of the data pack; frames for tests: `protocol/test-vectors.json`.
 
 ## Telemetry out (USB)
 

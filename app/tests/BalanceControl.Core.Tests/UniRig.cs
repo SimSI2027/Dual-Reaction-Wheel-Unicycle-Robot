@@ -38,6 +38,70 @@ internal sealed class UniRig : IDisposable
         Safety.RunStarted += (_, _) => Coach.NoteStarted();
         Safety.RunEnded += (_, e) => Coach.NoteStopped(e.Ran, e.Fault);
         _timer = Time.CreateTimer(_ => SendLine(), null, TimeSpan.FromMilliseconds(200), TimeSpan.FromMilliseconds(200));
+        _fastTimer = Time.CreateTimer(_ => SendFastData(), null, TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(20));
+    }
+
+    // ---- the fast data of an open firmware from 2.0.4 on (firmware-spec PR-19) ----
+
+    private readonly ITimer _fastTimer;
+    private DateTimeOffset? _flagsAsked;
+    private DateTimeOffset _lastWrite;
+    private int _tick;
+    private int _fastMade;
+    private bool _fastStateTold;
+
+    /// <summary>The version it shows on page 4.</summary>
+    public int Version { get; private set; }
+
+    /// <summary>Frames of fast data a second it sends: 0, 25 or 50. Stepped by two commands 60 within a second, as the firmware does.</summary>
+    public int FastRate { get; private set; }
+
+    /// <summary>Every so-manyth data frame is lost on the way; 0: none.</summary>
+    public int FastDropEvery { get; set; }
+
+    /// <summary>The frames never arrive, whatever is asked.</summary>
+    public bool FastUnheard { get; set; }
+
+    /// <summary>Which way it points, in degrees.</summary>
+    public double Heading { get; set; }
+
+    private void StepFastData()
+    {
+        var now = Time.GetUtcNow();
+        if (Version >= UnicycleFirmware.FirstWithFastData && Page == 4 && _flagsAsked is { } before && now - before < TimeSpan.FromSeconds(1))
+        {
+            FastRate = FastRate switch { 0 => 50, 50 => 25, _ => 0 };
+            _fastStateTold = false;
+        }
+
+        _flagsAsked = now;
+    }
+
+    private void SendFastData()
+    {
+        _tick += 4;
+        if (Time.GetUtcNow() - _lastWrite >= TimeSpan.FromSeconds(3))
+        {
+            FastRate = 0; // nobody there
+        }
+
+        if (FastRate == 0 || Silent || FastUnheard || Transport.Links.Count == 0)
+        {
+            return;
+        }
+
+        if (!_fastStateTold || _tick % 200 == 0)
+        {
+            _fastStateTold = true;
+            Link.Feed(UnicycleFastData.State(_tick, Safety.Status.IsRunning ? 2 : 0, 0, Volts, Heading, 3.0, 1.0, 0));
+        }
+
+        var every = FastRate == 50 ? 4 : 8;
+        if (_tick % every == 0 && (FastDropEvery == 0 || ++_fastMade % FastDropEvery != 0))
+        {
+            var on = Safety.Status.IsRunning;
+            Link.Feed(UnicycleFastData.Data(every, _tick / every, Roll, Pitch, Heading, WheelA, WheelB, Drive, on ? 560 : 0, on ? -560 : 0, on ? 96 : 0));
+        }
     }
 
     public FakeTimeProvider Time { get; }
@@ -104,6 +168,7 @@ internal sealed class UniRig : IDisposable
     {
         (Pages[0], Pages[1], Pages[2], Pages[3]) = ([400, 500, 350, 300, 30], [602, 910, 375, 1500, 560], [60, 20, 10, 45, 15], [300, 100, version, 0, flags & 31]);
         OpenFlags = flags;
+        Version = version;
         IsReworked = IsOpen = true;
         Assert.True(Safety.SetOpenFirmware(support));
     }
@@ -205,6 +270,7 @@ internal sealed class UniRig : IDisposable
         _hooked = Link;
         Link.OnWrite = frame =>
         {
+            _lastWrite = Time.GetUtcNow();
             Assert.Null(UnicycleFrameCodec.ForbiddenReason(frame.Bytes.Span));
             var name = UnicycleFrameCodec.Find(frame.Command).Name;
             (frame.Command.NeedsOpenFirmware ? OpenFrames : frame.Command.IsSetup ? Setup : frame.Command.NeedsReworkedFirmware ? Firmware : Frames).Add((Time.GetUtcNow(), name));
@@ -236,6 +302,7 @@ internal sealed class UniRig : IDisposable
                 if (gains is null)
                 {
                     Page = Page >= Pages.Length ? 0 : (Page + 1) % Pages.Length;
+                    FastRate = 0; // the next page ends the fast data
                 }
                 else
                 {
@@ -262,10 +329,12 @@ internal sealed class UniRig : IDisposable
         switch (bytes[2])
         {
             case 0x60:
+                StepFastData();
                 Page = 4;
                 break;
             case 0x61:
                 Page = 5;
+                FastRate = 0;
                 break;
             case 0x10:
                 OpenFlags = RefusesTurn ? OpenFlags | 128 : (OpenFlags | 32) & ~128;
@@ -403,6 +472,7 @@ internal sealed class UniRig : IDisposable
     public void Dispose()
     {
         _timer.Dispose();
+        _fastTimer.Dispose();
         Safety.Dispose();
         Coach.Dispose();
         Health.Dispose();

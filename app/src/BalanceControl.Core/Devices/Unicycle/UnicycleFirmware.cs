@@ -82,6 +82,9 @@ public static class UnicycleFirmware
 
     /// <summary>The first open firmware with the reaction wheel limits of F3 (decision CD-22).</summary>
     private const int FirstWithHigherLimits = 201;
+
+    /// <summary>The first open firmware that sends its fast data over Bluetooth when asked (firmware-spec PR-19).</summary>
+    public const int FirstWithFastData = 204;
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 
     /// <summary>
@@ -132,6 +135,7 @@ public static class UnicycleFirmware
             StartChecks = known,
             CanCalibrate = known,
             OpenCommands = open,
+            FastData = open && v[2] >= FirstWithFastData,
             CalibrationTime = open ? OpenCalibrationTime : CalibrationTime,
             WheelLimits = open ? (v[2] >= FirstWithHigherLimits ? OpenLimits : Open200Limits) : known ? ReworkedLimits : [],
             DriveLimits = known ? ReworkedDriveLimits : [],

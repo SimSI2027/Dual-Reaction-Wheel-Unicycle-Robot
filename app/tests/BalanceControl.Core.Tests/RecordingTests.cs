@@ -366,6 +366,85 @@ public sealed class RecordingTests : IDisposable
         Assert.Empty(Directory.EnumerateDirectories(_folder));
     }
 
+    /// <summary>
+    /// A run without the USB cable: the open firmware's fast data is recorded frame by frame, and the export makes a run of it in the data
+    /// pack's columns, 50 rows a second, with the heading and the motor commands that the status line does not carry.
+    /// </summary>
+    [Fact]
+    public void A_run_with_fast_data_is_exported_at_50_rows_a_second_with_its_heading()
+    {
+        using var rig = new UniRig();
+        rig.Open(204);
+        (rig.Pages[0], rig.Pages[1], rig.Pages[2]) = ([720, 900, 600, 100, 10], [620, 560, 200, 250, 300], [60, 20, 10, 90, 25]);
+        Assert.True(rig.Safety.SetFastData(true));
+        using var recorder = Record(rig);
+        rig.Connect();
+        rig.MeasureBalancePoint();
+        Assert.True(rig.Safety.SetSupervised(true, confirmed: true).Success);
+        Assert.True(rig.Safety.SetRunLimit(TimeSpan.FromSeconds(10)));
+        rig.Upright();
+        rig.Advance(400);
+        Assert.True(rig.Safety.Arm(DriveMode.Supervised, confirmed: true).Success);
+        rig.Idle(3000);
+        rig.Safety.RequestStart("Enter key");
+        for (var i = 0; i < 10 && !rig.Safety.Status.IsRunning; i++)
+        {
+            rig.Idle(25);
+        }
+
+        (rig.WheelA, rig.WheelB) = (12, -12);
+        for (var i = 0; i < 80; i++)
+        {
+            rig.Heading = -30 + (i * 4.5); // it turns through 360 degrees
+            rig.Idle(100);
+        }
+
+        rig.Idle(3000); // the run limit ends it
+        Assert.False(rig.Safety.Status.IsRunning);
+        (rig.Roll, rig.Pitch, rig.WheelA, rig.WheelB) = (1.7, -95.0, 0, 0);
+        rig.Advance(4000);
+        rig.Disconnect();
+        rig.Advance(1000);
+
+        var lines = _store.Lines();
+        var data = lines.Where(l => l.Kind == "fd").ToList();
+        Assert.InRange(data.Count, 600, 900);
+        Assert.All(data, l => Assert.Equal(4, l.Number("every")));
+        Assert.All(data.Zip(data.Skip(1)), pair => Assert.Equal(4, pair.Second.Number("tick") - pair.First.Number("tick"))); // none missing
+        Assert.Contains(data, l => l.Number("yaw") > 300);
+        Assert.Contains(lines, l => l.Kind == "fs" && l.Number("mode") == 2 && l.Number("battery_v") == 24.9 && l.Number("est_roll") == 3.0);
+        Assert.Contains(lines, l => l.Kind == "tx" && l.Text("name") == "show_flags" && l.Text("why")!.StartsWith("fast data", StringComparison.Ordinal));
+
+        var path = Path.Combine(_folder, "20261221-190000-app.jsonl");
+        File.WriteAllText(path, _store.Files[0].ToString());
+        var result = new RecordingExport(new Sanitiser(["JDY-31-SPP"], ["Jo Doe", "WORKSHOP-PC"])).Write(path, null, _folder);
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(1, result.Runs);
+        var name = Path.GetFileName(result.Folder!);
+        var index = File.ReadAllLines(Path.Combine(result.Folder!, "runs", "index.csv"));
+        Assert.EndsWith(",fast,50", index[1], StringComparison.Ordinal);
+        Assert.Contains("open 2.0.4", index[1], StringComparison.Ordinal);
+        Assert.Contains("app (start (Enter key))", index[1], StringComparison.Ordinal);
+        Assert.Contains("app (time limit)", index[1], StringComparison.Ordinal);
+
+        var csv = Unpack(Path.Combine(result.Folder!, "runs", $"{name}-00.csv.gz")).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal("t,roll,pitch,yaw,gyro_roll,gyro_pitch,gyro_yaw,fly_a,fly_b,drive,pwm_a,pwm_b,pwm_c", csv[0]);
+        var rows = csv.Skip(1).Select(r => r.Split(',')).ToList();
+        var t = rows.Select(r => double.Parse(r[0], System.Globalization.CultureInfo.InvariantCulture)).ToList();
+        Assert.All(t.Zip(t.Skip(1)), pair => Assert.Equal(0.02, pair.Second - pair.First, 6)); // the robot's own steps, 20 ms apart
+        Assert.InRange(t[0], -2.001, -1.9); // two seconds before the motors came on
+        Assert.InRange(t[^1], 11.9, 12.1); // and two after: the run was 10 s
+        Assert.Contains(rows, r => r[0] == "0.000" && r[1] == "3.00" && r[2] == "1.00" && r[4].Length == 0 && r[7] == "12" && r[8] == "-12" && r[10] == "560" && r[11] == "-560" && r[12] == "96");
+        Assert.Contains(rows, r => double.Parse(r[3], System.Globalization.CultureInfo.InvariantCulture) > 300);
+        Assert.All(rows.Where(r => r[0].StartsWith('-')), r => Assert.Equal(("0", "0", "0"), (r[10], r[11], r[12])));
+
+        // The notifications stay in the export, frames and all, so that it can be replayed; what the recorder wrote is all still there.
+        var exported = RecordingReader.Read(new MemoryStream(Encoding.UTF8.GetBytes(Unpack(Path.Combine(result.Folder!, "recording.jsonl.gz"))))).ToList();
+        Assert.Equal(lines.Count(l => l.Kind == "rx"), exported.Count(l => l.Kind == "rx"));
+        Assert.Equal(data.Count, exported.Count(l => l.Kind == "fd"));
+        Assert.Contains("fast", File.ReadAllText(Path.Combine(result.Folder!, "README.txt")), StringComparison.Ordinal);
+    }
+
     /// <summary>The recorder writes only kinds that the export knows, so nothing it records gets lost on the way.</summary>
     [Fact]
     public void Every_kind_the_recorder_writes_survives_the_export()

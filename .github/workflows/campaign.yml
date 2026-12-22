@@ -92,6 +92,10 @@ jobs:
         if: success() || failure()
         run: python3 firmware/scripts/test_pattern.py
         timeout-minutes: 5
+      - name: A run without the cable, the fast data over Bluetooth beside what USB carried (F4)
+        if: success() || failure()
+        run: python3 firmware/scripts/test_fast_data.py --runs 6
+        timeout-minutes: 5
       - name: The rare robots that once fell
         if: success() || failure()  # a red step above must not hide this one
         run: python3 firmware/scripts/rare_robots.py

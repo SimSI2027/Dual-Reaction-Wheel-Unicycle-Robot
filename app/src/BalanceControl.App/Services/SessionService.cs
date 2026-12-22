@@ -56,6 +56,7 @@ public sealed class SessionService(
         balancePoint.Reload();
         safety.Policy = settings.Current.ToPolicy();
         safety.SetOpenFirmware(settings.Current.OpenFirmware);
+        safety.SetFastData(settings.Current.FastData);
         safety.SetCountdown(settings.Current.CountdownStart);
         safety.SetBenchDay(settings.Current.BenchDay);
         settings.Changed += (_, s) =>
@@ -64,6 +65,11 @@ public sealed class SessionService(
             if (!safety.SetOpenFirmware(s.OpenFirmware))
             {
                 settings.Update(now => now with { OpenFirmware = !s.OpenFirmware }); // refused while armed: the switch goes back
+            }
+
+            if (!safety.SetFastData(s.FastData))
+            {
+                settings.Update(now => now with { FastData = !s.FastData });
             }
 
             if (!safety.SetCountdown(s.CountdownStart))

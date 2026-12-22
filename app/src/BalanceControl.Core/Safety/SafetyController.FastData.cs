@@ -1,0 +1,190 @@
+using System.Globalization;
+using BalanceControl.Core.Journal;
+using BalanceControl.Core.Link;
+using BalanceControl.Core.Protocol;
+using BalanceControl.Core.Telemetry;
+
+namespace BalanceControl.Core.Safety;
+
+/// <summary>
+/// The open firmware's fast data (docs/firmware-spec/02-protocol.md, PR-19; firmware 2.0.4 on): runs are made without the USB
+/// cable, so what the cable carried comes over Bluetooth, between the status lines, 50 or 25 times a second.
+/// <list type="bullet">
+/// <item><b>No new frame.</b> The robot steps its fast data off, 50, 25, off when command 60 (show page 5, which the app sends
+/// for turns anyway) arrives twice within a second. The app sends such a pair only here, and never a single 60 less than
+/// <see cref="FlagsApart"/> after another: a 60 by itself changes nothing.</item>
+/// <item><b>Only while armed</b>, behind the experimental switches for the open firmware and for this, and only to a firmware that
+/// showed version 2.0.4 or later in this connection. The robot ends it by itself: with the next page (key 8, which the app sends
+/// after every run), or 3 s after the last frame it got.</item>
+/// <item><b>Armed and not started</b> the app is silent otherwise; with the fast data on it sends the released joystick every
+/// <see cref="FastKeep"/>, which it may send at any time, so that the robot goes on sending until the start.</item>
+/// <item><b>It steps down by itself.</b> If frames go missing or arrive damaged, or a status line is garbled while the fast data
+/// is on, the app asks for 25 a second, and if that is not carried either, for none: the status line matters more.</item>
+/// </list>
+/// Nothing here changes what the stop rules read: they use the status line, as before.
+/// </summary>
+public sealed partial class SafetyController
+{
+    /// <summary>The firmware takes two commands 60 less than a second apart as "the next rate"; the app keeps single ones this far apart.</summary>
+    internal static readonly TimeSpan FlagsApart = TimeSpan.FromSeconds(1.5);
+
+    /// <summary>The second of a pair must be out this long after the first, or the pair is given up.</summary>
+    private static readonly TimeSpan FastPair = TimeSpan.FromSeconds(0.7);
+
+    /// <summary>Armed and not started: a released joystick this often keeps the robot's 3 s from running out.</summary>
+    internal static readonly TimeSpan FastKeep = TimeSpan.FromSeconds(1);
+
+    /// <summary>How long the frames are watched before they are judged.</summary>
+    private static readonly TimeSpan FastJudged = TimeSpan.FromSeconds(4);
+
+    /// <summary>Pairs the app sends for one arming; then it leaves the fast data as it is.</summary>
+    internal const int FastPairsMost = 5;
+
+    private bool _fastData;
+    private int _fastCarried = 50; // the most this connection has been seen to carry
+    private long? _flagsAskedAt;
+    private long? _fastFirstAt; // the first of a pair went out
+    private long? _fastPairAt; // a pair is complete: its answer is awaited
+    private long? _fastSeenAt; // frames at the wanted rate since then
+    private long _fastGarbled; // garbled status lines when that began
+    private int _fastPairs;
+    private bool _fastGivenUp;
+
+    /// <summary>Asks an open firmware for its fast data while armed, or not. Refused while armed.</summary>
+    public bool SetFastData(bool on)
+    {
+        var accepted = false;
+        Run(_ =>
+        {
+            accepted = on == _fastData || !_armed;
+            if (accepted && on != _fastData)
+            {
+                _fastData = on;
+                _journal.Add(EventCategory.Safety, EventSeverity.Info, on ? "Fast data over Bluetooth: ON" : "Fast data over Bluetooth: off");
+            }
+        });
+        return accepted;
+    }
+
+    /// <summary>Frames a second the app asks this robot for now: 0, 25 or 50.</summary>
+    private int FastWantedLocked() =>
+        _fastData && _openFirmware && _firmware is { OpenCommands: true, FastData: true } ? _fastCarried : 0;
+
+    /// <summary>A command 60 went out so lately that another would be taken as a pair.</summary>
+    private bool FlagsAskedLatelyLocked(long now) => _flagsAskedAt is { } at && _time.GetElapsedTime(at, now) < FlagsApart;
+
+    /// <summary>The app's own frame for the fast data is on its way: a start that finds the line busy follows it, and is not refused.</summary>
+    private bool FastFrameUnderWayLocked(long now) =>
+        _lastTx is { Reason: var why } && why.StartsWith("fast data", StringComparison.Ordinal) && _time.GetElapsedTime(_lastSendStart, now) < FastKeep;
+
+    private void ResetFastDataLocked(bool connection)
+    {
+        (_flagsAskedAt, _fastFirstAt, _fastPairAt, _fastSeenAt, _fastPairs, _fastGivenUp) = (connection ? null : _flagsAskedAt, null, null, null, 0, false);
+        if (connection)
+        {
+            _fastCarried = 50;
+        }
+    }
+
+    /// <summary>
+    /// Armed, with nothing else to send: the next frame for the fast data, or null. <paramref name="idle"/>: not started, where the
+    /// app is silent otherwise.
+    /// </summary>
+    private (IBikeLink Link, DriveFrame Frame, string Reason)? EvaluateFastDataLocked(IBikeLink link, long now, TelemetrySnapshot snapshot, bool idle)
+    {
+        if (!_fastData || !_openFirmware || _firmware is not { OpenCommands: true, FastData: true } || !snapshot.IsLive)
+        {
+            return null;
+        }
+
+        var seen = snapshot.FastData?.PerSecond ?? 0;
+        WatchFastDataLocked(now, snapshot, seen);
+        var wanted = FastWantedLocked();
+
+        // The second of a pair, in time or not at all.
+        if (_fastFirstAt is { } first)
+        {
+            if (_time.GetElapsedTime(first, now) > FastPair)
+            {
+                _fastFirstAt = null;
+                _fastPairs++;
+                _journal.Add(EventCategory.Telemetry, EventSeverity.Warning, "Fast data: the second command came too late", "the pair is asked for again");
+                return null;
+            }
+
+            var second = PrepareLocked(link, DriveCommand.ShowFlags, "fast data: the next rate (second of the pair)", now, snapshot);
+            if (second is not null)
+            {
+                (_fastFirstAt, _fastPairAt) = (null, now);
+                _fastPairs++;
+            }
+
+            return second;
+        }
+
+        var answered = _fastPairAt is not { } pair || _time.GetElapsedTime(pair, now) >= FlagsApart;
+        if (seen != wanted && answered && !_fastGivenUp)
+        {
+            if (_fastPairs >= FastPairsMost)
+            {
+                _fastGivenUp = true;
+                _journal.Add(EventCategory.Telemetry, EventSeverity.Warning, "Fast data: given up for this arming",
+                    string.Create(CultureInfo.InvariantCulture, $"{seen} a second arrive, {wanted} were asked for with {_fastPairs} pairs"));
+                return null;
+            }
+
+            if (!FlagsAskedLatelyLocked(now))
+            {
+                var ask = PrepareLocked(link, DriveCommand.ShowFlags, string.Create(CultureInfo.InvariantCulture, $"fast data: {seen} a second arrive, {wanted} wanted (first of the pair)"), now, snapshot);
+                if (ask is not null)
+                {
+                    _fastFirstAt = now;
+                }
+
+                return ask;
+            }
+        }
+
+        // Not started: nothing else is sent, and the robot ends its fast data 3 s after the last frame it got.
+        return idle && seen != 0 && _time.GetElapsedTime(_lastSendStart, now) >= FastKeep
+            ? PrepareLocked(link, DriveCommand.Neutral, "fast data: keep it coming", now, snapshot)
+            : null;
+    }
+
+    /// <summary>Steps the wanted rate down when this link does not carry it.</summary>
+    private void WatchFastDataLocked(long now, TelemetrySnapshot snapshot, int seen)
+    {
+        if (seen == 0 || seen != FastWantedLocked())
+        {
+            _fastSeenAt = null;
+            return;
+        }
+
+        if (_fastSeenAt is not { } since)
+        {
+            (_fastSeenAt, _fastGarbled) = (now, snapshot.MalformedCount);
+            _journal.Add(EventCategory.Telemetry, EventSeverity.Info, "Fast data arrives", string.Create(CultureInfo.InvariantCulture, $"{seen} frames a second"));
+            return;
+        }
+
+        if (_time.GetElapsedTime(since, now) < FastJudged)
+        {
+            return;
+        }
+
+        var (arrived, lost, damaged) = _telemetry.RecentFastData(FastJudged);
+        var garbled = snapshot.MalformedCount - _fastGarbled;
+        if (garbled == 0 && (lost + damaged) * 25 <= arrived)
+        {
+            return; // at most 4 in 100 missing: good enough to keep
+        }
+
+        _fastCarried = seen == 50 ? 25 : 0;
+        (_fastSeenAt, _fastPairs, _fastGivenUp) = (null, 0, false);
+        var what = string.Create(CultureInfo.InvariantCulture, $"in {FastJudged.TotalSeconds:0} s {arrived} frames arrived, {lost} went missing, {damaged} were damaged, {garbled} status lines were garbled");
+        _journal.Add(EventCategory.Telemetry, EventSeverity.Warning, _fastCarried == 0 ? "Fast data: switched off, the link does not carry it" : "Fast data: down to 25 a second", what);
+        RaiseAlertLocked(AlertLevel.Info, "Fast data", _fastCarried == 0
+            ? "The Bluetooth link does not carry the fast data. The app has switched it off for this connection; the status line is recorded as ever."
+            : "The Bluetooth link lost frames at 50 a second. The app now asks for 25 a second.");
+    }
+}

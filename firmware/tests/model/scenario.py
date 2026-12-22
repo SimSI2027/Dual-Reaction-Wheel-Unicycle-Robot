@@ -96,6 +96,8 @@ class Record:
     balance_roll: list[tuple[float, float]] = field(default_factory=list)   # (t, F2's balance point)
     usb: bytearray = field(default_factory=bytearray)
     frames: list[bytes] = field(default_factory=list)                        # the USB frame of each tick
+    counts: list[tuple[int, int, int]] = field(default_factory=list)       # encoder counts of the tick: A, B, drive (wheels: A and B in units, cut towards 0)
+    fast: bytearray = field(default_factory=bytearray)                       # the Bluetooth link's fast data (PR-19), if it was asked for
     notes: dict = field(default_factory=dict)                               # action name -> time it was first done
 
     def runs(self) -> list[tuple[float, float | None, int]]:
@@ -249,12 +251,14 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
         rec.flags.append(out[6])
         rec.cmd.append((out[0], out[1], out[2]))
         rec.wheels.append((int(encoders[0] / 20), int(encoders[1] / 20), encoders[2]))
+        rec.counts.append(tuple(encoders))
         s = w.sensed
         rec.truth.append((s["roll"], s["pitch"], s["yaw"]))
         rec.estimate.append((out[9] / 100, out[10] / 100))
         rec.zeros.append((out[7] / 100, out[8] / 100))
         rec.usb += usb
         rec.frames.append(usb)
+        rec.fast += firmware.fast()
         if len(usb) == 39 and usb[2] == 0xF2:
             rec.balance_roll.append((t, int.from_bytes(usb[14:16], "big", signed=True) / 100))
 

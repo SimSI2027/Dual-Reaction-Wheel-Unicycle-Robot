@@ -22,12 +22,17 @@ public sealed class BalancePointStoreTests : IDisposable
     }
 
     [Fact]
-    public void Holds_survive_a_restart_for_half_a_day_only()
+    public void Holds_survive_a_restart_and_are_never_forgotten()
     {
+        // The balance point belongs to the robot, not to the day (owner, 2026-12-21). Until then it lapsed after 12 hours.
         Write(Holds);
         Assert.Equal(3, Open(demo: false).Count);
-        _clock.Now += BalancePointStore.ValidFor;
-        Assert.Empty(Open(demo: false));
+        _clock.Now += TimeSpan.FromHours(12);
+        Assert.Equal(3, Open(demo: false).Count);
+        _clock.Now += TimeSpan.FromDays(400);
+        Assert.Equal(3, Open(demo: false).Count);
+        _clock.Now -= TimeSpan.FromDays(800); // a PC clock that was set back does not lose them either
+        Assert.Equal(3, Open(demo: false).Count);
     }
 
     [Fact]

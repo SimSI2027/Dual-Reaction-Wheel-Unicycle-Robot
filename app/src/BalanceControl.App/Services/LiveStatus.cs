@@ -185,7 +185,13 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         var culture = CultureInfo.CurrentCulture;
         IsLive = s.IsLive;
         TelemetryTone = s.IsLive ? Tone.Safe : IsConnected ? Tone.Critical : Tone.Neutral;
-        RateText = s.IsLive ? string.Create(culture, $"{s.RateHz:0} Hz") : IsConnected ? "Stale" : "No data";
+        var fast = s.IsLive && s.FastData is { PerSecond: > 0 } ? s.FastData : null;
+        RateText = !s.IsLive ? IsConnected ? "Stale" : "No data"
+            : fast is null ? string.Create(culture, $"{s.RateHz:0} Hz") : string.Create(culture, $"{s.RateHz:0} + {fast.RateHz:0} Hz");
+        HasFastData = fast is not null;
+        HeadingText = fast is not null && s.Heading is { } heading ? string.Create(culture, $"Heading {heading:+0.0;-0.0;0.0}°") : "—";
+        FastDataText = fast is null ? string.Empty : string.Create(culture,
+            $"Fast data: {fast.RateHz:0} of {fast.PerSecond} a second arrive, {(fast.Lost + fast.Damaged == 0 ? "none lost" : $"{fast.Lost} lost and {fast.Damaged} damaged so far")}");
         Roll = s.IsLive ? s.Roll : null;
         RollText = s.Roll is { } roll && s.IsLive ? string.Create(culture, $"{roll:0.0}°") : "—";
         Posture = s.IsLive ? s.Posture : Posture.Unknown;

@@ -311,7 +311,7 @@ public sealed partial class SafetyController
             _journal.Add(EventCategory.State, EventSeverity.Info, "Turn ended by the operator", source);
             if (turn.Stage is TurnStage.Asked or TurnStage.Flags)
             {
-                FinishTurnLocked("The turn was not sent.");
+                FinishTurnLocked("The turn was not sent.", TurnEnd.Ended);
                 return;
             }
 
@@ -375,9 +375,28 @@ public sealed partial class SafetyController
             : null;
     }
 
-    private void FinishTurnLocked(string note, bool warn = false)
+    /// <summary>How the last turn by angle ended; the test pattern counts a step only for a turn the robot made.</summary>
+    private enum TurnEnd
+    {
+        /// <summary>The robot turned and reported the end of it.</summary>
+        Made,
+
+        /// <summary>No turn frame went out: the app's own gate was shut, or the robot did not show its flags.</summary>
+        NotSent,
+
+        /// <summary>The frame went out and the robot refused it or did not begin.</summary>
+        NotTaken,
+
+        /// <summary>Ended on the way, by the operator or by a direction.</summary>
+        Ended,
+    }
+
+    private TurnEnd _turnEnd;
+
+    private void FinishTurnLocked(string note, TurnEnd end, bool warn = false)
     {
         _turn = null;
+        _turnEnd = end;
         _turnNote = note;
         _journal.Add(EventCategory.State, warn ? EventSeverity.Warning : EventSeverity.Info, "Turn by angle", note);
         if (warn)
@@ -399,7 +418,7 @@ public sealed partial class SafetyController
 
         if (!desired.IsNeutral)
         {
-            FinishTurnLocked("A direction was pressed: the turn ended there.");
+            FinishTurnLocked("A direction was pressed: the turn ended there.", TurnEnd.Ended);
             return null;
         }
 
@@ -408,19 +427,20 @@ public sealed partial class SafetyController
         switch (turn.Stage)
         {
             case TurnStage.Asked when flags is null:
-                return SendTurnLocked(link, DriveCommand.ShowFlags, "turn: show its flags", TurnStage.Flags, now, snapshot);
+                // A second command 60 within a second would step the fast data (SafetyController.FastData.cs): the page is on its way.
+                return FlagsAskedLatelyLocked(now) ? null : SendTurnLocked(link, DriveCommand.ShowFlags, "turn: show its flags", TurnStage.Flags, now, snapshot);
 
             case TurnStage.Asked or TurnStage.Flags when flags is not null:
                 if (TurnGateLocked(turn.Tenths, now, snapshot) is { } why)
                 {
-                    FinishTurnLocked($"Not sent: {why}", warn: true);
+                    FinishTurnLocked($"Not sent: {why}", TurnEnd.NotSent, warn: !_patternTurnAsked); // the test pattern asks again by itself
                     return null;
                 }
 
                 return SendTurnLocked(link, DriveCommand.TurnBy(turn.Tenths), "turn by angle", TurnStage.Sent, now, snapshot);
 
             case TurnStage.Flags when waited > TurnAnswer:
-                FinishTurnLocked("Not sent: the robot did not show its flags.", warn: true);
+                FinishTurnLocked("Not sent: the robot did not show its flags.", TurnEnd.NotSent, warn: true);
                 return null;
 
             case TurnStage.Sent:
@@ -432,24 +452,24 @@ public sealed partial class SafetyController
                 }
                 else if ((answer & UnicycleFirmware.FlagRefused) != 0 && waited > TurnRefusal)
                 {
-                    FinishTurnLocked("The robot refused the turn.", warn: true);
+                    FinishTurnLocked("The robot refused the turn.", TurnEnd.NotTaken, warn: true);
                 }
                 else if (waited > TurnAnswer)
                 {
-                    FinishTurnLocked("The robot did not begin the turn.", warn: true);
+                    FinishTurnLocked("The robot did not begin the turn.", TurnEnd.NotTaken, warn: true);
                 }
 
                 return null;
 
             case TurnStage.Turning when flags is { } seen && (seen & UnicycleFirmware.FlagTurning) == 0:
-                FinishTurnLocked(string.Create(CultureInfo.CurrentCulture, $"The turn is over after {waited.TotalSeconds:0.0} s."));
+                FinishTurnLocked(string.Create(CultureInfo.CurrentCulture, $"The turn is over after {waited.TotalSeconds:0.0} s."), TurnEnd.Made);
                 return null;
 
             case TurnStage.Ending:
                 var send = PrepareLocked(link, DriveCommand.EndTurn, "end the turn", now, snapshot);
                 if (send is not null)
                 {
-                    FinishTurnLocked("Ended where it was.");
+                    FinishTurnLocked("Ended where it was.", TurnEnd.Ended);
                 }
 
                 return send;

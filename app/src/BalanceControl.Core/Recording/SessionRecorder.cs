@@ -339,6 +339,17 @@ public sealed class SessionRecorder : IDisposable
                     case FastPacket fast:
                         WriteLocked(session, "s", line => line.Add("roll", fast.Roll).Add("rate", fast.Gyro).Add("wheel", fast.Wheel));
                         break;
+                    case FastDataFrame data:
+                        WriteLocked(session, "fd", line => line
+                            .Add("tick", data.Tick).Add("every", data.Every).Add("roll", data.Roll).Add("pitch", data.Pitch).Add("yaw", data.Heading)
+                            .Add("fly_a", data.FlyA).Add("fly_b", data.FlyB).Add("drive", data.Drive).Add("pwm_a", data.PwmA).Add("pwm_b", data.PwmB)
+                            .Add("pwm_c", data.PwmC).Add("lost", data.Lost == 0 ? null : (int?)data.Lost));
+                        break;
+                    case FastStateFrame state:
+                        WriteLocked(session, "fs", line => line
+                            .Add("tick", state.Tick).Add("mode", state.Mode).Add("reason", state.Reason).Add("battery_v", state.Battery).Add("yaw", state.Heading)
+                            .Add("est_roll", state.BalanceRoll).Add("est_pitch", state.BalancePitch).Add("late", state.Late));
+                        break;
                 }
             }
         }

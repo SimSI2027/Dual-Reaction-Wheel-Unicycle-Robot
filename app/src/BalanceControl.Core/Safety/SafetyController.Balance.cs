@@ -406,7 +406,7 @@ public sealed partial class SafetyController
 
         if (_startRequested is not { } source)
         {
-            return null;
+            return EvaluateFastDataLocked(link, now, snapshot, idle: true);
         }
 
         _startRequested = null;
@@ -420,6 +420,12 @@ public sealed partial class SafetyController
         var send = PrepareLocked(link, DriveCommand.Start, $"start ({source})", now, snapshot);
         if (send is null)
         {
+            if (FastFrameUnderWayLocked(now))
+            {
+                _startRequested = source; // the app's own frame for the fast data is on its way: the start follows it, through the same gate
+                return null;
+            }
+
             _pauseNote = "The last frame is still on its way. Press Start again.";
             return null;
         }
@@ -589,6 +595,12 @@ public sealed partial class SafetyController
         if (EvaluateCalibrationLocked(link, now, snapshot, desired) is { } calibrate)
         {
             return calibrate;
+        }
+
+        // In place of a "released", as a turn's page 5 is; never while a direction is asked for or a turn is under way.
+        if (desired.IsNeutral && _turn is null && EvaluateFastDataLocked(link, now, snapshot, idle: false) is { } fast)
+        {
+            return fast;
         }
 
         var changed = _lastSent != desired;

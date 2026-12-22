@@ -5,7 +5,8 @@
     python pattern_steps.py ../incoming/2026-12-21-a ../incoming/2026-12-21-b [--robots 40] [--out steps.md]
 
 A real run is one whose `keys` in runs/index.csv are the moves of the app's test pattern; a run whose recording broke off gives the steps it has. A run that came over Bluetooth
-(no cable) has five lines a second and no heading: its wheel peaks may be a little low, its heading is left open. A turn the app left out has no line of its own.
+(no cable) has five lines a second and no heading: its wheel peaks may be a little low, its heading is left open. A run of the open firmware's fast data (no cable either,
+firmware-spec PR-19) has 50 or 25 rows a second with the heading; its time is the robot's own count of steps. A turn the app left out has no line of its own.
 The simulated ones are firmware/scripts/test_pattern.py's: same firmware sources, same steps, robots on bench day 6's floor (bench_robot()), each a little
 different, the sensor as late as computed at its worst.
 A step is compared with the same step, never by the clock.
@@ -45,7 +46,7 @@ def measures(t, roll, pitch, yaw, wheel, a, b) -> dict:
 def real(folder: Path) -> list[tuple[str, dict]]:
     out = []
     for meta in csv.DictReader((folder / "runs/index.csv").read_text("utf-8").splitlines()):
-        clock = CSV_CLOCK if meta["source"] == "usb" else 1.0
+        clock = CSV_CLOCK if meta["source"] == "usb" else 1.0  # fast data: t is the robot's count of steps, with none left out
         moves = [(float(a) * clock, float(b) * clock) for a, b in re.findall(r"([\d.]+) to ([\d.]+) \(test pattern\)", meta["keys"])]
         if len(moves) < 3:
             continue
@@ -60,7 +61,7 @@ def real(folder: Path) -> list[tuple[str, dict]]:
         steps = {n: measures(t, roll, pitch, yaw, wheel, x, y) for n, (x, y) in enumerate(zip(starts, ends, strict=True)) if y - x > 0.5}
         if not whole:
             steps.pop(max(steps))  # the step the recording broke off in
-        out.append((meta["run"] + ("" if meta["source"] == "usb" else " (Bluetooth)"), steps))
+        out.append((meta["run"] + {"usb": "", "fast": " (fast data)"}.get(meta["source"], " (Bluetooth)"), steps))
     return out
 
 

@@ -107,6 +107,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Experimental: the open firmware's fast data over Bluetooth while armed.</summary>
+    [ObservableProperty] public partial bool FastData { get; set; }
+
+    partial void OnFastDataChanged(bool value)
+    {
+        if (!_loading)
+        {
+            _settings.Update(s => s with { FastData = value });
+        }
+    }
+
     /// <summary>Experimental: hands-on tests led by voice.</summary>
     [ObservableProperty] public partial bool TestConductor { get; set; }
 
@@ -271,6 +282,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         var s = _settings.Current;
         CueSoundOn = s.CueSound;
         OpenFirmware = s.OpenFirmware;
+        FastData = s.FastData;
         TestConductor = s.TestConductor;
         CountdownStart = s.CountdownStart;
         BenchDay = s.BenchDay;

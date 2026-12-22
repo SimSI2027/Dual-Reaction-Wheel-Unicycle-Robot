@@ -51,6 +51,8 @@ bool fw_save_step(uint32_t now_ms);                /* one step of the save; the 
 
 /* What the status line shows, as of the last tick. The main loop reads it with the tick interrupt masked. */
 void fw_status(status_in_t *out);
+/* PR-19: frames of fast data that wait for the Bluetooth link, whole ones, oldest first; the bytes copied. Tick interrupt masked. */
+uint16_t fw_fast_take(uint8_t *dst, uint16_t max);
 void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out);
 
 #endif

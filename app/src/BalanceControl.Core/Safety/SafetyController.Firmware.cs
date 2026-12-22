@@ -308,6 +308,7 @@ public sealed partial class SafetyController
         _beltWanted = null;
         _turn = null;
         _turnNote = null;
+        ResetFastDataLocked(connection: true);
     }
 
     /// <summary>

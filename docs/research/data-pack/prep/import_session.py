@@ -36,6 +36,8 @@ FORMAT = 1
 ROBOT = "dual-reaction-wheel-unicycle"
 COLUMNS = ("t", *TELEMETRY)
 BLUETOOTH = ("t", "roll", "pitch", "fly_a", "fly_b", "drive")  # the columns a status line carries
+FAST = ("t", "roll", "pitch", "yaw", "fly_a", "fly_b", "drive", "pwm_a", "pwm_b", "pwm_c")  # and those of the open firmware's fast data (firmware-spec PR-19): all but the gyro's
+FAST_RATES = {"50": 0.02, "25": 0.04}  # rows a second, and the seconds between two
 INDEX = ("run", "session", "firmware", "settings", "features", "start_rec_s", "seconds_on", "roll_at_start", "pitch_at_start", "peak_fly",
          "peak_drive", "firmware_reason_after", "started_by", "ended_by", "keys", "note", "source", "rate_hz")
 STATE2 = ("version", "mode", "reason", "flags", "zero_roll", "zero_pitch", "est_roll", "est_pitch", "features", "tick_us_max", "tick_us_last",
@@ -145,11 +147,12 @@ def same(made: list[list[str]], given: list[list[str]]) -> bool:
     return len(a) == len(b) and all(abs(x - y) <= 0.00051 for v, w in zip(a, b) for x, y in zip(v, w))
 
 
-def check_rows(name: str, rows: list[list[str]], source: str) -> list[str]:
-    """Faults of one run's CSV file."""
+def check_rows(name: str, rows: list[list[str]], source: str, period: float = TICK) -> list[str]:
+    """Faults of one run's CSV file. period: the seconds between two rows of a run from USB (always a control step) or from fast data."""
     if not rows or tuple(rows[0]) != COLUMNS:
         return [f"{name}: the header is not that of the data pack"]
-    need = COLUMNS if source == "usb" else BLUETOOTH
+    need = COLUMNS if source == "usb" else FAST if source == "fast" else BLUETOOTH
+    exact = source in ("usb", "fast")
     before, faults, on = None, [], 0
     for n, row in enumerate(rows[1:], 2):
         if len(row) != len(COLUMNS):
@@ -164,25 +167,33 @@ def check_rows(name: str, rows: list[list[str]], source: str) -> list[str]:
         wild = [k for k, x in v.items() if x is not None and not abs(x) <= MOST.get(k, 1e6)]
         if wild:
             return [f"{name}: line {n}: {', '.join(wild)} out of range"]
-        if before is not None and (abs(v["t"] - before - TICK) > 1e-6 if source == "usb" else v["t"] < before - 0.1):  # Bluetooth: two threads write, the format allows 0.1
-            return [f"{name}: line {n}: time goes from {before} to {v['t']}"]
+        if before is not None:
+            steps = (v["t"] - before) / period
+            # USB: every control step. Fast data: the robot's own count of steps, so a lost frame leaves a gap of whole rows (at most the
+            # half second that still is one run). Status lines: two threads write, the format allows 0.1 s.
+            wrong = abs(steps - 1) > 1e-6 / period if source == "usb" else v["t"] < before - 0.1
+            if source == "fast":
+                wrong = steps < 0.5 or abs(steps - round(steps)) > 0.002 / period or steps * period > 0.5 + 1e-6
+            if wrong:
+                return [f"{name}: line {n}: time goes from {before} to {v['t']}"]
         before = v["t"]
-        if source == "usb" and any(v[k] for k in TELEMETRY[9:]):
+        if exact and any(v[k] for k in TELEMETRY[9:]):
             if not on and abs(v["t"]) > 1e-6:
                 faults.append(f"{name}: the first motor command is at {v['t']} s, not at 0")
             on += 1
-    if source == "usb" and not on:
+    if exact and not on:
         faults.append(f"{name}: no motor command in it")
     return faults
 
 
-def measured(rows: list[list[str]]) -> dict[str, str]:
-    """What the index says about a run, from its rows (header left out)."""
-    seg = [[float(x) for x in r[1:]] for r in rows]
-    on = [i for i, v in enumerate(seg) if any(v[9:12])]
+def measured(rows: list[list[str]], period: float = TICK) -> dict[str, str]:
+    """What the index says about a run, from its rows (header left out). Of fast data: its time by the first and the last row, which a lost frame does not shorten."""
+    seg = [[float(x or 0) for x in r] for r in rows]
+    on = [i for i, v in enumerate(seg) if any(v[10:13])]
     seg = seg[on[0]:on[-1] + 1]
-    return {"seconds_on": f"{len(seg) * TICK:.2f}", "roll_at_start": f"{seg[0][0]:.2f}", "pitch_at_start": f"{seg[0][1]:.2f}",
-            "peak_fly": str(int(max(max(abs(v[6]), abs(v[7])) for v in seg))), "peak_drive": str(int(max(abs(v[8]) for v in seg)))}
+    seconds = len(seg) * TICK if period == TICK else seg[-1][0] - seg[0][0] + period
+    return {"seconds_on": f"{seconds:.2f}", "roll_at_start": f"{seg[0][1]:.2f}", "pitch_at_start": f"{seg[0][2]:.2f}",
+            "peak_fly": str(int(max(max(abs(v[7]), abs(v[8])) for v in seg))), "peak_drive": str(int(max(abs(v[9]) for v in seg)))}
 
 
 def states(folder: Path, kind: str, session: str, fields: tuple[str, ...]) -> tuple[str | None, list[str]]:
@@ -253,17 +264,29 @@ def read_export(folder: Path, allow_demo: bool = False) -> dict:
         if e["session"] != session or not re.fullmatch(re.escape(session) + r"-\d\d+", run):
             faults.append(f"runs/index.csv: {run[:40]!r} is no run of session {session}")
             continue
-        if e["source"] not in ("usb", "bluetooth") or not FIRMWARE.fullmatch(e["firmware"]):
+        if e["source"] not in ("usb", "bluetooth", "fast") or not FIRMWARE.fullmatch(e["firmware"]):
             faults.append(f"{run}: source {e['source'][:20]!r}, firmware {e['firmware'][:20]!r}")
+            continue
+        if e["source"] == "fast" and e["rate_hz"] not in FAST_RATES:
+            faults.append(f"{run}: {e['rate_hz'][:10]} rows a second of fast data")
             continue
         if run not in there:
             continue
         rows = list(csv.reader(io.StringIO(unpacked(folder / "runs" / f"{run}.csv.gz"))))
-        wrong = check_rows(run, rows, e["source"])
+        wrong = check_rows(run, rows, e["source"], FAST_RATES.get(e["rate_hz"], TICK) if e["source"] == "fast" else TICK)
         faults += wrong
         if wrong:
             continue
         rows = rows[1:]
+        if e["source"] == "fast":
+            now = measured(rows, FAST_RATES[e["rate_hz"]])
+            for k, x in now.items():
+                try:
+                    far = abs(float(e[k]) - float(x)) > (0.02 * float(x) + 0.05 if k == "seconds_on" else 1.0 if k.startswith("peak") else 0.011)
+                except ValueError:
+                    far = True
+                if far:
+                    faults.append(f"{run}: index.csv says {k} {e[k][:12]!r}, the rows say {x}")
         if e["source"] == "usb":
             if e["rate_hz"] not in ("200", "200.0"):
                 faults.append(f"{run}: {e['rate_hz'][:10]} rows a second from USB")
@@ -333,7 +356,8 @@ def write(export: dict, pack: Path, replace: bool = False) -> list[str]:
     w.writeheader()
     w.writerows([*rest, *new])  # last: a run is in the index only once its file is there
     path.write_text(text.getvalue(), encoding="utf-8", newline="\n")
-    return [f"{len(new)} runs of {session} added, {sum(e['source'] == 'usb' for e in new)} of them at 200 Hz"]
+    fast = sum(e["source"] == "fast" for e in new)
+    return [f"{len(new)} runs of {session} added, {sum(e['source'] == 'usb' for e in new)} of them at 200 Hz" + (f", {fast} from fast data over Bluetooth" if fast else "")]
 
 
 def unpacked_same(path: Path, data: bytes) -> bool:

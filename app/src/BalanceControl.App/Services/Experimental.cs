@@ -12,8 +12,14 @@ public sealed record Experimental(string Name, string TurnsOn, string Tried, str
     public static Experimental OpenFirmware { get; } = new(
         "Open firmware 2.x",
         "For a unicycle that runs the project's open firmware: all its warnings, the drive belt settings and turns by angle.",
-        "In the simulator only. Open firmware 2.0.0 has not been on a robot yet.",
+        "On the unicycle on 21 December 2026, with open firmware 2.0.2 and 2.0.3: three test patterns each, and every turn that was sent arrived. The drive belt settings: in the simulator only.",
         "Other firmware never gets these commands, and the app never installs, saves or updates a firmware.");
+
+    public static Experimental FastData { get; } = new(
+        "Fast data without the cable",
+        "While armed, an open firmware from 2.0.4 on sends its heading, wheel speeds and motor commands over Bluetooth 50 times a second: what the USB cable carried. The app shows the heading and records it all.",
+        "In the simulator only, and the firmware's part on an emulated chip. Whether the robot's Bluetooth module carries 50 a second is not known yet; if frames go missing the app asks for 25, then for none.",
+        "Nothing new is sent: the app sends “show page 5” twice within a second, and the released stick once a second while armed. The stop rules read the status line as before and never the fast data. Needs the open firmware switch.");
 
     public static Experimental Conductor { get; } = new(
         "Test conductor",
@@ -33,5 +39,5 @@ public sealed record Experimental(string Name, string TurnsOn, string Tried, str
         "On the unicycle on 19 December 2026: four runs, and none reached its limits. Its stops themselves: in the simulator only.",
         "It can only stop sooner, never later: Space, Esc, STOP and B on a controller still stop.");
 
-    public static IReadOnlyList<Experimental> All { get; } = [OpenFirmware, Conductor, Countdown, BenchDay];
+    public static IReadOnlyList<Experimental> All { get; } = [OpenFirmware, FastData, Conductor, Countdown, BenchDay];
 }

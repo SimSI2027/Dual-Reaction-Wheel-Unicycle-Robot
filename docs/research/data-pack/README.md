@@ -99,7 +99,7 @@ python firmware/scripts/new_recording.py <session folder> --adopt    # also puts
 `run` (session and stretch number), `session`, `firmware`, `settings` (the three pages of gains: roll P I D, turn-rate P I | turn-rate D,
 flywheel speed P I, pitch P I | pitch D, drive speed P I, heading P I), `features` (1.0.0 only), `start_rec_s` (seconds since the
 recording began), `seconds_on`, `roll_at_start`, `pitch_at_start`, `peak_fly`, `peak_drive`, `firmware_reason_after` (1.0.0: the reason
-code its next state frame showed; 0 = none, 3 = flywheel too fast, 7 = no command for 3 s), `started_by`, `ended_by`, `keys`, `note`, `source` (`usb`: 200 rows a second; `bluetooth`: the status line, about 5), `rate_hz`.
+code its next state frame showed; 0 = none, 3 = flywheel too fast, 7 = no command for 3 s), `started_by`, `ended_by`, `keys`, `note`, `source` (`usb`: 200 rows a second; `bluetooth`: the status line, about 5; `fast`: the open firmware's fast data over Bluetooth, 50 or 25 rows a second, everything but the gyro, the speeds as means over a row: `prep/fast_frames.py` reads the frames), `rate_hz`.
 
 The stock program changes one gain by itself: the turn-rate I in use climbs to 90 during a spin and settles at 20, whatever the settings say.
 The zeros stored in the robot were roll 3.0 and pitch 1.0 in every run.

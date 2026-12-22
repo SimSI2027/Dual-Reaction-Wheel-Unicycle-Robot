@@ -19,11 +19,15 @@ Two things, kept apart:
 | Source | Robot | Telemetry | Written by |
 |---|---|---|---|
 | `app` | unicycle | the status line over Bluetooth, about 5 a second: angles, battery, wheel speeds, one settings page | the app, by itself, for every connection |
+| `app` | unicycle, open firmware from 2.0.4 on, with the app's "Fast data without the cable" on | besides the status line, the firmware's **fast data**: 50 (or 25) frames a second with angles, heading, wheel speeds and motor commands, and its state once a second | the app, by itself, while armed |
 | `app` | bicycle | 25 a second: roll, rate, reaction wheel; settings and battery about once a second | the app, by itself |
 | `usb` | unicycle | every control step, 200 a second: angles, heading, rates, wheel speeds, motor commands | `stm32bc uni record <port>`, listen only, beside the app |
 
 The app never opens a serial port (a byte on the bicycle's USB port freezes it), so the 200 Hz stream comes from the toolkit. It is a
 recording of its own; the export joins it to the app's recording of the same time. Without it the export holds the Bluetooth rows only.
+
+Runs are made without the USB cable since bench day 7 (the cable pulls at the robot), so a run's data come over Bluetooth: the fast data
+(`docs/firmware-spec/02-protocol.md`, PR-19 to PR-21) are binary frames of 13 bytes between the status lines, each with a checksum.
 
 ## The file
 
@@ -62,6 +66,8 @@ recording of its own; the export joins it to the app's recording of the same tim
 | `s` | unicycle: `roll`, `pitch`, `fly_a`, `fly_b`, `drive`, `battery`, `page` (five integers). Bicycle: `roll`, `rate`, `wheel` | one decoded status line or fast packet. It repeats what is in `rx`, so that a reader needs no parser |
 | `tag` | `tag`, `raw` | bicycle: one slow packet (battery or a gain) |
 | `bad` | `hex` | a line or packet that could not be read |
+| `fd` | `tick`, `every`, `roll`, `pitch`, `yaw`, `fly_a`, `fly_b`, `drive`, `pwm_a`, `pwm_b`, `pwm_c`, `lost` | unicycle, fast data: one data frame. `tick`: the robot's count of control steps since switch-on (5 ms each), so two lines are `every` (4 or 8) apart unless a frame was lost; `lost`: frames missing just before this one (left out if 0). Angles in degrees, `yaw` the heading in full (the frame carries it modulo 163.84°); `fly_a`, `fly_b` in the status line's units and `drive` in counts a control step, each the **mean** over the frame's steps (quarters, not cut to whole numbers as over USB); the motor commands in steps of 56 (`pwm_a`, `pwm_b`) and 96 (`pwm_c`) |
+| `fs` | `tick`, `mode`, `reason`, `battery_v`, `yaw`, `est_roll`, `est_pitch`, `late` | unicycle, fast data: the firmware's state, once a second and whenever its mode changes: mode and reason as in `f2`, the balance point in use, how many sensor readings came late |
 | `f1` | `v`: 12 numbers | USB only: one control step: roll, pitch, yaw, gyro roll, pitch, yaw, `fly_a`, `fly_b`, `drive`, `pwm_a`, `pwm_b`, `pwm_c`: the data pack's columns, in their order |
 | `f2` | `layout` (1 or 2) and the fields below | USB only: the firmware's state, once a second |
 | `f3` | `event`, `tick`, `args` (3 integers) | USB only: an event of firmware 2.x |
@@ -104,7 +110,7 @@ led to it ("start (Enter key)"); do not parse it.
 
 A **run** is a stretch with the motors on. In a `usb` recording: `f1` lines whose `pwm_a`, `pwm_b` or `pwm_c` is not 0, stretches less than 0.5 s apart
 taken as one (as in the data pack's `prep/extract.py`). In an `app` recording: from the `state` with `running` true to the one with `running`
-false.
+false; where it holds fast data, the same rule as over USB on its `fd` lines, by the robot's `tick`.
 
 ## Export
 
@@ -121,8 +127,11 @@ false.
 - `<session>` is the date and a letter for the session of that day: `2026-12-16-a`. The date is the only trace of time.
 - `runs/*.csv.gz` has the header `t,roll,pitch,yaw,gyro_roll,gyro_pitch,gyro_yaw,fly_a,fly_b,drive,pwm_a,pwm_b,pwm_c`. From USB: one row per
   5 ms, from 2 s before the motors came on to 2 s after (`t` counts from the first motor command). From Bluetooth: one row per status line, the
-  columns Bluetooth does not carry **empty**, `t` from the start frame; `rate_hz` is then about 5. **A reader that fits a model takes
-  only runs whose `source` is `usb`.**
+  columns Bluetooth does not carry **empty**, `t` from the start frame; `rate_hz` is then about 5. From fast data (`source` `fast`,
+  `rate_hz` 50 or 25): one row per data frame, from 2 s before to 2 s after as over USB, `t` by the robot's own count of steps (a lost
+  frame leaves a gap of whole rows), the three gyro columns empty. A run that has several sources is exported once: from USB if there
+  is one, else from fast data, else from the status lines. **A reader that fits a model takes only runs whose `source` is `usb`**, or
+  knows what it does with 50 rows a second whose speeds are means.
 - `index.csv`: `firmware` is `stock`, `rework 1.0.0` or `open 2.0.0` by the version the robot reported (`unknown` if it was never read); `settings` the
   three pages of gains as they were at the start; `keys` the directions held with their times, and the moves of the app's test pattern (no key is held), each marked `(test pattern)`; `started_by`, `ended_by` from the app's
   recording; `note` the conductor's script and step, if one was running.
@@ -135,7 +144,8 @@ Every line is built again from the fields on this page; anything else is dropped
 - `start_utc` is removed. `t` stays: seconds since the recording began.
 - In the free text (`msg`, `detail`, `why`, `error`, `text`, `name`) these are replaced by a word in square brackets: Bluetooth and MAC addresses, device
   ids and GUIDs, device names, serial ports, file paths, the Windows user and computer name, e-mail addresses, clock times, IP addresses.
-- `rx` and `bad` stay only if they are what a robot of this project sends (printable status text, or the bicycle's packets); other bytes are dropped.
+- `rx` and `bad` stay only if they are what a robot of this project sends (printable status text, the bicycle's packets, or frames of fast
+  data **whose checksum is right**, with the status text between them); other bytes are dropped.
 - **At the end the finished files are searched for all of these once more. If anything is found, the export is deleted and reported as failed.**
 
 ## Changes of this format
@@ -145,3 +155,4 @@ A new field or kind does not change `format`. A changed meaning does.
 | Format | Date | |
 |---|---|---|
 | 1 | 2026-12-16 | first version |
+| 1 | 2026-12-21 | new kinds `fd` and `fs`, new source `fast` in an export's index: the open firmware's fast data over Bluetooth |

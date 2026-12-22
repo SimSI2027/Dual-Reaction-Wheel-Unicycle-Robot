@@ -35,6 +35,7 @@ UNFED_LIMIT_S = 0.7  # more than that without a feed, and it gets one in between
 SLOT_A = build_target.PLACES["firmware_a"][0]
 # The busiest second of commands a tick can meet: keys, the joystick, commands and a page of settings, 32 bytes at once.
 BURST = bytes.fromhex("7962080a0d7964002d0a0d7978100010000a0daaaf053132330a0d7962080a0d")
+BURST_FAST = bytes.fromhex("7964002d0a0d") * 5 + bytes.fromhex("7964")  # as many bytes, of frames that leave page 5 shown (PR-19)
 GROUPS = {
     "Reading the sensor over its two wires": ("sensor_xfer", "i2c_", "imu_", "read_regs"),
     "Soft-float arithmetic (attitude filter and control law)": ("float_", "add_any", "mul_any", "pack_any", "unpack_any", "compiler_rt.", "__aeabi_f", "__aeabi_i2f", "__aeabi_ui2f", "sqrtf"),
@@ -105,10 +106,17 @@ def measure() -> dict:
     play(200)
     parts = {name: n / 200 for name, n in where.items()}
     burst = play(250, lambda k: BURST)
+    # the same with the fast data on (PR-19: command 60 twice within a second), 50 frames a second: the busiest tick there is
+    play(60, lambda k: scenario.command(0x60, 0) if k in (0, 40) else scenario.joystick(None) if k % 40 == 20 else b"")
+    sent = len(chip.bt_out)
+    fast = play(400, lambda k: BURST_FAST)
+    frames = sum(b >= 0x80 for b in chip.bt_out[sent:]) and len(chip.bt_out) - sent
+    if frames < 2 * 600:
+        raise SystemExit(f"the fast data was not on: {frames} bytes in 2 s")
     if chip.broken:
         raise SystemExit(f"rules of the chip broken: {chip.broken[:3]}")
 
-    return {"idle": max(idle), "running": max(running), "turning": max(turning), "burst": max(burst), "parts": parts,
+    return {"idle": max(idle), "running": max(running), "turning": max(turning), "burst": max(burst), "fast": max(fast), "parts": parts,
             "longest_lock": chip.longest_lock, "start_ms": round(started * 1000, 1),
             "firmware": {"flash": len(images["firmware_a"]), "ram": build_target.ram(build_target.OUT / "firmware_a.elf")},
             "boot": {"flash": len(images["bootloader"]), "ram": build_target.ram(build_target.OUT / "bootloader.elf")},
@@ -148,9 +156,10 @@ def milliseconds(instructions: float) -> float:
 
 
 def report(r: dict) -> str:
-    worst = max(r["running"], r["turning"], r["burst"])
+    worst = max(r["running"], r["turning"], r["burst"], r["fast"])
     rows = [("Motors off, standing ready", r["idle"]), ("Balancing", r["running"]), ("Turning by 90°", r["turning"]),
-            ("Balancing, 32 bytes of commands in every tick", r["burst"])]
+            ("Balancing, 32 bytes of commands in every tick", r["burst"]),
+            ("The same, with the fast data on at 50 frames a second (PR-19)", r["fast"])]
     limits = {"firmware": build_target.PLACES["firmware_a"][1], "boot": build_target.PLACES["bootloader"][1]}
     lines = [
         "# Time and size budget",
@@ -209,7 +218,7 @@ def main() -> int:
     (DOCS / "figures" / "budget.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n")
     (DOCS / "BUDGET.md").write_text(report(result), encoding="utf-8", newline="\n")
     print(json.dumps(result))
-    late = milliseconds(max(result["running"], result["turning"], result["burst"])) > TICK_LIMIT_MS
+    late = milliseconds(max(result["running"], result["turning"], result["burst"], result["fast"])) > TICK_LIMIT_MS
     return 1 if late or max(result["check"]["signature_s"], result["check"]["start_s"]) > UNFED_LIMIT_S else 0
 
 

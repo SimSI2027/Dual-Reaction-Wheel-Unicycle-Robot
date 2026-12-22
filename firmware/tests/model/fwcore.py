@@ -50,6 +50,7 @@ class Firmware:
         self._in = (ctypes.c_int32 * 15)()
         self._out = (ctypes.c_int32 * 11)()
         self._usb = (ctypes.c_uint8 * 64)()
+        self._fast = (ctypes.c_uint8 * 156)()
 
     def power_on(self) -> None:
         self.lib.sim_power_on()
@@ -68,6 +69,10 @@ class Firmware:
         self._in[:] = [*inputs, temperature]
         self.lib.sim_tick(self._in, rx, len(rx), self._out, self._usb)
         return list(self._out), bytes(self._usb[: self._out[4]])
+
+    def fast(self) -> bytes:
+        """The fast-data frames that wait for the Bluetooth link (PR-20), taken as the main loop takes them."""
+        return bytes(self._fast[: self.lib.sim_fast_take(self._fast, len(self._fast))])
 
     def geometry(self, metres_per_count: float, height: float) -> None:
         """What board_config.h would tell the firmware; stays until told otherwise. Without it: the built-in sizes, as measured on bench day 2."""

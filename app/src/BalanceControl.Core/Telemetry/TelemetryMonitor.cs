@@ -6,6 +6,12 @@ namespace BalanceControl.Core.Telemetry;
 /// <summary>One fast sample with the time it arrived, in seconds since the monitor was reset.</summary>
 public readonly record struct TelemetrySample(double Time, double Roll, int Gyro, int Wheel, double? Pitch = null, int? WheelB = null);
 
+/// <summary>
+/// The open firmware's fast data as it arrives (firmware 2.0.4 on, asked for by the app): frames a second the robot sends now (0: none,
+/// 25 or 50), how many arrive, and how many went missing or arrived damaged since the connection began.
+/// </summary>
+public sealed record FastDataStatus(int PerSecond, double RateHz, long Frames, long Lost, long Damaged, FastStateFrame? State);
+
 /// <summary>One notification: its bytes as hex and the packets it completed.</summary>
 public sealed record NotificationReceived(string Hex, IReadOnlyList<TelemetryPacket> Packets);
 
@@ -19,6 +25,15 @@ public sealed record TelemetrySnapshot
     /// <summary>The second angle and the second reaction wheel, for devices that have them.</summary>
     public double? Pitch { get; init; }
     public int? WheelB { get; init; }
+
+    /// <summary>
+    /// Which way the robot points, in degrees since it was switched on, positive = turned left; null unless its fast data arrives
+    /// (the status line does not carry it).
+    /// </summary>
+    public double? Heading { get; init; }
+
+    /// <summary>The fast data of an open firmware; null until a frame of it arrived in this connection.</summary>
+    public FastDataStatus? FastData { get; init; }
 
     /// <summary>The faster of the two balancing actuators, without sign.</summary>
     public int? WheelPeak => Wheel is { } a ? Math.Max(Math.Abs(a), Math.Abs(WheelB ?? 0)) : null;
@@ -70,6 +85,7 @@ public sealed class TelemetryMonitor
     private readonly TelemetrySample[] _history;
     private readonly Dictionary<string, string> _tags = new(StringComparer.Ordinal);
     private readonly Queue<long> _recentMalformed = new();
+    private readonly Queue<(long At, int Lost, bool Damaged)> _recentFast = new();
     private long _start;
     private readonly object _decodeGate = new();
     private IDeviceProfile _profile = DeviceProfiles.Default;
@@ -87,6 +103,18 @@ public sealed class TelemetryMonitor
     private long _malformedCount;
     private string? _lastMalformed;
     private FirmwareInfo? _firmware;
+    private double? _heading;
+    private long? _lastFastData;
+    private int _fastPerSecond;
+    private long _fastFrames;
+    private long _fastLost;
+    private long _fastDamaged;
+    private FastStateFrame? _fastState;
+
+    /// <summary>A data frame older than this means the robot no longer sends them (at 25 a second they are 40 ms apart).</summary>
+    public static readonly TimeSpan FastDataMaxAge = TimeSpan.FromMilliseconds(600);
+
+    private static readonly TimeSpan FastDataWindow = TimeSpan.FromSeconds(10);
 
     public TelemetryMonitor(TimeProvider time, int historyCapacity = 25 * 60 * 10)
     {
@@ -142,6 +170,12 @@ public sealed class TelemetryMonitor
             _fastCount = _slowCount = _malformedCount = 0;
             _lastMalformed = null;
             _firmware = null;
+            _recentFast.Clear();
+            _heading = null;
+            _lastFastData = null;
+            _fastPerSecond = 0;
+            _fastFrames = _fastLost = _fastDamaged = 0;
+            _fastState = null;
         }
 
         Cleared?.Invoke(this, EventArgs.Empty);
@@ -230,6 +264,23 @@ public sealed class TelemetryMonitor
                 _lastMalformed = bad.Hex;
                 _recentMalformed.Enqueue(now);
                 break;
+
+            // The fast data never counts as a status line: what is live, and what the stop rules read, stays the line's.
+            case FastDataFrame data:
+                _fastFrames++;
+                _fastLost += data.Lost;
+                _lastFastData = now;
+                _fastPerSecond = data.PerSecond;
+                _heading = data.Heading ?? _heading;
+                _recentFast.Enqueue((now, data.Lost, false));
+                break;
+            case FastStateFrame state:
+                _fastState = state;
+                break;
+            case DamagedFramePacket:
+                _fastDamaged++;
+                _recentFast.Enqueue((now, 0, true));
+                break;
         }
     }
 
@@ -268,6 +319,9 @@ public sealed class TelemetryMonitor
                 SlowCount = _slowCount,
                 MalformedCount = _malformedCount,
                 LastMalformedHex = _lastMalformed,
+                Heading = FastDataOnLocked(now) ? _heading : null,
+                FastData = _fastFrames == 0 && _fastState is null ? null
+                    : new FastDataStatus(FastDataOnLocked(now) ? _fastPerSecond : 0, FastRateLocked(now), _fastFrames, _fastLost, _fastDamaged, _fastState),
             };
         }
     }
@@ -285,6 +339,54 @@ public sealed class TelemetryMonitor
 
             return _recentMalformed.Count;
         }
+    }
+
+    /// <summary>
+    /// Of the fast data within the last <paramref name="window"/> (at most ten seconds): frames that arrived, frames that went missing
+    /// between them, and frames whose checksum was wrong.
+    /// </summary>
+    public (int Arrived, int Lost, int Damaged) RecentFastData(TimeSpan window)
+    {
+        lock (_gate)
+        {
+            var now = _time.GetTimestamp();
+            TrimFastLocked(now);
+            var (arrived, lost, damaged) = (0, 0, 0);
+            foreach (var (at, missing, bad) in _recentFast)
+            {
+                if (_time.GetElapsedTime(at, now) <= window)
+                {
+                    arrived += bad ? 0 : 1;
+                    lost += missing;
+                    damaged += bad ? 1 : 0;
+                }
+            }
+
+            return (arrived, lost, damaged);
+        }
+    }
+
+    private bool FastDataOnLocked(long now) => _lastFastData is { } last && _time.GetElapsedTime(last, now) < FastDataMaxAge;
+
+    private void TrimFastLocked(long now)
+    {
+        while (_recentFast.Count > 0 && _time.GetElapsedTime(_recentFast.Peek().At, now) > FastDataWindow)
+        {
+            _recentFast.Dequeue();
+        }
+    }
+
+    /// <summary>Frames a second that arrived over the last two seconds.</summary>
+    private double FastRateLocked(long now)
+    {
+        TrimFastLocked(now);
+        var n = 0;
+        foreach (var (at, _, bad) in _recentFast)
+        {
+            n += !bad && _time.GetElapsedTime(at, now) <= TimeSpan.FromSeconds(2) ? 1 : 0;
+        }
+
+        return n / 2.0;
     }
 
     /// <summary>Samples newer than <paramref name="window"/>, oldest first.</summary>

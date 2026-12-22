@@ -78,6 +78,7 @@
                     <Grid>
                         <TextBlock Style="{StaticResource Text.BodyStrong}" Text="{Binding Live.Profile.Labels.Attitude, StringFormat='{}{0} (°)'}" />
                         <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                            <TextBlock Margin="{StaticResource Gap.Right.L}" Style="{StaticResource Text.Mono}" Text="{Binding Live.HeadingText}" ToolTip="{Binding Live.FastDataText}" Visibility="{Binding Live.HasFastData, Converter={StaticResource VisibleWhen}}" />
                             <TextBlock Margin="{StaticResource Gap.Right.L}" Style="{StaticResource Text.Mono}" Text="{Binding Live.PitchText, StringFormat='Front to back {0}'}" Visibility="{Binding Live.HasStart, Converter={StaticResource VisibleWhen}}" />
                             <TextBlock Style="{StaticResource Text.Mono}" Text="{Binding Live.RollText}" />
                         </StackPanel>

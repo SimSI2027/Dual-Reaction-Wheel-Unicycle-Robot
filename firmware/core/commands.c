@@ -2,7 +2,7 @@
 /* SPDX-License-Identifier: MIT */
 /*
  * What each valid Bluetooth frame does, and when it is refused (02-protocol,
- * PR-8 to PR-12, PR-17, PR-18). The parser has already checked the frame's form; this
+ * PR-8 to PR-12, PR-17 to PR-19). The parser has already checked the frame's form; this
  * file checks only whether it may be taken now. A command that is not taken
  * changes nothing and raises flag 128 until the next one that is taken.
  */
@@ -36,6 +36,8 @@ void commands_init(void)
 const commands_state_t *commands_state(void) { return &st; }
 
 void commands_clear_events(void) { st.n_events = 0; }
+
+void commands_link_lost(void) { st.fast = FAST_OFF; }
 
 bool commands_take_save_request(void)
 {
@@ -168,7 +170,10 @@ void commands_handle(const pp_frame_t *frame, sup_t *sup)
     case PP_FRAME_KEY:
         if (frame->key == 1u) { sup_request_start(sup, SUP_SRC_KEY); }
         else if (frame->key == 2u) { sup_request_stop(sup, SUP_SRC_KEY); }
-        else if (frame->key == 8u) { st.page = (uint8_t)(st.page >= 4u ? 1u : st.page + 1u); }
+        else if (frame->key == 8u) {
+            st.page = (uint8_t)(st.page >= 4u ? 1u : st.page + 1u);
+            st.fast = FAST_OFF; /* PR-19: only beside page 5 */
+        }
         break;
 
     case PP_FRAME_JOYSTICK:
@@ -189,8 +194,19 @@ void commands_handle(const pp_frame_t *frame, sup_t *sup)
 
     case PP_FRAME_COMMAND:
         if ((frame->command == CC_PAGE_5 || frame->command == CC_PAGE_6) && frame->argument == 0) { /* PR-17, PR-18: flag 128 untouched */
+            if (frame->command == CC_PAGE_6) {
+                st.fast = FAST_OFF;
+            } else {
+                /* PR-19: asked again within a second while page 5 is shown: fast data on, the slower rate, off. No app that only reads
+                   the page does that; one that does not know the fast data would lose its status lines among the frames. */
+                if (st.page == PAGE_ALL_FLAGS && st.flags_asked && sup->tick - st.flags_tick < FAST_AGAIN_TICKS) {
+                    st.fast = (uint8_t)((st.fast + 1u) % FAST_LEVELS);
+                }
+                st.flags_asked = true;
+                st.flags_tick = sup->tick;
+            }
             st.page = frame->command == CC_PAGE_5 ? PAGE_ALL_FLAGS : PAGE_BELT;
-            event(EVENT_COMMAND, frame->command, 0, 0);
+            event(EVENT_COMMAND, frame->command, frame->command == CC_PAGE_5 ? st.fast : 0, 0);
             break;
         }
         taken = run_command(frame->command, frame->argument, sup);

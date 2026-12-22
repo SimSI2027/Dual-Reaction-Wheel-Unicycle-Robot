@@ -37,6 +37,7 @@ void fw_init(const sup_boot_t *boot)
     control_init();
     commands_init();
     telemetry_init();
+    fast_init();
     tick_count = 0;
     turned = 0.0f;
     memset(&last_motors, 0, sizeof last_motors);
@@ -96,6 +97,8 @@ bool fw_save_step(uint32_t now_ms)
 
 void fw_status(status_in_t *out) { *out = status; }
 
+uint16_t fw_fast_take(uint8_t *dst, uint16_t max) { return fast_take(dst, max); }
+
 static void forward_events(const sup_event_t *events, uint8_t n)
 {
     for (uint8_t i = 0; i < n; i++) { telemetry_event(&events[i], tick_count); }
@@ -115,6 +118,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     control_in_t cin;
     control_out_t cout;
     telemetry_in_t tin;
+    fast_in_t fin;
     const settings_t *set = settings_get();
 
     tick_count++;
@@ -208,6 +212,23 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     tin.link_errors = parser.link_errors;
     tin.watchdog_resets = watchdog_resets;
     out->usb_len = telemetry_tick(&tin, &out->usb);
+
+    /* PR-19: the same tick for the Bluetooth link, if an app asked for it and is still there. */
+    if (sup.link_age >= SF6_LINK_TICKS) { commands_link_lost(); }
+    fin.att = &att;
+    fin.enc_fly_a = in->enc_fly_a;
+    fin.enc_fly_b = in->enc_fly_b;
+    fin.enc_drive = in->enc_drive;
+    fin.motors = out->motors;
+    fin.mode = (uint8_t)sup.mode;
+    fin.reason = sup.reason;
+    fin.balance_roll_cd = cout.balance_roll_cd;
+    fin.balance_pitch_cd = cout.balance_pitch_cd;
+    fin.battery_mv = in->battery_mv;
+    fin.tick = tick_count;
+    fin.sample_late = tin.sample_late;
+    fin.level = commands_state()->fast;
+    fast_tick(&fin);
 
     status.roll_cd = att.roll_cd;
     status.pitch_cd = att.pitch_cd;

@@ -23,9 +23,10 @@ vendor's material, the project's private firmware, or ST's peripheral libraries.
 | `core/control.c`, `core/control_turn.c`, `core/control_zero.c`, `core/control_parts.h` | 03-control CT-5 to CT-18; textbook linear-quadratic state feedback with prediction over the input delay and disturbance observers; plant numbers from the data pack's `model/params.json`; the drive's and the belt's from `model/belt.json`, and the gentle push is our own answer to what `results/belt.md` measured; carrying lean and rate on over the sensor's lateness (S7): the same plant numbers, textbook prediction |
 | `core/attitude.c` | 03-control CT-2 to CT-4; the textbook complementary filter on the gravity vector (as in Mahony, Hamel and Pflimlin 2008); sensor axes from 01-hardware; checked on the data pack. The heading's bias: a textbook Kalman filter with two states; temperature scale and drift per degree from the MPU6050's public datasheet |
 | `tests/model/plant_port.c` | port of the data pack's own `model/plant.py` and `dyn.py`, compared tick by tick (test PORT) |
-| `core/commands.c` | 02-protocol key, joystick, short-command, command and settings-frame tables, PR-8 to PR-12, PR-17, PR-18 |
+| `core/commands.c` | 02-protocol key, joystick, short-command, command and settings-frame tables, PR-8 to PR-12, PR-17 to PR-19 |
 | `core/telemetry.c` | 02-protocol "Telemetry out", PR-15; frame check as the data pack's `prep/extract.py` reads it |
 | `core/status_line.c` | 02-protocol "Status line out", PR-13 to PR-18; the pattern as given there |
+| `core/fast_data.c` | 02-protocol "Fast data (Bluetooth)", PR-19 to PR-21; the frame's layout is ours (F4), fitted to what 9600 baud carry; CRC-8 as the command frames' |
 | `tests/stub/` | a stand-in for tests only: fixed commands |
 | `core/storage.c` | 06-storage ST-1 to ST-5 and the record table; SF-16 |
 | `boot/ed25519/` | Monocypher 4.0.2, third party, unchanged (THIRD-PARTY.md) |
