@@ -1,7 +1,7 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 One page. **Overwrite it, do not append**: at the end of every session and after every major step.
-Last update: 2026-12-21, end of bench day 7 (section 4r). **Open firmware 2.0.3 is on the robot and stays** (79,360 bytes, SHA-256 `a7037c1743857590e7cd7a9e68fe44d7663f4a9e581b8d56e1c36f6c6e43ddab`; the way back: 2.0.2, `acf50b4627fda758ed9af9e0807db3a3b2ea430aa4f21303d74ab91c9f6a85b0`). The test pattern three times out of three. **Without the USB cable it stands better than 1.0.0 in everything** (wheel 17 against 29, 0.05° against 0.15°, 0.18° against 0.27°; one run) and turns a quarter in 5 to 8 s; with the cable the wheel peak is still 32. The cable is most of the twist (Q56). **Next: a clean-room tune** ([BD7-FINDINGS](../firmware/BD7-FINDINGS.md), section 6). The robot is switched off.
+Last update: 2026-12-21, end of session F4 (section 4s). **Open firmware 2.0.3 is on the robot and stays until bench day 8** (79,360 bytes, SHA-256 `a7037c1743857590e7cd7a9e68fe44d7663f4a9e581b8d56e1c36f6c6e43ddab`). **The next firmware is 2.0.4, built, not on the robot: 81,024 bytes, SHA-256 `c8705674537bc05fbaa31d6115703768aa82c9d1dcd25e37c8c7ee4208853d3e`** (`build/bench-day-6/open-firmware-2.0.4-whole-chip.bin` out of `fill_and_build.py`; the sum holds while `firmware/` is as in commit `7ef4a71`). It is 2.0.3's control law, the same motor commands tick for tick, with the **fast data over Bluetooth** (50 frames a second on the emulated chip, 95 % of the link; the real module unproven). Runs are made without the USB cable. **Next: bench day 8** ([BENCH-DAY-8](../firmware/BENCH-DAY-8.md), section 6); each write needs the owner's flash approval on the day. The robot is switched off.
 
 ## 1. Current state
 
@@ -21,7 +21,7 @@ It stops mistakes, not a program written to get round it. The clone the firmware
 **On `main`, not released:** the [countdown start](../guides/countdown-start.md) for the unicycle, a third experimental setting, off by default: Enter or a click begins it,
 the voice says which way to lean and counts three, two, one, go; the balance window is unchanged ([decisions](decisions.md) 46). Group A of the work plan (section 4d). **"Bench day"** (S20, [decisions](decisions.md) 48), a fourth: stricter stops, shown and spoken. It was on in the four runs of 19 December and none reached its limits; its stops themselves were seen in the simulator only. **And the new pages of 0.7.0** (section 4h).
 
-**Tests:** 1019 C#, 619 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
+**Tests:** 1139 C#, 619 Python (3.11, 3.12 and 3.14). The Python tests run on a virtual clock by default; `real_time` marks the few that need the real one.
 CI also measures the coverage of the safety core (90 % of its lines).
 
 **GitHub:** `main` and the `v*` tags are protected (no force push, no deletion), Dependabot opens pull requests, nothing merges by itself.
@@ -385,6 +385,23 @@ Findings: [BD7-FINDINGS](../firmware/BD7-FINDINGS.md).
 - **CoS decisions given with the order** (a clean-room session copies them to `firmware/QUESTIONS.md`): **balance point** = a fixed property of the robot, the stored value is used, no holds on bench days unless the robot is rebuilt (the app still forgets it after 12 hours: to change);
   **Q58** accepted for now, bench days use 1 s drives, fixed in the next tune; **Q59** the fit is judged on all held-out runs with one combined score and a "same" band; **Q60** a known gap, the rule stays, turns are steps of 90°.
 
+## 4s. F4 (2026-12-21; clean-room, no robot)
+
+Log: [F4-LOG](../firmware/F4-LOG.md). Not released.
+
+- **Rules and decisions**: `.claude/CLAUDE.md` says 2.0.3 stays and runs are cable-free; the CoS decisions are in `firmware/QUESTIONS.md` (balance point fixed, Q58 to Q60); Q59's rule is built (`refit.score`: all held-out runs, one combined score, "same" within 7 %).
+- **Fast data without the cable** (CD-35, PR-19 to PR-21, firmware 2.0.4): frames of 13 bytes, 50 a second: angles, heading, wheel speeds, motor commands; once a second the state. Asked for with the approved `60` twice within a second (**no new frame**; Q62 is the owner's:
+  a frame of its own later? is 95 % of 9600 baud enough?). Emulated chip: 50.0 frames a second, none lost; 25 a second is 61 %. Longest tick 1.72 ms of 2.0. **The real Bluetooth module is unproven: bench day 8's first reading.**
+- **The app** (on `main`, ordinary work): experimental switch "Fast data without the cable" (off by default); shows the heading, records every frame, exports such runs at 50 rows a second; **keeps the balance point without a time limit**; a pattern's turn counts only if made. 1139 tests.
+- **The twist, cable and robot apart** (CD-37, `results/twist.md`): the steady and the wandering twist were the cable's (45 deg/s², about 18 s, changes sign); the robot's own is +7 ± 10, none to speak of. Score on the two held-out runs 0.71: better.
+  **Simulated 2.0.4 without a cable against the real 1.0.0, last 60 s of the pattern: wheel 14 against 29, sideways 0.10° against 0.153°, front to back 0.17° against 0.275°** (bench day 7's one real cable-free run: 11, 0.06°, 0.17°).
+- **Q58 not fixed: cause found, remedy held back** (CD-38). It is the drive motor as it warms (198 of 200 robots get through 20 minutes of 2 s drives if it keeps its strength, 153 otherwise). Every drive command 1.2 times as large gives 196, but puts cold robots near the other edge,
+  and the real drive is not known to 20 %. **The control law is untouched.** Needed from the robot: one 2 s drive cold and one warm, recorded with fast data: a new approval. Drives stay 1 s.
+- **2.0.4** (CD-39): 2.0.3's law (the same commands in 647,818 ticks of 20 simulated patterns, fast data on or off) and the fast data. The gain is the data, not the balance. The campaign by hand: all pass but the soak.
+- **The loosened tests**: M6 asks 7 of all nine plants again (was 8 of 9); the fit test has its wander back. Kept, each with a written reason: M6's 7 instead of 10 (the firmware holds 8), M2's 1 of 27, the heading's 75°. **The soak stays red** (43 of 48, limit 4 stops; Q58).
+- **Fast data, a repair** (CD-40): each frame's wheel mean was rounded by itself, so at 25 a second a creeping drive wheel was told twice too fast; the remainder is carried now. Found by the campaign.
+- **Open for the owner**: Q62 (above); Q58's two long drives; the switch "Fast data without the cable" on bench day 8 is the owner's yes to `60` twice a second while armed.
+
 ## 5. Next, in this order
 
 **The open-firmware series** (owner's plan, 2026-12-14):
@@ -418,8 +435,9 @@ Findings: [BD7-FINDINGS](../firmware/BD7-FINDINGS.md).
 | Bench day 6 | section 4p: 2.0.2 on the robot, the pattern three of three, the link-loss stop, A in front ([BD6-LOG](../firmware/BD6-LOG.md)) | done, 2026-12-21 |
 | S25 | section 4q: the model after bench day 6, 2.0.3 built ([S25-LOG](../firmware/S25-LOG.md)) | done, 2026-12-21 |
 | Bench day 7 | section 4r: 2.0.3 on the robot, the pattern three of three, the cable is most of the twist ([BD7-LOG](../firmware/BD7-LOG.md)) | done, 2026-12-21 |
-| **Next: clean-room tune** | [BD7-FINDINGS](../firmware/BD7-FINDINGS.md): the CoS decisions into `firmware/QUESTIONS.md`; the heading into the Bluetooth status; the twist fitted again, cable and robot apart, by Q59's rule; Q58 | no |
-| then | the pattern twice more **without the USB cable**, for three against three with 1.0.0 | yes |
+| F4 | section 4s: fast data over Bluetooth, the twist with cable and robot apart, Q58's cause, 2.0.4 built ([F4-LOG](../firmware/F4-LOG.md)) | done, 2026-12-21 |
+| **Next: bench day 8** | [BENCH-DAY-8](../firmware/BENCH-DAY-8.md): write 2.0.4, the plug out, the link read lying down, the pattern three times **without the USB cable**, recorded over Bluetooth | yes |
+| then, clean-room | the runs' heading: the robot's own twist while it rolls and turns; the drive's correction for its motor's strength (Q58), once two long drives are approved and recorded | no |
 | then | the rest of B1 to B12, upright U2 to U9, signing key, update sender, one approval at a time | yes |
 
 **Later, after 2.0.0 balances (the owner's list, 2026-12-20; not before):** the GPU (RTX 4090) for simulations; the OLED. (The model with bare spinning wheels, the demo page, GPU renders and the lighter CI are done, S24.)
@@ -444,10 +462,16 @@ The rest of the list: [improvements](IMPROVEMENTS.md). Details: [roadmap](roadma
 
 ## 6. Start prompts
 
-**Next: the clean-room tune after bench day 7 (plain `claude`, a new conversation, no robot)**
+**Next: bench day 8 (`.\bench.ps1`, a new conversation, the owner at the robot)**
 
-> Read .claude/CLAUDE.md, docs/development/LEDGER.md (sections 4q, 4r and 5) and docs/firmware/BD7-FINDINGS.md. No forks, subagents or parallel workers. No robot, no flashing.
-> 1. Copy the CoS decisions of section 4r (balance point, Q58, Q59, Q60) into firmware/QUESTIONS.md, and close Q56 with BD7-FINDINGS.
-> 2. Put the heading and the turn rate into the open firmware's Bluetooth status, so that a run without the USB cable can be judged; say what the app must read.
-> 3. Fit the twist again, cable and robot apart (2026-12-21-d without, -a, -b and -e with the cable), judged on all held-out runs by one combined score with a "same" band (Q59).
-> 4. Fix Q58 (drives of 2 s) on that model; build the next 2.0.x; write the next bench day's plan: the pattern without the USB cable.
+> Read .claude/CLAUDE.md, docs/development/LEDGER.md (sections 4r, 4s and 5) and the owner's local ledger, then lead docs/firmware/BENCH-DAY-8.md step by step. No forks, subagents or parallel workers.
+> Before the robot: fill_and_build.py must say GO with 2.0.4's sum from the ledger (81,024 bytes, c8705674...53d3e); if `git diff --stat 7ef4a71 -- firmware` shows a change, read out the sum it prints instead.
+> The write needs my flash approval and a typed yes on the day. Then: plug out with the switch off, the link lying down (write down the rate that arrives), the test pattern three times without the cable.
+> No balance-point holds, drives of 1 s only, no run with the cable in. Afterwards: export, import into the data pack, compare with 1.0.0, findings, ledger.
+
+**After it: the clean-room session on its data (plain `claude`, a new conversation, no robot)**
+
+> Read .claude/CLAUDE.md, docs/development/LEDGER.md (sections 4s and 5), docs/firmware/F4-LOG.md and bench day 8's findings. No forks, subagents or parallel workers. No robot, no flashing.
+> 1. From the fast-data runs: the robot's own twist while it rolls and turns (twist.py, judged by Q59), and the turns' time against the model.
+> 2. Q58: if two long drives were approved and recorded, give the drive a correction for its motor's strength; else leave the law alone.
+> 3. Q62 as the owner decided it.
