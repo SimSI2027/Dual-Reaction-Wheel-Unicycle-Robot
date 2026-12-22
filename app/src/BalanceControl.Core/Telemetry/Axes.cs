@@ -216,30 +216,46 @@ public static class LeanDrawing
 /// The robot's shape for its picture, in millimetres, body frame: x forward, y to its left, z up, the origin where
 /// the drive wheel touches the floor. The same numbers as <c>model/dimensions.json</c>, from which the
 /// renders are built (a test compares the two). The drive wheel's size is measured (bench day 2, 66 mm
-/// across); the plate and the reaction wheels' size are the owner's word (S24, "about"), that they lean like a roof what the owner saw on bench day 6; the angle is from
-/// the robot's documents; <b>the rest is assumed</b>. The robot is drawn without the shrouds of its reaction wheels.
+/// across); that the reaction wheels lean like a roof is what the owner saw on bench day 6; the angle is from
+/// the robot's documents; <b>the rest is by the pictures</b> (S27: photographs and the outline drawing were looked at for shape and
+/// proportion, nothing was traced or copied), so about right and not measured. The robot is drawn without the shrouds of its reaction wheels.
 /// </summary>
 public static class RobotShape
 {
     public const double DriveWheelRadius = 33;
-    public const double DriveWheelWidth = 26;
-    public const double PlateHeight = 116;
-    public const double PlateHalfLength = 91;
-    public const double PlateHalfWidth = 90.5;
-    public const double PlateThickness = 4;
+    public const double DriveWheelWidth = 22;
 
-    /// <summary>All four corners are cut.</summary>
-    public const double PlateCornerCut = 24;
-    public const double ReactionWheelRadius = 78.5;
+    /// <summary>The body is two upright plates side by side, the drive wheel between them: each this far to the front and to the back.</summary>
+    public const double PlateHalfLength = 77;
+
+    /// <summary>The middle of each plate from the middle of the robot.</summary>
+    public const double PlateHalfGap = 14;
+    public const double PlateThickness = 3;
+
+    /// <summary>The plates' lower and upper edge above the floor.</summary>
+    public const double PlateBottom = 23;
+    public const double PlateTop = 179;
+
+    /// <summary>The upper rear corner is cut off at 45 degrees.</summary>
+    public const double PlateCornerCut = 34;
+
+    /// <summary>Both lower corners are cut off: this far along the lower edge, and this far up.</summary>
+    public const double PlateFootCutLength = 36;
+    public const double PlateFootCutHeight = 26;
+
+    /// <summary>The step at the upper front, where the control board sits.</summary>
+    public const double PlateNotchLength = 60;
+    public const double PlateNotchDepth = 42;
+    public const double ReactionWheelRadius = 47.5;
     public const double ReactionWheelWidth = 6;
-    public const double ReactionWheelHeight = 193;
+    public const double ReactionWheelHeight = 89;
 
     /// <summary>A's hub is this far in front of the middle, B's this far behind it (bench day 6).</summary>
-    public const double ReactionWheelOffset = 49;
+    public const double ReactionWheelOffset = 31;
 
     /// <summary>Each reaction wheel leans this far from vertical, like a roof: tops together, bottoms apart.</summary>
     public const double ReactionWheelTilt = 30;
 
     /// <summary>Where the picture takes the robot's weight to be: above the wheel's contact point.</summary>
-    public const double WeightHeight = 150;
+    public const double WeightHeight = 100;
 }

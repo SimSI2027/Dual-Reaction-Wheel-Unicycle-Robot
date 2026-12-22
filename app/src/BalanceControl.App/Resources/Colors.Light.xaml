@@ -78,5 +78,5 @@
     <SolidColorBrush x:Key="Brush.Brand.OnGround" Color="#FFFFFF" />
 
     <!--  The robot, rendered from model/ (the empty edge of the picture is left out).  -->
-    <ImageBrush x:Key="Brush.RobotPicture" ImageSource="pack://application:,,,/BalanceControl;component/Assets/Robot/robot-light.png" Stretch="Uniform" Viewbox="0.3,0.24,0.42,0.53" />
+    <ImageBrush x:Key="Brush.RobotPicture" ImageSource="pack://application:,,,/BalanceControl;component/Assets/Robot/robot-light.png" Stretch="Uniform" Viewbox="0.24,0.12,0.58,0.745" />
 </ResourceDictionary>

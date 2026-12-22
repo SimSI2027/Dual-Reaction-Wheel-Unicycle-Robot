@@ -9,11 +9,11 @@ using BalanceControl.Core.Telemetry;
 namespace BalanceControl.App.Controls;
 
 /// <summary>
-/// A robot with two reaction wheels and a drive wheel, drawn as it is built and seen from its left side, the front on the left: a flat body plate
-/// with its corners cut off and the electronics on top, the two reaction wheels at the same height, like a roof
+/// A robot with two reaction wheels and a drive wheel, drawn as it is built and seen from its left side, the front on the left: an upright side
+/// plate with its corners cut off and the control board in the step at its upper front, the two reaction wheels at the same height, like a roof
 /// (each about 30° from vertical, tops together, A in front), and the drive wheel under the middle. The real discs are seen
-/// almost edge-on from there; here each is opened towards the viewer so that its turning can be seen. Our own
-/// drawing, made of lines in code.
+/// edge-on from there and the plate is narrower; here each disc is opened towards the viewer so that its turning can be seen, and the plate
+/// is drawn wide enough to hold both. Our own drawing, made of lines in code.
 /// <list type="bullet">
 /// <item>each wheel turns with its reading: the angle is the integral of the speed, eased between status lines
 /// (<see cref="WheelSpin"/>), and a positive reading turns clockwise;</item>
@@ -313,21 +313,24 @@ public sealed class WheelSchematic : FrameworkElement
             }
         }
 
-        // The electronics on top, the body plate with its cut-off corner, its grip slot and middle hole, and the
-        // strut down to the drive wheel's axle. The reaction wheels sit on the plate.
-        dc.DrawRoundedRectangle(Surface, outline, new Rect(At(296, 12), At(384, 38)), 3 * _scale, 3 * _scale);
+        // The side plate: a step at its upper front with the control board in it on two posts, the upper rear corner and both lower
+        // corners cut off, and the strut down to the drive wheel's axle. The reaction wheels pass through the plate.
+        foreach (var x in (double[])[126, 180])
+        {
+            dc.DrawLine(Line(Body, 2.5), At(x, 50), At(x, 58));
+        }
+
+        dc.DrawRoundedRectangle(Surface, outline, new Rect(At(112, 30), At(194, 50)), 3 * _scale, 3 * _scale);
         var plate = new StreamGeometry();
         using (var g = plate.Open())
         {
-            g.BeginFigure(At(150, 36), true, true);
-            g.PolyLineTo([At(398, 36), At(414, 52), At(414, 192), At(396, 210), At(300, 216), At(220, 216), At(124, 210), At(106, 192), At(106, 80)], true, true);
+            g.BeginFigure(At(106, 58), true, true);
+            g.PolyLineTo([At(200, 58), At(200, 36), At(378, 36), At(414, 72), At(414, 178), At(372, 216), At(148, 216), At(106, 178)], true, true);
         }
 
         plate.Freeze();
         dc.DrawGeometry(Surface, outline, plate);
         dc.DrawLine(arm, At(260, 214), At(Centres[2]));
-        dc.DrawRoundedRectangle(null, Line(Body, 1.2), new Rect(At(170, 44), At(214, 54)), 4 * _scale, 4 * _scale);
-        dc.DrawEllipse(null, Line(Body, 1.2), At(260, 136), 7 * _scale, 7 * _scale);
 
         var frame = Frame;
         for (var i = 0; i < Centres.Length; i++)
@@ -407,7 +410,7 @@ public sealed class WheelSchematic : FrameworkElement
         }
     }
 
-    /// <summary>A heavy rim on three spokes, with three holes and one mark so that a turn can be seen.</summary>
+    /// <summary>A rim on three spokes, like a Y, and one mark so that a turn can be seen.</summary>
     private void DrawFlywheel(DrawingContext dc, Point c, double r)
     {
         dc.DrawEllipse(null, Line(Rotor, 6), c, r - (3 * _scale), r - (3 * _scale));
@@ -416,7 +419,6 @@ public sealed class WheelSchematic : FrameworkElement
         for (var a = 0; a < 360; a += 120)
         {
             dc.DrawLine(spoke, Polar(c, r * 0.2, a), Polar(c, r * 0.86, a));
-            dc.DrawEllipse(null, Line(Rotor, 1.2), Polar(c, r * 0.5, a + 60), r * 0.11, r * 0.11);
         }
 
         dc.DrawEllipse(Rotor, null, Polar(c, r * 0.62, 0), r * 0.07, r * 0.07);

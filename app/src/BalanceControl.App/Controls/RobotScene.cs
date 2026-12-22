@@ -76,11 +76,11 @@ public sealed partial class RobotScene : FrameworkElement
     internal const double SmallestSweep = 11;
 
     /// <summary>The picture's own space, in millimetres: what must fit, sideways and upwards.</summary>
-    private const double ModelWidth = 440;
-    private const double ModelHeight = 420;
-    private const double ModelMiddle = 128;
-    private const double FloorRadius = 176;
-    private const double PlumbTop = 322;
+    private const double ModelWidth = 320;
+    private const double ModelHeight = 312;
+    private const double ModelMiddle = 92;
+    private const double FloorRadius = 126;
+    private const double PlumbTop = 238;
     private const double NoDataOpacity = 0.45;
     private const double Settled = 0.01;
 
@@ -202,8 +202,8 @@ public sealed partial class RobotScene : FrameworkElement
     {
         (Vector3D Point, double Radius)[] ends =
         [
-            ((X * -RobotShape.ReactionWheelOffset) + (Z * RobotShape.ReactionWheelHeight), RobotShape.ReactionWheelRadius + 16),
-            ((X * RobotShape.ReactionWheelOffset) + (Z * RobotShape.ReactionWheelHeight), RobotShape.ReactionWheelRadius + 16),
+            ((X * -40) + (Z * 100), 84), // two balls that hold the plates, the board, the wheels, the arrows and the letters
+            ((X * 40) + (Z * 100), 84),
             (Z * TurnHeight, TurnRadius + 8),
         ];
         double left = FloorRadius + 6, right = FloorRadius + 6, down = 0;
@@ -470,49 +470,163 @@ public sealed partial class RobotScene : FrameworkElement
 
     // ---- the robot ------------------------------------------------------------------------------------------
 
+    /// <summary>Not in <see cref="RobotShape"/>; as in the render_only group of model/dimensions.json: the motors at the hubs, the belt's two pulleys, the drive motor's height.</summary>
+    private const double MotorRadius = 18;
+    private const double MotorLength = 26;
+    private const double WheelPulley = 16;
+    private const double MotorPulley = 8;
+    private const double DriveMotorHeight = 89;
+    private const double BeltOut = RobotShape.PlateHalfGap + 7;
+
+    /// <summary>
+    /// Two upright plates side by side with the drive wheel between them; the two reaction wheels pass through both, like a roof; a motor at each hub;
+    /// the belt outside the right plate; the board on top at the front. Drawn from far to near: what reaches out beyond the far plate, the far plate,
+    /// what is between the two, the near plate, what reaches out beyond it.
+    /// </summary>
     private void DrawRobot(DrawingContext dc, View view, Func<Vector3D, Vector3D> body)
     {
-        const double Fork = (RobotShape.DriveWheelWidth / 2) + 5;
+        const double Gap = RobotShape.PlateHalfGap, R = RobotShape.ReactionWheelRadius, Wide = RobotShape.ReactionWheelWidth;
         var axle = Z * RobotShape.DriveWheelRadius;
-        var plate = Z * RobotShape.PlateHeight;
-        var top = Z * (RobotShape.PlateHeight + RobotShape.PlateThickness);
         var tilt = RobotShape.ReactionWheelTilt * Math.PI / 180;
-        var hubA = (X * RobotShape.ReactionWheelOffset) + (Z * RobotShape.ReactionWheelHeight);
-        var hubB = (X * -RobotShape.ReactionWheelOffset) + (Z * RobotShape.ReactionWheelHeight);
+        var (sin, cos) = (Math.Sin(tilt), Math.Cos(tilt));
+        (Vector3D Hub, Vector3D Up, Vector3D Out, double Spin)[] wheels =
+        [
+            ((X * RobotShape.ReactionWheelOffset) + (Z * RobotShape.ReactionWheelHeight), (X * -sin) + (Z * cos), (X * cos) + (Z * sin), _spins[0].Angle),
+            ((X * -RobotShape.ReactionWheelOffset) + (Z * RobotShape.ReactionWheelHeight), (X * sin) + (Z * cos), (X * -cos) + (Z * sin), _spins[1].Angle),
+        ];
+        double Depth(Vector3D p) => Vector3D.DotProduct(body(p), view.Camera.Toward);
+        var near = Depth(Y) >= Depth(-Y) ? 1 : -1; // the plate towards the viewer: 1 is the robot's left one
 
-        // Each part with the depth of its middle; the far ones first.
-        var parts = new List<(double Depth, Action Draw)>
+        if (near > 0)
         {
-            Part(axle, () => DrawWheel(dc, view, body, axle, X, Z, RobotShape.DriveWheelRadius, 0.58, RobotShape.DriveWheelWidth, 5, _spins[2].Angle)),
-            Part(axle + (Y * Fork) + (Z * 30), () => Strut(axle + (Y * Fork), plate + (Y * Fork))),
-            Part(axle - (Y * Fork) + (Z * 30), () => Strut(axle - (Y * Fork), plate - (Y * Fork))),
-            Part(plate, () => DrawPlate(dc, view, body)),
-            Part(hubA - (Z * 30), () => Strut(top + (X * RobotShape.ReactionWheelOffset), hubA)),
-            Part(hubB - (Z * 30), () => Strut(top + (X * -RobotShape.ReactionWheelOffset), hubB)),
-            Part(hubA, () => DrawWheel(dc, view, body, hubA, Y, (X * -Math.Sin(tilt)) + (Z * Math.Cos(tilt)), RobotShape.ReactionWheelRadius, 0.78, RobotShape.ReactionWheelWidth, 3, _spins[0].Angle)),
-            Part(hubB, () => DrawWheel(dc, view, body, hubB, Y, (X * Math.Sin(tilt)) + (Z * Math.Cos(tilt)), RobotShape.ReactionWheelRadius, 0.78, RobotShape.ReactionWheelWidth, 3, _spins[1].Angle)),
+            DrawBelt(dc, view, body); // the belt is on the robot's right
+        }
+
+        foreach (var wheel in wheels.OrderBy(w => Depth(w.Hub)))
+        {
+            Slice(wheel, -near * R, -near * Gap);
+        }
+
+        DrawPlate(dc, view, body, -near * Gap);
+        var between = new List<(double Depth, Action Draw)>
+        {
+            (Depth(axle), () => DrawWheel(dc, view, body, axle, X, Z, RobotShape.DriveWheelRadius, 0.58, RobotShape.DriveWheelWidth, 5, _spins[2].Angle)),
         };
-        foreach (var part in parts.OrderBy(p => p.Depth))
+        foreach (var wheel in wheels)
+        {
+            between.Add((Depth(wheel.Hub), () => Slice(wheel, -Gap, Gap)));
+            between.Add((Depth(wheel.Hub + (wheel.Out * 20)), () => Motor(wheel.Hub + (wheel.Out * ((Wide / 2) + 2)), wheel.Up, wheel.Out)));
+        }
+
+        foreach (var part in between.OrderBy(p => p.Depth))
         {
             part.Draw();
         }
 
-        (double, Action) Part(Vector3D middle, Action draw) => (Vector3D.DotProduct(body(middle), view.Camera.Toward), draw);
+        DrawPlate(dc, view, body, near * Gap);
+        if (near < 0)
+        {
+            DrawBelt(dc, view, body);
+        }
 
-        void Strut(Vector3D from, Vector3D to) => dc.DrawLine(Round(BodyEdge, Math.Max(2, 5 * view.Scale)), view.At(body(from)), view.At(body(to)));
+        foreach (var wheel in wheels.OrderBy(w => Depth(w.Hub)))
+        {
+            Slice(wheel, near * Gap, near * R);
+        }
+
+        DrawBoard(dc, view, body, near);
+
+        // The part of a reaction wheel between two distances from the middle of the robot: a wheel passes through both plates.
+        void Slice((Vector3D Hub, Vector3D Up, Vector3D Out, double Spin) wheel, double from, double to)
+        {
+            var corners = new List<Point>(8);
+            foreach (var across in new[] { from, to })
+            {
+                foreach (var along in new[] { -R - 2, R + 2 })
+                {
+                    foreach (var through in new[] { -Wide, Wide })
+                    {
+                        corners.Add(view.At(body(wheel.Hub + (Y * across) + (wheel.Up * along) + (wheel.Out * through))));
+                    }
+                }
+            }
+
+            dc.PushClip(View.Polygon(Hull([.. corners])));
+            DrawWheel(dc, view, body, wheel.Hub, Y, wheel.Up, R, 0.8, Wide, 3, wheel.Spin);
+            dc.Pop();
+        }
+
+        // A reaction wheel's motor: a can at its hub, on the wheel's outer side.
+        void Motor(Vector3D from, Vector3D up, Vector3D along)
+        {
+            Point[] End(double at) => [.. Ring(from + (along * at), Y, up, MotorRadius, 32).Select(p => view.At(body(p)))];
+            var (inner, outer) = (End(0), End(MotorLength));
+            dc.DrawGeometry(WheelSide, new Pen(BodyEdge, 1), View.Polygon(Hull([.. inner, .. outer])));
+            dc.DrawGeometry(null, new Pen(BodyEdge, 1), View.Polygon(Depth(along) - Depth(default) >= 0 ? outer : inner));
+        }
     }
 
-    /// <summary>The flat body plate, its corners cut.</summary>
-    private void DrawPlate(DrawingContext dc, View view, Func<Vector3D, Vector3D> body)
+    /// <summary>One side plate: the lower corners and the upper rear corner cut, a step at the upper front for the board, and the two openings the reaction wheels and their motors sit in.</summary>
+    private void DrawPlate(DrawingContext dc, View view, Func<Vector3D, Vector3D> body, double y)
     {
-        const double L = RobotShape.PlateHalfLength, W = RobotShape.PlateHalfWidth, C = RobotShape.PlateCornerCut;
-        (double X, double Y)[] outline = [(-L, -W + C), (-L + C, -W), (L - C, -W), (L, -W + C), (L, W - C), (L - C, W), (-L + C, W), (-L, W - C)];
-        Point[] Face(double z) => [.. outline.Select(p => view.At(body(new Vector3D(p.X, p.Y, z))))];
-        var (under, upper) = (Face(RobotShape.PlateHeight), Face(RobotShape.PlateHeight + RobotShape.PlateThickness));
-        dc.DrawGeometry(BodyEdge, null, View.Polygon(Hull([.. under, .. upper])));
-        dc.DrawGeometry(Body, new Pen(BodyEdge, 1), View.Polygon(upper));
+        const double L = RobotShape.PlateHalfLength, Low = RobotShape.PlateBottom, Top = RobotShape.PlateTop, Cut = RobotShape.PlateCornerCut;
+        const double Foot = RobotShape.PlateFootCutLength, Rise = RobotShape.PlateFootCutHeight, Step = RobotShape.PlateNotchLength, Depth = RobotShape.PlateNotchDepth;
+        Geometry Shape(IEnumerable<(double X, double Z)> points) => View.Polygon([.. points.Select(p => view.At(body(new Vector3D(p.X, y, p.Z))))]);
+        var plate = Shape([(-L + Foot, Low), (L - Foot, Low), (L, Low + Rise), (L, Top - Depth), (L - Step, Top - Depth), (L - Step, Top), (-L + Cut, Top), (-L, Top - Cut), (-L, Low + Rise)]);
+        foreach (var side in new[] { 1, -1 })
+        {
+            plate = Geometry.Combine(plate, Shape(Opening(side)), GeometryCombineMode.Exclude, null);
+        }
+
+        dc.DrawGeometry(Body, new Pen(BodyEdge, 1.25), plate);
     }
 
+    /// <summary>The opening in a side plate for one reaction wheel (1: A, in front): a slot the disc passes through, and beside it the window its motor sits in. As model/build_robot.py cuts it.</summary>
+    internal static IEnumerable<(double X, double Z)> Opening(int side)
+    {
+        var tilt = RobotShape.ReactionWheelTilt * Math.PI / 180;
+        var (hubX, hubZ) = (side * RobotShape.ReactionWheelOffset, RobotShape.ReactionWheelHeight);
+        var (along, outward) = ((X: -side * Math.Sin(tilt), Z: Math.Cos(tilt)), (X: side * Math.Cos(tilt), Z: Math.Sin(tilt)));
+        var reach = RobotShape.PlateHalfGap - (RobotShape.PlateThickness / 2);
+        var half = Math.Sqrt((RobotShape.ReactionWheelRadius * RobotShape.ReactionWheelRadius) - (reach * reach)) + 3;
+        var slot = (RobotShape.ReactionWheelWidth / 2) + 2;
+        var (window, far) = (MotorRadius - 3, slot + MotorLength + 2);
+        (double U, double V)[] shape = [(-half, -slot), (half, -slot), (half, slot), (window, slot), (window, far), (-window, far), (-window, slot), (-half, slot)];
+        return shape.Select(p => (hubX + (p.U * along.X) + (p.V * outward.X), hubZ + (p.U * along.Z) + (p.V * outward.Z)));
+    }
+
+    /// <summary>The belt outside the right plate: the pulley on the wheel's axle, the small one on the motor above it. A line on each shows the drive wheel's turning: the plates hide its hub.</summary>
+    private void DrawBelt(DrawingContext dc, View view, Func<Vector3D, Vector3D> body)
+    {
+        var (low, high) = ((Z * RobotShape.DriveWheelRadius) - (Y * BeltOut), (Z * DriveMotorHeight) - (Y * BeltOut));
+        Point[] Loop(Vector3D centre, double radius) => [.. Ring(centre, X, Z, radius, 32).Select(p => view.At(body(p)))];
+        dc.DrawGeometry(null, Round(Wheel, Math.Max(1.5, 2.6 * view.Scale)), View.Polygon(Hull([.. Loop(low, WheelPulley + 1.5), .. Loop(high, MotorPulley + 1.5)])));
+        foreach (var (centre, radius, turns) in new[] { (low, WheelPulley, 1.0), (high, MotorPulley, PulleyRatio) })
+        {
+            dc.DrawGeometry(Floor, new Pen(BodyEdge, 1.25), View.Polygon(Loop(centre, radius)));
+            var angle = _spins[2].Angle * turns * Math.PI / 180;
+            var mark = ((X * Math.Sin(angle)) + (Z * Math.Cos(angle))) * (radius * 0.8);
+            dc.DrawLine(Round(Wheel, Math.Max(1.5, 2 * view.Scale)), view.At(body(centre - (mark * 0.25))), view.At(body(centre + mark)));
+        }
+    }
+
+    /// <summary>The control board on top, in the step at the front of the plates: wider than the two plates, on four posts.</summary>
+    private void DrawBoard(DrawingContext dc, View view, Func<Vector3D, Vector3D> body, int near)
+    {
+        const double From = RobotShape.PlateHalfLength - RobotShape.PlateNotchLength + 5, To = RobotShape.PlateHalfLength - 5, Half = RobotShape.PlateHalfGap + 14;
+        const double Seat = RobotShape.PlateTop - RobotShape.PlateNotchDepth, Under = RobotShape.PlateTop - 30, Over = RobotShape.PlateTop - 15;
+        var post = Round(BodyEdge, Math.Max(1.5, 2.5 * view.Scale));
+        foreach (var x in new[] { From + 6, To - 6 })
+        {
+            var foot = new Vector3D(x, near * RobotShape.PlateHalfGap, Seat);
+            dc.DrawLine(post, view.At(body(foot)), view.At(body(foot + (Z * (Under - Seat)))));
+        }
+
+        Point[] Face(double z) => [.. new[] { (From, -Half), (To, -Half), (To, Half), (From, Half) }.Select(p => view.At(body(new Vector3D(p.Item1, p.Item2, z))))];
+        var (under, upper) = (Face(Under), Face(Over));
+        dc.DrawGeometry(BodyEdge, null, View.Polygon(Hull([.. under, .. upper])));
+        dc.DrawGeometry(WheelSide, new Pen(BodyEdge, 1), View.Polygon(Vector3D.DotProduct(body(Z) - body(default), view.Camera.Toward) >= 0 ? upper : under));
+    }
     /// <summary>
     /// A wheel as a ring with spokes: its edge, the face towards the viewer, the hole one can see through, and the
     /// spokes turned by <paramref name="spin"/> degrees. <paramref name="u"/> and <paramref name="v"/> span its plane.
@@ -547,14 +661,14 @@ public sealed partial class RobotScene : FrameworkElement
 
     private void DrawArrows(DrawingContext dc, View view, Func<Vector3D, Vector3D> body)
     {
-        var side = Y * -((RobotShape.DriveWheelWidth / 2) + 8);
+        var side = Y * -(RobotShape.PlateHalfGap + 26); // outside the belt
         Arrow(dc, view, body, (Z * RobotShape.DriveWheelRadius) + side, Z, X, RobotShape.DriveWheelRadius + 15, _shown[3], Pitch, PitchSoft);
-        Arrow(dc, view, body, Z * RobotShape.ReactionWheelHeight, Z, Y, RobotShape.ReactionWheelRadius + 13, _shown[2], Roll, RollSoft);
+        Arrow(dc, view, body, Z * (RobotShape.PlateTop - 50), Z, Y, 64, _shown[2], Roll, RollSoft); // over the top of the plates
         Arrow(dc, view, body, Z * TurnHeight, view.Camera.Nearest, Vector3D.CrossProduct(Z, view.Camera.Nearest), TurnRadius, _shown[4], Yaw, YawSoft);
     }
 
-    private const double TurnHeight = RobotShape.ReactionWheelHeight + RobotShape.ReactionWheelRadius + 24;
-    private const double TurnRadius = 54;
+    private const double TurnHeight = RobotShape.PlateTop + 30;
+    private const double TurnRadius = 46;
 
     /// <summary>
     /// An arc about <paramref name="centre"/>, starting in the direction <paramref name="start"/> and turning towards
@@ -574,7 +688,7 @@ public sealed partial class RobotScene : FrameworkElement
             return [.. Enumerable.Range(0, steps + 1).Select(i => On(from + ((to - from) * i / steps), radius))];
         }
 
-        var width = Math.Max(3, 4.5 * view.Scale);
+        var width = Math.Max(3, 3.3 * view.Scale);
         dc.DrawGeometry(null, Round(soft, width), View.Line(Arc(-FullSweep, FullSweep)));
         dc.DrawLine(Round(colour, 1.5), On(0, radius - 6), On(0, radius + 6));
         var sweep = share * FullSweep;
@@ -598,9 +712,7 @@ public sealed partial class RobotScene : FrameworkElement
     private void DrawNames(DrawingContext dc, View view, Func<Vector3D, Vector3D> body)
     {
         var size = LabelFontSize;
-        var tilt = RobotShape.ReactionWheelTilt * Math.PI / 180;
-        const double Out = 50; // the tops meet, so the letters stand outside, beyond each wheel's motor
-        var (forward, up) = (RobotShape.ReactionWheelOffset + (Out * Math.Cos(tilt)), RobotShape.ReactionWheelHeight + (Out * Math.Sin(tilt)));
+        var (forward, up) = (RobotShape.PlateHalfLength + 36, RobotShape.ReactionWheelHeight + 16); // outside the plates, level with each wheel's motor
         Centred("A", body((X * forward) + (Z * up)), Plumb, bold: true);
         Centred("B", body((X * -forward) + (Z * up)), Plumb, bold: true);
         Outward("Sideways", Y * -(FloorRadius + 6), Roll);

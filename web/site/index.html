@@ -34,7 +34,7 @@
 
   <div class="stage">
     <section class="picture" aria-label="The robot">
-      <canvas id="scene" role="img" aria-label="The robot in three dimensions: one drive wheel below a plate, two clear reaction wheels above it, leaning together like a roof. Drag to look from another side."></canvas>
+      <canvas id="scene" role="img" aria-label="The robot in three dimensions: two upright plates with the drive wheel between them at the bottom, and two clear reaction wheels through the plates, leaning together like a roof. Drag to look from another side."></canvas>
       <p id="source" class="pill"></p>
       <button id="wake" class="primary wake" hidden>Start</button>
       <div class="words">
@@ -94,7 +94,7 @@
       <li><strong>The control law is the robot's.</strong> The open firmware <span id="version"></span> is compiled for the browser from the same files, unchanged, and gets the frames the app sends.</li>
       <li><strong>The body is a model.</strong> It was fitted to recordings of the real robot: weight, motors, belt slack, tyre. It is close, not exact, and kinder than a real floor.</li>
       <li><strong>The real runs are measurements</strong>, about 200 a second, from the project's <a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/tree/main/docs/research/data-pack">data pack</a>. The version simulated here has not run on the robot yet; each recording names the version it was made with.</li>
-      <li><strong>The picture is our own drawing</strong>, without the shrouds of the reaction wheels. Only the drive wheel's size and the sensor's height are measured. The speed of the reaction wheels counts 4096 steps a turn, from the robot's documents.</li>
+      <li><strong>The picture is our own drawing</strong>, without the shrouds of the reaction wheels. Only the drive wheel's size and the sensor's height are measured; the rest of its shape is estimated from photographs of the robot. The speed of the reaction wheels counts 4096 steps a turn, from the robot's documents.</li>
     </ul>
     <p>This page sends nothing to a robot, loads nothing from elsewhere and keeps nothing about you.</p>
   </section>

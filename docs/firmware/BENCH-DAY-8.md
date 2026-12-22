@@ -1,18 +1,19 @@
 # Bench day 8
 
 Written in F4 (2026-12-21, clean-room, no robot; [F4-LOG](F4-LOG.md)); changed in S26 (2026-12-22, CoS decisions for the owner: the fast data is switched on, and
-two forward drives of 2 s are added as step 4). **One write over USB, the plug out, then the test pattern three times without the cable, recorded over Bluetooth;
-after the three patterns two forward drives of 2 s, one warm and one cold, if you approve them on the day.** About 20 minutes at the robot once 2.0.4 is on it,
-then the two drives with a rest between them. The owner's rule: minimal testing; what can be read from data is not asked of the robot.
+two forward drives of 2 s are added) and in S27 (2026-12-22, CoS decision: the cold drive comes first, before the patterns, and no rest is needed).
+**One write over USB, the plug out, the link read lying down; then, if you approve them on the day, a forward drive of 2 s with the robot rested (cold); the test
+pattern three times without the cable, recorded over Bluetooth; and straight after the third pattern the second forward drive of 2 s (warm).** About 25 minutes at
+the robot once 2.0.4 is on it. The owner's rule: minimal testing; what can be read from data is not asked of the robot.
 **No balance-point holds**: the balance point is a fixed property of the robot, the app keeps the stored one.
 
 **What you do on the day:** type the flash approval, and a yes after the checksum was read out; pull the USB plug with the switch off; confirm the arming checklist
-point by point before each run; hold the robot up and let go, three times. The app does the rest. For step 4: type your approval of the two drives, and hold it
-up and let go twice more.
+point by point before each run; hold the robot up and let go, three times. The app does the rest. For the two drives of 2 s (steps 3 and 5): type your approval
+of both before the first, and hold it up and let go twice more.
 
 Approved and still standing (CLAUDE.md): the automatic test pattern (2026-12-21: runs of up to 420 s, the app playing its one fixed pattern with no key held after one
 hand release, three runs), and runs without the USB cable. **Not approved by any of that: the write**, which needs your approval on the day, **and the two drives
-of 2 s** (step 4), which need their own typed approval on the day.
+of 2 s** (steps 3 and 5), which need their own typed approval on the day, before the first of them.
 
 **One thing is new: the fast data, and it is switched on today** (Q62 in [QUESTIONS](../../firmware/QUESTIONS.md); CoS decision for the owner, 2026-12-22: no new
 frame, the link stays at 9600 baud, the app steps down to 25 a second by itself, the switch goes on for this day). With the experimental switch
@@ -64,13 +65,18 @@ The sum holds for the commit this page is in. Any later change under `firmware/c
 
 - [ ] `python firmware/scripts/fill_and_build.py` says "GO as far as the PC can tell" with the sum above.
 - [ ] `python firmware/scripts/test_pattern.py` and `python firmware/scripts/test_fast_data.py --runs 6` say ok.
-- [ ] CI is green on this commit, but for the soak (red since S25, Q58: drives of 2 s; today's two are step 4).
+- [ ] CI is green on this commit, but for the soak (red since S25, Q58: drives of 2 s; today's two are steps 3 and 5).
 - [ ] The app is built from this commit (`.\build.ps1 -Test`).
 - [ ] The app's settings: "Open firmware 2.x" on, **"Fast data without the cable" on** (the CoS decision above; it cannot be changed while armed), supervised
-  verification on, recording on, *Start by itself* off, "Bench day" off. On the Drive page, *Turn on the spot by*: "Play the test pattern by itself" on (420 s, three runs).
+  verification on, recording on, *Start by itself* off, "Bench day" off. On the Drive page, *Turn on the spot by*: "Play the test pattern by itself" off for the
+  drives of steps 3 and 5 (run limit 30 s), on for step 4 (420 s, three runs).
 - [ ] No `uni record`: there is no cable in a run.
-- [ ] For step 4, in the simulator: a run of 30 s in which the app's own forward control is held for 2 s and let go, and the recording shows one drive of 2 s.
-  If the app cannot hold a drive that long as it is, step 4 is not made today: nothing in the app is changed for it on the day.
+- [ ] For steps 3 and 5, in the simulator: a run of 30 s in which the app's own forward control is held for 2 s and let go, and the recording shows one drive of 2 s.
+  If the app cannot hold a drive that long as it is, the two drives are not made today: nothing in the app is changed for them on the day.
+  **Tried in S27 (2026-12-22, simulator, the app as on `main`): it can.** Two runs of 30 s, the forward key held for 2.0 s from second 10: the forward frame went out
+  0.16 s after the key went down (the 200 ms between frames), was sent again while the key was held, and the released stick went out 0.03 s after the key came up,
+  so forward stood for 1.85 and 1.87 s; both runs went on to their 30 s. Nothing in the app ends a straight drive by its length: the 0.6 s limit is for turns
+  only. What bounds it is the run limit, the 300 ms without input (a held key counts as input) and every stop. To have forward stand for a full 2.0 s the key is held about 2.2 s.
 
 ## Step 1: write 2.0.4, then the plug out
 
@@ -99,14 +105,44 @@ the fast data only while armed.
 
 Disarm. Write the rate and the counts into the day's notes: **this is the Bluetooth data rate reached on the real link.**
 
-## Step 3: the test pattern, three times, no cable
+## Step 3: the cold drive: forward for 2 s, the robot rested (only with your typed approval on the day)
+
+Planned by CoS decisions for the owner (2026-12-22; S27 moved this drive here). **It is not approved by that**: before this drive you type, in the bench session,
+that you approve two forward drives of 2 s today, this one and the warm one of step 5. The PC logs your words with the time. Without them both drives are left
+out, the day goes on with step 4, and that is a whole day.
+
+What they are for (Q58, [F4-LOG](F4-LOG.md)): no recording has a drive longer than 1.1 s. These two show whether the real wheel runs past the 8 it is asked for, and how
+much more weakly the warm drive motor answers than the cold one. They change nothing in the firmware today.
+
+- **Cold = rested**: right after the link check of step 2, before any pattern. The drive motor has not run today: the write and the link check move nothing.
+  No rest has to be waited for.
+- It is also 2.0.4's first start on the robot. Its law is 2.0.3's, step for step, which stood and drove here on bench day 7. It stands for 10 s before the drive:
+  stop it yourself in that time if you do not like the stand.
+- **Only with the fast data arriving** (step 2: 50 or 25 a second). Without it a recording has five lines a second and no motor command, and does
+  not show what Q58 asks: then the drives are not made. *(S26's reading of "recorded"; the owner may decide otherwise on the day.)*
+- **No cable**, as all day. Battery at least 23.5 V. The mat on the hard floor; it rolls further than in the pattern, so the two metres in front of
+  the robot are clear, and you stand beside its way, not in it.
+- **The drive is one run**: run limit 30 s, "Play the test pattern by itself" **off**. Armed by the checklist, started by one hand release as always. It stands for
+  10 s; then forward is held for 2 s through the app's own forward control and let go (no new frame: the approved forward direction, sent again while it is held, as a
+  held key is); it stands until the 30 s end the run. One drive in a run, forward only, no turn, nothing else sent.
+- **One try.** A start refused, or ended in the hands, is no try.
+- **A stop by the firmware in this drive is data, not a failure**: it does not count against 2.0.4, and the recording of it is what was wanted. Let it fall, switch
+  off, tell the PC what you saw. The drive is not repeated to "get a good one". The same holds for a stop by the app.
+- **A stop in the cold drive does not cancel the patterns**: switch on again and go on with step 4. **Unless something moved that should not have** (a wheel that
+  ran with the motors off, a start nobody asked for, a robot that did not stop on a stop): then nothing more today.
+- Space, Esc, B, STOP, a spoken "stop" and the power switch stop it as always. Stop it yourself if it runs towards anything.
+
+The PC reads from the recording, before step 4: the drive wheel's speed against the 8 asked for, the drive motor's command, the lean front to back, how far it
+went, and how the run ended. Nothing is judged good or bad here. Then "Play the test pattern by itself" goes **on** again, with 420 s.
+
+## Step 4: the test pattern, three times, no cable
 
 The same pattern, the same rules as on bench days 6 and 7: one hand release starts it; stand 10 s, forward 1 s, back 1 s, 90° left, 90° right, four quarter turns
 left, stand 60 s; Space, Esc, B, STOP, a spoken "stop" and every stop of the app and the firmware end it at once, and then nothing more of it is sent. The app counts
 to three whole runs. At most three tries for each run; a refused start or a start ended in the hands is no try.
 
 - **In the pattern, drives of 1 s only** (the pattern's own), and no drive is held longer by hand in these three runs. The two drives of 2 s (question Q58)
-  come after them, in step 4, and only there.
+  are steps 3 and 5, and only there.
 - **No balance-point hold** before or between the runs. If the app asks for one, stop and tell the PC: it should not.
 - **Watch first, and stop it yourself if you do not like it**: the first forward second, the turns (a burst is 25°, up to 90 °/s for a moment), the 60 s at the end.
   Stand clear of the reaction wheels. If anything moves that should not: let it fall, switch off.
@@ -137,37 +173,21 @@ reaction wheels; you say "go".
 2. **The heading without a cable.** No run without the cable has a recorded heading yet. The model now gives such a robot no twist of its own; this day's three runs
    are the first measurement of that, in the drives and in the last minute.
 3. **The turns' time.** The one real run turned in 6 to 8 s where the model says 9: the real floor holds the body less in a turn than the fit, or the model is too careful.
-4. **Long drives**: two today, in step 4, and they are there to be measured. The cause of Q58 is known since F4 (a warm drive motor answers more weakly, and the
+4. **Long drives**: two today, steps 3 and 5, and they are there to be measured. The cause of Q58 is known since F4 (a warm drive motor answers more weakly, and the
    law cannot tell); its remedy is not in 2.0.4. In simulation a drive of 2 s ends in a stop by the firmware about once in 80.
 
-## Step 4: two forward drives of 2 s, one warm, one cold (only with your typed approval on the day)
+## Step 5: the warm drive: forward for 2 s, straight after the third pattern
 
-Planned by a CoS decision for the owner (2026-12-22). **It is not approved by that**: before the first of them you type, in the bench session, that you approve two
-forward drives of 2 s today. The PC logs your words with the time. Without them the day ends after step 3, and that is a whole day.
+The second of the two drives you approved before step 3; without that approval the day ends after step 4.
 
-What it is for (Q58, [F4-LOG](F4-LOG.md)): no recording has a drive longer than 1.1 s. These two show whether the real wheel runs past the 8 it is asked for, and how
-much more weakly the warm drive motor answers than the cold one. They change nothing in the firmware today.
+- **Warm = straight after a run**: within two minutes of the end of the third pattern. No rest, and the robot stays switched on between the two.
+- **Only after the three patterns were made**, with nothing that moved when it should not have. After a fall or a stop by a rule in step 4: not today.
+- Everything else as in step 3: the fast data arriving, no cable, battery at least 23.5 V, the way in front clear; one run of 30 s with "Play the test pattern by
+  itself" **off**; stand 10 s, forward held for 2 s, stand to the end; one try; a stop by the firmware or the app is data, not a failure, and the drive is not repeated.
 
-- **Only after the three patterns were made**, with nothing that moved when it should not have. After a fall or a stop by a rule in step 3: not today.
-- **Only with the fast data arriving** (step 2 and the three runs: 50 or 25 a second). Without it a recording has five lines a second and no motor command, and does
-  not show what Q58 asks: then the drives are not made. *(This session's reading of "recorded"; the owner may decide otherwise on the day.)*
-- **No cable**, as all day. Battery at least 23.5 V before each. The same mat on the hard floor; it rolls further than in the pattern, so the two metres in front of
-  the robot are clear, and you stand beside its way, not in it.
-- **Each drive is one run**: run limit 30 s, "Play the test pattern by itself" **off**. Armed by the checklist, started by one hand release as always. It stands for
-  10 s; then forward is held for 2 s through the app's own forward control and let go (no new frame: the approved forward direction, sent again while it is held, as a
-  held key is); it stands until the 30 s end the run. One drive in a run, forward only, no turn, nothing else sent.
-- **Warm = straight after a run**: the first drive follows the third pattern at once (within two minutes of its end).
-- **Cold = after a rest**: then switch off and let the robot rest for at least 30 minutes; then the second drive. How long the drive motor takes to cool is not
-  known: the 30 minutes are assumed, and the PC writes the real length of the rest into the notes.
-- **One try each.** A start refused, or ended in the hands, is no try.
-- **A stop by the firmware in such a drive is data, not a failure**: it does not count against 2.0.4, and the recording of it is what was wanted. Let it fall, switch
-  off, tell the PC what you saw. The drive is not repeated to "get a good one". The same holds for a stop by the app.
-- Space, Esc, B, STOP, a spoken "stop" and the power switch stop it as always. Stop it yourself if it runs towards anything.
+The PC reads the same from this recording as in step 3. Nothing is judged good or bad here.
 
-The PC reads from each recording, before the next: the drive wheel's speed against the 8 asked for, the drive motor's command, the lean front to back, how far it
-went, and how the run ended. Nothing is judged good or bad here.
-
-## Step 5: the comparison
+## Step 6: the comparison
 
 The PC exports the session from the app's Recordings page (runs with fast data come out at 50 rows a second, `source` `fast`), imports it into the data pack, and runs:
 
@@ -176,7 +196,7 @@ python docs/research/data-pack/scripts/compare_firmware.py <exported session> do
 python docs/research/data-pack/scripts/pattern_steps.py <the session folder in incoming> --robots 40 --out build/bench-day-6/steps-2.0.4.md
 ```
 
-The three pattern runs only (step 4's two drives are left out of the comparison and go to the clean-room session as they are).
+The three pattern runs only (the two drives of 2 s are left out of the comparison and go to the clean-room session as they are).
 The last 60 s of each pattern as a standing run, the wheel peak of its first 10 s with it. **2.0.3's law beats 1.0.0** if, in the middle of the three runs, the wheel
 peak is below 29, rocking sideways below 0.153°, rocking front to back below 0.275°, and all three starts were good. The runs' heading goes to a clean-room session:
 it is what the twist without a cable (Q56) and the turns are fitted to next.
@@ -184,7 +204,7 @@ it is what the twist without a cable (Q56) and the turns are fitted to next.
 ## After
 
 - **2.0.4 stays** if the three runs were made and nothing moved that should not have; otherwise **2.0.3 goes back** (a typed yes, its sum above). Which firmware is on
-  the robot goes into the ledger. What happened in step 4's two drives does not change that.
+  the robot goes into the ledger. What happened in the two drives of 2 s does not change that.
 - You: switch off. The PC: the app's recordings and `build/bench-day-6/` copied, the session into the data pack, ledger and log.
 
 ## Not today

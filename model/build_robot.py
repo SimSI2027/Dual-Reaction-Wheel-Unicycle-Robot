@@ -1,4 +1,4 @@
-"""Builds the robot in Blender from model/dimensions.json and renders it. Our own artwork: nothing is traced or copied.
+"""Builds the robot in Blender from model/dimensions.json and renders it. Our own artwork, built in code: nothing is traced or copied.
 
     blender --background --python model/build_robot.py -- [--what hero,axes,turntable,app,glb] [--quick] [--cpu]
 
@@ -7,18 +7,19 @@ again, and every picture follows; the app's drawing uses the same numbers (a tes
 Cycles renders on the graphics card (OptiX) where there is one, else on the processor.
 
 What the pictures show and what they do not:
-- the layout is the robot's as its owner describes it, WITHOUT the shrouds it runs with: a flat aluminium plate with
-  cut corners and holes, two clear reaction wheels like a roof (tops together) with a motor at each hub, one drive wheel at the
-  bottom driven by a belt from a white pulley, the control board on top;
-- it is plain on purpose, and what nobody measured is assumed: where the motors and the two battery packs sit, how
-  the parts are held, what is on the board, the holes in the plate and the wheels;
+- the layout is the robot's, WITHOUT the shrouds it runs with: two upright aluminium plates side by side with cut corners,
+  the drive wheel between them at the bottom, driven by a belt from a white pulley; two clear reaction wheels, each on
+  three arms like a Y, leaning like a roof (tops together) through both plates, a motor at each hub; the control board
+  on top. Photographs of the robot and its outline drawing were looked at for shape and proportion; nothing was traced
+  or copied, and every size but the measured ones is an estimate (dimensions.json says which);
+- it is plain on purpose, and what nobody measured is assumed: how the parts are held, what is on the board, which end
+  is the front, which side the belt is on;
 - the robot has no colour of its own. Colour is kept for the three axes: sideways blue, front to back violet,
   turning teal (docs/design/BRAND.md).
-
 Body frame: x forward, y to the robot's left, z up; the origin is the point where the drive wheel touches the floor.
 
 What turns is a node of its own, its local z the axle: "Reaction wheel A", "Reaction wheel B", "Drive wheel", "Drive
-pulley". Under each reaction wheel "... marks" holds what shows that it turns (bolts, bars, the white mark), so that a
+pulley". Under each reaction wheel "... marks" holds what shows that it turns (its three arms, the tape, the screws), so that a
 viewer can blur or fade it when the wheel is fast. In the glTF up is y, as that format wants it.
 """
 
@@ -128,10 +129,13 @@ def along(obj, axis):
     obj.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(Vector(axis).normalized())
 
 
-def cylinder(name, radius, depth, centre, axis, mat, parent, vertices=96):
+def cylinder(name, radius, depth, centre, axis, mat, parent, vertices=96, bevel=0.0):
     bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=radius * MM, depth=depth * MM, location=Vector(centre) * MM)
     obj = bpy.context.object
     along(obj, axis)
+    if bevel:  # rounded rims
+        modifier = obj.modifiers.new("Edge", "BEVEL")
+        modifier.width, modifier.segments, modifier.limit_method, modifier.angle_limit = bevel * MM, 4, "ANGLE", math.radians(60)
     return finish(obj, name, mat, parent)
 
 
@@ -241,132 +245,165 @@ def belt(name, a, b, ra, rb, width, thickness, mat, parent):
 # ---- the robot -----------------------------------------------------------------------------------------------
 
 
+def plate_outline(d):
+    """One side plate seen from the side (x forward, z up): the lower corners and the upper rear corner cut, a step at the upper front for the board."""
+    length, low, top = d["plate_half_length"], d["plate_bottom"], d["plate_top"]
+    cut, foot, rise = d["plate_corner_cut"], d["plate_foot_cut_length"], d["plate_foot_cut_height"]
+    step, depth = d["plate_notch_length"], d["plate_notch_depth"]
+    return [(-length + foot, low), (length - foot, low), (length, low + rise), (length, top - depth), (length - step, top - depth),
+            (length - step, top), (-length + cut, top), (-length, top - cut), (-length, low + rise)]
+
+
+def wheel_opening(d, side):
+    """The opening in a side plate for one reaction wheel: a slot the disc passes through, and beside it the window its motor sits in."""
+    tilt = math.radians(d["reaction_wheel_tilt"])
+    hub = (side * d["reaction_wheel_offset"], d["reaction_wheel_height"])
+    along_disc, outward = (-side * math.sin(tilt), math.cos(tilt)), (side * math.cos(tilt), math.sin(tilt))
+    half = math.sqrt(d["reaction_wheel_radius"] ** 2 - (d["plate_half_gap"] - d["plate_thickness"] / 2) ** 2) + 3
+    slot_half, window_half = d["reaction_wheel_width"] / 2 + 2, d["motor_radius"] - 3
+    window_far = d["reaction_wheel_width"] / 2 + 2 + d["motor_length"] + 2
+    shape = [(-half, -slot_half), (half, -slot_half), (half, slot_half), (window_half, slot_half), (window_half, window_far),
+             (-window_half, window_far), (-window_half, slot_half), (-half, slot_half)]
+    return [(hub[0] + u * along_disc[0] + v * outward[0], hub[1] + u * along_disc[1] + v * outward[1]) for u, v in shape]
+
+
 def build_robot(d):
     robot = bpy.data.objects.new("Robot", None)
     bpy.context.collection.objects.link(robot)
 
     steel = material("Steel", "#C9CED6", metallic=1.0, roughness=0.28)
     dark_metal = material("Dark metal", "#3B4048", metallic=1.0, roughness=0.45)
-    aluminium = material("Aluminium", "#A9AFB8", metallic=1.0, roughness=0.5)
+    aluminium = material("Aluminium", "#C6CBD2", metallic=0.8, roughness=0.5)
+    brass = material("Brass", "#B89A56", metallic=1.0, roughness=0.4)
     rubber = material("Rubber", "#17191C", roughness=0.85)
+    grey = material("Grey plastic", "#8D939B", roughness=0.55)
     white = material("White plastic", "#EDEEF0", roughness=0.45)
     board = material("Board", "#22262B", roughness=0.6)
-    pack = material("Battery pack", "#2C3037", roughness=0.7)
+    pack = material("Battery pack", "#70767E", roughness=0.6)
     part = material("Part", "#0E0F11", roughness=0.4)
-    glass = clear("Clear plastic", "#DDE6EE", 0.22)
+    glass = clear("Clear plastic", "#9DB6C9", 0.42)
+    edge = material("Cut edge", "#7C95A8", roughness=0.5)  # the cut edge of clear plastic is frosted: neither light nor dark, so it shows on both grounds
 
     x, y, z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
     r, w = d["drive_wheel_radius"], d["drive_wheel_width"]
-    plate_low, plate_top = d["plate_height"], d["plate_height"] + d["plate_thickness"]
+    gap, thick = d["plate_half_gap"], d["plate_thickness"]
+    low, top, length = d["plate_bottom"], d["plate_top"], d["plate_half_length"]
+    outside = gap + thick / 2  # the outer face of a side plate
     origin = Vector((0, 0, 0))
 
-    # The body plate: flat, its four corners cut, with holes to save weight and to screw things on.
-    length, width, cut = d["plate_half_length"], d["plate_half_width"], d["plate_corner_cut"]
-    outline = [(-length, -width + cut), (-length + cut, -width), (length - cut, -width), (length, -width + cut),
-               (length, width - cut), (length - cut, width), (-length + cut, width), (-length, width - cut)]
-    holes = [slot((sx * (length - 14), 0), 70, 5, turned=True) for sx in (-1, 1)]
-    holes += [slot((0, sy * (width - 14)), 70, 5) for sy in (-1, 1)]
-    holes += [circle(4.5, (sx * (length - 23), sy * (width - 23))) for sx in (-1, 1) for sy in (-1, 1)]
-    holes += [circle(2.2, (sx * 60, sy * 62), 16) for sx in (-1, 1) for sy in (-1, 1)]
-    holes += [circle(9, (0, sy * 58)) for sy in (-1, 1)]
-    plate = sheet("Body plate", outline, holes, d["plate_thickness"], aluminium, robot)
-    plate.location = z * (plate_low + plate_top) / 2 * MM
+    # The body: two upright aluminium plates side by side, the wheel between them at the bottom. Each has two openings, like a roof, for the reaction wheels.
+    outline, openings = plate_outline(d), [wheel_opening(d, side) for side in (1, -1)]
+    for name, side in (("left", 1), ("right", -1)):
+        plate = sheet(f"Side plate {name}", outline, openings, thick, aluminium, robot)
+        plate.rotation_euler = (math.pi / 2, 0, 0)  # the sheet's own y becomes up
+        plate.location = y * side * gap * MM
 
-    # The drive wheel: a tyre on a rim with five spokes, its axle across the robot.
+    # Spacers hold the two plates apart; a screw head on each side.
+    spacers = [(-length + 11, low + 39), (length - 11, low + 39), (-length + 9, top - 29), (length - d["plate_notch_length"] - 8, top - 7), (length - 9, top - d["plate_notch_depth"] - 9)]
+    for px, pz in spacers:
+        cylinder("Spacer", 2.6, 2 * gap - thick, (px, 0, pz), y, brass, robot, vertices=6)
+        for side in (-1, 1):
+            cylinder("Screw head", 3.0, 1.4, (px, side * (outside + 0.7), pz), y, steel, robot, vertices=24)
+
+    # The drive wheel between the plates: a black tyre on a grey hub, its axle across the robot.
     axle = z * r
     wheel = node("Drive wheel", axle, y, robot)
-    tyre = w * 0.36
-    ring = [(r - tyre) * 0.98, w]
-    torus_like = sheet("Drive wheel tyre", circle(r, points=96), [circle(ring[0], points=96)], w, rubber, wheel, bevel=w * 0.22)
-    torus_like.location = (0, 0, 0)
-    windows = [circle(5.2, (13.5 * math.cos(2 * math.pi * i / 5), 13.5 * math.sin(2 * math.pi * i / 5))) for i in range(5)]
-    sheet("Drive wheel rim", circle(ring[0], points=96), windows, w * 0.55, white, wheel)
-    cylinder("Drive wheel hub", 5.5, w + 4, origin, z, dark_metal, wheel, vertices=32)
+    cylinder("Drive wheel tyre", r, w, origin, z, rubber, wheel, bevel=5)
+    cylinder("Drive wheel hub", r * 0.66, w + 1.2, origin, z, grey, wheel, vertices=64, bevel=0.8)
+    for i in range(5):  # five shallow hollows in the hub show that it turns
+        a = 2 * math.pi * i / 5
+        cylinder("Drive wheel hollow", 3.6, w + 1.6, (r * 0.4 * math.cos(a), r * 0.4 * math.sin(a), 0), z, part, wheel, vertices=24)
+    cylinder("Axle", 3, 2 * outside + d["belt_width"] + 10, axle - y * (d["belt_width"] + 10) / 2, y, steel, robot, vertices=32)
 
-    # The fork: a flat bar on each side, from the axle to the plate. The belt runs on the side the pictures show (which side is not recorded).
-    belt_side = -1
-    for side in (-1, 1):
-        offset = y * side * (w / 2 + 5 + (d["belt_width"] + 6 if side == belt_side else 0))
-        bar(f"Fork {'left' if side > 0 else 'right'}", axle + offset - z * 7, z * plate_low + offset, 16, 3, aluminium, robot)
-    cylinder("Axle", 3, w + 2 * 5 + d["belt_width"] + 14, axle + y * belt_side * (d["belt_width"] + 6) / 2, y, steel, robot, vertices=32)
-
-    # The drive: a motor under the plate, behind the wheel; the white pulley on it; a belt down to the wheel's own pulley.
-    belt_at = y * belt_side * (w / 2 + 4 + d["belt_width"] / 2)
+    # The drive, on the robot's right (which side is not recorded): the motor between the plates under the roof of the two wheels, a small pulley on it,
+    # a toothed belt down to the white pulley on the wheel's axle.
+    belt_at = -y * (outside + 2.5 + d["belt_width"] / 2)
     shaft = x * d["drive_motor_offset"] + z * d["drive_motor_height"]
-    cylinder("Drive motor", d["drive_motor_radius"], d["drive_motor_length"], shaft + belt_at - y * belt_side * (d["belt_width"] / 2 + 4 + d["drive_motor_length"] / 2), y, dark_metal, robot, vertices=64)
-    box("Drive motor mount", (34, 3, plate_low - shaft.z + 16), shaft + belt_at - y * belt_side * (d["belt_width"] / 2 + 2.5) + z * ((plate_low - shaft.z - 16) / 2), aluminium, robot, bevel=0.5)
+    cylinder("Drive motor", d["drive_motor_radius"], d["drive_motor_length"], shaft, y, dark_metal, robot, vertices=64)
+    cylinder("Drive motor board", d["drive_motor_radius"] + 1, 2, shaft + y * (outside + 1), y, board, robot, vertices=64)
+    cylinder("Drive motor cap", 6, 5, shaft + y * (outside + 3.5), y, part, robot, vertices=32)
+    cylinder("Drive shaft", 2.5, outside + 2.5 + d["belt_width"] + 3, shaft - y * (outside + 2.5 + d["belt_width"] + 3) / 2, y, steel, robot, vertices=24)
     pulley = node("Drive pulley", shaft + belt_at, y, robot)
     rp, rw = d["drive_pulley_radius"], d["wheel_pulley_radius"]
-    cylinder("Drive pulley body", rp, d["belt_width"] + 1, origin, z, white, pulley, vertices=48)
+    cylinder("Drive pulley body", rp, d["belt_width"] + 1, origin, z, aluminium, pulley, vertices=48)
     for side in (-1, 1):
-        cylinder("Drive pulley rim", rp + 3, 1.2, z * side * (d["belt_width"] / 2 + 1), z, white, pulley, vertices=48)
-    cylinder("Drive pulley screw", 2.2, d["belt_width"] + 6, origin, z, steel, pulley, vertices=24)
-    cylinder("Drive pulley mark", 1.3, d["belt_width"] + 4, x * rp * 0.72, z, part, pulley, vertices=16)
+        cylinder("Drive pulley rim", rp + 2.4, 1.2, z * side * (d["belt_width"] / 2 + 1), z, aluminium, pulley, vertices=48)
+    cylinder("Drive pulley mark", 1.3, d["belt_width"] + 4, x * rp * 0.6, z, part, pulley, vertices=16)
     for side in (-1, 1):
         cylinder("Wheel pulley rim", rw + 2.4, 1.2, z * (belt_at.y + side * (d["belt_width"] / 2 + 1)), z, white, wheel, vertices=64)
     cylinder("Wheel pulley body", rw, d["belt_width"] + 1, z * belt_at.y, z, white, wheel, vertices=64)
+    cylinder("Wheel pulley mark", 1.6, d["belt_width"] + 4, x * rw * 0.62 + z * belt_at.y, z, part, wheel, vertices=16)
     belt("Belt", axle + belt_at, shaft + belt_at, rw, rp, d["belt_width"], 1.6, rubber, robot)
 
-    # Two battery packs under the plate, across, one in front of the wheel and one behind (their place is assumed).
-    for side in (-1, 1):
-        centre = (side * (length - d["battery_width"] / 2 - 8), 0, plate_low - d["battery_height"] / 2 - 0.5)
-        box(f"Battery pack {'front' if side > 0 else 'rear'}", (d["battery_width"], d["battery_length"], d["battery_height"]), centre, pack, robot, bevel=3)
+    # The battery between the plates, at the top behind the board.
+    box("Battery pack", (d["battery_length"], d["battery_width"], d["battery_height"]),
+        (-length + 15 + d["battery_length"] / 2, 0, top - 7 - d["battery_height"] / 2), pack, robot, bevel=3)
 
-    # The control board on top, under the roof of the wheels, on four posts, the sensor's chip at the sensor's height.
+    # The control board on top, in the step at the front of the plates: two boards one above the other, the sensor's chip at the sensor's height.
     board_top = d["sensor_height"] - 1
     half_x, half_y = d["board_width"] / 2, d["board_length"] / 2
-    pcb = sheet("Control board", [(-half_x, -half_y), (half_x, -half_y), (half_x, half_y), (-half_x, half_y)],
-                [circle(1.7, (sx * (half_x - 4), sy * (half_y - 4)), 16) for sx in (-1, 1) for sy in (-1, 1)], 1.6, board, robot, bevel=0.2)
-    pcb.location = z * (board_top - 0.8) * MM
+    middle = length - d["plate_notch_length"] / 2
+    seat = top - d["plate_notch_depth"]
+    corners = [(sx * (half_x - 4), sy * (half_y - 4)) for sx in (-1, 1) for sy in (-1, 1)]
+    for name, height in (("Control board", board_top), ("Lower board", board_top - 13)):
+        pcb = sheet(name, [(-half_x, -half_y), (half_x, -half_y), (half_x, half_y), (-half_x, half_y)], [], 1.6, board, robot, bevel=0.2)
+        pcb.location = Vector((middle, 0, height - 0.8)) * MM
+    for sx, sy in corners:
+        cylinder("Board post", 2.2, 13 - 1.6, (middle + sx, sy, board_top - 1.6 - (13 - 1.6) / 2), z, brass, robot, vertices=6)
     for sx in (-1, 1):
-        for sy in (-1, 1):
-            top = Vector((sx * (half_x - 4), sy * (half_y - 4), 0))
-            cylinder("Board post", 2.4, board_top - 1.6 - plate_top, top + z * (plate_top + board_top - 1.6) / 2, z, white, robot, vertices=24)
-            cylinder("Board screw", 2.8, 1.6, top + z * (board_top + 0.8), z, steel, robot, vertices=24)
-    box("Sensor chip", (4, 4, 1), (4, 0, d["sensor_height"] - 0.5), part, robot, bevel=0)
-    box("Processor", (12, 12, 1.4), (4, 20, board_top + 0.7), part, robot, bevel=0)
-    box("Display", (15, 27, 3), (-10, -20, board_top + 1.5), part, robot, bevel=0.4)
-    box("Display frame", (18, 30, 1.6), (-10, -20, board_top + 0.8), board, robot, bevel=0.3)
-    for i in range(3):
-        box("Connector", (7, 10, 6), (-half_x + 6, 8 + 13 * i, board_top + 3), white, robot, bevel=0.4)
+        for sy in (-1, 1):  # the lower board stands on the plates' edges
+            cylinder("Board foot", 2.2, board_top - 13 - 1.6 - seat, (middle + sx * (half_x - 6), sy * gap, (board_top - 13 - 1.6 + seat) / 2), z, brass, robot, vertices=6)
+    for sy in (-1, 1):  # the rows of pins that join the two boards
+        box("Pin row", (half_x * 2 - 14, 2.6, 13 - 1.6), (middle, sy * (half_y - 3.5), board_top - 1.6 - (13 - 1.6) / 2), part, robot, bevel=0.3)
+    box("Sensor chip", (4, 4, 1), (middle - 6, -8, d["sensor_height"] - 0.5), part, robot, bevel=0)
+    box("Processor", (11, 11, 1.4), (middle + 2, 6, board_top + 0.7), part, robot, bevel=0)
+    box("Display frame", (17, 27, 1.6), (middle + 12, 0, board_top + 6.8), board, robot, bevel=0.3)
+    box("Display", (13, 25, 1.6), (middle + 13, 0, board_top + 8.2), part, robot, bevel=0.3)
+    for sy in (-1, 1):
+        cylinder("Display post", 1.4, 6, (middle + 5, sy * 11.5, board_top + 3), z, brass, robot, vertices=6)
+        box("Button", (5, 5, 3.4), (middle - 17, sy * 4.5 + 12, board_top + 1.7), steel, robot, bevel=0.4)
 
-    # The two reaction wheels: clear discs at the same height, each leaning 30 degrees from vertical, like a roof: tops together, bottoms apart. A is in front.
+    # The two reaction wheels: clear discs, each with three arms like a Y, leaning 30 degrees from vertical like a roof: tops together, bottoms apart,
+    # one in front of the drive wheel and one behind it. Each passes through both plates; its motor sits at its hub, between the plates. A is in front.
     tilt = math.radians(d["reaction_wheel_tilt"])
-    rr, rw = d["reaction_wheel_radius"], d["reaction_wheel_width"]
+    rr, wide = d["reaction_wheel_radius"], d["reaction_wheel_width"]
+    rim, boss, arm = rr * 0.2, rr * 0.25, rr * 0.15  # the rim's width, the middle's radius, an arm's width
     for name, side in (("A", 1), ("B", -1)):
         hub = x * side * d["reaction_wheel_offset"] + z * d["reaction_wheel_height"]
-        outward = Vector((side * math.cos(tilt), 0, math.sin(tilt)))  # away from the middle and up: where the motor is (its side is assumed)
+        outward = Vector((side * math.cos(tilt), 0, math.sin(tilt)))  # away from the middle and up: where the motor is
         # Local z points outwards and up, so that a positive reading is a positive turn about it, for both wheels. That follows from the plant model's signs
         # (docs/research/data-pack/model: A - B pushes the body to its left, A + B turns it to its right), and with the roof seen on bench day 6 that puts A in front.
         turning = node(f"Reaction wheel {name}", hub, outward, robot)
-        holes = [circle(rr * 0.17, (rr * 0.56 * math.cos(2 * math.pi * (i + 0.5) / 6), rr * 0.56 * math.sin(2 * math.pi * (i + 0.5) / 6)), 40) for i in range(6)]
-        sheet(f"Reaction wheel {name} disc", circle(rr, points=128), holes, rw, glass, turning, bevel=0.6)
-        cylinder(f"Reaction wheel {name} hub", rr * 0.16, rw + 5, origin, z, dark_metal, turning, vertices=48)
+        # What looks the same at every angle is the disc; what shows the turning (arms, tape, screws) is under "marks", so that a viewer can smear it when the wheel is fast.
+        sheet(f"Reaction wheel {name} rim", circle(rr - 0.6, points=128), [circle(rr - rim, points=128)], wide, glass, turning, bevel=0.6)
+        sheet(f"Reaction wheel {name} middle", circle(boss, points=64), [circle(4, points=32)], wide, glass, turning, bevel=0.6)
+        for at in (rr - 0.3, rr - rim):  # the rim's two cut edges
+            sheet(f"Reaction wheel {name} edge", circle(at + 0.45, points=128), [circle(at - 0.45, points=128)], wide + 0.3, edge, turning, bevel=0.1)
+        cylinder(f"Reaction wheel {name} hub", rr * 0.17, wide + 5, origin, z, dark_metal, turning, vertices=48)
         marks = node(f"Reaction wheel {name} marks", origin, z, turning)
-        bolt = None
-        for i in range(12):  # the weight: steel bolts through the rim
-            a = 2 * math.pi * (i + 0.5) / 12
-            at = (rr * 0.88 * math.cos(a), rr * 0.88 * math.sin(a), 0)
-            bolt = again(bolt, f"Rim bolt {name}", at, marks) if bolt else cylinder(f"Rim bolt {name}", 3.4, rw + 5, at, z, steel, marks, vertices=20)
-        for i in range(3):  # the hub's screws
-            a = 2 * math.pi * (i + 0.5) / 3
-            cylinder(f"Hub screw {name}", 1.5, rw + 7, (rr * 0.1 * math.cos(a), rr * 0.1 * math.sin(a), 0), z, steel, marks, vertices=16)
-        # Two strips of tape from hub to rim, one white and one black: they show which way a clear wheel turns, on a dark and on a light ground.
+        down = 0 if side > 0 else math.pi  # the node's own x runs down the front wheel's slope and up the rear one's
+        for i in range(3):  # like a Y while it rests: one arm down, two up
+            a = down + 2 * math.pi * i / 3
+            strip = [(boss - 1, -arm / 2), (rr - rim + 1, -arm / 2), (rr - rim + 1, arm / 2), (boss - 1, arm / 2)]
+            spoke = sheet(f"Reaction wheel {name} arm", strip, [], wide - 1.6, glass, marks, bevel=0.5)
+            spoke.rotation_euler = (0, 0, a)
+            cylinder(f"Hub screw {name}", 1.5, wide + 7, (rr * 0.105 * math.cos(a + math.pi / 3), rr * 0.105 * math.sin(a + math.pi / 3), 0), z, steel, marks, vertices=16)
+        # One arm carries a strip of tape, half white and half black: it shows which way a clear wheel turns, on a dark and on a light ground.
         for word, colour, sign in (("White", white, 1), ("Black", rubber, -1)):
-            strip = [(rr * sign * u, v) for u, v in ((0.2, -3.2), (0.97, -3.2), (0.97, 3.2), (0.2, 3.2))]
-            sheet(f"{word} mark {name}", strip, [], rw + 1, colour, marks, bevel=0.1)
+            near, far = boss + 2, rr - rim - 2
+            strip = [(near, 0), (far, 0), (far, sign * arm * 0.42), (near, sign * arm * 0.42)]
+            tape = sheet(f"{word} mark {name}", strip, [], wide + 0.4, colour, marks, bevel=0.1)
+            tape.rotation_euler = (0, 0, down)
 
-        cylinder(f"Motor {name}", d["motor_radius"], d["motor_length"], hub + outward * (rw / 2 + 4 + d["motor_length"] / 2), outward, dark_metal, robot, vertices=96)
-        cylinder(f"Motor cap {name}", d["motor_radius"] * 0.8, 3, hub + outward * (rw / 2 + 5 + d["motor_length"] + 1), outward, aluminium, robot, vertices=64)
-        # An arm on each side of the motor, from its back round the wheel's rim down to the plate.
-        back = hub + outward * (rw / 2 + 4 + d["motor_length"] * 0.7)
-        for sy in (-1, 1):
-            bar(f"Motor arm {name}", Vector((side * (length - 3), sy * 61, plate_top)), back + y * sy * (d["motor_radius"] + 1), 14, 3, aluminium, robot)
+        start = wide / 2 + 2
+        cylinder(f"Motor {name}", d["motor_radius"], d["motor_length"], hub + outward * (start + d["motor_length"] / 2), outward, steel, robot, vertices=96, bevel=1)
+        cylinder(f"Motor end {name}", d["motor_radius"] * 0.9, 4, hub + outward * (start + d["motor_length"] + 2), outward, dark_metal, robot, vertices=64)
 
     return robot
 
-
-SPINS = {"Reaction wheel A": 9, "Reaction wheel B": 7, "Drive wheel": 1, "Drive pulley": 2}
+# Turns of each part for one of the turntable's three rounds of spinning. Both reaction wheels turn the way they did while the real robot stood
+# (both readings below zero, 120 s run of 2026-12-20), slower than there (about nine turns a second) so that the way they turn can be seen.
+SPINS = {"Reaction wheel A": -4, "Reaction wheel B": -5, "Drive wheel": 1, "Drive pulley": 2}
 
 
 # ---- the three axes, for the picture that explains -----------------------------------------------------------
@@ -411,7 +448,7 @@ def build_axes(d, parent, light_page=False):
     m_roll, m_pitch, m_yaw = (flat_colour(n, c) for n, c in (("Sideways", roll), ("Front to back", pitch), ("Turning", yaw)))
     m_ink = flat_colour("Plumb", ink)
     x, y, z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
-    floor_radius = 176
+    floor_radius = 124
 
     # On the floor: the two directions it can fall in, and the rings at 2, 5 and 8 degrees (drawn as the app draws them).
     box("Sideways line", (1.6, floor_radius * 2, 0.6), (0, 0, 0.4), m_roll, parent, bevel=0)
@@ -420,16 +457,16 @@ def build_axes(d, parent, light_page=False):
         torus(f"Ring {lean}", d["weight_height"] * math.sin(math.radians(lean_drawn(lean))), 0.5, (0, 0, 0.4), z, m_ink, parent)
 
     # True vertical through the point it stands on.
-    top = 316
+    top = d["plate_top"] + 59
     cylinder("Plumb line", 0.7, top, z * top / 2, z, m_ink, parent, vertices=16)
 
     # What the motors do: round the drive wheel, across the two reaction wheels, above the robot.
-    side = -y * (d["drive_wheel_width"] / 2 + 8)
+    side = -y * (d["plate_half_gap"] + 26)  # outside the belt
     arrow("Front to back arrow", z * d["drive_wheel_radius"] + side, z, x, d["drive_wheel_radius"] + 15, 75, m_pitch, parent)
-    arrow("Sideways arrow", z * d["reaction_wheel_height"], z, -y, d["reaction_wheel_radius"] + 13, 75, m_roll, parent)
+    arrow("Sideways arrow", z * (d["plate_top"] - 50), z, -y, 64, 75, m_roll, parent)  # over the top of the plates
     # Most of a circle, so that it reads as "round the upright"; it ends on the side the picture is seen from.
     behind = Vector((math.cos(AZIMUTH + math.radians(100)), math.sin(AZIMUTH + math.radians(100)), 0))
-    arrow("Turning arrow", z * (d["reaction_wheel_height"] + d["reaction_wheel_radius"] + 18), behind, z.cross(behind), 54, 250, m_yaw, parent)
+    arrow("Turning arrow", z * (d["plate_top"] + 30), behind, z.cross(behind), 46, 250, m_yaw, parent)
 
 
 # ---- stage, light, camera ------------------------------------------------------------------------------------
@@ -467,7 +504,7 @@ def build_stage(ground_colour, floor=True, light=1.0, world_strength=1.0):
     return floor
 
 
-def build_camera(distance=1.06, lens=70, target_height=0.134):
+def build_camera(distance=0.84, lens=70, target_height=0.108):
     target = bpy.data.objects.new("Camera target", None)
     bpy.context.collection.objects.link(target)
     target.location = (0, 0, target_height)
@@ -546,7 +583,7 @@ def render(path):
     print("WROTE", os.path.relpath(path, HERE))
 
 
-def new_scene(d, ground, axes=False, light_page=False, floor=True):
+def new_scene(d, ground, axes=False, light_page=False, floor=True, distance=0.66):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     robot = build_robot(d)
     if axes:
@@ -554,7 +591,7 @@ def new_scene(d, ground, axes=False, light_page=False, floor=True):
     # A light page reflects much more light back: less from the lamps, or the metal washes out.
     on_light = ground == GROUND_LIGHT
     build_stage(ground, floor, light=0.42 if on_light else 1.0, world_strength=0.75 if on_light else 1.0)
-    return robot, build_camera() if axes else build_camera(distance=0.95, target_height=0.131)
+    return robot, build_camera() if axes else build_camera(distance=distance, target_height=0.093)
 
 
 def ancestors(obj):
@@ -591,7 +628,7 @@ def main():
     if "turntable" in what:
         frames = 24 if quick else 120
         # The robot turns on its wheel's point; the camera, the lamps and the floor stay, as on a real turntable. The wheels spin meanwhile.
-        robot, _ = new_scene(d, GROUND_DARK)
+        robot, _ = new_scene(d, GROUND_DARK, distance=0.52)  # a square picture: nearer
         setup_render(*((360, 360) if quick else (720, 720)), 32 if quick else 160)
         spin(3, frames)
         for frame in range(-1, frames + 2):
@@ -607,7 +644,7 @@ def main():
     if "app" in what:
         # For the app's first screen and its About: the robot alone on nothing, lit as on its page.
         for name, ground in (("dark", GROUND_DARK), ("light", GROUND_LIGHT)):
-            new_scene(d, ground, floor=False)
+            new_scene(d, ground, floor=False, distance=0.5)
             setup_render(*((400, 400) if quick else (800, 800)), samples, transparent=True)
             render(os.path.join(export, "app", f"robot-{name}.png"))
 

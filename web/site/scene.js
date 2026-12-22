@@ -28,7 +28,7 @@ export class Scene {
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.05, 20);
     this.controls = new OrbitControls(this.camera, canvas);
     Object.assign(this.controls, { enablePan: false, enableZoom: false, minPolarAngle: 0.5, maxPolarAngle: 1.5 });
-    this.controls.target.set(0, 0.125, 0);
+    this.controls.target.set(0, 0.092, 0);
     this.look(true);
 
     const sun = new THREE.DirectionalLight(0xffffff, 1.6);
@@ -54,16 +54,16 @@ export class Scene {
   colours() {
     const css = getComputedStyle(document.documentElement);
     const colour = name => new THREE.Color(css.getPropertyValue(name).trim());
-    this.scene.fog = new THREE.Fog(colour('--card'), 1.1, 2.4);
+    this.scene.fog = new THREE.Fog(colour('--card'), 0.75, 1.7);
     this.floor.clear();
     this.grid = new THREE.GridHelper(4, Math.round(4 / CELL), colour('--edge'), colour('--edge'));
     const line = (from, to, name) => new THREE.Line(new THREE.BufferGeometry().setFromPoints([from, to]), new THREE.LineBasicMaterial({ color: colour(name) }));
     this.axes = new THREE.Group();
     this.axes.add(
-      line(new THREE.Vector3(-0.2, 0.001, 0), new THREE.Vector3(0.2, 0.001, 0), '--pitch'),
-      line(new THREE.Vector3(0, 0.001, -0.2), new THREE.Vector3(0, 0.001, 0.2), '--roll'));
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.009, 0.026, 16), new THREE.MeshBasicMaterial({ color: colour('--pitch') })); // which way is its front
-    nose.position.set(0.21, 0.002, 0);
+      line(new THREE.Vector3(-0.15, 0.001, 0), new THREE.Vector3(0.15, 0.001, 0), '--pitch'),
+      line(new THREE.Vector3(0, 0.001, -0.15), new THREE.Vector3(0, 0.001, 0.15), '--roll'));
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.007, 0.02, 16), new THREE.MeshBasicMaterial({ color: colour('--pitch') })); // which way is its front
+    nose.position.set(0.158, 0.002, 0);
     nose.rotation.z = -Math.PI / 2;
     this.axes.add(nose);
     this.floor.add(this.grid, this.axes);
@@ -75,7 +75,7 @@ export class Scene {
       if (part.isMesh) {
         const clear = part.material.name === 'Clear plastic';
         part.castShadow = !clear;
-        if (clear) Object.assign(part.material, { depthWrite: false, side: THREE.DoubleSide, opacity: 0.2 });
+        if (clear) Object.assign(part.material, { depthWrite: false, side: THREE.DoubleSide, opacity: 0.3 });
       }
     });
     const part = name => scene.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(name));
@@ -91,20 +91,29 @@ export class Scene {
     return angle => node.quaternion.copy(rest).multiply(turn.setFromAxisAngle(axle, angle));
   }
 
-  /** A wheel and copies of its bolts and tape: together they are the smear a camera would see. */
+  /**
+   * A wheel and copies of what shows its turning (its three arms, the tape, the screws): together they are the smear a camera would see.
+   * The copy where the wheel is now is the strongest and the ones behind it fade, so the smear has a head: it shows which way the wheel turns.
+   */
   reactionWheel(node, marks) {
-    const own = new Map();
-    marks.traverse(part => {
-      if (part.isMesh) {
-        if (!own.has(part.material)) own.set(part.material, part.material.clone());
-        part.material = own.get(part.material);
-      }
-    });
     const ghosts = [marks], axle = new THREE.Vector3(0, 1, 0);
     for (let i = 1; i < GHOSTS; i++) {
       ghosts.push(marks.clone());
       node.add(ghosts[i]);
     }
+    const looks = ghosts.map(ghost => {  // each copy has materials of its own: it fades by itself
+      const own = new Map();
+      ghost.traverse(part => {
+        if (part.isMesh) {
+          if (!own.has(part.material)) {
+            const { opacity, transparent } = part.material;
+            own.set(part.material, Object.assign(part.material.clone(), { userData: { opacity, clear: transparent } }));
+          }
+          part.material = own.get(part.material);
+        }
+      });
+      return [...own.values()];
+    });
     const rest = marks.quaternion.clone(), turn = this.turning(node);
     return (angle, way) => {
       const count = Math.min(GHOSTS, Math.max(1, Math.ceil(Math.abs(way) / SHARP)));
@@ -112,15 +121,15 @@ export class Scene {
       ghosts.forEach((ghost, i) => {
         ghost.visible = i < count;
         ghost.quaternion.setFromAxisAngle(axle, -way * i / count).multiply(rest);
+        const share = count ** 0.3 * 2 * (count - i) / (count * (count + 1)); // 1 for one copy; together a little stronger than one
+        for (const material of looks[i]) {
+          const transparent = material.userData.clear || count > 1;
+          if (material.transparent !== transparent) material.needsUpdate = true;
+          Object.assign(material, { opacity: material.userData.opacity * share, transparent, depthWrite: !transparent });
+        }
       });
-      for (const material of own.values()) {
-        const smeared = count > 1;
-        if (material.transparent !== smeared) material.needsUpdate = true;
-        Object.assign(material, { opacity: count ** -0.7, transparent: smeared, depthWrite: !smeared });
-      }
     };
   }
-
   /** The robot at a moment. lean: degrees; turns: of wheel A, B and the drive wheel; before: those of the last picture; place: m from where it began. */
   show({ lean, heading, turns, before, place }) {
     if (!this.wheels) return;
@@ -136,7 +145,7 @@ export class Scene {
   /** From behind, its left is on the left. */
   look(behind) {
     this.behind = behind;
-    this.camera.position.copy(this.controls.target).add(new THREE.Vector3(behind ? -0.86 : 0.86, 0.34, behind ? 0.5 : 0.62));
+    this.camera.position.copy(this.controls.target).add(new THREE.Vector3(behind ? -0.52 : 0.52, 0.2, behind ? 0.3 : 0.38));
     this.controls.update();
   }
 

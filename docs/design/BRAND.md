@@ -118,11 +118,11 @@ The wordmark is "Balance Control" in Bahnschrift SemiBold, sentence case, ink, t
 - **Our own artwork only.** The robot is drawn and rendered from our own numbers ([`model/`](../../model/README.md)). The vendor's manual and photographs are never copied or traced.
 - The render's look: the robot on a graphite ground, lit from the upper left, the three axes drawn as thin arcs in their colours where a picture explains. No lens flares, no glow for its own sake.
 - Screenshots are made by the app itself (`--screenshots`), in demo mode, at 100 %.
-- What is assumed in a picture is said under it: only the drive wheel's size and the sensor's height are measured; the plate, the clear reaction wheels and their V are as the owner describes the robot (S24).
+- What is assumed in a picture is said under it: only the drive wheel's size and the sensor's height are measured; the two side plates, the clear reaction wheels and their roof are by the pictures: photographs of the robot were looked at for shape and proportion, nothing was traced or copied (S27).
 
-![The robot on its one wheel: a drive wheel under a flat plate, two clear reaction wheels above it, leaning together like a roof](../../model/renders/robot-hero-dark.png)
+![The robot on its one wheel: two upright plates with the drive wheel between them at the bottom, two clear reaction wheels through the plates, leaning together like a roof, the control board on top](../../model/renders/robot-hero-dark.png)
 
-*Rendered from [`model/dimensions.json`](../../model/dimensions.json), without the shrouds of the reaction wheels. The drive wheel (66 mm across) and the sensor's height are measured; the plate, the reaction wheels and their V are the owner's word, about; the rest is assumed. Also: [with the three axes](../../model/renders/robot-axes-dark.png),
+*Rendered from [`model/dimensions.json`](../../model/dimensions.json), without the shrouds of the reaction wheels. The drive wheel (66 mm across) and the sensor's height are measured; the rest is estimated from photographs of the robot, looked at for shape and proportion (nothing traced or copied), or assumed. Also: [with the three axes](../../model/renders/robot-axes-dark.png),
 [on a light ground](../../model/renders/robot-hero-light.png), [once round](../../model/renders/robot-turntable.webp).*
 
 ## Answered (CoS decision, 2026-12-19)

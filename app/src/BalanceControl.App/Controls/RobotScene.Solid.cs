@@ -7,7 +7,7 @@ using BalanceControl.Core.Telemetry;
 namespace BalanceControl.App.Controls;
 
 /// <summary>
-/// The same picture with the robot as a solid model (<see cref="RobotModel"/>) between the floor and the arrows: clear reaction wheels like a roof, the belt, the board.
+/// The same picture with the robot as a solid model (<see cref="RobotModel"/>) between the floor and the arrows: two side plates, clear reaction wheels like a roof, the belt, the board.
 /// It is seen through the same camera as the lines, so everything drawn round it fits. Each wheel turns as fast as the real one, and what is faster
 /// than an eye or a screen can follow is smeared as a camera would smear it. A contrast theme keeps the lines.
 /// </summary>
@@ -27,7 +27,7 @@ public sealed partial class RobotScene
 
     private const double PictureTime = 1 / 60.0;
 
-    /// <summary>The two pulleys: the motor's turns twice for each turn of the wheel (18 and 9 mm in model/dimensions.json).</summary>
+    /// <summary>The two pulleys: the motor's turns twice for each turn of the wheel (16 and 8 mm in model/dimensions.json).</summary>
     private const double PulleyRatio = 2;
 
     private static readonly Vector3D OwnAxis = new(0, 0, 1);
@@ -118,9 +118,9 @@ public sealed partial class RobotScene
         private readonly Dictionary<string, AxisAngleRotation3D> _turns = [];
         private readonly AxisAngleRotation3D[][] _ghostTurns = [new AxisAngleRotation3D[Ghosts], new AxisAngleRotation3D[Ghosts]];
         private readonly ScaleTransform3D[][] _ghostSizes = [new ScaleTransform3D[Ghosts], new ScaleTransform3D[Ghosts]];
-        private readonly List<SolidColorBrush>[] _markBrushes = [[], []];
+        private readonly List<(SolidColorBrush Brush, int Ghost)>[] _markBrushes = [[], []];
         private readonly Model3DGroup _clear = new();
-        private readonly Model3D[] _discs = new Model3D[2];
+        private readonly Model3DGroup[] _discs = [new(), new()];
 
         private readonly IReadOnlyList<RobotModel.Part> _parts;
         private readonly IReadOnlyDictionary<string, Matrix3D> _rest;
@@ -145,7 +145,7 @@ public sealed partial class RobotScene
                 if (part.Colour.A < 255)
                 {
                     seen.BackMaterial = seen.Material;
-                    _discs[part.Owner == RobotModel.Turning[0] ? 0 : 1] = seen; // clear: drawn last, the far one first
+                    _discs[part.Owner == RobotModel.Turning[0] ? 0 : 1].Children.Add(seen); // clear: drawn last, the far wheel first
                 }
                 else
                 {
@@ -158,20 +158,16 @@ public sealed partial class RobotScene
             {
                 var owner = RobotModel.Turning[wheel];
                 var parts = model.Parts.Where(p => p.IsMark && p.Owner == owner).ToList();
-                var looks = parts.ConvertAll(p =>
-                {
-                    var brush = new SolidColorBrush(p.Colour);
-                    _markBrushes[wheel].Add(brush);
-                    return Surface(brush, p.IsMetal);
-                });
                 for (var ghost = 0; ghost < Ghosts; ghost++)
                 {
                     _ghostTurns[wheel][ghost] = new AxisAngleRotation3D(OwnAxis, 0);
                     _ghostSizes[wheel][ghost] = new ScaleTransform3D(ghost == 0 ? 1 : 0, ghost == 0 ? 1 : 0, ghost == 0 ? 1 : 0);
                     var one = new Model3DGroup();
-                    for (var i = 0; i < parts.Count; i++)
+                    foreach (var part in parts)
                     {
-                        one.Children.Add(new GeometryModel3D(parts[i].Mesh, looks[i]));
+                        var brush = new SolidColorBrush(part.Colour); // each picture of the marks has brushes of its own: it fades by itself
+                        _markBrushes[wheel].Add((brush, ghost));
+                        one.Children.Add(new GeometryModel3D(part.Mesh, Surface(brush, part.IsMetal)));
                     }
 
                     one.Transform = Placed(new Transform3DGroup { Children = { _ghostSizes[wheel][ghost], new RotateTransform3D(_ghostTurns[wheel][ghost]) } }, model.Rest[owner]);
@@ -214,9 +210,11 @@ public sealed partial class RobotScene
                     (scale.ScaleX, scale.ScaleY, scale.ScaleZ) = (size, size, size);
                 }
 
-                foreach (var brush in _markBrushes[wheel])
+                // The picture where the wheel is now is the strongest and the ones behind it fade: the smear has a head, which shows the way it turns.
+                // Together they stay a little stronger than one: a smear that can still be seen.
+                foreach (var (brush, ghost) in _markBrushes[wheel])
                 {
-                    brush.Opacity = Math.Pow(count, -0.7); // together they stay a little stronger than one: a smear that can still be seen
+                    brush.Opacity = ghost < count ? Math.Pow(count, 0.3) * 2 * (count - ghost) / (count * (count + 1)) : 0;
                 }
             }
 
