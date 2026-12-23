@@ -15,6 +15,9 @@ on a low battery has 70 to 90), reaction wheels' motors down to 70 %. Sets:
     pushed   six pushes of 400 to 1000 deg/s2 front to back, two of them while it drives (M2 asks for 740)
     weak     like steady, with a drive motor at 35 to 60 %: no healthy robot any more, to see where the edge is. Not counted
     normal, mixed, hard   monte_carlo.py's scripts on its own robots and floor
+Judged as a rate over all these robots, each with its own noise, and it passes if it is not worse than 2.0.4 (the CoS's decision of 2026-12-23, F5):
+2.0.4 has 3 false stops in the 140,000 robots of the full run. Until then one false stop anywhere failed, which 2.0.4 itself did not meet.
+
 Each robot first runs with the clause switched off (tests/model/shim.c); the longest stretch it counted is kept. Where that reaches the clause's
 limit, the robot runs again with the clause on. A FALSE STOP is a robot that the clause stops and that without it stood to the end.
 
@@ -26,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import multiprocessing
 import sys
 from pathlib import Path
@@ -38,6 +42,13 @@ from monte_carlo import FW, fwcore, scenario  # noqa: E402
 
 OUT = FW.parent / "docs" / "firmware" / "figures" / "false-stops.json"
 LIMIT = 200          # SF5_EFFORT_TICKS
+OF_204 = (3, 140000)  # false stops of 2.0.4, and the robots they were counted in: 10,000 a set, 7 sets, both drives (S30-LOG)
+
+
+def allowed(robots: int) -> int:
+    """Not worse than 2.0.4: what its rate gives in so many robots, and two standard deviations of the difference of two such counts on top."""
+    expected = OF_204[0] * robots / OF_204[1]
+    return math.floor(expected + 2.0 * math.sqrt(2.0 * max(expected, 1.0)))
 FORWARD, BACK = 270, 90
 SETS = ("steady", "carpet", "starts", "pushed", "weak", "normal", "mixed", "hard")
 LIFTED = ("lifted", "lifted driving")
@@ -149,7 +160,7 @@ def main() -> int:
     parser.add_argument("--only", choices=(*SETS, *LIFTED))
     parser.add_argument("-v", action="store_true", help="every robot")
     args = parser.parse_args()
-    library, table, false = str(fwcore.build()), {}, 0
+    library, table, false, counted = str(fwcore.build()), {}, 0, 0
     for drive, belt in (("belt", monte_carlo.SLACK), ("older drive", None)):
         with multiprocessing.Pool(initializer=monte_carlo.prepare, initargs=(library, belt, None)) as pool:
             for what in (args.only,) if args.only else (*SETS, *LIFTED):
@@ -167,6 +178,7 @@ def main() -> int:
                 wrong = [r for r in ran if r["what"] == "FALSE STOP"]
                 late = [r for r in ran if r["what"].startswith("stopped")]
                 false += len(wrong) if what != "weak" else 0
+                counted += len(results) if what != "weak" else 0
                 table[f"{what}, {drive}"] = t = {
                     "robots": len(results), "ran": len(ran), "stood without the clause": sum(r["stood"] for r in ran), "false stops": len(wrong),
                     "stopped, lost anyway": len(late), "longest stretch, ticks": max(stretches), "99.9 % below": round(float(np.percentile(stretches, 99.9))),
@@ -175,10 +187,11 @@ def main() -> int:
                 print(f"{what:15}{drive:12} {json.dumps({k: v for k, v in t.items() if k != 'numbers'})}", flush=True)
                 for r in results if args.v else [*wrong[:10], *late[:5]]:
                     print("   ", r)
-    print(f"{'FAIL' if false else 'ok  '} false stops: {false} (the set 'weak' is not counted)")
+    most = allowed(counted)
+    print(f"{'FAIL' if false > most else 'ok  '} false stops: {false} in {counted} robots; 2.0.4 has {OF_204[0]} in {OF_204[1]}, so {most} are allowed (the set 'weak' is not counted)")
     if args.runs >= 10000 and not args.only:
         OUT.write_text(json.dumps({"first": args.first, "sets": table}, indent=1) + "\n", encoding="utf-8", newline="\n")
-    return 1 if false else 0
+    return 1 if false > most else 0
 
 
 if __name__ == "__main__":

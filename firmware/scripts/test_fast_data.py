@@ -148,11 +148,11 @@ def check(number: int, every: int) -> list[str]:
         seen, late, early = took(f["heading"], ticks * 0.005, a, b), *(took(u["heading"], u["tick"] * 0.005, a, b, near) for near in (2.0 - 0.06 * every, 2.0 + 0.06 * every))
         differs(f"turn {n + 1} took", min(late, max(early, seen)), seen, 0.03 + every * 0.005, " s")
 
-    # 4. The state, once a second.
+    # 4. The state, once in two seconds (until 2.1.1 once a second: the law's frame has every other place now).
     told = [x for x in frames if x["kind"] == "state"]
     by_tick = {s["tick"]: s for s in states}
     seen = [x for x in told if x["tick"] in by_tick]
-    if len(seen) < len(told) - 6 or len(told) < (end - go) // 200:  # a change of mode is told at once here, 50 ms later over USB
+    if len(seen) < len(told) - 6 or len(told) < (end - go) // 400:  # a change of mode is told at once here, 50 ms later over USB
         wrong.append(f"{name}: {len(told)} state frames, {len(seen)} of them in a tick that has a state over USB")
     for x in seen:
         if (x["mode"], x["reason"]) != (by_tick[x["tick"]]["mode"], by_tick[x["tick"]]["reason"]):
@@ -165,6 +165,14 @@ def check(number: int, every: int) -> list[str]:
         differs("the balance point sideways", balance[near], x["est_roll"], 0.011, " deg")
     if not 23.0 <= told[-1]["battery_v"] <= 25.0:
         wrong.append(f"{name}: battery {told[-1]['battery_v']} V")
+    # 5. What the law tells (2.1.1), in the other seconds: 400 ticks apart, a sweep seen in a turn by angle, and what it learned within its bounds.
+    law = [x for x in fast_frames.law(frames) if x["tick"] > round(GO / 0.005)]
+    if len(law) < (end - go) // 400 - 1 or any(not 392 <= b["tick"] - a["tick"] <= 408 for a, b in zip(law, law[1:])):
+        wrong.append(f"{name}: {len(law)} law frames in {(end - go) / 200:.0f} s, {sorted({b['tick'] - a['tick'] for a, b in zip(law, law[1:])})} ticks apart")
+    if any(x["phase"] > 9 or not 0.2 <= x["grip"] <= 3.2 or not 0.5 <= x["strength"] <= 1.13 or x["gentle"] > 1.0 for x in law):
+        wrong.append(f"{name}: a law frame tells what the law cannot hold: {[x for x in law if x['phase'] > 9 or not 0.2 <= x['grip'] <= 3.2][:1]}")
+    if not any(x["asked"] & 8 and x["phase_name"] in ("winding up", "sweeping", "easing", "letting down", "the last degrees", "planning") for x in law):
+        wrong.append(f"{name}: no law frame shows a turn by angle under way: {sorted({(x['asked'], x['phase_name']) for x in law})}")
     print(f"     {name}: {len(fast)} data and {len(told)} state frames in {(end - go) / 200:.0f} s, none missing; turned {turned:.1f} deg in all, the heading within "
           f"{np.abs(f['heading'] - u['heading'][at])[fair].max():.3f} deg of the USB link's; wheel peak {wheel_u[::40].max():.1f} and {wheel_f[::line].max():.1f}; "
           f"rocking {u['roll'][last_u].std():.3f} and {f['roll'][last_f].std():.3f} deg sideways, {u['pitch'][last_u].std():.3f} and {f['pitch'][last_f].std():.3f} front to back")

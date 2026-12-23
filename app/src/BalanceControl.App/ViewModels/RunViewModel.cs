@@ -91,14 +91,58 @@ public sealed partial class RunViewModel : ObservableObject
     /// </summary>
     public bool PlayPattern
     {
-        get => Live.PatternOn;
-        set
+        get => Live.PatternName == TestPattern.BenchDay6.Name;
+        set => Switch(TestPattern.BenchDay6, value);
+    }
+
+    /// <summary>
+    /// The next runs play the data day's pattern by themselves. It is not approved for good: the safety controller refuses it until the
+    /// owner typed its sentence with today's date (<see cref="ApproveDataDayCommand"/>). The same gates and stops as the other pattern.
+    /// </summary>
+    public bool PlayDataDay
+    {
+        get => Live.PatternName == TestPattern.DataDay.Name;
+        set => Switch(TestPattern.DataDay, value);
+    }
+
+    /// <summary>What the owner types today to approve the data day's pattern.</summary>
+    public string DataDaySentence => TestPattern.DataDay.ApprovalFor(DateOnly.FromDateTime(DateTime.Now)) ?? string.Empty;
+
+    /// <summary>The steps of the data day's pattern, for the tooltip.</summary>
+    public string DataDaySteps { get; } = "After your hands let go: " + string.Join(", ", TestPattern.DataDay.Steps.Select(s => s.Text)) + ", stop. Space, Esc or B stops it at once; a direction key takes over.";
+
+    public bool DataDayApproved => _safety.IsPatternApproved(TestPattern.DataDay);
+
+    /// <summary>What the owner typed as approval; never saved.</summary>
+    [ObservableProperty] public partial string DataDayTyped { get; set; } = string.Empty;
+
+    /// <summary>Whether the typed approval was taken.</summary>
+    [ObservableProperty] public partial string? DataDayMessage { get; set; }
+
+    [RelayCommand]
+    private void ApproveDataDay()
+    {
+        var result = _safety.ApprovePattern(TestPattern.DataDay, DataDayTyped);
+        DataDayMessage = result.Message;
+        if (result.Success)
         {
-            var result = _safety.SetPattern(value ? TestPattern.BenchDay6 : null);
-            PatternMessage = result.Success ? null : result.Message;
-            Live.Refresh();
-            Refresh();
+            DataDayTyped = string.Empty;
         }
+
+        OnPropertyChanged(nameof(DataDayApproved));
+    }
+
+    private void Switch(TestPattern pattern, bool on)
+    {
+        if (!on && Live.PatternName != pattern.Name)
+        {
+            return; // the other pattern's switch went off because this one came on
+        }
+
+        var result = _safety.SetPattern(on ? pattern : null);
+        PatternMessage = result.Success ? null : result.Message;
+        Live.Refresh();
+        Refresh();
     }
 
     /// <summary>Why the test pattern was not switched on.</summary>
@@ -122,6 +166,9 @@ public sealed partial class RunViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(AutoStart)); // it goes off with the link
         OnPropertyChanged(nameof(PlayPattern));
+        OnPropertyChanged(nameof(PlayDataDay));
+        OnPropertyChanged(nameof(DataDayApproved));
+        OnPropertyChanged(nameof(DataDaySentence));
         BenchDayText = $"{BenchDay.Text} {Sound.BenchDayVoice}";
         var report = _point.Evaluate();
         PointSummary = report.Summary;

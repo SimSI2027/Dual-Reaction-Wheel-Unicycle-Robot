@@ -50,6 +50,7 @@ public sealed partial class SafetyController
         Turning = _turn is not null,
         TurnNote = _turnNote,
         PatternOn = _pattern is not null,
+        PatternName = _pattern?.Name,
         PatternPlaying = _patternStep is not null,
         PatternText = PatternTextLocked(),
         OpenFirmwareSupport = _openFirmware,

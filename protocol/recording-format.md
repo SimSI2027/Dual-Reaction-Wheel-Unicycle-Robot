@@ -67,7 +67,8 @@ Runs are made without the USB cable since bench day 7 (the cable pulls at the ro
 | `tag` | `tag`, `raw` | bicycle: one slow packet (battery or a gain) |
 | `bad` | `hex` | a line or packet that could not be read |
 | `fd` | `tick`, `every`, `roll`, `pitch`, `yaw`, `fly_a`, `fly_b`, `drive`, `pwm_a`, `pwm_b`, `pwm_c`, `lost` | unicycle, fast data: one data frame. `tick`: the robot's count of control steps since switch-on (5 ms each), so two lines are `every` (4 or 8) apart unless a frame was lost; `lost`: frames missing just before this one (left out if 0). Angles in degrees, `yaw` the heading in full (the frame carries it modulo 163.84°); `fly_a`, `fly_b` in the status line's units and `drive` in counts a control step, each the **mean** over the frame's steps (quarters, not cut to whole numbers as over USB); the motor commands in steps of 56 (`pwm_a`, `pwm_b`) and 96 (`pwm_c`) |
-| `fs` | `tick`, `mode`, `reason`, `battery_v`, `yaw`, `est_roll`, `est_pitch`, `late` | unicycle, fast data: the firmware's state, once a second and whenever its mode changes: mode and reason as in `f2`, the balance point in use, how many sensor readings came late |
+| `fs` | `tick`, `mode`, `reason`, `battery_v`, `yaw`, `est_roll`, `est_pitch`, `late` | unicycle, fast data: the firmware's state, once a second (once in two seconds from 2.1.1, which sends `fl` in between) and whenever its mode changes: mode and reason as in `f2`, the balance point in use, how many sensor readings came late |
+| `fl` | `tick`, `phase`, `asked`, `phase_s`, `sweeps`, `to_go`, `plan_common`, `plan_speed`, `grip`, `creep`, `stop_cost`, `gentle`, `strength`, `steering`, `tyre` | unicycle, fast data of open firmware 2.1.1 and later: what the control law learned and is about, once in two seconds (firmware-spec, "Law"). `tick`: the control step of the `fd` line before it (left out if there was none yet); the frame was made within the 4 or 8 steps after that |
 | `f1` | `v`: 12 numbers | USB only: one control step: roll, pitch, yaw, gyro roll, pitch, yaw, `fly_a`, `fly_b`, `drive`, `pwm_a`, `pwm_b`, `pwm_c`: the data pack's columns, in their order |
 | `f2` | `layout` (1 or 2) and the fields below | USB only: the firmware's state, once a second |
 | `f3` | `event`, `tick`, `args` (3 integers) | USB only: an event of firmware 2.x |
@@ -121,6 +122,8 @@ false; where it holds fast data, the same rule as over USB on its `fd` lines, by
   runs/index.csv              one line per run, the data pack's columns, and two more at the end: source, rate_hz
   states/<session>.csv        layout 1 state frames, if there was a USB recording of firmware 1.x
   states2/<session>.csv       layout 2 state frames: rec_s, frame, then the fields of layout 2 above
+  law/<session>.csv           what the control law told (`fl`), if the firmware sent it: rec_s, frame (the robot's control step), run (its
+                              number in this session as in runs/, -1: in none), t (seconds in that run, on the robot's clock), then the fields of `fl`
   README.txt                  what it is, and that it was sanitised
 ```
 
@@ -156,3 +159,4 @@ A new field or kind does not change `format`. A changed meaning does.
 |---|---|---|
 | 1 | 2026-12-16 | first version |
 | 1 | 2026-12-21 | new kinds `fd` and `fs`, new source `fast` in an export's index: the open firmware's fast data over Bluetooth |
+| 1 | 2026-12-23 | new kind `fl` and `law/<session>.csv` in an export: what open firmware 2.1.1 tells of its control law. A recording without them reads as before |

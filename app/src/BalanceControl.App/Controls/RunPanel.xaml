@@ -196,6 +196,17 @@
                         <ui:ToggleSwitch Margin="{StaticResource Gap.Above.S}" Content="Play the test pattern by itself" IsChecked="{Binding PlayPattern, Mode=TwoWay}"
                                          ToolTip="After your hands let go: stand 10 s, forward, back, 90° left and right, 360° left in four turns, stand 60 s, stop. Three runs. Space, Esc or B stops it at once; a direction key takes over."
                                          AutomationProperties.HelpText="Drives and turns with no key held. Space, Escape or B stops it at once." AutomationProperties.Name="Play the test pattern by itself" />
+                        <ui:ToggleSwitch Margin="{StaticResource Gap.Above.S}" Content="Play the data day's pattern by itself" IsChecked="{Binding PlayDataDay, Mode=TwoWay}"
+                                         ToolTip="{Binding DataDaySteps}"
+                                         AutomationProperties.HelpText="Drives and turns with no key held. Needs the owner's approval, typed today. Space, Escape or B stops it at once." AutomationProperties.Name="Play the data day's pattern by itself" />
+                        <StackPanel Visibility="{Binding DataDayApproved, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding DataDaySentence, StringFormat='The data day&#x2019;s pattern needs the owner&#x2019;s approval, typed today: {0}'}" TextWrapping="Wrap" />
+                            <WrapPanel>
+                                <ui:TextBox Width="{StaticResource Size.Search}" Margin="{StaticResource Gap.Wrap}" PlaceholderText="Type the sentence above" Text="{Binding DataDayTyped, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Typed approval of the data day's pattern" />
+                                <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding ApproveDataDayCommand}" Content="Approve for today" />
+                            </WrapPanel>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding DataDayMessage}" Visibility="{Binding DataDayMessage, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.PatternText}" Visibility="{Binding Live.PatternText, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock c:Semantic.Tone="Caution" Style="{StaticResource Text.Toned}" Text="{Binding PatternMessage}" Visibility="{Binding PatternMessage, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>

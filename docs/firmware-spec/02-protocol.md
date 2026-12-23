@@ -228,7 +228,7 @@ every switch-on. Nothing of the 1.x interface changes, and an app that does not 
   any frame that waits. Frames are made in the control tick and sent by the main loop, at most four in one transfer. Up to 12 frames wait for the
   link; when 12 wait, the newest is dropped, and the count in the next frame's start byte shows the gap. Making a frame must fit in the
   control step's budget of 2.0 ms ([05-timing](05-timing.md)).
-- **PR-21** *The link's capacity.* 9600 baud carry 960 bytes a second. 50 frames are 650, the state 13, the status lines 225 to 280:
+- **PR-21** *The link's capacity.* 9600 baud carry 960 bytes a second. 50 frames are 650, the one slow frame a second (state or law) 13, the status lines 225 to 280:
   93 to 98 % of the link. On the emulated chip, with the longest status lines a run can have, 50 a second arrive without a gap
   (`tests/target/test_target.py`, part `fast_data`). Whether the Bluetooth module and the PC keep up is measured on the robot, lying down,
   before the first cable-free run (BENCH-DAY-8); 25 a second (61 % of the link) is there for a link that does not.
@@ -243,7 +243,11 @@ stay at the end of their range, with their sign, when the number does not fit.
 |---|---|
 | `100c cccc` | data, 50 a second: made in every tick that divides by 4; `c` = (tick / 4) modulo 32 |
 | `101c cccc` | data, 25 a second: every tick that divides by 8; `c` = (tick / 8) modulo 32 |
-| `1100 0000` | state: in every tick that divides by 200, at once when it comes on, and in the tick the mode changes; before the data frame of the same tick |
+| `1100 0000` | state: in every tick that divides by 400, at once when it comes on, and in the tick the mode changes; before the data frame of the same tick |
+| `1110 0000` | law *(F5, from 2.1.1)*: in every other tick that divides by 200, in the state frame's place: what the control law learned and is about |
+
+So one slow frame a second, as before 2.1.1, and not one byte more on the link: the state in the even seconds, the law in the odd ones. A reader
+older than 2.1.1 takes a law frame for damage (its kind is unknown to it) and loses nothing else.
 
 **Data** (88 bits):
 
@@ -276,6 +280,28 @@ is the first that covers a whole stretch of 4 (or 8) ticks.
 | 11 | balance-point estimate, roll (CT-14) | 0.01°, signed |
 | 11 | balance-point estimate, pitch | 0.01°, signed |
 | 3 | sensor samples that were late or missing since the last state frame | 7: seven or more |
+
+**Law** (88 bits; *F5, from 2.1.1*). What a recording could not show before: what the firmware learned about this robot on this floor, and what it
+wanted in this second. Nothing here is a command, and no rule of the app may act on it (it is there to fit the model, [CONTROL.md](../firmware/CONTROL.md)).
+
+| Bits | Value | Unit and range |
+|---|---|---|
+| 4 | phase of the heading's law (CT-19 to CT-21) | 0 holding, 1 a burst, 2 coasting, 3 its let-down, 4 planning, 5 winding up, 6 sweeping, 7 easing, 8 letting down, 9 the last degrees |
+| 4 | what is asked | bits: 8 a turn by angle, 4 a turn by key, 2 a drive is steered, 1 the heading hold's own burst |
+| 6 | time in this phase | 0.1 s; 6.3: that or more |
+| 3 | sweeps of this turn so far | 7: seven or more |
+| 12 | heading still to go in this turn; 0 without one | 0.1°, signed: ±204.7° |
+| 8 | A + B the law plans for this tick (the wind-up, the sweep's wheels) | units, signed: ±127 |
+| 8 | drive speed the plan asks for in this tick | 0.1 counts a tick, signed: ±12.7 |
+| 8 | grip: how much of the model's turning the last sweeps gave | 1/80: 0 to 3.19 |
+| 7 | creep: how far the body follows the wheels when they are wound, against the model's | 1/40: 0 to 3.18 |
+| 6 | cost of a stop: the heading a sweep loses when it ends, as the law expects it | 0.03: 0 to 1.89 |
+| 4 | gentle: 1 = the full sweep, less after sweeps that slid | 1/15 |
+| 6 | strength of the drive motor against the model's | 0.5 + 0.01 × the code: 0.5 to 1.13 |
+| 7 | steering: A + B a drive needs for one degree a second of heading | 0.1: 0 to 12.7 |
+| 5 | tyre: the resistance a drive meets, against the model's | 0.1: 0 to 3.1 |
+
+The codes are rounded to the nearest and stay at the end of their range. The frame is made in the control tick like every other (PR-20).
 
 Gyro rates are not sent: at 50 a second they are the angles' differences. A reader: [`prep/fast_frames.py`](../research/data-pack/prep/fast_frames.py)
 of the data pack; frames for tests: `protocol/test-vectors.json`.

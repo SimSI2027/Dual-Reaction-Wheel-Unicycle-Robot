@@ -268,6 +268,15 @@ void control_init(void)
     turn_init();
 }
 
+void control_told(control_told_t *out)
+{
+    memset(out, 0, sizeof *out);
+    turn_told(out);
+    out->plan_speed = (int16_t)fw_round(clampf(10.0f * c.speed, 127.0f));
+    out->strength = (uint8_t)fw_round(fminf(63.0f, fmaxf(0.0f, 100.0f * (c.strength - 0.5f))));
+    out->tyre = (uint8_t)fw_round(fminf(31.0f, fmaxf(0.0f, 10.0f * c.tyre)));
+}
+
 /* ---- sideways ---- */
 
 static float calm(float *past, float now)

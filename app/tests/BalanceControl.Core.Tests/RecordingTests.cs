@@ -443,6 +443,73 @@ public sealed class RecordingTests : IDisposable
         Assert.Equal(lines.Count(l => l.Kind == "rx"), exported.Count(l => l.Kind == "rx"));
         Assert.Equal(data.Count, exported.Count(l => l.Kind == "fd"));
         Assert.Contains("fast", File.ReadAllText(Path.Combine(result.Folder!, "README.txt")), StringComparison.Ordinal);
+        Assert.DoesNotContain(lines, l => l.Kind == "fl");                               // 2.0.4 tells nothing of its law ...
+        Assert.False(Directory.Exists(Path.Combine(result.Folder!, "law")));             // ... and its export is what it always was
+    }
+
+    /// <summary>
+    /// Open firmware 2.1.1 tells what its control law learned and is about, in every other state frame's place. The app records each such
+    /// frame, and the export lists them with the run and the second they fell into.
+    /// </summary>
+    [Fact]
+    public void What_the_control_law_tells_is_recorded_and_exported_with_its_run()
+    {
+        using var rig = new UniRig();
+        rig.Open(211);
+        (rig.Pages[0], rig.Pages[1], rig.Pages[2]) = ([720, 900, 600, 100, 10], [620, 560, 200, 250, 300], [60, 20, 10, 90, 25]);
+        Assert.True(rig.Safety.SetFastData(true));
+        using var recorder = Record(rig);
+        rig.Connect();
+        rig.MeasureBalancePoint();
+        Assert.True(rig.Safety.SetSupervised(true, confirmed: true).Success);
+        Assert.True(rig.Safety.SetRunLimit(TimeSpan.FromSeconds(10)));
+        rig.Upright();
+        rig.Advance(400);
+        Assert.True(rig.Safety.Arm(DriveMode.Supervised, confirmed: true).Success);
+        rig.Idle(3000);
+        rig.Safety.RequestStart("Enter key");
+        for (var i = 0; i < 10 && !rig.Safety.Status.IsRunning; i++)
+        {
+            rig.Idle(25);
+        }
+
+        rig.Idle(11000); // the run limit ends it
+        Assert.False(rig.Safety.Status.IsRunning);
+        rig.Advance(4000);
+        rig.Disconnect();
+        rig.Advance(1000);
+
+        var lines = _store.Lines();
+        var law = lines.Where(l => l.Kind == "fl").ToList();
+        Assert.InRange(law.Count, 4, 12); // one in two seconds while the fast data was on
+        Assert.All(law, l => Assert.Equal((1.0, 1.0, 1.29, 1.0, 6.0), (l.Number("grip"), l.Number("strength"), l.Number("stop_cost"), l.Number("gentle"), l.Number("steering"))));
+        Assert.All(law, l => Assert.NotNull(l.Number("tick")));
+        Assert.All(law.Zip(law.Skip(1)), pair => Assert.Equal(400, pair.Second.Number("tick") - pair.First.Number("tick")));
+        Assert.Contains(lines, l => l.Kind == "fs"); // the state still comes, in the even seconds
+        var data = lines.Where(l => l.Kind == "fd").ToList();
+        Assert.All(data.Zip(data.Skip(1)), pair => Assert.Equal(4, pair.Second.Number("tick") - pair.First.Number("tick"))); // and no data frame gave way to it
+
+        var path = Path.Combine(_folder, "20261223-100000-app.jsonl");
+        File.WriteAllText(path, _store.Files[0].ToString());
+        var result = new RecordingExport(new Sanitiser(["JDY-31-SPP"], ["Jo Doe", "WORKSHOP-PC"])).Write(path, null, _folder);
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(1, result.Runs);
+        var name = Path.GetFileName(result.Folder!);
+        var csv = File.ReadAllLines(Path.Combine(result.Folder!, "law", name + ".csv"));
+        Assert.Equal("rec_s,frame,run,t,phase,asked,phase_s,sweeps,to_go,plan_common,plan_speed,grip,creep,stop_cost,gentle,strength,steering,tyre", csv[0]);
+        Assert.Equal(law.Count, csv.Length - 1);
+        var rows = csv.Skip(1).Select(r => r.Split(',').Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray()).ToList();
+        Assert.All(rows, r => Assert.Equal(18, r.Length));
+        var inRun = rows.Where(r => r[2] == 0).ToList();
+        Assert.InRange(inRun.Count, 2, 8);                 // those of the run and of the two seconds before and after it; the rest belong to no run
+        Assert.All(inRun, r => Assert.InRange(r[3], -2.1, 12.1));
+        Assert.Contains(inRun, r => r[3] is > 0 and < 10);
+        Assert.All(rows.Where(r => r[2] < 0), r => Assert.Equal((-1.0, 0.0), (r[2], r[3])));
+        Assert.All(rows, r => Assert.Equal((1.0, 1.29, 1.0), (r[11], r[13], r[15])));
+
+        // The lines themselves stay in the exported recording.
+        var exported = RecordingReader.Read(new MemoryStream(Encoding.UTF8.GetBytes(Unpack(Path.Combine(result.Folder!, "recording.jsonl.gz"))))).ToList();
+        Assert.Equal(law.Count, exported.Count(l => l.Kind == "fl"));
     }
 
     /// <summary>The recorder writes only kinds that the export knows, so nothing it records gets lost on the way.</summary>

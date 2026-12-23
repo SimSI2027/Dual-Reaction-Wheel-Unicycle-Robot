@@ -549,6 +549,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         IsTurningBy = status.Turning;
         TurnNote = status.TurnNote;
         PatternOn = status.PatternOn;
+        PatternName = status.PatternName;
         PatternText = status.PatternText;
         if (!HasZeroCommands)
         {

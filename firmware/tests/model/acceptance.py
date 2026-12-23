@@ -253,8 +253,16 @@ def m5(fw, check):
         check.ok(end is not None and end >= 6.3 and reason in (REASON_TILT, REASON_HELD), f"pushed over 0.3 s after the start, plant {variant}: {describe(rec)}")
 
 
+# Drives of 2.0.4 in which the wheel did not get to 7, of 180 (9 plants, 20 sets of noise), on this model (F5)
+M6_OF_204 = {"forward": 3, "back": 4}
+
+
 def m6(fw, check):
-    """S25 (CD-33): the wheel has to reach 7 on 8 plants of 9; was 10 on all. 2.0.3 drives at 8 when 12 is asked for: held for 2 s or more, 2.0.2's wheel ran on to 20,
+    """F5 (question Q65, the reading taken there): how fast the wheel got is one tick's whole count, and whether that is 6 or 7 on one plant with one set
+    of noise is chance: 2.0.4 misses 7 in 4 of 180 drives back, 2.1.0 in 14, 2.1.1 in 8, and the one set that judged alone holds one of them or not. Judged
+    like M20: over 20 sets of noise, not worse than 2.0.4. The lean and the rest after the release are judged on the first set, as ever.
+
+    S25 (CD-33): the wheel has to reach 7 on 8 plants of 9; was 10 on all. 2.0.3 drives at 8 when 12 is asked for: held for 2 s or more, 2.0.2's wheel ran on to 20,
     the floor let go and the body spun (soak.py: 28 robots of 48 were stopped or fell within 8 minutes).
     F4: 7 on all 9 again, which 2.0.3's law meets. 10 it does not (forward 8 plants of 9, back 5, and those by running past the 8 it holds): that stays until
     the law can tell that a warm drive motor answers more weakly (QUESTIONS.md Q58, F4-LOG step 4)."""
@@ -275,6 +283,11 @@ def m6(fw, check):
             fastest = max(way * rec.wheels[k][2] for k in rec.window(at, at + 3.0))
             if fastest < 7:
                 slow.append(f"plant {variant} reached {fastest}")
+            for k in range(1, M20_SETS):  # the same drive with other noise: only how fast the wheel got (F5, question Q65)
+                again = scenario.play(fw, scn, variant=variant, seed=variant + 100 * k)
+                begun = again.notes.get("drive")
+                if begun is None or max(way * again.wheels[i][2] for i in again.window(begun, begun + 3.0)) < 7:
+                    slow.append(f"plant {variant}, noise {k}")
             lean = max(abs(rec.truth[k][1] - balance) for k in rec.window(at, at + 3.0))
             check.ok(lean <= 5.0, f"{label}: pitch left 5 deg of its balance: {lean:.2f}")
             leans.append((lean, f"plant {variant}"))
@@ -290,8 +303,10 @@ def m6(fw, check):
                 now = abs(rec.truth[k][1] - balance) > 2.0
                 swings, above = swings + (now and not above), now
             check.ok(swings <= 2, f"{label}: {swings} swings of pitch above 2 deg after the release")
-        check.ok(not slow or not worlds.WITH_BELT[0], f"{name}: did not reach 7: {slow}")
-        check.say(f"{name}: did not reach 7: {slow or 'none'}")
+        allowed = m20_allowed(M6_OF_204[name])
+        check.ok(len(slow) <= allowed or not worlds.WITH_BELT[0],
+                 f"{name}: {len(slow)} of {len(PLANTS) * M20_SETS} drives did not reach 7; 2.0.4 has {M6_OF_204[name]}, so {allowed} are allowed: {slow[:6]}")
+        check.say(f"{name}: {len(slow)} of {len(PLANTS) * M20_SETS} drives did not reach 7 (2.0.4: {M6_OF_204[name]}): {slow[:4] or 'none'}")
         worst_of(check, f"{name}: largest lean while driving", leans, "deg")
         worst_of(check, f"{name}: at rest, the average speed over any 1 s up to", rests, "")
 
@@ -577,25 +592,56 @@ def m19(fw, check):
     worst_of(check, f"{len(took)} of {total} runs reached the lift: stopped after", took, "s")
 
 
+M20_SETS = 20      # sets of noise for every plant and direction: 360 runs a floor
+# Runs of 2.0.4 that fell or ended up more than 15 deg away, of 360, on this model: `python firmware/tests/model/acceptance.py --m20 2.0.4` (F5)
+M20_OF_204 = {0.5: 2, 1.0: 0}
+
+
+def m20_runs(fw, floor: float, jolt: float, sets: int, **robot) -> list[tuple[float, bool, str]]:
+    """(turned away by most, stood, which) for every plant, direction and set of noise. Set 0 is the one set that judged alone until F5."""
+    out = []
+    for k in range(sets):
+        for variant in PLANTS:
+            for way in (1, -1):
+                jerks = [{"at": 10.0 + 5 * n, "do": "push", "yaw": jolt * way, "seconds": 0.1} for n in range(12)]
+                rec = scenario.play(fw, {"duration_s": 70, "robot": {}, "actions": [{"at": 6.0, "do": "start"}, {"at": 6.2, "do": "hold", "value": False}, *jerks]},
+                                    variant=variant, seed=variant + 100 * k, floor=floor, **robot)
+                yaw = [x[2] for x in rec.truth[1800:]]
+                start, end, _ = first_run(rec)
+                out.append((max(abs(y - yaw[0]) for y in yaw), start is not None and end is None, f"plant {variant}, {'left' if way > 0 else 'right'}, noise {k}"))
+    return out
+
+
+def m20_missed(runs: list[tuple[float, bool, str]]) -> int:
+    return sum(off > 15.0 or not stood_ for off, stood_, _ in runs)
+
+
+def m20_allowed(of_204: int) -> int:
+    """Not worse than 2.0.4: its own count, and two standard deviations of the difference of two such counts on top. The arithmetic of another
+    PC or compiler moves a robot at the edge to the other side, so the same firmware does not give the same count everywhere."""
+    return of_204 + math.ceil(2.0 * math.sqrt(2.0 * max(of_204, 1)))
+
+
 def m20(fw, check):
     """CT-11, question Q34: something jerks the body round, the same way every 5 s. The hold's bursts overshoot on a slippery floor; the errors must not add up.
-    Judged on the floor of the recorded spins and turns without the slow pushes, as M9 (S23, CD-29). On the patch that S23 fitted to a robot that only
-    stood, 7 % of the runs on half the friction end more than 15 deg away (2.0.1: 10 %), so one set of 18 nearly always holds one: reported."""
+    Judged on the floor of the recorded spins and turns without the slow pushes, as M9 (S23, CD-29).
+
+    F5 (the CoS's decision of 2026-12-23): judged as a rate over many sets of noise, and it passes if it is not worse than 2.0.4. One set of 18 runs on
+    half the grip holds a run that ends 15 to 16 deg away about once in fifteen sets, with 2.0.4 as with every version since: one set said nothing but
+    which PC it ran on. The patch that S23 fitted to a robot that only stood is still reported, on its one set."""
     for floor, jolt in ((0.5, 300), (1.0, 600)):  # deg/s2 for 0.1 s: 4 and 7 deg in the middle
-        for judges, what, robot in ((True, "", {"spins": True, "quiet": True}), (False, "the patch of S23, ", {})):
-            off = []
-            for variant in PLANTS:
-                for way in (1, -1):
-                    jerks = [{"at": 10.0 + 5 * n, "do": "push", "yaw": jolt * way, "seconds": 0.1} for n in range(12)]
-                    rec = scenario.play(fw, {"duration_s": 70, "robot": {}, "actions": [{"at": 6.0, "do": "start"}, {"at": 6.2, "do": "hold", "value": False}, *jerks]},
-                                        variant=variant, seed=variant, floor=floor, **robot)
-                    yaw = [x[2] for x in rec.truth[1800:]]
-                    name = f"plant {variant}, {'left' if way > 0 else 'right'}"
-                    stood(check, rec, 60, f"{what}floor {floor}, {name}")
-                    off.append((max(abs(y - yaw[0]) for y in yaw), name))
-            if judges:
-                check.ok(max(off)[0] <= 15.0, f"floor {floor}: turned away by {max(off)[0]:.1f} deg ({max(off)[1]})")
-            worst_of(check, f"{what}floor {floor}, jerked 12 times the same way: off by", off, "deg")
+        runs = m20_runs(fw, floor, jolt, M20_SETS, spins=True, quiet=True)
+        missed, allowed = m20_missed(runs), m20_allowed(M20_OF_204[floor])
+        fell = sum(not stood_ for _, stood_, _ in runs)
+        worst = max(runs)
+        check.ok(missed <= allowed, f"floor {floor}: {missed} of {len(runs)} runs fell or ended more than 15 deg away; 2.0.4 has {M20_OF_204[floor]}, so {allowed} are allowed "
+                                    f"(worst {worst[0]:.1f} deg, {worst[2]})")
+        check.say(f"floor {floor}, jerked 12 times the same way, {M20_SETS} sets of noise: {missed} of {len(runs)} runs more than 15 deg away or down ({fell} down), "
+                  f"2.0.4: {M20_OF_204[floor]}; middle {sorted(r[0] for r in runs)[len(runs) // 2]:.1f} deg, worst {worst[0]:.1f} deg ({worst[2]})")
+        old = m20_runs(fw, floor, jolt, 1)
+        for off, stood_, name in old:
+            check.ok(stood_, f"the patch of S23, floor {floor}, {name}: it stood")
+        worst_of(check, f"the patch of S23, floor {floor}, jerked 12 times the same way: off by", [(off, name) for off, _, name in old], "deg")
 
 
 def m12(fw, check):
@@ -1031,7 +1077,21 @@ TESTS = {
 }
 
 
+def m20_of(version: str) -> int:
+    """What M20 compares with: the runs another version misses, on this PC. `--m20 2.0.4` gives the numbers of M20_OF_204."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+    import versions
+    fw = fwcore.Firmware(versions.library(version)) if version != "now" else fwcore.Firmware(fwcore.build())
+    for floor, jolt in ((0.5, 300), (1.0, 600)):
+        runs = m20_runs(fw, floor, jolt, M20_SETS, spins=True, quiet=True)
+        print(f"{version}, floor {floor}: {m20_missed(runs)} of {len(runs)} runs fell or ended more than 15 deg away ({sum(not s for _, s, _ in runs)} fell); "
+              f"worst {max(runs)[0]:.1f} deg; by set of noise: {[m20_missed(runs[k * 18:k * 18 + 18]) for k in range(M20_SETS)]}", flush=True)
+    return 0
+
+
 def main(argv: list[str]) -> int:
+    if argv[:1] == ["--m20"]:
+        return m20_of(argv[1])
     names = argv or list(TESTS)
     fw = fwcore.Firmware(fwcore.build())
     LIBRARY[0] = fw.lib

@@ -84,6 +84,24 @@ bool control_calibrate(void);                     /* C1, command 20 */
 bool control_turning(void);                       /* a turn by angle or a burst is in progress */
 bool control_calibrating(void);
 void control_balance_point(int16_t *roll_cd, int16_t *pitch_cd); /* CT-14, kept between runs; command 24 */
+/* What the law has learned and what it is about, for a recording (PR-19, the frame of kind 3): codes, each in its field's own unit. Read only: nothing acts on it. */
+typedef struct {
+    uint8_t phase;                   /* heading and turns: 0 holding, 1 a burst, 2 coasting after it, 3 its let-down; 4 planning, 5 winding up, 6 sweeping, 7 easing, 8 letting down, 9 the last degrees */
+    uint8_t asked;                   /* bits: 8 a turn by angle, 4 a turn by key, 2 a drive is steered, 1 the burst is the heading hold's */
+    uint8_t age;                     /* 0.1 s in this phase; 63: longer */
+    uint8_t sweeps;                  /* sweeps and bursts of this turn so far; 7: more */
+    int16_t to_go;                   /* 0.1 deg from where it faces to the heading it holds or is to reach */
+    int16_t plan_common;             /* units: A + B as planned */
+    int16_t plan_speed;              /* 0.1 counts a tick: the drive's planned speed, forward positive */
+    uint8_t grip;                    /* 1/80: how much more than the model's this floor takes in a sweep */
+    uint8_t creep;                   /* 1/40: how much more than the model's the body creeps while the wheels wind up or are let down */
+    uint8_t stop_cost;               /* 0.03: what a stop costs the wheels, against what it should */
+    uint8_t gentle;                  /* 1/15: how much slower than planned the wheels are wound up and let down */
+    uint8_t strength;                /* 0.01 above 0.5: the drive motor's strength, 1 = the model's */
+    uint8_t steering;                /* 0.1 units/s2 of A + B for each count a tick the drive wheel rolls */
+    uint8_t tyre;                    /* 0.1: how much more than expected the tyre resists rolling */
+} control_told_t;
+void control_told(control_told_t *out);
 
 /* ---- commands (02-protocol): what each valid frame does, and when it is refused (PR-11, PR-12) ---- */
 #define COMMANDS_MAX_EVENTS 8
@@ -169,8 +187,10 @@ typedef struct {
     uint32_t tick;
     bool     sample_late;
     uint8_t  level;                  /* FAST_OFF, FAST_50, FAST_25: what commands.c holds */
+    control_told_t told;             /* filled in the ticks in which fast_law_due() says so */
 } fast_in_t;
 void     fast_init(void);
+bool     fast_law_due(uint32_t tick);               /* this tick's slow frame is the law's (kind 3), not the state */
 void     fast_tick(const fast_in_t *in);            /* every tick: sums, and queues a frame when one is due */
 uint16_t fast_take(uint8_t *dst, uint16_t max);     /* main loop, the tick locked out: whole frames, oldest first; returns the bytes */
 

@@ -33,6 +33,51 @@ public sealed record PatternStep(PatternAction Action, TimeSpan For = default, i
 public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IReadOnlyList<PatternStep> Steps)
 {
     /// <summary>
+    /// Null: approved for good. Otherwise the pattern can be switched on only after the owner typed this sentence and the day's date, on that
+    /// day (<see cref="ApprovalFor"/>). The app never saves that: it holds until the app is closed or the day is over.
+    /// </summary>
+    public string? Approval { get; init; }
+
+    /// <summary>The sentence the owner types on this day, or null for a pattern that needs none.</summary>
+    public string? ApprovalFor(DateOnly day) => Approval is null ? null : string.Create(CultureInfo.InvariantCulture, $"{Approval} {day:yyyy-MM-dd}");
+
+    /// <summary>
+    /// docs/firmware/BENCH-DAY-8.md, the data day (F5, 2026-12-23): what the model assumes and no recording shows. Stand 20 s; 90° left and
+    /// right; forward and back 2 s; 45° and 15° left and right; forward and back 1 s; 90° left twice and right twice; forward and back 2 s;
+    /// stand 60 s. One hand release, at most 420 s. Only commands the app has anyway, through the same gates and with the same stops as
+    /// <see cref="BenchDay6"/>. **Not approved for good**: usable only on a day on which the owner typed its approval.
+    /// </summary>
+    public static TestPattern DataDay { get; } = new("Data day", TimeSpan.FromSeconds(420), 3,
+    [
+        new(PatternAction.Stand, TimeSpan.FromSeconds(20)),
+        new(PatternAction.Turn, Amount: 900),
+        new(PatternAction.Turn, Amount: -900),
+        new(PatternAction.Drive, TimeSpan.FromSeconds(2), 1),
+        new(PatternAction.Stand, TimeSpan.FromSeconds(5)),
+        new(PatternAction.Drive, TimeSpan.FromSeconds(2), -1),
+        new(PatternAction.Stand, TimeSpan.FromSeconds(5)),
+        new(PatternAction.Turn, Amount: 450),
+        new(PatternAction.Turn, Amount: -450),
+        new(PatternAction.Turn, Amount: 150),
+        new(PatternAction.Turn, Amount: -150),
+        new(PatternAction.Drive, TimeSpan.FromSeconds(1), 1),
+        new(PatternAction.Stand, TimeSpan.FromSeconds(5)),
+        new(PatternAction.Drive, TimeSpan.FromSeconds(1), -1),
+        new(PatternAction.Stand, TimeSpan.FromSeconds(5)),
+        new(PatternAction.Turn, Amount: 900),
+        new(PatternAction.Turn, Amount: 900),
+        new(PatternAction.Turn, Amount: -900),
+        new(PatternAction.Turn, Amount: -900),
+        new(PatternAction.Drive, TimeSpan.FromSeconds(2), 1),
+        new(PatternAction.Stand, TimeSpan.FromSeconds(5)),
+        new(PatternAction.Drive, TimeSpan.FromSeconds(2), -1),
+        new(PatternAction.Stand, TimeSpan.FromSeconds(60)),
+    ])
+    {
+        Approval = "I approve the data day pattern for",
+    };
+
+    /// <summary>
     /// docs/firmware/history/BENCH-DAY-6.md: stand 10 s, forward 1 s, back 1 s, 90° left, 90° right, 360° left as four quarter turns, stand 60 s.
     /// Three times, one hand release each. The run length it was approved for is 420 s.
     /// </summary>

@@ -188,7 +188,7 @@ int main(void)
             for (uint16_t at = 0; at < n; at += FAST_FRAME_SIZE) {
                 const uint8_t *f = &frames[at];
                 CHECK_EQ(crc8_smbus(f, FAST_FRAME_SIZE - 1u), f[FAST_FRAME_SIZE - 1u]);
-                if (f[0] == 0xC0) { continue; }
+                if (f[0] == 0xC0 || f[0] == 0xE0) { continue; } /* the slow frames: the state, and in odd seconds the law (2.1.1) */
                 data++;
                 CHECK_EQ(f[0] & 0xE0, 0x80);
                 if (out.usb_len == TELEMETRY_F1_SIZE) { /* roll as F1 has it: 12 bits of 0.01 deg against a float in degrees */

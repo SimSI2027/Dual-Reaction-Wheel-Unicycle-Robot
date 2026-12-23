@@ -24,6 +24,9 @@ internal static class TestVectors
 
     public static JsonElement Unicycle => Root.Value.GetProperty("unicycle");
 
+    /// <summary>The data day's pattern, step by step, as the firmware's simulation of it plays it (firmware/scripts/data_day.py).</summary>
+    public static JsonElement DataDayPattern => Root.Value.GetProperty("data_day_pattern");
+
     public static byte[] Bytes(JsonElement vector) => Convert.FromHexString(vector.GetProperty("hex").GetString()!.Replace(" ", string.Empty, StringComparison.Ordinal));
 
     public static int Hundredths(JsonElement value) => (int)Math.Round(value.GetDouble() * 100);

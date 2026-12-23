@@ -482,7 +482,8 @@ def fast_data(images: dict) -> dict:
         check(abs(len(data) - (500, 250)[level]) <= 2 and all(f["every"] == (4, 8)[level] for f in data), f"{name}: {len(data)} data frames in 10 s")
         check(gaps == 0 and bad == 0, f"{name}: none lost and none damaged ({gaps} missing, {bad} bad)")
         check(lines(text) in (49, 50, 51), f"{name}: the status lines are whole and five a second ({lines(text)} in 10 s)")
-        check(9 <= sum(f["kind"] == "state" for f in frames) <= 11, f"{name}: the state once a second")
+        slow = [sum(f["kind"] == kind for f in frames) for kind in ("state", "law")]
+        check(4 <= slow[0] <= 6 and 4 <= slow[1] <= 6 and 9 <= sum(slow) <= 11, f"{name}: one slow frame a second, the state and the law in turn ({slow[0]} and {slow[1]} in 10 s)")
         ticks = [r["tick"] for r in rows]
         check(all(b - a == (4, 8)[level] for a, b in zip(ticks, ticks[1:])), f"{name}: one frame every {(4, 8)[level]} ticks, by its own count")
         check(all(r["fly_a"] == -110.0 and r["fly_b"] == -110.0 and r["drive"] == -20.0 for r in rows[5:]), f"{name}: the wheels' speeds as the encoders gave them: {rows[-1]}")

@@ -5,6 +5,7 @@
 A scenario (JSON, scenarios/*.json):
     title      text
     duration_s the longest it runs
+    law        true: keep what the control law tells in every tick (Record.law; from 2.1.1)
     robot      variant (0 to 14), ideal (bool), roll, pitch (where it is held at power-on), roll_balance, pitch_balance,
                floor, delay_ticks (extra sensor delay), seed, belt (bool: the plant with the drive belt), slack (counts)
                side: {name: value} (numbers of the plant's sideways and heading part to change)
@@ -99,6 +100,7 @@ class Record:
     counts: list[tuple[int, int, int]] = field(default_factory=list)       # encoder counts of the tick: A, B, drive (wheels: A and B in units, cut towards 0)
     fast: bytearray = field(default_factory=bytearray)                       # the Bluetooth link's fast data (PR-19), if it was asked for
     notes: dict = field(default_factory=dict)                               # action name -> time it was first done
+    law: list[tuple[int, ...]] = field(default_factory=list)                 # only if the scenario says "law": true: fwcore.Firmware.told() of each tick
 
     def runs(self) -> list[tuple[float, float | None, int]]:
         """Every stretch with the motors on: (start, end or None, reason at the end)."""
@@ -259,6 +261,8 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
         rec.usb += usb
         rec.frames.append(usb)
         rec.fast += firmware.fast()
+        if scn.get("law"):
+            rec.law.append(firmware.told() or ())
         if len(usb) == 39 and usb[2] == 0xF2:
             rec.balance_roll.append((t, int.from_bytes(usb[14:16], "big", signed=True) / 100))
 

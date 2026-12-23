@@ -51,5 +51,20 @@ public sealed record FastDataFrame(
 public sealed record FastStateFrame(int Tick, int Mode, int Reason, double Battery, double Heading, double BalanceRoll, double BalancePitch, int Late)
     : FastFramePacket;
 
+/// <summary>
+/// A law frame (open firmware 2.1.1 and later): what the control law has learned and what it is about, in every other state frame's
+/// place, so once every two seconds. Read and recorded only: no rule of the app acts on it. <see cref="Phase"/>: 0 holding, 1 a burst,
+/// 2 coasting, 3 its let-down, 4 planning, 5 winding up, 6 sweeping, 7 easing, 8 letting down, 9 the last degrees. <see cref="Asked"/>:
+/// bits, 8 a turn by angle, 4 a turn by key, 2 a drive is steered, 1 the heading hold's own burst.
+/// </summary>
+public sealed record FastLawFrame(
+    int Phase, int Asked, double PhaseSeconds, int Sweeps, double ToGo, int PlanCommon, double PlanSpeed, double Grip, double Creep, double StopCost,
+    double Gentle, double Strength, double Steering, double Tyre)
+    : FastFramePacket
+{
+    /// <summary>The control step of the data frame before it; the frame itself carries no time and was made within the 4 or 8 steps after that.</summary>
+    public int? Tick { get; init; }
+}
+
 /// <summary>Thirteen bytes that began like a frame of fast data and whose checksum is wrong. Not a garbled status line.</summary>
 public sealed record DamagedFramePacket(string Hex) : TelemetryPacket;

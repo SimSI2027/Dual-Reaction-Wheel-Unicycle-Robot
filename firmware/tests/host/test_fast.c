@@ -101,30 +101,53 @@ static void test_data_frame(void)
 
 static void test_rates_and_state(void)
 {
-    int data = 0, state = 0;
+    int data = 0, state = 0, law = 0;
     fast_init(); memset(&in, 0, sizeof in); memset(&att, 0, sizeof att);
     in.mode = 2; in.reason = 0; in.battery_mv = 24567; in.balance_roll_cd = 345; in.balance_pitch_cd = -112;
     att.heading_cd = -123456;
+    /* what the law tells (2.1.1), each field with a value of its own; what does not fit stays at the end of its range */
+    const control_told_t told = {.phase = 6, .asked = 8, .age = 12, .sweeps = 2, .to_go = -873, .plan_common = -124, .plan_speed = 80, .grip = 97, .creep = 44,
+                                 .stop_cost = 43, .gentle = 15, .strength = 37, .steering = 61, .tyre = 13};
+    const control_told_t beyond = {.phase = 9, .asked = 15, .age = 200, .sweeps = 9, .to_go = 5000, .plan_common = -300, .plan_speed = -200, .grip = 255, .creep = 200,
+                                   .stop_cost = 99, .gentle = 20, .strength = 70, .steering = 130, .tyre = 40};
     tick_at(1, FAST_50); take(); /* its first state frame */
-    for (uint32_t t = 2; t <= 2001; t++) { /* 10 s: 500 data frames, 10 state frames */
+    for (uint32_t t = 2; t <= 2001; t++) { /* 10 s: 500 data frames; one slow frame a second, the state in even seconds and the law in odd ones */
         in.sample_late = t == 150 || t == 151;
+        in.told = t == 1000 ? beyond : told;
+        CHECK_EQ(fast_law_due(t), t % 400 == 200);
         tick_at(t, FAST_50);
         const int n = take();
         for (int i = 0; i < n; i++) {
             const uint8_t *f = &got[(unsigned)i * FAST_FRAME_SIZE];
             if ((f[0] & 0x60) == 0x40) {
                 state++;
-                CHECK_EQ(t % 200, 0); CHECK_EQ(bits(f, 8, 24), t); CHECK_EQ(bits(f, 32, 3), 2); CHECK_EQ(bits(f, 35, 6), 0);
+                CHECK_EQ(f[0], 0xC0);
+                CHECK_EQ(t % 400, 0); CHECK_EQ(bits(f, 8, 24), t); CHECK_EQ(bits(f, 32, 3), 2); CHECK_EQ(bits(f, 35, 6), 0);
                 CHECK_EQ(bits(f, 41, 12), 2456); CHECK_EQ(sbits(f, 53, 18), -12346); /* 0.1 deg, rounded away from 0 */
                 CHECK_EQ(sbits(f, 71, 11), 345); CHECK_EQ(sbits(f, 82, 11), -112);
-                CHECK_EQ(bits(f, 93, 3), t == 200 ? 2 : 0);    /* two late samples in the first second, told once */
+                CHECK_EQ(bits(f, 93, 3), t == 400 ? 2 : 0);    /* two late samples before the first of them, told once */
+            } else if ((f[0] & 0x60) == 0x60) {
+                law++;
+                CHECK_EQ(f[0], 0xE0);
+                CHECK_EQ(t % 400, 200);
+                if (t == 1000) {
+                    CHECK_EQ(bits(f, 8, 4), 9); CHECK_EQ(bits(f, 12, 4), 15); CHECK_EQ(bits(f, 16, 6), 63); CHECK_EQ(bits(f, 22, 3), 7);
+                    CHECK_EQ(sbits(f, 25, 12), 2047); CHECK_EQ(sbits(f, 37, 8), -127); CHECK_EQ(sbits(f, 45, 8), -127);
+                    CHECK_EQ(bits(f, 53, 8), 255); CHECK_EQ(bits(f, 61, 7), 127); CHECK_EQ(bits(f, 68, 6), 63); CHECK_EQ(bits(f, 74, 4), 15);
+                    CHECK_EQ(bits(f, 78, 6), 63); CHECK_EQ(bits(f, 84, 7), 127); CHECK_EQ(bits(f, 91, 5), 31);
+                } else {
+                    CHECK_EQ(bits(f, 8, 4), 6); CHECK_EQ(bits(f, 12, 4), 8); CHECK_EQ(bits(f, 16, 6), 12); CHECK_EQ(bits(f, 22, 3), 2);
+                    CHECK_EQ(sbits(f, 25, 12), -873); CHECK_EQ(sbits(f, 37, 8), -124); CHECK_EQ(sbits(f, 45, 8), 80);
+                    CHECK_EQ(bits(f, 53, 8), 97); CHECK_EQ(bits(f, 61, 7), 44); CHECK_EQ(bits(f, 68, 6), 43); CHECK_EQ(bits(f, 74, 4), 15);
+                    CHECK_EQ(bits(f, 78, 6), 37); CHECK_EQ(bits(f, 84, 7), 61); CHECK_EQ(bits(f, 91, 5), 13);
+                }
             } else {
                 data++;
                 CHECK_EQ(t % 4, 0); CHECK_EQ(f[0], 0x80 | ((t / 4) & 31));
             }
         }
     }
-    CHECK_EQ(data, 500); CHECK_EQ(state, 10);
+    CHECK_EQ(data, 500); CHECK_EQ(state, 5); CHECK_EQ(law, 5); /* 13 bytes of slow frames a second, as before the law's frame */
 
     /* a change of mode is told at once, with the reason */
     in.mode = 3; in.reason = 5; tick_at(2002, FAST_50);
@@ -140,7 +163,7 @@ static void test_rates_and_state(void)
         const int n = take();
         for (int i = 0; i < n; i++) {
             const uint8_t *f = &got[(unsigned)i * FAST_FRAME_SIZE];
-            if ((f[0] & 0x60) == 0x40) { continue; }
+            if ((f[0] & 0x40) != 0u) { continue; } /* a slow frame: the state, or the law */
             data++;
             CHECK_EQ(t % 8, 0); CHECK_EQ(f[0], 0xA0 | ((t / 8) & 31)); CHECK(t >= 2016);
             CHECK_EQ(sbits(f, 46, 10), 40); CHECK_EQ(sbits(f, 56, 10), -40); CHECK_EQ(sbits(f, 66, 9), -8);
@@ -186,7 +209,7 @@ static void test_carry(void)
         const int n = take();
         for (int i = 0; i < n; i++) {
             const uint8_t *f = &got[(unsigned)i * FAST_FRAME_SIZE];
-            if (((f[0] >> 5) & 3u) == 2u) { continue; } /* a state frame */
+            if (((f[0] >> 5) & 3u) >= 2u) { continue; } /* a slow frame: the state, or the law */
             CHECK_EQ((f[0] >> 5) & 3u, 1u);              /* data at 25 a second */
             drive += sbits(f, 66, 9); fly += sbits(f, 46, 10);
         }

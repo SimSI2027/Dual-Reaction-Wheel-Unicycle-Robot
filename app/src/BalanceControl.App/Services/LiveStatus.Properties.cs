@@ -441,6 +441,9 @@ public sealed partial class LiveStatus
     /// <summary>The next start plays the test pattern by itself, or this run does.</summary>
     [ObservableProperty] public partial bool PatternOn { get; set; }
 
+    /// <summary>Which pattern is on; null when none is.</summary>
+    [ObservableProperty] public partial string? PatternName { get; set; }
+
     /// <summary>Where the test pattern is, or how it ended.</summary>
     [ObservableProperty] public partial string? PatternText { get; set; }
 

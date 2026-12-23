@@ -5,7 +5,7 @@
     python import_session.py <session folder> [--check] [--replace] [--out <data-pack folder>]
 
 <session folder> is what the app or the toolkit exported: runs/<session>-<nn>.csv.gz, runs/index.csv, perhaps usb.jsonl.gz and recording.jsonl.gz,
-states/ and states2/. Everything is checked first; if anything is wrong, every fault is named and nothing is written. --check stops after that.
+states/, states2/ and law/ (what the open firmware's control law told, from 2.1.1). Everything is checked first; if anything is wrong, every fault is named and nothing is written. --check stops after that.
 
 - A local recording (it holds the start time) and a simulated robot's are refused. So is anything that looks like an address, a device, a
   serial port, a path, a clock time or an e-mail address, anywhere in the folder: the export promises it is gone, this looks again.
@@ -42,6 +42,8 @@ INDEX = ("run", "session", "firmware", "settings", "features", "start_rec_s", "s
          "peak_drive", "firmware_reason_after", "started_by", "ended_by", "keys", "note", "source", "rate_hz")
 STATE2 = ("version", "mode", "reason", "flags", "zero_roll", "zero_pitch", "est_roll", "est_pitch", "features", "tick_us_max", "tick_us_last",
           "battery_v", "ticks", "imu_late", "frames_ok", "link_errors", "watchdog_resets")
+LAW = ("run", "t", "phase", "asked", "phase_s", "sweeps", "to_go", "plan_common", "plan_speed", "grip", "creep", "stop_cost", "gentle", "strength", "steering", "tyre")
+TABLES = ("states", "states2", "law")  # tables of numbers that go with a session; law: what open firmware 2.1.1 tells of its control law
 MOST = dict(roll=180, pitch=180, yaw=36000, gyro_roll=32768, gyro_pitch=32768, gyro_yaw=32768, fly_a=200, fly_b=200, drive=400, pwm_a=3599, pwm_b=3599, pwm_c=7199)
 SESSION = re.compile(r"\d{4}-\d\d-\d\d-[a-z][a-z0-9-]{0,15}")
 FIRMWARE = re.compile(r"stock|unknown|(rework|open) \d+\.\d+\.\d+")
@@ -197,6 +199,7 @@ def measured(rows: list[list[str]], period: float = TICK) -> dict[str, str]:
 
 
 def states(folder: Path, kind: str, session: str, fields: tuple[str, ...]) -> tuple[str | None, list[str]]:
+    """One table of numbers that belongs to a session (states/, states2/, law/): its text for the pack, or None if the export has none."""
     path, name = folder / kind / f"{session}.csv", f"{kind}/{session}.csv"
     if not path.exists():
         return None, []
@@ -221,7 +224,7 @@ def read_export(folder: Path, allow_demo: bool = False) -> dict:
         raise Refused(f"the folder must be named like the session, 2026-12-16-a, not {session!r}")
     for path in sorted(p for p in folder.rglob("*") if p.is_file()):
         name = path.relative_to(folder).as_posix()
-        if not re.fullmatch(r"(recording|usb)\.jsonl\.gz|README\.txt|runs/(index\.csv|[\w-]+\.csv\.gz)|states2?/[\w-]+\.csv", name):
+        if not re.fullmatch(r"(recording|usb)\.jsonl\.gz|README\.txt|runs/(index\.csv|[\w-]+\.csv\.gz)|(states2?|law)/[\w-]+\.csv", name):
             faults.append("a file that does not belong to an export" + ("" if private("", name) else f": {name}"))
             continue
         faults += private(name, unpacked(path) if path.suffix == ".gz" else path.read_text(encoding="utf-8", errors="replace"))
@@ -311,10 +314,15 @@ def read_export(folder: Path, allow_demo: bool = False) -> dict:
         faults.append(f"usb.jsonl.gz holds {len(made)} runs, index.csv {n_usb} from USB")
     old, f1 = states(folder, "states", session, STATE)
     new, f2 = states(folder, "states2", session, STATE2)
-    faults += f1 + f2
+    law, f3 = states(folder, "law", session, LAW)
+    if law is not None and not f3:
+        n_runs = len(runs)
+        if any(not -1 <= float(r.split(",")[2]) < max(n_runs, 1) for r in law.splitlines()[1:]):
+            f3 = [f"law/{session}.csv: a line names a run the export does not have"]
+    faults += f1 + f2 + f3
     if faults:
         raise Refused("\n".join(faults))
-    return {"session": session, "runs": runs, "states": old, "states2": new, "said": said}
+    return {"session": session, "runs": runs, "states": old, "states2": new, "law": law, "said": said}
 
 
 def packed(rows: list[list[str]]) -> bytes:
@@ -336,7 +344,7 @@ def write(export: dict, pack: Path, replace: bool = False) -> list[str]:
         raise Refused("the data pack's own index.csv has other columns")
     old, new = [r for r in index if r["session"] == session], [e for e, _ in export["runs"].values()]
     files = {f"runs/{run}.csv.gz": packed(rows) for run, (_, rows) in export["runs"].items()}
-    files |= {f"{kind}/{session}.csv": export[kind].encode() for kind in ("states", "states2") if export[kind]}
+    files |= {f"{kind}/{session}.csv": export[kind].encode() for kind in TABLES if export.get(kind)}
     if old:
         unchanged = old == new and all((pack / k).exists() and unpacked_same(pack / k, data) for k, data in files.items())
         if unchanged:
@@ -345,7 +353,7 @@ def write(export: dict, pack: Path, replace: bool = False) -> list[str]:
             raise Refused(f"{session} is in the pack with other contents (--replace overwrites it)")
         for r in old:
             (pack / "runs" / f"{r['run']}.csv.gz").unlink(missing_ok=True)
-        for kind in ("states", "states2"):
+        for kind in TABLES:
             (pack / kind / f"{session}.csv").unlink(missing_ok=True)
     for name, data in files.items():
         (pack / name).parent.mkdir(parents=True, exist_ok=True)

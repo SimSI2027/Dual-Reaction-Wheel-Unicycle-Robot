@@ -954,7 +954,7 @@
       "neither": [ [400, 500, 350, 300, 30], [602, 910, 375, 1500, 560], [60, 20, 10, 45, 15], [60, 20, 0, 10, 6], [300, 100, 200, 0, 2], [300, 100, 0, 0, 0], [5, 390, 100, 25, 30], [201, 380, 0, 0, 6], [85, 249, 0, 0, 6] ]
     },
     "fast_data": {
-      "note": "Frames of the open firmware's fast data over Bluetooth (docs/firmware-spec/02-protocol.md, PR-19; from 2.0.4), as the firmware's own host test builds them (firmware/tests/host/test_fast.c), with the values a reader must get. data: angles in degrees, heading_part modulo 163.84, wheel speeds in units (fly) and counts a tick (drive), commands in PWM. state: battery in volts, heading and the balance point (est_roll, est_pitch) in degrees. damaged: none of these is a frame (checksum, start byte, kind, length). The app's decoder and docs/research/data-pack/prep/fast_frames.py are tested against these.",
+      "note": "Frames of the open firmware's fast data over Bluetooth (docs/firmware-spec/02-protocol.md, PR-19; from 2.0.4), as the firmware's own host test builds them (firmware/tests/host/test_fast.c), with the values a reader must get. data: angles in degrees, heading_part modulo 163.84, wheel speeds in units (fly) and counts a tick (drive), commands in PWM. state: battery in volts, heading and the balance point (est_roll, est_pitch) in degrees. law (from 2.1.1, in every other state frame's place): what the control law learned and is about; phase 0 to 9, asked as bits, phase_s in seconds, to_go in degrees, plan_common in units of A + B, plan_speed in counts a tick, the rest as factors (02-protocol, the law frame). damaged: none of these is a frame (checksum, start byte, kind, length). The app's decoder and docs/research/data-pack/prep/fast_frames.py are tested against these.",
       "size": 13,
       "frames": [
       { "hex": "C00003EA404CC00360000000A8", "kind": "state", "tick": 1002, "mode": 2, "reason": 0, "battery_v": 24.56, "heading": 43.2, "est_roll": 0.0, "est_pitch": 0.0, "late": 0 },
@@ -962,7 +962,9 @@
       { "hex": "9DFF9009FFFC05FFC0203F813C", "kind": "data", "every": 4, "count": 29, "roll": -0.07, "pitch": 0.09, "heading_part": 163.83, "fly_a": 1.25, "fly_b": -0.25, "drive": 0.25, "pwm_a": 0, "pwm_b": -56, "pwm_c": 96 },
       { "hex": "9E7FF8015001FF805FEFE0C12A", "kind": "data", "every": 4, "count": 30, "roll": 20.47, "pitch": -20.47, "heading_part": 51.2, "fly_a": 127.75, "fly_b": -127.75, "drive": 63.75, "pwm_a": 3528, "pwm_b": -3528, "pwm_c": -6048 },
       { "hex": "C0000001404CC79F8C567C8097", "kind": "state", "tick": 1, "mode": 2, "reason": 0, "battery_v": 24.56, "heading": -1234.6, "est_roll": 3.45, "est_pitch": -1.12, "late": 0 },
-      { "hex": "C00000C8404CC79F8C567C820F", "kind": "state", "tick": 200, "mode": 2, "reason": 0, "battery_v": 24.56, "heading": -1234.6, "est_roll": 3.45, "est_pitch": -1.12, "late": 2 },
+      { "hex": "C0000190404CC79F8C567C8239", "kind": "state", "tick": 400, "mode": 2, "reason": 0, "battery_v": 24.56, "heading": -1234.6, "est_roll": 3.45, "est_pitch": -1.12, "late": 2 },
+      { "hex": "E0683164BC22830ACAFE57AD2C", "kind": "law", "phase": 6, "asked": 8, "phase_s": 1.2, "sweeps": 2, "to_go": -87.3, "plan_common": -124, "plan_speed": 8.0, "grip": 1.2125, "creep": 1.1, "stop_cost": 1.29, "gentle": 1.0, "strength": 0.87, "steering": 6.1, "tyre": 1.3 },
+      { "hex": "E09FFFBFFC0C0FFFFFFFFFFF3F", "kind": "law", "phase": 9, "asked": 15, "phase_s": 6.3, "sweeps": 7, "to_go": 204.7, "plan_common": -127, "plan_speed": -12.7, "grip": 3.1875, "creep": 3.175, "stop_cost": 1.89, "gentle": 1.0, "strength": 1.13, "steering": 12.7, "tyre": 3.1 },
       { "hex": "C00007D262CCC79F8C567C806A", "kind": "state", "tick": 2002, "mode": 3, "reason": 5, "battery_v": 24.56, "heading": -1234.6, "est_roll": 3.45, "est_pitch": -1.12, "late": 0 },
       { "hex": "C00007D39FFFF8000EFFFC8083", "kind": "state", "tick": 2003, "mode": 4, "reason": 63, "battery_v": 40.95, "heading": 0.7, "est_roll": 10.23, "est_pitch": -1.12, "late": 0 },
       { "hex": "BC0640C804B028F63F02BB0AAF", "kind": "data", "every": 8, "count": 28, "roll": 1.0, "pitch": 2.0, "heading_part": 3.0, "fly_a": 10.0, "fly_b": -10.0, "drive": -2.0, "pwm_a": 560, "pwm_b": -560, "pwm_c": 960 }
@@ -1013,5 +1015,12 @@
         0
       ]
     ]
+  },
+  "data_day_pattern": {
+    "note": "The app's TestPattern.DataDay, step by step, for the app's tests and firmware/scripts/data_day.py: stand seconds; turn degrees (positive = left); drive +1 forward or -1 back, seconds. Usable only after the owner's typed approval of the day.",
+    "run_limit_s": 420,
+    "runs": 3,
+    "approval": "I approve the data day pattern for",
+    "steps": [["stand", 20], ["turn", 90], ["turn", -90], ["drive", 1, 2], ["stand", 5], ["drive", -1, 2], ["stand", 5], ["turn", 45], ["turn", -45], ["turn", 15], ["turn", -15], ["drive", 1, 1], ["stand", 5], ["drive", -1, 1], ["stand", 5], ["turn", 90], ["turn", 90], ["turn", -90], ["turn", -90], ["drive", 1, 2], ["stand", 5], ["drive", -1, 2], ["stand", 60]]
   }
 }

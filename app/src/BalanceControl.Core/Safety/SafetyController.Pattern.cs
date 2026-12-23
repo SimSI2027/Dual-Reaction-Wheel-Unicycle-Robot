@@ -22,6 +22,7 @@ public sealed partial class SafetyController
     private long _patternStepAt;
     private bool _patternTurnAsked;
     private string? _patternNote;
+    private (string Name, DateOnly Day)? _patternApproval; // typed by the owner; never saved: gone with the app, and with the day
 
     /// <summary>Whether a pattern may be switched on now: null, or why not.</summary>
     public string? WhyNoPattern()
@@ -31,6 +32,50 @@ public sealed partial class SafetyController
             return PatternGateLocked();
         }
     }
+
+    /// <summary>
+    /// The owner's approval of a pattern that is not approved for good (<see cref="TestPattern.Approval"/>), as typed: the pattern's
+    /// sentence with today's date, letter by letter (upper or lower case, one full stop at the end allowed). It adds no command and opens
+    /// no gate but the pattern's own switch, holds for this pattern only, and ends with the app or the day.
+    /// </summary>
+    public ArmResult ApprovePattern(TestPattern pattern, string? typed)
+    {
+        ArgumentNullException.ThrowIfNull(pattern);
+        var result = new ArmResult(true, "This pattern needs no approval.");
+        lock (_gate)
+        {
+            var today = DateOnly.FromDateTime(_time.GetLocalNow().DateTime);
+            if (pattern.ApprovalFor(today) is not { } sentence)
+            {
+                return result;
+            }
+
+            var said = string.Join(' ', (typed ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+            said = said.EndsWith('.') ? said[..^1] : said;
+            if (!string.Equals(said, sentence, StringComparison.OrdinalIgnoreCase))
+            {
+                _journal.Add(EventCategory.Safety, EventSeverity.Info, $"Approval of the pattern not taken: {pattern.Name}", "What was typed is not its sentence with today's date.");
+                return new ArmResult(false, $"Not taken. Type exactly: {sentence}");
+            }
+
+            _patternApproval = (pattern.Name, today);
+            _journal.Add(EventCategory.Safety, EventSeverity.Warning, $"Owner's typed approval: {pattern.Name}", $"\"{said}\". It holds until the app is closed or the day is over.");
+            return new ArmResult(true, "Approved for today. It holds until the app is closed.");
+        }
+    }
+
+    /// <summary>Whether this pattern may be switched on today as far as its approval goes.</summary>
+    public bool IsPatternApproved(TestPattern pattern)
+    {
+        ArgumentNullException.ThrowIfNull(pattern);
+        lock (_gate)
+        {
+            return ApprovedLocked(pattern);
+        }
+    }
+
+    private bool ApprovedLocked(TestPattern pattern) =>
+        pattern.Approval is null || (_patternApproval is { } given && given.Name == pattern.Name && given.Day == DateOnly.FromDateTime(_time.GetLocalNow().DateTime));
 
     /// <summary>
     /// The next runs play the pattern by themselves, as often as it says. Sets the run length it was approved for. Null switches it off, which
@@ -50,6 +95,12 @@ public sealed partial class SafetyController
             if (PatternGateLocked() is { } why)
             {
                 result = new ArmResult(false, why);
+                return;
+            }
+
+            if (!ApprovedLocked(pattern))
+            {
+                result = new ArmResult(false, $"It needs the owner's approval, typed today: {pattern.ApprovalFor(DateOnly.FromDateTime(_time.GetLocalNow().DateTime))}");
                 return;
             }
 
@@ -96,6 +147,12 @@ public sealed partial class SafetyController
     /// <summary>With the start frame of a run. Not for a start with the robot's own button: that one was not asked for here.</summary>
     private void BeginPatternLocked(long now)
     {
+        if (_pattern is { } pattern && !ApprovedLocked(pattern))
+        {
+            PatternOffLocked("its approval was for another day"); // the run goes on as any run: the robot balances under the operator's hands
+            return;
+        }
+
         if (_pattern is not null)
         {
             _patternNote = null;

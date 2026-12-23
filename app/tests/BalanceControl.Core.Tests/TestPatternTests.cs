@@ -479,13 +479,117 @@ public sealed class TestPatternTests
     [Fact]
     public void Every_step_is_a_frame_the_app_may_send_anyway()
     {
-        foreach (var step in TestPattern.BenchDay6.Steps)
+        foreach (var pattern in new[] { TestPattern.BenchDay6, TestPattern.DataDay })
         {
-            Assert.True(step.Action != PatternAction.Turn || UnicycleFrameCodec.Turns.Contains(step.Amount));
-            Assert.True(step.Action != PatternAction.Drive || Math.Abs(step.Amount) == 1);
+            foreach (var step in pattern.Steps)
+            {
+                Assert.True(step.Action != PatternAction.Turn || UnicycleFrameCodec.Turns.Contains(step.Amount));
+                Assert.True(step.Action != PatternAction.Drive || Math.Abs(step.Amount) == 1);          // forward or back, no other direction
+                Assert.True(step.Action != PatternAction.Drive || step.For <= TimeSpan.FromSeconds(2));
+            }
+
+            Assert.Contains(pattern.RunLimit, UnicycleProfile.Instance.Balance!.RunLimits);
+            Assert.Equal(TimeSpan.FromSeconds(420), pattern.RunLimit);
         }
 
-        Assert.Contains(TestPattern.BenchDay6.RunLimit, UnicycleProfile.Instance.Balance!.RunLimits);
+        Assert.Null(TestPattern.BenchDay6.Approval);     // approved for good on 2026-12-21
+        Assert.NotNull(TestPattern.DataDay.Approval);    // this one never is: typed on the day
+        Assert.All(TestPattern.DataDay.Steps.Where(s => s.Action == PatternAction.Turn), s => Assert.Contains(Math.Abs(s.Amount), new[] { 150, 450, 900 }));
+    }
+
+    /// <summary>
+    /// The data day's pattern (F5): off by default, and the switch is refused until the owner typed its sentence with the day's date. The
+    /// approval is for that pattern and that day, is never saved, and opens nothing else: the gates of the other pattern all still hold.
+    /// </summary>
+    [Fact]
+    public void The_data_days_pattern_needs_the_owners_typed_approval_of_the_day()
+    {
+        using var rig = Ready(pattern: false);
+        var today = DateOnly.FromDateTime(rig.Time.GetLocalNow().DateTime);
+        var sentence = TestPattern.DataDay.ApprovalFor(today)!;
+        Assert.Equal($"I approve the data day pattern for {today:yyyy-MM-dd}", sentence);
+        Assert.False(rig.Safety.Status.PatternOn);
+        Assert.False(rig.Safety.IsPatternApproved(TestPattern.DataDay));
+        Assert.True(rig.Safety.IsPatternApproved(TestPattern.BenchDay6));
+
+        var refused = rig.Safety.SetPattern(TestPattern.DataDay);
+        Assert.False(refused.Success);
+        Assert.Contains(sentence, refused.Message, StringComparison.Ordinal);
+        Assert.False(rig.Safety.Status.PatternOn);
+
+        foreach (var wrong in new[] { null, string.Empty, "yes", "I approve", TestPattern.DataDay.Approval!, TestPattern.DataDay.ApprovalFor(today.AddDays(-1))!, sentence + " and more" })
+        {
+            Assert.False(rig.Safety.ApprovePattern(TestPattern.DataDay, wrong).Success);
+            Assert.False(rig.Safety.SetPattern(TestPattern.DataDay).Success);
+        }
+
+        Assert.True(rig.Safety.ApprovePattern(TestPattern.DataDay, "  " + sentence.ToUpperInvariant() + ". ").Success);
+        Assert.Contains(rig.Journal.Snapshot(), e => e.Message.StartsWith("Owner's typed approval", StringComparison.Ordinal) && e.Detail!.Contains(today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal));
+
+        // The approval opens the switch and nothing else: every other gate is the other pattern's.
+        rig.Safety.SetSupervised(false);
+        Assert.False(rig.Safety.SetPattern(TestPattern.DataDay).Success);
+        rig.Safety.SetSupervised(true, confirmed: true);
+        rig.Upright();
+        rig.Advance(400);
+        Assert.True(rig.Safety.Arm(DriveMode.Supervised, confirmed: true).Success);
+        Assert.False(rig.Safety.SetPattern(TestPattern.DataDay).Success); // armed
+        rig.Safety.Disarm();
+        Assert.Empty(Moves(rig));
+
+        var on = rig.Safety.SetPattern(TestPattern.DataDay);
+        Assert.True(on.Success, on.Message);
+        Assert.Equal((true, "Data day"), (rig.Safety.Status.PatternOn, rig.Safety.Status.PatternName));
+        Assert.Equal(TimeSpan.FromSeconds(420), rig.Safety.Status.RunLimit);
+        Assert.Empty(Moves(rig)); // switching it on sends nothing
+
+        // The next day it is gone: a start then plays nothing, and the switch is refused again.
+        rig.Time.Advance(TimeSpan.FromHours(24));
+        Assert.False(rig.Safety.IsPatternApproved(TestPattern.DataDay));
+        rig.Safety.SetPattern(null);
+        Assert.False(rig.Safety.SetPattern(TestPattern.DataDay).Success);
+    }
+
+    /// <summary>The pattern the app plays is the one that was simulated: both read protocol/test-vectors.json.</summary>
+    [Fact]
+    public void The_data_days_pattern_is_the_one_the_simulation_plays()
+    {
+        var shared = TestVectors.DataDayPattern;
+        var steps = shared.GetProperty("steps").EnumerateArray().Select(s => s.EnumerateArray().ToList()).Select(s => s[0].GetString() switch
+        {
+            "stand" => new PatternStep(PatternAction.Stand, TimeSpan.FromSeconds(s[1].GetInt32())),
+            "drive" => new PatternStep(PatternAction.Drive, TimeSpan.FromSeconds(s[2].GetInt32()), s[1].GetInt32()),
+            _ => new PatternStep(PatternAction.Turn, Amount: s[1].GetInt32() * 10),
+        }).ToList();
+        Assert.Equal(steps, TestPattern.DataDay.Steps);
+        Assert.Equal(shared.GetProperty("run_limit_s").GetInt32(), TestPattern.DataDay.RunLimit.TotalSeconds);
+        Assert.Equal(shared.GetProperty("runs").GetInt32(), TestPattern.DataDay.Runs);
+        Assert.Equal(shared.GetProperty("approval").GetString(), TestPattern.DataDay.Approval);
+    }
+
+    /// <summary>It plays as the other pattern does: each step a frame the app has anyway, and Space ends it at once.</summary>
+    [Fact]
+    public void The_data_days_pattern_plays_its_steps_and_stops_like_the_other()
+    {
+        using var rig = Ready(pattern: false, version: 203);
+        var today = DateOnly.FromDateTime(rig.Time.GetLocalNow().DateTime);
+        Assert.True(rig.Safety.ApprovePattern(TestPattern.DataDay, TestPattern.DataDay.ApprovalFor(today)).Success);
+        Assert.True(rig.Safety.SetPattern(TestPattern.DataDay).Success);
+        Start(rig);
+        Play(rig, 19_000);
+        Assert.Empty(Moves(rig));                                   // it stands 20 s first
+        Play(rig, 60_000, () => Moves(rig).Any(m => m.Name == "forward"));
+        Assert.Contains(Moves(rig), m => m.Name == "forward");      // after two quarter turns: forward
+        Assert.True(rig.Safety.Status.PatternPlaying);
+        Assert.Equal(["turn_left_90", "turn_right_90"], Moves(rig).Where(m => m.Name.StartsWith("turn_", StringComparison.Ordinal)).Select(m => m.Name).Distinct());
+        Assert.DoesNotContain(Moves(rig), m => m.Name is not ("forward" or "turn_left_90" or "turn_right_90"));
+        rig.Safety.EmergencyStop("Space");
+        rig.Idle(200);
+        Assert.False(rig.Safety.Status.IsRunning);
+        Assert.False(rig.Safety.Status.PatternPlaying);
+        var sent = Moves(rig).Count;
+        Play(rig, 5000);
+        Assert.Equal(sent, Moves(rig).Count);                       // nothing more of it is sent
     }
 
     private static void PlayTo(UniRig rig, string step)

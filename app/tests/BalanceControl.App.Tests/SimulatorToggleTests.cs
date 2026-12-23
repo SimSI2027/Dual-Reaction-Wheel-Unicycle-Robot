@@ -42,7 +42,7 @@ public sealed partial class SimulatorToggleTests
 
         var firmware = Button("Open firmware 2.0.4", page);
         Press(firmware);
-        Assert.Equal(204, robot.FirmwareVersion);
+        Assert.Equal(211, robot.FirmwareVersion);
         Press(firmware);
         Assert.Equal(0, robot.FirmwareVersion);
 

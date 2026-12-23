@@ -26,7 +26,7 @@ public sealed class FastDataTests
     [Fact]
     public void The_shared_frames_are_read_with_their_values_and_built_again_byte_for_byte()
     {
-        var count = 0;
+        var (count, laws) = (0, 0);
         foreach (var vector in Vectors.GetProperty("frames").EnumerateArray())
         {
             var bytes = Convert.FromHexString(vector.GetProperty("hex").GetString()!);
@@ -39,6 +39,20 @@ public sealed class FastDataTests
                     (state.Tick, state.Mode, state.Reason, state.Battery, state.Heading, state.BalanceRoll, state.BalancePitch, state.Late));
                 Assert.Equal(bytes, UnicycleFastData.State(state.Tick, state.Mode, state.Reason, state.Battery, state.Heading, state.BalanceRoll, state.BalancePitch, state.Late));
             }
+            else if (vector.GetProperty("kind").GetString() == "law")
+            {
+                var law = Assert.IsType<FastLawFrame>(UnicycleFastData.Decode(bytes));
+                Assert.Equal((N("phase"), N("asked"), N("phase_s"), N("sweeps"), N("to_go"), N("plan_common"), N("plan_speed")),
+                    (law.Phase, law.Asked, law.PhaseSeconds, law.Sweeps, law.ToGo, law.PlanCommon, law.PlanSpeed));
+                Assert.Equal(N("grip"), law.Grip, 6);
+                Assert.Equal(N("creep"), law.Creep, 6);
+                Assert.Equal(N("stop_cost"), law.StopCost, 6);
+                Assert.Equal(N("gentle"), law.Gentle, 6);
+                Assert.Equal(N("strength"), law.Strength, 6);
+                Assert.Equal((N("steering"), N("tyre")), (law.Steering, law.Tyre));
+                Assert.Equal(bytes, UnicycleFastData.Law(law));
+                laws++;
+            }
             else
             {
                 var data = Assert.IsType<FastDataFrame>(UnicycleFastData.Decode(bytes));
@@ -50,6 +64,7 @@ public sealed class FastDataTests
         }
 
         Assert.True(count >= 8);
+        Assert.True(laws >= 2); // the law frame of 2.1.1, once as the law tells it and once with every field at its end
         Assert.Equal(UnicycleFastData.Size, Vectors.GetProperty("size").GetInt32());
         Assert.All(Vectors.GetProperty("damaged").EnumerateArray(), bad => Assert.Null(UnicycleFastData.Decode(Convert.FromHexString(bad.GetString()!))));
     }
@@ -106,6 +121,30 @@ public sealed class FastDataTests
         Assert.Equal([400.1, 400.3, 410.0], data.Select(d => d.Heading!.Value));       // in full: the frame has it modulo 163.84
         Assert.Equal([0, 0, 1], data.Select(d => d.Lost));                             // frame 252 is missing
         Assert.Equal((3.12, 1.05, 12.25, -12.5, 0.5, 560, -560, 96), (data[0].Roll, data[0].Pitch, data[0].FlyA, data[0].FlyB, data[0].Drive, data[0].PwmA, data[0].PwmB, data[0].PwmC));
+    }
+
+    /// <summary>The law frame of 2.1.1 takes a state frame's place: it is read, placed at the data frame before it, and is no damage and no line.</summary>
+    [Fact]
+    public void A_law_frame_is_read_and_placed_at_the_data_frame_before_it()
+    {
+        var decoder = new UnicycleStatusDecoder();
+        var told = new FastLawFrame(6, 8, 0.7, 1, -42.5, -118, 0, 1.2125, 0.9, 1.29, 1, 0.87, 6.1, 1.3);
+        var packets = Feed(decoder, Bytes(Line,
+            UnicycleFastData.State(1000, 2, 0, 24.6, 400.0, 3.4, 1.1, 0),
+            UnicycleFastData.Data(4, 250, 3.12, 1.05, 400.1, 12.25, -12.5, 0.5, 560, -560, 96),
+            UnicycleFastData.Law(told), Line,
+            UnicycleFastData.Data(4, 251, 3.14, 1.04, 400.3, 12, -12, 0, 560, -560, 96), Line), 7);
+
+        var law = Assert.Single(packets.OfType<FastLawFrame>());
+        Assert.Equal(told with { Tick = 1000 }, law);
+        Assert.Equal([1000, 1004], packets.OfType<FastDataFrame>().Select(d => d.Tick!.Value)); // the steps go on as if it were not there
+        Assert.Equal([0, 0], packets.OfType<FastDataFrame>().Select(d => d.Lost));
+        Assert.Empty(packets.OfType<MalformedPacket>());
+        Assert.Empty(packets.OfType<DamagedFramePacket>());
+        Assert.Equal(3, packets.OfType<FastPacket>().Count());
+
+        // Before any data frame was placed it has no step, and it is still read.
+        Assert.Null(Assert.Single(Feed(new UnicycleStatusDecoder(), UnicycleFastData.Law(told), 13).OfType<FastLawFrame>()).Tick);
     }
 
     [Fact]

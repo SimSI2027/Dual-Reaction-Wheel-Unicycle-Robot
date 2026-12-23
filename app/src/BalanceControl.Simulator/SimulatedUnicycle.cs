@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using BalanceControl.Core.Devices;
 using BalanceControl.Core.Devices.Unicycle;
+using BalanceControl.Core.Telemetry;
 
 namespace BalanceControl.Simulator;
 
@@ -737,10 +738,18 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
 
         var frames = new List<byte>();
         var mode = _started ? 2 : 0;
-        if (!_fastStateTold || _tick % 200 == 0 || mode != _fastModeTold)
+        var law = _version >= UnicycleFirmware.FirstWithLawFrame && _tick % 400 == 200; // from 2.1.1: the slow frame of an odd second is the law's
+        if (!_fastStateTold || (_tick % 200 == 0 && !law) || mode != _fastModeTold)
         {
             frames.AddRange(UnicycleFastData.State(_tick, mode, _reason, _volts, _heading, _zeroRoll, StoredZeroPitch, 0));
             (_fastStateTold, _fastModeTold) = (true, mode);
+        }
+        else if (law)
+        {
+            // What a real one would tell while it stands or turns: nothing learned yet, a sweep while a turn by angle is under way.
+            frames.AddRange(UnicycleFastData.Law(new FastLawFrame(
+                Math.Abs(_turn) > 20 ? 6 : 0, Math.Abs(_turn) > 20 ? 8 : 0, 0.5, Math.Abs(_turn) > 20 ? 1 : 0, 0, (int)Math.Round(Math.Clamp(2 * _turn, -127, 127)),
+                Math.Clamp(_drive, -12.7, 12.7), 1, 1, 1.29, 1, 1, 6, 1)));
         }
 
         var every = _fast == 1 ? 4 : 8;

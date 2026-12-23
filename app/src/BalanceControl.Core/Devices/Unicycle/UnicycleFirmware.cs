@@ -85,6 +85,9 @@ public static class UnicycleFirmware
 
     /// <summary>The first open firmware that sends its fast data over Bluetooth when asked (firmware-spec PR-19).</summary>
     public const int FirstWithFastData = 204;
+
+    /// <summary>The first open firmware whose fast data tells what the control law learned: a law frame in every other state frame's place.</summary>
+    public const int FirstWithLawFrame = 211;
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 
     /// <summary>

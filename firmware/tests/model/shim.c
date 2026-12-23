@@ -112,6 +112,15 @@ void sim_tick(const int32_t *in, const uint8_t *rx, int32_t rx_len, int32_t *out
 /* The fast data that waits for the Bluetooth link (PR-20): whole frames, at most max bytes; returns the bytes. */
 int32_t sim_fast_take(uint8_t *dst, int32_t max) { return fw_fast_take(dst, (uint16_t)max); }
 
+/* What the control law learned and is about in this tick (control_told_t), as the law frame of the fast data codes it: the 14 fields in their order. */
+void sim_told(int32_t *out)
+{
+    control_told_t k;
+    control_told(&k);
+    const int32_t all[14] = {k.phase, k.asked, k.age, k.sweeps, k.to_go, k.plan_common, k.plan_speed, k.grip, k.creep, k.stop_cost, k.gentle, k.strength, k.steering, k.tyre};
+    memcpy(out, all, sizeof all);
+}
+
 /* ---- the control law alone, for the replay tests R5 and R6 ---- */
 
 void sim_control_reset(void)

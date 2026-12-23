@@ -24,6 +24,10 @@ public sealed class RecordingExport(Sanitiser clean)
     private const int Gap = 100; // motors at 0 for fewer steps than this do not split a run (0.5 s)
     private const double PadSeconds = 2.0;
 
+    /// <summary>What a law frame of the fast data tells (open firmware 2.1.1): the columns of law/&lt;session&gt;.csv after rec_s, frame, run and t.</summary>
+    private static readonly string[] Law =
+        ["phase", "asked", "phase_s", "sweeps", "to_go", "plan_common", "plan_speed", "grip", "creep", "stop_cost", "gentle", "strength", "steering", "tyre"];
+
     private static readonly string[] Columns =
         ["roll", "pitch", "yaw", "gyro_roll", "gyro_pitch", "gyro_yaw", "fly_a", "fly_b", "drive", "pwm_a", "pwm_b", "pwm_c"];
 
@@ -76,6 +80,7 @@ public sealed class RecordingExport(Sanitiser clean)
             ("tick", Field.Number), ("mode", Field.Number), ("reason", Field.Number), ("battery_v", Field.Number), ("yaw", Field.Number),
             ("est_roll", Field.Number), ("est_pitch", Field.Number), ("late", Field.Number),
         ],
+        ["fl"] = [("tick", Field.Number), .. Law.Select(n => (n, Field.Number))],
         ["f1"] = [("v", Field.Numbers)],
         ["f2"] = [("layout", Field.Number), .. State1.Union(State2).Select(n => (n, Field.Number))],
         ["f3"] = [("event", Field.Number), ("tick", Field.Number), ("args", Field.Numbers)],
@@ -103,6 +108,9 @@ public sealed class RecordingExport(Sanitiser clean)
     /// <summary>One run, from either source, before it gets its number.</summary>
     private sealed class Run
     {
+        /// <summary>A run from the fast data: the robot's control step at its t = 0, and the steps and recording seconds its rows span.</summary>
+        public (double Zero, double From, double To, double RecFrom, double RecTo)? Ticks { get; init; }
+
         public required double Start { get; init; } // in the app's recording when there is one
         public required double SecondsOn { get; init; }
         public required string Csv { get; init; }
@@ -138,7 +146,7 @@ public sealed class RecordingExport(Sanitiser clean)
             Directory.CreateDirectory(Path.Combine(folder, "runs"));
 
             var all = app is null ? [] : RecordingReader.Read(app).Where(l => l.Kind is not ("rx" or "bad" or "ack" or "voice")).ToList();
-            var lines = all.Where(l => l.Kind is not ("fd" or "fs")).ToList();
+            var lines = all.Where(l => l.Kind is not ("fd" or "fs" or "fl")).ToList();
             if (app is not null)
             {
                 Rewrite(app, Path.Combine(folder, "recording.jsonl.gz"));
@@ -165,6 +173,7 @@ public sealed class RecordingExport(Sanitiser clean)
             }
 
             File.WriteAllText(Path.Combine(folder, "runs", "index.csv"), index.ToString());
+            WriteLaw(all, runs, Path.Combine(folder, "law", session + ".csv"));
             File.WriteAllText(Path.Combine(folder, "README.txt"), Readme(session, headers[0], runs.Count));
 
             var left = Search(folder);
@@ -486,6 +495,37 @@ public sealed class RecordingExport(Sanitiser clean)
         static string Text(double? value) => value?.ToString("0", CultureInfo.InvariantCulture) ?? string.Empty;
     }
 
+    /// <summary>
+    /// What the control law told in its law frames (open firmware 2.1.1), one row each: the recording's seconds, the robot's control step,
+    /// the number of the run it fell into (-1: none) and the seconds in that run, on the robot's own clock as the run's rows are.
+    /// </summary>
+    private static void WriteLaw(List<RecordedLine> all, List<Run> runs, string path)
+    {
+        var rows = all.Where(l => l.Kind == "fl" && l.Number("tick") is not null).ToList();
+        if (rows.Count == 0)
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var csv = new StringBuilder("rec_s,frame,run,t,").AppendJoin(',', Law).Append('\n');
+        foreach (var line in rows)
+        {
+            var tick = line.Number("tick")!.Value;
+            var run = runs.FindIndex(r => r.Ticks is { } k && tick >= k.From && tick <= k.To && line.T >= k.RecFrom - 1 && line.T <= k.RecTo + 1);
+            var t = run < 0 ? 0 : (tick - runs[run].Ticks!.Value.Zero) * Step;
+            csv.Append(CultureInfo.InvariantCulture, $"{line.T:0.000},{tick:0},{run},{t:0.000}");
+            foreach (var name in Law)
+            {
+                csv.Append(',').Append(line.Number(name)?.ToString("0.####", CultureInfo.InvariantCulture) ?? "0");
+            }
+
+            csv.Append('\n');
+        }
+
+        File.WriteAllText(path, csv.ToString());
+    }
+
     private static void WriteStates(List<(double T, int Step, RecordedLine Line)> states, int layout, string[] names, string path)
     {
         var rows = states.Where(s => s.Line.Number("layout") == layout).ToList();
@@ -565,6 +605,7 @@ public sealed class RecordingExport(Sanitiser clean)
             runs.Add(new Run
             {
                 Start = rows[i].T, SecondsOn = (Tick(rows[last]) - Tick(rows[i]) + every) * Step, Csv = csv.ToString(), Source = "fast", Rate = 200 / every,
+                Ticks = (Tick(rows[i]), Tick(rows[first]), Tick(rows[end]), rows[first].T, rows[end].T),
                 Roll = rows[i].Number("roll"), Pitch = rows[i].Number("pitch"),
                 PeakFly = on.Max(r => Math.Max(Math.Abs(r.Number("fly_a") ?? 0), Math.Abs(r.Number("fly_b") ?? 0))), PeakDrive = on.Max(r => Math.Abs(r.Number("drive") ?? 0)),
                 Reason = states.FirstOrDefault(s => s.T > rows[last].T)?.Number("reason")?.ToString("0", CultureInfo.InvariantCulture) ?? string.Empty,

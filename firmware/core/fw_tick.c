@@ -228,6 +228,8 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     fin.tick = tick_count;
     fin.sample_late = tin.sample_late;
     fin.level = commands_state()->fast;
+    memset(&fin.told, 0, sizeof fin.told);
+    if (fin.level != FAST_OFF && fast_law_due(tick_count)) { control_told(&fin.told); }
     fast_tick(&fin);
 
     status.roll_cd = att.roll_cd;

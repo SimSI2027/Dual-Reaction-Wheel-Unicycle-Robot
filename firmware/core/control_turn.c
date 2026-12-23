@@ -54,7 +54,8 @@
 #define STEER_ROLLING   6.0f    /* ... and every count a tick the wheel rolls, at first (4) ... */
 #define STEER_ROLLING_MOST 11.0f
 #define STEER_LEARN     1.0f    /* ... then learned */
-#define STEER_WHEEL     45.0f   /* a wheel faster than this is let down again ... */
+#define STEER_WHEEL     62.0f   /* a wheel faster than this is let down again ... (2.1.1, Q63: as far as a turn winds them; with 45 a drive of 2 s had used them up
+                                   after 1.6 s and swung by 8.6 deg in the middle, with 62 by 3.1) */
 #define STEER_BACK      8.0f    /* ... 1/s */
 #define BURST_TICKS     200     /* 1 s: longer than any burst that works */
 #define STOPPED_RATE    1.0f    /* deg/s */
@@ -66,7 +67,8 @@
 #define BLEED_DONE      10.0f   /* |A + B|: 5 each */
 #define HOLD_IN_VAIN    0.3f    /* a burst of the hold that turns the body by less than this share of what it was to: hands or the floor keep it, let it be */
 #define HOLD_DRIVING    2.5f    /* driving, the heading may be off by this much more: the wheel rolls along a slight arc */
-#define WHEEL_ROOM      70.0f   /* a burst ends when one wheel gets here: the rest up to 80, where control.c begins to hold a wheel back, is for the balance (2.0.1; was 54 of 58) */
+#define WHEEL_ROOM      76.0f   /* a burst ends when one wheel gets here: the rest up to 80, where control.c begins to hold a wheel back, and to 90, where SF-3 counts, is for
+                                   the balance (2.0.1: 70, was 54 of 58; 2.1.1: 76, see SW_ROOM) */
 #define OPPOSED_READY   (24.0f + FW_APART)   /* |A - B| a burst may start from: 12 each more than they idle at */
 #define READY_TICKS     400     /* ... but it waits no longer than 2 s for that */
 #define COAST_MOST      0.2f    /* s: the most that is learned. F3 tried 0.5: two rare robots on a slippery floor then lost 21 and 30 deg in five minutes (rare_robots.py) */
@@ -115,8 +117,9 @@
 #define SW_STIFF        40.0f   /* 1/s */
 #define SW_FOLLOW       8.0f    /* 1/s */
 #define SW_TRACK        12.0f   /* 1/s: the wheels' common speed follows its plan */
-#define SW_ROOM         64.0f   /* a sweep stops in time for no wheel to pass this ... */
-#define SW_CEIL         70.0f   /* ... and near this (WHEEL_ROOM) a wheel pushes no harder: the tyre stops the body */
+#define SW_ROOM         70.0f   /* a sweep stops in time for no wheel to pass this ... (2.1.0: 64. With 70, and 76 below, 79 of 96 quarter turns of the bench robots are one
+                                   sweep and not 57, and of 7000 robots on half the grip and of 12,000 pushed while they turn no more are stopped: F5-LOG) */
+#define SW_CEIL         76.0f   /* ... and near this (WHEEL_ROOM) a wheel pushes no harder: the tyre stops the body */
 #define SW_CEILK        40.0f   /* 1/s */
 #define SW_CEILMILD     8.0f    /* 1/s: the same when it is not sweeping */
 #define SW_UNASKED      30.0f   /* deg/s: turning faster than this when no sweep turns it ... */
@@ -199,6 +202,7 @@ static struct {
     float rolling;              /* counts a second the drive wheel rolls, either way, smoothed */
     float creep, gentle, margin; /* times SW_CREEP0 and 1; times the speed of winding and letting down; see SW_MARGIN */
     float rolling_turns;        /* units/s2 of A + B for every count a tick the drive wheel rolls */
+    float to_go;                /* deg from the heading to the target, for a recording only */
 } t;
 
 void turn_init(void)
@@ -221,6 +225,24 @@ float turn_strayed(void) { return t.steering ? fabsf(t.strayed) : 0.0f; }
 
 bool turn_firm(void) { return t.phase == BURST || t.steering || t.phase == SWEEPING || t.phase == EASING; }
 bool turn_lets_down(void) { return t.phase == COASTING || t.phase == BLEEDING || t.phase == PLANNING || t.phase == WINDING || t.phase == LETTING || t.phase == TRIMMING; }
+
+/* A value as a code of `per` each, 0 to `most`. */
+static uint8_t told(float value, float per, float most) { return (uint8_t)fw_round(fminf(most, fmaxf(0.0f, value / per))); }
+
+void turn_told(control_told_t *out)
+{
+    out->phase = (uint8_t)t.phase;
+    out->asked = (uint8_t)((t.by_angle ? 8u : 0u) | (t.by_key ? 4u : 0u) | (t.steering ? 2u : 0u) | (t.for_hold ? 1u : 0u));
+    out->age = told((float)t.ticks, 20.0f, 63.0f);
+    out->sweeps = told((float)t.bursts, 1.0f, 7.0f);
+    out->to_go = (int16_t)fw_round(clampf(10.0f * t.to_go, 2047.0f));
+    out->plan_common = (int16_t)fw_round(clampf(t.phase == HOLDING || t.phase == BLEEDING || t.phase == COASTING ? t.rest : t.plan, 127.0f));
+    out->grip = told(t.grip, 0.0125f, 255.0f);
+    out->creep = told(t.creep, 0.025f, 127.0f);
+    out->stop_cost = told(t.margin, 0.03f, 63.0f);
+    out->gentle = told(t.gentle, 1.0f / 15.0f, 15.0f);
+    out->steering = told(t.rolling_turns, 0.1f, 127.0f);
+}
 
 bool control_turn_by(int16_t tenths)
 {
@@ -430,7 +452,10 @@ static void wind(const view_t *v, float left)
 /* How far to wind up: the wind-up itself creeps, and so does the way back, so it takes a few rounds. */
 static void plan_wind(const view_t *v, float left)
 {
-    const float whole = share(fabsf(left) + creeps() * t.half, 2.0f * most(v)) + (t.more ? 0.0f : creeps() * t.half);
+    /* Still to go the way of this sweep, and what the body creeps back while the wheels come over from the far side. (2.1.0 took |left|: after a sweep
+       that was cut short the body stands past the target for a moment, and the plan then wound up for a sweep backwards.) */
+    const float to_go = fmaxf(0.0f, left * t.dir) + creeps() * fmaxf(0.0f, -v->common * t.dir);
+    const float whole = share(to_go + creeps() * t.half, 2.0f * most(v)) + (t.more ? 0.0f : creeps() * t.half);
     t.half = fminf(most(v), 0.5f * sweep_cost(whole, sweep_top(whole, 2.0f * most(v))));
     if (++t.tries < SW_ROUNDS) { return; }
     carry(t.plan, t.dir * t.half, SW_WIND);
@@ -566,7 +591,9 @@ static float sweep_turn(const view_t *v)
             carry(v->common, 0.0f, SW_LET);
             enter(LETTING);
         } else {
-            wind(v, left);
+            /* More to go the same way: the body may stand past the target now, and will be short of it once the wheels have come down. 2.1.0 took the
+               way from where the body stood in this tick: of 154 wind-ups of 24 bench robots 24 were for nothing, and 23 sweeps went backwards (F5). */
+            wind(v, t.dir);
             return SW_TRACK * (t.plan - v->common);
         }
     }
@@ -617,8 +644,9 @@ float turn_step(const view_t *v)
         t.target = heading;
         t.plan = v->common;
     }
-    if (!v->running) { t.target = heading; t.plan = v->common; return 0.0f; }
+    if (!v->running) { t.target = heading; t.plan = v->common; t.to_go = 0.0f; return 0.0f; }
     requests(v);
+    t.to_go = t.target - heading;
     t.ticks++;
     t.patch = (t.patch + rate * DT) / (1.0f + (fabsf(rate) / TYRE_REACH + 200.0f * fabsf(v->drive) / TYRE_COUNTS) * DT);
 

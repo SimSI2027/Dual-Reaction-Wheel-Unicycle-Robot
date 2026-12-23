@@ -100,6 +100,18 @@ jobs:
         if: success() || failure()
         run: python3 firmware/scripts/turn_floors.py
         timeout-minutes: 15
+      - name: Quarter turns on floors that are not the model's, and what the law does in them (F5)
+        if: success() || failure()
+        run: python3 firmware/scripts/odd_floors.py
+        timeout-minutes: 15
+      - name: The data day's pattern, simulated (F5)
+        if: success() || failure()
+        run: python3 firmware/scripts/data_day.py
+        timeout-minutes: 10
+      - name: One line for a run, read from a recording as the app writes it (F5)
+        if: success() || failure()
+        run: python3 firmware/scripts/run_line.py --self-test
+        timeout-minutes: 5
       - name: The rare robots that once fell
         if: success() || failure()  # a red step above must not hide this one
         run: python3 firmware/scripts/rare_robots.py

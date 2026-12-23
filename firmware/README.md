@@ -3,7 +3,7 @@
 MIT-licensed firmware and Bluetooth update bootloader, written under clean-room rules from
 [`docs/firmware-spec/`](../docs/firmware-spec/README.md) and the [test-data pack](../docs/research/data-pack/README.md) alone.
 
-**State (2026-12-22):** on the robot since 20 December 2026. 2.0.3 is there now; it played a fixed test pattern three times out of three. The sources are **2.1.0**, which has not run on a robot. Which version comes next, with its checksum, is in the
+**State (2026-12-23):** on the robot since 20 December 2026. 2.0.3 is there now; it played a fixed test pattern three times out of three. The sources are **2.1.1**, which has not run on a robot. Which version comes next, with its checksum, is in the
 [ledger](../docs/development/LEDGER.md). Writing one to a robot is flashing, which needs the owner's approval each time ([safety rules](../docs/guides/safety.md)).
 
 | Read | For |

@@ -176,6 +176,9 @@ public sealed record SafetyStatus
     /// <summary>The next start plays a test pattern by itself, or this run does.</summary>
     public bool PatternOn { get; init; }
 
+    /// <summary>Which pattern that is; null when none is on.</summary>
+    public string? PatternName { get; init; }
+
     /// <summary>A step of the test pattern is being played.</summary>
     public bool PatternPlaying { get; init; }
 

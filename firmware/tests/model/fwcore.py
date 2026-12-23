@@ -51,6 +51,7 @@ class Firmware:
         self._out = (ctypes.c_int32 * 11)()
         self._usb = (ctypes.c_uint8 * 64)()
         self._fast = (ctypes.c_uint8 * 156)()
+        self._told = (ctypes.c_int32 * 14)()
 
     def power_on(self) -> None:
         self.lib.sim_power_on()
@@ -73,6 +74,13 @@ class Firmware:
     def fast(self) -> bytes:
         """The fast-data frames that wait for the Bluetooth link (PR-20), taken as the main loop takes them."""
         return bytes(self._fast[: self.lib.sim_fast_take(self._fast, len(self._fast))])
+
+    def told(self) -> tuple[int, ...] | None:
+        """What the control law learned and is about in this tick, as the fast data's law frame codes it (from 2.1.1; None: a library without it)."""
+        if not hasattr(self.lib, "sim_told"):
+            return None
+        self.lib.sim_told(self._told)
+        return tuple(self._told)
 
     def geometry(self, metres_per_count: float, height: float) -> None:
         """What board_config.h would tell the firmware; stays until told otherwise. Without it: the built-in sizes, as measured on bench day 2."""

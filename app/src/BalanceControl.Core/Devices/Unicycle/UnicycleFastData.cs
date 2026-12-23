@@ -6,8 +6,8 @@ namespace BalanceControl.Core.Devices.Unicycle;
 /// The frames of the open firmware's fast data, bit by bit (docs/firmware-spec/02-protocol.md, PR-19; the same as
 /// docs/research/data-pack/prep/fast_frames.py, and both are tested against protocol/test-vectors.json). Thirteen bytes: a start byte
 /// with its top bit set (no byte of a status line has it), 88 bits of values packed first value first and highest bit first, and the
-/// CRC-8 (polynomial 0x07) of the twelve bytes before it. Receive only; <see cref="Data"/> and <see cref="State"/> build frames for
-/// the simulator and the tests.
+/// CRC-8 (polynomial 0x07) of the twelve bytes before it. Receive only; <see cref="Data"/>, <see cref="State"/> and <see cref="Law"/>
+/// build frames for the simulator and the tests.
 /// </summary>
 public static class UnicycleFastData
 {
@@ -21,6 +21,11 @@ public static class UnicycleFastData
 
     private static readonly (int Bits, bool Signed)[] StateFields =
         [(24, false), (3, false), (6, false), (12, false), (18, true), (11, true), (11, true), (3, false)];
+
+    // The law frame of 2.1.1: phase, asked, time in the phase, sweeps, heading to go, A + B planned, speed planned, grip, creep, cost of a
+    // stop, gentle, drive motor's strength, steering, tyre.
+    private static readonly (int Bits, bool Signed)[] LawFields =
+        [(4, false), (4, false), (6, false), (3, false), (12, true), (8, true), (8, true), (8, false), (7, false), (6, false), (4, false), (6, false), (7, false), (5, false)];
 
     /// <summary>True for the first byte of a frame: the top bit is set. A status line has ASCII only.</summary>
     public static bool IsStart(byte value) => value >= 0x80;
@@ -49,13 +54,8 @@ public static class UnicycleFastData
         }
 
         var kind = (frame[0] >> 5) & 3;
-        if (kind > 2)
-        {
-            return null;
-        }
-
-        Span<int> v = stackalloc int[9];
-        var fields = kind == 2 ? StateFields : DataFields;
+        Span<int> v = stackalloc int[14];
+        var fields = kind == 3 ? LawFields : kind == 2 ? StateFields : DataFields;
         var at = 8;
         for (var i = 0; i < fields.Length; i++)
         {
@@ -67,6 +67,12 @@ public static class UnicycleFastData
             }
 
             v[i] = signed && (value >> (bits - 1)) != 0 ? value - (1 << bits) : value;
+        }
+
+        if (kind == 3)
+        {
+            return new FastLawFrame(v[0], v[1], v[2] / 10.0, v[3], v[4] / 10.0, v[5], v[6] / 10.0, Math.Round(v[7] / 80.0, 4), Math.Round(v[8] / 40.0, 4),
+                Math.Round(v[9] * 0.03, 4), Math.Round(v[10] / 15.0, 4), Math.Round(0.5 + (v[11] * 0.01), 2), v[12] / 10.0, v[13] / 10.0);
         }
 
         return kind == 2
@@ -91,6 +97,14 @@ public static class UnicycleFastData
         Pack(0xC0, StateFields,
         [
             tick & 0xFFFFFF, mode, reason, Round(battery * 100), Round(heading * 10), Round(balanceRoll * 100), Round(balancePitch * 100), late,
+        ]);
+
+    /// <summary>A law frame as the firmware builds it (2.1.1).</summary>
+    public static byte[] Law(FastLawFrame law) =>
+        Pack(0xE0, LawFields,
+        [
+            law.Phase, law.Asked, Round(law.PhaseSeconds * 10), law.Sweeps, Round(law.ToGo * 10), law.PlanCommon, Round(law.PlanSpeed * 10), Round(law.Grip * 80),
+            Round(law.Creep * 40), Round(law.StopCost / 0.03), Round(law.Gentle * 15), Round((law.Strength - 0.5) * 100), Round(law.Steering * 10), Round(law.Tyre * 10),
         ]);
 
     private static long Round(double value) => (long)Math.Round(value, MidpointRounding.AwayFromZero);

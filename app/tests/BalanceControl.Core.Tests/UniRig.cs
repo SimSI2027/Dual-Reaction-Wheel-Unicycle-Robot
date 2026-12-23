@@ -90,10 +90,15 @@ internal sealed class UniRig : IDisposable
             return;
         }
 
-        if (!_fastStateTold || _tick % 200 == 0)
+        var law = Version >= UnicycleFirmware.FirstWithLawFrame && _tick % 400 == 200; // from 2.1.1 the slow frame of an odd second is the law's
+        if (!_fastStateTold || (_tick % 200 == 0 && !law))
         {
             _fastStateTold = true;
             Link.Feed(UnicycleFastData.State(_tick, Safety.Status.IsRunning ? 2 : 0, 0, Volts, Heading, 3.0, 1.0, 0));
+        }
+        else if (law)
+        {
+            Link.Feed(UnicycleFastData.Law(new FastLawFrame(0, 0, 0.5, 0, 0, 0, 0, 1, 1, 1.29, 1, 1, 6, 1)));
         }
 
         var every = FastRate == 50 ? 4 : 8;

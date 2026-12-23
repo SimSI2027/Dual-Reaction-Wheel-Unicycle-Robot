@@ -3,15 +3,16 @@
 /*
  * Fast data over Bluetooth (02-protocol PR-19): what a run needs recorded when
  * no USB cable is plugged in. Short binary frames between the status lines,
- * 50 or 25 a second, and the state once a second. Off until an app asks for
- * it, and off again by itself: an app that does not know them never sees one.
+ * 50 or 25 a second, and one slow frame a second: the state in even seconds,
+ * what the law learned and is about in odd ones (2.1.1). Off until an app asks
+ * for it, and off again by itself: an app that does not know them never sees one.
  *
  * A frame is 13 bytes: a start byte with the top bit set (no byte of a status
  * line has it), 88 bits of values packed first value first, highest bit first,
  * and the CRC-8 of the command frames over the 12 bytes before it.
  *
- *   start   1 k k s s s s s    k: 0 data 50 a second, 1 data 25 a second, 2 state
- *                              s: data: the tick it was made in, / 4 or / 8, modulo 32; state: 0
+ *   start   1 k k s s s s s    k: 0 data 50 a second, 1 data 25 a second, 2 state, 3 the law
+ *                              s: data: the tick it was made in, / 4 or / 8, modulo 32; state and law: 0
  *
  * The tick makes the frames and puts them in a queue; the main loop sends them
  * (app/main.c). A full queue drops the newest frame, and the count in the
@@ -23,7 +24,8 @@
 #include "modules.h"
 
 #define KIND_STATE     2u
-#define STATE_TICKS    TICK_HZ   /* the state once a second, and at once after a change of mode */
+#define KIND_LAW       3u
+#define STATE_TICKS    TICK_HZ   /* one slow frame a second: the state, in odd seconds the law; the state at once after a change of mode */
 #define FLY_PER_CODE   5         /* encoder counts a tick for a quarter unit */
 #define DRIVE_CODES    4         /* codes for one count a tick */
 #define FLY_CMD_STEP   56        /* PWM for one code: 63 codes are 3528 */
@@ -130,6 +132,31 @@ static void state_frame(const fast_in_t *in)
     fd.state_told = true;
 }
 
+/* What the control law learned and is about (control_told_t): the link carries no byte more for it, it takes every other state frame's place. */
+static void law_frame(const fast_in_t *in)
+{
+    const control_told_t *k = &in->told;
+    packer_t p;
+    begin(&p, KIND_LAW, 0);
+    put(&p, k->phase > 15u ? 15u : k->phase, 4);
+    put(&p, k->asked & 15u, 4);
+    put(&p, k->age > 63u ? 63u : k->age, 6);
+    put(&p, k->sweeps > 7u ? 7u : k->sweeps, 3);
+    put_signed(&p, k->to_go, 12);
+    put_signed(&p, k->plan_common, 8);
+    put_signed(&p, k->plan_speed, 8);
+    put(&p, k->grip, 8);
+    put(&p, k->creep > 127u ? 127u : k->creep, 7);
+    put(&p, k->stop_cost > 63u ? 63u : k->stop_cost, 6);
+    put(&p, k->gentle > 15u ? 15u : k->gentle, 4);
+    put(&p, k->strength > 63u ? 63u : k->strength, 6);
+    put(&p, k->steering > 127u ? 127u : k->steering, 7);
+    put(&p, k->tyre > 31u ? 31u : k->tyre, 5);
+    queue(&p);
+}
+
+bool fast_law_due(uint32_t tick) { return tick % STATE_TICKS == 0u && ((tick / STATE_TICKS) & 1u) != 0u; }
+
 void fast_tick(const fast_in_t *in)
 {
     const uint8_t ticks = in->level == FAST_50 ? 4u : 8u;
@@ -144,7 +171,9 @@ void fast_tick(const fast_in_t *in)
     if (fd.level == FAST_OFF) { return; }
 
     if (in->sample_late && fd.late < 7u) { fd.late++; }
-    if (!fd.state_told || in->tick % STATE_TICKS == 0u || in->mode != fd.mode_told) { state_frame(in); }
+    if (!fd.state_told || in->mode != fd.mode_told) { state_frame(in); }
+    else if (fast_law_due(in->tick)) { law_frame(in); }
+    else if (in->tick % STATE_TICKS == 0u) { state_frame(in); }
 
     fd.fly_a += in->enc_fly_a;
     fd.fly_b += in->enc_fly_b;

@@ -350,6 +350,12 @@ public sealed class SessionRecorder : IDisposable
                             .Add("tick", state.Tick).Add("mode", state.Mode).Add("reason", state.Reason).Add("battery_v", state.Battery).Add("yaw", state.Heading)
                             .Add("est_roll", state.BalanceRoll).Add("est_pitch", state.BalancePitch).Add("late", state.Late));
                         break;
+                    case FastLawFrame law:
+                        WriteLocked(session, "fl", line => line
+                            .Add("tick", law.Tick).Add("phase", law.Phase).Add("asked", law.Asked).Add("phase_s", law.PhaseSeconds).Add("sweeps", law.Sweeps)
+                            .Add("to_go", law.ToGo).Add("plan_common", law.PlanCommon).Add("plan_speed", law.PlanSpeed).Add("grip", law.Grip).Add("creep", law.Creep)
+                            .Add("stop_cost", law.StopCost).Add("gentle", law.Gentle).Add("strength", law.Strength).Add("steering", law.Steering).Add("tyre", law.Tyre));
+                        break;
                 }
             }
         }
