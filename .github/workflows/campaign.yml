@@ -19,7 +19,7 @@ jobs:
   firmware-host:
     name: Firmware host and model tests (${{ matrix.cc }})
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -37,7 +37,7 @@ jobs:
         env:
           CC: ${{ matrix.cc }}
         run: python3 firmware/scripts/host_tests.py --sanitize
-        timeout-minutes: 10
+        timeout-minutes: 30 # M20 and M6 play 20 sets of noise since F5: 9 minutes with clang, more than 10 with gcc
 
   firmware-model:
     name: Firmware control margins and Monte Carlo
