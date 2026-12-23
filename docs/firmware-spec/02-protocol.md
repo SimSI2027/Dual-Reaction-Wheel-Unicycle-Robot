@@ -163,7 +163,7 @@ A:<roll>B:<pitch>C:<volts>VD:<fly A>E:<fly B>F:<drive>G<g>H<h>I<i>J<j>K<k>;
 | 4 | flywheel command at its limit too long | 23 | start refused: battery under 23.0 V, or USB power only |
 | 5 | drive wheel too fast | 24 | start refused: angles not settled since power-on |
 | 6 | drive command at its limit too long | 25 | start refused: saving |
-| 7 | no valid frame for 3 s | 26 | start refused: no live link (*new*) |
+| 7 | no valid frame for 1.0 s (3.0 s until 2.1.1) | 26 | start refused: no live link (*new*) |
 | 8 | angle sensor data missing, frozen or jumping | 27 | start refused: hardware fault (*new*) |
 | 9 | reset by the watchdog | | |
 | 10 | control step late | | |
@@ -219,9 +219,12 @@ Short binary frames between the status lines: the angles, the heading, the three
 every switch-on. Nothing of the 1.x interface changes, and an app that does not ask never receives one byte of it.
 
 - **PR-19** *Asking.* Command `60` shows page 5, as ever. A command `60` that arrives **less than 1 s after the command `60` before it, while page 5 is
-  shown**, steps the fast data to its next level: off → 50 frames a second → 25 a second → off. So two commands `60` within a second switch it on, and
-  two more change the rate. A command `60` at any other time only shows the page and leaves the level alone. The fast data ends, and its queue is
-  emptied, when the page changes (key 8, command `61`), when no valid frame came for 3.0 s (the time of SF-6: the app is gone), and with every reset.
+  shown**, steps the fast data to its next level: off → 25 frames a second → 50 a second → off (from 2.2.0, F6: the rate that leaves half the link
+  free comes first; until 2.1.1 it was off → 50 → 25 → off). So two commands `60` within a second switch it on, and two more change the rate. An app
+  asks until the rate it wants arrives, so it needs not know the order. A command `60` at any other time only shows the page and leaves the level
+  alone. The fast data ends, and its queue is emptied, when the page changes (key 8, command `61`), when no valid frame came for 3.0 s (the app is
+  gone; until 2.1.1 this was also the time of SF-6, which is 1.0 s from 2.2.0: the frames go on for two seconds after such a stop and tell the fall),
+  and with every reset.
   The event of command `60` on USB carries the level as its argument. No app that only reads its pages sends `60` twice within a second; one that did
   would get its status lines between frames it cannot read.
 - **PR-20** *Sending.* The status line keeps its form and its rate of 5 a second, and is always sent in one piece: a line that is due goes before

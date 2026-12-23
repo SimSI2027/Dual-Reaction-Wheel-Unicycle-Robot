@@ -90,6 +90,9 @@ public sealed partial class SafetyController : IDisposable
     private OwedStop? _marked; // what the marker says
     private DateTimeOffset _owedSince;
     private int _linkSession;
+    private readonly List<(IBikeLink Link, long Began, string Text)> _unanswered = []; // writes the app stopped waiting for, until their answer or failure comes
+    private IBikeLink? _deadLine; // the link to close and make again, once outside the lock
+    private bool _remade; // the app closed the link itself, to make it again
     private bool _disposed;
 
     public SafetyController(
@@ -473,6 +476,7 @@ public sealed partial class SafetyController : IDisposable
     private void Run(Action<long> change)
     {
         (IBikeLink Link, DriveFrame Frame, string Reason)? send;
+        IBikeLink? dead;
         lock (_gate)
         {
             var now = _time.GetTimestamp();
@@ -487,10 +491,16 @@ public sealed partial class SafetyController : IDisposable
             {
                 send = FailSafeLocked(now, ex);
             }
+
+            (dead, _deadLine) = (_deadLine, null);
         }
 
         SyncMarker(); // before the frame that makes a stop owed goes out
-        if (send is { } s)
+        if (dead is not null)
+        {
+            _connection.Remake(dead, "a frame got no answer for 1 s");
+        }
+        else if (send is { } s)
         {
             _ = SendAsync(s.Link, s.Frame, s.Reason);
         }
@@ -574,6 +584,13 @@ public sealed partial class SafetyController : IDisposable
 
             _current = DriveCommand.Stop;
             return null;
+        }
+
+        WatchLineLocked(link, now);
+        if (_deadLine is not null)
+        {
+            _current = DriveCommand.Stop;
+            return null; // nothing more is handed to a dead line; what is owed goes out on the new one
         }
 
         if (_gainsState != GainsState.Working)
@@ -719,24 +736,29 @@ public sealed partial class SafetyController : IDisposable
         Task? write = null;
         try
         {
-            using var timeout = new CancellationTokenSource(SafetyLimits.WriteTimeout, _time);
-            write = link.WriteFrameAsync(frame, timeout.Token);
+            // The write itself is not cancelled: Bluetooth would keep it in its line all the same, and so its task tells when that
+            // line is free again (WatchUnanswered). Only the wait for it ends.
+            write = link.WriteFrameAsync(frame, CancellationToken.None);
             await write.WaitAsync(SafetyLimits.WriteTimeout, _time, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            error = ex;
+            error = ex is OperationCanceledException ? new TimeoutException(NoAnswer) : ex;
 
             // A write we stopped waiting for can still fail later; observe it so it never surfaces
             // as an unobserved task exception (which the app answers with an emergency stop).
             _ = write?.ContinueWith(
                 static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+            if (error is TimeoutException && write is { IsCompleted: false })
+            {
+                WatchUnanswered(link, write, began, frame.Text);
+            }
         }
 
         NoteFrame(new FrameNote(number, frame, reason)
         {
             Done = true, Took = _time.GetElapsedTime(began),
-            Error = error is null ? null : error is TimeoutException ? "no answer within 500 ms" : error.Message,
+            Error = error is null ? null : error is TimeoutException ? NoAnswer : error.Message,
         });
         try
         {
@@ -754,6 +776,60 @@ public sealed partial class SafetyController : IDisposable
             Run(_ => throw new InvalidOperationException("write result handling failed", ex));
         }
     }
+
+    /// <summary>
+    /// The app stopped waiting for this write, but Bluetooth has not: it is still the one write under way, and every later one waits
+    /// behind it. Remembered until its answer or its failure comes; <see cref="WatchLineLocked"/> closes the link if neither does.
+    /// </summary>
+    private void WatchUnanswered(IBikeLink link, Task write, long began, string text)
+    {
+        var entry = (link, began, text);
+        lock (_gate)
+        {
+            _unanswered.Add(entry);
+        }
+
+        _ = write.ContinueWith(
+            t =>
+            {
+                lock (_gate)
+                {
+                    if (_unanswered.Remove(entry) && t.IsCompletedSuccessfully && ReferenceEquals(link, _link))
+                    {
+                        _journal.Add(EventCategory.Transmit, EventSeverity.Warning, $"Answered late: {text}",
+                            string.Create(CultureInfo.InvariantCulture, $"after {_time.GetElapsedTime(began).TotalMilliseconds:0} ms; the line is free again"));
+                    }
+                }
+            },
+            CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
+
+    /// <summary>
+    /// A write on this link has had no answer for <see cref="SafetyLimits.LineDeadAfter"/>: the line is taken, and every stop would
+    /// wait behind it. The link is closed and made again, with the stop owed as after any loss.
+    /// </summary>
+    private void WatchLineLocked(IBikeLink link, long now)
+    {
+        if (_deadLine is not null)
+        {
+            return;
+        }
+
+        foreach (var (owner, began, text) in _unanswered)
+        {
+            if (ReferenceEquals(owner, link) && _time.GetElapsedTime(began, now) >= SafetyLimits.LineDeadAfter)
+            {
+                _deadLine = link;
+                _remade = true;
+                _journal.Add(EventCategory.Safety, EventSeverity.Error, "No answer for 1 s: the link is closed and made again",
+                    $"{text} was not answered. Bluetooth sends nothing more until it is, or until 30 s are over; a new connection has a free line{(_stopConfirmed ? string.Empty : ", and the stop goes out on it first")}");
+                return;
+            }
+        }
+    }
+
+    /// <summary>What a write that was given up is called, in the journal and in the recordings.</summary>
+    private static readonly string NoAnswer = string.Create(CultureInfo.InvariantCulture, $"no answer within {SafetyLimits.WriteTimeout.TotalMilliseconds:0} ms");
 
     private void Completed(IBikeLink link, DriveFrame frame, string reason, Exception? error)
     {
@@ -805,7 +881,7 @@ public sealed partial class SafetyController : IDisposable
             else
             {
                 _lastSent = null;
-                var message = error is TimeoutException ? "no answer within 500 ms" : error.Message;
+                var message = error is TimeoutException ? NoAnswer : error.Message;
                 _journal.Add(EventCategory.Transmit, EventSeverity.Error, $"TX failed: {frame.Text}", message);
                 if (_armed)
                 {

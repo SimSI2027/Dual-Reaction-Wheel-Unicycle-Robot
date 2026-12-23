@@ -242,15 +242,19 @@ public sealed class SimulatedUnicycleTests
     /// from arming to the end, none lost, and the heading through the pattern's turns, which the status line never carried.
     /// </summary>
     [Theory]
-    [InlineData(204, true, 50)]
-    [InlineData(204, false, 0)]
-    [InlineData(203, true, 0)]
-    public void The_pattern_is_played_with_the_fast_data_and_its_heading(int version, bool wanted, int rate)
+    [InlineData(204, true, 50, 50)]
+    [InlineData(204, true, 25, 25)]
+    [InlineData(220, true, 25, 25)] // as the app asks unless told otherwise (F6)
+    [InlineData(220, true, 50, 50)]
+    [InlineData(204, false, 50, 0)]
+    [InlineData(203, true, 50, 0)]
+    public void The_pattern_is_played_with_the_fast_data_and_its_heading(int version, bool wanted, int most, int rate)
     {
         using var w = new World();
         w.Board(version);
         w.Safety.SetOpenFirmware(true);
         Assert.True(w.Safety.SetFastData(wanted));
+        Assert.True(w.Safety.SetFastDataMost(most));
         var frames = new List<FastDataFrame>();
         w.Telemetry.PacketDecoded += (_, p) =>
         {
@@ -278,9 +282,12 @@ public sealed class SimulatedUnicycleTests
         }
 
         var running = frames.Where(f => f.PwmA != 0 || f.PwmB != 0).ToList();
-        Assert.InRange(running.Count, 50 * 120, 50 * 200); // the pattern takes about three minutes
+        // The rate that needs a second pair comes after the other one: 25 a second on a firmware before 2.2.0, 50 from it on.
+        running = running.SkipWhile(f => f.Every != 200 / rate).ToList();
+
+        Assert.InRange(running.Count, rate * 120, rate * 200); // the pattern takes about three minutes
         Assert.Equal(0, frames.Sum(f => f.Lost));
-        Assert.All(running.Zip(running.Skip(1)), pair => Assert.Equal(4, pair.Second.Tick!.Value - pair.First.Tick!.Value));
+        Assert.All(running.Zip(running.Skip(1)), pair => Assert.Equal(200 / rate, pair.Second.Tick!.Value - pair.First.Tick!.Value));
         var headings = running.Select(f => f.Heading!.Value).ToList();
         Assert.InRange(headings[^1] - headings[0], 350, 370); // left, right and four times left by 90 degrees
         Assert.InRange(headings.Max() - headings.Min(), 350, 380);

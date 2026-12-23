@@ -213,7 +213,8 @@ void sup_step(sup_t *sup, const sup_in_t *in, sup_out_t *out)
     /* 4. The rules while the motors are on; a trip stops in this same tick. */
     if (sup_motors_on(sup)) {
         fw_reason_t trip = sf_run_step(&sup->run, s);
-        if (trip == REASON_NONE && sup->link_age >= SF6_LINK_TICKS) { trip = REASON_LINK; } /* SF-6 */
+        /* SF-6: no valid frame for 1.0 s, and the run that old: a start by the button, with a frame up to 1.0 s back (SF-13), gets as long as any. */
+        if (trip == REASON_NONE && sup->link_age >= SF6_LINK_TICKS && sup->run_ticks >= SF6_LINK_TICKS) { trip = REASON_LINK; }
         if (trip != REASON_NONE) {
             end_run(sup, out, MODE_FAULT_HOLD, trip, SUP_SRC_FIRMWARE);
         } else {

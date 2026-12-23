@@ -116,7 +116,7 @@ int main(void)
     tick_with(START, 5); /* also when it was there before the start */
     CHECK(!out.motors.enable);
 
-    /* dead-man through the whole tick: 3.0 s without a frame (SF-6) */
+    /* dead-man through the whole tick: 1.0 s without a frame (SF-6) */
     power_on();
     tick_with(START, 5);
     ticks(SF6_LINK_TICKS - 1);
@@ -167,7 +167,7 @@ int main(void)
         CHECK_EQ(last_event_id, EVENT_SETTINGS);
     }
 
-    /* PR-19 through the whole tick: asked for twice, the frames tell what the USB frame of the same tick tells; gone 3 s after the last frame */
+    /* PR-19 through the whole tick: asked for, the frames tell what the USB frame of the same tick tells; gone 3 s after the last frame */
     {
         uint8_t frames[64], flags_cmd[8] = {0x79, 0x78, 0x60, 0, 0, 0, 0x0A, 0x0D};
         int data = 0;
@@ -182,6 +182,8 @@ int main(void)
         CHECK_EQ(fw_fast_take(frames, sizeof frames), FAST_FRAME_SIZE); /* the state, in the tick it came on */
         CHECK_EQ(frames[0], 0xC0);
         CHECK_EQ((frames[4] >> 5) & 7, MODE_RUNNING);
+        tick_with(flags_cmd, 8); /* and a third: from 25 a second to 50 */
+        fw_fast_take(frames, sizeof frames);
         for (int i = 0; i < 400; i++) {
             if (i % 40 == 0) { const uint8_t released[6] = {0x79, 0x64, 0xFF, 0xFF, 0x0A, 0x0D}; tick_with(released, 6); } else { tick(); }
             const uint16_t n = fw_fast_take(frames, sizeof frames);
@@ -203,10 +205,16 @@ int main(void)
             }
         }
         CHECK(data == 99 || data == 100); /* 2 s; the first stretch may have been a short one */
-        ticks(SF6_LINK_TICKS + 10); /* the app is gone: the run ends by SF-6, and so does the fast data */
+        ticks(SF6_LINK_TICKS + 10); /* the app is gone: the run ends by SF-6 after 1.0 s, ... */
+        fw_status(&s);
+        CHECK_EQ(s.reason, REASON_LINK);
+        fw_fast_take(frames, sizeof frames);
+        ticks(100);
+        CHECK(fw_fast_take(frames, sizeof frames) > 0); /* ... and the fast data still tells what follows, ... */
+        ticks(FAST_LINK_TICKS - SF6_LINK_TICKS - 110 + 10);
         fw_fast_take(frames, sizeof frames);
         ticks(400);
-        CHECK_EQ(fw_fast_take(frames, sizeof frames), 0);
+        CHECK_EQ(fw_fast_take(frames, sizeof frames), 0); /* ... until 3.0 s after the last frame (PR-19) */
         fw_status(&s);
         CHECK_EQ(s.page, PAGE_ALL_FLAGS);
     }

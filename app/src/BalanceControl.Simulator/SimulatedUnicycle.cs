@@ -358,10 +358,11 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
         switch (command)
         {
             case 0x60:
-                // Again within a second while page 5 is shown: the next rate of the fast data (off, 50, 25, off). One by itself only shows the page.
+                // Again within a second while page 5 is shown: the next rate of the fast data. One by itself only shows the page.
+                // From 2.2.0: off, 25, 50, off; before it the 50 came first. (_fast: 1 is 50 a second, 2 is 25.)
                 if (_version >= UnicycleFirmware.FirstWithFastData && argument == 0 && _extraPage == 5 && _flagsAsked && _sinceFlags < 1)
                 {
-                    _fast = (_fast + 1) % 3;
+                    _fast = _version >= UnicycleFirmware.FirstWithShortDeadMan ? _fast switch { 0 => 2, 2 => 1, _ => 0 } : (_fast + 1) % 3;
                     _fastStateTold = _fastTold = false;
                 }
 
@@ -871,7 +872,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
     {
         _frameAge += dt;
         _stickAge += dt;
-        if (_frameAge >= 3)
+        if (_frameAge >= UnicycleFirmware.DeadManOf(_version).TotalSeconds)
         {
             _started = false;
             _reason = 7;

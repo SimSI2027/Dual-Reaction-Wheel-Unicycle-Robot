@@ -88,9 +88,12 @@ public sealed record AppSettings
 
     /// <summary>
     /// Experimental: while armed, an open firmware from 2.0.4 on is asked for its fast data over Bluetooth (heading, wheel speeds, motor
-    /// commands, 50 times a second), which is what the USB cable carried. Needs <see cref="OpenFirmware"/>.
+    /// commands, 25 times a second), which is what the USB cable carried. Needs <see cref="OpenFirmware"/>.
     /// </summary>
     public bool FastData { get; init; }
+
+    /// <summary>Experimental: the fast data 50 times a second, which fills the robot's link. Needs <see cref="FastData"/>.</summary>
+    public bool FastDataFull { get; init; }
 
     /// <summary>Experimental: hands-on tests led by voice.</summary>
     public bool TestConductor { get; init; }
@@ -114,6 +117,7 @@ public sealed record AppSettings
     {
         ["experimental_fw2"] = OpenFirmware,
         ["fast_data"] = FastData,
+        ["fast_data_50"] = FastDataFull,
         ["test_conductor"] = TestConductor,
         ["countdown_start"] = CountdownStart,
         ["bench_day"] = BenchDay,

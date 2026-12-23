@@ -214,7 +214,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     out->usb_len = telemetry_tick(&tin, &out->usb);
 
     /* PR-19: the same tick for the Bluetooth link, if an app asked for it and is still there. */
-    if (sup.link_age >= SF6_LINK_TICKS) { commands_link_lost(); }
+    if (sup.link_age >= FAST_LINK_TICKS) { commands_link_lost(); }
     fin.att = &att;
     fin.enc_fly_a = in->enc_fly_a;
     fin.enc_fly_b = in->enc_fly_b;

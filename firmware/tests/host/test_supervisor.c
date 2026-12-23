@@ -290,11 +290,12 @@ static void test_stop(void)
 
 static void test_dead_man(void)
 {
-    /* SF-6, H2: counted from the start command; 2.995 s no stop, 3.000 s stop with reason 7 */
+    /* SF-6, H2: counted from the start command; 0.995 s no stop, 1.000 s stop with reason 7 (2.2.0; 3.0 s before) */
+    CHECK_EQ(SF6_LINK_TICKS, 200);
     ready(); CHECK_EQ(start(), 0);       /* the frame and its tick: T */
-    ticks(SF6_LINK_TICKS - 1);           /* T+1 to T+599 */
+    ticks(SF6_LINK_TICKS - 1);           /* T+1 to T+199 */
     CHECK(out.motors_on);
-    tick();                              /* T+600 */
+    tick();                              /* T+200 */
     CHECK(!out.motors_on); CHECK_EQ(out.mode, MODE_FAULT_HOLD); CHECK_EQ(sup.reason, REASON_LINK);
     CHECK(has_event(SUP_EV_RUN_ENDED, REASON_LINK));
 
@@ -303,9 +304,13 @@ static void test_dead_man(void)
     for (int i = 0; i < 20; i++) { ticks(SF6_LINK_TICKS - 1); sup_on_valid_frame(&sup); }
     CHECK(out.motors_on);
 
-    /* started by the button with a 1.0 s old frame: the 3.0 s still count from that frame */
+    /* started by the button with a 1.0 s old frame (SF-13 allows that): the run gets its 1.0 s all the same, then it ends */
     ready(); ticks(START_LINK_TICKS); sup_button_click(&sup); tick(); CHECK(out.motors_on);
-    ticks(SF6_LINK_TICKS - START_LINK_TICKS - 1); CHECK(out.motors_on);
+    ticks(SF6_LINK_TICKS - 1); CHECK(out.motors_on);
+    tick(); CHECK(!out.motors_on); CHECK_EQ(sup.reason, REASON_LINK);
+    /* and a frame in that second keeps it, like any other */
+    ready(); ticks(START_LINK_TICKS); sup_button_click(&sup); tick(); CHECK(out.motors_on);
+    ticks(SF6_LINK_TICKS - 1); sup_on_valid_frame(&sup); ticks(SF6_LINK_TICKS); CHECK(out.motors_on);
     tick(); CHECK(!out.motors_on); CHECK_EQ(sup.reason, REASON_LINK);
 }
 

@@ -13,8 +13,18 @@ public static class SafetyLimits
     /// <summary>No input report for this long means stop.</summary>
     public static readonly TimeSpan InputTimeout = TimeSpan.FromMilliseconds(300);
 
-    /// <summary>A write that is not acknowledged within this time has failed.</summary>
-    public static readonly TimeSpan WriteTimeout = TimeSpan.FromMilliseconds(500);
+    /// <summary>
+    /// A write that is not answered within this time has failed. Twice the slowest answer on record (153 ms of 9331 frames,
+    /// firmware/scripts/link_gaps.py; 500 ms until F6): the sooner a dead line is known, the sooner it is made again.
+    /// </summary>
+    public static readonly TimeSpan WriteTimeout = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>
+    /// A write that has had no answer for this long: the link is closed and made again. Bluetooth sends one write with response at a
+    /// time and waits 30 s for its answer; until then every later frame, a stop too, waits behind it (bench day 8, run 3), and only a
+    /// new connection has a free line. Six times the slowest answer on record, so a slow answer is not taken for a lost one.
+    /// </summary>
+    public static readonly TimeSpan LineDeadAfter = TimeSpan.FromSeconds(1);
 
     /// <summary>How often the controller evaluates its state.</summary>
     public static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(20);

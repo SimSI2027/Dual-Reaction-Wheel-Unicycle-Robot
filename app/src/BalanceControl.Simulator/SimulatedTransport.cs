@@ -73,6 +73,9 @@ public sealed class SimulatedTransport : IBikeTransport, IDisposable
     /// <summary>The next <paramref name="count"/> writes fail, as on a flaky Bluetooth link.</summary>
     public int FailNextWrites { get; set; }
 
+    /// <summary>Answers that never come or come late, and a link that is full (F6). They stay through a new connection, but for the one lost answer.</summary>
+    public SimulatedLinkFaults Faults { get; } = new();
+
     public Task<TransportAvailability> CheckAvailabilityAsync(CancellationToken cancellationToken) =>
         Task.FromResult(TransportAvailability.Ready);
 
@@ -161,11 +164,64 @@ public sealed class SimulatedTransport : IBikeTransport, IDisposable
     }
 }
 
-/// <summary>A connection to a simulated robot. Writes go to its firmware-like parser.</summary>
+/// <summary>
+/// What can go wrong on the way between the PC and the robot's Bluetooth module (F6; bench day 8, run 3). The simulated link follows Bluetooth's
+/// own rule for a write with response: one at a time. The next is sent only when the one before was answered, so an answer that never comes holds
+/// every later write back, and <see cref="GivenUpAfter"/> later Bluetooth drops the link. The app giving up its wait frees nothing: only a new
+/// connection has a free line.
+/// </summary>
+public sealed class SimulatedLinkFaults
+{
+    /// <summary>How long Bluetooth waits for an answer before it drops the link (the attribute protocol's rule).</summary>
+    public static readonly TimeSpan GivenUpAfter = TimeSpan.FromSeconds(30);
+
+    /// <summary>The answer to this write, counted from now (1: the next), never comes. 0: every write is answered.</summary>
+    public int LoseAnswerOfWrite { get; set; }
+
+    /// <summary>The frame whose answer is lost reaches the robot all the same (the answer was lost, not the frame).</summary>
+    public bool LostAnswersFrameArrives { get; set; }
+
+    /// <summary>A slow link: every frame arrives this much later, and its answer as much later again.</summary>
+    public TimeSpan Slow { get; set; }
+
+    /// <summary>
+    /// A full link. Bytes a second the radio carries from the robot to the PC; 0: no limit. What the robot sends beyond it waits in its
+    /// Bluetooth module, which holds <see cref="ModuleHolds"/> bytes: the answer to a write waits there behind the data, and when the module is full
+    /// the newest bytes, an answer among them, are lost. A model of the cheapest kind of module, not a measurement of the robot's.
+    /// </summary>
+    public int RadioCarries { get; set; }
+
+    public int ModuleHolds { get; set; } = 256;
+
+    /// <summary>Bytes waiting in the module now.</summary>
+    public int Waiting { get; internal set; }
+
+    /// <summary>Bytes of the robot's data that the full module dropped.</summary>
+    public long DataLost { get; internal set; }
+
+    /// <summary>Answers that the full module dropped.</summary>
+    public int AnswersLost { get; internal set; }
+
+    /// <summary>Writes that wait behind one that was not answered.</summary>
+    public int HeldBack { get; internal set; }
+}
+
+/// <summary>A connection to a simulated robot. Writes go to its firmware-like parser, one at a time as Bluetooth sends them.</summary>
 public sealed class SimulatedBikeLink : IBikeLink
 {
+    private static readonly TimeSpan RadioStep = TimeSpan.FromMilliseconds(20);
+
+    /// <summary>The room an answer needs in a full module.</summary>
+    private const int AnswerBytes = 5;
+
     private readonly SimulatedTransport _transport;
     private readonly ISimulatedDevice _device;
+    private readonly object _line = new();
+    private readonly Queue<byte[]> _module = new(); // the robot's bytes that wait for the radio; an empty array stands for an answer
+    private readonly List<TaskCompletionSource<bool>> _answers = [];
+    private Task _last = Task.CompletedTask; // the write under way, with those that wait behind it
+    private ITimer? _radio;
+    private double _credit;
     private bool _connected = true;
 
     internal SimulatedBikeLink(SimulatedTransport transport, ISimulatedDevice device, DiscoveredBike bike)
@@ -187,7 +243,7 @@ public sealed class SimulatedBikeLink : IBikeLink
 
     public event EventHandler<ConnectionLostEventArgs>? ConnectionLost;
 
-    public async Task WriteFrameAsync(DriveFrame frame, CancellationToken cancellationToken)
+    public Task WriteFrameAsync(DriveFrame frame, CancellationToken cancellationToken)
     {
         if (!_connected)
         {
@@ -199,10 +255,47 @@ public sealed class SimulatedBikeLink : IBikeLink
             throw new LinkException("This device is monitor only: there is no transmit path.");
         }
 
-        var latency = _transport.Bike.Options.WriteLatency;
+        Task write;
+        lock (_line)
+        {
+            write = _last = SendInTurnAsync(_last, frame);
+        }
+
+        if (write.IsCompleted || !cancellationToken.CanBeCanceled)
+        {
+            return write;
+        }
+
+        // Whoever stops waiting takes nothing out of the line: the write stays where it is, and its end is looked at here.
+        _ = write.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        return write.WaitAsync(cancellationToken);
+    }
+
+    private async Task SendInTurnAsync(Task before, DriveFrame frame)
+    {
+        var faults = _transport.Faults;
+        if (!before.IsCompleted)
+        {
+            faults.HeldBack++;
+            try
+            {
+                await before.ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                // Whatever became of the write before: this one is next.
+            }
+            finally
+            {
+                faults.HeldBack--;
+            }
+        }
+
+        var time = _transport.Time;
+        var latency = _transport.Bike.Options.WriteLatency + faults.Slow;
         if (latency > TimeSpan.Zero)
         {
-            await Task.Delay(latency, _transport.Time, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(latency, time).ConfigureAwait(false);
         }
 
         if (_transport.FailNextWrites > 0)
@@ -216,7 +309,34 @@ public sealed class SimulatedBikeLink : IBikeLink
             throw new LinkException("Not connected.");
         }
 
-        _device.Receive(frame.Bytes.Span);
+        var lost = faults.LoseAnswerOfWrite > 0 && --faults.LoseAnswerOfWrite == 0;
+        if (!lost || faults.LostAnswersFrameArrives)
+        {
+            _device.Receive(frame.Bytes.Span);
+        }
+
+        if (!lost && faults.RadioCarries > 0)
+        {
+            lost = !await AnswerThroughModuleAsync().ConfigureAwait(false);
+        }
+
+        if (lost)
+        {
+            // No answer: Bluetooth sends nothing more on this connection, and drops it when its patience is over.
+            await Task.Delay(SimulatedLinkFaults.GivenUpAfter, time).ConfigureAwait(false);
+            if (_connected)
+            {
+                Close();
+                ConnectionLost?.Invoke(this, new ConnectionLostEventArgs("The simulated link dropped: a write got no answer for 30 s."));
+            }
+
+            throw new LinkException("The write was not answered.");
+        }
+
+        if (faults.Slow > TimeSpan.Zero)
+        {
+            await Task.Delay(faults.Slow, time).ConfigureAwait(false);
+        }
     }
 
     public ValueTask DisposeAsync()
@@ -225,11 +345,91 @@ public sealed class SimulatedBikeLink : IBikeLink
         return ValueTask.CompletedTask;
     }
 
+    // ---- a full link: the robot's bytes and the answers share the module and the radio ----
+
     private void OnPacket(byte[] packet)
     {
-        if (_connected)
+        if (!_connected)
+        {
+            return;
+        }
+
+        var faults = _transport.Faults;
+        if (faults.RadioCarries <= 0)
         {
             PacketReceived?.Invoke(this, new PacketReceivedEventArgs(packet));
+            return;
+        }
+
+        lock (_module)
+        {
+            _radio ??= _transport.Time.CreateTimer(_ => Carry(), null, RadioStep, RadioStep);
+            if (faults.Waiting + packet.Length > faults.ModuleHolds)
+            {
+                faults.DataLost += packet.Length;
+                return;
+            }
+
+            faults.Waiting += packet.Length;
+            _module.Enqueue(packet);
+        }
+    }
+
+    /// <summary>True when the answer got through; false when the module was full and dropped it.</summary>
+    private Task<bool> AnswerThroughModuleAsync()
+    {
+        var faults = _transport.Faults;
+        var answer = new TaskCompletionSource<bool>();
+        lock (_module)
+        {
+            if (faults.Waiting + AnswerBytes > faults.ModuleHolds)
+            {
+                faults.AnswersLost++;
+                return Task.FromResult(false);
+            }
+
+            _answers.Add(answer);
+            _module.Enqueue([]);
+        }
+
+        return answer.Task;
+    }
+
+    private void Carry()
+    {
+        var faults = _transport.Faults;
+        List<byte[]> carried = [];
+        List<TaskCompletionSource<bool>> answered = [];
+        lock (_module)
+        {
+            _credit = Math.Min(_credit + (faults.RadioCarries * RadioStep.TotalSeconds), Math.Max(faults.RadioCarries * RadioStep.TotalSeconds, 20));
+            while (_module.Count > 0 && _module.Peek().Length <= _credit)
+            {
+                var next = _module.Dequeue();
+                if (next.Length == 0)
+                {
+                    answered.Add(_answers[0]);
+                    _answers.RemoveAt(0);
+                    continue;
+                }
+
+                _credit -= next.Length;
+                faults.Waiting -= next.Length;
+                carried.Add(next);
+            }
+        }
+
+        foreach (var packet in carried)
+        {
+            if (_connected)
+            {
+                PacketReceived?.Invoke(this, new PacketReceivedEventArgs(packet));
+            }
+        }
+
+        foreach (var answer in answered)
+        {
+            answer.TrySetResult(true);
         }
     }
 
@@ -249,6 +449,13 @@ public sealed class SimulatedBikeLink : IBikeLink
         _connected = false;
         _device.PacketProduced -= OnPacket;
         _device.LinkDropped -= OnDropped;
+        _radio?.Dispose();
+        lock (_module)
+        {
+            _transport.Faults.Waiting = 0;
+            _module.Clear();
+        }
+
         _transport.Closed(this);
     }
 }

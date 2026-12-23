@@ -197,10 +197,11 @@ void commands_handle(const pp_frame_t *frame, sup_t *sup)
             if (frame->command == CC_PAGE_6) {
                 st.fast = FAST_OFF;
             } else {
-                /* PR-19: asked again within a second while page 5 is shown: fast data on, the slower rate, off. No app that only reads
-                   the page does that; one that does not know the fast data would lose its status lines among the frames. */
+                /* PR-19: asked again within a second while page 5 is shown: fast data on at 25 a second, at 50, off. The rate that leaves half
+                   the link free comes first (2.2.0; before it the 50). No app that only reads the page does that; one that does not know the
+                   fast data would lose its status lines among the frames. */
                 if (st.page == PAGE_ALL_FLAGS && st.flags_asked && sup->tick - st.flags_tick < FAST_AGAIN_TICKS) {
-                    st.fast = (uint8_t)((st.fast + 1u) % FAST_LEVELS);
+                    st.fast = st.fast == FAST_OFF ? FAST_25 : st.fast == FAST_25 ? FAST_50 : FAST_OFF;
                 }
                 st.flags_asked = true;
                 st.flags_tick = sup->tick;

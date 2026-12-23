@@ -266,7 +266,7 @@ treats the stock program exactly as before. What follows is the reworked firmwar
   | 4 | reaction wheel at full power too long | 23 | start refused: battery below 23.0 V |
   | 5 | drive wheel too fast | 24 | start refused: angles not settled since switch-on |
   | 6 | drive motor at full power too long | 25 | start refused: busy saving its settings |
-  | 7 | no command for 3 s (dead-man) | | |
+  | 7 | no command for 3 s (dead-man); 1 s from the open firmware 2.2.0 | | |
   | 8 | angle sensor data bad | | |
   | 9 | watchdog reset | | |
   | 10 | control loop late | | |
@@ -283,7 +283,7 @@ treats the stock program exactly as before. What follows is the reworked firmwar
 | Calm settings | written by the app after each switch-on | already there; the app writes nothing |
 | Balance zeros | 3.0 and 1.0, fixed in the app | read from page 4 and used for every angle check |
 | Start | taken whatever the posture | refused unless upright within 3°, still, wheels still, battery ≥ 23.0 V. The app sees every wheel read exactly 0 for 2.5 s (1.2 s and "no reaction wheel above 2" until 0.6.0), ends the run with a normal stop and reads the reason once the robot lies still |
-| Link lost | keeps its last command | motors off after 3 s without a command (its dead-man). The app says so and still does everything it did before |
+| Link lost | keeps its last command | motors off after 3 s without a command (its dead-man; 1 s from the open firmware 2.2.0). The app says so and still does everything it did before |
 | A held direction | holds until released | becomes "released" after 0.6 s without a repeat; the app repeats it anyway |
 | Its own limits | tilt 15°, battery | also reaction wheel speed (72 for 0.5 s, 85 at once), shown next to the app's limits |
 | After each run | nothing | once it lies still the app turns the four pages again and shows why the run ended and the zeros |

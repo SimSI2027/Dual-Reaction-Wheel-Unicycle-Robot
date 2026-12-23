@@ -130,3 +130,6 @@ jobs:
         run: |
           python3 firmware/scripts/delay_budget.py --check
           python3 firmware/scripts/delay_proof.py --check
+      - name: The link-loss stop and the app's write timeout fit every gap on record (F6)
+        if: success() || failure()
+        run: python3 firmware/scripts/link_gaps.py --check

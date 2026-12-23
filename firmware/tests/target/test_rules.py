@@ -200,8 +200,8 @@ def link_lost(r: Run) -> str:
     while r.k % 40 != 1:
         r.step()
     r.link = False
-    n = r.off_within(601, (7,))
-    need(n >= 598, f"after {n} ticks already")
+    n = r.off_within(201, (7,))
+    need(n >= 198, f"after {n} ticks already")
     return f"{n} ticks after the last frame"
 
 

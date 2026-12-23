@@ -25,6 +25,7 @@ public sealed partial class SafetyController
             _inFlight = false;
             _wasLive = false;
             _stopFailures = 0;
+            _remade = false;
             _stopRequested = false;
             _stopAcknowledged = false;
             var back = _lost?.Address == link.Bike.Address;
@@ -69,7 +70,9 @@ public sealed partial class SafetyController
             {
                 RequestStopLocked("reconnect");
                 _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Reconnected: sending stop",
-                    "The last stop was not confirmed before the link dropped.");
+                    _linkDownAt is { } down
+                        ? string.Create(CultureInfo.InvariantCulture, $"The last stop was not confirmed before the link dropped. The new link is up {_time.GetElapsedTime(down, now).TotalSeconds:0.0} s after the old one went.")
+                        : "The last stop was not confirmed before the link dropped.");
             }
             else
             {
@@ -113,8 +116,19 @@ public sealed partial class SafetyController
 
             _stopRequested = false;
             _lossAlert = null;
-            var retry = _connection.AutoReconnect ? " The app is reconnecting to send a stop." : string.Empty;
-            if (active && _stopConfirmed)
+            var remade = _remade;
+            _remade = false;
+            _unanswered.RemoveAll(u => ReferenceEquals(u.Link, link));
+            var retry = _connection.AutoReconnect || remade ? " The app is reconnecting to send a stop." : string.Empty;
+            if (remade && !_stopConfirmed)
+            {
+                // Its own doing, and said as such: the robot's data still came, only its answers did not.
+                RaiseAlertLocked(AlertLevel.Critical, "No answer from the robot",
+                    byItself.Length > 0
+                        ? $"A frame got no answer for a second, so the stop may not have arrived.{byItself} Switch it off now. The app has closed the Bluetooth link and is making it again to send the stop."
+                        : $"A frame got no answer for a second, so the stop may not have arrived, and the {name} keeps its last command. Switch it off now. The app has closed the Bluetooth link and is making it again to send the stop.");
+            }
+            else if (active && _stopConfirmed)
             {
                 // Started at its own button, or an acknowledged stop did not work.
                 OweStopLocked(link!);
@@ -136,7 +150,7 @@ public sealed partial class SafetyController
                     $"The {name} {(_stopAcknowledged ? "acknowledged its last stop" : "was not moved by the app: it had sent it no drive command")}. If it is moving, switch it off.");
             }
 
-            if (_connection.AutoReconnect)
+            if (_connection.AutoReconnect || remade)
             {
                 _lossAlert = _alert;
                 _lossText = _alert!.Message.Replace(retry, string.Empty, StringComparison.Ordinal);

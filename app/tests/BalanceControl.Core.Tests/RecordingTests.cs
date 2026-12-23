@@ -377,6 +377,7 @@ public sealed class RecordingTests : IDisposable
         rig.Open(204);
         (rig.Pages[0], rig.Pages[1], rig.Pages[2]) = ([720, 900, 600, 100, 10], [620, 560, 200, 250, 300], [60, 20, 10, 90, 25]);
         Assert.True(rig.Safety.SetFastData(true));
+        Assert.True(rig.Safety.SetFastDataMost(50));
         using var recorder = Record(rig);
         rig.Connect();
         rig.MeasureBalancePoint();
@@ -458,6 +459,7 @@ public sealed class RecordingTests : IDisposable
         rig.Open(211);
         (rig.Pages[0], rig.Pages[1], rig.Pages[2]) = ([720, 900, 600, 100, 10], [620, 560, 200, 250, 300], [60, 20, 10, 90, 25]);
         Assert.True(rig.Safety.SetFastData(true));
+        Assert.True(rig.Safety.SetFastDataMost(50));
         using var recorder = Record(rig);
         rig.Connect();
         rig.MeasureBalancePoint();

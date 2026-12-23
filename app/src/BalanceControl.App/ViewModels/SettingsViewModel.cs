@@ -120,6 +120,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Experimental: the fast data 50 times a second instead of 25.</summary>
+    [ObservableProperty] public partial bool FastDataFull { get; set; }
+
+    partial void OnFastDataFullChanged(bool value)
+    {
+        if (!_loading)
+        {
+            _settings.Update(s => s with { FastDataFull = value });
+        }
+    }
+
     /// <summary>Experimental: hands-on tests led by voice.</summary>
     [ObservableProperty] public partial bool TestConductor { get; set; }
 
@@ -289,6 +300,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         CueSoundOn = s.CueSound;
         OpenFirmware = s.OpenFirmware;
         FastData = s.FastData;
+        FastDataFull = s.FastDataFull;
         TestConductor = s.TestConductor;
         CountdownStart = s.CountdownStart;
         BenchDay = s.BenchDay;

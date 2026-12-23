@@ -183,6 +183,15 @@
                         </ui:CardControl.Header>
                         <ui:ToggleSwitch IsChecked="{Binding FastData}" AutomationProperties.Name="Fast data without the cable" />
                     </ui:CardControl>
+                    <ui:CardControl Margin="{StaticResource Gap.Below.XS}" IsEnabled="{Binding Live.IsArmed, Converter={StaticResource Not}}">
+                        <ui:CardControl.Icon>
+                            <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Pulse}" />
+                        </ui:CardControl.Icon>
+                        <ui:CardControl.Header>
+                            <ContentControl Content="{x:Static s:Experimental.FastDataFull}" ContentTemplate="{StaticResource ExperimentalText}" Focusable="False" />
+                        </ui:CardControl.Header>
+                        <ui:ToggleSwitch IsChecked="{Binding FastDataFull}" AutomationProperties.Name="Fast data at 50 a second" />
+                    </ui:CardControl>
                     <ui:CardControl Margin="{StaticResource Gap.Below.XS}">
                         <ui:CardControl.Icon>
                             <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Conductor}" />

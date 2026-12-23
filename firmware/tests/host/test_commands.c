@@ -312,13 +312,13 @@ static void test_fast_data(void)
 {
     ready(); CHECK_EQ(commands_state()->fast, FAST_OFF);
     command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_OFF); CHECK(reported(0x60, 0, 1));       /* once: the page, as ever */
-    ticks(40); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_50); CHECK(reported(0x60, FAST_50, 1));
+    ticks(40); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_25); CHECK(reported(0x60, FAST_25, 1)); /* 25 a second first (2.2.0) */
     CHECK(!refused()); CHECK_EQ(commands_state()->page, PAGE_ALL_FLAGS);
-    ticks(40); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_25);                            /* again: the slower rate */
+    ticks(40); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_50);                            /* again: the faster rate */
     ticks(40); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_OFF);                           /* again: off */
-    ticks(40); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_50);                            /* and round */
-    ticks(FAST_AGAIN_TICKS); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_50);             /* a second later: only the page, nothing changes */
-    ticks(FAST_AGAIN_TICKS - 1); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_25);         /* just within it */
+    ticks(40); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_25);                            /* and round */
+    ticks(FAST_AGAIN_TICKS); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_25);             /* a second later: only the page, nothing changes */
+    ticks(FAST_AGAIN_TICKS - 1); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_50);         /* just within it */
 
     /* an app that only reads its pages: 60, later 60 again, with or without other frames between: never on */
     ready(); command(0x60, 0); ticks(FAST_AGAIN_TICKS + 1); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_OFF);
@@ -330,17 +330,17 @@ static void test_fast_data(void)
     ready(); command(0x60, 1); command(0x60, 1); CHECK_EQ(commands_state()->fast, FAST_OFF); CHECK(refused()); /* an argument: not this command */
 
     /* it ends with page 5: key 8, command 61; and when the link is lost */
-    ready(); command(0x60, 0); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_50);
+    ready(); command(0x60, 0); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_25);
     key(8); CHECK_EQ(commands_state()->fast, FAST_OFF); CHECK_EQ(commands_state()->page, 1);
     command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_OFF);                                      /* the 60 before it is too far back in pages, not in time */
-    command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_50);
+    command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_25);
     command(0x61, 0); CHECK_EQ(commands_state()->fast, FAST_OFF); CHECK_EQ(commands_state()->page, PAGE_BELT);
     ready(); command(0x60, 0); command(0x60, 0); commands_link_lost(); CHECK_EQ(commands_state()->fast, FAST_OFF);
     CHECK_EQ(commands_state()->page, PAGE_ALL_FLAGS);                                                 /* the page stays, as before */
     /* everything else leaves it alone: the stick, a start, a stop, a turn, a refused command */
-    running(); command(0x60, 0); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_50);
+    running(); command(0x60, 0); command(0x60, 0); CHECK_EQ(commands_state()->fast, FAST_25);
     joystick(0x00, 0x2D); joystick(0xFF, 0xFF); tick(); command(0x10, 900); command(0x11, 0); command(0x99, 0); key(2); tick();
-    CHECK_EQ(commands_state()->fast, FAST_50);
+    CHECK_EQ(commands_state()->fast, FAST_25);
 }
 
 static void test_page_6(void)

@@ -1,0 +1,107 @@
+{
+ "all": {
+  "recordings": 14,
+  "frames_answered": 9331,
+  "frames_unanswered_first": 1,
+  "run_minutes": 35.0,
+  "answer_ms": {
+   "middle": 36.0,
+   "99_of_100": 74.0,
+   "999_of_1000": 98.0,
+   "slowest": [
+    114,
+    115,
+    142,
+    148,
+    153
+   ]
+  },
+  "gap_s": {
+   "middle": 0.24,
+   "99_of_100": 0.299,
+   "largest": [
+    0.42,
+    0.421,
+    0.439,
+    0.44,
+    0.44
+   ]
+  }
+ },
+ "with_fast_data": {
+  "recordings": 1,
+  "frames_answered": 2139,
+  "frames_unanswered_first": 1,
+  "run_minutes": 7.6,
+  "answer_ms": {
+   "middle": 37.0,
+   "99_of_100": 80.61999999999989,
+   "999_of_1000": 138.13600000000224,
+   "slowest": [
+    107,
+    114,
+    142,
+    148,
+    153
+   ]
+  },
+  "gap_s": {
+   "middle": 0.24,
+   "99_of_100": 0.4,
+   "largest": [
+    0.42,
+    0.42,
+    0.439,
+    0.44,
+    0.44
+   ]
+  }
+ },
+ "without_fast_data": {
+  "recordings": 13,
+  "frames_answered": 7192,
+  "frames_unanswered_first": 0,
+  "run_minutes": 27.5,
+  "answer_ms": {
+   "middle": 35.0,
+   "99_of_100": 64.0,
+   "999_of_1000": 89.09000000001106,
+   "slowest": [
+    97,
+    98,
+    98,
+    100,
+    115
+   ]
+  },
+  "gap_s": {
+   "middle": 0.24,
+   "99_of_100": 0.28,
+   "largest": [
+    0.4,
+    0.4,
+    0.4,
+    0.42,
+    0.421
+   ]
+  }
+ },
+ "unanswered": {
+  "2026-12-23-a": {
+   "after_answered_frames": 2139,
+   "then_unanswered": 22,
+   "link_dropped_s_after_it": 29.9
+  }
+ },
+ "limits": {
+  "firmware_link_loss_s": 1.0,
+  "app_write_timeout_s": 0.3,
+  "app_rhythm_s": 0.42,
+  "largest_gap_on_record_s": 0.44,
+  "slowest_answer_on_record_ms": 153,
+  "firmware_time_over_largest_gap": 2.27,
+  "longest_gap_the_app_still_calls_answered_s": 0.72,
+  "write_timeout_over_slowest_answer": 1.96
+ },
+ "bad": []
+}

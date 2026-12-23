@@ -37,6 +37,15 @@ public sealed class ConnectionManager : IAsyncDisposable
     public static readonly TimeSpan ReconnectWindow = TimeSpan.FromSeconds(30);
     public static readonly TimeSpan ReconnectInterval = TimeSpan.FromSeconds(2);
 
+    /// <summary>
+    /// After the app closed a link itself (<see cref="Remake"/>), it waits this long before it connects again, so that Bluetooth has let
+    /// go of the old connection: one that is taken up again at once would still have the unanswered write in its line. Twice as long each
+    /// time it has to do so again within <see cref="RemakeMemory"/>, up to <see cref="RemakePauseMost"/>.
+    /// </summary>
+    public static readonly TimeSpan RemakePause = TimeSpan.FromMilliseconds(500);
+    public static readonly TimeSpan RemakePauseMost = TimeSpan.FromSeconds(4);
+    public static readonly TimeSpan RemakeMemory = TimeSpan.FromSeconds(20);
+
     private readonly object _gate = new();
     private readonly ITransportProvider _transports;
     private readonly TelemetryMonitor _telemetry;
@@ -51,6 +60,8 @@ public sealed class ConnectionManager : IAsyncDisposable
     private IDisposable? _held; // the right to control Bike; kept while reconnecting
     private long _lastMalformedLog;
     private long _packetFailures;
+    private long? _remadeAt;
+    private TimeSpan _remakePause;
 
     public ConnectionManager(
         ITransportProvider transports,
@@ -450,13 +461,25 @@ public sealed class ConnectionManager : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// The safety controller found the link useless for writes while the robot's data still arrives over it (F6: an unanswered write holds
+    /// every later one back for 30 s). It is closed and made again, whatever <see cref="AutoReconnect"/> says: only a new connection has
+    /// a free line, and a stop may be owed. In every other respect this is a lost link.
+    /// </summary>
+    internal void Remake(IBikeLink link, string reason) => Lost(link, reason, remake: true);
+
     private void OnLost(object? sender, ConnectionLostEventArgs e)
     {
-        if (sender is not IBikeLink link)
+        if (sender is IBikeLink link)
         {
-            return;
+            Lost(link, e.Reason, remake: false);
         }
+    }
 
+    private void Lost(IBikeLink link, string why, bool remake)
+    {
+        var e = new ConnectionLostEventArgs(why);
+        var pause = TimeSpan.Zero;
         lock (_gate)
         {
             if (!ReferenceEquals(_link, link))
@@ -466,6 +489,13 @@ public sealed class ConnectionManager : IAsyncDisposable
 
             _link = null;
             LinkUpAt = null;
+            if (remake)
+            {
+                var now = _time.GetTimestamp();
+                var again = _remadeAt is { } last && _time.GetElapsedTime(last, now) < RemakeMemory;
+                pause = _remakePause = !again ? RemakePause : _remakePause + _remakePause < RemakePauseMost ? _remakePause + _remakePause : RemakePauseMost;
+                _remadeAt = now;
+            }
         }
 
         Detach(link);
@@ -474,15 +504,16 @@ public sealed class ConnectionManager : IAsyncDisposable
             CancellationToken.None,
             TaskContinuationOptions.OnlyOnFaulted,
             TaskScheduler.Default);
-        _journal.Add(EventCategory.Connection, EventSeverity.Error, "Connection lost", e.Reason);
+        _journal.Add(EventCategory.Connection, EventSeverity.Error, remake ? "Link closed by the app, to make it again" : "Connection lost",
+            remake ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{e.Reason}; connecting again in {pause.TotalSeconds:0.0} s") : e.Reason);
         LinkDown?.Invoke(this, e.Reason);
-        if (AutoReconnect && Bike is { } bike)
+        if ((AutoReconnect || remake) && Bike is { } bike)
         {
             var cts = new CancellationTokenSource();
             var previous = Interlocked.Exchange(ref _reconnect, cts);
             previous?.Cancel();
             previous?.Dispose();
-            _ = ReconnectAsync(bike, cts.Token);
+            _ = ReconnectAsync(bike, cts.Token, pause);
         }
         else
         {
@@ -491,9 +522,21 @@ public sealed class ConnectionManager : IAsyncDisposable
         }
     }
 
-    private async Task ReconnectAsync(DiscoveredBike bike, CancellationToken cancellationToken)
+    private async Task ReconnectAsync(DiscoveredBike bike, CancellationToken cancellationToken, TimeSpan first = default)
     {
-        SetPhase(ConnectionPhase.Reconnecting, "Connection lost. Reconnecting…");
+        SetPhase(ConnectionPhase.Reconnecting, first > TimeSpan.Zero ? "The app closed the link to make it again. Reconnecting…" : "Connection lost. Reconnecting…");
+        if (first > TimeSpan.Zero)
+        {
+            try
+            {
+                await Task.Delay(first, _time, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+
         var start = _time.GetTimestamp();
         var attempt = 0;
         var extended = false;

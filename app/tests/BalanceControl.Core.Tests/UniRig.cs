@@ -70,7 +70,9 @@ internal sealed class UniRig : IDisposable
         var now = Time.GetUtcNow();
         if (Version >= UnicycleFirmware.FirstWithFastData && Page == 4 && _flagsAsked is { } before && now - before < TimeSpan.FromSeconds(1))
         {
-            FastRate = FastRate switch { 0 => 50, 50 => 25, _ => 0 };
+            FastRate = Version >= UnicycleFirmware.FirstWithShortDeadMan
+                ? FastRate switch { 0 => 25, 25 => 50, _ => 0 } // 2.2.0: the rate that leaves half the link free comes first
+                : FastRate switch { 0 => 50, 50 => 25, _ => 0 };
             _fastStateTold = false;
         }
 

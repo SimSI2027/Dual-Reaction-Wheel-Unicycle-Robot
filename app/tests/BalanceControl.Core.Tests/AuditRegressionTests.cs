@@ -169,7 +169,7 @@ public sealed class AuditRegressionTests
         Assert.Single(newLink.Written); // in flight on the new link
 
         oldWrite.SetException(new LinkException("the old link is gone"));
-        rig.Advance(300);
+        rig.Advance(200); // less than the time a write is waited for
 
         Assert.Single(newLink.Written); // no second write was started while the first is still in flight
         Assert.Contains(rig.Journal.Snapshot(), e => e.Message.StartsWith("Late result ignored", StringComparison.Ordinal));

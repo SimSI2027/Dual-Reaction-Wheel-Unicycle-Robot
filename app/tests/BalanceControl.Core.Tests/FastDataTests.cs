@@ -250,12 +250,14 @@ public sealed class FastDataTests
 
     // ---- asking for it ----------------------------------------------------------------------------
 
-    private static UniRig Ready(int version = 204, bool fast = true, bool support = true)
+    /// <summary><paramref name="most"/>: what the app is set to ask for; 50 here, as on the data day, where a test does not say otherwise.</summary>
+    private static UniRig Ready(int version = 204, bool fast = true, bool support = true, int most = 50)
     {
         var rig = new UniRig();
         rig.Open(version, support: support);
         (rig.Pages[0], rig.Pages[1], rig.Pages[2]) = ([720, 900, 600, 100, 10], [620, 560, 200, 250, 300], [60, 20, 10, 90, 25]);
         Assert.True(rig.Safety.SetFastData(fast));
+        Assert.True(rig.Safety.SetFastDataMost(most));
         rig.Connect();
         rig.MeasureBalancePoint();
         Assert.True(rig.Safety.SetSupervised(true, confirmed: true).Success);
@@ -287,6 +289,52 @@ public sealed class FastDataTests
     }
 
     private static List<DateTimeOffset> Asked(UniRig rig) => [.. rig.OpenFrames.Where(f => f.Name == "show_flags").Select(f => f.Time)];
+
+    /// <summary>
+    /// F6: unless told otherwise the app asks for 25 a second, which leaves half the robot's link free. A 2.2.0 gives that with the first pair
+    /// and never sends 50; the firmware before it gives 50 first, for the second and a half until the app's next pair.
+    /// </summary>
+    [Theory]
+    [InlineData(220, 2)]
+    [InlineData(211, 4)]
+    public void Unless_told_otherwise_it_asks_for_25_a_second(int version, int commands)
+    {
+        using var rig = Ready(version, most: SafetyController.FastDefault);
+        var most = 0;
+        rig.Telemetry.PacketDecoded += (_, _) => most = Math.Max(most, rig.FastRate);
+        Arm(rig);
+        rig.Idle(12_000);
+
+        Assert.Equal(25, SafetyController.FastDefault);
+        Assert.Equal(commands, Asked(rig).Count);
+        Assert.Equal(25, rig.FastRate);
+        Assert.Equal(version >= 220 ? 25 : 50, most);
+        var s = rig.Telemetry.Snapshot();
+        Assert.Equal(25, s.FastData!.PerSecond);
+        Assert.Equal(0, s.FastData.Lost);
+        Assert.Null(rig.Safety.Status.Alert);
+
+        Start(rig);
+        rig.Idle(5000);
+        Assert.True(rig.Safety.Status.IsRunning);
+        Assert.Equal(commands, Asked(rig).Count);
+        Assert.Equal(25, rig.Telemetry.Snapshot().FastData!.PerSecond);
+    }
+
+    [Fact]
+    public void The_rate_is_25_or_50_and_changes_only_while_disarmed()
+    {
+        using var rig = Ready(220, most: 25);
+        Assert.False(rig.Safety.SetFastDataMost(100));
+        Assert.False(rig.Safety.SetFastDataMost(0));
+        Assert.True(rig.Safety.SetFastDataMost(50));
+        Arm(rig);
+        Assert.False(rig.Safety.SetFastDataMost(25)); // refused while armed
+        Assert.True(rig.Safety.SetFastDataMost(50)); // no change: fine
+        rig.Idle(8000);
+        Assert.Equal(50, rig.FastRate); // a 2.2.0: 25 first, then 50
+        Assert.Equal(4, Asked(rig).Count);
+    }
 
     [Fact]
     public void Armed_it_asks_with_one_pair_and_keeps_the_frames_coming_until_the_start()

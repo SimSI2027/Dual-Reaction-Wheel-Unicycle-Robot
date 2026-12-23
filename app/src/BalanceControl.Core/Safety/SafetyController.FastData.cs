@@ -8,7 +8,7 @@ namespace BalanceControl.Core.Safety;
 
 /// <summary>
 /// The open firmware's fast data (docs/firmware-spec/02-protocol.md, PR-19; firmware 2.0.4 on): runs are made without the USB
-/// cable, so what the cable carried comes over Bluetooth, between the status lines, 50 or 25 times a second.
+/// cable, so what the cable carried comes over Bluetooth, between the status lines, 25 times a second, or 50 when the app is set to ask for that.
 /// <list type="bullet">
 /// <item><b>No new frame.</b> The robot steps its fast data off, 50, 25, off when command 60 (show page 5, which the app sends
 /// for turns anyway) arrives twice within a second. The app sends such a pair only here, and never a single 60 less than
@@ -40,8 +40,15 @@ public sealed partial class SafetyController
     /// <summary>Pairs the app sends for one arming; then it leaves the fast data as it is.</summary>
     internal const int FastPairsMost = 5;
 
+    /// <summary>
+    /// What the app asks for unless told otherwise (F6). 50 a second fill the robot's link of 9600 baud to 95 %, and the one write on
+    /// record that got no answer came on such a link (bench day 8, run 3). At 25 it is half full.
+    /// </summary>
+    public const int FastDefault = 25;
+
     private bool _fastData;
-    private int _fastCarried = 50; // the most this connection has been seen to carry
+    private int _fastMost = FastDefault; // the app's setting: 25 or 50
+    private int _fastCarried = FastDefault; // the most this connection is asked for: the setting, less after it was seen not to carry it
     private long? _flagsAskedAt;
     private long? _fastFirstAt; // the first of a pair went out
     private long? _fastPairAt; // a pair is complete: its answer is awaited
@@ -66,6 +73,23 @@ public sealed partial class SafetyController
         return accepted;
     }
 
+    /// <summary>The most frames a second the app asks for: 25 or 50. Refused while armed, and for any other number.</summary>
+    public bool SetFastDataMost(int rate)
+    {
+        var accepted = false;
+        Run(_ =>
+        {
+            accepted = rate is 25 or 50 && (rate == _fastMost || !_armed);
+            if (accepted && rate != _fastMost)
+            {
+                _fastMost = _fastCarried = rate;
+                _journal.Add(EventCategory.Safety, EventSeverity.Info, string.Create(CultureInfo.InvariantCulture, $"Fast data: {rate} a second are asked for"),
+                    rate == 50 ? "the robot's link is then 95 % full" : "the robot's link is then half full");
+            }
+        });
+        return accepted;
+    }
+
     /// <summary>Frames a second the app asks this robot for now: 0, 25 or 50.</summary>
     private int FastWantedLocked() =>
         _fastData && _openFirmware && _firmware is { OpenCommands: true, FastData: true } ? _fastCarried : 0;
@@ -82,7 +106,7 @@ public sealed partial class SafetyController
         (_flagsAskedAt, _fastFirstAt, _fastPairAt, _fastSeenAt, _fastPairs, _fastGivenUp) = (connection ? null : _flagsAskedAt, null, null, null, 0, false);
         if (connection)
         {
-            _fastCarried = 50;
+            _fastCarried = _fastMost;
         }
     }
 

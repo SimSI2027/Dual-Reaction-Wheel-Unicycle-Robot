@@ -11,7 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define FW_VERSION          211u   /* 2.1.1, settings page 4 */
+#define FW_VERSION          220u   /* 2.2.0, settings page 4 */
 #define TICK_HZ             200u   /* TM-1: one control step per 5 ms */
 #define TICKS_FROM_MS(ms)   ((uint32_t)(ms) / 5u)
 
@@ -123,7 +123,7 @@ typedef enum {
 #define SF21_START_PITCH_CD   50     /* ... less pitch than this since the start */
 #define SF21_START_TICKS      3
 /* SF-6 dead-man, SF-7 held direction. */
-#define SF6_LINK_TICKS        600    /* 3.0 s */
+#define SF6_LINK_TICKS        200    /* 1.0 s (2.2.0; 3.0 s before): the app's frames come 0.2 to 0.44 s apart in every recorded run */
 #define SF7_HOLD_TICKS        120    /* 0.6 s */
 /* SF-8 angle sensor. */
 #define SF8_MISSING_TICKS     4

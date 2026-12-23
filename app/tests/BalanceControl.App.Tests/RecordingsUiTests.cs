@@ -78,7 +78,7 @@ public sealed class RecordingsUiTests : IDisposable
     public void A_recording_says_nothing_about_the_settings_but_what_matters_for_driving()
     {
         Assert.True(new AppSettings().RecordSessions);
-        Assert.Equal(["bench_day", "countdown_start", "experimental_fw2", "fast_data", "speed", "speed_limit", "test_conductor", "untested_speeds"], new AppSettings().ForRecording().Keys.Order());
+        Assert.Equal(["bench_day", "countdown_start", "experimental_fw2", "fast_data", "fast_data_50", "speed", "speed_limit", "test_conductor", "untested_speeds"], new AppSettings().ForRecording().Keys.Order());
         Assert.Contains(Environment.UserName, AppInfo.People);
         Assert.Contains("People = AppInfo.People", Sources.Read("App.xaml.cs"), StringComparison.Ordinal);
     }

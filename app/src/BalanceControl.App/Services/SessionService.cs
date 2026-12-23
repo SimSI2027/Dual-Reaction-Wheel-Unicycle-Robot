@@ -57,6 +57,7 @@ public sealed class SessionService(
         safety.Policy = settings.Current.ToPolicy();
         safety.SetOpenFirmware(settings.Current.OpenFirmware);
         safety.SetFastData(settings.Current.FastData);
+        safety.SetFastDataMost(settings.Current.FastDataFull ? 50 : 25);
         safety.SetCountdown(settings.Current.CountdownStart);
         safety.SetBenchDay(settings.Current.BenchDay);
         settings.Changed += (_, s) =>
@@ -70,6 +71,11 @@ public sealed class SessionService(
             if (!safety.SetFastData(s.FastData))
             {
                 settings.Update(now => now with { FastData = !s.FastData });
+            }
+
+            if (!safety.SetFastDataMost(s.FastDataFull ? 50 : 25))
+            {
+                settings.Update(now => now with { FastDataFull = !s.FastDataFull });
             }
 
             if (!safety.SetCountdown(s.CountdownStart))

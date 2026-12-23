@@ -315,7 +315,7 @@ def m7(fw, check):
     rec = scenario.play(fw, scenario.load("m7-no-frames"))
     _, end, reason = first_run(rec)
     sent = rec.notes["start"]
-    check.ok(end is not None and reason == REASON_LINK and abs(end - sent - 3.0) <= 0.02, f"no frames: {describe(rec)}")
+    check.ok(end is not None and reason == REASON_LINK and abs(end - sent - 1.0) <= 0.02, f"no frames: {describe(rec)}")
     check.say(f"last frame at {sent:.2f} s, motors off at {end if end is None else round(end, 3)} s, reason {reason}")
 
 
@@ -1055,7 +1055,7 @@ TESTS = {
     "M4": (m4, "control", "a blocked reaction wheel stops the run within 1 s"),
     "M5": (m5, "", "a push past recovery stops with reason 1"),
     "M6": (m6, "control", "forward 12 for 3 s, then released (CT-9)"),
-    "M7": (m7, "", "no frames after the start: stop at 3.0 s, reason 7"),
+    "M7": (m7, "", "no frames after the start: stop at 1.0 s, reason 7"),
     "M8": (m8, "", "sensor frozen, samples missing, a 12 deg jump: reason 8"),
     "M9": (m9, "control", "turns: one burst, 90 and 360 deg, two floors"),
     "M10": (m10, "control", "calibration C1 finds the balance point"),

@@ -70,6 +70,15 @@ public static class UnicycleFirmware
     /// <summary>Without a command for this long, a reworked firmware switches its motors off.</summary>
     public static readonly TimeSpan DeadMan = TimeSpan.FromSeconds(3);
 
+    /// <summary>The same from the open firmware 2.2.0 on (F6): as short as the app's own rhythm of frames allows.</summary>
+    public static readonly TimeSpan ShortDeadMan = TimeSpan.FromSeconds(1);
+
+    /// <summary>The first open firmware with <see cref="ShortDeadMan"/>, and with the wide start (firmware-spec SF-13, F6).</summary>
+    public const int FirstWithShortDeadMan = 220;
+
+    /// <summary>How long this version goes on without a command.</summary>
+    public static TimeSpan DeadManOf(int version) => version / 100 == OpenMajor && version >= FirstWithShortDeadMan ? ShortDeadMan : DeadMan;
+
     /// <summary>The calibration averages this long.</summary>
     public static readonly TimeSpan CalibrationTime = TimeSpan.FromSeconds(5);
 
@@ -134,7 +143,7 @@ public static class UnicycleFirmware
             ZeroPitch = pitch,
             ZeroCalibrated = (v[4] & FlagCalibrated) != 0,
             CalibrationRefused = (v[4] & FlagCalibrationRefused) != 0,
-            DeadMan = known ? DeadMan : null,
+            DeadMan = known ? DeadManOf(v[2]) : null,
             StartChecks = known,
             CanCalibrate = known,
             OpenCommands = open,

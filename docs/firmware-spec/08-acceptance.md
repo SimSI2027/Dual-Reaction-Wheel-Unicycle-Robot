@@ -58,7 +58,7 @@ turn; data pack README): heading behaviour is tested in M9 and U6 to U9, not by 
 | M4 | one flywheel blocked (`block_a`) after 5 s: stopped by SF-3 or SF-4 within 1 s *(S7: wheel A and wheel B, plants 0 to 8)* |
 | M5 | a push past recovery: stopped by SF-1 *(S7: to both sides, plants 0 to 8; also a three times harder push to the front and the back, stopped by SF-1 or SF-5)* *(F2: the push comes 2.5 s after the start; 0.3 s after it, SF-1 or SF-14 stops it)* |
 | M6 | forward 12 for 3 s, then released: CT-9. From 3 s after the release the average drive speed over every 1 s stays within ±1.5 *(owner's decision Q22, 2026-12-15)* *(S7: also backward; plants 0 to 8, of the older drive model the speed reached is asked of plant 0 only)* *(S25, CD-33: the wheel reaches 7 on 8 plants of 9; was 10. 2.0.3 drives at 8 when 12 is asked for)* *(F4: 7 on all 9 plants again; 10 stays out of reach while the firmware holds 8, Q58)* *(F5, question Q65, the reading taken: whether the wheel got to 7 is judged like M20, over 20 sets of noise for each plant, and passes if not more drives miss it than with 2.0.4, 3 of 180 forward and 4 back, plus two standard deviations of the difference. One tick's whole count on one set of noise is chance: 2.1.0 missed it in 14 of 180 drives back and passed on the one set that judged)* |
-| M7 | no frames after the start: stop at 3.0 s, reason 7 (SF-6) |
+| M7 | no frames after the start: stop at 1.0 s, reason 7 (SF-6) |
 | M8 | angle sensor frozen, samples missing, a 12° jump: each stopped by SF-8 within its count |
 | M9 | turns, floor friction 1.0 and 2.0: a single burst keeps at least 12° after 2.5 s; 90° left and right within 37 s and 2°; 360° within 118 s and 2° on floor friction 1.0 and within 154 s, the command's own time limit, on 2.0 *(F3, CD-24: there each burst costs about 85 units of common speed, let down at CT-11's rate)*; no flywheel above 80 *(F3, CD-22; was 60)* (CT-12). *(S17)* Also 360° left and right, within 154 s and 2°, on floor friction 2.0 with the heading numbers of the fit in S13, where turning meets 11 to 23 % more resistance. The model's heading friction is the least certain part of it (MODEL.md): M9 shows the logic works, U6 to U9 decide |
 | M10 | `C1` on the model with `roll_balance` set to 2.5 and to 3.6: taken within 0.1° of it *(S23: judged at 0.15°, below; **0.15° accepted**, CoS decision 2026-12-21, S24)* |
@@ -137,7 +137,7 @@ compared by its scripts (R7).
 | U2 | held start, the owner letting go on the count as usual: balances, no flywheel above 40 |
 | U3 | forward and back: CT-9 |
 | U4 | stop key: motors off in the first tick after the frame (F3 event against the app's log) |
-| U5 | link cut by closing the app: stop at 3.0 s, reason 7 |
+| U5 | link cut by closing the app: stop at 1.0 s, reason 7 (3.0 s until 2.1.1) |
 | U6 | six short bursts, three each way: each keeps at least 12° by the firmware's heading, and the owner sees it turn |
 | U7 | turn by 90° left, then right (command `10`) |
 | U8 | `C1` taken (CT-15); the estimate kept into the next run (CT-14) |

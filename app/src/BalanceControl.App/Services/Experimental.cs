@@ -17,8 +17,8 @@ public sealed record Experimental(string Name, string TurnsOn, string Tried, str
 
     public static Experimental FastData { get; } = new(
         "Fast data without the cable",
-        "While armed, an open firmware from 2.0.4 on sends its heading, wheel speeds and motor commands over Bluetooth 50 times a second: what the USB cable carried. The app shows the heading and records it all.",
-        "In the simulator only, and the firmware's part on an emulated chip. Whether the robot's Bluetooth module carries 50 a second is not known yet; if frames go missing the app asks for 25, then for none.",
+        "While armed, an open firmware from 2.0.4 on sends its heading, wheel speeds and motor commands over Bluetooth 25 times a second: what the USB cable carried. The app shows the heading and records it all.",
+        "On the unicycle on 23 December 2026, with open firmware 2.1.1, at 50 a second: 8 minutes of runs, and no frame of data was lost. At 25 a second: in the simulator only. If frames go missing the app asks for fewer, then for none.",
         "Nothing new is sent: the app sends “show page 5” twice within a second, and the released stick once a second while armed. The stop rules read the status line as before and never the fast data. Needs the open firmware switch.");
 
     public static Experimental Conductor { get; } = new(
@@ -39,5 +39,11 @@ public sealed record Experimental(string Name, string TurnsOn, string Tried, str
         "On the unicycle on 19 December 2026: four runs, and none reached its limits. Its stops themselves: in the simulator only.",
         "It can only stop sooner, never later: Space, Esc, STOP and B on a controller still stop.");
 
-    public static IReadOnlyList<Experimental> All { get; } = [OpenFirmware, FastData, Conductor, Countdown, BenchDay];
+    public static Experimental FastDataFull { get; } = new(
+        "Fast data at 50 a second",
+        "For a day of measurements: the fast data comes 50 times a second instead of 25. That fills the robot's Bluetooth link to 95 %; at 25 a second it is half full.",
+        "On the unicycle on 23 December 2026: 8 minutes of runs, then one frame got no answer and the stop did not arrive; the robot stopped by itself. Whether the full link was the cause is not known.",
+        "Nothing else changes: the same commands ask for it, and the app still asks for fewer by itself when frames go missing. Needs the fast data switch.");
+
+    public static IReadOnlyList<Experimental> All { get; } = [OpenFirmware, FastData, FastDataFull, Conductor, Countdown, BenchDay];
 }

@@ -125,7 +125,7 @@ void commands_init(void);
 void commands_handle(const pp_frame_t *frame, sup_t *sup); /* calls sup_on_valid_frame() first: PR-8 */
 void commands_settings_refused(void);                      /* a damaged settings frame was dropped (PR-11) */
 void commands_clear_events(void);                          /* telemetry has taken them */
-void commands_link_lost(void);                             /* PR-19: no valid frame for 3 s; the fast data ends */
+void commands_link_lost(void);                             /* PR-19: no valid frame for 3 s (FAST_LINK_TICKS); the fast data ends */
 bool commands_take_save_request(void);                     /* main loop */
 uint16_t commands_take_reset_request(void);                /* main loop */
 const commands_state_t *commands_state(void);
@@ -176,7 +176,8 @@ uint16_t status_line_format(char *dst, uint16_t size, const status_in_t *in); /*
 #define FAST_FRAME_SIZE  13u
 #define FAST_QUEUE       12u         /* frames that may wait for the link: a status line takes as long as three of them */
 #define FAST_AGAIN_TICKS 200u        /* a command 60 less than a second after the one before, page 5 shown: the next level */
-enum { FAST_OFF = 0, FAST_50 = 1, FAST_25 = 2, FAST_LEVELS = 3 };
+#define FAST_LINK_TICKS  600u        /* no valid frame for 3.0 s: the app is gone, the fast data ends. Longer than SF-6, so that a fall after it is still told */
+enum { FAST_OFF = 0, FAST_50 = 1, FAST_25 = 2 }; /* the kind in a data frame's start byte is the level less one; asked for in the order off, 25, 50, off */
 typedef struct {
     const attitude_t *att;
     int16_t  enc_fly_a, enc_fly_b, enc_drive; /* raw counts this tick */
