@@ -27,7 +27,7 @@ jobs:
   build:
     name: Build and check
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,7 +49,7 @@ jobs:
         timeout-minutes: 2
       - name: The page works in a browser
         run: node web/look.mjs
-        timeout-minutes: 5
+        timeout-minutes: 10 # each version it chooses takes 20 s on the runner: six took 4 min 49 s, the seventh (2.1.0, F5) went over 5
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.ref == 'refs/heads/main'
         with:
