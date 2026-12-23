@@ -102,7 +102,7 @@ Each is typed on the day: [the sentences](../firmware/APPROVALS-DAY-8.md).
 - 2.1.x, 2.0.4 and the fast data have never run there. The stop on a frozen sensor is untested; the link-loss stop was seen on 2026-12-21. Both are backups.
 - **2.1.1 turns by a model of the tyre that no recording has tested** ([DATA-DAY](../firmware/DATA-DAY.md)). In simulation no floor from a third to three times the model's hold stops a robot; on the hard ones a quarter turn is 5 to 8 sweeps and 11 to 14 s.
 - The turning peaks at 149 °/s over 20 ms (153 in one robot in twenty), where SF-8 calls a step of 150 between two readings a broken sensor. No simulated robot was stopped for it; SF-8 stays (Q64), and `run_line.py` tells the peak after every run.
-- **M20, M6's speed and `false_stops.py` are judged over many sets of noise against 2.0.4** (the CoS's decision for the first and the last; **for M6 it is F5's own reading, Q65: the owner confirms it or takes it back**). By the old rule 2.1.1 fails M6 by one count on one plant.
+- **M20, M6's speed and `false_stops.py` are judged over many sets of noise against 2.0.4** (the CoS's decision for the first and the last; **for M6 too, Q65: confirmed by the CoS on 2026-12-23**, a clean-room session copies that to QUESTIONS.md). By the old rule 2.1.1 fails M6 by one count on one plant.
 - 2.1.1 against its goals, in simulation: a quarter turn takes 5.0 s, four in five are one sweep, 2.0 starts a turn as `smoothness.py` counts them; a drive of 2 s swings by 3° in the middle, 13° in one of twenty.
 - Never tried: the four diagonal directions, a full turn in one go, the stops of "Bench day", a spoken stop over the motors.
 - The unicycle's own button is not covered by any check of the app.
@@ -118,7 +118,7 @@ Each is typed on the day: [the sentences](../firmware/APPROVALS-DAY-8.md).
 - `docs/firmware/WORKPLAN.md` is finished but stays where it is: a comment in `firmware/core/modules.h` names it, and the proof of the sensor's delay holds the checksum of that folder.
 - With the law frame the state frame comes once in two seconds: after 0.64 s without fast data a reader finds the robot's clock again up to 2 s later, not 1.
 
-**For the owner to decide**: Q65 (M6's speed judged over sets of noise); whether the data day's pattern is approved for good after today; whether the app may ever send the open firmware's save (`30`) and update (`50`) commands.
+**For the owner to decide**: whether the data day's pattern is approved for good after today; whether the app may ever send the open firmware's save (`30`) and update (`50`) commands.
 
 ## 7. How things are done here
 
