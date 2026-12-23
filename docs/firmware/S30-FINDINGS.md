@@ -58,6 +58,8 @@ Does the tyre hold while the wheels wind up? Is the grip near 1? Does it creep b
 
 ## The three hardest open questions
 
+**Answered with numbers in F5** (2026-12-23): [F5-LOG](F5-LOG.md#the-findings-three-hardest-questions-with-numbers). Q63 and Q64 are decided; the first is what bench day 8, [the data day](DATA-DAY.md), measures.
+
 1. **Is the model's tyre right where 2.1.0 uses it and no recording has been?** The law leans on three things nobody has measured: that the tyre holds for a second while both wheels run up, that it creeps 0.04° for each unit, and that a sweep at 145°/s takes no more than a burst did. The real 2.0.3 needed 9 to 32 s for turns the model made in 9, with the cable in, and 6 to 8 s without. If the model is wrong there, what does the robot do in the first sweep, and is one single turn of 90° the right first try?
 2. **Q64: is a sweep at 145°/s too near SF-8's step of 150?** A body stopped dead from there makes a step of 145 in the gyro. The real robot's bursts peaked up to 20 above the model's. Slower costs more than the wheels have; is SF-8's number, or the rate, the one to change?
 3. **Q63: which limit gives way for a straight drive of 2 s and more?** The steering limit of 45 (62 gives 1.9° in simulation), the speed (slower gives 2.1°, M6 missed), or its length? And is the steering learned from one robot's drive good enough to rely on?

@@ -780,3 +780,18 @@ backdrop, and the colours an element inside the window gets written down after e
   the path it took before. **Not tried**: Windows itself changed between light and dark (this PC's settings were left alone), and no
   look at the real screen with the backdrop behind the window.
 
+## 56. A second pattern, usable only after the owner typed its approval that day (2026-12-23)
+
+Bench day 8 is a data day: turns of three sizes and drives of two lengths that the model has never seen, in one hand release. That is another pattern than the one approved on 2026-12-21,
+and "another pattern needs a new approval". The work order asked for it built, off by default, and only usable after the owner's typed approval on the day.
+
+- **Still one fixed list in the code** (`TestPattern.DataDay`), and still no editor and no file. Its steps are the kinds the first pattern has: stand, drive forward or back with the keys' own frame,
+  turn by 15, 45 or 90°. A test holds every frame it can send against the list of frames the app may send, and its steps against `protocol/test-vectors.json`, which the firmware's simulation plays.
+- **The approval is a sentence, not a tick.** `SafetyController.ApprovePattern` takes what was typed and compares it with the pattern's sentence and today's date ("I approve the data day pattern for
+  2026-12-23"). A switch can be turned on by a stray click, by a script, by a setting left over from last week; a sentence with a date cannot.
+- **It lives in the controller, in memory only.** Not in the settings file, not in the view model: closing the app forgets it, and a run that begins on another day switches the pattern off and says
+  why. `SetPattern` refuses an unapproved pattern whoever calls it, so no page, script or conductor can play it around the box.
+- **Nothing else is new.** It plays through the first pattern's code: the same gates before each movement, the same stops, three runs a switch-on, a run limit of 420 s.
+- **The law frame** (firmware 2.1.1) is decoded, recorded (`fl`) and exported (`law/<session>.csv`), and nothing in the app decides by it: what the firmware says it learned is data for the fit, not a
+  measurement the safety rules may lean on.
+

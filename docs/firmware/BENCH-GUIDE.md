@@ -16,7 +16,7 @@ day. The tools of this repository cannot write flash.
 ## Rules for the whole session
 
 1. The owner stands at the power switch. It is the only stop that always works.
-2. The robot lies on its side on a mat, wheels free to turn. Nobody touches a reaction wheel while the battery is on.
+2. The robot lies on its back on a mat, wheels free to turn. Nobody touches a reaction wheel while the battery is on.
 3. **Battery off whenever the chip is being read or written**: in the ROM loader the motor pins float.
 4. USB also feeds the board. "Off" means switch off **and** USB out.
 5. Nothing is ever typed into the USB port. Commands go over Bluetooth.
@@ -52,7 +52,7 @@ Only `stm32bc uni monitor <port>`, which never writes. The marks made here carry
 
 | # | Do | Write down |
 |---|---|---|
-| B1 | Robot on its side, switch on, monitor on | |
+| B1 | Robot on its back, switch on, monitor on | |
 | B2 | Hold it upright. Lean it until **pitch grows**. Tape "FORWARD" on that side | which side it is |
 | B3 | Upright again. Lean it until **roll grows**. Tape "LEFT" on that side | check: seen from behind (FORWARD away from you) this is your left |
 | B4 | Lay it down. Turn wheel A slowly by hand so that its speed reads **positive**. Tape an arrow that way | |

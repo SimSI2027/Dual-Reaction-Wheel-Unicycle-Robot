@@ -15,6 +15,25 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 2.1.1: what it does differently (F5)
+
+The review of 2.1.0 ([F5-LOG](F5-LOG.md)). The law is 2.1.0's; three things in it changed, and the firmware now tells what the law learned and wants. Every stop, limit and frame is as it was.
+
+| | 2.1.0 | 2.1.1 |
+|---|---|---|
+| **A sweep that stopped short** (cut for the wheels' sake) with the body past the target for a moment | took the way of the next wind-up from where the body stood in that tick: the wheels came down as a "wind-up", a sweep of 2° went backwards, and a third wind-up and sweep made up for it. Of 154 wind-ups of 24 bench robots 24 were for nothing, and 23 sweeps went the wrong way | the next wind-up goes on the way the turn goes, and is planned for what will be left once the wheels have come over: 0 for nothing, 0 the wrong way; a quarter turn takes as long as before |
+| **Room for the wheels in a sweep** | a sweep stops in time for no wheel to pass 64, and near 70 a wheel pushes no harder | 70 and 76: 79 of 96 quarter turns are one sweep (57), 2.3 starts a turn (2.5). The fastest wheel in a turn is 76 in the middle of the robots (71), 80 at the 95 % mark (74); of 7000 robots on half the grip, and of 12,000 pushed while they turn and drive, no more are stopped. Up to 80, where the balance's own hold on a wheel begins, and to 90, where SF-3 counts, the room is the balance's. The bursts of the spin keys and of the heading hold end at 76 too (70) |
+| **Steering in a drive** (Q63, the CoS's decision) | the wheels give up at 45 each, after about 1.6 s of a drive at 8 counts a tick | 62, as far as a turn winds them: a drive of 2 s swings by 3.1° in the middle of 48 robots (8.6°), and the heading is off by 2.6° afterwards (6.5°). Speed and length of a drive are as they were |
+
+**What the firmware tells** (PR-19, the law frame): once in two seconds, in every other state frame's place and so without one byte more on the link: the phase of a turn, what is asked,
+the heading still to go, the common wheel speed and the drive speed its plans ask for, and what it has learned: grip, creep, the cost of a stop, how gentle a sweep is, the drive motor's
+strength, the steering, the tyre. A recording shows them beside what the robot did ([DATA-DAY](DATA-DAY.md)).
+On the emulated chip the tick in which a law frame is made takes 1.93 ms (the longest of 2.1.0: 1.87; allowed: 2.0, [BUDGET](BUDGET.md)).
+
+**What stays**: on a floor that holds the body three times as hard as the model's, or drags at it four times as hard, a quarter turn is 5 to 8 sweeps and 11 to 14 s; on one that slides
+(half the hold, forgetting four times as fast) or twists the body steadily at 80 °/s² a turn in twenty is given up for its time. On none of 19 such floors is a robot stopped, and after a
+turn both wheels are below 40 at once (`odd_floors.py`). The turning peaks at 149 °/s over one frame of 20 ms (153 at the 95 % mark), 2.1.0's too; SF-8 stays at 150 (Q64).
+
 ## 2.1.0: what it does differently (S30)
 
 Smooth motion. New are the turns by angle, the drives, and a softer front-to-back law while it stands calmly. The gains on the settings pages are 2.0.3's, and so is the law sideways. Every stop, limit and frame is as it was. All of it is simulated; what was tried, with the

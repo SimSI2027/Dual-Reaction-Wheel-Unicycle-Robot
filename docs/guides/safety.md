@@ -51,7 +51,7 @@ The tests enforce rules 1 to 3: `toolkit/tests/test_no_transmit.py`, `test_trans
 A second robot with its own rules and hazards: [devices/unicycle/safety.md](../devices/unicycle/safety.md).
 In short: never flash; nothing over USB except the read-only program copy with the switch off; stop, released and page
 through `stm32bc uni send` and `uni check`; gains in RAM only, one small step at a time, robot lying down; start and joystick
-only in supervised verification with the owner at the switch; never catch or hold it (let it fall and switch off); on its side
+only in supervised verification with the owner at the switch; never catch or hold it (let it fall and switch off); on its back
 and off until asked. Its reworked firmware 1.0.0 passed stage 4 on the robot and stays; starts follow the normal arming flow. A script
 may tick the checklist, arm and start only after the owner, at the robot, confirmed every item of that run's checklist (owner, 2026-12-14).
 
@@ -97,6 +97,9 @@ raised twice, the frame list grew from 6 to 10, and the app was added.
   turns by 90°, stand, stop), so **movement frames with no key held**, and runs of up to 420 s. It is switched on by hand, starts only through the normal arming flow and counts three runs.
   Space, Esc, B, STOP, a spoken "stop" and every stop of the app and the firmware end it at once and nothing more of it is sent. It sends no frame that the app may not send otherwise.
   The arming checklist, the owner at the switch and two metres of room stay as they are.
+- **The data day's pattern** (work order F5 via the CoS, 2026-12-23; **not approved for good**): a second fixed pattern (stand, turns by 90, 45 and 15°, forward and back for 1 and 2 s, stand, stop),
+  made only of frames the app has anyway, under every rule and stop of the test pattern above. It is off by default, and **the safety controller refuses it until the owner has typed its sentence
+  with that day's date in the app**; that holds until the app is closed or the day ends, and is never saved ([the sentences](../firmware/APPROVALS-DAY-8.md)).
 - One attempt at a 360° turn in short bursts may use one run of up to 90 s (one attempt, not a standing limit).
 
 ### One session of writing the unicycle's chip (2026-12-14, over)

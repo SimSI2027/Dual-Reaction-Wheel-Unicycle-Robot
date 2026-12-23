@@ -30,10 +30,12 @@ repository, and each needed the owner's approval typed on that day. The app and 
 **The open firmware** (in `firmware/`; 2.0.0 on the robot since 2026-12-20, 2.0.2 and then 2.0.3 since 2026-12-21). 2.0.3 stays on the robot until the next bench day. What comes next, in order
 ([ledger](LEDGER.md), section 2):
 
-1. [Bench day 8](../firmware/BENCH-DAY-8.md): 2.0.4 (2.0.3's control law with fast data over Bluetooth) written to the robot, the test pattern three times
-   without the USB cable, and two recorded forward drives of 2 s, a cold one before the patterns and a warm one after them, if the owner approves them on the day.
-2. A clean-room session on that day's data: the robot's own twist while it rolls and turns, and the drive's correction for its motor's strength.
+1. [Bench day 8](../firmware/BENCH-DAY-8.md), a data day: 2.1.1 (turns in sweeps, planned drives, and a frame that tells what the control law learned) written to the robot, one first turn, then a fixed
+   pattern of turns and drives three times without the USB cable, each part only if the owner approves it on the day ([what it measures](../firmware/DATA-DAY.md)).
+2. A clean-room session on that day's data: the model's tyre, creep and motor fitted to the new runs, then a search for smoother turns, drives and standing.
 3. The rest of the bench and upright tests, a signing key and a sender for updates over Bluetooth, one approval at a time.
+
+Backlog, not now (the CoS, 2026-12-23): the robot's OLED screen and its LED as a help when holding the robot at its balance point.
 
 ## 2a. The app, 0.7.0: the robot on the screen
 

@@ -22,7 +22,7 @@ These rules add to [the safety rules](../../guides/safety.md).
 3. "Start balancing" (key 1 or the user button) only through the app's arming flow or `uni drive --supervised`, with the owner at the power switch.
 4. The reaction wheels are bare and fast on 22 V. If anything moves unexpectedly: **let it fall and
    switch off**. Never catch or hold it.
-5. Default: lying on its side, switched off. Ask before each power step; switch off afterwards.
+5. Default: lying on its back, switched off. Ask before each power step; switch off afterwards.
 6. Open the USB port only through `ListenOnlyPort` (DTR/RTS off before open).
 7. Over BLE, apart from rule 2: connect, read and subscribe only. Never write `FFE2`.
 8. Since 2026-12-14 the robot runs a private reworked firmware 1.0.0. **It passed stage 4 on the real robot and stays** (owner,

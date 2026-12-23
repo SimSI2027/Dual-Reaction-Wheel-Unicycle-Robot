@@ -123,6 +123,9 @@ are about the bike; for the unicycle:
   (`TestPattern.BenchDay6`: stand, forward 1 s, back 1 s, turns by 90°, stand, stop) by itself **after one hand release**: movement frames with no key held, runs of up to 420 s.
   Off by default, switched on by hand, started only through the normal arming flow, three runs. **Space, Esc, B, STOP, a spoken "stop" and every stop of the app and the firmware end it
   at once**, and nothing more of it is sent. No frame, limit or way to arm is added; another pattern needs a new approval.
+- **Data day pattern** (work order F5 via the CoS, 2026-12-23; **not approved for good**): a second fixed pattern (`TestPattern.DataDay`: stand, turns of 15, 45 and 90°,
+  forward and back for 1 and 2 s, stand, stop; one hand release, up to 420 s, three runs), made only of frames the app has anyway, with the rules and stops of the pattern above. Off by default,
+  and the app refuses it until the owner has typed its sentence with that day's date in the app; that holds until the app is closed or the day ends, and is never saved.
 - **Arming by script** (owner, 2026-12-14): for each run, read the arm checklist to the owner item by item; the owner, at the
   robot, confirms every item (spoken or typed); only then may a script tick it, arm and start. Never a blanket yes, never when the
   owner is not at the robot. Log each confirmation with the run (time, item, the owner's words).
@@ -169,7 +172,7 @@ are about the bike; for the unicycle:
   writing it back is proven; that needs a new approval. Trust `docs/devices/unicycle/protocol.md`.
 - "Start balancing" (key 1 or the user button) only through the normal arming flow in supervised verification, never unattended.
 - Reaction wheels: if anything moves unexpectedly, the owner lets it fall and switches off; never
-  ask to catch or hold it. Default: on its side, switched off. Ask before each power step.
+  ask to catch or hold it. Default: on its back, switched off. Ask before each power step.
 - The power switch is the only dependable stop (the 3 s link-loss stop of the open and the reworked firmware is a backup; the stock program has none).
 
 ## Known facts

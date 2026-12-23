@@ -24,7 +24,7 @@ Tried in the simulator only, unless a line says otherwise.
   - **Bench day**: stricter stops for somebody alone with the unicycle. It can only stop sooner. On in four real runs, where it never had to stop one.
   - **Fast data without the cable**: with open firmware 2.0.4, angles, heading, wheels and motor commands 50 times a second over Bluetooth.
 - **The test conductor** shows its steps, what it heard, a bar for the ten-second holds and a summary.
-- **Open firmware 2.x** for the unicycle ([firmware](firmware/README.md)): on the robot since 20 December 2026. 2.0.3 played a fixed test pattern three times out of three. 2.0.4 adds the fast data; **2.1.0 turns in sweeps instead of bursts, drives after a plan and stands more calmly**. Neither has run on a robot. In simulation a quarter turn takes 5 s instead of 9, with a third of the jerk ([findings](docs/firmware/S30-FINDINGS.md)).
+- **Open firmware 2.x** for the unicycle ([firmware](firmware/README.md)): on the robot since 20 December 2026. 2.0.3 played a fixed test pattern three times out of three. 2.0.4 adds the fast data; **2.1.0 turns in sweeps instead of bursts, drives after a plan and stands more calmly**; 2.1.1 is 2.1.0 after its review, with one fault repaired, and tells in the fast data what its control law learned and wants. None of the three has run on a robot. In simulation a quarter turn takes 5 s instead of 9, with a third of the jerk ([findings](docs/firmware/S30-FINDINGS.md)).
 - **The robot's 3D model**, with renders and a turntable ([model](model/README.md)). Its sizes are estimates, except the drive wheel's.
 - `scripts/Check-Microphone.ps1` finds out whether the microphone hears anything, and keeps nothing.
 
