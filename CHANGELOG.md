@@ -39,6 +39,8 @@ Tried in the simulator only, unless a line says otherwise.
 ### Fixed
 
 - **The robot is the right way round in every picture**: the control board is at the back, the belt on the left.
+- In a small window or at 200 %, sentences were cut off at the edge: "let it fall" in the start guide's cue, "stand still" in the steps after a fall, and the "Start by itself" box. They wrap now.
+- The switches of the demo's Simulator page work with Narrator, which turned them over without anything happening.
 - Changing the theme while the app runs no longer leaves parts of the window in the old one.
 - The test pattern counts a turn only if the robot made it.
 - After a run you stopped yourself, the app no longer says that the robot stopped by itself.

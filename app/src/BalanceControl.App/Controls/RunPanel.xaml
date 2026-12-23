@@ -147,7 +147,9 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </DockPanel>
-                    <CheckBox Margin="{StaticResource Gap.Above.S}" Content="Start by itself when I hold it still at its balance point" IsChecked="{Binding AutoStart}" IsEnabled="{Binding Live.SupervisedOn}" AutomationProperties.Name="Start by itself" />
+                    <CheckBox Margin="{StaticResource Gap.Above.S}" IsChecked="{Binding AutoStart}" IsEnabled="{Binding Live.SupervisedOn}" AutomationProperties.Name="Start by itself">
+                        <TextBlock Style="{StaticResource Text.Body}" Text="Start by itself when I hold it still at its balance point" />
+                    </CheckBox>
                     <TextBlock Style="{StaticResource Text.Caption}" Text="Countdown start is on: with this box ticked, the app waits for Enter or Start countdown, tells you which way to lean, and counts three, two, one, go while you hold it level: 0.5° sideways, 1° front to back." Visibility="{Binding Live.CountdownOn, Converter={StaticResource VisibleWhen}}" />
                     <!--  Once a session, before the first count: is the voice heard at the robot, and how late is it?  -->
                     <StackPanel Margin="{StaticResource Gap.Above.S}" Visibility="{Binding Live.CountdownOn, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Sound check">
@@ -165,11 +167,11 @@
                     <!--  The run's time is beside the picture; the wheels have their own card below.  -->
                     <TextBlock Margin="{StaticResource Gap.Above.XS}" Style="{StaticResource Text.Body}" Text="{Binding Live.LeanText}" />
                     <!--  Only with a firmware that has the command: the balance zero from the next five seconds of this run.  -->
-                    <StackPanel Margin="{StaticResource Gap.Above.S}" Orientation="Horizontal" Visibility="{Binding Live.HasZeroCommands, Converter={StaticResource VisibleWhen}}">
+                    <DockPanel Margin="{StaticResource Gap.Above.S}" Visibility="{Binding Live.HasZeroCommands, Converter={StaticResource VisibleWhen}}">
                         <ui:Button Command="{Binding CalibrateZeroCommand}" Content="Calibrate zero" IsEnabled="{Binding Live.CanCalibrate}" ToolTip="{Binding Live.CalibrateHint}" ToolTipService.ShowOnDisabled="True"
                                    AutomationProperties.HelpText="{Binding Live.CalibrateHint}" AutomationProperties.Name="Calibrate the balance zero" />
                         <TextBlock Margin="{StaticResource Gap.Left.M}" VerticalAlignment="Center" c:Semantic.Tone="Caution" Style="{StaticResource Text.Toned}" Text="{Binding Live.CalibrationNote}" AutomationProperties.LiveSetting="Polite" />
-                    </StackPanel>
+                    </DockPanel>
                     <!--  Only with an open firmware 2.x whose support is on.  -->
                     <StackPanel Margin="{StaticResource Gap.Above.S}" Visibility="{Binding Live.HasTurns, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Turn by angle">
                         <TextBlock Style="{StaticResource Text.Secondary}" Text="Turn on the spot by" />

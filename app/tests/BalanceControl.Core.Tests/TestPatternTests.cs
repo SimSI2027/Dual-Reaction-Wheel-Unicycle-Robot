@@ -1,5 +1,6 @@
 using BalanceControl.Core.Devices;
 using BalanceControl.Core.Devices.Unicycle;
+using BalanceControl.Core.Journal;
 using BalanceControl.Core.Protocol;
 using BalanceControl.Core.Safety;
 
@@ -116,6 +117,30 @@ public sealed class TestPatternTests
         Assert.Contains("run 1 of 3", rig.Safety.Status.PatternText, StringComparison.Ordinal);
         Assert.Contains("plays run 2 of 3", rig.Safety.Status.PatternText, StringComparison.Ordinal);
         rig.AssertGaps();
+    }
+
+    /// <summary>
+    /// The one gap of 0.4 s in every drive of a recorded pattern run is the app's rhythm, no frame that is missing or not logged: a direction
+    /// goes out, twice more 0.2 s apart, then every 0.4 s, which leaves a slot free for the release. Firmware 2.x holds a direction for 0.6 s
+    /// after its last frame (PR-10), so it never lets go in between.
+    /// </summary>
+    [Fact]
+    public void A_drive_of_a_second_is_four_frames_with_the_longer_pause_before_the_last()
+    {
+        using var rig = Ready(version: 203);
+        Start(rig);
+        Play(rig, 18_000);
+        foreach (var way in new[] { "forward", "back" })
+        {
+            var sent = Moves(rig).Where(m => m.Name == way).Select(m => m.Time).ToList();
+            var released = rig.Frames.First(f => f.Name == UniRig.Neutral && f.Time > sent[0]).Time;
+            var gaps = sent.Append(released).Zip(sent.Skip(1).Append(released), (a, b) => (b - a).TotalMilliseconds).Take(sent.Count).ToList();
+            Assert.Equal(4, sent.Count);
+            Assert.All(gaps, gap => Assert.InRange(gap, 200, 599)); // never closer than allowed, never as long as the robot's 0.6 s
+            Assert.Equal(2, gaps.IndexOf(gaps.Max()));
+            Assert.InRange(gaps[2], 400, 450);
+            Assert.Equal(sent.Count, rig.Journal.Snapshot().Count(e => e.Category == EventCategory.Transmit && e.Message.Contains($" {way} ", StringComparison.Ordinal)));
+        }
     }
 
     /// <summary>

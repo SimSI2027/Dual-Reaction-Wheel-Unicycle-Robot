@@ -82,13 +82,14 @@
 
                 <!--  The cue  -->
                 <Border c:Motion.Pulse="True" c:Semantic.Tone="Safe" Style="{StaticResource Cue}" Visibility="{Binding Live.GuideIsCue, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Assertive" AutomationProperties.Name="Release now">
-                    <StackPanel Orientation="Horizontal">
+                    <!--  A dock, not a row: a row gives its text no width to wrap in, and "let it fall" was cut off in a small window  -->
+                    <DockPanel>
                         <c:Glyph Margin="{StaticResource Gap.Right.XL}" FontSize="{StaticResource Size.Cue.Icon}" Style="{StaticResource Text.IconInherit}" Text="{StaticResource Glyph.CheckCircle}" />
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource Text.CaptionInherit}" FontFamily="{StaticResource Font.Display}" FontSize="{StaticResource FontSize.TitleLarge}" FontWeight="SemiBold" Text="{Binding Live.GuideTitle}" />
-                            <TextBlock Style="{StaticResource Text.CaptionInherit}" FontSize="{StaticResource FontSize.BodyLarge}" Text="{Binding Live.GuideInstruction}" />
+                            <TextBlock Style="{StaticResource Text.CaptionInherit}" FontFamily="{StaticResource Font.Display}" FontSize="{StaticResource FontSize.TitleLarge}" FontWeight="SemiBold" Text="{Binding Live.GuideTitle}" TextWrapping="Wrap" />
+                            <TextBlock Style="{StaticResource Text.CaptionInherit}" FontSize="{StaticResource FontSize.BodyLarge}" Text="{Binding Live.GuideInstruction}" TextWrapping="Wrap" />
                         </StackPanel>
-                    </StackPanel>
+                    </DockPanel>
                 </Border>
 
                 <TextBlock Margin="{StaticResource Gap.Above.M}" Style="{StaticResource Text.Caption}" Text="{Binding Live.GuideDemoNote}" Visibility="{Binding Live.GuideDemoNote, Converter={StaticResource VisibleWhen}}" />

@@ -73,9 +73,9 @@
                     <StackPanel>
                         <TextBlock Style="{StaticResource Card.Title}" Text="Faults" />
                         <WrapPanel>
-                            <ToggleButton Margin="{StaticResource Gap.Wrap}" Command="{Binding UniOpenFirmwareCommand}" Content="Open firmware 2.0.0" IsChecked="{Binding UniOpen, Mode=OneWay}" ToolTip="Another program on its board. It restarts. On while highlighted" />
-                            <ToggleButton Margin="{StaticResource Gap.Wrap}" Command="{Binding UniTrialCommand}" Content="Open firmware on trial" IsChecked="{Binding UniOnTrial, Mode=OneWay}" ToolTip="As just written: it takes no start, confirms itself after half a minute of lying still, and restarts once. On while highlighted" />
-                            <ToggleButton Margin="{StaticResource Gap.Wrap}" Command="{Binding UniZeroCommand}" Content="Balance zero 3.5° off" IsChecked="{Binding UniZeroOff, Mode=OneWay}" ToolTip="On while highlighted" />
+                            <ToggleButton Margin="{StaticResource Gap.Wrap}" Content="Open firmware 2.0.4" IsChecked="{Binding UniOpen}" ToolTip="Another program on its board. It restarts. On while highlighted" />
+                            <ToggleButton Margin="{StaticResource Gap.Wrap}" Content="Open firmware on trial" IsChecked="{Binding UniOnTrial}" ToolTip="As just written: it takes no start, confirms itself after half a minute of lying still, and restarts once. On while highlighted" />
+                            <ToggleButton Margin="{StaticResource Gap.Wrap}" Content="Balance zero 3.5° off" IsChecked="{Binding UniZeroOff}" ToolTip="On while highlighted" />
                             <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniTipOverCommand}" Content="Tip over" />
                             <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniLowBatteryCommand}" Content="Low battery (22.8 V)" />
                             <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniChargeCommand}" Content="Charged (24.9 V)" />
@@ -186,8 +186,8 @@
                             <ui:Button Margin="{StaticResource Gap.Right.S}" Command="{Binding RestartBoardCommand}" Content="Board restarts" />
                         </WrapPanel>
                         <WrapPanel Margin="{StaticResource Gap.Above.S}">
-                            <ToggleButton Margin="{StaticResource Gap.Right.S}" Command="{Binding GyroOffsetCommand}" Content="Gyro offset" IsChecked="{Binding GyroOffsetOn, Mode=OneWay}" ToolTip="On while highlighted" />
-                            <ToggleButton Command="{Binding BatterySagCommand}" Content="Battery sag" IsChecked="{Binding BatterySagOn, Mode=OneWay}" ToolTip="On while highlighted" />
+                            <ToggleButton Margin="{StaticResource Gap.Right.S}" Content="Gyro offset" IsChecked="{Binding GyroOffsetOn}" ToolTip="On while highlighted" />
+                            <ToggleButton Content="Battery sag" IsChecked="{Binding BatterySagOn}" ToolTip="On while highlighted" />
                         </WrapPanel>
                     </StackPanel>
                 </Border>

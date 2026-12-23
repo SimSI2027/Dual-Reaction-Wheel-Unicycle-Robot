@@ -186,6 +186,35 @@ public sealed class UxTests
     }
 
     /// <summary>
+    /// Found in the 200 % screenshots of S29: "Open your hands and step back. If it falls, let it fall." ended after "If it falls". Text
+    /// wraps only where its panel gives it a width, and a horizontal row of panels gives none.
+    /// </summary>
+    [Fact]
+    public void The_release_cue_is_never_cut_off()
+    {
+        var texts = XDocument.Load(Path.Combine(Sources.AppFolder, "Controls", "GuidePanel.xaml")).Descendants()
+            .Where(e => e.Name.LocalName == "TextBlock" && e.Ancestors().Any(a => a.Attribute("Style")?.Value == "{StaticResource Cue}")).ToList();
+        Assert.Equal(2, texts.Count);
+        Assert.All(texts, t =>
+        {
+            Assert.Equal("Wrap", t.Attribute("TextWrapping")?.Value);
+            Assert.DoesNotContain(t.Ancestors(), a => a.Name.LocalName == "StackPanel" && a.Attribute("Orientation")?.Value == "Horizontal");
+        });
+    }
+
+    /// <summary>The same fault in three more places: what to do after a fall, the note beside "Calibrate zero", the "start by itself" box.</summary>
+    [Theory]
+    [InlineData("HealthPanel.xaml", "{Binding Text}")]
+    [InlineData("RunPanel.xaml", "{Binding Live.CalibrationNote}")]
+    [InlineData("RunPanel.xaml", "Start by itself when I hold it still at its balance point")]
+    public void A_sentence_about_safety_has_room_to_wrap(string file, string text)
+    {
+        var block = Assert.Single(XDocument.Load(Path.Combine(Sources.AppFolder, "Controls", file)).Descendants(), e => e.Name.LocalName == "TextBlock" && e.Attribute("Text")?.Value == text);
+        var panel = block.Ancestors().First(a => a.Name.LocalName is "StackPanel" or "DockPanel" or "Grid" or "WrapPanel");
+        Assert.NotEqual("Horizontal", panel.Attribute("Orientation")?.Value);
+    }
+
+    /// <summary>
     /// Found in the high contrast screenshots: warning text on a card used the colour meant for
     /// text inside a filled pill, which in high contrast is the window colour's twin: invisible.
     /// </summary>

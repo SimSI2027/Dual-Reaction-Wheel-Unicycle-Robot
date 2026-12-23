@@ -42,10 +42,10 @@
                                     <ItemsControl Focusable="False" IsTabStop="False" ItemsSource="{Binding Steps}" AutomationProperties.Name="What to do">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <StackPanel Margin="{StaticResource Gap.Below.XS}" Orientation="Horizontal">
+                                                <DockPanel Margin="{StaticResource Gap.Below.XS}">
                                                     <TextBlock Margin="{StaticResource Gap.Right.S}" Style="{StaticResource Text.BodyStrong}" Text="{Binding Number, StringFormat='{}{0}.'}" />
                                                     <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Text}" />
-                                                </StackPanel>
+                                                </DockPanel>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>

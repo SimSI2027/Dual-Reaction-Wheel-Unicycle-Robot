@@ -67,6 +67,36 @@ tests and simulations, looks at pictures, and writes what it found. It changes n
 - [ ] CI and Privacy green on the tag. The release is made by the owner's word only, with `scripts/push.ps1`.
 - [ ] The ledgers say what was released, what stayed open and what the next session starts with.
 
+## 0.7.0: the app's parts, a first pass (S29, 2026-12-22)
+
+Done by the session that also changed the app, without a person and without a robot. **It is preparation: the review itself is still to be made on the release commit, by a session of its own.** Nothing was released.
+
+| Point | Result |
+|---|---|
+| 1, single write path | `SourceGuardTests`, `SafetyWiringTests` green. `SafetyController`, `InputService` and their neighbours read line by line since 0.6.2; `BalanceControl.Ble` has not changed at all. No new frame: what is new on the line is command `60` in pairs and the released stick once a second, both approved, both only with the fast-data switch. Every end of a run still goes through one method |
+| 1, toolkit and whitelists | the four test files green; `candidates.yaml` differs from 0.6.2 in two comments, `unicycle.yaml` not at all |
+| 1, new pages cannot send; voice cannot arm or start | their guards are green |
+| 1, stop keys on every screen, dead-man times | tests green, times unchanged. **By hand on the new screens: open** |
+| 2, privacy, picture metadata | the scan is green on every push; 67 pictures looked through: six plots name the plotting program, nothing else |
+| 3, "tried on the robot" | the README, the changelog's unreleased part and the five experimental switches agree with the ledger |
+| 5, every screen | light, dark and contrast at 100 %, light and dark at 200 %, each picture looked at on a sheet. **One fault in four places, mended**: sentences cut off at 200 %, among them the release cue before "let it fall" and the step "Keep your hands away until both reaction wheels stand still". **Open**: contrast at 200 % |
+| 5, keyboard | the screenshot run's own check of names and focus finds no problem. **By hand, and with Narrator: open.** Found and mended: Narrator could not work the Simulator page's switches |
+| 5, colour, words | the tests hold them. By eye on the sheets: nothing out of place |
+| 5, directions in the picture | the board is at the back (owner). **Bench day 8's first drive confirms it** |
+| 5, sizes | `dimensions.json` says which are assumed; only the drive wheel and the sensor's height are measured |
+| 5, the published exe | `scripts/build.ps1 -Test` green. 81.5 MB (0.6.2: 79.7). Its window is there after 1.2 to 1.4 s in demo mode, and it closes with exit code 0. The start time of 0.6.2 was not measured: it would have written to the owner's settings |
+| 6, brand | D1 to D4 were answered on 2026-12-19; the renders are from today's `dimensions.json`; `THIRD-PARTY-NOTICES.md` has every package of the exe |
+| 7, version numbers | still 0.6.2 everywhere, on purpose |
+
+**Known, for the review to judge**: a run of the test pattern that ends early does not count towards its three, so there can be more than three starts; each needs its own arming.
+
+**Left, and what each needs**
+
+- **A person at the PC**: Narrator through the first screen, Drive, the countdown and the Firmware page; every screen by keyboard alone; the end beep heard from across a room; Windows switched between light and dark while the app runs; a real controller.
+- **The robot** (bench day 8): the fast data on the real Bluetooth module, the wheel drawing on real data, the front, the countdown start, the stops of "Bench day".
+- **The owner's word**: whether 0.7.0 comes before or after bench day 8, then the version numbers and the release itself.
+- **A review session of its own**: sections 1 and 3 again on the release commit; sections 2 and 4 for the firmware, if the release says that it ran on the robot.
+
 ## What the review writes
 
 One page, `docs/development/FINAL-REVIEW-<version>.md`: a verdict in one sentence, then findings ranked must / should / later, each with its evidence and the test that would have caught it. A must stops the release.

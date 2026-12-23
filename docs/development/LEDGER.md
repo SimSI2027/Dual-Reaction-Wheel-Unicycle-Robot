@@ -16,14 +16,14 @@ Last update: 2026-12-22, session S29. The ledger as it stood until then, word fo
 - **The robot's front** (owner, 2026-12-22): the control board is at the **back**, the belt on the **left**, reaction wheel A in front and B behind. At rest it lies **on its back** (pitch about -95°). Bench day 8's first drive is the last check.
 - **Runs are made without the USB cable** (it caused most of the twist), on the same spot of a larger hard floor, the controller in the owner's hand; B is the stop there. **The balance point is a fixed property of the robot**: no holds.
 - **Two modes**: `claude` = clean-room, the only one that may change `firmware/`; `.\bench.ps1` = bench mode, with the owner's private folder. [Rules](../firmware-spec/CLEANROOM.md).
-- **Tests**: 1185 C#, 619 Python. CI runs on every push, the long firmware campaign every night.
+- **Tests**: 1192 C#, 619 Python. CI runs on every push, the long firmware campaign every night.
 
 ## 2. Next, in this order
 
 1. **Bench day 8** ([plan](../firmware/BENCH-DAY-8.md), the owner at the robot): write 2.0.4; plug out; the robot carried to the larger floor; the link, B and the end beep checked lying down; a **cold** forward drive of 2 s; the pattern three times; a **warm** drive of 2 s.
    The write and the two drives each need the owner's typed approval that day.
 2. **Clean-room session on its data**: the robot's own twist while it rolls and turns (`twist.py`, judged by Q59); the turns' time against the model; Q58, the drive's correction for a warm motor, only if both drives were recorded.
-3. **App 0.7.0**: what is left of [its readiness list](FINAL-REVIEW-F1.md) needs a person or the robot.
+3. **App 0.7.0**: a [first pass of its readiness list](FINAL-REVIEW-F1.md#070-the-apps-parts-a-first-pass-s29-2026-12-22) is done, nothing is released. Left: a person at the PC (Narrator, keyboard, controller), the robot, the owner's word, and the review itself by a session of its own.
 4. The rest of the bench tests (B1 to B12) and upright tests (U2 to U9); a signing key and a program that sends updates over Bluetooth, one approval at a time.
 5. **Bike**: battery and charger, then the released app on it once.
 
@@ -103,6 +103,9 @@ The full text, which decides, is in `.claude/CLAUDE.md`.
 **The bike**: its firmware has no command timeout; its voltage collapses while the reaction wheel runs fast; one charger did not charge.
 
 **In the repository**
+- Dependabot's app update (pull request 3: Microsoft.Extensions and System.Speech from 10 to 11) is **not taken**: it does not compile, four possible null references in `WindowsVoice.cs`. That is voice code, to be changed with a voice test, not in passing.
+- The app's screenshot run at 200 % is slow (up to ten minutes) and fails when two run at once. One theme at a time.
+- In every drive of the test pattern the app leaves 0.24, 0.24, then 0.40 s between frames. No frame is missing: that is its designed rhythm, inside the firmware's 0.6 s (S29, a test holds it).
 - `firmware/README.md` is out of date: S29 was to change links only there. It is in the start prompt above.
 - `docs/firmware/WORKPLAN.md` is finished but stays where it is: a comment in `firmware/core/modules.h` names it, and the proof of the sensor's delay holds the checksum of that folder.
 - `.claude/CLAUDE.md` and the [unicycle's safety rules](../devices/unicycle/safety.md) call "on its side" its default position; the owner says it lies on its back. That is safety text: **the owner decides.**

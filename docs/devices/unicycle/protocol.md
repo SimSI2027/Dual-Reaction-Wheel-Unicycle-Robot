@@ -300,8 +300,8 @@ Neither saves anything. Saving is key 9, which the app cannot build. `79 76 C3` 
 
 ## Open firmware 2.x (from app 0.6.2, experimental)
 
-The project's own open firmware is being written on the branch `cleanroom/fw2-framework`; its protocol is specified
-[there](../../firmware-spec/02-protocol.md). **It has not run on a robot yet**, and the app's side was tested against a simulated one only.
+The project's own open firmware is in [`firmware/`](../../../firmware/README.md); its protocol is [specified](../../firmware-spec/02-protocol.md).
+It has run on the robot since 2026-12-20, driven by the app.
 Its page 4 shows a version from 200 to 299. Connecting, start, stop and driving use the frames above, so they work with any setting.
 
 Everything below needs two things: the version, read in this connection, and the setting **Open firmware 2.x** (Settings, Experimental; off by

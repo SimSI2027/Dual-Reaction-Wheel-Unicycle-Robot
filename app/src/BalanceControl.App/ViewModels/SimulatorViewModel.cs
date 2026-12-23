@@ -53,9 +53,29 @@ public sealed partial class SimulatorViewModel : ObservableObject
 
     [ObservableProperty] public partial bool Garbling { get; set; }
 
+    // The switches of this page act when they turn over, not when they are clicked: Narrator and scripts turn a switch over without a click,
+    // and it was lit then while nothing had happened (S27). Refresh only shows what the robot does.
+    private bool _showing;
+
     [ObservableProperty] public partial bool GyroOffsetOn { get; set; }
 
+    partial void OnGyroOffsetOnChanged(bool value)
+    {
+        if (!_showing)
+        {
+            Bike.SetGyroOffset(value ? 80 : 0);
+        }
+    }
+
     [ObservableProperty] public partial bool BatterySagOn { get; set; }
+
+    partial void OnBatterySagOnChanged(bool value)
+    {
+        if (!_showing)
+        {
+            Bike.SetBatterySag(value ? 0.12 : 0);
+        }
+    }
 
     [ObservableProperty] public partial string RangeAction { get; set; } = "Move out of range";
 
@@ -86,6 +106,14 @@ public sealed partial class SimulatorViewModel : ObservableObject
 
     [ObservableProperty] public partial bool UniZeroOff { get; set; }
 
+    partial void OnUniZeroOffChanged(bool value)
+    {
+        if (!_showing)
+        {
+            Uni.SetMismatch(value ? 3.5 : 0, 0);
+        }
+    }
+
     [RelayCommand] private void UniPowerOff() => Uni.PowerOff();
 
     [RelayCommand] private void UniPowerOn() => Uni.PowerOn();
@@ -102,16 +130,29 @@ public sealed partial class SimulatorViewModel : ObservableObject
 
     [RelayCommand] private void UniTipOver() => Uni.TipOver();
 
-    [RelayCommand] private void UniZero() => Uni.SetMismatch(Uni.State.MismatchRoll == 0 ? 3.5 : 0, 0);
-
-    /// <summary>The open firmware 2.0.0 on the simulated board, or the stock program again. It restarts.</summary>
-    [RelayCommand] private void UniTrial() => Uni.SetFirmware(202, trial: !Uni.OnTrial);
+    /// <summary>The open firmware that the page's switches put on the simulated board: the newest one, with the fast data.</summary>
+    private const int OpenVersion = 204;
 
     [ObservableProperty] public partial bool UniOnTrial { get; set; }
 
-    [RelayCommand] private void UniOpenFirmware() => Uni.SetFirmware(Uni.FirmwareVersion == 0 ? 202 : 0);
+    partial void OnUniOnTrialChanged(bool value)
+    {
+        if (!_showing)
+        {
+            Uni.SetFirmware(OpenVersion, trial: value);
+        }
+    }
 
+    /// <summary>The open firmware on the simulated board, or the stock program again. It restarts.</summary>
     [ObservableProperty] public partial bool UniOpen { get; set; }
+
+    partial void OnUniOpenChanged(bool value)
+    {
+        if (!_showing)
+        {
+            Uni.SetFirmware(value ? OpenVersion : 0);
+        }
+    }
 
     [RelayCommand] private void UniLowBattery() => Uni.SetBattery(22.8);
 
@@ -190,10 +231,6 @@ public sealed partial class SimulatorViewModel : ObservableObject
 
     [RelayCommand] private void RestartBoard() => Bike.RestartBoard();
 
-    [RelayCommand] private void GyroOffset() => Bike.SetGyroOffset(Bike.State.GyroOffset == 0 ? 80 : 0);
-
-    [RelayCommand] private void BatterySag() => Bike.SetBatterySag(Bike.State.BatterySag == 0 ? 0.12 : 0);
-
     [RelayCommand] private void FailWrites() => _transports.Simulator.FailNextWrites = 3;
 
     [RelayCommand]
@@ -204,6 +241,19 @@ public sealed partial class SimulatorViewModel : ObservableObject
     }
 
     private void Refresh()
+    {
+        _showing = true;
+        try
+        {
+            Show();
+        }
+        finally
+        {
+            _showing = false;
+        }
+    }
+
+    private void Show()
     {
         RefreshUnicycle();
         var culture = CultureInfo.CurrentCulture;
