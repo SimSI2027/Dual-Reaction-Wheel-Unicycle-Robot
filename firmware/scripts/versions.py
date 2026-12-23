@@ -1,0 +1,91 @@
+# Copyright (c) 2026 ED. MIT licence, see LICENSE.
+# SPDX-License-Identifier: MIT
+"""Every version of the open firmware that was finished, as its own C code from its own commit, on today's robot model. Nothing here touches a robot.
+
+    python firmware/scripts/versions.py              # builds them all for this PC; prints where they are
+    python firmware/scripts/versions.py 2.0.2        # one
+
+A library built here has the version's firmware/core with nothing changed, its own door to the simulation (tests/model/shim.c), and today's plant
+(plant_port.c). So two versions can be played on the same robot with the same random numbers, and the demo page (web/build.py) uses the same sources.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+FW = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(FW / "scripts"), str(FW / "tests" / "model")]
+import host_tests  # noqa: E402
+
+BUILD = FW / "build" / "versions"
+# version: (commit whose firmware/core it is, SHA-256 of its whole-chip build as the logs have it, day it ran on the real robot)
+VERSIONS = {
+    "2.0.0": ("b3140b8", "2f120c54275cbb043b771f1e3a2ea0005c58e72f970ad09250236e0171ac39e1", "20 December 2026"),
+    "2.0.1": ("0bdb788^", "26755abcf1336599588e19d0a29d2b728ddc", None),
+    "2.0.2": ("31f689a^", "acf50b4627fda758ed9af9e0807db3a3b2ea430aa4f21303d74ab91c9f6a85b0", "21 December 2026"),
+    "2.0.3": ("83d3873", "a7037c1743857590e7cd7a9e68fe44d7663f4a9e581b8d56e1c36f6c6e43ddab", "21 December 2026"),
+    "2.0.4": ("af1b26f", "c8705674537bc05fbaa31d6115703768aa82c9d1dcd25e37c8c7ee4208853d3e", None),
+}
+PARTS = ("firmware/core", "firmware/boot", "firmware/board", "firmware/hal", "firmware/tests/model/shim.c")
+WRAPPED = {"attitude": "attitude_update", "sf_run": "sf_run_step"}
+NO_FAST_DATA = "#include <stdint.h>\nint32_t sim_fast_take(uint8_t *dst, int32_t max);\nint32_t sim_fast_take(uint8_t *dst, int32_t max) { (void)dst; (void)max; return 0; }\n"
+
+
+def git(*args: str) -> bytes:
+    return subprocess.run(["git", *args], cwd=FW.parent, check=True, capture_output=True).stdout
+
+
+def sources(version: str) -> Path:
+    """The version's own files, out of history, in a folder of their own (firmware/build is not in git). Returns its firmware/ folder."""
+    at = BUILD / version
+    commit = git("rev-parse", VERSIONS[version][0]).decode().strip()
+    stamp = at / "commit.txt"
+    if not stamp.exists() or stamp.read_text() != commit:
+        for name in git("ls-tree", "-r", "--name-only", commit, *PARTS).decode().splitlines():
+            if name.endswith((".c", ".h")):
+                (at / name).parent.mkdir(parents=True, exist_ok=True)
+                (at / name).write_bytes(git("show", f"{commit}:{name}"))
+        stamp.write_text(commit)
+    return at / "firmware"
+
+
+def files(version: str) -> tuple[list[Path], dict[Path, str], list[Path]]:
+    """(sources as they are, sources whose one function the shim wraps, include folders)"""
+    own = sources(version)
+    core, shim = sorted((own / "core").glob("*.c")), (own / "tests/model/shim.c").read_text("utf-8")
+    wrapped = {p: WRAPPED[p.stem] for p in core if p.stem in WRAPPED and WRAPPED[p.stem] + "_real" in shim}
+    plain = [own / "tests/model/shim.c", *(p for p in core if p not in wrapped)]
+    if "sim_fast_take" not in shim:  # older than the fast data: it has none to give
+        (own / "no_fast_data.c").write_text(NO_FAST_DATA)
+        plain.append(own / "no_fast_data.c")
+    return plain, wrapped, [own / d for d in ("core", "boot", "board", "hal")]
+
+
+def library(version: str) -> Path:
+    """The version for this PC, as fwcore.build() makes today's."""
+    out = BUILD / version / ("fwsim.dll" if sys.platform == "win32" else "fwsim.so")
+    plain, wrapped, includes = files(version)
+    newest = max(p.stat().st_mtime for p in [*plain, *wrapped, FW / "tests/model/plant_port.c", Path(__file__)] if p.name != "no_fast_data.c")
+    if out.exists() and out.stat().st_mtime > newest:
+        return out
+    flags = [f for f in host_tests.base_command(host_tests.find_compiler()) if not f.startswith("-I")] + [f"-I{d.as_posix()}" for d in includes]
+    if sys.platform != "win32":
+        flags.append("-fPIC")
+    objects = []
+    for source, function in wrapped.items():
+        objects.append(out.parent / f"{source.stem}.o")
+        subprocess.run([*flags, f"-D{function}={function}_real", "-c", source.as_posix(), "-o", objects[-1].as_posix()], cwd=FW, check=True)
+    subprocess.run([*flags, "-shared", *(p.as_posix() for p in plain), "tests/model/plant_port.c", *(o.as_posix() for o in objects), "-o", out.as_posix(), "-lm"], cwd=FW, check=True)
+    return out
+
+
+def main(argv: list[str]) -> int:
+    for version in argv or VERSIONS:
+        print(version, VERSIONS[version][0], library(version))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
