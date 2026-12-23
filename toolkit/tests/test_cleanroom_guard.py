@@ -172,7 +172,7 @@ def test_a_command_that_reaches_for_it_is_blocked(guard, tool, command):
         "cat .claude/settings.local.json",
         "cat ~/.claude/projects/robot/abc-1/tool-results/a.txt",
         "cd app && dotnet test",
-        ".\\push.ps1",
+        ".\\scripts\\push.ps1",
     ],
 )
 def test_ordinary_work_goes_on(guard, command):

@@ -7,7 +7,7 @@ using BalanceControl.Simulator;
 
 namespace BalanceControl.Core.Tests;
 
-/// <summary>One test per finding of docs/development/audit-2026-12.md that was fixed in the safety core.</summary>
+/// <summary>One test per finding of docs/development/history/audit-2026-12.md that was fixed in the safety core.</summary>
 public sealed class AuditRegressionTests
 {
     // ---- H1: an exception inside the safety check must stop, not leave the last command standing ----

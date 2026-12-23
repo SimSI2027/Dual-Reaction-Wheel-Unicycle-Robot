@@ -192,7 +192,10 @@ are about the bike; for the unicycle:
 - No Windows username, PC name or absolute paths in commits, reports or metadata.
 - Git identity is repo-local: name `ED`, email the SimSI2027 account's GitHub no-reply address (already in
   `.git/config`; never `ED@users.noreply.github.com`, which GitHub credits to a stranger). `origin` is the public
-  repository: never push unless the owner asks, and never push anything from `PRIVATE/`.
+  repository: never push unless the owner asks, and never push anything from `PRIVATE/`. Push only with `.\scripts\push.ps1`.
+- **Commit subjects have at most 72 characters** (owner, 2026-12-22); the details go in the body, after an empty line. Never rewrite published history.
+- Finished plans, logs and reviews go to `docs/firmware/history/` or `docs/development/history/`. Every relative link must work, also after a
+  move: `python .github/scripts/check_links.py` (CI runs it).
 
 ## Commands
 
@@ -218,7 +221,7 @@ hung once.
 
 ```powershell
 .\Start-BalanceControl.ps1 [-Demo]   # builds first if the exe is missing or older than the source
-.\build.ps1 [-Test]                  # tests with a time limit, then publish
+.\scripts\build.ps1 [-Test]          # tests with a time limit, then publish
 cd app
 dotnet test                                                       # C# tests (wrap in a timeout)
 dotnet publish src/BalanceControl.App -p:PublishProfile=win-x64   # -> ..\.local\publish\BalanceControl.exe
@@ -232,7 +235,10 @@ dotnet publish src/BalanceControl.App -p:PublishProfile=win-x64   # -> ..\.local
 - `toolkit/`: the Python toolkit (`src/stm32bc`, `tests`, `pyproject.toml`)
 - `PRIVATE/` (never in git): `Vendor/`, `tools/`, `captures/`, `reports/`, `private/`, `fw/`, `bench1/`
 - `.local/` (not in git): build output only, can be deleted at any time
-- `docs/development/LEDGER.md`: one page: state, next step, limits (read first, overwrite at the end)
+- `scripts/`: `build.ps1`, `push.ps1` (with the privacy scan), `Check-Microphone.ps1`
+- `docs/development/LEDGER.md`: at most about 150 lines: state, next step, start prompts, approvals, limits, gaps (read first, overwrite at the end)
+- `docs/firmware/README.md`: the open firmware's current documents; what is finished is in `docs/firmware/history/` (with the table of paths
+  moved on 2026-12-22) and `docs/development/history/`
 - `docs/development/development-log.md`: what was done in which session, and what it taught
 - `docs/devices/bike/protocol.md`: app protocol and live evidence
 - `docs/research/findings.md`: dated observation log (append, with evidence and confidence)
@@ -245,6 +251,6 @@ dotnet publish src/BalanceControl.App -p:PublishProfile=win-x64   # -> ..\.local
 - `docs/guides/test-conductor.md`: hands-on tests by voice; scripts in `app/src/BalanceControl.Core/Conductor/Scripts/`
 - `docs/development/decisions.md`: app design decisions; `docs/devices/bike/live-test-plan.md`: steps to take the app
   to the bike (step 6 = what is still owed on the bike);
-  `docs/development/audit-2026-12.md`: safety audit
+  `docs/development/history/audit-2026-12.md`: safety audit
 - `docs/screenshots/`: a small selection; add to it only on purpose
 - `PRIVATE/private/`: full history before the public release, old session summaries, internal notes

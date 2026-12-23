@@ -218,7 +218,7 @@ never written to settings; the bike is found again by its detection rule.
 
 ## 16. Audit fixes that changed behaviour (0.3.0, all stricter)
 
-See `docs/development/audit-2026-12.md`. In short: an exception anywhere in the safety tick now stops and
+See `docs/development/history/audit-2026-12.md`. In short: an exception anywhere in the safety tick now stops and
 disarms; an unconfirmed stop is retried every second for as long as the link is up, and
 reconnecting continues past its time limit while a stop is owed; a stop owed to one device is
 never sent to another; the arm checklist is cleared whenever the link drops; `stm32bc` bounds
@@ -584,7 +584,7 @@ Work group A of the [work plan](../design/WORKPLAN.md). Everything here can only
 On bench day 2 the user is alone, and the plan's hand over Space has nobody to belong to (CoS decision). `BenchDay` (Core, Safety) holds the three limits: a reaction wheel at 60, one above 40 later than 2 s after GO, a lean over 5°.
 **Since bench day 5 (CoS decision, 2026-12-20): above 50 later than 3 s after GO**; 60 stays an instant stop, the lean 5°, the firmware's limits unchanged. Three of six starts of 2.0.0 had ended at 41 to 50, 2.1 to 2.7 s after GO, while the robot stood: a lean at the start plus heading drift stacked on one wheel.
 
-**Since F3 (owner's decision, 2026-12-20; [F3-LOG](../firmware/F3-LOG.md), CD-22): the wheel limits come from what the motors were measured to do.** The app stops a run at a
+**Since F3 (owner's decision, 2026-12-20; [F3-LOG](../firmware/history/F3-LOG.md), CD-22): the wheel limits come from what the motors were measured to do.** The app stops a run at a
 reaction wheel above 100, standing or turning (was 72 standing); bench day: above 90 later than 3 s after GO, at 100 at any time (were 50 and 60); the lean limits (8° and 5°)
 stay. Open firmware 2.0.1 stops by itself at 90 for 1 s, 100 for 0.5 s and 110 at once, and the wheel display names those from the version it reads; the reworked firmware's
 72 and 85 are lower than the app's 100, so there the display says that the firmware stops first. `stm32bc uni drive` has the same 100.

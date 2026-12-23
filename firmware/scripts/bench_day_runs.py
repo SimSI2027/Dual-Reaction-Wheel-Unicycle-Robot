@@ -1,6 +1,6 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""Every run of bench day 3 (docs/firmware/BENCH-DAY-3.md) on many simulated robots, watched as the app watches it. No robot.
+"""Every run of bench day 3 (docs/firmware/history/BENCH-DAY-3.md) on many simulated robots, watched as the app watches it. No robot.
 
     python firmware/scripts/bench_day_runs.py            # 300 robots on both drive models; writes docs/firmware/figures/bench-day-runs.json (half a minute)
     python firmware/scripts/bench_day_runs.py --runs 40  # fewer; writes nothing

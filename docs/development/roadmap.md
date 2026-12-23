@@ -28,10 +28,10 @@ removes that. It needs a firmware change.
 repository, and each needed the owner's approval typed on that day. The app and the toolkit cannot write to a chip.
 
 **The open firmware** (in `firmware/`; 2.0.0 on the robot since 2026-12-20, 2.0.2 and then 2.0.3 since 2026-12-21). 2.0.3 stays on the robot until the next bench day. What comes next, in order
-([ledger](LEDGER.md), section 5):
+([ledger](LEDGER.md), section 2):
 
 1. [Bench day 8](../firmware/BENCH-DAY-8.md): 2.0.4 (2.0.3's control law with fast data over Bluetooth) written to the robot, the test pattern three times
-   without the USB cable, then two recorded forward drives of 2 s, one warm and one cold, if the owner approves them on the day.
+   without the USB cable, and two recorded forward drives of 2 s, a cold one before the patterns and a warm one after them, if the owner approves them on the day.
 2. A clean-room session on that day's data: the robot's own twist while it rolls and turns, and the drive's correction for its motor's strength.
 3. The rest of the bench and upright tests, a signing key and a sender for updates over Bluetooth, one approval at a time.
 
@@ -52,7 +52,7 @@ one charger did not charge. Check the pack, its connector, the wiring and the ch
 
 - 0.4.0 to 0.5.2 have not run on it. Its code path did not change, except that the app now lists all
   Bluetooth services when it connects: reconnect once to check.
-- Closing the app while a stop is unconfirmed must show the blocking warning ([audit](audit-2026-12.md) H3).
+- Closing the app while a stop is unconfirmed must show the blocking warning ([audit](history/audit-2026-12.md) H3).
   Passes in the simulator.
 - Steering 3.00 has passed on its side, not on the floor. Left looks weaker than right: check the servo
   linkage.

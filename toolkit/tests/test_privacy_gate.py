@@ -1,4 +1,4 @@
-"""The privacy gate: a planted hit never reaches the remote, by `git push` or by push.ps1.
+"""The privacy gate: a planted hit never reaches the remote, by `git push` or by scripts/push.ps1.
 
 Every planted value is put together here at run time, so that this file holds none of them."""
 
@@ -48,7 +48,8 @@ class Clone:
         self.git("config", "user.email", "1+someone@users.noreply.github.com")
         self.git("remote", "add", "origin", str(self.remote))
         shutil.copytree(GATE, self.path / ".githooks", ignore=shutil.ignore_patterns("__pycache__"))
-        shutil.copy(ROOT / "push.ps1", self.path)
+        (self.path / "scripts").mkdir()
+        shutil.copy(ROOT / "scripts" / "push.ps1", self.path / "scripts")
         (self.path / ".gitattributes").write_text("* text=auto eol=lf\n", encoding="utf-8")
         self.git("config", "core.hooksPath", ".githooks")
         self.commit("notes.txt", "nothing personal\n")
@@ -242,7 +243,7 @@ def test_the_workflow_runs_it_on_every_push_and_pull_request():
 
 @pytest.mark.skipif(not shutil.which("pwsh"), reason="needs PowerShell 7")
 def test_the_push_script_blocks_by_itself_and_switches_the_hook_on(clone):
-    push = ("pwsh", "-NoProfile", "-File", str(clone.path / "push.ps1"))
+    push = ("pwsh", "-NoProfile", "-File", str(clone.path / "scripts" / "push.ps1"))
     clone.commit("notes.txt", "fine\n")
     clone.git("config", "--unset", "core.hooksPath")
     assert clone.run(*push, check=False).returncode == 0

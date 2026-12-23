@@ -1,6 +1,6 @@
 name: Privacy
 
-# The backstop of the pre-push gate (.githooks/, push.ps1): a push with --no-verify, from a clone without the hook or made on
+# The backstop of the pre-push gate (.githooks/, scripts/push.ps1): a push with --no-verify, from a clone without the hook or made on
 # GitHub itself is scanned here. It cannot take back what is public; it makes sure that nobody misses it. Every branch and every tag.
 on:
   push:

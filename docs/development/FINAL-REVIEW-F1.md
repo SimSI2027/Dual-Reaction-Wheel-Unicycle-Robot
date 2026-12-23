@@ -51,7 +51,7 @@ tests and simulations, looks at pictures, and writes what it found. It changes n
 - [ ] Colour: nothing coloured that is not an axis, a state or STOP. Each axis has the same colour in the picture, the cards, the charts, the renders and the documentation's figures.
 - [ ] The picture: its directions are the robot's (confirmed on the bench day), or it still uses no direction words. Leans drawn larger say so. The sizes say "assumed" or are measured, and `dimensions.json` agrees.
 - [ ] Words: the voice's table; one name for one thing; no praise for itself; every experimental switch says what was tried and where, and that agrees with the ledger on the release day.
-- [ ] `.\build.ps1 -Test` green; the published exe starts, connects to the simulator, records and replays; its size and start time against 0.6.2.
+- [ ] `.\scripts\build.ps1 -Test` green; the published exe starts, connects to the simulator, records and replays; its size and start time against 0.6.2.
 
 ## 6. Brand and pictures
 
@@ -64,7 +64,7 @@ tests and simulations, looks at pictures, and writes what it found. It changes n
 
 - [ ] Version numbers agree: the app, the toolkit, the firmware, the changelog, the tags.
 - [ ] The changelog says what a user will notice, in the voice, with what is experimental marked.
-- [ ] CI and Privacy green on the tag. The release is made by the owner's word only, with `push.ps1`.
+- [ ] CI and Privacy green on the tag. The release is made by the owner's word only, with `scripts/push.ps1`.
 - [ ] The ledgers say what was released, what stayed open and what the next session starts with.
 
 ## What the review writes

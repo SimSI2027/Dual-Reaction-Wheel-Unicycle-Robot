@@ -17,7 +17,7 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 
 ## 2.0.3: what it does differently (S25)
 
-Bench day 6 showed what 2.0.2 does wrong ([BD6-FINDINGS](BD6-FINDINGS.md)). Four causes, found in its 200 Hz runs ([turning.md](../research/data-pack/results/turning.md)), and an answer to each:
+Bench day 6 showed what 2.0.2 does wrong ([BD6-FINDINGS](history/BD6-FINDINGS.md)). Four causes, found in its 200 Hz runs ([turning.md](../research/data-pack/results/turning.md)), and an answer to each:
 
 | Cause | What it did | 2.0.3 |
 |---|---|---|
@@ -42,7 +42,7 @@ No recording has a drive longer than 1.1 s, so nobody knows whether the real flo
 
 ## 2.0.2: what it does differently (S23)
 
-The model was wrong in two places, both found in the 200 Hz recordings of 19 and 20 December ([tyre.md](../research/data-pack/results/tyre.md), [S23-LOG](S23-LOG.md)):
+The model was wrong in two places, both found in the 200 Hz recordings of 19 and 20 December ([tyre.md](../research/data-pack/results/tyre.md), [S23-LOG](history/S23-LOG.md)):
 
 - **The tyre resists rolling**, up to 36 °/s² on the body, built up over 25 encoder counts after every reversal. Around standstill, where the robot lives, the drive wheel does
   less than the law thinks. With slow pushes of 14 °/s² for what is still unexplained, the simulated 2.0.0 rocks as the robot did.
@@ -148,7 +148,7 @@ margins below on one plant. So differences of a few robots mean nothing. These d
 - Retuning for the belt, with the two new terms, brings about 270 robots of 1000.
 - The gentle push brings another 55, and less lean after a push (2.8° instead of 3.5°).
 - The limit by itself brings nothing; its search chose 969, which is hardly a limit, and at 380 only 782 stood. **Together with the gentle push** it costs the slack
-  belt nothing and takes the older drive model from 945 to 987 and 978. Values from 300 to 450 do about equally well ([S5-LOG.md](S5-LOG.md)).
+  belt nothing and takes the older drive model from 945 to 987 and 978. Values from 300 to 450 do about equally well ([S5-LOG.md](history/S5-LOG.md)).
 
 ### The sensor's lateness, limits and wind-up *(S7)*
 
@@ -196,7 +196,7 @@ robots fell, 123 with the older drive model, as their motors became 10 to 30 % w
 - Both reaction wheels at 80 %, 5 minutes: 200 of 200 simulated robots stand, without the correction 142. At 70 %: 197, without 12. Test M18.
 - The half hour now *(S11)*: **296 of 300**, and 248 of 300 with the older drive model. What is left there is the **drive wheel**, which has no such
   correction: that model bears a drive at 80 % less well (170 of 200 robots, 5 minutes) than the one with the belt (199 of 200).
-- *(F4, [F4-LOG](F4-LOG.md) step 4, Q58)* **That is what ends drives of 2 s.** Of 200 robots that warm for 20 minutes with such a drive every minute, 47 are
+- *(F4, [F4-LOG](history/F4-LOG.md) step 4, Q58)* **That is what ends drives of 2 s.** Of 200 robots that warm for 20 minutes with such a drive every minute, 47 are
   stopped; 2 if only the drive motor keeps its strength. The wheel is slow to get going, the speed and the place the drive asks for run ahead and ask for more lean,
   and the wheel then runs to 25 or 30 counts a tick to catch a lean of 2°. Every command to the drive 1.2 times as large leaves 4 of 200 (1.1: 16; 1.3: 9; 1.4: 29),
   so the law bears about 0.8 to 1.25 times the motor it was made for and sits at the weak edge. **Not built in**: a cold robot would sit near the upper edge, and the
@@ -308,7 +308,7 @@ The drive has the slack belt, 6 to 14 counts. The last two columns: the older dr
 
 **Robot 1862**, the one that rocked by 8° and ran away in S4 without any extra delay. Cause: on most robots a rolling wheel pushes the body back a
 little, which calms the position hold; this one's numbers cancel that push, so the strong position hold of S4 winds up a slow swing
-([S5-LOG.md](S5-LOG.md)). It now stands on both drives; until S9 it still ran away on the older one.
+([S5-LOG.md](history/S5-LOG.md)). It now stands on both drives; until S9 it still ran away on the older one.
 
 ### Ten thousand robots a set *(S11, again in S12)*
 
@@ -350,7 +350,7 @@ The specification marks them *(default)*: to be tuned in S2 and S3.
 - **A blocked reaction wheel** (M4): since S9 noticed within 0.90 s in 2000 of 2000 simulated cases, 0.44 s in the middle, nearly always with reason 4. Before, 5 of them took up to 1.34 s: a body that stands calmly
   asks so little of the blocked wheel that nothing showed. Now what was asked of a wheel since its last encoder count is added up, and half a unit of speed without a count is a stall. Until S9 the model let
   a blocked wheel go on pushing the body, which a real one cannot.
-- **Grabbed or lifted exactly at the balance point**: the reaction wheels may rest for seconds, then run up in half a second; SF-3 ends that within 2 s. Decided in S10 (Q27, [FABLE-S10](FABLE-S10.md)): the rest is no hazard.
+- **Grabbed or lifted exactly at the balance point**: the reaction wheels may rest for seconds, then run up in half a second; SF-3 ends that within 2 s. Decided in S10 (Q27, [FABLE-S10](history/FABLE-S10.md)): the rest is no hazard.
 - **Lifted with a weak drive motor**: the wheel ran at almost full command in the air without any rule seeing it. Since S11 SF-5's third clause ends that after 1 s (Q29). Left: a motor that ends at 18 counts a tick, whose command swings around 5000, took up to 3.4 s.
 - **In the air the estimated pitch is wrong by 1° or more** while the wheel gathers speed: the accelerometer does not feel it, the filter takes out a push that is not there. No limit on the disagreement tells the air from the floor: a healthy robot
   disagrees by up to 23° for 0.1 s when it is pushed, a lifted one by 7 to 12. The safety rules therefore ask the gyro as well (SF-21).
@@ -359,6 +359,6 @@ The specification marks them *(default)*: to be tuned in S2 and S3.
   0.3 of its way. Of 1000 robots on a floor that holds half as much to a fifth more, pushed for 5 minutes ([figures/heading-hold.json](figures/heading-hold.json)): more than 20° away 7 instead of 27, the farthest 36° instead of 1861°. With the older drive 6 instead of 29, 32° instead of 1817°.
   Left, by design: somebody who shoves it round by more than 15° again and again carries it away.
 - **Turns on a floor with much grip are near their limits** *(S12)*: if the floor holds the robot a quarter more against turning than the model says, then on one with twice the friction a 360° turn takes 123 s (limit 118) and ends 5.9° off (limit 2). The first recorded turns will show which it is.
-- **Long drives on a heavy carpet or with weak motors** *(S11)*: with both at random, 14 % of the robots on the belt and 63 % on the older drive do not last through 8 s each way ([S11-LOG](S11-LOG.md), step 1).
+- **Long drives on a heavy carpet or with weak motors** *(S11)*: with both at random, 14 % of the robots on the belt and 63 % on the older drive do not last through 8 s each way ([S11-LOG](history/S11-LOG.md), step 1).
 - **Direction of the drive command**: the recordings say a positive command counts the encoder *down*, the hardware chapter said up (HW-5).
   Decided by the owner (Q21): the recordings are right. The hardware layer turns it with one board value, found by bench test B3.

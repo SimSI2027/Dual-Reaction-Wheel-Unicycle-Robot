@@ -7,94 +7,42 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+Tried in the simulator only, unless a line says otherwise.
+
 ### Added
 
-- **The wheel drawing, made again**: in the Wheels panel the robot is now drawn to scale from its left side (the belt's), and each reaction wheel once more as seen along its axle from its motor. Every wheel turns the way and as fast as the
-  real one (a fast wheel blurs), the arrow at a motor is its push (the firmware's command where the fast data gives it), the belt, both pulleys and the floor run with the drive wheel, and the body leans front to back, 4 times
-  larger, which the drawing says. With the fast data a standing robot's small corrections show; without data nothing moves. Bands, peaks and numbers are as before. Measured in the simulator through a whole test pattern:
-  144 pictures a second on a 144 Hz display, 0.3 ms a picture, and no command, stop or telemetry later for it ([decision 54](docs/development/decisions.md)).
-- **The end beep**: before every planned end of a run (its time limit, the end of the test pattern) the PC beeps at 3, 2 and 1 s, then plays one long, higher tone at the end itself; when anything else stops a run (lean, a wheel too fast,
-  the link, the battery, the firmware, B, Space, Esc) it plays a short low double buzz at once, and a run stopped early gets no countdown. Made to be heard a few metres from the PC and to be told from the start cue and the runaway warning.
-  It follows the sound setting; "Play end beeps" in Settings plays all of it. It only tells: no run ends sooner or later for it. It counts on a thread of its own, so a busy PC does not lose a beep.
-  Tried in the simulator ([decision 53](docs/development/decisions.md)).
-- **Runs without the USB cable keep their data** (simulated and on an emulated chip; not on a robot yet): an open firmware from 2.0.4 on can send its angles, its **heading**, all three wheels and the motor commands over Bluetooth
-  50 times a second, in frames of 13 bytes between the status lines ([protocol](docs/firmware-spec/02-protocol.md#fast-data-bluetooth)). Behind the experimental switch "Fast data without the cable", off by default, the app asks for it
-  while armed, shows the heading on the Dashboard and the Telemetry page, records every frame and exports such a run at 50 rows a second. If frames go missing it asks for 25 a second, then for none. No new frame is sent, and the
-  stop rules read the status line as before ([recording format](protocol/recording-format.md)).
-- **Open firmware 2.0.4** (built and checked in simulation and on an emulated chip; not on a robot): 2.0.3's control law, unchanged, with the fast data. On 20 simulated runs of the test pattern its motor commands are
-  2.0.3's in every control step ([bench day 8](docs/firmware/BENCH-DAY-8.md)).
-- **The twist about the vertical, cable and robot apart** ([result](docs/research/data-pack/results/twist.md)): the steady twist and the wandering one in the model were the USB cable's. A simulated bench robot without a cable has
-  neither; with one it gets the cable's slow twist. Judged on the two runs no number came from, the model's error fell to 0.71 of what it was.
-
-- **Replay on the Robot page**: any recording, also the 200 Hz ones and exported runs, with the lean, all three wheels at their real speed and the charts beside it, in step. The 120 s run of 20 December 2026 is built in ([recordings](docs/guides/recordings.md#play)).
-- **A demo page**: <https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/>. Drive the robot in the browser, its own firmware on the fitted model, and watch three real runs ([web/](web/README.md)).
-- **The robot as it is, solid, on the Robot page**: two upright plates with cut corners, the belt-driven wheel between them, two clear reaction wheels on three arms each that lean together like a roof through the plates (wheel A in front), the board on top. Its shape and proportions follow photographs of the robot (looked at, nothing traced or copied); the reaction wheels are about 95 mm across, not the 157 mm of the first model. Its wheels turn at their real speed; what is too fast to see is smeared, as a camera would, strongest where the wheel is now, so the way it turns shows.
-  New renders and a turntable from the same model ([model/](model/README.md)). A sideways lean is now drawn to the side it goes to. A contrast theme keeps the drawing in lines.
-- **The open firmware 2.x, for a start out of one person's hands** (simulated, not on a robot): its start check takes a robot that is held by hand (up to 1.5° of movement in half a second); a start that is held too long ends in the hands (reason 11: a reaction wheel at 60 in the first 2 s); the app's sentences for reasons 21 and 11 say so. The sensor's delay is computed and proven in simulation instead of measured by pushes. `Check-Microphone.ps1`: the PC finds out by itself whether the microphone hears anything, and keeps nothing ([log](docs/firmware/F2-LOG.md), [bench day 4](docs/firmware/BENCH-DAY-4.md)).
-- **The robot on the Drive page**: the Robot page's picture, small, with all three axes and their pushes under it, so that a run can be watched where it is driven. Beside it the run's time fills up to the moment the app stops it.
-  STOP is first in the side column, the arm state under it. Tried in the simulator, not on a robot ([screens](docs/design/SCREENS.md#drive)).
-- **The robot's pictures have the measured drive wheel**, 66 mm across; it was drawn half as large again. The other sizes are still assumed.
-- **Words**: the pages say *reading* and *command* where some said packet and frame, and *confirmed* where one said acknowledged.
-- **Charts take the colour of their axis**: the lean and the reaction wheels blue, the drive wheel violet, as everywhere else; wheel B is dashed. The bike keeps its colours.
-- **See the robot from behind**: a switch in Settings. And a robot that lies towards you is no longer drawn over the words under its picture.
-- **After a stop**, the last run's card shows the robot as it was when it stopped, with both leans. Tried in the simulator.
-- **Test conductor**: a dot for each step, instructions of at most twelve words, the robot's picture, what was heard and what it did, a bar for the ten-second holds, and a summary at the end. Tried in the simulator.
-- **Countdown start**: a bar under the word runs down to "Go!", and after it the robot's picture and the run's time are on the same view. The count itself is unchanged. Tried in the simulator.
-- **Settings, Experimental** stands apart, and each switch says what it turns on, what was tried and where, and what stays as it is. About has the mark, the tagline and the robot's picture.
-- **A first screen** in place of a dashboard of dashes: the mark, what the app is for, the robot used last with one button, Find robots and the demo. Connecting shows its steps as they happen, and which one failed. "Nothing found" names the
-  three usual causes. The last robot is kept by name and type, never by address. Tried in the simulator.
-- **Recordings say what happened**: each row gives the length of its run and what ended it. The recording being played is drawn over its time, whole or one run at a time, with a handle to drag; it can be held; "On the Robot page" plays it there
-  from just before the longest run. Two runs can be put side by side, counted from their starts. The export says what it leaves out before it writes. Tried in the simulator and on the two public sessions.
-- **A Firmware page** for every robot that says which program it runs: its name, whether it is on trial, and its own safety rules as sentences with their numbers. What a firmware does not report (slots, checksum) is said, not
-  guessed. The app cannot install, save or update a firmware. The drive belt values stay behind the experimental setting. Tried in the simulator.
-- **Bench day, an experimental setting, off by default**, for somebody alone with the unicycle: the app also ends a run at a reaction wheel above 40 later than 2 s after the start, at any reaction wheel at 60, and at a lean
-  over 5°. It shows the reason and says it aloud, and listens for the word "stop" while armed. It can only stop sooner, never later; every other rule and every stop key stays. Tested in the simulator, not on a robot
-  ([decisions](docs/development/decisions.md) 48).
-- **What bench day 2 needs** (tested in the simulator, with fakes; not on a robot):
-  - **"On trial" and "confirmed", equally plain.** A banner on the Dashboard and the Open firmware page while an open firmware 2.x is on trial, one line once it has confirmed itself. The app asks again by itself every 45 s
-    (page 5 and back, lying still, disarmed), and sends no start while it is on trial.
-  - **Level, seen.** The countdown and the start guide show both leans as bars against the balance point you measured. The count runs only within 0.5° sideways and 1° front to back, and says which way to go. The
-    start window itself is unchanged.
-  - **A sound check** before the first countdown of a session: the app says a word until you answer at the robot. With a microphone it measures the time from the word to its sound; the recording keeps it (line `sound`).
-  - **Who stopped the last run, and why**: on the Drive page until the next arming, with the number and its limit, the run's length, and the firmware's own reason once it was read.
-  - **The firmware's own timing** (longest control step, last soft start) on the Open firmware page, from the last recording over USB; "not reported" without one.
-- **A Robot page**: the unicycle drawn in three dimensions, leaning as the readings say, with the dot under its weight on the floor, the two directions it can fall in, and one arrow for what the motors of each axis
-  do (the drive wheel front to back, reaction wheels A − B sideways, A + B turning). Beside it each axis in numbers. Leans up to 10° are drawn 4 times larger, and the page says so; the motors' push is worked out from the
-  status lines. The page only shows and cannot send. A live run still has to be watched on the Drive page, because leaving it stops the run. The robot's sizes in the picture are assumed, not measured yet
-  ([screens](docs/design/SCREENS.md#robot)).
-- **Three axis colours** (sideways blue, front to back violet, turning teal) in all three themes, and **live numbers in Bahnschrift**, whose figures are made to be read at a glance
-  ([brand](docs/design/BRAND.md), [design system](docs/design/DESIGN-SYSTEM.md)).
-- **The robot's model**: a Blender script that builds the robot from one file of sizes, with renders and a turntable ([model/](model/README.md)). Every size is assumed until bench day 2 measures the first two.
-
-- **Countdown start for the unicycle, as an experimental setting, off by default.** With *Start by itself* on, the app waits for Enter or a
-  click, says which way to lean, counts three, two, one, go, and starts the robot at "go", with the last cue in very large text. Leaving the
-  balance window starts the count again; Space, Esc, STOP and the word "stop" end it; no word can begin it. The balance window is
-  unchanged. Tested in the simulator, not on a robot yet ([guide](docs/guides/countdown-start.md), [decisions](docs/development/decisions.md) 46).
+- **A demo page**: [drive the robot in the browser](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/), its own firmware on the fitted model, and watch three real runs.
+- **A Robot page**: the unicycle in three dimensions, leaning and turning as its readings say, with each axis in numbers. Any recording plays there too; the 120 s run of 20 December 2026 is built in. A setting shows the robot from behind.
+- **The robot on the Drive page**, with all three axes under it and the run's time beside it. After a stop, the last run's card says who stopped it and why, and shows how the robot stood.
+- **The wheel drawing, made again**: the robot to scale from its left side, each wheel turning the real way at its real speed.
+- **A Firmware page**: which program the robot runs, whether it is on trial, and its own safety rules with their numbers. The app cannot install or save a firmware.
+- **A first screen** with the robot used last, Find robots and the demo. Connecting shows its steps, and which one failed.
+- **The end beep**: three short beeps before a planned end, a long tone at the end, a low buzz when something stopped the run early. "Play end beeps" in Settings plays them all.
+- **Recordings** say how long a run was and what ended it, have a timeline to drag, and two runs can be put side by side.
+- **Experimental settings**, off by default, each with what was tried and where:
+  - **Countdown start**: the voice says which way to lean, then three, two, one, go.
+  - **Bench day**: stricter stops for somebody alone with the unicycle. It can only stop sooner. On in four real runs, where it never had to stop one.
+  - **Fast data without the cable**: with open firmware 2.0.4, angles, heading, wheels and motor commands 50 times a second over Bluetooth.
+- **The test conductor** shows its steps, what it heard, a bar for the ten-second holds and a summary.
+- **Open firmware 2.x** for the unicycle ([firmware](firmware/README.md)): on the robot since 20 December 2026. 2.0.3 played a fixed test pattern three times out of three. 2.0.4 adds the fast data and has not run on a robot.
+- **The robot's 3D model**, with renders and a turntable ([model](model/README.md)). Its sizes are estimates, except the drive wheel's.
+- `scripts/Check-Microphone.ps1` finds out whether the microphone hears anything, and keeps nothing.
 
 ### Changed
 
-- **Controls are black on white, or white on black**, no longer in the Windows accent colour: colour in the app now always means an axis or a state. High contrast themes are unchanged.
-- **A new icon**: the robot's own outline ([brand](docs/design/BRAND.md#the-mark)).
-- The wheel limit is said the same way everywhere and comes from one place: "the app stops above 60", "above 100 while turning". The limit itself is unchanged.
-- Reasons 20 and 21 of firmware 2.x have their own words: its start window is not that of 1.x.
-- **The balance point is kept**: the holds made for a start no longer lapse after 12 hours. It belongs to the robot, not to the day; hold it again only after the robot was rebuilt.
-- **The drive wheel looks like a small bicycle wheel**: a narrow tyre, round in section, with a light tread, on a grey rim with a disc and a hub; still 66 mm across. In the renders, `robot.glb`, the app and the demo page
-  ([model/](model/README.md)).
-- **A reaction wheel's direction is said as it is**: "anticlockwise seen from its motor" for a positive reading (it said "clockwise", which was the old drawing's way, not the robot's); the drive wheel says "forward" and "back".
-- The simulated unicycle's fast data is more like the real one's: a standing robot's wheels make small corrections, and the motor commands have the real sizes and signs.
+- **Controls are black on white, or white on black.** Colour now always means an axis (sideways blue, front to back violet, turning teal) or a state. There is a new icon.
+- **The balance point is kept**: it belongs to the robot, not to the day. Hold it again only after the robot was rebuilt.
+- **Limits of the unicycle**: the app stops a run at a reaction wheel above 100, standing or turning (standing it was 60), and says so the same way everywhere; it arms from 23.5 V (was 24.0); runs may last 60, 120 or 420 s (30 was the longest).
+- The wheels' directions are said as they are: "anticlockwise seen from its motor", "forward", "back".
+- `build.ps1` and `push.ps1` are in `scripts/`.
 
 ### Fixed
 
-- **The robot is the right way round in every picture**: its control board is at the back and its belt on the left. It was drawn with the board in front, which had been a guess. The wheels did not change places: A is in front, B behind.
-- **Changing the theme while the app runs** left the window's background in the old theme (a dark theme on a light ground), left the whole window in the old theme when Windows itself changed, and left a primary button dark on
-  dark. All three are mended ([decision 55](docs/development/decisions.md)).
-- The simulated unicycle could hand two frames of fast data on in the wrong order on a busy PC; the app then counted 31 frames as lost and asked for 25 a second.
-- **The test pattern counts a turn only if the robot made it.** A turn that the app's own gate held back (a reaction wheel too fast in that moment) is asked again within its step; a turn the robot refused ends the run, and that
-  run does not count. Before, the pattern went on to the next step and counted as whole (bench day 7, run 2).
-- Firmware 2.x keeps its last reason through later runs. The app said "the robot stopped by itself" after a run you had stopped, if it showed an older reason. It now says that the reason may be the old one.
-- The note of a stop that is still owed is written again (for up to half a second) when another program, such as a virus scanner, holds its file.
-  Before, one failed write left the old state on the disk.
-- Tests of that file and of the log no longer fail on a busy PC: closing may wait a minute for the disk there; the app itself still waits 2 seconds.
+- **The robot is the right way round in every picture**: the control board is at the back, the belt on the left.
+- Changing the theme while the app runs no longer leaves parts of the window in the old one.
+- The test pattern counts a turn only if the robot made it.
+- After a run you stopped yourself, the app no longer says that the robot stopped by itself.
+- The note of a stop that is still owed is written again when another program holds its file.
 - The recorder no longer stumbles over the fourth settings page of firmware 1.x.
 
 ## [0.6.2] - 2026-12-16

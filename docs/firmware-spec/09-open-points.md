@@ -80,11 +80,11 @@ what the counter or the sensor register gives. Facts for `board_config.h`:
 The sensor's axes on the body: up = +z, forward = +y, left = -x. Forward is the side to which pitch grows, left the side to which roll grows.
 
 - **EEPROM (O2): a chip answers at 0x50.** Bytes 96 to 223 are blank (all 0xFF). Nothing was written.
-- ***(F2, 2026-12-20)* The sensor delay is no longer measured by pushes: it is computed from the sensor's settings, 4.3 ms expected, 6.0 at worst, 8.1 with margin, and 2.0.0 is proven in simulation up to 10 ms ([F2-LOG](../firmware/F2-LOG.md), step 1, decision CD-11). What follows is how it stood before.** Sensor delay: no accepted result yet, so no GO for the balance firmware. The test that decides it (the bench program's `delay`: at most 10 ms, with a fit it trusts) did
+- ***(F2, 2026-12-20)* The sensor delay is no longer measured by pushes: it is computed from the sensor's settings, 4.3 ms expected, 6.0 at worst, 8.1 with margin, and 2.0.0 is proven in simulation up to 10 ms ([F2-LOG](../firmware/history/F2-LOG.md), step 1, decision CD-11). What follows is how it stood before.** Sensor delay: no accepted result yet, so no GO for the balance firmware. The test that decides it (the bench program's `delay`: at most 10 ms, with a fit it trusts) did
   not pass and did not fail: the body bounced on its support instead of rocking freely, and the fit explained 2 % and 0 %. A separate estimate from the start of the motion (how
   much later the gyro begins to move than the reaction wheel's encoder; 20 of 21 pushes at 300 used, one left out for a bad fit) has a median of 1.3, 3.1 or 5.1 ms if
   the bounce is taken as 5, 8 or 11 Hz, largest single push 5.9, 7.9 or 10.9 ms, spread (sd) 3 ms. It points below 10 ms, but it rests on that assumption, its start detection was
-  adjusted after seeing the data, and fits over the whole push scatter far more widely. **To do: repeat the test with the body free to rock.** *(S13)* And judged by `sensor_delay.py`: the bench program's own fit misleads on a body that swings ([BENCH-DAY-2](../firmware/BENCH-DAY-2.md), part C)
+  adjusted after seeing the data, and fits over the whole push scatter far more widely. **To do: repeat the test with the body free to rock.** *(S13)* And judged by `sensor_delay.py`: the bench program's own fit misleads on a body that swings ([BENCH-DAY-2](../firmware/history/BENCH-DAY-2.md), part C)
 - **Timing**: 88,080 steps in one go without a missed sample or a false edge; 5005 to 5007 µs a step at rest, 4936 to 5974 µs over everything including the start. The bench
   program's own step took 0.41 ms at most.
 - **Drive**: does not turn at 400, hardly at 500; at 800 for 0.5 s, wheel in the air, about 400 to 500 counts. At 800, channel 1 moves it 20 to 30 % further than channel 2.
@@ -93,7 +93,7 @@ The sensor's axes on the body: up = +z, forward = +y, left = -x. Forward is the 
 
 ## Bench day 2 (2026-12-19): not complete, no GO
 
-With `bench_push`, battery off, no motor push. **Nothing here goes into `board_config.h` yet.** *(S21, 2026-12-20; F2: and the delay is computed, see above)* But only the delay is still to be measured: one reading of each size is enough ([S21-LOG](../firmware/S21-LOG.md), steps 1 and 2), and they are in [bench-day-3-values.toml](../firmware/bench-day-3-values.toml).
+With `bench_push`, battery off, no motor push. **Nothing here goes into `board_config.h` yet.** *(S21, 2026-12-20; F2: and the delay is computed, see above)* But only the delay is still to be measured: one reading of each size is enough ([S21-LOG](../firmware/history/S21-LOG.md), steps 1 and 2), and they are in [bench-day-3-values.toml](../firmware/bench-day-3-values.toml).
 
 | Board value | Read | Still needed |
 |---|---|---|

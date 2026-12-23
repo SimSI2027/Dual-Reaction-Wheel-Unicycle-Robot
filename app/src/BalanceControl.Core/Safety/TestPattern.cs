@@ -33,7 +33,7 @@ public sealed record PatternStep(PatternAction Action, TimeSpan For = default, i
 public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IReadOnlyList<PatternStep> Steps)
 {
     /// <summary>
-    /// docs/firmware/BENCH-DAY-6.md: stand 10 s, forward 1 s, back 1 s, 90° left, 90° right, 360° left as four quarter turns, stand 60 s.
+    /// docs/firmware/history/BENCH-DAY-6.md: stand 10 s, forward 1 s, back 1 s, 90° left, 90° right, 360° left as four quarter turns, stand 60 s.
     /// Three times, one hand release each. The run length it was approved for is 420 s.
     /// </summary>
     public static TestPattern BenchDay6 { get; } = new("Bench day 6", TimeSpan.FromSeconds(420), 3,

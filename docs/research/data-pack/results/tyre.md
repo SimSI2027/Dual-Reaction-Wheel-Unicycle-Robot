@@ -54,4 +54,4 @@ A wheel that stands holds such a push for good. One that rolls to and fro lets g
 {"tyre": [36.0, 25.0], "c": 0.98, "cv": 0.2, "patch": [202.0, 1.36, 170.0, 2.6, -25.0], "kz": 2.72, "kyv": -2.4, "unrest": [14.0, 16.0, 1.0]}
 ```
 
-`unrest` is not fitted here: slow pushes of so many deg/s2 front to back and sideways, below about 1 Hz, for what is still unexplained (docs/firmware/S23-LOG.md, step 3).
+`unrest` is not fitted here: slow pushes of so many deg/s2 front to back and sideways, below about 1 Hz, for what is still unexplained (docs/firmware/history/S23-LOG.md, step 3).

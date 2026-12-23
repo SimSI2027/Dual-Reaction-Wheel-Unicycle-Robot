@@ -6,7 +6,7 @@ namespace BalanceControl.Core.Telemetry;
 /// </summary>
 /// <remarks>
 /// Why: in the simulation half a degree off sideways at the start costs more reaction wheel speed than letting go half a second late
-/// (docs/firmware/BENCH-DAY-2-REVIEW-F1.md).
+/// (docs/firmware/history/BENCH-DAY-2-REVIEW-F1.md).
 /// </remarks>
 /// <param name="Roll">Degrees sideways, with the sign of the reading.</param>
 /// <param name="Pitch">Degrees front to back, with the sign of the reading.</param>

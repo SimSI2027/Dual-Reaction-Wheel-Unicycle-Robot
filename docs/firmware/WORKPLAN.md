@@ -3,7 +3,7 @@
 **Headline (S4, 2026-12-15): every task is done. What is left needs the robot: the 14 board values still open (bench tests B1 to
 B6), the real step time (B7), and the owner's answers to Q21 and Q22.**
 
-State after S2: [ARCHITECTURE.md](ARCHITECTURE.md), [REVIEW-S2.md](REVIEW-S2.md). The tasks were done on branch
+State after S2: [ARCHITECTURE.md](ARCHITECTURE.md), [REVIEW-S2.md](history/REVIEW-S2.md). The tasks were done on branch
 `cleanroom/fw2-framework` in a clone of its own; since 2026-12-17 it is merged and firmware work happens on `main` or a branch off it, in clean-room mode, under
 [CLEANROOM.md](../firmware-spec/CLEANROOM.md).
 
@@ -40,7 +40,7 @@ State after S2: [ARCHITECTURE.md](ARCHITECTURE.md), [REVIEW-S2.md](REVIEW-S2.md)
 | T12 ✅ | Bootloader hardware and `main` | Flash driver that refuses every address outside the boot-state pages and the slot being updated (BL-6), Bluetooth serial by DMA, start of an image, watchdog of about 2 s, boot-info word with the reset cause; complete `boot_main.c`; size under 32 KB | `boot/boot_hal_stm32f1.c`, `boot/boot_main.c`, link script | H7 on the simulated flash end to end: install, trial, confirm, rollback; address guard; size check in CI | Opus | T8, T9, T10 |
 | T13 ✅ | Firmware side of updates | Boot info into `sup_boot_t` (trial, rolled back, watchdog), command `50`, confirmation by request word once the self-test passed (BL-4), flags 1024 and 2048 | `app/main.c`, `core/commands.c` | host test of the whole cycle with the bootloader logic: a firmware that confirms, one that does not | Sonnet | T2, T12 |
 | T14 ✅ | Time budget and sizes | Instruction counts of one tick on an emulated Cortex-M3 or by counting on the host (05-timing); image and bootloader sizes; RAM | `scripts/budget.py`, `docs/firmware/BUDGET.md` | total under 2.0 ms at 72 MHz by estimate; bootloader under 32 KB, image under 110 KB | Sonnet | T6, T10 |
-| T15 ✅ | Replay and acceptance report | R7 (the data pack's scripts run unchanged on recordings in its format); one report listing every H, R and M test with its result, for S3 | `tests/replay/`, `docs/firmware/ACCEPTANCE-S3.md` | every H, R, M test of 08-acceptance listed, passed or explained | Sonnet | all |
+| T15 ✅ | Replay and acceptance report | R7 (the data pack's scripts run unchanged on recordings in its format); one report listing every H, R and M test with its result, for S3 | `tests/replay/`, `docs/firmware/history/ACCEPTANCE-S3.md` | every H, R, M test of 08-acceptance listed, passed or explained | Sonnet | all |
 
 Outside this branch (ordinary working copy, not clean-room work): app 0.6.2 should repeat a held direction every 0.4 s to a
 firmware that shows a version, and say "reaction wheel" (REVIEW-S2 findings 5 and terminology).

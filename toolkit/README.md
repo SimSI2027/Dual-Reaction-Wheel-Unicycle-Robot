@@ -1,8 +1,17 @@
 # stm32bc
 
-Discovery toolkit and safe Bluetooth controller of the Dual-Reaction-Wheel Unicycle Robot project: for the unicycle and for its second robot, a self-balancing bicycle. Installing it:
-[the project README](../README.md#the-python-toolkit). Rules before anything is sent to a robot:
+Discovery toolkit and safe Bluetooth controller of the Dual-Reaction-Wheel Unicycle Robot project: for the unicycle and for its second robot, a self-balancing bicycle. Rules before anything is sent to a robot:
 [safety](../docs/guides/safety.md).
+
+Python 3.11 or newer on Windows, no administrator rights needed. In the repository's folder:
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r toolkit/requirements-dev.txt
+pip install -e toolkit
+stm32bc --help
+```
 
 | Command | What it does |
 |---|---|

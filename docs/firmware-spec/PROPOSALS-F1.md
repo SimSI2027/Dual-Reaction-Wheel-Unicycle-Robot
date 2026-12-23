@@ -8,8 +8,8 @@ Every proposal says what the robot must **do**. None says how. Each rests on thr
 - **the simulation** of firmware 2.0.0 ([`firmware/tests/model/`](../../firmware/tests/model/README.md)), measured the same way;
 - this specification.
 
-The numbers can be made again: [`robot_runs.py`](../firmware/review-f1/robot_runs.py) reads the recording, [`as_the_robot.py`](../firmware/review-f1/as_the_robot.py) runs the simulation
-(results beside them, [how](../firmware/review-f1/README.md)). "Middle" is the median, "19 of 20" the 95th percentile.
+The numbers can be made again: [`robot_runs.py`](../firmware/history/review-f1/robot_runs.py) reads the recording, [`as_the_robot.py`](../firmware/history/review-f1/as_the_robot.py) runs the simulation
+(results beside them, [how](../firmware/history/review-f1/README.md)). "Middle" is the median, "19 of 20" the 95th percentile.
 
 ## What the recording shows
 
@@ -59,7 +59,7 @@ the firmware ends the start as held before a wheel passes 40.
 **Now:** held 1.4° off, let go after 0.5 s (300 robots): all 299 that start stand. Fastest wheel 49 in the middle, 64 in 19 of 20, 72 at most; **35 of 299 reach 60**. So the firmware would have stood run 00, and the app, whose
 limit is 60, would still have ended one start in eight of this kind.
 
-**Test:** M3 with the body held 0.5°, 1.0° and 1.5° off, let go 0.3, 0.5 and 0.7 s late (question Q40 of [REVIEW-F1](../firmware/REVIEW-F1.md) is the same matter).
+**Test:** M3 with the body held 0.5°, 1.0° and 1.5° off, let go 0.3, 0.5 and 0.7 s late (question Q40 of [REVIEW-F1](../firmware/history/REVIEW-F1.md) is the same matter).
 
 ### 2. Held at the balance point, waiting costs little
 

@@ -1,7 +1,7 @@
 # Work plan: the app, 0.7.0
 
 2026-12-19, review F1. Ranked tasks for **Opus 5.5 High** and **Sonnet 5.5 Medium**, from the [brand](BRAND.md), the [design system](DESIGN-SYSTEM.md), the [screen specs](SCREENS.md) and the
-[bench day 2 review](../firmware/BENCH-DAY-2-REVIEW-F1.md).
+[bench day 2 review](../firmware/history/BENCH-DAY-2-REVIEW-F1.md).
 
 **The headline: 0.7.0 puts the robot on the screen.** First what bench day 2 needs from the app (group A), then the picture on the Drive page and the screens round it (group B), then the look (group C).
 Nothing in it changes what the app may send.
@@ -10,11 +10,11 @@ Nothing in it changes what the app may send.
 
 1. **The safety rules stand** (`.claude/CLAUDE.md`, [safety](../guides/safety.md)): one write path through the safety controller, the frame whitelist, caps, dead-man, stop on leaving the Drive page, Space and Esc
    everywhere. No task adds a frame, a key or a way to arm. A task that seems to need one stops and asks the owner.
-2. **Never under `firmware/`.** App work is bench-mode or plain work; firmware is clean-room work ([PLAN-F1](../firmware/PLAN-F1.md)).
+2. **Never under `firmware/`.** App work is bench-mode or plain work; firmware is clean-room work ([PLAN-F1](../firmware/history/PLAN-F1.md)).
 3. **No robot** unless the owner is there and the task says so. Everything here is built and shown against the simulator and recordings.
 4. Use the design system; add to it before working round it. A screen is finished by the seven points at the end of [SCREENS](SCREENS.md#what-finished-means-for-a-screen).
-5. `.\build.ps1 -Test` green (850 C# tests today, 616 Python), then the screenshot run in light, dark and contrast; look at the pictures.
-6. One task, one commit, with what was checked. Push only with `push.ps1`.
+5. `.\scripts\build.ps1 -Test` green (850 C# tests today, 616 Python), then the screenshot run in light, dark and contrast; look at the pictures.
+6. One task, one commit, with what was checked. Push only with `scripts/push.ps1`.
 
 **Who**: *Opus* = Opus 5.5 High: anything near the run, the start, the firmware's state, sound, or a new drawing. *Sonnet* = Sonnet 5.5 Medium: a change with a clear before and after that the tests and the
 screenshots can judge.

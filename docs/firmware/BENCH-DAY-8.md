@@ -1,6 +1,6 @@
 # Bench day 8
 
-Written in F4 (2026-12-21, clean-room, no robot; [F4-LOG](F4-LOG.md)); changed in S26 (2026-12-22, CoS decisions for the owner: the fast data is switched on, and
+Written in F4 (2026-12-21, clean-room, no robot; [F4-LOG](history/F4-LOG.md)); changed in S26 (2026-12-22, CoS decisions for the owner: the fast data is switched on, and
 two forward drives of 2 s are added), in S27 (2026-12-22, CoS decision: the cold drive comes first, before the patterns, and no rest is needed), in S28
 (2026-12-22, the owner's order: the runs are made on a larger hard floor, the controller in your hand, and the PC beeps before and at every end of a run) and in S29
 (2026-12-22, the owner: the control board is at the robot's **back**, so forward is the opposite end, and at rest the robot lies **on its back**).
@@ -72,7 +72,7 @@ Unchanged from 2.0.3: every stop of the firmware (90 for 1 s, 100 for 0.5 s, 110
 | File | Bytes | SHA-256 |
 |---|---|---|
 | 2.0.4 for the whole chip, `build/bench-day-6/open-firmware-2.0.4-whole-chip.bin`, as it comes out of `fill_and_build.py` | 81,024 | `c8705674537bc05fbaa31d6115703768aa82c9d1dcd25e37c8c7ee4208853d3e` |
-| 2.0.3 (on the robot now), to go back to | 79,360 | `a7037c1743857590e7cd7a9e68fe44d7663f4a9e581b8d56e1c36f6c6e43ddab` ([BENCH-DAY-7](BENCH-DAY-7.md)) |
+| 2.0.3 (on the robot now), to go back to | 79,360 | `a7037c1743857590e7cd7a9e68fe44d7663f4a9e581b8d56e1c36f6c6e43ddab` ([BENCH-DAY-7](history/BENCH-DAY-7.md)) |
 
 The sum holds for the commit this page is in. Any later change under `firmware/core`, `hal`, `app`, `boot`, `board` or `link` changes it: then the sum that
 `fill_and_build.py` prints on the day is the one to read out, after `git diff --stat <this commit> -- firmware` was looked at. (`fill_and_build.py` still writes to
@@ -83,7 +83,7 @@ The sum holds for the commit this page is in. Any later change under `firmware/c
 - [ ] `python firmware/scripts/fill_and_build.py` says "GO as far as the PC can tell" with the sum above.
 - [ ] `python firmware/scripts/test_pattern.py` and `python firmware/scripts/test_fast_data.py --runs 6` say ok.
 - [ ] CI is green on this commit, but for the soak (red since S25, Q58: drives of 2 s; today's two are steps 3 and 5).
-- [ ] The app is built from this commit (`.\build.ps1 -Test`).
+- [ ] The app is built from this commit (`.\scripts\build.ps1 -Test`).
 - [ ] The app's settings: "Start cue, warning and end sounds" on, and Windows' volume up (the beeps are tried from the spot in step 2). A controller is plugged in
   or paired, and the app's Drive page shows it: B is your stop at the robot.
 - [ ] The app's settings: "Open firmware 2.x" on, **"Fast data without the cable" on** (the CoS decision above; it cannot be changed while armed), supervised
@@ -99,7 +99,7 @@ The sum holds for the commit this page is in. Any later change under `firmware/c
 
 ## Step 1: write 2.0.4, then the plug out
 
-As step 1 of [BENCH-DAY-7](BENCH-DAY-7.md), with the file and the sum of this page: switched off, lying on its back, all three wheels free, USB in; the PC reads the chip, reads
+As step 1 of [BENCH-DAY-7](history/BENCH-DAY-7.md), with the file and the sum of this page: switched off, lying on its back, all three wheels free, USB in; the PC reads the chip, reads
 out the sum, you type your yes; it writes, reads back, leaves the loader; **do not touch reset or the plug** until the app no longer says "on trial". Then switch on,
 hands off for 20 s: nothing moves, the fourth settings page says **2.0.4**, battery at least 23.5 V, longest step at most 2.0 ms. The first three settings pages read
 720 900 600 100 10, 620 560 200 250 300 and 60 20 10 90 25, as with 2.0.3.
@@ -147,7 +147,7 @@ Planned by CoS decisions for the owner (2026-12-22; S27 moved this drive here). 
 that you approve two forward drives of 2 s today, this one and the warm one of step 5. The PC logs your words with the time. Without them both drives are left
 out, the day goes on with step 4, and that is a whole day.
 
-What they are for (Q58, [F4-LOG](F4-LOG.md)): no recording has a drive longer than 1.1 s. These two show whether the real wheel runs past the 8 it is asked for, and how
+What they are for (Q58, [F4-LOG](history/F4-LOG.md)): no recording has a drive longer than 1.1 s. These two show whether the real wheel runs past the 8 it is asked for, and how
 much more weakly the warm drive motor answers than the cold one. They change nothing in the firmware today.
 
 - **Cold = rested**: right after the link check of step 2, before any pattern. The drive motor has not run today: the write and the link check move nothing.

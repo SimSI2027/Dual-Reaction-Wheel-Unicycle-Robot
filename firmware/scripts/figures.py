@@ -1,6 +1,6 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""The figures of docs/firmware/STATUS.md, from host runs. Writes docs/firmware/figures/ and, through budget.py, BUDGET.md.
+"""The figures of docs/firmware/history/STATUS.md, from host runs. Writes docs/firmware/figures/ and, through budget.py, BUDGET.md.
 
     python firmware/scripts/figures.py [--quick]     # --quick: only the simulated robot
 

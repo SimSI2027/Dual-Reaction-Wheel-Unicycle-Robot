@@ -52,6 +52,17 @@ jobs:
               Sort-Object Name | ForEach-Object { & $part $_.Name $_.Group.lines.line })
           '## Coverage of the safety core', '', '| Part | Lines run by the tests |', '|---|---|', $rows | ForEach-Object { $_ } | Tee-Object -FilePath $env:GITHUB_STEP_SUMMARY -Append
 
+  links:
+    name: Links
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Every relative link, and every path a comment names, leads somewhere
+        run: python3 .github/scripts/check_links.py
+
   toolkit:
     name: Toolkit (Python ${{ matrix.python }})
     runs-on: windows-latest

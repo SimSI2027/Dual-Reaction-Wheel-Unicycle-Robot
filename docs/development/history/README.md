@@ -1,0 +1,9 @@
+# History of the development documents
+
+As they were written; nothing here is current. The state of the project is in the [ledger](../LEDGER.md), what each session taught in the [development log](../development-log.md).
+
+- [The ledger until 2026-12-22](LEDGER-2026-12-22.md), word for word: every session from S1 to S29 (part A), every bench day, the decisions, why the reaction wheels ran away
+- [Safety audit](audit-2026-12.md) of the app (2026-12-12)
+- Logs of sessions on the app: [S20](S20-LOG.md) (the "Bench day" setting), [S22](S22-LOG.md) (the comparison tool, the pages of 0.7.0), [S24](S24-LOG.md) (faster checks, the robot's model, replay, the demo page)
+
+Logs of the firmware's sessions and the table of moved paths: [docs/firmware/history](../../firmware/history/README.md).

@@ -5,7 +5,7 @@
     python firmware/scripts/delay_budget.py           # the table
     python firmware/scripts/delay_budget.py --check   # exit status 1 if the firmware's settings are not the ones this table was made for
 
-Two bench days could not measure the delay: a robot lying on cushions does not swing freely (docs/firmware/F2-LOG.md, step 1). Every part of it is known without a robot:
+Two bench days could not measure the delay: a robot lying on cushions does not swing freely (docs/firmware/history/F2-LOG.md, step 1). Every part of it is known without a robot:
 
   the sensor's own low-pass   set by this firmware in register 26 and read back at every switch-on (hal/stm32f1/imu.c); its delay is in the maker's register map
                               (RM-MPU-6000A, register 26: DLPF_CFG), public

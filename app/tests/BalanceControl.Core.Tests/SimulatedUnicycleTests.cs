@@ -150,7 +150,7 @@ public sealed class SimulatedUnicycleTests
     private static SessionRecorder Record(World w, TextStore store) => new(w.Telemetry, w.Connection, w.Safety, w.Journal, w.Time, store,
         new RecorderOptions { Program = "test", Enabled = () => true, Demo = () => true, Settings = () => new Dictionary<string, object>(), People = [] });
 
-    /// <summary>BC_PATTERN_RECORDING names a file to keep the recording in (the proof in docs/firmware/S23-LOG.md).</summary>
+    /// <summary>BC_PATTERN_RECORDING names a file to keep the recording in (the proof in docs/firmware/history/S23-LOG.md).</summary>
     [Fact]
     public void The_test_pattern_plays_on_the_simulated_robot_and_is_recorded()
     {

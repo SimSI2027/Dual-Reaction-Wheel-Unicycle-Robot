@@ -235,7 +235,7 @@ Firmware                                             [ On trial ]
 |---|---|---|---|
 | 1 | Version and name of the running program | the firmware's version report (built) | "Stock firmware: reports nothing about itself" |
 | 2 | **Trial state**: on trial with the starts left, confirmed, or went back, as a banner | flag "on trial" (built into the reports); starts left needs a report | the banner without the count |
-| 3 | Which slot runs, and what is in the other one | needs a report (clean-room task, behaviour only: [PLAN-F1](../firmware/PLAN-F1.md)) | "This firmware does not say" |
+| 3 | Which slot runs, and what is in the other one | needs a report (clean-room task, behaviour only: [PLAN-F1](../firmware/history/PLAN-F1.md)) | "This firmware does not say" |
 | 4 | **Checksum** of the running program, in four-character groups, with Copy; and a file to compare it with | needs a report | the owner compares on paper, as the bench plan says |
 | 5 | The safety rules as a list of plain sentences with their numbers, each on or off | the flag texts (built) | each missing one says "not reported", never a tick |
 | 6 | The last stop: who, why, when; and the firmware's refusal reason when a start is refused ("Not started: the firmware is on trial") | reason code and text (built) | |

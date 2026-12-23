@@ -14,7 +14,7 @@ friction) and once as a patch that twists like a spring, gives way after some de
 twisting push per run is fitted with it.
 
 What this does not fit: ADOPTED's slow pushes ('unrest', deg/s2). They stand for what is still unexplained, and are set so that the simulated 2.0.0 rocks
-as the robot did in the evening of 20 December (docs/firmware/S23-LOG.md, step 3).
+as the robot did in the evening of 20 December (docs/firmware/history/S23-LOG.md, step 3).
 """
 
 from __future__ import annotations
@@ -206,7 +206,7 @@ def main(argv: list[str]) -> int:
               "A wheel that stands holds such a push for good. One that rolls to and fro lets go a little with every count, and the heading creeps: 2.0.0's drift of up to 0.35 deg/s. What pushes is open (the USB cable, the "
               "floor, a wheel that leans while it rolls); it was there, and always the same way, in every run of the evening of 20 December; before, it was weaker and went either way.", "",
               "## What the model takes", "", "```json", json.dumps(ADOPTED), "```", "",
-              "`unrest` is not fitted here: slow pushes of so many deg/s2 front to back and sideways, below about 1 Hz, for what is still unexplained (docs/firmware/S23-LOG.md, step 3).", ""]
+              "`unrest` is not fitted here: slow pushes of so many deg/s2 front to back and sideways, below about 1 Hz, for what is still unexplained (docs/firmware/history/S23-LOG.md, step 3).", ""]
     text = "\n".join(lines)
     (pack.ROOT / "results" / "tyre.md").write_text(text, encoding="utf-8", newline="\n")
     (pack.ROOT / "results" / "tyre.json").write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8", newline="\n")

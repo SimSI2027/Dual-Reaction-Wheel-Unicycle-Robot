@@ -169,4 +169,4 @@ The [voice](BRAND.md#voice) applies. In addition:
 1. Is there a token or component already? Use it.
 2. If not: name it for its purpose, add it to `Resources/`, to this page, and to all three colour files if it is a colour.
 3. A component that draws (`FrameworkElement`): brushes as properties bound with `DynamicResource`, an automation peer with a name, the clock rule above, and a test that it stands still with reduced motion.
-4. Run `.\build.ps1 -Test`, then `BalanceControl.exe --screenshots <folder>` and look at light, dark and contrast.
+4. Run `.\scripts\build.ps1 -Test`, then `BalanceControl.exe --screenshots <folder>` and look at light, dark and contrast.

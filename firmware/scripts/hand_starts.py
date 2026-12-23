@@ -9,7 +9,7 @@ Exit status 1 if a start that the checks take ends in a fall; if hands from pinc
 
 The hands are a spring with a damper (model/dyn.py, hand: 2 to 5 Hz, damping 0.3 to 1) that holds the robot up to 1 degree off its balance point sideways and 1.5 front to back,
 and they are never still: a push that changes every 50 ms and wanders (each value 0.8 of the last plus chance), in six strengths from "pinched like an axle" to "reaching for a
-button". Calibrated on the recorded holds of the data pack (docs/firmware/F2-LOG.md, step 2): how far the angles move in the half second before the start.
+button". Calibrated on the recorded holds of the data pack (docs/firmware/history/F2-LOG.md, step 2): how far the angles move in the half second before the start.
 The start key comes at a moment the hands do not choose. They open between 0.05 s before and 0.6 s after it: on the word, and as late as a person does who waits to feel the
 motors. A seventh kind opens 0.05 to 0.5 s too early, so that the robot is tipping freely when the key comes.
 The app watches with five status lines a second and its "Bench day" limits, as in bench_day_runs.py.

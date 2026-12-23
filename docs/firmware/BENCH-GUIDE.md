@@ -11,7 +11,7 @@ start, no key frames and no button. It comes in two builds:
 **Nothing in this guide is approved by being written here.** Writing the robot's flash, and typing to it over Bluetooth, each need the owner's explicit approval on the
 day. The tools of this repository cannot write flash.
 
-**Bench day 1 was 2026-12-16**: parts B to G were done, 11 values measured ([09-open-points](../firmware-spec/09-open-points.md)). Its sensor-delay test was not valid. What is left has its own plan: [BENCH-DAY-2](BENCH-DAY-2.md).
+**Bench day 1 was 2026-12-16**: parts B to G were done, 11 values measured ([09-open-points](../firmware-spec/09-open-points.md)). Its sensor-delay test was not valid. What is left has its own plan: [BENCH-DAY-2](history/BENCH-DAY-2.md).
 
 ## Rules for the whole session
 
@@ -134,7 +134,7 @@ Write it as in D4 to D6: **a second approval**, battery off, read back and compa
 | F10 | Drive wheel, in steps until it turns | `pulse d 1 400`, then 500, 600 … at most 800 | `BOARD_DRIVE_FWD_IS_CH1`. "At most 100 more" means: a step counts only once it really ran with the battery on |
 | F11 | The other direction, same power | `pulse d 0 …` | the same value again. If it says "It did not turn", 100 more, as it asks |
 | F12 | **Sensor delay**: put it so that the body can rock a little. Eight pushes, A and B, both directions, 400 ms | `delay clear`, then `pulse a 1 300 400` … | |
-| F13 | ~~Read it with `delay`~~ *(S13)* | | **Its answer does not count**: if the body swings or bounces it is wrong, and a slow swing makes a late sensor look GOOD. `sensor_delay.py` on the USB recording decides; `push_runner.py` does the pushes and asks it by itself: [BENCH-DAY-3](BENCH-DAY-3.md), step 2 |
+| F13 | ~~Read it with `delay`~~ *(S13)* | | **Its answer does not count**: if the body swings or bounces it is wrong, and a slow swing makes a late sensor look GOOD. `sensor_delay.py` on the USB recording decides; `push_runner.py` does the pushes and asks it by itself: [BENCH-DAY-3](history/BENCH-DAY-3.md), step 2 |
 | F14 | Everything found | `board` | no `BOARD_OPEN` left |
 | F15 | Battery **off** | | |
 
@@ -159,7 +159,7 @@ The original program goes back the same way; that was proven on 2026-12-14, all 
 
 **On to the open firmware** (another day, its own approvals):
 
-1. The values still open go in with `fill_and_build.py` ([BENCH-DAY-4](BENCH-DAY-4.md)), which checks them and builds. The sensor's delay is computed, not measured (F2).
+1. The values still open go in with `fill_and_build.py` ([BENCH-DAY-4](history/BENCH-DAY-4.md)), which checks them and builds. The sensor's delay is computed, not measured (F2).
 2. The owner makes a signing key (`pack_image.py keygen`, kept off this repository) and puts its public half into the bootloader before it is built.
 3. The bootloader is written to 0x08000000 through the ROM loader, like the bench program. It finds no firmware, so it waits for an update and cannot move a motor.
 4. The signed firmware goes over Bluetooth into slot A as an update ([07-bootloader](../firmware-spec/07-bootloader.md)); it runs on trial and confirms itself lying down.

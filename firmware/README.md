@@ -5,15 +5,15 @@ MIT-licensed firmware and Bluetooth update bootloader, written under clean-room 
 
 **State (S4, 2026-12-15): complete on the PC. In simulation it balances, drives and turns; the linked programs run on an emulated
 chip. Nothing here has run on a robot, and a build for one is refused until the last 5 values of its board are measured.** Running it on one is flashing, which needs the owner's approval each time ([safety rules](../docs/guides/safety.md)).
-In full: [`docs/firmware/STATUS.md`](../docs/firmware/STATUS.md).
+In full: [`docs/firmware/history/STATUS.md`](../docs/firmware/history/STATUS.md).
 
 | Read | For |
 |---|---|
 | [`docs/firmware/ARCHITECTURE.md`](../docs/firmware/ARCHITECTURE.md) | folders, modules, tick, state machine, bootloader |
 | [`docs/firmware/BENCH-GUIDE.md`](../docs/firmware/BENCH-GUIDE.md) | the bench program and the day with it, step by step |
 | [`docs/firmware/CONTROL.md`](../docs/firmware/CONTROL.md), [`GAINS.md`](../docs/firmware/GAINS.md) | the control law: design, margins, weaknesses; the 15 gains |
-| [`docs/firmware/ACCEPTANCE-S5.md`](../docs/firmware/ACCEPTANCE-S5.md) | every test of the specification with its result |
-| [`docs/firmware/REVIEW-S2.md`](../docs/firmware/REVIEW-S2.md) | review of the specification, terminology |
+| [`docs/firmware/history/ACCEPTANCE-S5.md`](../docs/firmware/history/ACCEPTANCE-S5.md) | every test of the specification with its result |
+| [`docs/firmware/history/REVIEW-S2.md`](../docs/firmware/history/REVIEW-S2.md) | review of the specification, terminology |
 | [`docs/firmware/WORKPLAN.md`](../docs/firmware/WORKPLAN.md) | how it was built, task by task |
 | [`QUESTIONS.md`](QUESTIONS.md), [`PROVENANCE.md`](PROVENANCE.md), [`THIRD-PARTY.md`](THIRD-PARTY.md) | open questions, what each file was written from, outside code |
 

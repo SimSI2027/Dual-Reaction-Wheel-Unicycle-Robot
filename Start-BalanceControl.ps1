@@ -20,11 +20,11 @@ $newest = ($sources | Measure-Object LastWriteTime -Maximum).Maximum
 
 if (-not (Test-Path $exe)) {
     Write-Host 'Balance Control is not built yet. Building...'
-    & (Join-Path $PSScriptRoot 'build.ps1')
+    & (Join-Path $PSScriptRoot 'scripts\build.ps1')
 }
 elseif ((Get-Item $exe).LastWriteTime -lt $newest) {
     Write-Host 'The source is newer than the app. Building...'
-    & (Join-Path $PSScriptRoot 'build.ps1')
+    & (Join-Path $PSScriptRoot 'scripts\build.ps1')
 }
 
 if ($Demo) { Start-Process $exe -ArgumentList '--demo' }

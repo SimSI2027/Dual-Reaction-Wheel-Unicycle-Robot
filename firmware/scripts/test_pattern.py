@@ -5,7 +5,7 @@
     python firmware/scripts/test_pattern.py              # 20 robots (about a minute)
     python firmware/scripts/test_pattern.py --runs 60
 
-The pattern (docs/firmware/BENCH-DAY-7.md, the same as on bench day 6), seconds after the hands open:
+The pattern (docs/firmware/history/BENCH-DAY-7.md, the same as on bench day 6), seconds after the hands open:
     0      stand 10 s
     10     forward 1 s
     16     back 1 s
