@@ -13,6 +13,8 @@ const get = async (name, how) => {
 
 const HANDS = 6;                 // seconds the hands hold it while its firmware settles: over before the first picture
 const LET_GO = 1.2;              // and this long with the picture there
+const IN_HANDS = 0.5;            // held at an angle: started in the hands (firmware 2.2.0 on), and let go this much later
+const TILT = [3, 2];             // that angle, degrees sideways and front to back, either way
 const SHOWN = 20;                // seconds in the plots
 const KEPT = SHOWN / STEP;       // every step
 const LONGEST = 0.1;             // a picture never covers more time than this: a page in the background stands still
@@ -30,9 +32,14 @@ class Simulation {
     this.data = Object.fromEntries(['t', ...KEYS].map(key => [key, []]));
   }
 
-  standUp(seed) {
+  /** tilt: held so far off its balance point, started there and let go half a second later. Without it: upright, started and let go at once. */
+  standUp(seed, tilt = [0, 0]) {
     const { robot } = this;
-    robot.powerOn(this.seed = seed);
+    robot.powerOn(this.seed = seed, this.tilt = tilt);
+    this.tilted = tilt.some(Boolean);
+    this.asked = false;
+    this.refused = null;
+    this.released = -Infinity;
     for (let i = 0; i < HANDS / STEP; i++) robot.step();
     robot.turns = [0, 0, 0];
     this.began = robot.steps;
@@ -54,7 +61,15 @@ class Simulation {
     this.owed += seconds;
     while (this.owed >= STEP) {
       this.owed -= STEP;
-      if (robot.held && this.seconds >= LET_GO) { this.log.push([robot.steps, 'start']); robot.start(); robot.letGo(); }
+      if (robot.held && !this.asked && this.seconds >= LET_GO) {
+        this.asked = true;
+        if (this.tilted) { this.log.push([robot.steps, 'begin']); robot.start(); }
+        else { this.log.push([robot.steps, 'start']); robot.start(); robot.letGo(); }
+      }
+      if (robot.held && this.tilted && this.refused === null && this.seconds >= LET_GO + IN_HANDS) {
+        if (robot.running) { this.log.push([robot.steps, 'letGo']); robot.letGo(); this.released = this.seconds; }
+        else this.refused = robot.reason;   // the hands keep it: nobody lets go of a robot whose motors are off
+      }
       const drive = robot.turns[2];
       robot.step();
       const [x, z] = rolled(robot.turns[2] - drive, robot.heading);
@@ -82,7 +97,10 @@ class Simulation {
 
   get words() {
     if (this.fell) return `It stopped after ${(this.fell.at - LET_GO).toFixed(0)} s: ${REASONS[this.fell.reason] ?? 'it was switched off'}.`;
+    if (this.refused !== null) return `This version does not start here: ${REASONS[this.refused] ?? 'it refuses'}. The hands keep holding it.`;
+    if (this.robot.held && this.tilted) return this.asked ? 'Its motors are on, gently, in the hands. Now they let go.' : `Held ${Math.abs(this.tilt[0])}° to the side and ${Math.abs(this.tilt[1])}° ${this.tilt[1] > 0 ? 'forward' : 'back'}. In a moment it is started there.`;
     if (this.robot.held) return 'Held upright by hands. In a moment they let go.';
+    if (this.seconds - this.released < 2) return 'Let go at an angle. It catches itself.';
     if (this.seconds - this.pushed < 1.5) return 'Pushed.';
     const asked = { [DIRECTIONS.forward]: 'Forward.', [DIRECTIONS.back]: 'Back.', [DIRECTIONS.left]: 'Turning left.', [DIRECTIONS.right]: 'Turning right.' }[this.robot.direction];
     return asked ?? 'It stands on its own.';
@@ -180,7 +198,7 @@ async function main() {
   };
   const scenes = [scene];
   let robots = [await simulate(firmwares[0].id)], seed = Date.now() % 1e6 + 1;
-  const standUp = () => { seed++; for (const one of robots) one.standUp(seed); };
+  const standUp = tilt => { seed++; for (const one of robots) one.standUp(seed, tilt); };
   standUp();
   const recordings = new Map();
   let recording = null, pace = 1, awake = !matchMedia('(prefers-reduced-motion: reduce)').matches, last = performance.now(), measured = '';
@@ -314,7 +332,8 @@ async function main() {
     const roll = (Math.random() < 0.5 ? -1 : 1) * (50 + 30 * Math.random()), pitch = 60 * (Math.random() - 0.5);
     for (const one of robots) one.push(roll, pitch);
   });
-  $('again').addEventListener('click', standUp);
+  $('again').addEventListener('click', () => standUp());
+  $('tilted').addEventListener('click', () => standUp(TILT.map(degrees => (Math.random() < 0.5 ? -degrees : degrees))));
 
   // ---- the recording's ----
   $('play').addEventListener('click', () => {

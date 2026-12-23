@@ -35,7 +35,7 @@ public sealed class StopKeyTests
                 Quiet = true, ScanDelay = TimeSpan.Zero, ConnectDelay = TimeSpan.Zero, WriteLatency = TimeSpan.Zero, Unicycle = true,
             });
             var telemetry = new TelemetryMonitor(Time);
-            var journal = new EventJournal(Time);
+            var journal = Journal = new EventJournal(Time);
             Connection = new ConnectionManager(this, telemetry, journal, Time);
             Point = new BalancePointCheck(telemetry, journal);
             Safety = new SafetyController(Connection, telemetry, journal, this, Time, balancePoint: Point);
@@ -47,6 +47,8 @@ public sealed class StopKeyTests
         public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 13, 12, 0, 0, TimeSpan.Zero));
 
         public ConnectionManager Connection { get; }
+
+        public EventJournal Journal { get; }
 
         public SafetyController Safety { get; }
 
@@ -283,6 +285,26 @@ public sealed class StopKeyTests
         Assert.False(world.Input.HandleStopKey(Key.A, isRepeat: false, passOn: false));
     });
 
+    /// <summary>
+    /// Owner, F6 (2026-12-23): the approval sentence has spaces in it, and each one was logged as an emergency stop. Disarmed, with nothing
+    /// running, a space typed into a text box is a space. Esc stops as ever, and so does Space anywhere else or as soon as it is armed.
+    /// </summary>
+    [Fact]
+    public void A_space_typed_into_a_text_box_while_disarmed_is_only_a_space() => OnUiThread(world =>
+    {
+        world.Connect(unicycle: true);
+        var before = world.Frames.Count;
+        Assert.False(world.Input.HandleStopKey(Key.Space, isRepeat: false, passOn: true, typing: true));
+        world.Advance(500);
+        Assert.Equal(before, world.Frames.Count); // nothing was sent
+        Assert.DoesNotContain(world.Journal.Snapshot(), e => e.Message.StartsWith("Emergency stop", StringComparison.Ordinal));
+
+        world.Input.HandleStopKey(Key.Escape, isRepeat: false, passOn: true, typing: true); // Esc in the same box: a stop
+        Assert.Contains(world.Journal.Snapshot(), e => e.Message.StartsWith("Emergency stop (Esc key", StringComparison.Ordinal));
+        Assert.True(world.Input.HandleStopKey(Key.Space, isRepeat: false, passOn: false)); // Space on a button: a stop
+        Assert.Contains(world.Journal.Snapshot(), e => e.Message.StartsWith("Emergency stop (Space key", StringComparison.Ordinal));
+    });
+
     /// <summary>Through WPF itself: the focused box must not be ticked, and Esc must still reach a dialog.</summary>
     [Fact]
     public void The_window_hands_the_key_to_the_stop_before_any_control() => OnUiThread(world =>
@@ -311,7 +333,11 @@ public sealed class StopKeyTests
         world.Advance(1000);
         Assert.Equal([.. UnicycleStop, .. UnicycleStop], world.Frames);
 
-        Assert.False(Press(text, Key.Space)); // stops, and the space is typed
+        Assert.False(Press(text, Key.Space)); // F6: typed into a text box while disarmed it is a space, and no stop
+        world.Advance(1000);
+        Assert.Equal(4, world.Frames.Count);
+
+        Assert.False(Press(text, Key.Escape)); // Esc there stops as ever
         world.Advance(1000);
         Assert.Equal(6, world.Frames.Count);
     });

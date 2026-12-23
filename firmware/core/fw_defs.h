@@ -119,9 +119,6 @@ typedef enum {
 #define SF21_EXPECTED_CD_S    7000   /* from 70 deg/s on it says something */
 #define SF21_ANSWER_PERCENT   20     /* less of it than this is no answer */
 #define SF21_TICKS            12     /* 60 ms; the recorded runs never had more than 5 */
-#define SF21_START_DRIVE      15     /* above, in the soft start, with ... */
-#define SF21_START_PITCH_CD   50     /* ... less pitch than this since the start */
-#define SF21_START_TICKS      3
 /* SF-6 dead-man, SF-7 held direction. */
 #define SF6_LINK_TICKS        200    /* 1.0 s (2.2.0; 3.0 s before): the app's frames come 0.2 to 0.44 s apart in every recorded run */
 #define SF7_HOLD_TICKS        120    /* 0.6 s */
@@ -141,35 +138,47 @@ typedef enum {
 #define STILL_WHEEL           3      /* below */
 #define STILL_TICKS           400
 /* SF-13 start checks. */
-#define START_NEAR_ROLL_CD    200    /* sideways within 2.00 deg of the zeros (owner's decision Q39, 2026-12-19; was 3.00) */
-#define START_NEAR_PITCH_CD   300    /* front to back within 3.00 */
-#define START_MOVE_CD         150    /* less than 1.50 deg ... (F2, decision CD-15, question Q47: a robot held by hand; was 0.40 since Q43) */
+#define START_NEAR_ROLL_CD    400    /* sideways within 4.00 deg of the zeros (2.2.0, the owner's order F6: the start gets wider; 2.00 since Q39) */
+#define START_NEAR_PITCH_CD   500    /* front to back within 5.00 (2.2.0; was 3.00) */
+#define START_MOVE_CD         300    /* less than 3.00 deg ... (2.2.0: his hands move it 2.4 deg in a 20th of the time; 1.50 since CD-15, Q47) */
 #define START_MOVE_TICKS      100    /* ... over the last 0.5 s */
-#define START_RATE_CD         70     /* and less than 0.70 deg, 7 deg/s on average, ... (was 0.30) */
+#define START_RATE_CD         150    /* and less than 1.50 deg, 15 deg/s on average, ... (2.2.0; was 0.70) */
 #define START_RATE_TICKS      20     /* ... over the last 0.1 s */
 #define START_BATTERY_MV      23000
 #define USB_ONLY_MV           6000   /* HW-8 */
 #define START_UPTIME_TICKS    1000   /* 5 s since power-on */
 #define START_LINK_TICKS      200    /* a valid frame within the last 1.0 s */
-/* SF-14 held start, CT-13 soft start. */
-#define SOFT_RAMP_TICKS       50     /* 0.25 s (default) */
-#define SOFT_OPPOSED_BOUND    25     /* opposed speed held within this (default) */
-#define SOFT_ANSWER_ROLL_CD   35
-#define SOFT_CALM_OPPOSED_X2  30     /* opposed under 15: |A - B| under 30 */
-#define SOFT_CALM_TICKS       100    /* 0.5 s */
-#define SF14_LIMIT_TICKS      400    /* 2.0 s */
-#define SF14_FAST_TICKS       200    /* "within the first second" */
-#define SF14_OPPOSED_X2       70     /* opposed reaches 35: |A - B| at 70 */
-#define SF14_RUN_UP           60     /* a reaction wheel this fast, three ticks in a row, ... */
-#define SF14_RUN_UP_TICKS     400    /* ... within the first 2.0 s after the start: held by hands that give way (F2, decision CD-16, question Q48) */
-#define SF14_RUN_UP_TIMES     3
-/* ... and the body's motion does not account for it (2.0.1, BD5 finding 5; sf_run.c). The recorded held starts (1.0.0, 2026-12-14 and 16) had a
-   wheel at 60 after 0.24 to 0.55 s with 95 to 124 % of the wheels' speed unaccounted for; the three free starts that 2.0.0 stopped on
-   2026-12-20 got there after 1.65 to 1.79 s, let go 0.1 to 0.6 deg off their balance point, which accounts for all of it. */
-#define SF14_FALL             68     /* 1/s2, control_parts.h: FALL */
-#define SF14_REACTION_CD      75     /* 0.01 deg/s of roll per unit of A - B, control_parts.h: REACTION */
-#define SF14_OFF_CD           75     /* 0.01 deg: so far off its balance point hands may have let it go */
-#define SF14_RATE_TICKS       4      /* the roll rate is the change over so many ticks */
+/* CT-13 and SF-14: the held start (2.2.0, the owner's order F6; F6-LOG part B). The motors come on in his hands, gently; the catch
+   begins when the body falls; hands that only moved it show in what the wheels' push did not do. Nothing here uses what the robot
+   weighs or how strong its wheels are: the simulated robots differ by a factor of two in both, and so may his after a rebuild. */
+#define SOFT_RAMP_TICKS       50     /* 0.25 s: the authority's ramp (default) */
+#define HELD_MOST_TICKS       2000   /* 10 s to get to Running, then SF-14 ends the start; 0: built without the held start (easy_start.py --way 1) */
+#define HELD_OPPOSED_X2       24     /* |A - B| in the hand: 12 each, so that the catch has nearly the wheels' whole range. At half of it the target gives way */
+#define HELD_DRIVE            8      /* the drive wheel in the hand, counts per tick */
+#define HELD_RATE_TICKS       8      /* a rate is the change of the angle over so many ticks: the frame rings, and a shorter look hears it */
+#define HELD_FALLS_CDS        900    /* it falls: 9 deg/s away from the zero (his hands: 7 deg/s, 19 times of 20), ... */
+#define HELD_FASTER_CDS       200    /* ... 2 deg/s more than 40 ms before, ... */
+#define HELD_FALLS_TICKS      3      /* ... three ticks in a row */
+#define HELD_LOOK_TICKS       20     /* hands in the catch: over 0.1 s ... */
+#define HELD_PUSH_X2          30     /* ... the wheels changed by so much, 15 each, ... */
+#define HELD_STILL_CD         30     /* ... and in that time it went no further than 0.3 deg, there and back (a catch turns it round) ... */
+#define HELD_STAYS_CDS        600    /* ... at less than 6 deg/s: their push went into hands; */
+#define HELD_WEIGHT_X2        9      /* ... not counting what gravity takes: 9 for each degree of lean in 0.1 s (control_parts.h: FALL / REACTION = 91 units/s2 per degree) */
+#define HELD_NEAR_PUSH_X2     40     /* or, within HELD_OFF_CD of the zero: they changed by so much, 20 each, and it moved less than ... */
+#define HELD_NEAR_STILL_CD    40     /* ... 0.4 deg, however fast: there gravity is too weak to have taken that push; */
+#define HELD_BACK_TICKS       6      /* ... either of them for so many ticks in a row */
+#define HELD_OFF_CD           150    /* upright again: within 1.5 deg of the zero */
+#define HELD_AGAIN_TICKS      100    /* for 0.5 s after hands were felt in a catch, the next one needs twice the fall: hands that did it once do it again */
+#define HELD_QUIET_TICKS      60     /* for 0.3 s after the ramp, no wheel has been at half its bound, and it is within ... */
+#define HELD_QUIET_ROLL_CD    75     /* ... 0.75 deg of its zero sideways and ... */
+#define HELD_QUIET_PITCH_CD   100    /* ... 1 deg front to back, where the law's own target may be (control.c, START_PITCH): it may stand by itself; the catch's law tries */
+#define HELD_TRY_TICKS        300    /* the same once the law has given way: 1.5 s within HELD_OFF_CD, the wheels within three quarters of their bounds */
+#define HELD_TRY_PITCH_CD     200    /* ... and within 2 deg front to back: a free robot rocks 0.6 deg about a point up to 1 deg off there, on a drive wheel that sticks */
+#define HELD_GOOD_TICKS       60     /* 0.3 s upright again and no hands felt: it runs */
+#define HELD_SETTLE_TICKS     60     /* 0.3 s for the wheels to come back within the bounds of the hand; then, beyond ... */
+#define SF14_OPPOSED_X2       70     /* ... |A - B| 70, 35 each, or ... */
+#define SF14_DRIVE            15     /* ... the drive wheel at more than 15, the law has lost them: hands on a wheel, the drive wheel in the air */
+#define HELD_PAST             (HELD_LOOK_TICKS + 1)
 /* SF-20 sensor health with the motors off. */
 #define SF20_WINDOW_TICKS     200
 #define SF20_MAX_LATE         20     /* more than 10 % late: hardware fault */

@@ -4,8 +4,11 @@
 
     python firmware/scripts/hand_starts.py           # 20 seeds x 10 robots x 7 kinds of hands on both drive models; writes docs/firmware/figures/hand-starts.json (20 s)
     python firmware/scripts/hand_starts.py --quick   # 20 seeds x 2 robots, the belt; writes nothing (CI)
-Exit status 1 if a start that the checks take ends in a fall; if hands from pinched to restless are taken less than 19 times of 20; or (not --quick) if more than
-2 in 100 of their starts are ended although they opened within 0.2 s.
+Exit status 1 if a start out of hands from pinched to restless ends in a fall (the belt; the older drive model is reported, as in delay_proof.py); if more than 1 in 100
+of all the starts that are taken fall; if hands from pinched to restless are taken less than 19 times of 20; or (not --quick) if more than 2 in 100 of their starts are
+ended although they opened within 0.2 s.
+Until 2.1.1 no start that was taken fell, and rough hands were refused. From 2.2.0 (F6, the owner's order: the start gets wider, not perfectly still) the checks take
+nearly every hold, and the firmware starts in the hands; of rough hands and hands that reach for a button about 1 start in 100 falls (F6-LOG, part B).
 
 The hands are a spring with a damper (model/dyn.py, hand: 2 to 5 Hz, damping 0.3 to 1) that holds the robot up to 1 degree off its balance point sideways and 1.5 front to back,
 and they are never still: a push that changes every 50 ms and wanders (each value 0.8 of the last plus chance), in six strengths from "pinched like an axle" to "reaching for a
@@ -35,6 +38,7 @@ from sensitivity import HEIGHT, WAY
 
 OUT = FW.parent / "docs" / "firmware" / "figures" / "hand-starts.json"
 SEEDS, FIRST, SECONDS, FELL_DEG, MOST = 20, 80000, 8.0, 30.0, 0.02
+FALLS_MOST = 0.01   # of all starts that are taken, whatever the hands
 HANDS = {"pinched like an axle": 6.0, "careful": 15.0, "ordinary": 35.0, "restless": 70.0, "rough": 130.0, "reaching for a button": 220.0}   # deg/s2, the push's scatter
 EARLY = "let go before the start"   # ordinary hands that open 0.05 to 0.5 s too early: it is tipping freely when the key comes
 ON_TIME, A_LITTLE_LATE = 0.2, 0.4   # s after the start: hands that are off by then opened "on the word", "a little late"; after that "late"
@@ -129,9 +133,13 @@ def main(argv: list[str] | None = None) -> int:
                   f"{'':14}hands open within {ON_TIME} s {said(t['on_the_word'])}; of them refused before {new['starts']}, ended {new['stopped_in_the_hand'] + new['stopped_free'] + new['ended_by_app_only']}\n"
                   f"{'':14}up to {A_LITTLE_LATE} s            {said(t['a_little_late'])}\n{'':14}later                 {said(t['late'])} {t['late']['reasons']}")
         whole, share = report[drive]["all"], report[drive]["pinched to restless"]
-        fell = sum(whole[k]["fell"] for k in ("on_the_word", "a_little_late", "late"))
-        if fell:
-            bad.append(f"{drive}: {fell} starts that were taken fell")
+        fell, honest_fell = (sum(t[k]["fell"] for k in ("on_the_word", "a_little_late", "late")) for t in (whole, share))
+        report[drive]["fell"] = {"all": fell, "pinched to restless": honest_fell, "taken": whole["taken"]}
+        print(f"{drive:11} fell: {fell} of {whole['taken']} starts that were taken, {honest_fell} of {share['taken']} out of hands from pinched to restless")
+        if honest_fell and belt is not None:
+            bad.append(f"{drive}: {honest_fell} starts out of hands from pinched to restless fell")
+        if fell > FALLS_MOST * whole["taken"]:
+            bad.append(f"{drive}: {fell} of {whole['taken']} starts that were taken fell: more than {FALLS_MOST:.0%}")
         word = share["on_the_word"]
         ended = word["stopped_in_the_hand"] + word["stopped_free"] + word["ended_by_app_only"]
         if ended > MOST * word["starts"] and not args.quick:
@@ -144,7 +152,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.rows:
         with open(args.rows, "w", encoding="utf-8") as f:
             json.dump(everything, f)
-    print("\n".join(bad) or f"No start that the checks take ends in a fall; hands from pinched to restless are taken 19 times of 20 or more, and no more than {MOST:.0%} of their starts are ended "
+    print("\n".join(bad) or f"No start out of hands from pinched to restless ends in a fall on the belt, and at most {FALLS_MOST:.0%} of all that are taken; those hands are taken 19 times of 20 or more, and no more than {MOST:.0%} of their starts are ended "
                             f"when they open within {ON_TIME} s")
     print(f"({time.time() - began:.0f} s)")
     return 1 if bad else 0

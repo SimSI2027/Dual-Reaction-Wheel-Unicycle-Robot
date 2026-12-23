@@ -103,6 +103,18 @@ public sealed record BalanceRules
     /// <summary>The start by itself waits this long after arming. Later, nobody may be holding it.</summary>
     public TimeSpan AutoStartWindow { get; init; } = TimeSpan.FromMinutes(2);
 
+    /// <summary>
+    /// The wide start (owner's order F6, 2026-12-23), for a firmware that takes the start in his hands and catches the robot when he lets go
+    /// (<see cref="FirmwareInfo.WideStart"/>; the open firmware lets 4 degrees sideways and 5 front to back start, SF-13). The app stays half a
+    /// degree inside that: it sees the angles up to 0.2 s later than the firmware does. It applies to the start by key and to the start by itself.
+    /// </summary>
+    public double WideStartRoll { get; init; } = 3.5;
+
+    public double WideStartPitch { get; init; } = 4.5;
+
+    /// <summary>Two status lines in a row inside the window; they come 200 ms apart. Whether it moves too much the firmware judges itself.</summary>
+    public TimeSpan WideStartHold { get; init; } = TimeSpan.FromSeconds(0.15);
+
     /// <summary>The app stops a run that leans further than this.</summary>
     public double StopLean { get; init; } = 8.0;
 

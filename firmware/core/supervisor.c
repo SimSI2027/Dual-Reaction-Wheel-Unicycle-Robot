@@ -243,6 +243,8 @@ void sup_step(sup_t *sup, const sup_in_t *in, sup_out_t *out)
     if (out->motors_on) {
         out->authority_permille = sf_run_authority_permille(&sup->run);
         out->opposed_bounded = sf_run_opposed_bounded(&sup->run);
+        out->opposed_bound = sf_run_opposed_bound(&sup->run);
+        out->held_stage = (uint8_t)sf_run_stage(&sup->run);
         out->direction_active = sup->dir_active;
         out->direction_angle = sup->dir_angle;
     }

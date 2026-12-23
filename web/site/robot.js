@@ -16,8 +16,9 @@ export const DIRECTIONS = { none: 510, forward: 270, back: 90, left: 180, right:
 // The firmware's own rules, in words (docs/firmware-spec/04-safety.md).
 export const REASONS = {
   1: 'it leaned more than 15 degrees', 2: 'the battery was low', 3: 'a reaction wheel was too fast', 4: 'a reaction wheel had full power for too long',
-  5: 'the drive wheel was too fast', 6: 'the drive wheel had full power for too long', 7: 'no frame came for 3 seconds', 8: 'the angle sensor did not make sense',
+  5: 'the drive wheel was too fast', 6: 'the drive wheel had full power for too long', 7: 'no frame came in time', 8: 'the angle sensor did not make sense',
   9: 'the program was started again', 10: 'a control step was late', 11: 'it was held at the start',
+  20: 'it is too far from upright', 21: 'it moves too much', 22: 'a wheel still turns', 24: 'its angles have not settled',
 };
 
 const crc8 = bytes => bytes.reduce((crc, byte) => {
@@ -51,9 +52,10 @@ export class Robot {
     this.powerOn(1);
   }
 
-  /** Switched on, held upright by hands. */
-  powerOn(seed) {
-    this.wasm.power_on(this.plant.roll, this.plant.pitch, seed, 0);
+  /** Switched on, held by hands: upright, or so many degrees off its balance point sideways and front to back. */
+  powerOn(seed, tilt = [0, 0]) {
+    this.wasm.power_on(this.plant.roll + tilt[0], this.plant.pitch + tilt[1], seed, 0);
+    this.tilt = tilt;
     this.steps = 0;
     this.pending = [];
     this.direction = DIRECTIONS.none;

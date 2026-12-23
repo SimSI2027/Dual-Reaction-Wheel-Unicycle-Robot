@@ -145,6 +145,7 @@ public static class UnicycleFirmware
             CalibrationRefused = (v[4] & FlagCalibrationRefused) != 0,
             DeadMan = known ? DeadManOf(v[2]) : null,
             StartChecks = known,
+            WideStart = open && v[2] >= FirstWithShortDeadMan,
             CanCalibrate = known,
             OpenCommands = open,
             FastData = open && v[2] >= FirstWithFastData,

@@ -1,0 +1,99 @@
+{
+ "recording": "2026-12-23-a",
+ "holds": [
+  {
+   "armed_s": 300.8,
+   "seconds": 26.3,
+   "upright_s": 22.9,
+   "in_1_by_1": 0.573,
+   "in_3_by_4": 0.853,
+   "in_4_by_5": 0.862
+  },
+  {
+   "armed_s": 672.3,
+   "seconds": 124.5,
+   "upright_s": 116.7,
+   "in_1_by_1": 0.176,
+   "in_3_by_4": 0.6,
+   "in_4_by_5": 0.727
+  },
+  {
+   "armed_s": 1061.1,
+   "seconds": 22.3,
+   "upright_s": 16.6,
+   "in_1_by_1": 0.547,
+   "in_3_by_4": 0.752,
+   "in_4_by_5": 0.755
+  },
+  {
+   "armed_s": 1310.6,
+   "seconds": 63.4,
+   "upright_s": 57.3,
+   "in_1_by_1": 0.427,
+   "in_3_by_4": 0.899,
+   "in_4_by_5": 0.906
+  }
+ ],
+ "recorded": {
+  "strays_roll": 1.222,
+  "strays_pitch": 0.966,
+  "moves_roll": 0.45,
+  "moves_roll_95": 2.37,
+  "moves_pitch": 0.18,
+  "moves_pitch_95": 1.588,
+  "changes_roll": 0.12,
+  "changes_roll_95": 0.71,
+  "changes_pitch": 0.04,
+  "changes_pitch_95": 0.448,
+  "in_1_by_1": 0.469,
+  "in_4_by_5": 0.968,
+  "seconds": 213.5,
+  "stretches": 7
+ },
+ "hands": {
+  "scatter": [
+   100.0,
+   25.0
+  ],
+  "shifts": 0.8,
+  "places": [
+   1.25,
+   0.95
+  ],
+  "keeps": 0.3,
+  "shift_s": 0.25,
+  "mean": [
+   [
+    0.0,
+    0.5
+   ],
+   [
+    -0.2,
+    0.3
+   ]
+  ],
+  "far": 0.35,
+  "far_mean": [
+   3.2,
+   1.0
+  ]
+ },
+ "simulated": {
+  "strays_roll": 1.143,
+  "strays_pitch": 0.839,
+  "moves_roll": 0.53,
+  "moves_roll_95": 2.18,
+  "moves_pitch": 0.19,
+  "moves_pitch_95": 1.603,
+  "changes_roll": 0.14,
+  "changes_roll_95": 0.643,
+  "changes_pitch": 0.05,
+  "changes_pitch_95": 0.443,
+  "in_1_by_1": 0.303,
+  "in_4_by_5": 1.0,
+  "seconds": 5600.0,
+  "stretches": 200
+ },
+ "may_differ_by": 0.35,
+ "bad": []
+}

@@ -115,16 +115,20 @@ From the data pack and its model; each point shapes a requirement below.
 
 ## Soft start
 
-- **CT-13** A start enters Starting. The motor commands ramp from 0 to full authority over 0.25 s *(default)*, and the opposed flywheel
-  speed is held within ±25 *(default)* until the body is seen to answer: roll has moved by 0.35° from its start value, or 0.5 s have
-  passed with the opposed speed under 15. Then Running.
-- If the body does not answer within 2.0 s the robot is being held: motors off, Fault hold, reason 11 ([SF-14](04-safety.md)).
-- *(F2, Q48)* Hands that give way let the body answer and hold it all the same. So in the first 2.0 s after a start a flywheel at 60 or more ends the start too, with reason 11, whichever phase it is in,
-  *(2.0.1)* if the body's own motion does not account for the flywheels' speed ([SF-14](04-safety.md)): a free start that begins off its balance point gets there too.
+- **CT-13** *(2.2.0, F6: rewritten; the stop rule is [SF-14](04-safety.md).)* A start enters Starting, stage *in the hand*. The motor commands ramp
+  from 0 to full authority over 0.25 s *(default)*. **In the hand the law is gentle**: it aims at the zeros as ever, but keeps the opposed flywheel speed
+  (A − B) within 24 and the drive wheel within 8, and once a wheel has gone half of its bound the law's target gives way to where the hands hold the
+  body (it follows the lean at 20 a second). A wheel at a steady speed pushes nobody. **Free** (the body fell, or it is tried): the whole law, and the
+  target returns to the zero at 20 °/s; that is the catch. Felt hands make the law gentle again. Then Running (SF-14 says when).
+- What that gives on the model (`easy_start.py`; F6-LOG, part B): let go within 2° sideways or 3° front to back of its balance point every robot is
+  caught and stands, at 3° sideways or 4° front to back 39 of 40; the reaction wheels are back under 20 within about 3 s in the middle and 8 s at most. With hands like the owner's,
+  about three starts of four end standing.
+- *(Until 2.1.1: the opposed speed was held within ±25 until the body answered, and a start held for 2.0 s, or run up to 60 against hands, ended
+  with reason 11.)*
 - *(2.0.1, BD5 finding 3)* A run begins where the hands hold the body: the roll target starts at the held angle, at most 1° from the estimate of CT-14
   (with feature bit 0 off: at the zero, as before), and the pitch trim at the held angle, at most 1° from the zero.
-- A start held for up to 1 s and then released goes on to balance with no flywheel above 40 (model test M3). In the recordings, every
-  held start of 1.0.0 ran the flywheels to 92 to 101.
+- A start let go at its balance point at once or half a second later goes on to balance with no flywheel above 40 (model test M3). In the
+  recordings, every held start of 1.0.0 ran the flywheels to 92 to 101.
 
 ## Balance point
 

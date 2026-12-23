@@ -112,6 +112,9 @@ public sealed partial class SafetyController
     private int _stopIndex;
     private long? _nearSince;
     private long? _autoNearSince; // the same for the start by itself, which is wider
+    private long? _wideNearSince; // the same for a firmware with the wide start (F6)
+    private int? _startTone; // how near the wide window is, for the tone; null: nothing to say
+    private bool _letGoOwed; // a wide start went out: "let go" is said once the robot is seen to have taken it
     private string? _startGate;
     private bool _restartNeeded;
     private long? _linkDownAt;
@@ -380,6 +383,7 @@ public sealed partial class SafetyController
         IBikeLink link, BalanceRules rules, long now, TelemetrySnapshot snapshot, bool fresh)
     {
         _current = DriveCommand.Stop;
+        _startTone = null;
         if (snapshot.WheelPeak > rules.StartedWheel && snapshot.Lean <= rules.StopLean)
         {
             // Its own button started it: no start frame, but the run limit and every stop rule apply.
@@ -435,6 +439,13 @@ public sealed partial class SafetyController
 
         BeginRunLocked(link, now, "Run started");
         _startByFrame = true; // a reworked firmware may refuse it: see WatchStartTakenLocked
+        if (WideStartLocked)
+        {
+            // F6: "let go" must be true. The firmware may still refuse (it moves too much), and then nothing holds the robot. So the cue waits
+            // until a wheel is seen to turn: one or two status lines, and in his hands the robot gives way meanwhile.
+            _startedEvent = false;
+            _letGoOwed = true;
+        }
         _startLine = snapshot.FastCount;
         _wheelMoved = false;
         BeginPatternLocked(now);
@@ -514,6 +525,8 @@ public sealed partial class SafetyController
         _pauseNote = null;
         _countAsked = false;
         _countdown.Reset();
+        _startTone = null;
+        _letGoOwed = false;
         _running = true;
         _runStartedAt = now;
         _repeats = 0;
@@ -695,9 +708,16 @@ public sealed partial class SafetyController
             return "A wheel is still turning. Wait until all three stand still.";
         }
 
-        if (_restartNeeded)
+        // Not for a firmware with the wide start: the rule is there because the stock program may rewrite its zero when a wheel ran at 100,
+        // and the open firmware never does (F6: it only sent him to the switch after every fall).
+        if (_restartNeeded && !WideStartLocked)
         {
             return "It ran fast before. Switch it off for 5 seconds first.";
+        }
+
+        if (WideStartLocked)
+        {
+            return WideGateLocked(rules, now, snapshot);
         }
 
         var (tolerance, hold, near) = _autoStart
@@ -712,6 +732,36 @@ public sealed partial class SafetyController
         return near is not { } since || _time.GetElapsedTime(since, now) < hold
             ? string.Create(CultureInfo.CurrentCulture, $"Hold it still there for {hold.TotalSeconds:0.0} seconds.")
             : null;
+    }
+
+    /// <summary>The firmware takes the start in his hands and catches the robot: open firmware 2.2.0 on, with the app's support for it on.</summary>
+    private bool WideStartLocked => _firmware is { WideStart: true };
+
+    /// <summary>
+    /// The last gate of a wide start, asked once every other one is open: roughly upright, for two status lines. Whether it is still enough the
+    /// firmware judges itself (SF-13), from angles 0.2 s newer than the app's. Also says how near it is, for the tone.
+    /// </summary>
+    private string? WideGateLocked(BalanceRules rules, long now, TelemetrySnapshot snapshot)
+    {
+        if (snapshot is not { Roll: { } roll, Pitch: { } pitch, ZerosInUse: { } zero })
+        {
+            return "No angles yet.";
+        }
+
+        var side = Math.Abs(BalanceRules.AngleChange(roll, zero.Roll));
+        var front = Math.Abs(BalanceRules.AngleChange(pitch, zero.Pitch));
+        if (_autoStart && !_countdownOn && AutoStartGateLocked(rules, now) is null)
+        {
+            _startTone = StartTone.Step(side, front, rules);
+        }
+
+        if (side > rules.WideStartRoll || front > rules.WideStartPitch)
+        {
+            return string.Create(CultureInfo.CurrentCulture,
+                $"Hold it roughly upright: within {rules.WideStartRoll:0.#}° sideways and {rules.WideStartPitch:0.#}° front to back (now {side:0.0}° and {front:0.0}°).");
+        }
+
+        return _wideNearSince is not { } since || _time.GetElapsedTime(since, now) < rules.WideStartHold ? "Hold it there for a moment." : null;
     }
 
     private void WatchBalanceLocked(BalanceRules rules, long now, TelemetrySnapshot snapshot)
@@ -769,6 +819,7 @@ public sealed partial class SafetyController
         {
             _nearSince = null;
             _autoNearSince = null;
+            _wideNearSince = null;
             _lastAngles = null;
             return;
         }
@@ -796,6 +847,9 @@ public sealed partial class SafetyController
         _restartNeeded |= snapshot.WheelPeak >= rules.RestartWheel;
         _nearSince = snapshot.Lean <= rules.StartTolerance ? _nearSince ?? now : null;
         _autoNearSince = snapshot.Lean <= rules.AutoStartTolerance ? _autoNearSince ?? now : null;
+        _wideNearSince = snapshot is { Roll: { } r, Pitch: { } p, ZerosInUse: { } zero }
+            && Math.Abs(BalanceRules.AngleChange(r, zero.Roll)) <= rules.WideStartRoll && Math.Abs(BalanceRules.AngleChange(p, zero.Pitch)) <= rules.WideStartPitch
+            ? _wideNearSince ?? now : null;
 
         if (_stopWatch is not { } stoppedAt)
         {
@@ -892,6 +946,8 @@ public sealed partial class SafetyController
         }
 
         _running = false;
+        _letGoOwed = false;
+        _again = reason is "internal error" or "link lost" or "closing" ? null : (_mode, LinkSession, _time.GetTimestamp());
         EndPatternLocked();
         fault ??= _runFault;
         _endedEvent = new RunEndedEventArgs(_time.GetElapsedTime(_runStartedAt), fault) { BenchDay = _benchDayStop, Planned = reason is "time limit" or "test pattern done" };

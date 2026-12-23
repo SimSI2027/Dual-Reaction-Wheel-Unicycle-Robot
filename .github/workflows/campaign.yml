@@ -84,6 +84,12 @@ jobs:
         if: success() || failure()
         run: python3 firmware/scripts/hand_starts.py --quick
         timeout-minutes: 10
+      - name: The easy start, with hands fitted to the owner's holds of 23 December 2026 (F6)
+        if: success() || failure()
+        run: |
+          python3 firmware/scripts/his_hands.py --check
+          python3 firmware/scripts/easy_start.py --quick
+        timeout-minutes: 10
       - name: The comparison of 1.0.0 and 2.0.0, on runs of 19 December and simulated ones
         if: success() || failure()
         run: python3 docs/research/data-pack/scripts/test_compare_firmware.py --must

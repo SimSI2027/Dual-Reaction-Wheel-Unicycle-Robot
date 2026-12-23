@@ -1,5 +1,6 @@
 using System.IO;
 using System.Media;
+using BalanceControl.Core.Telemetry;
 
 namespace BalanceControl.App.Services;
 
@@ -21,6 +22,11 @@ public sealed class CueSound : IDisposable
     private readonly SoundPlayer _count;
     private readonly SoundPlayer _end;
     private readonly SoundPlayer _stopped;
+    private readonly SoundPlayer _letGo;
+    private readonly SoundPlayer _armed;
+    private readonly SoundPlayer[] _approach;
+    private int _approachStep = -1;
+    private long _approachAt;
 
     public CueSound(SettingsStore settings, StartupOptions options)
     {
@@ -31,7 +37,25 @@ public sealed class CueSound : IDisposable
         _count = Load(CountNotes, EndLevel, Bright);
         _end = Load(EndNotes, EndLevel, Bright);
         _stopped = Load(StoppedNotes, EndLevel, Buzz);
+        _letGo = Load(LetGoNotes, EndLevel, Bright);
+        _armed = Load(ArmedNotes, EndLevel, Bright);
+        _approach = [.. Enumerable.Range(0, StartTone.Inside + 1).Select(step => Load([(StartTone.Hertz(step), ApproachSeconds)], EndLevel, Bright))];
     }
+
+    /// <summary>
+    /// "Let go" of the wide start (F6): the two rising notes of "release now", the second held longer, at the level of the end sounds. He is
+    /// bent over the robot with its wheels humming.
+    /// </summary>
+    internal static (double Hz, double Seconds)[] LetGoNotes { get; } = [(660, 0.09), (0, 0.03), (990, 0.45)];
+
+    /// <summary>Armed again with Enter: three quick notes, the last one a fifth up. Nothing else sounds like it.</summary>
+    internal static (double Hz, double Seconds)[] ArmedNotes { get; } = [(523, 0.07), (0, 0.04), (523, 0.07), (0, 0.04), (784, 0.16)];
+
+    /// <summary>One beep of the tone that leads his hands to the start window; its note is <see cref="StartTone.Hertz"/>.</summary>
+    internal const double ApproachSeconds = 0.06;
+
+    /// <summary>A new step of that tone is heard at once, but never sooner than this after the last beep.</summary>
+    internal static readonly TimeSpan ApproachApart = TimeSpan.FromMilliseconds(150);
 
     /// <summary>One beep of the countdown to a planned end: a single short note, well above both notes of "release now".</summary>
     internal static (double Hz, double Seconds)[] CountNotes { get; } = [(1047, 0.13)];
@@ -62,13 +86,52 @@ public sealed class CueSound : IDisposable
 
     public int StoppedCount { get; private set; }
 
+    public int ApproachCount { get; private set; }
+
+    public int ArmedCount { get; private set; }
+
     public bool Enabled => !_muted && _settings.Current.CueSound;
 
-    /// <summary>"Release now". Safe to call from any thread.</summary>
-    public void PlayRelease()
+    /// <summary>"Release now". Safe to call from any thread. <paramref name="clear"/>: the louder, longer "let go" of the wide start.</summary>
+    public void PlayRelease(bool clear = false)
     {
         ReleaseCount++;
-        Play(_release);
+        _approachStep = -1;
+        Play(clear ? _letGo : _release);
+    }
+
+    /// <summary>
+    /// The tone that leads his hands to the start (F6): asked at every refresh with how near the robot is (<see cref="StartTone.Step"/>; null:
+    /// silent). One short beep, higher and sooner again the nearer it is. It follows the sound setting, as every sound here.
+    /// </summary>
+    public void PlayApproach(int? step) => PlayApproach(step, Environment.TickCount64);
+
+    internal void PlayApproach(int? step, long nowMs)
+    {
+        if (step is not { } s)
+        {
+            _approachStep = -1;
+            return;
+        }
+
+        s = Math.Clamp(s, 0, StartTone.Inside);
+        var since = nowMs - _approachAt;
+        if (since < (s == _approachStep ? StartTone.Every(s) : ApproachApart).TotalMilliseconds)
+        {
+            return;
+        }
+
+        _approachStep = s;
+        _approachAt = nowMs;
+        ApproachCount++;
+        Play(_approach[s]);
+    }
+
+    /// <summary>Enter armed it again.</summary>
+    public void PlayArmed()
+    {
+        ArmedCount++;
+        Play(_armed);
     }
 
     /// <summary>The reaction wheel is running away: act now.</summary>
@@ -106,6 +169,12 @@ public sealed class CueSound : IDisposable
         _count.Dispose();
         _end.Dispose();
         _stopped.Dispose();
+        _letGo.Dispose();
+        _armed.Dispose();
+        foreach (var beep in _approach)
+        {
+            beep.Dispose();
+        }
     }
 
     private void Play(SoundPlayer player)

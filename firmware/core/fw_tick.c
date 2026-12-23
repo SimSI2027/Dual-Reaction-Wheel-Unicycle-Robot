@@ -20,7 +20,6 @@
 static sup_t sup;
 static pp_t parser;
 static uint32_t tick_count;
-static float turned; /* deg of pitch by the gyro alone since the motors came on */
 static sup_motor_out_t last_motors;
 static status_in_t status;
 static uint16_t watchdog_resets;
@@ -39,7 +38,6 @@ void fw_init(const sup_boot_t *boot)
     telemetry_init();
     fast_init();
     tick_count = 0;
-    turned = 0.0f;
     memset(&last_motors, 0, sizeof last_motors);
     memset(&status, 0, sizeof status);
     status.page = 1;
@@ -143,8 +141,6 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     memset(&sin, 0, sizeof sin);
     sin.s.roll_cd = att.roll_cd;
     sin.s.pitch_cd = att.pitch_cd;
-    turned = sup_motors_on(&sup) ? turned + att.pitch_rate * (1.0f / (float)TICK_HZ) : 0.0f;
-    sin.s.turned_cd = fw_round(turned * 100.0f);
     sin.s.zero_roll_cd = set->zero_roll_cd;
     sin.s.zero_pitch_cd = set->zero_pitch_cd;
     sin.s.fly_a = (int16_t)(in->enc_fly_a / FLY_COUNTS_PER_UNIT); /* cut towards 0, as in the data pack */

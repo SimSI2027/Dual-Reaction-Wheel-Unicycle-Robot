@@ -100,7 +100,7 @@ public sealed record FirmwareInfo
     /// <summary>The same firmware without anything the app would do differently for it: its version, zeros and reports stay.</summary>
     public FirmwareInfo WithoutCommands() => this with
     {
-        DeadMan = null, StartChecks = false, CanCalibrate = false, OpenCommands = false, FastData = false, WheelLimits = [], DriveLimits = [],
+        DeadMan = null, StartChecks = false, WideStart = false, CanCalibrate = false, OpenCommands = false, FastData = false, WheelLimits = [], DriveLimits = [],
     };
 
     /// <summary>Each flag that is set, in words.</summary>
@@ -122,6 +122,12 @@ public sealed record FirmwareInfo
 
     /// <summary>The firmware refuses a start unless the robot is upright and still.</summary>
     public bool StartChecks { get; init; }
+
+    /// <summary>
+    /// The firmware takes a start within 4 degrees sideways and 5 front to back, with the robot still in his hands: gentle there, it catches the
+    /// robot when he lets go and stops nothing because of hands (open firmware 2.2.0 on, F6). The app's window is <see cref="BalanceRules.WideStartRoll"/>.
+    /// </summary>
+    public bool WideStart { get; init; }
 
     /// <summary>The firmware understands the two zero commands (calibrate, factory zeros).</summary>
     public bool CanCalibrate { get; init; }

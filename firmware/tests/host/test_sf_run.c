@@ -44,12 +44,21 @@ static int steps(int n, fw_reason_t *why)
     return 0;
 }
 
-/* A run that is past its soft start (the body answered by staying calm) and past its first 2.0 s, in which a fast wheel means hands (Q48). */
+/* He lets go: the body falls, the catch begins, and upright again for HELD_GOOD_TICKS it runs. */
+static void let_go(void)
+{
+    for (int k = 1; k <= T_FALL_TICKS; k++) { in.roll_cd = 300 + t_fall_cd(k); CHECK_EQ(step(), REASON_NONE); }
+    CHECK_EQ(run.stage, SF_STAGE_FREE);
+    in.roll_cd = 300;
+    CHECK_EQ(steps(T_UPRIGHT_TICKS, 0), 0);
+}
+
+/* A run that is past its start: it was in the hand, let go, caught, and stands. */
 static void running(void)
 {
     calm();
     sf_run_begin(&run, in.roll_cd, in.pitch_cd);
-    CHECK_EQ(steps(SF14_RUN_UP_TICKS, 0), 0);
+    let_go();
     CHECK_EQ(run.phase, SF_PHASE_RUNNING);
 }
 
@@ -249,75 +258,170 @@ static void test_late(void)
     }
 }
 
-static void test_soft_start(void)
+/* In the hand for n ticks, the wheels at the speed the law holds them at there (W each). Then the roll steps by `step_cd` within one tick and
+   stays: over the 8 ticks that follow, its rate is 25 times that. */
+#define W (HELD_OPPOSED_X2 / 4 + 2)
+static void held_then_step(int n, int from_cd, int step_cd)
+{
+    calm(); in.roll_cd = 300 + from_cd; in.fly_a = W; in.fly_b = -W; sf_run_begin(&run, in.roll_cd, in.pitch_cd);
+    CHECK_EQ(steps(n, 0), 0);
+    in.roll_cd += step_cd;
+}
+
+static void test_held_start(void)
 {
     fw_reason_t why = REASON_NONE;
+    const int fall = HELD_FALLS_CDS * HELD_RATE_TICKS / (int)TICK_HZ; /* 0.36 deg in 40 ms */
+    const int weight = (200 + fall) * HELD_WEIGHT_X2 / 100;           /* what gravity takes of a push at the lean of held_then_step(40, 200, fall): 21 */
 
     /* authority ramps over 0.25 s */
     calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);
     CHECK_EQ(sf_run_authority_permille(&run), 0);
-    CHECK(sf_run_opposed_bounded(&run));
+    CHECK(sf_run_opposed_bounded(&run)); CHECK_EQ(sf_run_stage(&run), SF_STAGE_IN_HAND); CHECK_EQ(sf_run_opposed_bound(&run), HELD_OPPOSED_X2);
     step(); CHECK_EQ(sf_run_authority_permille(&run), 20);
     steps(SOFT_RAMP_TICKS - 2, 0); CHECK_EQ(sf_run_authority_permille(&run), 980);
     step(); CHECK_EQ(sf_run_authority_permille(&run), 1000);
 
-    /* the body answers by moving 0.35 deg: Running, and the held-start rule is over */
+    /* in the hand, the wheels within the law's bounds: nothing ends, it stays in the hand, and after 10 s the start is over */
     calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);
-    in.fly_a = 20; in.fly_b = -20; in.roll_cd = 300 + 34; CHECK_EQ(steps(10, 0), 0);
-    CHECK_EQ(run.phase, SF_PHASE_STARTING);
-    in.roll_cd = 300 + 35; CHECK_EQ(step(), REASON_NONE);
-    CHECK_EQ(run.phase, SF_PHASE_RUNNING);
-    CHECK(!sf_run_opposed_bounded(&run));
-    in.fly_a = 40; in.fly_b = -40; CHECK_EQ(steps(50, 0), 0);
+    in.fly_a = 34; in.fly_b = -35; in.drive = SF14_DRIVE;
+    CHECK_EQ(steps(HELD_MOST_TICKS, 0), 0);            /* ticks 0 to 1999: up to 9.995 s */
+    CHECK_EQ(run.phase, SF_PHASE_STARTING); CHECK(sf_run_opposed_bounded(&run));
+    CHECK_EQ(steps(1, &why), 1); CHECK_EQ(why, REASON_HELD); /* tick 2000: 10.000 s */
 
-    /* Held by hands that give way (Q48; 2.0.1): the body has answered, and within the first 2.0 s a wheel reaches 60, three ticks in a row, with
-       speed that the body's own motion does not account for. The wheels stand at the first tick: what they gain is counted from there. */
-    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd); CHECK_EQ(step(), REASON_NONE);
-    in.roll_cd = 300 + 35; in.fly_a = 59; in.fly_b = -59; CHECK_EQ(steps(100, 0), 0); CHECK_EQ(run.phase, SF_PHASE_RUNNING);
-    in.fly_a = 60; CHECK_EQ(steps(5, &why), SF14_RUN_UP_TIMES); CHECK_EQ(why, REASON_HELD);
-    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd); CHECK_EQ(step(), REASON_NONE);      /* either wheel, either way */
-    in.roll_cd = 300 + 35; in.fly_b = -60; CHECK_EQ(steps(5, &why), SF14_RUN_UP_TIMES); CHECK_EQ(why, REASON_HELD);
-    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd); CHECK_EQ(step(), REASON_NONE);      /* twice, once not, twice: no stop */
-    in.roll_cd = 300 + 35; in.fly_a = 60; CHECK_EQ(steps(2, 0), 0); in.fly_a = 59; CHECK_EQ(steps(1, 0), 0); in.fly_a = 60; CHECK_EQ(steps(2, 0), 0);
-    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd); CHECK_EQ(step(), REASON_NONE);      /* half a second in, after a calm beginning */
-    in.roll_cd = 300 + 35; in.fly_a = 20; in.fly_b = -20; CHECK_EQ(steps(100, 0), 0);
-    in.fly_a = 60; in.fly_b = -60; CHECK_EQ(steps(5, &why), SF14_RUN_UP_TIMES); CHECK_EQ(why, REASON_HELD);
-    /* A free start 0.75 deg off its balance point (2026-12-20: three such were stopped at 60): gravity pulls, the wheels' speed is what holds
-       against it, and nothing is missing. The wheels pass 60 within the 2.0 s and it runs on. */
-    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd); CHECK_EQ(step(), REASON_NONE);
-    in.roll_cd = 300 - 75;
-    for (int k = 1; k < SF14_RUN_UP_TICKS; k++) {
-        const int each = 17 * k / 100; /* units: 0.75 deg x 68 /s2 / 0.75 deg/s per unit of A - B = 68 units of A - B a second, 0.34 a tick */
-        in.fly_a = (int16_t)each; in.fly_b = (int16_t)-each;
-        CHECK_EQ(step(), REASON_NONE);
+    /* the law lost the wheels in the hand: |A - B| at 70, or the drive wheel above 15, once it had 0.3 s to bring them back */
+    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);
+    in.fly_a = 35; in.fly_b = -35;
+    CHECK_EQ(steps(HELD_SETTLE_TICKS, 0), 0);
+    why = REASON_NONE; CHECK_EQ(steps(1, &why), 1); CHECK_EQ(why, REASON_HELD);
+    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);
+    in.drive = -(SF14_DRIVE + 1);
+    CHECK_EQ(steps(HELD_SETTLE_TICKS, 0), 0);
+    why = REASON_NONE; CHECK_EQ(steps(1, &why), 1); CHECK_EQ(why, REASON_HELD);
+
+    /* Let go at its balance point it stands by itself, on wheels that hardly turn: within 0.75 deg of its zero sideways and 1 deg front to back, every
+       wheel under half its bound, for 0.3 s after the ramp. Then the catch's law tries it, and with no hands felt for 0.3 s it runs. Once a wheel was
+       at half its bound the law gave way, and it is tried only after 1.5 s as quiet. Not at its zero, it is not tried at all. */
+    for (int which = 0; which <= 4; which++) {
+        calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);
+        in.fly_a = HELD_OPPOSED_X2 / 2 - 5; in.fly_b = -4; in.drive = -(HELD_DRIVE / 2); in.roll_cd = 300 - (HELD_QUIET_ROLL_CD - 1); in.pitch_cd = 100 + HELD_QUIET_PITCH_CD - 1;
+        if (which == 1) { in.fly_a++; }                         /* |A - B| at half its bound */
+        if (which == 2) { in.drive = HELD_DRIVE / 2 + 1; }      /* the drive wheel above half of its */
+        if (which == 3) { in.roll_cd = 300 - HELD_QUIET_ROLL_CD; }     /* not at its zero */
+        if (which == 4) { in.pitch_cd = 100 + HELD_QUIET_PITCH_CD; }
+        CHECK_EQ(steps(SOFT_RAMP_TICKS + HELD_QUIET_TICKS - 1, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND); CHECK(sf_run_opposed_bounded(&run));
+        if (which == 0) {
+            CHECK_EQ(step(), REASON_NONE); CHECK_EQ(run.stage, SF_STAGE_FREE); CHECK(!sf_run_opposed_bounded(&run));
+            CHECK_EQ(steps(HELD_GOOD_TICKS - 1, 0), 0); CHECK_EQ(run.phase, SF_PHASE_STARTING);
+            CHECK_EQ(step(), REASON_NONE); CHECK_EQ(run.phase, SF_PHASE_RUNNING);
+        } else if (which <= 2) {
+            CHECK_EQ(steps(HELD_TRY_TICKS - HELD_QUIET_TICKS, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND);
+            CHECK_EQ(step(), REASON_NONE); CHECK_EQ(run.stage, SF_STAGE_FREE); CHECK_EQ(run.phase, SF_PHASE_STARTING);
+        } else {
+            CHECK_EQ(steps(600, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND); CHECK_EQ(run.phase, SF_PHASE_STARTING);
+        }
     }
-    CHECK(in.fly_a >= 65);
-    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);      /* after the 2.0 s it is SF-3's business: 60 is nothing to it */
-    in.roll_cd = 300 + 35; in.fly_a = 20; in.fly_b = -20; CHECK_EQ(steps(SF14_RUN_UP_TICKS, 0), 0);
-    in.fly_a = 60; in.fly_b = -60; CHECK_EQ(steps(3000, 0), 0);
+    /* a wheel that was at half its bound, once: the law gave way to hands then. Tried after 1.5 s, within 1.5 deg and the wheels within three quarters
+       of their bounds; hands felt there (the wheels change by 30 in 0.1 s, and by what gravity takes at that lean, and the body stays), and the
+       law is gentle again. */
+    calm(); in.roll_cd = 300 + HELD_OFF_CD - 1; sf_run_begin(&run, in.roll_cd, in.pitch_cd);
+    in.fly_a = HELD_OPPOSED_X2 / 2; CHECK_EQ(step(), REASON_NONE);
+    in.fly_a = 0;
+    CHECK_EQ(steps(SOFT_RAMP_TICKS + HELD_TRY_TICKS - 2, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND);
+    CHECK_EQ(step(), REASON_NONE); CHECK_EQ(run.stage, SF_STAGE_FREE);
+    in.fly_a = HELD_PUSH_X2 + (HELD_OFF_CD - 1) * HELD_WEIGHT_X2 / 100; CHECK_EQ(steps(HELD_BACK_TICKS - 1, 0), 0); CHECK_EQ(run.stage, SF_STAGE_FREE);
+    CHECK_EQ(step(), REASON_NONE); CHECK_EQ(run.stage, SF_STAGE_IN_HAND); CHECK_EQ(run.phase, SF_PHASE_STARTING);
+    /* The same push, but the body went 0.5 deg and came back within those 0.1 s: a catch turned it round. At the turn it is where it was,
+       yet it travelled, so these are no hands (seen in delay_proof.py: braking the wheels there threw 2 robots of 100 over). */
+    calm(); in.roll_cd = 300 + HELD_OFF_CD - 60; sf_run_begin(&run, in.roll_cd, in.pitch_cd);
+    in.fly_a = HELD_OPPOSED_X2 / 2; CHECK_EQ(step(), REASON_NONE);
+    in.fly_a = 0;
+    CHECK_EQ(steps(SOFT_RAMP_TICKS + HELD_TRY_TICKS - 1, 0), 0); CHECK_EQ(run.stage, SF_STAGE_FREE);
+    in.fly_a = HELD_NEAR_PUSH_X2;
+    for (int k = 1; k <= 5; k++) { in.roll_cd += 10; CHECK_EQ(step(), REASON_NONE); }
+    for (int k = 1; k <= 5; k++) { in.roll_cd -= 10; CHECK_EQ(step(), REASON_NONE); }
+    CHECK_EQ(run.stage, SF_STAGE_FREE);                                              /* by where it is now alone, hands were felt after 6 ticks */
+    CHECK_EQ(steps(HELD_LOOK_TICKS + HELD_BACK_TICKS, 0), 0); CHECK_EQ(run.stage, SF_STAGE_FREE); /* and the push is 0.1 s old: nothing to feel */
+    for (int which = 0; which <= 3; which++) {  /* not tried: 1.5 deg off, a wheel at three quarters of its bound, or 2 deg off front to back */
+        calm();
+        if (which == 0) { in.roll_cd = 300 + HELD_OFF_CD; }
+        if (which == 3) { in.pitch_cd = (int16_t)(in.pitch_cd + HELD_TRY_PITCH_CD); }
+        sf_run_begin(&run, in.roll_cd, in.pitch_cd);
+        in.fly_a = HELD_OPPOSED_X2 / 2; CHECK_EQ(step(), REASON_NONE);
+        in.fly_a = 0;
+        if (which == 1) { in.fly_a = HELD_OPPOSED_X2 * 3 / 4; }
+        if (which == 2) { in.drive = HELD_DRIVE * 3 / 4 + 1; }
+        CHECK_EQ(steps(800, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND); CHECK_EQ(run.phase, SF_PHASE_STARTING);
+    }
+
+    /* It falls: away from the zero at 9 deg/s, 2 deg/s faster than 40 ms before, three ticks in a row. Either way, and front to back as well. */
+    for (int way = -1; way <= 1; way += 2) {
+        held_then_step(40, 0, way * fall);
+        CHECK_EQ(steps(HELD_FALLS_TICKS - 1, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND);
+        CHECK_EQ(step(), REASON_NONE); CHECK_EQ(run.stage, SF_STAGE_FREE);
+        CHECK(!sf_run_opposed_bounded(&run)); CHECK_EQ(run.phase, SF_PHASE_STARTING);
+        held_then_step(40, 0, way * (fall - 1));                                  /* slower: his hands */
+        CHECK_EQ(steps(100, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND);
+        held_then_step(40, 0, way * fall);                                        /* two ticks only */
+        CHECK_EQ(steps(HELD_FALLS_TICKS - 1, 0), 0); in.roll_cd -= way; CHECK_EQ(steps(100, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND);
+        held_then_step(40, -way * 200, way * fall);                               /* towards the zero: no fall, however fast */
+        CHECK_EQ(steps(100, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND);
+        held_then_step(40, 0, 0);                                                 /* front to back */
+        in.pitch_cd += way * fall; CHECK_EQ(steps(HELD_FALLS_TICKS, 0), 0); CHECK_EQ(run.stage, SF_STAGE_FREE);
+        /* hands that move it as fast, but steadily: 12 deg/s reached over 0.4 s gains 1.2 deg/s in 40 ms */
+        held_then_step(0, 0, 0);
+        for (int k = 1; k <= 200; k++) { in.roll_cd = 300 + way * (k < 80 ? 3 * k * k / 80 : 6 * k - 240); CHECK_EQ(step(), REASON_NONE); }
+        CHECK_EQ(run.stage, SF_STAGE_IN_HAND);
+    }
+
+    /* Caught and upright, within 1.5 deg for 0.3 s: it runs. */
+    held_then_step(40, 0, fall); CHECK_EQ(steps(HELD_FALLS_TICKS, 0), 0);
+    in.roll_cd = 300 + HELD_OFF_CD - 1;
+    CHECK_EQ(steps(HELD_GOOD_TICKS - 1, 0), 0); CHECK_EQ(run.phase, SF_PHASE_STARTING);
+    CHECK_EQ(step(), REASON_NONE); CHECK_EQ(run.phase, SF_PHASE_RUNNING);
+    CHECK(!sf_run_opposed_bounded(&run)); CHECK_EQ(sf_run_stage(&run), SF_STAGE_FREE);
+    in.fly_a = 60; in.fly_b = -60; CHECK_EQ(steps(3000, 0), 0);                   /* running, wheels are SF-3's business: 60 is nothing to it */
     in.fly_a = 90; in.fly_b = -90; CHECK_EQ(steps(SF3_LONG_TICKS - 1, 0), 0);
-    CHECK_EQ(steps(5, &why), 1); CHECK_EQ(why, REASON_FLY_SPEED);
+    why = REASON_NONE; CHECK_EQ(steps(5, &why), 1); CHECK_EQ(why, REASON_FLY_SPEED);
+    held_then_step(40, 0, fall); CHECK_EQ(steps(HELD_FALLS_TICKS, 0), 0);         /* 1.5 deg off is not upright; then the 10 s end it */
+    in.roll_cd = 300 + HELD_OFF_CD;
+    CHECK_EQ(steps(HELD_MOST_TICKS - 40 - HELD_FALLS_TICKS, 0), 0); CHECK_EQ(run.phase, SF_PHASE_STARTING);
+    why = REASON_NONE; CHECK_EQ(steps(1, &why), 1); CHECK_EQ(why, REASON_HELD);
 
-    /* it answers by staying calm: opposed speed under 15 for 0.5 s */
-    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);
-    in.fly_a = 14; in.fly_b = -15; /* opposed 14.5 */
-    CHECK_EQ(steps(SOFT_CALM_TICKS - 1, 0), 0); CHECK_EQ(run.phase, SF_PHASE_STARTING);
-    step(); CHECK_EQ(run.phase, SF_PHASE_RUNNING);
-
-    /* held: opposed speed reaches 35 within the first second, roll has not moved */
-    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);
-    in.fly_a = 35; in.fly_b = -34; CHECK_EQ(steps(20, 0), 0);            /* 34.5: not yet */
-    in.fly_b = -35; CHECK_EQ(steps(5, &why), 1); CHECK_EQ(why, REASON_HELD);
-    /* the same after the first second does not stop at once */
-    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);
-    in.fly_a = 15; in.fly_b = -15; CHECK_EQ(steps(SF14_FAST_TICKS, 0), 0);
-    in.fly_a = 40; in.fly_b = -40; CHECK_EQ(steps(10, 0), 0);
-
-    /* held: no answer within 2.0 s (opposed speed at 15 or more, roll still) */
-    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);
-    in.fly_a = 15; in.fly_b = -15;
-    CHECK_EQ(steps(SF14_LIMIT_TICKS, 0), 0);            /* ticks 0 to 399: up to 1.995 s */
-    CHECK_EQ(steps(1, &why), 1); CHECK_EQ(why, REASON_HELD); /* tick 400: 2.000 s */
+    /* Hands in the catch: the wheels' push changed A - B by 30 within 0.1 s, not counting what gravity takes at that lean (a free body that leans
+       and stays has its wheels speeding up against it), and the body went less than 0.3 deg, six ticks in a row. The law is gentle again and
+       nothing has ended. */
+    for (int given = HELD_PUSH_X2 + weight - 1; given <= HELD_PUSH_X2 + weight; given++) {
+        held_then_step(40, 200, fall); CHECK_EQ(steps(HELD_FALLS_TICKS + HELD_LOOK_TICKS, 0), 0); CHECK_EQ(run.stage, SF_STAGE_FREE);
+        in.fly_a = (int16_t)(W + given);
+        CHECK_EQ(steps(HELD_BACK_TICKS - 1, 0), 0); CHECK_EQ(run.stage, SF_STAGE_FREE);
+        CHECK_EQ(step(), REASON_NONE);
+        CHECK_EQ(run.stage, given == HELD_PUSH_X2 + weight ? SF_STAGE_IN_HAND : SF_STAGE_FREE); CHECK_EQ(run.phase, SF_PHASE_STARTING);
+    }
+    /* a body that moved 0.3 deg in that time took the push: free */
+    held_then_step(40, 200, fall); CHECK_EQ(steps(HELD_FALLS_TICKS + HELD_LOOK_TICKS, 0), 0);
+    for (int k = 1; k <= 40; k++) { in.fly_a = (int16_t)(W + 2 * k); in.roll_cd -= 2; CHECK_EQ(step(), REASON_NONE); } /* 4 deg/s: 0.4 deg in 0.1 s */
+    CHECK_EQ(run.stage, SF_STAGE_FREE);
+    /* near the zero gravity is weak: 40 of A - B with less than 0.4 deg of motion is hands there, further out it is not */
+    for (int far = 0; far <= 1; far++) {
+        const int off = far ? HELD_OFF_CD + 46 : HELD_OFF_CD - 1;
+        held_then_step(40, off - fall, fall); CHECK_EQ(steps(HELD_FALLS_TICKS + HELD_LOOK_TICKS, 0), 0);
+        for (int k = 1; k <= HELD_LOOK_TICKS + HELD_BACK_TICKS; k++) {
+            in.fly_a = (int16_t)(W + 2 * k); in.roll_cd = 300 + off - 7 * k / 4;  /* it moves at 3.5 deg/s: 0.35 deg in 0.1 s */
+            CHECK_EQ(step(), REASON_NONE);
+        }
+        CHECK_EQ(run.stage, far ? SF_STAGE_FREE : SF_STAGE_IN_HAND);
+    }
+    /* for 0.5 s after that the next catch needs twice the fall */
+    held_then_step(40, 200, fall); CHECK_EQ(steps(HELD_FALLS_TICKS + HELD_LOOK_TICKS, 0), 0);
+    in.fly_a = (int16_t)(W + HELD_PUSH_X2 + weight); CHECK_EQ(steps(HELD_BACK_TICKS, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND);
+    CHECK_EQ(steps(30, 0), 0);
+    in.roll_cd += 2 * fall - 1; CHECK_EQ(steps(40, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND);
+    in.roll_cd += 2 * fall; CHECK_EQ(steps(HELD_FALLS_TICKS, 0), 0); CHECK_EQ(run.stage, SF_STAGE_FREE);
+    held_then_step(40, 200, fall); CHECK_EQ(steps(HELD_FALLS_TICKS + HELD_LOOK_TICKS, 0), 0);
+    in.fly_a = (int16_t)(W + HELD_PUSH_X2 + weight); CHECK_EQ(steps(HELD_BACK_TICKS, 0), 0);
+    in.fly_a = W; CHECK_EQ(steps(HELD_AGAIN_TICKS, 0), 0);          /* later the usual fall does again */
+    in.roll_cd += fall; CHECK_EQ(steps(HELD_FALLS_TICKS, 0), 0); CHECK_EQ(run.stage, SF_STAGE_FREE);
 }
 
 /* A body that answers the wheel as the data pack's plant does: 7 deg/s a count, times how much of it arrives. */
@@ -362,22 +466,9 @@ static void test_wheel_free(void)
         running();
         for (int n = 0; n < 2000; n++) { in.drive = (int16_t)(way * (n % 20 < 2 ? 5 : n % 20 >= 10 && n % 20 < 12 ? -5 : 0)); CHECK_EQ(step(), REASON_NONE); }
     }
-    /* in the soft start it ends as a held start, and earlier: above 15 for three ticks with the pitch where it was */
+    /* in the start it ends as a held start (the wheel in the air under his hands), by the missing answer */
     fw_reason_t why = REASON_NONE;
-    int n;
-    calm(); in.fly_a = 20; in.fly_b = -20; sf_run_begin(&run, in.roll_cd, in.pitch_cd);
-    in.drive = 15; CHECK_EQ(steps(8, 0), 0);
-    in.drive = 16; CHECK_EQ(steps(5, &why), 3); CHECK_EQ(why, REASON_HELD);
-    calm(); in.fly_a = 20; in.fly_b = -20; sf_run_begin(&run, in.roll_cd, in.pitch_cd);
-    for (n = 0; n < 8; n++) { in.drive = -16; in.pitch_cd += 60; in.turned_cd += 60; CHECK_EQ(step(), REASON_NONE); } /* it moves: no held start */
-    /* S11: in the air the accelerometer does not feel the wheel, so the pitch runs away although nothing turns. The gyro knows */
-    calm(); in.fly_a = 20; in.fly_b = -20; sf_run_begin(&run, in.roll_cd, in.pitch_cd);
-    for (n = 0, why = REASON_NONE; n < 8 && why == REASON_NONE; n++) { in.drive = -16; in.pitch_cd += 60; in.turned_cd = 49; why = step(); }
-    CHECK(n == 3 && why == REASON_HELD);
-    calm(); in.fly_a = 20; in.fly_b = -20; sf_run_begin(&run, in.roll_cd, in.pitch_cd);
-    in.drive = -16; in.turned_cd = 600; CHECK_EQ(steps(5, &why), 3); /* and the pitch alone is enough, as before */
-    /* and by the missing answer alone */
-    calm(); in.fly_a = 20; in.fly_b = -20; sf_run_begin(&run, in.roll_cd, in.pitch_cd);
+    calm(); sf_run_begin(&run, in.roll_cd, in.pitch_cd);
     CHECK_EQ(step(), REASON_NONE);
     in.drive = 14; CHECK_EQ(steps(50, &why), SF21_TICKS); CHECK_EQ(why, REASON_HELD);
 }
@@ -399,7 +490,7 @@ int main(void)
     test_drive_in_vain();
     test_sensor();
     test_late();
-    test_soft_start();
+    test_held_start();
     test_wheel_free();
     test_angle_diff();
     return t_done("sf_run");

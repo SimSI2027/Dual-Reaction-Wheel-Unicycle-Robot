@@ -1,0 +1,833 @@
+{
+ "holds_each": 400,
+ "upright_from_s": 5.5,
+ "app": {
+  "this firmware": {
+   "sideways_deg": 3.5,
+   "front_to_back_deg": 4.5,
+   "lines": 2
+  },
+  "2.1.1": {
+   "sideways_deg": 2.0,
+   "front_to_back_deg": 2.0,
+   "lines": 5
+  },
+  "2.1.1, as he started it": {
+   "sideways_deg": 1.0,
+   "front_to_back_deg": 1.0,
+   "lines": 8
+  }
+ },
+ "late_s": {
+  "on the tone": [
+   0.3,
+   0.7
+  ],
+  "late": [
+   0.7,
+   1.5
+  ],
+  "whenever": [
+   1.5,
+   3.0
+  ]
+ },
+ "this firmware": {
+  "all": {
+   "holds": 400,
+   "started": 366,
+   "started_within_3_s": 347,
+   "started_within_3_s_and_stands": 298,
+   "stands": 312,
+   "fell": 27,
+   "ended_in_the_hand": 16,
+   "ended_after_it": 11,
+   "reasons": {
+    "1": 27,
+    "3": 23,
+    "5": 4
+   },
+   "refused": {
+    "21": 20,
+    "24": 8
+   },
+   "seconds_to_start": [
+    0.16,
+    0.7,
+    10.64
+   ],
+   "wheel": [
+    49,
+    92,
+    106
+   ],
+   "wheel_in_hand": [
+    13,
+    99,
+    112
+   ],
+   "wheels_slow_after_s": [
+    2.7,
+    8.0,
+    8.0
+   ]
+  },
+  "on the tone": {
+   "holds": 133,
+   "started": 122,
+   "started_within_3_s": 114,
+   "started_within_3_s_and_stands": 107,
+   "stands": 114,
+   "fell": 6,
+   "ended_in_the_hand": 0,
+   "ended_after_it": 2,
+   "reasons": {
+    "1": 6,
+    "3": 1,
+    "5": 1
+   },
+   "refused": {
+    "21": 5,
+    "24": 4
+   },
+   "seconds_to_start": [
+    0.16,
+    0.72,
+    10.64
+   ],
+   "wheel": [
+    49,
+    91,
+    106
+   ],
+   "wheel_in_hand": [
+    12,
+    42,
+    97
+   ],
+   "wheels_slow_after_s": [
+    2.8,
+    8.0,
+    8.0
+   ]
+  },
+  "late": {
+   "holds": 134,
+   "started": 122,
+   "started_within_3_s": 114,
+   "started_within_3_s_and_stands": 101,
+   "stands": 107,
+   "fell": 9,
+   "ended_in_the_hand": 2,
+   "ended_after_it": 4,
+   "reasons": {
+    "1": 9,
+    "3": 4,
+    "5": 2
+   },
+   "refused": {
+    "21": 9,
+    "24": 1
+   },
+   "seconds_to_start": [
+    0.16,
+    1.29,
+    9.21
+   ],
+   "wheel": [
+    49,
+    86,
+    100
+   ],
+   "wheel_in_hand": [
+    13,
+    75,
+    111
+   ],
+   "wheels_slow_after_s": [
+    2.8,
+    8.0,
+    8.0
+   ]
+  },
+  "whenever": {
+   "holds": 133,
+   "started": 122,
+   "started_within_3_s": 119,
+   "started_within_3_s_and_stands": 90,
+   "stands": 91,
+   "fell": 12,
+   "ended_in_the_hand": 14,
+   "ended_after_it": 5,
+   "reasons": {
+    "1": 12,
+    "3": 18,
+    "5": 1
+   },
+   "refused": {
+    "21": 6,
+    "24": 3
+   },
+   "seconds_to_start": [
+    0.16,
+    0.56,
+    4.88
+   ],
+   "wheel": [
+    49,
+    94,
+    100
+   ],
+   "wheel_in_hand": [
+    14,
+    111,
+    112
+   ],
+   "wheels_slow_after_s": [
+    2.6,
+    8.0,
+    8.0
+   ]
+  }
+ },
+ "goal": {
+  "asked": 0.9,
+  "reached": 0.745,
+  "guard": 0.66
+ },
+ "catch": {
+  "0 sideways, 0 front to back": {
+   "robots": 200,
+   "taken": 198,
+   "stands": 198,
+   "reasons": [
+    24
+   ],
+   "wheel": [
+    14,
+    72
+   ],
+   "drive": 8,
+   "lean": 2.4,
+   "lean_seen_by_the_app": 2.0,
+   "wheels_slow_after_s": [
+    0.0,
+    7.2,
+    8.0
+   ],
+   "runs_after_s": [
+    0.35,
+    2.52,
+    7.0
+   ]
+  },
+  "0.5 sideways, 0.5 front to back": {
+   "robots": 200,
+   "taken": 198,
+   "stands": 198,
+   "reasons": [
+    24
+   ],
+   "wheel": [
+    35,
+    67
+   ],
+   "drive": 9,
+   "lean": 2.5,
+   "lean_seen_by_the_app": 2.9,
+   "wheels_slow_after_s": [
+    2.2,
+    7.6,
+    8.0
+   ],
+   "runs_after_s": [
+    0.74,
+    1.7,
+    3.65
+   ]
+  },
+  "1 sideways, 1 front to back": {
+   "robots": 200,
+   "taken": 198,
+   "stands": 198,
+   "reasons": [
+    24
+   ],
+   "wheel": [
+    48,
+    76
+   ],
+   "drive": 23,
+   "lean": 3.2,
+   "lean_seen_by_the_app": 3.4,
+   "wheels_slow_after_s": [
+    3.1,
+    8.0,
+    8.0
+   ],
+   "runs_after_s": [
+    0.62,
+    0.9,
+    1.95
+   ]
+  },
+  "2 sideways, 0 front to back": {
+   "robots": 200,
+   "taken": 198,
+   "stands": 198,
+   "reasons": [
+    24
+   ],
+   "wheel": [
+    57,
+    92
+   ],
+   "drive": 9,
+   "lean": 3.4,
+   "lean_seen_by_the_app": 3.7,
+   "wheels_slow_after_s": [
+    2.8,
+    7.5,
+    8.0
+   ],
+   "runs_after_s": [
+    0.57,
+    0.6,
+    1.53
+   ]
+  },
+  "3 sideways, 0 front to back": {
+   "robots": 200,
+   "taken": 198,
+   "stands": 193,
+   "reasons": [
+    1,
+    3,
+    24
+   ],
+   "wheel": [
+    68,
+    105
+   ],
+   "drive": 10,
+   "lean": 4.8,
+   "lean_seen_by_the_app": 4.9,
+   "wheels_slow_after_s": [
+    2.9,
+    7.2,
+    8.0
+   ],
+   "runs_after_s": [
+    0.58,
+    0.61,
+    1.11
+   ]
+  },
+  "4 sideways, 0 front to back": {
+   "robots": 200,
+   "taken": 97,
+   "stands": 79,
+   "reasons": [
+    1,
+    3,
+    20,
+    24
+   ],
+   "wheel": [
+    79,
+    107
+   ],
+   "drive": 7,
+   "lean": 5.9,
+   "lean_seen_by_the_app": 5.4,
+   "wheels_slow_after_s": [
+    3.1,
+    7.9,
+    8.0
+   ],
+   "runs_after_s": [
+    0.59,
+    0.62,
+    0.67
+   ]
+  },
+  "5 sideways, 0 front to back": {
+   "robots": 200,
+   "taken": 0,
+   "stands": 0,
+   "reasons": [
+    20,
+    24
+   ]
+  },
+  "6 sideways, 0 front to back": {
+   "robots": 200,
+   "taken": 0,
+   "stands": 0,
+   "reasons": [
+    20,
+    24
+   ]
+  },
+  "8 sideways, 0 front to back": {
+   "robots": 200,
+   "taken": 0,
+   "stands": 0,
+   "reasons": [
+    20,
+    24
+   ]
+  },
+  "0 sideways, 3 front to back": {
+   "robots": 200,
+   "taken": 198,
+   "stands": 198,
+   "reasons": [
+    24
+   ],
+   "wheel": [
+    37,
+    87
+   ],
+   "drive": 29,
+   "lean": 4.3,
+   "lean_seen_by_the_app": 4.5,
+   "wheels_slow_after_s": [
+    3.9,
+    8.0,
+    8.0
+   ],
+   "runs_after_s": [
+    0.81,
+    2.23,
+    3.75
+   ]
+  },
+  "0 sideways, 4 front to back": {
+   "robots": 200,
+   "taken": 198,
+   "stands": 196,
+   "reasons": [
+    1,
+    5,
+    24
+   ],
+   "wheel": [
+    39,
+    97
+   ],
+   "drive": 35,
+   "lean": 5.3,
+   "lean_seen_by_the_app": 5.2,
+   "wheels_slow_after_s": [
+    4.7,
+    8.0,
+    8.0
+   ],
+   "runs_after_s": [
+    0.57,
+    1.29,
+    4.12
+   ]
+  },
+  "0 sideways, 5 front to back": {
+   "robots": 200,
+   "taken": 108,
+   "stands": 101,
+   "reasons": [
+    1,
+    3,
+    5,
+    20,
+    24
+   ],
+   "wheel": [
+    46,
+    85
+   ],
+   "drive": 40,
+   "lean": 6.9,
+   "lean_seen_by_the_app": 6.6,
+   "wheels_slow_after_s": [
+    6.4,
+    8.0,
+    8.0
+   ],
+   "runs_after_s": [
+    0.49,
+    0.85,
+    1.29
+   ]
+  },
+  "0 sideways, 6 front to back": {
+   "robots": 200,
+   "taken": 0,
+   "stands": 0,
+   "reasons": [
+    20,
+    24
+   ]
+  },
+  "0 sideways, 8 front to back": {
+   "robots": 200,
+   "taken": 0,
+   "stands": 0,
+   "reasons": [
+    20,
+    24
+   ]
+  },
+  "4 sideways, 5 front to back": {
+   "robots": 200,
+   "taken": 49,
+   "stands": 36,
+   "reasons": [
+    1,
+    3,
+    11,
+    20,
+    24
+   ],
+   "wheel": [
+    82,
+    109
+   ],
+   "drive": 31,
+   "lean": 5.8,
+   "lean_seen_by_the_app": 5.2,
+   "wheels_slow_after_s": [
+    6.9,
+    8.0,
+    8.0
+   ],
+   "runs_after_s": [
+    0.6,
+    0.62,
+    0.65
+   ]
+  },
+  "5 sideways, 6 front to back": {
+   "robots": 200,
+   "taken": 0,
+   "stands": 0,
+   "reasons": [
+    20,
+    24
+   ]
+  }
+ },
+ "2.1.1": {
+  "all": {
+   "holds": 400,
+   "started": 279,
+   "started_within_3_s": 238,
+   "started_within_3_s_and_stands": 85,
+   "stands": 98,
+   "fell": 3,
+   "ended_in_the_hand": 161,
+   "ended_after_it": 17,
+   "reasons": {
+    "1": 3,
+    "3": 9,
+    "5": 1,
+    "11": 168
+   },
+   "refused": {
+    "20": 7,
+    "21": 52,
+    "24": 6
+   },
+   "seconds_to_start": [
+    0.19,
+    3.94,
+    11.82
+   ],
+   "wheel": [
+    38,
+    85,
+    103
+   ],
+   "wheel_in_hand": [
+    61,
+    94,
+    111
+   ],
+   "wheels_slow_after_s": [
+    2.5,
+    8.0,
+    8.0
+   ]
+  },
+  "on the tone": {
+   "holds": 133,
+   "started": 92,
+   "started_within_3_s": 80,
+   "started_within_3_s_and_stands": 51,
+   "stands": 58,
+   "fell": 1,
+   "ended_in_the_hand": 24,
+   "ended_after_it": 9,
+   "reasons": {
+    "1": 1,
+    "11": 33
+   },
+   "refused": {
+    "20": 3,
+    "21": 19,
+    "24": 3
+   },
+   "seconds_to_start": [
+    0.19,
+    3.88,
+    11.0
+   ],
+   "wheel": [
+    39,
+    62,
+    77
+   ],
+   "wheel_in_hand": [
+    27,
+    62,
+    63
+   ],
+   "wheels_slow_after_s": [
+    2.5,
+    8.0,
+    8.0
+   ]
+  },
+  "late": {
+   "holds": 134,
+   "started": 96,
+   "started_within_3_s": 80,
+   "started_within_3_s_and_stands": 26,
+   "stands": 31,
+   "fell": 1,
+   "ended_in_the_hand": 58,
+   "ended_after_it": 6,
+   "reasons": {
+    "1": 1,
+    "5": 1,
+    "11": 63
+   },
+   "refused": {
+    "20": 2,
+    "21": 11,
+    "24": 1
+   },
+   "seconds_to_start": [
+    0.21,
+    3.84,
+    11.82
+   ],
+   "wheel": [
+    38,
+    78,
+    96
+   ],
+   "wheel_in_hand": [
+    61,
+    88,
+    95
+   ],
+   "wheels_slow_after_s": [
+    2.5,
+    7.6,
+    8.0
+   ]
+  },
+  "whenever": {
+   "holds": 133,
+   "started": 91,
+   "started_within_3_s": 78,
+   "started_within_3_s_and_stands": 8,
+   "stands": 9,
+   "fell": 1,
+   "ended_in_the_hand": 79,
+   "ended_after_it": 2,
+   "reasons": {
+    "1": 1,
+    "3": 9,
+    "11": 72
+   },
+   "refused": {
+    "20": 2,
+    "21": 22,
+    "24": 2
+   },
+   "seconds_to_start": [
+    0.19,
+    3.79,
+    11.33
+   ],
+   "wheel": [
+    34,
+    103,
+    103
+   ],
+   "wheel_in_hand": [
+    62,
+    110,
+    111
+   ],
+   "wheels_slow_after_s": [
+    3.5,
+    7.9,
+    8.0
+   ]
+  }
+ },
+ "2.1.1, as he started it": {
+  "all": {
+   "holds": 400,
+   "started": 183,
+   "started_within_3_s": 82,
+   "started_within_3_s_and_stands": 40,
+   "stands": 77,
+   "fell": 2,
+   "ended_in_the_hand": 93,
+   "ended_after_it": 11,
+   "reasons": {
+    "1": 2,
+    "3": 9,
+    "11": 95
+   },
+   "refused": {
+    "21": 14,
+    "24": 2
+   },
+   "seconds_to_start": [
+    3.46,
+    10.35,
+    12.0
+   ],
+   "wheel": [
+    39,
+    83,
+    96
+   ],
+   "wheel_in_hand": [
+    61,
+    95,
+    111
+   ],
+   "wheels_slow_after_s": [
+    1.9,
+    8.0,
+    8.0
+   ]
+  },
+  "on the tone": {
+   "holds": 133,
+   "started": 64,
+   "started_within_3_s": 28,
+   "started_within_3_s_and_stands": 23,
+   "stands": 50,
+   "fell": 0,
+   "ended_in_the_hand": 9,
+   "ended_after_it": 5,
+   "reasons": {
+    "11": 14
+   },
+   "refused": {
+    "21": 9,
+    "24": 1
+   },
+   "seconds_to_start": [
+    3.35,
+    10.64,
+    11.82
+   ],
+   "wheel": [
+    38,
+    58,
+    60
+   ],
+   "wheel_in_hand": [
+    27,
+    63,
+    66
+   ],
+   "wheels_slow_after_s": [
+    2.1,
+    7.5,
+    8.0
+   ]
+  },
+  "late": {
+   "holds": 134,
+   "started": 57,
+   "started_within_3_s": 27,
+   "started_within_3_s_and_stands": 14,
+   "stands": 22,
+   "fell": 2,
+   "ended_in_the_hand": 29,
+   "ended_after_it": 4,
+   "reasons": {
+    "1": 2,
+    "11": 33
+   },
+   "refused": {},
+   "seconds_to_start": [
+    3.37,
+    7.74,
+    11.86
+   ],
+   "wheel": [
+    40,
+    84,
+    96
+   ],
+   "wheel_in_hand": [
+    61,
+    82,
+    100
+   ],
+   "wheels_slow_after_s": [
+    1.5,
+    7.9,
+    8.0
+   ]
+  },
+  "whenever": {
+   "holds": 133,
+   "started": 62,
+   "started_within_3_s": 27,
+   "started_within_3_s_and_stands": 3,
+   "stands": 5,
+   "fell": 0,
+   "ended_in_the_hand": 55,
+   "ended_after_it": 2,
+   "reasons": {
+    "3": 9,
+    "11": 48
+   },
+   "refused": {
+    "21": 5,
+    "24": 1
+   },
+   "seconds_to_start": [
+    3.7,
+    10.41,
+    12.0
+   ],
+   "wheel": [
+    45,
+    88,
+    88
+   ],
+   "wheel_in_hand": [
+    62,
+    110,
+    111
+   ],
+   "wheels_slow_after_s": [
+    6.4,
+    8.0,
+    8.0
+   ]
+  }
+ },
+ "bad": []
+}

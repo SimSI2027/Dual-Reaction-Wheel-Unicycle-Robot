@@ -92,11 +92,14 @@ static void running(void)
 {
     ready();
     CHECK_EQ(start(), 0);
-    for (int i = 0; i < SOFT_CALM_TICKS; i++) {
+    for (int k = 1; k <= T_FALL_TICKS + T_UPRIGHT_TICKS; k++) { /* he lets go, it is caught and stands (CT-13) */
+        in.s.roll_cd = 300 + (k <= T_FALL_TICKS ? t_fall_cd(k) : 0);
+        if (k <= T_FALL_TICKS) { CHECK_EQ(out.mode, MODE_STARTING); }
         sup_on_valid_frame(&sup);
         tick();
     }
     CHECK_EQ(out.mode, MODE_RUNNING);
+    CHECK(!out.opposed_bounded && out.held_stage == SF_STAGE_FREE);
 }
 
 static void test_power_on(void)
@@ -153,6 +156,7 @@ static void test_start_checks(void)
     CHECK_EQ(start(), 0);
     CHECK_EQ(out.mode, MODE_STARTING);
     CHECK(out.run_started && out.opposed_bounded && has_event(SUP_EV_START_TAKEN, 300));
+    CHECK(out.held_stage == SF_STAGE_IN_HAND && out.opposed_bound == HELD_OPPOSED_X2); /* CT-13: in his hands, gently */
 
     /* 24: 5 s since power-on, and the attitude settled */
     sup_init(&sup, &BOOT_OK); upright(); ticks(START_UPTIME_TICKS - 2);
@@ -166,32 +170,33 @@ static void test_start_checks(void)
     ready(); in.s.battery_mv = 23000; CHECK_EQ(start(), 0);
     ready(); in.s.battery_mv = 4800; CHECK_EQ(start(), REASON_START_BATTERY);
 
-    /* 20: within 2 deg of the zeros in use sideways (Q39), 3 deg front to back */
-    ready(); in.s.zero_roll_cd = 300 - 201; CHECK_EQ(start(), REASON_START_POSTURE);
-    ready(); in.s.zero_roll_cd = 300 + 201; CHECK_EQ(start(), REASON_START_POSTURE);
-    ready(); in.s.zero_roll_cd = 300 - 200; CHECK_EQ(start(), 0);
-    ready(); in.s.zero_roll_cd = 300 + 200; CHECK_EQ(start(), 0);
-    ready(); in.s.zero_pitch_cd = 100 + 301; CHECK_EQ(start(), REASON_START_POSTURE);
-    ready(); in.s.zero_pitch_cd = 100 + 300; CHECK_EQ(start(), 0);
+    /* 20: within 4 deg of the zeros in use sideways, 5 deg front to back (2.2.0; 2 and 3 since Q39) */
+    ready(); in.s.zero_roll_cd = 300 - START_NEAR_ROLL_CD - 1; CHECK_EQ(start(), REASON_START_POSTURE);
+    ready(); in.s.zero_roll_cd = 300 + START_NEAR_ROLL_CD + 1; CHECK_EQ(start(), REASON_START_POSTURE);
+    ready(); in.s.zero_roll_cd = 300 - START_NEAR_ROLL_CD; CHECK_EQ(start(), 0);
+    ready(); in.s.zero_roll_cd = 300 + START_NEAR_ROLL_CD; CHECK_EQ(start(), 0);
+    ready(); in.s.zero_pitch_cd = 100 + START_NEAR_PITCH_CD + 1; CHECK_EQ(start(), REASON_START_POSTURE);
+    ready(); in.s.zero_pitch_cd = 100 + START_NEAR_PITCH_CD; CHECK_EQ(start(), 0);
+    CHECK(START_NEAR_ROLL_CD == 400 && START_NEAR_PITCH_CD == 500 && START_MOVE_CD == 300 && START_RATE_CD == 150);
 
-    /* 21 (Q43, Q47): both angles changed by less than 1.5 deg over the last 0.5 s ... */
-    ready(); drift(&in.s.roll_cd, 160, 90); CHECK_EQ(start(), REASON_START_MOVING);
-    ready(); drift(&in.s.roll_cd, 150, 90); CHECK_EQ(start(), REASON_START_MOVING);
-    ready(); drift(&in.s.roll_cd, 149, 90); CHECK_EQ(start(), 0);
+    /* 21 (Q43, Q47; 2.2.0: twice as much, his hands are not a vice): both angles changed by less than 3 deg over the last 0.5 s ... */
+    ready(); drift(&in.s.roll_cd, START_MOVE_CD + 10, 90); CHECK_EQ(start(), REASON_START_MOVING);
+    ready(); drift(&in.s.roll_cd, START_MOVE_CD, 90); CHECK_EQ(start(), REASON_START_MOVING);
+    ready(); drift(&in.s.roll_cd, START_MOVE_CD - 1, 90); CHECK_EQ(start(), 0);
     ready(); drift(&in.s.roll_cd, -100, 90); CHECK_EQ(start(), 0);
-    ready(); drift(&in.s.pitch_cd, -150, 90); CHECK_EQ(start(), REASON_START_MOVING);
-    ready(); drift(&in.s.pitch_cd, -149, 90); CHECK_EQ(start(), 0);
+    ready(); drift(&in.s.pitch_cd, -START_MOVE_CD, 90); CHECK_EQ(start(), REASON_START_MOVING);
+    ready(); drift(&in.s.pitch_cd, -(START_MOVE_CD - 1), 90); CHECK_EQ(start(), 0);
     /* ... anywhere in between, also if it comes back (Q12) */
-    ready(); in.s.roll_cd += 150; ticks(50); in.s.roll_cd -= 150; ticks(48); CHECK_EQ(start(), REASON_START_MOVING);
-    ready(); in.s.roll_cd += 150; ticks(50); in.s.roll_cd -= 150; ticks(START_MOVE_TICKS - 1); CHECK_EQ(start(), 0);
-    ready(); in.s.roll_cd += 80; ticks(40); in.s.roll_cd -= 155; ticks(30); in.s.roll_cd += 75; ticks(25); CHECK_EQ(start(), REASON_START_MOVING); /* to and fro: 1.55 in all, never 1.5 from now */
-    ready(); in.s.pitch_cd += 75; ticks(40); in.s.pitch_cd -= 149; ticks(30); in.s.pitch_cd += 74; ticks(25); CHECK_EQ(start(), 0);
-    /* ... and by less than 7 deg/s on average over the last 0.1 s */
-    ready(); drift(&in.s.roll_cd, 70, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_MOVING);
-    ready(); drift(&in.s.roll_cd, -69, START_RATE_TICKS); CHECK_EQ(start(), 0);
-    ready(); drift(&in.s.pitch_cd, 70, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_MOVING);
-    ready(); drift(&in.s.pitch_cd, 69, START_RATE_TICKS); CHECK_EQ(start(), 0);
-    ready(); drift(&in.s.roll_cd, 70, START_RATE_TICKS); tick(); CHECK_EQ(start(), 0); /* slower by then, and 0.7 deg in all */
+    ready(); in.s.roll_cd += 300; ticks(50); in.s.roll_cd -= 300; ticks(48); CHECK_EQ(start(), REASON_START_MOVING);
+    ready(); in.s.roll_cd += 300; ticks(50); in.s.roll_cd -= 300; ticks(START_MOVE_TICKS - 1); CHECK_EQ(start(), 0);
+    ready(); in.s.roll_cd += 160; ticks(40); in.s.roll_cd -= 310; ticks(30); in.s.roll_cd += 150; ticks(25); CHECK_EQ(start(), REASON_START_MOVING); /* to and fro: 3.1 in all, never 3 from now */
+    ready(); in.s.pitch_cd += 150; ticks(40); in.s.pitch_cd -= 299; ticks(30); in.s.pitch_cd += 149; ticks(25); CHECK_EQ(start(), 0);
+    /* ... and by less than 15 deg/s on average over the last 0.1 s */
+    ready(); drift(&in.s.roll_cd, START_RATE_CD, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_MOVING);
+    ready(); drift(&in.s.roll_cd, -(START_RATE_CD - 1), START_RATE_TICKS); CHECK_EQ(start(), 0);
+    ready(); drift(&in.s.pitch_cd, START_RATE_CD, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_MOVING);
+    ready(); drift(&in.s.pitch_cd, START_RATE_CD - 1, START_RATE_TICKS); CHECK_EQ(start(), 0);
+    ready(); drift(&in.s.roll_cd, START_RATE_CD, START_RATE_TICKS); tick(); CHECK_EQ(start(), 0); /* slower by then, and 1.5 deg in all */
 
     /* 22: every wheel below 3 */
     ready(); in.s.fly_a = 3; CHECK_EQ(start(), REASON_START_WHEEL);
@@ -365,9 +370,8 @@ static void test_fault_hold(void)
     in.s.pitch_cd += 101; ticks(STILL_TICKS - 1); CHECK_EQ(sup.mode, MODE_FAULT_HOLD);
     tick(); tick(); CHECK_EQ(sup.mode, MODE_OFF);
 
-    /* every running rule leads here: one more example, the flywheel speed (after the first 2.0 s; before, it is called held, Q48) */
+    /* every running rule leads here: one more example, the flywheel speed */
     running();
-    for (int i = 0; i < SF14_RUN_UP_TICKS; i++) { sup_on_valid_frame(&sup); tick(); }
     in.s.fly_a = SF3_FAST;
     for (int i = 0; i < SF3_FAST_TICKS; i++) { sup_on_valid_frame(&sup); tick(); }
     CHECK_EQ(out.mode, MODE_FAULT_HOLD); CHECK_EQ(sup.reason, REASON_FLY_SPEED);

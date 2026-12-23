@@ -56,6 +56,7 @@ class Run:
         self.lying = lying
         p = worlds.parameters(int(self.rng.integers(15)), belt=bool(self.rng.integers(2)))
         place, self.drive = p["place"], p["pitch"]
+        self.params, self.seed = p, seed
         self.world = worlds.World(p, place["roll_balance"] + self.rng.uniform(-0.5, 0.5), place["pitch_balance"] + self.rng.uniform(-0.5, 0.5),
                                   seed=seed, lib=IMAGE[1].lib)
         self.world.set(held=True)
@@ -386,12 +387,19 @@ def fault_hold(r: Run) -> str:
 
 # ---- before it balances ----
 def held_start(r: Run) -> str:
+    """From 2.2.0 hands end no start (F6): held 2 degrees off its zeros the motors stay on, gently, and SF-14 ends the start after 10 s. (Until 2.1.1: within 2 s.)"""
+    way = [float(r.rng.choice([-2.0, 2.0])) for _ in range(2)]
+    r.world = worlds.World(r.params, 3.0 + way[0], 1.0 + way[1], seed=r.seed, lib=IMAGE[1].lib)
+    r.world.set(held=True)
+    r.robot = Robot(r.firmware, r.world)
     r.start()
     r.steps(1200)
     need(r.step(scenario.key(1)), f"it starts: {r.events()[-1:]}")
-    ticks = r.off_within(404, (11,))
+    for n in range(1990):
+        need(r.step(), f"off after {n} ticks in the hands: {r.events()[-1:]}")
+    ticks = 1991 + r.off_within(20, (11,))
     need(r.modes() == [0, 1, 3], f"F2 says off, starting, fault hold: {r.modes()}")  # never 2: it was never running
-    return f"{ticks} ticks after a start in the hands; F2: off, starting, fault hold"
+    return f"{ticks} ticks after a start in the hands, 2 degrees off its zeros; F2: off, starting, fault hold"
 
 
 def free_start(r: Run) -> str:

@@ -128,6 +128,21 @@ public sealed record SafetyStatus
     /// <summary>The app starts the robot by itself once it is held still at its balance point.</summary>
     public bool AutoStart { get; init; }
 
+    /// <summary>The firmware takes the start in his hands and catches the robot (F6): the app's start window is the wide one.</summary>
+    public bool WideStart { get; init; }
+
+    /// <summary>
+    /// For the tone that leads his hands to the start (<see cref="Telemetry.StartTone"/>): how near the robot is to the wide start window,
+    /// 0 (far) to <see cref="Telemetry.StartTone.Inside"/>. Null: nothing to say (not armed for a start by itself, or not upright in his hands).
+    /// </summary>
+    public int? StartTone { get; init; }
+
+    /// <summary>The app's setting "Run again with Enter".</summary>
+    public bool RunAgainOn { get; init; }
+
+    /// <summary><see cref="SafetyController.ArmAgain"/> may be tried now.</summary>
+    public bool CanArmAgain { get; init; }
+
     /// <summary>The app's setting: that start waits for a key or a click and counts three, two, one, go first.</summary>
     public bool CountdownOn { get; init; }
 

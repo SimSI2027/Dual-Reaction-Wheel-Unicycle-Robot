@@ -116,7 +116,7 @@ static void authority(void)
     ticks(10);
     CHECK(out.fly_a == 0 && out.fly_b == 0 && out.drive == 0 && out.n_events == 0);
     motors(MODE_STARTING);
-    sup.opposed_bounded = true;
+    sup.opposed_bounded = true; sup.opposed_bound = HELD_OPPOSED_X2; sup.held_stage = SF_STAGE_IN_HAND;
     for (uint16_t share = 0; share <= 1000; share = (uint16_t)(share + 20)) {
         sup.authority_permille = share;
         tick();
@@ -148,7 +148,7 @@ static void from_zero(void)
     }
 }
 
-/* CT-13: held in the hands, the body does not answer, and the wheels must not wind up. */
+/* CT-13: held in the hands, the body does not answer, and the wheels must not wind up: the law takes where it is held for its target. */
 static void held_start(void)
 {
     for (int lean = -3; lean <= 3; lean++) {
@@ -157,7 +157,7 @@ static void held_start(void)
         fresh();
         att.roll_deg = 3.0f + 0.5f * (float)lean;
         motors(MODE_STARTING);
-        sup.opposed_bounded = true;
+        sup.opposed_bounded = true; sup.opposed_bound = HELD_OPPOSED_X2; sup.held_stage = SF_STAGE_IN_HAND;
         for (int k = 0; k < 400; k++) {
             sup.authority_permille = (uint16_t)(k < 50 ? 20 * k : 1000);
             in.enc_fly_a = (int16_t)(20.0f * a);
@@ -175,8 +175,8 @@ static void held_start(void)
             }
             worst = fmaxf(worst, fabsf(a - b) / 2.0f);
         }
-        if (!(worst >= 15.0f && worst <= 25.0f)) { printf("  lean %d: opposed %.1f\n", lean, (double)worst); }
-        CHECK(worst >= 15.0f && worst <= 25.0f); /* fast enough to be noticed as held, never more than CT-13 allows */
+        if (!(worst <= 0.5f * HELD_OPPOSED_X2 + 1.5f)) { printf("  lean %d: opposed %.1f\n", lean, (double)worst); }
+        CHECK(worst <= 0.5f * HELD_OPPOSED_X2 + 1.5f); /* within the bound of the hand and what the last push carries them over: the catch has their range */
     }
 }
 

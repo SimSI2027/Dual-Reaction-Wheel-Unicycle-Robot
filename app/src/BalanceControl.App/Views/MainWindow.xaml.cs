@@ -187,6 +187,15 @@ public partial class MainWindow
             return;
         }
 
+        // F6: right after a run, Enter arms again from the keyboard at the robot, if the owner's setting allows it. Not while typing.
+        if (!_safety.IsArmed && !e.IsRepeat && key == Key.Enter && e.OriginalSource is not System.Windows.Controls.Primitives.TextBoxBase
+            && _input.PressEnterDisarmed() is { } again)
+        {
+            _shell.Live.ArmedAgain(again); // heard at the robot: he cannot see the screen
+            e.Handled = true; // never also a click on the focused button
+            return;
+        }
+
         if (_safety.IsArmed && _input.DrivePageActive && _input.IsDriveKey(key))
         {
             e.Handled = true;

@@ -45,5 +45,11 @@ public sealed record Experimental(string Name, string TurnsOn, string Tried, str
         "On the unicycle on 23 December 2026: 8 minutes of runs, then one frame got no answer and the stop did not arrive; the robot stopped by itself. Whether the full link was the cause is not known.",
         "Nothing else changes: the same commands ask for it, and the app still asks for fewer by itself when frames go missing. Needs the fast data switch.");
 
-    public static IReadOnlyList<Experimental> All { get; } = [OpenFirmware, FastData, FastDataFull, Conductor, Countdown, BenchDay];
+    public static Experimental RunAgain { get; } = new(
+        "Run again with Enter",
+        "For the unicycle, with a keyboard at the robot: within three minutes of a run's end, Enter on the Drive page arms again without the dialog. The checklist you confirmed before that run stands. A rising sound says it is armed; then stand the robot up.",
+        "In the simulator only, not on a robot yet.",
+        "Nothing else changes: every readiness check is made again, the start by itself still wants to see the robot lying first, and Space stops as ever. Later than three minutes, or in a new connection, you arm with the checklist.");
+
+    public static IReadOnlyList<Experimental> All { get; } = [OpenFirmware, FastData, FastDataFull, Conductor, Countdown, BenchDay, RunAgain];
 }

@@ -64,10 +64,10 @@ static const float CALM[CALM_TAPS] = {0.0625f, 0.125f, 0.1875f, 0.25f, 0.1875f, 
 #define COMMON_ACC_MAX    1500.0f
 #define FLY_STEP          800.0f      /* CT-8, per tick */
 #define TRIM_MAX          1.5f        /* deg the opposed speed may shift the roll target by (CT-14) */
-#define SOFT_OPPOSED      40.0f       /* |A - B| in the soft start: 20 each; CT-13 allows 25, and from 15 the body counts as held */
-#define SOFT_COMMON       10.0f       /* 1/s: in the soft start A + B is held near 0, or the stronger motor's wheel runs on in the hands */
-#define SOFT_LEARN        20.0f       /* 1/s2: how fast the soft start finds out what these motors need */
-#define PROBE_DEG         0.5f        /* soft start: lean asked for, to see whether the body answers */
+#define HELD_DRIVE_CMD    300.0f      /* in the hand: command per count per tick of room up to HELD_DRIVE; SF-14 ends the start above SF14_DRIVE */
+#define SOFT_COMMON       10.0f       /* 1/s: in the hand A + B is held near 0, or the stronger motor's wheel runs on in the hands */
+#define HOLD_FOLLOWS      20.0f       /* 1/s: in the hand, once the wheels are at half their bound, the target follows the body within 0.05 s */
+#define HOLD_RETURNS      20.0f       /* deg/s: free, it goes back to the balance point */
 /* ---- a planned drive (2.1.0; S30-LOG, C2) ----
    The speed asked for follows a plan whose change changes slowly, and the lean that goes with it is asked for in advance. CT-9's rates stay: 6 counts a
    tick more in a second and 10 less. */
@@ -192,8 +192,7 @@ static struct {
     float stood;                   /* s the trim has been learning */
     int   stall_a, stall_b;        /* ticks without an answer; negative: pushed backward */
     float asked_a, asked_b;        /* change of speed asked for since the last encoder count, units */
-    float probe;                   /* deg */
-    float soft;                    /* units/s2 the soft start adds: what these motors need more than the model's */
+    float hold, hold_pitch;        /* deg from the zeros: where hands hold the body (CT-13); 0 unless they do */
     float torque;                  /* motor torque the drive command has built up, PWM */
     float gap;                     /* counts: where the motor is in the belt's slack; + half of it = tight for a push forward */
     float wheel;                   /* counts per tick: the wheel's own speed, behind the belt */
@@ -296,19 +295,22 @@ static void calm_view(view_t *v)
 }
 
 /* The change of A - B that keeps the body over its balance point, units/s2. */
-static float balance_sideways(const view_t *v, bool bounded)
+static float balance_sideways(const view_t *v, float bound, uint8_t stage)
 {
+    const bool bounded = bound > 0.0f;
     const float lean_gain = (float)v->gain[0];
     float lean = v->roll - zero_roll_target();
-    if (bounded) {
-        if (c.probe == 0.0f) { c.probe = lean > 0.0f ? -PROBE_DEG : PROBE_DEG; }
-        lean -= c.probe;
+    const float from_zero = lean;
+    /* CT-13: in the hand the law's target gives way to where he holds it (below); stopping a fall, it is where that began; free, it comes back
+       to the balance point. */
+    if (stage != SF_STAGE_IN_HAND) { c.hold = towards(c.hold, 0.0f, HOLD_RETURNS * DT); }
+    lean -= c.hold;
+    if (stage != SF_STAGE_FREE) {
         c.trim = 0.0f;
     } else {
         /* The balance point moves with the place on the floor. The body's own motion shows it:
          * d(rate)/dt = FALL (lean - balance) + REACTION d(A - B)/dt, so balance = lean - (rest) / FALL, smoothed. */
         float gained = v->roll_rate - c.last_rate - REACTION * (v->opposed_calm - c.last_opposed);
-        c.probe = 0.0f;
         const float more = 0.01f * (float)v->gain[3] * (DT * (lean - c.trim) - gained / FALL);
         c.trim = clampf(c.trim + unwound(more, 1.0f, c.opposed_short), TRIM_MAX); /* a larger trim asks for more A - B */
         lean -= c.trim;
@@ -322,9 +324,10 @@ static float balance_sideways(const view_t *v, bool bounded)
                 - recall(ROLL_PAST, c.roll_past, ROLL_PASTS);
     acc = clampf(acc, OPPOSED_ACC_MAX);
     if (bounded) { /* CT-13: a held body must not wind the wheels up */
-        const float dir = acc > 0.0f ? 1.0f : -1.0f, room = SOFT_OPPOSED - dir * v->opposed;
-        c.soft = clampf(c.soft + SOFT_LEARN * room * DT, 400.0f);
-        acc = dir * fminf(fabsf(acc), 12.0f * room) + dir * c.soft;
+        const float dir = acc > 0.0f ? 1.0f : -1.0f, room = bound - dir * v->opposed;
+        acc = dir * fminf(fabsf(acc), 12.0f * room);
+        /* The wheels have gone half of what they may and the body is still not there: hands hold it. The target gives way to them. */
+        if (room < 0.5f * bound) { c.hold += HOLD_FOLLOWS * DT * (from_zero - c.hold); }
     }
     remember(c.roll_past, ROLL_PASTS, acc); /* as asked; drive_wheels_apart_and_together() puts in what the wheels really give */
     return acc;
@@ -494,10 +497,8 @@ static void drive_wheels_apart_and_together(const control_in_t *in, float oppose
     remember(c.b.acc, 3, got_b);
     ua *= helped(c.a.more);
     ub *= helped(c.b.more);
-    if (!in->sup->opposed_bounded) {
-        ua = past_stall(&c.stall_a, &c.asked_a, ua, acc_a, in->enc_fly_a);
-        ub = past_stall(&c.stall_b, &c.asked_b, ub, acc_b, in->enc_fly_b);
-    }
+    ua = past_stall(&c.stall_a, &c.asked_a, ua, acc_a, in->enc_fly_a); /* in the hand as well (2.2.0): wheels that stick say nothing about who holds it */
+    ub = past_stall(&c.stall_b, &c.asked_b, ub, acc_b, in->enc_fly_b);
     c.fly_a = clampf(towards(c.fly_a, ua, FLY_STEP), limit);
     c.fly_b = clampf(towards(c.fly_b, ub, FLY_STEP), limit);
     /* Only the limit itself counts here, not the 800 per tick: that passes within a few ticks. */
@@ -628,7 +629,9 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
         c.stood += DT;
         c.pitch_trim = clampf(c.pitch_trim + unwound(learn * (DT * off - gained / PITCH_FALL), -1.0f, c.drive_short), PITCH_TRIM_MAX);
     }
-    const float lean = v->att->pitch_deg - zero_pitch_target() - c.pitch_trim - c.lead;
+    const float from_zero = v->att->pitch_deg - zero_pitch_target() - c.pitch_trim - c.lead;
+    if (in->sup->held_stage != SF_STAGE_IN_HAND) { c.hold_pitch = towards(c.hold_pitch, 0.0f, HOLD_RETURNS * DT); } /* as sideways */
+    const float lean = from_zero - c.hold_pitch;
     const float rate = v->att->pitch_rate - c.lead_rate;
     c.last_pitch_rate = v->att->pitch_rate;
     c.last_drive = c.wheel;
@@ -642,6 +645,11 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
               + 0.001f * (float)v->gain[8] * c.position - PITCH_TORQUE * c.torque - PITCH_PAST_1 * c.pitch_past[0] - PITCH_PAST_2 * c.pitch_past[1];
     float asked;
     u = clampf(u, (float)DRIVE_CMD_MAX);
+    if (in->sup->held_stage == SF_STAGE_IN_HAND) { /* CT-13: in the hand the drive wheel must not run away under him; as sideways */
+        const float way = u > 0.0f ? 1.0f : -1.0f;
+        u = way * fminf(fabsf(u), HELD_DRIVE_CMD * ((float)HELD_DRIVE - way * c.wheel));
+        if (way * c.wheel > 0.5f * (float)HELD_DRIVE) { c.hold_pitch += HOLD_FOLLOWS * DT * (from_zero - c.hold_pitch); }
+    }
     c.torque += DRIVE_LAG * (c.pitch_past[2] - c.torque);
     const float push = u + steady, dir = push > 0.0f ? 1.0f : -1.0f, loose = 0.5f * slack - dir * c.gap;
     if (v->drive != 0.0f) { c.moved = v->drive > 0.0f ? 1.0f : -1.0f; c.moved_age = 0; }
@@ -676,7 +684,7 @@ static bool all_finite(const attitude_t *a, float common_acc)
     const float all[] = {a->roll_deg, a->pitch_deg, a->heading_deg, a->roll_rate, a->pitch_rate, a->turn_rate, common_acc,
                          zero_roll_target(), c.roll_past[0], c.roll_past[ROLL_PASTS - 1], c.pitch_past[0], c.pitch_past[2], c.a.acc[0], c.a.acc[2],
                          c.b.acc[0], c.b.acc[2], c.a.more, c.b.more, c.swing, c.a.acts, c.b.acts, c.roll_in[0], c.rate_in[0], c.opposed_in[0],
-                         c.a.lacked, c.a.worth, c.b.lacked, c.b.worth, c.trim, c.last_rate, c.pitch_trim, c.last_pitch_rate, c.last_drive, c.soft, c.torque,
+                         c.a.lacked, c.a.worth, c.b.lacked, c.b.worth, c.trim, c.last_rate, c.pitch_trim, c.last_pitch_rate, c.last_drive, c.hold, c.hold_pitch, c.torque,
                          c.gap, c.wheel, c.position, c.speed, c.fly_a, c.fly_b, c.drive, c.kick, c.torque_now, c.pace, c.apart, c.calm_drive,
                          c.firm, c.plan_acc, c.lead, c.lead_rate, c.may, c.tyre, c.strength, c.seen_speed, c.seen_given};
     for (size_t i = 0; i < sizeof all / sizeof all[0]; i++) {
@@ -707,7 +715,11 @@ void control_step(const control_in_t *in, control_out_t *out)
     memset(out, 0, sizeof *out);
     n_events = 0;
     if (v.run_started || !in->sup->motors_on) { start_from_zero(); }
-    if (v.run_started) { c.pitch_trim = clampf(in->att->pitch_deg - zero_pitch_target(), START_PITCH); } /* 2.0.1: as sideways, from where the hands hold it */
+    if (v.run_started) { /* from where the hands hold it; 2.0.1 gave that to the trim, up to START_PITCH */
+        c.hold = 0.0f;
+        c.hold_pitch = 0.0f;
+        c.pitch_trim = clampf(in->att->pitch_deg - zero_pitch_target(), START_PITCH);
+    }
     if (!in->sup->motors_on) {
         v.roll = v.att->roll_deg;
         v.roll_rate = v.att->roll_rate;
@@ -724,8 +736,8 @@ void control_step(const control_in_t *in, control_out_t *out)
         v.rolls = c.rolled > 0;
         common_acc = turn_step(&v);
         zero_step(&v, v.running && v.joy.released && c.speed == 0.0f && !control_turning());
-        if (in->sup->opposed_bounded) { common_acc -= SOFT_COMMON * v.common; }
-        float opposed_acc = balance_sideways(&v, in->sup->opposed_bounded);
+        if (in->sup->held_stage == SF_STAGE_IN_HAND) { common_acc -= SOFT_COMMON * v.common; }
+        float opposed_acc = balance_sideways(&v, in->sup->opposed_bounded ? (float)in->sup->opposed_bound : 0.0f, in->sup->held_stage);
         drive_wheels_apart_and_together(in, opposed_acc, clampf(common_acc, COMMON_ACC_MAX), out);
         balance_front_to_back(in, &v, out);
     }

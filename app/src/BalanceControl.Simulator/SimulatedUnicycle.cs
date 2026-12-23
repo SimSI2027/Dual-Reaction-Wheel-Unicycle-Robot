@@ -111,6 +111,9 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
     private int _page;
     private int[][] _pages = FactoryPages();
     private int _version; // 0: the program the robot came with; 202: the open firmware 2.0.2
+
+    /// <summary>From 2.2.0 the open firmware takes a start within 4 degrees sideways and 5 front to back (SF-13, F6).</summary>
+    private bool WideStart => _version >= UnicycleFirmware.FirstWithShortDeadMan;
     private int _extraPage; // 5 or 6 while such a page is shown
     private int _reason;
     private bool _refused;
@@ -329,7 +332,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
             case 1 when _trial:
                 _reason = UnicycleFirmware.ReasonNotConfirmed;
                 break;
-            case 1 when _version > 0 && (Math.Abs(_roll - _zeroRoll) > 2 || Math.Abs(_pitch - StoredZeroPitch) > 3):
+            case 1 when _version > 0 && (Math.Abs(_roll - _zeroRoll) > (WideStart ? 4 : 2) || Math.Abs(_pitch - StoredZeroPitch) > (WideStart ? 5 : 3)):
                 _reason = 20; // the open firmware refuses a start that is not near its zeros
                 break;
             case 1:

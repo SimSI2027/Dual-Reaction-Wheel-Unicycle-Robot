@@ -66,7 +66,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         _wheels = new WheelMonitor(TimeProvider.System);
 
         // The tone starts on the thread that saw the packet: no wait for the next screen refresh.
-        coach.ReleaseCue += (_, _) => sound.PlayRelease();
+        coach.ReleaseCue += (_, _) => sound.PlayRelease(clear: safety.Status.WideStart);
         _timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(50) };
         _timer.Tick += (_, _) => Refresh();
         Refresh();
@@ -75,6 +75,21 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
 
     /// <summary>What the wheel drawing reads at every picture: the wheels as the data has them, finer than the status line when the fast data runs.</summary>
     public WheelMotion WheelMotion { get; }
+
+    /// <summary>Enter armed again, or was refused (F6): said by sound, because he is at the robot.</summary>
+    public void ArmedAgain(ArmResult result)
+    {
+        if (result.Success)
+        {
+            _sound.PlayArmed();
+        }
+        else
+        {
+            _sound.PlayWarning();
+        }
+
+        Refresh();
+    }
 
     /// <summary>Re-reads everything now (after an action, so the UI does not wait for the next tick).</summary>
     public void Refresh()
@@ -422,6 +437,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         AutoStart = status.AutoStart;
         IsRunning = status.IsRunning;
         Countdown = status.Countdown;
+        _sound.PlayApproach(status.StartTone); // F6: the tone that leads his hands to the start window
         CountdownOn = HasStart && status.CountdownOn;
         BenchDayOn = HasStart && status.BenchDayOn;
         CanStart = HasStart && (status.Countdown

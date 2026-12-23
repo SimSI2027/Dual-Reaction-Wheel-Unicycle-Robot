@@ -30,6 +30,10 @@ Tried in the simulator only, unless a line says otherwise.
 
 ### Changed
 
+- **The easy start** (open firmware 2.2.0, not on the robot yet): hold the unicycle roughly upright (3.5° sideways, 4.5° front to back) and it starts in your hands, gently; a tone gets higher as you get nearer, two rising notes say "let go", and it catches itself. In simulation about three starts of four end standing, where it was one of ten.
+- **Run again with Enter** (experimental, off by default): right after a run, Enter arms again from a keyboard at the robot, without the dialog.
+- **A stop that always arrives**: a Bluetooth write that gets no answer is given up after 0.3 s and the link is made again; the open firmware 2.2.0 switches its motors off 1.0 s after the last frame (was 3.0 s). Fast data runs at 25 a second by default.
+- A space typed into a text box while disarmed is a space, not an emergency stop.
 - **Controls are black on white, or white on black.** Colour now always means an axis (sideways blue, front to back violet, turning teal) or a state. There is a new icon.
 - **The balance point is kept**: it belongs to the robot, not to the day. Hold it again only after the robot was rebuilt.
 - **Limits of the unicycle**: the app stops a run at a reaction wheel above 100, standing or turning (standing it was 60), and says so the same way everywhere; it arms from 23.5 V (was 24.0); runs may last 60, 120 or 420 s (30 was the longest).

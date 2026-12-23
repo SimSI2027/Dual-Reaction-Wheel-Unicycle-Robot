@@ -795,3 +795,25 @@ and "another pattern needs a new approval". The work order asked for it built, o
 - **The law frame** (firmware 2.1.1) is decoded, recorded (`fl`) and exported (`law/<session>.csv`), and nothing in the app decides by it: what the firmware says it learned is data for the fit, not a
   measurement the safety rules may lean on.
 
+## 57. The easy start: wide, by ear, and again with one key (2026-12-23)
+
+The owner's order F6: the start must be fun, not a chore. He bends over the robot, cannot see the screen, and had to hold it within 1° for 1.5 s.
+
+- **The window follows the firmware.** Open firmware 2.2.0 takes the start in his hands and catches the robot when he lets go
+  ([F6-LOG](../firmware/F6-LOG.md), part B). For it the app asks only for 3.5° sideways and 4.5° front to back over two status lines, half a
+  degree inside the firmware's own window, because the app's angles are up to 0.2 s older. Whether it moves too much is the firmware's call.
+  Every other firmware keeps its narrow window: its law begins where it is held.
+- **"Let go" must be true.** The firmware may still refuse a start. So the cue waits until a wheel is seen to turn, one or two status lines
+  after the frame. In his hands the robot gives way meanwhile; a refused start says nothing and holds nothing.
+- **A tone, not a number.** `StartTone` turns the distance to the window into one of eight steps; `CueSound` beeps higher and sooner the
+  nearer it is. It says how near, and decides nothing. It follows the sound setting.
+- **Run again with Enter** (a setting, off by default). After a fall he is at the robot with the wireless keyboard. Within three minutes of a
+  run's end, in the same connection, Enter arms again on the strength of the checklist he confirmed before that run; every readiness check is
+  made again. Three minutes because the checklist's points (the mat, the room, glasses, the switch) hold as long as he has not left. It is a
+  key press at the robot: no voice, script or timer may call it, and the start by itself still wants to see the robot lying first.
+- **Two start conditions dropped for 2.2.0**: the app's own "not moving" (the firmware judges it), and "it ran fast before, switch it off"
+  (for the stock program, which may rewrite its zero; the open firmware never does).
+- **A typed space is a space** while disarmed and nothing balances. The approval sentence of decision 56 has spaces, and each was logged as an
+  emergency stop. Esc, and Space anywhere else or while armed, stop as ever.
+- **Tried**: in the simulator, 28 tests of the safety core and 4 of the app. **Not tried**: on the robot, and the sounds were not heard at
+  the robot by anyone.

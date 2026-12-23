@@ -144,7 +144,7 @@ static void running(void)
 {
     ready();
     key(1);
-    ticks(SOFT_CALM_TICKS + 5);
+    ticks(T_STANDS_TICKS); /* let go at its balance point, it stands by itself (CT-13) */
     joystick(0xFF, 0xFF); /* released */
     tick();
     CHECK_EQ(sup.mode, MODE_RUNNING);

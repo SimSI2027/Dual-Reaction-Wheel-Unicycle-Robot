@@ -2,7 +2,7 @@
 // Run by check.py, which writes the reference first, once for each version: node check.mjs robot-2.0.4.wasm. With --alone: only the second part, which needs no reference.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Meter } from './site/measures.js';
-import { load, DIRECTIONS, STEP } from './site/robot.js';
+import { load, DIRECTIONS, STEP, UNIT } from './site/robot.js';
 
 const at = name => new URL(name, import.meta.url);
 const plant = JSON.parse(readFileSync(at('dist/plant.json')));
@@ -85,6 +85,22 @@ for (let seed = 1; seed <= 10; seed++) {
 check(stands.every(s => s.running), `it still stands after driving, a turn and a push: ${stands.filter(s => s.running).length} of ${stands.length} ${stands.filter(s => !s.running).map(s => s.reason)}`);
 check(stands.every(s => s.forward > 0.5 && s.back < -0.5), `forward rolls forward and back rolls back: turns of the wheel in 3 s: ${stands.map(s => `${s.forward.toFixed(1)}/${s.back.toFixed(1)}`).join(' ')}`);
 check(stands.every(s => Math.abs(wrap(s.turned - 90)) < 8), `90 degrees left is 90 degrees left: ${stands.map(s => s.turned.toFixed(0)).join(' ')}`);
+// The easy start (2.2.0, F6): held 3 degrees to the side and 2 front to back, started in the hands, let go half a second later. The page's button does this.
+const held = async (bytes, seed) => {
+  const robot = await load(bytes, plant);
+  robot.powerOn(seed, [seed % 2 ? 3 : -3, seed % 4 < 2 ? 2 : -2]);
+  for (let i = 0; i < 6 / STEP; i++) robot.step();
+  robot.start();
+  for (let i = 0; i < 0.5 / STEP; i++) robot.step();
+  const taken = robot.running, refused = robot.reason;
+  if (taken) robot.letGo();
+  let wheel = 0;
+  for (let i = 0; i < 8 / STEP; i++) { robot.step(); wheel = Math.max(wheel, Math.abs(robot.view[3]), Math.abs(robot.view[4])); }
+  return { taken, refused, running: robot.running, reason: robot.reason, wheel: Math.round(wheel / UNIT) };
+};
+const caught = [];
+for (let seed = 1; seed <= 10; seed++) caught.push(await held(wasm, seed));
+check(caught.every(c => c.taken && c.running), `let go at an angle, 3 degrees to the side and 2 front to back: ${caught.filter(c => c.running).length} of ${caught.length} are caught and stand ${caught.filter(c => !c.running).map(c => c.taken ? c.reason : `refused ${c.refused}`)}; fastest reaction wheel ${caught.map(c => c.wheel).join(' ')}`);
 for (const { id, file } of JSON.parse(readFileSync(at('dist/versions.json')))) { // the older ones: some of them fall when they drive, and that is theirs
   const robot = await load(readFileSync(at(`dist/${file}`)), plant);
   for (let i = 0; i < 6 / STEP; i++) robot.step();
@@ -92,6 +108,10 @@ for (const { id, file } of JSON.parse(readFileSync(at('dist/versions.json')))) {
   robot.letGo();
   for (let i = 0; i < 10 / STEP; i++) robot.step();
   check(robot.running, `version ${id} stands for 10 s`);
+  if (id.localeCompare('2.2.0', undefined, { numeric: true }) < 0) {
+    const there = await held(readFileSync(at(`dist/${file}`)), 1);
+    check(!there.taken && there.refused === 20, `version ${id} refuses to start 3 and 2 degrees off: reason ${there.refused}`);
+  }
 }
 }
 process.exitCode = failed ? 1 : 0; // not exit(): on Linux it hung with WebAssembly still being compiled

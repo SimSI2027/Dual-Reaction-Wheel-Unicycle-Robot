@@ -9,7 +9,7 @@ public sealed class ExperimentalTests
     [Fact]
     public void Every_switch_says_what_it_turns_on_what_was_tried_and_what_stays()
     {
-        Assert.Equal(["Open firmware 2.x", "Fast data without the cable", "Fast data at 50 a second", "Test conductor", "Countdown start", "Bench day"], Experimental.All.Select(e => e.Name));
+        Assert.Equal(["Open firmware 2.x", "Fast data without the cable", "Fast data at 50 a second", "Test conductor", "Countdown start", "Bench day", "Run again with Enter"], Experimental.All.Select(e => e.Name));
         var page = Sources.Read("Views/Pages/SettingsPage.xaml");
         Assert.All(Experimental.All, e =>
         {

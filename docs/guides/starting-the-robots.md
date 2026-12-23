@@ -27,4 +27,7 @@ Soft mat, two metres clear, safety glasses, battery above 24 V. Read the
    and arm.
 4. Turn on **Start by itself** and hold the robot upright. Once it is within 2° and still for a second, the app starts
    it. **Let go at once and step back.**
+   With open firmware 2.2.0 this is easier: roughly upright is enough (3.5° sideways, 4.5° front to back). A tone gets higher and faster as
+   you get nearer; the robot starts gently in your hands, and two rising notes say **let go**. It catches itself. About three starts of four
+   end standing in simulation; this was not tried on the robot yet.
 5. Letting go of a direction keeps it balancing. Space or Esc stops it. **When it stops, it falls**: that is what the mat is for.

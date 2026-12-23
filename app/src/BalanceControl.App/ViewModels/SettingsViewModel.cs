@@ -153,6 +153,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Experimental: Enter arms again right after a run, from the keyboard at the robot.</summary>
+    [ObservableProperty] public partial bool RunAgain { get; set; }
+
+    partial void OnRunAgainChanged(bool value)
+    {
+        if (!_loading)
+        {
+            _settings.Update(s => s with { RunAgain = value });
+        }
+    }
+
     /// <summary>Experimental: the stricter limits for an operator who is alone.</summary>
     [ObservableProperty] public partial bool BenchDay { get; set; }
 
@@ -304,6 +315,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         TestConductor = s.TestConductor;
         CountdownStart = s.CountdownStart;
         BenchDay = s.BenchDay;
+        RunAgain = s.RunAgain;
         Theme = s.Theme;
         SceneFromBehind = s.SceneFromBehind;
         AllowUnverifiedSpeeds = s.AllowUnverifiedSpeeds;

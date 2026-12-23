@@ -6,1287 +6,489 @@
  "belt": {
   "pinched like an axle": {
    "starts": 200,
-   "taken": 198,
-   "would_have_been_taken_before": 200,
+   "taken": 199,
+   "would_have_been_taken_before": 196,
    "refused_for": {
-    "20": 1,
     "24": 1
    },
    "move_deg": [
-    0.04,
-    0.08,
-    0.16
+    0.06,
+    0.11,
+    0.25
    ],
    "on_the_word": {
     "starts": 75,
     "fell": 0,
     "stopped_in_the_hand": 0,
-    "stopped_free": 1,
+    "stopped_free": 0,
     "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
+    "reasons": [],
     "wheel_2s": [
-     12,
-     26,
-     60
+     42,
+     69,
+     75
     ],
     "wheel_later": [
-     5,
-     10,
-     15
+     27,
+     50,
+     71
     ]
    },
    "on_the_word_refused_before": {
-    "starts": 0,
+    "starts": 1,
     "fell": 0,
     "stopped_in_the_hand": 0,
     "stopped_free": 0,
     "ended_by_app_only": 0,
     "reasons": [],
-    "wheel_2s": null,
-    "wheel_later": null
+    "wheel_2s": [
+     28,
+     28,
+     28
+    ],
+    "wheel_later": [
+     63,
+     63,
+     63
+    ]
    },
    "a_little_late": {
     "starts": 62,
     "fell": 0,
-    "stopped_in_the_hand": 1,
-    "stopped_free": 4,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
     "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
+    "reasons": [],
     "wheel_2s": [
-     34,
-     61,
-     62
+     40,
+     64,
+     80
     ],
     "wheel_later": [
-     6,
-     13,
-     18
+     28,
+     59,
+     80
     ]
    },
    "late": {
-    "starts": 61,
+    "starts": 62,
     "fell": 0,
-    "stopped_in_the_hand": 20,
-    "stopped_free": 2,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
     "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
+    "reasons": [],
     "wheel_2s": [
-     47,
-     62,
-     62
+     44,
+     70,
+     80
     ],
     "wheel_later": [
-     5,
-     13,
-     16
+     30,
+     51,
+     78
     ]
    }
   },
   "careful": {
    "starts": 200,
    "taken": 199,
-   "would_have_been_taken_before": 198,
+   "would_have_been_taken_before": 196,
    "refused_for": {
     "24": 1
    },
    "move_deg": [
-    0.06,
-    0.12,
-    0.28
+    0.08,
+    0.14,
+    0.35
    ],
    "on_the_word": {
     "starts": 61,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 1,
-    "ended_by_app_only": 0,
-    "reasons": [
-     5
-    ],
-    "wheel_2s": [
-     13,
-     25,
-     55
-    ],
-    "wheel_later": [
-     6,
-     11,
-     13
-    ]
-   },
-   "on_the_word_refused_before": {
-    "starts": 2,
     "fell": 0,
     "stopped_in_the_hand": 0,
     "stopped_free": 0,
     "ended_by_app_only": 0,
     "reasons": [],
     "wheel_2s": [
-     10,
-     14,
-     15
+     43,
+     66,
+     74
     ],
     "wheel_later": [
-     7,
-     8,
-     8
+     28,
+     52,
+     76
+    ]
+   },
+   "on_the_word_refused_before": {
+    "starts": 1,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     38,
+     38,
+     38
+    ],
+    "wheel_later": [
+     36,
+     36,
+     36
     ]
    },
    "a_little_late": {
     "starts": 65,
     "fell": 0,
-    "stopped_in_the_hand": 3,
-    "stopped_free": 1,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
     "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
+    "reasons": [],
     "wheel_2s": [
-     30,
+     38,
      60,
-     63
+     74
     ],
     "wheel_later": [
-     6,
-     10,
-     15
+     27,
+     46,
+     53
     ]
    },
    "late": {
     "starts": 73,
     "fell": 0,
-    "stopped_in_the_hand": 24,
-    "stopped_free": 6,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
     "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
+    "reasons": [],
     "wheel_2s": [
-     50,
-     62,
-     62
+     40,
+     63,
+     80
     ],
     "wheel_later": [
-     4,
-     13,
-     17
+     27,
+     53,
+     77
     ]
    }
   },
   "ordinary": {
    "starts": 200,
    "taken": 198,
-   "would_have_been_taken_before": 167,
+   "would_have_been_taken_before": 161,
    "refused_for": {
     "24": 2
    },
    "move_deg": [
-    0.12,
-    0.24,
-    0.59
+    0.13,
+    0.25,
+    0.62
    ],
    "on_the_word": {
     "starts": 75,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 1,
-    "ended_by_app_only": 0,
-    "reasons": [
-     5
-    ],
-    "wheel_2s": [
-     12,
-     25,
-     30
-    ],
-    "wheel_later": [
-     5,
-     10,
-     15
-    ]
-   },
-   "on_the_word_refused_before": {
-    "starts": 11,
     "fell": 0,
     "stopped_in_the_hand": 0,
     "stopped_free": 0,
     "ended_by_app_only": 0,
     "reasons": [],
     "wheel_2s": [
-     14,
-     20,
-     22
+     43,
+     67,
+     82
     ],
     "wheel_later": [
-     6,
-     12,
-     15
+     28,
+     57,
+     83
+    ]
+   },
+   "on_the_word_refused_before": {
+    "starts": 12,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     44,
+     68,
+     82
+    ],
+    "wheel_later": [
+     25,
+     67,
+     80
     ]
    },
    "a_little_late": {
     "starts": 54,
     "fell": 0,
-    "stopped_in_the_hand": 1,
+    "stopped_in_the_hand": 0,
     "stopped_free": 0,
     "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
+    "reasons": [],
     "wheel_2s": [
-     29,
-     56,
-     63
+     40,
+     65,
+     86
     ],
     "wheel_later": [
-     6,
-     10,
-     12
+     30,
+     54,
+     77
     ]
    },
    "late": {
     "starts": 69,
     "fell": 0,
-    "stopped_in_the_hand": 23,
-    "stopped_free": 5,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
     "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
+    "reasons": [],
     "wheel_2s": [
-     45,
-     62,
-     63
+     36,
+     65,
+     71
     ],
     "wheel_later": [
-     4,
-     12,
-     13
+     28,
+     49,
+     70
     ]
    }
   },
   "restless": {
    "starts": 200,
-   "taken": 188,
-   "would_have_been_taken_before": 97,
+   "taken": 198,
+   "would_have_been_taken_before": 96,
    "refused_for": {
-    "20": 3,
-    "21": 7,
     "24": 2
    },
    "move_deg": [
-    0.17,
-    0.41,
+    0.2,
+    0.4,
     1.39
    ],
    "on_the_word": {
-    "starts": 72,
+    "starts": 76,
     "fell": 0,
     "stopped_in_the_hand": 0,
     "stopped_free": 0,
     "ended_by_app_only": 0,
     "reasons": [],
     "wheel_2s": [
-     14,
-     23,
-     40
+     43,
+     66,
+     84
     ],
     "wheel_later": [
-     6,
-     11,
-     13
+     28,
+     51,
+     76
     ]
    },
    "on_the_word_refused_before": {
-    "starts": 35,
+    "starts": 39,
     "fell": 0,
     "stopped_in_the_hand": 0,
     "stopped_free": 0,
     "ended_by_app_only": 0,
     "reasons": [],
     "wheel_2s": [
-     14,
-     25,
-     40
+     42,
+     65,
+     69
     ],
     "wheel_later": [
-     5,
-     11,
-     12
+     29,
+     53,
+     76
     ]
    },
    "a_little_late": {
-    "starts": 59,
+    "starts": 64,
     "fell": 0,
-    "stopped_in_the_hand": 1,
-    "stopped_free": 6,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
     "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
+    "reasons": [],
     "wheel_2s": [
-     34,
-     62,
-     63
+     40,
+     69,
+     82
     ],
     "wheel_later": [
-     6,
-     11,
-     12
+     28,
+     60,
+     79
     ]
    },
    "late": {
-    "starts": 57,
+    "starts": 58,
     "fell": 0,
-    "stopped_in_the_hand": 19,
-    "stopped_free": 4,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
     "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
+    "reasons": [],
     "wheel_2s": [
-     53,
-     62,
-     63
+     44,
+     65,
+     76
     ],
     "wheel_later": [
-     5,
-     10,
-     14
+     29,
+     44,
+     57
     ]
    }
   },
   "rough": {
    "starts": 200,
-   "taken": 167,
-   "would_have_been_taken_before": 31,
+   "taken": 195,
+   "would_have_been_taken_before": 29,
    "refused_for": {
-    "20": 8,
-    "21": 23,
+    "21": 3,
     "24": 2
    },
    "move_deg": [
-    0.29,
-    0.69,
-    1.96
+    0.33,
+    0.71,
+    2.08
    ],
    "on_the_word": {
-    "starts": 60,
-    "fell": 0,
+    "starts": 71,
+    "fell": 1,
     "stopped_in_the_hand": 0,
-    "stopped_free": 0,
-    "ended_by_app_only": 0,
-    "reasons": [],
-    "wheel_2s": [
-     14,
-     29,
-     39
-    ],
-    "wheel_later": [
-     5,
-     10,
-     15
-    ]
-   },
-   "on_the_word_refused_before": {
-    "starts": 50,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 0,
-    "ended_by_app_only": 0,
-    "reasons": [],
-    "wheel_2s": [
-     14,
-     27,
-     39
-    ],
-    "wheel_later": [
-     5,
-     10,
-     15
-    ]
-   },
-   "a_little_late": {
-    "starts": 52,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 5,
-    "ended_by_app_only": 0,
+    "stopped_free": 1,
+    "ended_by_app_only": 1,
     "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     37,
-     60,
-     62
-    ],
-    "wheel_later": [
-     5,
-     13,
-     18
-    ]
-   },
-   "late": {
-    "starts": 55,
-    "fell": 0,
-    "stopped_in_the_hand": 17,
-    "stopped_free": 5,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     46,
-     62,
-     62
-    ],
-    "wheel_later": [
-     3,
-     13,
-     18
-    ]
-   }
-  },
-  "reaching for a button": {
-   "starts": 200,
-   "taken": 112,
-   "would_have_been_taken_before": 6,
-   "refused_for": {
-    "20": 15,
-    "21": 71,
-    "24": 2
-   },
-   "move_deg": [
-    0.45,
-    1.23,
-    3.64
-   ],
-   "on_the_word": {
-    "starts": 49,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 0,
-    "ended_by_app_only": 0,
-    "reasons": [],
-    "wheel_2s": [
-     15,
-     35,
-     40
-    ],
-    "wheel_later": [
-     6,
-     12,
-     15
-    ]
-   },
-   "on_the_word_refused_before": {
-    "starts": 46,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 0,
-    "ended_by_app_only": 0,
-    "reasons": [],
-    "wheel_2s": [
-     15,
-     36,
-     40
-    ],
-    "wheel_later": [
-     6,
-     12,
-     15
-    ]
-   },
-   "a_little_late": {
-    "starts": 28,
-    "fell": 0,
-    "stopped_in_the_hand": 5,
-    "stopped_free": 3,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
+     1,
+     3
     ],
     "wheel_2s": [
      40,
-     62,
-     62
+     66,
+     108
     ],
     "wheel_later": [
-     4,
-     11,
-     18
-    ]
-   },
-   "late": {
-    "starts": 35,
-    "fell": 0,
-    "stopped_in_the_hand": 15,
-    "stopped_free": 0,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     51,
-     62,
-     63
-    ],
-    "wheel_later": [
-     6,
-     12,
-     15
-    ]
-   }
-  },
-  "let go before the start": {
-   "starts": 200,
-   "taken": 66,
-   "would_have_been_taken_before": 25,
-   "refused_for": {
-    "20": 115,
-    "21": 16,
-    "24": 3
-   },
-   "move_deg": [
-    0.21,
-    2.55,
-    22.35
-   ],
-   "on_the_word": {
-    "starts": 66,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 2,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     17,
-     49,
-     62
-    ],
-    "wheel_later": [
-     5,
-     12,
-     15
+     25,
+     56,
+     77
     ]
    },
    "on_the_word_refused_before": {
-    "starts": 41,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 2,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     20,
-     52,
-     62
-    ],
-    "wheel_later": [
-     6,
-     11,
-     14
-    ]
-   },
-   "a_little_late": {
-    "starts": 0,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 0,
-    "ended_by_app_only": 0,
-    "reasons": [],
-    "wheel_2s": null,
-    "wheel_later": null
-   },
-   "late": {
-    "starts": 0,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 0,
-    "ended_by_app_only": 0,
-    "reasons": [],
-    "wheel_2s": null,
-    "wheel_later": null
-   }
-  },
-  "pinched to restless": {
-   "starts": 800,
-   "taken": 783,
-   "would_have_been_taken_before": 662,
-   "refused_for": {
-    "20": 4,
-    "21": 7,
-    "24": 6
-   },
-   "move_deg": [
-    0.06,
-    0.17,
-    0.75
-   ],
-   "on_the_word": {
-    "starts": 283,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 3,
-    "ended_by_app_only": 0,
-    "reasons": [
-     5,
-     11
-    ],
-    "wheel_2s": [
-     13,
-     26,
-     60
-    ],
-    "wheel_later": [
-     6,
-     11,
-     15
-    ]
-   },
-   "on_the_word_refused_before": {
-    "starts": 48,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 0,
-    "ended_by_app_only": 0,
-    "reasons": [],
-    "wheel_2s": [
-     14,
-     22,
-     40
-    ],
-    "wheel_later": [
-     6,
-     11,
-     15
-    ]
-   },
-   "a_little_late": {
-    "starts": 240,
-    "fell": 0,
-    "stopped_in_the_hand": 6,
-    "stopped_free": 11,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     32,
-     61,
-     63
-    ],
-    "wheel_later": [
-     6,
-     11,
-     18
-    ]
-   },
-   "late": {
-    "starts": 260,
-    "fell": 0,
-    "stopped_in_the_hand": 86,
-    "stopped_free": 17,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     48,
-     62,
-     63
-    ],
-    "wheel_later": [
-     4,
-     13,
-     17
-    ]
-   }
-  },
-  "all": {
-   "starts": 1400,
-   "taken": 1128,
-   "would_have_been_taken_before": 724,
-   "refused_for": {
-    "20": 142,
-    "21": 117,
-    "24": 13
-   },
-   "move_deg": [
-    0.06,
-    0.37,
-    5.38
-   ],
-   "on_the_word": {
-    "starts": 458,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 5,
-    "ended_by_app_only": 0,
-    "reasons": [
-     5,
-     11
-    ],
-    "wheel_2s": [
-     14,
-     32,
-     62
-    ],
-    "wheel_later": [
-     6,
-     11,
-     15
-    ]
-   },
-   "on_the_word_refused_before": {
-    "starts": 185,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 2,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     15,
-     39,
-     62
-    ],
-    "wheel_later": [
-     5,
-     11,
-     15
-    ]
-   },
-   "a_little_late": {
-    "starts": 320,
-    "fell": 0,
-    "stopped_in_the_hand": 11,
-    "stopped_free": 19,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     33,
-     62,
-     63
-    ],
-    "wheel_later": [
-     6,
-     11,
-     18
-    ]
-   },
-   "late": {
-    "starts": 350,
-    "fell": 0,
-    "stopped_in_the_hand": 118,
-    "stopped_free": 22,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     48,
-     62,
-     63
-    ],
-    "wheel_later": [
-     4,
-     13,
-     18
-    ]
-   }
-  }
- },
- "older drive": {
-  "pinched like an axle": {
-   "starts": 200,
-   "taken": 198,
-   "would_have_been_taken_before": 200,
-   "refused_for": {
-    "20": 1,
-    "24": 1
-   },
-   "move_deg": [
-    0.04,
-    0.08,
-    0.16
-   ],
-   "on_the_word": {
-    "starts": 75,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 1,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     12,
-     26,
-     60
-    ],
-    "wheel_later": [
-     5,
-     10,
-     15
-    ]
-   },
-   "on_the_word_refused_before": {
-    "starts": 0,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 0,
-    "ended_by_app_only": 0,
-    "reasons": [],
-    "wheel_2s": null,
-    "wheel_later": null
-   },
-   "a_little_late": {
     "starts": 62,
-    "fell": 0,
-    "stopped_in_the_hand": 1,
-    "stopped_free": 4,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     34,
-     61,
-     62
-    ],
-    "wheel_later": [
-     5,
-     13,
-     19
-    ]
-   },
-   "late": {
-    "starts": 61,
-    "fell": 0,
-    "stopped_in_the_hand": 20,
-    "stopped_free": 2,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     47,
-     62,
-     62
-    ],
-    "wheel_later": [
-     6,
-     13,
-     14
-    ]
-   }
-  },
-  "careful": {
-   "starts": 200,
-   "taken": 199,
-   "would_have_been_taken_before": 198,
-   "refused_for": {
-    "24": 1
-   },
-   "move_deg": [
-    0.06,
-    0.12,
-    0.28
-   ],
-   "on_the_word": {
-    "starts": 61,
-    "fell": 0,
+    "fell": 1,
     "stopped_in_the_hand": 0,
-    "stopped_free": 0,
-    "ended_by_app_only": 0,
-    "reasons": [],
-    "wheel_2s": [
-     13,
-     25,
-     54
-    ],
-    "wheel_later": [
-     6,
-     11,
-     14
-    ]
-   },
-   "on_the_word_refused_before": {
-    "starts": 2,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 0,
-    "ended_by_app_only": 0,
-    "reasons": [],
-    "wheel_2s": [
-     10,
-     14,
-     15
-    ],
-    "wheel_later": [
-     6,
-     8,
-     8
-    ]
-   },
-   "a_little_late": {
-    "starts": 65,
-    "fell": 0,
-    "stopped_in_the_hand": 3,
     "stopped_free": 1,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     30,
-     60,
-     63
-    ],
-    "wheel_later": [
-     5,
-     11,
-     15
-    ]
-   },
-   "late": {
-    "starts": 73,
-    "fell": 0,
-    "stopped_in_the_hand": 24,
-    "stopped_free": 6,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     50,
-     62,
-     62
-    ],
-    "wheel_later": [
-     4,
-     13,
-     16
-    ]
-   }
-  },
-  "ordinary": {
-   "starts": 200,
-   "taken": 198,
-   "would_have_been_taken_before": 166,
-   "refused_for": {
-    "24": 2
-   },
-   "move_deg": [
-    0.12,
-    0.24,
-    0.61
-   ],
-   "on_the_word": {
-    "starts": 75,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 0,
-    "ended_by_app_only": 0,
-    "reasons": [],
-    "wheel_2s": [
-     12,
-     24,
-     29
-    ],
-    "wheel_later": [
-     5,
-     10,
-     13
-    ]
-   },
-   "on_the_word_refused_before": {
-    "starts": 11,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 0,
-    "ended_by_app_only": 0,
-    "reasons": [],
-    "wheel_2s": [
-     13,
-     20,
-     23
-    ],
-    "wheel_later": [
-     5,
-     10,
-     10
-    ]
-   },
-   "a_little_late": {
-    "starts": 54,
-    "fell": 0,
-    "stopped_in_the_hand": 1,
-    "stopped_free": 0,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     29,
-     57,
-     63
-    ],
-    "wheel_later": [
-     6,
-     10,
-     11
-    ]
-   },
-   "late": {
-    "starts": 69,
-    "fell": 0,
-    "stopped_in_the_hand": 23,
-    "stopped_free": 5,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     45,
-     62,
-     63
-    ],
-    "wheel_later": [
-     4,
-     11,
-     13
-    ]
-   }
-  },
-  "restless": {
-   "starts": 200,
-   "taken": 188,
-   "would_have_been_taken_before": 98,
-   "refused_for": {
-    "20": 3,
-    "21": 7,
-    "24": 2
-   },
-   "move_deg": [
-    0.17,
-    0.4,
-    1.4
-   ],
-   "on_the_word": {
-    "starts": 72,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 0,
-    "ended_by_app_only": 0,
-    "reasons": [],
-    "wheel_2s": [
-     14,
-     24,
-     41
-    ],
-    "wheel_later": [
-     6,
-     10,
-     14
-    ]
-   },
-   "on_the_word_refused_before": {
-    "starts": 35,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 0,
-    "ended_by_app_only": 0,
-    "reasons": [],
-    "wheel_2s": [
-     14,
-     25,
-     41
-    ],
-    "wheel_later": [
-     5,
-     11,
-     12
-    ]
-   },
-   "a_little_late": {
-    "starts": 59,
-    "fell": 0,
-    "stopped_in_the_hand": 1,
-    "stopped_free": 6,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     34,
-     62,
-     63
-    ],
-    "wheel_later": [
-     6,
-     11,
-     12
-    ]
-   },
-   "late": {
-    "starts": 57,
-    "fell": 0,
-    "stopped_in_the_hand": 20,
-    "stopped_free": 3,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     52,
-     62,
-     63
-    ],
-    "wheel_later": [
-     5,
-     10,
-     14
-    ]
-   }
-  },
-  "rough": {
-   "starts": 200,
-   "taken": 167,
-   "would_have_been_taken_before": 30,
-   "refused_for": {
-    "20": 8,
-    "21": 23,
-    "24": 2
-   },
-   "move_deg": [
-    0.3,
-    0.69,
-    1.97
-   ],
-   "on_the_word": {
-    "starts": 60,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 0,
     "ended_by_app_only": 1,
-    "reasons": [],
+    "reasons": [
+     1,
+     3
+    ],
     "wheel_2s": [
-     14,
-     29,
-     39
+     40,
+     70,
+     108
     ],
     "wheel_later": [
-     5,
-     10,
-     14
+     25,
+     57,
+     77
     ]
    },
-   "on_the_word_refused_before": {
-    "starts": 50,
+   "a_little_late": {
+    "starts": 63,
     "fell": 0,
     "stopped_in_the_hand": 0,
     "stopped_free": 0,
     "ended_by_app_only": 0,
     "reasons": [],
     "wheel_2s": [
-     14,
-     27,
-     39
+     40,
+     68,
+     72
     ],
     "wheel_later": [
-     5,
-     11,
-     14
-    ]
-   },
-   "a_little_late": {
-    "starts": 52,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 4,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     37,
-     60,
-     62
-    ],
-    "wheel_later": [
-     6,
-     12,
-     16
+     28,
+     56,
+     66
     ]
    },
    "late": {
-    "starts": 55,
-    "fell": 0,
-    "stopped_in_the_hand": 17,
-    "stopped_free": 6,
+    "starts": 61,
+    "fell": 1,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
     "ended_by_app_only": 0,
     "reasons": [
-     11
+     1
     ],
     "wheel_2s": [
-     48,
-     62,
-     63
+     40,
+     64,
+     94
     ],
     "wheel_later": [
-     3,
-     12,
-     18
+     26,
+     53,
+     72
     ]
    }
   },
   "reaching for a button": {
    "starts": 200,
-   "taken": 112,
-   "would_have_been_taken_before": 5,
+   "taken": 182,
+   "would_have_been_taken_before": 6,
    "refused_for": {
-    "20": 15,
-    "21": 71,
+    "20": 2,
+    "21": 14,
     "24": 2
    },
    "move_deg": [
-    0.46,
+    0.48,
     1.23,
-    3.67
+    3.53
    ],
    "on_the_word": {
-    "starts": 49,
+    "starts": 77,
     "fell": 0,
     "stopped_in_the_hand": 0,
     "stopped_free": 0,
     "ended_by_app_only": 0,
     "reasons": [],
     "wheel_2s": [
-     15,
-     35,
-     40
+     38,
+     63,
+     67
     ],
     "wheel_later": [
-     6,
-     11,
-     14
+     25,
+     52,
+     67
     ]
    },
    "on_the_word_refused_before": {
+    "starts": 74,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     38,
+     63,
+     67
+    ],
+    "wheel_later": [
+     25,
+     52,
+     67
+    ]
+   },
+   "a_little_late": {
     "starts": 47,
     "fell": 0,
     "stopped_in_the_hand": 0,
@@ -1294,109 +496,91 @@
     "ended_by_app_only": 0,
     "reasons": [],
     "wheel_2s": [
-     15,
-     35,
-     40
+     42,
+     65,
+     84
     ],
     "wheel_later": [
-     6,
-     11,
-     14
-    ]
-   },
-   "a_little_late": {
-    "starts": 28,
-    "fell": 0,
-    "stopped_in_the_hand": 5,
-    "stopped_free": 3,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     40,
-     62,
-     62
-    ],
-    "wheel_later": [
-     4,
-     10,
-     18
+     24,
+     44,
+     55
     ]
    },
    "late": {
-    "starts": 35,
-    "fell": 0,
-    "stopped_in_the_hand": 15,
+    "starts": 58,
+    "fell": 2,
+    "stopped_in_the_hand": 0,
     "stopped_free": 0,
-    "ended_by_app_only": 0,
+    "ended_by_app_only": 1,
     "reasons": [
-     11
+     1
     ],
     "wheel_2s": [
-     50,
-     62,
-     63
+     35,
+     81,
+     94
     ],
     "wheel_later": [
-     4,
-     12,
-     14
+     26,
+     46,
+     71
     ]
    }
   },
   "let go before the start": {
    "starts": 200,
-   "taken": 66,
-   "would_have_been_taken_before": 26,
+   "taken": 93,
+   "would_have_been_taken_before": 24,
    "refused_for": {
-    "20": 115,
-    "21": 16,
-    "24": 3
+    "20": 80,
+    "21": 21,
+    "24": 6
    },
    "move_deg": [
-    0.21,
-    2.54,
-    22.42
+    0.22,
+    2.52,
+    21.96
    ],
    "on_the_word": {
-    "starts": 66,
+    "starts": 93,
     "fell": 0,
     "stopped_in_the_hand": 0,
-    "stopped_free": 2,
-    "ended_by_app_only": 0,
+    "stopped_free": 4,
+    "ended_by_app_only": 3,
     "reasons": [
-     11
+     3,
+     5
     ],
     "wheel_2s": [
-     17,
-     50,
-     62
+     44,
+     85,
+     111
     ],
     "wheel_later": [
-     5,
-     11,
-     13
+     26,
+     73,
+     80
     ]
    },
    "on_the_word_refused_before": {
-    "starts": 40,
+    "starts": 69,
     "fell": 0,
     "stopped_in_the_hand": 0,
-    "stopped_free": 2,
-    "ended_by_app_only": 0,
+    "stopped_free": 4,
+    "ended_by_app_only": 3,
     "reasons": [
-     11
+     3,
+     5
     ],
     "wheel_2s": [
-     20,
-     53,
-     62
+     44,
+     88,
+     111
     ],
     "wheel_later": [
-     6,
-     11,
-     13
+     26,
+     76,
+     80
     ]
    },
    "a_little_late": {
@@ -1422,191 +606,993 @@
   },
   "pinched to restless": {
    "starts": 800,
-   "taken": 783,
-   "would_have_been_taken_before": 662,
+   "taken": 794,
+   "would_have_been_taken_before": 649,
    "refused_for": {
-    "20": 4,
-    "21": 7,
     "24": 6
    },
    "move_deg": [
-    0.06,
-    0.17,
-    0.75
+    0.07,
+    0.2,
+    0.77
    ],
    "on_the_word": {
-    "starts": 283,
-    "fell": 0,
-    "stopped_in_the_hand": 0,
-    "stopped_free": 1,
-    "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
-    "wheel_2s": [
-     13,
-     25,
-     60
-    ],
-    "wheel_later": [
-     5,
-     11,
-     15
-    ]
-   },
-   "on_the_word_refused_before": {
-    "starts": 48,
+    "starts": 287,
     "fell": 0,
     "stopped_in_the_hand": 0,
     "stopped_free": 0,
     "ended_by_app_only": 0,
     "reasons": [],
     "wheel_2s": [
-     14,
-     23,
-     41
+     43,
+     68,
+     84
     ],
     "wheel_later": [
-     5,
-     10,
-     12
+     27,
+     52,
+     83
+    ]
+   },
+   "on_the_word_refused_before": {
+    "starts": 53,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     43,
+     66,
+     82
+    ],
+    "wheel_later": [
+     29,
+     62,
+     80
     ]
    },
    "a_little_late": {
-    "starts": 240,
+    "starts": 245,
     "fell": 0,
-    "stopped_in_the_hand": 6,
-    "stopped_free": 11,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
     "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
+    "reasons": [],
     "wheel_2s": [
-     32,
-     61,
-     63
+     40,
+     66,
+     86
     ],
     "wheel_later": [
-     6,
-     11,
-     19
+     28,
+     54,
+     80
     ]
    },
    "late": {
-    "starts": 260,
+    "starts": 262,
     "fell": 0,
-    "stopped_in_the_hand": 87,
-    "stopped_free": 16,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
     "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
+    "reasons": [],
     "wheel_2s": [
-     48,
-     62,
-     63
+     40,
+     66,
+     80
     ],
     "wheel_later": [
-     4,
-     12,
-     16
+     29,
+     49,
+     78
     ]
    }
   },
   "all": {
    "starts": 1400,
-   "taken": 1128,
-   "would_have_been_taken_before": 723,
+   "taken": 1264,
+   "would_have_been_taken_before": 708,
    "refused_for": {
-    "20": 142,
-    "21": 117,
-    "24": 13
+    "20": 82,
+    "21": 38,
+    "24": 16
    },
    "move_deg": [
-    0.06,
-    0.38,
-    5.38
+    0.08,
+    0.39,
+    5.27
    ],
    "on_the_word": {
-    "starts": 458,
-    "fell": 0,
+    "starts": 528,
+    "fell": 1,
     "stopped_in_the_hand": 0,
-    "stopped_free": 3,
-    "ended_by_app_only": 1,
+    "stopped_free": 5,
+    "ended_by_app_only": 4,
     "reasons": [
-     11
+     1,
+     3,
+     5
     ],
     "wheel_2s": [
-     13,
-     32,
-     62
+     42,
+     70,
+     111
     ],
     "wheel_later": [
-     5,
-     11,
-     15
+     27,
+     57,
+     83
     ]
    },
    "on_the_word_refused_before": {
-    "starts": 185,
-    "fell": 0,
+    "starts": 258,
+    "fell": 1,
     "stopped_in_the_hand": 0,
-    "stopped_free": 2,
-    "ended_by_app_only": 0,
+    "stopped_free": 5,
+    "ended_by_app_only": 4,
     "reasons": [
-     11
+     1,
+     3,
+     5
     ],
     "wheel_2s": [
-     15,
-     39,
-     62
+     41,
+     76,
+     111
     ],
     "wheel_later": [
-     5,
-     11,
-     14
+     26,
+     63,
+     80
     ]
    },
    "a_little_late": {
-    "starts": 320,
+    "starts": 355,
     "fell": 0,
-    "stopped_in_the_hand": 11,
-    "stopped_free": 18,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
     "ended_by_app_only": 0,
-    "reasons": [
-     11
-    ],
+    "reasons": [],
     "wheel_2s": [
-     34,
-     61,
-     63
+     41,
+     66,
+     86
     ],
     "wheel_later": [
-     6,
-     11,
-     19
+     27,
+     53,
+     80
     ]
    },
    "late": {
-    "starts": 350,
-    "fell": 0,
-    "stopped_in_the_hand": 119,
-    "stopped_free": 22,
-    "ended_by_app_only": 0,
+    "starts": 381,
+    "fell": 3,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 1,
     "reasons": [
-     11
+     1
     ],
     "wheel_2s": [
-     48,
-     62,
-     63
+     40,
+     67,
+     94
     ],
     "wheel_later": [
-     4,
-     12,
-     18
+     28,
+     49,
+     78
     ]
    }
+  },
+  "fell": {
+   "all": 4,
+   "pinched to restless": 0,
+   "taken": 1264
+  }
+ },
+ "older drive": {
+  "pinched like an axle": {
+   "starts": 200,
+   "taken": 199,
+   "would_have_been_taken_before": 196,
+   "refused_for": {
+    "24": 1
+   },
+   "move_deg": [
+    0.06,
+    0.11,
+    0.25
+   ],
+   "on_the_word": {
+    "starts": 75,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     33,
+     64,
+     75
+    ],
+    "wheel_later": [
+     27,
+     69,
+     88
+    ]
+   },
+   "on_the_word_refused_before": {
+    "starts": 1,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     16,
+     16,
+     16
+    ],
+    "wheel_later": [
+     73,
+     73,
+     73
+    ]
+   },
+   "a_little_late": {
+    "starts": 62,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     30,
+     61,
+     70
+    ],
+    "wheel_later": [
+     28,
+     59,
+     86
+    ]
+   },
+   "late": {
+    "starts": 62,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     36,
+     66,
+     74
+    ],
+    "wheel_later": [
+     26,
+     57,
+     77
+    ]
+   }
+  },
+  "careful": {
+   "starts": 200,
+   "taken": 199,
+   "would_have_been_taken_before": 195,
+   "refused_for": {
+    "24": 1
+   },
+   "move_deg": [
+    0.08,
+    0.14,
+    0.35
+   ],
+   "on_the_word": {
+    "starts": 61,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     37,
+     64,
+     70
+    ],
+    "wheel_later": [
+     27,
+     75,
+     88
+    ]
+   },
+   "on_the_word_refused_before": {
+    "starts": 2,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     23,
+     26,
+     26
+    ],
+    "wheel_later": [
+     20,
+     24,
+     24
+    ]
+   },
+   "a_little_late": {
+    "starts": 65,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     27,
+     60,
+     70
+    ],
+    "wheel_later": [
+     26,
+     49,
+     75
+    ]
+   },
+   "late": {
+    "starts": 73,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     27,
+     62,
+     79
+    ],
+    "wheel_later": [
+     26,
+     61,
+     86
+    ]
+   }
+  },
+  "ordinary": {
+   "starts": 200,
+   "taken": 198,
+   "would_have_been_taken_before": 161,
+   "refused_for": {
+    "24": 2
+   },
+   "move_deg": [
+    0.13,
+    0.25,
+    0.63
+   ],
+   "on_the_word": {
+    "starts": 75,
+    "fell": 1,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [
+     1
+    ],
+    "wheel_2s": [
+     35,
+     65,
+     94
+    ],
+    "wheel_later": [
+     29,
+     80,
+     91
+    ]
+   },
+   "on_the_word_refused_before": {
+    "starts": 12,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     30,
+     51,
+     56
+    ],
+    "wheel_later": [
+     32,
+     53,
+     59
+    ]
+   },
+   "a_little_late": {
+    "starts": 54,
+    "fell": 1,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [
+     1
+    ],
+    "wheel_2s": [
+     28,
+     65,
+     94
+    ],
+    "wheel_later": [
+     27,
+     57,
+     81
+    ]
+   },
+   "late": {
+    "starts": 69,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     30,
+     61,
+     73
+    ],
+    "wheel_later": [
+     27,
+     59,
+     79
+    ]
+   }
+  },
+  "restless": {
+   "starts": 200,
+   "taken": 198,
+   "would_have_been_taken_before": 97,
+   "refused_for": {
+    "24": 2
+   },
+   "move_deg": [
+    0.2,
+    0.4,
+    1.4
+   ],
+   "on_the_word": {
+    "starts": 76,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     29,
+     67,
+     89
+    ],
+    "wheel_later": [
+     27,
+     56,
+     82
+    ]
+   },
+   "on_the_word_refused_before": {
+    "starts": 40,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     31,
+     67,
+     70
+    ],
+    "wheel_later": [
+     28,
+     53,
+     82
+    ]
+   },
+   "a_little_late": {
+    "starts": 64,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     30,
+     62,
+     70
+    ],
+    "wheel_later": [
+     26,
+     74,
+     80
+    ]
+   },
+   "late": {
+    "starts": 58,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     34,
+     59,
+     70
+    ],
+    "wheel_later": [
+     25,
+     60,
+     85
+    ]
+   }
+  },
+  "rough": {
+   "starts": 200,
+   "taken": 195,
+   "would_have_been_taken_before": 28,
+   "refused_for": {
+    "21": 3,
+    "24": 2
+   },
+   "move_deg": [
+    0.31,
+    0.71,
+    2.09
+   ],
+   "on_the_word": {
+    "starts": 71,
+    "fell": 1,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 1,
+    "reasons": [
+     1
+    ],
+    "wheel_2s": [
+     32,
+     60,
+     99
+    ],
+    "wheel_later": [
+     25,
+     54,
+     78
+    ]
+   },
+   "on_the_word_refused_before": {
+    "starts": 62,
+    "fell": 1,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 1,
+    "reasons": [
+     1
+    ],
+    "wheel_2s": [
+     32,
+     60,
+     99
+    ],
+    "wheel_later": [
+     24,
+     60,
+     78
+    ]
+   },
+   "a_little_late": {
+    "starts": 63,
+    "fell": 2,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [
+     1
+    ],
+    "wheel_2s": [
+     31,
+     61,
+     103
+    ],
+    "wheel_later": [
+     25,
+     76,
+     77
+    ]
+   },
+   "late": {
+    "starts": 61,
+    "fell": 1,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [
+     1
+    ],
+    "wheel_2s": [
+     31,
+     63,
+     94
+    ],
+    "wheel_later": [
+     27,
+     68,
+     89
+    ]
+   }
+  },
+  "reaching for a button": {
+   "starts": 200,
+   "taken": 182,
+   "would_have_been_taken_before": 5,
+   "refused_for": {
+    "20": 2,
+    "21": 14,
+    "24": 2
+   },
+   "move_deg": [
+    0.48,
+    1.25,
+    3.57
+   ],
+   "on_the_word": {
+    "starts": 77,
+    "fell": 1,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [
+     1
+    ],
+    "wheel_2s": [
+     32,
+     59,
+     75
+    ],
+    "wheel_later": [
+     26,
+     56,
+     84
+    ]
+   },
+   "on_the_word_refused_before": {
+    "starts": 75,
+    "fell": 1,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [
+     1
+    ],
+    "wheel_2s": [
+     32,
+     59,
+     75
+    ],
+    "wheel_later": [
+     25,
+     57,
+     84
+    ]
+   },
+   "a_little_late": {
+    "starts": 47,
+    "fell": 1,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 1,
+    "reasons": [
+     1
+    ],
+    "wheel_2s": [
+     41,
+     74,
+     110
+    ],
+    "wheel_later": [
+     24,
+     63,
+     93
+    ]
+   },
+   "late": {
+    "starts": 58,
+    "fell": 2,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 1,
+    "reasons": [
+     1
+    ],
+    "wheel_2s": [
+     34,
+     82,
+     94
+    ],
+    "wheel_later": [
+     26,
+     54,
+     75
+    ]
+   }
+  },
+  "let go before the start": {
+   "starts": 200,
+   "taken": 93,
+   "would_have_been_taken_before": 24,
+   "refused_for": {
+    "20": 80,
+    "21": 21,
+    "24": 6
+   },
+   "move_deg": [
+    0.22,
+    2.52,
+    21.95
+   ],
+   "on_the_word": {
+    "starts": 93,
+    "fell": 1,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 3,
+    "ended_by_app_only": 2,
+    "reasons": [
+     1,
+     3
+    ],
+    "wheel_2s": [
+     43,
+     83,
+     111
+    ],
+    "wheel_later": [
+     29,
+     79,
+     91
+    ]
+   },
+   "on_the_word_refused_before": {
+    "starts": 69,
+    "fell": 1,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 3,
+    "ended_by_app_only": 2,
+    "reasons": [
+     1,
+     3
+    ],
+    "wheel_2s": [
+     44,
+     91,
+     111
+    ],
+    "wheel_later": [
+     27,
+     78,
+     85
+    ]
+   },
+   "a_little_late": {
+    "starts": 0,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": null,
+    "wheel_later": null
+   },
+   "late": {
+    "starts": 0,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": null,
+    "wheel_later": null
+   }
+  },
+  "pinched to restless": {
+   "starts": 800,
+   "taken": 794,
+   "would_have_been_taken_before": 649,
+   "refused_for": {
+    "24": 6
+   },
+   "move_deg": [
+    0.07,
+    0.2,
+    0.78
+   ],
+   "on_the_word": {
+    "starts": 287,
+    "fell": 1,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [
+     1
+    ],
+    "wheel_2s": [
+     34,
+     65,
+     94
+    ],
+    "wheel_later": [
+     28,
+     72,
+     91
+    ]
+   },
+   "on_the_word_refused_before": {
+    "starts": 55,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     30,
+     66,
+     70
+    ],
+    "wheel_later": [
+     28,
+     62,
+     82
+    ]
+   },
+   "a_little_late": {
+    "starts": 245,
+    "fell": 1,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [
+     1
+    ],
+    "wheel_2s": [
+     29,
+     64,
+     94
+    ],
+    "wheel_later": [
+     27,
+     65,
+     86
+    ]
+   },
+   "late": {
+    "starts": 262,
+    "fell": 0,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 0,
+    "reasons": [],
+    "wheel_2s": [
+     31,
+     64,
+     79
+    ],
+    "wheel_later": [
+     26,
+     60,
+     86
+    ]
+   }
+  },
+  "all": {
+   "starts": 1400,
+   "taken": 1264,
+   "would_have_been_taken_before": 706,
+   "refused_for": {
+    "20": 82,
+    "21": 38,
+    "24": 16
+   },
+   "move_deg": [
+    0.08,
+    0.39,
+    5.26
+   ],
+   "on_the_word": {
+    "starts": 528,
+    "fell": 4,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 3,
+    "ended_by_app_only": 3,
+    "reasons": [
+     1,
+     3
+    ],
+    "wheel_2s": [
+     34,
+     69,
+     111
+    ],
+    "wheel_later": [
+     27,
+     72,
+     91
+    ]
+   },
+   "on_the_word_refused_before": {
+    "starts": 261,
+    "fell": 3,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 3,
+    "ended_by_app_only": 3,
+    "reasons": [
+     1,
+     3
+    ],
+    "wheel_2s": [
+     34,
+     75,
+     111
+    ],
+    "wheel_later": [
+     26,
+     66,
+     85
+    ]
+   },
+   "a_little_late": {
+    "starts": 355,
+    "fell": 4,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 1,
+    "reasons": [
+     1
+    ],
+    "wheel_2s": [
+     31,
+     64,
+     110
+    ],
+    "wheel_later": [
+     26,
+     69,
+     93
+    ]
+   },
+   "late": {
+    "starts": 381,
+    "fell": 3,
+    "stopped_in_the_hand": 0,
+    "stopped_free": 0,
+    "ended_by_app_only": 1,
+    "reasons": [
+     1
+    ],
+    "wheel_2s": [
+     32,
+     65,
+     94
+    ],
+    "wheel_later": [
+     26,
+     60,
+     89
+    ]
+   }
+  },
+  "fell": {
+   "all": 11,
+   "pinched to restless": 2,
+   "taken": 1264
   }
  },
  "bad": []

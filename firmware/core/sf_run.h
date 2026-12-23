@@ -15,7 +15,6 @@
 /* What one tick sees. Commands are the ones last written to the outputs. */
 typedef struct {
     int32_t  roll_cd, pitch_cd;        /* attitude, 0.01 deg */
-    int32_t  turned_cd;                /* pitch by the gyro alone since the motors came on */
     int32_t  zero_roll_cd, zero_pitch_cd; /* the zeros in use */
     int16_t  fly_a, fly_b;             /* flywheel units */
     int16_t  drive;                    /* drive units */
@@ -30,6 +29,9 @@ typedef struct {
 } sf_sample_t;
 
 typedef enum { SF_PHASE_STARTING = 0, SF_PHASE_RUNNING = 1 } sf_phase_t;
+/* The held start (CT-13), while the phase is STARTING. In the hand: gentle, the wheels within small bounds, and the law gives way to where
+ * it is held. Free: it fell, the law brings it upright (the catch); so it is while it runs. */
+typedef enum { SF_STAGE_FREE = 0, SF_STAGE_IN_HAND = 1 } sf_stage_t;
 
 typedef struct {
     uint16_t n_tilt, n_battery, n_fly_fast, n_fly_high, n_fly_cmd;
@@ -40,7 +42,7 @@ typedef struct {
     uint16_t n_missing, n_same, n_late;
     uint8_t  bad_ticks[SF8_WINDOW_TICKS / 8]; /* one bit a tick of the last second: no sample, or a doubtful one */
     uint8_t  bad_at, n_bad;
-    uint16_t n_fly_long, n_no_answer, n_wheel_free;
+    uint16_t n_fly_long, n_no_answer;
     bool     have_last;
     int16_t  last_gyro[3];
     int32_t  last_roll_cd, last_pitch_cd;
@@ -53,8 +55,14 @@ typedef struct {
     sf_phase_t phase;
     uint16_t t;                        /* ticks since the start; 0 in the first motor tick */
     int32_t  roll_start_cd, pitch_start_cd;
-    uint16_t n_calm, n_run_up;
-    int32_t  apart_start, lean_sum_cd, roll_past_cd[SF14_RATE_TICKS]; /* SF-14: A - B at the start, the lean added up, the roll of the last ticks */
+    /* the held start: the last 0.1 s, sideways [0] and front to back [1] */
+    int32_t  past_lean_cd[2][HELD_PAST];  /* the angle from its zero */
+    int16_t  past_wheel[HELD_PAST];       /* A - B */
+    uint16_t n_free, n_held, n_good;
+    uint16_t n_stage;                  /* ticks in this stage */
+    uint8_t  stage;                    /* sf_stage_t */
+    bool     felt;                     /* hands were felt in a catch */
+    bool     gave_way;                 /* in the hand a wheel has been at half its bound: the law's target is where hands hold it */
 } sf_run_t;
 
 /* Call at the start (the tick the motors come on), with the angles of that tick. */
@@ -65,8 +73,12 @@ fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in);
 
 /* CT-13: share of full authority, 0 to 1000, ramping over SOFT_RAMP_TICKS. */
 uint16_t sf_run_authority_permille(const sf_run_t *s);
-/* CT-13: true while the opposed flywheel speed must be held within the bound. */
+/* CT-13: true while the body may be in the hand: the wheels' speeds must be held within their bounds. */
 bool sf_run_opposed_bounded(const sf_run_t *s);
+/* CT-13: that bound for |A - B|, units. */
+int16_t sf_run_opposed_bound(const sf_run_t *s);
+/* CT-13: what the law does about where the body is held. Running: SF_STAGE_FREE. */
+sf_stage_t sf_run_stage(const sf_run_t *s);
 
 /* Smallest signed difference of two angles on the full circle, 0.01 deg. */
 int32_t angle_diff_cd(int32_t a, int32_t b);

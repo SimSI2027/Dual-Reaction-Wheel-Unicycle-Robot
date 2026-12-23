@@ -7,7 +7,7 @@
  * stdout: "<reason> <tick>" for the first trip, or "0 -1" for none.
  * The code observes; it does not drive the recording. Not replayable from the
  * data pack and therefore held quiet here: battery (SF-2), link (SF-6),
- * step times (SF-9).
+ * step times (SF-9), and since 2.2.0 the held start (SF-14, see below).
  */
 #include <math.h>
 #include <stdio.h>
@@ -20,7 +20,6 @@ int main(void)
     sf_sample_t in = {0};
     double v[11];
     long tick = 0;
-    int32_t first = 0;
 
     in.zero_roll_cd = 300;  /* the zeros stored in the robot in every run */
     in.zero_pitch_cd = 100;
@@ -38,9 +37,13 @@ int main(void)
         in.cmd_a = (int16_t)v[8];
         in.cmd_b = (int16_t)v[9];
         in.cmd_drive = (int16_t)v[10];
-        if (tick == 0) { first = in.pitch_cd; }
-        in.turned_cd = in.pitch_cd - first; /* the recordings have no gyro angle of their own */
-        if (tick == 0) { sf_run_begin(&run, in.roll_cd, in.pitch_cd); }
+        if (tick == 0) {
+            sf_run_begin(&run, in.roll_cd, in.pitch_cd);
+            /* The held start (2.2.0) watches what its own gentle law does in his hands. These runs were started by other programs, with the
+               wheels at full strength from the first tick: they are replayed as runs that are past their start. */
+            run.phase = SF_PHASE_RUNNING;
+            run.stage = SF_STAGE_FREE;
+        }
         fw_reason_t reason = sf_run_step(&run, &in);
         if (reason != REASON_NONE) {
             printf("%d %ld\n", (int)reason, tick);

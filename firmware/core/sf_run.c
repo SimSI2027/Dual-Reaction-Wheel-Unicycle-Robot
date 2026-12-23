@@ -30,6 +30,7 @@ void sf_run_begin(sf_run_t *s, int32_t roll_start_cd, int32_t pitch_start_cd)
 {
     memset(s, 0, sizeof *s);
     s->phase = SF_PHASE_STARTING;
+    s->stage = HELD_MOST_TICKS > 0 ? SF_STAGE_IN_HAND : SF_STAGE_FREE;
     s->roll_start_cd = roll_start_cd;
     s->pitch_start_cd = pitch_start_cd;
 }
@@ -67,47 +68,95 @@ static bool sensor_bad(sf_run_t *s, const sf_sample_t *in)
 }
 
 /*
- * Whose push was it? A free body obeys  d(rate)/dt = FALL (lean - balance) + REACTION d(A - B)/dt,  so since the start
- *     rate = FALL * sum(lean) * tick + REACTION * (change of A - B)
- * if it balances where it stood when the motors came on. What is missing from that went into hands. A body that was let go a little off
- * its balance point is short of it too, by FALL * that * time: so much is allowed for (SF14_OFF_CD). True: at least half of what the
- * wheels gave is missing even so. All in 0.0001 deg/s.
+ * SF-14 and the held start (CT-13, 2.2.0). The motors come on while he still holds it. In the hand the law is gentle: it keeps the wheels
+ * within small bounds, and once they have gone half of that it takes the place where it is held for its target. A wheel at a steady speed
+ * pushes nobody.
+ *
+ * Let go at its balance point, it stands on those slow wheels. Standing and held look the same then, so the firmware tries: quiet for
+ * 0.3 s after the ramp (within 0.75 deg of its zero, no wheel has ever been at half its bound), the catch's law takes it. Hands show
+ * there within 0.1 s, as below, and get it back; a body that answers runs after 0.3 s. Once the law has given way, slow wheels say less
+ * (the target is where it is held), and it tries only after 1.5 s as quiet, within 1.5 deg. Held exactly where it balances, nothing
+ * shows: it runs in his hands then, as every start before 2.2.0 did, and SF-3 ends it if he holds on.
+ *
+ * Let go, the body falls: away from the zero, faster and faster. His hands seldom moved it at 9 deg/s and still faster, three ticks in a
+ * row; a body let go a degree off does after 0.15 s, one let go 4 deg off after 0.07 s. Then the catch begins: the law brings the body
+ * upright with all the wheels have.
+ *
+ * Hands that only moved it like that show at once: wheels that push a free body move it, and a body in hands stays where it is.
+ * Then the law is gentle again, nothing has ended, and for half a second the next catch needs twice the fall. Upright for 0.3 s
+ * with no hands felt: it runs.
+ * Of the robot itself this uses one number: what gravity asks of the wheels for each degree of lean (HELD_WEIGHT_X2). Once it runs, hands are
+ * SF-3's business, as before.
+ * True: stop (reason 11): the law lost the wheels in the hand, or the start did not get to Running in HELD_MOST_TICKS.
  */
-static bool wheels_into_hands(sf_run_t *s, const sf_sample_t *in)
-{
-    const int32_t apart = (int32_t)in->fly_a - (int32_t)in->fly_b;
-    if (s->t == 0u) {
-        s->apart_start = apart;
-        s->lean_sum_cd = 0;
-        for (int i = 0; i < SF14_RATE_TICKS; i++) { s->roll_past_cd[i] = in->roll_cd; }
-    }
-    s->lean_sum_cd += in->roll_cd - s->roll_start_cd;
-    const int32_t wheels = 100 * SF14_REACTION_CD * (apart - s->apart_start);
-    const int32_t gravity = SF14_FALL * 100 / (int32_t)TICK_HZ * s->lean_sum_cd;
-    const int32_t rate = 100 * (int32_t)TICK_HZ / SF14_RATE_TICKS * (in->roll_cd - s->roll_past_cd[s->t % SF14_RATE_TICKS]);
-    s->roll_past_cd[s->t % SF14_RATE_TICKS] = in->roll_cd;
-    const int32_t missing = wheels + gravity - rate, allowed = SF14_FALL * 100 / (int32_t)TICK_HZ * SF14_OFF_CD * (int32_t)s->t;
-    return (wheels < 0 ? -missing : missing) - allowed >= abs32(wheels) / 2;
-}
-
-/* SF-14 and the end of the soft start (CT-13). True: held, stop. */
 static bool held_start(sf_run_t *s, const sf_sample_t *in)
 {
-    /* Hands that give way let the body answer and hold it all the same: the wheels then run up against them, to SF-3's limit or to a fall
-       when they open (F2, Q48). A free start gets there too, when it begins off its balance point (2026-12-20: three of them were stopped
-       at 60): so the wheels' speed alone does not say it, but speed that the body's own motion does not account for (2.0.1). */
-    const bool hands = s->t < SF14_RUN_UP_TICKS && wheels_into_hands(s, in);
-    if (in_a_row(&s->n_run_up, hands && max32(abs32(in->fly_a), abs32(in->fly_b)) >= SF14_RUN_UP, SF14_RUN_UP_TIMES)) { return true; }
     if (s->phase != SF_PHASE_STARTING) { return false; }
-    int32_t opposed_x2 = abs32((int32_t)in->fly_a - (int32_t)in->fly_b);
-    bool moved = abs32(in->roll_cd - s->roll_start_cd) >= SOFT_ANSWER_ROLL_CD;
-    bool calm = in_a_row(&s->n_calm, opposed_x2 < SOFT_CALM_OPPOSED_X2, SOFT_CALM_TICKS);
-    if (moved || calm) {
-        s->phase = SF_PHASE_RUNNING; /* the body answered */
+    if (HELD_MOST_TICKS == 0) { /* built without the held start */
+        s->phase = SF_PHASE_RUNNING;
+        s->stage = SF_STAGE_FREE;
         return false;
     }
-    if (s->t < SF14_FAST_TICKS && opposed_x2 >= SF14_OPPOSED_X2) { return true; }
-    return s->t >= SF14_LIMIT_TICKS;
+    const int32_t apart = (int32_t)in->fly_a - (int32_t)in->fly_b;
+    for (uint16_t at = s->t == 0u ? 0u : (uint16_t)(s->t % HELD_PAST), n = s->t == 0u ? HELD_PAST : 1u; n > 0u; n--, at++) {
+        /* at the start as if it had stood like this before: SF-13 saw that it hardly moved */
+        s->past_lean_cd[0][at] = in->roll_cd - in->zero_roll_cd;
+        s->past_lean_cd[1][at] = angle_diff_cd(in->pitch_cd, in->zero_pitch_cd);
+        s->past_wheel[at] = (int16_t)apart;
+    }
+#define AGO(past, ticks) ((past)[(s->t + HELD_PAST - (uint16_t)(ticks)) % HELD_PAST])
+    bool falls = false;
+    int32_t rate_side = 0;
+    const int32_t fall = s->felt && s->n_stage < HELD_AGAIN_TICKS ? 2 * HELD_FALLS_CDS : HELD_FALLS_CDS;
+    for (int axis = 0; axis < 2; axis++) {
+        const int32_t *lean = s->past_lean_cd[axis];
+        const int32_t per_s = (int32_t)TICK_HZ / HELD_RATE_TICKS;
+        const int32_t rate = per_s * (AGO(lean, 0) - AGO(lean, HELD_RATE_TICKS)), before = per_s * (AGO(lean, HELD_RATE_TICKS) - AGO(lean, 2 * HELD_RATE_TICKS));
+        const int32_t way = AGO(lean, 0) < 0 ? -1 : 1; /* away from the zero */
+        falls = falls || (way * rate >= fall && way * (rate - before) >= HELD_FASTER_CDS);
+        if (axis == 0) { rate_side = rate; }
+    }
+    const int32_t lean_side = AGO(s->past_lean_cd[0], 0), lean_front = AGO(s->past_lean_cd[1], 0);
+    const int32_t given = abs32(apart - AGO(s->past_wheel, HELD_LOOK_TICKS));
+    int32_t low = lean_side, high = lean_side; /* how far it went in that time, there and back: a catch turns it round, and at the turn it is where it was */
+    for (uint16_t at = 0; at < HELD_PAST; at++) {
+        low = s->past_lean_cd[0][at] < low ? s->past_lean_cd[0][at] : low;
+        high = s->past_lean_cd[0][at] > high ? s->past_lean_cd[0][at] : high;
+    }
+    const int32_t moved = high - low;
+    /* A free body that leans and stays there has its wheels speeding up against gravity: so much is no push into hands. */
+    const int32_t weight = abs32(lean_side) * HELD_WEIGHT_X2 / 100;
+    const bool pushed = (given >= HELD_PUSH_X2 + weight && moved < HELD_STILL_CD && abs32(rate_side) < HELD_STAYS_CDS)
+                        || (given >= HELD_NEAR_PUSH_X2 && moved < HELD_NEAR_STILL_CD && abs32(lean_side) < HELD_OFF_CD);
+#undef AGO
+    if (s->n_stage < UINT16_MAX) { s->n_stage++; }
+
+    if (s->stage == SF_STAGE_IN_HAND) {
+        /* A wheel at half its bound: the law gives way to hands from here on (control.c), and wheels that are slow after that say less. */
+        if (abs32(apart) >= HELD_OPPOSED_X2 / 2 || abs32(in->drive) > HELD_DRIVE / 2) { s->gave_way = true; }
+        const bool first = !s->gave_way && abs32(lean_side) < HELD_QUIET_ROLL_CD;
+        const bool again = s->gave_way && abs32(lean_side) < HELD_OFF_CD
+                           && abs32(apart) < HELD_OPPOSED_X2 * 3 / 4 && abs32(in->drive) <= HELD_DRIVE * 3 / 4;
+        const bool quiet = s->t >= SOFT_RAMP_TICKS && (first || again) && abs32(lean_front) < (s->gave_way ? HELD_TRY_PITCH_CD : HELD_QUIET_PITCH_CD);
+        if (in_a_row(&s->n_free, falls, HELD_FALLS_TICKS) || in_a_row(&s->n_good, quiet, s->gave_way ? HELD_TRY_TICKS : HELD_QUIET_TICKS)) {
+            s->stage = SF_STAGE_FREE; /* it falls, or it may stand by itself: the catch's law takes it and finds out */
+            s->n_stage = s->n_held = s->n_good = s->n_free = 0;
+        }
+    } else {
+        if (in_a_row(&s->n_held, pushed, HELD_BACK_TICKS)) {
+            s->stage = SF_STAGE_IN_HAND;
+            s->n_stage = s->n_free = s->n_good = 0;
+            s->felt = s->gave_way = true;
+        } else if (in_a_row(&s->n_good, abs32(lean_side) < HELD_OFF_CD && !pushed, HELD_GOOD_TICKS)) {
+            s->phase = SF_PHASE_RUNNING; /* nobody holds it */
+            return false;
+        }
+    }
+    /* Gentle, the law holds the wheels within its bounds. Beyond them after the time it has to bring them back, it has lost them:
+       hands that turn a wheel, or the drive wheel in the air. */
+    if (s->stage == SF_STAGE_IN_HAND && s->n_stage > HELD_SETTLE_TICKS
+        && (abs32(apart) >= SF14_OPPOSED_X2 || abs32(in->drive) > SF14_DRIVE)) { return true; }
+    return s->t >= HELD_MOST_TICKS;
 }
 
 /*
@@ -175,10 +224,6 @@ fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in)
     bool starting = s->phase == SF_PHASE_STARTING;
     bool held = held_start(s, in);
     bool no_floor = wheel_free(s, in);
-    bool raced = in_a_row(&s->n_wheel_free, starting && abs32(in->drive) > SF21_START_DRIVE
-                              && (abs32(angle_diff_cd(in->pitch_cd, s->pitch_start_cd)) < SF21_START_PITCH_CD
-                                  || abs32(in->turned_cd) < SF21_START_PITCH_CD), /* in the air the accelerometer misleads the pitch */
-                          SF21_START_TICKS);
 
     int32_t fly = max32(abs32(in->fly_a), abs32(in->fly_b));
     bool fly_fast = in_a_row(&s->n_fly_fast, fly >= SF3_FAST, SF3_FAST_TICKS);
@@ -202,7 +247,7 @@ fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in)
 
     if (sensor) { reason = REASON_SENSOR; }
     else if (tilt) { reason = REASON_TILT; }
-    else if (held || raced || (no_floor && starting)) { reason = REASON_HELD; }
+    else if (held || (no_floor && starting)) { reason = REASON_HELD; }
     else if (fly_fast || fly_high || fly_long) { reason = REASON_FLY_SPEED; }
     else if (fly_cmd) { reason = REASON_FLY_CMD; }
     else if (drive_fast || drive_high || no_floor || in_vain) { reason = REASON_DRIVE_SPEED; }
@@ -222,5 +267,16 @@ uint16_t sf_run_authority_permille(const sf_run_t *s)
 
 bool sf_run_opposed_bounded(const sf_run_t *s)
 {
-    return s->phase == SF_PHASE_STARTING;
+    return s->phase == SF_PHASE_STARTING && s->stage == SF_STAGE_IN_HAND;
+}
+
+sf_stage_t sf_run_stage(const sf_run_t *s)
+{
+    return s->phase == SF_PHASE_STARTING ? (sf_stage_t)s->stage : SF_STAGE_FREE;
+}
+
+int16_t sf_run_opposed_bound(const sf_run_t *s)
+{
+    (void)s;
+    return HELD_OPPOSED_X2;
 }

@@ -254,6 +254,72 @@ public sealed partial class SafetyController : IDisposable
         return result;
     }
 
+    /// <summary>How long after the end of a run <see cref="ArmAgain"/> may arm on the strength of the checklist confirmed before that run.</summary>
+    public static readonly TimeSpan AgainWithin = TimeSpan.FromMinutes(3);
+
+    private bool _runAgain; // the app's setting; it stays with the next link
+    private (DriveMode Mode, int LinkSession, long EndedAt)? _again; // the last run that began under a confirmed checklist, in which link session
+
+    /// <summary>
+    /// The app's setting "Run again with Enter" (owner's order F6, 2026-12-23): off unless the owner turned it on. Refused while armed.
+    /// </summary>
+    public bool SetRunAgain(bool on)
+    {
+        var accepted = false;
+        Run(_ =>
+        {
+            accepted = on == _runAgain || !_armed;
+            if (accepted && on != _runAgain)
+            {
+                _runAgain = on;
+                _journal.Add(EventCategory.Safety, EventSeverity.Info, on ? "Run again with Enter: ON" : "Run again with Enter: off");
+            }
+        });
+        return accepted;
+    }
+
+    /// <summary>
+    /// Arms again for one more run, without the dialog: a second run right after a fall needs no walk back to the PC (owner's order F6, 2026-12-23).
+    /// It stands on the checklist that was confirmed, point by point, before the run that just ended, and so it is taken only: with the setting on;
+    /// for a device that balances; in the same link session; within <see cref="AgainWithin"/> of that run's end, so that he has not left the robot;
+    /// and with every readiness check of <see cref="Arm"/>. Nothing else changes: the start by itself still wants to see the robot lying first,
+    /// and every stop holds. For a deliberate key press at the robot (Enter on the wireless keyboard): never called for a voice, a script or a timer.
+    /// </summary>
+    public ArmResult ArmAgain(string source)
+    {
+        DriveMode mode;
+        lock (_gate)
+        {
+            if (AgainRefusedLocked() is { } why)
+            {
+                return new ArmResult(false, why);
+            }
+
+            mode = _again!.Value.Mode;
+        }
+
+        var result = Arm(mode, confirmed: true);
+        if (result.Success)
+        {
+            lock (_gate)
+            {
+                _journal.Add(EventCategory.Safety, EventSeverity.Warning, $"Armed again ({source})",
+                    "without the dialog: the checklist confirmed before the last run stands, the robot was not left");
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>Why <see cref="ArmAgain"/> would be refused now, apart from the readiness checks; null: it may be tried.</summary>
+    private string? AgainRefusedLocked() =>
+        !_runAgain ? "Run again with Enter is off (Settings)."
+        : _armed ? "Already armed."
+        : _link?.Profile.Balance is null ? "Only for a robot that balances."
+        : _again is not { } last || last.LinkSession != LinkSession ? "No run yet in this connection: arm with the checklist."
+        : _time.GetElapsedTime(last.EndedAt) > AgainWithin ? "The last run ended more than three minutes ago: arm with the checklist."
+        : null;
+
     /// <summary>The operator disarms: stop first, then disarm.</summary>
     public void Disarm(string reason = "by the operator")
     {

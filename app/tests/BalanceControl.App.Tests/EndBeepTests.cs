@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using BalanceControl.App.Services;
+using BalanceControl.Core.Telemetry;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace BalanceControl.App.Tests;
@@ -81,6 +82,60 @@ public sealed class EndBeepTests
         }
 
         Assert.True(hz * 8 > 1500);
+    }
+
+    /// <summary>F6: the tone that leads his hands to the start. One beep per step's own time, a new step at once, silence when there is nothing to say.</summary>
+    [Fact]
+    public void The_start_tone_beeps_sooner_the_nearer_it_is_and_follows_the_sound_setting()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"bc-tone-{Guid.NewGuid():N}.json");
+        try
+        {
+            var settings = new SettingsStore(NullLogger<SettingsStore>.Instance, path);
+            using var sound = new CueSound(settings, new StartupOptions(false, null));
+            settings.Update(s => s with { CueSound = false }); // nothing is played in a test; it is counted all the same
+            long now = 100_000;
+            int Beeps(int? step, int milliseconds)
+            {
+                var before = sound.ApproachCount;
+                for (var t = 0; t < milliseconds; t += 50, now += 50)
+                {
+                    sound.PlayApproach(step, now); // asked at every refresh of the screen
+                }
+
+                return sound.ApproachCount - before;
+            }
+
+            Assert.Equal(0, Beeps(null, 3000));
+            var far = Beeps(0, 6000);
+            var near = Beeps(StartTone.Inside - 1, 6000);
+            Assert.InRange(far, 9, 11); // every 600 ms
+            Assert.InRange(near, 19, 21); // every 300 ms
+            Assert.Equal(0, Beeps(null, 1000));
+            Assert.Equal(1, Beeps(3, 50)); // heard at once when it comes back
+            now += 200;
+            Assert.Equal(1, Beeps(4, 50)); // and a new step does not wait for the old one's time
+            Assert.Equal(0, sound.ReleaseCount);
+            sound.PlayRelease(clear: true);
+            Assert.Equal(1, sound.ReleaseCount);
+            sound.PlayArmed();
+            Assert.Equal(1, sound.ArmedCount);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Let_go_is_longer_and_louder_than_release_now_and_armed_again_sounds_like_nothing_else()
+    {
+        var release = CueSound.Wave([(660, 0.09), (0, 0.03), (990, 0.20)]);
+        var letGo = CueSound.Wave(CueSound.LetGoNotes, CueSound.EndLevel, CueSound.Bright);
+        Assert.True(letGo.Length > release.Length);
+        Assert.Equal([660.0, 990.0], CueSound.LetGoNotes.Where(n => n.Hz > 0).Select(n => n.Hz)); // the same two rising notes
+        Assert.Equal(3, CueSound.ArmedNotes.Count(n => n.Hz > 0));
+        Assert.DoesNotContain(CueSound.ArmedNotes, n => n.Hz is 660 or 990 or 1047 or 1568 or 233);
     }
 
     [Fact]

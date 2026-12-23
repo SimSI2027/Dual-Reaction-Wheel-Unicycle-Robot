@@ -29,6 +29,7 @@ public sealed class SettingsTests : IDisposable
         Assert.False(s.DemoMode);
         Assert.False(s.OpenFirmware); // experimental: off until the operator turns it on
         Assert.False(s.CountdownStart);
+        Assert.False(s.RunAgain); // F6: Enter arms again only once the owner turned it on
     }
 
     [Theory]

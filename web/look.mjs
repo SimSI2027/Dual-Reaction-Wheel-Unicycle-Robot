@@ -101,23 +101,23 @@ try {
 
   // The pictures and the plots against the robot itself: it is played again here, outside the browser, from the seed and what was asked at which step.
   const file = name => readFileSync(join(DIST, name)), plant = JSON.parse(file('plant.json')), firmwares = JSON.parse(file('versions.json'));
-  const again = async (version, seed, log, steps) => {
+  const again = async (version, seed, tilt, log, steps) => {
     const robot = await load(file(firmwares.find(f => f.id === version).file), plant), asked = [...log], states = [];
-    robot.powerOn(seed);
+    robot.powerOn(seed, tilt);
     while (robot.steps < steps) {
       while (asked.length && asked[0][0] === robot.steps) {
         const [, what, ...how] = asked.shift();
-        if (what === 'start') { robot.start(); robot.letGo(); } else robot[what](...how);
+        if (what === 'start') { robot.start(); robot.letGo(); } else if (what === 'begin') robot.start(); else robot[what](...how);
       }
       robot.step();
       states.push([robot.lean[0], robot.lean[1], robot.heading, robot.view[3], robot.view[4], robot.view[5]]);
     }
     return states;
   };
-  const kept = `demo.robots.map(({ firmware, seed, log, robot, data, began }) => ({ firmware, seed, log, steps: robot.steps, began, data }))`;
+  const kept = `demo.robots.map(({ firmware, seed, tilt, log, robot, data, began }) => ({ firmware, seed, tilt, log, steps: robot.steps, began, data }))`;
   const same = async what => {
-    for (const { firmware, seed, log, steps, data } of await page(kept)) {
-      const states = await again(firmware, seed, log, steps), first = steps - data.t.length;
+    for (const { firmware, seed, tilt, log, steps, data } of await page(kept)) {
+      const states = await again(firmware, seed, tilt, log, steps), first = steps - data.t.length;
       let worst = 0, gaps = 0;
       data.t.forEach((t, i) => {
         const [roll, pitch, yaw, a, b, drive] = states[first + i];
@@ -154,6 +154,13 @@ try {
   check(await until('demo.robots.every(one => one.meter.turn)', 120), 'the turn of both is measured');
   await same('two robots');
   await picture('two-dark');
+  // Let go at an angle: the newest starts in the hands and catches itself; the older one refuses to start so far from upright, and the hands keep it.
+  await page("document.getElementById('tilted').click()");
+  check(await until('demo.robots[0].released > 0 && demo.robots[0].seconds > demo.robots[0].released + 6', 60), 'held 3 and 2 degrees off, started in the hands, let go half a second later');
+  check(await page('demo.robots[0].robot.running && !demo.robots[0].robot.fallen'), `and it caught itself and stands: "${await page('document.getElementById("status").textContent')}"`);
+  check(await page('demo.robots[1].refused === 20 && demo.robots[1].robot.held'), `version 2.0.4 refuses to start there: "${await page('document.getElementById("status2").textContent')}"`);
+  await same('let go at an angle');
+  await picture('tilted');
   console.log(`     ${(await page('document.getElementById("measures").innerText')).replace(/\s*\n\s*/g, ' | ').replace(/\t/g, ' ')}`);
   for (const { id } of firmwares) {
     await set('firmware', id);

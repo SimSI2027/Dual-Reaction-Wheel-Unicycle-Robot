@@ -69,7 +69,7 @@ static void running(void)
     power_on();
     tick_with(START, 5);
     stub_fly_a = 500; stub_fly_b = 500; stub_drive = 700; /* the control "drives"; the wheels stay where they are */
-    ticks(SOFT_CALM_TICKS + 5);
+    ticks(T_STANDS_TICKS); /* let go at its balance point, it stands by itself (CT-13) */
     CHECK(out.motors.enable && out.motors.fly_a == 500 && out.motors.drive == 700);
 }
 

@@ -386,6 +386,12 @@ public sealed partial class SafetyController
         if (_wheelMoved)
         {
             _startByFrame = false; // it runs
+            if (_letGoOwed)
+            {
+                _letGoOwed = false;
+                _startedEvent = true; // the robot has it: now "let go" is true
+            }
+
             return;
         }
 
@@ -402,7 +408,7 @@ public sealed partial class SafetyController
         _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Run ended: the robot refused the start",
             string.Create(CultureInfo.InvariantCulture, $"no wheel moved in {ran.TotalSeconds:0.0} s; stop, then disarm"));
         RaiseAlertLocked(AlertLevel.Warning, "The robot refused the start",
-            $"Its firmware checks a start: upright within {(_firmware.IsOpen ? "2° sideways and 3° front to back" : "3°")} of its zeros, still, all wheels still, battery above 23 V, and 2 seconds of lying still after a fault. Its motors are off. Lay it down still and the app reads the reason.");
+            $"Its firmware checks a start: upright within {(_firmware.WideStart ? "4° sideways and 5° front to back" : _firmware.IsOpen ? "2° sideways and 3° front to back" : "3°")} of its zeros, still, all wheels still, battery above 23 V, and 2 seconds of lying still after a fault. Its motors are off. Lay it down still and the app reads the reason.");
     }
 
     // ---- the two zero commands -----------------------------------------------------------------------

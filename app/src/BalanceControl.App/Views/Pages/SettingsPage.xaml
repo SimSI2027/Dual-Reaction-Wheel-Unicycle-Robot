@@ -219,6 +219,15 @@
                         </ui:CardControl.Header>
                         <ui:ToggleSwitch IsChecked="{Binding BenchDay}" AutomationProperties.Name="Bench day" />
                     </ui:CardControl>
+                    <ui:CardControl Margin="{StaticResource Gap.Below.XS}" IsEnabled="{Binding Live.IsArmed, Converter={StaticResource Not}}">
+                        <ui:CardControl.Icon>
+                            <ui:FontIcon FontFamily="{StaticResource Font.Icons}" Glyph="{StaticResource Glyph.Shield}" />
+                        </ui:CardControl.Icon>
+                        <ui:CardControl.Header>
+                            <ContentControl Content="{x:Static s:Experimental.RunAgain}" ContentTemplate="{StaticResource ExperimentalText}" Focusable="False" />
+                        </ui:CardControl.Header>
+                        <ui:ToggleSwitch IsChecked="{Binding RunAgain}" AutomationProperties.Name="Run again with Enter" />
+                    </ui:CardControl>
                 </StackPanel>
             </Grid>
         </Border>

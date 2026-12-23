@@ -104,6 +104,12 @@ public sealed record AppSettings
     /// <summary>Experimental: for an operator alone with the robot, the app ends a run at stricter limits (<see cref="Core.Safety.BenchDay"/>). It can only stop sooner.</summary>
     public bool BenchDay { get; init; }
 
+    /// <summary>
+    /// Enter on the Drive page arms again within three minutes of a run's end, without the dialog (<see cref="Core.Safety.SafetyController.ArmAgain"/>;
+    /// owner's order F6, 2026-12-23). Off until the owner turns it on.
+    /// </summary>
+    public bool RunAgain { get; init; }
+
     /// <summary>Every session with a robot is recorded by itself, on this PC only.</summary>
     public bool RecordSessions { get; init; } = true;
 
@@ -121,6 +127,7 @@ public sealed record AppSettings
         ["test_conductor"] = TestConductor,
         ["countdown_start"] = CountdownStart,
         ["bench_day"] = BenchDay,
+        ["run_again"] = RunAgain,
         ["untested_speeds"] = AllowUnverifiedSpeeds,
         ["speed"] = Speed / 100.0,
         ["speed_limit"] = SpeedLimit / 100.0,

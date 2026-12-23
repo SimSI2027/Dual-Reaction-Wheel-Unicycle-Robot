@@ -76,10 +76,17 @@ public sealed partial class InputService : ObservableObject, IDisposable
     /// Space or Esc: emergency stop while a robot is connected, armed or not, once per press. Returns true when the
     /// press must do nothing else. Armed, that is always so. Disarmed, Space never presses the focused button as well,
     /// but Esc still closes a dialog, and <paramref name="passOn"/> (typing, Alt+Space) keeps its normal effect.
+    /// One exception (owner, F6, 2026-12-23): a space <paramref name="typing"/> into a text box while disarmed is a space and nothing else, as
+    /// long as nothing shows the robot balancing. The approval sentence has spaces in it, and each one was logged as an emergency stop.
     /// </summary>
-    public bool HandleStopKey(Key key, bool isRepeat, bool passOn)
+    public bool HandleStopKey(Key key, bool isRepeat, bool passOn, bool typing = false)
     {
         if (!IsStopKey(key) || _safety.Status is not { } status || !(status.IsConnected || status.IsArmed))
+        {
+            return false;
+        }
+
+        if (typing && key == Key.Space && status is { IsArmed: false, IsRunning: false, LooksActive: false })
         {
             return false;
         }
@@ -139,6 +146,20 @@ public sealed partial class InputService : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>
+    /// Enter on the Drive page while disarmed: arms again right after a run, if the owner's setting allows it and the safety core agrees (F6).
+    /// Null: the key was not taken, and Enter does what it always does.
+    /// </summary>
+    public ArmResult? PressEnterDisarmed()
+    {
+        if (!DrivePageActive || _safety.Status is not { IsArmed: false, CanArmAgain: true })
+        {
+            return null;
+        }
+
+        return _safety.ArmAgain("Enter key");
+    }
+
     /// <summary>Start (Enter or A): only on the Drive page and while armed; the safety core decides.</summary>
     public void RequestStart(string source)
     {
@@ -158,7 +179,7 @@ public sealed partial class InputService : ObservableObject, IDisposable
             Key.ImeProcessed => e.ImeProcessedKey,
             _ => e.Key,
         };
-        if (HandleStopKey(key, e.IsRepeat, passOn: e.Key == Key.System || e.OriginalSource is TextBoxBase))
+        if (HandleStopKey(key, e.IsRepeat, passOn: e.Key == Key.System || e.OriginalSource is TextBoxBase, typing: e.OriginalSource is TextBoxBase))
         {
             e.Handled = true;
         }
