@@ -48,6 +48,7 @@ Middle (95 % mark). 2.0.4 and 2.1.0 on the same 48 simulated bench robots withou
 - A floor that only rubs and grips twice as much: a full turn takes 66 s (was 42), and 3 of 200 end more than 2° off by the truth (2.0.4: none), because the gyro drifts longer.
 - With the older drive model, which the robot does not have: on a slippery floor 400 of 1000 lose their heading (was 260), though fewer fall (28, was 61).
 - `false_stops.py` asks for none and finds 1 in 140,000 robots, with the older drive model. 2.0.4 fails it too: 3 in the one set of pushed robots.
+- The nightly campaign is red: M20 misses by 0.4° on Linux and passes on this PC. In 60 sets of noise it misses 4 times, as with 2.0.4. One fixed set of noise judges little here.
 - The longest control step is 1.87 ms on the emulated chip (was 1.72; 2.0 are allowed).
 - The motion is chaotic: a sixteenth decimal of the sensor's delay decides which robot falls. Only rates mean something, and those here rest on 1000 to 3000 robots.
 

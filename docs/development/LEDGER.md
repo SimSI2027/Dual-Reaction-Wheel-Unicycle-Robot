@@ -104,6 +104,8 @@ The full text, which decides, is in `.claude/CLAUDE.md`.
 
 **On the robot**
 - 2.1.0, 2.0.4 and the fast data have never run there. The stop on a frozen sensor is untested; the link-loss stop was seen on 2026-12-21. Both are backups.
+- **The nightly campaign is red**, as it was before S30: M20 on Linux, 15.4° where 15 are allowed (plant 5, half the grip). 2.0.4 misses it as often, 4 of 60 sets of noise. The review decides: a better hold there, or a judgement over many sets; that would change a test's limit and needs the owner.
+- `false_stops.py` finds 1 robot where it asks for none (older drive model, pushed); 2.0.4 has 3.
 - 2.1.0 against its goals, in simulation: a quarter turn takes 5.2 s (goal: under 5), and only one in six is made in a single start; a drive of 2 s swings by 4 to 7°, not under 3° (Q63). On floors with half the grip about 1 robot in 300 is stopped while it makes four turns (2.0.4: 1 in 400, too close to tell apart).
 - Never tried: the four diagonal directions, a full turn in one go, the stops of "Bench day", a spoken stop over the motors.
 - The unicycle's own button is not covered by any check of the app.

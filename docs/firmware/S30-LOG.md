@@ -165,7 +165,7 @@ Measured: the body's angular acceleration in half a second round each change (64
 
 | | 2.0.4 | 2.1.0 |
 |---|---|---|
-| Acceptance | 31 of 31 | 31 of 31 |
+| Acceptance on this PC; in the nightly campaign (Linux) | 31 of 31; M9 missed the day before | 31 of 31; **M20 missed** |
 | Soak, 48 robots, 10 min; with the older drive | 43; 35 | **48; 45** |
 | Rare robots repaired; at the edge; older drive | 3 of 3; 8 of 12; 9 of 20 | 3 of 3; **12 of 12; 19 of 20** |
 | Faults | 0 of 1200 wrong | 0 of 1200 wrong |
@@ -180,6 +180,8 @@ Measured: the body's angular acceleration in half a second round each change (64
 | The same, `heading_hold.py`'s own robots: belt, astray; older drive, astray and fell | 103; 260 and 61 | **55**; **400** and 28 |
 | Four quarter turns, ordinary floor: stopped | 0 of 2700 | 0 of 1500 |
 | The same on half the grip | 21 of 8700 | 20 of 6800 |
+
+**M20 on Linux**: jerked round twelve times on half the grip, plant 5 ended 15.4° off; 15 are allowed. The last digits differ there, and the motion is chaotic. Over 60 sets of noise M20 misses in 4, with 2.0.4 also in 4, always with plant 5: no worse, but the campaign stays red until this is decided. The limit was not touched.
 
 **One robot is odd**: rare robot 78 with the *older* drive model fell on the slippery floor with 2.0.4; now it stands, and turns round four times in five minutes. That model only reports, it does not judge (CD-23).
 
