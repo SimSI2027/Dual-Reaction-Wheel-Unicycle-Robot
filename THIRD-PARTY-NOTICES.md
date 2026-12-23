@@ -40,7 +40,7 @@ Installed by `pip` from PyPI, not part of this repository or its releases.
 | rich | 15.0.0 | MIT | terminal output |
 | markdown-it-py, mdurl (through rich) | 4.3, 0.1 | MIT | |
 | Pygments (through rich) | 2.21 | BSD-2-Clause | |
-| PyYAML | 6.0.4 | MIT | whitelist files |
+| PyYAML | 6.0.5 | MIT | whitelist files |
 
 For development only: pytest (MIT), ruff (MIT) and, for the app's tests, xunit.v3 (Apache-2.0) and
 Microsoft.Extensions.TimeProvider.Testing (MIT).
