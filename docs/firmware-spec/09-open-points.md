@@ -16,7 +16,7 @@ the timer assignment of O4 (see [Closed by the schematic](#closed-by-the-schemat
 | O6 | *closed (2026-12-16)*, see below: how the sensor is mounted: which of its axes is roll, which pitch, and their signs | B4: lying down pitch reads −93 to −99, upright where it balances roll reads about +3 | CT-2 |
 | O7 | the EEPROM's part and size (two address bytes: 32 Kbit or more). ST-2 does not depend on it | read the marking on the chip (owner, magnifier or photo) | documentation only |
 | O8 | *closed*: 0x68 by the schematic. The firmware still checks the identity register (0x75 reads 0x68) | nothing to do | HW sensor driver |
-| O9 | which face the owner calls the front: it lies "on its front" at pitch −93, but leaning the way the forward command drives makes pitch grow | B4; affects only words in the app and the documents | naming |
+| O9 | *closed (the owner, 2026-12-22)*: the control board is at the back, forward is the opposite end, and at rest it lies on its **back**, at pitch −93 to −99. Before: which face the owner calls the front: it lies "on its front" at pitch −93, but leaning the way the forward command drives makes pitch grow | B4; affects only words in the app and the documents | naming |
 | O10 | whether the Bluetooth module passes a 256-byte update frame written over BLE in 20-byte pieces without loss at 9600 baud | B11, with classic SPP as the fallback | BL-5 |
 | O11 | the drive motor's rated voltage (why the drive command stops at 6000 of 7199) | the motor's label; keep 6000 until then | HW-5 |
 | O12 | the watchdog's real timeout (its oscillator is 30 to 60 kHz by the datasheet) | B7 measures it; the firmware sets it for 50 ms at 40 kHz, which is 33 to 67 ms | SF-10 |

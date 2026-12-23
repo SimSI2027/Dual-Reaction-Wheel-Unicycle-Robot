@@ -172,7 +172,7 @@ public sealed class UnicycleProfile : IDeviceProfile
     public TelemetryPacket ParseTelemetry(ReadOnlySpan<byte> packet) =>
         new UnicycleStatusDecoder().Decode(packet).LastOrDefault() ?? new MalformedPacket(Convert.ToHexString(packet));
 
-    /// <summary>Both angles count: lying on its front, only the second one shows it.</summary>
+    /// <summary>Both angles count: lying on its back, only the second one shows it.</summary>
     public Posture Classify(double? attitude, double? second, BalanceZeros? zeros = null) => Balance.Lean(attitude, second, zeros) switch
     {
         null => Posture.Unknown,

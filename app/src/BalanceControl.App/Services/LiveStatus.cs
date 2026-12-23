@@ -201,7 +201,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         RollText = s.Roll is { } roll && s.IsLive ? string.Create(culture, $"{roll:0.0}°") : "—";
         Posture = s.IsLive ? s.Posture : Posture.Unknown;
         PostureText = HasStart && Posture == Posture.Side
-            ? "Lying down" // it lies on its front as well as on its side
+            ? "Lying down" // it lies on its back as well as on its side
             : BalanceControl.Core.Telemetry.PostureText.Describe(Posture);
         GyroText = s.Gyro is { } gyro && s.IsLive ? gyro.ToString(culture) : "—";
         WheelText = s.Wheel is { } wheel && s.IsLive ? wheel.ToString(culture) : "—";

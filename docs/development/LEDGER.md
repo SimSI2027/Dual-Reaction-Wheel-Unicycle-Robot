@@ -487,6 +487,15 @@ Log: [F4-LOG](../firmware/F4-LOG.md). Not released.
 - **Checked**: 1185 C# and 619 Python tests pass, the linter is clean; the app was started normally in demo mode after the theme change (the first try threw while the window loaded: the backdrop must not be changed then, which is now a rule in the code and a test).
 - Nothing under `firmware/` changed: `git diff --stat 7ef4a71 -- firmware` is empty, 2.0.4's sum holds.
 
+## 4w. S29 (2026-12-22; clean-room, unattended, no robot, nothing flashed)
+
+- **The robot's front (owner, 2026-12-22): the control board is at the back, forward is the opposite end, and at rest the robot lies on its back.** S27 had assumed the board in front. The body is turned half round as one piece, not mirrored: the belt is on
+  the **left** now, the battery in front, the board behind. Reaction wheel A stays in front and B behind; node names, signs and turning directions are unchanged. The model, `robot.glb`, all renders and the turntable, the app's Robot and Drive pages, the
+  wheel drawing (seen from the left, the belt's side), the demo page and the pictures follow.
+- **The recordings agree**: two lying ones in the data pack read a pitch of -94.5 and -94.2 degrees; in all 27 recorded standing runs the drive wheel's speed 40 ms later goes with the pitch (correlation 0.13 to 0.54), so a positive pitch leans forward and -95 is tipped onto the back.
+- **[BENCH-DAY-8](../firmware/BENCH-DAY-8.md)**: "lying" means on its back, wheels free. In the first drive the owner says whether it moves away from the board's end: that is the last check of the front.
+- **Left for the owner**: `.claude/CLAUDE.md` and `docs/devices/unicycle/safety.md` still say "on its side" as the unicycle's default position. That is safety text, so it was not changed without being asked.
+
 ## 5. Next, in this order
 
 **The open-firmware series** (owner's plan, 2026-12-14):

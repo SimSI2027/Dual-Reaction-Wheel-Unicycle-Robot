@@ -1,8 +1,9 @@
 # Bench day 8
 
 Written in F4 (2026-12-21, clean-room, no robot; [F4-LOG](F4-LOG.md)); changed in S26 (2026-12-22, CoS decisions for the owner: the fast data is switched on, and
-two forward drives of 2 s are added), in S27 (2026-12-22, CoS decision: the cold drive comes first, before the patterns, and no rest is needed) and in S28
-(2026-12-22, the owner's order: the runs are made on a larger hard floor, the controller in your hand, and the PC beeps before and at every end of a run).
+two forward drives of 2 s are added), in S27 (2026-12-22, CoS decision: the cold drive comes first, before the patterns, and no rest is needed), in S28
+(2026-12-22, the owner's order: the runs are made on a larger hard floor, the controller in your hand, and the PC beeps before and at every end of a run) and in S29
+(2026-12-22, the owner: the control board is at the robot's **back**, so forward is the opposite end, and at rest the robot lies **on its back**).
 **One write over USB, the plug out, the link read lying down; then, if you approve them on the day, a forward drive of 2 s with the robot rested (cold); the test
 pattern three times without the cable, recorded over Bluetooth; and straight after the third pattern the second forward drive of 2 s (warm).** About 25 minutes at
 the robot once 2.0.4 is on it. The owner's rule: minimal testing; what can be read from data is not asked of the robot.
@@ -23,6 +24,9 @@ and not started; firmware 2.0.4 then sends 50 small frames a second beside its s
 run 1 of bench day 7 did: five lines a second, no heading.
 
 The power switch is the only sure stop. You = the owner, alone at the robot. PC = the bench session.
+
+**"Lying" on this page always means: on its back, the end with the control board down, all three wheels free.** The front-to-back angle then reads about -95°.
+**Forward is away from the board's end.**
 
 ## New in S28: a larger floor, the controller in your hand, and the end beep
 
@@ -95,14 +99,14 @@ The sum holds for the commit this page is in. Any later change under `firmware/c
 
 ## Step 1: write 2.0.4, then the plug out
 
-As step 1 of [BENCH-DAY-7](BENCH-DAY-7.md), with the file and the sum of this page: switched off, lying, all three wheels free, USB in; the PC reads the chip, reads
+As step 1 of [BENCH-DAY-7](BENCH-DAY-7.md), with the file and the sum of this page: switched off, lying on its back, all three wheels free, USB in; the PC reads the chip, reads
 out the sum, you type your yes; it writes, reads back, leaves the loader; **do not touch reset or the plug** until the app no longer says "on trial". Then switch on,
 hands off for 20 s: nothing moves, the fourth settings page says **2.0.4**, battery at least 23.5 V, longest step at most 2.0 ms. The first three settings pages read
 720 900 600 100 10, 620 560 200 250 300 and 60 20 10 90 25, as with 2.0.3.
 
 **Then: switch off, pull the plug at the robot, and leave the cable where it is.** The plug is changed only with the switch off, and it stays out for the rest of the day.
 
-**Then, still switched off: carry the robot and its mat to the larger hard floor.** Lay the mat down, the robot lying on it, with two metres clear all round
+**Then, still switched off: carry the robot and its mat to the larger hard floor.** Lay the mat down, the robot on its back on it, with two metres clear all round
 (the drives of steps 3 and 5 need the way in front clear). **This is the spot for every run today**: do not move the mat between runs. Tell the PC which floor it
 is and about how many metres it is from the PC; the PC writes both into the day's notes. Take the controller with you. **Switch on there**, and wait for the app to
 read 2.0.4 again over Bluetooth.
@@ -111,7 +115,7 @@ Not good (another sum, NO GO, something moves, "on trial" after two minutes, oth
 
 ## Step 2: lying down at the new spot, before the first run: the link, the stop with B, the beep
 
-Robot lying on its side on the mat at the day's spot, wheels free, hands off; you stand where you will stand in the runs, the controller in your hand. Arm it as
+Robot lying on its back on the mat at the day's spot, wheels free, hands off; you stand where you will stand in the runs, the controller in your hand. Arm it as
 for a run (the checklist, point by point; *Start by itself* is off, so nothing starts). The app asks for the fast data only while armed.
 
 **The link, from there:**
@@ -165,6 +169,10 @@ much more weakly the warm drive motor answers than the cold one. They change not
   ran with the motors off, a start nobody asked for, a robot that did not stop on a stop): then nothing more today.
 - **B on the controller in your hand**, Space, Esc, STOP, a spoken "stop" and the power switch stop it as always. Stop it yourself if it runs towards anything.
   A short low double buzz from the PC says the run was stopped, by you or by a rule.
+
+**Which way it went**: right after this drive the PC asks you one question: **did it move away from the end with the control board?** Yes is what the model, the app's
+pictures and the recordings say now. If it moved towards the board's end, nothing is unsafe and the patterns go on, but the pictures and the word "front" are wrong
+again: the PC writes it into the day's notes. If this drive is left out, the PC asks it after the pattern's first forward move in step 4.
 
 The PC reads from the recording, before step 4: the drive wheel's speed against the 8 asked for, the drive motor's command, the lean front to back, how far it
 went, and how the run ended. Nothing is judged good or bad here. Then "Play the test pattern by itself" goes **on** again, with 420 s.

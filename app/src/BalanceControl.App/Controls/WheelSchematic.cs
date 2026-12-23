@@ -13,10 +13,10 @@ namespace BalanceControl.App.Controls;
 /// <summary>
 /// The robot's wheels as an engineering drawing that lives: one true side view, and beside it each reaction wheel in its real shape.
 /// <para>
-/// <b>What is drawn.</b> In the middle the robot from its right side, the front on the right, to the scale of <see cref="RobotShape"/>: the
+/// <b>What is drawn.</b> In the middle the robot from its left side, the belt's side, the front on the left, to the scale of <see cref="RobotShape"/>: the
 /// side plate with its openings, the two clear reaction wheels edge-on, leaning together like a roof, a motor at each hub, the drive wheel
 /// with its round tyre between the plates (seen through the plate, as a drawing may), the belt from the small pulley on the drive motor
-/// down to the white pulley on the wheel's axle, the control board in the step at the front. A clear wheel seen edge-on shows nothing of
+/// down to the white pulley on the wheel's axle, the control board in the step at the back. A clear wheel seen edge-on shows nothing of
 /// its turning, so each one is drawn again beside the robot as one sees it along its axle, from its motor's side: wheel A from the front,
 /// wheel B from behind. Our own drawing, made of lines in code.
 /// </para>
@@ -107,11 +107,11 @@ public sealed class WheelSchematic : FrameworkElement
     private const double SlowEase = WheelSpin.Ease;
     private const double FastEase = 0.05;
 
-    /// <summary>Wheel A's own view (in front, so on the right), wheel B's, and the drive wheel's axle in the side view, in grid units.</summary>
-    internal static readonly Point[] Centres = [new(664, 134), new(116, 134), new(MiddleX, FloorY - (RobotShape.DriveWheelRadius * PerMillimetre))];
+    /// <summary>Wheel A's own view (in front, so on the left), wheel B's, and the drive wheel's axle in the side view, in grid units.</summary>
+    internal static readonly Point[] Centres = [new(116, 134), new(664, 134), new(MiddleX, FloorY - (RobotShape.DriveWheelRadius * PerMillimetre))];
 
-    /// <summary>Which way a positive reading turns each wheel as it is drawn: 1 clockwise. A and B are seen from their motors, the drive wheel from the robot's right.</summary>
-    internal static readonly int[] Way = [-1, -1, 1];
+    /// <summary>Which way a positive reading turns each wheel as it is drawn: 1 clockwise. A and B are seen from their motors, the drive wheel from the robot's left.</summary>
+    internal static readonly int[] Way = [-1, -1, -1];
 
     private static readonly string[] SeenFrom = ["seen from the front", "seen from behind"];
 
@@ -243,10 +243,10 @@ public sealed class WheelSchematic : FrameworkElement
     /// <summary>How many copies of a reaction wheel's arms show behind it now.</summary>
     internal int Smear(int wheel) => _ghosts[wheel].Count(g => g.Opacity > 0.01);
 
-    /// <summary>The body's lean as drawn, in degrees, clockwise: towards the front.</summary>
-    internal double DrawnLean => _leanTurn.Angle;
+    /// <summary>The body's lean as drawn, in degrees, positive towards the front: anticlockwise, to the left.</summary>
+    internal double DrawnLean => -_leanTurn.Angle;
 
-    /// <summary>How far the floor's marks have slid, in grid units: to the left while the wheel rolls forward.</summary>
+    /// <summary>How far the floor's marks have slid, in grid units: to the right while the wheel rolls forward.</summary>
     internal double FloorSlide => _scale > 0 ? _floorSlide.X / _scale : 0;
 
     /// <summary>Each motor's push as drawn, −1 to 1, in the direction of a positive reading.</summary>
@@ -267,9 +267,9 @@ public sealed class WheelSchematic : FrameworkElement
     internal static double DialAngle(double speed, int fullScale) =>
         fullScale <= 0 ? 0 : Math.Clamp(speed / fullScale, -1, 1) * Sweep;
 
-    /// <summary>Where a reading sits on the scale under the floor, in grid units from its middle: forward to the right.</summary>
+    /// <summary>Where a reading sits on the scale under the floor, in grid units from its middle: forward to the left.</summary>
     internal static double FloorOffset(double speed, int fullScale) =>
-        fullScale <= 0 ? 0 : Math.Clamp(speed / fullScale, -1, 1) * FloorScale;
+        fullScale <= 0 ? 0 : Math.Clamp(speed / fullScale, -1, 1) * -FloorScale;
 
     /// <summary>A lean in degrees as the body is drawn.</summary>
     internal static double LeanShown(double lean) => Math.Clamp(lean * LeanGain, -MostLean, MostLean);
@@ -529,12 +529,12 @@ public sealed class WheelSchematic : FrameworkElement
     private void Show()
     {
         var still = !Motion.Enabled;
-        _leanTurn.Angle = _lean;
+        _leanTurn.Angle = -_lean;
         var drive = still ? 0 : _glides[2].Turns;
         _turns[2].Angle = Degrees(drive * Way[2]);
         _motorTurn.Angle = Degrees(drive * PulleyRatio * Way[2]);
         var travel = drive * 2 * Math.PI * RobotShape.DriveWheelRadius * PerMillimetre;
-        _floorSlide.X = -Wrap(travel, MarkEvery * 5) * _scale;
+        _floorSlide.X = Wrap(travel, MarkEvery * 5) * _scale;
         for (var wheel = 0; wheel < 2; wheel++)
         {
             var angle = Degrees(still ? 0 : _glides[wheel].Turns * Way[wheel]);
@@ -604,8 +604,8 @@ public sealed class WheelSchematic : FrameworkElement
 
     private Point At(double x, double y) => new(x * _scale, y * _scale);
 
-    /// <summary>A point of the robot in the side view, millimetres: forward to the right, up from the floor.</summary>
-    private Point Side(double forward, double up) => At(MiddleX + (forward * PerMillimetre), FloorY - (up * PerMillimetre));
+    /// <summary>A point of the robot in the side view, millimetres: forward to the left, up from the floor.</summary>
+    private Point Side(double forward, double up) => At(MiddleX - (forward * PerMillimetre), FloorY - (up * PerMillimetre));
 
     /// <summary>Millimetres of the robot as a length in the picture.</summary>
     private double Mm(double millimetres) => millimetres * PerMillimetre * _scale;
@@ -779,7 +779,7 @@ public sealed class WheelSchematic : FrameworkElement
         }
     }
 
-    /// <summary>The drive wheel's scale, straight, under the floor it rolls on: nothing in the middle under the wheel, forward to the right.</summary>
+    /// <summary>The drive wheel's scale, straight, under the floor it rolls on: nothing in the middle under the wheel, forward to the left.</summary>
     private void DrawFloorScale(DrawingContext dc, WheelScale? scale)
     {
         var (track, band) = (FloorY + 23, FloorY + 30);
@@ -803,7 +803,7 @@ public sealed class WheelSchematic : FrameworkElement
                 dc.DrawLine(dashed, At(X(warn), band), At(X(stop), band));
             }
 
-            dc.DrawLine(solid, At(X(stop), band), At(MiddleX + (side * FloorScale), band));
+            dc.DrawLine(solid, At(X(stop), band), At(X(scale.FullScale), band));
             dc.DrawLine(tick, At(X(stop), track - 4), At(X(stop), band + 4));
             foreach (var limit in scale.Firmware.Where(f => f.Speed != stop))
             {
@@ -826,13 +826,13 @@ public sealed class WheelSchematic : FrameworkElement
         }
     }
 
-    /// <summary>Between the plates, behind the near one: the battery at the top rear and the flat drive motor under the roof of the two wheels.</summary>
+    /// <summary>Between the plates, behind the near one: the battery at the top front and the flat drive motor under the roof of the two wheels.</summary>
     private void DrawInside()
     {
         using var dc = _inside.RenderOpen();
         var thin = Line(Body, 1);
         var top = RobotShape.PlateTop - 7;
-        dc.DrawRoundedRectangle(Shade(Surface, Body, 0.12), thin, new Rect(Side(-RobotShape.PlateHalfLength + 15, top), Side(-RobotShape.PlateHalfLength + 75, top - 34)), Mm(3), Mm(3));
+        dc.DrawRoundedRectangle(Shade(Surface, Body, 0.12), thin, new Rect(Side(RobotShape.PlateHalfLength - 15, top), Side(RobotShape.PlateHalfLength - 75, top - 34)), Mm(3), Mm(3));
         var shaft = Side(0, DriveMotorHeight);
         dc.DrawEllipse(Shade(Surface, Body, 0.12), thin, shaft, Mm(DriveMotorRadius), Mm(DriveMotorRadius));
         dc.DrawEllipse(null, thin, shaft, Mm(DriveMotorRadius - 4), Mm(DriveMotorRadius - 4));
@@ -978,14 +978,14 @@ public sealed class WheelSchematic : FrameworkElement
 
     /// <summary>
     /// The near side plate with its openings, drawn so that what is behind it still shows; on it the screws, the body's own centre line,
-    /// the two reaction wheel motors in their windows, the control board in the step at the front, and the track of the drive motor's push.
+    /// the two reaction wheel motors in their windows, the control board in the step at the back, and the track of the drive motor's push.
     /// </summary>
     private void DrawPlate()
     {
         using var dc = _plate.RenderOpen();
         const double L = RobotShape.PlateHalfLength, Low = RobotShape.PlateBottom, Top = RobotShape.PlateTop, Cut = RobotShape.PlateCornerCut;
         const double Foot = RobotShape.PlateFootCutLength, Rise = RobotShape.PlateFootCutHeight, Step = RobotShape.PlateNotchLength, Depth = RobotShape.PlateNotchDepth;
-        (double X, double Z)[] outline = [(-L + Foot, Low), (L - Foot, Low), (L, Low + Rise), (L, Top - Depth), (L - Step, Top - Depth), (L - Step, Top), (-L + Cut, Top), (-L, Top - Cut), (-L, Low + Rise)];
+        (double X, double Z)[] outline = [(L - Foot, Low), (-L + Foot, Low), (-L, Low + Rise), (-L, Top - Depth), (-L + Step, Top - Depth), (-L + Step, Top), (L - Cut, Top), (L, Top - Cut), (L, Low + Rise)];
         var plate = Polygon(outline.Select(p => Side(p.X, p.Z)));
         foreach (var side in (ReadOnlySpan<int>)[1, -1])
         {
@@ -1000,7 +1000,7 @@ public sealed class WheelSchematic : FrameworkElement
 
         // The screws that hold the two plates apart, and the axle's end.
         var thin = Line(Body, 0.9);
-        foreach (var (x, z) in ((double, double)[])[(-L + 11, Low + 39), (L - 11, Low + 39), (-L + 9, Top - 29), (L - Step - 8, Top - 7), (L - 9, Top - Depth - 9)])
+        foreach (var (x, z) in ((double, double)[])[(L - 11, Low + 39), (-L + 11, Low + 39), (L - 9, Top - 29), (-L + Step + 8, Top - 7), (-L + 9, Top - Depth - 9)])
         {
             var at = Side(x, z);
             dc.DrawEllipse(Surface, thin, at, Mm(3), Mm(3));
@@ -1043,10 +1043,10 @@ public sealed class WheelSchematic : FrameworkElement
         dc.DrawLine(Line(Body, 1), Polar(shaft, reach - (3 * _scale), 0), Polar(shaft, reach + (3 * _scale), 0));
     }
 
-    /// <summary>The control board in the step at the front: two boards one above the other on posts, the rows of pins between them, the display on top.</summary>
+    /// <summary>The control board in the step at the back: two boards one above the other on posts, the rows of pins between them, the display on top.</summary>
     private void DrawBoard(DrawingContext dc)
     {
-        const double Middle = RobotShape.PlateHalfLength - (RobotShape.PlateNotchLength / 2), Half = 25, Upper = 164, Lower = 151;
+        const double Middle = -RobotShape.PlateHalfLength + (RobotShape.PlateNotchLength / 2), Half = 25, Upper = 164, Lower = 151;
         const double Seat = RobotShape.PlateTop - RobotShape.PlateNotchDepth;
         var thin = Line(Body, 0.9);
         var post = Line(Body, 2);
@@ -1068,11 +1068,11 @@ public sealed class WheelSchematic : FrameworkElement
         }
 
         // On top: two buttons, the processor, and the display on its posts.
-        dc.DrawRectangle(Surface, thin, new Rect(Side(Middle - 19.5, Upper + 3.4), Side(Middle - 14.5, Upper)));
-        dc.DrawRectangle(Shade(Surface, Body, 0.5), null, new Rect(Side(Middle - 3.5, Upper + 1.4), Side(Middle + 7.5, Upper)));
-        dc.DrawLine(thin, Side(Middle + 5, Upper), Side(Middle + 5, Upper + 6));
-        dc.DrawRectangle(Shade(Surface, Body, 0.7), null, new Rect(Side(Middle + 3.5, Upper + 7.6), Side(Middle + 20.5, Upper + 6)));
-        dc.DrawRectangle(Ink, null, new Rect(Side(Middle + 6.5, Upper + 9.2), Side(Middle + 19.5, Upper + 7.6)));
+        dc.DrawRectangle(Surface, thin, new Rect(Side(Middle + 19.5, Upper + 3.4), Side(Middle + 14.5, Upper)));
+        dc.DrawRectangle(Shade(Surface, Body, 0.5), null, new Rect(Side(Middle + 3.5, Upper + 1.4), Side(Middle - 7.5, Upper)));
+        dc.DrawLine(thin, Side(Middle - 5, Upper), Side(Middle - 5, Upper + 6));
+        dc.DrawRectangle(Shade(Surface, Body, 0.7), null, new Rect(Side(Middle - 3.5, Upper + 7.6), Side(Middle - 20.5, Upper + 6)));
+        dc.DrawRectangle(Ink, null, new Rect(Side(Middle - 6.5, Upper + 9.2), Side(Middle - 19.5, Upper + 7.6)));
     }
 
     /// <summary>In each wheel's own view, in front of the wheel: its motor seen on its end, and round it the track of its push.</summary>
@@ -1128,7 +1128,7 @@ public sealed class WheelSchematic : FrameworkElement
             dc.DrawGeometry(null, Line(Rotor, 1.2), disc);
 
             // Its three arms as they pass, seen through the clear disc: each lies where its own view has it, measured up the wheel.
-            // In A's view the right is the robot's left, the far side here; in B's it is the near side.
+            // In A's view the right is the robot's left, the near side here; in B's it is the far side.
             var rate = Math.Abs(_glides[wheel].Rate);
             var sharp = Math.Clamp(1 - ((rate - 1.5) / 4.5), 0, 1);
             if (sharp > 0)
@@ -1137,7 +1137,7 @@ public sealed class WheelSchematic : FrameworkElement
                 for (var arm = 0; arm < 3; arm++)
                 {
                     var a = (angle + 180 + (arm * 120)) * Math.PI / 180;
-                    var near = Math.Sin(a) * side < 0;
+                    var near = Math.Sin(a) * side > 0;
                     dc.PushOpacity(sharp * (near ? 0.9 : 0.35));
                     dc.DrawLine(Line(Rotor, 2.6, round: false), P(R * 0.25 * Math.Cos(a), 0), P(R * 0.8 * Math.Cos(a), 0));
                     dc.Pop();
@@ -1173,7 +1173,7 @@ public sealed class WheelSchematic : FrameworkElement
         var belt = Polygon(points);
         dc.DrawGeometry(null, Line(Ink, 1.3), belt);
         var wide = Math.Max(2.2, 3.4 * _scale);
-        var travel = _glides[2].Turns * Way[2] * 2 * Math.PI * Mm(WheelPulley);
+        var travel = _glides[2].Turns * 2 * Math.PI * Mm(WheelPulley); // the path runs from the front over the top to the back, against a forward roll
         var teeth = new Pen(Ink, wide) { DashStyle = new DashStyle([0.55, 0.75], Wrap(travel / wide, 1.3)) };
         teeth.Freeze();
         dc.DrawGeometry(null, teeth, belt);
@@ -1209,7 +1209,7 @@ public sealed class WheelSchematic : FrameworkElement
 
         // From each hub in the side view to its own view: the line along which the wheel is seen there.
         var chain = Chain();
-        var lean = _lean * Math.PI / 180;
+        var lean = -_lean * Math.PI / 180; // clockwise in the picture
         var axle = At(Centres[2]);
         for (var wheel = 0; wheel < 2; wheel++)
         {
@@ -1291,7 +1291,7 @@ public sealed class WheelSchematic : FrameworkElement
             dc.DrawLine(Line(BandBrush(reading.Band), 5, round: false), At(MiddleX, track), At(to, track));
 
             // Which way it rolls: an arrow's head at the end of the bar.
-            var ahead = speed > 0 ? 1 : -1;
+            var ahead = speed > 0 ? -1 : 1; // forward is to the left
             dc.DrawGeometry(Ink, null, Polygon([At(to, track - 6), At(to, track + 6), At(to + (ahead * 9), track)]));
         }
 
@@ -1388,7 +1388,7 @@ public sealed class WheelSchematic : FrameworkElement
 
         // The lean, above its scale, between the two rings.
         var top = At(Centres[2]).Y - ((LeanRadius + 9) * _scale);
-        var between = At(Centres[0]).X - At(Centres[1]).X - (2 * ring) - 16;
+        var between = At(Centres[1]).X - At(Centres[0]).X - (2 * ring) - 16;
         var note = Math.Abs(_leanRead ?? 0) * LeanGain > MostLean ? "more than is drawn" : string.Create(culture, $"drawn {LeanGain:0}× larger");
         var said = _leanText.Length > 0 ? Text($"{_leanText} · {note}", LabelFontSize, Subtle) : Text($"lean {note}", LabelFontSize, Subtle);
         if (said.Width <= between && Free(said, (_size.Width - said.Width) / 2, top - said.Height - 2))
@@ -1428,15 +1428,15 @@ public sealed class WheelSchematic : FrameworkElement
         var scaleY = (FloorY + 23) * _scale;
         var back = Text("back", LabelFontSize, Subtle);
         var forward = Text("forward", LabelFontSize, Subtle);
-        PutIfFree(back, ((MiddleX - FloorScale - 8) * _scale) - back.Width, scaleY - (back.Height / 2));
-        PutIfFree(forward, (MiddleX + FloorScale + 8) * _scale, scaleY - (forward.Height / 2));
+        PutIfFree(forward, ((MiddleX - FloorScale - 8) * _scale) - forward.Width, scaleY - (forward.Height / 2));
+        PutIfFree(back, (MiddleX + FloorScale + 8) * _scale, scaleY - (back.Height / 2));
 
         var told = live ? Feed?.Now : null;
         var rate = told is null ? string.Empty : told.Fast ? string.Create(culture, $", {1 / told.Interval:0} readings a second") : ", 5 readings a second";
-        var view = Text("From its right" + rate, LabelFontSize, Subtle);
+        var view = Text("From its left" + rate, LabelFontSize, Subtle);
         if (view.Width + 14 > left)
         {
-            view = Text("From its right", LabelFontSize, Subtle);
+            view = Text("From its left", LabelFontSize, Subtle);
         }
 
         if (view.Width + 14 <= left)

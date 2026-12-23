@@ -9,7 +9,7 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **The wheel drawing, made again**: in the Wheels panel the robot is now drawn to scale from its right side, and each reaction wheel once more as seen along its axle from its motor. Every wheel turns the way and as fast as the
+- **The wheel drawing, made again**: in the Wheels panel the robot is now drawn to scale from its left side (the belt's), and each reaction wheel once more as seen along its axle from its motor. Every wheel turns the way and as fast as the
   real one (a fast wheel blurs), the arrow at a motor is its push (the firmware's command where the fast data gives it), the belt, both pulleys and the floor run with the drive wheel, and the body leans front to back, 4 times
   larger, which the drawing says. With the fast data a standing robot's small corrections show; without data nothing moves. Bands, peaks and numbers are as before. Measured in the simulator through a whole test pattern:
   144 pictures a second on a 144 Hz display, 0.3 ms a picture, and no command, stop or telemetry later for it ([decision 54](docs/development/decisions.md)).
@@ -85,6 +85,7 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **The robot is the right way round in every picture**: its control board is at the back and its belt on the left. It was drawn with the board in front, which had been a guess. The wheels did not change places: A is in front, B behind.
 - **Changing the theme while the app runs** left the window's background in the old theme (a dark theme on a light ground), left the whole window in the old theme when Windows itself changed, and left a primary button dark on
   dark. All three are mended ([decision 55](docs/development/decisions.md)).
 - The simulated unicycle could hand two frames of fast data on in the wrong order on a busy PC; the app then counted 31 frames as lost and asked for 25 a second.

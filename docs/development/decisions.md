@@ -709,6 +709,9 @@ run that a rule stopped looks the same from that distance.
 
 ## 54. The wheel drawing is a drawing to scale that moves only as the data says (2026-12-22)
 
+*Changed the same day (S29, the owner: the control board is at the back): the belt is on the robot's left, so the drawing is now seen from its **left**, the front on
+the left: wheel A at the left, B at the right, forward to the left, the drive wheel anticlockwise when it rolls forward. Where the text below says right it was the view before.*
+
 The owner's order (S28): the drawing in the Wheels panel looked like an icon; make it a precise, living engineering drawing, calm, with no
 decoration without meaning. It replaces the flat drawing of decision 40; the bands, the peaks, the numbers, the firmware's ticks, the words
 for a screen reader and the rules for who stops where are that decision's, unchanged.

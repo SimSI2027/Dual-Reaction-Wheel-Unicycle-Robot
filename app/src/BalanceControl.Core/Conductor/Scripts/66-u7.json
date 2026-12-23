@@ -6,7 +6,7 @@
   "needs": "Soft mat, 2 m clear, safety glasses. Robot connected, battery at least 24 V. Hands free: use voice or the big buttons. Settings, Experimental: Open firmware 2.x on.",
   "steps": [
     { "id": "prep", "say": "Clear two metres around the mat. Put your safety glasses on.", "show": "Nobody else in the room. Hair, sleeves and cables away from the reaction wheels." },
-    { "id": "lie", "say": "Lay the robot on its front, switched on, hands off.", "check": "settings-read", "auto": true },
+    { "id": "lie", "say": "Lay the robot on its back, switched on, hands off.", "check": "settings-read", "auto": true },
     { "id": "point1", "say": "Hold it where it feels weightless, still for ten seconds. Say done.", "show": "The balance point, first of three holds. If the app has it already from today, skip the three.", "check": "record-point" },
     { "id": "point2", "say": "Lay it down, lift it again, hold ten seconds. Say done.", "show": "The second of three holds.", "check": "record-point" },
     { "id": "point3", "say": "And a third time. Ten seconds. Then say done.", "check": "record-point" },
@@ -16,13 +16,13 @@
     { "id": "run1.settle", "say": "Hands off. Wait until it stands calmly.", "check": "running" },
     { "id": "run1.left", "say": "At the computer: press the button, 90 degrees left. Watch it turn.", "check": "running" },
     { "id": "run1.watch", "say": "Let it stand to the end.", "check": "run-over", "auto": true },
-    { "id": "run1.after", "say": "It is down. Lay it on its front, hands off.", "show": "If it still runs its wheels: switch it off.", "check": "settings-read", "auto": true },
+    { "id": "run1.after", "say": "It is down. Lay it on its back, hands off.", "show": "If it still runs its wheels: switch it off.", "check": "settings-read", "auto": true },
     { "id": "run2.arm", "say": "At the computer: press Arm. Confirm each point. Then press Enter.", "show": "Arming needs that key press. Nothing you say can arm the robot or begin a run.", "check": "armed", "auto": true },
     { "id": "run2.hold", "say": "Hold it upright, quite still. At the tone, let go at once.", "show": "At its balance point. It starts by itself once it is held still. Both hands on the plate, away from the reaction wheels.", "check": "running", "auto": true },
     { "id": "run2.settle", "say": "Hands off. Wait until it stands calmly.", "check": "running" },
     { "id": "run2.right", "say": "At the computer: press the button, 90 degrees right. Watch it turn.", "check": "running" },
     { "id": "run2.watch", "say": "Let it stand to the end.", "check": "run-over", "auto": true },
-    { "id": "run2.after", "say": "It is down. Lay it on its front, hands off.", "show": "If it still runs its wheels: switch it off.", "check": "settings-read", "auto": true },
+    { "id": "run2.after", "say": "It is down. Lay it on its back, hands off.", "show": "If it still runs its wheels: switch it off.", "check": "settings-read", "auto": true },
     { "id": "confirm", "say": "A quarter turn each time? Done for yes, skip for no." },
     { "id": "end", "say": "That was the last one. Switch it off." }
   ]

@@ -26,7 +26,7 @@ public interface ISimulatedDevice : IDisposable
 /// <summary>Where the simulated unicycle is.</summary>
 public enum UnicyclePosture
 {
-    /// <summary>On its front on the floor, as the real one rests (sideways 1.7°, front to back about -95°).</summary>
+    /// <summary>On its back on the floor, as the real one rests (sideways 1.7°, front to back about -95°).</summary>
     Lying,
 
     /// <summary>In the owner's hands.</summary>

@@ -145,7 +145,7 @@ export class Scene {
   /** From behind, its left is on the left. */
   look(behind) {
     this.behind = behind;
-    this.camera.position.copy(this.controls.target).add(new THREE.Vector3(behind ? -0.52 : 0.52, 0.2, behind ? 0.3 : 0.38));
+    this.camera.position.copy(this.controls.target).add(new THREE.Vector3(behind ? -0.52 : 0.52, 0.2, behind ? -0.3 : -0.38)); // from its left, the belt's side
     this.controls.update();
   }
 

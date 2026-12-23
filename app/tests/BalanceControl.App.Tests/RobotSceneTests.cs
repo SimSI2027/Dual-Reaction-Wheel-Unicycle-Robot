@@ -105,6 +105,13 @@ public sealed class RobotSceneTests
         Assert.Equal((0.866, -0.866), (Math.Round(a.X, 3), Math.Round(b.X, 3)));
         Assert.Equal((0.5, 0.5), (Math.Round(a.Z, 3), Math.Round(b.Z, 3)));
 
+        // The control board is at the back and the belt on the left (the owner, 2026-12-22): the drive's pulley is outside the left plate, and what
+        // stands higher than the plates is behind the middle.
+        Assert.InRange(Hub("Drive pulley").Y, RobotShape.PlateHalfGap, RobotShape.PlateHalfGap + 20);
+        var top = model.Parts.Where(p => p.Owner.Length == 0).SelectMany(p => p.Mesh.Positions).Where(p => p.Z < RobotShape.PlateTop && p.Z > RobotShape.PlateTop - 20 && Math.Abs(p.Y) > RobotShape.PlateHalfGap + 5).ToList();
+        Assert.NotEmpty(top); // the board is the one thing up there that is wider than the plates
+        Assert.True(top.Max(p => p.X) < 0, $"the board reaches to {top.Max(p => p.X)}");
+
         var points = model.Parts.Where(p => p.Owner == "Reaction wheel A" && !p.IsMark).SelectMany(p => p.Mesh.Positions).ToList();
         Assert.Equal(RobotShape.ReactionWheelRadius, points.Max(p => Math.Sqrt((p.X * p.X) + (p.Y * p.Y))), 1.0);
         Assert.InRange(model.Parts.Sum(p => p.Mesh.TriangleIndices.Count / 3), 1000, 60000); // light enough for any PC

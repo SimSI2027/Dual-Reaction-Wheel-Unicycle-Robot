@@ -1,4 +1,4 @@
-"""Finishes what build_robot.py rendered: one animated picture from the turntable's frames, and no metadata in any picture.
+"""Finishes what build_robot.py rendered: one animated picture from the turntable's frames, the demo page's preview, and no metadata in any picture.
 
     python model/finish_pictures.py
 
@@ -26,6 +26,15 @@ def turntable():
     print(f"{len(frames)} frames, {os.path.getsize(out) // 1024} KB: {os.path.relpath(out, HERE)}")
 
 
+def preview():
+    path = os.path.join(HERE, "renders", "preview.png")
+    if os.path.exists(path):
+        with Image.open(path) as picture:
+            picture.convert("RGB").save(os.path.join(HERE, "..", "web", "site", "preview.jpg"), quality=88, optimize=True)
+        os.remove(path)
+        print("web/site/preview.jpg")
+
+
 def without_metadata():
     paths = glob.glob(os.path.join(HERE, "renders", "*.png")) + glob.glob(os.path.join(HERE, "export", "app", "*.png"))
     for path in sorted(paths):
@@ -40,4 +49,5 @@ def without_metadata():
 
 if __name__ == "__main__":
     turntable()
+    preview()
     without_metadata()

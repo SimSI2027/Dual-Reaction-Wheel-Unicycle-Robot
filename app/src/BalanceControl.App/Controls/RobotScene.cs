@@ -64,9 +64,9 @@ public sealed partial class RobotScene : FrameworkElement
     public static readonly DependencyProperty FromBehindProperty = DependencyProperty.Register(
         nameof(FromBehind), typeof(bool), typeof(RobotScene), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
 
-    /// <summary>Where the picture is seen from, always a little above it and from the same side: in front of the robot, or behind it.</summary>
-    internal static readonly Camera InFront = new(-38, 17);
-    internal static readonly Camera Behind = new(-142, 17);
+    /// <summary>Where the picture is seen from, always a little above it and from the robot's left, the belt's side: in front of it, or behind it.</summary>
+    internal static readonly Camera InFront = new(38, 17);
+    internal static readonly Camera Behind = new(142, 17);
 
     /// <summary>An arrow reaches its full length (<see cref="FullSweep"/>) at this push; shorter ones grow with its square root, so that a small push still shows.</summary>
     internal const double FullPush = AxesMonitor.FullPush;
@@ -480,7 +480,7 @@ public sealed partial class RobotScene : FrameworkElement
 
     /// <summary>
     /// Two upright plates side by side with the drive wheel between them; the two reaction wheels pass through both, like a roof; a motor at each hub;
-    /// the belt outside the right plate; the board on top at the front. Drawn from far to near: what reaches out beyond the far plate, the far plate,
+    /// the belt outside the left plate; the board on top at the back (the owner, 2026-12-22). Drawn from far to near: what reaches out beyond the far plate, the far plate,
     /// what is between the two, the near plate, what reaches out beyond it.
     /// </summary>
     private void DrawRobot(DrawingContext dc, View view, Func<Vector3D, Vector3D> body)
@@ -497,9 +497,9 @@ public sealed partial class RobotScene : FrameworkElement
         double Depth(Vector3D p) => Vector3D.DotProduct(body(p), view.Camera.Toward);
         var near = Depth(Y) >= Depth(-Y) ? 1 : -1; // the plate towards the viewer: 1 is the robot's left one
 
-        if (near > 0)
+        if (near < 0)
         {
-            DrawBelt(dc, view, body); // the belt is on the robot's right
+            DrawBelt(dc, view, body); // the belt is on the robot's left
         }
 
         foreach (var wheel in wheels.OrderBy(w => Depth(w.Hub)))
@@ -524,7 +524,7 @@ public sealed partial class RobotScene : FrameworkElement
         }
 
         DrawPlate(dc, view, body, near * Gap);
-        if (near < 0)
+        if (near > 0)
         {
             DrawBelt(dc, view, body);
         }
@@ -566,13 +566,13 @@ public sealed partial class RobotScene : FrameworkElement
         }
     }
 
-    /// <summary>One side plate: the lower corners and the upper rear corner cut, a step at the upper front for the board, and the two openings the reaction wheels and their motors sit in.</summary>
+    /// <summary>One side plate: the lower corners and the upper front corner cut, a step at the upper rear for the board, and the two openings the reaction wheels and their motors sit in.</summary>
     private void DrawPlate(DrawingContext dc, View view, Func<Vector3D, Vector3D> body, double y)
     {
         const double L = RobotShape.PlateHalfLength, Low = RobotShape.PlateBottom, Top = RobotShape.PlateTop, Cut = RobotShape.PlateCornerCut;
         const double Foot = RobotShape.PlateFootCutLength, Rise = RobotShape.PlateFootCutHeight, Step = RobotShape.PlateNotchLength, Depth = RobotShape.PlateNotchDepth;
         Geometry Shape(IEnumerable<(double X, double Z)> points) => View.Polygon([.. points.Select(p => view.At(body(new Vector3D(p.X, y, p.Z))))]);
-        var plate = Shape([(-L + Foot, Low), (L - Foot, Low), (L, Low + Rise), (L, Top - Depth), (L - Step, Top - Depth), (L - Step, Top), (-L + Cut, Top), (-L, Top - Cut), (-L, Low + Rise)]);
+        var plate = Shape([(L - Foot, Low), (-L + Foot, Low), (-L, Low + Rise), (-L, Top - Depth), (-L + Step, Top - Depth), (-L + Step, Top), (L - Cut, Top), (L, Top - Cut), (L, Low + Rise)]);
         foreach (var side in new[] { 1, -1 })
         {
             plate = Geometry.Combine(plate, Shape(Opening(side)), GeometryCombineMode.Exclude, null);
@@ -595,10 +595,10 @@ public sealed partial class RobotScene : FrameworkElement
         return shape.Select(p => (hubX + (p.U * along.X) + (p.V * outward.X), hubZ + (p.U * along.Z) + (p.V * outward.Z)));
     }
 
-    /// <summary>The belt outside the right plate: the pulley on the wheel's axle, the small one on the motor above it. A line on each shows the drive wheel's turning: the plates hide its hub.</summary>
+    /// <summary>The belt outside the left plate: the pulley on the wheel's axle, the small one on the motor above it. A line on each shows the drive wheel's turning: the plates hide its hub.</summary>
     private void DrawBelt(DrawingContext dc, View view, Func<Vector3D, Vector3D> body)
     {
-        var (low, high) = ((Z * RobotShape.DriveWheelRadius) - (Y * BeltOut), (Z * DriveMotorHeight) - (Y * BeltOut));
+        var (low, high) = ((Z * RobotShape.DriveWheelRadius) + (Y * BeltOut), (Z * DriveMotorHeight) + (Y * BeltOut));
         Point[] Loop(Vector3D centre, double radius) => [.. Ring(centre, X, Z, radius, 32).Select(p => view.At(body(p)))];
         dc.DrawGeometry(null, Round(Wheel, Math.Max(1.5, 2.6 * view.Scale)), View.Polygon(Hull([.. Loop(low, WheelPulley + 1.5), .. Loop(high, MotorPulley + 1.5)])));
         foreach (var (centre, radius, turns) in new[] { (low, WheelPulley, 1.0), (high, MotorPulley, PulleyRatio) })
@@ -610,10 +610,10 @@ public sealed partial class RobotScene : FrameworkElement
         }
     }
 
-    /// <summary>The control board on top, in the step at the front of the plates: wider than the two plates, on four posts.</summary>
+    /// <summary>The control board on top, in the step at the back of the plates: wider than the two plates, on four posts.</summary>
     private void DrawBoard(DrawingContext dc, View view, Func<Vector3D, Vector3D> body, int near)
     {
-        const double From = RobotShape.PlateHalfLength - RobotShape.PlateNotchLength + 5, To = RobotShape.PlateHalfLength - 5, Half = RobotShape.PlateHalfGap + 14;
+        const double From = -RobotShape.PlateHalfLength + 5, To = -RobotShape.PlateHalfLength + RobotShape.PlateNotchLength - 5, Half = RobotShape.PlateHalfGap + 14;
         const double Seat = RobotShape.PlateTop - RobotShape.PlateNotchDepth, Under = RobotShape.PlateTop - 30, Over = RobotShape.PlateTop - 15;
         var post = Round(BodyEdge, Math.Max(1.5, 2.5 * view.Scale));
         foreach (var x in new[] { From + 6, To - 6 })
@@ -666,7 +666,7 @@ public sealed partial class RobotScene : FrameworkElement
 
     private void DrawArrows(DrawingContext dc, View view, Func<Vector3D, Vector3D> body)
     {
-        var side = Y * -(RobotShape.PlateHalfGap + 26); // outside the belt
+        var side = Y * (RobotShape.PlateHalfGap + 26); // outside the belt
         Arrow(dc, view, body, (Z * RobotShape.DriveWheelRadius) + side, Z, X, RobotShape.DriveWheelRadius + 15, _shown[3], Pitch, PitchSoft);
         Arrow(dc, view, body, Z * (RobotShape.PlateTop - 50), Z, Y, 64, _shown[2], Roll, RollSoft); // over the top of the plates
         Arrow(dc, view, body, Z * TurnHeight, view.Camera.Nearest, Vector3D.CrossProduct(Z, view.Camera.Nearest), TurnRadius, _shown[4], Yaw, YawSoft);
@@ -720,7 +720,7 @@ public sealed partial class RobotScene : FrameworkElement
         var (forward, up) = (RobotShape.PlateHalfLength + 36, RobotShape.ReactionWheelHeight + 16); // outside the plates, level with each wheel's motor
         Centred("A", body((X * forward) + (Z * up)), Plumb, bold: true);
         Centred("B", body((X * -forward) + (Z * up)), Plumb, bold: true);
-        Outward("Sideways", Y * -(FloorRadius + 6), Roll);
+        Outward("Sideways", Y * (FloorRadius + 6), Roll);
         Outward("Front to back", X * ((FloorRadius + 6) * Math.Sign(view.Camera.Nearest.X)), Pitch); // at the near end of its line
         Centred("Turning", body(Z * (PlumbTop + 4)), Yaw, bold: true, lift: true);
 

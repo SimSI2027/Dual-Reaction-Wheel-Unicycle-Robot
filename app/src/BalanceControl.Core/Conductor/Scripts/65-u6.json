@@ -6,7 +6,7 @@
   "needs": "Soft mat, 2 m clear, safety glasses. Robot connected, battery at least 24 V. Hands free: use voice or the big buttons.",
   "steps": [
     { "id": "prep", "say": "Clear two metres around the mat. Put your safety glasses on.", "show": "Nobody else in the room. Hair, sleeves and cables away from the reaction wheels." },
-    { "id": "lie", "say": "Lay the robot on its front, switched on, hands off.", "check": "settings-read", "auto": true },
+    { "id": "lie", "say": "Lay the robot on its back, switched on, hands off.", "check": "settings-read", "auto": true },
     { "id": "point1", "say": "Hold it where it feels weightless, still for ten seconds. Say done.", "show": "The balance point, first of three holds. If the app has it already from today, skip the three.", "check": "record-point" },
     { "id": "point2", "say": "Lay it down, lift it again, hold ten seconds. Say done.", "show": "The second of three holds.", "check": "record-point" },
     { "id": "point3", "say": "And a third time. Ten seconds. Then say done.", "check": "record-point" },
@@ -21,7 +21,7 @@
     { "id": "right2", "say": "Arrow right again.", "check": "running" },
     { "id": "right3", "say": "And a third time, right.", "check": "running" },
     { "id": "watch", "say": "Keys released. Let it stand to the end.", "check": "run-over", "auto": true },
-    { "id": "after", "say": "It is down. Lay it on its front, hands off.", "show": "If it still runs its wheels: switch it off.", "check": "settings-read", "auto": true },
+    { "id": "after", "say": "It is down. Lay it on its back, hands off.", "show": "If it still runs its wheels: switch it off.", "check": "settings-read", "auto": true },
     { "id": "confirm", "say": "Did it turn each time? Done for yes, skip for no." },
     { "id": "end", "say": "That was the last one. Switch it off." }
   ]

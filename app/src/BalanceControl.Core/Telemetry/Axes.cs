@@ -239,14 +239,14 @@ public static class RobotShape
     public const double PlateBottom = 23;
     public const double PlateTop = 179;
 
-    /// <summary>The upper rear corner is cut off at 45 degrees.</summary>
+    /// <summary>The upper front corner is cut off at 45 degrees.</summary>
     public const double PlateCornerCut = 34;
 
     /// <summary>Both lower corners are cut off: this far along the lower edge, and this far up.</summary>
     public const double PlateFootCutLength = 36;
     public const double PlateFootCutHeight = 26;
 
-    /// <summary>The step at the upper front, where the control board sits.</summary>
+    /// <summary>The step at the upper rear, where the control board sits: it is at the back (the owner, 2026-12-22).</summary>
     public const double PlateNotchLength = 60;
     public const double PlateNotchDepth = 42;
     public const double ReactionWheelRadius = 47.5;

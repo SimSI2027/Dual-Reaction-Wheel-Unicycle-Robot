@@ -12,7 +12,7 @@ Our own pictures of the robot, built from numbers: a Blender script, the sizes i
 |---|---|
 | [`dimensions.json`](dimensions.json) | **the one place for every size**, in millimetres, each marked measured or assumed |
 | [`build_robot.py`](build_robot.py) | builds the robot in Blender from those sizes, lights it and renders it |
-| [`finish_pictures.py`](finish_pictures.py) | puts the turntable's frames into one animated picture and removes the metadata Blender writes into the pictures |
+| [`finish_pictures.py`](finish_pictures.py) | puts the turntable's frames into one animated picture, makes the demo page's preview (`web/site/preview.jpg`) and removes the metadata Blender writes into the pictures |
 | `renders/robot-hero-dark.png`, `robot-hero-light.png` | the robot alone, on the brand's graphite and on a light ground (1600 × 1200) |
 | `renders/robot-axes-dark.png`, `robot-axes-light.png` | the same with the three axes: the two lines it can fall along, the rings at 2°, 5° and 8° of lean, true vertical, and one arrow for each axis |
 | `renders/robot-turntable.webp` | once round, 120 frames, the wheels turning the way they did while the real robot stood, slower than there so that the way shows |
@@ -23,7 +23,10 @@ On the app's Robot page the robot is this model (`RobotScene.Solid.cs` reads `ro
 
 ## Every size is assumed until it is measured
 
-**The robot without its shrouds, not too detailed.** Two upright aluminium plates side by side, about 154 mm long and 156 mm high, with cut corners and a step at the upper front; the drive wheel between them at the bottom, like a small bicycle wheel (a narrow black tyre, round in section, with a light tread, on a grey rim; S28), driven by a belt from a white pulley on its axle; two clear reaction wheels about 95 mm across, each on three arms like a Y, leaning like a roof (tops together) through openings in both plates, each with its motor at the hub; the control board on top, in the step. **Everything else is a guess that looks right**: the battery, the screws and spacers, what is on the board, which end is the front and which side the belt is on.
+**The robot without its shrouds, not too detailed.** Two upright aluminium plates side by side, about 154 mm long and 156 mm high, with cut corners and a step at the upper rear; the drive wheel between them at the bottom, like a small bicycle wheel (a narrow black tyre, round in section, with a light tread, on a grey rim; S28), driven by a belt from a white pulley on its axle; two clear reaction wheels about 95 mm across, each on three arms like a Y, leaning like a roof (tops together) through openings in both plates, each with its motor at the hub; the control board on top, in the step. **Everything else is a guess that looks right**: the battery, the screws and spacers, what is on the board.
+
+**Which end is the front** (the owner, 2026-12-22): the control board is at the **back**, forward is the opposite end. Until then the pictures had the board in front, which was an assumption (S27). The body was turned half round as one piece, not mirrored, so the belt is on the robot's **left**; the reaction wheels stayed where the recordings have them, A in front and B behind.
+The recordings agree: at rest the robot lies on its back, and there the front-to-back angle reads about -95°. It reads about +1° when the robot stands, and more when it leans forward (in every recorded run the drive wheel follows a positive lean forwards), so at rest it is tipped some 95° backwards. The model itself would lie flat on its rear edges at 90°; the few degrees more are parts, a sensor's seat and a mat that nobody measured. The last check is bench day 8's first forward drive: the robot must move away from the board's end.
 
 **Where the pictures and the owner's list differed, the pictures won** (work order S27). The list (S24) had one flat plate of about 182 x 181 mm and reaction wheels of about 157 mm. The photographs show two upright plates, and wheels of about 95 mm; the robot is about 181 mm high over all, and about 157 mm is what the whole robot measures across when seen from above. For the owner to confirm with a ruler; until then every such number says "by the pictures".
 
@@ -43,10 +46,10 @@ The wheels are clear, so they are made to show on a light and on a dark ground: 
 | `plate_thickness` | 3 | **assumed** | the app's drawing and the renders |  |
 | `plate_bottom` | 23 | **assumed** | the app's drawing and the renders | The plates' lower edge above the floor: the drive wheel reaches out below them. By the pictures. |
 | `plate_top` | 179 | **assumed** | the app's drawing and the renders | The plates' upper edge above the floor. The robot is about 181 or 182 mm high over all (the owner's word, work order S24). |
-| `plate_corner_cut` | 34 | **assumed** | the app's drawing and the renders | The upper rear corner is cut off at 45 degrees. By the pictures; which end is the front is assumed. |
+| `plate_corner_cut` | 34 | **assumed** | the app's drawing and the renders | The upper front corner is cut off at 45 degrees. By the pictures; the board's end is the back (the owner, 2026-12-22). |
 | `plate_foot_cut_length` | 36 | **assumed** | the app's drawing and the renders | Both lower corners are cut off: this far along the lower edge. By the pictures. |
 | `plate_foot_cut_height` | 26 | **assumed** | the app's drawing and the renders | And this far up the front and the rear edge. |
-| `plate_notch_length` | 60 | **assumed** | the app's drawing and the renders | The step at the upper front, where the control board sits. By the pictures; which end is the front is assumed. |
+| `plate_notch_length` | 60 | **assumed** | the app's drawing and the renders | The step at the upper rear, where the control board sits. By the pictures; the board's end is the back (the owner, 2026-12-22). |
 | `plate_notch_depth` | 42 | **assumed** | the app's drawing and the renders |  |
 | `reaction_wheel_radius` | 47.5 | **assumed** | the app's drawing and the renders | About 95 mm across. By the pictures, against the drive wheel and the plates. The work order said about 157 mm; in the pictures that is the circle round the whole robot seen from above, not a wheel (S27; for the owner to confirm with a ruler). |
 | `reaction_wheel_width` | 6 | **assumed** | the app's drawing and the renders |  |
@@ -57,7 +60,7 @@ The wheels are clear, so they are made to show on a light and on a dark ground: 
 | `sensor_height` | 165 | measured | the renders and the app's solid model | Bench day 2, 2026-12-19: 165 and 165 mm above the floor; perhaps to the large chip 2 cm beside the sensor. |
 | `board_length` | 56 | **assumed** | the renders and the app's solid model | Across the robot: wider than the two plates. |
 | `board_width` | 50 | **assumed** | the renders and the app's solid model |  |
-| `battery_length` | 60 | **assumed** | the renders and the app's solid model | Between the plates, at the top behind the board. |
+| `battery_length` | 60 | **assumed** | the renders and the app's solid model | Between the plates, at the top in front of the board. |
 | `battery_width` | 22 | **assumed** | the renders and the app's solid model |  |
 | `battery_height` | 34 | **assumed** | the renders and the app's solid model |  |
 | `motor_radius` | 18 | **assumed** | the renders and the app's solid model | The two reaction wheel motors, at the hubs: wider than the gap between the plates, so each sits in a window. |
@@ -71,6 +74,7 @@ The wheels are clear, so they are made to show on a light and on a dark ground: 
 | `belt_width` | 6 | **assumed** | the renders and the app's solid model |  |
 
 Two sizes are measured so far: the drive wheel's and the sensor's height (bench day 2).
+
 ## When a size has been measured
 
 1. Put the value into `dimensions.json` and set `"measured": true`.
@@ -88,11 +92,11 @@ $blender = Join-Path $env:ProgramFiles "Blender Foundation\Blender 5.2\blender.e
 .\.venv\Scripts\python.exe model/finish_pictures.py                         # after the turntable's frames
 ```
 
-`--what` takes any of `hero`, `axes`, `turntable`, `app`, `glb`. With a graphics card Cycles uses OptiX, and the script says so ("RENDERS WITH OPTIX"). The script prints the list of assumed sizes each time it runs.
+`--what` takes any of `hero`, `axes`, `turntable`, `app`, `glb`, `preview`. With a graphics card Cycles uses OptiX, and the script says so ("RENDERS WITH OPTIX"). The script prints the list of assumed sizes each time it runs.
 
 ## Rules for the pictures
 
 - The robot has no colour of its own. Colour is kept for the three axes, and the script shows those colours exactly as the [brand](../docs/design/BRAND.md) names them, whatever the light.
-- Seen from the front right and a little above, as the app draws it, so that both directions of falling show.
+- Seen from the front left (the belt's side) and a little above, as the app draws it, so that both directions of falling show.
 - A picture that explains says what is drawn larger than it is: the rings on the floor are where the robot's weight lies at 2°, 5° and 8° of lean, drawn four times larger, as in the app.
 - What is assumed is said under the picture wherever it is used.

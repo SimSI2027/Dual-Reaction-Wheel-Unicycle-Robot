@@ -221,7 +221,7 @@ public sealed class UnicycleProtocolTests
         Assert.Equal(Posture.Unknown, Uni.Classify(3.0, null));
         Assert.Equal(Posture.Upright, Uni.Classify(3.0, 1.0));
         Assert.Equal(Posture.Tilted, Uni.Classify(3.0, 12.0));
-        Assert.Equal(Posture.Side, Uni.Classify(1.7, -95.0)); // on its front, sideways angle near its zero
+        Assert.Equal(Posture.Side, Uni.Classify(1.7, -95.0)); // on its back, sideways angle near its zero
         Assert.Equal(Posture.Side, Uni.Classify(1.7, 179.0));
     }
 

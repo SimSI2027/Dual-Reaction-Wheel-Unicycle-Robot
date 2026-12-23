@@ -31,27 +31,27 @@ public sealed class WheelDisplayTests
         Assert.Equal(-WheelSchematic.Sweep, WheelSchematic.DialAngle(-500, 120));
         Assert.Equal(0, WheelSchematic.DialAngle(5, 0));
 
-        // The drive wheel's scale is straight, under the floor: forward to the right.
-        Assert.Equal(WheelSchematic.FloorScale / 2, WheelSchematic.FloorOffset(20, 40));
-        Assert.Equal(-WheelSchematic.FloorScale, WheelSchematic.FloorOffset(-90, 40));
+        // The drive wheel's scale is straight, under the floor: forward to the left.
+        Assert.Equal(-WheelSchematic.FloorScale / 2, WheelSchematic.FloorOffset(20, 40));
+        Assert.Equal(WheelSchematic.FloorScale, WheelSchematic.FloorOffset(-90, 40));
         Assert.Equal(0, WheelSchematic.FloorOffset(5, 0));
     }
 
     /// <summary>
-    /// The robot from its right side, the front on the right, and beside it each reaction wheel seen along its axle from its motor: A, in
-    /// front, on the right, B on the left, at the same height, mirrored about the middle; the drive wheel's axle in the middle, below both.
-    /// A positive reading turns a reaction wheel anticlockwise seen from there, and the drive wheel clockwise: forward (model/README.md).
+    /// The robot from its left side, the front on the left, and beside it each reaction wheel seen along its axle from its motor: A, in
+    /// front, on the left, B on the right, at the same height, mirrored about the middle; the drive wheel's axle in the middle, below both.
+    /// A positive reading turns a reaction wheel anticlockwise seen from there, and the drive wheel too: forward, seen from the left (model/README.md).
     /// </summary>
     [Fact]
     public void The_drawing_has_the_robots_layout_and_its_real_directions()
     {
         var (a, b, drive) = (WheelSchematic.Centres[0], WheelSchematic.Centres[1], WheelSchematic.Centres[2]);
         Assert.Equal(a.Y, b.Y);
-        Assert.True(a.X > b.X);
+        Assert.True(a.X < b.X);
         Assert.Equal(WheelSchematic.DesignWidth, a.X + b.X);
         Assert.Equal(WheelSchematic.DesignWidth / 2, drive.X);
         Assert.True(drive.Y > a.Y + 100);
-        Assert.Equal([-1, -1, 1], WheelSchematic.Way);
+        Assert.Equal([-1, -1, -1], WheelSchematic.Way);
         Assert.Equal(RobotShape.DriveWheelRadius * WheelSchematic.PerMillimetre, 380 - drive.Y, 6); // the tyre stands on the floor line
     }
 
@@ -77,16 +77,16 @@ public sealed class WheelDisplayTests
             Run(fast, 2);
             Assert.Equal(2 * slow.RotorRate(0), fast.RotorRate(0), 3);
 
-            // Forward: the drive wheel turns clockwise seen from the right, its pulleys with it, and the floor's marks pass to the back.
+            // Forward: the drive wheel turns anticlockwise seen from the left, its pulleys with it, and the floor's marks pass to the back.
             var rolling = Shown(Frame(0, 0, 12));
             Run(rolling, 2);
-            Assert.Equal(12 * RunTrack.DriveTurnsPerUnit, rolling.RotorRate(2), 3);
+            Assert.Equal(-12 * RunTrack.DriveTurnsPerUnit, rolling.RotorRate(2), 3);
             var at = rolling.FloorSlide;
             rolling.Step(1 / 60.0);
-            Assert.True(rolling.FloorSlide < at);
+            Assert.True(rolling.FloorSlide > at);
             var back = Shown(Frame(0, 0, -12));
             Run(back, 2);
-            Assert.Equal(-12 * RunTrack.DriveTurnsPerUnit, back.RotorRate(2), 3);
+            Assert.Equal(12 * RunTrack.DriveTurnsPerUnit, back.RotorRate(2), 3);
         }
         finally
         {
@@ -126,7 +126,7 @@ public sealed class WheelDisplayTests
 
             Assert.Equal(-0.5 * RunTrack.ReactionTurnsPerUnit, drawing.RotorRate(0), 2);
             Assert.Equal(0.25 * RunTrack.ReactionTurnsPerUnit, drawing.RotorRate(1), 2);
-            Assert.Equal(0.25 * RunTrack.DriveTurnsPerUnit, drawing.RotorRate(2), 3);
+            Assert.Equal(-0.25 * RunTrack.DriveTurnsPerUnit, drawing.RotorRate(2), 3);
             Assert.InRange(drawing.RotorAngle(0), 1, 359);
 
             // The motors' commands are their push, apart from the speed: A pushes half, the drive motor half the other way.

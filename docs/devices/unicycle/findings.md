@@ -48,6 +48,8 @@ In the source B controls the drive wheel (front to back) and A the reaction whee
 
 That gives a test without power or motion: look at how the robot lies. **Result (same day): the owner
 says it lies on its front, with B near -93°, so the first row applies.**
+*(Corrected by the owner on 2026-12-22: the control board is at the robot's back, and this is lying on its **back**. That fits the sign, B grows when it leans
+forward. The row and its meaning stay as they are.)*
 
 | Drive wheel's axle | It lies on its | Then B is | Meaning |
 |---|---|---|---|

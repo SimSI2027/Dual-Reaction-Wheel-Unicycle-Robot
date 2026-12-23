@@ -179,8 +179,8 @@ public sealed partial class RobotScene
             body.Children.Add(_clear);
             var all = new Model3DGroup();
             all.Children.Add(new AmbientLight(Color.FromRgb(0x66, 0x68, 0x6C)));
-            all.Children.Add(new DirectionalLight(Color.FromRgb(0xC4, 0xC4, 0xC4), new Vector3D(-0.45, 0.55, -0.75)));
-            all.Children.Add(new DirectionalLight(Color.FromRgb(0x4C, 0x52, 0x5C), new Vector3D(-0.6, -0.7, 0.1)));
+            all.Children.Add(new DirectionalLight(Color.FromRgb(0xC4, 0xC4, 0xC4), new Vector3D(-0.45, -0.55, -0.75)));
+            all.Children.Add(new DirectionalLight(Color.FromRgb(0x4C, 0x52, 0x5C), new Vector3D(-0.6, 0.7, 0.1)));
             all.Children.Add(body);
             _view.Camera = _camera;
             _view.Children.Add(new ModelVisual3D { Content = all });
