@@ -42,6 +42,7 @@ Evidence files under `captures/` and `Vendor/` are local only and not published.
 | 2026-12-11 | The only flash write is the centre set-point from the button menu; BLE tuning tags change RAM only | `0x0800327E` callers | High |
 | 2026-12-11 | Red LED blinks when `bat` < 3.7, steady otherwise; `bat` = PA4 × 2 (6.6/4096 per count) | Control loop, `0x0800156A` | High (logic), medium (per-cell scale) |
 | 2026-12-11 | Balance runs only for roll 60-120°; control loop 100 Hz (TIM1) | `0x080026D6`, `0x0800170C` | High |
+| 2026-12-23 | **Unicycle, over BLE: one frame was not answered in a run, then none of the PC's next 21, stops included, for 30.0 s, until the link dropped; the robot's data went on without a gap.** Firmware 2.1.1 switched its motors off 3.0 s after the last frame it got (reason 7). 2139 frames before it were all answered | Session 2026-12-23-a, run -03; [bench day 8](../firmware/history/BD8-LOG.md) | High (what happened), low (why: perhaps a lost answer to a write with response) |
 
 ## Phase 2 passive analysis (2026-12-10)
 

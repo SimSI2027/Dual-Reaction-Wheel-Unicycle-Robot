@@ -1,5 +1,7 @@
 # Bench day 8: the data day
 
+**Made on 2026-12-23, ended after run 3: [log](history/BD8-LOG.md).** Its approvals are used up.
+
 Rewritten short in F5 (2026-12-23) for open firmware **2.1.1** ([F5-LOG](F5-LOG.md)). The long page it replaces: this file in commit `f00cd1d`.
 What each run is for and how the fit uses it: [DATA-DAY](DATA-DAY.md). Everything you type today: [APPROVALS-DAY-8](APPROVALS-DAY-8.md).
 

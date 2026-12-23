@@ -1,32 +1,33 @@
 # Ledger: Dual-Reaction-Wheel Unicycle Robot
 
 State, next step, limits. **At most about 150 lines: overwrite, do not append.** What is no longer current goes to [history](history/README.md), what was learnt to the [development log](development-log.md).
-Last update: 2026-12-23, session F5. The ledger as it stood until 2026-12-22, word for word, with every session's section (4a to 4w): [LEDGER-2026-12-22](history/LEDGER-2026-12-22.md).
+Last update: 2026-12-23, after bench day 8. The ledger as it stood until 2026-12-22, word for word, with every session's section (4a to 4w): [LEDGER-2026-12-22](history/LEDGER-2026-12-22.md).
 
 ## 1. State now
 
 | | |
 |---|---|
-| **Unicycle** | Switched off. **Open firmware 2.0.3 is on it and stays until bench day 8** (79,360 bytes, SHA-256 `a7037c1743857590e7cd7a9e68fe44d7663f4a9e581b8d56e1c36f6c6e43ddab`). It played the test pattern three times out of three on bench day 7 |
-| **Next firmware** | **2.1.1: 2.1.0 after its review (F5), never on the robot.** 91,128 bytes, SHA-256 `9e0630bda84bc7b962d1e4a84d54effd1e354f770b9de22cd7aceb0944c3f98d`, from `firmware/scripts/fill_and_build.py`. One fault repaired (a wind-up backwards after a sweep cut short), steering in a drive up to 62 (Q63), a little more room for the wheels in a sweep, and a frame that tells what the control law learned and wants. [F5 log](../firmware/F5-LOG.md) |
-| **2.1.0** and **2.0.4**, kept as they are | 2.1.0: 89,360 bytes, `6d86e3fa4a9a0142c1ee5c659ce54435920c9bf0a23b796e2f839101bccb8d91`, commit `82bb1d3`: not to be written, its fault shows in one turn in four. 2.0.4: 81,024 bytes, `c8705674537bc05fbaa31d6115703768aa82c9d1dcd25e37c8c7ee4208853d3e`, commit `5199d94`: 2.0.3's law with fast data. **The way back is 2.0.3** |
+| **Unicycle** | Switched off, USB out. **Open firmware 2.1.1 is on it and stays** (the owner, 2026-12-23): 91,128 bytes, SHA-256 `9e0630bda84bc7b962d1e4a84d54effd1e354f770b9de22cd7aceb0944c3f98d`. Bench day 8: one turn, the data day's pattern twice whole and once for 78 s ([log](../firmware/history/BD8-LOG.md)) |
+| **Open fault** | **In run 3 the PC's frames, its stop among them, no longer reached the robot** while the robot's data went on; the firmware stopped itself after 3.0 s (reason 7). Space and B go the same way. Section 6 |
+| **Next firmware** | none yet: 2.1.2 only if tonight's search finds a clearly better one |
+| **2.1.0** and **2.0.4**, kept as they are | 2.1.0: 89,360 bytes, `6d86e3fa4a9a0142c1ee5c659ce54435920c9bf0a23b796e2f839101bccb8d91`, commit `82bb1d3`: not to be written, its fault shows in one turn in four. 2.0.4: 81,024 bytes, `c8705674537bc05fbaa31d6115703768aa82c9d1dcd25e37c8c7ee4208853d3e`, commit `5199d94`: 2.0.3's law with fast data. **The way back is 2.0.3** (79,360 bytes, `a7037c1743857590e7cd7a9e68fe44d7663f4a9e581b8d56e1c36f6c6e43ddab`) |
 | **App** | 0.6.2 released. On `main`, not released: the pages of 0.7.0, the wheel drawing, the end beep, replay on the Robot page, fast data with the law frame, four experimental settings and the data day's pattern (all off by default) |
 | **Bike** | Works with the app as it was in 0.3.0; later versions have not run on it. Battery and charger need a check |
 | **Demo page** | <https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/>, published from `main` when its checks pass. Any firmware from 2.0.0 on, two side by side, and six real runs |
 
-- **The robot's front** (owner, 2026-12-22): the control board is at the **back**, the belt on the **left**, reaction wheel A in front and B behind. At rest it lies **on its back** (pitch about -95°); the safety texts say so since F5. Bench day 8's first drive is the last check.
-- **Runs are made without the USB cable** (it caused most of the twist), on the same spot of a larger hard floor, the controller in the owner's hand; B is the stop there. **The balance point is a fixed property of the robot**: no holds.
+- **The robot's front** (owner, 2026-12-22): the control board is at the **back**, the belt on the **left**, reaction wheel A in front and B behind. At rest it lies **on its back** (pitch about -95°); the safety texts say so since F5. Whether bench day 8's first drive went that way was not asked.
+- **Runs are made without the USB cable** (it caused most of the twist), on the same spot of a larger hard floor, the owner's wireless keyboard in hand; Space is the stop there (there is no game controller). **The balance point is a fixed property of the robot**: no holds.
 - **Two modes**: `claude` = clean-room, the only one that may change `firmware/`; `.\bench.ps1` = bench mode, with the owner's private folder. [Rules](../firmware-spec/CLEANROOM.md).
 - **Tests**: 1197 C#, 619 Python. CI runs on every push, the long firmware campaign every night.
 
 ## 2. Next, in this order
 
-1. **Bench day 8, the data day** ([plan](../firmware/BENCH-DAY-8.md), [approvals](../firmware/APPROVALS-DAY-8.md), [what it measures](../firmware/DATA-DAY.md); the owner at the robot, about 70 minutes): write 2.1.1; plug out; the link, B and the beeps lying down;
-   one first turn; the data day's pattern three times; the old pattern once. He can stop after any run. A bad turn or a stop by a rule is data; the day ends only if something moved that should not have, or a stop did not stop.
-2. **Tonight, unattended: the clean-room session on its data** (Opus; start prompt below): fit the model to the new runs, judged by Q59's rule; then an all-night parameter search on all CPU cores for smoother turns, drives and standing.
-3. **App 0.7.0**: a [first pass of its readiness list](FINAL-REVIEW-F1.md#070-the-apps-parts-a-first-pass-s29-2026-12-22) is done, nothing is released. Left: a person at the PC (Narrator, keyboard, controller), the robot, the owner's word, and the review itself by a session of its own.
-4. The rest of the bench tests (B1 to B12) and upright tests (U2 to U9); a signing key and a program that sends updates over Bluetooth, one approval at a time.
-5. **Bike**: battery and charger, then the released app on it once.
+1. **Bench day 8, the data day: done** on 2026-12-23, but for run 3's second half and the old pattern ([log](../firmware/history/BD8-LOG.md)).
+2. **Tonight, unattended: the clean-room session on its data** (the owner wants Fable for it; start prompt below): fit the model to the new runs, judged by Q59's rule; then an all-night parameter search on all CPU cores for smoother turns, drives and standing.
+3. **The app's stop when a write is not answered** (section 6), in simulation first; proposed before the next run on the robot, the owner decides.
+4. **App 0.7.0**: a [first pass of its readiness list](FINAL-REVIEW-F1.md#070-the-apps-parts-a-first-pass-s29-2026-12-22) is done, nothing is released. Left: a person at the PC (Narrator, keyboard, controller), the robot, the owner's word, and the review itself by a session of its own.
+5. The rest of the bench tests (B1 to B12) and upright tests (U2 to U9); a signing key and a program that sends updates over Bluetooth, one approval at a time.
+6. **Bike**: battery and charger, then the released app on it once.
 
 Later, not before: the graphics card for simulations; the robot's OLED screen and LED as a help when holding it at its balance point (backlog, the CoS, 2026-12-23). More: [roadmap](roadmap.md), [improvements](IMPROVEMENTS.md).
 
@@ -37,25 +38,14 @@ Later, not before: the graphics card for simulations; the robot's OLED screen an
 
 ## 3. Start prompts
 
-**Bench day 8, the data day** (`.\bench.ps1`, a new conversation, the owner at the robot)
+**Tonight: the clean-room session on its data** (plain `claude`, the owner wants Fable, a new conversation, unattended, no robot)
 
-> Read .claude/CLAUDE.md, docs/development/LEDGER.md and the owner's local ledger, then lead docs/firmware/BENCH-DAY-8.md line by line. No forks, subagents or parallel workers.
-> fill_and_build.py must say GO with the ledger's sum for 2.1.1. If the sum is another one: stop, nothing is written.
-> Everything I approve today is in docs/firmware/APPROVALS-DAY-8.md: show me each sentence when its turn comes, I type it, you log it with the time. A sentence I do not type leaves its part out, and the day goes on.
-> Step 1: the write (my flash approval, the sum read out, my typed yes). Then the plug out with the switch off; still switched off I carry the robot and its mat to the larger hard floor: the same spot all day; write down the floor and its distance to the PC.
-> Step 2, lying on its back there: the link (write down the rate), B stops it, I hear the beeps. "Fast data without the cable" on, sounds on, the controller in my hand: B is my stop.
-> Step 3: one run of 60 s with one turn by 90°. Steps 4 to 6: the data day's pattern three times (I type its sentence in the app). Step 7: the old pattern once.
-> Before every run read me the checklist point by point. After every run say ONE line (python firmware/scripts/run_line.py <the app's recordings folder> --last) and go on to the next run; no analysis between runs.
-> A bad turn, a fall or a stop by a rule is data: note what I saw and go on. The day ends only if something moved that should not have, or a stop did not stop. No balance-point holds, no run with the cable in.
-> After the last run: export the session, import it into the data pack (with law/), run_line.py for all runs into the notes, smoothness.py --real --sim, commit and push the data pack, ledger. I say which firmware stays.
-
-**Tonight: the clean-room session on its data** (plain `claude`, Opus, a new conversation, unattended, no robot)
-
-> Read .claude/CLAUDE.md, docs/development/LEDGER.md, docs/firmware/DATA-DAY.md, F5-LOG.md and S30-FINDINGS.md, and what the ledger says of bench day 8. No forks, subagents or parallel workers; scripts may use all CPU cores. No robot, no flashing. Don't stop to ask.
+> Read .claude/CLAUDE.md, docs/development/LEDGER.md, docs/firmware/DATA-DAY.md, F5-LOG.md, S30-FINDINGS.md and docs/firmware/history/BD8-LOG.md (bench day 8: what was made and what was not). No forks, subagents or parallel workers; scripts may use all CPU cores. No robot, no flashing. Don't stop to ask.
 > Every stop and safety limit, and every command the app may send, stays as it is. Keep a log and a findings page in docs/firmware/.
-> 1. Read the day: firmware/scripts/run_line.py and smoothness.py --real --sim on the imported session; law/<session>.csv shows what the firmware learned (grip, creep, cost of a stop, strength, steering, tyre). Which row of F5-LOG's table of floors is the real floor?
+> 0. Copy Q65 into QUESTIONS.md: confirmed by the CoS on 2026-12-23. Mend run_line.py (the app writes "turn_by" with the angle in the bytes, not "turn_left_90"; test it on a real recording) and smoothness.py --real (turns by 15 and 45 deg, and broken ones, are not turns by 90). R8 counts every run in the pack's runs/ as one from USB: mend that before this session is imported there.
+> 1. Read the day: docs/research/data-pack/incoming/2026-12-23-a, smoothness.py --real --sim; its law/2026-12-23-a.csv shows what the firmware learned (grip, creep, cost of a stop, strength, steering, tyre). Which row of F5-LOG's table of floors is the real floor? (Learned grip 0.42 to 0.59: below all of them.)
 > 2. Fit the model to the new runs along DATA-DAY.md's six lines: the tyre while the wheels wind up, the creep back, what a sweep costs and gives, the heading in a drive (Q56, Q65), the motor cold and warm (Q58), stick and slip standing.
->    Runs 1 and 2 are fitted; run 3 and the old pattern's run are held out. Judge by Q59's rule (refit.py: one score over all held-out runs; below 0.93 better, above 1.07 worse). A fit that is not better is not taken. Say what the data cannot decide.
+>    Runs 2026-12-23-a-01 and -02 are fitted; -03 (13 of 23 steps) and the first turn, -00 (up to 43 s; then the owner's keys), are held out. The old pattern was not made with 2.1.1; bench days 6 and 7 stay held out as they were. Judge by Q59's rule (refit.py: one score over all held-out runs; below 0.93 better, above 1.07 worse). A fit that is not better is not taken. Say what the data cannot decide.
 > 3. Then, with the fitted model, an all-night parameter search on all CPU cores for smoother turns, drives and standing. The measures are smoothness.py's (starts a turn, path, jerk, a drive's swing, reversals standing), over many robots and sets of noise, never single ones;
 >    no candidate may be stopped more often than 2.1.1 in monte_carlo.py, turn_floors.py, odd_floors.py and soak.py. Write the search so that it can be stopped and taken up again, and log the best candidates as it goes.
 > 4. A candidate that is clearly better: build it as 2.1.2, run every gate, put its sum into the ledger; it is written only on another bench day, with the owner's approval. None: say so, with the numbers.
@@ -75,10 +65,10 @@ The full text, which decides, is in `.claude/CLAUDE.md`.
 | Automatic pushes with the bench program | 2026-12-20 | lying on cushions, at most 40, fixed lines |
 | Runs of 60 and 120 s; up to 420 s | 2026-12-20; 2026-12-21, via the CoS | supervised |
 | The automatic test pattern `BenchDay6` | 2026-12-21, via the CoS | after one hand release, three runs, every stop ends it |
-| Fast data without the cable: on for bench day 8 (Q62) | 2026-12-22, by the CoS | no new frame, 9600 baud, the app steps down to 25 a second by itself |
+| Fast data without the cable: on for bench day 8 (Q62), now over | 2026-12-22, by the CoS | no new frame, 9600 baud, the app steps down to 25 a second by itself |
 | The bike by app or toolkit | 2026-12-11 | speed 7.00, steering 3.00, no tuning frames |
 
-**Approved for no day in advance: any write of firmware; 2.1.1's new movements (sweeps, planned drives of up to 2 s); the single first turn the PC asks for; the data day's pattern** (`TestPattern.DataDay`: the app refuses it without that day's typed sentence).
+**Approved for no day in advance (bench day 8's approvals are used up): any write of firmware; 2.1.1's new movements (sweeps, planned drives of up to 2 s); a turn the PC asks for; the data day's pattern** (`TestPattern.DataDay`: the app refuses it without that day's typed sentence).
 Each is typed on the day: [the sentences](../firmware/APPROVALS-DAY-8.md).
 **Never without a new written plan and approval**: flashing; unicycle keys 3 and 9; writes to `FFE2`; tuning frames to the bike; anything over USB but the read-only dump; runs over 420 s; another pattern.
 
@@ -99,14 +89,16 @@ Each is typed on the day: [the sentences](../firmware/APPROVALS-DAY-8.md).
 ## 6. Known gaps
 
 **On the robot**
-- 2.1.x, 2.0.4 and the fast data have never run there. The stop on a frozen sensor is untested; the link-loss stop was seen on 2026-12-21. Both are backups.
-- **2.1.1 turns by a model of the tyre that no recording has tested** ([DATA-DAY](../firmware/DATA-DAY.md)). In simulation no floor from a third to three times the model's hold stops a robot; on the hard ones a quarter turn is 5 to 8 sweeps and 11 to 14 s.
-- The turning peaks at 149 °/s over 20 ms (153 in one robot in twenty), where SF-8 calls a step of 150 between two readings a broken sensor. No simulated robot was stopped for it; SF-8 stays (Q64), and `run_line.py` tells the peak after every run.
+- **A stop that did not arrive** (bench day 8, run 3): one frame was not answered, then none of 22 for 30 s, while the robot's data went on arriving; then the link dropped. It looks as if one lost answer holds back every later write (the app writes "with response", Bluetooth allows one at a time and gives up after 30 s): not proven, seen once in some 8 minutes of fast data.
+  Ideas to try in simulation: write stop frames without response, or drop the link at the first unanswered frame. What the robot has against it is its own stop after 3.0 s and the power switch.
+- The link-loss stop has been seen twice (2026-12-21, and in that fault). The stop on a frozen sensor is untested. Both are backups. 2.0.4 and 2.1.0 have never run there.
+- **2.1.1 turns by a model of the tyre that is not yet fitted to its own runs** ([DATA-DAY](../firmware/DATA-DAY.md)). On the robot a quarter turn takes 5.0 s in 2 starts, as in simulation; the owner finds the turns not great yet. In simulation no floor from a third to three times the model's hold stops a robot; on the hard ones a quarter turn is 5 to 8 sweeps and 11 to 14 s.
+- The turning peaks at 141 to 147 °/s on the robot, in simulation at 149 °/s over 20 ms (153 in one robot in twenty), where SF-8 calls a step of 150 between two readings a broken sensor. No simulated robot was stopped for it; SF-8 stays (Q64), and `run_line.py` tells the peak after every run (its turns it does not find yet in the app's recordings).
 - **M20, M6's speed and `false_stops.py` are judged over many sets of noise against 2.0.4** (the CoS's decision for the first and the last; **for M6 too, Q65: confirmed by the CoS on 2026-12-23**, a clean-room session copies that to QUESTIONS.md). By the old rule 2.1.1 fails M6 by one count on one plant.
 - 2.1.1 against its goals, in simulation: a quarter turn takes 5.0 s, four in five are one sweep, 2.0 starts a turn as `smoothness.py` counts them; a drive of 2 s swings by 3° in the middle, 13° in one of twenty.
 - Never tried: the four diagonal directions, a full turn in one go, the stops of "Bench day", a spoken stop over the motors.
 - The unicycle's own button is not covered by any check of the app.
-- Nobody has heard the end beep from across a room, and the wheel drawing has had no real data. Both are on bench day 8's list.
+- The end beeps played with the owner at the robot on bench day 8; whether they were heard there was not answered.
 - USB keeps a board powered with the switch off: settings in RAM survive until both are off.
 
 **The bike**: its firmware has no command timeout; its voltage collapses while the reaction wheel runs fast; one charger did not charge.
@@ -118,7 +110,7 @@ Each is typed on the day: [the sentences](../firmware/APPROVALS-DAY-8.md).
 - `docs/firmware/WORKPLAN.md` is finished but stays where it is: a comment in `firmware/core/modules.h` names it, and the proof of the sensor's delay holds the checksum of that folder.
 - With the law frame the state frame comes once in two seconds: after 0.64 s without fast data a reader finds the robot's clock again up to 2 s later, not 1.
 
-**For the owner to decide**: whether the data day's pattern is approved for good after today; whether the app may ever send the open firmware's save (`30`) and update (`50`) commands.
+**For the owner to decide**: whether the app's stop is mended before the next run; `.claude/CLAUDE.md` still says 2.0.3 is on the robot (that file changes only on the owner's order); whether the data day's pattern is approved for good after today; whether the app may ever send the open firmware's save (`30`) and update (`50`) commands.
 
 ## 7. How things are done here
 

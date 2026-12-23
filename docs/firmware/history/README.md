@@ -11,6 +11,7 @@ Finished bench days, session logs, reviews and plans, as they were written. **No
 - [BD6-LOG](BD6-LOG.md): Bench day 6: log
 - [BD7-FINDINGS](BD7-FINDINGS.md): Bench day 7: findings for the next tuning session
 - [BD7-LOG](BD7-LOG.md): Bench day 7: log
+- [BD8-LOG](BD8-LOG.md): Bench day 8, the data day: log
 - [BENCH-DAY-2-READINESS](BENCH-DAY-2-READINESS.md): Bench day 2: ready for the day?
 - [BENCH-DAY-2-REVIEW-F1](BENCH-DAY-2-REVIEW-F1.md): F1: safety review of bench day 2, and GO / NO GO for the first start of 2.0.0
 - [BENCH-DAY-2](BENCH-DAY-2.md): Bench day 2

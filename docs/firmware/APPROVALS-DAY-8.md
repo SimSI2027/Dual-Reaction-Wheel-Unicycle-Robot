@@ -1,5 +1,7 @@
 # Bench day 8: everything the owner approves, on one page
 
+**Used up on 2026-12-23** (lines 1 to 5; line 6 was not typed): [log](history/BD8-LOG.md).
+
 Written in F5 (2026-12-23) for [BENCH-DAY-8](BENCH-DAY-8.md). Each line is a sentence to type, on the day, at the PC, in the order the day needs them.
 The PC logs each with its time. **A line not typed = that part is left out, and the day goes on with what is left.** Nothing here is approved by this page.
 
