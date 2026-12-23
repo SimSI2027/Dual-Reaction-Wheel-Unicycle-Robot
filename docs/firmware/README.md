@@ -5,6 +5,7 @@ What the firmware *must* do is the [specification](../firmware-spec/README.md); 
 | Read | For |
 |---|---|
 | **[Bench day 8](BENCH-DAY-8.md)** | the next day at the robot, step by step |
+| [S30: findings](S30-FINDINGS.md) and [log](S30-LOG.md) | smooth motion: what 2.1.0 does, what was tried, what is open |
 | [Architecture](ARCHITECTURE.md) | folders, modules, the 5 ms tick, the state machine, the bootloader |
 | [Control law](CONTROL.md) and [gains](GAINS.md) | how it balances, drives and turns; margins and weaknesses |
 | [Time and size](BUDGET.md) | measured on the emulated chip; made by a script |
