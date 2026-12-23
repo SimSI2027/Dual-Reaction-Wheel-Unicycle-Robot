@@ -85,7 +85,7 @@ def drive_of(d: dict, a: float, b: float) -> dict:
     k = (t >= a) & (t < b + AFTER_DRIVE)
     yaw, speed = d["yaw"][k], gauss(d["drive"], 0.025, fs) * METRES * 200
     jerk = np.gradient(np.gradient(speed)) * fs * fs
-    rms = lambda x: float(np.sqrt(np.mean(x ** 2)))  # noqa: E731
+    rms = lambda x: float(np.sqrt(np.mean(x ** 2)))
     return {"swing": float(np.ptp(gauss(yaw, 0.015, fs))), "left": float(yaw[-int(0.2 * fs):].mean() - yaw[:max(1, int(0.05 * fs))].mean()), "jerk_start": rms(jerk[(t >= a) & (t < a + 1)]),
             "jerk_end": rms(jerk[(t >= b) & (t < b + 1)]), "pitched": float(np.ptp(gauss(d["pitch"], 0.015, fs)[k])), "top": float(np.abs(gauss(d["drive"], 0.025, fs)[k]).max())}
 

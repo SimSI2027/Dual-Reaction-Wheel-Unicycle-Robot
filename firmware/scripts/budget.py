@@ -113,10 +113,14 @@ def measure() -> dict:
     frames = sum(b >= 0x80 for b in chip.bt_out[sent:]) and len(chip.bt_out) - sent
     if frames < 2 * 600:
         raise SystemExit(f"the fast data was not on: {frames} bytes in 2 s")
+    # and a turn with it on, as in a run without the cable (S30: planning a sweep in one tick took 2.3 ms, and no other row would show it)
+    turning_fast = play(1200, lambda k: scenario.command(0x10, -900) if k == 0 else scenario.joystick(None) if k % 40 == 0 else b"")
+    if not robot.motors[0]:
+        raise SystemExit("the robot does not stand after its turn with the fast data on")
     if chip.broken:
         raise SystemExit(f"rules of the chip broken: {chip.broken[:3]}")
 
-    return {"idle": max(idle), "running": max(running), "turning": max(turning), "burst": max(burst), "fast": max(fast), "parts": parts,
+    return {"idle": max(idle), "running": max(running), "turning": max(turning), "burst": max(burst), "fast": max(fast), "turning_fast": max(turning_fast), "parts": parts,
             "longest_lock": chip.longest_lock, "start_ms": round(started * 1000, 1),
             "firmware": {"flash": len(images["firmware_a"]), "ram": build_target.ram(build_target.OUT / "firmware_a.elf")},
             "boot": {"flash": len(images["bootloader"]), "ram": build_target.ram(build_target.OUT / "bootloader.elf")},
@@ -156,10 +160,10 @@ def milliseconds(instructions: float) -> float:
 
 
 def report(r: dict) -> str:
-    worst = max(r["running"], r["turning"], r["burst"], r["fast"])
+    worst = max(r["running"], r["turning"], r["burst"], r["fast"], r["turning_fast"])
     rows = [("Motors off, standing ready", r["idle"]), ("Balancing", r["running"]), ("Turning by 90°", r["turning"]),
             ("Balancing, 32 bytes of commands in every tick", r["burst"]),
-            ("The same, with the fast data on at 50 frames a second (PR-19)", r["fast"])]
+            ("The same, with the fast data on at 50 frames a second (PR-19)", r["fast"]), ("Turning by 90° with the fast data on", r["turning_fast"])]
     limits = {"firmware": build_target.PLACES["firmware_a"][1], "boot": build_target.PLACES["bootloader"][1]}
     lines = [
         "# Time and size budget",
@@ -218,7 +222,7 @@ def main() -> int:
     (DOCS / "figures" / "budget.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n")
     (DOCS / "BUDGET.md").write_text(report(result), encoding="utf-8", newline="\n")
     print(json.dumps(result))
-    late = milliseconds(max(result["running"], result["turning"], result["burst"], result["fast"])) > TICK_LIMIT_MS
+    late = milliseconds(max(result["running"], result["turning"], result["burst"], result["fast"], result["turning_fast"])) > TICK_LIMIT_MS
     return 1 if late or max(result["check"]["signature_s"], result["check"]["start_s"]) > UNFED_LIMIT_S else 0
 
 

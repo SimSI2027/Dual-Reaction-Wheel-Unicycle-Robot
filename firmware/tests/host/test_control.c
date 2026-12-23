@@ -180,11 +180,46 @@ static void held_start(void)
     }
 }
 
+/* Reaction wheels that run as they are told, 3 ticks late, and a body that they turn on a floor that rubs: what a turn by angle needs since it winds the
+   wheels up first (2.1.0). The balance is not in it: both report
+   their mean. */
+static float wheel[2], turning;
+static int32_t told[2][4];
+
+static void at_rest(void)
+{
+    memset(wheel, 0, sizeof wheel);
+    memset(told, 0, sizeof told);
+    turning = 0.0f;
+}
+
+static void world_tick(void)
+{
+    const float before = wheel[0] + wheel[1];
+    in.enc_fly_a = in.enc_fly_b = (int16_t)(10.0f * before); /* what they turn apart is the balance's */
+    att.turn_rate = turning;
+    att.heading_deg += DT * turning;
+    tick();
+    for (int w = 0; w < 2; w++) {
+        memmove(&told[w][1], &told[w][0], 3 * sizeof told[w][0]);
+        told[w][0] = w ? out.fly_b : out.fly_a;
+        const float u = (float)told[w][3], s = wheel[w], dead = 146.0f + 4.7f * fabsf(s); /* a motor pushes above its dead band; below, the wheel runs on */
+        const float push = fabsf(u) > dead ? 0.9f * (fabsf(u) - dead) * (u > 0.0f ? 1.0f : -1.0f) : 0.0f;
+        wheel[w] += DT * (push - (s > 0.0f ? 30.0f : s < 0.0f ? -30.0f : 0.0f));
+    }
+    const float push = -2.07f * (wheel[0] + wheel[1] - before) / DT, dir = turning != 0.0f ? (turning > 0.0f ? 1.0f : -1.0f) : push > 0.0f ? 1.0f : -1.0f;
+    if (turning != 0.0f || fabsf(push) > 60.5f) {
+        const float rate = turning + DT * (push - dir * 60.5f - 4.45f * turning);
+        turning = rate * dir < 0.0f ? 0.0f : rate;
+    }
+}
+
 /* CT-12: a turn by angle begins, ends and is reported; what may end it, ends it. */
 static void turns(void)
 {
     const sup_event_t *e;
     fresh();
+    at_rest();
     att.heading_deg = 100.0f;
     motors(MODE_RUNNING);
     ticks(10);
@@ -193,20 +228,19 @@ static void turns(void)
     CHECK(control_turning() && !control_turn_by(100)); /* one at a time */
     e = until(EVENT_TURN_BEGUN, 1);
     CHECK(e && e->a == 1900 && e->b == 1000 && (out.flags & FLAG_TURNING));
-    ticks(20);
-    CHECK(out.fly_a < 0 && out.fly_b < 0); /* left: both wheels speed up to the right */
-    /* the body follows: 30 deg a second, the floor stops it after each burst */
+    for (int k = 0; k < 60; k++) { world_tick(); }
+    CHECK(wheel[0] > 2.0f && wheel[1] > 2.0f); /* left: both wheels first run up the other way, slowly, while the floor holds ... */
+    float lowest = 0.0f, fastest = 0.0f;
     e = NULL;
     for (int k = 0; k < 8000 && !e; k++) {
-        /* 2.0.3: both ways. A turn's last burst goes past the target, for a floor that springs back; this one does not, so the turn has to come back by itself */
-        const int both = out.fly_a + out.fly_b;
-        if (both < -500) { att.turn_rate = fminf(att.turn_rate + 4.0f, 40.0f); }
-        else if (both > 500) { att.turn_rate = fmaxf(att.turn_rate - 4.0f, -40.0f); }
-        else { att.turn_rate = att.turn_rate > 0.0f ? fmaxf(att.turn_rate - 4.0f, 0.0f) : fminf(att.turn_rate + 4.0f, 0.0f); }
-        att.heading_deg += 0.005f * att.turn_rate;
-        e = until(EVENT_TURN_ENDED, 1);
+        world_tick();
+        lowest = fminf(lowest, fminf(wheel[0], wheel[1]));
+        fastest = fmaxf(fastest, fabsf(turning));
+        e = event(EVENT_TURN_ENDED);
     }
-    CHECK(e && e->b == 0 && abs(e->a - 900) <= 20 && e->c >= 4); /* 2.0.3: bursts of up to 25 deg; was 6 of 15 */
+    CHECK(e && e->b == 0 && abs(e->a - 900) <= 20 && e->c >= 1 && e->c <= 6);
+    CHECK(lowest < -10.0f);                    /* ... and then through standstill to this one */
+    CHECK(fastest > 60.0f);                    /* a sweep, no creeping. (How fast at most: this floor holds too little to say. tests/model and fault_campaign.py do) */
     CHECK(!control_turning());
 
     /* a direction, command 11, a stop, the time limit */
@@ -242,13 +276,16 @@ static void heading_hold(void)
 {
     for (int on = 0; on < 2; on++) {
         fresh();
+        at_rest();
         settings_set_features(on ? 7 : 5);
         motors(MODE_RUNNING);
         ticks(100);
         att.heading_deg = 1.5f;
         int32_t most = 0;
-        for (int k = 0; k < 100; k++) { tick(); most = abs(out.fly_a + out.fly_b) > most ? abs(out.fly_a + out.fly_b) : most; }
-        CHECK(most < 150);
+        for (int k = 0; k < 100; k++) { world_tick(); most = abs(out.fly_a + out.fly_b) > most ? abs(out.fly_a + out.fly_b) : most; }
+        /* 2.1.0: so near, no burst, as the next one is; but the wheels are asked to run a little, so slowly that the floor holds the body */
+        CHECK(most < (on ? 500 : 150) && fabsf(att.heading_deg - 1.5f) < 0.1f);
+        at_rest();
         att.heading_deg = 8.0f;
         most = 0;
         for (int k = 0; k < 100; k++) { tick(); most = abs(out.fly_a + out.fly_b) > most ? abs(out.fly_a + out.fly_b) : most; }

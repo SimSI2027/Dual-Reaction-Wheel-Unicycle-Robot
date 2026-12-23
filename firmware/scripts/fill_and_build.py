@@ -373,7 +373,7 @@ def main(argv: list[str] | None = None) -> int:
     chip_file.write_bytes(data)
     sum_file.write_text(f"{digest}  {NAME}\n", encoding="ascii", newline="\n")
     print(f"GO as far as the PC can tell. {VERSION} for the whole chip: {chip_file.relative_to(ROOT).as_posix()}, {len(data):,} bytes\nSHA-256 {digest}")
-    print("Writing it to the robot needs the owner's approval in words (the bench day's page: BENCH-DAY-8.md for 2.0.4).\n" + TRIAL)
+    print("Writing it to the robot needs the owner's approval in words (the bench day's page: BENCH-DAY-8.md).\n" + TRIAL)
     return 0
 
 

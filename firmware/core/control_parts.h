@@ -48,6 +48,7 @@ void control_event(uint8_t id, float a, float b, float c); /* rounded and limite
 void  turn_init(void);
 float turn_step(const view_t *v);
 void  turn_abort(const view_t *v);      /* the motors went off */
+float turn_strayed(void);               /* deg the heading is off while the wheels steer in a drive */
 bool  turn_firm(void);                  /* a burst: what it asks of A + B is worth reversing a motor for */
 bool  turn_lets_down(void);             /* after a burst the wheels are let down: both turn the same way then */
 

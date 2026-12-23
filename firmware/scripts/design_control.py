@@ -126,9 +126,9 @@ MEMORY = 4 + 3 * 6   # trim, last rate, last speed, torque; sideways the last si
 class Loop:
     """One plant with one axis of control.c around it. Built by feeding unit vectors through one tick of both."""
 
-    def __init__(self, axis: str, params: dict, extra: int, boost: float = 1.0, speed: float = 1.0):
-        """boost: what the friction term makes of a small command; speed: the share `eased` leaves of the speed gain"""
-        self.boost, self.speed = boost, speed
+    def __init__(self, axis: str, params: dict, extra: int, boost: float = 1.0, speed: float = 1.0, calmly: bool = False):
+        """boost: what the friction term makes of a small command; speed: the share `eased` leaves of the speed gain; calmly: front to back, the gains of calm standing (2.1.0)"""
+        self.boost, self.speed, self.calmly = boost, speed, calmly
         A, B, lag = (sideways if axis == "roll" else front_to_back)(params)
         self.axis, self.extra, self.n = axis, extra, len(A)
         whole, part = int(lag), lag - int(lag)
@@ -160,6 +160,8 @@ class Loop:
             torque, speed = 0.0, calm_speed  # front to back only; the trim remembers the calm speed
         else:
             k = np.array([GAIN[5], 0.1 * GAIN[6], GAIN[7] * self.speed, 0.001 * GAIN[8]])
+            if self.calmly:
+                k[:3] *= c_value("CALMLY_LEAN"), c_value("CALMLY_RATE"), c_value("CALMLY_SPEED")
             learn, fall, react, speed = c_value("PITCH_TRIM_RATE"), c_value("PITCH_FALL"), c_value("PITCH_REACTION"), x[2]
             gained = rate - last_rate - react * (speed - last_speed) + fall * c_value("LEAN_PER_SPEED") * speed * T
             trim = trim + learn * (T * (lean - trim) - gained / fall)
@@ -235,7 +237,7 @@ class Loop:
 
     def delay_borne(self, axis: str, params: dict) -> int:
         """ticks the angle sensor may be later than identified before the loop is unstable"""
-        return next((e for e in range(1, 12) if Loop(axis, params, e, self.boost, self.speed).slowest() >= 1), 12) - 1
+        return next((e for e in range(1, 12) if Loop(axis, params, e, self.boost, self.speed, self.calmly).slowest() >= 1), 12) - 1
 
     def gain_margin(self) -> tuple[float, float]:
         low = next((g for g in np.arange(0.95, 0.0, -0.05) if self.slowest(g) >= 1), 0.0)
@@ -247,21 +249,22 @@ def as_built() -> None:
     """Gain, phase and delay margins per axis with what the linear table leaves out (docs/firmware/CONTROL.md, Margins)."""
     step = float(re.search(r"BELT\[SETTINGS_BELT\] = \{\{.*?\}, \{\d+, \d+, (\d+)\}", SETTINGS).group(1))
     print("\nas built, over all 15 plants (worst / median): gain down to, up to | phase, deg | motor later by, ms | sensor later by, ticks | peak sensitivity with 0, 1, 2 of them")
-    for title, axis, plants, boost, speed in (
-            ("sideways", "roll", PLANTS, 1, 1),
-            ("front to back, belt", "pitch", BELT_PLANTS, 1, 1)):
-        loops = [Loop(axis, p, 0, boost, speed) for p in plants]
+    for title, axis, plants, boost, speed, calmly in (
+            ("sideways", "roll", PLANTS, 1, 1, False),
+            ("front to back, belt", "pitch", BELT_PLANTS, 1, 1, False),
+            ("front to back, calmly", "pitch", BELT_PLANTS, 1, 1, True)):
+        loops = [Loop(axis, p, 0, boost, speed, calmly) for p in plants]
         steady = [l for l in loops if l.slowest() < 1]
         low, high = zip(*(l.gain_margin() for l in steady))
         phase, ms = zip(*(l.phase_margin() for l in steady))
         borne = [l.delay_borne(axis, p) for l, p in zip(loops, plants) if l.slowest() < 1]
         peaks = []
         for e in (0, 1, 2):
-            v = [l.peak_sensitivity() if l.slowest() < 1 else np.inf for l in (Loop(axis, p, e, boost, speed) for p in plants)]
+            v = [l.peak_sensitivity() if l.slowest() < 1 else np.inf for l in (Loop(axis, p, e, boost, speed, calmly) for p in plants)]
             peaks.append(f"{max(v):.1f}/{np.median(v):.1f}" + (f" ({sum(np.isinf(v))} unstable)" if np.isinf(v).any() else ""))
         print(f"  {title:27}| {max(low):.2f}/{np.median(low):.2f}  {min(high):.2f}/{np.median(high):.2f} | {min(phase):.0f}/{np.median(phase):.0f} | "
               f"{min(ms):.0f}/{np.median(ms):.0f} | {min(borne)}/{np.median(borne):.0f} | " + "  ".join(peaks))
-        if axis == "pitch" and boost == 1 and speed == 1:
+        if axis == "pitch" and boost == 1 and speed == 1 and not calmly:  # a push brings the full law back
             for what, change in (("limit 6000 PWM", 1e9), (f"and {step:.0f} PWM a tick", step)):
                 push = [[Loop(axis, p, e).largest_push(change, 6000.0) for p in plants] for e in (0, 2)]
                 print(f"  {'':27}  {what}: catches a push of {min(push[0]):.0f}/{np.median(push[0]):.0f} deg/s, "
@@ -290,11 +293,12 @@ def main(argv: list[str]) -> int:
     print(f"  in the firmware, with less on the rate and more on the speed for the spring's margins, more on the position against the friction: "
           f"{GAIN[5]}, {GAIN[6] / 10}, {GAIN[7]}, {c_value('PITCH_TORQUE')}, {GAIN[8] / 1000}; {PITCH_PAST}")
     bad = 0
-    for axis, plants, title in (("roll", PLANTS, "sideways"), ("pitch", BELT_PLANTS, "front to back, drive with a belt")):
+    for axis, plants, title, calmly in (("roll", PLANTS, "sideways", False), ("pitch", BELT_PLANTS, "front to back, drive with a belt", False),
+                                        ("pitch", BELT_PLANTS, "front to back, standing calmly", True)):
         print(f"\n{title}: plant | peak sensitivity with 0, 1, 2 ticks more delay | gain may be lowered to / raised to")
         worst = [0.0, 0.0, 0.0]
         for v, p in enumerate(plants):
-            loops = [Loop(axis, p, e) for e in (0, 1, 2)]
+            loops = [Loop(axis, p, e, calmly=calmly) for e in (0, 1, 2)]
             peaks = [l.peak_sensitivity() if l.slowest() < 1 else float("inf") for l in loops]
             low, high = loops[0].gain_margin()
             print(f"  {v:2} | " + "  ".join(f"{x:5.2f}" for x in peaks) + f" | {low:.2f}  {high:.2f}")

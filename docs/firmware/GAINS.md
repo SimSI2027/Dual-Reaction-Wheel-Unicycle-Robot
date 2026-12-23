@@ -6,7 +6,7 @@ No safety rule reads a gain: every limit of [04-safety](../firmware-spec/04-safe
 the pages of the robot's original settings, so that a 1.x tool written for those changes nothing. The bounds of the balance gains are half
 to one and a half times the built-in value.
 
-The table is **2.0.3's** (S25), and 2.0.4's: F4 changed no gain. What changed on the way:
+The table is **2.0.3's** (S25), and 2.0.4's and 2.1.0's: neither changed a gain. 2.1.0 takes page 2's G, H and I times 1.2, 0.9 and 0.93 while it stands calmly ([CONTROL](CONTROL.md)). What changed on the way:
 
 | | 1 G | 1 H | 1 I | 1 J | 1 K | 2 G | 2 H | 2 I | 2 J | 2 K | 3 J | 3 K |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|

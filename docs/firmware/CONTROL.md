@@ -1,7 +1,7 @@
 # How the open firmware balances, drives and turns
 
 Design of `core/attitude.c`, `core/control.c`, `core/control_zero.c` and `core/control_turn.c`: where the numbers come from, how much
-they may be wrong, and what is not proven. Everything here is simulation and replay of recordings. **2.0.0 (bench day 5), 2.0.2 (bench day 6) and 2.0.3 (bench day 7) have run on the robot; 2.0.1 has not. 2.0.4 is 2.0.3's law, unchanged, with the fast data over Bluetooth (F4), and has not run there yet.**
+they may be wrong, and what is not proven. Everything here is simulation and replay of recordings. **2.0.0 (bench day 5), 2.0.2 (bench day 6) and 2.0.3 (bench day 7) have run on the robot; 2.0.1 has not. 2.0.4 is 2.0.3's law, unchanged, with the fast data over Bluetooth (F4), and has not run there yet. 2.1.0 turns and drives in another way (S30), and has not run there either.**
 The numbers of the table and of the later chapters are those of the session they name; the next chapter is the law as it is now.
 
 | Question | Answer (simulated) |
@@ -14,6 +14,31 @@ The numbers of the table and of the later chapters are those of the session they
 Numbers: `python firmware/scripts/design_control.py` (derivation and margins) and `python firmware/scripts/monte_carlo.py`
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
+
+## 2.1.0: what it does differently (S30)
+
+Smooth motion. New are the turns by angle, the drives, and a softer front-to-back law while it stands calmly. The gains on the settings pages are 2.0.3's, and so is the law sideways. Every stop, limit and frame is as it was. All of it is simulated; what was tried, with the
+numbers, is in the [S30 log](S30-LOG.md).
+
+| Cause of the jerk | What 2.0.3 and 2.0.4 do | 2.1.0 |
+|---|---|---|
+| The tyre takes about 405 °/s² as long as the body turns, however slowly. The wheels can pay for a quarter turn at once only if they start from the far side | bursts of 25°, with waiting between them | both wheels run up slowly the other way while the tyre holds, then one sweep through zero, then slowly down |
+| The tyre lets go of its twist as the drive wheel rolls to and fro: 0.04° and more for each unit of common speed | springs back after every burst, corrected by another | the sweep goes past the target by that much; the let-down ends where the heading comes right |
+| Every floor takes something else | reckons with 1.6 times the model's | learned in each sweep from what the wheels paid |
+| Nothing tells the body to lean before the wheel is to roll | half a second of nothing, then 11 counts a tick instead of 8 | the speed follows a plan with limited jerk, the lean goes ahead of it |
+| A warm motor is weaker, a cold one stronger | one fixed factor | its strength is learned while it rolls |
+| Standing, the drive wheel sticks, lets go and crosses the belt's slack, and every correction of the damping sets that off again | the full law always | less damping and a gentler way through the slack, as long as it stands calmly |
+
+**The rule for a sweep.** The common speed it costs is grip × (405 × seconds + 2.2 × degrees) / 2.6: 230 units for 90° in a second, 390 in two. With 62 a wheel on either side there are about 250. So a slow sweep is the dear one,
+and one of 2 to 3 s is out of reach. The rate is kept at about 145 °/s, because [SF-8](../firmware-spec/04-safety.md) takes a step of 150 from one gyro reading to the next for a broken sensor, and a body that is stopped dead makes a step as large as its rate.
+
+**What a turn must not do.** A sweep is so fast that it disturbs the balance: the drive wheel rolls along, and a rolling tyre holds the body less. So whatever turns the body without a sweep asking for it is braked from 30 °/s on, and near 70 no wheel is driven further,
+to either side. Without the two, robots were stopped on slippery floors more than twice as often as with 2.0.4; with them about as often (`turn_floors.py`). Standing it is braked from 20 °/s on, up to a wheel speed of 45.
+
+**Standing calmly.** `c.firm` goes from 0 (calm) to 1 (the full law): at once with 2° of lean or 20 °/s, back over 0.2 s; always 1 in a turn by angle. Calm, gain 5 counts 1.2 times, gain 6 0.9 and gain 7 0.93 times. The margins of the calm law:
+sensitivity 3.0, and 4.7 with the sensor two ticks later (allowed: 3.5 and 4.5 to one tick, stable at two); it stays stable from 0.70 to 2.0 times the gain (asked: 0.75 to 1.5). Softer always, instead of only calm, let half as many again of the hard pushes end in a fall.
+
+**What stays**: the body goes back some 10° during the run-up and comes the last 12° slowly; and a drive of more than about 1.6 s uses up what the reaction wheels have for steering (45 a wheel), after which the heading goes.
 
 ## 2.0.3: what it does differently (S25)
 
@@ -37,7 +62,7 @@ had followed the rocking. Margins (`design_control.py --check`, worst of 15 plan
 
 64 robots, measured as 1.0.0 was (five readings a second). In the pattern: quarter turns left in 8 s, right in 10 (95 %: 16 and 19), none of 384 out of time; heading in the forward drive 5° off (95 %: 11).
 
-**Known limit: long drives.** Held for 2 s, one drive in 80 still ends with the floor letting go and the drive wheel stopped by SF-5, in simulation (2.0.2: more than half of the robots within eight drives).
+**Known limit: long drives** *(2.0.3 and 2.0.4; in 2.1.0 none of 320 was stopped)*. Held for 2 s, one drive in 80 still ends with the floor letting go and the drive wheel stopped by SF-5, in simulation (2.0.2: more than half of the robots within eight drives).
 No recording has a drive longer than 1.1 s, so nobody knows whether the real floor does that. Until it is known: drives of 1 s.
 
 ## 2.0.2: what it does differently (S23)
@@ -68,7 +93,7 @@ They do all of the sideways balance and all of the turning.
 
 - Between two bursts the wheels are let down 1.8 times as fast, 18 units a second (question Q41, the owner's approval of 2026-12-21). That wait was most of a turn's time.
 - The body may slip by 5 °/s before the let-down pauses, not 2.5: a standing robot turns to and fro by that much anyway. The heading hold keeps the 2.5.
-- A turn starts from the heading that was held, if the body is within 3° of it, and counts as there within 0.6°, not 1°. Four quarter turns are then one full turn.
+- A turn starts from the heading that was held, if the body is within 3° of it, and counts as there within 0.6° (2.1.0: 0.3°), not 1°. Four quarter turns are then one full turn.
 
 | Bench day 6's pattern, the same 60 random robots of the new model (middle, 95 %) | 2.0.1 | 2.0.2 |
 |---|---|---|
@@ -216,6 +241,8 @@ and then stays below 80 % of what slipped. Not after the last burst, not while d
 
 ### Turns
 
+*(2.1.0: turns by angle are sweeps, see the chapter on it above. What follows holds for the spin keys and the heading hold's bursts, with 2.0.3's numbers.)*
+
 A burst speeds both wheels up together until the body has turned 15°, the common speed has changed by 37.5 each, or one wheel reaches 54.
 The floor then stops the body, the wheels are let down, and the next burst starts once they are slow and the balance is quiet. How far
 the body coasts after a burst is learned. A turn ends within 1° by the gyro; what is left of the error is the gyro's own drift.
@@ -357,6 +384,7 @@ The specification marks them *(default)*: to be tuned in S2 and S3.
 - **The heading creeps** with a warming gyro (up to 1.5 °/s by the end): until S11 by about 50° a **minute** in the half-hour runs, now by 2.7° in the worst minute of the middle robot and by 13° in 19 of 20. That rests on the sensor's thermometer (Q30); without it about 33° are left. Nothing on the robot measures the true heading.
 - **On a slippery floor the heading hold turned the robot round** *(found in S11, repaired in S12, Q34)*: each burst took the place where the body stopped as the new target, so every correction's error was kept. The target stays now, unless a burst gets less than
   0.3 of its way. Of 1000 robots on a floor that holds half as much to a fifth more, pushed for 5 minutes ([figures/heading-hold.json](figures/heading-hold.json)): more than 20° away 7 instead of 27, the farthest 36° instead of 1861°. With the older drive 6 instead of 29, 32° instead of 1817°.
+  *(S30)* Those numbers are S12's. Since bench day 6 the model knows that rolling turns the body, and on it, more than 75° away: 2.0.4 103, 2.1.0 55 (the figure's file holds these); with the older drive 260 and 400.
   Left, by design: somebody who shoves it round by more than 15° again and again carries it away.
 - **Turns on a floor with much grip are near their limits** *(S12)*: if the floor holds the robot a quarter more against turning than the model says, then on one with twice the friction a 360° turn takes 123 s (limit 118) and ends 5.9° off (limit 2). The first recorded turns will show which it is.
 - **Long drives on a heavy carpet or with weak motors** *(S11)*: with both at random, 14 % of the robots on the belt and 63 % on the older drive do not last through 8 s each way ([S11-LOG](history/S11-LOG.md), step 1).

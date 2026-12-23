@@ -57,6 +57,8 @@ From the data pack and its model; each point shapes a requirement below.
   *(default)*. Derivative action works on measured rates, never on a change of target (no kick). Every integrator is limited, stops
   integrating while its output is at a limit, and starts from zero at each start. *(S7, approval Q24: now checked for every integrator.
   "At a limit" = the command is at its largest value, in the soft start the share allowed then. The change per tick is not meant, Q25.)*
+- *(2.1.0, CD-44, [S30-LOG](../firmware/S30-LOG.md) C3)* **Standing calmly, the front-to-back law is softer**: gain 5 times 1.2, gain 6 times 0.9, gain 7 times 0.93, and a gentler way through the belt's slack. The full law is
+  back in the same tick at 2° of lean or 20 °/s of tipping, in part below that (the squares added), and is let go over 0.2 s. A turn by angle always has the full law. Both laws keep the same margins (`design_control.py --check`).
 
 ## Drive
 
@@ -65,6 +67,9 @@ From the data pack and its model; each point shapes a requirement below.
   release the wheel is at rest within 3 s with at most two swings of the pitch above 2°. At rest means: the average drive speed
   over any 1 s stays within ±1.5 *(owner's decision Q22, 2026-12-15: was |speed| ≤ 1, which the wheel that also balances the body
   cannot keep in every tick)*.
+  *(2.1.0, CD-42, [S30-LOG](../firmware/S30-LOG.md) C2; the numbers above hold)* The target follows a plan with limited jerk (20 drive units/s³), and the lean for speeding up and for the tyre's
+  resistance is asked for ahead of it. While it rolls the firmware learns the drive motor's strength (0.6 to 1.1 of the model's; the command is divided by it, but raised to 4700 at most, so that SF-5's third clause never counts for it), what the tyre resists, and how much
+  rolling turns the body (0 to 11 units/s² a count). It keeps all three until power-off. If the heading strays more than 6° while the wheels steer, the speed asked for falls slowly, by 0.2 of itself a second at most.
 - **CT-10** Standing, the wheel's position is held: over a 30 s run without keys the wheel ends within 2000 encoder counts of where it
   started *(default; the distance in metres is open point O5)*. A run-off, the wheel turning one way for more than 3 s without a
   command, is impossible by design: the position hold has a limited authority and the drive speed rule [SF-5](04-safety.md) backs it.
@@ -83,9 +88,16 @@ From the data pack and its model; each point shapes a requirement below.
   alone can show, and then the wheels were never let down*).
   *(2.0.3, CD-32)* **While it drives, and until the wheel has come to rest after it (0.3 to 1.5 s), the reaction wheels steer all the time**: a wheel that rolls turns the body
   (data pack, `results/turning.md`), and the rolling tyre holds little against it. They push against that and towards the heading that is held, up to a wheel speed of 45.
-- **CT-12 Turns are bursts.** *(2.0.3, CD-31: a burst is 25° at 90 °/s, or 70 of common speed; between the bursts of a turn by angle the wheels are let down four times as fast as gain 12 says, to a
+  *(2.1.0, CD-43)* What common speed a turn by angle left in the wheels goes by a quarter a second, and at 15 units/s² when a burst needs the room. Standing, a turning faster than 20 °/s is braked, up to a wheel speed of 45.
+- **CT-12 Turns.** *(2.1.0, CD-41, [S30-LOG](../firmware/S30-LOG.md) C1)* **A turn by angle is one sweep, or the fewest equal ones the wheels can pay for.** First both wheels are run up slowly the other way
+  while the tyre holds (at most 124 of common speed, 62 each, less what the balance needs apart, and they make way when it needs more); then one S-shaped sweep takes them through zero to the other side: 0.24 s up to 120 to 132 °/s, 0.28 s down,
+  a small one quicker; then they are let down gently, to where the heading comes right; if the body comes back 1° past that and still moves, the let-down ends there. In every phase: near 70 no wheel is driven further, to
+  either side, and beyond it the pair makes way for the balance; and turning faster than 30 °/s that no sweep asked for is braked. No more than 132 °/s is asked for; about 145 is seen, 151 at most in simulation. Passing 150 is no fault in itself: [SF-8](04-safety.md) looks at the step from one reading to the next, so what counts is a body stopped dead from there (Q64).
+  From 70 on a wheel is not pushed further. What the floor takes, what the body creeps and what a stop costs are learned while it turns and kept until power-off. The last degrees: a slow change of the common speed
+  (at most 30 a wheel), or on a floor where that moves nothing a burst like the hold's. Arrival, time limits, what ends a turn and what is reported are unchanged.
+  **The spin keys, the diagonals and the heading hold keep the bursts that follow here.** *(2.0.3, CD-31: a burst is 25° at 90 °/s, or 70 of common speed; between the bursts of a turn by angle the wheels are let down four times as fast as gain 12 says, to a
   common speed of 7 to 8 each on the side the next burst starts from, not to 0; the last burst goes past the target by what the body came back after earlier ones, learned for each direction. Within 1° by the
-  gyro's heading (0.6° for a turn of more than 135°: the gyro's error grows with the angle turned, S25), or within 2° once half of the time limit is over, the turn has arrived. What follows is the rule as it was up to 2.0.2; where the two differ, these numbers hold.)* A burst advances the target heading at up to 45 °/s *(default; was 40)* and ends when the body has turned 15°
+  gyro's heading (0.3° for a turn of more than 135°, until 2.1.0 0.6°: the gyro's error grows with the angle turned, S25, S30), or within 2° once half of the time limit is over, the turn has arrived. What follows is the rule as it was up to 2.0.2; where the two differ, these numbers hold.)* A burst advances the target heading at up to 45 °/s *(default; was 40)* and ends when the body has turned 15°
   *(default)* or when the common flywheel speed has changed by 50 *(2.0.1, F3-LOG CD-22; was 37.5, before that 35: owner's
   decision, 2026-12-15)* since the burst began, or when a flywheel reaches 70, whichever comes first. The limit
   is relative to the burst's own start, never an absolute speed. Then the firmware holds the reached heading and bleeds the common speed

@@ -135,14 +135,18 @@ def check(number: int, every: int) -> list[str]:
         top_u, top_f = float(np.abs(counts[first:first + 1600, 2]).max()), float(np.abs(f["drive"][(ticks > first) & (ticks <= first + 1600)]).max())
         differs(f"the drive wheel's top speed {word}, counts a tick", top_u, top_f, 1.5)
 
-    # 3. The turns: over when the heading stays within 2 deg of where the turn ended up, read from each.
-    def took(heading: np.ndarray, t: np.ndarray, a: float, b: float) -> float:
+    # 3. The turns: over when the heading stays within 2 deg of where the turn ended up, read from each. Since 2.1.0 the body comes back slowly at the end, and may
+    # stop just there: then a hundredth of a degree is most of a second. It comes back at up to 12 deg/s, so between two frames by 12 times their distance: the time
+    # from the fast data has to lie between those that USB gives for so much less and so much more than 2 deg.
+    def took(heading: np.ndarray, t: np.ndarray, a: float, b: float, near: float = 2.0) -> float:
         part = (t >= a) & (t <= b)
-        away = np.flatnonzero(np.abs(heading[part] - heading[part][-1]) > 2.0)
+        ended = heading[part & (t > b - 0.2)].mean()  # not the last reading alone: the two links' last ones are up to 40 ms apart, half a degree
+        away = np.flatnonzero(np.abs(heading[part] - ended) > near)
         return float(t[part][away[-1]] - a) if len(away) else 0.0
 
     for n, (a, b) in enumerate(rec.notes["turn_times"]):
-        differs(f"turn {n + 1} took", took(u["heading"], u["tick"] * 0.005, a, b), took(f["heading"], ticks * 0.005, a, b), 0.03 + every * 0.005, " s")
+        seen, late, early = took(f["heading"], ticks * 0.005, a, b), *(took(u["heading"], u["tick"] * 0.005, a, b, near) for near in (2.0 - 0.06 * every, 2.0 + 0.06 * every))
+        differs(f"turn {n + 1} took", min(late, max(early, seen)), seen, 0.03 + every * 0.005, " s")
 
     # 4. The state, once a second.
     told = [x for x in frames if x["kind"] == "state"]

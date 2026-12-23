@@ -1,11 +1,10 @@
-# Open firmware 2.0.0 for the reaction-wheel unicycle robot
+# Open firmware 2.x for the reaction-wheel unicycle robot
 
 MIT-licensed firmware and Bluetooth update bootloader, written under clean-room rules from
 [`docs/firmware-spec/`](../docs/firmware-spec/README.md) and the [test-data pack](../docs/research/data-pack/README.md) alone.
 
-**State (S4, 2026-12-15): complete on the PC. In simulation it balances, drives and turns; the linked programs run on an emulated
-chip. Nothing here has run on a robot, and a build for one is refused until the last 5 values of its board are measured.** Running it on one is flashing, which needs the owner's approval each time ([safety rules](../docs/guides/safety.md)).
-In full: [`docs/firmware/history/STATUS.md`](../docs/firmware/history/STATUS.md).
+**State (2026-12-22):** on the robot since 20 December 2026. 2.0.3 is there now; it played a fixed test pattern three times out of three. The sources are **2.1.0**, which has not run on a robot. Which version comes next, with its checksum, is in the
+[ledger](../docs/development/LEDGER.md). Writing one to a robot is flashing, which needs the owner's approval each time ([safety rules](../docs/guides/safety.md)).
 
 | Read | For |
 |---|---|
@@ -23,6 +22,9 @@ python firmware/tests/model/acceptance.py # the model tests alone
 python firmware/scripts/build_target.py   # bootloader and firmware for the chip, with invented board values (requirements-tools.txt)
 python firmware/tests/target/test_target.py # those programs on an emulated chip
 python firmware/scripts/monte_carlo.py    # 1000 robots, none like the other
+python firmware/scripts/turn_floors.py    # quarter turns on slippery floors, 1400 robots
+python firmware/scripts/smoothness.py --real --sim  # how smooth it moves, recorded and simulated
+python firmware/scripts/versions.py 2.0.4 # an older version's core, built from its commit in history
 python firmware/scripts/figures.py        # the status figures and BUDGET.md
 python firmware/scripts/new_recording.py <session folder> # an exported recording: import, plant model fitted again, acceptance tests on it
 ```

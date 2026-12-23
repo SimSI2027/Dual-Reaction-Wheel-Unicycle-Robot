@@ -17,9 +17,9 @@ from pathlib import Path
 
 FW = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(FW / "scripts"), str(FW / "tests" / "model")]
-import host_tests  # noqa: E402
+import host_tests
 
-BUILD = FW / "build" / "versions"
+BUILD = FW.parent / "build" / "versions"  # not under firmware/: host_tests.py would take the old files for today's
 # version: (commit whose firmware/core it is, SHA-256 of its whole-chip build as the logs have it, day it ran on the real robot)
 VERSIONS = {
     "2.0.0": ("b3140b8", "2f120c54275cbb043b771f1e3a2ea0005c58e72f970ad09250236e0171ac39e1", "20 December 2026"),
@@ -38,7 +38,7 @@ def git(*args: str) -> bytes:
 
 
 def sources(version: str) -> Path:
-    """The version's own files, out of history, in a folder of their own (firmware/build is not in git). Returns its firmware/ folder."""
+    """The version's own files, out of history, in a folder of their own (build/ is not in git). Returns its firmware/ folder."""
     at = BUILD / version
     commit = git("rev-parse", VERSIONS[version][0]).decode().strip()
     stamp = at / "commit.txt"
