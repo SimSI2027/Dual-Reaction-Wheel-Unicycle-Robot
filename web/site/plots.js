@@ -1,5 +1,6 @@
 // Copyright (c) 2026 ED. MIT licence, see LICENSE.
-// The leans, the heading and the three wheels over time. Drawn by hand on one canvas: six short lines need no library.
+// The leans, the heading and the three wheels over time. Drawn by hand on one canvas: a few lines need no library.
+// Every value is drawn as it is. Where several fall on one point across, the line goes through the lowest and the highest of them: nothing is averaged or left out.
 
 const LANES = [
   { name: 'Front to back', sub: 'pitch', unit: '°', lines: [{ key: 'pitch', colour: '--pitch' }], least: 2, digits: 1 },
@@ -38,11 +39,12 @@ export class Plots {
 
   /**
    * data: t and one array for each of KEYS, `count` readings; from, to: the seconds shown; now: the second of the picture;
-   * zero: the second the scale calls 0.
+   * zero: the second the scale calls 0. dots: readings too far apart for a line. other: a second robot's data, drawn over the first in ink.
    */
   draw(what) {
     this.last = what;
-    const { data, count, from, to, now, zero = 0 } = what;
+    const { data, count, from, to, now, zero = 0, dots = false, other = null } = what;
+    const missing = lane => lane.lines.every(line => !data[line.key]);
     const c = this.context, css = getComputedStyle(document.documentElement), colour = name => css.getPropertyValue(name).trim();
     const width = this.canvas.width / this.scale, height = this.canvas.height / this.scale;
     const [left, right] = this.span, bottom = height - 22, tall = bottom / LANES.length;
@@ -77,26 +79,48 @@ export class Plots {
       if (i) stroke(0, top, width, top, '--edge');
       let low = Infinity, high = -Infinity;
       for (let k = first; k < end; k++) {
-        for (const { key } of lane.lines) { low = Math.min(low, data[key][k]); high = Math.max(high, data[key][k]); }
+        for (const { key } of missing(lane) ? [] : lane.lines) {
+          for (const from of other ? [data, other] : [data]) { low = Math.min(low, from[key][k]); high = Math.max(high, from[key][k]); }
+        }
       }
       // The smallest nice number that holds what is shown. A heading is drawn round where it is, everything else round nothing.
-      const centre = lane.moves && end > first ? Math.round((low + high) / 20) * 10 : 0;
+      const centre = lane.moves && low <= high ? Math.round((low + high) / 20) * 10 : 0;
       const range = NICE.filter(n => n >= Math.max(lane.least, high - centre, centre - low))[0] ?? NICE.at(-1);
       stroke(left, middle, right, middle, '--edge');
       const y = v => middle - Math.max(-1, Math.min(1, (v - centre) / range)) * half;
-      const every = Math.max(1, Math.floor((end - first) / (3 * (right - left))));
-      for (const line of lane.lines) {
-        c.strokeStyle = colour(line.colour);
-        c.lineWidth = 1.75;
-        c.setLineDash(line.dashed ? [5, 3] : []);
+      const draw = (values, ink, dashed) => {
+        c.strokeStyle = c.fillStyle = colour(ink);
+        c.lineWidth = other ? 1.25 : 1.5;
+        if (dots) {
+          for (let k = first; k < end; k++) c.fillRect(x(data.t[k]) - 1, y(values[k]) - 1, 2, 2);
+          return;
+        }
+        c.setLineDash(dashed ? [5, 3] : []);
         c.beginPath();
-        for (let k = first; k < end; k += every) c.lineTo(x(data.t[k]), y(data[line.key][k]));
+        for (let k = first; k < end;) {
+          const column = Math.floor(x(data.t[k]) * this.scale);
+          let least = k, greatest = k, last = k;
+          while (last + 1 < end && Math.floor(x(data.t[last + 1]) * this.scale) === column) {
+            last++;
+            if (values[last] < values[least]) least = last;
+            if (values[last] > values[greatest]) greatest = last;
+          }
+          for (const i of [...new Set([k, least, greatest, last])].sort((a, b) => a - b)) c.lineTo(x(data.t[i]), y(values[i]));
+          k = last + 1;
+        }
         c.stroke();
+        c.setLineDash([]);
+      };
+      if (!missing(lane)) {
+        for (const line of lane.lines) {
+          draw(data[line.key], line.colour, line.dashed);
+          if (other) draw(other[line.key], '--ink', line.dashed);
+        }
       }
-      c.setLineDash([]);
       const wide = text(lane.name, left, top + 15, { font: '600 13px', ink: lane.lines[0].colour });
+      if (missing(lane)) { text('not recorded', right, top + 15, { align: 'right' }); return; }
       if (width > 340) text(`${lane.sub}, ${centre ? `${signed(centre, 0)} ` : ''}± ${range}${lane.unit}`, left + wide + 6, top + 15);
-      if (count) {
+      if (count && !other) {
         const values = lane.lines.map(line => `${line.label ? line.label + ' ' : ''}${signed(data[line.key][at], lane.digits)}${lane.unit}`);
         text(values.join('   '), right, top + 16, { font: '600 16px', face: '--readout', ink: '--ink', align: 'right' });
       }

@@ -7,6 +7,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { load, COUNTS, STEP } from './site/robot.js';
 
 const DIST = fileURLToPath(new URL('dist/', import.meta.url));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
@@ -84,32 +85,103 @@ try {
 
   // By the robot's own clock, not the PC's: a build server draws a few pictures a second.
   const until = async (code, most = 90) => { for (let i = 0; i < most * 5; i++) { if (await page(code)) return true; await wait(0.2); } return false; };
-  check(await until('demo.simulation.seconds > 6'), 'the simulation runs');
-  check(await page('demo.simulation.robot.running'), 'it stands on its own');
-  const before = await page('demo.simulation.robot.turns[2]');
+  check(await until('demo.robots[0].seconds > 6'), 'the simulation runs');
+  check(await page('demo.robots[0].robot.running'), 'it stands on its own');
+  const before = await page('demo.robots[0].robot.turns[2]');
   await key('keyDown', 'ArrowUp');
-  const from = await page('demo.simulation.seconds');
-  await until(`demo.simulation.seconds > ${from} + 3`);
+  const from = await page('demo.robots[0].seconds');
+  await until(`demo.robots[0].seconds > ${from} + 3`);
   await picture('driving-dark');
-  const rolled = await page('demo.simulation.robot.turns[2]') - before;
+  const rolled = await page('demo.robots[0].robot.turns[2]') - before;
   await key('keyUp', 'ArrowUp');
   check(rolled > 0.4, `the arrow key drives it forward: ${rolled.toFixed(2)} turns of the wheel`);
-  check(await page('demo.simulation.robot.direction') === 510, 'and it stops driving when the key is let go');
+  check(await page('demo.robots[0].robot.direction') === 510, 'and it stops driving when the key is let go');
   await page('document.getElementById("shove").click()');
   check(await page('document.getElementById("status").textContent !== ""'), `it says what happens: "${await page('document.getElementById("status").textContent')}"`);
+
+  // The pictures and the plots against the robot itself: it is played again here, outside the browser, from the seed and what was asked at which step.
+  const file = name => readFileSync(join(DIST, name)), plant = JSON.parse(file('plant.json')), firmwares = JSON.parse(file('versions.json'));
+  const again = async (version, seed, log, steps) => {
+    const robot = await load(file(firmwares.find(f => f.id === version).file), plant), asked = [...log], states = [];
+    robot.powerOn(seed);
+    while (robot.steps < steps) {
+      while (asked.length && asked[0][0] === robot.steps) {
+        const [, what, ...how] = asked.shift();
+        if (what === 'start') { robot.start(); robot.letGo(); } else robot[what](...how);
+      }
+      robot.step();
+      states.push([robot.lean[0], robot.lean[1], robot.heading, robot.view[3], robot.view[4], robot.view[5]]);
+    }
+    return states;
+  };
+  const kept = `demo.robots.map(({ firmware, seed, log, robot, data, began }) => ({ firmware, seed, log, steps: robot.steps, began, data }))`;
+  const same = async what => {
+    for (const { firmware, seed, log, steps, data } of await page(kept)) {
+      const states = await again(firmware, seed, log, steps), first = steps - data.t.length;
+      let worst = 0, gaps = 0;
+      data.t.forEach((t, i) => {
+        const [roll, pitch, yaw, a, b, drive] = states[first + i];
+        worst = Math.max(worst, ...[data.roll[i] - roll, data.pitch[i] - pitch, data.yaw[i] - yaw, data.a[i] - a / COUNTS.a / STEP, data.b[i] - b / COUNTS.b / STEP, data.drive[i] - drive / COUNTS.drive / STEP].map(Math.abs));
+        gaps += i > 0 && Math.abs(t - data.t[i - 1] - STEP) > 1e-6;
+      });
+      check(worst < 1e-9 && gaps === 0, `${what}, ${firmware}: the plots hold every one of ${data.t.length} steps as the robot had it (played again from ${log.length} commands; most apart ${worst})`);
+    }
+  };
+  const drawnIs = `new Promise(done => { let n = 0, worst = 0, late = 0; const look = () => {
+    demo.robots.forEach((one, i) => {
+      const { body } = demo.scenes[i], [roll, pitch] = one.robot.lean, big = v => Math.sign(v) * Math.min(90, Math.abs(v) <= 10 ? 4 * Math.abs(v) : Math.max(40, Math.abs(v)));
+      worst = Math.max(worst, Math.abs(body.rotation.y * 180 / Math.PI - one.robot.heading), Math.abs(-body.rotation.x * 180 / Math.PI - big(roll)), Math.abs(-body.rotation.z * 180 / Math.PI - big(pitch)));
+      late = Math.max(late, one.owed);
+    });
+    ++n < 60 ? requestAnimationFrame(look) : done([worst, late]);
+  }; requestAnimationFrame(look); })`;
+  const drawn = async what => { const [worst, late] = await page(drawnIs); check(worst < 1e-9 && late < 0.005 + 1e-9, `${what}: 60 pictures show exactly the simulated state, never more than ${(1000 * late).toFixed(1)} ms old`); };
+  await until('demo.robots[0].seconds > 14');
+  await drawn('one robot');
+  await same('one robot');
+  check(![...asked].some(url => /robot-/.test(url)), 'the older versions were not loaded: nobody asked for them');
+
+  // Two versions side by side.
+  const set = (id, value) => page(`(() => { const s = document.getElementById('${id}'); s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`);
+  await set('against', '2.0.4');
+  check(await until("demo.robots.length === 2 && demo.robots[1].firmware === '2.0.4' && demo.robots[1].seconds > 6"), 'version 2.0.4 stands beside it');
+  check([...asked].filter(url => /robot-/.test(url)).length === 1, 'and only that one was loaded');
+  await page("document.getElementById('quarter-left').click()");
+  const both = await page('demo.robots.map(one => one.log)');
+  check(both[0].length > 1 && JSON.stringify(both[0]) === JSON.stringify(both[1]) && await page('demo.robots[0].seed === demo.robots[1].seed'), 'both get the same commands in the same steps, and the same random numbers');
+  await drawn('two robots');
+  await picture('two-turning');
+  check(await until('demo.robots.every(one => one.meter.turn)', 120), 'the turn of both is measured');
+  await same('two robots');
+  await picture('two-dark');
+  console.log(`     ${(await page('document.getElementById("measures").innerText')).replace(/\s*\n\s*/g, ' | ').replace(/\t/g, ' ')}`);
+  for (const { id } of firmwares) {
+    await set('firmware', id);
+    check(await until(`demo.robots[0].firmware === '${id}' && demo.robots[0].seconds > 4`), `version ${id} can be chosen`);
+  }
+  await set('against', '');
+  await set('firmware', firmwares[0].id);
+  check(await until('demo.robots.length === 1'), 'and one robot alone again');
+
   await page('document.getElementById("mode-run").click()');
-  check(await until('demo.shown.id === "stand-120"'), 'the 120 s run is there');
-  await page('demo.shown.seek(41)');
+  check(await until('demo.recording !== null'), 'the real runs are there');
+  await page("demo.playRun('stand-120')");
+  check(await until('demo.recording.id === "stand-120"'), 'the 120 s run is there');
+  await page('demo.recording.seek(41)');
   await wait(1);
   await picture('replay-dark');
   await theme('light');
   await wait(0.5);
   await picture('replay-light');
-  for (const run of ['drive-30', 'fall']) {
+  await page("demo.playRun('v203-free')");
+  await wait(0.7);
+  check(/5 readings a second/.test(await page('document.getElementById("run-text").textContent')), 'a recording with 5 readings a second says so');
+  await picture('slow-light');
+  for (const run of ['v203', 'v202', 'drive-30', 'fall']) {
     await page(`demo.playRun('${run}')`);
-    await page('demo.shown.seek(demo.shown.on[1] - 0.3)');
+    await page('demo.recording.seek(demo.recording.on[1] - 0.3)');
     await wait(0.7);
-    check(await page(`demo.shown.id === '${run}' && Number.isFinite(demo.shown.pose.turns[0])`), `the run "${run}" plays`);
+    check(await page(`demo.recording.id === '${run}' && Number.isFinite(demo.recording.pose.turns[0])`), `the run "${run}" plays`);
   }
   await picture('fall-light');
   await page('document.getElementById("mode-sim").click()');
@@ -117,6 +189,10 @@ try {
   await wait(1);
   check(await page('document.documentElement.scrollWidth <= innerWidth'), 'a phone shows all of its width');
   await picture('phone-light');
+  await set('against', '2.0.3');
+  await until('demo.robots.length === 2 && demo.robots[1].seconds > 5');
+  check(await page('document.documentElement.scrollWidth <= innerWidth'), 'and of two robots side by side');
+  await picture('phone-two');
   const fps = await page('new Promise(done => { let n = 0; const began = performance.now(); const count = () => { n++; performance.now() - began < 2000 ? requestAnimationFrame(count) : done(n / 2); }; count(); })');
   console.log(`     ${fps.toFixed(0)} pictures a second here`);
   const elsewhere = [...asked].filter(url => !url.startsWith(address) && !/^(blob|data):/.test(url));

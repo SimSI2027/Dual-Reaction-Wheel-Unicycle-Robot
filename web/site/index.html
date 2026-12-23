@@ -32,7 +32,16 @@
     <button id="mode-run" aria-pressed="false">Real runs <small>recorded</small></button>
   </div>
 
+  <section id="choice" class="choice" aria-label="Which firmware">
+    <div class="row">
+      <label>Firmware <select id="firmware"></select></label>
+      <label>Beside it <select id="against"><option value="">nothing</option></select></label>
+    </div>
+    <p id="told" class="note"></p>
+  </section>
+
   <div class="stage">
+    <div class="pictures">
     <section class="picture" aria-label="The robot">
       <canvas id="scene" role="img" aria-label="The robot in three dimensions: two upright plates with the drive wheel between them at the bottom, and two clear reaction wheels through the plates, leaning together like a roof. Drag to look from another side."></canvas>
       <p id="source" class="pill"></p>
@@ -42,6 +51,12 @@
         <p class="hint">Leans up to 10° are drawn 4 times larger. Drag to look from another side.</p>
       </div>
     </section>
+    <section id="second" class="picture" aria-label="The same robot with the other firmware" hidden>
+      <canvas id="scene2" role="img" aria-label="The same robot in three dimensions, with the other firmware."></canvas>
+      <p id="source2" class="pill"></p>
+      <div class="words"><p id="status2" class="status" role="status"></p></div>
+    </section>
+    </div>
 
     <section class="plots" aria-label="What it does, over time">
       <canvas id="plots" role="img" aria-label="Plots of the leans, the heading and the speeds of the three wheels"></canvas>
@@ -61,7 +76,13 @@
       <button id="shove">Give it a push</button>
       <button id="again">Stand it up again</button>
     </div>
-    <p class="note">Hold a button or an arrow key. It turns only by speeding up both reaction wheels together, so a quarter turn takes 10 to 30 seconds.</p>
+    <p class="note">Hold a button or an arrow key. It turns only by speeding up both reaction wheels together, so a quarter turn takes 4 to 10 seconds with version 2.1.0, and up to half a minute with the older ones.</p>
+  </section>
+
+  <section id="smooth" class="how smooth" aria-label="How smooth it moves">
+    <h2>How smooth</h2>
+    <table id="measures"></table>
+    <p class="note">Measured on every step of the run above, on the simulated body itself. Less is smoother in every row. A turn is measured until 1.5 s after it, a drive until 3 s after the key, standing over the last 10 s.</p>
   </section>
 
   <section id="run-controls" class="controls" aria-label="Recorded runs" hidden>
@@ -74,6 +95,7 @@
     <p id="run-text" class="note"></p>
   </section>
 
+  <p id="slow" class="note" hidden>This device draws fewer than ten pictures a second, so the robot moves slower here than it would.</p>
   <div class="row options">
     <label>Speed <select id="pace"><option value="1">Real</option><option value="0.25">A quarter</option><option value="0.05">A twentieth</option></select></label>
     <button id="view">Look from the front</button>
@@ -91,9 +113,10 @@
   <section class="how">
     <h2>What is real here</h2>
     <ul>
-      <li><strong>The control law is the robot's.</strong> The open firmware <span id="version"></span> is compiled for the browser from the same files, unchanged, and gets the frames the app sends.</li>
+      <li><strong>The control law is the robot's.</strong> Each version of the open firmware is compiled for the browser from its own files, unchanged, and gets the frames the app sends. Version 1.0.0 is private: only its recordings are here.</li>
       <li><strong>The body is a model.</strong> It was fitted to recordings of the real robot: weight, motors, belt slack, tyre. It is close, not exact, and kinder than a real floor.</li>
-      <li><strong>The real runs are measurements</strong>, about 200 a second, from the project's <a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/tree/main/docs/research/data-pack">data pack</a>. The version simulated here has not run on the robot yet; each recording names the version it was made with.</li>
+      <li><strong>The real runs are measurements</strong>, about 200 a second, from the project's <a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/tree/main/docs/research/data-pack">data pack</a>. Each names the version it was made with.</li>
+      <li><strong>Nothing is smoothed.</strong> The picture shows the simulated body as it is after its last step of 5 ms, and the plots every step. A recording shows its last reading: 200 a second over the USB cable, but only 5 a second over Bluetooth, and then the page says so.</li>
       <li><strong>The picture is our own drawing</strong>, without the shrouds of the reaction wheels. Only the drive wheel's size and the sensor's height are measured; the rest of its shape is estimated from photographs of the robot. The speed of the reaction wheels counts 4096 steps a turn, from the robot's documents.</li>
     </ul>
     <p>This page sends nothing to a robot, loads nothing from elsewhere and keeps nothing about you.</p>

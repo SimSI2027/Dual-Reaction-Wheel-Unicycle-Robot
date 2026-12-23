@@ -32,6 +32,7 @@ const command = (code, value) => {
   return [0x79, 0x78, ...body, crc8(body), 0x0A, 0x0D];
 };
 
+/** bytes: one version's robot.wasm. */
 export async function load(bytes, plant) {
   const { instance } = await WebAssembly.instantiate(bytes, {});
   const wasm = instance.exports;

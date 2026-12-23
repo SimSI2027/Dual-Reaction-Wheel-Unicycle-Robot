@@ -1,7 +1,8 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""Is the robot in the browser the robot of the firmware's own tests? One run, played by firmware/tests/model/scenario.py and again by robot.wasm with the
-same random numbers and the same bytes: every step must agree. Then robot.js alone: does it stand, drive, turn and take a push (check.mjs)?
+"""Is the robot in the browser the robot of the firmware's own tests? One run with each version of the firmware, played by firmware/tests/model/scenario.py and
+again by that version's .wasm with the same random numbers and the same bytes: every step must agree. The page's measures (site/measures.js) of that run must be
+those of firmware/scripts/smoothness.py. Then robot.js alone: does it stand, drive, turn and take a push (check.mjs)?
 
     python web/build.py && python web/check.py
 
@@ -25,6 +26,8 @@ WEB = Path(__file__).resolve().parent
 sys.path[:0] = [str(WEB.parent / "firmware" / "tests" / "model"), str(WEB.parent / "firmware" / "scripts")]
 import fwcore
 import scenario
+import smoothness
+import versions
 
 SEED = 7
 RUN = {"title": "Stand, forward, back, turn, a push", "duration_s": 60, "robot": {"variant": 0, "seed": SEED}, "actions": [
@@ -59,13 +62,43 @@ def main() -> int:
     if os.name != "nt":
         sys.exit("Only on Windows (see the top of this file). Here: node web/check.mjs --alone")
     os.environ["CC"] = f'"{Path(sys.executable).as_posix()}" -m ziglang cc'
-    firmware = Listening(fwcore.build(WEB / "build" / "model"))
+    bad = 0
+    for one in json.loads((WEB / "dist" / "versions.json").read_text(encoding="utf-8")):
+        bad += compare(one["file"], fwcore.build(WEB / "build" / "model") if one["file"] == "robot.wasm" else versions.library(one["id"]), one["id"])
+    return subprocess.run(["node", str(WEB / "check.mjs"), "--alone"], check=False).returncode or bad
+
+
+def same_measures() -> bool:
+    """What measures.js made of the simulated body's motion, against smoothness.py's functions on the same numbers."""
+    told = json.loads((WEB / "build" / "measures.json").read_text(encoding="utf-8"))
+    whole = {"fs": 200.0, **{k: np.array(v) for k, v in told["steps"].items()}}
+    whole["t"] = np.arange(len(whole["yaw"])) / 200
+    whole["a"] = whole["b"] = np.zeros(len(whole["t"]))
+    apart = []
+    for name, (a, over, end) in told["moves"].items():
+        d = {k: v if k == "fs" else v[:end] for k, v in whole.items()}  # the page measures the moment a move is over
+        if name == "turn":
+            mine = smoothness.turn_of(d, a / 200, over / 200, end / 200, 90)
+        elif name == "drive":
+            mine = smoothness.drive_of(d, a / 200, over / 200)
+        else:
+            mine = smoothness.stand_of(d, a / 200, end / 200)
+        apart += [abs(mine[k] - v) / max(abs(v), 0.1) for k, v in told[name].items()]
+    good = "drive" in told["moves"] and max(apart) < 0.02
+    print(f"{'ok  ' if good else 'FAIL'} the page's measures of {', '.join(told['moves'])} are those of smoothness.py, within {100 * max(apart, default=1):.2f} %")
+    return good
+
+
+def compare(wasm: str, library: Path, version: str) -> int:
+    print(f"--- {version}", flush=True)
+    firmware = Listening(library)
     record = scenario.play(firmware, RUN, stop_after_run=None)
     (WEB / "build" / "noise.bin").write_bytes(noise(len(record.t)).astype("<f8").tobytes())
     actions = [[round(a["at"] / scenario.DT), a] for a in RUN["actions"] if a["do"] in ("hold", "push")]
     (WEB / "build" / "reference.json").write_text(json.dumps({
         "rx": firmware.heard, "truth": record.truth, "enable": record.enable, "cmd": record.cmd, "actions": actions}), encoding="utf-8")
-    return subprocess.run(["node", str(WEB / "check.mjs")], check=False).returncode
+    code = subprocess.run(["node", str(WEB / "check.mjs"), wasm], check=False).returncode
+    return int(code != 0 or not same_measures())
 
 
 if __name__ == "__main__":
