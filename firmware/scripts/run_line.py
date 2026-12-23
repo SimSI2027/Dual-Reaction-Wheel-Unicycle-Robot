@@ -27,7 +27,7 @@ import statistics
 import sys
 from pathlib import Path
 
-TURN = {"turn_left_15": 15, "turn_left_45": 45, "turn_left_90": 90, "turn_right_15": -15, "turn_right_45": -45, "turn_right_90": -90}
+TURN = {"turn_left_15": 15, "turn_left_45": 45, "turn_left_90": 90, "turn_right_15": -15, "turn_right_45": -45, "turn_right_90": -90}   # the toolkit's names
 DRIVES = ("forward", "back")
 NEAR_DEG, QUIET_S = 5.0, 1.0
 
@@ -41,6 +41,23 @@ def read(path: Path) -> list[dict]:
     opener = gzip.open if path.suffix == ".gz" else open
     with opener(path, "rt", encoding="utf-8") as f:
         return [json.loads(line) for line in f if line.strip()]
+
+
+def turn_of(frame: dict) -> float | None:
+    """How far a frame asks the robot to turn, plus to the left; None: it is no turn. The app writes every turn as "turn_by", with the angle in the frame's
+    bytes (79 78 10, then tenths of a degree as a signed 16-bit number, high byte first: protocol/recording-format.md); the toolkit names the angle."""
+    name = frame.get("name")
+    if name in TURN:
+        return float(TURN[name])
+    if name != "turn_by":
+        return None
+    try:
+        raw = bytes.fromhex(frame.get("hex", "").replace(" ", ""))
+    except ValueError:
+        return None
+    if len(raw) < 5 or raw[:3] != b"\x79\x78\x10":
+        return None
+    return int.from_bytes(raw[3:5], "big", signed=True) / 10.0
 
 
 def runs_of(lines: list[dict]) -> list[tuple[float, float]]:
@@ -74,8 +91,8 @@ def line_of(lines: list[dict], began: float, ended: float, number: int) -> str:
     at = lambda rec_s: min(range(len(fd)), key=lambda i: abs(fd[i]["t"] - rec_s))  # noqa: E731
     yaw = [x["yaw"] for x in fd]
 
-    asked = [(x["t"], TURN[x["name"]]) for x in tx if x.get("name") in TURN and began <= x["t"] <= ended]
-    moves = sorted(x["t"] for x in tx if (x.get("name") in TURN or x.get("name") in DRIVES) and began <= x["t"] <= ended)
+    asked = [(x["t"], turn_of(x)) for x in tx if turn_of(x) is not None and began <= x["t"] <= ended]
+    moves = sorted(x["t"] for x in tx if (turn_of(x) is not None or x.get("name") in DRIVES) and began <= x["t"] <= ended)
     took, good, starts = [], 0, []
     for when, deg in asked:
         later = [m for m in moves if m > when + 0.05]
@@ -158,7 +175,10 @@ def self_test() -> int:
             continue
         ka, kb = round(a / 0.005), round(b / 0.005)
         begins = np.flatnonzero(np.diff(np.concatenate(([0], turning[ka:kb].astype(int)))) > 0)
-        lines += [{"k": "tx", "t": a + i * 0.005, "name": f"turn_{'left' if deg > 0 else 'right'}_{abs(deg)}"} for deg, i in zip(what, begins)]
+        # as the app's recorder writes a turn; every third one by the toolkit's name, which must go on working
+        lines += [{"k": "tx", "t": a + i * 0.005, "name": f"turn_{'left' if deg > 0 else 'right'}_{abs(deg)}"} if n % 3 == 2 else
+                  {"k": "tx", "t": a + i * 0.005, "name": "turn_by", "hex": (b"\x79\x78\x10" + int(10 * deg).to_bytes(2, "big", signed=True) + b"\x00\x0a\x0d").hex().upper()}
+                  for n, (deg, i) in enumerate(zip(what, begins))]
         turns += len(what)
     lines.sort(key=lambda x: x["t"])
     said = line_of(lines, go, end - 0.01, 1)

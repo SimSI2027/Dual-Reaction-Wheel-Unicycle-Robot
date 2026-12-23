@@ -42,7 +42,8 @@ claude          # clean-room mode, the default: open firmware, and all work that
    7.00 only after the owner turns on "Allow untested speeds". The app arms only after a
    checklist; it resends the current command every 200 ms while armed; releasing all keys,
    300 ms without input, focus loss or leaving the Drive page sends stop. Space and Esc are the
-   emergency stop at all times while connected, armed or not, for either robot (owner, 2026-12-13).
+   emergency stop at all times while connected, armed or not, for either robot (owner, 2026-12-13). One exception (owner, F6, 2026-12-23):
+   a space typed into a text box while disarmed, with nothing balancing, is only a space; Esc stops there too.
    Five minutes without input disarm. The app and stm32bc share one lock per robot (`RobotLock.cs`, `robot_lock.py`).
    For stm32bc: BLE characteristic `FFF2` only, only frames listed in
    `protocol/candidates.yaml` (max 4 families, max 10 frames each: stop, steer_left,
@@ -104,6 +105,10 @@ are about the bike; for the unicycle:
   With *Start by itself* on, the app sends key 1 once the robot, seen lying since arming, is held within 2° of both
   zeros and still for 1 s (widened from 1° and 1.5 s with the owner's approval, 2026-12-13; Enter keeps those); both hands on the robot is fine (owner approval 2026-12-13). Abort = let go and step back;
   the app e-stops at 8° of lean, the robot itself at 15°; the owner switches off once it is down. `stm32bc uni drive` has the same whitelist and needs `--supervised` for those frames.
+  **The easy start** (owner's order F6, 2026-12-23; open firmware from 2.2.0 on, read in the same connection): the window is 3.5° sideways and 4.5° front to back over two status lines
+  (the firmware's own: 4° and 5°); the firmware starts in his hands, gently, and catches the robot when he lets go, so "let go" is said once a wheel turns. Every other start condition stays.
+  **Run again with Enter** (same order; experimental, off by default): within 3 minutes of a run's end, in the same connection, Enter on the Drive page arms again without the dialog,
+  on the checklist confirmed before that run; every readiness check is made again. A key press at the robot only: never by voice, script or timer.
   **Calm settings** (owner's approval 2026-12-13): after each switch-on the app may, by itself and without arming, send key 8 and the three
   approved pages of gains (`UnicycleProfile.CalmGains`, RAM only): robot lying down, wheels still for 2 s, only over exact factory
   values, read back. Not taken = nothing more is sent, arming blocked. A value gets in there only after its own good run.
@@ -163,17 +168,18 @@ are about the bike; for the unicycle:
   an outgoing Bluetooth port.
 - Listen with `stm32bc uni monitor <COM port or address>` (never writes), or
   `stm32bc uni-listen <port> --link usb|bt`.
-- **The robot's firmware is the open 2.0.3, which stays** (owner, 2026-12-21; written on bench day 7; before it 2.0.2, bench day 6). Which 2.0.x comes next, with its checksum, is in the ledger, and each write still
+- **The robot's firmware is the open 2.1.1** (written on bench day 8, 2026-12-23; before it 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next (2.2.0 is built), with its checksum, is in the ledger, and each write still
   needs the owner's flash approval on the day.
+- **The owner's stop at the robot is Space on a wireless keyboard** (owner, 2026-12-23); there is no game controller. Plans and checklists say Space, never a controller's button.
 - **Runs are made without the USB cable** (owner, 2026-12-21: the cable causes most of the twist). USB is plugged in only to write firmware; the plug is changed only with the switch off,
   and it is out before any start. What a run needs is recorded over Bluetooth. **The balance point is a fixed property of the robot**: the stored value is used, the app never forgets it, and
-  no balance-point holds are made on bench days unless the robot is rebuilt. Its link-loss stop was seen on the robot on 2026-12-21 (motors off 3.0 s after the last frame, reason 7); its frozen-sensor stop is untested: backups, never relied on. Starts follow the normal arming flow (supervised
+  no balance-point holds are made on bench days unless the robot is rebuilt. Its link-loss stop was seen on the robot on 2026-12-21 and 2026-12-23 (motors off 3.0 s after the last frame, reason 7; 1.0 s from 2.2.0 on); its frozen-sensor stop is untested: backups, never relied on. Starts follow the normal arming flow (supervised
   verification, checklist). Before it the private reworked firmware 1.0.0 ran there (2026-12-14 to 2026-12-20; it passed stage 4). The robot's stock program is in `PRIVATE/Vendor/firmware/` (chip 0x414, 256 KB, never publish; differs from the vendor source), and
   writing it back is proven; that needs a new approval. Trust `docs/devices/unicycle/protocol.md`.
 - "Start balancing" (key 1 or the user button) only through the normal arming flow in supervised verification, never unattended.
 - Reaction wheels: if anything moves unexpectedly, the owner lets it fall and switches off; never
   ask to catch or hold it. Default: on its back, switched off. Ask before each power step.
-- The power switch is the only dependable stop (the 3 s link-loss stop of the open and the reworked firmware is a backup; the stock program has none).
+- The power switch is the only dependable stop (the link-loss stop of the open and the reworked firmware, after 3 s, from 2.2.0 on after 1 s, is a backup; the stock program has none).
 
 ## Known facts
 

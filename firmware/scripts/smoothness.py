@@ -47,6 +47,7 @@ sys.path[:0] = [str(FW / "scripts"), str(FW / "tests" / "model")]
 METRES = math.pi * 0.066 / 3117           # a count of the drive wheel (bench day 2)
 CSV_CLOCK = 0.9935                        # docs/research/data-pack/scripts/pattern_steps.py
 AFTER_TURN, AFTER_DRIVE = 1.5, 3.0
+BROKEN_OFF = 0.3   # a turn that ended further from its angle than this share of it (10 degrees at least) was broken off: by a key, a stop, the run's end. It is no measure of a turn
 TURN = ("starts", "raw", "path", "peak", "jerk", "took", "off", "rolled")
 DRIVE = ("swing", "left", "jerk_start", "jerk_end", "pitched", "top")
 STAND = ("reversals", "side", "front", "wheel", "turned")
@@ -106,7 +107,8 @@ def steps_of(d: dict, moves: list, end: float) -> list[dict]:
     for n, (kind, a, b, deg) in enumerate(moves):
         until = moves[n + 1][1] if n + 1 < len(moves) else end
         if kind == "turn" and b - a > 0.5 and b + 0.3 < end:
-            out.append({"kind": "turn", "name": f"{abs(deg):g} {'left' if deg > 0 else 'right'}", **turn_of(d, a, b, max(until, b + 0.1), deg)})
+            step = turn_of(d, a, b, max(until, b + 0.1), deg)
+            out.append({"kind": "turn", "name": f"{abs(deg):g} {'left' if deg > 0 else 'right'}", "asked": abs(deg), "broken_off": abs(step["off"]) > max(10.0, BROKEN_OFF * abs(deg)), **step})
         elif kind == "drive" and b + AFTER_DRIVE < end:
             out.append({"kind": "drive", "name": "forward" if deg > 0 else "back", **drive_of(d, a, b)})
     if moves and end - moves[-1][2] > 20:
@@ -187,10 +189,14 @@ def simulate(robots: int, cable: bool = False, library: str | None = None, drive
 def table(groups: dict[str, list[dict]]) -> str:
     """Per group (a firmware): the middle, and in brackets 5 and 95 %, of all its steps."""
     lines = []
-    for kind, keys, title in (("turn", TURN, "Turns by 90°"), ("drive", DRIVE, "Drives"), ("stand", STAND, "Standing")):
+    every = [s for runs in groups.values() for r in runs for s in r["steps"]]
+    other = sorted({s["asked"] for s in every if s["kind"] == "turn" and s.get("asked", 90) != 90 and not s.get("broken_off")}, reverse=True)
+    # A turn by 15 or 45 degrees is not a turn by 90: each angle has its own table (the real data day has all three). Steps without an angle are the test pattern's, by 90.
+    kinds = [("turn", TURN, "Turns by 90°", 90), *(("turn", TURN, f"Turns by {angle:g}°", angle) for angle in other), ("drive", DRIVE, "Drives", None), ("stand", STAND, "Standing", None)]
+    for kind, keys, title, angle in kinds:
         lines += ["", f"| {title} | steps | " + " | ".join(k.replace("_", ", ") for k in keys) + " |", "|---|---|" + "---|" * len(keys)]
         for name, runs in groups.items():
-            steps = [s for r in runs for s in r["steps"] if s["kind"] == kind]
+            steps = [s for r in runs for s in r["steps"] if s["kind"] == kind and (angle is None or (s.get("asked", 90) == angle and not s.get("broken_off")))]
             if not steps:
                 continue
             cells = []
@@ -200,6 +206,9 @@ def table(groups: dict[str, list[dict]]) -> str:
                 n = 0 if mid >= 20 else 1 if mid >= 1 else 2
                 cells.append(f"{mid:.{n}f} ({low:.{n}f} to {high:.{n}f})")
             lines.append(f"| {name} | {len(steps)} | " + " | ".join(cells) + " |")
+    broken = [f"{name}: {s['name']}, ended {abs(s['off']):.0f}° off" for name, runs in groups.items() for r in runs for s in r["steps"] if s.get("broken_off")]
+    if broken:
+        lines += ["", f"Left out, broken off: {'; '.join(broken)}."]
     return "\n".join(lines)
 
 

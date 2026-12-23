@@ -1,5 +1,7 @@
 # Bench day 8: the data day
 
+*Corrected on 2026-12-23 (F6, on the owner's word): there is no game controller. The stop at the robot is Space on the wireless keyboard, and it was on the day. Three lines said "B on the controller".*
+
 **Made on 2026-12-23, ended after run 3: [log](history/BD8-LOG.md).** Its approvals are used up.
 
 Rewritten short in F5 (2026-12-23) for open firmware **2.1.1** ([F5-LOG](F5-LOG.md)). The long page it replaces: this file in commit `f00cd1d`.
@@ -15,7 +17,7 @@ About 70 minutes of your time, two hours at most. You = the owner, alone at the 
   (B, Space, Esc or the firmware's own). Then: switch off, nothing more today.
 - The power switch is the only sure stop. Never catch the robot: step back and let it fall onto its mat. Stand clear of the reaction wheels.
 - No USB cable in any run: the plug is changed only with the switch off, and it is out before the first start. No balance-point holds: the app keeps the stored one.
-- Every run is armed by the checklist, point by point, and started by one hand release, as always. **B on the controller in your hand** is your stop at the robot.
+- Every run is armed by the checklist, point by point, and started by one hand release, as always. **Space on the wireless keyboard in your hand** is your stop at the robot.
 - **Between runs the PC says one line and goes on** (`python firmware/scripts/run_line.py <the app's recordings folder> --last`: how long, what ended it, turns
   made, starts a turn, heading in the drives, fastest wheel, fastest turning, frames lost, what the firmware learned). Nothing is judged between runs.
   **The analysis comes after the last run.**
@@ -43,7 +45,7 @@ The sum holds for the commit this page is in. After any later change under `firm
 ## Before you come (the PC alone)
 
 `python firmware/scripts/fill_and_build.py` says GO with the sum above; the app is built from this commit (`.\scripts\build.ps1 -Test`); settings: "Open firmware
-2.x" on, "Fast data without the cable" on, supervised verification on, recording on, sounds on, *Start by itself* off, "Bench day" off; a controller is paired.
+2.x" on, "Fast data without the cable" on, supervised verification on, recording on, sounds on, *Start by itself* off, "Bench day" off; the wireless keyboard is at the robot.
 
 ## The day
 
@@ -62,7 +64,7 @@ A run that ended early (a refused start, a stop, a fall) is not repeated to "get
 run of the data day's pattern is the most useful thing to add.
 
 **Before each run**, read aloud and confirm point by point: glasses on; the mat on the day's spot, two metres clear, nobody else in the room; the USB cable out;
-the controller in your hand, B is the stop; the app says recording, supervised, the right pattern, 420 s (60 s in step 3); battery at least 23.5 V; you know:
+the wireless keyboard in your hand, Space is the stop; the app says recording, supervised, the right pattern, 420 s (60 s in step 3); battery at least 23.5 V; you know:
 open on "GO", step back, never grab it; three beeps and a long tone = its planned end, it falls; a short low buzz = it was stopped.
 
 ## After the last run (the PC)

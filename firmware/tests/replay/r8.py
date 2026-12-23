@@ -136,6 +136,14 @@ def main() -> int:
         pack = work / "pack"
         shutil.copytree(PACK, pack, ignore=shutil.ignore_patterns("__pycache__", "figures", "results"))
         good = exporter.export(work / session, records)
+        # A run of fast data over Bluetooth may be in runs/ as well (bench day 8: 50 rows a second, source "fast"). pack.py's index() leaves it out, as it
+        # leaves out the slow ones; R8 counted every line of the index as a run from USB and failed on such a pack (BD8-LOG). One is put into the copy here.
+        fast = next(((index, row) for index in sorted(PACK.glob("incoming/*/runs/index.csv")) for row in index.read_text("utf-8").splitlines()[1:] if row.split(",")[-2] == "fast"), None)
+        if fast is not None:
+            name = fast[1].split(",")[0]
+            shutil.copyfile(fast[0].parent / f"{name}.csv.gz", pack / "runs" / f"{name}.csv.gz")
+            with open(pack / "runs" / "index.csv", "a", encoding="utf-8", newline="\n") as f:
+                f.write(fast[1] + "\n")
         before = contents(pack)
 
         cases = spoiled(session)
@@ -177,11 +185,13 @@ def main() -> int:
 
         done = subprocess.run([sys.executable, "-c", "import pack; print(len(pack.index()), len(pack.index(every=True)), len(pack.held_out()), "
                                f"pack.run('{session}-03')['yaw'][0])"], cwd=pack / "scripts", capture_output=True, text=True)
-        n = before["runs/index.csv"].count(b"\n") - 1
+        older = list(csv.DictReader(before["runs/index.csv"].decode().splitlines()))
+        n, cabled = len(older), sum(r["source"] == "usb" for r in older)   # index() gives the runs from USB, index(every=True) all of them
+        ok(fast is None or n == cabled + 1, f"the run of fast data is in the copy's index: {n} lines, {cabled} from USB")
         # of all runs of 5 s or more since the first 30, the second, sixth, tenth ... are held out; two of this session's are that long
-        later = [r for r in csv.DictReader(before["runs/index.csv"].decode().splitlines()) if r["run"] >= "2026-12-15" and r["source"] == "usb" and float(r["seconds_on"]) >= 5]
+        later = [r for r in older if r["run"] >= "2026-12-15" and r["source"] == "usb" and float(r["seconds_on"]) >= 5]
         held = 4 + len(range(1, len(later) + 2, 4))
-        ok(done.stdout.split() == [str(n + 3), str(n + 4), str(held), "nan"], f"pack.py on the new runs: {done.stdout}{done.stderr[-300:]}")
+        ok(done.stdout.split() == [str(cabled + 3), str(n + 4), str(held), "nan"], f"pack.py on the new runs: {done.stdout}{done.stderr[-300:]}")
         done = subprocess.run([sys.executable, "tables.py"], cwd=pack / "scripts", capture_output=True, text=True)
         text = (pack / "results" / "standing.md").read_text(encoding="utf-8") if done.returncode == 0 else done.stderr
         ok(f"| {session}-01 " in text and f"{session}-03" not in text, f"tables.py: {text[-300:]}")
