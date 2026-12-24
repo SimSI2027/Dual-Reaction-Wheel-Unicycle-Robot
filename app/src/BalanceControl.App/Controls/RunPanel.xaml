@@ -207,7 +207,22 @@
                             </WrapPanel>
                         </StackPanel>
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding DataDayMessage}" Visibility="{Binding DataDayMessage, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+                        <WrapPanel Margin="{StaticResource Gap.Above.S}">
+                            <ui:ToggleSwitch Margin="{StaticResource Gap.Wrap}" Content="Play a flight pattern by itself" IsChecked="{Binding PlayFlight, Mode=TwoWay}"
+                                             ToolTip="{Binding FlightSteps}"
+                                             AutomationProperties.HelpText="Open firmware 2.3.0: tries its laws, drives, curves and roams with no key held. Needs the owner's approval of the flight day, typed today. Space or Escape stops it at once." AutomationProperties.Name="Play a flight pattern by itself" />
+                            <ComboBox MinWidth="{StaticResource Size.Filter}" Margin="{StaticResource Gap.Wrap}" ItemsSource="{Binding FlightPatterns}" SelectedItem="{Binding FlightChoice, Mode=TwoWay}" ToolTip="{Binding FlightSteps}" AutomationProperties.Name="Which flight pattern" />
+                        </WrapPanel>
+                        <StackPanel Visibility="{Binding FlightApproved, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
+                            <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding FlightSentence, StringFormat='The flight patterns need the owner&#x2019;s approval of the day, typed today: {0}'}" TextWrapping="Wrap" />
+                            <WrapPanel>
+                                <ui:TextBox Width="{StaticResource Size.Search}" Margin="{StaticResource Gap.Wrap}" PlaceholderText="Type the sentence above" Text="{Binding FlightTyped, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Typed approval of the flight day" />
+                                <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding ApproveFlightCommand}" Content="Approve the flight day" />
+                            </WrapPanel>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding FlightMessage}" Visibility="{Binding FlightMessage, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.PatternText}" Visibility="{Binding Live.PatternText, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.BlackBoxNote}" Visibility="{Binding Live.BlackBoxNote, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock c:Semantic.Tone="Caution" Style="{StaticResource Text.Toned}" Text="{Binding PatternMessage}" Visibility="{Binding PatternMessage, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                 </StackPanel>

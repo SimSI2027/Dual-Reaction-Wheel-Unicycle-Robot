@@ -52,6 +52,16 @@ float turn_strayed(void);               /* deg the heading is off while the whee
 bool  turn_firm(void);                  /* a burst: what it asks of A + B is worth reversing a motor for */
 bool  turn_lets_down(void);             /* after a burst the wheels are let down: both turn the same way then */
 void  turn_told(control_told_t *out);   /* its part of what a recording is told */
+float turn_rolls(void);                 /* 2.3.0: counts a tick the turn wants the drive wheel to roll at meanwhile (variants 2 and 3); 0: it does not */
+bool  turn_spent(void);                 /* drive variant 2: the reaction wheels have just what the stop will take; said once */
+float turn_curve_rate(void);            /* deg/s the heading it steers to moves at: a curve */
+void  turn_box(control_box_t *box);     /* its part of the black box's tick; takes what happens once */
+
+/* 2.3.0: the laws aboard (control.c holds the choice). Variant 0 of each is 2.2.0's law, tick for tick. */
+uint8_t variant_turn(void);
+uint8_t variant_drive(void);
+float   drive_wall(void);               /* +1: the last drive ended at a wall ahead, -1: behind; 0: none since the last turn */
+void    drive_wall_forget(void);
 
 /* control_zero.c */
 void  zero_init(void);

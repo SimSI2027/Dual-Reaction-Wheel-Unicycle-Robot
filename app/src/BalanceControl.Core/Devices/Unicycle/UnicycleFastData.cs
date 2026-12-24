@@ -27,6 +27,63 @@ public static class UnicycleFastData
     private static readonly (int Bits, bool Signed)[] LawFields =
         [(4, false), (4, false), (6, false), (3, false), (12, true), (8, true), (8, true), (8, false), (7, false), (6, false), (4, false), (6, false), (7, false), (5, false)];
 
+    /// <summary>The start bytes of 2.3.0's other frames of this size (PR-22, PR-23): a slot of the black box, its data, its end; a note of the law.</summary>
+    public const byte BoxSlot = 0xC1;
+    public const byte BoxData = 0xC2;
+    public const byte BoxEnd = 0xC3;
+    public const byte NoteStart = 0xC4;
+
+    private static int Bits(ReadOnlySpan<byte> frame, int from, int count)
+    {
+        var value = 0;
+        for (var at = from; at < from + count; at++)
+        {
+            value = (value << 1) | ((frame[at / 8] >> (7 - (at % 8))) & 1);
+        }
+
+        return value;
+    }
+
+    /// <summary>A note as the firmware builds it.</summary>
+    public static byte[] Note(int tick, int what, int turnLaw, int driveLaw, int a, int b) =>
+        Pack(NoteStart, [(24, false), (4, false), (4, false), (4, false), (16, false), (16, false)], [tick & 0xFFFFFF, what, turnLaw, driveLaw, a & 0xFFFF, b & 0xFFFF]);
+
+    /// <summary>The head of a slot of the black box as the firmware builds it.</summary>
+    public static byte[] BoxHead(int slot, int kind, int sub, int records, int lastTick, int trigger, int reason, int run, int turnLaw, int driveLaw) =>
+        Pack(BoxSlot, [(4, false), (4, false), (4, false), (12, false), (24, false), (12, false), (6, false), (8, false), (4, false), (4, false)],
+            [slot, kind, sub, records, lastTick & 0xFFFFFF, trigger, reason, run, turnLaw, driveLaw]);
+
+    /// <summary>Ten bytes of a slot's records.</summary>
+    public static byte[] BoxBytes(int count, ReadOnlySpan<byte> ten)
+    {
+        var frame = new byte[Size];
+        frame[0] = BoxData;
+        frame[1] = (byte)count;
+        ten[..Math.Min(10, ten.Length)].CopyTo(frame.AsSpan(2));
+        frame[^1] = Crc8(frame.AsSpan(0, Size - 1));
+        return frame;
+    }
+
+    /// <summary>The end of a slot: how many data frames, the CRC-16 (CCITT, begun with FFFF) of its records, how many bytes they are.</summary>
+    public static byte[] BoxTail(int slot, bool last, int frames, int crc, int bytes) =>
+        Pack(BoxEnd, [(4, false), (4, false), (16, false), (16, false), (16, false)], [slot, last ? 1 : 0, frames, crc, bytes]);
+
+    /// <summary>The CRC-16 that closes a slot of the black box.</summary>
+    public static int Crc16(ReadOnlySpan<byte> data)
+    {
+        var crc = 0xFFFF;
+        foreach (var b in data)
+        {
+            crc ^= b << 8;
+            for (var i = 0; i < 8; i++)
+            {
+                crc = ((crc & 0x8000) != 0 ? (crc << 1) ^ 0x1021 : crc << 1) & 0xFFFF;
+            }
+        }
+
+        return crc;
+    }
+
     /// <summary>True for the first byte of a frame: the top bit is set. A status line has ASCII only.</summary>
     public static bool IsStart(byte value) => value >= 0x80;
 
@@ -53,7 +110,23 @@ public static class UnicycleFastData
             return null;
         }
 
+        if (frame[0] is >= BoxSlot and <= NoteStart)
+        {
+            return frame[0] switch
+            {
+                BoxSlot => new FastBoxFrame(1, Bits(frame, 8, 4), Bits(frame, 20, 12), false, Convert.ToHexString(frame)),
+                BoxData => new FastBoxFrame(2, -1, 0, false, Convert.ToHexString(frame)),
+                BoxEnd => new FastBoxFrame(3, Bits(frame, 8, 4), 0, Bits(frame, 12, 4) != 0, Convert.ToHexString(frame)),
+                _ => new FastNoteFrame(Bits(frame, 8, 24), Bits(frame, 32, 4), Bits(frame, 36, 4), Bits(frame, 40, 4), (short)Bits(frame, 44, 16), (short)Bits(frame, 60, 16)),
+            };
+        }
+
         var kind = (frame[0] >> 5) & 3;
+        if (kind == 2 && frame[0] != 0xC0)
+        {
+            return null; // a state frame has no count: nothing this app knows
+        }
+
         Span<int> v = stackalloc int[14];
         var fields = kind == 3 ? LawFields : kind == 2 ? StateFields : DataFields;
         var at = 8;

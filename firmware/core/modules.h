@@ -68,6 +68,20 @@ typedef struct {
     int16_t enc_drive;
     const sup_out_t *sup;            /* mode, soft-start authority, opposed bound, held direction */
 } control_in_t;
+/* What the law wanted in one tick, for the black box (2.3.0, PR-22). Read only. */
+typedef struct {
+    uint8_t phase;                   /* as control_told_t's */
+    bool    bumped, retreats, firm;  /* a wall is felt; it rolls back from it; the full law, not the calm one */
+    int16_t want_common, want_opposed; /* units/s2: the change of A + B and of A - B asked for */
+    int16_t plan_speed_q;            /* 0.25 counts a tick: the drive's planned speed */
+    int16_t to_go_deg;               /* deg to the heading it holds or is to reach */
+    uint8_t moment, moment_sub;      /* not 0: a moment worth keeping begins in this tick (BB_KIND_), and the variant it is made with */
+    uint8_t turn_variant, drive_variant;
+    int16_t behind;                  /* counts the drive wheel is behind its plan in a drive (it forgets in a second): a wall is felt from this */
+    int16_t steering_x100;           /* what the law has learned of how rolling turns the body: A + B units/s2 per count a tick, in hundredths */
+    uint8_t note;                    /* not 0: something to tell the app in this tick (NOTE_), with note_a and note_b */
+    int16_t note_a, note_b;
+} control_box_t;
 typedef struct {
     int32_t  fly_a, fly_b, drive;    /* commands; the supervisor's gate has the last word */
     bool     not_finite;             /* SF-22: the attitude or the law holds a number that is none; commands 0, the law starts afresh */
@@ -75,6 +89,7 @@ typedef struct {
     int16_t  balance_roll_cd, balance_pitch_cd; /* CT-14, reported in F2 */
     uint8_t  n_events;               /* F3 events 4 to 6 (turns, calibration) */
     sup_event_t events[2];
+    control_box_t box;               /* 2.3.0: what the law wanted in this tick, for the black box; nothing acts on it */
 } control_out_t;
 void control_init(void);
 void control_step(const control_in_t *in, control_out_t *out);
@@ -102,6 +117,12 @@ typedef struct {
     uint8_t tyre;                    /* 0.1: how much more than expected the tyre resists rolling */
 } control_told_t;
 void control_told(control_told_t *out);
+/* 2.3.0 (PR-23): which of the turning and the driving laws aboard is used; RAM only, back to 0 at power-on. Taken with the motors off, or
+   while it stands between two moves. false: not now, or no such variant. */
+#define TURN_VARIANTS  4u            /* 0 wound up (2.2.0's), 1 at once, 2 rolling to and fro, 3 on a curve */
+#define DRIVE_VARIANTS 4u            /* 0 a walk (2.2.0's, 8 counts a tick), 1 a stride (16), 2 a run (23), 3 a run that leans into its curves */
+bool control_choose(uint8_t turn_variant, uint8_t drive_variant);
+void control_variants(uint8_t *turn_variant, uint8_t *drive_variant);
 
 /* ---- commands (02-protocol): what each valid frame does, and when it is refused (PR-11, PR-12) ---- */
 #define COMMANDS_MAX_EVENTS 8
@@ -190,9 +211,46 @@ typedef struct {
     uint8_t  level;                  /* FAST_OFF, FAST_50, FAST_25: what commands.c holds */
     control_told_t told;             /* filled in the ticks in which fast_law_due() says so */
 } fast_in_t;
+/* 2.3.0: a note for the app among the fast data (start byte 0xC4): a variant was chosen, a wall was felt, the robot stands again after one. Only while the fast data is on. */
+enum { NOTE_VARIANTS = 1, NOTE_BUMP = 2, NOTE_BACK = 3, NOTE_HEADING_LET_GO = 4, NOTE_SPENT = 5 };
+bool     fast_note(uint32_t tick, uint8_t what, uint8_t turn_variant, uint8_t drive_variant, int16_t a, int16_t b); /* false: no room, or off */
 void     fast_init(void);
 bool     fast_law_due(uint32_t tick);               /* this tick's slow frame is the law's (kind 3), not the state */
 void     fast_tick(const fast_in_t *in);            /* every tick: sums, and queues a frame when one is due */
 uint16_t fast_take(uint8_t *dst, uint16_t max);     /* main loop, the tick locked out: whole frames, oldest first; returns the bytes */
+
+/* ---- the black box (2.3.0, PR-22): the interesting moments of a run tick by tick, fetched afterwards; core/blackbox.c ---- */
+#define BB_RECORD       16u
+#define BB_END_TICKS    600u         /* 2.5 s before the motors went off and 0.5 s after */
+#define BB_START_TICKS  400u
+#define BB_EVENT_TICKS  300u
+#define BB_PRE_TICKS    100u         /* of a moment, before what set it off */
+#define BB_SLOTS        6u
+#define BB_BYTES        ((BB_END_TICKS + BB_START_TICKS + 4u * BB_EVENT_TICKS) * BB_RECORD)
+enum { BB_END = 0, BB_START = 1 };
+enum { BB_KIND_END = 1, BB_KIND_START = 2, BB_KIND_TURN = 3, BB_KIND_BUMP = 4, BB_KIND_DRIVE = 5, BB_KIND_CATCH = 6 };
+#define BB_FRAME_SIZE   FAST_FRAME_SIZE
+#define BB_FRAME_BYTES  10u          /* of a slot in a data frame, after its start byte and its count */
+#define BB_FRAME_SLOT   0xC1u        /* start bytes: kind 2 with a count that is not 0, which no state frame has */
+#define BB_FRAME_DATA   0xC2u
+#define BB_FRAME_END    0xC3u
+#define BB_FRAME_NOTE   0xC4u
+#define BB_FETCH_ALL    0x00FFu      /* command 62's argument: every slot, the end first; 0 to 5: one slot; BB_FETCH_STOP: enough */
+#define BB_FETCH_STOP   0x0100u
+typedef struct {
+    int32_t  roll_cd, pitch_cd, heading_cd;
+    int16_t  enc_fly_a, enc_fly_b, enc_drive;
+    int16_t  cmd_a, cmd_b, cmd_drive;  /* as written to the pins */
+    bool     motors_on, running;
+    uint8_t  reason;
+    uint32_t tick;
+    control_box_t law;
+} bb_in_t;
+void     bb_init(void);
+void     bb_tick(const bb_in_t *in);
+bool     bb_recording(void);          /* a run, or the half second after it */
+bool     bb_fetch(uint16_t which);    /* command 62; false: recording, or no such slot */
+bool     bb_fetching(void);
+uint16_t bb_fetch_take(uint8_t *dst, uint16_t max); /* main loop, the tick locked out: whole frames; returns the bytes */
 
 #endif

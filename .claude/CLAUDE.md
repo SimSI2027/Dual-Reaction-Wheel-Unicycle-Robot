@@ -11,6 +11,18 @@ committed); before ending, update both and commit the first.**
 `PRIVATE/` stands for the owner's private folder, outside the repository: `../../Private/DRW-Unicycle` seen from here, or what the
 environment variable `DRW_PRIVATE` names. It holds what was in `.local/` until 2026-12-17 (vendor material, dumps, captures, reports, notes, tools).
 
+## How we work from now on (the owner's order, 2026-12-23, session F7)
+
+> We fly, break things and learn from the data. Sacred are only: Space stops it; a lost link stops it; a fallen robot's motors go off; the
+> wheel-speed and battery stops. All else is a trade-off you decide. No new gates, no hunting for faults rarer than 1 in 1,000. Before a flight a
+> quick suite of at most 15 minutes decides; the long campaigns run at night in CI and inform, they block nothing. One typed sentence approves a
+> flight day: the write and everything in its plan. At least 80 % of your time goes into better motion.
+
+- The quick suite is `python firmware/scripts/quick_suite.py` (host tests, the chip's build, the app's and the toolkit's tests; `motion.py` informs).
+- A flight day has one plan (`docs/firmware/FLIGHT-<n>.md`); the owner's one typed sentence covers its firmware write and every run in it.
+- F7's reading, until the owner says otherwise: this is about what the firmware and the app may trade (gates, margins, limits that are not among
+  the sacred five). The hard safety rules below, the list of frames the app may send, and "never unattended" stand as written.
+
 ## Two modes, one folder
 
 ```powershell
@@ -121,6 +133,15 @@ are about the bike; for the unicycle:
   **Open firmware 2.x** (owner's work order 2026-12-16; **on the robot since 2026-12-20**): only behind the app's experimental setting (off by default) and after a
   2.x version was read in the same connection: commands `60` and `61` (pages 5 and 6), one belt value per `AA AF` frame on page 6 (slack 0 to 200,
   change 250 to 1000; RAM only, lying still, read back), turns by ±15/45/90° (`10`) and their end (`11`) in a supervised run. Never `30` (save), `32`, `50` (update).
+  **Open firmware 2.3.0** (owner's approval with the order F7, 2026-12-23; not yet on the robot): behind the same experimental setting and after a version
+  2.3.0 or later was read in the same connection, the app may also send `79 78 62 00 FF` (**fetch the black box**: reads only; disarmed, lying still, after a
+  run, at most twice) and the sixteen frames `79 78 63 00 TD` (**choose the laws**: turning law T and driving law D, 0 to 3 each; RAM only; only a flight
+  pattern sends them, in a supervised run, while the robot stands between moves). **Roam** is a step of a flight pattern made of forward, released and the
+  turn by 90° left. In a curve (a diagonal with a driving law 1 to 3) the app does not release the turn after 0.6 s, and with a turning law 1 to 3 a turn may
+  be asked for with the reaction wheels up to 80: the firmware looks after its wheels. Never `62` or `63` with another argument.
+- **Flight patterns** (the same order): `TestPattern.Flight` (turns, drives, curves, roam, roam fast): one hand release, up to 420 s, three runs each, only frames
+  the app has anyway plus the two above, every stop as in any pattern. Off by default, and refused until the owner typed "I approve the flight day for
+  <date>" in the app on that day: one sentence for all of them, never saved. They ask for the fast data at 50 a second.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
   one by one, logged; arming needs a deliberate key press. `TestConductor` never gets the `SafetyController`.
@@ -168,8 +189,8 @@ are about the bike; for the unicycle:
   an outgoing Bluetooth port.
 - Listen with `stm32bc uni monitor <COM port or address>` (never writes), or
   `stm32bc uni-listen <port> --link usb|bt`.
-- **The robot's firmware is the open 2.1.1** (written on bench day 8, 2026-12-23; before it 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next (2.2.0 is built), with its checksum, is in the ledger, and each write still
-  needs the owner's flash approval on the day.
+- **The robot's firmware is the open 2.1.1** (written on bench day 8, 2026-12-23; before it 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next (2.3.0 is built), with its checksum, is in the ledger, and each write still
+  needs the owner's approval on the day: from F7 on the one typed sentence that approves the flight day and everything in its plan.
 - **The owner's stop at the robot is Space on a wireless keyboard** (owner, 2026-12-23); there is no game controller. Plans and checklists say Space, never a controller's button.
 - **Runs are made without the USB cable** (owner, 2026-12-21: the cable causes most of the twist). USB is plugged in only to write firmware; the plug is changed only with the switch off,
   and it is out before any start. What a run needs is recorded over Bluetooth. **The balance point is a fixed property of the robot**: the stored value is used, the app never forgets it, and
@@ -209,6 +230,7 @@ are about the bike; for the unicycle:
 ## Commands
 
 ```powershell
+.\.venv\Scripts\python.exe firmware\scripts\quick_suite.py    # what decides before a flight: at most 15 minutes
 .\.venv\Scripts\python.exe -m pytest -q toolkit
 .\.venv\Scripts\ruff.exe check toolkit
 .\.venv\Scripts\python.exe -m pip install -e toolkit   # after a fresh venv

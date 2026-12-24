@@ -3,10 +3,12 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using BalanceControl.Core.Conductor;
+using BalanceControl.Core.Devices.Unicycle;
 using BalanceControl.Core.Journal;
 using BalanceControl.Core.Protocol;
 using BalanceControl.Core.Recording;
 using BalanceControl.Core.Safety;
+using BalanceControl.Core.Telemetry;
 
 namespace BalanceControl.Core.Tests;
 
@@ -446,6 +448,65 @@ public sealed class RecordingTests : IDisposable
         Assert.Contains("fast", File.ReadAllText(Path.Combine(result.Folder!, "README.txt")), StringComparison.Ordinal);
         Assert.DoesNotContain(lines, l => l.Kind == "fl");                               // 2.0.4 tells nothing of its law ...
         Assert.False(Directory.Exists(Path.Combine(result.Folder!, "law")));             // ... and its export is what it always was
+    }
+
+    /// <summary>
+    /// Open firmware 2.3.0 (F7): after a run the app fetches the robot's black box, and its frames go into the recording as they came,
+    /// one line each, with what the law told by itself. The export keeps both; a frame whose checksum is wrong would not get into it.
+    /// </summary>
+    [Fact]
+    public void The_black_box_and_the_notes_of_the_law_are_recorded_and_exported()
+    {
+        using var rig = new UniRig();
+        rig.Open(230);
+        (rig.Pages[0], rig.Pages[1], rig.Pages[2]) = ([720, 900, 600, 100, 10], [620, 560, 200, 250, 300], [60, 20, 10, 90, 25]);
+        Assert.True(rig.Safety.SetFastData(true));
+        using var recorder = Record(rig);
+        rig.Connect();
+        rig.MeasureBalancePoint();
+        Assert.True(rig.Safety.SetSupervised(true, confirmed: true).Success);
+        Assert.True(rig.Safety.SetRunLimit(TimeSpan.FromSeconds(10)));
+        rig.Upright();
+        rig.Advance(400);
+        Assert.True(rig.Safety.Arm(DriveMode.Supervised, confirmed: true).Success);
+        rig.Idle(3000);
+        rig.Safety.RequestStart("Enter key");
+        for (var i = 0; i < 10 && !rig.Safety.Status.IsRunning; i++)
+        {
+            rig.Idle(25);
+        }
+
+        (rig.WheelA, rig.WheelB) = (12, -12);
+        rig.Idle(4000);
+        rig.Tell(FastNoteFrame.WallFelt, -7, 1234);
+        rig.Idle(8000); // the run limit ends it
+        Assert.False(rig.Safety.Status.IsRunning);
+        (rig.Roll, rig.Pitch, rig.WheelA, rig.WheelB) = (1.7, -95.0, 0, 0);
+        rig.Advance(14_000);
+        Assert.Equal(1, rig.Telemetry.Snapshot().Box?.Fetches);
+        rig.Disconnect();
+        rig.Advance(1000);
+
+        var lines = _store.Lines();
+        var box = lines.Where(l => l.Kind == "bb").ToList();
+        Assert.Equal(12 + 96 + 48, box.Count);
+        var frames = box.Select(l => Assert.IsType<FastBoxFrame>(UnicycleFastData.Decode(l.Bytes("hex")!))).ToList();
+        Assert.Equal([1, 2, 3], frames.Select(f => f.Part).Distinct());
+        Assert.Equal(90, frames.Where(f => f.Part == 1).Sum(f => f.Records));
+        Assert.True(frames[^1] is { Part: 3, Slot: 5, Last: true });
+        var first = Convert.FromHexString(string.Concat(frames.Skip(1).Take(96).Select(f => f.Hex[4..24])));
+        Assert.Equal(Enumerable.Range(0, 960).Select(i => (byte)(i * 7)), first); // slot 0, byte for byte
+        var note = Assert.Single(lines, l => l.Kind == "fn");
+        Assert.Equal((2.0, -7.0, 1234.0), (note.Number("what"), note.Number("a"), note.Number("b")));
+        Assert.Contains(lines, l => l.Kind == "tx" && l.Text("name") == "fetch_box");
+
+        var path = Path.Combine(_folder, "20261224-090000-app.jsonl");
+        File.WriteAllText(path, _store.Files[0].ToString().Replace(box[5].Text("hex")!, box[5].Text("hex")![..24] + "00", StringComparison.Ordinal)); // one frame damaged on the way to the file
+        var result = new RecordingExport(new Sanitiser(["JDY-31-SPP"], ["Jo Doe", "WORKSHOP-PC"])).Write(path, null, _folder);
+        Assert.True(result.Success, result.Message);
+        var exported = RecordingReader.Read(new MemoryStream(Encoding.UTF8.GetBytes(Unpack(Path.Combine(result.Folder!, "recording.jsonl.gz"))))).ToList();
+        Assert.Equal(box.Count - 1, exported.Count(l => l.Kind == "bb"));
+        Assert.Single(exported, l => l.Kind == "fn" && l.Number("what") == 2);
     }
 
     /// <summary>

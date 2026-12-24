@@ -72,7 +72,7 @@ public sealed class OpenFirmwareTests
         {
             byte[] body = [(byte)command, 0, 0];
             byte[] frame = [0x79, 0x78, .. body, Crc(body), 0x0A, 0x0D];
-            Assert.Equal(command is 0x60 or 0x61 or 0x11, Uni.ForbiddenReason(frame) is null);
+            Assert.Equal(command is 0x60 or 0x61 or 0x11 or 0x63, Uni.ForbiddenReason(frame) is null); // 63 with 0: the first laws (2.3.0)
         }
 
         Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.TurnBy(3600)));

@@ -1,0 +1,380 @@
+# Copyright (c) 2026 ED. MIT licence, see LICENSE.
+# SPDX-License-Identifier: MIT
+"""2.3.0's laws side by side, in simulation: every variant of the turns and of the drives on the same robots. Nothing here touches a robot.
+
+    python firmware/scripts/motion.py                 # 16 robots, all parts (about two minutes)
+    python firmware/scripts/motion.py --runs 48 --only drives
+    python firmware/scripts/motion.py --flight --runs 48 --json docs/firmware/figures/flight-1-predictions.json
+                                                      # the app's five flight patterns, step for step: what FLIGHT-1 predicts, and what
+                                                      # flight_report.py holds the real flight against (the same figures, by the same code)
+
+The robots are test_pattern.py's bench robots without a cable, with what the flight of 2026-12-23 showed (F7-LOG): rolling forward pushes the body to the
+left, and the reaction wheels pay about 150 units of A + B a metre for holding against it (105 to 190) - the other way round than with the USB cable in, and
+a third of it. The floor holds as the fitted tyre says times FLOOR (the law learned a grip of 0.42 to 0.59 on that floor).
+
+Parts (each variant is chosen by command 63 while the robot stands, 3 s after it was let go):
+    turns   90 left, 90 right, 45 left, 45 right, 15 left, 15 right, each once the last is over, with every turning law (0 to 3)
+    drives  forward 10 s, stand, back 10 s, with every driving law (0 to 3)
+    curves  forward and left 6 s, forward and right 6 s, with driving laws 1 to 3
+    wall    a cushion 0.5 m ahead that the body's front meets, the stick held forward 8 s, with driving laws 1 to 3
+    kerb    the same, but something that stops the wheel dead (the model then has nothing that rights the body: a real kerb is kinder)
+    roam    cushions 1.0 m ahead and 1.0 m behind, the app's roam mode (scenario.py's stand-in) for 90 s, with driving laws 1 and 2
+
+Told for each variant: how many robots were stopped by the firmware or fell (a rate, not single robots: question Q71), and the middle and the worst of what
+the part is about. Exit status 0 always: this informs, it is no gate.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import multiprocessing
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+sys.path[:0] = [str(Path(__file__).resolve().parents[1] / "tests" / "model"), str(Path(__file__).resolve().parent)]
+import delay_budget  # noqa: E402
+import delay_proof  # noqa: E402
+import monte_carlo  # noqa: E402
+import test_pattern  # noqa: E402
+from monte_carlo import fwcore, scenario  # noqa: E402
+
+GO = test_pattern.GO
+M = 6.652e-5                      # metres a drive count
+PER_METRE = (105.0, 190.0)        # A + B units the reaction wheels paid for a metre forward on 2026-12-23
+FLOOR = 0.7                       # of the fitted tyre's hold ...
+REACH, COUNTS, VISCOUS = 0.4, 6.0, 0.25   # ... of the twist at which it holds that, of the rolling that lets a twist go, of what it takes for each deg/s (see fit_floor)
+TURNS = (90, -90, 45, -45, 15, -15)
+TURN_NAMES = ("0 wound up", "1 at once", "2 rolling", "3 on a curve")
+DRIVE_NAMES = ("0 walk", "1 stride", "2 run, holds its line", "3 run, keeps its speed")
+CHOSEN_AT = 3.0
+CUSHION = 3000.0                  # deg/s2 a metre: a cushion at the body's front (scenario.py, "wall")
+
+
+def flight_robot(number: int):
+    """A bench robot without a cable, with the flight's rolling push and floor."""
+    p, extra = test_pattern.bench_robot(number)
+    own = np.random.default_rng(910000 + number)
+    p["side"]["kyv"] = float(own.uniform(*PER_METRE)) / 29.0   # 29: s2 a metre x deg/s2 per unit/s2 (kz 2.6, a count a tick is 0.0133 m/s)
+    patch = list(p["side"]["patch"])
+    patch[0] *= FLOOR * float(own.uniform(0.85, 1.15))
+    patch[1] *= REACH
+    patch[2] *= COUNTS
+    patch[3] *= VISCOUS
+    p["side"]["patch"] = patch
+    return p, extra
+
+
+def play(number: int, late: float, turn: int, drive: int, actions: list[dict], seconds: float):
+    p, extra = flight_robot(number)
+    script = {"title": "motion", "duration_s": GO + seconds, "robot": {}, "law": True,
+              "actions": sorted([{"at": GO, "do": "start"}, {"at": GO, "do": "hold", "value": False},
+                                 {"at": GO + CHOSEN_AT, "do": "command", "code": 0x63, "arg": turn << 4 | drive}, *actions], key=lambda a: a["at"])}
+    rec = scenario.play(monte_carlo.FIRMWARE[0], script, params=p, roll=p["place"]["roll_balance"] + extra["start"][0], pitch=p["place"]["pitch_balance"] + extra["start"][1],
+                        delay_ticks=late / 5, seed=number)
+    return rec, p
+
+
+def ended(rec, p) -> dict:
+    runs = rec.runs()
+    truth = np.array(rec.truth)
+    fell = bool(np.abs(truth[:, :2] - [p["place"]["roll_balance"], p["place"]["pitch_balance"]]).max() > 30.0)
+    return {"started": bool(runs), "stopped": bool(runs) and runs[0][1] is not None, "reason": runs[0][2] if runs else None, "fell": fell,
+            "at": None if not runs or runs[0][1] is None else round(runs[0][1] - GO, 1)}
+
+
+def tick(seconds: float) -> int:
+    return round((GO + seconds) / 0.005)
+
+
+def one_turns(number: int, late: float, variant: int) -> dict:
+    rec, p = play(number, late, variant, 0, [{"at": GO + 6, "do": "turns", "deg": list(TURNS), "then": 6.0}], 6 + 30 * len(TURNS))
+    out = {**ended(rec, p), "turns": []}
+    heading, rolled = np.array(rec.truth)[:, 2], np.array(rec.rolled) * M
+    wheels = np.abs(np.array(rec.wheels, float)[:, :2]).max(1)
+    times = [(a, b) for a, b in rec.notes.get("turn_times", []) if b is not None]
+    for (a, b), deg in zip(times, TURNS):
+        i, j = round(a / 0.005), min(len(heading) - 1, round(b / 0.005))
+        way = 1 if deg > 0 else -1
+        path = (heading[i:j + 1] - heading[i]) * way          # the next turn is asked for as soon as this one is over: nothing after j belongs to it
+        rate = np.convolve(np.diff(path) * 200.0, np.ones(20) / 20, mode="same") if j - i > 40 else np.zeros(1)
+        moving = np.abs(rate) > 30.0                          # deg/s: the body sweeps
+        starts = int(np.sum(moving[1:] & ~moving[:-1])) + int(moving[0])
+        out["turns"].append({"deg": deg, "took": b - a, "off": float(heading[j] - heading[i] - deg), "wrong_way": float(-path.min()), "over": float(path.max() - abs(deg)),
+                             "starts": starts, "rate": float(np.abs(rate).max()), "wheel": float(wheels[i:j + 1].max()),
+                             "strayed_m": float(np.ptp(rolled[i:j + 1])), "ends_m": float(rolled[j] - rolled[i])})
+    out["done"] = len(out["turns"])
+    out["grip"] = rec.law[-1][7] / 80 if rec.law and rec.law[-1] else None
+    out["creep"] = rec.law[-1][8] / 40 if rec.law and rec.law[-1] else None
+    return out
+
+
+def leg(rec, begin: float, end: float) -> dict:
+    """One drive: from the stick's push to `end` seconds after GO."""
+    i, j = tick(begin), min(len(rec.t) - 1, tick(end))
+    heading, rolled = np.array(rec.truth)[i:j + 1, 2], np.array(rec.rolled)[i:j + 1] * M
+    speed = np.abs(np.convolve(np.diff(rolled) * 200.0, np.ones(100) / 100, mode="valid"))       # m/s, the mean of half a second
+    wheels = np.abs(np.array(rec.wheels, float)[i:j + 1, :2]).max(1)
+    truth = np.array(rec.truth)[i:j + 1]
+    return {"m": float(abs(rolled[-1] - rolled[0])), "top": float(speed.max()) if len(speed) else 0.0, "fast_s": float(np.sum(speed >= 0.25) * 0.005),
+            "heading": float(np.ptp(heading)), "heading_end": float(heading[-1] - heading[0]), "wheel": float(wheels.max()), "sway": [float(np.ptp(truth[:, k])) for k in (0, 1)],
+            "behind": float(max(rec.behind[i:j + 1], default=0)), "told": sorted({n for t, n, _, _ in rec.told if begin <= t - GO <= end})}
+
+
+def one_drives(number: int, late: float, variant: int) -> dict:
+    rec, p = play(number, late, 0, variant, [{"at": GO + 6, "do": "drive", "angle": 270, "for": 10.0}, {"at": GO + 24, "do": "drive", "angle": 90, "for": 10.0}], 42)
+    out = ended(rec, p)
+    if out["stopped"] or out["fell"]:
+        return out
+    return {**out, "forward": leg(rec, 6, 22), "back": leg(rec, 24, 40)}
+
+
+def one_curves(number: int, late: float, variant: int) -> dict:
+    rec, p = play(number, late, 0, variant, [{"at": GO + 6, "do": "drive", "angle": 240, "for": 6.0}, {"at": GO + 20, "do": "drive", "angle": 300, "for": 6.0}], 34)
+    out = ended(rec, p)
+    if out["stopped"] or out["fell"]:
+        return out
+    return {**out, "left": leg(rec, 6, 18), "right": leg(rec, 20, 32)}
+
+
+def one_wall(number: int, late: float, variant: int, soft: float | None = CUSHION) -> dict:
+    rec, p = play(number, late, 0, variant, [{"at": GO + 5, "do": "wall", "ahead": 0.5, "soft": soft}, {"at": GO + 6, "do": "drive", "angle": 270, "for": 8.0}], 24)
+    out = ended(rec, p)
+    hits = rec.notes.get("wall_hits", [])
+    felt = [t for t, n, _, _ in rec.told if n == 2]
+    rolled, pitch = np.array(rec.rolled) * M, np.array(rec.truth)[:, 1] - p["place"]["pitch_balance"]
+    out.update(hit=bool(hits), felt=bool(felt), spent_first=bool(not hits and any(n == 5 for _, n, _, _ in rec.told)))
+    if hits:
+        i = round(hits[0] / 0.005)
+        out.update(behind=[int(max(rec.behind[i:i + k], default=0)) for k in (20, 60, 100, 200)])
+    if hits and felt:
+        i = round(hits[0] / 0.005)
+        out.update(felt_after=felt[0] - hits[0], speed_at=float((rolled[i] - rolled[i - 40]) / 0.2), tipped=float(np.abs(pitch[i:i + 600]).max()),
+                   back_m=float(rolled[i] - rolled[-1]), again=len(hits) - 1)
+    return out
+
+
+def one_kerb(number: int, late: float, variant: int) -> dict:
+    return one_wall(number, late, variant, None)
+
+
+def one_roam(number: int, late: float, variant: int) -> dict:
+    rec, p = play(number, late, 1, variant, [{"at": GO + 5, "do": "wall", "ahead": 1.0, "behind": 1.0, "soft": CUSHION}, {"at": GO + 6, "do": "roam", "legs": [2.0, 1.0], "seconds": 8.0}], 96)
+    out = ended(rec, p)
+    roam = rec.notes.get("roam", {})
+    rolled = np.array(rec.rolled) * M
+    out.update(bumps=sum(1 for _, b in roam.get("bumps", []) if b), legs=len(roam.get("bumps", [])), turns=len(roam.get("turns", [])), way_m=float(np.abs(np.diff(rolled)).sum()),
+               wheel=float(np.abs(np.array(rec.wheels, float)[:, :2]).max()), seconds=len(rec.t) * 0.005 - GO)
+    return out
+
+
+ANGLE = {"forward": 270, "back": 90, "forward_left": 240, "forward_right": 300, "back_left": 120, "back_right": 60}   # the joystick's angle for each of the app's directions
+
+
+def _go(seconds: float, name: str) -> dict:
+    return {"go": seconds, "angle": ANGLE[name], "name": name}
+
+
+def _law(turn: int, drive: int) -> dict:
+    return {"law": turn << 4 | drive}
+
+
+def _turns(*degrees: int) -> list[dict]:
+    return [{"turn": d} for d in degrees]
+
+
+# The app's TestPattern.Flight (app/src/BalanceControl.Core/Safety/TestPattern.cs), step for step. Change both together.
+FLIGHT = {
+    "Flight: turns": [{"stand": 8}, *(x for law in range(4) for x in (_law(law, 0), *_turns(90, -90, 45, -45, 90, -90), {"stand": 4})), _law(1, 1), {"stand": 3}],
+    "Flight: drives": [{"stand": 8}, *(x for law in range(4) for x in (_law(1, law), _go(8, "forward"), {"stand": 4}, _go(8, "back"), {"stand": 4})),
+                       *(x for law in range(1, 4) for x in (_law(1, law), _go(8, "forward"), {"stand": 3}, *_turns(90, 90), _go(8, "forward"), {"stand": 3}, *_turns(90, 90), {"stand": 3})),
+                       _law(1, 1), {"stand": 3}],
+    "Flight: curves": [{"stand": 8}, *(x for law in range(1, 4) for x in (_law(1, law), _go(5, "forward_left"), {"stand": 5}, _go(5, "forward_right"), {"stand": 5})),
+                       _law(1, 1), _go(4, "back_left"), {"stand": 5}, _go(4, "back_right"), {"stand": 5}, _go(12, "forward_left"), {"stand": 5}],
+    "Flight: roam": [{"stand": 8}, _law(1, 1), {"roam": 330}, {"stand": 5}],
+    "Flight: roam, fast": [{"stand": 8}, _law(1, 2), {"roam": 330}, {"stand": 5}, _law(1, 1), {"stand": 3}],
+}
+ROAM_WALLS = (1.5, 1.5)           # m ahead and behind where a roam begins: cushions (the model rolls along one line; a turn does not move the walls)
+RUN_MOST = 420.0
+
+
+def lines_of(rec) -> list[dict]:
+    """What the app would record of a simulated run, as far as flight_report.py reads it: the frames sent, the fast data at 50 a second, the law's notes."""
+    counts, truth = np.array(rec.counts, float), np.array(rec.truth)
+    lines = [{"k": "fd", "t": k * 0.005, "tick": k, "every": 4, "roll": truth[k, 0], "pitch": truth[k, 1], "yaw": truth[k, 2], "fly_a": counts[k - 3:k + 1, 0].mean() / 20,
+              "fly_b": counts[k - 3:k + 1, 1].mean() / 20, "drive": counts[k - 3:k + 1, 2].mean(), "lost": 0} for k in range(4, len(rec.t), 4)]
+    for t, name, value in rec.notes.get("sent", []):
+        lines.append({"k": "tx", "t": t, "name": name} if value is None else
+                     {"k": "tx", "t": t, "name": name, "hex": (b"\x79\x78\x10" + int(10 * value).to_bytes(2, "big", signed=True) + b"\x00\x0a\x0d").hex().upper()})
+    lines += [{"k": "fn", "t": t, "what": what, "a": a, "b": b} for t, what, a, b in rec.told]
+    return sorted(lines, key=lambda x: x["t"])
+
+
+def one_flight(number: int, late: float, name: str) -> dict:
+    """One robot plays one of the app's flight patterns. How it ended, and every move measured as flight_report.py measures a real one."""
+    import flight_report
+
+    p, extra = flight_robot(number)
+    actions = [{"at": GO, "do": "start"}, {"at": GO, "do": "hold", "value": False}, {"at": GO + 1.0, "do": "pattern", "steps": FLIGHT[name]}]
+    if "roam" in name:
+        actions.append({"at": GO + 0.5, "do": "wall", "ahead": ROAM_WALLS[0], "behind": ROAM_WALLS[1], "soft": CUSHION})
+    rec = scenario.play(monte_carlo.FIRMWARE[0], {"title": name, "duration_s": GO + RUN_MOST, "robot": {}, "actions": actions}, stop_after_run=1.0, params=p,
+                        roll=p["place"]["roll_balance"] + extra["start"][0], pitch=p["place"]["pitch_balance"] + extra["start"][1], delay_ticks=late / 5, seed=number)
+    state = rec.notes.get("pattern_state", {})
+    how, step, at = state.get("ended", ("time", state.get("at", 0), len(rec.t) * 0.005))
+    runs = rec.runs()
+    lines = lines_of(rec)
+    fd, fn = [x for x in lines if x["k"] == "fd"], [x for x in lines if x["k"] == "fn"]
+    moves = [m for m in (flight_report.measure(mv, fd, fn) for mv in flight_report.moves_of(lines, GO, at)) if m]
+    roam = rec.notes.get("roam") or {}
+    return {"how": how, "step": step, "of": len(FLIGHT[name]), "seconds": at - GO, "reason": runs[0][2] if runs and runs[0][1] is not None else 0,
+            "moves": [{k: v for k, v in m.items() if k not in ("t", "until", "n")} for m in moves], "walls": sum(1 for x in fn if x["what"] == 2),
+            "legs": len(roam.get("bumps", [])), "roam_turns": len(roam.get("turns", [])), "way_m": float(np.abs(np.diff(np.array(rec.rolled))).sum() * M)}
+
+
+def flight_job(task: tuple) -> dict:
+    name, number, late = task
+    return {"pattern": name, "robot": number, **one_flight(number, late, name)}
+
+
+def flight(rows: list[dict], robots: int) -> dict:
+    """The predictions: flight_report.summary of every move of every robot, and how the runs of each pattern ended."""
+    import flight_report
+    from collections import defaultdict
+
+    turns, drives, curves, runs = defaultdict(list), defaultdict(list), defaultdict(list), {}
+    for name in FLIGHT:
+        mine = [r for r in rows if r["pattern"] == name]
+        ended: dict = defaultdict(int)
+        for r in mine:
+            if r["how"] != "whole":
+                ended["a turn that did not end" if r["how"] == "stuck" else flight_report.REASONS.get(r["reason"], f"reason {r['reason']}") if r["how"] == "stopped" else "its 420 s"] += 1
+            for m in r["moves"]:
+                (turns if m["kind"] == "turn" else drives if m["kind"] == "drive" else curves)[m["laws"][0] if m["kind"] == "turn" else m["laws"][1]].append(m)
+        runs[name] = {"robots": len(mine), "whole": sum(r["how"] == "whole" for r in mine), "ended": dict(ended), "seconds": float(np.median([r["seconds"] for r in mine])),
+                      "walls": float(np.median([r["walls"] for r in mine])), "legs": float(np.median([r["legs"] for r in mine])), "way_m": float(np.median([r["way_m"] for r in mine]))}
+        early = sorted((r["seconds"], r["robot"], r["step"], r["reason"], r["how"]) for r in mine if r["how"] != "whole")
+        print(f"\n{name}: whole {runs[name]['whole']} of {len(mine)}, {runs[name]['seconds']:.0f} s in the middle; walls felt {runs[name]['walls']:.0f}, rolled {runs[name]['way_m']:.1f} m"
+              + (f"; roam legs {runs[name]['legs']:.0f}" if "roam" in name else "") + (f"\n   ended early: {dict(ended)}" if ended else ""))
+        for seconds, robot, step, reason, how in early[:12]:
+            print(f"      robot {robot}: {how} in step {step + 1} ({FLIGHT[name][min(step, len(FLIGHT[name]) - 1)]}) after {seconds:.0f} s, reason {reason}")
+    figures = flight_report.summary(turns, drives, curves)
+    print("\nturns, by law (quarter turns): seconds / wrong way first / beyond / sweeps / arrived / fastest wheel")
+    for law, f in sorted(figures["turns"].items()):
+        print(f"  {TURN_NAMES[int(law)]:14s} {f['took'] or 0:.1f} s  {f['wrong_way']:.1f} deg  {f['over']:.1f} deg  {f['sweeps']:.1f}  {f['arrived']} of {f['asked']}  {f['wheel']:.0f}")
+    print("drives held 6 s and more, by law: metres / top m/s / heading moved / how they ended")
+    for law, f in sorted(figures["drives"].items()):
+        print(f"  {DRIVE_NAMES[int(law)]:24s} {f['m']:.2f} m  {f['top']:.2f}  {f['heading']:.0f} deg  {f['ended']} (of {f['n']}), wheel {f['wheel']:.0f}")
+    print("curves, by law: metres / turned / top")
+    for law, by_name in sorted(figures["curves"].items()):
+        print(f"  {DRIVE_NAMES[int(law)]:24s} " + "; ".join(f"{name} {f['m']:.2f} m {f['turned']:.0f} deg {f['top']:.2f}" for name, f in by_name.items()))
+    return {"robots": robots, **figures, "runs": runs}
+
+
+PARTS = {"turns": (one_turns, range(4), TURN_NAMES), "drives": (one_drives, range(4), DRIVE_NAMES), "curves": (one_curves, range(1, 4), DRIVE_NAMES),
+         "wall": (one_wall, range(1, 4), DRIVE_NAMES), "kerb": (one_kerb, range(1, 4), DRIVE_NAMES), "roam": (one_roam, range(1, 3), DRIVE_NAMES)}
+
+
+def job(task: tuple) -> dict:
+    part, number, late, variant = task
+    return {"part": part, "variant": variant, "robot": number, **PARTS[part][0](number, late, variant)}
+
+
+def mid(values, digits: int = 1) -> str:
+    values = [v for v in values if v is not None]
+    if not values:
+        return "-"
+    return f"{np.percentile(values, 50):.{digits}f} / {np.percentile(values, 90):.{digits}f} / {np.max(values):.{digits}f}"
+
+
+def low(values, digits: int = 1) -> str:
+    values = [v for v in values if v is not None]
+    return "-" if not values else f"{np.percentile(values, 50):.{digits}f} / {np.percentile(values, 10):.{digits}f} / {np.min(values):.{digits}f}"
+
+
+def report(rows: list[dict]) -> dict:
+    out: dict = {}
+    for part, (_, variants, names) in PARTS.items():
+        mine = [r for r in rows if r["part"] == part]
+        if not mine:
+            continue
+        print(f"\n{part} (middle / 9 in 10 / worst)")
+        for v in variants:
+            rs = [r for r in mine if r["variant"] == v]
+            bad = [r for r in rs if r["stopped"] or r["fell"] or not r["started"]]
+            good = [r for r in rs if r not in bad]
+            head = f"  {names[v]:24s} stopped or fell {len(bad)} of {len(rs)}" + (f" (reasons {sorted({r['reason'] for r in bad})})" if bad else "")
+            figures: dict = {"robots": len(rs), "bad": len(bad)}
+            if part == "turns":
+                quarter = [t for r in good for t in r["turns"] if abs(t["deg"]) == 90]
+                every = [t for r in good for t in r["turns"]]
+                figures.update(done=sum(r["done"] for r in good), asked=len(good) * len(TURNS), took_90=float(np.median([t["took"] for t in quarter])) if quarter else None,
+                               wrong_way_90=float(np.median([t["wrong_way"] for t in quarter])) if quarter else None, off=float(np.median([abs(t["off"]) for t in every])) if every else None,
+                               starts_90=float(np.mean([t["starts"] for t in quarter])) if quarter else None, strayed_m=float(np.median([t["strayed_m"] for t in quarter])) if quarter else None,
+                               grip=float(np.median([r["grip"] for r in good if r["grip"]])) if good else None, creep=float(np.median([r["creep"] for r in good if r["creep"]])) if good else None)
+                print(head + f"; turns done {figures['done']} of {figures['asked']}")
+                print(f"      a quarter turn took {mid([t['took'] for t in quarter])} s, went the wrong way first by {mid([t['wrong_way'] for t in quarter])} deg, beyond by {mid([t['over'] for t in quarter])} deg,"
+                      f" ended off by {mid([abs(t['off']) for t in every])} deg (all turns)")
+                print(f"      separate sweeps in a quarter turn {mid([t['starts'] for t in quarter])}, fastest {mid([t['rate'] for t in quarter], 0)} deg/s, wheel {mid([t['wheel'] for t in quarter], 0)},"
+                      f" rolled {mid([t['strayed_m'] for t in quarter], 2)} m and ended {mid([abs(t['ends_m']) for t in quarter], 2)} m away; learned grip {figures['grip']:.2f}, creep {figures['creep']:.2f}")
+            elif part in ("drives", "curves"):
+                print(head)
+                for name in ("forward", "back") if part == "drives" else ("left", "right"):
+                    legs = [r[name] for r in good]
+                    figures[name] = {"m": float(np.median([x["m"] for x in legs])) if legs else None, "top": float(np.median([x["top"] for x in legs])) if legs else None,
+                                     "heading": float(np.median([x["heading"] for x in legs])) if legs else None, "fast_s": float(np.median([x["fast_s"] for x in legs])) if legs else None,
+                                     "turned": float(np.median([x["heading_end"] for x in legs])) if legs else None,
+                                     "spent": sum(5 in x["told"] for x in legs), "let_go": sum(4 in x["told"] for x in legs)}
+                    print(f"      {name:8s} {low([x['m'] for x in legs], 2)} m (middle / 1 in 10 / least), top {mid([x['top'] for x in legs], 2)} m/s, {mid([x['fast_s'] for x in legs])} s at 0.25 m/s and more,"
+                          f" heading moved {mid([x['heading'] for x in legs])} deg (ended {mid([x['heading_end'] for x in legs])}), wheel {mid([x['wheel'] for x in legs], 0)},"
+                          f" swayed {mid([x['sway'][0] for x in legs])} / front to back {mid([x['sway'][1] for x in legs])} deg; stopped by itself {figures[name]['spent']}, let go {figures[name]['let_go']}, wheel behind its plan {mid([x['behind'] for x in legs], 0)} counts")
+            elif part in ("wall", "kerb"):
+                hit = [r for r in rs if r.get("hit")]
+                felt = [r for r in hit if r.get("felt")]
+                figures.update(hit=len(hit), felt=len(felt), fell=sum(r["fell"] or r["stopped"] for r in hit), spent_first=sum(r.get("spent_first", False) for r in rs))
+                print(head + f"; reached the wall {len(hit)}, felt it {len(felt)}, stood before it with its wheels spent {figures['spent_first']}")
+                print(f"      felt after {mid([r['felt_after'] for r in felt], 2)} s at {mid([r['speed_at'] for r in felt], 2)} m/s, tipped {mid([r['tipped'] for r in felt])} deg, ended {mid([r['back_m'] for r in felt], 2)} m back,"
+                      f" touched it again {mid([r['again'] for r in felt], 0)} times")
+            else:
+                figures.update(bumps=float(np.median([r["bumps"] for r in good])) if good else None, legs=float(np.median([r["legs"] for r in good])) if good else None,
+                               way_m=float(np.median([r["way_m"] for r in good])) if good else None)
+                print(head + f"; in 90 s: legs {mid([r['legs'] for r in good], 0)}, walls felt {mid([r['bumps'] for r in good], 0)}, turns {mid([r['turns'] for r in good], 0)},"
+                      f" rolled {low([r['way_m'] for r in good])} m, wheel {mid([r['wheel'] for r in good], 0)}" + (f"; ended after {mid([r['at'] for r in bad])} s" if bad else ""))
+            out.setdefault(part, {})[names[v]] = figures
+    return out
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--runs", type=int, default=16)
+    parser.add_argument("--first", type=int, default=delay_proof.FIRST)
+    parser.add_argument("--only", choices=sorted(PARTS), action="append")
+    parser.add_argument("--json", type=Path)
+    parser.add_argument("--flight", action="store_true", help="the app's flight patterns instead of the parts")
+    parser.add_argument("--pattern", action="append", help="with --flight: only this one (a part of its name)")
+    args = parser.parse_args(argv)
+    began, late = time.time(), delay_budget.budget()["expected_us"] / 1000
+    if args.flight:
+        names = [n for n in FLIGHT if not args.pattern or any(x in n for x in args.pattern)]
+        with multiprocessing.Pool(initializer=delay_proof.prepare, initargs=(str(fwcore.build()), monte_carlo.SLACK)) as pool:
+            rows = pool.map(flight_job, [(name, args.first + n, late) for name in names for n in range(args.runs)], chunksize=1)
+        print(f"{args.runs} robots, the sensor {late:g} ms late, {time.time() - began:.0f} s")
+        figures = flight(rows, args.runs)
+        if args.json:
+            args.json.write_text(json.dumps(figures, indent=1) + "\n", encoding="utf-8")
+        return 0
+    tasks = [(part, args.first + n, late, v) for part in (args.only or PARTS) for v in PARTS[part][1] for n in range(args.runs)]
+    with multiprocessing.Pool(initializer=delay_proof.prepare, initargs=(str(fwcore.build()), monte_carlo.SLACK)) as pool:
+        rows = pool.map(job, tasks, chunksize=1)
+    print(f"{args.runs} robots, the sensor {late:g} ms late, {time.time() - began:.0f} s")
+    figures = report(rows)
+    if args.json:
+        args.json.write_text(json.dumps({"robots": args.runs, "first": args.first, "figures": figures}, indent=1) + "\n", encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

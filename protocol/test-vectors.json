@@ -822,7 +822,24 @@
           { "name": "turn_right_15", "hex": "79 78 10 FF 6A 64 0A 0D", "argument": -150 },
           { "name": "turn_right_45", "hex": "79 78 10 FE 3E DA 0A 0D", "argument": -450 },
           { "name": "turn_right_90", "hex": "79 78 10 FC 7C 39 0A 0D", "argument": -900 },
-          { "name": "end_turn", "hex": "79 78 11 00 00 C9 0A 0D", "argument": 0 }
+          { "name": "end_turn", "hex": "79 78 11 00 00 C9 0A 0D", "argument": 0 },
+          { "name": "fetch_box", "hex": "79 78 62 00 FF E0 0A 0D", "argument": 255 },
+          { "name": "law_00", "hex": "79 78 63 00 00 78 0A 0D", "argument": 0 },
+          { "name": "law_01", "hex": "79 78 63 00 01 7F 0A 0D", "argument": 1 },
+          { "name": "law_02", "hex": "79 78 63 00 02 76 0A 0D", "argument": 2 },
+          { "name": "law_03", "hex": "79 78 63 00 03 71 0A 0D", "argument": 3 },
+          { "name": "law_10", "hex": "79 78 63 00 10 08 0A 0D", "argument": 16 },
+          { "name": "law_11", "hex": "79 78 63 00 11 0F 0A 0D", "argument": 17 },
+          { "name": "law_12", "hex": "79 78 63 00 12 06 0A 0D", "argument": 18 },
+          { "name": "law_13", "hex": "79 78 63 00 13 01 0A 0D", "argument": 19 },
+          { "name": "law_20", "hex": "79 78 63 00 20 98 0A 0D", "argument": 32 },
+          { "name": "law_21", "hex": "79 78 63 00 21 9F 0A 0D", "argument": 33 },
+          { "name": "law_22", "hex": "79 78 63 00 22 96 0A 0D", "argument": 34 },
+          { "name": "law_23", "hex": "79 78 63 00 23 91 0A 0D", "argument": 35 },
+          { "name": "law_30", "hex": "79 78 63 00 30 E8 0A 0D", "argument": 48 },
+          { "name": "law_31", "hex": "79 78 63 00 31 EF 0A 0D", "argument": 49 },
+          { "name": "law_32", "hex": "79 78 63 00 32 E6 0A 0D", "argument": 50 },
+          { "name": "law_33", "hex": "79 78 63 00 33 E1 0A 0D", "argument": 51 }
         ],
         "belt": [
           { "name": "belt_slack", "value": 60, "hex": "AA AF 02 00 00 00 00 36 30 0A 0D" },
@@ -969,7 +986,17 @@
       { "hex": "C00007D39FFFF8000EFFFC8083", "kind": "state", "tick": 2003, "mode": 4, "reason": 63, "battery_v": 40.95, "heading": 0.7, "est_roll": 10.23, "est_pitch": -1.12, "late": 0 },
       { "hex": "BC0640C804B028F63F02BB0AAF", "kind": "data", "every": 8, "count": 28, "roll": 1.0, "pitch": 2.0, "heading_part": 3.0, "fly_a": 10.0, "fly_b": -10.0, "drive": -2.0, "pwm_a": 560, "pwm_b": -560, "pwm_c": 960 }
       ],
-      "damaged": ["C00003EA404CC00360000000A9", "7F138FA1438430F30184B58469", "E0138FA1438430F30184B58469", "9C138FA1438430F30184B584"]
+      "damaged": ["C00003EA404CC00360000000A9", "7F138FA1438430F30184B58469", "E0138FA1438430F30184B58469", "9C138FA1438430F30184B584"],
+      "box_note": "Open firmware 2.3.0 (02-protocol PR-22 and PR-23), from the firmware's own host tests (test_blackbox.c, test_fast.c): the head of a slot of the black box, one frame of its data, its end, and a note of the law. A reader must get these values; the data's ten bytes are kept as they are. unknown: start bytes C5 to DF belong to nobody yet and are no frame.",
+      "box": [
+        { "hex": "C1010258000C1B0001C048C0B0", "part": 1, "slot": 0, "box_kind": 1, "variant": 0, "records": 600, "last_tick": 3099, "before": 0, "reason": 7, "run": 1, "turn_law": 2, "drive_law": 3 },
+        { "hex": "C200FE0CFE70445C1F4C181E9F", "part": 2, "seq": 0 },
+        { "hex": "C30003C0928B25800000000097", "part": 3, "slot": 0, "last": 0, "frames": 960, "crc": 37515, "bytes": 9600 }
+      ],
+      "note_frames": [
+        { "hex": "C4123456212FF8511D7000007E", "tick": 1193046, "what": 2, "turn_law": 1, "drive_law": 2, "a": -123, "b": 4567 }
+      ],
+      "unknown": ["C5000000000000000000000041"]
     },
     "not_firmware_pages": [
       [700, 3, 33, 5, 25],

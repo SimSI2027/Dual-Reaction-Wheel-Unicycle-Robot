@@ -314,6 +314,8 @@ default). `CC` commands travel as `79 78 CC HI LO CRC 0A 0D`, with a CRC-8 over 
 | `AA AF` with one value for G (0 to 200) or H (250 to 1000), the other lengths 0 | sets that value, **in RAM** | on the owner's click, disarmed, lying still, only while page 6 is shown, then read back. Not taken: nothing more is sent, arming blocked |
 | `79 78 10 HI LO CRC 0A 0D`, ±15°, ±45°, ±90° only | turns by this angle on the spot, positive = left | on the owner's click in a supervised run, stick released, reaction wheels below 40, and only if the turn fits in what is left of the run |
 | `79 78 11 00 00 C9 0A 0D` | ends the turn where the body is | on the owner's click |
+| `79 78 62 00 FF E0 0A 0D` *(firmware 2.3.0 on; owner's approval 2026-12-23)* | the robot sends its black box: what it recorded of the last run 200 times a second ([PR-22](../../firmware-spec/02-protocol.md#the-black-box-bluetooth)). Reads only | by itself after each run, once the robot lies still and its pages were read; at most twice a run. The frames go into the recording (`bb` lines) |
+| `79 78 63 00 TD CRC 0A 0D`, T and D 0 to 3 *(firmware 2.3.0 on; the same approval)* | chooses the turning law T and the driving law D, **in RAM** ([CT-22](../../firmware-spec/03-control.md#laws-to-choose-from-curves-a-wall)) | only by a flight pattern, in a supervised run, while the robot stands between moves; sent again if the robot does not confirm it in its fast data, three times at most |
 
 Never sent: command `30` (save), `32` (built-in values back), `22` to `24` and `40` (zeros by value, features), `50` (update: it writes flash). An
 updater needs its own plan and the owner's approval. A turn of 360° needs about a minute, longer than the approved 30 s of a run.

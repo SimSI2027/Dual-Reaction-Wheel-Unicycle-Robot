@@ -16,7 +16,18 @@ it), 88 bits of values, and the CRC-8 (polynomial 0x07) of the 12 bytes before i
                 heading still to go 12 (0.1 deg, signed), A + B as planned 8 (units, signed), the drive's planned speed 8 (0.1 counts a tick, signed),
                 grip 8 (1/80), creep 7 (1/40), cost of a stop 6 (0.03), gentle 4 (1/15), drive motor's strength 6 (0.5 + 0.01), steering 7 (0.1), tyre 5 (0.1)
 
+From 2.3.0 the same link carries two more things, in frames of the same size whose start bytes no fast data has (kind 2 with a count that is not 0):
+    0xC4 note   tick 24, what 4 (NOTES), turning law 4, driving law 4, two values 16 each (signed): something the law tells the app once
+    the black box (PR-22), fetched after a run with command 62: for each slot
+    0xC1 slot   slot 4, kind 4 (BOX_KINDS), the law variant it was made with 4, records 12, tick of its newest record 24, records before what set it off 12,
+                why the motors went off 6, run 8 (counted since power-on), turning law 4, driving law 4
+    0xC2 data   frame number modulo 256, then ten bytes of the slot, oldest record first; the last frame is filled up with zeros
+    0xC3 end    slot 4, 1 if the fetch ends here 4, data frames 16, CRC-16/CCITT-FALSE of all their ten bytes 16, the slot's bytes 16
+    A record is 16 bytes, one a tick (RECORD below).
+
     split(stream) -> frames, text      the frames of a byte stream and what is left: the status lines
+    box(frames)   -> list of slots     the black box's slots that arrived whole, each with its records as rows (tick, t, angles, wheels, commands, the law)
+    notes(frames) -> list of rows      what the law told
     rows(frames)  -> list of rows      one per data frame, with its tick and the heading in full
     law(frames)   -> list of rows      one per law frame, with the tick of the data frame before it
 
@@ -35,6 +46,14 @@ LAW = (("phase", 4, False, 1), ("asked", 4, False, 1), ("phase_s", 6, False, 0.1
        ("plan_speed", 8, True, 0.1), ("grip", 8, False, 0.0125), ("creep", 7, False, 0.025), ("stop_cost", 6, False, 0.03), ("gentle", 4, False, 1 / 15),
        ("strength", 6, False, 0.01), ("steering", 7, False, 0.1), ("tyre", 5, False, 0.1))
 PHASES = ("holding", "burst", "coasting", "burst let down", "planning", "winding up", "sweeping", "easing", "letting down", "last degrees")
+SLOT = (("slot", 4, False, 1), ("box_kind", 4, False, 1), ("variant", 4, False, 1), ("records", 12, False, 1), ("last_tick", 24, False, 1), ("before", 12, False, 1),
+        ("reason", 6, False, 1), ("run", 8, False, 1), ("turn_law", 4, False, 1), ("drive_law", 4, False, 1))
+END = (("slot", 4, False, 1), ("last", 4, False, 1), ("frames", 16, False, 1), ("crc", 16, False, 1), ("bytes", 16, False, 1))
+NOTE = (("tick", 24, False, 1), ("what", 4, False, 1), ("turn_law", 4, False, 1), ("drive_law", 4, False, 1), ("a", 16, True, 1), ("b", 16, True, 1))
+BOX = {0xC1: ("box_slot", SLOT), 0xC3: ("box_end", END), 0xC4: ("note", NOTE)}
+BOX_DATA, RECORD_SIZE, BOX_BYTES = 0xC2, 16, 10
+BOX_KINDS = {1: "end", 2: "start", 3: "turn", 4: "bump", 5: "drive", 6: "catch"}
+NOTES = {1: "laws chosen", 2: "wall felt", 3: "stands again", 4: "heading let go", 5: "wheels spent"}
 EVERY = {0: 4, 1: 8}            # ticks between two data frames, by kind
 ROUND = 163.84                  # deg: what the heading of a data frame is counted modulo
 assert sum(f[1] for f in DATA) == sum(f[1] for f in STATE) == sum(f[1] for f in LAW) == 8 * (SIZE - 2)
@@ -54,6 +73,18 @@ def decode(frame: bytes) -> dict | None:
     if len(frame) != SIZE or not frame[0] & 0x80 or crc8(frame[:-1]) != frame[-1]:
         return None
     kind = frame[0] >> 5 & 3
+    if frame[0] == BOX_DATA:
+        return {"kind": "box_data", "seq": frame[1], "bytes": frame[2:2 + BOX_BYTES]}
+    if frame[0] in BOX:
+        name, fields = BOX[frame[0]]
+        out, left, value = {"kind": name}, 8 * (SIZE - 2), int.from_bytes(frame[1:-1], "big")
+        for field, bits, signed, _ in fields:
+            left -= bits
+            x = value >> left & (1 << bits) - 1
+            out[field] = x - (1 << bits) if signed and x >> bits - 1 else x
+        return out
+    if kind == 2 and frame[0] & 31:
+        return None             # a start byte that nothing uses yet
     out = {"kind": "law"} if kind == 3 else {"kind": "state"} if kind == 2 else {"kind": "data", "every": EVERY[kind], "count": frame[0] & 31}
     left, value = 8 * (SIZE - 2), int.from_bytes(frame[1:-1], "big")
     for name, bits, signed, scale in LAW if kind == 3 else STATE if kind == 2 else DATA:
@@ -123,3 +154,60 @@ def law(frames: list[dict]) -> list[dict]:
             out.append({"tick": last["tick"], "t": last["t"], "phase_name": PHASES[f["phase"]] if f["phase"] < len(PHASES) else str(f["phase"]),
                         **{k: v for k, v in f.items() if k != "kind"}})
     return out
+
+
+def crc16(data: bytes) -> int:
+    """CRC-16/CCITT-FALSE"""
+    crc = 0xFFFF
+    for byte in data:
+        crc ^= byte << 8
+        for _ in range(8):
+            crc = (crc << 1 ^ 0x1021 if crc & 0x8000 else crc << 1) & 0xFFFF
+    return crc
+
+
+def record(raw: bytes, tick: int) -> dict:
+    """One record of the black box (16 bytes) as a row. What a record holds only every other tick is None in the others."""
+    signed = lambda x, bits: x - (1 << bits) if x >> bits - 1 else x  # noqa: E731
+    a, b = signed(raw[6] << 4 | raw[7] >> 4, 12), signed((raw[7] & 15) << 8 | raw[8], 12)
+    odd, flags = tick & 1, raw[13]
+    return {"tick": tick, "t": round(tick * TICK, 3), "roll": signed(raw[0] << 8 | raw[1], 16) / 100, "pitch": signed(raw[2] << 8 | raw[3], 16) / 100,
+            "heading_part": (raw[4] << 8 | raw[5]) / 100, "enc_a": a, "enc_b": b, "fly_a": a / 20, "fly_b": b / 20, "drive": signed(raw[9], 8),
+            "pwm_a": 28 * signed(raw[10], 8), "pwm_b": 28 * signed(raw[11], 8), "pwm_c": 48 * signed(raw[12], 8),
+            "phase": flags & 15, "bumped": bool(flags & 16), "retreats": bool(flags & 32), "firm": bool(flags & 64), "running": bool(flags & 128),
+            "want_common": None if odd else 12 * signed(raw[14], 8), "want_opposed": 12 * signed(raw[14], 8) if odd else None,
+            "plan_speed": None if odd else signed(raw[15], 8) / 4, "to_go": signed(raw[15], 8) if odd else None}
+
+
+def box(frames: list[dict]) -> list[dict]:
+    """The black box's slots that arrived whole and sound, in the order they came: each the slot frame's fields, `kind_name`, `whole` (True) and `rows`, one per
+    record with its tick (the newest record's is told, the others count back from it) and the heading in full degrees from the slot's first record on.
+    A slot with a frame missing or a wrong sum is given too, with `whole` False and no rows: fetch it again."""
+    out, slot, data, seqs = [], None, bytearray(), []
+    for f in frames:
+        if f["kind"] == "box_slot":
+            slot, data, seqs = dict(f), bytearray(), []
+        elif f["kind"] == "box_data" and slot is not None:
+            data += f["bytes"]
+            seqs.append(f["seq"])
+        elif f["kind"] == "box_end" and slot is not None:
+            size = slot["records"] * RECORD_SIZE
+            whole = (f["slot"] == slot["slot"] and f["frames"] == len(seqs) and seqs == [k & 255 for k in range(len(seqs))] and f["bytes"] == size
+                     and len(data) == -(-size // BOX_BYTES) * BOX_BYTES and crc16(bytes(data)) == f["crc"])
+            rows, heading = [], None
+            if whole:
+                first = slot["last_tick"] - slot["records"] + 1
+                for k in range(slot["records"]):
+                    r = record(bytes(data[k * RECORD_SIZE:(k + 1) * RECORD_SIZE]), first + k)
+                    near = r["heading_part"] if heading is None else heading
+                    heading = round(r["heading_part"] + 655.36 * round((near - r["heading_part"]) / 655.36), 2)
+                    rows.append({**r, "heading": heading})
+            out.append({**{k: v for k, v in slot.items() if k != "kind"}, "kind_name": BOX_KINDS.get(slot["box_kind"], str(slot["box_kind"])), "whole": whole, "rows": rows})
+            slot = None
+    return out
+
+
+def notes(frames: list[dict]) -> list[dict]:
+    """What the law told the app (from 2.3.0), in order: tick, t, what by its name, the laws in use, and its two values."""
+    return [{"tick": f["tick"], "t": round(f["tick"] * TICK, 3), "what": NOTES.get(f["what"], str(f["what"])), "turn_law": f["turn_law"], "drive_law": f["drive_law"], "a": f["a"], "b": f["b"]}
+            for f in frames if f["kind"] == "note"]

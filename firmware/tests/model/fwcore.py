@@ -82,6 +82,15 @@ class Firmware:
         self.lib.sim_told(self._told)
         return tuple(self._told)
 
+    def box(self) -> tuple[int, ...] | None:
+        """What the law told the black box in the last tick (from 2.3.0; None: a library without it): phase, bumped, retreats, note, its two values, turn variant, drive variant, moment,
+        100 x what it learned of how rolling turns the body, counts the drive wheel is behind its plan"""
+        if not hasattr(self.lib, "sim_box"):
+            return None
+        out = (ctypes.c_int32 * 11)()
+        self.lib.sim_box(out)
+        return tuple(out)
+
     def geometry(self, metres_per_count: float, height: float) -> None:
         """What board_config.h would tell the firmware; stays until told otherwise. Without it: the built-in sizes, as measured on bench day 2."""
         self.lib.sim_geometry(ctypes.c_double(metres_per_count), ctypes.c_double(height))

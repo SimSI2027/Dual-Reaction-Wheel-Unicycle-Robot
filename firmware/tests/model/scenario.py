@@ -30,6 +30,12 @@ A scenario (JSON, scenarios/*.json):
                on the ready line): of every `every` ticks the first `skip` (built-in: all)
         floor value
         battery mv
+        wall  ahead, behind                        metres from where the drive wheel stands when this is done (null: none): a wall the wheel cannot roll past (2.3.0).
+                                                   It stops dead there and is free again as soon as the motor pulls it back (notes: "wall_hits", the times)
+              soft: deg/s2 a metre                 not the wheel but the body's front meets it, and it gives like a cushion: the body is pushed back by so much for
+                                                   each metre it is in, and by soft / 8 for each m/s it still goes in
+        roam  legs: [m ahead and back, m sideways], speed (the app's roam mode, as a stand-in here; 2.3.0): drive ahead until the firmware says it felt a wall
+              (flag 4096) or the leg's seconds are over, release, wait for it to stand, turn 90 deg, drive on; forever
         stub  fly_a, fly_b, drive                   what the control stand-in asks for (ignored once there is a control law)
 """
 
@@ -101,6 +107,10 @@ class Record:
     fast: bytearray = field(default_factory=bytearray)                       # the Bluetooth link's fast data (PR-19), if it was asked for
     notes: dict = field(default_factory=dict)                               # action name -> time it was first done
     law: list[tuple[int, ...]] = field(default_factory=list)                 # only if the scenario says "law": true: fwcore.Firmware.told() of each tick
+    rolled: list[int] = field(default_factory=list)                         # drive counts since power-on
+    behind: list[int] = field(default_factory=list)                         # counts the drive wheel is behind its plan in a drive (from 2.3.0)
+    steering: list[float] = field(default_factory=list)                     # what the law has learned of how rolling turns the body, each tick (from 2.3.0)
+    told: list[tuple] = field(default_factory=list)                         # (t, note, a, b): what the law told the app (from 2.3.0; 2 a wall, 3 it stands again, 4 the heading let go, 5 wheels spent)
 
     def runs(self) -> list[tuple[float, float | None, int]]:
         """Every stretch with the motors on: (start, end or None, reason at the end)."""
@@ -136,6 +146,11 @@ class Record:
         return range(max(0, round(t0 / DT)), min(len(self.t), round(t1 / DT)))
 
 
+def worlds_drive_sign() -> int:
+    """+1 if a positive drive command rolls the wheel towards positive counts (it does; kept in one place for the wall)"""
+    return 1
+
+
 def load(name: str) -> dict:
     return json.loads((SCENARIOS / f"{name}.json").read_text(encoding="utf-8"))
 
@@ -166,6 +181,12 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
     pending, link, angle, angle_until, fault, frozen, battery = bytearray(), True, None, 0.0, "none", None, 24000
     ended_at, fault_from, every, skip, a_false = None, 0, 1, 1, {}
     queue, then, next_turn, last_tick = None, 0.0, 0, None
+    rolled, walls, at_wall, roam, soft = 0, [None, None], 0, None, None
+    pattern = None
+
+    def sent(name: str, value=None) -> None:
+        """What the app would record as sent (its frame names), for a pattern or the roam mode."""
+        rec.notes.setdefault("sent", []).append((len(rec.t) * DT, name, value))
     for k in range(round(scn["duration_s"] / DT)):
         t = k * DT
         button = 0
@@ -208,6 +229,21 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                 w.set(floor=a["value"])
             elif do == "battery":
                 battery = a["mv"]
+            elif do == "wall":
+                walls = [None if a.get(side) is None else rolled + sign * a[side] / worlds.METRES_PER_DRIVE_COUNT for side, sign in (("ahead", 1), ("behind", -1))]
+                rec.notes["wall_hits"] = []
+                soft = a.get("soft")
+            elif do == "roam":
+                roam = {"legs": a["legs"], "leg": 0, "state": "drive", "until": t + a.get("seconds", 12.0), "seconds": a.get("seconds", 12.0), "bumps": [], "turns": []}
+                rec.notes["roam"] = roam
+                angle, angle_until = 270, 1e9
+                pending += joystick(angle)
+                sent("forward")
+            elif do == "pattern":
+                # a test pattern as the app plays it (SafetyController.Pattern.cs): steps {"stand": s}, {"law": turning * 16 + driving}, {"turn": deg},
+                # {"go": s, "angle": joystick angle, "name": the frame's name}, {"roam": s}. It ends with the app's stop.
+                pattern = {"steps": a["steps"], "at": 0, "since": t, "begun": False, "laws": (0, 0), "asked": 0.0}
+                rec.notes["pattern_state"] = pattern
             elif do == "stub":
                 firmware.stub(a.get("fly_a", 0), a.get("fly_b", 0), a.get("drive", 0))
             else:
@@ -223,6 +259,78 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                     next_turn = k + HEARTBEAT_TICKS
                 else:
                     queue, last_tick = None, k + round(then / DT)
+        if pattern is not None and rec.flags and "ended" not in pattern:
+            if not rec.enable[-1] and t - pattern["since"] > 0.5:
+                pattern["ended"] = ("stopped", pattern["at"], t)         # the firmware ended the run, or the robot fell
+            elif pattern["at"] >= len(pattern["steps"]):
+                pattern["ended"] = ("whole", pattern["at"], t)
+                pending += key(2)
+            else:
+                step, waited, over = pattern["steps"][pattern["at"]], t - pattern["since"], False
+                bumped, turning = bool(rec.flags[-1] & 4096), bool(rec.flags[-1] & FLAG_TURNING)
+                if "stand" in step:
+                    over = waited >= step["stand"]
+                elif "law" in step:
+                    if not pattern["begun"]:
+                        pending += command(0x63, step["law"])
+                        pattern["begun"], pattern["laws"] = True, (step["law"] >> 4, step["law"] & 15)
+                        sent(f"law_{step['law'] >> 4}{step['law'] & 15}")
+                    over = waited >= 0.4
+                elif "turn" in step:
+                    if not pattern["begun"]:
+                        if waited >= 0.2 and max(abs(x) for x in rec.wheels[-1][:2]) < (80 if pattern["laws"][0] else TURN_READY):
+                            pending += command(0x10, round(step["turn"] * 10))
+                            pattern["begun"], pattern["asked"] = True, t
+                            sent("turn_by", step["turn"])
+                    else:
+                        over = t - pattern["asked"] > 0.6 and not turning
+                    if waited > 75.0:                                     # the app: "test pattern stuck", and it stops the run
+                        pattern["ended"] = ("stuck", pattern["at"], t)
+                        pending += key(2)
+                elif "go" in step:
+                    if not pattern["begun"]:
+                        angle, angle_until, pattern["begun"] = step["angle"], 1e9, True
+                        pending += joystick(angle)
+                        sent(step["name"])
+                    over = waited >= step["go"] or (waited > 0.4 and bumped)
+                    if over:
+                        angle = None
+                        pending += joystick(None)
+                        sent("neutral")
+                elif "roam" in step:
+                    if not pattern["begun"]:
+                        roam = {"legs": [8.0, 2.5], "leg": 0, "state": "drive", "until": t + 8.0, "seconds": 8.0, "bumps": [], "turns": [],
+                                "ready": 80 if pattern["laws"][0] else TURN_READY}
+                        rec.notes["roam"], pattern["begun"] = roam, True
+                        angle, angle_until = 270, 1e9
+                        pending += joystick(angle)
+                        sent("forward")
+                    elif waited >= step["roam"] and roam["state"] not in ("drive", "turn"):
+                        over, roam = True, None
+                if over:
+                    pattern["at"], pattern["since"], pattern["begun"] = pattern["at"] + 1, t, False
+        if roam is not None and rec.flags:
+            # the app's roam mode: known commands only (the joystick, a turn by 90 deg). The firmware feels the wall and rolls back by itself.
+            bumped, turning = bool(rec.flags[-1] & 4096), bool(rec.flags[-1] & FLAG_TURNING)
+            if roam["state"] == "drive" and (bumped or t >= roam["until"]):
+                roam["bumps"].append((t, bumped))
+                roam["state"], roam["since"], angle = "settle", t, None
+                pending += joystick(None)
+                sent("neutral")
+            elif (roam["state"] == "settle" and t - roam["since"] > 2.5 and not bumped and max(abs(x) for x in rec.wheels[-1][:2]) < roam.get("ready", TURN_READY + 20)
+                  and abs(rec.wheels[-1][2]) < 2):
+                pending += command(0x10, 900)
+                sent("turn_by", 90)
+                roam["turns"].append(t)
+                roam["state"], roam["since"] = "turn", t
+            elif roam["state"] == "turn" and t - roam["since"] > 0.4 and not turning:
+                roam["leg"] += 1
+                roam["state"], roam["since"] = "rest", t
+            elif roam["state"] == "rest" and t - roam["since"] > 1.5:
+                roam["state"], roam["until"] = "drive", t + roam["seconds"] * (1.0 if roam["leg"] % 2 == 0 else roam["legs"][1] / roam["legs"][0])
+                angle, angle_until = 270, 1e9
+                pending += joystick(angle)
+                sent("forward")
         if last_tick is not None and k >= last_tick:
             break
         if angle is not None and t >= angle_until:
@@ -263,9 +371,34 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
         rec.fast += firmware.fast()
         if scn.get("law"):
             rec.law.append(firmware.told() or ())
+        box = firmware.box()
+        if box is not None:
+            rec.steering.append(box[9] / 100)
+            rec.behind.append(box[10])
+            if box[3]:
+                rec.told.append((t, box[3], box[4], box[5]))
         if len(usb) == 39 and usb[2] == 0xF2:
             rec.balance_roll.append((t, int.from_bytes(usb[14:16], "big", signed=True) / 100))
 
+        rolled += encoders[2]
+        if soft is not None and (walls[0] is not None or walls[1] is not None):  # a cushion at the body's front (or back)
+            side = 1 if walls[0] is not None and rolled >= walls[0] else -1 if walls[1] is not None and rolled <= walls[1] else 0
+            if side:
+                deep = abs(rolled - walls[0 if side > 0 else 1]) * worlds.METRES_PER_DRIVE_COUNT
+                going = max(0.0, encoders[2] * side) * worlds.METRES_PER_DRIVE_COUNT / DT
+                w.push(0.0, -side * (soft * deep + soft / 8 * going), 0.0, DT)
+                if at_wall != side:
+                    rec.notes["wall_hits"].append(t)
+            at_wall = side
+        elif walls[0] is not None or walls[1] is not None:  # the wheel is held at a wall while it is there and the motor does not pull it away
+            side = 1 if walls[0] is not None and rolled >= walls[0] else -1 if walls[1] is not None and rolled <= walls[1] else 0
+            held_there = side != 0 and (encoders[2] * side > 0 or (at_wall == side and out[2] * side * worlds_drive_sign() >= 0))
+            if held_there and at_wall != side:
+                rec.notes["wall_hits"].append(t)
+            if (side if held_there else 0) != at_wall:
+                at_wall = side if held_there else 0
+                w.set(block_c=bool(at_wall))
+        rec.rolled.append(rolled)
         w.step(out[0], out[1], out[2], bool(out[3]))
         rec.balance_true.append(w.balance_roll)
         if stop_after_run is not None:

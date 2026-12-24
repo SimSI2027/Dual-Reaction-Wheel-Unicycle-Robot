@@ -94,13 +94,16 @@ public sealed record FirmwareInfo
     /// </summary>
     public bool FastData { get; init; }
 
+    /// <summary>Open firmware 2.3.0 on: it has a black box to fetch, laws to choose from, curves, and it feels a wall (F7).</summary>
+    public bool Laws { get; init; }
+
     /// <summary>The longest a calibration takes, with the firmware's own waiting for calm.</summary>
     public TimeSpan CalibrationTime { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>The same firmware without anything the app would do differently for it: its version, zeros and reports stay.</summary>
     public FirmwareInfo WithoutCommands() => this with
     {
-        DeadMan = null, StartChecks = false, WideStart = false, CanCalibrate = false, OpenCommands = false, FastData = false, WheelLimits = [], DriveLimits = [],
+        DeadMan = null, StartChecks = false, WideStart = false, CanCalibrate = false, OpenCommands = false, FastData = false, Laws = false, WheelLimits = [], DriveLimits = [],
     };
 
     /// <summary>Each flag that is set, in words.</summary>

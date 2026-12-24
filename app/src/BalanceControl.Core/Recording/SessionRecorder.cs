@@ -350,6 +350,13 @@ public sealed class SessionRecorder : IDisposable
                             .Add("tick", state.Tick).Add("mode", state.Mode).Add("reason", state.Reason).Add("battery_v", state.Battery).Add("yaw", state.Heading)
                             .Add("est_roll", state.BalanceRoll).Add("est_pitch", state.BalancePitch).Add("late", state.Late));
                         break;
+                    case FastBoxFrame box:
+                        WriteLocked(session, "bb", line => line.Add("hex", box.Hex)); // as it came: prep/fast_frames.py puts the slots together
+                        break;
+                    case FastNoteFrame note:
+                        WriteLocked(session, "fn", line => line
+                            .Add("tick", note.Tick).Add("what", note.What).Add("turn_law", note.TurnLaw).Add("drive_law", note.DriveLaw).Add("a", note.A).Add("b", note.B));
+                        break;
                     case FastLawFrame law:
                         WriteLocked(session, "fl", line => line
                             .Add("tick", law.Tick).Add("phase", law.Phase).Add("asked", law.Asked).Add("phase_s", law.PhaseSeconds).Add("sweeps", law.Sweeps)

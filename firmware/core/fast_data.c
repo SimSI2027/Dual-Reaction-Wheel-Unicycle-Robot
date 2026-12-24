@@ -155,6 +155,23 @@ static void law_frame(const fast_in_t *in)
     queue(&p);
 }
 
+/* 2.3.0: a note for the app, in a frame that no fast data has (kind 2 with a count). false: no room now, or the fast data is off. */
+bool fast_note(uint32_t tick, uint8_t what, uint8_t turn_variant, uint8_t drive_variant, int16_t a, int16_t b)
+{
+    packer_t p;
+    if (fd.level == FAST_OFF || fd.count >= FAST_QUEUE) { return false; }
+    begin(&p, 0, 0);
+    p.frame[0] = BB_FRAME_NOTE;
+    put(&p, tick, 24);
+    put(&p, what & 15u, 4);
+    put(&p, turn_variant & 15u, 4);
+    put(&p, drive_variant & 15u, 4);
+    put_signed(&p, a, 16);
+    put_signed(&p, b, 16);
+    queue(&p);
+    return true;
+}
+
 bool fast_law_due(uint32_t tick) { return tick % STATE_TICKS == 0u && ((tick / STATE_TICKS) & 1u) != 0u; }
 
 void fast_tick(const fast_in_t *in)

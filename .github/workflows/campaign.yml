@@ -3,6 +3,7 @@ name: Campaign
 # The long acceptance campaign: the balance simulated on hundreds of robots, faults, ten minutes at a stretch, the program on an emulated chip, the automatic fit.
 # Every night, and on demand: Actions > Campaign > Run workflow, or `gh workflow run campaign.yml`. RUN IT BY HAND after a change under firmware/ and before a release:
 # the quick checks of a push (ci.yml) do not say whether the robot still balances.
+# From F7 (owner's order, 2026-12-23): the campaign informs and blocks nothing. What decides before a flight is firmware/scripts/quick_suite.py, 15 minutes at most.
 on:
   schedule:
     - cron: '23 2 * * *' # not on the hour, when GitHub is busiest
@@ -102,9 +103,15 @@ jobs:
         if: success() || failure()
         run: python3 firmware/scripts/test_fast_data.py --runs 6
         timeout-minutes: 5
-      - name: Quarter turns on slippery floors, 1400 robots (S30)
+      - name: Quarter turns on slippery floors, 1400 robots (S30); Q71, the owner: rates, not single robots, so it reports and one robot does not turn the night red
         if: success() || failure()
+        continue-on-error: true
         run: python3 firmware/scripts/turn_floors.py
+        timeout-minutes: 15
+      - name: The laws of 2.3.0, 48 robots on the floor of the flight of 23 December, turns, drives, curves, a wall, roam (F7; informs)
+        if: success() || failure()
+        continue-on-error: true
+        run: python3 firmware/scripts/motion.py --runs 48
         timeout-minutes: 15
       - name: Quarter turns on floors that are not the model's, and what the law does in them (F5)
         if: success() || failure()
@@ -121,8 +128,9 @@ jobs:
       - name: The rare robots that once fell
         if: success() || failure()  # a red step above must not hide this one
         run: python3 firmware/scripts/rare_robots.py
-      - name: Ten minutes at a stretch while motors and sensor get warm
+      - name: Ten minutes at a stretch while motors and sensor get warm (Q71: reports; a single robot does not turn the night red)
         if: success() || failure()  # a red step above must not hide this one
+        continue-on-error: true
         run: python3 firmware/scripts/soak.py --runs 48 --minutes 10 --stops 4
         timeout-minutes: 10
 

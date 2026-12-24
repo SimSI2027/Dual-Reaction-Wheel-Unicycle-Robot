@@ -104,6 +104,8 @@ value 0, no reflection, no final XOR: CRC-8/SMBUS, whose check value for the ASC
 | update bootloader | `79 78 50 55 50 DE 0A 0D` |
 | show page 5 | `79 78 60 00 00 C5 0A 0D` |
 | show page 6 | `79 78 61 00 00 AE 0A 0D` |
+| send the black box, every slot | `79 78 62 00 FF E0 0A 0D` |
+| laws: turns at once (1), drives with the stride (1) | `79 78 63 00 11 0F 0A 0D` |
 
 | CC | Argument | Meaning | Taken only when |
 |---|---|---|---|
@@ -119,6 +121,8 @@ value 0, no reflection, no final XOR: CRC-8/SMBUS, whose check value for the ASC
 | `50` | `0x5550` | restart into the update bootloader ([07-bootloader.md](07-bootloader.md)) | motors off, lying still for 2 s |
 | `60` | 0 | show [page 5](#page-5-all-flags) *(owner's decision Q14, 2026-12-14)*. Neither sets nor clears flag 128. *(2.0.4)* Sent again within a second while page 5 is shown: the next level of the [fast data](#fast-data-bluetooth) (PR-19) | always |
 | `61` | 0 | show [page 6](#page-6-the-drive-belt) *(owner's work order S5, 2026-12-15)*. Neither sets nor clears flag 128 | always |
+| `62` | 0 to 5: one slot; `0x00FF`: every slot, the end of the run first; `0x0100`: enough | send what the [black box](#the-black-box-bluetooth) kept of the last run *(F7, 2.3.0; PR-22)*. Reads only | motors off, and the half second after a run recorded |
+| `63` | turning law × 16 + driving law, each 0 to 3 | which of the laws aboard is used *(F7, 2.3.0; PR-23, [CT-22](03-control.md))*, RAM, back to 0 0 at power-on | motors off; or running with the stick released, standing between two moves |
 | other | | ignored, flag 128 | |
 
 - **PR-12** A command that is not taken changes nothing and sets flag 128 until the next command that is taken. Every command taken
@@ -185,6 +189,7 @@ A:<roll>B:<pitch>C:<volts>VD:<fly A>E:<fly B>F:<drive>G<g>H<h>I<i>J<j>K<k>;
 | 512 | running on the internal oscillator (*new*, HW-1) |
 | 1024 | trial firmware, not yet confirmed (*new*, BL-4) |
 | 2048 | the bootloader went back to the previous firmware (*new*, 07-bootloader) |
+| 4096 | a drive ended by itself: a wall was felt, or the reaction wheels were used up; until the stick is released (*F7, 2.3.0*, CT-23) |
 
 ### Page 5: all flags
 
@@ -230,7 +235,7 @@ every switch-on. Nothing of the 1.x interface changes, and an app that does not 
 - **PR-20** *Sending.* The status line keeps its form and its rate of 5 a second, and is always sent in one piece: a line that is due goes before
   any frame that waits. Frames are made in the control tick and sent by the main loop, at most four in one transfer. Up to 12 frames wait for the
   link; when 12 wait, the newest is dropped, and the count in the next frame's start byte shows the gap. Making a frame must fit in the
-  control step's budget of 2.0 ms ([05-timing](05-timing.md)).
+  control step's budget ([05-timing](05-timing.md)).
 - **PR-21** *The link's capacity.* 9600 baud carry 960 bytes a second. 50 frames are 650, the one slow frame a second (state or law) 13, the status lines 225 to 280:
   93 to 98 % of the link. On the emulated chip, with the longest status lines a run can have, 50 a second arrive without a gap
   (`tests/target/test_target.py`, part `fast_data`). Whether the Bluetooth module and the PC keep up is measured on the robot, lying down,
@@ -248,6 +253,8 @@ stay at the end of their range, with their sign, when the number does not fit.
 | `101c cccc` | data, 25 a second: every tick that divides by 8; `c` = (tick / 8) modulo 32 |
 | `1100 0000` | state: in every tick that divides by 400, at once when it comes on, and in the tick the mode changes; before the data frame of the same tick |
 | `1110 0000` | law *(F5, from 2.1.1)*: in every other tick that divides by 200, in the state frame's place: what the control law learned and is about |
+| `1100 0001` to `1100 0011` | the [black box](#the-black-box-bluetooth) *(F7, from 2.3.0)*: the head of a slot, ten bytes of it, its end; only after command `62` |
+| `1100 0100` | a [note](#notes-of-the-law) of the law *(F7, from 2.3.0)*, when something happens |
 
 So one slow frame a second, as before 2.1.1, and not one byte more on the link: the state in the even seconds, the law in the odd ones. A reader
 older than 2.1.1 takes a law frame for damage (its kind is unknown to it) and loses nothing else.
@@ -308,6 +315,70 @@ The codes are rounded to the nearest and stay at the end of their range. The fra
 
 Gyro rates are not sent: at 50 a second they are the angles' differences. A reader: [`prep/fast_frames.py`](../research/data-pack/prep/fast_frames.py)
 of the data pack; frames for tests: `protocol/test-vectors.json`.
+
+## The black box (Bluetooth)
+
+*(F7, 2026-12-23; from version 2.3.0. The owner's order: see everything. Bluetooth carries 50 frames a second; the control law works 200 times a
+second, and what it did in the moments that matter fits in no link. So the firmware keeps those moments in RAM and sends them after the run.)*
+
+35,200 bytes of RAM, which nothing else used, in six slots of **records of 16 bytes, one for every control tick**:
+
+| Slot | Holds | Ticks |
+|---|---|---|
+| 0 | the end: the last 2.5 s before the motors went off, and the 0.5 s after | 600 |
+| 1 | the start: from the tick the motors came on | 400 |
+| 2 to 5 | four moments: 0.5 s before what set each off, and 1 s after | 300 each |
+
+A moment is set off by the control law: 6 the catch (he let go at the start), 3 a turn's first sweep, 5 a drive's beginning, 4 a wall felt. One
+moment is written at a time. A slot is given to a new moment in this order: a free one; the one that holds the same kind made with the same law (the
+newer replaces it); else the oldest slot of the kind that holds most. So a run that tries every law keeps one moment of each for as long as there is room.
+
+**A record** (bytes, high byte first):
+
+| Bytes | Value | Unit |
+|---|---|---|
+| 0–1 | roll | 0.01°, signed |
+| 2–3 | pitch | 0.01°, signed |
+| 4–5 | heading, modulo 655.36° | 0.01° |
+| 6–8 | reaction wheels A and B, 12 bits each | encoder counts in this tick, signed (20 are one unit) |
+| 9 | drive wheel | counts in this tick, signed |
+| 10, 11 | commands of the reaction wheels A and B | 28 PWM, signed |
+| 12 | drive command | 48 PWM, signed |
+| 13 | bits 0–3 the phase of the heading's law (as in the law frame; 10 = on a curve); 16 a drive ended by itself; 32 rolling back from a wall; 64 the firm law (not the gentle one of a held start); 128 Running | |
+| 14 | what the law wanted of the reaction wheels in this tick: in even ticks for A + B, in odd ticks for A − B | 12 units/s², signed |
+| 15 | in even ticks the drive speed the plan asks for (0.25 counts a tick, signed); in odd ticks the heading still to go (degrees, signed) | |
+
+- **PR-22** *Fetching.* Command `62` is taken only with the motors off, and not in the half second after a run that slot 0 still records. It changes
+  nothing in the robot: the box stays as it is, and may be fetched again. While a fetch is under way the fast data pauses; the status line keeps its
+  rate and goes first, as ever (PR-20). A fetch ends by itself with its last frame, with `62 0x0100`, when the link is lost (SF-6), and when the motors come
+  on: **a new run clears the box**. Everything is sent as frames of the fast data's size and checksum, so a reader of the fast data needs
+  nothing new to tell them apart:
+
+| Frame | Start byte | After it (88 bits) |
+|---|---|---|
+| head of a slot | `C1` | slot (4 bits), kind (4: 0 empty, 1 the end, 2 the start, 3 turn, 4 wall, 5 drive, 6 catch), the law the moment was made with (4), records (12), the tick of the last record modulo 2²⁴ (24), records before what set it off (12), the reason the run ended with (6), run since power-on modulo 256 (8), turning law (4), driving law (4) |
+| data | `C2` | a count from 0, modulo 256 (8), then ten bytes of the slot's records, oldest record first; the last frame is filled with 0 |
+| end of a slot | `C3` | slot (4), 1 if this was the last slot asked for (4), data frames sent (16), CRC-16 of the ten bytes of every data frame, the filling included (CCITT-FALSE: polynomial 0x1021, begun with 0xFFFF; 16), the slot's bytes without the filling (16) |
+
+  A reader takes a slot as whole only if every count is there and the CRC-16 fits. All six slots are 3,520 data frames, 46 KB: about a minute on this
+  link; the end of the run comes first and takes 13 s. Reader: `prep/fast_frames.py` (`box`); the firmware's own test (`tests/host/test_blackbox.c`) is
+  read with it.
+
+### Notes of the law
+
+- **PR-23** *(F7, from 2.3.0.)* When the law decides something that a reader of the run should know at once, it says so in one frame with the start
+  byte `C4`, queued with the fast data and therefore only while that is on: ticks since power-on (24 bits), what (4), the turning law and the driving law
+  in use (4 each), and two numbers (16 bits each, signed):
+
+| What | Meaning | The two numbers |
+|---|---|---|
+| 1 | the laws were chosen (command `63` was taken) | 0, 0 |
+| 2 | a wall was felt: the drive lets go and rolls back (CT-23) | the speed the wheel lacked, in 0.1 counts a tick; how far it was behind its plan, in counts |
+| 3 | rolled back, standing | 0, 0 |
+| 4 | the run that keeps its speed lets its heading go (CT-22) | half of A + B at that moment; 0 |
+| 5 | the run that holds its line stops: its reaction wheels are used up (CT-22) | the speed it had, in 0.1 counts a tick; 0 |
+
+  A note that meets a full queue is offered again in the next tick. Nothing in the robot depends on whether anyone reads them.
 
 ## Telemetry out (USB)
 

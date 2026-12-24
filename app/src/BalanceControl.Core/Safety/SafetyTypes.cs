@@ -200,6 +200,12 @@ public sealed record SafetyStatus
     /// <summary>Where the test pattern is, or how it ended; null when there is nothing to say.</summary>
     public string? PatternText { get; init; }
 
+    /// <summary>Open firmware 2.3.0: where the fetch of the black box of the last run is; null when there is nothing to say.</summary>
+    public string? BlackBoxNote { get; init; }
+
+    /// <summary>Open firmware 2.3.0: the laws it uses as far as this connection knows ("turns at once, drives stride"); null for any other firmware.</summary>
+    public string? Laws { get; init; }
+
     /// <summary>The operator switched the support for the open firmware 2.x on (Settings, Experimental).</summary>
     public bool OpenFirmwareSupport { get; init; }
 

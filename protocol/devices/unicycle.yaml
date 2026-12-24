@@ -94,6 +94,9 @@ open_firmware:
     set_belt: "AA AF with one value, page 6 shown"  # slack 0 to 200, change 250 to 1000; RAM only, read back
     turn: {command: "10", degrees: [15, 45, 90, -15, -45, -90]}  # positive = left; supervised run, stick released
     end_turn: "79 78 11 00 00 C9 0A 0D"
+    # Open firmware 2.3.0 on (owner's approval with the order F7, 2026-12-23):
+    fetch_box: "79 78 62 00 FF E0 0A 0D"       # the black box of the last run; reads only; disarmed, lying still, at most twice a run
+    law: {command: "63", turning: [0, 1, 2, 3], driving: [0, 1, 2, 3]}  # argument turning * 16 + driving; RAM only; a flight pattern, in a supervised run, standing
   never: [command 22, command 23, command 24, command 30 (saves), command 32, command 40, command 50 (writes flash)]
 
 transport:

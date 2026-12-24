@@ -52,6 +52,9 @@ public static class UnicycleFirmware
     public const int FlagTrial = 1024;
     public const int FlagWentBack = 2048;
 
+    /// <summary>2.3.0 on: a drive ended by itself, at a wall or with its reaction wheels used up; cleared when the stick is released.</summary>
+    public const int FlagBumped = 4096;
+
     /// <summary>The start was refused because the firmware is on trial.</summary>
     public const int ReasonNotConfirmed = 28;
 
@@ -97,6 +100,12 @@ public static class UnicycleFirmware
 
     /// <summary>The first open firmware whose fast data tells what the control law learned: a law frame in every other state frame's place.</summary>
     public const int FirstWithLawFrame = 211;
+
+    /// <summary>
+    /// The first open firmware with the black box, the choice of laws, curves and the feel for a wall (F7; firmware-spec PR-22 and PR-23). It
+    /// decides for itself how far its reaction wheels may go in a turn or a curve, so the app leaves those to it.
+    /// </summary>
+    public const int FirstWithLaws = 230;
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 
     /// <summary>
@@ -149,6 +158,7 @@ public static class UnicycleFirmware
             CanCalibrate = known,
             OpenCommands = open,
             FastData = open && v[2] >= FirstWithFastData,
+            Laws = open && v[2] >= FirstWithLaws,
             CalibrationTime = open ? OpenCalibrationTime : CalibrationTime,
             WheelLimits = open ? (v[2] >= FirstWithHigherLimits ? OpenLimits : Open200Limits) : known ? ReworkedLimits : [],
             DriveLimits = known ? ReworkedDriveLimits : [],
@@ -278,5 +288,6 @@ public static class UnicycleFirmware
         (FlagInternalClock, "running on its spare clock: the crystal failed"),
         (FlagTrial, "new firmware on trial, not confirmed yet"),
         (FlagWentBack, "it went back to its previous firmware"),
+        (FlagBumped, "a drive ended by itself: a wall, or the reaction wheels were used up"),
     ];
 }

@@ -47,6 +47,18 @@ public enum CommandKind
 
     /// <summary>Open firmware 2.x only: end the turn where the body is now.</summary>
     EndTurn,
+
+    /// <summary>
+    /// Open firmware 2.3.0 on: send what the black box kept of the last run (owner's approval, F7, 2026-12-23). Reads only: it moves nothing and
+    /// changes nothing. Sent only to a robot that lies still with its motors off.
+    /// </summary>
+    FetchBox,
+
+    /// <summary>
+    /// Open firmware 2.3.0 on: which of its turning and driving laws it uses, in RAM only (owner's approval, F7, 2026-12-23); the two numbers are in
+    /// <see cref="DriveCommand.Argument"/>, the turning law times 16 plus the driving law. Sent only in a supervised run, while it stands between moves.
+    /// </summary>
+    Law,
 }
 
 /// <summary>
@@ -89,6 +101,12 @@ public readonly record struct DriveCommand
 
     internal static DriveCommand EndTurn => new(0, 0, CommandKind.EndTurn);
 
+    /// <summary>Every slot of the black box: the argument 00 FF. The bytes are fixed in the device's codec.</summary>
+    internal static DriveCommand FetchBox => new(0, 0, CommandKind.FetchBox, 0xFF);
+
+    /// <summary>The turning law and the driving law, each 0 to 3. The bytes are fixed in the device's codec.</summary>
+    internal static DriveCommand Law(int turns, int drives) => new(0, 0, CommandKind.Law, (turns << 4) | drives);
+
     public CommandKind Kind { get; }
 
     /// <summary>Speed in hundredths (600 = 6.00), positive = forward.</summary>
@@ -110,7 +128,7 @@ public readonly record struct DriveCommand
     public bool IsSetup => Kind is CommandKind.NextPage or CommandKind.Gains;
 
     /// <summary>Sent only to a robot that lies still with its motors off, never while armed.</summary>
-    public bool AtRestOnly => IsSetup || Kind is CommandKind.FactoryZero or CommandKind.ShowBelt or CommandKind.SetBelt;
+    public bool AtRestOnly => IsSetup || Kind is CommandKind.FactoryZero or CommandKind.ShowBelt or CommandKind.SetBelt or CommandKind.FetchBox;
 
     /// <summary>
     /// Understood only by a reworked firmware, which was recognised in this connection before anything like this is
@@ -122,7 +140,8 @@ public readonly record struct DriveCommand
     /// Understood only by the open firmware 2.x. Sent only after its version was read in this connection and while the
     /// operator has its support switched on (Settings, Experimental).
     /// </summary>
-    public bool NeedsOpenFirmware => Kind is CommandKind.ShowFlags or CommandKind.ShowBelt or CommandKind.SetBelt or CommandKind.TurnBy or CommandKind.EndTurn;
+    public bool NeedsOpenFirmware => Kind is CommandKind.ShowFlags or CommandKind.ShowBelt or CommandKind.SetBelt or CommandKind.TurnBy or CommandKind.EndTurn
+        or CommandKind.FetchBox or CommandKind.Law;
 
     /// <summary>True when the device acts on it: a direction, a turn by angle, or start. Such a command owes a stop.</summary>
     public bool IsAction => Kind == CommandKind.TurnBy || (!IsStop && !IsNeutral && !IsSetup && !NeedsReworkedFirmware && !NeedsOpenFirmware);

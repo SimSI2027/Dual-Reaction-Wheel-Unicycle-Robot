@@ -54,6 +54,9 @@ public sealed class RecordingExport(Sanitiser clean)
         /// <summary>Bytes a robot sent: kept only if they look like it.</summary>
         Received,
 
+        /// <summary>One frame of a black box: thirteen bytes whose checksum is right, numbers only.</summary>
+        Frame,
+
         /// <summary>Bytes the app sent.</summary>
         Sent,
         Numbers,
@@ -81,6 +84,8 @@ public sealed class RecordingExport(Sanitiser clean)
             ("est_roll", Field.Number), ("est_pitch", Field.Number), ("late", Field.Number),
         ],
         ["fl"] = [("tick", Field.Number), .. Law.Select(n => (n, Field.Number))],
+        ["bb"] = [("hex", Field.Frame)],
+        ["fn"] = [("tick", Field.Number), ("what", Field.Number), ("turn_law", Field.Number), ("drive_law", Field.Number), ("a", Field.Number), ("b", Field.Number)],
         ["f1"] = [("v", Field.Numbers)],
         ["f2"] = [("layout", Field.Number), .. State1.Union(State2).Select(n => (n, Field.Number))],
         ["f3"] = [("event", Field.Number), ("tick", Field.Number), ("args", Field.Numbers)],
@@ -146,7 +151,7 @@ public sealed class RecordingExport(Sanitiser clean)
             Directory.CreateDirectory(Path.Combine(folder, "runs"));
 
             var all = app is null ? [] : RecordingReader.Read(app).Where(l => l.Kind is not ("rx" or "bad" or "ack" or "voice")).ToList();
-            var lines = all.Where(l => l.Kind is not ("fd" or "fs" or "fl")).ToList();
+            var lines = all.Where(l => l.Kind is not ("fd" or "fs" or "fl" or "bb" or "fn")).ToList();
             if (app is not null)
             {
                 Rewrite(app, Path.Combine(folder, "recording.jsonl.gz"));
@@ -316,6 +321,14 @@ public sealed class RecordingExport(Sanitiser clean)
                     break;
                 case Field.Sent:
                     kept.Add(name, line.Bytes(name) is { Length: <= 20 } sent ? Convert.ToHexString(sent) : null);
+                    break;
+                case Field.Frame:
+                    if (line.Bytes(name) is not { } frame || UnicycleFastData.Decode(frame) is not FastBoxFrame)
+                    {
+                        return null;
+                    }
+
+                    kept.Add(name, Convert.ToHexString(frame));
                     break;
                 case Field.Received:
                     if (line.Bytes(name) is not { } bytes || !(LooksLikeARobot(bytes) || LooksLikeFastData(bytes, frames)))

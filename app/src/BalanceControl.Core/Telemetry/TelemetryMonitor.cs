@@ -12,6 +12,12 @@ public readonly record struct TelemetrySample(double Time, double Roll, int Gyro
 /// </summary>
 public sealed record FastDataStatus(int PerSecond, double RateHz, long Frames, long Lost, long Damaged, FastStateFrame? State);
 
+/// <summary>
+/// The black box of an open firmware 2.3.0 as it arrives after a run: frames of it since the connection began, how many fetches came to
+/// their end, and how many records the slots of the fetch under way said they hold.
+/// </summary>
+public sealed record BlackBoxStatus(long Frames, long Fetches, int Records);
+
 /// <summary>One notification: its bytes as hex and the packets it completed.</summary>
 public sealed record NotificationReceived(string Hex, IReadOnlyList<TelemetryPacket> Packets);
 
@@ -34,6 +40,14 @@ public sealed record TelemetrySnapshot
 
     /// <summary>The fast data of an open firmware; null until a frame of it arrived in this connection.</summary>
     public FastDataStatus? FastData { get; init; }
+
+    /// <summary>The black box of an open firmware 2.3.0; null until a frame of it arrived in this connection.</summary>
+    public BlackBoxStatus? Box { get; init; }
+
+    /// <summary>The last thing the control law told by itself (open firmware 2.3.0), and how many it told in this connection.</summary>
+    public FastNoteFrame? Note { get; init; }
+
+    public long NoteCount { get; init; }
 
     /// <summary>The faster of the two balancing actuators, without sign.</summary>
     public int? WheelPeak => Wheel is { } a ? Math.Max(Math.Abs(a), Math.Abs(WheelB ?? 0)) : null;
@@ -110,6 +124,11 @@ public sealed class TelemetryMonitor
     private long _fastLost;
     private long _fastDamaged;
     private FastStateFrame? _fastState;
+    private long _boxFrames;
+    private long _boxFetches;
+    private int _boxRecords;
+    private FastNoteFrame? _note;
+    private long _noteCount;
 
     /// <summary>A data frame older than this means the robot no longer sends them (at 25 a second they are 40 ms apart).</summary>
     public static readonly TimeSpan FastDataMaxAge = TimeSpan.FromMilliseconds(600);
@@ -176,6 +195,9 @@ public sealed class TelemetryMonitor
             _fastPerSecond = 0;
             _fastFrames = _fastLost = _fastDamaged = 0;
             _fastState = null;
+            _boxFrames = _boxFetches = _noteCount = 0;
+            _boxRecords = 0;
+            _note = null;
         }
 
         Cleared?.Invoke(this, EventArgs.Empty);
@@ -277,6 +299,17 @@ public sealed class TelemetryMonitor
             case FastStateFrame state:
                 _fastState = state;
                 break;
+
+            // The black box is read and stored only; no rule of the app acts on it.
+            case FastBoxFrame box:
+                _boxFrames++;
+                _boxRecords = box.Part == 1 ? (box.Slot == 0 ? 0 : _boxRecords) + box.Records : _boxRecords;
+                _boxFetches += box is { Part: 3, Last: true } ? 1 : 0;
+                break;
+            case FastNoteFrame note:
+                _note = note;
+                _noteCount++;
+                break;
             case DamagedFramePacket:
                 _fastDamaged++;
                 _recentFast.Enqueue((now, 0, true));
@@ -322,6 +355,9 @@ public sealed class TelemetryMonitor
                 Heading = FastDataOnLocked(now) ? _heading : null,
                 FastData = _fastFrames == 0 && _fastState is null ? null
                     : new FastDataStatus(FastDataOnLocked(now) ? _fastPerSecond : 0, FastRateLocked(now), _fastFrames, _fastLost, _fastDamaged, _fastState),
+                Box = _boxFrames == 0 ? null : new BlackBoxStatus(_boxFrames, _boxFetches, _boxRecords),
+                Note = _note,
+                NoteCount = _noteCount,
             };
         }
     }

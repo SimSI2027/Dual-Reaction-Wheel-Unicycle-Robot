@@ -447,6 +447,9 @@ public sealed partial class LiveStatus
     /// <summary>Where the test pattern is, or how it ended.</summary>
     [ObservableProperty] public partial string? PatternText { get; set; }
 
+    /// <summary>Open firmware 2.3.0: where the fetch of the last run's black box is.</summary>
+    [ObservableProperty] public partial string? BlackBoxNote { get; set; }
+
     /// <summary>The firmware has the two zero commands.</summary>
     [ObservableProperty] public partial bool HasZeroCommands { get; set; }
 

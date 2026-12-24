@@ -29,7 +29,7 @@ from unicorn import UC_HOOK_BLOCK  # noqa: E402
 
 DOCS = FW.parent / "docs" / "firmware"
 CLOCK_HZ = 72_000_000
-TICK_LIMIT_MS = 2.0
+TICK_LIMIT_MS = 2.5  # 05-timing; 2.0 until 2.2.0. F7: the black box and the laws of 2.3.0 take 0.2 ms more, and half the tick stays free
 WATCHDOG_S = 2.0  # boot_hal_f103.c, WATCHDOG_MS
 UNFED_LIMIT_S = 0.7  # more than that without a feed, and it gets one in between (REVIEW-S6, B2)
 SLOT_A = build_target.PLACES["firmware_a"][0]

@@ -567,6 +567,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         PatternOn = status.PatternOn;
         PatternName = status.PatternName;
         PatternText = status.PatternText;
+        BlackBoxNote = status.BlackBoxNote;
         if (!HasZeroCommands)
         {
             CanCalibrate = CanFactoryZero = false;

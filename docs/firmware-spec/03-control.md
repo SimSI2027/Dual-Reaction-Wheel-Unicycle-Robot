@@ -113,6 +113,33 @@ From the data pack and its model; each point shapes a requirement below.
   - *(2.0.1)* While the flywheels are let down after a burst both turn the same way, and every correction of the balance then speeds the pair up.
     So there a motor is reversed for as little as 20 units/s² of common speed that would otherwise go missing; standing, for 150.
 
+## Laws to choose from, curves, a wall
+
+*(F7, 2026-12-23; from version 2.3.0. The owner's order: move like it means it, and carry several clearly different laws aboard so that one run compares
+them on the real robot. What each is for, and what is predicted of it, is in [CONTROL.md](../firmware/CONTROL.md) and [FLIGHT-1.md](../firmware/FLIGHT-1.md).)*
+
+- **CT-22 The laws aboard.** Command `63` chooses one of four turning laws and one of four driving laws (PR-23): in RAM, 0 and 0 after power-on, and only
+  while the robot stands between two moves (no turn, no drive plan, not rolling for a turn, not at a wall) or with the motors off. Law 0 of each is
+  2.2.0's, tick for tick: a robot that is never told otherwise moves as 2.2.0 does.
+  - *Turning 0, wound up*: CT-12 as it is. *1, at once*: no wind-up when the reaction wheels can pay for the sweep from where they are; only what is
+    missing is wound up. It begins with what the flight of 2026-12-23 taught about grip and creep, not with the model's. *2, rolling*: as 1, and the
+    drive wheel rolls slowly the way that helps during the first sweep (a rolling tyre holds the floor less), then goes back to where it stood; the
+    turn is over when it is back. *3, on a curve*: the robot rolls slowly and steers its heading round; when the reaction wheels are used up, or after
+    12 s, the sweeps of law 1 finish it.
+  - *Driving 0, walk*: CT-9 as it is, 8 counts a tick. *1, stride*: 16, and it slows when the heading strays, as the walk does. *2, run that holds its
+    line*: 21.5 planned (0.3 m/s); the reaction wheels are wound the other way while it stands before, and **the drive ends by itself, smoothly, when
+    they are used up** (flag 4096, note 5). *3, run that keeps its speed*: the same speed, never slower; when the wheels are used up it lets the
+    heading go, leans into the curve it then drives, and says so (note 4).
+  - With a driving law other than 0: the reaction wheels' share of a rolling wheel's twist may have either sign (the flight showed the other sign
+    than the cable-bound bench: A + B rises by about 150 units a metre forward) and is learned slowly, only above 4 counts a tick; and **a diagonal
+    of the joystick is a curve**: the heading that is held moves at 20 to 30 °/s while the wheel rolls, in place of CT-12's bursts.
+  - The safety rules know nothing of laws: SF-1 to SF-14 judge every law alike. No law plans above 21.5 counts a tick, because SF-5 ends a run at 25 for half a second.
+- **CT-23 A wall.** *(Driving laws 1 to 3.)* While it drives, the firmware takes one of two signs as a wall: a **jolt** (the wheel slower than asked,
+  and for 8 ticks either the drive command above 500 more than rolling needs or the body pitching faster than 25 °/s), or a **slowing** (the wheel
+  more than 600 counts behind its plan, counted with a leak of 1 s, and for 0.1 s below 0.6 of the speed it had). Then the plan lets go at the wheel's
+  own speed, the robot rolls back 0.15 m at 6 counts a tick and stands. Flag 4096 and the notes 2 and 3 tell it; the joystick is not obeyed until it
+  was released once. Roaming (drive, feel, turn, drive on) is the app's, made of the commands it has.
+
 ## Soft start
 
 - **CT-13** *(2.2.0, F6: rewritten; the stop rule is [SF-14](04-safety.md).)* A start enters Starting, stage *in the hand*. The motor commands ramp

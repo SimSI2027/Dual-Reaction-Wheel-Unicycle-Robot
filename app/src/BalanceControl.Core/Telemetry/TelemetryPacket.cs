@@ -66,5 +66,40 @@ public sealed record FastLawFrame(
     public int? Tick { get; init; }
 }
 
+/// <summary>
+/// One frame of a black box being fetched (open firmware 2.3.0 on; firmware-spec PR-22): what the robot recorded of its last run at 200 a
+/// second. <see cref="Part"/>: 1 the head of a slot, 2 ten bytes of its records, 3 its end. The app does not take it apart: the thirteen
+/// bytes go into the recording as they came, and docs/research/data-pack/prep/fast_frames.py puts the slots together and checks them.
+/// </summary>
+/// <param name="Part">1 head, 2 data, 3 end.</param>
+/// <param name="Slot">Which slot, 0 to 5; -1 for a data frame, which does not say.</param>
+/// <param name="Records">Head: how many records the slot holds.</param>
+/// <param name="Last">End: this was the last slot of what was asked for.</param>
+/// <param name="Hex">The frame.</param>
+public sealed record FastBoxFrame(int Part, int Slot, int Records, bool Last, string Hex) : FastFramePacket;
+
+/// <summary>
+/// What the control law tells at once (open firmware 2.3.0 on; firmware-spec PR-23), between the fast data: 1 the laws chosen, 2 a wall
+/// felt, 3 rolled back from it, 4 the heading let go to keep the speed, 5 a drive ended because the reaction wheels were used up.
+/// </summary>
+public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw, int A, int B) : FastFramePacket
+{
+    public const int LawsChosen = 1;
+    public const int WallFelt = 2;
+    public const int RolledBack = 3;
+    public const int HeadingLetGo = 4;
+    public const int WheelsSpent = 5;
+
+    public string Text => What switch
+    {
+        LawsChosen => "laws chosen",
+        WallFelt => "wall felt",
+        RolledBack => "rolled back",
+        HeadingLetGo => "heading let go",
+        WheelsSpent => "reaction wheels used up",
+        _ => "?",
+    };
+}
+
 /// <summary>Thirteen bytes that began like a frame of fast data and whose checksum is wrong. Not a garbled status line.</summary>
 public sealed record DamagedFramePacket(string Hex) : TelemetryPacket;

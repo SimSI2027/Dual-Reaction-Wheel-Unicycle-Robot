@@ -11,7 +11,8 @@ public sealed record UnicycleFrame(string Name, DriveCommand Command, IReadOnlyL
 /// Every frame the app can send to the unicycle, byte for byte: keys 1 (start) and 2 (stop), the
 /// released joystick and eight joystick directions; for the step after switching on also key 8 (next
 /// page) and the three pages of approved settings; for a reworked firmware also its two zero commands; for the
-/// open firmware 2.x its pages 5 and 6 and six fixed turns. One kind of frame is computed: one value of the drive belt,
+/// open firmware 2.x its pages 5 and 6 and six fixed turns, and from 2.3.0 on the fetch of its black box and the sixteen choices of its laws
+/// (owner's approval, F7, 2026-12-23). One kind of frame is computed: one value of the drive belt,
 /// within the firmware's own bounds. No other key, angle or parameter frame can come out of here
 /// (docs/devices/unicycle/protocol.md).
 /// <para>
@@ -73,7 +74,28 @@ public static class UnicycleFrameCodec
         new("turn_right_45", DriveCommand.TurnBy(-450), [0x79, 0x78, 0x10, 0xFE, 0x3E, 0xDA, 0x0A, 0x0D]),
         new("turn_right_90", DriveCommand.TurnBy(-900), [0x79, 0x78, 0x10, 0xFC, 0x7C, 0x39, 0x0A, 0x0D]),
         new("end_turn", DriveCommand.EndTurn, [0x79, 0x78, 0x11, 0x00, 0x00, 0xC9, 0x0A, 0x0D]),
+
+        // Open firmware 2.3.0 on (owner's approval, F7, 2026-12-23). 62 with 00 FF: send every slot of the black box; it reads only. 63: the turning
+        // law (high four bits) and the driving law (low four), each 0 to 3, in RAM. The checksum is the CRC-8 of the three bytes before it.
+        new("fetch_box", DriveCommand.FetchBox, [0x79, 0x78, 0x62, 0x00, 0xFF, 0xE0, 0x0A, 0x0D]),
+        .. Laws(),
     ];
+
+    /// <summary>How many turning laws and driving laws the firmware carries (2.3.0).</summary>
+    public const int LawsEach = 4;
+
+    private static IEnumerable<UnicycleFrame> Laws()
+    {
+        for (var turns = 0; turns < LawsEach; turns++)
+        {
+            for (var drives = 0; drives < LawsEach; drives++)
+            {
+                byte[] body = [0x63, 0x00, (byte)((turns << 4) | drives)];
+                yield return new UnicycleFrame(string.Create(CultureInfo.InvariantCulture, $"law_{turns}{drives}"), DriveCommand.Law(turns, drives),
+                    [0x79, 0x78, .. body, UnicycleFastData.Crc8(body), 0x0A, 0x0D]);
+            }
+        }
+    }
 
     /// <summary>
     /// A settings frame for page 6 with one value; the other four slots have length 0, which leaves them alone. Null for a
@@ -142,7 +164,7 @@ public static class UnicycleFrameCodec
             (0x62, 3) => "key 3 switches the heading mode, which ignores the joystick release",
             (0x62, _) => "only keys 1, 2 and 8 are allowed",
             (0x64, _) => "only the eight joystick directions and released are allowed",
-            (0x78, _) => "only pages 5 and 6, the six fixed turns and their end are allowed of the open firmware's commands",
+            (0x78, _) => "only pages 5 and 6, the six fixed turns and their end, the fetch of the black box and the choice of a law are allowed of the open firmware's commands",
             (0x76, _) => "only the two zero commands of the reworked firmware are allowed on the slider frame",
             _ => "not a frame the app may send",
         };

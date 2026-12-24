@@ -57,6 +57,8 @@ public sealed partial class SafetyController
         PatternName = _pattern?.Name,
         PatternPlaying = _patternStep is not null,
         PatternText = PatternTextLocked(),
+        BlackBoxNote = BoxNoteLocked(_telemetry.Snapshot()),
+        Laws = LawsLocked ? LawText(_lawInUse) : null,
         OpenFirmwareSupport = _openFirmware,
         LastAccepted = _lastAccepted,
         Policy = _policy,
@@ -70,7 +72,7 @@ public sealed partial class SafetyController
         lock (_gate)
         {
             armed = _armed;
-            signature = (_armed, _mode, _alert, _lockout, (_stopConfirmed, _stopAcknowledged, _balancing), _current, _inputLocked, _pauseNote, _baseline, _link, _policy, _stranded, _focusLost, (_supervised, _running, _runLimit, _startGate, _gainsState, _countdownOn, _countAsked, _benchDay), (_firmware, _firmwareNote, _calibratingSince, _calibrationRan, _round, _trialUnread, _outcome), (_turn?.Stage, _turnNote, _openFirmware, _pattern, _patternStep, _patternRunsMade, _patternNote));
+            signature = (_armed, _mode, _alert, _lockout, (_stopConfirmed, _stopAcknowledged, _balancing), _current, _inputLocked, _pauseNote, _baseline, _link, _policy, _stranded, _focusLost, (_supervised, _running, _runLimit, _startGate, _gainsState, _countdownOn, _countAsked, _benchDay), (_firmware, _firmwareNote, _calibratingSince, _calibrationRan, _round, _trialUnread, _outcome), (_turn?.Stage, _turnNote, _openFirmware, _pattern, _patternStep, _patternRunsMade, _patternNote), (_box, _boxNote, _lawInUse, _roam?.Stage, _roam?.Legs));
             if (Equals(signature, _signature))
             {
                 signature = null!;

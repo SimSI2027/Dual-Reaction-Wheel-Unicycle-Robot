@@ -219,6 +219,27 @@ static void test_carry(void)
     CHECK(fly * 40 - turned <= 20 && turned - fly * 40 <= 20);                    /* a code is 40 counts a frame here */
 }
 
+/* 2.3.0: a note for the app is a frame of the same size with a start byte that no fast data has; only while the fast data is on. */
+static void test_note(void)
+{
+    fast_init(); memset(&in, 0, sizeof in); memset(&att, 0, sizeof att);
+    CHECK(!fast_note(5000, NOTE_BUMP, 1, 2, -123, 4567));               /* off: nothing is queued, and the caller is told */
+    CHECK_EQ(fast_take(got, sizeof got), 0);
+    tick_at(5001, FAST_50); CHECK_EQ(take(), 1);                        /* on: the state frame */
+    CHECK(fast_note(0x123456, NOTE_BUMP, 1, 2, -123, 4567));
+    CHECK_EQ(fast_take(got, sizeof got), FAST_FRAME_SIZE);
+    CHECK_EQ(got[0], BB_FRAME_NOTE);
+    CHECK_EQ(crc8_smbus(got, FAST_FRAME_SIZE - 1u), got[FAST_FRAME_SIZE - 1u]);
+    CHECK_EQ(bits(got, 8, 24), 0x123456); CHECK_EQ(bits(got, 32, 4), NOTE_BUMP); CHECK_EQ(bits(got, 36, 4), 1); CHECK_EQ(bits(got, 40, 4), 2);
+    CHECK_EQ(sbits(got, 44, 16), -123); CHECK_EQ(sbits(got, 60, 16), 4567); CHECK_EQ(bits(got, 76, 20), 0);
+    printf("NOTE ");
+    for (unsigned k = 0; k < FAST_FRAME_SIZE; k++) { printf("%02x", got[k]); }
+    printf("\n");
+    for (unsigned k = 0; k < FAST_QUEUE; k++) { CHECK(fast_note(k, NOTE_SPENT, 0, 0, 0, 0)); }
+    CHECK(!fast_note(99, NOTE_SPENT, 0, 0, 0, 0));                      /* a full queue: not now (fw_tick offers it again) */
+    CHECK_EQ(fast_take(got, sizeof got), FAST_QUEUE * FAST_FRAME_SIZE);
+}
+
 int main(void)
 {
     test_off();
@@ -226,5 +247,6 @@ int main(void)
     test_carry();
     test_rates_and_state();
     test_queue_and_off();
+    test_note();
     return t_done("fast");
 }

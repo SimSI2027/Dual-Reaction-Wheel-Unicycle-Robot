@@ -63,7 +63,7 @@ internal static class FrameEncoder
             throw new InvalidOperationException($"Refused {command}: only the open firmware 2.x understands it, and it was not recognised in this connection or its support is off.");
         }
 
-        if (command.Kind is CommandKind.Calibrate or CommandKind.TurnBy or CommandKind.EndTurn && !supervised)
+        if (command.Kind is CommandKind.Calibrate or CommandKind.TurnBy or CommandKind.EndTurn or CommandKind.Law && !supervised)
         {
             throw new InvalidOperationException($"Refused {command}: only in a supervised run.");
         }

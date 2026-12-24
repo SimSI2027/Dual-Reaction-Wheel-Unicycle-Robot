@@ -112,6 +112,15 @@ void sim_tick(const int32_t *in, const uint8_t *rx, int32_t rx_len, int32_t *out
 /* The fast data that waits for the Bluetooth link (PR-20): whole frames, at most max bytes; returns the bytes. */
 int32_t sim_fast_take(uint8_t *dst, int32_t max) { return fw_fast_take(dst, (uint16_t)max); }
 
+/* 2.3.0: what the law told the black box in the last tick: phase, bumped, retreats, the note (0: none) with its two values, the two variants, the moment */
+const control_box_t *fw_box(void);
+void sim_box(int32_t *out)
+{
+    const control_box_t *k = fw_box();
+    const int32_t all[11] = {k->phase, k->bumped, k->retreats, k->note, k->note_a, k->note_b, k->turn_variant, k->drive_variant, k->moment, k->steering_x100, k->behind};
+    memcpy(out, all, sizeof all);
+}
+
 /* What the control law learned and is about in this tick (control_told_t), as the law frame of the fast data codes it: the 14 fields in their order. */
 void sim_told(int32_t *out)
 {

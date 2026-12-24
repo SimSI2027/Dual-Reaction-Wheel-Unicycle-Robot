@@ -364,9 +364,9 @@ public sealed partial class SafetyController
             return "Release all direction keys first.";
         }
 
-        if (!snapshot.IsLive || snapshot.WheelPeak is not { } peak || peak >= CalibrationCalmWheel)
+        if (!snapshot.IsLive || snapshot.WheelPeak is not { } peak || peak >= TurnCalmWheelLocked)
         {
-            return $"The reaction wheels must be calm first (below {CalibrationCalmWheel}).";
+            return $"The reaction wheels must be calm first (below {TurnCalmWheelLocked}).";
         }
 
         var needed = TurnTime(tenths);

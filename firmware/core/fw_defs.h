@@ -11,7 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define FW_VERSION          220u   /* 2.2.0, settings page 4 */
+#define FW_VERSION          230u   /* 2.3.0, settings page 4 */
 #define TICK_HZ             200u   /* TM-1: one control step per 5 ms */
 #define TICKS_FROM_MS(ms)   ((uint32_t)(ms) / 5u)
 
@@ -74,6 +74,7 @@ typedef enum {
 #define FLAG_INTERNAL_CLOCK   512u
 #define FLAG_TRIAL            1024u
 #define FLAG_ROLLED_BACK      2048u
+#define FLAG_BUMPED           4096u /* 2.3.0: a drive ended by itself, at a wall or with its reaction wheels spent; until the stick is released */
 #define FLAGS_V1_MASK         31u   /* what a 1.x app accepts on page 4 */
 
 /* Output limits (HW-4, HW-5). */

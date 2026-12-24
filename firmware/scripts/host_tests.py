@@ -32,7 +32,7 @@ PACK = ROOT / "docs" / "research" / "data-pack"
 
 ED25519 = ["boot/bl_verify.c", "boot/ed25519/monocypher.c", "boot/ed25519/monocypher-ed25519.c"]
 CORE = ["core/crc.c", "core/sample.c", "core/sf_run.c", "core/supervisor.c", "core/proto_parser.c", "core/joystick.c", "core/settings.c", "core/commands.c",
-        "core/telemetry.c", "core/fast_data.c", "core/status_line.c", "core/storage.c", "core/update.c"]
+        "core/telemetry.c", "core/fast_data.c", "core/blackbox.c", "core/status_line.c", "core/storage.c", "core/update.c"]
 ATTITUDE = "core/attitude.c"  # apart from CORE: the simulation builds it under another name (tests/model/shim.c)
 CONTROL = ["core/control.c", "core/control_turn.c", "core/control_zero.c"]
 # The tick and update tests set the motor commands themselves, through a stand-in for the control law: tests only, never firmware.
@@ -58,6 +58,7 @@ TESTS = {
                  "core/supervisor.c", "core/sf_run.c", "core/joystick.c"],
     "telemetry": ["tests/host/test_telemetry.c", "core/telemetry.c"],
     "fast": ["tests/host/test_fast.c", "core/fast_data.c", "core/crc.c"],
+    "blackbox": ["tests/host/test_blackbox.c", "core/blackbox.c", "core/crc.c"],
     "storage": ["tests/host/test_storage.c", "core/storage.c", "core/settings.c", "core/crc.c"],
     "status": ["tests/host/test_status.c", "core/status_line.c"],
     "verify": ["tests/host/test_verify.c", "boot/bl_image.c", "boot/sha256.c", "core/crc.c", *ED25519],
@@ -291,8 +292,52 @@ def check_fast_frames(output: str) -> int:
         frame = bytes.fromhex(vector["hex"])
         ok = ok and frame in made and fast.decode(frame) == {k: v for k, v in vector.items() if k != "hex"}
     ok = ok and len(shared["frames"]) >= 8 and all(fast.decode(bytes.fromhex(x)) is None for x in shared["damaged"])
+    told = fast.notes([fast.decode(bytes.fromhex(ln[5:])) for ln in output.split("\n") if ln.startswith("NOTE ")])  # 2.3.0: what the law tells the app
+    ok = ok and told == [{"tick": 0x123456, "t": round(0x123456 * 0.005, 3), "what": "wall felt", "turn_law": 1, "drive_law": 2, "a": -123, "b": 4567}]
     print(f"{'ok  ' if ok else 'FAIL'} PR-19: the data pack's decoder reads {len(frames)} of {len(made)} frames of fast data, and the {len(shared['frames'])} shared with the app's tests")
     return 0 if ok else 1
+
+
+def check_box_frames(output: str) -> int:
+    """PR-22: the data pack's prep/fast_frames.py puts every fetch of the black box that the test made together again, record by record."""
+    spec = importlib.util.spec_from_file_location("pack_fast", PACK / "prep" / "fast_frames.py")
+    fast = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fast)
+    made = [bytes.fromhex(ln[5:]) for ln in output.split("\n") if ln.startswith("BBOX ")]
+    frames, text, bad = fast.split(b"A:1.0B:2.0;\r\n".join(made))
+    slots = fast.box(frames)
+    ok = len(made) > 2000 and len(frames) == len(made) and not bad and len(slots) > 20 and all(s["whole"] for s in slots[:-1])
+    # the test's values are told from the tick (test_blackbox.c, tick_of): the end of its first run, the last 500 ticks and the 100 after
+    end = next((s for s in slots if s["box_kind"] == 1 and s["records"] == 600), None)
+    ok = ok and end is not None and end["kind_name"] == "end" and end["reason"] == 7 and end["turn_law"] == 2 and end["drive_law"] == 3
+    for r in end["rows"] if ok else []:
+        t = r["tick"]
+        ok = ok and r["roll"] == (t % 2000 - 1000) / 100 and r["pitch"] == -(t % 700) / 100 and r["heading_part"] == (t * 7 % 65536) / 100
+        ok = ok and r["enc_a"] == max(-2047, min(2047, t % 4001 - 2000)) and r["drive"] == t % 61 - 30 and r["phase"] == t % 11 and r["running"] == (t < 3000)
+        ok = ok and r["pwm_a"] == 28 * max(-127, min(127, round_half_away((t % 7001 - 3500) / 28))) and (r["plan_speed"] is None) == bool(t & 1)
+    ok = ok and bool(end) and [r["tick"] for r in end["rows"]] == list(range(2500, 3100))
+    turn = next((s for s in slots if s["box_kind"] == 3), None)
+    ok = ok and turn is not None and turn["variant"] == 1 and turn["before"] == 99 and turn["rows"][99]["tick"] == 1700
+    cut = fast.box(frames[:40])  # a fetch that broke off: nothing is given as whole
+    ok = ok and all(s["whole"] for s in cut) and len(cut) <= 6
+    # The frames that the app's tests share (protocol/test-vectors.json): still what this firmware makes, and read with the same values.
+    shared = json.loads((FW.parent / "protocol" / "test-vectors.json").read_text(encoding="utf-8"))["unicycle"]["fast_data"]
+    kinds = {1: "box_slot", 2: "box_data", 3: "box_end"}
+    for vector in shared["box"]:
+        frame = bytes.fromhex(vector["hex"])
+        want = {"kind": kinds[vector["part"]], **{k: v for k, v in vector.items() if k not in ("hex", "part")}}
+        if vector["part"] == 2:
+            want["bytes"] = frame[2:12]
+        ok = ok and frame in made and fast.decode(frame) == want
+    for vector in shared["note_frames"]:
+        ok = ok and fast.decode(bytes.fromhex(vector["hex"])) == {"kind": "note", **{k: v for k, v in vector.items() if k != "hex"}}
+    ok = ok and len(shared["box"]) == 3 and all(fast.decode(bytes.fromhex(x)) is None for x in shared["unknown"])
+    print(f"{'ok  ' if ok else 'FAIL'} PR-22: the data pack's reader puts {len(slots)} slots of the black box together from {len(made)} frames")
+    return 0 if ok else 1
+
+
+def round_half_away(x: float) -> int:
+    return int(x + 0.5) if x >= 0 else -int(-x + 0.5)
 
 
 def check_f1_with_data_pack(path: Path) -> int:
@@ -390,9 +435,11 @@ def main() -> int:
             failures += compare_images()
             args_extra = ["build/host/packed-a.ubl", "build/host/packed-b.ubl"]
         result = subprocess.run([str(exe), *args_extra], capture_output=True, text=True, cwd=FW)
-        print("\n".join(ln for ln in result.stdout.splitlines() if ln.strip() and not ln.startswith(("LINE ", "FAST "))))
+        print("\n".join(ln for ln in result.stdout.splitlines() if ln.strip() and not ln.startswith(("LINE ", "FAST ", "BBOX ", "NOTE "))))
         if name == "fast":
             failures += check_fast_frames(result.stdout)
+        if name == "blackbox":
+            failures += check_box_frames(result.stdout)
         if name == "status":
             failures += check_status_lines(result.stdout)
         if name == "telemetry":

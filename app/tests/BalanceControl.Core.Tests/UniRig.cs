@@ -79,12 +79,81 @@ internal sealed class UniRig : IDisposable
         _flagsAsked = now;
     }
 
+    // ---- open firmware 2.3.0: the black box, the choice of laws, a drive that ends by itself (firmware-spec PR-22, PR-23) ----
+
+    private readonly Queue<byte[]> _box = new();
+    private readonly Queue<byte[]> _notes = new();
+
+    /// <summary>Records in the first slot of its black box; the second holds half as many, the other four none.</summary>
+    public int BoxRecords { get; set; } = 60;
+
+    /// <summary>It does not answer a fetch.</summary>
+    public bool BoxUnheard { get; set; }
+
+    /// <summary>The next fetch breaks off after this many frames; 0: none does.</summary>
+    public int BoxBreaksAfter { get; set; }
+
+    /// <summary>It refuses a choice of laws, as the firmware does during a move.</summary>
+    public bool RefusesLaws { get; set; }
+
+    /// <summary>The laws it uses: the turning law times 16 plus the driving law.</summary>
+    public int Laws { get; private set; }
+
+    /// <summary>Whether a black box is on its way.</summary>
+    public bool BoxUnderWay => _box.Count > 0;
+
+    /// <summary>What the law tells by itself, as the firmware does: in its fast data, so only while that is on.</summary>
+    public void Tell(int what, int a = 0, int b = 0)
+    {
+        if (FastRate != 0)
+        {
+            _notes.Enqueue(UnicycleFastData.Note(_tick, what, Laws >> 4, Laws & 15, a, b));
+        }
+    }
+
+    private void FillBox()
+    {
+        _box.Clear();
+        var sent = 0;
+        for (var slot = 0; slot < 6; slot++)
+        {
+            var records = slot == 0 ? BoxRecords : slot == 1 ? BoxRecords / 2 : 0;
+            var bytes = Enumerable.Range(0, records * 16).Select(i => (byte)((i * 7) + slot)).ToArray();
+            var frames = new List<byte[]> { UnicycleFastData.BoxHead(slot, records == 0 ? 0 : slot + 1, 0, records, _tick, 0, 7, 1, Laws >> 4, Laws & 15) };
+            frames.AddRange(bytes.Chunk(10).Select((ten, i) => UnicycleFastData.BoxBytes(i, ten)));
+            frames.Add(UnicycleFastData.BoxTail(slot, slot == 5, frames.Count - 1, UnicycleFastData.Crc16(bytes), bytes.Length));
+            foreach (var frame in frames)
+            {
+                if (BoxBreaksAfter == 0 || sent++ < BoxBreaksAfter)
+                {
+                    _box.Enqueue(frame);
+                }
+            }
+        }
+
+        BoxBreaksAfter = 0;
+    }
+
     private void SendFastData()
     {
         _tick += 4;
         if (Time.GetUtcNow() - _lastWrite >= TimeSpan.FromSeconds(3))
         {
             FastRate = 0; // nobody there
+        }
+
+        if (!Silent && Transport.Links.Count > 0)
+        {
+            // Two frames in 20 ms: a little faster than the real link, which carries 960 bytes a second.
+            for (var i = 0; i < 2 && _box.Count > 0 && FastRate == 0; i++)
+            {
+                Link.Feed(_box.Dequeue());
+            }
+
+            while (_notes.Count > 0 && FastRate != 0 && !FastUnheard)
+            {
+                Link.Feed(_notes.Dequeue());
+            }
         }
 
         if (FastRate == 0 || Silent || FastUnheard || Transport.Links.Count == 0)
@@ -348,6 +417,33 @@ internal sealed class UniRig : IDisposable
                 break;
             case 0x11:
                 OpenFlags &= ~32;
+                break;
+            case 0x62:
+                Assert.True(Version >= UnicycleFirmware.FirstWithLaws, "The black box was asked of a firmware that has none.");
+                Assert.False(Safety.Status.IsRunning || Safety.Status.IsArmed, "The black box was asked for while armed.");
+                Assert.True(Pitch < -60, "The black box was asked of a robot that does not lie.");
+                Assert.Equal([0x00, 0xFF], bytes[3..5]);
+                if (!BoxUnheard)
+                {
+                    FillBox();
+                }
+
+                break;
+            case 0x63:
+                Assert.True(Version >= UnicycleFirmware.FirstWithLaws, "A law was chosen on a firmware that has none.");
+                Assert.True(Safety.Status.IsRunning, "A law was chosen outside a run.");
+                Assert.Equal(0, bytes[3]);
+                if (RefusesLaws || (OpenFlags & UnicycleFirmware.FlagTurning) != 0)
+                {
+                    OpenFlags |= 128;
+                }
+                else
+                {
+                    Laws = bytes[4];
+                    OpenFlags &= ~128;
+                    Tell(FastNoteFrame.LawsChosen);
+                }
+
                 break;
         }
     }

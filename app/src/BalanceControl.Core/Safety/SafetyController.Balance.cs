@@ -358,7 +358,7 @@ public sealed partial class SafetyController
             }
 
             WatchSettlingLocked(now, snapshot);
-            return EvaluateFactoryZeroLocked(link, now, snapshot) ?? EvaluateGainsLocked(link, now, snapshot);
+            return EvaluateFactoryZeroLocked(link, now, snapshot) ?? EvaluateGainsLocked(link, now, snapshot) ?? EvaluateBoxLocked(link, now, snapshot);
         }
 
         var fresh = _intentAt != 0 && _time.GetElapsedTime(_intentAt, now) <= SafetyLimits.InputTimeout;
@@ -587,6 +587,11 @@ public sealed partial class SafetyController
             _turnSince = null;
             _turnBase = null;
         }
+        else if (CurveLocked(desired))
+        {
+            _turnSince = null; // open firmware 2.3.0 drives it as a curve and looks after its reaction wheels itself
+            _turnBase = null;
+        }
         else if (TurnGainLocked(desired, snapshot) >= rules.TurnReleaseWheel
             || _time.GetElapsedTime(_turnSince ??= now, now) >= rules.TurnMaxHold)
         {
@@ -611,6 +616,11 @@ public sealed partial class SafetyController
         if (EvaluateCalibrationLocked(link, now, snapshot, desired) is { } calibrate)
         {
             return calibrate;
+        }
+
+        if (desired.IsNeutral && _turn is null && EvaluateLawLocked(link, now, snapshot) is { } law)
+        {
+            return law;
         }
 
         // In place of a "released", as a turn's page 5 is; never while a direction is asked for or a turn is under way.
@@ -970,6 +980,7 @@ public sealed partial class SafetyController
         }
 
         ReadAfterRunLocked();
+        WantBoxLocked();
     }
 
     private RunOutcome OutcomeLocked(string reason, string? fault)
@@ -1061,6 +1072,7 @@ public sealed partial class SafetyController
         _seenLying = false;
         _lastAngles = null;
         ResetPatternLocked();
+        ResetLawsLocked();
         _runLimit = null;
         _nearSince = null;
         _autoNearSince = null;

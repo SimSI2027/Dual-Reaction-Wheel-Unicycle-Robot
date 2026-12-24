@@ -30,6 +30,13 @@ bool control_calibrate(void) { cal_calls++; calibrating = true; return true; }
 bool control_turning(void) { return turning; }
 bool control_calibrating(void) { return calibrating; }
 void control_balance_point(int16_t *r, int16_t *p) { *r = balance_roll; *p = balance_pitch; }
+/* 2.3.0: the law variants and the black box, recorded */
+static int choose_calls, fetch_calls;
+static uint8_t chosen_turn, chosen_drive;
+static uint16_t fetched;
+static bool box_recording;
+bool control_choose(uint8_t tv, uint8_t dv) { choose_calls++; if (tv >= TURN_VARIANTS || dv >= DRIVE_VARIANTS || turning) { return false; } chosen_turn = tv; chosen_drive = dv; return true; }
+bool bb_fetch(uint16_t which) { fetch_calls++; if (box_recording || (which > 5u && which != BB_FETCH_ALL && which != BB_FETCH_STOP)) { return false; } fetched = which; return true; }
 
 static const sup_boot_t BOOT_OK = {.sensor_ok = true, .storage_ok = true, .clock_ok = true};
 static sup_t sup;
@@ -306,6 +313,39 @@ static void test_page_5_and_flag_128(void)
     command(0x23, 999); CHECK(refused()); short_cmd(0xC2); CHECK(!refused());
 }
 
+/* PR-22: command 62 fetches the black box, with the motors off only. PR-23: command 63 chooses the laws, in RAM, standing. */
+static void test_black_box_and_variants(void)
+{
+    /* 62: every slot, one slot, enough; only reads, so it needs nothing but still motors */
+    ready(); fetch_calls = 0; box_recording = false;
+    command(0x62, 0x00FF); expect(0x62, 0x00FF, true); CHECK_EQ(fetched, BB_FETCH_ALL);
+    command(0x62, 3); expect(0x62, 3, true); CHECK_EQ(fetched, 3);
+    command(0x62, 0x0100); expect(0x62, 0x0100, true); CHECK_EQ(fetched, BB_FETCH_STOP);
+    command(0x62, 6); expect(0x62, 6, false);                           /* no such slot */
+    box_recording = true; command(0x62, 0); expect(0x62, 0, false);     /* the half second after a run is still being written */
+    box_recording = false;
+    lying_still(); command(0x62, 0); expect(0x62, 0, true);
+    running(); fetch_calls = 0; command(0x62, 0x00FF); expect(0x62, 0x00FF, false); CHECK_EQ(fetch_calls, 0); /* never in a run: the link is the stop's */
+    CHECK_EQ(sup.mode, MODE_RUNNING);                                   /* and a refused fetch changes nothing */
+
+    /* 63: turn variant in the high four bits, drive variant in the low four */
+    ready(); choose_calls = 0;
+    command(0x63, 0x21); expect(0x63, 0x21, true); CHECK_EQ(chosen_turn, 2); CHECK_EQ(chosen_drive, 1);
+    command(0x63, 0x00); expect(0x63, 0x00, true); CHECK_EQ(chosen_turn, 0); CHECK_EQ(chosen_drive, 0);
+    command(0x63, 0x40); expect(0x63, 0x40, false);                     /* no such turning law */
+    command(0x63, 0x04); expect(0x63, 0x04, false);                     /* no such driving law */
+    command(0x63, 0x100); expect(0x63, 0x100, false);
+    CHECK_EQ(chosen_turn, 0); CHECK_EQ(chosen_drive, 0);
+    lying_still(); command(0x63, 0x33); expect(0x63, 0x33, true);
+    running(); command(0x63, 0x12); expect(0x63, 0x12, true); CHECK_EQ(chosen_turn, 1); CHECK_EQ(chosen_drive, 2); /* standing, the stick released */
+    joystick(0x01, 0x0E); tick(); choose_calls = 0;                     /* 270: forward */
+    command(0x63, 0x31); expect(0x63, 0x31, false); CHECK_EQ(choose_calls, 0); CHECK_EQ(chosen_turn, 1); /* not in a drive */
+    joystick(0xFF, 0xFF); tick(); command(0x10, 900); CHECK(turning);
+    command(0x63, 0x31); expect(0x63, 0x31, false); CHECK_EQ(chosen_turn, 1); /* nor in a turn: the law says no */
+    /* neither saves anything nor leaves a flag behind */
+    CHECK_EQ(commands_state()->flags & FLAG_UNSAVED_CHANGES, 0);
+}
+
 /* PR-18: page 6, the drive belt */
 /* PR-19: the fast data comes on by a second command 60 within a second, while page 5 is shown, and by nothing else. */
 static void test_fast_data(void)
@@ -435,6 +475,7 @@ int main(void)
     test_save_and_update();
     test_page_5_and_flag_128();
     test_fast_data();
+    test_black_box_and_variants();
     test_page_6();
     test_settings_frame();
     return t_done("commands");

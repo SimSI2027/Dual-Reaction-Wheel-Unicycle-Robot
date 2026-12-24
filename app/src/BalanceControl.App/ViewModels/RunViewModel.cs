@@ -132,6 +132,71 @@ public sealed partial class RunViewModel : ObservableObject
         OnPropertyChanged(nameof(DataDayApproved));
     }
 
+    // ---- the patterns of a flight day (owner's order F7, 2026-12-23; open firmware 2.3.0) ----
+
+    /// <summary>The runs of docs/firmware/FLIGHT-1.md that play themselves, in its order.</summary>
+    public IReadOnlyList<string> FlightPatterns { get; } = [.. TestPattern.Flight.Select(p => p.Name)];
+
+    /// <summary>Which of them the switch below plays.</summary>
+    public string FlightChoice
+    {
+        get;
+        set
+        {
+            if (field == value || value is null)
+            {
+                return;
+            }
+
+            if (PlayFlight)
+            {
+                Switch(Chosen, false); // the one that was on goes off first
+            }
+
+            field = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(PlayFlight));
+            OnPropertyChanged(nameof(FlightSteps));
+        }
+    } = TestPattern.Flight[0].Name;
+
+    private TestPattern Chosen => TestPattern.Flight.First(p => p.Name == FlightChoice);
+
+    /// <summary>
+    /// The next runs play the chosen flight pattern by themselves. The safety controller refuses it for a firmware before 2.3.0 and until the
+    /// owner typed the flight day's sentence with today's date. The same gates and stops as every pattern.
+    /// </summary>
+    public bool PlayFlight
+    {
+        get => Live.PatternName == FlightChoice;
+        set => Switch(Chosen, value);
+    }
+
+    /// <summary>What the owner types today: one sentence covers every pattern of the flight day.</summary>
+    public string FlightSentence => Chosen.ApprovalFor(DateOnly.FromDateTime(DateTime.Now)) ?? string.Empty;
+
+    public string FlightSteps => "After your hands let go: " + string.Join(", ", Chosen.Steps.Select(s => s.Text)) + ", stop. Space or Esc stops it at once; a direction key takes over.";
+
+    public bool FlightApproved => _safety.IsPatternApproved(Chosen);
+
+    /// <summary>What the owner typed as approval; never saved.</summary>
+    [ObservableProperty] public partial string FlightTyped { get; set; } = string.Empty;
+
+    [ObservableProperty] public partial string? FlightMessage { get; set; }
+
+    [RelayCommand]
+    private void ApproveFlight()
+    {
+        var result = _safety.ApprovePattern(Chosen, FlightTyped);
+        FlightMessage = result.Message;
+        if (result.Success)
+        {
+            FlightTyped = string.Empty;
+        }
+
+        OnPropertyChanged(nameof(FlightApproved));
+    }
+
     private void Switch(TestPattern pattern, bool on)
     {
         if (!on && Live.PatternName != pattern.Name)
@@ -169,6 +234,9 @@ public sealed partial class RunViewModel : ObservableObject
         OnPropertyChanged(nameof(PlayDataDay));
         OnPropertyChanged(nameof(DataDayApproved));
         OnPropertyChanged(nameof(DataDaySentence));
+        OnPropertyChanged(nameof(PlayFlight));
+        OnPropertyChanged(nameof(FlightApproved));
+        OnPropertyChanged(nameof(FlightSentence));
         BenchDayText = $"{BenchDay.Text} {Sound.BenchDayVoice}";
         var report = _point.Evaluate();
         PointSummary = report.Summary;

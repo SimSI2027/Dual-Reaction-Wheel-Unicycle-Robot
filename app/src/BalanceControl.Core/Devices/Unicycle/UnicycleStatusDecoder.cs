@@ -141,6 +141,11 @@ public sealed partial class UnicycleStatusDecoder : ITelemetryDecoder
             return frame;
         }
 
+        if (frame is FastBoxFrame or FastNoteFrame)
+        {
+            return frame; // 2.3.0: they carry their own place
+        }
+
         if (frame is FastLawFrame law)
         {
             return _last is { } placed ? law with { Tick = placed.Step * placed.Every } : law; // it follows that data frame on the link

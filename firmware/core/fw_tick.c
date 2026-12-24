@@ -25,6 +25,8 @@ static status_in_t status;
 static uint16_t watchdog_resets;
 static bool save_reported, save_ok;
 static bool trial, clock_ok, settings_read, rolled_back;
+static control_box_t last_box;
+static struct { uint8_t what, turn, drive; int16_t a, b; uint32_t tick; } note; /* 2.3.0: one that the fast data's queue had no room for comes again */
 
 void fw_init(const sup_boot_t *boot)
 {
@@ -37,6 +39,8 @@ void fw_init(const sup_boot_t *boot)
     commands_init();
     telemetry_init();
     fast_init();
+    bb_init();
+    memset(&note, 0, sizeof note);
     tick_count = 0;
     memset(&last_motors, 0, sizeof last_motors);
     memset(&status, 0, sizeof status);
@@ -95,7 +99,13 @@ bool fw_save_step(uint32_t now_ms)
 
 void fw_status(status_in_t *out) { *out = status; }
 
-uint16_t fw_fast_take(uint8_t *dst, uint16_t max) { return fast_take(dst, max); }
+const control_box_t *fw_box(void) { return &last_box; } /* for the tests on a PC: what the law told the black box in the last tick */
+
+uint16_t fw_fast_take(uint8_t *dst, uint16_t max)
+{
+    const uint16_t n = fast_take(dst, max);
+    return n != 0u ? n : bb_fetch_take(dst, max); /* PR-22: the black box goes out when no fast data waits */
+}
 
 static void forward_events(const sup_event_t *events, uint8_t n)
 {
@@ -117,6 +127,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     control_out_t cout;
     telemetry_in_t tin;
     fast_in_t fin;
+    bb_in_t bin;
     const settings_t *set = settings_get();
 
     tick_count++;
@@ -193,6 +204,24 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     tin.motors = out->motors;
     tin.mode = (uint8_t)sup.mode;
     tin.reason = sup.reason;
+    /* PR-22: the black box, every tick of a run. It only keeps. */
+    bin.roll_cd = att.roll_cd;
+    bin.pitch_cd = att.pitch_cd;
+    bin.heading_cd = att.heading_cd;
+    bin.enc_fly_a = in->enc_fly_a;
+    bin.enc_fly_b = in->enc_fly_b;
+    bin.enc_drive = in->enc_drive;
+    bin.cmd_a = out->motors.fly_a;
+    bin.cmd_b = out->motors.fly_b;
+    bin.cmd_drive = out->motors.drive;
+    bin.motors_on = out->motors.enable;
+    bin.running = sup.mode == MODE_RUNNING;
+    bin.reason = sup.reason;
+    bin.tick = tick_count;
+    bin.law = cout.box;
+    last_box = cout.box;
+    bb_tick(&bin);
+
     tin.flags = (uint16_t)(sup.flags | cout.flags | commands_state()->flags | storage_flags(set)
                            | (rolled_back ? FLAG_ROLLED_BACK : 0u));
     tin.zero_roll_cd = set->zero_roll_cd;
@@ -210,7 +239,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     out->usb_len = telemetry_tick(&tin, &out->usb);
 
     /* PR-19: the same tick for the Bluetooth link, if an app asked for it and is still there. */
-    if (sup.link_age >= FAST_LINK_TICKS) { commands_link_lost(); }
+    if (sup.link_age >= FAST_LINK_TICKS) { commands_link_lost(); bb_fetch(BB_FETCH_STOP); }
     fin.att = &att;
     fin.enc_fly_a = in->enc_fly_a;
     fin.enc_fly_b = in->enc_fly_b;
@@ -223,10 +252,19 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     fin.battery_mv = in->battery_mv;
     fin.tick = tick_count;
     fin.sample_late = tin.sample_late;
-    fin.level = commands_state()->fast;
+    fin.level = bb_fetching() ? FAST_OFF : commands_state()->fast; /* PR-22: while the black box is fetched the link is its own */
     memset(&fin.told, 0, sizeof fin.told);
     if (fin.level != FAST_OFF && fast_law_due(tick_count)) { control_told(&fin.told); }
     fast_tick(&fin);
+    if (cout.box.note != 0u) {
+        note.what = cout.box.note;
+        note.turn = cout.box.turn_variant;
+        note.drive = cout.box.drive_variant;
+        note.a = cout.box.note_a;
+        note.b = cout.box.note_b;
+        note.tick = tick_count;
+    }
+    if (note.what != 0u && (fin.level == FAST_OFF || fast_note(note.tick, note.what, note.turn, note.drive, note.a, note.b))) { note.what = 0; }
 
     status.roll_cd = att.roll_cd;
     status.pitch_cd = att.pitch_cd;

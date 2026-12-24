@@ -69,6 +69,8 @@ Runs are made without the USB cable since bench day 7 (the cable pulls at the ro
 | `fd` | `tick`, `every`, `roll`, `pitch`, `yaw`, `fly_a`, `fly_b`, `drive`, `pwm_a`, `pwm_b`, `pwm_c`, `lost` | unicycle, fast data: one data frame. `tick`: the robot's count of control steps since switch-on (5 ms each), so two lines are `every` (4 or 8) apart unless a frame was lost; `lost`: frames missing just before this one (left out if 0). Angles in degrees, `yaw` the heading in full (the frame carries it modulo 163.84°); `fly_a`, `fly_b` in the status line's units and `drive` in counts a control step, each the **mean** over the frame's steps (quarters, not cut to whole numbers as over USB); the motor commands in steps of 56 (`pwm_a`, `pwm_b`) and 96 (`pwm_c`) |
 | `fs` | `tick`, `mode`, `reason`, `battery_v`, `yaw`, `est_roll`, `est_pitch`, `late` | unicycle, fast data: the firmware's state, once a second (once in two seconds from 2.1.1, which sends `fl` in between) and whenever its mode changes: mode and reason as in `f2`, the balance point in use, how many sensor readings came late |
 | `fl` | `tick`, `phase`, `asked`, `phase_s`, `sweeps`, `to_go`, `plan_common`, `plan_speed`, `grip`, `creep`, `stop_cost`, `gentle`, `strength`, `steering`, `tyre` | unicycle, fast data of open firmware 2.1.1 and later: what the control law learned and is about, once in two seconds (firmware-spec, "Law"). `tick`: the control step of the `fd` line before it (left out if there was none yet); the frame was made within the 4 or 8 steps after that |
+| `bb` | `hex` | unicycle, open firmware 2.3.0 and later: one frame of the black box that the app fetched after a run (firmware-spec PR-22), its 13 bytes as they came: the head of a slot, ten bytes of its records, or its end. `prep/fast_frames.py` (`box`) puts the slots together and checks them: every control step of the run's interesting moments |
+| `fn` | `tick`, `what`, `turn_law`, `drive_law`, `a`, `b` | unicycle, open firmware 2.3.0 and later: what the control law told by itself (firmware-spec PR-23): 1 laws chosen, 2 a wall felt, 3 rolled back, 4 the heading let go, 5 a drive ended with its reaction wheels used up; the laws in use, and two numbers that depend on `what` |
 | `f1` | `v`: 12 numbers | USB only: one control step: roll, pitch, yaw, gyro roll, pitch, yaw, `fly_a`, `fly_b`, `drive`, `pwm_a`, `pwm_b`, `pwm_c`: the data pack's columns, in their order |
 | `f2` | `layout` (1 or 2) and the fields below | USB only: the firmware's state, once a second |
 | `f3` | `event`, `tick`, `args` (3 integers) | USB only: an event of firmware 2.x |
@@ -89,7 +91,7 @@ the PC read them, in blocks. Steps are 5 ms apart; count them, and use `t` only 
 
 Names of frames. Both robots: `stop`, `forward_left`, `forward_right`, `back_left`, `back_right`. Unicycle: `neutral`, `start`, `forward`, `back`,
 `spin_left`, `spin_right`, `next_page`, `gains_1` to `gains_3`, `calibrate`, `factory_zero`; firmware 2.x: `show_flags`, `show_belt`, `set_belt_slack`,
-`set_belt_change`, `turn_by`, `end_turn`. Bicycle: `steer_left`, `steer_right`, `forward_slow`, `back_slow`. The bytes are in `hex`. `why` says in words what
+`set_belt_change`, `turn_by`, `end_turn`; firmware 2.3.0: `fetch_box`, `law_TD` (turning law T, driving law D). Bicycle: `steer_left`, `steer_right`, `forward_slow`, `back_slow`. The bytes are in `hex`. `why` says in words what
 led to it ("start (Enter key)"); do not parse it.
 
 ### What happened
@@ -160,3 +162,4 @@ A new field or kind does not change `format`. A changed meaning does.
 | 1 | 2026-12-16 | first version |
 | 1 | 2026-12-21 | new kinds `fd` and `fs`, new source `fast` in an export's index: the open firmware's fast data over Bluetooth |
 | 1 | 2026-12-23 | new kind `fl` and `law/<session>.csv` in an export: what open firmware 2.1.1 tells of its control law. A recording without them reads as before |
+| 1 | 2026-12-23 | new kinds `bb` and `fn`: the black box and the notes of open firmware 2.3.0; new frame names `fetch_box` and `law_TD`. A recording without them reads as before |

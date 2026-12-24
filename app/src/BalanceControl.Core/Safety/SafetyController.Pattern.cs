@@ -22,7 +22,7 @@ public sealed partial class SafetyController
     private long _patternStepAt;
     private bool _patternTurnAsked;
     private string? _patternNote;
-    private (string Name, DateOnly Day)? _patternApproval; // typed by the owner; never saved: gone with the app, and with the day
+    private readonly List<(string Sentence, DateOnly Day)> _patternApprovals = []; // typed by the owner; never saved: gone with the app, and with the day
 
     /// <summary>Whether a pattern may be switched on now: null, or why not.</summary>
     public string? WhyNoPattern()
@@ -58,7 +58,8 @@ public sealed partial class SafetyController
                 return new ArmResult(false, $"Not taken. Type exactly: {sentence}");
             }
 
-            _patternApproval = (pattern.Name, today);
+            _patternApprovals.RemoveAll(a => a.Sentence == pattern.Approval);
+            _patternApprovals.Add((pattern.Approval!, today)); // one sentence may cover several patterns: those of a flight day
             _journal.Add(EventCategory.Safety, EventSeverity.Warning, $"Owner's typed approval: {pattern.Name}", $"\"{said}\". It holds until the app is closed or the day is over.");
             return new ArmResult(true, "Approved for today. It holds until the app is closed.");
         }
@@ -75,7 +76,7 @@ public sealed partial class SafetyController
     }
 
     private bool ApprovedLocked(TestPattern pattern) =>
-        pattern.Approval is null || (_patternApproval is { } given && given.Name == pattern.Name && given.Day == DateOnly.FromDateTime(_time.GetLocalNow().DateTime));
+        pattern.Approval is null || _patternApprovals.Contains((pattern.Approval, DateOnly.FromDateTime(_time.GetLocalNow().DateTime)));
 
     /// <summary>
     /// The next runs play the pattern by themselves, as often as it says. Sets the run length it was approved for. Null switches it off, which
@@ -104,6 +105,12 @@ public sealed partial class SafetyController
                 return;
             }
 
+            if (pattern.NeedsLaws && !LawsLocked)
+            {
+                result = new ArmResult(false, "Only open firmware 2.3.0 or later has these moves.");
+                return;
+            }
+
             if (_link?.Profile.Balance?.RunLimits.Contains(pattern.RunLimit) != true)
             {
                 result = new ArmResult(false, "This robot has no run length for it.");
@@ -114,6 +121,13 @@ public sealed partial class SafetyController
             _patternRunsMade = 0;
             _patternNote = null;
             _runLimit = pattern.RunLimit;
+            if (pattern.NeedsLaws && _fastCarried != 50)
+            {
+                // Owner's order F7: a flight is to be seen in full. Only if the fast data is switched on at all; the app still steps down
+                // by itself when the link loses frames, and since F6 a lost answer does not hold a stop back.
+                _fastCarried = 50;
+                _journal.Add(EventCategory.Safety, EventSeverity.Info, "Fast data: 50 a second are asked for", "for the patterns of a flight day, in this connection");
+            }
             _journal.Add(EventCategory.Safety, EventSeverity.Warning, $"Test pattern ON: {pattern.Name}",
                 string.Create(CultureInfo.InvariantCulture, $"{pattern.Runs} runs of {pattern.Steps.Count} steps, run limit {pattern.RunLimit.TotalSeconds:0} s: {string.Join(", ", pattern.Steps.Select(s => s.Text))}"));
         });
@@ -156,6 +170,7 @@ public sealed partial class SafetyController
         if (_pattern is not null)
         {
             _patternNote = null;
+            _patternFlagsWanted = _pattern.NeedsLaws; // page 5 tells when a drive ended by itself
             EnterStepLocked(0, now);
         }
     }
@@ -165,6 +180,9 @@ public sealed partial class SafetyController
         _patternStep = step;
         _patternStepAt = now;
         _patternTurnAsked = false;
+        _roam = null;
+        _patternNotes = _telemetry.Snapshot().NoteCount;
+        _law = _pattern!.Steps[step] is { Action: PatternAction.Law, Amount: var laws } ? (laws, 0, now, 0) : null;
         _journal.Add(EventCategory.State, EventSeverity.Info, $"Test pattern: step {step + 1} of {_pattern!.Steps.Count}", _pattern.Steps[step].Text);
     }
 
@@ -185,6 +203,7 @@ public sealed partial class SafetyController
 
         _patternStep = null;
         _patternTurnAsked = false;
+        (_law, _roam, _patternFlagsWanted) = (null, null, false);
         _patternNote = note;
         _journal.Add(EventCategory.State, EventSeverity.Info, "Test pattern", note);
     }
@@ -218,7 +237,14 @@ public sealed partial class SafetyController
         }
 
         var waited = _time.GetElapsedTime(_patternStepAt, now);
-        var over = step.Action != PatternAction.Turn && waited >= step.For;
+        var over = step.Action switch
+        {
+            PatternAction.Turn => false,
+            PatternAction.Law => _law is null, // sent and confirmed, or given up: SafetyController.Laws.cs
+            PatternAction.Roam => waited >= step.For && _roam is not { Stage: RoamStage.Leg or RoamStage.Turn },
+            PatternAction.Drive => waited >= step.For || (waited > TimeSpan.Zero && DriveEndedLocked(snapshot)), // 2.3.0 ends a drive at a wall by itself
+            _ => waited >= step.For,
+        };
         if (step.Action == PatternAction.Turn && _patternTurnAsked && _turn is null)
         {
             // A step counts only for a turn the robot made (bench day 7: a turn that the app's own gate held back was passed over, and
@@ -264,7 +290,10 @@ public sealed partial class SafetyController
         switch (step.Action)
         {
             case PatternAction.Drive:
-                return new DriveIntent(step.Amount, 0);
+                return new DriveIntent(step.Amount, step.Side);
+
+            case PatternAction.Roam:
+                return RoamLocked(now, snapshot);
 
             case PatternAction.Turn when waited > PatternTurnMost:
                 LeavePatternLocked($"Step {at + 1} ({step.Text}) did not come to an end.");
