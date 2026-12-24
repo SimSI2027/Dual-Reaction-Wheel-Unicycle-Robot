@@ -1,5 +1,7 @@
 # Flight 2: open firmware 2.4.0, a flight that runs itself
 
+**Flown on 2026-12-24: [the log](history/FLIGHT-2-LOG.md).** The app's roam now drives long legs of 5 s, not 8, and after the list only run 1 is flown again.
+
 One page, at most 40 minutes of the owner. Made in session F8 ([log](F8-LOG.md)) from [flight 1](history/FLIGHT-1-LOG.md); what the firmware does is in
 [CONTROL.md](CONTROL.md#240-what-it-does-differently-f8). A bench session leads it (start prompt in the [ledger](../development/LEDGER.md)) and has everything
 ready before it calls the owner. **One sentence approves the day**: the write of 2.4.0 and every run below. Typed once to the session and once in the app:

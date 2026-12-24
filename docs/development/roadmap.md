@@ -27,12 +27,11 @@ removes that. It needs a firmware change.
 **Nothing in this repository writes firmware.** Every write since then was made on a bench day, over USB, with a tool kept outside the
 repository, and each needed the owner's approval typed on that day. The app and the toolkit cannot write to a chip.
 
-**The open firmware** (in `firmware/`; on the robot: 2.0.0 since 2026-12-20, 2.0.2 and 2.0.3 since 2026-12-21, 2.1.1 since 2026-12-23, 2.3.0 since 2026-12-24). What comes next, in order
+**The open firmware** (in `firmware/`; on the robot: 2.0.0 since 2026-12-20, 2.0.2 and 2.0.3 since 2026-12-21, 2.1.1 since 2026-12-23, 2.3.0 and then 2.4.0 on 2026-12-24). What comes next, in order
 ([ledger](LEDGER.md), section 2):
 
-1. **Flight 2** ([plan](../firmware/FLIGHT-2.md)): 2.4.0 written to the robot, then four runs that the app flies by itself: every turning and driving law several times, long drives,
-   curves, and a roam with a wall. One typed sentence approves the day. [Flight 1](../firmware/history/FLIGHT-1-LOG.md) put 2.3.0 on the robot on 2026-12-24.
-2. A clean-room session on the flight's data: flown against predicted law by law, the model fitted to both flights as a whole.
+1. **A clean-room session on [flight 2](../firmware/history/FLIGHT-2-LOG.md)'s data** (flown on 2026-12-24 with 2.4.0): straight from where it started, back to its place, and a wall it rolls away from instead of dying.
+2. **Flight 3** with that version, planned for the floor there is (about 3 m, walls, a carpet). One typed sentence approves the day.
 3. The rest of the bench and upright tests, a signing key and a sender for updates over Bluetooth, one approval at a time.
 
 Later, not now (the owner, 2026-12-23, with the order F7): driving up and across a sloping board; outdoors with a laptop; firmware updates over Bluetooth, so

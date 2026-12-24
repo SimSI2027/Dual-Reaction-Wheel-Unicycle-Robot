@@ -856,5 +856,7 @@ The owner, before flight 2: fly the whole day once against the simulator, with a
 - **Found and mended**: the pause of the fast data between two runs was counted as lost frames. The app then switched the fast data off "because the link does not carry it", and without it no law was confirmed.
 - **Space from another window is watched twice**: as the hot key, and by looking at the key itself every 25 ms, because Windows gives a hot key to one program only. Only while a flight is on and the window is not in front.
 - **A flight never waits without a word**: what it waits for is said aloud after 75 s ("Lay it down" after 12 s). An empty battery is said at once: he changes it and the flight goes on by itself.
-- **Runs 1 and 3 are flown again** after the list while the battery is good enough to arm (the owner's wish for flight 2); an empty battery then ends the flight.
+- **Run 1 is flown again** after the list while the battery is good enough to arm (the owner's wish for flight 2; run 3 as well, until its curve ran into a wall that day); an empty battery then ends the flight.
+- **Mended on the day** ([flight 2](../firmware/history/FLIGHT-2-LOG.md)): "Fly the day" begins with the run chosen in the list. At 25 a second the fast data stays on while at most 1 frame in 6 is missing and at most 2 status lines
+  in 4 s are garbled, because below 25 there is nothing and no law is confirmed then. The roam's long legs last 5 s instead of 8: 8 s went 1.8 m and back into the wall behind the start.
 - **A sentence typed in demo mode is never kept**, and is forgotten when demo mode ends: a rehearsal approves nothing for the real robot.
