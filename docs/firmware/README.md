@@ -4,6 +4,7 @@ What the firmware *must* do is the [specification](../firmware-spec/README.md); 
 
 | Read | For |
 |---|---|
+| **[F6: log](F6-LOG.md)**, [bench day 9's plan](BENCH-DAY-9.md) and [its approvals](APPROVALS-DAY-9.md) | 2.2.0: the stop that always arrives (link-loss stop after 1 s, the app's write timeout), the easy start (started in the hands, caught when let go), what the bench must show in 30 minutes |
 | **[Bench day 8: log](history/BD8-LOG.md)**, [its plan](BENCH-DAY-8.md), [its approvals](APPROVALS-DAY-8.md) and [what it measures](DATA-DAY.md) | the data day of 2026-12-23: what was made, 2.1.1 real against simulated; the plan run by run; every sentence the owner types; what the model assumes and no recording shows |
 | [F5: log](F5-LOG.md) | the review of 2.1.0: a third fault, 2.1.1, what a recording now tells of the control law |
 | [S30: findings](S30-FINDINGS.md) and [log](S30-LOG.md) | smooth motion: what 2.1.0 does, what was tried, what is open |

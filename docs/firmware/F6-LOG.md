@@ -93,7 +93,7 @@ A slow link (every answer 200 ms): the run goes on. Answers slower than 0.3 s: t
 ## Part B: the easy start
 
 The owner's order: the start window gets wider, in the app and in the firmware. He bends down, holds the robot on the floor and had to hit 1° for 1.5 s.
-Goal: from upright to started within 3 s, 9 times of 10, with hands like his. **The goal is not reached: 74 of 100, where 2.1.1 as he started it has 10.**
+Goal: from upright to started within 3 s, 9 times of 10, with hands like his. **The goal is not reached: 73 of 100, where 2.1.1 as he started it has 10.**
 Everything here is simulation; no robot was touched.
 
 ### B1. His hands (`firmware/scripts/his_hands.py`, `docs/firmware/figures/his-hands.json`)
@@ -121,7 +121,7 @@ Everything here is simulation; no robot was touched.
   | 3° front to back | 198 | 198 | 37 / 87 |
   | 4° front to back | 198 | 196 | 39 / 97 |
   | 5° front to back | 108 | 101 | 46 / 85 |
-  | 4° sideways and 5° front to back | 49 | 36 | 82 / 109 |
+  | 4° sideways and 5° front to back | 49 | 37 | 82 / 109 |
 
   The window is measured from the firmware's zeros and the vice from the balance point, which is up to 0.6° off: at the window's edge half are refused.
   **The aim of 4° and 5° is met at the edge of what the wheels can do, not inside it**: up to 2° sideways and 3° front to back every robot is caught,
@@ -138,10 +138,10 @@ Everything here is simulation; no robot was touched.
 | 2.1.1, as he started it (1°, 1.5 s) | 183 | 82 | 3.5 s / 10.4 s | 77 | **40 (10 %)** | 93 (reason 11) | 2 |
 | 2.1.1, the app's start by itself (2°, 1 s) | 279 | 238 | 0.2 s / 3.9 s | 98 | 85 (21 %) | 161 | 3 |
 | way 1: the wide window, then 2.1.1's law at once (no held start) | 366 | 347 | 0.2 s / 0.7 s | 116 | 113 (28 %) | 173 (SF-3) | 33 |
-| **way 2, built as 2.2.0**: started in his hands, gentle there, caught when let go | 366 | 347 | 0.2 s / 0.7 s | 312 | **298 (74 %)** | 16 | 27 |
+| **way 2, built as 2.2.0**: started in his hands, gentle there, caught when let go | 366 | 347 | 0.2 s / 0.7 s | 307 | **293 (73 %)** | 22 | 24 |
 
 - A start the firmware refuses counts as failed: the app disarms. The hands open 0.3 to 0.7 s after the start frame ("on the tone": 114 of 122
-  started stand), 0.7 to 1.5 s (107 of 122) or 1.5 to 3 s (91 of 122), a third each.
+  started stand), 0.7 to 1.5 s (106 of 122) or 1.5 to 3 s (87 of 122), a third each.
 - **Way 1 is not enough.** The window lets it start, but the full law fights hands that are still on it: 173 of 366 run the wheels to SF-3's
   limits in his hands. Only who lets go at once is served.
 - **Way 2 is the easier one for a person**: he may let go whenever he likes within 10 s. It is what 2.2.0 does.
@@ -152,10 +152,11 @@ Everything here is simulation; no robot was touched.
 2. The motors come on in his hands. The law aims at the zeros but keeps the reaction wheels within 12 each and the drive wheel within 8. Once a
    wheel has gone half of that, the law's target gives way to where he holds it. A wheel at a steady 12 pushes nobody.
 3. It falls (9 °/s away from the zero and faster, three ticks): the catch, with the whole law. Hands felt in the catch (the wheels change by 30 in
-   0.1 s and the body stays): gentle again, nothing ends.
+   0.1 s, the body stays and its speed does not answer): gentle again, nothing ends.
 4. It is quiet near its zero: the firmware tries the whole law for 0.3 s. Hands show, or the body answers and it is Running: 0.85 s after a start
    exactly at the balance point, 0.6 s after a catch.
-5. Reason 11 only when the law has lost a wheel in the hand (A − B at 70, drive above 15) or after 10 s without Running. Once Running, hands are SF-3's
+5. Reason 11 only when the law has lost a wheel in the hand (A − B at 70, drive above 15) or after 10 s without Running; a second before that it is
+   tried once more. Once Running, hands are SF-3's
    business, as before.
 
 After the catch it stays where it stands. The reaction wheels are under 20 again 3 s after the hands opened in the middle; for 1 start of 20 they are
@@ -163,8 +164,8 @@ not within the 8 s that were watched.
 
 ### B5. Why not 9 of 10, and what is worse than 2.1.1
 
-Of 400 holds, 102 do not end standing within 3 s: 34 are not started (SF-13 refuses 20 as moving and 8 as unsettled, 6 never come inside the
-window), 27 fall, 16 end in his hands (SF-3: he held on after it ran), 11 end later, and 14 stand but were started later than 3 s. What would help
+Of 400 holds, 107 do not end standing within 3 s: 34 are not started (SF-13 refuses 20 as moving and 8 as unsettled, 6 never come inside the
+window), 24 fall, 22 end in his hands (SF-3: he held on after it ran), 13 end later, and 14 stand but were started later than 3 s. What would help
 most is hands that let go on the tone: 114 of the 122 that were started then stand.
 
 - **Q66**: held rigidly, exactly where it balances, it looks like standing and runs in the hands after 0.85 s; SF-3 ends it. Let go after 1 s the
@@ -223,10 +224,35 @@ It said "hands" when the wheels changed fast and the body did not move, and then
 - After all three: the delay proof has no fall and no stop; `hand_starts.py` has no fall out of hands from pinched to restless (794 of 800 taken; 2.1.1 took 649), and
   4 of 1,264 out of rough hands and hands reaching for a button, which 2.1.1 refused. Its rule is now: none out of honest hands, at most 1 in 100 of all.
 
+**After the first push of this start all gates were run (part D), and they found more.** Each time the cause was looked for before anything was changed.
+
+- **Three nightly tests asked for fast data in the old order** (50 a second first): `test_fast_data.py`, `test_target.py` and `test_export_chain.py` failed, and
+  `budget.py` measured 25 a second where it meant 50. They ask as part A made it: two commands for 25, a third for 50. No firmware was changed for this.
+- **Clean starts that failed.** `turn_floors.py` had 6 stops where 4 are allowed; over 28,000 robots 57 against 2.1.1's 32. Sorted by time, the stops in turns
+  were alike. The excess was 7 starts of 14,000 that failed after a clean release (2.1.1: none), for two reasons, both in the rule that feels hands:
+  - *The slow turn of a catch.* Half a degree from its zero a catch turns the body round slowly: it had gone less than 0.3° in 0.1 s although its speed had
+    changed by 8 °/s. "Hands", the law went gentle, the wheels of a free robot were braked, it fell. Now hands are felt only where **the body's speed did not
+    answer the push** (it changed by less than 5 °/s in that time). A host test with such a body fails on the rule as it was.
+  - *Never quiet.* A free robot can swing slowly under the gentle law, its wheels from bound to bound, and is then never quiet for 1.5 s: switched off after
+    10 s. Now **one last try** is made a second before that, unless the wheels are far out of their bounds. In hands it ends as it would have.
+- **A wheel starved by the rule for a stuck wheel** (Q69), found and **not mended**. `soak.py` over 2,400 robots has one start that falls 1.8 s after a clean
+  release (2.1.1: none). The trace: a reaction wheel creeping through standstill, a count every third tick; each count begins the stuck wheel's ramp again at
+  the dead band's 167 while the law asks up to 967, so the gentle law cannot hold a body that is half a degree off. Three ways to feed that wheel were built
+  and measured. In every run: the fall is gone, but one lifted robot of 90 was no longer stopped (M19). In the start only: one of M5's falls is stopped by
+  another rule and M6 has 12 short drives where 10 are allowed. In the catch only: no cure. So the rule is 2.1.1's, and the question is tonight's.
+- **As built in the end** (the figures above this heading are those): `easy_start.py` 293 of 400 (298 before the last two mends: hands are felt less often now,
+  so 22 starts end in his hands where 16 did, and 24 fall where 27 did); `hand_starts.py` 1 fall in 1,264 starts that are taken, none of 794 out of hands
+  from pinched to restless; the delay proof made again, no fall.
+- **What is left** is written as questions: clean releases that still fail, about 1 in 10,000 to 20,000 (Q69, Q70), and whether 2.2.0 is stopped more often
+  once it runs (Q71: in turns on slippery floors 93 stops in 56,000 robots against 2.1.1's 76, in the soak 3 late stops in 2,400 against 1; each within chance,
+  none shown to be equal).
+- The clean-room guard refused two of my commands for their words alone: a text that named the bench script, and a text with the word that also starts a
+  recursive search. Both were written again without those words. Nothing was worked round.
+
 ### B9. Changed
 
 - Firmware: `sf_run.c/.h` (the stages, SF-14), `control.c` (gentle in the hand, the target that gives way, the catch), `fw_defs.h` (SF-13's window, the
-  constants of the held start), `supervisor`, `fw_tick.c`, the replay tool. Host tests `test_sf_run` (20,383 checks), `test_supervisor`, `test_control`,
+  constants of the held start), `supervisor`, `fw_tick.c`, the replay tool. Host tests `test_sf_run` (20,533 checks), `test_supervisor`, `test_control`,
   `test_commands`, `test_tick`; model tests M3, M10, M14, M18; R1's list.
 - Spec: SF-13, SF-14, CT-13, M3, M10, M14, M18; questions Q66 to Q68.
 - App: `BalanceRules` (the wide start), `FirmwareInfo.WideStart`, `SafetyController` (the window, "let go", `ArmAgain`, the tone's step), `StartTone`,
@@ -251,3 +277,75 @@ It said "hands" when the wheels changed fast and the body did not move, and then
   those of a pack that has both.
 - **A typed space**: a space typed into a text box (the approval sentence of the data day) while disarmed, with nothing balancing, is a space and no stop.
   Armed, or with a robot that balances, it is the stop as before; Esc stops everywhere. `StopKeyTests` holds each case.
+
+## Part D: the hand-over
+
+### D1. The build
+
+**Open firmware 2.2.0: 91,952 bytes, SHA-256 `7509a5e586f19d1ae0919c3c0d8fda87e0cbf8c6f750f63ed20ee1a303d21245`**, the firmware of commit `387732a`
+(`fill_and_build.py` says GO; 2.1.1 has 91,128 bytes). Written to no chip. Against 2.1.1 it has the link-loss stop after 1.0 s and the new order of the fast
+data's rates (part A) and the start (part B: SF-13, SF-14, CT-13; SF-21's rule for a start went with the old held start). Once Running, its law and rules are
+2.1.1's (compared file by file).
+
+### D2. Every gate, on the sources of that commit, on this PC (Windows)
+
+| Gate | 2.2.0 | 2.1.1 (F5) |
+|---|---|---|
+| `host_tests.py`: source rules, unit tests, replay tests, model tests | passed: 31 model tests (M6 back: 9 short drives of 180, 10 allowed) | passed |
+| `delay_proof.py` made again, `--check`, `--quick`; `delay_budget.py --check` | no fall, no stop; 20 seeds, 5 robots each, up to 10 ms | the same |
+| `monte_carlo.py` 200, and on the older drive model | 200 of 200 stand | 200 of 200 |
+| `fault_campaign.py` 200 | 0 wrong | 0 wrong |
+| `hand_starts.py`, whole and `--quick` | 1 fall in 1,264 starts taken; none of 794 out of hands from pinched to restless | took 708 of 1,400 |
+| `easy_start.py`, whole and `--quick`; `his_hands.py --check` | 293 of 400 holds stand within 3 s (guard: 66 %) | 40 of 400 |
+| **`turn_floors.py`**: 1,400 robots on 0.5 and 0.7 of the grip | **failed: 5 stopped, 4 allowed** | 3 |
+| `odd_floors.py`: 19 floors, 24 robots each | 0 of 456 stopped | 0 of 456 |
+| **`soak.py`**: 48 robots for 10 minutes | **failed: 47 good; robot 44 is stopped by SF-3 after 334 s, and only SF-5 may stop** | 48 good |
+| `false_stops.py` 2000 | 0 false stops in 28,000 robots (3 allowed) | 0 |
+| `sensitivity.py --quick`, `bench_day_runs.py` 60, `rare_robots.py`, `heading_hold.py` 100, `smoothness.py --sim`, `test_pattern.py`, `data_day.py`, `run_line.py --self-test` | passed | passed |
+| `test_fast_data.py`, `test_export_chain.py --must`, `test_compare_firmware.py --must`, `test_refit.py` | passed | passed |
+| On the emulated chip: `build_target.py`, `test_target.py` (123 checks), `budget.py` (longest tick 1.94 ms of 2.0), `test_rules.py` (25 faults), `test_power.py` (20 cuts), `fuzz.py`, `test_sensor_delay.py`, `test_sensor_filter.py`, `test_push_runner.py`, `test_fill_and_build.py`, `test_bench_day.py` | passed | passed |
+| `firmware_quick.py --sanitize`, `design_control.py --check`, `link_gaps.py --check` | passed | |
+| The app: `dotnet test` (unchanged since part C) | 1,250 of 1,250 | 1,197 |
+| The toolkit: `pytest`, `ruff` | 619 passed; clean | 619 |
+| The demo page: `web/build.py`, `check.mjs`, `look.mjs`, `check.py` | 8 firmwares; let go 3° to the side and 2° front to back, 10 of 10 are caught and stand | |
+
+### D3. Rates over many robots, against 2.1.1 on the same robots
+
+The gates' own counts are too small to tell two versions apart, and the motion is chaotic: which robot is stopped changes with any change before it.
+
+| | 2.2.0 | 2.1.1 |
+|---|---|---|
+| Holds with his hands that end standing within 3 s (`easy_start.py`) | 293 of 400 | 40 of 400 |
+| Clean releases within 0.7° that fail, floors with 0.5 and 0.7 of the grip, 11 s | 1 of 42,000 | 0 of 28,000 |
+| The same on the model's floor and half of it, 5 s | 1 of 28,000 (Q69) | 0 of 28,000 |
+| Stops in four quarter turns on floors with 0.5 and 0.7 of the grip (`turn_floors.py`) | 93 of 56,000 | 76 of 56,000 |
+| The soak, 10 minutes, warm and drifting (`soak.py`) | 2,385 good of 2,400: one start falls (Q69), 3 late stops | 2,387 good: 1 late stop |
+
+**2.2.0 starts far more easily and is not shown to be worse once it runs; it is not shown to be equal either.** In turns on slippery floors it has a fifth more
+stops (1.3 standard deviations of the difference), in the soak 3 late stops against 1. Both are what chance gives, and both lean the same way. The likely
+reason is the one of Q67: for some seconds after a gentle start the robot is less settled than after 2.1.1's.
+
+### D4. The two red gates
+
+`turn_floors.py` (5 where 4 are allowed) and `soak.py` (one robot stopped by SF-3) are **left as they are, and red by one robot each** on this PC. Their limits were
+set by what one earlier version happened to do in the same few robots, with no room for chance: 2.1.1 itself, at its rate over 56,000 robots, would fail
+`turn_floors.py` in 1 night of 23. Q71 asks the CoS whether they should judge a rate against the version before, as M6, M20 and `false_stops.py` do since Q65. I did
+not change a gate to let my own build through. The nightly campaign runs them on Linux, where the chaos falls otherwise: it may be green or red there.
+
+### D5. What is handed over
+
+- **The demo page** has "Let go at an angle" since part B: the visitor sees 2.2.0 released at an angle and caught, and every older version refuse the start.
+  It is built from these sources by its workflow.
+- **[Bench day 9](BENCH-DAY-9.md)**, about 30 minutes of the owner's time: write 2.2.0, the link and stop check lying, the firmware's own stop after 1 s, ten
+  starts in a row, more and more careless, and one data pattern. **[Its approvals](APPROVALS-DAY-9.md)** as seven sentences; nothing is approved in advance.
+- **The ledger**: 2.2.0 with its sum and size; tonight's start prompt (fit the model to 2026-12-23-a, then search all night for smoother turns, starting from
+  2.2.0, with Q69 to Q71 named); bench day 9's start prompt.
+- `versions.py` knows 2.2.0 by its commit, so tonight's search can play it against any candidate on the same robots (`--library`).
+
+### D6. Not done, said plainly
+
+- **The goal of 9 starts in 10 within 3 s is not reached: 73 of 100** with hands like his (2.1.1 as he started it: 10). On the tone 93 of 100.
+- Two long gates are red by one robot each (D4).
+- A wheel starved by the stuck-wheel rule makes 1 clean release in 2,400 fall (Q69): found, three mends tried, none taken.
+- Nothing here was on the robot. The stop's fault cannot be provoked on a bench; bench day 9 shows what can be shown.
+
