@@ -505,7 +505,13 @@ public sealed class TestPatternTests
     public void The_data_days_pattern_needs_the_owners_typed_approval_of_the_day()
     {
         using var rig = Ready(pattern: false);
+        // Five minutes before the owner's midnight, so that the day ends within minutes: a whole day of the app's timers on this clock took
+        // five minutes of the test run, and under coverage more than the ten that CI gives it (F6).
+        var utc = rig.Time.GetUtcNow().TimeOfDay;
+        var beforeMidnight = -(new TimeSpan(utc.Hours, utc.Minutes, 0) + TimeSpan.FromMinutes(5));
+        rig.Time.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("five to midnight", beforeMidnight, "five to midnight", "five to midnight"));
         var today = DateOnly.FromDateTime(rig.Time.GetLocalNow().DateTime);
+        Assert.Equal((23, 55), (rig.Time.GetLocalNow().Hour, rig.Time.GetLocalNow().Minute));
         var sentence = TestPattern.DataDay.ApprovalFor(today)!;
         Assert.Equal($"I approve the data day pattern for {today:yyyy-MM-dd}", sentence);
         Assert.False(rig.Safety.Status.PatternOn);
@@ -544,7 +550,9 @@ public sealed class TestPatternTests
         Assert.Empty(Moves(rig)); // switching it on sends nothing
 
         // The next day it is gone: a start then plays nothing, and the switch is refused again.
-        rig.Time.Advance(TimeSpan.FromHours(24));
+        Assert.True(rig.Safety.IsPatternApproved(TestPattern.DataDay));
+        rig.Time.Advance(TimeSpan.FromMinutes(6));
+        Assert.Equal(today.AddDays(1), DateOnly.FromDateTime(rig.Time.GetLocalNow().DateTime));
         Assert.False(rig.Safety.IsPatternApproved(TestPattern.DataDay));
         rig.Safety.SetPattern(null);
         Assert.False(rig.Safety.SetPattern(TestPattern.DataDay).Success);

@@ -349,3 +349,11 @@ not change a gate to let my own build through. The nightly campaign runs them on
 - A wheel starved by the stuck-wheel rule makes 1 clean release in 2,400 fall (Q69): found, three mends tried, none taken.
 - Nothing here was on the robot. The stop's fault cannot be provoked on a bench; bench day 9 shows what can be shown.
 
+### D7. Red on the way: CI's coverage step
+
+CI for the push of parts B and C was red in one step: the coverage run of the app's safety core hit its limit of ten minutes; every test passed. One test of F5
+(the data day's pattern is gone the next day) moved the app's clock on by 24 hours, and with it every timer of the safety controller, tick by tick: five
+minutes of the test run on this PC, 6.5 minutes of coverage in CI before F6, 7.5 after part A and more than 10 after part B, each part having added a little
+to what a tick does. The test now begins five minutes before midnight, in a time zone of its own, and waits six: the same day's end, in a quarter of a second. The
+core's 987 tests take 13 s where they took 5 minutes. Nothing in the app changed.
+
