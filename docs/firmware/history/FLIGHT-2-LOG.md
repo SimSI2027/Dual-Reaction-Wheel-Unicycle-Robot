@@ -93,11 +93,15 @@ Metres are counted from the wheel, from one leg's start to the next one's, so th
 
 ## What the owner said
 
+- **At the end, asked what looked good and what looked bad**: it all looked decent; the turns need work. **After turning away and back the robot must stand where it started, in exactly the same direction.**
 - The turns must be precise, so that it goes straight when it drives; it must drive straight from where it started. This is the first wish.
 - It should be sensitive to walls and not die: it should try to move away from the wall it ran into.
 - The room there is, is the room to work with: about 3 m of hard floor, walls, a carpet beside it. The way it needs should be measured, so that it stays inside.
 
 ## What this points to, for the clean-room session
+
+**The first goal, in the owner's words: the turns go back to where the robot started, the same direction exactly.** Each single turn ends within about 1°, but the errors and the drift between turns add up: the 24 turns of run 1 cancel out,
+and yet the robot then faced 4, 39 and 22° away from its first direction and stood 0.7, 0.4 and 0.75 m from its place. Points 1 and 2 are this goal; the measure for it is direction and place after the 24 turns, not the error of one turn.
 
 1. **Where the crooked runs come from.** Not from the drives: they hold their course within 2°. The course is already wrong when they begin: +6, 0, -2, +9, +19, +15 and +2° after the first 6 s, 2 to 6° more in some stands, and in run 1 the whole turning part ends with a course 4, 39 and 22° off.
    The robot takes the heading it has as the right one. **Wanted: the heading at the moment of the release kept as the run's own zero, every turn and drive counted from it, and corrected while it stands.**

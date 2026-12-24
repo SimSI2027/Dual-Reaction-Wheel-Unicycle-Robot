@@ -30,7 +30,7 @@ everything in its plan. At least 80 % of the time goes into better motion. The h
 
 ## 2. Next, in this order
 
-1. **A clean-room session on flight 2's data** (start prompt below). The owner's wishes, in this order: **it drives straight from where it started; it keeps its place; it rolls away from a wall it met, and does not die.**
+1. **A clean-room session on flight 2's data** (start prompt below). The owner's wishes, in this order: **the turns bring it back to where it started, in exactly the same direction** (the owner's answer after flight 2: "the turns need work"); **it drives straight from there; it rolls away from a wall it met, and does not die.**
 2. **Flight 3** with that version, for the floor there is: about 3 m of hard floor, walls, a carpet beside it; legs of at most 1.2 m. It needs that day's sentence, once.
 3. **Small app work**: "Fly the day" does nothing while the app is armed outside a flight (Enter does that) and does not say why; a Space typed into another window between two runs ends the flight (the owner's rule: ask before changing it).
 4. **App 0.7.0**: a [first pass of its readiness list](FINAL-REVIEW-F1.md#070-the-apps-parts-a-first-pass-s29-2026-12-22) is done, nothing is released.
@@ -48,7 +48,7 @@ Later, not now (the owner, 2026-12-23): driving up and across a sloping board; o
 **The clean-room session on flight 2's data** (plain `claude`, a new conversation, unattended, no robot)
 
 > Read .claude/CLAUDE.md, docs/development/LEDGER.md, docs/firmware/history/FLIGHT-2-LOG.md, F8-LOG.md and CONTROL.md's chapter on 2.4.0. The runs are in the data pack's incoming/ (2026-12-24-h to -k, seven whole black boxes). No forks, subagents or parallel workers; scripts may use all CPU cores. No robot, no flashing. Don't stop to ask.
-> 1. **Straight from where it started.** The heading at the release becomes the run's own zero: every turn and drive is counted from it, and it is corrected while standing. Find first why it turns by up to 19° in the first six seconds (the black boxes hold the catch). Then its place: it wanders up to 0.75 m in 24 turns; bring it back.
+> 1. **The turns go back to where the robot started, the same direction exactly** (the owner's first wish). Judge it after run 1's 24 turns, which cancel out: on flight 2 it then faced 4, 39 and 22° away and stood 0.4 to 0.75 m off, though each turn landed within about 1°. State in FLIGHT-3.md what is predicted for both. The heading at the release becomes the run's own zero: every turn and drive is counted from it, and it is corrected while standing. Find first why it turns by up to 19° in the first six seconds (the black boxes hold the catch). Then its place: it wanders up to 0.75 m in 24 turns; bring it back.
 > 2. **A wall is not the end.** Rebuild the crashes of flight 2 in simulation from the black boxes (hand, wall, carpet; 0.1 s from the touch to the tipping). SF-21 stopped four of seven runs, three within 4° of upright: tell a wheel at a wall from a wheel in the air. Feel the touch sooner, let go, roll away, stand, turn away. The other stops stay.
 > 3. Turning law 2 becomes the standard, law 3 goes; the curves do what is asked of them, or go. Fit the model to both flights (`fit_flight.py`, one run held out): real turns are twice as fast as the model's soft ones.
 > 4. `flight_report.py` with the laws' names of the version flown and flight 2's predictions; `motion.py`'s roam with legs of 5 s.
