@@ -48,8 +48,11 @@ jobs:
         run: node web/check.mjs --alone
         timeout-minutes: 2
       - name: The page works in a browser
-        run: node web/look.mjs
+        run: node web/look.mjs - - demo
         timeout-minutes: 20 # nine versions, the room, the roam and the wall take 4 min 54 s on one runner and more than 10 on another (F7): the same checks, twice as slow
+      - name: The app in the browser works, with a whole "Fly the day"
+        run: node web/look.mjs - - app
+        timeout-minutes: 15
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.ref == 'refs/heads/main'
         with:

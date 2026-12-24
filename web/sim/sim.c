@@ -19,12 +19,18 @@ void port_reset(void *w, const double *params, double floor, double roll, double
 void port_push(void *w, double roll, double pitch, double yaw, int32_t ticks);
 void port_set(void *w, int32_t held, int32_t a, int32_t b, int32_t c, double floor);
 void port_step(void *w, double a, double b, double c, int32_t enabled, const double *noise, double *out);
+int32_t port_walls(void *w, double ahead, double behind, double kick);
+void port_ground(void *w, double resist, double slope);
 void sim_power_on(void);
+#ifdef WITH_BOX
+void sim_box(int32_t *out);
+#endif
 void sim_tick(const int32_t *in, const uint8_t *rx, int32_t rx_len, int32_t *out, uint8_t *usb);
 
 static double params[PARAMS], noise[NOISE], out[20], state[STATE / sizeof(double)];
 static uint8_t rx[RX], usb[64];
 static double view[20];
+static int32_t box[11];
 static uint64_t seed = 1;
 
 /* xorshift64* and Box-Muller: only for the small random pushes and the sensor's noise. */
@@ -47,6 +53,7 @@ double *EXPORT(params_at)(void) { return params; }   /* the plant's numbers, as 
 double *EXPORT(noise_at)(void) { return noise; }     /* only the check writes here */
 uint8_t *EXPORT(rx_at)(void) { return rx; }          /* bytes for the firmware, as they would come over Bluetooth */
 double *EXPORT(view_at)(void) { return view; }
+int32_t *EXPORT(box_at)(void) { return box; }        /* what the law told its black box in the last step (shim.c, sim_box); all 0 before 2.3.0 */
 
 /* What the pictures show. Leans: the body's own, from its balance point; readings: from the zeros in use. */
 static void show(const int32_t *fw)
@@ -55,6 +62,7 @@ static void show(const int32_t *fw)
     view[1] = out[18];                 /* front to back, plus to its front, deg */
     view[2] = out[2];                  /* heading, plus to its left, deg */
     view[3] = out[6]; view[4] = out[7]; view[5] = out[8]; /* encoder counts of this step: A, B, drive wheel */
+    view[14] = out[0]; view[15] = out[1];                 /* the angles as scenario.py has them for a wall: with the balance point in them, deg */
     if (fw == 0) { return; }
     view[6] = fw[0]; view[7] = fw[1]; view[8] = fw[2];    /* motor commands */
     view[9] = fw[3];                   /* motors on */
@@ -69,6 +77,7 @@ void EXPORT(power_on)(double roll, double pitch, uint32_t from, int32_t given)
     seed = 0x9E3779B97F4A7C15ull ^ ((uint64_t)from << 17) ^ from;
     if (!given) { draw(); }
     memset(view, 0, sizeof view);
+    memset(box, 0, sizeof box);
     port_reset(state, params, 1.0, roll, pitch, noise, out);
     port_set(state, 1, 0, 0, 0, 1.0);
     sim_power_on();
@@ -76,6 +85,13 @@ void EXPORT(power_on)(double roll, double pitch, uint32_t from, int32_t given)
 }
 
 void EXPORT(hold)(int32_t held) { port_set(state, held, 0, 0, 0, 1.0); }
+
+/* A hard wall, as flight 2 met it (plant_port.c): counts the tyre may still roll ahead and behind (negative: none there), and how hard the denied motor
+   throws the body. Says whether the tyre was at one since it was last asked. */
+int32_t EXPORT(walls)(double ahead, double behind, double kick) { return port_walls(state, ahead, behind, kick); }
+
+/* What is under the drive wheel: rolling resistance and slope, deg (a carpet and the ridge at its edge). */
+void EXPORT(ground)(double resist, double slope) { port_ground(state, resist, slope); }
 
 /* A shove from outside: deg/s2 for this many steps. */
 void EXPORT(push)(double roll, double pitch, double yaw, int32_t steps) { port_push(state, roll, pitch, yaw, steps); }
@@ -90,6 +106,9 @@ void EXPORT(step)(int32_t bytes, int32_t given)
     in[10] = 1;     /* a new sample */
     in[11] = 1700;  /* its last step took this long, us (BUDGET.md) */
     sim_tick(in, rx, bytes, fw, usb);
+#ifdef WITH_BOX
+    sim_box(box);
+#endif
     if (!given) { draw(); }
     port_step(state, fw[0], fw[1], fw[2], fw[3], noise, out);
     show(fw);

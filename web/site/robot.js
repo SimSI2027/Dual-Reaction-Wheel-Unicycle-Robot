@@ -12,8 +12,8 @@ export const COUNTS = { a: 4096, b: 4096, drive: 3117 };
 export const UNIT = 20;
 
 export const DIRECTIONS = { none: 510, forward: 270, back: 90, left: 180, right: 0 };
-/** Two of the firmware's flags: it turns by an angle; a drive ended by itself, at a wall or with its reaction wheels used up (2.3.0 on). */
-export const FLAGS = { turning: 32, bumped: 4096 };
+/** Three of the firmware's flags: it turns by an angle; a drive ended by itself, at a wall or with its reaction wheels used up (2.3.0 on); it is coming home (2.5.0). */
+export const FLAGS = { turning: 32, bumped: 4096, homing: 16384 };
 /** Metres the robot rolls with one turn of its drive wheel: its radius, 33 mm, is measured. */
 export const ROLLS = 2 * Math.PI * 0.033;
 
@@ -53,6 +53,10 @@ export class Robot {
     this.plant = plant;
     this.view = new Float64Array(wasm.memory.buffer, wasm.view_at(), 20);
     this.rx = new Uint8Array(wasm.memory.buffer, wasm.rx_at(), RX_PER_STEP);
+    /** What the law told its black box in the last step (2.3.0 on; firmware/tests/model/shim.c, sim_box): [3] a note, 0 for none, [4] and [5] its two values. */
+    this.box = new Int32Array(wasm.memory.buffer, wasm.box_at(), 11);
+    /** Called with every frame that goes to the firmware: its name and its bytes. */
+    this.sent = null;
     this.powerOn(1);
   }
 
@@ -76,28 +80,33 @@ export class Robot {
   get flags() { return this.view[11]; }
   get fallen() { return Math.abs(this.view[0]) > 30 || Math.abs(this.view[1]) > 30; }
 
-  start() { this.pending.push(...key(1)); }
-  stop() { this.pending.push(...key(2)); }
+  frame(name, bytes) { this.pending.push(...bytes); this.sent?.(name, bytes); }
+  start() { this.frame('start', key(1)); }
+  stop() { this.frame('stop', key(2)); }
   letGo() { this.held = false; this.wasm.hold(0); }
   /** A turn by an angle, plus to the left. */
-  turn(degrees) { this.pending.push(...command(0x10, Math.round(degrees * 10))); }
-  endTurn() { this.pending.push(...command(0x11, 0)); }
+  turn(degrees) { this.frame('turn', command(0x10, Math.round(degrees * 10))); }
+  endTurn() { this.frame('end the turn', command(0x11, 0)); }
   /** 2.3.0 on: the law for turning and the one for driving, 0 to 3 each. The firmware takes them only while it stands between two moves, or with its motors off. */
-  laws(turn, drive) { this.pending.push(...command(0x63, (turn << 4) | drive)); }
+  laws(turn, drive) { this.frame('laws', command(0x63, (turn << 4) | drive)); }
   /** 2.5.0 on: come home. The firmware keeps where it was let go and which way it faced; it turns towards that place, drives there and turns back. */
-  home() { this.pending.push(...command(0x64, 0)); }
+  home() { this.frame('come home', command(0x64, 0)); }
   push(roll, pitch, yaw, seconds) { this.wasm.push(roll, pitch, yaw, Math.round(seconds / STEP)); }
+  /** A hard wall (web/sim/sim.c): counts the tyre may still roll ahead and behind, negative for none; says whether the tyre was at one since it was last asked. */
+  walls(ahead, behind, kick) { return this.wasm.walls(ahead, behind, kick); }
+  /** What is under the drive wheel: rolling resistance and slope, degrees. */
+  ground(resist, slope) { this.wasm.ground(resist, slope); }
 
   /** The direction whose key is held. */
   drive(direction) {
     if (direction !== this.direction) {
       this.direction = direction;
-      this.pending.push(...joystick(direction));
+      this.frame('joystick', joystick(direction));
     }
   }
 
   step() {
-    if (this.steps % HEARTBEAT === 0 && this.pending.length === 0) this.pending.push(...joystick(this.direction));
+    if (this.steps % HEARTBEAT === 0 && this.pending.length === 0) this.frame('joystick', joystick(this.direction));
     const bytes = this.pending.splice(0, RX_PER_STEP);
     this.rx.set(bytes);
     this.wasm.step(bytes.length, 0);

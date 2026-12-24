@@ -60,6 +60,19 @@ RUNS = [
      "text": "Forward at 10 s, back at 15 s, left at 20 s, right at 25 s, each for a moment. The app ended it at its time limit. Version 1.0.0 is private: there is only this recording, and nothing of it is simulated here."},
 ]
 
+# The app in the browser (web/site/app) replays these too: flight 2 of 24 December 2026, open firmware 2.4.0, recorded over Bluetooth as the firmware's fast data,
+# 25 readings a second. What ended each run is docs/firmware/history/FLIGHT-2-LOG.md's word.
+FLIGHTS = [
+    {"id": "f2-roam", "file": "2026-12-24-k/runs/2026-12-24-k-00.csv.gz", "title": "Flight 2: the roam", "firmware": "open firmware 2.4.0", "day": "24 December 2026",
+     "text": "Seven legs of a roam with the run that holds its line, 9.2 m in 90 s, quarter turns within a degree. It ended at the edge of a carpet: the firmware switched the motors off."},
+    {"id": "f2-wall", "file": "2026-12-24-i/runs/2026-12-24-i-00.csv.gz", "title": "Flight 2: turns, then a wall", "firmware": "open firmware 2.4.0", "day": "24 December 2026",
+     "text": "24 quarter and eighth turns with each of 2.4.0's four turning laws, then the drives. At 143 s it met a wall at 0.3 m/s in the run that holds its line, was turned by 66 degrees and fell in the stand after it."},
+    {"id": "f2-curve", "file": "2026-12-24-j/runs/2026-12-24-j-01.csv.gz", "title": "Flight 2: a curve into a wall", "firmware": "open firmware 2.4.0", "day": "24 December 2026",
+     "text": "Two curves with the dash. The second turned by about 90 degrees instead of 35 to 48 and ended at a wall after 18 s: 15 degrees over, and the firmware switched the motors off."},
+    {"id": "f2-drives", "file": "2026-12-24-j/runs/2026-12-24-j-00.csv.gz", "title": "Flight 2: long drives", "firmware": "open firmware 2.4.0", "day": "24 December 2026",
+     "text": "Twelve legs of 10 and 12 s with the dash and the two runs, 35 m in all, and rounds of two quarter turns. After 255 s it was heading for a wall, and the owner's hand ended it."},
+]
+
 
 def wasm(out: Path, version: str | None = None) -> None:
     """The robot with today's firmware, or with an older one's own files. sim.c, the plant and the compiler's flags are the same for all."""
@@ -70,6 +83,8 @@ def wasm(out: Path, version: str | None = None) -> None:
         plain, wrapped, includes = versions.files(version)
     zig = [sys.executable, "-m", "ziglang", "cc", "--target=wasm32-wasi", "-mexec-model=reactor", "-std=c11", "-O2", "-ffp-contract=off", "-fno-sanitize=all", "-g0",
            "-Wall", "-Wextra", "-Werror", *(f"-I{folder}" for folder in includes)]
+    if version is None or tuple(map(int, version.split("."))) >= (2, 3, 0):
+        zig.append("-DWITH_BOX")  # the law's notes for its black box (shim.c, sim_box): from 2.3.0 on
     parts = WEB / "build" / (version or "today")
     parts.mkdir(parents=True, exist_ok=True)
     objects = []
@@ -136,6 +151,26 @@ def run(spec: dict) -> dict:
         "step": STEP, "slow": bool(spec.get("slow")), "start": time[0], "count": count, "columns": [[name, scale] for name, (scale, _) in columns.items()], "on": on}
 
 
+def flight_run(spec: dict) -> dict:
+    """One run of a flight, from the firmware's fast data: every reading with its own time, the heading and the motor commands with it. Nothing is put in between."""
+    with gzip.open(PACK / spec["file"], "rt", encoding="utf-8") as text:
+        rows = list(csv.DictReader(text))
+    columns = {"t": (100, [float(r["t"]) for r in rows]), "roll": (100, [float(r["roll"]) - 3.0 for r in rows]), "pitch": (100, [float(r["pitch"]) - 1.0 for r in rows]),
+               "yaw": (20, unwrapped([float(r["yaw"]) for r in rows])), "a": (20, [float(r["fly_a"]) for r in rows]), "b": (20, [float(r["fly_b"]) for r in rows]),
+               "drive": (20, [float(r["drive"]) for r in rows]), "pa": (1, [float(r["pwm_a"]) for r in rows]), "pb": (1, [float(r["pwm_b"]) for r in rows]),
+               "pc": (1, [float(r["pwm_c"]) for r in rows])}
+    data = b"".join(struct.pack(f"<{len(rows)}h", *(max(-32768, min(32767, round(scale * v))) for v in values)) for scale, values in columns.values())
+    (DIST / "runs" / f"{spec['id']}.bin").write_bytes(data)
+    path = PACK / spec["file"]
+    with (path.parent / "index.csv").open(encoding="utf-8", newline="") as text:
+        index = next(r for r in csv.DictReader(text) if r["run"] == path.name.removesuffix(".csv.gz"))
+    # what the app sent, as its recording's index tells it: "90° left 6.2 to 7.6 (test pattern)"
+    marks = [[m[1].strip(), float(m[2]), float(m[3])] for m in re.finditer(r"(?:^|; )(.+?) (-?[0-9.]+) to (-?[0-9.]+) \(test pattern\)", index["keys"])]
+    return {k: spec[k] for k in ("id", "title", "firmware", "day", "text")} | {
+        "step": STEP, "slow": False, "rate": int(index["rate_hz"]), "start": columns["t"][1][0], "count": len(rows), "columns": [[name, scale] for name, (scale, _) in columns.items()],
+        "on": [0.0, float(index["seconds_on"])], "marks": marks}
+
+
 def spec_seconds(spec: dict) -> float:
     path = PACK / spec["file"]
     with (path.parent / "index.csv").open(encoding="utf-8", newline="") as text:
@@ -160,7 +195,9 @@ def main() -> None:
         path.write_text(re.sub(r"from 'three'", "from '../../three.module.js'", text), encoding="utf-8")
     shutil.copyfile(ROOT / "model" / "export" / "robot.glb", DIST / "robot.glb")
     (DIST / "runs").mkdir()
-    (DIST / "runs.json").write_text(json.dumps([run(spec) for spec in RUNS]), encoding="utf-8")
+    runs = [run(spec) for spec in RUNS]
+    (DIST / "runs.json").write_text(json.dumps(runs), encoding="utf-8")
+    (DIST / "app" / "runs.json").write_text(json.dumps([flight_run(spec) for spec in FLIGHTS] + runs), encoding="utf-8")
     (DIST / "plant.json").write_text(json.dumps(plant()), encoding="utf-8")
     all_of_them = firmwares()
     (DIST / "versions.json").write_text(json.dumps(all_of_them), encoding="utf-8")

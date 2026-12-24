@@ -14,6 +14,7 @@ body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.5 v
 header, main, footer { max-width: 1280px; margin: 0 auto; padding: 0 20px; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-top: 16px; padding-bottom: 16px; }
 a { color: inherit; text-underline-offset: 3px; }
+.links { display: flex; flex-wrap: wrap; gap: 4px 20px; justify-content: flex-end; }
 .brand { display: flex; align-items: center; gap: 10px; font: 600 20px var(--readout); text-decoration: none; }
 h1 { font: 600 clamp(28px, 4.4vw, 44px)/1.1 var(--readout); margin: 8px 0; }
 h2 { font: 600 22px/1.2 var(--readout); margin: 0 0 12px; }
