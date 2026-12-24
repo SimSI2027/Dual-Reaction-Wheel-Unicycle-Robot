@@ -56,8 +56,11 @@ public interface IGattCharacteristicPort
     /// <summary>Subscribes to notifications. True on success.</summary>
     Task<bool> SubscribeAsync(CancellationToken cancellationToken);
 
-    /// <summary>One write with response. Throws if the port was not opened for writing.</summary>
-    Task<GattWriteStatus> WriteWithResponseAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken);
+    /// <summary>Set by the transport for a profile that asks for it, and only if the characteristic can: writes then go without response.</summary>
+    bool WithoutResponse { get; set; }
+
+    /// <summary>One write: with response, or without where <see cref="WithoutResponse"/> is set. Throws if the port was not opened for writing.</summary>
+    Task<GattWriteStatus> WriteCommandAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken);
 }
 
 /// <summary>A connected Bluetooth LE device (WinRT: BluetoothLEDevice plus a GattSession).</summary>

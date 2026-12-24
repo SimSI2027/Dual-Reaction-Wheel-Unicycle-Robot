@@ -45,13 +45,18 @@ public sealed partial class SourceGuardTests
     }
 
     [Fact]
-    public void The_gatt_write_is_guarded_and_with_response()
+    public void The_gatt_write_is_guarded_and_without_response_only_where_a_profile_asks()
     {
         var port = Sources.Value.Single(s => GattWrite().IsMatch(s.Text)).Text;
-        var method = port[port.IndexOf("public async Task<GattWriteStatus> WriteWithResponseAsync", StringComparison.Ordinal)..];
+        var method = port[port.IndexOf("public async Task<GattWriteStatus> WriteCommandAsync", StringComparison.Ordinal)..];
         method = method[..method.IndexOf("private void OnValueChanged", StringComparison.Ordinal)];
         Assert.Contains("if (!_forWriting)", method, StringComparison.Ordinal);
-        Assert.Contains("GattWriteOption.WriteWithResponse", method, StringComparison.Ordinal);
+        // With response, as ever; without it only where the transport set the port so, which it does for one profile (owner's approval, flight 1, 2026-12-24).
+        Assert.Contains("WithoutResponse ? GattWriteOption.WriteWithoutResponse : GattWriteOption.WriteWithResponse", method, StringComparison.Ordinal);
+        var setters = Sources.Value.Where(s => Regex.IsMatch(s.Text, @"\.WithoutResponse = ")).Select(s => s.Path).ToList();
+        Assert.Equal(["BalanceControl.Ble/BleBikeTransport.cs"], setters);
+        var asking = Sources.Value.Where(s => s.Text.Contains("WithoutResponse: true", StringComparison.Ordinal)).Select(s => s.Path).ToList();
+        Assert.Equal(["BalanceControl.Core/Devices/Unicycle/UnicycleProfile.cs"], asking);
         Assert.True(method.IndexOf("if (!_forWriting)", StringComparison.Ordinal) < method.IndexOf("WriteValueWithResultAsync", StringComparison.Ordinal));
     }
 
@@ -69,7 +74,7 @@ public sealed partial class SourceGuardTests
     [Fact]
     public void Port_writes_happen_only_in_the_link()
     {
-        var callers = Sources.Value.Where(s => s.Text.Contains(".WriteWithResponseAsync(", StringComparison.Ordinal)).Select(s => s.Path).ToList();
+        var callers = Sources.Value.Where(s => s.Text.Contains(".WriteCommandAsync(", StringComparison.Ordinal)).Select(s => s.Path).ToList();
         Assert.Equal(["BalanceControl.Ble/BleBikeLink.cs"], callers);
     }
 

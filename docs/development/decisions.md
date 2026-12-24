@@ -817,3 +817,14 @@ The owner's order F6: the start must be fun, not a chore. He bends over the robo
   emergency stop. Esc, and Space anywhere else or while armed, stop as ever.
 - **Tried**: in the simulator, 28 tests of the safety core and 4 of the app. **Not tried**: on the robot, and the sounds were not heard at
   the robot by anyone.
+
+## 58. Frames to the unicycle go without response (2026-12-24)
+
+On [flight 1](../firmware/history/FLIGHT-1-LOG.md) a write got no answer seven times, and four runs ended by it. Bluetooth allows one write with response at a time, so an unanswered one holds back every later
+frame, a stop included. The owner allowed the change that day.
+
+- **For the unicycle only, and only if its characteristic can** (`BleLayout.WithoutResponse`). The bike's frames go with response, as before. It is still the app's one write, and a guard test holds that no other profile asks for it.
+- **What is given up**: the answer. "Acknowledged" now means for the unicycle that Bluetooth took the frame, not that the module got it. Such an answer never proved that the robot acted; its telemetry shows whether it stopped, and that is
+  watched after each stop as before. A dead link is now noticed by missing telemetry (0.6 s), and by the firmware's own link-loss stop.
+- **Fast data stays at 25 a second in a flight pattern** unless the owner's setting says 50, and the released stick goes out every 2 s while a black box arrives, because the firmware ends a fetch after 3 s without a frame. A stop goes before both.
+- **Tried**: lying and armed at 50 a second for 180 s, 191 writes, no stall (with response: a stall after 42 s); one start, whose stop arrived. **Not tried**: a long run.

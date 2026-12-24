@@ -44,6 +44,8 @@ internal sealed class FakePort(Guid uuid, GattProperties properties, bool forWri
 
     public GattWriteStatus NextStatus { get; set; } = GattWriteStatus.Success;
 
+    public bool WithoutResponse { get; set; }
+
     public List<byte[]> Writes { get; } = [];
 
     public Task<bool> SubscribeAsync(CancellationToken cancellationToken)
@@ -52,7 +54,7 @@ internal sealed class FakePort(Guid uuid, GattProperties properties, bool forWri
         return Task.FromResult(SubscribeResult);
     }
 
-    public Task<GattWriteStatus> WriteWithResponseAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
+    public Task<GattWriteStatus> WriteCommandAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
     {
         if (!ForWriting)
         {

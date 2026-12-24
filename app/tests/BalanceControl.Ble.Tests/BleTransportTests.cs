@@ -108,6 +108,7 @@ public sealed class BleTransportTests
         Assert.True(link.IsConnected);
         Assert.Equal(247, link.Mtu);
         Assert.Empty(peripheral.Command!.Writes); // connecting sends nothing
+        Assert.False(peripheral.Command.WithoutResponse); // the bike: with response, as ever
     }
 
     [Theory]
@@ -259,6 +260,7 @@ public sealed class BleTransportTests
         Assert.True(peripheral.Reader!.Subscribed);
         Assert.False(peripheral.Reader.ForWriting);
         Assert.Empty(peripheral.Writer!.Writes); // connecting sends nothing
+        Assert.True(peripheral.Writer.WithoutResponse); // flight 1: a write the module does not answer would hold back every later one, a stop included
 
         await link.WriteFrameAsync(FrameEncoder.Encode(UnicycleProfile.Instance, DriveCommand.Stop), Ct);
         await link.WriteFrameAsync(FrameEncoder.Encode(UnicycleProfile.Instance, DriveCommand.Neutral), Ct);

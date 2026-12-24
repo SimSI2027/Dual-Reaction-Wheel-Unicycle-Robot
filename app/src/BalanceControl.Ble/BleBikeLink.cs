@@ -60,7 +60,7 @@ public sealed class BleBikeLink : IBikeLink
             throw new LinkException("The frame does not fit in one Bluetooth packet, and a cut frame can lock the robot.");
         }
 
-        var status = await _command.WriteWithResponseAsync(frame.Bytes, cancellationToken).ConfigureAwait(false);
+        var status = await _command.WriteCommandAsync(frame.Bytes, cancellationToken).ConfigureAwait(false);
         if (status != GattWriteStatus.Success)
         {
             throw new LinkException($"The write was not acknowledged ({status}).");

@@ -114,6 +114,9 @@ public sealed partial class SafetyController
         (_box, _boxAsks, _boxNote) = (LawsLocked ? BoxStage.Wanted : BoxStage.None, 0, null);
     }
 
+    /// <summary>How often the released stick goes out while a black box arrives: the robot ends a fetch after 3.0 s without a frame, and the link is full then, so no oftener than needed.</summary>
+    internal static readonly TimeSpan BoxKeep = TimeSpan.FromSeconds(2);
+
     /// <summary>Disarmed, with nothing else to send.</summary>
     private (IBikeLink Link, DriveFrame Frame, string Reason)? EvaluateBoxLocked(IBikeLink link, long now, TelemetrySnapshot snapshot)
     {
@@ -126,6 +129,14 @@ public sealed partial class SafetyController
         {
             _box = BoxStage.None;
             return null;
+        }
+
+        // The robot ends a fetch 3 s after the last frame it got (as it ends its fast data), and disarmed the app sends nothing else: every box of
+        // flight 1 broke off after 3 s (2026-12-24). The released stick, which may be sent at any time, keeps the link for as long as a fetch runs.
+        if (_box is BoxStage.Asked or BoxStage.Arriving && _time.GetElapsedTime(_lastSendStart, now) >= BoxKeep
+            && PrepareLocked(link, DriveCommand.Neutral, "black box: keep the link", now, snapshot) is { } keep)
+        {
+            return keep;
         }
 
         var (frames, fetches) = (snapshot.Box?.Frames ?? 0, snapshot.Box?.Fetches ?? 0);

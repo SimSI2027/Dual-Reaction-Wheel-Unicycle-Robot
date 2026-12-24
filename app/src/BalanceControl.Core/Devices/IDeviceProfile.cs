@@ -16,7 +16,11 @@ public enum TransportKind
 public sealed record DeviceAdvertisement(TransportKind Transport, string? Name, IReadOnlyList<Guid> ServiceUuids);
 
 /// <summary>GATT layout for Bluetooth LE devices: telemetry notifications and the one command characteristic.</summary>
-public sealed record BleLayout(Guid Service, Guid Telemetry, Guid Command);
+/// <param name="WithoutResponse">
+/// Frames go out as writes without response where the characteristic can (owner's approval, flight 1, 2026-12-24): the unicycle's module
+/// at times stops answering a write while its data flows on, and Bluetooth then holds every later write back, a stop included.
+/// </param>
+public sealed record BleLayout(Guid Service, Guid Telemetry, Guid Command, bool WithoutResponse = false);
 
 /// <summary>Drive limits in hundredths (600 = 6.00). Hard caps: no setting can exceed them.</summary>
 public sealed record DeviceCaps(

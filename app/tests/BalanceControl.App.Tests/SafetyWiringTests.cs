@@ -46,6 +46,6 @@ public sealed partial class SafetyWiringTests
         Assert.Contains("ShutdownAsync", window, StringComparison.Ordinal);
     }
 
-    [GeneratedRegex(@"WriteFrameAsync|WriteWithResponseAsync|WriteValue|FrameEncoder|new DriveFrame")]
+    [GeneratedRegex(@"WriteFrameAsync|WriteCommandAsync|WriteValue|FrameEncoder|new DriveFrame")]
     private static partial Regex FrameWrite();
 }

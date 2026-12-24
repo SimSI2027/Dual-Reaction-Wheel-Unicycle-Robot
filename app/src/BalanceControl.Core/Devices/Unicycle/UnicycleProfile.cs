@@ -52,7 +52,7 @@ public sealed class UnicycleProfile : IDeviceProfile
 
     public TransportKind Transport => TransportKind.BluetoothLe;
 
-    public BleLayout? Ble { get; } = new(UnicycleGatt.Service, UnicycleGatt.Data, UnicycleGatt.Data);
+    public BleLayout? Ble { get; } = new(UnicycleGatt.Service, UnicycleGatt.Data, UnicycleGatt.Data, WithoutResponse: true);
 
     public DeviceCaps Caps => UnicycleFrameCodec.Caps;
 

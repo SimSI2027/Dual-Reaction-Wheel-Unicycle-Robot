@@ -259,6 +259,33 @@ public sealed class LawsTests
         Assert.Contains("stored with the recording", rig.Safety.Status.BlackBoxNote, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void While_a_black_box_arrives_the_released_stick_keeps_the_link_and_a_stop_goes_first()
+    {
+        // Flight 1 (2026-12-24): the robot ends a fetch 3 s after the last frame it got, and every box broke off there.
+        using var rig = Ready();
+        rig.BoxUnheard = true; // the fetch stays open
+        Start(rig);
+        rig.Idle(2000);
+        rig.Safety.EmergencyStop("test");
+        for (var i = 0; i < 300 && !rig.OpenFrames.Any(f => f.Name == "fetch_box"); i++)
+        {
+            Down(rig, 100);
+        }
+
+        var asked = rig.OpenFrames.Single(f => f.Name == "fetch_box").Time;
+        Down(rig, 2500);
+        var kept = Assert.Single(rig.Frames, f => f.Time > asked); // one every 2 s, and nothing but the released stick
+        Assert.Equal("neutral", kept.Name);
+        Assert.InRange((kept.Time - asked).TotalSeconds, SafetyController.BoxKeep.TotalSeconds, 2.5);
+
+        var pressed = rig.Time.GetUtcNow();
+        rig.Safety.EmergencyStop("test");
+        Down(rig, 600);
+        Assert.Equal("stop", rig.Frames.Concat(rig.OpenFrames).Where(f => f.Time >= pressed).OrderBy(f => f.Time).First().Name);
+        rig.AssertGaps();
+    }
+
     // ---- the laws, in a pattern ---------------------------------------------------------------------
 
     [Fact]
@@ -312,7 +339,7 @@ public sealed class LawsTests
         Assert.Equal("turns at once, drives stride", rig.Safety.Status.Laws);
         Assert.Contains("run 1 of 3", rig.Safety.Status.PatternText, StringComparison.Ordinal);
         Assert.Equal(StoppedBy.App, rig.Safety.Status.LastRun!.By);
-        Assert.Contains(rig.Journal.Snapshot(), e => e.Message == "Fast data: 50 a second are asked for");
+        Assert.Contains(rig.Journal.Snapshot(), e => e.Message == "Fast data stays at 25 a second"); // flight 1: at 50 the link lost answers
         Assert.Equal(5, rig.Journal.Snapshot().Count(e => e.Message == "Laws chosen")); // each confirmed by the robot, sent once
         Assert.Equal(5, rig.OpenFrames.Count(f => f.Name.StartsWith("law_", StringComparison.Ordinal)));
         rig.AssertGaps();

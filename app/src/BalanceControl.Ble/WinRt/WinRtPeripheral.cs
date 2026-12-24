@@ -128,7 +128,7 @@ internal sealed class WinRtPeripheral : IBlePeripheral
 
 /// <summary>
 /// A GATT characteristic. The only Bluetooth write in the app is in
-/// <see cref="WriteWithResponseAsync"/>, and only a port opened for writing (the profile's command
+/// <see cref="WriteCommandAsync"/>, and only a port opened for writing (the profile's command
 /// characteristic, FFF2 for the bike) may use it.
 /// </summary>
 internal sealed class WinRtCharacteristicPort : IGattCharacteristicPort
@@ -146,6 +146,8 @@ internal sealed class WinRtCharacteristicPort : IGattCharacteristicPort
     public event Action<byte[]>? ValueChanged;
 
     public Guid Uuid => _characteristic.Uuid;
+
+    public bool WithoutResponse { get; set; }
 
     public GattProperties Properties
     {
@@ -192,7 +194,7 @@ internal sealed class WinRtCharacteristicPort : IGattCharacteristicPort
         return status == GattCommunicationStatus.Success;
     }
 
-    public async Task<GattWriteStatus> WriteWithResponseAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
+    public async Task<GattWriteStatus> WriteCommandAsync(ReadOnlyMemory<byte> data, CancellationToken cancellationToken)
     {
         if (!_forWriting)
         {
@@ -200,7 +202,7 @@ internal sealed class WinRtCharacteristicPort : IGattCharacteristicPort
         }
 
         var result = await _characteristic
-            .WriteValueWithResultAsync(data.ToArray().AsBuffer(), GattWriteOption.WriteWithResponse)
+            .WriteValueWithResultAsync(data.ToArray().AsBuffer(), WithoutResponse ? GattWriteOption.WriteWithoutResponse : GattWriteOption.WriteWithResponse)
             .AsTask(cancellationToken).ConfigureAwait(false);
         return result.Status switch
         {

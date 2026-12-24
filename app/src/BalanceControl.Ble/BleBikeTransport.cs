@@ -133,6 +133,7 @@ public sealed class BleBikeTransport : IBikeTransport
                 throw new LinkException("The command characteristic is missing or not writable with response.");
             }
 
+            command.WithoutResponse = layout.WithoutResponse && command.Properties.HasFlag(GattProperties.WriteWithoutResponse);
             var link = new BleBikeLink(bike, peripheral, telemetry, command);
             if (!await telemetry.SubscribeAsync(cancellationToken).ConfigureAwait(false))
             {
@@ -140,7 +141,7 @@ public sealed class BleBikeTransport : IBikeTransport
                 throw new LinkException("Could not subscribe to telemetry.");
             }
 
-            _logger.LogInformation("Connected to {Name}, max PDU {Pdu}", bike.Name, peripheral.MaxPduSize);
+            _logger.LogInformation("Connected to {Name}, max PDU {Pdu}, writes {Mode} response", bike.Name, peripheral.MaxPduSize, command.WithoutResponse ? "without" : "with");
             return link;
         }
         catch

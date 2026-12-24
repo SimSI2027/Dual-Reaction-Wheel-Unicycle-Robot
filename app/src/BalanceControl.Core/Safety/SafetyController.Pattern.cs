@@ -131,10 +131,19 @@ public sealed partial class SafetyController
             _runLimit = pattern.RunLimit;
             if (pattern.NeedsLaws && _fastCarried != 50)
             {
-                // Owner's order F7: a flight is to be seen in full. Only if the fast data is switched on at all; the app still steps down
-                // by itself when the link loses frames, and since F6 a lost answer does not hold a stop back.
-                _fastCarried = 50;
-                _journal.Add(EventCategory.Safety, EventSeverity.Info, "Fast data: 50 a second are asked for", "for the patterns of a flight day, in this connection");
+                // F7 asked for 50 a second for every flight pattern. Flight 1 (2026-12-24): at 50 the robot's link is 95 % full, and a write lost its
+                // answer within a minute or so (three runs and one test lying still); at 25 that is rarer, not gone (once in the drives, once lying armed).
+                // What mends it is writing without response (BleLayout). A pattern asks for 50 only where the owner's own switch does; the black
+                // box has the moments that matter at 200 a second anyway.
+                if (_fastMost == 50)
+                {
+                    _fastCarried = 50;
+                    _journal.Add(EventCategory.Safety, EventSeverity.Info, "Fast data: 50 a second are asked for", "for the patterns of a flight day, in this connection");
+                }
+                else
+                {
+                    _journal.Add(EventCategory.Safety, EventSeverity.Info, "Fast data stays at 25 a second", "at 50 the robot's link is 95 % full and loses answers (flight 1)");
+                }
             }
             _journal.Add(EventCategory.Safety, EventSeverity.Warning, $"Test pattern ON: {pattern.Name}",
                 string.Create(CultureInfo.InvariantCulture, $"{pattern.Runs} runs of {pattern.Steps.Count} steps, run limit {pattern.RunLimit.TotalSeconds:0} s: {string.Join(", ", pattern.Steps.Select(s => s.Text))}"));

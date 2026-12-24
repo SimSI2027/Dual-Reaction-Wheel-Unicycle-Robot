@@ -30,6 +30,7 @@ Tried in the simulator only, unless a line says otherwise.
 
 ### Changed
 
+- **Frames to the unicycle go without response**: a write its Bluetooth module does not answer can no longer hold back the next one, a stop included. Tried on the robot: three minutes lying at the full data rate, and one short start.
 - **The easy start** (open firmware 2.2.0, not on the robot yet): hold the unicycle roughly upright (3.5° sideways, 4.5° front to back) and it starts in your hands, gently; a tone gets higher as you get nearer, two rising notes say "let go", and it catches itself. In simulation about three starts of four end standing, where it was one of ten.
 - **Run again with Enter** (experimental, off by default): right after a run, Enter arms again from a keyboard at the robot, without the dialog.
 - **A stop that always arrives**: a Bluetooth write that gets no answer is given up after 0.3 s and the link is made again; the open firmware 2.2.0 switches its motors off 1.0 s after the last frame (was 3.0 s). Fast data runs at 25 a second by default.
