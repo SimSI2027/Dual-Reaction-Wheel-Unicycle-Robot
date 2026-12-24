@@ -161,6 +161,12 @@ class Simulation {
     if (this.robot.running) this.meter.begin('turn', degrees);
   }
 
+  home() {
+    this.log.push([this.robot.steps, 'home']);
+    this.robot.home();
+    this.meter.disturb();
+  }
+
   push(roll, pitch) {
     this.log.push([this.robot.steps, 'push', roll, pitch, 0, 0.1]);
     this.robot.push(roll, pitch, 0, 0.1);
@@ -292,10 +298,15 @@ async function main() {
       ['0: the walk, as 2.2.0', '1: the stride, twice as fast', '2: a run that holds its line', '3: a run that keeps its speed']],
     '2.4.0': [["0: keeps its wheels' speed", '1: the same, on a rolling tyre', '2: the same, softer', '3: softer, on a rolling tyre'],
       ['0: the walk', '1: the dash, at 0.3 m/s in 1.5 s', '2: a run that holds its line', '3: a run that keeps its speed']],
+    // 2.5.0 (flight 2): the soft turn is the standard, the brisk one beside it; the turn on a rolling tyre is gone
+    '2.5.0': [['0: soft: winds up first, then one sweep', '1: brisk', '2: brisk, as 1', '3: brisk, as 1'],
+      ['0: the walk', '1: the dash, at 0.3 m/s in 1.5 s', '2: a run that holds its line', '3: a run that keeps its speed']],
   };
   const lawNames = () => {
-    const names = LAW_NAMES[robots[0] && newer(robots[0].firmware, '2.4.0') ? '2.4.0' : '2.3.0'];
+    const first = robots[0] && robots[0].firmware;
+    const names = LAW_NAMES[first && newer(first, '2.5.0') ? '2.5.0' : first && newer(first, '2.4.0') ? '2.4.0' : '2.3.0'];
     ['turn-law', 'drive-law'].forEach((id, which) => [...$(id).options].forEach((option, law) => { option.textContent = names[which][law]; }));
+    $('home').hidden = !(first && newer(first, '2.5.0'));   // only a firmware that keeps its home can come back to it
   };
 
   // ---- what is shown ----
@@ -396,6 +407,7 @@ async function main() {
   const quarter = degrees => { roam(false); for (const one of robots) if (one.robot.running) one.turn(degrees); };
   $('quarter-left').addEventListener('click', () => quarter(90));
   $('quarter-right').addEventListener('click', () => quarter(-90));
+  $('home').addEventListener('click', () => { roam(false); held.clear(); steer(); for (const one of robots) if (one.robot.running && newer(one.firmware, '2.5.0')) one.home(); });
   $('shove').addEventListener('click', () => {
     const roll = (Math.random() < 0.5 ? -1 : 1) * (50 + 30 * Math.random()), pitch = 60 * (Math.random() - 0.5);
     for (const one of robots) one.push(roll, pitch);
@@ -413,7 +425,7 @@ async function main() {
   $('roam').addEventListener('click', () => {
     const on = !robots.some(one => one.roam);
     if (on && $('drive-law').value === '0') {        // as the app's roam was on flight 1: 2.3.0's turn that keeps its wheels and its stride; with 2.4.0 the soft turn on a rolling tyre and the dash
-      $('turn-law').value = '3';
+      $('turn-law').value = robots[0] && newer(robots[0].firmware, '2.5.0') ? '0' : '3';   // 2.5.0: the soft turn, its standard
       $('drive-law').value = '1';
       lawsChosen();
     }

@@ -84,6 +84,8 @@ export class Robot {
   endTurn() { this.pending.push(...command(0x11, 0)); }
   /** 2.3.0 on: the law for turning and the one for driving, 0 to 3 each. The firmware takes them only while it stands between two moves, or with its motors off. */
   laws(turn, drive) { this.pending.push(...command(0x63, (turn << 4) | drive)); }
+  /** 2.5.0 on: come home. The firmware keeps where it was let go and which way it faced; it turns towards that place, drives there and turns back. */
+  home() { this.pending.push(...command(0x64, 0)); }
   push(roll, pitch, yaw, seconds) { this.wasm.push(roll, pitch, yaw, Math.round(seconds / STEP)); }
 
   /** The direction whose key is held. */

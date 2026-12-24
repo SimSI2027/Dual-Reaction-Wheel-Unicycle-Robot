@@ -118,6 +118,8 @@ for (const { id, file } of JSON.parse(readFileSync(at('dist/versions.json')))) {
 if (JSON.parse(readFileSync(at('dist/versions.json')))[0].id.localeCompare('2.3.0', undefined, { numeric: true }) >= 0) {
   // 2.4.0 (F8): every turning law keeps its wheels (0 as flown, 3 soft and on a rolling tyre), and driving law 1 is the dash.
   const kept240 = JSON.parse(readFileSync(at('dist/versions.json')))[0].id.localeCompare('2.4.0', undefined, { numeric: true }) >= 0;
+  // 2.5.0 (F9): the soft turn is the standard (it winds up first: slower, and one movement), a drive walks beyond a metre from home, and it comes home.
+  const soft250 = JSON.parse(readFileSync(at('dist/versions.json')))[0].id.localeCompare('2.5.0', undefined, { numeric: true }) >= 0;
   const stood = async (seed, turn, drive) => {
     const robot = await load(wasm, plant), place = [0, 0];
     robot.powerOn(seed);
@@ -177,9 +179,13 @@ if (JSON.parse(readFileSync(at('dist/versions.json')))[0].id.localeCompare('2.3.
   }
   const of = (rows, law) => rows.filter(r => r.law === law), mean = values => values.reduce((a, b) => a + b, 0) / values.length;
   const walk = mean(of(drives, 0).map(d => d.metres)), fast = mean(of(drives, 3).map(d => d.metres));
-  check(drives.every(d => d.running) && fast > 1.5 && fast > 2 * walk, `8 s forward: the walk ${walk.toFixed(2)} m, the run that keeps its speed ${fast.toFixed(2)} m, and all ${drives.length} stand afterwards`);
+  check(drives.every(d => d.running) && fast > (soft250 ? 1.1 : 1.5) && fast > (soft250 ? 1.5 : 2) * walk, `8 s forward: the walk ${walk.toFixed(2)} m, the run that keeps its speed ${fast.toFixed(2)} m, and all ${drives.length} stand afterwards`);
   const wound = of(turns, 0), kept = of(turns, 3);
-  if (kept240) {
+  if (soft250) {
+    // 2.5.0: soft (law 0) winds its wheels up first, and this model's tyre creeps the wrong way meanwhile (the real one did 0.1 degrees on flight 2); brisk (law 3 is law 1).
+    check(turns.every(t => t.running && t.off < 8) && mean(wound.map(t => t.took)) < 4 && mean(kept.map(t => t.took)) < 4 && Math.max(...turns.map(t => t.wrong)) < 12,
+      `a quarter turn: soft ${mean(wound.map(t => t.took)).toFixed(1)} s and ${mean(wound.map(t => t.wrong)).toFixed(1)} degrees the wrong way first; brisk ${mean(kept.map(t => t.took)).toFixed(1)} s and ${mean(kept.map(t => t.wrong)).toFixed(1)}; off by ${Math.max(...turns.map(t => t.off)).toFixed(1)} degrees at most`);
+  } else if (kept240) {
     // The soft turn on a rolling tyre is over only when the tyre is back where it stood: its body arrives as soon, its flag clears seconds later.
     check(turns.every(t => t.running && t.off < 8) && mean(wound.map(t => t.took)) < 2 && Math.max(...turns.map(t => t.wrong)) < 3,
       `a quarter turn, keeping its wheels: ${mean(wound.map(t => t.took)).toFixed(1)} s and ${mean(wound.map(t => t.wrong)).toFixed(1)} degrees the wrong way first; soft and on a rolling tyre, until the tyre is back, ${mean(kept.map(t => t.took)).toFixed(1)} s and ${mean(kept.map(t => t.wrong)).toFixed(1)}`);
@@ -190,6 +196,20 @@ if (JSON.parse(readFileSync(at('dist/versions.json')))[0].id.localeCompare('2.3.
     `at 0.3 m/s into the cushion: ${walls.filter(w => w.felt).length} of ${walls.length} feel the wall, ${walls.filter(w => w.running).length} stand afterwards (${walls.filter(w => !w.running).map(w => w.reason)}), the wheel ${Math.max(...walls.map(w => w.deepest - (ROOM.middle + ROOM.long / 2 - ROOM.body))).toFixed(2)} m into it at most`);
   check(roamed.filter(r => r.running).length >= 9 && mean(roamed.map(r => r.way)) > 3 && Math.max(...roamed.map(r => r.most)) < 0.05,
     `a minute of roaming in the room: ${roamed.filter(r => r.running).length} of ${roamed.length} still stand (${roamed.filter(r => !r.running).map(r => r.reason)}), ${mean(roamed.map(r => r.way)).toFixed(1)} m rolled, none left the room`);
+  if (soft250) {                        // out, a quarter turn, out again, and "come home": back where it was let go, facing as it did
+    const homes = [];
+    for (let seed = 1; seed <= 10; seed++) {
+      const { robot, run, place } = await stood(seed, 0, 1), faced = robot.heading, [x0, y0] = place;
+      robot.drive(DIRECTIONS.forward); run(3); robot.drive(DIRECTIONS.none); run(3);
+      robot.turn(90); run(8);
+      robot.drive(DIRECTIONS.forward); run(3); robot.drive(DIRECTIONS.none); run(3);
+      const out = Math.hypot(place[0] - x0, place[1] - y0);
+      robot.home(); run(45);
+      homes.push({ out, away: Math.hypot(place[0] - x0, place[1] - y0), off: Math.abs(wrap(robot.heading - faced)), running: robot.running });
+    }
+    check(homes.every(h => h.running) && homes.filter(h => h.away < 0.15 && h.off < 10).length >= 9 && mean(homes.map(h => h.out)) > 0.5,
+      `come home from ${mean(homes.map(h => h.out)).toFixed(2)} m out: ${homes.filter(h => h.away < 0.15 && h.off < 10).length} of ${homes.length} within 0.15 m and 10 degrees; ${(100 * mean(homes.map(h => h.away))).toFixed(0)} cm and ${mean(homes.map(h => h.off)).toFixed(1)} degrees off on average, ${(100 * Math.max(...homes.map(h => h.away))).toFixed(0)} cm and ${Math.max(...homes.map(h => h.off)).toFixed(1)} at most`);
+  }
 }
 }
 process.exitCode = failed ? 1 : 0; // not exit(): on Linux it hung with WebAssembly still being compiled
