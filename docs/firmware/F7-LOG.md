@@ -47,6 +47,15 @@ also after the stick's release was tried and changed nothing (as many stops, mor
 real one, with the stride first (96 of 96). The other eight: a reaction wheel that sticks at standstill (4 falls in a sweep), SF-5 in a drive (3), SF-3 (1).
 Not hunted further: the order says fly, and learn from the data.
 
+**After the handover, looked at and left as it is** (no change to the firmware; its sum stands). The 15 fast roams that ended, taken apart:
+- 6: the drive wheel above 25 counts a tick for half a second (SF-5). In the one read tick by tick a cushion met at an angle held the wheel back, 700 to
+  1,200 counts behind its plan; free again it caught up at 26 to 31. The governor slows the plan, not the catching up.
+- 5: SF-21 at the cushion. A wheel stopped by a wall slows faster than the wall is felt (with SF-21 off, as an experiment, those five runs were whole).
+- 4: the heading let go with the wheels at 50 each, on a robot whose tyre holds little: the body spun at 150°/s, and that with turning wheels tips it sideways.
+- Tried and not taken: the estimate of the sideways balance point (it follows within 1 s) made quicker in proportion to the rolling speed. The simulated balance
+  point moves once in 0.33 m, which is 0.9 times a second at 0.3 m/s. On robots as the firmware assumes them A − B swings 30 % less in a fast leg; on robots whose
+  reaction wheels are 30 % stronger than assumed 9 legs ended where 1 did (32 robots). The black box of a fast drive shows whether the balance point moves like that.
+
 Not done, and why: **using lean** to hold a line. A rigid robot's lean is where its weight is; leaning it means a curve, and the simulation has no tyre that
 steers when it leans, so nothing could be judged. The run that keeps its speed leans into the curve it drives (1.5° at most); the flight's black box will
 show what that does (Q74). A curve forward and to the right stays short.
@@ -89,4 +98,5 @@ On the firmware as built (commit named in the ledger), 2026-12-24.
 | `fit_flight.py` | score 0.41 against the flight (0.60 against the run held out; the robots before F7: 2.23) |
 | `flight_report.py --self-test` | one page from a simulated flight, with its wall and its black box |
 | Demo page: `web/check.py`, `check.mjs --alone`, `look.mjs` | every step of 60 s the same as the firmware's own harness with all nine versions; the laws, the wall and the roam in a browser |
+| CI after the last push | CI and Privacy green. The demo page's browser check passed in 4 min 54 s on one push and ran into its 10 minutes on the next, on a runner twice as slow: the limit is 20 now |
 | Not run tonight | the long campaign (it informs, at night in CI); the gates of F6's table one by one |
