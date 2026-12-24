@@ -1,0 +1,5 @@
+run,session,firmware,settings,features,start_rec_s,seconds_on,roll_at_start,pitch_at_start,peak_fly,peak_drive,firmware_reason_after,started_by,ended_by,keys,note,source,rate_hz
+2026-12-24-a-00,2026-12-24-a,open 2.3.0,720 900 600 100 10 | 620 560 200 250 300 | 60 20 10 90 25,,154.889,22.64,5.47,-2.97,50,15,0,"app (start (held still, by itself))",app (e-stop),,,fast,25
+2026-12-24-a-01,2026-12-24-a,open 2.3.0,720 900 600 100 10 | 620 560 200 250 300 | 60 20 10 90 25,,243.566,2.51,5.90,2.00,0,0,21,"app (start (held still, by itself))",app (start refused),,,bluetooth,5
+2026-12-24-a-02,2026-12-24-a,open 2.3.0,720 900 600 100 10 | 620 560 200 250 300 | 60 20 10 90 25,,279.212,2.51,6.50,-2.70,0,0,,"app (start (held still, by itself))",app (start refused),,,bluetooth,5
+2026-12-24-a-03,2026-12-24-a,open 2.3.0,720 900 600 100 10 | 620 560 200 250 300 | 60 20 10 90 25,,369.392,2.50,5.90,-2.80,0,0,,"app (start (held still, by itself))",app (start refused),,,bluetooth,5

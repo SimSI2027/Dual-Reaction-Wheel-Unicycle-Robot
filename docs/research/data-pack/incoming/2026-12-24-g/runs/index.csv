@@ -1,0 +1,2 @@
+run,session,firmware,settings,features,start_rec_s,seconds_on,roll_at_start,pitch_at_start,peak_fly,peak_drive,firmware_reason_after,started_by,ended_by,keys,note,source,rate_hz
+2026-12-24-g-00,2026-12-24-g,open 2.3.0,720 900 600 100 10 | 620 560 200 250 300 | 60 20 10 90 25,,117.587,0.88,4.04,-0.29,46,3,7,app (start (Enter key)),app (safety),,,fast,25

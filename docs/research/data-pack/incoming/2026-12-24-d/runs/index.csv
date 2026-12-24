@@ -1,0 +1,2 @@
+run,session,firmware,settings,features,start_rec_s,seconds_on,roll_at_start,pitch_at_start,peak_fly,peak_drive,firmware_reason_after,started_by,ended_by,keys,note,source,rate_hz
+2026-12-24-d-00,2026-12-24-d,open 2.3.0,720 900 600 100 10 | 620 560 200 250 300 | 60 20 10 90 25,,102.841,23.82,4.62,-0.70,51,16,,app (start (Enter key)),app (safety),"laws: turns wound up, drives walk 7.9 to 8.1 (test pattern); 90° left 8.1 to 14.9 (test pattern); 90° right 14.9 to 18.5 (test pattern); 45° left 18.5 to 22.4 (test pattern); 45° right 22.4 to 23.1 (test pattern)",,fast,50
