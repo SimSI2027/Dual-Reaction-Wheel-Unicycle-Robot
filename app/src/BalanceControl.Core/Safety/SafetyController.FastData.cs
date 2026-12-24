@@ -198,9 +198,14 @@ public sealed partial class SafetyController
 
         var (arrived, lost, damaged) = _telemetry.RecentFastData(FastJudged);
         var garbled = snapshot.MalformedCount - _fastGarbled;
-        if (garbled == 0 && (lost + damaged) * 25 <= arrived)
+        if (seen == 50 ? garbled == 0 && (lost + damaged) * 25 <= arrived : garbled <= 2 && (lost + damaged) * 5 <= arrived)
         {
-            return; // at most 4 in 100 missing: good enough to keep
+            if (seen != 50)
+            {
+                (_fastSeenAt, _fastGarbled) = (now, snapshot.MalformedCount); // the next stretch is judged by itself
+            }
+
+            return; // 50 a second: at most 4 in 100 missing. 25: 1 in 5, because below it there is nothing, and no law is confirmed then (flight 2: 4 of 93 missing)
         }
 
         _fastCarried = seen == 50 ? 25 : 0;

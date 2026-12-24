@@ -475,7 +475,7 @@ public sealed class LawsTests
             }
         }
 
-        Assert.All(legs.Where((_, i) => i % 2 == 0), s => Assert.InRange(s, 7.9, 8.4));
+        Assert.All(legs.Where((_, i) => i % 2 == 0), s => Assert.InRange(s, 4.9, 5.4));
         Assert.All(legs.Where((_, i) => i % 2 == 1), s => Assert.InRange(s, 2.4, 2.9));
         Assert.Equal(StoppedBy.App, rig.Safety.Status.LastRun!.By);
         Assert.Contains("run 1 of 3", rig.Safety.Status.PatternText, StringComparison.Ordinal);

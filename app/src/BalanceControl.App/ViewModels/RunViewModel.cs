@@ -223,7 +223,7 @@ public sealed partial class RunViewModel : ObservableObject
         }
         else
         {
-            var result = _safety.BeginFlight(TestPattern.FlightDay, TestPattern.FlightDayAgain);
+            var result = _safety.BeginFlight(FlightFrom(FlightChoice), TestPattern.FlightDayAgain);
             FlightMessage = result.Message;
             if (result.Success)
             {
@@ -233,6 +233,13 @@ public sealed partial class RunViewModel : ObservableObject
 
         Live.Refresh();
         Refresh();
+    }
+
+    /// <summary>The day's list from the chosen pattern on: a flight that was stopped goes on where it was, not from its first run again (flight 2).</summary>
+    internal static IReadOnlyList<TestPattern> FlightFrom(string chosen)
+    {
+        var rest = TestPattern.FlightDay.SkipWhile(p => p.Name != chosen).ToList();
+        return rest.Count > 0 ? rest : TestPattern.FlightDay;
     }
 
     private void Switch(TestPattern pattern, bool on)

@@ -1,4 +1,5 @@
 using BalanceControl.App.Services;
+using BalanceControl.App.ViewModels;
 using BalanceControl.Core.Journal;
 using BalanceControl.Core.Link;
 using BalanceControl.Core.Safety;
@@ -64,5 +65,13 @@ public sealed class FlightApprovalStoreTests : IDisposable
         transports.DemoMode = false;
         store.Reload();
         Assert.False(Approved(safety)); // and not in the same app once it is switched to the real one
+    }
+
+    [Fact]
+    public void A_flight_goes_on_from_the_chosen_run()
+    {
+        Assert.Equal(TestPattern.FlightDay, RunViewModel.FlightFrom(TestPattern.FlightDay[0].Name));
+        Assert.Equal(TestPattern.FlightDay.Skip(1), RunViewModel.FlightFrom("Flight: long drives"));
+        Assert.Equal(TestPattern.FlightDay, RunViewModel.FlightFrom("Flight: turns")); // a pattern of another day: the whole list
     }
 }

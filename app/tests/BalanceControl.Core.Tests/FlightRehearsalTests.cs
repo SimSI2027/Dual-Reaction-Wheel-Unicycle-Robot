@@ -126,7 +126,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
 
         public void Begin(bool again = false)
         {
-            var begun = Safety.BeginFlight(TestPattern.FlightDay, again ? TestPattern.FlightDayAgain : null);
+            var begun = Safety.BeginFlight(TestPattern.FlightDay, again ? [TestPattern.FlightDay[0], TestPattern.FlightDay[2]] : null);
             Assert.True(begun.Success, begun.Message);
             var armed = Safety.Arm(DriveMode.Supervised, confirmed: true);
             Assert.True(armed.Success, armed.Message);

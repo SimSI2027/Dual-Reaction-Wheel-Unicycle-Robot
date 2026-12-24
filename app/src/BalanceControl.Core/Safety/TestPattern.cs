@@ -241,8 +241,8 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>What a flight that runs itself flies, in this order (docs/firmware/FLIGHT-2.md): four pick-ups in place of flight 1's thirteen.</summary>
     public static IReadOnlyList<TestPattern> FlightDay { get; } = [FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall];
 
-    /// <summary>With battery left after <see cref="FlightDay"/>: run 1 again, then run 3 (the owner, for flight 2, 2026-12-24).</summary>
-    public static IReadOnlyList<TestPattern> FlightDayAgain { get; } = [FlightTurnsAndDrives, FlightCurvesAndRoam];
+    /// <summary>With battery left after <see cref="FlightDay"/>: run 1 again (the owner, for flight 2, 2026-12-24; run 3 as well, until its curve crashed that day).</summary>
+    public static IReadOnlyList<TestPattern> FlightDayAgain { get; } = [FlightTurnsAndDrives];
 
     /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then the single ones of flight 1.</summary>
     public static IReadOnlyList<TestPattern> Flight { get; } = [.. FlightDay, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];

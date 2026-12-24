@@ -41,7 +41,7 @@ public sealed partial class SafetyController
     internal const int LawSendsMost = 3;
 
     /// <summary>A leg of roam along the floor, and one across it.</summary>
-    internal static readonly TimeSpan RoamLong = TimeSpan.FromSeconds(8);
+    internal static readonly TimeSpan RoamLong = TimeSpan.FromSeconds(5); // 8 went 1.8 m, and back into the wall behind the start (flight 2)
 
     internal static readonly TimeSpan RoamShort = TimeSpan.FromSeconds(2.5);
 

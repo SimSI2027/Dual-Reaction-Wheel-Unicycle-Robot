@@ -461,6 +461,23 @@ public sealed class FastDataTests
         Assert.Equal(last, rig.Frames.Count);
     }
 
+    /// <summary>Flight 2, 2026-12-24: 4 of 93 frames missing switched the fast data off in a run, and no law was confirmed from then on.</summary>
+    [Fact]
+    public void At_25_a_second_a_few_missing_frames_do_not_switch_it_off()
+    {
+        using var rig = Ready(220, most: SafetyController.FastDefault);
+        rig.FastDropEvery = 12;
+        Arm(rig);
+        rig.Idle(30_000);
+        Assert.Equal(25, rig.FastRate);
+        Assert.InRange(rig.Telemetry.Snapshot().FastData!.Lost, 20, 90);
+        Assert.Null(rig.Safety.Status.Alert);
+
+        rig.FastDropEvery = 3; // a third of it is a link that does not carry it
+        rig.Idle(15_000);
+        Assert.Equal(0, rig.FastRate);
+    }
+
     [Fact]
     public void A_good_link_at_25_is_kept_after_50_failed()
     {
