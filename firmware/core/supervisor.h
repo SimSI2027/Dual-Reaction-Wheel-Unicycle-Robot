@@ -58,7 +58,7 @@ typedef struct { int16_t fly_a, fly_b, drive; bool enable; } sup_motor_out_t;
 /* Watchdog flow stages, in the order of a tick (SF-10). */
 enum { SUP_FLOW_INPUT = 1, SUP_FLOW_SAFETY = 2, SUP_FLOW_CONTROL = 4, SUP_FLOW_OUTPUT = 8, SUP_FLOW_ALL = 15 };
 
-#define SUP_HISTORY START_MOVE_TICKS
+#define SUP_HISTORY (START_RATE_TICKS + 1)
 
 typedef struct {
     fw_mode_t mode;
@@ -71,11 +71,14 @@ typedef struct {
     bool      dir_active;
     uint16_t  dir_angle, dir_age;
     uint8_t   pending_start, pending_stop; /* sup_source_t */
+    uint8_t   waiting_start;     /* 2.4.0: a start that was asked for and waits for a moment it can be taken in (sup_source_t) */
+    uint16_t  wait_ticks;
+    uint8_t   wait_reason;       /* what it waits for: 20, 21 or 22 */
     /* stillness (SF-12, SF-16, SF-19) */
     int32_t   still_roll_cd, still_pitch_cd;
     uint16_t  n_still;
     bool      lying;
-    /* the last 0.5 s of angles (SF-13, reason 21) */
+    /* the last 0.1 s of angles (SF-13, reasons 20 and 21) */
     int16_t   hist_roll[SUP_HISTORY], hist_pitch[SUP_HISTORY];
     uint16_t  hist_pos, hist_count;
     /* sensor health with the motors off (SF-20) */

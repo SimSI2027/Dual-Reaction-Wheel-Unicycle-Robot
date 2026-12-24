@@ -175,6 +175,9 @@ Bench day 6 did what the model of S23 did not: the heading swung 28 to 35 degree
 body rocked two to four times as much front to back. Fitted again from those runs (`scripts/turning.py`, `results/turning.md`); what is new:
 
 - `side.kyv` -18: a wheel that rolls turns the body, forward to the right, by 18 deg/s2 for each count a tick. It was -2.4.
+- `side.kyv_most` (optional; flight 1, 2026-12-24): the twist grows with the wheel's speed only up to this many counts a tick. On the robot rolling wound the reaction
+  wheels by 7.4 units a second at 0.10, 0.20 and 0.26 m/s alike, where a twist by speed alone gave six times that at 0.3 m/s. The fitted model has no such entry (it was
+  fitted at 0.09 m/s, under the bound); `motion.py` and the demo page set 5 counts a tick.
 - `side.patch` 405, 3.3, 64, 2.2, +20: the tyre holds twice as much as thought while the wheel stands, and lets go nearly three times as fast while it rolls.
 - `sense.wander` [5, 15, 0.04]: a twist about the vertical that wanders (deg/s2; more for each count a tick; Hz). What it is, is open: the USB cable is possible.
 - `sense.tilt` [2.2, -0.5]: how far the accelerometer's upright is from the gyro's, deg. In a turn the gyro then shows a pitch that is not there.

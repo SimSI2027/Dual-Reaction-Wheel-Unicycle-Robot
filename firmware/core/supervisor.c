@@ -68,7 +68,7 @@ void sup_request_stop(sup_t *sup, sup_source_t src) { sup->pending_stop = (uint8
 
 void sup_button_click(sup_t *sup)
 {
-    if (sup_motors_on(sup)) { sup_request_stop(sup, SUP_SRC_BUTTON); }
+    if (sup_motors_on(sup) || sup->waiting_start != SUP_SRC_NONE) { sup_request_stop(sup, SUP_SRC_BUTTON); } /* 2.4.0: also a start that waits */
     else { sup_request_start(sup, SUP_SRC_BUTTON); }
 }
 
@@ -108,23 +108,14 @@ static void track_history(sup_t *sup, const sf_sample_t *s)
     if (sup->hist_count < SUP_HISTORY) { sup->hist_count++; }
 }
 
-/* SF-13, reason 21 (Q43, Q47). Over the last 0.5 s: between the largest and the smallest angle less than START_MOVE_CD, so that a body rocked to and fro by
-   hands is seen too; over the last 0.1 s less than START_RATE_CD from its begin to now. */
-static bool settled_half_second(const sup_t *sup, const sf_sample_t *s)
+/* SF-13, reasons 20 and 21 (2.4.0, the owner's order F8). What each angle did over the last 0.1 s, 0.01 deg; false: not known yet. */
+static bool moved_lately(const sup_t *sup, const sf_sample_t *s, int32_t *roll, int32_t *pitch)
 {
     if (sup->hist_count < SUP_HISTORY) { return false; }
-    const uint16_t ago = (uint16_t)((sup->hist_pos + SUP_HISTORY - 1u - START_RATE_TICKS) % SUP_HISTORY); /* the newest is this tick's */
-    int32_t roll_lo = 0, roll_hi = 0, pitch_lo = 0, pitch_hi = 0; /* against now */
-
-    for (uint16_t i = 0; i < SUP_HISTORY; i++) {
-        const int32_t roll = sup->hist_roll[i] - s->roll_cd, pitch = angle_diff_cd(sup->hist_pitch[i], s->pitch_cd);
-        if (i == ago && (abs32(roll) >= START_RATE_CD || abs32(pitch) >= START_RATE_CD)) { return false; }
-        if (roll < roll_lo) { roll_lo = roll; }
-        if (roll > roll_hi) { roll_hi = roll; }
-        if (pitch < pitch_lo) { pitch_lo = pitch; }
-        if (pitch > pitch_hi) { pitch_hi = pitch; }
-    }
-    return roll_hi - roll_lo < START_MOVE_CD && pitch_hi - pitch_lo < START_MOVE_CD;
+    const uint16_t ago = sup->hist_pos; /* the oldest: the newest is this tick's, START_RATE_TICKS after it */
+    *roll = s->roll_cd - sup->hist_roll[ago];
+    *pitch = angle_diff_cd(s->pitch_cd, sup->hist_pitch[ago]);
+    return true;
 }
 
 /* SF-13. The order decides which reason is shown when several apply. */
@@ -141,12 +132,17 @@ static fw_reason_t start_refusal(const sup_t *sup, const sup_in_t *in)
     if (sup->tick < START_UPTIME_TICKS || !in->attitude_settled || !s->sample_new) { return REASON_START_UNSETTLED; }
     if (sup->link_age > START_LINK_TICKS) { return REASON_START_NO_LINK; }
     if (s->battery_mv < START_BATTERY_MV) { return REASON_START_BATTERY; } /* also USB power only (HW-8) */
-    if (abs32(s->roll_cd - s->zero_roll_cd) > START_NEAR_ROLL_CD
-        || abs32(angle_diff_cd(s->pitch_cd, s->zero_pitch_cd)) > START_NEAR_PITCH_CD) {
+    /* Where it is heading, not where it is: a body that comes up towards its zero can be caught, one that leaves it at the same angle cannot. */
+    const int32_t lean_roll = s->roll_cd - s->zero_roll_cd, lean_pitch = angle_diff_cd(s->pitch_cd, s->zero_pitch_cd);
+    int32_t moved_roll = 0, moved_pitch = 0;
+    const bool known = moved_lately(sup, s, &moved_roll, &moved_pitch);
+    if (abs32(lean_roll) > START_FAR_CD || abs32(lean_pitch) > START_FAR_CD
+        || abs32(lean_roll + moved_roll * START_HEAD_ROLL_X10 / 10) > START_NEAR_ROLL_CD
+        || abs32(lean_pitch + moved_pitch * START_HEAD_PITCH_X10 / 10) > START_NEAR_PITCH_CD) {
         return REASON_START_POSTURE;
     }
-    if (!settled_half_second(sup, s)) { return REASON_START_MOVING; }
-    if (abs32(s->fly_a) >= STILL_WHEEL || abs32(s->fly_b) >= STILL_WHEEL || abs32(s->drive) >= STILL_WHEEL) {
+    if (!known || abs32(moved_roll) >= START_RATE_CD || abs32(moved_pitch) >= START_RATE_CD) { return REASON_START_MOVING; }
+    if (abs32(s->fly_a) >= START_WHEEL || abs32(s->fly_b) >= START_WHEEL || abs32(s->drive) >= START_WHEEL) {
         return REASON_START_WHEEL;
     }
     return REASON_NONE;
@@ -187,28 +183,45 @@ void sup_step(sup_t *sup, const sup_in_t *in, sup_out_t *out)
     if (sup->pending_stop != SUP_SRC_NONE) {
         if (sup_motors_on(sup)) { end_run(sup, out, MODE_OFF, REASON_NONE, (sup_source_t)sup->pending_stop); }
         sup->pending_start = SUP_SRC_NONE;
+        sup->waiting_start = SUP_SRC_NONE; /* 2.4.0: a stop ends a start that waits */
     }
     sup->pending_stop = SUP_SRC_NONE;
 
     /* 2. Fault hold ends after 2 s of stillness (SF-12). */
     if (sup->mode == MODE_FAULT_HOLD && sup->n_still >= STILL_TICKS) { sup->mode = MODE_OFF; }
 
-    /* 3. A start: every check, or a refusal with its reason (SF-13, SF-18). */
+    /* 3. A start: every check (SF-13, SF-18). 2.4.0: what a person cannot hold exactly (posture, motion, a wheel that still turns) is waited for, up to
+       START_WAIT_TICKS; anything else, or the wait's end, is a refusal with its reason. A stop (above) ends the wait, and so does a lost link (26). */
     if (sup->pending_start != SUP_SRC_NONE && !sup_motors_on(sup)) {
+        sup->waiting_start = sup->pending_start;
+        sup->wait_ticks = 0;
+    }
+    sup->pending_start = SUP_SRC_NONE;
+    if (sup_motors_on(sup)) { sup->waiting_start = SUP_SRC_NONE; }
+    if (sup->waiting_start != SUP_SRC_NONE) {
         fw_reason_t why = start_refusal(sup, in);
+        const bool can_wait = why == REASON_START_POSTURE || why == REASON_START_MOVING || why == REASON_START_WHEEL;
         if (why == REASON_NONE) {
+            int32_t moved_roll = 0, moved_pitch = 0;
+            (void)moved_lately(sup, s, &moved_roll, &moved_pitch);
             sup->mode = MODE_STARTING;
             sup->run_ticks = 0;
             sup->dir_active = false; /* no old direction moves a new run */
+            sup->waiting_start = SUP_SRC_NONE;
             sf_run_begin(&sup->run, s->roll_cd, s->pitch_cd);
+            /* It already leaves its zero as a body does that nobody holds: the catch has it from this tick. */
+            sf_run_leaving(&sup->run, s->roll_cd - s->zero_roll_cd, moved_roll, angle_diff_cd(s->pitch_cd, s->zero_pitch_cd), moved_pitch);
             out->run_started = true;
             push_event(out, SUP_EV_START_TAKEN, s->roll_cd, s->pitch_cd, s->battery_mv / 10);
+        } else if (can_wait && sup->wait_ticks < START_WAIT_TICKS) {
+            sup->wait_ticks++;
+            sup->wait_reason = (uint8_t)why;
         } else {
+            sup->waiting_start = SUP_SRC_NONE;
             sup->reason = (uint8_t)why;
             push_event(out, SUP_EV_START_REFUSED, (int32_t)why, s->roll_cd, s->pitch_cd);
         }
     }
-    sup->pending_start = SUP_SRC_NONE;
 
     /* 4. The rules while the motors are on; a trip stops in this same tick. */
     if (sup_motors_on(sup)) {

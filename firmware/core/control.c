@@ -62,12 +62,15 @@ static const float CALM[CALM_TAPS] = {0.0625f, 0.125f, 0.1875f, 0.25f, 0.1875f, 
 /* ---- limits ---- */
 #define OPPOSED_ACC_MAX   1500.0f     /* units/s2 of A - B */
 #define COMMON_ACC_MAX    1500.0f
+#define CATCH_ACC_MAX     3000.0f     /* 2.4.0: of A - B while it is caught out of his hands: nearly all the motors have. Flight 1: the catch asked for 1500, the
+                                         commands went to 1100 of 3500, and the body leaned 1.2 deg further before it turned */
+#define CATCH_TICKS       100         /* for half a second from the tick he let go */
 #define FLY_STEP          800.0f      /* CT-8, per tick */
 #define TRIM_MAX          1.5f        /* deg the opposed speed may shift the roll target by (CT-14) */
 #define HELD_DRIVE_CMD    300.0f      /* in the hand: command per count per tick of room up to HELD_DRIVE; SF-14 ends the start above SF14_DRIVE */
 #define SOFT_COMMON       10.0f       /* 1/s: in the hand A + B is held near 0, or the stronger motor's wheel runs on in the hands */
 #define HOLD_FOLLOWS      20.0f       /* 1/s: in the hand, once the wheels are at half their bound, the target follows the body within 0.05 s */
-#define HOLD_RETURNS      20.0f       /* deg/s: free, it goes back to the balance point */
+#define HOLD_RETURNS      60.0f       /* deg/s: free, it goes back to the balance point */
 /* ---- a planned drive (2.1.0; S30-LOG, C2) ----
    The speed asked for follows a plan whose change changes slowly, and the lean that goes with it is asked for in advance. CT-9's rates stay: 6 counts a
    tick more in a second and 10 less. */
@@ -140,8 +143,10 @@ static const float CALM[CALM_TAPS] = {0.0625f, 0.125f, 0.1875f, 0.25f, 0.1875f, 
    1 a stride: 16 counts a tick (0.21 m/s). 2 a run: 23 (0.31 m/s; SF-5 counts from 25), which never slows down for the heading's sake, keeps its wheels
    wound while it stands and lets the heading go when they are used up. 3: a run that leans into its curves. From 1 on a wall is felt, and a diagonal
    direction is a curve. */
-static const float DRIVE_TOP[DRIVE_VARIANTS] = {SPEED_TOP, 16.0f, 21.5f, 21.5f}; /* the wheel runs a little ahead of its plan: 0.3 m/s and more, and SF-5 counts from 25 */
-static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 7.0f, 8.0f, 8.0f}; /* counts a tick per s: 23 are reached after 3 s and half a metre */
+/* 2.4.0 (F8): law 1 was the stride (16 counts a tick, up at 7 a second): on flight 1 it was no straighter than the runs (2.2 deg against 2.5 and 2.7) and went
+   0.6 m less far. In its place the dash: the run that holds its line, off the mark nearly twice as fast (1.5 s to its speed, not 2.7). */
+static const float DRIVE_TOP[DRIVE_VARIANTS] = {SPEED_TOP, 21.5f, 21.5f, 21.5f}; /* the wheel runs a little ahead of its plan: 0.3 m/s and more, and SF-5 counts from 25 */
+static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* counts a tick per s: 23 are reached after 3 s and half a metre */
 #define CURVE_SHARE       0.8f        /* of its speed in a curve */
 #define GOVERN_FROM       22.5f       /* counts a tick: a wheel faster than this slows its plan ... */
 #define GOVERN            2.0f        /* ... by so much of what it is beyond */
@@ -256,6 +261,7 @@ static struct {
     float peak;                    /* the fastest it rolled in this drive */
     int   slow_n;
     bool  in_hand;                 /* the start's first stage, in the tick before */
+    int   catching;                /* 2.4.0: ticks of the catch that are left */
     uint8_t swept;                 /* ticks for which SF-21 still waits */
     float rocked;                  /* counts rolled for a turn of variant 2, to be rolled back */
     bool  rock_on;
@@ -324,6 +330,7 @@ static void start_from_zero(void) /* CT-8; only what was learned about the frict
     c.seen_speed = speed;
     c.seen_given = given;
     c.a.more = c.b.more = c.may = c.firm = 1.0f;
+    c.in_hand = true; /* 2.4.0: a run that begins with the catch (it was already falling) is one he has just let go */
 }
 
 void control_init(void)
@@ -394,7 +401,10 @@ static float balance_sideways(const view_t *v, float bound, uint8_t stage)
     else { c.apart = towards(c.apart, v->opposed > 0.0f ? FW_APART : -FW_APART, APART_RAMP * DT); }
     float acc = -(lean_gain * lean + 0.1f * (float)v->gain[1] * v->roll_rate - 0.01f * (float)v->gain[2] * (v->opposed - c.apart))
                 - recall(ROLL_PAST, c.roll_past, ROLL_PASTS);
-    acc = clampf(acc, OPPOSED_ACC_MAX);
+    if (stage == SF_STAGE_IN_HAND) { c.catching = 0; }
+    else if (c.in_hand) { c.catching = CATCH_TICKS; } /* he let go in this tick, or it was started already falling */
+    else if (c.catching > 0) { c.catching--; }
+    acc = clampf(acc, c.catching > 0 ? CATCH_ACC_MAX : OPPOSED_ACC_MAX);
     if (bounded) { /* CT-13: a held body must not wind the wheels up */
         const float dir = acc > 0.0f ? 1.0f : -1.0f, room = bound - dir * v->opposed;
         acc = dir * fminf(fabsf(acc), 12.0f * room);

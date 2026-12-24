@@ -50,6 +50,7 @@ static struct {
     uint8_t  tail, active, order, run, reason, turn_variant, drive_variant;
     /* the fetch */
     uint8_t  dump_slot, dump_last;
+    bool     have;       /* 2.4.0: the app has said that it holds this run's box (command 62, BB_FETCH_HAVE) */
     bool     dump_header;
     uint16_t dump_at, dump_seq;  /* bytes of the slot sent; frames */
     uint16_t dump_crc;
@@ -161,19 +162,24 @@ void bb_tick(const bb_in_t *in)
         s->count++;
         s->last_tick = in->tick;
         if (s->count >= CAPACITY[b.active]) { b.active = DUMP_NONE; }
-    } else if (in->law.moment != 0u && in->motors_on) {
+    } else if (in->law.moment != 0u && in->motors_on
+               /* 2.4.0: a catch whose second after it the start's slot holds anyway is not kept twice (flight 1: every catch was; 4.8 KB and 7 s of each fetch) */
+               && !(in->law.moment == BB_KIND_CATCH && start->count + (BB_EVENT_TICKS - BB_PRE_TICKS) <= BB_START_TICKS)) {
         begin_moment(in->law.moment, in->law.moment_sub, in->tick);
     }
 }
 
 bool bb_recording(void) { return b.was_on || b.tail != 0u; }
 bool bb_fetching(void) { return b.dump_slot != DUMP_NONE; }
+/* 2.4.0: a run's box that no app has said it holds. It stays as it is until the next run begins: over a lost link, a refused start, a new connection. */
+bool bb_waits(void) { return b.run != 0u && !bb_recording() && !b.have; }
 
 /* ---- the fetch (command 62): frames of 13 bytes, as the fast data's, with start bytes that no fast data has ---- */
 
 bool bb_fetch(uint16_t which)
 {
     if (which == BB_FETCH_STOP) { b.dump_slot = DUMP_NONE; return true; }
+    if (which == BB_FETCH_HAVE) { if (!bb_recording()) { b.have = true; } return !bb_recording(); }
     if (bb_recording() || (which != BB_FETCH_ALL && which >= BB_SLOTS)) { return false; }
     b.dump_slot = which == BB_FETCH_ALL ? 0u : (uint8_t)which;
     b.dump_last = which == BB_FETCH_ALL ? (uint8_t)(BB_SLOTS - 1u) : (uint8_t)which;

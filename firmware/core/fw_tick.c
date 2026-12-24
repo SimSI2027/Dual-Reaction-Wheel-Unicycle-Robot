@@ -227,7 +227,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     bb_tick(&bin);
 
     tin.flags = (uint16_t)(sup.flags | cout.flags | commands_state()->flags | storage_flags(set)
-                           | (rolled_back ? FLAG_ROLLED_BACK : 0u));
+                           | (rolled_back ? FLAG_ROLLED_BACK : 0u) | (bb_waits() ? FLAG_BOX_WAITS : 0u));
     tin.zero_roll_cd = set->zero_roll_cd;
     tin.zero_pitch_cd = set->zero_pitch_cd;
     tin.balance_roll_cd = cout.balance_roll_cd;

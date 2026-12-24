@@ -286,7 +286,7 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                     over = waited >= 0.4
                 elif "turn" in step:
                     if not pattern["begun"]:
-                        if waited >= 0.2 and max(abs(x) for x in rec.wheels[-1][:2]) < (80 if pattern["laws"][0] else TURN_READY):
+                        if waited >= 0.2 and max(abs(x) for x in rec.wheels[-1][:2]) < 80:  # 2.4.0: every turning law keeps its wheels and looks after them (until 2.3.0: 40 with law 0)
                             pending += command(0x10, round(step["turn"] * 10))
                             pattern["begun"], pattern["asked"] = True, t
                             sent("turn_by", step["turn"])
@@ -311,7 +311,7 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                 elif "roam" in step:
                     if not pattern["begun"]:
                         roam = {"legs": [8.0, 2.5], "leg": 0, "state": "drive", "until": t + 8.0, "seconds": 8.0, "bumps": [], "turns": [],
-                                "ready": 80 if pattern["laws"][0] else TURN_READY}
+                                "ready": 80}
                         rec.notes["roam"], pattern["begun"] = roam, True
                         angle, angle_until = 270, 1e9
                         pending += joystick(angle)

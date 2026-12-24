@@ -34,9 +34,17 @@ typedef struct {
     double unrest_pitch, unrest_roll, unrest_hz;                                       /* slow pushes made from the jolts' random numbers; hz 0: none */
     double wander_still, wander_roll, wander_hz;                                       /* a twist about the vertical that wanders; hz 0: none */
     double tilt_roll, tilt_pitch;                                                      /* deg: how far the accelerometer's zero is off the gyro's axes */
+    double kyv_most;                                                                   /* counts a tick: the rolling wheel's twist (kyv) grows with its speed up to here and no further (flight 1); 0 or less: without end */
 } params_t;
 
 typedef struct { double roll, pitch, yaw; int32_t ticks; } push_t;
+
+/* Flight 1 (2026-12-24): rolling cost the reaction wheels 7.4 units of A + B a second at 0.10, 0.2 and 0.26 m/s alike: the twist is a push of one size
+   that only knows which way the wheel rolls, not one that grows with the speed. */
+static double twisting(const params_t *P, double v)
+{
+    return P->kyv_most > 0 ? (v > P->kyv_most ? P->kyv_most : v < -P->kyv_most ? -P->kyv_most : v) : v;
+}
 #define PUSHES 8
 #define LINE 12
 
@@ -123,7 +131,7 @@ static void side_step(port_t *w, double ua, double ub, bool en, double hold, dou
         w->sb = fly(&P->b, w->sb, ub, en, h, &ab);
         double acc_r = P->w2r * (w->r - P->tk * clip(w->r, -P->tr, P->tr)) + P->kr * (aa - ab) - P->dr * w->wr
                      + P->kyr * w->wy * (w->sa + w->sb) / 100 + push_r;
-        double drive = -P->kz * (aa + ab) + P->kyv * v + push_y;
+        double drive = -P->kz * (aa + ab) + P->kyv * twisting(P, v) + push_y;
         double cz = w->floor * P->cz / (1 + P->czv * fabs(v)), dz = w->floor * P->dz;
         if (P->patch_most > 0) { drive += patch(w, v, h, w->floor, &dz); cz = 0; }
         bool slow = fabs(w->wy) < .5, stuck = slow && fabs(drive) < cz;
@@ -334,7 +342,7 @@ static void full_step(port_t *w, double ua, double ub, double uc, bool en, doubl
         if (air) { more = am = 0; }
         const double v = air ? 0 : P->slack >= 0 ? w->vb : w->vm;
         double extra[3] = {-P->w2r * P->tk * clip(w->r, -P->tr, P->tr) - P->dr * w->wr + P->kyr * w->wy * (w->sa + w->sb) / 100 + push_r,
-                                 more + push_p, P->kyv * v + push_y};
+                                 more + push_p, P->kyv * twisting(P, v) + push_y};
         double cz = floor * P->cz / (1 + P->czv * fabs(v)), dz = floor * P->dz;
         if (P->patch_most > 0) { /* dyn.patch() */
             extra[2] += patch(w, v, h, floor, &dz);

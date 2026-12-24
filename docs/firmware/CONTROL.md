@@ -15,6 +15,48 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 2.4.0: what it does differently (F8)
+
+Made from [flight 1](history/FLIGHT-1-LOG.md), the first flight of 2.3.0 ([F8-LOG](F8-LOG.md)); the numbers are from `python firmware/scripts/motion.py --flight --runs 48`
+and `python firmware/scripts/easy_start.py`, on the model as flight 1 corrected it.
+
+- **The start waits** ([SF-13](../firmware-spec/04-safety.md)). Asked to start, the robot is no longer refused for being moved: for up to 10 s it waits, and it takes the
+  first tick in which it can be caught. That is judged by where the body is heading, lean and speed together: the lean plus what it moved in the last 0.1 s, times 1.2
+  sideways and 1.4 front to back, within 5° of its zero, and slower than 40 °/s. Stillness is not asked for. All four refusals of flight 1 (reason 21, the frame came while
+  the owner was still raising the robot) become starts; of the 31 recorded hand-held starts every one is taken in the tick of its key.
+- **The catch has the wheels' full strength** ([CT-13](../firmware-spec/03-control.md#soft-start)): 3000 units/s² for the first half second out of the hand (1500 before), the
+  target back at its zero at 60 °/s (20), and a start taken while the body already falls begins as a catch. The gentle start in the hands stays: it cost no start on
+  flight 1 (9 taken, 9 stood), and without it 28 of 100 simulated holds stand (F6). With his recorded hands 65 of 80 holds end standing (2.2.0: 73 of 100); let go from a
+  rigid hold it stands 76 times of 78 at 3° sideways, 64 at 4°, 22 of 41 at 5°, and 49 of 49 at 5° front to back. Without the stronger catch: 73, 60 and 15.
+  **Sideways 5° is at the edge of what the wheels can catch** (a degree costs 15 to 30 units of A − B of 90); the window is as wide as that allows.
+- **The kept turn is the standard, and every turning law builds on it** ([CT-22](../firmware-spec/03-control.md#laws-to-choose-from-curves-a-wall)): 0 kept (as flown: 1.2 s,
+  1.3° beyond, one movement), 1 kept on a rolling tyre, 2 kept and soft, 3 both. The three laws that let their wheels down are gone: on the robot they went 6 to 12° beyond.
+- **The dash replaces the stride**: driving law 1 is the run that holds its line, at 0.30 m/s after 1.5 s. Laws 2 and 3 are the two runs as flown.
+- **The black box is kept until it is fetched** (PR-22): until the next run begins, over a lost link and a new connection; flag 8192 says that it waits; a catch that
+  the start's slot holds takes no slot of its own; the app fetches slot by slot and asks again for one that broke.
+
+**Why the real fast drives were so much straighter than predicted**, in five lines:
+1. The model charged the reaction wheels by the metre: 105 to 190 units of A + B for each, fitted to one flight at 0.09 m/s.
+2. On the robot rolling winds them by the second: +7.4 units a second forward (6.9 to 8.0 over nine legs), −7.3 back, the same at 0.10, 0.20 and 0.26 m/s.
+3. So at 0.3 m/s the model charged six times too much: its wheels were spent after 2 to 3 s, and it predicted an arc of 80° where the robot held 2.7°.
+4. The model now has a twist that grows with speed only up to 5 counts a tick and stays there (`kyv_most`, plant_port.c): 6 to 9.5 units a second.
+5. Straight is therefore limited by time, not by distance: about 16 s from wheels at rest, 30 s from wheels wound the other way; a leg back gives back what a leg out took.
+
+| | Simulated, 48 robots | Flown on flight 1 |
+|---|---|---|
+| Turn 0, kept | 2.1 s, 1.9° beyond, 1.5 sweeps, arrives 94 % | 1.2 s, 1.3°, one sweep, 6 of 6 |
+| Turn 1, kept on a rolling tyre | 1.5 s, 0.8° beyond, 1.2° the wrong way first (law 0: 3.1°) | new |
+| Turn 2, kept and soft | 3.1 s, 1.7° beyond, wheels to 80 (law 0: 92) | new |
+| Turn 3, both | 1.8 s, 0.6° beyond | new |
+| Drive 0, the walk | 0.13 m/s, within 5° | 0.8 m in 8 s, 3° |
+| Drive 1, the dash | 2.2 m in 8 s, top 0.30 m/s, within 4°; ends by itself in 4 % of legs | new |
+| Drive 2, holds its line | 2.2 m, within 3°; 7 % | 2.2 m, 2.5° |
+| Drive 3, keeps its speed | 2.2 m, within 3°; 1 % | 2.2 m, 2.7° |
+
+**What was tried and dropped**: taking the catch for granted at 6 °/s instead of 9 (59 of 80 stand, 10 end in the hand); a kept turn that lets its wheels down afterwards
+(the data refute it: every let-down flown went 6 to 12° beyond); a higher top speed (the drive wheel already peaks at 0.33 m/s, SF-5's 25 counts a tick). The model's
+simulated turns are slower than the real ones (2.1 s against 1.2 s): it is pessimistic about the grip, and was not refitted in this session.
+
 ## 2.3.0: what it does differently (F7)
 
 Laws to choose from ([CT-22, CT-23](../firmware-spec/03-control.md#laws-to-choose-from-curves-a-wall), command `63`): four for turning and four for driving, chosen while

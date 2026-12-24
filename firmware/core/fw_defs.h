@@ -11,7 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define FW_VERSION          230u   /* 2.3.0, settings page 4 */
+#define FW_VERSION          240u   /* 2.4.0, settings page 4 */
 #define TICK_HZ             200u   /* TM-1: one control step per 5 ms */
 #define TICKS_FROM_MS(ms)   ((uint32_t)(ms) / 5u)
 
@@ -75,6 +75,7 @@ typedef enum {
 #define FLAG_TRIAL            1024u
 #define FLAG_ROLLED_BACK      2048u
 #define FLAG_BUMPED           4096u /* 2.3.0: a drive ended by itself, at a wall or with its reaction wheels spent; until the stick is released */
+#define FLAG_BOX_WAITS        8192u /* 2.4.0: the black box of the last run has not been fetched whole yet (it is kept until the next run begins) */
 #define FLAGS_V1_MASK         31u   /* what a 1.x app accepts on page 4 */
 
 /* Output limits (HW-4, HW-5). */
@@ -139,12 +140,19 @@ typedef enum {
 #define STILL_WHEEL           3      /* below */
 #define STILL_TICKS           400
 /* SF-13 start checks. */
-#define START_NEAR_ROLL_CD    400    /* sideways within 4.00 deg of the zeros (2.2.0, the owner's order F6: the start gets wider; 2.00 since Q39) */
-#define START_NEAR_PITCH_CD   500    /* front to back within 5.00 (2.2.0; was 3.00) */
-#define START_MOVE_CD         300    /* less than 3.00 deg ... (2.2.0: his hands move it 2.4 deg in a 20th of the time; 1.50 since CD-15, Q47) */
-#define START_MOVE_TICKS      100    /* ... over the last 0.5 s */
-#define START_RATE_CD         150    /* and less than 1.50 deg, 15 deg/s on average, ... (2.2.0; was 0.70) */
+/* 2.4.0, the owner's order F8: he lifts it and lets go, nothing else. A start that cannot be taken yet is not refused: the robot waits, up to
+   START_WAIT_TICKS, and takes the first tick in which it can be caught. That is judged by lean and speed together: where a free body is heading, its lean plus
+   its speed times the time it falls e-fold in (0.12 s sideways, 0.14 s front to back). Flight 1: the rule "within 3 deg over half a second" refused 4 starts of
+   6, each sent while he was still raising it. Until 2.3.0: 4 and 5 deg of lean, 3 deg in 0.5 s, 1.5 deg in 0.1 s, every wheel below 3, and no waiting. */
+#define START_NEAR_ROLL_CD    500    /* heading for within 5.00 deg of the zeros sideways: what the wheels can catch (F6-LOG, B2) */
+#define START_NEAR_PITCH_CD   500    /* ... and front to back */
+#define START_HEAD_ROLL_X10   12     /* tenths: lean + this x what it moved in the last 0.1 s */
+#define START_HEAD_PITCH_X10  14
+#define START_FAR_CD          800    /* and itself no further than 8.00 deg off, whatever it is heading for */
+#define START_RATE_CD         400    /* and slower than 40 deg/s: less than 4.00 deg ... (a free body 5 deg off that is heading for its zero has 41) */
 #define START_RATE_TICKS      20     /* ... over the last 0.1 s */
+#define START_WHEEL           8      /* every wheel below this: one that still coasts, or a tyre that rolls as he raises it, is nothing a person feels */
+#define START_WAIT_TICKS      2000   /* 10 s: so long a start waits for posture, motion and wheels; then it is refused with what was missing */
 #define START_BATTERY_MV      23000
 #define USB_ONLY_MV           6000   /* HW-8 */
 #define START_UPTIME_TICKS    1000   /* 5 s since power-on */

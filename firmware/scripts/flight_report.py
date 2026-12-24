@@ -43,7 +43,8 @@ CURVES = {"forward_left": (1, 1), "forward_right": (1, -1), "back_left": (-1, 1)
 NEAR_DEG = 5.0
 REASONS = {0: "a stop that was asked for", 1: "it fell (15 deg)", 2: "the battery", 3: "a reaction wheel too fast", 4: "a reaction wheel's command at its limit",
            5: "the drive wheel too fast", 6: "the drive's command at its limit", 7: "the link was lost", 8: "the sensor", 9: "the watchdog", 10: "a control step late",
-           11: "held too long, or a wheel lost in the hand"}       # fw_defs.h
+           11: "held too long, or a wheel lost in the hand", 20: "start not taken: too far from upright", 21: "start not taken: moving too fast",
+           22: "start not taken: a wheel turns", 23: "start not taken: the battery", 26: "start not taken: no link"}       # fw_defs.h
 
 
 def med(values, digits: int = 1) -> str:
@@ -199,6 +200,28 @@ def share(counts: dict | None) -> str:
     return "-" if not total else ", ".join(f"{k} {100 * v / total:.0f} %" for k, v in sorted(counts.items()))
 
 
+APP_ENDS = {"test pattern done": "the pattern, played to its end", "e-stop": "Space (the owner's stop)", "time limit": "the run's time", "disarm": "disarmed by hand",
+            "dead-man": "the app: no input for 300 ms", "input lost": "the app: the window or the page was left", "link lost": "the link", "start refused": "the robot refused the start",
+            "test pattern stuck": "the app: a turn of the pattern was not made", "closing": "the app was closed", "supervised verification off": "supervised verification was switched off"}
+
+
+def ended_by(lines: list[dict], began: float, ended: float) -> str:
+    """Who ended a run. Flight 1's page took the firmware's reason, and the firmware goes on telling its last one after a stop that was asked for
+    (FLIGHT-1-LOG.md): so the app's own record comes first (why it sent the stop, and the rule it names), and the firmware's reason counts only
+    if it is new in this run."""
+    stop = next((x for x in lines if x["k"] == "tx" and x.get("name") == "stop" and ended - 1.5 <= x["t"] <= ended + 1.5), None)
+    why = stop.get("why") if stop else None
+    said = APP_ENDS.get(why) if why else None
+    if why == "safety" or (why and said is None):
+        rule = next((x["msg"].split(": ", 1)[1] for x in reversed(lines) if x["k"] == "event" and str(x.get("msg", "")).startswith("Stop and disarm: ")
+                     and ended - 2.0 <= x["t"] <= ended + 1.5), None)
+        said = f"the app: {rule.lower()}" if rule else f"the app ({why})"
+    before = next((x.get("reason", 0) for x in reversed(lines) if x["k"] == "fs" and x["t"] < began), 0)
+    after = next((x["reason"] for x in lines if x["k"] == "fs" and ended - 0.5 <= x["t"] <= ended + 3.0 and x.get("reason")), 0)
+    robot = REASONS.get(after, f"reason {after}") if after and (after != before or said is None) else None
+    return f"{said}; the robot: {robot}" if said and robot else said or robot or "not recorded (no stop of the app, no reason of the robot)"
+
+
 def page(recordings: list[tuple[str, list[dict]]], predictions: dict) -> str:
     turns, drives, curves, runs_said, box_said, walls = defaultdict(list), defaultdict(list), defaultdict(list), [], [], 0
     box_figures: dict = defaultdict(list)
@@ -210,7 +233,6 @@ def page(recordings: list[tuple[str, list[dict]]], predictions: dict) -> str:
         for k, (began, ended) in enumerate(runs):
             n += 1
             fd = [x for x in fd_all if began <= x["t"] <= ended]
-            reason = next((x["reason"] for x in lines if x["k"] == "fs" and ended - 0.5 <= x["t"] <= ended + 3.0 and x.get("reason")), 0)
             moves = [m for m in (measure(mv, fd, fn_all) for mv in moves_of(lines, began, ended)) if m]
             for m in moves:
                 (turns if m["kind"] == "turn" else drives if m["kind"] == "drive" else curves)[m["laws"][0] if m["kind"] == "turn" else m["laws"][1]].append(m)
@@ -220,7 +242,7 @@ def page(recordings: list[tuple[str, list[dict]]], predictions: dict) -> str:
             for key, values in figures.items():
                 box_figures[key] += values
             lost = sum(x.get("lost", 0) for x in fd)
-            runs_said.append(f"| {n} | {ended - began:.0f} | {REASONS.get(reason, f'reason {reason}') if reason else 'the app, the pattern or Space'} | "
+            runs_said.append(f"| {n} | {ended - began:.0f} | {ended_by(lines, began, ended)} | "
                              f"{sum(m['kind'] == 'turn' for m in moves)} / {sum(m['kind'] != 'turn' for m in moves)} | {lost} of {len(fd)} | "
                              f"{sum(s['whole'] for s in slots)} of {len(slots)} slots |")
             box_said += [f"- run {n}: {line}" for line in said]

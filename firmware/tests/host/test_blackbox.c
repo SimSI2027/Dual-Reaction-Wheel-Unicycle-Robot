@@ -210,12 +210,31 @@ static void test_moments(void)
     /* a moment in the first ticks of a run has less before it */
     bb_init(); t = 9000;
     for (int k = 0; k < 30; k++) { tick_of(t++, true, false, 0, 0); }
-    tick_of(t++, true, false, BB_KIND_CATCH, 0);
+    tick_of(t++, true, false, BB_KIND_TURN, 0);
     for (int k = 0; k < 400; k++) { tick_of(t++, true, true, 0, 0); }
     for (int k = 0; k < 150; k++) { tick_of(t++, false, false, 0, 0); }
     CHECK(bb_fetch(2)); fetch_all(2);
-    CHECK_EQ(seen[0].kind, BB_KIND_CATCH); CHECK_EQ(seen[0].trigger, 30); CHECK_EQ(seen[0].count, BB_EVENT_TICKS); CHECK_EQ(seen[0].last_tick, 9000u + 299u);
+    CHECK_EQ(seen[0].kind, BB_KIND_TURN); CHECK_EQ(seen[0].trigger, 30); CHECK_EQ(seen[0].count, BB_EVENT_TICKS); CHECK_EQ(seen[0].last_tick, 9000u + 299u);
     for (unsigned k = 0; k < BB_EVENT_TICKS; k++) { check_record(&slot_bytes[k * BB_RECORD], 9000u + k, k > 30u); }
+    /* 2.4.0: a catch whose second after it the start's slot holds is not kept twice; a later one is */
+    bb_init(); t = 20000;
+    CHECK(!bb_waits());                                   /* nothing has run since power-on */
+    for (int k = 0; k < 90; k++) { tick_of(t++, true, false, 0, 0); }
+    tick_of(t++, true, false, BB_KIND_CATCH, 0);
+    for (int k = 0; k < 200; k++) { tick_of(t++, true, true, 0, 0); }
+    tick_of(t++, true, true, BB_KIND_CATCH, 0);           /* tick 291: its second ends after the start's two */
+    for (int k = 0; k < 400; k++) { tick_of(t++, true, true, 0, 0); }
+    CHECK(!bb_waits());                                   /* a run is on */
+    for (int k = 0; k < 150; k++) { tick_of(t++, false, false, 0, 0); }
+    CHECK(bb_fetch(BB_FETCH_ALL)); fetch_all(99);
+    CHECK_EQ(seen[2].kind, BB_KIND_CATCH); CHECK_EQ(seen[2].last_tick, 20000u + 291u + 200u); CHECK_EQ(seen[3].kind, 0);
+    /* 2.4.0: the box waits, flag 8192, until an app says that it holds it; fetching alone does not say so, and a new run begins a new one */
+    CHECK(bb_waits());
+    CHECK(bb_fetch(BB_FETCH_HAVE)); CHECK(!bb_waits());
+    CHECK(bb_fetch(2)); fetch_all(2); CHECK_EQ(seen[0].kind, BB_KIND_CATCH); /* still there, and still to be had */
+    tick_of(t++, true, false, 0, 0); CHECK(!bb_waits()); CHECK(!bb_fetch(BB_FETCH_HAVE));
+    for (int k = 0; k < 150; k++) { tick_of(t++, false, false, 0, 0); }
+    CHECK(bb_waits());
 }
 
 int main(void)

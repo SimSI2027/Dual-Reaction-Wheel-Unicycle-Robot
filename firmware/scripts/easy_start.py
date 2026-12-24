@@ -46,7 +46,7 @@ WITHIN, NINE_OF_TEN = 3.0, 0.9                         # the owner's goal
 MUST, MUST_QUICK, FALLS = 0.66, 0.58, 0.13             # the guard: what 2.2.0 reaches, less the scatter of another PC's arithmetic
 CATCH_MUST = {"3 sideways, 0 front to back": 0.9, "0 sideways, 4 front to back": 0.9}
 LINE = 40                                              # ticks from one status line to the next
-APP = {"this firmware": (3.5, 4.5, 2), "2.1.1": (2.0, 2.0, 5), "2.1.1, as he started it": (1.0, 1.0, 8)}   # deg sideways, deg front to back, status lines in a row inside
+APP = {"this firmware": (12.0, 12.0, 1), "2.1.1": (2.0, 2.0, 5), "2.1.1, as he started it": (1.0, 1.0, 8)}   # deg sideways, deg front to back, status lines in a row inside
 LATE = {"on the tone": (0.3, 0.7), "late": (0.7, 1.5), "whenever": (1.5, 3.0)}
 CATCH = [(0.0, 0.0), (0.5, 0.5), (1.0, 1.0)] + [(r, 0.0) for r in (2, 3, 4, 5, 6, 8)] + [(0.0, q) for q in (3, 4, 5, 6, 8)] + [(4, 5), (5, 6)]
 RUNNING = 2                                            # the mode in the status frame F2
@@ -85,11 +85,18 @@ def hold(task: tuple[int, str]) -> dict:
         at = app_start(seen, zeros, number, APP[rule], at)
         if at is None:
             break
-        actions = [*his_hands.cut(hands, at + late), {"at": at, "do": "start"}]
-        rec = scenario.play(fw, {"title": "start", "duration_s": at + late + AFTER, "robot": {}, "actions": actions}, params=p, roll=first[0], pitch=first[1], seed=number)
+        # 2.4.0: the firmware waits for a moment it can take (up to 10 s). He lets go on the tone, which comes when a wheel turns: so the hands are found
+        # still on first, to see when the start is taken, and then the same hold is played with the hands opening `late` after that.
+        asked = at
+        rec = scenario.play(fw, {"title": "asked", "duration_s": asked + 10.5, "robot": {}, "actions": [*hands, {"at": asked, "do": "start"}]}, params=p, roll=first[0], pitch=first[1], seed=number)
         runs = rec.runs()
-        if runs and abs(runs[0][0] - at) < 0.05:
-            break
+        if runs and -0.05 < runs[0][0] - asked < 10.2:
+            at = float(runs[0][0])
+            actions = [*his_hands.cut(hands, at + late), {"at": asked, "do": "start"}]
+            rec = scenario.play(fw, {"title": "start", "duration_s": at + late + AFTER, "robot": {}, "actions": actions}, params=p, roll=first[0], pitch=first[1], seed=number)
+            runs = rec.runs()
+            if runs and abs(runs[0][0] - at) < 0.05:
+                break
         k = min(round(at / 0.005) + 4, len(rec.reason) - 1)
         refused.append(int(rec.reason[k]))
         at += AGAIN

@@ -84,6 +84,11 @@ static int start(void)
     sup_request_start(&sup, SUP_SRC_KEY);
     tick();
     if (out.motors_on) { return 0; }
+    if (sup.waiting_start != SUP_SRC_NONE) { /* 2.4.0: posture, motion and wheels are waited for; what it waits for is the reason it would be refused with */
+        CHECK(out.n_events == 0 && sup.wait_ticks == 1);
+        sup.waiting_start = SUP_SRC_NONE;
+        return sup.wait_reason;
+    }
     CHECK(out.n_events == 1 && out.events[0].id == SUP_EV_START_REFUSED && out.events[0].a == sup.reason);
     return sup.reason;
 }
@@ -149,6 +154,49 @@ static void test_watchdog_lockout(void)
     }
 }
 
+/* 2.4.0 (the owner's order F8): a start that cannot be taken yet waits, and takes the first tick in which the robot can be caught. */
+static void test_start_waits(void)
+{
+    /* asked for while it lies: nothing is refused; stood up, it is taken as soon as the last 0.1 s say where it is heading */
+    ready(); lying(); ticks(SUP_HISTORY);
+    sup_on_valid_frame(&sup); sup_request_start(&sup, SUP_SRC_KEY); tick();
+    CHECK(!out.motors_on && sup.waiting_start == SUP_SRC_KEY && out.n_events == 0 && sup.wait_reason == REASON_START_POSTURE);
+    for (int i = 0; i < 300; i++) { sup_on_valid_frame(&sup); tick(); }
+    CHECK(!out.motors_on && sup.waiting_start == SUP_SRC_KEY && out.n_events == 0);
+    upright();
+    for (int i = 0; i < SUP_HISTORY - 1; i++) { sup_on_valid_frame(&sup); tick(); CHECK(!out.motors_on); } /* it came up 95 deg in one tick: where is it heading? */
+    sup_on_valid_frame(&sup); tick();
+    CHECK(out.motors_on && out.run_started && sup.mode == MODE_STARTING && sup.waiting_start == SUP_SRC_NONE && has_event(SUP_EV_START_TAKEN, 300));
+    /* the wait has an end: 10 s, then the refusal with what was missing */
+    ready(); lying(); ticks(SUP_HISTORY);
+    sup_on_valid_frame(&sup); sup_request_start(&sup, SUP_SRC_KEY);
+    for (int i = 0; i < START_WAIT_TICKS; i++) { tick(); sup_on_valid_frame(&sup); CHECK(out.n_events == 0 && !out.motors_on); }
+    tick(); CHECK(has_event(SUP_EV_START_REFUSED, REASON_START_POSTURE) && sup.reason == REASON_START_POSTURE && sup.waiting_start == SUP_SRC_NONE);
+    upright(); for (int i = 0; i < 100; i++) { sup_on_valid_frame(&sup); tick(); } CHECK(!out.motors_on); /* and it is over: nothing starts later */
+    /* a stop ends the wait (SF-17), from any source */
+    ready(); lying(); ticks(SUP_HISTORY);
+    sup_on_valid_frame(&sup); sup_request_start(&sup, SUP_SRC_KEY); tick(); CHECK(sup.waiting_start == SUP_SRC_KEY);
+    sup_request_stop(&sup, SUP_SRC_KEY); tick(); CHECK(sup.waiting_start == SUP_SRC_NONE);
+    upright(); for (int i = 0; i < 100; i++) { sup_on_valid_frame(&sup); tick(); } CHECK(!out.motors_on);
+    /* ... and so does the button, which would stop a run */
+    ready(); lying(); ticks(SUP_HISTORY);
+    sup_on_valid_frame(&sup); sup_request_start(&sup, SUP_SRC_KEY); tick(); CHECK(sup.waiting_start == SUP_SRC_KEY);
+    sup_button_click(&sup); tick(); CHECK(sup.waiting_start == SUP_SRC_NONE);
+    /* a lost link ends it: no frame for 1.0 s, refused with 26, and it does not start when it is stood up afterwards */
+    ready(); lying(); ticks(SUP_HISTORY);
+    sup_on_valid_frame(&sup); sup_request_start(&sup, SUP_SRC_KEY);
+    ticks(START_LINK_TICKS + 1); CHECK(sup.waiting_start == SUP_SRC_KEY);
+    tick(); CHECK(has_event(SUP_EV_START_REFUSED, REASON_START_NO_LINK) && sup.waiting_start == SUP_SRC_NONE);
+    upright(); ticks(100); CHECK(!out.motors_on);
+    /* what cannot be waited for is refused at once, as before: the battery */
+    ready(); in.s.battery_mv = 22999; CHECK_EQ(start(), REASON_START_BATTERY); CHECK(sup.waiting_start == SUP_SRC_NONE);
+    /* already falling when it is taken: the catch has it from the first tick; otherwise in his hands, gently */
+    ready(); in.s.roll_cd += 100; ticks(SUP_HISTORY); drift(&in.s.roll_cd, 100, START_RATE_TICKS); CHECK_EQ(start(), 0);
+    CHECK(out.held_stage == SF_STAGE_FREE && !out.opposed_bounded);                  /* 2 deg off, leaving at 10 deg/s */
+    ready(); in.s.roll_cd += 300; ticks(SUP_HISTORY); drift(&in.s.roll_cd, -100, START_RATE_TICKS); CHECK_EQ(start(), 0);
+    CHECK(out.held_stage == SF_STAGE_IN_HAND && out.opposed_bounded);                /* coming up: nobody knows yet whether he holds it */
+}
+
 static void test_start_checks(void)
 {
     /* taken */
@@ -170,39 +218,36 @@ static void test_start_checks(void)
     ready(); in.s.battery_mv = 23000; CHECK_EQ(start(), 0);
     ready(); in.s.battery_mv = 4800; CHECK_EQ(start(), REASON_START_BATTERY);
 
-    /* 20: within 4 deg of the zeros in use sideways, 5 deg front to back (2.2.0; 2 and 3 since Q39) */
+    /* 20: within 5 deg of the zeros in use, both ways (2.4.0, F8; 4 and 5 in 2.2.0; 2 and 3 since Q39) */
     ready(); in.s.zero_roll_cd = 300 - START_NEAR_ROLL_CD - 1; CHECK_EQ(start(), REASON_START_POSTURE);
     ready(); in.s.zero_roll_cd = 300 + START_NEAR_ROLL_CD + 1; CHECK_EQ(start(), REASON_START_POSTURE);
     ready(); in.s.zero_roll_cd = 300 - START_NEAR_ROLL_CD; CHECK_EQ(start(), 0);
     ready(); in.s.zero_roll_cd = 300 + START_NEAR_ROLL_CD; CHECK_EQ(start(), 0);
     ready(); in.s.zero_pitch_cd = 100 + START_NEAR_PITCH_CD + 1; CHECK_EQ(start(), REASON_START_POSTURE);
     ready(); in.s.zero_pitch_cd = 100 + START_NEAR_PITCH_CD; CHECK_EQ(start(), 0);
-    CHECK(START_NEAR_ROLL_CD == 400 && START_NEAR_PITCH_CD == 500 && START_MOVE_CD == 300 && START_RATE_CD == 150);
+    CHECK(START_NEAR_ROLL_CD == 500 && START_NEAR_PITCH_CD == 500 && START_FAR_CD == 800 && START_RATE_CD == 400 && START_WHEEL == 8 && START_WAIT_TICKS == 2000);
 
-    /* 21 (Q43, Q47; 2.2.0: twice as much, his hands are not a vice): both angles changed by less than 3 deg over the last 0.5 s ... */
-    ready(); drift(&in.s.roll_cd, START_MOVE_CD + 10, 90); CHECK_EQ(start(), REASON_START_MOVING);
-    ready(); drift(&in.s.roll_cd, START_MOVE_CD, 90); CHECK_EQ(start(), REASON_START_MOVING);
-    ready(); drift(&in.s.roll_cd, START_MOVE_CD - 1, 90); CHECK_EQ(start(), 0);
-    ready(); drift(&in.s.roll_cd, -100, 90); CHECK_EQ(start(), 0);
-    ready(); drift(&in.s.pitch_cd, -START_MOVE_CD, 90); CHECK_EQ(start(), REASON_START_MOVING);
-    ready(); drift(&in.s.pitch_cd, -(START_MOVE_CD - 1), 90); CHECK_EQ(start(), 0);
-    /* ... anywhere in between, also if it comes back (Q12) */
-    ready(); in.s.roll_cd += 300; ticks(50); in.s.roll_cd -= 300; ticks(48); CHECK_EQ(start(), REASON_START_MOVING);
-    ready(); in.s.roll_cd += 300; ticks(50); in.s.roll_cd -= 300; ticks(START_MOVE_TICKS - 1); CHECK_EQ(start(), 0);
-    ready(); in.s.roll_cd += 160; ticks(40); in.s.roll_cd -= 310; ticks(30); in.s.roll_cd += 150; ticks(25); CHECK_EQ(start(), REASON_START_MOVING); /* to and fro: 3.1 in all, never 3 from now */
-    ready(); in.s.pitch_cd += 150; ticks(40); in.s.pitch_cd -= 299; ticks(30); in.s.pitch_cd += 149; ticks(25); CHECK_EQ(start(), 0);
-    /* ... and by less than 15 deg/s on average over the last 0.1 s */
-    ready(); drift(&in.s.roll_cd, START_RATE_CD, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_MOVING);
-    ready(); drift(&in.s.roll_cd, -(START_RATE_CD - 1), START_RATE_TICKS); CHECK_EQ(start(), 0);
-    ready(); drift(&in.s.pitch_cd, START_RATE_CD, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_MOVING);
-    ready(); drift(&in.s.pitch_cd, START_RATE_CD - 1, START_RATE_TICKS); CHECK_EQ(start(), 0);
-    ready(); drift(&in.s.roll_cd, START_RATE_CD, START_RATE_TICKS); tick(); CHECK_EQ(start(), 0); /* slower by then, and 1.5 deg in all */
+    /* 21 (2.4.0, F8): stillness is not asked for. Flight 1's four refusals had gone 7 to 24 deg in the half second before the frame came */
+    ready(); in.s.pitch_cd -= 2400; ticks(60); in.s.pitch_cd += 2400; ticks(SUP_HISTORY); CHECK_EQ(start(), 0);
+    ready(); drift(&in.s.roll_cd, 300, 90); CHECK_EQ(start(), 0);                              /* 3 deg in 0.45 s, and heading for 3.8 */
+    /* ... but slower than 40 deg/s over the last 0.1 s */
+    ready(); in.s.roll_cd -= 400; ticks(SUP_HISTORY); drift(&in.s.roll_cd, START_RATE_CD, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_MOVING); /* from 4 off to its zero, too fast */
+    ready(); in.s.pitch_cd -= 380; ticks(SUP_HISTORY); drift(&in.s.pitch_cd, START_RATE_CD - 1, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_POSTURE); /* heading for 5.8 beyond */
+    /* 20: where it is heading decides, lean and speed together. 4 deg off and coming up at 20 deg/s: heading for 1.6, taken */
+    ready(); in.s.roll_cd -= 600; ticks(SUP_HISTORY); drift(&in.s.roll_cd, 200, START_RATE_TICKS); CHECK_EQ(start(), 0);
+    /* 3 deg off and leaving at 20 deg/s: heading for 5.4, not taken */
+    ready(); in.s.roll_cd += 100; ticks(SUP_HISTORY); drift(&in.s.roll_cd, 200, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_POSTURE);
+    /* front to back the body falls more slowly: 2 deg in 0.1 s count for 2.8 */
+    ready(); in.s.pitch_cd += 20; ticks(SUP_HISTORY); drift(&in.s.pitch_cd, 200, START_RATE_TICKS); CHECK_EQ(start(), 0);          /* 2.2 + 2.8 = 5.0 */
+    ready(); in.s.pitch_cd += 30; ticks(SUP_HISTORY); drift(&in.s.pitch_cd, 200, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_POSTURE);
+    /* further than 8 deg off it is not taken, wherever it is heading */
+    ready(); in.s.roll_cd -= 1210; ticks(SUP_HISTORY); drift(&in.s.roll_cd, 399, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_POSTURE); /* 8.11 off, heading for 3.3 */
 
-    /* 22: every wheel below 3 */
-    ready(); in.s.fly_a = 3; CHECK_EQ(start(), REASON_START_WHEEL);
-    ready(); in.s.fly_b = -3; CHECK_EQ(start(), REASON_START_WHEEL);
-    ready(); in.s.drive = 3; CHECK_EQ(start(), REASON_START_WHEEL);
-    ready(); in.s.fly_a = 2; in.s.fly_b = -2; in.s.drive = -2; CHECK_EQ(start(), 0);
+    /* 22: every wheel below 8 (2.4.0; 3 before) */
+    ready(); in.s.fly_a = START_WHEEL; CHECK_EQ(start(), REASON_START_WHEEL);
+    ready(); in.s.fly_b = -START_WHEEL; CHECK_EQ(start(), REASON_START_WHEEL);
+    ready(); in.s.drive = START_WHEEL; CHECK_EQ(start(), REASON_START_WHEEL);
+    ready(); in.s.fly_a = 7; in.s.fly_b = -7; in.s.drive = -7; CHECK_EQ(start(), 0);
 
     /* 25: saving */
     ready(); sup.saving = true; CHECK_EQ(start(), REASON_START_SAVING);
@@ -258,8 +303,8 @@ static void test_start_checks(void)
     }
 
     /* Which reason shows when several apply (bench tests B6 and B8 depend on it). */
-    ready(); lying(); ticks(START_MOVE_TICKS); CHECK_EQ(start(), REASON_START_POSTURE);            /* B8: lying down */
-    ready(); lying(); in.s.battery_mv = 4800; ticks(START_MOVE_TICKS); CHECK_EQ(start(), REASON_START_BATTERY); /* B6: USB only */
+    ready(); lying(); ticks(SUP_HISTORY); CHECK_EQ(start(), REASON_START_POSTURE);            /* B8: lying down */
+    ready(); lying(); in.s.battery_mv = 4800; ticks(SUP_HISTORY); CHECK_EQ(start(), REASON_START_BATTERY); /* B6: USB only */
     ready(); lying(); in.s.battery_mv = 4800; ticks(START_LINK_TICKS + 1);
     sup_button_click(&sup); tick(); CHECK_EQ(sup.reason, REASON_START_NO_LINK);                   /* B8: button, no link */
 
@@ -398,7 +443,7 @@ static void test_gates(void)
     tick();
     CHECK(sup_may_enter_update(&sup)); CHECK(sup_begin_write(&sup));
     CHECK(!sup_begin_write(&sup)); CHECK(!sup_may_enter_update(&sup)); /* one at a time */
-    upright(); ticks(START_MOVE_TICKS + 1); CHECK_EQ(start(), REASON_START_SAVING);
+    upright(); ticks(SUP_HISTORY + 1); CHECK_EQ(start(), REASON_START_SAVING);
     sup_end_write(&sup); CHECK_EQ(start(), 0);
     lying(); CHECK(!sup_begin_write(&sup)); CHECK(!sup_may_enter_update(&sup)); /* never with the motors on */
     /* a wheel turning is not still */
@@ -470,6 +515,7 @@ int main(void)
 {
     test_power_on();
     test_start_checks();
+    test_start_waits();
     test_stop();
     test_dead_man();
     test_direction();

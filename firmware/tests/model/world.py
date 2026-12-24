@@ -212,7 +212,7 @@ def flatten(params: dict) -> list[float]:
     return [*side["fa"], *side["fb"], *(side[k] for k in SIDE), *(pitch.get(k, 0.0) for k in PITCH), *(pitch.get(k, -1.0) for k in BELT), *(sense[k] for k in SENSE),
             *(place[k] for k in PLACE), SENSOR_HEIGHT_M, METRES_PER_DRIVE_COUNT, ACCEL_NOISE_COUNTS, *GYRO_BIAS_COUNTS,
             *(params.get("body", {}).get(k, -1.0) for k in BODY), *side.get("rise", (0.0, 0.0)), *side.get("vib", (0.0, 0.0, 0.0)), *pitch.get("sway", (0.0, 0.0)), *(*pitch.get("tyre", (0.0, 1.0)), 0.0)[:3], *side.get("patch", (0.0,) * 5), *sense.get("unrest", (0.0, 0.0, 0.0)), *sense.get("wander", (0.0, 0.0, 0.0)),
-            *sense.get("tilt", (0.0, 0.0))]
+            *sense.get("tilt", (0.0, 0.0)), side.get("kyv_most", 0.0)]
 
 
 def clamp(x: float) -> int:

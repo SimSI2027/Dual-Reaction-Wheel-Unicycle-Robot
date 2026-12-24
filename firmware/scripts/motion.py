@@ -45,20 +45,26 @@ from monte_carlo import fwcore, scenario  # noqa: E402
 GO = test_pattern.GO
 M = 6.652e-5                      # metres a drive count
 PER_METRE = (105.0, 190.0)        # A + B units the reaction wheels paid for a metre forward on 2026-12-23
+PER_SECOND = (6.0, 9.5)           # flight 1 (2026-12-24): what they paid for a second of rolling, forward +, back -: 6.9 to 8.0 in nine legs, the same at 0.10, 0.2 and
+TWIST_MOST = 5.0                  # 0.26 m/s. So the twist grows with the wheel's speed only up to this many counts a tick (0.07 m/s) and is one size beyond
 FLOOR = 0.5                       # of the fitted tyre's hold ...
 REACH, COUNTS, VISCOUS = 0.6, 6.0, 0.25   # ... of the twist at which it holds that, of the rolling that lets a twist go, of what it takes for each deg/s (fit_flight.py)
 TURNS = (90, -90, 45, -45, 15, -15)
-TURN_NAMES = ("0 wound up", "1 at once", "2 rolling", "3 kept")
-DRIVE_NAMES = ("0 walk", "1 stride", "2 run, holds its line", "3 run, keeps its speed")
+TURN_NAMES = ("0 kept", "1 kept, rolling", "2 kept, soft", "3 kept, soft, rolling")   # 2.4.0: every turning law keeps its wheels (flight 1: 6 of 6)
+DRIVE_NAMES = ("0 walk", "1 dash", "2 run, holds its line", "3 run, keeps its speed")
 CHOSEN_AT = 3.0
 CUSHION = 3000.0                  # deg/s2 a metre: a cushion at the body's front (scenario.py, "wall")
 
 
-def flight_robot(number: int, floor: float = FLOOR, reach: float = REACH, counts: float = COUNTS, viscous: float = VISCOUS, per_metre: tuple = PER_METRE):
+def flight_robot(number: int, floor: float = FLOOR, reach: float = REACH, counts: float = COUNTS, viscous: float = VISCOUS, per_metre: tuple | None = None):
     """A bench robot without a cable, with the flight's rolling push and floor. The constants can be given: fit_flight.py holds them against the flight."""
     p, extra = test_pattern.bench_robot(number)
     own = np.random.default_rng(910000 + number)
-    p["side"]["kyv"] = float(own.uniform(*per_metre)) / 29.0   # 29: s2 a metre x deg/s2 per unit/s2 (kz 2.6, a count a tick is 0.0133 m/s)
+    if per_metre is not None:                                # the model until flight 1: a twist for each metre, whatever the speed (fit_flight.py holds it against 2026-12-23)
+        p["side"]["kyv"] = float(own.uniform(*per_metre)) / 29.0   # 29: s2 a metre x deg/s2 per unit/s2 (kz 2.6, a count a tick is 0.0133 m/s)
+    else:                                                    # flight 1: a twist of one size while it rolls. 2.6: deg/s2 for a unit/s2 of A + B (kz)
+        p["side"]["kyv"] = float(own.uniform(*PER_SECOND)) * 2.6 / TWIST_MOST
+        p["side"]["kyv_most"] = TWIST_MOST
     patch = list(p["side"]["patch"])
     patch[0] *= floor * float(own.uniform(0.85, 1.15))
     patch[1] *= reach
@@ -187,16 +193,25 @@ def _turns(*degrees: int) -> list[dict]:
     return [{"turn": d} for d in degrees]
 
 
-# The app's TestPattern.Flight (app/src/BalanceControl.Core/Safety/TestPattern.cs), step for step. Change both together.
+# The app's TestPattern.FlightDay (app/src/BalanceControl.Core/Safety/TestPattern.cs), step for step. Change both together.
+# 2.4.0 (the owner's order F8): four runs that use their 420 s, in place of flight 1's five that he picked up 13 times for.
+def _there_and_back(seconds: float, rest: float = 3) -> list[dict]:
+    return [_go(seconds, "forward"), {"stand": rest}, _go(seconds, "back"), {"stand": rest}]
+
+
+def _round(seconds: float) -> list[dict]:
+    return [_go(seconds, "forward"), {"stand": 2}, *_turns(90, 90), _go(seconds, "forward"), {"stand": 2}, *_turns(90, 90)]
+
+
 FLIGHT = {
-    "Flight: turns": [{"stand": 8}, *(x for law in range(4) for x in (_law(law, 0), *_turns(90, -90, 45, -45, 90, -90), {"stand": 4})), _law(1, 1), {"stand": 3}],
-    "Flight: drives": [{"stand": 8}, *(x for law in range(4) for x in (_law(1, law), _go(8, "forward"), {"stand": 4}, _go(8, "back"), {"stand": 4})),
-                       *(x for law in range(1, 4) for x in (_law(1, law), _go(8, "forward"), {"stand": 3}, *_turns(90, 90), _go(8, "forward"), {"stand": 3}, *_turns(90, 90), {"stand": 3})),
-                       _law(1, 1), {"stand": 3}],
-    "Flight: curves": [{"stand": 8}, *(x for law in range(1, 4) for x in (_law(1, law), _go(5, "forward_left"), {"stand": 5}, _go(5, "forward_right"), {"stand": 5})),
-                       _law(1, 1), _go(4, "back_left"), {"stand": 5}, _go(4, "back_right"), {"stand": 5}, _go(12, "forward_left"), {"stand": 5}],
-    "Flight: roam": [{"stand": 8}, _law(3, 1), {"roam": 330}, {"stand": 5}, _law(1, 1), {"stand": 3}],
-    "Flight: roam, fast": [{"stand": 8}, _law(3, 3), {"roam": 330}, {"stand": 5}, _law(1, 1), {"stand": 3}],
+    "Flight: turns and drives": [{"stand": 6}, *(x for law in range(4) for x in (_law(law, 1), *_turns(90, -90, 45, -45, 90, -90), {"stand": 3})),
+                                 *(x for law in (1, 2, 3, 0) for x in (_law(0, law), *_there_and_back(8))), _law(0, 0), {"stand": 2}],
+    "Flight: long drives": [{"stand": 6}, *(x for law in (1, 2, 3) for x in (_law(0, law), *_there_and_back(12))),
+                            *(x for law in (1, 2, 3) for x in (_law(0, law), *_round(10))), _law(0, 0), *_there_and_back(10), _law(2, 1), *_round(8), _law(0, 0), {"stand": 2}],
+    "Flight: curves and roam": [{"stand": 6}, *(x for law in (1, 2, 3) for x in (_law(0, law), _go(5, "forward_left"), {"stand": 4}, _go(5, "forward_right"), {"stand": 4})),
+                                _law(0, 1), _go(4, "back_left"), {"stand": 4}, _go(4, "back_right"), {"stand": 4}, _go(12, "forward_left"), {"stand": 4},
+                                {"roam": 240}, {"stand": 4}, _law(0, 0), {"stand": 2}],
+    "Flight: the wall": [{"stand": 6}, _law(0, 2), {"roam": 170}, {"stand": 4}, _law(2, 3), {"roam": 150}, {"stand": 4}, _law(0, 0), {"stand": 2}],
 }
 ROOM = (4.0, 2.0)                 # m: the floor a roam is rehearsed on, long the way the robot faces and wide to its sides, cushions all round ...
 ROOM_AT = (0.9, 0.0)              # ... and where it begins: a metre from the wall ahead
@@ -221,7 +236,7 @@ def one_flight(number: int, late: float, name: str) -> dict:
 
     p, extra = flight_robot(number)
     actions = [{"at": GO, "do": "start"}, {"at": GO, "do": "hold", "value": False}, {"at": GO + 1.0, "do": "pattern", "steps": FLIGHT[name]}]
-    if "roam" in name:
+    if any("roam" in step for step in FLIGHT[name]):
         actions.append({"at": GO + 0.5, "do": "room", "long": ROOM[0], "wide": ROOM[1], "start": ROOM_AT, "soft": CUSHION})
     rec = scenario.play(monte_carlo.FIRMWARE[0], {"title": name, "duration_s": GO + RUN_MOST, "robot": {}, "actions": actions}, stop_after_run=1.0, params=p,
                         roll=p["place"]["roll_balance"] + extra["start"][0], pitch=p["place"]["pitch_balance"] + extra["start"][1], delay_ticks=late / 5, seed=number)

@@ -26,6 +26,13 @@ SIDE = ('lagf', 'w2r', 'tk', 'tr', 'kr', 'dr', 'kz', 'cz', 'dz', 'czv', 'kyr', '
 PITCH = ('w2', 'c', 'cv', 'kv', 'tau', 'us', 'uc', 'vs', 'lag', 'ta', 'cu', 'ng', 'play')
 BELT = ('kv', 'tau', 'us', 'uc', 'vs', 'lag', 'ta', 'slack', 'coast', 'stretch', 'c', 'cv', 'free')
 
+def twisting(side, v):
+    """The speed the rolling wheel's twist (kyv) answers to. Flight 1 (2026-12-24): rolling winds the reaction wheels by the second, the same at 0.10, 0.20 and
+    0.26 m/s, so the twist grows with the speed only up to side['kyv_most'] counts a tick and stays there. Without that entry, or with 0: as before, no bound."""
+    most = side.get('kyv_most', 0.)
+    return np.clip(v, -most, most) if most > 0 else v
+
+
 def driver(acts, u, rise):
     """A reaction wheel's driver, one tick: what it acts on, from what it acted on and the command now (PWM). The size follows a larger
     command by `rise` PWM a tick and a smaller one at once; after a reversal it begins at nothing. rise <= 0: it follows at once (the
@@ -102,7 +109,7 @@ def side_step(P, st, ua, ub, en, v=0., sub=2, hold=0., push_r=0., push_y=0., flo
         sa, aa = fly_step(P['fa'], sa, ua, en, h)
         sb, ab = fly_step(P['fb'], sb, ub, en, h)
         acc_r = P['w2r'] * (r - P['tk'] * np.clip(r, -P['tr'], P['tr'])) + P['kr'] * (aa - ab) - P['dr'] * wr + P['kyr'] * wy * (sa + sb) / 100 + push_r
-        drive = -P['kz'] * (aa + ab) + P['kyv'] * v + push_y
+        drive = -P['kz'] * (aa + ab) + P['kyv'] * twisting(P, v) + push_y
         cz = floor * P['cz'] / (1 + P['czv'] * np.abs(v)); dz = floor * P['dz']
         if 'patch' in P: z, held, dz = patch(P, dict(wy=wy, patch_z=z), v, h, floor); drive = drive + held; cz = 0.
         stuck = (np.abs(wy) < .5) & (np.abs(drive) < cz)
@@ -247,7 +254,7 @@ def full_step(S, P, B, side, pitch, ua, ub, uc, en, hold=0., push_r=0., push_y=0
         v = p['vb' if belt else 'vm']; r, wr, wy = s['r'], s['wr'], s['wy']
         if air: v = am = more = 0.
         extra = (-S['w2r'] * S['tk'] * np.clip(r, -S['tr'], S['tr']) - S['dr'] * wr + S['kyr'] * wy * (s['sa'] + s['sb']) / 100 + push_r,
-                 more + push_p, S['kyv'] * v + push_y)
+                 more + push_p, S['kyv'] * twisting(S, v) + push_y)
         coulomb, viscous = floor * S['cz'] / (1 + S['czv'] * abs(v)), floor * S['dz']
         if 'patch' in S:
             s['patch_z'], held, viscous = patch(S, s, v, h, floor); coulomb = 0.; extra = (*extra[:2], extra[2] + held)

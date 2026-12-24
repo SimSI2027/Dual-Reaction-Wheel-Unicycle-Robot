@@ -8,7 +8,7 @@ It decides:   the firmware's host tests with the simulated balance and the repla
               that the programs for the chip link and fit (build_target.py),
               the app's tests (dotnet test), with the single write path and the stops among them,
               the toolkit's tests (pytest).
-It informs:   motion.py, the laws of 2.3.0 on a few simulated robots: its figures are printed and never fail the suite.
+It informs:   motion.py, the laws of 2.4.0 on a few simulated robots: its figures are printed and never fail the suite.
 
 The long campaigns (hundreds of robots, faults, ten minutes at a stretch) run every night in CI (.github/workflows/campaign.yml). They inform,
 and block nothing. Steps that do not depend on each other run side by side; the exit status is 0 only if every deciding step passed.

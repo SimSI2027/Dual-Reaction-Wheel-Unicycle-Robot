@@ -238,6 +238,7 @@ enum { BB_KIND_END = 1, BB_KIND_START = 2, BB_KIND_TURN = 3, BB_KIND_BUMP = 4, B
 #define BB_FRAME_NOTE   0xC4u
 #define BB_FETCH_ALL    0x00FFu      /* command 62's argument: every slot, the end first; 0 to 5: one slot; BB_FETCH_STOP: enough */
 #define BB_FETCH_STOP   0x0100u
+#define BB_FETCH_HAVE   0x00FDu      /* 2.4.0: "I hold this run's box": the flag that it waits goes out. A slot that broke off is asked for again by its number */
 typedef struct {
     int32_t  roll_cd, pitch_cd, heading_cd;
     int16_t  enc_fly_a, enc_fly_b, enc_drive;
@@ -252,6 +253,7 @@ void     bb_tick(const bb_in_t *in);
 bool     bb_recording(void);          /* a run, or the half second after it */
 bool     bb_fetch(uint16_t which);    /* command 62; false: recording, or no such slot */
 bool     bb_fetching(void);
+bool     bb_waits(void);              /* 2.4.0: a run's box is there and no app has said it holds it (flag 8192) */
 uint16_t bb_fetch_take(uint8_t *dst, uint16_t max); /* main loop, the tick locked out: whole frames; returns the bytes */
 
 #endif

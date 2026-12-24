@@ -121,7 +121,7 @@ value 0, no reflection, no final XOR: CRC-8/SMBUS, whose check value for the ASC
 | `50` | `0x5550` | restart into the update bootloader ([07-bootloader.md](07-bootloader.md)) | motors off, lying still for 2 s |
 | `60` | 0 | show [page 5](#page-5-all-flags) *(owner's decision Q14, 2026-12-14)*. Neither sets nor clears flag 128. *(2.0.4)* Sent again within a second while page 5 is shown: the next level of the [fast data](#fast-data-bluetooth) (PR-19) | always |
 | `61` | 0 | show [page 6](#page-6-the-drive-belt) *(owner's work order S5, 2026-12-15)*. Neither sets nor clears flag 128 | always |
-| `62` | 0 to 5: one slot; `0x00FF`: every slot, the end of the run first; `0x0100`: enough | send what the [black box](#the-black-box-bluetooth) kept of the last run *(F7, 2.3.0; PR-22)*. Reads only | motors off, and the half second after a run recorded |
+| `62` | 0 to 5: one slot; `0x00FF`: every slot, the end of the run first; `0x0100`: enough; `0x00FD`: "I hold this run's box" *(F8, 2.4.0)* | send what the [black box](#the-black-box-bluetooth) kept of the last run *(F7, 2.3.0; PR-22)*. Reads only | motors off, and the half second after a run recorded |
 | `63` | turning law × 16 + driving law, each 0 to 3 | which of the laws aboard is used *(F7, 2.3.0; PR-23, [CT-22](03-control.md))*, RAM, back to 0 0 at power-on | motors off; or running with the stick released, standing between two moves |
 | other | | ignored, flag 128 | |
 
@@ -190,6 +190,7 @@ A:<roll>B:<pitch>C:<volts>VD:<fly A>E:<fly B>F:<drive>G<g>H<h>I<i>J<j>K<k>;
 | 1024 | trial firmware, not yet confirmed (*new*, BL-4) |
 | 2048 | the bootloader went back to the previous firmware (*new*, 07-bootloader) |
 | 4096 | a drive ended by itself: a wall was felt, or the reaction wheels were used up; until the stick is released (*F7, 2.3.0*, CT-23) |
+| 8192 | the black box of the last run waits: no app has said that it holds it (`62 0x00FD`); from the end of a run until that, or until the next run begins (*F8, 2.4.0*, PR-22) |
 
 ### Page 5: all flags
 
@@ -349,7 +350,9 @@ newer replaces it); else the oldest slot of the kind that holds most. So a run t
 | 15 | in even ticks the drive speed the plan asks for (0.25 counts a tick, signed); in odd ticks the heading still to go (degrees, signed) | |
 
 - **PR-22** *Fetching.* Command `62` is taken only with the motors off, and not in the half second after a run that slot 0 still records. It changes
-  nothing in the robot: the box stays as it is, and may be fetched again. While a fetch is under way the fast data pauses; the status line keeps its
+  nothing in the robot: the box stays as it is, and may be fetched again. *(F8, 2.4.0: the box is kept until the next run begins, over a lost link, a new
+  connection and a start that is not taken; flag 8192 says that it waits, until `62 0x00FD`. A fetch that broke off goes on with the slot it broke in: the app asks
+  for one slot at a time. A catch whose second the start's slot holds anyway takes no slot of its own.)* While a fetch is under way the fast data pauses; the status line keeps its
   rate and goes first, as ever (PR-20). A fetch ends by itself with its last frame, with `62 0x0100`, when the link is lost (SF-6), and when the motors come
   on: **a new run clears the box**. Everything is sent as frames of the fast data's size and checksum, so a reader of the fast data needs
   nothing new to tell them apart:

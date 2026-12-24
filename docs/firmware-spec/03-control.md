@@ -119,8 +119,14 @@ From the data pack and its model; each point shapes a requirement below.
 them on the real robot. What each is for, and what is predicted of it, is in [CONTROL.md](../firmware/CONTROL.md) and [FLIGHT-1.md](../firmware/FLIGHT-1.md).)*
 
 - **CT-22 The laws aboard.** Command `63` chooses one of four turning laws and one of four driving laws (PR-23): in RAM, 0 and 0 after power-on, and only
-  while the robot stands between two moves (no turn, no drive plan, not rolling for a turn, not at a wall) or with the motors off. Law 0 of each is
+  while the robot stands between two moves (no turn, no drive plan, not rolling for a turn, not at a wall) or with the motors off. *(Until 2.3.0:)* Law 0 of each is
   2.2.0's, tick for tick: a robot that is never told otherwise moves as 2.2.0 does.
+  - **2.4.0 (F8, from flight 1): the kept turn is the standard.** On the robot it landed a quarter turn in 1.2 s, 1.3° beyond, in one movement, 6 times of 6;
+    the three that let their wheels down went 6 to 12° beyond. So every turning law keeps its wheels now, and the four differ in two things only: *0, kept*, as flown;
+    *1, kept on a rolling tyre* (the drive wheel rolls slowly during the sweep, as the old law 2 did); *2, kept and soft* (the sweep at 84 to 96 °/s in place of the
+    fastest the floor gives, its ramps 1.4 times as long); *3, both*. The driving laws: *0, the walk*; *1, the dash* (the run that holds its line, at its top speed in
+    1.5 s instead of 2.7 s; it replaces the stride, which was slower and no straighter); *2* and *3*, the two runs as they were. After power-on: the kept turn and the walk.
+    What follows describes 2.3.0's four.
   - *Turning 0, wound up*: CT-12 as it is. *1, at once*: no wind-up when the reaction wheels can pay for the sweep from where they are; only what is
     missing is wound up. It begins with what the flight of 2026-12-23 taught about grip and creep, not with the model's. *2, rolling*: as 1, and the
     drive wheel rolls slowly the way that helps during the first sweep (a rolling tyre holds the floor less), then goes back to where it stood; the
@@ -156,6 +162,9 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   (A − B) within 24 and the drive wheel within 8, and once a wheel has gone half of its bound the law's target gives way to where the hands hold the
   body (it follows the lean at 20 a second). A wheel at a steady speed pushes nobody. **Free** (the body fell, or it is tried): the whole law, and the
   target returns to the zero at 20 °/s; that is the catch. Felt hands make the law gentle again. Then Running (SF-14 says when).
+  *(2.4.0, F8: **the catch has the wheels' full strength.** For the first 0.5 s out of the hand the opposed acceleration may be 3000 units/s² in place of 1500, and the target
+  returns at 60 °/s. On flight 1's black boxes the wheels sat at their bound in the hand for 0.2 s while the body fell from 3.9° to 5.3°, and the catch then asked for a third
+  of what the motors have. A start that is taken while the body already falls (SF-13) begins free.)*
 - What that gives on the model (`easy_start.py`; F6-LOG, part B): let go within 2° sideways or 3° front to back of its balance point every robot is
   caught and stands, at 3° sideways or 4° front to back 39 of 40; the reaction wheels are back under 20 within about 3 s in the middle and 8 s at most. With hands like the owner's,
   about three starts of four end standing.

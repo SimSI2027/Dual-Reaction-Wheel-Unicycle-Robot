@@ -70,6 +70,10 @@ typedef struct {
 /* Call at the start (the tick the motors come on), with the angles of that tick. */
 void sf_run_begin(sf_run_t *s, int32_t roll_start_cd, int32_t pitch_start_cd);
 
+/* 2.4.0: after sf_run_begin, with each lean from its zero and what it moved in the last 0.1 s (0.01 deg): a body that already leaves its zero at
+ * HELD_FALLS_CDS or faster is caught from the first tick, not felt for first. */
+void sf_run_leaving(sf_run_t *s, int32_t lean_roll_cd, int32_t moved_roll_cd, int32_t lean_pitch_cd, int32_t moved_pitch_cd);
+
 /* One tick. Returns REASON_NONE, or the reason to stop in this same tick. */
 fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in);
 

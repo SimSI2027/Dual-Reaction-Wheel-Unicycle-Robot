@@ -229,7 +229,7 @@ static void turns(void)
     e = until(EVENT_TURN_BEGUN, 1);
     CHECK(e && e->a == 1900 && e->b == 1000 && (out.flags & FLAG_TURNING));
     for (int k = 0; k < 60; k++) { world_tick(); }
-    CHECK(wheel[0] > 2.0f && wheel[1] > 2.0f); /* left: both wheels first run up the other way, slowly, while the floor holds ... */
+    CHECK(wheel[0] < -2.0f || wheel[1] < -2.0f); /* 2.4.0: every law is the kept one. Left: it sweeps at once, from where the wheels are (2.2.0 wound them up the other way first) */
     float lowest = 0.0f, fastest = 0.0f;
     e = NULL;
     for (int k = 0; k < 8000 && !e; k++) {
@@ -239,7 +239,7 @@ static void turns(void)
         e = event(EVENT_TURN_ENDED);
     }
     CHECK(e && e->b == 0 && abs(e->a - 900) <= 20 && e->c >= 1 && e->c <= 6);
-    CHECK(lowest < -10.0f);                    /* ... and then through standstill to this one */
+    CHECK(lowest < -10.0f);                    /* ... a sweep's worth */
     CHECK(fastest > 60.0f);                    /* a sweep, no creeping. (How fast at most: this floor holds too little to say. tests/model and fault_campaign.py do) */
     CHECK(!control_turning());
 

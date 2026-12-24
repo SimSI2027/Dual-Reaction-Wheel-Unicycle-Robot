@@ -35,6 +35,12 @@ void sf_run_begin(sf_run_t *s, int32_t roll_start_cd, int32_t pitch_start_cd)
     s->pitch_start_cd = pitch_start_cd;
 }
 
+void sf_run_leaving(sf_run_t *s, int32_t lean_roll_cd, int32_t moved_roll_cd, int32_t lean_pitch_cd, int32_t moved_pitch_cd)
+{
+    const int32_t roll_away = (lean_roll_cd < 0 ? -moved_roll_cd : moved_roll_cd) * 10, pitch_away = (lean_pitch_cd < 0 ? -moved_pitch_cd : moved_pitch_cd) * 10;
+    if (HELD_MOST_TICKS > 0 && (roll_away >= HELD_FALLS_CDS || pitch_away >= HELD_FALLS_CDS)) { s->stage = SF_STAGE_FREE; }
+}
+
 /* SF-8: sensor missing, frozen or jumping. */
 static bool sensor_bad(sf_run_t *s, const sf_sample_t *in)
 {
