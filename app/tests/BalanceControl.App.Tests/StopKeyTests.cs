@@ -315,7 +315,7 @@ public sealed class StopKeyTests
         var down = false;
         world.Input.SpaceDown = () => down;
         Assert.True(world.Safety.SetOpenFirmware(true));
-        world.Robot.SetFirmware(240);
+        world.Robot.SetFirmware(250);
         world.Advance(1500);
         world.Connect(unicycle: true);
         for (var i = 0; i < BalancePointCheck.Needed; i++)
@@ -339,6 +339,16 @@ public sealed class StopKeyTests
         Assert.True(begun.Success, begun.Message);
         world.Input.WatchFlight(active: false); // still held from before: not a new press
         Assert.True(world.Safety.Status.FlightOn);
+        down = false;
+        world.Input.WatchFlight(active: false);
+
+        // The owner's decision F9: with the robot not armed, a space typed into another program is none of the app's business, flight or not.
+        down = true;
+        world.Input.WatchFlight(active: false);
+        world.Advance(500);
+        Assert.True(world.Safety.Status.FlightOn);
+        Assert.Empty(world.Frames);
+        Assert.DoesNotContain(world.Journal.Snapshot(), e => e.Message.StartsWith("Emergency stop", StringComparison.Ordinal));
         down = false;
         world.Input.WatchFlight(active: false);
         Assert.True(world.Safety.Arm(DriveMode.Supervised, confirmed: true).Success);
@@ -394,6 +404,49 @@ public sealed class StopKeyTests
         Assert.False(Press(text, Key.Escape)); // Esc there stops as ever
         world.Advance(1000);
         Assert.Equal(6, world.Frames.Count);
+    });
+
+    /// <summary>
+    /// The owner's decision F9: on a flight day Enter does nothing on the Drive page, armed or not. (On flight 2 it armed a run by hand, and "Fly the
+    /// day" then did nothing.) The same press on any other day begins the countdown: the test above.
+    /// </summary>
+    [Fact]
+    public void On_a_flight_day_enter_does_nothing() => OnUiThread(world =>
+    {
+        Assert.True(world.Safety.SetCountdown(true));
+        Assert.True(world.Safety.SetOpenFirmware(true));
+        world.Robot.SetFirmware(250);
+        world.Advance(1500);
+        world.Connect(unicycle: true);
+        for (var i = 0; i < BalancePointCheck.Needed; i++)
+        {
+            world.Robot.HoldAtBalancePoint();
+            world.Advance(11000);
+            Assert.Null(world.Point.Record());
+        }
+
+        world.Robot.LayDown();
+        world.Advance(6000);
+        Assert.True(world.Safety.SetSupervised(true, confirmed: true).Success);
+        Assert.True(world.Safety.ApprovePattern(TestPattern.FlightDay[0], "I approve the flight day for 2026-12-13").Success);
+        Assert.True(world.Safety.Status.FlightDay);
+        world.Input.DrivePageActive = true;
+        Assert.Null(world.Input.PressEnterDisarmed());
+        Assert.False(world.Safety.Status.IsArmed);
+
+        var armed = world.Safety.Arm(DriveMode.Supervised, confirmed: true);
+        Assert.True(armed.Success, armed.Message);
+        world.Idle(500);
+        world.Robot.HoldAtZeros();
+        world.Idle(3000);
+        world.Input.PressEnter();
+        world.Input.RequestStart("Enter key");
+        world.Idle(3000);
+        Assert.False(world.Safety.Status.CountdownAsked);
+        Assert.False(world.Robot.State.Started);
+        Assert.Empty(world.Frames);
+        Assert.True(world.Input.HandleStopKey(Key.Space, isRepeat: false, passOn: false)); // and Space stops as ever
+        Assert.False(world.Safety.Status.IsArmed);
     });
 
     /// <summary>Space stops, so everything that Space used to tick must work with Enter.</summary>

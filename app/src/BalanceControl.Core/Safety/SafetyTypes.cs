@@ -143,6 +143,21 @@ public sealed record SafetyStatus
     /// <summary>Where that flight is, and what it waits for; null without one.</summary>
     public string? FlightText { get; init; }
 
+    /// <summary>
+    /// A flight day (the owner's decision, F9): a flight is on, or its sentence was typed today. Enter then neither starts nor arms again on
+    /// the Drive page; a flight starts and arms by itself.
+    /// </summary>
+    public bool FlightDay { get; init; }
+
+    /// <summary>Open firmware 2.5.0: the way home, how coming home ended, or where the robot says it stands from home; null when nothing is told.</summary>
+    public string? HomeText { get; init; }
+
+    /// <summary>"Come home" was asked for and is not over.</summary>
+    public bool ComingHome { get; init; }
+
+    /// <summary><see cref="SafetyController.ComeHome"/> would be taken now.</summary>
+    public bool CanComeHome { get; init; }
+
     /// <summary>The app's setting "Run again with Enter".</summary>
     public bool RunAgainOn { get; init; }
 

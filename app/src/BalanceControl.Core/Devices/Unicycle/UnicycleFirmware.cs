@@ -55,6 +55,9 @@ public static class UnicycleFirmware
     /// <summary>2.3.0 on: a drive ended by itself, at a wall or with its reaction wheels used up; cleared when the stick is released.</summary>
     public const int FlagBumped = 4096;
 
+    /// <summary>2.5.0 on: it is coming home.</summary>
+    public const int FlagHoming = 16384;
+
     /// <summary>The start was refused because the firmware is on trial.</summary>
     public const int ReasonNotConfirmed = 28;
 
@@ -109,6 +112,9 @@ public static class UnicycleFirmware
 
     /// <summary>The first open firmware that waits for the moment to start, keeps its wheels in every turn and gives its black box slot by slot (F8).</summary>
     public const int FirstThatWaits = 240;
+
+    /// <summary>The first open firmware that holds its home and comes back to it (F9; firmware-spec PR-24).</summary>
+    public const int FirstThatComesHome = 250;
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 
     /// <summary>
@@ -163,6 +169,7 @@ public static class UnicycleFirmware
             FastData = open && v[2] >= FirstWithFastData,
             Laws = open && v[2] >= FirstWithLaws,
             WaitsToStart = open && v[2] >= FirstThatWaits,
+            ComesHome = open && v[2] >= FirstThatComesHome,
             CalibrationTime = open ? OpenCalibrationTime : CalibrationTime,
             WheelLimits = open ? (v[2] >= FirstWithHigherLimits ? OpenLimits : Open200Limits) : known ? ReworkedLimits : [],
             DriveLimits = known ? ReworkedDriveLimits : [],
@@ -298,5 +305,6 @@ public static class UnicycleFirmware
         (FlagTrial, "new firmware on trial, not confirmed yet"),
         (FlagWentBack, "it went back to its previous firmware"),
         (FlagBumped, "a drive ended by itself: a wall, or the reaction wheels were used up"),
+        (FlagHoming, "it is coming home"),
     ];
 }

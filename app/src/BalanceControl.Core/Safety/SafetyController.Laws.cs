@@ -321,10 +321,11 @@ public sealed partial class SafetyController
     // ---- the choice of laws ------------------------------------------------------------------------
 
     /// <summary>
-    /// The names the plans use for the laws of 2.4.0 (docs/firmware/CONTROL.md). Flight 1 chose: the turn that keeps its wheels is the standard
-    /// and every turning law builds on it; the stride gave way to the dash. (2.3.0 had: wound up, at once, rolling, kept; walk, stride, the two runs.)
+    /// The names the plans use for the laws of 2.5.0 (docs/firmware/CONTROL.md). Flight 2 chose: the soft turn is the standard (law 0) and the
+    /// brisk one is kept beside it (law 1; 2 and 3 are the same); the rolling one is gone. (2.4.0 had: kept; kept, rolling; kept, soft; kept, soft,
+    /// rolling. 2.3.0: wound up, at once, rolling, kept; walk, stride, the two runs.)
     /// </summary>
-    public static IReadOnlyList<string> TurnLaws { get; } = ["kept", "kept, rolling", "kept, soft", "kept, soft, rolling"];
+    public static IReadOnlyList<string> TurnLaws { get; } = ["soft", "brisk", "brisk", "brisk"];
 
     public static IReadOnlyList<string> DriveLaws { get; } = ["walk", "dash", "run on its line", "run at its speed"];
 

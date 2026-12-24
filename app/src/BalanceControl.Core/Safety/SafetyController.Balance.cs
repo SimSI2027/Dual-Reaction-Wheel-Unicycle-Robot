@@ -541,6 +541,7 @@ public sealed partial class SafetyController
         _letGoOwed = false;
         _running = true;
         _runStartedAt = now;
+        ForgetHomeLocked();
         _repeats = 0;
         _runFault = null;
         _benchDayStop = null;
@@ -634,6 +635,12 @@ public sealed partial class SafetyController
         if (desired.IsNeutral && _turn is null && EvaluateLawLocked(link, now, snapshot) is { } law)
         {
             return law;
+        }
+
+        // Open firmware 2.5.0: "come home", in place of a "released" as well; a direction ends it.
+        if (_turn is null && EvaluateHomeLocked(link, now, snapshot, desired) is { } home)
+        {
+            return home;
         }
 
         // In place of a "released", as a turn's page 5 is; never while a direction is asked for or a turn is under way.

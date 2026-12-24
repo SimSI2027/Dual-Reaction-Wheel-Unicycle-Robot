@@ -71,7 +71,7 @@ public sealed class FlightApprovalStoreTests : IDisposable
     public void A_flight_goes_on_from_the_chosen_run()
     {
         Assert.Equal(TestPattern.FlightDay, RunViewModel.FlightFrom(TestPattern.FlightDay[0].Name));
-        Assert.Equal(TestPattern.FlightDay.Skip(1), RunViewModel.FlightFrom("Flight: long drives"));
+        Assert.Equal(TestPattern.FlightDay.Skip(1), RunViewModel.FlightFrom(TestPattern.FlightDay[1].Name));
         Assert.Equal(TestPattern.FlightDay, RunViewModel.FlightFrom("Flight: turns")); // a pattern of another day: the whole list
     }
 }

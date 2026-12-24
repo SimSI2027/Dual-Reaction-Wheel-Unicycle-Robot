@@ -22,6 +22,12 @@ public enum PatternAction
     /// released, 90° left, and again; legs long and short in turn.
     /// </summary>
     Roam,
+
+    /// <summary>
+    /// Open firmware 2.5.0: "come home". The robot turns towards the place its hands let it go in, drives there and turns to the direction it
+    /// began in; the step is over when the robot says so.
+    /// </summary>
+    Home,
 }
 
 /// <summary>One step of a test pattern.</summary>
@@ -36,6 +42,7 @@ public sealed record PatternStep(PatternAction Action, TimeSpan For = default, i
         PatternAction.Drive => string.Create(CultureInfo.CurrentCulture, $"{(Amount > 0 ? "forward" : "back")}{(Side > 0 ? " left" : Side < 0 ? " right" : string.Empty)} {For.TotalSeconds:0} s"),
         PatternAction.Law => $"laws: {SafetyController.LawText(Amount)}",
         PatternAction.Roam => string.Create(CultureInfo.CurrentCulture, $"roam {For.TotalSeconds:0} s"),
+        PatternAction.Home => "come home",
         _ => string.Create(CultureInfo.CurrentCulture, $"{Math.Abs(Amount) / 10}° {(Amount > 0 ? "left" : "right")}"),
     };
 }
@@ -53,7 +60,10 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     public string? Approval { get; init; }
 
     /// <summary>It uses what only the open firmware 2.3.0 has: a choice of laws, a curve, or roam.</summary>
-    public bool NeedsLaws => Steps.Any(s => s.Action is PatternAction.Law or PatternAction.Roam || s.Side != 0);
+    public bool NeedsLaws => Steps.Any(s => s.Action is PatternAction.Law or PatternAction.Roam or PatternAction.Home || s.Side != 0);
+
+    /// <summary>It comes home: only the open firmware 2.5.0 holds its home.</summary>
+    public bool NeedsHome => Steps.Any(s => s.Action is PatternAction.Home);
 
     /// <summary>The sentence the owner types on this day, or null for a pattern that needs none.</summary>
     public string? ApprovalFor(DateOnly day) => Approval is null ? null : string.Create(CultureInfo.InvariantCulture, $"{Approval} {day:yyyy-MM-dd}");
@@ -238,14 +248,71 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
         Approval = FlightApproval,
     };
 
-    /// <summary>What a flight that runs itself flies, in this order (docs/firmware/FLIGHT-2.md): four pick-ups in place of flight 1's thirteen.</summary>
-    public static IReadOnlyList<TestPattern> FlightDay { get; } = [FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall];
+    private static readonly PatternStep ComeHome = new(PatternAction.Home);
 
-    /// <summary>With battery left after <see cref="FlightDay"/>: run 1 again (the owner, for flight 2, 2026-12-24; run 3 as well, until its curve crashed that day).</summary>
-    public static IReadOnlyList<TestPattern> FlightDayAgain { get; } = [FlightTurnsAndDrives];
+    private static PatternStep[] Turns(params int[] degrees) => [.. degrees.Select(Turn)];
 
-    /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then the single ones of flight 1.</summary>
-    public static IReadOnlyList<TestPattern> Flight { get; } = [.. FlightDay, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
+    /// <summary>
+    /// docs/firmware/FLIGHT-3.md, run 1 (the owner's order F9, 2026-12-24; open firmware 2.5.0): the 24 turns of flight 2's run 1, six with each
+    /// turning law in turn (soft, brisk, soft, brisk): 90° left and right, 45° left and right, 90° left and right. Then it comes home. The
+    /// tape on the floor and the phone say where it stands and which way it faces after them.
+    /// </summary>
+    public static TestPattern Flight3Turns { get; } = new("Flight 3: turns", TimeSpan.FromSeconds(420), 3,
+    [
+        Stand(6),
+        .. new[] { 0, 1, 0, 1 }.SelectMany(law => (PatternStep[])[Laws(law, 1), .. Turns(90, -90, 45, -45, 90, -90), Stand(3)]),
+        ComeHome, Stand(4),
+    ])
+    {
+        Approval = FlightApproval,
+    };
+
+    /// <summary>
+    /// Run 2: there and back along the floor (4 s of the dash, a good metre), a quarter turn, there and back across it, the quarter turn back;
+    /// then a leg with the run that holds its line, round in two quarter turns, the leg back. Then it comes home. The run is never backed.
+    /// </summary>
+    public static TestPattern Flight3ThereAndBack { get; } = new("Flight 3: there and back", TimeSpan.FromSeconds(420), 3,
+    [
+        Stand(6), Laws(0, 1), .. ThereAndBack(4), Turn(90), .. ThereAndBack(4), Turn(-90), Laws(0, 2), Go(4, 1), Stand(1),
+        Turn(90), Turn(90), Go(4, 1), Stand(2), ComeHome, Stand(4),
+    ])
+    {
+        Approval = FlightApproval,
+    };
+
+    /// <summary>Run 3: a square of four legs and four quarter turns to the left, then 45° left and a leg away from it. Then it comes home.</summary>
+    public static TestPattern Flight3Square { get; } = new("Flight 3: the square", TimeSpan.FromSeconds(420), 3,
+    [
+        Stand(6), Laws(0, 1),
+        .. Enumerable.Range(0, 4).SelectMany(_ => new[] { Go(4, 1), Stand(1), Turn(90), Stand(1) }),
+        Turn(45), Stand(1), Go(4, 1), Stand(2), ComeHome, Stand(4),
+    ])
+    {
+        Approval = FlightApproval,
+    };
+
+    /// <summary>
+    /// Run 4: the wall, on purpose. It faces the wall 1.5 m ahead and drives at it with the run that holds its line (it slows to a walk where
+    /// it has come far); it feels the wall, lets go, rolls back and stands; turns round, roams for 45 s (legs of 5 and 2.5 s, quarter turns to
+    /// the left). Then it comes home.
+    /// </summary>
+    public static TestPattern Flight3RoamAndWall { get; } = new("Flight 3: roam and the wall", TimeSpan.FromSeconds(420), 3,
+    [
+        Stand(6), Laws(0, 2), Go(14, 1), Stand(3), Turn(90), Turn(90), Roam(45), Stand(3), ComeHome, Stand(4),
+    ])
+    {
+        Approval = FlightApproval,
+    };
+
+    /// <summary>What a flight that runs itself flies, in this order (docs/firmware/FLIGHT-3.md): four runs, each ends with "come home".</summary>
+    public static IReadOnlyList<TestPattern> FlightDay { get; } = [Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall];
+
+    /// <summary>Flown after <see cref="FlightDay"/> while the battery lasts: nothing (the owner's order F9: four runs, at most 30 minutes of his time).</summary>
+    public static IReadOnlyList<TestPattern> FlightDayAgain { get; } = [];
+
+    /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then flight 2's four and the single ones of flight 1.</summary>
+    public static IReadOnlyList<TestPattern> Flight { get; } =
+        [.. FlightDay, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
 
     private const int UnicycleLaws = Devices.Unicycle.UnicycleFrameCodec.LawsEach;
 

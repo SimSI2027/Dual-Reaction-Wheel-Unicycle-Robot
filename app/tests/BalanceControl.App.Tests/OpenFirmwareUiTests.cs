@@ -139,7 +139,7 @@ public sealed class OpenFirmwareUiTests
     public void A_stop_key_says_where_it_came_from()
     {
         var input = Sources.Read("Services/InputService.cs");
-        Assert.Contains("_safety.EmergencyStop(StopSource(key))", input, StringComparison.Ordinal);
+        Assert.Contains("_safety.EmergencyStop(StopSource(key), space: key == Key.Space)", input, StringComparison.Ordinal);
         Assert.Contains("window.Activated +=", input, StringComparison.Ordinal);
         Assert.Contains("after the window came to the front", input, StringComparison.Ordinal);
     }

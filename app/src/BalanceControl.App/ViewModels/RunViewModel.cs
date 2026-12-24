@@ -207,10 +207,10 @@ public sealed partial class RunViewModel : ObservableObject
     public string FlyTheDayLabel => Live.FlightOn ? "End the flight" : "Fly the day";
 
     public string FlyTheDayHelp => "One click: the app arms once with the checklist, then flies "
-        + string.Join(", ", TestPattern.FlightDay.Select(p => p.Name["Flight: ".Length..])) + " by itself. You only stand the robot up and let go. Space ends it.";
+        + string.Join(", ", TestPattern.FlightDay.Select(p => p.Name[(p.Name.IndexOf(": ", StringComparison.Ordinal) + 2)..])) + " by itself; each run ends with \"come home\". You only stand the robot up and let go. Space stops a run and ends the flight.";
 
     /// <summary>
-    /// The flight that runs itself (the owner's order F8): the list of docs/firmware/FLIGHT-2.md, one run after the other, with no question
+    /// The flight that runs itself (the owner's order F8): the list of docs/firmware/FLIGHT-3.md, one run after the other, with no question
     /// between them. The safety controller refuses it without the day's sentence, supervised verification and an open firmware with laws.
     /// </summary>
     [RelayCommand]
@@ -351,6 +351,18 @@ public sealed partial class RunViewModel : ObservableObject
             TurnMessage = result.Success ? null : result.Message;
             Live.Refresh();
         }
+    }
+
+    /// <summary>Why "come home" was not taken.</summary>
+    [ObservableProperty] public partial string? HomeMessage { get; set; }
+
+    /// <summary>Open firmware 2.5.0: from wherever it stands, back to where the hands let go, facing as it did then. The safety controller refuses with the reason.</summary>
+    [RelayCommand]
+    private void ComeHome()
+    {
+        var result = _safety.ComeHome("button");
+        HomeMessage = result.Success ? null : result.Message;
+        Live.Refresh();
     }
 
     [RelayCommand]

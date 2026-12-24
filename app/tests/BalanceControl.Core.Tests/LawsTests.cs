@@ -326,14 +326,15 @@ public sealed class LawsTests
         Assert.True(rig.Safety.SetPattern(TestPattern.FlightRoamFast).Success);
         Assert.False(TestPattern.BenchDay6.NeedsLaws || TestPattern.DataDay.NeedsLaws);
 
-        // No step of a flight pattern is anything but: stand, a direction, a fixed turn, a law that exists, roam.
+        // No step of a flight pattern is anything but: stand, a direction, a fixed turn, a law that exists, roam, come home.
         foreach (var step in TestPattern.Flight.SelectMany(p => p.Steps))
         {
             Assert.True(step.Action switch
             {
                 PatternAction.Turn => UnicycleFrameCodec.Turns.Contains(step.Amount),
                 PatternAction.Law => (step.Amount >> 4) < 4 && (step.Amount & 15) < 4,
-                PatternAction.Drive => Math.Abs(step.Amount) == 1 && Math.Abs(step.Side) <= 1 && step.For <= TimeSpan.FromSeconds(12),
+                PatternAction.Drive => Math.Abs(step.Amount) == 1 && Math.Abs(step.Side) <= 1 && step.For <= TimeSpan.FromSeconds(14),
+                PatternAction.Home => step.For == TimeSpan.Zero && step.Amount == 0,
                 _ => step.For > TimeSpan.Zero,
             }, step.Text);
         }
@@ -349,7 +350,7 @@ public sealed class LawsTests
         string[] six = ["turn_left_90", "turn_right_90", "turn_left_45", "turn_right_45", "turn_left_90", "turn_right_90"];
         Assert.Equal(["law_00", .. six, "law_10", .. six, "law_20", .. six, "law_30", .. six, "law_11"], Order(rig));
         Assert.Equal(0x11, rig.Laws);
-        Assert.Equal("turns kept, rolling, drives dash", rig.Safety.Status.Laws); // the names of 2.4.0
+        Assert.Equal("turns brisk, drives dash", rig.Safety.Status.Laws); // the names of 2.5.0
         Assert.Contains("run 1 of 3", rig.Safety.Status.PatternText, StringComparison.Ordinal);
         Assert.Equal(StoppedBy.App, rig.Safety.Status.LastRun!.By);
         Assert.Contains(rig.Journal.Snapshot(), e => e.Message == "Fast data stays at 25 a second"); // flight 1: at 50 the link lost answers

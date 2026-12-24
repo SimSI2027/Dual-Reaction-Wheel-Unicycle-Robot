@@ -25,6 +25,23 @@ public sealed record BlackBoxStatus(long Frames, long Fetches, int Records)
     public long Ends { get; init; }
 }
 
+/// <summary>
+/// What an open firmware 2.5.0 tells of its home in a run (firmware-spec PR-24): the place and the direction its hands let it go in, kept by
+/// the robot itself. All of it is the robot's own count, from its wheel and its gyro: it cannot see the floor.
+/// </summary>
+/// <param name="Ahead">Metres it stands ahead of home, as home faces; null until told.</param>
+/// <param name="Left">Metres to the left of home.</param>
+/// <param name="Faces">Degrees it faces away from home's direction, positive = left; null until told.</param>
+/// <param name="Course">Degrees its course is away from home's direction: where it means to face.</param>
+/// <param name="Arrivals">How often it said "home" in this connection.</param>
+/// <param name="ArrivedOff">Metres from home when it last said so.</param>
+/// <param name="ArrivedFaces">Degrees off home's direction then.</param>
+public sealed record HomeStatus(double? Ahead, double? Left, double? Faces, double? Course, long Arrivals, double ArrivedOff, double ArrivedFaces)
+{
+    /// <summary>Metres from home in a straight line; null until its place was told.</summary>
+    public double? Away => Ahead is { } x && Left is { } y ? Math.Sqrt((x * x) + (y * y)) : null;
+}
+
 /// <summary>One notification: its bytes as hex and the packets it completed.</summary>
 public sealed record NotificationReceived(string Hex, IReadOnlyList<TelemetryPacket> Packets);
 
@@ -55,6 +72,9 @@ public sealed record TelemetrySnapshot
     public FastNoteFrame? Note { get; init; }
 
     public long NoteCount { get; init; }
+
+    /// <summary>Open firmware 2.5.0: where the robot says it is from home; null until it told. Its notes of that are not counted in <see cref="NoteCount"/>.</summary>
+    public HomeStatus? Home { get; init; }
 
     /// <summary>The faster of the two balancing actuators, without sign.</summary>
     public int? WheelPeak => Wheel is { } a ? Math.Max(Math.Abs(a), Math.Abs(WheelB ?? 0)) : null;
@@ -139,6 +159,7 @@ public sealed class TelemetryMonitor
     private (int Slot, int Frames, int Got)? _boxSlot;
     private FastNoteFrame? _note;
     private long _noteCount;
+    private HomeStatus? _home;
 
     /// <summary>A data frame older than this means the robot no longer sends them (at 25 a second they are 40 ms apart).</summary>
     public static readonly TimeSpan FastDataMaxAge = TimeSpan.FromMilliseconds(600);
@@ -209,6 +230,7 @@ public sealed class TelemetryMonitor
             (_boxWhole, _boxSlot) = (0, null);
             _boxRecords = 0;
             _note = null;
+            _home = null;
         }
 
         Cleared?.Invoke(this, EventArgs.Empty);
@@ -333,6 +355,15 @@ public sealed class TelemetryMonitor
                 }
 
                 break;
+            case FastNoteFrame { What: FastNoteFrame.Place } place:
+                _home = (_home ?? NoHome) with { Ahead = place.A / 100.0, Left = place.B / 100.0 };
+                break;
+            case FastNoteFrame { What: FastNoteFrame.Faces } faces:
+                _home = (_home ?? NoHome) with { Faces = faces.A / 10.0, Course = faces.B / 10.0 };
+                break;
+            case FastNoteFrame { What: FastNoteFrame.HomeReached } reached:
+                _home = (_home ?? NoHome) with { Arrivals = (_home?.Arrivals ?? 0) + 1, ArrivedOff = reached.A / 1000.0, ArrivedFaces = reached.B / 10.0 };
+                break;
             case FastNoteFrame note:
                 _note = note;
                 _noteCount++;
@@ -341,6 +372,17 @@ public sealed class TelemetryMonitor
                 _fastDamaged++;
                 _recentFast.Enqueue((now, 0, true));
                 break;
+        }
+    }
+
+    private static readonly HomeStatus NoHome = new(null, null, null, null, 0, 0, 0);
+
+    /// <summary>A new run begins: its home is a new one. How often the robot said "home" is kept: it counts for the connection.</summary>
+    public void ForgetHome()
+    {
+        lock (_gate)
+        {
+            _home = _home is { Arrivals: > 0 } had ? NoHome with { Arrivals = had.Arrivals } : null;
         }
     }
 
@@ -394,6 +436,7 @@ public sealed class TelemetryMonitor
                 Box = _boxFrames == 0 ? null : new BlackBoxStatus(_boxFrames, _boxFetches, _boxRecords) { Whole = _boxWhole, Ends = _boxEnds },
                 Note = _note,
                 NoteCount = _noteCount,
+                Home = _home,
             };
         }
     }

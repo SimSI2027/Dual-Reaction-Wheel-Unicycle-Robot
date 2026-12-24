@@ -93,7 +93,7 @@ public sealed partial class InputService : ObservableObject, IDisposable
 
         if (!isRepeat)
         {
-            _safety.EmergencyStop(StopSource(key));
+            _safety.EmergencyStop(StopSource(key), space: key == Key.Space);
         }
 
         return status.IsArmed || (key == Key.Space && !passOn);
@@ -130,10 +130,13 @@ public sealed partial class InputService : ObservableObject, IDisposable
             key == keys.Forward || key == keys.Back || key == keys.Left || key == keys.Right;
     }
 
-    /// <summary>Enter on the Drive page while armed: begins the countdown when the next start is counted down, otherwise it is Start.</summary>
+    /// <summary>
+    /// Enter on the Drive page while armed: begins the countdown when the next start is counted down, otherwise it is Start.
+    /// On a flight day it does nothing (the owner's decision, F9, 2026-12-24): a flight starts by itself.
+    /// </summary>
     public void PressEnter()
     {
-        if (DrivePageActive && _safety.Status is { IsArmed: true } status)
+        if (DrivePageActive && _safety.Status is { IsArmed: true, FlightDay: false } status)
         {
             if (status.Countdown)
             {
@@ -152,9 +155,9 @@ public sealed partial class InputService : ObservableObject, IDisposable
     /// </summary>
     public ArmResult? PressEnterDisarmed()
     {
-        if (!DrivePageActive || _safety.Status is not { IsArmed: false, CanArmAgain: true })
+        if (!DrivePageActive || _safety.Status is not { IsArmed: false, CanArmAgain: true, FlightDay: false })
         {
-            return null;
+            return null; // also on a flight day (the owner's decision, F9): on flight 2 Enter armed a run by hand, and "Fly the day" then did nothing
         }
 
         return _safety.ArmAgain("Enter key");
@@ -163,7 +166,7 @@ public sealed partial class InputService : ObservableObject, IDisposable
     /// <summary>Start (Enter or A): only on the Drive page and while armed; the safety core decides.</summary>
     public void RequestStart(string source)
     {
-        if (DrivePageActive && _safety.IsArmed)
+        if (DrivePageActive && _safety.Status is { IsArmed: true } status && !(status.FlightDay && source.StartsWith("Enter", StringComparison.Ordinal)))
         {
             _safety.RequestStart(source);
         }
@@ -211,10 +214,12 @@ public sealed partial class InputService : ObservableObject, IDisposable
     /// itself is on and the window is not in front, Space is taken from the whole PC (a hot key of Windows) and is the emergency stop; the
     /// window's loop tells the safety controller that it is alive, so that a frozen app still ends the run. In front again, the key is the
     /// window's own as ever. Without a flight nothing here does anything.
+    /// The owner's decision F9 (2026-12-24): only while the robot is armed, running or seen balancing. Between two runs, with the robot not
+    /// armed, the key is left to whatever window he types in, and it does not end the flight.
     /// </summary>
     internal void WatchFlight(bool active)
     {
-        var flight = _safety.Status is { FlightOn: true };
+        var flight = _safety.Status is { FlightOn: true } and ({ IsArmed: true } or { IsRunning: true } or { LooksActive: true });
         var want = flight && !active;
         if (want != _hotKey && _window is not null)
         {
@@ -244,7 +249,7 @@ public sealed partial class InputService : ObservableObject, IDisposable
         var space = SpaceDown();
         if (want && space && !_spaceSeen && _safety.Status is { FlightOn: true })
         {
-            _safety.EmergencyStop("Space key, seen with the window not in front");
+            _safety.EmergencyStop("Space key, seen with the window not in front", space: true);
         }
 
         _spaceSeen = space;
@@ -258,7 +263,7 @@ public sealed partial class InputService : ObservableObject, IDisposable
     {
         if (message == 0x0312 && wParam.ToInt32() == StopHotKey) // WM_HOTKEY
         {
-            _safety.EmergencyStop("Space key, the window not in front");
+            _safety.EmergencyStop("Space key, the window not in front", space: true);
             handled = true;
         }
 

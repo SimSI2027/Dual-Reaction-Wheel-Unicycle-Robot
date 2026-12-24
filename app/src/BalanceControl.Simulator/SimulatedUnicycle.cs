@@ -350,6 +350,7 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
                 break;
             case 2:
                 _started = false;
+                _homing = 0;
                 _startWaiting = _rollBack = 0;
                 _turnLeft = _calibrating = 0;
                 break;
@@ -399,6 +400,9 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
             case 0x63:
                 ChooseLawsLocked(argument);
                 break;
+            case 0x64:
+                ComeHomeLocked(argument);
+                break;
             default:
                 _refused = true;
                 break;
@@ -421,7 +425,8 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
 
     private int FlagsLocked() => 2 + (_calibrated || _belt != (BeltSettings.BuiltIn.Slack, BeltSettings.BuiltIn.MaxChange) ? 4 : 0) + (_calibrationRefused ? 16 : 0)
         + (_turnLeft != 0 ? 32 : 0) + (_calibrating > 0 ? 64 : 0) + (_refused ? 128 : 0)
-        + (_trial ? UnicycleFirmware.FlagTrial : 0) + (_bumped ? UnicycleFirmware.FlagBumped : 0) + (_boxThere && !_started && WaitsToStart ? FlagBox : 0);
+        + (_trial ? UnicycleFirmware.FlagTrial : 0) + (_bumped ? UnicycleFirmware.FlagBumped : 0) + (_boxThere && !_started && WaitsToStart ? FlagBox : 0)
+        + (_homing != 0 && _started ? UnicycleFirmware.FlagHoming : 0);
 
     /// <summary>The five numbers of the page that is shown.</summary>
     private int[] ShownLocked() => _extraPage switch

@@ -860,3 +860,18 @@ The owner, before flight 2: fly the whole day once against the simulator, with a
 - **Mended on the day** ([flight 2](../firmware/history/FLIGHT-2-LOG.md)): "Fly the day" begins with the run chosen in the list. At 25 a second the fast data stays on while at most 1 frame in 6 is missing and at most 2 status lines
   in 4 s are garbled, because below 25 there is nothing and no law is confirmed then. The roam's long legs last 5 s instead of 8: 8 s went 1.8 m and back into the wall behind the start.
 - **A sentence typed in demo mode is never kept**, and is forgotten when demo mode ends: a rehearsal approves nothing for the real robot.
+
+## 61. Come home, and the keys on a flight day (2026-12-24)
+
+The owner's order F9, after flight 2: the robot remembers where his hands let go and comes back on one command; Space between two runs must not end the day; Enter must not get in its way.
+
+- **The firmware holds home, not the app** (open firmware 2.5.0). The app sends the one new frame `79 78 64 00 00`, in a supervised run with the stick released, by the button **Come home** or as the last step of each
+  flight 3 pattern. It shows what the robot tells in its fast data's notes (its place, its direction, "home" with how far it is) on a small map (`HomeMap`): home, the robot, the way back. Nothing is counted in the app.
+- **It ends as the robot says**: "home" (also when it gave up on the way: then with how far it is), or its flag going out. A frame the robot did not take is sent again, four times at most; then the app says so and
+  goes on. A run in which it gave up is still whole. A direction key ends it; every stop holds. The button is refused while a pattern plays: its last step does it.
+- **Space** (`SafetyController.EmergencyStop(source, space)`): while armed or running it stops and ends the flight, from any window, as before. Between two runs, not armed, Space in the app's window sends its stop and
+  the flight stays; the hot key and the watching of the key from other windows are off then (`InputService.WatchFlight`). Esc, STOP and a spoken "stop" end the flight at any time.
+- **Enter does nothing on a flight day** (`SafetyStatus.FlightDay`: the day's sentence is typed): it neither starts nor arms again. On flight 2 it armed a run by hand, and "Fly the day" then did nothing without a word.
+- **"Fly the day" says why** it cannot start (`SafetyController.BeginFlight` returns the reason; the Drive page shows and speaks it).
+- **Flight 3's four patterns** are the flight day (`TestPattern.FlightDay`): turns, there and back, the square, roam and the wall; nothing is flown again by itself after the list (`FlightDayAgain` is empty).
+- The simulator plays 2.5.0: home, the course, the soft turn; the flight day's rehearsal test flies all four runs with "come home".

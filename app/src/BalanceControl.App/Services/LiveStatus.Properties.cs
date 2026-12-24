@@ -453,6 +453,19 @@ public sealed partial class LiveStatus
     /// <summary>Where it is and what it waits for; after it, how it ended.</summary>
     [ObservableProperty] public partial string? FlightText { get; set; }
 
+    /// <summary>Open firmware 2.5.0 holds its home: the button and the map are shown.</summary>
+    [ObservableProperty] public partial bool HasHome { get; set; }
+
+    /// <summary>Where the robot says it stands from home, for the map; null until it told.</summary>
+    [ObservableProperty] public partial Core.Telemetry.HomeStatus? Home { get; set; }
+
+    /// <summary>The way home, how coming home ended, or where it says it stands.</summary>
+    [ObservableProperty] public partial string? HomeText { get; set; }
+
+    [ObservableProperty] public partial bool ComingHome { get; set; }
+
+    [ObservableProperty] public partial bool CanComeHome { get; set; }
+
     /// <summary>Open firmware 2.3.0: where the fetch of the last run's black box is.</summary>
     [ObservableProperty] public partial string? BlackBoxNote { get; set; }
 

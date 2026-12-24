@@ -192,6 +192,17 @@
                             <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding EndTurnCommand}" Content="End the turn" IsEnabled="{Binding Live.IsTurningBy}" ToolTip="The robot stays where it is now and keeps balancing" ToolTipService.ShowOnDisabled="True" />
                         </WrapPanel>
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.TurnNote}" Visibility="{Binding Live.TurnNote, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+                        <!--  Open firmware 2.5.0: the robot holds its home. What is shown is its own count.  -->
+                        <DockPanel Margin="{StaticResource Gap.Above.S}" Visibility="{Binding Live.HasHome, Converter={StaticResource VisibleWhen}}" AutomationProperties.Name="Home">
+                            <c:HomeMap Width="{StaticResource Size.HomeMap}" Height="{StaticResource Size.HomeMap}" Margin="{StaticResource Gap.Left.M}" Coming="{Binding Live.ComingHome}" DockPanel.Dock="Right"
+                                       Grid="{DynamicResource Brush.Chart.Grid}" Home="{Binding Live.Home}" Ink="{DynamicResource Brush.Chart.Axis}" Place="{DynamicResource Brush.Safe}" Robot="{DynamicResource Brush.Gauge.Symbol}" />
+                            <StackPanel>
+                                <ui:Button Command="{Binding ComeHomeCommand}" Content="Come home" IsEnabled="{Binding Live.CanComeHome}" ToolTip="In a run: it turns towards the place your hands let it go in, drives there and turns to the direction it began in. A direction key or Space ends it."
+                                           ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="Drives and turns with no key held, back to where the run began. Space or Escape stops it at once." />
+                                <TextBlock Margin="{StaticResource Gap.Above.XS}" Style="{StaticResource Text.Caption}" Text="{Binding Live.HomeText}" TextWrapping="Wrap" Visibility="{Binding Live.HomeText, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+                                <TextBlock c:Semantic.Tone="Caution" Style="{StaticResource Text.Toned}" Text="{Binding HomeMessage}" TextWrapping="Wrap" Visibility="{Binding HomeMessage, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+                            </StackPanel>
+                        </DockPanel>
                         <TextBlock c:Semantic.Tone="Caution" Style="{StaticResource Text.Toned}" Text="{Binding TurnMessage}" Visibility="{Binding TurnMessage, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                         <ui:ToggleSwitch Margin="{StaticResource Gap.Above.S}" Content="Play the test pattern by itself" IsChecked="{Binding PlayPattern, Mode=TwoWay}"
                                          ToolTip="After your hands let go: stand 10 s, forward, back, 90° left and right, 360° left in four turns, stand 60 s, stop. Three runs. Space, Esc or B stops it at once; a direction key takes over."
@@ -210,7 +221,7 @@
                         <WrapPanel Margin="{StaticResource Gap.Above.S}">
                             <ui:ToggleSwitch Margin="{StaticResource Gap.Wrap}" Content="Play a flight pattern by itself" IsChecked="{Binding PlayFlight, Mode=TwoWay}"
                                              ToolTip="{Binding FlightSteps}"
-                                             AutomationProperties.HelpText="Open firmware 2.3.0: tries its laws, drives, curves and roams with no key held. Needs the owner's approval of the flight day, typed today. Space or Escape stops it at once." AutomationProperties.Name="Play a flight pattern by itself" />
+                                             AutomationProperties.HelpText="Open firmware 2.3.0 on: turns, drives, roams and comes home with no key held. Needs the owner's approval of the flight day, typed today. Space or Escape stops it at once." AutomationProperties.Name="Play a flight pattern by itself" />
                             <ComboBox MinWidth="{StaticResource Size.Filter}" Margin="{StaticResource Gap.Wrap}" ItemsSource="{Binding FlightPatterns}" SelectedItem="{Binding FlightChoice, Mode=TwoWay}" ToolTip="{Binding FlightSteps}" AutomationProperties.Name="Which flight pattern" />
                         </WrapPanel>
                         <StackPanel Visibility="{Binding FlightApproved, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">

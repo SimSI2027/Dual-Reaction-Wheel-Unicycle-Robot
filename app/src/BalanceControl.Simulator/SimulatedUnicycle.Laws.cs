@@ -4,9 +4,9 @@ using BalanceControl.Core.Telemetry;
 namespace BalanceControl.Simulator;
 
 /// <summary>
-/// What the open firmware has from 2.3.0 and 2.4.0 on, as far as the app can see it (docs/firmware/CONTROL.md): laws to choose from, notes in the fast
-/// data, a drive that ends by itself at a wall or with its reaction wheels used up, a start that waits for its moment, and a black box that is
-/// kept until it is fetched. So that a whole flight can be tried in demo mode. It is a stand-in for the talk between the two, not a model of the
+/// What the open firmware has from 2.3.0, 2.4.0 and 2.5.0 on, as far as the app can see it (docs/firmware/CONTROL.md): laws to choose from, notes in the fast
+/// data, a drive that ends by itself at a wall or with its reaction wheels used up, a start that waits for its moment, a black box that is
+/// kept until it is fetched, and a home it tells its place from and comes back to. So that a whole flight can be tried in demo mode. It is a stand-in for the talk between the two, not a model of the
 /// robot: its speeds and times are those of flight 1 and of the plan, rounded.
 /// </summary>
 public sealed partial class SimulatedUnicycle
@@ -35,6 +35,119 @@ public sealed partial class SimulatedUnicycle
     private bool HasLaws => _version >= UnicycleFirmware.FirstWithLaws;
 
     private bool WaitsToStart => _version >= UnicycleFirmware.FirstThatWaits;
+
+    private bool ComesHome => _version >= UnicycleFirmware.FirstThatComesHome;
+
+    private int _homing; // 0 not; 1 turns towards home, 2 drives there, 3 turns to its first direction, 4 settles
+    private double _homeStill;
+    private double _homeTold; // seconds since it last told its place or its direction
+    private bool _homeToldPlace;
+
+    /// <summary>It is on its way home (command 64).</summary>
+    public bool IsComingHome
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _homing != 0;
+            }
+        }
+    }
+
+    /// <summary>Where it stands from where the run began, in metres ahead and to the left, and how it faces, in degrees to the left.</summary>
+    public (double Ahead, double Left, double Faces) Place
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return (_x, _y, Wrapped(_heading));
+            }
+        }
+    }
+
+    private static double Wrapped(double degrees) => degrees - (360 * Math.Round(degrees / 360));
+
+    /// <summary>Command 64: only while it runs and stands between two moves.</summary>
+    private void ComeHomeLocked(int argument)
+    {
+        _refused = !ComesHome || argument != 0 || !_started || _stick != 510 || _turnLeft != 0 || _bumped || _rollBack > 0 || _homing != 0;
+        if (!_refused)
+        {
+            (_homing, _homeStill) = (1, 0);
+            var far = Math.Sqrt((_x * _x) + (_y * _y));
+            if (far < 0.04)
+            {
+                _homing = 3;
+                _turnLeft = -Wrapped(_heading);
+            }
+            else
+            {
+                _turnLeft = Wrapped((Math.Atan2(-_y, -_x) * 180 / Math.PI) - _heading);
+            }
+        }
+    }
+
+    /// <summary>What it tells of its home, and its way there: a turn, a drive that slows towards its end, a turn, the last moment. The drive it asks for, or null.</summary>
+    private double? HomeLocked(double dt)
+    {
+        if (!ComesHome)
+        {
+            return null;
+        }
+
+        _homeTold += dt;
+        if (_homeTold >= 0.5)
+        {
+            (_homeTold, _homeToldPlace) = (0, !_homeToldPlace);
+            if (_homeToldPlace)
+            {
+                TellLocked(FastNoteFrame.Place, (int)Math.Round(_x * 100), (int)Math.Round(_y * 100));
+            }
+            else
+            {
+                TellLocked(FastNoteFrame.Faces, (int)Math.Round(Wrapped(_heading) * 10), (int)Math.Round(Wrapped(_heading) * 10));
+            }
+        }
+
+        if (_homing != 0 && _stick != 510)
+        {
+            _homing = 0; // he drives: it is his
+        }
+
+        var far = Math.Sqrt((_x * _x) + (_y * _y));
+        switch (_homing)
+        {
+            case 1 when _turnLeft == 0:
+                _homing = 2;
+                return 0;
+            case 2:
+                var towards = (-_x * Math.Cos(_heading * Math.PI / 180)) + (-_y * Math.Sin(_heading * Math.PI / 180));
+                if (far < 0.02 || towards <= 0)
+                {
+                    _homing = 3;
+                    _turnLeft = -Wrapped(_heading);
+                    return 0;
+                }
+
+                return Math.Clamp(far * 60, 1.5, 9);
+            case 3 when _turnLeft == 0:
+                _homing = 4;
+                return 0;
+            case 4:
+                _homeStill += dt;
+                if (_homeStill >= 0.5)
+                {
+                    _homing = 0;
+                    TellLocked(FastNoteFrame.HomeReached, (int)Math.Round(far * 1000), (int)Math.Round(Wrapped(_heading) * 10));
+                }
+
+                return 0;
+            default:
+                return _homing != 0 ? 0 : null;
+        }
+    }
 
     /// <summary>For tests and a rough day in demo mode: the next fetch of a slot breaks off after this many frames; 0: none does.</summary>
     public int BoxBreaksAfter { get; set; }
@@ -75,11 +188,11 @@ public sealed partial class SimulatedUnicycle
         }
     }
 
-    private void TellLocked(int what)
+    private void TellLocked(int what, int a = 0, int b = 0)
     {
         if (_fast != 0)
         {
-            _notes.Enqueue(UnicycleFastData.Note(_tick, what, _laws >> 4, _laws & 15, 0, 0));
+            _notes.Enqueue(UnicycleFastData.Note(_tick, what, _laws >> 4, _laws & 15, a, b));
         }
     }
 
@@ -192,7 +305,7 @@ public sealed partial class SimulatedUnicycle
         _fastSeconds = 0;
         if (HasLaws)
         {
-            (_laws, _bumped, _rollBack, _x, _y, _heading) = (0, false, 0, 0, 0, 0);
+            (_laws, _bumped, _rollBack, _x, _y, _heading, _homing) = (0, false, 0, 0, 0, 0, 0);
             (_boxThere, _boxRun) = (true, _boxRun + 1);
             _box.Clear();
         }
@@ -231,6 +344,11 @@ public sealed partial class SimulatedUnicycle
         var way = _drive * MetresPerCount * dt;
         _x += way * Math.Cos(_heading * Math.PI / 180);
         _y += way * Math.Sin(_heading * Math.PI / 180);
+        if (HomeLocked(dt) is { } home)
+        {
+            return (home, 0); // the way home is its own: a walk, with no rolling counted against its reaction wheels here
+        }
+
         if (drive == 0 || _bumped)
         {
             return (0, _bumped ? 0 : turn);

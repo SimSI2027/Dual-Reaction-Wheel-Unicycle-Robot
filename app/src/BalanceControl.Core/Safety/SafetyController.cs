@@ -347,13 +347,28 @@ public sealed partial class SafetyController : IDisposable
         });
     }
 
+    /// <summary>E-stop: send stop immediately (also when disarmed) and disarm. It ends a flight that runs itself.</summary>
+    public void EmergencyStop(string source) => EmergencyStop(source, space: false);
+
     /// <summary>E-stop: send stop immediately (also when disarmed) and disarm.</summary>
-    public void EmergencyStop(string source)
+    /// <param name="space">
+    /// It was the Space key. The owner's decision (F9, 2026-12-24): while the robot is armed or running, Space stops it and ends the flight, as
+    /// ever; between two runs of a flight, with the robot not armed, Space sends its stop and the flight stays. Every other stop ends the flight.
+    /// </param>
+    public void EmergencyStop(string source, bool space)
     {
         Run(now =>
         {
             _journal.Add(EventCategory.Safety, EventSeverity.Warning, $"Emergency stop ({source})");
-            EndFlightLocked($"stopped ({source})"); // Space ends the flight, armed or not
+            if (!space || _armed || _running)
+            {
+                EndFlightLocked($"stopped ({source})");
+            }
+            else if (_flight is not null)
+            {
+                _journal.Add(EventCategory.Safety, EventSeverity.Info, "The flight stays", "Space between two runs, the robot not armed: a stop is sent, nothing else (the owner's decision, F9)");
+            }
+
             if (_armed)
             {
                 _stopSource = source;

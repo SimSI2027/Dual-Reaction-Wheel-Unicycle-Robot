@@ -144,6 +144,11 @@ public sealed partial class SafetyController
             return "Only open firmware 2.3.0 or later has these moves.";
         }
 
+        if (pattern.NeedsHome && !HomesLocked)
+        {
+            return "Its last step is \"come home\": only open firmware 2.5.0 or later holds its home.";
+        }
+
         if (_link?.Profile.Balance?.RunLimits.Contains(pattern.RunLimit) != true)
         {
             return "This robot has no run length for it.";
@@ -231,6 +236,11 @@ public sealed partial class SafetyController
         _roam = null;
         _patternNotes = _telemetry.Snapshot().NoteCount;
         _law = _pattern!.Steps[step] is { Action: PatternAction.Law, Amount: var laws } ? (laws, 0, now, 0) : null;
+        if (_pattern.Steps[step].Action == PatternAction.Home)
+        {
+            BeginHomeLocked(now);
+        }
+
         _journal.Add(EventCategory.State, EventSeverity.Info, $"Test pattern: step {step + 1} of {_pattern!.Steps.Count}", _pattern.Steps[step].Text);
     }
 
@@ -251,7 +261,7 @@ public sealed partial class SafetyController
 
         _patternStep = null;
         _patternTurnAsked = false;
-        (_law, _roam, _patternFlagsWanted) = (null, null, false);
+        (_law, _roam, _patternFlagsWanted, _home) = (null, null, false, null);
         _patternNote = note;
         _journal.Add(EventCategory.State, EventSeverity.Info, "Test pattern", note);
     }
@@ -289,6 +299,7 @@ public sealed partial class SafetyController
         {
             PatternAction.Turn => false,
             PatternAction.Law => _law is null, // sent and confirmed, or given up: SafetyController.Laws.cs
+            PatternAction.Home => _home is null, // the robot said "home", or it was given up: SafetyController.Home.cs
             PatternAction.Roam => waited >= step.For && _roam is not { Stage: RoamStage.Leg or RoamStage.Turn },
             PatternAction.Drive => waited >= step.For || (waited > TimeSpan.Zero && DriveEndedLocked(snapshot)), // 2.3.0 ends a drive at a wall by itself
             _ => waited >= step.For,

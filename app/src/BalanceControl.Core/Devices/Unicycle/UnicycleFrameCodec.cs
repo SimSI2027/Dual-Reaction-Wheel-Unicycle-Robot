@@ -11,8 +11,8 @@ public sealed record UnicycleFrame(string Name, DriveCommand Command, IReadOnlyL
 /// Every frame the app can send to the unicycle, byte for byte: keys 1 (start) and 2 (stop), the
 /// released joystick and eight joystick directions; for the step after switching on also key 8 (next
 /// page) and the three pages of approved settings; for a reworked firmware also its two zero commands; for the
-/// open firmware 2.x its pages 5 and 6 and six fixed turns, and from 2.3.0 on the fetch of its black box and the sixteen choices of its laws
-/// (owner's approval, F7, 2026-12-23). One kind of frame is computed: one value of the drive belt,
+/// open firmware 2.x its pages 5 and 6 and six fixed turns, from 2.3.0 on the fetch of its black box and the sixteen choices of its laws
+/// (owner's approval, F7, 2026-12-23), and from 2.5.0 on "come home" (the owner's order F9, 2026-12-24). One kind of frame is computed: one value of the drive belt,
 /// within the firmware's own bounds. No other key, angle or parameter frame can come out of here
 /// (docs/devices/unicycle/protocol.md).
 /// <para>
@@ -84,6 +84,9 @@ public static class UnicycleFrameCodec
         .. Enumerable.Range(0, BoxSlots).Select(slot => Box(string.Create(CultureInfo.InvariantCulture, $"fetch_box_{slot}"), DriveCommand.FetchSlot(slot))),
         Box("box_fetched", DriveCommand.BoxFetched),
         .. Laws(),
+
+        // Open firmware 2.5.0 on (the owner's order F9, 2026-12-24): 64 with 00 00, "come home". The firmware holds the place and the direction.
+        new("come_home", DriveCommand.ComeHome, [0x79, 0x78, 0x64, 0x00, 0x00, UnicycleFastData.Crc8([0x64, 0x00, 0x00]), 0x0A, 0x0D]),
     ];
 
     /// <summary>The slots of the black box: the end of the run, its start, four moments.</summary>
@@ -178,7 +181,7 @@ public static class UnicycleFrameCodec
             (0x62, 3) => "key 3 switches the heading mode, which ignores the joystick release",
             (0x62, _) => "only keys 1, 2 and 8 are allowed",
             (0x64, _) => "only the eight joystick directions and released are allowed",
-            (0x78, _) => "only pages 5 and 6, the six fixed turns and their end, the fetch of the black box and the choice of a law are allowed of the open firmware's commands",
+            (0x78, _) => "only pages 5 and 6, the six fixed turns and their end, the fetch of the black box, the choice of a law and \"come home\" are allowed of the open firmware's commands",
             (0x76, _) => "only the two zero commands of the reworked firmware are allowed on the slider frame",
             _ => "not a frame the app may send",
         };

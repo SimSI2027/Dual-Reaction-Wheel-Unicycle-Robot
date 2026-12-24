@@ -104,13 +104,19 @@ public sealed record FirmwareInfo
     /// </summary>
     public bool WaitsToStart { get; init; }
 
+    /// <summary>
+    /// Open firmware 2.5.0 on (the owner's order F9, 2026-12-24): it holds where and which way its hands let go ("home"), counts every turn
+    /// from that direction, tells its place twice a second, and comes home when asked.
+    /// </summary>
+    public bool ComesHome { get; init; }
+
     /// <summary>The longest a calibration takes, with the firmware's own waiting for calm.</summary>
     public TimeSpan CalibrationTime { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>The same firmware without anything the app would do differently for it: its version, zeros and reports stay.</summary>
     public FirmwareInfo WithoutCommands() => this with
     {
-        DeadMan = null, StartChecks = false, WideStart = false, CanCalibrate = false, OpenCommands = false, FastData = false, Laws = false, WaitsToStart = false, WheelLimits = [], DriveLimits = [],
+        DeadMan = null, StartChecks = false, WideStart = false, CanCalibrate = false, OpenCommands = false, FastData = false, Laws = false, WaitsToStart = false, ComesHome = false, WheelLimits = [], DriveLimits = [],
     };
 
     /// <summary>Each flag that is set, in words.</summary>

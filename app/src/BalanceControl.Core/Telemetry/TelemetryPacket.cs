@@ -80,7 +80,8 @@ public sealed record FastBoxFrame(int Part, int Slot, int Records, bool Last, st
 
 /// <summary>
 /// What the control law tells at once (open firmware 2.3.0 on; firmware-spec PR-23), between the fast data: 1 the laws chosen, 2 a wall
-/// felt, 3 rolled back from it, 4 the heading let go to keep the speed, 5 a drive ended because the reaction wheels were used up.
+/// felt, 3 rolled back from it, 4 the heading let go to keep the speed, 5 a drive ended because the reaction wheels were used up;
+/// 2.5.0 (PR-24): 6 and 7 its place and direction from home, 8 home reached.
 /// </summary>
 public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw, int A, int B) : FastFramePacket
 {
@@ -90,6 +91,15 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
     public const int HeadingLetGo = 4;
     public const int WheelsSpent = 5;
 
+    /// <summary>2.5.0, twice a second in turn: where it stands from home, <see cref="A"/> cm ahead and <see cref="B"/> cm to the left, as home faces.</summary>
+    public const int Place = 6;
+
+    /// <summary>2.5.0: which way it faces from home's direction (<see cref="A"/>) and where its course is (<see cref="B"/>), 0.1°, positive = left.</summary>
+    public const int Faces = 7;
+
+    /// <summary>2.5.0: it has come home, or has given up: <see cref="A"/> mm from it and <see cref="B"/> 0.1° off its direction, by its own count.</summary>
+    public const int HomeReached = 8;
+
     public string Text => What switch
     {
         LawsChosen => "laws chosen",
@@ -97,6 +107,9 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
         RolledBack => "rolled back",
         HeadingLetGo => "heading let go",
         WheelsSpent => "reaction wheels used up",
+        Place => "its place from home",
+        Faces => "its direction from home's",
+        HomeReached => "home",
         _ => "?",
     };
 }

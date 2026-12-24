@@ -73,7 +73,7 @@
                     <StackPanel>
                         <TextBlock Style="{StaticResource Card.Title}" Text="Faults" />
                         <WrapPanel>
-                            <ToggleButton Margin="{StaticResource Gap.Wrap}" Content="Open firmware 2.4.0" IsChecked="{Binding UniOpen}" ToolTip="Another program on its board. It restarts. On while highlighted" />
+                            <ToggleButton Margin="{StaticResource Gap.Wrap}" Content="Open firmware 2.5.0" IsChecked="{Binding UniOpen}" ToolTip="Another program on its board. It restarts. On while highlighted" />
                             <ToggleButton Margin="{StaticResource Gap.Wrap}" Content="Open firmware on trial" IsChecked="{Binding UniOnTrial}" ToolTip="As just written: it takes no start, confirms itself after half a minute of lying still, and restarts once. On while highlighted" />
                             <ToggleButton Margin="{StaticResource Gap.Wrap}" Content="Balance zero 3.5° off" IsChecked="{Binding UniZeroOff}" ToolTip="On while highlighted" />
                             <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniTipOverCommand}" Content="Tip over" />

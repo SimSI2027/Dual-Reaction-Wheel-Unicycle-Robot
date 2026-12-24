@@ -11,6 +11,10 @@ Tried in the simulator only, unless a line says otherwise.
 
 ### Added
 
+- **Come home** (experimental, with the open firmware 2.5.0, which is built and not yet on the robot): the robot itself keeps the place and the direction in which the hands let go. A button on the Drive page, and the last step of
+  each flight 3 pattern, sends it home: it turns towards that place, drives there and turns to the direction it began in. A small map shows home, the robot and the way back, from what the robot tells.
+- **Flight 3's four patterns** are the flight day: turns, there and back, the square, roam and the wall.
+- **"Fly the day" says why** when it cannot start.
 - **A flight that runs itself** (experimental, with the open firmware 2.4.0): one typed sentence for the day, one click on "Fly the day", the checklist once. The app then says what comes, starts when the robot is stood up, plays the
   next pattern, fetches the black box, arms again once the robot lies still, and goes on until the list is flown or Space ends it. A run that broke off is flown again once. Four joined patterns use a run's seven minutes.
   After a lost link it reconnects and goes on; a lost window focus no longer ends such a flight, and Space stops it from any window. It says aloud what it waits for, asks for the other battery when one is empty,
@@ -35,6 +39,9 @@ Tried in the simulator only, unless a line says otherwise.
 
 ### Changed
 
+- **Space between two runs of a flight**, with the robot not armed, no longer ends the flight: in the app's window it still sends its stop, and typed into another window it is not taken. While the robot is armed or running,
+  Space stops it from any window and ends the flight, as before. Esc, STOP and a spoken "stop" end the flight at any time.
+- **Enter does nothing on a flight day** (once the day's sentence is typed).
 - **The battery ends no run from the app**: it says "battery low" once and the run goes on; the robot's own stop (22.2 V for 5 s) stays. Arming needs 23.1 V, not 23.5.
 - **The day's sentence for flight patterns holds until midnight**, also when the app is restarted.
 - **The black box comes slot by slot** (open firmware 2.4.0), and a slot that broke off is asked for again.

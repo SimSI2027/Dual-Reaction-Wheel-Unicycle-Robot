@@ -12,7 +12,8 @@ namespace BalanceControl.Core.Safety;
 /// and lets go.
 /// <list type="bullet">
 /// <item>It adds no frame and no way to move: every run is a run of a <see cref="TestPattern"/>, with that pattern's gates and every stop of
-/// the operator, the app and the firmware. Space, Esc, STOP, B and a spoken "stop" end the run and the flight.</item>
+/// the operator, the app and the firmware. Space, Esc, STOP, B and a spoken "stop" end the run and the flight. Between two runs, with the
+/// robot not armed, Space is only a stop sent once more: the flight stays (the owner's decision, F9); Esc, STOP and "End the flight" end it.</item>
 /// <item>It arms again on the strength of the checklist confirmed at its first arming, through every readiness check of <see cref="Arm"/>.
 /// The start by itself still wants to see the robot lying before it is stood up.</item>
 /// <item>A run that breaks off is flown again once, then skipped. A start the robot refused was no run: it is armed again.</item>
@@ -61,15 +62,20 @@ public sealed partial class SafetyController
         var result = new ArmResult(true, "The flight is on. Arm once, with the checklist; from then on it runs itself. Space ends it.");
         Run(_ =>
         {
-            if (list.Count == 0 || list.Concat(again ?? []).Any(p => !ApprovedLocked(p)))
+            // The owner's decision, F9: it says why when it cannot start, on the screen and aloud. Nobody looks at the screen.
+            if ((list.Count == 0 ? "its list is empty." : FlightGateLocked(list.Concat(again ?? []))) is { } gate)
             {
-                result = new ArmResult(false, $"It needs the owner's approval, typed today: {TestPattern.FlightApproval} {DateOnly.FromDateTime(_time.GetLocalNow().DateTime):yyyy-MM-dd}");
+                result = new ArmResult(false, $"The flight cannot start: {gate}");
+                _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Flight not started", result.Message);
+                SayLocked(result.Message);
                 return;
             }
 
             if (SwitchPatternLocked(list[0]) is { } why)
             {
-                result = new ArmResult(false, why);
+                result = new ArmResult(false, $"The flight cannot start: {why}");
+                _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Flight not started", result.Message);
+                SayLocked(result.Message);
                 return;
             }
 
@@ -89,6 +95,21 @@ public sealed partial class SafetyController
         });
         return result;
     }
+
+    /// <summary>Why "Fly the day" cannot begin now, as a sentence that says what to do; null: it can.</summary>
+    private string? FlightGateLocked(IEnumerable<TestPattern> all) =>
+        _link is not { IsConnected: true } ? "no robot is connected. Connect first."
+        : _running ? "a run is on. End it with the Space key, lay the robot down, then click again."
+        : _armed ? "the app is armed for a run by hand. Press the Space key to disarm, then click again."
+        : !_openFirmware ? "the open firmware's commands are switched off. Switch them on in Settings, under Experimental."
+        : _firmware is not { IsOpen: true, OpenCommands: true } ? "the robot's firmware version is not read yet. Leave the robot lying still for a few seconds, then click again."
+        : all.Any(p => p.NeedsHome) && !HomesLocked ? string.Create(CultureInfo.InvariantCulture, $"the robot has firmware {_firmware.VersionText}, and these runs end with \"come home\", which needs 2.5.0.")
+        : !_supervised ? "supervised verification is off. Switch it on, with you next to the robot, then click again."
+        : all.Any(p => !ApprovedLocked(p)) ? $"it needs your sentence, typed today: {TestPattern.FlightApproval} {DateOnly.FromDateTime(_time.GetLocalNow().DateTime):yyyy-MM-dd}"
+        : null;
+
+    /// <summary>A flight is on, or its sentence was typed today (the owner's decision, F9: Enter does nothing on a flight day).</summary>
+    private bool FlightDayLocked => _flight is not null || _patternApprovals.Contains((TestPattern.FlightApproval, DateOnly.FromDateTime(_time.GetLocalNow().DateTime)));
 
     /// <summary>Ends the flight; a run that is on goes on as any run.</summary>
     public void EndFlight(string why = "switched off")
@@ -351,6 +372,6 @@ public sealed partial class SafetyController
 
     private string? FlightTextLocked() =>
         _flight is not { } list ? _flightNote
-        : !_flightArmed ? string.Create(CultureInfo.CurrentCulture, $"The flight is on: {list.Count} runs. Arm once, with the checklist; then it runs itself. Space ends it.")
-        : string.Create(CultureInfo.CurrentCulture, $"Flight: run {_flightAt + 1} of {list.Count}, {list[_flightAt].Name}{(_flightTries > 0 ? " (again)" : string.Empty)}.{(_flightWaits && _flightWhy is { } why ? $" Waiting for: {why}" : string.Empty)} Space ends it.");
+        : !_flightArmed ? string.Create(CultureInfo.CurrentCulture, $"The flight is on: {list.Count} runs. Arm once, with the checklist; then it runs itself. Space stops a run and ends the flight.")
+        : string.Create(CultureInfo.CurrentCulture, $"Flight: run {_flightAt + 1} of {list.Count}, {list[_flightAt].Name}{(_flightTries > 0 ? " (again)" : string.Empty)}.{(_flightWaits && _flightWhy is { } why ? $" Waiting for: {why}" : string.Empty)} {(_armed ? "Space stops the run and ends the flight." : "Esc or \"End the flight\" ends it; Space only does once the robot is armed.")}");
 }
