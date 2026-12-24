@@ -50,7 +50,7 @@ TWIST_MOST = 5.0                  # 0.26 m/s. So the twist grows with the wheel'
 FLOOR = 0.5                       # of the fitted tyre's hold ...
 REACH, COUNTS, VISCOUS = 0.6, 6.0, 0.25   # ... of the twist at which it holds that, of the rolling that lets a twist go, of what it takes for each deg/s (fit_flight.py)
 TURNS = (90, -90, 45, -45, 15, -15)
-TURN_NAMES = ("0 kept", "1 kept, rolling", "2 kept, soft", "3 kept, soft, rolling")   # 2.4.0: every turning law keeps its wheels (flight 1: 6 of 6)
+TURN_NAMES = ("0 soft", "1 brisk", "2 brisk", "3 brisk")   # 2.5.0 (flight 2): the soft turn is the standard, the brisk one beside it; the rolling one is gone (versions.LAWS)
 DRIVE_NAMES = ("0 walk", "1 dash", "2 run, holds its line", "3 run, keeps its speed")
 CHOSEN_AT = 3.0
 CUSHION = 3000.0                  # deg/s2 a metre: a cushion at the body's front (scenario.py, "wall")
@@ -169,7 +169,7 @@ def one_kerb(number: int, late: float, variant: int) -> dict:
 
 
 def one_roam(number: int, late: float, variant: int) -> dict:
-    rec, p = play(number, late, 1, variant, [{"at": GO + 5, "do": "wall", "ahead": 1.0, "behind": 1.0, "soft": CUSHION}, {"at": GO + 6, "do": "roam", "legs": [2.0, 1.0], "seconds": 8.0}], 96)
+    rec, p = play(number, late, 1, variant, [{"at": GO + 5, "do": "wall", "ahead": 1.0, "behind": 1.0, "soft": CUSHION}, {"at": GO + 6, "do": "roam", "legs": [2.0, 1.0], "seconds": 5.0}], 96)   # legs of 5 s, as the app's roam has them from flight 2 on
     out = ended(rec, p)
     roam = rec.notes.get("roam", {})
     rolled = np.array(rec.rolled) * M
@@ -213,6 +213,19 @@ FLIGHT = {
                                 {"roam": 240}, {"stand": 4}, _law(0, 0), {"stand": 2}],
     "Flight: the wall": [{"stand": 6}, _law(0, 2), {"roam": 170}, {"stand": 4}, _law(2, 3), {"roam": 150}, {"stand": 4}, _law(0, 0), {"stand": 2}],
 }
+# 2.5.0 (the owner's order F9): flight 3's four runs, the app's TestPattern.Flight3 step for step. His floor is about 3 m: legs of 1.2 m at most (4 s of a
+# stride), and every run ends with "Come home" (command 64). room.py plays them in his room.
+_SIX = (90, -90, 45, -45, 90, -90)
+FLIGHT3 = {
+    "Flight 3: turns": [{"stand": 6}, *(x for law in (0, 1, 0, 1) for x in (_law(law, 1), *_turns(*_SIX), {"stand": 3})), {"home": 1}, {"stand": 4}],
+    "Flight 3: there and back": [{"stand": 6}, _law(0, 1), *_there_and_back(4), *_turns(90), *_there_and_back(4), *_turns(-90), _law(0, 2), _go(4, "forward"), {"stand": 1},
+                                 *_turns(90, 90), _go(4, "forward"), {"stand": 2}, {"home": 1}, {"stand": 4}],   # the run (law 2) is not backed: 1 robot in 24 fell so, 2.4.0's too
+    "Flight 3: the square": [{"stand": 6}, _law(0, 1), *(x for _ in range(4) for x in (_go(4, "forward"), {"stand": 1}, *_turns(90), {"stand": 1})),
+                             *_turns(45), {"stand": 1}, _go(4, "forward"), {"stand": 2}, {"home": 1}, {"stand": 4}],
+    # the wall first, on purpose: 1.5 m ahead in his room, met at a walk (the leash); then away from it, and a roam with the app's legs (5 and 2.5 s)
+    "Flight 3: roam and the wall": [{"stand": 6}, _law(0, 2), _go(14, "forward"), {"stand": 3}, *_turns(90, 90), {"roam": 45, "legs": [5.0, 2.5]}, {"stand": 3},
+                                    {"home": 1}, {"stand": 4}],
+}
 ROOM = (4.0, 2.0)                 # m: the floor a roam is rehearsed on, long the way the robot faces and wide to its sides, cushions all round ...
 ROOM_AT = (0.9, 0.0)              # ... and where it begins: a metre from the wall ahead
 RUN_MOST = 420.0
@@ -235,8 +248,9 @@ def one_flight(number: int, late: float, name: str) -> dict:
     import flight_report
 
     p, extra = flight_robot(number)
-    actions = [{"at": GO, "do": "start"}, {"at": GO, "do": "hold", "value": False}, {"at": GO + 1.0, "do": "pattern", "steps": FLIGHT[name]}]
-    if any("roam" in step for step in FLIGHT[name]):
+    steps = FLIGHT.get(name) or FLIGHT3[name]   # a worker process has the table as this file has it, not as main() changed it
+    actions = [{"at": GO, "do": "start"}, {"at": GO, "do": "hold", "value": False}, {"at": GO + 1.0, "do": "pattern", "steps": steps}]
+    if any("roam" in step for step in steps):
         actions.append({"at": GO + 0.5, "do": "room", "long": ROOM[0], "wide": ROOM[1], "start": ROOM_AT, "soft": CUSHION})
     rec = scenario.play(monte_carlo.FIRMWARE[0], {"title": name, "duration_s": GO + RUN_MOST, "robot": {}, "actions": actions}, stop_after_run=1.0, params=p,
                         roll=p["place"]["roll_balance"] + extra["start"][0], pitch=p["place"]["pitch_balance"] + extra["start"][1], delay_ticks=late / 5, seed=number)
@@ -247,7 +261,7 @@ def one_flight(number: int, late: float, name: str) -> dict:
     fd, fn = [x for x in lines if x["k"] == "fd"], [x for x in lines if x["k"] == "fn"]
     moves = [m for m in (flight_report.measure(mv, fd, fn) for mv in flight_report.moves_of(lines, GO, at)) if m]
     roam = rec.notes.get("roam") or {}
-    return {"how": how, "step": step, "of": len(FLIGHT[name]), "seconds": at - GO, "reason": runs[0][2] if runs and runs[0][1] is not None else 0,
+    return {"how": how, "step": step, "of": len(steps), "seconds": at - GO, "reason": runs[0][2] if runs and runs[0][1] is not None else 0,
             "moves": [{k: v for k, v in m.items() if k not in ("t", "until", "n")} for m in moves], "walls": sum(1 for x in fn if x["what"] == 2),
             "legs": len(roam.get("bumps", [])), "roam_turns": len(roam.get("turns", [])), "way_m": float(np.abs(np.diff(np.array(rec.rolled))).sum() * M)}
 
@@ -372,11 +386,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--json", type=Path)
     parser.add_argument("--flight", action="store_true", help="the app's flight patterns instead of the parts")
     parser.add_argument("--pattern", action="append", help="with --flight: only this one (a part of its name)")
+    parser.add_argument("--day", type=int, choices=(2, 3), default=3, help="with --flight: flight 2's four patterns or flight 3's (room.py plays those in the owner's room)")
+    parser.add_argument("--version", default="now", help="an older firmware (versions.py): for a flight that was flown with it, or to set its parts beside today's")
     args = parser.parse_args(argv)
     began, late = time.time(), delay_budget.budget()["expected_us"] / 1000
+    if args.version == "now":
+        library = str(fwcore.build())
+    else:
+        import versions
+        library = str(versions.library(args.version))
     if args.flight:
+        if args.day == 3:
+            FLIGHT.clear()
+            FLIGHT.update(FLIGHT3)
         names = [n for n in FLIGHT if not args.pattern or any(x in n for x in args.pattern)]
-        with multiprocessing.Pool(initializer=delay_proof.prepare, initargs=(str(fwcore.build()), monte_carlo.SLACK)) as pool:
+        with multiprocessing.Pool(initializer=delay_proof.prepare, initargs=(library, monte_carlo.SLACK)) as pool:
             rows = pool.map(flight_job, [(name, args.first + n, late) for name in names for n in range(args.runs)], chunksize=1)
         print(f"{args.runs} robots, the sensor {late:g} ms late, {time.time() - began:.0f} s")
         figures = flight(rows, args.runs)
@@ -384,7 +408,7 @@ def main(argv: list[str] | None = None) -> int:
             args.json.write_text(json.dumps(figures, indent=1, default=float) + "\n", encoding="utf-8")  # numpy's numbers as plain ones
         return 0
     tasks = [(part, args.first + n, late, v) for part in (args.only or PARTS) for v in PARTS[part][1] for n in range(args.runs)]
-    with multiprocessing.Pool(initializer=delay_proof.prepare, initargs=(str(fwcore.build()), monte_carlo.SLACK)) as pool:
+    with multiprocessing.Pool(initializer=delay_proof.prepare, initargs=(library, monte_carlo.SLACK)) as pool:
         rows = pool.map(job, tasks, chunksize=1)
     print(f"{args.runs} robots, the sensor {late:g} ms late, {time.time() - began:.0f} s")
     figures = report(rows)

@@ -22,6 +22,8 @@ environment variable `DRW_PRIVATE` names. It holds what was in `.local/` until 2
 - A flight day has one plan (`docs/firmware/FLIGHT-<n>.md`); the owner's one typed sentence covers its firmware write and every run in it.
 - F7's reading, until the owner says otherwise: this is about what the firmware and the app may trade (gates, margins, limits that are not among
   the sacred five). The hard safety rules below, the list of frames the app may send, and "never unattended" stand as written.
+- **SF-21 is not sacred** (the owner's decision, F9, 2026-12-24): the firmware's stop for a drive wheel without hold may change as a wall needs. A robot
+  that has fallen, is lifted or is in the air still switches its motors off.
 
 ## Two modes, one folder
 
@@ -139,11 +141,11 @@ are about the bike; for the unicycle:
   pattern sends them, in a supervised run, while the robot stands between moves). **Roam** is a step of a flight pattern made of forward, released and the
   turn by 90° left. In a curve (a diagonal with a driving law 1 to 3) the app does not release the turn after 0.6 s, and with a turning law 1 to 3 a turn may
   be asked for with the reaction wheels up to 80: the firmware looks after its wheels. Never `62` or `63` with another argument.
-- **Flight patterns** (the same order): `TestPattern.Flight` (F8: the four joined ones of `TestPattern.FlightDay`, turns and drives, long drives, curves and roam, the wall; then flight 1's five): one hand release,
+- **Flight patterns** (the same order): `TestPattern.Flight` (**F9: `TestPattern.FlightDay` is flight 3's four: turns, there and back, the square, roam and the wall, each ending with "come home"**; then F8's four joined ones and flight 1's five): one hand release,
   up to 420 s, three runs each, only frames the app has anyway plus the two above, every stop as in any pattern. Off by default, and refused until the owner typed "I approve the flight day for
   <date>" in the app on that day: one sentence for all of them. **F8: typed once, it holds until midnight, also when the app is restarted** (kept in the app's settings folder as he typed it, taken again only on
   that day). They ask for the fast data at 50 a second only where the owner's own switch does.
-- **Open firmware 2.4.0 and the flight that runs itself** (the owner's order F8, 2026-12-24; 2.4.0 is not yet on the robot). After a version 2.4.0 or later was read in the same connection:
+- **Open firmware 2.4.0 and the flight that runs itself** (the owner's order F8, 2026-12-24; 2.4.0 is on the robot since flight 2). After a version 2.4.0 or later was read in the same connection:
   **the start is asked once**, as soon as the robot, seen lying since arming, is seen raised within 6.5° of both zeros; the firmware waits by itself (up to 10 s) and takes the first moment in which the
   robot can be caught, by where it is heading; the app calls it refused only after 11 s. **The black box slot by slot**: the six frames `79 78 62 00 0S` (S 0 to 5) and `79 78 62 00 FD` ("I hold it"); they
   read only, disarmed, lying still; a slot that broke off is asked for again (at most 14 asks a run), also in the next connection. **A turn may be asked for with the reaction wheels up to 80 under every turning law.**
@@ -153,6 +155,13 @@ are about the bike; for the unicycle:
   start by itself back as they were and goes on. **Losing the window's focus does not end a flight**: the window's loop keeps the dead-man alive (a frozen app still ends the run), and Space is taken from the
   whole PC as the emergency stop while the window is not in front. Outside a flight focus loss stops as ever. **Battery**: arming from 23.1 V; the app ends no run for the battery, it says "battery low" once
   and flies on; the robot's own stop (22.2 V for 5 s) stays. Never `62` with another argument.
+- **Open firmware 2.5.0, "Come home", and the keys on a flight day** (the owner's order F9, 2026-12-24; 2.5.0 is built and not yet on the robot). Behind the same experimental
+  setting and after a version 2.5.0 or later was read in the same connection, the app may also send the one frame `79 78 64 00 00` (**come home**: the firmware itself holds the place
+  and the direction in which the hands let go, turns towards it, drives there and turns to that direction): only in a supervised run, with the stick released, by the button
+  "Come home" or as a step of a flight pattern; every stop holds, and a direction key ends it. Never `64` with another argument.
+  **Space** (the owner's decision): while the robot is armed or running, Space stops it from any window and ends the flight, as before. Between two runs, with the robot not armed,
+  Space in the app's window still sends its stop but no longer ends the flight, and typed into another window it is not taken at all. Esc, STOP and a spoken "stop" end the flight
+  at any time. **Enter does nothing on a flight day** (once the day's sentence is typed): it neither starts nor arms. **"Fly the day" says why** when it cannot start.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
   one by one, logged; arming needs a deliberate key press. `TestConductor` never gets the `SafetyController`.
@@ -200,7 +209,7 @@ are about the bike; for the unicycle:
   an outgoing Bluetooth port.
 - Listen with `stm32bc uni monitor <COM port or address>` (never writes), or
   `stm32bc uni-listen <port> --link usb|bt`.
-- **The robot's firmware is the open 2.3.0** (written on flight 1, 2026-12-24; before it 2.1.1, bench day 8, 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next (2.4.0 is built), with its checksum, is in the ledger, and each write still
+- **The robot's firmware is the open 2.4.0** (written on flight 2, 2026-12-24; before it 2.3.0, flight 1, 2.1.1, bench day 8, 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next (2.5.0 is built), with its checksum, is in the ledger, and each write still
   needs the owner's approval on the day: from F7 on the one typed sentence that approves the flight day and everything in its plan.
 - **The owner's stop at the robot is Space on a wireless keyboard** (owner, 2026-12-23); there is no game controller. Plans and checklists say Space, never a controller's button.
 - **Runs are made without the USB cable** (owner, 2026-12-21: the cable causes most of the twist). USB is plugged in only to write firmware; the plug is changed only with the switch off,

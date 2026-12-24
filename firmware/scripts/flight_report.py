@@ -6,11 +6,14 @@
     python firmware/scripts/flight_report.py <...> --out <a file for the page>
     python firmware/scripts/flight_report.py --self-test      # a simulated robot flies a short flight; its recording is read
 
-The recordings are the app's own (protocol/recording-format.md) of open firmware 2.3.0: the frames sent (`tx`: which law was chosen, each turn, each
+The recordings are the app's own (protocol/recording-format.md) of open firmware 2.3.0 or later: the frames sent (`tx`: which law was chosen, each turn, each
 drive), the fast data at 50 a second (`fd`), what the law told (`fn`: a wall felt, wheels used up), and the black box fetched after each run (`bb`: every
 control step of the catch, of one turn and one drive of each law, of a wall, and of the last seconds before the motors went off).
 The predictions are the same figures, made by the same code, of simulated robots that play the flight's patterns as the app does
-(motion.py --flight; docs/firmware/figures/flight-1-predictions.json).
+(motion.py --flight; docs/firmware/figures/flight-<n>-predictions.json, the flight the recording's firmware was made for: 2.3.0 flight 1, 2.4.0 flight 2,
+2.5.0 flight 3). The laws are called what that version calls them (versions.LAWS). From 2.5.0 on the page also has **home** (where the robot counts
+itself from the place it was let go in, and what "Come home" left: notes 6 to 8; the tape on the floor and the video say what is true) and **silk**
+(silk.py's smoothness figures of each run, beside what room.py predicts in the owner's room and what flight 2 measured).
 
 A turn is judged from the frame that asks for it to the next movement asked for; a drive from its first frame to the next movement.
     turns    seconds until it stood within 5 deg for good; how far it first went the wrong way; how far beyond; sweeps; the fastest reaction wheel
@@ -34,10 +37,11 @@ sys.path[:0] = [str(ROOT / "docs" / "research" / "data-pack" / "prep"), str(Path
 import fast_frames  # noqa: E402
 import run_line  # noqa: E402
 
-PREDICTIONS = ROOT / "docs" / "firmware" / "figures" / "flight-1-predictions.json"
+import versions  # noqa: E402
+
+FIGURES = ROOT / "docs" / "firmware" / "figures"
 M = 6.652e-5
-TURN_NAMES = ("0 wound up", "1 at once", "2 rolling", "3 kept")
-DRIVE_NAMES = ("0 walk", "1 stride", "2 run, holds its line", "3 run, keeps its speed")
+TURN_NAMES, DRIVE_NAMES = versions.laws(None)        # page() takes those of the version that flew
 STRAIGHT = {"forward": 1, "back": -1}
 CURVES = {"forward_left": (1, 1), "forward_right": (1, -1), "back_left": (-1, 1), "back_right": (-1, -1)}
 NEAR_DEG = 5.0
@@ -222,7 +226,40 @@ def ended_by(lines: list[dict], began: float, ended: float) -> str:
     return f"{said}; the robot: {robot}" if said and robot else said or robot or "not recorded (no stop of the app, no reason of the robot)"
 
 
-def page(recordings: list[tuple[str, list[dict]]], predictions: dict) -> str:
+def version_of(recordings: list[tuple[str, list[dict]]]) -> int | None:
+    """The firmware that flew, as the robot said it (the recording's `fw` lines): the newest one named."""
+    said = [x.get("version") for _, lines in recordings for x in lines if x.get("k") == "fw" and isinstance(x.get("version"), int) and x["version"] >= 200]
+    return max(said) if said else None
+
+
+def predictions_for(version: int | None) -> dict:
+    path = FIGURES / f"flight-{versions.flight(version)}-predictions.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+
+def home_lines(lines: list[dict], began: float, ended: float) -> dict | None:
+    """Where the robot counted itself at the end of a run (notes 6 and 7), and what "Come home" left (note 8). None: a firmware that keeps no home."""
+    told = [x for x in lines if x["k"] == "fn" and began <= x["t"] <= ended + 1.0 and x["what"] in (6, 7, 8)]
+    if not told:
+        return None
+    last = {what: next((x for x in reversed(told) if x["what"] == what), None) for what in (6, 7, 8)}
+    asked = [x["t"] for x in lines if x["k"] == "tx" and began <= x["t"] <= ended and x.get("name") == "come_home"]
+    out = {"asked": len(asked), "came": last[8] is not None}
+    if last[6]:
+        out["away_m"] = (last[6]["a"] ** 2 + last[6]["b"] ** 2) ** 0.5 / 100.0
+    if last[7]:
+        out["faces"] = last[7]["a"] / 10.0
+    if last[8]:
+        out.update(home_mm=last[8]["a"], home_deg=last[8]["b"] / 10.0, took=last[8]["t"] - asked[-1] if asked else None)
+    return out
+
+
+def page(recordings: list[tuple[str, list[dict]]], predictions: dict | None = None) -> str:
+    global TURN_NAMES, DRIVE_NAMES
+    version = version_of(recordings)
+    TURN_NAMES, DRIVE_NAMES = versions.laws(version)
+    predictions = predictions_for(version) if predictions is None else predictions
+    homes, silks = [], []
     turns, drives, curves, runs_said, box_said, walls = defaultdict(list), defaultdict(list), defaultdict(list), [], [], 0
     box_figures: dict = defaultdict(list)
     n = 0
@@ -246,10 +283,18 @@ def page(recordings: list[tuple[str, list[dict]]], predictions: dict) -> str:
                              f"{sum(m['kind'] == 'turn' for m in moves)} / {sum(m['kind'] != 'turn' for m in moves)} | {lost} of {len(fd)} | "
                              f"{sum(s['whole'] for s in slots)} of {len(slots)} slots |")
             box_said += [f"- run {n}: {line}" for line in said]
+            home = home_lines(lines, began, ended)
+            if home:
+                homes.append((n, home))
+        try:
+            import silk
+            silks += silk.of_lines("", lines)
+        except ImportError:                                   # numpy is not there: the page has no silk
+            pass
 
     flown = summary(turns, drives, curves)
     out = ["# Flight: what the robot did against the prediction", "",
-           f"{len(recordings)} recording(s), {n} run(s). Made by `firmware/scripts/flight_report.py`. Predicted: the same figures of simulated robots that play the flight's"
+           f"{len(recordings)} recording(s), {n} run(s)" + (f", open firmware {version // 100}.{version // 10 % 10}.{version % 10}" if version else "") + ". Made by `firmware/scripts/flight_report.py`. Predicted: the same figures of simulated robots that play the flight's"
            " patterns (`motion.py --flight`). \"As predicted\": within 30 % of it, or within the small amount that chance alone moves it.", "",
            "| Run | Seconds | Ended by | Turns / drives | Fast data lost | Black box |", "|---|---|---|---|---|---|", *runs_said, ""]
     if predictions.get("runs"):
@@ -263,7 +308,7 @@ def page(recordings: list[tuple[str, list[dict]]], predictions: dict) -> str:
         first = [f["first_s"] for f in box_figures.get(("turn", law), []) if f["first_s"] is not None]
         out += [judge(f"**{TURN_NAMES[law]}**: seconds", got["took"], said.get("took"), True, 1.0), judge("went the wrong way first, deg", got["wrong_way"], said.get("wrong_way"), True, 2.0),
                 judge("beyond, deg", got["over"], said.get("over"), True, 3.0), judge("separate sweeps", got["sweeps"], said.get("sweeps"), True, 0.5),
-                f"| arrived within {NEAR_DEG:.0f} deg | {said.get('arrived', '-')} of {said.get('asked', '-')} | {got['arrived']} of {got['asked']} | |",
+                f"| arrived within {NEAR_DEG:.0f} deg | {format(said['arrived'], '.0f') if 'arrived' in said else '-'} of {said.get('asked', '-')} | {got['arrived']} of {got['asked']} | |",
                 f"| fastest reaction wheel; the box: right way after | {said.get('wheel', 0):.0f} | {got['wheel']:.0f}; {med(first, 2)} s | |"]
         if got["took"] is not None and got["arrived"] >= 0.75 * got["asked"]:
             score[law] = got["took"] + got["wrong_way"] / 2 + 2 * max(0.0, got["sweeps"] - 1)
@@ -301,16 +346,66 @@ def page(recordings: list[tuple[str, list[dict]]], predictions: dict) -> str:
         best = max(held or reach, key=lambda k: (held or reach)[k][0])
         out.append(f"- **Drives: {DRIVE_NAMES[best]}**: {reach[best][0]:.2f} m at up to {reach[best][2]:.2f} m/s with the heading moving {reach[best][1]:.0f} deg"
                    + ("" if held else " (no law kept its heading within 20 deg: the one that got furthest)") + ".")
-    out += [f"- Walls felt: {walls}.", "", "## What to change next", ""]
-    out += advice(turns, drives, score, reach, box_figures, runs_said)
+    out += [f"- Walls felt: {walls}.", ""]
+    room = predictions.get("room", {})
+    if homes:
+        out += ["## Home (what the robot counts; the tape and the video say what is true)", "",
+                "| Run | At its end, m from home | Faces, deg off home's direction | Come home | It then said: mm, deg off | Seconds |", "|---|---|---|---|---|---|"]
+        for number, h in homes:
+            out.append(f"| {number} | {h.get('away_m', float('nan')):.2f} | {h.get('faces', float('nan')):+.1f} | {'asked' if h['asked'] else 'not asked'}{', arrived or gave up' if h['came'] else ''} | "
+                       + (f"{h['home_mm']:.0f}, {h['home_deg']:+.1f} | {'-' if h.get('took') is None else format(h['took'], '.0f')} |" if h["came"] else "- | - |"))
+        if room.get("runs"):
+            out += ["", "Predicted in the owner's room (`room.py`, the simulation's truth, not the robot's count): " + "; ".join(
+                f"**{name}** whole {r['whole']} of {r['robots']}" + (f", {r['from_home_m'][0]:.2f} m from home (worst {r['from_home_m'][1]:.2f}), {abs(r['faces_deg'][0]):.1f} deg off (worst {r['faces_deg'][1]:.1f})"
+                                                                     if r.get("from_home_m") else "") for name, r in room["runs"].items()) + "."]
+        out.append("")
+    if silks:
+        import silk
+        show = lambda f, key, digits=0: "-" if not f or f.get(key) is None else f"{f[key]:.{digits}f}"  # noqa: E731
+        kinds: dict = defaultdict(list)
+        for r in silks:
+            for m in r["moments"]:
+                kinds[m["kind"]].append(m)
+        stood = silk.gather([{k: r[k] for k in ("sway", "wander", "rocks", "wait_turn", "wait_drive")} for r in silks])
+        said = {kind: silk.gather([r["silk"][kind] for r in room.get("runs", {}).values() if r.get("silk", {}).get(kind, {}).get("n")]) for kind in ("turn", "drive", "end")}
+        said_stood = silk.gather([r["standing"] for r in room.get("runs", {}).values() if r.get("standing")])
+        before = predictions.get("flight_2_silk", {})
+        beside = bool(room.get("runs") or before)   # a flight with nothing predicted for its smoothness has the one column
+        out += ["## Smooth as silk (`silk.py`; each figure the smaller the smoother)", "", "| | Flown | Predicted in the room | Flight 2 |" if beside else "| | Flown |", "|---|---|---|---|" if beside else "|---|---|"]
+        cut = (lambda row: row) if beside else (lambda row: " | ".join(row.split(" | ")[:2]) + " |")  # noqa: E731
+        for kind, name in (("turn", "a turn"), ("drive", "a drive's beginning"), ("end", "the last 3 s")):
+            got = silk.gather(kinds.get(kind, []))
+            out += [cut(f"| {name}: jolt, deg/s2 (peak) | {show(got, 'jolt')} ({show(got, 'jolt_peak')}) | {show(said.get(kind), 'jolt')} ({show(said.get(kind), 'jolt_peak')}) | "
+                        f"{show(before.get(kind), 'jolt')} ({show(before.get(kind), 'jolt_peak')}) |"),
+                    cut(f"| {name}: largest step of a command, PWM, A or B / C | {show(got, 'step_ab')} / {show(got, 'step_c')} | {show(said.get(kind), 'step_ab')} / {show(said.get(kind), 'step_c')} | "
+                        f"{show(before.get(kind), 'step_ab')} / {show(before.get(kind), 'step_c')} |")]
+        out += [cut(f"| standing: sway, deg | {show(stood, 'sway', 2)} | {show(said_stood, 'sway', 2)} | {show(before.get('standing'), 'sway', 2)} |"),
+                cut(f"| standing: the heading wanders, deg in 4 s | {show(stood, 'wander', 1)} | {show(said_stood, 'wander', 1)} | {show(before.get('standing'), 'wander', 1)} |"),
+                cut(f"| wait before a turn moves / a drive moves, s | {show(stood, 'wait_turn', 1)} / {show(stood, 'wait_drive', 1)} | {show(said_stood, 'wait_turn', 1)} / {show(said_stood, 'wait_drive', 1)} | "
+                    f"{show(before.get('standing'), 'wait_turn', 1)} / {show(before.get('standing'), 'wait_drive', 1)} |"), ""]
+        rough = sorted((m for r in silks for m in r["moments"] if m["kind"] not in ("end", "bump")), key=lambda m: -m["jolt_peak"])[:3]
+        if rough:
+            out += ["The roughest moments that were no crash and no wall: " + "; ".join(f"a {m['kind']} at {m['at']:.1f} s (jolt peak {m['jolt_peak']:.0f}, steps {m['step_ab']:.0f} / {m['step_c']:.0f})" for m in rough) + ".", ""]
+    out += ["## What to change next", ""]
+    out += advice(turns, drives, score, reach, box_figures, runs_said, version)
     if box_said:
         out += ["", "## The black box, at 200 a second", "", *box_said]
     return "\n".join(out) + "\n"
 
 
-def advice(turns, drives, score, reach, box_figures, runs_said) -> list[str]:
-    said = []
-    if score:
+def advice(turns, drives, score, reach, box_figures, runs_said, version: int | None = None) -> list[str]:
+    """What stands out. The lines that name a law's nature were written for flight 1's laws (2.3.0) and are said only of a recording of that version."""
+    said, first = [], version is None or version < 240
+    if score and not first:
+        best = min(score, key=score.get)
+        quarter = [m for m in turns[best] if abs(m["deg"]) == 90]
+        if quarter:
+            wrong, over = statistics.median([m["wrong_way"] for m in quarter]), statistics.median([m["over"] for m in quarter])
+            if wrong > 3.0:
+                said.append(f"- Turns: {TURN_NAMES[best]} still goes {wrong:.0f} deg the wrong way first: the tyre lets go while the wheels wind. Wind slower.")
+            if over > 6.0:
+                said.append(f"- Turns: {TURN_NAMES[best]} goes {over:.0f} deg beyond and comes back: its sweep ends too late for this floor.")
+    if score and first:
         best = min(score, key=score.get)
         quarter = [m for m in turns[best] if abs(m["deg"]) == 90]
         wrong, over = statistics.median([m["wrong_way"] for m in quarter]), statistics.median([m["over"] for m in quarter])
@@ -330,7 +425,7 @@ def advice(turns, drives, score, reach, box_figures, runs_said) -> list[str]:
         if 3 in turns and 3 not in score:
             said.append("- Turns: the kept turn did not arrive often enough to rank: its trim has too little to work with on this floor, or the wheels were wound the wrong way too often.")
     if reach:
-        for law, (metres, heading, top) in sorted(reach.items()):
+        for law, (metres, heading, top) in sorted(reach.items()) if first else ():
             spent = sum(m["ended"] == "wheels used up" for m in drives[law])
             if law == 2 and spent:
                 said.append(f"- Drives: the run that holds its line ended {spent} time(s) with its wheels used up, after {metres:.1f} m in the middle. More needs less twist from the rolling wheel: question Q74 (is the wheel upright where the robot balances?), not a law.")
@@ -338,7 +433,9 @@ def advice(turns, drives, score, reach, box_figures, runs_said) -> list[str]:
                 said.append(f"- Drives: the run that keeps its speed turned {heading:.0f} deg. Its natural path is a curve: plan the floor in arcs, or mend the twist (Q74).")
             if law >= 2 and top < 0.25:
                 said.append(f"- Drives: law {law} reached {top:.2f} m/s, under the 0.3 planned: look at the drive command in the box (is it at its limit?) and at what the motor's strength was learned as.")
-    if any("drive wheel too fast" in line for line in runs_said):
+    if any("drive wheel too fast" in line for line in runs_said) and not first:
+        said.append("- A run was ended by SF-5 or SF-21 (the drive wheel): the end of the box shows whether a wall, a hand or a carpet's edge was there, and how fast it was met.")
+    if any("drive wheel too fast" in line for line in runs_said) and first:
         said.append("- A run was ended by SF-5 or SF-21 (the drive wheel). At a wall: the bounce off it, predicted for 6 roams in 96 at 0.3 m/s; feel the wall earlier (BUMP_BEHIND, 4 cm), or meet it "
                     "slower. In a free drive: lower the runs' plan from 21.5, or decide Q72.")
     if any("reaction wheel too fast" in line for line in runs_said):
@@ -405,11 +502,13 @@ def self_test() -> int:
         else:
             lines.append({"k": "tx", "t": go + when, "name": name})
     lines.sort(key=lambda x: x["t"])
-    predictions = json.loads(PREDICTIONS.read_text(encoding="utf-8")) if PREDICTIONS.exists() else {}
-    text = page([("simulated", lines)], predictions)
+    lines.append({"k": "fw", "t": 1.0, "version": 250, "name": "open"})
+    text = page([("simulated", lines)])
     print(text)
-    wrong = [what for what, is_bad in (("damaged frames", bad), ("the old law's turn", "**0 wound up**" not in text), ("the new law's turns", "**1 at once**" not in text),
-                                      ("the drives", "**1 stride**" not in text), ("the wall", "Walls felt: 1" not in text), ("a winner", "**Turns: " not in text),
+    old = page([("simulated", [x if x["k"] != "fw" else {**x, "version": 230} for x in lines])])
+    wrong = [what for what, is_bad in (("damaged frames", bad), ("the soft turn", "**0 soft**" not in text), ("the brisk turns", "**1 brisk**" not in text),
+                                      ("the drives", "**1 dash**" not in text), ("the version", "open firmware 2.5.0" not in text), ("home", "## Home" not in text),
+                                      ("silk", "## Smooth as silk" not in text), ("the names of the version flown", "**1 at once**" not in old or "**1 stride**" not in old), ("the wall", "Walls felt: 1" not in text), ("a winner", "**Turns: " not in text),
                                       ("the box's turn", "turn, law" not in text), ("the box's wall", "wall, driving law 1" not in text), ("the box's end", "end (reason 0" not in text), ("how the drive ended", "a wall 1" not in text),
                                       ("whole slots", "did not arrive whole" in text)) if is_bad]
     print(f"{'FAIL' if wrong else 'ok  '} one page for a simulated flight{': ' + ', '.join(wrong) if wrong else ''}")
@@ -419,7 +518,7 @@ def self_test() -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("recordings", nargs="*", type=Path)
-    parser.add_argument("--predictions", type=Path, default=PREDICTIONS)
+    parser.add_argument("--predictions", type=Path, help="default: those of the flight the recording's firmware was made for")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
@@ -427,8 +526,7 @@ def main() -> int:
         return self_test()
     if not args.recordings:
         parser.error("a recordings folder or recordings, or --self-test")
-    predictions = json.loads(args.predictions.read_text(encoding="utf-8")) if args.predictions.exists() else {}
-    text = page(recordings_of(args.recordings), predictions)
+    text = page(recordings_of(args.recordings), json.loads(args.predictions.read_text(encoding="utf-8")) if args.predictions else None)
     if args.out:
         args.out.write_text(text, encoding="utf-8", newline="\n")
     print(text)

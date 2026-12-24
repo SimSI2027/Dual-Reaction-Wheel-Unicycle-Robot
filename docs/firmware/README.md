@@ -4,6 +4,7 @@ What the firmware *must* do is the [specification](../firmware-spec/README.md); 
 
 | Read | For |
 |---|---|
+| **[Flight 3: plan](FLIGHT-3.md)** and [F9: log](F9-LOG.md) | 2.5.0, built and not yet flown: a course the turns come back to, home and "come home", smooth as silk as a number, a wall that is not the end; the owner's room rebuilt; what is predicted for flight 3 and what only a strip of tape can prove |
 | **[Flight 2: log](history/FLIGHT-2-LOG.md)**, [its plan](FLIGHT-2.md) and [F8: log](F8-LOG.md) | 2.4.0 on the robot, 2026-12-24: every start, each law against its prediction, why it met walls and what stopped it. What 2.4.0 is, made from flight 1: the start that waits and catches with full strength, the kept turn as the standard, drives of 12 s, a flight that runs itself; a prediction for each law |
 | **[Flight 1: log](history/FLIGHT-1-LOG.md)** and [its plan](FLIGHT-1.md) | 2.3.0 on the robot, 2026-12-24: every start, turns and drives against the predictions, the link |
 | **[F6: log](F6-LOG.md)**, [bench day 9's plan](BENCH-DAY-9.md) and [its approvals](APPROVALS-DAY-9.md) | 2.2.0: the stop that always arrives (link-loss stop after 1 s, the app's write timeout), the easy start (started in the hands, caught when let go), what the bench must show in 30 minutes |

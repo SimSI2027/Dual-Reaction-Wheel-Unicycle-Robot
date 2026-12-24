@@ -1,10 +1,6 @@
 # Flight: what the robot did against the prediction
 
-> **Read with care: this page was made for flight 2 (2.4.0) by a script that still knows flight 1's laws (2.3.0).** Its law names, its "Predicted" columns, its "better / worse" and the paragraph "What to change next"
-> belong to 2.3.0. The **numbers** of the laws are right: in 2.4.0 the turning laws are 0 kept, 1 kept on a rolling tyre, 2 kept and soft, 3 soft on a rolling tyre; the driving laws 0 walk, 1 dash, 2 run that holds its line,
-> 3 run that keeps its speed. Flown against 2.4.0's own predictions: [flight 2's log](../../../firmware/history/FLIGHT-2-LOG.md).
-
-4 recording(s), 7 run(s). Made by `firmware/scripts/flight_report.py`. Predicted: the same figures of simulated robots that play the flight's patterns (`motion.py --flight`). "As predicted": within 30 % of it, or within the small amount that chance alone moves it.
+4 recording(s), 7 run(s), open firmware 2.4.0. Made by `firmware/scripts/flight_report.py`. Predicted: the same figures of simulated robots that play the flight's patterns (`motion.py --flight`). "As predicted": within 30 % of it, or within the small amount that chance alone moves it.
 
 | Run | Seconds | Ended by | Turns / drives | Fast data lost | Black box |
 |---|---|---|---|---|---|
@@ -16,72 +12,86 @@
 | 6 | 91 | the app: leaning too far | 7 / 8 | 0 of 2265 | 6 of 6 slots |
 | 7 | 112 | the app: leaning too far; the robot: it fell (15 deg) | 24 / 1 | 14 of 2768 | 6 of 6 slots |
 
-Predicted for the patterns, of the simulated robots: **Flight: turns** whole 96 of 96; **Flight: drives** whole 92 of 96 (ended early: a reaction wheel too fast 25 %, it fell (15 deg) 25 %, the drive wheel too fast 50 %); **Flight: curves** whole 94 of 96 (ended early: it fell (15 deg) 50 %, the drive wheel too fast 50 %); **Flight: roam** whole 96 of 96; **Flight: roam, fast** whole 81 of 96 (ended early: a reaction wheel too fast 7 %, it fell (15 deg) 7 %, the drive wheel too fast 87 %).
+Predicted for the patterns, of the simulated robots: **Flight: turns and drives** whole 48 of 48; **Flight: long drives** whole 46 of 48 (ended early: it fell (15 deg) 50 %, its 420 s 50 %); **Flight: curves and roam** whole 46 of 48 (ended early: the drive wheel too fast 100 %); **Flight: the wall** whole 45 of 48 (ended early: the drive wheel too fast 100 %).
 
 ## Turns (quarter turns; all turns for "arrived")
 
 | Law | | Predicted | Flown | |
 |---|---|---|---|---|
-| **0 wound up**: seconds | 4.6 | 1.7 | better |
-| went the wrong way first, deg | 5.6 | 0.1 | better |
-| beyond, deg | 11.7 | 1.1 | better |
-| separate sweeps | 2.3 | 1.6 | better |
-| arrived within 5 deg | 573.0 of 576 | 35 of 37 | |
-| fastest reaction wheel; the box: right way after | 76 | 78; 0.05 s | |
-| **1 at once**: seconds | 3.4 | 1.5 | better |
-| went the wrong way first, deg | 0.2 | 0.3 | as predicted |
-| beyond, deg | 14.5 | 0.9 | better |
-| separate sweeps | 2.4 | 1.6 | better |
-| arrived within 5 deg | 1644.0 of 1688 | 16 of 18 | |
-| fastest reaction wheel; the box: right way after | 83 | 78; 0.04 s | |
-| **2 rolling**: seconds | 4.3 | 1.4 | better |
-| went the wrong way first, deg | 0.3 | 0.1 | as predicted |
-| beyond, deg | 13.5 | 1.1 | better |
-| separate sweeps | 2.4 | 1.1 | better |
-| arrived within 5 deg | 570.0 of 576 | 18 of 18 | |
-| fastest reaction wheel; the box: right way after | 93 | 76; 0.09 s | |
-| **3 kept**: seconds | 0.9 | 1.9 | as predicted |
-| went the wrong way first, deg | 0.2 | 0.6 | as predicted |
-| beyond, deg | 1.9 | 1.2 | as predicted |
-| separate sweeps | 1.3 | 2.2 | worse |
-| arrived within 5 deg | 6083.0 of 6454 | 15 of 18 | |
-| fastest reaction wheel; the box: right way after | 83 | 79; 0.10 s | |
+| **0 kept**: seconds | 2.1 | 1.7 | as predicted |
+| went the wrong way first, deg | 3.1 | 0.1 | better |
+| beyond, deg | 1.9 | 1.1 | as predicted |
+| separate sweeps | 1.5 | 1.6 | as predicted |
+| arrived within 5 deg | 2281 of 2418 | 35 of 37 | |
+| fastest reaction wheel; the box: right way after | 92 | 78; 0.05 s | |
+| **1 kept, rolling**: seconds | 1.5 | 1.5 | as predicted |
+| went the wrong way first, deg | 1.2 | 0.3 | as predicted |
+| beyond, deg | 0.8 | 0.9 | as predicted |
+| separate sweeps | 3.5 | 1.6 | better |
+| arrived within 5 deg | 263 of 288 | 16 of 18 | |
+| fastest reaction wheel; the box: right way after | 89 | 78; 0.04 s | |
+| **2 kept, soft**: seconds | 3.1 | 1.4 | better |
+| went the wrong way first, deg | 4.2 | 0.1 | better |
+| beyond, deg | 1.7 | 1.1 | as predicted |
+| separate sweeps | 1.6 | 1.1 | better |
+| arrived within 5 deg | 934 of 989 | 18 of 18 | |
+| fastest reaction wheel; the box: right way after | 80 | 76; 0.09 s | |
+| **3 kept, soft, rolling**: seconds | 1.8 | 1.9 | as predicted |
+| went the wrong way first, deg | 0.9 | 0.6 | as predicted |
+| beyond, deg | 0.6 | 1.2 | as predicted |
+| separate sweeps | 3.0 | 2.2 | as predicted |
+| arrived within 5 deg | 262 of 288 | 15 of 18 | |
+| fastest reaction wheel; the box: right way after | 87 | 79; 0.10 s | |
 
 ## Drives (straight, held 6 s or longer)
 
 | Law | | Predicted | Flown | |
 |---|---|---|---|---|
-| **1 stride**: metres | 1.4 | 2.6 | better |
-| top speed, m/s x 10 | 2.2 | 3.1 | better |
-| heading moved, deg | 5.7 | 5.2 | as predicted |
-| ended by | a wall 2 %, the stick 56 %, wheels used up 42 % | a wall 20 %, the stick 80 % | |
-| **2 run, holds its line**: metres | 1.8 | 2.7 | better |
-| top speed, m/s x 10 | 2.9 | 3.2 | as predicted |
-| heading moved, deg | 12.4 | 2.5 | better |
-| ended by | a wall 1 %, the stick 26 %, wheels used up 73 % | the stick 100 % | |
-| **3 run, keeps its speed**: metres | 2.1 | 3.0 | better |
+| **1 dash**: metres | 2.2 | 2.6 | as predicted |
 | top speed, m/s x 10 | 3.0 | 3.1 | as predicted |
-| heading moved, deg | 79.4 | 2.7 | better |
-| ended by | a wall 18 %, the stick 82 % | the stick 100 % | |
+| heading moved, deg | 2.9 | 5.2 | as predicted |
+| ended by | a wall 14 %, the stick 82 %, wheels used up 4 % | a wall 20 %, the stick 80 % | |
+| **2 run, holds its line**: metres | 2.2 | 2.7 | as predicted |
+| top speed, m/s x 10 | 3.0 | 3.2 | as predicted |
+| heading moved, deg | 2.7 | 2.5 | as predicted |
+| ended by | a wall 2 %, the stick 91 %, wheels used up 7 % | the stick 100 % | |
+| **3 run, keeps its speed**: metres | 2.2 | 3.0 | better |
+| top speed, m/s x 10 | 3.0 | 3.1 | as predicted |
+| heading moved, deg | 3.4 | 2.7 | as predicted |
+| ended by | a wall 5 %, the stick 94 %, wheels used up 1 % | the stick 100 % | |
 
 ## Curves
 
 | Law | Metres (predicted) | Turned, deg (predicted) | Top m/s |
 |---|---|---|---|
-| 1 stride, forward left | 0.05 (0.83) | -3 (61) | 0.05 |
-| 1 stride, forward right | 0.75 (0.21) | -89 (-22) | 0.22 |
+| 1 dash, forward left | 0.05 (1.01) | -3 (25) | 0.05 |
+| 1 dash, forward right | 0.75 (0.08) | -89 (-35) | 0.22 |
 
 ## Which law won
 
-- **Turns: 2 rolling** (seconds + half the degrees the wrong way + 2 for each sweep beyond the first: 0 wound up 3.0, 1 at once 2.8, 2 rolling 1.6, 3 kept 4.5). A law of which fewer than 3 in 4 turns arrived is not ranked.
+- **Turns: 2 kept, soft** (seconds + half the degrees the wrong way + 2 for each sweep beyond the first: 0 kept 3.0, 1 kept, rolling 2.8, 2 kept, soft 1.6, 3 kept, soft, rolling 4.5). A law of which fewer than 3 in 4 turns arrived is not ranked.
 - **Drives: 3 run, keeps its speed**: 2.97 m at up to 0.31 m/s with the heading moving 3 deg.
 - Walls felt: 2.
 
+## Smooth as silk (`silk.py`; each figure the smaller the smoother)
+
+| | Flown |
+|---|---|
+| a turn: jolt, deg/s2 (peak) | 327 (875) |
+| a turn: largest step of a command, PWM, A or B / C | 588 / 384 |
+| a drive's beginning: jolt, deg/s2 (peak) | 134 (489) |
+| a drive's beginning: largest step of a command, PWM, A or B / C | 476 / 384 |
+| the last 3 s: jolt, deg/s2 (peak) | 544 (2927) |
+| the last 3 s: largest step of a command, PWM, A or B / C | 756 / 384 |
+| standing: sway, deg | 0.29 |
+| standing: the heading wanders, deg in 4 s | 9.0 |
+| wait before a turn moves / a drive moves, s | 0.3 / 0.7 |
+
+The roughest moments that were no crash and no wall: a drive at 1536.5 s (jolt peak 2892, steps 812 / 384); a turn at 1532.8 s (jolt peak 1235, steps 616 / 384); a drive at 203.1 s (jolt peak 1113, steps 700 / 384).
+
 ## What to change next
 
-- Turns: the kept turn (3) was predicted to win by far (0.9 s) and did not: read its turns in the box first. Does the heading stay once it has arrived, with the wheels turning on?
-- Turns: rolling frees the tyre on this floor: make law 2 the one after power-on, and try a longer roll.
-- A run was ended by SF-5 or SF-21 (the drive wheel). At a wall: the bounce off it, predicted for 6 roams in 96 at 0.3 m/s; feel the wall earlier (BUMP_BEHIND, 4 cm), or meet it slower. In a free drive: lower the runs' plan from 21.5, or decide Q72.
+- A run was ended by SF-5 or SF-21 (the drive wheel): the end of the box shows whether a wall, a hand or a carpet's edge was there, and how fast it was met.
 - A run was ended by SF-3 (a reaction wheel too fast): see the end of the box for which move wound it up; that law's wheel limit comes down.
 - A run fell: the end of the box shows the 2.5 s before; fit the model to that stretch first (`refit.py`), then mend the law.
 

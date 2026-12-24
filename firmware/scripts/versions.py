@@ -31,8 +31,27 @@ VERSIONS = {
     "2.1.1": ("c97b3ec", "9e0630bda84bc7b962d1e4a84d54effd1e354f770b9de22cd7aceb0944c3f98d", "23 December 2026"),
     "2.2.0": ("387732a", "7509a5e586f19d1ae0919c3c0d8fda87e0cbf8c6f750f63ed20ee1a303d21245", None),
     "2.3.0": ("88aee57", "89a607164687ebc41ab2cde475f906e16de280b8a31ba37e677a741a896404ad", "24 December 2026"),
-    "2.4.0": ("d1356f7", "3d77bf19032c338fecede21a1c11a64d982ead15b075fc0427764b5b969c7f1d", None),
+    "2.4.0": ("d1356f7", "3d77bf19032c338fecede21a1c11a64d982ead15b075fc0427764b5b969c7f1d", "24 December 2026"),
+    "2.5.0": ("9bfa8b3", "22d92c51a862f836dcba3b595b029f71f039c036a469d34a799088c020df9130", None),
 }
+# What the plans call the laws aboard (command 63), by the first version that has them: (turning 0 to 3, driving 0 to 3). CONTROL.md, spec CT-22.
+LAWS = {
+    230: (("0 wound up", "1 at once", "2 rolling", "3 kept"), ("0 walk", "1 stride", "2 run, holds its line", "3 run, keeps its speed")),
+    240: (("0 kept", "1 kept, rolling", "2 kept, soft", "3 kept, soft, rolling"), ("0 walk", "1 dash", "2 run, holds its line", "3 run, keeps its speed")),
+    250: (("0 soft", "1 brisk", "2 brisk", "3 brisk"), ("0 walk", "1 dash", "2 run, holds its line", "3 run, keeps its speed")),
+}
+FLIGHTS = {230: 1, 240: 2, 250: 3}   # which flight a version was made for: docs/firmware/figures/flight-<n>-predictions.json
+
+
+def laws(version: int | None) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The law names of the version a recording was flown with (its number as the status line has it: 240); unknown: today's."""
+    known = [v for v in LAWS if version is not None and v <= version]
+    return LAWS[max(known) if known else max(LAWS)]
+
+
+def flight(version: int | None) -> int:
+    known = [v for v in FLIGHTS if version is not None and v <= version]
+    return FLIGHTS[max(known) if known else max(FLIGHTS)]
 PARTS = ("firmware/core", "firmware/boot", "firmware/board", "firmware/hal", "firmware/tests/model/shim.c")
 WRAPPED = {"attitude": "attitude_update", "sf_run": "sf_run_step"}
 NO_FAST_DATA = "#include <stdint.h>\nint32_t sim_fast_take(uint8_t *dst, int32_t max);\nint32_t sim_fast_take(uint8_t *dst, int32_t max) { (void)dst; (void)max; return 0; }\n"

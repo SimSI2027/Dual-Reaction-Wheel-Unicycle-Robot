@@ -15,6 +15,38 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 2.5.0: what it does differently (F9)
+
+Made from [flight 2](history/FLIGHT-2-LOG.md), the first flight of 2.4.0 ([F9-LOG](F9-LOG.md)); the numbers are from `python firmware/scripts/room.py --robots 48`
+(the owner's room rebuilt, starts crooked by up to 20°), `motion.py --flight` and `silk.py`. 2.5.0 has not run on the robot.
+
+- **A course** ([CT-11](../firmware-spec/03-control.md)). The heading a second before the release was noticed is the run's course. A turn by angle moves it by
+  exactly what was asked; a turn by key and a turn that is ended leave it where the body comes to rest; nothing else moves it. The hold with bursts is gone.
+  Standing, the wheels stay as the last move left them: a trim holds the heading with at most 50 units of A + B, and beyond 2.5° for 0.4 s **a soft sweep of
+  the law's own** puts it right, at once when the wheels can pay, after a gentle wind-up otherwise; two at most, then a wait that doubles from 3 s. A sweep
+  that turned nothing (hands, a floor that does not let go) is not followed by a second. Wheels are let down while standing only when A + B is beyond 95 on
+  the side the next drive winds further or beyond 30 on the other, and only to just inside. After 24 turns that cancel out it faces 1.2° off and stands 2 cm
+  off (2.4.0, simulated: 17° and 0.5 m; flight 2: 4, 39, 22° and 0.4 to 0.75 m).
+- **The soft turn is the standard** ([CT-22](../firmware-spec/03-control.md)): law 0 soft, 1 brisk, 2 and 3 as 1. Soft winds its wheels up first, slowly
+  enough for the floor to hold the body (1.4 to 2.9 s), then sweeps once at 84 to 96 °/s with ramps 1.4 times as long, and keeps its wheels. Jolt in a turn:
+  58 to 112 °/s² (2.4.0 in the same room: 103 to 346; flight 2: 327). The turn on a rolling tyre is gone.
+- **Home** ([CT-24](../firmware-spec/03-control.md), command `64`). Place and direction at the release are kept for the run; the place is counted from the
+  drive wheel and the heading. Standing more than 2 cm off along the way it faces for half a second, it rolls there at 5 cm/s; in a drive the heading aims up
+  to 8° beside the course, back onto its line; "come home" turns front or back towards home, drives there at 0.21 m/s at most, turns to home's direction, and
+  says how far it is. After 1, 3 and 5 minutes of roaming: 2 to 3 cm from home, and 3 to 6° off its first direction while it believes 3 (the gyro's bias).
+- **A wall** ([CT-23](../firmware-spec/03-control.md), [SF-21](../firmware-spec/04-safety.md)). The touch itself is felt: what the wheel and gravity do not
+  explain of the pitch rate's change, 45 °/s or more for 2 ticks while the wheel rolls. It lets go, holds its push to 750 PWM until it is 2 cm back, catches
+  with 2000 at most, rolls back 0.15 m and stands; a turn waits for that; SF-21 waits at a wall, 3 s at most. It walks where a wall is likely: beyond 1 m from
+  home on the way out, and within 0.5 m of a place it was touched before. A hard wall at a walk: 16 of 16 stand; at 0.3 m/s 13 and 14 of 16 (2.4.0: 8; 5 and 3).
+- **A drive steers as its wheel rolls**: a fifth of its strength at rest, all of it from 3.5 counts a tick. A dash or a run ends by itself when a wheel is
+  at its limit and the heading still asks more (flag 4096, note 5): about 3 dashes in 10 in the room's runs.
+- **In the owner's room** (3 m of hard floor, walls, a carpet's edge; crooked starts): 191 of 192 runs whole (2.4.0: 140). Reaction wheels: 71 in the middle,
+  85 at most.
+
+**Not proven**: all of it on the robot. The direction can only be judged from outside (the tape of [FLIGHT-3](FLIGHT-3.md)). The model's tyre creeps more
+than the real one while wheels wind (it said 3 to 4° the wrong way of 2.4.0's turns, the robot did 0.1°), so the wait before a turn may be longer than
+the real floor needs; and it underrates the heading's wander while standing (2.4° against 9.0° flown for 2.4.0).
+
 ## 2.4.0: what it does differently (F8)
 
 Made from [flight 1](history/FLIGHT-1-LOG.md), the first flight of 2.3.0 ([F8-LOG](F8-LOG.md)); the numbers are from `python firmware/scripts/motion.py --flight --runs 48`
