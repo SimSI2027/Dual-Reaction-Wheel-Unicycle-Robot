@@ -1,4 +1,3 @@
-using System.IO;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -59,15 +58,16 @@ public sealed partial class RunViewModel : ObservableObject
     private readonly SafetyController _safety;
     private readonly BalancePointCheck _point;
     private readonly DialogService _dialogs;
+    private readonly FlightApprovalStore _flightApproval;
 
-    public RunViewModel(LiveStatus live, SafetyController safety, BalancePointCheck point, DialogService dialogs, SoundCheckViewModel sound)
+    public RunViewModel(LiveStatus live, SafetyController safety, BalancePointCheck point, DialogService dialogs, SoundCheckViewModel sound, FlightApprovalStore flightApproval)
     {
         Live = live;
         Sound = sound;
         _safety = safety;
         _point = point;
         _dialogs = dialogs;
-        RecallFlightApproval();
+        _flightApproval = flightApproval;
         Refresh();
     }
 
@@ -181,7 +181,7 @@ public sealed partial class RunViewModel : ObservableObject
 
     public bool FlightApproved => _safety.IsPatternApproved(Chosen);
 
-    /// <summary>What the owner typed as approval. Kept until midnight once it was taken (F8): <see cref="KeepFlightApproval"/>.</summary>
+    /// <summary>What the owner typed as approval. Kept until midnight once it was taken (F8): <see cref="FlightApprovalStore"/>.</summary>
     [ObservableProperty] public partial string FlightTyped { get; set; } = string.Empty;
 
     [ObservableProperty] public partial string? FlightMessage { get; set; }
@@ -195,42 +195,10 @@ public sealed partial class RunViewModel : ObservableObject
         if (result.Success)
         {
             FlightTyped = string.Empty;
-            KeepFlightApproval(typed);
+            _flightApproval.Keep(typed);
         }
 
         OnPropertyChanged(nameof(FlightApproved));
-    }
-
-    /// <summary>
-    /// The owner's order F8 (2026-12-24): the day's sentence is typed once and holds until midnight, also when the app is restarted. What is
-    /// kept is what he typed, with its date in it; the safety controller takes it again only on that day, letter by letter, as if typed anew.
-    /// </summary>
-    private static void KeepFlightApproval(string typed)
-    {
-        try
-        {
-            Directory.CreateDirectory(AppPaths.SettingsFolder);
-            File.WriteAllText(AppPaths.FlightApprovalFile, typed.Trim());
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Not kept: he types it again after a restart.
-        }
-    }
-
-    private void RecallFlightApproval()
-    {
-        try
-        {
-            if (File.Exists(AppPaths.FlightApprovalFile))
-            {
-                _safety.ApprovePattern(TestPattern.FlightDay[0], File.ReadAllText(AppPaths.FlightApprovalFile)); // another day's sentence is not taken
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // As if it had not been kept.
-        }
     }
 
     /// <summary>Raised when the flight was switched on: the Drive page opens its arming dialog, the one checklist of the flight.</summary>
@@ -255,7 +223,7 @@ public sealed partial class RunViewModel : ObservableObject
         }
         else
         {
-            var result = _safety.BeginFlight(TestPattern.FlightDay);
+            var result = _safety.BeginFlight(TestPattern.FlightDay, TestPattern.FlightDayAgain);
             FlightMessage = result.Message;
             if (result.Success)
             {

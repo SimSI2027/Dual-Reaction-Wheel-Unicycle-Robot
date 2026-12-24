@@ -191,6 +191,9 @@ public partial class App
             sp.GetRequiredService<BalancePointCheck>(), sp.GetRequiredService<AppTransportProvider>(), sp.GetRequiredService<TimeProvider>(),
             sp.GetRequiredService<ILogger<BalancePointStore>>(),
             settingsPath is null ? null : System.IO.Path.Combine(System.IO.Path.GetDirectoryName(settingsPath)!, "balance-point.json")));
+        services.AddSingleton(sp => new FlightApprovalStore(
+            sp.GetRequiredService<SafetyController>(), sp.GetRequiredService<AppTransportProvider>(),
+            settingsPath is null ? null : System.IO.Path.Combine(System.IO.Path.GetDirectoryName(settingsPath)!, "flight-approval.txt")));
         services.AddSingleton<SessionService>();
         // Every session is recorded, on this PC only. The recorder listens; it has no way to send.
         services.AddSingleton(sp => new RecordingStore(

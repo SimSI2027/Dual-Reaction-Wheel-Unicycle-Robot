@@ -71,7 +71,7 @@ public sealed record SimulatedUnicycleState(
 /// The forces are simple and only shaped like the real ones; nothing here has been compared with a
 /// running robot.
 /// </summary>
-public sealed class SimulatedUnicycle : ISimulatedDevice
+public sealed partial class SimulatedUnicycle : ISimulatedDevice
 {
     public static readonly TimeSpan Period = TimeSpan.FromMilliseconds(20);
     public static readonly TimeSpan LinkReadyTime = TimeSpan.FromSeconds(1);
@@ -332,6 +332,9 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
             case 1 when _trial:
                 _reason = UnicycleFirmware.ReasonNotConfirmed;
                 break;
+            case 1 when WaitsToStart:
+                WaitToStartLocked();
+                break;
             case 1 when _version > 0 && (Math.Abs(_roll - _zeroRoll) > (WideStart ? 4 : 2) || Math.Abs(_pitch - StoredZeroPitch) > (WideStart ? 5 : 3)):
                 _reason = 20; // the open firmware refuses a start that is not near its zeros
                 break;
@@ -339,9 +342,15 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
                 // Lying down the tilt check cancels it on the next control tick, within 5 ms.
                 _started = LeanLocked() <= Cutoff;
                 _fastSeconds = 0;
+                if (_started && HasLaws)
+                {
+                    BeginLocked();
+                }
+
                 break;
             case 2:
                 _started = false;
+                _startWaiting = _rollBack = 0;
                 _turnLeft = _calibrating = 0;
                 break;
             case 8 when _extraPage > 0:
@@ -384,6 +393,12 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
                 _refused = _turnLeft == 0;
                 _turnLeft = 0;
                 break;
+            case 0x62:
+                FetchLocked(argument);
+                break;
+            case 0x63:
+                ChooseLawsLocked(argument);
+                break;
             default:
                 _refused = true;
                 break;
@@ -406,7 +421,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
 
     private int FlagsLocked() => 2 + (_calibrated || _belt != (BeltSettings.BuiltIn.Slack, BeltSettings.BuiltIn.MaxChange) ? 4 : 0) + (_calibrationRefused ? 16 : 0)
         + (_turnLeft != 0 ? 32 : 0) + (_calibrating > 0 ? 64 : 0) + (_refused ? 128 : 0)
-        + (_trial ? UnicycleFirmware.FlagTrial : 0);
+        + (_trial ? UnicycleFirmware.FlagTrial : 0) + (_bumped ? UnicycleFirmware.FlagBumped : 0) + (_boxThere && !_started && WaitsToStart ? FlagBox : 0);
 
     /// <summary>The five numbers of the page that is shown.</summary>
     private int[] ShownLocked() => _extraPage switch
@@ -553,6 +568,9 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
         _sinceStart = 0;
         _framesSeen = false;
         (_fast, _flagsAsked, _tick, _heading, _fastStateTold) = (0, false, 0, 0, false);
+        (_laws, _bumped, _rollBack, _startWaiting, _boxThere) = (0, false, 0, 0, false);
+        _notes.Clear();
+        _box.Clear();
     }
 
     public void PowerOn()
@@ -735,12 +753,13 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
     /// <summary>The frames of fast data that this step of 20 ms makes: the state once a second and when the mode changes, data every step or every other.</summary>
     private byte[] FastFramesLocked()
     {
+        var frames = new List<byte>();
+        AddLawFramesLocked(frames);
         if (_fast == 0)
         {
-            return [];
+            return [.. frames];
         }
 
-        var frames = new List<byte>();
         var mode = _started ? 2 : 0;
         var law = _version >= UnicycleFirmware.FirstWithLawFrame && _tick % 400 == 200; // from 2.1.1: the slow frame of an odd second is the law's
         if (!_fastStateTold || (_tick % 200 == 0 && !law) || mode != _fastModeTold)
@@ -811,6 +830,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
         }
 
         _settle *= 1 - (dt / 4);
+        StepStartLocked(dt);
         var motors = _powered && _started;
         if (motors)
         {
@@ -890,7 +910,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
 
         if (_turnLeft != 0)
         {
-            var step = 6 * dt; // 360° in a minute
+            var step = TurnRateLocked() * dt; // 360° in a minute up to 2.3.0
             var before = _turnLeft;
             _turnLeft = Math.Abs(_turnLeft) <= step ? 0 : _turnLeft - (Math.Sign(_turnLeft) * step);
             _heading += before - _turnLeft;
@@ -914,6 +934,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
         {
             // Held: the speed feedback winds the reaction wheels up, whichever way the hand leans.
             _lean += (pull >= 0 ? 1 : -1) * 110 * dt;
+            _lean = WaitsToStart ? Math.Clamp(_lean, -11, 11) : _lean; // the gentle start in the hands (flight 1's black boxes)
         }
         else if (Math.Abs(pull) > HoldableMismatch)
         {
@@ -925,6 +946,7 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
         }
 
         var (drive, turn) = StickLocked();
+        (drive, turn) = DriveLocked(drive, turn, dt);
         if (_turnLeft != 0)
         {
             turn = Math.Sign(_turnLeft) * 35;
@@ -940,7 +962,9 @@ public sealed class SimulatedUnicycle : ISimulatedDevice
             turn = 0;
         }
 
-        _turn += turn == 0 ? -_turn * dt / 0.6 : -turn * dt; // a left turn drives both negative
+        // A left turn drives both negative. From 2.4.0 on a turn keeps its wheels: quickly up, and slowly down after it;
+        // what rolling wound up stays until it stands again.
+        _turn += turn != 0 ? -turn * (WaitsToStart ? 4 : 1) * dt : WaitsToStart && drive != 0 ? 0 : -_turn * dt / (WaitsToStart ? 3 : 0.6);
         if (Math.Abs(_turn + _lean) > SpinLimit && turn != 0)
         {
             _spinBlocked = true;

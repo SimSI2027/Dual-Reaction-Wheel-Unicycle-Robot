@@ -73,6 +73,15 @@ public sealed partial class SafetyController
         }
     }
 
+    /// <summary>Every typed approval is gone: the app changes between the simulated robots and the real ones, and one never approves the other.</summary>
+    public void ForgetPatternApprovals()
+    {
+        lock (_gate)
+        {
+            _patternApprovals.Clear();
+        }
+    }
+
     /// <summary>Whether this pattern may be switched on today as far as its approval goes.</summary>
     public bool IsPatternApproved(TestPattern pattern)
     {

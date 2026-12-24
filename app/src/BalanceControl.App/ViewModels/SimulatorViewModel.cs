@@ -131,7 +131,7 @@ public sealed partial class SimulatorViewModel : ObservableObject
     [RelayCommand] private void UniTipOver() => Uni.TipOver();
 
     /// <summary>The open firmware that the page's switches put on the simulated board: the newest one, with the fast data and what its control law tells.</summary>
-    private const int OpenVersion = 211;
+    private const int OpenVersion = 240;
 
     [ObservableProperty] public partial bool UniOnTrial { get; set; }
 

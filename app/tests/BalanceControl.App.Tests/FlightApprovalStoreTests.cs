@@ -1,0 +1,68 @@
+using BalanceControl.App.Services;
+using BalanceControl.Core.Journal;
+using BalanceControl.Core.Link;
+using BalanceControl.Core.Safety;
+using BalanceControl.Core.Telemetry;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
+
+namespace BalanceControl.App.Tests;
+
+/// <summary>The day's sentence is typed once a day (F8). A rehearsal with the simulated robot approves nothing for the real one.</summary>
+public sealed class FlightApprovalStoreTests : IDisposable
+{
+    private const string Sentence = "I approve the flight day for 2026-12-24";
+    private readonly string _file = Path.Combine(Path.GetTempPath(), "BalanceControl.App.Tests", Guid.NewGuid().ToString("N"), "flight-approval.txt");
+
+    private sealed class NoSleep : IKeepAwake
+    {
+        public void Set(bool keepAwake)
+        {
+        }
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(Path.GetDirectoryName(_file)))
+        {
+            Directory.Delete(Path.GetDirectoryName(_file)!, recursive: true);
+        }
+    }
+
+    private (SafetyController Safety, FlightApprovalStore Store, AppTransportProvider Transports) Start(bool demo, int day = 24)
+    {
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, day, 12, 0, 0, TimeSpan.Zero));
+        var telemetry = new TelemetryMonitor(time);
+        var journal = new EventJournal(time);
+        var transports = new AppTransportProvider(time, NullLoggerFactory.Instance) { DemoMode = demo };
+        var safety = new SafetyController(new ConnectionManager(transports, telemetry, journal, time), telemetry, journal, new NoSleep(), time);
+        var store = new FlightApprovalStore(safety, transports, _file);
+        store.Reload();
+        return (safety, store, transports);
+    }
+
+    private static bool Approved(SafetyController safety) => safety.IsPatternApproved(TestPattern.FlightDay[0]);
+
+    [Fact]
+    public void Typed_once_it_holds_after_a_restart_until_the_day_is_over()
+    {
+        var (safety, store, _) = Start(demo: false);
+        Assert.False(Approved(safety));
+        Assert.True(safety.ApprovePattern(TestPattern.FlightDay[0], Sentence).Success);
+        store.Keep(Sentence);
+        Assert.True(Approved(Start(demo: false).Safety));
+        Assert.False(Approved(Start(demo: false, day: 25).Safety));
+    }
+
+    [Fact]
+    public void A_rehearsal_approves_nothing_for_the_real_robot()
+    {
+        var (safety, store, transports) = Start(demo: true);
+        Assert.True(safety.ApprovePattern(TestPattern.FlightDay[0], Sentence).Success);
+        store.Keep(Sentence);
+        Assert.False(File.Exists(_file)); // not after a restart
+        transports.DemoMode = false;
+        store.Reload();
+        Assert.False(Approved(safety)); // and not in the same app once it is switched to the real one
+    }
+}

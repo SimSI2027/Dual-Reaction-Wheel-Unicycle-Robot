@@ -248,6 +248,26 @@ public sealed class FastDataTests
         Assert.False(s.IsLive); // and it does not keep the telemetry alive either
     }
 
+    /// <summary>
+    /// Found in the rehearsal for flight 2: between two runs the fast data is off while the robot's clock runs on. The pause was counted as 1555
+    /// missing frames, so the app switched the fast data off "because the link does not carry it", and with it the answers about the laws.
+    /// </summary>
+    [Fact]
+    public void A_pause_between_two_runs_is_not_counted_as_missing_frames()
+    {
+        var time = new FakeTimeProvider();
+        var monitor = new TelemetryMonitor(time);
+        monitor.Reset(UnicycleProfile.Instance);
+        monitor.Feed(UnicycleFastData.State(0, 2, 0, 24.6, 10, 3.4, 1.1, 0));
+        monitor.Feed(UnicycleFastData.Data(8, 0, 3.1, 1.0, 10, 0, 0, 0, 0, 0, 0));
+        time.Advance(TimeSpan.FromSeconds(60));
+        monitor.Feed(UnicycleFastData.State(12000, 2, 0, 24.6, 10, 3.4, 1.1, 0));
+        monitor.Feed(UnicycleFastData.Data(8, 1500, 3.1, 1.0, 10, 0, 0, 0, 0, 0, 0));
+        time.Advance(TimeSpan.FromMilliseconds(80));
+        monitor.Feed(UnicycleFastData.Data(8, 1502, 3.1, 1.0, 10, 0, 0, 0, 0, 0, 0));
+        Assert.Equal((2, 1, 0), monitor.RecentFastData(TimeSpan.FromSeconds(4))); // one is missing while it runs: that still counts
+    }
+
     // ---- asking for it ----------------------------------------------------------------------------
 
     /// <summary><paramref name="most"/>: what the app is set to ask for; 50 here, as on the data day, where a test does not say otherwise.</summary>

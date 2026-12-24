@@ -305,6 +305,60 @@ public sealed class StopKeyTests
         Assert.Contains(world.Journal.Snapshot(), e => e.Message.StartsWith("Emergency stop (Space key", StringComparison.Ordinal));
     });
 
+    /// <summary>
+    /// The owner, for flight 2 (2026-12-24): "It must stop a run from any window." Windows gives a hot key to one program only, so the key is
+    /// looked at as well; here without any hot key, as if another program had taken it.
+    /// </summary>
+    [Fact]
+    public void With_another_window_in_front_space_stops_a_flight_even_without_the_hot_key() => OnUiThread(world =>
+    {
+        var down = false;
+        world.Input.SpaceDown = () => down;
+        Assert.True(world.Safety.SetOpenFirmware(true));
+        world.Robot.SetFirmware(240);
+        world.Advance(1500);
+        world.Connect(unicycle: true);
+        for (var i = 0; i < BalancePointCheck.Needed; i++)
+        {
+            world.Robot.HoldAtBalancePoint();
+            world.Advance(11000);
+            Assert.Null(world.Point.Record());
+        }
+
+        world.Robot.LayDown();
+        world.Advance(6000);
+        down = true;
+        world.Input.WatchFlight(active: false); // no flight: a space in another program is none of the app's business
+        world.Advance(500);
+        Assert.Empty(world.Frames);
+        world.Input.WatchFlight(active: false);
+
+        Assert.True(world.Safety.SetSupervised(true, confirmed: true).Success);
+        Assert.True(world.Safety.ApprovePattern(TestPattern.FlightDay[0], "I approve the flight day for 2026-12-13").Success);
+        var begun = world.Safety.BeginFlight(TestPattern.FlightDay);
+        Assert.True(begun.Success, begun.Message);
+        world.Input.WatchFlight(active: false); // still held from before: not a new press
+        Assert.True(world.Safety.Status.FlightOn);
+        down = false;
+        world.Input.WatchFlight(active: false);
+        Assert.True(world.Safety.Arm(DriveMode.Supervised, confirmed: true).Success);
+        for (var t = 0; t < 3000; t += 25)
+        {
+            world.Input.WatchFlight(active: false); // it keeps the dead-man alive
+            world.Advance(25);
+        }
+
+        Assert.True(world.Safety.IsArmed);
+        world.Frames.Clear();
+        down = true;
+        world.Input.WatchFlight(active: false);
+        world.Advance(1000);
+        Assert.False(world.Safety.IsArmed);
+        Assert.False(world.Safety.Status.FlightOn);
+        Assert.Equal(UnicycleStop, world.Frames);
+        Assert.Contains(world.Journal.Snapshot(), e => e.Message.StartsWith("Emergency stop (Space key", StringComparison.Ordinal));
+    });
+
     /// <summary>Through WPF itself: the focused box must not be ticked, and Esc must still reach a dialog.</summary>
     [Fact]
     public void The_window_hands_the_key_to_the_stop_before_any_control() => OnUiThread(world =>

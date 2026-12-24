@@ -845,4 +845,16 @@ The owner's order F8, after [flight 1](../firmware/history/FLIGHT-1-LOG.md): one
 - **The battery ends no run from the app.** Below 23.0 V in a run it says "Battery low" once. The robot's own stop (22.2 V for 5 s) protects the cells. Arming needs 23.1 V (23.5 before): flight 1 ended on one reading under load.
 - **The day's sentence is kept until midnight** as the owner typed it, in the app's settings folder, and is judged again when the app starts: another day's is not taken. It is a convenience for one day, not a standing approval.
 - **The black box slot by slot** (`62` with 0 to 5, then `00FD`): a slot that broke off is asked again, at most 14 asks a run; after a pattern played to its end the end ring is left on the robot.
-- **Not tried on a robot**: any of it. Tried against the test rigs (11 tests of the flight); the app's own simulator plays 2.1.1 and knows no black box.
+- **Not tried on a robot**: any of it. Tried against the test rigs (11 tests of the flight), and since decision 60 against the app's own simulator.
+
+## 60. The flight day is rehearsed in the app before it is flown (2026-12-24)
+
+The owner, before flight 2: fly the whole day once against the simulator, with a broken run and a dropped link, and mend what sticks before the robot is in his hands.
+
+- **The simulated robot plays 2.4.0** (`SimulatedUnicycle.Laws.cs`): the start that waits, the laws, the black box slot by slot, a room with two cushions. It shows that the app's part holds together; how the
+  real robot moves it cannot show. The simulated owner on the Simulator page follows a flight, and has a "rough flight day" with a fall, a lost link and an empty battery.
+- **Found and mended**: the pause of the fast data between two runs was counted as lost frames. The app then switched the fast data off "because the link does not carry it", and without it no law was confirmed.
+- **Space from another window is watched twice**: as the hot key, and by looking at the key itself every 25 ms, because Windows gives a hot key to one program only. Only while a flight is on and the window is not in front.
+- **A flight never waits without a word**: what it waits for is said aloud after 75 s ("Lay it down" after 12 s). An empty battery is said at once: he changes it and the flight goes on by itself.
+- **Runs 1 and 3 are flown again** after the list while the battery is good enough to arm (the owner's wish for flight 2); an empty battery then ends the flight.
+- **A sentence typed in demo mode is never kept**, and is forgotten when demo mode ends: a rehearsal approves nothing for the real robot.

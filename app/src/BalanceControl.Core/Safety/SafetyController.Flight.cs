@@ -18,6 +18,9 @@ namespace BalanceControl.Core.Safety;
 /// <item>A run that breaks off is flown again once, then skipped. A start the robot refused was no run: it is armed again.</item>
 /// <item>A lost link ends the run as ever (the robot stops by itself after 1 s). The flight stays: when the link is back and the robot is read
 /// again, supervised verification and the start by itself are put back as they were, and the flight goes on with its list.</item>
+/// <item>With battery left after its list it flies the runs it was given for that ("run 1 again, then run 3", the owner, flight 2). An empty
+/// battery then ends the flight; before that it asks aloud for the other battery and waits.</item>
+/// <item>It never waits without a word: what it waits for is said aloud after a while, and again, because nobody looks at the screen.</item>
 /// </list>
 /// </summary>
 public sealed partial class SafetyController
@@ -25,8 +28,17 @@ public sealed partial class SafetyController
     /// <summary>Starts the robot refused, one after the other, before the flight gives up.</summary>
     internal const int FlightRefusalsMost = 5;
 
+    /// <summary>What a flight waits for is said aloud after this long, and after each such time again: longer than a whole black box takes (52 s).</summary>
+    internal static readonly TimeSpan FlightSaysWhy = TimeSpan.FromSeconds(75);
+
+    /// <summary>Only his hands can end this wait, so it is said sooner.</summary>
+    internal static readonly TimeSpan FlightSaysLayDown = TimeSpan.FromSeconds(12);
+
     private IReadOnlyList<TestPattern>? _flight;
+    private IReadOnlyList<TestPattern> _flightAgain = []; // flown after the list, while the battery lasts
+    private (string Why, long Since)? _flightWaitsSince; // what it waits for, and since when, or since it was last said
     private int _flightAt;
+    private int _flightRunsMust; // the length of the list as it was asked for, without the runs after it
     private int _flightTries;      // runs of this pattern that broke off
     private int _flightRefusals;
     private int _flightWhole;
@@ -42,13 +54,14 @@ public sealed partial class SafetyController
     /// The one click. Refused unless a pattern could be switched on now (connected, disarmed, open firmware 2.3.0 or later read, supervised
     /// verification on) and the owner's sentence of the day covers every pattern of the list. The next arming, with its checklist, begins it.
     /// </summary>
-    public ArmResult BeginFlight(IReadOnlyList<TestPattern> list)
+    /// <param name="again">Flown after the list while the battery is good enough to arm; an empty battery then ends the flight.</param>
+    public ArmResult BeginFlight(IReadOnlyList<TestPattern> list, IReadOnlyList<TestPattern>? again = null)
     {
         ArgumentNullException.ThrowIfNull(list);
         var result = new ArmResult(true, "The flight is on. Arm once, with the checklist; from then on it runs itself. Space ends it.");
         Run(_ =>
         {
-            if (list.Count == 0 || list.Any(p => !ApprovedLocked(p)))
+            if (list.Count == 0 || list.Concat(again ?? []).Any(p => !ApprovedLocked(p)))
             {
                 result = new ArmResult(false, $"It needs the owner's approval, typed today: {TestPattern.FlightApproval} {DateOnly.FromDateTime(_time.GetLocalNow().DateTime):yyyy-MM-dd}");
                 return;
@@ -62,6 +75,7 @@ public sealed partial class SafetyController
 
             (_flight, _flightAt, _flightTries, _flightRefusals, _flightWhole, _flightSkipped) = (list, 0, 0, 0, 0, 0);
             (_flightArmed, _flightWaits, _flightLinkLost, _flightWhy, _flightNote) = (false, false, false, null, null);
+            (_flightAgain, _flightWaitsSince, _flightRunsMust) = (again ?? [], null, list.Count);
             _connection.KeepReconnecting = true; // a flight does not give up on its link after 30 s
             if (!_autoStart)
             {
@@ -151,6 +165,14 @@ public sealed partial class SafetyController
                 break;
         }
 
+        if (_flightAt >= list.Count && _flightAgain.Count > 0)
+        {
+            (_flight, _flightAgain) = ([.. list, .. _flightAgain], []);
+            list = _flight;
+            _journal.Add(EventCategory.Safety, EventSeverity.Info, "Flight: its list is flown, more while the battery lasts",
+                string.Join("; ", list.Skip(_flightAt).Select(p => p.Name)));
+        }
+
         if (_flightAt >= list.Count)
         {
             EndFlightLocked("its list is flown");
@@ -211,9 +233,10 @@ public sealed partial class SafetyController
             return false;
         }
 
-        _flightWhy = FlightWaitsForLocked(snapshot);
+        _flightWhy = FlightWaitsForLocked(snapshot, out var say);
         if (_flightWhy is not null)
         {
+            FlightSaysWhyLocked(now, say);
             return false;
         }
 
@@ -242,7 +265,7 @@ public sealed partial class SafetyController
             return false;
         }
 
-        (_flightWaits, _flightWhy) = (false, null);
+        (_flightWaits, _flightWhy, _flightWaitsSince) = (false, null, null);
         _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Armed again (the flight)",
             string.Create(CultureInfo.InvariantCulture, $"run {_flightAt + 1} of {list.Count}: {list[_flightAt].Name}; the checklist confirmed at the flight's first arming stands"));
         SayLocked(_flightLinkLost ? $"The link is back. {list[_flightAt].Name}. Stand it up." : "Stand it up.");
@@ -250,16 +273,81 @@ public sealed partial class SafetyController
         return true;
     }
 
-    private string? FlightWaitsForLocked(TelemetrySnapshot snapshot) =>
-        _link is not { IsConnected: true } ? "the link"
-        : !snapshot.IsLive ? "the robot's data"
-        : _stopRequested || !_stopConfirmed ? "the stop to be confirmed"
-        : !_openFirmware || _firmware is not { IsOpen: true, OpenCommands: true, Laws: true } ? "the firmware's version to be read"
-        : _box is BoxStage.Wanted or BoxStage.Asked or BoxStage.Arriving ? "the black box"
-        : snapshot.Profile.Balance is not { } rules || !(snapshot.Lean >= rules.LyingLean) ? "the robot to lie down"
-        : ReadinessLocked(_flightMode, snapshot) is { CanArm: false } readiness && readiness.FirstFailure is { } failure
-            && failure.Title is not ("Supervised verification") ? failure.Detail
-        : null;
+    /// <summary>What still keeps the next run from being armed, for the screen; <paramref name="say"/>: the same for the ear. Null: nothing.</summary>
+    private string? FlightWaitsForLocked(TelemetrySnapshot snapshot, out string say)
+    {
+        say = "I wait for the robot's data.";
+        if (_link is not { IsConnected: true } || !snapshot.IsLive)
+        {
+            return "the robot's data";
+        }
+
+        say = "I wait for the robot to answer."; // never the word the microphone listens for
+        if (_stopRequested || !_stopConfirmed)
+        {
+            return "the stop to be confirmed";
+        }
+
+        say = "I wait for the robot's settings. Leave it lying still.";
+        if (!_openFirmware || _firmware is not { IsOpen: true, OpenCommands: true, Laws: true })
+        {
+            return "the firmware's version to be read";
+        }
+
+        // Before the black box: it is fetched from a robot that lies, and from no other.
+        say = FlightLayDown;
+        if (snapshot.Profile.Balance is not { } rules || !(snapshot.Lean >= rules.LyingLean))
+        {
+            return "the robot to lie down";
+        }
+
+        say = "Still fetching the black box. Leave it lying still.";
+        if (_box is BoxStage.Wanted or BoxStage.Asked or BoxStage.Arriving)
+        {
+            return "the black box";
+        }
+
+        if (snapshot.Battery is { } volts && volts > 0 && volts < snapshot.Profile.Rules.MinBattery)
+        {
+            say = FlightBattery;
+            return string.Create(CultureInfo.CurrentCulture, $"the other battery: this one reads {volts:0.0} V, and a run is armed from {snapshot.Profile.Rules.MinBattery:0.0} V");
+        }
+
+        if (ReadinessLocked(_flightMode, snapshot) is { CanArm: false } readiness && readiness.FirstFailure is { } failure && failure.Title is not "Supervised verification")
+        {
+            say = $"I wait. {failure.Title}.";
+            return failure.Detail;
+        }
+
+        return null;
+    }
+
+    private const string FlightLayDown = "Lay it down.";
+    private const string FlightBattery = "The battery is low. Switch off, change it, lay the robot down, switch on. The flight goes on by itself.";
+
+    /// <summary>Nobody looks at the screen: what the flight waits for is said aloud, an empty battery at once.</summary>
+    private void FlightSaysWhyLocked(long now, string say)
+    {
+        var since = _flightWaitsSince is { } waiting && waiting.Why == say ? waiting.Since : (long?)null;
+        if (say == FlightBattery && since is null)
+        {
+            if (_flightAgain.Count == 0 && _flightRunsMust <= _flightAt)
+            {
+                EndFlightLocked("its list is flown, and the battery is used up");
+                SayLocked("The flight is flown. The battery is used up.");
+                return;
+            }
+
+            SayLocked(say);
+        }
+        else if (since is { } at && _time.GetElapsedTime(at, now) >= (say == FlightLayDown ? FlightSaysLayDown : FlightSaysWhy))
+        {
+            SayLocked(say);
+            since = null; // from now on again
+        }
+
+        _flightWaitsSince = (say, since ?? now);
+    }
 
     private string? FlightTextLocked() =>
         _flight is not { } list ? _flightNote

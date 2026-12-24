@@ -301,11 +301,12 @@ public sealed class TelemetryMonitor
             // The fast data never counts as a status line: what is live, and what the stop rules read, stays the line's.
             case FastDataFrame data:
                 _fastFrames++;
-                _fastLost += data.Lost;
+                var lost = FastDataOnLocked(now) ? data.Lost : 0; // switched off and on again (between two runs): the pause lost nothing
+                _fastLost += lost;
                 _lastFastData = now;
                 _fastPerSecond = data.PerSecond;
                 _heading = data.Heading ?? _heading;
-                _recentFast.Enqueue((now, data.Lost, false));
+                _recentFast.Enqueue((now, lost, false));
                 break;
             case FastStateFrame state:
                 _fastState = state;

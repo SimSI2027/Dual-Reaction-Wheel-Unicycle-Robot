@@ -13,7 +13,8 @@ Tried in the simulator only, unless a line says otherwise.
 
 - **A flight that runs itself** (experimental, with the open firmware 2.4.0): one typed sentence for the day, one click on "Fly the day", the checklist once. The app then says what comes, starts when the robot is stood up, plays the
   next pattern, fetches the black box, arms again once the robot lies still, and goes on until the list is flown or Space ends it. A run that broke off is flown again once. Four joined patterns use a run's seven minutes.
-  After a lost link it reconnects and goes on; a lost window focus no longer ends such a flight, and Space stops it from any window. Tried against test rigs only.
+  After a lost link it reconnects and goes on; a lost window focus no longer ends such a flight, and Space stops it from any window. It says aloud what it waits for, asks for the other battery when one is empty,
+  and flies runs 1 and 3 again while the battery lasts. Tried in the simulator only: the simulated unicycle now plays 2.4.0 with its laws and its black box, and the simulated owner can fly a whole day.
 - **A start without "hold still"** (open firmware 2.4.0): the app asks once when the robot is stood up, and the robot takes the moment in which it can be caught.
 - **A demo page**: [drive the robot in the browser](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/), its own firmware on the fitted model, and watch six real runs. Choose its firmware, from 2.0.0 on, or put two versions side by side with the same commands; it measures how smooth each moves.
 - **A Robot page**: the unicycle in three dimensions, leaning and turning as its readings say, with each axis in numbers. Any recording plays there too; the 120 s run of 20 December 2026 is built in. A setting shows the robot from behind.

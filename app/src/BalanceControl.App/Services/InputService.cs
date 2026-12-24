@@ -187,7 +187,16 @@ public sealed partial class InputService : ObservableObject, IDisposable
 
     private const int StopHotKey = 0x5350;
     private bool _hotKey;
+    private bool _spaceSeen;
+
+    /// <summary>Whether Space is down, or was since the last look, in whatever window. The tests put their own key here.</summary>
+    internal Func<bool> SpaceDown { get; set; } = () => GetAsyncKeyState(0x20) != 0;
+
     private System.Windows.Interop.HwndSource? _source;
+
+    /// <summary>The key's state for the whole PC: down now (top bit), or pressed since it was last asked (lowest bit).</summary>
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern short GetAsyncKeyState(int key);
 
     [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
     [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
@@ -203,7 +212,7 @@ public sealed partial class InputService : ObservableObject, IDisposable
     /// window's loop tells the safety controller that it is alive, so that a frozen app still ends the run. In front again, the key is the
     /// window's own as ever. Without a flight nothing here does anything.
     /// </summary>
-    private void WatchFlight(bool active)
+    internal void WatchFlight(bool active)
     {
         var flight = _safety.Status is { FlightOn: true };
         var want = flight && !active;
@@ -230,6 +239,15 @@ public sealed partial class InputService : ObservableObject, IDisposable
             }
         }
 
+        // Windows gives a hot key to one program only: if another has Space, or a key like Shift is held with it, the message never comes. So the
+        // key itself is looked at as well, on every pass (asking also clears "pressed since", so a space typed before does not count later).
+        var space = SpaceDown();
+        if (want && space && !_spaceSeen && _safety.Status is { FlightOn: true })
+        {
+            _safety.EmergencyStop("Space key, seen with the window not in front");
+        }
+
+        _spaceSeen = space;
         if (want && _safety.Status is { IsArmed: true })
         {
             _safety.ReportAlive();

@@ -13,6 +13,9 @@ public enum DemoOwnerMode
     /// <summary>Follows each step but lets go far too late: shows the runaway and its fix.</summary>
     LetsGoLate,
 
+    /// <summary>A flight day with what a day has: the first run is tipped over, the link drops in the third, the battery is empty after the fifth.</summary>
+    RoughDay,
+
     /// <summary>Does nothing: use the buttons on the Simulator page.</summary>
     Off,
 }
@@ -61,6 +64,88 @@ public sealed class DemoOwner
         _cue = cue;
     }
 
+    // ---- a flight that runs itself: he hears "stand it up", lifts it crookedly and lets go once it pushes back ----
+
+    private bool _flying;
+    private int _raised; // how often he stood it up in this flight
+    private long? _raiseAt;
+    private long? _heldSince;
+    private long? _letGoAt;
+    private long? _changeAt; // the battery is being changed
+    private bool _troubled;
+
+    private double Since(long at) => _time.GetElapsedTime(at).TotalSeconds;
+
+    private void FollowFlight(SimulatedUnicycle unicycle)
+    {
+        var now = _time.GetTimestamp();
+        if (_cue is { } cue)
+        {
+            _flying &= !cue.Contains("flight is", StringComparison.Ordinal);
+            if (cue.Contains("tand it up", StringComparison.Ordinal))
+            {
+                _raised = _flying ? _raised + 1 : 1;
+                (_flying, _raiseAt, _heldSince, _letGoAt, _troubled, _cue) = (true, now, null, null, false, null);
+            }
+            else if (_flying && cue.Contains("change it", StringComparison.Ordinal))
+            {
+                unicycle.PowerOff();
+                (_changeAt, _cue) = (now, null);
+            }
+        }
+
+        if (_changeAt is { } change && Since(change) > 8)
+        {
+            unicycle.LayDown();
+            unicycle.SetBattery(24.9);
+            unicycle.PowerOn();
+            _changeAt = null;
+        }
+
+        if (!_flying)
+        {
+            return;
+        }
+
+        var state = unicycle.State;
+        if (_raiseAt is { } raise && Since(raise) > 2.5)
+        {
+            (_raiseAt, _heldSince) = (null, now);
+            unicycle.Hold(3.0 + 4.0, 1.0 - 5.8); // raised, not yet where it can be caught
+        }
+        else if (_heldSince is { } held && state is { Posture: UnicyclePosture.Held })
+        {
+            if (state.Started)
+            {
+                (_heldSince, _letGoAt) = (null, now);
+            }
+            else if (Since(held) > 1.5)
+            {
+                unicycle.Hold(3.0 + 1.5, 1.0 - 2.0);
+            }
+        }
+        else if (_letGoAt is { } go && Since(go) > 0.4 && state is { Posture: UnicyclePosture.Held })
+        {
+            unicycle.Release();
+        }
+        else if (Mode == DemoOwnerMode.RoughDay && !_troubled && _letGoAt is { } flown && Since(flown) > 40 && state is { Started: true })
+        {
+            _troubled = true;
+            switch (_raised)
+            {
+                case 1:
+                    unicycle.TipOver();
+                    break;
+                case 3:
+                    unicycle.DropConnection(TimeSpan.FromSeconds(12));
+                    break;
+                case 5:
+                    unicycle.SetBattery(22.9);
+                    break;
+            }
+        }
+    }
+
     /// <summary>Lifts it a little too far forward, corrects when told to, and lets go at "go".</summary>
     private void FollowCue(SimulatedUnicycle unicycle)
     {
@@ -96,6 +181,12 @@ public sealed class DemoOwner
         {
             _cue = null;
             return;
+        }
+
+        FollowFlight(_transports.Simulator.Unicycle!);
+        if (_flying)
+        {
+            return; // the start guide's steps are for a run by hand
         }
 
         FollowCue(_transports.Simulator.Unicycle!);

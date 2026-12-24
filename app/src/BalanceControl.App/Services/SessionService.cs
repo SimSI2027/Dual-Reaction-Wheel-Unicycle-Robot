@@ -44,6 +44,7 @@ public sealed class SessionService(
     SafetyController safety,
     SettingsStore settings,
     BalancePointStore balancePoint,
+    FlightApprovalStore flightApproval,
     EventJournal journal,
     StartupOptions options,
     ILogger<SessionService> logger)
@@ -54,6 +55,7 @@ public sealed class SessionService(
     {
         transports.DemoMode = options.ForceDemo || settings.Current.DemoMode;
         balancePoint.Reload();
+        flightApproval.Reload();
         safety.Policy = settings.Current.ToPolicy();
         safety.SetOpenFirmware(settings.Current.OpenFirmware);
         safety.SetFastData(settings.Current.FastData);
@@ -114,6 +116,7 @@ public sealed class SessionService(
 
         transports.DemoMode = on;
         balancePoint.Reload();
+        flightApproval.Reload();
         if (!options.ForceDemo || !on)
         {
             settings.Update(s => s with { DemoMode = on });
