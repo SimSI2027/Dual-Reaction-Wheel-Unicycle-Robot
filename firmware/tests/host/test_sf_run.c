@@ -342,6 +342,19 @@ static void test_held_start(void)
     for (int k = 1; k <= 5; k++) { in.roll_cd -= 10; CHECK_EQ(step(), REASON_NONE); }
     CHECK_EQ(run.stage, SF_STAGE_FREE);                                              /* by where it is now alone, hands were felt after 6 ticks */
     CHECK_EQ(steps(HELD_LOOK_TICKS + HELD_BACK_TICKS, 0), 0); CHECK_EQ(run.stage, SF_STAGE_FREE); /* and the push is 0.1 s old: nothing to feel */
+    /* The same push where a catch turns the body round slowly: it came at 5.6 deg/s, went 0.2 deg further in those 0.1 s and comes back, so it
+       hardly travelled, but its speed changed by 8 deg/s. A free body answers a push like that; hands do not (seen in turn_floors.py: 1 start in
+       2000 fell this way, its balance point half a degree from its zero, so that gravity took more of the push than the rule knew). */
+    calm(); in.roll_cd = 300 + HELD_OFF_CD - 138; sf_run_begin(&run, in.roll_cd, in.pitch_cd);
+    in.fly_a = HELD_OPPOSED_X2 / 2; CHECK_EQ(step(), REASON_NONE);
+    in.fly_a = 0;
+    CHECK_EQ(steps(SOFT_RAMP_TICKS + HELD_TRY_TICKS - 1, 0), 0); CHECK_EQ(run.stage, SF_STAGE_FREE);
+    for (int k = -41; k <= 14; k++) {
+        in.roll_cd = (int16_t)(300 + HELD_OFF_CD - 60 + (k < -14 ? 28 * (k + 14) : 196 - k * k) / 10);
+        if (k > -14) { in.fly_a = (int16_t)(2 * (k + 14)); }   /* the wheels' push, 40 in 0.1 s, while it turns round */
+        CHECK_EQ(step(), REASON_NONE);
+        CHECK_EQ(run.stage, SF_STAGE_FREE);
+    }
     for (int which = 0; which <= 3; which++) {  /* not tried: 1.5 deg off, a wheel at three quarters of its bound, or 2 deg off front to back */
         calm();
         if (which == 0) { in.roll_cd = 300 + HELD_OFF_CD; }
@@ -352,6 +365,24 @@ static void test_held_start(void)
         if (which == 1) { in.fly_a = HELD_OPPOSED_X2 * 3 / 4; }
         if (which == 2) { in.drive = HELD_DRIVE * 3 / 4 + 1; }
         CHECK_EQ(steps(800, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND); CHECK_EQ(run.phase, SF_PHASE_STARTING);
+        /* A second before the start is given up it is tried once, within 1.5 deg sideways and the wheels not far out of their bounds (seen in
+           turn_floors.py: a free robot swung slowly under the gentle law, its wheels from bound to bound, and was switched off after 10 s).
+           Free, it runs after 0.3 s. */
+        CHECK_EQ(steps(HELD_MOST_TICKS - HELD_LAST_TICKS - 801, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND);
+        if (which == 0) {
+            CHECK_EQ(steps(HELD_LAST_TICKS, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND);
+            why = REASON_NONE; CHECK_EQ(steps(1, &why), 1); CHECK_EQ(why, REASON_HELD);
+            continue;
+        }
+        CHECK_EQ(step(), REASON_NONE); CHECK_EQ(run.stage, SF_STAGE_FREE); CHECK_EQ(run.phase, SF_PHASE_STARTING);
+        if (which == 1) { /* hands, felt in that try: gentle again, no second try, and the start ends when its time is over */
+            in.fly_a = (int16_t)(in.fly_a + HELD_NEAR_PUSH_X2); CHECK_EQ(steps(HELD_BACK_TICKS, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND);
+            CHECK_EQ(steps(HELD_LAST_TICKS - 1 - HELD_BACK_TICKS, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND);
+            why = REASON_NONE; CHECK_EQ(steps(1, &why), 1); CHECK_EQ(why, REASON_HELD);
+            continue;
+        }
+        CHECK_EQ(steps(HELD_GOOD_TICKS - 1, 0), 0); CHECK_EQ(run.phase, SF_PHASE_STARTING);
+        CHECK_EQ(step(), REASON_NONE); CHECK_EQ(run.phase, SF_PHASE_RUNNING);
     }
 
     /* It falls: away from the zero at 9 deg/s, 2 deg/s faster than 40 ms before, three ticks in a row. Either way, and front to back as well. */
@@ -389,23 +420,23 @@ static void test_held_start(void)
     why = REASON_NONE; CHECK_EQ(steps(1, &why), 1); CHECK_EQ(why, REASON_HELD);
 
     /* Hands in the catch: the wheels' push changed A - B by 30 within 0.1 s, not counting what gravity takes at that lean (a free body that leans
-       and stays has its wheels speeding up against it), and the body went less than 0.3 deg, six ticks in a row. The law is gentle again and
-       nothing has ended. */
+       and stays has its wheels speeding up against it), and the body went less than 0.3 deg and its speed did not change, six ticks in a row. The
+       law is gentle again and nothing has ended. (The fall that began the catch must be out of the look first: it was a change of speed.) */
     for (int given = HELD_PUSH_X2 + weight - 1; given <= HELD_PUSH_X2 + weight; given++) {
-        held_then_step(40, 200, fall); CHECK_EQ(steps(HELD_FALLS_TICKS + HELD_LOOK_TICKS, 0), 0); CHECK_EQ(run.stage, SF_STAGE_FREE);
+        held_then_step(40, 200, fall); CHECK_EQ(steps(HELD_FALLS_TICKS + HELD_PAST, 0), 0); CHECK_EQ(run.stage, SF_STAGE_FREE);
         in.fly_a = (int16_t)(W + given);
         CHECK_EQ(steps(HELD_BACK_TICKS - 1, 0), 0); CHECK_EQ(run.stage, SF_STAGE_FREE);
         CHECK_EQ(step(), REASON_NONE);
         CHECK_EQ(run.stage, given == HELD_PUSH_X2 + weight ? SF_STAGE_IN_HAND : SF_STAGE_FREE); CHECK_EQ(run.phase, SF_PHASE_STARTING);
     }
     /* a body that moved 0.3 deg in that time took the push: free */
-    held_then_step(40, 200, fall); CHECK_EQ(steps(HELD_FALLS_TICKS + HELD_LOOK_TICKS, 0), 0);
+    held_then_step(40, 200, fall); CHECK_EQ(steps(HELD_FALLS_TICKS + HELD_PAST, 0), 0);
     for (int k = 1; k <= 40; k++) { in.fly_a = (int16_t)(W + 2 * k); in.roll_cd -= 2; CHECK_EQ(step(), REASON_NONE); } /* 4 deg/s: 0.4 deg in 0.1 s */
     CHECK_EQ(run.stage, SF_STAGE_FREE);
     /* near the zero gravity is weak: 40 of A - B with less than 0.4 deg of motion is hands there, further out it is not */
     for (int far = 0; far <= 1; far++) {
         const int off = far ? HELD_OFF_CD + 46 : HELD_OFF_CD - 1;
-        held_then_step(40, off - fall, fall); CHECK_EQ(steps(HELD_FALLS_TICKS + HELD_LOOK_TICKS, 0), 0);
+        held_then_step(40, off - fall, fall); CHECK_EQ(steps(HELD_FALLS_TICKS + HELD_PAST, 0), 0);
         for (int k = 1; k <= HELD_LOOK_TICKS + HELD_BACK_TICKS; k++) {
             in.fly_a = (int16_t)(W + 2 * k); in.roll_cd = 300 + off - 7 * k / 4;  /* it moves at 3.5 deg/s: 0.35 deg in 0.1 s */
             CHECK_EQ(step(), REASON_NONE);
@@ -413,12 +444,12 @@ static void test_held_start(void)
         CHECK_EQ(run.stage, far ? SF_STAGE_FREE : SF_STAGE_IN_HAND);
     }
     /* for 0.5 s after that the next catch needs twice the fall */
-    held_then_step(40, 200, fall); CHECK_EQ(steps(HELD_FALLS_TICKS + HELD_LOOK_TICKS, 0), 0);
+    held_then_step(40, 200, fall); CHECK_EQ(steps(HELD_FALLS_TICKS + HELD_PAST, 0), 0);
     in.fly_a = (int16_t)(W + HELD_PUSH_X2 + weight); CHECK_EQ(steps(HELD_BACK_TICKS, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND);
     CHECK_EQ(steps(30, 0), 0);
     in.roll_cd += 2 * fall - 1; CHECK_EQ(steps(40, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND);
     in.roll_cd += 2 * fall; CHECK_EQ(steps(HELD_FALLS_TICKS, 0), 0); CHECK_EQ(run.stage, SF_STAGE_FREE);
-    held_then_step(40, 200, fall); CHECK_EQ(steps(HELD_FALLS_TICKS + HELD_LOOK_TICKS, 0), 0);
+    held_then_step(40, 200, fall); CHECK_EQ(steps(HELD_FALLS_TICKS + HELD_PAST, 0), 0);
     in.fly_a = (int16_t)(W + HELD_PUSH_X2 + weight); CHECK_EQ(steps(HELD_BACK_TICKS, 0), 0);
     in.fly_a = W; CHECK_EQ(steps(HELD_AGAIN_TICKS, 0), 0);          /* later the usual fall does again */
     in.roll_cd += fall; CHECK_EQ(steps(HELD_FALLS_TICKS, 0), 0); CHECK_EQ(run.stage, SF_STAGE_FREE);

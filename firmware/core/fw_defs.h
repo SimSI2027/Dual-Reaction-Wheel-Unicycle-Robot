@@ -166,7 +166,8 @@ typedef enum {
 #define HELD_WEIGHT_X2        9      /* ... not counting what gravity takes: 9 for each degree of lean in 0.1 s (control_parts.h: FALL / REACTION = 91 units/s2 per degree) */
 #define HELD_NEAR_PUSH_X2     40     /* or, within HELD_OFF_CD of the zero: they changed by so much, 20 each, and it moved less than ... */
 #define HELD_NEAR_STILL_CD    40     /* ... 0.4 deg, however fast: there gravity is too weak to have taken that push; */
-#define HELD_BACK_TICKS       6      /* ... either of them for so many ticks in a row */
+#define HELD_ANSWER_CDS       500    /* ... and with either, its speed changed by less than 5 deg/s in that time: a free body answers such a push by 10 and more; */
+#define HELD_BACK_TICKS       6      /* ... for so many ticks in a row */
 #define HELD_OFF_CD           150    /* upright again: within 1.5 deg of the zero */
 #define HELD_AGAIN_TICKS      100    /* for 0.5 s after hands were felt in a catch, the next one needs twice the fall: hands that did it once do it again */
 #define HELD_QUIET_TICKS      60     /* for 0.3 s after the ramp, no wheel has been at half its bound, and it is within ... */
@@ -174,11 +175,12 @@ typedef enum {
 #define HELD_QUIET_PITCH_CD   100    /* ... 1 deg front to back, where the law's own target may be (control.c, START_PITCH): it may stand by itself; the catch's law tries */
 #define HELD_TRY_TICKS        300    /* the same once the law has given way: 1.5 s within HELD_OFF_CD, the wheels within three quarters of their bounds */
 #define HELD_TRY_PITCH_CD     200    /* ... and within 2 deg front to back: a free robot rocks 0.6 deg about a point up to 1 deg off there, on a drive wheel that sticks */
+#define HELD_LAST_TICKS       200    /* 1 s before the start is given up it is tried once more, within HELD_OFF_CD, |A - B| under 35 and the drive wheel within its 8 */
 #define HELD_GOOD_TICKS       60     /* 0.3 s upright again and no hands felt: it runs */
 #define HELD_SETTLE_TICKS     60     /* 0.3 s for the wheels to come back within the bounds of the hand; then, beyond ... */
 #define SF14_OPPOSED_X2       70     /* ... |A - B| 70, 35 each, or ... */
 #define SF14_DRIVE            15     /* ... the drive wheel at more than 15, the law has lost them: hands on a wheel, the drive wheel in the air */
-#define HELD_PAST             (HELD_LOOK_TICKS + 1)
+#define HELD_PAST             (HELD_LOOK_TICKS + HELD_RATE_TICKS + 1)
 /* SF-20 sensor health with the motors off. */
 #define SF20_WINDOW_TICKS     200
 #define SF20_MAX_LATE         20     /* more than 10 % late: hardware fault */

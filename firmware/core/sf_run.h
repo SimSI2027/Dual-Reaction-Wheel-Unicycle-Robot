@@ -63,6 +63,7 @@ typedef struct {
     uint8_t  stage;                    /* sf_stage_t */
     bool     felt;                     /* hands were felt in a catch */
     bool     gave_way;                 /* in the hand a wheel has been at half its bound: the law's target is where hands hold it */
+    bool     last_try;                 /* the one try before the start is given up has been made */
 } sf_run_t;
 
 /* Call at the start (the tick the motors come on), with the angles of that tick. */

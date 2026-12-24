@@ -87,7 +87,8 @@ static bool sensor_bad(sf_run_t *s, const sf_sample_t *in)
  * with no hands felt: it runs.
  * Of the robot itself this uses one number: what gravity asks of the wheels for each degree of lean (HELD_WEIGHT_X2). Once it runs, hands are
  * SF-3's business, as before.
- * True: stop (reason 11): the law lost the wheels in the hand, or the start did not get to Running in HELD_MOST_TICKS.
+ * True: stop (reason 11): the law lost the wheels in the hand, or the start did not get to Running in HELD_MOST_TICKS (one last try is made
+ * a second before that).
  */
 static bool held_start(sf_run_t *s, const sf_sample_t *in)
 {
@@ -118,16 +119,22 @@ static bool held_start(sf_run_t *s, const sf_sample_t *in)
     }
     const int32_t lean_side = AGO(s->past_lean_cd[0], 0), lean_front = AGO(s->past_lean_cd[1], 0);
     const int32_t given = abs32(apart - AGO(s->past_wheel, HELD_LOOK_TICKS));
+    const int32_t *side = s->past_lean_cd[0];
     int32_t low = lean_side, high = lean_side; /* how far it went in that time, there and back: a catch turns it round, and at the turn it is where it was */
-    for (uint16_t at = 0; at < HELD_PAST; at++) {
-        low = s->past_lean_cd[0][at] < low ? s->past_lean_cd[0][at] : low;
-        high = s->past_lean_cd[0][at] > high ? s->past_lean_cd[0][at] : high;
+    for (uint16_t ago = 1; ago <= HELD_LOOK_TICKS; ago++) {
+        const int32_t was = AGO(side, ago);
+        low = was < low ? was : low;
+        high = was > high ? was : high;
     }
     const int32_t moved = high - low;
+    /* What the push did to the body's speed in that time. A free body answers it, also where a catch turns it round slowly and it has hardly
+       gone anywhere; a body in hands does not. */
+    const int32_t answered = abs32(rate_side - (int32_t)TICK_HZ / HELD_RATE_TICKS * (AGO(side, HELD_LOOK_TICKS) - AGO(side, HELD_LOOK_TICKS + HELD_RATE_TICKS)));
     /* A free body that leans and stays there has its wheels speeding up against gravity: so much is no push into hands. */
     const int32_t weight = abs32(lean_side) * HELD_WEIGHT_X2 / 100;
-    const bool pushed = (given >= HELD_PUSH_X2 + weight && moved < HELD_STILL_CD && abs32(rate_side) < HELD_STAYS_CDS)
-                        || (given >= HELD_NEAR_PUSH_X2 && moved < HELD_NEAR_STILL_CD && abs32(lean_side) < HELD_OFF_CD);
+    const bool pushed = answered < HELD_ANSWER_CDS
+                        && ((given >= HELD_PUSH_X2 + weight && moved < HELD_STILL_CD && abs32(rate_side) < HELD_STAYS_CDS)
+                            || (given >= HELD_NEAR_PUSH_X2 && moved < HELD_NEAR_STILL_CD && abs32(lean_side) < HELD_OFF_CD));
 #undef AGO
     if (s->n_stage < UINT16_MAX) { s->n_stage++; }
 
@@ -138,9 +145,15 @@ static bool held_start(sf_run_t *s, const sf_sample_t *in)
         const bool again = s->gave_way && abs32(lean_side) < HELD_OFF_CD
                            && abs32(apart) < HELD_OPPOSED_X2 * 3 / 4 && abs32(in->drive) <= HELD_DRIVE * 3 / 4;
         const bool quiet = s->t >= SOFT_RAMP_TICKS && (first || again) && abs32(lean_front) < (s->gave_way ? HELD_TRY_PITCH_CD : HELD_QUIET_PITCH_CD);
-        if (in_a_row(&s->n_free, falls, HELD_FALLS_TICKS) || in_a_row(&s->n_good, quiet, s->gave_way ? HELD_TRY_TICKS : HELD_QUIET_TICKS)) {
+        /* A free robot can swing slowly under the gentle law, its wheels from bound to bound, and never be quiet for long enough. Before the
+           start is given up it is tried once more, unless the wheels are far out of their bounds (then something holds it): free, it runs; in
+           hands, they are felt and the start ends as it would. */
+        const bool last = !s->last_try && s->t >= HELD_MOST_TICKS - HELD_LAST_TICKS && abs32(lean_side) < HELD_OFF_CD
+                          && abs32(apart) < SF14_OPPOSED_X2 / 2 && abs32(in->drive) <= HELD_DRIVE;
+        if (in_a_row(&s->n_free, falls, HELD_FALLS_TICKS) || in_a_row(&s->n_good, quiet, s->gave_way ? HELD_TRY_TICKS : HELD_QUIET_TICKS) || last) {
             s->stage = SF_STAGE_FREE; /* it falls, or it may stand by itself: the catch's law takes it and finds out */
             s->n_stage = s->n_held = s->n_good = s->n_free = 0;
+            s->last_try = s->last_try || last;
         }
     } else {
         if (in_a_row(&s->n_held, pushed, HELD_BACK_TICKS)) {

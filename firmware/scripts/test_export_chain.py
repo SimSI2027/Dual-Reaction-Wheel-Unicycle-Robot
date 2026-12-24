@@ -134,7 +134,8 @@ def without_cable(tool: list[str], fw, r8, tmp: Path) -> None:
     """A run of 9 s with the fast data on, whole and with frames lost on the way."""
     sys.path.insert(0, str(PACK / "prep"))
     import fast_frames
-    rec = r8.run_of(fw, 9.0, 1, {"at": 3.0, "do": "command", "code": 0x60, "arg": 0}, {"at": 3.2, "do": "command", "code": 0x60, "arg": 0})
+    ask = [{"at": at, "do": "command", "code": 0x60, "arg": 0} for at in (3.0, 3.2, 3.4)]   # twice within a second: on, at 25 a second; once more: 50 (2.2.0)
+    rec = r8.run_of(fw, 9.0, 1, *ask)
     frames, _, bad = fast_frames.split(bytes(rec.fast))
     ok(bad == 0 and sum(f["kind"] == "data" for f in frames) > 50 * 14, f"fast data: {len(frames)} frames, {bad} damaged")
     data = [n for n, f in enumerate(frames) if f["kind"] == "data"]

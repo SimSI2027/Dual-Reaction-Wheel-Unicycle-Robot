@@ -106,8 +106,8 @@ def measure() -> dict:
     play(200)
     parts = {name: n / 200 for name, n in where.items()}
     burst = play(250, lambda k: BURST)
-    # the same with the fast data on (PR-19: command 60 twice within a second), 50 frames a second: the busiest tick there is
-    play(60, lambda k: scenario.command(0x60, 0) if k in (0, 40) else scenario.joystick(None) if k % 40 == 20 else b"")
+    # the same with the fast data on (PR-19: command 60 twice within a second, and once more for 50 frames a second from 2.2.0 on): the busiest tick there is
+    play(100, lambda k: scenario.command(0x60, 0) if k in (0, 40, 80) else scenario.joystick(None) if k % 40 == 20 else b"")
     sent = len(chip.bt_out)
     fast = play(400, lambda k: BURST_FAST)
     frames = sum(b >= 0x80 for b in chip.bt_out[sent:]) and len(chip.bt_out) - sent

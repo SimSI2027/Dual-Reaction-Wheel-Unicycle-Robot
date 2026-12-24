@@ -467,9 +467,9 @@ def fast_data(images: dict) -> dict:
     stretch(250)
 
     # on, and the busiest the link can get in a run: both wheels at -110, the drive wheel at -20, both angles negative. Every change is two commands 60
-    # within a second: on at 50 a second, then 25 a second, then off
+    # within a second: on at 25 a second, then 50 a second, then off (from 2.2.0; before it 50 came first)
     pair, loud = {0: page5, 40: page5}, (-2200, 2200, -20)
-    for name, level, send, speeds in (("50 a second", 0, pair, loud), ("25 a second", 1, pair, loud), ("off again", None, pair, (0, 0, 0))):
+    for name, level, send, speeds in (("25 a second", 1, pair, loud), ("50 a second", 0, pair, loud), ("off again", None, pair, (0, 0, 0))):
         stretch(100, send, speeds=speeds)
         frames, text, bad, rate = stretch(2000, speeds=speeds)
         data = [f for f in frames if f["kind"] == "data"]
@@ -493,13 +493,13 @@ def fast_data(images: dict) -> dict:
     # it ends by itself: key 8 leaves page 5; and an app that falls silent is gone after 3 s
     stretch(100, pair)
     frames, _, _, _ = stretch(200)
-    check(49 <= len(frames) <= 52, f"on again ({len(frames)} frames in a second)")
+    check(24 <= len(frames) <= 27, f"on again, at 25 a second ({len(frames)} frames in a second)")
     stretch(20, {0: scenario.key(8)})
     frames, text, bad, _ = stretch(400)
     check(not frames and lines(text) == 10, "key 8: page 1, and the fast data is over")
     stretch(100, pair)
     frames, _, _, _ = stretch(590, linked=False, send={0: scenario.joystick(None)})
-    check(145 <= len(frames) <= 155, f"no frame from the app: it goes on for 3 s ({len(frames)} frames)")
+    check(72 <= len(frames) <= 80, f"no frame from the app: it goes on for 3 s ({len(frames)} frames)")
     stretch(30, linked=False)
     frames, text, bad, _ = stretch(400, linked=False)
     check(not frames and lines(text) == 10, f"and then it is over; the status lines go on ({lines(text)} in 2 s)")

@@ -37,15 +37,15 @@
    "holds": 400,
    "started": 366,
    "started_within_3_s": 347,
-   "started_within_3_s_and_stands": 298,
-   "stands": 312,
-   "fell": 27,
-   "ended_in_the_hand": 16,
-   "ended_after_it": 11,
+   "started_within_3_s_and_stands": 293,
+   "stands": 307,
+   "fell": 24,
+   "ended_in_the_hand": 22,
+   "ended_after_it": 13,
    "reasons": {
-    "1": 27,
-    "3": 23,
-    "5": 4
+    "1": 24,
+    "3": 32,
+    "5": 3
    },
    "refused": {
     "21": 20,
@@ -58,16 +58,16 @@
    ],
    "wheel": [
     49,
-    92,
-    106
+    91,
+    107
    ],
    "wheel_in_hand": [
     13,
-    99,
+    110,
     112
    ],
    "wheels_slow_after_s": [
-    2.7,
+    2.8,
     8.0,
     8.0
    ]
@@ -78,12 +78,12 @@
    "started_within_3_s": 114,
    "started_within_3_s_and_stands": 107,
    "stands": 114,
-   "fell": 6,
-   "ended_in_the_hand": 0,
-   "ended_after_it": 2,
+   "fell": 4,
+   "ended_in_the_hand": 1,
+   "ended_after_it": 3,
    "reasons": {
-    "1": 6,
-    "3": 1,
+    "1": 4,
+    "3": 3,
     "5": 1
    },
    "refused": {
@@ -96,14 +96,14 @@
     10.64
    ],
    "wheel": [
-    49,
+    48,
     91,
-    106
+    107
    ],
    "wheel_in_hand": [
     12,
-    42,
-    97
+    43,
+    112
    ],
    "wheels_slow_after_s": [
     2.8,
@@ -115,14 +115,14 @@
    "holds": 134,
    "started": 122,
    "started_within_3_s": 114,
-   "started_within_3_s_and_stands": 101,
-   "stands": 107,
+   "started_within_3_s_and_stands": 100,
+   "stands": 106,
    "fell": 9,
-   "ended_in_the_hand": 2,
+   "ended_in_the_hand": 3,
    "ended_after_it": 4,
    "reasons": {
     "1": 9,
-    "3": 4,
+    "3": 5,
     "5": 2
    },
    "refused": {
@@ -141,8 +141,8 @@
    ],
    "wheel_in_hand": [
     13,
-    75,
-    111
+    93,
+    112
    ],
    "wheels_slow_after_s": [
     2.8,
@@ -154,15 +154,14 @@
    "holds": 133,
    "started": 122,
    "started_within_3_s": 119,
-   "started_within_3_s_and_stands": 90,
-   "stands": 91,
-   "fell": 12,
-   "ended_in_the_hand": 14,
-   "ended_after_it": 5,
+   "started_within_3_s_and_stands": 86,
+   "stands": 87,
+   "fell": 11,
+   "ended_in_the_hand": 18,
+   "ended_after_it": 6,
    "reasons": {
-    "1": 12,
-    "3": 18,
-    "5": 1
+    "1": 11,
+    "3": 24
    },
    "refused": {
     "21": 6,
@@ -175,8 +174,8 @@
    ],
    "wheel": [
     49,
-    94,
-    100
+    93,
+    98
    ],
    "wheel_in_hand": [
     14,
@@ -184,7 +183,7 @@
     112
    ],
    "wheels_slow_after_s": [
-    2.6,
+    2.5,
     8.0,
     8.0
    ]
@@ -192,7 +191,7 @@
  },
  "goal": {
   "asked": 0.9,
-  "reached": 0.745,
+  "reached": 0.732,
   "guard": 0.66
  },
  "catch": {
@@ -293,7 +292,7 @@
    "runs_after_s": [
     0.57,
     0.6,
-    1.53
+    0.63
    ]
   },
   "3 sideways, 0 front to back": {
@@ -406,9 +405,8 @@
   "0 sideways, 4 front to back": {
    "robots": 200,
    "taken": 198,
-   "stands": 196,
+   "stands": 197,
    "reasons": [
-    1,
     5,
     24
    ],
@@ -420,13 +418,13 @@
    "lean": 5.3,
    "lean_seen_by_the_app": 5.2,
    "wheels_slow_after_s": [
-    4.7,
+    4.6,
     8.0,
     8.0
    ],
    "runs_after_s": [
     0.57,
-    1.29,
+    1.18,
     4.12
    ]
   },
@@ -449,14 +447,14 @@
    "lean": 6.9,
    "lean_seen_by_the_app": 6.6,
    "wheels_slow_after_s": [
-    6.4,
+    6.5,
     8.0,
     8.0
    ],
    "runs_after_s": [
     0.49,
     0.85,
-    1.29
+    1.19
    ]
   },
   "0 sideways, 6 front to back": {
@@ -480,11 +478,10 @@
   "4 sideways, 5 front to back": {
    "robots": 200,
    "taken": 49,
-   "stands": 36,
+   "stands": 37,
    "reasons": [
     1,
     3,
-    11,
     20,
     24
    ],
@@ -492,11 +489,11 @@
     82,
     109
    ],
-   "drive": 31,
+   "drive": 33,
    "lean": 5.8,
    "lean_seen_by_the_app": 5.2,
    "wheels_slow_after_s": [
-    6.9,
+    7.0,
     8.0,
     8.0
    ],

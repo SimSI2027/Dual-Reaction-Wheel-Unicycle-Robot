@@ -155,8 +155,9 @@ def main() -> int:
     parser.add_argument("--older-drive", action="store_true")
     parser.add_argument("--no-thermometer", action="store_true")
     parser.add_argument("--stops", type=int, default=0, help="so many runs may be ended by the drive wheel's speed rule")
+    parser.add_argument("--library", type=Path, help="another build of the firmware core (versions.py), to compare; writes nothing")
     args = parser.parse_args()
-    library = str(fwcore.build())
+    library = str(args.library.resolve() if args.library else fwcore.build())
     jobs = [(n, args.minutes, None if args.older_drive else monte_carlo.SLACK, not args.no_thermometer) for n in range(args.first, args.first + args.runs)]
     with multiprocessing.Pool(initializer=prepare, initargs=(library,)) as pool:
         results = pool.map(soak, jobs, chunksize=1)
@@ -172,7 +173,7 @@ def main() -> int:
         s[key] = {"first minutes": round(float(np.median(pairs[:, 0])), 3), "last minutes": round(float(np.median(pairs[:, 1])), 3),
                   "worst last": round(float(pairs[:, 1].max()), 3), "most more": round(float((pairs[:, 1] / pairs[:, 0]).max()), 2)} if good else {}
     print(json.dumps(s, indent=1))
-    if args.runs >= 300 and args.minutes >= 30 and not args.no_thermometer:
+    if args.runs >= 300 and args.minutes >= 30 and not args.no_thermometer and not args.library:
         (OUT.with_name("soak-older-drive.json") if args.older_drive else OUT).write_text(json.dumps(s, indent=1) + "\n", encoding="utf-8", newline="\n")
     ended = [r for r in started if not r["good"]]
     return 0 if len(ended) <= args.stops and all(r["reason"] == 5 for r in ended) else 1

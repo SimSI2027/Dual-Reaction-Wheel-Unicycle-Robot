@@ -40,8 +40,8 @@ sys.path.insert(0, str(FW.parent / "docs" / "research" / "data-pack" / "prep"))
 import fast_frames  # noqa: E402
 
 GO = test_pattern.GO
-ASK = (GO - 3.0, GO - 2.8)               # the pair of commands 60: fast data at 50 a second
-ASK_25 = (GO - 3.0, GO - 2.8, GO - 2.6)  # one more within the second: 25 a second
+ASK_25 = (GO - 3.0, GO - 2.8)            # the pair of commands 60: fast data at 25 a second (from 2.2.0; before it the pair gave 50)
+ASK = (GO - 3.0, GO - 2.8, GO - 2.6)     # one more within the second: 50 a second
 
 
 def usb_rows(rec) -> tuple[np.ndarray, list[dict]]:
