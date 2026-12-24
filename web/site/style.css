@@ -55,7 +55,7 @@ td:first-child { font-weight: 600; } td:nth-child(2) { color: var(--soft); }
 .pad .up { grid-area: 1 / 2; } .pad .left { grid-area: 2 / 1; } .pad .down { grid-area: 2 / 2; } .pad .right { grid-area: 2 / 3; }
 .row, .runs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .options { margin: 12px 0 32px; }
-.options label { display: flex; gap: 8px; align-items: center; }
+.options label, .laws label { display: flex; gap: 8px; align-items: center; }
 .seek { flex: 1; display: flex; gap: 10px; align-items: center; min-width: 220px; }
 .seek input { flex: 1; min-width: 0; accent-color: var(--ink); min-height: 32px; }
 output { font: 600 18px var(--readout); font-variant-numeric: tabular-nums; }

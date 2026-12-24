@@ -200,7 +200,7 @@ public sealed partial class SafetyController
     // ---- the choice of laws ------------------------------------------------------------------------
 
     /// <summary>The names the plans use for the laws of 2.3.0 (docs/firmware/CONTROL.md).</summary>
-    public static IReadOnlyList<string> TurnLaws { get; } = ["wound up", "at once", "rolling", "on a curve"];
+    public static IReadOnlyList<string> TurnLaws { get; } = ["wound up", "at once", "rolling", "kept"];
 
     public static IReadOnlyList<string> DriveLaws { get; } = ["walk", "stride", "run on its line", "run at its speed"];
 

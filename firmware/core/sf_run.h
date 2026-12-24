@@ -21,6 +21,7 @@ typedef struct {
     int16_t  cmd_a, cmd_b, cmd_drive;  /* motor commands */
     int16_t  gyro_raw[3];              /* raw sensor counts, before any correction */
     bool     driving;        /* told to drive forward or back (PR-10) */
+    bool     swept;          /* 2.3.0: the law sweeps the body round, or rolls back from a wall it felt, or did so 0.3 s ago: SF-21 waits */
     bool     sample_new;     /* a sample came, and it is one a body can have made (core/sample.c) */
     bool     false_edge;     /* an edge on the ready line that was none */
     uint16_t battery_mv;

@@ -170,6 +170,28 @@ try {
   await set('firmware', firmwares[0].id);
   check(await until('demo.robots.length === 1'), 'and one robot alone again');
 
+  // 2.3.0: its laws, a room with cushions, the roam.
+  check(await page('!document.getElementById("laws").hidden && !document.getElementById("laws-note").hidden'), 'the laws of the newest version can be chosen');
+  await page('document.getElementById("room").click()');
+  check(await until('demo.robots[0].room && demo.robots[0].robot.running && !document.getElementById("roam").disabled', 30), 'it stands in a room');
+  await page('document.getElementById("roam").click()');
+  check(await page('demo.robots[0].roam !== null && document.getElementById("drive-law").value === "1" && document.getElementById("turn-law").value === "3"'), 'it roams, with the stride and the turn that keeps its wheels');
+  check(await until('demo.robots[0].place[0] > 0.4 && demo.robots[0].told?.join() === "3,1"', 40), `and rolls off: "${await page('document.getElementById("status").textContent')}"`);
+  await picture('roam');
+  check(await until('demo.robots[0].roam?.leg >= 1', 60), 'a leg, and a quarter turn to the left');
+  await same('roaming in a room');
+  await page("(() => { const s = document.getElementById('drive-law'); s.value = '3'; s.dispatchEvent(new Event('change')); })()");
+  await page('document.getElementById("again").click()');
+  await until('demo.robots[0].robot.running && demo.robots[0].seconds > 3', 30);
+  await page(`document.querySelector('[data-drive="forward"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))`);
+  check(await until('demo.robots[0].touched > 0 && demo.robots[0].seconds > demo.robots[0].touched + 2', 40), `0.3 m/s into the cushion: "${await page('document.getElementById("status").textContent')}"`);
+  await picture('wall');
+  await page(`document.querySelector('[data-drive="forward"]').dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }))`);
+  await same('at the wall');
+  await page('document.getElementById("room").click()');
+  await page("(() => { for (const id of ['turn-law', 'drive-law']) { const s = document.getElementById(id); s.value = '0'; s.dispatchEvent(new Event('change')); } })()");
+  check(await until('!demo.robots[0].room && demo.robots[0].robot.running', 30), 'and out of the room again');
+
   await page('document.getElementById("mode-run").click()');
   check(await until('demo.recording !== null'), 'the real runs are there');
   await page("demo.playRun('stand-120')");

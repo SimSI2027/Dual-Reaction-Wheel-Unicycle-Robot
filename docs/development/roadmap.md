@@ -27,15 +27,16 @@ removes that. It needs a firmware change.
 **Nothing in this repository writes firmware.** Every write since then was made on a bench day, over USB, with a tool kept outside the
 repository, and each needed the owner's approval typed on that day. The app and the toolkit cannot write to a chip.
 
-**The open firmware** (in `firmware/`; 2.0.0 on the robot since 2026-12-20, 2.0.2 and then 2.0.3 since 2026-12-21). 2.0.3 stays on the robot until the next bench day. What comes next, in order
+**The open firmware** (in `firmware/`; on the robot: 2.0.0 since 2026-12-20, 2.0.2 and 2.0.3 since 2026-12-21, 2.1.1 since 2026-12-23). What comes next, in order
 ([ledger](LEDGER.md), section 2):
 
-1. [Bench day 8](../firmware/BENCH-DAY-8.md), a data day: 2.1.1 (turns in sweeps, planned drives, and a frame that tells what the control law learned) written to the robot, one first turn, then a fixed
-   pattern of turns and drives three times without the USB cable, each part only if the owner approves it on the day ([what it measures](../firmware/DATA-DAY.md)).
-2. A clean-room session on that day's data: the model's tyre, creep and motor fitted to the new runs, then a search for smoother turns, drives and standing.
+1. **Flight 1** ([plan](../firmware/FLIGHT-1.md)): 2.3.0 written to the robot, then runs that play themselves: every turning and driving law, curves, and a roam
+   with a wall. One typed sentence approves the day. The flight is held against what was predicted for each law (`flight_report.py`).
+2. A clean-room session on the flight's data: the laws that lost go, the one that won is tuned, the model is fitted to drives at 0.2 and 0.3 m/s.
 3. The rest of the bench and upright tests, a signing key and a sender for updates over Bluetooth, one approval at a time.
 
-Backlog, not now (the CoS, 2026-12-23): the robot's OLED screen and its LED as a help when holding the robot at its balance point.
+Later, not now (the owner, 2026-12-23, with the order F7): driving up and across a sloping board; outdoors with a laptop; firmware updates over Bluetooth, so
+that USB is never needed; the OLED screen (and its LED as a help when holding the robot at its balance point: the CoS, 2026-12-23).
 
 ## 2a. The app, 0.7.0: the robot on the screen
 

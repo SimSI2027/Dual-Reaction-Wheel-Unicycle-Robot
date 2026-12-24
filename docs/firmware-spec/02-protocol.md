@@ -344,7 +344,7 @@ newer replaces it); else the oldest slot of the kind that holds most. So a run t
 | 9 | drive wheel | counts in this tick, signed |
 | 10, 11 | commands of the reaction wheels A and B | 28 PWM, signed |
 | 12 | drive command | 48 PWM, signed |
-| 13 | bits 0–3 the phase of the heading's law (as in the law frame; 10 = on a curve); 16 a drive ended by itself; 32 rolling back from a wall; 64 the firm law (not the gentle one of a held start); 128 Running | |
+| 13 | bits 0–3 the phase of the heading's law (as in the law frame); 16 a drive ended by itself; 32 rolling back from a wall; 64 the firm law (not the gentle one of a held start); 128 Running | |
 | 14 | what the law wanted of the reaction wheels in this tick: in even ticks for A + B, in odd ticks for A − B | 12 units/s², signed |
 | 15 | in even ticks the drive speed the plan asks for (0.25 counts a tick, signed); in odd ticks the heading still to go (degrees, signed) | |
 

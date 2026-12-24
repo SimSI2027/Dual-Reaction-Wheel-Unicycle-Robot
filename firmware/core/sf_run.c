@@ -195,7 +195,9 @@ static bool wheel_free(sf_run_t *s, const sf_sample_t *in)
     s->wheel_step_cd = step;
     const int32_t size = abs32(s->expected), along = s->expected < 0 ? -s->answered : s->answered;
     const bool wheel = (s->pushed < 0) == (s->expected < 0) && abs32(s->pushed) >= 16 * SF21_EXPECTED_CD_S; /* a lean alone is not its business */
-    return in_a_row(&s->n_no_answer, wheel && size >= 16 * SF21_EXPECTED_CD_S && along < size / 100 * SF21_ANSWER_PERCENT, SF21_TICKS);
+    /* 2.3.0: in a sweep the body turns a sideways lean into one front to back, 130 deg/s fast, and at a wall the wall answers: neither is
+       a wheel in the air. The count waits; SF-5's speeds do not. */
+    return in_a_row(&s->n_no_answer, !in->swept && wheel && size >= 16 * SF21_EXPECTED_CD_S && along < size / 100 * SF21_ANSWER_PERCENT, SF21_TICKS);
 }
 
 /*

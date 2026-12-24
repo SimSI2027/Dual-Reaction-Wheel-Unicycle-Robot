@@ -24,6 +24,7 @@ import numpy as np
 sys.dont_write_bytecode = True
 WEB = Path(__file__).resolve().parent
 sys.path[:0] = [str(WEB.parent / "firmware" / "tests" / "model"), str(WEB.parent / "firmware" / "scripts")]
+import build
 import fwcore
 import scenario
 import smoothness
@@ -92,7 +93,7 @@ def same_measures() -> bool:
 def compare(wasm: str, library: Path, version: str) -> int:
     print(f"--- {version}", flush=True)
     firmware = Listening(library)
-    record = scenario.play(firmware, RUN, stop_after_run=None)
+    record = scenario.play(firmware, RUN, stop_after_run=None, params=build.robot())  # the page's robot
     (WEB / "build" / "noise.bin").write_bytes(noise(len(record.t)).astype("<f8").tobytes())
     actions = [[round(a["at"] / scenario.DT), a] for a in RUN["actions"] if a["do"] in ("hold", "push")]
     (WEB / "build" / "reference.json").write_text(json.dumps({

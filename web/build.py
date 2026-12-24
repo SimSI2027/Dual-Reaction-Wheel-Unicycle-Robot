@@ -41,7 +41,7 @@ MODULES = {"build/three.module.js": "three.module.js", "build/three.core.js": "t
            "examples/jsm/controls/OrbitControls.js": "addons/controls/OrbitControls.js", "examples/jsm/environments/RoomEnvironment.js": "addons/environments/RoomEnvironment.js",
            "LICENSE": "LICENSE"}
 CORE = ["crc", "sample", "supervisor", "proto_parser", "joystick", "settings", "commands", "telemetry", "fast_data", "status_line", "storage", "update", "fw_tick",
-        "control", "control_turn", "control_zero"]
+        "control", "control_turn", "control_zero", "blackbox"]
 WRAPPED = {"attitude": "attitude_update", "sf_run": "sf_run_step"}  # as firmware/tests/model/fwcore.py builds them for shim.c
 INCLUDES = ["core", "boot", "board", "hal", "tests"]
 STEP = 0.005
@@ -87,8 +87,21 @@ def firmwares() -> list[dict]:
     return out + [{"id": v, "file": f"robot-{v}.wasm", "ran": ran} for v, (_, _, ran) in reversed(versions.VERSIONS.items()) if v != today]
 
 
-def plant() -> dict:
+def robot() -> dict:
+    """The robot as it runs now (F7): without its cable, on the hard and smooth floor of the flight of 23 December 2026. Until then the page's robot was the one of
+    the days with the USB cable in, whose twist turned it 40 to 160 degrees in a drive of 8 s. The numbers are the middle of firmware/scripts/motion.py's
+    flight_robot: what a metre forward costs the reaction wheels (PER_METRE / 29), the tyre's hold (FLOOR, REACH, COUNTS, VISCOUS), no steady twist, no curved path."""
     params = world.parameters(0)
+    hold, reach, counts, viscous = params["side"]["patch"][:4]
+    params["side"].update(kyv=147.5 / 29.0, patch=[0.5 * hold, 0.6 * reach, 6.0 * counts, 0.25 * viscous, 0.0])
+    params["place"]["arc"] = 0.0
+    if "wander" in params["sense"]:
+        params["sense"]["wander"] = [0.0, 0.0, params["sense"]["wander"][2]]
+    return params
+
+
+def plant() -> dict:
+    params = robot()
     return {"params": world.flatten(params), "roll": params["place"]["roll_balance"], "pitch": params["place"]["pitch_balance"]}
 
 

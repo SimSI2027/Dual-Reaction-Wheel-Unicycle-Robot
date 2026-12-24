@@ -50,9 +50,11 @@ float turn_step(const view_t *v);
 void  turn_abort(const view_t *v);      /* the motors went off */
 float turn_strayed(void);               /* deg the heading is off while the wheels steer in a drive */
 bool  turn_firm(void);                  /* a burst: what it asks of A + B is worth reversing a motor for */
+bool  turn_full(void);                  /* 2.3.0: a fast drive has its wheels as fast as it may wind them: a motor is reversed for 5 units/s2 */
 bool  turn_lets_down(void);             /* after a burst the wheels are let down: both turn the same way then */
 void  turn_told(control_told_t *out);   /* its part of what a recording is told */
-float turn_rolls(void);                 /* 2.3.0: counts a tick the turn wants the drive wheel to roll at meanwhile (variants 2 and 3); 0: it does not */
+float turn_rolls(void);                 /* 2.3.0: counts a tick the turn wants the drive wheel to roll at meanwhile (variant 2); 0: it does not */
+bool  turn_readies(void);               /* 2.3.0: a drive lets its reaction wheels down before it rolls: the wheel waits */
 bool  turn_spent(void);                 /* drive variant 2: the reaction wheels have just what the stop will take; said once */
 float turn_curve_rate(void);            /* deg/s the heading it steers to moves at: a curve */
 void  turn_box(control_box_t *box);     /* its part of the black box's tick; takes what happens once */

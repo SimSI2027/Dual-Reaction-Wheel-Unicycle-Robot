@@ -11,21 +11,21 @@ chosen high; bench test B7 measures the real time. The longest tick found in eac
 
 | State | Instructions | Estimate |
 |---|---|---|
-| Motors off, standing ready | 39,534 | 1.10 ms |
-| Balancing | 69,917 | 1.94 ms |
-| Turning by 90° | 75,776 | 2.10 ms |
-| Balancing, 32 bytes of commands in every tick | 76,711 | 2.13 ms |
-| The same, with the fast data on at 50 frames a second (PR-19) | 72,136 | 2.00 ms |
-| Turning by 90° with the fast data on | 70,359 | 1.95 ms |
+| Motors off, standing ready | 39,584 | 1.10 ms |
+| Balancing | 69,950 | 1.94 ms |
+| Turning by 90° | 75,772 | 2.10 ms |
+| Balancing, 32 bytes of commands in every tick | 76,816 | 2.13 ms |
+| The same, with the fast data on at 50 frames a second (PR-19) | 72,196 | 2.01 ms |
+| Turning by 90° with the fast data on | 70,420 | 1.96 ms |
 
 The limit is 2.5 ms of the 5 ms (05-timing); the longest tick takes 2.13 ms. Where an average balancing
 tick goes:
 
 | Part | Instructions | Estimate |
 |---|---|---|
-| Soft-float arithmetic (attitude filter and control law) | 32,358 | 0.90 ms |
+| Soft-float arithmetic (attitude filter and control law) | 32,371 | 0.90 ms |
 | Reading the sensor over its two wires | 17,483 | 0.49 ms |
-| Everything else | 12,240 | 0.34 ms |
+| Everything else | 12,309 | 0.34 ms |
 
 Nearly all of the sensor's share is the bus itself: 156 bits at 360 kHz (400 is the most it may have, Q35) take 0.43 ms, whatever the program does. If the
 bench shows too little room, the chip's own I2C unit could do that on its own.
@@ -46,7 +46,7 @@ The watchdog resets the chip after 2.0 s without a feed. The longest times witho
 
 | Program | Flash | Limit | Variables | Stack used |
 |---|---|---|---|---|
-| Firmware | 62,892 B | 112,128 B (one slot) | 40,452 B | 1,520 B |
+| Firmware | 63,648 B | 112,128 B (one slot) | 40,452 B | 1,528 B |
 | Bootloader | 19,760 B | 32,768 B | 1,064 B | not measured |
 
 The chip has 49,152 B of RAM.

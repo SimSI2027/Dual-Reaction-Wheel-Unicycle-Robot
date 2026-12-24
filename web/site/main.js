@@ -1,5 +1,6 @@
 // Copyright (c) 2026 ED. MIT licence, see LICENSE.
-import { load, DIRECTIONS, COUNTS, REASONS, STEP, UNIT } from './robot.js';
+import { load, DIRECTIONS, COUNTS, FLAGS, REASONS, STEP, UNIT } from './robot.js';
+import { ROOM, cushions, roams, wander } from './room.js';
 import { Meter, ROWS } from './measures.js';
 import { Plots, KEYS } from './plots.js';
 import { Scene, rolled } from './scene.js';
@@ -19,6 +20,8 @@ const SHOWN = 20;                // seconds in the plots
 const KEPT = SHOWN / STEP;       // every step
 const LONGEST = 0.1;             // a picture never covers more time than this: a page in the background stands still
 const TURN_A = UNIT / COUNTS.a / STEP, TURN_DRIVE = 1 / COUNTS.drive / STEP;
+const LAWS_EVERY = 200, LAWS_AT = 20;   // steps: the laws are asked for once a second while it stands, between two of the joystick's frames
+const newer = (version, than) => version.localeCompare(than, undefined, { numeric: true }) >= 0;
 
 /**
  * One simulated robot, its plots and what the visitor asks of it. Two of them with the same seed, asked the same at the same step, differ in their firmware alone.
@@ -30,6 +33,9 @@ class Simulation {
     this.firmware = firmware;
     this.meter = new Meter();
     this.data = Object.fromEntries(['t', ...KEYS].map(key => [key, []]));
+    this.lawful = newer(firmware, '2.3.0');   // it has laws to choose from, and feels a wall
+    this.wanted = [0, 0];
+    this.room = false;
   }
 
   /** tilt: held so far off its balance point, started there and let go half a second later. Without it: upright, started and let go at once. */
@@ -48,6 +54,9 @@ class Simulation {
     this.before = [0, 0, 0];
     this.fell = null;
     this.pushed = -Infinity;
+    this.touched = -Infinity;
+    this.roam = null;
+    this.told = null;            // the laws it was last asked for: none since it was switched on
     this.log = [];               // what was asked at which step: enough to play it again (web/look.mjs does)
     this.meter.clear();
     for (const values of Object.values(this.data)) values.length = 0;
@@ -70,6 +79,7 @@ class Simulation {
         if (robot.running) { this.log.push([robot.steps, 'letGo']); robot.letGo(); this.released = this.seconds; }
         else this.refused = robot.reason;   // the hands keep it: nobody lets go of a robot whose motors are off
       }
+      this.tend();
       const drive = robot.turns[2];
       robot.step();
       const [x, z] = rolled(robot.turns[2] - drive, robot.heading);
@@ -88,6 +98,32 @@ class Simulation {
     if (data.t.length > 1.2 * KEPT) for (const values of Object.values(data)) values.splice(0, values.length - KEPT);
   }
 
+  /** Before each step: the laws that were chosen, the roam's next command, the cushions. Each is written down, so that the run can be played again. */
+  tend() {
+    const { robot } = this, [turn, drive] = this.wanted;
+    const stands = robot.direction === DIRECTIONS.none && !(robot.flags & FLAGS.turning);
+    if (this.lawful && stands && robot.steps % LAWS_EVERY === LAWS_AT && (turn || drive || this.told)) {
+      this.log.push([robot.steps, 'laws', turn, drive]);
+      robot.laws(turn, drive);
+      this.told = [turn, drive];
+    }
+    const next = this.roam && robot.running ? wander(this.roam, robot, this.seconds) : null;
+    if (next === 'turn') this.turn(90);
+    else if (next) this.drive(next === 'forward' ? DIRECTIONS.forward : DIRECTIONS.none);
+    const push = this.room && !robot.held ? cushions(robot, this.place) : 0;
+    if (push) {
+      this.log.push([robot.steps, 'push', 0, push, 0, STEP]);
+      robot.push(0, push, 0, STEP);
+      this.touched = this.seconds;
+    }
+  }
+
+  /** on: it roams from now on. Off: the stick is released, and it stands. */
+  roams(on) {
+    if (!on && this.roam) this.drive(DIRECTIONS.none);
+    this.roam = on ? roams(this.seconds) : null;
+  }
+
   get pose() {
     const { robot } = this;
     return { lean: robot.lean, heading: robot.heading, turns: robot.turns, before: this.before, place: this.place };
@@ -102,6 +138,9 @@ class Simulation {
     if (this.robot.held) return 'Held upright by hands. In a moment they let go.';
     if (this.seconds - this.released < 2) return 'Let go at an angle. It catches itself.';
     if (this.seconds - this.pushed < 1.5) return 'Pushed.';
+    if (this.robot.flags & FLAGS.bumped) return this.seconds - this.touched < 3 ? 'It felt the wall and let go. It rolls back.' : 'It ended the drive by itself: its reaction wheels are used up.';
+    if (this.seconds - this.touched < 0.3) return 'At the cushion.';
+    if (this.roam) return { drive: 'Roaming: forward.', settle: 'Roaming: it stands, then turns.', turn: 'Roaming: a quarter turn to the left.', rest: 'Roaming: it stands, then drives on.' }[this.roam.state];
     const asked = { [DIRECTIONS.forward]: 'Forward.', [DIRECTIONS.back]: 'Back.', [DIRECTIONS.left]: 'Turning left.', [DIRECTIONS.right]: 'Turning right.' }[this.robot.direction];
     return asked ?? 'It stands on its own.';
   }
@@ -198,7 +237,19 @@ async function main() {
   };
   const scenes = [scene];
   let robots = [await simulate(firmwares[0].id)], seed = Date.now() % 1e6 + 1;
-  const standUp = tilt => { seed++; for (const one of robots) one.standUp(seed, tilt); };
+  // ---- 2.3.0: the laws, a room, the roam. They are the page's, and go to every robot shown; an older firmware has its one law and feels no wall. ----
+  let room = false;
+  const lawsChosen = () => { for (const one of robots) one.wanted = [Number($('turn-law').value), Number($('drive-law').value)]; };
+  const roam = on => {
+    for (const one of robots) one.roams(on);
+    $('roam').setAttribute('aria-pressed', String(on));
+  };
+  const standUp = tilt => {
+    seed++;
+    for (const one of robots) { one.room = room; one.standUp(seed, tilt); }
+    lawsChosen();
+    $('roam').setAttribute('aria-pressed', 'false');
+  };
   standUp();
   const recordings = new Map();
   let recording = null, pace = 1, awake = !matchMedia('(prefers-reduced-motion: reduce)').matches, last = performance.now(), measured = '';
@@ -222,6 +273,7 @@ async function main() {
       const other = new Scene($('scene2'));
       await other.load('robot.glb');
       scenes[1] ??= other;
+      scenes[1].setRoom(room ? ROOM : null);
     }
     if (mine !== choosing) return;     // chosen again meanwhile
     release();
@@ -240,6 +292,7 @@ async function main() {
     $('mode-sim').setAttribute('aria-pressed', String(!real));
     $('mode-run').setAttribute('aria-pressed', String(real));
     for (const id of ['sim-controls', 'choice', 'smooth']) $(id).hidden = real;
+    $('laws').hidden = $('laws-note').hidden = !robots.some(one => one.lawful);
     $('run-controls').hidden = !real;
     $('second').hidden = !two;
     document.querySelector('.pictures').classList.toggle('two', two);
@@ -299,6 +352,8 @@ async function main() {
   // ---- the simulated robot's controls: a direction lasts while it is held ----
   const held = new Set();
   const steer = () => {
+    if (held.size) roam(false);          // a key of the visitor's ends the roam
+    if (!held.size && robots.some(one => one.roam)) return;
     for (const one of robots) one.drive(DIRECTIONS[[...held].at(-1) ?? 'none']);
     for (const button of document.querySelectorAll('[data-drive]')) button.classList.toggle('held', held.has(button.dataset.drive));
   };
@@ -325,7 +380,7 @@ async function main() {
   addEventListener('keyup', event => { if (keys[event.key]) { held.delete(keys[event.key]); steer(); } });
   addEventListener('blur', release);
   document.addEventListener('visibilitychange', release);
-  const quarter = degrees => { for (const one of robots) if (one.robot.running) one.turn(degrees); };
+  const quarter = degrees => { roam(false); for (const one of robots) if (one.robot.running) one.turn(degrees); };
   $('quarter-left').addEventListener('click', () => quarter(90));
   $('quarter-right').addEventListener('click', () => quarter(-90));
   $('shove').addEventListener('click', () => {
@@ -334,6 +389,24 @@ async function main() {
   });
   $('again').addEventListener('click', () => standUp());
   $('tilted').addEventListener('click', () => standUp(TILT.map(degrees => (Math.random() < 0.5 ? -degrees : degrees))));
+  $('turn-law').addEventListener('change', lawsChosen);
+  $('drive-law').addEventListener('change', lawsChosen);
+  $('room').addEventListener('click', () => {        // the room is put round a robot where it starts: it is stood up again in it
+    room = !room;
+    $('room').setAttribute('aria-pressed', String(room));
+    for (const one of scenes) one.setRoom(room ? ROOM : null);
+    standUp();
+  });
+  $('roam').addEventListener('click', () => {
+    const on = !robots.some(one => one.roam);
+    if (on && $('drive-law').value === '0') {        // as the app's roam: turns that keep their wheels, and the stride
+      $('turn-law').value = '3';
+      $('drive-law').value = '1';
+      lawsChosen();
+    }
+    held.clear();
+    roam(on);
+  });
 
   // ---- the recording's ----
   $('play').addEventListener('click', () => {
@@ -379,7 +452,7 @@ async function main() {
       $('play').textContent = recording.playing ? 'Pause' : recording.now >= recording.end ? 'Play again' : 'Play';
     } else {
       const standing = awake && robots.some(one => one.robot.running);
-      for (const id of ['quarter-left', 'quarter-right', 'shove']) $(id).disabled = !standing;
+      for (const id of ['quarter-left', 'quarter-right', 'shove', 'roam']) $(id).disabled = !standing;
       measures();
     }
     requestAnimationFrame(frame);
@@ -388,7 +461,7 @@ async function main() {
   requestAnimationFrame(frame);
   document.documentElement.dataset.ready = 'yes';
   // For looking at the page from outside it (web/look.mjs).
-  window.demo = { scenes, plots, choose, get robots() { return robots; }, get recording() { return recording; }, playRun };
+  window.demo = { scenes, plots, choose, get robots() { return robots; }, get recording() { return recording; }, playRun, ROOM };
 }
 
 main().catch(error => {

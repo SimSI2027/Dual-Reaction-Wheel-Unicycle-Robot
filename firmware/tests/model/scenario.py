@@ -30,6 +30,9 @@ A scenario (JSON, scenarios/*.json):
                on the ready line): of every `every` ticks the first `skip` (built-in: all)
         floor value
         battery mv
+        room  long, wide [, start, body, soft]     a floor with walls all round, metres: long the way the robot faces when this is done, wide to its sides; it stands in the middle,
+                                                   or at `start` [m ahead of the middle, m to its left]
+                                                   (2.3.0; notes: "room" with its path, "wall_hits")
         wall  ahead, behind                        metres from where the drive wheel stands when this is done (null: none): a wall the wheel cannot roll past (2.3.0).
                                                    It stops dead there and is free again as soon as the motor pulls it back (notes: "wall_hits", the times)
               soft: deg/s2 a metre                 not the wheel but the body's front meets it, and it gives like a cushion: the body is pushed back by so much for
@@ -42,6 +45,7 @@ A scenario (JSON, scenarios/*.json):
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -181,7 +185,7 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
     pending, link, angle, angle_until, fault, frozen, battery = bytearray(), True, None, 0.0, "none", None, 24000
     ended_at, fault_from, every, skip, a_false = None, 0, 1, 1, {}
     queue, then, next_turn, last_tick = None, 0.0, 0, None
-    rolled, walls, at_wall, roam, soft = 0, [None, None], 0, None, None
+    rolled, walls, at_wall, roam, soft, room = 0, [None, None], 0, None, None, None
     pattern = None
 
     def sent(name: str, value=None) -> None:
@@ -232,6 +236,10 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
             elif do == "wall":
                 walls = [None if a.get(side) is None else rolled + sign * a[side] / worlds.METRES_PER_DRIVE_COUNT for side, sign in (("ahead", 1), ("behind", -1))]
                 rec.notes["wall_hits"] = []
+                soft = a.get("soft")
+            elif do == "room":
+                room = {"half": (a["long"] / 2 - a.get("body", 0.1), a["wide"] / 2 - a.get("body", 0.1)), "at": list(a.get("start", (0.0, 0.0))), "yaw0": None, "path": []}
+                rec.notes["wall_hits"], rec.notes["room"] = [], room
                 soft = a.get("soft")
             elif do == "roam":
                 roam = {"legs": a["legs"], "leg": 0, "state": "drive", "until": t + a.get("seconds", 12.0), "seconds": a.get("seconds", 12.0), "bumps": [], "turns": []}
@@ -288,10 +296,13 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                         pattern["ended"] = ("stuck", pattern["at"], t)
                         pending += key(2)
                 elif "go" in step:
-                    if not pattern["begun"]:
-                        angle, angle_until, pattern["begun"] = step["angle"], 1e9, True
+                    if not pattern["begun"] and waited < 10.0 and max(abs(x) for x in rec.wheels[-1][:2]) >= TURN_READY:
+                        pass                                              # the app: a drive of a flight pattern waits for calm reaction wheels, 10 s at most
+                    elif not pattern["begun"]:
+                        angle, angle_until, pattern["begun"], pattern["go"] = step["angle"], 1e9, True, t
                         pending += joystick(angle)
                         sent(step["name"])
+                    waited = t - pattern["go"] if pattern["begun"] else 0.0  # its time counts from its first frame
                     over = waited >= step["go"] or (waited > 0.4 and bumped)
                     if over:
                         angle = None
@@ -381,7 +392,32 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
             rec.balance_roll.append((t, int.from_bytes(usb[14:16], "big", signed=True) / 100))
 
         rolled += encoders[2]
-        if soft is not None and (walls[0] is not None or walls[1] is not None):  # a cushion at the body's front (or back)
+        if room is not None:  # where the wheel stands in the room, and how far its walls are along the way it faces
+            if room["yaw0"] is None:
+                room["yaw0"] = s["yaw"]
+            faces = math.radians(s["yaw"] - room["yaw0"])
+            way = (math.cos(faces), math.sin(faces))
+            for i in (0, 1):
+                room["at"][i] += encoders[2] * worlds.METRES_PER_DRIVE_COUNT * way[i]
+            reach = [min((math.copysign(room["half"][i], sign * way[i]) - room["at"][i]) / (sign * way[i]) if abs(way[i]) > 1e-6 else 1e9 for i in (0, 1))
+                     for sign in (1, -1)]  # ahead, behind
+            walls = [rolled + max(0.0, reach[0]) / worlds.METRES_PER_DRIVE_COUNT, rolled - max(0.0, reach[1]) / worlds.METRES_PER_DRIVE_COUNT]
+            if k % 20 == 0:
+                room["path"].append((t, room["at"][0], room["at"][1], math.degrees(faces)))
+        if room is not None and soft is not None:  # cushions all round: each pushes the body back into the room, by how deep it is in and how fast it comes
+            push, speed = 0.0, encoders[2] * worlds.METRES_PER_DRIVE_COUNT / DT
+            for i in (0, 1):
+                deep = abs(room["at"][i]) - room["half"][i]
+                if deep > 0.0:
+                    out_there = way[i] * math.copysign(1.0, room["at"][i])  # how much of "ahead" points out of the room
+                    push -= (soft * deep + soft / 8 * max(0.0, speed * out_there)) * out_there
+            if push != 0.0:
+                w.push(0.0, push, 0.0, DT)
+            side = 1 if push < 0.0 else -1 if push > 0.0 else 0
+            if side and at_wall != side:
+                rec.notes["wall_hits"].append(t)
+            at_wall = side
+        elif soft is not None and (walls[0] is not None or walls[1] is not None):  # a cushion at the body's front (or back)
             side = 1 if walls[0] is not None and rolled >= walls[0] else -1 if walls[1] is not None and rolled <= walls[1] else 0
             if side:
                 deep = abs(rolled - walls[0 if side > 0 else 1]) * worlds.METRES_PER_DRIVE_COUNT

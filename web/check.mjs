@@ -2,7 +2,8 @@
 // Run by check.py, which writes the reference first, once for each version: node check.mjs robot-2.0.4.wasm. With --alone: only the second part, which needs no reference.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Meter } from './site/measures.js';
-import { load, DIRECTIONS, STEP, UNIT } from './site/robot.js';
+import { load, DIRECTIONS, FLAGS, ROLLS, STEP, UNIT } from './site/robot.js';
+import { ROOM, SENDS, cushions, roams, roll, wander } from './site/room.js';
 
 const at = name => new URL(name, import.meta.url);
 const plant = JSON.parse(readFileSync(at('dist/plant.json')));
@@ -112,6 +113,76 @@ for (const { id, file } of JSON.parse(readFileSync(at('dist/versions.json')))) {
     const there = await held(readFileSync(at(`dist/${file}`)), 1);
     check(!there.taken && there.refused === 20, `version ${id} refuses to start 3 and 2 degrees off: reason ${there.refused}`);
   }
+}
+// 2.3.0 (F7): laws to choose from, a wall, the roam. As the page plays them (site/main.js, tend), with ten robots' luck.
+if (JSON.parse(readFileSync(at('dist/versions.json')))[0].id.localeCompare('2.3.0', undefined, { numeric: true }) >= 0) {
+  const stood = async (seed, turn, drive) => {
+    const robot = await load(wasm, plant), place = [0, 0];
+    robot.powerOn(seed);
+    let room = false, roam = null, touched = 0;
+    const run = (seconds, each) => {
+      for (let i = 0; i < seconds / STEP; i++) {
+        const next = roam && robot.running ? wander(roam, robot, robot.seconds) : null;
+        if (next) SENDS[next](robot);
+        const push = room ? cushions(robot, place) : 0;
+        if (push) { robot.push(0, push, 0, STEP); touched++; }
+        const before = robot.turns[2];
+        robot.step();
+        roll(place, robot.turns[2] - before, robot.heading);
+        each?.();
+      }
+    };
+    run(6); robot.start(); robot.letGo(); run(5);
+    robot.laws(turn, drive); run(1);
+    return { robot, place, run, set room(on) { room = on; }, set roam(on) { roam = on ? roams(robot.seconds) : null; }, get touched() { return touched; } };
+  };
+  const drives = [], turns = [], walls = [], roamed = [];
+  for (let seed = 1; seed <= 10; seed++) {
+    for (const law of [0, 3]) {          // the walk against the run that keeps its speed: 8 s forward
+      const { robot, run } = await stood(seed, 0, law), from = robot.turns[2];
+      robot.drive(DIRECTIONS.forward); run(8);
+      const metres = (robot.turns[2] - from) * ROLLS;
+      robot.drive(DIRECTIONS.none); run(6);
+      drives.push({ law, metres, running: robot.running });
+    }
+    for (const law of [0, 3]) {          // wound up first against the turn that keeps its wheels: a quarter turn to the left
+      const { robot, run } = await stood(seed, law, 0), from = robot.heading, began = robot.seconds;
+      let wrong = 0, took = null;
+      robot.turn(90);
+      run(12, () => {
+        wrong = Math.min(wrong, robot.heading - from);
+        if (took === null && robot.seconds - began > 0.3 && !(robot.flags & FLAGS.turning)) took = robot.seconds - began;
+      });
+      turns.push({ law, took: took ?? 12, wrong: -wrong, off: Math.abs(wrap(robot.heading - from - 90)), running: robot.running });
+    }
+    {                                   // the run that keeps its speed, into the cushion 1.1 m ahead
+      const one = await stood(seed, 0, 3), { robot, run, place } = one;
+      let felt = null, deepest = 0;
+      one.room = true;
+      robot.drive(DIRECTIONS.forward);
+      run(8, () => { deepest = Math.max(deepest, place[0]); if (felt === null && robot.flags & FLAGS.bumped) felt = robot.seconds; });
+      robot.drive(DIRECTIONS.none); run(5);
+      walls.push({ felt: felt !== null, deepest, touched: one.touched > 0, running: robot.running, reason: robot.reason });
+    }
+    {                                   // the roam, a minute of it, as the app's: turns that keep their wheels, the stride
+      const one = await stood(seed, 3, 1), { robot, run, place } = one, from = robot.turns[2];
+      let most = 0, way = 0, last = robot.turns[2];
+      one.room = true;
+      one.roam = true;
+      run(60, () => { way += Math.abs(robot.turns[2] - last) * ROLLS; last = robot.turns[2]; most = Math.max(most, Math.abs(place[0] - ROOM.middle) - ROOM.long / 2, Math.abs(place[1]) - ROOM.wide / 2); });
+      roamed.push({ way, most, running: robot.running, reason: robot.reason });
+    }
+  }
+  const of = (rows, law) => rows.filter(r => r.law === law), mean = values => values.reduce((a, b) => a + b, 0) / values.length;
+  const walk = mean(of(drives, 0).map(d => d.metres)), fast = mean(of(drives, 3).map(d => d.metres));
+  check(drives.every(d => d.running) && fast > 1.5 && fast > 2 * walk, `8 s forward: the walk ${walk.toFixed(2)} m, the run that keeps its speed ${fast.toFixed(2)} m, and all ${drives.length} stand afterwards`);
+  const wound = of(turns, 0), kept = of(turns, 3);
+  check(turns.every(t => t.running && t.off < 8) && mean(kept.map(t => t.took)) < 2 && Math.max(...kept.map(t => t.wrong)) < 2,
+    `a quarter turn: wound up first ${mean(wound.map(t => t.took)).toFixed(1)} s and ${mean(wound.map(t => t.wrong)).toFixed(0)} degrees the wrong way first; keeping its wheels ${mean(kept.map(t => t.took)).toFixed(1)} s and ${mean(kept.map(t => t.wrong)).toFixed(1)}`);
+  check(walls.every(w => w.touched && w.deepest < ROOM.middle + ROOM.long / 2 + 0.05) && walls.filter(w => w.felt && w.running).length >= 7,
+    `at 0.3 m/s into the cushion: ${walls.filter(w => w.felt).length} of ${walls.length} feel the wall, ${walls.filter(w => w.running).length} stand afterwards (${walls.filter(w => !w.running).map(w => w.reason)}), the wheel ${Math.max(...walls.map(w => w.deepest - (ROOM.middle + ROOM.long / 2 - ROOM.body))).toFixed(2)} m into it at most`);
+  check(roamed.filter(r => r.running).length >= 9 && mean(roamed.map(r => r.way)) > 3 && Math.max(...roamed.map(r => r.most)) < 0.05,
+    `a minute of roaming in the room: ${roamed.filter(r => r.running).length} of ${roamed.length} still stand (${roamed.filter(r => !r.running).map(r => r.reason)}), ${mean(roamed.map(r => r.way)).toFixed(1)} m rolled, none left the room`);
 }
 }
 process.exitCode = failed ? 1 : 0; // not exit(): on Linux it hung with WebAssembly still being compiled

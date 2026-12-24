@@ -143,6 +143,8 @@ static const float CALM[CALM_TAPS] = {0.0625f, 0.125f, 0.1875f, 0.25f, 0.1875f, 
 static const float DRIVE_TOP[DRIVE_VARIANTS] = {SPEED_TOP, 16.0f, 21.5f, 21.5f}; /* the wheel runs a little ahead of its plan: 0.3 m/s and more, and SF-5 counts from 25 */
 static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 7.0f, 8.0f, 8.0f}; /* counts a tick per s: 23 are reached after 3 s and half a metre */
 #define CURVE_SHARE       0.8f        /* of its speed in a curve */
+#define GOVERN_FROM       22.5f       /* counts a tick: a wheel faster than this slows its plan ... */
+#define GOVERN            2.0f        /* ... by so much of what it is beyond */
 #define CURVE_LEAN        0.001356f   /* deg of lean into a curve for each count a tick and deg/s: v w / g, a count a tick being 0.0133 m/s */
 #define CURVE_LEAN_MOST   1.5f
 #define CURVE_LEANS       4.0f        /* deg/s: so fast the lean comes and goes */
@@ -156,12 +158,15 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 7.0f, 8.0f, 8.0f}; /* coun
 #define BUMP_JOLT         25.0f       /* or the body tips the way it rolls at so many deg/s: the jolt */
 #define BUMP_TICKS        8           /* for 40 ms; */
 #define BUMP_BEHIND       600.0f      /* or the wheel is so many counts behind its plan, 4 cm (a cushion gives: nothing jolts; free drives: 350, 1 in 10 beyond 700) ... */
+#define BUMP_ROLLED       5.0f        /* ... after it rolled at so many counts a tick in this drive (a wheel that never got going: BUMP_STUCK behind, 13 cm) ... */
+#define BUMP_STUCK        2000.0f
 #define BUMP_LOST         0.6f        /* ... and has less than this share of the speed it had, and of its plan's ... */
 #define BUMP_SLOW_TICKS   20          /* ... for 0.1 s */
 #define BUMP_FORGETS      1.0f        /* ... of the last second or so */
 #define RETREAT_SPEED     6.0f        /* counts a tick */
 #define RETREAT_UP        10.0f
 #define RETREAT_COUNTS    2250.0f     /* 0.15 m */
+#define SWEPT_TICKS       60u         /* 0.3 s after a sweep or a retreat SF-21 still waits */
 /* Variant 2 of the turns rolls on while it sweeps, and then back to where it stood. */
 #define ROCK_UP           12.0f       /* counts a tick per s */
 #define ROCK_BACK         4.0f        /* counts a tick */
@@ -251,6 +256,7 @@ static struct {
     float peak;                    /* the fastest it rolled in this drive */
     int   slow_n;
     bool  in_hand;                 /* the start's first stage, in the tick before */
+    uint8_t swept;                 /* ticks for which SF-21 still waits */
     float rocked;                  /* counts rolled for a turn of variant 2, to be rolled back */
     bool  rock_on;
     float curve_lean;              /* deg of lean into a curve */
@@ -510,7 +516,7 @@ static float unreversed(const spin_t *s, float acc)
 static float braked(const spin_t *s, float more)
 {
     const float braking = -more * s->dir;
-    s->w->braking = braking > (s->w->braking ? BRAKE_KEEP : BRAKE_FROM) && s->drag != 0.0f;
+    s->w->braking = braking > (s->w->braking || turn_full() ? BRAKE_KEEP : BRAKE_FROM) && s->drag != 0.0f;
     return s->w->braking ? more : 0.0f;
 }
 
@@ -668,10 +674,14 @@ static float other_goal(const view_t *v, float goal, float *up)
     const uint8_t dv = variant.drive;
     if (dv != 0u && v->joy.drive_target != 0) {
         const float top = DRIVE_TOP[dv] * (v->joy.turn != 0 ? CURVE_SHARE : 1.0f), may = dv == 3u ? 1.0f : c.may; /* 3 keeps its speed, whatever the heading does */
-        goal = (v->joy.drive_target > 0 ? 1.0f : -1.0f) * (DR_SLOW + (top - DR_SLOW) * may);
+        /* The wheel runs ahead of its plan when the body needs it, and SF-5 ends the run at 25 counts a tick for half a second: what the wheel
+           has beyond GOVERN_FROM comes off the plan, twice over. */
+        const float beyond = fmaxf(0.0f, fabsf(v->drive_calm) - GOVERN_FROM);
+        goal = (v->joy.drive_target > 0 ? 1.0f : -1.0f) * fmaxf(DR_SLOW, DR_SLOW + (top - DR_SLOW) * may - GOVERN * beyond);
         *up = DRIVE_UP[dv];
+        if (turn_readies()) { goal = 0.0f; } /* the reaction wheels are let down first */
     }
-    if (dv == 2u && !c.bumped && turn_spent() && fabsf(c.speed) > BUMP_FROM) { /* its wheels are spent: it stops here, on its line */
+    if ((dv == 1u || dv == 2u) && !c.bumped && turn_spent() && fabsf(c.speed) > BUMP_FROM) { /* its wheels are spent: it stops here, on its line */
         c.bumped = true;
         c.retreat = 0.0f;
         c.note = NOTE_SPENT;
@@ -687,10 +697,10 @@ static float other_goal(const view_t *v, float goal, float *up)
         *up = RETREAT_UP;
         return c.retreat > 0.0f ? -c.wall * RETREAT_SPEED : 0.0f;
     }
-    if (v->joy.drive_target == 0) { /* a turn that rolls (control_turn.c, variants 2 and 3); variant 2 goes back to where it stood */
+    if (v->joy.drive_target == 0) { /* a turn that rolls (control_turn.c, variant 2), and goes back to where it stood */
         const float rolls = turn_rolls();
         if (rolls != 0.0f) {
-            c.rock_on = variant.turn == 2u;
+            c.rock_on = true;
             *up = ROCK_UP;
             goal = rolls;
         } else if (c.rock_on) {
@@ -713,7 +723,8 @@ static void feel_wall(const view_t *v, float friction)
     c.behind += way * (c.speed - c.wheel) - c.behind * DT / BUMP_FORGETS;
     c.peak = fmaxf(c.peak, way * v->drive_calm);
     /* The wheel slowing: well behind its plan, and it has lost a good part of the speed it had in this drive and of what it is to have. */
-    const bool slowing = c.behind > BUMP_BEHIND && way * v->drive_calm < BUMP_LOST * fminf(c.peak, fabsf(c.speed));
+    /* A wheel that has not got going yet is no wall: a tyre that sticks at the start is as far behind (F7: 2 of 3 simulated robots, in a stride's first 1.5 s). */
+    const bool slowing = c.behind > (c.peak >= BUMP_ROLLED ? BUMP_BEHIND : BUMP_STUCK) && way * v->drive_calm < BUMP_LOST * fminf(fmaxf(c.peak, BUMP_ROLLED), fabsf(c.speed));
     c.slow_n = slowing ? c.slow_n + 1 : 0;
     const float effort = way * c.calm_torque - friction - fabsf(v->drive_calm) / DRIVE_SPEED_PER_PWM;
     const bool slow = lacks > fmaxf(BUMP_SLOWEST, BUMP_SLOW * fabsf(c.speed)) && way * c.calm_faster < BUMP_GAINS;
@@ -898,6 +909,8 @@ void control_step(const control_in_t *in, control_out_t *out)
     out->box.bumped = c.bumped;
     out->box.behind = (int16_t)fw_round(clampf(c.behind, 32000.0f));
     out->box.retreats = c.retreat > 0.0f;
+    if (out->box.phase == 6u || out->box.phase == 7u || out->box.retreats) { c.swept = SWEPT_TICKS; } else if (c.swept > 0u) { c.swept--; } /* sweeping, easing, back from a wall */
+    out->swept = c.swept > 0u;
     out->box.firm = c.firm > 0.5f;
     out->box.want_common = (int16_t)fw_round(clampf(common_acc, COMMON_ACC_MAX));
     out->box.want_opposed = (int16_t)fw_round(clampf(c.want_opposed, OPPOSED_ACC_MAX));

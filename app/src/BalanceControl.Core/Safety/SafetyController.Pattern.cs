@@ -20,6 +20,14 @@ public sealed partial class SafetyController
     private int _patternRunsMade;
     private int? _patternStep; // the step being played in this run
     private long _patternStepAt;
+    private long _patternEnteredAt;
+    private bool _patternDriveBegun;
+
+    /// <summary>
+    /// How long a drive of a flight pattern waits for calm reaction wheels (F7): each driving law is then judged from the same start, and a
+    /// drive does not begin with the wheels that hold its heading already used up. After this it begins all the same.
+    /// </summary>
+    internal static readonly TimeSpan PatternDriveWaits = TimeSpan.FromSeconds(10);
     private bool _patternTurnAsked;
     private string? _patternNote;
     private readonly List<(string Sentence, DateOnly Day)> _patternApprovals = []; // typed by the owner; never saved: gone with the app, and with the day
@@ -179,6 +187,8 @@ public sealed partial class SafetyController
     {
         _patternStep = step;
         _patternStepAt = now;
+        _patternEnteredAt = now;
+        _patternDriveBegun = false;
         _patternTurnAsked = false;
         _roam = null;
         _patternNotes = _telemetry.Snapshot().NoteCount;
@@ -289,7 +299,12 @@ public sealed partial class SafetyController
 
         switch (step.Action)
         {
+            case PatternAction.Drive when pattern.NeedsLaws && !_patternDriveBegun && snapshot.WheelPeak is { } peak && peak >= CalibrationCalmWheel
+                && _time.GetElapsedTime(_patternEnteredAt, now) < PatternDriveWaits:
+                return DriveIntent.None; // the reaction wheels come down first; nothing is sent, the step's time has not begun
+
             case PatternAction.Drive:
+                _patternDriveBegun = true;
                 return new DriveIntent(step.Amount, step.Side);
 
             case PatternAction.Roam:

@@ -15,6 +15,58 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 2.3.0: what it does differently (F7)
+
+Laws to choose from ([CT-22, CT-23](../firmware-spec/03-control.md#laws-to-choose-from-curves-a-wall), command `63`): four for turning and four for driving, chosen while
+it stands between two moves, so that one run compares them on the real robot. **Law 0 of each is 2.2.0's**: with 0 and 0, on 32 simulated robots over 75 s with
+four turns and three drives, every motor command of 2.3.0 is 2.2.0's, tick for tick. Every stop and limit is as it was, but SF-21's first clause, which waits
+during a sweep and a retreat ([F7-LOG](F7-LOG.md)). The numbers are from `python firmware/scripts/motion.py --flight --runs 96`: 96 robots fitted to the flight
+of 2026-12-23 (no cable, the hard smooth floor; [how well](../research/data-pack/results/flight-1223.md)) play the app's five flight patterns; they are the
+predictions of [FLIGHT-1](FLIGHT-1.md).
+
+| Turning law | The idea | A quarter turn, simulated: seconds, wrong way first, beyond, sweeps |
+|---|---|---|
+| **0 wound up** (2.2.0) | the wheels are wound the far way first, then one sweep; the body pays for the wind-up by creeping the wrong way | 4.6 s, 5.6°, 11.7°, 2.3 |
+| **1 at once** | sweeps from where the wheels are, at once; goes beyond by what the let-down will take back | 3.4 s, 0.2°, 14.5°, 2.4 |
+| **2 rolling** | as 1, and the drive wheel rolls on slowly during the sweep and back afterwards: a rolling tyre holds less, the sweep is cheaper | 4.3 s, 0.3°, 13.5°, 2.4 |
+| **3 kept** | as 1, but it stops where it is to stand and **keeps the wheels' speed**; the next move uses it | 0.9 s, 0.2°, 1.9°, 1.3; 94 in 100 arrive |
+
+| Driving law | The idea | 8 s forward, simulated: metres, top speed, heading moved |
+|---|---|---|
+| **0 walk** (2.2.0) | 8 counts a tick, slower when the heading strays | 0.79 m, 0.12 m/s, 7° |
+| **1 stride** | 16 counts a tick; stops on its line when the reaction wheels are used up | 1.42 m, 0.22 m/s, 6°; 278 of 660 ended so |
+| **2 run that holds its line** | 21.5 counts a tick, wheels wound the other way while it stands before; stops on its line when they are used up | 1.79 m, 0.29 m/s, 12°; 64 of 88 ended so |
+| **3 run that keeps its speed** | the same speed, never slower; lets the heading go and leans into the curve | 2.10 m, 0.30 m/s, 79° |
+
+From driving law 1 on a diagonal of the stick is a curve (forward and left 0.8 to 1.1 m and 60 to 110° in 5 s; forward and right the stride and the run that holds its
+line stop after 0.2 m, because that curve and the rolling wheel's twist wind the reaction wheels the same way), and a wall is felt (CT-23).
+
+**What the night's rehearsals taught** (each was a stop or a hop in the simulation before; none is seen on the robot):
+
+- **A let-down takes the body back, however slowly.** Letting 100 units of A + B down moves the body 5 to 8° the other way at 160 units/s² and at 16 alike: the
+  tyre creeps under the balance's to and fro. So a turn either pays before its sweep (law 0: the wrong way first), after it (1 and 2: beyond, and back), or not
+  at all (3: the wheels keep it). A quarter turn to the left leaves about -110, which is what a leg forward takes: **turn left, drive on** costs nothing twice.
+  That is the roam's gait. A turn the same way again must wind first: 2.5 s and 3° the wrong way.
+- **One sweep, not two.** The wind-up was planned with one margin and the sweep after it with another; a quarter turn then came as two sweeps of 45° more
+  often than as one. The wind-up now asks the sweep's own question.
+- **Straight has a length.** The flight showed that rolling forward winds A + B by 105 to 190 units a metre. With 62 a wheel either side that is 1.3 to 2.4 m
+  from wheels wound the far way, and half of it from wheels at rest. Nothing in a rigid robot changes that (its lean is where its weight is). So the stride and
+  the run stop on their line when the wheels are used up, the run that keeps its speed drives the arc the tyre wants (about 40° a metre: a circle of 1.5 m), and a roam's
+  legs are 1.5 m, not 3.
+- **The balance sideways speeds the pair up.** Two wheels that turn the same way gain 40 units/s² at 0.3 m/s from the corrections of the balance alone (a wheel
+  speeds up at once and slows down only by friction), and on a robot whose motors are stronger than the model's the law believed it was letting them down by
+  12 meanwhile. A wheel near 80 then had no push left, the balance braked the other one alone, and that turned the body: it spun round at 0.3 m/s in 3 of 96
+  flights. Now the limit is firm (a motor is reversed for 5 units/s² near it) and the run that keeps its speed winds to 50 only.
+- **SF-21 took a sweep for a wheel in the air** in 2 to 6 of 48 flights (see the rule), **a wheel that stuck at a drive's start for a wall**, and a spin for
+  a wall. A drive that finds its wheels wound the wrong way lets them down first; the drive wheel waits up to 3 s.
+
+**What stays**: of 96 simulated robots, in the turns, drives and curves together, 4 fall in a sweep because a reaction wheel sticks at standstill, 3 are
+stopped by SF-5 in a drive and one by SF-3. **A cushion met at 0.3 m/s** throws the robot back before the wall is felt (4 cm in, half a second), and the fast
+run's arc brings it to the side walls: 13 of 96 roams with the run that keeps its speed end at a wall, the drive wheel too fast; with the stride none.
+A wall is felt where there is none in about 1 leg of 25. A curve forward and to the right is short. The simulation has no
+tyre that steers when it leans, and its twist has the sign of the flight; if the robot's is the other (Q74), left and right change places, which the firmware
+learns but the roam's "left" does not know. With the wheels kept at 55 each a push sideways has 35 units of wheel left, not 90.
+
 ## 2.1.1: what it does differently (F5)
 
 The review of 2.1.0 ([F5-LOG](F5-LOG.md)). The law is 2.1.0's; three things in it changed, and the firmware now tells what the law learned and wants. Every stop, limit and frame is as it was.

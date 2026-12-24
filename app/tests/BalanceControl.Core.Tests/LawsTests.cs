@@ -360,6 +360,26 @@ public sealed class LawsTests
     }
 
     [Fact]
+    public void A_drive_of_a_flight_pattern_waits_for_calm_reaction_wheels_but_not_for_ever()
+    {
+        using var rig = Ready(pattern: TestPattern.FlightDrives);
+        Start(rig);
+        (rig.WheelA, rig.WheelB) = (55, 48); // wound up, as a drive before leaves them
+        Play(rig, 14_000, () => rig.Frames.Any(f => f.Name == "forward"));
+        Assert.DoesNotContain(rig.Frames, f => f.Name == "forward"); // 8 s of standing, the law, and not yet 10 s of waiting
+        (rig.WheelA, rig.WheelB) = (20, 12);
+        Play(rig, 3000, () => rig.Frames.Any(f => f.Name == "forward"));
+        var first = rig.Frames.First(f => f.Name == "forward").Time;
+        (rig.WheelA, rig.WheelB) = (60, 55); // the drive winds them up: it goes on all the same
+        Play(rig, 26_000, () => rig.Frames.Any(f => f.Name == "back"));
+        var last = rig.Frames.Last(f => f.Name == "forward").Time;
+        Assert.InRange((last - first).TotalSeconds, 7.0, 8.2);
+        var back = rig.Frames.First(f => f.Name == "back").Time; // 4 s of standing, then at most 10 s for wheels that stay fast
+        Assert.InRange((back - last).TotalSeconds, 13.0, 15.5);
+        Assert.True(rig.Safety.Status.IsRunning);
+    }
+
+    [Fact]
     public void A_curve_is_held_for_its_whole_time()
     {
         using var rig = Ready(pattern: TestPattern.FlightCurves);
@@ -391,9 +411,10 @@ public sealed class LawsTests
         Start(rig);
         Play(rig, 420_000, () => !rig.Safety.Status.IsRunning);
         var order = Order(rig);
-        Assert.Equal("law_11", order[0]);
+        Assert.Equal("law_31", order[0]); // turns that keep their wheels, the stride
+        Assert.Equal("law_11", order[^1]); // and as it was, at the end
         Assert.True(order.Count > 20, string.Join(' ', order));
-        for (var i = 1; i < order.Count; i++)
+        for (var i = 1; i < order.Count - 1; i++)
         {
             Assert.Equal(i % 2 == 1 ? "forward" : "turn_left_90", order[i]); // nothing else: no other direction, angle or command
         }

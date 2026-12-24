@@ -67,6 +67,26 @@ export class Scene {
     nose.rotation.z = -Math.PI / 2;
     this.axes.add(nose);
     this.floor.add(this.grid, this.axes);
+    this.edge = colour('--edge');
+    this.setRoom(this.room);
+  }
+
+  /** A room round the floor, or none: four cushions, as high as the drive wheel. middle: m ahead of where the robot began. */
+  setRoom(room) {
+    this.room = room ?? null;
+    if (this.walls) this.floor.remove(this.walls);
+    this.walls = null;
+    if (!room) return;
+    const { long, wide, middle } = room, thick = 0.06, high = 2 * WHEEL;
+    const look = new THREE.MeshStandardMaterial({ color: this.edge, roughness: 0.9 });
+    this.walls = new THREE.Group();
+    for (const [x, z, sx, sz] of [[long / 2 + thick / 2, 0, thick, wide + 2 * thick], [-long / 2 - thick / 2, 0, thick, wide + 2 * thick], [0, wide / 2 + thick / 2, long, thick], [0, -wide / 2 - thick / 2, long, thick]]) {
+      const cushion = new THREE.Mesh(new THREE.BoxGeometry(sx, high, sz), look);
+      cushion.position.set(middle + x, high / 2, z);
+      cushion.receiveShadow = true;
+      this.walls.add(cushion);
+    }
+    this.floor.add(this.walls);
   }
 
   async load(url) {
@@ -140,6 +160,7 @@ export class Scene {
     this.drive((turns[2] % 1) * whole);
     this.pulley((turns[2] * PULLEYS % 1) * whole);
     this.grid.position.set(-(place[0] % CELL), 0, -(place[1] % CELL)); // the robot stays in the middle and the floor goes past
+    this.walls?.position.set(-place[0], 0, -place[1]);
   }
 
   /** From behind, its left is on the left. */

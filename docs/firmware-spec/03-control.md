@@ -124,19 +124,28 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   - *Turning 0, wound up*: CT-12 as it is. *1, at once*: no wind-up when the reaction wheels can pay for the sweep from where they are; only what is
     missing is wound up. It begins with what the flight of 2026-12-23 taught about grip and creep, not with the model's. *2, rolling*: as 1, and the
     drive wheel rolls slowly the way that helps during the first sweep (a rolling tyre holds the floor less), then goes back to where it stood; the
-    turn is over when it is back. *3, on a curve*: the robot rolls slowly and steers its heading round; when the reaction wheels are used up, or after
-    12 s, the sweeps of law 1 finish it.
+    turn is over when it is back. *3, kept*: as 1, but the sweep ends where the body is to stand and **the reaction wheels stay as the sweep left
+    them** (up to 116 of A + B): nothing is let down, so nothing takes the body back, and their speed holds the heading by a trim, without bursts,
+    until it is off by 4°. The next move uses them: a turn back, or a drive that rolling winds the other way. (Simulation: a let-down takes the body
+    back 7 to 10° however slowly it is made; laws 0 to 2 pay that before or after the sweep.) With every law but 0 the wind-up is planned so that
+    the sweep's own plan finds one sweep enough.
   - *Driving 0, walk*: CT-9 as it is, 8 counts a tick. *1, stride*: 16, and it slows when the heading strays, as the walk does. *2, run that holds its
-    line*: 21.5 planned (0.3 m/s); the reaction wheels are wound the other way while it stands before, and **the drive ends by itself, smoothly, when
-    they are used up** (flag 4096, note 5). *3, run that keeps its speed*: the same speed, never slower; when the wheels are used up it lets the
-    heading go, leans into the curve it then drives, and says so (note 4).
+    line*: 21.5 planned (0.3 m/s); the reaction wheels are wound the other way while it stands before. **Stride and run end by themselves, smoothly,
+    on their line, when the reaction wheels are used up** (flag 4096, note 5): rolling on would wind them further, and a stride that began with
+    them used up spun round in the simulation. *3, run that keeps its speed*: the same speed, never slower; it winds its wheels to 50 only, then
+    lets the heading go, leans into the curve it then drives, and says so (note 4).
+  - With a driving law other than 0: a wheel faster than 22.5 counts a tick takes twice what it is beyond off the plan; **a drive that finds its
+    reaction wheels above 40 the way rolling will wind them further lets them down first**, standing, for 3 s at most, and the drive wheel waits;
+    and while a wheel is within 6 of the most a drive winds it to, a motor is reversed for 5 units/s² of A + B (else from 30): the balance sideways
+    speeds a pair up that turns the same way, by 40 units/s² at 0.3 m/s.
   - With a driving law other than 0: the reaction wheels' share of a rolling wheel's twist may have either sign (the flight showed the other sign
     than the cable-bound bench: A + B rises by about 150 units a metre forward) and is learned slowly, only above 4 counts a tick; and **a diagonal
     of the joystick is a curve**: the heading that is held moves at 20 to 30 °/s while the wheel rolls, in place of CT-12's bursts.
   - The safety rules know nothing of laws: SF-1 to SF-14 judge every law alike. No law plans above 21.5 counts a tick, because SF-5 ends a run at 25 for half a second.
 - **CT-23 A wall.** *(Driving laws 1 to 3.)* While it drives, the firmware takes one of two signs as a wall: a **jolt** (the wheel slower than asked,
   and for 8 ticks either the drive command above 500 more than rolling needs or the body pitching faster than 25 °/s), or a **slowing** (the wheel
-  more than 600 counts behind its plan, counted with a leak of 1 s, and for 0.1 s below 0.6 of the speed it had). Then the plan lets go at the wheel's
+  more than 600 counts behind its plan, counted with a leak of 1 s, and for 0.1 s below 0.6 of the speed it had; a wheel that never reached 5
+  counts a tick in this drive sticks at its start and is no wall until it is 2000 counts behind). Then the plan lets go at the wheel's
   own speed, the robot rolls back 0.15 m at 6 counts a tick and stands. Flag 4096 and the notes 2 and 3 tell it; the joystick is not obeyed until it
   was released once. Roaming (drive, feel, turn, drive on) is the app's, made of the commands it has.
 

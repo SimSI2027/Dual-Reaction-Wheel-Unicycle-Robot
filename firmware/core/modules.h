@@ -90,6 +90,7 @@ typedef struct {
     uint8_t  n_events;               /* F3 events 4 to 6 (turns, calibration) */
     sup_event_t events[2];
     control_box_t box;               /* 2.3.0: what the law wanted in this tick, for the black box; nothing acts on it */
+    bool     swept;                  /* 2.3.0: a sweep turns the body, or the law rolls back from a wall, or did 0.3 s ago (for SF-21) */
 } control_out_t;
 void control_init(void);
 void control_step(const control_in_t *in, control_out_t *out);
@@ -119,7 +120,7 @@ typedef struct {
 void control_told(control_told_t *out);
 /* 2.3.0 (PR-23): which of the turning and the driving laws aboard is used; RAM only, back to 0 at power-on. Taken with the motors off, or
    while it stands between two moves. false: not now, or no such variant. */
-#define TURN_VARIANTS  4u            /* 0 wound up (2.2.0's), 1 at once, 2 rolling to and fro, 3 on a curve */
+#define TURN_VARIANTS  4u            /* 0 wound up (2.2.0's), 1 at once, 2 rolling to and fro, 3 kept */
 #define DRIVE_VARIANTS 4u            /* 0 a walk (2.2.0's, 8 counts a tick), 1 a stride (16), 2 a run (23), 3 a run that leans into its curves */
 bool control_choose(uint8_t turn_variant, uint8_t drive_variant);
 void control_variants(uint8_t *turn_variant, uint8_t *drive_variant);

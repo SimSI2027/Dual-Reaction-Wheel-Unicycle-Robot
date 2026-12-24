@@ -12,6 +12,10 @@ export const COUNTS = { a: 4096, b: 4096, drive: 3117 };
 export const UNIT = 20;
 
 export const DIRECTIONS = { none: 510, forward: 270, back: 90, left: 180, right: 0 };
+/** Two of the firmware's flags: it turns by an angle; a drive ended by itself, at a wall or with its reaction wheels used up (2.3.0 on). */
+export const FLAGS = { turning: 32, bumped: 4096 };
+/** Metres the robot rolls with one turn of its drive wheel: its radius, 33 mm, is measured. */
+export const ROLLS = 2 * Math.PI * 0.033;
 
 // The firmware's own rules, in words (docs/firmware-spec/04-safety.md).
 export const REASONS = {
@@ -69,6 +73,7 @@ export class Robot {
   get heading() { return this.view[2]; }
   get running() { return this.view[9] !== 0; }
   get reason() { return this.view[10]; }
+  get flags() { return this.view[11]; }
   get fallen() { return Math.abs(this.view[0]) > 30 || Math.abs(this.view[1]) > 30; }
 
   start() { this.pending.push(...key(1)); }
@@ -77,6 +82,8 @@ export class Robot {
   /** A turn by an angle, plus to the left. */
   turn(degrees) { this.pending.push(...command(0x10, Math.round(degrees * 10))); }
   endTurn() { this.pending.push(...command(0x11, 0)); }
+  /** 2.3.0 on: the law for turning and the one for driving, 0 to 3 each. The firmware takes them only while it stands between two moves, or with its motors off. */
+  laws(turn, drive) { this.pending.push(...command(0x63, (turn << 4) | drive)); }
   push(roll, pitch, yaw, seconds) { this.wasm.push(roll, pitch, yaw, Math.round(seconds / STEP)); }
 
   /** The direction whose key is held. */

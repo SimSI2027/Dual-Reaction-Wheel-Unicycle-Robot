@@ -26,6 +26,7 @@ static uint16_t watchdog_resets;
 static bool save_reported, save_ok;
 static bool trial, clock_ok, settings_read, rolled_back;
 static control_box_t last_box;
+static bool last_swept;
 static struct { uint8_t what, turn, drive; int16_t a, b; uint32_t tick; } note; /* 2.3.0: one that the fast data's queue had no room for comes again */
 
 void fw_init(const sup_boot_t *boot)
@@ -43,6 +44,7 @@ void fw_init(const sup_boot_t *boot)
     memset(&note, 0, sizeof note);
     tick_count = 0;
     memset(&last_motors, 0, sizeof last_motors);
+    last_swept = false;
     memset(&status, 0, sizeof status);
     status.page = 1;
     watchdog_resets = boot->watchdog_resets;
@@ -162,6 +164,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     sin.s.cmd_drive = last_motors.drive;
     memcpy(sin.s.gyro_raw, in->gyro, sizeof sin.s.gyro_raw);
     sin.s.driving = sup.dir_active && joy_map(sup.dir_angle).drive_target != 0;
+    sin.s.swept = last_swept;
     sin.s.sample_new = sample;
     sin.s.false_edge = in->false_edge;
     sin.s.battery_mv = in->battery_mv;
@@ -220,6 +223,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     bin.tick = tick_count;
     bin.law = cout.box;
     last_box = cout.box;
+    last_swept = cout.swept;
     bb_tick(&bin);
 
     tin.flags = (uint16_t)(sup.flags | cout.flags | commands_state()->flags | storage_flags(set)

@@ -45,27 +45,28 @@ from monte_carlo import fwcore, scenario  # noqa: E402
 GO = test_pattern.GO
 M = 6.652e-5                      # metres a drive count
 PER_METRE = (105.0, 190.0)        # A + B units the reaction wheels paid for a metre forward on 2026-12-23
-FLOOR = 0.7                       # of the fitted tyre's hold ...
-REACH, COUNTS, VISCOUS = 0.4, 6.0, 0.25   # ... of the twist at which it holds that, of the rolling that lets a twist go, of what it takes for each deg/s (see fit_floor)
+FLOOR = 0.5                       # of the fitted tyre's hold ...
+REACH, COUNTS, VISCOUS = 0.6, 6.0, 0.25   # ... of the twist at which it holds that, of the rolling that lets a twist go, of what it takes for each deg/s (fit_flight.py)
 TURNS = (90, -90, 45, -45, 15, -15)
-TURN_NAMES = ("0 wound up", "1 at once", "2 rolling", "3 on a curve")
+TURN_NAMES = ("0 wound up", "1 at once", "2 rolling", "3 kept")
 DRIVE_NAMES = ("0 walk", "1 stride", "2 run, holds its line", "3 run, keeps its speed")
 CHOSEN_AT = 3.0
 CUSHION = 3000.0                  # deg/s2 a metre: a cushion at the body's front (scenario.py, "wall")
 
 
-def flight_robot(number: int):
-    """A bench robot without a cable, with the flight's rolling push and floor."""
+def flight_robot(number: int, floor: float = FLOOR, reach: float = REACH, counts: float = COUNTS, viscous: float = VISCOUS, per_metre: tuple = PER_METRE):
+    """A bench robot without a cable, with the flight's rolling push and floor. The constants can be given: fit_flight.py holds them against the flight."""
     p, extra = test_pattern.bench_robot(number)
     own = np.random.default_rng(910000 + number)
-    p["side"]["kyv"] = float(own.uniform(*PER_METRE)) / 29.0   # 29: s2 a metre x deg/s2 per unit/s2 (kz 2.6, a count a tick is 0.0133 m/s)
+    p["side"]["kyv"] = float(own.uniform(*per_metre)) / 29.0   # 29: s2 a metre x deg/s2 per unit/s2 (kz 2.6, a count a tick is 0.0133 m/s)
     patch = list(p["side"]["patch"])
-    patch[0] *= FLOOR * float(own.uniform(0.85, 1.15))
-    patch[1] *= REACH
-    patch[2] *= COUNTS
-    patch[3] *= VISCOUS
+    patch[0] *= floor * float(own.uniform(0.85, 1.15))
+    patch[1] *= reach
+    patch[2] *= counts
+    patch[3] *= viscous
     p["side"]["patch"] = patch
-    return p, extra
+    p["place"] = {**p["place"], "arc": 0.0}                  # the fitted plants' curved paths (up to 19 deg a metre, either way) are of days with the cable; what the
+    return p, extra                                          # flight's wheels paid for a metre is all in kyv, and has one sign
 
 
 def play(number: int, late: float, turn: int, drive: int, actions: list[dict], seconds: float):
@@ -194,10 +195,11 @@ FLIGHT = {
                        _law(1, 1), {"stand": 3}],
     "Flight: curves": [{"stand": 8}, *(x for law in range(1, 4) for x in (_law(1, law), _go(5, "forward_left"), {"stand": 5}, _go(5, "forward_right"), {"stand": 5})),
                        _law(1, 1), _go(4, "back_left"), {"stand": 5}, _go(4, "back_right"), {"stand": 5}, _go(12, "forward_left"), {"stand": 5}],
-    "Flight: roam": [{"stand": 8}, _law(1, 1), {"roam": 330}, {"stand": 5}],
-    "Flight: roam, fast": [{"stand": 8}, _law(1, 2), {"roam": 330}, {"stand": 5}, _law(1, 1), {"stand": 3}],
+    "Flight: roam": [{"stand": 8}, _law(3, 1), {"roam": 330}, {"stand": 5}, _law(1, 1), {"stand": 3}],
+    "Flight: roam, fast": [{"stand": 8}, _law(3, 3), {"roam": 330}, {"stand": 5}, _law(1, 1), {"stand": 3}],
 }
-ROAM_WALLS = (1.5, 1.5)           # m ahead and behind where a roam begins: cushions (the model rolls along one line; a turn does not move the walls)
+ROOM = (4.0, 2.0)                 # m: the floor a roam is rehearsed on, long the way the robot faces and wide to its sides, cushions all round ...
+ROOM_AT = (0.9, 0.0)              # ... and where it begins: a metre from the wall ahead
 RUN_MOST = 420.0
 
 
@@ -220,7 +222,7 @@ def one_flight(number: int, late: float, name: str) -> dict:
     p, extra = flight_robot(number)
     actions = [{"at": GO, "do": "start"}, {"at": GO, "do": "hold", "value": False}, {"at": GO + 1.0, "do": "pattern", "steps": FLIGHT[name]}]
     if "roam" in name:
-        actions.append({"at": GO + 0.5, "do": "wall", "ahead": ROAM_WALLS[0], "behind": ROAM_WALLS[1], "soft": CUSHION})
+        actions.append({"at": GO + 0.5, "do": "room", "long": ROOM[0], "wide": ROOM[1], "start": ROOM_AT, "soft": CUSHION})
     rec = scenario.play(monte_carlo.FIRMWARE[0], {"title": name, "duration_s": GO + RUN_MOST, "robot": {}, "actions": actions}, stop_after_run=1.0, params=p,
                         roll=p["place"]["roll_balance"] + extra["start"][0], pitch=p["place"]["pitch_balance"] + extra["start"][1], delay_ticks=late / 5, seed=number)
     state = rec.notes.get("pattern_state", {})
@@ -255,9 +257,9 @@ def flight(rows: list[dict], robots: int) -> dict:
             for m in r["moves"]:
                 (turns if m["kind"] == "turn" else drives if m["kind"] == "drive" else curves)[m["laws"][0] if m["kind"] == "turn" else m["laws"][1]].append(m)
         runs[name] = {"robots": len(mine), "whole": sum(r["how"] == "whole" for r in mine), "ended": dict(ended), "seconds": float(np.median([r["seconds"] for r in mine])),
-                      "walls": float(np.median([r["walls"] for r in mine])), "legs": float(np.median([r["legs"] for r in mine])), "way_m": float(np.median([r["way_m"] for r in mine]))}
+                      "walls": float(np.median([r["walls"] for r in mine])), "walls_all": int(sum(r["walls"] for r in mine)), "legs": float(np.median([r["legs"] for r in mine])), "way_m": float(np.median([r["way_m"] for r in mine]))}
         early = sorted((r["seconds"], r["robot"], r["step"], r["reason"], r["how"]) for r in mine if r["how"] != "whole")
-        print(f"\n{name}: whole {runs[name]['whole']} of {len(mine)}, {runs[name]['seconds']:.0f} s in the middle; walls felt {runs[name]['walls']:.0f}, rolled {runs[name]['way_m']:.1f} m"
+        print(f"\n{name}: whole {runs[name]['whole']} of {len(mine)}, {runs[name]['seconds']:.0f} s in the middle; walls felt {runs[name]['walls']:.0f} (all robots together {runs[name]['walls_all']}), rolled {runs[name]['way_m']:.1f} m"
               + (f"; roam legs {runs[name]['legs']:.0f}" if "roam" in name else "") + (f"\n   ended early: {dict(ended)}" if ended else ""))
         for seconds, robot, step, reason, how in early[:12]:
             print(f"      robot {robot}: {how} in step {step + 1} ({FLIGHT[name][min(step, len(FLIGHT[name]) - 1)]}) after {seconds:.0f} s, reason {reason}")
@@ -364,7 +366,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{args.runs} robots, the sensor {late:g} ms late, {time.time() - began:.0f} s")
         figures = flight(rows, args.runs)
         if args.json:
-            args.json.write_text(json.dumps(figures, indent=1) + "\n", encoding="utf-8")
+            args.json.write_text(json.dumps(figures, indent=1, default=float) + "\n", encoding="utf-8")  # numpy's numbers as plain ones
         return 0
     tasks = [(part, args.first + n, late, v) for part in (args.only or PARTS) for v in PARTS[part][1] for n in range(args.runs)]
     with multiprocessing.Pool(initializer=delay_proof.prepare, initargs=(str(fwcore.build()), monte_carlo.SLACK)) as pool:

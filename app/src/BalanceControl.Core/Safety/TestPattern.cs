@@ -150,21 +150,22 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     };
 
     /// <summary>
-    /// docs/firmware/FLIGHT-1.md, run "roam": turns at once, drives with the stride; roams for five minutes. With a wall across the long
-    /// floor (first a cushion against it) it feels the wall, rolls back, turns and goes on.
+    /// docs/firmware/FLIGHT-1.md, run "roam": turns that keep their wheels (law 3: a quarter turn to the left leaves them wound as a leg
+    /// forward needs them), drives with the stride; roams for five minutes. With a wall across the long floor (first a cushion against it)
+    /// it feels the wall, rolls back, turns and goes on.
     /// </summary>
     public static TestPattern FlightRoam { get; } = new("Flight: roam", TimeSpan.FromSeconds(420), 3,
     [
-        Stand(8), Laws(1, 1), new(PatternAction.Roam, TimeSpan.FromSeconds(330)), Stand(5),
+        Stand(8), Laws(3, 1), new(PatternAction.Roam, TimeSpan.FromSeconds(330)), Stand(5), Laws(1, 1), Stand(3),
     ])
     {
         Approval = FlightApproval,
     };
 
-    /// <summary>The same with the run that holds its line: 0.3 m/s. The boldest, and the last of the flight.</summary>
+    /// <summary>The same with the run that keeps its speed: 0.3 m/s, in arcs. The boldest, and the last of the flight.</summary>
     public static TestPattern FlightRoamFast { get; } = new("Flight: roam, fast", TimeSpan.FromSeconds(420), 3,
     [
-        Stand(8), Laws(1, 2), new(PatternAction.Roam, TimeSpan.FromSeconds(330)), Stand(5), Laws(1, 1), Stand(3),
+        Stand(8), Laws(3, 3), new(PatternAction.Roam, TimeSpan.FromSeconds(330)), Stand(5), Laws(1, 1), Stand(3),
     ])
     {
         Approval = FlightApproval,

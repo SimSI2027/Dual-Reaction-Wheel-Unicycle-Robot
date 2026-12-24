@@ -36,7 +36,7 @@ import run_line  # noqa: E402
 
 PREDICTIONS = ROOT / "docs" / "firmware" / "figures" / "flight-1-predictions.json"
 M = 6.652e-5
-TURN_NAMES = ("0 wound up", "1 at once", "2 rolling", "3 on a curve")
+TURN_NAMES = ("0 wound up", "1 at once", "2 rolling", "3 kept")
 DRIVE_NAMES = ("0 walk", "1 stride", "2 run, holds its line", "3 run, keeps its speed")
 STRAIGHT = {"forward": 1, "back": -1}
 CURVES = {"forward_left": (1, 1), "forward_right": (1, -1), "back_left": (-1, 1), "back_right": (-1, -1)}
@@ -296,12 +296,17 @@ def advice(turns, drives, score, reach, box_figures, runs_said) -> list[str]:
             said.append("- Turns: the old law won. The new ones begin with the grip and creep of 2026-12-23; read what this floor taught them (the `fl` lines) and begin there.")
         if wrong > 3.0:
             said.append(f"- Turns: {TURN_NAMES[best]} still goes {wrong:.0f} deg the wrong way first: the tyre lets go while the wheels wind. Wind slower (less than the grip learned), or roll while winding (law 2).")
-        if over > 6.0:
-            said.append(f"- Turns: it goes {over:.0f} deg beyond and comes back: end the sweep earlier (the cost of a stop it learned is too small for this floor).")
+        if over > 6.0 and best == 3:
+            said.append(f"- Turns: the kept turn goes {over:.0f} deg beyond: its sweep ends too late for this floor (the cost of a stop it learned is too small), or its trim is too slow.")
+        elif over > 6.0:
+            said.append(f"- Turns: it goes {over:.0f} deg beyond and comes back. Letting the wheels down takes the body back, however slowly (F7): that is laws 0 to 2's nature. "
+                        "If the kept turn (3) arrived, take it; else the sweep ends too late for this floor.")
+        if 3 in score and best != 3:
+            said.append("- Turns: the kept turn (3) was predicted to win by far (0.9 s) and did not: read its turns in the box first. Does the heading stay once it has arrived, with the wheels turning on?")
         if 2 in score and 1 in score and score[2] < score[1] - 0.5:
             said.append("- Turns: rolling frees the tyre on this floor: make law 2 the one after power-on, and try a longer roll.")
         if 3 in turns and 3 not in score:
-            said.append("- Turns: the turn on a curve did not arrive often enough to rank: it needs more room than the floor's short side gives, or a faster curve.")
+            said.append("- Turns: the kept turn did not arrive often enough to rank: its trim has too little to work with on this floor, or the wheels were wound the wrong way too often.")
     if reach:
         for law, (metres, heading, top) in sorted(reach.items()):
             spent = sum(m["ended"] == "wheels used up" for m in drives[law])
@@ -312,7 +317,8 @@ def advice(turns, drives, score, reach, box_figures, runs_said) -> list[str]:
             if law >= 2 and top < 0.25:
                 said.append(f"- Drives: law {law} reached {top:.2f} m/s, under the 0.3 planned: look at the drive command in the box (is it at its limit?) and at what the motor's strength was learned as.")
     if any("drive wheel too fast" in line for line in runs_said):
-        said.append("- A run was ended by SF-5 (drive wheel above 25 counts a tick for half a second): lower the runs' plan from 21.5, or decide Q72.")
+        said.append("- A run was ended by SF-5 or SF-21 (the drive wheel). At a wall: the bounce off it, predicted for 6 roams in 96 at 0.3 m/s; feel the wall earlier (BUMP_BEHIND, 4 cm), or meet it "
+                    "slower. In a free drive: lower the runs' plan from 21.5, or decide Q72.")
     if any("reaction wheel too fast" in line for line in runs_said):
         said.append("- A run was ended by SF-3 (a reaction wheel too fast): see the end of the box for which move wound it up; that law's wheel limit comes down.")
     if any("it fell" in line for line in runs_said):
@@ -349,7 +355,7 @@ def self_test() -> int:
     turn = lambda at, deg: {"at": go + at, "do": "turn", "deg": deg}  # noqa: E731
     plan = [(4, "law_11", None), (6, "forward", 8.0), (28, "law_01", None), (29, "turn_by", 90), (44, "law_11", None), (45, "turn_by", 90), (56, "turn_by", -90)]
     actions = [{"at": 3.0, "do": "command", "code": 0x60, "arg": 0}, {"at": 3.2, "do": "command", "code": 0x60, "arg": 0}, {"at": go, "do": "start"}, {"at": go, "do": "hold", "value": False},
-               law(4, 1, 1), {"at": go + 5, "do": "wall", "ahead": 0.5, "soft": motion.CUSHION}, {"at": go + 6, "do": "drive", "angle": 270, "for": 8.0},
+               law(4, 1, 1), {"at": go + 5, "do": "wall", "ahead": 0.3, "soft": motion.CUSHION}, {"at": go + 6, "do": "drive", "angle": 270, "for": 8.0},
                law(28, 0, 1), turn(29, 90), law(44, 1, 1), turn(45, 90), turn(56, -90), {"at": go + 70, "do": "stop"}, {"at": go + 72, "do": "command", "code": 0x62, "arg": 0xFF}]
     end = go + 72 + 75
     rec = scenario.play(monte_carlo.FIRMWARE[0], {"title": "x", "duration_s": end, "robot": {}, "actions": sorted(actions, key=lambda a: a["at"])},
