@@ -116,6 +116,12 @@ public sealed record BalanceRules
 
     public double WideStartPitch { get; init; } = 4.5;
 
+    /// <summary>
+    /// Open firmware 2.4.0 on: seen within this of both zeros, the robot counts as raised and the start is sent; the firmware itself waits for
+    /// the moment (it takes a start heading for less than 5 degrees, from at most 8 off). Below the app's own stop at 8 degrees of lean.
+    /// </summary>
+    public double RaisedLean { get; init; } = 6.5;
+
     /// <summary>Two status lines in a row inside the window; they come 200 ms apart. Whether it moves too much the firmware judges itself.</summary>
     public TimeSpan WideStartHold { get; init; } = TimeSpan.FromSeconds(0.15);
 

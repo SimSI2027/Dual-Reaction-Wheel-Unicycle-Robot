@@ -139,7 +139,6 @@ public sealed class EndBeepTests
     [InlineData("disarm", 0.06)]
     [InlineData("lean", 0.5)]
     [InlineData("reaction wheel", 0.5)]
-    [InlineData("battery", 0.5)]
     [InlineData("link lost", 0.3)]
     [InlineData("telemetry", 1.3)]
     [InlineData("no input", 0.5)]

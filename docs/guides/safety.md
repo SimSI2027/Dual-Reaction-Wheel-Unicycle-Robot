@@ -100,6 +100,9 @@ raised twice, the frame list grew from 6 to 10, and the app was added.
 - **The data day's pattern** (work order F5 via the CoS, 2026-12-23; **not approved for good**): a second fixed pattern (stand, turns by 90, 45 and 15°, forward and back for 1 and 2 s, stand, stop),
   made only of frames the app has anyway, under every rule and stop of the test pattern above. It is off by default, and **the safety controller refuses it until the owner has typed its sentence
   with that day's date in the app**; that holds until the app is closed or the day ends, and is never saved ([the sentences](../firmware/APPROVALS-DAY-8.md)).
+- **The flight that runs itself** (the owner's order F8, 2026-12-24; open firmware 2.4.0; experimental): one typed sentence for the day (kept until midnight, also over a restart), one click and the arming checklist once;
+  then the app arms again by itself between the runs of the flight, once the robot lies still and through every readiness check. Every stop of the owner ends the flight. In a flight a lost window focus ends nothing,
+  and Space stops from any window; the app ends no run for the battery (the robot's own stop at 22.2 V stays) and arms from 23.1 V. The full text is in `.claude/CLAUDE.md`; why, in [decision 59](../development/decisions.md).
 - One attempt at a 360° turn in short bursts may use one run of up to 90 s (one attempt, not a standing limit).
 
 ### One session of writing the unicycle's chip (2026-12-14, over)

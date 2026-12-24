@@ -57,6 +57,8 @@ public sealed partial class SafetyController
         PatternName = _pattern?.Name,
         PatternPlaying = _patternStep is not null,
         PatternText = PatternTextLocked(),
+        FlightOn = _flight is not null,
+        FlightText = FlightTextLocked(),
         BlackBoxNote = BoxNoteLocked(_telemetry.Snapshot()),
         Laws = LawsLocked ? LawText(_lawInUse) : null,
         OpenFirmwareSupport = _openFirmware,

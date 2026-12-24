@@ -828,3 +828,21 @@ frame, a stop included. The owner allowed the change that day.
   watched after each stop as before. A dead link is now noticed by missing telemetry (0.6 s), and by the firmware's own link-loss stop.
 - **Fast data stays at 25 a second in a flight pattern** unless the owner's setting says 50, and the released stick goes out every 2 s while a black box arrives, because the firmware ends a fetch after 3 s without a frame. A stop goes before both.
 - **Tried**: lying and armed at 50 a second for 180 s, 191 writes, no stall (with response: a stall after 42 s); one start, whose stop arrived. **Not tried**: a long run.
+
+## 59. A flight that runs itself (2026-12-24)
+
+The owner's order F8, after [flight 1](../firmware/history/FLIGHT-1-LOG.md): one approval, one click, and then he only picks the robot up and lets go. What the app may do by itself for that, and what it may not.
+
+- **It arms again by itself, but only inside a flight** (`SafetyController.BeginFlight`, the button "Fly the day"). A flight needs the day's sentence, supervised verification and the arming dialog with its checklist, once, by hand.
+  Each later arming goes through the same `ArmLocked` and every readiness check, on that checklist, and only once the robot lies still, the stop of the last run is confirmed and its black box is in.
+  Outside a flight nothing arms by itself, as before.
+- **Every stop of the owner ends the flight, not only the run**: Space, Esc, STOP, a spoken "stop", choosing another pattern, leaving supervised verification. To go on he clicks again.
+- **A run that broke off is flown again once, then skipped.** A start that was not taken is no run: armed again, at most five times.
+- **Focus.** Outside a flight a lost focus stops the robot, as ever. In a flight it does not: the window's loop reports that the app is alive, which keeps the dead-man fed with a released stick, and nothing else;
+  a frozen app still ends the run after 300 ms. While the window is not in front, Space is registered with Windows as a hot key for the whole PC and is the emergency stop. Registered only then, and given back at once.
+- **The link.** If it drops, the robot stops itself (1.0 s) as before. The app says so, reconnects, switches supervised verification and the start by itself back on as they were in this flight, and goes on.
+- **The start is asked once** with a firmware from 2.4.0 on: as soon as the robot, seen lying since arming, is within 6.5° of both zeros. The firmware waits and takes its moment (SF-13); no "hold still", no Enter.
+- **The battery ends no run from the app.** Below 23.0 V in a run it says "Battery low" once. The robot's own stop (22.2 V for 5 s) protects the cells. Arming needs 23.1 V (23.5 before): flight 1 ended on one reading under load.
+- **The day's sentence is kept until midnight** as the owner typed it, in the app's settings folder, and is judged again when the app starts: another day's is not taken. It is a convenience for one day, not a standing approval.
+- **The black box slot by slot** (`62` with 0 to 5, then `00FD`): a slot that broke off is asked again, at most 14 asks a run; after a pattern played to its end the end ring is left on the robot.
+- **Not tried on a robot**: any of it. Tried against the test rigs (11 tests of the flight); the app's own simulator plays 2.1.1 and knows no black box.

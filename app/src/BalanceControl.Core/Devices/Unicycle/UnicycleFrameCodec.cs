@@ -78,8 +78,22 @@ public static class UnicycleFrameCodec
         // Open firmware 2.3.0 on (owner's approval, F7, 2026-12-23). 62 with 00 FF: send every slot of the black box; it reads only. 63: the turning
         // law (high four bits) and the driving law (low four), each 0 to 3, in RAM. The checksum is the CRC-8 of the three bytes before it.
         new("fetch_box", DriveCommand.FetchBox, [0x79, 0x78, 0x62, 0x00, 0xFF, 0xE0, 0x0A, 0x0D]),
+
+        // Open firmware 2.4.0 on (the owner's order F8, 2026-12-24): 62 with 00 00 to 00 05 sends one slot of the black box, so that a fetch that
+        // broke off goes on where it stopped; 62 with 00 FD says "I hold it". Both read only: nothing moves, nothing is stored on the robot.
+        .. Enumerable.Range(0, BoxSlots).Select(slot => Box(string.Create(CultureInfo.InvariantCulture, $"fetch_box_{slot}"), DriveCommand.FetchSlot(slot))),
+        Box("box_fetched", DriveCommand.BoxFetched),
         .. Laws(),
     ];
+
+    /// <summary>The slots of the black box: the end of the run, its start, four moments.</summary>
+    public const int BoxSlots = 6;
+
+    private static UnicycleFrame Box(string name, DriveCommand command)
+    {
+        byte[] body = [0x62, 0x00, (byte)command.Argument];
+        return new UnicycleFrame(name, command, [0x79, 0x78, .. body, UnicycleFastData.Crc8(body), 0x0A, 0x0D]);
+    }
 
     /// <summary>How many turning laws and driving laws the firmware carries (2.3.0).</summary>
     public const int LawsEach = 4;

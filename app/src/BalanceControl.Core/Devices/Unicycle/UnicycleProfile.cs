@@ -73,7 +73,7 @@ public sealed class UnicycleProfile : IDeviceProfile
     BalanceRules? IDeviceProfile.Balance => Balance;
 
     public DeviceSafetyRules Rules { get; } = new(
-        MinBattery: 23.5, // CoS decision, bench day 5 (2026-12-20); was 24.0. The firmware's own low-battery stop is unchanged
+        MinBattery: 23.1, // the owner's order F8 (2026-12-24); was 23.5 (bench day 5), before that 24.0. For arming only: a run is not ended for the battery
         TelemetryMaxAge: TimeSpan.FromMilliseconds(600), // three lines; the longest gap seen was 0.24 s
         MinFrameGap: TimeSpan.FromMilliseconds(200),
         new AttitudeBands(UprightMin: -5, UprightMax: 11, HeldMin: -12, HeldMax: 18, Vertical: 3),

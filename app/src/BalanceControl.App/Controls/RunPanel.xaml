@@ -220,6 +220,11 @@
                                 <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding ApproveFlightCommand}" Content="Approve the flight day" />
                             </WrapPanel>
                         </StackPanel>
+                        <WrapPanel Margin="{StaticResource Gap.Above.S}">
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Appearance="Caution" Command="{Binding FlyTheDayCommand}" Content="{Binding FlyTheDayLabel}" ToolTip="{Binding FlyTheDayHelp}"
+                                       AutomationProperties.HelpText="{Binding FlyTheDayHelp}" AutomationProperties.Name="Fly the day by itself" />
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.FlightText}" TextWrapping="Wrap" Visibility="{Binding Live.FlightText, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding FlightMessage}" Visibility="{Binding FlightMessage, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.PatternText}" Visibility="{Binding Live.PatternText, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.BlackBoxNote}" Visibility="{Binding Live.BlackBoxNote, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />

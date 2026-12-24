@@ -117,6 +117,7 @@ public sealed partial class SafetyController
     private bool _letGoOwed; // a wide start went out: "let go" is said once the robot is seen to have taken it
     private string? _startGate;
     private bool _restartNeeded;
+    private bool _batteryLowSaid; // once a run
     private long? _linkDownAt;
     private bool _firstReading;
     private int _repeats;
@@ -358,7 +359,11 @@ public sealed partial class SafetyController
             }
 
             WatchSettlingLocked(now, snapshot);
-            return EvaluateFactoryZeroLocked(link, now, snapshot) ?? EvaluateGainsLocked(link, now, snapshot) ?? EvaluateBoxLocked(link, now, snapshot);
+            var idle = EvaluateFactoryZeroLocked(link, now, snapshot) ?? EvaluateGainsLocked(link, now, snapshot) ?? EvaluateBoxLocked(link, now, snapshot);
+            if (idle is not null || !FlightArmsLocked(now, snapshot))
+            {
+                return idle;
+            }
         }
 
         var fresh = _intentAt != 0 && _time.GetElapsedTime(_intentAt, now) <= SafetyLimits.InputTimeout;
@@ -497,6 +502,13 @@ public sealed partial class SafetyController
         return go;
     }
 
+    /// <summary>Spoken by the app's voice, as a countdown's cue is; logged as what it is.</summary>
+    private void SayLocked(string say)
+    {
+        _cueEvent = new CountdownCueEventArgs(say);
+        _journal.Add(EventCategory.State, EventSeverity.Info, "Said", say);
+    }
+
     private void CueLocked(string say)
     {
         _cueEvent = new CountdownCueEventArgs(say);
@@ -517,7 +529,7 @@ public sealed partial class SafetyController
     /// <summary>What the start by itself needs on top of <see cref="StartGateLocked"/>, or null.</summary>
     private string? AutoStartGateLocked(BalanceRules rules, long now) =>
         !_seenLying ? "Lay it down first, then stand it up. It starts by itself."
-        : _time.GetElapsedTime(_armedAt, now) > rules.AutoStartWindow ? Expired
+        : _flight is null && _time.GetElapsedTime(_armedAt, now) > rules.AutoStartWindow ? Expired // a flight waits for him as long as it is armed
         : null;
 
     private void BeginRunLocked(IBikeLink link, long now, string title)
@@ -543,6 +555,7 @@ public sealed partial class SafetyController
         _turnNote = null;
         _firmwareNote = null;
         _startRefused = false;
+        _batteryLowSaid = false;
         _reasonBeforeRun = _firmware?.Reason ?? 0;
         _zerosBeforeRun = _firmware is { IsReworked: true } f ? new BalanceZeros(f.ZeroRoll, f.ZeroPitch) : null;
         OweStopLocked(link); // also without a start frame of ours: it runs until it is stopped
@@ -564,7 +577,7 @@ public sealed partial class SafetyController
             FinishRunLocked(lost ? "input lost" : "dead-man", AlertLevel.Warning,
                 lost ? "The window lost focus, or the Drive page was left." : "No input for 300 ms (dead-man).");
         }
-        else if (RunRemainingLocked() <= TimeSpan.Zero)
+        else if (RunRemainingLocked() <= TimeSpan.Zero && !(_startByFrame && _firmware is { WaitsToStart: true })) // 2.4.0 still waits for its moment: the run's time counts from the catch
         {
             FinishRunLocked("time limit", AlertLevel.Info, null);
         }
@@ -765,6 +778,15 @@ public sealed partial class SafetyController
             _startTone = StartTone.Step(side, front, rules);
         }
 
+        if (_firmware is { WaitsToStart: true })
+        {
+            // The owner's order F8: he lifts it and lets go, nothing else. The start goes out as soon as the robot is seen raised; the firmware
+            // waits by itself (up to 10 s) and takes the first moment in which it can be caught, by where it is heading. No holding still.
+            return side > rules.RaisedLean || front > rules.RaisedLean
+                ? string.Create(CultureInfo.CurrentCulture, $"Stand it up (now {side:0.0}° sideways and {front:0.0}° front to back).")
+                : null;
+        }
+
         if (side > rules.WideStartRoll || front > rules.WideStartPitch)
         {
             return string.Create(CultureInfo.CurrentCulture,
@@ -782,11 +804,23 @@ public sealed partial class SafetyController
             return;
         }
 
-        var lowest = _running ? rules.RunMinBattery : snapshot.Profile.Rules.MinBattery;
-        if (snapshot.Battery is not { } battery || battery < lowest)
+        // The owner's order F8 (2026-12-24): the app does not end a run for the battery. Flight 1 lost a run to one reading of 22.78 V under load.
+        // The robot's own stop (22.2 V for 5 s) protects the cells and stays. The app says "battery low", once a run, and flies the rest of it.
+        // Armed and not started it still disarms below the voltage the firmware takes a start from: that start would be refused.
+        if (_running)
+        {
+            if (!_batteryLowSaid && snapshot.Battery is { } low && low < rules.RunMinBattery)
+            {
+                _batteryLowSaid = true;
+                _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Battery low", string.Create(CultureInfo.InvariantCulture,
+                    $"{snapshot.BatteryRaw} V, below {rules.RunMinBattery:0.0}: the run goes on; the robot stops itself at {rules.CutoffBattery:0.0} V for 5 s"));
+                SayLocked("Battery low.");
+            }
+        }
+        else if (snapshot.Battery is not { } battery || battery < rules.RunMinBattery)
         {
             TripRunLocked("Battery low", string.Create(CultureInfo.InvariantCulture,
-                $"The battery reads {snapshot.BatteryRaw ?? "nothing"} V, below {lowest:0.0}. Charge it."));
+                $"The battery reads {snapshot.BatteryRaw ?? "nothing"} V, below {rules.RunMinBattery:0.0}. Charge it."));
             return;
         }
 
@@ -957,6 +991,7 @@ public sealed partial class SafetyController
 
         _running = false;
         _letGoOwed = false;
+        var never = _startByFrame && _firmware is { StartChecks: true }; // our start frame went out and no wheel ever moved: the robot did not start
         _again = reason is "internal error" or "link lost" or "closing" ? null : (_mode, LinkSession, _time.GetTimestamp());
         EndPatternLocked();
         fault ??= _runFault;
@@ -981,6 +1016,7 @@ public sealed partial class SafetyController
 
         ReadAfterRunLocked();
         WantBoxLocked();
+        FlightRunEndedLocked(reason, never);
     }
 
     private RunOutcome OutcomeLocked(string reason, string? fault)
@@ -1071,6 +1107,7 @@ public sealed partial class SafetyController
         CancelCountLocked();
         _seenLying = false;
         _lastAngles = null;
+        FlightLinkChangedLocked();
         ResetPatternLocked();
         ResetLawsLocked();
         _runLimit = null;
@@ -1102,8 +1139,9 @@ public sealed partial class SafetyController
         yield return new("Wheels still", still, still ? "All three stand still." : "A wheel is turning. Wait until all three stand still.");
         yield return new("Angles settled", _settled,
             _settled ? "They stood still while it was lying." : "After switching on, the angles creep for 10 to 20 seconds. Leave it lying still.");
-        yield return new("No fast run before", !_restartNeeded,
-            _restartNeeded ? "It ran fast and may have moved its own zero. Switch it off for 5 seconds." : "Its zeros are as read at switch-on.");
+        var fast = _restartNeeded && !WideStartLocked;
+        yield return new("No fast run before", !fast,
+            fast ? "It ran fast and may have moved its own zero. Switch it off for 5 seconds." : "Its zeros are as read at switch-on.");
         if (_gainsState != GainsState.None)
         {
             yield return new("Balance settings", _gainsState is GainsState.Done or GainsState.Custom, GainsNoteLocked()!);

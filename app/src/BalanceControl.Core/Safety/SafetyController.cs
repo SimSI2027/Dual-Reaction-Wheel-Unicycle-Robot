@@ -208,14 +208,29 @@ public sealed partial class SafetyController : IDisposable
         ArmResult result;
         lock (_gate)
         {
-            if (_armed)
-            {
-                return new ArmResult(false, "Already armed.");
-            }
-
             if (!confirmed)
             {
                 return new ArmResult(false, "Confirm the checklist first.");
+            }
+
+            result = ArmLocked(mode, snapshot);
+            if (result.Success)
+            {
+                FlightArmedByHandLocked(mode);
+            }
+        }
+
+        RaiseRunEvents(); // what a flight says at its first arming
+        Notify();
+        return result;
+    }
+
+    private ArmResult ArmLocked(DriveMode mode, TelemetrySnapshot snapshot)
+    {
+        {
+            if (_armed)
+            {
+                return new ArmResult(false, "Already armed.");
             }
 
             var readiness = ReadinessLocked(mode, snapshot);
@@ -247,11 +262,8 @@ public sealed partial class SafetyController : IDisposable
 
             _journal.Add(EventCategory.State, EventSeverity.Info, $"Armed: {Describe(snapshot.Profile, mode)}",
                 $"{snapshot.Profile.DisplayName}; {(snapshot.Profile.Balance is null ? $"speed {DriveCommand.FormatValue(_policy.EffectiveSpeed(snapshot.Profile.Caps))}" : $"run limit {RunLimitLocked(snapshot.Profile).TotalSeconds:0} s")}, {snapshot.Profile.Labels.Attitude.ToLowerInvariant()} {Fmt(snapshot.Roll)}, battery {snapshot.BatteryRaw}");
-            result = new ArmResult(true, $"Armed: {Describe(snapshot.Profile, mode)}.");
+            return new ArmResult(true, $"Armed: {Describe(snapshot.Profile, mode)}.");
         }
-
-        Notify();
-        return result;
     }
 
     /// <summary>How long after the end of a run <see cref="ArmAgain"/> may arm on the strength of the checklist confirmed before that run.</summary>
@@ -341,6 +353,7 @@ public sealed partial class SafetyController : IDisposable
         Run(now =>
         {
             _journal.Add(EventCategory.Safety, EventSeverity.Warning, $"Emergency stop ({source})");
+            EndFlightLocked($"stopped ({source})"); // Space ends the flight, armed or not
             if (_armed)
             {
                 _stopSource = source;
@@ -384,6 +397,22 @@ public sealed partial class SafetyController : IDisposable
         });
     }
 
+    /// <summary>
+    /// In a flight that runs itself, in place of <see cref="ReportInput"/> while the window is not in front or the Drive page was left: the
+    /// app's own loop is alive and no key counts. It keeps the dead-man what it is for: a frozen app still ends the run within 300 ms.
+    /// </summary>
+    public void ReportAlive()
+    {
+        Run(now =>
+        {
+            if (_armed && _flight is not null)
+            {
+                _intent = DriveIntent.None;
+                _intentAt = now;
+            }
+        });
+    }
+
     /// <summary>All inputs released, or they no longer count (page left): stop, keep armed.</summary>
     public void ReleaseInput(string why)
     {
@@ -405,6 +434,19 @@ public sealed partial class SafetyController : IDisposable
         {
             if (!_armed)
             {
+                return;
+            }
+
+            if (_flight is not null && _intent.IsNeutral)
+            {
+                // The owner's order F8: losing the window's focus must not end a flight. Nothing is held in a flight, so nothing has to be let
+                // go of; the window's own heartbeat (ReportAlive) keeps the dead-man, and the app takes Space from anywhere meanwhile.
+                if (!_focusLost)
+                {
+                    _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Window lost focus: the flight goes on", "Space stops it from any window while the flight is on");
+                }
+
+                _focusLost = true;
                 return;
             }
 
@@ -1009,7 +1051,13 @@ public sealed partial class SafetyController : IDisposable
         _inputLocked = true;
         _focusLost = false;
         _pauseNote = null;
+        var ran = _running;
         EndRunLocked(stopReason);
+        if (!ran)
+        {
+            FlightDisarmedIdleLocked(stopReason);
+        }
+
         RequestStopLocked(stopReason);
     }
 

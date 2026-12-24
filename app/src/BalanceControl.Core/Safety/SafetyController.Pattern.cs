@@ -68,8 +68,8 @@ public sealed partial class SafetyController
 
             _patternApprovals.RemoveAll(a => a.Sentence == pattern.Approval);
             _patternApprovals.Add((pattern.Approval!, today)); // one sentence may cover several patterns: those of a flight day
-            _journal.Add(EventCategory.Safety, EventSeverity.Warning, $"Owner's typed approval: {pattern.Name}", $"\"{said}\". It holds until the app is closed or the day is over.");
-            return new ArmResult(true, "Approved for today. It holds until the app is closed.");
+            _journal.Add(EventCategory.Safety, EventSeverity.Warning, $"Owner's typed approval: {pattern.Name}", $"\"{said}\". It holds until the day is over.");
+            return new ArmResult(true, "Approved for today.");
         }
     }
 
@@ -97,58 +97,78 @@ public sealed partial class SafetyController
         {
             if (pattern is null)
             {
+                EndFlightLocked("the pattern was switched off");
                 PatternOffLocked("switched off");
                 return;
             }
 
-            if (PatternGateLocked() is { } why)
+            if (PatternGateLocked() is { } gate)
+            {
+                result = new ArmResult(false, gate);
+                return;
+            }
+
+            EndFlightLocked("another pattern was chosen");
+            if (SwitchPatternLocked(pattern) is { } why)
             {
                 result = new ArmResult(false, why);
-                return;
             }
-
-            if (!ApprovedLocked(pattern))
-            {
-                result = new ArmResult(false, $"It needs the owner's approval, typed today: {pattern.ApprovalFor(DateOnly.FromDateTime(_time.GetLocalNow().DateTime))}");
-                return;
-            }
-
-            if (pattern.NeedsLaws && !LawsLocked)
-            {
-                result = new ArmResult(false, "Only open firmware 2.3.0 or later has these moves.");
-                return;
-            }
-
-            if (_link?.Profile.Balance?.RunLimits.Contains(pattern.RunLimit) != true)
-            {
-                result = new ArmResult(false, "This robot has no run length for it.");
-                return;
-            }
-
-            _pattern = pattern;
-            _patternRunsMade = 0;
-            _patternNote = null;
-            _runLimit = pattern.RunLimit;
-            if (pattern.NeedsLaws && _fastCarried != 50)
-            {
-                // F7 asked for 50 a second for every flight pattern. Flight 1 (2026-12-24): at 50 the robot's link is 95 % full, and a write lost its
-                // answer within a minute or so (three runs and one test lying still); at 25 that is rarer, not gone (once in the drives, once lying armed).
-                // What mends it is writing without response (BleLayout). A pattern asks for 50 only where the owner's own switch does; the black
-                // box has the moments that matter at 200 a second anyway.
-                if (_fastMost == 50)
-                {
-                    _fastCarried = 50;
-                    _journal.Add(EventCategory.Safety, EventSeverity.Info, "Fast data: 50 a second are asked for", "for the patterns of a flight day, in this connection");
-                }
-                else
-                {
-                    _journal.Add(EventCategory.Safety, EventSeverity.Info, "Fast data stays at 25 a second", "at 50 the robot's link is 95 % full and loses answers (flight 1)");
-                }
-            }
-            _journal.Add(EventCategory.Safety, EventSeverity.Warning, $"Test pattern ON: {pattern.Name}",
-                string.Create(CultureInfo.InvariantCulture, $"{pattern.Runs} runs of {pattern.Steps.Count} steps, run limit {pattern.RunLimit.TotalSeconds:0} s: {string.Join(", ", pattern.Steps.Select(s => s.Text))}"));
         });
         return result;
+    }
+
+    /// <summary>Switches a pattern on for the next run; null, or why not.</summary>
+    private string? SwitchPatternLocked(TestPattern pattern)
+    {
+        if (PatternGateLocked() is { } why)
+        {
+            return why;
+        }
+
+        if (!ApprovedLocked(pattern))
+        {
+            return $"It needs the owner's approval, typed today: {pattern.ApprovalFor(DateOnly.FromDateTime(_time.GetLocalNow().DateTime))}";
+        }
+
+        if (pattern.NeedsLaws && !LawsLocked)
+        {
+            return "Only open firmware 2.3.0 or later has these moves.";
+        }
+
+        if (_link?.Profile.Balance?.RunLimits.Contains(pattern.RunLimit) != true)
+        {
+            return "This robot has no run length for it.";
+        }
+
+        if (_pattern is not null && _pattern != pattern)
+        {
+            PatternOffLocked("another pattern comes on");
+        }
+
+        _pattern = pattern;
+        _patternRunsMade = 0;
+        _patternNote = null;
+        _runLimit = pattern.RunLimit;
+        if (pattern.NeedsLaws && _fastCarried != 50)
+        {
+            // F7 asked for 50 a second for every flight pattern. Flight 1 (2026-12-24): at 50 the robot's link is 95 % full, and a write lost its
+            // answer within a minute or so (three runs and one test lying still); at 25 that is rarer, not gone (once in the drives, once lying armed).
+            // What mends it is writing without response (BleLayout). A pattern asks for 50 only where the owner's own switch does; the black
+            // box has the moments that matter at 200 a second anyway.
+            if (_fastMost == 50)
+            {
+                _fastCarried = 50;
+                _journal.Add(EventCategory.Safety, EventSeverity.Info, "Fast data: 50 a second are asked for", "for the patterns of a flight day, in this connection");
+            }
+            else
+            {
+                _journal.Add(EventCategory.Safety, EventSeverity.Info, "Fast data stays at 25 a second", "at 50 the robot's link is 95 % full and loses answers (flight 1)");
+            }
+        }
+
+        _journal.Add(EventCategory.Safety, EventSeverity.Warning, $"Test pattern ON: {pattern.Name}",
+            string.Create(CultureInfo.InvariantCulture, $"{pattern.Runs} runs of {pattern.Steps.Count} steps, run limit {pattern.RunLimit.TotalSeconds:0} s: {string.Join(", ", pattern.Steps.Select(s => s.Text))}"));
+        return null;
     }
 
     private string? PatternGateLocked() =>

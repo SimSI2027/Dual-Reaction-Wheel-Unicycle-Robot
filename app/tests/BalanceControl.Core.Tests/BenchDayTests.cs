@@ -264,7 +264,6 @@ public sealed class BenchDayTests
     [InlineData("silent")]
     [InlineData("no input")]
     [InlineData("focus")]
-    [InlineData("battery")]
     public void The_other_ends_of_a_run_stay(string how)
     {
         (int?, string) Play(bool benchDay)
@@ -446,7 +445,7 @@ public sealed class BenchDayTests
         using var __ = conductor;
         RunEndedEventArgs? ended = null;
         rig.Safety.RunEnded += (_, e) => ended = e;
-        rig.Volts = 22; // a rule that always holds
+        rig.Silent = true; // a rule that always holds (the battery no longer ends a run: the owner's order F8)
         Assert.NotNull(EndsWithin(rig, 2000));
         Assert.Null(ended!.BenchDay);
         Assert.Empty(voice.Said);

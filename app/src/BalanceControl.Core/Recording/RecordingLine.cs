@@ -62,7 +62,7 @@ internal sealed class RecordingLine
         CommandKind.SetBelt => command.Speed == 1 ? "set_belt_slack" : "set_belt_change",
         CommandKind.TurnBy => "turn_by",
         CommandKind.EndTurn => "end_turn",
-        CommandKind.FetchBox => "fetch_box",
+        CommandKind.FetchBox => command.Argument switch { 0xFF => "fetch_box", 0xFD => "box_fetched", var slot => FormattableString.Invariant($"fetch_box_{slot}") },
         CommandKind.Law => FormattableString.Invariant($"law_{command.Argument >> 4}{command.Argument & 15}"),
         _ => (Math.Sign(command.Speed), Math.Sign(command.Steering)) switch
         {

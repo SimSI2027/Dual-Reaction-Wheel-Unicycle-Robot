@@ -38,6 +38,7 @@ public sealed partial class DriveViewModel : ObservableObject
         _dialogs = dialogs;
         _conductor = conductor;
         _settings.Changed += (_, _) => LoadSettings();
+        Run.FlightBegun += (_, _) => ArmCommand.Execute(null); // the flight's one click opens the checklist, once
         _readinessTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _readinessTimer.Tick += (_, _) =>
         {
@@ -115,6 +116,11 @@ public sealed partial class DriveViewModel : ObservableObject
     [RelayCommand]
     private async Task ArmAsync()
     {
+        if (_safety.IsArmed)
+        {
+            return;
+        }
+
         ArmMessage = null;
         using var content = new ArmDialogViewModel(_safety, Live.Profile);
         if (_conductor.View.Script is not null)

@@ -134,8 +134,21 @@ public sealed class LawsTests
         Assert.False(DriveCommand.FetchBox.IsAction);
         Assert.False(DriveCommand.Law(1, 1).IsAction);
 
-        // Every other argument of the two commands stays forbidden: one slot, the end of a fetch, a law that does not exist.
-        foreach (var (command, argument) in new[] { (0x62, 0x0000), (0x62, 0x0005), (0x62, 0x0100), (0x63, 0x0004), (0x63, 0x0040), (0x63, 0x0100), (0x63, 0x00FF) })
+        // 2.4.0 (the owner's order F8): one slot at a time, 0 to 5, and "I hold it"; they read only, as the whole fetch does.
+        for (var slot = 0; slot < UnicycleFrameCodec.BoxSlots; slot++)
+        {
+            byte[] one = [0x62, 0x00, (byte)slot];
+            Assert.Equal(Convert.ToHexString([0x79, 0x78, .. one, UnicycleFastData.Crc8(one), 0x0A, 0x0D]), Convert.ToHexString([.. UnicycleFrameCodec.Find(DriveCommand.FetchSlot(slot)).Bytes]));
+            Assert.Throws<InvalidOperationException>(() => FrameEncoder.Encode(Uni, DriveCommand.FetchSlot(slot), supervised: true, open: true));
+            Assert.False(DriveCommand.FetchSlot(slot).IsAction);
+        }
+
+        Assert.Equal("7978" + "6200FD" + Convert.ToHexString([UnicycleFastData.Crc8([0x62, 0x00, 0xFD])]) + "0A0D", Convert.ToHexString([.. UnicycleFrameCodec.Find(DriveCommand.BoxFetched).Bytes]));
+        Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.FetchSlot(6)));
+        Assert.Equal(8, UnicycleFrameCodec.Frames.Count(f => f.Command.Kind == CommandKind.FetchBox));
+
+        // Every other argument of the two commands stays forbidden: a slot that is none, the end of a fetch, a law that does not exist.
+        foreach (var (command, argument) in new[] { (0x62, 0x0006), (0x62, 0x00FE), (0x62, 0x0100), (0x63, 0x0004), (0x63, 0x0040), (0x63, 0x0100), (0x63, 0x00FF) })
         {
             byte[] body = [(byte)command, (byte)(argument >> 8), (byte)argument];
             Assert.NotNull(Uni.ForbiddenReason([0x79, 0x78, .. body, UnicycleFastData.Crc8(body), 0x0A, 0x0D]));
@@ -336,7 +349,7 @@ public sealed class LawsTests
         string[] six = ["turn_left_90", "turn_right_90", "turn_left_45", "turn_right_45", "turn_left_90", "turn_right_90"];
         Assert.Equal(["law_00", .. six, "law_10", .. six, "law_20", .. six, "law_30", .. six, "law_11"], Order(rig));
         Assert.Equal(0x11, rig.Laws);
-        Assert.Equal("turns at once, drives stride", rig.Safety.Status.Laws);
+        Assert.Equal("turns kept, rolling, drives dash", rig.Safety.Status.Laws); // the names of 2.4.0
         Assert.Contains("run 1 of 3", rig.Safety.Status.PatternText, StringComparison.Ordinal);
         Assert.Equal(StoppedBy.App, rig.Safety.Status.LastRun!.By);
         Assert.Contains(rig.Journal.Snapshot(), e => e.Message == "Fast data stays at 25 a second"); // flight 1: at 50 the link lost answers

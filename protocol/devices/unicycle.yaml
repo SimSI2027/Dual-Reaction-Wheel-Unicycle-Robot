@@ -96,6 +96,10 @@ open_firmware:
     end_turn: "79 78 11 00 00 C9 0A 0D"
     # Open firmware 2.3.0 on (owner's approval with the order F7, 2026-12-23):
     fetch_box: "79 78 62 00 FF E0 0A 0D"       # the black box of the last run; reads only; disarmed, lying still, at most twice a run
+    # Open firmware 2.4.0 on (the owner's order F8, 2026-12-24): one slot of the black box at a time, 0 to 5, so that a fetch that broke off goes on
+    # where it stopped; and "I hold this run's box" (00 FD), after which the robot no longer reports that a box waits. They read only; disarmed, lying still.
+    fetch_box_slot: {command: "62", slots: [0, 1, 2, 3, 4, 5]}
+    box_fetched: "79 78 62 00 FD EE 0A 0D"
     law: {command: "63", turning: [0, 1, 2, 3], driving: [0, 1, 2, 3]}  # argument turning * 16 + driving; RAM only; a flight pattern, in a supervised run, standing
   never: [command 22, command 23, command 24, command 30 (saves), command 32, command 40, command 50 (writes flash)]
 

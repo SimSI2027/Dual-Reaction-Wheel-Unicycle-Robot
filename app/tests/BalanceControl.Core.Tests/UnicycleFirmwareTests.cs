@@ -78,6 +78,11 @@ public sealed class UnicycleFirmwareTests
         Assert.Equal(5, Uni.ReadFirmware(UnicycleProfile.Page(300, 100, 100, 0, 31))!.FlagTexts.Count);
         Assert.Contains("busy saving", UnicycleFirmware.DescribeReason(25), StringComparison.Ordinal);
         Assert.Contains("1.5°", UnicycleFirmware.DescribeReason(21), StringComparison.Ordinal);
+        // F8: the texts follow the version. 2.2.0 stops 1 s after the last frame; 2.4.0 waits with a start for 10 s before it says no
+        Assert.Contains("3 seconds", UnicycleFirmware.DescribeReason(7, open: true, version: 211), StringComparison.Ordinal);
+        Assert.Contains("1 second ", UnicycleFirmware.DescribeReason(7, open: true, version: 230), StringComparison.Ordinal);
+        Assert.Contains("still moving", UnicycleFirmware.DescribeReason(21, open: true, version: 230), StringComparison.Ordinal);
+        Assert.Contains("for 10 seconds", UnicycleFirmware.DescribeReason(21, open: true, version: 240), StringComparison.Ordinal);
     }
 
     [Fact]

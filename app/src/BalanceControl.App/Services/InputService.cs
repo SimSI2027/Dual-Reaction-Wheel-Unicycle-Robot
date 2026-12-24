@@ -185,6 +185,68 @@ public sealed partial class InputService : ObservableObject, IDisposable
         }
     }
 
+    private const int StopHotKey = 0x5350;
+    private bool _hotKey;
+    private System.Windows.Interop.HwndSource? _source;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint key);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool UnregisterHotKey(IntPtr window, int id);
+
+    /// <summary>
+    /// The owner's order F8 (2026-12-24): losing the window's focus must not end a flight, and Space stops it, always. While a flight that runs
+    /// itself is on and the window is not in front, Space is taken from the whole PC (a hot key of Windows) and is the emergency stop; the
+    /// window's loop tells the safety controller that it is alive, so that a frozen app still ends the run. In front again, the key is the
+    /// window's own as ever. Without a flight nothing here does anything.
+    /// </summary>
+    private void WatchFlight(bool active)
+    {
+        var flight = _safety.Status is { FlightOn: true };
+        var want = flight && !active;
+        if (want != _hotKey && _window is not null)
+        {
+            var handle = new System.Windows.Interop.WindowInteropHelper(_window).Handle;
+            if (handle != IntPtr.Zero)
+            {
+                if (_source is null)
+                {
+                    _source = System.Windows.Interop.HwndSource.FromHwnd(handle);
+                    _source?.AddHook(OnWindowMessage);
+                }
+
+                if (want)
+                {
+                    _hotKey = RegisterHotKey(handle, StopHotKey, 0x4000, 0x20); // no repeat; Space
+                }
+                else
+                {
+                    UnregisterHotKey(handle, StopHotKey);
+                    _hotKey = false;
+                }
+            }
+        }
+
+        if (want && _safety.Status is { IsArmed: true })
+        {
+            _safety.ReportAlive();
+        }
+    }
+
+    private IntPtr OnWindowMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (message == 0x0312 && wParam.ToInt32() == StopHotKey) // WM_HOTKEY
+        {
+            _safety.EmergencyStop("Space key, the window not in front");
+            handled = true;
+        }
+
+        return IntPtr.Zero;
+    }
+
     private void ReportFocusLost()
     {
         if (!_focusLostReported)
@@ -253,6 +315,7 @@ public sealed partial class InputService : ObservableObject, IDisposable
         _wasStartPressed = pad.StartPressed;
         NoteDisarmedKeys(KeyboardIntent.Combine(pad.Intent));
 
+        WatchFlight(active);
         if (!active)
         {
             _shaper.Reset();
@@ -275,6 +338,11 @@ public sealed partial class InputService : ObservableObject, IDisposable
         if (!driving)
         {
             _shaper.Reset();
+            if (_safety.Status is { FlightOn: true, IsArmed: true })
+            {
+                _safety.ReportAlive(); // the Drive page was left in a flight: nothing is held, and the flight goes on
+            }
+
             return;
         }
 

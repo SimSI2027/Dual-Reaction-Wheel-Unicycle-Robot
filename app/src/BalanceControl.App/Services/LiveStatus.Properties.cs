@@ -447,6 +447,12 @@ public sealed partial class LiveStatus
     /// <summary>Where the test pattern is, or how it ended.</summary>
     [ObservableProperty] public partial string? PatternText { get; set; }
 
+    /// <summary>A flight that runs itself is on (the owner's order F8).</summary>
+    [ObservableProperty] public partial bool FlightOn { get; set; }
+
+    /// <summary>Where it is and what it waits for; after it, how it ended.</summary>
+    [ObservableProperty] public partial string? FlightText { get; set; }
+
     /// <summary>Open firmware 2.3.0: where the fetch of the last run's black box is.</summary>
     [ObservableProperty] public partial string? BlackBoxNote { get; set; }
 

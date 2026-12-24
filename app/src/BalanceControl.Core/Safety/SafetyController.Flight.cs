@@ -1,0 +1,268 @@
+using System.Globalization;
+using BalanceControl.Core.Journal;
+using BalanceControl.Core.Protocol;
+using BalanceControl.Core.Telemetry;
+
+namespace BalanceControl.Core.Safety;
+
+/// <summary>
+/// A flight that runs itself (the owner's order F8, 2026-12-24): one typed sentence, one click and the checklist once; after that the app does
+/// everything. It speaks, starts when the robot is stood up, plays the next pattern of its list, fetches the black box, arms again by itself
+/// once the robot lies still, says what comes next and goes on until the list is flown or Space ends it. The owner only picks the robot up
+/// and lets go.
+/// <list type="bullet">
+/// <item>It adds no frame and no way to move: every run is a run of a <see cref="TestPattern"/>, with that pattern's gates and every stop of
+/// the operator, the app and the firmware. Space, Esc, STOP, B and a spoken "stop" end the run and the flight.</item>
+/// <item>It arms again on the strength of the checklist confirmed at its first arming, through every readiness check of <see cref="Arm"/>.
+/// The start by itself still wants to see the robot lying before it is stood up.</item>
+/// <item>A run that breaks off is flown again once, then skipped. A start the robot refused was no run: it is armed again.</item>
+/// <item>A lost link ends the run as ever (the robot stops by itself after 1 s). The flight stays: when the link is back and the robot is read
+/// again, supervised verification and the start by itself are put back as they were, and the flight goes on with its list.</item>
+/// </list>
+/// </summary>
+public sealed partial class SafetyController
+{
+    /// <summary>Starts the robot refused, one after the other, before the flight gives up.</summary>
+    internal const int FlightRefusalsMost = 5;
+
+    private IReadOnlyList<TestPattern>? _flight;
+    private int _flightAt;
+    private int _flightTries;      // runs of this pattern that broke off
+    private int _flightRefusals;
+    private int _flightWhole;
+    private int _flightSkipped;
+    private bool _flightArmed;     // its first arming, by hand and with the checklist, was made
+    private bool _flightWaits;     // disarmed: it arms again as soon as it may
+    private bool _flightLinkLost;
+    private DriveMode _flightMode;
+    private string? _flightWhy;    // what it waits for
+    private string? _flightNote;   // how it ended
+
+    /// <summary>
+    /// The one click. Refused unless a pattern could be switched on now (connected, disarmed, open firmware 2.3.0 or later read, supervised
+    /// verification on) and the owner's sentence of the day covers every pattern of the list. The next arming, with its checklist, begins it.
+    /// </summary>
+    public ArmResult BeginFlight(IReadOnlyList<TestPattern> list)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        var result = new ArmResult(true, "The flight is on. Arm once, with the checklist; from then on it runs itself. Space ends it.");
+        Run(_ =>
+        {
+            if (list.Count == 0 || list.Any(p => !ApprovedLocked(p)))
+            {
+                result = new ArmResult(false, $"It needs the owner's approval, typed today: {TestPattern.FlightApproval} {DateOnly.FromDateTime(_time.GetLocalNow().DateTime):yyyy-MM-dd}");
+                return;
+            }
+
+            if (SwitchPatternLocked(list[0]) is { } why)
+            {
+                result = new ArmResult(false, why);
+                return;
+            }
+
+            (_flight, _flightAt, _flightTries, _flightRefusals, _flightWhole, _flightSkipped) = (list, 0, 0, 0, 0, 0);
+            (_flightArmed, _flightWaits, _flightLinkLost, _flightWhy, _flightNote) = (false, false, false, null, null);
+            _connection.KeepReconnecting = true; // a flight does not give up on its link after 30 s
+            if (!_autoStart)
+            {
+                _autoStart = true;
+                CancelCountLocked();
+                _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Start by itself ON for this session", "for the flight");
+            }
+
+            _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Flight ON: it runs itself",
+                string.Create(CultureInfo.InvariantCulture, $"{list.Count} runs: {string.Join("; ", list.Select(p => p.Name))}. A run that breaks off is flown again once, then skipped. Space ends it."));
+        });
+        return result;
+    }
+
+    /// <summary>Ends the flight; a run that is on goes on as any run.</summary>
+    public void EndFlight(string why = "switched off")
+    {
+        Run(_ => EndFlightLocked(why));
+    }
+
+    private void EndFlightLocked(string why)
+    {
+        if (_flight is not { } list)
+        {
+            return;
+        }
+
+        _flightNote = string.Create(CultureInfo.CurrentCulture, $"The flight ended ({why}): {_flightWhole} of {list.Count} runs whole{(_flightSkipped > 0 ? string.Create(CultureInfo.CurrentCulture, $", {_flightSkipped} skipped") : string.Empty)}.");
+        (_flight, _flightWaits, _flightWhy) = (null, false, null);
+        _connection.KeepReconnecting = false;
+        _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Flight off", _flightNote);
+    }
+
+    /// <summary>The first arming of a flight is the operator's own, with the checklist: from it the flight has its mode.</summary>
+    private void FlightArmedByHandLocked(DriveMode mode)
+    {
+        if (_flight is not null && !_flightArmed)
+        {
+            (_flightArmed, _flightMode) = (true, mode);
+            SayLocked($"{_flight[_flightAt].Name}. Stand it up and let go.");
+        }
+    }
+
+    /// <summary>With every end of a run, after the pattern has said whether it was whole.</summary>
+    private void FlightRunEndedLocked(string reason, bool neverRan)
+    {
+        if (_flight is not { } list || !_flightArmed)
+        {
+            return;
+        }
+
+        if (neverRan && reason is not ("e-stop" or "disarm" or "closing" or "supervised verification off" or "internal error" or "link lost"))
+        {
+            reason = "start refused"; // the app ended it while the robot still waited for its moment (a lean, say): no run was flown
+        }
+
+        switch (reason)
+        {
+            case "e-stop" or "disarm" or "closing" or "supervised verification off" or "internal error":
+                EndFlightLocked(reason == "e-stop" ? $"stopped ({_stopSource})" : reason);
+                return;
+
+            case "test pattern done":
+                _flightWhole++;
+                (_flightAt, _flightTries, _flightRefusals) = (_flightAt + 1, 0, 0);
+                break;
+
+            case "start refused":
+                if (++_flightRefusals >= FlightRefusalsMost)
+                {
+                    EndFlightLocked("the robot refused the start five times");
+                    SayLocked("The robot refuses the start. The flight is off.");
+                    return;
+                }
+
+                break; // no run: armed again
+
+            default:
+                _flightLinkLost |= reason == "link lost";
+                if (++_flightTries >= 2)
+                {
+                    _flightSkipped++;
+                    (_flightAt, _flightTries, _flightRefusals) = (_flightAt + 1, 0, 0);
+                    _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Flight: a run is skipped", "it broke off twice");
+                }
+
+                break;
+        }
+
+        if (_flightAt >= list.Count)
+        {
+            EndFlightLocked("its list is flown");
+            SayLocked("The flight is flown.");
+            return;
+        }
+
+        _flightWaits = true;
+        SayLocked(reason switch
+        {
+            "test pattern done" => $"Whole. Next: {list[_flightAt].Name}.",
+            "start refused" => "Not started. Again.",
+            "link lost" => "The link dropped. Reconnecting.",
+            _ => _flightTries == 0 ? $"Skipped. Next: {list[_flightAt].Name}." : "That run broke off. It is flown again.",
+        });
+    }
+
+    /// <summary>Disarmed while armed and not started (the link, the app's own five minutes, a rule): the owner's own stop ends the flight, anything else arms again.</summary>
+    private void FlightDisarmedIdleLocked(string reason)
+    {
+        if (_flight is null || !_flightArmed)
+        {
+            return;
+        }
+
+        if (reason is "e-stop" or "disarm" or "closing" or "supervised verification off" or "internal error")
+        {
+            EndFlightLocked(reason == "e-stop" ? $"stopped ({_stopSource})" : reason);
+            return;
+        }
+
+        if (reason == "link lost" && !_flightLinkLost)
+        {
+            _flightLinkLost = true;
+            SayLocked("The link dropped. Reconnecting.");
+        }
+
+        _flightWaits = true;
+    }
+
+    /// <summary>A new link, or none: the pattern is off with it; the flight stays and goes on when the robot is read again.</summary>
+    private void FlightLinkChangedLocked()
+    {
+        if (_flight is not null && _flightArmed)
+        {
+            _flightWaits = true;
+            _flightLinkLost = true;
+        }
+    }
+
+    /// <summary>
+    /// Disarmed, with nothing else to send: arms the flight's next run as soon as everything a first arming asks for holds. True: armed.
+    /// </summary>
+    private bool FlightArmsLocked(long now, TelemetrySnapshot snapshot)
+    {
+        if (_flight is not { } list || !_flightWaits || _armed)
+        {
+            return false;
+        }
+
+        _flightWhy = FlightWaitsForLocked(snapshot);
+        if (_flightWhy is not null)
+        {
+            return false;
+        }
+
+        if (!_supervised || !_autoStart)
+        {
+            // Gone with the link. The owner is at the robot: a flight is nothing else. Put back as they were when he began it.
+            (_supervised, _autoStart) = (true, true);
+            _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Supervised verification and the start by itself are on again", "for the flight that was on when the link dropped (the owner's order F8)");
+        }
+
+        if (_alert is { Title: "Connection lost" or "Connection lost while moving" or "Connection lost while balancing" or "No answer from the robot" or "Run ended" or "The robot refused the start" })
+        {
+            _alert = null; // told aloud, logged, and the stop is confirmed: nothing is left to answer
+        }
+
+        if (SwitchPatternLocked(list[_flightAt]) is { } why)
+        {
+            _flightWhy = why;
+            return false;
+        }
+
+        var armed = ArmLocked(_flightMode, snapshot);
+        if (!armed.Success)
+        {
+            _flightWhy = armed.Message;
+            return false;
+        }
+
+        (_flightWaits, _flightWhy) = (false, null);
+        _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Armed again (the flight)",
+            string.Create(CultureInfo.InvariantCulture, $"run {_flightAt + 1} of {list.Count}: {list[_flightAt].Name}; the checklist confirmed at the flight's first arming stands"));
+        SayLocked(_flightLinkLost ? $"The link is back. {list[_flightAt].Name}. Stand it up." : "Stand it up.");
+        _flightLinkLost = false;
+        return true;
+    }
+
+    private string? FlightWaitsForLocked(TelemetrySnapshot snapshot) =>
+        _link is not { IsConnected: true } ? "the link"
+        : !snapshot.IsLive ? "the robot's data"
+        : _stopRequested || !_stopConfirmed ? "the stop to be confirmed"
+        : !_openFirmware || _firmware is not { IsOpen: true, OpenCommands: true, Laws: true } ? "the firmware's version to be read"
+        : _box is BoxStage.Wanted or BoxStage.Asked or BoxStage.Arriving ? "the black box"
+        : snapshot.Profile.Balance is not { } rules || !(snapshot.Lean >= rules.LyingLean) ? "the robot to lie down"
+        : ReadinessLocked(_flightMode, snapshot) is { CanArm: false } readiness && readiness.FirstFailure is { } failure
+            && failure.Title is not ("Supervised verification") ? failure.Detail
+        : null;
+
+    private string? FlightTextLocked() =>
+        _flight is not { } list ? _flightNote
+        : !_flightArmed ? string.Create(CultureInfo.CurrentCulture, $"The flight is on: {list.Count} runs. Arm once, with the checklist; then it runs itself. Space ends it.")
+        : string.Create(CultureInfo.CurrentCulture, $"Flight: run {_flightAt + 1} of {list.Count}, {list[_flightAt].Name}{(_flightTries > 0 ? " (again)" : string.Empty)}.{(_flightWaits && _flightWhy is { } why ? $" Waiting for: {why}" : string.Empty)} Space ends it.");
+}

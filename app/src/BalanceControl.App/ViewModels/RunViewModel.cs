@@ -1,3 +1,4 @@
+using System.IO;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -66,6 +67,7 @@ public sealed partial class RunViewModel : ObservableObject
         _safety = safety;
         _point = point;
         _dialogs = dialogs;
+        RecallFlightApproval();
         Refresh();
     }
 
@@ -179,7 +181,7 @@ public sealed partial class RunViewModel : ObservableObject
 
     public bool FlightApproved => _safety.IsPatternApproved(Chosen);
 
-    /// <summary>What the owner typed as approval; never saved.</summary>
+    /// <summary>What the owner typed as approval. Kept until midnight once it was taken (F8): <see cref="KeepFlightApproval"/>.</summary>
     [ObservableProperty] public partial string FlightTyped { get; set; } = string.Empty;
 
     [ObservableProperty] public partial string? FlightMessage { get; set; }
@@ -187,14 +189,82 @@ public sealed partial class RunViewModel : ObservableObject
     [RelayCommand]
     private void ApproveFlight()
     {
-        var result = _safety.ApprovePattern(Chosen, FlightTyped);
-        FlightMessage = result.Message;
+        var typed = FlightTyped;
+        var result = _safety.ApprovePattern(Chosen, typed);
+        FlightMessage = result.Success ? "Approved for today. It holds until midnight, also when the app is started again." : result.Message;
         if (result.Success)
         {
             FlightTyped = string.Empty;
+            KeepFlightApproval(typed);
         }
 
         OnPropertyChanged(nameof(FlightApproved));
+    }
+
+    /// <summary>
+    /// The owner's order F8 (2026-12-24): the day's sentence is typed once and holds until midnight, also when the app is restarted. What is
+    /// kept is what he typed, with its date in it; the safety controller takes it again only on that day, letter by letter, as if typed anew.
+    /// </summary>
+    private static void KeepFlightApproval(string typed)
+    {
+        try
+        {
+            Directory.CreateDirectory(AppPaths.SettingsFolder);
+            File.WriteAllText(AppPaths.FlightApprovalFile, typed.Trim());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Not kept: he types it again after a restart.
+        }
+    }
+
+    private void RecallFlightApproval()
+    {
+        try
+        {
+            if (File.Exists(AppPaths.FlightApprovalFile))
+            {
+                _safety.ApprovePattern(TestPattern.FlightDay[0], File.ReadAllText(AppPaths.FlightApprovalFile)); // another day's sentence is not taken
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // As if it had not been kept.
+        }
+    }
+
+    /// <summary>Raised when the flight was switched on: the Drive page opens its arming dialog, the one checklist of the flight.</summary>
+    public event EventHandler? FlightBegun;
+
+    public string FlyTheDayLabel => Live.FlightOn ? "End the flight" : "Fly the day";
+
+    public string FlyTheDayHelp => "One click: the app arms once with the checklist, then flies "
+        + string.Join(", ", TestPattern.FlightDay.Select(p => p.Name["Flight: ".Length..])) + " by itself. You only stand the robot up and let go. Space ends it.";
+
+    /// <summary>
+    /// The flight that runs itself (the owner's order F8): the list of docs/firmware/FLIGHT-2.md, one run after the other, with no question
+    /// between them. The safety controller refuses it without the day's sentence, supervised verification and an open firmware with laws.
+    /// </summary>
+    [RelayCommand]
+    private void FlyTheDay()
+    {
+        if (Live.FlightOn)
+        {
+            _safety.EndFlight();
+            FlightMessage = null;
+        }
+        else
+        {
+            var result = _safety.BeginFlight(TestPattern.FlightDay);
+            FlightMessage = result.Message;
+            if (result.Success)
+            {
+                FlightBegun?.Invoke(this, EventArgs.Empty);
+            }
+        }
+
+        Live.Refresh();
+        Refresh();
     }
 
     private void Switch(TestPattern pattern, bool on)
@@ -229,6 +299,7 @@ public sealed partial class RunViewModel : ObservableObject
 
     public void Refresh()
     {
+        OnPropertyChanged(nameof(FlyTheDayLabel));
         OnPropertyChanged(nameof(AutoStart)); // it goes off with the link
         OnPropertyChanged(nameof(PlayPattern));
         OnPropertyChanged(nameof(PlayDataDay));

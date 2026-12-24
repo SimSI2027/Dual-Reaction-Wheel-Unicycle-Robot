@@ -196,7 +196,7 @@ public sealed class TestPatternTests
         var data = new TheoryData<string, string>();
         foreach (var stop in new[]
         {
-            "Space, Esc or B", "disarm", "focus lost", "page left", "no input", "lean", "reaction wheel", "battery", "supervised off", "closing", "telemetry", "firmware",
+            "Space, Esc or B", "disarm", "focus lost", "page left", "no input", "lean", "reaction wheel", "supervised off", "closing", "telemetry", "firmware",
         })
         {
             foreach (var step in new[] { "stand", "forward", "back", "turn asked", "turning" })

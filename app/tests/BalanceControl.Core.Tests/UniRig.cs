@@ -111,17 +111,28 @@ internal sealed class UniRig : IDisposable
         }
     }
 
-    private void FillBox()
+    /// <summary>The app has said that it holds the black box (2.4.0, command 62 with 00 FD).</summary>
+    public bool BoxHeld { get; private set; }
+
+    /// <summary>The slots asked for one by one (2.4.0), in the order they were asked.</summary>
+    public List<int> SlotsAsked { get; } = [];
+
+    private void FillBox(int only = -1)
     {
         _box.Clear();
         var sent = 0;
         for (var slot = 0; slot < 6; slot++)
         {
+            if (only >= 0 && slot != only)
+            {
+                continue;
+            }
+
             var records = slot == 0 ? BoxRecords : slot == 1 ? BoxRecords / 2 : 0;
             var bytes = Enumerable.Range(0, records * 16).Select(i => (byte)((i * 7) + slot)).ToArray();
             var frames = new List<byte[]> { UnicycleFastData.BoxHead(slot, records == 0 ? 0 : slot + 1, 0, records, _tick, 0, 7, 1, Laws >> 4, Laws & 15) };
             frames.AddRange(bytes.Chunk(10).Select((ten, i) => UnicycleFastData.BoxBytes(i, ten)));
-            frames.Add(UnicycleFastData.BoxTail(slot, slot == 5, frames.Count - 1, UnicycleFastData.Crc16(bytes), bytes.Length));
+            frames.Add(UnicycleFastData.BoxTail(slot, slot == 5 || only >= 0, frames.Count - 1, UnicycleFastData.Crc16(bytes), bytes.Length));
             foreach (var frame in frames)
             {
                 if (BoxBreaksAfter == 0 || sent++ < BoxBreaksAfter)
@@ -422,10 +433,23 @@ internal sealed class UniRig : IDisposable
                 Assert.True(Version >= UnicycleFirmware.FirstWithLaws, "The black box was asked of a firmware that has none.");
                 Assert.False(Safety.Status.IsRunning || Safety.Status.IsArmed, "The black box was asked for while armed.");
                 Assert.True(Pitch < -60, "The black box was asked of a robot that does not lie.");
-                Assert.Equal([0x00, 0xFF], bytes[3..5]);
+                Assert.Equal(0x00, bytes[3]);
+                if (bytes[4] == 0xFD)
+                {
+                    Assert.True(Version >= UnicycleFirmware.FirstThatWaits, "\"I hold the box\" was told to a firmware that does not know it.");
+                    BoxHeld = true;
+                    break;
+                }
+
+                if (bytes[4] != 0xFF)
+                {
+                    Assert.True(Version >= UnicycleFirmware.FirstThatWaits && bytes[4] < 6, "One slot was asked of a firmware that gives none, or a slot that is none.");
+                    SlotsAsked.Add(bytes[4]);
+                }
+
                 if (!BoxUnheard)
                 {
-                    FillBox();
+                    FillBox(bytes[4] == 0xFF ? -1 : bytes[4]);
                 }
 
                 break;

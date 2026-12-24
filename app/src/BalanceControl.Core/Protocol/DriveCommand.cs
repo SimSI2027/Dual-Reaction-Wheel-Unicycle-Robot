@@ -104,6 +104,12 @@ public readonly record struct DriveCommand
     /// <summary>Every slot of the black box: the argument 00 FF. The bytes are fixed in the device's codec.</summary>
     internal static DriveCommand FetchBox => new(0, 0, CommandKind.FetchBox, 0xFF);
 
+    /// <summary>Open firmware 2.4.0: one slot of the black box, 0 to 5. A fetch that broke off goes on with the slot it stopped in.</summary>
+    internal static DriveCommand FetchSlot(int slot) => new(0, 0, CommandKind.FetchBox, slot);
+
+    /// <summary>Open firmware 2.4.0: "I hold this run's black box" (the argument 00 FD). Reads nothing and moves nothing.</summary>
+    internal static DriveCommand BoxFetched => new(0, 0, CommandKind.FetchBox, 0xFD);
+
     /// <summary>The turning law and the driving law, each 0 to 3. The bytes are fixed in the device's codec.</summary>
     internal static DriveCommand Law(int turns, int drives) => new(0, 0, CommandKind.Law, (turns << 4) | drives);
 

@@ -565,15 +565,20 @@ public sealed class SimulatedUnicycleTests
     }
 
     [Fact]
-    public void A_low_battery_stops_the_run_before_the_firmware_drops_it()
+    public void A_low_battery_ends_no_run_it_is_said_once_and_the_run_goes_on()
     {
+        // The owner's order F8 (2026-12-24): flight 1 lost a run to one reading of 22.78 V. The robot's own stop (22.2 V for 5 s) protects the cells.
         using var world = new World();
+        var said = new List<string>();
+        world.Safety.CountdownCue += (_, cue) => said.Add(cue.Text);
         world.Run();
         world.Hold(DriveIntent.None, 1000);
-        world.Robot.SetBattery(23.0);
-        world.Hold(DriveIntent.None, 700);
-        Assert.Equal("Battery low", world.Safety.Status.Alert!.Title);
-        Assert.False(world.Robot.State.Started);
+        world.Robot.SetBattery(22.6);
+        world.Hold(DriveIntent.None, 1500);
+        Assert.True(world.Safety.Status.IsRunning);
+        Assert.True(world.Robot.State.Started);
+        Assert.Single(said, "Battery low.");
+        Assert.Contains(world.Journal.Snapshot(), e => e.Message == "Battery low");
     }
 
     [Fact]
@@ -745,7 +750,6 @@ public sealed class SimulatedUnicycleTests
     [InlineData("time", StoppedBy.App, "The run time was over: 3 s.", "")]
     [InlineData("lean", StoppedBy.App, "away from its zeros; the limit is 8°.", "")]
     [InlineData("wheel", StoppedBy.App, "the app stops above 100.", "")]
-    [InlineData("battery", StoppedBy.App, "V, below ", "")]
     [InlineData("link", StoppedBy.Link, "It sends the stop as soon as the link is back.", "no command arrived for 3 seconds (its dead-man)")]
     [InlineData("firmware", StoppedBy.Firmware, "The app's side: ", "it leaned more than 15° from its zeros")]
     public void Every_end_of_a_run_is_told(string how, StoppedBy by, string why, string firmware)

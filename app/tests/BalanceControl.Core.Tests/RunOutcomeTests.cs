@@ -34,7 +34,6 @@ public sealed class RunOutcomeTests
     [InlineData("supervised", StoppedBy.Owner, "Supervised verification was switched off.")]
     [InlineData("lean", StoppedBy.App, "It is 9.0° away from its zeros; the limit is 8°.")]
     [InlineData("wheel", StoppedBy.App, "The reaction wheels read 101 and -6; the app stops above 100.")]
-    [InlineData("battery", StoppedBy.App, "V, below ")]
     [InlineData("time", StoppedBy.App, "The run time was over: 3 s.")]
     [InlineData("silent", StoppedBy.App, "No telemetry for ")]
     [InlineData("no input", StoppedBy.App, "No input for 300 ms (dead-man).")]

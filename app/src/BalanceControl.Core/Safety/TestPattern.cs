@@ -48,7 +48,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 {
     /// <summary>
     /// Null: approved for good. Otherwise the pattern can be switched on only after the owner typed this sentence and the day's date, on that
-    /// day (<see cref="ApprovalFor"/>). The app never saves that: it holds until the app is closed or the day is over.
+    /// day (<see cref="ApprovalFor"/>). It holds until the day is over; the window keeps a flight day's sentence as typed until midnight (F8), the data day's is never saved.
     /// </summary>
     public string? Approval { get; init; }
 
@@ -171,8 +171,78 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
         Approval = FlightApproval,
     };
 
-    /// <summary>The patterns of a flight day, in the order of its plan.</summary>
-    public static IReadOnlyList<TestPattern> Flight { get; } = [FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
+    private static PatternStep[] ThereAndBack(double seconds, double rest = 3) => [Go(seconds, 1), Stand(rest), Go(seconds, -1), Stand(rest)];
+
+    /// <summary>A leg, round to the left in two quarter turns (a leg forward leaves the reaction wheels wound for them), the leg back, round again.</summary>
+    private static PatternStep[] LegAndRound(double seconds) => [Go(seconds, 1), Stand(2), Turn(90), Turn(90), Go(seconds, 1), Stand(2), Turn(90), Turn(90)];
+
+    private static PatternStep Roam(double seconds) => new(PatternAction.Roam, TimeSpan.FromSeconds(seconds));
+
+    /// <summary>
+    /// docs/firmware/FLIGHT-2.md, run 1 (the owner's order F8, 2026-12-24: joined patterns, each run uses its 420 s). Each of the four turning laws
+    /// of 2.4.0 makes the same six turns (90° left and right, 45° left and right, 90° left and right); then each driving law goes forward and
+    /// back for 8 s, the dash, the two runs and the walk. About 240 s.
+    /// </summary>
+    public static TestPattern FlightTurnsAndDrives { get; } = new("Flight: turns and drives", TimeSpan.FromSeconds(420), 3,
+    [
+        Stand(6),
+        .. Enumerable.Range(0, UnicycleLaws).SelectMany(law => new[] { Laws(law, 1), Turn(90), Turn(-90), Turn(45), Turn(-45), Turn(90), Turn(-90), Stand(3) }),
+        .. new[] { 1, 2, 3, 0 }.SelectMany(law => (PatternStep[])[Laws(0, law), .. ThereAndBack(8)]),
+        Laws(0, 0), Stand(2),
+    ])
+    {
+        Approval = FlightApproval,
+    };
+
+    /// <summary>
+    /// Run 2: the long floor. The dash and the two runs go 12 s out and 12 s back (3.4 m; flight 1 flew 8 s); each then drives a leg of 10 s,
+    /// turns round, drives back and turns round again; the walk goes 10 s out and back; a last leg and round with the soft turn. About 300 s.
+    /// A drive that the firmware ends by itself (a wall felt, its wheels used up) ends its step.
+    /// </summary>
+    public static TestPattern FlightLongDrives { get; } = new("Flight: long drives", TimeSpan.FromSeconds(420), 3,
+    [
+        Stand(6),
+        .. new[] { 1, 2, 3 }.SelectMany(law => (PatternStep[])[Laws(0, law), .. ThereAndBack(12)]),
+        .. new[] { 1, 2, 3 }.SelectMany(law => (PatternStep[])[Laws(0, law), .. LegAndRound(10)]),
+        Laws(0, 0), .. ThereAndBack(10), Laws(2, 1), .. LegAndRound(8), Laws(0, 0), Stand(2),
+    ])
+    {
+        Approval = FlightApproval,
+    };
+
+    /// <summary>
+    /// Run 3: curves, then roam. With the dash and the two runs a curve forward to the left and one to the right, 5 s each; with the dash a curve
+    /// back to each side and a long one forward; then it roams for four minutes with the dash and the kept turn. About 335 s.
+    /// </summary>
+    public static TestPattern FlightCurvesAndRoam { get; } = new("Flight: curves and roam", TimeSpan.FromSeconds(420), 3,
+    [
+        Stand(6),
+        .. new[] { 1, 2, 3 }.SelectMany(law => new[] { Laws(0, law), Go(5, 1, 1), Stand(4), Go(5, 1, -1), Stand(4) }),
+        Laws(0, 1), Go(4, -1, 1), Stand(4), Go(4, -1, -1), Stand(4), Go(12, 1, 1), Stand(4),
+        Roam(240), Stand(4), Laws(0, 0), Stand(2),
+    ])
+    {
+        Approval = FlightApproval,
+    };
+
+    /// <summary>
+    /// Run 4: the wall. A cushion against the wall, the robot a metre in front of it and facing it. It roams with the run that holds its line
+    /// and the kept turn, then with the run that keeps its speed and the soft turn: feels the cushion, lets go, rolls back, turns left, goes on.
+    /// About 340 s.
+    /// </summary>
+    public static TestPattern FlightWall { get; } = new("Flight: the wall", TimeSpan.FromSeconds(420), 3,
+    [
+        Stand(6), Laws(0, 2), Roam(170), Stand(4), Laws(2, 3), Roam(150), Stand(4), Laws(0, 0), Stand(2),
+    ])
+    {
+        Approval = FlightApproval,
+    };
+
+    /// <summary>What a flight that runs itself flies, in this order (docs/firmware/FLIGHT-2.md): four pick-ups in place of flight 1's thirteen.</summary>
+    public static IReadOnlyList<TestPattern> FlightDay { get; } = [FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall];
+
+    /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then the single ones of flight 1.</summary>
+    public static IReadOnlyList<TestPattern> Flight { get; } = [.. FlightDay, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
 
     private const int UnicycleLaws = Devices.Unicycle.UnicycleFrameCodec.LawsEach;
 

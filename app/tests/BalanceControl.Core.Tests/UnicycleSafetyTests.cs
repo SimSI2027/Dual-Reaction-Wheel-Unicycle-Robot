@@ -92,7 +92,7 @@ public sealed class UnicycleSafetyTests
         }
 
         rig.Safety.SetSupervised(true, confirmed: true);
-        rig.Volts = what == "battery" ? 23.4 : 24.5; // the start limit is 23.5 V
+        rig.Volts = what == "battery" ? 23.0 : 24.5; // arming from 23.1 V (the owner's order F8)
         rig.WheelB = what == "wheels" ? 9 : 0;
         rig.Silent = what == "telemetry";
         rig.Advance(1000);
@@ -479,7 +479,6 @@ public sealed class UnicycleSafetyTests
     [InlineData("page")]
     [InlineData("dead-man")]
     [InlineData("silence")]
-    [InlineData("battery")]
     [InlineData("runaway")]
     [InlineData("lean")]
     [InlineData("gains")]

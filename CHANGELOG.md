@@ -11,6 +11,10 @@ Tried in the simulator only, unless a line says otherwise.
 
 ### Added
 
+- **A flight that runs itself** (experimental, with the open firmware 2.4.0): one typed sentence for the day, one click on "Fly the day", the checklist once. The app then says what comes, starts when the robot is stood up, plays the
+  next pattern, fetches the black box, arms again once the robot lies still, and goes on until the list is flown or Space ends it. A run that broke off is flown again once. Four joined patterns use a run's seven minutes.
+  After a lost link it reconnects and goes on; a lost window focus no longer ends such a flight, and Space stops it from any window. Tried against test rigs only.
+- **A start without "hold still"** (open firmware 2.4.0): the app asks once when the robot is stood up, and the robot takes the moment in which it can be caught.
 - **A demo page**: [drive the robot in the browser](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/), its own firmware on the fitted model, and watch six real runs. Choose its firmware, from 2.0.0 on, or put two versions side by side with the same commands; it measures how smooth each moves.
 - **A Robot page**: the unicycle in three dimensions, leaning and turning as its readings say, with each axis in numbers. Any recording plays there too; the 120 s run of 20 December 2026 is built in. A setting shows the robot from behind.
 - **The robot on the Drive page**, with all three axes under it and the run's time beside it. After a stop, the last run's card says who stopped it and why, and shows how the robot stood.
@@ -30,6 +34,9 @@ Tried in the simulator only, unless a line says otherwise.
 
 ### Changed
 
+- **The battery ends no run from the app**: it says "battery low" once and the run goes on; the robot's own stop (22.2 V for 5 s) stays. Arming needs 23.1 V, not 23.5.
+- **The day's sentence for flight patterns holds until midnight**, also when the app is restarted.
+- **The black box comes slot by slot** (open firmware 2.4.0), and a slot that broke off is asked for again.
 - **Frames to the unicycle go without response**: a write its Bluetooth module does not answer can no longer hold back the next one, a stop included. Tried on the robot: three minutes lying at the full data rate, and one short start.
 - **The easy start** (open firmware 2.2.0, not on the robot yet): hold the unicycle roughly upright (3.5° sideways, 4.5° front to back) and it starts in your hands, gently; a tone gets higher as you get nearer, two rising notes say "let go", and it catches itself. In simulation about three starts of four end standing, where it was one of ten.
 - **Run again with Enter** (experimental, off by default): right after a run, Enter arms again from a keyboard at the robot, without the dialog.

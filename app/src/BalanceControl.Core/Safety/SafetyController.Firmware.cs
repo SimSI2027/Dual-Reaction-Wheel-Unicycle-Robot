@@ -33,6 +33,9 @@ public sealed partial class SafetyController
     /// </summary>
     internal static readonly TimeSpan RefusalAfter = TimeSpan.FromSeconds(2.5);
 
+    /// <summary>Open firmware 2.4.0 waits up to 10 s for the moment to start; only after that has it refused.</summary>
+    internal static readonly TimeSpan RefusalAfterWait = TimeSpan.FromSeconds(11);
+
     /// <summary>Status lines without a turning wheel that it takes to call a start refused.</summary>
     private const int RefusalLines = 6;
 
@@ -385,6 +388,16 @@ public sealed partial class SafetyController
         _wheelMoved |= snapshot.WheelPeak > 0 || (snapshot.Gyro ?? 0) != 0;
         if (_wheelMoved)
         {
+            if (_firmware is { WaitsToStart: true })
+            {
+                // 2.4.0 waited for its moment: the run, its time limit and the pattern's first step count from the catch, not from the frame.
+                _runStartedAt = now;
+                if (_patternStep is not null)
+                {
+                    EnterStepLocked(0, now);
+                }
+            }
+
             _startByFrame = false; // it runs
             if (_letGoOwed)
             {
@@ -395,7 +408,7 @@ public sealed partial class SafetyController
             return;
         }
 
-        if (_time.GetElapsedTime(_runStartedAt, now) < RefusalAfter || snapshot.FastCount - _startLine < RefusalLines)
+        if (_time.GetElapsedTime(_runStartedAt, now) < (_firmware is { WaitsToStart: true } ? RefusalAfterWait : RefusalAfter) || snapshot.FastCount - _startLine < RefusalLines)
         {
             return;
         }

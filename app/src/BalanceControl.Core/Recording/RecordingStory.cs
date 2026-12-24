@@ -79,7 +79,7 @@ public sealed record RecordingStory(IReadOnlyList<RecordedRun> Runs, int Moves)
         var before = all.LastOrDefault(l => l.Kind == "fw" && l.T <= start)?.Number("reason");
         var after = all.FirstOrDefault(l => l.Kind == "fw" && l.T > end);
         return after?.Number("reason") is { } reason and > 0 && reason != before
-            ? $"{words}; its firmware reported: {UnicycleFirmware.DescribeReason((int)reason, after.Number("version") is >= 200 and < 300)}"
+            ? $"{words}; its firmware reported: {UnicycleFirmware.DescribeReason((int)reason, after.Number("version") is >= 200 and < 300, (int)(after.Number("version") ?? 0))}"
             : words;
     }
 }

@@ -18,8 +18,9 @@ public sealed class LostAnswerTests
 {
     private sealed class World : IDisposable
     {
-        public World(int version, TimeSpan? connectDelay = null, int fastData = 0)
+        public World(int version, TimeSpan? connectDelay = null, int fastData = 0, int runSeconds = 30)
         {
+            _runSeconds = runSeconds;
             Transport = new SimulatedTransport(Time, new SimulatorOptions
             {
                 Quiet = true, ScanDelay = TimeSpan.Zero, ConnectDelay = TimeSpan.Zero, WriteLatency = TimeSpan.Zero, Unicycle = true,
@@ -30,7 +31,12 @@ public sealed class LostAnswerTests
             Point = new BalancePointCheck(Telemetry);
             Safety = new SafetyController(Connection, Telemetry, Journal, new RecordingKeepAwake(), Time, balancePoint: Point);
             Robot.SetFirmware(version);
-            Robot.FrameReceived += _ => LastFrameAt = Time.GetUtcNow();
+            Robot.FrameReceived += _ =>
+            {
+                var now = Time.GetUtcNow();
+                LongestGap = LastFrameAt == default || !Robot.State.Started ? LongestGap : TimeSpan.FromTicks(Math.Max(LongestGap.Ticks, (now - LastFrameAt).Ticks));
+                LastFrameAt = now;
+            };
             Advance(1500);
             Assert.True(Safety.SetOpenFirmware(true)); // as on the bench: the open firmware's support is on
             if (fastData > 0)
@@ -58,6 +64,11 @@ public sealed class LostAnswerTests
         public BalancePointCheck Point { get; }
 
         public SafetyController Safety { get; }
+
+        private readonly int _runSeconds;
+
+        /// <summary>The longest the robot waited for a frame while its motors were on.</summary>
+        public TimeSpan LongestGap { get; private set; }
 
         /// <summary>When the robot last got a frame.</summary>
         public DateTimeOffset LastFrameAt { get; private set; }
@@ -107,7 +118,7 @@ public sealed class LostAnswerTests
             }
 
             Assert.True(Safety.SetSupervised(true, confirmed: true).Success);
-            Assert.True(Safety.SetRunLimit(TimeSpan.FromSeconds(30)));
+            Assert.True(Safety.SetRunLimit(TimeSpan.FromSeconds(_runSeconds)));
             Robot.HoldAtZeros();
             Advance(400);
             var armed = Safety.Arm(DriveMode.Supervised, confirmed: true);
@@ -350,5 +361,74 @@ public sealed class LostAnswerTests
             Assert.True(world.Connection.IsConnected);
             Assert.True(world.Safety.Status.StopConfirmed);
         }
+    }
+
+    /// <summary>
+    /// The proof the owner asked for (F8, 2026-12-24) of flight 1's fix, which had flown for 0.7 s: the app writes to the unicycle without response.
+    /// The same full radio that loses an answer within seconds (the test above) carries a whole run of 420 s at 50 frames a second: nothing the
+    /// app sends waits for an answer, so nothing stalls; the robot never waits a second for a frame; the run ends by its time, with its stop.
+    /// </summary>
+    [Theory]
+    [InlineData(50, 0)]    // a radio that carries all the robot sends
+    [InlineData(50, 2000)] // one that carries what the simulated robot sends at 50 a second, through the model of the module
+    [InlineData(25, 800)]  // the radio of the test above, at the rate the app asks for by itself
+    public void Without_response_a_full_link_carries_a_whole_run_of_420_s(int rate, int radio)
+    {
+        using var world = new World(Open220, connectDelay: TimeSpan.FromSeconds(1.5), fastData: rate, runSeconds: 420);
+        Assert.Equal(rate, world.Robot.FastDataRate);
+        world.Transport.Faults.WritesWithoutResponse = true;
+        world.Transport.Faults.RadioCarries = radio;
+        var off = world.Wait(425_000);
+        Assert.Equal("The run time was over: 420 s.", world.Safety.Status.LastRun!.Why);
+        Assert.NotNull(off);
+        Assert.InRange(off.Value, 414, 418); // 420 s less what the run had behind it: ended by the app's stop, not by the robot's own after a silence
+        Assert.DoesNotContain(world.Journal.Snapshot(), e => e.Message.StartsWith("TX failed", StringComparison.Ordinal));
+        Assert.DoesNotContain(world.Journal.Snapshot(), e => e.Message.Contains("no answer", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(0, world.Transport.Faults.AnswersLost);
+        Assert.True(world.LongestGap < TimeSpan.FromSeconds(0.5), $"the robot waited {world.LongestGap.TotalSeconds:0.00} s for a frame");
+        Assert.True(world.Connection.IsConnected);
+        Assert.True(world.Safety.Status.StopConfirmed);
+        Assert.False(world.Robot.State.Started);
+    }
+
+    /// <summary>The stop goes first, always: asked for at any moment of such a run, it is the next frame the robot gets.</summary>
+    [Theory]
+    [InlineData(3_000)]
+    [InlineData(61_015)]
+    [InlineData(200_110)]
+    public void On_that_link_the_stop_is_the_next_frame_the_robot_gets(int after)
+    {
+        using var world = new World(Open220, connectDelay: TimeSpan.FromSeconds(1.5), fastData: 50, runSeconds: 420);
+        world.Transport.Faults.WritesWithoutResponse = true;
+        world.Transport.Faults.RadioCarries = 2000;
+        Assert.Null(world.Wait(after));
+        world.Transport.Faults.RadioCarries = 300; // and at this moment the radio fails the robot's data: it is lost on the way
+        var written = world.Robot.ReceivedFrames.Count;
+        world.Safety.EmergencyStop("Space key");
+        var off = world.Wait(1000);
+        Assert.Equal("stop", Name(world.Robot.ReceivedFrames[written]));
+        Assert.NotNull(off);
+        Assert.InRange(off.Value, 0, 0.25); // within one frame gap of the key
+    }
+
+    /// <summary>
+    /// What writing without response does not mend, said plainly: a radio that carries less than the robot sends at 50 a second still loses the
+    /// robot's data, the status line among it, and the app ends the run for silence (a lost link stops it: that rule stays). But no answer is
+    /// lost, nothing stalls for 30 s, the link stays, and the stop arrives: the cost is one run, not minutes. The way out is 25 a second.
+    /// </summary>
+    [Fact]
+    public void A_radio_too_small_for_50_a_second_still_costs_the_run_but_no_answer_and_no_stall()
+    {
+        using var world = new World(Open220, connectDelay: TimeSpan.FromSeconds(1.5), fastData: 50, runSeconds: 420);
+        world.Transport.Faults.WritesWithoutResponse = true;
+        world.Transport.Faults.RadioCarries = 800;
+        var off = world.Wait(10_000);
+        Assert.NotNull(off);
+        Assert.Equal("No telemetry for 600 ms.", world.Safety.Status.LastRun!.Why);
+        Assert.Equal(0, world.Transport.Faults.AnswersLost);
+        Assert.DoesNotContain(world.Journal.Snapshot(), e => e.Message.StartsWith("TX failed", StringComparison.Ordinal));
+        Assert.True(world.Connection.IsConnected); // the link was not closed and made again
+        Assert.False(world.Robot.State.Started);   // the stop arrived
+        Assert.True(world.Safety.Status.StopConfirmed);
     }
 }

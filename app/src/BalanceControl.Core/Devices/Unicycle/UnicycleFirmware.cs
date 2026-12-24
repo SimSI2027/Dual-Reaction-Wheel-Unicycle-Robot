@@ -106,6 +106,9 @@ public static class UnicycleFirmware
     /// decides for itself how far its reaction wheels may go in a turn or a curve, so the app leaves those to it.
     /// </summary>
     public const int FirstWithLaws = 230;
+
+    /// <summary>The first open firmware that waits for the moment to start, keeps its wheels in every turn and gives its black box slot by slot (F8).</summary>
+    public const int FirstThatWaits = 240;
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 
     /// <summary>
@@ -144,7 +147,7 @@ public static class UnicycleFirmware
         {
             Version = v[2],
             Reason = v[3],
-            ReasonText = v[3] == 0 ? null : DescribeReason(v[3], open),
+            ReasonText = v[3] == 0 ? null : DescribeReason(v[3], open, open ? v[2] : 0),
             ReasonIsRefusal = v[3] is >= 20 and <= 29,
             Flags = v[4],
             FlagTexts = DescribeFlags(v[4]),
@@ -159,6 +162,7 @@ public static class UnicycleFirmware
             OpenCommands = open,
             FastData = open && v[2] >= FirstWithFastData,
             Laws = open && v[2] >= FirstWithLaws,
+            WaitsToStart = open && v[2] >= FirstThatWaits,
             CalibrationTime = open ? OpenCalibrationTime : CalibrationTime,
             WheelLimits = open ? (v[2] >= FirstWithHigherLimits ? OpenLimits : Open200Limits) : known ? ReworkedLimits : [],
             DriveLimits = known ? ReworkedDriveLimits : [],
@@ -211,8 +215,13 @@ public static class UnicycleFirmware
 
     /// <summary>Why the firmware refused a start or stopped by itself, in the owner's words.</summary>
     /// <param name="open">The open firmware 2.x: its start window is another one than that of 1.x.</param>
-    public static string DescribeReason(int reason, bool open = false) => reason switch
+    /// <param name="version">The firmware's version as one number (2.4.0 is 240), if known: 2.2.0 stops 1 s after the last frame, 2.4.0 waits with a start.</param>
+    public static string DescribeReason(int reason, bool open = false, int version = 0) => reason switch
     {
+        20 when open && version >= FirstThatWaits => "start not taken: for 10 seconds it was never where it could be caught (within 5° of its zeros, by where it was heading)",
+        21 when open && version >= FirstThatWaits => "start not taken: for 10 seconds it moved too fast to be caught (40° a second or more)",
+        22 when open && version >= FirstThatWaits => "start not taken: for 10 seconds a wheel was turning",
+        7 when open && version >= 220 => "no command arrived for 1 second (its dead-man)",
         20 when open => "start refused: it was more than 2° from its zeros sideways, or more than 3° front to back",
         21 when open => "start refused: it was still moving (1.5° or more in the last half second, or faster than 7° a second)",
         11 when open => "it was held at the start: its body did not answer its wheels, or a reaction wheel reached 60 in the first 2 seconds",

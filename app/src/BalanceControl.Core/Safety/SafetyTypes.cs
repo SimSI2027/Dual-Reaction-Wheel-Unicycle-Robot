@@ -137,6 +137,12 @@ public sealed record SafetyStatus
     /// </summary>
     public int? StartTone { get; init; }
 
+    /// <summary>A flight that runs itself is on (the owner's order F8): the app arms again, plays the next pattern and goes on until its list is flown or Space ends it.</summary>
+    public bool FlightOn { get; init; }
+
+    /// <summary>Where that flight is, and what it waits for; null without one.</summary>
+    public string? FlightText { get; init; }
+
     /// <summary>The app's setting "Run again with Enter".</summary>
     public bool RunAgainOn { get; init; }
 

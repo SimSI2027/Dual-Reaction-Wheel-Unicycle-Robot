@@ -93,7 +93,7 @@ public sealed partial class SafetyController
     private bool LawsLocked => _openFirmware && _firmware is { OpenCommands: true, Laws: true };
 
     /// <summary>The reaction wheel speed below which a turn by angle may be asked for.</summary>
-    private int TurnCalmWheelLocked => LawsLocked && (_lawInUse >> 4) != 0 ? TurnCalmWheelLaws : CalibrationCalmWheel;
+    private int TurnCalmWheelLocked => LawsLocked && ((_lawInUse >> 4) != 0 || _firmware is { WaitsToStart: true }) ? TurnCalmWheelLaws : CalibrationCalmWheel; // 2.4.0: every law keeps its wheels
 
     /// <summary>
     /// A direction with a turn in it that the firmware itself drives as a curve (2.3.0, driving laws 1 to 3): it decides how far its
@@ -103,7 +103,10 @@ public sealed partial class SafetyController
 
     private void ResetLawsLocked()
     {
-        (_box, _boxAsks, _boxNote, _law, _lawInUse, _patternFlagsWanted, _roam) = (BoxStage.None, 0, null, null, 0, false, null);
+        // 2.4.0 keeps its black box until the next run begins, and gives it slot by slot: a fetch that the link broke goes on in the next connection.
+        var goesOn = _boxPlan is not null && _box is BoxStage.Wanted or BoxStage.Asked or BoxStage.Arriving;
+        (_box, _boxAsks, _boxNote, _law, _lawInUse, _patternFlagsWanted, _roam) = (goesOn ? BoxStage.Wanted : BoxStage.None, goesOn ? _boxAsks : 0, null, null, 0, false, null);
+        _boxPlan = goesOn ? _boxPlan : null;
     }
 
     // ---- the black box ---------------------------------------------------------------------------
@@ -112,7 +115,104 @@ public sealed partial class SafetyController
     private void WantBoxLocked()
     {
         (_box, _boxAsks, _boxNote) = (LawsLocked ? BoxStage.Wanted : BoxStage.None, 0, null);
+        _boxPlan = null;
+        if (LawsLocked && _firmware is { WaitsToStart: true })
+        {
+            // Slot by slot, what matters first. After a pattern played to its end the last three seconds are the robot standing before a stop
+            // that was asked for: slot 0 is left on the robot (13 s of the fetch). After any other end it is fetched first.
+            _boxPlan = _endedEvent is { Planned: true } ? [2, 3, 4, 5, 1] : [0, 1, 2, 3, 4, 5];
+            (_boxHave, _boxSlotAsks) = (0, 0);
+            _telemetry.ForgetBox();
+        }
     }
+
+    /// <summary>How often the slots of one black box are asked for in all, and one slot in a row.</summary>
+    internal const int SlotAsksMost = 14;
+
+    internal const int SlotAsksInARow = 3;
+
+    private int[]? _boxPlan;   // 2.4.0: the slots still wanted, in this order
+    private int _boxHave;      // one bit per slot that came whole
+    private int _boxSlotAsks;  // for the slot now wanted
+    private long _boxEnds;
+
+    /// <summary>The slot to ask for next; null: every wanted slot is here.</summary>
+    private int? NextSlotLocked() => _boxPlan?.Cast<int?>().FirstOrDefault(s => (_boxHave & (1 << s!.Value)) == 0);
+
+    /// <summary>Open firmware 2.4.0: the black box slot by slot. A slot that did not come whole is asked for again; then "I hold it".</summary>
+    private (IBikeLink Link, DriveFrame Frame, string Reason)? EvaluateSlotsLocked(IBikeLink link, long now, TelemetrySnapshot snapshot)
+    {
+        var (frames, ends) = (snapshot.Box?.Frames ?? 0, snapshot.Box?.Ends ?? 0);
+        _boxHave |= snapshot.Box?.Whole ?? 0;
+        switch (_box)
+        {
+            case BoxStage.Wanted:
+                if (_gainsState is not (GainsState.Done or GainsState.Custom) || !GainsMaySendLocked(snapshot))
+                {
+                    return null; // first why the run ended; and only to a robot that lies still
+                }
+
+                if (NextSlotLocked() is not { } slot)
+                {
+                    var held = PrepareLocked(link, DriveCommand.BoxFetched, "black box: all of it is here", now, snapshot);
+                    if (held is not null)
+                    {
+                        _box = BoxStage.Stored;
+                        _boxNote = string.Create(CultureInfo.CurrentCulture, $"Black box stored with the recording: {_boxPlan!.Length} slots, whole.");
+                        _journal.Add(EventCategory.Telemetry, EventSeverity.Info, "Black box stored with the recording",
+                            string.Create(CultureInfo.InvariantCulture, $"slots {string.Join(", ", _boxPlan)}, each whole; asked {_boxAsks} times"));
+                    }
+
+                    return held;
+                }
+
+                if (_boxAsks >= SlotAsksMost || _boxSlotAsks >= SlotAsksInARow)
+                {
+                    _box = BoxStage.None;
+                    _boxNote = string.Create(CultureInfo.CurrentCulture, $"The black box did not come whole: slot {slot} is missing. What came is in the recording.");
+                    _journal.Add(EventCategory.Telemetry, EventSeverity.Warning, "Black box: not whole", _boxNote);
+                    return null;
+                }
+
+                var send = PrepareLocked(link, DriveCommand.FetchSlot(slot), "black box: fetch a slot", now, snapshot);
+                if (send is not null)
+                {
+                    (_box, _boxAt, _boxFrames, _boxEnds) = (BoxStage.Asked, now, frames, ends);
+                    _boxAsked = slot;
+                    _boxAsks++;
+                    _boxSlotAsks++;
+                }
+
+                return send;
+
+            case BoxStage.Asked when frames > _boxFrames:
+                (_box, _boxAt, _boxFrames) = (BoxStage.Arriving, now, frames);
+                return null;
+
+            case BoxStage.Arriving when ends > _boxEnds:
+                if ((_boxHave & (1 << _boxAsked)) != 0)
+                {
+                    _boxSlotAsks = 0; // it came whole: the next one
+                }
+
+                _box = BoxStage.Wanted; // the next slot, or this one again
+                return null;
+
+            case BoxStage.Arriving when frames != _boxFrames:
+                (_boxAt, _boxFrames) = (now, frames);
+                return null;
+
+            case BoxStage.Asked or BoxStage.Arriving when _time.GetElapsedTime(_boxAt, now) > BoxQuiet:
+                _box = BoxStage.Wanted;
+                _journal.Add(EventCategory.Telemetry, EventSeverity.Info, "Black box: a slot is asked for again", "it broke off on the way");
+                return null;
+
+            default:
+                return null;
+        }
+    }
+
+    private int _boxAsked;
 
     /// <summary>How often the released stick goes out while a black box arrives: the robot ends a fetch after 3.0 s without a frame, and the link is full then, so no oftener than needed.</summary>
     internal static readonly TimeSpan BoxKeep = TimeSpan.FromSeconds(2);
@@ -127,7 +227,11 @@ public sealed partial class SafetyController
 
         if (!LawsLocked)
         {
-            _box = BoxStage.None;
+            if (_boxPlan is null || _firmware is not null)
+            {
+                _box = BoxStage.None; // not for this firmware. (A fetch that goes on after a lost link waits until the firmware is read again.)
+            }
+
             return null;
         }
 
@@ -137,6 +241,11 @@ public sealed partial class SafetyController
             && PrepareLocked(link, DriveCommand.Neutral, "black box: keep the link", now, snapshot) is { } keep)
         {
             return keep;
+        }
+
+        if (_boxPlan is not null)
+        {
+            return EvaluateSlotsLocked(link, now, snapshot);
         }
 
         var (frames, fetches) = (snapshot.Box?.Frames ?? 0, snapshot.Box?.Fetches ?? 0);
@@ -204,16 +313,20 @@ public sealed partial class SafetyController
     {
         BoxStage.Wanted => "The black box of this run is fetched once the robot lies still.",
         BoxStage.Asked => "Asking for the black box.",
+        BoxStage.Asked or BoxStage.Arriving when _boxPlan is { } plan => string.Create(CultureInfo.CurrentCulture, $"Fetching the black box: slot {plan.Count(s => (_boxHave & (1 << s)) != 0) + 1} of {plan.Length}."),
         BoxStage.Arriving => string.Create(CultureInfo.CurrentCulture, $"Fetching the black box: {(snapshot.Box?.Frames ?? 0) - _boxFirstFrames} frames so far (about a minute in all). A new start ends it."),
         _ => _boxNote,
     };
 
     // ---- the choice of laws ------------------------------------------------------------------------
 
-    /// <summary>The names the plans use for the laws of 2.3.0 (docs/firmware/CONTROL.md).</summary>
-    public static IReadOnlyList<string> TurnLaws { get; } = ["wound up", "at once", "rolling", "kept"];
+    /// <summary>
+    /// The names the plans use for the laws of 2.4.0 (docs/firmware/CONTROL.md). Flight 1 chose: the turn that keeps its wheels is the standard
+    /// and every turning law builds on it; the stride gave way to the dash. (2.3.0 had: wound up, at once, rolling, kept; walk, stride, the two runs.)
+    /// </summary>
+    public static IReadOnlyList<string> TurnLaws { get; } = ["kept", "kept, rolling", "kept, soft", "kept, soft, rolling"];
 
-    public static IReadOnlyList<string> DriveLaws { get; } = ["walk", "stride", "run on its line", "run at its speed"];
+    public static IReadOnlyList<string> DriveLaws { get; } = ["walk", "dash", "run on its line", "run at its speed"];
 
     /// <summary>"turns at once, drives stride".</summary>
     public static string LawText(int laws) => (laws >> 4) < TurnLaws.Count && (laws & 15) < DriveLaws.Count

@@ -191,6 +191,12 @@ public sealed class SimulatedLinkFaults
     /// </summary>
     public int RadioCarries { get; set; }
 
+    /// <summary>
+    /// Writes go without response, as the app writes to the unicycle since flight 1 (BleLayout.WithoutResponse): the frame goes to the robot and
+    /// nothing comes back for it, so no answer can wait behind the robot's data or be lost with it. The robot's data shares the radio as before.
+    /// </summary>
+    public bool WritesWithoutResponse { get; set; }
+
     public int ModuleHolds { get; set; } = 256;
 
     /// <summary>Bytes waiting in the module now.</summary>
@@ -315,7 +321,7 @@ public sealed class SimulatedBikeLink : IBikeLink
             _device.Receive(frame.Bytes.Span);
         }
 
-        if (!lost && faults.RadioCarries > 0)
+        if (!lost && faults.RadioCarries > 0 && !faults.WritesWithoutResponse)
         {
             lost = !await AnswerThroughModuleAsync().ConfigureAwait(false);
         }

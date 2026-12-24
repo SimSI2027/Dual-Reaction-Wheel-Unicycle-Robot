@@ -16,7 +16,14 @@ public sealed record FastDataStatus(int PerSecond, double RateHz, long Frames, l
 /// The black box of an open firmware 2.3.0 as it arrives after a run: frames of it since the connection began, how many fetches came to
 /// their end, and how many records the slots of the fetch under way said they hold.
 /// </summary>
-public sealed record BlackBoxStatus(long Frames, long Fetches, int Records);
+public sealed record BlackBoxStatus(long Frames, long Fetches, int Records)
+{
+    /// <summary>One bit per slot that arrived whole since <see cref="TelemetryMonitor.ForgetBox"/>: its head, every frame its head promised, its end.</summary>
+    public int Whole { get; init; }
+
+    /// <summary>How many slots have ended, whole or not.</summary>
+    public long Ends { get; init; }
+}
 
 /// <summary>One notification: its bytes as hex and the packets it completed.</summary>
 public sealed record NotificationReceived(string Hex, IReadOnlyList<TelemetryPacket> Packets);
@@ -127,6 +134,9 @@ public sealed class TelemetryMonitor
     private long _boxFrames;
     private long _boxFetches;
     private int _boxRecords;
+    private int _boxWhole;
+    private long _boxEnds;
+    private (int Slot, int Frames, int Got)? _boxSlot;
     private FastNoteFrame? _note;
     private long _noteCount;
 
@@ -195,7 +205,8 @@ public sealed class TelemetryMonitor
             _fastPerSecond = 0;
             _fastFrames = _fastLost = _fastDamaged = 0;
             _fastState = null;
-            _boxFrames = _boxFetches = _noteCount = 0;
+            _boxFrames = _boxFetches = _noteCount = _boxEnds = 0;
+            (_boxWhole, _boxSlot) = (0, null);
             _boxRecords = 0;
             _note = null;
         }
@@ -305,6 +316,21 @@ public sealed class TelemetryMonitor
                 _boxFrames++;
                 _boxRecords = box.Part == 1 ? (box.Slot == 0 ? 0 : _boxRecords) + box.Records : _boxRecords;
                 _boxFetches += box is { Part: 3, Last: true } ? 1 : 0;
+                switch (box.Part)
+                {
+                    case 1:
+                        _boxSlot = (box.Slot, ((box.Records * 16) + 9) / 10, 0); // a record has 16 bytes, a frame carries 10
+                        break;
+                    case 2 when _boxSlot is { } filling:
+                        _boxSlot = filling with { Got = filling.Got + 1 };
+                        break;
+                    case 3:
+                        _boxWhole |= _boxSlot is { } ended && ended.Slot == box.Slot && ended.Got == ended.Frames ? 1 << box.Slot : 0;
+                        _boxEnds++;
+                        _boxSlot = null;
+                        break;
+                }
+
                 break;
             case FastNoteFrame note:
                 _note = note;
@@ -314,6 +340,15 @@ public sealed class TelemetryMonitor
                 _fastDamaged++;
                 _recentFast.Enqueue((now, 0, true));
                 break;
+        }
+    }
+
+    /// <summary>A new run has ended: what is known of the black box's slots was the last run's.</summary>
+    public void ForgetBox()
+    {
+        lock (_gate)
+        {
+            (_boxWhole, _boxSlot) = (0, null);
         }
     }
 
@@ -355,7 +390,7 @@ public sealed class TelemetryMonitor
                 Heading = FastDataOnLocked(now) ? _heading : null,
                 FastData = _fastFrames == 0 && _fastState is null ? null
                     : new FastDataStatus(FastDataOnLocked(now) ? _fastPerSecond : 0, FastRateLocked(now), _fastFrames, _fastLost, _fastDamaged, _fastState),
-                Box = _boxFrames == 0 ? null : new BlackBoxStatus(_boxFrames, _boxFetches, _boxRecords),
+                Box = _boxFrames == 0 ? null : new BlackBoxStatus(_boxFrames, _boxFetches, _boxRecords) { Whole = _boxWhole, Ends = _boxEnds },
                 Note = _note,
                 NoteCount = _noteCount,
             };

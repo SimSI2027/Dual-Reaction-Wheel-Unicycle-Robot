@@ -97,13 +97,20 @@ public sealed record FirmwareInfo
     /// <summary>Open firmware 2.3.0 on: it has a black box to fetch, laws to choose from, curves, and it feels a wall (F7).</summary>
     public bool Laws { get; init; }
 
+    /// <summary>
+    /// Open firmware 2.4.0 on (the owner's order F8, 2026-12-24): asked to start, it waits by itself, for up to 10 s, and takes the first moment
+    /// in which the robot can be caught, judged by where it is heading; every turning law keeps its wheels and looks after them; its black box
+    /// is fetched slot by slot and kept until the app has said that it holds it.
+    /// </summary>
+    public bool WaitsToStart { get; init; }
+
     /// <summary>The longest a calibration takes, with the firmware's own waiting for calm.</summary>
     public TimeSpan CalibrationTime { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>The same firmware without anything the app would do differently for it: its version, zeros and reports stay.</summary>
     public FirmwareInfo WithoutCommands() => this with
     {
-        DeadMan = null, StartChecks = false, WideStart = false, CanCalibrate = false, OpenCommands = false, FastData = false, Laws = false, WheelLimits = [], DriveLimits = [],
+        DeadMan = null, StartChecks = false, WideStart = false, CanCalibrate = false, OpenCommands = false, FastData = false, Laws = false, WaitsToStart = false, WheelLimits = [], DriveLimits = [],
     };
 
     /// <summary>Each flag that is set, in words.</summary>
