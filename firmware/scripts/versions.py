@@ -30,7 +30,8 @@ VERSIONS = {
     "2.1.0": ("82bb1d3", "6d86e3fa4a9a0142c1ee5c659ce54435920c9bf0a23b796e2f839101bccb8d91", None),
     "2.1.1": ("c97b3ec", "9e0630bda84bc7b962d1e4a84d54effd1e354f770b9de22cd7aceb0944c3f98d", "23 December 2026"),
     "2.2.0": ("387732a", "7509a5e586f19d1ae0919c3c0d8fda87e0cbf8c6f750f63ed20ee1a303d21245", None),
-    "2.3.0": ("88aee57", "89a607164687ebc41ab2cde475f906e16de280b8a31ba37e677a741a896404ad", None),
+    "2.3.0": ("88aee57", "89a607164687ebc41ab2cde475f906e16de280b8a31ba37e677a741a896404ad", "24 December 2026"),
+    "2.4.0": ("d1356f7", "3d77bf19032c338fecede21a1c11a64d982ead15b075fc0427764b5b969c7f1d", None),
 }
 PARTS = ("firmware/core", "firmware/boot", "firmware/board", "firmware/hal", "firmware/tests/model/shim.c")
 WRAPPED = {"attitude": "attitude_update", "sf_run": "sf_run_step"}

@@ -116,6 +116,8 @@ for (const { id, file } of JSON.parse(readFileSync(at('dist/versions.json')))) {
 }
 // 2.3.0 (F7): laws to choose from, a wall, the roam. As the page plays them (site/main.js, tend), with ten robots' luck.
 if (JSON.parse(readFileSync(at('dist/versions.json')))[0].id.localeCompare('2.3.0', undefined, { numeric: true }) >= 0) {
+  // 2.4.0 (F8): every turning law keeps its wheels (0 as flown, 3 soft and on a rolling tyre), and driving law 1 is the dash.
+  const kept240 = JSON.parse(readFileSync(at('dist/versions.json')))[0].id.localeCompare('2.4.0', undefined, { numeric: true }) >= 0;
   const stood = async (seed, turn, drive) => {
     const robot = await load(wasm, plant), place = [0, 0];
     robot.powerOn(seed);
@@ -177,6 +179,11 @@ if (JSON.parse(readFileSync(at('dist/versions.json')))[0].id.localeCompare('2.3.
   const walk = mean(of(drives, 0).map(d => d.metres)), fast = mean(of(drives, 3).map(d => d.metres));
   check(drives.every(d => d.running) && fast > 1.5 && fast > 2 * walk, `8 s forward: the walk ${walk.toFixed(2)} m, the run that keeps its speed ${fast.toFixed(2)} m, and all ${drives.length} stand afterwards`);
   const wound = of(turns, 0), kept = of(turns, 3);
+  if (kept240) {
+    // The soft turn on a rolling tyre is over only when the tyre is back where it stood: its body arrives as soon, its flag clears seconds later.
+    check(turns.every(t => t.running && t.off < 8) && mean(wound.map(t => t.took)) < 2 && Math.max(...turns.map(t => t.wrong)) < 3,
+      `a quarter turn, keeping its wheels: ${mean(wound.map(t => t.took)).toFixed(1)} s and ${mean(wound.map(t => t.wrong)).toFixed(1)} degrees the wrong way first; soft and on a rolling tyre, until the tyre is back, ${mean(kept.map(t => t.took)).toFixed(1)} s and ${mean(kept.map(t => t.wrong)).toFixed(1)}`);
+  } else
   check(turns.every(t => t.running && t.off < 8) && mean(kept.map(t => t.took)) < 2 && Math.max(...kept.map(t => t.wrong)) < 2,
     `a quarter turn: wound up first ${mean(wound.map(t => t.took)).toFixed(1)} s and ${mean(wound.map(t => t.wrong)).toFixed(0)} degrees the wrong way first; keeping its wheels ${mean(kept.map(t => t.took)).toFixed(1)} s and ${mean(kept.map(t => t.wrong)).toFixed(1)}`);
   check(walls.every(w => w.touched && w.deepest < ROOM.middle + ROOM.long / 2 + 0.05) && walls.filter(w => w.felt && w.running).length >= 7,

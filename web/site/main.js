@@ -286,6 +286,18 @@ async function main() {
   $('firmware').addEventListener('change', choose);
   $('against').addEventListener('change', choose);
 
+  // The laws' names are the first robot's: 2.4.0 made the turn that keeps its wheels the standard and put the dash in the stride's place (flight 1).
+  const LAW_NAMES = {
+    '2.3.0': [['0: wound up first, as 2.2.0', '1: at once', '2: rolling a little meanwhile', "3: keeps its wheels' speed"],
+      ['0: the walk, as 2.2.0', '1: the stride, twice as fast', '2: a run that holds its line', '3: a run that keeps its speed']],
+    '2.4.0': [["0: keeps its wheels' speed", '1: the same, on a rolling tyre', '2: the same, softer', '3: softer, on a rolling tyre'],
+      ['0: the walk', '1: the dash, at 0.3 m/s in 1.5 s', '2: a run that holds its line', '3: a run that keeps its speed']],
+  };
+  const lawNames = () => {
+    const names = LAW_NAMES[robots[0] && newer(robots[0].firmware, '2.4.0') ? '2.4.0' : '2.3.0'];
+    ['turn-law', 'drive-law'].forEach((id, which) => [...$(id).options].forEach((option, law) => { option.textContent = names[which][law]; }));
+  };
+
   // ---- what is shown ----
   const describe = () => {
     const real = recording !== null, two = !real && robots.length > 1;
@@ -293,6 +305,7 @@ async function main() {
     $('mode-run').setAttribute('aria-pressed', String(real));
     for (const id of ['sim-controls', 'choice', 'smooth']) $(id).hidden = real;
     $('laws').hidden = $('laws-note').hidden = !robots.some(one => one.lawful);
+    lawNames();
     $('run-controls').hidden = !real;
     $('second').hidden = !two;
     document.querySelector('.pictures').classList.toggle('two', two);
@@ -399,7 +412,7 @@ async function main() {
   });
   $('roam').addEventListener('click', () => {
     const on = !robots.some(one => one.roam);
-    if (on && $('drive-law').value === '0') {        // as the app's roam: turns that keep their wheels, and the stride
+    if (on && $('drive-law').value === '0') {        // as the app's roam was on flight 1: 2.3.0's turn that keeps its wheels and its stride; with 2.4.0 the soft turn on a rolling tyre and the dash
       $('turn-law').value = '3';
       $('drive-law').value = '1';
       lawsChosen();

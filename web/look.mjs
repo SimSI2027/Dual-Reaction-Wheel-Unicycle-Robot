@@ -175,7 +175,7 @@ try {
   await page('document.getElementById("room").click()');
   check(await until('demo.robots[0].room && demo.robots[0].robot.running && !document.getElementById("roam").disabled', 30), 'it stands in a room');
   await page('document.getElementById("roam").click()');
-  check(await page('demo.robots[0].roam !== null && document.getElementById("drive-law").value === "1" && document.getElementById("turn-law").value === "3"'), 'it roams, with the stride and the turn that keeps its wheels');
+  check(await page('demo.robots[0].roam !== null && document.getElementById("drive-law").value === "1" && document.getElementById("turn-law").value === "3"'), 'it roams, with driving law 1 and turning law 3');
   check(await until('demo.robots[0].place[0] > 0.4 && demo.robots[0].told?.join() === "3,1"', 40), `and rolls off: "${await page('document.getElementById("status").textContent')}"`);
   await picture('roam');
   check(await until('demo.robots[0].roam?.leg >= 1', 60), 'a leg, and a quarter turn to the left');

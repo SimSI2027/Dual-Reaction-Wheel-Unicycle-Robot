@@ -93,7 +93,8 @@ def robot() -> dict:
     flight_robot: what a metre forward costs the reaction wheels (PER_METRE / 29), the tyre's hold (FLOOR, REACH, COUNTS, VISCOUS), no steady twist, no curved path."""
     params = world.parameters(0)
     hold, reach, counts, viscous = params["side"]["patch"][:4]
-    params["side"].update(kyv=147.5 / 29.0, patch=[0.5 * hold, 0.6 * reach, 6.0 * counts, 0.25 * viscous, 0.0])
+    # Flight 1 (2026-12-24): rolling costs the reaction wheels 7.4 units a second at any speed, not 147.5 a metre (motion.py: PER_SECOND, TWIST_MOST).
+    params["side"].update(kyv=7.75 * 2.6 / 5.0, kyv_most=5.0, patch=[0.5 * hold, 0.6 * reach, 6.0 * counts, 0.25 * viscous, 0.0])
     params["place"]["arc"] = 0.0
     if "wander" in params["sense"]:
         params["sense"]["wander"] = [0.0, 0.0, params["sense"]["wander"][2]]

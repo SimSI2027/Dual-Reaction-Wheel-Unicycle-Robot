@@ -81,21 +81,21 @@
     <p class="note">Hold a button or an arrow key. It turns only by speeding up both reaction wheels together, so a quarter turn takes 4 to 10 seconds from version 2.1.0 on, and up to half a minute with the older ones.</p>
     <div id="laws" class="row laws">
       <label>Turning <select id="turn-law">
-        <option value="0">0: wound up first, as 2.2.0</option>
-        <option value="1">1: at once</option>
-        <option value="2">2: rolling a little meanwhile</option>
-        <option value="3">3: keeps its wheels' speed</option>
+        <option value="0">0: keeps its wheels' speed</option>
+        <option value="1">1: the same, on a rolling tyre</option>
+        <option value="2">2: the same, softer</option>
+        <option value="3">3: softer, on a rolling tyre</option>
       </select></label>
       <label>Driving <select id="drive-law">
-        <option value="0">0: the walk, as 2.2.0</option>
-        <option value="1">1: the stride, twice as fast</option>
+        <option value="0">0: the walk</option>
+        <option value="1">1: the dash, at 0.3 m/s in 1.5 s</option>
         <option value="2">2: a run that holds its line</option>
         <option value="3">3: a run that keeps its speed</option>
       </select></label>
       <button id="room" aria-pressed="false">A room with cushions</button>
       <button id="roam" aria-pressed="false">Roam</button>
     </div>
-    <p id="laws-note" class="note"><strong>Version 2.3.0 carries four laws for turning and four for driving</strong>, and takes a new choice whenever it stands. A turn costs the reaction wheels speed, and getting rid of that speed turns the body back: the first law pays before the turn, the second and third after it, and the fourth keeps the speed for the next move, so its quarter turn takes about a second. Driving in a straight line winds the same wheels up, so straight has a length: hold Forward for ten seconds with each law. The stride and the first run stop by themselves when the wheels are used up; the second run keeps its 0.3 m/s and lets the heading go. <strong>A room with cushions</strong> is 4 m long and 2 m wide, the wall ahead 1.1 m away: from the stride on the robot feels a wall, lets go and rolls back. <strong>Roam</strong>: forward, a quarter turn to the left, forward, until you press a key. An older version beside it keeps its one law and leans on the cushion.</p>
+    <p id="laws-note" class="note"><strong>From version 2.3.0 on the firmware carries four laws for turning and four for driving</strong>, and takes a new choice whenever it stands. A turn costs the reaction wheels speed, and getting rid of that speed turns the body back. On the real robot, on 24 December 2026, the law that keeps the speed for the next move won: a quarter turn in 1.2 s, in one movement. <strong>In 2.4.0 it is the standard</strong>, and the other three build on it: on a rolling tyre, softer, and both; 2.3.0 beside it has its own four, three of which let the wheels down before or after the turn. Rolling winds the same wheels up, by about seven units every second whatever the speed (that flight again), so straight has a time, a quarter of a minute, and a way back gives it back: hold Forward with each law. The dash and the two runs reach 0.3 m/s. <strong>A room with cushions</strong> is 4 m long and 2 m wide, the wall ahead 1.1 m away: with every law but the walk the robot feels a wall, lets go and rolls back. <strong>Roam</strong>: forward, a quarter turn to the left, forward, until you press a key. An older version beside it keeps its one law and leans on the cushion.</p>
   </section>
 
   <section id="smooth" class="how smooth" aria-label="How smooth it moves">
