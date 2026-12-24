@@ -89,6 +89,27 @@ From the data pack and its model; each point shapes a requirement below.
   *(2.0.3, CD-32)* **While it drives, and until the wheel has come to rest after it (0.3 to 1.5 s), the reaction wheels steer all the time**: a wheel that rolls turns the body
   (data pack, `results/turning.md`), and the rolling tyre holds little against it. They push against that and towards the heading that is held, up to a wheel speed of 62 *(2.1.1, Q63: was 45, which a drive of 2 s used up)*.
   *(2.1.0, CD-43)* What common speed a turn by angle left in the wheels goes by a quarter a second, and at 15 units/s² when a burst needs the room. Standing, a turning faster than 20 °/s is braked, up to a wheel speed of 62 *(2.1.1; was 45)*.
+- **CT-11, 2.5.0 (F9, from flight 2): a course.** *This replaces the hold's bursts and its target that moved.* The heading in the tick the hands let go
+  is the run's **course**. A turn by angle moves the course by exactly what it asks, wherever the body then stands; a turn by key, and a turn that is ended
+  (command `11`), leave it where the body comes to rest; a curve takes it along; nothing else moves it. Flight 2 showed why: every single turn landed within
+  a degree, and after 24 turns that cancel out the robot faced 4, 39 and 22° away, because the law took the heading it happened to have for the right one
+  after the catch, after every creep and at every turn that ran out of time. **Standing**, the reaction wheels stay as the last move left them and their
+  common speed trims the heading (40 units/s² at most); off the course by more than 2.5° for 0.4 s, calmly, **a soft sweep of the law's own** puts it
+  right: **at once, from where the wheels are, when they can pay for it**; else after a wind-up as gentle as a let-down (16 units a second). It has
+  done its work when the body is back within those 2.5°, which the trim holds; two sweeps at most, then it waits 3 s, and twice as long after each
+  further try that did not arrive (up to 48 s). **A sweep that turned the body by less than a fifth of what was asked did nothing** (hands hold it, or
+  a floor that does not let go): no second one follows, the wheels are let down, and it waits. **The trim has 50 units of A + B to work with** since the
+  last move, 2° on a floor that lets the body creep; on one that holds the tyre fast a trim moves nothing, and unbounded it wound the wheels on to 44
+  each for 2° that stayed (host test). Nobody is told of such a sweep: no event, flag 32 stays clear, and a turn that is asked for takes its
+  place at once. Wheels that turn fast the same way are let down while it stands, at 16 units a second, but only when A + B is beyond 95 on the side
+  the next drive will wind further, or beyond 30 on the other, and only to 8 inside that: a let-down moves the body by a degree or so, not more (with
+  15 and 20 a sweep, a let-down and the next sweep followed each other every 4 s for as long as it stood, in half of the simulated robots). Wheels at
+  rest are never wound up for a move that may come (2.4.0 did, and the body crept up to 20° meanwhile). Feature bit 1 off: no trim and no sweep.
+  **While the zero is calibrated** (CT-15) there is no trim, no sweep and no step back to its place: a calibration wants a body at rest and wheels
+  that keep their speed. Model acceptance M20 (jerked 4 to 7° the same way every 5 s, twelve times, on floors that hold little): every robot stands,
+  and 15 s after the last jerk 0 and 3 of 360 are still more than 15° off; on the way 22 and 13 of 360 were (2.0.4's bursts: 2 and 0), because wheels
+  that are full on one side must be wound up first, and that takes the body further off before the sweep brings it back. That is the price of a
+  heading that comes back to where it was.
 - **CT-12 Turns.** *(2.1.0, CD-41, [S30-LOG](../firmware/S30-LOG.md) C1)* **A turn by angle is one sweep, or the fewest equal ones the wheels can pay for.** First both wheels are run up slowly the other way
   while the tyre holds (at most 124 of common speed, 62 each, less what the balance needs apart, and they make way when it needs more); then one S-shaped sweep takes them through zero to the other side: 0.24 s up to 120 to 132 °/s, 0.28 s down,
   a small one quicker; then they are let down gently, to where the heading comes right; if the body comes back 1° past that and still moves, the let-down ends there. In every phase: near 76 *(2.1.1, [F5-LOG](../firmware/F5-LOG.md); was 70)* no wheel is driven further, to
@@ -127,6 +148,14 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
     fastest the floor gives, its ramps 1.4 times as long); *3, both*. The driving laws: *0, the walk*; *1, the dash* (the run that holds its line, at its top speed in
     1.5 s instead of 2.7 s; it replaces the stride, which was slower and no straighter); *2* and *3*, the two runs as they were. After power-on: the kept turn and the walk.
     What follows describes 2.3.0's four.
+  - **2.5.0 (F9, from flight 2): the soft turn is the standard.** *Turning 0, soft*: the wheels are wound up the other way first, slowly enough for the
+    floor to hold the body, then one sweep at 84 to 96 °/s with ramps 1.4 times as long; the wheels stay as it left them. *1, brisk*: the fastest sweep the
+    floor gives. *2 and 3 are the same as 1*: the turn on a rolling tyre is gone (flight 2: it turned no better and moved the robot off its place). Soft
+    takes 1.4 to 3 s longer than 2.4.0's, which wound its wheels up beforehand while it stood, and paid for that with its heading. The driving laws are
+    2.4.0's. **A drive steers as its wheel rolls**: a tyre that stands holds the body, and what the reaction wheels are given then only winds them up, so
+    the steering has a fifth of its strength at rest and all of it from 3.5 counts a tick. What rolling does to A + B is learned on the side both flights
+    showed (forward winds them up) and from no more than 3° of error at a time. A dash or a run **ends by itself when a wheel is at its limit and the
+    heading still asks more of it for 0.1 s**, whichever way this robot's rolling winds them (flag 4096, note 5).
   - *Turning 0, wound up*: CT-12 as it is. *1, at once*: no wind-up when the reaction wheels can pay for the sweep from where they are; only what is
     missing is wound up. It begins with what the flight of 2026-12-23 taught about grip and creep, not with the model's. *2, rolling*: as 1, and the
     drive wheel rolls slowly the way that helps during the first sweep (a rolling tyre holds the floor less), then goes back to where it stood; the
@@ -154,6 +183,39 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   counts a tick in this drive sticks at its start and is no wall until it is 2000 counts behind). Then the plan lets go at the wheel's
   own speed, the robot rolls back 0.15 m at 6 counts a tick and stands. Flag 4096 and the notes 2 and 3 tell it; the joystick is not obeyed until it
   was released once. Roaming (drive, feel, turn, drive on) is the app's, made of the commands it has.
+  *(2.5.0, F9, from flight 2's two walls and its carpet's edge.)* **The touch itself is felt.** At 0.24 and 0.31 m/s the body tipped 1 to 2.6° within
+  20 ms, and 30 ms after the touch the motor, stopped by its belt, threw the body back at 150 to 200 °/s; the wheel's speed fell only after that, so the
+  two signs above came too late and both runs ended (reason 1 after 0.15 s). A third sign is first now: **what the wheel and gravity do not explain of
+  the pitch rate's change over 4 ticks is 45 °/s or more for 2 ticks, while the wheel really rolls** (free driving: 5 to 12, 35 at most in all of flight
+  2; its walls 84 to 202; the carpet's edge 52). Then the plan lets go at once and goes with the wheel; the push towards the wall is held to 750 PWM
+  until the robot has rolled 2 cm back, unless the body leans more than 3.5° towards the wall (then no wall holds it, and it gets what it needs); the
+  catch is held to 2000 PWM (with all the motor has the body swung past upright and the wheel was at the wall again); the belt's slack is not taken up
+  gently for 0.3 s. It rolls back 0.15 m, stands, and is not driven that way until the stick was released. **A turn that is asked for meanwhile waits
+  until it stands** (it would roll back the way it then faces; simulated: a robot turned at the wall and stood there for the rest of its run); a retreat
+  that has not got there after 4 s ends where it is. *The gentle answer is for a wall that was felt as one*: a jolt, the motor's effort, or a wheel that
+  stands. A wheel that was merely behind its plan (a rise in the floor, a carpet) gets 2.4.0's answer, the plan going on from the wheel's own speed with
+  all the motor has: held back like at a wall, 1 simulated robot of 192 fell forward on the open floor. A dash or a run ends for spent wheels only while
+  the stick is held (released, the rule set and cleared itself in every tick of the roll-out, a note each). No wall is felt during a step back to its place: with a sensor 10 ms late the pitch is
+  restless, a jolt was taken for a touch there, and the gentle answer to a wall that was not there let 1 simulated robot of 99 fall (`delay_proof.py`).
+  **Where a wall is likely it walks**: more
+  than 0.7 m from home on the way out the top speed falls, from 1.0 m on it is a walk; and within 0.5 m of a place where it was touched before (it keeps
+  the last four), driving towards it, a walk as well. The way back is free.
+- **CT-24 Home.** *(2.5.0, F9; the owner's order.)* The tick the hands let go, the robot is at home: that place and that direction are kept for the
+  whole run. The direction is the one it had a second before the release was noticed, while the hands held it calm (the release is seen 0.5 to 2.6 s
+  after it happened, and the body has turned by up to 5° by then). Its place is counted from the drive wheel and the heading: `x` ahead as home faces,
+  `y` to the left. **It cannot step sideways**, so it keeps its place in three ways. *A step back*: standing with nothing asked for half a second, and for half a
+  second on end more than 2 cm from where its plan has it along the way it faces (the wheel rocks a centimetre as it balances: a rock past the line is
+  no reason), it rolls there at 5 cm/s at most (6 s at most; then something holds it and this is its place). No wall is felt in such a step (CT-23). *Its line*: in a drive the heading aims up to 8° beside the course, back onto the line it left (6° for 5 cm). *Come home* (command `64`,
+  PR-24): the shorter turn that points its front **or its back** home (it may back home), a drive there at 0.21 m/s at most that slows towards its end,
+  and the turn to home's direction; nearer than 4 cm no drive is made. It lets its reaction wheels down before the drive if they are on the wrong side,
+  sets out again up to 5 times when they were spent on the way, and after 60 s, or 5 tries, faces as at home where it is. Note 8 ends it either way and
+  says how far it is. A touch at a wall on the way is answered as any touch.
+  **How good it is** *(simulated, 24 robots that roam on an open floor, then come home; truth against what the robot says)*: after 50 s it stands 2 cm
+  from home (9 in 10 within 4, worst 5) and faces 5° off (9 in 10 within 9, worst 11) while it says 3 at most; after 170 s 3 cm (worst 7) and 3°
+  (9 in 10 within 9, worst 18); after 290 s 3 cm (9 in 10 within 4, worst 5) and 6° (9 in 10 within 12, worst 19). After 3 minutes and more about 1
+  robot in 7 says it gave up on the way; nearly all of those stand within 12 cm of home, 1 in 72 far out (1.5 m). The direction's error is the gyro's, which the firmware cannot see (0.02 to 0.03 °/s of bias unseen is 6 to 9° in five
+  minutes); its place's error is mostly that direction times the way driven. Only the floor says how it is: [FLIGHT-3](../firmware/FLIGHT-3.md) has a
+  strip of tape and a phone's video for that.
 
 ## Soft start
 

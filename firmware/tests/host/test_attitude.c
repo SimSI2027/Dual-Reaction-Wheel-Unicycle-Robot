@@ -473,6 +473,15 @@ static void test_math(void)
     }
     CHECK(worst_angle < 1e-6 && worst_asin < 1e-6);
     CHECK(fw_atan2(0.0f, 0.0f) == 0.0f && fw_asin(1.0000001f) > 1.5707f && fw_asin(-1.0000001f) < -1.5707f);
+    /* 2.5.0: sine and cosine of a heading, in deg, over twenty turns either way (the place is counted with them) */
+    double worst_sine = 0.0;
+    for (int i = -72000; i <= 72000; i++) {
+        const float deg = 0.1f * (float)i;
+        float sine, cosine;
+        fw_sincos(deg, &sine, &cosine);
+        worst_sine = fmax(worst_sine, fmax(fabs((double)sine - sin((double)deg * 3.14159265358979 / 180.0)), fabs((double)cosine - cos((double)deg * 3.14159265358979 / 180.0))));
+    }
+    CHECK(worst_sine < 2e-5); /* the float of the angle itself is most of that, twenty turns out */
 }
 
 int main(void)

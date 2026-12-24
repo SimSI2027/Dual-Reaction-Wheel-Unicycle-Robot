@@ -187,6 +187,10 @@ class World:
     def push(self, roll: float, pitch: float, yaw: float, seconds: float) -> None:
         self.lib.port_push(self.state, ctypes.c_double(roll), ctypes.c_double(pitch), ctypes.c_double(yaw), int(round(seconds / DT)))
 
+    def walls(self, ahead: float, behind: float, kick: float) -> int:
+        """A hard wall (plant_port.c): counts the tyre may still roll ahead and behind (negative: none there). Returns +1 or -1 if the tyre was at one since the last call."""
+        return self.lib.port_walls(self.state, ctypes.c_double(ahead), ctypes.c_double(behind), ctypes.c_double(kick))
+
     def sensors(self) -> tuple[list[int], list[int]]:
         if self.newer:
             return [round(a + self.newer * (b - a)) for a, b in zip(self.line[0], self.line[1])], self.encoders

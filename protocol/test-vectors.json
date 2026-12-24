@@ -846,7 +846,8 @@
           { "name": "law_30", "hex": "79 78 63 00 30 E8 0A 0D", "argument": 48 },
           { "name": "law_31", "hex": "79 78 63 00 31 EF 0A 0D", "argument": 49 },
           { "name": "law_32", "hex": "79 78 63 00 32 E6 0A 0D", "argument": 50 },
-          { "name": "law_33", "hex": "79 78 63 00 33 E1 0A 0D", "argument": 51 }
+          { "name": "law_33", "hex": "79 78 63 00 33 E1 0A 0D", "argument": 51 },
+          { "name": "come_home", "hex": "79 78 64 00 00 6E 0A 0D", "argument": 0 }
         ],
         "belt": [
           { "name": "belt_slack", "value": 60, "hex": "AA AF 02 00 00 00 00 36 30 0A 0D" },
@@ -860,6 +861,7 @@
           { "why": "built-in settings back (command 32)", "hex": "79 78 32 44 46 ED 0A 0D" },
           { "why": "update bootloader (command 50)", "hex": "79 78 50 55 50 DE 0A 0D" },
           { "why": "roll zero by value (command 22)", "hex": "79 78 22 01 2C 44 0A 0D" },
+          { "why": "come home with another argument (command 64)", "hex": "79 78 64 00 01 69 0A 0D" },
           { "why": "turn of 360 degrees", "hex": "79 78 10 0E 10 04 0A 0D" },
           { "why": "turn of 10 degrees", "hex": "79 78 10 00 64 99 0A 0D" },
           { "why": "show page 5 with a wrong check", "hex": "79 78 60 00 00 C4 0A 0D" },

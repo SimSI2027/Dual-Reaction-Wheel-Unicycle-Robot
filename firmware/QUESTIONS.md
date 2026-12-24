@@ -80,6 +80,26 @@ reading the code takes meanwhile, always the most conservative one. Answers come
 | Q73 | 05-timing, PR-20 | 2.3.0's longest control step takes 2.13 ms on the emulated chip, over the 2.0 ms of 05-timing (2.2.0: 1.94 ms): the black box writes its record to up to three slots, and the laws to choose from add arithmetic. | **Decided (F7, under the owner's order of 2026-12-23: "all else is a trade-off you decide")**: the budget is 2.5 ms of the 5 ms, as 1.0.0 measured (2.45 ms). `budget.py` and 05-timing say so. Half of every tick stays free, and SF-10 (control step late) is unchanged |
 | Q74 | 01-robot, CT-9, Q56 | **Rolling twists the body the other way than the model said, and a third as much.** In the flight of 2026-12-23 (no cable, hard smooth floor) A + B rises by 105 to 190 units for every metre forward and falls as much back; the model's number came from runs with the USB cable and had the other sign. 2.1.1 and 2.2.0 hold that share at 0 or more, so they learned nothing of it. With it, the reaction wheels can hold a line for 1 to 1.5 m, not for 3: at 0.3 m/s a straight drive of 10 s is beyond them whatever the law. A wheel that stands about 2° off upright where the robot balances would do this (its own path is then a circle of about 0.9 m). | **Open (F7), for the owner**: (a) is the drive wheel upright when the robot balances? A small weight that brings the roll balance point towards 0 (it is 3°) would lengthen every straight drive, if this is the cause. (b) Until then 2.3.0 offers both answers: a run that stops when its wheels are used up, and one that keeps its speed and lets the heading go |
 
+## Decisions of 2026-12-24 (the owner, with the order for session F9)
+
+| Decision | Done |
+|---|---|
+| "After turning away and back it stands where it started, facing exactly the same way." | CT-11 (a course), CT-24 (its place); 2.5.0. Predicted after 24 turns: 1.2° and 2 cm. [F9-LOG](../docs/firmware/F9-LOG.md), part 1 |
+| "SF-21 is not sacred. Change it as the wall needs. A robot that has fallen, is lifted or is in the air still switches its motors off." | SF-21's first clause waits while a touch at a wall is answered, 3 s at most; every other stop as it was. 04-safety, `.claude/CLAUDE.md` |
+| "After a touch it lets go, rolls back, stands, turns away and goes on. Also slow down where a wall is likely." | CT-23: the touch felt in the body's jolt; a walk beyond 1 m from home and near a place it was touched before |
+| "Home: the firmware holds the memory, not the app. Add one command, Come home." | CT-24, PR-24, command `64` with argument 0; the app's one new frame |
+| "Smooth as silk is the goal of this robot, above speed. If a slower move is clearly smoother, take the smoother one." | `scripts/silk.py`; the soft turn is the standard (CT-22), and a turn waits 1.4 to 2.9 s for its wind-up |
+| "Runs must be whole on my real floor. Start the robot crooked by up to 20 degrees." | `scripts/room.py`: 191 of 192 |
+| Space between two runs does not end the flight; Enter does nothing on a flight day; "Fly the day" says why | The app: [decision 61](../docs/development/decisions.md) |
+
+Open after F9, with the reading the code takes:
+
+| # | Requirement | Question | Reading taken in the code |
+|---|---|---|---|
+| Q75 | CT-24 | **Home's direction is the gyro's alone.** After minutes the robot is 3 to 6° off its first direction and says 3 at most. Should what it says grow with time (an honest "within"), or should a known mark on the floor correct it? | It says what it counts, and FLIGHT-3 judges it from outside. Nothing corrects the gyro's bias once it stands |
+| Q76 | CT-12, CT-22 | **The soft turn waits 1.4 to 2.9 s for its wind-up.** Flight 2's turns went 0.1° the wrong way where the model said 3 to 4: the real tyre may hold against a faster wind-up, or need none | The model's rate. If flight 3's turns creep less than 1° while winding, the wind-up can be faster (`SW_WIND`) |
+| Q77 | CT-23 | A touch moves the tyre: home's count is off by what it slipped, and the model's tyre slips little | Nothing is corrected at a touch. FLIGHT-3's run 4 measures it |
+
 ## Decisions of 2026-12-23 (the owner, with the order for session F7)
 
 | Decision | Done |

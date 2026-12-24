@@ -55,6 +55,19 @@ static inline float fw_asin(float s)
     return fw_atan2(s, rest > 0.0f ? sqrtf(rest) : 0.0f);
 }
 
+/* 2.5.0: sine and cosine of an angle in deg, of any size the heading may reach. Error below 4e-6. */
+static inline void fw_sincos(float deg, float *sine, float *cosine)
+{
+    float turns = deg * (1.0f / 360.0f), flip = 1.0f;
+    turns -= (float)fw_round(turns); /* -0.5 to 0.5 */
+    float x = turns * 6.28318531f;
+    if (x > 1.57079633f) { x = 3.14159265f - x; flip = -1.0f; }
+    else if (x < -1.57079633f) { x = -3.14159265f - x; flip = -1.0f; }
+    const float x2 = x * x;
+    *sine = x * (1.0f + x2 * (-0.166666667f + x2 * (8.33333333e-3f + x2 * (-1.98412698e-4f + x2 * 2.75573192e-6f))));
+    *cosine = flip * (1.0f + x2 * (-0.5f + x2 * (4.16666667e-2f + x2 * (-1.38888889e-3f + x2 * (2.48015873e-5f - x2 * 2.75573192e-7f)))));
+}
+
 static inline float clampf(float x, float limit) { return x > limit ? limit : x < -limit ? -limit : x; }
 
 #endif

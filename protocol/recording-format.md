@@ -91,7 +91,7 @@ the PC read them, in blocks. Steps are 5 ms apart; count them, and use `t` only 
 
 Names of frames. Both robots: `stop`, `forward_left`, `forward_right`, `back_left`, `back_right`. Unicycle: `neutral`, `start`, `forward`, `back`,
 `spin_left`, `spin_right`, `next_page`, `gains_1` to `gains_3`, `calibrate`, `factory_zero`; firmware 2.x: `show_flags`, `show_belt`, `set_belt_slack`,
-`set_belt_change`, `turn_by`, `end_turn`; firmware 2.3.0: `fetch_box`, `law_TD` (turning law T, driving law D); firmware 2.4.0: `fetch_box_S` (slot S, 0 to 5), `box_fetched`. Bicycle: `steer_left`, `steer_right`, `forward_slow`, `back_slow`. The bytes are in `hex`. `why` says in words what
+`set_belt_change`, `turn_by`, `end_turn`; firmware 2.3.0: `fetch_box`, `law_TD` (turning law T, driving law D); firmware 2.4.0: `fetch_box_S` (slot S, 0 to 5), `box_fetched`; firmware 2.5.0: `come_home`. Bicycle: `steer_left`, `steer_right`, `forward_slow`, `back_slow`. The bytes are in `hex`. `why` says in words what
 led to it ("start (Enter key)"); do not parse it.
 
 ### What happened
@@ -164,3 +164,4 @@ A new field or kind does not change `format`. A changed meaning does.
 | 1 | 2026-12-23 | new kind `fl` and `law/<session>.csv` in an export: what open firmware 2.1.1 tells of its control law. A recording without them reads as before |
 | 1 | 2026-12-23 | new kinds `bb` and `fn`: the black box and the notes of open firmware 2.3.0; new frame names `fetch_box` and `law_TD`. A recording without them reads as before |
 | 1 | 2026-12-24 | new frame names `fetch_box_0` to `fetch_box_5` and `box_fetched` (open firmware 2.4.0: the black box slot by slot). The `bb` lines are as they were |
+| 1 | 2026-12-24 | new frame name `come_home` (open firmware 2.5.0); its notes 6 to 8 (place, direction, home reached) are `fn` lines as the others |

@@ -101,6 +101,9 @@ open_firmware:
     fetch_box_slot: {command: "62", slots: [0, 1, 2, 3, 4, 5]}
     box_fetched: "79 78 62 00 FD EE 0A 0D"
     law: {command: "63", turning: [0, 1, 2, 3], driving: [0, 1, 2, 3]}  # argument turning * 16 + driving; RAM only; a flight pattern, in a supervised run, standing
+    # Open firmware 2.5.0 on (the owner's order F9, 2026-12-24): "come home". The robot itself holds the place and the direction its hands let it go in;
+    # it turns towards that place, drives there and turns to that direction. In a supervised run, standing, stick released; a direction ends it.
+    come_home: "79 78 64 00 00 6E 0A 0D"
   never: [command 22, command 23, command 24, command 30 (saves), command 32, command 40, command 50 (writes flash)]
 
 transport:

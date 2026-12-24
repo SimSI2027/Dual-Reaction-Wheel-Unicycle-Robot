@@ -35,6 +35,7 @@ bool control_calibrate(void) { return false; }
 bool control_turning(void) { return false; }
 bool control_calibrating(void) { return false; }
 bool control_choose(uint8_t turn_variant, uint8_t drive_variant) { return turn_variant == 0u && drive_variant == 0u; }
+bool control_home(void) { return false; }
 void control_variants(uint8_t *turn_variant, uint8_t *drive_variant) { *turn_variant = *drive_variant = 0; }
 void control_told(control_told_t *out) { memset(out, 0, sizeof *out); out->grip = 80; out->strength = 50; }
 

@@ -37,6 +37,10 @@ A scenario (JSON, scenarios/*.json):
                                                    It stops dead there and is free again as soon as the motor pulls it back (notes: "wall_hits", the times)
               soft: deg/s2 a metre                 not the wheel but the body's front meets it, and it gives like a cushion: the body is pushed back by so much for
                                                    each metre it is in, and by soft / 8 for each m/s it still goes in
+              hard: deg/s for a count a tick       (room and wall; 2.5.0) a wall as flight 2 met it (plant_port.c): the tyre stops, the motor runs on through the belt's
+                                                   slack, and what the tight belt then denies it throws the body back by so much (HARD_WALL is what flight 2 fits)
+              carpet: [m, resist, ridge]           (room; 2.5.0) a carpet from so far to the left of the middle on: so much rolling resistance on it (deg), and its
+                                                   edge a ridge so steep (deg) over CARPET_EDGE metres. heading: deg the robot faces to the left of the room's long way
         roam  legs: [m ahead and back, m sideways], speed (the app's roam mode, as a stand-in here; 2.3.0): drive ahead until the firmware says it felt a wall
               (flag 4096) or the leg's seconds are over, release, wait for it to stand, turn 90 deg, drive on; forever
         stub  fly_a, fly_b, drive                   what the control stand-in asks for (ignored once there is a control law)
@@ -150,6 +154,13 @@ class Record:
         return range(max(0, round(t0 / DT)), min(len(self.t), round(t1 / DT)))
 
 
+HARD_WALL = 12.0     # deg/s for each count a tick: flight 2's two walls (0.24 and 0.31 m/s: the body thrown back at 150 to 200 deg/s, 30 ms after the touch)
+CARPET_EDGE = 0.03   # m: how wide the ridge at a carpet's edge is
+WALL_HOLDS_WITHIN = 150.0  # counts (1 cm) from a hard wall: there the wall holds the body as well ...
+WALL_LEANS = 4.0           # ... from so many degrees of lean towards it on ...
+WALL_STIFF, WALL_DAMPS = 2000.0, 60.0  # ... with so much (deg/s2 a degree, and for each deg/s it still comes)
+
+
 def worlds_drive_sign() -> int:
     """+1 if a positive drive command rolls the wheel towards positive counts (it does; kept in one place for the wall)"""
     return 1
@@ -185,7 +196,7 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
     pending, link, angle, angle_until, fault, frozen, battery = bytearray(), True, None, 0.0, "none", None, 24000
     ended_at, fault_from, every, skip, a_false = None, 0, 1, 1, {}
     queue, then, next_turn, last_tick = None, 0.0, 0, None
-    rolled, walls, at_wall, roam, soft, room = 0, [None, None], 0, None, None, None
+    rolled, walls, at_wall, roam, soft, room, hard = 0, [None, None], 0, None, None, None, None
     pattern = None
 
     def sent(name: str, value=None) -> None:
@@ -236,11 +247,12 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
             elif do == "wall":
                 walls = [None if a.get(side) is None else rolled + sign * a[side] / worlds.METRES_PER_DRIVE_COUNT for side, sign in (("ahead", 1), ("behind", -1))]
                 rec.notes["wall_hits"] = []
-                soft = a.get("soft")
+                soft, hard = a.get("soft"), a.get("hard")
             elif do == "room":
-                room = {"half": (a["long"] / 2 - a.get("body", 0.1), a["wide"] / 2 - a.get("body", 0.1)), "at": list(a.get("start", (0.0, 0.0))), "yaw0": None, "path": []}
+                room = {"half": (a["long"] / 2 - a.get("body", 0.1), a["wide"] / 2 - a.get("body", 0.1)), "at": list(a.get("start", (0.0, 0.0))), "yaw0": None, "path": [],
+                        "heading": a.get("heading", 0.0), "carpet": a.get("carpet")}
                 rec.notes["wall_hits"], rec.notes["room"] = [], room
-                soft = a.get("soft")
+                soft, hard = a.get("soft"), a.get("hard")
             elif do == "roam":
                 roam = {"legs": a["legs"], "leg": 0, "state": "drive", "until": t + a.get("seconds", 12.0), "seconds": a.get("seconds", 12.0), "bumps": [], "turns": []}
                 rec.notes["roam"] = roam
@@ -249,7 +261,7 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                 sent("forward")
             elif do == "pattern":
                 # a test pattern as the app plays it (SafetyController.Pattern.cs): steps {"stand": s}, {"law": turning * 16 + driving}, {"turn": deg},
-                # {"go": s, "angle": joystick angle, "name": the frame's name}, {"roam": s}. It ends with the app's stop.
+                # {"go": s, "angle": joystick angle, "name": the frame's name}, {"roam": s}, {"home": 1}. It ends with the app's stop.
                 pattern = {"steps": a["steps"], "at": 0, "since": t, "begun": False, "laws": (0, 0), "asked": 0.0}
                 rec.notes["pattern_state"] = pattern
             elif do == "stub":
@@ -295,6 +307,23 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                     if waited > 75.0:                                     # the app: "test pattern stuck", and it stops the run
                         pattern["ended"] = ("stuck", pattern["at"], t)
                         pending += key(2)
+                elif "home" in step:                                      # 2.5.0: "Come home" (command 64); the app waits for flag 16384 to go out
+                    homing = bool(rec.flags[-1] & 16384)
+                    if not pattern["begun"]:
+                        if waited >= 0.2 and not turning and not bumped:
+                            pending += command(0x64, 0)
+                            pattern["begun"], pattern["asked"], pattern["homing"], pattern["asks"] = True, t, False, 1
+                            sent("come_home")
+                    elif not pattern["homing"] and not homing and t - pattern["asked"] > 1.0 and pattern["asks"] < 5:
+                        pending += command(0x64, 0)                       # not taken (it still rolled, or a turn was under way): asked again, as the app does
+                        pattern["asked"], pattern["asks"] = t, pattern["asks"] + 1
+                        sent("come_home")
+                    else:
+                        pattern["homing"] = pattern["homing"] or homing
+                        over = t - pattern["asked"] > 0.6 and not homing and not turning and (pattern["homing"] or pattern["asks"] >= 5)
+                    if waited > 75.0:
+                        pattern["ended"] = ("stuck", pattern["at"], t)
+                        pending += key(2)
                 elif "go" in step:
                     if not pattern["begun"] and waited < 10.0 and max(abs(x) for x in rec.wheels[-1][:2]) >= TURN_READY:
                         pass                                              # the app: a drive of a flight pattern waits for calm reaction wheels, 10 s at most
@@ -310,7 +339,8 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                         sent("neutral")
                 elif "roam" in step:
                     if not pattern["begun"]:
-                        roam = {"legs": [8.0, 2.5], "leg": 0, "state": "drive", "until": t + 8.0, "seconds": 8.0, "bumps": [], "turns": [],
+                        legs = step.get("legs", [8.0, 2.5])                # seconds of the long and the short leg ({"roam": s, "legs": [5, 5]}: the app's, from flight 2 on)
+                        roam = {"legs": legs, "leg": 0, "state": "drive", "until": t + legs[0], "seconds": legs[0], "bumps": [], "turns": [],
                                 "ready": 80}
                         rec.notes["roam"], pattern["begun"] = roam, True
                         angle, angle_until = 270, 1e9
@@ -395,7 +425,7 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
         if room is not None:  # where the wheel stands in the room, and how far its walls are along the way it faces
             if room["yaw0"] is None:
                 room["yaw0"] = s["yaw"]
-            faces = math.radians(s["yaw"] - room["yaw0"])
+            faces = math.radians(s["yaw"] - room["yaw0"] + room["heading"])
             way = (math.cos(faces), math.sin(faces))
             for i in (0, 1):
                 room["at"][i] += encoders[2] * worlds.METRES_PER_DRIVE_COUNT * way[i]
@@ -404,7 +434,23 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
             walls = [rolled + max(0.0, reach[0]) / worlds.METRES_PER_DRIVE_COUNT, rolled - max(0.0, reach[1]) / worlds.METRES_PER_DRIVE_COUNT]
             if k % 20 == 0:
                 room["path"].append((t, room["at"][0], room["at"][1], math.degrees(faces)))
-        if room is not None and soft is not None:  # cushions all round: each pushes the body back into the room, by how deep it is in and how fast it comes
+            if room["carpet"] is not None:  # the carpet beside the floor: more to roll against, and a ridge at its edge, up towards the carpet
+                edge, resist, ridge = room["carpet"]
+                over = room["at"][1] - edge
+                w.set(resist=resist if over > 0.0 else 0.0, slope=ridge * way[1] if abs(over) < CARPET_EDGE / 2 else 0.0)
+        if hard is not None and (walls[0] is not None or walls[1] is not None):  # 2.5.0: the wall as flight 2 met it
+            side = w.walls(-1.0 if walls[0] is None else max(0.0, walls[0] - rolled), -1.0 if walls[1] is None else max(0.0, rolled - walls[1]), hard)
+            # the wall holds the body too: it meets the frame above the axle (flight 2: thrown back at the speed it came with over 8 cm), so nothing falls through it
+            for near, way_there in ((walls[0], 1.0), (walls[1], -1.0)):
+                if near is not None and abs(near - rolled) < WALL_HOLDS_WITHIN:
+                    leans = way_there * s["pitch"] - WALL_LEANS
+                    if leans > 0.0:
+                        comes = way_there * (s["pitch"] - rec.truth[-2][1]) / DT if len(rec.truth) > 1 else 0.0
+                        w.push(0.0, -way_there * (WALL_STIFF * leans + WALL_DAMPS * max(0.0, comes)), 0.0, DT)
+            if side and at_wall != side:
+                rec.notes["wall_hits"].append(t)
+            at_wall = side
+        elif room is not None and soft is not None:  # cushions all round: each pushes the body back into the room, by how deep it is in and how fast it comes
             push, speed = 0.0, encoders[2] * worlds.METRES_PER_DRIVE_COUNT / DT
             for i in (0, 1):
                 deep = abs(room["at"][i]) - room["half"][i]

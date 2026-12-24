@@ -14,7 +14,7 @@
 enum {
     CC_TURN = 0x10, CC_TURN_END = 0x11, CC_CALIBRATE = 0x20, CC_ROLL_ZERO = 0x22, CC_PITCH_ZERO = 0x23, CC_ADOPT = 0x24,
     CC_SAVE = 0x30, CC_DEFAULTS = 0x32, CC_FEATURES = 0x40, CC_UPDATE = 0x50, CC_PAGE_5 = 0x60, CC_PAGE_6 = 0x61,
-    CC_BLACKBOX = 0x62, CC_VARIANT = 0x63,
+    CC_BLACKBOX = 0x62, CC_VARIANT = 0x63, CC_HOME = 0x64,
     VV_CALIBRATE = 0xC1, VV_FACTORY_ZERO = 0xC2
 };
 
@@ -133,6 +133,8 @@ static bool run_command(uint8_t cc, int16_t arg, sup_t *sup)
         return arg >= 0 && motors_off(sup) && bb_fetch((uint16_t)arg);
     case CC_VARIANT:  /* PR-23: RAM only; with the motors off, or standing between two moves with the stick released */
         return arg >= 0 && arg <= 0xFF && (motors_off(sup) || running_released(sup)) && control_choose((uint8_t)(arg >> 4), (uint8_t)(arg & 15));
+    case CC_HOME:     /* PR-24 (2.5.0): come home; standing, the stick released, no turn that was asked for under way */
+        return arg == 0 && running_released(sup) && !control_calibrating() && control_home();
     case CC_UPDATE:
         if (arg != ARG_UPDATE || !sup_may_enter_update(sup)) { return false; }
         st.reset_request = ARG_UPDATE;

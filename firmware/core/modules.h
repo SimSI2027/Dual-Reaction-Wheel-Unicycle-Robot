@@ -96,6 +96,7 @@ void control_init(void);
 void control_step(const control_in_t *in, control_out_t *out);
 bool control_turn_by(int16_t tenths_of_degree);   /* command 10; false = not taken */
 bool control_turn_end(void);                      /* command 11 */
+bool control_home(void);                          /* 2.5.0, command 64: come home; false = not now */
 bool control_calibrate(void);                     /* C1, command 20 */
 bool control_turning(void);                       /* a turn by angle or a burst is in progress */
 bool control_calibrating(void);
@@ -120,8 +121,8 @@ typedef struct {
 void control_told(control_told_t *out);
 /* 2.3.0 (PR-23): which of the turning and the driving laws aboard is used; RAM only, back to 0 at power-on. Taken with the motors off, or
    while it stands between two moves. false: not now, or no such variant. */
-#define TURN_VARIANTS  4u            /* 0 wound up (2.2.0's), 1 at once, 2 rolling to and fro, 3 kept */
-#define DRIVE_VARIANTS 4u            /* 0 a walk (2.2.0's, 8 counts a tick), 1 a stride (16), 2 a run (23), 3 a run that leans into its curves */
+#define TURN_VARIANTS  4u            /* 2.5.0: 0 soft (the standard), 1 brisk, 2 and 3 as 1. (2.4.0: kept; rolling; soft; soft and rolling. 2.3.0: wound up; at once; rolling; kept) */
+#define DRIVE_VARIANTS 4u            /* 0 a walk (8 counts a tick), 1 a dash (2.4.0; 2.3.0: a stride), 2 a run that holds its line, 3 a run that keeps its speed */
 bool control_choose(uint8_t turn_variant, uint8_t drive_variant);
 void control_variants(uint8_t *turn_variant, uint8_t *drive_variant);
 
@@ -213,7 +214,10 @@ typedef struct {
     control_told_t told;             /* filled in the ticks in which fast_law_due() says so */
 } fast_in_t;
 /* 2.3.0: a note for the app among the fast data (start byte 0xC4): a variant was chosen, a wall was felt, the robot stands again after one. Only while the fast data is on. */
-enum { NOTE_VARIANTS = 1, NOTE_BUMP = 2, NOTE_BACK = 3, NOTE_HEADING_LET_GO = 4, NOTE_SPENT = 5 };
+enum { NOTE_VARIANTS = 1, NOTE_BUMP = 2, NOTE_BACK = 3, NOTE_HEADING_LET_GO = 4, NOTE_SPENT = 5,
+       NOTE_PLACE = 6,   /* 2.5.0, once a second while it runs: a, b = where the wheel stands from home, cm ahead and cm to the left, as home faces */
+       NOTE_FACES = 7,   /* ... and in the other half second: a = 0.1 deg it faces away from home's direction (left positive), b = 0.1 deg its course does */
+       NOTE_HOME = 8 };  /* it has come home: a = mm from home, b = 0.1 deg from home's direction, both as the robot counts them */
 bool     fast_note(uint32_t tick, uint8_t what, uint8_t turn_variant, uint8_t drive_variant, int16_t a, int16_t b); /* false: no room, or off */
 void     fast_init(void);
 bool     fast_law_due(uint32_t tick);               /* this tick's slow frame is the law's (kind 3), not the state */

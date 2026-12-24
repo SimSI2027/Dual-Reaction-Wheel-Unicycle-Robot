@@ -152,7 +152,7 @@ static void cal_block_done(const view_t *v)
 
 static void calibrate(const view_t *v, bool still)
 {
-    if (!v->joy.released || control_turning()) { zero_abort(); }
+    if (!v->joy.released || (control_turning() && !turn_own())) { zero_abort(); }
     if (!cal.active) { return; }
     if (++cal.ticks > CAL_TICKS) { cal_end(3, 0.0f, 0.0f); return; }
     if (!still) { cal.blocks = cal.in_block = 0; return; }

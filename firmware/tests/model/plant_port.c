@@ -70,7 +70,14 @@ typedef struct {
     double hands[3], grip[3]; /* dyn.hand(): Hz (0 = a clamp), damping ratio, play in deg; the angles where they took it */
     int32_t gripped;
     int32_t t, held, block_a, block_b, block_c, fallen; /* held: 0, 1 = on the floor, 2 = in the air */
+    /* A hard wall (flight 2, 2026-12-24), only with the belt: counts the tyre may still roll ahead and behind; kick <= 0: no wall. At the wall the tyre stops
+       (it is squashed for WALL_SQUASH s), the motor runs on through the belt's slack, and what the tight belt then denies the motor throws the body back. */
+    double wall_ahead, wall_behind, wall_kick;
+    int32_t wall_touched; /* +1, -1: the tyre is at that wall in this tick */
 } port_t;
+#define WALL_SQUASH 0.020 /* s: the tyre comes to rest */
+#define WALL_GIVES  110.0 /* counts the motor still turns before the belt is tight against the standing tyre (flight 2: 30 ms at 20 counts a tick) */
+#define WALL_BELT   0.008 /* s: the tight belt stops the motor */
 
 int32_t port_size(void) { return (int32_t)sizeof(port_t); }
 int32_t port_params(void) { return (int32_t)(sizeof(params_t) / sizeof(double)); }
@@ -236,12 +243,23 @@ static double belt_substep(port_t *w, double u, double h, double block, double *
         }
     }
     w->vm *= 1 - block;
+    const double at = w->wall_kick > 0 ? (w->wall_ahead <= 0 ? 1.0 : w->wall_behind <= 0 ? -1.0 : 0.0) : 0.0;
+    if (at != 0 && w->vm * at > 0) { w->vm *= exp(-h / WALL_SQUASH); w->wall_touched = (int32_t)at; }
     w->gap += (w->v - w->vm) * h / DT;
     double over = (fabs(w->gap) > half ? w->gap - sign(w->gap) * half : 0.0) * (1 - block);
-    w->vm += over * DT / h;
-    w->gap = clip(w->gap, -half, half);
+    if (at != 0 && over * at > 0) { /* the tyre cannot go on: the belt tightens, the motor is stopped by it, and the body takes what the motor is denied */
+        const double deny = clip(over * at / WALL_GIVES, 0, 1), before = w->v;
+        w->v = w->vm + (w->v - w->vm) * exp(-h * deny * deny / WALL_BELT);
+        load += w->wall_kick * (before - w->v) / h;
+        w->gap = clip(w->gap, -half - 1.5 * WALL_GIVES, half + 1.5 * WALL_GIVES);
+        w->wall_touched = (int32_t)at;
+    } else {
+        w->vm += over * DT / h;
+        w->gap = clip(w->gap, -half, half);
+    }
     double nvb = w->vb + (w->vm - w->vb) * (1 - exp(-h / max(P->stretch, 1e-5))), am = (nvb - w->vb) / h;
     w->vb = nvb;
+    if (w->wall_kick > 0) { w->wall_ahead -= nvb * h / DT; w->wall_behind += nvb * h / DT; }
     *more = P->cv * nvb - load;
     if (P->tyre_most != 0) { /* dyn.tyre() */
         const double end = sign(w->v) * P->tyre_reach;
@@ -481,6 +499,19 @@ void port_push(port_t *w, double roll, double pitch, double yaw, int32_t ticks)
 void port_set(port_t *w, int32_t held, int32_t block_a, int32_t block_b, int32_t block_c, double floor)
 {
     w->held = held; w->block_a = block_a; w->block_b = block_b; w->block_c = block_c; w->floor = floor;
+}
+
+/* A hard wall: counts the tyre may still roll ahead and behind (negative: none there), and how hard the denied motor throws the body, deg/s for each count a tick.
+   Returns whether the tyre was at a wall since the last call. */
+int32_t port_walls(port_t *w, double ahead, double behind, double kick);
+int32_t port_walls(port_t *w, double ahead, double behind, double kick)
+{
+    const int32_t touched = w->wall_touched;
+    w->wall_ahead = ahead < 0 ? 1e12 : ahead;
+    w->wall_behind = behind < 0 ? 1e12 : behind;
+    w->wall_kick = kick;
+    w->wall_touched = 0;
+    return touched;
 }
 
 /* What is under the drive wheel (dyn.ground): rolling resistance and slope, deg. */

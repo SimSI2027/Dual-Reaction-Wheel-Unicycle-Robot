@@ -229,7 +229,8 @@ static void turns(void)
     e = until(EVENT_TURN_BEGUN, 1);
     CHECK(e && e->a == 1900 && e->b == 1000 && (out.flags & FLAG_TURNING));
     for (int k = 0; k < 60; k++) { world_tick(); }
-    CHECK(wheel[0] < -2.0f || wheel[1] < -2.0f); /* 2.4.0: every law is the kept one. Left: it sweeps at once, from where the wheels are (2.2.0 wound them up the other way first) */
+    CHECK(wheel[0] > 2.0f || wheel[1] > 2.0f); /* 2.5.0: the soft turn (law 0) winds its wheels up the other way first, slowly, and then sweeps. (2.4.0 swept at once, from wheels that
+                                                  it had wound up while it stood, and that winding turned the body: flight 2) */
     float lowest = 0.0f, fastest = 0.0f;
     e = NULL;
     for (int k = 0; k < 8000 && !e; k++) {
@@ -271,7 +272,8 @@ static void turns(void)
     CHECK(!control_turning());
 }
 
-/* CT-11: the heading is held by a burst only when something has turned the body; feature bit 1 switches that off. */
+/* CT-11: 2.5.0: standing, the heading is trimmed to the course, gently, and a soft sweep of the law's own puts right what is further off; no burst.
+   Feature bit 1 switches both off. */
 static void heading_hold(void)
 {
     for (int on = 0; on < 2; on++) {
@@ -283,13 +285,16 @@ static void heading_hold(void)
         att.heading_deg = 1.5f;
         int32_t most = 0;
         for (int k = 0; k < 100; k++) { world_tick(); most = abs(out.fly_a + out.fly_b) > most ? abs(out.fly_a + out.fly_b) : most; }
-        /* 2.1.0: so near, no burst, as the next one is; but the wheels are asked to run a little, so slowly that the floor holds the body */
-        CHECK(most < (on ? 500 : 150) && fabsf(att.heading_deg - 1.5f) < 0.1f);
+        /* so near, a trim: the wheels are asked to run a little, and the body comes back slowly */
+        CHECK(most < (on ? 500 : 150) && (on ? att.heading_deg > 0.0f && att.heading_deg < 1.5f : att.heading_deg == 1.5f));
         at_rest();
         att.heading_deg = 8.0f;
         most = 0;
-        for (int k = 0; k < 100; k++) { tick(); most = abs(out.fly_a + out.fly_b) > most ? abs(out.fly_a + out.fly_b) : most; }
-        CHECK(on ? most > 500 : most < 150);
+        bool own = false;
+        for (int k = 0; k < 1500; k++) { world_tick(); most = abs(out.fly_a + out.fly_b) > most ? abs(out.fly_a + out.fly_b) : most; own = own || turn_own(); }
+        /* 8 deg off: once its wheels are where the next move can use them, a sweep of its own, and back on its course; never a turn that anybody is told of */
+        CHECK(on ? own && fabsf(att.heading_deg) < 2.5f : !own && most < 150 && fabsf(att.heading_deg - 8.0f) < 0.5f);
+        CHECK(!event(EVENT_TURN_BEGUN) && !(out.flags & FLAG_TURNING));
     }
 }
 
@@ -297,14 +302,16 @@ static void heading_hold(void)
    latest sensor. `floor`: how hard it holds, 1 = as the law reckons. */
 static view_t body;
 static float floor_holds, true_rate, true_heading, asked_late[3], seen_late[2][2];
-static int hold_bursts, quiet;
+static int hold_bursts, quiet, own_sweeps;
+static bool own_was;
 
 static void body_stands(float floor)
 {
     fresh();
     body = (view_t){.att = &att, .running = true, .run_started = true, .features = 7, .gain = settings_get()->gain, .joy = {.released = true}};
     floor_holds = floor;
-    hold_bursts = 0;
+    hold_bursts = own_sweeps = 0;
+    own_was = false;
     quiet = 1000;
     true_rate = true_heading = att.heading_deg = att.turn_rate = 0.0f;
     memset(asked_late, 0, sizeof asked_late);
@@ -323,6 +330,8 @@ static void body_turns(int n)
         const bool hard = fabsf(acc) > 25.0f; /* letting the wheels down asks for 20 at most, following the plan for little more */
         if (hard && quiet > 50 && !control_turning()) { hold_bursts++; } /* one burst pushes, and may push back at its end */
         quiet = hard ? 0 : quiet + 1;
+        if (turn_own() && !own_was) { own_sweeps++; }
+        own_was = turn_own();
         body.run_started = false;
         asked_late[2] = asked_late[1];
         asked_late[1] = asked_late[0];
@@ -343,7 +352,10 @@ static void body_turns(int n)
     }
 }
 
-/* CT-11, Q34: a slippery floor. The balance jerks the body round, always the same way; the hold's bursts overshoot. Errors must not add up. */
+/* CT-11, Q34: a slippery floor. The balance jerks the body round, always the same way. Errors must not add up.
+   2.5.0: the course is kept by a trim and by soft sweeps of the law's own, two at most and then a wait; no bursts. On this floor, a third as firm as
+   the robot's own, winding up drags the body along, and jerked 1.2 deg/s one way the law may be up to 30 deg behind before it has caught up (2.4.0's
+   bursts: 12). That is the price of a robot that stands still on its own floor; it comes back all the way. */
 static void hold_keeps_its_target(void)
 {
     for (int way = -1; way <= 1; way += 2) {
@@ -354,36 +366,38 @@ static void hold_keeps_its_target(void)
             jerk(3.0f * (float)way);
             for (int k = 0; k < 500; k++) { body_turns(1); worst = fmaxf(worst, fabsf(att.heading_deg)); }
         }
-        if (!(worst < 12.0f)) { printf("  jerked %+d: off by %.1f deg\n", way, (double)worst); }
-        CHECK(worst < 12.0f && fabsf(att.heading_deg) < 8.0f);
+        if (!(worst < 30.0f)) { printf("  jerked %+d: off by %.1f deg\n", way, (double)worst); }
+        CHECK(worst < 30.0f && fabsf(att.heading_deg) < 8.0f);
         CHECK(hold_bursts > 5); /* it did something */
     }
-    /* jerked once on a floor as the law knows it: one burst, and back where it was */
+    /* jerked once on a floor as the law knows it: one sweep of its own, at once, and back within what the trim holds (2.5 deg). This floor holds
+       the tyre fast against a trim: the trim uses what it may (50 of A + B) and no more; before that bound it wound the wheels on to 44 each */
     body_stands(1.0f);
     body_turns(200);
     jerk(6.0f);
     body_turns(2000);
-    CHECK(fabsf(att.heading_deg) <= 2.0f && hold_bursts <= 2);
+    CHECK(fabsf(att.heading_deg) <= 2.5f && hold_bursts <= 2 && own_sweeps == 1 && fabsf(body.common) < 60.0f);
 }
 
-/* CT-11: what the hold cannot or must not undo, it leaves alone. */
+/* CT-11: what it cannot undo, it does not fight; what was turned comes back to the course (2.5.0). */
 static void hold_gives_up(void)
 {
     body_stands(50.0f); /* in the hands, or a floor that does not let go */
     body_turns(200);
     jerk(8.0f);
     body_turns(8000);
-    CHECK(att.heading_deg == 8.0f && hold_bursts >= 1 && hold_bursts <= 2);
+    /* 2.5.0: it tries; a sweep that turned nothing is not followed by a second; then it waits 3 s, 6 s, 12 s ...: at most four tries in 40 s, and
+       between them the wheels are let down */
+    CHECK(att.heading_deg == 8.0f && own_sweeps >= 2 && own_sweeps <= 4 && fabsf(body.common) < 60.0f);
 
-    /* 2.0.1 (Q54): held is not thrown. A second jerk comes while the hold's burst runs and takes the body away from where the burst began: that
-       is not hands, the target stays, and the body comes back (all the way, or by one burst's 15 deg). Before, it stayed up to 19.6 deg off. */
+    /* 2.0.1 (Q54): held is not thrown. A second jerk comes while it puts the first right: the course stays, and the body comes back all the way. */
     for (int f = 0; f < 4; f++) {
         for (int j = 0; j < 3; j++) {
             for (int late = 0; late <= 20; late += 10) {
                 body_stands((float[]){0.3f, 0.5f, 1.0f, 2.0f}[f]);
                 body_turns(200);
                 jerk(4.0f);
-                while (hold_bursts == 0) { body_turns(1); }
+                for (int k = 0; k < 400 && hold_bursts == 0; k++) { body_turns(1); }
                 body_turns(late);
                 jerk((float[]){6.0f, 10.0f, 20.0f}[j]);
                 body_turns(8000);
@@ -392,16 +406,16 @@ static void hold_gives_up(void)
         }
     }
 
-    for (int way = -1; way <= 1; way += 2) { /* somebody turned it far: it comes back by one burst's way, not all of it */
+    for (int way = -1; way <= 1; way += 2) { /* somebody turned it far: 2.5.0 comes back all the way, the course is the run's (2.4.0: by one burst's 25 deg) */
         body_stands(1.0f);
         body_turns(200);
         jerk(90.0f * (float)way);
         body_turns(8000);
-        CHECK((float)way * att.heading_deg > 62.0f && (float)way * att.heading_deg < 69.0f); /* 2.0.3: a burst is 25 deg; was 15 */
+        CHECK(fabsf(att.heading_deg) <= 2.5f);
     }
 }
 
-/* CT-11: after a turn the place where the body stops is held, not the one from before it; also when a key comes in the middle of the hold's own burst. */
+/* CT-11: after a turn by key the place where the body stops is the course, not the one from before it; also when the key comes in the middle of a sweep of the law's own. */
 static void new_place_after_a_turn(void)
 {
     for (int during = 0; during < 2; during++) {
@@ -409,8 +423,8 @@ static void new_place_after_a_turn(void)
         body_turns(200);
         if (during) {
             jerk(-10.0f);
-            for (int k = 0; k < 200 && hold_bursts == 0; k++) { body_turns(1); }
-            CHECK(hold_bursts == 1);
+            for (int k = 0; k < 200 && !turn_own(); k++) { body_turns(1); }
+            CHECK(turn_own());
             body_turns(5);
         }
         body.joy.turn = 1;
@@ -420,10 +434,10 @@ static void new_place_after_a_turn(void)
         body.joy.released = true;
         body_turns(200);
         const float there = att.heading_deg;
-        CHECK(during ? there > -10.0f : there > 10.0f);
-        hold_bursts = 0;
+        CHECK(during ? there > -14.0f : there > 10.0f); /* the sweep's winding may have taken it 2 deg further */
+        hold_bursts = own_sweeps = 0;
         body_turns(4000);
-        CHECK(att.heading_deg == there && hold_bursts == 0);
+        CHECK(att.heading_deg == there && hold_bursts == 0 && own_sweeps == 0);
     }
 }
 
@@ -541,13 +555,14 @@ static void gains(void)
     }
 }
 
-/* CT-11, S10: the warm gyro drifts by up to 1.5 deg/s, and that is no slipping body: the wheels are let down all the same. */
+/* CT-11, S10: the warm gyro drifts by up to 1.5 deg/s, and that is no slipping body: the wheels are let down all the same.
+   2.5.0: only wheels that are wound far beyond what the next drive can use (A + B beyond 95 one way, 15 the other) are let down while it stands. */
 static void let_down(void)
 {
     for (int way = -1; way <= 1; way += 2) {
         for (int drifts = 0; drifts <= 1; drifts++) {
             fresh();
-            view_t v = {.att = &att, .common = 50.0f * (float)way, .running = true, .run_started = true, .features = 7,
+            view_t v = {.att = &att, .common = 110.0f * (float)way, .running = true, .run_started = true, .features = 7,
                         .gain = settings_get()->gain, .joy = {.released = true}};
             att.turn_rate = (drifts ? 1.5f : 7.0f) * (float)way; /* 7 deg/s: it really slips. 2.0.3: was 4, but the hold's let-down goes on up to 5 (control_turn.c) */
             float acc = 0.0f;

@@ -36,6 +36,9 @@ static uint8_t chosen_turn, chosen_drive;
 static uint16_t fetched;
 static bool box_recording;
 bool control_choose(uint8_t tv, uint8_t dv) { choose_calls++; if (tv >= TURN_VARIANTS || dv >= DRIVE_VARIANTS || turning) { return false; } chosen_turn = tv; chosen_drive = dv; return true; }
+static int home_calls;
+static bool home_refuses;
+bool control_home(void) { home_calls++; return !home_refuses && !turning; }
 bool bb_fetch(uint16_t which) { fetch_calls++; if (box_recording || (which > 5u && which != BB_FETCH_ALL && which != BB_FETCH_STOP)) { return false; } fetched = which; return true; }
 
 static const sup_boot_t BOOT_OK = {.sensor_ok = true, .storage_ok = true, .clock_ok = true};
@@ -346,6 +349,24 @@ static void test_black_box_and_variants(void)
     CHECK_EQ(commands_state()->flags & FLAG_UNSAVED_CHANGES, 0);
 }
 
+/* PR-24 (2.5.0): come home. Only in a run, standing with the stick released; no argument but 0; the law may say no. */
+static void test_come_home(void)
+{
+    ready(); home_calls = 0; home_refuses = false;
+    command(0x64, 0); expect(0x64, 0, false); CHECK_EQ(home_calls, 0);  /* the motors are off: there is no home yet */
+    lying_still(); command(0x64, 0); expect(0x64, 0, false); CHECK_EQ(home_calls, 0);
+    running(); command(0x64, 0); expect(0x64, 0, true); CHECK_EQ(home_calls, 1);
+    command(0x64, 1); expect(0x64, 1, false); CHECK_EQ(home_calls, 1);  /* no other argument */
+    command(0x64, 0x00FF); expect(0x64, 0x00FF, false); CHECK_EQ(home_calls, 1);
+    joystick(0x01, 0x0E); tick();                                       /* 270: forward. Not in a drive: the stick is the owner's */
+    command(0x64, 0); expect(0x64, 0, false); CHECK_EQ(home_calls, 1);
+    joystick(0xFF, 0xFF); tick();
+    home_refuses = true; command(0x64, 0); expect(0x64, 0, false); CHECK_EQ(home_calls, 2); /* the law says no: a turn, a wall, already on its way */
+    home_refuses = false; command(0x64, 0); expect(0x64, 0, true);
+    CHECK_EQ(sup.mode, MODE_RUNNING);
+    CHECK_EQ(commands_state()->flags & FLAG_UNSAVED_CHANGES, 0);
+}
+
 /* PR-18: page 6, the drive belt */
 /* PR-19: the fast data comes on by a second command 60 within a second, while page 5 is shown, and by nothing else. */
 static void test_fast_data(void)
@@ -476,6 +497,7 @@ int main(void)
     test_page_5_and_flag_128();
     test_fast_data();
     test_black_box_and_variants();
+    test_come_home();
     test_page_6();
     test_settings_frame();
     return t_done("commands");
