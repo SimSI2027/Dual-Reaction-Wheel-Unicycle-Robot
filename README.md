@@ -8,6 +8,7 @@
 </a>
 
 **[Drive it in your browser](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/)**: the robot's own firmware on a model fitted to the real one, and replays of real runs. Nothing to install.
+**[Use the app in your browser](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/app/)**: Balance Control, the Windows app, with that firmware behind it: let go, drive, come home, fly a whole flight day, replay flight 2.
 
 A robot that stands on one wheel and keeps itself upright with two reaction wheels, and everything to watch it, drive it and understand it: a Windows app, a Python toolkit, an open firmware, the protocol and the recordings.
 A self-balancing bicycle with one reaction wheel is the second supported robot.

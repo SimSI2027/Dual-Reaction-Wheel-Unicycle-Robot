@@ -8,7 +8,8 @@
 | `sim/sim.c` | the way into the WebAssembly: the open firmware's C files and the fitted plant (`firmware/tests/model/plant_port.c`), both unchanged. One file for each version, today's from the working tree, the older ones from their own commits (`firmware/scripts/versions.py`), all on the same plant |
 | `build.py` | makes `dist/`: compiles with zig, copies three.js and `model/export/robot.glb`, packs six runs of the [data pack](../docs/research/data-pack) |
 | `check.py`, `check.mjs` | plays one run in the firmware's own test harness and in the page's robot and compares every step, for every version, and the page's measures with `smoothness.py`'s (Windows only, the file says why); then drives, turns and pushes ten robots |
-| `look.mjs` | opens the page in Chrome or Edge and uses it; plays what it saw again outside the browser and compares every step drawn. `node web/look.mjs - <folder>` also takes pictures; with an address it tries the published page |
+| `look.mjs` | opens both pages in Chrome or Edge and uses them; plays what it saw again outside the browser and compares every step drawn. `node web/look.mjs - <folder>` also takes pictures; with an address it tries the published page; a third word, `demo` or `app`, tries one page only |
+| `site/app/` | **the app in the browser**, `/app/` on the same site: see below |
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r web/requirements.txt
@@ -25,5 +26,28 @@ node web/look.mjs
 
 **The page's robot** (`build.py`, `robot()`) is, since F7, the robot as it runs now: without its USB cable, on the hard and smooth floor of the flight of 23 December 2026
 (the middle of `firmware/scripts/motion.py`'s `flight_robot`). Before, it was the robot of the days with the cable in, which turns 40 to 160° in a drive of 8 s.
+
+## The app in the browser (`site/app/`, W1)
+
+**<https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/app/>**: Balance Control, the Windows app, for anyone, with nothing installed. Behind it runs what the demo page has: today's firmware
+(`robot.wasm`) on the fitted robot. There is no second simulator, and nothing moves the body but the firmware's own motor commands, the room's walls and a push that is asked for.
+
+| File | What |
+|---|---|
+| `session.js` | what the app does round a robot, with no window (node plays it too): a run with the app's stops (8° of lean, a reaction wheel above 100, the run's time), the spin of 0.6 s, the turn buttons, "Come home" (`SafetyController.Home.cs`), a flight pattern and the flight that runs itself with the app's own words (`SafetyController.Pattern.cs`, `.Flight.cs`, `TestPattern.FlightDay`), a pair of simulated hands, and the owner's room rebuilt with its hard walls and carpet (`firmware/scripts/room.py`, in `scenario.py`'s order) |
+| `app.js` | the pages: Dashboard, Drive, Robot, Telemetry, Event log, Recordings, Firmware, Settings; the keys, the pad, touch; a recording replayed through the same pictures |
+| `wheels.js` | the app's wheel drawing, `WheelSchematic.cs` drawn on a canvas from the same numbers |
+| `drawings.js` | the home map (`HomeMap.cs`), the room from above, the lean gauge, the charts (for each pixel the whole range of its readings) |
+| `app.css`, `theme.js` | the app's tokens and both themes, from `app/src/BalanceControl.App/Resources` |
+
+- **What was decided.** The page opens on Drive with one button, "Let go". The hands, the push, the arming checklist's confirmation and the owner of a flight are simulated and marked "Simulation"; so is the corner map of the room, which is
+  the simulation's truth, while the home map shows only what the robot counts itself (its notes 6, 7 and 8), as in the app. Leans and wheel speeds are the firmware's own readings; the heading is the model's, because `sim.c` does not
+  hand out the firmware's. Connecting, arming, writing firmware and the Simulator page's faults are left out and named under Settings and Firmware as "In the Windows app". The icons are our own line drawings: the app's are a Windows font
+  that cannot be shipped. The fonts are the app's where the visitor's system has them.
+- **`sim.c` got three doors** for it: `walls` and `ground` (the plant's own hard wall and carpet, `port_walls` and `port_ground`) and `box_at` (the law's notes, `sim_box`, from 2.3.0 on). `check.py` still compares every step with every version.
+- **Recordings**: four runs of flight 2 (the firmware's fast data, 25 readings a second, each with its own time and the motor commands) and the demo page's six. Between two readings the picture stands; a wheel turns on at the speed last read.
+- **`look.mjs app`** uses it as a visitor: within ten seconds let go and standing; keys, pad, mouse, touch; every button; both themes; every page on a desktop and on a phone with nothing wider than the screen; the line that says what is
+  real in view on every page; a whole "Fly the day", flown again without a browser from the same seed with the same endings; no errors, nothing loaded from elsewhere. `?seed=7` gives the same run again.
+- **Not claimed**: 2.5.0 has not flown on the real robot; the page says so in its always visible line.
 
 **What is real and what is not** is said on the page: the control law is the robot's; the body is a model fitted to recordings; the runs are measurements; the picture is our own drawing with guessed parts (`model/dimensions.json`).
