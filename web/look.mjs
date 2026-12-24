@@ -175,8 +175,10 @@ try {
   await page('document.getElementById("room").click()');
   check(await until('demo.robots[0].room && demo.robots[0].robot.running && !document.getElementById("roam").disabled', 30), 'it stands in a room');
   await page('document.getElementById("roam").click()');
-  check(await page('demo.robots[0].roam !== null && document.getElementById("drive-law").value === "1" && document.getElementById("turn-law").value === "3"'), 'it roams, with driving law 1 and turning law 3');
-  check(await until('demo.robots[0].place[0] > 0.4 && demo.robots[0].told?.join() === "3,1"', 40), `and rolls off: "${await page('document.getElementById("status").textContent')}"`);
+  // 2.5.0 roams with its standard turn, the soft one (law 0); the versions before it with the turn that keeps its wheels (law 3)
+  const roams = firmwares[0].id.localeCompare('2.5.0', undefined, { numeric: true }) >= 0 ? '0' : '3';
+  check(await page(`demo.robots[0].roam !== null && document.getElementById("drive-law").value === "1" && document.getElementById("turn-law").value === "${roams}"`), `it roams, with driving law 1 and turning law ${roams}`);
+  check(await until(`demo.robots[0].place[0] > 0.4 && demo.robots[0].told?.join() === "${roams},1"`, 40), `and rolls off: "${await page('document.getElementById("status").textContent')}"`);
   await picture('roam');
   check(await until('demo.robots[0].roam?.leg >= 1', 60), 'a leg, and a quarter turn to the left');
   await same('roaming in a room');
