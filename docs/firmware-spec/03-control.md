@@ -287,7 +287,9 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   Acceptance test M22: 18 robots whose balance point moves by ±1.5 and ±2.5° as they set out: 17 stay within 0.5 m all the way and say "home" within
   0.15 m (2.6.1: none; 0.4 to 5.6 m).
 - **CT-25 A drive by distance.** *(2.7.0, F11; the owner's order: "if a run needs a new order (drive by distance), add it"; command `65`, PR-25.)*
-  The firmware holds the stick forward or back itself, along its course and its line (CT-11, CT-24), at the chosen driving law's speed, until the
+  The firmware holds the stick forward or back itself, along its course, **steering back onto its line as in any drive** (CT-24: 6° for 5 cm
+  beside it, 8° at most; simulated, flight 4's laps: 0.9 cm from its line after six laps, worst 2, where a drive that only held its heading was
+  1.6 cm off, worst 11), at the chosen driving law's speed, until the
   wheel has rolled the ordered way less what the stop needs (the plan's speed falls with the way that is left: at most what 13 counts a tick each
   second brakes in it), then releases and stands; a rest of less than 100 counts is left to the step back to its place. **The way that is left is
   counted less what the wheel rolls in 0.8 s at the speed it has**: the wheel follows a plan that slows down that much late (simulated without it:

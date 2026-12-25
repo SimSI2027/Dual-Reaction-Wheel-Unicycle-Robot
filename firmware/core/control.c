@@ -232,10 +232,21 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
 #define STEP_TOP          4.0f        /* ... and no faster than this (5 cm/s) ... */
 #define STEP_WAITS        100         /* ... once it has stood for half a second with nothing asked ... */
 #define STEP_MOST         1200        /* ... and for 6 s at most: then something holds it, and this is its place */
+#ifndef LINE_IN_GO
+#define LINE_IN_GO        1
+#endif
+#ifndef HOME_AIM
 #define HOME_AIM          0.008f      /* deg of heading for each count the wheel is beside its line (6 deg for 5 cm) */
+#endif
+#ifndef HOME_AIM_MOST
 #define HOME_AIM_MOST     8.0f
+#endif
+#ifndef HOME_AIMS
 #define HOME_AIMS         6.0f        /* deg/s */
+#endif
+#ifndef HOME_AIM_FROM
 #define HOME_AIM_FROM     3.0f        /* counts a tick planned: slower, the heading is the course */
+#endif
 #define HOME_NEAR         600.0f      /* counts (4 cm): nearer, it is at home and no drive is made */
 #define HOME_MISSED       1500.0f     /* counts (10 cm): standing further from home than this once its drive is over, it sets out again */
 #define HOME_TOP          16.0f       /* counts a tick: the way home is driven at 0.21 m/s (rolling costs the reaction wheels by the second, not by the metre) ... */
@@ -490,7 +501,9 @@ static void place_step(const view_t *v)
     }
     h.along = ex * h.cosine + ey * h.sine;
     h.beside = ey * pc - ex * ps;
-    const bool lined = v->joy.drive_target != 0 && fabsf(c.speed) > HOME_AIM_FROM && !c.bumped;
+    /* 2.7.0: also in a drive by distance, whose stick is the firmware's own and is moved after this step (until then such a drive held its heading
+       and never came back onto its line) */
+    const bool lined = (v->joy.drive_target != 0 || (LINE_IN_GO && drive_by_distance())) && fabsf(c.speed) > HOME_AIM_FROM && !c.bumped;
     h.aim = towards(h.aim, lined ? clampf(-HOME_AIM * h.beside * (c.speed > 0.0f ? 1.0f : -1.0f), HOME_AIM_MOST) : 0.0f, HOME_AIMS * DT);
     if (v->running && ++h.told >= 100u) { /* told twice a second, in turn: the place, the direction */
         h.told = 0;

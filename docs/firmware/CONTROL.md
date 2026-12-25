@@ -15,6 +15,30 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 2.7.0: what it does differently (F11)
+
+Made from flight 3 ([its log](history/FLIGHT-3-LOG.md)) and the owner's orders of 2026-12-25 ([F11-LOG](F11-LOG.md)); the numbers are simulated
+(`turn_room.py`, `flight4.py`, `decide.py`, the acceptance tests), on a model whose jolt was too low twice and whose bad turns are shorter than the
+robot's. 2.7.0 has not run on the robot. The start, the wall straight on, every stop and the soft turning law (0) are 2.6.1's. The rules:
+[CT-11 and CT-12 for 2.7.0, CT-23, CT-24, CT-25](../firmware-spec/03-control.md) and [PR-25](../firmware-spec/02-protocol.md).
+
+- **The wheels' room** (turning laws 1 to 3). A sweep may use more of the wheels (wound to 140 of A + B, planned to 76 a wheel) and leaves less in
+  them (let down to 20, the body up to 1.5° short of its course for it); the quick wind-up and let-down run only while the drive wheel stands; a turn
+  no longer waits for wheels that are apart unless its sweep needs it; a half turn goes the way its wheels can pay for. Hard quarter turns (right
+  after a drive, two the same way), clean: 62 % after 40 %; the second of two the same way 61 % after 26 %; the wait before the body moves 0.33 s
+  after 0.88. The aim was 9 of 10.
+- **No drive begins until it faces its course** within 2°, and the law's own sweep comes sooner while a drive waits. A direction of the stick still
+  ends a turn that was asked for at once.
+- **A drive by distance** (command `65`): quarter turns of the drive wheel, forward or back, along its course and back onto its line. It slows with the way that is left, counted less what
+  the wheel rolls in the 0.8 s it follows its plan late, and stands 1.3 cm beyond its order in the middle (1 in 10 more than 3). Spent wheels on the
+  way: it stands, lets them down, goes on.
+- **Come home stops at home.** On the way home and in a drive by distance the pitch trim may be 3.5° and learns fast from a hold that stays used one
+  way; home that is passed, missed, or barred by a touch is one more try. Acceptance M22: 17 of 18 robots whose balance point moves by 2.5° as they
+  set out stay within 0.5 m and say "home" within 0.15 m (2.6.1: none).
+- **A touch from the side** is answered in a drive and in a sweep (note 10). **Unproven**: there is no flown touch to fit, and in the model, whose
+  contact is a guess, the answer saves no run. In the open room it is never told.
+- **No wall is told by a wheel behind a plan that itself slows down** (a fall in 1 simulated run of 12 at the end of a drive by distance).
+
 ## 2.6.1: what it does differently (F10)
 
 Made from the model fitted to flights 1 and 2 ([F10-LOG](F10-LOG.md), [the fit](../research/data-pack/results/flights-1-2-fit.md)); the numbers are

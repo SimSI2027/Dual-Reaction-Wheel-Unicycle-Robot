@@ -52,7 +52,9 @@ LANDING = {"long": 3.65, "wide": 1.3, "behind": 1.4, "crooked": 10.0, "off": 0.1
 # "slant": set down 25 to 35 cm to one side and facing 12 to 30 deg towards that wall, so that a drive meets it at a slant.
 # "edge": set down beside a wall, the body's side 2 to 4 cm from it, so that a turn swings a corner into it.
 SIDES = {"stiff": float(os.environ.get("ROOM_STIFF", "3e5")), "tips": float(os.environ.get("ROOM_TIPS", "1")), "twists": 5.0}
-ROOMS = {"f9": None, "landing": LANDING,
+# "flight4": the same floor with flight 4's one tape: on the middle line, 1.3 m from the end wall it faces. A lap of 83 cm ends 0.47 m from that
+# wall (the body reaches 0.1 m ahead), and the wall run's drive of 1.66 m meets it.
+ROOMS = {"f9": None, "landing": LANDING, "flight4": {**LANDING, "behind": 3.65 - 1.3},
          "slant": {**LANDING, "beside": (0.25, 0.35), "crooked": (12.0, 30.0), "sides": SIDES},
          "edge": {**LANDING, "beside": (0.535, 0.555), "crooked": 3.0, "sides": SIDES}}
 BOX = {"turn": (0.5, 1.0), "drive": (0.5, 1.0), "bump": (0.5, 1.0)}   # s before and after the moment, as the black box keeps them; start: 2 s; end: 3 s

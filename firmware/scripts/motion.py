@@ -258,6 +258,7 @@ HARD = {
 # command 65: 16 quarter turns of the drive wheel are 83 cm), and its two half turns go opposite ways, so that neither the reaction wheels nor what the
 # gyro's scale is off by adds up from lap to lap. Every run ends with "Come home" and five seconds of standing.
 LAP = 16                          # quarter turns of the drive wheel: 83 cm
+WALL_RUN = 32                     # ... and 1.66 m: further than the wall is
 
 
 def _lap(rest: float | None) -> list[dict]:
@@ -270,8 +271,9 @@ FLIGHT4 = {
     "Flight 4: turns the same way": [{"stand": 6}, _law(1, 1), *(x for d in [90] * 8 + [-90] * 8 for x in ({"turn": d}, {"mark": "turn"})), {"home": 1}, {"stand": 5}],
     "Flight 4: out and back, fast": [{"stand": 6}, _law(1, 2), *(x for _ in range(8) for x in _lap(None)), {"home": 1}, {"stand": 5}],
     "Flight 4: half and full turns": [{"stand": 6}, _law(1, 1), *(x for d in (180, -180, 360, -360, 180, -180, 360, -360) for x in ({"turn": d}, {"mark": "turn"})), {"home": 1}, {"stand": 5}],
-    # the wall is 2.25 m ahead of the tape: out until it is felt (beyond 0.7 m from home the firmware walks), back by "Come home"
-    "Flight 4: the wall": [{"stand": 6}, _law(1, 1), *(x for _ in range(4) for x in (_go(30, "forward"), {"stand": 1}, {"home": 1}, {"mark": "back"}, {"stand": 2})), {"stand": 3}],
+    # the wall is 1.3 m ahead of the tape (room.py: "flight4"): a drive by distance of 1.66 m meets it (beyond 0.7 m from home the firmware slows,
+    # from 1.0 m on it walks; wheels that are spent on the way are let down and it goes on), back by "Come home"
+    "Flight 4: the wall": [{"stand": 6}, _law(1, 1), *(x for _ in range(4) for x in ({"dist": WALL_RUN}, {"stand": 1}, {"home": 1}, {"mark": "back"}, {"stand": 2})), {"stand": 3}],
 }
 PATTERNS = {**FLIGHT, **FLIGHT3, **FLIGHT3B, **HARD, **FLIGHT4}   # every pattern by its name, for a worker process (room.py, turn_room.py)
 ROOM = (4.0, 2.0)                 # m: the floor a roam is rehearsed on, long the way the robot faces and wide to its sides, cushions all round ...

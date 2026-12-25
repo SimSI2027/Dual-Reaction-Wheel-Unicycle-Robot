@@ -57,3 +57,162 @@ the real robot creeps more only because it rolls while it winds.
 
 **In honesty about the held-out run**: it was named and the fit was run before I looked at it; afterwards the per-turn lists I printed to find the
 causes below include its turns. No number of the model was chosen from them.
+
+## 2. The wheels' room
+
+**What decides a turn** (flight 3, and the model with it): how fast the reaction wheels already run, the way the sweep takes them, when the turn is
+asked. A brisk quarter turn costs 117 units of A + B; 2.6.1 wound to 124 at most and planned a sweep so that no wheel passed 70. A turn that begins
+with more than about 10 spent must wind up first; while it winds, the body creeps the wrong way (0.04° a unit while the drive wheel stands, 0.09 while
+it rolls at 1 to 2.5 counts a tick, 0.21 up to 5: flown), and that is the turn that is not clean.
+
+**What 2.7.0 does** (turning laws 1 to 3, a turn that was asked for; [CT-11 and CT-12, 2.7.0](../firmware-spec/03-control.md)):
+
+1. *More room.* Wound up to 140 of A + B (124), a sweep planned so that no wheel passes 76 (70), pushing no harder from 80 (76). The stops stay
+   where they are: 90 for 1 s.
+2. *Less left behind.* After the sweep the wheels are let down to 20 (50), for up to 3 s (2); the body may stay 1.5° short of its course for it (0.5).
+3. *Only while the wheel stands.* The quick wind-up and let-down run at full rate only while the drive wheel, smoothed over a quarter of a second,
+   rolls slower than 0.4 counts a tick; from 1.0 on at a tenth.
+4. *No wait for wheels that are apart*, unless the planned sweep would take one of them past its room, and then 1 s at most (2.6.1: whenever A and B
+   were more than 13 apart, up to 3 s: the wait of every second turn after a drive).
+5. *A half turn goes the way its wheels can pay for*; the way home already chose front or back by that.
+
+**The soft law (0) turns as 2.6.1 does.** With the larger room a soft sweep took a wheel to 81 in acceptance test M21 and three unit tests of the
+soft turn failed; the soft law's sweeps cost about 150, and no numbers came out of the runs that make it better in the model. It is as flown.
+
+`python firmware/scripts/turn_room.py --flight hard --robots 24` (the hard kind only: quarter turns right after a drive and two the same way, the brisk
+law; `--flight 3` is flight 3's own patterns, where a third of the turns come after a turn the other way and are clean anyway):
+
+| Quarter turns, brisk law | Flown, 2.6.1 | 2.6.1 simulated | 2.7.0 simulated |
+|---|---|---|---|
+| **Hard turns** (`--flight hard`, 1776 turns): right after a drive | | 448 of 768 (58 %) | 477 of 768 (62 %) |
+| the second of two the same way | | 262 of 1008 (26 %) | 618 of 1008 (61 %) |
+| all | | 710 of 1776 (40 %) | 1095 of 1776 (62 %) |
+| the wait before the body moves | | 0.88 s | 0.33 s |
+| whole runs | | 144 of 144 | 144 of 144 |
+| **Flight 3's patterns** (`--flight 3`): right after a drive | 10 of 28 (36 %) | 217 of 692 (31 %) | 189 of 689 (27 %) |
+| the second of two the same way | 1 of 15 (7 %) | 102 of 403 (25 %) | 204 of 403 (51 %) |
+| after a turn the other way | 12 of 14 (86 %) | 308 of 336 (92 %) | 311 of 336 (93 %) |
+| all | 24 of 58 (41 %) | 643 of 1455 (44 %) | 720 of 1452 (50 %) |
+| whole runs | | 157 of 168 | 156 of 168 |
+
+| By the wheels' room, hard turns | 2.6.1: turns | clean | 2.7.0: turns | clean |
+|---|---|---|---|---|
+| room: spent −10 or less | 368 | 294 (80 %) | 345 | 296 (86 %) |
+| near rest: −10 to 10 | 416 | 261 (63 %) | 389 | 287 (74 %) |
+| spent 10 to 25 | 292 | 90 (31 %) | 715 | 490 (69 %) |
+| spent more than 25 | 700 | 65 (9 %) | 327 | 22 (7 %) |
+
+**What made the difference**: fewer turns begin with spent wheels (700 of 1776 with more than 25 spent became 327, because the turn before left 20
+and not 50), and a turn with 10 to 25 spent is clean in 69 % and no longer in 31 % (the larger room pays for it without a wind-up, and it does not
+wait for wheels that are apart). A turn that begins with more than 25 spent is as bad as it was.
+
+**The aim, 9 of 10, is not reached**: 6 of 10 in the model, and the model is too kind to exactly these turns (part 1: 25 % where 7 % flew). What is
+left is the creep: every unit let down or wound up turns the body, so the let-down ends 1.5° short with the wheels at 30 to 60 after a long sweep, and
+the next turn the same way starts spent. **In flight 3's own patterns the turn right after a drive is no better (27 % after 31 %)**: there the app
+asks for the turn while the wheel still rolls at 9 counts a tick, and the turn waits for the stand. Flight 4 asks for no turn while it rolls.
+
+**What was weighed and not built**, by simulated runs:
+
+| Idea | What the runs said | Decision |
+|---|---|---|
+| A quicker sweep (brisk: 132 °/s at most) | hard turns clean: 55 % at 120, 62 % at 132, 65 % at 144, 68 % at 156, 72 % at 180; jolt 323, 362, 374, 397, 422; from 144 on one run in 144 lost its way (home 0.9 m), from 156 on 2 runs broke off | stays 132: SF-8 takes a gyro reading 150 °/s from the last one for no sample, and the heading is counted from those samples. Each 12 °/s is worth 3 points; it needs SF-8 widened first, which is a safety change for another day |
+| Use the wheels up to the stop (90) | the sweep's plan to 76 and no harder push from 80 keeps every wheel under 81 in all runs | 76 and 80 |
+| Bring the wheels back during the drive | while it rolls the tyre holds a fifth of what it holds standing (the flown creep, above): a unit let down turns the body five times as far, and the drive's own steering needs the wheels | not built: the wheels are let down standing, after the sweep |
+| Wind up further before a long sweep, so that it ends lower | flight 4's laps: drives cut short by spent wheels 6 and 17 without, 4 to 7 and 10 to 24 with; hard turns clean 61 %, 50 %, 33 % as the rule tightens | not built |
+| Rolling forward winds the wheels one way, back the other | a drive of 83 cm forward winds A + B by about +30; the way home picks front or back by what its wheels cost (2.5.0), a dash makes its wheels ready (2.6.0) | nothing new: flight 4's laps turn left and right in turn, which the gyro's scale needs more |
+
+## 3. Staying on course
+
+**How much of the flown 2 to 20° comes from how a drive begins** (flight 3, the 36 straight drives; the firmware's course from its own notes):
+
+| The drive began | Drives | Most off its course, middle (worst) |
+|---|---|---|
+| facing its course within 2°, wheels fresh | 9 | 2.0° (5.1) |
+| more than 2° off (the turn before it had not arrived) | 10 | 7.0° (18.8) |
+| with spent wheels (30 or more of A + B) | 17 | 6.7° (20.8) |
+
+So two thirds of it is the beginning. Most of what the heading then shows against the course is the firmware's own aim back onto its line (up to
+8°), which is wanted. **The model does not show this**: its drives go 1.5 to 1.9° off however they begin.
+
+**What 2.7.0 does**: *no drive begins until it faces its course within 2°* (a direction asked for while it is further off waits, 2.5 s at most; the
+law's own sweep is made from 1.6° off after 0.15 s of calm while a drive waits); *it steers back onto its line* (2.5.0's: 6° for 5 cm beside it, 8° at
+most; now also in a drive by distance, part 5); *sideways error does not add up from leg to leg*: the line of every leg goes through the plan's place, which is counted along the
+course and not along the path that was really rolled, and at the end of a drive by distance the plan's place is where the order said. What the
+wheel is beside its line when a leg ends, the next leg takes out.
+
+Flight 4's figures by lap are in [FLIGHT-4](FLIGHT-4.md): the largest distance from the middle line, run by run.
+
+## 4. Come home stops at home
+
+**The fault** (flight 3, `2026-12-25-b`, run 2): "come home" began 11 cm from home and the robot drove to 1.37 m. The record shows the body leaning
++0.3° before the order and −2.2° after it: the balance point had moved by 2.5° (why is not known: the floor, the battery's place, a belt). The pitch
+trim may be 1.5° and learns 0.045° a second, and only while the plan stands; it was 2° behind when the drive home began, the wheel ran at 14 counts a
+tick for a plan of 8, went past home, and after one touch the way home gave up.
+
+**The test that fails first**: acceptance M22, 18 robots (9 plants, the balance point moved by +2.5 or −2.5° as "come home" begins), must stay within
+0.5 m all the way and say "home" within 0.15 m. 2.6.1: none of 18 (0.4 to 5.6 m). **2.7.0: 17 of 18**; the one that misses is taken for being at a
+wall when its wheel runs ahead of its plan, falls behind, and ends on SF-5 after 20 s, 0.85 m out.
+
+**The mend** ([CT-24](../firmware-spec/03-control.md)), on the way home and in a drive by distance only: the trim may be 3.5°; a hold on its place
+that stays used the same way by more than 90 counts lets the trim learn up to 27 times as fast; a plan that has come down stands after 0.5 s at the
+latest. Home that is passed or missed is one more try; so is a touch on the way, wall or side (5 tries in all). **Elsewhere the trim is 2.6.1's**:
+with the faster trim everywhere the roll estimate of acceptance M11 came out 0.12 to 0.2° wrong (limit 0.1) and M6's step back was too fast.
+
+## 5. A drive by distance, and flight 4's five runs
+
+The owner's order during the session: one run tests one thing, many times over; a lap is driven by distance, not time; "if a run needs a new order,
+add it". **Command `65`** (PR-25, CT-25): signed quarter turns of the drive wheel, 1 to 40 either way; flight 4 uses 16 (83 cm). The firmware drives
+with a stick of its own, faces its course first, slows with the way that is left and stands; note 9 says how far the wheel rolled and how far beside
+its line it stands.
+
+- *It stopped 13 cm late at first* (simulated: 1 drive in 10 more than 22 cm): the wheel follows a plan that slows down about 0.8 s late. The way
+  left is now counted less what the wheel rolls in that time: **1.3 cm beyond in the middle, 1 in 10 more than 3**.
+- *It fell once in 12 runs*: at a drive's end the wheel, which had run ahead of its plan, slowed first, was 677 counts "behind", and was taken for a
+  wall; the gentle answer to a wall that was not there let the robot fall. No wall is told any more by a wheel behind a plan that itself slows down.
+- *Spent wheels cut it short*: it now stands, lets them down and goes on, up to 4 times.
+- *It held its heading and did not come back onto its line*: the line's steering looked at the stick before the firmware had moved its own. Seen
+  in the robot's own notes of a simulated run: 4 to 6 cm beside its line at the end of every leg, a centimetre more each lap. Mended: after six laps
+  **0.9 cm from its line in the middle, 2 at worst** (before: 1.6 and 11; in the fast laps 1.5 and 3 after 2.0 and 34).
+
+The five runs are `motion.FLIGHT4`; `python firmware/scripts/flight4.py` foretells each lap by lap (the table is in FLIGHT-4.md, the numbers in
+`figures/flight-4-predictions.json`). **The app does not have them yet**: the patterns, the frame and the two notes are for the bench session
+(CLAUDE.md has the rule: only `79 78 65 hi lo` with 1 to 40 either way, only as a step of a flight pattern).
+
+## 6. A touch from the side
+
+The owner: start 7 of flight 3 went off course into a wall sideways, and that ended it; runs before it touched walls too. Wanted: a touch from the
+side, or while turning, is felt as a wall: let go, move away, go on.
+
+**What the flown data says**: no touch from the side was recorded as one, so there is nothing to fit. A jolt of the heading does not tell one: in
+free drives the heading's rate changes by up to 58 °/s within 40 ms (99.9 % under 38), standing by up to 50, in a sweep 57; at the walls that were
+noted 6.5 to 87.
+
+**What 2.7.0 has** ([CT-23](../firmware-spec/03-control.md)): *in a drive*, a heading more than 8° off what the steering asks for 0.25 s, once it had
+been within 4°, with wheels that have room: the plan lets go as at a wall, it rolls back 15 cm, and where it faces is its course. *In a sweep*, the
+body 15° behind the sweep's plan and all but standing for 40 ms while the wheels push with room: the sweep lets go, the body turns 4° back, the turn
+is over. Note 10 tells either; on the way home the next try turns the other way round.
+
+**What the simulation says** (`python firmware/scripts/side_touch.py`: the 3.65 by 1.3 m room, started 25 to 35 cm from a side wall and 12 to 30°
+towards it, or 10 cm from it for the turns; the contact is a guess: a body 20 cm long and 12 cm wide, a wall that pushes back, tips and twists it):
+
+| Run, 12 robots | Whole without the answer | with it | Touches | Told |
+|---|---|---|---|---|
+| out and back, towards a side wall | 3 | 3 | 29 | 0 |
+| turns the same way, beside a wall | 1 | 1 | 26 | 0 |
+| half and full turns, beside a wall | 5 | 5 | 37 | 0 |
+| the same three with a softer wall (a sixth as stiff) | 6, 11, 9 | 6, 11, 9 | 40, 107, 40 | 2, 0, 0 |
+
+**It saves no run in this model.** A touch at a sweep's 120 °/s throws the simulated body over within 0.3 s (roll 4°, a wheel at its limit, down)
+before either rule has seen enough; with the softer wall the robot mostly stays up by itself. In the open room neither rule is told once in 60 runs,
+so they cost nothing there. **Not proven either way**: whether a real touch is like the guess, and whether the answer helps. The honest protection
+is part 3: stay on the line, so that the wall is not met.
+
+## 7. The small points
+
+- **"It keeps rolling at 4 to 6 cm/s when it should stand."** It is the stand itself: the drive wheel rocks under the body as it balances, 3.0 counts
+  a tick (4 cm/s) flown, about a centimetre to and fro twice a second; no plan asks for it. The model's stand is 2.7 times calmer (part 1), so nothing
+  here could be chosen by simulated runs that makes the stand itself calmer. What 2.7.0 does with it: the quick wind-up and let-down wait for the
+  smoothed wheel speed (part 2, point 3). **No sweep while it still rolls** is a small point since the owner's word about start 7 and has nothing of
+  its own.
+- **The wall straight on and the first seconds after the hands**: not worked on, as ordered ("only if time is left"). The wall's rules are 2.5.0's
+  with the one change of part 5.

@@ -179,7 +179,7 @@ def main() -> int:
     parser.add_argument("--only", nargs="*", help="only the patterns whose name holds one of these words")
     parser.add_argument("--flown", action="store_true", help="flight 3 as flown, and nothing simulated")
     parser.add_argument("--against", action="store_true", help="flight 3 as flown beside the simulated one")
-    parser.add_argument("--floor", default="landing", choices=("landing", "f9"))
+    parser.add_argument("--floor", default="landing", choices=("landing", "flight4", "f9"))
     parser.add_argument("--json", type=Path)
     parser.add_argument("--flight", default="3", choices=("3", "4", "hard"), help="whose patterns: flight 3's as flown, flight 4's five runs, or F11's hard turns")
     parser.add_argument("--study", nargs="*", metavar="NAME=VALUE[,NAME=VALUE]", help="today's firmware with other numbers, one line each (and one as it is)")
