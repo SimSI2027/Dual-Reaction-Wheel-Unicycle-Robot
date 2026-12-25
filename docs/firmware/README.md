@@ -4,6 +4,7 @@ What the firmware *must* do is the [specification](../firmware-spec/README.md); 
 
 | Read | For |
 |---|---|
+| **[F12: log](F12-LOG.md)** | **Why the robot is restless**: after every turn it believes a roll that is not there (the sensor's misfit, from flights 1 to 3); the model with it; what limits clean turns; a search on all cores; the candidate 2.8.0, built and not chosen; flight 4 foretold again, harder on 2.7.0 |
 | **[Flight 4: plan](FLIGHT-4.md)** and [F11: log](F11-LOG.md) | **2.7.0, built for flight 4, not on the robot**: the model against flight 3; the wheels' room before a brisk turn; a drive by distance that steers back onto its line; home that stops at home; the owner's rule for F11 and its table; five runs that each test one thing many times, foretold lap by lap |
 | **[Flight 3: plan](FLIGHT-3.md)** and [F10: log](F10-LOG.md) | **2.6.1, on the robot since flight 3**: the model's tyre fitted to flights 1 and 2 with a run held out; a turn that begins at once and lets its wheels down after the sweep; fewer dashes that end early; the owner's rule for which version flies, and its table; the same four runs, predicted on the fitted model |
 | [F9: log](F9-LOG.md) | 2.5.0, built and not flown, the second choice for flight 3: a course the turns come back to, home and "come home", smooth as silk as a number, a wall that is not the end; the owner's room rebuilt; what is predicted for flight 3 and what only a strip of tape can prove |

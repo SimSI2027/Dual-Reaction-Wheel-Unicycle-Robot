@@ -3,7 +3,8 @@
 One page, **at most 30 minutes of the owner**: one sentence, one click, five runs that go on by themselves. The runs are the owner's
 (2026-12-25): each tests one thing many times, first simple, then hard, so that the data has statistics. Made in session F11
 ([log](F11-LOG.md)) from [flight 3](history/FLIGHT-3-LOG.md); what the firmware does differently is in
-[CONTROL.md](CONTROL.md#270-what-it-does-differently-f11). A bench session leads it (start prompt at the end of this page and in the
+[CONTROL.md](CONTROL.md#270-what-it-does-differently-f11). **F12 foretold it again on a better model** ([log](F12-LOG.md)): 2.7.0 stays, and
+the predictions below are harder on it than F11's were. A bench session leads it (start prompt at the end of this page and in the
 [ledger](../development/LEDGER.md)); **it builds the app's part first and rehearses the whole day in the app's demo mode before it calls the
 owner.** One sentence approves the day, the write of 2.7.0 and every run below, typed once to the session and once in the app:
 
@@ -40,6 +41,9 @@ and so on, so that a gyro whose scale is a little off adds up neither in the dir
 
 ## What he will see differently
 
+- **After a turn it creeps** (the better model, F12): the reaction wheels are heard to run apart for a second or two, and the robot rolls 3 to
+  5 cm off its place and part of the way back. After half turns this adds up: in runs 1, 3 and 4 it may reach a wall, and a run may end there.
+  That is the sensor's misfit as flights 1 to 3 showed it, not a fault of the day.
 - **A drive stops by itself** after 83 cm: it slows with the way that is left and stands, about 2 cm beyond. **On the way it steers back onto its
   line**, not only to its heading.
 - **Before a drive it may stand for up to 4 s** while the reaction wheels are heard to slow down: after a half turn they run fast, and a drive that
@@ -56,100 +60,115 @@ and so on, so that a gyro whose scale is a little off adds up neither in the dir
 - **"Come home" stops at home.** It no longer runs past it, and after a touch on the way it tries again, twice, instead of giving up.
 - **A touch from the side** may be answered: it lets go, rolls back or turns back a little, and goes on. This is unproven (see below).
 
-## What is predicted, lap by lap
+## What is predicted, lap by lap, on the better model (F12)
 
-24 simulated robots play each run with the firmware's own C code on the landing rebuilt (`room.py`, room "flight4"), **set down up to 10 cm off
-the tape and up to 10° crooked**. Each figure is **the middle, then 9 runs in 10, then the worst of the 24**. Distances and directions are the
-simulation's truth: where the wheel really is, measured from where the hands let go. `python firmware/scripts/flight4.py` prints the tables;
-[the figures](figures/flight-4-by-lap.json), and [with the gyro's scale 1.5 % off](figures/flight-4-by-lap-gyro.json).
+24 simulated robots play each run with 2.7.0's own C code on the landing rebuilt (`room.py`, room "flight4"), **set down up to 10 cm off the tape
+and up to 10° crooked**. New in F12 ([its log](F12-LOG.md), [the finding](../research/data-pack/results/restless.md)): **their sensor has the misfit
+that flights 1 to 3 show.** After every turn the firmware believes a lean that is not there (1.4 % of the turn: about 1.3° after a quarter turn,
+fading in seconds), runs its reaction wheels apart on it and rolls 3 to 5 cm off its place. F11's tables, on the model without it, had 24 of 24
+whole in four of the five runs. **The better model has 2.7.0 lose about a quarter of them (89 of 120 whole)**: after half turns it creeps off its
+place, the creep adds up over the laps, it meets a wall, and the drive wheel's speed stop or a fall ends the run.
 
-| Run | Whole | Seconds | Furthest from the middle line, cm (**aim: under 25**) | "Home" at the end, cm from the start |
+Each figure is **the middle, then 9 runs in 10, then the worst** of the runs still going. Distances and directions are the simulation's truth,
+measured from where the hands let go. `python firmware/scripts/flight4.py --version 2.7.0` prints the tables;
+[the figures](figures/flight-4-by-lap.json), and [those of the candidate 2.8.0](figures/flight-4-by-lap-2.8.0.json), which did not fly.
+
+| Run | Whole, 2.7.0 | Ended by | The candidate 2.8.0 on the same robots | Seconds | Walls touched in 24 runs | Furthest from the middle line, cm | "Home" at the end, cm from the start |
+|---|---|---|---|---|---|---|---|
+| 1 out and back | **12 of 24** | 12 by the drive wheel's speed stop | 23 of 24 | 223 | 33 (the candidate: 0) | 21, 37, 55 | 1.6, 3.8, 5.0 |
+| 2 turns the same way | **22 of 24** | 2 by a fall | 24 of 24 | 93 | 28 (the candidate: 0) | 18, 56, 57 | 3.9, 9.4, 56 |
+| 3 out and back, fast | **15 of 24** | 1 by a fall; 5 by the drive wheel's speed stop; 3 by out of its 420 s | 23 of 24 | 325 | 112 (the candidate: 6) | 20, 28, 39 | 4.1, 37, 90 |
+| 4 half and full turns | **17 of 24** | 6 by a fall; 1 by the drive wheel's speed stop | 24 of 24 | 97 | 33 (the candidate: 0) | 26, 55, 56 | 2.6, 5.0, 14 |
+| 5 the wall | **23 of 24** | 1 by a fall | 24 of 24 | 144 | 111 (the candidate: 124) | 11, 19, 32 | 1.6, 3.9, 4.2 |
+
+**Run 1, out and back** (186 drives: each stops 2.45 cm beyond its 83 cm in the middle, 9 in 10 within 11.2, the worst 39.7; 150 of 194 half and full turns arrived, 6.3 s in the middle, one in ten 21 s; 19 drives cut by spent wheels):
+
+| After lap | Runs still going, of 24 | From its start, cm | Off its direction, ° | From its line, cm |
 |---|---|---|---|---|
-| 1 out and back | 24 of 24 | 214 | 11, 19, 20 | 1.6, 4.1, 4.5 |
-| 2 turns the same way | 24 of 24 | 70 | 6, 10, 13 | 1.4, 2.1, 4.1 |
-| 3 out and back, fast | 23 of 24 (one ran out of its 420 s in lap 8) | 267 | 11, 21, **29** | 2.4, 4.1, 5.2 |
-| 4 half and full turns | 24 of 24 | 74 | 6, 10, 12 | 1.1, 2.7, 5.6 |
-| 5 the wall | 24 of 24 | 141 | 11, 19, **31** | 1.7, 4.4, 5.9 |
+| 1 | 23 | 14, 26, 77 | 1.0, 2.0, 4.4 | 2.4, 7.2, 9.2 |
+| 2 | 20 | 7.1, 37, 38 | 1.2, 3.0, 4.3 | 2.1, 13, 25 |
+| 3 | 17 | 13, 86, 93 | 0.8, 2.8, 5.1 | 3.0, 8.9, 11 |
+| 4 | 16 | 6.3, 75, 97 | 1.5, 4.0, 6.2 | 2.1, 8.0, 11 |
+| 5 | 13 | 10, 93, 95 | 1.1, 2.8, 6.4 | 3.1, 10, 11 |
+| 6 | 13 | 11, 62, 85 | 1.3, 4.9, 5.6 | 2.0, 11, 31 |
 
-Most of the distance from the middle line is where he set it down (up to 10 cm, and 10° crooked over 83 cm is 14 cm more); what the run itself
-adds is the column "from its line" below.
+**Run 2, turns the same way** (quarter turns: **183 of 360 clean, 50 %**; 1.9 s in the middle, 9 in 10 within 4.3; the wrong way first 2.7°, 9 in 10 under 11; 4 drives cut by spent wheels):
 
-**Run 1, out and back** (the dash; 281 drives: each stops 1.9 cm beyond its 83 cm in the middle, 9 in 10 within 4.0, the worst 6.1; a half turn
-3.5 s, one in ten 10.7 s; 10 drives in 24 runs were cut by spent wheels and went on):
+| After turn | Runs still going, of 24 | From its start, cm | Off its direction, ° | From its line, cm |
+|---|---|---|---|---|
+| 1 | 24 | 5.5, 9.1, 16 | 1.4, 2.5, 4.0 | 5.3, 9.1, 16 |
+| 2 | 24 | 6.0, 9.1, 24 | 1.2, 2.6, 4.5 | 5.5, 9.1, 23 |
+| 3 | 24 | 6.0, 9.3, 22 | 1.3, 2.7, 3.4 | 5.1, 9.3, 21 |
+| 4 | 24 | 6.5, 11, 22 | 0.8, 3.4, 4.8 | 5.7, 9.9, 21 |
+| 5 | 24 | 6.9, 16, 26 | 1.1, 3.2, 4.5 | 6.7, 12, 23 |
+| 6 | 24 | 6.1, 18, 27 | 1.1, 3.1, 4.5 | 5.8, 12, 23 |
+| 7 | 24 | 6.2, 17, 27 | 1.6, 3.2, 5.7 | 5.1, 11, 23 |
+| 8 | 24 | 7.2, 18, 26 | 1.4, 2.9, 4.9 | 5.6, 12, 24 |
+| 9 | 24 | 8.9, 27, 35 | 1.0, 2.4, 4.1 | 8.2, 20, 32 |
+| 10 | 24 | 10, 28, 54 | 1.1, 3.1, 3.8 | 9.6, 24, 54 |
+| 11 | 24 | 11, 35, 55 | 1.3, 2.4, 2.7 | 11, 28, 54 |
+| 12 | 24 | 10, 38, 54 | 1.2, 2.3, 2.9 | 7.4, 30, 54 |
+| 13 | 24 | 9.7, 42, 53 | 1.4, 2.2, 2.8 | 8.2, 33, 53 |
+| 14 | 24 | 11, 39, 53 | 1.3, 2.3, 2.4 | 10, 33, 53 |
+| 15 | 24 | 11, 41, 54 | 0.9, 2.3, 3.5 | 10, 38, 54 |
+| 16 | 24 | 11, 41, 55 | 1.2, 2.5, 3.4 | 9.7, 36, 54 |
 
-| After lap | From its start, cm | Off its direction, ° | From its line, cm |
-|---|---|---|---|
-| 1 | 1.4, 4.6, 28 | 0.7, 2.5, 3.5 | 0.4, 1.0, 1.6 |
-| 2 | 1.6, 8.9, 35 | 0.9, 2.1, 5.2 | 0.4, 1.0, 1.8 |
-| 3 | 1.4, 8.9, 27 | 1.4, 3.0, 3.8 | 0.5, 1.6, 4.0 |
-| 4 | 2.3, 9.7, 52 | 1.2, 5.2, 5.4 | 0.9, 2.3, 3.3 |
-| 5 | 2.2, 9.1, 29 | 1.7, 4.8, 6.6 | 0.9, 2.5, 3.8 |
-| 6 | 2.3, 10.5, 29 | 2.4, 5.7, 5.8 | 1.2, 3.4, 3.6 |
+**Run 3, out and back, fast** (313 drives: each stops 2.6 cm beyond its 83 cm in the middle, 9 in 10 within 14.3, the worst 38.8; 290 of 323 half and full turns arrived, 9.0 s in the middle, one in ten 20 s; 46 drives cut by spent wheels):
 
-**Where the error starts and how it grows**: the place holds from lap to lap (2 cm in the middle, 1 run in 10 about 10 cm, and that is along the
-floor: a drive that was cut short and went on); the direction grows by about 0.3° a lap, sideways by 0.15 cm a lap. With the gyro's scale 1.5 % off
-lap 6 ends 2.5 cm from its start (9 in 10: 16), 2.9° off (4.5) and 1.4 cm from its line (2.7).
+| After lap | Runs still going, of 24 | From its start, cm | Off its direction, ° | From its line, cm |
+|---|---|---|---|---|
+| 1 | 24 | 11, 33, 88 | 0.9, 2.3, 2.5 | 4.0, 10, 11 |
+| 2 | 23 | 16, 33, 122 | 1.4, 2.5, 2.8 | 3.0, 13, 14 |
+| 3 | 23 | 16, 74, 107 | 1.6, 3.2, 3.2 | 4.0, 12, 21 |
+| 4 | 22 | 12, 86, 175 | 1.7, 3.8, 4.7 | 4.6, 8.1, 12 |
+| 5 | 20 | 41, 120, 154 | 1.6, 5.8, 7.3 | 5.3, 16, 28 |
+| 6 | 19 | 24, 119, 139 | 1.1, 6.0, 7.1 | 4.4, 12, 23 |
+| 7 | 19 | 31, 154, 180 | 2.2, 5.4, 7.2 | 3.6, 20, 22 |
+| 8 | 17 | 24, 157, 190 | 1.2, 7.1, 7.1 | 4.5, 12, 13 |
 
-**Run 3, out and back, fast** (369 drives: 1.8 cm beyond, 9 in 10 within 4.2, the worst 5.9; a half turn 3.5 s, one in ten 14 s; 22 drives cut
-by spent wheels; 9 touches of the end wall in 24 runs, by robots that had shifted along the floor):
+**Run 4, half and full turns** (165 of 169 half and full turns arrived, 5.9 s in the middle, one in ten 13 s; 1 drives cut by spent wheels):
 
-| After lap | From its start, cm | Off its direction, ° | From its line, cm |
-|---|---|---|---|
-| 1 | 2.6, 6.3, 18 | 0.9, 2.4, 2.5 | 0.5, 1.2, 2.1 |
-| 2 | 2.6, 10.8, 92 | 1.1, 2.5, 3.1 | 0.5, 1.1, 4.6 |
-| 3 | 2.0, 9.8, 98 | 1.6, 3.7, 5.6 | 0.4, 1.6, 5.0 |
-| 4 | 2.6, 7.8, 60 | 1.4, 3.6, 4.9 | 0.9, 2.2, 3.1 |
-| 5 | 5.8, 9.1, 118 | 1.8, 4.0, 7.3 | 1.0, 3.3, 5.6 |
-| 6 | 4.1, 12.6, 51 | 1.7, 4.8, 7.2 | 1.2, 3.1, 3.9 |
-| 7 | 5.2, 11.1, 32 | 2.5, 5.5, 9.3 | 1.2, 3.4, 6.1 |
-| 8 | 4.4, 15.1, 36 | 3.0, 4.8, 8.1 | 1.8, 3.4, 6.9 |
+| After turn | Runs still going, of 24 | From its start, cm | Off its direction, ° | From its line, cm |
+|---|---|---|---|---|
+| 1 | 24 | 5.8, 17, 22 | 1.1, 2.5, 3.1 | 2.5, 9.8, 16 |
+| 2 | 24 | 5.2, 15, 26 | 1.3, 2.7, 3.0 | 2.1, 12, 24 |
+| 3 | 24 | 8.7, 29, 32 | 0.9, 3.6, 5.2 | 3.9, 11, 24 |
+| 4 | 24 | 14, 43, 56 | 1.1, 1.9, 3.0 | 3.2, 16, 37 |
+| 5 | 24 | 17, 62, 64 | 1.2, 3.8, 4.2 | 4.2, 20, 53 |
+| 6 | 24 | 20, 63, 95 | 0.9, 3.4, 3.8 | 4.7, 21, 53 |
+| 7 | 22 | 28, 96, 124 | 1.1, 3.8, 4.5 | 12, 33, 49 |
+| 8 | 21 | 30, 111, 120 | 0.9, 2.4, 4.0 | 11, 30, 52 |
 
-The worst column is one robot of 24 whose drives were cut again and again: it shifts up to a metre **along** the floor and comes back; sideways
-it stays within 7 cm. With the gyro's scale 1.5 % off lap 8 ends 2.7 cm from its start (9 in 10: 11), 2.7° off (5.4), 1.5 cm from its line (2.8).
+**Run 5, the wall** (29 drives cut by spent wheels):
 
-**Run 2, turns the same way** (quarter turns: 254 of 360 clean, 71 %; 1.5 s in the middle, 9 in 10 within 2.8; the wrong way first 2.6°, 9 in
-10 under 6.1, the worst 16):
+| Back at the tape after wall | Runs still going, of 24 | From its start, cm | Off its direction, ° | From its line, cm |
+|---|---|---|---|---|
+| 1 | 23 | 1.1, 2.4, 2.8 | 0.8, 2.1, 4.0 | 0.4, 1.0, 1.1 |
+| 2 | 23 | 1.3, 3.1, 22 | 1.3, 2.5, 5.0 | 0.7, 1.4, 4.5 |
+| 3 | 23 | 1.1, 3.1, 3.3 | 1.1, 3.5, 4.7 | 0.7, 1.8, 3.0 |
+| 4 | 23 | 1.6, 3.1, 4.1 | 2.0, 4.4, 7.6 | 1.1, 2.3, 4.1 |
 
-| After turn | From its start, cm | Off the direction it should have, ° |
-|---|---|---|
-| 4 (a full circle left) | 1.2, 4.3, 8.5 | 1.1, 2.8, 3.9 |
-| 8 (two circles left) | 1.3, 5.6, 7.7 | 0.9, 2.6, 6.0 |
-| 12 (one circle back) | 1.2, 7.2, 8.7 | 1.4, 2.3, 3.0 |
-| 16 (as it began) | 1.5, 4.8, 7.9 | 1.1, 2.4, 4.0 |
+**With the gyro's scale 1.5 % off** ([the figures](figures/flight-4-by-lap-gyro.json)): whole 15, 24, 13, 18, 22 of 24 in the five runs; quarter turns in run 2: 152 of 360 clean.
 
-**This run shows the gyro's scale, which the robot cannot know**: with it 1.5 % off, the direction after turn 8 is 5.1° off in the middle (9 in
-10: 8.9°), after turn 16 it is back within 1.1° (2.8°). If the robot visibly faces off the tape's line after the eight left turns and on it again
-at the end, that is the gyro's scale, and the notes say by how much the robot thinks it turned.
+**What the day will show about the model**, each one a figure it can be wrong in:
 
-**Run 4, half and full turns** (3.6 s in the middle, 9 in 10 within 9.0; 1.5 sweeps a turn; all 168 arrived):
+1. **What a turn leaves.** `python firmware/scripts/restless.py <the day's recordings>`: in the calm half seconds after turns the believed roll is
+   **+1.4 % of the turn** and the reaction wheels are apart by +65 % of it (simulated with 2.7.0; flown before: +3.2, +0.6 and +1.7 % on the three
+   days). Near nothing would mean the misfit is not the sensor's but something of those days.
+2. **Runs 1, 3 and 4 break off more often than runs 2 and 5**, by the drive wheel's speed stop (reason 5) or a fall (reason 1), after the robot has
+   left the middle line. Five whole runs and no wall touched would mean the better model is too hard on 2.7.0.
+3. **Run 2: one quarter turn in two is clean** (F11's model said 7 in 10), and the robot leaves its place by about 5 cm in the middle, up to half
+   a metre in one run in ten.
+4. **If runs break off as foretold**, the candidate 2.8.0 is the answer that is ready: it knows the misfit and learns the rest, and on the same
+   simulated robots it keeps 118 of 120 runs whole. It was not chosen for this flight by the owner's rule (its stand is not clearly calmer on
+   robots it never saw; [F12's log, part 6](F12-LOG.md#6-the-decision)). Its file is made from commit `1dab46e`: 115,664 bytes, SHA-256
+   `aeaafd0889298394cfcdd42a1088e446495174f7eed7bdaa1ab267d463a45256`. **Writing it needs the owner's word and a plan that names it; this plan
+   names 2.7.0.**
 
-| After turn | From its start, cm | Off its direction, ° |
-|---|---|---|
-| 1 half left | 1.0, 3.0, 5.3 | 1.3, 2.5, 3.4 |
-| 2 half right | 1.2, 2.7, 2.8 | 0.8, 2.4, 2.9 |
-| 3 full left | 1.8, 3.1, 3.5 | 1.7, 2.5, 4.2 |
-| 4 full right | 2.0, 3.1, 11.7 | 0.9, 2.6, 3.2 |
-| 5 half left | 2.1, 3.9, 13.3 | 1.4, 2.6, 3.1 |
-| 6 half right | 2.0, 4.2, 12.7 | 1.2, 3.1, 3.3 |
-| 7 full left | 1.9, 6.8, 13.2 | 0.8, 2.8, 3.6 |
-| 8 full right | 1.9, 6.8, 13.9 | 1.3, 3.0, 3.8 |
-
-**Run 5, the wall** (146 touches in 24 runs; 23 drives cut by spent wheels):
-
-| Back at the tape after wall | From its start, cm | Off its direction, ° | From its line, cm |
-|---|---|---|---|
-| 1 | 0.7, 2.2, 53 | 0.8, 1.8, 2.8 | 0.4, 1.1, 2.3 |
-| 2 | 1.2, 3.2, 15 | 1.2, 4.0, 5.1 | 0.7, 1.4, 2.6 |
-| 3 | 1.3, 3.2, 10 | 1.0, 2.9, 3.2 | 0.8, 1.9, 3.1 |
-| 4 | 1.7, 3.6, 5.9 | 1.5, 3.1, 4.0 | 0.9, 2.4, 4.2 |
-
-On the real floor add a few centimetres for each touch: the tyre slips at a wall, and the robot's count does not know by how much.
-
-**What the model cannot foretell, said plainly** ([F11's log, part 10](F11-LOG.md#10-how-well-the-model-foretold-flight-3-and-what-is-not-proven)):
-it foretold flight 3's clean turns by the wheels' room well (41 % flown, 43 % simulated) and was **too kind to the second turn the same way**
-(25 % where 7 % flew), **twice too low in jolt**, and its stand is 2.7 times calmer than the robot's. So: expect fewer clean turns in run 2 than
-7 in 10, more of them than flight 3's 1 in 15; no figure for jolt is given here. **Not proven at all**: where a drive by distance stops on the real
-floor; that the line's steering holds a line there; the answer to a touch from the side (in the model it saves no run).
+**What the model still cannot foretell**: the jolt (about 210 °/s² foretold in a turn, 388 and 512 flown: not explained by the misfit); the first
+seconds after the hands (the hands are not in the model); the drive wheel's rocking in a stand (1.3 counts a tick simulated, 2.1 flown). **Not
+proven at all**: where a drive by distance stops on the real floor; that the line's steering holds a line there; the answer to a touch from the
+side (in the model it saves no run).
 
 **After the day** `python firmware/scripts/flight4.py --flown <the day's recordings>` prints every leg as the robot itself counted it (the drive's
 length and its distance beside its line from note 9, home from note 8, walls and touches from notes 2 and 10), and `flight_report.py` the turns by
@@ -178,7 +197,7 @@ Not built: the bench session builds it before the day (ordinary app work; the ru
 
 ## Start prompt (Opus, bench mode: `.\bench.ps1`, a new conversation)
 
-> Read .claude/CLAUDE.md, docs/development/LEDGER.md and the private ledger, then docs/firmware/FLIGHT-4.md, F11-LOG.md (parts 5 and 8 to 10) and
+> Read .claude/CLAUDE.md, docs/development/LEDGER.md and the private ledger, then docs/firmware/FLIGHT-4.md, F11-LOG.md (parts 5 and 8 to 10), F12-LOG.md (parts 1 and 6) and
 > row 16 of APP-CHANGES.md. You lead flight 4 with open firmware 2.7.0. Model: Opus. No forks, subagents or parallel workers. You never change firmware/.
 > 1. **The app first**: build what FLIGHT-4.md lists under "What the app needs first" (the frame `79 78 65 hi lo` in `SafetyController`'s whitelist
 >    exactly as CLAUDE.md bounds it, turns of ±180° and ±360° in a flight pattern, the five patterns as `motion.FLIGHT4` has them, notes 9 and 10,
@@ -193,5 +212,5 @@ Not built: the bench session builds it before the day (ordinary app work; the ru
 >    pointing at it. Nobody types to you during a run: Space is the stop. **No video; do not ask for one.** At the end of each run ask one thing:
 >    "on or off the tape?", and log his word with the run.
 > 4. **Afterwards**: `flight_report.py` and `flight4.py --flown` on the day's recordings; write the log (docs/firmware/history/FLIGHT-4-LOG.md:
->    every start, **each lap against the plan's tables**, the turns by the wheels' room, his five words, what the notes say of touches), update both
+>    every start, **each lap against the plan's tables**, the turns by the wheels' room, his five words, what the notes say of touches, **and `restless.py` on the day's recordings: what a turn leaves, against the plan's +1.4 %**), update both
 >    ledgers, commit as ED, push with `.\scripts\push.ps1`.

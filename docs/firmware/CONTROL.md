@@ -17,6 +17,10 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 
 ## 2.7.0: what it does differently (F11)
 
+*F12 (2026-12-25) played 2.7.0 on a better model, whose sensor has the misfit that flights 1 to 3 show: after a turn 2.7.0 believes a roll that
+is not there and creeps off its place. A candidate 2.8.0 that knows and learns it was built and not chosen; 2.7.0 is unchanged.
+[F12's log](F12-LOG.md) has the figures side by side.*
+
 Made from flight 3 ([its log](history/FLIGHT-3-LOG.md)) and the owner's orders of 2026-12-25 ([F11-LOG](F11-LOG.md)); the numbers are simulated
 (`turn_room.py`, `flight4.py`, `decide.py`, the acceptance tests), on a model whose jolt was too low twice and whose bad turns are shorter than the
 robot's. 2.7.0 has not run on the robot. The start, the wall straight on, every stop and the soft turning law (0) are 2.6.1's. The rules:
