@@ -124,7 +124,7 @@ The app gives a write up after 0.3 s and remakes a link whose write is unanswere
 **The bike**: its firmware has no command timeout; its voltage collapses while the reaction wheel runs fast; one charger did not charge.
 
 **In the repository**
-- **The app in the browser** (W1) is tried in Chrome or Edge only (`look.mjs app`, desktop and a phone's size with touch): no Firefox, no Safari, no real phone, no screen reader, and its voice was only switched, never heard. Its "Fly the day" is the model's room, not the owner's.
+- **The app in the browser** (W1) is tried in Chrome or Edge only (`look.mjs app`, desktop and a phone's size with touch): no Firefox, no Safari, no real phone, no screen reader, and its voice was only switched, never heard. Without WebGL (F10) it was tried by taking WebGL away in Chrome, not in a browser that truly has none. Its "Fly the day" is the model's room, not the owner's.
   It is a second writing of the app's run logic in JavaScript (`web/site/app/session.js`): when `SafetyController` or `TestPattern.FlightDay` change, it must be changed by hand, and no check compares the two.
 - **A possible fault in the app's wheel drawing, unverified** (W1, read in the source, not seen on a screen): the belt's teeth are a pen with dashes of 0.55 and gaps of 0.75 line widths (`WheelSchematic.cs`, `teeth`) and no `DashCap`. WPF's default cap is square, half a width
   on each end, so the teeth would run into one band and the belt could not be seen to move. The warn band (1.1, 1.1) would close up the same way. To look at in a bench session at 200 %; the browser's drawing shows the teeth as written.

@@ -24,8 +24,8 @@ node web/look.mjs
 
 **Nothing is smoothed.** The picture is the state after the last step of 5 ms, the plots hold every step, and a recording shows its last reading; one with five readings a second says so. `look.mjs` holds the page to it.
 
-**The page's robot** (`build.py`, `robot()`) is, since F7, the robot as it runs now: without its USB cable, on the hard and smooth floor of the flight of 23 December 2026
-(the middle of `firmware/scripts/motion.py`'s `flight_robot`). Before, it was the robot of the days with the cable in, which turns 40 to 160° in a drive of 8 s.
+**The page's robot** (`build.py`, `robot()`) is the robot as it runs now: without its USB cable, and since F10 with the tyre fitted to flights 1 and 2 of 24 December 2026
+(the middle of `firmware/scripts/motion.py`'s `flight_robot`; `check.py` holds it to that). Before, it was the robot of the days with the cable in, which turns 40 to 160° in a drive of 8 s.
 
 ## The app in the browser (`site/app/`, W1)
 
@@ -48,6 +48,8 @@ node web/look.mjs
 - **Recordings**: four runs of flight 2 (the firmware's fast data, 25 readings a second, each with its own time and the motor commands) and the demo page's six. Between two readings the picture stands; a wheel turns on at the speed last read.
 - **`look.mjs app`** uses it as a visitor: within ten seconds let go and standing; keys, pad, mouse, touch; every button; both themes; every page on a desktop and on a phone with nothing wider than the screen; the line that says what is
   real in view on every page; a whole "Fly the day", flown again without a browser from the same seed with the same endings; no errors, nothing loaded from elsewhere. `?seed=7` gives the same run again.
-- **Not claimed**: 2.5.0 has not flown on the real robot; the page says so in its always visible line.
+- **Not claimed**: the firmware in the page (the first of `versions.json`, the one that flies next: 2.6.1 since F10) has not flown on the real robot; the page says so in its always visible line. `build.py` refuses to build
+  when the page's Firmware page does not name that version and its sum.
+- **Without WebGL** (F10) the page says so in one line and leaves the 3D picture out: the top view takes its place, and the wheels, the readings and every button work; `look.mjs app` plays it so.
 
 **What is real and what is not** is said on the page: the control law is the robot's; the body is a model fitted to recordings; the runs are measurements; the picture is our own drawing with guessed parts (`model/dimensions.json`).

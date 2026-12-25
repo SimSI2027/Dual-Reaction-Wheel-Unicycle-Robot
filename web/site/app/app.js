@@ -54,6 +54,26 @@ class RoomScene extends Scene {
   }
 }
 
+/** A browser without WebGL (switched off, an old graphics card, a remote desktop): the 3D picture is left out and one line says so. The top view takes
+    its place, and the wheels, the readings and every button work as they do with it: they never needed it. */
+class NoScene {
+  constructor(canvas) {
+    canvas.hidden = true;
+    canvas.closest('.scene').classList.add('flat');
+  }
+
+  setRoom() {} colours() {} look() {} show() {} render() {} resize() {}
+  async load() {}
+}
+const WITHOUT = 'No WebGL in this browser: the 3D picture is left out. The top view, the wheels and every button work.';
+/** The picture in 3D, or what stands in for it. The renderer is only tried where a context can be had: it would say its own error to the console. */
+const pictured = canvas => {
+  try {
+    if (document.createElement('canvas').getContext('webgl2')) return new RoomScene(canvas);
+  } catch { /* a context that is there and then fails: the same answer */ }
+  return new NoScene(canvas);
+};
+
 /** A run of the real robot from the data pack: always the last reading. Between two readings a wheel turns on at the speed last read; nothing else moves. */
 class Recording {
   constructor(spec, buffer) {
@@ -115,6 +135,8 @@ async function main() {
   const [plant, wasm, runs, versions] = await Promise.all([fetched('../plant.json', 'json'), fetched('../robot.wasm', 'arrayBuffer'), fetched('runs.json', 'json'), fetched('../versions.json', 'json')]);
   const query = new URLSearchParams(location.search);
   const seed = Number(query.get('seed')) || (Date.now() % 1e9);      // ?seed=7: the same run again
+  const FW = versions[0].id;                                         // the firmware in robot.wasm: the first of the list, the one that flies next
+  each('[data-fw]', e => { e.textContent = FW; });
   const robot = await load(wasm, plant);
   const session = new Session(robot, seeded(seed));
   let replay = null, look = colours(), speed = 1, page = 'drive', paused = null, logShown = -1, shownFrames = false;
@@ -123,7 +145,8 @@ async function main() {
   const picture = $('picture-template').content.firstElementChild.cloneNode(true), wheelsPanel = $('wheels-template').content.firstElementChild.cloneNode(true);
   document.querySelector('#page-drive .picture-slot').append(picture);
   document.querySelector('#page-drive .wheels-slot').append(wheelsPanel);
-  const scene = new RoomScene($('scene'));
+  const scene = pictured($('scene')), flat = scene instanceof NoScene;
+  for (const id of ['view-behind', 'view-front']) $(id).hidden = flat;      // nothing to look round
   const room = { half: HALF, carpetFrom: CARPET_FROM, tape: TAPE };
   scene.setRoom(room);
   const wheels = new WheelDrawing($('wheels'));
@@ -345,9 +368,9 @@ async function main() {
 
     // the truth line, the status bar, the arm state
     say($('truth-real'), replay ? `this run of the real robot (${replay.spec.day}, ${replay.spec.firmware}): every reading as it was recorded, ${replay.rate} a second.`
-      : 'the open firmware 2.5.0, its own code, deciding every motor command.');
+      : `the open firmware ${FW}, its own code, deciding every motor command.`);
     say($('truth-sim'), replay ? 'nothing in a replay. Between two readings the picture stands, and a wheel turns on at the speed last read.'
-      : 'the robot\'s body (a model fitted to the real one\'s flights), the room and the hands. 2.5.0 has not flown on the real robot yet.');
+      : `the robot's body (a model fitted to the real one's flights), the room and the hands. ${FW} has not flown on the real robot yet.`);
     const [armTitle, armSub, armKind] = replay ? ['Replay', 'A recording is playing. Nothing is sent.', 'demo'] : running ? ['Running · Supervised verification', 'Space or Esc stops it.', 'caution']
       : armed ? ['Armed · Supervised verification', 'Space or Esc disarms.', 'caution'] : ['Disarmed', 'Nothing will be sent until you arm.', 'neutral'];
     each('.arm-title', e => say(e, armTitle));
@@ -369,7 +392,7 @@ async function main() {
     // the robot picture and its three axes
     scene.show({ lean: m.lean, heading: m.heading, turns: m.turns, before: m.before, place: m.place });
     scene.render();
-    say($('scene-note'), lean <= 10 ? 'Leans drawn 4× larger' : 'Lean drawn as it is');
+    say($('scene-note'), flat ? WITHOUT : lean <= 10 ? 'Leans drawn 4× larger' : 'Lean drawn as it is');
     // the room in the corner: the simulation's truth, not the robot's word
     $('room').hidden = $('room-note').hidden = !!replay;
     if (!replay) {
@@ -483,7 +506,7 @@ async function main() {
     say($('dash-let-go'), !replay && session.phase === 'down' ? 'Stand it up and let go' : 'Let go');
     $('dash-let-go').disabled = !!replay || !!session.flight || session.phase === 'running' || session.phase === 'asked';
     say($('dash-rate'), replay ? `Readings: ${replay.rate} a second, as recorded` : 'Readings: every step of 5 ms');
-    say($('dash-firmware'), replay ? replay.spec.firmware.replace(/^o/, 'O') : 'Open firmware 2.5.0');
+    say($('dash-firmware'), replay ? replay.spec.firmware.replace(/^o/, 'O') : `Open firmware ${FW}`);
   };
 
   const showCharts = m => {
@@ -552,6 +575,6 @@ async function main() {
 
 main().catch(error => {
   console.error(error);
-  const note = Object.assign(document.createElement('p'), { className: 'truth', textContent: `This page could not start: ${error.message}. It needs WebAssembly and WebGL.` });
+  const note = Object.assign(document.createElement('p'), { className: 'truth', textContent: `This page could not start: ${error.message}. It needs WebAssembly.` });
   document.querySelector('main').prepend(note);
 });

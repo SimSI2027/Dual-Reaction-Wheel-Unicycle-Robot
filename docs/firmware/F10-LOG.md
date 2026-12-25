@@ -170,3 +170,63 @@ has both files and sums. The app is untouched: to it 2.6.1 is a 2.5.0 (the same 
 Two rows of F9's table were not made again on the fitted model, because their code is unchanged and no committed script makes them: home after 1, 3
 and 5 minutes of roaming, and the hard wall at the full 0.3 m/s. FLIGHT-3.md says so in both places.
 
+## 6. The pages
+
+- **The app page works without WebGL** (`web/site/app`). It asks the browser for a WebGL context before it makes the 3D picture; if there is none it
+  says so in one line ("No WebGL in this browser: the 3D picture is left out. The top view, the wheels and every button work.") and the top view of
+  the room stands where the picture was. The wheels, the readings, the home map, every page and every button work as they do with it; the two buttons
+  that look round the 3D picture are hidden, since there is nothing to look round. `look.mjs app` plays it so (WebGL taken away in the same Chrome):
+  let go, drive, a turn button, "Come home", STOP, every page, a phone's size.
+- **Both pages play the version that flies**: the first of `versions.json` is 2.6.1, built from the sources as they are; the app page's words name it
+  from that list, and `build.py` refuses to build when its Firmware page does not name that version and its sum. 2.6.0 and 2.5.0 are in the demo page's
+  list beside it. **Their robot is the one fitted to flights 1 and 2** (the middle of `motion.py`'s flight robot; `check.py` holds it to that).
+- A check from before this session failed on the build server one time in three (the page hears of "reduced motion" by an event, and the check read
+  the page before the event came): it waits for it now.
+
+## 7. Decided without asking, and what is not proven
+
+**Decided** (the order: "decide, and write down what you decided"):
+1. **The fit**: seven numbers with a physical meaning, one run held out (flight 2's run 1, third try), no twist that wanders by itself. The order's two
+   numbers were read as what they measure: 3.1 s was a turn with its wind-up, 9.0° the first seconds after the hands let go (part 1).
+2. **Jolt is measured where the firmware's black box cuts**: a turn's window at the sweep (part 2), a drive's when the dash begins to roll (part 4).
+   The second cut was changed after a figure was seen, and part 4 says what the figure was before.
+3. **"The same"** in the owner's rule: a tenth of the figure or a small absolute amount, the larger (`decide.py`, `SAME`), fixed in step 2 before a
+   line of 2.6.0 was written. "Better" is smaller, by any amount. Whole runs: at least 9 in 10 and no more than 2 in 100 fewer.
+4. **2.6.0 was replaced by 2.6.1 within the session**, after it had been called the version that flies. Both are in `versions.py`; only 2.6.1 is in
+   the plan and the ledger.
+5. **The second the wheels need on the tyre is spent after the sweep**: a turn goes 3 to 5° beyond and comes back. The other way to begin at once,
+   keeping the wheels as the sweep left them, made 3 dashes in 10 end early and the next turn the same way wait longer than 2.5.0's.
+6. **A dash waits for its wheels, gently**: one in ten 1.6 s. Smooth above fast, as F9 chose for the turn.
+7. **Steering holds up to a wheel speed of 66** (62): 14 below the 80 at which the balance holds a wheel back, 24 below the stop.
+8. **Standing was left nearly as it is.** The fitted model says the flown wander was the start. A dead band for the trim was tried and not taken.
+9. **Not made again on the fitted model**: home after minutes of roaming and the hard wall at full speed (their code is unchanged; no committed
+   script makes them), the long night campaigns, `motion.py`'s own table of laws beyond flight 3's runs.
+10. **The app was not touched.** To it 2.6.1 is a 2.5.0. `.claude/CLAUDE.md` names 2.6.1 in two places where it said which version is built.
+
+**Not proven**
+- **Everything above is simulation.** Neither 2.6.1 nor 2.5.0 has run on the robot. The fit has one held-out run, and on it standing is no better
+  than before (2.2° against 1.9). The model was never fitted to a wall, a carpet's edge or a start.
+- **What the real tyre does under a wind-up at 85 units a second, and under a let-down right after a sweep.** Flights 1 and 2 flew sweeps at that
+  rate of change, 2.4.0's small wind-ups (0.1° the wrong way), and flight 1's slow let-downs (6 to 12° beyond). 2.6.1's own form was never flown.
+  The gyro's watch is there for a tyre that slips; it was tried on a simulated floor that holds half as well and in a host test, nowhere else.
+- **"Within half a second"** holds in run 1 and for two turns in three. After a dash the turn still waits 0.7 to 1.4 s, and its wind-up takes the
+  body 3 to 5° the wrong way by the fitted tyre.
+- **"Under 1 in 10 dashes"**: 7 in 100 on the robots 2.6.1 was made on, 11 on 48 others.
+- **Standing**: no calmer than 2.5.0's.
+- **The direction** after 24 turns and at home: the robot's own heading cannot prove it. Only the tape and the video can.
+- **The Windows app with 2.6.1**: not run. Its simulator is its own model of the robot, labelled 2.5.0; the frames, flags and notes are the same. The
+  browser's app page flew a whole "Fly the day" with 2.6.1's own code (`look.mjs app`).
+- **The app page without WebGL** was tried by taking WebGL away in Chrome, not in a browser that truly has none.
+
+## 8. Checks
+
+| | |
+|---|---|
+| `quick_suite.py` (it decides) | **PASS in 8.4 minutes** on 2.6.1: host tests, simulated balance (M1 to M21) and replays; the chip's programs link and fit; the toolkit's tests; the app's tests |
+| `fill_and_build.py` | GO: 2.6.1, 111,428 bytes, SHA-256 `b98c12c5ad35464bad7720dceabb804e931efb4f4411501c00fa724bcbab2f9c`, the same on a second build; on the emulated chip it confirmed itself, stood, took a push, drove, stopped |
+| `delay_proof.py`, `delay_budget.py --check`, `design_control.py --check` | good for these sources: no fall and no stop by the firmware with the sensor up to 10 ms late |
+| `decide.py` | 2.6.1 against 2.5.0, 48 robots and 48 others: every line of the owner's rule holds (part 4) |
+| `flight_report.py --self-test` | ok, with the new predictions |
+| `web/build.py`, `web/check.py`, `look.mjs` (demo and app) | pass: 13 firmwares step for step against the model, the demo page, the app page with and without WebGL |
+| `check_links.py` | all links lead somewhere |
+

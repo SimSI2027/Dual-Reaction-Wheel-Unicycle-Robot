@@ -301,10 +301,13 @@ async function main() {
     // 2.5.0 (flight 2): the soft turn is the standard, the brisk one beside it; the turn on a rolling tyre is gone
     '2.5.0': [['0: soft: winds up first, then one sweep', '1: brisk', '2: brisk, as 1', '3: brisk, as 1'],
       ['0: the walk', '1: the dash, at 0.3 m/s in 1.5 s', '2: a run that holds its line', '3: a run that keeps its speed']],
+    // 2.6.0 (F10, the tyre fitted to flights 1 and 2): a turn sweeps at once when its wheels can pay, and lets them down after the sweep
+    '2.6.0': [['0: soft: one sweep, at once if its wheels can pay', '1: brisk, at once', '2: brisk, as 1', '3: brisk, as 1'],
+      ['0: the walk', '1: the dash, at 0.3 m/s in 1.5 s', '2: a run that holds its line', '3: a run that keeps its speed']],
   };
   const lawNames = () => {
     const first = robots[0] && robots[0].firmware;
-    const names = LAW_NAMES[first && newer(first, '2.5.0') ? '2.5.0' : first && newer(first, '2.4.0') ? '2.4.0' : '2.3.0'];
+    const names = LAW_NAMES[first && newer(first, '2.6.0') ? '2.6.0' : first && newer(first, '2.5.0') ? '2.5.0' : first && newer(first, '2.4.0') ? '2.4.0' : '2.3.0'];
     ['turn-law', 'drive-law'].forEach((id, which) => [...$(id).options].forEach((option, law) => { option.textContent = names[which][law]; }));
     $('home').hidden = !(first && newer(first, '2.5.0'));   // only a firmware that keeps its home can come back to it
   };

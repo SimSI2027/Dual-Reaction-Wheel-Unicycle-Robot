@@ -184,6 +184,10 @@ kbd.held { background: var(--key-active); color: var(--key-active-text); border-
 .keyboard dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 8px 0 0; align-items: center; }
 .keyboard dd { margin: 0; display: flex; gap: 4px; justify-content: flex-end; }
 .scene .room { position: absolute; inset: auto 8px 8px auto; width: 176px; height: 158px; cursor: default; background: color-mix(in srgb, var(--card) 82%, transparent); border-radius: 6px; }
+/* a browser without WebGL: the top view stands where the 3D picture would, under the line that says so */
+.scene.flat .room { inset: 34px 8px 8px 8px; width: calc(100% - 16px); height: calc(100% - 42px); background: none; }
+.scene.flat .scene-note { right: 16px; pointer-events: auto; }
+.scene.flat:has(.room[hidden]) { height: 64px; }     /* a recording has no top view: the line alone */
 .room-note { padding: 0 16px 14px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .room-note > span:last-child { flex: 1 1 300px; }
 .said.old { color: var(--text-2); }
@@ -281,6 +285,8 @@ kbd.held { background: var(--key-active); color: var(--key-active-text); border-
   .titlebar a.quiet { display: none; }
   .scene { height: 250px; }
   .scene .room { width: 118px; height: 106px; inset: auto 6px 6px auto; }
+  .scene.flat .room { inset: 70px 6px 6px 6px; width: calc(100% - 12px); height: calc(100% - 76px); }
+  .scene.flat:has(.room[hidden]) { height: 84px; }
   .room-note { padding: 0 12px 12px; }
   .axis-tiles { gap: 8px; padding: 8px 12px 12px; }
   .readout.display { font-size: 30px; line-height: 38px; }

@@ -103,13 +103,14 @@ def firmwares() -> list[dict]:
 
 
 def robot() -> dict:
-    """The robot as it runs now (F7): without its cable, on the hard and smooth floor of the flight of 23 December 2026. Until then the page's robot was the one of
-    the days with the USB cable in, whose twist turned it 40 to 160 degrees in a drive of 8 s. The numbers are the middle of firmware/scripts/motion.py's
-    flight_robot: what a metre forward costs the reaction wheels (PER_METRE / 29), the tyre's hold (FLOOR, REACH, COUNTS, VISCOUS), no steady twist, no curved path."""
+    """The robot as it runs now: without its cable, with the tyre fitted to flights 1 and 2 of 24 December 2026 (F10: firmware/scripts/fit_flights.py). Until F7 the
+    page's robot was the one of the days with the USB cable in, whose twist turned it 40 to 160 degrees in a drive of 8 s; from F7 to F10 its floor was the one of the
+    flight of 23 December. The numbers are the middle of firmware/scripts/motion.py's flight_robot (web/check.py holds them to it): what a second of rolling costs the
+    reaction wheels, the tyre's hold (FLOOR, REACH, COUNTS, VISCOUS, ROCKS), how hard the wheels turn the body (KZ), no steady twist, no curved path."""
     params = world.parameters(0)
     hold, reach, counts, viscous = params["side"]["patch"][:4]
     # Flight 1 (2026-12-24): rolling costs the reaction wheels 7.4 units a second at any speed, not 147.5 a metre (motion.py: PER_SECOND, TWIST_MOST).
-    params["side"].update(kyv=7.75 * 2.6 / 5.0, kyv_most=5.0, patch=[0.5 * hold, 0.6 * reach, 6.0 * counts, 0.25 * viscous, 0.0])
+    params["side"].update(kyv=7.75 * 2.6 / 5.0, kyv_most=5.0, kz=3.15, patch_rocks=35.0, patch=[0.83 * hold, 0.30 * reach, 0.25 * counts, 0.32 * viscous, 0.0])
     params["place"]["arc"] = 0.0
     if "wander" in params["sense"]:
         params["sense"]["wander"] = [0.0, 0.0, params["sense"]["wander"][2]]
@@ -201,6 +202,10 @@ def main() -> None:
     (DIST / "plant.json").write_text(json.dumps(plant()), encoding="utf-8")
     all_of_them = firmwares()
     (DIST / "versions.json").write_text(json.dumps(all_of_them), encoding="utf-8")
+    # The app page says which firmware runs in it, and with which sum it is built for the chip: the first of the list, the one that flies next.
+    first, said = all_of_them[0]["id"], (WEB / "site" / "app" / "index.html").read_text(encoding="utf-8")
+    if said.count(f"<span data-fw>{first}</span>") < 3 or versions.VERSIONS[first][1] not in said:
+        raise SystemExit(f"web/site/app/index.html does not name {first} and its sum: its Firmware page and its line of what is real must")
     for n, one in enumerate(all_of_them):
         wasm(DIST / one["file"], one["id"] if n else None)
     (DIST / ".nojekyll").write_text("", encoding="utf-8")

@@ -370,7 +370,8 @@ const appPage = async () => {
   // 10. Reduced motion: nothing turns in the wheel drawing.
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
   await click('.pane a[data-page="settings"]');
-  check(/reduced motion/.test(await page('document.getElementById("motion-note").textContent')), 'with reduced motion the page says that nothing turns in the wheel drawing');
+  // (the page hears of it by an event: a build server delivers that a moment after the click, and this check failed there one time in three)
+  check(await until('/reduced motion/.test(document.getElementById("motion-note").textContent)', 5), 'with reduced motion the page says that nothing turns in the wheel drawing');
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
 
   // 11. A phone: every page, by touch.
@@ -428,6 +429,42 @@ const appPage = async () => {
   const all = await page(`[...new Set([...document.querySelectorAll('button, a.button, .pane a')].map(${NAME}))]`);
   const left = all.filter(name => !pressed.has(name));
   check(left.length === 0, `every one of the page's ${all.length} buttons was pressed${left.length ? ', but not: ' + left.join(', ') : ''}`);
+
+  // 12. A browser without WebGL: one line says so; the top view, the wheels and the buttons work.
+  const before = errors.length;
+  const { identifier } = await send('Page.addScriptToEvaluateOnNewDocument', { source: `HTMLCanvasElement.prototype.getContext = (get => function (kind, ...rest) { return /webgl/i.test(kind) ? null : get.call(this, kind, ...rest); })(HTMLCanvasElement.prototype.getContext);` });
+  await open('?seed=7');
+  const inked = id => page(`(() => { const c = document.getElementById('${id}'), r = c.getBoundingClientRect(); if (!r.width || !c.width) return { wide: 0, ink: 0 };
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let ink = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) ink++; return { wide: r.width, high: r.height, ink: ink / (d.length / 4) }; })()`);
+  const said = await page('document.getElementById("scene-note").innerText');
+  check(await page('document.documentElement.dataset.ready') === 'yes' && /^No WebGL in this browser/.test(said) && !/\n/.test(said.trim()), `without WebGL the page is there, and one line says so: "${said}"`);
+  check(await page('document.getElementById("scene").hidden && document.getElementById("view-behind").hidden && document.querySelectorAll(".truth").length === 1') && errors.length === before, 'no 3D picture, no buttons to look round it, and no error');
+  check(await click('#let-go') && await until('app.session.phase === "running" && app.session.ran > 2.5', 30) && await app('app.robot.running && !app.robot.fallen'), 'without WebGL: "Let go" starts it, and it stands');
+  await key('keyDown', 'KeyW');
+  await skip(2);
+  await key('keyUp', 'KeyW');
+  await skip(3);
+  const room = await inked('room'), rings = await inked('wheels');
+  check(room.wide > 300 && room.ink > 0.2 && await app('app.session.place.x > 0.15'), `the top view stands where the picture was (${room.wide.toFixed(0)} by ${room.high.toFixed(0)}), and shows the drive`);
+  check(rings.ink > 0.02 && await app('Math.max(...app.session.peaks.map(Math.abs)) > 5'), 'the wheels are drawn');
+  const turned = await app('app.session.place.faces');
+  check(await click('button[data-turn="90"]') && await skip(8, `Math.abs(((app.session.place.faces - ${turned} + 540) % 360) - 180) > 60`), 'a turn button turns it');
+  await skip(3);
+  check(await click('#come-home') && await until('app.robot.flags & 16384', 10), '"Come home" is taken');
+  check(await click('#stop-large') && await until('app.session.phase === "down"', 5), 'STOP stops it');
+  for (const name of PAGES) {
+    check(await click(`.pane a[data-page="${name}"]`) && await until(`app.page === "${name}"`, 3), `without WebGL: the page ${name} opens`);
+    await wait(0.3);
+    await fits(`without WebGL, ${name}`);
+    if (name === 'drive' || name === 'robot') await picture(`app-flat-${name}`);
+  }
+  await screen(390, 780, true);
+  await page('location.hash = "drive"');
+  await wait(0.5);
+  await fits('without WebGL, a phone');
+  await picture('app-flat-phone');
+  await screen(1280, 840);
+  await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
 };
 
 try {
