@@ -152,9 +152,9 @@ From the data pack and its model; each point shapes a requirement below.
   quick wind-up and let-down go at full rate only while the drive wheel, smoothed over a quarter of a second, rolls slower than 0.4 counts a tick, and
   at a tenth of it from 1.0 on (flight 3: the body crept 0.04° for a unit wound with the wheel below 1 count a tick, 0.09 up to 2.5 and 0.21 up to
   5). *The wait for wheels that are apart*: a turn waits for A and B to come together only if the planned sweep would take one of them past 82, and
-  for 1 s at most (2.6.1: whenever they were more than 13 apart, for up to 3 s: the wait of every second turn after a drive). *A half turn* (170 to
-  190°) goes the other way round when the wheels are spent by more than 10 of A + B the way it was asked (and 0.6 more for each degree the other way
-  is longer). **A direction of the joystick ends a turn that was asked for, also while the drive it asks for still waits** (see below).
+  for 1 s at most (2.6.1: whenever they were more than 13 apart, for up to 3 s: the wait of every second turn after a drive). *A turn goes the way
+  round it was asked, a half turn too* (F11 tried "the way its wheels can pay for" and took it out: with a gyro whose scale is 1.5 % off, laps that
+  then turned the same way round every time stood 21° off after six laps in 1 simulated run in 10; asked left and right in turn, within 4°). **A direction of the joystick ends a turn that was asked for, also while the drive it asks for still waits** (see below).
   **No drive begins until it faces its course** *(the owner's order, 2026-12-25; driving laws 1 to 3)*: a direction that is asked for while the body
   is more than 2° off its course waits, for 2.5 s at most, with the stick taken as released; meanwhile the law's own sweep is made from 1.6° off after
   0.15 s of calm (otherwise from 3° after 0.5 s). In flight 3 the drives that began within 2° with fresh wheels went 2.0° off at most in the middle
@@ -298,8 +298,11 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   second brakes in it), then releases and stands; a rest of less than 100 counts is left to the step back to its place. **The way that is left is
   counted less what the wheel rolls in 0.8 s at the speed it has**: the wheel follows a plan that slows down that much late (simulated without it:
   every drive ended 13 cm beyond, 1 in 10 more than 22; with it 1.3 cm, 1 in 10 more than 3). At its end the plan's place is where the order said,
-  so that what the wheel is beyond or short is taken out by the step back or by the next leg. It first faces its course within 2° (above). When its
-  reaction wheels are spent on the way it stands, lets them down and goes on, up to 4 times; after that, or after 30 s in all, it ends where it is,
+  so that what the wheel is beyond or short is taken out by the step back or by the next leg. It first faces its course within 2° (above). **It sets out
+  with wheels that have room**: with more than 55 of A + B either way it first lets them down to 30, standing, for 4 s at most (a half turn leaves
+  60 to 90 in them, and a drive that began so was cut short within two seconds; simulated, flight 4's two lap runs and its wall run with and without
+  a gyro 1.5 % off: 143 of 144 runs whole with the let-down and 139 without, the worst last lap 0.4 m from its start and 1.6 m). When its
+  reaction wheels are spent on the way it stands, lets them down to 30 likewise and goes on, up to 4 times; after that, or after 30 s in all, it ends where it is,
   without a note. A wall ends it (CT-23). Note 9 tells how far the wheel rolled and how far beside its line it stands.
 
 

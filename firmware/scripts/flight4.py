@@ -154,6 +154,7 @@ def main() -> int:
     parser.add_argument("--first", type=int, default=70001)
     parser.add_argument("--gyro", type=float, default=0.0, help="per cent the gyro's scale may be off, either way")
     parser.add_argument("--only", nargs="*", help="only the runs whose name holds one of these words")
+    parser.add_argument("--study", default="", metavar="NAME=VALUE[,NAME=VALUE]", help="today's firmware with other numbers (as turn_room.py --study)")
     parser.add_argument("--json", type=Path)
     args = parser.parse_args()
     if args.self_test:
@@ -171,7 +172,7 @@ def main() -> int:
 
     began = time.time()
     names = [n for n in motion.FLIGHT4 if not args.only or any(x in n for x in args.only)]
-    _turns, rows = turn_room.simulated(args.version, args.robots, args.first, names, "flight4", weights={})
+    _turns, rows = turn_room.simulated(args.version, args.robots, args.first, names, "flight4", weights={}, defines=tuple(x for x in args.study.split(",") if x))
     out = {"version": args.version, "robots": args.robots, "gyro_scale_off_per_cent": args.gyro, "figures": "middle, 9 in 10, worst", "runs": {}}
     print(f"firmware {args.version}, {args.robots} robots a run, on the landing (3.65 by 1.3 m); the gyro's scale off by up to {args.gyro} per cent")
     for name in names:

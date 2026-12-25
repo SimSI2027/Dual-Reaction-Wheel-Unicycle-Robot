@@ -641,12 +641,23 @@ static void come_home(view_t *v)
 #define GO_SHORT          100.0f      /* counts: so near its end the stick is let go */
 #define GO_MOST           6000        /* ticks (30 s): an order that has not ended by then is over */
 #define GO_TRIES          4           /* so often it goes on after its reaction wheels were spent on the way */
+#ifndef GO_FROM
+#define GO_FROM           55.0f       /* A + B, either way: with more than this a drive by distance does not set out, and does not go on after spent wheels ... */
+#endif
+#ifndef GO_READY
+#define GO_READY          30.0f       /* ... until they are let down to this, standing ... */
+#endif
+#ifndef GO_LETS
+#define GO_LETS           800         /* ... for so many ticks at most (4 s) */
+#endif
+#define GO_LETS_LEAST     20
 static struct {
     bool  on, begun, stopped;
     float way, far, left;          /* +1 forward; counts in all, and still to go */
     float x0, y0, px0, py0;        /* where the wheel stood when it set out, and where the plan had it */
-    uint16_t waits, ticks;
+    uint16_t waits, ticks, let_ticks;
     uint8_t tries;
+    bool lets;                     /* after spent wheels: they are let down before it goes on */
 } go;
 
 bool control_go(int16_t quarters)
@@ -670,7 +681,17 @@ static void go_step(view_t *v)
             v->joy.drive_target = (int8_t)(go.way > 0.0f ? JOY_SPEED_STRAIGHT : -JOY_SPEED_STRAIGHT);
             v->joy.released = false;
         } else if (!c.bumped) { /* it stands. Its reaction wheels were spent: it goes on once they are let down, as on the way home; a wall: the order is over */
-            if (c.spent && c.rolled == 0 && ++go.tries < GO_TRIES) { go.stopped = false; } else if (!c.spent || go.tries >= GO_TRIES) { go.on = false; }
+            if (c.spent && c.rolled == 0 && !go.lets) { go.lets = true; go.let_ticks = 0; }
+            if (go.lets) {
+                if (fabsf(v->common) > GO_READY) { turn_calm_to(GO_READY); }
+                if (++go.let_ticks > GO_LETS || (go.let_ticks > GO_LETS_LEAST && !turn_calms())) {
+                    go.lets = false;
+                    go.let_ticks = 0;
+                    if (++go.tries < GO_TRIES) { go.stopped = false; } else { go.on = false; }
+                }
+            } else if (!c.spent) {
+                go.on = false;
+            }
         }
         return;
     }
@@ -678,6 +699,14 @@ static void go_step(view_t *v)
     fw_sincos(turn_course() - h.faces, &ps, &pc);
     if (!go.begun) {
         if (c.speed != 0.0f && !c.stepping) { return; } /* it rolls out first */
+        /* 2.7.0: ... and sets out with wheels that have room: a half turn leaves 60 to 90 of A + B in them, and a drive that began so was cut short
+           by spent wheels within two seconds, went on, was cut again (simulated: 1 robot in 24 lost a metre along the floor in six laps) */
+        if (go.let_ticks < GO_LETS && (fabsf(v->common) > GO_FROM || (go.let_ticks > 0u && turn_calms()))) {
+            turn_calm_to(GO_READY);
+            go.let_ticks++;
+            return;
+        }
+        go.let_ticks = 0;
         const bool off = fabsf(wrapped(turn_course() - v->att->heading_deg)) > DRIVE_FACES || (control_turning() && !turn_own());
         if (off && go.waits < DRIVE_WAITS) { go.waits++; v->drive_waits = true; return; } /* no drive begins until it faces its course */
         go.begun = true;

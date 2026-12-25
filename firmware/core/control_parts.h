@@ -62,6 +62,7 @@ void  turn_told(control_told_t *out);   /* its part of what a recording is told 
 float turn_rolls(void);                 /* 2.3.0: counts a tick the turn wants the drive wheel to roll at meanwhile (variant 2); 0: it does not */
 bool  turn_own(void);                   /* 2.5.0: the turn under way is the law's own, back onto the course: no command waits for it */
 void  turn_course_by(float deg);        /* 2.5.0: the course moves by so much with no turn made for it: the drive that begins now steers there */
+void  turn_calm_to(float to);          /* 2.7.0: standing, in this tick: let the reaction wheels down to this of A + B, either way */
 bool  turn_calms(void);                 /* 2.5.0: standing, the reaction wheels are being brought to where the next drive has most of them */
 void  turn_expects(float way);          /* 2.5.0: the next drive will be forward (+1) or backward (-1) */
 float turn_winds(void);                 /* 2.5.0: +1: rolling forward speeds A + B up, -1: it slows them down (as learned) */

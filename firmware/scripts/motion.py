@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import multiprocessing
+import os
 import sys
 import time
 from pathlib import Path
@@ -261,15 +262,21 @@ LAP = 16                          # quarter turns of the drive wheel: 83 cm
 WALL_RUN = 32                     # ... and 1.66 m: further than the wall is
 
 
-def _lap(rest: float | None) -> list[dict]:
+LAP_WAYS = tuple(int(x) for x in os.environ.get("LAP_WAYS", "1,-1").split(","))   # a study may set it (flight4.py); the app's patterns have 1, -1
+
+
+def _lap(rest: float | None, way: int = 1) -> list[dict]:
+    """Out, round, back, round. way: +1 = round to the left first and back to the right, -1 the other way round. The laps of a run take turns
+    (F11): with the gyro's scale off by 1.5 per cent a half turn is 2.7 deg short or long, the leg back runs that much askew, and laps that all turn
+    the same way first put 4 cm to the same side each time; laps that take turns put them to both sides."""
     pause = [] if rest is None else [{"stand": rest}]
-    return [{"dist": LAP}, *pause, {"turn": 180}, {"dist": LAP}, *pause, {"turn": -180}, {"mark": "lap"}]
+    return [{"dist": LAP}, *pause, {"turn": 180 * way}, {"dist": LAP}, *pause, {"turn": -180 * way}, {"mark": "lap"}]
 
 
 FLIGHT4 = {
-    "Flight 4: out and back": [{"stand": 6}, _law(1, 1), *(x for _ in range(6) for x in _lap(2)), {"home": 1}, {"stand": 5}],
+    "Flight 4: out and back": [{"stand": 6}, _law(1, 1), *(x for i in range(6) for x in _lap(2, LAP_WAYS[i % len(LAP_WAYS)])), {"home": 1}, {"stand": 5}],
     "Flight 4: turns the same way": [{"stand": 6}, _law(1, 1), *(x for d in [90] * 8 + [-90] * 8 for x in ({"turn": d}, {"mark": "turn"})), {"home": 1}, {"stand": 5}],
-    "Flight 4: out and back, fast": [{"stand": 6}, _law(1, 2), *(x for _ in range(8) for x in _lap(None)), {"home": 1}, {"stand": 5}],
+    "Flight 4: out and back, fast": [{"stand": 6}, _law(1, 2), *(x for i in range(8) for x in _lap(None, LAP_WAYS[i % len(LAP_WAYS)])), {"home": 1}, {"stand": 5}],
     "Flight 4: half and full turns": [{"stand": 6}, _law(1, 1), *(x for d in (180, -180, 360, -360, 180, -180, 360, -360) for x in ({"turn": d}, {"mark": "turn"})), {"home": 1}, {"stand": 5}],
     # the wall is 1.3 m ahead of the tape (room.py: "flight4"): a drive by distance of 1.66 m meets it (beyond 0.7 m from home the firmware slows,
     # from 1.0 m on it walks; wheels that are spent on the way are let down and it goes on), back by "Come home"

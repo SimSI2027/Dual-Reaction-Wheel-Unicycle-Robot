@@ -383,12 +383,6 @@ static const float CURVE_RATE[DRIVE_VARIANTS] = {0.0f, 20.0f, 30.0f, 30.0f}; /* 
 #define HELD_ROOM       6.0f    /* ... with its fastest wheel so far under where a wheel pushes no harder ... */
 #define HELD_TICKS      8       /* ... for 40 ms: something holds it */
 #define HELD_BACK       4.0f    /* deg it turns back from there */
-#ifndef HALF_FROM
-#define HALF_FROM       170.0f  /* deg: a turn of this much or more is as good the other way round ... */
-#endif
-#ifndef HALF_OWES
-#define HALF_OWES       10.0f   /* ... and goes that way if its wheels are spent by more than this the way it was asked (A + B, and 0.6 for each degree further) */
-#endif
 
 enum { HOLDING, BURST, COASTING, BLEEDING, PLANNING, WINDING, SWEEPING, EASING, LETTING, TRIMMING };
 enum { REACHED, CANCELLED, TIMED_OUT, FAULT };
@@ -455,6 +449,7 @@ static struct {
     bool  loose;                /* a turn by key, or one he ended: the course is where the body comes to rest */
     bool  stands;               /* the run has begun */
     bool  calming;              /* standing, the wheels are let down */
+    float lets_to;              /* 2.7.0: not 0: in this tick a drive by distance asks for wheels let down to this (A + B, either way) */
     float trimmed;              /* A + B the standing trim has used since the last move */
     int   off_ticks, again;
     uint8_t vain;               /* sweeps of its own, one after the other, that did not arrive */
@@ -506,6 +501,7 @@ void turn_course_by(float deg) { t.course += deg; if (!t.loose) { t.target = t.c
 
 void turn_expects(float way) { t.next_way = way; }
 bool turn_calms(void) { return t.calming; }
+void turn_calm_to(float to) { t.lets_to = to; }
 
 bool turn_held(float *turned, float *left)
 {
@@ -687,10 +683,9 @@ static void requests(const view_t *v)
 {
     if (t.ask) {
         t.ask = false;
-        /* 2.7.0: a half turn goes the way its wheels can pay for: a turn to the left takes A + B down */
-        if (fabsf(t.ask_deg) >= HALF_FROM && fabsf(t.ask_deg) <= 360.0f - HALF_FROM && -v->common * (t.ask_deg > 0.0f ? 1.0f : -1.0f) > HALF_OWES + 0.6f * (360.0f - 2.0f * fabsf(t.ask_deg))) {
-            t.ask_deg += t.ask_deg > 0.0f ? -360.0f : 360.0f;
-        }
+        /* A turn goes the way round it was asked, a half turn too. (F11 tried "the way its wheels can pay for" and took it out: laps of out,
+           round, back, round then turned the same way round every time, and a gyro whose scale is 1.5 per cent off put the direction 21 deg off
+           after six laps in 1 simulated run in 10. Asked left and right in turn it stays within 4.) */
         if (t.by_angle && t.own && t.phase != SWEEPING && t.phase != EASING) { enter(HOLDING); } /* its own sweep was under way: planned anew, for what is asked */
         t.by_angle = true;
         t.own = t.loose = false;
@@ -1222,8 +1217,9 @@ static bool readies(const view_t *v)
 
 float turn_step(const view_t *v)
 {
-    const float heading = v->att->heading_deg, rate = v->att->turn_rate;
+    const float heading = v->att->heading_deg, rate = v->att->turn_rate, lets_to = t.lets_to;
     float acc = 0.0f;
+    t.lets_to = 0.0f; /* asked anew in every tick */
     if (v->running) { t.rolling += 0.0025f * (200.0f * fabsf(v->drive) - t.rolling); }
     t.drift += STILL_SHARE * (v->drive - t.drift);
     if (v->run_started) {
@@ -1355,10 +1351,11 @@ float turn_step(const view_t *v)
         /* (2.6.0 tried a trim that begins a degree off the course, because the flights stood within 0.8 to 1.0 deg: the heading then stayed off for
            longer, the law's own sweeps came two to four times as often, and one of them moved the wheel in model acceptance M6. Not taken.) */
         float trim = (v->features & 2u) && fabsf(left) < KEEP_GIVES ? clampf(-left / creeps() * 2.0f * DT, SW_TRIM * DT) : 0.0f; /* CT-17: bit 1 off, the heading is not held */
-        const bool out = fast > CALM_MOST;
+        const float most = lets_to > 0.0f ? lets_to + CALM_OVER : CALM_MOST; /* 2.7.0: a drive by distance that waits to set out wants them lower */
+        const bool out = fast > most;
         t.kept = true;
         if (out && v->joy.released) { t.calming = true; }
-        if (fast <= CALM_MOST - CALM_OVER || !v->joy.released) { t.calming = false; }
+        if (fast <= most - CALM_OVER || !v->joy.released) { t.calming = false; }
         if (t.calming) { trim = -up * CALM_LETS * DT; }
         /* ... and a trim takes them no further than TRIM_MOST, either way: 2.5.0's bound on the side the next drive winds them to, now on both.
            (2.5.0's trim took them on to where the let-down begins, the let-down took them back by CALM_OVER, and so on for as long as the body

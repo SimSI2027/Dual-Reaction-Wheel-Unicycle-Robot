@@ -24,14 +24,19 @@ robot's. 2.7.0 has not run on the robot. The start, the wall straight on, every 
 
 - **The wheels' room** (turning laws 1 to 3). A sweep may use more of the wheels (wound to 140 of A + B, planned to 76 a wheel) and leaves less in
   them (let down to 20, the body up to 1.5° short of its course for it); the quick wind-up and let-down run only while the drive wheel stands; a turn
-  no longer waits for wheels that are apart unless its sweep needs it; a half turn goes the way its wheels can pay for. Hard quarter turns (right
+  no longer waits for wheels that are apart unless its sweep needs it. (A half turn goes the way round it was asked: see the laps below.) Hard quarter turns (right
   after a drive, two the same way), clean: 62 % after 40 %; the second of two the same way 61 % after 26 %; the wait before the body moves 0.33 s
   after 0.88. The aim was 9 of 10.
 - **No drive begins until it faces its course** within 2°, and the law's own sweep comes sooner while a drive waits. A direction of the stick still
   ends a turn that was asked for at once.
 - **A drive by distance** (command `65`): quarter turns of the drive wheel, forward or back, along its course and back onto its line. It slows with the way that is left, counted less what
-  the wheel rolls in the 0.8 s it follows its plan late, and stands 1.3 cm beyond its order in the middle (1 in 10 more than 3). Spent wheels on the
-  way: it stands, lets them down, goes on.
+  the wheel rolls in the 0.8 s it follows its plan late, and stands 1.3 cm beyond its order in the middle (1 in 10 more than 3). **It sets out with wheels that have
+  room**: beyond 55 of A + B either way they are first let down to 30, standing, for 4 s at most; spent wheels on the way: it stands, lets them down
+  likewise, goes on.
+- **A turn goes the way round it was asked, a half turn too**, and the laps of flight 4 take turns in which way they turn round first. The gyro's
+  scale is not known to better than about 1.5 %: a half turn is then 2.7° short or long and the robot cannot know. Laps that turn the same way round
+  every time (as "the way the wheels can pay for" made them) stood 21° off after six laps in 1 simulated run in 10, and 19 cm from their start;
+  asked left and right in turn, and right and left in the next lap, 4° and 5 cm.
 - **Come home stops at home.** On the way home and in a drive by distance the pitch trim may be 3.5° and learns fast from a hold that stays used one
   way; home that is passed, missed, or barred by a touch is one more try. Acceptance M22: 17 of 18 robots whose balance point moves by 2.5° as they
   set out stay within 0.5 m and say "home" within 0.15 m (2.6.1: none).
