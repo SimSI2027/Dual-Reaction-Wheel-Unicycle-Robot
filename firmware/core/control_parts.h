@@ -37,6 +37,7 @@ typedef struct {
     bool  in_hand;          /* 2.5.0: the start's first stage: he still holds it */
     bool  busy;             /* 2.5.0: the drive is at something of its own: back from a wall, the last centimetres to its place, the way home */
     bool  retreats;         /* 2.5.0: it rolls back from a wall it felt: a turn waits until it stands (it would roll back the way it then faces) */
+    bool  drive_waits;      /* 2.7.0: a drive is asked for and waits until the body faces its course: the law's own sweep comes sooner (control.c) */
     float aim;              /* 2.5.0: deg beside the course a drive steers to, back onto its line */
     joy_cmd_t joy;          /* what the joystick asks for */
     uint16_t features;
@@ -52,6 +53,7 @@ void control_event(uint8_t id, float a, float b, float c); /* rounded and limite
 void  turn_init(void);
 float turn_step(const view_t *v);
 void  turn_abort(const view_t *v);      /* the motors went off */
+bool  turn_held(float *turned, float *left); /* 2.7.0: once after a sweep that something held (a touch from the side): deg it had turned, deg still to go */
 float turn_strayed(void);               /* deg the heading is off while the wheels steer in a drive */
 bool  turn_firm(void);                  /* a burst: what it asks of A + B is worth reversing a motor for */
 bool  turn_full(void);                  /* 2.3.0: a fast drive has its wheels as fast as it may wind them: a motor is reversed for 5 units/s2 */

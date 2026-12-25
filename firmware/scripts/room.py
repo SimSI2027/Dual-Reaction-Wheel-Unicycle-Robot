@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
 import time
 from multiprocessing import Pool
@@ -40,11 +41,20 @@ GO = motion.GO
 LONG, FLOOR_WIDE, CARPET_WIDE = 3.0, 2.4, 1.0
 CARPET = (1.5, 14.0)          # on the carpet: rolling resistance (deg, dyn.ground); its edge: a ridge so steep (deg) over scenario.CARPET_EDGE
 CROOKED, OFF = 20.0, 0.15     # deg and m: how far from square and from the middle a run may begin
-RUN_MOST = 200.0
+RUN_MOST = 420.0                  # as the app's patterns (200 until flight 4's runs of laps)
 # F11: the floor flight 3 was flown on, and flight 4 will be: a landing 3.65 m long and 1.3 m wide, hard on all sides (banisters, walls, doors), no carpet. The robot
 # begins in the middle of its width, 1.4 m from the end behind it, facing along it, up to 0.1 m off and crooked by up to 10 degrees (the heading after the hands
 # let go was 0 to 5 deg on flight 3).
-ROOMS = {"f9": None, "landing": {"long": 3.65, "wide": 1.3, "behind": 1.4, "crooked": 10.0, "off": 0.10}}
+GYRO = float(os.environ.get("ROOM_GYRO", "0"))
+LANDING = {"long": 3.65, "wide": 1.3, "behind": 1.4, "crooked": 10.0, "off": 0.10, "tilt": float(os.environ.get("ROOM_TILT", "0"))}
+# F11, a touch from the side or while turning (the owner's second message): the same landing with walls that the body's corners meet too
+# (scenario.side_touch: a guess, fitted to nothing; ROOM_TIPS = -1 tips the body the other way at a touch, ROOM_STIFF another stiffness).
+# "slant": set down 25 to 35 cm to one side and facing 12 to 30 deg towards that wall, so that a drive meets it at a slant.
+# "edge": set down beside a wall, the body's side 2 to 4 cm from it, so that a turn swings a corner into it.
+SIDES = {"stiff": float(os.environ.get("ROOM_STIFF", "3e5")), "tips": float(os.environ.get("ROOM_TIPS", "1")), "twists": 5.0}
+ROOMS = {"f9": None, "landing": LANDING,
+         "slant": {**LANDING, "beside": (0.25, 0.35), "crooked": (12.0, 30.0), "sides": SIDES},
+         "edge": {**LANDING, "beside": (0.535, 0.555), "crooked": 3.0, "sides": SIDES}}
 BOX = {"turn": (0.5, 1.0), "drive": (0.5, 1.0), "bump": (0.5, 1.0)}   # s before and after the moment, as the black box keeps them; start: 2 s; end: 3 s
 ROUND_AB, ROUND_C = 28.0, 48.0                                        # PWM: what the black box keeps of a command
 
@@ -118,16 +128,71 @@ def turns_of(rec, began: float, ended: float) -> list[dict]:
     return out
 
 
+def drives_of(rec, began: float, ended: float, path: list, home: tuple, crooked: float) -> dict:
+    """F11, staying on course. Every straight drive of a run: how far off its course it began and went (the firmware's course from its own notes, the
+    heading the true one), what its reaction wheels began with, and how far beside the run's line it ended: the line through the place where the hands
+    let go, the way the robot faced then. And of the whole run: its largest distance from that line and from the room's middle line."""
+    sent = [x for x in rec.notes.get("sent", []) if began <= x[0] <= ended]
+    faces = [(t, a / 10.0, b / 10.0) for t, what, a, b in rec.told if what == 7]
+    truth, counts = np.array(rec.truth), np.array(rec.counts, float)
+    line = math.radians(crooked)
+
+    def beside(x: tuple) -> float:
+        return -(x[1] - home[1]) * math.sin(line) + (x[2] - home[2]) * math.cos(line)
+
+    out, k = [], 0
+    while k < len(sent):
+        t0, name = sent[k][0], sent[k][1]
+        if name not in ("forward", "back", "forward_by", "back_by"):
+            k += 1
+            continue
+        j = k
+        while j + 1 < len(sent) and sent[j + 1][1] == name:
+            j += 1
+        t1 = min(sent[j][0] + (1.0 if name in ("forward", "back") else 30.0), sent[j + 1][0] if j + 1 < len(sent) else ended)   # by distance: until the next order
+        k = j + 1
+        mine = [f for f in faces if t0 - 0.2 <= f[0] <= t1 + 0.6]
+        if not mine or t1 - t0 < 0.5:
+            continue
+        near = min(mine, key=lambda f: abs(f[0] - t0))
+        i0, i1, at = round(t0 / silk.DT), min(len(truth) - 1, round(t1 / silk.DT)), min(len(truth) - 1, round(near[0] / silk.DT))
+        rolls = np.convolve(counts[i0:i1, 2], np.ones(100) / 100.0, "valid")                    # over half a second: standing, the wheel rocks at 2 Hz
+        out_at = int(np.argmax(np.abs(rolls) > 2.5)) if (np.abs(rolls) > 2.5).any() else 0     # where it sets out: 2.7.0 waits until it faces its course
+        off = truth[i0:i1, 2] + (near[1] - truth[at, 2]) - near[2]
+        off = (off + 180.0) % 360.0 - 180.0
+        there = next((x for x in path if x[0] >= t1), path[-1])
+        out.append({"t": t0 - began, "name": name, "asked": float(off[0]), "waited": out_at * silk.DT, "began": float(off[out_at]), "most": float(np.abs(off[out_at:]).max()),
+                    "end": float(off[-1]), "common": float((counts[i0, 0] + counts[i0, 1]) / 20.0), "beside_m": beside(there)})
+    mine = [x for x in path if began <= x[0] <= ended]
+    laps = []                                                         # where it is when a lap ends (a mark of the pattern): flight 4 is judged lap by lap
+    for at, _name in rec.notes.get("marks", []):
+        x = next((x for x in path if x[0] >= at), path[-1])
+        laps.append({"t": at - began, "from_start_m": math.hypot(x[1] - home[1], x[2] - home[2]), "beside_m": beside(x), "middle_m": x[2],
+                     "faces_deg": (x[3] - crooked + 180.0) % 360.0 - 180.0})
+    return {"laps": laps, "drives": out, "beside_m": max((abs(beside(x)) for x in mine), default=0.0), "middle_m": max((abs(x[2]) for x in mine), default=0.0)}
+
+
 def one(task: tuple) -> dict:
     name, number, version, *where = task
     late = delay_budget.budget()["expected_us"] / 1000
     p, extra = motion.flight_robot(number)
+    if GYRO:                                                          # F11: the gyro's scale is not known to better than this (per cent, either way): a quarter turn is not quite one
+        p["sense"]["scale_yaw"] = 1.0 + 0.01 * GYRO * float(np.random.default_rng(550000 + number).uniform(-1.0, 1.0))
     own = np.random.default_rng(770000 + number * 7 + list(motion.PATTERNS).index(name) - len(motion.FLIGHT))
     place = ROOMS[where[0]] if where else None
     if place:                                                         # F11: the landing, hard on all sides
-        crooked, off = float(own.uniform(-place["crooked"], place["crooked"])), (float(own.uniform(-place["off"], place["off"])), float(own.uniform(-place["off"], place["off"])))
+        crooked, off = float(own.uniform(-place["crooked"], place["crooked"])) if not isinstance(place["crooked"], tuple) else 0.0, (float(own.uniform(-place["off"], place["off"])), float(own.uniform(-place["off"], place["off"])))
+        if "beside" in place:                                         # beside a wall, to the left or the right; facing it, where the room says so
+            side = 1.0 if own.uniform() < 0.5 else -1.0
+            off = (off[0], side * float(own.uniform(*place["beside"])))
+            if isinstance(place["crooked"], tuple):
+                crooked = side * float(own.uniform(*place["crooked"]))
         room = {"at": GO + 0.5, "do": "room", "long": place["long"], "wide": place["wide"], "start": (place["behind"] - place["long"] / 2 + off[0], off[1]), "heading": crooked,
                 "hard": scenario.HARD_WALL}
+        if place.get("sides"):
+            room["sides"] = place["sides"]
+        if place.get("tilt"):
+            room["tilt"] = (place["tilt"], float(own.uniform(-180.0, 180.0)))
     else:
         crooked, off = float(own.uniform(-CROOKED, CROOKED)), (float(own.uniform(-OFF, OFF)), float(own.uniform(-OFF, OFF)))
         wide = FLOOR_WIDE + CARPET_WIDE
@@ -151,8 +216,9 @@ def one(task: tuple) -> dict:
             "crooked": crooked, "from_home_m": math.hypot(last[1] - home[1], last[2] - home[2]), "faces_deg": float((truth[i1 - 100, 2] - truth[i0, 2] + 180) % 360 - 180),
             "said_mm": None if said is None else said[0], "said_deg": None if said is None else said[1] / 10,
             "walls": len(rec.notes.get("wall_hits", [])), "felt": sum(1 for x in told if x[1] == 2), "spent": sum(1 for x in told if x[1] == 5),
+            "side_hits": len(rec.notes.get("side_hits", [])), "held": sum(1 for x in told if x[1] == 10),
             "on_carpet_s": 0.0 if place else sum(1 for x in path if x[2] > FLOOR_WIDE + CARPET_WIDE - CARPET_WIDE - (FLOOR_WIDE + CARPET_WIDE) / 2) * 0.1,
-            "came_home": any(n == "come_home" for _, n, _ in sent), **figures(rec, i0, i1, sent, told)}
+            "came_home": any(n == "come_home" for _, n, _ in sent), "course": drives_of(rec, GO, i1 * silk.DT, path, home, crooked), **figures(rec, i0, i1, sent, told)}
 
 
 def report(rows: list[dict], version: str) -> dict:

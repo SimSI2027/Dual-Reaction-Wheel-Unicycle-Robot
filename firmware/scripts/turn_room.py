@@ -33,7 +33,7 @@ import run_line
 INCOMING = ROOT / "docs" / "research" / "data-pack" / "incoming"
 FLIGHT_3 = ("2026-12-25-a", "2026-12-25-b")
 AFTER = (("drive", "right after a drive"), ("same", "the second of two the same way"), ("other", "after a turn the other way"))
-WEIGHT = {"Flight 3: brisk after drives": 3}     # flown three times; the four runs of the plan once each (run 2 twice, both broken off)
+WEIGHT = {"Flight 3: brisk after drives": 3, "Hard turns: there and round": 2, "Hard turns: full circles": 2, "Hard turns: as flight 3": 2}     # flown three times; the four runs of the plan once each (run 2 twice, both broken off)
 
 
 def flown(folders=FLIGHT_3) -> list[dict]:
@@ -76,12 +76,18 @@ def told(turns: list[dict], name: str) -> dict:
     return out
 
 
-def simulated(version: str, robots: int, first: int, patterns: list[str], where: str = "landing", weights: dict | None = None) -> tuple[list[dict], list[dict]]:
+def simulated(version: str, robots: int, first: int, patterns: list[str], where: str = "landing", weights: dict | None = None,
+              defines: tuple[str, ...] = ()) -> tuple[list[dict], list[dict]]:
+    """defines: today's firmware with other numbers (NAME=VALUE, for the constants control_turn.c lets a study set), built in a folder of its own."""
     import delay_proof  # noqa: F401
     import room
     from monte_carlo import fwcore
 
-    if version == "now":
+    if version == "now" and defines:
+        import hashlib
+        tag = hashlib.sha256(" ".join(sorted(defines)).encode()).hexdigest()[:10]
+        library = str(fwcore.build(fwcore.BUILD.with_name("study-" + tag), *(f"-D{d}" for d in defines)))
+    elif version == "now":
         library = str(fwcore.build())
     else:
         import versions
@@ -105,6 +111,45 @@ def stood_told(f: dict, name: str) -> None:
     show = lambda key, digits: "-" if f.get(key) is None else f"{f[key]:.{digits}f}"
     print(f"   standing, {name}: sway {show('sway', 2)} deg, the heading wanders {show('wander', 1)} deg in 4 s, the wheel rocks at {show('rocks', 1)} counts a tick"
           f" ({'-' if f.get('rocks') is None else format(f['rocks'] * 1.33, '.1f')} cm/s); waits: turn {show('wait_turn', 2)} s, drive {show('wait_drive', 2)} s")
+
+
+def brief(name: str, turns: list[dict], rows: list[dict]) -> str:
+    """One line for a study: clean turns by what came before and by the wheels' room, the worst of them, whole runs, home, jolt."""
+    import silk
+
+    def middle(values: list) -> float | None:
+        return statistics.median(values) if values else None
+
+    def share(mine: list[dict]) -> str:
+        return f"{100 * sum(m['clean'] for m in mine) / len(mine):3.0f}%" if mine else "  - "
+
+    turns = [m for m in turns if abs(m["deg"]) == 90 and not m.get("home_next")]
+    after = {key: [m for m in turns if m["after"] == key] for key in ("drive", "same", "other")}
+    spent = [m for m in turns if m["spent"] is not None and m["spent"] > 10]
+    whole = [r for r in rows if r["how"] == "whole"]
+    jolt = silk.gather([r["moments"]["turn"] for r in rows if "turn" in r["moments"]])
+    stood = silk.gather([{k: r[k] for k in ("sway", "wander", "rocks", "wait_turn", "wait_drive")} for r in rows])
+    took = {key: middle([m["took"] for m in mine if m["took"] is not None]) for key, mine in after.items()}
+    return (f"{name:34s} clean: drive {share(after['drive'])} same {share(after['same'])} other {share(after['other'])} spent>10 {share(spent)} all {share(turns)} | "
+            f"s: {took['drive'] or 0:.1f} {took['same'] or 0:.1f} {took['other'] or 0:.1f} | wrong way {middle([m['wrong_way'] for m in after['same']]) or 0:.1f} "
+            f"beyond {middle([m['over'] for m in turns]) or 0:.1f} sweeps {statistics.mean([m['sweeps'] for m in turns]):.2f} | whole {len(whole)}/{len(rows)} "
+            f"home {max((r['from_home_m'] for r in whole), default=0):.2f} | jolt {jolt.get('jolt') or 0:.0f} wait {stood.get('wait_turn') or 0:.2f}" + course(rows))
+
+
+def course(rows: list[dict]) -> str:
+    """Staying on course, in a few numbers: drives that began more than 2 deg off, the most a drive went off (middle, worst), the largest distance of a
+    run from its line (middle, 9 in 10, worst; cm) and from the room's middle line (9 in 10, worst), walls touched."""
+    drives = [d for r in rows for d in r["course"]["drives"]]
+    if not drives:
+        return ""
+    beside = sorted(100 * r["course"]["beside_m"] for r in rows)
+    middle = sorted(100 * r["course"]["middle_m"] for r in rows)
+    most = sorted(d["most"] for d in drives)
+    nine = lambda v: v[min(len(v) - 1, int(0.9 * len(v)))]  # noqa: E731
+    waited = sorted(d["waited"] for d in drives)
+    return (f" | drives asked>2 {100 * sum(abs(d['asked']) > 2 for d in drives) / len(drives):.0f}% began>2 {100 * sum(abs(d['began']) > 2 for d in drives) / len(drives):.0f}% "
+            f"waited {waited[len(waited) // 2]:.2f} ({nine(waited):.2f}) off {most[len(most) // 2]:.1f} ({nine(most):.1f}, {most[-1]:.0f}) | "
+            f"from line cm {beside[len(beside) // 2]:.0f} ({nine(beside):.0f}, {beside[-1]:.0f}) middle ({nine(middle):.0f}, {middle[-1]:.0f}) walls {sum(r['walls'] for r in rows)} spent {sum(r['spent'] for r in rows)}")
 
 
 def runs_told(rows: list[dict]) -> dict:
@@ -136,14 +181,22 @@ def main() -> int:
     parser.add_argument("--against", action="store_true", help="flight 3 as flown beside the simulated one")
     parser.add_argument("--floor", default="landing", choices=("landing", "f9"))
     parser.add_argument("--json", type=Path)
+    parser.add_argument("--flight", default="3", choices=("3", "4", "hard"), help="whose patterns: flight 3's as flown, flight 4's five runs, or F11's hard turns")
+    parser.add_argument("--study", nargs="*", metavar="NAME=VALUE[,NAME=VALUE]", help="today's firmware with other numbers, one line each (and one as it is)")
     args = parser.parse_args()
+    if args.study is not None:
+        names = [n for n in ({"4": motion.FLIGHT4, "hard": motion.HARD}.get(args.flight) or (*motion.FLIGHT3, *motion.FLIGHT3B)) if not args.only or any(x in n for x in args.only)]
+        for variant in (["", *args.study] if args.version == "now" else [""]):
+            turns, rows = simulated(args.version, args.robots, args.first, names, args.floor, defines=tuple(d for d in variant.split(",") if d))
+            print(brief(variant or args.version, turns, rows), flush=True)
+        return 0
     began, out = time.time(), {}
     if args.flown or args.against:
         out["flown"] = told(flown(), "flight 3, flown (2.6.1)")
         out["flown"]["standing"] = stood_flown()
         stood_told(out["flown"]["standing"], "flown")
     if not args.flown:
-        names = [n for n in (*motion.FLIGHT3, *motion.FLIGHT3B) if not args.only or any(x in n for x in args.only)]
+        names = [n for n in ({"4": motion.FLIGHT4, "hard": motion.HARD}.get(args.flight) or (*motion.FLIGHT3, *motion.FLIGHT3B)) if not args.only or any(x in n for x in args.only)]
         turns, rows = simulated(args.version, args.robots, args.first, names, args.floor)
         out["simulated"] = {"version": args.version, "robots": args.robots, **told(turns, f"firmware {args.version}, simulated, {args.robots} robots a pattern")}
         out["simulated"]["runs"] = runs_told(rows)

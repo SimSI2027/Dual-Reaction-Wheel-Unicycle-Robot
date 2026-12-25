@@ -97,6 +97,7 @@ void control_step(const control_in_t *in, control_out_t *out);
 bool control_turn_by(int16_t tenths_of_degree);   /* command 10; false = not taken */
 bool control_turn_end(void);                      /* command 11 */
 bool control_home(void);                          /* 2.5.0, command 64: come home; false = not now */
+bool control_go(int16_t quarter_turns);           /* 2.7.0, command 65: drive so many quarter turns of the drive wheel along the course (back: negative); false = not now */
 bool control_calibrate(void);                     /* C1, command 20 */
 bool control_turning(void);                       /* a turn by angle or a burst is in progress */
 bool control_calibrating(void);
@@ -217,7 +218,10 @@ typedef struct {
 enum { NOTE_VARIANTS = 1, NOTE_BUMP = 2, NOTE_BACK = 3, NOTE_HEADING_LET_GO = 4, NOTE_SPENT = 5,
        NOTE_PLACE = 6,   /* 2.5.0, once a second while it runs: a, b = where the wheel stands from home, cm ahead and cm to the left, as home faces */
        NOTE_FACES = 7,   /* ... and in the other half second: a = 0.1 deg it faces away from home's direction (left positive), b = 0.1 deg its course does */
-       NOTE_HOME = 8 };  /* it has come home: a = mm from home, b = 0.1 deg from home's direction, both as the robot counts them */
+       NOTE_HOME = 8,    /* it has come home: a = mm from home, b = 0.1 deg from home's direction, both as the robot counts them */
+       NOTE_GONE = 9,    /* 2.7.0: a drive by distance (command 65) has ended as ordered: a = mm it rolled along its course (back: negative), b = mm beside its line */
+       NOTE_HELD = 10 }; /* 2.7.0: a touch from the side. A sweep that something held: a = 0.1 deg it had turned, b = 0.1 deg still to go (left positive).
+                            A drive pushed off its heading: a = 0, b = 0.1 deg it was off */
 bool     fast_note(uint32_t tick, uint8_t what, uint8_t turn_variant, uint8_t drive_variant, int16_t a, int16_t b); /* false: no room, or off */
 void     fast_init(void);
 bool     fast_law_due(uint32_t tick);               /* this tick's slow frame is the law's (kind 3), not the state */

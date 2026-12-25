@@ -30,6 +30,8 @@ A scenario (JSON, scenarios/*.json):
                on the ready line): of every `every` ticks the first `skip` (built-in: all)
         floor value
         battery mv
+        slope deg                                  the floor rises so steeply the way the wheel rolls forward, from now on (F11)
+        balance pitch                              the angle at which it balances front to back is another from now on, by so many deg (F11)
         room  long, wide [, start, body, soft]     a floor with walls all round, metres: long the way the robot faces when this is done, wide to its sides; it stands in the middle,
                                                    or at `start` [m ahead of the middle, m to its left]
                                                    (2.3.0; notes: "room" with its path, "wall_hits")
@@ -39,6 +41,8 @@ A scenario (JSON, scenarios/*.json):
                                                    each metre it is in, and by soft / 8 for each m/s it still goes in
               hard: deg/s for a count a tick       (room and wall; 2.5.0) a wall as flight 2 met it (plant_port.c): the tyre stops, the motor runs on through the belt's
                                                    slack, and what the tight belt then denies it throws the body back by so much (HARD_WALL is what flight 2 fits)
+              sides: {stiff, tips, twists}         (room; F11) the body's corners meet the walls too: a touch from the side or while turning (side_touch: a guess;
+                                                   notes: "side_hits", [from, to] of each)
               carpet: [m, resist, ridge]           (room; 2.5.0) a carpet from so far to the left of the middle on: so much rolling resistance on it (deg), and its
                                                    edge a ridge so steep (deg) over CARPET_EDGE metres. heading: deg the robot faces to the left of the room's long way
         roam  legs: [m ahead and back, m sideways], speed (the app's roam mode, as a stand-in here; 2.3.0): drive ahead until the firmware says it felt a wall
@@ -161,6 +165,45 @@ WALL_LEANS = 4.0           # ... from so many degrees of lean towards it on ...
 WALL_STIFF, WALL_DAMPS = 2000.0, 60.0  # ... with so much (deg/s2 a degree, and for each deg/s it still comes)
 
 
+SIDE_SHALLOW = 0.64  # the sine of 40 deg: a wall met at less is met by a corner of the body, not by the tyre
+SIDE_GIVES = 0.04    # m: so far past where the tyre would stop a corner may press into such a wall before the tyre is held after all
+
+
+def side_touch(w, room: dict, way: tuple, faces: float, speed: float, t: float) -> None:
+    """F11: a touch from the side, or while turning. A GUESS, fitted to nothing: no flight has data of one.
+
+    The body is a box about the drive wheel: `reach` ahead and behind (the room's "body": where the tyre stops head-on), 0.6 of that to each side. A
+    corner that is past a wall is pushed back along the wall's normal, by how deep it is in and how fast it goes in. That push turns the body about
+    the wheel (the lever is the corner's place), tips it sideways and front to back as it points across and along the body, like the cushions' push.
+    room["sides"]: {"stiff": deg/s2 for a metre, "tips": share of it that tips the body sideways (its sign is the side the wall pushes the top to: both
+    are tried), "twists": share that turns it, for a lever of `reach`}."""
+    opt, e = room["sides"], room["reach"]
+    b = 0.6 * e
+    spin = 0.0 if room["faced"] is None else (faces - room["faced"]) / DT
+    room["faced"] = faces
+    left = (-way[1], way[0])
+    roll = pitch = yaw = 0.0
+    for ahead in (1.0, -1.0):
+        for side in (1.0, -1.0):
+            r = (ahead * e * way[0] + side * b * left[0], ahead * e * way[1] + side * b * left[1])  # the corner, from the wheel
+            vel = (speed * way[0] - spin * r[1], speed * way[1] + spin * r[0])
+            for i in (0, 1):
+                out = math.copysign(1.0, room["at"][i] + r[i])
+                deep = abs(room["at"][i] + r[i]) - (room["half"][i] + e)
+                if deep <= 0.0:
+                    continue
+                f = -out * (opt["stiff"] * deep + opt["stiff"] / 100.0 * max(0.0, vel[i] * out))  # along axis i, into the room
+                force = (f, 0.0) if i == 0 else (0.0, f)
+                pitch += force[0] * way[0] + force[1] * way[1]
+                roll += opt.get("tips", 1.0) * (force[0] * left[0] + force[1] * left[1])
+                yaw += opt.get("twists", 5.0) * (r[0] * force[1] - r[1] * force[0]) / e
+    if roll or pitch or yaw:
+        w.push(roll, pitch, yaw, DT)
+        if not room["side_hits"] or t - room["side_hits"][-1][1] > 0.3:
+            room["side_hits"].append([t, t])
+        room["side_hits"][-1][1] = t
+
+
 def worlds_drive_sign() -> int:
     """+1 if a positive drive command rolls the wheel towards positive counts (it does; kept in one place for the wall)"""
     return 1
@@ -242,6 +285,11 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                 fault_from, every, skip = k, a.get("every", 1), a.get("skip", 1)  # of `every` ticks the first `skip` are hit
             elif do == "floor":
                 w.set(floor=a["value"])
+            elif do == "slope":                                               # F11: from now on the floor rises so steeply the way the wheel rolls forward (deg)
+                w.set(slope=a["deg"])
+            elif do == "balance":                                             # F11: the angle at which it balances front to back is another from now on, by so much (deg)
+                import ctypes
+                w.lib.port_place(w.state, ctypes.c_double(params["place"]["roll_balance"]), ctypes.c_double(params["place"]["pitch_balance"] + a["pitch"]))
             elif do == "battery":
                 battery = a["mv"]
             elif do == "wall":
@@ -250,7 +298,9 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                 soft, hard = a.get("soft"), a.get("hard")
             elif do == "room":
                 room = {"half": (a["long"] / 2 - a.get("body", 0.1), a["wide"] / 2 - a.get("body", 0.1)), "at": list(a.get("start", (0.0, 0.0))), "yaw0": None, "path": [],
-                        "heading": a.get("heading", 0.0), "carpet": a.get("carpet")}
+                        "heading": a.get("heading", 0.0), "carpet": a.get("carpet"), "tilt": a.get("tilt"), "tilted": 0.0,
+                        "sides": a.get("sides"), "reach": a.get("body", 0.1), "faced": None, "side_hits": []}
+                rec.notes["side_hits"] = room["side_hits"]
                 rec.notes["wall_hits"], rec.notes["room"] = [], room
                 soft, hard = a.get("soft"), a.get("hard")
             elif do == "roam":
@@ -261,7 +311,8 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                 sent("forward")
             elif do == "pattern":
                 # a test pattern as the app plays it (SafetyController.Pattern.cs): steps {"stand": s}, {"law": turning * 16 + driving}, {"turn": deg},
-                # {"go": s, "angle": joystick angle, "name": the frame's name}, {"roam": s}, {"home": 1}. It ends with the app's stop.
+                # {"go": s, "angle": joystick angle, "name": the frame's name}, {"roam": s}, {"home": 1}, {"dist": quarter turns of the drive wheel (2.7.0)}, {"mark": a name}.
+                # It ends with the app's stop.
                 pattern = {"steps": a["steps"], "at": 0, "since": t, "begun": False, "laws": (0, 0), "asked": 0.0}
                 rec.notes["pattern_state"] = pattern
             elif do == "stub":
@@ -290,6 +341,9 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                 bumped, turning = bool(rec.flags[-1] & 4096), bool(rec.flags[-1] & FLAG_TURNING)
                 if "stand" in step:
                     over = waited >= step["stand"]
+                elif "mark" in step:                                      # F11: a lap ends here (room.py and flight4.py look where the robot is then)
+                    rec.notes.setdefault("marks", []).append((t, step["mark"]))
+                    over = True
                 elif "law" in step:
                     if not pattern["begun"]:
                         pending += command(0x63, step["law"])
@@ -307,6 +361,20 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                     if waited > 75.0:                                     # the app: "test pattern stuck", and it stops the run
                         pattern["ended"] = ("stuck", pattern["at"], t)
                         pending += key(2)
+                elif "dist" in step:                                      # 2.7.0: a drive by distance (command 65), so many quarter turns of the drive wheel; flag 16384 as below
+                    homing = bool(rec.flags[-1] & 16384)
+                    if not pattern["begun"]:
+                        if waited >= step.get("after", 0.2) and not turning and not bumped:
+                            pending += command(0x65, step["dist"] & 0xFFFF)
+                            pattern["begun"], pattern["asked"], pattern["homing"], pattern["asks"] = True, t, False, 1
+                            sent("forward_by" if step["dist"] > 0 else "back_by", step["dist"])
+                    elif not pattern["homing"] and not homing and t - pattern["asked"] > 1.0 and pattern["asks"] < 5:
+                        pending += command(0x65, step["dist"] & 0xFFFF)   # not taken (it still rolled, or a turn was under way): asked again
+                        pattern["asked"], pattern["asks"] = t, pattern["asks"] + 1
+                        sent("forward_by" if step["dist"] > 0 else "back_by", step["dist"])
+                    else:
+                        pattern["homing"] = pattern["homing"] or homing
+                        over = t - pattern["asked"] > 0.4 and not homing and (pattern["homing"] or pattern["asks"] >= 5)
                 elif "home" in step:                                      # 2.5.0: "Come home" (command 64); the app waits for flag 16384 to go out
                     homing = bool(rec.flags[-1] & 16384)
                     if not pattern["begun"]:
@@ -431,11 +499,19 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
             way = (math.cos(faces), math.sin(faces))
             for i in (0, 1):
                 room["at"][i] += encoders[2] * worlds.METRES_PER_DRIVE_COUNT * way[i]
-            reach = [min((math.copysign(room["half"][i], sign * way[i]) - room["at"][i]) / (sign * way[i]) if abs(way[i]) > 1e-6 else 1e9 for i in (0, 1))
+            gives = [SIDE_GIVES if room["sides"] is not None and abs(way[i]) < SIDE_SHALLOW else 0.0 for i in (0, 1)]  # a wall met at a slant meets a corner first
+            reach = [min((math.copysign(room["half"][i] + gives[i], sign * way[i]) - room["at"][i]) / (sign * way[i]) if abs(way[i]) > 1e-6 else 1e9 for i in (0, 1))
                      for sign in (1, -1)]  # ahead, behind
+            if room["sides"] is not None:
+                side_touch(w, room, way, faces, encoders[2] * worlds.METRES_PER_DRIVE_COUNT / DT, t)
             walls = [rolled + max(0.0, reach[0]) / worlds.METRES_PER_DRIVE_COUNT, rolled - max(0.0, reach[1]) / worlds.METRES_PER_DRIVE_COUNT]
             if k % 20 == 0:
                 room["path"].append((t, room["at"][0], room["at"][1], math.degrees(faces)))
+            if room["tilt"] is not None:  # F11: the whole floor slopes a little, (deg, the direction it rises in): what the wheel feels of it turns with the body
+                tilted = room["tilt"][0] * math.cos(faces - math.radians(room["tilt"][1]))
+                if abs(tilted - room["tilted"]) > 0.01:
+                    room["tilted"] = tilted
+                    w.set(slope=tilted)
             if room["carpet"] is not None:  # the carpet beside the floor: more to roll against, and a ridge at its edge, up towards the carpet
                 edge, resist, ridge = room["carpet"]
                 over = room["at"][1] - edge

@@ -242,7 +242,38 @@ FLIGHT3 = {
 FLIGHT3B = {
     "Flight 3: brisk after drives": [{"stand": 6}, _law(1, 1), *(x for _ in range(6) for x in (_go(3, "forward"), {"stand": 1}, *_turns(90, 90))), {"home": 1}, {"stand": 4}],
 }
-PATTERNS = {**FLIGHT, **FLIGHT3, **FLIGHT3B}   # every pattern by its name, for a worker process (room.py, turn_room.py)
+# F11, the hard turns, along a floor of 3.65 by 1.3 m: what the turning law of 2.7.0 was chosen on (turn_room.py --flight hard). Every drive is along
+# the floor, a turn is asked 2 s after the stick is let go (a dash takes 1.7 s to stand; flight 3 asked after 1 s, with the wheel at 0.19 m/s).
+HARD = {
+    # out, round by two turns to the left, back, round by two turns to the right: every turn is after a drive or the second of two the same way
+    "Hard turns: there and round": [{"stand": 6}, _law(1, 1), *(x for _ in range(3) for x in (_go(2.5, "forward"), {"stand": 2}, *_turns(90, 90), _go(2.5, "forward"), {"stand": 2},
+                                                                                              *_turns(-90, -90))), {"home": 1}, {"stand": 5}],
+    # four turns the same way after a drive, then the drive back and four the other way
+    "Hard turns: full circles": [{"stand": 6}, _law(1, 1), *(x for _ in range(2) for x in (_go(2.5, "forward"), {"stand": 2}, *_turns(90, 90, 90, 90), _go(2.5, "back"), {"stand": 2},
+                                                                                           *_turns(-90, -90, -90, -90))), {"home": 1}, {"stand": 5}],
+    # flight 3's pattern as it was flown, for a like-for-like comparison: a turn one second after a dash
+    "Hard turns: as flight 3": [{"stand": 6}, _law(1, 1), *(x for _ in range(6) for x in (_go(3, "forward"), {"stand": 1}, *_turns(90, 90))), {"home": 1}, {"stand": 5}],
+}
+# Flight 4 as the owner built it (2026-12-25): one run tests one thing, many times over; first simple, then hard. A lap is driven by distance (2.7.0's
+# command 65: 16 quarter turns of the drive wheel are 83 cm), and its two half turns go opposite ways, so that neither the reaction wheels nor what the
+# gyro's scale is off by adds up from lap to lap. Every run ends with "Come home" and five seconds of standing.
+LAP = 16                          # quarter turns of the drive wheel: 83 cm
+
+
+def _lap(rest: float | None) -> list[dict]:
+    pause = [] if rest is None else [{"stand": rest}]
+    return [{"dist": LAP}, *pause, {"turn": 180}, {"dist": LAP}, *pause, {"turn": -180}, {"mark": "lap"}]
+
+
+FLIGHT4 = {
+    "Flight 4: out and back": [{"stand": 6}, _law(1, 1), *(x for _ in range(6) for x in _lap(2)), {"home": 1}, {"stand": 5}],
+    "Flight 4: turns the same way": [{"stand": 6}, _law(1, 1), *(x for d in [90] * 8 + [-90] * 8 for x in ({"turn": d}, {"mark": "turn"})), {"home": 1}, {"stand": 5}],
+    "Flight 4: out and back, fast": [{"stand": 6}, _law(1, 2), *(x for _ in range(8) for x in _lap(None)), {"home": 1}, {"stand": 5}],
+    "Flight 4: half and full turns": [{"stand": 6}, _law(1, 1), *(x for d in (180, -180, 360, -360, 180, -180, 360, -360) for x in ({"turn": d}, {"mark": "turn"})), {"home": 1}, {"stand": 5}],
+    # the wall is 2.25 m ahead of the tape: out until it is felt (beyond 0.7 m from home the firmware walks), back by "Come home"
+    "Flight 4: the wall": [{"stand": 6}, _law(1, 1), *(x for _ in range(4) for x in (_go(30, "forward"), {"stand": 1}, {"home": 1}, {"mark": "back"}, {"stand": 2})), {"stand": 3}],
+}
+PATTERNS = {**FLIGHT, **FLIGHT3, **FLIGHT3B, **HARD, **FLIGHT4}   # every pattern by its name, for a worker process (room.py, turn_room.py)
 ROOM = (4.0, 2.0)                 # m: the floor a roam is rehearsed on, long the way the robot faces and wide to its sides, cushions all round ...
 ROOM_AT = (0.9, 0.0)              # ... and where it begins: a metre from the wall ahead
 RUN_MOST = 420.0

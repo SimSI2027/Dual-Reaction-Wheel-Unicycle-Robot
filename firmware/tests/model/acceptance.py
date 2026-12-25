@@ -24,6 +24,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
+
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import fwcore  # noqa: E402
@@ -648,6 +650,40 @@ def m19(fw, check):
     worst_of(check, f"{len(took)} of {total} runs reached the lift: stopped after", took, "s")
 
 
+def m22(fw, check):
+    """Flight 3, the run that began 11 cm from home and drove to 1.37 m: as "come home" set out, the angle at which the robot balances front to back
+    was 2.5 deg another than before (it stood at +0.3 before and at -2.2 after; why is not known). 2.6.1's trim takes 1.5 deg at most and learns only
+    while the plan stands, and its plan stood only once the wheel did: so the wheel rolled on at a walk, 0.5 to 1.5 m past home in this model too.
+    Here: a short drive back, "come home", and the balance point moves as it sets out, over 2 s, either way. It must never be
+    further than 0.5 m from home, and be within 0.15 m when it says that it is home; one case of the 18 may miss that, none by more than 1 m."""
+    found, missed = [], []
+    for variant in PLANTS:
+        for moved in (-2.5, 2.5):
+            p = worlds.parameters(variant)
+            steps = [{"stand": 4}, {"law": 17}, {"go": 0.8, "angle": 90, "name": "back"}, {"stand": 3}, {"home": 1}, {"stand": 5}]
+            scn = {"title": "home, and the balance point moves", "duration_s": 96.0, "robot": {},
+                   "actions": [{"at": 6.0, "do": "start"}, {"at": 6.0, "do": "hold", "value": False},
+                               {"at": 6.5, "do": "room", "long": 8.0, "wide": 8.0, "hard": scenario.HARD_WALL}, {"at": 7.0, "do": "pattern", "steps": steps},
+                               *({"at": 15.6 + 0.4 * i, "do": "balance", "pitch": moved * (i + 1) / 5} for i in range(5))]}   # over 2 s
+            rec = scenario.play(fw, scn, stop_after_run=1.0, params=p, seed=variant)
+            path = rec.notes["room"]["path"]                         # (time, m along the room, m across, deg): where the wheel really is
+            asked = next((t for t, name, _ in rec.notes.get("sent", []) if name == "come_home"), None)
+            from_home = [(t, math.hypot(x - path[0][1], y - path[0][2])) for t, x, y, _ in path]
+            far = max((d for t, d in from_home if t >= asked), default=math.inf) if asked is not None else math.inf
+            said = next((t for t, what, _, _ in rec.told if what == 8), None)
+            last = next((d for t, d in from_home if said is not None and t >= said), math.inf)
+            whole = rec.notes.get("pattern_state", {}).get("ended", ("", 0, 0))[0] == "whole"
+            good = asked is not None and far <= 0.50 and last <= 0.15 and whole
+            missed += [] if good else [f"plant {variant}, balance point moved by {moved:+.1f} deg: {far:.2f} m from home at most after \"come home\", "
+                                       f"{last:.2f} m when it said it was home, {'the whole pattern' if whole else describe(rec)}"]
+            check.ok(far <= 1.0, f"plant {variant}, balance point moved by {moved:+.1f} deg: {far:.2f} m from home")
+            found.append((far, f"plant {variant}, {moved:+.1f} deg"))
+    # 2.6.1 missed all 18 (0.4 to 5.6 m when the balance point moved at once). One may miss: on one plant the wheel, ahead of its plan, is taken for a wall.
+    check.ok(len(missed) <= 1, f"{len(missed)} of {len(found)} missed home: " + "; ".join(missed[:4]))
+    check.say(f"{len(found) - len(missed)} of {len(found)} within 0.5 m all the way and within 0.15 m when they said they were home" + ("; missed: " + missed[0] if missed else ""))
+    worst_of(check, "furthest from home after \"come home\"", found, "m")
+
+
 M20_SETS = 20      # sets of noise for every plant and direction: 360 runs a floor
 # Runs of 2.0.4 that fell or ended up more than 15 deg away, of 360, on this model: `python firmware/tests/model/acceptance.py --m20 2.0.4` (F5)
 M20_OF_204 = {0.5: 2, 1.0: 0}
@@ -1154,6 +1190,7 @@ TESTS = {
     "M19": (m19, "control", "lifted with a weak drive motor: it stops (SF-5, third clause)"),
     "M20": (m20, "control", "jerked round the same way again and again: the heading holds (CT-11, Q34)"),
     "M21": (m21, "control", "turns with a let-down that follows the floor (Q41; off in every other build)"),
+    "M22": (m22, "control", "come home stops at home, though the balance point moves as it sets out (flight 3)"),
     "ATT": (att, "", "the attitude filter on the recorded runs"),
     "R5": (r5, "control", "balance-point estimate on recorded runs"),
     "R6": (r6, "control", "calibration waiting for calm, on recorded runs"),

@@ -162,6 +162,14 @@ are about the bike; for the unicycle:
   **Space** (the owner's decision): while the robot is armed or running, Space stops it from any window and ends the flight, as before. Between two runs, with the robot not armed,
   Space in the app's window still sends its stop but no longer ends the flight, and typed into another window it is not taken at all. Esc, STOP and a spoken "stop" end the flight
   at any time. **Enter does nothing on a flight day** (once the day's sentence is typed): it neither starts nor arms. **"Fly the day" says why** when it cannot start.
+- **Open firmware 2.7.0, the drive by distance, and flight 4's five runs** (the owner's order F11, 2026-12-25: "one run tests one thing, many times over"; "if a run needs a new
+  order (drive by distance), add it"). Behind the same experimental setting and after a version 2.7.0 or later was read in the same connection, the app may also send the frames
+  `79 78 65 hi lo` (**drive by distance**: the argument is signed quarter turns of the drive wheel, 1 to 40 forward or back, 5.2 cm each; flight 4 uses `79 78 65 00 10`, forward 83 cm):
+  only as a step of a flight pattern, in a supervised run, with the stick released, while the robot stands between moves; the firmware drives and stops by itself, every stop holds, and
+  a direction key ends it. In a flight pattern a turn may also be by ±180° and ±360° (command `10`, as the ±15/45/90° it has). **Flight 4's patterns** (`docs/firmware/FLIGHT-4.md`): out and
+  back (6 laps), turns the same way, out and back fast (8 laps), half and full turns, the wall; each ends with "come home" and five seconds of standing, under the rules of every flight
+  pattern (the day's sentence, one hand release, up to 420 s, every stop ends it). Never `65` with 0 or beyond ±40.
+  **No video** (the owner, 2026-12-25): no flight plan asks for one, now or later. The tape on the floor is only the starting mark; at the end of each run the owner says one word, "on" or "off" the tape.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
   one by one, logged; arming needs a deliberate key press. `TestConductor` never gets the `SafetyController`.

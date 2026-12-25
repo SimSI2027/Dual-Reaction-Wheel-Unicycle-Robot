@@ -124,6 +124,7 @@ value 0, no reflection, no final XOR: CRC-8/SMBUS, whose check value for the ASC
 | `62` | 0 to 5: one slot; `0x00FF`: every slot, the end of the run first; `0x0100`: enough; `0x00FD`: "I hold this run's box" *(F8, 2.4.0)* | send what the [black box](#the-black-box-bluetooth) kept of the last run *(F7, 2.3.0; PR-22)*. Reads only | motors off, and the half second after a run recorded |
 | `63` | turning law × 16 + driving law, each 0 to 3 | which of the laws aboard is used *(F7, 2.3.0; PR-23, [CT-22](03-control.md))*, RAM, back to 0 0 at power-on | motors off; or running with the stick released, standing between two moves |
 | `64` | 0 | **come home** *(F9, 2.5.0; PR-24, [CT-24](03-control.md))*: turn towards the place the hands let go in, drive there, turn to the direction it faced then | running with the stick released, standing between two moves: no turn that was asked for, no calibration, not at a wall, not already coming home |
+| `65` | quarter turns of the drive wheel, signed: 1 to 40 forward, −1 to −40 back (5.2 cm each; 16 = 83 cm) | **drive by distance** *(F11, 2.7.0; PR-25, [CT-25](03-control.md))*: drive so far along the course, stop there | running with the stick released, standing between two moves: no turn that was asked for, no calibration, not at a wall, not coming home, no such drive under way |
 | other | | ignored, flag 128 | |
 
 - **PR-12** A command that is not taken changes nothing and sets flag 128 until the next command that is taken. Every command taken
@@ -192,7 +193,7 @@ A:<roll>B:<pitch>C:<volts>VD:<fly A>E:<fly B>F:<drive>G<g>H<h>I<i>J<j>K<k>;
 | 2048 | the bootloader went back to the previous firmware (*new*, 07-bootloader) |
 | 4096 | a drive ended by itself: a wall was felt, or the reaction wheels were used up; until the stick is released (*F7, 2.3.0*, CT-23) |
 | 8192 | the black box of the last run waits: no app has said that it holds it (`62 0x00FD`); from the end of a run until that, or until the next run begins (*F8, 2.4.0*, PR-22) |
-| 16384 | it is coming home (command `64`): from the command until it stands at home, gives up, or the stick is moved (*F9, 2.5.0*, PR-24) |
+| 16384 | it is coming home (command `64`): from the command until it stands at home, gives up, or the stick is moved (*F9, 2.5.0*, PR-24); or it drives by distance (command `65`, *2.7.0*, PR-25) |
 
 ### Page 5: all flags
 
@@ -385,6 +386,8 @@ newer replaces it); else the oldest slot of the kind that holds most. So a run t
 | 6 | *(2.5.0)* where it stands from home, once a second while it runs | cm ahead of home, as home faces; cm to its left |
 | 7 | *(2.5.0)* how it faces, in the other half second | 0.1° it faces away from home's direction, left positive; 0.1° its course does |
 | 8 | *(2.5.0)* it has come home, or has given up on the way and faces as at home where it is | mm from home; 0.1° off home's direction |
+| 9 | *(2.7.0)* a drive by distance (command `65`) has ended as it was ordered | mm the wheel rolled along its course (back: negative); mm it stands beside its line |
+| 10 | *(2.7.0)* a touch from the side (CT-23): a sweep that something held, or a drive pushed off its heading | a sweep: 0.1° it had turned; 0.1° it had still to go (left positive). A drive: 0; 0.1° it was off |
 
   A note that meets a full queue is offered again in the next tick. Nothing in the robot depends on whether anyone reads them.
 - **PR-24** *(F9, from 2.5.0; the owner's order of 2026-12-24.)* **Home is the robot's own.** The place and the direction in which the hands let go are
@@ -394,6 +397,12 @@ newer replaces it); else the oldest slot of the kind that holds most. So a run t
   meanwhile is refused; every stop of 04-safety holds as in any move. It ends with note 8, which says how far from home and how far off its direction the
   robot counts itself. **What it counts is not what is**: the place comes from the drive wheel's counts and the heading, the heading from the gyro alone
   (AT-7), and neither sees the floor. Notes 6 and 7 tell both twice a second while a run lasts, whether anyone asked or not.
+- **PR-25** *(F11, from 2.7.0; the owner's order of 2026-12-25: "a lap is driven by distance, not time".)* **A drive by distance.** Command `65` carries
+  a signed number of quarter turns of the drive wheel (780 counts, 5.2 cm each), 1 to 40 either way; 0 and anything beyond are refused. It is taken
+  under the conditions of command `64`. The firmware drives with a joystick of its own along its course ([CT-25](03-control.md)), at the speed of the
+  driving law that is chosen, and stops by itself; flag 16384 is set from the command until it stands at its end (the same flag as on the way home: an
+  app waits for it to go out). A direction or a turn of the joystick ends it at once, "come home" ends it, a wall ends it as it ends any drive, and
+  every stop of 04-safety holds. It ends with note 9 when it went as ordered; after a wall there is note 2 or 10 and no note 9.
 
 ## Telemetry out (USB)
 

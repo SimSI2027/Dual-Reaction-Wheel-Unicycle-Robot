@@ -39,6 +39,9 @@ bool control_choose(uint8_t tv, uint8_t dv) { choose_calls++; if (tv >= TURN_VAR
 static int home_calls;
 static bool home_refuses;
 bool control_home(void) { home_calls++; return !home_refuses && !turning; }
+static int go_calls;
+static int16_t gone;
+bool control_go(int16_t quarters) { go_calls++; if (home_refuses || turning) { return false; } gone = quarters; return true; }
 bool bb_fetch(uint16_t which) { fetch_calls++; if (box_recording || (which > 5u && which != BB_FETCH_ALL && which != BB_FETCH_STOP)) { return false; } fetched = which; return true; }
 
 static const sup_boot_t BOOT_OK = {.sensor_ok = true, .storage_ok = true, .clock_ok = true};
@@ -349,6 +352,30 @@ static void test_black_box_and_variants(void)
     CHECK_EQ(commands_state()->flags & FLAG_UNSAVED_CHANGES, 0);
 }
 
+/* PR-25 (2.7.0): drive by distance. Only in a run, standing with the stick released; 1 to 40 quarter turns of the drive wheel either way; the law may say no. */
+static void test_drive_by_distance(void)
+{
+    ready(); go_calls = 0; gone = 0; home_refuses = false;
+    command(0x65, 16); expect(0x65, 16, false); CHECK_EQ(go_calls, 0);   /* the motors are off */
+    lying_still(); command(0x65, 16); expect(0x65, 16, false); CHECK_EQ(go_calls, 0);
+    running(); command(0x65, 16); expect(0x65, 16, true); CHECK_EQ(go_calls, 1); CHECK_EQ(gone, 16);
+    command(0x65, 0xFFF0); expect(0x65, 0xFFF0, true); CHECK_EQ(gone, -16); /* back */
+    command(0x65, 40); expect(0x65, 40, true); CHECK_EQ(gone, 40);
+    command(0x65, 0xFFD8); expect(0x65, 0xFFD8, true); CHECK_EQ(gone, -40);
+    go_calls = 0;
+    command(0x65, 0); expect(0x65, 0, false);                             /* nothing, and more than 2.08 m, are no orders */
+    command(0x65, 41); expect(0x65, 41, false);
+    command(0x65, 0xFFD7); expect(0x65, 0xFFD7, false);
+    command(0x65, 0x1000); expect(0x65, 0x1000, false); CHECK_EQ(go_calls, 0);
+    joystick(0x01, 0x0E); tick();                                        /* 270: forward. Not in a drive: the stick is the owner's */
+    command(0x65, 16); expect(0x65, 16, false); CHECK_EQ(go_calls, 0);
+    joystick(0xFF, 0xFF); tick();
+    home_refuses = true; command(0x65, 16); expect(0x65, 16, false); CHECK_EQ(go_calls, 1); /* the law says no: a turn, a wall, on its way home */
+    home_refuses = false; command(0x65, 16); expect(0x65, 16, true);
+    CHECK_EQ(sup.mode, MODE_RUNNING);
+    CHECK_EQ(commands_state()->flags & FLAG_UNSAVED_CHANGES, 0);
+}
+
 /* PR-24 (2.5.0): come home. Only in a run, standing with the stick released; no argument but 0; the law may say no. */
 static void test_come_home(void)
 {
@@ -498,6 +525,7 @@ int main(void)
     test_fast_data();
     test_black_box_and_variants();
     test_come_home();
+    test_drive_by_distance();
     test_page_6();
     test_settings_frame();
     return t_done("commands");

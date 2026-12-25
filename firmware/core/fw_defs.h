@@ -75,7 +75,7 @@ typedef enum {
 #define FLAG_TRIAL            1024u
 #define FLAG_ROLLED_BACK      2048u
 #define FLAG_BUMPED           4096u /* 2.3.0: a drive ended by itself, at a wall or with its reaction wheels spent; until the stick is released */
-#define FLAG_HOMING           16384u /* 2.5.0: it is on its way home (command 64): a turn, a drive, a turn, and the last centimetres */
+#define FLAG_HOMING           16384u /* 2.5.0: it is on its way home (command 64): a turn, a drive, a turn, and the last centimetres; 2.7.0: or it drives by distance (command 65) */
 #define FLAG_BOX_WAITS        8192u /* 2.4.0: the black box of the last run has not been fetched whole yet (it is kept until the next run begins) */
 #define FLAGS_V1_MASK         31u   /* what a 1.x app accepts on page 4 */
 

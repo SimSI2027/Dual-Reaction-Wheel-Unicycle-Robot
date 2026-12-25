@@ -106,7 +106,24 @@ static const float CALM[CALM_TAPS] = {0.0625f, 0.125f, 0.1875f, 0.25f, 0.1875f, 
 #define PITCH_TRIM_RATE   0.045f      /* 1/s, later; at the start 1 / (time + 0.2 s), as a mean would learn. 2.0.3; 2.0.2 had 0.15, 2.0.1 0.5, and the trim ran after every swing (S23) */
 #define PITCH_FALL        49.4f       /* 1/s2, data pack: w2 */
 #define PITCH_REACTION    -5.10f      /* deg/s2 per count per tick per second, data pack, belt: c */
+#ifndef PITCH_TRIM_MAX
 #define PITCH_TRIM_MAX    1.5f
+#endif
+#ifndef PITCH_TRIM_AWAY
+#define PITCH_TRIM_AWAY   3.5f        /* 2.7.0: on the way home and in a drive by distance. Flight 3: one run stood at +0.3 deg before "come home" and at -2.2 after; what the
+                                         trim could not take, the wheel rolled off. Afterwards the limit comes back to PITCH_TRIM_MAX as slowly as the trim learns */
+#endif
+#ifndef TRIM_AWAY
+#define TRIM_AWAY         1.2f        /* 1/s: the fastest the trim learns from a hold on its place that stays used ... */
+#endif
+#ifndef TRIM_HOLD_COUNTS
+#define TRIM_HOLD_FROM    90.0f       /* ... PITCH_TRIM_RATE up to so many counts of it (0.6 cm: a stand uses 20 to 30, a sweep's push more) ... */
+#define TRIM_HOLD_COUNTS  15.0f       /* ... and as much again for every so many counts beyond (0.1 cm) ... */
+#endif
+#define TRIM_HOLD_SHARE   0.005f      /* ... smoothed with this share a tick (a second) */
+#ifndef PLAN_STANDS
+#define PLAN_STANDS       100u        /* ticks (0.5 s) */
+#endif
 #define START_PITCH       1.0f        /* deg from the zero that the pitch trim may begin at */
 #define WHEEL_FULL        80.0f       /* from here a wheel is asked for less and less ... */
 #define WHEEL_END         95.0f       /* ... and here for no more: a fall that is lost must not race it. CD-22: from what the motors were measured to do
@@ -168,6 +185,13 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
 #define BUMP_LOST         0.6f        /* ... and has less than this share of the speed it had, and of its plan's ... */
 #define BUMP_SLOW_TICKS   20          /* ... for 0.1 s */
 #define BUMP_FORGETS      1.0f        /* ... of the last second or so */
+#define BUMP_BRAKES       2.0f        /* counts a tick per second: a plan that slows down faster than this feels the touch alone (2.7.0) */
+#define SIDE_ON           4.0f        /* 2.7.0, a touch from the side: deg within which the heading was where the steering wants it, in this drive ... */
+#ifndef SIDE_OFF
+#define SIDE_OFF          8.0f        /* ... and so many deg off it ... */
+#endif
+#define SIDE_TICKS        50          /* ... for 0.25 s since ... */
+#define SIDE_ROOM         50.0f       /* ... while its fastest reaction wheel is under this: wheels that are spent cannot steer either, and that is no touch */
 /* 2.5.0: the touch itself. Flight 2 met two walls at 0.24 and 0.31 m/s: the body tipped by 1 to 2.6 deg within 20 ms, and 30 ms after the touch the motor,
    stopped by its belt, threw the body back at 150 to 200 deg/s; the wheel's speed fell only after that, so nothing above felt it in time. What the wheel and
    gravity do not explain of the pitch rate's change over 4 ticks is 5 to 12 deg/s in a free drive, 35 at most in all of flight 2's; at a wall 84 to 202,
@@ -213,6 +237,7 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
 #define HOME_AIMS         6.0f        /* deg/s */
 #define HOME_AIM_FROM     3.0f        /* counts a tick planned: slower, the heading is the course */
 #define HOME_NEAR         600.0f      /* counts (4 cm): nearer, it is at home and no drive is made */
+#define HOME_MISSED       1500.0f     /* counts (10 cm): standing further from home than this once its drive is over, it sets out again */
 #define HOME_TOP          16.0f       /* counts a tick: the way home is driven at 0.21 m/s (rolling costs the reaction wheels by the second, not by the metre) ... */
 #define HOME_SUITS      45.0f   /* A + B with which a drive has most to spend (what 2.5.0 let standing wheels down to: its CALM_SUITS in control_turn.c), on the side rolling takes them from */
 #define HOME_WAITS      1400    /* ticks at most that the drive home waits for its reaction wheels to be let down */
@@ -311,6 +336,11 @@ static struct {
     float drive_short, opposed_short; /* what the last command lacked of what was asked: not 0 = held back by a limit (CT-8) */
     /* 2.3.0 */
     bool  bumped;                  /* a wall was felt: no drive until the stick is released */
+    bool  side_on;                 /* 2.7.0: in this drive the heading was where the steering wants it */
+    uint8_t side_n;                /* ... and has been held off it for so many ticks since */
+    uint8_t lingers;               /* 2.7.0: ticks the plan has been nearly nothing with nothing asked */
+    float held_place;              /* 2.7.0: counts: what the position hold is used by, smoothed over a second */
+    float trim_most;               /* 2.7.0: deg the pitch trim may be: PITCH_TRIM_MAX, more on the way home and in a drive by distance */
     bool  spent;                   /* 2.5.0: ... or rather, the last drive that ended by itself ended with its reaction wheels spent */
     bool  stepping;                /* 2.5.0: it rolls back to its place, a small drive of its own */
     int   stood_ticks, step_ticks, off_ticks; /* off_ticks: in a row further than STEP_FROM from its place */
@@ -353,6 +383,7 @@ static struct {
     uint8_t stage, tries;          /* of coming home */
     bool  stopped;                 /* its drive home was stopped: a wall, or the reaction wheels spent */
     float way, left;               /* +1: forward, -1: backward; counts still to drive */
+    float barred;                  /* 2.7.0: +1 or -1: a turn this way round was held by something; the next try turns the other way round if it can */
     int   ticks, still;
     uint16_t told;                 /* ticks since the place was told */
     uint16_t waits;                /* ticks the drive home has waited for calm reaction wheels */
@@ -360,11 +391,46 @@ static struct {
 } h;
 
 static float wrapped(float deg) { return deg - 360.0f * (float)fw_round(deg * (1.0f / 360.0f)); }
+static bool drive_by_distance(void);
+static bool drives_itself(void);        /* coming home, or in a drive by distance: there the pitch trim learns fast and far (F11-LOG: come home stops at home) */ /* 2.7.0: an order to drive so far is under way, and it rolls (below) */
+static float drive_left(void);       /* ... counts still to go */
+#define GO_SLOWS          13.0f       /* counts to go for each (count a tick) squared: the plan slows down at 10 counts a tick per s, which is 10 */
+
+/* ---- 2.7.0: no drive begins until it faces its course (F11-LOG) ----
+   Flight 3: of 36 straight drives 10 began more than 2 deg off their course, three of them 12 to 15 deg (the turn before them had not arrived), and
+   those went 7 deg off on their way, against 2 for the drives that began on their course with fresh wheels. A drive that is asked for while the body
+   stands off its course, or while a turn that was asked for is still under way, waits: the joystick counts as released, the turn ends as it would,
+   and the law's own sweep puts the rest right (control_turn.c makes it sooner for a drive that waits). Not for ever: something may hold the body. */
+#ifndef DRIVE_FACES
+#define DRIVE_FACES       2.0f        /* deg off its course from which a drive waits ... */
+#endif
+#ifndef DRIVE_WAITS
+#define DRIVE_WAITS       500         /* ... for so many ticks at most (2.5 s): then it sets out, and steers there as it rolls */
+#endif
+static struct {
+    bool  held, set_out;           /* a drive is asked for; it has set out (or was let go without waiting) */
+    uint16_t ticks;                /* how long this one has waited */
+} faces;
+
+static bool faces_first(const view_t *v)
+{
+    if (v->joy.drive_target == 0 || !v->running || !h.let_go) { faces.held = faces.set_out = false; faces.ticks = 0; return false; }
+    if (!faces.held) { faces.held = true; faces.set_out = false; faces.ticks = 0; }
+    if (faces.set_out) { return false; }
+    const bool off = fabsf(wrapped(turn_course() - v->att->heading_deg)) > DRIVE_FACES || (control_turning() && !turn_own());
+    /* a wheel that still rolls is steered as it rolls; at a wall the retreat has the say */
+    if (!off || faces.ticks >= DRIVE_WAITS || (c.speed != 0.0f && !c.stepping) || c.bumped || c.rock_on) { faces.set_out = true; return false; }
+    faces.ticks++;
+    return true;
+}
+
+static void control_go_ends(void);
 
 bool control_home(void)
 {
     /* Taken while it still rolls out, or steps back to its place: it begins once it stands (come_home). */
     if ((control_turning() && !turn_own()) || c.rock_on || c.bumped || h.stage != HOME_NOT || !h.let_go) { return false; }
+    control_go_ends(); /* 2.7.0: a drive by distance makes way */
     h.stage = HOME_BEGINS;
     h.tries = 0;
     h.ticks = 0;
@@ -455,6 +521,7 @@ static float leash(float way, float top)
         if (towards_it > 0.3f && to_go < TOUCH_NEAR) { most = fminf(most, SPEED_TOP); }
     }
     if (h.stage == HOME_DRIVES) { most = fminf(most, fminf(HOME_TOP, 1.0f + sqrtf(fmaxf(0.0f, h.left) / HOME_SLOWS))); }
+    if (drive_by_distance()) { most = fminf(most, 1.0f + sqrtf(fmaxf(0.0f, drive_left()) / GO_SLOWS)); } /* 2.7.0 */
     return most;
 }
 
@@ -478,7 +545,8 @@ static void come_home(view_t *v)
         const float front_costs = fabsf(v->common - HOME_TURN_COSTS * to + winds * HOME_SUITS) + HOME_TURN_WEIGHS * fabsf(to);
         const float back_costs = fabsf(v->common - HOME_TURN_COSTS * back - winds * HOME_SUITS) + HOME_TURN_WEIGHS * fabsf(back);
         h.way = 1.0f;
-        if (back_costs < front_costs || fabsf(to) > 180.0f - 0.5f * HOME_TURNS) { to = back; h.way = -1.0f; }
+        if (h.barred != 0.0f ? to * h.barred > 0.0f && back * h.barred < 0.0f : back_costs < front_costs || fabsf(to) > 180.0f - 0.5f * HOME_TURNS) { to = back; h.way = -1.0f; }
+        h.barred = 0.0f; /* 2.7.0: (after a turn that something held: the turn the other way round, if one of the two is) */
         h.left = far;
         h.px = h.x;
         h.py = h.y;
@@ -498,7 +566,7 @@ static void come_home(view_t *v)
                 h.still = 0;
             } else if (!c.bumped && c.rolled == 0 && ++h.still > HOME_RESTS) {
                 h.stopped = false;
-                h.stage = c.spent && ++h.tries < HOME_TRIES ? HOME_BEGINS : HOME_FACES;
+                h.stage = ++h.tries < HOME_TRIES ? HOME_BEGINS : HOME_FACES; /* 2.7.0: after a touch on the way too (until 2.6.1 it gave up there) */
             }
             break;
         }
@@ -510,6 +578,8 @@ static void come_home(view_t *v)
             v->joy.drive_target = (int8_t)(h.way > 0.0f ? JOY_SPEED_STRAIGHT : -JOY_SPEED_STRAIGHT);
             v->joy.released = false;
         } else if (c.speed == 0.0f) {
+            /* 2.7.0: home is abeam, and it stands. If that is not at home (it ran past: flight 3, 1.37 m; or home lay beside its way), it sets out again */
+            if (h.x * h.x + h.y * h.y > HOME_MISSED * HOME_MISSED && ++h.tries < HOME_TRIES) { h.stage = HOME_BEGINS; break; }
             h.px = h.py = 0.0f; /* the plan is at home now: what is left, the stand point is pulled to */
             h.stage = HOME_FACES;
         }
@@ -534,6 +604,80 @@ static void come_home(view_t *v)
     }
 }
 
+/* ---- 2.7.0: a drive by distance (command 65; F11-LOG) ----
+   The owner's order for flight 4: a lap is driven by distance, not by time, so that it ends where it began. So many quarter turns of the drive wheel
+   (780 counts, 5.2 cm each: 16 are 83 cm), forward or back, along the course, at the speed of the driving law that is chosen. The joystick it drives
+   with is its own, as on the way home. It waits until the body faces its course, drives, slows down towards its end, and its plan ends exactly where
+   the order said: what the wheel is short or beyond, the stand's step back puts right, and nothing adds up from lap to lap. A direction of the app's
+   ends it, "come home" ends it, and a wall ends it as it ends any drive: back from it, then nothing more. FLAG_HOMING is up while it lasts. */
+#define GO_QUARTER        780.0f      /* counts a quarter turn of the drive wheel */
+#define GO_SHORT          100.0f      /* counts: so near its end the stick is let go */
+#define GO_MOST           6000        /* ticks (30 s): an order that has not ended by then is over */
+#define GO_TRIES          4           /* so often it goes on after its reaction wheels were spent on the way */
+static struct {
+    bool  on, begun, stopped;
+    float way, far, left;          /* +1 forward; counts in all, and still to go */
+    float x0, y0, px0, py0;        /* where the wheel stood when it set out, and where the plan had it */
+    uint16_t waits, ticks;
+    uint8_t tries;
+} go;
+
+bool control_go(int16_t quarters)
+{
+    if (quarters == 0 || (control_turning() && !turn_own()) || c.rock_on || c.bumped || h.stage != HOME_NOT || !h.let_go || go.on) { return false; }
+    memset(&go, 0, sizeof go);
+    go.on = true;
+    go.way = quarters > 0 ? 1.0f : -1.0f;
+    go.far = go.left = GO_QUARTER * fabsf((float)quarters);
+    return true;
+}
+
+static void go_step(view_t *v)
+{
+    if (!go.on) { return; }
+    if (!v->running || !v->joy.released || h.stage != HOME_NOT || ++go.ticks > GO_MOST) { go.on = false; return; } /* he drives, or it is called home */
+    v->busy = true;
+    if (c.bumped || go.stopped) { /* a wall, or its reaction wheels spent: its own joystick stays as it is until it stands, as the app's would */
+        go.stopped = true;
+        if (c.bumped && (c.speed != 0.0f || c.retreat > 0.0f)) {
+            v->joy.drive_target = (int8_t)(go.way > 0.0f ? JOY_SPEED_STRAIGHT : -JOY_SPEED_STRAIGHT);
+            v->joy.released = false;
+        } else if (!c.bumped) { /* it stands. Its reaction wheels were spent: it goes on once they are let down, as on the way home; a wall: the order is over */
+            if (c.spent && c.rolled == 0 && ++go.tries < GO_TRIES) { go.stopped = false; } else if (!c.spent || go.tries >= GO_TRIES) { go.on = false; }
+        }
+        return;
+    }
+    float ps, pc;
+    fw_sincos(turn_course() - h.faces, &ps, &pc);
+    if (!go.begun) {
+        if (c.speed != 0.0f && !c.stepping) { return; } /* it rolls out first */
+        const bool off = fabsf(wrapped(turn_course() - v->att->heading_deg)) > DRIVE_FACES || (control_turning() && !turn_own());
+        if (off && go.waits < DRIVE_WAITS) { go.waits++; v->drive_waits = true; return; } /* no drive begins until it faces its course */
+        go.begun = true;
+        go.x0 = h.x;
+        go.y0 = h.y;
+        go.px0 = h.px;
+        go.py0 = h.py;
+    }
+    go.left = go.far - go.way * ((h.x - go.x0) * pc + (h.y - go.y0) * ps); /* along its course, as the wheel has really rolled */
+    if (go.left > GO_SHORT) {
+        v->joy.drive_target = (int8_t)(go.way > 0.0f ? JOY_SPEED_STRAIGHT : -JOY_SPEED_STRAIGHT);
+        v->joy.released = false;
+    } else if (c.speed == 0.0f) {
+        h.px = go.px0 + go.way * go.far * pc; /* the plan is where the order said */
+        h.py = go.py0 + go.way * go.far * ps;
+        go.on = false;
+        c.note = NOTE_GONE;
+        c.note_a = 0.06652f * (go.far - go.left) * go.way;
+        c.note_b = 0.06652f * h.beside;
+    }
+}
+
+static void control_go_ends(void) { go.on = false; }
+static bool drives_itself(void) { return h.stage != HOME_NOT || go.on; }
+static bool drive_by_distance(void) { return go.on && go.begun && !go.stopped; }
+static float drive_left(void) { return go.left; }
+
 uint8_t variant_turn(void) { return variant.turn; }
 uint8_t variant_drive(void) { return variant.drive; }
 float drive_wall(void) { return c.wall; }
@@ -543,7 +687,7 @@ void control_variants(uint8_t *turn_variant, uint8_t *drive_variant) { *turn_var
 bool control_choose(uint8_t turn_variant, uint8_t drive_variant)
 {
     if (turn_variant >= TURN_VARIANTS || drive_variant >= DRIVE_VARIANTS) { return false; }
-    if ((control_turning() && !turn_own()) || (c.speed != 0.0f && !c.stepping) || c.rock_on || c.bumped || h.stage != HOME_NOT) { return false; } /* only standing, between two moves */
+    if ((control_turning() && !turn_own()) || (c.speed != 0.0f && !c.stepping) || c.rock_on || c.bumped || h.stage != HOME_NOT || go.on) { return false; } /* only standing, between two moves */
     variant.turn = turn_variant;
     variant.drive = drive_variant;
     variant.told = true;
@@ -1008,8 +1152,41 @@ static void feel_wall(const view_t *v, float friction, float lean)
     if (c.touch > 0u) { c.touch--; }
     /* No wall is felt in a step back to its place (5 cm/s; what holds it there ends the step after 6 s). With a sensor 10 ms late the pitch is restless,
        a jolt was taken for a touch in such a step, and the gentle answer to a wall that was not there let the robot fall (delay_proof.py: 1 of 99). */
-    if (c.bumped || fabsf(c.speed) < BUMP_FROM || c.stepping) { c.bump_n = c.slow_n = 0; c.jolt_n = 0; c.behind = c.peak = 0.0f; return; }
+    if (c.bumped || fabsf(c.speed) < BUMP_FROM || c.stepping) { c.bump_n = c.slow_n = 0; c.jolt_n = 0; c.behind = c.peak = 0.0f; c.side_on = false; c.side_n = 0; return; }
     const float way = c.speed > 0.0f ? 1.0f : -1.0f, lacks = way * (c.speed - v->drive_calm);
+    /* 2.7.0: a touch from the side. A wall met at a slant stops no wheel and jolts little; it turns the body, and holds it turned against the
+       steering. (Flight 3: the heading's rate jumps by 20 to 58 deg/s within 40 ms in free drives too, so a jolt of the heading says nothing; but
+       the steering keeps a free drive within 2 deg, and the one drive that was 17 deg off was at a wall.) Once the heading was where the steering
+       wants it in this drive, and is then SIDE_OFF from it for a quarter of a second: it lets go as at a wall, rolls back the way it came, and
+       where it faces then is its course: it stops steering into what holds it. */
+    const float strayed = turn_strayed();
+    if (strayed < SIDE_ON && fabsf(v->drive_calm) > BUMP_FROM) { c.side_on = true; }
+    c.side_n = c.side_on && strayed > SIDE_OFF && turn_curve_rate() == 0.0f && variant.drive != 0u && !turn_spent()
+               && 0.5f * (fabsf(v->common) + fabsf(v->opposed)) < SIDE_ROOM ? (uint8_t)(c.side_n + 1u) : 0u;
+    if (c.side_n >= SIDE_TICKS) {
+        c.bumped = true;
+        c.spent = false;
+        c.wall = way;
+        wall_felt(way);
+        c.retreat = RETREAT_COUNTS;
+        c.hard = false;
+        c.speed = c.wheel;
+        c.plan_acc = c.position = 0.0f;
+        c.lead = c.lead_rate = 0.0f;
+        c.moment = BB_KIND_BUMP;
+        c.note = NOTE_HELD;
+        c.note_a = 0.0f;
+        c.note_b = 10.0f * strayed;
+        c.bump_n = c.slow_n = 0;
+        c.jolt_n = 0;
+        c.behind = c.peak = 0.0f;
+        c.side_on = false;
+        c.side_n = 0;
+        turn_course_by(wrapped(v->att->heading_deg - turn_course())); /* its course is where it faces ... */
+        h.px = h.x;                                                   /* ... and its line goes through where it is */
+        h.py = h.y;
+        return;
+    }
     /* ... also while it rolls out with the stick released (simulated: a wall met then was not felt, and SF-21 ended the run) */
     c.jolt_n = fabsf(jolt) > TOUCH_JOLT && way * v->drive_calm > TOUCH_ROLLS ? (uint8_t)(c.jolt_n + 1u) : 0u;
     if (c.jolt_n >= TOUCH_TICKS) { /* a touch: the plan lets go at once, and the law answers at once */
@@ -1032,6 +1209,10 @@ static void feel_wall(const view_t *v, float friction, float lean)
         return;
     }
     if (variant.drive == 0u || v->joy.drive_target == 0) { c.bump_n = c.slow_n = 0; c.behind = c.peak = 0.0f; return; } /* the walk and a roll-out feel the touch alone */
+    /* 2.7.0: and so does a plan that slows down by itself, at the end of a drive by distance or of the way home. Its wheel slows too, sometimes ahead of
+       it (simulated: a wheel that had run ahead of its plan stood still 0.6 s before the plan did, 4 cm behind it; that was taken for a wall, and the
+       gentle answer to a wall that was not there let the robot fall, 1 run of 12). */
+    if (way * c.plan_acc < -BUMP_BRAKES) { c.bump_n = c.slow_n = 0; c.behind = c.peak = 0.0f; return; }
     c.behind += way * (c.speed - c.wheel) - c.behind * DT / BUMP_FORGETS;
     c.peak = fmaxf(c.peak, way * v->drive_calm);
     /* The wheel slowing: well behind its plan, and it has lost a good part of the speed it had in this drive and of what it is to have. */
@@ -1105,8 +1286,12 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     const float jerk = goal == 0.0f ? 2.0f * DR_JERK : DR_JERK;
     c.plan_acc = towards(c.plan_acc, clampf(DR_NEAR * (goal - c.speed), most), jerk * DT);
     c.speed += c.plan_acc * DT;
-    if (goal == 0.0f && fabsf(c.speed) < 0.15f && fabsf(c.wheel) < DR_LET) { c.speed = c.plan_acc = 0.0f; }
-    if (moving && c.speed == 0.0f) { c.position = 0.0f; } /* stand where it is now */
+    /* 2.7.0: a plan that has come down stands after PLAN_STANDS at the latest, though the wheel still rolls: only a plan that stands lets the trim
+       learn why it rolls (flight 3: 14 s at a walk with a plan of nearly nothing, 1.5 m past home). */
+    c.lingers = drives_itself() && goal == 0.0f && c.speed != 0.0f && fabsf(c.speed) < 0.15f ? (uint8_t)(c.lingers < 250u ? c.lingers + 1u : 250u) : 0u;
+    c.trim_most = drives_itself() ? PITCH_TRIM_AWAY : fmaxf(PITCH_TRIM_MAX, c.trim_most - PITCH_TRIM_RATE * DT);
+    if (goal == 0.0f && fabsf(c.speed) < 0.15f && (fabsf(c.wheel) < DR_LET || c.lingers > PLAN_STANDS)) { c.speed = c.plan_acc = 0.0f; }
+    if (moving && c.speed == 0.0f) { c.position = c.held_place = 0.0f; } /* stand where it is now */
     /* What the tyre takes: the less the faster the wheel really rolls. How much this one takes is learned from what is missing of the speed. */
     const float rolls = v->drive_calm;
     const float hold = DR_HOLD * c.tyre * clampf((c.speed + 0.15f * c.plan_acc) / DR_ON, 1.0f) / (1.0f + (rolls / DR_FADE) * (rolls / DR_FADE));
@@ -1119,9 +1304,15 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     if (v->running && c.speed == 0.0f) { /* as sideways */
         const float gained = v->att->pitch_rate - c.last_pitch_rate - PITCH_REACTION * (c.wheel - c.last_drive);
         const float off = v->att->pitch_deg - zero_pitch_target() - c.pitch_trim - LEAN_PER_SPEED * c.wheel;
-        const float learn = fmaxf(PITCH_TRIM_RATE, 1.0f / (c.stood + 0.2f));
+        /* 2.7.0: a hold on its place that stays used the same way says that the balance point is another than the trim has it: the more of it, the
+           faster the trim learns. (Flight 3: one run stood at +0.3 deg before "come home" and at -2.2 after. At 0.045 a second the trim was 2 deg
+           behind when the drive home began, the wheel ran at 14 counts a tick for a plan of 8, and past home.) The wheel's rocking, a centimetre to
+           and fro twice a second, is none of it: the hold is smoothed over a second first. */
+        c.held_place += TRIM_HOLD_SHARE * (c.position - c.held_place);
+        const float learn = fmaxf(!drives_itself() ? PITCH_TRIM_RATE : fminf(TRIM_AWAY, PITCH_TRIM_RATE * (1.0f + fmaxf(0.0f, fabsf(c.held_place) - TRIM_HOLD_FROM) / TRIM_HOLD_COUNTS)),
+                                  1.0f / (c.stood + 0.2f));
         c.stood += DT;
-        c.pitch_trim = clampf(c.pitch_trim + unwound(learn * (DT * off - gained / PITCH_FALL), -1.0f, c.drive_short), PITCH_TRIM_MAX);
+        c.pitch_trim = clampf(c.pitch_trim + unwound(learn * (DT * off - gained / PITCH_FALL), -1.0f, c.drive_short), c.trim_most);
     }
     const float from_zero = v->att->pitch_deg - zero_pitch_target() - c.pitch_trim - c.lead;
     if (in->sup->held_stage != SF_STAGE_IN_HAND) { c.hold_pitch = towards(c.hold_pitch, 0.0f, HOLD_RETURNS * DT); } /* as sideways */
@@ -1187,7 +1378,7 @@ static bool all_finite(const attitude_t *a, float common_acc)
                          c.b.acc[0], c.b.acc[2], c.a.more, c.b.more, c.swing, c.a.acts, c.b.acts, c.roll_in[0], c.rate_in[0], c.opposed_in[0],
                          c.a.lacked, c.a.worth, c.b.lacked, c.b.worth, c.trim, c.last_rate, c.pitch_trim, c.last_pitch_rate, c.last_drive, c.hold, c.hold_pitch, c.torque,
                          c.gap, c.wheel, c.position, c.speed, c.fly_a, c.fly_b, c.drive, c.kick, c.torque_now, c.pace, c.apart, c.calm_drive,
-                         c.firm, c.plan_acc, c.lead, c.lead_rate, c.may, c.tyre, c.strength, c.seen_speed, c.seen_given,
+                         c.firm, c.plan_acc, c.lead, c.lead_rate, c.may, c.tyre, c.strength, c.seen_speed, c.seen_given, c.held_place, c.trim_most,
                          h.faces, h.x, h.y, h.px, h.py, h.sine, h.cosine, h.along, h.beside, h.aim, h.left, c.retreat, aimed.now};
     for (size_t i = 0; i < sizeof all / sizeof all[0]; i++) {
         if (!fw_finite(all[i])) { return false; }
@@ -1216,7 +1407,7 @@ void control_step(const control_in_t *in, control_out_t *out)
 
     memset(out, 0, sizeof *out);
     n_events = 0;
-    if (v.run_started || !in->sup->motors_on) { start_from_zero(); h.let_go = false; h.stage = HOME_NOT; aimed.known = false; }
+    if (v.run_started || !in->sup->motors_on) { start_from_zero(); h.let_go = false; h.stage = HOME_NOT; aimed.known = false; go.on = false; }
     if (v.run_started) { /* from where the hands hold it; 2.0.1 gave that to the trim, up to START_PITCH */
         c.hold = 0.0f;
         c.hold_pitch = 0.0f;
@@ -1234,6 +1425,8 @@ void control_step(const control_in_t *in, control_out_t *out)
         c.calm_drive += ROLL_CALM * (v.drive - c.calm_drive);
         /* 2.5.0: a step back to its place is no drive, and neither is a stick held after the drive ended at a wall or with its wheels spent: steering is
            for a wheel that rolls. Standing it wound A + B up by 18 units a second (simulated), and the next drive began with a wheel at its limit. */
+        v.drive_waits = faces_first(&v);
+        if (v.drive_waits) { v.joy = joy_map(JOY_RELEASED_ANGLE); }
         if ((v.joy.drive_target != 0 && !c.bumped) || (fabsf(c.speed) > ROLLS_PLAN && !c.stepping)) { c.rolled = 1; }
         else if (c.rolled > 0 && ++c.rolled > (fabsf(c.calm_drive) > ROLLS_ON ? ROLL_OUT_MOST : ROLL_OUT)) { c.rolled = 0; }
         v.drive_calm = c.calm_drive;
@@ -1241,6 +1434,18 @@ void control_step(const control_in_t *in, control_out_t *out)
         place_step(&v);
         v.busy = c.bumped || c.rock_on || c.speed != 0.0f || c.stepping;
         v.retreats = c.bumped && c.retreat > 0.0f;
+        float had_turned, had_left;
+        if (turn_held(&had_turned, &had_left)) { /* 2.7.0: a sweep that something held is told, and on the way home the other way round is tried */
+            c.note = NOTE_HELD;
+            c.note_a = 10.0f * had_turned;
+            c.note_b = 10.0f * had_left;
+            c.moment = BB_KIND_BUMP;
+            if (h.stage == HOME_DRIVES && c.speed == 0.0f && !h.stopped) {
+                h.barred = had_left > 0.0f ? 1.0f : -1.0f;
+                h.stage = ++h.tries < HOME_TRIES ? HOME_BEGINS : HOME_FACES;
+            }
+        }
+        go_step(&v);
         come_home(&v);
         if ((v.joy.drive_target != 0 && !c.bumped) || (fabsf(c.speed) > ROLLS_PLAN && !c.stepping)) { c.rolled = 1; }
         v.aim = h.aim;
@@ -1261,7 +1466,7 @@ void control_step(const control_in_t *in, control_out_t *out)
     }
     /* a turn that rolled is over when the wheel is back; 2.5.0: a sweep of the law's own, back onto the course, is no turn anybody waits for */
     out->flags = (uint16_t)(zero_flags() | ((control_turning() && !turn_own()) || c.rock_on ? FLAG_TURNING : 0u) | (c.bumped ? FLAG_BUMPED : 0u)
-                            | (h.stage != HOME_NOT ? FLAG_HOMING : 0u));
+                            | (h.stage != HOME_NOT || go.on ? FLAG_HOMING : 0u));
     /* 2.3.0: what the law wanted, for the black box, and what the app is told once. Nothing acts on these. */
     out->box.turn_variant = variant.turn;
     out->box.drive_variant = variant.drive;

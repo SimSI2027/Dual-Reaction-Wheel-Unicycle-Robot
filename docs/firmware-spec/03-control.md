@@ -142,6 +142,23 @@ From the data pack and its model; each point shapes a requirement below.
   before a turn moves is 0.21, 1.10, 0.68 and 1.35 s by run (2.5.0: 1.06, 2.18, 2.32, 2.95); 30 of 432 dashes end early for spent wheels (93); 192 of
   192 runs whole (187); a soft quarter turn goes 4.6° beyond and comes back (1.3°); a dash waits 0.72, 0.55 and 0.75 s before it rolls (0.55, 0.53,
   0.54).
+- **CT-11 and CT-12, 2.7.0 (F11, from flight 3): the wheels' room before a turn.** *Where this differs from what is above, this holds.* Flight 3
+  ([log](../firmware/history/FLIGHT-3-LOG.md), [F11-LOG](../firmware/F11-LOG.md)): a quarter turn was one clean movement in 29 of 31 with the wheels
+  fresh and in 4 of 22 after a drive or as the second the same way; a sweep costs 117 units of A + B (brisk) or about 150 (soft), and the turn stopped
+  using its wheels at 66 each. **Turning law 0 (soft) turns as 2.6.1 does**: what follows is for the turning laws 1 to 3 and a turn that was asked for.
+  *More room*: a wheel is wound up to 70 (A + B 140; 62), a sweep is planned so that no wheel passes 76 (70) and pushes no harder from 80 (76); the
+  stops of 04-safety stay where they are (90 for 1 s). *Less left behind*: after the turn the wheels are let down to 20 of A + B (50), for up to 3 s
+  (2), and the body may be left 1.5° short of its course for it (0.5); within 2.5° of its course the turn has ended. *Only while the wheel stands*: the
+  quick wind-up and let-down go at full rate only while the drive wheel, smoothed over a quarter of a second, rolls slower than 0.4 counts a tick, and
+  at a tenth of it from 1.0 on (flight 3: the body crept 0.04° for a unit wound with the wheel below 1 count a tick, 0.09 up to 2.5 and 0.21 up to
+  5). *The wait for wheels that are apart*: a turn waits for A and B to come together only if the planned sweep would take one of them past 82, and
+  for 1 s at most (2.6.1: whenever they were more than 13 apart, for up to 3 s: the wait of every second turn after a drive). *A half turn* (170 to
+  190°) goes the other way round when the wheels are spent by more than 10 of A + B the way it was asked (and 0.6 more for each degree the other way
+  is longer). **A direction of the joystick ends a turn that was asked for, also while the drive it asks for still waits** (see below).
+  **No drive begins until it faces its course** *(the owner's order, 2026-12-25; driving laws 1 to 3)*: a direction that is asked for while the body
+  is more than 2° off its course waits, for 2.5 s at most, with the stick taken as released; meanwhile the law's own sweep is made from 1.6° off after
+  0.15 s of calm (otherwise from 3° after 0.5 s). In flight 3 the drives that began within 2° with fresh wheels went 2.0° off at most in the middle
+  (worst 5.1), those that began further off 7.0° (18.8), those that began with spent wheels 6.7° (20.8).
 - **CT-12 Turns.** *(2.1.0, CD-41, [S30-LOG](../firmware/S30-LOG.md) C1)* **A turn by angle is one sweep, or the fewest equal ones the wheels can pay for.** First both wheels are run up slowly the other way
   while the tyre holds (at most 124 of common speed, 62 each, less what the balance needs apart, and they make way when it needs more); then one S-shaped sweep takes them through zero to the other side: 0.24 s up to 120 to 132 °/s, 0.28 s down,
   a small one quicker; then they are let down gently, to where the heading comes right; if the body comes back 1° past that and still moves, the let-down ends there. In every phase: near 76 *(2.1.1, [F5-LOG](../firmware/F5-LOG.md); was 70)* no wheel is driven further, to
@@ -232,6 +249,17 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   **Where a wall is likely it walks**: more
   than 0.7 m from home on the way out the top speed falls, from 1.0 m on it is a walk; and within 0.5 m of a place where it was touched before (it keeps
   the last four), driving towards it, a walk as well. The way back is free.
+  *(2.7.0, F11.)* **No wall is told by a wheel behind a plan that itself slows down** by more than 2 counts a tick each second against the way it
+  rolls: at the end of a drive by distance a wheel that had run ahead of its plan slowed first, was 677 counts "behind", and the gentle answer to a wall
+  that was not there let 1 simulated robot of 12 fall. **A touch from the side** *(the owner's order, 2026-12-25: "a touch from the side, or while
+  turning, is felt as a wall too: let go, move away, go on")*. *In a drive*: once the heading was within 4° of what the steering asks, a heading more
+  than 8° off it for 0.25 s, with no curve asked, the reaction wheels not spent and the fastest under 50, is something that pushes the body round: the
+  plan lets go as at a wall, the robot rolls back 0.15 m, and the heading it has is its course. *In a sweep*: the body 15° behind its plan, turning
+  at less than 0.3 of what the plan turns at (40 °/s or more), with the fastest wheel under 74, for 40 ms: the sweep lets go, the body turns 4° back,
+  and that is its course; the turn is over. Note 10 tells either. On the way home the next try turns the other way round. **Not proven**: there is no
+  flown touch from the side that was recorded as one, and in the flown data a heading that jolts (up to 58 °/s in free drives) is no sign of one;
+  the model's contact is a guess, and with it a touch ends most runs before either rule can answer ([F11-LOG](../firmware/F11-LOG.md)). In the open
+  room neither rule was told once in 60 simulated runs.
 - **CT-24 Home.** *(2.5.0, F9; the owner's order.)* The tick the hands let go, the robot is at home: that place and that direction are kept for the
   whole run. The direction is the one it had a second before the release was noticed, while the hands held it calm (the release is seen 0.5 to 2.6 s
   after it happened, and the body has turned by up to 5° by then). Its place is counted from the drive wheel and the heading: `x` ahead as home faces,
@@ -246,8 +274,25 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   from home (9 in 10 within 4, worst 5) and faces 5° off (9 in 10 within 9, worst 11) while it says 3 at most; after 170 s 3 cm (worst 7) and 3°
   (9 in 10 within 9, worst 18); after 290 s 3 cm (9 in 10 within 4, worst 5) and 6° (9 in 10 within 12, worst 19). After 3 minutes and more about 1
   robot in 7 says it gave up on the way; nearly all of those stand within 12 cm of home, 1 in 72 far out (1.5 m). The direction's error is the gyro's, which the firmware cannot see (0.02 to 0.03 °/s of bias unseen is 6 to 9° in five
-  minutes); its place's error is mostly that direction times the way driven. Only the floor says how it is: [FLIGHT-3](../firmware/FLIGHT-3.md) has a
-  strip of tape and a phone's video for that.
+  minutes); its place's error is mostly that direction times the way driven. Only the floor says how it is: the tape it started on, and one word
+  from the owner at each run's end, "on" or "off".
+  *(2.7.0, F11, from flight 3's run that began "come home" 11 cm from home and drove to 1.37 m.)* **Come home stops at home.** That run stood leaning
+  +0.3° before the order and −2.2° after it: the balance point had moved, the pitch trim (limit 1.5°, 0.045 a second) was 2° behind when the drive
+  began, the wheel ran at 14 counts a tick for a plan of 8 and went past home, and the way home gave up after one touch. Now, **on the way home and in
+  a drive by distance**: the trim may be 3.5° (afterwards the limit comes back to 1.5° at the trim's own rate); while the plan stands, a hold on its
+  place that stays used the same way by more than 90 counts (smoothed over a second) lets the trim learn faster, by 1/15 more for each count, up to
+  1.2 a second; a plan that has come down stands after 0.5 s at the latest, though the wheel still rolls. Home that is **passed** (the place abeam
+  or behind, more than 10 cm away) or **missed** (1500 counts beyond where it set out for) is one more try, not the end; so is **a touch on the way**
+  (wall or side): it sets out again from where it stands, up to 5 tries in all, after a touch from the side with the turn the other way round.
+  Acceptance test M22: 18 robots whose balance point moves by ±1.5 and ±2.5° as they set out: 17 stay within 0.5 m all the way and say "home" within
+  0.15 m (2.6.1: none; 0.4 to 5.6 m).
+- **CT-25 A drive by distance.** *(2.7.0, F11; the owner's order: "if a run needs a new order (drive by distance), add it"; command `65`, PR-25.)*
+  The firmware holds the stick forward or back itself, along its course and its line (CT-11, CT-24), at the chosen driving law's speed, until the
+  wheel has rolled the ordered way less what the stop needs (the plan's speed falls with the way that is left: at most what 13 counts a tick each
+  second brakes in it), then releases and stands; a rest of less than 100 counts is left to the step back to its place. It first faces its course
+  within 2° (above). When its reaction wheels are spent on the way it stands, lets them down and goes on, up to 4 times; 30 s at most in all. A wall
+  ends it (CT-23). Note 9 tells how far the wheel rolled and how far beside its line it stands.
+
 
 ## Soft start
 
