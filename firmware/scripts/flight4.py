@@ -28,13 +28,14 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "firmware" / "tests" / "model"), str(Path(__file__).resolve().parent), str(ROOT / "docs" / "research" / "data-pack" / "prep")]
 
 SHOULD = {"lap": lambda i: 0.0, "back": lambda i: 0.0}          # deg it should face after the i-th mark of a run, by the kind of the mark
+LAP_CM = 83.2                                                   # motion.LAP quarter turns of the drive wheel, 5.2 cm each
 TURNS = {"Flight 4: turns the same way": [90] * 8 + [-90] * 8, "Flight 4: half and full turns": [180, -180, 360, -360, 180, -180, 360, -360]}
 
 
 def three(values: list[float]) -> list[float]:
     """The middle, 9 in 10, the worst."""
     v = sorted(values)
-    return [round(x, 2) for x in (statistics.median(v), v[min(len(v) - 1, int(0.9 * len(v)))], v[-1])] if v else []
+    return [round(float(x), 2) for x in (statistics.median(v), v[min(len(v) - 1, int(0.9 * len(v)))], v[-1])] if v else []
 
 
 def should_face(name: str, i: int) -> float:
@@ -58,6 +59,9 @@ def gathered(name: str, rows: list[dict]) -> dict:
                             "from_the_middle_line_cm": three([100 * abs(g["middle_m"]) for g in got])})
     out["furthest_from_the_middle_line_cm"] = three([100 * r["course"]["middle_m"] for r in rows])
     out["furthest_from_its_line_cm"] = three([100 * r["course"]["beside_m"] for r in rows])
+    gone = [(abs(g) - 10 * LAP_CM) / 10.0 for r in rows for g in r["gone_mm"]]
+    if gone:                                                    # a drive by distance (note 9): how far beyond its order the wheel stood, cm
+        out["drives_by_distance"] = {"n": len(gone), "beyond_cm": three(gone), "short_cm_at_most": round(-min(gone), 1)}
     turns = [m for r in rows for m in r["turned"] if not m.get("home_next")]
     quarter = [m for m in turns if abs(m["deg"]) == 90]
     if quarter:
@@ -75,7 +79,7 @@ def told(name: str, f: dict) -> None:
           f"home at the end {f['home_cm']} cm; furthest from the middle line {f['furthest_from_the_middle_line_cm']} cm, from its own line {f['furthest_from_its_line_cm']} cm")
     for line in f["broke_off"]:
         print("   " + line)
-    for key in ("quarter_turns", "other_turns"):
+    for key in ("drives_by_distance", "quarter_turns", "other_turns"):
         if key in f:
             print(f"   {key}: {f[key]}")
     print("   lap  runs   at s | from the start, cm | off its direction, deg | from its line, cm | from the middle line, cm      (middle, 9 in 10, worst)")

@@ -216,7 +216,7 @@ def one(task: tuple) -> dict:
             "crooked": crooked, "from_home_m": math.hypot(last[1] - home[1], last[2] - home[2]), "faces_deg": float((truth[i1 - 100, 2] - truth[i0, 2] + 180) % 360 - 180),
             "said_mm": None if said is None else said[0], "said_deg": None if said is None else said[1] / 10,
             "walls": len(rec.notes.get("wall_hits", [])), "felt": sum(1 for x in told if x[1] == 2), "spent": sum(1 for x in told if x[1] == 5),
-            "side_hits": len(rec.notes.get("side_hits", [])), "held": sum(1 for x in told if x[1] == 10),
+            "side_hits": len(rec.notes.get("side_hits", [])), "held": sum(1 for x in told if x[1] == 10), "gone_mm": [x[2] for x in told if x[1] == 9],
             "on_carpet_s": 0.0 if place else sum(1 for x in path if x[2] > FLOOR_WIDE + CARPET_WIDE - CARPET_WIDE - (FLOOR_WIDE + CARPET_WIDE) / 2) * 0.1,
             "came_home": any(n == "come_home" for _, n, _ in sent), "course": drives_of(rec, GO, i1 * silk.DT, path, home, crooked), **figures(rec, i0, i1, sent, told)}
 

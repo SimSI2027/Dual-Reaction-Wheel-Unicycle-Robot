@@ -289,9 +289,12 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
 - **CT-25 A drive by distance.** *(2.7.0, F11; the owner's order: "if a run needs a new order (drive by distance), add it"; command `65`, PR-25.)*
   The firmware holds the stick forward or back itself, along its course and its line (CT-11, CT-24), at the chosen driving law's speed, until the
   wheel has rolled the ordered way less what the stop needs (the plan's speed falls with the way that is left: at most what 13 counts a tick each
-  second brakes in it), then releases and stands; a rest of less than 100 counts is left to the step back to its place. It first faces its course
-  within 2° (above). When its reaction wheels are spent on the way it stands, lets them down and goes on, up to 4 times; 30 s at most in all. A wall
-  ends it (CT-23). Note 9 tells how far the wheel rolled and how far beside its line it stands.
+  second brakes in it), then releases and stands; a rest of less than 100 counts is left to the step back to its place. **The way that is left is
+  counted less what the wheel rolls in 0.8 s at the speed it has**: the wheel follows a plan that slows down that much late (simulated without it:
+  every drive ended 13 cm beyond, 1 in 10 more than 22; with it 1.3 cm, 1 in 10 more than 3). At its end the plan's place is where the order said,
+  so that what the wheel is beyond or short is taken out by the step back or by the next leg. It first faces its course within 2° (above). When its
+  reaction wheels are spent on the way it stands, lets them down and goes on, up to 4 times; after that, or after 30 s in all, it ends where it is,
+  without a note. A wall ends it (CT-23). Note 9 tells how far the wheel rolled and how far beside its line it stands.
 
 
 ## Soft start

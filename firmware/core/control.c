@@ -391,10 +391,15 @@ static struct {
 } h;
 
 static float wrapped(float deg) { return deg - 360.0f * (float)fw_round(deg * (1.0f / 360.0f)); }
-static bool drive_by_distance(void);
-static bool drives_itself(void);        /* coming home, or in a drive by distance: there the pitch trim learns fast and far (F11-LOG: come home stops at home) */ /* 2.7.0: an order to drive so far is under way, and it rolls (below) */
+static bool drive_by_distance(void); /* 2.7.0: an order to drive so far is under way, and it rolls (below) */
 static float drive_left(void);       /* ... counts still to go */
+static bool drives_itself(void);     /* coming home, or in a drive by distance: there the pitch trim learns fast and far (F11-LOG: come home stops at home) */
+#ifndef GO_SLOWS
 #define GO_SLOWS          13.0f       /* counts to go for each (count a tick) squared: the plan slows down at 10 counts a tick per s, which is 10 */
+#endif
+#ifndef GO_LAG
+#define GO_LAG            160.0f      /* ticks the wheel is behind its plan when the plan slows down */
+#endif
 
 /* ---- 2.7.0: no drive begins until it faces its course (F11-LOG) ----
    Flight 3: of 36 straight drives 10 began more than 2 deg off their course, three of them 12 to 15 deg (the turn before them had not arrived), and
@@ -659,7 +664,9 @@ static void go_step(view_t *v)
         go.px0 = h.px;
         go.py0 = h.py;
     }
-    go.left = go.far - go.way * ((h.x - go.x0) * pc + (h.y - go.y0) * ps); /* along its course, as the wheel has really rolled */
+    /* Along its course, as the wheel has really rolled; less what it will have rolled by the time a slower plan has slowed it (the wheel follows its
+       plan GO_LAG ticks late: without this every drive ended 10 to 18 cm beyond, simulated) */
+    go.left = go.far - go.way * ((h.x - go.x0) * pc + (h.y - go.y0) * ps) - GO_LAG * fmaxf(0.0f, go.way * c.wheel);
     if (go.left > GO_SHORT) {
         v->joy.drive_target = (int8_t)(go.way > 0.0f ? JOY_SPEED_STRAIGHT : -JOY_SPEED_STRAIGHT);
         v->joy.released = false;
@@ -668,7 +675,7 @@ static void go_step(view_t *v)
         h.py = go.py0 + go.way * go.far * ps;
         go.on = false;
         c.note = NOTE_GONE;
-        c.note_a = 0.06652f * (go.far - go.left) * go.way;
+        c.note_a = 0.06652f * ((h.x - go.x0) * pc + (h.y - go.y0) * ps);
         c.note_b = 0.06652f * h.beside;
     }
 }
