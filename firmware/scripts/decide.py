@@ -9,8 +9,11 @@
 Both play flight 3's four runs in the owner's room (room.py: crooked starts, walls, the carpet) and on the open floor (motion.py --flight), on the same
 simulated robots (motion.flight_robot: the tyre fitted to flights 1 and 2, fit_flights.py). The rule:
 
-    The new version replaces the old one only if it is BETTER in the wait before a turn and in the drives that end early, and NO WORSE in jolt, in
-    direction and place after the 24 turns of run 1, in home, and in whole runs in the room (at least 9 of 10).
+    F10: the new version replaces the old one only if it is BETTER in the wait before a turn and in the drives that end early, and NO WORSE in jolt,
+    in direction and place after the 24 turns of run 1, in home, and in whole runs in the room (at least 9 of 10).
+    F11 (the owner, 2026-12-25), which is the rule now: the new version flies only if it is CLEARLY BETTER in clean turns (the hard kind: right after
+    a drive and two the same way, turn_room.py --flight hard; clearly = ten in a hundred more) and NO WORSE in starts, drives, home, wall and whole
+    runs: every line of F10's table, the two that had to be better now among them, and the start's jolt.
 
 "No worse" allows what so many robots cannot tell apart (SAME): a tenth of the figure and a small absolute amount. **Jolt is every moment silk.py
 measures**: a turn, a drive's beginning, the end of a run and a touch at the wall, each run by itself, and the line shows the run in which the new
@@ -43,7 +46,8 @@ from monte_carlo import fwcore  # noqa: E402
 TURNS, BACK, SQUARE, WALL = motion.FLIGHT3
 # what counts as the same: (share of the old figure, absolute), the larger of the two
 FEW = 8   # runs: a kind of moment seen in fewer says nothing
-SAME = {"jolt": (0.10, 10.0), "peak": (0.15, 40.0), "faces": (0.10, 0.5), "place": (0.10, 0.02), "home": (0.10, 0.02), "home_deg": (0.10, 0.5)}
+SAME = {"jolt": (0.10, 10.0), "peak": (0.15, 40.0), "faces": (0.10, 0.5), "place": (0.10, 0.02), "home": (0.10, 0.02), "home_deg": (0.10, 0.5), "wait": (0.10, 0.05), "spent": (0.10, 0.02)}
+CLEARLY = 0.10  # "clearly better" in clean turns: ten turns in a hundred more
 
 
 def library(version: str) -> str:
@@ -63,7 +67,14 @@ def played(version: str, robots: int, first: int = delay_proof.FIRST) -> dict:
     with Pool(os.cpu_count() or 4, initializer=room.prepare, initargs=(lib,)) as pool:
         rows = pool.map(room.one, in_room, chunksize=1)
         flown = pool.map(motion.flight_job, in_open, chunksize=1)
-    out: dict = {"version": version, "robots": robots, "room": {}, "rows": rows}
+    import turn_room
+
+    turns, hard_rows = turn_room.simulated(version, robots, first, list(motion.HARD), "landing")   # F11: the hard quarter turns, by the wheels' room
+    turns = [m for m in turns if abs(m["deg"]) == 90 and not m.get("home_next")]
+    kinds = {"drive": "right after a drive", "same": "the second of two the same way"}
+    out: dict = {"version": version, "robots": robots, "room": {}, "rows": rows,
+                 "hard": {"n": len(turns), "clean": sum(bool(m["clean"]) for m in turns), "whole": sum(r["how"] == "whole" for r in hard_rows), "of": len(hard_rows),
+                          **{key: [sum(bool(m["clean"]) for m in turns if m["after"] == key), sum(m["after"] == key for m in turns)] for key in kinds}}}
     for name in motion.FLIGHT3:
         mine = [r for r in rows if r["pattern"] == name]
         whole = [r for r in mine if r["how"] == "whole"]
@@ -108,6 +119,9 @@ def verdict(old: dict, new: dict) -> dict:
         a, b = max(pairs, key=lambda x: x[1] / max(1e-9, x[0]))
         return a, b, all(no_worse(y, x, same) for x, y in pairs)
 
+    def clean(f: dict) -> float:
+        return f["hard"]["clean"] / max(1, f["hard"]["n"])
+
     def spent(f: dict) -> float:
         d = f["open"]["drives"].get("1") or {"n": 0, "early": 0}
         return d["early"] / max(1, d["n"])
@@ -119,10 +133,13 @@ def verdict(old: dict, new: dict) -> dict:
         return max(f["room"][n]["faces_deg"][0] for n in (BACK, SQUARE, WALL) if f["room"][n]["faces_deg"])
 
     lines = [
-        ("better: the wait before a turn moves, s (the middle of all runs)", old["wait_turn"]["middle"], new["wait_turn"]["middle"], new["wait_turn"]["middle"] < old["wait_turn"]["middle"]),
-        ("better: dashes that end early, wheels spent (share)", spent(old), spent(new), spent(new) < spent(old)),
+        # F11's rule (the owner, 2026-12-25): clearly better in clean turns, by the wheels' room; no worse in starts, drives, home, wall and whole runs
+        ("CLEARLY BETTER: clean quarter turns of the hard kind (after a drive, two the same way; brisk law), share", clean(old), clean(new), clean(new) >= clean(old) + CLEARLY),
+        ("no worse: the wait before a turn moves, s (the middle of all runs)", old["wait_turn"]["middle"], new["wait_turn"]["middle"],
+         no_worse(new["wait_turn"]["middle"], old["wait_turn"]["middle"], "wait")),
+        ("no worse: dashes that end early, wheels spent (share)", spent(old), spent(new), no_worse(spent(new), spent(old), "spent")),
         *((f"no worse: {what}, {'peak' if which == 'jolt_peak' else 'jolt'}, deg/s2", *jolt(kind, which, same))
-          for kind, what in (("turn", "a turn"), ("drive", "a drive's beginning"), ("end", "the end of a run"), ("bump", "a touch at the wall"))
+          for kind, what in (("start", "the start"), ("turn", "a turn"), ("drive", "a drive's beginning"), ("end", "the end of a run"), ("bump", "a touch at the wall"))
           for which, same in (("jolt", "jolt"), ("jolt_peak", "peak"))),
         ("no worse: direction after 24 turns, deg (the middle)", old["room"][TURNS]["faces_deg"][0], new["room"][TURNS]["faces_deg"][0],
          no_worse(new["room"][TURNS]["faces_deg"][0], old["room"][TURNS]["faces_deg"][0], "faces")),
@@ -149,6 +166,8 @@ def told(old: dict, new: dict, v: dict) -> str:
                        + "; ".join(f"{kind} {r['silk'][kind]['jolt']:.0f} ({r['silk'][kind]['jolt_peak']:.0f})" for kind in ("drive", "end", "bump") if r["silk"][kind].get("n"))
                        + f"; waits {r['standing'].get('wait_turn') or 0:.2f} and {r['standing'].get('wait_drive') or 0:.2f} s; wander {r['standing'].get('wander') or 0:.1f}, sway {r['standing'].get('sway') or 0:.2f}"
                        + (f"; ended early: {r['ended']}" if r["ended"] else ""))
+        out.append(f"   hard turns (turn_room.py --flight hard): clean {f['hard']['clean']} of {f['hard']['n']}; right after a drive {f['hard']['drive'][0]} of {f['hard']['drive'][1]}; "
+                   f"the second of two the same way {f['hard']['same'][0]} of {f['hard']['same'][1]}; whole runs {f['hard']['whole']} of {f['hard']['of']}")
         out.append("   open floor: " + "; ".join(f"drive law {k}: {d['early']} of {d['n']} end early, {d['m']:.2f} m, heading {d['heading']:.1f}" for k, d in f["open"]["drives"].items()))
         out.append("   open floor: " + "; ".join(f"turn law {k} (quarter turns): {d['took']:.1f} s, wrong way {d['wrong_way']:.1f}, beyond {d['over']:.1f}, sweeps {d['sweeps']:.2f}, arrived {d['arrived']} of {d['n']}"
                                                   for k, d in f["open"]["turns"].items()))

@@ -249,9 +249,11 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   **Where a wall is likely it walks**: more
   than 0.7 m from home on the way out the top speed falls, from 1.0 m on it is a walk; and within 0.5 m of a place where it was touched before (it keeps
   the last four), driving towards it, a walk as well. The way back is free.
-  *(2.7.0, F11.)* **No wall is told by a wheel behind a plan that itself slows down** by more than 2 counts a tick each second against the way it
-  rolls: at the end of a drive by distance a wheel that had run ahead of its plan slowed first, was 677 counts "behind", and the gentle answer to a wall
-  that was not there let 1 simulated robot of 12 fall. **A touch from the side** *(the owner's order, 2026-12-25: "a touch from the side, or while
+  *(2.7.0, F11.)* **In a drive by distance, no wall is told by a wheel behind a plan that itself slows down** by more than 2 counts a tick each
+  second against the way it rolls: at the end of such a drive a wheel that had run ahead of its plan slowed first, was 677 counts "behind", and the
+  gentle answer to a wall that was not there let 1 simulated robot of 12 fall. (Only there: a stick's drive that slows to a walk before a soft wall
+  must still feel it by the wheel that stays behind; with the rule in every drive 8 of 24 simulated robots pushed on at a cushion until their
+  reaction wheels were spent.) **A touch from the side** *(the owner's order, 2026-12-25: "a touch from the side, or while
   turning, is felt as a wall too: let go, move away, go on")*. *In a drive*: once the heading was within 4° of what the steering asks, a heading more
   than 8° off it for 0.25 s, with no curve asked, the reaction wheels not spent and the fastest under 50, is something that pushes the body round: the
   plan lets go as at a wall, the robot rolls back 0.15 m, and the heading it has is its course. *In a sweep*: the body 15° behind its plan, turning
@@ -283,7 +285,9 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   place that stays used the same way by more than 90 counts (smoothed over a second) lets the trim learn faster, by 1/15 more for each count, up to
   1.2 a second; a plan that has come down stands after 0.5 s at the latest, though the wheel still rolls. Home that is **passed** (the place abeam
   or behind, more than 10 cm away) or **missed** (1500 counts beyond where it set out for) is one more try, not the end; so is **a touch on the way**
-  (wall or side): it sets out again from where it stands, up to 5 tries in all, after a touch from the side with the turn the other way round.
+  (wall or side): it sets out again from where it stands, **twice at most after touches** and up to 5 tries in all, after a touch from the side
+  with the turn the other way round. (Twice: what stood in the way twice stands there a third time; simulated, five tries of 15 s each at a carpet's
+  ridge outlasted the app's 75 s for a pattern's step, and the run was given up.)
   Acceptance test M22: 18 robots whose balance point moves by ±1.5 and ±2.5° as they set out: 17 stay within 0.5 m all the way and say "home" within
   0.15 m (2.6.1: none; 0.4 to 5.6 m).
 - **CT-25 A drive by distance.** *(2.7.0, F11; the owner's order: "if a run needs a new order (drive by distance), add it"; command `65`, PR-25.)*

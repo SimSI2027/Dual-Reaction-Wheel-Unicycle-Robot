@@ -185,7 +185,8 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
 #define BUMP_LOST         0.6f        /* ... and has less than this share of the speed it had, and of its plan's ... */
 #define BUMP_SLOW_TICKS   20          /* ... for 0.1 s */
 #define BUMP_FORGETS      1.0f        /* ... of the last second or so */
-#define BUMP_BRAKES       2.0f        /* counts a tick per second: a plan that slows down faster than this feels the touch alone (2.7.0) */
+#define BUMP_BRAKES       2.0f        /* counts a tick per second: in a drive by distance, a plan that slows down faster than this feels the touch alone (2.7.0).
+                                         Only there: a stick's drive that slows to a walk before a soft wall must still feel it by the wheel that stays behind */
 #define SIDE_ON           4.0f        /* 2.7.0, a touch from the side: deg within which the heading was where the steering wants it, in this drive ... */
 #ifndef SIDE_OFF
 #define SIDE_OFF          8.0f        /* ... and so many deg off it ... */
@@ -255,6 +256,7 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
 #define HOME_TURN_COSTS   1.1f        /* A + B a degree of turning takes, about */
 #define HOME_TURN_WEIGHS  0.3f        /* ... and what a degree more of turning counts against wheels that suit the drive better */
 #define HOME_TRIES        5           /* so often it sets out again when its reaction wheels were spent on the way */
+#define HOME_BUMPS        2           /* ... and so often of those after a touch on the way (2.7.0) */
 #define HOME_SLOWS        30.0f       /* ... and slower towards its end: counts to go for each (count a tick) squared */
 #define HOME_BACKS        100.0f      /* deg: home further round than this, it backs home */
 #define HOME_TURNS        3.0f        /* deg: less is not turned for: the drive steers there as it sets out */
@@ -394,6 +396,8 @@ static struct {
     uint8_t stage, tries;          /* of coming home */
     bool  stopped;                 /* its drive home was stopped: a wall, or the reaction wheels spent */
     float way, left;               /* +1: forward, -1: backward; counts still to drive */
+    uint8_t bumps;                 /* 2.7.0: tries that followed a touch on the way */
+    bool touched;                  /* ... and this stop on the way was one */
     float barred;                  /* 2.7.0: +1 or -1: a turn this way round was held by something; the next try turns the other way round if it can */
     int   ticks, still;
     uint16_t told;                 /* ticks since the place was told */
@@ -448,7 +452,8 @@ bool control_home(void)
     if ((control_turning() && !turn_own()) || c.rock_on || c.bumped || h.stage != HOME_NOT || !h.let_go) { return false; }
     control_go_ends(); /* 2.7.0: a drive by distance makes way */
     h.stage = HOME_BEGINS;
-    h.tries = 0;
+    h.tries = h.bumps = 0;
+    h.touched = false;
     h.ticks = 0;
     h.stopped = false;
     return true;
@@ -582,9 +587,13 @@ static void come_home(view_t *v)
                 v->joy.drive_target = (int8_t)(h.way > 0.0f ? JOY_SPEED_STRAIGHT : -JOY_SPEED_STRAIGHT);
                 v->joy.released = false;
                 h.still = 0;
+                h.touched = true;
             } else if (!c.bumped && c.rolled == 0 && ++h.still > HOME_RESTS) {
-                h.stopped = false;
-                h.stage = ++h.tries < HOME_TRIES ? HOME_BEGINS : HOME_FACES; /* 2.7.0: after a touch on the way too (until 2.6.1 it gave up there) */
+                /* 2.7.0: after a touch on the way too (until 2.6.1 it gave up there), HOME_BUMPS times: what stood in the way twice stands there a
+                   third time (simulated: a carpet's ridge, five tries of 15 s each, and the app's pattern gave the run up after its 75 s) */
+                const bool again = ++h.tries < HOME_TRIES && (!h.touched || ++h.bumps <= HOME_BUMPS);
+                h.stopped = h.touched = false;
+                h.stage = again ? HOME_BEGINS : HOME_FACES;
             }
             break;
         }
@@ -1232,7 +1241,7 @@ static void feel_wall(const view_t *v, float friction, float lean)
     /* 2.7.0: and so does a plan that slows down by itself, at the end of a drive by distance or of the way home. Its wheel slows too, sometimes ahead of
        it (simulated: a wheel that had run ahead of its plan stood still 0.6 s before the plan did, 4 cm behind it; that was taken for a wall, and the
        gentle answer to a wall that was not there let the robot fall, 1 run of 12). */
-    if (way * c.plan_acc < -BUMP_BRAKES) { c.bump_n = c.slow_n = 0; c.behind = c.peak = 0.0f; return; }
+    if (drive_by_distance() && way * c.plan_acc < -BUMP_BRAKES) { c.bump_n = c.slow_n = 0; c.behind = c.peak = 0.0f; return; }
     c.behind += way * (c.speed - c.wheel) - c.behind * DT / BUMP_FORGETS;
     c.peak = fmaxf(c.peak, way * v->drive_calm);
     /* The wheel slowing: well behind its plan, and it has lost a good part of the speed it had in this drive and of what it is to have. */
@@ -1462,7 +1471,7 @@ void control_step(const control_in_t *in, control_out_t *out)
             c.moment = BB_KIND_BUMP;
             if (h.stage == HOME_DRIVES && c.speed == 0.0f && !h.stopped) {
                 h.barred = had_left > 0.0f ? 1.0f : -1.0f;
-                h.stage = ++h.tries < HOME_TRIES ? HOME_BEGINS : HOME_FACES;
+                h.stage = ++h.tries < HOME_TRIES && ++h.bumps <= HOME_BUMPS ? HOME_BEGINS : HOME_FACES;
             }
         }
         go_step(&v);

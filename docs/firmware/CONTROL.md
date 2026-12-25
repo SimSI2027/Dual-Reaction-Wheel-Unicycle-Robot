@@ -37,7 +37,12 @@ robot's. 2.7.0 has not run on the robot. The start, the wall straight on, every 
   set out stay within 0.5 m and say "home" within 0.15 m (2.6.1: none).
 - **A touch from the side** is answered in a drive and in a sweep (note 10). **Unproven**: there is no flown touch to fit, and in the model, whose
   contact is a guess, the answer saves no run. In the open room it is never told.
-- **No wall is told by a wheel behind a plan that itself slows down** (a fall in 1 simulated run of 12 at the end of a drive by distance).
+- **In a drive by distance no wall is told by a wheel behind a plan that itself slows down** (a fall in 1 simulated run of 12 at such a drive's end).
+
+`python firmware/scripts/decide.py --old 2.6.1 --new 2.7.0` ([its figures](figures/decide-2.7.0.json)), the owner's rule for F11: clearly better in
+clean turns, no worse in starts, drives, home, wall and whole runs. 24 robots: clean hard turns 62 % after 40 %; the wait before a turn 0.72 s and
+0.72; dashes that end early 7 % and 7 %; a turn's jolt 296 after 291 (flight 3's four runs, mostly the soft law, which is unchanged); home 2 cm and
+2 cm; whole runs 96 of 96 and 96 of 96. **It flies by the rule.**
 
 ## 2.6.1: what it does differently (F10)
 
