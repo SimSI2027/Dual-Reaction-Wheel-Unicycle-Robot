@@ -196,6 +196,12 @@ public partial class MainWindow
             return;
         }
 
+        if (key == Key.Enter && _input.EnterDoesNothing && e.OriginalSource is DependencyObject source and not System.Windows.Controls.Primitives.TextBoxBase && !InDialog(source))
+        {
+            e.Handled = true; // the owner's decision, F9: Enter does nothing on a flight day, so it must not click the button that has the focus either
+            return;
+        }
+
         if (_safety.IsArmed && _input.DrivePageActive && _input.IsDriveKey(key))
         {
             e.Handled = true;
@@ -209,6 +215,17 @@ public partial class MainWindow
         }
 
         base.OnPreviewKeyDown(e);
+    }
+
+    /// <summary>The arming checklist is ticked with Enter (Space stops), on a flight day too.</summary>
+    private static bool InDialog(DependencyObject? at)
+    {
+        while (at is not null and not Wpf.Ui.Controls.ContentDialog)
+        {
+            at = (at is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(at) : null) ?? LogicalTreeHelper.GetParent(at);
+        }
+
+        return at is not null;
     }
 
     /// <summary>Closing: stop and disarm, then disconnect, then close.</summary>

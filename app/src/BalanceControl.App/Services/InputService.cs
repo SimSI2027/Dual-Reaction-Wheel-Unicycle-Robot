@@ -163,6 +163,12 @@ public sealed partial class InputService : ObservableObject, IDisposable
         return _safety.ArmAgain("Enter key");
     }
 
+    /// <summary>
+    /// Whether Enter must be swallowed: on the Drive page of a flight day, the robot not armed. "Fly the day" keeps the keyboard's focus and becomes
+    /// "End the flight"; Enter between two runs pressed it and ended the flight (seen in the rehearsal of 2026-12-25).
+    /// </summary>
+    public bool EnterDoesNothing => DrivePageActive && _safety.Status is { IsArmed: false, FlightDay: true };
+
     /// <summary>Start (Enter or A): only on the Drive page and while armed; the safety core decides.</summary>
     public void RequestStart(string source)
     {

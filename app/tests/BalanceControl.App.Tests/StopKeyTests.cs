@@ -430,7 +430,9 @@ public sealed class StopKeyTests
         Assert.True(world.Safety.SetSupervised(true, confirmed: true).Success);
         Assert.True(world.Safety.ApprovePattern(TestPattern.FlightDay[0], "I approve the flight day for 2026-12-13").Success);
         Assert.True(world.Safety.Status.FlightDay);
+        Assert.False(world.Input.EnterDoesNothing); // another page: Enter is Enter
         world.Input.DrivePageActive = true;
+        Assert.True(world.Input.EnterDoesNothing); // nor does it click the button with the focus: "Fly the day" is "End the flight" by then
         Assert.Null(world.Input.PressEnterDisarmed());
         Assert.False(world.Safety.Status.IsArmed);
 

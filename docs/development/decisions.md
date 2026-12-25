@@ -871,7 +871,7 @@ The owner's order F9, after flight 2: the robot remembers where his hands let go
   goes on. A run in which it gave up is still whole. A direction key ends it; every stop holds. The button is refused while a pattern plays: its last step does it.
 - **Space** (`SafetyController.EmergencyStop(source, space)`): while armed or running it stops and ends the flight, from any window, as before. Between two runs, not armed, Space in the app's window sends its stop and
   the flight stays; the hot key and the watching of the key from other windows are off then (`InputService.WatchFlight`). Esc, STOP and a spoken "stop" end the flight at any time.
-- **Enter does nothing on a flight day** (`SafetyStatus.FlightDay`: the day's sentence is typed): it neither starts nor arms again. On flight 2 it armed a run by hand, and "Fly the day" then did nothing without a word.
+- **Enter does nothing on a flight day** (`SafetyStatus.FlightDay`: the day's sentence is typed): it neither starts nor arms again. Nor does it click the button with the focus (from 2026-12-25: "Fly the day" is "End the flight" by then, and Enter between two runs ended the flight in the rehearsal). On flight 2 it armed a run by hand, and "Fly the day" then did nothing without a word.
 - **"Fly the day" says why** it cannot start (`SafetyController.BeginFlight` returns the reason; the Drive page shows and speaks it).
 - **Flight 3's four patterns** are the flight day (`TestPattern.FlightDay`): turns, there and back, the square, roam and the wall; nothing is flown again by itself after the list (`FlightDayAgain` is empty).
 - The simulator plays 2.5.0: home, the course, the soft turn; the flight day's rehearsal test flies all four runs with "come home".
