@@ -123,7 +123,7 @@ public sealed class FlightTests
         Assert.False(rig.Safety.Status.IsArmed);
         Down(rig);
         Until(rig, () => rig.Safety.Status.IsArmed);
-        Assert.Equal([2, 3, 4, 5, 1], rig.SlotsAsked); // the end of a run that was played whole stays on the robot
+        Assert.Equal([2, 3, 4, 5, 1, 0], rig.SlotsAsked); // the end of a run that was played whole comes last: it only stood
         Assert.True(rig.BoxHeld);
         Assert.Contains("Stand it up.", said);
         Assert.Equal("two", rig.Safety.Status.PatternName);

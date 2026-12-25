@@ -756,7 +756,7 @@ public sealed class WheelSchematic : FrameworkElement
         }
 
         var warn = scale.Warning ?? stop;
-        var dashed = new Pen(Warn, Math.Max(1.5, 3.5 * _scale)) { DashStyle = new DashStyle([1.1, 1.1], 0) };
+        var dashed = new Pen(Warn, Math.Max(1.5, 3.5 * _scale)) { DashStyle = new DashStyle([1.1, 1.1], 0), DashCap = PenLineCap.Flat };
         dashed.Freeze();
         var solid = Line(Stop, 3.5, round: false);
         var tick = Line(Ink, 1.6);
@@ -791,7 +791,7 @@ public sealed class WheelSchematic : FrameworkElement
         }
 
         var warn = scale.Warning ?? stop;
-        var dashed = new Pen(Warn, Math.Max(1.5, 3.5 * _scale)) { DashStyle = new DashStyle([1.1, 1.1], 0) };
+        var dashed = new Pen(Warn, Math.Max(1.5, 3.5 * _scale)) { DashStyle = new DashStyle([1.1, 1.1], 0), DashCap = PenLineCap.Flat };
         dashed.Freeze();
         var solid = Line(Stop, 3.5, round: false);
         var tick = Line(Ink, 1.6);
@@ -1174,7 +1174,7 @@ public sealed class WheelSchematic : FrameworkElement
         dc.DrawGeometry(null, Line(Ink, 1.3), belt);
         var wide = Math.Max(2.2, 3.4 * _scale);
         var travel = _glides[2].Turns * 2 * Math.PI * Mm(WheelPulley); // the path runs from the front over the top to the back, against a forward roll
-        var teeth = new Pen(Ink, wide) { DashStyle = new DashStyle([0.55, 0.75], Wrap(travel / wide, 1.3)) };
+        var teeth = new Pen(Ink, wide) { DashStyle = new DashStyle([0.55, 0.75], Wrap(travel / wide, 1.3)), DashCap = PenLineCap.Flat }; // WPF's own cap is half a width longer at each end: a solid band
         teeth.Freeze();
         dc.DrawGeometry(null, teeth, belt);
     }

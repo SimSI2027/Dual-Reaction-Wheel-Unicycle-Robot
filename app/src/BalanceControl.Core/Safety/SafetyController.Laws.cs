@@ -119,8 +119,8 @@ public sealed partial class SafetyController
         if (LawsLocked && _firmware is { WaitsToStart: true })
         {
             // Slot by slot, what matters first. After a pattern played to its end the last three seconds are the robot standing before a stop
-            // that was asked for: slot 0 is left on the robot (13 s of the fetch). After any other end it is fetched first.
-            _boxPlan = _endedEvent is { Planned: true } ? [2, 3, 4, 5, 1] : [0, 1, 2, 3, 4, 5];
+            // that was asked for: slot 0 comes last (flight 3 has a figure for them; 13 s of the fetch). After any other end it is fetched first.
+            _boxPlan = _endedEvent is { Planned: true } ? [2, 3, 4, 5, 1, 0] : [0, 1, 2, 3, 4, 5];
             (_boxHave, _boxSlotAsks) = (0, 0);
             _telemetry.ForgetBox();
         }

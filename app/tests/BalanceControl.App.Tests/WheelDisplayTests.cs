@@ -349,6 +349,10 @@ public sealed class WheelDisplayTests
         Assert.Contains("if (!Motion.Enabled)", drawing, StringComparison.Ordinal);
         Assert.Contains("CompositionTarget.Rendering -= OnRendering", drawing, StringComparison.Ordinal);
         Assert.Contains("DashStyle", drawing, StringComparison.Ordinal); // the warning band differs by more than colour
+        foreach (var line in drawing.Split('\n').Where(l => l.Contains("new DashStyle([1.1", StringComparison.Ordinal) || l.Contains("new DashStyle([0.55", StringComparison.Ordinal)))
+        {
+            Assert.Contains("DashCap = PenLineCap.Flat", line, StringComparison.Ordinal); // with WPF's square caps the gaps close: no teeth, no dashes (seen on 2026-12-25)
+        }
         Assert.DoesNotContain("Color.FromRgb", drawing, StringComparison.Ordinal); // its shades are mixed from the brushes it is given
         Assert.Contains("Feed=\"{Binding Live.WheelMotion}\"", panel, StringComparison.Ordinal);
         Assert.DoesNotContain("#", drawing.Replace("#pragma", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);

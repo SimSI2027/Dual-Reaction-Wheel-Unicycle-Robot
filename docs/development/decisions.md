@@ -844,7 +844,7 @@ The owner's order F8, after [flight 1](../firmware/history/FLIGHT-1-LOG.md): one
 - **The start is asked once** with a firmware from 2.4.0 on: as soon as the robot, seen lying since arming, is within 6.5° of both zeros. The firmware waits and takes its moment (SF-13); no "hold still", no Enter.
 - **The battery ends no run from the app.** Below 23.0 V in a run it says "Battery low" once. The robot's own stop (22.2 V for 5 s) protects the cells. Arming needs 23.1 V (23.5 before): flight 1 ended on one reading under load.
 - **The day's sentence is kept until midnight** as the owner typed it, in the app's settings folder, and is judged again when the app starts: another day's is not taken. It is a convenience for one day, not a standing approval.
-- **The black box slot by slot** (`62` with 0 to 5, then `00FD`): a slot that broke off is asked again, at most 14 asks a run; after a pattern played to its end the end ring is left on the robot.
+- **The black box slot by slot** (`62` with 0 to 5, then `00FD`): a slot that broke off is asked again, at most 14 asks a run; after a pattern played to its end the end ring comes last (until flight 3 it was left on the robot; its 13 s are worth it: the last seconds of a whole run have a figure of their own in `silk.py`).
 - **Not tried on a robot**: any of it. Tried against the test rigs (11 tests of the flight), and since decision 60 against the app's own simulator.
 
 ## 60. The flight day is rehearsed in the app before it is flown (2026-12-24)
