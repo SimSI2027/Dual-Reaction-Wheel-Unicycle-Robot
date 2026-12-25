@@ -238,6 +238,11 @@ public sealed partial class RunViewModel : ObservableObject
     /// <summary>The day's list from the chosen pattern on: a flight that was stopped goes on where it was, not from its first run again (flight 2).</summary>
     internal static IReadOnlyList<TestPattern> FlightFrom(string chosen)
     {
+        if (chosen == TestPattern.Flight3BriskAfterDrives.Name)
+        {
+            return [TestPattern.Flight3BriskAfterDrives, TestPattern.Flight3BriskAfterDrives]; // the owner's order, 2026-12-25: fly it twice
+        }
+
         var rest = TestPattern.FlightDay.SkipWhile(p => p.Name != chosen).ToList();
         return rest.Count > 0 ? rest : TestPattern.FlightDay;
     }

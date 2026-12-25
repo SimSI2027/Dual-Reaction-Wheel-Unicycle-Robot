@@ -72,6 +72,8 @@ public sealed class FlightApprovalStoreTests : IDisposable
     {
         Assert.Equal(TestPattern.FlightDay, RunViewModel.FlightFrom(TestPattern.FlightDay[0].Name));
         Assert.Equal(TestPattern.FlightDay.Skip(1), RunViewModel.FlightFrom(TestPattern.FlightDay[1].Name));
+        Assert.Equal([TestPattern.Flight3BriskAfterDrives, TestPattern.Flight3BriskAfterDrives], RunViewModel.FlightFrom("Flight 3: brisk after drives")); // twice
+        Assert.Equal(12, TestPattern.Flight3BriskAfterDrives.Steps.Count(s => s is { Action: PatternAction.Turn, Amount: 900 }));
         Assert.Equal(TestPattern.FlightDay, RunViewModel.FlightFrom("Flight: turns")); // a pattern of another day: the whole list
     }
 }

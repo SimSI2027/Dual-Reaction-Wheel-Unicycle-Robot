@@ -304,6 +304,20 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
         Approval = FlightApproval,
     };
 
+    /// <summary>
+    /// The owner's order on flight 3 (2026-12-25), for a narrow floor: brisk turns right after a drive, only along the floor's long side. Three
+    /// times out and back with the dash (3 s, about 0.8 m), round to the left in two quarter turns at each end; then it comes home. About 75 s.
+    /// </summary>
+    public static TestPattern Flight3BriskAfterDrives { get; } = new("Flight 3: brisk after drives", TimeSpan.FromSeconds(420), 3,
+    [
+        Stand(6), Laws(1, 1),
+        .. Enumerable.Range(0, 6).SelectMany(_ => new[] { Go(3, 1), Stand(1), Turn(90), Turn(90) }),
+        ComeHome, Stand(4),
+    ])
+    {
+        Approval = FlightApproval,
+    };
+
     /// <summary>What a flight that runs itself flies, in this order (docs/firmware/FLIGHT-3.md): four runs, each ends with "come home".</summary>
     public static IReadOnlyList<TestPattern> FlightDay { get; } = [Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall];
 
@@ -312,7 +326,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then flight 2's four and the single ones of flight 1.</summary>
     public static IReadOnlyList<TestPattern> Flight { get; } =
-        [.. FlightDay, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
+        [.. FlightDay, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
 
     private const int UnicycleLaws = Devices.Unicycle.UnicycleFrameCodec.LawsEach;
 
