@@ -531,7 +531,7 @@ async function main() {
   // ---- the clock ----------------------------------------------------------------------------------------------------------------------------------------------
   let last = null;
   const frame = at => {
-    const seconds = last === null ? 0 : Math.min(0.05, (at - last) / 1000);     // a page that was away does not catch up: the clock stood still
+    const seconds = last === null ? 0 : Math.min(0.2, (at - last) / 1000);      // a slow machine still keeps the robot's time; a page that was away does not catch up: the clock stood still
     last = at;
     if (replay) replay.advance(seconds); else session.advance(seconds * speed);
     show(moment());

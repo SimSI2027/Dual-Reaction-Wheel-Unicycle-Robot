@@ -74,6 +74,9 @@ main { grid-area: main; background: var(--content); overflow-y: auto; overflow-x
 .page { max-width: 1240px; }
 .statusbar { grid-area: status; display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 8px 16px; background: var(--status); border-top: 1px solid var(--status-edge); min-width: 0; }
 .statusbar .stop { margin-left: auto; }
+.statusbar .pill { min-width: 0; flex: 0 1 auto; }                      /* a wider font than the app's shortens a pill, never pushes STOP off the screen */
+.statusbar .pill > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.statusbar .pill svg { flex: none; }
 
 /* ---- pieces ------------------------------------------------------------------------------------------------------------------------------------------ */
 .card { background: var(--card); border: 1px solid var(--card-edge); border-radius: 8px; padding: 16px; margin-bottom: 16px; min-width: 0; }
