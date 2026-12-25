@@ -148,7 +148,13 @@ To fly it: `git cherry-pick 1dab46e` in a clean-room session (or take back the c
 
 ## 8. Not done, and not proven
 
-- **Point 5 of the order was not done**: the first seconds after the hands let go, and the wall straight on. No time was left.
+- **Point 5 of the order: a look at the first seconds, nothing changed; the wall straight on was not touched.**
+  `python firmware/scripts/restless.py --beginning --sim --version 2.6.1`: when the motors come on, the flown robot is 2.8° off its upright
+  sideways and 1.9° front to back in the middle of flights 2 and 3 (one start in ten: 3.8° and 4.5°); the model's hands hold it within 0.6° and
+  0.2°. The catch then costs each reaction wheel 46 of its units (one start in ten: 62 to 69; the two apart by 88, one in ten by 125), in the model
+  27 (53 apart), and the drive wheel goes 1,000 counts to and fro where the model's goes 180. From 4 s on both stand alike (front to back 0.2 to
+  0.3° flown, 0.19° simulated; sideways 0.06° and 0.07°). **So the restless first seconds are the catch of a robot let go 2 to 3° off its
+  upright, and the model's hands are four times too good.** Before a start can be made calmer on the model, its hands must let go as his do.
 - **Not proven**: that the robot's misfit is this one term and nothing else. Three flights show its sign; its size was another on each day, which
   a fixed sensor should not do (the accelerometer's zero moving with its temperature is a guess). Flight 4 shows it: [the plan](FLIGHT-4.md) has
   the four figures it can be wrong in.

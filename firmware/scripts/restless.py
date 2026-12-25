@@ -7,6 +7,7 @@
     python firmware/scripts/restless.py --sim --version 2.6.1   ... of an older firmware (versions.py)
     python firmware/scripts/restless.py --held-out              also the run that is held out (flight 3's last start), by itself
     python firmware/scripts/restless.py --fit                   the size of the sensor's misfit in the model, by a grid, against flight 3 without the held-out run
+    python firmware/scripts/restless.py --beginning [--sim --version 2.6.1]   the first seconds after the motors came on: how far off its upright, what the catch costs
     python firmware/scripts/restless.py --json <file>
 
 A stand is a stretch between two moves, from half a second after one is over (silk.spans_of) to the next order, not the first 3 s after the hands and not
@@ -393,8 +394,73 @@ def fit(robots: int, first: int, version: str) -> dict:
     return {"best": best, "grid": out}
 
 
+# ---------------------------------------------------------------- the first seconds after the motors came on (the order's point 5: a look, nothing more)
+
+BEGINS = ("pitch at 0", "roll at 0", "pitch peak", "roll peak", "A peak", "B peak", "apart peak", "drive travel", "pitch rms 4 to 6", "roll rms 4 to 6")
+
+
+def beginning_of(lines: list[dict], began: float) -> dict | None:
+    """The first 6 s of one run, from its fast data. The angles count from where they are 4 to 6 s later (the robot's own upright):
+    at 0: deg off it in the first 0.15 s; peak: the furthest in 3 s; A, B, apart (A - B): the reaction wheels' fastest in 3 s; drive travel: counts to and fro in 3 s."""
+    fd = [x for x in lines if x["k"] == "fd" and began <= x["t"] <= began + 6.0]
+    if len(fd) < 60:
+        return None
+    t = np.array([x["t"] for x in fd]) - began
+    col = {k: np.array([x[k] for x in fd], float) for k in ("pitch", "roll", "drive", "fly_a", "fly_b")}
+    late, early, soon = t > 4.0, t < 0.15, t < 3.0
+    if late.sum() < 10 or not early.any():
+        return None
+    out = {}
+    for k in ("pitch", "roll"):
+        x = col[k] - col[k][late].mean()
+        out[f"{k} at 0"], out[f"{k} peak"], out[f"{k} rms 4 to 6"] = float(abs(x[early].mean())), float(np.abs(x[soon]).max()), float(np.sqrt((x[late] ** 2).mean()))
+    out["A peak"], out["B peak"] = float(np.abs(col["fly_a"][soon]).max()), float(np.abs(col["fly_b"][soon]).max())
+    out["apart peak"] = float(np.abs(col["fly_a"] - col["fly_b"])[soon].max())
+    out["drive travel"] = float(np.ptp(np.cumsum(col["drive"][soon])) * fd[0].get("every", 8))
+    return out
+
+
+def beginning_sim(task: tuple) -> dict | None:
+    import motion
+    import room
+
+    rec, _place, _crooked = room.played(task)
+    return beginning_of(motion.lines_of(rec, 8, believed=True), motion.GO)
+
+
+def beginnings_told(name: str, rows: list[dict | None]) -> dict:
+    rows = [r for r in rows if r]
+    out = {k: [round(float(np.median([r[k] for r in rows])), 2), round(float(np.percentile([r[k] for r in rows], 90)), 2)] for k in BEGINS} if rows else {}
+    print(f"{name:<26s} {len(rows):3d} runs, the middle and 9 in 10: " + "; ".join(f"{k} {a:g} and {b:g}" for k, (a, b) in out.items()))
+    return {"runs": len(rows), **out}
+
+
+def beginnings(version: str | None, robots: int, first: int) -> dict:
+    import run_line
+
+    out = {}
+    for flight, folders in FLIGHTS.items():
+        rows = []
+        for folder in folders:
+            if (INCOMING / folder).is_dir():
+                lines = run_line.read(INCOMING / folder / "recording.jsonl.gz")
+                rows += [beginning_of(lines, began) for began, ended in run_line.runs_of(lines) if ended - began > 8]
+        out[flight] = beginnings_told(flight, rows)
+    if version:
+        import room
+        import versions
+        from monte_carlo import fwcore
+
+        library = str(fwcore.build() if version == "now" else versions.library(version))
+        tasks = [(SIM_PATTERNS[0], first + i, version, "landing") for i in range(robots)]
+        with Pool(min(len(tasks), os.cpu_count() or 4), initializer=room.prepare, initargs=(library,)) as pool:
+            out["simulated " + version] = beginnings_told("simulated " + version, pool.map(beginning_sim, tasks, chunksize=1))
+    return out
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--beginning", action="store_true", help="the first seconds after the motors came on, flown, and with --sim simulated")
     parser.add_argument("--sim", action="store_true")
     parser.add_argument("--version", default="now")
     parser.add_argument("--robots", type=int, default=16)
@@ -403,6 +469,11 @@ def main() -> int:
     parser.add_argument("--json", type=Path)
     parser.add_argument("--fit", action="store_true", help="the size of the sensor's cross-axis reading, by a grid, against flight 3 (the held-out run left out)")
     args = parser.parse_args()
+    if args.beginning:
+        found = beginnings(args.version if args.sim else None, args.robots, args.first)
+        if args.json:
+            args.json.write_text(json.dumps(found, indent=1) + "\n", encoding="utf-8")
+        return 0
     if args.fit:
         found = fit(args.robots, args.first, "2.6.1" if args.version == "now" else args.version)
         if args.json:
