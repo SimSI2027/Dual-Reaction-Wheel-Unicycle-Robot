@@ -474,7 +474,7 @@ try {
   if (part !== 'app') {
     await screen(1280, 900);
     await theme('dark');
-    await send('Page.navigate', { url: address });
+    await send('Page.navigate', { url: `${address}?alone` });   // one robot, standing: what the page was until F12, and what most of this looks at
     for (let i = 0; i < 100 && await page('document.documentElement.dataset.ready') !== 'yes'; i++) await wait(0.2);
     check(await page('document.documentElement.dataset.ready') === 'yes', `the page is there: ${address}`);
 
@@ -619,6 +619,20 @@ try {
     await picture('phone-two');
     const fps = await page('new Promise(done => { let n = 0; const began = performance.now(); const count = () => { n++; performance.now() - began < 2000 ? requestAnimationFrame(count) : done(n / 2); }; count(); })');
     console.log(`     ${fps.toFixed(0)} pictures a second here`);
+
+    // F12: as a visitor finds it. The version that flew last beside the one that flies next, in flight 4's first run, with nothing clicked.
+    await screen(1280, 900);
+    await send('Page.navigate', { url: address });
+    for (let i = 0; i < 100 && await page('document.documentElement.dataset.ready') !== 'yes'; i++) await wait(0.2);
+    const flown = firmwares.find(f => f.ran && f.id !== firmwares[0].id).id;
+    check(await page(`demo.robots.length === 2 && demo.robots[0].firmware === '${firmwares[0].id}' && demo.robots[1].firmware === '${flown}'`), `it opens with ${firmwares[0].id} and, beside it, ${flown}`);
+    check(await until('demo.robots.every(one => one.flight && one.flight.at >= 2)', 90), `both fly flight 4's first run by themselves: the first 83 cm are driven (${await page('demo.robots.map(one => (100 * Math.hypot(...one.place)).toFixed(0)).join(" and ")')} cm from where they began, after ${await page('demo.robots[0].seconds.toFixed(0)')} s)`);
+    check(/Flight 4, run 1: lap 1 of 6/.test(await page('document.getElementById("status").textContent')), `and it says so: "${await page('document.getElementById("status").textContent')}"`);
+    await picture('flight-4');
+    await same('flight 4, run 1');
+    await key('keyDown', 'ArrowUp');
+    await key('keyUp', 'ArrowUp');
+    check(await page('demo.robots.every(one => !one.flight)'), "a key of the visitor's ends it");
   }
   if (part !== 'demo') await appPage();
   const elsewhere = [...asked].filter(url => !url.startsWith(address) && !/^(blob|data):/.test(url));

@@ -85,6 +85,8 @@ def wasm(out: Path, version: str | None = None) -> None:
            "-Wall", "-Wextra", "-Werror", *(f"-I{folder}" for folder in includes)]
     if version is None or tuple(map(int, version.split("."))) >= (2, 3, 0):
         zig.append("-DWITH_BOX")  # the law's notes for its black box (shim.c, sim_box): from 2.3.0 on
+    if version is None or tuple(map(int, version.split("."))) >= (2, 8, 0):
+        zig.append("-DWITH_KNOWN")  # F12: the board's file has the sensor's misfit of flights 1 to 3 (shim.c, sim_sensor_known): from 2.8.0 on
     parts = WEB / "build" / (version or "today")
     parts.mkdir(parents=True, exist_ok=True)
     objects = []
@@ -114,12 +116,16 @@ def robot() -> dict:
     params["place"]["arc"] = 0.0
     if "wander" in params["sense"]:
         params["sense"]["wander"] = [0.0, 0.0, params["sense"]["wander"][2]]
+    # F12 (data pack results/restless.md): the sensor reads a part of every turn as roll and as pitch, as on flights 1 to 3: the middle of flight_robot's
+    # (0.925 and 1 times world.FLOWN). 2.8.0's board file has world.KNOWN; an older firmware is built without it.
+    params["sense"]["cross"] = [0.925 * world.FLOWN[0], world.FLOWN[1]]
+    params["sense"]["known"] = list(world.KNOWN)
     return params
 
 
 def plant() -> dict:
     params = robot()
-    return {"params": world.flatten(params), "roll": params["place"]["roll_balance"], "pitch": params["place"]["pitch_balance"]}
+    return {"params": world.flatten(params), "roll": params["place"]["roll_balance"], "pitch": params["place"]["pitch_balance"], "known": params["sense"]["known"]}
 
 
 def run(spec: dict) -> dict:

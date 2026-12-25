@@ -11,7 +11,7 @@
 
 #define EXPORT(name) __attribute__((export_name(#name))) name
 
-enum { PARAMS = 93, NOISE = 12, STATE = 8192, RX = 32, HANDS_FREE = 0 };
+enum { PARAMS = 95, NOISE = 12, STATE = 8192, RX = 32, HANDS_FREE = 0 };
 
 int32_t port_size(void);
 int32_t port_params(void);
@@ -22,6 +22,9 @@ void port_step(void *w, double a, double b, double c, int32_t enabled, const dou
 int32_t port_walls(void *w, double ahead, double behind, double kick);
 void port_ground(void *w, double resist, double slope);
 void sim_power_on(void);
+#ifdef WITH_KNOWN
+void sim_sensor_known(double roll, double pitch);
+#endif
 #ifdef WITH_BOX
 void sim_box(int32_t *out);
 #endif
@@ -32,6 +35,7 @@ static uint8_t rx[RX], usb[64];
 static double view[20];
 static int32_t box[11];
 static uint64_t seed = 1;
+static double known[2];   /* F12: what the board's file knows of this robot's sensor beyond the bench's tilt (shim.c, sim_sensor_known); 2.8.0 on */
 
 /* xorshift64* and Box-Muller: only for the small random pushes and the sensor's noise. */
 static double uniform(void)
@@ -80,9 +84,15 @@ void EXPORT(power_on)(double roll, double pitch, uint32_t from, int32_t given)
     memset(box, 0, sizeof box);
     port_reset(state, params, 1.0, roll, pitch, noise, out);
     port_set(state, 1, 0, 0, 0, 1.0);
+#ifdef WITH_KNOWN
+    sim_sensor_known(known[0], known[1]);
+#endif
     sim_power_on();
     show(0);
 }
+
+/* What board_config.h has of the sensor's misfit from 2.8.0 on (plant.json: known); an older firmware never hears of it. */
+void EXPORT(knows)(double roll, double pitch) { known[0] = roll; known[1] = pitch; }
 
 void EXPORT(hold)(int32_t held) { port_set(state, held, 0, 0, 0, 1.0); }
 

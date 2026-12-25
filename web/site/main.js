@@ -1,6 +1,6 @@
 // Copyright (c) 2026 ED. MIT licence, see LICENSE.
 import { load, DIRECTIONS, COUNTS, FLAGS, REASONS, STEP, UNIT } from './robot.js';
-import { ROOM, cushions, roams, wander } from './room.js';
+import { LAPS, ROOM, cushions, flies, lap, roams, wander } from './room.js';
 import { Meter, ROWS } from './measures.js';
 import { Plots, KEYS } from './plots.js';
 import { Scene, rolled } from './scene.js';
@@ -56,6 +56,7 @@ class Simulation {
     this.pushed = -Infinity;
     this.touched = -Infinity;
     this.roam = null;
+    this.flight = null;          // flight 4's first run, played by the page
     this.told = null;            // the laws it was last asked for: none since it was switched on
     this.log = [];               // what was asked at which step: enough to play it again (web/look.mjs does)
     this.meter.clear();
@@ -110,6 +111,14 @@ class Simulation {
     const next = this.roam && robot.running ? wander(this.roam, robot, this.seconds) : null;
     if (next === 'turn') this.turn(90);
     else if (next) this.drive(next === 'forward' ? DIRECTIONS.forward : DIRECTIONS.none);
+    const act = this.flight && robot.running && !robot.held ? lap(this.flight, robot, this.seconds, this.place, newer(this.firmware, '2.7.0')) : null;
+    if (act) {
+      const [what, how] = act;
+      if (what === 'go') this.go(how);
+      else if (what === 'turn') this.turn(how);
+      else if (what === 'home') this.home();
+      else this.drive(what === 'forward' ? DIRECTIONS.forward : DIRECTIONS.none);
+    }
     const push = this.room && !robot.held ? cushions(robot, this.place) : 0;
     if (push) {
       this.log.push([robot.steps, 'push', 0, push, 0, STEP]);
@@ -122,6 +131,12 @@ class Simulation {
   roams(on) {
     if (!on && this.roam) this.drive(DIRECTIONS.none);
     this.roam = on ? roams(this.seconds) : null;
+  }
+
+  /** on: it flies flight 4's first run from now on. Off: the stick is released, and it stands. */
+  flies(on) {
+    if (!on && this.flight && !this.flight.over) this.drive(DIRECTIONS.none);
+    this.flight = on ? flies(this.seconds) : null;
   }
 
   get pose() {
@@ -140,6 +155,14 @@ class Simulation {
     if (this.seconds - this.pushed < 1.5) return 'Pushed.';
     if (this.robot.flags & FLAGS.bumped) return this.seconds - this.touched < 3 ? 'It felt the wall and let go. It rolls back.' : 'It ended the drive by itself: its reaction wheels are used up.';
     if (this.seconds - this.touched < 0.3) return 'At the cushion.';
+    if (this.flight) {
+      const { steps, at, over } = this.flight, away = `${(100 * Math.hypot(...this.place)).toFixed(0)} cm from where it began`;
+      if (over !== null) return `Flight 4, run 1 is over after ${(over - LET_GO).toFixed(0)} s: it stands ${away}.`;
+      const laps = Math.min(LAPS.laps, 1 + Math.floor(Math.max(0, at - 1) / 6)), [what] = steps[at];
+      if (at === 0) return 'Flight 4, run 1: it stands six seconds, then six laps of 83 cm out and back.';
+      if (at >= steps.length - 2) return `Flight 4, run 1: "come home", then it stands. Now ${away}.`;
+      return `Flight 4, run 1: lap ${laps} of ${LAPS.laps}, ${{ go: 'driving 83 cm', stand: 'standing', turn: 'a half turn' }[what]}.`;
+    }
     if (this.roam) return { drive: 'Roaming: forward.', settle: 'Roaming: it stands, then turns.', turn: 'Roaming: a quarter turn to the left.', rest: 'Roaming: it stands, then drives on.' }[this.roam.state];
     const asked = { [DIRECTIONS.forward]: 'Forward.', [DIRECTIONS.back]: 'Back.', [DIRECTIONS.left]: 'Turning left.', [DIRECTIONS.right]: 'Turning right.' }[this.robot.direction];
     return asked ?? 'It stands on its own.';
@@ -159,6 +182,12 @@ class Simulation {
     this.log.push([this.robot.steps, 'turn', degrees]);
     this.robot.turn(degrees);
     if (this.robot.running) this.meter.begin('turn', degrees);
+  }
+
+  go(quarters) {
+    this.log.push([this.robot.steps, 'go', quarters]);
+    this.robot.go(quarters);
+    this.meter.disturb();
   }
 
   home() {
@@ -246,7 +275,13 @@ async function main() {
   // ---- 2.3.0: the laws, a room, the roam. They are the page's, and go to every robot shown; an older firmware has its one law and feels no wall. ----
   let room = false;
   const lawsChosen = () => { for (const one of robots) one.wanted = [Number($('turn-law').value), Number($('drive-law').value)]; };
+  const fly = on => {                 // flight 4's first run: turning law 1, driving law 1, as the app's pattern
+    if (on) { $('turn-law').value = '1'; $('drive-law').value = '1'; lawsChosen(); }
+    for (const one of robots) one.flies(on);
+    $('flight4').setAttribute('aria-pressed', String(on));
+  };
   const roam = on => {
+    if (on || robots.some(one => one.roam)) fly(false);
     for (const one of robots) one.roams(on);
     $('roam').setAttribute('aria-pressed', String(on));
   };
@@ -255,6 +290,7 @@ async function main() {
     for (const one of robots) { one.room = room; one.standUp(seed, tilt); }
     lawsChosen();
     $('roam').setAttribute('aria-pressed', 'false');
+    $('flight4').setAttribute('aria-pressed', 'false');
   };
   standUp();
   const recordings = new Map();
@@ -269,6 +305,8 @@ async function main() {
     $('against').add(new Option(words, id));
   }
   $('against').value = '';
+  // F12: the page opens with the version that flew last beside the one that flies next, in flight 4's first run. "?alone": one robot, standing, as before.
+  const opens = new URLSearchParams(location.search).has('alone') ? null : firmwares.find(f => f.ran && f.id !== firmwares[0].id)?.id ?? null;
   let choosing = 0;
   const choose = async () => {
     const mine = ++choosing, ids = [$('firmware').value, $('against').value].filter(Boolean);
@@ -379,8 +417,8 @@ async function main() {
   // ---- the simulated robot's controls: a direction lasts while it is held ----
   const held = new Set();
   const steer = () => {
-    if (held.size) roam(false);          // a key of the visitor's ends the roam
-    if (!held.size && robots.some(one => one.roam)) return;
+    if (held.size) { roam(false); fly(false); }   // a key of the visitor's ends the roam, and the flight
+    if (!held.size && robots.some(one => one.roam || (one.flight && !one.flight.over))) return;
     for (const one of robots) one.drive(DIRECTIONS[[...held].at(-1) ?? 'none']);
     for (const button of document.querySelectorAll('[data-drive]')) button.classList.toggle('held', held.has(button.dataset.drive));
   };
@@ -407,10 +445,10 @@ async function main() {
   addEventListener('keyup', event => { if (keys[event.key]) { held.delete(keys[event.key]); steer(); } });
   addEventListener('blur', release);
   document.addEventListener('visibilitychange', release);
-  const quarter = degrees => { roam(false); for (const one of robots) if (one.robot.running) one.turn(degrees); };
+  const quarter = degrees => { roam(false); fly(false); for (const one of robots) if (one.robot.running) one.turn(degrees); };
   $('quarter-left').addEventListener('click', () => quarter(90));
   $('quarter-right').addEventListener('click', () => quarter(-90));
-  $('home').addEventListener('click', () => { roam(false); held.clear(); steer(); for (const one of robots) if (one.robot.running && newer(one.firmware, '2.5.0')) one.home(); });
+  $('home').addEventListener('click', () => { roam(false); fly(false); held.clear(); steer(); for (const one of robots) if (one.robot.running && newer(one.firmware, '2.5.0')) one.home(); });
   $('shove').addEventListener('click', () => {
     const roll = (Math.random() < 0.5 ? -1 : 1) * (50 + 30 * Math.random()), pitch = 60 * (Math.random() - 0.5);
     for (const one of robots) one.push(roll, pitch);
@@ -424,6 +462,13 @@ async function main() {
     $('room').setAttribute('aria-pressed', String(room));
     for (const one of scenes) one.setRoom(room ? ROOM : null);
     standUp();
+  });
+  $('flight4').addEventListener('click', () => {
+    const on = !robots.some(one => one.flight);
+    held.clear();
+    roam(false);
+    if (on) standUp();                  // from the tape, both alike
+    fly(on);
   });
   $('roam').addEventListener('click', () => {
     const on = !robots.some(one => one.roam);
@@ -480,16 +525,21 @@ async function main() {
       $('play').textContent = recording.playing ? 'Pause' : recording.now >= recording.end ? 'Play again' : 'Play';
     } else {
       const standing = awake && robots.some(one => one.robot.running);
-      for (const id of ['quarter-left', 'quarter-right', 'shove', 'roam']) $(id).disabled = !standing;
+      for (const id of ['quarter-left', 'quarter-right', 'shove', 'roam', 'flight4']) $(id).disabled = !standing;
       measures();
     }
     requestAnimationFrame(frame);
   };
   describe();
+  if (opens) {
+    $('against').value = opens;
+    await choose();
+    fly(true);
+  }
   requestAnimationFrame(frame);
   document.documentElement.dataset.ready = 'yes';
   // For looking at the page from outside it (web/look.mjs).
-  window.demo = { scenes, plots, choose, get robots() { return robots; }, get recording() { return recording; }, playRun, ROOM };
+  window.demo = { scenes, plots, choose, fly, get robots() { return robots; }, get recording() { return recording; }, playRun, ROOM };
 }
 
 main().catch(error => {

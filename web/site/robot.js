@@ -44,6 +44,7 @@ export async function load(bytes, plant) {
   wasm._initialize?.();
   if (!wasm.fits()) throw new Error('robot.wasm and plant.json do not belong together');
   new Float64Array(wasm.memory.buffer, wasm.params_at(), plant.params.length).set(plant.params);
+  wasm.knows(...(plant.known ?? [0, 0]));   // what the board's file has of the sensor's misfit: only a firmware from 2.8.0 on is built with it
   return new Robot(wasm, plant);
 }
 
@@ -91,6 +92,8 @@ export class Robot {
   laws(turn, drive) { this.frame('laws', command(0x63, (turn << 4) | drive)); }
   /** 2.5.0 on: come home. The firmware keeps where it was let go and which way it faced; it turns towards that place, drives there and turns back. */
   home() { this.frame('come home', command(0x64, 0)); }
+  /** 2.7.0 on: drive by distance, so many quarter turns of the drive wheel (5.2 cm each), forward. The firmware drives and stops by itself. */
+  go(quarters) { this.frame('drive by distance', command(0x65, quarters)); }
   push(roll, pitch, yaw, seconds) { this.wasm.push(roll, pitch, yaw, Math.round(seconds / STEP)); }
   /** A hard wall (web/sim/sim.c): counts the tyre may still roll ahead and behind, negative for none; says whether the tyre was at one since it was last asked. */
   walls(ahead, behind, kick) { return this.wasm.walls(ahead, behind, kick); }

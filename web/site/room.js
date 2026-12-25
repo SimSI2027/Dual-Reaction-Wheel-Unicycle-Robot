@@ -60,5 +60,49 @@ export function wander(roam, robot, t) {
   return null;
 }
 
+/**
+ * Flight 4's first run (docs/firmware/FLIGHT-4.md, "out and back"): stand, six laps of 83 cm out and back with a half turn at each end, the two of
+ * a lap opposite ways and the laps taking turns, then "come home" and five seconds of standing. As the app's pattern plays it (firmware/scripts/motion.py).
+ */
+export const LAPS = { laps: 6, quarters: 16, metres: 16 * ROLLS / 4, stand: 6, rest: 2, end: 5 };
+export const flies = t => ({
+  steps: [['stand', LAPS.stand], ...Array.from({ length: LAPS.laps }, (_, i) => (i % 2 ? -1 : 1)).flatMap(way => [['go'], ['stand', LAPS.rest], ['turn', 180 * way], ['go'], ['stand', LAPS.rest], ['turn', -180 * way]]), ['home'], ['stand', LAPS.end]],
+  at: 0, since: t, sent: false, seen: false, released: null, from: null, over: null,
+});
+
+/**
+ * One step of that run. byDistance: the firmware has the drive by distance (2.7.0 on); an older one gets the stick held forward until the wheel has
+ * rolled the way less what it rolls in 0.8 s at its speed (what 2.7.0 itself counts with), the nearest it can be asked for.
+ * Says what to send now: ['go', quarters], ['forward'], ['release'], ['turn', degrees], ['home'], or nothing. flight.over: the second it ended.
+ */
+export function lap(flight, robot, t, place, byDistance) {
+  const step = flight.steps[flight.at];
+  if (!step) return null;
+  const next = () => { Object.assign(flight, { at: flight.at + 1, since: t, sent: false, seen: false, released: null }); if (flight.at >= flight.steps.length) flight.over = t; };
+  const turning = (robot.flags & FLAGS.turning) !== 0, homing = (robot.flags & FLAGS.homing) !== 0;   // homing: the flag of "come home" and of a drive by distance
+  const [what, how] = step;
+  if (what === 'stand') { if (t - flight.since >= how) next(); return null; }
+  if (!flight.sent) {
+    flight.sent = true;
+    if (what === 'go') { flight.from = [...place]; return byDistance ? ['go', LAPS.quarters] : ['forward']; }
+    return what === 'turn' ? ['turn', how] : ['home'];
+  }
+  if (what === 'go') {
+    const gone = Math.hypot(place[0] - flight.from[0], place[1] - flight.from[1]);
+    if (!byDistance && robot.direction === DIRECTIONS.forward) {
+      const speed = Math.abs(robot.view[5]) / COUNTS.drive * ROLLS / STEP;
+      if (gone + 0.8 * speed >= LAPS.metres || (robot.flags & FLAGS.bumped) !== 0 || t - flight.since > 12) { flight.released = t; return ['release']; }
+    } else if (!byDistance) {
+      if (t - (flight.released ?? flight.since) > 1) next();                 // the stick is released: a second to come to a stand
+    } else {                                                               // as the app's pattern: over when the flag was seen and is off again
+      flight.seen ||= homing;
+      if (flight.seen ? !homing : t - flight.since > 12) next();
+    }
+  } else if (what === 'turn') {
+    if (t - flight.since > 0.4 && !turning) next();
+  } else if (t - flight.since > 0.5 && !homing) next();
+  return null;
+}
+
 /** What the roam sends, as the robot's own commands. */
 export const SENDS = { release: robot => robot.drive(DIRECTIONS.none), turn: robot => robot.turn(90), forward: robot => robot.drive(DIRECTIONS.forward) };
