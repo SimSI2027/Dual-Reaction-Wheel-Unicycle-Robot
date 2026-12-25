@@ -46,6 +46,7 @@ RUN_MOST = 420.0                  # as the app's patterns (200 until flight 4's 
 # begins in the middle of its width, 1.4 m from the end behind it, facing along it, up to 0.1 m off and crooked by up to 10 degrees (the heading after the hands
 # let go was 0 to 5 deg on flight 3).
 GYRO = float(os.environ.get("ROOM_GYRO", "0"))
+BELIEVED = os.environ.get("ROOM_TRUTH", "") == ""                     # ROOM_TRUTH=1: jolt and sway from the true angles, as until F12
 LANDING = {"long": 3.65, "wide": 1.3, "behind": 1.4, "crooked": 10.0, "off": 0.10, "tilt": float(os.environ.get("ROOM_TILT", "0"))}
 # F11, a touch from the side or while turning (the owner's second message): the same landing with walls that the body's corners meet too
 # (scenario.side_touch: a guess, fitted to nothing; ROOM_TIPS = -1 tips the body the other way at a touch, ROOM_STIFF another stiffness).
@@ -74,6 +75,8 @@ def figures(rec, i0: int, i1: int, sent: list, told: list) -> dict:
     does rolling: cut at the order, the figure counted the wait as jolt. The wait is told beside it (waits: drive)."""
     truth, cmd, counts = np.array(rec.truth), np.array(rec.cmd, float), np.array(rec.counts, float)
     yaw = truth[:, 2]
+    if BELIEVED:                                                      # F12: roll and pitch as the firmware believes them: that is what a black box and the fast data hold of a flown
+        truth = np.column_stack([np.array(rec.estimate, float), yaw])  # run. With a sensor that reads a part of a turn as roll and pitch (sense.cross) the two differ
 
     def rows(a: float, b: float) -> list[dict]:
         ka, kb = max(i0, round(a / silk.DT)), min(i1, round(b / silk.DT))
@@ -174,7 +177,8 @@ def drives_of(rec, began: float, ended: float, path: list, home: tuple, crooked:
     return {"laps": laps, "drives": out, "beside_m": max((abs(beside(x)) for x in mine), default=0.0), "middle_m": max((abs(x[2]) for x in mine), default=0.0)}
 
 
-def one(task: tuple) -> dict:
+def played(task: tuple):
+    """One simulated run of a pattern in a room: (the record, the room's place or None, how crooked it began). F12: restless.py reads the stands off the same runs."""
     name, number, version, *where = task
     late = delay_budget.budget()["expected_us"] / 1000
     p, extra = motion.flight_robot(number)
@@ -201,8 +205,18 @@ def one(task: tuple) -> dict:
         room = {"at": GO + 0.5, "do": "room", "long": LONG, "wide": wide, "start": (off[0], -CARPET_WIDE / 2 + off[1]), "heading": crooked, "hard": scenario.HARD_WALL,
                 "carpet": (wide / 2 - CARPET_WIDE, *CARPET)}
     actions = [{"at": GO, "do": "start"}, {"at": GO, "do": "hold", "value": False}, room, {"at": GO + 1.0, "do": "pattern", "steps": motion.PATTERNS[name]}]
+    if os.environ.get("ROBOT_WORSE", "") == "balance":                # F12 (search.py): the angle at which it balances front to back moves by 2 deg, 20 s into the run, over 2 s (flight 3: 2.5 were seen once)
+        moved = 2.0 if own.uniform() < 0.5 else -2.0
+        actions += [{"at": GO + 20.0 + 0.4 * i, "do": "balance", "pitch": moved * (i + 1) / 5} for i in range(5)]
+        actions.sort(key=lambda a: a["at"])
     rec = scenario.play(monte_carlo.FIRMWARE[0], {"title": name, "duration_s": GO + RUN_MOST, "robot": {}, "actions": actions}, stop_after_run=1.0, params=p,
                         roll=p["place"]["roll_balance"] + extra["start"][0], pitch=p["place"]["pitch_balance"] + extra["start"][1], delay_ticks=late / 5, seed=number)
+    return rec, place, crooked
+
+
+def one(task: tuple) -> dict:
+    name, number = task[0], task[1]
+    rec, place, crooked = played(task)
     state = rec.notes.get("pattern_state", {})
     how, step, at = state.get("ended", ("time", state.get("at", 0), len(rec.t) * silk.DT))
     runs = rec.runs()

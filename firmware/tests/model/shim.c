@@ -48,9 +48,27 @@ int32_t sim_effort_longest(void) { return effort.longest; }
 
 /* What the firmware is told about this body: the way per count of the drive encoder and the sensor's height, in metres. The simulated robot has its
    own numbers (world.py), so that a wrong measurement can be tried (scripts/sensitivity.py). The axes are the simulation's, as built in. */
+static attitude_config_t told = {0, 1, 1, -1, 6.652073e-5f, 0.165f, 0.0384f, -0.0087f};
+
 void sim_geometry(double metres_per_count, double height)
 {
-    const attitude_config_t told = {0, 1, 1, -1, (float)metres_per_count, (float)height, 0.0384f, -0.0087f};
+    told.metres_per_count = (float)metres_per_count;
+    told.height = (float)height;
+    attitude_configure(&told);
+}
+
+/* F12: what the board's file knows of this robot's sensor beyond the simulated tilt of bench day 6 (rad: so much of a turn about z the gyro reads about
+   x as well, and about y). board_config.h has that from 2.8.0 on (flights 1 to 3); an older firmware is built without it and is told nothing here, so
+   that every version meets the same sensor with what its own board file knew. Without this call, and for a robot whose sensor is the bench's: nothing. */
+void sim_sensor_known(double roll, double pitch)
+{
+#if FW_VERSION >= 280u
+    told.misfit_pitch = -0.0087f - (float)roll;
+    told.misfit_roll = 0.0384f - (float)pitch;
+#else
+    (void)roll;
+    (void)pitch;
+#endif
     attitude_configure(&told);
 }
 

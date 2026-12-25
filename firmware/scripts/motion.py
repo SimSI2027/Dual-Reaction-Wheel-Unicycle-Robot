@@ -56,6 +56,9 @@ REACH, COUNTS, VISCOUS = 0.30, 0.25, 0.32   # ... of the twist at which it holds
 ROCKS = 35.0                      # counts: a wheel that only rocks within so many keeps its patch's twist (dyn.patch's patch_rocks)
 KZ = 3.15                         # deg/s2 the body gets for a unit/s2 of A + B (the bench robots: 2.6)
 WANDER, WANDER_HZ = 0.0, 0.5       # deg/s2 and Hz: a twist about the vertical that wanders, for what moves a standing robot's heading and is in no wheel's speed (fit_flights.py, part 2)
+# F12 (restless.py, data pack results/restless.md): on the robot the roll and pitch it believes shift with every turn, by the turn's direction, and fade with the accelerometer's
+# pull: a gyro whose axes are not quite square reads a part of the turn about the vertical as roll and as pitch (world.raw_sensor, sense.cross). Fitted to the calm seconds of
+# flights 1 to 3 with flight 3's last start held out (world.FLOWN). MODEL_CROSS="roll,pitch" sets it for a study; "0,0" is the model as it was until F12.
 TURNS = (90, -90, 45, -45, 15, -15)
 TURN_NAMES = ("0 soft", "1 brisk", "2 brisk", "3 brisk")   # 2.5.0 (flight 2): the soft turn is the standard, the brisk one beside it; the rolling one is gone (versions.LAWS)
 DRIVE_NAMES = ("0 walk", "1 dash", "2 run, holds its line", "3 run, keeps its speed")
@@ -83,6 +86,15 @@ def flight_robot(number: int, floor: float = FLOOR, reach: float = REACH, counts
     p["side"]["patch_rocks"] = ROCKS if rocks is None else rocks
     if wander:
         p["sense"]["wander"] = [wander, 0.0, WANDER_HZ]
+    cross = scenario.worlds.FLOWN   # one day's sensor: the roll's part was 1.3, 0.4 and 1.1 times this on the three flight days, the pitch's is known to a half at best
+    p["sense"]["cross"] = [cross[0] * float(own.uniform(0.35, 1.5)), cross[1] * float(own.uniform(0.3, 1.7))]
+    p["sense"]["known"] = list(scenario.worlds.KNOWN)   # what board_config.h has of it from 2.8.0 on (an older firmware is told nothing: fwcore.sensor_known)
+    worse = os.environ.get("ROBOT_WORSE", "")                # F12 (search.py): robots worse than any flown one, to prove a choice on
+    if worse == "slack" and "slack" in p["pitch"]:
+        p["pitch"]["slack"] *= 1.6                           # the drive belt's slack, counts
+    elif worse == "slippery":
+        patch[0] *= 0.65                                     # what the tyre holds about the vertical
+        p["side"]["patch"] = patch
     p["place"] = {**p["place"], "arc": 0.0}                  # the fitted plants' curved paths (up to 19 deg a metre, either way) are of days with the cable; what the
     return p, extra                                          # flight's wheels paid for a metre is all in kyv, and has one sign
 
@@ -288,10 +300,13 @@ ROOM_AT = (0.9, 0.0)              # ... and where it begins: a metre from the wa
 RUN_MOST = 420.0
 
 
-def lines_of(rec, every: int = 4) -> list[dict]:
+def lines_of(rec, every: int = 4, believed: bool = False) -> list[dict]:
     """What the app would record of a simulated run, as far as flight_report.py reads it: the frames sent, the fast data at 50 a second (every 8: at 25, as
-    flight 3 was recorded), the law's notes."""
+    flight 3 was recorded), the law's notes. believed (F12): roll and pitch as the firmware believes them, which is what the robot's fast data has, not the
+    truth; they differ where the sensor errs (sense.cross)."""
     counts, truth = np.array(rec.counts, float), np.array(rec.truth)
+    if believed:
+        truth = np.column_stack([np.array(rec.estimate, float), truth[:, 2]])
     lines = [{"k": "fd", "t": k * 0.005, "tick": k, "every": every, "roll": truth[k, 0], "pitch": truth[k, 1], "yaw": truth[k, 2], "fly_a": counts[k - every + 1:k + 1, 0].mean() / 20,
               "fly_b": counts[k - every + 1:k + 1, 1].mean() / 20, "drive": counts[k - every + 1:k + 1, 2].mean(), "lost": 0} for k in range(every, len(rec.t), every)]
     for t, name, value in rec.notes.get("sent", []):

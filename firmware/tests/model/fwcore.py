@@ -27,7 +27,7 @@ def build(folder: Path = BUILD, *defines: str) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     at = Path(os.path.relpath(folder, FW)).as_posix()
     cc = host_tests.find_compiler()
-    flags = [*host_tests.base_command(cc), *defines]
+    flags = [*host_tests.base_command(cc), *defines, *(f"-D{d}" for d in os.environ.get("FW_MODEL_DEFINES", "").split(",") if d)]   # a study's numbers, for any script
     if os.name != "nt":
         flags.append("-fPIC")
     objects = []
@@ -94,6 +94,12 @@ class Firmware:
     def geometry(self, metres_per_count: float, height: float) -> None:
         """What board_config.h would tell the firmware; stays until told otherwise. Without it: the built-in sizes, as measured on bench day 2."""
         self.lib.sim_geometry(ctypes.c_double(metres_per_count), ctypes.c_double(height))
+
+    def sensor_known(self, roll: float, pitch: float) -> None:
+        """F12: what board_config.h knows of this robot's sensor beyond the bench's tilt (world.FLOWN for a flight robot, nothing for the others).
+        A firmware older than 2.8.0 is told nothing, whatever is given: its board file did not have it."""
+        if hasattr(self.lib, "sim_sensor_known"):
+            self.lib.sim_sensor_known(ctypes.c_double(roll), ctypes.c_double(pitch))
 
     def effort(self, off: bool = False) -> None:
         """Before a run: forget the longest stretch of SF-5's third clause. off: the clause never stops that run."""

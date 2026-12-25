@@ -36,6 +36,7 @@ typedef struct {
     double tilt_roll, tilt_pitch;                                                      /* deg: how far the accelerometer's zero is off the gyro's axes */
     double kyv_most;                                                                   /* counts a tick: the rolling wheel's twist (kyv) grows with its speed up to here and no further (flight 1); 0 or less: without end */
     double patch_rocks;                                                                /* counts: a wheel that only rocks within so many keeps the same rubber on the floor, and its patch its twist (flights 1 and 2); 0 or less: every count lets go */
+    double cross_roll, cross_pitch;                                                    /* F12, flights 1 to 3: the gyro's axes are not quite square. So much of the turn about its z axis is also read about x (roll) and about y (pitch); 0: none */
 } params_t;
 
 typedef struct { double roll, pitch, yaw; int32_t ticks; } push_t;
@@ -465,7 +466,10 @@ static void sense(port_t *w, const int32_t cnt[3], const double *n, double *out)
     double r = out[0] * PI / 180, p = out[1] * PI / 180, sr = sin(r), cr = cos(r), sp = sin(p), cp = cos(p);
     double gr = out[3], gp = out[4], gy = out[5];
     const double tr = r - q->tilt_roll * PI / 180, tp = p - q->tilt_pitch * PI / 180; /* what the gyro's own axes lean by */
-    const double gyro[3] = {gr * cos(tp) + gy * sin(tp) * cos(tr), -gp + gy * sin(tr), -gr * sin(tp) + gy * cos(tp) * cos(tr)};
+    const double about_z = -gr * sin(tp) + gy * cos(tp) * cos(tr);
+    const double about_x = gr * cos(tp) + gy * sin(tp) * cos(tr), about_y = -gp + gy * sin(tr);
+    /* F12: the gyro's axes are turned a little against the accelerometer's (a small rotation: cross_roll about y, cross_pitch about x) */
+    const double gyro[3] = {about_x + q->cross_roll * about_z, about_y + q->cross_pitch * about_z, about_z - q->cross_roll * about_x - q->cross_pitch * about_y};
     double acc[3] = {sp * cr - cp * forward / G, sr - cr * sideways / G, cp * cr + sp * forward / G};
     if (q->body_yaw >= 0) { /* body.felt() */
         const double deg = PI / 180, axle = body_of(q).axle, above = q->height - axle, metres = q->metres_per_count / DT;

@@ -157,6 +157,8 @@ def runs_told(rows: list[dict]) -> dict:
 
     out = {"standing": silk.gather([{k: r[k] for k in ("sway", "wander", "rocks", "wait_turn", "wait_drive")} for r in rows])}
     stood_told(out["standing"], "simulated")
+    out["jolt"] = {kind: silk.gather([r["moments"][kind] for r in rows if kind in r["moments"]]) for kind in ("start", "turn", "drive", "end")}
+    print("   jolt, deg/s2 (peak): " + ", ".join(f"{kind} {f.get('jolt', 0):.0f} ({f.get('jolt_peak', 0):.0f})" for kind, f in out["jolt"].items()))
     for name in dict.fromkeys(r["pattern"] for r in rows):
         mine = [r for r in rows if r["pattern"] == name]
         whole = [r for r in mine if r["how"] == "whole"]

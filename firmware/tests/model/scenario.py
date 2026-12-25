@@ -233,6 +233,7 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
     w = world(params, roll, pitch, robot.get("delay_ticks", 0), robot.get("seed", 0), firmware.lib)
     w.set(held=True)
 
+    firmware.sensor_known(*params.get("sense", {}).get("known", (0.0, 0.0)))   # F12: what the board's file knows of this robot's sensor
     firmware.power_on()
     rec = Record()
     actions = sorted(scn["actions"], key=lambda a: a["at"])

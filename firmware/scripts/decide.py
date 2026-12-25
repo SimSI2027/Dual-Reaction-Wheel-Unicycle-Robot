@@ -14,6 +14,8 @@ simulated robots (motion.flight_robot: the tyre fitted to flights 1 and 2, fit_f
     F11 (the owner, 2026-12-25), which is the rule now: the new version flies only if it is CLEARLY BETTER in clean turns (the hard kind: right after
     a drive and two the same way, turn_room.py --flight hard; clearly = ten in a hundred more) and NO WORSE in starts, drives, home, wall and whole
     runs: every line of F10's table, the two that had to be better now among them, and the start's jolt.
+    F12 (the owner, 2026-12-25): on the BETTER model (the sensor's misfit of flights 1 to 3: motion.flight_robot, data pack results/restless.md), and
+    CLEARLY BETTER IN STANDING too: the sway of the stands of the four runs, as the black box holds it, a tenth less at least.
 
 "No worse" allows what so many robots cannot tell apart (SAME): a tenth of the figure and a small absolute amount. **Jolt is every moment silk.py
 measures**: a turn, a drive's beginning, the end of a run and a touch at the wall, each run by itself, and the line shows the run in which the new
@@ -46,7 +48,7 @@ from monte_carlo import fwcore  # noqa: E402
 TURNS, BACK, SQUARE, WALL = motion.FLIGHT3
 # what counts as the same: (share of the old figure, absolute), the larger of the two
 FEW = 8   # runs: a kind of moment seen in fewer says nothing
-SAME = {"jolt": (0.10, 10.0), "peak": (0.15, 40.0), "faces": (0.10, 0.5), "place": (0.10, 0.02), "home": (0.10, 0.02), "home_deg": (0.10, 0.5), "wait": (0.10, 0.05), "spent": (0.10, 0.02)}
+SAME = {"jolt": (0.10, 10.0), "peak": (0.15, 40.0), "faces": (0.10, 0.5), "place": (0.10, 0.02), "home": (0.10, 0.02), "home_deg": (0.10, 0.5), "wait": (0.10, 0.05), "spent": (0.10, 0.02), "rocks": (0.10, 0.1)}
 CLEARLY = 0.10  # "clearly better" in clean turns: ten turns in a hundred more
 
 
@@ -132,9 +134,15 @@ def verdict(old: dict, new: dict) -> dict:
     def home_deg(f: dict) -> float:
         return max(f["room"][n]["faces_deg"][0] for n in (BACK, SQUARE, WALL) if f["room"][n]["faces_deg"])
 
+    def stood(f: dict, key: str) -> float:
+        return silk.gather([{k: r[k] for k in ("sway", "wander", "rocks", "wait_turn", "wait_drive")} for r in f["rows"]]).get(key) or 0.0
+
     lines = [
         # F11's rule (the owner, 2026-12-25): clearly better in clean turns, by the wheels' room; no worse in starts, drives, home, wall and whole runs
         ("CLEARLY BETTER: clean quarter turns of the hard kind (after a drive, two the same way; brisk law), share", clean(old), clean(new), clean(new) >= clean(old) + CLEARLY),
+        # F12's rule: and clearly better in standing
+        ("CLEARLY BETTER (F12): sway in the stands of the four runs, deg (clearly: a tenth less)", stood(old, "sway"), stood(new, "sway"), stood(new, "sway") <= 0.9 * stood(old, "sway")),
+        ("no worse: the drive wheel rocks in the stands, counts a tick", stood(old, "rocks"), stood(new, "rocks"), no_worse(stood(new, "rocks"), stood(old, "rocks"), "rocks")),
         ("no worse: the wait before a turn moves, s (the middle of all runs)", old["wait_turn"]["middle"], new["wait_turn"]["middle"],
          no_worse(new["wait_turn"]["middle"], old["wait_turn"]["middle"], "wait")),
         ("no worse: dashes that end early, wheels spent (share)", spent(old), spent(new), no_worse(spent(new), spent(old), "spent")),

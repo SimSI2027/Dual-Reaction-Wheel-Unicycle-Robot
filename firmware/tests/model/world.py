@@ -20,6 +20,7 @@ import collections
 import copy
 import ctypes
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -73,7 +74,18 @@ def parameters(variant: int = 0, ideal: bool = False, roll_balance: float | None
     return p
 
 
-def raw_sensor(s: dict, v: float, om: float, wr: float, wy: float, previous: tuple[float, float, float, float], noise, axle: float | None, tilt=(0.0, 0.0)) -> list[int]:
+# F12 (data pack results/restless.md): the robot's sensor as flights 1 to 3 show it. Of every turn about its z axis the gyro reads 1.2 per cent about x (roll) as well and
+# -0.7 per cent about y (pitch), on top of the tilt that bench day 6 found (sense.tilt): after a quarter turn the firmware up to 2.7.0 believed 1.1 deg of roll and 0.6 deg
+# of pitch that were not there, and they faded with the accelerometer's pull. A flight robot has it (sense.cross: motion.flight_robot, another size for each), and
+# sense.known says what its board file knows of it (scenario.play tells the firmware; 2.8.0's has FLOWN, an older one's nothing). The fitted plants of the data
+# pack, on which the acceptance tests run, have a sensor that fits its board file: no cross, nothing known.
+FLOWN = tuple(float(x) for x in os.environ.get("MODEL_CROSS", "0.012,-0.007").split(","))   # MODEL_CROSS="0,0": the model as it was until F12
+KNOWN = (FLOWN[0], FLOWN[1] * 5.0 / 7.0)   # what 2.8.0's board_config.h has: flight 3's size of the roll's part (the rest is learnt), the three days' mean of the pitch's (not learnt)
+CROSS = (0.0, 0.0)
+
+
+def raw_sensor(s: dict, v: float, om: float, wr: float, wy: float, previous: tuple[float, float, float, float], noise, axle: float | None, tilt=(0.0, 0.0),
+               cross=CROSS) -> list[int]:
     """gyro x y z, accel x y z in counts, from plant.py's angles and rates, the speeds now and one tick ago. axle: its height, for the
     body's full motion; None: small angles."""
     dv, dom, dwr, dwy = ((now - before) / DT for now, before in zip((v, om, wr, wy), previous))
@@ -88,7 +100,10 @@ def raw_sensor(s: dict, v: float, om: float, wr: float, wy: float, previous: tup
     gr, gp, gy = s["gyro_roll"], s["gyro_pitch"], s["gyro_yaw"]
     r, p = r - math.radians(tilt[0]), p - math.radians(tilt[1])  # what the gyro's own axes lean by: the accelerometer's zero is off (S25, sense.tilt)
     sr, cr, sp, cp = math.sin(r), math.cos(r), math.sin(p), math.cos(p)
-    gyro = [gr * cp + gy * sp * cr, -gp + gy * sr, -gr * sp + gy * cp * cr]
+    about_z = -gr * sp + gy * cp * cr
+    about_x, about_y = gr * cp + gy * sp * cr, -gp + gy * sr
+    # F12 (sense.cross): the gyro's axes are turned a little against the accelerometer's: a part of every turn is read as roll and as pitch
+    gyro = [about_x + cross[0] * about_z, about_y + cross[1] * about_z, about_z - cross[0] * about_x - cross[1] * about_y]
     return [clamp(g + b) for g, b in zip(gyro, GYRO_BIAS_COUNTS)] + [
         clamp(a * ONE_G + ACCEL_NOISE_COUNTS * n) for a, n in zip(accel, noise)]
 
@@ -110,7 +125,7 @@ class Reference:
         now = (self.plant.rolling(), self.plant.p["om"], self.plant.s["wr"], self.plant.s["wy"])
         in_air = self.plant.held == "air"  # the wheel turns without moving the body, so the accelerometer feels nothing of it
         seen, before = ((0.0, *x[1:]) if in_air else x for x in (now, self.previous))
-        out = raw_sensor(s, *seen, before, self.rng.standard_normal(3), self.axle, self.plant.sen.get("tilt", (0.0, 0.0)))
+        out = raw_sensor(s, *seen, before, self.rng.standard_normal(3), self.axle, self.plant.sen.get("tilt", (0.0, 0.0)), self.plant.sen.get("cross", CROSS))
         self.previous = now
         return out
 
@@ -216,7 +231,7 @@ def flatten(params: dict) -> list[float]:
     return [*side["fa"], *side["fb"], *(side[k] for k in SIDE), *(pitch.get(k, 0.0) for k in PITCH), *(pitch.get(k, -1.0) for k in BELT), *(sense[k] for k in SENSE),
             *(place[k] for k in PLACE), SENSOR_HEIGHT_M, METRES_PER_DRIVE_COUNT, ACCEL_NOISE_COUNTS, *GYRO_BIAS_COUNTS,
             *(params.get("body", {}).get(k, -1.0) for k in BODY), *side.get("rise", (0.0, 0.0)), *side.get("vib", (0.0, 0.0, 0.0)), *pitch.get("sway", (0.0, 0.0)), *(*pitch.get("tyre", (0.0, 1.0)), 0.0)[:3], *side.get("patch", (0.0,) * 5), *sense.get("unrest", (0.0, 0.0, 0.0)), *sense.get("wander", (0.0, 0.0, 0.0)),
-            *sense.get("tilt", (0.0, 0.0)), side.get("kyv_most", 0.0), side.get("patch_rocks", 0.0)]
+            *sense.get("tilt", (0.0, 0.0)), side.get("kyv_most", 0.0), side.get("patch_rocks", 0.0), *sense.get("cross", CROSS)]
 
 
 def clamp(x: float) -> int:
