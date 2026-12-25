@@ -62,6 +62,8 @@ Commit `23cb3fb`.
 
 ## 3. 2.6.0: what the fitted model asked for
 
+*(2.6.1, which flies, is 2.6.0 with one thing changed: how fast a dash makes its wheels ready. Part 4 says why.)*
+
 Only `core/control_turn.c` changed (and the version number). Home, the wall, the start and every stop are 2.5.0's code, untouched. The rules are in the
 spec ([CT-11 and CT-12, 2.6.0](../firmware-spec/03-control.md)); what led to each:
 
@@ -92,42 +94,79 @@ wheels that are short are wound at 70 to 110 units a second on a tyre that holds
 the next one there begins gentler; a dash's wheels are ready within a second, from either side, and untouched in between; standing wheels at 60 stay,
 at 100 come down to 67; a trim ends at 30). Model acceptance M1 to M21 and the replays pass; the quick suite passes.
 
-## 4. The decision
+## 4. The decision: 2.6.1 flies
 
-`python firmware/scripts/decide.py --old 2.5.0 --new 2.6.0 --robots 48` (it prints the rule and its verdict): the same 48 robots, the same random numbers, flight 3's four runs in the room and
-on the open floor, on the fitted model.
+**First 2.6.0 was chosen, and that was too early.** The table then had one line for jolt, the turn's, and by it 2.6.0 held every line (commit
+`425f8e8`). Making flight 3's predictions showed what the table had not asked: **a drive's beginning was rougher with 2.6.0 than with 2.5.0** (jolt
+110 against 86 deg/s² in the room's run 2, 102 against 87 in run 4). The owner's rule says "no worse in jolt", not "in a turn's jolt". Looked at:
 
-| The owner's rule | 2.5.0 | 2.6.0 | |
-|---|---|---|---|
-| **better**: the wait before a turn, by run | 1.06, 2.18, 2.32, 2.95 s | **0.21, 1.21, 0.71, 1.31 s** | yes |
-| turns that move within half a second | 5 in 100 | 66 in 100 | |
-| **better**: dashes that end early, wheels spent | 93 of 432 (22 %) | **33 of 432 (8 %)** | yes |
-| no worse: a turn's jolt, run 1 (rms, peak) | 292, 778 deg/s² | 286, 752 | yes |
-| runs 2 to 4 | 205, 227, 200 | 198, 206, 198 | yes |
-| no worse: after 24 turns, direction | 0.7° (worst 3.8) | 1.0° (worst 3.3) | yes, within 0.5° |
-| place | 1 cm (worst 5) | 1 cm (worst 4) | yes |
-| no worse: home, runs 2 to 4 | 3, 2, 2 cm (worst 0.84, 0.14, 0.55 m); 1.3, 0.9, 1.0° | 2, 2, 2 cm (worst 0.13, 0.08, 0.13 m); 0.8, 1.0, 1.2° | yes |
-| whole runs in the room (at least 9 of 10) | 187 of 192 | **192 of 192** | yes |
+- 2.6.0 made a dash's wheels ready as fast as a turn winds (85 units a second, on within 0.06 s). For that second the body twisted on its tyre at
+  100 to 120 deg/s². **2.6.1 does it at 35 units a second, on and off within 0.2 s**: the twist is 40 to 55 deg/s², what 2.5.0's standing has.
+  The price: one dash in ten waits 1.6 s before it rolls (2.6.0: 1.2; 2.5.0: 0.7). Seven paces and ramps were flown; all the gentle ones give
+  the same within what 48 robots can tell apart, and the gentlest that keeps the wait short was taken, not the one with the best figure.
+- **The measure counted a wait as jolt.** A robot that stands rocks front to back at 110 to 180 deg/s² by `silk.py`'s measure, three times what it
+  does rolling, and `room.py` cut a drive's window at the order: a dash that stood half a second longer scored rougher for standing. The firmware's
+  own black box begins a drive's moment when the dash begins to roll, as it begins a turn's at the sweep (part 2). `room.py` now cuts both there,
+  so that the figure is the one flight 3's black boxes will give. Cut so, 2.5.0's drives begin with 102, 102 and 98 deg/s² and 2.6.1's with 98, 100
+  and 93. (Cut at the order, 2.6.1 has 96 against 86 in run 2: a tenth of a unit outside the "same" of ten that was fixed in part 2, so it would
+  have failed that line. It is said here because the cut was changed after the figure was seen.)
+- **The rule in `decide.py` now has every kind of jolt** `silk.py` measures: a turn, a drive's beginning, the end of a run, a touch at the wall, rms
+  and peak, each run by itself; the line shows the run in which the new version compares worst. And it takes `--first`: other robots than the
+  70000 and following that every choice of this session was made on.
 
-**2.6.0 flies.** Every line of the rule holds, so nothing had to be weighed.
+`python firmware/scripts/decide.py --old 2.5.0 --new 2.6.1 --robots 48`, and the same with `--first 71000`: 48 robots, the same random numbers for
+both versions, flight 3's four runs in the room and on the open floor, on the fitted model.
+
+| The owner's rule | 2.5.0 | 2.6.1 | | On 48 other robots: 2.5.0 | 2.6.1 | |
+|---|---|---|---|---|---|---|
+| **better**: the wait before a turn, by run | 1.06, 2.18, 2.32, 2.95 s | **0.21, 1.10, 0.68, 1.35 s** | yes | 1.08, 2.05, 1.60, 2.96 | 0.21, 1.30, 0.66, 1.41 | yes |
+| **better**: dashes that end early, wheels spent | 93 of 432 (22 %) | **30 of 432 (7 %)** | yes | 130 of 432 (30 %) | 48 of 432 (11 %) | yes |
+| no worse: a turn's jolt, the run it compares worst in (rms, peak) | 200, 778 deg/s² | 197, 752 | yes | 201, 544 | 199, 520 | yes |
+| no worse: a drive's beginning | 102, 293 | 100, 272 | yes | 97, 289 | 95, 282 | yes |
+| no worse: the end of a run | 98, 270 | 98, 275 | yes | 101, 273 | 103, 274 | yes |
+| no worse: a touch at the wall | 389, 1390 | 397, 1436 | yes | 589, 1661 | 579, 1649 | yes |
+| no worse: after 24 turns, direction and place | 0.7° (worst 3.8), 1 cm (worst 5) | 1.0° (worst 3.3), 1 cm (worst 4) | yes, within 0.5° | 0.8°, 1 cm | 0.8°, 1 cm | yes |
+| no worse: home, runs 2 to 4 | 3, 2, 2 cm (worst 0.84, 0.14, 0.55 m); 1.3, 0.9, 1.0° | 2, 2, 2 cm (worst 0.11, 0.42, 0.08 m); 1.2, 0.9, 1.1° | yes | 3, 2, 2 cm; 1.5, 1.0, 1.3° | 2, 2, 2 cm; 0.8, 0.7, 1.1° | yes |
+| whole runs in the room (at least 9 of 10) | 187 of 192 | **192 of 192** | yes | 191 of 192 | 191 of 192 | yes |
+
+**2.6.1 flies**: every line holds, on the robots it was made on and on 48 it never saw. 2.5.0 is the second choice.
 
 | | File (`python firmware/scripts/fill_and_build.py`) | Bytes | SHA-256 | Commit |
 |---|---|---|---|---|
-| **2.6.0, for flight 3** | `build/bench-day-6/open-firmware-2.6.0-whole-chip.bin` | 111,224 | `90183cd308a4aa0b61169027c392fd958f87dbcfdfcf0e895dc054cb946f72e1` | `d53eb91` |
+| **2.6.1, for flight 3** | `build/bench-day-6/open-firmware-2.6.1-whole-chip.bin` | 111,428 | `b98c12c5ad35464bad7720dceabb804e931efb4f4411501c00fa724bcbab2f9c` | `4cd055b` |
 | 2.5.0, the second choice | `build/bench-day-6/open-firmware-2.5.0-whole-chip.bin` (built from its commit) | 108,372 | `22d92c51a862f836dcba3b595b029f71f039c036a469d34a799088c020df9130` | `9bfa8b3` |
+| 2.6.0, set aside | built in this session, never written; 2.6.1 contains it | 111,224 | `90183cd308a4aa0b61169027c392fd958f87dbcfdfcf0e895dc054cb946f72e1` | `d53eb91` |
 
-`fill_and_build.py`: GO; on the emulated chip, with the sensor 8.1 ms late, 2.6.0 confirmed itself lying down, stood 20 s, took a push, drove and
-stopped. `quick_suite.py` passes in 8.5 minutes; `delay_proof.py` is made again for these sources (no fall, no stop by the firmware with the sensor up
-to 10 ms late).
+`fill_and_build.py`: GO; on the emulated chip, with the sensor 8.1 ms late, 2.6.1 confirmed itself lying down, stood 20 s, took a push, drove and
+stopped. `quick_suite.py` passes in 8.4 minutes; `delay_proof.py` is made again for these sources (no fall, no stop by the firmware with the
+sensor up to 10 ms late).
 
 What the table does not show, and the owner should know before he looks at it on the floor:
 - **The turn goes beyond and comes back**: 4.6° in the middle for a soft quarter turn, 3.1° for a brisk one (2.5.0: 1.3 and 1.7°), back within half a
-  second to a second while the wheels come down. Before the turn nothing goes the wrong way any more (0.2° in the middle; 2.5.0: 3.0°).
-- **"Within 0.5 s" holds for run 1 and for two turns in three overall, not for a turn after a dash**: there the middle is 0.7 to 1.3 s (2.5.0: 2.2 to
-  2.9), one in ten waits 1.8 s or more, the longest 4.0 s (4.6).
-- **One sweep**: 1.11 sweeps for a soft quarter turn on the open floor (2.5.0: 1.21); in the room's square 1.5 (1.3): after a dash a second, small
-  sweep for the last degrees is more common than before.
-- **Standing is no calmer**: the heading moves 1.5 to 2.3° in four seconds of standing (2.5.0: 1.5 to 2.8).
+  second to a second while the wheels come down. Before the turn nothing goes the wrong way any more in run 1 (0.1° in the middle; 2.5.0: 3°).
+- **After a dash the wind-up still takes the body the wrong way first**: 3 to 5° in the middle of runs 2 to 4, one in ten 10 to 14° (2.5.0: 3°, one
+  in ten 10°). That is the fitted tyre's 0.07° for a unit wound; flight 2's small wind-ups moved the body 0.1°.
+- **"Within 0.5 s" holds for run 1 and for 67 turns in 100 overall, not for a turn after a dash**: there the middle is 0.7 to 1.4 s (2.5.0: 2.2
+  to 3.0), one in ten waits 1.8 s or more, the longest 4.0 s (4.6).
+- **"Under 1 in 10" holds on the robots it was made on (7 in 100 dashes end early) and not quite on the others (11)**: about 1 in 10, against 2 to 3.
+- **A dash may wait**: 0.72, 0.55 and 0.75 s in the middle of runs 2 to 4 before it rolls (2.5.0: 0.55, 0.53, 0.54), one in ten 1.6 s.
+- **One sweep**: 1.13 sweeps for a soft quarter turn on the open floor (2.5.0: 1.21).
+- **Standing is no calmer**: the heading moves 1.5 to 2.4° in four seconds of standing (2.5.0: 1.5 to 2.8).
 - **Dashes that run their whole 4 s go further**: in the square 6 touches of a wall in 48 runs (2.5.0: none; its dashes ended early instead). Each
-  was felt and answered as 2.5.0 answers a wall, and all 48 runs are whole.
-- On a floor that holds half as well: the wait is 0.21 s in the middle (2.5.0: 1.55), one wind-up in ten goes 7° the wrong way (18°).
+  was felt or run through as 2.5.0 answers a wall, and all 48 runs are whole.
+- Run 1 has no dash, yet in 7 of its 48 runs the way home begins with a short drive; those seven beginnings are rougher with 2.6.1 (162 against
+  123 deg/s²) and on the other robots smoother (125 against 197, 2 and 3 runs). Too few to judge, and not in the rule's lines.
+- On a floor that holds half as well: the wait is 0.21 s in the middle (2.5.0: 1.55), and one wind-up in ten goes 8° the wrong way (18°).
+
+## 5. Flight 3, brought into line
+
+[FLIGHT-3.md](FLIGHT-3.md) is for 2.6.1: the same four runs, the same 25 minutes of the owner's 30, run 1 with the soft and the brisk turn side by
+side. Its two tables are made again on the fitted model (`room.py` and `motion.py --flight --day 3`, 48 robots, `--version 2.6.1`;
+[the figures](figures/flight-3-predictions.json), with 2.5.0's room beside them and the 48 other robots), each line with 2.5.0 on the same robots and
+flight 2 as flown. "What he will see differently" has the turn that goes beyond and comes back, the second a turn may still wait after a dash, and the
+dash whose wheels change speed first. The start prompt names 2.6.1 and its sum, and 2.5.0 as the second choice; the [ledger](../development/LEDGER.md)
+has both files and sums. The app is untouched: to it 2.6.1 is a 2.5.0 (the same frames, flags and notes), and its Simulator page still says 2.5.0.
+
+Two rows of F9's table were not made again on the fitted model, because their code is unchanged and no committed script makes them: home after 1, 3
+and 5 minutes of roaming, and the hard wall at the full 0.3 m/s. FLIGHT-3.md says so in both places.
+
