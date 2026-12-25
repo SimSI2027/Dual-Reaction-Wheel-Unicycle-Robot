@@ -524,7 +524,7 @@ static void turn_begins_at_once(void)
     }
 }
 
-/* 2.6.0: a dash (drive laws 1 to 3) makes its wheels ready when it is asked for, quickly: down from the side rolling winds them to, up from deep
+/* 2.6.0: a dash (drive laws 1 to 3) makes its wheels ready when it is asked for (2.6.1: at 35 units a second, not as fast as a turn winds): down from the side rolling winds them to, up from deep
    on the other side, and not at all in between. Standing, wheels are let down only beyond 75 of A + B, and a trim takes them to 30 at most. */
 static void ready_and_calm(void)
 {
@@ -538,8 +538,10 @@ static void ready_and_calm(void)
         body_turns(1);
         CHECK(turn_readies() == (side < 2));
         int took = 0;
+        const float had = body.common;
         while (turn_readies() && took < 1000) { body_turns(1); took++; }
-        CHECK(took < 200);
+        CHECK(took < 400); /* 2.6.1: at 35 units a second: 50 units in 1.6 s */
+        CHECK(took == 0 || fabsf(body.common - had) / ((float)took * 0.005f) < 40.0f);
         CHECK(fabsf(body.common - (float[]){-10.0f, -40.0f, -30.0f}[side]) < 6.0f);
     }
 

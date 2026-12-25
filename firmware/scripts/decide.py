@@ -4,6 +4,7 @@
 
     python firmware/scripts/decide.py [--old 2.5.0] [--new now] [--robots 24] [--json firmware/build/decide.json]
     python firmware/scripts/decide.py --one 2.5.0      # one version's figures alone
+    python firmware/scripts/decide.py --first 71000    # other robots than the 70000 and following that every choice was made on
 
 Both play flight 3's four runs in the owner's room (room.py: crooked starts, walls, the carpet) and on the open floor (motion.py --flight), on the same
 simulated robots (motion.flight_robot: the tyre fitted to flights 1 and 2, fit_flights.py). The rule:
@@ -11,8 +12,10 @@ simulated robots (motion.flight_robot: the tyre fitted to flights 1 and 2, fit_f
     The new version replaces the old one only if it is BETTER in the wait before a turn and in the drives that end early, and NO WORSE in jolt, in
     direction and place after the 24 turns of run 1, in home, and in whole runs in the room (at least 9 of 10).
 
-"No worse" allows what so many robots cannot tell apart (SAME): a tenth of the figure and a small absolute amount. The exit status is 0 always: it
-informs, the session decides and writes down why.
+"No worse" allows what so many robots cannot tell apart (SAME): a tenth of the figure and a small absolute amount. **Jolt is every moment silk.py
+measures**: a turn, a drive's beginning, the end of a run and a touch at the wall, each run by itself, and the line shows the run in which the new
+version compares worst. (Until 2.6.0 was built only the turn's jolt was in the table; a drive's beginning was rougher with it, and nobody saw. 2.6.1.)
+The exit status is 0 always: it informs, the session decides and writes down why.
 """
 
 from __future__ import annotations
@@ -39,6 +42,7 @@ from monte_carlo import fwcore  # noqa: E402
 
 TURNS, BACK, SQUARE, WALL = motion.FLIGHT3
 # what counts as the same: (share of the old figure, absolute), the larger of the two
+FEW = 8   # runs: a kind of moment seen in fewer says nothing
 SAME = {"jolt": (0.10, 10.0), "peak": (0.15, 40.0), "faces": (0.10, 0.5), "place": (0.10, 0.02), "home": (0.10, 0.02), "home_deg": (0.10, 0.5)}
 
 
@@ -49,13 +53,13 @@ def library(version: str) -> str:
     return str(versions.library(version))
 
 
-def played(version: str, robots: int) -> dict:
+def played(version: str, robots: int, first: int = delay_proof.FIRST) -> dict:
     """One version's figures: the room's four runs and the same four on the open floor."""
     lib, late = library(version), delay_budget.budget()["expected_us"] / 1000
     motion.FLIGHT.clear()
     motion.FLIGHT.update(motion.FLIGHT3)
-    in_room = [(name, delay_proof.FIRST + i, version) for name in motion.FLIGHT3 for i in range(robots)]
-    in_open = [(name, delay_proof.FIRST + i, late) for name in motion.FLIGHT3 for i in range(robots)]
+    in_room = [(name, first + i, version) for name in motion.FLIGHT3 for i in range(robots)]
+    in_open = [(name, first + i, late) for name in motion.FLIGHT3 for i in range(robots)]
     with Pool(os.cpu_count() or 4, initializer=room.prepare, initargs=(lib,)) as pool:
         rows = pool.map(room.one, in_room, chunksize=1)
         flown = pool.map(motion.flight_job, in_open, chunksize=1)
@@ -95,8 +99,14 @@ def no_worse(new: float, old: float, kind: str) -> bool:
 
 def verdict(old: dict, new: dict) -> dict:
     """The rule, line by line: (what, old, new, holds)."""
-    def jolt(f: dict, which: str) -> float:
-        return max(f["room"][n]["silk"]["turn"].get(which) or 0.0 for n in motion.FLIGHT3)
+    def jolt(kind: str, which: str, same: str) -> tuple[float, float, bool]:
+        """(old, new, holds) of the run in which the new one compares worst; holds: no run is worse. A moment seen in fewer than FEW runs says nothing."""
+        pairs = [(old["room"][n]["silk"][kind][which], new["room"][n]["silk"][kind][which]) for n in motion.FLIGHT3
+                 if min(old["room"][n]["silk"][kind].get("n", 0), new["room"][n]["silk"][kind].get("n", 0)) >= FEW]
+        if not pairs:
+            return 0.0, 0.0, True
+        a, b = max(pairs, key=lambda x: x[1] / max(1e-9, x[0]))
+        return a, b, all(no_worse(y, x, same) for x, y in pairs)
 
     def spent(f: dict) -> float:
         d = f["open"]["drives"].get("1") or {"n": 0, "early": 0}
@@ -111,8 +121,9 @@ def verdict(old: dict, new: dict) -> dict:
     lines = [
         ("better: the wait before a turn moves, s (the middle of all runs)", old["wait_turn"]["middle"], new["wait_turn"]["middle"], new["wait_turn"]["middle"] < old["wait_turn"]["middle"]),
         ("better: dashes that end early, wheels spent (share)", spent(old), spent(new), spent(new) < spent(old)),
-        ("no worse: a turn's jolt, deg/s2 (the roughest run)", jolt(old, "jolt"), jolt(new, "jolt"), no_worse(jolt(new, "jolt"), jolt(old, "jolt"), "jolt")),
-        ("no worse: a turn's peak, deg/s2", jolt(old, "jolt_peak"), jolt(new, "jolt_peak"), no_worse(jolt(new, "jolt_peak"), jolt(old, "jolt_peak"), "peak")),
+        *((f"no worse: {what}, {'peak' if which == 'jolt_peak' else 'jolt'}, deg/s2", *jolt(kind, which, same))
+          for kind, what in (("turn", "a turn"), ("drive", "a drive's beginning"), ("end", "the end of a run"), ("bump", "a touch at the wall"))
+          for which, same in (("jolt", "jolt"), ("jolt_peak", "peak"))),
         ("no worse: direction after 24 turns, deg (the middle)", old["room"][TURNS]["faces_deg"][0], new["room"][TURNS]["faces_deg"][0],
          no_worse(new["room"][TURNS]["faces_deg"][0], old["room"][TURNS]["faces_deg"][0], "faces")),
         ("no worse: place after 24 turns, m (the middle)", old["room"][TURNS]["from_home_m"][0], new["room"][TURNS]["from_home_m"][0],
@@ -134,7 +145,9 @@ def told(old: dict, new: dict, v: dict) -> str:
         for name, r in f["room"].items():
             s = r["silk"]["turn"]
             out.append(f"   {name}: {r['whole']} of {r['of']}; home " + ("-" if not r["from_home_m"] else f"{r['from_home_m'][0]:.2f} m (worst {r['from_home_m'][1]:.2f}), {r['faces_deg'][0]:.1f} deg (worst {r['faces_deg'][1]:.1f})")
-                       + f"; walls {r['walls']}, spent {r['spent']}; turn jolt {s.get('jolt') or 0:.0f} (peak {s.get('jolt_peak') or 0:.0f}), steps {s.get('step_ab') or 0:.0f}; wander {r['standing'].get('wander') or 0:.1f}, sway {r['standing'].get('sway') or 0:.2f}"
+                       + f"; walls {r['walls']}, spent {r['spent']}; turn jolt {s.get('jolt') or 0:.0f} (peak {s.get('jolt_peak') or 0:.0f}), steps {s.get('step_ab') or 0:.0f}; "
+                       + "; ".join(f"{kind} {r['silk'][kind]['jolt']:.0f} ({r['silk'][kind]['jolt_peak']:.0f})" for kind in ("drive", "end", "bump") if r["silk"][kind].get("n"))
+                       + f"; waits {r['standing'].get('wait_turn') or 0:.2f} and {r['standing'].get('wait_drive') or 0:.2f} s; wander {r['standing'].get('wander') or 0:.1f}, sway {r['standing'].get('sway') or 0:.2f}"
                        + (f"; ended early: {r['ended']}" if r["ended"] else ""))
         out.append("   open floor: " + "; ".join(f"drive law {k}: {d['early']} of {d['n']} end early, {d['m']:.2f} m, heading {d['heading']:.1f}" for k, d in f["open"]["drives"].items()))
         out.append("   open floor: " + "; ".join(f"turn law {k} (quarter turns): {d['took']:.1f} s, wrong way {d['wrong_way']:.1f}, beyond {d['over']:.1f}, sweeps {d['sweeps']:.2f}, arrived {d['arrived']} of {d['n']}"
@@ -150,17 +163,19 @@ def main() -> int:
     parser.add_argument("--robots", type=int, default=24)
     parser.add_argument("--one", help="only this version's figures, no verdict")
     parser.add_argument("--json", type=Path)
+    parser.add_argument("--first", type=int, default=delay_proof.FIRST, help="the first robot's number: others than those a version was made on")
     args = parser.parse_args()
     began = time.time()
     if args.one:
-        one = played(args.one, args.robots)
-        print("\n".join(told(one, one, verdict(one, one)).split("\n")[4 + 9:-2]))
+        one = played(args.one, args.robots, args.first)
+        v = verdict(one, one)
+        print("\n".join(told(one, one, v).split("\n")[4 + len(v["lines"]):-2]))
         if args.json:
             args.json.parent.mkdir(parents=True, exist_ok=True)
             args.json.write_text(json.dumps({k: x for k, x in one.items() if k != "rows"}, indent=1, default=float) + "\n", encoding="utf-8", newline="\n")
         print(f"{time.time() - began:.0f} s")
         return 0
-    old, new = played(args.old, args.robots), played(args.new, args.robots)
+    old, new = played(args.old, args.robots, args.first), played(args.new, args.robots, args.first)
     v = verdict(old, new)
     print(told(old, new, v))
     print(f"{time.time() - began:.0f} s")

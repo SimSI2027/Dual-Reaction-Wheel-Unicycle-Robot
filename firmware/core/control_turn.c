@@ -187,6 +187,11 @@ static const float CURVE_RATE[DRIVE_VARIANTS] = {0.0f, 20.0f, 30.0f, 30.0f}; /* 
 #define KEEP_GIVES      4.0f    /* deg off at which the heading hold takes over, with its bursts, and lets them down */
 #define READY_OVER      10.0f   /* A + B the way a drive will wind it further: from this on the drive lets them down first (2.6.0; until then from 40 a wheel) ... */
 #define READY_TO        -10.0f   /* ... to this ... */
+#define READY_PACE      35.0f   /* ... at so many units a second at most, coming on and going off within READY_RAMP. (2.6.1. 2.6.0 made them ready as fast as the
+                                   tyre holds, 85 in 0.06 s, as a turn winds: the body twisted at 100 to 120 deg/s2 for that second, and a drive's beginning
+                                   was rougher than 2.5.0's, 110 against 86 deg/s2 in the room's run 2. At this pace it is 93, and one dash in ten waits
+                                   1.5 s for it, not 1.2.) */
+#define READY_RAMP      0.2f    /* s */
 #define READY_DEEP      55.0f   /* ... and wheels deeper than this on the other side ... */
 #define READY_DEEP_TO   40.0f   /* ... up to this ... */
 #define READY_CALM      3.0f    /* counts a tick: a wheel that rocks no faster than this stands (until 2.5.0: 1; after the catch it rocks at 1 to 2, and the first
@@ -357,6 +362,7 @@ static struct {
     bool  quick;                /* this wind-up is as fast as the standing tyre holds, and the gyro watches */
     float holds;                /* units/s of A + B this floor's standing tyre holds: learned, and kept */
     float wind_now;             /* units/s this wind-up goes at */
+    float pace, ramp;           /* ... at most, and the seconds in which it comes on and goes off */
     float goes;                 /* deg/s the body goes with the push, smoothed */
     float crept;                /* deg the body crept back for a unit let down after a turn: learned */
     float costs;                /* what a sweep cost the wheels, as a share of what the law's own tyre says: learned from every whole sweep */
@@ -655,9 +661,11 @@ static void carry(float from, float to, float fastest)
     t.seconds = fmaxf(0.3f, 1.5f * fabsf(to - from) / fastest);
 }
 
-/* 2.6.0: the same as fast as the standing tyre holds, for a turn that was asked for. */
-static void carry_quick(const view_t *v, float from, float to)
+/* 2.6.0: the same as fast as the standing tyre holds, for a turn that was asked for; 2.6.1: or at a pace of its own, for a dash's wheels. */
+static void carry_paced(const view_t *v, float from, float to, float fastest, float ramp)
 {
+    t.pace = fastest; /* no faster than this, and no faster than this floor held */
+    t.ramp = ramp;
     t.from = from;
     t.to = to;
     t.way = 0.0f;
@@ -665,9 +673,11 @@ static void carry_quick(const view_t *v, float from, float to)
     t.wind_now = 0.0f;
     t.goes = 0.0f;
     t.eased = t.eased_s = 0.0f;
-    t.seconds = fabsf(to - from) / t.holds + WIND_RAMP;
+    t.seconds = fabsf(to - from) / fminf(t.holds, t.pace) + ramp;
     (void)v;
 }
+
+static void carry_quick(const view_t *v, float from, float to) { carry_paced(v, from, to, HOLD_FLIGHT, WIND_RAMP); }
 
 static float carried_quick(const view_t *v)
 {
@@ -677,17 +687,18 @@ static float carried_quick(const view_t *v)
     t.goes += SLIP_CALM * (-up * v->att->turn_rate - t.goes);
     const float eases = fminf(1.0f, fmaxf(SLIP_LEAST, 1.0f - (t.goes - SLIP_FROM) / (SLIP_RATE - SLIP_FROM)));
     const float rolls = fminf(1.0f, fmaxf(SW_ROLLS, 1.0f - (fabsf(v->drive_calm) - SW_CALM) / 3.0f)); /* a rolling tyre holds little: wait */
-    const float left = fmaxf(0.0f, (t.to - t.plan) * up), slew = HOLD_FLIGHT / WIND_RAMP; /* the aim may move, also to behind where it is */
-    t.wind_now = towards(t.wind_now, fminf(t.holds * eases * rolls, sqrtf(2.0f * slew * left)), slew * DT);
+    const float left = fmaxf(0.0f, (t.to - t.plan) * up), slew = t.pace / t.ramp; /* the aim may move, also to behind where it is */
+    t.wind_now = towards(t.wind_now, fminf(fminf(t.holds, t.pace) * eases * rolls, sqrtf(2.0f * slew * left)), slew * DT);
     t.eased += eases * DT;
     t.eased_s += DT;
     if (left <= t.wind_now * DT || left < 0.25f) {
         if ((t.to - t.plan) * up > 0.0f) { t.plan = t.to; }
         t.wind_now = 0.0f;
         t.way = 1.0f;
-        /* what this floor held: kept, and tried a little faster the next time */
-        if (fabsf(t.to - t.from) > SLIP_COUNTS && t.eased_s > 0.0f) {
-            t.holds += SLIP_LEARNS * (fminf(HOLD_FLIGHT, SLIP_BOLDER * t.holds * t.eased / t.eased_s) - t.holds);
+        /* what this floor held: kept, and tried a little faster the next time. One that went at a gentler pace of its own says something only
+           if the tyre slipped even so. */
+        if (fabsf(t.to - t.from) > SLIP_COUNTS && t.eased_s > 0.0f && (t.pace >= t.holds || t.eased < 0.9f * t.eased_s)) {
+            t.holds += SLIP_LEARNS * (fminf(HOLD_FLIGHT, SLIP_BOLDER * fminf(t.holds, t.pace) * t.eased / t.eased_s) - t.holds);
             t.holds = fmaxf(HOLD_LEAST, t.holds);
         }
     } else {
@@ -1048,7 +1059,7 @@ static bool readies(const view_t *v)
 {
     if (variant_drive() == 0u || v->joy.drive_target == 0 || t.by_angle || t.by_key || !(v->features & 2u)) { t.readying = false; }
     else if (!t.readying && !t.steering && fabsf(v->drive_calm) < READY_CALM) {
-        /* 2.6.0: by what the dash will do to them, and as fast as the standing tyre holds. Rolling winds A + B one way, by 30 to 50 units in a dash of
+        /* 2.6.0: by what the dash will do to them, while the tyre stands and holds (2.6.1: at READY_PACE). Rolling winds A + B one way, by 30 to 50 units in a dash of
            4 s, and getting up to speed takes the two wheels 40 to 55 apart. Wheels that begin more than READY_OVER on the side rolling winds them to
            are at their limit before the dash is over (the catch leaves 30 to 80 there: 3 of 10 first dashes ended early), and wheels deep on the other
            side are there in its first second. (Until 2.5.0: only from 40 a wheel on, and slowly, 2 s and more.) */
@@ -1060,7 +1071,7 @@ static bool readies(const view_t *v)
             t.kept = false;
             t.ready_ticks = 0;
             t.plan = v->common;
-            carry_quick(v, v->common, side * to);
+            carry_paced(v, v->common, side * to, READY_PACE, READY_RAMP);
             enter(BLEEDING);
         }
     }

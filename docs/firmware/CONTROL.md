@@ -15,12 +15,13 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
-## 2.6.0: what it does differently (F10)
+## 2.6.1: what it does differently (F10)
 
 Made from the model fitted to flights 1 and 2 ([F10-LOG](F10-LOG.md), [the fit](../research/data-pack/results/flights-1-2-fit.md)); the numbers are
 from `python firmware/scripts/decide.py` (flight 3's four runs in the owner's room and on the open floor, 48 robots, 2.5.0 beside it with the same
-robots and random numbers). 2.6.0 has not run on the robot. Home, the wall, the start and every stop are 2.5.0's, untouched. The rules:
-[CT-11 and CT-12, 2.6.0](../firmware-spec/03-control.md).
+robots and random numbers). 2.6.1 has not run on the robot. (2.6.0, built an hour before it in the same session, is the same but for the dash's
+readying, which it did as fast as a turn winds; it was never written either.) Home, the wall, the start and every stop are 2.5.0's, untouched. The
+rules: [CT-11 and CT-12, 2.6.0 and 2.6.1](../firmware-spec/03-control.md).
 
 - **A turn begins at once.** Wheels that can pay for the sweep sweep in the tick the order comes; wheels that are short first go faster (the soft
   sweep up to 120 °/s with ramps as much longer, so the push is no harder), and only what is then missing is wound, as fast as the standing tyre holds
@@ -31,22 +32,25 @@ robots and random numbers). 2.6.0 has not run on the robot. Home, the wall, the 
 - **After its sweep a turn lets its wheels down to 50, at once**, and plans the sweep beyond by what that takes the body back (3 to 5°, half a
   second to a second). That is the price of beginning at once: the second the wheels need on the tyre is spent after the turn and no longer before
   it, and the drive or the turn that follows finds wheels it can use.
-- **A dash makes its wheels ready** when it is asked for, in half a second: 2.5.0 did so only from 40 a wheel, slowly, and never before a run's first
-  dash. Steering holds against the rolling wheel up to 66 (62).
+- **A dash makes its wheels ready** when it is asked for, gently (35 units a second, on and off within 0.2 s): 2.5.0 did so only from 40 a wheel
+  and never before a run's first dash. One dash in four stands for it, half a second to a second and a half. Steering holds against the rolling
+  wheel up to 66 (62).
 - **Standing**: wheels are let down only beyond 75 either way, and a trim takes them to 30 at most, on both sides (2.5.0's trim took them to where
   its let-down began; the two took turns for as long as the body stood 3° off, and the law's own sweep never came). It is no calmer for it: the
   heading moves 1.5 to 2.3° in 4 s of standing, as 2.5.0's.
 
-| On the fitted model, 48 robots | 2.5.0 | 2.6.0 |
+| On the fitted model, 48 robots | 2.5.0 | 2.6.1 |
 |---|---|---|
-| Wait before a turn moves, runs 1 to 4 | 1.06, 2.18, 2.32, 2.95 s | 0.21, 1.21, 0.71, 1.31 s |
+| Wait before a turn moves, runs 1 to 4 | 1.06, 2.18, 2.32, 2.95 s | 0.21, 1.10, 0.68, 1.35 s |
 | Turns that move within half a second | 5 in 100 | 66 in 100 |
 | The wrong way before a turn (the middle; one in ten) | 3.0°; 9.6° | 0.2°; 7.7° |
 | A soft quarter turn goes beyond | 1.3° | 4.6°, and comes back |
-| Dashes that end early, wheels spent | 93 of 432 | 33 of 432 |
+| Dashes that end early, wheels spent | 93 of 432 | 30 of 432 |
+| Wait before a dash rolls, runs 2 to 4 | 0.55, 0.53, 0.54 s | 0.72, 0.55, 0.75 s |
+| A drive's beginning, jolt, runs 2 to 4, °/s² | 102, 102, 98 | 98, 100, 93 |
 | Whole runs in the room | 187 of 192 | 192 of 192 |
 | After 24 turns | 0.7°, 1 cm | 1.0°, 1 cm |
-| A turn's jolt, runs 1 to 4, °/s² | 292, 205, 227, 200 | 286, 198, 206, 198 |
+| A turn's jolt, runs 1 to 4, °/s² | 292, 205, 227, 200 | 286, 195, 202, 197 |
 
 **Not proven**: all of it on the robot. The fit has one held-out run. What the tyre does under a let-down right after a sweep was not flown by
 either flight in this form (flight 1's laws 1 and 2 let everything down slowly and went 6 to 12° beyond; this lets down half as much, quickly, and

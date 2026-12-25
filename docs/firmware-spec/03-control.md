@@ -110,7 +110,7 @@ From the data pack and its model; each point shapes a requirement below.
   and 15 s after the last jerk 0 and 3 of 360 are still more than 15° off; on the way 22 and 13 of 360 were (2.0.4's bursts: 2 and 0), because wheels
   that are full on one side must be wound up first, and that takes the body further off before the sweep brings it back. That is the price of a
   heading that comes back to where it was.
-- **CT-11 and CT-12, 2.6.0 (F10, from the model fitted to flights 1 and 2): a turn begins at once.** *Where this differs from what is above and
+- **CT-11 and CT-12, 2.6.0 and 2.6.1 (F10, from the model fitted to flights 1 and 2): a turn begins at once.** *Where this differs from what is above and
   below, this holds.* The fitted tyre ([flights-1-2-fit](../research/data-pack/results/flights-1-2-fit.md)) holds 106 units a second of A + B while
   the drive wheel stands, and the body creeps 0.05 to 0.07° for a unit wound, whatever the speed. So, for **a turn that was asked for** (command `10`,
   either turning law; a sweep of the law's own stays as 2.5.0 made it):
@@ -133,13 +133,15 @@ From the data pack and its model; each point shapes a requirement below.
   the let-down began, the two took turns, and the law's own sweep did not come). Standing wheels are let down only beyond 75 of A + B, either way, to
   67 (2.5.0: towards what suits the next drive, 30 units and 2° after every turn to one side). A trim that begins a degree off the course was tried
   and is not in it.
-  **A dash** (drive laws 1 to 3) makes its wheels ready when it is asked for, as fast as the tyre holds, while the wheel still stands (rocking up to
-  3 counts a tick counts as standing): from more than 10 of A + B on the side rolling will wind them further down to 10 on the other side, and from
+  **A dash** (drive laws 1 to 3) makes its wheels ready when it is asked for, while the wheel still stands (rocking up to 3 counts a tick counts as
+  standing), **at 35 units a second at most, on and off within 0.2 s** (2.6.1; 2.6.0 did it as fast as a turn winds, 85 in 0.06 s, and the body
+  twisted at 100 to 120 °/s² for that second: a drive's beginning was rougher than 2.5.0's): from more than 10 of A + B on the side rolling will wind them further down to 10 on the other side, and from
   more than 55 on the other side up to 40. The side is the flights' (forward winds A + B up) until the run has learned its own. Steering holds
   against a rolling wheel up to a wheel speed of **66** (62 until now), so a dash ends for spent wheels 4 units later.
-  Simulated on the fitted model, 48 robots, flight 3's four runs in the owner's room ([F10-LOG](../firmware/F10-LOG.md), part 4): the wait before
-  a turn moves is 0.21, 1.21, 0.71 and 1.31 s by run (2.5.0: 1.06, 2.18, 2.32, 2.95); 33 of 432 dashes end early for spent wheels (93); 192 of 192
-  runs whole (187); a soft quarter turn goes 4.6° beyond and comes back (1.3°).
+  Simulated on the fitted model, 48 robots, flight 3's four runs in the owner's room, 2.6.1 ([F10-LOG](../firmware/F10-LOG.md), part 4): the wait
+  before a turn moves is 0.21, 1.10, 0.68 and 1.35 s by run (2.5.0: 1.06, 2.18, 2.32, 2.95); 30 of 432 dashes end early for spent wheels (93); 192 of
+  192 runs whole (187); a soft quarter turn goes 4.6° beyond and comes back (1.3°); a dash waits 0.72, 0.55 and 0.75 s before it rolls (0.55, 0.53,
+  0.54).
 - **CT-12 Turns.** *(2.1.0, CD-41, [S30-LOG](../firmware/S30-LOG.md) C1)* **A turn by angle is one sweep, or the fewest equal ones the wheels can pay for.** First both wheels are run up slowly the other way
   while the tyre holds (at most 124 of common speed, 62 each, less what the balance needs apart, and they make way when it needs more); then one S-shaped sweep takes them through zero to the other side: 0.24 s up to 120 to 132 °/s, 0.28 s down,
   a small one quicker; then they are let down gently, to where the heading comes right; if the body comes back 1° past that and still moves, the let-down ends there. In every phase: near 76 *(2.1.1, [F5-LOG](../firmware/F5-LOG.md); was 70)* no wheel is driven further, to

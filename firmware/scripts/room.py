@@ -52,7 +52,10 @@ def prepare(library: str) -> None:
 def figures(rec, i0: int, i1: int, sent: list, told: list) -> dict:
     """silk.py's figures of a simulated run, from windows as the black box cuts them. F10: a turn's window begins where the firmware's own black box
     begins it, half a second before the SWEEP, not before the order: until then a version that wound its wheels up first (2.5.0: 1.4 to 2.9 s) was
-    measured while it stood, and one that swept at once (flight 2's, 2.6.0) while it swept."""
+    measured while it stood, and one that swept at once (flight 2's, 2.6.0) while it swept. **A drive's window likewise** (2.6.1): from half a second
+    before the firmware's own drive moment, the tick its plan begins to roll, not from the order. A dash that makes its wheels ready first stands
+    for up to a second and more after the order, and a robot that stands rocks front to back at 110 to 180 deg/s2 by this measure, three times what it
+    does rolling: cut at the order, the figure counted the wait as jolt. The wait is told beside it (waits: drive)."""
     truth, cmd, counts = np.array(rec.truth), np.array(rec.cmd, float), np.array(rec.counts, float)
     yaw = truth[:, 2]
 
@@ -76,6 +79,9 @@ def figures(rec, i0: int, i1: int, sent: list, told: list) -> dict:
     swept = [t for t, kind in rec.notes.get("moments", []) if kind == 3]
     if swept:
         moments = [m for m in moments if m[0] != "turn"] + [("turn", t) for t in swept]
+    rolled = [t for t, kind in rec.notes.get("moments", []) if kind == 5]
+    if rolled:
+        moments = [m for m in moments if m[0] != "drive"] + [("drive", t) for t in rolled]
     moments += [("bump", t) for t, what, _, _ in told if what == 2]
     out = {kind: [] for kind in ("start", "turn", "drive", "bump", "end")}
     out["start"].append(silk.moment(rows(i0 * silk.DT, i0 * silk.DT + 2.0)))
