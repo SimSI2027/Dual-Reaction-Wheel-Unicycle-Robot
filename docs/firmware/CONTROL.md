@@ -27,7 +27,7 @@ rules: [CT-11 and CT-12, 2.6.0 and 2.6.1](../firmware-spec/03-control.md).
   sweep up to 120 °/s with ramps as much longer, so the push is no harder), and only what is then missing is wound, as fast as the standing tyre holds
   (85 units a second of A + B; 2.5.0: gently, and always 40 "towards what suits the next drive").
 - **The gyro watches the tyre.** While wheels are wound or let down the body's rate with the push eases the speed, from 8 °/s on down to 15 % at
-  24 °/s, and what a floor allowed is kept for it. On a floor that holds half as well, the wind-up goes the wrong way by 7° in one case in ten
+  24 °/s, and what a floor allowed is kept for it. On a floor that holds half as well, the wind-up goes the wrong way by 8° in one case in ten
   (2.5.0 there: 18°).
 - **After its sweep a turn lets its wheels down to 50, at once**, and plans the sweep beyond by what that takes the body back (3 to 5°, half a
   second to a second). That is the price of beginning at once: the second the wheels need on the tyre is spent after the turn and no longer before
@@ -42,8 +42,8 @@ rules: [CT-11 and CT-12, 2.6.0 and 2.6.1](../firmware-spec/03-control.md).
 | On the fitted model, 48 robots | 2.5.0 | 2.6.1 |
 |---|---|---|
 | Wait before a turn moves, runs 1 to 4 | 1.06, 2.18, 2.32, 2.95 s | 0.21, 1.10, 0.68, 1.35 s |
-| Turns that move within half a second | 5 in 100 | 66 in 100 |
-| The wrong way before a turn (the middle; one in ten) | 3.0°; 9.6° | 0.2°; 7.7° |
+| Turns that move within half a second | 5 in 100 | 67 in 100 |
+| The wrong way before a turn (the middle; one in ten) | 3.0°; 9.6° | 0.2°; 8.3° (after a dash 3 to 5° in the middle) |
 | A soft quarter turn goes beyond | 1.3° | 4.6°, and comes back |
 | Dashes that end early, wheels spent | 93 of 432 | 30 of 432 |
 | Wait before a dash rolls, runs 2 to 4 | 0.55, 0.53, 0.54 s | 0.72, 0.55, 0.75 s |
