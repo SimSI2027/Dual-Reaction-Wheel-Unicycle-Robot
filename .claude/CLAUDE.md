@@ -155,7 +155,7 @@ are about the bike; for the unicycle:
   start by itself back as they were and goes on. **Losing the window's focus does not end a flight**: the window's loop keeps the dead-man alive (a frozen app still ends the run), and Space is taken from the
   whole PC as the emergency stop while the window is not in front. Outside a flight focus loss stops as ever. **Battery**: arming from 23.1 V; the app ends no run for the battery, it says "battery low" once
   and flies on; the robot's own stop (22.2 V for 5 s) stays. Never `62` with another argument.
-- **Open firmware 2.5.0, "Come home", and the keys on a flight day** (the owner's order F9, 2026-12-24; 2.5.0 is built and not yet on the robot; 2.6.1, F10, is built for flight 3 and has the same frames). Behind the same experimental
+- **Open firmware 2.5.0, "Come home", and the keys on a flight day** (the owner's order F9, 2026-12-24; 2.6.1, F10, has the same frames and is on the robot since flight 3). Behind the same experimental
   setting and after a version 2.5.0 or later was read in the same connection, the app may also send the one frame `79 78 64 00 00` (**come home**: the firmware itself holds the place
   and the direction in which the hands let go, turns towards it, drives there and turns to that direction): only in a supervised run, with the stick released, by the button
   "Come home" or as a step of a flight pattern; every stop holds, and a direction key ends it. Never `64` with another argument.
@@ -209,7 +209,7 @@ are about the bike; for the unicycle:
   an outgoing Bluetooth port.
 - Listen with `stm32bc uni monitor <COM port or address>` (never writes), or
   `stm32bc uni-listen <port> --link usb|bt`.
-- **The robot's firmware is the open 2.4.0** (written on flight 2, 2026-12-24; before it 2.3.0, flight 1, 2.1.1, bench day 8, 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next (2.6.1 is built for flight 3, 2.5.0 is the second choice), with its checksum, is in the ledger, and each write still
+- **The robot's firmware is the open 2.6.1** (written on flight 3, 2026-12-25; before it 2.4.0, flight 2, 2.3.0, flight 1, 2.1.1, bench day 8, 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next, with its checksum, is in the ledger, and each write still
   needs the owner's approval on the day: from F7 on the one typed sentence that approves the flight day and everything in its plan.
 - **The owner's stop at the robot is Space on a wireless keyboard** (owner, 2026-12-23); there is no game controller. Plans and checklists say Space, never a controller's button.
 - **Runs are made without the USB cable** (owner, 2026-12-21: the cable causes most of the twist). USB is plugged in only to write firmware; the plug is changed only with the switch off,
