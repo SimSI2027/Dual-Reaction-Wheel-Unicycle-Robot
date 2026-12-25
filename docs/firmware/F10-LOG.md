@@ -91,3 +91,43 @@ Tests: `tests/host/test_control.c` has 2.6.0's own (a turn whose wheels can pay 
 wheels that are short are wound at 70 to 110 units a second on a tyre that holds; on one that slips the wind-up eases while the body runs with it and
 the next one there begins gentler; a dash's wheels are ready within a second, from either side, and untouched in between; standing wheels at 60 stay,
 at 100 come down to 67; a trim ends at 30). Model acceptance M1 to M21 and the replays pass; the quick suite passes.
+
+## 4. The decision
+
+`python firmware/scripts/decide.py --old 2.5.0 --new 2.6.0 --robots 48` (it prints the rule and its verdict): the same 48 robots, the same random numbers, flight 3's four runs in the room and
+on the open floor, on the fitted model.
+
+| The owner's rule | 2.5.0 | 2.6.0 | |
+|---|---|---|---|
+| **better**: the wait before a turn, by run | 1.06, 2.18, 2.32, 2.95 s | **0.21, 1.21, 0.71, 1.31 s** | yes |
+| turns that move within half a second | 5 in 100 | 66 in 100 | |
+| **better**: dashes that end early, wheels spent | 93 of 432 (22 %) | **33 of 432 (8 %)** | yes |
+| no worse: a turn's jolt, run 1 (rms, peak) | 292, 778 deg/s² | 286, 752 | yes |
+| runs 2 to 4 | 205, 227, 200 | 198, 206, 198 | yes |
+| no worse: after 24 turns, direction | 0.7° (worst 3.8) | 1.0° (worst 3.3) | yes, within 0.5° |
+| place | 1 cm (worst 5) | 1 cm (worst 4) | yes |
+| no worse: home, runs 2 to 4 | 3, 2, 2 cm (worst 0.84, 0.14, 0.55 m); 1.3, 0.9, 1.0° | 2, 2, 2 cm (worst 0.13, 0.08, 0.13 m); 0.8, 1.0, 1.2° | yes |
+| whole runs in the room (at least 9 of 10) | 187 of 192 | **192 of 192** | yes |
+
+**2.6.0 flies.** Every line of the rule holds, so nothing had to be weighed.
+
+| | File (`python firmware/scripts/fill_and_build.py`) | Bytes | SHA-256 | Commit |
+|---|---|---|---|---|
+| **2.6.0, for flight 3** | `build/bench-day-6/open-firmware-2.6.0-whole-chip.bin` | 111,224 | `90183cd308a4aa0b61169027c392fd958f87dbcfdfcf0e895dc054cb946f72e1` | `d53eb91` |
+| 2.5.0, the second choice | `build/bench-day-6/open-firmware-2.5.0-whole-chip.bin` (built from its commit) | 108,372 | `22d92c51a862f836dcba3b595b029f71f039c036a469d34a799088c020df9130` | `9bfa8b3` |
+
+`fill_and_build.py`: GO; on the emulated chip, with the sensor 8.1 ms late, 2.6.0 confirmed itself lying down, stood 20 s, took a push, drove and
+stopped. `quick_suite.py` passes in 8.5 minutes; `delay_proof.py` is made again for these sources (no fall, no stop by the firmware with the sensor up
+to 10 ms late).
+
+What the table does not show, and the owner should know before he looks at it on the floor:
+- **The turn goes beyond and comes back**: 4.6° in the middle for a soft quarter turn, 3.1° for a brisk one (2.5.0: 1.3 and 1.7°), back within half a
+  second to a second while the wheels come down. Before the turn nothing goes the wrong way any more (0.2° in the middle; 2.5.0: 3.0°).
+- **"Within 0.5 s" holds for run 1 and for two turns in three overall, not for a turn after a dash**: there the middle is 0.7 to 1.3 s (2.5.0: 2.2 to
+  2.9), one in ten waits 1.8 s or more, the longest 4.0 s (4.6).
+- **One sweep**: 1.11 sweeps for a soft quarter turn on the open floor (2.5.0: 1.21); in the room's square 1.5 (1.3): after a dash a second, small
+  sweep for the last degrees is more common than before.
+- **Standing is no calmer**: the heading moves 1.5 to 2.3° in four seconds of standing (2.5.0: 1.5 to 2.8).
+- **Dashes that run their whole 4 s go further**: in the square 6 touches of a wall in 48 runs (2.5.0: none; its dashes ended early instead). Each
+  was felt and answered as 2.5.0 answers a wall, and all 48 runs are whole.
+- On a floor that holds half as well: the wait is 0.21 s in the middle (2.5.0: 1.55), one wind-up in ten goes 7° the wrong way (18°).
