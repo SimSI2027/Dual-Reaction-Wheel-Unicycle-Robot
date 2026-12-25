@@ -50,7 +50,9 @@ def prepare(library: str) -> None:
 
 
 def figures(rec, i0: int, i1: int, sent: list, told: list) -> dict:
-    """silk.py's figures of a simulated run, from windows as the black box cuts them."""
+    """silk.py's figures of a simulated run, from windows as the black box cuts them. F10: a turn's window begins where the firmware's own black box
+    begins it, half a second before the SWEEP, not before the order: until then a version that wound its wheels up first (2.5.0: 1.4 to 2.9 s) was
+    measured while it stood, and one that swept at once (flight 2's, 2.6.0) while it swept."""
     truth, cmd, counts = np.array(rec.truth), np.array(rec.cmd, float), np.array(rec.counts, float)
     yaw = truth[:, 2]
 
@@ -71,6 +73,9 @@ def figures(rec, i0: int, i1: int, sent: list, told: list) -> dict:
             spans.append((t, t + 60.0))
     asked.sort(key=lambda m: m["t"])                                  # as silk.py has a flight's: busy from each move to the next one, and from "Come home" on
     spans = [(a["t"], b["t"]) for a, b in zip(asked, asked[1:])] + [(asked[-1]["t"], asked[-1]["t"] + 6.0)] * bool(asked) + [s for s in spans if s[1] - s[0] == 60.0]
+    swept = [t for t, kind in rec.notes.get("moments", []) if kind == 3]
+    if swept:
+        moments = [m for m in moments if m[0] != "turn"] + [("turn", t) for t in swept]
     moments += [("bump", t) for t, what, _, _ in told if what == 2]
     out = {kind: [] for kind in ("start", "turn", "drive", "bump", "end")}
     out["start"].append(silk.moment(rows(i0 * silk.DT, i0 * silk.DT + 2.0)))

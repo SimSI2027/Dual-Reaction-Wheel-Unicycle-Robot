@@ -418,6 +418,8 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
             rec.behind.append(box[10])
             if box[3]:
                 rec.told.append((t, box[3], box[4], box[5]))
+            if box[8]:
+                rec.notes.setdefault("moments", []).append((t, box[8]))   # what the black box would keep from this tick on (BB_KIND_: 3 a turn's sweep, 5 a drive)
         if len(usb) == 39 and usb[2] == 0xF2:
             rec.balance_roll.append((t, int.from_bytes(usb[14:16], "big", signed=True) / 100))
 
