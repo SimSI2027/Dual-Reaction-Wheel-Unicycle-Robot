@@ -684,52 +684,6 @@ def m22(fw, check):
     worst_of(check, "furthest from home after \"come home\"", found, "m")
 
 
-M23_TEACH = 4      # quarter turns, left and right in turn, before the judged ones
-M23_SIZES = (0.35, 1.0, 1.5)   # of worlds.FLOWN's roll part: the three flight days were 0.4, 1.1 and 1.3
-
-
-def m23_runs(fw, sizes=M23_SIZES, plants=PLANTS) -> list[tuple[float, float, float, bool, str]]:
-    """(roll believed but not there after a quarter turn, deg, mean of the judged turns; the sensor's part; what the firmware says it learnt; whole; which)."""
-    out = []
-    for variant in plants:
-        for size in sizes:
-            p = worlds.parameters(variant)
-            p["sense"]["cross"] = [worlds.FLOWN[0] * size, worlds.FLOWN[1]]
-            p["sense"]["cross"][1] = worlds.KNOWN[1]             # the pitch's part as the board file has it: this test is about the roll's, which is learnt
-            p["sense"]["known"] = list(worlds.KNOWN)             # what board_config.h has from 2.8.0 on; an older firmware is told nothing
-            turns = [90 if i % 2 == 0 else -90 for i in range(M23_TEACH + 6)]
-            steps = [{"stand": 4}, {"law": 17}, *(x for deg in turns for x in ({"turn": deg}, {"stand": 3})), {"stand": 2}]
-            scn = {"title": "the sensor's halves do not fit", "duration_s": 150.0, "robot": {},
-                   "actions": [{"at": 6.0, "do": "start"}, {"at": 6.0, "do": "hold", "value": False},
-                               {"at": 6.5, "do": "room", "long": 8.0, "wide": 8.0, "hard": scenario.HARD_WALL}, {"at": 7.0, "do": "pattern", "steps": steps}]}
-            rec = scenario.play(fw, scn, stop_after_run=1.0, params=p, seed=variant)
-            asked = [(t, deg) for t, name, deg in rec.notes.get("sent", []) if name == "turn_by"]
-            off = lambda t: rec.estimate[min(len(rec.t) - 1, round(t / scenario.DT))][0] - rec.truth[min(len(rec.t) - 1, round(t / scenario.DT))][0]
-            left = [(off(t + 2.2) - off(t - 0.05)) * (1 if deg > 0 else -1) for t, deg in asked[M23_TEACH:]]
-            learnt = next((a / 1e4 for t, what, a, _ in reversed(rec.told) if what == 11), 0.0)
-            whole = rec.notes.get("pattern_state", {}).get("ended", ("", 0, 0))[0] == "whole"
-            out.append((sum(left) / len(left) if left else math.inf, p["sense"]["cross"][0], learnt, whole, f"plant {variant}, {size:.2f} of the flown misfit"))
-    return out
-
-
-def m23(fw, check):
-    """Flights 1 to 3 (data pack results/restless.md): after every turn the robot believed a roll that was not there, by the turn's direction: 0.3 to 2 per cent
-    of the angle turned, another size on each day; the reaction wheels ran apart on it and the drive wheel left its place by 5 to 10 cm. The sensor's two halves
-    do not fit as board_config.h said. Here: robots whose sensor reads 0.4, 1.2 and 1.8 per cent of a turn as roll (the flown sensor, worlds.FLOWN, at 0.35, 1 and
-    1.5 times its size; the board file has the size of flight 3) make ten quarter turns, left and right in turn. After the first four, the roll that a turn leaves 2.2 s after it was asked for must be
-    under 0.15 deg on average over all robots and under 0.3 deg on each (2.7.0: 0.34 on average, up to 0.7; 2.8.0: 0.05, up to 0.16), and
-    what the board file has and the firmware says it learnt on top (note 11) within 0.4 per cent of the sensor's. All runs whole."""
-    runs = m23_runs(fw)
-    for left, cross, learnt, whole, which in runs:
-        check.ok(whole, f"{which}: the pattern is played to its end")
-        check.ok(abs(left) <= 0.3, f"{which}: {left:+.2f} deg of roll left by a quarter turn")
-        check.ok(abs(learnt + cross - worlds.FLOWN[0]) <= 0.004, f"{which}: with what the board file has it knows {100 * worlds.FLOWN[0] - 100 * learnt:.2f} per cent, the sensor has {100 * cross:.2f}")
-    mean = sum(abs(r[0]) for r in runs) / len(runs)
-    check.ok(mean <= 0.15, f"{mean:.2f} deg of roll left by a quarter turn, on average")
-    check.say(f"{mean:.2f} deg of roll left by a quarter turn on average over {len(runs)} robots; what was learnt is off by {100 * max(abs(r[2] + r[1] - worlds.FLOWN[0]) for r in runs):.2f} per cent of a turn at most")
-    worst_of(check, "roll left by a quarter turn", [(abs(r[0]), r[4]) for r in runs], "deg")
-
-
 M20_SETS = 20      # sets of noise for every plant and direction: 360 runs a floor
 # Runs of 2.0.4 that fell or ended up more than 15 deg away, of 360, on this model: `python firmware/tests/model/acceptance.py --m20 2.0.4` (F5)
 M20_OF_204 = {0.5: 2, 1.0: 0}
@@ -1237,7 +1191,6 @@ TESTS = {
     "M20": (m20, "control", "jerked round the same way again and again: the heading holds (CT-11, Q34)"),
     "M21": (m21, "control", "turns with a let-down that follows the floor (Q41; off in every other build)"),
     "M22": (m22, "control", "come home stops at home, though the balance point moves as it sets out (flight 3)"),
-    "M23": (m23, "control", "a turn leaves no roll that is not there, though the sensor's halves fit otherwise than on the bench (flights 1 to 3)"),
     "ATT": (att, "", "the attitude filter on the recorded runs"),
     "R5": (r5, "control", "balance-point estimate on recorded runs"),
     "R6": (r6, "control", "calibration waiting for calm, on recorded runs"),

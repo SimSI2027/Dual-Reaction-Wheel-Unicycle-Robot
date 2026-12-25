@@ -25,8 +25,8 @@ int main(void)
     CHECK_EQ(BOARD_IMU_ROLL_SIGN, -1);
     CHECK_EQ(BOARD_IMU_PITCH_AXIS, 0);
     CHECK_EQ(BOARD_IMU_PITCH_SIGN, -1);
-    CHECK_EQ(BOARD_IMU_MISFIT_ROLL_CD, 249); /* bench day 6 (S25): 220; flights 1 to 3 (F12, CT-26): 0.29 deg more */
-    CHECK_EQ(BOARD_IMU_MISFIT_PITCH_CD, -119); /* bench day 6: -50; flights 1 to 3: 0.69 deg more */
+    CHECK_EQ(BOARD_IMU_MISFIT_ROLL_CD, 220); /* bench day 6 (S25) */
+    CHECK_EQ(BOARD_IMU_MISFIT_PITCH_CD, -50);
     CHECK_EQ(BOARD_IMU_DELAY_US_MOST, 10000);
 
     /* schematic */

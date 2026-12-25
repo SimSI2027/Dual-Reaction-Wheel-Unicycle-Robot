@@ -36,6 +36,7 @@ VERSIONS = {
     "2.6.0": ("d53eb91", "90183cd308a4aa0b61169027c392fd958f87dbcfdfcf0e895dc054cb946f72e1", None),
     "2.6.1": ("4cd055b", "b98c12c5ad35464bad7720dceabb804e931efb4f4411501c00fa724bcbab2f9c", "25 December 2026"),
     "2.7.0": ("9d8bedf", "47d4fa6b18339f7d95e3159626f6663fe0f9ea44254c091713f46697ba810a56", None),
+    "2.8.0": ("1dab46e", "aeaafd0889298394cfcdd42a1088e446495174f7eed7bdaa1ab267d463a45256", None),   # F12's candidate: not chosen for flight 4, not in main (F12-LOG)
 }
 # What the plans call the laws aboard (command 63), by the first version that has them: (turning 0 to 3, driving 0 to 3). CONTROL.md, spec CT-22.
 LAWS = {
