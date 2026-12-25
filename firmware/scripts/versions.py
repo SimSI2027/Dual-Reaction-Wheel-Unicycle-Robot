@@ -34,7 +34,8 @@ VERSIONS = {
     "2.4.0": ("d1356f7", "3d77bf19032c338fecede21a1c11a64d982ead15b075fc0427764b5b969c7f1d", "24 December 2026"),
     "2.5.0": ("9bfa8b3", "22d92c51a862f836dcba3b595b029f71f039c036a469d34a799088c020df9130", None),
     "2.6.0": ("d53eb91", "90183cd308a4aa0b61169027c392fd958f87dbcfdfcf0e895dc054cb946f72e1", None),
-    "2.6.1": ("4cd055b", "b98c12c5ad35464bad7720dceabb804e931efb4f4411501c00fa724bcbab2f9c", None),
+    "2.6.1": ("4cd055b", "b98c12c5ad35464bad7720dceabb804e931efb4f4411501c00fa724bcbab2f9c", "25 December 2026"),
+    "2.7.0": ("9d8bedf", "47d4fa6b18339f7d95e3159626f6663fe0f9ea44254c091713f46697ba810a56", None),
 }
 # What the plans call the laws aboard (command 63), by the first version that has them: (turning 0 to 3, driving 0 to 3). CONTROL.md, spec CT-22.
 LAWS = {
