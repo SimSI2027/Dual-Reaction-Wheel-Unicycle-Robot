@@ -41,6 +41,10 @@ LONG, FLOOR_WIDE, CARPET_WIDE = 3.0, 2.4, 1.0
 CARPET = (1.5, 14.0)          # on the carpet: rolling resistance (deg, dyn.ground); its edge: a ridge so steep (deg) over scenario.CARPET_EDGE
 CROOKED, OFF = 20.0, 0.15     # deg and m: how far from square and from the middle a run may begin
 RUN_MOST = 200.0
+# F11: the floor flight 3 was flown on, and flight 4 will be: a landing 3.65 m long and 1.3 m wide, hard on all sides (banisters, walls, doors), no carpet. The robot
+# begins in the middle of its width, 1.4 m from the end behind it, facing along it, up to 0.1 m off and crooked by up to 10 degrees (the heading after the hands
+# let go was 0 to 5 deg on flight 3).
+ROOMS = {"f9": None, "landing": {"long": 3.65, "wide": 1.3, "behind": 1.4, "crooked": 10.0, "off": 0.10}}
 BOX = {"turn": (0.5, 1.0), "drive": (0.5, 1.0), "bump": (0.5, 1.0)}   # s before and after the moment, as the black box keeps them; start: 2 s; end: 3 s
 ROUND_AB, ROUND_C = 28.0, 48.0                                        # PWM: what the black box keeps of a command
 
@@ -74,8 +78,8 @@ def figures(rec, i0: int, i1: int, sent: list, told: list) -> dict:
             spans[-1][1] = t + 1.0
         elif name == "come_home":
             spans.append((t, t + 60.0))
-    asked.sort(key=lambda m: m["t"])                                  # as silk.py has a flight's: busy from each move to the next one, and from "Come home" on
-    spans = [(a["t"], b["t"]) for a, b in zip(asked, asked[1:])] + [(asked[-1]["t"], asked[-1]["t"] + 6.0)] * bool(asked) + [s for s in spans if s[1] - s[0] == 60.0]
+    asked.sort(key=lambda m: m["t"])
+    spans = silk.spans_of(motion.lines_of(rec, 8), i0 * silk.DT, i1 * silk.DT)   # F11, as silk.py has a flight's: busy until a move is over, not until the next is asked
     swept = [t for t, kind in rec.notes.get("moments", []) if kind == 3]
     if swept:
         moments = [m for m in moments if m[0] != "turn"] + [("turn", t) for t in swept]
@@ -95,16 +99,41 @@ def figures(rec, i0: int, i1: int, sent: list, told: list) -> dict:
     return {"moments": {k: silk.gather(v) for k, v in out.items() if v}, **stood, **silk.waits(asked, t25, yaw[ks], drive)}
 
 
+def turns_of(rec, began: float, ended: float) -> list[dict]:
+    """Every turn of a simulated run as flight_report.py measures a flown one, from fast data at 25 a second as flight 3's: with the room its wheels had (spent),
+    whether it was clean, and what came before it (after: "drive", "same" for a turn the same way, "other")."""
+    import flight_report
+
+    lines = motion.lines_of(rec, 8)
+    fd, fn = [x for x in lines if x["k"] == "fd"], [x for x in lines if x["k"] == "fn"]
+    counts = np.array(rec.counts, float)
+    out, before = [], None
+    for move in flight_report.moves_of(lines, began, ended):
+        m = flight_report.measure(move, fd, fn)
+        if m and m["kind"] == "turn":
+            k = min(len(counts) - 1, round(m["t"] / silk.DT))
+            out.append({**{key: v for key, v in m.items() if key not in ("until", "n", "kind")}, "rolls": float(counts[max(0, k - 20):k + 1, 2].mean()),
+                        "after": "first" if before is None else "drive" if before["kind"] != "turn" else "same" if before["deg"] * m["deg"] > 0 else "other"})
+        before = m or before
+    return out
+
+
 def one(task: tuple) -> dict:
-    name, number, version = task
+    name, number, version, *where = task
     late = delay_budget.budget()["expected_us"] / 1000
     p, extra = motion.flight_robot(number)
-    own = np.random.default_rng(770000 + number * 7 + list(motion.FLIGHT3).index(name))
-    crooked, off = float(own.uniform(-CROOKED, CROOKED)), (float(own.uniform(-OFF, OFF)), float(own.uniform(-OFF, OFF)))
-    wide = FLOOR_WIDE + CARPET_WIDE
-    room = {"at": GO + 0.5, "do": "room", "long": LONG, "wide": wide, "start": (off[0], -CARPET_WIDE / 2 + off[1]), "heading": crooked, "hard": scenario.HARD_WALL,
-            "carpet": (wide / 2 - CARPET_WIDE, *CARPET)}
-    actions = [{"at": GO, "do": "start"}, {"at": GO, "do": "hold", "value": False}, room, {"at": GO + 1.0, "do": "pattern", "steps": motion.FLIGHT3[name]}]
+    own = np.random.default_rng(770000 + number * 7 + list(motion.PATTERNS).index(name) - len(motion.FLIGHT))
+    place = ROOMS[where[0]] if where else None
+    if place:                                                         # F11: the landing, hard on all sides
+        crooked, off = float(own.uniform(-place["crooked"], place["crooked"])), (float(own.uniform(-place["off"], place["off"])), float(own.uniform(-place["off"], place["off"])))
+        room = {"at": GO + 0.5, "do": "room", "long": place["long"], "wide": place["wide"], "start": (place["behind"] - place["long"] / 2 + off[0], off[1]), "heading": crooked,
+                "hard": scenario.HARD_WALL}
+    else:
+        crooked, off = float(own.uniform(-CROOKED, CROOKED)), (float(own.uniform(-OFF, OFF)), float(own.uniform(-OFF, OFF)))
+        wide = FLOOR_WIDE + CARPET_WIDE
+        room = {"at": GO + 0.5, "do": "room", "long": LONG, "wide": wide, "start": (off[0], -CARPET_WIDE / 2 + off[1]), "heading": crooked, "hard": scenario.HARD_WALL,
+                "carpet": (wide / 2 - CARPET_WIDE, *CARPET)}
+    actions = [{"at": GO, "do": "start"}, {"at": GO, "do": "hold", "value": False}, room, {"at": GO + 1.0, "do": "pattern", "steps": motion.PATTERNS[name]}]
     rec = scenario.play(monte_carlo.FIRMWARE[0], {"title": name, "duration_s": GO + RUN_MOST, "robot": {}, "actions": actions}, stop_after_run=1.0, params=p,
                         roll=p["place"]["roll_balance"] + extra["start"][0], pitch=p["place"]["pitch_balance"] + extra["start"][1], delay_ticks=late / 5, seed=number)
     state = rec.notes.get("pattern_state", {})
@@ -118,11 +147,11 @@ def one(task: tuple) -> dict:
     truth = np.array(rec.truth)
     sent, told = rec.notes.get("sent", []), [x for x in rec.told]
     said = next(((a, b) for t, what, a, b in reversed(told) if what == 8), None)
-    return {"pattern": name, "robot": number, "how": how, "step": step, "of": len(motion.FLIGHT3[name]), "seconds": at - GO, "reason": runs[0][2] if runs and runs[0][1] is not None else 0,
+    return {"pattern": name, "robot": number, "how": how, "step": step, "of": len(motion.PATTERNS[name]), "turned": turns_of(rec, GO, i1 * silk.DT), "seconds": at - GO, "reason": runs[0][2] if runs and runs[0][1] is not None else 0,
             "crooked": crooked, "from_home_m": math.hypot(last[1] - home[1], last[2] - home[2]), "faces_deg": float((truth[i1 - 100, 2] - truth[i0, 2] + 180) % 360 - 180),
             "said_mm": None if said is None else said[0], "said_deg": None if said is None else said[1] / 10,
             "walls": len(rec.notes.get("wall_hits", [])), "felt": sum(1 for x in told if x[1] == 2), "spent": sum(1 for x in told if x[1] == 5),
-            "on_carpet_s": sum(1 for x in path if x[2] > FLOOR_WIDE + CARPET_WIDE - CARPET_WIDE - (FLOOR_WIDE + CARPET_WIDE) / 2) * 0.1,
+            "on_carpet_s": 0.0 if place else sum(1 for x in path if x[2] > FLOOR_WIDE + CARPET_WIDE - CARPET_WIDE - (FLOOR_WIDE + CARPET_WIDE) / 2) * 0.1,
             "came_home": any(n == "come_home" for _, n, _ in sent), **figures(rec, i0, i1, sent, told)}
 
 

@@ -1,0 +1,352 @@
+{
+ "flown": {
+  "by_room": [
+   {
+    "room": "room: spent -10 or less",
+    "turns": 18,
+    "clean": 15,
+    "took": 1.32,
+    "arrived": 18,
+    "wait": 0.36,
+    "wrong_way": 0.029999999999995808,
+    "wrong_way_worst": 16.74000000000001,
+    "over": 2.0400000000000063,
+    "sweeps": 1.1666666666666667
+   },
+   {
+    "room": "near rest: -10 to 10",
+    "turns": 14,
+    "clean": 8,
+    "took": 1.74,
+    "arrived": 14,
+    "wait": 0.38,
+    "wrong_way": 0.11500000000000199,
+    "wrong_way_worst": 27.08,
+    "over": 4.299999999999976,
+    "sweeps": 1.2857142857142858
+   },
+   {
+    "room": "spent 10 to 25",
+    "turns": 12,
+    "clean": 1,
+    "took": 3.4,
+    "arrived": 9,
+    "wait": 0.62,
+    "wrong_way": 0.04999999999998295,
+    "wrong_way_worst": 4.859999999999999,
+    "over": 4.6150000000000375,
+    "sweeps": 1.5833333333333333
+   },
+   {
+    "room": "spent more than 25",
+    "turns": 14,
+    "clean": 0,
+    "took": 4.4,
+    "arrived": 12,
+    "wait": 1.36,
+    "wrong_way": 6.805000000000007,
+    "wrong_way_worst": 23.99000000000001,
+    "over": 5.194999999999993,
+    "sweeps": 1.4285714285714286
+   }
+  ],
+  "after": {
+   "drive": {
+    "turns": 28,
+    "clean": 10,
+    "arrived": 26,
+    "took": 3.2,
+    "wait": 0.4,
+    "wrong_way": 0.06499999999996398,
+    "wrong_way_worst": 27.08,
+    "over": 4.204999999999984,
+    "sweeps": 1.5714285714285714,
+    "spent": 8.625,
+    "rolls": 14.4375
+   },
+   "same": {
+    "turns": 15,
+    "clean": 1,
+    "arrived": 12,
+    "took": 4.2,
+    "wait": 1.28,
+    "wrong_way": 6.389999999999986,
+    "wrong_way_worst": 23.99000000000001,
+    "over": 4.75,
+    "sweeps": 1.2,
+    "spent": 35.5,
+    "rolls": 0.625
+   },
+   "other": {
+    "turns": 14,
+    "clean": 12,
+    "arrived": 14,
+    "took": 1.28,
+    "wait": 0.36,
+    "wrong_way": 0.030000000000001137,
+    "wrong_way_worst": 7.89,
+    "over": 2.2950000000000017,
+    "sweeps": 1.0714285714285714,
+    "spent": -20.25,
+    "rolls": 0.5
+   }
+  },
+  "turns": 58,
+  "clean": 24,
+  "standing": {
+   "sway": 0.5413859655905038,
+   "wander": 3.874999999999945,
+   "rocks": 3.0174004556939904,
+   "wait_turn": 0.658574999999983,
+   "wait_drive": 0.9787499999999909,
+   "n": 8
+  }
+ },
+ "simulated": {
+  "version": "2.6.1",
+  "robots": 48,
+  "by_room": [
+   {
+    "room": "room: spent -10 or less",
+    "turns": 1006,
+    "clean": 850,
+    "took": 1.24,
+    "arrived": 993.0,
+    "wait": 0.24,
+    "wrong_way": 0.06274150830007072,
+    "wrong_way_worst": 56.518102279169945,
+    "over": 3.9110478492907745,
+    "sweeps": 1.0357852882703777
+   },
+   {
+    "room": "near rest: -10 to 10",
+    "turns": 648,
+    "clean": 282,
+    "took": 2.0,
+    "arrived": 637.0,
+    "wait": 0.72,
+    "wrong_way": 2.2550559037389815,
+    "wrong_way_worst": 58.524666246399136,
+    "over": 4.89249748916739,
+    "sweeps": 1.0709876543209877
+   },
+   {
+    "room": "spent 10 to 25",
+    "turns": 597,
+    "clean": 79,
+    "took": 2.88,
+    "arrived": 595.0,
+    "wait": 0.8,
+    "wrong_way": 3.461088241430616,
+    "wrong_way_worst": 43.002230698514325,
+    "over": 4.753760381677893,
+    "sweeps": 1.0586264656616415
+   },
+   {
+    "room": "spent more than 25",
+    "turns": 655,
+    "clean": 49,
+    "took": 2.64,
+    "arrived": 641.0,
+    "wait": 1.4000000000000001,
+    "wrong_way": 6.408417099277955,
+    "wrong_way_worst": 39.64944276900676,
+    "over": 4.84645480711265,
+    "sweeps": 1.0641221374045802
+   }
+  ],
+  "after": {
+   "drive": {
+    "turns": 1382,
+    "clean": 409,
+    "arrived": 1360.0,
+    "took": 2.68,
+    "wait": 0.6,
+    "wrong_way": 1.7852363998822582,
+    "wrong_way_worst": 58.524666246399136,
+    "over": 4.912161209453018,
+    "sweeps": 1.0680173661360348,
+    "spent": 7.745312500000001,
+    "rolls": 9.404761904761905
+   },
+   "same": {
+    "turns": 804,
+    "clean": 198,
+    "arrived": 787.0,
+    "took": 2.24,
+    "wait": 1.28,
+    "wrong_way": 4.594159403664243,
+    "wrong_way_worst": 28.693657027372325,
+    "over": 4.496082875844763,
+    "sweeps": 1.068407960199005,
+    "spent": 26.290625,
+    "rolls": 0.6666666666666666
+   },
+   "other": {
+    "turns": 672,
+    "clean": 621,
+    "arrived": 671.0,
+    "took": 1.24,
+    "wait": 0.24,
+    "wrong_way": 0.021501661417129447,
+    "wrong_way_worst": 21.583205135831136,
+    "over": 3.7696858237479987,
+    "sweeps": 1.0104166666666667,
+    "spent": -26.235937500000002,
+    "rolls": 0.6666666666666666
+   }
+  },
+  "turns": 2906,
+  "clean": 1260,
+  "runs": {
+   "standing": {
+    "sway": 0.20418662098067336,
+    "wander": 1.4650611360831989,
+    "rocks": 1.1088144464896668,
+    "wait_turn": 0.8312499999999989,
+    "wait_drive": 0.853749999999998,
+    "n": 336
+   },
+   "Flight 3: turns": {
+    "whole": 48,
+    "of": 48,
+    "home_m": 0.014358953801929131,
+    "home_worst_m": 0.03761966794460882,
+    "walls": 0,
+    "ended": []
+   },
+   "Flight 3: there and back": {
+    "whole": 41,
+    "of": 48,
+    "home_m": 0.027343295419527236,
+    "home_worst_m": 0.11407847740022924,
+    "walls": 120,
+    "ended": [
+     [
+      70001,
+      "stopped",
+      10,
+      5
+     ],
+     [
+      70003,
+      "stopped",
+      10,
+      8
+     ],
+     [
+      70007,
+      "stopped",
+      10,
+      1
+     ],
+     [
+      70014,
+      "stopped",
+      8,
+      1
+     ],
+     [
+      70022,
+      "stopped",
+      8,
+      1
+     ],
+     [
+      70036,
+      "stopped",
+      8,
+      1
+     ],
+     [
+      70042,
+      "stopped",
+      15,
+      1
+     ]
+    ]
+   },
+   "Flight 3: the square": {
+    "whole": 41,
+    "of": 48,
+    "home_m": 0.024541459260728198,
+    "home_worst_m": 0.24116213021028443,
+    "walls": 168,
+    "ended": [
+     [
+      70001,
+      "stopped",
+      15,
+      1
+     ],
+     [
+      70008,
+      "stopped",
+      21,
+      1
+     ],
+     [
+      70016,
+      "stopped",
+      15,
+      5
+     ],
+     [
+      70017,
+      "stopped",
+      18,
+      1
+     ],
+     [
+      70021,
+      "stopped",
+      12,
+      1
+     ],
+     [
+      70030,
+      "stopped",
+      14,
+      1
+     ],
+     [
+      70045,
+      "stopped",
+      10,
+      5
+     ]
+    ]
+   },
+   "Flight 3: roam and the wall": {
+    "whole": 47,
+    "of": 48,
+    "home_m": 0.023268818424673668,
+    "home_worst_m": 0.6094882937169448,
+    "walls": 87,
+    "ended": [
+     [
+      70023,
+      "stopped",
+      6,
+      1
+     ]
+    ]
+   },
+   "Flight 3: brisk after drives": {
+    "whole": 143,
+    "of": 144,
+    "home_m": 0.013266261866287748,
+    "home_worst_m": 0.19520982225930486,
+    "walls": 0,
+    "ended": [
+     [
+      71037,
+      "stopped",
+      4,
+      3
+     ]
+    ]
+   }
+  }
+ }
+}

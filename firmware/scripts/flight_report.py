@@ -45,6 +45,8 @@ TURN_NAMES, DRIVE_NAMES = versions.laws(None)        # page() takes those of the
 STRAIGHT = {"forward": 1, "back": -1}
 CURVES = {"forward_left": (1, 1), "forward_right": (1, -1), "back_left": (-1, 1), "back_right": (-1, -1)}
 NEAR_DEG = 5.0
+CLEAN_S, CLEAN_WRONG = 2.0, 4.0   # a clean turn (FLIGHT-3-LOG): it stood within NEAR_DEG of its aim in so many seconds, in one movement, with less than so many degrees the wrong way
+ROOMS = ((None, -10.0, "room: spent -10 or less"), (-10.0, 10.0, "near rest: -10 to 10"), (10.0, 25.0, "spent 10 to 25"), (25.0, None, "spent more than 25"))
 REASONS = {0: "a stop that was asked for", 1: "it fell (15 deg)", 2: "the battery", 3: "a reaction wheel too fast", 4: "a reaction wheel's command at its limit",
            5: "the drive wheel too fast", 6: "the drive's command at its limit", 7: "the link was lost", 8: "the sensor", 9: "the watchdog", 10: "a control step late",
            11: "held too long, or a wheel lost in the hand", 20: "start not taken: too far from upright", 21: "start not taken: moving too fast",
@@ -71,8 +73,10 @@ def moves_of(lines: list[dict], began: float, ended: float) -> list[dict]:
         if out and out[-1]["kind"] != "turn" and last_name == out[-1]["name"]:
             out[-1]["held"] = x["t"]                          # held until the first frame that is another, or its own last
         last_name = name
+    homes = [x["t"] for x in lines if x["k"] == "tx" and began <= x["t"] <= ended and x.get("name") == "come_home"]
     for a, b in zip(out, [*out[1:], {"t": ended}]):
         a["until"] = b["t"]
+        a["home_next"] = any(a["t"] <= h < b["t"] for h in homes)   # "Come home" begins in this move's time: by_room() leaves such a turn out
     return out
 
 
@@ -96,6 +100,10 @@ def measure(move: dict, fd: list[dict], fn: list[dict]) -> dict | None:
         sweeps = sum(1 for j, f in enumerate(fast) if f and not any(fast[max(0, j - 10):j]))
         out.update(arrived=arrived, took=t[min(there + 1, len(t) - 1)] if arrived else None, wrong_way=max(0.0, -min(path)), over=max(path) - abs(move["deg"]),
                    off=path[-1] - abs(move["deg"]), sweeps=sweeps)
+        # F11 (flight 3): what decides a turn is the room its reaction wheels have. A sweep to the left takes A + B down, one to the right up: "spent" is the
+        # mean of A and B, when the turn was asked, on the side this sweep takes them to (+: they already run that way; -: they run the other way and have room).
+        out.update(spent=-way * (rows[0]["fly_a"] + rows[0]["fly_b"]) / 2.0, wait=next((t[j] for j, p in enumerate(path) if p > 3.0), None))
+        out["clean"] = bool(arrived and out["took"] <= CLEAN_S and sweeps == 1 and out["wrong_way"] < CLEAN_WRONG)
         return out
     metres = [0.0]
     for x in rows[1:]:
@@ -105,6 +113,29 @@ def measure(move: dict, fd: list[dict], fn: list[dict]) -> dict | None:
     out.update(m=abs(metres[-1]), top=max(speed), heading=max(yaw) - min(yaw), turned=yaw[-1], held=move["held"] - move["t"], told=told,
                ended="a wall" if 2 in told else "wheels used up" if 5 in told else "the stick")
     return out
+
+
+def by_room(turns: list[dict]) -> list[dict]:
+    """Quarter turns by the room their reaction wheels had (flight 3's log, its first table). A turn in whose time "Come home" begins is left out."""
+    middle = lambda values: statistics.median(values) if values else None  # noqa: E731
+    quarter = [m for m in turns if abs(m["deg"]) == 90 and not m.get("home_next") and "spent" in m]
+    out = []
+    for low, high, name in ROOMS:
+        mine = [m for m in quarter if (low is None or m["spent"] > low) and (high is None or m["spent"] <= high)]
+        out.append({"room": name, "turns": len(mine), "clean": sum(m["clean"] for m in mine), "took": middle([m["took"] for m in mine if m["took"] is not None]),
+                    "arrived": sum(m["arrived"] for m in mine), "wait": middle([m["wait"] for m in mine if m["wait"] is not None]),
+                    "wrong_way": middle([m["wrong_way"] for m in mine]), "wrong_way_worst": max((m["wrong_way"] for m in mine), default=None),
+                    "over": middle([m["over"] for m in mine]), "sweeps": statistics.mean([m["sweeps"] for m in mine]) if mine else None})
+    return out
+
+
+def room_table(rows: list[dict], head: str = "Wheels when the turn was asked") -> list[str]:
+    show = lambda v, digits=1: "-" if v is None else f"{v:.{digits}f}"  # noqa: E731
+    out = [f"| {head} | Turns | Clean | Seconds | Wait | Wrong way first, middle (worst) | Beyond | Sweeps |", "|---|---|---|---|---|---|---|---|"]
+    out += [f"| {r['room']} | {r['turns']} | {r['clean']} | {show(r['took'])} | {show(r['wait'], 2)} | {show(r['wrong_way'])} ({show(r['wrong_way_worst'], 0)}) | {show(r['over'])} | {show(r['sweeps'], 2)} |"
+            for r in rows]
+    total, clean = sum(r["turns"] for r in rows), sum(r["clean"] for r in rows)
+    return out + [f"| all | {total} | {clean}{f' ({100 * clean / total:.0f} %)' if total else ''} | | | | | |"]
 
 
 def box_of(lines: list[dict], began: float, until: float) -> list[dict]:
@@ -313,6 +344,16 @@ def page(recordings: list[tuple[str, list[dict]]], predictions: dict | None = No
         if got["took"] is not None and got["arrived"] >= 0.75 * got["asked"]:
             score[law] = got["took"] + got["wrong_way"] / 2 + 2 * max(0.0, got["sweeps"] - 1)
     out.append("")
+
+    every = [m for ms in turns.values() for m in ms]
+    if any("spent" in m for m in every):
+        out += ["## Quarter turns by the wheels' room", "",
+                f"Clean: it stood within {NEAR_DEG:.0f} deg of its aim in {CLEAN_S:.1f} s, in one movement, with less than {CLEAN_WRONG:.0f} deg the wrong way. Spent: the mean of A and B on the side"
+                " the sweep takes them to, when the turn was asked. A turn in whose time \"Come home\" begins is left out.", "", *room_table(by_room(every))]
+        said = predictions.get("by_room")
+        if said:
+            out += ["", "Predicted (the same patterns, simulated):", "", *room_table(said)]
+        out.append("")
 
     out += ["## Drives (straight, held 6 s or longer)", "", "| Law | | Predicted | Flown | |", "|---|---|---|---|---|"]
     reach: dict = {}

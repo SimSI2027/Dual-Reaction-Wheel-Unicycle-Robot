@@ -150,6 +150,29 @@ def recording(folder: Path) -> list[dict]:
         return of_lines(folder.name, [json.loads(x) for x in f if x.strip()])
 
 
+def spans_of(lines: list[dict], began: float, ended: float) -> list[tuple[float, float]]:
+    """When a run is busy with a move: (from, until) of each. F11: until flight 3 a move was busy until the next one was asked, so the only standing
+    that counted was the first seconds after the hands, before the first move (FLIGHT-3-LOG: 0.58 deg where the middle of a run has 0.34). Now a turn is
+    busy until it stood within 5 deg of its aim for good (flight_report.measure, at least a second; one that never arrived: until the next order), a
+    drive until 2 s after its last frame, and "Come home" from its order until the robot said it was there (note 8), or the run ended. sway() keeps
+    STILL s away from each."""
+    import flight_report
+
+    fd, fn = [x for x in lines if x["k"] == "fd" and began <= x["t"] <= ended], [x for x in lines if x["k"] == "fn"]
+    out = []
+    for move in flight_report.moves_of(lines, began, ended):
+        if move["kind"] == "turn":
+            m = flight_report.measure(move, fd, fn)
+            until = move["t"] + max(1.0, m["took"] + 0.5) if m and m.get("took") is not None else move["until"]
+        else:
+            until = move["held"] + 2.0
+        out.append((move["t"], min(until, move["until"])))
+    for x in lines:
+        if x["k"] == "tx" and began <= x["t"] <= ended and x.get("name") == "come_home":
+            out.append((x["t"], next((y["t"] for y in fn if y["t"] > x["t"] and y["what"] == 8), ended)))
+    return out
+
+
 def of_lines(name: str, lines: list[dict]) -> list[dict]:
     """The same of a recording that is already read (flight_report.py)."""
     import flight_report
@@ -162,7 +185,7 @@ def of_lines(name: str, lines: list[dict]) -> list[dict]:
         if len(fd) < 50:
             continue
         moves = flight_report.moves_of(lines, began, ended)
-        spans = [(m["t"], m.get("until", m["t"] + 3.0)) for m in moves]
+        spans = spans_of(lines, began, ended)
         t, yaw = [x["t"] for x in fd], np.degrees(np.unwrap(np.radians([x["yaw"] for x in fd])))
         asked = [{"t": m["t"], "kind": "turn", "deg": m["deg"]} if m["kind"] == "turn" else {"t": m["t"], "kind": "drive", "way": 1 if "forward" in m.get("name", "forward") else -1}
                  for m in moves if m["kind"] in ("turn", "drive", "curve")]

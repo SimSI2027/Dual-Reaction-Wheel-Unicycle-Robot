@@ -237,16 +237,23 @@ FLIGHT3 = {
     "Flight 3: roam and the wall": [{"stand": 6}, _law(0, 2), _go(14, "forward"), {"stand": 3}, *_turns(90, 90), {"roam": 45, "legs": [5.0, 2.5]}, {"stand": 3},
                                     {"home": 1}, {"stand": 4}],
 }
+# Flight 3, added on the day (the owner's order): the app's TestPattern.Flight3BriskAfterDrives, step for step. The first pattern that turns twice the same
+# way after a drive: three seconds forward, two quarter turns to the left, six times, along a narrow floor; then home.
+FLIGHT3B = {
+    "Flight 3: brisk after drives": [{"stand": 6}, _law(1, 1), *(x for _ in range(6) for x in (_go(3, "forward"), {"stand": 1}, *_turns(90, 90))), {"home": 1}, {"stand": 4}],
+}
+PATTERNS = {**FLIGHT, **FLIGHT3, **FLIGHT3B}   # every pattern by its name, for a worker process (room.py, turn_room.py)
 ROOM = (4.0, 2.0)                 # m: the floor a roam is rehearsed on, long the way the robot faces and wide to its sides, cushions all round ...
 ROOM_AT = (0.9, 0.0)              # ... and where it begins: a metre from the wall ahead
 RUN_MOST = 420.0
 
 
-def lines_of(rec) -> list[dict]:
-    """What the app would record of a simulated run, as far as flight_report.py reads it: the frames sent, the fast data at 50 a second, the law's notes."""
+def lines_of(rec, every: int = 4) -> list[dict]:
+    """What the app would record of a simulated run, as far as flight_report.py reads it: the frames sent, the fast data at 50 a second (every 8: at 25, as
+    flight 3 was recorded), the law's notes."""
     counts, truth = np.array(rec.counts, float), np.array(rec.truth)
-    lines = [{"k": "fd", "t": k * 0.005, "tick": k, "every": 4, "roll": truth[k, 0], "pitch": truth[k, 1], "yaw": truth[k, 2], "fly_a": counts[k - 3:k + 1, 0].mean() / 20,
-              "fly_b": counts[k - 3:k + 1, 1].mean() / 20, "drive": counts[k - 3:k + 1, 2].mean(), "lost": 0} for k in range(4, len(rec.t), 4)]
+    lines = [{"k": "fd", "t": k * 0.005, "tick": k, "every": every, "roll": truth[k, 0], "pitch": truth[k, 1], "yaw": truth[k, 2], "fly_a": counts[k - every + 1:k + 1, 0].mean() / 20,
+              "fly_b": counts[k - every + 1:k + 1, 1].mean() / 20, "drive": counts[k - every + 1:k + 1, 2].mean(), "lost": 0} for k in range(every, len(rec.t), every)]
     for t, name, value in rec.notes.get("sent", []):
         lines.append({"k": "tx", "t": t, "name": name} if value is None else
                      {"k": "tx", "t": t, "name": name, "hex": (b"\x79\x78\x10" + int(10 * value).to_bytes(2, "big", signed=True) + b"\x00\x0a\x0d").hex().upper()})
@@ -259,7 +266,7 @@ def one_flight(number: int, late: float, name: str) -> dict:
     import flight_report
 
     p, extra = flight_robot(number)
-    steps = FLIGHT.get(name) or FLIGHT3[name]   # a worker process has the table as this file has it, not as main() changed it
+    steps = FLIGHT.get(name) or PATTERNS[name]   # a worker process has the table as this file has it, not as main() changed it
     actions = [{"at": GO, "do": "start"}, {"at": GO, "do": "hold", "value": False}, {"at": GO + 1.0, "do": "pattern", "steps": steps}]
     if any("roam" in step for step in steps):
         actions.append({"at": GO + 0.5, "do": "room", "long": ROOM[0], "wide": ROOM[1], "start": ROOM_AT, "soft": CUSHION})
