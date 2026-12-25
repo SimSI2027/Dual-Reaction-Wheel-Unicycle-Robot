@@ -283,7 +283,9 @@ static const float CURVE_RATE[DRIVE_VARIANTS] = {0.0f, 20.0f, 30.0f, 30.0f}; /* 
    asked; one that has to wind winds only what the sweep needs, as fast as the standing tyre holds; and the gyro watches. A body that goes with the push
    further or faster than a tyre that holds lets it slides: the wind-up eases at once, and this floor is wound on more gently from then on. */
 #ifndef HOLD_FLIGHT
-#define HOLD_FLIGHT     85.0f   /* units/s of A + B a wind-up for a turn begins with: 0.8 of what the tyre held on flights 1 and 2 */
+#define HOLD_FLIGHT     85.0f   /* units/s of A + B a wind-up for a turn begins with: 0.8 of what the tyre held on flights 1 and 2. (F12, search.py: with 65 the body goes
+                                   the wrong way less while the wheels are wound, 65 clean hard turns in a hundred where this has 57, on robots the search never saw;
+                                   but the wait before a turn after a drive grows from 1.0 to 1.4 s, and the owner's rule says no worse: not taken) */
 #endif
 #define HOLD_LEAST      16.0f   /* ... and this floor's is never taken for less than the law's own gentle one (OWN_WIND) */
 #define WIND_RAMP       0.06f   /* s in which a quick wind-up comes on, and goes off */
