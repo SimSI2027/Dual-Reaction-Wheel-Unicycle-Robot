@@ -69,8 +69,8 @@
 #define BOARD_IMU_PITCH_AXIS        0           /* measured 2026-12-16 */
 #define BOARD_IMU_PITCH_SIGN        (-1)        /* measured 2026-12-16 */
 #define BOARD_IMU_HEIGHT_MM         BOARD_OPEN  /* O5: above the floor, for CT-3 */
-#define BOARD_IMU_MISFIT_ROLL_CD    220         /* 0.01 deg: the accelerometer's upright against the gyro's, from the turns of bench day 6 (data pack results/turning.md: 2.0, 2.2, 2.5) */
-#define BOARD_IMU_MISFIT_PITCH_CD   (-50)       /* the same front to back (-0.6, -0.5, -0.5) */
+#define BOARD_IMU_MISFIT_ROLL_CD    249         /* 0.01 deg: the accelerometer's upright against the gyro's. Bench day 6 (data pack results/turning.md): 2.0, 2.2, 2.5, and 220 until 2.7.0. Flights 1 to 3 (F12, results/restless.md): every turn left about 0.5 per cent of its angle in the pitch (the three days' mean; flight 3 alone: 0.7), 0.29 deg more of this. Not learnt */
+#define BOARD_IMU_MISFIT_PITCH_CD   (-119)      /* the same front to back. Bench day 6: -0.6, -0.5, -0.5, and -50 until 2.7.0. Flights 1 to 3: every turn left 1.2 per cent of its angle in the roll (0.5, 1.3 and 1.6 on the three days), 0.69 deg more of this. What a day's sensor still differs by, the filter learns (CT-26) */
 #define BOARD_IMU_DELAY_US          BOARD_OPEN  /* how late the sensor is at its worst, computed from its settings (scripts/delay_budget.py) and proven in simulation (scripts/delay_proof.py). Nothing computes with it: it is a gate */
 #define BOARD_IMU_DELAY_US_MOST     10000       /* more, and the balance law has too little margin (CONTROL.md): no build for the robot */
 

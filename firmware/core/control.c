@@ -380,6 +380,9 @@ static struct {
 } c;
 
 static struct { uint8_t turn, drive; bool told; } variant; /* which laws; outlives a run, not a power-off */
+#define FIT_TELLS       0.001f /* 0.1 per cent of a turn: the learnt misfit is told again (note 11) once it has moved by this ... */
+#define FIT_TELLS_EVERY 400u   /* ... and 2 s have passed */
+static struct { float was[2]; uint16_t wait; bool owed; } fit_told;
 
 /* 2.5.0: home. Counts are the drive wheel's; angles deg. */
 enum { HOME_NOT = 0, HOME_BEGINS, HOME_DRIVES, HOME_FACES, HOME_SETTLING };
@@ -1470,6 +1473,8 @@ void control_step(const control_in_t *in, control_out_t *out)
         c.hold = 0.0f;
         c.hold_pitch = 0.0f;
         c.pitch_trim = clampf(in->att->pitch_deg - zero_pitch_target(), START_PITCH);
+        fit_told.owed = true;   /* 2.8.0: every run tells what the filter has learnt of the sensor's misfit (note 11), 2 s after its start */
+        fit_told.wait = FIT_TELLS_EVERY;
     }
     if (!in->sup->motors_on) {
         v.roll = v.att->roll_deg;
@@ -1547,6 +1552,11 @@ void control_step(const control_in_t *in, control_out_t *out)
     if (c.moment != 0u) { out->box.moment = c.moment; out->box.moment_sub = variant.drive; }
     if (c.note != 0u) { out->box.note = c.note; out->box.note_a = (int16_t)fw_round(clampf(c.note_a, 32000.0f)); out->box.note_b = (int16_t)fw_round(clampf(c.note_b, 32000.0f)); }
     else if (variant.told) { out->box.note = NOTE_VARIANTS; variant.told = false; }
+    else if (fit_told.wait > 0u) { fit_told.wait--; }
+    else if (in->sup->motors_on && (fit_told.owed || fabsf(in->att->misfit_learnt[0] - fit_told.was[0]) >= FIT_TELLS || fabsf(in->att->misfit_learnt[1] - fit_told.was[1]) >= FIT_TELLS)) { /* 2.8.0, CT-26 */
+        fit_told.was[0] = in->att->misfit_learnt[0]; fit_told.was[1] = in->att->misfit_learnt[1]; fit_told.wait = FIT_TELLS_EVERY; fit_told.owed = false;
+        out->box.note = NOTE_FIT; out->box.note_a = (int16_t)fw_round(1e4f * fit_told.was[0]); out->box.note_b = (int16_t)fw_round(1e4f * fit_told.was[1]);
+    }
     c.moment = c.note = 0;
     control_balance_point(&out->balance_roll_cd, &out->balance_pitch_cd);
     out->n_events = n_events;

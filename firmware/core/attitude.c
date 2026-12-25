@@ -69,6 +69,25 @@
 #define TEMP_STEP       0.2f   /* raw counts a tick, 0.12 degrees a second: no sensor warms faster, so noise and nonsense do little */
 #define TEMP_LEAST      (-26027) /* -40 degrees, raw; below it or above the next it is no reading */
 #define TEMP_HIGHEST    16480    /* 85 degrees */
+/*
+ * 2.8.0 (F12, CT-26; data pack results/restless.md): the misfit between the sensor's two halves is not what it was on the bench. Flights 1 to 3:
+ * after every turn the roll and the pitch were off by the turn's direction, 0.3 to 2 per cent of the angle turned, another size on each day
+ * (the accelerometer's zero moves with its temperature: datasheet). The robot leant on that, rolled away, came back, and its reaction wheels
+ * ran apart. So the misfit is learnt while it runs: whatever of the last turns is still in an angle (the turn rate, fading as the accelerometer's
+ * pull makes any error of that angle fade) is held against what the accelerometer says is wrong with that angle, in the calm after a turn.
+ * It starts from what board_config.h says, which from 2.8.0 on has what flights 1 to 3 showed. As in 2.0.3 it is the gyro that is turned to fit:
+ * the angles stay the accelerometer's, so the stored balance point holds, and a step that is learnt moves no angle: only the next turn leaves less.
+ */
+#define FIT_TURNED      0.3f   /* rad: with less of a turn left in an angle, nothing is learnt from it */
+#define FIT_HEARD       0.4f   /* s of such calm after turns to the left, and as much after turns to the right: then one step is learnt ... */
+#define FIT_SHARE       0.4f   /* ... four tenths of what the two agree is missing ... */
+#define FIT_STEP        0.005f /* ... and never more than 0.5 per cent of a turn at once */
+#define FIT_MOST        0.03f  /* rad, 1.7 deg: with what board_config.h has, the datasheet's 50 mg */
+#define FIT_WHEEL       12     /* counts a tick: slower than a dash (the drive wheel does not push sideways: a walk does not spoil what the roll says) */
+#define FIT_ANGLES      1      /* the roll only. The pitch was tried: what the drive wheel's pushes leave in it is larger than the misfit (F12-LOG) */
+#ifndef FIT_LEARNS
+#define FIT_LEARNS      1      /* a study may set 0: nothing is learnt, as until 2.7.0 */
+#endif
 #define QUIET_COUNTS    60.0f
 #define QUIET_TICKS     50
 #define MISSED_MOST     3      /* ticks turned by the last rate; from the fourth on nobody knows (SF-8 stops a run there) */
@@ -97,6 +116,10 @@ static struct {
     /* the sensor's thermometer, raw, smoothed */
     bool  have_temp;
     float temp, temp_rest, temp_line;      /* now; when the bias was found at rest; at the last second that went into the line */
+    /* 2.8.0: the misfit learnt on top of board_config.h's, rad: [0] what a turn about z adds to the gyro's rate about the roll axis, [1] about the pitch axis; and what of
+       the last turns is still in each angle, rad. Kept from run to run, not over a power-off. */
+    float fit[2], turned[2];
+    float said[2][2], heard[2][2];         /* [angle][0 after turns to the left, 1 to the right]: what the calm said is missing, summed; for how long, s */
 } a;
 
 void attitude_configure(const attitude_config_t *c) { cfg = *c; }
@@ -188,9 +211,10 @@ static void to_body(const int16_t s[3], float b[3])
 static void fit_to_accel(float b[3])
 {
     const float x = b[0], y = b[1], z = b[2];
-    b[0] = x + cfg.misfit_pitch * z;
-    b[1] = y + cfg.misfit_roll * z;
-    b[2] = z - cfg.misfit_pitch * x - cfg.misfit_roll * y;
+    const float about_roll = cfg.misfit_pitch + a.fit[0], about_pitch = cfg.misfit_roll + a.fit[1];
+    b[0] = x + about_roll * z;
+    b[1] = y + about_pitch * z;
+    b[2] = z - about_roll * x - about_pitch * y;
 }
 
 static void block_reset(void)
@@ -330,6 +354,30 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
             if (motors_on && pull > 0.0f) { a.bias[i] -= (roll ? BIAS_SIDEWAYS : BIAS_RUNNING) * DT_S / RAD_PER_COUNT * err[i]; }
             w[i] = (a.rate[i] * RAD_PER_COUNT + (roll ? PULL_SIDEWAYS : pull) * ticks * err[i]) * DT_S;
         }
+        /* 2.8.0 (CT-26): what a turn leaves in roll and pitch is the misfit that is still missing, times the turn. Whatever else is wrong after
+           a turn (a drive before it, wheels that spin) does not change its sign with the turn's direction: so only what the calm after turns to
+           the left and the calm after turns to the right agree on is learnt. */
+        if (motors_on && FIT_LEARNS) {
+            const int16_t wheel = (int16_t)(enc_drive < 0 ? -enc_drive : enc_drive);
+            const bool calm_now = pull > 0.0f && fabsf(a.rate[2]) < SIDEWAYS_TURN && wheel <= FIT_WHEEL;
+            for (int i = 0; i < FIT_ANGLES; i++) {
+                const float fades = i == 0 && sideways ? PULL_SIDEWAYS : pull;
+                a.turned[i] += (a.rate[2] * RAD_PER_COUNT - fades * a.turned[i]) * DT_S * ticks;
+                if (calm_now && fabsf(a.turned[i]) > FIT_TURNED) {
+                    const int way = a.turned[i] > 0.0f ? 0 : 1;
+                    const float weight = a.turned[i] * a.turned[i] / (FIT_TURNED * FIT_TURNED + a.turned[i] * a.turned[i]);
+                    a.said[i][way] += DT_S * weight * err[i] / a.turned[i];
+                    a.heard[i][way] += DT_S * weight;
+                }
+                if (a.heard[i][0] >= FIT_HEARD && a.heard[i][1] >= FIT_HEARD) {
+                    const float missing = 0.5f * (a.said[i][0] / a.heard[i][0] + a.said[i][1] / a.heard[i][1]);
+                    a.fit[i] = clampf(a.fit[i] + clampf(FIT_SHARE * missing, FIT_STEP), FIT_MOST);
+                    a.said[i][0] = a.said[i][1] = a.heard[i][0] = a.heard[i][1] = 0.0f;
+                }
+            }
+        } else {
+            a.turned[0] = a.turned[1] = 0.0f;
+        }
         a.heading += heading_rate(a.rate, u) * DT_S;
         turn_up(w);
     } else if (a.have && a.missed < MISSED_MOST) {
@@ -355,4 +403,6 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
     out->pitch_rate = turn * y - a.rate[1] / GYRO_COUNTS_PER_DEG_S;
     out->turn_rate = turn;
     out->settled = a.settled;
+    out->misfit_learnt[0] = a.fit[0];
+    out->misfit_learnt[1] = a.fit[1];
 }

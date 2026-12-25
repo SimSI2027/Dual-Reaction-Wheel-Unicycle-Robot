@@ -47,6 +47,7 @@ typedef struct {
     float   roll_rate, pitch_rate, turn_rate;      /* deg/s: how fast those three change; near upright only */
     float   rate_roll, rate_pitch, rate_yaw; /* counts, 16.4 per deg/s, bias-corrected, body axes (telemetry) */
     bool    settled;                 /* filter converged and gyro bias measured since power-on */
+    float   misfit_learnt[2];        /* 2.8.0 (CT-26), rad: what the filter learnt of the sensor's misfit on top of board_config.h's: about the roll axis, the pitch axis */
 } attitude_t;
 typedef struct {                     /* from board_config.h: O5, O6 */
     uint8_t roll_axis, pitch_axis;   /* sensor axis (0 x, 1 y, 2 z) about which the body rolls, pitches */
@@ -220,8 +221,10 @@ enum { NOTE_VARIANTS = 1, NOTE_BUMP = 2, NOTE_BACK = 3, NOTE_HEADING_LET_GO = 4,
        NOTE_FACES = 7,   /* ... and in the other half second: a = 0.1 deg it faces away from home's direction (left positive), b = 0.1 deg its course does */
        NOTE_HOME = 8,    /* it has come home: a = mm from home, b = 0.1 deg from home's direction, both as the robot counts them */
        NOTE_GONE = 9,    /* 2.7.0: a drive by distance (command 65) has ended as ordered: a = mm it rolled along its course (back: negative), b = mm beside its line */
-       NOTE_HELD = 10 }; /* 2.7.0: a touch from the side. A sweep that something held: a = 0.1 deg it had turned, b = 0.1 deg still to go (left positive).
+       NOTE_HELD = 10,   /* 2.7.0: a touch from the side. A sweep that something held: a = 0.1 deg it had turned, b = 0.1 deg still to go (left positive).
                             A drive pushed off its heading: a = 0, b = 0.1 deg it was off */
+       NOTE_FIT = 11 };  /* 2.8.0: the sensor's misfit as learnt from its own turns (CT-26), told when it has moved by 0.1 per cent: a, b = 0.01 per cent of a turn
+                            that was read as roll, as pitch, and no longer is */
 bool     fast_note(uint32_t tick, uint8_t what, uint8_t turn_variant, uint8_t drive_variant, int16_t a, int16_t b); /* false: no room, or off */
 void     fast_init(void);
 bool     fast_law_due(uint32_t tick);               /* this tick's slow frame is the law's (kind 3), not the state */
