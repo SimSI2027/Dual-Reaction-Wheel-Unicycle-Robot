@@ -214,7 +214,7 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
 #define HOME_AIM_FROM     3.0f        /* counts a tick planned: slower, the heading is the course */
 #define HOME_NEAR         600.0f      /* counts (4 cm): nearer, it is at home and no drive is made */
 #define HOME_TOP          16.0f       /* counts a tick: the way home is driven at 0.21 m/s (rolling costs the reaction wheels by the second, not by the metre) ... */
-#define HOME_SUITS      45.0f   /* A + B with which a drive has most to spend (control_turn.c's CALM_SUITS), on the side rolling takes them from */
+#define HOME_SUITS      45.0f   /* A + B with which a drive has most to spend (what 2.5.0 let standing wheels down to: its CALM_SUITS in control_turn.c), on the side rolling takes them from */
 #define HOME_WAITS      1400    /* ticks at most that the drive home waits for its reaction wheels to be let down */
 #define HOME_TURN_COSTS   1.1f        /* A + B a degree of turning takes, about */
 #define HOME_TURN_WEIGHS  0.3f        /* ... and what a degree more of turning counts against wheels that suit the drive better */

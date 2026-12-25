@@ -54,7 +54,7 @@
 #define STEER_ROLLING   6.0f    /* ... and every count a tick the wheel rolls, at first (4) ... */
 #define STEER_ROLLING_MOST 11.0f
 #define STEER_LEARN     1.0f    /* ... then learned */
-#define STEER_WHEEL     62.0f   /* a wheel faster than this is let down again ... (2.1.1, Q63: as far as a turn winds them; with 45 a drive of 2 s had used them up
+#define STEER_WHEEL     66.0f   /* a wheel faster than this is let down again ... (2.1.1, Q63: as far as a turn winds them; with 45 a drive of 2 s had used them up
                                    after 1.6 s and swung by 8.6 deg in the middle, with 62 by 3.1) */
 #define STEER_BACK      8.0f    /* ... 1/s */
 #define BURST_TICKS     200     /* 1 s: longer than any burst that works */
@@ -185,7 +185,12 @@ static const float CURVE_RATE[DRIVE_VARIANTS] = {0.0f, 20.0f, 30.0f, 30.0f}; /* 
 #define KEEP_MOST       116.0f  /* A + B a turn that keeps its wheels may leave in them: 58 each */
 #define KEEP_TRIMS      50.0f   /* A + B: so much of them a trim may use for the last degrees */
 #define KEEP_GIVES      4.0f    /* deg off at which the heading hold takes over, with its bursts, and lets them down */
-#define READY_FROM      40.0f   /* a wheel this fast, the way a drive will speed it up further: the drive lets them down first ... */
+#define READY_OVER      10.0f   /* A + B the way a drive will wind it further: from this on the drive lets them down first (2.6.0; until then from 40 a wheel) ... */
+#define READY_TO        -10.0f   /* ... to this ... */
+#define READY_DEEP      55.0f   /* ... and wheels deeper than this on the other side ... */
+#define READY_DEEP_TO   40.0f   /* ... up to this ... */
+#define READY_CALM      3.0f    /* counts a tick: a wheel that rocks no faster than this stands (until 2.5.0: 1; after the catch it rocks at 1 to 2, and the first
+                                   dash of a run was never made ready) */
 #define READY_TICKS_MOST 600    /* ... for 3 s at most */
 #define LET_MORE        6.0f    /* 1/s: ... but faster for every unit they are more than LET_OVER above what it winds them to: a robot whose motors are stronger
                                    than the model's speeds them up by 40 units/s2 while this law believes it lets them down by 12 (F7) */
@@ -221,18 +226,16 @@ static const float CURVE_RATE[DRIVE_VARIANTS] = {0.0f, 20.0f, 30.0f, 30.0f}; /* 
 #define COURSE_CALM     12.0f   /* ... while the body turns slower than this, deg/s ... */
 #define COURSE_ROLLS    4.0f    /* ... and the drive wheel rolls slower than this, counts a tick */
 /* Standing, wheels that turn fast the same way are let down, gently: with 58 each (what a turn may leave) the balance has 20 left before a wheel is
-   held back, and the next drive or turn finds nothing to pay with (F9: the simulated robots that did not come home). The body creeps round meanwhile;
-   one soft sweep puts that right once they are down. A degree by trim costs three times a sweep's. */
-#define CALM_SUITS      45.0f   /* A + B that suits the next drive: rolling one way speeds them up, the other way slows them down, by the second; a drive that
-                                   begins with them on the wrong side has spent them after 2 s (simulated: 17 of 24 robots, there and back), one that begins
-                                   here has 100 to spend. The next drive is expected forward after a turn, and the other way after a drive */
-#define CALM_WRONG      30.0f   /* further than this on the other side of zero ... */
-#define CALM_DEEP       50.0f   /* ... or further than this beyond what suits (95), they are let down ... */
-#define CALM_OVER       8.0f    /* ... to this far inside those two ... (They were 15 and 20: a sweep of the law's own left the wheels at 16 to 25, the let-down
-                                   took them to -20 and the body 5 deg along, the next sweep put that right and left them at 16 to 25: every 4 s, for as
-                                   long as it stood, in half of the simulated robots. Now a let-down moves the body by a degree or so, which the trim holds.) */
+   held back (F9: the simulated robots that did not come home). The body creeps round meanwhile; one soft sweep puts that right once they are down.
+   2.6.0: only beyond CALM_MOST of A + B, either way. (2.5.0 let them down towards what suits the next drive, beyond 95 on the side a drive winds
+   them to and beyond 30 on the other: after every turn to one side 30 units, 2 s of it, and the body crept 2 deg for a drive that might not come.
+   Now a turn leaves 50 at most, and a dash makes its wheels ready itself when it is asked for.) */
+#define CALM_OVER       8.0f    /* they are let down to this far inside CALM_MOST. (2.5.0 began with 15 and 20: a sweep of the law's own left the wheels at 16
+                                   to 25, the let-down took them to -20 and the body 5 deg along, the next sweep put that right and left them at 16 to 25:
+                                   every 4 s, for as long as it stood, in half of the simulated robots.) */
+#define TRIM_MOST       30.0f   /* 2.6.0: A + B, either way, beyond which a standing trim speeds the wheels up no further */
+#define CALM_MOST       75.0f   /* 2.6.0: A + B, either way, beyond which standing wheels are let down */
 #define CALM_LETS       16.0f   /* ... by so many units a second */
-#define SW_SUITS        40.0f   /* and a turn's wind-up brings them up to so much nearer (the turn is planned after it, so what the body creeps meanwhile is in it) */
 #define COURSE_AGAIN    600     /* ticks: after a sweep of its own that did not arrive it waits so long, and twice as long after each further one (up to 48 s) */
 #define OWN_VAIN        0.2f    /* a sweep of its own that turned the body by less than this share of what was asked did nothing: hands hold it, or a floor
                                    that does not let go. It tries no second one now and waits (the host test's held body: 13 s of winding up for a
@@ -242,6 +245,45 @@ static const float CURVE_RATE[DRIVE_VARIANTS] = {0.0f, 20.0f, 30.0f, 30.0f}; /* 
                                    the robot's own, the host test's, winding up drags the body along and the law went to and fro by 30 deg for as long as it
                                    was let: 10 s and more) */
 
+/* ---- 2.6.0: a turn begins at once (F10-LOG) ----
+   2.5.0 wound its wheels up before every turn that was asked for, 1.4 to 2.9 s standing: towards what suits the next drive, and gently, because the
+   model's tyre crept. Fitted to flights 1 and 2 (data pack, results/flights-1-2-fit.md) the tyre holds 334 deg/s2 while the wheel stands, 106 units/s of
+   A + B, and the body creeps 0.05 to 0.07 deg for a unit wound whatever the speed. So: a turn whose wheels can pay for its sweep begins in the tick it is
+   asked; one that has to wind winds only what the sweep needs, as fast as the standing tyre holds; and the gyro watches. A body that goes with the push
+   further or faster than a tyre that holds lets it slides: the wind-up eases at once, and this floor is wound on more gently from then on. */
+#define HOLD_FLIGHT     85.0f   /* units/s of A + B a wind-up for a turn begins with: 0.8 of what the tyre held on flights 1 and 2 */
+#define HOLD_LEAST      16.0f   /* ... and this floor's is never taken for less than the law's own gentle one (OWN_WIND) */
+#define WIND_RAMP       0.06f   /* s in which a quick wind-up comes on, and goes off */
+#define AT_ONCE         3.0f    /* units of A + B: so little to wind is no wind-up */
+#define WIND_SURE       1.05f   /* a sweep is begun with so many times what it should cost within the wheels' reach: one that runs out is two sweeps */
+#define WIND_ROLLS      3.0f    /* counts a tick: the drive wheel rolls: no wind-up yet ... */
+#define WIND_WAITS      300     /* ... for so many ticks at most */
+#define TURN_DONE       0.8f    /* deg: a turn that was asked for is over within this of where it is to be. The course keeps the exact direction, the standing
+                                   trim takes the rest, and nothing adds up */
+#define SW_SOFTMOST     120.0f  /* deg/s: the fastest a soft sweep that was asked for is planned at, when the wheels are short */
+#define COSTS_FLIGHT    0.9f    /* a sweep's cost begins at this share of what the law's own tyre says (the fitted model: 148 of 167 units for a quarter turn) */
+#define COSTS_LEARNS    0.5f    /* what a whole sweep cost against the law's own estimate: by so much towards it each time ... */
+#define COSTS_LEAST     0.6f    /* ... within these */
+#define COSTS_MOST      1.4f
+/* After its sweep a turn that was asked for lets its wheels down to LET_TO, at once and as fast as the tyre holds: a quarter turn leaves 85 to 95 of
+   A + B in them, the drive that follows had a wheel at its limit after 1.7 s (3 in 10 ended early), and the next turn the same way had 120 to 130 to
+   wind first. From 50 a drive has room, and a turn the same way is a short wind-up or none. The body creeps back by what the let-down takes (0.07 deg
+   a unit, 3 deg for 45), so the sweep is planned that much beyond and the let-down is aimed so that the body ends on its course: it stops where the
+   body is there. What the body crept for a unit is learned from every let-down. (Flight 1's laws 1 and 2 let everything down, slowly: 6 to 12 deg.) */
+#define LET_TO          50.0f   /* A + B a turn that was asked for leaves in its wheels at most */
+#define LET_FROM        8.0f    /* ... if that is at least so much to let down */
+#define LET_SHORT       0.5f    /* deg short of its course the let-down may leave the body, to get the wheels down */
+#define LET_BEYOND      4.0f    /* deg at most a sweep is planned beyond for it */
+#define LET_SURE        20.0f   /* units let down from which what the body crept so far counts for half */
+#define CREPT_MOST      0.2f    /* deg a unit: what is learned of the creep stays below this */
+#define WIND_CREEP      0.07f   /* deg the body creeps for a unit wound on a tyre that holds (flight 2: 0.055; the fitted model: 0.07) */
+#define SLIP_FROM       8.0f    /* deg/s the body goes with the push: a tyre that holds lets it creep so fast at most (0.07 deg a unit, 85 units/s: 6) ... */
+#define SLIP_RATE       24.0f   /* ... and at this it runs: the tyre slides. In between the wind-up eases, down to ... */
+#define SLIP_LEAST      0.15f   /* ... this share of its speed, at which it waits for the tyre to hold again */
+#define SLIP_CALM       0.25f   /* the gyro's rate is smoothed with this share a tick: its noise is no slide */
+#define SLIP_LEARNS     0.5f    /* how gently it had to go is kept for this floor: by so much towards it after each wind-up ... */
+#define SLIP_BOLDER     1.15f   /* ... times this: a floor that held is tried a little faster the next time, up to HOLD_FLIGHT */
+#define SLIP_COUNTS     15.0f   /* units: a wind-up shorter than this says nothing about the floor */
 
 enum { HOLDING, BURST, COASTING, BLEEDING, PLANNING, WINDING, SWEEPING, EASING, LETTING, TRIMMING };
 enum { REACHED, CANCELLED, TIMED_OUT, FAULT };
@@ -311,6 +353,16 @@ static struct {
     float trimmed;              /* A + B the standing trim has used since the last move */
     int   off_ticks, again;
     uint8_t vain;               /* sweeps of its own, one after the other, that did not arrive */
+    /* 2.6.0 */
+    bool  quick;                /* this wind-up is as fast as the standing tyre holds, and the gyro watches */
+    float holds;                /* units/s of A + B this floor's standing tyre holds: learned, and kept */
+    float wind_now;             /* units/s this wind-up goes at */
+    float goes;                 /* deg/s the body goes with the push, smoothed */
+    float crept;                /* deg the body crept back for a unit let down after a turn: learned */
+    float costs;                /* what a sweep cost the wheels, as a share of what the law's own tyre says: learned from every whole sweep */
+    float est;                  /* A + B this sweep should cost by that */
+    bool  rolled_in;            /* the drive wheel rolled while it swept: what that sweep cost says nothing of a standing one */
+    float eased, eased_s;       /* the share of its speed it went at, summed over the seconds it wound */
     uint8_t moment;             /* for the black box, once */
     uint8_t note;
     float note_a;
@@ -325,6 +377,9 @@ void turn_init(void)
     t.creep = t.gentle = 1.0f;
     t.margin = SW_MARGIN;
     t.rolling_turns = STEER_ROLLING;
+    t.holds = HOLD_FLIGHT;
+    t.costs = COSTS_FLIGHT;
+    t.crept = WIND_CREEP;
 #if FW_LETDOWN_MOST
     t.extra_most = (float)FW_LETDOWN_MOST;
 #endif
@@ -345,7 +400,6 @@ bool turn_calms(void) { return t.calming; }
 /* +1: rolling forward speeds A + B up. Without the cable it does (flights 1 and 2: 7 units a second); what a run has learned since goes first. */
 float turn_winds(void) { return !t.flight || t.rolling_turns < 0.0f ? 1.0f : -1.0f; }
 
-static float suits(void) { return -CALM_SUITS * turn_winds() * (t.next_way < 0.0f ? -1.0f : 1.0f); }
 
 float turn_strayed(void) { return t.steering ? fabsf(t.strayed) : 0.0f; }
 
@@ -434,8 +488,12 @@ void turn_abort(const view_t *v)
 {
     turn_over(v, FAULT);
     const float coast = t.coast, grip = t.grip, rolling = t.rolling, creep = t.creep, gentle = t.gentle, margin = t.margin, turns = t.rolling_turns;
+    const float holds = t.holds, costs = t.costs, crept = t.crept;
     const bool flight = t.flight, floor = t.floor;
     turn_init();
+    t.holds = holds;
+    t.costs = costs;
+    t.crept = crept;
     t.flight = flight;
     t.floor = floor;
     t.coast = coast;
@@ -577,8 +635,12 @@ static bool keeps(void) { return true; }
 static bool rolls_on(void) { return false; }
 static bool soft(void) { return t.own || variant_turn() == 0u; }
 static float rate_least(void) { return soft() ? SW_SOFT : SW_RATE; }
-static float rate_most(void) { return soft() ? SW_SOFT + 12.0f : SW_RATEMOST; }
+/* 2.6.0: a soft sweep that was asked for may go faster than 96 deg/s when its wheels cannot pay for a slower one, up to SW_SOFTMOST, and then takes as much
+   longer to get up to speed and to stop: the body is pushed no harder than in the slowest one (375 deg/s2), and it is over sooner, which is what it costs
+   the wheels (a quarter turn: 1.41 s at 84 deg/s, 1.23 s at 120: an eighth less). A wind-up is spared for it, or shortened. */
+static float rate_most(void) { return soft() ? (t.own ? SW_SOFT + 12.0f : SW_SOFTMOST) : SW_RATEMOST; }
 static float ramps(void) { return soft() ? SW_SOFTER : 1.0f; }
+static float ramps_at(float top) { return soft() && !t.own ? SW_SOFTER * fmaxf(1.0f, top / SW_SOFT) : ramps(); }
 static float creeps(void) { return t.creep * (SW_CREEP0 + SW_CREEP1 * t.rolling) / t.grip; }
 
 /* Send the wheels' common speed from `from` to `to`, with no more than `fastest` units/s2. */
@@ -587,13 +649,57 @@ static void carry(float from, float to, float fastest)
     t.from = from;
     t.to = to;
     t.way = 0.0f;
+    t.quick = false;
     t.gentle = fminf(1.0f, SW_BOLDER * t.gentle);
     fastest = fminf(fastest, SW_HOLDS * TYRE_MOST * t.grip / KZ); /* faster, and the tyre slides */
     t.seconds = fmaxf(0.3f, 1.5f * fabsf(to - from) / fastest);
 }
 
+/* 2.6.0: the same as fast as the standing tyre holds, for a turn that was asked for. */
+static void carry_quick(const view_t *v, float from, float to)
+{
+    t.from = from;
+    t.to = to;
+    t.way = 0.0f;
+    t.quick = true;
+    t.wind_now = 0.0f;
+    t.goes = 0.0f;
+    t.eased = t.eased_s = 0.0f;
+    t.seconds = fabsf(to - from) / t.holds + WIND_RAMP;
+    (void)v;
+}
+
+static float carried_quick(const view_t *v)
+{
+    const float before = t.plan, up = t.to > t.from ? 1.0f : -1.0f;
+    /* Winding A + B up pushes the body the other way, and the tyre holds it: it twists, and creeps a little for every unit wound. The gyro watches.
+       The faster the body goes with the push, the gentler the wind-up: at SLIP_RATE the tyre slides, and it all but waits until the tyre holds again. */
+    t.goes += SLIP_CALM * (-up * v->att->turn_rate - t.goes);
+    const float eases = fminf(1.0f, fmaxf(SLIP_LEAST, 1.0f - (t.goes - SLIP_FROM) / (SLIP_RATE - SLIP_FROM)));
+    const float rolls = fminf(1.0f, fmaxf(SW_ROLLS, 1.0f - (fabsf(v->drive_calm) - SW_CALM) / 3.0f)); /* a rolling tyre holds little: wait */
+    const float left = fmaxf(0.0f, (t.to - t.plan) * up), slew = HOLD_FLIGHT / WIND_RAMP; /* the aim may move, also to behind where it is */
+    t.wind_now = towards(t.wind_now, fminf(t.holds * eases * rolls, sqrtf(2.0f * slew * left)), slew * DT);
+    t.eased += eases * DT;
+    t.eased_s += DT;
+    if (left <= t.wind_now * DT || left < 0.25f) {
+        if ((t.to - t.plan) * up > 0.0f) { t.plan = t.to; }
+        t.wind_now = 0.0f;
+        t.way = 1.0f;
+        /* what this floor held: kept, and tried a little faster the next time */
+        if (fabsf(t.to - t.from) > SLIP_COUNTS && t.eased_s > 0.0f) {
+            t.holds += SLIP_LEARNS * (fminf(HOLD_FLIGHT, SLIP_BOLDER * t.holds * t.eased / t.eased_s) - t.holds);
+            t.holds = fmaxf(HOLD_LEAST, t.holds);
+        }
+    } else {
+        t.plan += up * t.wind_now * DT;
+        t.way = fminf(0.99f, fabsf(t.plan - t.from) / fmaxf(1.0f, fabsf(t.to - t.from)));
+    }
+    return (t.plan - before) / DT + SW_TRACK * (t.plan - v->common);
+}
+
 static float carried(const view_t *v)
 {
+    if (t.quick) { return carried_quick(v); }
     const float before = t.plan;
     /* The body goes back faster than a tyre that holds lets it: it slides. Then gentler, until it holds; and so the next time. */
     const float back = v->att->turn_rate * (t.to > t.from ? -1.0f : 1.0f);
@@ -611,25 +717,30 @@ static float pace(float angle) { return fminf(1.0f, fmaxf(SW_PACE, sqrtf(angle /
 /* The change of A + B that a sweep by `angle` takes, with the push eased off after it. */
 static float sweep_cost(float angle, float top)
 {
-    const float seconds = angle / top + 0.5f * ramps() * (SW_UP + SW_DOWN) * pace(angle);
-    const float rolling = rolls_on() ? ROCK_SAVES : 1.0f;
+    const float seconds = angle / top + 0.5f * ramps_at(top) * (SW_UP + SW_DOWN) * pace(angle);
+    const float rolling = (rolls_on() ? ROCK_SAVES : 1.0f) * (t.own ? 1.0f : t.costs); /* 2.6.0: and what this robot's sweeps cost in truth */
     return rolling * t.grip * (TYRE_MOST * (seconds - 0.05f + 0.4f * SW_EASE) + TYRE_VISCOUS * angle) / KZ;
 }
 
 /* The slowest sweep by `angle` the wheels can pay for with `room` of A + B. */
 static float sweep_top(float angle, float room)
 {
-    const float quick = 2.0f * angle / (ramps() * (SW_UP + SW_DOWN) * pace(angle));
+    float quick = 2.0f * angle / (ramps() * (SW_UP + SW_DOWN) * pace(angle));
+    if (soft() && !t.own && quick > SW_SOFT) { quick = sqrtf(quick * SW_SOFT); } /* 2.6.0: the ramps grow with the speed: no faster than its two ramps make the angle */
     float top = rate_least();
-    while (top < rate_most() && sweep_cost(angle, top) > room) { top += 10.0f; }
-    return fminf(top, quick);
+    while (top < rate_most() && sweep_cost(angle, top) > room) { top += 6.0f; }
+    return fminf(fminf(top, rate_most()), quick);
 }
 /* The angle of the next sweep: the whole rest if the wheels can (nearly) pay for it, else an equal share of the fewest sweeps that can. */
 static float share(float left, float room)
 {
     const float most = fabsf(left);
     int n = 1;
-    while (n < 8 && sweep_cost(most / (float)n + (n == 1 ? creeps() * SW_WINDMOST : 0.0f), rate_most()) > room * (n == 1 ? SW_NEARLY : 1.0f)) { n++; }
+    /* 2.6.0: a turn that was asked for keeps its wheels, so nothing creeps back after it: the sweep is the angle. (Until 2.5.0 the creep of a let-down
+       that no law makes any more was added here, by what the law had learned of creeping: after a drive that is 3 deg a unit, and a quarter turn was
+       then planned as two sweeps, or as eight.) */
+    const float after = t.own ? creeps() * SW_WINDMOST : 0.0f;
+    while (n < 8 && sweep_cost(most / (float)n + (n == 1 ? after : 0.0f), rate_most()) > room * (n == 1 ? SW_NEARLY : 1.0f)) { n++; }
     t.more = n > 1;
     return most / (float)n;
 }
@@ -664,19 +775,36 @@ static void plan_wind(const view_t *v, float left)
         float need = cost / SW_NEARLY - most(v);
         if (need > has) { need += SW_SPARE; }
         if (t.bursts >= 2) { need = fmaxf(need, 0.5f * most(v)); }
+        if (!t.own) { /* 2.6.0: what the fastest soft sweep the wheels can pay for as they stand costs (it goes faster before it winds) */
+            const float angle = fmaxf(0.0f, left * t.dir);
+            need = WIND_SURE * sweep_cost(angle, sweep_top(angle, (has + most(v)) / WIND_SURE)) - most(v);
+            /* No wind-up while the drive wheel still rolls (a turn asked for a second after a dash finds it at 0.15 m/s): a rolling tyre holds nothing,
+               and the wind-up would turn the body the wrong way and little else (simulated: 10 to 37 deg). It waits until the wheel stands, 1.5 s at most. */
+            if (need > has + AT_ONCE && fabsf(v->drive_calm) > WIND_ROLLS && t.ticks < WIND_WAITS) { t.tries = SW_ROUNDS - 1; return; }
+        }
         /* ... and towards what suits the drive that comes next, by SW_SUITS at most: up, or down. Not for a sweep of the law's own: it puts the heading
            right from where the wheels are, when they can pay for it. Winding up first drags the body further off on a floor that holds little (model
            acceptance M20: jerked 7 deg, it went 24 to 34 deg further the wrong way before it swept back). */
-        float wound = fminf(most(v), fmaxf(need, has + (t.own ? 0.0f : clampf(suits() * t.dir + cost - has, SW_SUITS))));
+        /* 2.6.0: a turn that was asked for winds only what its sweep needs: he waits for it. (2.5.0 wound on towards what suits the next drive,
+           SW_SUITS at most, also when the wheels could pay for the sweep as they stood: every turn of flight 3's run 1 would have waited 0.7 to 0.9 s
+           for it.) What a drive needs, the drive sees to (readies). */
+        float wound = fminf(most(v), fmaxf(need, has));
         /* ... and so much that the sweep's own plan, made after the wind-up, finds one sweep enough (it asks share() with what the wheels then have, and the
            body has crept back by then). F7: the two did not agree, and a quarter turn came in two sweeps more often than in one. */
         const bool one = !t.more;
-        while (one && wound < most(v) && sweep_cost(fmaxf(0.0f, left * t.dir) + creeps() * (fmaxf(0.0f, wound - has) + SW_WINDMOST), rate_most()) > (wound + most(v)) * SW_NEARLY) { wound += 4.0f; }
+        /* 2.6.0: for a turn that was asked for, with what the body creeps on a tyre that holds (WIND_CREEP), not with what the law learned of a
+           let-down (creeps(): 0.18 deg a unit after a drive, and the wind-up then went to the wheels' limit for a creep that did not come) */
+        if (t.own) {
+            while (one && wound < most(v) && sweep_cost(fmaxf(0.0f, left * t.dir) + creeps() * (fmaxf(0.0f, wound - has) + SW_WINDMOST), rate_most()) > (wound + most(v)) * SW_NEARLY) { wound += 4.0f; }
+        } else if (wound > has) {
+            wound += WIND_SURE * (sweep_cost(fmaxf(0.0f, left * t.dir) + WIND_CREEP * (wound - has), rate_least()) - sweep_cost(fmaxf(0.0f, left * t.dir), rate_least()));
+        }
         wound = fminf(wound, most(v));
         /* 2.5.0: what the law winds up for a sweep of its own it winds as gently as it lets wheels down: nobody waits for it, and on a floor that holds
            little a fast wind-up is a sweep the wrong way (M20: 84 units took the body 32 deg away, the sweep then brought 16 back). */
-        carry(t.plan, t.dir * wound, t.own ? OWN_WIND : SW_WIND);
-        if (fabsf(wound - has) <= 1.0f) { t.to = t.plan; t.way = 1.0f; } /* nothing to wind: at once */
+        if (t.own) { carry(t.plan, t.dir * wound, OWN_WIND); }
+        else { carry_quick(v, t.plan, t.dir * wound); }
+        if (fabsf(wound - has) <= (t.own ? 1.0f : AT_ONCE)) { t.to = t.plan; t.way = 1.0f; t.quick = false; } /* nothing to wind: at once */
         t.rocking = rolls_on() && !t.rolled;
         t.rolled = true;
     } else {
@@ -727,7 +855,7 @@ static float sweep_turn(const view_t *v)
             turn_over(v, REACHED);
             return stay(v);
         }
-        if (t.stiff && fabsf(left) < SW_NUDGE && t.by_angle) { /* a floor on which nothing creeps: one small burst, as the hold's */
+        if (t.stiff && fabsf(left) < SW_NUDGE && t.by_angle && t.own) { /* a floor on which nothing creeps: one small burst, as the hold's (2.6.0: not in a turn that was asked for) */
             begin_burst(v, left > 0.0f ? 1.0f : -1.0f, fabsf(left) + HOLD_OVER, HOLD_RATE);
             t.plan = v->common;
             return 0.0f;
@@ -753,9 +881,13 @@ static float sweep_turn(const view_t *v)
             return carried(v);
         }
         t.sweep = fmaxf(2.0f, t.sweep - SW_OVER);
-        t.top = sweep_top(t.sweep, v->common * t.dir + most(v));
-        t.up = ramps() * SW_UP * pace(t.sweep);
-        t.down = ramps() * SW_DOWN * pace(t.sweep);
+        t.top = sweep_top(t.sweep, (v->common * t.dir + most(v)) / (t.own ? 1.0f : WIND_SURE));
+        if (!t.own && !t.more) { /* 2.6.0: beyond, by what the let-down after it takes the body back */
+            const float lets = -(v->common * t.dir - sweep_cost(t.sweep, t.top)) - LET_TO;
+            if (lets >= LET_FROM) { t.sweep += fminf(LET_BEYOND, t.crept * lets); }
+        }
+        t.up = ramps_at(t.top) * SW_UP * pace(t.sweep);
+        t.down = ramps_at(t.top) * SW_DOWN * pace(t.sweep);
         t.cruise = fmaxf(0.0f, t.sweep / t.top - 0.5f * (t.up + t.down));
         t.burst_from = free;
         t.gone = t.due = 0.0f;
@@ -763,6 +895,8 @@ static float sweep_turn(const view_t *v)
         t.bursts++;
         t.grip_was = t.grip;
         t.from = v->common;
+        t.est = sweep_cost(t.sweep, t.top) / (t.own ? 1.0f : t.costs);
+        t.rolled_in = false;
         t.moment = BB_KIND_TURN;
         enter(SWEEPING);
         return SW_TRACK * (t.plan - v->common);
@@ -770,13 +904,14 @@ static float sweep_turn(const view_t *v)
     if (t.phase == SWEEPING) {
         const float now = DT * (float)t.ticks;
         const float fastest = fastest_wheel(v);
+        if (fabsf(v->drive_calm) > WIND_ROLLS) { t.rolled_in = true; }
         const float still = 0.5f * (t.grip * (TYRE_MOST * (0.9f * t.down + 0.4f * SW_EASE) + 0.5f * TYRE_VISCOUS * t.top * t.down) - t.top) / KZ; /* what a wheel gains yet */
         float want, change;
         /* what the floor takes, from what the wheels paid so far */
         t.due += DT * (TYRE_MOST * t.patch * t.dir / TYRE_REACH + TYRE_VISCOUS * rate * t.dir) / KZ;
         const float prior = SW_PRIOR + SW_INERT * fabsf(rate) / KZ; /* speeding up, it is the body's own inertia that costs */
         t.grip = fminf(3.0f, fmaxf(0.4f, (prior * t.grip_was + (t.from - v->common) * t.dir - rate * t.dir / KZ) / (prior + fmaxf(0.0f, t.due))));
-        if (!t.stopping) { t.down = ramps() * SW_DOWN * pace(t.sweep) * fminf(1.0f, fmaxf(0.5f, SW_BRAKES / t.grip)); }
+        if (!t.stopping) { t.down = ramps_at(t.top) * SW_DOWN * pace(t.sweep) * fminf(1.0f, fmaxf(0.5f, SW_BRAKES / t.grip)); }
         if (!t.stopping && (now >= t.up + t.cruise || (fastest + t.margin * still > SW_ROOM && v->common * t.dir < 0.0f))) {
             t.early = now < t.up + t.cruise;
             t.still = still;
@@ -814,12 +949,25 @@ static float sweep_turn(const view_t *v)
         }
         t.end_heading = free;
         t.end_common = v->common;
+        /* 2.6.0: what this sweep cost, against what the law's own tyre said it would: for the next turn's question whether the wheels can pay */
+        if (!t.early && !t.rolled_in && t.sweep > 20.0f && t.est > 20.0f) {
+            t.costs += COSTS_LEARNS * (fminf(COSTS_MOST, fmaxf(COSTS_LEAST, (t.from - v->common) * t.dir / t.est)) - t.costs);
+        }
         if (t.early && t.still > 5.0f) { /* what the stop cost in truth, for the next sweep */
             const float over = fastest_wheel(v) - SW_ROOM;
             t.margin = fminf(SW_MARGINMOST, fmaxf(SW_MARGINLEAST, t.margin + 0.6f * over / t.still));
         }
         t.plan = v->common;
-        if (keeps() && left * t.dir < SW_NEAR + creeps() * KEEP_TRIMS) { /* there, or a trim away: the wheels stay as they are */
+        const float lets = t.own || t.more ? 0.0f : fminf(-v->common * t.dir - LET_TO, (LET_SHORT - left * t.dir) / t.crept);
+        if (lets >= LET_FROM && left * t.dir <= TURN_DONE) { /* 2.6.0: the wheels are let down at once, and the body comes back to its course with it */
+            carry_quick(v, v->common, v->common + t.dir * lets);
+            enter(LETTING);
+        } else if (!t.own && fabsf(left) <= TURN_DONE) {
+            /* 2.6.0: there. (2.5.0 trimmed the last degree with the wheels' common speed, for up to 6 s; on a tyre that holds, that moved nothing, the
+               law took the floor for one that only rubs and put the rest right with bursts: 3 deg to and fro, several times.) */
+            turn_over(v, REACHED);
+            return stay(v);
+        } else if (keeps() && left * t.dir < SW_NEAR + creeps() * KEEP_TRIMS) { /* there, or a trim away: the wheels stay as they are */
             t.rest = clampf(v->common, KEEP_MOST);
             enter(TRIMMING);
         } else if (!keeps() && left * t.dir + creeps() * fabsf(v->common) < SW_NEAR + creeps() * SW_REST) {
@@ -834,6 +982,28 @@ static float sweep_turn(const view_t *v)
             wind(v, t.dir);
             return SW_TRACK * (t.plan - v->common);
         }
+    }
+    if (t.phase == LETTING && t.quick) { /* 2.6.0 */
+        const float used = fabsf(t.end_common - v->common), seen = (t.end_heading - free) * t.dir;
+        /* Where to leave the wheels so that the body ends on its course: what it crept so far tells how far it will. */
+        const float known = used / (used + LET_SURE), each = fminf(CREPT_MOST, fmaxf(0.01f, known * seen / fmaxf(used, 1.0f) + (1.0f - known) * t.crept));
+        const float more = fminf(-v->common * t.dir - LET_TO, (LET_SHORT - left * t.dir) / each);
+        t.to = v->common + t.dir * fmaxf(0.0f, more);
+        const float lets = carried(v);
+        if (t.way < 1.0f && t.ticks < 400) { return lets; }
+        if (used > LET_SURE) { t.crept += 0.5f * (fminf(CREPT_MOST, fmaxf(0.0f, seen / used)) - t.crept); }
+        t.quick = false;
+        t.plan = v->common;
+        if (fabsf(t.target - heading) <= TURN_DONE) {
+            turn_over(v, REACHED);
+            return stay(v);
+        }
+        /* Not there by the gyro: the tyre still gives its twist back (a fifth of a second), or the body crept further than it was aimed (a floor that
+           lets it go by more than was learned and gives nothing back: the model acceptance's M9, 3.4 deg). The last degrees as 2.5.0 made them, with
+           the wheels' common speed; the turn is over as soon as the body is there. */
+        t.rest = clampf(v->common, KEEP_MOST);
+        enter(TRIMMING);
+        return TRACK * (t.rest - v->common);
     }
     if (t.phase == LETTING) {
         const float used = fabsf(t.end_common - v->common), seen = (t.end_heading - free) * t.dir;
@@ -877,14 +1047,22 @@ static float sweep_turn(const view_t *v)
 static bool readies(const view_t *v)
 {
     if (variant_drive() == 0u || v->joy.drive_target == 0 || t.by_angle || t.by_key || !(v->features & 2u)) { t.readying = false; }
-    else if (!t.readying && !t.steering && fabsf(v->drive_calm) < 1.0f && fastest_wheel(v) > READY_FROM
-             && -t.rolling_turns * (float)v->joy.drive_target * v->common > 0.0f) {
-        t.readying = true;
-        t.kept = false;
-        t.ready_ticks = 0;
-        t.plan = v->common;
-        carry(v->common, 0.0f, SW_LET);
-        enter(BLEEDING);
+    else if (!t.readying && !t.steering && fabsf(v->drive_calm) < READY_CALM) {
+        /* 2.6.0: by what the dash will do to them, and as fast as the standing tyre holds. Rolling winds A + B one way, by 30 to 50 units in a dash of
+           4 s, and getting up to speed takes the two wheels 40 to 55 apart. Wheels that begin more than READY_OVER on the side rolling winds them to
+           are at their limit before the dash is over (the catch leaves 30 to 80 there: 3 of 10 first dashes ended early), and wheels deep on the other
+           side are there in its first second. (Until 2.5.0: only from 40 a wheel on, and slowly, 2 s and more.) */
+        /* (the side by turn_winds(): before a run's first dash nothing is learned yet, and the flights' side is taken) */
+        const float side = turn_winds() * (float)v->joy.drive_target > 0.0f ? 1.0f : -1.0f, has = v->common * side;
+        const float to = has > READY_OVER ? READY_TO : has < -READY_DEEP ? -READY_DEEP_TO : has;
+        if (to != has) {
+            t.readying = true;
+            t.kept = false;
+            t.ready_ticks = 0;
+            t.plan = v->common;
+            carry_quick(v, v->common, side * to);
+            enter(BLEEDING);
+        }
     }
     return t.readying;
 }
@@ -916,7 +1094,7 @@ float turn_step(const view_t *v)
     if (readies(v)) {
         attitude_heading_held(false);
         const float lets = carried(v);
-        if (t.way >= 1.0f || fastest_wheel(v) < 0.5f * READY_FROM || ++t.ready_ticks > READY_TICKS_MOST) { t.readying = false; }
+        if (t.way >= 1.0f || ++t.ready_ticks > READY_TICKS_MOST) { t.readying = false; t.quick = false; t.rest = clampf(v->common, KEEP_MOST); }
         return lets;
     }
     if (v->rolls && !t.by_angle && !t.by_key && (v->features & 2u)) {
@@ -1012,15 +1190,23 @@ float turn_step(const view_t *v)
     if (t.phase == BLEEDING && ((t.ticks > BLEED_TICKS && room) || fabsf(v->common - t.rest) < BLEED_DONE || !(v->features & 4u))) { enter(HOLDING); }
     if (t.phase == HOLDING && !t.by_key) { /* 2.5.0: standing, the wheels' common speed trims the heading: no burst */
         /* They are only ever let down: wheels at rest stay at rest (wound up to what suits after the release, the body crept 4 deg, and a sweep had to
-           put that right). wrong: how far they are from what suits, towards zero and beyond it. */
-        const float suit = suits(), away = t.rest - suit, up = away > 0.0f ? 1.0f : -1.0f, wrong = suit < 0.0f ? away : -away;
+           put that right).
+           2.6.0: and only wheels faster than CALM_MOST, either way, down to CALM_OVER below it. (2.5.0 let them down towards what suits the next drive:
+           after every turn to the right 30 units, 2 s of it, and the body crept 2 deg for a drive that might not come. Now the drive itself makes its
+           wheels ready, in half a second, when it is asked for.) */
+        const float up = t.rest > 0.0f ? 1.0f : -1.0f, fast = fabsf(t.rest);
+        /* (2.6.0 tried a trim that begins a degree off the course, because the flights stood within 0.8 to 1.0 deg: the heading then stayed off for
+           longer, the law's own sweeps came two to four times as often, and one of them moved the wheel in model acceptance M6. Not taken.) */
         float trim = (v->features & 2u) && fabsf(left) < KEEP_GIVES ? clampf(-left / creeps() * 2.0f * DT, SW_TRIM * DT) : 0.0f; /* CT-17: bit 1 off, the heading is not held */
-        const bool out = wrong > CALM_SUITS + CALM_WRONG || wrong < -CALM_DEEP;
+        const bool out = fast > CALM_MOST;
         t.kept = true;
         if (out && v->joy.released) { t.calming = true; }
-        if ((wrong <= CALM_SUITS + CALM_WRONG - CALM_OVER && wrong >= CALM_OVER - CALM_DEEP) || !v->joy.released) { t.calming = false; }
+        if (fast <= CALM_MOST - CALM_OVER || !v->joy.released) { t.calming = false; }
         if (t.calming) { trim = -up * CALM_LETS * DT; }
-        else if (out && trim * up > 0.0f) { trim = 0.0f; }
+        /* ... and a trim takes them no further than TRIM_MOST, either way: 2.5.0's bound on the side the next drive winds them to, now on both.
+           (2.5.0's trim took them on to where the let-down begins, the let-down took them back by CALM_OVER, and so on for as long as the body
+           stood 3 deg off: the sweep of the law's own never got its 0.4 s.) */
+        else if (fast > TRIM_MOST && trim * up > 0.0f) { trim = 0.0f; }
         if (control_calibrating()) { trim = 0.0f; } /* 2.5.0: a calibration wants wheels that keep their speed (CT-15): the heading waits those seconds */
         /* A trim has KEEP_TRIMS of A + B to work with, as in a turn: 2 deg on a floor that lets the body creep. On one that holds the tyre fast it moves
            nothing, and without this bound it wound the wheels on to 44 each in 6 s for 2 deg that stayed (the host test's floor). */

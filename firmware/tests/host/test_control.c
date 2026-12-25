@@ -302,16 +302,20 @@ static void heading_hold(void)
    latest sensor. `floor`: how hard it holds, 1 = as the law reckons. */
 static view_t body;
 static float floor_holds, true_rate, true_heading, asked_late[3], seen_late[2][2];
-static int hold_bursts, quiet, own_sweeps;
+static int hold_bursts, quiet, own_sweeps, rocked;
 static bool own_was;
+static float stands_firmer; /* 2.6.0's tests: how many times harder the standing tyre holds than the sliding one rubs (the flights' tyre: 4) ... */
+static bool wheel_rocks;    /* ... and a drive wheel that rocks under the balance, 1.5 counts a tick to and fro: a tyre that rocks gives its twist back */
 
 static void body_stands(float floor)
 {
     fresh();
     body = (view_t){.att = &att, .running = true, .run_started = true, .features = 7, .gain = settings_get()->gain, .joy = {.released = true}};
     floor_holds = floor;
-    hold_bursts = own_sweeps = 0;
+    hold_bursts = own_sweeps = rocked = 0;
     own_was = false;
+    stands_firmer = 1.0f;
+    wheel_rocks = false;
     quiet = 1000;
     true_rate = true_heading = att.heading_deg = att.turn_rate = 0.0f;
     memset(asked_late, 0, sizeof asked_late);
@@ -337,7 +341,8 @@ static void body_turns(int n)
         asked_late[1] = asked_late[0];
         asked_late[0] = acc;
         body.common += now * DT;
-        if (true_rate != 0.0f || fabsf(push) > holds) {
+        if (wheel_rocks) { body.drive = (rocked++ / 30) % 2 ? 1.5f : -1.5f; }
+        if (true_rate != 0.0f || fabsf(push) > holds * stands_firmer) {
             const float dir = true_rate != 0.0f ? (true_rate > 0.0f ? 1.0f : -1.0f) : (push > 0.0f ? 1.0f : -1.0f);
             const float rate = true_rate + DT * (push - dir * holds - 4.45f * true_rate);
             true_rate = rate * dir < 0.0f ? 0.0f : rate;
@@ -368,7 +373,7 @@ static void hold_keeps_its_target(void)
         }
         if (!(worst < 30.0f)) { printf("  jerked %+d: off by %.1f deg\n", way, (double)worst); }
         CHECK(worst < 30.0f && fabsf(att.heading_deg) < 8.0f);
-        CHECK(hold_bursts > 5); /* it did something */
+        CHECK(hold_bursts + own_sweeps > 5); /* it did something (2.6.0: mostly sweeps of its own; the trim ends at 30 of A + B) */
     }
     /* jerked once on a floor as the law knows it: one sweep of its own, at once, and back within what the trim holds (2.5 deg). This floor holds
        the tyre fast against a trim: the trim uses what it may (50 of A + B) and no more; before that bound it wound the wheels on to 44 each */
@@ -388,7 +393,7 @@ static void hold_gives_up(void)
     body_turns(8000);
     /* 2.5.0: it tries; a sweep that turned nothing is not followed by a second; then it waits 3 s, 6 s, 12 s ...: at most four tries in 40 s, and
        between them the wheels are let down */
-    CHECK(att.heading_deg == 8.0f && own_sweeps >= 2 && own_sweeps <= 4 && fabsf(body.common) < 60.0f);
+    CHECK(att.heading_deg == 8.0f && own_sweeps >= 2 && own_sweeps <= 4 && fabsf(body.common) < 70.0f); /* 2.6.0: let down to 67 (was: towards what suits a drive) */
 
     /* 2.0.1 (Q54): held is not thrown. A second jerk comes while it puts the first right: the course stays, and the body comes back all the way. */
     for (int f = 0; f < 4; f++) {
@@ -438,6 +443,121 @@ static void new_place_after_a_turn(void)
         hold_bursts = own_sweeps = 0;
         body_turns(4000);
         CHECK(att.heading_deg == there && hold_bursts == 0 && own_sweeps == 0);
+    }
+}
+
+/* CT-12, 2.6.0 (F10): a turn that was asked for. `floor` here: 1 holds 47 units a second of A + B, the flights' tyre 106; 4 holds what the law asks. */
+static float winds_fastest, wrong_way;
+static int moved_after;
+
+static void turn_asked(int deg)
+{
+    const float way = deg > 0 ? 1.0f : -1.0f, from = att.heading_deg;
+    bool slides = false;
+    winds_fastest = wrong_way = 0.0f;
+    moved_after = -1;
+    CHECK(control_turn_by((int16_t)(10 * deg)));
+    for (int k = 0; k < 4000 && (k < 2 || control_turning()); k++) {
+        const float before = body.common;
+        body_turns(1);
+        const float turned = (att.heading_deg - from) * way;
+        if (moved_after < 0 && turned > 3.0f) { moved_after = k; }
+        if (moved_after < 0) { /* the wind-up */
+            winds_fastest = fmaxf(winds_fastest, (body.common - before) * way / DT);
+            wrong_way = fmaxf(wrong_way, -turned);
+            /* the gyro watches: a body that has run with the push at 30 deg/s and more for 0.1 s is wound on at a third of the speed at most */
+            static int runs;
+            runs = -att.turn_rate * way > 30.0f ? runs + 1 : 0;
+            if (runs > 20 && (body.common - before) * way / DT > 0.35f * 85.0f) { slides = true; }
+        }
+    }
+    CHECK(!slides);
+}
+
+static void stands_as_flown(float floor, float firmer)
+{
+    body_stands(floor);
+    stands_firmer = firmer;
+    wheel_rocks = true;
+}
+
+static void turn_begins_at_once(void)
+{
+    for (int way = -1; way <= 1; way += 2) {
+        /* its wheels can pay: the body is on its way within half a second, nothing goes the wrong way, one turn, and the wheels are let down after it */
+        stands_as_flown(1.0f, 4.0f);
+        body.common = 60.0f * (float)way;
+        body_turns(200);
+        turn_asked(90 * way);
+        CHECK(moved_after >= 0 && moved_after < 100 && wrong_way < 0.5f && winds_fastest < 5.0f);
+        CHECK(!control_turning() && fabsf(att.heading_deg - 90.0f * (float)way) <= 2.5f);
+        CHECK(fabsf(body.common) <= 62.0f);
+        /* ... and stays there: no sweep of its own, no let-down (2.5.0 let the wheels down towards what suits a drive after every turn one way) */
+        const float there = att.heading_deg, kept = body.common;
+        own_sweeps = 0;
+        body_turns(1000);
+        CHECK(fabsf(att.heading_deg - there) <= 1.5f && own_sweeps == 0 && fabsf(body.common) <= fmaxf(31.0f, fabsf(kept) + 1.0f)); /* a trim: to 30 at most */
+
+        /* its wheels are short, on a tyre that holds: it winds what is missing as fast as the standing tyre holds (85 units a second, and what
+           following the plan adds), and sweeps */
+        stands_as_flown(1.0f, 4.0f);
+        body.common = -40.0f * (float)way;
+        body_turns(200);
+        turn_asked(45 * way);
+        CHECK(winds_fastest > 70.0f && winds_fastest < 110.0f && wrong_way < 0.5f && moved_after < 400);
+        CHECK(!control_turning() && fabsf(att.heading_deg - 45.0f * (float)way) <= 2.5f);
+
+        /* the same on a tyre that slips under that (it holds 23 units a second): the wind-up eases as soon as the body runs with it (turn_asked
+           checks that), and the next turn there is wound on more gently from its beginning */
+        stands_as_flown(0.5f, 1.0f);
+        body.common = -40.0f * (float)way;
+        body_turns(200);
+        turn_asked(45 * way);
+        const float first = winds_fastest;
+        CHECK(!control_turning());
+        body_turns(400);
+        body.common = -40.0f * (float)way;
+        body_turns(400);
+        turn_asked(45 * way);
+        if (!(winds_fastest < 0.8f * first)) { printf("  a floor that slips: wound at %.0f, then at %.0f units a second\n", (double)first, (double)winds_fastest); }
+        CHECK(winds_fastest < 0.8f * first && !control_turning());
+    }
+}
+
+/* 2.6.0: a dash (drive laws 1 to 3) makes its wheels ready when it is asked for, quickly: down from the side rolling winds them to, up from deep
+   on the other side, and not at all in between. Standing, wheels are let down only beyond 75 of A + B, and a trim takes them to 30 at most. */
+static void ready_and_calm(void)
+{
+    for (int side = 0; side < 3; side++) {
+        stands_as_flown(1.0f, 4.0f);
+        CHECK(control_choose(0, 1));
+        body.common = (float[]){40.0f, -90.0f, -30.0f}[side]; /* forward winds A + B up (flights 1 and 2) */
+        body_turns(100);
+        body.joy.drive_target = 1;
+        body.joy.released = false;
+        body_turns(1);
+        CHECK(turn_readies() == (side < 2));
+        int took = 0;
+        while (turn_readies() && took < 1000) { body_turns(1); took++; }
+        CHECK(took < 200);
+        CHECK(fabsf(body.common - (float[]){-10.0f, -40.0f, -30.0f}[side]) < 6.0f);
+    }
+
+    for (int way = -1; way <= 1; way += 2) {
+        stands_as_flown(1.0f, 4.0f);
+        body.common = 60.0f * (float)way;
+        body_turns(800);
+        CHECK(fabsf(body.common - 60.0f * (float)way) < 3.0f && !turn_calms());
+        stands_as_flown(1.0f, 4.0f);
+        body.common = 100.0f * (float)way;
+        body_turns(800);
+        CHECK(body.common * (float)way < 70.0f && body.common * (float)way > 58.0f);
+
+        stands_as_flown(1.0f, 4.0f); /* a tyre that holds fast against a trim: 2 deg off, the trim takes the wheels to 30 of A + B and no further */
+        body_turns(200);
+        jerk(2.0f * (float)way);
+        body_turns(1600);
+        CHECK(fabsf(body.common) > 3.0f && fabsf(body.common) <= 31.0f && own_sweeps == 0 && !turn_calms());
     }
 }
 
@@ -584,6 +704,8 @@ int main(void)
     hold_keeps_its_target();
     hold_gives_up();
     new_place_after_a_turn();
+    turn_begins_at_once();
+    ready_and_calm();
     let_down();
     balance_point();
     calibration();

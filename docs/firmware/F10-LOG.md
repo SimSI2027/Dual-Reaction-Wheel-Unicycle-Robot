@@ -59,3 +59,35 @@ Commit `23cb3fb`.
 - **Jolt, measured like for like.** F9's figure for a turn's jolt began at the order, so most of it was the standing wind-up. Cut at the firmware's own
   mark for the sweep's beginning (`room.py`), 2.5.0's turn has **292 deg/s² rms (peak 778) in run 1 and 200 to 227 (554 to 561) in runs 2 to 4**;
   flight 2 flew 327 (875).
+
+## 3. 2.6.0: what the fitted model asked for
+
+Only `core/control_turn.c` changed (and the version number). Home, the wall, the start and every stop are 2.5.0's code, untouched. The rules are in the
+spec ([CT-11 and CT-12, 2.6.0](../firmware-spec/03-control.md)); what led to each:
+
+- **Every wait of run 1 was for nothing.** 2.5.0 wound 42 units before each of its 24 turns; the wheels could pay as they stood. 2.6.0 asks one
+  question, *can the wheels pay for this sweep*, with what this robot's sweeps have cost so far, and if so sweeps in the tick the order comes.
+- **A second on the tyre has to be spent somewhere.** A soft quarter turn takes 145 to 153 units out of the wheels and the standing tyre gives back
+  106 a second at best. Turns the same way, with a dash between (the square, roam), cannot begin at once from wheels the last turn emptied.
+  Three things were tried against that: a soft sweep that goes faster with longer ramps when the wheels are short (120 °/s: an eighth cheaper; taken);
+  winding only what is missing, at the speed the tyre holds (taken); and **letting the wheels down to 50 right after the sweep**, with the sweep
+  planned beyond by what that takes the body back (taken: the second is spent after the turn, where nobody waits for it).
+- **The gyro watches.** The first form halved the wind-up's speed at the first sign of a slide and kept it halved: after a dash, where the tyre still
+  rocks, every robot learned the gentlest speed and waited longer than 2.5.0. The form taken eases with the body's rate, continuously, and learns the
+  share each floor allowed.
+- **The drives.** A dash ends early when a wheel is at its limit. Three causes, by count: the wheels a turn had left (85 to 95, now 50); the first
+  dash of a run, which 2.5.0 never made ready (the catch leaves 30 to 80 on the side rolling winds further; the law took the side for unknown until it
+  had rolled once, and a wheel that rocks at 1 to 2 counts a tick did not count as standing); and a steering limit 4 units below what the sweeps use.
+- **Standing.** The fitted model says the flown wander was the start, not the tyre (part 1), so there was little to take. Three small things: standing
+  wheels are let down only beyond 75 either way (2.5.0 let them down by 30 after every turn to one side, and the body crept 2° with it); a trim takes
+  the wheels to 30 at most, on both sides (2.5.0's trim and its let-down took turns for as long as a body stood 3° off, and the law's own sweep never
+  came); **a trim that begins a degree off the course was tried and not taken**: the heading stayed off for longer, the law's own sweeps came two to
+  four times as often, and model acceptance M6 failed on one of them.
+- **Tried and not taken**: leaving 35 or 65 in the wheels after a turn instead of 50 (35: no shorter wait, more jolt in run 1; 65: dashes end early in
+  11 of 100 again); a sweep at once on a tyre that still rolls, with what the wheels have (two sweeps where one was asked); a turn that counts as done
+  within 2° (model acceptance M9: 2.1 to 3.5° left for good).
+
+Tests: `tests/host/test_control.c` has 2.6.0's own (a turn whose wheels can pay moves within half a second with nothing wound and nothing the wrong way;
+wheels that are short are wound at 70 to 110 units a second on a tyre that holds; on one that slips the wind-up eases while the body runs with it and
+the next one there begins gentler; a dash's wheels are ready within a second, from either side, and untouched in between; standing wheels at 60 stay,
+at 100 come down to 67; a trim ends at 30). Model acceptance M1 to M21 and the replays pass; the quick suite passes.
