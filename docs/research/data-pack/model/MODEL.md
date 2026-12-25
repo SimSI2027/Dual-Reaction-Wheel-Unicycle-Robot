@@ -178,6 +178,10 @@ body rocked two to four times as much front to back. Fitted again from those run
 - `side.kyv_most` (optional; flight 1, 2026-12-24): the twist grows with the wheel's speed only up to this many counts a tick. On the robot rolling wound the reaction
   wheels by 7.4 units a second at 0.10, 0.20 and 0.26 m/s alike, where a twist by speed alone gave six times that at 0.3 m/s. The fitted model has no such entry (it was
   fitted at 0.09 m/s, under the bound); `motion.py` and the demo page set 5 counts a tick.
+- `side.patch_rocks` (optional; flights 1 and 2, 2026-12-24, `results/flights-1-2-fit.md`): fresh rubber comes under the wheel only as it rolls on one way. A wheel that
+  only rocks to and fro within this many counts keeps most of its patch's twist: what rolling lets go is multiplied by (u / patch_rocks)^2, u being the counts rolled one way,
+  up to patch_rocks. The model as fitted on the bench has no such entry (every count let go, as before); `motion.py`'s flight robots and the demo page set 35 counts, with a
+  patch of 334 deg/s2, 1.0 deg, 16 counts, 0.71 a second and kz 3.15.
 - `side.patch` 405, 3.3, 64, 2.2, +20: the tyre holds twice as much as thought while the wheel stands, and lets go nearly three times as fast while it rolls.
 - `sense.wander` [5, 15, 0.04]: a twist about the vertical that wanders (deg/s2; more for each count a tick; Hz). What it is, is open: the USB cable is possible.
 - `sense.tilt` [2.2, -0.5]: how far the accelerometer's upright is from the gyro's, deg. In a turn the gyro then shows a pitch that is not there.

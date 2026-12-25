@@ -81,10 +81,19 @@ def patch(S, side, v, h, floor):
     body like a spring (deg/s2: most x twisted / reach), gives way after about `reach` deg of turning, and lets go of its twist while the wheel
     rolls, within about `counts` of it. So a steady twisting push (twist, deg/s2: cable, floor, a leaning wheel; its cause is open) that a
     standing wheel holds for ever turns a robot that rocks on its wheel slowly round. It takes the place of cz, dz and czv; without it they
-    stay. Fitted by scripts/tyre.py (results/tyre.md). side['patch_z']: deg twisted. Returns (new patch_z, deg/s2, viscous)."""
+    stay. Fitted by scripts/tyre.py (results/tyre.md). side['patch_z']: deg twisted. Returns (new patch_z, deg/s2, viscous).
+    S['patch_rocks'] (counts; flights 1 and 2, results/flights-1-2-fit.md): fresh rubber comes under the wheel only as it rolls on one way, so a wheel that
+    rocks to and fro within so many counts lets little go. side['patch_u'] (written here): counts rolled one way, up to that.
+    Without the entry, or with 0: every count lets go, as before."""
     most, reach, counts, viscous, twist = S['patch']; wy = side['wy']
+    rolling = np.abs(v) / DT / counts
+    rocks = S.get('patch_rocks', 0.)
+    if rocks > 0:
+        u = side.get('patch_u', 0.); end = np.where(v > 0, rocks, np.where(v < 0, -rocks, u))
+        u = side['patch_u'] = end + (u - end) * np.exp(-np.abs(v) * h / DT / rocks)
+        rolling = rolling * (u / rocks) ** 2
     if floor <= 0: return wy * 0., 0., 0.
-    z = (side.get('patch_z', 0.) + wy * h) / (1 + (np.abs(wy) / reach + np.abs(v) / DT / counts) * h)
+    z = (side.get('patch_z', 0.) + wy * h) / (1 + (np.abs(wy) / reach + rolling) * h)
     return z, twist - floor * most * z / reach, floor * viscous
 
 def fly_step(p, s, u, en, h):
@@ -105,19 +114,20 @@ def side_step(P, st, ua, ub, en, v=0., sub=2, hold=0., push_r=0., push_y=0., flo
     """Roll, yaw and both flywheels, one 5 ms tick. st = dict(sa, sb, r, wr, wy, y); r is the lean away from balance.
     v: drive wheel speed (counts per tick). hold: 1 = the robot is held (angles do not answer). floor: friction scale."""
     h = DT / sub; sa, sb, r, wr, wy, y, z = st['sa'], st['sb'], st['r'], st['wr'], st['wy'], st['y'], st.get('patch_z', 0.)
+    tyre_state = dict(patch_u=st.get('patch_u', 0.))
     for _ in range(sub):
         sa, aa = fly_step(P['fa'], sa, ua, en, h)
         sb, ab = fly_step(P['fb'], sb, ub, en, h)
         acc_r = P['w2r'] * (r - P['tk'] * np.clip(r, -P['tr'], P['tr'])) + P['kr'] * (aa - ab) - P['dr'] * wr + P['kyr'] * wy * (sa + sb) / 100 + push_r
         drive = -P['kz'] * (aa + ab) + P['kyv'] * twisting(P, v) + push_y
         cz = floor * P['cz'] / (1 + P['czv'] * np.abs(v)); dz = floor * P['dz']
-        if 'patch' in P: z, held, dz = patch(P, dict(wy=wy, patch_z=z), v, h, floor); drive = drive + held; cz = 0.
+        if 'patch' in P: tyre_state.update(wy=wy, patch_z=z); z, held, dz = patch(P, tyre_state, v, h, floor); drive = drive + held; cz = 0.
         stuck = (np.abs(wy) < .5) & (np.abs(drive) < cz)
         acc_y = np.where(stuck, -wy / h, drive - cz * np.where(np.abs(wy) < .5, np.sign(drive), np.sign(wy)) - dz * wy)
         nwy = wy + acc_y * h; nwy = np.where((nwy * wy < 0) & (np.abs(drive) < cz), 0., nwy)
         wr = (wr + acc_r * h) * (1 - hold); r = r + wr * h
         wy = nwy * (1 - hold); y = y + wy * h
-    return dict(sa=sa, sb=sb, r=r, wr=wr, wy=wy, y=y, patch_z=z)
+    return dict(sa=sa, sb=sb, r=r, wr=wr, wy=wy, y=y, patch_z=z, patch_u=tyre_state['patch_u'])
 
 def ground(P, resist, slope, lever=body.BODY['lever']):
     """What a floor asks of the drive wheel, for drive_substep, belt_substep and full_step (load). Not fitted: no recording has it. resist: rolling

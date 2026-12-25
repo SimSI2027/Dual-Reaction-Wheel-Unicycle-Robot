@@ -47,8 +47,14 @@ M = 6.652e-5                      # metres a drive count
 PER_METRE = (105.0, 190.0)        # A + B units the reaction wheels paid for a metre forward on 2026-12-23
 PER_SECOND = (6.0, 9.5)           # flight 1 (2026-12-24): what they paid for a second of rolling, forward +, back -: 6.9 to 8.0 in nine legs, the same at 0.10, 0.2 and
 TWIST_MOST = 5.0                  # 0.26 m/s. So the twist grows with the wheel's speed only up to this many counts a tick (0.07 m/s) and is one size beyond
-FLOOR = 0.5                       # of the fitted tyre's hold ...
-REACH, COUNTS, VISCOUS = 0.6, 6.0, 0.25   # ... of the twist at which it holds that, of the rolling that lets a twist go, of what it takes for each deg/s (fit_flight.py)
+# The floor and the tyre, fitted to flights 1 and 2 with a run held out (F10: fit_flights.py, data pack results/flights-1-2-fit.md), as factors of the bench robot's patch
+# (405 deg/s2, 3.3 deg, 64 counts, 2.2 a second). Until F10 (F7's fit to 2026-12-23, fit_flight.py): 0.5, 0.6, 6.0, 0.25, kz 2.6 and no rocking. The real tyre holds 1.7 times
+# as hard while the wheel stands, and lets go within 1 mm of rolling on, not 26; a wheel that only rocks to and fro within 2 mm keeps most of its hold.
+FLOOR = 0.83                      # of the bench tyre's hold: 334 deg/s2 ...
+REACH, COUNTS, VISCOUS = 0.30, 0.25, 0.32   # ... of the twist at which it holds that (1.0 deg), of the rolling that lets a twist go (16 counts), of what it takes for each deg/s (0.71)
+ROCKS = 35.0                      # counts: a wheel that only rocks within so many keeps its patch's twist (dyn.patch's patch_rocks)
+KZ = 3.15                         # deg/s2 the body gets for a unit/s2 of A + B (the bench robots: 2.6)
+WANDER, WANDER_HZ = 0.0, 0.5       # deg/s2 and Hz: a twist about the vertical that wanders, for what moves a standing robot's heading and is in no wheel's speed (fit_flights.py, part 2)
 TURNS = (90, -90, 45, -45, 15, -15)
 TURN_NAMES = ("0 soft", "1 brisk", "2 brisk", "3 brisk")   # 2.5.0 (flight 2): the soft turn is the standard, the brisk one beside it; the rolling one is gone (versions.LAWS)
 DRIVE_NAMES = ("0 walk", "1 dash", "2 run, holds its line", "3 run, keeps its speed")
@@ -56,7 +62,8 @@ CHOSEN_AT = 3.0
 CUSHION = 3000.0                  # deg/s2 a metre: a cushion at the body's front (scenario.py, "wall")
 
 
-def flight_robot(number: int, floor: float = FLOOR, reach: float = REACH, counts: float = COUNTS, viscous: float = VISCOUS, per_metre: tuple | None = None):
+def flight_robot(number: int, floor: float = FLOOR, reach: float = REACH, counts: float = COUNTS, viscous: float = VISCOUS, per_metre: tuple | None = None,
+                 kz: float = KZ, wander: float = WANDER, rocks: float | None = None):
     """A bench robot without a cable, with the flight's rolling push and floor. The constants can be given: fit_flight.py holds them against the flight."""
     p, extra = test_pattern.bench_robot(number)
     own = np.random.default_rng(910000 + number)
@@ -71,6 +78,10 @@ def flight_robot(number: int, floor: float = FLOOR, reach: float = REACH, counts
     patch[2] *= counts
     patch[3] *= viscous
     p["side"]["patch"] = patch
+    p["side"]["kz"] = kz
+    p["side"]["patch_rocks"] = ROCKS if rocks is None else rocks
+    if wander:
+        p["sense"]["wander"] = [wander, 0.0, WANDER_HZ]
     p["place"] = {**p["place"], "arc": 0.0}                  # the fitted plants' curved paths (up to 19 deg a metre, either way) are of days with the cable; what the
     return p, extra                                          # flight's wheels paid for a metre is all in kyv, and has one sign
 

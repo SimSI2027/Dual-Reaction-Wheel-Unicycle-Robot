@@ -150,7 +150,7 @@ def main() -> int:
     args = parser.parse_args()
     began, late = time.time(), delay_budget.budget()["expected_us"] / 1000
     real, held = flown(FITTED), flown(HELD_OUT)
-    candidates: dict[str, dict | None] = {"the robots before F7 (bench day 6's floor, the twist of the cable days' sign)": None, "F7's flight robots": dict(CONSTANTS)}
+    candidates: dict[str, dict | None] = {"the robots before F7 (bench day 6's floor, the twist of the cable days' sign)": None, "the flight robots (motion.py)": dict(CONSTANTS)}
     for name in ("floor", "reach", "counts", "viscous"):
         for factor in (0.5, 2.0):
             candidates[f"{name} x {factor:g}"] = {**CONSTANTS, name: CONSTANTS[name] * factor}

@@ -848,9 +848,12 @@ def port(fw, check):
     cases = [(v, b, f, {}) for f in (False, True) for b in (False, True) for v in (0, 4, 8, 13)]
     cases += [(v, b, True, ground) for b in (False, True) for v, ground in ((0, {"resist": 3.0}), (4, {"slope": 4.0}), (8, {"resist": 1.5, "slope": -3.0}))]
     cases += [(v, b, True, {"hands": hands}) for b in (False, True) for v, hands in ((0, (2.0, 0.2, 1.0)), (4, (5.0, 0.7, 0.3)))]
+    cases += [(v, True, f, {"rocks": 35.0}) for f in (False, True) for v in (0, 8)]   # F10: a wheel that only rocks keeps its patch's twist (dyn.patch, patch_rocks)
     for variant, belt, full, ground in cases:
         hands = ground.get("hands")
-        params = {**worlds.parameters(variant, belt=belt, full=full), **ground}
+        params = {**worlds.parameters(variant, belt=belt, full=full), **{k: v for k, v in ground.items() if k != "rocks"}}
+        if "rocks" in ground:
+            params["side"]["patch_rocks"] = ground["rocks"]
         pair = [kind(params, 3.4, 1.2, 1, 7, fw.lib) for kind in (worlds.Reference, worlds.World)]
         rng, worst = random.Random(variant), 0.0
         for k in range(3000):

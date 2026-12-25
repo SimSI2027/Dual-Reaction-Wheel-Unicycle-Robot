@@ -69,7 +69,7 @@ class Plant:
         self.x = 0.0; self.arc = 0.0                   # drive wheel position, counts; heading change of this tick from rolling
         self.p = dict(th=0.0, om=0.0, v=float(v), ua=0.0, gap=0.0, vm=float(v), vb=float(v), vr=float(v), ar=0.0, roll_z=0.0)
         r = 0.0 if roll is None else roll - self.balance_roll(); th = 0.0 if pitch is None else pitch - self.pitch_balance
-        self.s = dict(sa=float(sa), sb=float(sb), r=float(r), wr=0.0, wy=0.0, y=float(yaw), patch_z=0.0)
+        self.s = dict(sa=float(sa), sb=float(sb), r=float(r), wr=0.0, wy=0.0, y=float(yaw), patch_z=0.0, patch_u=0.0)
         self.p = dict(th=float(th), om=0.0, v=float(v), ua=0.0, gap=0.0, vm=float(v), vb=float(v), vr=float(v), ar=0.0, roll_z=0.0)
         self.line = [(0.0, 0.0, 0.0)] * 12             # commands on their way to the motors
         self.acts = [0.0, 0.0]                         # what the reaction wheels' drivers act on

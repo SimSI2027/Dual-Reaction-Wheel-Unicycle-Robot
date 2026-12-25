@@ -35,6 +35,7 @@ typedef struct {
     double wander_still, wander_roll, wander_hz;                                       /* a twist about the vertical that wanders; hz 0: none */
     double tilt_roll, tilt_pitch;                                                      /* deg: how far the accelerometer's zero is off the gyro's axes */
     double kyv_most;                                                                   /* counts a tick: the rolling wheel's twist (kyv) grows with its speed up to here and no further (flight 1); 0 or less: without end */
+    double patch_rocks;                                                                /* counts: a wheel that only rocks within so many keeps the same rubber on the floor, and its patch its twist (flights 1 and 2); 0 or less: every count lets go */
 } params_t;
 
 typedef struct { double roll, pitch, yaw; int32_t ticks; } push_t;
@@ -59,6 +60,7 @@ typedef struct {
     double vr, ar; /* dyn.sway(): the drive's speed as the body feels it, and how fast it changes */
     double roll_z; /* dyn.tyre(): how far the tyre's resistance is built up, counts */
     double patch_z; /* dyn.patch(): how far the tyre's patch is twisted, deg */
+    double patch_u; /* dyn.patch(): how far the wheel has rolled one way, counts, up to patch_rocks */
     double unrest[2]; /* roll, pitch, in units of their sd */
     double wander;    /* in units of its sd */
     double frac[3];
@@ -124,7 +126,13 @@ static double patch(port_t *w, double v, double h, double floor, double *viscous
 {
     const params_t *P = &w->p;
     *viscous = floor > 0 ? floor * P->patch_viscous : 0;
-    w->patch_z = floor > 0 ? (w->patch_z + w->wy * h) / (1 + (fabs(w->wy) / P->patch_reach + fabs(v) / DT / P->patch_counts) * h) : 0;
+    double rolling = fabs(v) / DT / P->patch_counts;
+    if (P->patch_rocks > 0) { /* fresh rubber comes under the wheel only as it rolls on one way: rocking to and fro within patch_rocks counts lets little go */
+        const double end = v > 0 ? P->patch_rocks : v < 0 ? -P->patch_rocks : w->patch_u;
+        w->patch_u = end + (w->patch_u - end) * exp(-fabs(v) * h / DT / P->patch_rocks);
+        rolling *= (w->patch_u / P->patch_rocks) * (w->patch_u / P->patch_rocks);
+    }
+    w->patch_z = floor > 0 ? (w->patch_z + w->wy * h) / (1 + (fabs(w->wy) / P->patch_reach + rolling) * h) : 0;
     return floor > 0 ? P->patch_twist - floor * P->patch_most * w->patch_z / P->patch_reach : 0;
 }
 
