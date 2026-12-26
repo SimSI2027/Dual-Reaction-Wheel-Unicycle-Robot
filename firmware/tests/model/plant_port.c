@@ -37,6 +37,7 @@ typedef struct {
     double kyv_most;                                                                   /* counts a tick: the rolling wheel's twist (kyv) grows with its speed up to here and no further (flight 1); 0 or less: without end */
     double patch_rocks;                                                                /* counts: a wheel that only rocks within so many keeps the same rubber on the floor, and its patch its twist (flights 1 and 2); 0 or less: every count lets go */
     double cross_roll, cross_pitch;                                                    /* F12, flights 1 to 3: the gyro's axes are not quite square. So much of the turn about its z axis is also read about x (roll) and about y (pitch); 0: none */
+    double patch_slides;                                                               /* F13, flights 2 and 3: a patch that slides in a sweep holds this share of what it holds standing (sliding friction); 1 or 0: all of it */
 } params_t;
 
 typedef struct { double roll, pitch, yaw; int32_t ticks; } push_t;
@@ -122,6 +123,8 @@ static double fly(const fly_t *p, double s, double u, bool en, double h, double 
     return ns;
 }
 
+#define PATCH_SLIDES_AT 130.0 /* deg/s */
+#define PATCH_SLIDES_LEAST 0.4
 /* dyn.patch(): one substep of the tyre's patch; returns deg/s2 and the viscous part */
 static double patch(port_t *w, double v, double h, double floor, double *viscous)
 {
@@ -134,7 +137,12 @@ static double patch(port_t *w, double v, double h, double floor, double *viscous
         rolling *= (w->patch_u / P->patch_rocks) * (w->patch_u / P->patch_rocks);
     }
     w->patch_z = floor > 0 ? (w->patch_z + w->wy * h) / (1 + (fabs(w->wy) / P->patch_reach + rolling) * h) : 0;
-    return floor > 0 ? P->patch_twist - floor * P->patch_most * w->patch_z / P->patch_reach : 0;
+    /* F13: rubber that slides holds less than rubber that stands, and the less the faster it slides: the flown brisk sweeps (132 deg/s) cost the wheels 77 of
+       A + B for a quarter turn where a tyre that holds its standing most all the way round takes 103, the soft ones (84 deg/s) 109 where it takes 123. A
+       wind-up, which the standing tyre holds, is as it was. patch_slides: the share it holds at PATCH_SLIDES_AT. */
+    const double fast = w->wy / PATCH_SLIDES_AT;
+    const double slides = P->patch_slides > 0 && P->patch_slides < 1 ? fmax(PATCH_SLIDES_LEAST, 1 - (1 - P->patch_slides) * fast * fast) : 1;
+    return floor > 0 ? P->patch_twist - slides * floor * P->patch_most * w->patch_z / P->patch_reach : 0;
 }
 
 static void side_step(port_t *w, double ua, double ub, bool en, double hold, double push_r, double push_y)

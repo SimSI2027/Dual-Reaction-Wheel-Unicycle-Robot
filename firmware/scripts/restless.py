@@ -425,7 +425,8 @@ def beginning_sim(task: tuple) -> dict | None:
     import room
 
     rec, _place, _crooked = room.played(task)
-    return beginning_of(motion.lines_of(rec, 8, believed=True), motion.GO)
+    runs = rec.runs()                                                 # F13: the model's robot is raised into its start too: the run begins when the firmware takes it
+    return beginning_of(motion.lines_of(rec, 8, believed=True), runs[0][0] if runs else motion.GO)
 
 
 def beginnings_told(name: str, rows: list[dict | None]) -> dict:

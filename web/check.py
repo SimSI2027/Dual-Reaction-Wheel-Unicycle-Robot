@@ -96,8 +96,8 @@ def compare(wasm: str, library: Path, version: str) -> int:
     import motion  # the page's robot is the middle of the simulated flight robots: the same tyre, the same wheels
     import world
     mine, bench = build.robot()["side"], world.parameters(0)["side"]["patch"]
-    has = [mine["kz"], mine["patch_rocks"], mine["kyv_most"], *(round(mine["patch"][i] / bench[i], 6) for i in range(4))]
-    if has != [motion.KZ, motion.ROCKS, motion.TWIST_MOST, motion.FLOOR, motion.REACH, motion.COUNTS, motion.VISCOUS]:
+    has = [mine["kz"], mine["patch_rocks"], mine["kyv_most"], *(round(mine["patch"][i] / bench[i], 6) for i in range(4)), mine["patch_slides"]]
+    if has != [motion.KZ, motion.ROCKS, motion.TWIST_MOST, motion.FLOOR, motion.REACH, motion.COUNTS, motion.VISCOUS, motion.SLIDES]:
         raise SystemExit(f"the page's robot is not motion.py's flight robot: {has}")
     record = scenario.play(firmware, RUN, stop_after_run=None, params=build.robot())  # the page's robot
     (WEB / "build" / "noise.bin").write_bytes(noise(len(record.t)).astype("<f8").tobytes())

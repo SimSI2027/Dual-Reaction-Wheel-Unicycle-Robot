@@ -114,7 +114,8 @@
 #define SW_UP           0.24f   /* s to get up to speed ... */
 #endif
 #ifndef SW_DOWN
-#define SW_DOWN         0.28f   /* ... and to stop */
+#define SW_DOWN         (variant_turn() != 0u ? 0.36f : 0.28f)   /* ... and to stop (the laws 1 to 3 from 2.9.0 on: 0.36. A sweep that stops more gently ends 5 deg
+                                   beyond its aim less often: F13, CT-27) */
 #endif
 #define SW_SMALL        36.0f   /* deg: a sweep smaller than this takes less of both ... */
 #define SW_PACE         0.6f    /* ... but at least this share */
@@ -193,6 +194,10 @@
 #define ROCK_FROM       3.0f    /* ... and so fast the wheel must roll before the sweep begins ... */
 #define ROCK_WAITS      160     /* ... or so many ticks have passed */
 #define ROCK_SAVES      0.8f    /* of a sweep's cost on a tyre that rolls like that (TYRE_COUNTS says 0.75 at 120 deg/s) */
+/* 2.9.0 (F13; data pack results/sweep-cost.md): on the robot a quarter sweep costs the wheels a fifth to a third less while the tyre rolls at 2.5 to 5 counts a
+   tick, and nothing less below 1. A to and fro of the wheel under the sweep itself (forward for its first half, back for its second, within 1 to 2 cm) was built
+   and taken out: the body cannot get the wheel up to that speed and back within a sweep's 0.8 s (asked for 8 counts a tick it rolled at 2.4), the sweep cost 5
+   in a hundred less, and clean turns fell from 64 to 32 in a hundred because the wheel still rocked while the wheels were let down. */
 #define GRIP_FLIGHT     0.55f   /* what the law learned of the floor on 2026-12-23 (0.42 to 0.59): the variants begin there, not at 1 */
 #define CREEP_FLIGHT    0.35f
 #define CURVE_COST      4.0f    /* 1/s: what a rolling tyre takes for each deg/s (TYRE_VISCOUS, and the twist it lets go of: 405 / 3.3 x 64 / 200 / counts a tick) */
@@ -283,15 +288,18 @@ static const float CURVE_RATE[DRIVE_VARIANTS] = {0.0f, 20.0f, 30.0f, 30.0f}; /* 
    asked; one that has to wind winds only what the sweep needs, as fast as the standing tyre holds; and the gyro watches. A body that goes with the push
    further or faster than a tyre that holds lets it slides: the wind-up eases at once, and this floor is wound on more gently from then on. */
 #ifndef HOLD_FLIGHT
-#define HOLD_FLIGHT     85.0f   /* units/s of A + B a wind-up for a turn begins with: 0.8 of what the tyre held on flights 1 and 2. (F12, search.py: with 65 the body goes
-                                   the wrong way less while the wheels are wound, 65 clean hard turns in a hundred where this has 57, on robots the search never saw;
-                                   but the wait before a turn after a drive grows from 1.0 to 1.4 s, and the owner's rule says no worse: not taken) */
+#define HOLD_FLIGHT     (variant_turn() != 0u ? 50.0f : 85.0f)   /* units/s of A + B a wind-up for a turn begins with: 0.8 of what the tyre held on flights 1 and
+                                   2, and under the turning laws 1 to 3 from 2.9.0 on (F13, CT-27) 50. F12's search found the gentler wind-up and did not take
+                                   it for the wait after a drive; on the model whose sweeps cost what the flown ones did (sweep_cost.py) the wait is the same,
+                                   and with LET_TO, COSTS_FLIGHT and WIND_SURE as they now are the body goes 4 deg the wrong way in 2 hard turns in a hundred
+                                   where it was 7, and 81 in a hundred are clean where it was 76 */
 #endif
 #define HOLD_LEAST      16.0f   /* ... and this floor's is never taken for less than the law's own gentle one (OWN_WIND) */
 #define WIND_RAMP       0.06f   /* s in which a quick wind-up comes on, and goes off */
 #define AT_ONCE         3.0f    /* units of A + B: so little to wind is no wind-up */
 #ifndef WIND_SURE
-#define WIND_SURE       1.05f   /* a sweep is begun with so many times what it should cost within the wheels' reach: one that runs out is two sweeps */
+#define WIND_SURE       (variant_turn() != 0u ? 1.0f : 1.05f)   /* a sweep is begun with so many times what it should cost within the wheels' reach: one that runs out is
+                                   two sweeps. (The laws 1 to 3 from 2.9.0 on: 1.0, their cost is the flown one, CT-27) */
 #endif
 #ifndef WIND_ROLLS
 #define WIND_ROLLS      3.0f    /* counts a tick: the drive wheel rolls: no wind-up yet ... */
@@ -306,9 +314,17 @@ static const float CURVE_RATE[DRIVE_VARIANTS] = {0.0f, 20.0f, 30.0f, 30.0f}; /* 
 #ifndef SW_SOFTMOST
 #define SW_SOFTMOST     120.0f  /* deg/s: the fastest a soft sweep that was asked for is planned at, when the wheels are short */
 #endif
-#define COSTS_FLIGHT    0.9f    /* a sweep's cost begins at this share of what the law's own tyre says (the fitted model: 148 of 167 units for a quarter turn) */
+#ifndef COSTS_FLIGHT
+#define COSTS_FLIGHT    (variant_turn() != 0u ? 0.7f : 0.9f)    /* a sweep's cost begins at this share of what the law's own tyre says (the fitted model: 148 of 167
+                                   units for a quarter turn). The laws 1 to 3 from 2.9.0 on: 0.7, the flown share (flight 3: a brisk quarter sweep cost 77 of
+                                   A + B where the law's tyre says 117; sweep_cost.py, CT-27). Each whole sweep still corrects it */
+#endif
+#ifndef COSTS_LEARNS
 #define COSTS_LEARNS    0.5f    /* what a whole sweep cost against the law's own estimate: by so much towards it each time ... */
+#endif
+#ifndef COSTS_LEAST
 #define COSTS_LEAST     0.6f    /* ... within these */
+#endif
 #define COSTS_MOST      1.4f
 /* After its sweep a turn that was asked for lets its wheels down to LET_TO, at once and as fast as the tyre holds: a quarter turn leaves 85 to 95 of
    A + B in them, the drive that follows had a wheel at its limit after 1.7 s (3 in 10 ended early), and the next turn the same way had 120 to 130 to
@@ -316,7 +332,7 @@ static const float CURVE_RATE[DRIVE_VARIANTS] = {0.0f, 20.0f, 30.0f, 30.0f}; /* 
    a unit, 3 deg for 45), so the sweep is planned that much beyond and the let-down is aimed so that the body ends on its course: it stops where the
    body is there. What the body crept for a unit is learned from every let-down. (Flight 1's laws 1 and 2 let everything down, slowly: 6 to 12 deg.) */
 #ifndef LET_TO
-#define LET_TO          (variant_turn() != 0u ? 20.0f : 50.0f)   /* A + B a turn that was asked for leaves in its wheels at most */
+#define LET_TO          (variant_turn() != 0u ? 10.0f : 50.0f)   /* A + B a turn that was asked for leaves in its wheels at most (the brisk law until 2.8.0: 20) */
 #endif
 #ifndef LET_FROM
 #define LET_FROM        8.0f    /* ... if that is at least so much to let down */
@@ -600,6 +616,15 @@ static void turn_over(const view_t *v, int outcome)
     t.off_ticks = 0;
     t.rocking = false;
     drive_wall_forget();
+}
+
+/* 2.9.0 (CT-27): the turning law was chosen. The laws 1 to 3 begin with another cost of a sweep and a gentler wind-up than law 0: what was learnt under the
+   one is not the other's. */
+void turn_law(uint8_t before, uint8_t now)
+{
+    if ((before != 0u) == (now != 0u)) { return; }
+    t.costs = COSTS_FLIGHT;
+    t.holds = fminf(t.holds, HOLD_FLIGHT);
 }
 
 void turn_abort(const view_t *v)

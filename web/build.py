@@ -113,6 +113,7 @@ def robot() -> dict:
     hold, reach, counts, viscous = params["side"]["patch"][:4]
     # Flight 1 (2026-12-24): rolling costs the reaction wheels 7.4 units a second at any speed, not 147.5 a metre (motion.py: PER_SECOND, TWIST_MOST).
     params["side"].update(kyv=7.75 * 2.6 / 5.0, kyv_most=5.0, kz=3.15, patch_rocks=35.0, patch=[0.83 * hold, 0.30 * reach, 0.25 * counts, 0.32 * viscous, 0.0])
+    params["side"]["patch_slides"] = 0.6    # F13 (data pack results/sweep-cost.md): rubber that slides in a sweep holds less than rubber that stands (motion.py: SLIDES)
     params["place"]["arc"] = 0.0
     if "wander" in params["sense"]:
         params["sense"]["wander"] = [0.0, 0.0, params["sense"]["wander"][2]]

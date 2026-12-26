@@ -58,6 +58,9 @@ SIDES = {"stiff": float(os.environ.get("ROOM_STIFF", "3e5")), "tips": float(os.e
 ROOMS = {"f9": None, "landing": LANDING, "flight4": {**LANDING, "behind": 3.65 - 1.3},
          "slant": {**LANDING, "beside": (0.25, 0.35), "crooked": (12.0, 30.0), "sides": SIDES},
          "edge": {**LANDING, "beside": (0.535, 0.555), "crooked": 3.0, "sides": SIDES}}
+HANDS = os.environ.get("MODEL_HANDS", "clamp")                         # F13: "his": the robot is raised into its start as the owner raises it (raise_up); "clamp": as until F13
+LIES = 20.0                                                           # deg from upright, on its back, before a start
+RAISED = ((1.7, 1.5), (0.3, 1.2))                                     # deg from where it then stands, sideways and front to back: where his hands end (middle, scatter)
 BOX = {"turn": (0.5, 1.0), "drive": (0.5, 1.0), "bump": (0.5, 1.0)}   # s before and after the moment, as the black box keeps them; start: 2 s; end: 3 s
 ROUND_AB, ROUND_C = 28.0, 48.0                                        # PWM: what the black box keeps of a command
 
@@ -177,6 +180,36 @@ def drives_of(rec, began: float, ended: float, path: list, home: tuple, crooked:
     return {"laps": laps, "drives": out, "beside_m": max((abs(beside(x)) for x in mine), default=0.0), "middle_m": max((abs(x[2]) for x in mine), default=0.0)}
 
 
+def raised(version: str) -> bool:
+    """From 2.4.0 on the start is asked once and the firmware takes its moment: only such a firmware can be raised into its start."""
+    return version == "now" or tuple(int(x) for x in version.split(".")[:2]) >= (2, 4)
+
+
+def raise_up(rng: np.random.Generator, p: dict) -> tuple[tuple[float, float], list[dict]]:
+    """F13: the owner's hands at a start, as the 22 starts of flights 1 to 3 show them (the fast data round the tick the motors came on; data pack
+    results/hands.md). The robot lies on its back, 20 deg from upright. He tips it up at 25 to 55 deg/s; the start is asked as it comes within 6.5 deg, and
+    the firmware takes its moment while the body is still coming up. His hands end 0.3 deg beyond upright front to back (scatter 1.2) and 1.7 deg to one
+    side of where the robot then stands (scatter 1.5; the same side in 18 of 22), and stay on for 0.4 to 1.0 s more. Until F13 the model's robot stood
+    within 0.6 and 0.2 deg of its upright, still, and was let go in the tick it was started.
+    Gives (where it lies: roll, pitch; the scenario's actions: soft hands (dyn.hand), their pushes, the start, the letting go)."""
+    hz, damping = float(rng.uniform(2.5, 5.0)), float(rng.uniform(0.6, 1.0))
+    stiff, falls = (2 * math.pi * hz) ** 2, (p["side"]["w2r"], p["pitch"]["w2"])
+    balance = (p["place"]["roll_balance"], p["place"]["pitch_balance"])
+    rate = float(rng.uniform(25.0, 55.0))
+    ends = (balance[0] + float(rng.normal(RAISED[0][0], RAISED[0][1])), balance[1] + float(rng.normal(RAISED[1][0], RAISED[1][1])))
+    lies = (balance[0] + float(rng.normal(0.6, 0.5)), balance[1] - LIES)
+    asked = (LIES - 6.5) / rate                                        # s after the raise begins: within 6.5 deg of its zero front to back
+    begins, lets = GO - asked, GO + float(rng.uniform(0.4, 1.0))
+    actions = [{"at": 0.0, "do": "hold", "value": True, "hands": [hz, damping, 0.0]}, {"at": GO, "do": "start"}, {"at": lets, "do": "hold", "value": False}]
+    whole = (ends[1] - lies[1]) / rate
+    for at in np.arange(begins, lets, 0.01):
+        share = min(1.0, (at - begins) / whole)
+        want = (lies[0] + (ends[0] - lies[0]) * share, lies[1] + (ends[1] - lies[1]) * share)
+        steady = [stiff * (want[a] - lies[a]) - falls[a] * (want[a] - balance[a]) for a in (0, 1)]   # what holds it there against the hands' spring and its own weight (his_hands.hold)
+        actions.append({"at": float(at), "do": "push", "roll": float(steady[0]), "pitch": float(steady[1]), "seconds": 0.01})
+    return lies, sorted(actions, key=lambda a: a["at"])
+
+
 def played(task: tuple):
     """One simulated run of a pattern in a room: (the record, the room's place or None, how crooked it began). F12: restless.py reads the stands off the same runs."""
     name, number, version, *where = task
@@ -205,12 +238,16 @@ def played(task: tuple):
         room = {"at": GO + 0.5, "do": "room", "long": LONG, "wide": wide, "start": (off[0], -CARPET_WIDE / 2 + off[1]), "heading": crooked, "hard": scenario.HARD_WALL,
                 "carpet": (wide / 2 - CARPET_WIDE, *CARPET)}
     actions = [{"at": GO, "do": "start"}, {"at": GO, "do": "hold", "value": False}, room, {"at": GO + 1.0, "do": "pattern", "steps": motion.PATTERNS[name]}]
+    first = (p["place"]["roll_balance"] + extra["start"][0], p["place"]["pitch_balance"] + extra["start"][1])
+    if HANDS == "his" and raised(version):
+        first, hands = raise_up(own, p)
+        actions = [*hands, room, {"at": GO + 1.0, "do": "pattern", "steps": motion.PATTERNS[name]}]
     if os.environ.get("ROBOT_WORSE", "") == "balance":                # F12 (search.py): the angle at which it balances front to back moves by 2 deg, 20 s into the run, over 2 s (flight 3: 2.5 were seen once)
         moved = 2.0 if own.uniform() < 0.5 else -2.0
         actions += [{"at": GO + 20.0 + 0.4 * i, "do": "balance", "pitch": moved * (i + 1) / 5} for i in range(5)]
         actions.sort(key=lambda a: a["at"])
     rec = scenario.play(monte_carlo.FIRMWARE[0], {"title": name, "duration_s": GO + RUN_MOST, "robot": {}, "actions": actions}, stop_after_run=1.0, params=p,
-                        roll=p["place"]["roll_balance"] + extra["start"][0], pitch=p["place"]["pitch_balance"] + extra["start"][1], delay_ticks=late / 5, seed=number)
+                        roll=first[0], pitch=first[1], delay_ticks=late / 5, seed=number)
     return rec, place, crooked
 
 

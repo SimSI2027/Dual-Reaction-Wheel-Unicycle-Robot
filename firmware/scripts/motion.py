@@ -53,7 +53,10 @@ TWIST_MOST = 5.0                  # 0.26 m/s. So the twist grows with the wheel'
 # as hard while the wheel stands, and lets go within 1 mm of rolling on, not 26; a wheel that only rocks to and fro within 2 mm keeps most of its hold.
 FLOOR = 0.83                      # of the bench tyre's hold: 334 deg/s2 ...
 REACH, COUNTS, VISCOUS = 0.30, 0.25, 0.32   # ... of the twist at which it holds that (1.0 deg), of the rolling that lets a twist go (16 counts), of what it takes for each deg/s (0.71)
-ROCKS = 35.0                      # counts: a wheel that only rocks within so many keeps its patch's twist (dyn.patch's patch_rocks)
+ROCKS = float(os.environ.get("MODEL_ROCKS", "35.0"))                      # counts: a wheel that only rocks within so many keeps its patch's twist (dyn.patch's patch_rocks)
+SLIDES = float(os.environ.get("MODEL_SLIDES", "0.6"))   # F13 (sweep_cost.py, data pack results/sweep-cost.md): a patch that slides at a brisk sweep's 130 deg/s holds this share of what it
+# holds standing, and more the slower it slides (the square of the speed). One number, fitted to what the flown quarter sweeps cost the wheels (flight 3 without its last start: brisk 77 of
+# A + B, soft 109; the model until F13: 103 and 123; with it 77 and 105; flight 2's kept sweep 83, with it 82). MODEL_SLIDES=1: the model until F13.
 KZ = 3.15                         # deg/s2 the body gets for a unit/s2 of A + B (the bench robots: 2.6)
 WANDER, WANDER_HZ = 0.0, 0.5       # deg/s2 and Hz: a twist about the vertical that wanders, for what moves a standing robot's heading and is in no wheel's speed (fit_flights.py, part 2)
 # F12 (restless.py, data pack results/restless.md): on the robot the roll and pitch it believes shift with every turn, by the turn's direction, and fade with the accelerometer's
@@ -84,10 +87,14 @@ def flight_robot(number: int, floor: float = FLOOR, reach: float = REACH, counts
     p["side"]["patch"] = patch
     p["side"]["kz"] = kz
     p["side"]["patch_rocks"] = ROCKS if rocks is None else rocks
+    p["side"]["patch_slides"] = SLIDES
     if wander:
         p["sense"]["wander"] = [wander, 0.0, WANDER_HZ]
     cross = scenario.worlds.FLOWN   # one day's sensor: the roll's part was 1.3, 0.4 and 1.1 times this on the three flight days, the pitch's is known to a half at best
     p["sense"]["cross"] = [cross[0] * float(own.uniform(0.35, 1.5)), cross[1] * float(own.uniform(0.3, 1.7))]
+    if os.environ.get("ROBOT_CROSS"):                        # F13 (rule13.py --cross): every robot with the error at one size of the two parts
+        size = [float(x) for x in os.environ["ROBOT_CROSS"].split(",")]
+        p["sense"]["cross"] = [cross[0] * size[0], cross[1] * size[1]]
     p["sense"]["known"] = list(scenario.worlds.KNOWN)   # what board_config.h has of it from 2.8.0 on (an older firmware is told nothing: fwcore.sensor_known)
     worse = os.environ.get("ROBOT_WORSE", "")                # F12 (search.py): robots worse than any flown one, to prove a choice on
     if worse == "slack" and "slack" in p["pitch"]:

@@ -74,6 +74,7 @@ void  turn_box(control_box_t *box);     /* its part of the black box's tick; tak
 
 /* 2.3.0: the laws aboard (control.c holds the choice). Variant 0 of each is 2.2.0's law, tick for tick. */
 uint8_t variant_turn(void);
+void  turn_law(uint8_t before, uint8_t now);   /* 2.9.0: the turning law was chosen (CT-27) */
 uint8_t variant_drive(void);
 float   drive_wall(void);               /* +1: the last drive ended at a wall ahead, -1: behind; 0: none since the last turn */
 void    drive_wall_forget(void);

@@ -160,7 +160,7 @@ From the data pack and its model; each point shapes a requirement below.
   0.15 s of calm (otherwise from 3° after 0.5 s). In flight 3 the drives that began within 2° with fresh wheels went 2.0° off at most in the middle
   (worst 5.1), those that began further off 7.0° (18.8), those that began with spent wheels 6.7° (20.8).
 - **CT-12 Turns.** *(2.1.0, CD-41, [S30-LOG](../firmware/S30-LOG.md) C1)* **A turn by angle is one sweep, or the fewest equal ones the wheels can pay for.** First both wheels are run up slowly the other way
-  while the tyre holds (at most 124 of common speed, 62 each, less what the balance needs apart, and they make way when it needs more); then one S-shaped sweep takes them through zero to the other side: 0.24 s up to 120 to 132 °/s, 0.28 s down,
+  while the tyre holds (at most 124 of common speed, 62 each, less what the balance needs apart, and they make way when it needs more); then one S-shaped sweep takes them through zero to the other side: 0.24 s up to 120 to 132 °/s, 0.36 s down (0.28 until 2.8.0),
   a small one quicker; then they are let down gently, to where the heading comes right; if the body comes back 1° past that and still moves, the let-down ends there. In every phase: near 76 *(2.1.1, [F5-LOG](../firmware/F5-LOG.md); was 70)* no wheel is driven further, to
   either side, and beyond it the pair makes way for the balance; and turning faster than 30 °/s that no sweep asked for is braked. No more than 132 °/s is asked for; about 145 is seen, 151 at most in simulation (over 20 ms: 149, 155 at most). Passing 150 is no fault in itself: [SF-8](04-safety.md) looks at the step from one reading to the next, so what counts is a body stopped dead from there (Q64).
   A sweep stops in time for no wheel to pass 70 *(2.1.1; was 64)*, and from 76 on a wheel is not pushed further *(was 70)*. **After a sweep that stopped short, the next wind-up goes the way the turn goes** *(2.1.1: 2.1.0 took the way from where the body stood in that tick, and one wind-up in six went backwards)*. What the floor takes, what the body creeps and what a stop costs are learned while it turns and kept until power-off. The last degrees: a slow change of the common speed
@@ -321,7 +321,12 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   learnt since is counted as mended. As in 2.0.3 the gyro is turned to fit: the angles stay the accelerometer's, so the stored balance point holds
   and a learnt step moves no angle and no balance point; only the next turn leaves less. Learnt from nothing at each power-on, kept from run to run.
   Note 11 tells both parts. Acceptance M23.
-
+- **CT-27 A sweep costs what it cost on the robot.** *(2.9.0, F13; data pack `results/sweep-cost.md`.)* On flight 3 a brisk quarter sweep cost the wheels
+  77 of A + B (65 to 87), where the law's own tyre says 117. So, under the turning laws 1 to 3: the cost a sweep is planned with begins at 0.7 of the
+  tyre's (0.9 until 2.8.0; every whole sweep still corrects it, CT-21) and is taken as it is, without the 1.05 for safety; a wind-up begins at 50 units/s
+  (85 until 2.8.0), because the body goes the wrong way with a faster one; after the turn the wheels are let down to 10 of A + B (20); and the sweep
+  stops in 0.36 s (0.28), which ends it 5° beyond its aim less often. **A to and fro of the drive wheel under the sweep was built and taken out**: the
+  body cannot get the wheel up to the speed at which the tyre lets go more easily (2.5 to 5 counts a tick) and back within a sweep's 0.8 s.
 
 ## Soft start
 

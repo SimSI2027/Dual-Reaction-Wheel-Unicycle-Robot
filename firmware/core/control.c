@@ -749,9 +749,11 @@ bool control_choose(uint8_t turn_variant, uint8_t drive_variant)
 {
     if (turn_variant >= TURN_VARIANTS || drive_variant >= DRIVE_VARIANTS) { return false; }
     if ((control_turning() && !turn_own()) || (c.speed != 0.0f && !c.stepping) || c.rock_on || c.bumped || h.stage != HOME_NOT || go.on) { return false; } /* only standing, between two moves */
+    const uint8_t before = variant.turn;
     variant.turn = turn_variant;
     variant.drive = drive_variant;
     variant.told = true;
+    turn_law(before, turn_variant);
     return true;
 }
 
