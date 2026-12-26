@@ -1,5 +1,8 @@
 # Flight 4: open firmware 2.9.0: one thing a run, many times over
 
+**Flown on 2026-12-26: 6 starts, 6 whole runs. [The log](history/FLIGHT-4-LOG.md) lays every lap beside the tables below.** One thing was not as this page has it: there is no tape
+on the floor, and nobody asks the owner for one again.
+
 One page, **about 30 minutes of the owner**: one sentence, one click, five runs that go on by themselves. The runs are the owner's
 (2026-12-25): each tests one thing many times, first simple, then hard, so that the data has statistics. Made in session F11
 ([log](F11-LOG.md)) from [flight 3](history/FLIGHT-3-LOG.md) for 2.7.0; F12 foretold it again on a better model ([log](F12-LOG.md)).

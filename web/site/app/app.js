@@ -135,7 +135,7 @@ async function main() {
   const [plant, wasm, runs, versions] = await Promise.all([fetched('../plant.json', 'json'), fetched('../robot.wasm', 'arrayBuffer'), fetched('runs.json', 'json'), fetched('../versions.json', 'json')]);
   const query = new URLSearchParams(location.search);
   const seed = Number(query.get('seed')) || (Date.now() % 1e9);      // ?seed=7: the same run again
-  const FW = versions[0].id;                                         // the firmware in robot.wasm: the first of the list, the one that flies next
+  const FW = versions[0].id;                                         // the firmware in robot.wasm: the first of the list, the one that flew last or flies next
   each('[data-fw]', e => { e.textContent = FW; });
   const robot = await load(wasm, plant);
   const session = new Session(robot, seeded(seed));
@@ -370,7 +370,7 @@ async function main() {
     say($('truth-real'), replay ? `this run of the real robot (${replay.spec.day}, ${replay.spec.firmware}): every reading as it was recorded, ${replay.rate} a second.`
       : `the open firmware ${FW}, its own code, deciding every motor command.`);
     say($('truth-sim'), replay ? 'nothing in a replay. Between two readings the picture stands, and a wheel turns on at the speed last read.'
-      : `the robot's body (a model fitted to the real one's flights), the room and the hands. ${FW} has not flown on the real robot yet.`);
+      : `the robot's body (a model fitted to the real one's flights), the room and the hands. ${FW} flew on the real robot on 26 December 2026.`);
     const [armTitle, armSub, armKind] = replay ? ['Replay', 'A recording is playing. Nothing is sent.', 'demo'] : running ? ['Running · Supervised verification', 'Space or Esc stops it.', 'caution']
       : armed ? ['Armed · Supervised verification', 'Space or Esc disarms.', 'caution'] : ['Disarmed', 'Nothing will be sent until you arm.', 'neutral'];
     each('.arm-title', e => say(e, armTitle));

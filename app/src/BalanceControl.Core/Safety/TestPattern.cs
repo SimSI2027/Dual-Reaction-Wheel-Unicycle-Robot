@@ -70,10 +70,10 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     public bool NeedsLaws => Steps.Any(s => s.Action is PatternAction.Law or PatternAction.Roam or PatternAction.Home or PatternAction.Distance || s.Side != 0);
 
     /// <summary>It drives by distance, or makes half and full turns: only open firmware 2.7.0 (the owner's order F11). Every pattern of flight 4 is flown with nothing older.</summary>
-    public bool NeedsDistance => AsksForTheTape || Steps.Any(s => s.Action is PatternAction.Distance || (s.Action is PatternAction.Turn && Math.Abs(s.Amount) > 900));
+    public bool NeedsDistance => OfFlight4s || Steps.Any(s => s.Action is PatternAction.Distance || (s.Action is PatternAction.Turn && Math.Abs(s.Amount) > 900));
 
-    /// <summary>After a whole run the app asks aloud whether the wheel stands on or off the tape (the owner, for flight 4). Its answer is his, for the log.</summary>
-    public bool AsksForTheTape { get; init; }
+    /// <summary>One of flight 4's five patterns: flown with open firmware 2.7.0 or later also where its own steps would not need it.</summary>
+    public bool OfFlight4s { get; init; }
 
     /// <summary>It comes home: only the open firmware 2.5.0 holds its home.</summary>
     public bool NeedsHome => Steps.Any(s => s.Action is PatternAction.Home);
@@ -347,7 +347,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     private const int WallQuarters = 32;
 
     private static TestPattern OfFlight4(string name, params PatternStep[] steps) =>
-        new($"Flight 4: {name}", TimeSpan.FromSeconds(420), 3, steps) { Approval = FlightApproval, AsksForTheTape = true };
+        new($"Flight 4: {name}", TimeSpan.FromSeconds(420), 3, steps) { Approval = FlightApproval, OfFlight4s = true };
 
     /// <summary>Run 1: six laps out and back, 2 s of standing before each half turn.</summary>
     public static TestPattern Flight4OutAndBack { get; } = OfFlight4("out and back",

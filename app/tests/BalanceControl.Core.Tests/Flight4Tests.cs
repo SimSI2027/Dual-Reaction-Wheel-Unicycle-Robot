@@ -76,7 +76,7 @@ public sealed class Flight4Tests
             _ => "?",
         }))));
         Assert.Equal([TestPattern.FlightDay[1]], TestPattern.FlightDayAgain); // the owner: second turns are what is trusted least
-        Assert.All(TestPattern.FlightDay, p => Assert.True(p.NeedsDistance && p.AsksForTheTape && p.RunLimit == TimeSpan.FromSeconds(420)));
+        Assert.All(TestPattern.FlightDay, p => Assert.True(p.NeedsDistance && p.RunLimit == TimeSpan.FromSeconds(420)));
         Assert.Equal("forward 83 cm", TestPattern.FlightDay[0].Steps[2].Text);
     }
 

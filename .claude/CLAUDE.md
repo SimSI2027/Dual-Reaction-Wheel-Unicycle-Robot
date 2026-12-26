@@ -155,7 +155,7 @@ are about the bike; for the unicycle:
   start by itself back as they were and goes on. **Losing the window's focus does not end a flight**: the window's loop keeps the dead-man alive (a frozen app still ends the run), and Space is taken from the
   whole PC as the emergency stop while the window is not in front. Outside a flight focus loss stops as ever. **Battery**: arming from 23.1 V; the app ends no run for the battery, it says "battery low" once
   and flies on; the robot's own stop (22.2 V for 5 s) stays. Never `62` with another argument.
-- **Open firmware 2.5.0, "Come home", and the keys on a flight day** (the owner's order F9, 2026-12-24; 2.6.1, F10, has the same frames and is on the robot since flight 3). Behind the same experimental
+- **Open firmware 2.5.0, "Come home", and the keys on a flight day** (the owner's order F9, 2026-12-24; 2.6.1, F10, has the same frames). Behind the same experimental
   setting and after a version 2.5.0 or later was read in the same connection, the app may also send the one frame `79 78 64 00 00` (**come home**: the firmware itself holds the place
   and the direction in which the hands let go, turns towards it, drives there and turns to that direction): only in a supervised run, with the stick released, by the button
   "Come home" or as a step of a flight pattern; every stop holds, and a direction key ends it. Never `64` with another argument.
@@ -167,12 +167,12 @@ are about the bike; for the unicycle:
   `79 78 65 hi lo` (**drive by distance**: the argument is signed quarter turns of the drive wheel, 1 to 40 forward or back, 5.2 cm each; flight 4 uses `79 78 65 00 10`, forward 83 cm):
   only as a step of a flight pattern, in a supervised run, with the stick released, while the robot stands between moves; the firmware drives and stops by itself, every stop holds, and
   a direction key ends it. In a flight pattern a turn may also be by ±180° and ±360° (command `10`, as the ±15/45/90° it has). **Flight 4's patterns** (`docs/firmware/FLIGHT-4.md`): out and
-  back (6 laps), turns the same way, out and back fast (8 laps), half and full turns, the wall; each ends with "come home" and five seconds of standing, under the rules of every flight
+  back (6 laps), turns the same way, out and back fast (6 laps), half and full turns, the wall; each ends with "come home" and five seconds of standing, under the rules of every flight
   pattern (the day's sentence, one hand release, up to 420 s, every stop ends it). Never `65` with 0 or beyond ±40.
   **The owner's decisions for flight 4 (2026-12-26)**: run 3 has 6 laps; a run that breaks off is not flown again; run 2 is flown once more if the battery is above 23.8 V after the five; the flight that runs itself is no longer
   experimental; the checklist says "clear floor, doors closed, stairs blocked". **50 readings a second** are offered for the flight day after a test of the link (60 s, armed, lying still); not clean, or worse in a run: 25, by itself.
   **Lost data ends no run**: with a firmware from 2.2.0 on (it stops by itself 1.0 s after the last frame it hears) a late or garbled status line and a slow write are waited out; 1.0 s without any sign of the robot is a lost link and stops the run (decision 62).
-  **No video** (the owner, 2026-12-25): no flight plan asks for one, now or later. The tape on the floor is only the starting mark; at the end of each run the owner says one word, "on" or "off" the tape.
+  **No video** (the owner, 2026-12-25): no flight plan asks for one, now or later. **No tape** (the owner, 2026-12-26: "there is no tape. do not ask for tape again"): no plan, checklist or voice asks for one; the place comes from the robot's own count.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
   one by one, logged; arming needs a deliberate key press. `TestConductor` never gets the `SafetyController`.
@@ -220,7 +220,7 @@ are about the bike; for the unicycle:
   an outgoing Bluetooth port.
 - Listen with `stm32bc uni monitor <COM port or address>` (never writes), or
   `stm32bc uni-listen <port> --link usb|bt`.
-- **The robot's firmware is the open 2.6.1** (written on flight 3, 2026-12-25; before it 2.4.0, flight 2, 2.3.0, flight 1, 2.1.1, bench day 8, 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next, with its checksum, is in the ledger, and each write still
+- **The robot's firmware is the open 2.9.0** (written on flight 4, 2026-12-26; before it 2.6.1, flight 3, 2.4.0, flight 2, 2.3.0, flight 1, 2.1.1, bench day 8, 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next, with its checksum, is in the ledger, and each write still
   needs the owner's approval on the day: from F7 on the one typed sentence that approves the flight day and everything in its plan.
 - **The owner's stop at the robot is Space on a wireless keyboard** (owner, 2026-12-23); there is no game controller. Plans and checklists say Space, never a controller's button.
 - **Runs are made without the USB cable** (owner, 2026-12-21: the cable causes most of the twist). USB is plugged in only to write firmware; the plug is changed only with the switch off,

@@ -889,6 +889,6 @@ The owner's order for flight 4: five runs that each test one thing many times; 5
   sign of the robot (a status line or a frame of the fast data), where it waited 0.6 s for the status line; while that line is late it reads the wheels and the lean from the fast data and holds them to the same limits. A write without an answer for 0.3 s
   ended a run before; now only one without an answer for 1.0 s does. Nothing is put behind such a write but a stop. An error that Bluetooth itself reports ends the run as before. **For every older firmware nothing changed.**
 - **A run that breaks off is not flown again** (it was, once, on flights 2 and 3): it costs only its own test. After the five the second is flown once more if the battery reads above 23.8 V.
-- **The app asks "on or off the tape?"** aloud after a whole run; the session writes the word down.
+- **After a whole run the app says "Whole" and what comes next, and asks nothing.** On the day it still asked "on or off the tape?"; there is no tape, and the owner never wants to be asked again. The question is out since the flight.
 - **The checklist's second point** is "clear floor, doors closed, stairs blocked", which is true where the robot is flown; the soft mat never was there.
 - **Tried** in the test rigs (`Flight4Tests`, `LostAnswerTests`) and, as a whole day, against the app's simulator (`FlightRehearsalTests`, and by hand in the demo mode): with a clean link, with one that carries 25 and no more, and with one that gets worse in a run.

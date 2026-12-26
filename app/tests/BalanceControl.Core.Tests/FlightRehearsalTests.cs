@@ -333,10 +333,11 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
         day.Until(() => !day.Safety.Status.FlightOn, 40 * 60);
         output.WriteLine($"minutes: {(day.Seconds - began) / 60:0.0}");
         Assert.Contains("The line is clean: 50 readings a second. Flight 4: out and back. Stand it up and let go.", day.Said);
-        Assert.Contains("Whole. On or off the tape? Next: Flight 4: turns the same way.", day.Said);
-        Assert.Contains("Whole. On or off the tape? The list is flown. I look at the battery.", day.Said);
+        Assert.Contains("Whole. Next: Flight 4: turns the same way.", day.Said);
+        Assert.Contains("Whole. The list is flown. I look at the battery.", day.Said);
         Assert.Contains("The battery is good. Flight 4: turns the same way, once more. Stand it up.", day.Said);
-        Assert.Contains("Whole. On or off the tape? The flight is flown.", day.Said);
+        Assert.Contains("The flight is flown.", day.Said);
+        Assert.DoesNotContain(day.Said, s => s.Contains("tape", StringComparison.OrdinalIgnoreCase)); // the owner, on flight 4: there is no tape
         Assert.Contains("6 of 6 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
         Assert.DoesNotContain(day.Journal.Snapshot(), e => e.Message.StartsWith("Laws chosen: not confirmed", StringComparison.Ordinal) || e.Message.StartsWith("Fast data: switched off", StringComparison.Ordinal));
         Assert.DoesNotContain(day.Journal.Snapshot(), e => e.Message.StartsWith("Fast data: down", StringComparison.Ordinal) || e.Message == "Drive by distance");

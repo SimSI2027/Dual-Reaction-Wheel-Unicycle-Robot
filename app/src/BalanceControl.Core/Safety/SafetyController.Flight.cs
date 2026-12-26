@@ -197,8 +197,6 @@ public sealed partial class SafetyController
                 break;
         }
 
-        var flown = reason == "test pattern done" && list[_flightAt - 1].AsksForTheTape ? "Whole. On or off the tape?" : "Whole.";
-
         if (_flightAt >= list.Count && _flightAgain.Count > 0)
         {
             (_flight, _flightAgain) = ([.. list, .. _flightAgain], []);
@@ -210,7 +208,7 @@ public sealed partial class SafetyController
         if (_flightAt >= list.Count)
         {
             EndFlightLocked("its list is flown");
-            SayLocked(reason == "test pattern done" && flown != "Whole." ? $"{flown} The flight is flown." : "The flight is flown.");
+            SayLocked("The flight is flown.");
             return;
         }
 
@@ -218,7 +216,7 @@ public sealed partial class SafetyController
         var next = _flightAt < _flightRunsMust ? $"Next: {list[_flightAt].Name}." : "The list is flown. I look at the battery.";
         SayLocked(reason switch
         {
-            "test pattern done" => $"{flown} {next}",
+            "test pattern done" => $"Whole. {next}",
             "start refused" => "Not started. Again.",
             "link lost" => "The link dropped. Reconnecting.",
             _ => $"That run broke off. {next}",
