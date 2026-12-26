@@ -16,7 +16,7 @@ Why, and what was ruled out: [docs/devices/bike/startup-procedure.md](../devices
 
 ## Unicycle (experimental)
 
-Soft mat, two metres clear, safety glasses, battery above 24 V. Read the
+Clear floor, doors closed, stairs blocked, safety glasses, battery above 24 V. Read the
 [unicycle safety rules](../devices/unicycle/safety.md) and follow the
 [first start plan](../devices/unicycle/first-start-plan.md) the first time.
 

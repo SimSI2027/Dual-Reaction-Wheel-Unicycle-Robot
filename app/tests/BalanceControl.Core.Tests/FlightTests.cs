@@ -141,29 +141,23 @@ public sealed class FlightTests
     }
 
     [Fact]
-    public void A_run_that_breaks_off_is_flown_again_once_and_then_skipped()
+    public void A_run_that_breaks_off_is_not_flown_again_and_the_flight_goes_on()
     {
         var (rig, said) = Ready();
         using var _ = rig;
         FirstArming(rig);
-        for (var again = 0; again < 2; again++)
-        {
-            StandUp(rig);
-            rig.Idle(500);
-            rig.Roll += 20; // it falls
-            Until(rig, () => !rig.Safety.Status.IsRunning);
-            Down(rig);
-            Until(rig, () => rig.Safety.Status.IsArmed);
-            Assert.Equal([0, 1, 2, 3, 4, 5], rig.SlotsAsked); // after a fall the end comes first
-            rig.SlotsAsked.Clear();
-            Assert.Equal(again == 0 ? "one" : "two", rig.Safety.Status.PatternName);
-        }
-
-        Assert.Contains("That run broke off. It is flown again.", said);
-        Assert.Contains("Skipped. Next: two.", said);
+        StandUp(rig);
+        rig.Idle(500);
+        rig.Roll += 20; // it falls
+        Until(rig, () => !rig.Safety.Status.IsRunning);
+        Down(rig);
+        Until(rig, () => rig.Safety.Status.IsArmed);
+        Assert.Equal([0, 1, 2, 3, 4, 5], rig.SlotsAsked); // after a fall the end comes first
+        Assert.Equal("two", rig.Safety.Status.PatternName);
+        Assert.Contains("That run broke off. Next: two.", said);
         StandUp(rig);
         Until(rig, () => !rig.Safety.Status.IsRunning);
-        Assert.Contains("1 of 2 runs whole, 1 skipped", rig.Safety.Status.FlightText, StringComparison.Ordinal);
+        Assert.Contains("1 of 2 runs whole, 1 broke off", rig.Safety.Status.FlightText, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -245,11 +239,12 @@ public sealed class FlightTests
         rig.Hook();
         Until(rig, () => rig.Safety.Status.IsArmed, 120_000);
         Assert.True(rig.Safety.Status.SupervisedOn);
-        Assert.Equal("one", rig.Safety.Status.PatternName); // the run that the link broke is flown again
+        Assert.Equal("two", rig.Safety.Status.PatternName); // the run that the link broke is not flown again (the owner's rule for flight 4)
         Assert.Contains(said, s => s.StartsWith("The link is back.", StringComparison.Ordinal));
         StandUp(rig);
         Until(rig, () => !rig.Safety.Status.IsRunning);
-        Assert.Contains("Whole. Next: two.", said);
+        Assert.Contains("The flight is flown.", said);
+        Assert.Contains("1 of 2 runs whole, 1 broke off", rig.Safety.Status.FlightText, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -284,7 +279,7 @@ public sealed class FlightTests
         Down(rig);
         Until(rig, () => rig.Safety.Status.IsArmed);
         Assert.Equal("one", rig.Safety.Status.PatternName);
-        Assert.DoesNotContain("That run broke off. It is flown again.", said);
+        Assert.DoesNotContain(said, s => s.StartsWith("That run broke off.", StringComparison.Ordinal));
     }
 
     [Fact]

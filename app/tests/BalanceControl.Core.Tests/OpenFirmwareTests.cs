@@ -75,14 +75,25 @@ public sealed class OpenFirmwareTests
             Assert.Equal(command is 0x60 or 0x61 or 0x11 or 0x63 or 0x62 or 0x64, Uni.ForbiddenReason(frame) is null); // 63 with 0: the first laws (2.3.0); 62 with 0: slot 0 of the black box (2.4.0); 64 with 0: come home (2.5.0)
         }
 
-        Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.TurnBy(3600)));
+        Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.TurnBy(2700)));
+
+        // The drive by distance (2.7.0, the owner's order F11): 1 to 40 quarter turns either way, and nothing else of its 65536 arguments.
+        for (var quarters = -32768; quarters <= 32767; quarters++)
+        {
+            byte[] body = [0x65, (byte)(quarters >> 8), (byte)quarters];
+            byte[] frame = [0x79, 0x78, .. body, Crc(body), 0x0A, 0x0D];
+            Assert.Equal(Math.Abs(quarters) is >= 1 and <= 40, Uni.ForbiddenReason(frame) is null);
+        }
+
+        Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.Distance(0)));
+        Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.Distance(41)));
     }
 
     [Fact]
     public void No_frame_is_built_without_the_firmware_and_its_support()
     {
         DriveCommand[] atRest = [DriveCommand.ShowBelt, DriveCommand.SetBelt(BeltValue.Slack, 60)];
-        DriveCommand[] inRun = [DriveCommand.TurnBy(900), DriveCommand.EndTurn];
+        DriveCommand[] inRun = [DriveCommand.TurnBy(900), DriveCommand.EndTurn, DriveCommand.TurnBy(1800), DriveCommand.Distance(16)];
         foreach (var command in atRest.Concat(inRun).Append(DriveCommand.ShowFlags))
         {
             Assert.Throws<InvalidOperationException>(() => FrameEncoder.Encode(Uni, command, supervised: true, setup: command.AtRestOnly, reworked: true));
@@ -99,7 +110,7 @@ public sealed class OpenFirmwareTests
             Assert.Throws<InvalidOperationException>(() => FrameEncoder.Encode(Uni, command, reworked: true, open: true));
         }
 
-        Assert.True(DriveCommand.TurnBy(150).IsAction); // it moves: a stop is owed
+        Assert.True(DriveCommand.TurnBy(150).IsAction && DriveCommand.Distance(-16).IsAction); // it moves: a stop is owed
         Assert.False(DriveCommand.ShowFlags.IsAction || DriveCommand.EndTurn.IsAction || DriveCommand.SetBelt(BeltValue.Slack, 1).IsAction);
     }
 

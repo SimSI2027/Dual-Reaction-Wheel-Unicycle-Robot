@@ -26,6 +26,13 @@ public static class SafetyLimits
     /// </summary>
     public static readonly TimeSpan LineDeadAfter = TimeSpan.FromSeconds(1);
 
+    /// <summary>
+    /// A robot that has given no sign of life for this long has lost its link, and the run ends (the owner's order for flight 4, 2026-12-26: lost data must
+    /// never end a run; a lost link stops it, as ever). Only for a firmware that switches its motors off by itself after the same time (2.2.0 on);
+    /// every other robot's run ends with the telemetry's own age, 0.6 s.
+    /// </summary>
+    public static readonly TimeSpan LinkLost = TimeSpan.FromSeconds(1);
+
     /// <summary>How often the controller evaluates its state.</summary>
     public static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(20);
 

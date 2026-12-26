@@ -572,6 +572,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         FlightText = status.FlightText;
         HasHome = status is { OpenFirmwareSupport: true, Firmware.ComesHome: true };
         HomeText = status.HomeText;
+        ToldText = status.ToldText;
         ComingHome = status.ComingHome;
         CanComeHome = status.CanComeHome;
         BlackBoxNote = status.BlackBoxNote;

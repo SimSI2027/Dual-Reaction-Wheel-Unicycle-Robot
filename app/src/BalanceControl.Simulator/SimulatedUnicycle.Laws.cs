@@ -18,8 +18,10 @@ public sealed partial class SimulatedUnicycle
     private const double MetresPerCount = 0.0140; // the drive wheel's reading to metres a second: 21.5 counts are 0.30
     private const double WheelsSpentAt = 80; // a drive gives up when its reaction wheels wound up this far
 
-    /// <summary>The floor it drives on, from where it was let go: 4 m ahead, 1.5 m to each side, a cushion all round.</summary>
-    private const double Ahead = 4.0, Behind = 0.6, Aside = 1.5;
+    /// <summary>The floor it drives on, from where it was let go: 4 m ahead, 1.5 m to each side, a cushion all round. From 2.7.0 on the wall of flight 4 is 1.3 m ahead.</summary>
+    private const double Behind = 0.6, Aside = 1.5;
+
+    private double Ahead => DrivesByDistance ? 1.3 : 4.0;
 
     private readonly Queue<byte[]> _notes = new();
     private readonly Queue<byte[]> _box = new();
@@ -37,6 +39,77 @@ public sealed partial class SimulatedUnicycle
     private bool WaitsToStart => _version >= UnicycleFirmware.FirstThatWaits;
 
     private bool ComesHome => _version >= UnicycleFirmware.FirstThatComesHome;
+
+    private bool DrivesByDistance => _version >= UnicycleFirmware.FirstThatDrivesByDistance;
+
+    private int _going; // a drive by distance: 0 none, 1 drives, 2 rolls back from a wall
+    private double _goLeft, _gone; // metres still to go and gone, signed
+    private double _goLine; // the heading of its line
+    private double _goX, _goY; // where it began
+    private double _learnsIn; // seconds until it tells what its filter learnt (2.8.0)
+
+    /// <summary>It drives by distance (command 65).</summary>
+    public bool IsDrivingByDistance
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _going != 0;
+            }
+        }
+    }
+
+    /// <summary>Command 65: signed quarter turns of the drive wheel, 1 to 40 either way; only while it runs and stands between two moves.</summary>
+    private void GoLocked(int quarters)
+    {
+        _refused = !DrivesByDistance || quarters == 0 || Math.Abs(quarters) > UnicycleFrameCodec.MostQuarters || !_started || _stick != 510
+            || _turnLeft != 0 || _bumped || _rollBack > 0 || _homing != 0 || _going != 0;
+        if (!_refused)
+        {
+            (_going, _goLeft, _gone, _goLine, _goX, _goY) = (1, quarters * UnicycleFrameCodec.MetresPerQuarter, 0, _heading, _x, _y);
+        }
+    }
+
+    /// <summary>The drive by distance in this step: the speed it asks for, or null without one. It slows towards its end; a wall ends it.</summary>
+    private double? GoesLocked(double way)
+    {
+        if (_going == 0)
+        {
+            return null;
+        }
+
+        if (_stick != 510)
+        {
+            _going = 0; // he drives: it is his
+            return null;
+        }
+
+        if (_going == 2)
+        {
+            _going = 0; // it has rolled back from the wall and stands
+            return 0;
+        }
+
+        (_goLeft, _gone) = (_goLeft - way, _gone + way);
+        if (_x > Ahead || _x < -Behind || Math.Abs(_y) > Aside)
+        {
+            (_x, _y) = (Math.Clamp(_x, -Behind + 0.1, Ahead - 0.1), Math.Clamp(_y, -Aside + 0.1, Aside - 0.1));
+            (_going, _rollBack, _rollBackWay) = (2, 0.8, -Math.Sign(_goLeft));
+            TellLocked(FastNoteFrame.WallFelt);
+            return 0;
+        }
+
+        if (Math.Abs(_goLeft) < 0.01 || Math.Sign(_goLeft) == -Math.Sign(_gone))
+        {
+            _going = 0;
+            var beside = (-(_x - _goX) * Math.Sin(_goLine * Math.PI / 180)) + ((_y - _goY) * Math.Cos(_goLine * Math.PI / 180));
+            TellLocked(FastNoteFrame.Gone, (int)Math.Round(_gone * 1000), (int)Math.Round(beside * 1000));
+            return 0;
+        }
+
+        return Math.Sign(_goLeft) * Math.Clamp(Math.Abs(_goLeft) * 60, 1.5, DriveSpeedLocked());
+    }
 
     private int _homing; // 0 not; 1 turns towards home, 2 drives there, 3 turns to its first direction, 4 settles
     private double _homeStill;
@@ -72,7 +145,7 @@ public sealed partial class SimulatedUnicycle
     /// <summary>Command 64: only while it runs and stands between two moves.</summary>
     private void ComeHomeLocked(int argument)
     {
-        _refused = !ComesHome || argument != 0 || !_started || _stick != 510 || _turnLeft != 0 || _bumped || _rollBack > 0 || _homing != 0;
+        _refused = !ComesHome || argument != 0 || !_started || _stick != 510 || _turnLeft != 0 || _bumped || _rollBack > 0 || _homing != 0 || _going != 0;
         if (!_refused)
         {
             (_homing, _homeStill) = (1, 0);
@@ -305,7 +378,7 @@ public sealed partial class SimulatedUnicycle
         _fastSeconds = 0;
         if (HasLaws)
         {
-            (_laws, _bumped, _rollBack, _x, _y, _heading, _homing) = (0, false, 0, 0, 0, 0, 0);
+            (_laws, _bumped, _rollBack, _x, _y, _heading, _homing, _going, _learnsIn) = (0, false, 0, 0, 0, 0, 0, 0, 2);
             (_boxThere, _boxRun) = (true, _boxRun + 1);
             _box.Clear();
         }
@@ -330,6 +403,11 @@ public sealed partial class SimulatedUnicycle
             _bumped = false;
         }
 
+        if (_learnsIn > 0 && (_learnsIn -= dt) <= 0 && _version >= 280)
+        {
+            TellLocked(FastNoteFrame.Learnt, 81, -23); // made-up numbers of the right size
+        }
+
         if (_rollBack > 0)
         {
             _rollBack -= dt;
@@ -347,6 +425,11 @@ public sealed partial class SimulatedUnicycle
         if (HomeLocked(dt) is { } home)
         {
             return (home, 0); // the way home is its own: a walk, with no rolling counted against its reaction wheels here
+        }
+
+        if (GoesLocked(way) is { } goes)
+        {
+            return (goes, 0); // so is a drive by distance
         }
 
         if (drive == 0 || _bumped)

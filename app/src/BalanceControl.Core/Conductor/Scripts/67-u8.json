@@ -3,7 +3,7 @@
   "title": "U8: calibrate, then one more run",
   "source": "acceptance test U8",
   "about": "The robot measures its own balance zero, and keeps it for the next run.",
-  "needs": "Soft mat, 2 m clear, safety glasses. Robot connected, battery at least 24 V. Hands free: use voice or the big buttons.",
+  "needs": "Clear floor, doors closed, stairs blocked, safety glasses. Robot connected, battery at least 24 V. Hands free: use voice or the big buttons.",
   "steps": [
     { "id": "prep", "say": "Clear two metres around the mat. Put your safety glasses on.", "show": "Nobody else in the room. Hair, sleeves and cables away from the reaction wheels." },
     { "id": "lie", "say": "Lay the robot on its back, switched on, hands off.", "check": "settings-read", "auto": true },

@@ -61,6 +61,7 @@ public sealed partial class SafetyController
         FlightText = FlightTextLocked(),
         FlightDay = FlightDayLocked,
         HomeText = HomeTextLocked(_telemetry.Snapshot()),
+        ToldText = _toldText,
         ComingHome = _home is not null,
         CanComeHome = HomeGateLocked() is null,
         BlackBoxNote = BoxNoteLocked(_telemetry.Snapshot()),
@@ -78,7 +79,7 @@ public sealed partial class SafetyController
         lock (_gate)
         {
             armed = _armed;
-            signature = (_armed, _mode, _alert, _lockout, (_stopConfirmed, _stopAcknowledged, _balancing), _current, _inputLocked, _pauseNote, _baseline, _link, _policy, _stranded, _focusLost, (_supervised, _running, _runLimit, _startGate, _gainsState, _countdownOn, _countAsked, _benchDay), (_firmware, _firmwareNote, _calibratingSince, _calibrationRan, _round, _trialUnread, _outcome), (_turn?.Stage, _turnNote, _openFirmware, _pattern, _patternStep, _patternRunsMade, _patternNote), (_box, _boxNote, _lawInUse, _roam?.Stage, _roam?.Legs));
+            signature = (_armed, _mode, _alert, _lockout, (_stopConfirmed, _stopAcknowledged, _balancing), _current, _inputLocked, _pauseNote, _baseline, _link, _policy, _stranded, _focusLost, (_supervised, _running, _runLimit, _startGate, _gainsState, _countdownOn, _countAsked, _benchDay), (_firmware, _firmwareNote, _calibratingSince, _calibrationRan, _round, _trialUnread, _outcome), (_turn?.Stage, _turnNote, _openFirmware, _pattern, _patternStep, _patternRunsMade, _patternNote), (_box, _boxNote, _lawInUse, _roam?.Stage, _roam?.Legs, _toldText, _line?.Since));
             if (Equals(signature, _signature))
             {
                 signature = null!;

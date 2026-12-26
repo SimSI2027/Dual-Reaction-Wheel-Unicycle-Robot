@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace BalanceControl.Core.Telemetry;
 
 /// <summary>One decoded notification from the bike (FFF1).</summary>
@@ -81,7 +83,8 @@ public sealed record FastBoxFrame(int Part, int Slot, int Records, bool Last, st
 /// <summary>
 /// What the control law tells at once (open firmware 2.3.0 on; firmware-spec PR-23), between the fast data: 1 the laws chosen, 2 a wall
 /// felt, 3 rolled back from it, 4 the heading let go to keep the speed, 5 a drive ended because the reaction wheels were used up;
-/// 2.5.0 (PR-24): 6 and 7 its place and direction from home, 8 home reached.
+/// 2.5.0 (PR-24): 6 and 7 its place and direction from home, 8 home reached; 2.7.0 (PR-25): 9 a drive by distance is over, 10 a touch from
+/// the side; 2.8.0: 11 what its filter has learnt of the sensor's misfit.
 /// </summary>
 public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw, int A, int B) : FastFramePacket
 {
@@ -100,8 +103,33 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
     /// <summary>2.5.0: it has come home, or has given up: <see cref="A"/> mm from it and <see cref="B"/> 0.1° off its direction, by its own count.</summary>
     public const int HomeReached = 8;
 
+    /// <summary>2.7.0: a drive by distance has ended as ordered: <see cref="A"/> mm rolled (back: negative), <see cref="B"/> mm beside its line.</summary>
+    public const int Gone = 9;
+
+    /// <summary>2.7.0: something held it from the side. In a sweep: 0.1° turned, 0.1° still to go; in a drive: 0, 0.1° off its heading.</summary>
+    public const int Held = 10;
+
+    /// <summary>2.8.0: what the filter has learnt of the sensor's misfit, front to back and sideways, in hundredths of a per cent of a turn.</summary>
+    public const int Learnt = 11;
+
+    /// <summary>Degrees of lean that would be read wrongly for one unit of <see cref="Learnt"/> (firmware-spec PR-23).</summary>
+    public const double DegreesPerLearnt = 0.0057;
+
+    /// <summary>What it told, with its two numbers, for the notes of 2.7.0 and 2.8.0; the others say only what happened.</summary>
+    public string Words => What switch
+    {
+        Gone => string.Create(CultureInfo.CurrentCulture, $"Drove {Math.Abs(A) / 10.0:0.0} cm {(A < 0 ? "back" : "forward")}, stands {Math.Abs(B) / 10.0:0.0} cm beside its line."),
+        Held when A == 0 => string.Create(CultureInfo.CurrentCulture, $"Touched from the side in a drive, {Math.Abs(B) / 10.0:0.0}° off its heading."),
+        Held => string.Create(CultureInfo.CurrentCulture, $"Touched from the side in a turn: {Math.Abs(A) / 10.0:0}° turned, {Math.Abs(B) / 10.0:0}° to go."),
+        Learnt => string.Create(CultureInfo.CurrentCulture, $"Its sensor's misfit, learnt from its own turns: {A / 100.0:0.00} % of a turn front to back ({A * DegreesPerLearnt:0.00}°), {B / 100.0:0.00} % sideways ({B * DegreesPerLearnt:0.00}°)."),
+        _ => $"{char.ToUpperInvariant(Text[0])}{Text[1..]}.",
+    };
+
     public string Text => What switch
     {
+        Gone => "drive by distance over",
+        Held => "touched from the side",
+        Learnt => "sensor's misfit learnt",
         LawsChosen => "laws chosen",
         WallFelt => "wall felt",
         RolledBack => "rolled back",

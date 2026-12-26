@@ -16,7 +16,9 @@ namespace BalanceControl.Core.Safety;
 /// robot not armed, Space is only a stop sent once more: the flight stays (the owner's decision, F9); Esc, STOP and "End the flight" end it.</item>
 /// <item>It arms again on the strength of the checklist confirmed at its first arming, through every readiness check of <see cref="Arm"/>.
 /// The start by itself still wants to see the robot lying before it is stood up.</item>
-/// <item>A run that breaks off is flown again once, then skipped. A start the robot refused was no run: it is armed again.</item>
+/// <item>A run that breaks off is not flown again: the next one follows (the owner's rule for flight 4; before that it was flown again once). A start the
+/// robot refused was no run: it is armed again.</item>
+/// <item>Before its first run it tries the link: 60 s at 50 readings a second, the robot lying (SafetyController.Line.cs).</item>
 /// <item>A lost link ends the run as ever (the robot stops by itself after 1 s). The flight stays: when the link is back and the robot is read
 /// again, supervised verification and the start by itself are put back as they were, and the flight goes on with its list.</item>
 /// <item>With battery left after its list it flies the runs it was given for that ("run 1 again, then run 3", the owner, flight 2). An empty
@@ -40,7 +42,6 @@ public sealed partial class SafetyController
     private (string Why, long Since)? _flightWaitsSince; // what it waits for, and since when, or since it was last said
     private int _flightAt;
     private int _flightRunsMust; // the length of the list as it was asked for, without the runs after it
-    private int _flightTries;      // runs of this pattern that broke off
     private int _flightRefusals;
     private int _flightWhole;
     private int _flightSkipped;
@@ -56,14 +57,15 @@ public sealed partial class SafetyController
     /// verification on) and the owner's sentence of the day covers every pattern of the list. The next arming, with its checklist, begins it.
     /// </summary>
     /// <param name="again">Flown after the list while the battery is good enough to arm; an empty battery then ends the flight.</param>
-    public ArmResult BeginFlight(IReadOnlyList<TestPattern> list, IReadOnlyList<TestPattern>? again = null)
+    /// <param name="fifty">It asks for 50 readings a second, and tries for a minute before its first run whether the link carries them.</param>
+    public ArmResult BeginFlight(IReadOnlyList<TestPattern> list, IReadOnlyList<TestPattern>? again = null, bool fifty = false)
     {
         ArgumentNullException.ThrowIfNull(list);
         var result = new ArmResult(true, "The flight is on. Arm once, with the checklist; from then on it runs itself. Space ends it.");
         Run(_ =>
         {
             // The owner's decision, F9: it says why when it cannot start, on the screen and aloud. Nobody looks at the screen.
-            if ((list.Count == 0 ? "its list is empty." : FlightGateLocked(list.Concat(again ?? []))) is { } gate)
+            if ((list.Count == 0 ? "its list is empty." : FlightGateLocked(list.Concat(again ?? []), fifty)) is { } gate)
             {
                 result = new ArmResult(false, $"The flight cannot start: {gate}");
                 _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Flight not started", result.Message);
@@ -71,15 +73,18 @@ public sealed partial class SafetyController
                 return;
             }
 
+            _flightFast = fifty ? 50 : null;
+            _lineNote = null;
             if (SwitchPatternLocked(list[0]) is { } why)
             {
+                _flightFast = null;
                 result = new ArmResult(false, $"The flight cannot start: {why}");
                 _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Flight not started", result.Message);
                 SayLocked(result.Message);
                 return;
             }
 
-            (_flight, _flightAt, _flightTries, _flightRefusals, _flightWhole, _flightSkipped) = (list, 0, 0, 0, 0, 0);
+            (_flight, _flightAt, _flightRefusals, _flightWhole, _flightSkipped) = (list, 0, 0, 0, 0);
             (_flightArmed, _flightWaits, _flightLinkLost, _flightWhy, _flightNote) = (false, false, false, null, null);
             (_flightAgain, _flightWaitsSince, _flightRunsMust) = (again ?? [], null, list.Count);
             _connection.KeepReconnecting = true; // a flight does not give up on its link after 30 s
@@ -91,19 +96,21 @@ public sealed partial class SafetyController
             }
 
             _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Flight ON: it runs itself",
-                string.Create(CultureInfo.InvariantCulture, $"{list.Count} runs: {string.Join("; ", list.Select(p => p.Name))}. A run that breaks off is flown again once, then skipped. Space ends it."));
+                string.Create(CultureInfo.InvariantCulture, $"{list.Count} runs: {string.Join("; ", list.Select(p => p.Name))}. A run that breaks off is not flown again. {(fifty ? "50 readings a second, if the link carries them. " : string.Empty)}Space ends it."));
         });
         return result;
     }
 
     /// <summary>Why "Fly the day" cannot begin now, as a sentence that says what to do; null: it can.</summary>
-    private string? FlightGateLocked(IEnumerable<TestPattern> all) =>
+    private string? FlightGateLocked(IEnumerable<TestPattern> all, bool fifty) =>
         _link is not { IsConnected: true } ? "no robot is connected. Connect first."
         : _running ? "a run is on. End it with the Space key, lay the robot down, then click again."
         : _armed ? "the app is armed for a run by hand. Press the Space key to disarm, then click again."
         : !_openFirmware ? "the open firmware's commands are switched off. Switch them on in Settings, under Experimental."
+        : fifty && !_fastData ? "the fast data is switched off. Switch it on in Settings, under Experimental."
         : _firmware is not { IsOpen: true, OpenCommands: true } ? "the robot's firmware version is not read yet. Leave the robot lying still for a few seconds, then click again."
         : all.Any(p => p.NeedsHome) && !HomesLocked ? string.Create(CultureInfo.InvariantCulture, $"the robot has firmware {_firmware.VersionText}, and these runs end with \"come home\", which needs 2.5.0.")
+        : all.Any(p => p.NeedsDistance) && !DrivesByDistanceLocked ? string.Create(CultureInfo.InvariantCulture, $"the robot has firmware {_firmware.VersionText}, and these runs drive by distance or turn by 180 degrees, which needs 2.7.0.")
         : !_supervised ? "supervised verification is off. Switch it on, with you next to the robot, then click again."
         : all.Any(p => !ApprovedLocked(p)) ? $"it needs your sentence, typed today: {TestPattern.FlightApproval} {DateOnly.FromDateTime(_time.GetLocalNow().DateTime):yyyy-MM-dd}"
         : null;
@@ -124,8 +131,9 @@ public sealed partial class SafetyController
             return;
         }
 
-        _flightNote = string.Create(CultureInfo.CurrentCulture, $"The flight ended ({why}): {_flightWhole} of {list.Count} runs whole{(_flightSkipped > 0 ? string.Create(CultureInfo.CurrentCulture, $", {_flightSkipped} skipped") : string.Empty)}.");
-        (_flight, _flightWaits, _flightWhy) = (null, false, null);
+        _flightNote = string.Create(CultureInfo.CurrentCulture, $"The flight ended ({why}): {_flightWhole} of {list.Count} runs whole{(_flightSkipped > 0 ? string.Create(CultureInfo.CurrentCulture, $", {_flightSkipped} broke off") : string.Empty)}.");
+        (_flight, _flightWaits, _flightWhy, _flightFast, _line) = (null, false, null, null, null);
+        _fastCarried = Math.Min(_fastCarried, _fastMost);
         _connection.KeepReconnecting = false;
         _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Flight off", _flightNote);
     }
@@ -136,7 +144,10 @@ public sealed partial class SafetyController
         if (_flight is not null && !_flightArmed)
         {
             (_flightArmed, _flightMode) = (true, mode);
-            SayLocked($"{_flight[_flightAt].Name}. Stand it up and let go.");
+            BeginLineCheckLocked(_time.GetTimestamp());
+            SayLocked(_line is not null
+                ? "I test the link for one minute. Leave it lying, hands off."
+                : $"{_flight[_flightAt].Name}. Stand it up and let go.");
         }
     }
 
@@ -161,8 +172,12 @@ public sealed partial class SafetyController
 
             case "test pattern done":
                 _flightWhole++;
-                (_flightAt, _flightTries, _flightRefusals) = (_flightAt + 1, 0, 0);
+                (_flightAt, _flightRefusals) = (_flightAt + 1, 0);
                 break;
+
+            case "link lost" when neverRan:
+                _flightLinkLost = true;
+                break; // the robot still waited for its moment: no run
 
             case "start refused":
                 if (++_flightRefusals >= FlightRefusalsMost)
@@ -176,15 +191,13 @@ public sealed partial class SafetyController
 
             default:
                 _flightLinkLost |= reason == "link lost";
-                if (++_flightTries >= 2)
-                {
-                    _flightSkipped++;
-                    (_flightAt, _flightTries, _flightRefusals) = (_flightAt + 1, 0, 0);
-                    _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Flight: a run is skipped", "it broke off twice");
-                }
-
+                _flightSkipped++;
+                (_flightAt, _flightRefusals) = (_flightAt + 1, 0);
+                _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Flight: a run broke off, the next one follows", $"{reason}; it is not flown again");
                 break;
         }
+
+        var flown = reason == "test pattern done" && list[_flightAt - 1].AsksForTheTape ? "Whole. On or off the tape?" : "Whole.";
 
         if (_flightAt >= list.Count && _flightAgain.Count > 0)
         {
@@ -197,17 +210,18 @@ public sealed partial class SafetyController
         if (_flightAt >= list.Count)
         {
             EndFlightLocked("its list is flown");
-            SayLocked("The flight is flown.");
+            SayLocked(reason == "test pattern done" && flown != "Whole." ? $"{flown} The flight is flown." : "The flight is flown.");
             return;
         }
 
         _flightWaits = true;
+        var next = _flightAt < _flightRunsMust ? $"Next: {list[_flightAt].Name}." : "The list is flown. I look at the battery.";
         SayLocked(reason switch
         {
-            "test pattern done" => $"Whole. Next: {list[_flightAt].Name}.",
+            "test pattern done" => $"{flown} {next}",
             "start refused" => "Not started. Again.",
             "link lost" => "The link dropped. Reconnecting.",
-            _ => _flightTries == 0 ? $"Skipped. Next: {list[_flightAt].Name}." : "That run broke off. It is flown again.",
+            _ => $"That run broke off. {next}",
         });
     }
 
@@ -261,6 +275,14 @@ public sealed partial class SafetyController
             return false;
         }
 
+        if (_flightAt >= _flightRunsMust && !(snapshot.Battery > TestPattern.AgainFrom))
+        {
+            // The runs after the list are for a battery that is still good; what it reads now is at rest: the robot has lain since the last run.
+            EndFlightLocked(string.Create(CultureInfo.CurrentCulture, $"its list is flown, and the battery reads {snapshot.Battery:0.0} V, not above {TestPattern.AgainFrom:0.0}"));
+            SayLocked("The flight is flown.");
+            return false;
+        }
+
         if (!_supervised || !_autoStart)
         {
             // Gone with the link. The owner is at the robot: a flight is nothing else. Put back as they were when he began it.
@@ -289,7 +311,12 @@ public sealed partial class SafetyController
         (_flightWaits, _flightWhy, _flightWaitsSince) = (false, null, null);
         _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Armed again (the flight)",
             string.Create(CultureInfo.InvariantCulture, $"run {_flightAt + 1} of {list.Count}: {list[_flightAt].Name}; the checklist confirmed at the flight's first arming stands"));
-        SayLocked(_flightLinkLost ? $"The link is back. {list[_flightAt].Name}. Stand it up." : "Stand it up.");
+        if (_flightFast == 50 && _lineNote is null)
+        {
+            BeginLineCheckLocked(now); // the first one was cut short with its arming
+        }
+
+        SayLocked($"{(_flightLinkLost ? $"The link is back. {list[_flightAt].Name}. " : _flightAt >= _flightRunsMust ? $"The battery is good. {list[_flightAt].Name}, once more. " : string.Empty)}{(_line is null ? "Stand it up." : "I test the link for one minute. Leave it lying.")}");
         _flightLinkLost = false;
         return true;
     }
@@ -373,5 +400,5 @@ public sealed partial class SafetyController
     private string? FlightTextLocked() =>
         _flight is not { } list ? _flightNote
         : !_flightArmed ? string.Create(CultureInfo.CurrentCulture, $"The flight is on: {list.Count} runs. Arm once, with the checklist; then it runs itself. Space stops a run and ends the flight.")
-        : string.Create(CultureInfo.CurrentCulture, $"Flight: run {_flightAt + 1} of {list.Count}, {list[_flightAt].Name}{(_flightTries > 0 ? " (again)" : string.Empty)}.{(_flightWaits && _flightWhy is { } why ? $" Waiting for: {why}" : string.Empty)} {(_armed ? "Space stops the run and ends the flight." : "Esc or \"End the flight\" ends it; Space only does once the robot is armed.")}");
+        : string.Create(CultureInfo.CurrentCulture, $"Flight: run {_flightAt + 1} of {list.Count}, {list[_flightAt].Name}{(_flightAt >= _flightRunsMust ? " (once more)" : string.Empty)}.{(_line is not null ? " Testing the link for a minute: leave the robot lying." : _lineNote is { } line ? $" {line}" : string.Empty)}{(_flightWaits && _flightWhy is { } why ? $" Waiting for: {why}" : string.Empty)} {(_armed ? "Space stops the run and ends the flight." : "Esc or \"End the flight\" ends it; Space only does once the robot is armed.")}");
 }

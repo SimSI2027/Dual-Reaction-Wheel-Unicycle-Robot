@@ -11,12 +11,16 @@ Tried in the simulator only, unless a line says otherwise.
 
 ### Added
 
+- **Flight 4's five patterns** are the flight day (open firmware 2.7.0 or later): out and back, turns the same way, out and back fast, half and full turns, the wall. New for them: a drive by distance that the robot ends by itself, and half and full turns, in a flight pattern only.
+  The app says in words what the robot tells of a drive, of a touch from the side and of what its filter learnt. After the five it flies "turns the same way" once more if the battery is above 23.8 V.
+- **50 readings a second for a flight day**: the link is tested for a minute with the robot lying; clean, the day is flown at 50, otherwise at 25.
+- **Lost data ends no run** (open firmware from 2.2.0 on): late or garbled readings are waited out; if frames go missing at 50 a second the app goes down to 25 by itself. One second without any sign of the robot is still a lost link and stops the run.
 - **Come home** (experimental, with the open firmware 2.5.0, which is built and not yet on the robot): the robot itself keeps the place and the direction in which the hands let go. A button on the Drive page, and the last step of
   each flight 3 pattern, sends it home: it turns towards that place, drives there and turns to the direction it began in. A small map shows home, the robot and the way back, from what the robot tells.
 - **Flight 3's four patterns** are the flight day: turns, there and back, the square, roam and the wall.
 - **"Fly the day" says why** when it cannot start.
-- **A flight that runs itself** (experimental, with the open firmware 2.4.0): one typed sentence for the day, one click on "Fly the day", the checklist once. The app then says what comes, starts when the robot is stood up, plays the
-  next pattern, fetches the black box, arms again once the robot lies still, and goes on until the list is flown or Space ends it. A run that broke off is flown again once. Four joined patterns use a run's seven minutes.
+- **A flight that runs itself** (with the open firmware 2.4.0; no longer experimental since 2026-12-26): one typed sentence for the day, one click on "Fly the day", the checklist once. The app then says what comes, starts when the robot is stood up, plays the
+  next pattern, fetches the black box, arms again once the robot lies still, and goes on until the list is flown or Space ends it. A run that broke off is not flown again (until flight 3 it was, once). Four joined patterns use a run's seven minutes.
   After a lost link it reconnects and goes on; a lost window focus no longer ends such a flight, and Space stops it from any window. It says aloud what it waits for, asks for the other battery when one is empty,
   and flies run 1 again while the battery lasts. It begins with the run chosen in the list. Used on the robot on 2026-12-24 (seven runs, none whole; the stops and the black boxes worked; going on to the next run by itself was not seen, because each flight was ended after its run). The simulated unicycle now plays 2.4.0 with its laws and its black box, and the simulated owner can fly a whole day.
 - **A start without "hold still"** (open firmware 2.4.0): the app asks once when the robot is stood up, and the robot takes the moment in which it can be caught. On the robot: 7 starts of 7.

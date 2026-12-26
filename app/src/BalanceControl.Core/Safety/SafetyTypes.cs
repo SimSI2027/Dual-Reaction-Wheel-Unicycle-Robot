@@ -152,6 +152,9 @@ public sealed record SafetyStatus
     /// <summary>Open firmware 2.5.0: the way home, how coming home ended, or where the robot says it stands from home; null when nothing is told.</summary>
     public string? HomeText { get; init; }
 
+    /// <summary>Open firmware 2.7.0: what the robot told last by itself: a drive by distance over, a touch from the side, what its filter learnt; null: nothing in this run.</summary>
+    public string? ToldText { get; init; }
+
     /// <summary>"Come home" was asked for and is not over.</summary>
     public bool ComingHome { get; init; }
 

@@ -89,7 +89,7 @@ public sealed class UnicycleProfile : IDeviceProfile
         new(DriveMode.Supervised, "Supervised verification", "Start, stop and tiny moves, with you next to it.", Posture.Unknown,
         [
             "I can reach the power switch without a hand passing a reaction wheel.",
-            "It stands on a soft mat with 2 m clear all round, and nobody else is in the room.",
+            "It stands on a clear floor, doors closed, stairs blocked, and nobody else is in the room.",
             "Safety glasses are on; hair, sleeves and cables are away from the reaction wheels.",
             "If anything goes wrong I let go, step back and let it fall. I never catch it.",
             "I switch it off as soon as it is down. Only the switch is a sure stop.",

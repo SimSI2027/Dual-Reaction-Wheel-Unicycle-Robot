@@ -200,6 +200,7 @@
                                 <ui:Button Command="{Binding ComeHomeCommand}" Content="Come home" IsEnabled="{Binding Live.CanComeHome}" ToolTip="In a run: it turns towards the place your hands let it go in, drives there and turns to the direction it began in. A direction key or Space ends it."
                                            ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="Drives and turns with no key held, back to where the run began. Space or Escape stops it at once." />
                                 <TextBlock Margin="{StaticResource Gap.Above.XS}" Style="{StaticResource Text.Caption}" Text="{Binding Live.HomeText}" TextWrapping="Wrap" Visibility="{Binding Live.HomeText, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+                                <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.ToldText}" TextWrapping="Wrap" Visibility="{Binding Live.ToldText, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                                 <TextBlock c:Semantic.Tone="Caution" Style="{StaticResource Text.Toned}" Text="{Binding HomeMessage}" TextWrapping="Wrap" Visibility="{Binding HomeMessage, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                             </StackPanel>
                         </DockPanel>
@@ -221,7 +222,7 @@
                         <WrapPanel Margin="{StaticResource Gap.Above.S}">
                             <ui:ToggleSwitch Margin="{StaticResource Gap.Wrap}" Content="Play a flight pattern by itself" IsChecked="{Binding PlayFlight, Mode=TwoWay}"
                                              ToolTip="{Binding FlightSteps}"
-                                             AutomationProperties.HelpText="Open firmware 2.3.0 on: turns, drives, roams and comes home with no key held. Needs the owner's approval of the flight day, typed today. Space or Escape stops it at once." AutomationProperties.Name="Play a flight pattern by itself" />
+                                             AutomationProperties.HelpText="Open firmware 2.7.0 on (older patterns: 2.3.0): turns, drives and comes home with no key held. Needs the owner's approval of the flight day, typed today. Space or Escape stops it at once." AutomationProperties.Name="Play a flight pattern by itself" />
                             <ComboBox MinWidth="{StaticResource Size.Filter}" Margin="{StaticResource Gap.Wrap}" ItemsSource="{Binding FlightPatterns}" SelectedItem="{Binding FlightChoice, Mode=TwoWay}" ToolTip="{Binding FlightSteps}" AutomationProperties.Name="Which flight pattern" />
                         </WrapPanel>
                         <StackPanel Visibility="{Binding FlightApproved, Converter={StaticResource VisibleWhen}, ConverterParameter=Invert}">
@@ -234,6 +235,9 @@
                         <WrapPanel Margin="{StaticResource Gap.Above.S}">
                             <ui:Button Margin="{StaticResource Gap.Wrap}" Appearance="Caution" Command="{Binding FlyTheDayCommand}" Content="{Binding FlyTheDayLabel}" ToolTip="{Binding FlyTheDayHelp}"
                                        AutomationProperties.HelpText="{Binding FlyTheDayHelp}" AutomationProperties.Name="Fly the day by itself" />
+                            <ui:ToggleSwitch Margin="{StaticResource Gap.Wrap}" Content="50 readings a second" IsChecked="{Binding FlightFifty, Mode=TwoWay}" IsEnabled="{Binding Live.FlightOn, Converter={StaticResource Not}}"
+                                             ToolTip="Before the first run the app tries the link for a minute, the robot lying. If it loses data then, or later in a run, the app goes down to 25 by itself and the run goes on." ToolTipService.ShowOnDisabled="True"
+                                             AutomationProperties.HelpText="The flight asks for 50 readings a second and tries the link for a minute first. If data is lost it goes down to 25 by itself." AutomationProperties.Name="50 readings a second for the flight day" />
                         </WrapPanel>
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.FlightText}" TextWrapping="Wrap" Visibility="{Binding Live.FlightText, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding FlightMessage}" Visibility="{Binding FlightMessage, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />

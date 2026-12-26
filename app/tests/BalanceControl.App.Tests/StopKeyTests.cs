@@ -315,7 +315,7 @@ public sealed class StopKeyTests
         var down = false;
         world.Input.SpaceDown = () => down;
         Assert.True(world.Safety.SetOpenFirmware(true));
-        world.Robot.SetFirmware(250);
+        world.Robot.SetFirmware(290);
         world.Advance(1500);
         world.Connect(unicycle: true);
         for (var i = 0; i < BalancePointCheck.Needed; i++)
@@ -415,7 +415,7 @@ public sealed class StopKeyTests
     {
         Assert.True(world.Safety.SetCountdown(true));
         Assert.True(world.Safety.SetOpenFirmware(true));
-        world.Robot.SetFirmware(250);
+        world.Robot.SetFirmware(290);
         world.Advance(1500);
         world.Connect(unicycle: true);
         for (var i = 0; i < BalancePointCheck.Needed; i++)

@@ -110,13 +110,16 @@ public sealed record FirmwareInfo
     /// </summary>
     public bool ComesHome { get; init; }
 
+    /// <summary>Open firmware 2.7.0 on (the owner's order F11, 2026-12-25): it drives by distance and stops by itself.</summary>
+    public bool DrivesByDistance { get; init; }
+
     /// <summary>The longest a calibration takes, with the firmware's own waiting for calm.</summary>
     public TimeSpan CalibrationTime { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>The same firmware without anything the app would do differently for it: its version, zeros and reports stay.</summary>
     public FirmwareInfo WithoutCommands() => this with
     {
-        DeadMan = null, StartChecks = false, WideStart = false, CanCalibrate = false, OpenCommands = false, FastData = false, Laws = false, WaitsToStart = false, ComesHome = false, WheelLimits = [], DriveLimits = [],
+        DeadMan = null, StartChecks = false, WideStart = false, CanCalibrate = false, OpenCommands = false, FastData = false, Laws = false, WaitsToStart = false, ComesHome = false, DrivesByDistance = false, WheelLimits = [], DriveLimits = [],
     };
 
     /// <summary>Each flag that is set, in words.</summary>

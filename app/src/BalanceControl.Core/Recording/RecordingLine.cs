@@ -65,6 +65,7 @@ internal sealed class RecordingLine
         CommandKind.FetchBox => command.Argument switch { 0xFF => "fetch_box", 0xFD => "box_fetched", var slot => FormattableString.Invariant($"fetch_box_{slot}") },
         CommandKind.Law => FormattableString.Invariant($"law_{command.Argument >> 4}{command.Argument & 15}"),
         CommandKind.Home => "come_home",
+        CommandKind.Distance => command.Argument > 0 ? "forward_by" : "back_by",
         _ => (Math.Sign(command.Speed), Math.Sign(command.Steering)) switch
         {
             (0, 0) => "stop",

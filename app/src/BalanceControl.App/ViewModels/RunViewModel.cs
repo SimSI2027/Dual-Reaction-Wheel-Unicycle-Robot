@@ -206,11 +206,14 @@ public sealed partial class RunViewModel : ObservableObject
 
     public string FlyTheDayLabel => Live.FlightOn ? "End the flight" : "Fly the day";
 
+    /// <summary>The flight asks for 50 readings a second (the owner's order for flight 4). On unless he switches it off for a flight.</summary>
+    [ObservableProperty] public partial bool FlightFifty { get; set; } = true;
+
     public string FlyTheDayHelp => "One click: the app arms once with the checklist, then flies "
-        + string.Join(", ", TestPattern.FlightDay.Select(p => p.Name[(p.Name.IndexOf(": ", StringComparison.Ordinal) + 2)..])) + " by itself; each run ends with \"come home\". You only stand the robot up and let go. Space stops a run and ends the flight.";
+        + string.Join(", ", TestPattern.FlightDay.Select(p => p.Name[(p.Name.IndexOf(": ", StringComparison.Ordinal) + 2)..])) + " by itself; each run ends at home, and a run that breaks off is not flown again. You only stand the robot up and let go. Space stops a run and ends the flight.";
 
     /// <summary>
-    /// The flight that runs itself (the owner's order F8): the list of docs/firmware/FLIGHT-3.md, one run after the other, with no question
+    /// The flight that runs itself (the owner's order F8): the list of docs/firmware/FLIGHT-4.md, one run after the other, with no question
     /// between them. The safety controller refuses it without the day's sentence, supervised verification and an open firmware with laws.
     /// </summary>
     [RelayCommand]
@@ -223,7 +226,7 @@ public sealed partial class RunViewModel : ObservableObject
         }
         else
         {
-            var result = _safety.BeginFlight(FlightFrom(FlightChoice), TestPattern.FlightDayAgain);
+            var result = _safety.BeginFlight(FlightFrom(FlightChoice), TestPattern.FlightDayAgain, FlightFifty);
             FlightMessage = result.Message;
             if (result.Success)
             {

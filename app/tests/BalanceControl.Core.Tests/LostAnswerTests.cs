@@ -192,7 +192,6 @@ public sealed class LostAnswerTests
 
     [Theory]
     [InlineData(Open211, 3.0)] // the firmware of bench day 8: by itself after 3.0 s, as it was seen there
-    [InlineData(Open220, 1.0)] // 2.2.0: after 1.0 s
     public void A_lost_answer_no_longer_holds_the_stop_back(int version, double byItself)
     {
         using var world = new World(version, connectDelay: TimeSpan.FromSeconds(1.5));
@@ -228,6 +227,35 @@ public sealed class LostAnswerTests
         var sinceLastFrame = off.Value + (from - lastGot).TotalSeconds;
         Assert.InRange(sinceLastFrame, 0.9, byItself + 0.03);
         Assert.False(world.Robot.State.Started);
+    }
+
+    /// <summary>
+    /// The same with a firmware that stops by itself after 1.0 s (the owner's order for flight 4: lost data must never end a run). A write without an
+    /// answer for 0.3 s ends nothing; without one for 1.0 s the line is dead: that is a lost link, and it stops the robot as ever.
+    /// </summary>
+    [Fact]
+    public void With_2_2_0_a_lost_answer_ends_the_run_only_when_the_line_is_dead()
+    {
+        using var world = new World(Open220, connectDelay: TimeSpan.FromSeconds(1.5));
+        var got = world.Robot.ReceivedFrames.Count;
+        var lastGot = world.LastFrameAt;
+        world.Transport.Faults.LoseAnswerOfWrite = 1;
+        var from = world.Time.GetUtcNow();
+        world.Wait(600);
+        Assert.True(world.Safety.Status.IsRunning);
+        Assert.Contains(world.Journal.Snapshot(), e => e.Message.StartsWith("TX slow", StringComparison.Ordinal));
+        Assert.Equal(got, world.Robot.ReceivedFrames.Count); // and nothing is put behind it
+
+        var off = 0.6 + world.Wait(3500);
+        Assert.Contains(world.Journal.Snapshot(), e => e.Message == "No answer for 1 s: the link is closed and made again");
+        Assert.False(world.Safety.IsArmed);
+        Assert.NotNull(off);
+        Assert.InRange(off.Value + (from - lastGot).TotalSeconds, 0.9, 1.03); // the robot's own rule: off 1.0 s after the last frame it got
+        Assert.False(world.Robot.State.Started);
+        world.Wait(2000);
+        Assert.True(world.Connection.IsConnected);
+        Assert.True(world.Safety.Status.StopConfirmed);
+        Assert.Equal(["stop", "neutral"], world.Robot.ReceivedFrames.Skip(got).Take(2).Select(Name));
     }
 
     /// <summary>
@@ -292,9 +320,22 @@ public sealed class LostAnswerTests
         Assert.DoesNotContain(world.Journal.Snapshot(), e => e.Message.StartsWith("TX failed", StringComparison.Ordinal));
     }
 
+    /// <summary>Every answer takes half a second: 2.2.0 gets a frame every half second and balances on; the stop still takes its turn.</summary>
+    [Fact]
+    public void With_2_2_0_answers_slower_than_the_app_waits_end_no_run()
+    {
+        using var world = new World(Open220);
+        world.Transport.Faults.Slow = TimeSpan.FromMilliseconds(250);
+        Assert.Null(world.Wait(12_000));
+        Assert.True(world.Safety.Status.IsRunning);
+        world.Safety.EmergencyStop("Space key");
+        var off = world.Wait(1500);
+        Assert.NotNull(off);
+        Assert.InRange(off.Value, 0, 1.0);
+    }
+
     [Theory]
     [InlineData(Open211)]
-    [InlineData(Open220)]
     public void Answers_slower_than_the_app_waits_end_the_run_and_the_stop_arrives_in_its_turn(int version)
     {
         using var world = new World(version, connectDelay: TimeSpan.FromSeconds(1.5));
@@ -340,9 +381,9 @@ public sealed class LostAnswerTests
     [Theory]
     [InlineData(50, true)]
     [InlineData(25, false)]
-    public void A_full_link_loses_an_answer_at_50_a_second_and_none_at_25(int rate, bool lost)
+    public void A_full_link_loses_an_answer_at_50_a_second_and_none_at_25(int rate, bool lost) // 2.1.1, whose own stop comes after 3 s: the app does not wait
     {
-        using var world = new World(Open220, connectDelay: TimeSpan.FromSeconds(1.5), fastData: rate);
+        using var world = new World(Open211, connectDelay: TimeSpan.FromSeconds(1.5), fastData: rate);
         Assert.Equal(rate, world.Robot.FastDataRate);
         world.Transport.Faults.RadioCarries = 800; // bytes a second: between what 25 and what 50 frames a second need
         var off = world.Wait(8000);
@@ -412,23 +453,40 @@ public sealed class LostAnswerTests
     }
 
     /// <summary>
-    /// What writing without response does not mend, said plainly: a radio that carries less than the robot sends at 50 a second still loses the
-    /// robot's data, the status line among it, and the app ends the run for silence (a lost link stops it: that rule stays). But no answer is
-    /// lost, nothing stalls for 30 s, the link stays, and the stop arrives: the cost is one run, not minutes. The way out is 25 a second.
+    /// The owner's order for flight 4 (2026-12-26): a radio that carries less than the robot sends at 50 a second loses the robot's data, the status line
+    /// among it, and until then that cost the run. Now the app goes down to 25 a second by itself, which this radio carries, and the run goes on.
     /// </summary>
     [Fact]
-    public void A_radio_too_small_for_50_a_second_still_costs_the_run_but_no_answer_and_no_stall()
+    public void A_radio_too_small_for_50_a_second_costs_no_run_the_app_goes_down_to_25()
     {
         using var world = new World(Open220, connectDelay: TimeSpan.FromSeconds(1.5), fastData: 50, runSeconds: 420);
-        world.Transport.Faults.WritesWithoutResponse = true;
+        world.Transport.Faults.WritesWithoutResponse = true; // as the app writes to the unicycle: with response an answer would be lost with the data, and that is a dead line
         world.Transport.Faults.RadioCarries = 800;
-        var off = world.Wait(10_000);
+        Assert.Null(world.Wait(120_000));
+        Assert.True(world.Safety.Status.IsRunning);
+        Assert.Equal(25, world.Robot.FastDataRate);
+        Assert.Equal(25, world.Telemetry.Snapshot().FastData!.PerSecond);
+        Assert.Contains(world.Journal.Snapshot(), e => e.Message == "Fast data: down to 25 a second");
+        Assert.DoesNotContain(world.Journal.Snapshot(), e => e.Message.StartsWith("Stop and", StringComparison.Ordinal));
+        world.Safety.EmergencyStop("Space key");
+        var off = world.Wait(1000);
         Assert.NotNull(off);
-        Assert.Equal("No telemetry for 600 ms.", world.Safety.Status.LastRun!.Why);
-        Assert.Equal(0, world.Transport.Faults.AnswersLost);
-        Assert.DoesNotContain(world.Journal.Snapshot(), e => e.Message.StartsWith("TX failed", StringComparison.Ordinal));
-        Assert.True(world.Connection.IsConnected); // the link was not closed and made again
-        Assert.False(world.Robot.State.Started);   // the stop arrived
-        Assert.True(world.Safety.Status.StopConfirmed);
+        Assert.InRange(off.Value, 0, 0.6);
+    }
+
+    /// <summary>And a link that is really gone, though Bluetooth says nothing: 1.0 s without a sign of the robot ends the run, as the robot ends it.</summary>
+    [Fact]
+    public void A_silence_of_a_second_is_a_lost_link_and_stops_the_run()
+    {
+        using var world = new World(Open220, fastData: 50, runSeconds: 420);
+        world.Transport.Faults.WritesWithoutResponse = true;
+        world.Transport.Faults.RadioCarries = 1; // nothing comes through any more
+        world.Wait(850);
+        Assert.True(world.Safety.Status.IsRunning);
+        world.Wait(400);
+        Assert.False(world.Safety.IsArmed);
+        Assert.Equal("Telemetry stopped", world.Safety.Status.Alert?.Title);
+        world.Wait(500);
+        Assert.False(world.Robot.State.Started);
     }
 }

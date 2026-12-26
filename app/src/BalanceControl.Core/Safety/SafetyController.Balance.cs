@@ -389,6 +389,7 @@ public sealed partial class SafetyController
     {
         _current = DriveCommand.Stop;
         _startTone = null;
+        WatchToldLocked(snapshot);
         if (snapshot.WheelPeak > rules.StartedWheel && snapshot.Lean <= rules.StopLean)
         {
             // Its own button started it: no start frame, but the run limit and every stop rule apply.
@@ -396,6 +397,14 @@ public sealed partial class SafetyController
             BeginRunLocked(link, now, "Run started with the robot's own button");
             _startByFrame = false;
             return EvaluateRunLocked(link, rules, now, snapshot, fresh);
+        }
+
+        if (LineCheckedLocked(now, snapshot))
+        {
+            _seenLying |= snapshot.IsLive && snapshot.Lean >= rules.LyingLean;
+            _startRequested = null;
+            _startGate = "The link is tested for a minute. Leave the robot lying.";
+            return EvaluateFastDataLocked(link, now, snapshot, idle: true);
         }
 
         _startGate = StartGateLocked(rules, now, snapshot, fresh);
@@ -542,6 +551,8 @@ public sealed partial class SafetyController
         _running = true;
         _runStartedAt = now;
         ForgetHomeLocked();
+        ForgetToldLocked();
+        _lateSince = null;
         _repeats = 0;
         _runFault = null;
         _benchDayStop = null;
@@ -567,6 +578,7 @@ public sealed partial class SafetyController
     private (IBikeLink Link, DriveFrame Frame, string Reason)? EvaluateRunLocked(
         IBikeLink link, BalanceRules rules, long now, TelemetrySnapshot snapshot, bool fresh)
     {
+        WatchToldLocked(snapshot);
         WatchStartTakenLocked(rules, now, snapshot);
         if (!_armed)
         {
@@ -643,8 +655,15 @@ public sealed partial class SafetyController
             return home;
         }
 
-        // In place of a "released", as a turn's page 5 is; never while a direction is asked for or a turn is under way.
-        if (desired.IsNeutral && _turn is null && EvaluateFastDataLocked(link, now, snapshot, idle: false) is { } fast)
+        // Open firmware 2.7.0: a drive by distance, a step of a flight pattern only.
+        if (_turn is null && EvaluateDistanceLocked(link, now, snapshot, desired) is { } distance)
+        {
+            return distance;
+        }
+
+        // In place of a "released", as a turn's page 5 is; never while a direction is asked for. While a turn is under way only to step down:
+        // a full turn takes a minute, and a link that is too full must not wait for its end.
+        if (desired.IsNeutral && (_turn is null || (_fastSteppingDown && _turn is { Stage: TurnStage.Turning })) && EvaluateFastDataLocked(link, now, snapshot, idle: false) is { } fast)
         {
             return fast;
         }
@@ -728,6 +747,11 @@ public sealed partial class SafetyController
             return "Release all direction keys first.";
         }
 
+        if (!snapshot.IsLive)
+        {
+            return "The robot's status line is late.";
+        }
+
         if (_balancePoint?.Evaluate().AllowsStart != true)
         {
             return "Measure the balance point first.";
@@ -807,9 +831,15 @@ public sealed partial class SafetyController
     {
         if (!snapshot.IsLive)
         {
-            TripRunLocked("Telemetry stopped", $"No telemetry for {AgeMs(snapshot)} ms.");
+            if (!GoesOnWithoutLineLocked(rules, now, snapshot))
+            {
+                TripRunLocked("Telemetry stopped", $"No telemetry for {AgeMs(snapshot)} ms.");
+            }
+
             return;
         }
+
+        _lateSince = null;
 
         // The owner's order F8 (2026-12-24): the app does not end a run for the battery. Flight 1 lost a run to one reading of 22.78 V under load.
         // The robot's own stop (22.2 V for 5 s) protects the cells and stays. The app says "battery low", once a run, and flies the rest of it.
@@ -831,7 +861,8 @@ public sealed partial class SafetyController
             return;
         }
 
-        if (_telemetry.RecentMalformed(TimeSpan.FromSeconds(1)) >= SafetyLimits.MalformedTripCount)
+        // With such a firmware a garbled line is a lost line and no more: the good ones between them are read, and none for a second is a lost link.
+        if (!StopsAloneLocked && _telemetry.RecentMalformed(TimeSpan.FromSeconds(1)) >= SafetyLimits.MalformedTripCount)
         {
             TripRunLocked("Telemetry garbled", "Several unreadable lines arrived.");
             return;

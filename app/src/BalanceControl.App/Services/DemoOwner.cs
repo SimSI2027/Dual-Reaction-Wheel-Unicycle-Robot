@@ -13,7 +13,7 @@ public enum DemoOwnerMode
     /// <summary>Follows each step but lets go far too late: shows the runaway and its fix.</summary>
     LetsGoLate,
 
-    /// <summary>A flight day with what a day has: the first run is tipped over, the link drops in the third, the battery is empty after the fifth.</summary>
+    /// <summary>A flight day with what a day has: the first run is tipped over, the link drops in the third, the battery is empty after the fourth and is changed.</summary>
     RoughDay,
 
     /// <summary>Does nothing: use the buttons on the Simulator page.</summary>
@@ -139,7 +139,7 @@ public sealed class DemoOwner
                 case 3:
                     unicycle.DropConnection(TimeSpan.FromSeconds(12));
                     break;
-                case 5:
+                case 4:
                     unicycle.SetBattery(22.9);
                     break;
             }

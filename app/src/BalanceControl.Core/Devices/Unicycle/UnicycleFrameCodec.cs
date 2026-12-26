@@ -12,8 +12,9 @@ public sealed record UnicycleFrame(string Name, DriveCommand Command, IReadOnlyL
 /// released joystick and eight joystick directions; for the step after switching on also key 8 (next
 /// page) and the three pages of approved settings; for a reworked firmware also its two zero commands; for the
 /// open firmware 2.x its pages 5 and 6 and six fixed turns, from 2.3.0 on the fetch of its black box and the sixteen choices of its laws
-/// (owner's approval, F7, 2026-12-23), and from 2.5.0 on "come home" (the owner's order F9, 2026-12-24). One kind of frame is computed: one value of the drive belt,
-/// within the firmware's own bounds. No other key, angle or parameter frame can come out of here
+/// (owner's approval, F7, 2026-12-23), from 2.5.0 on "come home" (the owner's order F9, 2026-12-24), and from 2.7.0 on the drive by distance, 1 to 40
+/// quarter turns of the drive wheel either way, and half and full turns, both for a flight pattern only (the owner's order F11, 2026-12-25). One kind of
+/// frame is computed: one value of the drive belt, within the firmware's own bounds. No other key, angle or parameter frame can come out of here
 /// (docs/devices/unicycle/protocol.md).
 /// <para>
 /// The joystick frame carries an angle as the sum of two bytes: 270 forward, 90 back, 180 left,
@@ -36,6 +37,15 @@ public static class UnicycleFrameCodec
     /// 30 seconds (a turn of 360° takes about a minute).
     /// </summary>
     public static IReadOnlyList<int> Turns { get; } = [150, 450, 900, -150, -450, -900];
+
+    /// <summary>Half and full turns, in tenths of a degree: only a flight pattern asks for them (the owner's order F11, 2026-12-25).</summary>
+    public static IReadOnlyList<int> PatternTurns { get; } = [1800, 3600, -1800, -3600];
+
+    /// <summary>The longest drive by distance, in quarter turns of the drive wheel (the firmware's own bound, PR-25).</summary>
+    public const int MostQuarters = 40;
+
+    /// <summary>What the drive wheel rolls in a quarter turn, in metres.</summary>
+    public const double MetresPerQuarter = 0.052;
 
     /// <summary>All of them, with the names used in protocol/devices/unicycle.yaml.</summary>
     public static IReadOnlyList<UnicycleFrame> Frames { get; } =
@@ -87,7 +97,20 @@ public static class UnicycleFrameCodec
 
         // Open firmware 2.5.0 on (the owner's order F9, 2026-12-24): 64 with 00 00, "come home". The firmware holds the place and the direction.
         new("come_home", DriveCommand.ComeHome, [0x79, 0x78, 0x64, 0x00, 0x00, UnicycleFastData.Crc8([0x64, 0x00, 0x00]), 0x0A, 0x0D]),
+
+        // The owner's order F11 (2026-12-25), for a flight pattern only: half and full turns (10), and from 2.7.0 on the drive by distance (65), whose
+        // argument is signed quarter turns of the drive wheel, 1 to 40 either way. Never 65 with 0 or beyond 40.
+        .. PatternTurns.Select(tenths => Command(string.Create(CultureInfo.InvariantCulture, $"turn_{(tenths > 0 ? "left" : "right")}_{Math.Abs(tenths) / 10}"), DriveCommand.TurnBy(tenths), 0x10)),
+        .. Enumerable.Range(1, MostQuarters).Select(q => Command(string.Create(CultureInfo.InvariantCulture, $"forward_by_{q}"), DriveCommand.Distance(q), 0x65)),
+        .. Enumerable.Range(1, MostQuarters).Select(q => Command(string.Create(CultureInfo.InvariantCulture, $"back_by_{q}"), DriveCommand.Distance(-q), 0x65)),
     ];
+
+    /// <summary>A command of the open firmware with its argument, high byte first, and its checksum.</summary>
+    private static UnicycleFrame Command(string name, DriveCommand command, byte code)
+    {
+        byte[] body = [code, (byte)(command.Argument >> 8), (byte)command.Argument];
+        return new UnicycleFrame(name, command, [0x79, 0x78, .. body, UnicycleFastData.Crc8(body), 0x0A, 0x0D]);
+    }
 
     /// <summary>The slots of the black box: the end of the run, its start, four moments.</summary>
     public const int BoxSlots = 6;
@@ -181,7 +204,7 @@ public static class UnicycleFrameCodec
             (0x62, 3) => "key 3 switches the heading mode, which ignores the joystick release",
             (0x62, _) => "only keys 1, 2 and 8 are allowed",
             (0x64, _) => "only the eight joystick directions and released are allowed",
-            (0x78, _) => "only pages 5 and 6, the six fixed turns and their end, the fetch of the black box, the choice of a law and \"come home\" are allowed of the open firmware's commands",
+            (0x78, _) => "only pages 5 and 6, the fixed turns and their end, the fetch of the black box, the choice of a law, \"come home\" and the drive by distance of 1 to 40 quarter turns are allowed of the open firmware's commands",
             (0x76, _) => "only the two zero commands of the reworked firmware are allowed on the slider frame",
             _ => "not a frame the app may send",
         };

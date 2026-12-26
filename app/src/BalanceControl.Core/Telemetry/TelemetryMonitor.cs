@@ -42,6 +42,11 @@ public sealed record HomeStatus(double? Ahead, double? Left, double? Faces, doub
     public double? Away => Ahead is { } x && Left is { } y ? Math.Sqrt((x * x) + (y * y)) : null;
 }
 
+/// <summary>
+/// What an open firmware from 2.7.0 on told by itself in this connection, beside its place: how often each, and the last of each.
+/// </summary>
+public sealed record RobotNotes(long Drives, FastNoteFrame? Drive, long Touches, FastNoteFrame? Touch, long Learnings, FastNoteFrame? Learnt);
+
 /// <summary>One notification: its bytes as hex and the packets it completed.</summary>
 public sealed record NotificationReceived(string Hex, IReadOnlyList<TelemetryPacket> Packets);
 
@@ -75,6 +80,18 @@ public sealed record TelemetrySnapshot
 
     /// <summary>Open firmware 2.5.0: where the robot says it is from home; null until it told. Its notes of that are not counted in <see cref="NoteCount"/>.</summary>
     public HomeStatus? Home { get; init; }
+
+    /// <summary>Open firmware 2.7.0: drives by distance that ended, touches from the side, what its filter learnt. Not counted in <see cref="NoteCount"/>.</summary>
+    public RobotNotes Told { get; init; } = TelemetryMonitor.NothingTold;
+
+    /// <summary>
+    /// Time since anything at all was read from the robot, a status line or a good frame of its fast data: how old the link's last sign of life is.
+    /// <see cref="Age"/> is the status line's alone.
+    /// </summary>
+    public TimeSpan HeardAge { get; init; } = TimeSpan.MaxValue;
+
+    /// <summary>The last data frame of the fast data while it arrives; null otherwise.</summary>
+    public FastDataFrame? LastFrame { get; init; }
 
     /// <summary>The faster of the two balancing actuators, without sign.</summary>
     public int? WheelPeak => Wheel is { } a ? Math.Max(Math.Abs(a), Math.Abs(WheelB ?? 0)) : null;
@@ -160,6 +177,11 @@ public sealed class TelemetryMonitor
     private FastNoteFrame? _note;
     private long _noteCount;
     private HomeStatus? _home;
+    private RobotNotes _told = NothingTold;
+    private long? _lastHeard;
+    private FastDataFrame? _lastFrame;
+
+    internal static readonly RobotNotes NothingTold = new(0, null, 0, null, 0, null);
 
     /// <summary>A data frame older than this means the robot no longer sends them (at 25 a second they are 40 ms apart).</summary>
     public static readonly TimeSpan FastDataMaxAge = TimeSpan.FromMilliseconds(600);
@@ -231,6 +253,7 @@ public sealed class TelemetryMonitor
             _boxRecords = 0;
             _note = null;
             _home = null;
+            (_told, _lastHeard, _lastFrame) = (NothingTold, null, null);
         }
 
         Cleared?.Invoke(this, EventArgs.Empty);
@@ -295,6 +318,11 @@ public sealed class TelemetryMonitor
 
     private void RecordLocked(TelemetryPacket packet, long now)
     {
+        if (packet is FastPacket or FastFramePacket)
+        {
+            _lastHeard = now;
+        }
+
         switch (packet)
         {
             case FastPacket fast:
@@ -328,6 +356,7 @@ public sealed class TelemetryMonitor
                 _lastFastData = now;
                 _fastPerSecond = data.PerSecond;
                 _heading = data.Heading ?? _heading;
+                _lastFrame = data;
                 _recentFast.Enqueue((now, lost, false));
                 break;
             case FastStateFrame state:
@@ -363,6 +392,15 @@ public sealed class TelemetryMonitor
                 break;
             case FastNoteFrame { What: FastNoteFrame.HomeReached } reached:
                 _home = (_home ?? NoHome) with { Arrivals = (_home?.Arrivals ?? 0) + 1, ArrivedOff = reached.A / 1000.0, ArrivedFaces = reached.B / 10.0 };
+                break;
+            case FastNoteFrame { What: FastNoteFrame.Gone } gone:
+                _told = _told with { Drives = _told.Drives + 1, Drive = gone };
+                break;
+            case FastNoteFrame { What: FastNoteFrame.Held } held:
+                _told = _told with { Touches = _told.Touches + 1, Touch = held };
+                break;
+            case FastNoteFrame { What: FastNoteFrame.Learnt } learnt:
+                _told = _told with { Learnings = _told.Learnings + 1, Learnt = learnt };
                 break;
             case FastNoteFrame note:
                 _note = note;
@@ -437,6 +475,9 @@ public sealed class TelemetryMonitor
                 Note = _note,
                 NoteCount = _noteCount,
                 Home = _home,
+                Told = _told,
+                HeardAge = _lastHeard is { } heard ? _time.GetElapsedTime(heard, now) : TimeSpan.MaxValue,
+                LastFrame = FastDataOnLocked(now) ? _lastFrame : null,
             };
         }
     }

@@ -1,6 +1,6 @@
 # Flight 4: open firmware 2.9.0: one thing a run, many times over
 
-One page, **at most 30 minutes of the owner**: one sentence, one click, five runs that go on by themselves. The runs are the owner's
+One page, **about 30 minutes of the owner**: one sentence, one click, five runs that go on by themselves. The runs are the owner's
 (2026-12-25): each tests one thing many times, first simple, then hard, so that the data has statistics. Made in session F11
 ([log](F11-LOG.md)) from [flight 3](history/FLIGHT-3-LOG.md) for 2.7.0; F12 foretold it again on a better model ([log](F12-LOG.md)).
 **F13 chose 2.9.0 for it by the owner's rule** ([log](F13-LOG.md); what it does differently:
@@ -24,15 +24,16 @@ keyboard: while the robot is armed or running, from any window. Between runs Spa
 | # | Minutes | What | What the owner does |
 |---|---|---|---|
 | 1 | 8 | Lying, switched off, USB in. Write 2.9.0 as on flight 1; switch on, hands off 20 s ("confirmed"); switch off, **USB out**; switch on | the switch, the plug |
-| 2 | 2 | Lying: Space twice, a few seconds apart ("stop sent"). In the app: the day's sentence, then **Fly the day**, and the arming checklist, once | one sentence, one click, the checklist |
+| 2 | 3 | Lying: Space twice, a few seconds apart ("stop sent"). In the app: the day's sentence, then **Fly the day**, and the arming checklist, once. **Then the robot lies for one more minute**: the app tests the link at 50 readings a second. Clean: the day is flown at 50; if not, at 25 | one sentence, one click, the checklist; hands off for a minute |
 | 3 | 4.5 | Run 1, **out and back** (about 245 s): 6 laps. A lap: 83 cm forward by distance, stand 2 s, turn round, 83 cm back to the start, stand 2 s, turn round. Then **come home**, stand 5 s | stands it on the tape, lets go; "on" or "off" |
 | 4 | 2 | Run 2, **turns the same way** (85 s): 8 quarter turns left, 8 right, on the spot; **come home**, stand 5 s | the same |
-| 5 | 5.5 | Run 3, **out and back, fast** (about 285 s; one robot in ten needs 340 s, and the run has 420): the same laps at full speed, no pauses, 8 laps; **come home**, stand 5 s | the same |
+| 5 | 4 | Run 3, **out and back, fast** (about 215 s): the same laps at full speed, no pauses, **6 laps** (the owner, 2026-12-26; foretold with 8: compare the first six); **come home**, stand 5 s | the same |
 | 6 | 2 | Run 4, **half and full turns** (85 s): half left, half right, full left, full right, and all four once more, one straight after the other; **come home**, stand 5 s | the same |
 | 7 | 3.5 | Run 5, **the wall** (about 145 s): four times straight at the wall 1.3 m ahead, at a walk when it gets there; touch, let go, roll back; **come home** each time; stand 5 s | the same |
-| 8 | 1.5 | "The flight is flown." Switch off | the switch |
+| 8 | 2 | With the battery above 23.8 V: **run 2 once more** (the owner, 2026-12-26: second turns are what we trust least) | the same |
+| 9 | 1.5 | "The flight is flown." Switch off | the switch |
 
-**Between runs there is nothing to do at the PC.** The app says "Whole. Next: ...", fetches the black box once the robot lies still, arms by itself
+**Between runs there is nothing to do at the PC.** The app says "Whole. On or off the tape? Next: ...", fetches the black box once the robot lies still, arms by itself
 and says "Stand it up". **A run that breaks off costs only its own test**: it is not flown again, the flight goes on with the next run. "Fly the
 day" says why if it cannot start.
 
@@ -180,7 +181,7 @@ the wheels' room. **What only the owner's word can say**: on or off the tape; th
 
 ## What the app needs first
 
-Not built: the bench session builds it before the day (ordinary app work; the rule is in `.claude/CLAUDE.md`, "Open firmware 2.7.0"). 2.9.0 has
+**Built on 2026-12-26** ([decision 62](../development/decisions.md)), with three things the owner added that day: 50 readings a second after a link test, lost data that ends no run, and run 2 once more; the rule is in `.claude/CLAUDE.md`, "Open firmware 2.7.0". 2.9.0 has
 2.7.0's frames and no new one; it reads as "2.7.0 or later".
 
 1. **The frame `79 78 65 hi lo`** (drive by distance; [PR-25](../firmware-spec/02-protocol.md)): signed quarter turns of the drive wheel, 1 to 40
@@ -191,7 +192,7 @@ Not built: the bench session builds it before the day (ordinary app work; the ru
 3. **Flight 4's five patterns**, as `motion.FLIGHT4` has them (each begins with 6 s of standing and the laws, and no turn or drive is asked while it rolls):
    - *out and back*: laws (1, 1); 6 laps of [drive 16; stand 2 s; turn; drive 16; stand 2 s; turn back]; odd laps turn +180° then −180°, even laps −180° then +180°; come home; stand 5 s.
    - *turns the same way*: laws (1, 1); 8 turns of +90°, 8 of −90°; come home; stand 5 s.
-   - *out and back, fast*: laws (1, 2); 8 such laps without the stands; come home; stand 5 s.
+   - *out and back, fast*: laws (1, 2); 6 such laps without the stands (`motion.FLIGHT4` has 8: the forecast's first six are the ones to compare); come home; stand 5 s.
    - *half and full turns*: laws (1, 1); +180, −180, +360, −360, and the four once more; come home; stand 5 s.
    - *the wall*: laws (1, 1); 4 times [drive 32; stand 1 s; come home; stand 2 s]; stand 3 s.
 4. **Notes 9 (gone) and 10 (held)** recorded with the fast data and shown in words; flag 16384 means "home or a drive by distance".

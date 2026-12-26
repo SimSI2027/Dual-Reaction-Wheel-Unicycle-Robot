@@ -875,3 +875,20 @@ The owner's order F9, after flight 2: the robot remembers where his hands let go
 - **"Fly the day" says why** it cannot start (`SafetyController.BeginFlight` returns the reason; the Drive page shows and speaks it).
 - **Flight 3's four patterns** are the flight day (`TestPattern.FlightDay`): turns, there and back, the square, roam and the wall; nothing is flown again by itself after the list (`FlightDayAgain` is empty).
 - The simulator plays 2.5.0: home, the course, the soft turn; the flight day's rehearsal test flies all four runs with "come home".
+
+## 62. Flight 4's part of the app: distance, 50 a second, and lost data that ends no run (2026-12-26)
+
+The owner's order for flight 4: five runs that each test one thing many times; 50 readings a second, because the jolt has nothing above 20 Hz; "losing data must never end a run"; the flight that runs itself is no longer experimental.
+
+- **A drive by distance is one frame and the robot's own work** (`SafetyController.Distance.cs`). The app asks while the robot stands between moves, sees flag 16384 come and go (or note 9), and goes on. Not taken: asked again after 1 s, five times
+  at most, then the pattern goes on without it. Turns of ±180° and ±360° are in the codec, and offered by no button: only a pattern's step may ask for them.
+- **A link test before the first run** (`SafetyController.Line.cs`): 60 s at 50 a second, armed, the robot lying, the released stick every 200 ms as in a run. Clean means at most 2 frames in 100 missing or damaged, at most 2 garbled status lines and no silence
+  of 0.5 s. Then the flight is flown at 50, otherwise at 25; picked up too early counts as not clean. Once a flight; a link that dropped during the test is tested again.
+- **Down to 25 by itself, and down for good**: missing frames, a flood of garbled lines or a stall at 50 bring 25 for the rest of the flight, also over a new connection. The run goes on.
+- **What still ends a run, and why.** "A lost link stops it" is sacred, "lost data ends no run" is new: the line between them is the robot's own. From 2.2.0 on it stops by itself 1.0 s after the last frame it hears. So with these firmwares the app waits up to 1.0 s for any
+  sign of the robot (a status line or a frame of the fast data), where it waited 0.6 s for the status line; while that line is late it reads the wheels and the lean from the fast data and holds them to the same limits. A write without an answer for 0.3 s
+  ended a run before; now only one without an answer for 1.0 s does. Nothing is put behind such a write but a stop. An error that Bluetooth itself reports ends the run as before. **For every older firmware nothing changed.**
+- **A run that breaks off is not flown again** (it was, once, on flights 2 and 3): it costs only its own test. After the five the second is flown once more if the battery reads above 23.8 V.
+- **The app asks "on or off the tape?"** aloud after a whole run; the session writes the word down.
+- **The checklist's second point** is "clear floor, doors closed, stairs blocked", which is true where the robot is flown; the soft mat never was there.
+- **Tried** in the test rigs (`Flight4Tests`, `LostAnswerTests`) and, as a whole day, against the app's simulator (`FlightRehearsalTests`, and by hand in the demo mode): with a clean link, with one that carries 25 and no more, and with one that gets worse in a run.

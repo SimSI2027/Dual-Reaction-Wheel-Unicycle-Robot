@@ -803,7 +803,7 @@ public sealed partial class SafetyController : IDisposable
     }
 
     private bool LineBusyLocked(IBikeLink link, long now) =>
-        _inFlight || (_lastTxEnd is { } end && _time.GetElapsedTime(end, now) < link.Profile.Rules.MinFrameGap);
+        _inFlight || (_running && _armed && SlowWriteLocked(link)) || (_lastTxEnd is { } end && _time.GetElapsedTime(end, now) < link.Profile.Rules.MinFrameGap);
 
     private (IBikeLink, DriveFrame, string)? PrepareLocked(
         IBikeLink link, DriveCommand command, string reason, long now, TelemetrySnapshot snapshot)
@@ -1005,8 +1005,14 @@ public sealed partial class SafetyController : IDisposable
             {
                 _lastSent = null;
                 var message = error is TimeoutException ? NoAnswer : error.Message;
-                _journal.Add(EventCategory.Transmit, EventSeverity.Error, $"TX failed: {frame.Text}", message);
-                if (_armed)
+                var goesOn = SlowWriteGoesOnLocked(error, frame);
+                _journal.Add(EventCategory.Transmit, goesOn ? EventSeverity.Warning : EventSeverity.Error, $"TX {(goesOn ? "slow" : "failed")}: {frame.Text}",
+                    goesOn ? $"{message}; the run goes on, and ends if there is none within {SafetyLimits.LineDeadAfter.TotalSeconds:0} s" : message);
+                if (goesOn)
+                {
+                    // The next frame follows in its turn. A line that is really dead is seen by WatchLineLocked after a second: a lost link.
+                }
+                else if (_armed)
                 {
                     _runFault = $"A frame could not be sent ({message}).";
                     TripLocked("Bluetooth error", $"A frame could not be sent ({message}). Disarmed; the app is trying to send a stop.");
@@ -1067,6 +1073,7 @@ public sealed partial class SafetyController : IDisposable
         _focusLost = false;
         _pauseNote = null;
         var ran = _running;
+        _line = null; // a check that was cut short is made again with the next arming
         EndRunLocked(stopReason);
         if (!ran)
         {

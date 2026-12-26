@@ -339,7 +339,8 @@ public sealed partial class SafetyController
             return "This firmware version is newer than the app knows.";
         }
 
-        if (!UnicycleFrameCodec.Turns.Contains(tenths))
+        // Half and full turns are a flight pattern's alone (the owner's order F11).
+        if (!UnicycleFrameCodec.Turns.Contains(tenths) && !(_patternStep is not null && UnicycleFrameCodec.PatternTurns.Contains(tenths)))
         {
             return "The app does not offer this angle.";
         }

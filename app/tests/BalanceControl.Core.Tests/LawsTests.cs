@@ -326,12 +326,13 @@ public sealed class LawsTests
         Assert.True(rig.Safety.SetPattern(TestPattern.FlightRoamFast).Success);
         Assert.False(TestPattern.BenchDay6.NeedsLaws || TestPattern.DataDay.NeedsLaws);
 
-        // No step of a flight pattern is anything but: stand, a direction, a fixed turn, a law that exists, roam, come home.
+        // No step of a flight pattern is anything but: stand, a direction, a fixed turn, a law that exists, roam, come home, a distance of at most 2.1 m.
         foreach (var step in TestPattern.Flight.SelectMany(p => p.Steps))
         {
             Assert.True(step.Action switch
             {
-                PatternAction.Turn => UnicycleFrameCodec.Turns.Contains(step.Amount),
+                PatternAction.Turn => UnicycleFrameCodec.Turns.Contains(step.Amount) || UnicycleFrameCodec.PatternTurns.Contains(step.Amount),
+                PatternAction.Distance => Math.Abs(step.Amount) is >= 1 and <= UnicycleFrameCodec.MostQuarters && step.For == TimeSpan.Zero,
                 PatternAction.Law => (step.Amount >> 4) < 4 && (step.Amount & 15) < 4,
                 PatternAction.Drive => Math.Abs(step.Amount) == 1 && Math.Abs(step.Side) <= 1 && step.For <= TimeSpan.FromSeconds(14),
                 PatternAction.Home => step.For == TimeSpan.Zero && step.Amount == 0,

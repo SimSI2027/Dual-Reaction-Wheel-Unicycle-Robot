@@ -29,6 +29,11 @@ public sealed partial class SafetyController
     /// </summary>
     internal static readonly TimeSpan PatternDriveWaits = TimeSpan.FromSeconds(10);
     private bool _patternTurnAsked;
+    private int _patternTurnTries;
+
+    /// <summary>A turn of a flight pattern of 2.7.0 on that the robot did not begin is asked for this often: its frame may have been lost on the way.</summary>
+    internal const int PatternTurnTriesMost = 3;
+
     private string? _patternNote;
     private readonly List<(string Sentence, DateOnly Day)> _patternApprovals = []; // typed by the owner; never saved: gone with the app, and with the day
 
@@ -149,6 +154,11 @@ public sealed partial class SafetyController
             return "Its last step is \"come home\": only open firmware 2.5.0 or later holds its home.";
         }
 
+        if (pattern.NeedsDistance && !DrivesByDistanceLocked)
+        {
+            return "It drives by distance, or makes half and full turns: only for open firmware 2.7.0 or later.";
+        }
+
         if (_link?.Profile.Balance?.RunLimits.Contains(pattern.RunLimit) != true)
         {
             return "This robot has no run length for it.";
@@ -163,7 +173,11 @@ public sealed partial class SafetyController
         _patternRunsMade = 0;
         _patternNote = null;
         _runLimit = pattern.RunLimit;
-        if (pattern.NeedsLaws && _fastCarried != 50)
+        if (_flightFast is { } flight)
+        {
+            _fastCarried = flight; // a flight's own rate, tried before its first run: SafetyController.Line.cs
+        }
+        else if (pattern.NeedsLaws && _fastCarried != 50)
         {
             // F7 asked for 50 a second for every flight pattern. Flight 1 (2026-12-24): at 50 the robot's link is 95 % full, and a write lost its
             // answer within a minute or so (three runs and one test lying still); at 25 that is rarer, not gone (once in the drives, once lying armed).
@@ -233,12 +247,18 @@ public sealed partial class SafetyController
         _patternEnteredAt = now;
         _patternDriveBegun = false;
         _patternTurnAsked = false;
+        _patternTurnTries = 0;
         _roam = null;
+        _distance = null;
         _patternNotes = _telemetry.Snapshot().NoteCount;
         _law = _pattern!.Steps[step] is { Action: PatternAction.Law, Amount: var laws } ? (laws, 0, now, 0) : null;
         if (_pattern.Steps[step].Action == PatternAction.Home)
         {
             BeginHomeLocked(now);
+        }
+        else if (_pattern.Steps[step] is { Action: PatternAction.Distance, Amount: var quarters })
+        {
+            BeginDistanceLocked(quarters, now);
         }
 
         _journal.Add(EventCategory.State, EventSeverity.Info, $"Test pattern: step {step + 1} of {_pattern!.Steps.Count}", _pattern.Steps[step].Text);
@@ -261,7 +281,7 @@ public sealed partial class SafetyController
 
         _patternStep = null;
         _patternTurnAsked = false;
-        (_law, _roam, _patternFlagsWanted, _home) = (null, null, false, null);
+        (_law, _roam, _patternFlagsWanted, _home, _distance) = (null, null, false, null, null);
         _patternNote = note;
         _journal.Add(EventCategory.State, EventSeverity.Info, "Test pattern", note);
     }
@@ -300,6 +320,7 @@ public sealed partial class SafetyController
             PatternAction.Turn => false,
             PatternAction.Law => _law is null, // sent and confirmed, or given up: SafetyController.Laws.cs
             PatternAction.Home => _home is null, // the robot said "home", or it was given up: SafetyController.Home.cs
+            PatternAction.Distance => _distance is null, // its flag went out, or it was given up: SafetyController.Distance.cs
             PatternAction.Roam => waited >= step.For && _roam is not { Stage: RoamStage.Leg or RoamStage.Turn },
             PatternAction.Drive => waited >= step.For || (waited > TimeSpan.Zero && DriveEndedLocked(snapshot)), // 2.3.0 ends a drive at a wall by itself
             _ => waited >= step.For,
@@ -318,6 +339,11 @@ public sealed partial class SafetyController
                     // Nothing went to the robot: asked again once the gate is open, within the step's time.
                     _patternTurnAsked = false;
                     _journal.Add(EventCategory.State, EventSeverity.Info, "Test pattern: the turn waits", _turnNote);
+                    break;
+
+                case TurnEnd.NotTaken when pattern.NeedsDistance && ++_patternTurnTries < PatternTurnTriesMost:
+                    _patternTurnAsked = false; // its frame was lost, or it did not stand yet
+                    _journal.Add(EventCategory.State, EventSeverity.Warning, "Test pattern: the turn is asked for again", _turnNote);
                     break;
 
                 default:
@@ -364,7 +390,7 @@ public sealed partial class SafetyController
                 FinishRunLocked("test pattern stuck", AlertLevel.Warning, "A turn of the test pattern did not come to an end.");
                 break;
 
-            case PatternAction.Turn when !_patternTurnAsked && TurnGateLocked(step.Amount, now, snapshot) is null:
+            case PatternAction.Turn when !_patternTurnAsked && (!pattern.NeedsDistance || waited >= BetweenMoves) && TurnGateLocked(step.Amount, now, snapshot) is null:
                 _patternTurnAsked = true;
                 _turn = (step.Amount, TurnStage.Asked, now, snapshot.FastCount);
                 _turnNote = null;
@@ -398,6 +424,6 @@ public sealed partial class SafetyController
         : _patternNote is { } note ? $"{note} {NextPatternRunLocked(pattern)}"
         : NextPatternRunLocked(pattern);
 
-    private string NextPatternRunLocked(TestPattern pattern) => _running ? string.Empty
+    private string NextPatternRunLocked(TestPattern pattern) => _running || _flight is not null ? string.Empty // in a flight its own text counts the runs
         : string.Create(CultureInfo.CurrentCulture, $"The next start plays run {_patternRunsMade + 1} of {pattern.Runs}.");
 }

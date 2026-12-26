@@ -169,6 +169,9 @@ are about the bike; for the unicycle:
   a direction key ends it. In a flight pattern a turn may also be by ±180° and ±360° (command `10`, as the ±15/45/90° it has). **Flight 4's patterns** (`docs/firmware/FLIGHT-4.md`): out and
   back (6 laps), turns the same way, out and back fast (8 laps), half and full turns, the wall; each ends with "come home" and five seconds of standing, under the rules of every flight
   pattern (the day's sentence, one hand release, up to 420 s, every stop ends it). Never `65` with 0 or beyond ±40.
+  **The owner's decisions for flight 4 (2026-12-26)**: run 3 has 6 laps; a run that breaks off is not flown again; run 2 is flown once more if the battery is above 23.8 V after the five; the flight that runs itself is no longer
+  experimental; the checklist says "clear floor, doors closed, stairs blocked". **50 readings a second** are offered for the flight day after a test of the link (60 s, armed, lying still); not clean, or worse in a run: 25, by itself.
+  **Lost data ends no run**: with a firmware from 2.2.0 on (it stops by itself 1.0 s after the last frame it hears) a late or garbled status line and a slow write are waited out; 1.0 s without any sign of the robot is a lost link and stops the run (decision 62).
   **No video** (the owner, 2026-12-25): no flight plan asks for one, now or later. The tape on the floor is only the starting mark; at the end of each run the owner says one word, "on" or "off" the tape.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,

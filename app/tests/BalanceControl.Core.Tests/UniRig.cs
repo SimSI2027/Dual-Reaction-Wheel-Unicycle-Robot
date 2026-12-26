@@ -429,6 +429,18 @@ internal sealed class UniRig : IDisposable
             case 0x11:
                 OpenFlags &= ~32;
                 break;
+            case 0x65:
+                Assert.True(Version >= UnicycleFirmware.FirstThatDrivesByDistance, "A drive by distance was sent to a firmware that has none.");
+                Assert.True(Safety.Status is { IsRunning: true, PatternPlaying: true }, "A drive by distance was sent outside a pattern.");
+                if (DistancesUnheard > 0)
+                {
+                    DistancesUnheard--;
+                    break;
+                }
+
+                Distances.Add((short)((bytes[3] << 8) | bytes[4]));
+                OpenFlags = (OpenFlags | UnicycleFirmware.FlagHoming) & ~128;
+                break;
             case 0x62:
                 Assert.True(Version >= UnicycleFirmware.FirstWithLaws, "The black box was asked of a firmware that has none.");
                 Assert.False(Safety.Status.IsRunning || Safety.Status.IsArmed, "The black box was asked for while armed.");
@@ -473,6 +485,14 @@ internal sealed class UniRig : IDisposable
     }
 
     public bool RefusesTurn { get; set; }
+
+    /// <summary>The drives by distance it took, in quarter turns (2.7.0), and how many of these frames it does not hear.</summary>
+    public List<int> Distances { get; } = [];
+
+    public int DistancesUnheard { get; set; }
+
+    /// <summary>The status line does not arrive; the fast data does.</summary>
+    public bool LineUnheard { get; set; }
 
     private void OnFirmwareFrame(CommandKind kind)
     {
@@ -585,7 +605,7 @@ internal sealed class UniRig : IDisposable
 
     private void SendLine()
     {
-        if (Silent || Transport.Links.Count == 0)
+        if (Silent || LineUnheard || Transport.Links.Count == 0)
         {
             return;
         }

@@ -28,6 +28,12 @@ public enum PatternAction
     /// began in; the step is over when the robot says so.
     /// </summary>
     Home,
+
+    /// <summary>
+    /// Open firmware 2.7.0: so many quarter turns of the drive wheel, forward or back (5.2 cm each). The robot stops there by itself; the step is
+    /// over when it stands, at its end, at a wall or where something held it.
+    /// </summary>
+    Distance,
 }
 
 /// <summary>One step of a test pattern.</summary>
@@ -43,6 +49,7 @@ public sealed record PatternStep(PatternAction Action, TimeSpan For = default, i
         PatternAction.Law => $"laws: {SafetyController.LawText(Amount)}",
         PatternAction.Roam => string.Create(CultureInfo.CurrentCulture, $"roam {For.TotalSeconds:0} s"),
         PatternAction.Home => "come home",
+        PatternAction.Distance => string.Create(CultureInfo.CurrentCulture, $"{(Amount > 0 ? "forward" : "back")} {Math.Abs(Amount) * Devices.Unicycle.UnicycleFrameCodec.MetresPerQuarter * 100:0} cm"),
         _ => string.Create(CultureInfo.CurrentCulture, $"{Math.Abs(Amount) / 10}° {(Amount > 0 ? "left" : "right")}"),
     };
 }
@@ -60,7 +67,13 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     public string? Approval { get; init; }
 
     /// <summary>It uses what only the open firmware 2.3.0 has: a choice of laws, a curve, or roam.</summary>
-    public bool NeedsLaws => Steps.Any(s => s.Action is PatternAction.Law or PatternAction.Roam or PatternAction.Home || s.Side != 0);
+    public bool NeedsLaws => Steps.Any(s => s.Action is PatternAction.Law or PatternAction.Roam or PatternAction.Home or PatternAction.Distance || s.Side != 0);
+
+    /// <summary>It drives by distance, or makes half and full turns: only open firmware 2.7.0 (the owner's order F11). Every pattern of flight 4 is flown with nothing older.</summary>
+    public bool NeedsDistance => AsksForTheTape || Steps.Any(s => s.Action is PatternAction.Distance || (s.Action is PatternAction.Turn && Math.Abs(s.Amount) > 900));
+
+    /// <summary>After a whole run the app asks aloud whether the wheel stands on or off the tape (the owner, for flight 4). Its answer is his, for the log.</summary>
+    public bool AsksForTheTape { get; init; }
 
     /// <summary>It comes home: only the open firmware 2.5.0 holds its home.</summary>
     public bool NeedsHome => Steps.Any(s => s.Action is PatternAction.Home);
@@ -254,8 +267,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     /// <summary>
     /// docs/firmware/FLIGHT-3.md, run 1 (the owner's order F9, 2026-12-24; open firmware 2.5.0): the 24 turns of flight 2's run 1, six with each
-    /// turning law in turn (soft, brisk, soft, brisk): 90° left and right, 45° left and right, 90° left and right. Then it comes home. The
-    /// tape on the floor and the phone say where it stands and which way it faces after them.
+    /// turning law in turn (soft, brisk, soft, brisk): 90° left and right, 45° left and right, 90° left and right. Then it comes home.
     /// </summary>
     public static TestPattern Flight3Turns { get; } = new("Flight 3: turns", TimeSpan.FromSeconds(420), 3,
     [
@@ -318,15 +330,57 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
         Approval = FlightApproval,
     };
 
-    /// <summary>What a flight that runs itself flies, in this order (docs/firmware/FLIGHT-3.md): four runs, each ends with "come home".</summary>
-    public static IReadOnlyList<TestPattern> FlightDay { get; } = [Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall];
+    // ---- flight 4: one run tests one thing, many times over (docs/firmware/FLIGHT-4.md; the owner's order F11, 2026-12-25) ----
+    // The same steps as motion.FLIGHT4, which the runs were foretold with. Each begins with 6 s of standing and ends with "come home" and 5 s.
 
-    /// <summary>Flown after <see cref="FlightDay"/> while the battery lasts: nothing (the owner's order F9: four runs, at most 30 minutes of his time).</summary>
-    public static IReadOnlyList<TestPattern> FlightDayAgain { get; } = [];
+    /// <summary>A lap: 83 cm out, round, back, round. Way +1: to the left first and back to the right; -1 the other way. The laps of a run take turns, so that a gyro that is a little off does not put them all to one side.</summary>
+    private static PatternStep[] Lap(int way, double? rest) => rest is { } s
+        ? [Way(LapQuarters), Stand(s), Turn(180 * way), Way(LapQuarters), Stand(s), Turn(-180 * way)]
+        : [Way(LapQuarters), Turn(180 * way), Way(LapQuarters), Turn(-180 * way)];
+
+    private static PatternStep Way(int quarters) => new(PatternAction.Distance, Amount: quarters);
+
+    /// <summary>A leg of a lap: 16 quarter turns of the drive wheel, 83 cm.</summary>
+    private const int LapQuarters = 16;
+
+    /// <summary>At the wall: 1.66 m, further than the wall is.</summary>
+    private const int WallQuarters = 32;
+
+    private static TestPattern OfFlight4(string name, params PatternStep[] steps) =>
+        new($"Flight 4: {name}", TimeSpan.FromSeconds(420), 3, steps) { Approval = FlightApproval, AsksForTheTape = true };
+
+    /// <summary>Run 1: six laps out and back, 2 s of standing before each half turn.</summary>
+    public static TestPattern Flight4OutAndBack { get; } = OfFlight4("out and back",
+        [Stand(6), Laws(1, 1), .. Enumerable.Range(0, 6).SelectMany(i => Lap(i % 2 == 0 ? 1 : -1, 2)), ComeHome, Stand(5)]);
+
+    /// <summary>Run 2: eight quarter turns to the left, eight to the right: what each second turn does after the first.</summary>
+    public static TestPattern Flight4TurnsTheSameWay { get; } = OfFlight4("turns the same way",
+        [Stand(6), Laws(1, 1), .. Turns([.. Enumerable.Repeat(90, 8), .. Enumerable.Repeat(-90, 8)]), ComeHome, Stand(5)]);
+
+    /// <summary>Run 3: out and back fast, with the law that holds its line and no rest between the moves. Six laps (the owner's decision for the day; eight were foretold).</summary>
+    public static TestPattern Flight4OutAndBackFast { get; } = OfFlight4("out and back, fast",
+        [Stand(6), Laws(1, 2), .. Enumerable.Range(0, 6).SelectMany(i => Lap(i % 2 == 0 ? 1 : -1, null)), ComeHome, Stand(5)]);
+
+    /// <summary>Run 4: a half turn left and right, a full turn left and right, twice.</summary>
+    public static TestPattern Flight4HalfAndFullTurns { get; } = OfFlight4("half and full turns",
+        [Stand(6), Laws(1, 1), .. Turns(180, -180, 360, -360, 180, -180, 360, -360), ComeHome, Stand(5)]);
+
+    /// <summary>Run 5: four times into the hard wall ahead and home again.</summary>
+    public static TestPattern Flight4Wall { get; } = OfFlight4("the wall",
+        [Stand(6), Laws(1, 1), .. Enumerable.Range(0, 4).SelectMany(_ => new[] { Way(WallQuarters), Stand(1), ComeHome, Stand(2) }), Stand(3)]);
+
+    /// <summary>What a flight that runs itself flies, in this order (docs/firmware/FLIGHT-4.md): five runs, each ends at home.</summary>
+    public static IReadOnlyList<TestPattern> FlightDay { get; } = [Flight4OutAndBack, Flight4TurnsTheSameWay, Flight4OutAndBackFast, Flight4HalfAndFullTurns, Flight4Wall];
+
+    /// <summary>Flown after <see cref="FlightDay"/> with more than <see cref="AgainFrom"/> in the battery: run 2, because second turns are what is trusted least (the owner, flight 4).</summary>
+    public static IReadOnlyList<TestPattern> FlightDayAgain { get; } = [Flight4TurnsTheSameWay];
+
+    /// <summary>Volts at rest above which a flight flies the runs after its list.</summary>
+    public const double AgainFrom = 23.8;
 
     /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then flight 2's four and the single ones of flight 1.</summary>
     public static IReadOnlyList<TestPattern> Flight { get; } =
-        [.. FlightDay, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
+        [.. FlightDay, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
 
     private const int UnicycleLaws = Devices.Unicycle.UnicycleFrameCodec.LawsEach;
 

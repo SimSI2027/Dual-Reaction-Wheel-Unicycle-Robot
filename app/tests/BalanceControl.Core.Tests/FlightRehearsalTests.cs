@@ -10,8 +10,9 @@ using Microsoft.Extensions.Time.Testing;
 namespace BalanceControl.Core.Tests;
 
 /// <summary>
-/// The whole flight day as it is flown (docs/firmware/FLIGHT-3.md): the four real patterns, the whole Core and the app's simulated robot with
-/// firmware 2.5.0, from the first arming to "The flight is flown.", with a run that breaks off, a slot that breaks off and a link that drops.
+/// The whole flight day as it is flown (docs/firmware/FLIGHT-4.md): the five real patterns, the whole Core and the app's simulated robot with
+/// firmware 2.9.0, from the first arming to "The flight is flown.", with a run that breaks off, a slot that breaks off, a link that drops and one
+/// that does not carry 50 readings a second.
 /// </summary>
 public sealed class FlightRehearsalTests(ITestOutputHelper output)
 {
@@ -36,8 +37,15 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
             Safety = new SafetyController(Connection, Telemetry, Journal, new RecordingKeepAwake(), Time, balancePoint: point);
             Assert.True(Safety.SetOpenFirmware(true));
             Assert.True(Safety.SetFastData(true));
-            Robot.SetFirmware(250);
-            Robot.FrameReceived += hex => HomeFrames += hex.Replace(" ", string.Empty, StringComparison.Ordinal).Equals("79786400006E0A0D", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            Robot.SetFirmware(290);
+            Robot.FrameReceived += hex =>
+            {
+                hex = hex.Replace(" ", string.Empty, StringComparison.Ordinal).ToUpperInvariant();
+                HomeFrames += hex == "79786400006E0A0D" ? 1 : 0;
+                LapFrames += hex == "7978650010750A0D" ? 1 : 0;
+                WallFrames += hex == "7978650020E50A0D" ? 1 : 0;
+                TurnFrames += hex.StartsWith("797810", StringComparison.Ordinal) ? 1 : 0;
+            };
             Pass(1500);
             var found = Connection.ScanAsync().GetAwaiter().GetResult();
             var connect = Connection.ConnectAsync(found.Single(d => d.Profile is UnicycleProfile));
@@ -53,7 +61,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
 
             Robot.LayDown();
             Pass(6000);
-            Assert.Equal("2.5.0", Safety.Status.Firmware?.VersionText);
+            Assert.Equal("2.9.0", Safety.Status.Firmware?.VersionText);
             Assert.True(Safety.SetSupervised(true, confirmed: true).Success);
             Assert.True(Safety.ApprovePattern(TestPattern.FlightDay[0], "I approve the flight day for 2026-12-13").Success);
             Safety.CountdownCue += (_, cue) =>
@@ -84,6 +92,13 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
 
         /// <summary>How often the robot was sent "come home".</summary>
         public int HomeFrames { get; private set; }
+
+        /// <summary>Drives by distance of 83 cm and of 1.66 m, and turns by angle, that the robot was sent.</summary>
+        public int LapFrames { get; private set; }
+
+        public int WallFrames { get; private set; }
+
+        public int TurnFrames { get; private set; }
 
         public void Pass(int milliseconds)
         {
@@ -138,9 +153,9 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
             Assert.True(done(), $"{Safety.Status.FlightText} | {Safety.Status.Alert?.Title}: {Safety.Status.Alert?.Message} | {Safety.Status.PatternText} | {Safety.Status.LastRun?.Why} | {Safety.Status.BlackBoxNote}");
         }
 
-        public void Begin(bool again = false)
+        public void Begin(bool again = false, bool fifty = false)
         {
-            var begun = Safety.BeginFlight(TestPattern.FlightDay, again ? [TestPattern.FlightDay[0], TestPattern.FlightDay[2]] : null);
+            var begun = Safety.BeginFlight(TestPattern.FlightDay, again ? TestPattern.FlightDayAgain : null, fifty);
             Assert.True(begun.Success, begun.Message);
             var armed = Safety.Arm(DriveMode.Supervised, confirmed: true);
             Assert.True(armed.Success, armed.Message);
@@ -163,7 +178,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
         }
     }
 
-    private static readonly string Run1 = TestPattern.FlightDay[0].Name, Run2 = TestPattern.FlightDay[1].Name, Run3 = TestPattern.FlightDay[2].Name;
+    private static readonly string Run1 = TestPattern.FlightDay[0].Name, Run2 = TestPattern.FlightDay[1].Name, Run3 = TestPattern.FlightDay[2].Name, Run5 = TestPattern.FlightDay[4].Name;
 
     /// <summary>The owner's decision F9: between two runs, with the robot not armed, Space sends a stop and the flight stays; armed, it ends the run and the flight.</summary>
     [Fact]
@@ -309,18 +324,30 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     public void The_whole_day_is_flown_with_one_arming_by_hand()
     {
         using var day = new Day(output);
-        day.Begin();
+        day.Begin(again: true, fifty: true); // as "Fly the day" begins it
+        Assert.Contains("I test the link for one minute. Leave it lying, hands off.", day.Said);
         var began = day.Seconds;
+        day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 8 } && day.Safety.Status.PatternName == Run5, 40 * 60);
+        Assert.Equal(50, day.Robot.FastDataRate);
+        day.Robot.SetBattery(24.2);
         day.Until(() => !day.Safety.Status.FlightOn, 40 * 60);
         output.WriteLine($"minutes: {(day.Seconds - began) / 60:0.0}");
-        Assert.Contains("The flight is flown.", day.Said);
-        Assert.Contains("4 of 4 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
+        Assert.Contains("The line is clean: 50 readings a second. Flight 4: out and back. Stand it up and let go.", day.Said);
+        Assert.Contains("Whole. On or off the tape? Next: Flight 4: turns the same way.", day.Said);
+        Assert.Contains("Whole. On or off the tape? The list is flown. I look at the battery.", day.Said);
+        Assert.Contains("The battery is good. Flight 4: turns the same way, once more. Stand it up.", day.Said);
+        Assert.Contains("Whole. On or off the tape? The flight is flown.", day.Said);
+        Assert.Contains("6 of 6 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
         Assert.DoesNotContain(day.Journal.Snapshot(), e => e.Message.StartsWith("Laws chosen: not confirmed", StringComparison.Ordinal) || e.Message.StartsWith("Fast data: switched off", StringComparison.Ordinal));
-        Assert.Equal(4, day.Journal.Snapshot().Count(e => e.Message == "Black box stored with the recording") + (day.Robot.HasBox ? 1 : 0));
+        Assert.DoesNotContain(day.Journal.Snapshot(), e => e.Message.StartsWith("Fast data: down", StringComparison.Ordinal) || e.Message == "Drive by distance");
+        Assert.Equal(6, day.Journal.Snapshot().Count(e => e.Message == "Black box stored with the recording") + (day.Robot.HasBox ? 1 : 0));
 
-        // Every run ended with "come home": asked once, taken, and the robot said that it stands at home.
-        Assert.Equal(4, day.HomeFrames);
-        Assert.Equal(4, day.Journal.Snapshot().Count(e => e.Message == "Come home" && e.Detail!.StartsWith("Home: ", StringComparison.Ordinal)));
+        // Two runs of six laps, two legs each; four times to the wall; every frame sent once and taken. 12 + 16 + 12 + 8 turns, and run 2's 16 again.
+        Assert.Equal((24, 4, 64), (day.LapFrames, day.WallFrames, day.TurnFrames));
+
+        // Every run ended with "come home": asked once, taken, and the robot said that it stands at home; the wall's run comes home four times.
+        Assert.Equal(9, day.HomeFrames);
+        Assert.Equal(9, day.Journal.Snapshot().Count(e => e.Message == "Come home" && e.Detail!.StartsWith("Home: ", StringComparison.Ordinal)));
         Assert.DoesNotContain(day.Journal.Snapshot(), e => e.Message == "Come home" && e.Severity >= EventSeverity.Warning);
     }
 
@@ -331,20 +358,22 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
         day.Begin();
         day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 20 }, 60);
         day.Robot.BoxBreaksAfter = 90;
-        day.Robot.TipOver(); // run 1 breaks off
-        day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 30 }, 180);
-        Assert.Contains("That run broke off. It is flown again.", day.Said);
-        Assert.Equal(Run1, day.Safety.Status.PatternName);
-        day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 40 } && day.Safety.Status.PatternName == Run2, 500);
+        day.Robot.TipOver(); // run 1 breaks off, and is not flown again
+        day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 22 }, 180);
+        Assert.Contains("That run broke off. Next: Flight 4: turns the same way.", day.Said);
+        Assert.Equal(Run2, day.Safety.Status.PatternName);
         day.Robot.DropConnection(TimeSpan.FromSeconds(45)); // in run 2, and for longer than the app's usual patience of 30 s
-        day.Until(() => day.Safety.Status is { IsRunning: true } && day.Safety.Status.PatternName == Run2, 240);
+        day.Until(() => day.Safety.Status is { IsRunning: true }, 240);
+        Assert.Equal(Run3, day.Safety.Status.PatternName);
         Assert.Contains(day.Said, s => s.StartsWith("The link is back.", StringComparison.Ordinal));
         day.Until(() => !day.Safety.Status.FlightOn, 40 * 60);
-        Assert.Contains("4 of 4 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
+        Assert.Contains("3 of 5 runs whole, 2 broke off", day.Safety.Status.FlightText, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void An_empty_battery_is_asked_for_aloud_changed_and_the_day_goes_on_with_runs_1_and_3_again()
+    [Theory]
+    [InlineData(23.0)]
+    [InlineData(23.7)]
+    public void An_empty_battery_is_asked_for_aloud_and_changed_and_a_weak_one_flies_nothing_more(double volts)
     {
         using var day = new Day(output);
         day.Begin(again: true);
@@ -361,13 +390,70 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
         day.Robot.SetBattery(25.0);
         day.Robot.PowerOn();
         day.Until(() => day.Safety.Status is { IsRunning: true } && day.Safety.Status.PatternName == Run3, 120);
-        day.Robot.SetBattery(24.9);
-        day.Until(() => day.Safety.Status is { IsRunning: true } && day.Safety.Status.PatternName == Run1, 1200); // run 5: run 1 again
-        day.Robot.SetBattery(23.0);
+        day.Until(() => day.Safety.Status is { IsRunning: true } && day.Safety.Status.PatternName == Run5, 1200);
+        day.Robot.SetBattery(volts);
         day.Until(() => !day.Safety.Status.FlightOn, 600);
-        Assert.Contains("The flight is flown. The battery is used up.", day.Said); // run 6 is not worth another battery
+        Assert.Contains(volts < 23.1 ? "The flight is flown. The battery is used up." : "The flight is flown.", day.Said); // the owner: run 2 again only above 23.8 V
         Assert.Equal(1, day.Said.Count(s => s.StartsWith("The battery is low.", StringComparison.Ordinal)));
         Assert.Contains("5 of 6 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
+        Assert.False(day.Safety.Status.IsArmed);
+    }
+
+    /// <summary>The owner's order for flight 4: 60 s at 50 a second, lying, before the first run; not clean: 25, and it stays 25 for the whole flight.</summary>
+    [Theory]
+    [InlineData("small radio")]
+    [InlineData("lost frames")]
+    [InlineData("picked up")]
+    public void A_link_that_does_not_carry_50_flies_at_25(string what)
+    {
+        using var day = new Day(output);
+        day.Transport.Faults.RadioCarries = what == "small radio" ? 800 : 0;
+        day.Robot.FastDataDropEvery = what == "lost frames" ? 40 : 0; // 2.5 in 100: a run would go on with it, the check asks for better
+        day.Begin(fifty: true);
+        if (what == "picked up")
+        {
+            day.Idle(20_000);
+            Assert.StartsWith("The link is tested", day.Safety.Status.StartGate, StringComparison.Ordinal);
+            day.Robot.Hold(3.0 + 1.5, 1.0 - 2.0);
+        }
+
+        day.Until(() => day.Said.Contains("25 readings a second. Flight 4: out and back. Stand it up and let go."), 90);
+        day.Robot.FastDataDropEvery = 0;
+        day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 20 }, 60);
+        Assert.Equal(25, day.Robot.FastDataRate);
+        day.Robot.DropConnection(TimeSpan.FromSeconds(5));
+        day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 20 } && day.Safety.Status.PatternName == Run2, 240);
+        Assert.Equal(25, day.Robot.FastDataRate); // over a new connection too
+        Assert.Equal(1, day.Said.Count(s => s.Contains("I test the link", StringComparison.Ordinal)));
+    }
+
+    /// <summary>The link gets worse in a run: the app goes down to 25 by itself, also in the middle of a full turn, and every run goes on to its end.</summary>
+    [Fact]
+    public void A_link_that_gets_worse_in_a_run_costs_no_run()
+    {
+        using var day = new Day(output);
+        day.Begin(fifty: true);
+        day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 30 }, 180);
+        Assert.Equal(50, day.Robot.FastDataRate);
+        day.Transport.Faults.RadioCarries = 800; // from now on a radio that carries 25 a second and no more
+        day.Until(() => day.Robot.FastDataRate == 25, 30);
+        Assert.True(day.Safety.Status.IsRunning);
+        day.Until(() => !day.Safety.Status.FlightOn, 40 * 60);
+        Assert.Contains("5 of 5 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
+        Assert.Equal(1, day.Journal.Snapshot().Count(e => e.Message == "Fast data: down to 25 a second"));
+    }
+
+    [Fact]
+    public void A_link_that_drops_in_the_line_check_is_checked_again()
+    {
+        using var day = new Day(output);
+        day.Begin(fifty: true);
+        day.Idle(20_000);
+        day.Robot.DropConnection(TimeSpan.FromSeconds(5));
+        day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 5 }, 200);
+        Assert.Equal(2, day.Said.Count(s => s.Contains("I test the link", StringComparison.Ordinal)));
+        Assert.Equal(50, day.Robot.FastDataRate);
+        Assert.Equal(Run1, day.Safety.Status.PatternName);
     }
 
     [Fact]

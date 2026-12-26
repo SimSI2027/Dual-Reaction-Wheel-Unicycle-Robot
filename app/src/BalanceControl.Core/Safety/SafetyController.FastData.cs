@@ -56,6 +56,8 @@ public sealed partial class SafetyController
     private long _fastGarbled; // garbled status lines when that began
     private int _fastPairs;
     private bool _fastGivenUp;
+    private bool _fastSteppingDown; // 25 are wanted because 50 were too many, and do not arrive yet
+    private long? _fastUnseenAt; // frames came and then stayed away since then
 
     /// <summary>Asks an open firmware for its fast data while armed, or not. Refused while armed.</summary>
     public bool SetFastData(bool on)
@@ -104,9 +106,10 @@ public sealed partial class SafetyController
     private void ResetFastDataLocked(bool connection)
     {
         (_flagsAskedAt, _fastFirstAt, _fastPairAt, _fastSeenAt, _fastPairs, _fastGivenUp) = (connection ? null : _flagsAskedAt, null, null, null, 0, false);
+        (_fastSteppingDown, _fastUnseenAt) = (false, null);
         if (connection)
         {
-            _fastCarried = _fastMost;
+            _fastCarried = _flightFast ?? _fastMost; // what a flight has seen of this link holds for its next connection too
         }
     }
 
@@ -116,7 +119,7 @@ public sealed partial class SafetyController
     /// </summary>
     private (IBikeLink Link, DriveFrame Frame, string Reason)? EvaluateFastDataLocked(IBikeLink link, long now, TelemetrySnapshot snapshot, bool idle)
     {
-        if (!_fastData || !_openFirmware || _firmware is not { OpenCommands: true, FastData: true } || !snapshot.IsLive)
+        if (!_fastData || !_openFirmware || _firmware is not { OpenCommands: true, FastData: true } || (!snapshot.IsLive && _lateSince is null))
         {
             return null;
         }
@@ -147,7 +150,9 @@ public sealed partial class SafetyController
         }
 
         var answered = _fastPairAt is not { } pair || _time.GetElapsedTime(pair, now) >= FlagsApart;
-        if (seen != wanted && answered && !_fastGivenUp)
+        _fastSteppingDown &= seen != wanted;
+        var stayedAway = _fastUnseenAt is not { } gone || _time.GetElapsedTime(gone, now) >= FastKeep; // a stall of a moment is not a rate to be asked for again
+        if (seen != wanted && answered && stayedAway && !_fastGivenUp)
         {
             if (_fastPairs >= FastPairsMost)
             {
@@ -170,14 +175,29 @@ public sealed partial class SafetyController
         }
 
         // Not started: nothing else is sent, and the robot ends its fast data 3 s after the last frame it got.
-        return idle && seen != 0 && _time.GetElapsedTime(_lastSendStart, now) >= FastKeep
-            ? PrepareLocked(link, DriveCommand.Neutral, "fast data: keep it coming", now, snapshot)
+        // While a flight's line is checked it goes out as often as in a run: the link is judged with what a run asks of it.
+        return idle && seen != 0 && _time.GetElapsedTime(_lastSendStart, now) >= (_line is null ? FastKeep : SafetyLimits.ResendInterval)
+            ? PrepareLocked(link, DriveCommand.Neutral, _line is null ? "fast data: keep it coming" : "fast data: line check", now, snapshot)
             : null;
     }
 
     /// <summary>Steps the wanted rate down when this link does not carry it.</summary>
     private void WatchFastDataLocked(long now, TelemetrySnapshot snapshot, int seen)
     {
+        if (seen == 0 && _fastSeenAt is not null)
+        {
+            _fastUnseenAt = now;
+            if (_fastCarried == 50)
+            {
+                FastDownLocked("the frames stopped for 0.6 s");
+                return;
+            }
+        }
+        else if (seen != 0)
+        {
+            _fastUnseenAt = null;
+        }
+
         if (seen == 0 || seen != FastWantedLocked())
         {
             _fastSeenAt = null;
@@ -191,29 +211,40 @@ public sealed partial class SafetyController
             return;
         }
 
-        if (_time.GetElapsedTime(since, now) < FastJudged)
+        var flood = seen == 50 && _telemetry.RecentMalformed(TimeSpan.FromSeconds(1)) >= SafetyLimits.MalformedTripCount;
+        if (_time.GetElapsedTime(since, now) < FastJudged && !flood)
         {
             return;
         }
 
         var (arrived, lost, damaged) = _telemetry.RecentFastData(FastJudged);
         var garbled = snapshot.MalformedCount - _fastGarbled;
-        if (seen == 50 ? garbled == 0 && (lost + damaged) * 25 <= arrived : garbled <= 2 && (lost + damaged) * 5 <= arrived)
+        if (!flood && (seen == 50 ? garbled <= 1 && (lost + damaged) * 25 <= arrived : garbled <= 2 && (lost + damaged) * 5 <= arrived))
         {
-            if (seen != 50)
-            {
-                (_fastSeenAt, _fastGarbled) = (now, snapshot.MalformedCount); // the next stretch is judged by itself
-            }
-
+            (_fastSeenAt, _fastGarbled) = (now, snapshot.MalformedCount); // the next stretch is judged by itself
             return; // 50 a second: at most 4 in 100 missing. 25: 1 in 5, because below it there is nothing, and no law is confirmed then (flight 2: 4 of 93 missing)
         }
 
-        _fastCarried = seen == 50 ? 25 : 0;
-        (_fastSeenAt, _fastPairs, _fastGivenUp) = (null, 0, false);
         var what = string.Create(CultureInfo.InvariantCulture, $"in {FastJudged.TotalSeconds:0} s {arrived} frames arrived, {lost} went missing, {damaged} were damaged, {garbled} status lines were garbled");
-        _journal.Add(EventCategory.Telemetry, EventSeverity.Warning, _fastCarried == 0 ? "Fast data: switched off, the link does not carry it" : "Fast data: down to 25 a second", what);
-        RaiseAlertLocked(AlertLevel.Info, "Fast data", _fastCarried == 0
-            ? "The Bluetooth link does not carry the fast data. The app has switched it off for this connection; the status line is recorded as ever."
-            : "The Bluetooth link lost frames at 50 a second. The app now asks for 25 a second.");
+        if (seen == 50)
+        {
+            FastDownLocked(what);
+            return;
+        }
+
+        _fastCarried = 0;
+        (_fastSeenAt, _fastPairs, _fastGivenUp) = (null, 0, false);
+        _journal.Add(EventCategory.Telemetry, EventSeverity.Warning, "Fast data: switched off, the link does not carry it", what);
+        RaiseAlertLocked(AlertLevel.Info, "Fast data", "The Bluetooth link does not carry the fast data. The app has switched it off for this connection; the status line is recorded as ever.");
+    }
+
+    /// <summary>From 50 a second to 25, for the rest of this connection, and of a flight. Nothing else changes: a run goes on.</summary>
+    private void FastDownLocked(string why)
+    {
+        _fastCarried = 25;
+        _flightFast = _flightFast is null ? null : 25;
+        (_fastSeenAt, _fastPairs, _fastGivenUp, _fastSteppingDown) = (null, 0, false, true);
+        _journal.Add(EventCategory.Telemetry, EventSeverity.Warning, "Fast data: down to 25 a second", why);
+        RaiseAlertLocked(AlertLevel.Info, "Fast data", "The Bluetooth link lost frames at 50 a second. The app now asks for 25 a second.");
     }
 }

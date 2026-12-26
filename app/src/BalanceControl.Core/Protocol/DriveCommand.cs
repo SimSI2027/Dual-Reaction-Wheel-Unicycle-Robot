@@ -66,6 +66,13 @@ public enum CommandKind
     /// while it stands with the stick released. Every stop holds; a direction or a turn asked for ends it.
     /// </summary>
     Home,
+
+    /// <summary>
+    /// Open firmware 2.7.0 on: drive by distance (the owner's order F11, 2026-12-25). <see cref="DriveCommand.Argument"/> is signed quarter turns of
+    /// the drive wheel, 1 to 40 either way (5.2 cm each). The firmware drives along its course and stops by itself. Sent only as a step of a flight
+    /// pattern, in a supervised run, while it stands with the stick released. Every stop holds; a direction ends it.
+    /// </summary>
+    Distance,
 }
 
 /// <summary>
@@ -123,6 +130,9 @@ public readonly record struct DriveCommand
     /// <summary>Open firmware 2.5.0: come home. The bytes are fixed in the device's codec.</summary>
     internal static DriveCommand ComeHome => new(0, 0, CommandKind.Home);
 
+    /// <summary>Open firmware 2.7.0: so many quarter turns of the drive wheel, forward or back. The device's codec has a frame for 1 to 40 either way only.</summary>
+    internal static DriveCommand Distance(int quarters) => new(0, 0, CommandKind.Distance, quarters);
+
     public CommandKind Kind { get; }
 
     /// <summary>Speed in hundredths (600 = 6.00), positive = forward.</summary>
@@ -157,10 +167,10 @@ public readonly record struct DriveCommand
     /// operator has its support switched on (Settings, Experimental).
     /// </summary>
     public bool NeedsOpenFirmware => Kind is CommandKind.ShowFlags or CommandKind.ShowBelt or CommandKind.SetBelt or CommandKind.TurnBy or CommandKind.EndTurn
-        or CommandKind.FetchBox or CommandKind.Law or CommandKind.Home;
+        or CommandKind.FetchBox or CommandKind.Law or CommandKind.Home or CommandKind.Distance;
 
     /// <summary>True when the device acts on it: a direction, a turn by angle, or start. Such a command owes a stop.</summary>
-    public bool IsAction => Kind is CommandKind.TurnBy or CommandKind.Home || (!IsStop && !IsNeutral && !IsSetup && !NeedsReworkedFirmware && !NeedsOpenFirmware);
+    public bool IsAction => Kind is CommandKind.TurnBy or CommandKind.Home or CommandKind.Distance || (!IsStop && !IsNeutral && !IsSetup && !NeedsReworkedFirmware && !NeedsOpenFirmware);
 
     public static bool TryCreate(int speed, int steering, DeviceCaps caps, out DriveCommand command)
     {

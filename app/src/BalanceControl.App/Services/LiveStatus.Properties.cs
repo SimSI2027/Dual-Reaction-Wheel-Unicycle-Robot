@@ -464,6 +464,9 @@ public sealed partial class LiveStatus
 
     [ObservableProperty] public partial bool ComingHome { get; set; }
 
+    /// <summary>Open firmware 2.7.0 on: what the robot told last by itself, in words.</summary>
+    [ObservableProperty] public partial string? ToldText { get; set; }
+
     [ObservableProperty] public partial bool CanComeHome { get; set; }
 
     /// <summary>Open firmware 2.3.0: where the fetch of the last run's black box is.</summary>

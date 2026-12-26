@@ -49,7 +49,7 @@ The pictures are from `main`; the Robot page and the new wheel drawing are not i
 | **Self-balancing bicycle**: STM32F103, one reaction wheel, a drive motor, a steering servo | **Works** on the real bike: telemetry, start guide, driving |
 
 These are kits sold under several names, and yours may run different firmware: **check the protocol ([unicycle](docs/devices/unicycle/protocol.md), [bike](docs/devices/bike/protocol.md)) against your robot before you send anything.**
-[How to start them](docs/guides/starting-the-robots.md): soft mat, two metres clear, safety glasses.
+[How to start them](docs/guides/starting-the-robots.md): clear floor, doors closed, stairs blocked, safety glasses.
 
 ## How it works
 

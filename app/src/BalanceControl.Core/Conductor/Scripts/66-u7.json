@@ -3,7 +3,7 @@
   "title": "U7: turns by 90 degrees",
   "source": "acceptance test U7",
   "about": "Open firmware 2.x only. One turn takes about 15 seconds, so each way gets its own run.",
-  "needs": "Soft mat, 2 m clear, safety glasses. Robot connected, battery at least 24 V. Hands free: use voice or the big buttons. Settings, Experimental: Open firmware 2.x on.",
+  "needs": "Clear floor, doors closed, stairs blocked, safety glasses. Robot connected, battery at least 24 V. Hands free: use voice or the big buttons. Settings, Experimental: Open firmware 2.x on.",
   "steps": [
     { "id": "prep", "say": "Clear two metres around the mat. Put your safety glasses on.", "show": "Nobody else in the room. Hair, sleeves and cables away from the reaction wheels." },
     { "id": "lie", "say": "Lay the robot on its back, switched on, hands off.", "check": "settings-read", "auto": true },
