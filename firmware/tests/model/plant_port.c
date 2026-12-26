@@ -73,6 +73,8 @@ typedef struct {
     double resist, slope; /* dyn.ground(), deg */
     double hands[3], grip[3]; /* dyn.hand(): Hz (0 = a clamp), damping ratio, play in deg; the angles where they took it */
     int32_t gripped;
+    int32_t hands_roll;       /* F13: 1: the drive wheel rolls under hands that give way */
+    double grip_x;            /* ... and where the wheel stood when they took it, counts */
     int32_t t, held, block_a, block_b, block_c, fallen; /* held: 0, 1 = on the floor, 2 = in the air */
     /* A hard wall (flight 2, 2026-12-24), only with the belt: counts the tyre may still roll ahead and behind; kick <= 0: no wall. At the wall the tyre stops
        (it is squashed for WALL_SQUASH s), the motor runs on through the belt's slack, and what the tight belt then denies the motor throws the body back. */
@@ -123,6 +125,7 @@ static double fly(const fly_t *p, double s, double u, bool en, double h, double 
     return ns;
 }
 
+#define HANDS_HEIGHT 0.30 /* m above the floor: where hands hold the body (F13) */
 #define PATCH_SLIDES_AT 130.0 /* deg/s */
 #define PATCH_SLIDES_LEAST 0.4
 /* dyn.patch(): one substep of the tyre's patch; returns deg/s2 and the viscous part */
@@ -541,6 +544,10 @@ void port_ground(port_t *w, double resist, double slope) { w->resist = resist; w
 /* Hands that give way instead of a clamp (dyn.hand); hz = 0: the clamp. Only with the body's full motion. */
 void port_hands(port_t *w, double hz, double damping, double play);
 void port_hands(port_t *w, double hz, double damping, double play) { w->hands[0] = hz; w->hands[1] = damping; w->hands[2] = play; }
+/* F13: hands that give way hold the body, not the wheel: with 1 the drive wheel rolls on the floor under them, as it does at the owner's starts (the wheel
+   went 13 cm to and fro in his hands); with 0, as until F13, a held robot's wheel is blocked. */
+void port_hands_roll(port_t *w, int32_t rolls);
+void port_hands_roll(port_t *w, int32_t rolls) { w->hands_roll = rolls; }
 
 /* The balance point may move while it runs (scripts/soak.py). */
 void port_place(port_t *w, double roll_balance, double pitch_balance);
@@ -584,18 +591,21 @@ void port_step(port_t *w, double pwm_a, double pwm_b, double pwm_c, int32_t enab
     double hold = w->held || w->fallen ? 1.0 : 0.0, b0 = balance_roll(w);
     if (w->held && w->hands[0] > 0) {
         const double now[3] = {w->r + b0, w->th + w->p.pitch_balance, w->y};
-        if (!w->gripped) { memcpy(w->grip, now, sizeof now); }
+        if (!w->gripped) { memcpy(w->grip, now, sizeof now); w->grip_x = w->x; }
         w->gripped = 1;
         hold = w->fallen ? 1.0 : 0.0;
         pr += hand(w, now[0] - w->grip[0], w->wr);
-        pp += hand(w, now[1] - w->grip[1], w->om);
+        /* F13: hands hold the body's top where it is, not its angle: a wheel that rolls forward under them tips the body back by what it rolled over the
+           hands' height. (Only where the wheel rolls under them: hands_roll.) */
+        const double under = w->hands_roll ? w->p.metres_per_count / HANDS_HEIGHT * 180 / PI : 0;
+        pp += hand(w, now[1] - w->grip[1] + under * (w->x - w->grip_x), w->om + under * rolling(w) / DT);
         py += hand(w, now[2] - w->grip[2], w->wy);
     } else {
         w->gripped = 0;
     }
     if (w->block_a) { w->sa = 0; }
     if (w->block_b) { w->sb = 0; }
-    const double stuck = w->block_c || w->held == 1 ? 1.0 : 0.0, sa0 = w->sa, sb0 = w->sb;
+    const double stuck = w->block_c || (w->held == 1 && !(w->hands[0] > 0 && w->hands_roll)) ? 1.0 : 0.0, sa0 = w->sa, sb0 = w->sb;
     if (w->p.body_yaw >= 0) {
         full_step(w, ua, ub, uc, en, hold, pr, py, pp, stuck);
     } else {

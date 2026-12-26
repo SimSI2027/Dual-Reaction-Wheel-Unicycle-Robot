@@ -396,7 +396,8 @@ def fit(robots: int, first: int, version: str) -> dict:
 
 # ---------------------------------------------------------------- the first seconds after the motors came on (the order's point 5: a look, nothing more)
 
-BEGINS = ("pitch at 0", "roll at 0", "pitch peak", "roll peak", "A peak", "B peak", "apart peak", "drive travel", "pitch rms 4 to 6", "roll rms 4 to 6")
+BEGINS = ("pitch at 0", "roll at 0", "pitch peak", "roll peak", "A peak", "B peak", "apart peak", "drive travel", "pitch rms 4 to 6", "roll rms 4 to 6", "quiet after")
+QUIET = (0.7, 0.5, 4.0)
 
 
 def beginning_of(lines: list[dict], began: float) -> dict | None:
@@ -417,6 +418,10 @@ def beginning_of(lines: list[dict], began: float) -> dict | None:
     out["A peak"], out["B peak"] = float(np.abs(col["fly_a"][soon]).max()), float(np.abs(col["fly_b"][soon]).max())
     out["apart peak"] = float(np.abs(col["fly_a"] - col["fly_b"])[soon].max())
     out["drive travel"] = float(np.ptp(np.cumsum(col["drive"][soon])) * fd[0].get("every", 8))
+    # F13: from when on it stands quietly: the last moment the pitch is more than QUIET[0] deg, the roll more than QUIET[1] deg from where they are 4 to 6 s
+    # later, or the drive wheel faster than QUIET[2] counts a tick (6: never within these 6 s)
+    loud = (np.abs(col["pitch"] - col["pitch"][late].mean()) > QUIET[0]) | (np.abs(col["roll"] - col["roll"][late].mean()) > QUIET[1]) | (np.abs(col["drive"]) > QUIET[2])
+    out["quiet after"] = float(t[np.nonzero(loud)[0][-1]]) if loud.any() else 0.0
     return out
 
 

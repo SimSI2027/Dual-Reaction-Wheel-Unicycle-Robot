@@ -12,8 +12,10 @@ A scenario (JSON, scenarios/*.json):
                spins: true: the floor as the recorded spins and turns have it (world.SPINS), not the tyre's patch of S23
                quiet: true: without the slow pushes that S23 found (sense.unrest)
     actions    [{"at": seconds, "do": ..., ...}], times from power-on:
+    any action: "after_start": s instead of "at": so long after the tick the motors first come on, and no earlier than "not_before" (F13)
         hold  value: true | false | "air"          hands hold it (power-on: true)
-              hands: [Hz, damping ratio, play in deg]   they give way (dyn.hand) instead of holding like a clamp
+              ends_pushes: true                    from now on the pushes marked "hands": true are dropped (F13: hands that let go)
+              hands: [Hz, damping ratio, play in deg]   they give way (dyn.hand) instead of holding like a clamp; a fourth number, 1: the drive wheel rolls under them (F13)
         link  value: true | false                  the app's frames every 0.2 s (power-on: true)
         start / stop / button                      key 1, key 2, a click of the robot's button
         drive angle, for                           the joystick held at angle for seconds, then released
@@ -236,7 +238,9 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
     firmware.sensor_known(*params.get("sense", {}).get("known", (0.0, 0.0)))   # F12: what the board's file knows of this robot's sensor
     firmware.power_on()
     rec = Record()
-    actions = sorted(scn["actions"], key=lambda a: a["at"])
+    actions = sorted((a for a in scn["actions"] if "after_start" not in a), key=lambda a: a["at"])
+    pushes_end, hand_push = False, (-1, 0.0, 0.0, 0.0)
+    after_start = [a for a in scn["actions"] if "after_start" in a]   # F13: actions timed from the tick the motors first come on ("after_start": s), not from the clock
     pending, link, angle, angle_until, fault, frozen, battery = bytearray(), True, None, 0.0, "none", None, 24000
     ended_at, fault_from, every, skip, a_false = None, 0, 1, 1, {}
     queue, then, next_turn, last_tick = None, 0.0, 0, None
@@ -255,6 +259,10 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
             rec.notes.setdefault(do, t)
             if do == "hold":
                 w.set(held=a["value"], hands=a.get("hands"))
+                if a.get("ends_pushes"):                                     # F13: hands that let go take their pushes with them, also this tick's
+                    if not pushes_end and hand_push[0] == k:
+                        w.push(-hand_push[1], -hand_push[2], 0.0, hand_push[3])
+                    pushes_end = True
             elif do == "link":
                 link = a["value"]
             elif do == "start":
@@ -276,8 +284,12 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                 pending += settings(a["values"])
             elif do == "calibrate":
                 pending += bytes([0x79, 0x76, 0xC1, 0x0A, 0x0D])
+            elif do == "push" and pushes_end and a.get("hands"):
+                pass
             elif do == "push":
                 w.push(a.get("roll", 0.0), a.get("pitch", 0.0), a.get("yaw", 0.0), a.get("seconds", 0.1))
+                if a.get("hands"):
+                    hand_push = (k, a.get("roll", 0.0), a.get("pitch", 0.0), a.get("seconds", 0.1))
             elif do == "block":
                 w.set(**{f"block_{a['wheel']}": a["value"]})
             elif do == "sensor":
@@ -465,6 +477,9 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
         rx, pending = bytes(pending[:RX_PER_TICK]), pending[RX_PER_TICK:]
         out, usb = firmware.tick([*imu, *encoders, battery, 0 if fault == "missing" and hit else 1, STEP_US, 0, button + 2 * (fault == "edges" and hit)], rx)
 
+        if after_start and out[3]:
+            actions = sorted([{**a, "at": max(t + DT + a["after_start"], a.get("not_before", 0.0)) - DT / 4} for a in after_start] + actions, key=lambda a: a["at"])   # before what the clock has for the same tick
+            after_start = []
         rec.t.append(t)
         rec.enable.append(out[3])
         rec.reason.append(out[5])

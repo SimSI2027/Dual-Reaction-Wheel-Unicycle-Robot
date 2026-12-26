@@ -197,7 +197,8 @@ class World:
         self.lib.port_set(self.state, held, int(c["block_a"]), int(c["block_b"]), int(c["block_c"]), ctypes.c_double(c["floor"]))
         self.lib.port_ground(self.state, ctypes.c_double(c["resist"]), ctypes.c_double(c["slope"]))
         assert c["hands"] is None or self.full, "hands that give way need the body's full motion"
-        self.lib.port_hands(self.state, *(ctypes.c_double(x) for x in c["hands"] or (0.0, 0.0, 0.0)))
+        self.lib.port_hands(self.state, *(ctypes.c_double(x) for x in (c["hands"] or (0.0, 0.0, 0.0))[:3]))
+        self.lib.port_hands_roll(self.state, ctypes.c_int32(1 if c["hands"] and len(c["hands"]) > 3 and c["hands"][3] else 0))   # F13: a fourth number, 1: the wheel rolls under them
 
     def push(self, roll: float, pitch: float, yaw: float, seconds: float) -> None:
         self.lib.port_push(self.state, ctypes.c_double(roll), ctypes.c_double(pitch), ctypes.c_double(yaw), int(round(seconds / DT)))

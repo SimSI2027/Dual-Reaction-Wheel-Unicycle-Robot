@@ -124,7 +124,18 @@ static const float CALM[CALM_TAPS] = {0.0625f, 0.125f, 0.1875f, 0.25f, 0.1875f, 
 #ifndef PLAN_STANDS
 #define PLAN_STANDS       100u        /* ticks (0.5 s) */
 #endif
+#ifndef TRIM_SOON
+#define TRIM_SOON         0.2f        /* s: the pitch trim learns at 1 / (the time it has stood + this): fast at first */
+#endif
+#ifndef START_STILL
+#define START_STILL       5.0f        /* deg/s: ... all of it while it tips no faster front to back (held still, the gyro's noise is 2 to 3) ... */
+#endif
+#ifndef START_MOVES
+#define START_MOVES       15.0f       /* ... and none of it from this speed on */
+#endif
+#ifndef START_PITCH
 #define START_PITCH       1.0f        /* deg from the zero that the pitch trim may begin at */
+#endif
 #define WHEEL_FULL        80.0f       /* from here a wheel is asked for less and less ... */
 #define WHEEL_END         95.0f       /* ... and here for no more: a fall that is lost must not race it. CD-22: from what the motors were measured to do
                                          (were 58 and 70); 15 below SF-3's 110, because a wheel under a full push gains 5 to 9 units while the law lets go */
@@ -295,8 +306,12 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
 #define CALMLY_GAIN    10.0f           /* for TAKE_UP_GAIN */
 #define CALMLY_MORE    1.5f            /* for TAKE_UP_MORE */
 #define FIRM_LEAN      2.0f            /* deg: leaning so much, or ... */
+#ifndef FIRM_RATE
 #define FIRM_RATE      20.0f           /* deg/s: ... tipping so fast, the law is the full one */
+#endif
+#ifndef FIRM_FADES
 #define FIRM_FADES     5.0f            /* 1/s: and it is let go like this */
+#endif
 
 /* ---- static friction of the drive wheel: short kicks ---- */
 #define KICK_TICKS   3                /* the torque aimed at is reached after these */
@@ -1373,7 +1388,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
            and fro twice a second, is none of it: the hold is smoothed over a second first. */
         c.held_place += TRIM_HOLD_SHARE * (c.position - c.held_place);
         const float learn = fmaxf(!drives_itself() ? PITCH_TRIM_RATE : fminf(TRIM_AWAY, PITCH_TRIM_RATE * (1.0f + fmaxf(0.0f, fabsf(c.held_place) - TRIM_HOLD_FROM) / TRIM_HOLD_COUNTS)),
-                                  1.0f / (c.stood + 0.2f));
+                                  1.0f / (c.stood + TRIM_SOON));
         c.stood += DT;
         c.pitch_trim = clampf(c.pitch_trim + unwound(learn * (DT * off - gained / PITCH_FALL), -1.0f, c.drive_short), c.trim_most);
     }
@@ -1403,7 +1418,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     /* Both only for a wall that was felt as one. A wheel that was merely behind its plan has nothing in front of it that answers the body: held back like
        this, 1 simulated robot of 192 fell forward on the open floor, 0.6 s after a "wall" that was none. */
     if (c.hard && c.bumped && c.retreat > RETREAT_COUNTS - WALL_CLEAR && c.wall * lean < WALL_LEANS && c.wall * (u + steady) > WALL_PUSH) { u = c.wall * WALL_PUSH - steady; }
-    if (c.hard && c.touch > 0u) { u = clampf(u, WALL_CATCH); } /* 2.5.0: the catch after a touch, see WALL_CATCH (more for a deep lean was tried: 8 of 16 instead of 12) */
+    if (c.hard && c.touch > 0u) { u = clampf(u, WALL_CATCH); } /* 2.5.0: the catch after a touch, see WALL_CATCH (more for a deep lean was tried: 8 of 16 instead of 12; F13 again, with his hands: 178 approaches of 192 good instead of 182) */
     c.torque += DRIVE_LAG * (c.pitch_past[2] - c.torque);
     const float push = u + steady, dir = push > 0.0f ? 1.0f : -1.0f, loose = 0.5f * slack - dir * c.gap;
     if (v->drive != 0.0f) { c.moved = v->drive > 0.0f ? 1.0f : -1.0f; c.moved_age = 0; }
@@ -1474,7 +1489,9 @@ void control_step(const control_in_t *in, control_out_t *out)
     if (v.run_started) { /* from where the hands hold it; 2.0.1 gave that to the trim, up to START_PITCH */
         c.hold = 0.0f;
         c.hold_pitch = 0.0f;
-        c.pitch_trim = clampf(in->att->pitch_deg - zero_pitch_target(), START_PITCH);
+        /* 2.9.0: only as far as it is held still there. Since 2.4.0 the start is taken while he still raises it (flights 1 to 3: at 25 deg/s, 1.1 deg
+           before upright): that angle is one it passes, no balance point, and a trim that began with it sent the wheel 7 cm to and fro (CT-28). */
+        c.pitch_trim = clampf(in->att->pitch_deg - zero_pitch_target(), START_PITCH) * fminf(1.0f, fmaxf(0.0f, (START_MOVES - fabsf(in->att->pitch_rate)) / (START_MOVES - START_STILL)));
         fit_told.owed = true;   /* 2.8.0: every run tells what the filter has learnt of the sensor's misfit (note 11), 2 s after its start */
         fit_told.wait = FIT_TELLS_EVERY;
     }

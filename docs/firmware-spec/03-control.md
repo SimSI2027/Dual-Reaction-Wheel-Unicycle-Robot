@@ -327,6 +327,10 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   (85 until 2.8.0), because the body goes the wrong way with a faster one; after the turn the wheels are let down to 10 of A + B (20); and the sweep
   stops in 0.36 s (0.28), which ends it 5° beyond its aim less often. **A to and fro of the drive wheel under the sweep was built and taken out**: the
   body cannot get the wheel up to the speed at which the tyre lets go more easily (2.5 to 5 counts a tick) and back within a sweep's 0.8 s.
+- **CT-28 The pitch trim begins where the robot is held still, not where it passes.** *(2.9.0, F13; data pack `results/hands.md`.)* Since 2.4.0 a
+  start is taken while the hands still raise the robot: in flights 1 to 3 at 25 °/s, 1.1° before upright. That angle is no balance point. So the trim a
+  run begins with (the angle from the zero, at most 1°) is taken in full only from a body that is held still (tipping front to back no faster than 5 °/s), less the faster it tips, and
+  none of it from 15 °/s on. A trim that began with the passing angle sent the drive wheel 7 cm to and fro after the hands.
 
 ## Soft start
 
