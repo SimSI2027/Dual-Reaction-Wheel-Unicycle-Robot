@@ -684,18 +684,20 @@ def m22(fw, check):
     worst_of(check, "furthest from home after \"come home\"", found, "m")
 
 
-M23_TEACH = 4      # quarter turns, left and right in turn, before the judged ones
-M23_SIZES = (0.35, 1.0, 1.5)   # of worlds.FLOWN's roll part: the three flight days were 0.4, 1.1 and 1.3
+M23_TEACH = 2      # quarter turns, one to the left and one to the right, before the judged ones (2.8.0: four)
+M23_SIZES = ((0.35, 1.0), (1.0, 1.0), (1.5, 1.0), (1.0, -1.0), (1.5, 2.5), (-0.5, 0.0))   # of worlds.FLOWN's two parts: (the pitch's part of the upright's error, which a quarter
+# turn leaves in the roll; the roll's part, which it takes out of the roll whichever way it went). The three flight days, read as an error that goes round (F13, upright.py): 1.0 to 1.3
+# and 0 to 1.1 times FLOWN; read as a share of the turn (F12) 0.4 to 1.3. The last two are beyond every size seen.
 
 
-def m23_runs(fw, sizes=M23_SIZES, plants=PLANTS) -> list[tuple[float, float, float, bool, str]]:
-    """(roll believed but not there after a quarter turn, deg, mean of the judged turns; the sensor's part; what the firmware says it learnt; whole; which)."""
+def m23_runs(fw, sizes=M23_SIZES, plants=PLANTS) -> list[tuple[float, tuple, tuple, bool, str, float]]:
+    """(roll believed but not there after a quarter turn, deg, mean of the judged turns by their direction; the sensor's two parts; what the firmware says it learnt;
+    whole; which; the same roll whichever way the turn went)."""
     out = []
     for variant in plants:
         for size in sizes:
             p = worlds.parameters(variant)
-            p["sense"]["cross"] = [worlds.FLOWN[0] * size, worlds.FLOWN[1]]
-            p["sense"]["cross"][1] = worlds.KNOWN[1]             # the pitch's part as the board file has it: this test is about the roll's, which is learnt
+            p["sense"]["cross"] = [worlds.FLOWN[0] * size[0], worlds.FLOWN[1] * size[1]]
             p["sense"]["known"] = list(worlds.KNOWN)             # what board_config.h has from 2.8.0 on; an older firmware is told nothing
             turns = [90 if i % 2 == 0 else -90 for i in range(M23_TEACH + 6)]
             steps = [{"stand": 4}, {"law": 17}, *(x for deg in turns for x in ({"turn": deg}, {"stand": 3})), {"stand": 2}]
@@ -705,29 +707,38 @@ def m23_runs(fw, sizes=M23_SIZES, plants=PLANTS) -> list[tuple[float, float, flo
             rec = scenario.play(fw, scn, stop_after_run=1.0, params=p, seed=variant)
             asked = [(t, deg) for t, name, deg in rec.notes.get("sent", []) if name == "turn_by"]
             off = lambda t: rec.estimate[min(len(rec.t) - 1, round(t / scenario.DT))][0] - rec.truth[min(len(rec.t) - 1, round(t / scenario.DT))][0]
-            left = [(off(t + 2.2) - off(t - 0.05)) * (1 if deg > 0 else -1) for t, deg in asked[M23_TEACH:]]
-            learnt = next((a / 1e4 for t, what, a, _ in reversed(rec.told) if what == 11), 0.0)
+            shifts = [(off(t + 2.2) - off(t - 0.05), deg) for t, deg in asked[M23_TEACH:]]
+            left = [x * (1 if deg > 0 else -1) for x, deg in shifts]
+            learnt = next(((a / 1e4, b / 1e4) for t, what, a, b in reversed(rec.told) if what == 11), (0.0, 0.0))
             whole = rec.notes.get("pattern_state", {}).get("ended", ("", 0, 0))[0] == "whole"
-            out.append((sum(left) / len(left) if left else math.inf, p["sense"]["cross"][0], learnt, whole, f"plant {variant}, {size:.2f} of the flown misfit"))
+            out.append((sum(left) / len(left) if left else math.inf, tuple(p["sense"]["cross"]), learnt, whole, f"plant {variant}, {size[0]:g} and {size[1]:g} of the flown error's parts",
+                        sum(x for x, _ in shifts) / len(shifts) if shifts else math.inf))
     return out
 
 
 def m23(fw, check):
-    """Flights 1 to 3 (data pack results/restless.md): after every turn the robot believed a roll that was not there, by the turn's direction: 0.3 to 2 per cent
-    of the angle turned, another size on each day; the reaction wheels ran apart on it and the drive wheel left its place by 5 to 10 cm. The sensor's two halves
-    do not fit as board_config.h said. Here: robots whose sensor reads 0.4, 1.2 and 1.8 per cent of a turn as roll (the flown sensor, worlds.FLOWN, at 0.35, 1 and
-    1.5 times its size; the board file has the size of flight 3) make ten quarter turns, left and right in turn. After the first four, the roll that a turn leaves 2.2 s after it was asked for must be
-    under 0.15 deg on average over all robots and under 0.3 deg on each (2.7.0: 0.34 on average, up to 0.7; 2.8.0: 0.05, up to 0.16), and
-    what the board file has and the firmware says it learnt on top (note 11) within 0.4 per cent of the sensor's. All runs whole."""
+    """Flights 1 to 3 (data pack results/restless.md, results/upright.md): after every turn the robot believed a roll that was not there; the reaction wheels ran
+    apart on it and the drive wheel left its place by 5 to 10 cm. The accelerometer's upright and the gyro's do not fit as board_config.h said, and the error
+    goes round in the body with every turn (F13): its pitch part shows in the roll by the turn's direction, its roll part is taken out of the roll whichever
+    way the turn went. Here: robots whose sensor has the flown error (worlds.FLOWN: 0.69 deg front to back, 0.40 sideways) at six sizes of the two parts, two
+    of them beyond any day flown (the board file has flight 3's), make eight quarter turns, left and right in turn. **After the first two**, the roll that a
+    turn leaves 2.2 s after it was asked for must be under 0.15 deg on average over all robots and under 0.3 deg on each, by the turn's direction and
+    whichever way (2.7.0: 0.34 on average, up to 0.7; 2.8.0, which learnt one part in four turns: 0.05, up to 0.16), and both parts that the board file has
+    and the firmware says it learnt on top (note 11) within 0.4 per cent of a turn (0.23 deg) of the sensor's. All runs whole."""
     runs = m23_runs(fw)
-    for left, cross, learnt, whole, which in runs:
+    for left, cross, learnt, whole, which, even in runs:
         check.ok(whole, f"{which}: the pattern is played to its end")
-        check.ok(abs(left) <= 0.3, f"{which}: {left:+.2f} deg of roll left by a quarter turn")
-        check.ok(abs(learnt + cross - worlds.FLOWN[0]) <= 0.004, f"{which}: with what the board file has it knows {100 * worlds.FLOWN[0] - 100 * learnt:.2f} per cent, the sensor has {100 * cross:.2f}")
+        check.ok(abs(left) <= 0.3, f"{which}: {left:+.2f} deg of roll left by a quarter turn, by its direction")
+        check.ok(abs(even) <= 0.3, f"{which}: {even:+.2f} deg of roll left by a quarter turn, whichever way")
+        for k, name in ((0, "pitch"), (1, "roll")):
+            check.ok(abs(learnt[k] + cross[k] - worlds.KNOWN[k]) <= 0.004, f"{which}: the {name}'s part: with what the board file has it knows {100 * worlds.KNOWN[k] - 100 * learnt[k]:.2f} per cent, the sensor has {100 * cross[k]:.2f}")
     mean = sum(abs(r[0]) for r in runs) / len(runs)
+    even = sum(abs(r[5]) for r in runs) / len(runs)
     check.ok(mean <= 0.15, f"{mean:.2f} deg of roll left by a quarter turn, on average")
-    check.say(f"{mean:.2f} deg of roll left by a quarter turn on average over {len(runs)} robots; what was learnt is off by {100 * max(abs(r[2] + r[1] - worlds.FLOWN[0]) for r in runs):.2f} per cent of a turn at most")
-    worst_of(check, "roll left by a quarter turn", [(abs(r[0]), r[4]) for r in runs], "deg")
+    check.ok(even <= 0.15, f"{even:.2f} deg of roll left by a quarter turn whichever way, on average")
+    check.say(f"{mean:.2f} deg of roll left by a quarter turn by its direction, {even:.2f} whichever way, on average over {len(runs)} robots; what was learnt is off by "
+              f"{100 * max(abs(r[2][k] + r[1][k] - worlds.KNOWN[k]) for r in runs for k in (0, 1)):.2f} per cent of a turn at most")
+    worst_of(check, "roll left by a quarter turn", [(max(abs(r[0]), abs(r[5])), r[4]) for r in runs], "deg")
 
 
 M20_SETS = 20      # sets of noise for every plant and direction: 360 runs a floor

@@ -71,20 +71,29 @@
 #define TEMP_HIGHEST    16480    /* 85 degrees */
 /*
  * 2.8.0 (F12, CT-26; data pack results/restless.md): the misfit between the sensor's two halves is not what it was on the bench. Flights 1 to 3:
- * after every turn the roll and the pitch were off by the turn's direction, 0.3 to 2 per cent of the angle turned, another size on each day
- * (the accelerometer's zero moves with its temperature: datasheet). The robot leant on that, rolled away, came back, and its reaction wheels
- * ran apart. So the misfit is learnt while it runs: whatever of the last turns is still in an angle (the turn rate, fading as the accelerometer's
- * pull makes any error of that angle fade) is held against what the accelerometer says is wrong with that angle, in the calm after a turn.
- * It starts from what board_config.h says, which from 2.8.0 on has what flights 1 to 3 showed. As in 2.0.3 it is the gyro that is turned to fit:
- * the angles stay the accelerometer's, so the stored balance point holds, and a step that is learnt moves no angle: only the next turn leaves less.
+ * after every turn the roll and the pitch were off by the turn's direction. The robot leant on that, rolled away, came back, and its reaction wheels
+ * ran apart. So the misfit is learnt while it runs, on top of what board_config.h says. As in 2.0.3 it is the gyro that is turned to fit: the angles
+ * stay the accelerometer's, so the stored balance point holds, and a step that is learnt moves no angle: only the next turn leaves less.
+ *
+ * 2.9.0 (F13, data pack results/upright.md): what a turn leaves is not a share of the angle turned. This filter keeps a direction in the room, so an
+ * upright that is off by a fixed small angle in the body goes round in the body as it turns: after a quarter turn the pitch's part is in the roll and
+ * the roll's part in the pitch, with the turn's sign, and each angle has lost its own part whichever way it went; after a half turn it is twice its
+ * own. Read so, flights 1 to 3 have one error (0.7 deg), where the share was another on each day. So both parts are learnt, from the roll alone (the
+ * drive wheel does not push that way): left[] is what the turns so far would leave in the roll and the pitch for a unit of each part that is still
+ * missing, by the filter's own equation; in the calm after a turn the roll that the accelerometer says is wrong is held against it. A turn tells
+ * one mix of the two parts, a turn the other way (or of another size) the other mix: after two the two are known.
  */
-#define FIT_TURNED      0.3f   /* rad: with less of a turn left in an angle, nothing is learnt from it */
-#define FIT_HEARD       0.4f   /* s of such calm after turns to the left, and as much after turns to the right: then one step is learnt ... */
-#define FIT_SHARE       0.4f   /* ... four tenths of what the two agree is missing ... */
-#define FIT_STEP        0.005f /* ... and never more than 0.5 per cent of a turn at once */
+#define FIT_TURNED      0.3f   /* with less of a turn left in the roll (a unit of misfit would leave less than 0.3 of itself), nothing is learnt from it */
+#define FIT_HEARD       0.4f   /* s of such calm: then one step may be learnt ... */
+#define FIT_WINDOW      0.8f   /* ... at the latest after so much of it, or when the next sweep begins */
+#define FIT_CALM        246.0f /* counts, 15 deg/s: the calm may still turn so fast (a sweep is 100 and more) */
+#define FIT_SWEEP       492.0f /* counts, 30 deg/s: a sweep */
+#define FIT_SHARE       0.8f   /* ... eight tenths of what the calm says is missing, along the mix it has heard of, weighed against all it heard before ... */
+#define FIT_KEEPS       0.9f   /* ... (a calm counts nine tenths at the next one: about the last ten are remembered) ... */
+#define FIT_RIDGE       0.02f  /* ... (a mix it has heard little of moves little) ... */
+#define FIT_STEP        0.008f /* ... and never more than 0.8 per cent of a turn at once, 0.46 deg */
 #define FIT_MOST        0.03f  /* rad, 1.7 deg: with what board_config.h has, the datasheet's 50 mg */
 #define FIT_WHEEL       12     /* counts a tick: slower than a dash (the drive wheel does not push sideways: a walk does not spoil what the roll says) */
-#define FIT_ANGLES      1      /* the roll only. The pitch was tried: what the drive wheel's pushes leave in it is larger than the misfit (F12-LOG) */
 #ifndef FIT_LEARNS
 #define FIT_LEARNS      1      /* a study may set 0: nothing is learnt, as until 2.7.0 */
 #endif
@@ -116,10 +125,13 @@ static struct {
     /* the sensor's thermometer, raw, smoothed */
     bool  have_temp;
     float temp, temp_rest, temp_line;      /* now; when the bias was found at rest; at the last second that went into the line */
-    /* 2.8.0: the misfit learnt on top of board_config.h's, rad: [0] what a turn about z adds to the gyro's rate about the roll axis, [1] about the pitch axis; and what of
-       the last turns is still in each angle, rad. Kept from run to run, not over a power-off. */
-    float fit[2], turned[2];
-    float said[2][2], heard[2][2];         /* [angle][0 after turns to the left, 1 to the right]: what the calm said is missing, summed; for how long, s */
+    /* 2.8.0: the misfit learnt on top of board_config.h's, rad: [0] what a turn about z adds to the gyro's rate about the roll axis, [1] about the pitch axis.
+       Kept from run to run, not over a power-off. 2.9.0: left[angle 0 roll, 1 pitch][part]: what the turns so far leave in that angle for a unit of that part still
+       missing; done[angle]: what is still in the angles of parts that were learnt since (it fades and goes round like the rest); heard: the calm's sums. */
+    float fit[2];
+    float left[2][2], done[2];
+    float heard_ss[3], heard_sy[2], heard;   /* sums over the calm of: left x left (00, 01, 11), left x what the roll is off, time (s) */
+    float known[3];                          /* heard_ss of every calm so far, the older the less (kept from run to run) */
 } a;
 
 void attitude_configure(const attitude_config_t *c) { cfg = *c; }
@@ -354,29 +366,43 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
             if (motors_on && pull > 0.0f) { a.bias[i] -= (roll ? BIAS_SIDEWAYS : BIAS_RUNNING) * DT_S / RAD_PER_COUNT * err[i]; }
             w[i] = (a.rate[i] * RAD_PER_COUNT + (roll ? PULL_SIDEWAYS : pull) * ticks * err[i]) * DT_S;
         }
-        /* 2.8.0 (CT-26): what a turn leaves in roll and pitch is the misfit that is still missing, times the turn. Whatever else is wrong after
-           a turn (a drive before it, wheels that spin) does not change its sign with the turn's direction: so only what the calm after turns to
-           the left and the calm after turns to the right agree on is learnt. */
+        /* 2.8.0 and 2.9.0 (CT-26): what a turn leaves in the roll is the misfit that is still missing, gone round with the turn. */
         if (motors_on && FIT_LEARNS) {
             const int16_t wheel = (int16_t)(enc_drive < 0 ? -enc_drive : enc_drive);
-            const bool calm_now = pull > 0.0f && fabsf(a.rate[2]) < SIDEWAYS_TURN && wheel <= FIT_WHEEL;
-            for (int i = 0; i < FIT_ANGLES; i++) {
-                const float fades = i == 0 && sideways ? PULL_SIDEWAYS : pull;
-                a.turned[i] += (a.rate[2] * RAD_PER_COUNT - fades * a.turned[i]) * DT_S * ticks;
-                if (calm_now && fabsf(a.turned[i]) > FIT_TURNED) {
-                    const int way = a.turned[i] > 0.0f ? 0 : 1;
-                    const float weight = a.turned[i] * a.turned[i] / (FIT_TURNED * FIT_TURNED + a.turned[i] * a.turned[i]);
-                    a.said[i][way] += DT_S * weight * err[i] / a.turned[i];
-                    a.heard[i][way] += DT_S * weight;
+            const bool calm_now = pull > 0.0f && fabsf(a.rate[2]) < FIT_CALM && wheel <= FIT_WHEEL;
+            const float turn = a.rate[2] * RAD_PER_COUNT, dt = DT_S * ticks, fades_roll = sideways ? PULL_SIDEWAYS : pull, fades_pitch = pull;
+            /* the filter's own equation for what is wrong in "up" (roll: its y, pitch: its x), for a unit of each part and for what was learnt since */
+            for (int k = 0; k < 2; k++) {
+                const float roll = a.left[0][k], pitch = a.left[1][k];
+                a.left[0][k] += dt * (-turn * pitch - (k == 0 ? turn : 0.0f) - fades_roll * roll);
+                a.left[1][k] += dt * (turn * roll + (k == 1 ? turn : 0.0f) - fades_pitch * pitch);
+            }
+            const float done_roll = a.done[0], done_pitch = a.done[1];
+            a.done[0] += dt * (-turn * done_pitch - fades_roll * done_roll);
+            a.done[1] += dt * (turn * done_roll - fades_pitch * done_pitch);
+            const float s0 = a.left[0][0], s1 = a.left[0][1];
+            if (calm_now && s0 * s0 + s1 * s1 > FIT_TURNED * FIT_TURNED) {
+                const float off = -err[0] - a.done[0];   /* how much further the filter's roll is than the accelerometer's, less what is already mended */
+                a.heard_ss[0] += DT_S * s0 * s0; a.heard_ss[1] += DT_S * s0 * s1; a.heard_ss[2] += DT_S * s1 * s1;
+                a.heard_sy[0] += DT_S * s0 * off; a.heard_sy[1] += DT_S * s1 * off;
+                a.heard += DT_S;
+            }
+            if (a.heard >= FIT_WINDOW || (a.heard >= FIT_HEARD && fabsf(a.rate[2]) >= FIT_SWEEP)) {   /* less than FIT_HEARD is kept for the calm after the next turn */
+                for (int k = 0; k < 3; k++) { a.known[k] = FIT_KEEPS * a.known[k] + a.heard_ss[k]; }   /* all that was heard so far of each mix: the more, the less one calm moves */
+                const float p = a.known[0] + FIT_RIDGE, q = a.known[1], r = a.known[2] + FIT_RIDGE, det = p * r - q * q;
+                const float step[2] = {clampf(FIT_SHARE * (r * a.heard_sy[0] - q * a.heard_sy[1]) / det, FIT_STEP),
+                                       clampf(FIT_SHARE * (p * a.heard_sy[1] - q * a.heard_sy[0]) / det, FIT_STEP)};
+                for (int k = 0; k < 2; k++) {
+                    const float now = clampf(a.fit[k] + step[k], FIT_MOST), by = now - a.fit[k];
+                    a.fit[k] = now;
+                    a.done[0] += a.left[0][k] * by;   /* what is in the angles of this step's part was left before it was learnt: it is not missing any more */
+                    a.done[1] += a.left[1][k] * by;
                 }
-                if (a.heard[i][0] >= FIT_HEARD && a.heard[i][1] >= FIT_HEARD) {
-                    const float missing = 0.5f * (a.said[i][0] / a.heard[i][0] + a.said[i][1] / a.heard[i][1]);
-                    a.fit[i] = clampf(a.fit[i] + clampf(FIT_SHARE * missing, FIT_STEP), FIT_MOST);
-                    a.said[i][0] = a.said[i][1] = a.heard[i][0] = a.heard[i][1] = 0.0f;
-                }
+                a.heard = a.heard_ss[0] = a.heard_ss[1] = a.heard_ss[2] = a.heard_sy[0] = a.heard_sy[1] = 0.0f;
             }
         } else {
-            a.turned[0] = a.turned[1] = 0.0f;
+            memset(a.left, 0, sizeof a.left);
+            a.done[0] = a.done[1] = a.heard = a.heard_ss[0] = a.heard_ss[1] = a.heard_ss[2] = a.heard_sy[0] = a.heard_sy[1] = 0.0f;
         }
         a.heading += heading_rate(a.rate, u) * DT_S;
         turn_up(w);

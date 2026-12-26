@@ -388,7 +388,7 @@ newer replaces it); else the oldest slot of the kind that holds most. So a run t
 | 8 | *(2.5.0)* it has come home, or has given up on the way and faces as at home where it is | mm from home; 0.1° off home's direction |
 | 9 | *(2.7.0)* a drive by distance (command `65`) has ended as it was ordered | mm the wheel rolled along its course (back: negative); mm it stands beside its line |
 | 10 | *(2.7.0)* a touch from the side (CT-23): a sweep that something held, or a drive pushed off its heading | a sweep: 0.1° it had turned; 0.1° it had still to go (left positive). A drive: 0; 0.1° it was off |
-| 11 | *(2.8.0)* what the filter has learnt of the sensor's misfit from its own turns, on top of the board file (CT-26): 2 s after a run's beginning, and when it has moved by 0.1 % of a turn | 0.01 % of a turn that the board file would still read as roll (negative: the sensor reads more than the file says); the same for pitch (not learnt: 0) |
+| 11 | *(2.8.0; both parts from 2.9.0)* what the filter has learnt of the sensor's misfit from its own turns, on top of the board file (CT-26): 2 s after a run's beginning, and when either part has moved by 0.1 % of a turn (0.06°) | 0.01 % of a turn (0.0057°) that the board file would still read as roll: the pitch's part of the upright's error (negative: the sensor reads more than the file says); the same for the roll's part |
 
   A note that meets a full queue is offered again in the next tick. Nothing in the robot depends on whether anyone reads them.
 - **PR-24** *(F9, from 2.5.0; the owner's order of 2026-12-24.)* **Home is the robot's own.** The place and the direction in which the hands let go are

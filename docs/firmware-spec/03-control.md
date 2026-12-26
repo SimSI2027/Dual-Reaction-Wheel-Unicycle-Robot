@@ -304,24 +304,23 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   a gyro 1.5 % off: 143 of 144 runs whole with the let-down and 139 without, the worst last lap 0.4 m from its start and 1.6 m). When its
   reaction wheels are spent on the way it stands, lets them down to 30 likewise and goes on, up to 4 times; after that, or after 30 s in all, it ends where it is,
   without a note. A wall ends it (CT-23). Note 9 tells how far the wheel rolled and how far beside its line it stands.
-- **CT-26 The sensor's misfit is learnt.** *(2.8.0, F12; from flights 1 to 3, data pack `results/restless.md`.)* The accelerometer's upright and
-  the gyro's axes do not fit as `board_config.h` says (2.0.3 corrects the misfit that bench day 6 measured): on the three flight days every turn
-  left 0.3 to 2 % of its angle in the believed roll, by its direction, fading with the accelerometer's pull; the reaction wheels ran apart on it
-  and the drive wheel left its place by 3 to 5 cm. The filter (CT-2) therefore **learns the misfit while it runs**. For each of the two angles it
-  keeps what is left of the last turns in that angle (the turn rate about z, fading at the pull the filter itself uses on that angle). While that
-  is more than 0.3 rad, the turn rate is under 5°/s, the accelerometer is believed and the drive wheel is slower than 12 counts a tick, the
-  accelerometer's error about that axis divided by what is left of the turn says how much misfit is missing. **Only what turns to the left and
-  turns to the right agree on is learnt** (whatever else is wrong after a turn does not change its sign with the turn's direction): after 0.4 s of
-  such calm on each side, 0.4 of the mean of the two, at most 0.5 % of a turn a step, within ±3 % in all. It **starts each power-on from what `board_config.h` has**, which from 2.8.0 on is bench day 6's misfit and what flight 3 added (1.2 % of a turn
-  read as roll; 0.5 % as pitch, the other way, the three days' mean: 2.49° and −1.19° in all), and keeps what it learnt from run to run, not over a power-off.
-  **Only the roll's part is learnt**: in the pitch, what the drive wheel's pushes leave is larger than the misfit (simulated: learnt values wandered
-  by ±1 % on robots that had none). **The angles told do not change**: as in 2.0.3 it is the gyro's rates that are turned to fit, the angles stay
-  the accelerometer's, so the stored balance point holds and a learnt step is felt only in what the next turn leaves. Note 11 tells what was learnt on top of the board file 2 s after a run's
-  beginning and whenever it has moved by 0.1 % (2 s apart at least).
-  Acceptance test M23: 27 robots whose sensor reads 0.4, 1.2 and 1.8 % of a turn as roll make ten quarter turns, left and right in turn; after the
-  first four a turn leaves under 0.15° of roll that is not there on average and under 0.3° on each, and what the board file has with what was learnt is within 0.4 % of the
-  sensor's (2.7.0: 0.34° on average, up to 0.7°; 2.8.0: 0.05°, up to 0.16°). **Not proven**: that the robot's misfit is this term and nothing else (three
-  flights show its sign and size, on three days three sizes); what a day with turns one way only teaches (nothing: it then keeps the board file's).
+- **CT-26 The sensor's misfit is learnt.** *(2.8.0, F12; both parts and the form from 2.9.0, F13; from flights 1 to 3, data pack `results/restless.md`
+  and `results/upright.md`.)* The accelerometer's upright and the gyro's axes do not fit as `board_config.h` says (2.0.3 corrects the misfit that bench
+  day 6 measured). The filter (CT-2) keeps a direction in the room, so the error **goes round in the body with every turn**: with e the small fixed
+  angle by which the two uprights differ, a turn by ψ changes what is believed by (R(ψ) − 1) e, fading with the accelerometer's pull. After a quarter
+  turn the pitch's part is in the roll and the roll's part in the pitch, with the turn's sign, and each angle has lost its own part whichever way the
+  turn went; after a half turn each is off by twice its own part. On the three flight days this was one error (0.7° front to back; sideways 0 to
+  0.4°); the reaction wheels ran apart on it and the drive wheel left its place by 3 to 5 cm. The filter therefore **learns both parts while it
+  runs, from the roll alone** (the drive wheel does not push that way). It keeps, by its own equation (the turn rate about z, the two pulls), what the
+  turns so far leave in the roll and in the pitch for a unit of each part that is still missing. While a unit would leave more than 0.3 of itself in
+  the roll, the turn rate is under 15°/s, the accelerometer is believed and the drive wheel is slower than 12 counts a tick, the roll that the
+  accelerometer says is wrong is summed against those two; after 0.8 s of such calm, or when the next sweep begins after at least 0.4 s of it (less
+  is kept), one least-squares step is taken: eight tenths of what the calm says is missing, weighed against all that was heard before (each calm
+  counts nine tenths at the next), at most 0.8 % of a turn (0.46°) a step and 3 % in all on top of the board file. **A turn tells one mix of the
+  two parts and a turn the other way, or of another size, another: after two turns both are known.** What is still in the angles of a part that was
+  learnt since is counted as mended. As in 2.0.3 the gyro is turned to fit: the angles stay the accelerometer's, so the stored balance point holds
+  and a learnt step moves no angle and no balance point; only the next turn leaves less. Learnt from nothing at each power-on, kept from run to run.
+  Note 11 tells both parts. Acceptance M23.
 
 
 ## Soft start
