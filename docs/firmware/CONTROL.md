@@ -15,10 +15,34 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 2.9.0: what it does differently (F13)
+
+Made from the black boxes and fast data of flights 1 to 3 ([F13-LOG](F13-LOG.md)); the base is F12's candidate 2.8.0. The numbers are simulated
+(`rule13.py`, `flight4.py`, the acceptance tests) on a model that now has hands like the owner's and a tyre that slides in a sweep as flown. 2.9.0
+has not run on the robot. The soft turning law (0), the start's checks, the wall and every stop are 2.8.0's, and those are 2.7.0's. The rules:
+[CT-26, CT-27 and CT-28](../firmware-spec/03-control.md).
+
+- **It knows what is upright while it turns** (CT-26). The accelerometer's upright is off by a fixed angle in the body (0.6 to 0.8° front to back,
+  up to 0.4° sideways on flights 1 to 3), and in a turn that error goes round with the body. 2.8.0 had one part of it in its board file and learnt
+  the rest of that part; 2.9.0 fits both parts against the heading while it runs, is right within two quarter turns, keeps what it learnt from run
+  to run and corrects the balance point along with it. A quarter turn leaves 0.04° of roll that is not there (2.7.0: 0.19°); the reaction wheels no
+  longer run apart after a turn. Note 11 tells what was learnt.
+- **A sweep costs what it cost on the robot** (CT-27, turning laws 1 to 3). Flight 3's brisk quarter sweeps cost 77 of A + B where the law's tyre
+  said 117. The sweep is planned at 0.7 of the tyre's cost (0.9) without the 1.05 for safety, the wind-up begins at 50 units a second (85), the
+  wheels are let down to 10 of A + B after it (20), and it stops in 0.36 s (0.28). Hard quarter turns, clean: 80 % after 2.8.0's 73 and 2.7.0's 63;
+  the second of two the same way 82 % after 77 and 62. A to and fro of the drive wheel under the sweep was tried and made it worse.
+- **The catch out of the hands** (CT-28). Since 2.4.0 the start is taken while the hands still raise the robot, at 25 °/s and 1.1° before upright.
+  The pitch trim began with that passing angle, and the wheel went looking for a balance point that was none. Now the trim takes it only from a
+  body held still. The drive wheel rolls 2.4 cm after the hands instead of 7.6. Sideways nothing changed: 2° off cost each reaction wheel half its
+  speed, as flown.
+
+**Not proven**: all of it on the robot; the second turn the same way, to which the model is kinder than flight 3 was; the aim of 9 clean turns in 10
+(8 in the model).
+
 ## 2.7.0: what it does differently (F11)
 
 *F12 (2026-12-25) played 2.7.0 on a better model, whose sensor has the misfit that flights 1 to 3 show: after a turn 2.7.0 believes a roll that
-is not there and creeps off its place. A candidate 2.8.0 that knows and learns it was built and not chosen; 2.7.0 is unchanged.
+is not there and creeps off its place. A candidate 2.8.0 that knows and learns it was built and not chosen then; F13 built 2.9.0 on it (above).
 [F12's log](F12-LOG.md) has the figures side by side.*
 
 Made from flight 3 ([its log](history/FLIGHT-3-LOG.md)) and the owner's orders of 2026-12-25 ([F11-LOG](F11-LOG.md)); the numbers are simulated

@@ -1,0 +1,1252 @@
+{
+ "version": "now",
+ "robots": 24,
+ "gyro_scale_off_per_cent": 0.0,
+ "figures": "middle, 9 in 10, worst",
+ "runs": {
+  "Flight 4: out and back": {
+   "robots": 24,
+   "whole": 24,
+   "seconds": 243,
+   "walls_touched": 4,
+   "wheels_spent_in_a_drive": 14,
+   "broke_off": [],
+   "home_cm": [
+    2.37,
+    4.01,
+    6.5
+   ],
+   "laps": [
+    {
+     "lap": 1,
+     "runs": 24,
+     "at_s": 41.1,
+     "from_start_cm": [
+      2.73,
+      8.95,
+      13.37
+     ],
+     "off_direction_deg": [
+      0.94,
+      2.18,
+      3.9
+     ],
+     "from_its_line_cm": [
+      1.07,
+      4.17,
+      7.33
+     ],
+     "from_the_middle_line_cm": [
+      5.64,
+      9.86,
+      11.37
+     ]
+    },
+    {
+     "lap": 2,
+     "runs": 24,
+     "at_s": 84.0,
+     "from_start_cm": [
+      2.36,
+      8.27,
+      43.36
+     ],
+     "off_direction_deg": [
+      0.82,
+      2.58,
+      4.25
+     ],
+     "from_its_line_cm": [
+      0.52,
+      2.71,
+      8.28
+     ],
+     "from_the_middle_line_cm": [
+      6.03,
+      9.37,
+      11.6
+     ]
+    },
+    {
+     "lap": 3,
+     "runs": 24,
+     "at_s": 119.2,
+     "from_start_cm": [
+      3.05,
+      7.55,
+      91.34
+     ],
+     "off_direction_deg": [
+      1.65,
+      3.8,
+      5.96
+     ],
+     "from_its_line_cm": [
+      0.88,
+      3.54,
+      5.56
+     ],
+     "from_the_middle_line_cm": [
+      5.82,
+      10.22,
+      13.58
+     ]
+    },
+    {
+     "lap": 4,
+     "runs": 24,
+     "at_s": 160.0,
+     "from_start_cm": [
+      2.67,
+      10.29,
+      46.23
+     ],
+     "off_direction_deg": [
+      2.23,
+      6.31,
+      8.25
+     ],
+     "from_its_line_cm": [
+      1.52,
+      3.47,
+      8.99
+     ],
+     "from_the_middle_line_cm": [
+      5.78,
+      10.13,
+      18.97
+     ]
+    },
+    {
+     "lap": 5,
+     "runs": 24,
+     "at_s": 192.0,
+     "from_start_cm": [
+      2.84,
+      41.1,
+      90.71
+     ],
+     "off_direction_deg": [
+      1.99,
+      4.57,
+      9.64
+     ],
+     "from_its_line_cm": [
+      1.42,
+      4.56,
+      5.91
+     ],
+     "from_the_middle_line_cm": [
+      5.54,
+      9.06,
+      14.3
+     ]
+    },
+    {
+     "lap": 6,
+     "runs": 24,
+     "at_s": 231.0,
+     "from_start_cm": [
+      3.7,
+      14.93,
+      51.95
+     ],
+     "off_direction_deg": [
+      3.11,
+      7.77,
+      13.18
+     ],
+     "from_its_line_cm": [
+      1.96,
+      6.35,
+      11.25
+     ],
+     "from_the_middle_line_cm": [
+      5.9,
+      11.48,
+      21.5
+     ]
+    }
+   ],
+   "furthest_from_the_middle_line_cm": [
+    10.41,
+    20.9,
+    22.35
+   ],
+   "furthest_from_its_line_cm": [
+    3.48,
+    8.33,
+    11.94
+   ],
+   "drives_by_distance": {
+    "n": 278,
+    "beyond_cm": [
+     1.6,
+     3.7,
+     15.2
+    ],
+    "short_cm_at_most": 1.1
+   },
+   "other_turns": {
+    "n": 264,
+    "arrived": 259,
+    "seconds": [
+     4.32,
+     17.4,
+     46.44
+    ],
+    "sweeps": 1.45
+   }
+  },
+  "Flight 4: turns the same way": {
+   "robots": 24,
+   "whole": 23,
+   "seconds": 83,
+   "walls_touched": 0,
+   "wheels_spent_in_a_drive": 0,
+   "broke_off": [
+    "robot 70017: stopped in step 1 of 36, reason 1"
+   ],
+   "home_cm": [
+    2.3,
+    3.22,
+    6.42
+   ],
+   "laps": [
+    {
+     "lap": 1,
+     "runs": 23,
+     "at_s": 11.1,
+     "from_start_cm": [
+      1.61,
+      5.27,
+      10.7
+     ],
+     "off_direction_deg": [
+      1.31,
+      1.8,
+      2.96
+     ],
+     "from_its_line_cm": [
+      0.9,
+      3.04,
+      6.68
+     ],
+     "from_the_middle_line_cm": [
+      4.96,
+      7.33,
+      12.5
+     ]
+    },
+    {
+     "lap": 2,
+     "runs": 23,
+     "at_s": 15.2,
+     "from_start_cm": [
+      1.75,
+      7.51,
+      14.17
+     ],
+     "off_direction_deg": [
+      1.19,
+      2.16,
+      3.19
+     ],
+     "from_its_line_cm": [
+      0.98,
+      4.5,
+      10.91
+     ],
+     "from_the_middle_line_cm": [
+      4.87,
+      9.45,
+      11.95
+     ]
+    },
+    {
+     "lap": 3,
+     "runs": 23,
+     "at_s": 19.1,
+     "from_start_cm": [
+      2.32,
+      9.22,
+      15.03
+     ],
+     "off_direction_deg": [
+      0.98,
+      3.06,
+      3.47
+     ],
+     "from_its_line_cm": [
+      1.48,
+      6.68,
+      13.92
+     ],
+     "from_the_middle_line_cm": [
+      4.77,
+      10.69,
+      14.21
+     ]
+    },
+    {
+     "lap": 4,
+     "runs": 23,
+     "at_s": 23.6,
+     "from_start_cm": [
+      2.67,
+      6.82,
+      9.82
+     ],
+     "off_direction_deg": [
+      1.75,
+      2.35,
+      3.14
+     ],
+     "from_its_line_cm": [
+      1.87,
+      4.1,
+      9.33
+     ],
+     "from_the_middle_line_cm": [
+      5.0,
+      10.29,
+      14.5
+     ]
+    },
+    {
+     "lap": 5,
+     "runs": 23,
+     "at_s": 28.1,
+     "from_start_cm": [
+      3.02,
+      7.13,
+      8.56
+     ],
+     "off_direction_deg": [
+      1.36,
+      2.27,
+      2.53
+     ],
+     "from_its_line_cm": [
+      2.28,
+      4.86,
+      7.28
+     ],
+     "from_the_middle_line_cm": [
+      4.54,
+      9.5,
+      13.11
+     ]
+    },
+    {
+     "lap": 6,
+     "runs": 23,
+     "at_s": 32.6,
+     "from_start_cm": [
+      2.75,
+      7.59,
+      13.8
+     ],
+     "off_direction_deg": [
+      1.08,
+      2.92,
+      3.14
+     ],
+     "from_its_line_cm": [
+      1.39,
+      3.3,
+      10.91
+     ],
+     "from_the_middle_line_cm": [
+      4.37,
+      10.84,
+      12.42
+     ]
+    },
+    {
+     "lap": 7,
+     "runs": 23,
+     "at_s": 37.1,
+     "from_start_cm": [
+      3.27,
+      7.82,
+      15.44
+     ],
+     "off_direction_deg": [
+      1.23,
+      2.41,
+      4.07
+     ],
+     "from_its_line_cm": [
+      1.91,
+      3.41,
+      15.23
+     ],
+     "from_the_middle_line_cm": [
+      4.48,
+      10.51,
+      15.94
+     ]
+    },
+    {
+     "lap": 8,
+     "runs": 23,
+     "at_s": 41.7,
+     "from_start_cm": [
+      2.92,
+      6.37,
+      9.3
+     ],
+     "off_direction_deg": [
+      1.31,
+      2.85,
+      4.04
+     ],
+     "from_its_line_cm": [
+      2.09,
+      3.28,
+      9.3
+     ],
+     "from_the_middle_line_cm": [
+      4.36,
+      10.44,
+      13.14
+     ]
+    },
+    {
+     "lap": 9,
+     "runs": 23,
+     "at_s": 45.1,
+     "from_start_cm": [
+      2.9,
+      8.79,
+      23.23
+     ],
+     "off_direction_deg": [
+      1.15,
+      2.85,
+      4.02
+     ],
+     "from_its_line_cm": [
+      1.72,
+      3.46,
+      22.31
+     ],
+     "from_the_middle_line_cm": [
+      4.4,
+      10.28,
+      24.22
+     ]
+    },
+    {
+     "lap": 10,
+     "runs": 23,
+     "at_s": 49.1,
+     "from_start_cm": [
+      3.08,
+      8.65,
+      24.61
+     ],
+     "off_direction_deg": [
+      0.99,
+      2.15,
+      3.96
+     ],
+     "from_its_line_cm": [
+      1.66,
+      5.04,
+      22.73
+     ],
+     "from_the_middle_line_cm": [
+      4.44,
+      10.92,
+      25.04
+     ]
+    },
+    {
+     "lap": 11,
+     "runs": 23,
+     "at_s": 53.6,
+     "from_start_cm": [
+      3.42,
+      9.57,
+      26.96
+     ],
+     "off_direction_deg": [
+      0.87,
+      1.93,
+      4.33
+     ],
+     "from_its_line_cm": [
+      1.91,
+      6.37,
+      25.35
+     ],
+     "from_the_middle_line_cm": [
+      4.35,
+      13.28,
+      27.61
+     ]
+    },
+    {
+     "lap": 12,
+     "runs": 23,
+     "at_s": 58.1,
+     "from_start_cm": [
+      3.42,
+      8.36,
+      26.84
+     ],
+     "off_direction_deg": [
+      1.0,
+      3.38,
+      4.92
+     ],
+     "from_its_line_cm": [
+      2.03,
+      5.74,
+      25.57
+     ],
+     "from_the_middle_line_cm": [
+      4.75,
+      12.14,
+      27.68
+     ]
+    },
+    {
+     "lap": 13,
+     "runs": 23,
+     "at_s": 62.5,
+     "from_start_cm": [
+      3.42,
+      8.71,
+      27.97
+     ],
+     "off_direction_deg": [
+      1.31,
+      2.91,
+      4.52
+     ],
+     "from_its_line_cm": [
+      2.37,
+      5.68,
+      26.13
+     ],
+     "from_the_middle_line_cm": [
+      4.25,
+      12.81,
+      28.49
+     ]
+    },
+    {
+     "lap": 14,
+     "runs": 23,
+     "at_s": 66.2,
+     "from_start_cm": [
+      3.69,
+      8.98,
+      28.41
+     ],
+     "off_direction_deg": [
+      0.87,
+      2.31,
+      5.06
+     ],
+     "from_its_line_cm": [
+      2.32,
+      6.8,
+      26.07
+     ],
+     "from_the_middle_line_cm": [
+      5.89,
+      12.7,
+      28.61
+     ]
+    },
+    {
+     "lap": 15,
+     "runs": 23,
+     "at_s": 70.7,
+     "from_start_cm": [
+      3.79,
+      9.94,
+      29.1
+     ],
+     "off_direction_deg": [
+      1.39,
+      3.54,
+      4.62
+     ],
+     "from_its_line_cm": [
+      2.32,
+      7.42,
+      27.23
+     ],
+     "from_the_middle_line_cm": [
+      4.91,
+      12.47,
+      29.62
+     ]
+    },
+    {
+     "lap": 16,
+     "runs": 23,
+     "at_s": 74.8,
+     "from_start_cm": [
+      3.75,
+      8.64,
+      27.47
+     ],
+     "off_direction_deg": [
+      1.07,
+      3.44,
+      4.73
+     ],
+     "from_its_line_cm": [
+      2.27,
+      7.15,
+      25.74
+     ],
+     "from_the_middle_line_cm": [
+      4.48,
+      12.36,
+      28.05
+     ]
+    }
+   ],
+   "furthest_from_the_middle_line_cm": [
+    7.03,
+    14.55,
+    30.01
+   ],
+   "furthest_from_its_line_cm": [
+    3.07,
+    8.72,
+    27.62
+   ],
+   "quarter_turns": {
+    "n": 345,
+    "clean": 273,
+    "seconds": [
+     1.2,
+     2.52,
+     16.4
+    ],
+    "wrong_way_deg": [
+     0.33,
+     4.35,
+     11.49
+    ]
+   }
+  },
+  "Flight 4: out and back, fast": {
+   "robots": 24,
+   "whole": 22,
+   "seconds": 283,
+   "walls_touched": 14,
+   "wheels_spent_in_a_drive": 25,
+   "broke_off": [
+    "robot 70016: stopped in step 1 of 44, reason 0",
+    "robot 70017: stopped in step 28 of 44, reason 1"
+   ],
+   "home_cm": [
+    2.94,
+    5.01,
+    15.29
+   ],
+   "laps": [
+    {
+     "lap": 1,
+     "runs": 23,
+     "at_s": 39.3,
+     "from_start_cm": [
+      2.99,
+      15.62,
+      109.54
+     ],
+     "off_direction_deg": [
+      1.38,
+      2.55,
+      2.65
+     ],
+     "from_its_line_cm": [
+      1.04,
+      3.08,
+      8.46
+     ],
+     "from_the_middle_line_cm": [
+      2.31,
+      10.36,
+      16.63
+     ]
+    },
+    {
+     "lap": 2,
+     "runs": 23,
+     "at_s": 80.1,
+     "from_start_cm": [
+      3.49,
+      15.16,
+      103.69
+     ],
+     "off_direction_deg": [
+      1.09,
+      4.35,
+      5.32
+     ],
+     "from_its_line_cm": [
+      1.6,
+      5.45,
+      11.52
+     ],
+     "from_the_middle_line_cm": [
+      4.19,
+      10.95,
+      17.14
+     ]
+    },
+    {
+     "lap": 3,
+     "runs": 23,
+     "at_s": 111.0,
+     "from_start_cm": [
+      4.01,
+      39.39,
+      154.08
+     ],
+     "off_direction_deg": [
+      1.25,
+      3.44,
+      7.47
+     ],
+     "from_its_line_cm": [
+      1.03,
+      3.6,
+      7.79
+     ],
+     "from_the_middle_line_cm": [
+      2.9,
+      9.68,
+      23.42
+     ]
+    },
+    {
+     "lap": 4,
+     "runs": 23,
+     "at_s": 147.2,
+     "from_start_cm": [
+      3.88,
+      47.49,
+      185.44
+     ],
+     "off_direction_deg": [
+      1.87,
+      4.69,
+      9.8
+     ],
+     "from_its_line_cm": [
+      1.43,
+      2.84,
+      9.13
+     ],
+     "from_the_middle_line_cm": [
+      2.64,
+      10.42,
+      27.79
+     ]
+    },
+    {
+     "lap": 5,
+     "runs": 23,
+     "at_s": 180.5,
+     "from_start_cm": [
+      4.02,
+      50.67,
+      228.04
+     ],
+     "off_direction_deg": [
+      2.43,
+      5.22,
+      10.14
+     ],
+     "from_its_line_cm": [
+      1.26,
+      3.86,
+      4.94
+     ],
+     "from_the_middle_line_cm": [
+      3.54,
+      9.64,
+      35.82
+     ]
+    },
+    {
+     "lap": 6,
+     "runs": 22,
+     "at_s": 213.0,
+     "from_start_cm": [
+      4.43,
+      34.72,
+      83.44
+     ],
+     "off_direction_deg": [
+      2.23,
+      5.84,
+      12.56
+     ],
+     "from_its_line_cm": [
+      1.78,
+      4.38,
+      10.75
+     ],
+     "from_the_middle_line_cm": [
+      3.73,
+      8.63,
+      11.36
+     ]
+    },
+    {
+     "lap": 7,
+     "runs": 22,
+     "at_s": 242.2,
+     "from_start_cm": [
+      5.45,
+      33.68,
+      99.84
+     ],
+     "off_direction_deg": [
+      2.23,
+      7.83,
+      14.54
+     ],
+     "from_its_line_cm": [
+      1.65,
+      6.51,
+      9.35
+     ],
+     "from_the_middle_line_cm": [
+      3.92,
+      10.41,
+      15.37
+     ]
+    },
+    {
+     "lap": 8,
+     "runs": 22,
+     "at_s": 278.5,
+     "from_start_cm": [
+      4.59,
+      43.28,
+      88.42
+     ],
+     "off_direction_deg": [
+      3.17,
+      9.55,
+      15.33
+     ],
+     "from_its_line_cm": [
+      2.83,
+      5.57,
+      17.37
+     ],
+     "from_the_middle_line_cm": [
+      4.84,
+      10.48,
+      11.79
+     ]
+    }
+   ],
+   "furthest_from_the_middle_line_cm": [
+    12.25,
+    25.99,
+    36.38
+   ],
+   "furthest_from_its_line_cm": [
+    4.91,
+    9.84,
+    18.2
+   ],
+   "drives_by_distance": {
+    "n": 344,
+    "beyond_cm": [
+     1.6,
+     3.9,
+     7.3
+    ],
+    "short_cm_at_most": 1.2
+   },
+   "other_turns": {
+    "n": 340,
+    "arrived": 321,
+    "seconds": [
+     3.96,
+     17.24,
+     36.64
+    ],
+    "sweeps": 1.46
+   }
+  },
+  "Flight 4: half and full turns": {
+   "robots": 24,
+   "whole": 23,
+   "seconds": 83,
+   "walls_touched": 0,
+   "wheels_spent_in_a_drive": 0,
+   "broke_off": [
+    "robot 70017: stopped in step 1 of 20, reason 1"
+   ],
+   "home_cm": [
+    1.32,
+    2.9,
+    3.58
+   ],
+   "laps": [
+    {
+     "lap": 1,
+     "runs": 23,
+     "at_s": 12.8,
+     "from_start_cm": [
+      1.56,
+      4.66,
+      10.93
+     ],
+     "off_direction_deg": [
+      1.49,
+      2.55,
+      3.51
+     ],
+     "from_its_line_cm": [
+      1.06,
+      1.91,
+      4.3
+     ],
+     "from_the_middle_line_cm": [
+      5.76,
+      8.78,
+      10.56
+     ]
+    },
+    {
+     "lap": 2,
+     "runs": 23,
+     "at_s": 18.0,
+     "from_start_cm": [
+      2.08,
+      6.83,
+      24.07
+     ],
+     "off_direction_deg": [
+      1.06,
+      2.22,
+      2.69
+     ],
+     "from_its_line_cm": [
+      1.52,
+      4.5,
+      7.14
+     ],
+     "from_the_middle_line_cm": [
+      5.09,
+      7.48,
+      9.09
+     ]
+    },
+    {
+     "lap": 3,
+     "runs": 23,
+     "at_s": 29.6,
+     "from_start_cm": [
+      2.78,
+      8.49,
+      32.57
+     ],
+     "off_direction_deg": [
+      1.12,
+      2.43,
+      3.93
+     ],
+     "from_its_line_cm": [
+      1.47,
+      4.5,
+      10.86
+     ],
+     "from_the_middle_line_cm": [
+      5.96,
+      9.21,
+      10.48
+     ]
+    },
+    {
+     "lap": 4,
+     "runs": 23,
+     "at_s": 38.8,
+     "from_start_cm": [
+      4.53,
+      9.79,
+      31.66
+     ],
+     "off_direction_deg": [
+      1.52,
+      2.38,
+      3.14
+     ],
+     "from_its_line_cm": [
+      1.36,
+      3.71,
+      11.01
+     ],
+     "from_the_middle_line_cm": [
+      5.51,
+      9.37,
+      10.53
+     ]
+    },
+    {
+     "lap": 5,
+     "runs": 23,
+     "at_s": 44.8,
+     "from_start_cm": [
+      4.53,
+      16.6,
+      29.85
+     ],
+     "off_direction_deg": [
+      1.48,
+      2.55,
+      3.17
+     ],
+     "from_its_line_cm": [
+      1.6,
+      4.11,
+      10.83
+     ],
+     "from_the_middle_line_cm": [
+      5.95,
+      9.34,
+      13.13
+     ]
+    },
+    {
+     "lap": 6,
+     "runs": 23,
+     "at_s": 50.2,
+     "from_start_cm": [
+      5.9,
+      10.3,
+      30.95
+     ],
+     "off_direction_deg": [
+      1.41,
+      2.72,
+      3.35
+     ],
+     "from_its_line_cm": [
+      1.61,
+      5.62,
+      10.49
+     ],
+     "from_the_middle_line_cm": [
+      5.7,
+      9.63,
+      11.44
+     ]
+    },
+    {
+     "lap": 7,
+     "runs": 23,
+     "at_s": 60.3,
+     "from_start_cm": [
+      5.78,
+      11.79,
+      20.13
+     ],
+     "off_direction_deg": [
+      1.49,
+      3.41,
+      4.74
+     ],
+     "from_its_line_cm": [
+      1.43,
+      5.16,
+      7.82
+     ],
+     "from_the_middle_line_cm": [
+      5.59,
+      9.4,
+      12.17
+     ]
+    },
+    {
+     "lap": 8,
+     "runs": 23,
+     "at_s": 69.5,
+     "from_start_cm": [
+      5.65,
+      11.38,
+      22.98
+     ],
+     "off_direction_deg": [
+      1.71,
+      3.29,
+      5.32
+     ],
+     "from_its_line_cm": [
+      0.88,
+      7.04,
+      11.48
+     ],
+     "from_the_middle_line_cm": [
+      6.08,
+      10.11,
+      15.11
+     ]
+    }
+   ],
+   "furthest_from_the_middle_line_cm": [
+    7.38,
+    11.23,
+    15.32
+   ],
+   "furthest_from_its_line_cm": [
+    2.15,
+    7.92,
+    12.04
+   ],
+   "other_turns": {
+    "n": 161,
+    "arrived": 161,
+    "seconds": [
+     3.88,
+     9.44,
+     20.84
+    ],
+    "sweeps": 1.8
+   }
+  },
+  "Flight 4: the wall": {
+   "robots": 24,
+   "whole": 24,
+   "seconds": 144,
+   "walls_touched": 130,
+   "wheels_spent_in_a_drive": 26,
+   "broke_off": [],
+   "home_cm": [
+    2.24,
+    4.35,
+    216.19
+   ],
+   "laps": [
+    {
+     "lap": 1,
+     "runs": 24,
+     "at_s": 38.8,
+     "from_start_cm": [
+      1.78,
+      3.47,
+      80.6
+     ],
+     "off_direction_deg": [
+      0.7,
+      2.22,
+      3.03
+     ],
+     "from_its_line_cm": [
+      0.41,
+      1.27,
+      2.13
+     ],
+     "from_the_middle_line_cm": [
+      4.89,
+      9.54,
+      10.02
+     ]
+    },
+    {
+     "lap": 2,
+     "runs": 24,
+     "at_s": 72.8,
+     "from_start_cm": [
+      2.08,
+      3.34,
+      141.59
+     ],
+     "off_direction_deg": [
+      0.82,
+      2.71,
+      4.02
+     ],
+     "from_its_line_cm": [
+      0.89,
+      2.02,
+      2.94
+     ],
+     "from_the_middle_line_cm": [
+      4.21,
+      10.03,
+      16.08
+     ]
+    },
+    {
+     "lap": 3,
+     "runs": 24,
+     "at_s": 105.0,
+     "from_start_cm": [
+      2.08,
+      3.18,
+      165.27
+     ],
+     "off_direction_deg": [
+      1.67,
+      3.06,
+      4.95
+     ],
+     "from_its_line_cm": [
+      0.78,
+      2.59,
+      3.84
+     ],
+     "from_the_middle_line_cm": [
+      4.69,
+      10.23,
+      19.67
+     ]
+    },
+    {
+     "lap": 4,
+     "runs": 24,
+     "at_s": 138.8,
+     "from_start_cm": [
+      2.22,
+      4.82,
+      217.64
+     ],
+     "off_direction_deg": [
+      1.51,
+      3.96,
+      4.96
+     ],
+     "from_its_line_cm": [
+      1.06,
+      3.33,
+      4.23
+     ],
+     "from_the_middle_line_cm": [
+      4.13,
+      10.53,
+      27.98
+     ]
+    }
+   ],
+   "furthest_from_the_middle_line_cm": [
+    10.97,
+    19.6,
+    31.92
+   ],
+   "furthest_from_its_line_cm": [
+    2.71,
+    5.4,
+    5.71
+   ]
+  }
+ }
+}

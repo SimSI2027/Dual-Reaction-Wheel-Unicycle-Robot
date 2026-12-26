@@ -48,7 +48,7 @@ node web/look.mjs
 - **Recordings**: four runs of flight 2 (the firmware's fast data, 25 readings a second, each with its own time and the motor commands) and the demo page's six. Between two readings the picture stands; a wheel turns on at the speed last read.
 - **`look.mjs app`** uses it as a visitor: within ten seconds let go and standing; keys, pad, mouse, touch; every button; both themes; every page on a desktop and on a phone with nothing wider than the screen; the line that says what is
   real in view on every page; a whole "Fly the day", flown again without a browser from the same seed with the same endings; no errors, nothing loaded from elsewhere. `?seed=7` gives the same run again.
-- **Not claimed**: the firmware in the page (the first of `versions.json`, the one that flies next: 2.7.0 since F11) has not flown on the real robot; the page says so in its always visible line. `build.py` refuses to build
+- **Not claimed**: the firmware in the page (the first of `versions.json`, the one that flies next: 2.9.0 since F13) has not flown on the real robot; the page says so in its always visible line. `build.py` refuses to build
   when the page's Firmware page does not name that version and its sum.
 - **Without WebGL** (F10) the page says so in one line and leaves the 3D picture out: the top view takes its place, and the wheels, the readings and every button work; `look.mjs app` plays it so.
 

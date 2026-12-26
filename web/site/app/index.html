@@ -63,7 +63,7 @@
   <a href="#settings" data-page="settings" class="last"><svg><use href="#i-settings"/></svg><span>Settings</span></a>
 </nav>
 
-<p class="truth" id="truth"><strong>Real:</strong> <span id="truth-real">the open firmware <span data-fw>2.7.0</span>, its own code, deciding every motor command.</span> <strong>Simulated:</strong> <span id="truth-sim">the robot's body (a model fitted to the real one's flights), the room and the hands. <span data-fw>2.7.0</span> has not flown on the real robot yet.</span></p>
+<p class="truth" id="truth"><strong>Real:</strong> <span id="truth-real">the open firmware <span data-fw>2.9.0</span>, its own code, deciding every motor command.</span> <strong>Simulated:</strong> <span id="truth-sim">the robot's body (a model fitted to the real one's flights), the room and the hands. <span data-fw>2.9.0</span> has not flown on the real robot yet.</span></p>
 
 <main id="main" tabindex="-1">
 
@@ -75,7 +75,7 @@
     <div class="device-text">
       <p class="device-name"><span class="subtitle">Simulated unicycle</span> <span class="pill safe" id="dash-link">Connected</span></p>
       <p class="secondary">Dual-reaction-wheel unicycle</p>
-      <p class="facts"><span>No Bluetooth: its firmware runs in this page</span><span id="dash-rate">Readings: every step of 5 ms</span><span id="dash-firmware">Open firmware <span data-fw>2.7.0</span></span></p>
+      <p class="facts"><span>No Bluetooth: its firmware runs in this page</span><span id="dash-rate">Readings: every step of 5 ms</span><span id="dash-firmware">Open firmware <span data-fw>2.9.0</span></span></p>
       <p class="secondary" id="dash-note">Its readings are here.</p>
     </div>
     <div class="device-buttons"><a class="button" href="#recordings">Recordings</a><a class="button accent" href="#drive">Drive</a></div>
@@ -287,13 +287,13 @@
   <h1>Firmware</h1>
   <p class="lead">The open firmware that runs behind this page, and what the real robot has.</p>
   <div class="card">
-    <p class="subtitle">Open firmware <span data-fw>2.7.0</span> <span class="pill demo">Runs in this page</span></p>
+    <p class="subtitle">Open firmware <span data-fw>2.9.0</span> <span class="pill demo">Runs in this page</span></p>
     <p>Its C files, unchanged, compiled to WebAssembly: the same code that is built for the robot's STM32F103. It takes a step every 5 ms, reads the model's sensors and encoders, and gets the same frames the app sends over Bluetooth.</p>
     <dl class="facts-list">
-      <dt>The chip's build</dt><dd>114,624 bytes</dd>
-      <dt>SHA-256</dt><dd class="mono wrap">47d4fa6b18339f7d95e3159626f6663fe0f9ea44254c091713f46697ba810a56</dd>
-      <dt>New in it</dt><dd>More room in the reaction wheels for a brisk turn, and less left in them after it; a drive by distance that steers back onto its line; "Come home" that stops at home. From 2.6.1: a turn that begins at once; a dash that makes its wheels ready. From 2.5.0: "Come home", a course it keeps, the soft turn, a wall felt</dd>
-      <dt>On the real robot</dt><dd><strong>Not yet.</strong> <span data-fw>2.7.0</span> is built and has not flown; the robot has 2.6.1, written for flight 3 on 25 December 2026.</dd>
+      <dt>The chip's build</dt><dd>116,732 bytes</dd>
+      <dt>SHA-256</dt><dd class="mono wrap">15a4dc75a3ac52a4010382fe7a720332257f9f6c7ad2297becd9b7a1f556fb55</dd>
+      <dt>New in it</dt><dd>It knows what is upright while it turns: the sensor's misfit, learnt from its own turns; a sweep planned at what a sweep cost on the robot, and the wheels let down further after it; a catch out of the hands that rolls a third as far. From 2.7.0: a drive by distance that steers back onto its line; "Come home" that stops at home. From 2.6.1: a turn that begins at once; a dash that makes its wheels ready. From 2.5.0: "Come home", a course it keeps, the soft turn, a wall felt</dd>
+      <dt>On the real robot</dt><dd><strong>Not yet.</strong> <span data-fw>2.9.0</span> is built and has not flown; the robot has 2.6.1, written for flight 3 on 25 December 2026.</dd>
     </dl>
   </div>
   <div class="card">
