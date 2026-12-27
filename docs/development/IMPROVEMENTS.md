@@ -32,7 +32,7 @@ State at 0.6.2: everything that needs no robot is done. The firmware rework (6) 
 | 14 | **Partly done (0.5.2).** README shortened. **Deferred - needs hands-on test.** Clips. Show the robots moving in the README | S, owner | Sonnet 5.5 |
 | 15 | **Done (0.5.2).** Toolkit: clear errors, and run from any folder | S | Sonnet 5.5 |
 | 16 | **Done (0.5.2).** Steadier and wider CI | M | Sonnet 5.5 |
-| 22 | **Open (the owner's order, 2026-12-26).** W2, the live demo app in the browser: every page of the Windows app, real flights to replay, show runs on the real firmware ([roadmap 2b](roadmap.md#2b-w2-the-live-demo-app-in-the-browser-the-owners-order-2026-12-26-never-to-be-forgotten)) | L | Opus |
+| 22 | **Built in F15 (the owner's order, 2026-12-26).** W2, the live demo app in the browser: every page of the Windows app, real flights to replay, show runs on the real firmware ([roadmap 2b](roadmap.md#2b-w2-the-live-demo-app-in-the-browser-the-owners-order-2026-12-26-built-in-f15)) | L | Opus |
 | | **Nice** | | |
 | 17 | **Done (0.5.2).** App messages that are not quite true | S | Sonnet 5.5 |
 | 18 | **Done (0.5.2).** Disarm after a long idle time | S | Opus 5.5 |

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 ED. MIT licence, see LICENSE.
 // Opens the page in a real browser (Chrome or Edge, without a window), uses it as a visitor would, and says what is wrong. No package needed.
-//   node web/look.mjs [address] [folder for pictures] [demo|app]      - for an address: the page as it was built here; - for the folder: no pictures
+//   node web/look.mjs [address] [folder for pictures] [demo|app, or one part: demo:two, app:desk, ...]      - for an address: the page as it was built here; - for the folder: no pictures
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -17,6 +17,25 @@ const wait = seconds => new Promise(done => setTimeout(done, seconds * 1000));
 
 let [, , address, pictures, part] = process.argv;
 if (pictures === '-') pictures = undefined;
+if (!part || part === 'app' || part === 'demo') {
+  // The parts do not depend on each other, each with a browser of its own: up to five side by side on a PC, one after the other on a build server, which has no graphics card.
+  const parts = ['demo:versions', 'app:pages', 'app:desk', 'demo:room', 'demo:two', 'app:phone', 'app:fly', 'app:tools', 'app:shows'].filter(name => !part || name.startsWith(part)), pressed = new Set();
+  const one = name => new Promise(done => {
+    const began = Date.now();
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), address || '-', pictures ?? '-', name], { stdio: ['ignore', 'pipe', 'inherit'] });
+    let said = '';
+    child.stdout.on('data', data => { said += data; });
+    child.on('close', code => { console.log(`---- ${name}, ${((Date.now() - began) / 1000).toFixed(0)} s\n${said.replace(/^BUTTONS .*\n/gm, '').trimEnd()}${code ? `\nFAIL ${name} ended with ${code}` : ''}`); done({ code, buttons: [...said.matchAll(/^BUTTONS (.*)$/gm)].map(m => JSON.parse(m[1])) }); });
+  });
+  const ends = [];
+  const worker = async () => { while (parts.length) ends.push(await one(parts.shift())); };
+  await Promise.all(Array.from({ length: process.env.CI ? 1 : 5 }, worker));
+  const all = new Set();
+  for (const { buttons } of ends) for (const b of buttons) { b.pressed.forEach(name => pressed.add(name)); b.all.forEach(name => all.add(name)); }
+  const left = [...all].filter(name => !pressed.has(name)), whole = part === 'demo' || (all.size > 100 && left.length === 0);
+  if (part !== 'demo') console.log(`${whole ? 'ok  ' : 'FAIL'} every one of the app page's ${all.size} buttons was pressed${left.length ? ', but not: ' + left.join(', ') : ''}`);
+  process.exit(whole && ends.every(e => e.code === 0) ? 0 : 1);
+}
 let server;
 if (!address || address === '-') {
   const base = '/robot/';                                // in a folder of the site, as on GitHub Pages
@@ -77,17 +96,17 @@ const key = (type, name) => send('Input.dispatchKeyEvent', { type, key: name, co
 // By the robot's own clock, not the PC's: a build server draws a few pictures a second.
 const until = async (code, most = 90) => { for (let i = 0; i < most * 5; i++) { if (await page(code)) return true; await wait(0.2); } return false; };
 // ---- the app in the browser (web/site/app) ------------------------------------------------------------------------------------------------------------------
-const PAGES = ['dashboard', 'drive', 'robot', 'telemetry', 'log', 'recordings', 'firmware', 'settings'];
+const PAGES = ['dashboard', 'drive', 'robot', 'telemetry', 'recordings', 'log', 'firmware', 'simulator', 'conductor', 'settings'];   // the Windows app's, in its order
+const BUTTONS = { pressed: [], all: [] };               // what this part pressed, and every button there is: added up over the parts
 const appPage = async () => {
   const home = `${address}app/`, app = code => page(code);
   // every button that is pressed is marked: at the end none may be left
   const NAME = `b => b.id || b.getAttribute('href') || (b.dataset.turn && 'turn ' + b.dataset.turn) || (b.dataset.drive && 'pad ' + b.dataset.drive) || b.getAttribute('aria-label') || b.textContent.trim()`;
-  const pressed = new Set();
-  const gather = async () => { for (const name of await page('[...(window.pressed ?? [])]') ?? []) pressed.add(name); };
+  const gather = async () => { for (const name of await page('[...(window.pressed ?? [])]') ?? []) if (!BUTTONS.pressed.includes(name)) BUTTONS.pressed.push(name); };
   const open = async (query = '') => {
     await gather();
     await send('Page.navigate', { url: `${home}${query}` });
-    for (let i = 0; i < 150 && await page('document.documentElement.dataset.ready') !== 'yes'; i++) await wait(0.2);
+    for (let i = 0; i < 150 && await page('document.documentElement?.dataset.ready') !== 'yes'; i++) await wait(0.2);
     await page(`(() => { const name = ${NAME}; const mark = event => { const b = event.target.closest('button, a.button, .pane a'); if (b) (window.pressed ??= new Set()).add(name(b)); };
       document.addEventListener('click', mark, true); document.addEventListener('pointerdown', mark, true); })()`);
   };
@@ -99,6 +118,11 @@ const appPage = async () => {
   const click = async selector => {
     let at = await spot(selector);
     for (let i = 0; i < 10 && at && (at.off || !at.shown); i++) { await wait(0.1); at = await spot(selector); }   // a button comes on with the next picture
+    for (let i = 0, last = null; i < 10 && at && (last === null || last.x !== at.x || last.y !== at.y); i++) {    // and it is pressed where it stays: a new text above it moves it with the next picture
+      last = at;
+      await page('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))');
+      at = await spot(selector);
+    }
     if (!at || !at.shown || !at.hit || at.off) return false;
     await mouse('mousePressed', at);
     await mouse('mouseReleased', at);
@@ -120,9 +144,11 @@ const appPage = async () => {
   };
   const skip = async (seconds, code) => { for (let done = 0; done < seconds; done += 10) { await app('app.skip(10)'); if (code && await app(code)) return true; } return code ? app(code) : true; };
 
-  // 1. A visitor's first ten seconds, on a desktop, dark.
   await screen(1280, 840);
   await theme('dark');
+  let at;
+  if (part === 'app:desk') {
+  // 1. A visitor's first ten seconds, on a desktop, dark.
   const began = Date.now();
   await open('?seed=7');
   check(await page('document.documentElement.dataset.ready') === 'yes', `the app page is there: ${home}`);
@@ -146,7 +172,7 @@ const appPage = async () => {
   await picture('app-running-dark');
 
   // 2. Drive and turn: the keyboard, the pad by mouse; a push; Space.
-  let at = await app('app.session.place.x');
+  at = await app('app.session.place.x');
   await key('keyDown', 'ArrowUp');
   await until(`app.session.place.x > ${at} + 0.25`, 20);
   check(await app('app.robot.direction === 270 && document.querySelector(\'[data-drive="forward"]\').classList.contains("held")'), 'the up arrow drives it forward, and the pad shows the key');
@@ -231,7 +257,12 @@ const appPage = async () => {
     check(await until('app.session.phase === "down"', 5), `${name} stops it`);
   }
 
+  }
+  if (part === 'app:pages') {
   // 5. Every page, dark and light, and what each shows.
+  await open('?seed=8');
+  await press('Escape', 'Escape', 27);
+  await until('app.session.phase === "down"', 5);
   for (const name of PAGES) {
     check(await click(`.pane a[data-page="${name}"]`) && await until(`app.page === "${name}"`, 3), `the page ${name} opens`);
     await wait(0.4);
@@ -294,12 +325,19 @@ const appPage = async () => {
   // 7. Recordings: every run of the data pack plays; flight 2 with its wall.
   await click('.pane a[data-page="recordings"]');
   const runs = await app('app.runs.map(r => r.id)');
-  check(runs.includes('f2-wall') && runs.includes('f2-roam') && runs.length >= 8, `${runs.length} recordings are there, flight 2 among them`);
+  check(runs.includes('f2-wall') && runs.includes('f2-roam') && runs.filter(r => r.startsWith('f4-')).length === 6 && runs.length === 16, `${runs.length} recordings are there: flight 4's six runs, flight 2's four and six older ones`);
   for (const run of runs) {
     check(await click(`.record[data-run="${run}"] button`) && await until(`app.replay?.spec.id === "${run}"`, 10), `the run "${run}" can be replayed`);
     await app('app.replay.seek(app.replay.spec.on[1] - 1.5)');
     await wait(0.6);
     check(await app('Number.isFinite(app.replay.turnsNow()[0]) && app.replay.index > 0'), 'and plays');
+    const slots = await page('[...document.querySelectorAll("#box-slots button")].map(b => b.textContent)');
+    if (run.startsWith('f4-')) {
+      let drawnSlots = 0;
+      for (let i = 0; i < slots.length; i++) if (await click(`#box-slots button:nth-child(${i + 1})`) && await page('/[1-9]\\d+ records/.test(document.getElementById("box-text").textContent)')) drawnSlots++;
+      check(slots.length >= 3 && drawnSlots === slots.length, `its black box shows ${slots.join(', ')}`);
+      if (run === 'f4-again') { await page('document.getElementById("box").scrollIntoView({ block: "center" })'); await wait(0.4); await picture('app-black-box-dark'); }
+    } else check(slots.length === 0 && await page('document.getElementById("box").hidden'), 'and has no black box to show');
   }
   check(await click(`.record[data-run="f2-wall"] button`) && await until('app.replay?.spec.id === "f2-wall"', 10), 'flight 2, the run that met a wall');
   await app('app.replay.seek(60)');
@@ -324,9 +362,25 @@ const appPage = async () => {
   await until('app.replay?.spec.id === "f2-roam"', 10);
   check(await click('#replay-end') && await app('app.replay === null'), 'and so does "End the replay"');
 
-  // 8. A whole "Fly the day": in the page, and once more without a browser from the same seed.
+  }
+  if (part === 'app:fly') {
+  // 8. A whole "Fly the day": the sentence, the checklist, four runs; and once more without a browser from the same seed.
   await open('?seed=11');
-  check(await click('#fly') && await app('app.session.flight !== null'), '"Fly the day" can be pressed');
+  check(await click('#fly') && await page('document.getElementById("day-dialog").open') && await app('app.session.flight === null'), '"Fly the day" asks for the day\'s sentence first');
+  await picture('app-day-dialog-dark');
+  check(await page('document.getElementById("day-ok").disabled') && await click('#day-cancel') && !await page('document.getElementById("day-dialog").open'), 'without it nothing can be approved, and it can be cancelled');
+  await click('#fly');
+  await send('Input.insertText', { text: 'I approve the flight day for tomorrow' });
+  check(await until('/letter for letter/.test(document.getElementById("day-hint").textContent)', 3) && await page('document.getElementById("day-ok").disabled'), 'another sentence is not taken');
+  check(await click('#day-fill') && await click('#day-ok') && await page('document.getElementById("arm-dialog").open'), 'the sentence of today is, and the arming checklist follows');
+  await wait(0.3);
+  await fits('the arming dialog');
+  await picture('app-arm-dialog-dark');
+  const points = await page('document.querySelectorAll("#arm-confirm input").length');
+  let early = false;
+  for (let i = 1; i <= points; i++) { early ||= !await page('document.getElementById("arm-ok").disabled'); await click(`#arm-confirm label:nth-child(${i}) input`); }
+  check(points === 7 && !early && await until('!document.getElementById("arm-ok").disabled', 3), `it can be armed only once all ${points} points are confirmed, the lost link's two among them`);
+  check(await click('#arm-ok') && await app('app.session.flight !== null'), 'and then the flight begins');
   check(await until('app.session.phase === "running" && app.session.pattern !== null', 30), `the simulated owner arms, stands it up and lets go: "${await app('app.session.said.at(-1)?.text')}"`);
   check(await app('!document.getElementById("end-flight").hidden && !app.session.letGo()'), 'in a flight the visitor cannot let go, and "End the flight" is there');
   await picture('app-flight-dark');
@@ -335,27 +389,153 @@ const appPage = async () => {
   const fps = await page('new Promise(done => { let n = 0; const began = performance.now(); const count = () => { n++; performance.now() - began < 2000 ? requestAnimationFrame(count) : done(n / 2); }; count(); })');
   console.log(`     ${fps.toFixed(0)} pictures a second here, four times faster than real time`);
   await click('#fast');
-  await skip(500, 'app.session.flight.at >= 3 && app.session.phase === "running" && app.session.pattern?.at >= 6');
+  await skip(200, 'app.session.flight.at === 1 && app.session.phase === "running"');
+  for (let i = 0; i < 400 && !await app('app.session.gap !== null && app.session.clock - app.session.gap.since > 2'); i++) await app('app.skip(0.5)');
+  await wait(0.4);
+  check(await app('app.session.gap !== null && app.robot.running') && /No readings/.test(await page('document.querySelector(".health-text").textContent')), 'in "the link" the app drops its own link, the robot balances on, and the page says that no reading arrives');
+  await picture('app-flight-link-dark');
+  await skip(500, 'app.session.flight.at >= 2 && app.session.phase === "running" && app.session.pattern?.at >= 6');
   await wait(0.5);
-  await picture('app-flight-roam-dark');
+  await picture('app-flight-laps-dark');
   await page('document.getElementById("run-panel").scrollIntoView({ block: "center" })');
   await wait(0.4);
   await picture('app-flight-run-dark');
   check(await skip(900, 'app.session.flight === null'), `the flight comes to its end: "${await app('app.session.flightNote')}"`);
   const flown = await app('({ note: app.session.flightNote, said: app.session.said.map(s => s.text), ends: app.session.journal.filter(e => /stopped it|refused|Come home$/.test(e.title)).map(e => e.title + ": " + e.detail) })');
+  const drops = await app('app.session.journal.filter(e => e.title === "The app drops its own link").length');
+  check(/4 of 4 runs whole/.test(flown.note) && drops === 4, `all four runs are whole, and the app dropped its link ${drops} times`);
   check(/its list is flown/.test(flown.note) && flown.said.at(-1) === 'The flight is flown.', `with the app's own words: "${flown.said.slice(-3).join('" "')}"`);
   await wait(0.5);
   await picture('app-flight-flown-dark');
   {
-    const { Session, seeded } = await import('./site/app/session.js');
+    const { Session, seeded, sentenceFor } = await import('./site/app/session.js');
     const robot = await load(readFileSync(join(DIST, 'robot.wasm')), JSON.parse(readFileSync(join(DIST, 'plant.json')))), again = new Session(robot, seeded(11));
-    again.beginFlight();
+    again.approve(sentenceFor(new Date()));
+    again.beginFlight({ confirmed: true });
     while (again.flight && again.clock < 2000) again.advance(1);
     const ends = again.journal.filter(e => /stopped it|refused|Come home$/.test(e.title)).map(e => `${e.title}: ${e.detail}`);
     check(again.flightNote === flown.note && JSON.stringify(ends) === JSON.stringify(flown.ends), `flown again without a browser, from the same seed: the same ${ends.length} endings, to the tenth of a second (${again.flightNote})`);
   }
-  check(await click('#fly') && await until('!document.getElementById("end-flight").hidden', 3) && await click('#end-flight') && await app('app.session.flight === null'), '"End the flight" ends a flight');
+  check(await click('#fly') && await page('document.getElementById("arm-dialog").open') && await click('#arm-all') && await click('#arm-ok'), 'the second flight of the day asks for the checklist only');
+  check(await until('!document.getElementById("end-flight").hidden', 3) && await click('#end-flight') && await app('app.session.flight === null'), '"End the flight" ends a flight');
 
+  }
+  if (part === 'app:shows') {
+  // 8b. The shows: orders the firmware takes, and every picture a step it took; each ends standing at home.
+  await open('?seed=21');
+  for (const show of ['square', 'dance', 'eight']) {
+    await until('!document.getElementById("show-square").disabled', 10);
+    check(await click(`#show-${show}`) && await until('app.session.pattern !== null', 30), `the show "${show}" begins`);
+    const from = await app('app.session.journal.length');
+    await app('app.skip(12)');
+    await wait(0.3);
+    const seen = await page(`new Promise(done => { let n = 0, worst = 0; const look = () => { const { body } = app.scene; worst = Math.max(worst, Math.abs(body.rotation.y * 180 / Math.PI - app.session.place.faces)); ++n < 30 ? requestAnimationFrame(look) : done(worst); }; requestAnimationFrame(look); })`);
+    await skip(show === 'eight' ? 45 : 20);
+    await wait(0.4);
+    await picture(`app-show-${show}-dark`);
+    await skip(300, 'app.session.pattern === null');
+    await app('app.skip(3)');
+    const end = await app('({ ...app.session.truth, on: app.robot.running, note: app.session.patternNote, walls: app.session.wallHits })');
+    const orders = await app(`[...new Set(app.session.journal.slice(${from}).filter(e => e.severity === 'tx').map(e => e.title))]`);
+    check(seen < 1e-9 && orders.every(o => ['Sent: turn', 'Sent: drive by distance', 'Sent: come home', 'Sent: laws', 'Sent: released'].includes(o)), `every picture is a step the firmware took, and it was sent only: ${orders.map(o => o.slice(6)).join(', ')}`);
+    check(end.on && end.away < 0.15 && Math.abs(end.off) < 6 && end.walls === 0, `it ends standing, ${(100 * end.away).toFixed(0)} cm and ${Math.abs(end.off).toFixed(1)}° from where it began, no wall touched`);
+  }
+
+  // 8c. The link, taken away by the visitor.
+  check(await click('#lose-link') && await app('app.session.gap !== null'), '"Lose the link" takes it away');
+  const heardNothing = await app('app.session.frames');
+  await app('app.skip(5)');
+  await wait(0.4);
+  check(await app(`app.robot.running && (app.robot.flags & 32768) !== 0 && app.session.frames === ${heardNothing}`), 'nothing is sent any more; its firmware says that it holds its place, and it stands');
+  await page('document.getElementById("shows").scrollIntoView({ block: "center" })');
+  await wait(0.3);
+  await picture('app-link-lost-dark');
+  check(await click('#lose-link') && await app('app.session.gap === null && app.robot.running'), 'the same button gives it back, and the run goes on');
+  await app('app.skip(3)');
+  await click('#lose-link');
+  await app('app.skip(3)');
+  await press(' ', 'Space', 32, ' ');
+  check(await app('app.robot.running && app.session.gap?.stopKept === "Space"'), 'Space without a link: the stop is kept, and the robot still stands');
+  check(await click('#lose-link') && await until('app.session.phase === "down" && !app.robot.running', 5) && /kept/.test(await app('app.session.outcome.why')), 'it goes out first when the link is back');
+  await click('#let-go');
+  await click('#let-go');
+  await until('app.session.phase === "running" && app.session.ran > 2', 30);
+  await click('#lose-link');
+  await app('app.skip(58)');
+  const lasted = await app('app.robot.running');
+  await app('app.skip(8)');
+  check(lasted && await app('!app.robot.running && app.robot.reason === 7') && /63 seconds/.test(await app('app.session.outcome.why')), `left alone it stands for a minute and more, then its motors go off: "${await app('app.session.outcome.why')}"`);
+
+  }
+  if (part === 'app:tools') {
+  // 8d. The Simulator: hands, the switch, faults.
+  await open('?seed=22');
+  await click('.pane a[data-page="simulator"]');
+  await click('#sim-down');
+  const sim = () => page('document.getElementById("sim-said").textContent');
+  await app('app.skip(3)');
+  check(await click('#sim-power') && await app('!app.robot.powered') && await click('#sim-power') && await app('app.robot.powered'), 'the simulated robot can be switched off and on');
+  check(await click('#sim-button') && (await app('app.skip(2)'), await app('!app.robot.running && app.robot.reason >= 20')), 'lying, its own start button is refused by its firmware');
+  check(await click('#sim-point') && await app('app.session.phase === "held"') && await click('#sim-button') && await until('app.session.phase === "running"', 20), 'held at its balance point, its own button starts it');
+  check(await click('#sim-link-4') && await app('app.session.gap !== null') && (await app('app.skip(6)'), await app('app.session.gap === null && app.robot.running')), 'the link dropped for 4 s: it stands, and the link is back');
+  for (const fault of ['#sim-drop', '#sim-garble', '#sim-blind']) { await click(fault); await app('app.skip(4)'); check(await app('app.robot.running && app.session.phase === "running"'), `${fault}: "${await sim()}" The run goes on`); }
+  check(await click('#sim-empty') && (await app('app.skip(8)'), await app('!app.robot.running && app.robot.reason === 2')), 'an empty battery: its own firmware stops it');
+  check(await click('#sim-low') && await click('#sim-tilt') && await click('#sim-go') && /below 23.1/.test(await sim()) && await app('app.session.phase === "held"'), `a low one: the app does not start it ("${await sim()}")`);
+  check(await click('#sim-full') && await click('#sim-go') && await until('app.session.phase === "running" && app.session.ran > 3', 20) && await app('app.robot.running'), 'charged, and 3° to the side: it is caught');
+  await wait(0.3);
+  await picture('app-simulator-running-dark');
+  check(await click('#sim-tip') && (await app('app.skip(4)'), await app('!app.robot.running && app.session.phase === "down"')), 'tipped over it falls, and its motors go off');
+  check(await click('#sim-point') && await click('#sim-down') && (await app('app.skip(4)'), await app('app.session.lean.some(v => Math.abs(v) > 45)')), 'and hands can lay it down');
+
+  // 8e. The test conductor leads through a whole test, with the simulated hands; it never arms or starts by itself.
+  await click('.pane a[data-page="conductor"]');
+  const tests = await page('[...document.querySelectorAll("[data-test]")].map(b => b.dataset.test)');
+  for (const test of tests) check(await click(`[data-test="${test}"]`) && await until('!document.getElementById("conduct").hidden', 3), `the test "${test}" begins: "${await page('document.getElementById("test-say").textContent')}"`);
+  await click('[data-test="bench-c"]');                            // a list in which no step goes on by itself: "back" has nothing to race
+  for (const word of ['angle', 'wheels', 'status', 'repeat', 'skip', 'back']) await click(`[data-word="${word}"]`);
+  check(await app('app.conductor.at === 0'), 'its words are taken: angle, wheels, status, repeat, skip, back');
+  await click('[data-test="u2"]');
+  await wait(0.3);
+  await picture('app-conductor-test-dark');
+  let steps = 0, armedByItself = false;
+  for (; steps < 60 && await app('app.conductor.step !== null'); steps++) {
+    const { check: what, at } = await app('({ check: app.conductor.step.check ?? null, at: app.conductor.at })');
+    if (what === 'armed') {
+      armedByItself ||= await app('!!app.session.confirmed');
+      await click('#test-hands');
+      if (await page('document.getElementById("arm-dialog").open')) { await click('#arm-all'); await click('#arm-ok'); }
+    } else if (what) await click('#test-hands');
+    await app('app.skip(7)');
+    await wait(0.1);
+    if (await app(`app.conductor.step !== null && app.conductor.at === ${at}`)) await click('[data-word="ready"]');
+  }
+  check(!armedByItself && await app('app.conductor.result !== null && app.conductor.result.done === app.conductor.result.of') && await until('/12 of 12 steps done/.test(document.getElementById("test-result-text").textContent)', 3), `U2 is led to its end in ${steps} looks: "${await page('document.getElementById("test-result-text").textContent')}"`);
+  await wait(0.3);
+  await picture('app-conductor-done-dark');
+  await click('[data-test="lying"]');
+  check(await click('#test-end') && await until('document.getElementById("conduct").hidden', 3), 'a test can be ended');
+  await click('.pane a[data-page="recordings"]');
+  check(await until('app.session.runs.length >= 3 && document.querySelectorAll("#own-runs tbody tr").length === app.session.runs.length', 3), 'the Recordings page lists this visit\'s simulated runs');
+
+  // 8f. Another firmware on the simulated robot, and what it lacks.
+  await click('.pane a[data-page="firmware"]');
+  const others = await page('[...document.querySelectorAll("[data-version]")].map(b => b.dataset.version)');
+  for (const version of [...others.slice(1), others[0], '2.9.0']) check(await click(`[data-version="${version}"]`) && await until(`app.session.version === "${version}" && document.querySelector('[data-version="${version}"]').disabled`, 10), `${version} can be put on the simulated robot`);
+  check(/holding its place/.test(await page('document.getElementById("fw-note").textContent')) && /2\.9\.0 flew on the real robot on 26 December 2026/.test(await page('document.getElementById("truth").textContent')), 'the page says what 2.9.0 lacks, and that it is the one that flew');
+  await picture('app-firmware-290-dark');
+  await click('.pane a[data-page="drive"]');
+  await click('#let-go');
+  await until('app.session.phase === "running" && app.session.ran > 3', 30);
+  await click('#lose-link');
+  await app('app.skip(4)');
+  check(await app('!app.robot.running && app.session.phase === "down"'), `with 2.9.0 a lost link ends it: "${await app('app.session.outcome.why')}"`);
+  await click('#arm');
+  check(await page('document.getElementById("arm-dialog").open') && await click('#arm-cancel') && !await page('document.getElementById("arm-dialog").open'), '"Arm…" shows the checklist, and it can be cancelled');
+  await click('.pane a[data-page="settings"]');
+  check(await click('#supervised') && await app('!app.session.supervised && app.session.blocked !== null') && await click('#supervised') && await app('app.session.supervised'), 'without supervised verification the app starts nothing');
+
+  }
+  if (part === 'app:desk') {
   // 9. By keyboard alone.
   await open('?seed=5');
   let reached = false;
@@ -376,6 +556,8 @@ const appPage = async () => {
   check(await until('/reduced motion/.test(document.getElementById("motion-note").textContent)', 5), 'with reduced motion the page says that nothing turns in the wheel drawing');
   await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
 
+  }
+  if (part === 'app:phone') {
   // 11. A phone: every page, by touch.
   await screen(390, 844, true);
   await open('?seed=3');
@@ -414,6 +596,16 @@ const appPage = async () => {
     await fits(`a phone with a wider font, ${name}`);
   }
   await picture('app-phone-wide-font');
+  await page('location.hash = "drive"');
+  await press('Escape', 'Escape', 27);
+  await until('app.session.phase === "down"', 5);
+  for (const [open1, box] of [['#arm', 'arm'], ['#fly', 'day']]) {
+    await click(open1);
+    await wait(0.3);
+    await fits(`a phone with a wider font, the ${box} dialog`);
+    await picture(`app-phone-${box}-dialog`);
+    check(await page(`document.getElementById('${box}-dialog').open`) && await click(`#${box}-cancel`), `its ${box} dialog can be cancelled with a thumb`);
+  }
   await page('document.documentElement.style.removeProperty("--font")');
   await page('location.hash = "recordings"');
   await click('.record[data-run="f2-roam"] button');
@@ -429,8 +621,7 @@ const appPage = async () => {
   await screen(1280, 840);
   await gather();
   const all = await page(`[...new Set([...document.querySelectorAll('button, a.button, .pane a')].map(${NAME}))]`);
-  const left = all.filter(name => !pressed.has(name));
-  check(left.length === 0, `every one of the page's ${all.length} buttons was pressed${left.length ? ', but not: ' + left.join(', ') : ''}`);
+  BUTTONS.all = all;
 
   // 12. A browser without WebGL: one line says so; the top view, the wheels and the buttons work.
   const before = errors.length;
@@ -467,17 +658,19 @@ const appPage = async () => {
   await picture('app-flat-phone');
   await screen(1280, 840);
   await send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+  }
+  await gather();
 };
 
 try {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   ({ sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }));
   for (const domain of ['Page', 'Runtime', 'Log', 'Network']) await send(`${domain}.enable`);
-  if (part !== 'app') {
+  if (!part.startsWith('app')) {
     await screen(1280, 900);
     await theme('dark');
     await send('Page.navigate', { url: `${address}?alone` });   // one robot, standing: what the page was until F12, and what most of this looks at
-    for (let i = 0; i < 100 && await page('document.documentElement.dataset.ready') !== 'yes'; i++) await wait(0.2);
+    for (let i = 0; i < 100 && await page('document.documentElement?.dataset.ready') !== 'yes'; i++) await wait(0.2);
     check(await page('document.documentElement.dataset.ready') === 'yes', `the page is there: ${address}`);
 
     check(await until('demo.robots[0].seconds > 6'), 'the simulation runs');
@@ -536,8 +729,9 @@ try {
     await same('one robot');
     check(![...asked].some(url => /robot-/.test(url)), 'the older versions were not loaded: nobody asked for them');
 
-    // Two versions side by side.
     const set = (id, value) => page(`(() => { const s = document.getElementById('${id}'); s.value = '${value}'; s.dispatchEvent(new Event('change')); })()`);
+    if (part === 'demo:two') {
+    // Two versions side by side.
     await set('against', '2.0.4');
     check(await until("demo.robots.length === 2 && demo.robots[1].firmware === '2.0.4' && demo.robots[1].seconds > 6"), 'version 2.0.4 stands beside it');
     check([...asked].filter(url => /robot-/.test(url)).length === 1, 'and only that one was loaded');
@@ -557,14 +751,20 @@ try {
     await same('let go at an angle');
     await picture('tilted');
     console.log(`     ${(await page('document.getElementById("measures").innerText')).replace(/\s*\n\s*/g, ' | ').replace(/\t/g, ' ')}`);
+    }
+    if (part === 'demo:versions') {
     for (const { id } of firmwares) {
       await set('firmware', id);
       check(await until(`demo.robots[0].firmware === '${id}' && demo.robots[0].seconds > 4`), `version ${id} can be chosen`);
     }
+    await set('against', '2.0.4');
+    await until('demo.robots.length === 2');
     await set('against', '');
     await set('firmware', firmwares[0].id);
     check(await until('demo.robots.length === 1'), 'and one robot alone again');
 
+    }
+    if (part === 'demo:room') {
     // 2.3.0: its laws, a room with cushions, the roam.
     check(await page('!document.getElementById("laws").hidden && !document.getElementById("laws-note").hidden'), 'the laws of the newest version can be chosen');
     await page('document.getElementById("room").click()');
@@ -622,12 +822,16 @@ try {
     const fps = await page('new Promise(done => { let n = 0; const began = performance.now(); const count = () => { n++; performance.now() - began < 2000 ? requestAnimationFrame(count) : done(n / 2); }; count(); })');
     console.log(`     ${fps.toFixed(0)} pictures a second here`);
 
+    }
+    if (part === 'demo:two') {
     // F12: as a visitor finds it. The version that flew last beside the one that flies next, in flight 4's first run, with nothing clicked.
     await screen(1280, 900);
     await send('Page.navigate', { url: address });
-    for (let i = 0; i < 100 && await page('document.documentElement.dataset.ready') !== 'yes'; i++) await wait(0.2);
+    for (let i = 0; i < 100 && await page('document.documentElement?.dataset.ready') !== 'yes'; i++) await wait(0.2);
     const flown = firmwares.find(f => f.ran && f.id !== firmwares[0].id).id;
     check(await page(`demo.robots.length === 2 && demo.robots[0].firmware === '${firmwares[0].id}' && demo.robots[1].firmware === '${flown}'`), `it opens with ${firmwares[0].id} and, beside it, ${flown}`);
+    const first = await page('document.getElementById("first").textContent');
+    check(first.includes(`: ${flown}, flown`) && first.includes(`beside ${firmwares[0].id},`), 'and the text above says which two');
     check(await until('demo.robots.every(one => one.flight && one.flight.at >= 2)', 90), `both fly flight 4's first run by themselves: the first 83 cm are driven (${await page('demo.robots.map(one => (100 * Math.hypot(...one.place)).toFixed(0)).join(" and ")')} cm from where they began, after ${await page('demo.robots[0].seconds.toFixed(0)')} s)`);
     check(/Flight 4, run 1: lap 1 of 6/.test(await page('document.getElementById("status").textContent')), `and it says so: "${await page('document.getElementById("status").textContent')}"`);
     await picture('flight-4');
@@ -635,8 +839,9 @@ try {
     await key('keyDown', 'ArrowUp');
     await key('keyUp', 'ArrowUp');
     check(await page('demo.robots.every(one => !one.flight)'), "a key of the visitor's ends it");
+    }
   }
-  if (part !== 'demo') await appPage();
+  if (part.startsWith('app')) { await appPage(); console.log(`BUTTONS ${JSON.stringify(BUTTONS)}`); }
   const elsewhere = [...asked].filter(url => !url.startsWith(address) && !/^(blob|data):/.test(url));
   check(elsewhere.length === 0, `it loads nothing from elsewhere ${elsewhere}`);
   check(errors.length === 0, `no errors ${errors.join(' | ')}`);

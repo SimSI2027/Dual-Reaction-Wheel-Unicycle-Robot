@@ -12,8 +12,9 @@ export const COUNTS = { a: 4096, b: 4096, drive: 3117 };
 export const UNIT = 20;
 
 export const DIRECTIONS = { none: 510, forward: 270, back: 90, left: 180, right: 0 };
-/** Three of the firmware's flags: it turns by an angle; a drive ended by itself, at a wall or with its reaction wheels used up (2.3.0 on); it is coming home (2.5.0). */
-export const FLAGS = { turning: 32, bumped: 4096, homing: 16384 };
+/** Four of the firmware's flags: it turns by an angle; a drive ended by itself, at a wall or with its reaction wheels used up (2.3.0 on); it is coming home (2.5.0) or
+    drives by distance (2.7.0); it lost its link, ended its order and holds its place (2.9.1). */
+export const FLAGS = { turning: 32, bumped: 4096, homing: 16384, linkHeld: 32768 };
 /** Metres the robot rolls with one turn of its drive wheel: its radius, 33 mm, is measured. */
 export const ROLLS = 2 * Math.PI * 0.033;
 
@@ -69,6 +70,9 @@ export class Robot {
     this.pending = [];
     this.direction = DIRECTIONS.none;
     this.held = true;
+    this.powered = true;
+    this.linked = true;          // the Bluetooth link: false, and nothing the app sends arrives, not even the released stick
+    this.spoil = { drop: 0, garble: 0 };   // so many of the next frames are lost on the way, or arrive with a wrong bit
     this.ran = false;            // it has balanced since it was switched on
     this.turns = [0, 0, 0];      // how far each wheel has turned: A, B, drive
   }
@@ -81,7 +85,23 @@ export class Robot {
   get flags() { return this.view[11]; }
   get fallen() { return Math.abs(this.view[0]) > 30 || Math.abs(this.view[1]) > 30; }
 
-  frame(name, bytes) { this.pending.push(...bytes); this.sent?.(name, bytes); }
+  /** A frame of the app's. Without a link nothing is sent at all. False when it did not get through whole. */
+  frame(name, bytes) {
+    if (!this.linked) return false;
+    this.sent?.(name, bytes);
+    if (this.spoil.drop > 0) { this.spoil.drop--; return false; }
+    if (this.spoil.garble > 0) { this.spoil.garble--; this.pending.push(...bytes.map((b, i) => (i === 1 ? b ^ 0x10 : b))); return false; }
+    this.pending.push(...bytes);
+    return true;
+  }
+  /** The Bluetooth link: lost, the firmware hears nothing (2.9.1 ends its order after a second, holds its place and switches off after 63 s). */
+  link(on) { this.linked = on; if (!on) this.pending = []; }
+  /** The power switch: off, no firmware and no motor. */
+  power(on) { this.powered = on; this.wasm.power(on ? 1 : 0); }
+  /** What the firmware measures of the battery, volts. The model's motors do not grow weaker with it. */
+  charge(volts) { this.wasm.charge(Math.round(volts * 1000)); }
+  /** The start button on the robot. */
+  button() { this.wasm.button(); }
   start() { this.frame('start', key(1)); }
   stop() { this.frame('stop', key(2)); }
   letGo() { this.held = false; this.wasm.hold(0); }
@@ -92,7 +112,7 @@ export class Robot {
   laws(turn, drive) { this.frame('laws', command(0x63, (turn << 4) | drive)); }
   /** 2.5.0 on: come home. The firmware keeps where it was let go and which way it faced; it turns towards that place, drives there and turns back. */
   home() { this.frame('come home', command(0x64, 0)); }
-  /** 2.7.0 on: drive by distance, so many quarter turns of the drive wheel (5.2 cm each), forward. The firmware drives and stops by itself. */
+  /** 2.7.0 on: drive by distance, so many quarter turns of the drive wheel (5.2 cm each), forward or, below zero, back. The firmware drives and stops by itself. */
   go(quarters) { this.frame('drive by distance', command(0x65, quarters)); }
   push(roll, pitch, yaw, seconds) { this.wasm.push(roll, pitch, yaw, Math.round(seconds / STEP)); }
   /** A hard wall (web/sim/sim.c): counts the tyre may still roll ahead and behind, negative for none; says whether the tyre was at one since it was last asked. */
@@ -109,7 +129,7 @@ export class Robot {
   }
 
   step() {
-    if (this.steps % HEARTBEAT === 0 && this.pending.length === 0) this.frame('joystick', joystick(this.direction));
+    if (this.linked && this.steps % HEARTBEAT === 0 && this.pending.length === 0) this.frame('joystick', joystick(this.direction));
     const bytes = this.pending.splice(0, RX_PER_STEP);
     this.rx.set(bytes);
     this.wasm.step(bytes.length, 0);

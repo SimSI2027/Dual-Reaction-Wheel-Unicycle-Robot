@@ -202,9 +202,13 @@ export function drawChart(canvas, look, chart) {
   Object.assign(ctx, { strokeStyle: look['chart-axis'], lineWidth: 1 });
   ctx.beginPath(); ctx.moveTo(x0, Math.round(y(0)) + 0.5); ctx.lineTo(x1, Math.round(y(0)) + 0.5); ctx.stroke();
   Object.assign(ctx, { textBaseline: 'alphabetic', textAlign: 'left' });
-  ctx.fillText(`${chart.span} s ago`, x0, height - 3);
+  ctx.fillText(chart.startText ?? `${chart.span} s ago`, x0, height - 3);
   ctx.textAlign = 'right';
   ctx.fillText(chart.nowText ?? 'now', x1, height - 3);
+  if (chart.mark !== undefined) {
+    const px = Math.round(x0 + (chart.mark - from) / chart.span * (x1 - x0)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(px, y0); ctx.lineTo(px, y1); ctx.stroke();
+  }
   ctx.save();
   ctx.beginPath(); ctx.rect(x0, y0 - 2, x1 - x0, y1 - y0 + 4); ctx.clip();
   Object.assign(ctx, { lineWidth: 1.5, lineJoin: 'round' });

@@ -43,18 +43,11 @@ The [work plan](../design/WORKPLAN.md): first what bench day 2 needs from the ap
 ([brand](../design/BRAND.md), [design system](../design/DESIGN-SYSTEM.md), [screens](../design/SCREENS.md)). Before any release:
 [the final review](FINAL-REVIEW-F1.md).
 
-## 2b. W2: the live demo app in the browser (the owner's order, 2026-12-26; never to be forgotten)
+## 2b. W2: the live demo app in the browser (the owner's order, 2026-12-26): built in F15
 
-`web/site/app/` (W1, <https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/app/>) has the Drive page and a few round it. **W2 is the whole app**:
-
-- **Every page of the Windows app can be chosen and works**: Dashboard, Drive, Robot, Telemetry, Recordings, Event log, Firmware, Simulator,
-  Test conductor, Settings, and the dialogs (the arming checklist, the day's sentence). Where there is no robot it is simulated, **and plainly marked so**
-  on the page itself.
-- **Real flights to replay, flight 4 among them** (the data pack's `incoming/2026-12-26-a`, six runs), with their black boxes where the page can show them.
-- **A few show runs for fun**: a square, a dance, a figure of eight, **on the real firmware in WebAssembly** (the version that flies next), not on a drawn path.
-- Its "Fly the day" flies the day the Windows app flies (today: flight 4's five runs, no second try of a broken run), and a lost link can be tried in it.
-
-The start prompt is "OPUS NEXT", part b, in the [ledger](LEDGER.md). What W1 decided: [web/README.md](../../web/README.md#the-app-in-the-browser-siteapp-w1).
+`web/site/app/` (<https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/app/>) is the whole app now: its ten pages and two dialogs, flight 4's six runs with their black boxes, three shows
+on the real firmware, flight 5's day, and a button that takes the link away. What was decided: [web/README.md](../../web/README.md#the-app-in-the-browser-siteapp-w1).
+Open: Firefox, Safari, a real phone and a screen reader were never tried. When flight 5 is flown, its runs go into `web/build.py` (`FLIGHTS`), and the line "has not flown" changes with `versions.py`.
 
 **The open firmware's version has one digit a part** (the status line's field; the app takes 200 to 299 for the open firmware): after 2.9.1 there are
 2.9.2 to 2.9.9. A "2.10.0" or a "3.0.0" needs the app's `UnicycleFirmware.OpenMajor` and the field's reading changed first, in a bench session.

@@ -11,6 +11,8 @@ on:
       - model/export/robot.glb
       - firmware/**
       - docs/research/data-pack/incoming/**
+      - protocol/flight-patterns.json
+      - app/src/BalanceControl.Core/Conductor/Scripts/**
       - .github/workflows/pages.yml
   pull_request:
     paths: *what
@@ -27,7 +29,7 @@ jobs:
   build:
     name: Build and check
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,7 +54,7 @@ jobs:
         timeout-minutes: 20 # nine versions, the room, the roam and the wall take 4 min 54 s on one runner and more than 10 on another (F7): the same checks, twice as slow
       - name: The app in the browser works, with a whole "Fly the day"
         run: node web/look.mjs - - app
-        timeout-minutes: 15
+        timeout-minutes: 25
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         if: github.ref == 'refs/heads/main'
         with:

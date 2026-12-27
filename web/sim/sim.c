@@ -35,6 +35,7 @@ static uint8_t rx[RX], usb[64];
 static double view[20];
 static int32_t box[11];
 static uint64_t seed = 1;
+static int32_t battery = 24000, powered = 1, pressed = 0;   /* W2: mV; the power switch; its own start button, once. As they stand here the check compares */
 static double known[2];   /* F12: what the board's file knows of this robot's sensor beyond the bench's tilt (shim.c, sim_sensor_known); 2.8.0 on */
 
 /* xorshift64* and Box-Muller: only for the small random pushes and the sensor's noise. */
@@ -88,8 +89,27 @@ void EXPORT(power_on)(double roll, double pitch, uint32_t from, int32_t given)
     sim_sensor_known(known[0], known[1]);
 #endif
     sim_power_on();
+    battery = 24000; powered = 1; pressed = 0;
     show(0);
 }
+
+/* W2, the app's Simulator page. The battery's voltage as the firmware measures it; the model's motors do not grow weaker with it. */
+void EXPORT(charge)(int32_t mv) { battery = mv; }
+
+/* The power switch. Off: no firmware runs and no motor turns, the body does what a body does. On: the firmware begins anew, the body stays where it is. */
+void EXPORT(power)(int32_t on)
+{
+    if (on && !powered) {
+#ifdef WITH_KNOWN
+        sim_sensor_known(known[0], known[1]);
+#endif
+        sim_power_on();
+    }
+    powered = on;
+}
+
+/* The start button on the robot itself. */
+void EXPORT(button)(void) { pressed = 1; }
 
 /* What board_config.h has of the sensor's misfit from 2.8.0 on (plant.json: known); an older firmware never hears of it. */
 void EXPORT(knows)(double roll, double pitch) { known[0] = roll; known[1] = pitch; }
@@ -112,13 +132,19 @@ void EXPORT(step)(int32_t bytes, int32_t given)
     int32_t in[15] = {0}, fw[11];
     for (int i = 0; i < 6; i++) { in[i] = (int32_t)out[9 + i]; }
     for (int i = 0; i < 3; i++) { in[6 + i] = (int32_t)out[6 + i]; }
-    in[9] = 24000;  /* battery, mV */
+    in[9] = battery; /* mV */
     in[10] = 1;     /* a new sample */
     in[11] = 1700;  /* its last step took this long, us (BUDGET.md) */
-    sim_tick(in, rx, bytes, fw, usb);
+    in[13] = pressed; pressed = 0;
+    if (powered) {
+        sim_tick(in, rx, bytes, fw, usb);
 #ifdef WITH_BOX
-    sim_box(box);
+        sim_box(box);
 #endif
+    } else {
+        memset(fw, 0, sizeof fw);
+        memset(box, 0, sizeof box);
+    }
     if (!given) { draw(); }
     port_step(state, fw[0], fw[1], fw[2], fw[3], noise, out);
     show(fw);

@@ -2,7 +2,7 @@
 // What the Balance Control app does with a robot, around the simulated one: a run with its stops, the turn buttons, "Come home", a flight pattern, the flight
 // that runs itself, and a pair of simulated hands. The robot is ../robot.js: the open firmware in WebAssembly on the fitted model. Nothing here is a control law
 // and nothing moves the body but the firmware's own motor commands, the room's walls and a push that is asked for.
-// The app's rules are taken from its sources (app/src/BalanceControl.Core/Safety): SafetyController.Pattern.cs, .Flight.cs, .Home.cs, TestPattern.cs; the room and
+// The app's rules are taken from its sources (app/src/BalanceControl.Core/Safety): SafetyController.Pattern.cs, .Flight.cs, .Home.cs, .Distance.cs, .Gap.cs, TestPattern.cs; the room and
 // the order of a step from the firmware's own rehearsal of flight 3 (firmware/scripts/room.py, firmware/tests/model/scenario.py). No window is needed: node plays it too.
 import { COUNTS, DIRECTIONS, FLAGS, REASONS, ROLLS, STEP, UNIT } from '../robot.js';
 
@@ -23,21 +23,50 @@ export const TAPE = [0, -ROOM.carpet / 2];                        // where every
 export const TURN_LAWS = ['soft', 'brisk', 'brisk', 'brisk'], DRIVE_LAWS = ['walk', 'dash', 'run on its line', 'run at its speed'];
 export const lawText = laws => `turns ${TURN_LAWS[laws >> 4]}, drives ${DRIVE_LAWS[laws & 15]}`;
 const NOTES = { 1: 'The laws are chosen', 2: 'It felt a wall and let go', 3: 'It rolled back and stands', 4: 'The run that keeps its speed lets its heading go', 5: 'A drive ended by itself: its reaction wheels are used up' };
+/** The later notes in the app's words (TelemetryPacket.cs): a drive by distance is over, touched from the side, what is upright was learnt, the link is back. */
+const ENDED = [[1, 'a turn'], [2, 'a drive by distance'], [4, 'its way home'], [8, 'a direction that was held']];
+const told = (what, a, b) => (what === 9 ? `Drove ${(Math.abs(a) / 10).toFixed(1)} cm ${a < 0 ? 'back' : 'forward'}, stands ${(Math.abs(b) / 10).toFixed(1)} cm beside its line.`
+  : what === 10 ? (a === 0 ? `Touched from the side in a drive, ${(Math.abs(b) / 10).toFixed(1)}° off its heading.` : `Touched from the side in a turn: ${(Math.abs(a) / 10).toFixed(0)}° turned, ${(Math.abs(b) / 10).toFixed(0)}° to go.`)
+    : what === 11 ? `Its sensor's misfit, learnt from its own turns: ${(a / 100).toFixed(2)} % of a turn front to back, ${(b / 100).toFixed(2)} % sideways.`
+      : what === 12 ? `It was without a link for ${(a / 10).toFixed(1)} s and held its place; ${ENDED.filter(([bit]) => b & bit).map(([, words]) => words).join(' and ').replace(/^(?=.)/, 'it ended ') || 'nothing was under way'}.` : null);
+export const has = (version, least) => version.localeCompare(least, undefined, { numeric: true }) >= 0;
 
-// ---- the patterns of flight 3, step for step as TestPattern.cs has them -------------------------------------------------------------------------------------
-const stand = s => ({ stand: s }), laws = (t, d) => ({ law: (t << 4) | d }), turn = deg => ({ turn: deg }), go = (s, way) => ({ go: s, way });
-const thereAndBack = (s, rest = 3) => [go(s, 1), stand(rest), go(s, -1), stand(rest)];
-const HOME = { home: 1 };
+// ---- the patterns of flight 5, step for step as TestPattern.cs has them: protocol/flight-patterns.json holds both to the same steps (web/check.mjs) ------------
+export const QUARTER = ROLLS / 4;        // metres in a quarter turn of the drive wheel: what "drive by distance" counts in
+const stand = s => ({ stand: s }), laws = (t, d) => ({ law: (t << 4) | d }), turn = deg => ({ turn: deg }), dist = quarters => ({ dist: quarters });
+/** In this step the app closes its own Bluetooth link once, for so many seconds, and sends nothing meanwhile. */
+const away = (step, seconds) => ({ ...step, away: seconds });
+const HOME = { home: 1 }, LEG = 16;
+const lap = way => [dist(LEG), stand(2), turn(180 * way), dist(LEG), stand(2), turn(-180 * way)];
+const turnsTheSameWay = [stand(6), laws(1, 1), ...Array(8).fill(turn(90)), ...Array(8).fill(turn(-90)), HOME, stand(5)];
 export const FLIGHT_DAY = [
-  { name: 'Flight 3: turns', steps: [stand(6), ...[0, 1, 0, 1].flatMap(law => [laws(law, 1), ...[90, -90, 45, -45, 90, -90].map(turn), stand(3)]), HOME, stand(4)] },
-  { name: 'Flight 3: there and back', steps: [stand(6), laws(0, 1), ...thereAndBack(4), turn(90), ...thereAndBack(4), turn(-90), laws(0, 2), go(4, 1), stand(1), turn(90), turn(90), go(4, 1), stand(2), HOME, stand(4)] },
-  { name: 'Flight 3: the square', steps: [stand(6), laws(0, 1), ...[0, 1, 2, 3].flatMap(() => [go(4, 1), stand(1), turn(90), stand(1)]), turn(45), stand(1), go(4, 1), stand(2), HOME, stand(4)] },
-  { name: 'Flight 3: roam and the wall', steps: [stand(6), laws(0, 2), go(14, 1), stand(3), turn(90), turn(90), { roam: 45 }, stand(3), HOME, stand(4)] },
+  { name: 'Flight 5: turns the same way', steps: turnsTheSameWay },
+  { name: 'Flight 5: the link', steps: [stand(10), laws(1, 1), away(stand(4), 5), away(dist(LEG), 8), stand(2), away(turn(90), 5), stand(2), away(HOME, 5), stand(5)] },
+  { name: 'Flight 5: out and back', steps: [stand(6), laws(1, 1), ...[1, -1, 1, -1, 1, -1].flatMap(lap), HOME, stand(5)] },
+  { name: 'Flight 5: turns the same way, once more', steps: turnsTheSameWay },
 ];
-export const stepText = step => ('stand' in step ? `stand ${step.stand} s` : 'law' in step ? `laws: ${lawText(step.law)}` : 'turn' in step ? `${Math.abs(step.turn)}° ${step.turn > 0 ? 'left' : 'right'}`
-  : 'go' in step ? `${step.way > 0 ? 'forward' : 'back'} ${step.go} s` : 'roam' in step ? `roam ${step.roam} s` : 'come home');
-const ROAM_LEGS = [5.0, 2.5];            // the app's, from flight 2 on
-const DRIVE_WAITS = 10, CALM = 40, TURN_MOST = 75, HOME_ANSWER = 2.5, HOME_MOST = 110, HOME_SENDS = 4, HOME_NEAR = 0.10;
+/** What the day is approved with, typed once; it holds for that day (TestPattern.ApprovalFor). */
+export const APPROVAL = 'I approve the flight day for';
+export const sentenceFor = day => `${APPROVAL} ${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+
+// ---- shows, for fun: only orders the firmware takes, one after the other. What is seen is what it makes of them; nothing is drawn ahead of it. -----------------
+export const SHOWS = [
+  { id: 'square', show: true, name: 'A square', text: 'Four sides of 73 cm and four quarter turns to the left, then home.',
+    steps: [stand(3), laws(1, 1), ...Array(4).fill([dist(14), stand(1), turn(90)]).flat(), HOME, stand(4)] },
+  { id: 'dance', show: true, name: 'A dance', text: 'It looks left and right, steps to and fro, turns about twice, and bows.',
+    steps: [stand(3), laws(1, 1), turn(45), turn(-90), turn(45), dist(5), dist(-5), turn(15), turn(-15), turn(-15), turn(15), turn(180), dist(6), turn(180), dist(6), turn(90), turn(-90), dist(3), dist(-3), HOME, stand(4)] },
+  { id: 'eight', show: true, name: 'A figure of eight', text: 'Two loops with corners, one to the right and one to the left, that cross where it began.',
+    steps: [stand(3), laws(1, 1), turn(45), ...Array(3).fill([dist(9), stand(1), turn(-90)]).flat(), dist(18), stand(1), turn(90), dist(9), stand(1), turn(90), dist(9), stand(1), turn(90), dist(9), stand(1), turn(-45), HOME, stand(4)] },
+];
+const moves = step => ('stand' in step ? `stand ${step.stand} s` : 'law' in step ? `laws: ${lawText(step.law)}` : 'turn' in step ? `${Math.abs(step.turn)}° ${step.turn > 0 ? 'left' : 'right'}`
+  : 'dist' in step ? `${step.dist > 0 ? 'forward' : 'back'} ${(Math.abs(step.dist) * QUARTER * 100).toFixed(0)} cm` : 'come home');
+export const stepText = step => (step.away ? `${moves(step)} (the app drops its link for ${step.away} s)` : moves(step));
+const TURN_MOST = 75, HOME_ANSWER = 2.5, HOME_MOST = 110, HOME_SENDS = 4, HOME_NEAR = 0.10;
+const BETWEEN = 0.2, DRIVE_ANSWER = 1, DRIVE_MOST = 75, DRIVE_SENDS = 5;                                        // SafetyController.Distance.cs
+export const HOLDS = 63;
+const WARNS = 60, REST_KNOWN = 12, TURN_LEFT_LEAST = 5, TURN_TRIES = 3, BACK_AT_ONCE = 1.5;          // SafetyController.Gap.cs; the last: how long connecting again takes
+const DROP_IN_DRIVE = 0.4, DROP_IN_DRIVE_AFTER = 3, DROP_ON_WAY_HOME = 1.5;
+export const BATTERY = { full: 24.0, arms: 23.1, stops: 22.2 };   // UnicycleProfile.cs: armed from here on; the robot's own stop, after 5 s
 const KEPT = 60 / STEP;                  // every step of the last minute, for the charts
 
 /** Random numbers from a seed: the same in the browser and in the check that flies the day again without one (web/look.mjs). */
@@ -58,8 +87,17 @@ class Ring {
 
 export class Session {
   /** robot: ../robot.js's Robot with today's firmware. random: 0 to 1, for the hands. */
-  constructor(robot, random = Math.random) {
+  constructor(robot, random = Math.random, version = '2.9.1') {
     this.robot = robot;
+    this.version = version;              // the firmware that runs in it: what the app may ask of it
+    this.volts = BATTERY.full;
+    this.approved = null;                // the day's sentence, as it was typed
+    this.supervised = true;
+    this.confirmed = false;              // the arming checklist was gone through in the dialog, for the next run
+    this.next = null;                    // the show that begins once it stands
+    this.runs = [];                      // the runs of this visit, the last first
+    this.gap = null;                     // the link is lost: since when, until when, whether a stop is kept
+    this.blind = null;                   // no readings arrive until then: the app waits them out
     this.random = random;
     this.clock = 0;                      // seconds of the simulation since the page came up: it stands still while the page does
     this.journal = [];                   // what the app's event log would hold
@@ -76,8 +114,15 @@ export class Session {
     this.series = Object.fromEntries(['t', 'roll', 'pitch', 'yaw', 'a', 'b', 'drive'].map(k => [k, new Ring(KEPT)]));
     this.seed = Math.floor(random() * 1e6) + 1;
     this.outcome = null;                 // the last run's end, kept until the next start
-    robot.sent = (name, bytes) => this.framed(name, bytes);
+    this.attach(robot);
     this.standUp();
+  }
+
+  /** Another robot, or the same with another firmware (the Firmware page): the session goes on with it. */
+  attach(robot, version = this.version) {
+    this.robot = robot;
+    this.version = version;
+    robot.sent = (name, bytes) => this.framed(name, bytes);
   }
 
   // ---- words ----------------------------------------------------------------------------------------------------------------------------------------------
@@ -109,7 +154,10 @@ export class Session {
     const { robot, random } = this;
     tilt ??= [(random() < 0.5 ? -1 : 1) * (0.8 + 1.2 * random()), (random() < 0.5 ? -1 : 1) * (0.5 + 1.0 * random())];
     this.pre = true;
+    this.gap = null;
+    this.blind = null;
     robot.powerOn(++this.seed, tilt);
+    robot.charge(this.volts);
     this.tilt = tilt;
     for (let i = 0; i < HANDS / STEP; i++) robot.step();
     this.pre = false;
@@ -136,6 +184,10 @@ export class Session {
     this.home = null;                    // what the robot tells of its home (its notes 6, 7 and 8): its own count
     this.homing = null;
     this.homeNote = null;
+    this.driving = null;                 // a drive by distance under way: what was asked, and from where
+    this.drivesTold = 0;
+    this.turned = null;                  // the turn asked for last: by how much, from which heading
+    this.rest = null;                    // what a lost link left of an order
     this.turnNote = null;
     this.spin = null;
     this.pattern = null;
@@ -152,6 +204,10 @@ export class Session {
   get ran() { return this.ranSince === null ? 0 : (this.endedAt ?? this.seconds) - this.ranSince; }
   /** The firmware's own reading of its lean, from the zeros in use: degrees sideways and front to back. */
   get lean() { return [this.robot.view[12], this.robot.view[13]]; }
+  /** No reading arrives: the link is lost, or a fault holds the readings back. */
+  get deaf() { return this.gap !== null || this.blind !== null || !this.robot.powered; }
+  /** The lean the app heard last. */
+  get heard() { return this.series.t.count ? [this.series.roll.last, this.series.pitch.last] : this.lean; }
   get wheels() { const { a, b, drive } = this.series; return [mean(a), mean(b), mean(drive)]; }
   /** Where the wheel truly stands and faces in the room: m ahead and m to the left of the room's middle, degrees to the left. */
   get place() { return { x: this.at[0], y: this.at[1], faces: this.robot.view[2] - this.yaw0 + this.heading0 }; }
@@ -159,6 +215,9 @@ export class Session {
   /** The visitor's button "Let go": the start is asked for; the hands open once the motors are on. */
   letGo(hands = false) {
     if (this.phase !== 'held' || (this.flight && !hands)) return false;   // in a flight the simulated owner's hands do it
+    const why = this.blocked;
+    if (why) { this.outcome = null; this.patternNote = why; this.log('warn', 'Not started', why); return false; }
+    this.armed = true;
     this.phase = 'asked';
     this.asked = this.seconds;
     this.outcome = null;
@@ -166,6 +225,81 @@ export class Session {
     this.call('start');
     this.log('warn', 'Start asked', 'key 1; the hands hold it until a wheel turns');
     return true;
+  }
+
+  /** Why the app would not arm: null when it would. */
+  get blocked() {
+    return !this.supervised ? 'Supervised verification is off (Settings).' : !this.robot.powered ? 'The robot is switched off.'
+      : this.volts < BATTERY.arms ? `The battery reads ${this.volts.toFixed(1)} V, below ${BATTERY.arms}. Charge it.` : null;
+  }
+
+  /** The arming dialog's list, checked now (SafetyController.Checks.cs). */
+  get readiness() {
+    const { robot } = this, on = robot.powered && !this.gap;
+    return [
+      { title: 'Connected', ok: on, detail: on ? 'The simulated unicycle, in this page.' : 'No link to the robot.' },
+      { title: 'Telemetry live', ok: on && !this.blind, detail: on && !this.blind ? '200 readings a second, straight from the simulation.' : 'No readings.' },
+      { title: 'Firmware read', ok: on, detail: `Open firmware ${this.version}.` },
+      { title: 'Battery', ok: this.volts >= BATTERY.arms, detail: `${this.volts.toFixed(1)} V (6 cells)${this.volts >= BATTERY.arms ? '.' : `, below ${BATTERY.arms}. Charge the battery.`}` },
+      { title: 'Supervised verification', ok: this.supervised, detail: this.supervised ? 'On.' : 'Off: switch it on under Settings.' },
+      { title: 'Not running', ok: !this.running && this.phase !== 'asked', detail: this.running ? 'A run is on.' : 'Its motors are off.' },
+      { title: 'Last stop confirmed', ok: !robot.running, detail: robot.running ? 'Its motors are still on.' : 'The unicycle acknowledged the last stop.' },
+    ];
+  }
+
+  // ---- the Simulator page: hands, the switch, faults -------------------------------------------------------------------------------------------------------
+  /** Hands lay it down: they let it go without a start, and it lies on its mat a moment later. */
+  layDown() {
+    if (this.running || this.phase === 'asked') return 'It is running: stop it first.';
+    if (this.phase === 'held') { this.phase = 'down'; this.endedAt = this.seconds; this.armed = false; this.robot.letGo(); this.log('info', 'Laid down by simulated hands', 'its motors are off'); }
+    return null;
+  }
+
+  /** The power switch on the robot. In a run it is the one stop that needs no link. */
+  power(on) {
+    const { robot } = this;
+    if (robot.powered === on) return;
+    this.log('warn', on ? 'Switched on' : 'Switched off', on ? 'its firmware begins anew' : 'the power switch: no motor, no firmware');
+    if (!on) {
+      if (this.flight) this.endFlight('the robot was switched off');
+      if (this.running || this.phase === 'asked') { robot.letGo(); this.end('owner', 'The power switch.', 'the power switch'); }
+      this.gap = null;
+      robot.link(true);
+      this.armed = false;
+    }
+    robot.power(on);
+  }
+
+  charge(volts) {
+    this.volts = volts;
+    this.robot.charge(volts);
+    this.log('info', `The simulated battery reads ${volts.toFixed(1)} V`, `armed from ${BATTERY.arms} V; the robot's own stop at ${BATTERY.stops} V for 5 s`);
+  }
+
+  /** Its own start button: no arming, no app. The firmware's own start rule decides. */
+  ownButton() {
+    if (this.running || this.phase === 'asked') return 'It is running.';
+    if (!this.robot.powered) return 'It is switched off.';
+    this.robot.button();
+    this.outcome = null;
+    if (this.phase === 'held') { this.phase = 'asked'; this.asked = this.seconds; }
+    else this.pressed = this.clock;
+    this.log('warn', 'Its own start button was pressed', 'at the robot, not by the app');
+    return null;
+  }
+
+  tipOver() {
+    if (this.robot.held) return 'It is held.';
+    const way = this.random() < 0.5 ? -1 : 1;
+    this.call('push', way * 1600, 0, 0, 0.12);          // measured: 700 it catches, 1,100 and more it does not
+    this.log('info', 'Tipped over by a simulated hand', 'harder than its wheels can catch');
+    return null;
+  }
+
+  spoil(what) {
+    if (what === 'blind') { this.blind = this.clock + 2; this.log('warn', 'No readings for 2 s', 'a fault from the Simulator page; the app waits them out, and its stops wait with them'); return; }
+    this.robot.spoil[what] = 3;
+    this.log('warn', what === 'drop' ? 'The next 3 frames are lost' : 'The next 3 frames arrive with a wrong bit', 'a fault from the Simulator page');
   }
 
   /** A shove from outside: a random one, mostly sideways. */
@@ -182,13 +316,14 @@ export class Session {
   /** by: owner, app or firmware. source: Space, Esc, STOP, or the app's reason. */
   stop(by, source, why) {
     const was = this.phase;
-    this.call('stop');
     this.keys.clear();
+    if (this.gap && was === 'running') { this.keepStop(source); return; }
+    this.call('stop');
     if (was === 'running' || was === 'asked') {
       if (was === 'asked') this.robot.letGo();   // the hands step back from a robot that is told to stop
       this.end(by, why, source);
     } else this.log('warn', 'Stop sent', `${source}; nothing was running`);
-    if (by === 'owner') this.armed = false;
+    if (by === 'owner') { this.armed = false; this.confirmed = false; }
   }
 
   /** The visitor's stop: Space, Esc or STOP. */
@@ -200,12 +335,148 @@ export class Session {
     if (inRun || source !== 'Space') this.endFlight(`stopped (${source})`);
   }
 
+  // ---- the lost link (SafetyController.Gap.cs; firmware 2.9.1 holds its place without one) --------------------------------------------------------------------
+  get holds() { return has(this.version, '2.9.1'); }
+
+  /** The Bluetooth link is lost: nothing arrives at the robot any more, not even the released stick. seconds: back by itself after so long; null: until it is given back. */
+  loseLink(seconds = null, why = 'the visitor took it away') {
+    if (!this.running) return 'Only in a run.';
+    if (this.gap) return 'The link is lost already.';
+    this.keepOrder();
+    this.keys.clear();
+    this.gap = { since: this.clock, until: seconds === null ? null : this.clock + seconds, warned: false, stopKept: false };
+    this.robot.link(false);
+    this.log('warn', 'Link lost: the run goes on without it', `${why}; ${this.holds ? `the robot ends its order after 1 s, holds its place and balances on; its motors go off ${HOLDS} s after the last frame`
+      : `open firmware ${this.version} does not hold its place without a link: it switches its motors off`}`);
+    this.say(this.holds ? 'Link lost. It holds its place.' : 'Link lost.');
+    return null;
+  }
+
+  /** The order that is under way, with where it began: what is left of it is asked for when the link is back. */
+  keepOrder() {
+    const { robot } = this, turning = (robot.flags & FLAGS.turning) !== 0;
+    if (this.rest) Object.assign(this.rest, { piece: null, asked: false, seen: null, before: null, misses: 0 });      // lost again: still measured from where the order began
+    else if (this.turned && (turning || this.seconds - this.turned.at < 0.6)) this.rest = { what: 'turn', whole: this.turned.by, from: this.turned.from, piece: null, asked: false, seen: null, before: null, misses: 0 };
+    else if (this.driving) this.rest = { what: 'dist', whole: this.driving.quarters, from: this.driving.from, piece: null, asked: false, seen: null, before: null, misses: 0 };
+    this.homeAgain = this.homeAgain || this.homing !== null;
+    this.driving = null;
+    this.homing = null;
+    this.turned = null;
+  }
+
+  keepStop(source) {
+    const { gap } = this;
+    if (gap.stopKept) return;
+    gap.stopKept = source;
+    if (gap.until !== null) gap.until = Math.min(gap.until, this.clock + BACK_AT_ONCE);     // away on purpose: it connects again at once
+    this.log('warn', 'The stop is kept', `${source}; there is no link: it is the first frame of the next connection. To stop it now, use the power switch`);
+    this.say('Stop is kept.');
+  }
+
+  /** Before a step of a run without a link: the app hears nothing, so none of its own stops can act. What the page shows is the simulation itself. */
+  tendGap() {
+    const { gap, robot } = this, alone = this.clock - gap.since;
+    if (!robot.running) {
+      const long = robot.reason === 7 && this.holds;
+      this.end('firmware', long ? `No link for ${HOLDS} seconds: its motors went off by themselves.` : `${capital(REASONS[robot.reason] ?? 'it switched its motors off')}. It had no link.`, 'link lost');
+      return;
+    }
+    if (this.holds && alone >= WARNS && !gap.warned) { gap.warned = true; this.say('No link for a minute: the motors go off in three seconds.'); }
+    if (gap.until !== null && this.clock >= gap.until) this.giveLink();
+  }
+
+  /** The link is there again: a kept stop goes out first; else the run goes on from its step. */
+  giveLink() {
+    const { gap, robot } = this;
+    if (!gap) return;
+    this.gap = null;
+    robot.link(true);
+    const gone = this.clock - gap.since;
+    if (gap.stopKept) {
+      this.log('warn', 'The link is back: the kept stop goes out first', `${gone.toFixed(1)} s without it`);
+      this.stop('owner', gap.stopKept, `${gap.stopKept}, kept until the link was back.`);
+      return;
+    }
+    if (this.phase !== 'running') { this.log('info', 'The link is back', 'no run was on'); return; }
+    this.log('warn', 'The link is back: the run goes on', `${gone.toFixed(1)} s without it; ${robot.flags & FLAGS.linkHeld ? 'it says that it held its place without a link' : 'it was too short for the robot to notice'}`);
+    this.say('Link is back.');
+    const p = this.pattern;
+    if (p) {
+      p.since += gone;                   // a stand goes on with the gap added to its time
+      if ('law' in p.steps[p.at]) p.begun = false;
+    }
+    if (this.rest) this.rest.since = this.seconds;
+    if (this.homeAgain) { this.homeAgain = false; this.beginHome(); }
+  }
+
+  /** What is left of the turn or the drive in which the link was lost: worked out from where the robot stands, asked for in pieces the app has. True while it is at it. */
+  tendRest(t) {
+    const { rest, robot } = this;
+    if (!rest) return false;
+    if (this.keys.size) { this.rest = null; return false; }                    // the visitor drives: it is theirs
+    const busy = (robot.flags & (FLAGS.turning | FLAGS.homing)) !== 0, turning = rest.what === 'turn';
+    if (this.driving) return true;
+    if (rest.asked) {
+      if (busy || t - rest.at < 0.6) return true;
+      if (!turning) return this.restOver('the rest of the drive is driven');
+      Object.assign(rest, { asked: false, piece: null, seen: null, since: t });
+    }
+    if (rest.piece === null) {
+      const now = turning ? robot.view[2] : this.home && this.home.ahead !== null ? this.home.ahead + 1000 * this.home.left : null;
+      if (now === null || busy || rest.seen === null || Math.abs(now - rest.seen) > (turning ? 1.0 : 0.001)) { rest.seen = busy ? null : now; rest.seenAt = t; }
+      if (rest.seen === null || t - rest.seenAt < (turning ? 0.6 : 1.2)) return t - rest.since > REST_KNOWN ? this.restOver('how far the robot had come is not known: the step is over') : true;
+      if (turning) {
+        const made = now - rest.from, way = Math.sign(rest.whole), left = (rest.whole - made) * way, units = left < TURN_LEFT_LEAST ? 0 : Math.round(Math.min(left, Math.abs(rest.whole)) / 15);
+        rest.misses = rest.before !== null && rest.before - Math.abs(left) < TURN_LEFT_LEAST ? rest.misses + 1 : 0;
+        rest.before = Math.abs(left);
+        rest.piece = way * (units >= 6 ? 90 : units >= 3 ? 45 : units >= 1 ? 15 : 0);
+        this.log('info', 'The turn the link was lost in', `${made.toFixed(1)}° of ${rest.whole}° are turned; ${rest.piece ? `asked for next: ${rest.piece}°` : 'nothing more is asked for'}`);
+      } else {
+        const along = rest.from.course * DEG, way = (this.home.ahead - rest.from.ahead) * Math.cos(along) + (this.home.left - rest.from.left) * Math.sin(along), sign = Math.sign(rest.whole);
+        rest.piece = sign * clamp(Math.floor(Math.abs(rest.whole) - way * sign / QUARTER + 0.05), 0, Math.abs(rest.whole));
+        this.log('info', 'The drive the link was lost in', `${(way * 100).toFixed(0)} cm of ${(rest.whole * QUARTER * 100).toFixed(0)} cm were driven; asked again: ${rest.piece} quarter turns of its wheel`);
+      }
+    }
+    if (rest.piece === 0) return this.restOver('nothing worth asking for is left of it');
+    if (rest.misses >= TURN_TRIES) return this.restOver('the robot did not make the rest of the turn');
+    if (!turning) { this.beginDrive(rest.piece); Object.assign(rest, { asked: true, at: t }); } else if (this.fastest < LIMITS.turnReady) {
+      this.askTurn(rest.piece, 'what the lost link left of a turn');
+      Object.assign(rest, { asked: true, at: t });
+    } else if (t - rest.since > TURN_MOST) return this.restOver('the rest of the turn found no moment');
+    return true;
+  }
+
+  restOver(why) {
+    this.rest = null;
+    if (this.pattern) this.pattern.restOver = true;
+    this.log('info', 'The order the link was lost in is over', why);
+    return false;
+  }
+
+  /** Flight 5's run "The link": in a step with `away` the app closes its own link once: standing at once, in a drive in its middle, in a turn as it is asked, on the way home. */
+  dropsLink(p, step, t) {
+    if (!step.away || p.dropped) return false;
+    const under = (this.robot.flags & FLAGS.homing) !== 0;
+    p.under = under ? p.under ?? t : null;
+    const on = p.under === null ? 0 : t - p.under, from = this.driving?.from;
+    const due = 'stand' in step ? true : 'turn' in step ? p.begun
+      : 'dist' in step ? on >= DROP_IN_DRIVE_AFTER || (under && from && this.home && Math.hypot(this.home.ahead - from.ahead, this.home.left - from.left) >= DROP_IN_DRIVE * Math.abs(step.dist) * QUARTER)
+        : on >= DROP_ON_WAY_HOME;
+    if (!due) return false;
+    p.dropped = true;
+    this.log('warn', 'The app drops its own link', `on purpose, for ${step.away} s, in the step "${stepText(step)}" of ${p.name}`);
+    this.loseLink(step.away, 'dropped on purpose by the run');
+    return true;
+  }
+
   end(by, why, source) {
     if (this.phase === 'down') return;
     const ran = this.ran;
     this.endedAt = this.seconds;
     this.phase = 'down';
     this.armed = false;
+    this.confirmed = false;
+    this.next = null;
     const never = this.ranSince === null;
     const title = never ? (by === 'firmware' ? 'Not started: its firmware refused' : 'Not started') : by === 'owner' ? `You stopped it after ${ran.toFixed(1)} s`
       : by === 'app' ? `The app stopped it after ${ran.toFixed(1)} s` : `Its firmware stopped it, within ${ran.toFixed(1)} s`;
@@ -213,28 +484,40 @@ export class Session {
     this.log(by === 'owner' ? 'info' : 'warn', title, why);
     const pattern = this.pattern;
     if (pattern && !pattern.done) this.patternNote = `The run ended in step ${pattern.at + 1} of ${pattern.steps.length} (${stepText(pattern.steps[pattern.at])}). It does not count.`;
+    this.runs.unshift({ at: new Date(), name: pattern?.name ?? 'Driven by hand', title, why, seconds: never ? 0 : ran, whole: !!pattern?.done, firmware: this.version });
+    if (this.runs.length > 50) this.runs.pop();
     this.pattern = null;
     this.homing = null;
+    this.driving = null;
+    this.rest = null;
+    this.homeAgain = false;
     this.spin = null;
+    this.gap = null;
+    this.robot.link(true);
     this.flightRunEnded(source ?? by, never, pattern);
   }
 
   // ---- what the visitor asks in a run -----------------------------------------------------------------------------------------------------------------------
   /** The turn buttons: by so many degrees, plus to the left. Null, or why not. */
   turnBy(degrees) {
-    const why = !this.running ? 'Only in a run.' : this.pattern ? 'A pattern is playing. A direction key takes over first.' : this.homing ? 'It is coming home. A direction key ends that first.'
+    const why = !this.running ? 'Only in a run.' : this.gap ? 'There is no link: nothing can be asked for.' : this.pattern ? 'A pattern is playing. A direction key takes over first.' : this.homing ? 'It is coming home. A direction key ends that first.'
       : this.robot.flags & FLAGS.turning ? 'A turn is under way.' : this.keys.size ? 'Release the direction first.'
         : this.fastest >= LIMITS.turnReady ? `The reaction wheels are at ${this.fastest.toFixed(0)}: a turn is asked for below ${LIMITS.turnReady}.` : null;
     this.turnNote = why;
     if (why) return why;
-    this.call('turn', degrees);
-    this.log('warn', 'Turn by angle asked for', `${degrees}°`);
+    this.askTurn(degrees);
     return null;
+  }
+
+  askTurn(degrees, why = '') {
+    this.turned = { by: degrees, from: this.robot.view[2], at: this.seconds };
+    this.call('turn', degrees);
+    this.log('warn', 'Turn by angle asked for', `${degrees}°${why ? ` (${why})` : ''}`);
   }
 
   /** The button "Come home". Null, or why not (SafetyController.Home.cs). */
   comeHome() {
-    const why = !this.running ? 'Only in a run: it comes home from where it stands.' : this.homing ? 'It is coming home already.'
+    const why = !this.running ? 'Only in a run: it comes home from where it stands.' : !has(this.version, '2.5.0') ? `Open firmware ${this.version} cannot come home: 2.5.0 was the first.` : this.gap ? 'There is no link: nothing can be asked for.' : this.homing ? 'It is coming home already.'
       : this.pattern ? 'A pattern is playing: it comes home as its last step. A direction key takes over first.'
         : this.robot.flags & FLAGS.turning ? 'A turn is under way.' : this.keys.size ? 'Release the direction first.' : null;
     if (why) { this.homeNote = why; return why; }
@@ -290,16 +573,50 @@ export class Session {
     home.at = t;
   }
 
+  /** Drive by distance (SafetyController.Distance.cs): the frame, and the wait for the end of the drive. */
+  beginDrive(quarters) {
+    const h = this.home;
+    this.driving = { quarters, sends: 0, at: this.seconds, since: this.seconds, seen: false, told: this.drivesTold, from: { ahead: h?.ahead ?? 0, left: h?.left ?? 0, course: h?.course ?? 0 } };
+  }
+
+  tendDrive(t, intent) {
+    const drive = this.driving, { robot } = this;
+    if (!drive) return;
+    if (intent !== DIRECTIONS.none) { this.driving = null; return; }           // a direction takes over: the firmware gives the robot to the stick at once
+    const under = (robot.flags & FLAGS.homing) !== 0, over = this.drivesTold > drive.told;
+    if (drive.sends > 0) {
+      if (under) drive.seen = true;
+      if ((!under && (drive.seen || over)) || t - drive.since > DRIVE_MOST) { this.driving = null; return; }
+      if (drive.seen || over || t - drive.at < DRIVE_ANSWER) return;
+      if (drive.sends >= DRIVE_SENDS) { this.driving = null; this.log('warn', 'Drive by distance', `The robot did not take the drive (${drive.sends} times asked): the pattern goes on.`); return; }
+    } else if (t - drive.since < BETWEEN || robot.flags & FLAGS.turning) return;
+    this.call('go', drive.quarters);
+    drive.sends++;
+    drive.at = t;
+  }
+
+  /** A show: it stands up if it lies, is let go, and dances; a robot that balances already begins at once. Null, or why not. */
+  beginShow(id) {
+    const show = SHOWS.find(s => s.id === id), why = !show ? 'There is no such show.' : !has(this.version, '2.7.0') ? `Open firmware ${this.version} cannot drive by distance: 2.7.0 was the first.`
+      : this.flight ? 'A flight is on. End it first.' : this.pattern ? 'A pattern is playing.' : this.homing ? 'It is coming home.' : this.gap ? 'There is no link: nothing can be asked for.' : this.phase === 'asked' ? 'It is being let go.' : null;
+    if (why) { this.patternNote = why; return why; }
+    if (this.running) { this.beginPattern(show); return null; }
+    if (this.phase !== 'held' || this.robot.powered === false) { if (!this.robot.powered) this.power(true); this.standUp(); }
+    if (!this.letGo()) return this.patternNote;
+    this.next = show;
+    return null;
+  }
+
   // ---- a pattern, played with no key held (SafetyController.Pattern.cs; scenario.py's "pattern") ------------------------------------------------------------
   beginPattern(pattern) {
-    this.pattern = { name: pattern.name, steps: pattern.steps, at: 0, since: this.seconds, begun: false, asked: 0, go: 0, roam: null, done: false };
+    this.pattern = { name: pattern.name, steps: pattern.steps, show: !!pattern.show, at: 0, since: this.seconds, begun: false, asked: 0, dropped: false, under: null, restOver: false, done: false };
     this.patternNote = null;
-    this.log('warn', `Test pattern ON: ${pattern.name}`, `${pattern.steps.length} steps: ${pattern.steps.map(stepText).join(', ')}`);
+    this.log('warn', `${pattern.show ? 'Show' : 'Test pattern'} ON: ${pattern.name}`, `${pattern.steps.length} steps: ${pattern.steps.map(stepText).join(', ')}`);
   }
 
   get patternText() {
     const p = this.pattern;
-    return p ? `Step ${p.at + 1} of ${p.steps.length}: ${stepText(p.steps[p.at])}${p.roam ? ` (${{ drive: 'a leg', settle: 'it stands, then turns', turn: 'a quarter turn to the left', rest: 'it stands, then drives on' }[p.roam.state]})` : ''}. Space stops.` : this.patternNote;
+    return p ? `Step ${p.at + 1} of ${p.steps.length}: ${stepText(p.steps[p.at])}${this.gap ? ' (no link)' : this.rest ? ' (what the lost link left of it)' : ''}. ${this.gap ? 'The power switch is the stop.' : 'Space stops.'}` : this.patternNote;
   }
 
   /** What the pattern asks for in this step, in place of the released keys: a direction of the joystick. It may end the run. */
@@ -314,67 +631,59 @@ export class Session {
       if (this.flight) this.endFlight('a direction was pressed');
       return DIRECTIONS.none;
     }
-    const step = p.steps[p.at], bumped = (robot.flags & FLAGS.bumped) !== 0, turning = (robot.flags & FLAGS.turning) !== 0;
-    let waited = t - p.since, over = false, wants = DIRECTIONS.none;
+    const step = p.steps[p.at], turning = (robot.flags & FLAGS.turning) !== 0, waited = t - p.since;
+    let over = p.restOver;
+    if (this.dropsLink(p, step, t) || this.rest) return DIRECTIONS.none;
     const stuck = () => {
       this.patternNote = `Step ${p.at + 1} (${stepText(step)}) did not come to an end.`;
       this.stop('app', 'test pattern stuck', 'A turn of the test pattern did not come to an end.');
     };
-    if ('stand' in step) over = waited >= step.stand;
+    if (over) { /* what the lost link left of this step has been made */ } else if ('stand' in step) over = waited >= step.stand;
     else if ('law' in step) {
       if (!p.begun) { this.call('laws', step.law >> 4, step.law & 15); p.begun = true; this.lawsInUse = step.law; this.log('info', 'Laws chosen', lawText(step.law)); }
       over = waited >= 0.4;
     } else if ('turn' in step) {
       if (!p.begun) {
-        if (waited >= 0.2 && this.fastest < LIMITS.turnReady) { this.call('turn', step.turn); p.begun = true; p.asked = t; this.log('warn', 'Turn by angle asked for', `${step.turn}° (test pattern)`); }
+        if (waited >= BETWEEN && this.fastest < LIMITS.turnReady) { this.askTurn(step.turn, p.show ? 'the show' : 'test pattern'); p.begun = true; p.asked = t; }
       } else over = t - p.asked > 0.6 && !turning;
       if (waited > TURN_MOST) { stuck(); return DIRECTIONS.none; }
     } else if ('home' in step) {
       if (!p.begun) { this.beginHome(); p.begun = true; } else over = this.homing === null;
-    } else if ('go' in step) {
-      const angle = step.way > 0 ? DIRECTIONS.forward : DIRECTIONS.back;
-      if (!p.begun && waited < DRIVE_WAITS && this.fastest >= CALM) return DIRECTIONS.none;   // a drive of a flight pattern waits for calm reaction wheels, 10 s at most
-      if (!p.begun) { p.begun = true; p.go = t; }
-      waited = t - p.go;                 // its time counts from its first frame
-      over = waited >= step.go || (waited > 0.4 && bumped);
-      wants = over ? DIRECTIONS.none : angle;
-    } else if ('roam' in step) {
-      if (!p.begun) { p.begun = true; p.roam = { leg: 0, state: 'drive', until: t + ROAM_LEGS[0], since: t }; }
-      const roam = p.roam;
-      if (waited >= step.roam && roam.state !== 'drive' && roam.state !== 'turn') { over = true; p.roam = null; } else wants = this.tendRoam(roam, t, bumped, turning);
+    } else if ('dist' in step) {
+      if (!p.begun) { this.beginDrive(step.dist); p.begun = true; } else over = this.driving === null;
     }
     if (over) {
       if (p.at + 1 < p.steps.length) {
-        Object.assign(p, { at: p.at + 1, since: t, begun: false });
+        Object.assign(p, { at: p.at + 1, since: t, begun: false, dropped: false, under: null, restOver: false });
         this.log('info', `Test pattern: step ${p.at + 1} of ${p.steps.length}`, stepText(p.steps[p.at]));
       } else {
         p.done = true;
+        if (p.show) {                    // a show ends standing at home: it is not stopped, it balances on
+          this.pattern = null;
+          this.patternNote = `${p.name}: that was all of it. ${this.placeText()} It balances on.`;
+          this.log('info', 'The show is over', this.patternNote);
+          return DIRECTIONS.none;
+        }
         this.patternNote = 'The whole pattern was played.';
         this.stop('app', 'test pattern done', 'The pattern was played to its end.');
       }
-      return DIRECTIONS.none;
     }
-    return wants;
-  }
-
-  /** The app's roam, as known commands only: forward until the firmware ends the drive by itself or the leg's time is over, released, 90° left, and again. */
-  tendRoam(roam, t, bumped, turning) {
-    if (roam.state === 'drive') {
-      if (bumped || t >= roam.until) { Object.assign(roam, { state: 'settle', since: t }); return DIRECTIONS.none; }
-      return DIRECTIONS.forward;
-    }
-    if (roam.state === 'settle' && t - roam.since > 2.5 && !bumped && this.fastest < LIMITS.turnReady && Math.abs(this.robot.view[5]) < 2) {
-      this.call('turn', 90);
-      Object.assign(roam, { state: 'turn', since: t });
-    } else if (roam.state === 'turn' && t - roam.since > 0.4 && !turning) Object.assign(roam, { state: 'rest', since: t, leg: roam.leg + 1 });
-    else if (roam.state === 'rest' && t - roam.since > 1.5) { Object.assign(roam, { state: 'drive', until: t + ROAM_LEGS[roam.leg % 2] }); return DIRECTIONS.forward; }
     return DIRECTIONS.none;
   }
 
   // ---- the flight that runs itself (SafetyController.Flight.cs), with a simulated owner at the robot ---------------------------------------------------------
-  /** The one click. Says why when it cannot start. */
-  beginFlight() {
-    const gate = this.flight ? 'a flight is on already.' : this.phase === 'running' || this.phase === 'asked' ? 'a run is on. End it with the Space key, lay the robot down, then click again.' : null;
+  /** The day's sentence, typed: true when it is today's. It holds for the day. */
+  approve(text, today = new Date()) {
+    if (text.trim() !== sentenceFor(today)) return false;
+    this.approved = sentenceFor(today);
+    this.log('warn', 'The flight day is approved (simulated)', `"${this.approved}", typed in this page. No robot flies for it.`);
+    return true;
+  }
+
+  /** The one click. Says why when it cannot start. confirmed: the visitor went through the arming checklist; else the simulated owner does. */
+  beginFlight({ confirmed = false, today = new Date() } = {}) {
+    const gate = this.flight ? 'a flight is on already.' : this.approved !== sentenceFor(today) ? 'the day\'s sentence has not been typed today.'
+      : !this.holds ? 'the app drops its own link in "the link": only open firmware 2.9.1 or later holds its place without one.' : this.blocked ? `${this.blocked[0].toLowerCase()}${this.blocked.slice(1)}` : this.phase === 'running' || this.phase === 'asked' ? 'a run is on. End it with the Space key, lay the robot down, then click again.' : null;
     if (gate) {
       const message = `The flight cannot start: ${gate}`;
       this.flightNote = message;
@@ -383,26 +692,27 @@ export class Session {
       return message;
     }
     const list = FLIGHT_DAY;
-    this.flight = { list, at: 0, tries: 0, refusals: 0, whole: 0, skipped: 0, armed: false, waits: false, why: null, since: this.clock };
+    this.flight = { list, at: 0, refusals: 0, whole: 0, broke: 0, armed: false, waits: false, why: null, since: this.clock };
     this.flightNote = null;
     this.armed = false;                  // the flight arms by itself from here on
-    this.log('warn', 'Flight ON: it runs itself', `${list.length} runs: ${list.map(p => p.name).join('; ')}. A run that breaks off is flown again once, then skipped. Space ends it.`);
-    this.hand('confirms the arming checklist, once', 1.5, () => {
+    this.log('warn', 'Flight ON: it runs itself', `${list.length} runs: ${list.map(p => p.name).join('; ')}. A run that breaks off is not flown again. Space ends it.`);
+    const armed = () => {
       const f = this.flight;
       if (!f) return;
       f.armed = true;
       this.armed = true;
-      this.log('warn', 'Armed: supervised verification', 'the checklist was confirmed by the simulated owner; it stands for every run of the flight');
+      this.log('warn', 'Armed: supervised verification', `the checklist was confirmed by ${confirmed ? 'the visitor' : 'the simulated owner'}; it stands for every run of the flight`);
       this.say(`${f.list[f.at].name}. Stand it up and let go.`);
       this.ownerStandsItUp();
-    });
+    };
+    if (confirmed) armed(); else this.hand('confirms the arming checklist, once', 1.5, armed);
     return null;
   }
 
   endFlight(why) {
     const f = this.flight;
     if (!f) return;
-    this.flightNote = `The flight ended (${why}): ${f.whole} of ${f.list.length} runs whole${f.skipped ? `, ${f.skipped} skipped` : ''}.`;
+    this.flightNote = `The flight ended (${why}): ${f.whole} of ${f.list.length} runs whole${f.broke ? `, ${f.broke} broke off` : ''}.`;
     this.flight = null;
     this.hands.next = null;
     this.hands.note = '';
@@ -413,17 +723,13 @@ export class Session {
     const f = this.flight;
     if (!f || !f.armed) return;
     if (reason === 'Space' || reason === 'Esc' || reason === 'STOP') return;   // the owner's stop: stopByOwner ends the flight
-    if (pattern?.done) { f.whole++; Object.assign(f, { at: f.at + 1, tries: 0, refusals: 0 }); reason = 'done'; } else if (never) {
+    if (pattern?.done) { f.whole++; Object.assign(f, { at: f.at + 1, refusals: 0 }); reason = 'done'; } else if (never) {
       if (++f.refusals >= 5) { this.endFlight('the robot refused the start five times'); this.say('The robot refuses the start. The flight is off.'); return; }
       reason = 'refused';
-    } else if (++f.tries >= 2) {
-      f.skipped++;
-      Object.assign(f, { at: f.at + 1, tries: 0, refusals: 0 });
-      this.log('warn', 'Flight: a run is skipped', 'it broke off twice');
-    }
+    } else { f.broke++; Object.assign(f, { at: f.at + 1, refusals: 0 }); }        // the owner's decision for flight 4: a run that breaks off is not flown again
     if (f.at >= f.list.length) { this.endFlight('its list is flown'); this.say('The flight is flown.'); return; }
     f.waits = true;
-    this.say(reason === 'done' ? `Whole. Next: ${f.list[f.at].name}.` : reason === 'refused' ? 'Not started. Again.' : f.tries === 0 ? `Skipped. Next: ${f.list[f.at].name}.` : 'That run broke off. It is flown again.');
+    this.say(reason === 'done' ? `Whole. Next: ${f.list[f.at].name}.` : reason === 'refused' ? 'Not started. Again.' : `That run broke off. Next: ${f.list[f.at].name}.`);
   }
 
   /** Disarmed in a flight: armed again as soon as the robot lies still. The checklist confirmed at the flight's first arming stands. */
@@ -444,7 +750,7 @@ export class Session {
     const f = this.flight;
     if (!f) return this.flightNote;
     if (!f.armed) return `The flight is on: ${f.list.length} runs. Arm once, with the checklist; then it runs itself. Space stops a run and ends the flight.`;
-    return `Flight: run ${f.at + 1} of ${f.list.length}, ${f.list[f.at].name}${f.tries ? ' (again)' : ''}.${f.waits && f.why ? ` Waiting for: ${f.why}.` : ''} ${this.armed ? 'Space stops the run and ends the flight.' : 'Esc or "End the flight" ends it; Space only does once the robot is armed.'}`;
+    return `Flight: run ${f.at + 1} of ${f.list.length}, ${f.list[f.at].name}.${f.waits && f.why ? ` Waiting for: ${f.why}.` : ''} ${this.armed ? 'Space stops the run and ends the flight.' : 'Esc or "End the flight" ends it; Space only does once the robot is armed.'}`;
   }
 
   /** Something the simulated owner does, a moment from now: said on the page, so that nobody takes it for the app. */
@@ -488,14 +794,18 @@ export class Session {
         this.homeAt = [...this.at, this.place.faces];
         this.log('warn', 'Let go: a wheel turns', 'the hands open; the place and the direction it has now are its home');
         const f = this.flight;
-        if (f?.armed) this.beginPattern(f.list[f.at]);
+        if (f?.armed) this.beginPattern(f.list[f.at]); else if (this.next) this.beginPattern(this.next);
+        this.next = null;
         this.hands.note = '';
       } else if (!robot.running && t - this.asked >= REFUSED_AFTER) {
         this.call('letGo');
+        this.next = null;
         this.end('firmware', `${REASONS[robot.reason] ?? 'it refused'}. No motor ran.`);
       }
     }
-    if (this.phase === 'running') this.tend(t);
+    if (this.blind !== null && this.clock >= this.blind) this.blind = null;
+    if (this.pressed && this.clock - this.pressed > 0.5) { this.pressed = null; this.log('warn', 'Its firmware refused the start', `${REASONS[robot.reason] ?? 'it refused'}. No motor ran.`); }
+    if (this.phase === 'running') { if (this.gap) this.tendGap(); else this.tend(t); }
     this.tendFlight();
     this.room();
     robot.step();
@@ -506,14 +816,17 @@ export class Session {
   tend(t) {
     const { robot } = this, [roll, pitch] = this.lean, lean = Math.max(Math.abs(roll), Math.abs(pitch));
     if (robot.ran && !robot.running) { this.end('firmware', `${capital(REASONS[robot.reason] ?? 'it switched its motors off')}.`); return; }
-    if (lean > LIMITS.lean) { this.stop('app', 'lean', `It is ${lean.toFixed(1)}° away from its zeros; the limit is ${LIMITS.lean}°.`); return; }
-    if (this.fastest > LIMITS.wheel) { this.stop('app', 'wheel', `A reaction wheel reads ${this.fastest.toFixed(0)}; the app stops above ${LIMITS.wheel}.`); return; }
+    if (this.blind !== null) {}               // no reading arrives: the app's own stops have nothing to act on; the robot's own do
+    else if (lean > LIMITS.lean) { this.stop('app', 'lean', `It is ${lean.toFixed(1)}° away from its zeros; the limit is ${LIMITS.lean}°.`); return; }
+    if (this.blind === null && this.fastest > LIMITS.wheel) { this.stop('app', 'wheel', `A reaction wheel reads ${this.fastest.toFixed(0)}; the app stops above ${LIMITS.wheel}.`); return; }
     if (this.ran >= this.limit) { this.stop('app', 'run limit', `The run's time of ${this.limit} s was over.`); return; }
+    this.tendRest(t);
     let wants = this.intent(t);
     const asked = this.tendPattern(t);
-    if (this.phase !== 'running') return;
+    if (this.phase !== 'running' || this.gap) return;
     if (this.pattern) wants = asked;
     this.tendHome(t, wants);
+    this.tendDrive(t, wants);
     if (wants !== robot.direction) this.call('drive', wants);
   }
 
@@ -556,9 +869,9 @@ export class Session {
     }
   }
 
-  /** After a step: the readings, the robot's notes. */
-  read(t) {
-    const { robot, series } = this, v = robot.view;
+  /** One reading of the robot, as the app gets it. */
+  hear(t) {
+    const { series } = this, v = this.robot.view;
     series.t.push(t);
     series.roll.push(v[12]);              // the firmware's own reading of its lean, from the zeros in use: what the app is told
     series.pitch.push(v[13]);
@@ -566,17 +879,29 @@ export class Session {
     series.a.push(v[3] / UNIT);
     series.b.push(v[4] / UNIT);
     series.drive.push(v[5]);
+  }
+
+  /** After a step: the readings, the robot's notes. */
+  read(t) {
+    const { robot, series } = this, v = robot.view;
+    if (!this.deaf) this.hear(t);
     if (this.phase === 'running') {
       const now = this.wheels;
       for (const i of [0, 1, 2]) if (Math.abs(now[i]) > Math.abs(this.peaks[i])) this.peaks[i] = now[i];
     }
-    const what = robot.box[3], a = robot.box[4], b = robot.box[5];
+    const what = this.deaf ? 0 : robot.box[3], a = robot.box[4], b = robot.box[5];
     if (!what) return;
     this.home ??= { ahead: null, left: null, faces: null, course: null, arrivals: 0, arrivedOff: 0, arrivedFaces: 0 };
     if (what === 6) Object.assign(this.home, { ahead: a / 100, left: b / 100 });
     else if (what === 7) Object.assign(this.home, { faces: a / 10, course: b / 10 });
     else if (what === 8) Object.assign(this.home, { arrivals: this.home.arrivals + 1, arrivedOff: a / 1000, arrivedFaces: b / 10 });
-    else { this.notes++; this.note = { what, at: t }; this.log('info', `The robot says: ${NOTES[what] ?? `note ${what}`}`, `${a}, ${b}`); }
+    else {
+      if (what === 9) this.drivesTold++;
+      const words = told(what, a, b);
+      this.notes++;
+      this.note = { what, a, b, at: t, words };
+      this.log('info', `The robot says: ${words ?? NOTES[what] ?? `note ${what}`}`, words ? `note ${what}` : `${a}, ${b}`);
+    }
   }
 
   /** How far from where the hands let go the wheel truly stands, m, and how far off that direction it truly faces, degrees: the simulation's truth. */
@@ -586,6 +911,7 @@ export class Session {
   }
 }
 
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const capital = text => text[0].toUpperCase() + text.slice(1);
 /** The mean of the last 8 steps: what the robot's fast data tells 25 times a second. */
 const mean = ring => { const n = Math.min(8, ring.count); let sum = 0; for (let i = 0; i < n; i++) sum += ring.get(ring.count - 1 - i); return n ? sum / n : 0; };

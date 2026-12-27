@@ -120,7 +120,7 @@ public sealed partial class SafetyController
     public const string LostLinkPoint = "If the link is lost it stays up: Space works again when the link is back, the power switch always.";
 
     /// <summary>What the run "The link" does, for the checklist: the app takes its own link away, and with it the Space key.</summary>
-    private static string DroppedLinkPoint(IReadOnlyList<PatternStep> steps) => string.Create(CultureInfo.CurrentCulture,
+    internal static string DroppedLinkPoint(IReadOnlyList<PatternStep> steps) => string.Create(CultureInfo.CurrentCulture,
         $"In the run \"the link\" the app drops its own link {steps.Count} times, for {steps.Min(s => s.LinkAway.TotalSeconds):0} to {steps.Max(s => s.LinkAway.TotalSeconds):0} s: then only the power switch stops it at once, and I am next to it.");
 
     private bool HoldsLocked => _openFirmware && _firmware is { OpenCommands: true, HoldsWithoutLink: true };

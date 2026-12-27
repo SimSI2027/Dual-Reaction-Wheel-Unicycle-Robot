@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Meter } from './site/measures.js';
 import { load, DIRECTIONS, FLAGS, ROLLS, STEP, UNIT } from './site/robot.js';
+import { APPROVAL, FLIGHT_DAY, SHOWS, Session, seeded } from './site/app/session.js';
 import { ROOM, SENDS, cushions, roams, roll, wander } from './site/room.js';
 
 const at = name => new URL(name, import.meta.url);
@@ -52,6 +53,12 @@ if (!alone) {
   check(motors === 0, `the motors are on and off in the same steps as in the firmware's own harness (${reference.rx.length} steps)`);
   check(worst < 0.2, `the heading is the same within ${worst.toFixed(4)} degrees`);
   check(commands < 200, `the motor commands are the same within ${commands} of 7200`);
+}
+
+// The app in the browser flies the Windows app's flight day: both are held to protocol/flight-patterns.json (there by FlightPatternsFileTests), so that neither changes alone.
+if (alone || what === 'robot.wasm') {
+  const file = JSON.parse(readFileSync(at('../protocol/flight-patterns.json')));
+  check(JSON.stringify(FLIGHT_DAY.map(({ name, steps }) => ({ name, steps }))) === JSON.stringify(file.day) && APPROVAL === file.approval, `the page's flight day is the app's: ${file.day.map(p => `${p.name} (${p.steps.length} steps)`).join(', ')}`);
 }
 
 // 2. As the page plays it, with ten different robots' luck.
@@ -211,5 +218,29 @@ if (JSON.parse(readFileSync(at('dist/versions.json')))[0].id.localeCompare('2.3.
       `come home from ${mean(homes.map(h => h.out)).toFixed(2)} m out: ${homes.filter(h => h.away < 0.15 && h.off < 10).length} of ${homes.length} within 0.15 m and 10 degrees; ${(100 * mean(homes.map(h => h.away))).toFixed(0)} cm and ${mean(homes.map(h => h.off)).toFixed(1)} degrees off on average, ${(100 * Math.max(...homes.map(h => h.away))).toFixed(0)} cm and ${Math.max(...homes.map(h => h.off)).toFixed(1)} at most`);
   }
 }
+}
+// 3. The shows and the lost link, as the app in the browser plays them (site/app/session.js), without a browser.
+if (alone) {
+  const standing = async seed => { const session = new Session(await load(wasm, plant), seeded(seed)); return session; };
+  for (const show of SHOWS) {
+    const ends = [];
+    for (let seed = 1; seed <= 3; seed++) {
+      const session = await standing(seed);
+      session.beginShow(show.id);
+      session.advance(12);
+      for (let i = 0; i < 300 && session.pattern; i++) session.advance(1);
+      session.advance(3);
+      ends.push({ on: session.running && !session.pattern, away: session.truth.away, off: Math.abs(session.truth.off), walls: session.wallHits });
+    }
+    check(ends.every(e => e.on && e.away < 0.15 && e.off < 6 && e.walls === 0), `the show "${show.name}" ends standing at home: ${ends.map(e => `${(100 * e.away).toFixed(0)} cm and ${e.off.toFixed(1)} degrees off`).join(', ')}`);
+  }
+  const left = await standing(4);
+  left.letGo();
+  left.advance(6);
+  left.loseLink();
+  left.advance(60);
+  const stood = left.robot.running;
+  left.advance(6);
+  check(stood && !left.robot.running && left.robot.reason === 7, 'without a link it stands for 60 s and more, and switches its motors off after 63 s (reason 7)');
 }
 process.exitCode = failed ? 1 : 0; // not exit(): on Linux it hung with WebAssembly still being compiled

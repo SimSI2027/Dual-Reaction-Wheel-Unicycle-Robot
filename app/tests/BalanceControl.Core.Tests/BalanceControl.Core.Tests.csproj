@@ -16,6 +16,7 @@
     <ProjectReference Include="..\..\src\BalanceControl.Simulator\BalanceControl.Simulator.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="..\..\..\protocol\flight-patterns.json" Link="flight-patterns.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\..\protocol\test-vectors.json" Link="test-vectors.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

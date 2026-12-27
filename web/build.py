@@ -29,6 +29,8 @@ WEB = Path(__file__).resolve().parent
 ROOT = WEB.parent
 FW = ROOT / "firmware"
 sys.path[:0] = [str(FW / "tests" / "model"), str(FW / "scripts")]
+import flight_report
+import run_line
 import versions
 import world
 
@@ -60,9 +62,26 @@ RUNS = [
      "text": "Forward at 10 s, back at 15 s, left at 20 s, right at 25 s, each for a moment. The app ended it at its time limit. Version 1.0.0 is private: there is only this recording, and nothing of it is simulated here."},
 ]
 
-# The app in the browser (web/site/app) replays these too: flight 2 of 24 December 2026, open firmware 2.4.0, recorded over Bluetooth as the firmware's fast data,
-# 25 readings a second. What ended each run is docs/firmware/history/FLIGHT-2-LOG.md's word.
+# The app in the browser (web/site/app) replays these too: flight 4 of 26 December 2026, open firmware 2.9.0, and flight 2 of 24 December, 2.4.0, recorded over
+# Bluetooth as the firmware's fast data, 25 or 50 readings a second. What became of each run is docs/firmware/history/FLIGHT-4-LOG.md's and FLIGHT-2-LOG.md's word.
+# "parts": a run whose recording was cut where readings were missing; its pieces are laid behind one another by the recording's own clock. "box": the run's number
+# in its recording, for the six moments its black box kept.
+FOUR = "2026-12-26-a/runs/2026-12-26-a-0{}.csv.gz"
+F4 = {"firmware": "open firmware 2.9.0", "day": "26 December 2026"}
 FLIGHTS = [
+    {"id": "f4-laps", "file": FOUR.format(0), "parts": 5, "box": 0, "title": "Flight 4, run 1: out and back", **F4,
+     "text": "Six laps of 83 cm out, a half turn, and back, each drive and each turn ended by the firmware itself; then \"come home\". It was the longest run, and the one that lost readings: 66 of 9,719, "
+             "where the line stands still. While it waits for its reaction wheels it shakes: 22 % of its seconds."},
+    {"id": "f4-turns", "file": FOUR.format(5), "box": 1, "title": "Flight 4, run 2: turns the same way", **F4,
+     "text": "Eight quarter turns to the left, then eight to the right. The calmest run of the flight: it shook in 3 % of its seconds."},
+    {"id": "f4-fast", "file": FOUR.format(6), "box": 2, "title": "Flight 4, run 3: out and back, fast", **F4,
+     "text": "The same six laps with the drive that holds its line and no rest between the moves."},
+    {"id": "f4-half", "file": FOUR.format(7), "box": 3, "title": "Flight 4, run 4: half and full turns", **F4,
+     "text": "Half and full turns, left and right in turn. To the left a half turn took 2.3 s in the middle, to the right 4.5 s: there it waits for room in its reaction wheels."},
+    {"id": "f4-wall", "file": FOUR.format(8), "box": 4, "title": "Flight 4, run 5: the wall", **F4,
+     "text": "Four drives of 166 cm towards a wall, each followed by \"come home\"."},
+    {"id": "f4-again", "file": FOUR.format(9), "box": 5, "title": "Flight 4, run 6: run 2 once more", **F4,
+     "text": "The same sixteen quarter turns, and it shook in 45 % of its seconds. Why, and what 2.9.1 does about it, is what flight 5 is for."},
     {"id": "f2-roam", "file": "2026-12-24-k/runs/2026-12-24-k-00.csv.gz", "title": "Flight 2: the roam", "firmware": "open firmware 2.4.0", "day": "24 December 2026",
      "text": "Seven legs of a roam with the run that holds its line, 9.2 m in 90 s, quarter turns within a degree. It ended at the edge of a carpet: the firmware switched the motors off."},
     {"id": "f2-wall", "file": "2026-12-24-i/runs/2026-12-24-i-00.csv.gz", "title": "Flight 2: turns, then a wall", "firmware": "open firmware 2.4.0", "day": "24 December 2026",
@@ -160,23 +179,71 @@ def run(spec: dict) -> dict:
 
 
 def flight_run(spec: dict) -> dict:
-    """One run of a flight, from the firmware's fast data: every reading with its own time, the heading and the motor commands with it. Nothing is put in between."""
-    with gzip.open(PACK / spec["file"], "rt", encoding="utf-8") as text:
-        rows = list(csv.DictReader(text))
-    columns = {"t": (100, [float(r["t"]) for r in rows]), "roll": (100, [float(r["roll"]) - 3.0 for r in rows]), "pitch": (100, [float(r["pitch"]) - 1.0 for r in rows]),
+    """One run of a flight, from the firmware's fast data: every reading with its own time, the heading and the motor commands with it. Nothing is put in between:
+    where a recording was cut into parts, the time between them has no reading."""
+    first = PACK / spec["file"]
+    with (first.parent / "index.csv").open(encoding="utf-8", newline="") as text:
+        listed = list(csv.DictReader(text))
+    at = next(i for i, r in enumerate(listed) if r["run"] == first.name.removesuffix(".csv.gz"))
+    parts, rows, marks, seconds = listed[at:at + spec.get("parts", 1)], [], [], 0.0
+    for part in parts:
+        cut = bool(rows)                                           # one order, cut by the end of a part, stays one mark
+        later = float(part["start_rec_s"]) - float(parts[0]["start_rec_s"])
+        with gzip.open(first.parent / f"{part['run']}.csv.gz", "rt", encoding="utf-8") as text:
+            for r in csv.DictReader(text):
+                t = float(r["t"]) + later
+                if not rows or t > rows[-1]["t"]:
+                    rows.append({**r, "t": t})
+        # what the app sent, as its recording's index tells it: "90° left 6.2 to 7.6 (test pattern)"
+        for m in re.finditer(r"(?:^|; )(.+?) (-?[0-9.]+) to (-?[0-9.]+) \(test pattern\)", part["keys"]):
+            began, ended = round(float(m[2]) + later, 1), round(float(m[3]) + later, 1)
+            if cut and marks[-1][0] == m[1].strip():
+                marks[-1][2] = max(ended, marks[-1][2])
+            else:
+                marks.append([m[1].strip(), min(began, ended), max(began, ended)])
+            cut = False
+        seconds = later + float(part["seconds_on"])
+    columns = {"t": (100, [r["t"] for r in rows]), "roll": (100, [float(r["roll"]) - 3.0 for r in rows]), "pitch": (100, [float(r["pitch"]) - 1.0 for r in rows]),
                "yaw": (20, unwrapped([float(r["yaw"]) for r in rows])), "a": (20, [float(r["fly_a"]) for r in rows]), "b": (20, [float(r["fly_b"]) for r in rows]),
                "drive": (20, [float(r["drive"]) for r in rows]), "pa": (1, [float(r["pwm_a"]) for r in rows]), "pb": (1, [float(r["pwm_b"]) for r in rows]),
                "pc": (1, [float(r["pwm_c"]) for r in rows])}
     data = b"".join(struct.pack(f"<{len(rows)}h", *(max(-32768, min(32767, round(scale * v))) for v in values)) for scale, values in columns.values())
     (DIST / "runs" / f"{spec['id']}.bin").write_bytes(data)
-    path = PACK / spec["file"]
-    with (path.parent / "index.csv").open(encoding="utf-8", newline="") as text:
-        index = next(r for r in csv.DictReader(text) if r["run"] == path.name.removesuffix(".csv.gz"))
-    # what the app sent, as its recording's index tells it: "90° left 6.2 to 7.6 (test pattern)"
-    marks = [[m[1].strip(), float(m[2]), float(m[3])] for m in re.finditer(r"(?:^|; )(.+?) (-?[0-9.]+) to (-?[0-9.]+) \(test pattern\)", index["keys"])]
+    rates = {int(p["rate_hz"]) for p in parts}
     return {k: spec[k] for k in ("id", "title", "firmware", "day", "text")} | {
-        "step": STEP, "slow": False, "rate": int(index["rate_hz"]), "start": columns["t"][1][0], "count": len(rows), "columns": [[name, scale] for name, (scale, _) in columns.items()],
-        "on": [0.0, float(index["seconds_on"])], "marks": marks}
+        "step": STEP, "slow": False, "rate": max(rates), "rates": " and ".join(map(str, sorted(rates))), "start": columns["t"][1][0], "count": len(rows),
+        "columns": [[name, scale] for name, (scale, _) in columns.items()], "on": [0.0, seconds], "marks": marks} | ({"box": black_box(spec)} if "box" in spec else {})
+
+
+KINDS = {"start": "The start", "turn": "A turn", "drive": "A drive", "bump": "A touch", "catch": "A catch", "end": "The end"}
+RECORDINGS: dict[Path, tuple] = {}
+
+
+def black_box(spec: dict) -> list[dict]:
+    """What the robot's black box kept of a run, 200 readings a second round six moments, as the app fetched it after the run (firmware/scripts/run_line.py reads them): every
+    record as it came, in hundredths and tenths; t counts from the moment."""
+    path = (PACK / spec["file"]).parent.parent / "recording.jsonl.gz"
+    if path not in RECORDINGS:
+        lines = run_line.read(path)
+        whole = [(began, ended) for began, ended in run_line.runs_of(lines) if ended - began > 8]
+        RECORDINGS[path] = (lines, whole)
+    lines, whole = RECORDINGS[path]
+    began, until = whole[spec["box"]][0], whole[spec["box"] + 1][0] if spec["box"] + 1 < len(whole) else lines[-1]["t"]
+    out, kept = [], 0
+    for slot in flight_report.box_of(lines, began, until):
+        if not slot["whole"]:
+            raise SystemExit(f"{spec['id']}: slot {slot['slot']} of its black box is not whole")
+        kept += 1
+        if not slot["rows"]:
+            continue                                               # nothing came up in the run for this slot
+        rows, at = slot["rows"], min(slot["before"], len(slot["rows"]) - 1)
+        out.append({"kind": KINDS.get(slot["kind_name"], slot["kind_name"]), "before": at, "step": STEP,
+                    "roll": [round(100 * (r["roll"] - 3.0)) for r in rows], "pitch": [round(100 * (r["pitch"] - 1.0)) for r in rows],
+                    "heading": [round(10 * (r["heading"] - rows[at]["heading"])) for r in rows], "a": [round(4 * r["fly_a"]) for r in rows], "b": [round(4 * r["fly_b"]) for r in rows],
+                    "drive": [round(4 * r["drive"]) for r in rows]})
+    if kept != 6:
+        raise SystemExit(f"{spec['id']}: {kept} of 6 slots of its black box are there")
+    return out
 
 
 def spec_seconds(spec: dict) -> float:
@@ -206,6 +273,10 @@ def main() -> None:
     runs = [run(spec) for spec in RUNS]
     (DIST / "runs.json").write_text(json.dumps(runs), encoding="utf-8")
     (DIST / "app" / "runs.json").write_text(json.dumps([flight_run(spec) for spec in FLIGHTS] + runs), encoding="utf-8")
+    # The test conductor's scripts and the arming checklist are the Windows app's own files, not copies kept here.
+    scripts = sorted((ROOT / "app" / "src" / "BalanceControl.Core" / "Conductor" / "Scripts").glob("*.json"))
+    (DIST / "app" / "tests.json").write_text(json.dumps([json.loads(p.read_text(encoding="utf-8")) for p in scripts]), encoding="utf-8")
+    shutil.copyfile(ROOT / "protocol" / "flight-patterns.json", DIST / "app" / "flight-patterns.json")
     (DIST / "plant.json").write_text(json.dumps(plant()), encoding="utf-8")
     all_of_them = firmwares()
     (DIST / "versions.json").write_text(json.dumps(all_of_them), encoding="utf-8")

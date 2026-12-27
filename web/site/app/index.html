@@ -34,6 +34,8 @@
   <symbol id="i-link" viewBox="0 0 20 20"><path d="M8.2 11.8a3 3 0 0 0 4.2 0l3-3a3 3 0 0 0-4.2-4.2l-1 1 M11.8 8.2a3 3 0 0 0-4.2 0l-3 3a3 3 0 0 0 4.2 4.2l1-1"/></symbol>
   <symbol id="i-stop" viewBox="0 0 20 20"><rect x="3.5" y="3.5" width="13" height="13" rx="2.5"/></symbol>
   <symbol id="i-theme" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6.5"/><path d="M10 3.5a6.5 6.5 0 0 0 0 13z" class="solid"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 20 20"><rect x="7.5" y="2.5" width="5" height="9" rx="2.5"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0 M10 15v2.5 M7 17.5h6"/></symbol>
+  <symbol id="i-unlink" viewBox="0 0 20 20"><path d="M8.2 11.8a3 3 0 0 0 4.2 0l3-3a3 3 0 0 0-4.2-4.2l-1 1 M11.8 8.2a3 3 0 0 0-4.2 0l-3 3a3 3 0 0 0 4.2 4.2l1-1 M3 3l14 14"/></symbol>
   <symbol id="i-up" viewBox="0 0 20 20"><path d="M10 16V4 M5 9l5-5 5 5"/></symbol>
   <symbol id="i-down" viewBox="0 0 20 20"><path d="M10 4v12 M5 11l5 5 5-5"/></symbol>
   <symbol id="i-left" viewBox="0 0 20 20"><path d="M16 10H4 M9 5l-5 5 5 5"/></symbol>
@@ -57,13 +59,15 @@
   <a href="#drive" data-page="drive"><svg><use href="#i-drive"/></svg><span>Drive</span></a>
   <a href="#robot" data-page="robot"><svg><use href="#i-robot"/></svg><span>Robot</span></a>
   <a href="#telemetry" data-page="telemetry"><svg><use href="#i-telemetry"/></svg><span>Telemetry</span></a>
-  <a href="#log" data-page="log"><svg><use href="#i-log"/></svg><span>Event log</span></a>
   <a href="#recordings" data-page="recordings"><svg><use href="#i-record"/></svg><span>Recordings</span></a>
+  <a href="#log" data-page="log"><svg><use href="#i-log"/></svg><span>Event log</span></a>
   <a href="#firmware" data-page="firmware"><svg><use href="#i-firmware"/></svg><span>Firmware</span></a>
+  <a href="#simulator" data-page="simulator"><svg><use href="#i-flask"/></svg><span>Simulator</span></a>
+  <a href="#conductor" data-page="conductor"><svg><use href="#i-mic"/></svg><span>Test conductor</span></a>
   <a href="#settings" data-page="settings" class="last"><svg><use href="#i-settings"/></svg><span>Settings</span></a>
 </nav>
 
-<p class="truth" id="truth"><strong>Real:</strong> <span id="truth-real">the open firmware <span data-fw>2.9.1</span>, its own code, deciding every motor command.</span> <strong>Simulated:</strong> <span id="truth-sim">the robot's body (a model fitted to the real one's flights), the room and the hands. <span data-fw>2.9.1</span> flew on the real robot on 26 December 2026.</span></p>
+<p class="truth" id="truth"><strong>Real:</strong> <span id="truth-real">the open firmware <span data-running>2.9.1</span>, its own code, deciding every motor command.</span> <strong>Simulated:</strong> <span id="truth-sim">the robot's body (a model fitted to the real one's flights), the room and the hands. <span data-fw>2.9.1</span> has not flown on the real robot yet.</span></p>
 
 <main id="main" tabindex="-1">
 
@@ -75,7 +79,7 @@
     <div class="device-text">
       <p class="device-name"><span class="subtitle">Simulated unicycle</span> <span class="pill safe" id="dash-link">Connected</span></p>
       <p class="secondary">Dual-reaction-wheel unicycle</p>
-      <p class="facts"><span>No Bluetooth: its firmware runs in this page</span><span id="dash-rate">Readings: every step of 5 ms</span><span id="dash-firmware">Open firmware <span data-fw>2.9.1</span></span></p>
+      <p class="facts"><span>No Bluetooth: its firmware runs in this page</span><span id="dash-rate">Readings: every step of 5 ms</span><span id="dash-firmware">Open firmware <span data-running>2.9.1</span></span></p>
       <p class="secondary" id="dash-note">Its readings are here.</p>
     </div>
     <div class="device-buttons"><a class="button" href="#recordings">Recordings</a><a class="button accent" href="#drive">Drive</a></div>
@@ -104,10 +108,10 @@
     <div class="stack">
       <div class="card">
         <p class="strong">Battery</p>
-        <p><span class="readout big">24.00</span> <span class="secondary">V (6 cells)</span></p>
+        <p><span class="readout big" id="dash-volts">24.0</span> <span class="secondary">V (6 cells)</span></p>
         <div class="meter"><div class="meter-fill safe-fill" id="battery-fill"></div></div>
-        <p class="caption">A fixed 24.0 V: the simulation has no battery model.</p>
-        <p class="strong safe-text">Ready to drive</p>
+        <p class="caption">Simulated: it holds what the Simulator page sets, and nothing uses it up.</p>
+        <p class="strong" id="dash-ready">Ready to drive</p>
       </div>
       <div class="card">
         <p class="strong">Drive</p>
@@ -138,12 +142,24 @@
           <p class="caption" id="flight-text"></p>
           <p class="caption" id="pattern-text"></p>
         </div>
-        <p class="caption sim-note"><span class="pill demo">Simulation</span> <span>These buttons are your hands. "Fly the day": the four runs of flight 3 in the owner's room rebuilt, with a simulated owner at the robot.</span>
+        <p class="caption sim-note"><span class="pill demo">Simulation</span> <span>These buttons are your hands. "Fly the day" flies what the Windows app will fly on flight 5: four runs in the owner's room rebuilt, with a simulated owner at the robot. In the second the app drops its own link, four times.</span>
           <label class="switch"><input type="checkbox" id="voice" role="switch"><span class="track"></span> Say it aloud</label>
           <label class="inline"><input type="checkbox" id="fast"> Time 4× faster</label></p>
       </div>
 
       <div class="picture-slot"></div>
+
+      <div class="card" id="shows">
+        <p class="chart-head"><span class="strong">Shows</span><span class="pill demo">For fun · only here</span></p>
+        <div class="show-list" id="show-list"></div>
+        <p class="caption">Each is a list of orders its firmware takes: turn by an angle, drive so many quarter turns of its wheel, come home. What you see is what the firmware makes of them. Each ends standing at home, and it balances on.</p>
+        <p id="show-text" class="secondary" role="status"></p>
+        <hr>
+        <div class="row">
+          <button type="button" id="lose-link" aria-pressed="false"><svg><use href="#i-unlink"/></svg> <span id="lose-link-text">Lose the link</span></button>
+          <p class="caption grow" id="link-text" role="status">In a run: take the Bluetooth link away and see what it does without one.</p>
+        </div>
+      </div>
 
       <div class="card" id="driving">
         <div class="driving">
@@ -191,7 +207,7 @@
           <canvas id="home-map" class="home-map" width="132" height="132" role="img" aria-label="The robot and its home, seen from above, as the robot counts them"></canvas>
         </div>
         <hr>
-        <p class="caption">Flight patterns: "Fly the day" is at the top of this page. In the Windows app one typed sentence approves a flight day, and the arming checklist is confirmed once at the robot.</p>
+        <p class="caption">Flight patterns: "Fly the day" is at the top of this page. As in the Windows app, one typed sentence approves the day, and the arming checklist is confirmed once.</p>
       </div>
 
       <div class="wheels-slot"></div>
@@ -205,7 +221,8 @@
       <div class="card arm-card">
         <p class="arm-line"><svg><use href="#i-lock" class="arm-icon"/></svg><span class="subtitle arm-title">Disarmed</span></p>
         <p class="secondary arm-sub">Nothing will be sent until you arm.</p>
-        <p class="caption">Arming, with its checklist at the robot, is the Windows app's. Here the simulated owner has confirmed it.</p>
+        <p class="row"><button type="button" id="arm">Arm…</button></p>
+        <p class="caption" id="arm-note">"Let go" arms by itself here: the simulated owner has confirmed the checklist. "Arm…" shows it to you.</p>
       </div>
       <div class="card">
         <p class="run-head"><span class="strong">Run</span><span class="readout" id="run-time">0:00 of 7:00</span></p>
@@ -276,29 +293,50 @@
       <button type="button" id="replay-end">End the replay</button><span class="readout" id="replay-time">0 of 0 s</span>
     </div>
     <p class="caption" id="replay-mark" role="status"></p>
+    <div id="box" hidden>
+      <hr>
+      <p class="strong">Its black box</p>
+      <p class="caption">200 readings a second round the moments the robot itself found worth keeping, fetched by the app after the run. The line at 0 is the moment.</p>
+      <div class="row" id="box-slots" role="group" aria-label="The moments its black box kept"></div>
+      <div class="charts box-charts">
+        <div><p class="legend"><i class="dot roll"></i>Sideways, ° <i class="dot pitch"></i>Front to back, °</p><canvas class="chart" id="box-lean" role="img" aria-label="Black box: lean round the moment"></canvas></div>
+        <div><p class="legend"><i class="dot wheel-a"></i>A <i class="dot wheel-b"></i>B <i class="dot drive"></i>Drive wheel</p><canvas class="chart" id="box-wheels" role="img" aria-label="Black box: wheel speeds round the moment"></canvas></div>
+      </div>
+      <p class="caption" id="box-text" role="status"></p>
+    </div>
   </div>
   <div class="picture-slot"></div>
   <div class="wheels-slot"></div>
   <div class="records" id="records"></div>
-  <p class="caption">The app records every session of its own; those stay on the owner's PC. These runs are the published ones: <a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/tree/main/docs/research/data-pack">the data pack</a>.</p>
+  <div class="card">
+    <p class="chart-head"><span class="strong">This visit's runs</span><span class="pill demo">Simulation</span></p>
+    <p class="secondary" id="runs-empty">None yet. The Windows app records every session; this page keeps a list of its simulated runs until you close it.</p>
+    <div class="log-card plain"><table class="log" id="own-runs" hidden><thead><tr><th>Time</th><th>Run</th><th>How it ended</th></tr></thead><tbody></tbody></table></div>
+  </div>
+  <p class="caption">The app records every session of its own; those stay on the owner's PC. The runs above with a "Replay" button are the published ones: <a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/tree/main/docs/research/data-pack">the data pack</a>.</p>
 </section>
 
 <section class="page" id="page-firmware" hidden>
   <h1>Firmware</h1>
   <p class="lead">The open firmware that runs behind this page, and what the real robot has.</p>
+  <p class="card note"><span class="pill demo">Simulated</span> <span>On this page a version is put on the <strong>simulated</strong> robot. No real robot is written to: a browser page has none.</span></p>
   <div class="card">
-    <p class="subtitle">Open firmware <span data-fw>2.9.1</span> <span class="pill demo">Runs in this page</span></p>
+    <p>On the simulated robot now: <strong>open firmware <span data-running>2.9.1</span></strong></p>
+    <p class="caption" id="fw-note" role="status"></p>
+  </div>
+  <div class="card">
+    <p class="subtitle">Open firmware <span data-fw>2.9.1</span> <span class="pill neutral">Flies next</span></p>
     <p>Its C files, unchanged, compiled to WebAssembly: the same code that is built for the robot's STM32F103. It takes a step every 5 ms, reads the model's sensors and encoders, and gets the same frames the app sends over Bluetooth.</p>
     <dl class="facts-list">
       <dt>The chip's build</dt><dd>117,200 bytes</dd>
       <dt>SHA-256</dt><dd class="mono wrap">9aedd79cc9a19bd500172f3942d48f946d9220b4faeaba6faa0f2f7180db393d</dd>
-      <dt>New in it</dt><dd>A lost link no longer drops it: after a second without a frame it ends what it was doing, holds its place and balances on; its motors go off only after 63 s. And the shake is taken out: when the drive goes to and fro across the belt's slack, the crossing comes on gently for three seconds. From 2.9.0: it knows what is upright while it turns; a sweep planned at what a sweep cost on the robot; a catch out of the hands that rolls a third as far. From 2.7.0: a drive by distance that steers back onto its line; "Come home"; the wall.</dd>
+      <dt>New in it</dt><dd>A lost link no longer drops it: after a second without a frame it ends what it was doing, holds its place and balances on; its motors go off only after 63 s. And the shake is taken out: when the drive goes to and fro across the belt's slack, the crossing comes on gently for three seconds. From 2.9.0: it knows what is upright while it turns; a sweep planned at what a sweep cost on the robot; a calmer catch out of the hands (its wheel rolled 2.4 cm in the model and 8 cm on flight 4). From 2.7.0: a drive by distance that steers back onto its line; "Come home"; the wall.</dd>
       <dt>On the real robot</dt><dd><strong>Not yet.</strong> <span data-fw>2.9.1</span> has not flown. The robot has 2.9.0 since flight 4, 26 December 2026: six runs, all whole.</dd>
     </dl>
   </div>
   <div class="card">
     <p class="strong">Every version</p>
-    <table class="versions" id="versions"><thead><tr><th>Version</th><th>On the real robot</th><th></th></tr></thead><tbody></tbody></table>
+    <table class="versions" id="versions"><thead><tr><th>Version</th><th>On the real robot</th><th>On the simulated one</th></tr></thead><tbody></tbody></table>
     <p class="caption">The <a href="../">demo page</a> lets any two of them stand side by side on the same model.</p>
   </div>
   <div class="card windows-only">
@@ -326,30 +364,106 @@
     <p class="secondary" id="motion-note">Your system asks for full motion: the wheels in the drawings turn as the wheels really turn.</p>
     <label class="inline"><input type="checkbox" id="fast-2"> Time 4× faster (the simulation only; a recording keeps its own time)</label>
   </div>
+  <div class="card">
+    <p class="strong">Supervised verification</p>
+    <label class="switch"><input type="checkbox" id="supervised" role="switch" checked><span class="track"></span> The app may start the robot, with its owner next to it</label>
+    <p class="caption">The Windows app forgets this with every start and asks for it again. Off, neither "Let go" nor "Fly the day" starts anything.</p>
+  </div>
   <div class="card windows-only">
     <svg class="big-icon"><use href="#i-windows"/></svg>
     <div>
-      <p class="strong">Left out here <span class="pill neutral">In the Windows app</span></p>
+      <p class="strong">What is simulated, and what only the Windows app has</p>
       <ul>
-        <li>Finding and connecting the robot over Bluetooth, and the lock that keeps two programs off one robot.</li>
-        <li>Arming with its checklist, supervised verification, the start guide and the balance point.</li>
-        <li>Writing firmware, the calm settings, the belt values and the black box.</li>
-        <li>The test conductor: hands-on tests led by voice.</li>
-        <li>The Simulator page with its faults: a lost link, an empty battery, garbled telemetry. Its robot is a made-up one; this page's is the firmware itself.</li>
-        <li>Recording every session, and the sanitised export.</li>
+        <li><strong>Simulated here:</strong> the robot, its link, its battery, its power switch, the hands, arming, the flight day's sentence, the test conductor's voice and the choice of a firmware. Nothing leaves this page.</li>
+        <li><strong>The firmware is not:</strong> it is the robot's own code. In the Windows app's demo mode a made-up robot answers; here the firmware itself does.</li>
+        <li><strong>Only in the Windows app:</strong> finding and connecting a real robot, writing a firmware to it, the calm settings and the belt values, listening to a spoken "stop", recording every session, a game controller, and the self-balancing bike.</li>
       </ul>
       <p class="secondary"><a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot">The project on GitHub</a>: app, firmware, toolkit and data, MIT licence.</p>
     </div>
   </div>
 </section>
 
+<section class="page" id="page-simulator" hidden>
+  <h1>Simulator</h1>
+  <p class="lead">Look inside the simulated robot, handle it and cause faults, to see how its firmware and the app react. No real robot is involved.</p>
+  <p class="card note"><span class="pill demo">Simulated</span> <span>The body, the battery and the faults are made up here. What the robot does about them is decided by the open firmware <span data-running>2.9.1</span> itself.</span></p>
+  <div class="tiles3">
+    <div class="card"><p class="strong">Inside the robot</p>
+      <dl class="now sim-now">
+        <dt>Posture</dt><dd id="sim-posture">Held</dd><dt>Wheels</dt><dd id="sim-wheels">0, 0, 0</dd><dt>Firmware</dt><dd>open <span data-running>2.9.1</span></dd>
+        <dt>Its motors</dt><dd id="sim-motors">off</dd><dt>Last command</dt><dd id="sim-command">—</dd><dt>Battery</dt><dd id="sim-battery">24.0 V</dd><dt>Link</dt><dd id="sim-link">there</dd>
+      </dl></div>
+    <div class="card"><p class="strong">Hands on</p>
+      <div class="stacked">
+        <button type="button" id="sim-power">Switch it off</button><button type="button" id="sim-down">Lay it down</button><button type="button" id="sim-point">Hold it at its balance point</button>
+        <button type="button" id="sim-tilt">Hold it 3° to the side</button><button type="button" id="sim-go">Let go</button><button type="button" id="sim-button">Press its own start button</button>
+      </div></div>
+    <div class="card"><p class="strong">Faults</p>
+      <div class="stacked">
+        <button type="button" id="sim-tip">Tip it over</button><button type="button" id="sim-low">Low battery (22.8 V)</button><button type="button" id="sim-empty">Empty battery (22.0 V)</button><button type="button" id="sim-full">Charged (24.9 V)</button>
+        <button type="button" id="sim-link-4">Drop the link (4 s)</button><button type="button" id="sim-drop">Lose the next 3 frames</button><button type="button" id="sim-garble">Garble the next 3 frames</button><button type="button" id="sim-blind">Stop the readings (2 s)</button>
+      </div></div>
+  </div>
+  <p class="secondary" id="sim-said" role="status"></p>
+  <div class="picture-slot"></div>
+  <div class="wheels-slot"></div>
+  <p class="caption">The Windows app's Simulator page has a simulated self-balancing bike too. That robot's firmware is not open, so it is not here.</p>
+</section>
+
+<section class="page" id="page-conductor" hidden>
+  <h1>Test conductor</h1>
+  <p class="lead">Leads you through a hands-on test, one short instruction at a time, because who holds the robot cannot look at a screen.</p>
+  <p class="card note"><span class="pill demo">Simulated</span> <span>The scripts and the rules are the Windows app's. There it listens for the words below; this page does not listen, so press them. It can neither arm nor start the robot: that stays with you.</span></p>
+  <div class="card conduct" id="conduct" hidden>
+    <p class="chart-head"><span class="strong" id="test-title"></span><span class="secondary" id="test-progress"></span></p>
+    <p class="test-say" id="test-say" role="status" aria-live="polite"></p>
+    <p class="secondary" id="test-show"></p>
+    <p class="caution-text" id="test-note"></p>
+    <div class="row">
+      <button type="button" class="accent" data-word="ready">Ready</button><button type="button" data-word="repeat">Repeat</button><button type="button" data-word="back">Back</button><button type="button" data-word="skip">Skip</button>
+      <button type="button" data-word="angle">Angle</button><button type="button" data-word="wheels">Wheels</button><button type="button" data-word="status">Status</button>
+    </div>
+    <hr>
+    <div class="row"><button type="button" id="test-hands">Let the simulated hands do it</button><button type="button" id="test-end">End the test</button></div>
+    <p class="caption" id="test-hands-note"></p>
+  </div>
+  <div class="card" id="test-result" hidden><p class="strong" id="test-result-title"></p><p class="secondary" id="test-result-text"></p></div>
+  <div class="picture-slot"></div>
+  <div class="records" id="tests"></div>
+</section>
+
+
 </main>
+
+<dialog id="day-dialog" aria-labelledby="day-title">
+  <form method="dialog">
+    <h2 id="day-title">Approve the flight day</h2>
+    <p class="row"><span class="pill demo">Simulated</span> <span class="secondary grow">In the Windows app this sentence, typed by the owner, approves a real flight. Here it lets the simulated robot fly.</span></p>
+    <p>One sentence covers the day and its four runs. It holds until midnight, or until you close this page.</p>
+    <p class="sentence" id="day-sentence"></p>
+    <input type="text" id="day-text" autocomplete="off" spellcheck="false" aria-label="Type the sentence">
+    <p class="caption" id="day-hint" role="status"></p>
+    <div class="row"><button type="button" class="accent" id="day-ok" disabled>Approve the day</button><button type="button" id="day-fill">Type it for me</button><button type="button" id="day-cancel">Cancel</button></div>
+  </form>
+</dialog>
+<dialog id="arm-dialog" aria-labelledby="arm-title">
+  <form method="dialog">
+    <h2 id="arm-title">Arm the unicycle</h2>
+    <p class="row"><span class="pill demo">Simulated</span> <span class="secondary grow" id="arm-intro"></span></p>
+    <p class="strong">Checks</p>
+    <ul class="checks" id="arm-checks"></ul>
+    <p class="strong">Confirm</p>
+    <div class="confirm" id="arm-confirm"></div>
+    <p id="arm-summary" role="status"></p>
+    <div class="row"><button type="button" class="accent" id="arm-ok" disabled>Arm</button><button type="button" id="arm-all">Let the simulated owner confirm them</button><button type="button" id="arm-cancel">Cancel</button></div>
+  </form>
+</dialog>
 
 <footer class="statusbar">
   <span class="pill safe" id="pill-link"><svg><use href="#i-link"/></svg><span>Connected <b>simulated unicycle</b></span></span>
   <span class="pill neutral" id="pill-arm"><svg><use href="#i-lock" class="arm-icon"/></svg><span class="arm-pill-text">Disarmed</span></span>
   <span class="pill safe" id="pill-health"><svg><use href="#i-heart"/></svg><span class="health-text">No problems seen</span></span>
-  <span class="pill safe" id="pill-battery"><svg><use href="#i-battery"/></svg><span>24.00 V</span></span>
+  <span class="pill safe" id="pill-battery"><svg><use href="#i-battery"/></svg><span id="volts-text">24.0 V</span></span>
   <span class="pill safe" id="pill-rate"><svg><use href="#i-heart"/></svg><span id="rate-text">200 Hz</span></span>
   <button type="button" class="stop bar" id="stop-bar" aria-label="Stop"><svg><use href="#i-stop"/></svg><span>STOP</span></button>
 </footer>
