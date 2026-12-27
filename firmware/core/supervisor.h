@@ -35,7 +35,8 @@ typedef struct {
 } sup_in_t;
 
 /* F3 events (02-protocol). */
-enum { SUP_EV_START_TAKEN = 1, SUP_EV_START_REFUSED = 2, SUP_EV_RUN_ENDED = 3, SUP_EV_DIRECTION_RELEASED = 9 };
+enum { SUP_EV_START_TAKEN = 1, SUP_EV_START_REFUSED = 2, SUP_EV_RUN_ENDED = 3, SUP_EV_DIRECTION_RELEASED = 9,
+       SUP_EV_LINK = 10 }; /* 2.9.1 (SF-6): a = 1 the link is lost and it holds its place, 0 it is back; b = for how long it was lost, 0.1 s */
 typedef struct { uint8_t id; int16_t a, b, c; } sup_event_t;
 #define SUP_MAX_EVENTS 4
 
@@ -49,6 +50,7 @@ typedef struct {
     uint8_t   held_stage;         /* sf_stage_t: in the hand the law follows where it is held; free, it brings the body upright */
     bool      direction_active;   /* a joystick direction is held (PR-10) */
     uint16_t  direction_angle;
+    bool      link_held;          /* SF-6 (2.9.1): no valid frame for 1.0 s: every order ends, it holds its place */
     uint8_t   n_events;
     sup_event_t events[SUP_MAX_EVENTS];
 } sup_out_t;
@@ -63,11 +65,14 @@ enum { SUP_FLOW_INPUT = 1, SUP_FLOW_SAFETY = 2, SUP_FLOW_CONTROL = 4, SUP_FLOW_O
 typedef struct {
     fw_mode_t mode;
     uint8_t   reason;            /* page 4 field J */
-    uint16_t  flags;             /* the flags this module owns: 8, 256, 512, 1024 */
+    uint16_t  flags;             /* the flags this module owns: 8, 256, 512, 1024, 32768 */
     sf_run_t  run;
     uint32_t  tick;              /* ticks since power-on */
     uint32_t  run_ticks;
     uint32_t  link_age;          /* ticks since the last valid frame, saturating */
+    bool      link_held;         /* SF-6 (2.9.1): the link is lost in a run, the robot holds its place */
+    uint16_t  held_told;         /* ticks FLAG_LINK_HELD still stays after the link is back */
+    uint32_t  held_for;          /* ticks the link has been lost for */
     bool      dir_active;
     uint16_t  dir_angle, dir_age;
     uint8_t   pending_start, pending_stop; /* sup_source_t */

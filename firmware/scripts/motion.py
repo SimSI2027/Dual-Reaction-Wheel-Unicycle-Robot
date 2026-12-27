@@ -99,9 +99,23 @@ def flight_robot(number: int, floor: float = FLOOR, reach: float = REACH, counts
     worse = os.environ.get("ROBOT_WORSE", "")                # F12 (search.py): robots worse than any flown one, to prove a choice on
     if worse == "slack" and "slack" in p["pitch"]:
         p["pitch"]["slack"] *= 1.6                           # the drive belt's slack, counts
+    elif worse == "shaky":                                   # F14: a drive that breaks away easily and a body that answers it strongly: the robots that shake (shake_sim.py)
+        p["pitch"]["us"] *= 0.8
+        p["pitch"]["c"] *= 1.1
     elif worse == "slippery":
         patch[0] *= 0.65                                     # what the tyre holds about the vertical
         p["side"]["patch"] = patch
+    elif worse in ("warm", "low"):                           # F14: motors that give less for the same command: warm (0.85), or on a battery at 22.7 V (0.92; room.py
+        less = 0.85 if worse == "warm" else 0.92             # tells the firmware that voltage). The drive's speed and push for a command, the reaction wheels' push and brake
+        for key in ("kv", "c", "cu"):
+            p["pitch"][key] *= less
+        for key in ("fa", "fb"):
+            wheel = list(p["side"][key])
+            wheel[0] *= less
+            wheel[3] *= less
+            p["side"][key] = wheel
+    elif worse == "play":                                    # F14: a worn belt: the motor turns so many counts before the wheel follows (the flight robots' plant has none)
+        p["pitch"]["play"] = 6.0
     p["place"] = {**p["place"], "arc": 0.0}                  # the fitted plants' curved paths (up to 19 deg a metre, either way) are of days with the cable; what the
     return p, extra                                          # flight's wheels paid for a metre is all in kyv, and has one sign
 
@@ -301,7 +315,12 @@ FLIGHT4 = {
     # from 1.0 m on it walks; wheels that are spent on the way are let down and it goes on), back by "Come home"
     "Flight 4: the wall": [{"stand": 6}, _law(1, 1), *(x for _ in range(4) for x in ({"dist": WALL_RUN}, {"stand": 1}, {"home": 1}, {"mark": "back"}, {"stand": 2})), {"stand": 3}],
 }
-PATTERNS = {**FLIGHT, **FLIGHT3, **FLIGHT3B, **HARD, **FLIGHT4}   # every pattern by its name, for a worker process (room.py, turn_room.py)
+# F14: what the virtual flights add to the app's patterns (campaign14.py). A stand: the shake lives there. A square, by distance and quarter turns.
+F14 = {
+    "F14: a stand": [{"stand": 6}, _law(1, 1), {"stand": 60}, {"home": 1}, {"stand": 5}],
+    "F14: a square": [{"stand": 6}, _law(1, 1), *(x for _ in range(2) for d in (90, 90, 90, 90) for x in ({"dist": 10}, {"turn": d}, {"mark": "turn"})), {"home": 1}, {"stand": 5}],
+}
+PATTERNS = {**FLIGHT, **FLIGHT3, **FLIGHT3B, **HARD, **FLIGHT4, **F14}   # every pattern by its name, for a worker process (room.py, turn_room.py)
 ROOM = (4.0, 2.0)                 # m: the floor a roam is rehearsed on, long the way the robot faces and wide to its sides, cushions all round ...
 ROOM_AT = (0.9, 0.0)              # ... and where it begins: a metre from the wall ahead
 RUN_MOST = 420.0

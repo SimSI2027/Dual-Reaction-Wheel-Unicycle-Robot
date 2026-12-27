@@ -152,6 +152,9 @@ static void end_run(sup_t *sup, sup_out_t *out, fw_mode_t next, fw_reason_t reas
 {
     sup->mode = next;
     sup->dir_active = false;
+    sup->link_held = false;
+    sup->held_told = 0u;
+    sup->flags &= (uint16_t)~FLAG_LINK_HELD;
     sup->n_still = 0; /* the 2 s of stillness start after the stop */
     if (reason != REASON_NONE) { sup->reason = (uint8_t)reason; }
     push_event(out, SUP_EV_RUN_ENDED, (int32_t)reason, (int32_t)src, (int32_t)(sup->run_ticks / 2u));
@@ -226,13 +229,28 @@ void sup_step(sup_t *sup, const sup_in_t *in, sup_out_t *out)
     /* 4. The rules while the motors are on; a trip stops in this same tick. */
     if (sup_motors_on(sup)) {
         fw_reason_t trip = sf_run_step(&sup->run, s);
-        /* SF-6: no valid frame for 1.0 s, and the run that old: a start by the button, with a frame up to 1.0 s back (SF-13), gets as long as any. */
-        if (trip == REASON_NONE && sup->link_age >= SF6_LINK_TICKS && sup->run_ticks >= SF6_LINK_TICKS) { trip = REASON_LINK; }
+        /* SF-6: no valid frame for 1.0 s, and the run that old: a start by the button, with a frame up to 1.0 s back (SF-13), gets as long as any.
+           2.9.1: that no longer drops the robot. Every order ends (the stick is released here, the control law ends a turn, a drive by distance and
+           the way home), it holds its place and balances on, under every other rule; only 63 s without a frame switch the motors off, reason 7. */
+        const bool lost = sup->link_age >= SF6_LINK_TICKS && sup->run_ticks >= SF6_LINK_TICKS;
+        if (trip == REASON_NONE && lost && sup->link_age >= SF6_OFF_TICKS) { trip = REASON_LINK; }
         if (trip != REASON_NONE) {
             end_run(sup, out, MODE_FAULT_HOLD, trip, SUP_SRC_FIRMWARE);
         } else {
             sup->mode = sup->run.phase == SF_PHASE_RUNNING ? MODE_RUNNING : MODE_STARTING;
             sup->run_ticks++;
+            if (lost && !sup->link_held) {
+                sup->dir_active = false;
+                sup->flags |= FLAG_LINK_HELD;
+                push_event(out, SUP_EV_LINK, 1, 0, 0);
+            } else if (!lost && sup->link_held) {
+                sup->held_told = SF6_TOLD_TICKS;
+                push_event(out, SUP_EV_LINK, 0, (int32_t)(sup->held_for / 20u), 0);
+            } else if (!lost && sup->held_told > 0u && --sup->held_told == 0u) {
+                sup->flags &= (uint16_t)~FLAG_LINK_HELD;
+            }
+            sup->held_for = lost ? sup->link_age : 0u;
+            sup->link_held = lost;
             if (sup->dir_active) { /* SF-7 */
                 if (sup->dir_age >= SF7_HOLD_TICKS) {
                     sup->dir_active = false;
@@ -258,6 +276,7 @@ void sup_step(sup_t *sup, const sup_in_t *in, sup_out_t *out)
         out->opposed_bounded = sf_run_opposed_bounded(&sup->run);
         out->opposed_bound = sf_run_opposed_bound(&sup->run);
         out->held_stage = (uint8_t)sf_run_stage(&sup->run);
+        out->link_held = sup->link_held;
         out->direction_active = sup->dir_active;
         out->direction_angle = sup->dir_angle;
     }

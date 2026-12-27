@@ -289,7 +289,8 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   with the turn the other way round. (Twice: what stood in the way twice stands there a third time; simulated, five tries of 15 s each at a carpet's
   ridge outlasted the app's 75 s for a pattern's step, and the run was given up.)
   Acceptance test M22: 18 robots whose balance point moves by ±1.5 and ±2.5° as they set out: 17 stay within 0.5 m all the way and say "home" within
-  0.15 m (2.6.1: none; 0.4 to 5.6 m).
+  0.15 m (2.6.1: none; 0.4 to 5.6 m). *(F14: judged as a rate over three sets of noise, 54 runs, and passed if not worse than 2.9.0, which misses 5 and is
+  once further than 1 m, by more than two standard deviations: one set of 18 was chance, and 2.9.0 itself failed it on three of four other sets.)*
 - **CT-25 A drive by distance.** *(2.7.0, F11; the owner's order: "if a run needs a new order (drive by distance), add it"; command `65`, PR-25.)*
   The firmware holds the stick forward or back itself, along its course, **steering back onto its line as in any drive** (CT-24: 6° for 5 cm
   beside it, 8° at most; simulated, flight 4's laps: 0.9 cm from its line after six laps, worst 2, where a drive that only held its heading was
@@ -331,6 +332,14 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   start is taken while the hands still raise the robot: in flights 1 to 3 at 25 °/s, 1.1° before upright. That angle is no balance point. So the trim a
   run begins with (the angle from the zero, at most 1°) is taken in full only from a body that is held still (tipping front to back no faster than 5 °/s), less the faster it tips, and
   none of it from 15 °/s on. A trim that began with the passing angle sent the drive wheel 7 cm to and fro after the hands.
+
+- **CT-29 The belt's slack is crossed gently while the body is near its target.** *(2.9.1, F14; `docs/firmware/F14-LOG.md`, part 2.)* The crossing of
+  the slack (CT-13) is commanded with 528 PWM and more whatever the law asked for, and until 2.9.0 that command came on at the belt setting's pace
+  (H, 380 PWM a tick): at once. The body feels the motor start, tips the other way, the law asks the other way 6 to 10 ticks later, and the motor is
+  sent back as hard: the to and fro at 11 to 16 Hz of flights 1 to 4 (16 % of flight 4's seconds). Now the crossing's command rises by 120 PWM a tick
+  while the body leans less than 0.75° from its target, by 347 more for each degree beyond, never faster than H. Simulated on robots no choice was
+  made on: 3.3 % of the seconds shook, now 0.4 %; with a drive that breaks away easily 27 %, now 0.8 %. The stand is a little looser for it (the
+  wheel 0.8 cm to and fro where it was 0.5).
 
 ## Soft start
 

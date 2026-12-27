@@ -18,6 +18,9 @@ environment variable `DRW_PRIVATE` names. It holds what was in `.local/` until 2
 > quick suite of at most 15 minutes decides; the long campaigns run at night in CI and inform, they block nothing. One typed sentence approves a
 > flight day: the write and everything in its plan. At least 80 % of your time goes into better motion.
 
+- **"A lost link stops it" has a new meaning from firmware 2.9.1 on** (the owner's approval of 2026-12-26, built in F14): after 1.0 s without a frame the robot ends what it
+  was doing (a drive, a turn, the way home), holds its place and balances on; only 63 s without a link switch the motors off (reason 7). Until 2.9.0 it switched off after 1.0 s
+  and fell. The stops for a fall, the wheel speeds and the battery are as they were; Space needs a link, so **the power switch is the stop while the link is lost**.
 - The quick suite is `python firmware/scripts/quick_suite.py` (host tests, the chip's build, the app's and the toolkit's tests; `motion.py` informs).
 - A flight day has one plan (`docs/firmware/FLIGHT-<n>.md`); the owner's one typed sentence covers its firmware write and every run in it.
 - F7's reading, until the owner says otherwise: this is about what the firmware and the app may trade (gates, margins, limits that are not among
@@ -151,7 +154,7 @@ are about the bike; for the unicycle:
   read only, disarmed, lying still; a slot that broke off is asked for again (at most 14 asks a run), also in the next connection. **A turn may be asked for with the reaction wheels up to 80 under every turning law.**
   **The flight that runs itself** (`SafetyController.BeginFlight`, the button "Fly the day"): one typed sentence, one click and the arming checklist once; then the app arms again by itself once the robot lies
   still and its black box is in, on the checklist confirmed at the flight's first arming, through every readiness check; it starts when the robot is stood up, plays the next pattern, says what it does, flies a
-  run that broke off once more and then skips it. Space, Esc, STOP and a spoken "stop" end the run and the flight. After a lost link (the robot stops itself as ever) it puts supervised verification and the
+  run that broke off once more and then skips it. Space, Esc, STOP and a spoken "stop" end the run and the flight. After a lost link (the robot stops itself as ever; from 2.9.1 on it holds its place for up to 63 s: the app's half of that is row 18 of `docs/firmware/APP-CHANGES.md`, not built yet) it puts supervised verification and the
   start by itself back as they were and goes on. **Losing the window's focus does not end a flight**: the window's loop keeps the dead-man alive (a frozen app still ends the run), and Space is taken from the
   whole PC as the emergency stop while the window is not in front. Outside a flight focus loss stops as ever. **Battery**: arming from 23.1 V; the app ends no run for the battery, it says "battery low" once
   and flies on; the robot's own stop (22.2 V for 5 s) stays. Never `62` with another argument.
@@ -171,7 +174,7 @@ are about the bike; for the unicycle:
   pattern (the day's sentence, one hand release, up to 420 s, every stop ends it). Never `65` with 0 or beyond ±40.
   **The owner's decisions for flight 4 (2026-12-26)**: run 3 has 6 laps; a run that breaks off is not flown again; run 2 is flown once more if the battery is above 23.8 V after the five; the flight that runs itself is no longer
   experimental; the checklist says "clear floor, doors closed, stairs blocked". **50 readings a second** are offered for the flight day after a test of the link (60 s, armed, lying still); not clean, or worse in a run: 25, by itself.
-  **Lost data ends no run**: with a firmware from 2.2.0 on (it stops by itself 1.0 s after the last frame it hears) a late or garbled status line and a slow write are waited out; 1.0 s without any sign of the robot is a lost link and stops the run (decision 62).
+  **Lost data ends no run**: with a firmware from 2.2.0 on (it stops by itself 1.0 s after the last frame it hears; 2.9.1 holds its place instead, and switches off after 63 s) a late or garbled status line and a slow write are waited out; 1.0 s without any sign of the robot is a lost link and stops the run (decision 62).
   **No video** (the owner, 2026-12-25): no flight plan asks for one, now or later. **No tape** (the owner, 2026-12-26: "there is no tape. do not ask for tape again"): no plan, checklist or voice asks for one; the place comes from the robot's own count.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
@@ -231,7 +234,7 @@ are about the bike; for the unicycle:
 - "Start balancing" (key 1 or the user button) only through the normal arming flow in supervised verification, never unattended.
 - Reaction wheels: if anything moves unexpectedly, the owner lets it fall and switches off; never
   ask to catch or hold it. Default: on its back, switched off. Ask before each power step.
-- The power switch is the only dependable stop (the link-loss stop of the open and the reworked firmware, after 3 s, from 2.2.0 on after 1 s, is a backup; the stock program has none).
+- The power switch is the only dependable stop (the link-loss stop of the open and the reworked firmware, after 3 s, from 2.2.0 on after 1 s, from 2.9.1 on after 63 s of holding its place, is a backup; the stock program has none).
 
 ## Known facts
 

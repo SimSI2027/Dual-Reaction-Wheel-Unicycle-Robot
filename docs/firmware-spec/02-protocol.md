@@ -169,7 +169,7 @@ A:<roll>B:<pitch>C:<volts>VD:<fly A>E:<fly B>F:<drive>G<g>H<h>I<i>J<j>K<k>;
 | 4 | flywheel command at its limit too long | 23 | start refused: battery under 23.0 V, or USB power only |
 | 5 | drive wheel too fast | 24 | start refused: angles not settled since power-on |
 | 6 | drive command at its limit too long | 25 | start refused: saving |
-| 7 | no valid frame for 1.0 s (3.0 s until 2.1.1) | 26 | start refused: no live link (*new*) |
+| 7 | no valid frame for 63 s (*2.9.1*: after 1.0 s the link counts as lost and the robot holds its place, SF-6; until 2.9.0 this stop came after 1.0 s, until 2.1.1 after 3.0 s) | 26 | start refused: no live link (*new*) |
 | 8 | angle sensor data missing, frozen or jumping | 27 | start refused: hardware fault (*new*) |
 | 9 | reset by the watchdog | | |
 | 10 | control step late | | |
@@ -194,6 +194,7 @@ A:<roll>B:<pitch>C:<volts>VD:<fly A>E:<fly B>F:<drive>G<g>H<h>I<i>J<j>K<k>;
 | 4096 | a drive ended by itself: a wall was felt, or the reaction wheels were used up; until the stick is released (*F7, 2.3.0*, CT-23) |
 | 8192 | the black box of the last run waits: no app has said that it holds it (`62 0x00FD`); from the end of a run until that, or until the next run begins (*F8, 2.4.0*, PR-22) |
 | 16384 | it is coming home (command `64`): from the command until it stands at home, gives up, or the stick is moved (*F9, 2.5.0*, PR-24); or it drives by distance (command `65`, *2.7.0*, PR-25) |
+| 32768 | the link was lost in this run (SF-6, *F14, 2.9.1*): every order was ended and the robot holds its place; from 1.0 s without a valid frame until 5 s after the next one, or until the run ends |
 
 ### Page 5: all flags
 
@@ -389,6 +390,7 @@ newer replaces it); else the oldest slot of the kind that holds most. So a run t
 | 9 | *(2.7.0)* a drive by distance (command `65`) has ended as it was ordered | mm the wheel rolled along its course (back: negative); mm it stands beside its line |
 | 10 | *(2.7.0)* a touch from the side (CT-23): a sweep that something held, or a drive pushed off its heading | a sweep: 0.1° it had turned; 0.1° it had still to go (left positive). A drive: 0; 0.1° it was off |
 | 11 | *(2.8.0; both parts from 2.9.0)* what the filter has learnt of the sensor's misfit from its own turns, on top of the board file (CT-26): 2 s after a run's beginning, and when either part has moved by 0.1 % of a turn (0.06°) | 0.01 % of a turn (0.0057°) that the board file would still read as roll: the pitch's part of the upright's error (negative: the sensor reads more than the file says); the same for the roll's part |
+| 12 | *(2.9.1)* the link was lost and is back (SF-6): told in the first tick after the next valid frame, if the fast data is still on (it ends 3.0 s after the last frame, PR-19) | 0.1 s it was lost for; what was ended then, as bits: 1 a turn by angle, 2 a drive by distance, 4 the way home, 8 a direction that was held |
 
   A note that meets a full queue is offered again in the next tick. Nothing in the robot depends on whether anyone reads them.
 - **PR-24** *(F9, from 2.5.0; the owner's order of 2026-12-24.)* **Home is the robot's own.** The place and the direction in which the hands let go are
@@ -461,3 +463,4 @@ Length byte `0B` (11 bytes): event u8, tick u32 (ticks since power-on), then thr
 | 7 settings | 1 frame taken, 2 refused, 3 saved, 4 save failed, 5 defaults back |
 | 8 command | command byte, argument, 0 taken / 1 refused |
 | 9 held direction released | angle, 0, 0 |
+| 10 the link *(2.9.1, SF-6)* | 1 = lost, the robot holds its place; 0 = back. Then: 0.1 s it was lost for. 0 |

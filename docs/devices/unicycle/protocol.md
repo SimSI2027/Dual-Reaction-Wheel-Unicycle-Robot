@@ -266,7 +266,7 @@ treats the stock program exactly as before. What follows is the reworked firmwar
   | 4 | reaction wheel at full power too long | 23 | start refused: battery below 23.0 V |
   | 5 | drive wheel too fast | 24 | start refused: angles not settled since switch-on |
   | 6 | drive motor at full power too long | 25 | start refused: busy saving its settings |
-  | 7 | no command for 3 s (dead-man); 1 s from the open firmware 2.2.0 | | |
+  | 7 | no command for 3 s (dead-man); 1 s from the open firmware 2.2.0; 63 s from 2.9.1, which holds its place from 1 s on | | |
   | 8 | angle sensor data bad | | |
   | 9 | watchdog reset | | |
   | 10 | control loop late | | |

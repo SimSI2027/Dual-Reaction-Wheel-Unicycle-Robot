@@ -255,6 +255,18 @@ def played(task: tuple):
         moved = 2.0 if own.uniform() < 0.5 else -2.0
         actions += [{"at": GO + 20.0 + 0.4 * i, "do": "balance", "pitch": moved * (i + 1) / 5} for i in range(5)]
         actions.sort(key=lambda a: a["at"])
+    if os.environ.get("ROBOT_WORSE", "") == "low":                    # F14: the battery reads 22.7 V (and the motors give less: motion.flight_robot)
+        actions = [{"at": 0.5, "do": "battery", "mv": 22700}, *actions]
+    if os.environ.get("ROOM_HANDS_TURN"):                             # F14: hands that turn the body as they let go: 10 to 30 deg/s either way in 0.3 s, from 0.1 s
+        twist = np.random.default_rng(660000 + number * 13 + list(motion.PATTERNS).index(name))   # before the start is asked until they are gone (flight 4's start 6: 6 deg in 0.5 s)
+        rate = float(twist.uniform(10.0, 30.0)) * (1.0 if twist.uniform() < 0.5 else -1.0)
+        actions = [{**a, "yaw": rate / 0.3} if a["do"] == "push" and a.get("hands") and a["at"] >= GO - 0.1 else a for a in actions]   # until they let go
+    if os.environ.get("ROOM_LINK_LOST"):                              # F14: the link is lost so many times in the run, at any moment of its first 150 s (one of
+        chance = np.random.default_rng(880000 + number * 11 + list(motion.PATTERNS).index(name))   # them in the first 3 s after the motors came on), for 1.5 to 20 s
+        for i in range(int(os.environ["ROOM_LINK_LOST"])):
+            at = GO + (float(chance.uniform(0.3, 3.0)) if i == 0 and chance.uniform() < 0.34 else float(chance.uniform(3.0, 150.0)))
+            actions += [{"at": at, "do": "link", "value": False}, {"at": at + float(chance.uniform(1.5, 20.0)), "do": "link", "value": True}]
+        actions.sort(key=lambda a: a["at"])
     rec = scenario.play(monte_carlo.FIRMWARE[0], {"title": name, "duration_s": GO + RUN_MOST, "robot": {}, "actions": actions}, stop_after_run=1.0, params=p,
                         roll=first[0], pitch=first[1], delay_ticks=late / 5, seed=number)
     return rec, place, crooked

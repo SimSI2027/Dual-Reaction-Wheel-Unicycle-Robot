@@ -11,7 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define FW_VERSION          290u   /* 2.9.0, settings page 4 */
+#define FW_VERSION          291u   /* 2.9.1, settings page 4. (One digit a part, and the app takes 200 to 299 for the open firmware: the plans' "2.10.0" is this.) */
 #define TICK_HZ             200u   /* TM-1: one control step per 5 ms */
 #define TICKS_FROM_MS(ms)   ((uint32_t)(ms) / 5u)
 
@@ -76,6 +76,7 @@ typedef enum {
 #define FLAG_ROLLED_BACK      2048u
 #define FLAG_BUMPED           4096u /* 2.3.0: a drive ended by itself, at a wall or with its reaction wheels spent; until the stick is released */
 #define FLAG_HOMING           16384u /* 2.5.0: it is on its way home (command 64): a turn, a drive, a turn, and the last centimetres; 2.7.0: or it drives by distance (command 65) */
+#define FLAG_LINK_HELD        32768u /* 2.9.1: the link was lost in this run (SF-6): every order was ended, it holds its place; until 5 s after the link is back */
 #define FLAG_BOX_WAITS        8192u /* 2.4.0: the black box of the last run has not been fetched whole yet (it is kept until the next run begins) */
 #define FLAGS_V1_MASK         31u   /* what a 1.x app accepts on page 4 */
 
@@ -123,7 +124,10 @@ typedef enum {
 #define SF21_ANSWER_PERCENT   20     /* less of it than this is no answer */
 #define SF21_TICKS            12     /* 60 ms; the recorded runs never had more than 5 */
 /* SF-6 dead-man, SF-7 held direction. */
-#define SF6_LINK_TICKS        200    /* 1.0 s (2.2.0; 3.0 s before): the app's frames come 0.2 to 0.44 s apart in every recorded run */
+#define SF6_LINK_TICKS        200    /* 1.0 s (2.2.0; 3.0 s before): the app's frames come 0.2 to 0.44 s apart in every recorded run. 2.9.1: the link then
+                                       counts as lost: every order ends, it holds its place and balances on (the owner's approval, 2026-12-26) */
+#define SF6_OFF_TICKS         12600  /* 63 s without a valid frame: motors off, reason 7 (60 s, and the 3 s in which the app says so aloud: the board has no buzzer) */
+#define SF6_TOLD_TICKS        1000   /* FLAG_LINK_HELD stays for 5 s after the link is back: the app sees it in the first status it reads */
 #define SF7_HOLD_TICKS        120    /* 0.6 s */
 /* SF-8 angle sensor. */
 #define SF8_MISSING_TICKS     4

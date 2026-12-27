@@ -340,28 +340,50 @@ static void test_stop(void)
 
 static void test_dead_man(void)
 {
-    /* SF-6, H2: counted from the start command; 0.995 s no stop, 1.000 s stop with reason 7 (2.2.0; 3.0 s before) */
-    CHECK_EQ(SF6_LINK_TICKS, 200);
+    /* SF-6, H2 (2.9.1): counted from the start command; 1.000 s without a valid frame and the link counts as lost. The motors stay on: the stick is
+       released, the control law is told, flag 32768 is up. 63 s without a frame: stop, reason 7. (2.2.0 to 2.9.0 stopped at 1.0 s; 3.0 s before) */
+    CHECK_EQ(SF6_LINK_TICKS, 200); CHECK_EQ(SF6_OFF_TICKS, 12600);
     ready(); CHECK_EQ(start(), 0);       /* the frame and its tick: T */
-    ticks(SF6_LINK_TICKS - 1);           /* T+1 to T+199 */
-    CHECK(out.motors_on);
+    ticks(SF6_LINK_TICKS - 20);
+    sup_set_direction(&sup, 270);        /* (a direction is held for SF-7's time only: set late, without renewing the link) */
+    ticks(19);                           /* T+1 to T+199 */
+    CHECK(out.motors_on && !out.link_held && out.direction_active && !(sup.flags & FLAG_LINK_HELD));
     tick();                              /* T+200 */
+    CHECK(out.motors_on && out.link_held && !out.direction_active && (sup.flags & FLAG_LINK_HELD));
+    CHECK(has_event(SUP_EV_LINK, 1));
+    ticks(SF6_OFF_TICKS - SF6_LINK_TICKS - 1);
+    CHECK(out.motors_on && out.link_held);
+    tick();                              /* T+12600 */
     CHECK(!out.motors_on); CHECK_EQ(out.mode, MODE_FAULT_HOLD); CHECK_EQ(sup.reason, REASON_LINK);
     CHECK(has_event(SUP_EV_RUN_ENDED, REASON_LINK));
+    CHECK(!(sup.flags & FLAG_LINK_HELD));
+
+    /* the link comes back: it is told once, with the time it was away, and the flag stays for 5 s more */
+    ready(); CHECK_EQ(start(), 0);
+    ticks(SF6_LINK_TICKS + 400); CHECK(out.motors_on && out.link_held);
+    sup_on_valid_frame(&sup); tick();
+    CHECK(out.motors_on && !out.link_held && has_event(SUP_EV_LINK, 0) && (sup.flags & FLAG_LINK_HELD));
+    for (int i = 0; i < 9; i++) { ticks(100); sup_on_valid_frame(&sup); }
+    CHECK(sup.flags & FLAG_LINK_HELD);
+    ticks(100);
+    CHECK(out.motors_on && !(sup.flags & FLAG_LINK_HELD));
+    /* every other rule holds while the link is lost: a stop by the button, for one */
+    ticks(SF6_LINK_TICKS + 50); CHECK(out.motors_on && out.link_held);
+    sup_button_click(&sup); tick(); CHECK(!out.motors_on && !(sup.flags & FLAG_LINK_HELD));
 
     /* any valid frame renews it */
     ready(); CHECK_EQ(start(), 0);
     for (int i = 0; i < 20; i++) { ticks(SF6_LINK_TICKS - 1); sup_on_valid_frame(&sup); }
-    CHECK(out.motors_on);
+    CHECK(out.motors_on && !out.link_held && !(sup.flags & FLAG_LINK_HELD));
 
-    /* started by the button with a 1.0 s old frame (SF-13 allows that): the run gets its 1.0 s all the same, then it ends */
+    /* started by the button with a 1.0 s old frame (SF-13 allows that): the run gets its 1.0 s all the same, then the link counts as lost */
     ready(); ticks(START_LINK_TICKS); sup_button_click(&sup); tick(); CHECK(out.motors_on);
-    ticks(SF6_LINK_TICKS - 1); CHECK(out.motors_on);
-    tick(); CHECK(!out.motors_on); CHECK_EQ(sup.reason, REASON_LINK);
+    ticks(SF6_LINK_TICKS - 1); CHECK(out.motors_on && !out.link_held);
+    tick(); CHECK(out.motors_on && out.link_held);
     /* and a frame in that second keeps it, like any other */
     ready(); ticks(START_LINK_TICKS); sup_button_click(&sup); tick(); CHECK(out.motors_on);
-    ticks(SF6_LINK_TICKS - 1); sup_on_valid_frame(&sup); ticks(SF6_LINK_TICKS); CHECK(out.motors_on);
-    tick(); CHECK(!out.motors_on); CHECK_EQ(sup.reason, REASON_LINK);
+    ticks(SF6_LINK_TICKS - 1); sup_on_valid_frame(&sup); ticks(SF6_LINK_TICKS); CHECK(out.motors_on && !out.link_held);
+    tick(); CHECK(out.motors_on && out.link_held);
 }
 
 static void test_direction(void)

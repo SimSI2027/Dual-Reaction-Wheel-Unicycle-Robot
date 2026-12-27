@@ -51,6 +51,17 @@ def shake_of(rec, go: float) -> dict:
         size = np.abs(np.fft.rfft((p - np.polyval(np.polyfit(x, p, 3), x)) * np.hanning(60))) * 4 / 60
         sizes.append(float(np.sqrt((size[(f > 9) & (f < 17)] ** 2).sum())))
     out["pitch"] = sizes
+    # the stand itself, in windows of 2 s from 8 s on in which the wheel's mean speed is under 1.5 counts a tick: how far the wheel goes to and fro (cm, peak to
+    # peak about its drift), how much the pitch sways about its mean (deg), and how fast the wheel rocks (counts a tick, root mean square)
+    place = np.cumsum(counts[:, 2])
+    rock, sway, pace = [], [], []
+    for i in range(1600, len(est) - 400, 400):
+        if abs(counts[i:i + 400, 2].mean()) < 1.5:
+            w = place[i:i + 400]
+            rock.append(float(np.ptp(w - np.polyval(np.polyfit(np.arange(400), w, 1), np.arange(400))) * 0.006652))
+            sway.append(float(est[i:i + 400].std()))
+            pace.append(float(np.sqrt((counts[i:i + 400, 2] ** 2).mean())))
+    out["stand"] = {"rock": rock, "sway": sway, "pace": pace}
     return out
 
 
@@ -62,7 +73,9 @@ def one(job: tuple) -> dict:
     room.prepare(library)
     rec, _, _ = room.played((name, number, "now" if entry.startswith("now") else entry, where))
     state = rec.notes.get("pattern_state", {})
-    return {"robot": number, "how": state.get("ended", ("time",))[0], **shake_of(rec, room.GO)}
+    ended = state.get("ended", ("time",))
+    runs = rec.runs()
+    return {"robot": number, "pattern": name, "how": ended[0], "at": (float(ended[2]) if len(ended) > 2 else len(rec.t) * 0.005) - room.GO, "reason": runs[0][2] if runs and runs[0][1] is not None else 0, **shake_of(rec, room.GO)}
 
 
 def gathered(rows: list[dict]) -> dict:
@@ -76,7 +89,9 @@ def gathered(rows: list[dict]) -> dict:
     every = [sum(q[0] for q in tot.values()), sum(q[1] for q in tot.values())]
     late = [sum(q[0] for k, q in tot.items() if k != "first 6 s"), sum(q[1] for k, q in tot.items() if k != "first 6 s")]
     pitch = [x for r in rows for x in r.get("pitch", [])]
+    stand = {k: [x for r in rows for x in r.get("stand", {}).get(k, [])] for k in ("rock", "sway", "pace")}
     return {"by": tot, "all": every, "after 6 s": late, "pitch_mid": float(np.median(pitch)) if pitch else None, "pitch_90": float(np.percentile(pitch, 90)) if pitch else None,
+            "stand": {k: (float(np.median(v)), float(np.percentile(v, 90))) if v else (0.0, 0.0) for k, v in stand.items()},
             "whole": sum(1 for r in rows if r["how"] == "whole"), "runs": len(rows), "by_robot": {r["robot"]: round(100 * sum(v[0] for k, v in r.items() if isinstance(v, list) and len(v) == 2 and k != "pitch") / max(1, sum(v[1] for k, v in r.items() if isinstance(v, list) and len(v) == 2 and k != "pitch"))) for r in rows}}
 
 
@@ -87,6 +102,7 @@ def main() -> int:
     ap.add_argument("--from", dest="first", type=int, default=93000)
     ap.add_argument("--pattern", action="append")
     ap.add_argument("--room", default="flight4")
+    ap.add_argument("--by-robot", action="store_true")
     args = ap.parse_args()
     import rule13
 
@@ -98,7 +114,10 @@ def main() -> int:
         g = gathered(rows)
         print(f"{entry}: whole {g['whole']} of {g['runs']}; seconds that shake: all {100 * g['all'][0] / max(1, g['all'][1]):.1f} % of {g['all'][1]}, after 6 s {100 * g['after 6 s'][0] / max(1, g['after 6 s'][1]):.1f} %; "
               + "; ".join(f"{k} {q[0]} of {q[1]} ({100 * q[0] / max(1, q[1]):.0f} %)" for k, q in sorted(g["by"].items()))
-              + f"; pitch at 9 to 17 Hz {g['pitch_mid']:.3f} deg, 9 in 10 under {g['pitch_90']:.3f}; by robot {g['by_robot']}")
+              + f"; pitch at 9 to 17 Hz {g['pitch_mid']:.3f} deg, 9 in 10 under {g['pitch_90']:.3f}"
+              + f"; a stand of 2 s: the wheel to and fro {g['stand']['rock'][0]:.2f} cm ({g['stand']['rock'][1]:.2f}), pitch sways {g['stand']['sway'][0]:.3f} deg ({g['stand']['sway'][1]:.3f}), the wheel rocks at {g['stand']['pace'][0]:.2f} counts a tick ({g['stand']['pace'][1]:.2f})"
+              + (f"; by robot {g['by_robot']}" if args.by_robot else "")
+              + "; not whole: " + ("; ".join(f"{r['pattern']}, robot {r['robot']}: {r['how']} at {r['at']:.0f} s, reason {r['reason']}" for r in rows if r["how"] != "whole") or "none"))
     return 0
 
 

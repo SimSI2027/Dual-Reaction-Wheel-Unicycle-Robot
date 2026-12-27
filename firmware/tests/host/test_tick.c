@@ -116,12 +116,16 @@ int main(void)
     tick_with(START, 5); /* also when it was there before the start */
     CHECK(!out.motors.enable);
 
-    /* dead-man through the whole tick: 1.0 s without a frame (SF-6) */
+    /* dead-man through the whole tick (SF-6, 2.9.1): 1.0 s without a frame and the link counts as lost, the motors stay on; 63 s, and they go off */
     power_on();
     tick_with(START, 5);
-    ticks(SF6_LINK_TICKS - 1);
+    ticks(SF6_LINK_TICKS + 5);
     CHECK(out.motors.enable);
-    tick();
+    fw_status(&s);
+    CHECK(s.flags & FLAG_LINK_HELD);
+    ticks(SF6_OFF_TICKS - SF6_LINK_TICKS - 10);
+    CHECK(out.motors.enable);
+    ticks(10);
     CHECK(!out.motors.enable);
     fw_status(&s);
     CHECK_EQ(s.reason, REASON_LINK);
@@ -205,9 +209,9 @@ int main(void)
             }
         }
         CHECK(data == 99 || data == 100); /* 2 s; the first stretch may have been a short one */
-        ticks(SF6_LINK_TICKS + 10); /* the app is gone: the run ends by SF-6 after 1.0 s, ... */
+        ticks(SF6_LINK_TICKS + 10); /* the app is gone: after 1.0 s the link counts as lost (SF-6; 2.9.1: the run goes on), ... */
         fw_status(&s);
-        CHECK_EQ(s.reason, REASON_LINK);
+        CHECK(s.flags & FLAG_LINK_HELD);
         fw_fast_take(frames, sizeof frames);
         ticks(100);
         CHECK(fw_fast_take(frames, sizeof frames) > 0); /* ... and the fast data still tells what follows, ... */

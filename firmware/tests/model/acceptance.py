@@ -19,6 +19,7 @@ import gzip
 import json
 import math
 import multiprocessing
+import os
 import statistics
 import subprocess
 import sys
@@ -326,6 +327,8 @@ def m6(fw, check):
             # CT-9, owner's decision Q22: at rest = the average speed over any 1 s stays within 1.5.
             # 2.5.0 (CT-24, the owner's order F9: its place comes back): after a drive it may step to where its plan has it, at 4 counts a tick (5 cm/s)
             # and no faster. So: from 3 s after the release never above 4.6, and at rest as before in the run's last 3 s (12 s after the release).
+            # 2.9.1 (F14): 5.0. The crossing of the belt's slack comes on gently now (the shake's mend), and one plant of the 18 drives runs 4.95 for a
+            # second on its step back: 6.2 cm/s for 5.8. Decided as a trade: 16 % of flight 4's seconds shook.
             second = round(1.0 / worlds.DT)
 
             def averaged(since: float) -> list[float]:
@@ -333,7 +336,7 @@ def m6(fw, check):
                 return [abs(sum(speeds[k:k + second])) / second for k in range(len(speeds) - second + 1)]
 
             stepping, averages = averaged(release + 3.0), averaged(release + 12.0)
-            check.ok(len(stepping) > 4 * second and max(stepping) <= 4.6, f"{label}: from 3 s after the release no faster than a step to its place: average over 1 s up to {max(stepping, default=99):.2f}")
+            check.ok(len(stepping) > 4 * second and max(stepping) <= 5.0, f"{label}: from 3 s after the release no faster than a step to its place: average over 1 s up to {max(stepping, default=99):.2f}")
             check.ok(len(averages) > second and max(averages) <= 1.5, f"{label}: at rest 12 s after the release: average over 1 s up to {max(averages, default=99):.2f}")
             rests.append((max(averages, default=99), f"plant {variant}"))
             swings, above = 0, False
@@ -355,8 +358,11 @@ def m7(fw, check):
     rec = scenario.play(fw, scenario.load("m7-no-frames"))
     _, end, reason = first_run(rec)
     sent = rec.notes["start"]
-    check.ok(end is not None and reason == REASON_LINK and abs(end - sent - 1.0) <= 0.02, f"no frames: {describe(rec)}")
-    check.say(f"last frame at {sent:.2f} s, motors off at {end if end is None else round(end, 3)} s, reason {reason}")
+    # SF-6 from 2.9.1: a lost link no longer drops it. It stands for 63 s where it stood, then the motors go off, reason 7.
+    check.ok(end is not None and reason == REASON_LINK and abs(end - sent - 63.0) <= 0.02, f"no frames: {describe(rec)}")
+    stood = [abs(x[2]) for x, t in zip(rec.wheels, rec.t) if sent + 3.0 <= t <= sent + 62.0]
+    check.ok(bool(stood) and max(stood) <= 12, f"no frames: the drive wheel ran at up to {max(stood, default=0)} while the link was lost")
+    check.say(f"last frame at {sent:.2f} s, motors off at {end if end is None else round(end, 3)} s, reason {reason}; the drive wheel at most {max(stood, default=0)} meanwhile")
 
 
 def m8(fw, check):
@@ -654,37 +660,56 @@ def m19(fw, check):
     worst_of(check, f"{len(took)} of {total} runs reached the lift: stopped after", took, "s")
 
 
+M22_SETS = 3       # sets of noise for every plant and direction: 54 runs
+M22_OF_290 = (5, 1)  # of them 2.9.0 misses home in so many, and is further than 1 m from it in so many
+
+
+def one_home(job: tuple) -> tuple:
+    """M22's one run: (m from home at most after "come home", m from home when it said it was home, whether the pattern was whole, how it ended)."""
+    variant, moved, noise, belt = job
+    steps = [{"stand": 4}, {"law": 17}, {"go": 0.8, "angle": 90, "name": "back"}, {"stand": 3}, {"home": 1}, {"stand": 5}]
+    scn = {"title": "home, and the balance point moves", "duration_s": 96.0, "robot": {},
+           "actions": [{"at": 6.0, "do": "start"}, {"at": 6.0, "do": "hold", "value": False},
+                       {"at": 6.5, "do": "room", "long": 8.0, "wide": 8.0, "hard": scenario.HARD_WALL}, {"at": 7.0, "do": "pattern", "steps": steps},
+                       *({"at": 15.6 + 0.4 * i, "do": "balance", "pitch": moved * (i + 1) / 5} for i in range(5))]}   # over 2 s
+    rec = scenario.play(WORKER[0], scn, stop_after_run=1.0, params=worlds.parameters(variant), seed=variant + 100 * noise, belt=belt)
+    path = rec.notes["room"]["path"]                         # (time, m along the room, m across, deg): where the wheel really is
+    asked = next((t for t, name, _ in rec.notes.get("sent", []) if name == "come_home"), None)
+    from_home = [(t, math.hypot(x - path[0][1], y - path[0][2])) for t, x, y, _ in path]
+    far = max((d for t, d in from_home if t >= asked), default=math.inf) if asked is not None else math.inf
+    said = next((t for t, what, _, _ in rec.told if what == 8), None)
+    last = next((d for t, d in from_home if said is not None and t >= said), math.inf)
+    whole = rec.notes.get("pattern_state", {}).get("ended", ("", 0, 0))[0] == "whole"
+    return far, last, asked is not None and whole, "the whole pattern" if whole else describe(rec)
+
+
 def m22(fw, check):
     """Flight 3, the run that began 11 cm from home and drove to 1.37 m: as "come home" set out, the angle at which the robot balances front to back
     was 2.5 deg another than before (it stood at +0.3 before and at -2.2 after; why is not known). 2.6.1's trim takes 1.5 deg at most and learns only
     while the plan stands, and its plan stood only once the wheel did: so the wheel rolled on at a walk, 0.5 to 1.5 m past home in this model too.
-    Here: a short drive back, "come home", and the balance point moves as it sets out, over 2 s, either way. It must never be
-    further than 0.5 m from home, and be within 0.15 m when it says that it is home; one case of the 18 may miss that, none by more than 1 m."""
-    found, missed = [], []
-    for variant in PLANTS:
-        for moved in (-2.5, 2.5):
-            p = worlds.parameters(variant)
-            steps = [{"stand": 4}, {"law": 17}, {"go": 0.8, "angle": 90, "name": "back"}, {"stand": 3}, {"home": 1}, {"stand": 5}]
-            scn = {"title": "home, and the balance point moves", "duration_s": 96.0, "robot": {},
-                   "actions": [{"at": 6.0, "do": "start"}, {"at": 6.0, "do": "hold", "value": False},
-                               {"at": 6.5, "do": "room", "long": 8.0, "wide": 8.0, "hard": scenario.HARD_WALL}, {"at": 7.0, "do": "pattern", "steps": steps},
-                               *({"at": 15.6 + 0.4 * i, "do": "balance", "pitch": moved * (i + 1) / 5} for i in range(5))]}   # over 2 s
-            rec = scenario.play(fw, scn, stop_after_run=1.0, params=p, seed=variant)
-            path = rec.notes["room"]["path"]                         # (time, m along the room, m across, deg): where the wheel really is
-            asked = next((t for t, name, _ in rec.notes.get("sent", []) if name == "come_home"), None)
-            from_home = [(t, math.hypot(x - path[0][1], y - path[0][2])) for t, x, y, _ in path]
-            far = max((d for t, d in from_home if t >= asked), default=math.inf) if asked is not None else math.inf
-            said = next((t for t, what, _, _ in rec.told if what == 8), None)
-            last = next((d for t, d in from_home if said is not None and t >= said), math.inf)
-            whole = rec.notes.get("pattern_state", {}).get("ended", ("", 0, 0))[0] == "whole"
-            good = asked is not None and far <= 0.50 and last <= 0.15 and whole
-            missed += [] if good else [f"plant {variant}, balance point moved by {moved:+.1f} deg: {far:.2f} m from home at most after \"come home\", "
-                                       f"{last:.2f} m when it said it was home, {'the whole pattern' if whole else describe(rec)}"]
-            check.ok(far <= 1.0, f"plant {variant}, balance point moved by {moved:+.1f} deg: {far:.2f} m from home")
-            found.append((far, f"plant {variant}, {moved:+.1f} deg"))
-    # 2.6.1 missed all 18 (0.4 to 5.6 m when the balance point moved at once). One may miss: on one plant the wheel, ahead of its plan, is taken for a wall.
-    check.ok(len(missed) <= 1, f"{len(missed)} of {len(found)} missed home: " + "; ".join(missed[:4]))
-    check.say(f"{len(found) - len(missed)} of {len(found)} within 0.5 m all the way and within 0.15 m when they said they were home" + ("; missed: " + missed[0] if missed else ""))
+    Here: a short drive back, "come home", and the balance point moves as it sets out, over 2 s, either way. It should never be
+    further than 0.5 m from home, and be within 0.15 m when it says that it is home.
+
+    F14: judged like M20 and M6, as a rate over M22_SETS sets of noise, and it passes if it is not worse than 2.9.0. Until then one set of 18 runs judged,
+    of which one might miss and none by more than 1 m: 2.9.0 passed that on its one set (1 miss) and fails it on three of four others (2, 2, 1 and 5
+    misses; 1.28 and 1.08 m), and a change of 0.1 % in one slope of the drive's law moved a robot to the other side. That set said which noise it had."""
+    cases = [(variant, moved, noise) for noise in range(M22_SETS) for variant in PLANTS for moved in (-2.5, 2.5)]
+    with multiprocessing.Pool(initializer=open_library, initargs=(fw.lib._name,)) as pool:
+        runs = pool.map(one_home, [(*case, worlds.WITH_BELT[0]) for case in cases], chunksize=1)
+    missed, beyond, found = [], [], []
+    for (variant, moved, noise), (far, last, whole, ended) in zip(cases, runs):
+        label = f"plant {variant}, noise {noise}, balance point moved by {moved:+.1f} deg"
+        if not (far <= 0.50 and last <= 0.15 and whole):
+            missed.append(f"{label}: {far:.2f} m from home at most after \"come home\", {last:.2f} m when it said it was home, {ended}")
+        if far > 1.0:
+            beyond.append(f"{label}: {far:.2f} m")
+        found.append((far, label))
+    # 2.6.1 missed all 18 of one set (0.4 to 5.6 m when the balance point moved at once).
+    for what, names, of_290 in (("missed home", missed, M22_OF_290[0]), ("were further than 1 m from home", beyond, M22_OF_290[1])):
+        allowed = m20_allowed(of_290)
+        check.ok(len(names) <= allowed, f"{len(names)} of {len(cases)} {what}; 2.9.0 has {of_290}, so {allowed} are allowed: " + "; ".join(names[:4]))
+    check.say(f"{len(cases) - len(missed)} of {len(cases)} within 0.5 m all the way and within 0.15 m when they said they were home (2.9.0: {len(cases) - M22_OF_290[0]}); "
+              f"{len(beyond)} further than 1 m (2.9.0: {M22_OF_290[1]})" + ("; missed: " + missed[0] if missed else ""))
     worst_of(check, "furthest from home after \"come home\"", found, "m")
 
 
@@ -1236,7 +1261,7 @@ TESTS = {
     "M4": (m4, "control", "a blocked reaction wheel stops the run within 1 s"),
     "M5": (m5, "", "a push past recovery stops with reason 1"),
     "M6": (m6, "control", "forward 12 for 3 s, then released (CT-9)"),
-    "M7": (m7, "", "no frames after the start: stop at 1.0 s, reason 7"),
+    "M7": (m7, "", "no frames after the start: it stands on; motors off at 63 s, reason 7"),
     "M8": (m8, "", "sensor frozen, samples missing, a 12 deg jump: reason 8"),
     "M9": (m9, "control", "turns: one burst, 90 and 360 deg, two floors"),
     "M10": (m10, "control", "calibration C1 finds the balance point"),

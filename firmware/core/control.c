@@ -298,6 +298,23 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
 #define TAKE_UP_MOST   900.0f         /* PWM, whatever happens */
 #define BELT_TIGHT     1.18f           /* counts from its end the gap counts as closed */
 
+/* 2.9.1 (F14): the crossing comes on gently. The gap is crossed with TAKE_UP_START and more, whatever the law asked for above TAKE_UP_LEAST, and until
+   2.9.0 that command came on at the belt setting's 380 PWM a tick: at once. The body feels the motor start (the spring between them, 17 to 22 Hz), tips the
+   other way by a few tenths of a degree, the law asks the other way after 6 to 10 ticks and the motor is sent back as hard: to and fro 11 to 16 times a
+   second, the shake of flights 1 to 4 (16 % of flight 4's seconds; simulated: 3 % on ordinary robots, 27 to 43 % on those whose drive breaks away easily).
+   Now the crossing's command rises by TAKE_UP_RISES a tick while the body leans less than TAKE_UP_SOFT from its target, by TAKE_UP_MORE faster for each
+   degree beyond, and at the belt setting's pace from 1.5 deg on: a body that leans in earnest (a balance point that moved, a wall, a push) is caught as
+   fast as ever. */
+#ifndef TAKE_UP_RISES
+#define TAKE_UP_RISES  120.0f          /* PWM a tick; 90: the estimate of the balance point suffers (M11), 135: 5 of 18 miss home (M22), 150: 4 % of the easy drives' seconds still shake, 200: 18 % */
+#endif
+#ifndef TAKE_UP_SOFT
+#define TAKE_UP_SOFT   0.75f           /* deg; 1.0 (to 2.0): one robot more of 18 rolls 0.67 m on its way home when its balance point moves (M22); 0.6 (to 1.2): M9 and M22 */
+#endif
+#ifndef TAKE_UP_MORE
+#define TAKE_UP_MORE   347.0f          /* PWM a tick more for each degree beyond that: the belt setting's full pace from 1.5 deg on */
+#endif
+
 /* ---- standing calmly (2.1.0; S30-LOG, C3): less damping, a little more on the lean, and a gentler way through the slack. The wheel sticks and slips less;
    a hard push is caught as before, because leaning or tipping faster brings the full law back at once. Not in a turn by angle. ---- */
 #define CALMLY_LEAN    1.2f            /* times gain 5 */
@@ -1321,6 +1338,9 @@ static void feel_wall(const view_t *v, float friction, float lean)
     c.slow_n = 0;
 }
 
+#ifdef FW_SIM_DEBUG
+float control_debug[16];
+#endif
 static void balance_front_to_back(const control_in_t *in, const view_t *v, control_out_t *out)
 {
     const float limit = (float)DRIVE_CMD_MAX * 0.001f * (float)in->sup->authority_permille;
@@ -1420,7 +1440,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     if (c.hard && c.bumped && c.retreat > RETREAT_COUNTS - WALL_CLEAR && c.wall * lean < WALL_LEANS && c.wall * (u + steady) > WALL_PUSH) { u = c.wall * WALL_PUSH - steady; }
     if (c.hard && c.touch > 0u) { u = clampf(u, WALL_CATCH); } /* 2.5.0: the catch after a touch, see WALL_CATCH (more for a deep lean was tried: 8 of 16 instead of 12; F13 again, with his hands: 178 approaches of 192 good instead of 182) */
     c.torque += DRIVE_LAG * (c.pitch_past[2] - c.torque);
-    const float push = u + steady, dir = push > 0.0f ? 1.0f : -1.0f, loose = 0.5f * slack - dir * c.gap;
+    const float push = u + steady, dir = push > 0.0f ? 1.0f : -1.0f;
     if (v->drive != 0.0f) { c.moved = v->drive > 0.0f ? 1.0f : -1.0f; c.moved_age = 0; }
     else if (c.moved_age < 1000) { c.moved_age++; }
     c.pace += 0.25f * (fabsf(v->drive) - c.pace);
@@ -1428,17 +1448,27 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     learn_drive(v->drive, friction);
     feel_wall(v, friction, lean);
     const float rolling = c.moved_age < FRICTION_TICKS ? friction * c.moved : 0.0f; /* standing still it gets none: the kick is for that */
+    const float loose = 0.5f * slack - dir * c.gap;
+    bool crossing = false;
     if (loose > BELT_TIGHT && fabsf(push) > TAKE_UP_LEAST && c.touch == 0u) {
-        asked = 0.0f; /* nothing of this reaches the body */
         c.kick_tick = 0;
+        crossing = true;
         u = take_up(push, v->drive);
+        asked = 0.0f; /* nothing of this reaches the body */
     } else {
         asked = u;
         /* A weak motor gets more, but no more than SF-5's third clause leaves to a healthy one: what goes beyond, the law itself must ask for. */
         const float stronger = dir * fminf(dir * push / c.strength, fmaxf(dir * push, DR_STRONGEST_CMD - dir * rolling));
         u = past_friction(stronger + rolling, v->drive, (float)v->gain[9]);
     }
-    c.drive = clampf(towards(c.drive, u, step), limit);
+#ifdef FW_SIM_DEBUG
+    control_debug[0] = push; control_debug[1] = u; control_debug[2] = c.gap; control_debug[3] = c.firm; control_debug[4] = c.wheel; control_debug[5] = lean;
+    control_debug[6] = rate; control_debug[7] = c.position; control_debug[8] = (float)c.kick_tick; control_debug[9] = asked; control_debug[10] = c.kick; control_debug[11] = c.pitch_trim;
+#endif
+    /* 2.9.1: the crossing comes on gently while the body is near its target (TAKE_UP_RISES) */
+    const float off = fabsf(lean), gently = fminf(step, TAKE_UP_RISES);
+    const float rises = !crossing ? step : fminf(step, gently + TAKE_UP_MORE * fmaxf(0.0f, off - TAKE_UP_SOFT));
+    c.drive = clampf(towards(c.drive, u, rises), limit);
     const bool own = asked != 0.0f && c.kick_tick == 0; /* the law's own push, not a kick or the belt's take-up */
     const float lacks = own ? u - c.drive : 0.0f;
     c.drive_short = fabsf(u) > limit && fabsf(c.drive) >= limit ? u - c.drive : 0.0f; /* the limit itself, as sideways */
@@ -1466,6 +1496,26 @@ static bool all_finite(const attitude_t *a, float common_acc)
 
 /* ---- one tick ---- */
 
+/* SF-6 (2.9.1): a lost link ends every order as a released stick and a turn's end do, gently; the robot holds its place where that leaves it and
+   balances on. Told once the link is back (NOTE_LINK). The stick itself is released by the supervisor. */
+static struct { bool held; uint8_t ended; uint16_t ticks; } lost;
+
+static void link_step(const sup_out_t *sup, const view_t *v)
+{
+    if (!sup->motors_on) { lost.held = false; return; }
+    if (sup->link_held && !lost.held) {
+        lost.ended = (uint8_t)((control_turning() && !turn_own() ? 1u : 0u) | (go.on ? 2u : 0u) | (h.stage != HOME_NOT ? 4u : 0u) | (lost.ended & 8u));
+        lost.ticks = 0;
+        (void)control_turn_end();
+        control_go_ends();
+        h.stage = HOME_NOT;
+    }
+    if (sup->link_held) { if (lost.ticks < 60000u) { lost.ticks++; } }
+    else if (lost.held) { c.note = NOTE_LINK; c.note_a = (float)(SF6_LINK_TICKS + lost.ticks) / 20.0f; c.note_b = (float)lost.ended; }
+    else { lost.ended = v->joy.released ? 0u : 8u; } /* what the stick held when the link went */
+    lost.held = sup->link_held;
+}
+
 void control_step(const control_in_t *in, control_out_t *out)
 {
     const settings_t *set = settings_get();
@@ -1485,6 +1535,7 @@ void control_step(const control_in_t *in, control_out_t *out)
 
     memset(out, 0, sizeof *out);
     n_events = 0;
+    link_step(in->sup, &v);
     if (v.run_started || !in->sup->motors_on) { start_from_zero(); h.let_go = false; h.stage = HOME_NOT; aimed.known = false; go.on = false; }
     if (v.run_started) { /* from where the hands hold it; 2.0.1 gave that to the trim, up to START_PITCH */
         c.hold = 0.0f;
@@ -1566,6 +1617,9 @@ void control_step(const control_in_t *in, control_out_t *out)
     out->box.want_common = (int16_t)fw_round(clampf(common_acc, COMMON_ACC_MAX));
     out->box.want_opposed = (int16_t)fw_round(clampf(c.want_opposed, OPPOSED_ACC_MAX));
     out->box.plan_speed_q = (int16_t)fw_round(clampf(4.0f * c.speed, 127.0f));
+#ifdef FW_SIM_DEBUG
+    control_debug[12] = (float)out->box.phase; control_debug[13] = v.common; control_debug[14] = in->att->heading_deg; control_debug[15] = v.opposed;
+#endif
     if (c.in_hand && in->sup->held_stage != SF_STAGE_IN_HAND && in->sup->motors_on) { out->box.moment = BB_KIND_CATCH; } /* he let go: the catch */
     c.in_hand = in->sup->held_stage == SF_STAGE_IN_HAND;
     if (c.moment != 0u) { out->box.moment = c.moment; out->box.moment_sub = variant.drive; }

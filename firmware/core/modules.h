@@ -223,8 +223,10 @@ enum { NOTE_VARIANTS = 1, NOTE_BUMP = 2, NOTE_BACK = 3, NOTE_HEADING_LET_GO = 4,
        NOTE_GONE = 9,    /* 2.7.0: a drive by distance (command 65) has ended as ordered: a = mm it rolled along its course (back: negative), b = mm beside its line */
        NOTE_HELD = 10,   /* 2.7.0: a touch from the side. A sweep that something held: a = 0.1 deg it had turned, b = 0.1 deg still to go (left positive).
                             A drive pushed off its heading: a = 0, b = 0.1 deg it was off */
-       NOTE_FIT = 11 };  /* 2.8.0: the sensor's misfit as learnt from its own turns (CT-26), told when it has moved by 0.1 per cent: a, b = 0.01 per cent of a turn
+       NOTE_FIT = 11,  /* 2.8.0: the sensor's misfit as learnt from its own turns (CT-26), told when it has moved by 0.1 per cent: a, b = 0.01 per cent of a turn
                             that was read as roll, as pitch, and no longer is */
+       NOTE_LINK = 12 }; /* 2.9.1 (SF-6): the link was lost and is back: a = 0.1 s it was lost for, b = what was ended then (1 a turn, 2 a drive by
+                            distance, 4 the way home, 8 a stick that was held). It stands where those ended */
 bool     fast_note(uint32_t tick, uint8_t what, uint8_t turn_variant, uint8_t drive_variant, int16_t a, int16_t b); /* false: no room, or off */
 void     fast_init(void);
 bool     fast_law_due(uint32_t tick);               /* this tick's slow frame is the law's (kind 3), not the state */

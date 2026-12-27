@@ -265,6 +265,7 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                     pushes_end = True
             elif do == "link":
                 link = a["value"]
+                rec.notes.setdefault("link_times", []).append((t, bool(link)))
             elif do == "start":
                 pending += key(1)
             elif do == "stop":
@@ -343,7 +344,20 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                     next_turn = k + HEARTBEAT_TICKS
                 else:
                     queue, last_tick = None, k + round(then / DT)
-        if pattern is not None and rec.flags and "ended" not in pattern:
+        if pattern is not None and rec.flags and "ended" not in pattern and not link and rec.enable[-1]:
+            pattern.setdefault("lost", t)                                 # F14 (SF-6 from 2.9.1): the link is lost; the app waits, the robot holds its place
+        elif pattern is not None and rec.flags and "ended" not in pattern and "lost" in pattern and rec.enable[-1]:
+            # ... and it is back: the app reads the state and goes on from the step it was in (docs/firmware/APP-CHANGES.md). A stand goes on; the way home is
+            # asked for again; a turn, a drive by distance or a stick that was under way was ended by the robot, and the pattern goes on with its next step.
+            gap, step = t - pattern.pop("lost"), pattern["steps"][pattern["at"]] if pattern["at"] < len(pattern["steps"]) else {}
+            if "home" in step:
+                pattern["begun"], pattern["since"] = False, t
+            elif pattern["begun"] and ("turn" in step or "dist" in step or "go" in step):
+                pattern["at"], pattern["since"], pattern["begun"], angle = pattern["at"] + 1, t, False, None
+            else:
+                pattern["since"] += gap
+            sent("link_back", round(gap, 1))
+        elif pattern is not None and rec.flags and "ended" not in pattern:
             if not rec.enable[-1] and t - pattern["since"] > 0.5:
                 pattern["ended"] = ("stopped", pattern["at"], t)         # the firmware ended the run, or the robot fell
             elif pattern["at"] >= len(pattern["steps"]):
