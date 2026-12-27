@@ -37,7 +37,8 @@ VERSIONS = {
     "2.6.1": ("4cd055b", "b98c12c5ad35464bad7720dceabb804e931efb4f4411501c00fa724bcbab2f9c", "25 December 2026"),
     "2.7.0": ("9d8bedf", "47d4fa6b18339f7d95e3159626f6663fe0f9ea44254c091713f46697ba810a56", None),
     "2.8.0": ("1dab46e", "aeaafd0889298394cfcdd42a1088e446495174f7eed7bdaa1ab267d463a45256", None),   # F12's candidate: never flown; the base of 2.9.0 by the owner's decision (F13)
-    "2.9.0": ("13b74c1", "15a4dc75a3ac52a4010382fe7a720332257f9f6c7ad2297becd9b7a1f556fb55", None),   # F13: chosen for flight 4 by the owner's rule (F13-LOG)
+    "2.9.0": ("13b74c1", "15a4dc75a3ac52a4010382fe7a720332257f9f6c7ad2297becd9b7a1f556fb55", "26 December 2026"),   # F13: chosen for flight 4 by the owner's rule (F13-LOG)
+    "2.9.1": ("fa16dba", "8b1e61d3bd0ea98974ba4e3d6f2516b1e198d63741a05ed02d3472da17ad4be0", None),   # F14: the shake's mend and the lost link that holds its place; the plans' "2.10.0"
 }
 # What the plans call the laws aboard (command 63), by the first version that has them: (turning 0 to 3, driving 0 to 3). CONTROL.md, spec CT-22.
 LAWS = {

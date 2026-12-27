@@ -63,7 +63,7 @@
   <a href="#settings" data-page="settings" class="last"><svg><use href="#i-settings"/></svg><span>Settings</span></a>
 </nav>
 
-<p class="truth" id="truth"><strong>Real:</strong> <span id="truth-real">the open firmware <span data-fw>2.9.0</span>, its own code, deciding every motor command.</span> <strong>Simulated:</strong> <span id="truth-sim">the robot's body (a model fitted to the real one's flights), the room and the hands. <span data-fw>2.9.0</span> flew on the real robot on 26 December 2026.</span></p>
+<p class="truth" id="truth"><strong>Real:</strong> <span id="truth-real">the open firmware <span data-fw>2.9.1</span>, its own code, deciding every motor command.</span> <strong>Simulated:</strong> <span id="truth-sim">the robot's body (a model fitted to the real one's flights), the room and the hands. <span data-fw>2.9.1</span> flew on the real robot on 26 December 2026.</span></p>
 
 <main id="main" tabindex="-1">
 
@@ -75,7 +75,7 @@
     <div class="device-text">
       <p class="device-name"><span class="subtitle">Simulated unicycle</span> <span class="pill safe" id="dash-link">Connected</span></p>
       <p class="secondary">Dual-reaction-wheel unicycle</p>
-      <p class="facts"><span>No Bluetooth: its firmware runs in this page</span><span id="dash-rate">Readings: every step of 5 ms</span><span id="dash-firmware">Open firmware <span data-fw>2.9.0</span></span></p>
+      <p class="facts"><span>No Bluetooth: its firmware runs in this page</span><span id="dash-rate">Readings: every step of 5 ms</span><span id="dash-firmware">Open firmware <span data-fw>2.9.1</span></span></p>
       <p class="secondary" id="dash-note">Its readings are here.</p>
     </div>
     <div class="device-buttons"><a class="button" href="#recordings">Recordings</a><a class="button accent" href="#drive">Drive</a></div>
@@ -287,13 +287,13 @@
   <h1>Firmware</h1>
   <p class="lead">The open firmware that runs behind this page, and what the real robot has.</p>
   <div class="card">
-    <p class="subtitle">Open firmware <span data-fw>2.9.0</span> <span class="pill demo">Runs in this page</span></p>
+    <p class="subtitle">Open firmware <span data-fw>2.9.1</span> <span class="pill demo">Runs in this page</span></p>
     <p>Its C files, unchanged, compiled to WebAssembly: the same code that is built for the robot's STM32F103. It takes a step every 5 ms, reads the model's sensors and encoders, and gets the same frames the app sends over Bluetooth.</p>
     <dl class="facts-list">
-      <dt>The chip's build</dt><dd>116,732 bytes</dd>
-      <dt>SHA-256</dt><dd class="mono wrap">15a4dc75a3ac52a4010382fe7a720332257f9f6c7ad2297becd9b7a1f556fb55</dd>
-      <dt>New in it</dt><dd>It knows what is upright while it turns: the sensor's misfit, learnt from its own turns; a sweep planned at what a sweep cost on the robot, and the wheels let down further after it; a catch out of the hands that rolls a third as far. From 2.7.0: a drive by distance that steers back onto its line; "Come home" that stops at home. From 2.6.1: a turn that begins at once; a dash that makes its wheels ready. From 2.5.0: "Come home", a course it keeps, the soft turn, a wall felt</dd>
-      <dt>On the real robot</dt><dd><strong>Yes.</strong> <span data-fw>2.9.0</span> is on the robot since flight 4, 26 December 2026: six runs, all whole.</dd>
+      <dt>The chip's build</dt><dd>117,196 bytes</dd>
+      <dt>SHA-256</dt><dd class="mono wrap">8b1e61d3bd0ea98974ba4e3d6f2516b1e198d63741a05ed02d3472da17ad4be0</dd>
+      <dt>New in it</dt><dd>A lost link no longer drops it: after a second without a frame it ends what it was doing, holds its place and balances on; its motors go off only after 63 s. And the shake is taken out: when the drive goes to and fro across the belt's slack, the crossing comes on gently for five seconds. From 2.9.0: it knows what is upright while it turns; a sweep planned at what a sweep cost on the robot; a catch out of the hands that rolls a third as far. From 2.7.0: a drive by distance that steers back onto its line; "Come home"; the wall.</dd>
+      <dt>On the real robot</dt><dd><strong>Not yet.</strong> <span data-fw>2.9.1</span> has not flown. The robot has 2.9.0 since flight 4, 26 December 2026: six runs, all whole.</dd>
     </dl>
   </div>
   <div class="card">
