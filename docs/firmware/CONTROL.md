@@ -15,6 +15,37 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 2.9.3: what it does differently (F17)
+
+Made from flight 5 ([F17-LOG](F17-LOG.md)); the base is 2.9.2, and the balance, the start, home, the wall and every stop are 2.9.2's. The numbers
+are simulated (`campaign17.py`: 2,560 flights a version on robots no choice was made on, each with a gyro whose scale is off by up to 3 %).
+**2.9.3 has not run on the robot.** The rules: [CT-33 to CT-37](../firmware-spec/03-control.md), [PR-26](../firmware-spec/02-protocol.md) and
+[SF-6](../firmware-spec/04-safety.md).
+
+- **The gyro's scale can be told** (CT-33; command `66`). Two signed bytes, to the left and to the right, in steps of 1/4000; RAM only; taken
+  with the motors off. The rate about the vertical is multiplied by it before it becomes heading. Note 13 says at each start which scale the run
+  flies with. Nothing aboard can see the scale: a half turn with a gyro 1.5 % off ends 2.7° off in truth and on course by its own count.
+- **The way round** (CT-34). A half turn goes round the way its wheels pay for only with a scale that was told; without, the way it was asked,
+  so that laps asked left and right in turn lay their legs askew to either side in turn. Six laps out and back with the scale off by up to 3 %:
+  the last one ends 20.6 cm beside its line with 2.9.2, 1.3 cm without a calibration and 1.9 cm with one.
+- **Every move leaves the wheels ready for the next** (CT-35). A half turn lets its wheels down inside the turn, to 10 of A + B on the side a
+  drive forward winds them further and to 50 on the other. A drive by distance sets out with up to 25 and 70, lets more than that down at 50 units
+  a second (16), and does not wait to face its course if it is less than 8° off. A drive waits more than a second in 18 of 100 where it was 50.
+- **A turn is over when its wheels are down** (CT-36). The let-down goes on until they are, as long as the body is left no more than 4° short;
+  then one small sweep, planned exact, makes the last degrees. Before its first sweep a turn winds its wheels up only as far as turns the body 1°
+  the wrong way (a half turn: all it needs), and goes up to 8° beyond instead (4.5), from where the let-down brings it back. The true error half
+  a second after "over": 0.4, 0.6, 0.8 and 0.8° at 45, 90, 180 and 360° (0.8, 1.5, 2.7, 5.6); within 1° in 82, 73, 61 and 57 of 100 (61, 33,
+  17, 5). A half turn takes 4.9 s (3.3).
+- **A fast swing front to back is answered with less** (CT-37). The pitch rate's fast part is watched; when it has changed its side beyond 8 °/s
+  three times within 0.3 s, the law's answer to leaning and tipping is cut, by up to 40 %. A push or a catch changes it once or twice; the swing
+  of flights 4 and 5 (9 times a second, while the wheel creeps) 18 times a second.
+- **A drive that loses its link stops firmly** (SF-6). Its plan slows at 20 counts a tick per second (10) and stands for half a second after it
+  has come down. The black box keeps that second (kind 7).
+
+**Not proven**: all of it. The model has neither the swing nor the long catch nor the creep after a lost link, so it cannot judge their mends;
+the turns' exactness rests on the model's tyre; the real gyro's scale is not known until it is calibrated. The catch is unchanged (3.9 cm
+simulated, 11.8 flown), and a wall run is 3 in 100 worse.
+
 ## 2.9.2: what it does differently (F16)
 
 Made for the owner's decision of 2026-12-27 that the reaction wheels' stops go up by 20 ([F16-LOG](F16-LOG.md)); the base is 2.9.1, and the shake's
