@@ -1237,6 +1237,18 @@ static void learn_drive(float motor, float friction)
 }
 
 /* 2.3.0: the speed the drive is to have when it is not 2.2.0's walk: a variant's, a wall's, a turn's. */
+/* 2.9.3 (SF-6): a drive that lost its link stops as firmly as one that met a wall, and its plan stands half a second after it has come down, as the way
+   home's does. Flight 5: the order ended 50 cm into a drive of 83, the plan slowed at DR_DOWN with the wheel 0.8 s behind it, and then hung just above
+   nothing while the wheel crept on at 5 counts a tick for 8 s: no drive of its own was under way any more, so the plan never stood, the trim never
+   learned why the wheel rolled, and nothing held the place. It came to rest at 103 cm, when the link was back. */
+#ifndef LOST_DOWN
+#define LOST_DOWN         20.0f       /* counts a tick per s */
+#endif
+#ifndef LOST_JERK
+#define LOST_JERK         4.0f        /* times DR_JERK: how fast that braking comes on (a released stick: 2) */
+#endif
+static bool lost_stops;
+
 static float other_goal(const view_t *v, float goal, float *up)
 {
     const uint8_t dv = variant.drive;
@@ -1436,14 +1448,15 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
        stood, the law braked the wheel at once, the body swung forward again, and the wheel was back at the wall (simulated: it rocked there until it fell). */
     if (c.bumped && c.retreat > RETREAT_COUNTS - WALL_CLEAR) { c.touch = TOUCH_FIRM; }
     if (c.touch > 0u && c.bumped && -c.wall * c.wheel > fmaxf(0.0f, -c.wall * c.speed)) { c.speed = c.wheel; c.plan_acc = 0.0f; }
-    const float most = goal * c.speed >= 0.0f && fabsf(goal) > fabsf(c.speed) ? up : (c.bumped ? RETREAT_DOWN : DR_DOWN);
-    const float jerk = goal == 0.0f ? 2.0f * DR_JERK : DR_JERK;
+    if (c.speed == 0.0f || goal != 0.0f || !v->running) { lost_stops = false; }
+    const float most = goal * c.speed >= 0.0f && fabsf(goal) > fabsf(c.speed) ? up : (c.bumped ? RETREAT_DOWN : lost_stops ? LOST_DOWN : DR_DOWN);
+    const float jerk = goal == 0.0f ? (lost_stops ? LOST_JERK : 2.0f) * DR_JERK : DR_JERK;
     c.plan_acc = towards(c.plan_acc, clampf(DR_NEAR * (goal - c.speed), most), jerk * DT);
     c.speed += c.plan_acc * DT;
     /* 2.7.0: a plan that has come down stands after PLAN_STANDS at the latest, though the wheel still rolls: only a plan that stands lets the trim
        learn why it rolls (flight 3: 14 s at a walk with a plan of nearly nothing, 1.5 m past home). */
-    c.lingers = drives_itself() && goal == 0.0f && c.speed != 0.0f && fabsf(c.speed) < 0.15f ? (uint8_t)(c.lingers < 250u ? c.lingers + 1u : 250u) : 0u;
-    c.trim_most = drives_itself() ? PITCH_TRIM_AWAY : fmaxf(PITCH_TRIM_MAX, c.trim_most - PITCH_TRIM_RATE * DT);
+    c.lingers = (drives_itself() || lost_stops) && goal == 0.0f && c.speed != 0.0f && fabsf(c.speed) < 0.15f ? (uint8_t)(c.lingers < 250u ? c.lingers + 1u : 250u) : 0u;
+    c.trim_most = drives_itself() || lost_stops ? PITCH_TRIM_AWAY : fmaxf(PITCH_TRIM_MAX, c.trim_most - PITCH_TRIM_RATE * DT);
     if (goal == 0.0f && fabsf(c.speed) < 0.15f && (fabsf(c.wheel) < DR_LET || c.lingers > PLAN_STANDS)) { c.speed = c.plan_acc = 0.0f; }
     if (moving && c.speed == 0.0f) { c.position = c.held_place = 0.0f; } /* stand where it is now */
     /* What the tyre takes: the less the faster the wheel really rolls. How much this one takes is learned from what is missing of the speed. */
@@ -1559,7 +1572,7 @@ static bool all_finite(const attitude_t *a, float common_acc)
 
 /* SF-6 (2.9.1): a lost link ends every order as a released stick and a turn's end do, gently; the robot holds its place where that leaves it and
    balances on. Told once the link is back (NOTE_LINK). The stick itself is released by the supervisor. */
-static struct { bool held; uint8_t ended; uint16_t ticks; } lost;
+static struct { bool held; uint8_t ended; uint16_t ticks; } lost;   /* (lost_stops, above the plan: the drive it ended is still rolling out) */
 
 static void link_step(const sup_out_t *sup, const view_t *v)
 {
@@ -1570,6 +1583,7 @@ static void link_step(const sup_out_t *sup, const view_t *v)
         (void)control_turn_end();
         control_go_ends();
         h.stage = HOME_NOT;
+        lost_stops = c.speed != 0.0f; /* 2.9.3: it stops firmly, and the plan stands when it has (balance_front_to_back) */
     }
     if (sup->link_held) { if (lost.ticks < 60000u) { lost.ticks++; } }
     else if (lost.held) { c.note = NOTE_LINK; c.note_a = (float)(SF6_LINK_TICKS + lost.ticks) / 20.0f; c.note_b = (float)lost.ended; }
