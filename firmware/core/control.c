@@ -701,7 +701,9 @@ static void come_home(view_t *v)
 #define GO_MOST           6000        /* ticks (30 s): an order that has not ended by then is over */
 #define GO_TRIES          4           /* so often it goes on after its reaction wheels were spent on the way */
 #ifndef GO_MORE
-#define GO_MORE           20.0f       /* 2.9.2 (F16): under the driving laws 1 to 3 both are so many units a wheel higher: the wheels' stops are 20 higher (control_turn.c, ROOM_MORE) */
+#define GO_MORE           10.0f       /* 2.9.2 (F16): under the driving laws 1 to 3 both are so many units a wheel higher: the wheels' stops are 20 higher (control_turn.c, ROOM_MORE).
+                                         Not all 20: in 672 simulated out-and-back runs the laps took 245, 236, 227, 223 and 216 s with 0, 5, 10, 15 and 20, and 11, 12, 13,
+                                         17 and 21 of them fell, at the wall at the far end (F16-LOG, part 4) */
 #endif
 #ifndef GO_FROM
 #define GO_FROM           (variant.drive != 0u ? 55.0f + 2.0f * GO_MORE : 55.0f)       /* A + B, either way: with more than this a drive by distance does not set out, and does not go on after spent wheels ... */

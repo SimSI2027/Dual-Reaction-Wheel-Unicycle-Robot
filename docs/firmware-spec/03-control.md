@@ -345,7 +345,8 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   holds*, under the turning laws 1 to 3: a wheel is wound up to 90 (A + B 180; 70), a sweep is planned so that no wheel passes 96 (76) and pushes no
   harder from 100 (80), a turn that keeps its wheels may leave 78 in each (58), and standing wheels are let down beyond 115 of A + B (75). Under the
   driving laws 1 to 3: a drive steers with a wheel up to 76 (66) and lets it down to 60 (50); a drive by distance sets out, and goes on after spent
-  wheels, with up to 95 of A + B (55), and is ready again at 70 (30). The marks from which a dash makes its wheels ready are **not** higher: with
+  wheels, with up to 75 of A + B (55), and is ready again at 50 (30): half of the room, because with all of it the laps were a tenth faster and
+  twice as many ended in a fall at the wall at their far end. The marks from which a dash makes its wheels ready are **not** higher: with
   them the way home missed home more often when the balance point moved as it set out (test M22). **The balance keeps its reserve**: it asks a
   wheel for less from 100 on and for nothing more at 115 (80 and 95), so between where a sweep stops (96) and the first stop (110 for 1 s) the
   balance has what it had. **A standing quarter turn costs 96** of A + B (flight 4), not the 77 of flight 3: the cost a sweep is planned with

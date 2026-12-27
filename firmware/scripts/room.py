@@ -70,10 +70,13 @@ RAISED = ((2.3, 1.0), tuple(float(x) for x in os.environ.get("MODEL_RAISED", "2.
 # The 23 starts of flights 2 to 4 (data pack, results/catch-apart.md): 2 to 3.5 s after the motors came on the pitch reads 0.7 to 0.9 deg behind where the
 # robot stands a minute later (21 of 23 behind; the one start raised from its front: 1.0 in front), the more the faster it was raised, and from 7 s on it
 # reads as later; the wheel rolls 5.5 cm forward by 2.5 s (22 of 23) and is back at 5 s. Why is not known, so the model moves the angle at which its robot
-# balances, by an amount fitted until its starts read and roll as the flown ones (catch_apart's measures on 46 model starts of 2.9.1: 1.1 deg behind at 2 to
-# 3.5 s, 5.2 cm at 2 to 2.5 s, forward in 45): the model's own filter reads 0.4 deg in front after its raise, and that is in these numbers.
-# Until F16 the model had none of it ("0,0,0,2,6"), and its catch rolled 2.6 cm where 8 were flown.
-LAGS = tuple(float(x) for x in os.environ.get("MODEL_LAGS", "1.0,0.04,0.5,2.0,6.0").split(","))
+# balances, for the first second in full and gone at 3 s, by an amount fitted until its starts read and roll as the flown ones. catch_apart's measures on
+# 47 model starts of 2.9.1, flown beside them: the reading at 1, 2, 3, 4, 5, 6, 7 s: -0.2, -0.8, -1.1, -1.0, -0.65, -0.3, -0.25 (-0.2, -0.9, -0.85, -0.6,
+# -0.45, -0.4, 0.0); the way: 3.9, 4.2, 3.6, 2.4, 1.0, 0.4, 0.3 cm (1.9, 5.3, 5.0, 2.4, 0.0, -0.3, -0.9); forward in 46 of 47 (22 of 23). The model's own
+# filter reads 0.4 deg in front after its raise, and that is in these numbers. An offset that stayed for 2 s and was gone at 6 gave the same way and left
+# the trim wrong for the turns that follow (63 clean quarter turns in a hundred where this one has 76 and none 79): the flown reading is right at 7 s.
+# Until F16 the model had none of it ("0,0,0,1,3"), and its catch rolled 2.6 cm where 8 were flown.
+LAGS = tuple(float(x) for x in os.environ.get("MODEL_LAGS", "1.0,0.04,0.5,1.0,3.0").split(","))
 BOX = {"turn": (0.5, 1.0), "drive": (0.5, 1.0), "bump": (0.5, 1.0)}   # s before and after the moment, as the black box keeps them; start: 2 s; end: 3 s
 ROUND_AB, ROUND_C = 28.0, 48.0                                        # PWM: what the black box keeps of a command
 
