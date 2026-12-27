@@ -552,14 +552,14 @@ static void half_turn_either_way(void)
             if (law == 0) {
                 CHECK(fabsf(first - 180.0f * (float)way) < 4.0f && fabsf(second - 180.0f * (float)way) < 4.0f);
             } else if (law == 2) { /* no calibration: as asked, back, as asked */
-                if (!(fabsf(first - 180.0f * (float)way) < 4.0f && fabsf(second + 180.0f * (float)way) < 4.0f)) { printf("  half turns asked %+d, no scale: went %.0f, %.0f, %.0f deg\n", 180 * way, (double)first, (double)second, (double)third); }
+                if (!(fabsf(first - 180.0f * (float)way) < 4.0f && fabsf(second + 180.0f * (float)way) < 6.0f)) { printf("  half turns asked %+d, no scale: went %.0f, %.0f, %.0f deg\n", 180 * way, (double)first, (double)second, (double)third); }
                 CHECK(fabsf(first - 180.0f * (float)way) < 4.0f);
-                CHECK(fabsf(second + 180.0f * (float)way) < 4.0f);
+                CHECK(fabsf(second + 180.0f * (float)way) < 6.0f);  /* from where the first left it (2.9.3 goes 8 deg beyond and comes back with its let-down: on this floor 3 deg are left) */
                 CHECK(fabsf(third - 180.0f * (float)way) < 6.0f);  /* from where the one before left it: each ends within 2.5 deg of its course on this floor, which slides under a let-down */
             } else {
-                if (!(fabsf(first + 180.0f * (float)way) < 4.0f && fabsf(second - 180.0f * (float)way) < 4.0f)) { printf("  half turns asked %+d: went %.0f, %.0f, %.0f deg\n", 180 * way, (double)first, (double)second, (double)third); }
+                if (!(fabsf(first + 180.0f * (float)way) < 4.0f && fabsf(second - 180.0f * (float)way) < 6.0f)) { printf("  half turns asked %+d: went %.0f, %.0f, %.0f deg\n", 180 * way, (double)first, (double)second, (double)third); }
                 CHECK(fabsf(first + 180.0f * (float)way) < 4.0f);  /* the other way round ... */
-                CHECK(fabsf(second - 180.0f * (float)way) < 4.0f); /* ... and back */
+                CHECK(fabsf(second - 180.0f * (float)way) < 6.0f); /* ... and back, from where the first left it */
                 CHECK(fabsf(fabsf(third) - 180.0f) < 6.0f);        /* then again the way its wheels have it (from where the one before left it) */
             }
         }
@@ -764,6 +764,37 @@ static void fast_swing(void)
     CHECK(slow_later > slow_first * 8 / 10);   /* two swings a second are no fast swing (2851 and 2468: the trim and the place it holds, not this rule) */
 }
 
+/* SF-6, 2.9.3: a drive that loses its link stops firmly (flight 5: it rolled on for half a metre), and the black box keeps that second (kind 7). */
+static void lost_link_stops(void)
+{
+    fresh();
+    motors(MODE_RUNNING);
+    ticks(400);
+    CHECK(control_choose(1, 1));
+    CHECK(control_go(16));
+    int moments = 0;
+    for (int k = 0; k < 600; k++) {
+        in.enc_drive = (int16_t)(out.box.plan_speed_q / 4);
+        tick();
+        if (out.box.moment == BB_KIND_LINK) { moments++; }
+    }
+    const int fast = out.box.plan_speed_q;
+    CHECK(fast >= 4 * 12);  /* it drives: 12 counts a tick or more ... */
+    CHECK_EQ(moments, 0);   /* ... and nothing is kept for a link that is there */
+    sup.link_held = true;
+    int after_1s = fast;
+    for (int k = 0; k < 400; k++) {
+        in.enc_drive = (int16_t)(out.box.plan_speed_q / 4);
+        tick();
+        if (out.box.moment == BB_KIND_LINK) { moments++; CHECK_EQ(k, 0); }
+        if (k == 199) { after_1s = out.box.plan_speed_q; }
+    }
+    CHECK_EQ(moments, 1);   /* the tick in which the order was ended, once */
+    if (!(after_1s * 10 < fast * 3)) { printf("  a drive's plan: %d, and %d a second after its link was lost (quarter counts a tick)\n", fast, after_1s); }
+    CHECK(after_1s * 10 < fast * 3); /* 69 and 13: under a third within a second (as a drive ends by itself, 10 counts a tick per second: 33) */
+    CHECK(out.box.plan_speed_q * 10 < fast);
+}
+
 int main(void)
 {
     srand(1);
@@ -781,6 +812,7 @@ int main(void)
     half_turn_either_way();
     let_down();
     fast_swing();
+    lost_link_stops();
     balance_point();
     calibration();
     gains();

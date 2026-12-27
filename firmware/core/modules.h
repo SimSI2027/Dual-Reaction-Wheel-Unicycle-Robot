@@ -247,7 +247,8 @@ uint16_t fast_take(uint8_t *dst, uint16_t max);     /* main loop, the tick locke
 #define BB_SLOTS        6u
 #define BB_BYTES        ((BB_END_TICKS + BB_START_TICKS + 4u * BB_EVENT_TICKS) * BB_RECORD)
 enum { BB_END = 0, BB_START = 1 };
-enum { BB_KIND_END = 1, BB_KIND_START = 2, BB_KIND_TURN = 3, BB_KIND_BUMP = 4, BB_KIND_DRIVE = 5, BB_KIND_CATCH = 6 };
+enum { BB_KIND_END = 1, BB_KIND_START = 2, BB_KIND_TURN = 3, BB_KIND_BUMP = 4, BB_KIND_DRIVE = 5, BB_KIND_CATCH = 6,
+       BB_KIND_LINK = 7 /* 2.9.3: the link was lost while it moved (SF-6): the half second before its order was ended, and the second after */ };
 #define BB_FRAME_SIZE   FAST_FRAME_SIZE
 #define BB_FRAME_BYTES  10u          /* of a slot in a data frame, after its start byte and its count */
 #define BB_FRAME_SLOT   0xC1u        /* start bytes: kind 2 with a count that is not 0, which no state frame has */

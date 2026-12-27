@@ -52,7 +52,7 @@ END = (("slot", 4, False, 1), ("last", 4, False, 1), ("frames", 16, False, 1), (
 NOTE = (("tick", 24, False, 1), ("what", 4, False, 1), ("turn_law", 4, False, 1), ("drive_law", 4, False, 1), ("a", 16, True, 1), ("b", 16, True, 1))
 BOX = {0xC1: ("box_slot", SLOT), 0xC3: ("box_end", END), 0xC4: ("note", NOTE)}
 BOX_DATA, RECORD_SIZE, BOX_BYTES = 0xC2, 16, 10
-BOX_KINDS = {1: "end", 2: "start", 3: "turn", 4: "bump", 5: "drive", 6: "catch"}
+BOX_KINDS = {1: "end", 2: "start", 3: "turn", 4: "bump", 5: "drive", 6: "catch", 7: "link"}
 NOTES = {1: "laws chosen", 2: "wall felt", 3: "stands again", 4: "heading let go", 5: "wheels spent",
          6: "place", 7: "faces", 8: "home",     # 2.5.0: cm ahead and left of home; 0.1 deg the body and its course face away from home's direction; mm and 0.1 deg off at home
          9: "gone", 10: "held"}                 # 2.7.0: a drive by distance ended: mm rolled, mm beside its line; a touch from the side: 0.1 deg turned, 0.1 deg to go or off

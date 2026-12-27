@@ -385,7 +385,10 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   tyre, and the body creeps for every unit of it (0.035° a unit on a still wheel, 0.09 on one that rocks): that is where a turn's wait, a drive's
   wait and the degrees off course all come from. Under the laws 1 to 3: (a) **a half turn** lets its wheels down, inside the turn, to 10 of A + B on
   the side a drive forward winds them further and to 50 on the other; (b) **what the let-down after a sweep cannot take** while the body comes back
-  from at most 4.5° beyond is wound up before the turn's first sweep, so that no turn ends with it still in the wheels; (c) **a drive by
+  from at most 8° beyond (4.5 until 2.9.2) is wound up before the turn's first sweep, so that no turn ends with it still in the wheels: before a
+  half turn all of it, because a drive follows and would wait for the rest; before any other turn only as much as turns the body 1° the wrong way
+  first, because a body that swings back 2 to 4° before it turns is a second movement to the eye (simulated, 2,560 quarter turns: one movement in
+  66 of 100 without that limit, in 94 with it, as exact and with as little left in the wheels); (c) **a drive by
   distance** sets out with up to 25 on the winding side and 70 on the other, lets more than that down at 50 units a second (16 until 2.9.2) while
   the drive wheel stands, and then sets out without waiting to face its course if it is less than 8° off: it steers there as it rolls; the rule by
   which a held stick makes the wheels ready (2.6.0) is not asked for it.
@@ -394,6 +397,16 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   21, 39, 80, 116, 143, 138, 129 and 164 of A + B) or up to 2.5° off. Now the let-down goes on until the wheels are down, as long as that leaves
   the body no more than 4° short; if the body then stands more than 1° off, one sweep of at least 1° takes it there, planned exact, with nothing
   let down after it, and the turn is over where that leaves it (within 2.5°, else as before). One such sweep a turn.
+- **CT-37 A fast swing front to back is answered with less.** *(2.9.3, F17.)* Front to back the body can swing 9 times a second, half a degree
+  each way, with the drive command going from 800 PWM one way to 2300 the other. The black boxes of flights 4 and 5 have it in 18 to 26 % of the
+  seconds in which the drive wheel rolls at 3 to 8 counts a tick, after three of four hard catches (where it keeps the wheel rolling for a
+  second and 8 cm more), in under 3 % above 8 counts a tick, and in none while the wheel stands: it is what the eye sees as the shake. Why the
+  robot does it and the fitted model does not is not known; a model whose drive holds the body 1.7 times harder shows it. So the law does what
+  needs no cause: it follows the pitch rate with a slow part (10 ticks), counts how often the rest changes its side beyond 8 °/s (remembered for
+  60 ticks: a push or a catch changes it once or twice, the swing 18 times a second), and from 3 remembered changes on answers leaning and
+  tipping with less, 40 % less from 5 on. Simulated on 1,280 flights of every class (turns, a stand,
+  a square), with the rule and without: 0.9 % of the seconds shake for 1.2, 17 falls for 22; at a wall it changes nothing (269 and 266 whole runs
+  of 320). **Not flown, and the model does not have the swing it is made for.**
 
 ## Soft start
 

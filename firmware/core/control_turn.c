@@ -398,6 +398,14 @@ static const float CURVE_RATE[DRIVE_VARIANTS] = {0.0f, 20.0f, 30.0f, 30.0f}; /* 
 #ifndef PRE_SHARE
 #define PRE_SHARE       1.0f    /* of what a turn's wheels must shed beyond what its let-down can, so much is wound up before its sweep (2.9.3) ... */
 #endif
+#ifndef PRE_BACK
+#define PRE_BACK        1.0f    /* ... but no more than turns the body this many deg the wrong way first: a body that swings back 2 to 4 deg before it turns
+                                   is a second movement to the eye (simulated, 2,560 quarter turns: one movement in 66 of 100 without this limit, 94 with it).
+                                   What is not wound up before is let down after, from further beyond (LET_BEYOND 8 for 4.5): one movement, there and back ... */
+#endif
+#ifndef PRE_BACK_HALF
+#define PRE_BACK_HALF   100.0f  /* ... a half turn has no such limit: a drive follows it, and what it left in the wheels the drive would wait for */
+#endif
 #ifndef PRE_FROM
 #define PRE_FROM        15.0f   /* ... if that is more than this */
 #endif
@@ -420,11 +428,11 @@ static const float CURVE_RATE[DRIVE_VARIANTS] = {0.0f, 20.0f, 30.0f, 30.0f}; /* 
 #define LET_SHORT       (variant_turn() != 0u ? 1.5f : 0.5f)    /* deg short of its course the let-down may leave the body, to get the wheels down */
 #endif
 #ifndef LET_BEYOND
-#define LET_BEYOND      (variant_turn() != 0u ? 4.5f : 4.0f)    /* deg at most a sweep is planned beyond for it (2.9.2, laws 1 to 3: 4.5; a quarter turn the same way again
-                                   finds its wheels 20 to 40 a wheel on the wrong side less often: 89 clean in 100 where 4.0 gave 86) */
+#define LET_BEYOND      (variant_turn() != 0u ? 8.0f : 4.0f)    /* deg at most a sweep is planned beyond for it (2.9.2, laws 1 to 3: 4.5; a quarter turn the same way again
+                                   finds its wheels 20 to 40 a wheel on the wrong side less often: 89 clean in 100 where 4.0 gave 86. 2.9.3: 8, see PRE_BACK) */
 #endif
 #ifndef LET_BEYOND_HALF
-#define LET_BEYOND_HALF (HALF_READY != 0 ? 4.5f : 2.5f)    /* ... and a half turn of the laws 1 to 3 (2.9.2): it keeps LET_BACK, and what it went beyond is what it stands off for seconds */
+#define LET_BEYOND_HALF (HALF_READY != 0 ? 8.0f : 2.5f)    /* ... and a half turn of the laws 1 to 3 (2.9.2): it keeps LET_BACK, and what it went beyond is what it stands off for seconds */
 #endif
 #define LET_SURE        20.0f   /* units let down from which what the body crept so far counts for half */
 #define CREPT_MOST      0.2f    /* deg a unit: what is learned of the creep stays below this */
@@ -1056,7 +1064,7 @@ static void plan_wind(const view_t *v, float left)
                without: a half turn to the right after a drive took A + B to 185, and eight quarter turns the same way left 39, 80, 116, 143 behind.) */
             if (PRE_SHARE > 0.0f && variant_turn() != 0u && t.bursts == 0) { /* the turn's first sweep only: what is left after it is small */
                 const float sheds = sweep_cost(angle, sweep_top(angle, (has + most(v)) / WIND_SURE)) - has - let_to();
-                const float before = PRE_SHARE * (sheds - (t.half_turn ? LET_BEYOND_HALF : LET_BEYOND) / fmaxf(0.02f, t.crept));
+                const float before = fminf((t.half_turn ? PRE_BACK_HALF : PRE_BACK) / fmaxf(0.02f, t.crept), PRE_SHARE * (sheds - (t.half_turn ? LET_BEYOND_HALF : LET_BEYOND) / fmaxf(0.02f, t.crept)));
                 if (before > PRE_FROM) { need = fmaxf(need, has + before); }
             }
             /* No wind-up while the drive wheel still rolls (a turn asked for a second after a dash finds it at 0.15 m/s): a rolling tyre holds nothing,

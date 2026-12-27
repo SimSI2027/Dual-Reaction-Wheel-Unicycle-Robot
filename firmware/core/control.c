@@ -233,13 +233,17 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
 #define TOUCH_JOLT        45.0f       /* deg/s unexplained ... */
 #define TOUCH_TICKS       2           /* ... for so many ticks */
 #define TOUCH_ROLLS       2.0f        /* counts a tick the wheel really rolls: slower, a jolt is no wall */
+#ifndef WALL_PUSH
 #define WALL_PUSH         750.0f      /* PWM towards a wall it has felt, until it has rolled WALL_CLEAR back: there the wall answers the body itself, and a little is
                                          enough (flight 2: 3600 PWM into the wall threw the body back at 200 deg/s) */
+#endif
 #define WALL_LEANS        3.5f        /* deg towards the wall: flight 2's two touches tipped the body 1 to 2.6 deg before they threw it back */
 #define WALL_CATCH        2000.0f     /* PWM at most while it catches itself after a touch. With all the motor has (5800) the body came back so fast that it swung
                                          past upright and the wheel was at the wall again, 0.3 s later and faster (simulated, 16 robots at 0.28 m/s, two walls a
                                          run: whole 5 with 5800, 8 with 3000, 10 with 2000, 8 with 1400; 2.4.0: 4) */
+#ifndef WALL_CLEAR
 #define WALL_CLEAR        300.0f      /* counts, 2 cm */
+#endif
 #define WALL_WAITS        600         /* ticks: 3 s */
 #define TOUCH_FIRM        60          /* ticks after a touch, and after it left the wall, in which the belt's slack is not taken up gently: the catch cannot wait for that */
 #define RETREAT_SPEED     6.0f        /* counts a tick */
@@ -301,6 +305,9 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
 #define LEASH_FROM        10500.0f    /* counts from home (0.7 m): from here the way out is slower ... */
 #define LEASH_TO          15000.0f    /* ... and from 1.0 m on a walk; the way back is free */
 #define TOUCH_NEAR        7500.0f     /* counts (0.5 m) before where a wall was felt, driving towards it: a walk */
+#ifndef WALL_WALK
+#define WALL_WALK         SPEED_TOP   /* counts a tick: that walk */
+#endif
 #define TOUCHES           4
 
 /* ---- after a drive ---- */
@@ -333,13 +340,6 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
 #endif
 #define SWING_SLOW     0.1f            /* share a tick: the slow part follows within 10 ticks */
 #define SWING_TICKS    60.0f           /* ticks a change of side is remembered for */
-#ifndef COAST_BRAKES
-#define COAST_BRAKES   1.0f            /* 2.9.3: times the drive's friction: so much braking of a rolling wheel is left to that friction (see the crossing) */
-#endif
-#ifndef COAST_FROM
-#define COAST_FROM     1.5f            /* counts a tick: the wheel rolls at least so fast for that */
-#endif
-
 /* 2.9.1 (F14): a crossing that goes to and fro comes on gently. The gap is crossed with TAKE_UP_START and more, whatever the law asked for above
    TAKE_UP_LEAST, and that command comes on at the belt setting's 380 PWM a tick: at once. The body feels the motor start (the spring between them, 17 to
    22 Hz), tips the other way by a few tenths of a degree, the law asks the other way after 6 to 10 ticks and the motor is sent back as hard: to and fro
@@ -623,7 +623,7 @@ static float leash(float way, float top)
     if (out > 0.0f && far > LEASH_FROM) { most = fminf(most, SPEED_TOP + fmaxf(0.0f, top - SPEED_TOP) * fmaxf(0.0f, (LEASH_TO - far) / (LEASH_TO - LEASH_FROM))); }
     for (uint8_t i = 0; i < h.walls; i++) {
         const float towards_it = way * (h.wall[i][0] * h.cosine + h.wall[i][1] * h.sine), to_go = h.wall[i][2] - (h.x * h.wall[i][0] + h.y * h.wall[i][1]);
-        if (towards_it > 0.3f && to_go < TOUCH_NEAR) { most = fminf(most, SPEED_TOP); }
+        if (towards_it > 0.3f && to_go < TOUCH_NEAR) { most = fminf(most, WALL_WALK); }
     }
     if (h.stage == HOME_DRIVES) { most = fminf(most, fminf(HOME_TOP, 1.0f + sqrtf(fmaxf(0.0f, h.left) / HOME_SLOWS))); }
     if (drive_by_distance()) { most = fminf(most, 1.0f + sqrtf(fmaxf(0.0f, drive_left()) / GO_SLOWS)); } /* 2.7.0 */
@@ -1555,10 +1555,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     if (c.bumped) { c.wall_near = WALL_NEAR; } else if (c.wall_near > 0u) { c.wall_near--; }
     c.flips *= 1.0f - 1.0f / RELAY_TICKS;
     if (c.flips > RELAY_FLIPS) { c.relay = RELAY_HOLDS; } else if (c.relay > 0u) { c.relay--; }
-    /* 2.9.3 (CT-37): a push against the way the wheel rolls, and no more than the drive's own friction gives: the motor is given less, its friction slows
-       it, the wheel takes it along and the belt comes tight on the other side by itself. No crossing is driven for that. */
-    const float coasts = COAST_BRAKES != 0.0f && c.moved_age < FRICTION_TICKS && dir * c.moved < 0.0f && c.pace > COAST_FROM ? COAST_BRAKES * friction : 0.0f;
-    if (loose > BELT_TIGHT && fabsf(push) > TAKE_UP_LEAST + coasts && c.touch == 0u) {
+    if (loose > BELT_TIGHT && fabsf(push) > TAKE_UP_LEAST && c.touch == 0u) {
         c.kick_tick = 0;
         crossing = true;
         if (c.took * dir < 0.0f) { c.flips += 1.0f; }
@@ -1619,6 +1616,9 @@ static void link_step(const sup_out_t *sup, const view_t *v)
         control_go_ends();
         h.stage = HOME_NOT;
         lost_stops = c.speed != 0.0f; /* 2.9.3: it stops firmly, and the plan stands when it has (balance_front_to_back) */
+        /* 2.9.3: and the black box keeps this second, if something was under way (flight 5: the drive's own slot holds its first second, the link went
+           2 s later, and how it rolled on for half a metre was in no slot) */
+        if (lost.ended != 0u || c.speed != 0.0f) { c.moment = BB_KIND_LINK; }
     }
     if (sup->link_held) { if (lost.ticks < 60000u) { lost.ticks++; } }
     else if (lost.held) { c.note = NOTE_LINK; c.note_a = (float)(SF6_LINK_TICKS + lost.ticks) / 20.0f; c.note_b = (float)lost.ended; }

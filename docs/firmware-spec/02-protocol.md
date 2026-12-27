@@ -335,8 +335,9 @@ second, and what it did in the moments that matter fits in no link. So the firmw
 | 1 | the start: from the tick the motors came on | 400 |
 | 2 to 5 | four moments: 0.5 s before what set each off, and 1 s after | 300 each |
 
-A moment is set off by the control law: 6 the catch (he let go at the start), 3 a turn's first sweep, 5 a drive's beginning, 4 a wall felt. One
-moment is written at a time. A slot is given to a new moment in this order: a free one; the one that holds the same kind made with the same law (the
+A moment is set off by the control law: 6 the catch (he let go at the start), 3 a turn's first sweep, 5 a drive's beginning, 4 a wall felt,
+**7 a link lost while it moved** *(F17, 2.9.3: the tick in which SF-6 ends a drive, a turn or the way home; flight 5's drive that rolled on after its
+link was lost was in no slot)*. One moment is written at a time. A slot is given to a new moment in this order: a free one; the one that holds the same kind made with the same law (the
 newer replaces it); else the oldest slot of the kind that holds most. So a run that tries every law keeps one moment of each for as long as there is room.
 
 **A record** (bytes, high byte first):
@@ -414,7 +415,8 @@ newer replaces it); else the oldest slot of the kind that holds most. So a run t
   is refused. Taken only with the motors off; nothing is saved, and a power-on clears it: an app that has calibrated the robot tells the scale again
   after every switch-on, before a run, and `00 00` is a valid answer of a calibration. Note 13 tells, as a run begins, what scale it is flown with;
   without the command there is no note, and the firmware behaves as 2.9.2 except where [CT-34](03-control.md) says otherwise.
-  **The calibration needs no command**: the status line's heading is not wrapped and comes with the motors off, so an app reads it while the owner
+  **The calibration needs no command of its own**: the fast data comes with the motors off too, its state frame has the whole heading (0.1°) and
+  its fast frames the heading to 0.01°, so an app that has the fast data on reads it while the owner
   holds the robot upright with one side flat against a wall, turns it three full turns by hand and sets it flat against the wall again, to the left
   and then to the right. The wall says the truth is 1080° each time; the heading's change says what the gyro made of it; the seconds it rests against
   the wall before and after say how fast the gyro's zero drifts meanwhile. The new scale is the old one (note 13, or what the app told last) times

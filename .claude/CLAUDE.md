@@ -183,6 +183,13 @@ are about the bike; for the unicycle:
 - **The reaction wheels' stops are 20 higher from firmware 2.9.2 on** (the owner's decision, 2026-12-27, order F16): the firmware stops at 110 for 1 s, 120 for 0.5 s and 130 at once
   (until 2.9.1: 90, 100 and 110; SF-3). The app's limits follow, only after such a version was read in the same connection: it ends a run above 120 (with an older firmware above 100, as
   ever), and a flight pattern may ask for a turn with the reaction wheels up to 100 (80). Every other stop stays as it is.
+- **The gyro's scale, and its calibration at a wall** (the owner's order F17, 2026-12-27: "the firmware keeps the scale; one new frame for it is approved"). Behind the same
+  experimental setting and after a version 2.9.3 or later was read in the same connection, the app may also send the frames `79 78 66 LL RR` (**the gyro's scale**: two signed
+  bytes, to the left and to the right, in steps of 1/4000, each -127 to 127; RAM only, gone at power-off): only with the motors off and the robot not armed, by itself after each
+  connection (the value it keeps from the last calibration) and at the end of a calibration, read back from note 13 in the next run. **The calibration sends nothing else**: motors
+  off, the owner holds the robot upright with one side flat against a wall, the app says "start", he turns it three full turns to the left and sets it flat against the wall
+  again, then the same to the right; the app reads the heading from the fast data, which it may have on meanwhile as in the test of the link. Never `66` while a run is armed or
+  under way, never with -128.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
   one by one, logged; arming needs a deliberate key press. `TestConductor` never gets the `SafetyController`.
