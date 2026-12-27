@@ -193,7 +193,7 @@ links, motors weak above 80): **2,560 flights a version**, each robot's gyro off
 | Home, in truth | 3.0 cm (28.3) | **2.3 cm (4.8)** |
 | Six laps out and back; eight fast laps | 231 s; 291 s | **202 s; 241 s** |
 | The catch | 3.9 cm (13.4) | 3.9 cm (13.4) |
-| Seconds that shake | 1.2 % | 1.2 % (laps: 0.3 for 0.5; the wall: more) |
+| Seconds that shake | 1.2 % | 1.2 % (laps: 0.3 for 0.5; the wall: 4.5 for 3.4) |
 | The fastest reaction wheel of a run | 88 (103) | 88 (103) |
 
 By pattern, whole runs of 320 (fell): out and back 294 (5) and 295 (5); turns the same way 319 (1) and 315 (4); half and full turns 309
@@ -208,7 +208,7 @@ either way.
 | The line: the last of six laps beside it | seen by the owner; not in the data | 20.6 cm | **1.9 cm** | stays on its line | **met in simulation**, with and without a calibration |
 | Waits before a drive | 91 s, 5 to 12 s each, up to 11° off | 50 % over 1 s | **18 % over 1 s**, 1.5 s in nine of ten | none over 1 s, facing its course | **not met**: three times fewer |
 | Turn error at 45, 90, 180, 360° | by its own count on course | 0.8, 1.5, 2.7, 5.6° | **0.4, 0.6, 0.8, 0.8°** | within 1° in 95 of 100 | **not met**: 82, 73, 61 and 57 of 100 (61, 33, 17, 5) |
-| Quarter turns the same way, clean | 21 of 32 | 75 % | 77 % | all, with the wheels back | **not met**; the wheels are back (15 left in the middle) |
+| Quarter turns the same way, clean | 21 of 32 | 75 % | 77 % | all, with the wheels back | **not met**; left in the wheels after a quarter turn: 15, and 50 in nine of ten (14 and 85) |
 | The catch | 11.8 cm (four hard starts) | 3.9 cm | 3.9 cm | 3 cm | **not met, not changed**: the cause is found, the model lacks it |
 | Seconds that shake | 4 % | 1.2 % | 1.2 % | nobody sees it | **not shown**: the rule is for a swing the model lacks |
 | Falls | none in 5 runs | 2.7 % | **2.5 %** | up to 3 in 100 allowed | **met** |

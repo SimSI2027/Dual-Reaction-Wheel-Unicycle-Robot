@@ -49,7 +49,7 @@ that they can be compared; the eighth turns are new and made of turns by 45° on
 | 3 | **Eighth turns** (eight to the left, eight to the right) | 65 s | small turns exact, in one movement | not flown |
 | 4 | **Half and full turns** (flight 4's run 4: left, right, a full turn left, a full turn right, twice) | 85 s | half and full turns within 1°; a full turn in how many movements | flight 4: 8 and 0 of 12 half turns done in 3 s |
 
-About 7.5 minutes on its wheels; with the write, two calibrations, four starts and the black boxes, under 25 minutes.
+About 7.3 minutes on its wheels (438 s simulated); with the write, two calibrations, four starts and the black boxes, under 25 minutes.
 **50 readings a second**, after the minute's test of the link, as on flight 5. **No lost link on purpose and no wall** in this flight.
 
 ## What he will see differently
