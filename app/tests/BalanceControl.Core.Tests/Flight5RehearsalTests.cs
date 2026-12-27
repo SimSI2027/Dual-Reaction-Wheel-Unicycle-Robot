@@ -10,6 +10,8 @@ namespace BalanceControl.Core.Tests;
 /// </summary>
 public sealed class Flight5RehearsalTests(ITestOutputHelper output)
 {
+    private static readonly TimeSpan BusyPc = TimeSpan.FromMinutes(1);
+
     private const string Stop = "7962020A0D";
 
     private static readonly string[] Names = [.. TestPattern.FlightDay.Select(p => p.Name)];
@@ -164,7 +166,11 @@ public sealed class Flight5RehearsalTests(ITestOutputHelper output)
         var pressed = day.Seconds;
         day.Safety.EmergencyStop("Space key", space: true);
         Assert.False(day.Safety.Status.FlightOn);
-        Assert.True(SpinWait.SpinUntil(() => day.Connection.IsConnected, 5000)); // a cut pause goes on in a thread of the pool, outside the played time
+        // A cut pause goes on in a thread of the pool, outside the played time, and on a build server whose every core plays a flight that thread comes late.
+        // How soon the stop goes out is asked below, in played time.
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        Assert.True(SpinWait.SpinUntil(() => day.Connection.IsConnected, BusyPc));
+        output.WriteLine($"connected again after {waited.Elapsed.TotalSeconds:0.0} s of the PC's time");
         day.Idle(1000);
         Assert.Equal(1, Said(day, "Stop is kept."));
         var first = day.Frames.First(f => f.At > pressed);
