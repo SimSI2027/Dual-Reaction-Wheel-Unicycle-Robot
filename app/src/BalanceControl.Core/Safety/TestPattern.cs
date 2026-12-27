@@ -42,7 +42,18 @@ public sealed record PatternStep(PatternAction Action, TimeSpan For = default, i
     /// <summary>A drive with the stick to the side as well, 1 left or -1 right: a curve (open firmware 2.3.0, driving laws 1 to 3).</summary>
     public int Side { get; init; }
 
-    public string Text => Action switch
+    /// <summary>
+    /// Flight 5's run "The link": in this step the app closes its own Bluetooth link once and stays away for so long, sending nothing. In a stand at
+    /// its beginning, in a drive by distance in its middle, in a turn as it is asked for, on the way home while it is on its way. Only with a
+    /// firmware that holds its place without a link (2.9.1 on).
+    /// </summary>
+    public TimeSpan LinkAway { get; init; }
+
+    public string Text => LinkAway > TimeSpan.Zero
+        ? string.Create(CultureInfo.CurrentCulture, $"{Moves} (the app drops its link for {LinkAway.TotalSeconds:0} s)")
+        : Moves;
+
+    private string Moves => Action switch
     {
         PatternAction.Stand => string.Create(CultureInfo.CurrentCulture, $"stand {For.TotalSeconds:0} s"),
         PatternAction.Drive => string.Create(CultureInfo.CurrentCulture, $"{(Amount > 0 ? "forward" : "back")}{(Side > 0 ? " left" : Side < 0 ? " right" : string.Empty)} {For.TotalSeconds:0} s"),
@@ -72,8 +83,11 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>It drives by distance, or makes half and full turns: only open firmware 2.7.0 (the owner's order F11). Every pattern of flight 4 is flown with nothing older.</summary>
     public bool NeedsDistance => OfFlight4s || Steps.Any(s => s.Action is PatternAction.Distance || (s.Action is PatternAction.Turn && Math.Abs(s.Amount) > 900));
 
-    /// <summary>One of flight 4's five patterns: flown with open firmware 2.7.0 or later also where its own steps would not need it.</summary>
+    /// <summary>One of the patterns of flight 4 or later: flown with open firmware 2.7.0 or later also where its own steps would not need it.</summary>
     public bool OfFlight4s { get; init; }
+
+    /// <summary>The app drops its own link in it: only a firmware that holds its place without one (2.9.1 on), and only on a day whose sentence was typed.</summary>
+    public bool DropsLink => Steps.Any(s => s.LinkAway > TimeSpan.Zero);
 
     /// <summary>It comes home: only the open firmware 2.5.0 holds its home.</summary>
     public bool NeedsHome => Steps.Any(s => s.Action is PatternAction.Home);
@@ -346,8 +360,10 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>At the wall: 1.66 m, further than the wall is.</summary>
     private const int WallQuarters = 32;
 
-    private static TestPattern OfFlight4(string name, params PatternStep[] steps) =>
-        new($"Flight 4: {name}", TimeSpan.FromSeconds(420), 3, steps) { Approval = FlightApproval, OfFlight4s = true };
+    private static TestPattern OfFlight4(string name, params PatternStep[] steps) => OfFlight(4, name, steps);
+
+    private static TestPattern OfFlight(int flight, string name, IReadOnlyList<PatternStep> steps) =>
+        new($"Flight {flight}: {name}", TimeSpan.FromSeconds(420), 3, steps) { Approval = FlightApproval, OfFlight4s = true };
 
     /// <summary>Run 1: six laps out and back, 2 s of standing before each half turn.</summary>
     public static TestPattern Flight4OutAndBack { get; } = OfFlight4("out and back",
@@ -369,18 +385,64 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     public static TestPattern Flight4Wall { get; } = OfFlight4("the wall",
         [Stand(6), Laws(1, 1), .. Enumerable.Range(0, 4).SelectMany(_ => new[] { Way(WallQuarters), Stand(1), ComeHome, Stand(2) }), Stand(3)]);
 
-    /// <summary>What a flight that runs itself flies, in this order (docs/firmware/FLIGHT-4.md): five runs, each ends at home.</summary>
-    public static IReadOnlyList<TestPattern> FlightDay { get; } = [Flight4OutAndBack, Flight4TurnsTheSameWay, Flight4OutAndBackFast, Flight4HalfAndFullTurns, Flight4Wall];
+    /// <summary>What flight 4 flew, in its order (docs/firmware/FLIGHT-4.md): five runs, each ends at home. Still there to be chosen.</summary>
+    public static IReadOnlyList<TestPattern> Flight4Day { get; } = [Flight4OutAndBack, Flight4TurnsTheSameWay, Flight4OutAndBackFast, Flight4HalfAndFullTurns, Flight4Wall];
 
-    /// <summary>Flown after <see cref="FlightDay"/> with more than <see cref="AgainFrom"/> in the battery: run 2, because second turns are what is trusted least (the owner, flight 4).</summary>
-    public static IReadOnlyList<TestPattern> FlightDayAgain { get; } = [Flight4TurnsTheSameWay];
+    /// <summary>Flown after <see cref="Flight4Day"/> with more than <see cref="AgainFrom"/> in the battery: run 2, because second turns are what is trusted least (the owner, flight 4).</summary>
+    public static IReadOnlyList<TestPattern> Flight4DayAgain { get; } = [Flight4TurnsTheSameWay];
+
+    // ---- flight 5: is the shake gone, and does it stand without a link (docs/firmware/FLIGHT-5.md; open firmware 2.9.1) ----
+
+    /// <summary>Runs 1 and 4: flight 4's run 2, step for step.</summary>
+    public static TestPattern Flight5TurnsTheSameWay { get; } = OfFlight(5, "turns the same way", Flight4TurnsTheSameWay.Steps);
+
+    /// <summary>
+    /// Run 2: the app closes its own Bluetooth link four times, for 5 to 8 s, and sends nothing meanwhile: standing, in the middle of a drive of 83 cm, as
+    /// a quarter turn is asked for, and on the way home. The robot holds its place each time, and the run goes on from its step. While the link is down
+    /// a stop is kept and sent first when it is back; the power switch is the stop in those seconds.
+    /// </summary>
+    public static TestPattern Flight5TheLink { get; } = OfFlight(5, "the link",
+    [
+        Stand(10), Laws(1, 1), Stand(4) with { LinkAway = TimeSpan.FromSeconds(5) }, Way(LapQuarters) with { LinkAway = TimeSpan.FromSeconds(8) }, Stand(2),
+        Turn(90) with { LinkAway = TimeSpan.FromSeconds(5) }, Stand(2), ComeHome with { LinkAway = TimeSpan.FromSeconds(5) }, Stand(5),
+    ]);
+
+    /// <summary>Run 3: flight 4's run 1, six laps out and back.</summary>
+    public static TestPattern Flight5OutAndBack { get; } = OfFlight(5, "out and back", Flight4OutAndBack.Steps);
+
+    /// <summary>Run 4: run 1 once more; flight 4's second one shook in 45 % of its seconds, its first in 3 %.</summary>
+    public static TestPattern Flight5TurnsOnceMore { get; } = OfFlight(5, "turns the same way, once more", Flight4TurnsTheSameWay.Steps);
+
+    /// <summary>What a flight that runs itself flies, in this order (docs/firmware/FLIGHT-5.md): four runs, each ends at home. Its list holds the repeat: nothing is flown after it.</summary>
+    public static IReadOnlyList<TestPattern> FlightDay { get; } = [Flight5TurnsTheSameWay, Flight5TheLink, Flight5OutAndBack, Flight5TurnsOnceMore];
+
+    /// <summary>
+    /// What "Fly the day" flies from the chosen pattern on, and what after it if the battery is good: the day's list, flight 4's, or flight 3's
+    /// brisk run twice (the owner's order, 2026-12-25). A flight that was stopped goes on where it was, not from its first run again (flight 2).
+    /// </summary>
+    public static (IReadOnlyList<TestPattern> List, IReadOnlyList<TestPattern> Again) FlightFrom(string chosen)
+    {
+        if (chosen == Flight3BriskAfterDrives.Name)
+        {
+            return ([Flight3BriskAfterDrives, Flight3BriskAfterDrives], []);
+        }
+
+        var four = Flight4Day.SkipWhile(p => p.Name != chosen).ToList();
+        if (four.Count > 0)
+        {
+            return (four, Flight4DayAgain);
+        }
+
+        var rest = FlightDay.SkipWhile(p => p.Name != chosen).ToList();
+        return (rest.Count > 0 ? rest : FlightDay, []);
+    }
 
     /// <summary>Volts at rest above which a flight flies the runs after its list.</summary>
     public const double AgainFrom = 23.8;
 
-    /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then flight 2's four and the single ones of flight 1.</summary>
+    /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then flight 4's five, flight 3's, flight 2's four and the single ones of flight 1.</summary>
     public static IReadOnlyList<TestPattern> Flight { get; } =
-        [.. FlightDay, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
+        [.. FlightDay, .. Flight4Day, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
 
     private const int UnicycleLaws = Devices.Unicycle.UnicycleFrameCodec.LawsEach;
 

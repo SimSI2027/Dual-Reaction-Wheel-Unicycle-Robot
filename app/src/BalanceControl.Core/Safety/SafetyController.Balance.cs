@@ -604,6 +604,12 @@ public sealed partial class SafetyController
         // Only in a run that nothing above has ended: the test pattern stands in for released keys, never for a held one.
         // What a lost link left of an order comes before the pattern's next step.
         var played = _armed && !FinishRestLocked(now, snapshot) ? StepPatternLocked(now, snapshot) : DriveIntent.None;
+        if (_deadLine is not null)
+        {
+            _current = DriveCommand.Stop;
+            return null; // the pattern drops the app's own link now (flight 5's run "The link")
+        }
+
 
         if (!_armed)
         {

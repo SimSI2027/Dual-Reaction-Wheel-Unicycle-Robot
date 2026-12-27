@@ -1,8 +1,9 @@
 # Flight 5: open firmware 2.9.1: is the shake gone, and does it stand without a link
 
 One page, **at most 20 minutes of the owner**: one sentence, one click, four runs that go on by themselves. No video, no tape, no questions
-between runs. Made in session F14 ([log](F14-LOG.md)). A bench session leads it (start prompt at the end); **it builds the app's part first
-("OPUS NEXT" in the [ledger](../development/LEDGER.md), part a) and rehearses the whole day in the app's demo mode before it calls the owner.**
+between runs. Made in session F14 ([log](F14-LOG.md)). A bench session leads it (start prompt at the end). **The app's part is built** ([decision 63](../development/decisions.md)): the
+lost link, the run "The link", and "Fly the day" with these four runs. It is rehearsed as tests against the simulator. **The bench session builds the app and rehearses the whole
+day on the screen, in demo mode, before it calls the owner.**
 One sentence approves the day, the write of 2.9.1 and every run below, typed once to the session and once in the app:
 
 > I approve the flight day for <date>
@@ -35,7 +36,8 @@ About 9 minutes on its wheels; with the write, four starts and the black boxes, 
 
 **In run 2 the app closes its own Bluetooth link on purpose**, four times, for 5 to 8 s each, and sends nothing meanwhile: that is new, it is
 in no rule yet, and the day's sentence approves it with the run (or the run is left out). **While the link is down Space does not reach the
-robot**: the app keeps a stop that is pressed and sends it first when the link is back; **the power switch is the stop in those seconds.**
+robot**: the app keeps a stop that is pressed, stops waiting, connects at once and sends it first; **the power switch is the stop in those seconds.**
+The arming checklist has a point for it, and the app refuses the run without the day's sentence or with a firmware before 2.9.1.
 Every other stop is as ever (a fall, the wheel speeds, the battery). The switch-off after 63 s without a link is not flown: it would drop a
 standing robot; the host tests and the model test M7 hold it.
 
@@ -65,8 +67,8 @@ If it shakes as before, the relay is not the robot's shake, and the black boxes 
 > Flight 5, bench mode, with the owner at the robot. Read .claude/CLAUDE.md, docs/development/LEDGER.md, docs/firmware/FLIGHT-5.md and row 18 of
 > docs/firmware/APP-CHANGES.md. Before you call the owner: `python firmware/scripts/quick_suite.py` passes; `python firmware/scripts/fill_and_build.py`
 > gives 2.9.1 with the sum in the ledger; the write tool is set to that sum and tried on the simulated chip; the app's part of the lost link
-> and the run "The link" are built (OPUS NEXT, part a) and the whole day is rehearsed twice in the app's demo mode, once clean and once with a
-> real loss of the link, a fall and Space in a gap. Then the owner types "I approve the flight day for <date>" to you and in the app: that is the write
+> and the run "The link" are built (decision 63) and are in the app that is started: build it (`.\scripts\build.ps1 -Test`), then rehearse the whole day twice on the screen
+> (`.\Start-BalanceControl.ps1 -Demo`), once clean and once with a loss of the link from the Simulator page, a fall and Space in a gap. Then the owner types "I approve the flight day for <date>" to you and in the app: that is the write
 > of 2.9.1 and the four runs of FLIGHT-5.md, with the app's dropping of its own link in run 2. Write, read back, wait for "confirmed", plug out. One click on
 > "Fly the day". Ask the owner nothing between runs; no video, no tape. Afterwards: the black boxes, the export, `python
 > docs/research/data-pack/scripts/shake.py` on every run (the seconds that shake, beside flight 4's), `python firmware/scripts/not_silk.py --write`,

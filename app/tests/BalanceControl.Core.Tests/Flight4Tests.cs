@@ -66,7 +66,7 @@ public sealed class Flight4Tests
             "s6 l11 t180 t-180 t360 t-360 t180 t-180 t360 t-360 H s5",
             $"s6 l11 {string.Concat(Enumerable.Repeat("d32 s1 H s2 ", 4))}s3",
         ];
-        Assert.Equal(expected, TestPattern.FlightDay.Select(p => string.Join(' ', p.Steps.Select(s => s.Action switch
+        Assert.Equal(expected, TestPattern.Flight4Day.Select(p => string.Join(' ', p.Steps.Select(s => s.Action switch
         {
             PatternAction.Stand => $"s{s.For.TotalSeconds:0}",
             PatternAction.Law => $"l{s.Amount >> 4}{s.Amount & 15}",
@@ -75,9 +75,9 @@ public sealed class Flight4Tests
             PatternAction.Home => "H",
             _ => "?",
         }))));
-        Assert.Equal([TestPattern.FlightDay[1]], TestPattern.FlightDayAgain); // the owner: second turns are what is trusted least
-        Assert.All(TestPattern.FlightDay, p => Assert.True(p.NeedsDistance && p.RunLimit == TimeSpan.FromSeconds(420)));
-        Assert.Equal("forward 83 cm", TestPattern.FlightDay[0].Steps[2].Text);
+        Assert.Equal([TestPattern.Flight4Day[1]], TestPattern.Flight4DayAgain); // the owner: second turns are what is trusted least
+        Assert.All(TestPattern.Flight4Day, p => Assert.True(p.NeedsDistance && p.RunLimit == TimeSpan.FromSeconds(420)));
+        Assert.Equal("forward 83 cm", TestPattern.Flight4Day[0].Steps[2].Text);
     }
 
     [Fact]

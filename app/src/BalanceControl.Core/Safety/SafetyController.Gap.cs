@@ -104,13 +104,74 @@ public sealed partial class SafetyController
         {
             lock (_gate)
             {
-                return _firmware is { HoldsWithoutLink: true } ? [LostLinkPoint] : [];
+                if (_firmware is not { HoldsWithoutLink: true })
+                {
+                    return [];
+                }
+
+                IEnumerable<TestPattern> ahead = _flight is { } list ? list.Skip(_flightAt) : _pattern is { } pattern ? [pattern] : [];
+                var dropped = ahead.Where(p => p.DropsLink).Select(p => p.Steps.Where(s => s.LinkAway > TimeSpan.Zero).ToList()).FirstOrDefault();
+                return dropped is null ? [LostLinkPoint] : [LostLinkPoint, DroppedLinkPoint(dropped)];
             }
         }
     }
 
     /// <summary>Said once in the checklist and once on the flight day's page.</summary>
     public const string LostLinkPoint = "If the link is lost it stays up: Space works again when the link is back, the power switch always.";
+
+    /// <summary>What the run "The link" does, for the checklist: the app takes its own link away, and with it the Space key.</summary>
+    private static string DroppedLinkPoint(IReadOnlyList<PatternStep> steps) => string.Create(CultureInfo.CurrentCulture,
+        $"In the run \"the link\" the app drops its own link {steps.Count} times, for {steps.Min(s => s.LinkAway.TotalSeconds):0} to {steps.Max(s => s.LinkAway.TotalSeconds):0} s: then only the power switch stops it at once, and I am next to it.");
+
+    private bool HoldsLocked => _openFirmware && _firmware is { OpenCommands: true, HoldsWithoutLink: true };
+
+    /// <summary>In a drive the link is dropped once so much of the way is made, or, where the robot has not told its place, this long after it began.</summary>
+    internal const double DropInDriveAt = 0.4;
+
+    internal static readonly TimeSpan DropInDriveAfter = TimeSpan.FromSeconds(3);
+
+    /// <summary>On the way home it is dropped this long after the robot was seen on its way.</summary>
+    internal static readonly TimeSpan DropOnWayHomeAfter = TimeSpan.FromSeconds(1.5);
+
+    private bool _linkDropped; // this step's drop is made
+    private long? _dropFrom; // the robot was seen on its way since then
+
+    /// <summary>
+    /// Flight 5's run "The link" (docs/firmware/FLIGHT-5.md): the app closes its own Bluetooth link, once in a step that says so, and stays away for the
+    /// step's time. Only in a pattern of a flight day whose sentence was typed today, only while the run is on and the robot has said that it is a
+    /// firmware which holds its place. What follows is what follows any lost link; a stop pressed meanwhile is kept and ends the waiting at once.
+    /// </summary>
+    private bool DropsLinkNowLocked(TestPattern pattern, PatternStep step, long now, TelemetrySnapshot snapshot)
+    {
+        if (step.LinkAway <= TimeSpan.Zero || _linkDropped || _inFlight || _link is not { IsConnected: true } link
+            || pattern.Approval is null || !ApprovedLocked(pattern) || !HoldsLocked || !HoldsThroughLocked)
+        {
+            return false;
+        }
+
+        var under = snapshot.Tuning is { } shown && snapshot.Profile.ReadAllFlags(shown) is { } flags && (flags & UnicycleFirmware.FlagHoming) != 0;
+        _dropFrom = under ? _dropFrom ?? now : null;
+        var on = _dropFrom is { } since ? _time.GetElapsedTime(since, now) : TimeSpan.Zero;
+        var due = step.Action switch
+        {
+            PatternAction.Stand => true,
+            PatternAction.Turn => _turn is { Stage: TurnStage.Sent or TurnStage.Turning }, // its frame went out
+            PatternAction.Distance => on >= DropInDriveAfter || (under && _driveFrom is { } from && snapshot.Home is { Ahead: { } ahead, Left: { } left }
+                && Math.Sqrt(Math.Pow(ahead - from.Ahead, 2) + Math.Pow(left - from.Left, 2)) >= DropInDriveAt * Math.Abs(step.Amount) * UnicycleFrameCodec.MetresPerQuarter),
+            PatternAction.Home => on >= DropOnWayHomeAfter,
+            _ => false,
+        };
+        if (!due)
+        {
+            return false;
+        }
+
+        _linkDropped = true;
+        _journal.Add(EventCategory.Safety, EventSeverity.Warning, "The app drops its own link",
+            string.Create(CultureInfo.InvariantCulture, $"on purpose, for {step.LinkAway.TotalSeconds:0} s, in the step \"{step.Text}\" of {pattern.Name}; the owner's sentence of the day approves it"));
+        RemakeLocked(link, "dropped on purpose by the run", step.LinkAway);
+        return true;
+    }
 
     private LinkGap? _gap;
     private OrderRest? _rest;

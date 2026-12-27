@@ -892,3 +892,25 @@ The owner's order for flight 4: five runs that each test one thing many times; 5
 - **After a whole run the app says "Whole" and what comes next, and asks nothing.** On the day it still asked "on or off the tape?"; there is no tape, and the owner never wants to be asked again. The question is out since the flight.
 - **The checklist's second point** is "clear floor, doors closed, stairs blocked", which is true where the robot is flown; the soft mat never was there.
 - **Tried** in the test rigs (`Flight4Tests`, `LostAnswerTests`) and, as a whole day, against the app's simulator (`FlightRehearsalTests`, and by hand in the demo mode): with a clean link, with one that carries 25 and no more, and with one that gets worse in a run.
+
+## 63. A lost link ends no run of firmware 2.9.1, and the run "The link" drops it on purpose (2026-12-26)
+
+The owner's approval of 2026-12-26 ("a lost link no longer drops the robot"); [APP-CHANGES](../firmware/APP-CHANGES.md), row 18; the code is `SafetyController.Gap.cs`. Only after a version 2.9.1 or later was read in the same
+connection. With every older firmware a lost link is what it was, and so is a link lost with nothing running.
+
+- **The run stays.** The app says "Link lost. It holds its place." once, keeps the run, the pattern and its step, and tries to connect every 0.2 s. 1.0 s without any sign of the robot, a write without an answer for 1.0 s, or three writes in a row that
+  Bluetooth refuses are a lost link too: the app closes the link and makes it again, and the run goes on.
+- **A stop pressed meanwhile is kept**: said aloud, shown with the words "use the power switch", and key 2 is the first frame of the new connection. The run and the flight end at once in the app. Nothing begins again by itself.
+- **"Is it still the run I left?"** The row asked for the version to be read again. Its page can be read only from a robot that lies (key 8 is not sent in a run), so the flag 32768 on page 5 answers: no firmware before 2.9.1 has it, it is up for 5 s after the
+  first frame of the new link, and it is gone with the run. For a gap under 1.5 s, which the robot may not have noticed, upright and live is enough. A robot that lies, or that shows its flags without this one, has ended its run: stop first, then the black box, and the flight goes on.
+- **What is left of an order** is worked out from the robot's own heading and place, once it stands. The row says "by what is left of it"; the app has frames only for turns by 15, 45, 90, 180 and 360°, and the row says "no new frame". So a rest is made of 90, 45 and 15°,
+  measured again after each piece, and may end up to 7.5° off; under 5° nothing is asked. Without the fast data nobody knows what is left, and the step is over.
+- **At 60 s** the voice says that the motors go off in three seconds; at 63 s after the last frame the run is over, by the link.
+- **The app closed or crashed in a run**: the note of an owed stop now says that this robot holds its place. The next start of the app then sends nothing by itself while the robot balances: it says that it still runs and offers the stop. For every other robot the stop goes out first, as before.
+- **A start that still waits for its moment** ends in the robot when the link is lost. The app looks when it is back: running, the run goes on; lying, it was no run and is armed again.
+- **The run "The link"** (flight 5, run 2): in four of its steps the app closes its own link, for 5, 8, 5 and 5 s, and sends nothing. It is one pattern of a flight day like any other: refused until the day's sentence is typed, and refused for a firmware before 2.9.1. Its step
+  texts, the page and a point of the arming checklist say what it does and that only the power switch stops the robot at once in those seconds. **No standing rule allows it; the owner's sentence on the day does**, and the ledger holds the words `.claude/CLAUDE.md` would need. A stop
+  pressed in such a gap ends the waiting: the app connects at once.
+- **"Fly the day" flies flight 5's four runs.** Flight 4's five stay in the list; chosen, they fly as on flight 4, with run 2 once more above 23.8 V. Flight 5 has its repeat in its list, so nothing follows it.
+- **Tried** against the app's simulator, which plays 2.9.1 (`LostLinkTests`, `Flight5RehearsalTests`: the whole day clean, with a loss in every run, with a fall in a gap, with Space in each of the four gaps). **Not tried**: a real Bluetooth link, a real robot, and the rehearsal on the screen, whose built app
+  lies in a folder this mode may not touch.

@@ -159,6 +159,11 @@ public sealed partial class SafetyController
             return "It drives by distance, or makes half and full turns: only for open firmware 2.7.0 or later.";
         }
 
+        if (pattern.DropsLink && !HoldsLocked)
+        {
+            return "The app drops its own link in it: only open firmware 2.9.1 or later holds its place without one.";
+        }
+
         if (_link?.Profile.Balance?.RunLimits.Contains(pattern.RunLimit) != true)
         {
             return "This robot has no run length for it.";
@@ -248,6 +253,7 @@ public sealed partial class SafetyController
         _patternDriveBegun = false;
         _patternTurnAsked = false;
         _patternTurnTries = 0;
+        (_linkDropped, _dropFrom) = (false, null);
         _roam = null;
         _distance = null;
         (_rest, _restOver) = (null, false);
@@ -311,6 +317,11 @@ public sealed partial class SafetyController
         }
 
         var step = pattern.Steps[at];
+        if (DropsLinkNowLocked(pattern, step, now, snapshot))
+        {
+            return DriveIntent.None;
+        }
+
         if (step.Action == PatternAction.Drive && _lastSent is not { IsNeutral: false, NeedsOpenFirmware: false })
         {
             _patternStepAt = now; // its time counts from its first frame, which may have to wait for its place on the line

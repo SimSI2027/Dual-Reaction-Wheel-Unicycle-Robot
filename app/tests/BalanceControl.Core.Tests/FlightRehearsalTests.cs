@@ -16,13 +16,13 @@ namespace BalanceControl.Core.Tests;
 /// </summary>
 public sealed class FlightRehearsalTests(ITestOutputHelper output)
 {
-    private static readonly string Run1 = TestPattern.FlightDay[0].Name, Run2 = TestPattern.FlightDay[1].Name, Run3 = TestPattern.FlightDay[2].Name, Run5 = TestPattern.FlightDay[4].Name;
+    private static readonly string Run1 = TestPattern.Flight4Day[0].Name, Run2 = TestPattern.Flight4Day[1].Name, Run3 = TestPattern.Flight4Day[2].Name, Run5 = TestPattern.Flight4Day[4].Name;
 
     /// <summary>The owner's decision F9: between two runs, with the robot not armed, Space sends a stop and the flight stays; armed, it ends the run and the flight.</summary>
     [Fact]
     public void Space_between_two_runs_does_not_end_the_flight_and_space_while_armed_does()
     {
-        using var day = new FlightDayRig(output);
+        using var day = new FlightDayRig(output, 290, TestPattern.Flight4Day);
         day.Begin();
         day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 5 }, 60);
         day.Robot.TipOver();
@@ -41,7 +41,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [Fact]
     public void Esc_between_two_runs_ends_the_flight()
     {
-        using var day = new FlightDayRig(output);
+        using var day = new FlightDayRig(output, 290, TestPattern.Flight4Day);
         day.Begin();
         day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 5 }, 60);
         day.Robot.TipOver();
@@ -54,10 +54,10 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [Fact]
     public void Fly_the_day_says_why_it_cannot_start()
     {
-        using var day = new FlightDayRig(output);
+        using var day = new FlightDayRig(output, 290, TestPattern.Flight4Day);
         Assert.True(day.Safety.Status.FlightDay); // the sentence was typed today: Enter does nothing on the Drive page
         Assert.True(day.Safety.Arm(DriveMode.Supervised, confirmed: true).Success); // armed by hand, outside a flight (flight 2)
-        var refused = day.Safety.BeginFlight(TestPattern.FlightDay);
+        var refused = day.Safety.BeginFlight(TestPattern.Flight4Day);
         Assert.False(refused.Success);
         Assert.Contains("armed for a run by hand", refused.Message, StringComparison.Ordinal);
         Assert.Contains(refused.Message, day.Said);
@@ -65,19 +65,19 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
         day.Pass(1000);
 
         Assert.True(day.Safety.SetSupervised(false).Success);
-        Assert.Contains("supervised verification is off", day.Safety.BeginFlight(TestPattern.FlightDay).Message, StringComparison.Ordinal);
+        Assert.Contains("supervised verification is off", day.Safety.BeginFlight(TestPattern.Flight4Day).Message, StringComparison.Ordinal);
         Assert.True(day.Safety.SetSupervised(true, confirmed: true).Success);
 
         day.Safety.ForgetPatternApprovals();
         Assert.False(day.Safety.Status.FlightDay);
-        Assert.Contains("I approve the flight day for 2026-12-13", day.Safety.BeginFlight(TestPattern.FlightDay).Message, StringComparison.Ordinal);
+        Assert.Contains("I approve the flight day for 2026-12-13", day.Safety.BeginFlight(TestPattern.Flight4Day).Message, StringComparison.Ordinal);
     }
 
     /// <summary>The button "Come home" (the owner's order F9): in a run driven by hand, from wherever it stands.</summary>
     [Fact]
     public void Come_home_brings_it_back_from_a_drive_by_hand()
     {
-        using var day = new FlightDayRig(output);
+        using var day = new FlightDayRig(output, 290, TestPattern.Flight4Day);
         Assert.False(day.Safety.ComeHome("test").Success); // not in a run
         Assert.True(day.Safety.SetRunLimit(TimeSpan.FromSeconds(120)));
         Assert.True(day.Safety.Arm(DriveMode.Supervised, confirmed: true).Success);
@@ -161,7 +161,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [Fact]
     public void The_whole_day_is_flown_with_one_arming_by_hand()
     {
-        using var day = new FlightDayRig(output);
+        using var day = new FlightDayRig(output, 290, TestPattern.Flight4Day);
         day.Begin(again: true, fifty: true); // as "Fly the day" begins it
         Assert.Contains("I test the link for one minute. Leave it lying, hands off.", day.Said);
         var began = day.Seconds;
@@ -193,7 +193,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [Fact]
     public void A_broken_run_a_broken_slot_and_a_dropped_link_do_not_stop_the_day()
     {
-        using var day = new FlightDayRig(output);
+        using var day = new FlightDayRig(output, 290, TestPattern.Flight4Day);
         day.Begin();
         day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 20 }, 60);
         day.Robot.BoxBreaksAfter = 90;
@@ -214,7 +214,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [InlineData(23.7)]
     public void An_empty_battery_is_asked_for_aloud_and_changed_and_a_weak_one_flies_nothing_more(double volts)
     {
-        using var day = new FlightDayRig(output);
+        using var day = new FlightDayRig(output, 290, TestPattern.Flight4Day);
         day.Begin(again: true);
         day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 20 } && day.Safety.Status.PatternName == Run2, 500);
         day.Robot.SetBattery(22.95);
@@ -245,7 +245,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [InlineData("picked up")]
     public void A_link_that_does_not_carry_50_flies_at_25(string what)
     {
-        using var day = new FlightDayRig(output);
+        using var day = new FlightDayRig(output, 290, TestPattern.Flight4Day);
         day.Transport.Faults.RadioCarries = what == "small radio" ? 800 : 0;
         day.Robot.FastDataDropEvery = what == "lost frames" ? 40 : 0; // 2.5 in 100: a run would go on with it, the check asks for better
         day.Begin(fifty: true);
@@ -270,7 +270,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [Fact]
     public void A_link_that_gets_worse_in_a_run_costs_no_run()
     {
-        using var day = new FlightDayRig(output);
+        using var day = new FlightDayRig(output, 290, TestPattern.Flight4Day);
         day.Begin(fifty: true);
         day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 30 }, 180);
         Assert.Equal(50, day.Robot.FastDataRate);
@@ -285,7 +285,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [Fact]
     public void A_link_that_drops_in_the_line_check_is_checked_again()
     {
-        using var day = new FlightDayRig(output);
+        using var day = new FlightDayRig(output, 290, TestPattern.Flight4Day);
         day.Begin(fifty: true);
         day.Idle(20_000);
         day.Robot.DropConnection(TimeSpan.FromSeconds(5));
@@ -298,7 +298,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [Fact]
     public void A_flight_that_waits_says_what_for()
     {
-        using var day = new FlightDayRig(output);
+        using var day = new FlightDayRig(output, 290, TestPattern.Flight4Day);
         day.Begin();
         day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 5 }, 60);
         day.Robot.TipOver();
@@ -312,7 +312,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [Fact]
     public void Links_that_drop_while_it_is_armed_and_while_the_black_box_comes_cost_no_run()
     {
-        using var day = new FlightDayRig(output);
+        using var day = new FlightDayRig(output, 290, TestPattern.Flight4Day);
         day.Begin();
         day.Robot.DropConnection(TimeSpan.FromSeconds(5)); // armed, still lying
         day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 15 }, 180);

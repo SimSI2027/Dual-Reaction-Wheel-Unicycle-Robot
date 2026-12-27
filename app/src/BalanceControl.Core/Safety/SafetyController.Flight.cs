@@ -112,6 +112,7 @@ public sealed partial class SafetyController
         : _firmware is not { IsOpen: true, OpenCommands: true } ? "the robot's firmware version is not read yet. Leave the robot lying still for a few seconds, then click again."
         : all.Any(p => p.NeedsHome) && !HomesLocked ? string.Create(CultureInfo.InvariantCulture, $"the robot has firmware {_firmware.VersionText}, and these runs end with \"come home\", which needs 2.5.0.")
         : all.Any(p => p.NeedsDistance) && !DrivesByDistanceLocked ? string.Create(CultureInfo.InvariantCulture, $"the robot has firmware {_firmware.VersionText}, and these runs drive by distance or turn by 180 degrees, which needs 2.7.0.")
+        : all.Any(p => p.DropsLink) && !HoldsLocked ? string.Create(CultureInfo.InvariantCulture, $"the robot has firmware {_firmware.VersionText}, and in one of these runs the app drops its own link, which needs 2.9.1.")
         : !_supervised ? "supervised verification is off. Switch it on, with you next to the robot, then click again."
         : all.Any(p => !ApprovedLocked(p)) ? $"it needs your sentence, typed today: {TestPattern.FlightApproval} {DateOnly.FromDateTime(_time.GetLocalNow().DateTime):yyyy-MM-dd}"
         : null;

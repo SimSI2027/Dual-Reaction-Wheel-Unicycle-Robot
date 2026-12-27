@@ -70,10 +70,14 @@ public sealed class FlightApprovalStoreTests : IDisposable
     [Fact]
     public void A_flight_goes_on_from_the_chosen_run()
     {
-        Assert.Equal(TestPattern.FlightDay, RunViewModel.FlightFrom(TestPattern.FlightDay[0].Name));
-        Assert.Equal(TestPattern.FlightDay.Skip(1), RunViewModel.FlightFrom(TestPattern.FlightDay[1].Name));
-        Assert.Equal([TestPattern.Flight3BriskAfterDrives, TestPattern.Flight3BriskAfterDrives], RunViewModel.FlightFrom("Flight 3: brisk after drives")); // twice
+        Assert.Equal(TestPattern.FlightDay, TestPattern.FlightFrom(TestPattern.FlightDay[0].Name).List);
+        Assert.Equal(TestPattern.FlightDay.Skip(1), TestPattern.FlightFrom(TestPattern.FlightDay[1].Name).List);
+        Assert.Empty(TestPattern.FlightFrom(TestPattern.FlightDay[0].Name).Again); // flight 5's repeat is in its list
+        var four = TestPattern.FlightFrom("Flight 4: out and back, fast"); // flight 4's five stay
+        Assert.Equal(TestPattern.Flight4Day.Skip(2), four.List);
+        Assert.Equal(TestPattern.Flight4DayAgain, four.Again);
+        Assert.Equal([TestPattern.Flight3BriskAfterDrives, TestPattern.Flight3BriskAfterDrives], TestPattern.FlightFrom("Flight 3: brisk after drives").List); // twice
         Assert.Equal(12, TestPattern.Flight3BriskAfterDrives.Steps.Count(s => s is { Action: PatternAction.Turn, Amount: 900 }));
-        Assert.Equal(TestPattern.FlightDay, RunViewModel.FlightFrom("Flight: turns")); // a pattern of another day: the whole list
+        Assert.Equal(TestPattern.FlightDay, TestPattern.FlightFrom("Flight: turns").List); // a pattern of another day: the whole list
     }
 }

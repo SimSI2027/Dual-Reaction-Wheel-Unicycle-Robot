@@ -20,7 +20,7 @@ internal sealed class FlightDayRig : IDisposable
 
     private readonly IReadOnlyList<TestPattern> _list;
 
-    public FlightDayRig(ITestOutputHelper output, int version = 290, IReadOnlyList<TestPattern>? list = null, IStopMarker? marker = null)
+    public FlightDayRig(ITestOutputHelper output, int version = 291, IReadOnlyList<TestPattern>? list = null, IStopMarker? marker = null)
     {
         _output = output;
         _list = list ?? TestPattern.FlightDay;
@@ -158,7 +158,7 @@ internal sealed class FlightDayRig : IDisposable
 
     public void Begin(bool again = false, bool fifty = false)
     {
-        var begun = Safety.BeginFlight(_list, again ? TestPattern.FlightDayAgain : null, fifty);
+        var begun = Safety.BeginFlight(_list, again ? TestPattern.Flight4DayAgain : null, fifty);
         Assert.True(begun.Success, begun.Message);
         var armed = Safety.Arm(DriveMode.Supervised, confirmed: true);
         Assert.True(armed.Success, armed.Message);

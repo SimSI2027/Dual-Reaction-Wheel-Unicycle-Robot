@@ -177,7 +177,9 @@ public sealed partial class RunViewModel : ObservableObject
     /// <summary>What the owner types today: one sentence covers every pattern of the flight day.</summary>
     public string FlightSentence => Chosen.ApprovalFor(DateOnly.FromDateTime(DateTime.Now)) ?? string.Empty;
 
-    public string FlightSteps => "After your hands let go: " + string.Join(", ", Chosen.Steps.Select(s => s.Text)) + ", stop. Space or Esc stops it at once; a direction key takes over.";
+    public string FlightSteps => "After your hands let go: " + string.Join(", ", Chosen.Steps.Select(s => s.Text)) + ", stop. " + (Chosen.DropsLink
+        ? "The app drops its own Bluetooth link in it on purpose: in those seconds Space is kept and sent when the link is back, and only the power switch stops it at once."
+        : "Space or Esc stops it at once; a direction key takes over.");
 
     public bool FlightApproved => _safety.IsPatternApproved(Chosen);
 
@@ -210,10 +212,10 @@ public sealed partial class RunViewModel : ObservableObject
     [ObservableProperty] public partial bool FlightFifty { get; set; } = true;
 
     public string FlyTheDayHelp => "One click: the app arms once with the checklist, then flies "
-        + string.Join(", ", TestPattern.FlightDay.Select(p => p.Name[(p.Name.IndexOf(": ", StringComparison.Ordinal) + 2)..])) + " by itself; each run ends at home, and a run that breaks off is not flown again. You only stand the robot up and let go. Space stops a run and ends the flight. With firmware 2.9.1: " + char.ToLowerInvariant(SafetyController.LostLinkPoint[0]) + SafetyController.LostLinkPoint[1..];
+        + string.Join(", ", TestPattern.FlightDay.Select(p => p.Name[(p.Name.IndexOf(": ", StringComparison.Ordinal) + 2)..])) + " by itself; each run ends at home, and a run that breaks off is not flown again. You only stand the robot up and let go. Space stops a run and ends the flight. In the run \"the link\" the app drops its own link four times, for 5 to 8 s: then only the power switch stops it at once. With firmware 2.9.1: " + char.ToLowerInvariant(SafetyController.LostLinkPoint[0]) + SafetyController.LostLinkPoint[1..];
 
     /// <summary>
-    /// The flight that runs itself (the owner's order F8): the list of docs/firmware/FLIGHT-4.md, one run after the other, with no question
+    /// The flight that runs itself (the owner's order F8): the list of docs/firmware/FLIGHT-5.md, one run after the other, with no question
     /// between them. The safety controller refuses it without the day's sentence, supervised verification and an open firmware with laws.
     /// </summary>
     [RelayCommand]
@@ -226,7 +228,8 @@ public sealed partial class RunViewModel : ObservableObject
         }
         else
         {
-            var result = _safety.BeginFlight(FlightFrom(FlightChoice), TestPattern.FlightDayAgain, FlightFifty);
+            var (list, again) = TestPattern.FlightFrom(FlightChoice);
+            var result = _safety.BeginFlight(list, again, FlightFifty);
             FlightMessage = result.Message;
             if (result.Success)
             {
@@ -236,18 +239,6 @@ public sealed partial class RunViewModel : ObservableObject
 
         Live.Refresh();
         Refresh();
-    }
-
-    /// <summary>The day's list from the chosen pattern on: a flight that was stopped goes on where it was, not from its first run again (flight 2).</summary>
-    internal static IReadOnlyList<TestPattern> FlightFrom(string chosen)
-    {
-        if (chosen == TestPattern.Flight3BriskAfterDrives.Name)
-        {
-            return [TestPattern.Flight3BriskAfterDrives, TestPattern.Flight3BriskAfterDrives]; // the owner's order, 2026-12-25: fly it twice
-        }
-
-        var rest = TestPattern.FlightDay.SkipWhile(p => p.Name != chosen).ToList();
-        return rest.Count > 0 ? rest : TestPattern.FlightDay;
     }
 
     private void Switch(TestPattern pattern, bool on)
