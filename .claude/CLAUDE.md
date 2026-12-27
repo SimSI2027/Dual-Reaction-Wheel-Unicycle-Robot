@@ -230,7 +230,7 @@ are about the bike; for the unicycle:
   an outgoing Bluetooth port.
 - Listen with `stm32bc uni monitor <COM port or address>` (never writes), or
   `stm32bc uni-listen <port> --link usb|bt`.
-- **The robot's firmware is the open 2.9.0** (written on flight 4, 2026-12-26; before it 2.6.1, flight 3, 2.4.0, flight 2, 2.3.0, flight 1, 2.1.1, bench day 8, 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next, with its checksum, is in the ledger, and each write still
+- **The robot's firmware is the open 2.9.2** (written on flight 5, 2026-12-27; before it 2.9.0, flight 4, 2.6.1, flight 3, 2.4.0, flight 2, 2.3.0, flight 1, 2.1.1, bench day 8, 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next, with its checksum, is in the ledger, and each write still
   needs the owner's approval on the day: from F7 on the one typed sentence that approves the flight day and everything in its plan.
 - **The owner's stop at the robot is Space on a wireless keyboard** (owner, 2026-12-23); there is no game controller. Plans and checklists say Space, never a controller's button.
 - **Runs are made without the USB cable** (owner, 2026-12-21: the cable causes most of the twist). USB is plugged in only to write firmware; the plug is changed only with the switch off,

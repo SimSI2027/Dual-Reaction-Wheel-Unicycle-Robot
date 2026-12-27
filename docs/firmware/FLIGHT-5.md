@@ -1,5 +1,7 @@
 # Flight 5: open firmware 2.9.2: half turns either way, a quieter stand, and a robot that stands without a link
 
+**Flown on 2026-12-27: 5 starts, 5 whole runs. [The log](history/FLIGHT-5-LOG.md) lays them beside the forecast below.**
+
 One page, **at most 20 minutes of the owner**: one sentence, one click, four runs that go on by themselves. No video, no tape, no questions
 between runs. Made in session F14 ([log](F14-LOG.md)) and brought to 2.9.2 in F16 ([log](F16-LOG.md)). A bench session leads it (start prompt at the
 end). **The app's part is built** ([decision 63](../development/decisions.md)): the lost link, the run "The link", "Fly the day" with these four

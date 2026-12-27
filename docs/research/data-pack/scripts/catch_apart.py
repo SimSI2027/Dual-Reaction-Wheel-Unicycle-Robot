@@ -7,7 +7,7 @@
 
 Why (F16, 2026-12-27): flown, the drive wheel rolls 8 cm in the first 3 s after the hands; the model said 2.4. The model lacks something.
 
-Two sources, both in incoming/ (flights 2 to 4, 2026-12-24 to -26). **The black box's start slot**: 400 records at 200 a second round the tick the motors came
+Two sources, both in incoming/ (flights 2 to 5, 2026-12-24 to -27). **The black box's start slot**: 400 records at 200 a second round the tick the motors came
 on (angles, the three wheels, the three commands, whether the law is the firm one, whether the run counts as running). **The fast data** (25 or 50 rows a
 second) for the twelve seconds after it, and for where the robot stands later: the middle of the pitch between 6 and 60 s into the run with the drive wheel
 at rest. Every angle below counts from that one.
@@ -60,6 +60,16 @@ SAYS = """## What this says (F16)
   robots no choice was made on: F16-LOG, part 6). The targets (under 3 cm, quiet after 3 s) are not reached: the first 2 cm are the body's own swing as it is let go.
 - **Not proven**: the 0.027 is fitted to these 23 starts and has not flown. Were the cause another, the trim would begin up to 1.2 deg wrong the other
   way, and the wheel would roll back as far as it now rolls forward.
+
+## Flight 5: the mend flew, and the catch is not smaller (2026-12-27)
+
+The section above was written before the flight, on 23 starts; the tables now hold flight 5's four long starts too (`2026-12-27-a:1`, `-e:2`, `-e:3`, `-e:4`; the fifth, of "The link", lasted 10 s before
+its recording ended).
+
+- **The way at 2 to 2.5 s: 7.8, 12.5, 15.7 and 11.0 cm**, 11.8 in the middle. Flight 4's six (2.9.0) were 3.8 to 22.1, 6.5 in the middle; 2.9.2 was foretold 3.4.
+- The pitch then reads 1.2 to 1.5 deg behind, which is more than in most starts before (23 of them: 0.7 to 0.9). These robots were raised at 34 to 42 deg/s, among the fastest, and three of the
+  four were held 1.6 to 1.9 deg in front, among the furthest: the starts with the longest ways of the earlier flights were held so, too. So the four are hard starts, and four are few.
+- What can be said: the trim that begins behind does not hold the wheel when the body is let go leaning forward. What cannot: whether it would have been worse without it.
 """
 
 
@@ -74,7 +84,10 @@ def starts() -> list[dict]:
             lines = [json.loads(x) for x in f]
         fast = [x for x in lines if x["k"] == "fd"]
         runs = run_line.runs_of(lines)
+        cut = next((x for x in lines if x["k"] == "state"), {}).get("running", False)   # the recording begins in the middle of a run that a lost link cut
         for n, (began, ended) in enumerate(runs):
+            if cut and n == 0:
+                continue                                  # its start is in the recording before
             until = runs[n + 1][0] if n + 1 < len(runs) else 1e12
             slots = [s for s in flight_report.box_of(lines, ended, until) if s["kind_name"] == "start" and s["whole"] and s["rows"]]
             mine = [x for x in fast if began - 3 <= x["t"] <= began + 14]
@@ -119,7 +132,7 @@ def main() -> int:
                "hands_s": [float(np.median([s["hands_s"] for s in found])), float(min(s["hands_s"] for s in found)), float(max(s["hands_s"] for s in found))],
                "in_hand_deg": [float(x) for x in np.percentile([s["in_hand_deg"] for s in found], [0, 25, 50, 75, 100])]}
     lines = ["# The catch, taken apart", "",
-             "*Session F16 (2026-12-27). Written by `scripts/catch_apart.py --write` from the black boxes and the fast data of flights 2 to 4; no robot. The last "
+             "*Session F16 (2026-12-27). Written by `scripts/catch_apart.py --write` from the black boxes and the fast data of flights 2 to 5; no robot. The last "
              "section is written by hand. It continues [hands.md](hands.md) and [starts.md](starts.md).*", "",
              f"{len(found)} starts with a whole start slot and a run of 14 s or more. Every angle counts from where the robot stands later (the middle of its pitch "
              "between 6 and 60 s into the run, the drive wheel at rest); the way is the drive wheel's, forward counted up, from the tick the run began.", "",

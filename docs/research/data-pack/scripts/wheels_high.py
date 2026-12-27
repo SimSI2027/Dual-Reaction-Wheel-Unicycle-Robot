@@ -29,7 +29,7 @@ import pack
 sys.path.insert(0, str(pack.ROOT / "model"))
 import plant  # noqa: E402
 
-FLIGHTS = ("2026-12-23-", "2026-12-24-", "2026-12-25-", "2026-12-26-")
+FLIGHTS = ("2026-12-23-", "2026-12-24-", "2026-12-25-", "2026-12-26-", "2026-12-27-")
 BANDS = ((20, 40), (40, 60), (60, 80), (80, 100), (100, 130))
 FULL_V, LOW_V = 24.4, 23.8               # as read under load: at or above is "full", below the second is "low"
 PUSHES = 150.0                           # PWM above what holds the speed: the motor pushes for certain (the dead band's own scatter is 20 to 40)
@@ -48,7 +48,15 @@ SAYS = """## What this says (F16)
   line at 80 to 113, on 78 ticks**. That is thin, and it is on the wrong side.
 - **Above 113 nothing was ever recorded.** The line says 81 % of the push at rest is left at 130; nobody knows.
 - **So the law is planned with a reserve, and judged twice more**: `campaign14.py` has a class with reaction wheel motors that push 15 % less from 100 on, fading in
-  from 80 (`MODEL_FLY_FADE=80,0.85`), which the owner ordered, and one with 40 % less, which is what the 78 ticks say."""
+  from 80 (`MODEL_FLY_FADE=80,0.85`), which the owner ordered, and one with 40 % less, which is what the 78 ticks say.
+
+## Flight 5 (2026-12-27): the wheels flew up there
+
+The section above was written before the flight; the first table now has flight 5's rows.
+
+- **Between 80 and 100 the motors do what the line says**: 21 rows with a clear push, all at 24.8 V, gained 0.95 of it (18 of them at 80 to 90, 0.93). Neither the 15 % less that the owner ordered as a reserve nor the 40 % less of the 78 ticks shows. One second in all: thin, but on the good side.
+- **How long**: a reaction wheel ran above 80 for 25 s of the first run's 81 and for 1 to 3 s of the runs 3 to 5; above 90 for 14 s, above 100 for 1.0 s, the fastest 102. No wheel-speed stop. A held speed needs little push, so those seconds hold few rows that can be measured.
+- **Still unknown**: a push above 100, and anything above 80 at a low battery (all rows are above 24.4 V)."""
 
 
 def rows_of(folder: Path) -> tuple[dict, np.ndarray] | None:
@@ -194,7 +202,7 @@ def main() -> int:
     lines = ["# The reaction wheels between 80 and 130: what the motors still do, at a full and at a low battery", "",
              "*Session F16 (2026-12-27). Made by `scripts/wheels_high.py --write`; no robot. It continues [motors.md](motors.md).*", "",
              "## Flown: the speed a push gained against the model's line", "",
-             f"Every row of the flights' fast data (2026-12-23 to -26) in which a motor pushes its wheel faster, with {PUSHES:.0f} PWM or more above what holds the speed, "
+             f"Every row of the flights' fast data (2026-12-23 to -27) in which a motor pushes its wheel faster, with {PUSHES:.0f} PWM or more above what holds the speed, "
              f"in this row and the next: {len(found)} rows, the fastest at {fastest:.0f} units. 1.00: the wheel gained what the model's line says; less: the motor is weaker there.", "",
              *flown, "",
              f"Over the battery, rows at 40 units and faster: the wheels gain **{at:.2f}** of the model's line at 24.6 V and **{slope * 100:+.0f} % a volt** "

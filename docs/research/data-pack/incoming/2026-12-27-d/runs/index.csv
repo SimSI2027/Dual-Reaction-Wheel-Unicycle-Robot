@@ -1,0 +1,3 @@
+run,session,firmware,settings,features,start_rec_s,seconds_on,roll_at_start,pitch_at_start,peak_fly,peak_drive,firmware_reason_after,started_by,ended_by,keys,note,source,rate_hz
+2026-12-27-d-00,2026-12-27-d,open 2.9.2,,,2.117,1.84,2.42,0.23,36,3,0,own button,"the robot itself, or its switch",come home (the app drops its link for 5 s) 2.6 to 1.8 (test pattern),,fast,25
+2026-12-27-d-01,2026-12-27-d,open 2.9.2,,,3.978,2.76,2.32,-0.65,38,4,,own button,"the robot itself, or its switch",come home (the app drops its link for 5 s) 0.7 to 2.8 (test pattern),,fast,50

@@ -4,27 +4,27 @@
 
 ## Flown: the speed a push gained against the model's line
 
-Every row of the flights' fast data (2026-12-23 to -26) in which a motor pushes its wheel faster, with 150 PWM or more above what holds the speed, in this row and the next: 983 rows, the fastest at 79 units. 1.00: the wheel gained what the model's line says; less: the motor is weaker there.
+Every row of the flights' fast data (2026-12-23 to -27) in which a motor pushes its wheel faster, with 150 PWM or more above what holds the speed, in this row and the next: 1404 rows, the fastest at 92 units. 1.00: the wheel gained what the model's line says; less: the motor is weaker there.
 
 | Speed, units | Battery | Rows (seconds) | Mean push asked, units/s2 | Gained, of what the model's line says | Wheel A | Wheel B |
 |---|---|---|---|---|---|---|
-| 20 to 40 | full, 24.4 V and more (24.7 V) | 205 (8) | 218 | **1.02** | 0.97 | 1.07 |
-| 20 to 40 | between (24.2 V) | 210 (8) | 237 | **0.89** | 0.88 | 0.91 |
+| 20 to 40 | full, 24.4 V and more (24.6 V) | 320 (13) | 202 | **1.03** | 0.99 | 1.10 |
+| 20 to 40 | between (24.2 V) | 213 (9) | 237 | **0.89** | 0.88 | 0.91 |
 | 20 to 40 | low, under 23.8 V (23.5 V) | 8 (0) | 374 | **0.90** | nan | nan |
-| 40 to 60 | full, 24.4 V and more (24.7 V) | 101 (4) | 199 | **0.96** | 0.92 | 1.02 |
+| 40 to 60 | full, 24.4 V and more (24.7 V) | 218 (9) | 194 | **0.97** | 0.91 | 1.04 |
 | 40 to 60 | between (24.2 V) | 94 (4) | 189 | **0.93** | 0.87 | 0.98 |
 | 40 to 60 | low, under 23.8 V | 3 | | too few | | |
-| 60 to 80 | full, 24.4 V and more (24.6 V) | 33 (1) | 181 | **0.98** | 0.94 | 1.01 |
+| 60 to 80 | full, 24.4 V and more (24.7 V) | 101 (4) | 193 | **0.95** | 0.88 | 1.03 |
 | 60 to 80 | between (24.2 V) | 26 (1) | 172 | **0.92** | nan | 0.92 |
 | 60 to 80 | low, under 23.8 V | 6 | | too few | | |
-| 80 to 100 | full, 24.4 V and more | 0 | | too few | | |
+| 80 to 100 | full, 24.4 V and more (24.8 V) | 21 (1) | 170 | **0.95** | nan | 1.01 |
 | 80 to 100 | between | 0 | | too few | | |
 | 80 to 100 | low, under 23.8 V | 0 | | too few | | |
 | 100 to 130 | full, 24.4 V and more | 0 | | too few | | |
 | 100 to 130 | between | 0 | | too few | | |
 | 100 to 130 | low, under 23.8 V | 0 | | too few | | |
 
-Over the battery, rows at 40 units and faster: the wheels gain **0.99** of the model's line at 24.6 V and **+8 % a volt** (so 0.84 at 22.7 V, where the campaign's low battery flies). The voltage is the firmware's own reading under load.
+Over the battery, rows at 40 units and faster: the wheels gain **0.97** of the model's line at 24.6 V and **+4 % a volt** (so 0.90 at 22.7 V, where the campaign's low battery flies). The voltage is the firmware's own reading under load.
 
 ## What is left of the push, by the model's line
 
@@ -76,3 +76,11 @@ Half-second windows that begin at a speed, with the motor pushing: the factor on
 - **Above 113 nothing was ever recorded.** The line says 81 % of the push at rest is left at 130; nobody knows.
 - **So the law is planned with a reserve, and judged twice more**: `campaign14.py` has a class with reaction wheel motors that push 15 % less from 100 on, fading in
   from 80 (`MODEL_FLY_FADE=80,0.85`), which the owner ordered, and one with 40 % less, which is what the 78 ticks say.
+
+## Flight 5 (2026-12-27): the wheels flew up there
+
+The section above was written before the flight; the first table now has flight 5's rows.
+
+- **Between 80 and 100 the motors do what the line says**: 21 rows with a clear push, all at 24.8 V, gained 0.95 of it (18 of them at 80 to 90, 0.93). Neither the 15 % less that the owner ordered as a reserve nor the 40 % less of the 78 ticks shows. One second in all: thin, but on the good side.
+- **How long**: a reaction wheel ran above 80 for 25 s of the first run's 81 and for 1 to 3 s of the runs 3 to 5; above 90 for 14 s, above 100 for 1.0 s, the fastest 102. No wheel-speed stop. A held speed needs little push, so those seconds hold few rows that can be measured.
+- **Still unknown**: a push above 100, and anything above 80 at a low battery (all rows are above 24.4 V).
