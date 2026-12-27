@@ -137,6 +137,15 @@ public sealed record SafetyStatus
     /// </summary>
     public int? StartTone { get; init; }
 
+    /// <summary>
+    /// The link is lost in a run of a firmware that holds its place (2.9.1 on): the run is still on, the robot stands by itself, and the app connects
+    /// again. No stop reaches it now but the power switch.
+    /// </summary>
+    public bool HoldsWithoutLink { get; init; }
+
+    /// <summary>A stop was pressed while there was no link: it is the first frame of the next connection.</summary>
+    public bool StopKept { get; init; }
+
     /// <summary>A flight that runs itself is on (the owner's order F8): the app arms again, plays the next pattern and goes on until its list is flown or Space ends it.</summary>
     public bool FlightOn { get; init; }
 

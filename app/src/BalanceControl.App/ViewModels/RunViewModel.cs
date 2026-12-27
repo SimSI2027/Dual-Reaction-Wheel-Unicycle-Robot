@@ -210,7 +210,7 @@ public sealed partial class RunViewModel : ObservableObject
     [ObservableProperty] public partial bool FlightFifty { get; set; } = true;
 
     public string FlyTheDayHelp => "One click: the app arms once with the checklist, then flies "
-        + string.Join(", ", TestPattern.FlightDay.Select(p => p.Name[(p.Name.IndexOf(": ", StringComparison.Ordinal) + 2)..])) + " by itself; each run ends at home, and a run that breaks off is not flown again. You only stand the robot up and let go. Space stops a run and ends the flight.";
+        + string.Join(", ", TestPattern.FlightDay.Select(p => p.Name[(p.Name.IndexOf(": ", StringComparison.Ordinal) + 2)..])) + " by itself; each run ends at home, and a run that breaks off is not flown again. You only stand the robot up and let go. Space stops a run and ends the flight. With firmware 2.9.1: " + char.ToLowerInvariant(SafetyController.LostLinkPoint[0]) + SafetyController.LostLinkPoint[1..];
 
     /// <summary>
     /// The flight that runs itself (the owner's order F8): the list of docs/firmware/FLIGHT-4.md, one run after the other, with no question

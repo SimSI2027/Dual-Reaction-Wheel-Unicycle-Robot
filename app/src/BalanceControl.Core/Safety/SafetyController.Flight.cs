@@ -19,7 +19,8 @@ namespace BalanceControl.Core.Safety;
 /// <item>A run that breaks off is not flown again: the next one follows (the owner's rule for flight 4; before that it was flown again once). A start the
 /// robot refused was no run: it is armed again.</item>
 /// <item>Before its first run it tries the link: 60 s at 50 readings a second, the robot lying (SafetyController.Line.cs).</item>
-/// <item>A lost link ends the run as ever (the robot stops by itself after 1 s). The flight stays: when the link is back and the robot is read
+/// <item>A lost link ends the run as ever (the robot stops by itself after 1 s; from 2.9.1 on it holds its place, and the run goes on:
+/// SafetyController.Gap.cs). The flight stays: when the link is back and the robot is read
 /// again, supervised verification and the start by itself are put back as they were, and the flight goes on with its list.</item>
 /// <item>With battery left after its list it flies the runs it was given for that ("run 1 again, then run 3", the owner, flight 2). An empty
 /// battery then ends the flight; before that it asks aloud for the other battery and waits.</item>
@@ -218,6 +219,8 @@ public sealed partial class SafetyController
         {
             "test pattern done" => $"Whole. {next}",
             "start refused" => "Not started. Again.",
+            "link lost" when _link is not null => $"The link is back, but the robot no longer runs. {next}",
+            "link lost" when _gapWhy is not null => "Its motors are off now. Reconnecting.",
             "link lost" => "The link dropped. Reconnecting.",
             _ => $"That run broke off. {next}",
         });

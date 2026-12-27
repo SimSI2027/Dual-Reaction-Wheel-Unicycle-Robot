@@ -5,7 +5,7 @@ namespace BalanceControl.Simulator;
 
 /// <summary>
 /// What the open firmware has from 2.3.0, 2.4.0 and 2.5.0 on, as far as the app can see it (docs/firmware/CONTROL.md): laws to choose from, notes in the fast
-/// data, a drive that ends by itself at a wall or with its reaction wheels used up, a start that waits for its moment, a black box that is
+/// data, a place held without a link (2.9.1), a drive that ends by itself at a wall or with its reaction wheels used up, a start that waits for its moment, a black box that is
 /// kept until it is fetched, and a home it tells its place from and comes back to. So that a whole flight can be tried in demo mode. It is a stand-in for the talk between the two, not a model of the
 /// robot: its speeds and times are those of flight 1 and of the plan, rounded.
 /// </summary>
@@ -41,6 +41,50 @@ public sealed partial class SimulatedUnicycle
     private bool ComesHome => _version >= UnicycleFirmware.FirstThatComesHome;
 
     private bool DrivesByDistance => _version >= UnicycleFirmware.FirstThatDrivesByDistance;
+
+    private bool HoldsWithoutLink => _version >= UnicycleFirmware.FirstThatHolds;
+
+    private bool _linkHeld; // 2.9.1 (SF-6): no frame for a second in a run, every order ended, it holds its place
+    private double _heldTold; // seconds its flag stays up after the link is back
+    private int _heldEnded; // what was ended then: the bits of note 12
+
+    /// <summary>It is without a link in a run and holds its place (2.9.1).</summary>
+    public bool IsHoldingWithoutLink
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _linkHeld;
+            }
+        }
+    }
+
+    /// <summary>In every step of a run: a second without a frame ends every order; the run goes on where that leaves it.</summary>
+    private void HoldWithoutLinkLocked(double dt)
+    {
+        _heldTold = Math.Max(0, _heldTold - dt);
+        if (!HoldsWithoutLink || _linkHeld || _frameAge < UnicycleFirmware.ShortDeadMan.TotalSeconds)
+        {
+            return;
+        }
+
+        _linkHeld = true;
+        _heldEnded = (_turnLeft != 0 && _homing == 0 ? FastNoteFrame.EndedTurn : 0) + (_going != 0 ? FastNoteFrame.EndedDrive : 0)
+            + (_homing != 0 ? FastNoteFrame.EndedWayHome : 0) + (_stick != 510 ? FastNoteFrame.EndedDirection : 0);
+        (_turnLeft, _calibrating, _going, _homing, _stick) = (0, 0, 0, 0, 510);
+    }
+
+    /// <summary>With every frame that is understood, before its age is forgotten.</summary>
+    private void LinkBackLocked()
+    {
+        if (_linkHeld)
+        {
+            _linkHeld = false;
+            _heldTold = 5;
+            TellLocked(FastNoteFrame.LinkBack, (int)Math.Round(_frameAge * 10), _heldEnded);
+        }
+    }
 
     private int _going; // a drive by distance: 0 none, 1 drives, 2 rolls back from a wall
     private double _goLeft, _gone; // metres still to go and gone, signed
@@ -356,9 +400,9 @@ public sealed partial class SimulatedUnicycle
         _frameAge += dt;
         var still = Math.Abs(_lean) + Math.Abs(_turn) < 8 && Math.Abs(_drive) < 8;
         var near = Math.Abs(_roll - _zeroRoll) <= 5 && Math.Abs(_pitch - StoredZeroPitch) <= 5;
-        if (_frameAge >= UnicycleFirmware.DeadManOf(_version).TotalSeconds)
+        if (_frameAge >= (HoldsWithoutLink ? UnicycleFirmware.ShortDeadMan : UnicycleFirmware.DeadManOf(_version)).TotalSeconds)
         {
-            (_startWaiting, _reason) = (0, 7);
+            (_startWaiting, _reason) = (0, HoldsWithoutLink ? 26 : 7); // a start that waits ends with its link in every version
         }
         else if (near && still)
         {

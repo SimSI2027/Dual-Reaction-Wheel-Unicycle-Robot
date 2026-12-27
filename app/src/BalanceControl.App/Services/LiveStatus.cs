@@ -163,8 +163,11 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
             >= -80 => 2,
             _ => 1,
         };
+        var gap = _safety.Status;
         (ConnectionTitle, ConnectionTone) = Phase switch
         {
+            _ when gap.StopKept => ("No link: the stop is kept", Tone.Critical),
+            _ when gap.HoldsWithoutLink => ("Link lost: it holds its place", Tone.Caution),
             ConnectionPhase.Connected => ("Connected", Tone.Safe),
             ConnectionPhase.Scanning => ("Looking for robots", Tone.Neutral),
             ConnectionPhase.Connecting => ("Connecting", Tone.Neutral),

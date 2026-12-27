@@ -290,6 +290,7 @@ public sealed partial class SafetyController
             }
 
             _turn = (tenths, TurnStage.Asked, now, snapshot.FastCount);
+            (_turnFrom, _rest) = (snapshot.Heading, null);
             _turnNote = null;
             _activeAt = now;
             _journal.Add(EventCategory.State, EventSeverity.Warning, "Turn by angle asked for",
@@ -324,6 +325,11 @@ public sealed partial class SafetyController
 
     private string? TurnGateLocked(int tenths, long now, TelemetrySnapshot snapshot)
     {
+        if (_gap is not null)
+        {
+            return "The link is lost. Wait until it is back.";
+        }
+
         if (_firmware is not { IsOpen: true })
         {
             return "Only open firmware 2.x can turn by an angle.";

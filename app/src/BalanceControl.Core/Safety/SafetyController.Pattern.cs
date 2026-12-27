@@ -250,6 +250,7 @@ public sealed partial class SafetyController
         _patternTurnTries = 0;
         _roam = null;
         _distance = null;
+        (_rest, _restOver) = (null, false);
         _patternNotes = _telemetry.Snapshot().NoteCount;
         _law = _pattern!.Steps[step] is { Action: PatternAction.Law, Amount: var laws } ? (laws, 0, now, 0) : null;
         if (_pattern.Steps[step].Action == PatternAction.Home)
@@ -282,6 +283,7 @@ public sealed partial class SafetyController
         _patternStep = null;
         _patternTurnAsked = false;
         (_law, _roam, _patternFlagsWanted, _home, _distance) = (null, null, false, null, null);
+        (_rest, _restOver, _homeAgain) = (null, false, false);
         _patternNote = note;
         _journal.Add(EventCategory.State, EventSeverity.Info, "Test pattern", note);
     }
@@ -315,7 +317,7 @@ public sealed partial class SafetyController
         }
 
         var waited = _time.GetElapsedTime(_patternStepAt, now);
-        var over = step.Action switch
+        var over = _restOver || step.Action switch
         {
             PatternAction.Turn => false,
             PatternAction.Law => _law is null, // sent and confirmed, or given up: SafetyController.Laws.cs
@@ -325,7 +327,7 @@ public sealed partial class SafetyController
             PatternAction.Drive => waited >= step.For || (waited > TimeSpan.Zero && DriveEndedLocked(snapshot)), // 2.3.0 ends a drive at a wall by itself
             _ => waited >= step.For,
         };
-        if (step.Action == PatternAction.Turn && _patternTurnAsked && _turn is null)
+        if (!over && step.Action == PatternAction.Turn && _patternTurnAsked && _turn is null)
         {
             // A step counts only for a turn the robot made (bench day 7: a turn that the app's own gate held back was passed over, and
             // the pattern still counted as whole).
@@ -393,6 +395,7 @@ public sealed partial class SafetyController
             case PatternAction.Turn when !_patternTurnAsked && (!pattern.NeedsDistance || waited >= BetweenMoves) && TurnGateLocked(step.Amount, now, snapshot) is null:
                 _patternTurnAsked = true;
                 _turn = (step.Amount, TurnStage.Asked, now, snapshot.FastCount);
+                _turnFrom = snapshot.Heading;
                 _turnNote = null;
                 _journal.Add(EventCategory.State, EventSeverity.Warning, "Turn by angle asked for",
                     string.Create(CultureInfo.InvariantCulture, $"{step.Amount / 10.0:0.0}° (test pattern)"));

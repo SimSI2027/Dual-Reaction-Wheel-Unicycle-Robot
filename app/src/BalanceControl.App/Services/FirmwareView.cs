@@ -96,7 +96,9 @@ public sealed record FirmwareView
                 : "Newer than this app knows: its zeros are used, its extra commands are not.",
             Zeros = zeros,
             ZerosInUse = $"{zeros} ({origin}).",
-            DeadMan = firmware.DeadMan is { } after
+            DeadMan = firmware is { HoldsWithoutLink: true, DeadMan: { } off }
+                ? string.Create(culture, $"Lost link: after 1 s without a command it ends what it was doing, holds its place and balances on; after {off.TotalSeconds:0} s its motors go off. The power switch stops it at any time.")
+                : firmware.DeadMan is { } after
                 ? string.Create(culture, $"Dead-man: it stops by itself after {after.TotalSeconds:0} s without a command.")
                 : firmware.IsReworked ? "No dead-man is relied on for this version. After a lost link, switch it off."
                 : "No dead-man: after a lost link it keeps its last command. Switch it off.",

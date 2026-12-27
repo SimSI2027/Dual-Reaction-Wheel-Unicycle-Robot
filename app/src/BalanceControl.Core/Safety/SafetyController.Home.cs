@@ -57,6 +57,7 @@ public sealed partial class SafetyController
     private string? HomeGateLocked() =>
         !_running ? "Only in a run: it comes home from where it stands."
         : !HomesLocked ? "Only open firmware 2.5.0 or later holds its home."
+        : _gap is not null ? "The link is lost. Wait until it is back."
         : !_supervised ? "Only in supervised verification."
         : _home is not null ? "It is coming home already."
         : _patternStep is not null ? "A pattern is playing: it comes home as its last step. A direction key takes over first."

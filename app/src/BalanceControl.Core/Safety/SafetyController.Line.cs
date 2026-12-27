@@ -34,8 +34,11 @@ public sealed partial class SafetyController
     private string? _lineNote;
     private long? _lateSince; // the status line is late in a run that goes on
 
-    /// <summary>A firmware that switches its motors off by itself as soon as the app calls the link lost: only then may the app wait that long.</summary>
-    private bool StopsAloneLocked => _firmware is { DeadMan: { } own } && own <= SafetyLimits.LinkLost;
+    /// <summary>
+    /// A firmware that switches its motors off by itself as soon as the app calls the link lost, or, from 2.9.1 on, ends its order then and holds its
+    /// place: only then may the app wait that long.
+    /// </summary>
+    private bool StopsAloneLocked => _firmware is { DeadMan: { } own } && (own <= SafetyLimits.LinkLost || _firmware.HoldsWithoutLink);
 
     private void BeginLineCheckLocked(long now)
     {
@@ -169,12 +172,12 @@ public sealed partial class SafetyController
     /// <summary>A write that Bluetooth has not finished in time: in a run with such a firmware no reason to stop. After 1.0 s the line is dead, and that is a lost link.</summary>
     private bool SlowWriteGoesOnLocked(Exception error, DriveFrame frame)
     {
-        if (error is not TimeoutException || !_running || !_armed || !StopsAloneLocked || frame.Command.Kind == CommandKind.Start)
+        if ((error is not TimeoutException && !HoldsThroughLocked) || !_running || !_armed || !StopsAloneLocked || frame.Command.Kind == CommandKind.Start)
         {
             return false;
         }
 
-        if (_fastCarried == 50)
+        if (_fastCarried == 50 && error is TimeoutException)
         {
             FastDownLocked("a frame to the robot took longer than 0.3 s");
         }

@@ -45,7 +45,11 @@ public sealed record HomeStatus(double? Ahead, double? Left, double? Faces, doub
 /// <summary>
 /// What an open firmware from 2.7.0 on told by itself in this connection, beside its place: how often each, and the last of each.
 /// </summary>
-public sealed record RobotNotes(long Drives, FastNoteFrame? Drive, long Touches, FastNoteFrame? Touch, long Learnings, FastNoteFrame? Learnt);
+public sealed record RobotNotes(long Drives, FastNoteFrame? Drive, long Touches, FastNoteFrame? Touch, long Learnings, FastNoteFrame? Learnt)
+{
+    /// <summary>2.9.1: how often the link was lost and came back in a run, by the robot's own word, and the last of these words.</summary>
+    public (long Count, FastNoteFrame? Last) LinkBack { get; init; }
+}
 
 /// <summary>One notification: its bytes as hex and the packets it completed.</summary>
 public sealed record NotificationReceived(string Hex, IReadOnlyList<TelemetryPacket> Packets);
@@ -401,6 +405,9 @@ public sealed class TelemetryMonitor
                 break;
             case FastNoteFrame { What: FastNoteFrame.Learnt } learnt:
                 _told = _told with { Learnings = _told.Learnings + 1, Learnt = learnt };
+                break;
+            case FastNoteFrame { What: FastNoteFrame.LinkBack } back:
+                _told = _told with { LinkBack = (_told.LinkBack.Count + 1, back) };
                 break;
             case FastNoteFrame note:
                 _note = note;

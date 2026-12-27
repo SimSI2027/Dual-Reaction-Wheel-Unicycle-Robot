@@ -346,11 +346,17 @@ public sealed partial class SafetyController
         if (_armed)
         {
             WatchBalanceLocked(rules, now, snapshot);
+            if (_deadLine is not null)
+            {
+                _current = DriveCommand.Stop;
+                return null; // no sign of the robot: the link is made again, and the run goes on without it meanwhile
+            }
         }
 
         if (!_armed)
         {
             _current = DriveCommand.Stop;
+            WatchFoundLocked(rules, now, snapshot);
             _startGate = null;
             CancelCountLocked();
             if (_stopRequested)
@@ -596,7 +602,8 @@ public sealed partial class SafetyController
         }
 
         // Only in a run that nothing above has ended: the test pattern stands in for released keys, never for a held one.
-        var played = _armed ? StepPatternLocked(now, snapshot) : DriveIntent.None;
+        // What a lost link left of an order comes before the pattern's next step.
+        var played = _armed && !FinishRestLocked(now, snapshot) ? StepPatternLocked(now, snapshot) : DriveIntent.None;
 
         if (!_armed)
         {
@@ -833,6 +840,12 @@ public sealed partial class SafetyController
         {
             if (!GoesOnWithoutLineLocked(rules, now, snapshot))
             {
+                if (HoldsThroughLocked && _link is { } link)
+                {
+                    RemakeLocked(link, "no sign of the robot for 1 s"); // a lost link, and that ends no run of this firmware
+                    return;
+                }
+
                 TripRunLocked("Telemetry stopped", $"No telemetry for {AgeMs(snapshot)} ms.");
             }
 
@@ -1029,6 +1042,7 @@ public sealed partial class SafetyController
 
         _running = false;
         _letGoOwed = false;
+        (_rest, _restOver, _homeAgain) = (null, false, false);
         var never = _startByFrame && _firmware is { StartChecks: true }; // our start frame went out and no wheel ever moved: the robot did not start
         _again = reason is "internal error" or "link lost" or "closing" ? null : (_mode, LinkSession, _time.GetTimestamp());
         EndPatternLocked();
@@ -1067,7 +1081,7 @@ public sealed partial class SafetyController
             "supervised verification off" => (StoppedBy.Owner, "Supervised verification was switched off."),
             "time limit" => (StoppedBy.App, string.Create(CultureInfo.CurrentCulture, $"The run time was over: {RunLimitLocked(_link?.Profile ?? _telemetry.Profile).TotalSeconds:0} s.")),
             "test pattern done" => (StoppedBy.App, "The test pattern was played to its end."),
-            "link lost" => (StoppedBy.Link, "The app could not stop it then. It sends the stop as soon as the link is back."),
+            "link lost" => (StoppedBy.Link, _gapWhy ?? "The app could not stop it then. It sends the stop as soon as the link is back."),
             "start refused" => (StoppedBy.Refused, "No motor ran."),
             "internal error" => (StoppedBy.App, "A problem in the app's own safety check."),
             _ => (StoppedBy.App, fault ?? "A safety rule of the app."),
@@ -1213,7 +1227,7 @@ public sealed partial class SafetyController
                 }
 
                 var left = RunRemainingLocked();
-                if (_pattern is { } pattern && _patternStep is { } at && at == pattern.Steps.Count - 1 && pattern.Steps[at] is { Action: not PatternAction.Turn } last)
+                if (_gap is null && _pattern is { } pattern && _patternStep is { } at && at == pattern.Steps.Count - 1 && pattern.Steps[at] is { Action: not PatternAction.Turn } last)
                 {
                     var step = last.For - _time.GetElapsedTime(_patternStepAt);
                     left = step < left ? step : left;

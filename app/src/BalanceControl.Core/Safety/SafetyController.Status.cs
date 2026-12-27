@@ -57,6 +57,8 @@ public sealed partial class SafetyController
         PatternName = _pattern?.Name,
         PatternPlaying = _patternStep is not null,
         PatternText = PatternTextLocked(),
+        HoldsWithoutLink = _gap is { BackAt: null },
+        StopKept = _gap is { StopKept: true },
         FlightOn = _flight is not null,
         FlightText = FlightTextLocked(),
         FlightDay = FlightDayLocked,
@@ -79,7 +81,7 @@ public sealed partial class SafetyController
         lock (_gate)
         {
             armed = _armed;
-            signature = (_armed, _mode, _alert, _lockout, (_stopConfirmed, _stopAcknowledged, _balancing), _current, _inputLocked, _pauseNote, _baseline, _link, _policy, _stranded, _focusLost, (_supervised, _running, _runLimit, _startGate, _gainsState, _countdownOn, _countAsked, _benchDay), (_firmware, _firmwareNote, _calibratingSince, _calibrationRan, _round, _trialUnread, _outcome), (_turn?.Stage, _turnNote, _openFirmware, _pattern, _patternStep, _patternRunsMade, _patternNote), (_box, _boxNote, _lawInUse, _roam?.Stage, _roam?.Legs, _toldText, _line?.Since));
+            signature = (_armed, _mode, _alert, _lockout, (_stopConfirmed, _stopAcknowledged, _balancing), _current, _inputLocked, _pauseNote, _baseline, _link, _policy, _stranded, _focusLost, (_supervised, _running, _runLimit, _startGate, _gainsState, _countdownOn, _countAsked, _benchDay), (_firmware, _firmwareNote, _calibratingSince, _calibrationRan, _round, _trialUnread, _outcome), (_turn?.Stage, _turnNote, _openFirmware, _pattern, _patternStep, _patternRunsMade, _patternNote), (_box, _boxNote, _lawInUse, _roam?.Stage, _roam?.Legs, _toldText, _line?.Since, _gap?.StopKept, _gap?.BackAt is null));
             if (Equals(signature, _signature))
             {
                 signature = null!;

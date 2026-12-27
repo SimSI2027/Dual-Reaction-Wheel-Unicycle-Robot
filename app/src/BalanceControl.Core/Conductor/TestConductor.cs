@@ -317,10 +317,15 @@ public sealed partial class TestConductor : IDisposable
             Run(() =>
             {
                 VoiceLocked("heard", word, heard.Confidence, stop);
-                NoteLocked(stop ? "Heard: stop. The stop was sent." : "That sounded like stop. Say it again, or press Space.");
+                NoteLocked(stop ? _status().StopKept ? "Heard: stop. There is no link: the stop is kept." : "Heard: stop. The stop was sent." : "That sounded like stop. Say it again, or press Space.");
                 if (stop)
                 {
-                    SayLocked(_status().IsConnected ? "Motors off. Switch it off once it is down." : "Not connected. Use the power switch.");
+                    SayLocked(_status() switch
+                    {
+                        { IsConnected: true } => "Motors off. Switch it off once it is down.",
+                        { StopKept: true } => "To stop it now, use the power switch.", // "Stop is kept." was said by the safety controller
+                        _ => "Not connected. Use the power switch.",
+                    });
                 }
             });
             return;

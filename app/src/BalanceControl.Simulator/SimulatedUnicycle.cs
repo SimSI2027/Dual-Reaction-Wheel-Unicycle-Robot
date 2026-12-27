@@ -287,6 +287,7 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
                 return; // nothing is understood until it is switched off
             }
 
+            LinkBackLocked();
             _frameAge = 0;
             _fastAge = 0;
             _framesSeen = true;
@@ -429,7 +430,8 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
     private int FlagsLocked() => 2 + (_calibrated || _belt != (BeltSettings.BuiltIn.Slack, BeltSettings.BuiltIn.MaxChange) ? 4 : 0) + (_calibrationRefused ? 16 : 0)
         + (_turnLeft != 0 ? 32 : 0) + (_calibrating > 0 ? 64 : 0) + (_refused ? 128 : 0)
         + (_trial ? UnicycleFirmware.FlagTrial : 0) + (_bumped ? UnicycleFirmware.FlagBumped : 0) + (_boxThere && !_started && WaitsToStart ? FlagBox : 0)
-        + ((_homing != 0 || _going != 0) && _started ? UnicycleFirmware.FlagHoming : 0);
+        + ((_homing != 0 || _going != 0) && _started ? UnicycleFirmware.FlagHoming : 0)
+        + ((_linkHeld || _heldTold > 0) && _started ? UnicycleFirmware.FlagLinkHeld : 0);
 
     /// <summary>The five numbers of the page that is shown.</summary>
     private int[] ShownLocked() => _extraPage switch
@@ -837,6 +839,11 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
             _pausedUntil = Later(TimeSpan.FromSeconds(0.6));
         }
 
+        if (!_started)
+        {
+            (_linkHeld, _heldTold) = (false, 0);
+        }
+
         _settle *= 1 - (dt / 4);
         StepStartLocked(dt);
         var motors = _powered && _started;
@@ -910,6 +917,8 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
             _turnLeft = _calibrating = 0;
             return false;
         }
+
+        HoldWithoutLinkLocked(dt);
 
         if (_stickAge >= 0.6)
         {

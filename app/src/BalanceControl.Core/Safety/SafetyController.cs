@@ -385,6 +385,10 @@ public sealed partial class SafetyController : IDisposable
             {
                 RequestStopLocked("e-stop");
             }
+            else if (_gap is { StopKept: true })
+            {
+                StopKeptAlertLocked();
+            }
             else if (!_stopConfirmed)
             {
                 RaiseAlertLocked(AlertLevel.Critical, "Not connected",
@@ -600,6 +604,9 @@ public sealed partial class SafetyController : IDisposable
     {
         (IBikeLink Link, DriveFrame Frame, string Reason)? send;
         IBikeLink? dead;
+        string deadWhy;
+        TimeSpan? deadPause;
+        bool cutPause;
         lock (_gate)
         {
             var now = _time.GetTimestamp();
@@ -616,16 +623,23 @@ public sealed partial class SafetyController : IDisposable
             }
 
             (dead, _deadLine) = (_deadLine, null);
+            (deadWhy, deadPause, _deadPause) = (_deadWhy, _deadPause, null);
+            (cutPause, _cutPause) = (_cutPause, false);
         }
 
         SyncMarker(); // before the frame that makes a stop owed goes out
         if (dead is not null)
         {
-            _connection.Remake(dead, "a frame got no answer for 1 s");
+            _connection.Remake(dead, deadWhy, deadPause);
         }
         else if (send is { } s)
         {
             _ = SendAsync(s.Link, s.Frame, s.Reason);
+        }
+
+        if (cutPause)
+        {
+            _connection.CutPause(); // a stop is kept: no waiting on purpose any more
         }
 
         RaiseRunEvents();
@@ -659,6 +673,11 @@ public sealed partial class SafetyController : IDisposable
 
         _failSafe = true;
         _armed = false;
+        if (_gap is { } gap)
+        {
+            StopInGapLocked(gap, "internal error");
+        }
+
         EndRunLocked("internal error");
         _intent = DriveIntent.None;
         _inputLocked = true;
@@ -696,6 +715,20 @@ public sealed partial class SafetyController : IDisposable
         var link = _link;
         if (link is not { IsConnected: true })
         {
+            if (_gap is { } gap && link is null)
+            {
+                WatchGapLocked(gap, now); // the robot holds its place: SafetyController.Gap.cs
+                _current = DriveCommand.Stop;
+                return null;
+            }
+
+            if (link is not null && HoldsThroughLocked)
+            {
+                RemakeLocked(link, "the link is no longer connected"); // it is down without having said so
+                _current = DriveCommand.Stop;
+                return null;
+            }
+
             if (_armed)
             {
                 // A link that says it is down without having raised its event: never stay armed on it.
@@ -722,6 +755,11 @@ public sealed partial class SafetyController : IDisposable
         }
 
         WatchLivenessLocked(snapshot);
+        if (_gap is { BackAt: not null } back && _armed)
+        {
+            return EvaluateBackLocked(back, link, now, snapshot);
+        }
+
         if (link.Profile.Commands == CommandSupport.MonitorOnly)
         {
             // Monitor only: there is no transmit path for this device, not even for a stop.
@@ -942,8 +980,7 @@ public sealed partial class SafetyController : IDisposable
         {
             if (ReferenceEquals(owner, link) && _time.GetElapsedTime(began, now) >= SafetyLimits.LineDeadAfter)
             {
-                _deadLine = link;
-                _remade = true;
+                RemakeLocked(link, "a frame got no answer for 1 s");
                 _journal.Add(EventCategory.Safety, EventSeverity.Error, "No answer for 1 s: the link is closed and made again",
                     $"{text} was not answered. Bluetooth sends nothing more until it is, or until 30 s are over; a new connection has a free line{(_stopConfirmed ? string.Empty : ", and the stop goes out on it first")}");
                 return;
@@ -975,6 +1012,7 @@ public sealed partial class SafetyController : IDisposable
             _lastTx = _lastTx is { } tx && tx.Text == frame.Text ? tx with { Acknowledged = error is null } : _lastTx;
             if (error is null)
             {
+                _writeErrors = 0;
                 _lastSent = frame.Command;
                 _lastAccepted = _time.GetLocalNow();
                 if (StopCompleteLocked(link.Profile, frame))
@@ -1006,11 +1044,17 @@ public sealed partial class SafetyController : IDisposable
                 _lastSent = null;
                 var message = error is TimeoutException ? NoAnswer : error.Message;
                 var goesOn = SlowWriteGoesOnLocked(error, frame);
-                _journal.Add(EventCategory.Transmit, goesOn ? EventSeverity.Warning : EventSeverity.Error, $"TX {(goesOn ? "slow" : "failed")}: {frame.Text}",
-                    goesOn ? $"{message}; the run goes on, and ends if there is none within {SafetyLimits.LineDeadAfter.TotalSeconds:0} s" : message);
+                _journal.Add(EventCategory.Transmit, goesOn ? EventSeverity.Warning : EventSeverity.Error, $"TX {(goesOn && error is TimeoutException ? "slow" : "failed")}: {frame.Text}",
+                    !goesOn ? message
+                    : HoldsThroughLocked ? $"{message}; the run goes on, and the link is made again if this lasts"
+                    : $"{message}; the run goes on, and ends if there is none within {SafetyLimits.LineDeadAfter.TotalSeconds:0} s");
                 if (goesOn)
                 {
                     // The next frame follows in its turn. A line that is really dead is seen by WatchLineLocked after a second: a lost link.
+                    if (error is not TimeoutException && ++_writeErrors >= WriteErrorsMost)
+                    {
+                        RemakeLocked(link, $"{_writeErrors} frames in a row could not be sent");
+                    }
                 }
                 else if (_armed)
                 {
@@ -1074,10 +1118,16 @@ public sealed partial class SafetyController : IDisposable
         _pauseNote = null;
         var ran = _running;
         _line = null; // a check that was cut short is made again with the next arming
+        var gap = _gap;
         EndRunLocked(stopReason);
         if (!ran)
         {
             FlightDisarmedIdleLocked(stopReason);
+        }
+
+        if (gap is not null)
+        {
+            StopInGapLocked(gap, stopReason); // no link: kept, said aloud and sent first when it is back
         }
 
         RequestStopLocked(stopReason);

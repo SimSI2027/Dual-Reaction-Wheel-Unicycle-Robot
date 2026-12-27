@@ -16,175 +16,13 @@ namespace BalanceControl.Core.Tests;
 /// </summary>
 public sealed class FlightRehearsalTests(ITestOutputHelper output)
 {
-    private sealed class Day : IDisposable
-    {
-        private readonly ITestOutputHelper _output;
-        private string _heard = string.Empty;
-        private double _since;
-
-        public Day(ITestOutputHelper output)
-        {
-            _output = output;
-            Transport = new SimulatedTransport(Time, new SimulatorOptions
-            {
-                Quiet = true, ScanDelay = TimeSpan.Zero, ConnectDelay = TimeSpan.Zero, WriteLatency = TimeSpan.FromMilliseconds(2), Unicycle = true,
-            });
-            Transport.Faults.WritesWithoutResponse = true;
-            Telemetry = new TelemetryMonitor(Time);
-            Journal = new EventJournal(Time);
-            Connection = new ConnectionManager(new Provider(Transport), Telemetry, Journal, Time);
-            var point = new BalancePointCheck(Telemetry);
-            Safety = new SafetyController(Connection, Telemetry, Journal, new RecordingKeepAwake(), Time, balancePoint: point);
-            Assert.True(Safety.SetOpenFirmware(true));
-            Assert.True(Safety.SetFastData(true));
-            Robot.SetFirmware(290);
-            Robot.FrameReceived += hex =>
-            {
-                hex = hex.Replace(" ", string.Empty, StringComparison.Ordinal).ToUpperInvariant();
-                HomeFrames += hex == "79786400006E0A0D" ? 1 : 0;
-                LapFrames += hex == "7978650010750A0D" ? 1 : 0;
-                WallFrames += hex == "7978650020E50A0D" ? 1 : 0;
-                TurnFrames += hex.StartsWith("797810", StringComparison.Ordinal) ? 1 : 0;
-            };
-            Pass(1500);
-            var found = Connection.ScanAsync().GetAwaiter().GetResult();
-            var connect = Connection.ConnectAsync(found.Single(d => d.Profile is UnicycleProfile));
-            Pass(50);
-            Assert.True(connect.GetAwaiter().GetResult());
-            Pass(12_000);
-            for (var i = 0; i < BalancePointCheck.Needed; i++)
-            {
-                Robot.HoldAtBalancePoint();
-                Pass(10_500);
-                Assert.Null(point.Record());
-            }
-
-            Robot.LayDown();
-            Pass(6000);
-            Assert.Equal("2.9.0", Safety.Status.Firmware?.VersionText);
-            Assert.True(Safety.SetSupervised(true, confirmed: true).Success);
-            Assert.True(Safety.ApprovePattern(TestPattern.FlightDay[0], "I approve the flight day for 2026-12-13").Success);
-            Safety.CountdownCue += (_, cue) =>
-            {
-                Said.Add(cue.Text);
-                _output.WriteLine($"{Seconds:0.0} SAY {cue.Text}");
-                (_heard, _since) = (cue.Text, Seconds);
-            };
-        }
-
-        public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 13, 2, 0, 0, TimeSpan.Zero));
-
-        public double Seconds => (Time.GetUtcNow() - new DateTimeOffset(2026, 12, 13, 2, 0, 0, TimeSpan.Zero)).TotalSeconds;
-
-        public SimulatedTransport Transport { get; }
-
-        public SimulatedUnicycle Robot => Transport.Unicycle!;
-
-        public TelemetryMonitor Telemetry { get; }
-
-        public EventJournal Journal { get; }
-
-        public ConnectionManager Connection { get; }
-
-        public SafetyController Safety { get; }
-
-        public List<string> Said { get; } = [];
-
-        /// <summary>How often the robot was sent "come home".</summary>
-        public int HomeFrames { get; private set; }
-
-        /// <summary>Drives by distance of 83 cm and of 1.66 m, and turns by angle, that the robot was sent.</summary>
-        public int LapFrames { get; private set; }
-
-        public int WallFrames { get; private set; }
-
-        public int TurnFrames { get; private set; }
-
-        public void Pass(int milliseconds)
-        {
-            for (var t = 0; t < milliseconds; t += 5)
-            {
-                Time.Advance(TimeSpan.FromMilliseconds(5));
-            }
-        }
-
-        /// <summary>The app's window with no key pressed, for so long.</summary>
-        public void Idle(int milliseconds)
-        {
-            for (var t = 0; t < milliseconds; t += 25)
-            {
-                Safety.ReportInput(DriveIntent.None);
-                Pass(25);
-            }
-        }
-
-        /// <summary>25 ms of the app's window, and of the owner: he hears "stand it up", lifts it crookedly, and lets go once it pushes back.</summary>
-        public void Look()
-        {
-            Safety.ReportInput(DriveIntent.None);
-            Pass(25);
-            var waited = Seconds - _since;
-            if (_heard.Contains("tand it up", StringComparison.Ordinal))
-            {
-                if (Robot.State is { Posture: UnicyclePosture.Lying } && waited > 2)
-                {
-                    Robot.Hold(3.0 + 4.5, 1.0 - 5.8); // raised, not yet where it can be caught
-                }
-                else if (Robot.State is { Posture: UnicyclePosture.Held, Started: false } && waited > 4)
-                {
-                    Robot.Hold(3.0 + 1.5, 1.0 - 2.0);
-                }
-                else if (Robot.State is { Posture: UnicyclePosture.Held, Started: true })
-                {
-                    Pass(200);
-                    Robot.Release();
-                    _heard = string.Empty;
-                }
-            }
-        }
-
-        public void Until(Func<bool> done, double seconds)
-        {
-            for (var end = Seconds + seconds; Seconds < end && !done();)
-            {
-                Look();
-            }
-
-            Assert.True(done(), $"{Safety.Status.FlightText} | {Safety.Status.Alert?.Title}: {Safety.Status.Alert?.Message} | {Safety.Status.PatternText} | {Safety.Status.LastRun?.Why} | {Safety.Status.BlackBoxNote}");
-        }
-
-        public void Begin(bool again = false, bool fifty = false)
-        {
-            var begun = Safety.BeginFlight(TestPattern.FlightDay, again ? TestPattern.FlightDayAgain : null, fifty);
-            Assert.True(begun.Success, begun.Message);
-            var armed = Safety.Arm(DriveMode.Supervised, confirmed: true);
-            Assert.True(armed.Success, armed.Message);
-        }
-
-        public void Dispose()
-        {
-            foreach (var e in Journal.Snapshot().Where(e => e.Severity >= EventSeverity.Warning || e.Message.Contains("ox", StringComparison.Ordinal)))
-            {
-                _output.WriteLine($"{e.Time:HH:mm:ss} {e.Severity} {e.Message} | {e.Detail}");
-            }
-
-            Safety.Dispose();
-            Transport.Dispose();
-        }
-
-        private sealed class Provider(IBikeTransport transport) : ITransportProvider
-        {
-            public IReadOnlyList<IBikeTransport> Current { get; } = [transport];
-        }
-    }
-
     private static readonly string Run1 = TestPattern.FlightDay[0].Name, Run2 = TestPattern.FlightDay[1].Name, Run3 = TestPattern.FlightDay[2].Name, Run5 = TestPattern.FlightDay[4].Name;
 
     /// <summary>The owner's decision F9: between two runs, with the robot not armed, Space sends a stop and the flight stays; armed, it ends the run and the flight.</summary>
     [Fact]
     public void Space_between_two_runs_does_not_end_the_flight_and_space_while_armed_does()
     {
-        using var day = new Day(output);
+        using var day = new FlightDayRig(output);
         day.Begin();
         day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 5 }, 60);
         day.Robot.TipOver();
@@ -203,7 +41,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [Fact]
     public void Esc_between_two_runs_ends_the_flight()
     {
-        using var day = new Day(output);
+        using var day = new FlightDayRig(output);
         day.Begin();
         day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 5 }, 60);
         day.Robot.TipOver();
@@ -216,7 +54,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [Fact]
     public void Fly_the_day_says_why_it_cannot_start()
     {
-        using var day = new Day(output);
+        using var day = new FlightDayRig(output);
         Assert.True(day.Safety.Status.FlightDay); // the sentence was typed today: Enter does nothing on the Drive page
         Assert.True(day.Safety.Arm(DriveMode.Supervised, confirmed: true).Success); // armed by hand, outside a flight (flight 2)
         var refused = day.Safety.BeginFlight(TestPattern.FlightDay);
@@ -239,7 +77,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [Fact]
     public void Come_home_brings_it_back_from_a_drive_by_hand()
     {
-        using var day = new Day(output);
+        using var day = new FlightDayRig(output);
         Assert.False(day.Safety.ComeHome("test").Success); // not in a run
         Assert.True(day.Safety.SetRunLimit(TimeSpan.FromSeconds(120)));
         Assert.True(day.Safety.Arm(DriveMode.Supervised, confirmed: true).Success);
@@ -323,7 +161,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [Fact]
     public void The_whole_day_is_flown_with_one_arming_by_hand()
     {
-        using var day = new Day(output);
+        using var day = new FlightDayRig(output);
         day.Begin(again: true, fifty: true); // as "Fly the day" begins it
         Assert.Contains("I test the link for one minute. Leave it lying, hands off.", day.Said);
         var began = day.Seconds;
@@ -355,7 +193,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [Fact]
     public void A_broken_run_a_broken_slot_and_a_dropped_link_do_not_stop_the_day()
     {
-        using var day = new Day(output);
+        using var day = new FlightDayRig(output);
         day.Begin();
         day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 20 }, 60);
         day.Robot.BoxBreaksAfter = 90;
@@ -376,7 +214,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [InlineData(23.7)]
     public void An_empty_battery_is_asked_for_aloud_and_changed_and_a_weak_one_flies_nothing_more(double volts)
     {
-        using var day = new Day(output);
+        using var day = new FlightDayRig(output);
         day.Begin(again: true);
         day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 20 } && day.Safety.Status.PatternName == Run2, 500);
         day.Robot.SetBattery(22.95);
@@ -407,7 +245,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [InlineData("picked up")]
     public void A_link_that_does_not_carry_50_flies_at_25(string what)
     {
-        using var day = new Day(output);
+        using var day = new FlightDayRig(output);
         day.Transport.Faults.RadioCarries = what == "small radio" ? 800 : 0;
         day.Robot.FastDataDropEvery = what == "lost frames" ? 40 : 0; // 2.5 in 100: a run would go on with it, the check asks for better
         day.Begin(fifty: true);
@@ -432,7 +270,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [Fact]
     public void A_link_that_gets_worse_in_a_run_costs_no_run()
     {
-        using var day = new Day(output);
+        using var day = new FlightDayRig(output);
         day.Begin(fifty: true);
         day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 30 }, 180);
         Assert.Equal(50, day.Robot.FastDataRate);
@@ -447,7 +285,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [Fact]
     public void A_link_that_drops_in_the_line_check_is_checked_again()
     {
-        using var day = new Day(output);
+        using var day = new FlightDayRig(output);
         day.Begin(fifty: true);
         day.Idle(20_000);
         day.Robot.DropConnection(TimeSpan.FromSeconds(5));
@@ -460,7 +298,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [Fact]
     public void A_flight_that_waits_says_what_for()
     {
-        using var day = new Day(output);
+        using var day = new FlightDayRig(output);
         day.Begin();
         day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 5 }, 60);
         day.Robot.TipOver();
@@ -474,7 +312,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
     [Fact]
     public void Links_that_drop_while_it_is_armed_and_while_the_black_box_comes_cost_no_run()
     {
-        using var day = new Day(output);
+        using var day = new FlightDayRig(output);
         day.Begin();
         day.Robot.DropConnection(TimeSpan.FromSeconds(5)); // armed, still lying
         day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 15 }, 180);

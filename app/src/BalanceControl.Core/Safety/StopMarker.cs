@@ -6,7 +6,11 @@ namespace BalanceControl.Core.Safety;
 /// <param name="Name">The name it was found with.</param>
 /// <param name="ProfileId">Its device profile.</param>
 /// <param name="Since">When the stop became owed.</param>
-public sealed record OwedStop(string Name, string ProfileId, DateTimeOffset Since);
+/// <param name="Holds">
+/// It was in a run, no stop had been asked for, and its firmware holds its place without a link (open firmware 2.9.1 on). The next session then
+/// says that it still runs and offers the stop, instead of dropping it with one.
+/// </param>
+public sealed record OwedStop(string Name, string ProfileId, DateTimeOffset Since, bool Holds = false);
 
 /// <summary>
 /// Remembers an owed stop outside this process. If the PC crashes while a robot drives, the robot keeps its last

@@ -93,7 +93,8 @@ public sealed record FirmwareReport(FirmwareSlot Running, FirmwareSlot Other, IR
         List<FirmwareRule> rules =
         [
             new(cutoff is { } lean && !unknown ? string.Create(c, $"Stops at {lean:0}° of lean") : "Stops when it leans too far", When(cutoff is not null)),
-            new(firmware.DeadMan is { } after ? string.Create(c, $"Stops {after.TotalSeconds:0} s after the last command, if the link is lost") : "Stops by itself when the link is lost", When(firmware.DeadMan is not null)),
+            new(firmware is { HoldsWithoutLink: true, DeadMan: { } off } ? string.Create(c, $"Holds its place when the link is lost, and stops after {off.TotalSeconds:0} s")
+                : firmware.DeadMan is { } after ? string.Create(c, $"Stops {after.TotalSeconds:0} s after the last command, if the link is lost") : "Stops by itself when the link is lost", When(firmware.DeadMan is not null)),
             new(Limits("Stops a reaction wheel", firmware.WheelLimits), When(firmware.WheelLimits.Count > 0)),
             new(Limits("Stops the drive wheel", firmware.DriveLimits), When(firmware.DriveLimits.Count > 0)),
             new("Refuses a start unless it is upright and still", When(firmware.StartChecks)),

@@ -92,7 +92,9 @@ internal sealed class UnicycleHealth(BalanceRules rules, DeviceSafetyRules safet
         if (silent >= StaleAfter)
         {
             findings.Add(Finding(HealthIssue.TelemetryStale, HealthLevel.Critical, "No status from the unicycle",
-                _firmware?.DeadMan is { } after
+                _firmware is { HoldsWithoutLink: true, DeadMan: { } off }
+                    ? string.Create(c, $"Nothing has arrived for {silent.TotalSeconds:0} s. Without a command its firmware ends what it was doing, holds its place and balances on; its motors go off after {off.TotalSeconds:0} s, and then it falls.")
+                    : _firmware?.DeadMan is { } after
                     ? string.Create(c, $"Nothing has arrived for {silent.TotalSeconds:0} s. Its firmware stops by itself after {after.TotalSeconds:0} s without a command, and then it falls.")
                     : string.Create(c, $"Nothing has arrived for {silent.TotalSeconds:0} s. It does not stop by itself when the link fails."),
                 ["If it is running, switch it off.", "Let it fall; never catch it."]));

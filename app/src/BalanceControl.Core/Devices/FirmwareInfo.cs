@@ -113,13 +113,19 @@ public sealed record FirmwareInfo
     /// <summary>Open firmware 2.7.0 on (the owner's order F11, 2026-12-25): it drives by distance and stops by itself.</summary>
     public bool DrivesByDistance { get; init; }
 
+    /// <summary>
+    /// Open firmware 2.9.1 on (the owner's approval of 2026-12-26): after 1.0 s without a frame it ends its order, holds its place and balances on;
+    /// only after <see cref="DeadMan"/> (63 s) do its motors go off. Until 2.9.0 it switched them off after 1.0 s and fell.
+    /// </summary>
+    public bool HoldsWithoutLink { get; init; }
+
     /// <summary>The longest a calibration takes, with the firmware's own waiting for calm.</summary>
     public TimeSpan CalibrationTime { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>The same firmware without anything the app would do differently for it: its version, zeros and reports stay.</summary>
     public FirmwareInfo WithoutCommands() => this with
     {
-        DeadMan = null, StartChecks = false, WideStart = false, CanCalibrate = false, OpenCommands = false, FastData = false, Laws = false, WaitsToStart = false, ComesHome = false, DrivesByDistance = false, WheelLimits = [], DriveLimits = [],
+        DeadMan = null, StartChecks = false, WideStart = false, CanCalibrate = false, OpenCommands = false, FastData = false, Laws = false, WaitsToStart = false, ComesHome = false, DrivesByDistance = false, HoldsWithoutLink = false, WheelLimits = [], DriveLimits = [],
     };
 
     /// <summary>Each flag that is set, in words.</summary>

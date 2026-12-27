@@ -16,6 +16,20 @@ public sealed partial class SafetyController
         Interlocked.Increment(ref _linkSession);
         Run(now =>
         {
+            if (_gap is { StopKept: false } gap)
+            {
+                if (gap.Link.Bike.Address == link.Bike.Address)
+                {
+                    BackLocked(gap, link, now);
+                    return;
+                }
+
+                GapOverLocked(gap, "The app connected to another robot.", "connected to another robot");
+            }
+
+            _gap = null;
+            _connection.HurryUntil = null;
+            _foundAt = null;
             _link = link;
             _armed = false;
             _baseline = null;
@@ -40,9 +54,19 @@ public sealed partial class SafetyController
                     _earlier = null;
                     OweStopLocked(link);
                     _owedSince = earlier.Since;
-                    RequestStopLocked("reconnect");
-                    _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Connected: sending stop",
-                        "The app ended earlier before this robot confirmed its stop.");
+                    if (earlier.Holds)
+                    {
+                        // 2.9.1 on: it may still hold its place where the app left it. Said and offered, not decided: SafetyController.Gap.cs.
+                        _foundAt = now;
+                        _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Connected: it may still be running",
+                            "The app ended in a run of this robot, which holds its place without a link. The readings show it in a moment.");
+                    }
+                    else
+                    {
+                        RequestStopLocked("reconnect");
+                        _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Connected: sending stop",
+                            "The app ended earlier before this robot confirmed its stop.");
+                    }
                 }
                 else
                 {
@@ -92,68 +116,14 @@ public sealed partial class SafetyController
         Interlocked.Increment(ref _linkSession);
         lock (_gate)
         {
-            var name = NameLocked();
-            var link = _link;
-            var active = link is { Profile.Commands: not CommandSupport.MonitorOnly } && _balancing;
-
-            // Said, never relied on: every stop the app owes is still owed.
-            var byItself = _firmware?.DeadMan is { } after
-                ? string.Create(CultureInfo.CurrentCulture, $" Its firmware stops by itself within {after.TotalSeconds:0} s without a command, and then it falls.")
-                : string.Empty;
-            _lost = link?.Bike;
-            _link = null;
-            _linkDownAt = _time.GetTimestamp();
-            _gainsState = GainsState.None;
-            _supervised = false;
-            _stopWatch = null;
-            EndRunLocked("link lost", "The Bluetooth link was lost.");
-            ResetFirmwareLocked(); // the next connection reads it again
-            if (_armed)
+            if (_link is { } held && HoldsThroughLocked)
             {
-                DisarmLocked("link lost");
-                _journal.Add(EventCategory.Safety, EventSeverity.Error, "Disarmed: connection lost while armed", reason);
-            }
-
-            _stopRequested = false;
-            _lossAlert = null;
-            var remade = _remade;
-            _remade = false;
-            _unanswered.RemoveAll(u => ReferenceEquals(u.Link, link));
-            var retry = _connection.AutoReconnect || remade ? " The app is reconnecting to send a stop." : string.Empty;
-            if (remade && !_stopConfirmed)
-            {
-                // Its own doing, and said as such: the robot's data still came, only its answers did not.
-                RaiseAlertLocked(AlertLevel.Critical, "No answer from the robot",
-                    byItself.Length > 0
-                        ? $"A frame got no answer for a second, so the stop may not have arrived.{byItself} Switch it off now. The app has closed the Bluetooth link and is making it again to send the stop."
-                        : $"A frame got no answer for a second, so the stop may not have arrived, and the {name} keeps its last command. Switch it off now. The app has closed the Bluetooth link and is making it again to send the stop.");
-            }
-            else if (active && _stopConfirmed)
-            {
-                // Started at its own button, or an acknowledged stop did not work.
-                OweStopLocked(link!);
-                _journal.Add(EventCategory.Safety, EventSeverity.Error, $"The {name} was still balancing when the link dropped", "a stop is owed");
-                RaiseAlertLocked(AlertLevel.Critical, "Connection lost while balancing",
-                    $"The {name} was still balancing in its last readings.{byItself} Switch it off now.{retry}");
-            }
-            else if (!_stopConfirmed)
-            {
-                RaiseAlertLocked(AlertLevel.Critical, "Connection lost while moving",
-                    byItself.Length > 0
-                        ? $"The {name} got no stop.{byItself} Switch it off now.{retry}"
-                        : $"The {name} keeps its last command. Switch it off now.{retry}");
+                EnterGapLocked(held, reason, _time.GetTimestamp());
             }
             else
             {
-                // Say only what is known. Nobody can see from here what it does now.
-                RaiseAlertLocked(AlertLevel.Warning, "Connection lost",
-                    $"The {name} {(_stopAcknowledged ? "acknowledged its last stop" : "was not moved by the app: it had sent it no drive command")}. If it is moving, switch it off.");
-            }
-
-            if (_connection.AutoReconnect || remade)
-            {
-                _lossAlert = _alert;
-                _lossText = _alert!.Message.Replace(retry, string.Empty, StringComparison.Ordinal);
+                _linkDownAt = _time.GetTimestamp();
+                LinkGoneLocked(_link, reason);
             }
 
             waiters = [.. _stopWaiters];
@@ -169,12 +139,106 @@ public sealed partial class SafetyController
         Notify();
     }
 
+    /// <summary>The link is lost, and a run that was on is over with it.</summary>
+    private void LinkGoneLocked(IBikeLink? link, string reason)
+    {
+        _link ??= link; // for the name in the messages, when the run went on for a while without it
+        var name = NameLocked();
+        var active = link is { Profile.Commands: not CommandSupport.MonitorOnly } && _balancing;
+        var alone = _gapWhy is not null; // the 63 s are over, or nobody waits for them
+
+        // Said, never relied on: every stop the app owes is still owed.
+        var byItself = _firmware switch
+        {
+            { HoldsWithoutLink: true, DeadMan: { } off } => alone
+                ? string.Create(CultureInfo.CurrentCulture, $" Its firmware switches its motors off {off.TotalSeconds:0} s after the last command, and then it falls.")
+                : string.Create(CultureInfo.CurrentCulture, $" Its firmware holds its place and balances on without a command; after {off.TotalSeconds:0} s its motors go off, and then it falls."),
+            { DeadMan: { } after } => string.Create(CultureInfo.CurrentCulture, $" Its firmware stops by itself within {after.TotalSeconds:0} s without a command, and then it falls."),
+            _ => string.Empty,
+        };
+        var holds = _firmware is { HoldsWithoutLink: true };
+        _lost = link?.Bike;
+        _link = null;
+        _gainsState = GainsState.None;
+        _supervised = false;
+        _stopWatch = null;
+        EndRunLocked("link lost", "The Bluetooth link was lost.");
+        ResetFirmwareLocked(); // the next connection reads it again
+        if (_armed)
+        {
+            DisarmLocked("link lost");
+            _journal.Add(EventCategory.Safety, EventSeverity.Error, "Disarmed: connection lost while armed", reason);
+        }
+
+        _stopRequested = false;
+        _lossAlert = null;
+        var remade = _remade || alone;
+        _remade = false;
+        _unanswered.RemoveAll(u => ReferenceEquals(u.Link, link));
+        var retry = _connection.AutoReconnect || remade ? " The app is reconnecting to send a stop." : string.Empty;
+        if (holds && !alone && !_stopConfirmed)
+        {
+            _connection.HurryUntil = _time.GetTimestamp() + Ticks(Devices.Unicycle.UnicycleFirmware.HoldsFor); // it stands until the stop comes
+        }
+
+        if (remade && !alone && !_stopConfirmed)
+        {
+            // Its own doing, and said as such: the robot's data still came, only its answers did not.
+            RaiseAlertLocked(AlertLevel.Critical, "No answer from the robot",
+                byItself.Length > 0
+                    ? $"A frame got no answer for a second, so the stop may not have arrived.{byItself} Switch it off now. The app has closed the Bluetooth link and is making it again to send the stop."
+                    : $"A frame got no answer for a second, so the stop may not have arrived, and the {name} keeps its last command. Switch it off now. The app has closed the Bluetooth link and is making it again to send the stop.");
+        }
+        else if (active && _stopConfirmed)
+        {
+            // Started at its own button, or an acknowledged stop did not work.
+            OweStopLocked(link!);
+            _journal.Add(EventCategory.Safety, EventSeverity.Error, $"The {name} was still balancing when the link dropped", "a stop is owed");
+            RaiseAlertLocked(AlertLevel.Critical, "Connection lost while balancing",
+                $"The {name} was still balancing in its last readings.{byItself} Switch it off now.{retry}");
+        }
+        else if (!_stopConfirmed)
+        {
+            RaiseAlertLocked(AlertLevel.Critical, "Connection lost while moving",
+                byItself.Length > 0
+                    ? $"The {name} got no stop.{byItself} Switch it off now.{retry}"
+                    : $"The {name} keeps its last command. Switch it off now.{retry}");
+        }
+        else
+        {
+            // Say only what is known. Nobody can see from here what it does now.
+            RaiseAlertLocked(AlertLevel.Warning, "Connection lost",
+                $"The {name} {(_stopAcknowledged ? "acknowledged its last stop" : "was not moved by the app: it had sent it no drive command")}. If it is moving, switch it off.");
+        }
+
+        if (_connection.AutoReconnect || remade)
+        {
+            _lossAlert = _alert;
+            _lossText = _alert!.Message.Replace(retry, string.Empty, StringComparison.Ordinal);
+        }
+    }
+
     /// <summary>The app gave up, or was told to stop trying: the message may not promise a reconnect any more.</summary>
     private void OnConnectionChanged(object? sender, EventArgs e)
     {
         if (_connection.Phase is not (ConnectionPhase.Lost or ConnectionPhase.Idle))
         {
             return;
+        }
+
+        var over = false;
+        lock (_gate)
+        {
+            if (_gap is { BackAt: null } gap && _link is null)
+            {
+                over = true;
+                GapOverLocked(gap, "The app no longer tried to connect again.", "no longer connecting");
+            }
+        }
+
+        if (over)
+        {
+            RaiseRunEvents();
         }
 
         lock (_gate)
@@ -207,7 +271,7 @@ public sealed partial class SafetyController
             lock (_gate)
             {
                 owed = !_stopConfirmed && _owedTo is { IsSimulated: false } bike
-                    ? new OwedStop(bike.Name, bike.Profile.Id, _owedSince)
+                    ? new OwedStop(bike.Name, bike.Profile.Id, _owedSince, Holds: HoldsThroughLocked || _foundAt is not null)
                     : _earlier;
             }
 

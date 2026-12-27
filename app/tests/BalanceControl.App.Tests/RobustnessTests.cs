@@ -100,7 +100,7 @@ public sealed class RobustnessTests : IDisposable
 
     [Fact]
     public void The_marker_never_holds_an_address() =>
-        Assert.Equal(["Name", "ProfileId", "Since"], typeof(OwedStop).GetProperties().Select(p => p.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(["Holds", "Name", "ProfileId", "Since"], typeof(OwedStop).GetProperties().Select(p => p.Name).Order(StringComparer.Ordinal));
 
     [Fact]
     public void Only_one_program_gets_a_robot()

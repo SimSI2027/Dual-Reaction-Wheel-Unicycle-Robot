@@ -62,6 +62,7 @@ public sealed class ConnectionManager : IAsyncDisposable
     private long _packetFailures;
     private long? _remadeAt;
     private TimeSpan _remakePause;
+    private CancellationTokenSource? _pause; // the wait before the next attempt
 
     public ConnectionManager(
         ITransportProvider transports,
@@ -118,6 +119,16 @@ public sealed class ConnectionManager : IAsyncDisposable
     /// decides how long that takes, so reconnecting does not give up after <see cref="ReconnectWindow"/>.
     /// </summary>
     public bool KeepReconnecting { get; set; }
+
+    /// <summary>
+    /// Set by the safety controller while a robot holds its place without a link (open firmware 2.9.1 on): until this moment the app connects again
+    /// whatever <see cref="AutoReconnect"/> says, with <see cref="HurryInterval"/> between two attempts.
+    /// </summary>
+    internal long? HurryUntil { get; set; }
+
+    internal static readonly TimeSpan HurryInterval = TimeSpan.FromMilliseconds(200);
+
+    private bool Hurries => HurryUntil is { } until && _time.GetTimestamp() < until;
 
     public int? Mtu => _link?.Mtu;
 
@@ -466,7 +477,21 @@ public sealed class ConnectionManager : IAsyncDisposable
     /// every later one back for 30 s). It is closed and made again, whatever <see cref="AutoReconnect"/> says: only a new connection has
     /// a free line, and a stop may be owed. In every other respect this is a lost link.
     /// </summary>
-    internal void Remake(IBikeLink link, string reason) => Lost(link, reason, remake: true);
+    /// <param name="stayAway">Closed on purpose: not connected again before this has passed, or until <see cref="CutPause"/>.</param>
+    internal void Remake(IBikeLink link, string reason, TimeSpan? stayAway = null) => Lost(link, reason, remake: true, stayAway);
+
+    /// <summary>Ends a pause before the next attempt: a stop is waiting for the link.</summary>
+    internal void CutPause()
+    {
+        try
+        {
+            Volatile.Read(ref _pause)?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // It was over already.
+        }
+    }
 
     private void OnLost(object? sender, ConnectionLostEventArgs e)
     {
@@ -476,7 +501,7 @@ public sealed class ConnectionManager : IAsyncDisposable
         }
     }
 
-    private void Lost(IBikeLink link, string why, bool remake)
+    private void Lost(IBikeLink link, string why, bool remake, TimeSpan? stayAway = null)
     {
         var e = new ConnectionLostEventArgs(why);
         var pause = TimeSpan.Zero;
@@ -489,7 +514,11 @@ public sealed class ConnectionManager : IAsyncDisposable
 
             _link = null;
             LinkUpAt = null;
-            if (remake)
+            if (stayAway is { } chosen)
+            {
+                pause = chosen;
+            }
+            else if (remake)
             {
                 var now = _time.GetTimestamp();
                 var again = _remadeAt is { } last && _time.GetElapsedTime(last, now) < RemakeMemory;
@@ -507,7 +536,7 @@ public sealed class ConnectionManager : IAsyncDisposable
         _journal.Add(EventCategory.Connection, EventSeverity.Error, remake ? "Link closed by the app, to make it again" : "Connection lost",
             remake ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{e.Reason}; connecting again in {pause.TotalSeconds:0.0} s") : e.Reason);
         LinkDown?.Invoke(this, e.Reason);
-        if ((AutoReconnect || remake) && Bike is { } bike)
+        if ((AutoReconnect || remake || Hurries) && Bike is { } bike)
         {
             var cts = new CancellationTokenSource();
             var previous = Interlocked.Exchange(ref _reconnect, cts);
@@ -527,13 +556,22 @@ public sealed class ConnectionManager : IAsyncDisposable
         SetPhase(ConnectionPhase.Reconnecting, first > TimeSpan.Zero ? "The app closed the link to make it again. Reconnecting…" : "Connection lost. Reconnecting…");
         if (first > TimeSpan.Zero)
         {
+            using var pause = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            Volatile.Write(ref _pause, pause);
             try
             {
-                await Task.Delay(first, _time, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(first, _time, pause.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
-                return;
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+            }
+            finally
+            {
+                Interlocked.CompareExchange(ref _pause, null, pause);
             }
         }
 
@@ -542,7 +580,7 @@ public sealed class ConnectionManager : IAsyncDisposable
         var extended = false;
         while (!cancellationToken.IsCancellationRequested)
         {
-            if (_time.GetElapsedTime(start) >= ReconnectWindow)
+            if (_time.GetElapsedTime(start) >= ReconnectWindow && !Hurries)
             {
                 var stopOwed = StopOwed?.Invoke() == true;
                 if (!stopOwed && !KeepReconnecting)
@@ -589,7 +627,7 @@ public sealed class ConnectionManager : IAsyncDisposable
 
             try
             {
-                await Task.Delay(RetryInterval, _time, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(Hurries && HurryInterval < RetryInterval ? HurryInterval : RetryInterval, _time, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {

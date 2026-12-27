@@ -58,6 +58,12 @@ public static class UnicycleFirmware
     /// <summary>2.5.0 on: it is coming home; from 2.7.0 on also: it drives by distance.</summary>
     public const int FlagHoming = 16384;
 
+    /// <summary>
+    /// 2.9.1 on (SF-6): the link was lost in this run; it ended what it was doing, holds its place and balances on. Up until 5 s after the first
+    /// frame of the next connection, and gone with the end of the run: it proves that the run the app left is still on.
+    /// </summary>
+    public const int FlagLinkHeld = 32768;
+
     /// <summary>The start was refused because the firmware is on trial.</summary>
     public const int ReasonNotConfirmed = 28;
 
@@ -82,8 +88,18 @@ public static class UnicycleFirmware
     /// <summary>The first open firmware with <see cref="ShortDeadMan"/>, and with the wide start (firmware-spec SF-13, F6).</summary>
     public const int FirstWithShortDeadMan = 220;
 
-    /// <summary>How long this version goes on without a command.</summary>
-    public static TimeSpan DeadManOf(int version) => version / 100 == OpenMajor && version >= FirstWithShortDeadMan ? ShortDeadMan : DeadMan;
+    /// <summary>
+    /// 2.9.1 on (SF-6, the owner's approval of 2026-12-26): a lost link no longer drops the robot. After <see cref="ShortDeadMan"/> without a frame
+    /// it ends its order and holds its place; only after this long do its motors go off.
+    /// </summary>
+    public static readonly TimeSpan HoldsFor = TimeSpan.FromSeconds(63);
+
+    /// <summary>The first open firmware that holds its place without a link.</summary>
+    public const int FirstThatHolds = 291;
+
+    /// <summary>How long this version goes on without a command until it switches its motors off.</summary>
+    public static TimeSpan DeadManOf(int version) => version / 100 != OpenMajor || version < FirstWithShortDeadMan ? DeadMan
+        : version >= FirstThatHolds ? HoldsFor : ShortDeadMan;
 
     /// <summary>The calibration averages this long.</summary>
     public static readonly TimeSpan CalibrationTime = TimeSpan.FromSeconds(5);
@@ -175,6 +191,7 @@ public static class UnicycleFirmware
             WaitsToStart = open && v[2] >= FirstThatWaits,
             ComesHome = open && v[2] >= FirstThatComesHome,
             DrivesByDistance = open && v[2] >= FirstThatDrivesByDistance,
+            HoldsWithoutLink = open && v[2] >= FirstThatHolds,
             CalibrationTime = open ? OpenCalibrationTime : CalibrationTime,
             WheelLimits = open ? (v[2] >= FirstWithHigherLimits ? OpenLimits : Open200Limits) : known ? ReworkedLimits : [],
             DriveLimits = known ? ReworkedDriveLimits : [],
@@ -233,7 +250,8 @@ public static class UnicycleFirmware
         20 when open && version >= FirstThatWaits => "start not taken: for 10 seconds it was never where it could be caught (within 5° of its zeros, by where it was heading)",
         21 when open && version >= FirstThatWaits => "start not taken: for 10 seconds it moved too fast to be caught (40° a second or more)",
         22 when open && version >= FirstThatWaits => "start not taken: for 10 seconds a wheel was turning",
-        7 when open && version >= 220 => "no command arrived for 1 second (its dead-man)",
+        7 when open && version >= FirstThatHolds => "no command arrived for 63 seconds: it held its place that long without a link (its dead-man)",
+        7 when open && version >= FirstWithShortDeadMan => "no command arrived for 1 second (its dead-man)",
         20 when open => "start refused: it was more than 2° from its zeros sideways, or more than 3° front to back",
         21 when open => "start refused: it was still moving (1.5° or more in the last half second, or faster than 7° a second)",
         11 when open => "it was held at the start: its body did not answer its wheels, or a reaction wheel reached 60 in the first 2 seconds",
@@ -311,5 +329,6 @@ public static class UnicycleFirmware
         (FlagWentBack, "it went back to its previous firmware"),
         (FlagBumped, "a drive ended by itself: a wall, or the reaction wheels were used up"),
         (FlagHoming, "it is coming home, or drives by distance"),
+        (FlagLinkHeld, "the link was lost: it ended its order and holds its place"),
     ];
 }

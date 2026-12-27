@@ -27,10 +27,10 @@ public sealed record ReadinessRow(string Title, string Detail, bool Passed)
 
 public sealed partial class ModeOption : ObservableObject
 {
-    public ModeOption(ModeInfo info)
+    public ModeOption(ModeInfo info, IReadOnlyList<string>? more = null)
     {
         Info = info;
-        Checklist = [.. info.Checklist.Select(t => new CheckItem(t))];
+        Checklist = [.. info.Checklist.Concat(more ?? []).Select(t => new CheckItem(t))];
     }
 
     public ModeInfo Info { get; }
@@ -65,7 +65,7 @@ public sealed partial class ArmDialogViewModel : ObservableObject, IDisposable
             ? $"Where is the {profile.ShortName}? The safety checks depend on it. Nothing moves until you press a direction."
             : $"Confirm each point, next to the {profile.ShortName}. Nothing is sent until you press Start.";
         _linkSession = safety.LinkSession;
-        Modes = [.. profile.Modes.Select(m => new ModeOption(m))];
+        Modes = [.. profile.Modes.Select(m => new ModeOption(m, profile.Balance is null ? null : safety.ExtraChecklist))];
         foreach (var mode in Modes)
         {
             mode.PropertyChanged += (s, e) =>

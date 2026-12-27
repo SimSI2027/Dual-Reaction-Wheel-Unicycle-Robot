@@ -37,8 +37,12 @@ public sealed partial class SafetyController
 
     private bool DrivesByDistanceLocked => _openFirmware && _firmware is { OpenCommands: true, DrivesByDistance: true };
 
-    private void BeginDistanceLocked(int quarters, long now) =>
-        _distance = (quarters, 0, now, now, _telemetry.Snapshot().Told.Drives, false);
+    private void BeginDistanceLocked(int quarters, long now)
+    {
+        var snapshot = _telemetry.Snapshot();
+        _distance = (quarters, 0, now, now, snapshot.Told.Drives, false);
+        _driveFrom = snapshot.Home is { Ahead: { } ahead, Left: { } left, Course: { } course } ? (ahead, left, course) : null;
+    }
 
     /// <summary>In a run, in place of a "released": the frame, and the wait for the end of the drive.</summary>
     private (IBikeLink Link, DriveFrame Frame, string Reason)? EvaluateDistanceLocked(IBikeLink link, long now, TelemetrySnapshot snapshot, DriveCommand desired)
@@ -128,6 +132,7 @@ public sealed partial class SafetyController
             (told.Learnt, told.Learnings > _toldBefore.Learnings),
             (told.Touch, told.Touches > _toldBefore.Touches),
             (told.Drive, told.Drives > _toldBefore.Drives),
+            (told.LinkBack.Last, told.LinkBack.Count > _toldBefore.LinkBack.Count),
         })
         {
             if (news && note is not null)
