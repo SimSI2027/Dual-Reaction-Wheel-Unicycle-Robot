@@ -298,22 +298,20 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
 #define TAKE_UP_MOST   900.0f         /* PWM, whatever happens */
 #define BELT_TIGHT     1.18f           /* counts from its end the gap counts as closed */
 
-/* 2.9.1 (F14): the crossing comes on gently. The gap is crossed with TAKE_UP_START and more, whatever the law asked for above TAKE_UP_LEAST, and until
-   2.9.0 that command came on at the belt setting's 380 PWM a tick: at once. The body feels the motor start (the spring between them, 17 to 22 Hz), tips the
-   other way by a few tenths of a degree, the law asks the other way after 6 to 10 ticks and the motor is sent back as hard: to and fro 11 to 16 times a
-   second, the shake of flights 1 to 4 (16 % of flight 4's seconds; simulated: 3 % on ordinary robots, 27 to 43 % on those whose drive breaks away easily).
-   Now the crossing's command rises by TAKE_UP_RISES a tick while the body leans less than TAKE_UP_SOFT from its target, by TAKE_UP_MORE faster for each
-   degree beyond, and at the belt setting's pace from 1.5 deg on: a body that leans in earnest (a balance point that moved, a wall, a push) is caught as
-   fast as ever. */
-#ifndef TAKE_UP_RISES
-#define TAKE_UP_RISES  120.0f          /* PWM a tick; 90: the estimate of the balance point suffers (M11), 135: 5 of 18 miss home (M22), 150: 4 % of the easy drives' seconds still shake, 200: 18 % */
-#endif
-#ifndef TAKE_UP_SOFT
-#define TAKE_UP_SOFT   0.75f           /* deg; 1.0 (to 2.0): one robot more of 18 rolls 0.67 m on its way home when its balance point moves (M22); 0.6 (to 1.2): M9 and M22 */
-#endif
-#ifndef TAKE_UP_MORE
-#define TAKE_UP_MORE   347.0f          /* PWM a tick more for each degree beyond that: the belt setting's full pace from 1.5 deg on */
-#endif
+/* 2.9.1 (F14): a crossing that goes to and fro comes on gently. The gap is crossed with TAKE_UP_START and more, whatever the law asked for above
+   TAKE_UP_LEAST, and that command comes on at the belt setting's 380 PWM a tick: at once. The body feels the motor start (the spring between them, 17 to
+   22 Hz), tips the other way by a few tenths of a degree, the law asks the other way after 6 to 10 ticks and the motor is sent back as hard: to and fro
+   11 to 16 times a second, the shake of flights 1 to 4 (16 % of flight 4's seconds; simulated: 3 % on ordinary robots, 27 to 43 % on those whose drive
+   breaks away easily). The law now counts its crossings to and fro (more than RELAY_FLIPS with a memory of RELAY_TICKS: no balancing does that, the
+   relay does), and for RELAY_HOLDS ticks from then on the crossing's command rises by TAKE_UP_RISES a tick. Not within WALL_NEAR ticks of a wall that
+   was felt: there the hard crossing is what catches the body.
+   A crossing that is always gentle takes the shake as well and loosens every stand: the wheel rocks 0.8 cm for 0.5, turns wait for it, and of 100 quarter
+   turns 74 are clean where 87 were. This way 83 are (480 simulated flights on robots no choice was made on; F14-LOG, part 2). */
+#define RELAY_FLIPS    4.0f            /* crossings to and fro ... */
+#define RELAY_TICKS    100.0f          /* ... each forgotten at this pace */
+#define RELAY_HOLDS    1000u           /* ticks */
+#define WALL_NEAR      4000u           /* ticks; 2000, 1200 and 400 lose 7 more of 288 wall runs to falls, and the shake at a wall stays as it was */
+#define TAKE_UP_RISES  120.0f          /* PWM a tick */
 
 /* ---- standing calmly (2.1.0; S30-LOG, C3): less damping, a little more on the lean, and a gentler way through the slack. The wheel sticks and slips less;
    a hard push is caught as before, because leaning or tipping faster brings the full law back at once. Not in a turn by angle. ---- */
@@ -406,6 +404,9 @@ static struct {
     float rocked;                  /* counts rolled for a turn of variant 2, to be rolled back */
     bool  rock_on;
     float curve_lean;              /* deg of lean into a curve */
+    float took, flips;             /* 2.9.1: which way the gap was last crossed, and how often to and fro of late (RELAY_TICKS) */
+    uint16_t relay;                /* ticks the crossing still comes on gently */
+    uint16_t wall_near;            /* ticks until a wall that was felt is forgotten for that */
     float want_opposed;            /* for the black box */
     uint8_t moment, note;
     float note_a, note_b;
@@ -1450,9 +1451,15 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     const float rolling = c.moved_age < FRICTION_TICKS ? friction * c.moved : 0.0f; /* standing still it gets none: the kick is for that */
     const float loose = 0.5f * slack - dir * c.gap;
     bool crossing = false;
+    /* 2.9.1: a crossing that goes to and fro (see RELAY_FLIPS) */
+    if (c.bumped) { c.wall_near = WALL_NEAR; } else if (c.wall_near > 0u) { c.wall_near--; }
+    c.flips *= 1.0f - 1.0f / RELAY_TICKS;
+    if (c.flips > RELAY_FLIPS) { c.relay = RELAY_HOLDS; } else if (c.relay > 0u) { c.relay--; }
     if (loose > BELT_TIGHT && fabsf(push) > TAKE_UP_LEAST && c.touch == 0u) {
         c.kick_tick = 0;
         crossing = true;
+        if (c.took * dir < 0.0f) { c.flips += 1.0f; }
+        c.took = dir;
         u = take_up(push, v->drive);
         asked = 0.0f; /* nothing of this reaches the body */
     } else {
@@ -1465,9 +1472,8 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     control_debug[0] = push; control_debug[1] = u; control_debug[2] = c.gap; control_debug[3] = c.firm; control_debug[4] = c.wheel; control_debug[5] = lean;
     control_debug[6] = rate; control_debug[7] = c.position; control_debug[8] = (float)c.kick_tick; control_debug[9] = asked; control_debug[10] = c.kick; control_debug[11] = c.pitch_trim;
 #endif
-    /* 2.9.1: the crossing comes on gently while the body is near its target (TAKE_UP_RISES) */
-    const float off = fabsf(lean), gently = fminf(step, TAKE_UP_RISES);
-    const float rises = !crossing ? step : fminf(step, gently + TAKE_UP_MORE * fmaxf(0.0f, off - TAKE_UP_SOFT));
+    const bool gently = crossing && c.relay > 0u && c.wall_near == 0u;
+    const float rises = gently ? fminf(step, TAKE_UP_RISES) : step;
     c.drive = clampf(towards(c.drive, u, rises), limit);
     const bool own = asked != 0.0f && c.kick_tick == 0; /* the law's own push, not a kick or the belt's take-up */
     const float lacks = own ? u - c.drive : 0.0f;

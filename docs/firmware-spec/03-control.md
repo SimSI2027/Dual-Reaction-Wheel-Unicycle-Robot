@@ -333,13 +333,13 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   run begins with (the angle from the zero, at most 1°) is taken in full only from a body that is held still (tipping front to back no faster than 5 °/s), less the faster it tips, and
   none of it from 15 °/s on. A trim that began with the passing angle sent the drive wheel 7 cm to and fro after the hands.
 
-- **CT-29 The belt's slack is crossed gently while the body is near its target.** *(2.9.1, F14; `docs/firmware/F14-LOG.md`, part 2.)* The crossing of
-  the slack (CT-13) is commanded with 528 PWM and more whatever the law asked for, and until 2.9.0 that command came on at the belt setting's pace
-  (H, 380 PWM a tick): at once. The body feels the motor start, tips the other way, the law asks the other way 6 to 10 ticks later, and the motor is
-  sent back as hard: the to and fro at 11 to 16 Hz of flights 1 to 4 (16 % of flight 4's seconds). Now the crossing's command rises by 120 PWM a tick
-  while the body leans less than 0.75° from its target, by 347 more for each degree beyond, never faster than H. Simulated on robots no choice was
-  made on: 3.3 % of the seconds shook, now 0.4 %; with a drive that breaks away easily 27 %, now 0.8 %. The stand is a little looser for it (the
-  wheel 0.8 cm to and fro where it was 0.5).
+- **CT-29 A crossing of the belt's slack that goes to and fro comes on gently.** *(2.9.1, F14; `docs/firmware/F14-LOG.md`, part 2.)* The crossing of
+  the slack (CT-13) is commanded with 528 PWM and more whatever the law asked for, and that command comes on at the belt setting's pace (H, 380 PWM a
+  tick): at once. The body feels the motor start, tips the other way, the law asks the other way 6 to 10 ticks later, and the motor is sent back as
+  hard: the to and fro at 11 to 16 Hz of flights 1 to 4 (16 % of flight 4's seconds). The law counts its crossings to and fro, each forgotten with a
+  time constant of 0.5 s; above four, and for 5 s after, the crossing's command rises by 120 PWM a tick, never faster than H. Not within 20 s of a
+  wall that was felt (flag 4096): there the hard crossing catches the body. Simulated on robots no choice was made on: 11.6 % of the seconds shook,
+  now 1.6 %, and 0.1 % away from walls on ordinary robots; 84 quarter turns in a hundred are clean where 87 were.
 
 ## Soft start
 

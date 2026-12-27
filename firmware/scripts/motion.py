@@ -105,6 +105,9 @@ def flight_robot(number: int, floor: float = FLOOR, reach: float = REACH, counts
     elif worse == "slippery":
         patch[0] *= 0.65                                     # what the tyre holds about the vertical
         p["side"]["patch"] = patch
+    elif worse == "grippy":                                  # F14: a tyre that takes more of a sweep, as flight 4's floor did (a quarter turn on the spot cost 96 of
+        patch[0] *= 1.25                                     # A + B where flight 3's cost 77): the half turns that run out of wheel
+        p["side"]["patch"] = patch
     elif worse in ("warm", "low"):                           # F14: motors that give less for the same command: warm (0.85), or on a battery at 22.7 V (0.92; room.py
         less = 0.85 if worse == "warm" else 0.92             # tells the firmware that voltage). The drive's speed and push for a command, the reaction wheels' push and brake
         for key in ("kv", "c", "cu"):
@@ -303,7 +306,8 @@ def _lap(rest: float | None, way: int = 1) -> list[dict]:
     (F11): with the gyro's scale off by 1.5 per cent a half turn is 2.7 deg short or long, the leg back runs that much askew, and laps that all turn
     the same way first put 4 cm to the same side each time; laps that take turns put them to both sides."""
     pause = [] if rest is None else [{"stand": rest}]
-    return [{"dist": LAP}, *pause, {"turn": 180 * way}, {"dist": LAP}, *pause, {"turn": -180 * way}, {"mark": "lap"}]
+    back = 180 if os.environ.get("LAP_SAME") else -180       # F14, a study: both half turns of a lap the same way (LAP_WAYS=1: all to the left)
+    return [{"dist": LAP}, *pause, {"turn": 180 * way}, {"dist": LAP}, *pause, {"turn": back * way}, {"mark": "lap"}]
 
 
 FLIGHT4 = {

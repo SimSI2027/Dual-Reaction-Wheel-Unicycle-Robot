@@ -11,6 +11,7 @@ Every robot has hands like the owner's (room.raise_up). The classes, one at a ti
   low battery      22.7 V: the firmware reads it, and every motor gives 8 % less
   warm motors      every motor gives 15 % less, and nothing tells the firmware
   slippery floor   the tyre holds 0.65 of what it held about the vertical
+  grippy floor     the tyre takes 1.25 times as much of a sweep, as flight 4's floor did (the half turns that run out of wheel)
   turning hands    the hands turn the body at 10 to 30 deg/s as they let go
   lost links       the link is lost three times in a run, for 1.5 to 20 s, one time in three in the first 3 s after the hands
 
@@ -42,7 +43,7 @@ FW = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(FW / "scripts"), str(FW / "tests" / "model"), str(FW / "tests")]
 
 CLASSES = {"plain": {}, "shaky": {"ROBOT_WORSE": "shaky"}, "worn belt": {"ROBOT_WORSE": "play"}, "low battery": {"ROBOT_WORSE": "low"}, "warm motors": {"ROBOT_WORSE": "warm"},
-           "slippery floor": {"ROBOT_WORSE": "slippery"}, "turning hands": {"ROOM_HANDS_TURN": "1"}, "lost links": {"ROOM_LINK_LOST": "3"}}
+           "slippery floor": {"ROBOT_WORSE": "slippery"}, "grippy floor": {"ROBOT_WORSE": "grippy"}, "turning hands": {"ROOM_HANDS_TURN": "1"}, "lost links": {"ROOM_LINK_LOST": "3"}}
 TURNING, HOMING, BUMPED = 32, 16384, 4096
 
 

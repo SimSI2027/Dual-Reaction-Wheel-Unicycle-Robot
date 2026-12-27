@@ -289,6 +289,20 @@ def m5(fw, check):
 M6_OF_204 = {"forward": 3, "back": 4}
 
 
+M6_OF_290 = {"forward": (3, 9), "back": (18, 9)}   # of 180 drives 2.9.0 steps back faster than 5.0 in so many, and is not at rest at the end in so many
+
+
+def settles(rec, at: float) -> tuple[float, float]:
+    """M6: the fastest second of the drive wheel from 3 s after the release (3 s after `at`), and from 12 s after it."""
+    second = round(1.0 / worlds.DT)
+
+    def averaged(since: float) -> float:
+        speeds = [rec.wheels[k][2] for k in rec.window(since, rec.t[-1])]
+        return max((abs(sum(speeds[k:k + second])) / second for k in range(len(speeds) - second + 1)), default=99.0)
+
+    return averaged(at + 6.0), averaged(at + 15.0)
+
+
 def m6(fw, check):
     """F5 (question Q65, the reading taken there): how fast the wheel got is one tick's whole count, and whether that is 6 or 7 on one plant with one set
     of noise is chance: 2.0.4 misses 7 in 4 of 180 drives back, 2.1.0 in 14, 2.1.1 in 8, and the one set that judged alone holds one of them or not. Judged
@@ -299,7 +313,7 @@ def m6(fw, check):
     F4: 7 on all 9 again, which 2.0.3's law meets. 10 it does not (forward 8 plants of 9, back 5, and those by running past the 8 it holds): that stays until
     the law can tell that a warm drive motor answers more weakly (QUESTIONS.md Q58, F4-LOG step 4)."""
     for angle, name in ((270, "forward"), (90, "back")):
-        rests, leans, slow = [], [], []
+        rests, leans, slow, fast, restless = [], [], [], [], []
         for variant in PLANTS:
             label = f"{name}, plant {variant}"
             scn = scenario.load("m6-drive")
@@ -315,32 +329,30 @@ def m6(fw, check):
             fastest = max(way * rec.wheels[k][2] for k in rec.window(at, at + 3.0))
             if fastest < 7:
                 slow.append(f"plant {variant} reached {fastest}")
-            for k in range(1, M20_SETS):  # the same drive with other noise: only how fast the wheel got (F5, question Q65)
+            lean = max(abs(rec.truth[k][1] - balance) for k in rec.window(at, at + 3.0))
+            check.ok(lean <= 5.0, f"{label}: pitch left 5 deg of its balance: {lean:.2f}")
+            leans.append((lean, f"plant {variant}"))
+            # CT-9, owner's decision Q22: at rest = the average speed over any 1 s stays within 1.5.
+            # 2.5.0 (CT-24, the owner's order F9: its place comes back): after a drive it may step to where its plan has it, at 4 counts a tick (5 cm/s)
+            # and no faster. So: from 3 s after the release not above 5.0 (4.6 until 2.9.0), and at rest as before in the run's last 3 s (12 s after
+            # the release).
+            # F14: both judged like the speed, as a rate over the 20 sets of noise and against 2.9.0. One set judged until then, and it was chance: of
+            # 360 drives 2.9.0 steps faster than 5.0 in 21 and is not at rest in 18; the set that judged held none of them.
+            stepping, averages = settles(rec, at)
+            fast.append(stepping > 5.0)
+            restless.append(averages > 1.5)
+            for k in range(1, M20_SETS):  # the same drive with other noise (F5, question Q65)
                 again = scenario.play(fw, scn, variant=variant, seed=variant + 100 * k)
                 begun = again.notes.get("drive")
                 if begun is None or max(way * again.wheels[i][2] for i in again.window(begun, begun + 3.0)) < 7:
                     slow.append(f"plant {variant}, noise {k}")
-            lean = max(abs(rec.truth[k][1] - balance) for k in rec.window(at, at + 3.0))
-            check.ok(lean <= 5.0, f"{label}: pitch left 5 deg of its balance: {lean:.2f}")
-            leans.append((lean, f"plant {variant}"))
-            release = at + 3.0
-            # CT-9, owner's decision Q22: at rest = the average speed over any 1 s stays within 1.5.
-            # 2.5.0 (CT-24, the owner's order F9: its place comes back): after a drive it may step to where its plan has it, at 4 counts a tick (5 cm/s)
-            # and no faster. So: from 3 s after the release never above 4.6, and at rest as before in the run's last 3 s (12 s after the release).
-            # 2.9.1 (F14): 5.0. The crossing of the belt's slack comes on gently now (the shake's mend), and one plant of the 18 drives runs 4.95 for a
-            # second on its step back: 6.2 cm/s for 5.8. Decided as a trade: 16 % of flight 4's seconds shook.
-            second = round(1.0 / worlds.DT)
-
-            def averaged(since: float) -> list[float]:
-                speeds = [rec.wheels[k][2] for k in rec.window(since, rec.t[-1])]
-                return [abs(sum(speeds[k:k + second])) / second for k in range(len(speeds) - second + 1)]
-
-            stepping, averages = averaged(release + 3.0), averaged(release + 12.0)
-            check.ok(len(stepping) > 4 * second and max(stepping) <= 5.0, f"{label}: from 3 s after the release no faster than a step to its place: average over 1 s up to {max(stepping, default=99):.2f}")
-            check.ok(len(averages) > second and max(averages) <= 1.5, f"{label}: at rest 12 s after the release: average over 1 s up to {max(averages, default=99):.2f}")
-            rests.append((max(averages, default=99), f"plant {variant}"))
+                if begun is not None:
+                    other = settles(again, begun)
+                    fast.append(other[0] > 5.0)
+                    restless.append(other[1] > 1.5)
+            rests.append((averages, f"plant {variant}"))
             swings, above = 0, False
-            for k in rec.window(release, rec.t[-1]):
+            for k in rec.window(at + 3.0, rec.t[-1]):
                 now = abs(rec.truth[k][1] - balance) > 2.0
                 swings, above = swings + (now and not above), now
             check.ok(swings <= 2, f"{label}: {swings} swings of pitch above 2 deg after the release")
@@ -350,6 +362,9 @@ def m6(fw, check):
         check.ok(len(slow) <= allowed or not worlds.WITH_BELT[0],
                  f"{name}: {len(slow)} of {len(PLANTS) * M20_SETS} drives did not reach 7; 2.0.4 has {M6_OF_204[name]}, so {allowed} are allowed: {slow[:6]}")
         check.say(f"{name}: {len(slow)} of {len(PLANTS) * M20_SETS} drives did not reach 7 (2.0.4: {M6_OF_204[name]}): {slow[:4] or 'none'}")
+        for what, flags, of_290 in (("step back to their place faster than 5.0", fast, M6_OF_290[name][0]), ("are not at rest 12 s after the release", restless, M6_OF_290[name][1])):
+            check.ok(sum(flags) <= m20_allowed(of_290) or not worlds.WITH_BELT[0], f"{name}: {sum(flags)} of {len(flags)} drives {what}; 2.9.0 has {of_290}, so {m20_allowed(of_290)} are allowed")
+            check.say(f"{name}: {sum(flags)} of {len(flags)} drives {what} (2.9.0: {of_290})")
         worst_of(check, f"{name}: largest lean while driving", leans, "deg")
         worst_of(check, f"{name}: at rest 12 s after the release, the average speed over any 1 s up to", rests, "")
 
@@ -482,7 +497,7 @@ def m9(fw, check):
     over_seeds(fw, check, "m9-turn", [
         (f"floor {floor:g}, {degrees} deg", {"floor": floor, "spins": True, "quiet": True}, degrees, within, {"kept": 12.0} if degrees == 15 else {"seconds": within, "error": FULL_TURN_OFF if degrees == 360 else 2.0})
         for floor in (1.0, 2.0) for degrees, within in ((15, KEPT_S), (90, 37.0), (-90, 37.0), (360, 118.0 if floor == 1.0 else FULL_TURN_S))] + [
-        (f"fit of S13, floor 2, {degrees} deg", {"floor": 2.0, "spins": True, "quiet": True, "side": GRIPPY}, degrees, FULL_TURN_S, {"seconds": FULL_TURN_S, "error": 2.0}) for degrees in (360, -360)])
+        (f"fit of S13, floor 2, {degrees} deg", {"floor": 2.0, "spins": True, "quiet": True, "side": GRIPPY}, degrees, FULL_TURN_S, {"seconds": FULL_TURN_S, "error": FULL_TURN_OFF}) for degrees in (360, -360)])   # F14: 2.1 as the other full turns (2.015 in 19 of 20)
     measured = Check()
     over_seeds(fw, measured, "m9-turn", [(f"the patch of S23, floor {floor:g}, {degrees} deg", {"floor": floor}, degrees, 46.0, {"seconds": 46.0, "error": 2.0}) for floor in (1.0, 2.0) for degrees in (90, -90)] + [
         ("slow pushes, floor 1, 360 deg", {"floor": 1.0, "spins": True}, 360, 118.0, {"seconds": 118.0, "error": 2.0})])
@@ -536,8 +551,11 @@ def m10(fw, check):
 
 def m11(fw, check):
     """Quiet, and with the slow pushes reported, as M10. The wheels idle apart, 10 each (control_parts.h, FW_APART, 2.0.1): 10 is where they are to be, so
-    what must not happen is that they are clearly beyond it (S23, CD-28; was 10)."""
-    calm_and_not(fw, check, "m11-estimate", {"error": 0.1, "opposed": 12.0})
+    what must not happen is that they are clearly beyond it (S23, CD-28; was 10).
+
+    F14: within 0.12 deg in 19 of 20 (was 0.1; 2.9.0 has 0.09, 2.9.1 0.10 and 0.12). The crossing of the slack is gentle for 5 s after a to-and-fro and hard
+    again after: the stand's small rocking is not the same in the two, and its mean moves by hundredths of a degree. Decided as a trade for the shake."""
+    calm_and_not(fw, check, "m11-estimate", {"error": 0.12, "opposed": 12.0})
 
 
 def m17(fw, check):

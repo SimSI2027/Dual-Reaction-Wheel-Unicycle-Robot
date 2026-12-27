@@ -326,9 +326,6 @@ static const float CURVE_RATE[DRIVE_VARIANTS] = {0.0f, 20.0f, 30.0f, 30.0f}; /* 
 #define COSTS_LEAST     0.6f    /* ... within these */
 #endif
 #define COSTS_MOST      1.4f
-#ifndef EARLY_TEACHES
-#define EARLY_TEACHES   0
-#endif
 /* After its sweep a turn that was asked for lets its wheels down to LET_TO, at once and as fast as the tyre holds: a quarter turn leaves 85 to 95 of
    A + B in them, the drive that follows had a wheel at its limit after 1.7 s (3 in 10 ended early), and the next turn the same way had 120 to 130 to
    wind first. From 50 a drive has room, and a turn the same way is a short wind-up or none. The body creeps back by what the let-down takes (0.07 deg
@@ -483,7 +480,6 @@ static struct {
     float crept;                /* deg the body crept back for a unit let down after a turn: learned */
     float costs;                /* what a sweep cost the wheels, as a share of what the law's own tyre says: learned from every whole sweep */
     float est;                  /* A + B this sweep should cost by that */
-    float swept_from;           /* 2.9.1: where the body stood when this sweep began */
     bool  rolled_in;            /* the drive wheel rolled while it swept: what that sweep cost says nothing of a standing one */
     float eased, eased_s;       /* the share of its speed it went at, summed over the seconds it wound */
     /* 2.7.0 */
@@ -1060,7 +1056,6 @@ static float sweep_turn(const view_t *v)
         t.grip_was = t.grip;
         t.from = v->common;
         t.est = sweep_cost(t.sweep, t.top) / (t.own ? 1.0f : t.costs);
-        t.swept_from = free;
         t.rolled_in = false;
         t.moment = BB_KIND_TURN;
         enter(SWEEPING);
@@ -1132,17 +1127,6 @@ static float sweep_turn(const view_t *v)
         /* 2.6.0: what this sweep cost, against what the law's own tyre said it would: for the next turn's question whether the wheels can pay */
         if (!t.early && !t.rolled_in && t.sweep > 20.0f && t.est > 20.0f) {
             t.costs += COSTS_LEARNS * (fminf(COSTS_MOST, fmaxf(COSTS_LEAST, (t.from - v->common) * t.dir / t.est)) - t.costs);
-        }
-        /* 2.9.1 (F14): a sweep that ran out of wheel teaches too, and it taught nothing: it was the one sweep whose cost the plan had wrong, and the next
-           one like it was planned as wrongly (flight 4: six half turns to the right after a drive ended short with both wheels full, one after the
-           other, and the robot then stood 4 to 18 deg off its course for up to 13 s). What it paid for the angle it made, against what the law's own
-           tyre says that angle costs; upwards only, a sweep cut short cannot say that sweeps are cheap. */
-        if (EARLY_TEACHES && t.early && !t.rolled_in && t.est > 20.0f) {
-            const float made = (free - t.swept_from) * t.dir;
-            if (made > 20.0f) {
-                const float was = fminf(COSTS_MOST, (t.from - v->common) * t.dir * (t.own ? 1.0f : t.costs) / sweep_cost(made, t.top));
-                if (was > t.costs) { t.costs += COSTS_LEARNS * (was - t.costs); }
-            }
         }
         if (t.early && t.still > 5.0f) { /* what the stop cost in truth, for the next sweep */
             const float over = fastest_wheel(v) - SW_ROOM;
