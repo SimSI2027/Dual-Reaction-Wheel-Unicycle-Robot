@@ -18,6 +18,8 @@ static control_in_t in;
 static control_out_t out;
 
 void attitude_heading_held(bool held) { (void)held; }
+bool attitude_scale_known(void) { return false; }
+int8_t attitude_scale(int right) { (void)right; return 0; }
 
 /* Balanced, running, and with this share of the full command allowed. */
 static void fresh(uint16_t share)

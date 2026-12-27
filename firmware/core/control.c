@@ -439,6 +439,7 @@ static struct { uint8_t turn, drive; bool told; } variant; /* which laws; outliv
 #define FIT_TELLS       0.001f /* 0.1 per cent of a turn: the learnt misfit is told again (note 11) once it has moved by this ... */
 #define FIT_TELLS_EVERY 400u   /* ... and 2 s have passed */
 static struct { float was[2]; uint16_t wait; bool owed; } fit_told;
+static bool scale_owed;      /* 2.9.3, CT-33: this run has not told its gyro's scale yet (note 13) */
 
 /* 2.5.0: home. Counts are the drive wheel's; angles deg. */
 enum { HOME_NOT = 0, HOME_BEGINS, HOME_DRIVES, HOME_FACES, HOME_SETTLING };
@@ -715,6 +716,24 @@ static void come_home(view_t *v)
 #define GO_LETS           800         /* ... for so many ticks at most (4 s) */
 #endif
 #define GO_LETS_LEAST     20
+/* 2.9.3 (CT-35): by the side. Rolling winds A + B one way (40 to 70 in 83 cm): wheels on that side must be down to GO_WOUND for the drive to fit below
+   where a wheel is spent, and on the other side the drive unwinds them: GO_DEEP will do. (2.9.2: 50 either side; a drive that set out with 76 to 114 on
+   the winding side stood in its middle with spent wheels, flight 5.) */
+#ifndef GO_SIDES
+#define GO_SIDES          (variant.drive != 0u)
+#endif
+#ifndef GO_WOUND
+#define GO_WOUND          10.0f
+#endif
+#ifndef GO_DEEP
+#define GO_DEEP           55.0f
+#endif
+#ifndef GO_FACES_LET
+#define GO_FACES_LET      8.0f    /* deg off its course, at most, with which a drive sets out after it let its wheels down */
+#endif
+#ifndef GO_OVER
+#define GO_OVER           (GO_SIDES ? 15.0f : GO_FROM - GO_READY)
+#endif
 static struct {
     bool  on, begun, stopped;
     float way, far, left;          /* +1 forward; counts in all, and still to go */
@@ -722,7 +741,10 @@ static struct {
     uint16_t waits, ticks, let_ticks;
     uint8_t tries;
     bool lets;                     /* after spent wheels: they are let down before it goes on */
+    bool let_down;                 /* 2.9.3: it let its wheels down before it set out: the body crept meanwhile, and it steers back as it rolls */
 } go;
+
+static float go_ready(const view_t *v) { return !GO_SIDES ? GO_READY : v->common * turn_winds() * go.way > 0.0f ? GO_WOUND : GO_DEEP; }
 
 bool control_go(int16_t quarters)
 {
@@ -739,6 +761,7 @@ static void go_step(view_t *v)
     if (!go.on) { return; }
     if (!v->running || !v->joy.released || h.stage != HOME_NOT || ++go.ticks > GO_MOST) { go.on = false; return; } /* he drives, or it is called home */
     v->busy = true;
+    v->goes = GO_SIDES;
     if (c.bumped || go.stopped) { /* a wall, or its reaction wheels spent: its own joystick stays as it is until it stands, as the app's would */
         go.stopped = true;
         if (c.bumped && (c.speed != 0.0f || c.retreat > 0.0f)) {
@@ -747,7 +770,7 @@ static void go_step(view_t *v)
         } else if (!c.bumped) { /* it stands. Its reaction wheels were spent: it goes on once they are let down, as on the way home; a wall: the order is over */
             if (c.spent && c.rolled == 0 && !go.lets) { go.lets = true; go.let_ticks = 0; }
             if (go.lets) {
-                if (fabsf(v->common) > GO_READY) { turn_calm_to(GO_READY); }
+                if (fabsf(v->common) > go_ready(v)) { turn_calm_to(go_ready(v)); }
                 if (++go.let_ticks > GO_LETS || (go.let_ticks > GO_LETS_LEAST && !turn_calms())) {
                     go.lets = false;
                     go.let_ticks = 0;
@@ -765,14 +788,18 @@ static void go_step(view_t *v)
         if (c.speed != 0.0f && !c.stepping) { return; } /* it rolls out first */
         /* 2.7.0: ... and sets out with wheels that have room: a half turn leaves 60 to 90 of A + B in them, and a drive that began so was cut short
            by spent wheels within two seconds, went on, was cut again (simulated: 1 robot in 24 lost a metre along the floor in six laps) */
-        if (go.let_ticks < GO_LETS && (fabsf(v->common) > GO_FROM || (go.let_ticks > 0u && turn_calms()))) {
-            turn_calm_to(GO_READY);
+        if (go.let_ticks < GO_LETS && (fabsf(v->common) > go_ready(v) + GO_OVER || (go.let_ticks > 0u && turn_calms()))) {
+            turn_calm_to(go_ready(v));
             go.let_ticks++;
+            go.let_down = true;
             return;
         }
         go.let_ticks = 0;
         const bool off = fabsf(wrapped(turn_course() - v->att->heading_deg)) > DRIVE_FACES || (control_turning() && !turn_own());
-        if (off && go.waits < DRIVE_WAITS) { go.waits++; v->drive_waits = true; return; } /* no drive begins until it faces its course */
+        /* 2.9.3: ... but not after a let-down of its own: letting A + B down turns the body by what the tyre creeps, winding them up again to face the
+           course undoes it, and a sweep back costs a second. It sets out, and steers there in its first hand's breadth (simulated: 80 units let down, 9 deg
+           off, 2.5 s of waiting and a sweep, with 2.9.2's rule). */
+        if (off && go.waits < DRIVE_WAITS && !(go.let_down && fabsf(wrapped(turn_course() - v->att->heading_deg)) < GO_FACES_LET)) { go.waits++; v->drive_waits = true; return; } /* no drive begins until it faces its course */
         go.begun = true;
         go.x0 = h.x;
         go.y0 = h.y;
@@ -1580,6 +1607,7 @@ void control_step(const control_in_t *in, control_out_t *out)
         c.pitch_trim = clampf(in->att->pitch_deg - zero_pitch_target(), START_PITCH) * fminf(1.0f, fmaxf(0.0f, (START_MOVES - fabsf(in->att->pitch_rate)) / (START_MOVES - START_STILL)))
                        - clampf(START_LAGS * in->att->pitch_rate, START_LAG_MOST);   /* 2.9.2: and behind by how fast it comes up */
         c.soon = (uint16_t)(SOON_FOR / DT);
+        scale_owed = attitude_scale_known();
         fit_told.owed = true;   /* 2.8.0: every run tells what the filter has learnt of the sensor's misfit (note 11), 2 s after its start */
         fit_told.wait = FIT_TELLS_EVERY;
     }
@@ -1662,6 +1690,10 @@ void control_step(const control_in_t *in, control_out_t *out)
     if (c.moment != 0u) { out->box.moment = c.moment; out->box.moment_sub = variant.drive; }
     if (c.note != 0u) { out->box.note = c.note; out->box.note_a = (int16_t)fw_round(clampf(c.note_a, 32000.0f)); out->box.note_b = (int16_t)fw_round(clampf(c.note_b, 32000.0f)); }
     else if (variant.told) { out->box.note = NOTE_VARIANTS; variant.told = false; }
+    else if (scale_owed && in->sup->motors_on) { /* 2.9.3, CT-33: what scale this run is flown with */
+        scale_owed = false;
+        out->box.note = NOTE_SCALE; out->box.note_a = attitude_scale(0); out->box.note_b = attitude_scale(1);
+    }
     else if (fit_told.wait > 0u) { fit_told.wait--; }
     else if (in->sup->motors_on && (fit_told.owed || fabsf(in->att->misfit_learnt[0] - fit_told.was[0]) >= FIT_TELLS || fabsf(in->att->misfit_learnt[1] - fit_told.was[1]) >= FIT_TELLS)) { /* 2.8.0, CT-26 */
         fit_told.was[0] = in->att->misfit_learnt[0]; fit_told.was[1] = in->att->misfit_learnt[1]; fit_told.wait = FIT_TELLS_EVERY; fit_told.owed = false;

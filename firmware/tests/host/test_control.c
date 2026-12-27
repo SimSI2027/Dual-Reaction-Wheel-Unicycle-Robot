@@ -18,6 +18,9 @@ static control_out_t out;
 static bool held_note;
 
 void attitude_heading_held(bool held) { held_note = held; }
+static bool scale_known; /* CT-33: the gyro's scale was calibrated and told */
+bool attitude_scale_known(void) { return scale_known; }
+int8_t attitude_scale(int right) { return (int8_t)(scale_known ? (right ? -8 : 12) : 0); }
 
 static void upright(void)
 {
@@ -525,7 +528,8 @@ static void turn_begins_at_once(void)
 }
 
 /* 2.9.2 (CT-31): under the turning laws 1 to 3 a half turn goes round the way its wheels can pay for, and the half turn after it goes back: the body is
-   never more than half a turn from where the run's turns would have it. Under law 0 it goes the way it was asked. */
+   never more than half a turn from where the run's turns would have it. Under law 0 it goes the way it was asked.
+   2.9.3 (CT-34): the way its wheels can pay for only with a gyro whose scale was calibrated; without, the way it was asked, and back after that. */
 static float half_turn(int way)
 {
     const float from = att.heading_deg;
@@ -537,23 +541,30 @@ static float half_turn(int way)
 
 static void half_turn_either_way(void)
 {
-    for (int law = 0; law <= 1; law++) {
+    for (int law = 0; law <= 2; law++) {
         for (int way = -1; way <= 1; way += 2) {
+            scale_known = law == 1;
             stands_as_flown(1.0f, 4.0f);
-            CHECK(control_choose((uint8_t)law, 0));
+            CHECK(control_choose((uint8_t)(law > 0), 0));
             body.common = -60.0f * (float)way; /* the wheels are on the side from which the other way round is paid for */
             body_turns(200);
             const float first = half_turn(way), second = half_turn(way), third = half_turn(way);
             if (law == 0) {
                 CHECK(fabsf(first - 180.0f * (float)way) < 4.0f && fabsf(second - 180.0f * (float)way) < 4.0f);
+            } else if (law == 2) { /* no calibration: as asked, back, as asked */
+                if (!(fabsf(first - 180.0f * (float)way) < 4.0f && fabsf(second + 180.0f * (float)way) < 4.0f)) { printf("  half turns asked %+d, no scale: went %.0f, %.0f, %.0f deg\n", 180 * way, (double)first, (double)second, (double)third); }
+                CHECK(fabsf(first - 180.0f * (float)way) < 4.0f);
+                CHECK(fabsf(second + 180.0f * (float)way) < 4.0f);
+                CHECK(fabsf(third - 180.0f * (float)way) < 6.0f);  /* from where the one before left it: each ends within 2.5 deg of its course on this floor, which slides under a let-down */
             } else {
                 if (!(fabsf(first + 180.0f * (float)way) < 4.0f && fabsf(second - 180.0f * (float)way) < 4.0f)) { printf("  half turns asked %+d: went %.0f, %.0f, %.0f deg\n", 180 * way, (double)first, (double)second, (double)third); }
                 CHECK(fabsf(first + 180.0f * (float)way) < 4.0f);  /* the other way round ... */
                 CHECK(fabsf(second - 180.0f * (float)way) < 4.0f); /* ... and back */
-                CHECK(fabsf(fabsf(third) - 180.0f) < 4.0f);        /* then again the way its wheels have it */
+                CHECK(fabsf(fabsf(third) - 180.0f) < 6.0f);        /* then again the way its wheels have it (from where the one before left it) */
             }
         }
     }
+    scale_known = false;
     CHECK(control_choose(0, 0));
 }
 

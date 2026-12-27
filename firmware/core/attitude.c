@@ -134,9 +134,11 @@ static struct {
     float known[3];                          /* heard_ss of every calm so far, the older the less (kept from run to run) */
 } a;
 
+static struct { float way[2]; int8_t told[2]; bool known; } scale;   /* CT-33: the gyro's scale as calibrated, below */
+
 void attitude_configure(const attitude_config_t *c) { cfg = *c; }
 
-void attitude_init(void) { memset(&a, 0, sizeof a); }
+void attitude_init(void) { memset(&a, 0, sizeof a); memset(&scale, 0, sizeof scale); }
 
 static void normalise(float v[3])
 {
@@ -150,10 +152,30 @@ static void normalise(float v[3])
  * front to back turns a little about the vertical with every swing and faces the same way as before. The rates without the part
  * about the pitch axis, divided by cos2(roll); near upright only, where its series will do.
  */
+/*
+ * CT-33 (2.9.3): the gyro's scale. The datasheet allows it 3 per cent, and nothing the robot has can see it: a half turn then ends 5 deg off by the
+ * truth, on course by the robot's own count. The owner's calibration against a wall (three full turns each way, by hand, the motors off) measures
+ * it, to the left and to the right apart; command 66 tells it, in steps of 1/4000, and from then on the direction it faces turns by so much more
+ * (or less). Kept until power-off: the app tells it again after each switch-on.
+ */
+
 static float heading_rate(const float rate[3], const float u[3])
 {
-    return (rate[0] * u[0] + rate[2] * u[2]) * (1.0f + u[1] * u[1]) / GYRO_COUNTS_PER_DEG_S;
+    const float r = (rate[0] * u[0] + rate[2] * u[2]) * (1.0f + u[1] * u[1]) / GYRO_COUNTS_PER_DEG_S;
+    return r * (1.0f + scale.way[r < 0.0f]);
 }
+
+void attitude_scale_set(int8_t left, int8_t right)
+{
+    scale.told[0] = left;
+    scale.told[1] = right;
+    scale.way[0] = (float)left / GYRO_SCALE_STEPS;
+    scale.way[1] = (float)right / GYRO_SCALE_STEPS;
+    scale.known = true;
+}
+
+bool attitude_scale_known(void) { return scale.known; }
+int8_t attitude_scale(int right) { return scale.told[right != 0]; }
 
 void attitude_heading_held(bool held) { a.held = held; }
 

@@ -90,6 +90,31 @@ static double off(double r, double p)
     return fmax(fabs(at.roll_deg - r), dp);
 }
 
+/* CT-33 (2.9.3): the gyro's scale as calibrated, to the left and to the right apart: the direction it faces turns by so much more, or less;
+   nothing else changes, and a start clears it. */
+static void test_scale(void)
+{
+    const attitude_config_t c = {0, 1, 1, 1, (float)M_PER_COUNT, 0.0f, 0.0f, 0.0f};
+    fresh(&c);
+    CHECK(!attitude_scale_known());
+    rest(0.0, 0.0, 1.5);
+    motion_t m = {0, 0, 0, 0, 0, 0, 0};
+    double h = at.heading_deg;
+    for (int i = 0; i < 600; i++) { m.dy = 120; step(&m, true); }          /* a full turn to the left, as the gyro reads it */
+    CHECK(fabs(at.heading_deg - h - 360) < 0.5);
+    attitude_scale_set(80, -40);                                            /* 2 per cent more to the left, 1 per cent less to the right */
+    CHECK(attitude_scale_known() && attitude_scale(0) == 80 && attitude_scale(1) == -40);
+    h = at.heading_deg;
+    for (int i = 0; i < 600; i++) { m.dy = 120; step(&m, true); }
+    CHECK(fabs(at.heading_deg - h - 367.2) < 0.5 && fabs(at.turn_rate - 122.4) < 0.5);
+    h = at.heading_deg;
+    for (int i = 0; i < 600; i++) { m.dy = -120; step(&m, true); }
+    CHECK(fabs(at.heading_deg - h + 356.4) < 0.5 && fabs(at.turn_rate + 118.8) < 0.5);
+    CHECK(fabs(at.roll_deg) < 0.2 && fabs(at.pitch_deg) < 0.2);
+    attitude_init();
+    CHECK(!attitude_scale_known() && attitude_scale(0) == 0);
+}
+
 /* CT-2: the conventions, in every way a chip can be mounted along the body's axes. */
 static void test_conventions(void)
 {
@@ -488,6 +513,7 @@ int main(void)
 {
     test_math();
     test_conventions();
+    test_scale();
     test_full_circle();
     test_rest();
     test_drift();

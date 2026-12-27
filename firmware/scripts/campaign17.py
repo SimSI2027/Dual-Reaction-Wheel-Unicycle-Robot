@@ -14,7 +14,7 @@ What is told (the owner's order for F17):
   whole        runs played to their end; and what ended the others
   line         where the robot truly is when a lap ends, beside the line it set out on, cm (middle, 9 in 10, worst), and how far its true direction
                is off then; the same at the run's end ("home"): the robot's own count cannot see either
-  wait         seconds between a drive's order and the wheel setting out, and seconds a drive stands in its middle; the share of drives that wait
+  wait         seconds between a drive's order and the wheel setting out (2 counts a tick its way: 0.3 to 0.5 s of that is the lean that begins any drive), and seconds a drive stands in its middle; the share of drives that wait
                more than 1 s; the most the true heading is off its course meanwhile
   turns        by size (45, 90, 180, 360): the true error once the firmware says the turn is over, and half a second later; the share within 1 deg;
                seconds from the order until it is over; how far the drive wheel moved meanwhile (cm); A + B left in the wheels; one movement
@@ -119,7 +119,8 @@ def one(job: tuple) -> dict:
             done = next((t for t, w, _, _ in rec.told if w in (9, 2, 5) and t0 < t <= nxt), None)
             i2 = at(done) if done is not None else i1
             rolled = way * (place_counts[i0:i2] - place_counts[i0])
-            out = int(np.argmax(rolled > 150.0)) if (rolled > 150.0).any() else i2 - i0          # a centimetre the right way: it has set out
+            going = np.convolve(way * counts[i0:i2, 2], np.ones(40) / 40.0, "same") >= 2.0 if i2 - i0 > 40 else np.zeros(1, bool)
+            out = int(np.argmax(going)) if going.any() else i2 - i0                              # 2 counts a tick the right way, over 0.2 s: it has set out
             speed = np.convolve(way * counts[i0 + out:i2, 2], np.ones(40) / 40.0, "same") if i2 - i0 - out > 40 else np.zeros(1)
             stands = float(np.sum(speed < 1.5) * DT) if len(speed) > 40 else 0.0                 # after it set out: standing in its middle (its last half second is its end)
             mine = [f for f in faces if t0 - 0.6 <= f[0] <= t0 + 0.6]

@@ -13,7 +13,7 @@
 /* Command bytes (79 78 CC) and short commands (79 76 VV). */
 enum {
     CC_TURN = 0x10, CC_TURN_END = 0x11, CC_CALIBRATE = 0x20, CC_ROLL_ZERO = 0x22, CC_PITCH_ZERO = 0x23, CC_ADOPT = 0x24,
-    CC_SAVE = 0x30, CC_DEFAULTS = 0x32, CC_FEATURES = 0x40, CC_UPDATE = 0x50, CC_PAGE_5 = 0x60, CC_PAGE_6 = 0x61,
+    CC_SAVE = 0x30, CC_DEFAULTS = 0x32, CC_FEATURES = 0x40, CC_UPDATE = 0x50, CC_PAGE_5 = 0x60, CC_PAGE_6 = 0x61, CC_SCALE = 0x66,
     CC_BLACKBOX = 0x62, CC_VARIANT = 0x63, CC_HOME = 0x64, CC_GO = 0x65,
     VV_CALIBRATE = 0xC1, VV_FACTORY_ZERO = 0xC2
 };
@@ -138,6 +138,12 @@ static bool run_command(uint8_t cc, int16_t arg, sup_t *sup)
         return arg == 0 && running_released(sup) && !control_calibrating() && control_home();
     case CC_GO:       /* PR-25 (2.7.0): drive by distance, so many quarter turns of the drive wheel; standing, the stick released, as "come home" */
         return arg != 0 && arg >= -GO_LIMIT && arg <= GO_LIMIT && running_released(sup) && !control_calibrating() && control_go(arg);
+    case CC_SCALE: {  /* PR-26 (2.9.3): the gyro's scale as calibrated, two signed bytes, to the left and to the right; RAM only; with the motors off */
+        const int8_t left = (int8_t)(uint8_t)((uint16_t)arg >> 8), right = (int8_t)(uint8_t)((uint16_t)arg & 0xFFu);
+        if (left == -128 || right == -128 || !motors_off(sup)) { return false; }
+        attitude_scale_set(left, right);
+        return true;
+    }
     case CC_UPDATE:
         if (arg != ARG_UPDATE || !sup_may_enter_update(sup)) { return false; }
         st.reset_request = ARG_UPDATE;

@@ -41,6 +41,8 @@ static bool home_refuses;
 bool control_home(void) { home_calls++; return !home_refuses && !turning; }
 static int go_calls;
 static int16_t gone;
+static int scale_calls, scale_left, scale_right;
+void attitude_scale_set(int8_t left, int8_t right) { scale_calls++; scale_left = left; scale_right = right; }
 bool control_go(int16_t quarters) { go_calls++; if (home_refuses || turning) { return false; } gone = quarters; return true; }
 bool bb_fetch(uint16_t which) { fetch_calls++; if (box_recording || (which > 5u && which != BB_FETCH_ALL && which != BB_FETCH_STOP)) { return false; } fetched = which; return true; }
 
@@ -376,6 +378,22 @@ static void test_drive_by_distance(void)
     CHECK_EQ(commands_state()->flags & FLAG_UNSAVED_CHANGES, 0);
 }
 
+/* PR-26 (2.9.3): the gyro's scale as calibrated: two signed bytes, to the left and to the right, in steps of 1/4000. Only with the motors off; RAM. */
+static void test_gyro_scale(void)
+{
+    ready(); scale_calls = 0;
+    command(0x66, 0x50D8); expect(0x66, 0x50D8, true); CHECK_EQ(scale_calls, 1); CHECK_EQ(scale_left, 80); CHECK_EQ(scale_right, -40);
+    command(0x66, 0x0000); expect(0x66, 0x0000, true); CHECK_EQ(scale_left, 0); CHECK_EQ(scale_right, 0);   /* none: also a calibration's answer */
+    command(0x66, 0x7F81); expect(0x66, 0x7F81, true); CHECK_EQ(scale_left, 127); CHECK_EQ(scale_right, -127);
+    lying_still(); command(0x66, 0x0A0A); expect(0x66, 0x0A0A, true); CHECK_EQ(scale_left, 10);
+    scale_calls = 0;
+    command(0x66, 0x8000); expect(0x66, 0x8000, false);                  /* -128 is no value */
+    command(0x66, 0x0080); expect(0x66, 0x0080, false); CHECK_EQ(scale_calls, 0);
+    running(); command(0x66, 0x50D8); expect(0x66, 0x50D8, false); CHECK_EQ(scale_calls, 0); CHECK_EQ(scale_left, 10);   /* never in a run */
+    CHECK_EQ(sup.mode, MODE_RUNNING);
+    CHECK_EQ(commands_state()->flags & FLAG_UNSAVED_CHANGES, 0);         /* nothing is saved, and no flag is left behind */
+}
+
 /* PR-24 (2.5.0): come home. Only in a run, standing with the stick released; no argument but 0; the law may say no. */
 static void test_come_home(void)
 {
@@ -526,6 +544,7 @@ int main(void)
     test_black_box_and_variants();
     test_come_home();
     test_drive_by_distance();
+    test_gyro_scale();
     test_page_6();
     test_settings_frame();
     return t_done("commands");

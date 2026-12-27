@@ -11,7 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define FW_VERSION          292u   /* 2.9.2, settings page 4. (One digit a part, and the app takes 200 to 299 for the open firmware.) */
+#define FW_VERSION          293u   /* 2.9.3, settings page 4. (One digit a part, and the app takes 200 to 299 for the open firmware.) */
 #define TICK_HZ             200u   /* TM-1: one control step per 5 ms */
 #define TICKS_FROM_MS(ms)   ((uint32_t)(ms) / 5u)
 

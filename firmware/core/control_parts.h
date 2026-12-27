@@ -37,6 +37,7 @@ typedef struct {
     bool  in_hand;          /* 2.5.0: the start's first stage: he still holds it */
     bool  busy;             /* 2.5.0: the drive is at something of its own: back from a wall, the last centimetres to its place, the way home */
     bool  retreats;         /* 2.5.0: it rolls back from a wall it felt: a turn waits until it stands (it would roll back the way it then faces) */
+    bool  goes;             /* 2.9.3: a drive by distance is under way: it makes its own wheels ready (control.c: go_ready), the dash's rule is not asked */
     bool  drive_waits;      /* 2.7.0: a drive is asked for and waits until the body faces its course: the law's own sweep comes sooner (control.c) */
     float aim;              /* 2.5.0: deg beside the course a drive steers to, back onto its line */
     joy_cmd_t joy;          /* what the joystick asks for */

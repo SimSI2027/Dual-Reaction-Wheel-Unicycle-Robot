@@ -58,6 +58,10 @@ typedef struct {                     /* from board_config.h: O5, O6 */
 } attitude_config_t;
 void attitude_configure(const attitude_config_t *c); /* once, before the first tick; attitude_init() keeps it */
 void attitude_init(void);
+#define GYRO_SCALE_STEPS 4000.0f                      /* CT-33: command 66's two bytes are in steps of 1/4000, 0.025 per cent: up to 3.2 per cent either way */
+void attitude_scale_set(int8_t left, int8_t right);  /* CT-33 (2.9.3): the gyro's scale as calibrated, turning to the left and to the right; RAM */
+bool attitude_scale_known(void);
+int8_t attitude_scale(int right);
 void attitude_heading_held(bool held);               /* from the control law: standing, no turn, the floor holds the body */
 void attitude_temperature(int16_t raw);               /* the sensor's own, every tick, before attitude_update(): TEMP_RAW_PER_DEGREE a degree */
 void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_drive, bool sample_new, bool motors_on, attitude_t *out);
@@ -225,7 +229,8 @@ enum { NOTE_VARIANTS = 1, NOTE_BUMP = 2, NOTE_BACK = 3, NOTE_HEADING_LET_GO = 4,
                             A drive pushed off its heading: a = 0, b = 0.1 deg it was off */
        NOTE_FIT = 11,  /* 2.8.0: the sensor's misfit as learnt from its own turns (CT-26), told when it has moved by 0.1 per cent: a, b = 0.01 per cent of a turn
                             that was read as roll, as pitch, and no longer is */
-       NOTE_LINK = 12 }; /* 2.9.1 (SF-6): the link was lost and is back: a = 0.1 s it was lost for, b = what was ended then (1 a turn, 2 a drive by
+       NOTE_LINK = 12,
+       NOTE_SCALE = 13 }; /* 2.9.3 (CT-33): a run begins with the gyro's scale told: a, b = to the left and to the right, in steps of 1/4000 */ /* 2.9.1 (SF-6): the link was lost and is back: a = 0.1 s it was lost for, b = what was ended then (1 a turn, 2 a drive by
                             distance, 4 the way home, 8 a stick that was held). It stands where those ended */
 bool     fast_note(uint32_t tick, uint8_t what, uint8_t turn_variant, uint8_t drive_variant, int16_t a, int16_t b); /* false: no room, or off */
 void     fast_init(void);
