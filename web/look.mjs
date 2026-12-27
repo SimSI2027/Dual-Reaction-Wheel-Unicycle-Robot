@@ -346,8 +346,10 @@ const appPage = async () => {
   check(/real robot/.test(await page('document.getElementById("truth-real").textContent')), 'in a replay the line says that this is the real robot');
   await picture('app-replay-dark');
   check(await click('#replay-play') && await app('!app.replay.playing') && await click('#replay-play') && await app('app.replay.playing'), 'a replay can be paused and played on');
+  await click('#replay-play');                               // paused: a slow machine takes seconds for a click, and the recording would go on meanwhile
   const now = await app('app.replay.now');
-  check(await click('#replay-ahead') && await app(`app.replay.now > ${now} + 9`) && await click('#replay-back') && await app(`app.replay.now < ${now} + 2`), 'and moved 10 s ahead and 10 s back');
+  check(await click('#replay-ahead') && await app(`app.replay.now > ${now} + 9`) && await click('#replay-back') && await app(`Math.abs(app.replay.now - ${now}) < 0.5`), 'and moved 10 s ahead and 10 s back');
+  await click('#replay-play');
   await app('app.replay.seek(app.replay.end - 0.2)');
   await wait(0.8);
   check(await app('Math.abs(app.replay.value("pitch", app.replay.index)) > 15'), `at its end it lies: ${(await app('app.replay.value("pitch", app.replay.index)')).toFixed(0)}° front to back, as the robot said`);
@@ -381,6 +383,7 @@ const appPage = async () => {
   for (let i = 1; i <= points; i++) { early ||= !await page('document.getElementById("arm-ok").disabled'); await click(`#arm-confirm label:nth-child(${i}) input`); }
   check(points === 7 && !early && await until('!document.getElementById("arm-ok").disabled', 3), `it can be armed only once all ${points} points are confirmed, the lost link's two among them`);
   check(await click('#arm-ok') && await app('app.session.flight !== null'), 'and then the flight begins');
+  const since = await app('app.session.flight.since');       // the hands held it until then, and its sensor went on: another moment is another flight
   check(await until('app.session.phase === "running" && app.session.pattern !== null', 30), `the simulated owner arms, stands it up and lets go: "${await app('app.session.said.at(-1)?.text')}"`);
   check(await app('!document.getElementById("end-flight").hidden && !app.session.letGo()'), 'in a flight the visitor cannot let go, and "End the flight" is there');
   await picture('app-flight-dark');
@@ -410,11 +413,12 @@ const appPage = async () => {
   {
     const { Session, seeded, sentenceFor } = await import('./site/app/session.js');
     const robot = await load(readFileSync(join(DIST, 'robot.wasm')), JSON.parse(readFileSync(join(DIST, 'plant.json')))), again = new Session(robot, seeded(11));
+    while (again.clock < since - STEP / 2) again.step();
     again.approve(sentenceFor(new Date()));
     again.beginFlight({ confirmed: true });
     while (again.flight && again.clock < 2000) again.advance(1);
     const ends = again.journal.filter(e => /stopped it|refused|Come home$/.test(e.title)).map(e => `${e.title}: ${e.detail}`);
-    check(again.flightNote === flown.note && JSON.stringify(ends) === JSON.stringify(flown.ends), `flown again without a browser, from the same seed: the same ${ends.length} endings, to the tenth of a second (${again.flightNote})`);
+    check(again.flightNote === flown.note && JSON.stringify(ends) === JSON.stringify(flown.ends), `flown again without a browser, from the same seed and the same step: the same ${ends.length} endings, to the tenth of a second (${again.flightNote})`);
   }
   check(await click('#fly') && await page('document.getElementById("arm-dialog").open') && await click('#arm-all') && await click('#arm-ok'), 'the second flight of the day asks for the checklist only');
   check(await until('!document.getElementById("end-flight").hidden', 3) && await click('#end-flight') && await app('app.session.flight === null'), '"End the flight" ends a flight');
@@ -666,6 +670,7 @@ try {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   ({ sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }));
   for (const domain of ['Page', 'Runtime', 'Log', 'Network']) await send(`${domain}.enable`);
+  if (process.env.LOOK_SLOW) await send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.LOOK_SLOW) });   // as on a build server
   if (!part.startsWith('app')) {
     await screen(1280, 900);
     await theme('dark');
