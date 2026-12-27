@@ -241,6 +241,8 @@ and is worse at a wall and slower in a half turn.** So a flight is planned.
 - **The pages and CI were red** from the moment the version's number changed: the pages' build wants the version it names listed with its
   sum, and the chip's build wants the delay proof of these sources. Both are mended; a version's first commit should carry both.
 - **A calibration measured left and right apart can do harm** (part 1): the app sends the mean.
+- **One step of the pages' browser check was a race**: "D spins it right" looked every 0.2 s for a direction the app holds for 0.6 s at most,
+  and failed once on GitHub with pages that had passed the push before. It listens to the robot's order now (`web/look.mjs`).
 - **The reaction wheels reach 98 and 100 in the middle of the laps' runs** (2.9.2 and 2.9.3; 103 and 104 in nine of ten): the room of F16 is used in
   full, and there is none above it.
 - `host_tests.py --only <name>` with a name that does not exist runs nothing and prints ALL PASSED.

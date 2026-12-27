@@ -547,8 +547,11 @@ const appPage = async () => {
   check(reached, 'Tab reaches "Let go"');
   await press('Enter', 'Enter', 13, '\r');
   check(await until('app.session.phase === "running"', 30), 'Enter presses it');
+  // The app holds a spin for 0.6 s at most, and for less when the catch has just spun the wheels up: a look every 0.2 s can miss it
+  // (it did, on GitHub, F17). So the robot's own order is listened to.
+  await page('(() => { const robot = app.robot, drive = robot.drive.bind(robot); window.wentRight = false; robot.drive = way => { if (way === 0) window.wentRight = true; return drive(way); }; return true; })()');
   await key('keyDown', 'KeyD');
-  check(await until('app.robot.direction === 0', 5), 'D spins it right');
+  check(await until('window.wentRight', 5), 'D spins it right');
   await key('keyUp', 'KeyD');
   await press(' ', 'Space', 32, ' ');
   check(await until('app.session.phase === "down"', 5), 'and Space stops it, with the focus on a button');
