@@ -111,6 +111,9 @@ def measure(move: dict, fd: list[dict], fn: list[dict]) -> dict | None:
     out = {**move, "wheel": wheel, "n": len(rows)}
     if move["kind"] == "turn":
         way = 1 if move["deg"] > 0 else -1
+        # From 2.9.2 on a half turn may go the other way round (the way its wheels can pay for): it ends facing the same way, and is measured the way it went.
+        other = abs(move["deg"]) == 180 and yaw[-1] * way < -90.0
+        way = -way if other else way
         path = [y * way for y in yaw]
         off = [abs(p - abs(move["deg"])) for p in path]
         arrived = off[-1] <= NEAR_DEG
@@ -123,6 +126,7 @@ def measure(move: dict, fd: list[dict], fn: list[dict]) -> dict | None:
         # F11 (flight 3): what decides a turn is the room its reaction wheels have. A sweep to the left takes A + B down, one to the right up: "spent" is the
         # mean of A and B, when the turn was asked, on the side this sweep takes them to (+: they already run that way; -: they run the other way and have room).
         out.update(spent=-way * (rows[0]["fly_a"] + rows[0]["fly_b"]) / 2.0, wait=next((t[j] for j, p in enumerate(path) if p > 3.0), None))
+        out["other_way"] = bool(other)
         out["clean"] = bool(arrived and out["took"] <= CLEAN_S and sweeps == 1 and out["wrong_way"] < CLEAN_WRONG)
         return out
     metres = [0.0]

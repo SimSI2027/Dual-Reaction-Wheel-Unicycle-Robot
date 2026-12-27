@@ -135,6 +135,26 @@ static const float CALM[CALM_TAPS] = {0.0625f, 0.125f, 0.1875f, 0.25f, 0.1875f, 
 #endif
 #ifndef START_PITCH
 #define START_PITCH       1.0f        /* deg from the zero that the pitch trim may begin at */
+/* 2.9.2 (F16): after it was raised the robot balances at a reading behind the one it balances at later: 2 to 3.5 s after the motors came on the 23 starts
+   of flights 2 to 4 read 0.9 deg behind where they stood a minute later (21 of 23; the one start raised from its front 1.0 in front), the more the faster
+   the body came up (0.027 deg per deg/s), and from 7 s on they read as later. Why is not known. A trim that began at the hand's angle or at none learnt
+   that with the wheel: it rolled 5.5 cm forward in 2 s (22 of 23 forward, up to 22 cm) and came back in the next 3 (data pack, results/catch-apart.md). */
+#ifndef START_LAGS
+#define START_LAGS        0.027f      /* s: the trim begins behind by this times the speed at which the body comes up ... */
+#endif
+#ifndef START_LAG_MOST
+#define START_LAG_MOST    1.2f        /* deg: ... by this at most ... */
+#endif
+#ifndef LEAN_SOON
+#define LEAN_SOON         0.27f       /* deg per count per tick: ... and in the first SOON_FOR s of the run a wheel that rolls under a standing body says so much of
+                                         the balance point (later LEAN_PER_SPEED, 0.09: the trim then learns three times as fast from the way the wheel rolls; not
+                                         while it turns. In the model, with the flown reading in it, the catch rolls 5.5 cm with neither, 4.5 with the first and
+                                         3.8 with both. 0.45 gives 3.4 and is not taken: the way home then missed by over a metre in 5 of M22's 54 runs for 2, and
+                                         2.0.1's trim, which learnt fast for good, ran after every swing of the wheel, S23) */
+#endif
+#ifndef SOON_FOR
+#define SOON_FOR          3.0f        /* s */
+#endif
 #endif
 #define WHEEL_FULL        100.0f      /* from here a wheel is asked for less and less ... */
 #define WHEEL_END         115.0f      /* ... and here for no more: a fall that is lost must not race it. CD-22: from what the motors were measured to do
@@ -358,6 +378,7 @@ static struct {
     int   moved_age;               /* ticks since then */
     float last_pitch_rate, last_drive;
     float stood;                   /* s the trim has been learning */
+    uint16_t soon;                 /* 2.9.2: ticks left of the first SOON_FOR s of the run, in which the trim learns from the wheel's roll */
     int   stall_a, stall_b;        /* ticks without an answer; negative: pushed backward */
     float asked_a, asked_b;        /* change of speed asked for since the last encoder count, units */
     float hold, hold_pitch;        /* deg from the zeros: where hands hold the body (CT-13); 0 unless they do */
@@ -680,7 +701,7 @@ static void come_home(view_t *v)
 #define GO_MOST           6000        /* ticks (30 s): an order that has not ended by then is over */
 #define GO_TRIES          4           /* so often it goes on after its reaction wheels were spent on the way */
 #ifndef GO_MORE
-#define GO_MORE           0.0f        /* 2.9.2 (F16): under the driving laws 1 to 3 both are so many units a wheel higher: the wheels' stops are 20 higher (control_turn.c, ROOM_MORE) */
+#define GO_MORE           20.0f       /* 2.9.2 (F16): under the driving laws 1 to 3 both are so many units a wheel higher: the wheels' stops are 20 higher (control_turn.c, ROOM_MORE) */
 #endif
 #ifndef GO_FROM
 #define GO_FROM           (variant.drive != 0u ? 55.0f + 2.0f * GO_MORE : 55.0f)       /* A + B, either way: with more than this a drive by distance does not set out, and does not go on after spent wheels ... */
@@ -1407,7 +1428,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
 
     if (v->running && c.speed == 0.0f) { /* as sideways */
         const float gained = v->att->pitch_rate - c.last_pitch_rate - PITCH_REACTION * (c.wheel - c.last_drive);
-        const float off = v->att->pitch_deg - zero_pitch_target() - c.pitch_trim - LEAN_PER_SPEED * c.wheel;
+        const float off = v->att->pitch_deg - zero_pitch_target() - c.pitch_trim - (c.soon > 0u && !control_turning() ? LEAN_SOON : LEAN_PER_SPEED) * c.wheel;
         /* 2.7.0: a hold on its place that stays used the same way says that the balance point is another than the trim has it: the more of it, the
            faster the trim learns. (Flight 3: one run stood at +0.3 deg before "come home" and at -2.2 after. At 0.045 a second the trim was 2 deg
            behind when the drive home began, the wheel ran at 14 counts a tick for a plan of 8, and past home.) The wheel's rocking, a centimetre to
@@ -1548,12 +1569,15 @@ void control_step(const control_in_t *in, control_out_t *out)
     n_events = 0;
     link_step(in->sup, &v);
     if (v.run_started || !in->sup->motors_on) { start_from_zero(); h.let_go = false; h.stage = HOME_NOT; aimed.known = false; go.on = false; }
+    if (c.soon > 0u) { c.soon--; }
     if (v.run_started) { /* from where the hands hold it; 2.0.1 gave that to the trim, up to START_PITCH */
         c.hold = 0.0f;
         c.hold_pitch = 0.0f;
         /* 2.9.0: only as far as it is held still there. Since 2.4.0 the start is taken while he still raises it (flights 1 to 3: at 25 deg/s, 1.1 deg
            before upright): that angle is one it passes, no balance point, and a trim that began with it sent the wheel 7 cm to and fro (CT-28). */
-        c.pitch_trim = clampf(in->att->pitch_deg - zero_pitch_target(), START_PITCH) * fminf(1.0f, fmaxf(0.0f, (START_MOVES - fabsf(in->att->pitch_rate)) / (START_MOVES - START_STILL)));
+        c.pitch_trim = clampf(in->att->pitch_deg - zero_pitch_target(), START_PITCH) * fminf(1.0f, fmaxf(0.0f, (START_MOVES - fabsf(in->att->pitch_rate)) / (START_MOVES - START_STILL)))
+                       - clampf(START_LAGS * in->att->pitch_rate, START_LAG_MOST);   /* 2.9.2: and behind by how fast it comes up */
+        c.soon = (uint16_t)(SOON_FOR / DT);
         fit_told.owed = true;   /* 2.8.0: every run tells what the filter has learnt of the sensor's misfit (note 11), 2 s after its start */
         fit_told.wait = FIT_TELLS_EVERY;
     }

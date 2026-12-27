@@ -524,6 +524,39 @@ static void turn_begins_at_once(void)
     }
 }
 
+/* 2.9.2 (CT-31): under the turning laws 1 to 3 a half turn goes round the way its wheels can pay for, and the half turn after it goes back: the body is
+   never more than half a turn from where the run's turns would have it. Under law 0 it goes the way it was asked. */
+static float half_turn(int way)
+{
+    const float from = att.heading_deg;
+    CHECK(control_turn_by((int16_t)(1800 * way)));
+    for (int k = 0; k < 6000 && (k < 2 || control_turning()); k++) { body_turns(1); }
+    CHECK(!control_turning());
+    return att.heading_deg - from;
+}
+
+static void half_turn_either_way(void)
+{
+    for (int law = 0; law <= 1; law++) {
+        for (int way = -1; way <= 1; way += 2) {
+            stands_as_flown(1.0f, 4.0f);
+            CHECK(control_choose((uint8_t)law, 0));
+            body.common = -60.0f * (float)way; /* the wheels are on the side from which the other way round is paid for */
+            body_turns(200);
+            const float first = half_turn(way), second = half_turn(way), third = half_turn(way);
+            if (law == 0) {
+                CHECK(fabsf(first - 180.0f * (float)way) < 4.0f && fabsf(second - 180.0f * (float)way) < 4.0f);
+            } else {
+                if (!(fabsf(first + 180.0f * (float)way) < 4.0f && fabsf(second - 180.0f * (float)way) < 4.0f)) { printf("  half turns asked %+d: went %.0f, %.0f, %.0f deg\n", 180 * way, (double)first, (double)second, (double)third); }
+                CHECK(fabsf(first + 180.0f * (float)way) < 4.0f);  /* the other way round ... */
+                CHECK(fabsf(second - 180.0f * (float)way) < 4.0f); /* ... and back */
+                CHECK(fabsf(fabsf(third) - 180.0f) < 4.0f);        /* then again the way its wheels have it */
+            }
+        }
+    }
+    CHECK(control_choose(0, 0));
+}
+
 /* 2.6.0: a dash (drive laws 1 to 3) makes its wheels ready when it is asked for (2.6.1: at 35 units a second, not as fast as a turn winds): down from the side rolling winds them to, up from deep
    on the other side, and not at all in between. Standing, wheels are let down only beyond 75 of A + B, and a trim takes them to 30 at most. */
 static void ready_and_calm(void)
@@ -708,6 +741,7 @@ int main(void)
     new_place_after_a_turn();
     turn_begins_at_once();
     ready_and_calm();
+    half_turn_either_way();
     let_down();
     balance_point();
     calibration();

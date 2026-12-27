@@ -61,11 +61,19 @@ ROOMS = {"f9": None, "landing": LANDING, "flight4": {**LANDING, "behind": 3.65 -
 HANDS = os.environ.get("MODEL_HANDS", "his")                           # F13: "his": the robot is raised into its start as the owner raises it (raise_up); "clamp": as until F13
 LIES = 20.0                                                           # deg from upright, on its back, before a start
 LIFTS = 25.0                                                             # deg/s: how fast he tips it up (middle; 2.2 times that in one start of ten)
-LETS = (0.0, 0.15)                                                    # s after the motors came on: his hands let go
+LETS = tuple(float(x) for x in os.environ.get("MODEL_LETS", "0.0,0.15").split(","))   # s after the motors came on: his hands let go
 STEADIES = 0.1                                                        # s: ... and no sooner than this after they brought it up
 GIVES_UP = 11.5                                                       # s after the start was asked: the firmware waits 10 s for its moment
 ASKED_LATE = (0.3, 0.5)                                               # s after the body came within 6.5 deg: the app's order is there (F15; 0.08 to 0.2 until then, a status line's age)
-RAISED = ((2.3, 1.0), (2.2, 1.2))                                     # deg from where it then stands, sideways and front to back: where his hands end (middle, scatter)
+RAISED = ((2.3, 1.0), tuple(float(x) for x in os.environ.get("MODEL_RAISED", "2.2,1.2").split(",")))                                     # deg from where it then stands, sideways and front to back: where his hands end (middle, scatter)
+# F16: after the raise the robot balances at another reading than later: (deg, deg per deg/s of the raise, scatter in deg, s it stays, s until it is gone).
+# The 23 starts of flights 2 to 4 (data pack, results/catch-apart.md): 2 to 3.5 s after the motors came on the pitch reads 0.7 to 0.9 deg behind where the
+# robot stands a minute later (21 of 23 behind; the one start raised from its front: 1.0 in front), the more the faster it was raised, and from 7 s on it
+# reads as later; the wheel rolls 5.5 cm forward by 2.5 s (22 of 23) and is back at 5 s. Why is not known, so the model moves the angle at which its robot
+# balances, by an amount fitted until its starts read and roll as the flown ones (catch_apart's measures on 46 model starts of 2.9.1: 1.1 deg behind at 2 to
+# 3.5 s, 5.2 cm at 2 to 2.5 s, forward in 45): the model's own filter reads 0.4 deg in front after its raise, and that is in these numbers.
+# Until F16 the model had none of it ("0,0,0,2,6"), and its catch rolled 2.6 cm where 8 were flown.
+LAGS = tuple(float(x) for x in os.environ.get("MODEL_LAGS", "1.0,0.04,0.5,2.0,6.0").split(","))
 BOX = {"turn": (0.5, 1.0), "drive": (0.5, 1.0), "bump": (0.5, 1.0)}   # s before and after the moment, as the black box keeps them; start: 2 s; end: 3 s
 ROUND_AB, ROUND_C = 28.0, 48.0                                        # PWM: what the black box keeps of a command
 
@@ -220,6 +228,10 @@ def raise_up(rng: np.random.Generator, p: dict) -> tuple[tuple[float, float], li
         want = (lies[0] + (ends[0] - lies[0]) * share, lies[1] + (ends[1] - lies[1]) * share)
         steady = [stiff * (want[a] - lies[a]) - falls[a] * (want[a] - balance[a]) for a in (0, 1)]   # what holds it there against the hands' spring and its own weight (his_hands.hold)
         actions.append({"at": float(at), "do": "push", "hands": True, "roll": float(steady[0]), "pitch": float(steady[1]), "seconds": silk.DT})
+    lag = -(LAGS[0] + LAGS[1] * rate) + float(rng.normal(0.0, LAGS[2])) if LAGS[1] or LAGS[0] or LAGS[2] else 0.0
+    if lag:                                                             # F16: the reading at which it balances, behind at first (LAGS); why is not known
+        actions += [{"at": begins, "do": "balance", "pitch": lag}]
+        actions += [{"at": GO + LAGS[3] + 0.1 * k, "do": "balance", "pitch": lag * (1.0 - 0.1 * k / (LAGS[4] - LAGS[3]))} for k in range(1, round((LAGS[4] - LAGS[3]) / 0.1) + 1)]
     return lies, sorted(actions, key=lambda a: a["at"])
 
 

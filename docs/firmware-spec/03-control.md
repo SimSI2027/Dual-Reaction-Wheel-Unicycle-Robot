@@ -147,7 +147,7 @@ From the data pack and its model; each point shapes a requirement below.
   fresh and in 4 of 22 after a drive or as the second the same way; a sweep costs 117 units of A + B (brisk) or about 150 (soft), and the turn stopped
   using its wheels at 66 each. **Turning law 0 (soft) turns as 2.6.1 does**: what follows is for the turning laws 1 to 3 and a turn that was asked for.
   *More room*: a wheel is wound up to 70 (A + B 140; 62), a sweep is planned so that no wheel passes 76 (70) and pushes no harder from 80 (76); the
-  stops of 04-safety stay where they are (90 for 1 s). *Less left behind*: after the turn the wheels are let down to 20 of A + B (50), for up to 3 s
+  stops of 04-safety stay where they are (90 for 1 s; from 2.9.2 on all of this is 20 higher, CT-30). *Less left behind*: after the turn the wheels are let down to 20 of A + B (50), for up to 3 s
   (2), and the body may be left 1.5° short of its course for it (0.5); within 2.5° of its course the turn has ended. *Only while the wheel stands*: the
   quick wind-up and let-down go at full rate only while the drive wheel, smoothed over a quarter of a second, rolls slower than 0.4 counts a tick, and
   at a tenth of it from 1.0 on (flight 3: the body crept 0.04° for a unit wound with the wheel below 1 count a tick, 0.09 up to 2.5 and 0.21 up to
@@ -340,6 +340,34 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   time constant of 0.5 s; above six, and for 3 s after, the crossing's command rises by 120 PWM a tick, never faster than H. Not within 20 s of a
   wall that was felt (flag 4096): there the hard crossing catches the body. Simulated on robots no choice was made on (4,320 flights): 11.0 % of
   the seconds shook, now 2.2 %; 82 quarter turns in a hundred are clean where 85 were.
+- **CT-30 Turns and drives use the wheels' higher stops.** *(2.9.2, F16; `docs/firmware/F16-LOG.md`; data pack `results/wheels-high.md`.)* The
+  reaction wheels' stops are 20 higher (SF-3: 110 for 1 s, 120 for 0.5 s, 130 at once). *Where this differs from CT-11, CT-12 and CT-27, this
+  holds*, under the turning laws 1 to 3: a wheel is wound up to 90 (A + B 180; 70), a sweep is planned so that no wheel passes 96 (76) and pushes no
+  harder from 100 (80), a turn that keeps its wheels may leave 78 in each (58), and standing wheels are let down beyond 115 of A + B (75). Under the
+  driving laws 1 to 3: a drive steers with a wheel up to 76 (66) and lets it down to 60 (50); a drive by distance sets out, and goes on after spent
+  wheels, with up to 95 of A + B (55), and is ready again at 70 (30). The marks from which a dash makes its wheels ready are **not** higher: with
+  them the way home missed home more often when the balance point moved as it set out (test M22). **The balance keeps its reserve**: it asks a
+  wheel for less from 100 on and for nothing more at 115 (80 and 95), so between where a sweep stops (96) and the first stop (110 for 1 s) the
+  balance has what it had. **A standing quarter turn costs 96** of A + B (flight 4), not the 77 of flight 3: the cost a sweep is planned with
+  begins at 0.87 of the tyre's (0.7), and is learnt for each direction by itself; a sweep of 20° or less leaves what the law knows of the floor's
+  grip as it was. A let-down after a sweep slows for a rolling drive wheel over 2.0 counts a tick (0.6, which let it crawl at 15 units/s while the
+  wheel rocked after the sweep); a wind-up before one as it did. What the motors still give between 80 and 130 is not flown (78 ticks above 80,
+  none above 113): the campaign is run once with motors 15 % weaker there, and once 30 %.
+- **CT-31 A half turn goes round the way its wheels can pay for.** *(2.9.2, F16.)* A half turn costs 175 to 190 of A + B, and the wheels hold
+  about 190 either way: asked the way they are already wound, it first wound them over, for 1 to 3 s, with the body going 4° and more the wrong
+  way. Under the turning laws 1 to 3 a turn by 180° (either sign) may be made the other way round. The law counts what the turns it was asked for
+  have added up to since the run began: when that is beyond a quarter turn, the half turn goes the way that brings it back; when it is not, it
+  goes the other way round if A + B is more than 10 on that way's side and the sum grows no larger for it. So the body is never further than half a turn from where the asked turns
+  would have it, and a gyro's scale error cannot add up over the laps (2.7.0 had the free choice and lost it for that: 21° after six laps).
+  After such a half turn the wheels keep 80 of A + B on the side the next one pays from. The flag "turning" (2048) is up as for any turn, and the
+  heading ends at the same place either way; "come home" turns the short way as before. Turns by 15, 45, 90 and 360° go the way they were asked.
+- **CT-32 The pitch trim begins behind after a raise, and learns from the wheel at first.** *(2.9.2, F16; data pack `results/catch-apart.md`.)*
+  In the 23 starts of flights 2 to 4 the robot balances, 2 to 3.5 s after the motors came on, with its pitch reading 0.7 to 0.9° behind where it
+  reads a minute later (21 of 23), the more the faster it was raised (0.027° for every °/s), and from 7 s on as later; why is not known. The
+  trim began at the hand's angle or at none (CT-28) and learnt the rest with the wheel: 5.5 cm forward in 2 s, and back. So the trim a run
+  begins with is CT-28's **less 0.027° for every °/s at which the body comes up** as the run begins (1.2° at most, either way), and for the first
+  3 s of the run, while it stands and does not turn, the trim takes a rolling wheel as 0.27° of lean per count a tick (0.09 later): it learns
+  three times as fast from the way the wheel rolls. Fitted to those 23 starts and not flown.
 
 ## Soft start
 

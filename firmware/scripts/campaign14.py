@@ -108,6 +108,7 @@ def one(job: tuple) -> dict:
     return {"entry": entry, "class": kind, "pattern": name, "robot": number, "how": row["how"], "reason": row["reason"], "seconds": row["seconds"],
             "quarter": [bool(m["clean"]) for m in turned if abs(m["deg"]) == 90],
             "half": [(m["deg"] > 0, bool(m["arrived"] and m["took"] <= 3.0)) for m in turned if abs(m["deg"]) == 180],
+            "other": sum(1 for m in turned if m.get("other_way")),
             "shake": [sum(v[0] for v in shake.values() if isinstance(v, list) and len(v) == 2 and not isinstance(v[0], list)),
                       sum(v[1] for v in shake.values() if isinstance(v, list) and len(v) == 2 and not isinstance(v[0], list))] if shake else [0, 0],
             "fastest": float(np.abs(np.array(wheels)[:, :2]).max()) if len(wheels) else 0.0,
@@ -138,6 +139,8 @@ def gathered(rows: list[dict]) -> dict:
             "pace": {name.split(": ")[-1]: float(np.median([r["seconds"] for r in whole if r["pattern"] == name])) for name in sorted({r["pattern"] for r in whole})},
             "fastest": [float(np.percentile([r.get("fastest", 0) for r in rows], q)) for q in (50, 90, 100)] if rows else None,
             "full": pair([r.get("full", False) for r in rows]),
+            "other": [sum(r.get("other", 0) for r in rows), sum(len(r["half"]) for r in rows)],
+            "home_deg_9": float(np.percentile([r["home"][1] for r in whole], 90)) if whole else None,
             "home_cm_deg": [float(np.median([r["home"][0] for r in whole]) * 100), float(np.median([r["home"][1] for r in whole]))] if whole else None,
             "links": {what: pair([ok for w, ok, _ in links if w == what]) for what in ("hands", "stand", "drive", "turn", "home", "wall") if any(w == what for w, _, _ in links)},
             "links_all": pair([ok for _, ok, _ in links]), "links_ended": sorted({str(reason) for _, ok, reason in links if not ok})}
@@ -150,7 +153,9 @@ def line(name: str, g: dict) -> str:
     if g["catch_cm"]:
         text += f" | catch {g['catch_cm'][0]:.1f} cm (9 in 10 under {g['catch_cm'][1]:.1f}; under 3 cm {share(g['catch_cm'][2:])}), quiet in 3 s {share(g['quiet'][1:])}"
     if g["home_cm_deg"]:
-        text += f" | home {share(g['home'])} ({g['home_cm_deg'][0]:.1f} cm, {g['home_cm_deg'][1]:.1f} deg)"
+        text += f" | home {share(g['home'])} ({g['home_cm_deg'][0]:.1f} cm, {g['home_cm_deg'][1]:.1f} deg, 9 in 10 within {g.get('home_deg_9') or 0:.1f} deg)"
+    if g.get("other", [0])[0]:
+        text += f" | half turns the other way round {share(g['other'])}"
     text += f" | seconds {', '.join(f'{k} {v:.0f}' for k, v in g.get('pace', {}).items())} | fastest wheel {g['fastest'][0]:.0f}, 9 in 10 under {g['fastest'][1]:.0f}, most {g['fastest'][2]:.0f}; both full in {share(g['full'])}"
     if g["links_all"][1]:
         text += f" | link {share(g['links_all'])}: " + ", ".join(f"{k} {v[0]}/{v[1]}" for k, v in g["links"].items()) + f" ended by {g['links_ended'] or '-'}"

@@ -84,6 +84,25 @@ static void pitch_trim(void)
     }
 }
 
+/* 2.9.2 (CT-32): the trim a run begins with is behind by how fast the body comes up: 0.027 deg for every deg/s, 1.2 deg at most, either way. */
+static void trim_after_a_raise(void)
+{
+    float began[5];
+    for (int n = 0; n < 5; n++) {
+        fresh(1000);
+        sup.mode = MODE_STARTING; /* in his hands: nothing learns yet */
+        sup.held_stage = SF_STAGE_IN_HAND;
+        sup.run_started = true;
+        att.pitch_rate = (float[]){0.0f, 30.0f, -30.0f, 60.0f, -60.0f}[n];
+        ticks(1);
+        began[n] = c.pitch_trim;
+    }
+    if (!(fabsf(began[1] - began[0] + 0.81f) < 0.02f)) { printf("  the trim begins at %.2f still, %.2f and %.2f raised at 30, %.2f and %.2f at 60 deg/s\n", (double)began[0], (double)began[1], (double)began[2], (double)began[3], (double)began[4]); }
+    CHECK(fabsf(began[0]) < 0.01f);
+    CHECK(fabsf(began[1] - began[0] + 0.81f) < 0.02f && fabsf(began[2] - began[0] - 0.81f) < 0.02f);
+    CHECK(fabsf(began[3] - began[0] + 1.2f) < 0.02f && fabsf(began[4] - began[0] - 1.2f) < 0.02f);
+}
+
 static void roll_trim(void)
 {
     for (int dir = -1; dir <= 1; dir += 2) {
@@ -247,6 +266,7 @@ int main(void)
 {
     position();
     pitch_trim();
+    trim_after_a_raise();
     roll_trim();
     prediction();
     strength();
