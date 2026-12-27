@@ -125,6 +125,7 @@ value 0, no reflection, no final XOR: CRC-8/SMBUS, whose check value for the ASC
 | `63` | turning law × 16 + driving law, each 0 to 3 | which of the laws aboard is used *(F7, 2.3.0; PR-23, [CT-22](03-control.md))*, RAM, back to 0 0 at power-on | motors off; or running with the stick released, standing between two moves |
 | `64` | 0 | **come home** *(F9, 2.5.0; PR-24, [CT-24](03-control.md))*: turn towards the place the hands let go in, drive there, turn to the direction it faced then | running with the stick released, standing between two moves: no turn that was asked for, no calibration, not at a wall, not already coming home |
 | `65` | quarter turns of the drive wheel, signed: 1 to 40 forward, −1 to −40 back (5.2 cm each; 16 = 83 cm) | **drive by distance** *(F11, 2.7.0; PR-25, [CT-25](03-control.md))*: drive so far along the course, stop there | running with the stick released, standing between two moves: no turn that was asked for, no calibration, not at a wall, not coming home, no such drive under way |
+| `66` | two signed bytes: the gyro's scale to the left (high byte) and to the right (low byte), in steps of 1/4000 (0.025 %): −127 to 127 each | **the gyro's scale as calibrated** *(F17, 2.9.3; PR-26, [CT-33](03-control.md))*: from now on the direction it faces turns by so much more, or less; RAM, gone at power-on | motors off |
 | other | | ignored, flag 128 | |
 
 - **PR-12** A command that is not taken changes nothing and sets flag 128 until the next command that is taken. Every command taken
@@ -390,6 +391,7 @@ newer replaces it); else the oldest slot of the kind that holds most. So a run t
 | 9 | *(2.7.0)* a drive by distance (command `65`) has ended as it was ordered | mm the wheel rolled along its course (back: negative); mm it stands beside its line |
 | 10 | *(2.7.0)* a touch from the side (CT-23): a sweep that something held, or a drive pushed off its heading | a sweep: 0.1° it had turned; 0.1° it had still to go (left positive). A drive: 0; 0.1° it was off |
 | 11 | *(2.8.0; both parts from 2.9.0)* what the filter has learnt of the sensor's misfit from its own turns, on top of the board file (CT-26): 2 s after a run's beginning, and when either part has moved by 0.1 % of a turn (0.06°) | 0.01 % of a turn (0.0057°) that the board file would still read as roll: the pitch's part of the upright's error (negative: the sensor reads more than the file says); the same for the roll's part |
+| 13 | *(2.9.3)* the gyro's scale this run is flown with (PR-26, CT-33): told once as a run begins, if command `66` was taken since power-on | to the left, steps of 1/4000, signed; to the right |
 | 12 | *(2.9.1)* the link was lost and is back (SF-6): told in the first tick after the next valid frame, if the fast data is still on (it ends 3.0 s after the last frame, PR-19) | 0.1 s it was lost for; what was ended then, as bits: 1 a turn by angle, 2 a drive by distance, 4 the way home, 8 a direction that was held |
 
   A note that meets a full queue is offered again in the next tick. Nothing in the robot depends on whether anyone reads them.
@@ -406,6 +408,19 @@ newer replaces it); else the oldest slot of the kind that holds most. So a run t
   driving law that is chosen, and stops by itself; flag 16384 is set from the command until it stands at its end (the same flag as on the way home: an
   app waits for it to go out). A direction or a turn of the joystick ends it at once, "come home" ends it, a wall ends it as it ends any drive, and
   every stop of 04-safety holds. It ends with note 9 when it went as ordered; after a wall there is note 2 or 10 and no note 9.
+- **PR-26** *(F17, from 2.9.3; the owner's order of 2026-12-27: "the firmware keeps the scale; one new frame for it is approved".)* **The gyro's
+  scale.** Command `66` carries two signed bytes, the scale of the gyro about the vertical for turns to the left (high byte) and to the right (low
+  byte), in steps of 1/4000: with `50 D8` the heading turns 2 % more to the left and 1 % less to the right than the gyro reads. −128 in either byte
+  is refused. Taken only with the motors off; nothing is saved, and a power-on clears it: an app that has calibrated the robot tells the scale again
+  after every switch-on, before a run, and `00 00` is a valid answer of a calibration. Note 13 tells, as a run begins, what scale it is flown with;
+  without the command there is no note, and the firmware behaves as 2.9.2 except where [CT-34](03-control.md) says otherwise.
+  **The calibration needs no command**: the status line's heading is not wrapped and comes with the motors off, so an app reads it while the owner
+  holds the robot upright with one side flat against a wall, turns it three full turns by hand and sets it flat against the wall again, to the left
+  and then to the right. The wall says the truth is 1080° each time; the heading's change says what the gyro made of it; the seconds it rests against
+  the wall before and after say how fast the gyro's zero drifts meanwhile. The new scale is the old one (note 13, or what the app told last) times
+  what the calibration found on top of it.
+  *The other reading of "keeps": saved in the EEPROM record. Not taken: the record's layout would change, and the app may never send the save
+  command; the owner decides.*
 
 ## Telemetry out (USB)
 

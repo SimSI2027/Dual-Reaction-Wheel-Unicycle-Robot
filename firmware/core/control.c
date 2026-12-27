@@ -319,6 +319,27 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
 #define TAKE_UP_MOST   900.0f         /* PWM, whatever happens */
 #define BELT_TIGHT     1.18f           /* counts from its end the gap counts as closed */
 
+#ifndef SWING_LESS
+#define SWING_LESS     0.4f            /* 2.9.3: share of the law's answer to leaning and tipping that is left out while the body swings fast */
+#endif
+#ifndef SWING_RATE
+#define SWING_RATE     8.0f            /* deg/s: the fast part of the pitch rate counts beyond this (the gyro's noise is 2 to 3) */
+#endif
+#ifndef SWING_FROM
+#define SWING_FROM     3.0f            /* changes of side still remembered: from here on ... */
+#endif
+#ifndef SWING_FULL
+#define SWING_FULL     2.0f            /* ... and in full so many later */
+#endif
+#define SWING_SLOW     0.1f            /* share a tick: the slow part follows within 10 ticks */
+#define SWING_TICKS    60.0f           /* ticks a change of side is remembered for */
+#ifndef COAST_BRAKES
+#define COAST_BRAKES   1.0f            /* 2.9.3: times the drive's friction: so much braking of a rolling wheel is left to that friction (see the crossing) */
+#endif
+#ifndef COAST_FROM
+#define COAST_FROM     1.5f            /* counts a tick: the wheel rolls at least so fast for that */
+#endif
+
 /* 2.9.1 (F14): a crossing that goes to and fro comes on gently. The gap is crossed with TAKE_UP_START and more, whatever the law asked for above
    TAKE_UP_LEAST, and that command comes on at the belt setting's 380 PWM a tick: at once. The body feels the motor start (the spring between them, 17 to
    22 Hz), tips the other way by a few tenths of a degree, the law asks the other way after 6 to 10 ticks and the motor is sent back as hard: to and fro
@@ -373,6 +394,7 @@ static struct {
     float apart;                   /* units: the A - B the wheels are to idle at */
     float pitch_trim;              /* deg: the same front to back */
     float firm;                    /* 0: standing calmly, 1: the full law */
+    float rate_slow, swung, swings; /* 2.9.3 (CT-37): the pitch rate's slow part, the side its fast part was last on, and how often that changed lately */
     float pace;                    /* counts a tick: how fast the drive motor turns, smoothed, without its sign */
     float moved;                   /* +1 or -1: the way the drive motor last turned */
     int   moved_age;               /* ticks since then */
@@ -1492,7 +1514,17 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     const float steady = c.speed / DRIVE_SPEED_PER_PWM;
     const float leans = lean / FIRM_LEAN, tips = rate / FIRM_RATE;
     c.firm = control_turning() ? 1.0f : fmaxf(fminf(1.0f, leans * leans + tips * tips), c.firm - FIRM_FADES * DT);
-    float u = firmly(CALMLY_LEAN, 1.0f) * (float)v->gain[5] * lean + firmly(CALMLY_RATE, 1.0f) * 0.1f * (float)v->gain[6] * rate
+    /* 2.9.3 (CT-37): the fast swing. Front to back the body can swing 9 times a second, half a degree each way, with the drive command going from 800
+       one way to 2300 the other: flights 4 and 5 have it in every fifth second in which the wheel rolls at 3 to 8 counts a tick, after 3 of 4 hard catches,
+       and never while it stands. It is the law's own answer to the tipping, come round too late; a robot whose drive holds the body 1.7 times harder than
+       the model's shows it in simulation. The law counts how often the fast part of the pitch rate changes its side (a push or a catch does that once or
+       twice, a swing 18 times a second) and answers leaning and tipping with less while that lasts. */
+    c.rate_slow += SWING_SLOW * (rate - c.rate_slow);
+    const float fast = rate - c.rate_slow;
+    c.swings *= 1.0f - 1.0f / SWING_TICKS;
+    if (fabsf(fast) > SWING_RATE && fast * c.swung <= 0.0f) { c.swings += c.swung != 0.0f ? 1.0f : 0.0f; c.swung = fast > 0.0f ? 1.0f : -1.0f; }
+    const float tame = 1.0f - SWING_LESS * clampf((c.swings - SWING_FROM) / SWING_FULL, 1.0f) * (c.swings > SWING_FROM ? 1.0f : 0.0f);
+    float u = tame * (firmly(CALMLY_LEAN, 1.0f) * (float)v->gain[5] * lean + firmly(CALMLY_RATE, 1.0f) * 0.1f * (float)v->gain[6] * rate)
               + firmly(CALMLY_SPEED, 1.0f) * (float)v->gain[7] * (c.wheel - c.speed)
               + 0.001f * (float)v->gain[8] * c.position - PITCH_TORQUE * c.torque - PITCH_PAST_1 * c.pitch_past[0] - PITCH_PAST_2 * c.pitch_past[1];
     float asked;
@@ -1523,7 +1555,10 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     if (c.bumped) { c.wall_near = WALL_NEAR; } else if (c.wall_near > 0u) { c.wall_near--; }
     c.flips *= 1.0f - 1.0f / RELAY_TICKS;
     if (c.flips > RELAY_FLIPS) { c.relay = RELAY_HOLDS; } else if (c.relay > 0u) { c.relay--; }
-    if (loose > BELT_TIGHT && fabsf(push) > TAKE_UP_LEAST && c.touch == 0u) {
+    /* 2.9.3 (CT-37): a push against the way the wheel rolls, and no more than the drive's own friction gives: the motor is given less, its friction slows
+       it, the wheel takes it along and the belt comes tight on the other side by itself. No crossing is driven for that. */
+    const float coasts = COAST_BRAKES != 0.0f && c.moved_age < FRICTION_TICKS && dir * c.moved < 0.0f && c.pace > COAST_FROM ? COAST_BRAKES * friction : 0.0f;
+    if (loose > BELT_TIGHT && fabsf(push) > TAKE_UP_LEAST + coasts && c.touch == 0u) {
         c.kick_tick = 0;
         crossing = true;
         if (c.took * dir < 0.0f) { c.flips += 1.0f; }

@@ -738,6 +738,32 @@ static void let_down(void)
     }
 }
 
+/* CT-37: a body that swings front to back 9 times a second is answered with less; one that sways slowly, or is pushed once, as before. */
+static int drive_swing(int period, int from, int ticks_long)
+{
+    fresh();
+    motors(MODE_RUNNING);
+    int lo = 100000, hi = -100000;
+    for (int k = 0; k < ticks_long; k++) {
+        const float phase = 6.2831853f * (float)k / (float)period;
+        att.pitch_rate = 15.0f * cosf(phase);
+        att.pitch_deg = 1.0f + 15.0f * (float)period * 0.005f / 6.2831853f * sinf(phase);
+        in.enc_drive = 6; /* a wheel that rolls: none of the kicks for one that stands */
+        tick();
+        if (k >= from && k < from + period) { lo = out.drive < lo ? out.drive : lo; hi = out.drive > hi ? out.drive : hi; }
+    }
+    return hi - lo;
+}
+
+static void fast_swing(void)
+{
+    const int first = drive_swing(22, 0, 22), later = drive_swing(22, 220, 242);
+    CHECK(first > 1000);                       /* the law answers a tipping body in earnest ... */
+    CHECK(later < first * 7 / 10);             /* ... and with less once it has swung for a second (2114 and 1277) */
+    const int slow_first = drive_swing(100, 100, 200), slow_later = drive_swing(100, 400, 500);
+    CHECK(slow_later > slow_first * 8 / 10);   /* two swings a second are no fast swing (2851 and 2468: the trim and the place it holds, not this rule) */
+}
+
 int main(void)
 {
     srand(1);
@@ -754,6 +780,7 @@ int main(void)
     ready_and_calm();
     half_turn_either_way();
     let_down();
+    fast_swing();
     balance_point();
     calibration();
     gains();

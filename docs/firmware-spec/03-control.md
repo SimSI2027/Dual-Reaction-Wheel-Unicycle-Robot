@@ -372,6 +372,28 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   3 s of the run, while it stands and does not turn, the trim takes a rolling wheel as 0.27° of lean per count a tick (0.09 later): it learns
   three times as fast from the way the wheel rolls. Fitted to those 23 starts and not flown. Simulated, with a start like the flown ones: the
   wheel rolls 3.4 cm where it rolled 5.2.
+- **CT-33 The gyro's scale is told, to the left and to the right apart.** *(2.9.3, F17; command `66`, PR-26.)* The datasheet allows the gyro's
+  scale 3 %, and nothing aboard can see it: a half turn then ends up to 5° off by the truth and on course by the robot's own count, and a lap out
+  and back whose half turns go the same way round each time ends 4 to 8 cm beside its line, lap after lap to the same side (flight 5; simulated with
+  the scale off by up to 3 %: 22 cm beside the line after six laps, 40 in one run in ten). The rate about the vertical is multiplied by 1 + the
+  scale told for its sign before it is added to the heading and given to the turning law. Nothing else uses it. Not told, it is 1.
+- **CT-34 The way round by the wheels only with a calibrated gyro.** *(2.9.3, F17; changes CT-31.)* When the asked turns have added up to no more
+  than a quarter turn, a half turn goes the other way round for its wheels' sake only if the gyro's scale was told since power-on. Without it, it
+  goes the way it was asked: an app that asks left and right in turn then lays the legs back askew to either side in turn, and the error cancels
+  (flight 4 flew so). From half a turn on it goes back, as in CT-31, either way.
+- **CT-35 Every move leaves the wheels ready for the next.** *(2.9.3, F17.)* What a sweep costs the wheels must come off them again on a standing
+  tyre, and the body creeps for every unit of it (0.035° a unit on a still wheel, 0.09 on one that rocks): that is where a turn's wait, a drive's
+  wait and the degrees off course all come from. Under the laws 1 to 3: (a) **a half turn** lets its wheels down, inside the turn, to 10 of A + B on
+  the side a drive forward winds them further and to 50 on the other; (b) **what the let-down after a sweep cannot take** while the body comes back
+  from at most 4.5° beyond is wound up before the turn's first sweep, so that no turn ends with it still in the wheels; (c) **a drive by
+  distance** sets out with up to 25 on the winding side and 70 on the other, lets more than that down at 50 units a second (16 until 2.9.2) while
+  the drive wheel stands, and then sets out without waiting to face its course if it is less than 8° off: it steers there as it rolls; the rule by
+  which a held stick makes the wheels ready (2.6.0) is not asked for it.
+- **CT-36 The wheels come down before a turn is over, and one small sweep makes the last degrees.** *(2.9.3, F17.)* Until 2.9.2 the let-down
+  stopped where the body reached its course, and the turn was over with wheels still wound (flight 5: eight quarter turns the same way began with
+  21, 39, 80, 116, 143, 138, 129 and 164 of A + B) or up to 2.5° off. Now the let-down goes on until the wheels are down, as long as that leaves
+  the body no more than 4° short; if the body then stands more than 1° off, one sweep of at least 1° takes it there, planned exact, with nothing
+  let down after it, and the turn is over where that leaves it (within 2.5°, else as before). One such sweep a turn.
 
 ## Soft start
 
