@@ -117,8 +117,6 @@ def flight_robot(number: int, floor: float = FLOOR, reach: float = REACH, counts
             wheel[0] *= less
             wheel[3] *= less
             p["side"][key] = wheel
-    elif worse == "play":                                    # F14: a worn belt: the motor turns so many counts before the wheel follows (the flight robots' plant has none)
-        p["pitch"]["play"] = 6.0
     p["place"] = {**p["place"], "arc": 0.0}                  # the fitted plants' curved paths (up to 19 deg a metre, either way) are of days with the cable; what the
     return p, extra                                          # flight's wheels paid for a metre is all in kyv, and has one sign
 

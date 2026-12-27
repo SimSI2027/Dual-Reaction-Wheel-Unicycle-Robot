@@ -1,0 +1,1735 @@
+{
+ "robots": 48,
+ "first": 95000,
+ "runs": 4320,
+ "entries": {
+  "2.9.0": {
+   "all": {
+    "whole": [
+     1830,
+     2160
+    ],
+    "ended": {
+     "start": 130,
+     "1": 29,
+     "5": 14,
+     "0": 7,
+     "8": 1,
+     "3": 2,
+     "7": 147
+    },
+    "quarter": [
+     5138,
+     6035
+    ],
+    "half_left": [
+     2956,
+     5172
+    ],
+    "half_right": [
+     1627,
+     5861
+    ],
+    "shake": [
+     35396,
+     320798
+    ],
+    "off": [
+     127,
+     2160,
+     5,
+     1.0
+    ],
+    "catch_cm": [
+     2.44461,
+     10.184211999999999,
+     1259,
+     2046
+    ],
+    "quiet": [
+     3.2974999999999994,
+     956,
+     2046
+    ],
+    "home": [
+     1140,
+     1830
+    ],
+    "home_cm_deg": [
+     1.8744817268912584,
+     1.4775933362377032
+    ],
+    "links": {
+     "hands": [
+      0,
+      1
+     ],
+     "stand": [
+      0,
+      2
+     ],
+     "turn": [
+      0,
+      2
+     ],
+     "home": [
+      0,
+      2
+     ],
+     "wall": [
+      0,
+      1
+     ]
+    },
+    "links_all": [
+     0,
+     8
+    ],
+    "links_ended": [
+     "7"
+    ]
+   },
+   "plain": {
+    "whole": [
+     232,
+     240
+    ],
+    "ended": {
+     "start": 6,
+     "1": 2
+    },
+    "quarter": [
+     642,
+     720
+    ],
+    "half_left": [
+     364,
+     638
+    ],
+    "half_right": [
+     196,
+     728
+    ],
+    "shake": [
+     3748,
+     39279
+    ],
+    "off": [
+     14,
+     240,
+     5,
+     1.0
+    ],
+    "catch_cm": [
+     2.3015919999999994,
+     9.9919692,
+     156,
+     234
+    ],
+    "quiet": [
+     2.4825,
+     122,
+     234
+    ],
+    "home": [
+     146,
+     232
+    ],
+    "home_cm_deg": [
+     1.832829759107303,
+     1.4470523814117229
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "shaky": {
+    "whole": [
+     230,
+     240
+    ],
+    "ended": {
+     "start": 5,
+     "5": 1,
+     "1": 3,
+     "0": 1
+    },
+    "quarter": [
+     633,
+     720
+    ],
+    "half_left": [
+     366,
+     636
+    ],
+    "half_right": [
+     220,
+     724
+    ],
+    "shake": [
+     14866,
+     39445
+    ],
+    "off": [
+     16,
+     240,
+     4,
+     1.0
+    ],
+    "catch_cm": [
+     2.6075839999999997,
+     8.672877599999996,
+     140,
+     235
+    ],
+    "quiet": [
+     3.865000000000001,
+     90,
+     235
+    ],
+    "home": [
+     144,
+     230
+    ],
+    "home_cm_deg": [
+     1.7608647700964744,
+     1.4687315802351293
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "worn belt": {
+    "whole": [
+     226,
+     240
+    ],
+    "ended": {
+     "start": 4,
+     "5": 1,
+     "0": 1,
+     "1": 7,
+     "8": 1
+    },
+    "quarter": [
+     651,
+     720
+    ],
+    "half_left": [
+     366,
+     646
+    ],
+    "half_right": [
+     201,
+     734
+    ],
+    "shake": [
+     3934,
+     39230
+    ],
+    "off": [
+     13,
+     240,
+     5,
+     1.0
+    ],
+    "catch_cm": [
+     2.3814159999999998,
+     9.123217999999998,
+     148,
+     236
+    ],
+    "quiet": [
+     3.020000000000001,
+     118,
+     236
+    ],
+    "home": [
+     150,
+     226
+    ],
+    "home_cm_deg": [
+     1.7624009571526544,
+     1.4780881099458298
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "low battery": {
+    "whole": [
+     228,
+     240
+    ],
+    "ended": {
+     "5": 4,
+     "start": 2,
+     "3": 1,
+     "1": 5
+    },
+    "quarter": [
+     608,
+     720
+    ],
+    "half_left": [
+     374,
+     644
+    ],
+    "half_right": [
+     218,
+     736
+    ],
+    "shake": [
+     1347,
+     39759
+    ],
+    "off": [
+     22,
+     240,
+     3,
+     1.0
+    ],
+    "catch_cm": [
+     2.597606,
+     11.4826824,
+     135,
+     238
+    ],
+    "quiet": [
+     3.2374999999999994,
+     113,
+     238
+    ],
+    "home": [
+     139,
+     228
+    ],
+    "home_cm_deg": [
+     1.909380607613069,
+     1.495275400050744
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "warm motors": {
+    "whole": [
+     222,
+     240
+    ],
+    "ended": {
+     "5": 2,
+     "start": 8,
+     "0": 2,
+     "1": 6
+    },
+    "quarter": [
+     502,
+     720
+    ],
+    "half_left": [
+     338,
+     616
+    ],
+    "half_right": [
+     180,
+     703
+    ],
+    "shake": [
+     253,
+     40531
+    ],
+    "off": [
+     21,
+     240,
+     5,
+     1.0
+    ],
+    "catch_cm": [
+     2.8038179999999997,
+     12.695342,
+     126,
+     232
+    ],
+    "quiet": [
+     3.675,
+     91,
+     232
+    ],
+    "home": [
+     132,
+     222
+    ],
+    "home_cm_deg": [
+     1.8616677849121097,
+     1.4982024293574767
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "slippery floor": {
+    "whole": [
+     225,
+     240
+    ],
+    "ended": {
+     "start": 8,
+     "1": 1,
+     "0": 1,
+     "5": 4,
+     "3": 1
+    },
+    "quarter": [
+     603,
+     720
+    ],
+    "half_left": [
+     422,
+     627
+    ],
+    "half_right": [
+     233,
+     711
+    ],
+    "shake": [
+     3020,
+     36429
+    ],
+    "off": [
+     17,
+     240,
+     4,
+     1.0
+    ],
+    "catch_cm": [
+     2.3814159999999998,
+     10.3392036,
+     148,
+     232
+    ],
+    "quiet": [
+     2.6125,
+     119,
+     232
+    ],
+    "home": [
+     136,
+     225
+    ],
+    "home_cm_deg": [
+     1.940283175529906,
+     1.4776898733444455
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "grippy floor": {
+    "whole": [
+     228,
+     240
+    ],
+    "ended": {
+     "start": 6,
+     "0": 2,
+     "5": 1,
+     "1": 3
+    },
+    "quarter": [
+     633,
+     720
+    ],
+    "half_left": [
+     286,
+     638
+    ],
+    "half_right": [
+     123,
+     728
+    ],
+    "shake": [
+     4074,
+     40963
+    ],
+    "off": [
+     10,
+     240,
+     5,
+     1.0
+    ],
+    "catch_cm": [
+     2.4213279999999995,
+     8.595049200000002,
+     150,
+     234
+    ],
+    "quiet": [
+     3.1774999999999993,
+     110,
+     234
+    ],
+    "home": [
+     146,
+     228
+    ],
+    "home_cm_deg": [
+     1.876005191406604,
+     1.4901016713716473
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "turning hands": {
+    "whole": [
+     233,
+     240
+    ],
+    "ended": {
+     "start": 5,
+     "1": 1,
+     "5": 1
+    },
+    "quarter": [
+     628,
+     720
+    ],
+    "half_left": [
+     390,
+     643
+    ],
+    "half_right": [
+     238,
+     734
+    ],
+    "shake": [
+     3590,
+     39471
+    ],
+    "off": [
+     12,
+     240,
+     5,
+     1.0
+    ],
+    "catch_cm": [
+     2.29494,
+     9.660034399999999,
+     145,
+     235
+    ],
+    "quiet": [
+     3.0549999999999997,
+     117,
+     235
+    ],
+    "home": [
+     141,
+     233
+    ],
+    "home_cm_deg": [
+     2.064687921249007,
+     1.5128058718744626
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "lost links": {
+    "whole": [
+     6,
+     240
+    ],
+    "ended": {
+     "7": 147,
+     "start": 86,
+     "1": 1
+    },
+    "quarter": [
+     238,
+     275
+    ],
+    "half_left": [
+     50,
+     84
+    ],
+    "half_right": [
+     18,
+     63
+    ],
+    "shake": [
+     564,
+     5691
+    ],
+    "off": [
+     2,
+     240,
+     2,
+     0.0
+    ],
+    "catch_cm": [
+     2.3015919999999994,
+     8.83053,
+     111,
+     170
+    ],
+    "quiet": [
+     3.5700000000000003,
+     76,
+     170
+    ],
+    "home": [
+     6,
+     6
+    ],
+    "home_cm_deg": [
+     1.3771414479712207,
+     0.8837860220456264
+    ],
+    "links": {
+     "hands": [
+      0,
+      1
+     ],
+     "stand": [
+      0,
+      2
+     ],
+     "turn": [
+      0,
+      2
+     ],
+     "home": [
+      0,
+      2
+     ],
+     "wall": [
+      0,
+      1
+     ]
+    },
+    "links_all": [
+     0,
+     8
+    ],
+    "links_ended": [
+     "7"
+    ]
+   },
+   "not_whole": [
+    "plain, Flight 4: out and back, robot 95002: stopped at 2 s, reason 3",
+    "plain, Flight 4: out and back, robot 95010: stopped at 2 s, reason 1",
+    "plain, Flight 4: out and back, robot 95017: stopped at 2 s, reason 3",
+    "plain, Flight 4: out and back, robot 95019: stopped at 2 s, reason 1",
+    "plain, Flight 4: out and back, fast, robot 95002: stopped at 2 s, reason 3",
+    "plain, Flight 4: out and back, fast, robot 95012: stopped at 2 s, reason 3",
+    "plain, Flight 4: the wall, robot 95013: stopped at 15 s, reason 1",
+    "plain, Flight 4: the wall, robot 95046: stopped at 15 s, reason 1",
+    "shaky, Flight 4: out and back, robot 95002: stopped at 2 s, reason 3",
+    "shaky, Flight 4: out and back, robot 95003: stopped at 88 s, reason 5",
+    "shaky, Flight 4: out and back, robot 95017: stopped at 2 s, reason 3",
+    "shaky, Flight 4: out and back, robot 95019: stopped at 2 s, reason 1",
+    "shaky, Flight 4: out and back, fast, robot 95002: stopped at 2 s, reason 3",
+    "shaky, Flight 4: out and back, fast, robot 95007: stopped at 158 s, reason 1",
+    "shaky, Flight 4: out and back, fast, robot 95012: stopped at 2 s, reason 3",
+    "shaky, Flight 4: out and back, fast, robot 95021: time at 420 s, reason 0",
+    "shaky, Flight 4: the wall, robot 95015: stopped at 16 s, reason 1",
+    "shaky, Flight 4: the wall, robot 95042: stopped at 179 s, reason 1",
+    "worn belt, Flight 4: out and back, robot 95002: stopped at 2 s, reason 3",
+    "worn belt, Flight 4: out and back, robot 95010: stopped at 2 s, reason 1",
+    "worn belt, Flight 4: out and back, robot 95024: stopped at 2 s, reason 3",
+    "worn belt, Flight 4: out and back, robot 95047: stopped at 193 s, reason 5",
+    "worn belt, Flight 4: out and back, fast, robot 95002: stopped at 2 s, reason 3",
+    "worn belt, Flight 4: out and back, fast, robot 95020: time at 420 s, reason 0",
+    "worn belt, Flight 4: out and back, fast, robot 95047: stopped at 78 s, reason 1",
+    "worn belt, Flight 4: the wall, robot 95011: stopped at 166 s, reason 1",
+    "worn belt, Flight 4: the wall, robot 95012: stopped at 110 s, reason 1",
+    "worn belt, Flight 4: the wall, robot 95013: stopped at 15 s, reason 1",
+    "worn belt, Flight 4: the wall, robot 95015: stopped at 17 s, reason 1",
+    "worn belt, Flight 4: the wall, robot 95031: stopped at 162 s, reason 1",
+    "worn belt, Flight 4: the wall, robot 95037: stopped at 30 s, reason 8",
+    "worn belt, Flight 4: the wall, robot 95042: stopped at 24 s, reason 1",
+    "low battery, Flight 4: out and back, robot 95001: stopped at 10 s, reason 5",
+    "low battery, Flight 4: out and back, robot 95002: stopped at 2 s, reason 3",
+    "low battery, Flight 4: out and back, robot 95047: stopped at 27 s, reason 3",
+    "low battery, Flight 4: out and back, fast, robot 95002: stopped at 2 s, reason 3",
+    "low battery, Flight 4: out and back, fast, robot 95011: stopped at 104 s, reason 1",
+    "low battery, Flight 4: the wall, robot 95007: stopped at 16 s, reason 1",
+    "low battery, Flight 4: the wall, robot 95011: stopped at 194 s, reason 5",
+    "low battery, Flight 4: the wall, robot 95015: stopped at 16 s, reason 1",
+    "low battery, Flight 4: the wall, robot 95016: stopped at 23 s, reason 5",
+    "low battery, Flight 4: the wall, robot 95037: stopped at 209 s, reason 1",
+    "low battery, Flight 4: the wall, robot 95042: stopped at 124 s, reason 5",
+    "low battery, Flight 4: the wall, robot 95046: stopped at 15 s, reason 1",
+    "warm motors, Flight 4: out and back, robot 95001: stopped at 10 s, reason 5",
+    "warm motors, Flight 4: out and back, robot 95002: stopped at 2 s, reason 3",
+    "warm motors, Flight 4: out and back, robot 95031: stopped at 2 s, reason 1",
+    "warm motors, Flight 4: out and back, robot 95046: stopped at 2 s, reason 3",
+    "warm motors, Flight 4: out and back, robot 95047: stuck at 146 s, reason 0",
+    "warm motors, Flight 4: out and back, fast, robot 95002: stopped at 2 s, reason 1",
+    "warm motors, Flight 4: out and back, fast, robot 95017: time at 420 s, reason 0",
+    "warm motors, Flight 4: out and back, fast, robot 95019: stopped at 2 s, reason 1",
+    "warm motors, Flight 4: out and back, fast, robot 95033: stopped at 105 s, reason 1",
+    "warm motors, Flight 4: out and back, fast, robot 95046: stopped at 2 s, reason 3",
+    "warm motors, Flight 4: out and back, fast, robot 95047: stopped at 149 s, reason 5",
+    "warm motors, Flight 4: half and full turns, robot 95019: stopped at 2 s, reason 1",
+    "warm motors, Flight 4: the wall, robot 95007: stopped at 51 s, reason 1",
+    "warm motors, Flight 4: the wall, robot 95011: stopped at 22 s, reason 1",
+    "warm motors, Flight 4: the wall, robot 95013: stopped at 49 s, reason 1",
+    "warm motors, Flight 4: the wall, robot 95016: stopped at 2 s, reason 11",
+    "warm motors, Flight 4: the wall, robot 95037: stopped at 173 s, reason 1",
+    "warm motors, Flight 4: the wall, robot 95042: stopped at 25 s, reason 1",
+    "slippery floor, Flight 4: out and back, robot 95002: stopped at 2 s, reason 3",
+    "slippery floor, Flight 4: out and back, robot 95010: stopped at 2 s, reason 1",
+    "slippery floor, Flight 4: out and back, robot 95017: stopped at 2 s, reason 3",
+    "slippery floor, Flight 4: out and back, robot 95019: stopped at 2 s, reason 1",
+    "slippery floor, Flight 4: out and back, robot 95037: stopped at 2 s, reason 1",
+    "slippery floor, Flight 4: out and back, robot 95047: stopped at 126 s, reason 1",
+    "slippery floor, Flight 4: out and back, fast, robot 95002: stopped at 2 s, reason 3",
+    "slippery floor, Flight 4: out and back, fast, robot 95007: time at 420 s, reason 0",
+    "slippery floor, Flight 4: out and back, fast, robot 95012: stopped at 2 s, reason 3",
+    "slippery floor, Flight 4: out and back, fast, robot 95047: stopped at 101 s, reason 5",
+    "slippery floor, Flight 4: the wall, robot 95003: stopped at 2 s, reason 5",
+    "slippery floor, Flight 4: the wall, robot 95011: stopped at 192 s, reason 5",
+    "slippery floor, Flight 4: the wall, robot 95037: stopped at 36 s, reason 3",
+    "slippery floor, Flight 4: the wall, robot 95042: stopped at 17 s, reason 5",
+    "slippery floor, Flight 4: the wall, robot 95044: stopped at 18 s, reason 5",
+    "grippy floor, Flight 4: out and back, robot 95002: stopped at 2 s, reason 3",
+    "grippy floor, Flight 4: out and back, robot 95010: stopped at 2 s, reason 1",
+    "grippy floor, Flight 4: out and back, robot 95017: stopped at 2 s, reason 3",
+    "grippy floor, Flight 4: out and back, robot 95019: stopped at 2 s, reason 1",
+    "grippy floor, Flight 4: out and back, fast, robot 95002: stopped at 2 s, reason 3",
+    "grippy floor, Flight 4: out and back, fast, robot 95012: stopped at 2 s, reason 3",
+    "grippy floor, Flight 4: out and back, fast, robot 95020: time at 420 s, reason 0",
+    "grippy floor, Flight 4: the wall, robot 95008: stuck at 148 s, reason 0",
+    "grippy floor, Flight 4: the wall, robot 95011: stopped at 169 s, reason 5",
+    "grippy floor, Flight 4: the wall, robot 95015: stopped at 90 s, reason 1",
+    "grippy floor, Flight 4: the wall, robot 95018: stopped at 81 s, reason 1",
+    "grippy floor, Flight 4: the wall, robot 95019: stopped at 108 s, reason 1",
+    "turning hands, Flight 4: out and back, robot 95002: stopped at 2 s, reason 3",
+    "turning hands, Flight 4: out and back, robot 95010: stopped at 2 s, reason 1",
+    "turning hands, Flight 4: out and back, robot 95019: stopped at 2 s, reason 1",
+    "turning hands, Flight 4: out and back, robot 95047: stopped at 282 s, reason 1",
+    "turning hands, Flight 4: out and back, fast, robot 95002: stopped at 2 s, reason 3",
+    "turning hands, Flight 4: out and back, fast, robot 95012: stopped at 2 s, reason 3",
+    "turning hands, Flight 4: the wall, robot 95018: stopped at 170 s, reason 5",
+    "lost links, Flight 4: out and back, robot 95000: stopped at 35 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95001: stopped at 40 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95002: stopped at 2 s, reason 3",
+    "lost links, Flight 4: out and back, robot 95003: stopped at 12 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95004: stopped at 12 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95005: stopped at 8 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95006: stopped at 42 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95007: stopped at 2 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95008: stopped at 2 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95009: stopped at 21 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95010: stopped at 2 s, reason 1",
+    "lost links, Flight 4: out and back, robot 95011: stopped at 49 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95012: stopped at 3 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95013: stopped at 4 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95014: stopped at 51 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95015: stopped at 11 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95016: stopped at 10 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95017: stopped at 2 s, reason 3",
+    "lost links, Flight 4: out and back, robot 95018: stopped at 2 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95019: stopped at 2 s, reason 1",
+    "lost links, Flight 4: out and back, robot 95020: stopped at 53 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95021: stopped at 16 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95022: stopped at 12 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95023: stopped at 3 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95024: stopped at 45 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95025: stopped at 2 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95026: stopped at 30 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95027: stopped at 58 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95028: stopped at 30 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95029: stopped at 2 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95030: stopped at 119 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95031: stopped at 9 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95032: stopped at 3 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95033: stopped at 10 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95034: stopped at 3 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95035: stopped at 7 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95036: stopped at 22 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95037: stopped at 4 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95038: stopped at 104 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95039: stopped at 48 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95040: stopped at 72 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95041: stopped at 4 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95042: stopped at 15 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95043: stopped at 44 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95044: stopped at 2 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95045: stopped at 3 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95046: stopped at 52 s, reason 7",
+    "lost links, Flight 4: out and back, robot 95047: stopped at 20 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95000: stopped at 34 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95001: stopped at 62 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95002: stopped at 49 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95003: stopped at 2 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95005: stopped at 2 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95006: stopped at 4 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95007: stopped at 3 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95008: stopped at 2 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95009: stopped at 20 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95010: stopped at 63 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95012: stopped at 9 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95013: stopped at 20 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95015: stopped at 4 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95016: stopped at 4 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95018: stopped at 4 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95019: stopped at 37 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95020: stopped at 59 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95021: stopped at 4 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95022: stopped at 9 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95023: stopped at 23 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95024: stopped at 2 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95025: stopped at 45 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95026: stopped at 33 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95027: stopped at 64 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95028: stopped at 41 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95030: stopped at 27 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95031: stopped at 6 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95032: stopped at 2 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95033: stopped at 71 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95034: stopped at 2 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95035: stopped at 14 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95036: stopped at 2 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95037: stopped at 53 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95038: stopped at 7 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95039: stopped at 3 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95040: stopped at 3 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95041: stopped at 3 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95042: stopped at 45 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95043: stopped at 29 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95045: stopped at 47 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95046: stopped at 21 s, reason 7",
+    "lost links, Flight 4: turns the same way, robot 95047: stopped at 35 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95000: stopped at 30 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95001: stopped at 2 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95002: stopped at 2 s, reason 3",
+    "lost links, Flight 4: out and back, fast, robot 95003: stopped at 4 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95004: stopped at 2 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95005: stopped at 2 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95006: stopped at 2 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95007: stopped at 40 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95008: stopped at 112 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95009: stopped at 57 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95010: stopped at 3 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95011: stopped at 28 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95012: stopped at 2 s, reason 3",
+    "lost links, Flight 4: out and back, fast, robot 95013: stopped at 3 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95014: stopped at 12 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95015: stopped at 45 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95016: stopped at 2 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95017: stopped at 6 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95018: stopped at 13 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95019: stopped at 38 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95020: stopped at 87 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95021: stopped at 3 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95022: stopped at 14 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95023: stopped at 2 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95024: stopped at 3 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95025: stopped at 33 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95026: stopped at 80 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95027: stopped at 9 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95028: stopped at 8 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95029: stopped at 48 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95030: stopped at 37 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95031: stopped at 4 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95032: stopped at 27 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95033: stopped at 30 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95034: stopped at 41 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95035: stopped at 2 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95036: stopped at 86 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95037: stopped at 28 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95038: stopped at 4 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95039: stopped at 2 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95040: stopped at 36 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95041: stopped at 33 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95042: stopped at 16 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95043: stopped at 14 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95044: stopped at 16 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95045: stopped at 2 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95046: stopped at 12 s, reason 7",
+    "lost links, Flight 4: out and back, fast, robot 95047: stopped at 89 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95000: stopped at 2 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95001: stopped at 2 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95002: stopped at 9 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95003: stopped at 3 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95004: stopped at 77 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95005: stopped at 5 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95006: stopped at 53 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95007: stopped at 30 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95008: stopped at 2 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95009: stopped at 33 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95010: stopped at 3 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95011: stopped at 24 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95012: stopped at 10 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95013: stopped at 4 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95014: stopped at 77 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95015: stopped at 2 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95016: stopped at 13 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95017: stopped at 22 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95018: stopped at 2 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95019: stopped at 32 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95020: stopped at 84 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95021: stopped at 42 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95022: stopped at 2 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95023: stopped at 2 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95024: stopped at 44 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95025: stopped at 2 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95026: stopped at 3 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95027: stopped at 2 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95028: stopped at 65 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95029: stopped at 2 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95030: stopped at 57 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95031: stopped at 50 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95032: stopped at 12 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95033: stopped at 3 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95034: stopped at 27 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95035: stopped at 7 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95036: stopped at 7 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95037: stopped at 4 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95038: stopped at 25 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95039: stopped at 28 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95040: stopped at 56 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95041: stopped at 3 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95042: stopped at 3 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95043: stopped at 10 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95044: stopped at 43 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95045: stopped at 4 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95046: stopped at 4 s, reason 7",
+    "lost links, Flight 4: half and full turns, robot 95047: stopped at 7 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95000: stopped at 3 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95001: stopped at 3 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95002: stopped at 99 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95003: stopped at 2 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95004: stopped at 78 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95005: stopped at 4 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95006: stopped at 29 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95007: stopped at 24 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95008: stopped at 2 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95009: stopped at 38 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95010: stopped at 4 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95011: stopped at 91 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95012: stopped at 36 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95013: stopped at 15 s, reason 1",
+    "lost links, Flight 4: the wall, robot 95014: stopped at 75 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95015: stopped at 38 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95016: stopped at 3 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95017: stopped at 13 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95018: stopped at 16 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95019: stopped at 84 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95020: stopped at 35 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95021: stopped at 42 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95022: stopped at 16 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95023: stopped at 37 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95024: stopped at 4 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95025: stopped at 28 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95026: stopped at 2 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95027: stopped at 3 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95028: stopped at 56 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95029: stopped at 10 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95030: stopped at 63 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95031: stopped at 44 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95032: stopped at 83 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95033: stopped at 44 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95034: stopped at 23 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95035: stopped at 8 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95036: stopped at 3 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95037: stopped at 17 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95038: stopped at 115 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95039: stopped at 39 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95040: stopped at 2 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95041: stopped at 2 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95042: stopped at 35 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95043: stopped at 4 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95044: stopped at 91 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95045: stopped at 2 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95046: stopped at 2 s, reason 7",
+    "lost links, Flight 4: the wall, robot 95047: stopped at 4 s, reason 7"
+   ]
+  },
+  "now": {
+   "all": {
+    "whole": [
+     2048,
+     2160
+    ],
+    "ended": {
+     "start": 50,
+     "1": 39,
+     "3": 5,
+     "0": 7,
+     "5": 10,
+     "8": 1
+    },
+    "quarter": [
+     5355,
+     6480
+    ],
+    "half_left": [
+     3275,
+     5704
+    ],
+    "half_right": [
+     1859,
+     6505
+    ],
+    "shake": [
+     7859,
+     358946
+    ],
+    "off": [
+     185,
+     2160,
+     16,
+     1.0
+    ],
+    "catch_cm": [
+     2.34483,
+     10.192859600000002,
+     1321,
+     2110
+    ],
+    "quiet": [
+     3.2275,
+     1011,
+     2110
+    ],
+    "home": [
+     1266,
+     2048
+    ],
+    "home_cm_deg": [
+     1.8701195518953182,
+     1.4878530328436455
+    ],
+    "links": {
+     "hands": [
+      80,
+      80
+     ],
+     "stand": [
+      114,
+      114
+     ],
+     "drive": [
+      124,
+      124
+     ],
+     "turn": [
+      175,
+      175
+     ],
+     "home": [
+      92,
+      92
+     ],
+     "wall": [
+      22,
+      22
+     ]
+    },
+    "links_all": [
+     607,
+     607
+    ],
+    "links_ended": []
+   },
+   "plain": {
+    "whole": [
+     227,
+     240
+    ],
+    "ended": {
+     "start": 6,
+     "1": 6,
+     "3": 1
+    },
+    "quarter": [
+     609,
+     720
+    ],
+    "half_left": [
+     395,
+     638
+    ],
+    "half_right": [
+     211,
+     728
+    ],
+    "shake": [
+     682,
+     39124
+    ],
+    "off": [
+     18,
+     240,
+     4,
+     1.0
+    ],
+    "catch_cm": [
+     2.1785299999999994,
+     9.9919692,
+     154,
+     234
+    ],
+    "quiet": [
+     3.0375000000000005,
+     117,
+     234
+    ],
+    "home": [
+     149,
+     227
+    ],
+    "home_cm_deg": [
+     1.9609174826150524,
+     1.5027065644450488
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "shaky": {
+    "whole": [
+     230,
+     240
+    ],
+    "ended": {
+     "start": 5,
+     "1": 2,
+     "0": 1,
+     "3": 1,
+     "5": 1
+    },
+    "quarter": [
+     653,
+     720
+    ],
+    "half_left": [
+     413,
+     637
+    ],
+    "half_right": [
+     238,
+     728
+    ],
+    "shake": [
+     2270,
+     37697
+    ],
+    "off": [
+     14,
+     240,
+     3,
+     1.0
+    ],
+    "catch_cm": [
+     2.155248,
+     8.5890624,
+     161,
+     235
+    ],
+    "quiet": [
+     2.0999999999999988,
+     137,
+     235
+    ],
+    "home": [
+     149,
+     230
+    ],
+    "home_cm_deg": [
+     1.7464458100062734,
+     1.3085792033677421
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "worn belt": {
+    "whole": [
+     230,
+     240
+    ],
+    "ended": {
+     "start": 4,
+     "3": 1,
+     "1": 3,
+     "5": 1,
+     "8": 1
+    },
+    "quarter": [
+     610,
+     720
+    ],
+    "half_left": [
+     363,
+     646
+    ],
+    "half_right": [
+     211,
+     736
+    ],
+    "shake": [
+     786,
+     39652
+    ],
+    "off": [
+     17,
+     240,
+     4,
+     1.0
+    ],
+    "catch_cm": [
+     2.34483,
+     9.123217999999998,
+     149,
+     236
+    ],
+    "quiet": [
+     3.3775,
+     105,
+     236
+    ],
+    "home": [
+     152,
+     230
+    ],
+    "home_cm_deg": [
+     1.8979915267710652,
+     1.384793723978433
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "low battery": {
+    "whole": [
+     229,
+     240
+    ],
+    "ended": {
+     "5": 4,
+     "start": 2,
+     "3": 1,
+     "1": 4
+    },
+    "quarter": [
+     594,
+     720
+    ],
+    "half_left": [
+     358,
+     637
+    ],
+    "half_right": [
+     208,
+     728
+    ],
+    "shake": [
+     408,
+     40074
+    ],
+    "off": [
+     23,
+     240,
+     3,
+     1.0
+    ],
+    "catch_cm": [
+     2.6042579999999997,
+     11.4826824,
+     136,
+     238
+    ],
+    "quiet": [
+     3.4074999999999998,
+     105,
+     238
+    ],
+    "home": [
+     144,
+     229
+    ],
+    "home_cm_deg": [
+     1.8737886075836474,
+     1.4122942542554426
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "warm motors": {
+    "whole": [
+     222,
+     240
+    ],
+    "ended": {
+     "5": 2,
+     "start": 8,
+     "0": 1,
+     "1": 7
+    },
+    "quarter": [
+     505,
+     720
+    ],
+    "half_left": [
+     353,
+     620
+    ],
+    "half_right": [
+     189,
+     707
+    ],
+    "shake": [
+     175,
+     40889
+    ],
+    "off": [
+     22,
+     240,
+     3,
+     1.0
+    ],
+    "catch_cm": [
+     2.8503819999999997,
+     12.704654799999997,
+     125,
+     232
+    ],
+    "quiet": [
+     3.8550000000000004,
+     83,
+     232
+    ],
+    "home": [
+     136,
+     222
+    ],
+    "home_cm_deg": [
+     1.9615317902976037,
+     1.5159928337211142
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "slippery floor": {
+    "whole": [
+     226,
+     240
+    ],
+    "ended": {
+     "start": 8,
+     "0": 1,
+     "1": 5
+    },
+    "quarter": [
+     568,
+     720
+    ],
+    "half_left": [
+     444,
+     626
+    ],
+    "half_right": [
+     222,
+     714
+    ],
+    "shake": [
+     897,
+     36796
+    ],
+    "off": [
+     20,
+     240,
+     5,
+     1.0
+    ],
+    "catch_cm": [
+     2.3581339999999997,
+     10.3392036,
+     147,
+     232
+    ],
+    "quiet": [
+     2.7775000000000003,
+     121,
+     232
+    ],
+    "home": [
+     129,
+     226
+    ],
+    "home_cm_deg": [
+     1.829667544486404,
+     1.5704910968498922
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "grippy floor": {
+    "whole": [
+     225,
+     240
+    ],
+    "ended": {
+     "start": 6,
+     "0": 3,
+     "1": 5,
+     "5": 1
+    },
+    "quarter": [
+     600,
+     720
+    ],
+    "half_left": [
+     246,
+     628
+    ],
+    "half_right": [
+     116,
+     714
+    ],
+    "shake": [
+     888,
+     41357
+    ],
+    "off": [
+     7,
+     240,
+     3,
+     1.0
+    ],
+    "catch_cm": [
+     2.2949399999999995,
+     8.595049200000002,
+     150,
+     234
+    ],
+    "quiet": [
+     3.2950000000000004,
+     110,
+     234
+    ],
+    "home": [
+     131,
+     225
+    ],
+    "home_cm_deg": [
+     1.761182746245067,
+     1.505310310100299
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "turning hands": {
+    "whole": [
+     230,
+     240
+    ],
+    "ended": {
+     "start": 5,
+     "3": 1,
+     "5": 1,
+     "1": 3
+    },
+    "quarter": [
+     607,
+     720
+    ],
+    "half_left": [
+     373,
+     639
+    ],
+    "half_right": [
+     253,
+     728
+    ],
+    "shake": [
+     934,
+     39238
+    ],
+    "off": [
+     13,
+     240,
+     5,
+     1.0
+    ],
+    "catch_cm": [
+     2.2882879999999997,
+     9.660034399999999,
+     145,
+     235
+    ],
+    "quiet": [
+     3.084999999999999,
+     116,
+     235
+    ],
+    "home": [
+     144,
+     230
+    ],
+    "home_cm_deg": [
+     2.031901864198936,
+     1.459896246416946
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "lost links": {
+    "whole": [
+     229,
+     240
+    ],
+    "ended": {
+     "start": 6,
+     "1": 4,
+     "0": 1
+    },
+    "quarter": [
+     609,
+     720
+    ],
+    "half_left": [
+     330,
+     633
+    ],
+    "half_right": [
+     211,
+     722
+    ],
+    "shake": [
+     819,
+     44119
+    ],
+    "off": [
+     51,
+     240,
+     16,
+     3.0
+    ],
+    "catch_cm": [
+     2.1785299999999994,
+     9.9919692,
+     154,
+     234
+    ],
+    "quiet": [
+     3.0375000000000005,
+     117,
+     234
+    ],
+    "home": [
+     132,
+     229
+    ],
+    "home_cm_deg": [
+     1.7643929980795825,
+     1.66259389023935
+    ],
+    "links": {
+     "hands": [
+      80,
+      80
+     ],
+     "stand": [
+      114,
+      114
+     ],
+     "drive": [
+      124,
+      124
+     ],
+     "turn": [
+      175,
+      175
+     ],
+     "home": [
+      92,
+      92
+     ],
+     "wall": [
+      22,
+      22
+     ]
+    },
+    "links_all": [
+     607,
+     607
+    ],
+    "links_ended": []
+   },
+   "not_whole": [
+    "plain, Flight 4: out and back, robot 95002: stopped at 2 s, reason 3",
+    "plain, Flight 4: out and back, robot 95010: stopped at 2 s, reason 1",
+    "plain, Flight 4: out and back, robot 95017: stopped at 2 s, reason 3",
+    "plain, Flight 4: out and back, robot 95019: stopped at 2 s, reason 1",
+    "plain, Flight 4: out and back, fast, robot 95002: stopped at 2 s, reason 3",
+    "plain, Flight 4: out and back, fast, robot 95012: stopped at 2 s, reason 3",
+    "plain, Flight 4: the wall, robot 95003: stopped at 117 s, reason 1",
+    "plain, Flight 4: the wall, robot 95012: stopped at 118 s, reason 1",
+    "plain, Flight 4: the wall, robot 95015: stopped at 152 s, reason 1",
+    "plain, Flight 4: the wall, robot 95026: stopped at 142 s, reason 1",
+    "plain, Flight 4: the wall, robot 95035: stopped at 42 s, reason 1",
+    "plain, Flight 4: the wall, robot 95037: stopped at 43 s, reason 3",
+    "plain, Flight 4: the wall, robot 95042: stopped at 108 s, reason 1",
+    "shaky, Flight 4: out and back, robot 95002: stopped at 2 s, reason 3",
+    "shaky, Flight 4: out and back, robot 95017: stopped at 2 s, reason 3",
+    "shaky, Flight 4: out and back, robot 95019: stopped at 2 s, reason 1",
+    "shaky, Flight 4: out and back, fast, robot 95002: stopped at 2 s, reason 3",
+    "shaky, Flight 4: out and back, fast, robot 95012: stopped at 2 s, reason 3",
+    "shaky, Flight 4: out and back, fast, robot 95047: stopped at 58 s, reason 1",
+    "shaky, Flight 4: the wall, robot 95036: stuck at 114 s, reason 0",
+    "shaky, Flight 4: the wall, robot 95037: stopped at 42 s, reason 3",
+    "shaky, Flight 4: the wall, robot 95042: stopped at 17 s, reason 1",
+    "shaky, Flight 4: the wall, robot 95044: stopped at 19 s, reason 5",
+    "worn belt, Flight 4: out and back, robot 95002: stopped at 2 s, reason 3",
+    "worn belt, Flight 4: out and back, robot 95010: stopped at 2 s, reason 1",
+    "worn belt, Flight 4: out and back, robot 95024: stopped at 2 s, reason 3",
+    "worn belt, Flight 4: out and back, robot 95037: stopped at 35 s, reason 3",
+    "worn belt, Flight 4: out and back, fast, robot 95002: stopped at 2 s, reason 3",
+    "worn belt, Flight 4: the wall, robot 95015: stopped at 16 s, reason 1",
+    "worn belt, Flight 4: the wall, robot 95016: stopped at 126 s, reason 5",
+    "worn belt, Flight 4: the wall, robot 95019: stopped at 110 s, reason 1",
+    "worn belt, Flight 4: the wall, robot 95037: stopped at 30 s, reason 8",
+    "worn belt, Flight 4: the wall, robot 95044: stopped at 19 s, reason 1",
+    "low battery, Flight 4: out and back, robot 95001: stopped at 10 s, reason 5",
+    "low battery, Flight 4: out and back, robot 95002: stopped at 2 s, reason 3",
+    "low battery, Flight 4: out and back, robot 95047: stopped at 27 s, reason 3",
+    "low battery, Flight 4: out and back, fast, robot 95002: stopped at 2 s, reason 3",
+    "low battery, Flight 4: out and back, fast, robot 95011: stopped at 94 s, reason 1",
+    "low battery, Flight 4: out and back, fast, robot 95035: stopped at 16 s, reason 1",
+    "low battery, Flight 4: the wall, robot 95011: stopped at 194 s, reason 5",
+    "low battery, Flight 4: the wall, robot 95015: stopped at 16 s, reason 1",
+    "low battery, Flight 4: the wall, robot 95016: stopped at 23 s, reason 5",
+    "low battery, Flight 4: the wall, robot 95042: stopped at 124 s, reason 5",
+    "low battery, Flight 4: the wall, robot 95044: stopped at 23 s, reason 1",
+    "warm motors, Flight 4: out and back, robot 95001: stopped at 10 s, reason 5",
+    "warm motors, Flight 4: out and back, robot 95002: stopped at 2 s, reason 3",
+    "warm motors, Flight 4: out and back, robot 95031: stopped at 2 s, reason 1",
+    "warm motors, Flight 4: out and back, robot 95046: stopped at 2 s, reason 3",
+    "warm motors, Flight 4: out and back, fast, robot 95002: stopped at 2 s, reason 1",
+    "warm motors, Flight 4: out and back, fast, robot 95017: time at 420 s, reason 0",
+    "warm motors, Flight 4: out and back, fast, robot 95019: stopped at 2 s, reason 1",
+    "warm motors, Flight 4: out and back, fast, robot 95033: stopped at 105 s, reason 1",
+    "warm motors, Flight 4: out and back, fast, robot 95046: stopped at 2 s, reason 3",
+    "warm motors, Flight 4: out and back, fast, robot 95047: stopped at 161 s, reason 5",
+    "warm motors, Flight 4: half and full turns, robot 95019: stopped at 2 s, reason 1",
+    "warm motors, Flight 4: the wall, robot 95007: stopped at 51 s, reason 1",
+    "warm motors, Flight 4: the wall, robot 95011: stopped at 22 s, reason 1",
+    "warm motors, Flight 4: the wall, robot 95013: stopped at 49 s, reason 1",
+    "warm motors, Flight 4: the wall, robot 95016: stopped at 2 s, reason 11",
+    "warm motors, Flight 4: the wall, robot 95035: stopped at 51 s, reason 1",
+    "warm motors, Flight 4: the wall, robot 95037: stopped at 173 s, reason 1",
+    "warm motors, Flight 4: the wall, robot 95042: stopped at 25 s, reason 1",
+    "slippery floor, Flight 4: out and back, robot 95002: stopped at 2 s, reason 3",
+    "slippery floor, Flight 4: out and back, robot 95010: stopped at 2 s, reason 1",
+    "slippery floor, Flight 4: out and back, robot 95017: stopped at 2 s, reason 3",
+    "slippery floor, Flight 4: out and back, robot 95019: stopped at 2 s, reason 1",
+    "slippery floor, Flight 4: out and back, robot 95037: stopped at 2 s, reason 1",
+    "slippery floor, Flight 4: out and back, fast, robot 95002: stopped at 2 s, reason 3",
+    "slippery floor, Flight 4: out and back, fast, robot 95007: time at 420 s, reason 0",
+    "slippery floor, Flight 4: out and back, fast, robot 95012: stopped at 2 s, reason 3",
+    "slippery floor, Flight 4: out and back, fast, robot 95036: stopped at 217 s, reason 1",
+    "slippery floor, Flight 4: out and back, fast, robot 95047: stopped at 67 s, reason 1",
+    "slippery floor, Flight 4: the wall, robot 95003: stopped at 2 s, reason 5",
+    "slippery floor, Flight 4: the wall, robot 95022: stopped at 161 s, reason 1",
+    "slippery floor, Flight 4: the wall, robot 95042: stopped at 124 s, reason 1",
+    "slippery floor, Flight 4: the wall, robot 95044: stopped at 26 s, reason 1",
+    "grippy floor, Flight 4: out and back, robot 95002: stopped at 2 s, reason 3",
+    "grippy floor, Flight 4: out and back, robot 95010: stopped at 2 s, reason 1",
+    "grippy floor, Flight 4: out and back, robot 95017: stopped at 2 s, reason 3",
+    "grippy floor, Flight 4: out and back, robot 95019: stopped at 2 s, reason 1",
+    "grippy floor, Flight 4: out and back, fast, robot 95002: stopped at 2 s, reason 3",
+    "grippy floor, Flight 4: out and back, fast, robot 95012: stopped at 2 s, reason 3",
+    "grippy floor, Flight 4: out and back, fast, robot 95015: time at 420 s, reason 0",
+    "grippy floor, Flight 4: out and back, fast, robot 95031: stopped at 209 s, reason 1",
+    "grippy floor, Flight 4: out and back, fast, robot 95037: stuck at 91 s, reason 0",
+    "grippy floor, Flight 4: out and back, fast, robot 95047: stopped at 266 s, reason 5",
+    "grippy floor, Flight 4: the wall, robot 95008: stopped at 79 s, reason 1",
+    "grippy floor, Flight 4: the wall, robot 95018: stopped at 79 s, reason 1",
+    "grippy floor, Flight 4: the wall, robot 95034: stopped at 120 s, reason 1",
+    "grippy floor, Flight 4: the wall, robot 95036: stuck at 114 s, reason 0",
+    "grippy floor, Flight 4: the wall, robot 95044: stopped at 203 s, reason 1",
+    "turning hands, Flight 4: out and back, robot 95002: stopped at 2 s, reason 3",
+    "turning hands, Flight 4: out and back, robot 95010: stopped at 2 s, reason 1",
+    "turning hands, Flight 4: out and back, robot 95019: stopped at 2 s, reason 1",
+    "turning hands, Flight 4: out and back, robot 95037: stopped at 35 s, reason 3",
+    "turning hands, Flight 4: out and back, fast, robot 95002: stopped at 2 s, reason 3",
+    "turning hands, Flight 4: out and back, fast, robot 95012: stopped at 2 s, reason 3",
+    "turning hands, Flight 4: the wall, robot 95013: stopped at 15 s, reason 5",
+    "turning hands, Flight 4: the wall, robot 95018: stopped at 125 s, reason 1",
+    "turning hands, Flight 4: the wall, robot 95036: stopped at 44 s, reason 1",
+    "turning hands, Flight 4: the wall, robot 95046: stopped at 117 s, reason 1",
+    "lost links, Flight 4: out and back, robot 95002: stopped at 2 s, reason 3",
+    "lost links, Flight 4: out and back, robot 95010: stopped at 2 s, reason 1",
+    "lost links, Flight 4: out and back, robot 95017: stopped at 2 s, reason 3",
+    "lost links, Flight 4: out and back, robot 95019: stopped at 2 s, reason 1",
+    "lost links, Flight 4: out and back, fast, robot 95002: stopped at 2 s, reason 3",
+    "lost links, Flight 4: out and back, fast, robot 95012: stopped at 2 s, reason 3",
+    "lost links, Flight 4: out and back, fast, robot 95034: stopped at 132 s, reason 1",
+    "lost links, Flight 4: out and back, fast, robot 95045: time at 420 s, reason 0",
+    "lost links, Flight 4: the wall, robot 95008: stopped at 73 s, reason 1",
+    "lost links, Flight 4: the wall, robot 95013: stopped at 133 s, reason 1",
+    "lost links, Flight 4: the wall, robot 95015: stopped at 56 s, reason 1"
+   ]
+  }
+ }
+}

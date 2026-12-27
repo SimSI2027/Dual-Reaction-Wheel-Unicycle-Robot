@@ -337,9 +337,9 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   the slack (CT-13) is commanded with 528 PWM and more whatever the law asked for, and that command comes on at the belt setting's pace (H, 380 PWM a
   tick): at once. The body feels the motor start, tips the other way, the law asks the other way 6 to 10 ticks later, and the motor is sent back as
   hard: the to and fro at 11 to 16 Hz of flights 1 to 4 (16 % of flight 4's seconds). The law counts its crossings to and fro, each forgotten with a
-  time constant of 0.5 s; above four, and for 5 s after, the crossing's command rises by 120 PWM a tick, never faster than H. Not within 20 s of a
-  wall that was felt (flag 4096): there the hard crossing catches the body. Simulated on robots no choice was made on: 11.6 % of the seconds shook,
-  now 1.6 %, and 0.1 % away from walls on ordinary robots; 84 quarter turns in a hundred are clean where 87 were.
+  time constant of 0.5 s; above six, and for 3 s after, the crossing's command rises by 120 PWM a tick, never faster than H. Not within 20 s of a
+  wall that was felt (flag 4096): there the hard crossing catches the body. Simulated on robots no choice was made on (4,320 flights): 11.0 % of
+  the seconds shook, now 2.2 %; 82 quarter turns in a hundred are clean where 85 were.
 
 ## Soft start
 

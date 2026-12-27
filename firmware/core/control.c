@@ -306,10 +306,11 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
    relay does), and for RELAY_HOLDS ticks from then on the crossing's command rises by TAKE_UP_RISES a tick. Not within WALL_NEAR ticks of a wall that
    was felt: there the hard crossing is what catches the body.
    A crossing that is always gentle takes the shake as well and loosens every stand: the wheel rocks 0.8 cm for 0.5, turns wait for it, and of 100 quarter
-   turns 74 are clean where 87 were. This way 83 are (480 simulated flights on robots no choice was made on; F14-LOG, part 2). */
-#define RELAY_FLIPS    4.0f            /* crossings to and fro ... */
-#define RELAY_TICKS    100.0f          /* ... each forgotten at this pace */
-#define RELAY_HOLDS    1000u           /* ticks */
+   turns 74 are clean where 87 were (480 simulated flights). This way 82 are where 85 were, and 2.2 % of all seconds shake where 11.0 % did (4,320
+   simulated flights on robots no choice was made on; F14-LOG, parts 2 and 5). */
+#define RELAY_FLIPS    6.0f            /* crossings to and fro, each forgotten at RELAY_TICKS (with 4 a turn's own settling sets it off: 7 quarter turns in a hundred lost) */
+#define RELAY_TICKS    100.0f
+#define RELAY_HOLDS    600u            /* ticks (8 crossings and 400 ticks: every turn clean that was, and three times the shake that is left) */
 #define WALL_NEAR      4000u           /* ticks; 2000, 1200 and 400 lose 7 more of 288 wall runs to falls, and the shake at a wall stays as it was */
 #define TAKE_UP_RISES  120.0f          /* PWM a tick */
 

@@ -1,5 +1,5 @@
 {
- "sources": "7ad0b0530d8815010cbd202a33c382ce3667d253241d0c2528287533395f299f",
+ "sources": "469a0fd90312a5d8bf777ec9e7e6e237e014e0d2cf31727ffe30110fbe1d8482",
  "seeds": 20,
  "robots_each_seed": 5,
  "delays_ms": [
@@ -47,22 +47,22 @@
      0
     ],
     "wheel": [
-     54.0,
-     75.0,
-     79.0
+     56.0,
+     72.2,
+     78.0
     ],
     "lean": [
-     1.77,
+     1.67,
      2.29,
      2.71
     ],
     "sway_side": [
-     0.093,
-     0.178
+     0.094,
+     0.189
     ],
     "sway_front": [
-     0.207,
-     0.521
+     0.233,
+     0.515
     ]
    },
    "pushed sideways, then front to back": {
@@ -95,13 +95,13 @@
      0
     ],
     "wheel": [
-     52.0,
-     73.2,
-     78.0
+     51.0,
+     73.0,
+     82.0
     ],
     "lean": [
-     1.88,
-     2.4,
+     1.79,
+     2.38,
      2.84
     ]
    },
@@ -135,14 +135,14 @@
      0
     ],
     "wheel": [
-     64.0,
-     75.0,
-     76.0
+     62.0,
+     75.1,
+     78.0
     ],
     "lean": [
-     1.89,
+     1.85,
      2.36,
-     2.89
+     2.71
     ]
    },
    "90 deg left in 30 s": {
@@ -176,11 +176,11 @@
     ],
     "wheel": [
      75.0,
-     77.0,
-     78.0
+     78.0,
+     79.0
     ],
     "lean": [
-     1.72,
+     1.67,
      2.29,
      2.71
     ]
@@ -216,11 +216,11 @@
     ],
     "wheel": [
      76.0,
-     77.1,
-     78.0
+     78.0,
+     79.0
     ],
     "lean": [
-     1.77,
+     1.66,
      2.29,
      2.71
     ]
@@ -258,21 +258,21 @@
     ],
     "wheel": [
      55.5,
-     73.1,
+     71.1,
      78.0
     ],
     "lean": [
-     1.74,
+     1.69,
      2.32,
      2.56
     ],
     "sway_side": [
      0.095,
-     0.211
+     0.21
     ],
     "sway_front": [
-     0.211,
-     0.543
+     0.226,
+     0.516
     ]
    },
    "pushed sideways, then front to back": {
@@ -305,14 +305,14 @@
      0
     ],
     "wheel": [
-     48.0,
-     72.05,
+     52.0,
+     71.0,
      82.0
     ],
     "lean": [
      1.85,
-     2.4,
-     3.25
+     2.44,
+     3.44
     ]
    },
    "drive 0.8 s forward, 0.8 s back": {
@@ -345,13 +345,13 @@
      0
     ],
     "wheel": [
-     64.5,
-     74.05,
-     77.0
+     66.0,
+     75.0,
+     76.0
     ],
     "lean": [
      1.86,
-     2.36,
+     2.35,
      2.56
     ]
    },
@@ -385,14 +385,14 @@
      0
     ],
     "wheel": [
-     75.5,
+     75.0,
      78.0,
      78.0
     ],
     "lean": [
-     1.76,
+     1.71,
      2.32,
-     2.86
+     2.56
     ]
    },
    "90 deg right in 30 s": {
@@ -427,10 +427,10 @@
     "wheel": [
      76.0,
      78.0,
-     79.0
+     80.0
     ],
     "lean": [
-     1.74,
+     1.71,
      2.32,
      2.56
     ]
@@ -467,9 +467,9 @@
      0
     ],
     "wheel": [
-     53.0,
-     72.05,
-     77.0
+     54.0,
+     74.05,
+     78.0
     ],
     "lean": [
      1.82,
@@ -477,12 +477,12 @@
      2.64
     ],
     "sway_side": [
-     0.096,
-     0.196
+     0.093,
+     0.185
     ],
     "sway_front": [
-     0.217,
-     0.545
+     0.198,
+     0.543
     ]
    },
    "pushed sideways, then front to back": {
@@ -515,14 +515,14 @@
      0
     ],
     "wheel": [
-     50.0,
+     52.0,
      71.05,
      78.0
     ],
     "lean": [
-     1.89,
-     2.57,
-     3.46
+     1.92,
+     2.5,
+     3.28
     ]
    },
    "drive 0.8 s forward, 0.8 s back": {
@@ -555,13 +555,13 @@
      0
     ],
     "wheel": [
-     62.0,
-     75.05,
-     80.0
+     63.5,
+     74.05,
+     78.0
     ],
     "lean": [
-     1.88,
-     2.45,
+     1.89,
+     2.47,
      2.64
     ]
    },
@@ -596,11 +596,11 @@
     ],
     "wheel": [
      75.0,
-     77.05,
-     81.0
+     77.0,
+     78.0
     ],
     "lean": [
-     1.82,
+     1.83,
      2.42,
      2.64
     ]
@@ -635,12 +635,12 @@
      0
     ],
     "wheel": [
-     76.0,
-     78.0,
+     75.0,
+     77.05,
      80.0
     ],
     "lean": [
-     1.83,
+     1.81,
      2.42,
      2.64
     ]
@@ -677,22 +677,22 @@
      0
     ],
     "wheel": [
-     55.0,
-     72.0,
-     80.0
+     56.5,
+     73.0,
+     78.0
     ],
     "lean": [
-     1.79,
-     2.35,
+     1.7,
+     2.31,
      2.66
     ],
     "sway_side": [
-     0.099,
-     0.211
+     0.098,
+     0.206
     ],
     "sway_front": [
-     0.211,
-     0.523
+     0.233,
+     0.596
     ]
    },
    "pushed sideways, then front to back": {
@@ -725,14 +725,14 @@
      0
     ],
     "wheel": [
-     51.0,
-     73.0,
-     77.0
+     52.0,
+     73.05,
+     76.0
     ],
     "lean": [
-     1.96,
+     1.83,
      2.66,
-     4.33
+     3.43
     ]
    },
    "drive 0.8 s forward, 0.8 s back": {
@@ -765,13 +765,13 @@
      0
     ],
     "wheel": [
-     63.0,
-     74.05,
+     65.0,
+     74.0,
      78.0
     ],
     "lean": [
-     1.88,
-     2.44,
+     1.83,
+     2.47,
      2.66
     ]
    },
@@ -806,12 +806,12 @@
     ],
     "wheel": [
      75.0,
-     78.0,
-     80.0
+     77.05,
+     78.0
     ],
     "lean": [
-     1.83,
-     2.35,
+     1.65,
+     2.31,
      2.66
     ]
    },
@@ -845,13 +845,13 @@
      0
     ],
     "wheel": [
-     75.0,
-     78.0,
-     78.0
+     76.0,
+     77.05,
+     80.0
     ],
     "lean": [
-     1.79,
-     2.35,
+     1.61,
+     2.31,
      2.66
     ]
    }
@@ -887,22 +887,22 @@
      0
     ],
     "wheel": [
-     55.0,
-     74.0,
-     78.0
+     51.5,
+     71.1,
+     83.0
     ],
     "lean": [
-     1.65,
+     1.69,
      2.41,
-     2.54
+     2.55
     ],
     "sway_side": [
-     0.1,
-     0.198
+     0.099,
+     0.204
     ],
     "sway_front": [
-     0.214,
-     0.556
+     0.211,
+     0.546
     ]
    },
    "pushed sideways, then front to back": {
@@ -935,14 +935,14 @@
      0
     ],
     "wheel": [
-     51.0,
-     71.0,
-     83.0
+     54.0,
+     75.05,
+     81.0
     ],
     "lean": [
-     1.96,
-     2.64,
-     3.95
+     1.92,
+     2.73,
+     3.48
     ]
    },
    "drive 0.8 s forward, 0.8 s back": {
@@ -975,14 +975,14 @@
      0
     ],
     "wheel": [
-     63.0,
-     75.05,
+     63.5,
+     76.0,
      79.0
     ],
     "lean": [
-     1.94,
-     2.5,
-     2.75
+     1.9,
+     2.46,
+     2.71
     ]
    },
    "90 deg left in 30 s": {
@@ -1016,13 +1016,13 @@
     ],
     "wheel": [
      75.0,
-     77.0,
-     79.0
+     78.0,
+     84.0
     ],
     "lean": [
-     1.71,
+     1.73,
      2.41,
-     2.54
+     2.55
     ]
    },
    "90 deg right in 30 s": {
@@ -1055,14 +1055,14 @@
      0
     ],
     "wheel": [
-     75.0,
-     78.05,
-     80.0
+     76.0,
+     78.0,
+     79.0
     ],
     "lean": [
-     1.54,
+     1.58,
      2.41,
-     2.54
+     2.55
     ]
    }
   },
@@ -1098,21 +1098,21 @@
     ],
     "wheel": [
      54.0,
-     71.2,
-     78.0
+     74.1,
+     85.0
     ],
     "lean": [
-     1.57,
-     2.56,
-     2.86
+     1.53,
+     2.61,
+     4.49
     ],
     "sway_side": [
-     0.109,
-     0.208
+     0.107,
+     0.217
     ],
     "sway_front": [
-     0.221,
-     0.475
+     0.204,
+     0.523
     ]
    },
    "pushed sideways, then front to back": {
@@ -1146,13 +1146,13 @@
     ],
     "wheel": [
      53.0,
-     75.0,
-     87.0
+     74.3,
+     82.0
     ],
     "lean": [
-     2.05,
-     3.0,
-     4.63
+     1.98,
+     2.89,
+     3.76
     ]
    },
    "drive 0.8 s forward, 0.8 s back": {
@@ -1185,14 +1185,14 @@
      0
     ],
     "wheel": [
-     64.0,
-     74.0,
-     79.0
+     63.0,
+     76.0,
+     80.0
     ],
     "lean": [
-     1.96,
-     2.77,
-     5.06
+     1.89,
+     2.64,
+     4.52
     ]
    },
    "90 deg left in 30 s": {
@@ -1226,13 +1226,13 @@
     ],
     "wheel": [
      75.0,
-     78.0,
-     82.0
+     77.0,
+     89.0
     ],
     "lean": [
-     1.59,
-     2.52,
-     4.1
+     1.43,
+     2.55,
+     4.29
     ]
    },
    "90 deg right in 30 s": {
@@ -1266,13 +1266,13 @@
     ],
     "wheel": [
      75.0,
-     78.0,
+     77.1,
      79.0
     ],
     "lean": [
-     1.56,
-     2.52,
-     4.28
+     1.39,
+     2.55,
+     3.18
     ]
    }
   }
@@ -1284,12 +1284,13 @@
     "never_started": 1,
     "fell": 0,
     "firmware": 0,
-    "app": 0,
+    "app": 3,
     "reasons": [],
     "bad_by_seed": [
      0,
      0,
      0,
+     1,
      0,
      0,
      0,
@@ -1300,31 +1301,30 @@
      0,
      0,
      0,
+     1,
      0,
-     0,
-     0,
-     0,
+     1,
      0,
      0,
      0
     ],
     "wheel": [
-     64.0,
-     80.0,
-     83.0
+     65.0,
+     80.3,
+     92.0
     ],
     "lean": [
-     1.84,
-     4.14,
-     4.93
+     1.82,
+     4.98,
+     7.55
     ],
     "sway_side": [
-     0.136,
-     0.391
+     0.14,
+     0.462
     ],
     "sway_front": [
-     0.378,
-     1.04
+     0.348,
+     1.286
     ]
    },
    "pushed sideways, then front to back": {
@@ -1332,11 +1332,9 @@
     "never_started": 1,
     "fell": 0,
     "firmware": 0,
-    "app": 1,
+    "app": 3,
     "reasons": [],
     "bad_by_seed": [
-     0,
-     0,
      0,
      0,
      0,
@@ -1353,18 +1351,20 @@
      1,
      0,
      0,
+     1,
+     1,
      0,
      0
     ],
     "wheel": [
-     59.0,
-     79.1,
-     89.0
+     61.0,
+     78.0,
+     102.0
     ],
     "lean": [
-     2.05,
-     4.61,
-     9.43
+     2.06,
+     4.53,
+     6.69
     ]
    },
    "drive 0.8 s forward, 0.8 s back": {
@@ -1388,23 +1388,23 @@
      0,
      0,
      0,
+     0,
+     0,
+     0,
      1,
-     0,
-     0,
-     0,
      0,
      0,
      0
     ],
     "wheel": [
-     66.0,
-     77.1,
-     84.0
+     65.0,
+     80.3,
+     87.0
     ],
     "lean": [
-     2.01,
-     3.82,
-     5.31
+     2.03,
+     4.61,
+     5.85
     ]
    },
    "90 deg left in 30 s": {
@@ -1438,13 +1438,13 @@
     ],
     "wheel": [
      76.0,
-     78.0,
-     80.0
+     79.1,
+     90.0
     ],
     "lean": [
-     1.84,
-     3.59,
-     5.47
+     1.88,
+     4.06,
+     6.37
     ]
    },
    "90 deg right in 30 s": {
@@ -1478,13 +1478,13 @@
     ],
     "wheel": [
      76.0,
-     80.1,
-     86.0
+     79.0,
+     94.0
     ],
     "lean": [
      1.82,
-     3.68,
-     5.29
+     4.24,
+     5.85
     ]
    }
   },
@@ -1494,49 +1494,49 @@
     "never_started": 0,
     "fell": 0,
     "firmware": 1,
-    "app": 1,
+    "app": 9,
     "reasons": [
      3
     ],
     "bad_by_seed": [
      1,
      0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
+     1,
      0,
      0,
      1,
      0,
      0,
+     1,
+     1,
      0,
      0,
      0,
-     0
+     1,
+     1,
+     0,
+     1,
+     1,
+     0,
+     1
     ],
     "wheel": [
      63.0,
-     82.15,
+     85.05,
      111.0
     ],
     "lean": [
      1.98,
-     4.17,
-     5.41
+     6.53,
+     8.03
     ],
     "sway_side": [
-     0.138,
-     0.434
+     0.147,
+     0.64
     ],
     "sway_front": [
-     0.413,
-     1.165
+     0.43,
+     1.695
     ]
    },
    "pushed sideways, then front to back": {
@@ -1544,7 +1544,7 @@
     "never_started": 0,
     "fell": 0,
     "firmware": 1,
-    "app": 2,
+    "app": 8,
     "reasons": [
      3
     ],
@@ -1554,31 +1554,31 @@
      0,
      0,
      0,
+     1,
      0,
      0,
      0,
+     1,
      0,
      0,
      0,
+     1,
+     1,
      0,
-     0,
-     2,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0
+     1,
+     1,
+     1,
+     1
     ],
     "wheel": [
-     59.0,
-     79.0,
+     64.0,
+     82.05,
      111.0
     ],
     "lean": [
-     2.2,
-     4.3,
-     5.41
+     2.26,
+     5.97,
+     8.03
     ]
    },
    "drive 0.8 s forward, 0.8 s back": {
@@ -1586,41 +1586,41 @@
     "never_started": 0,
     "fell": 0,
     "firmware": 1,
-    "app": 1,
+    "app": 8,
     "reasons": [
      3
     ],
     "bad_by_seed": [
      1,
      0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
      1,
      0,
      0,
      0,
      0,
      0,
-     0
+     1,
+     1,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     1,
+     1,
+     1,
+     1
     ],
     "wheel": [
-     66.5,
-     80.1,
+     67.5,
+     80.05,
      111.0
     ],
     "lean": [
-     2.16,
-     4.07,
-     5.41
+     2.13,
+     6.03,
+     8.03
     ]
    },
    "90 deg left in 30 s": {
@@ -1655,14 +1655,14 @@
      0
     ],
     "wheel": [
-     75.0,
+     76.0,
      78.0,
      111.0
     ],
     "lean": [
-     1.91,
-     3.88,
-     5.41
+     1.99,
+     5.65,
+     8.03
     ]
    },
    "90 deg right in 30 s": {
@@ -1698,13 +1698,13 @@
     ],
     "wheel": [
      76.0,
-     80.1,
+     82.05,
      111.0
     ],
     "lean": [
      1.93,
-     4.28,
-     5.59
+     5.96,
+     8.03
     ]
    }
   },
@@ -1714,89 +1714,89 @@
     "never_started": 0,
     "fell": 0,
     "firmware": 0,
-    "app": 1,
+    "app": 18,
     "reasons": [],
     "bad_by_seed": [
      0,
      0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
+     1,
+     1,
+     1,
+     3,
      0,
      0,
      1,
+     2,
      0,
+     1,
      0,
+     1,
+     2,
      0,
-     0,
-     0,
-     0
+     1,
+     1,
+     2,
+     1
     ],
     "wheel": [
-     63.0,
-     79.3,
-     89.0
+     66.0,
+     89.1,
+     97.0
     ],
     "lean": [
-     1.93,
-     4.37,
-     6.25
+     2.07,
+     7.46,
+     9.15
     ],
     "sway_side": [
-     0.152,
-     0.523
+     0.172,
+     0.629
     ],
     "sway_front": [
-     0.445,
-     1.368
+     0.481,
+     2.134
     ]
    },
    "pushed sideways, then front to back": {
     "robots": 100,
     "never_started": 0,
-    "fell": 1,
+    "fell": 0,
     "firmware": 1,
-    "app": 3,
+    "app": 16,
     "reasons": [
-     1
+     3
     ],
     "bad_by_seed": [
      0,
      0,
-     0,
      1,
+     2,
      0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
+     3,
      0,
      0,
      1,
+     2,
+     0,
      0,
      0,
      1,
+     2,
      0,
-     0,
+     1,
+     1,
+     2,
      1
     ],
     "wheel": [
-     61.0,
-     77.05,
-     89.0
+     63.0,
+     87.05,
+     102.0
     ],
     "lean": [
-     2.46,
-     4.58,
-     15.94
+     2.77,
+     8.0,
+     12.36
     ]
    },
    "drive 0.8 s forward, 0.8 s back": {
@@ -1804,11 +1804,91 @@
     "never_started": 0,
     "fell": 0,
     "firmware": 0,
-    "app": 1,
+    "app": 18,
+    "reasons": [],
+    "bad_by_seed": [
+     0,
+     1,
+     2,
+     1,
+     1,
+     2,
+     1,
+     0,
+     1,
+     2,
+     0,
+     0,
+     0,
+     1,
+     1,
+     0,
+     1,
+     1,
+     2,
+     1
+    ],
+    "wheel": [
+     67.5,
+     85.1,
+     91.0
+    ],
+    "lean": [
+     2.62,
+     7.19,
+     8.97
+    ]
+   },
+   "90 deg left in 30 s": {
+    "robots": 100,
+    "never_started": 0,
+    "fell": 0,
+    "firmware": 0,
+    "app": 2,
     "reasons": [],
     "bad_by_seed": [
      0,
      0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    "wheel": [
+     75.0,
+     83.0,
+     87.0
+    ],
+    "lean": [
+     2.06,
+     7.46,
+     8.97
+    ]
+   },
+   "90 deg right in 30 s": {
+    "robots": 100,
+    "never_started": 0,
+    "fell": 0,
+    "firmware": 1,
+    "app": 1,
+    "reasons": [
+     3
+    ],
+    "bad_by_seed": [
      0,
      0,
      0,
@@ -1826,97 +1906,19 @@
      0,
      0,
      1,
-     0
-    ],
-    "wheel": [
-     65.0,
-     78.2,
-     95.0
-    ],
-    "lean": [
-     2.24,
-     4.48,
-     6.25
-    ]
-   },
-   "90 deg left in 30 s": {
-    "robots": 100,
-    "never_started": 0,
-    "fell": 0,
-    "firmware": 0,
-    "app": 0,
-    "reasons": [],
-    "bad_by_seed": [
      0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
+     1,
      0
     ],
     "wheel": [
      75.0,
-     80.0,
-     95.0
+     82.15,
+     103.0
     ],
     "lean": [
-     1.94,
-     4.29,
-     6.25
-    ]
-   },
-   "90 deg right in 30 s": {
-    "robots": 100,
-    "never_started": 0,
-    "fell": 0,
-    "firmware": 0,
-    "app": 0,
-    "reasons": [],
-    "bad_by_seed": [
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0
-    ],
-    "wheel": [
-     75.0,
-     79.05,
-     87.0
-    ],
-    "lean": [
-     1.92,
-     4.38,
-     6.25
+     2.05,
+     7.46,
+     9.13
     ]
    }
   },
@@ -1925,48 +1927,50 @@
     "robots": 100,
     "never_started": 0,
     "fell": 0,
-    "firmware": 0,
-    "app": 5,
-    "reasons": [],
+    "firmware": 2,
+    "app": 21,
+    "reasons": [
+     3
+    ],
     "bad_by_seed": [
      0,
-     0,
-     0,
+     1,
+     3,
+     2,
+     1,
+     3,
+     2,
      1,
      1,
-     1,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     1,
+     2,
      0,
      0,
      0,
      1,
+     2,
      0,
-     0
+     1,
+     1,
+     1,
+     1
     ],
     "wheel": [
-     66.0,
-     80.05,
-     87.0
+     67.5,
+     88.0,
+     106.0
     ],
     "lean": [
-     2.21,
-     4.94,
-     6.27
+     2.65,
+     8.13,
+     11.35
     ],
     "sway_side": [
-     0.177,
-     0.494
+     0.199,
+     0.634
     ],
     "sway_front": [
-     0.546,
-     1.409
+     0.7,
+     2.165
     ]
    },
    "pushed sideways, then front to back": {
@@ -1974,39 +1978,39 @@
     "never_started": 0,
     "fell": 0,
     "firmware": 0,
-    "app": 6,
+    "app": 24,
     "reasons": [],
     "bad_by_seed": [
      0,
+     1,
+     3,
+     1,
+     1,
+     3,
+     2,
      0,
+     1,
+     2,
+     1,
      0,
      0,
      1,
-     1,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
+     2,
      0,
      1,
-     1,
-     0,
-     1,
-     0,
-     1,
-     0
+     2,
+     2,
+     1
     ],
     "wheel": [
-     62.0,
-     81.0,
-     91.0
+     65.5,
+     83.05,
+     90.0
     ],
     "lean": [
-     2.74,
-     4.83,
-     6.27
+     3.56,
+     8.53,
+     9.96
     ]
    },
    "drive 0.8 s forward, 0.8 s back": {
@@ -2014,39 +2018,39 @@
     "never_started": 0,
     "fell": 0,
     "firmware": 0,
-    "app": 6,
+    "app": 25,
     "reasons": [],
     "bad_by_seed": [
      0,
+     1,
+     3,
+     1,
+     1,
+     3,
+     1,
      0,
+     3,
+     2,
      0,
+     1,
      0,
+     1,
+     2,
      0,
+     1,
      2,
      1,
-     0,
-     0,
-     1,
-     0,
-     0,
-     0,
-     1,
-     0,
-     0,
-     0,
-     1,
-     0,
-     0
+     2
     ],
     "wheel": [
-     67.0,
-     78.0,
-     87.0
+     69.0,
+     86.0,
+     96.0
     ],
     "lean": [
-     2.71,
-     5.34,
-     6.59
+     3.29,
+     8.47,
+     9.81
     ]
    },
    "90 deg left in 30 s": {
@@ -2054,39 +2058,39 @@
     "never_started": 0,
     "fell": 0,
     "firmware": 0,
-    "app": 0,
+    "app": 4,
     "reasons": [],
     "bad_by_seed": [
      0,
      0,
      0,
+     1,
      0,
      0,
      0,
      0,
      0,
+     1,
      0,
      0,
      0,
      0,
+     1,
      0,
      0,
-     0,
-     0,
-     0,
-     0,
+     1,
      0,
      0
     ],
     "wheel": [
      75.0,
-     81.0,
-     90.0
+     85.1,
+     92.0
     ],
     "lean": [
-     2.15,
-     4.74,
-     6.35
+     2.44,
+     8.07,
+     9.2
     ]
    },
    "90 deg right in 30 s": {
@@ -2094,19 +2098,19 @@
     "never_started": 0,
     "fell": 0,
     "firmware": 0,
-    "app": 0,
+    "app": 2,
     "reasons": [],
     "bad_by_seed": [
      0,
      0,
      0,
+     1,
      0,
      0,
      0,
      0,
      0,
-     0,
-     0,
+     1,
      0,
      0,
      0,
@@ -2120,13 +2124,13 @@
     ],
     "wheel": [
      75.0,
-     79.0,
-     90.0
+     82.0,
+     100.0
     ],
     "lean": [
-     2.05,
-     5.14,
-     5.9
+     2.25,
+     7.87,
+     10.35
     ]
    }
   },
@@ -2135,210 +2139,222 @@
     "robots": 100,
     "never_started": 0,
     "fell": 0,
-    "firmware": 0,
-    "app": 4,
-    "reasons": [],
+    "firmware": 2,
+    "app": 30,
+    "reasons": [
+     5
+    ],
     "bad_by_seed": [
      0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     1,
-     0,
-     0,
+     2,
+     3,
+     2,
+     2,
+     3,
      1,
      1,
+     2,
+     3,
+     0,
+     0,
+     0,
+     2,
+     2,
+     0,
      1,
-     0
+     3,
+     2,
+     3
     ],
     "wheel": [
-     68.0,
-     82.05,
-     93.0
+     69.0,
+     90.15,
+     106.0
     ],
     "lean": [
-     2.69,
-     5.34,
-     6.93
+     3.96,
+     10.15,
+     12.2
     ],
     "sway_side": [
-     0.204,
-     0.572
+     0.258,
+     0.791
     ],
     "sway_front": [
-     0.718,
-     1.536
+     1.055,
+     2.307
     ]
    },
    "pushed sideways, then front to back": {
     "robots": 100,
     "never_started": 0,
     "fell": 1,
-    "firmware": 1,
-    "app": 4,
+    "firmware": 3,
+    "app": 26,
     "reasons": [
-     1
+     1,
+     3,
+     5
     ],
     "bad_by_seed": [
      0,
-     0,
+     2,
+     3,
      1,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
+     2,
+     4,
+     2,
      1,
      1,
+     2,
+     0,
+     0,
      0,
      1,
+     2,
      0,
      1,
-     0
+     3,
+     2,
+     2
     ],
     "wheel": [
-     65.0,
-     80.05,
-     94.0
+     68.0,
+     92.1,
+     110.0
     ],
     "lean": [
-     3.47,
-     5.72,
-     17.81
+     3.84,
+     10.29,
+     19.29
     ]
    },
    "drive 0.8 s forward, 0.8 s back": {
     "robots": 100,
     "never_started": 0,
     "fell": 0,
-    "firmware": 0,
-    "app": 2,
-    "reasons": [],
+    "firmware": 2,
+    "app": 35,
+    "reasons": [
+     3,
+     5
+    ],
     "bad_by_seed": [
      0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
+     2,
+     4,
+     2,
+     2,
+     5,
+     2,
+     1,
+     3,
+     3,
      1,
      0,
+     1,
+     1,
+     2,
      0,
      1,
-     0,
-     0,
-     0
+     2,
+     2,
+     3
     ],
     "wheel": [
-     69.0,
-     81.0,
-     87.0
+     71.0,
+     89.05,
+     106.0
     ],
     "lean": [
-     3.52,
-     5.43,
-     6.98
+     4.73,
+     8.98,
+     11.67
     ]
    },
    "90 deg left in 30 s": {
     "robots": 100,
     "never_started": 0,
     "fell": 0,
-    "firmware": 0,
-    "app": 0,
-    "reasons": [],
+    "firmware": 2,
+    "app": 8,
+    "reasons": [
+     3,
+     5
+    ],
     "bad_by_seed": [
      0,
      0,
+     1,
+     1,
+     0,
+     2,
+     0,
+     1,
+     0,
+     2,
      0,
      0,
      0,
      0,
+     1,
      0,
      0,
+     1,
      0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0
+     1
     ],
     "wheel": [
-     75.0,
-     81.05,
-     90.0
+     74.5,
+     88.0,
+     106.0
     ],
     "lean": [
-     2.51,
-     5.46,
-     7.15
+     3.42,
+     8.71,
+     13.28
     ]
    },
    "90 deg right in 30 s": {
     "robots": 100,
     "never_started": 0,
     "fell": 0,
-    "firmware": 0,
-    "app": 0,
-    "reasons": [],
+    "firmware": 1,
+    "app": 8,
+    "reasons": [
+     5
+    ],
     "bad_by_seed": [
      0,
      0,
+     2,
+     1,
+     0,
+     1,
+     0,
+     1,
+     0,
+     1,
      0,
      0,
      0,
      0,
+     1,
      0,
      0,
      0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0
+     1,
+     1
     ],
     "wheel": [
      74.0,
-     79.05,
-     87.0
+     88.1,
+     100.0
     ],
     "lean": [
-     2.29,
-     5.46,
-     7.81
+     2.78,
+     9.33,
+     11.67
     ]
    }
   },
@@ -2347,186 +2363,190 @@
     "robots": 99,
     "never_started": 1,
     "fell": 1,
-    "firmware": 1,
-    "app": 14,
+    "firmware": 2,
+    "app": 36,
     "reasons": [
-     1
+     1,
+     3
     ],
     "bad_by_seed": [
+     1,
+     3,
+     3,
+     2,
      0,
-     0,
+     4,
+     1,
+     1,
+     2,
+     4,
      1,
      1,
      0,
      3,
-     0,
-     0,
-     1,
-     1,
-     0,
-     0,
-     0,
-     2,
      2,
      1,
-     1,
-     0,
      2,
-     0
+     3,
+     2,
+     2
     ],
     "wheel": [
-     68.0,
-     82.1,
-     88.0
+     71.0,
+     92.1,
+     111.0
     ],
     "lean": [
-     3.55,
-     6.4,
-     17.58
+     4.43,
+     9.4,
+     19.07
     ],
     "sway_side": [
-     0.228,
-     0.608
+     0.273,
+     0.728
     ],
     "sway_front": [
-     0.953,
-     1.677
+     1.151,
+     2.275
     ]
    },
    "pushed sideways, then front to back": {
     "robots": 99,
     "never_started": 1,
-    "fell": 2,
-    "firmware": 2,
-    "app": 11,
+    "fell": 3,
+    "firmware": 4,
+    "app": 33,
     "reasons": [
-     1
+     1,
+     3
     ],
     "bad_by_seed": [
+     1,
+     3,
+     3,
+     2,
+     0,
+     4,
+     1,
+     1,
+     3,
+     4,
      0,
      1,
-     0,
-     1,
-     0,
-     1,
-     1,
-     0,
-     0,
-     1,
-     0,
-     0,
      0,
      1,
      2,
+     3,
+     1,
+     3,
      2,
-     1,
-     1,
-     1,
-     0
+     2
     ],
     "wheel": [
-     64.0,
-     82.1,
-     94.0
+     68.0,
+     94.4,
+     109.0
     ],
     "lean": [
-     3.76,
-     6.79,
-     18.32
+     4.52,
+     10.66,
+     19.83
     ]
    },
    "drive 0.8 s forward, 0.8 s back": {
     "robots": 99,
     "never_started": 1,
     "fell": 2,
-    "firmware": 2,
-    "app": 8,
+    "firmware": 4,
+    "app": 33,
     "reasons": [
-     1
+     1,
+     3
     ],
     "bad_by_seed": [
      1,
+     2,
+     3,
+     2,
+     1,
+     4,
      0,
-     0,
-     0,
-     0,
-     0,
-     0,
+     1,
+     2,
+     3,
      0,
      3,
+     0,
+     3,
+     3,
+     0,
      1,
-     0,
-     0,
-     0,
-     2,
-     2,
-     1,
-     0,
-     0,
-     0,
-     0
+     4,
+     3,
+     1
     ],
     "wheel": [
-     69.0,
-     81.1,
-     90.0
+     71.0,
+     91.1,
+     111.0
     ],
     "lean": [
-     4.0,
-     6.1,
-     17.58
+     4.69,
+     9.7,
+     19.07
     ]
    },
    "90 deg left in 30 s": {
     "robots": 99,
     "never_started": 1,
-    "fell": 1,
+    "fell": 0,
     "firmware": 1,
-    "app": 1,
+    "app": 8,
     "reasons": [
-     1
+     3
     ],
     "bad_by_seed": [
      0,
      0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
      1,
+     1,
+     0,
+     2,
+     0,
+     0,
      1,
      0,
      0,
      0,
      0,
+     0,
+     2,
+     0,
+     0,
+     1,
+     1,
      0
     ],
     "wheel": [
-     74.0,
-     82.1,
-     84.0
+     75.0,
+     90.1,
+     107.0
     ],
     "lean": [
-     3.36,
-     6.32,
-     17.17
+     3.92,
+     8.82,
+     11.8
     ]
    },
    "90 deg right in 30 s": {
     "robots": 99,
     "never_started": 1,
     "fell": 1,
-    "firmware": 1,
-    "app": 2,
+    "firmware": 3,
+    "app": 6,
     "reasons": [
-     1
+     1,
+     3
     ],
     "bad_by_seed": [
      0,
@@ -2534,13 +2554,7 @@
      0,
      0,
      0,
-     1,
-     0,
-     0,
-     0,
-     0,
-     0,
-     0,
+     3,
      0,
      0,
      1,
@@ -2548,17 +2562,23 @@
      0,
      0,
      0,
+     0,
+     1,
+     0,
+     0,
+     2,
+     1,
      0
     ],
     "wheel": [
-     74.0,
-     82.0,
-     92.0
+     75.0,
+     86.5,
+     110.0
     ],
     "lean": [
-     3.02,
-     5.78,
-     15.7
+     3.88,
+     9.59,
+     17.54
     ]
    }
   }
@@ -2566,28 +2586,47 @@
  "verdict": "stands",
  "bad": [],
  "beyond_the_computed_delay": [
-  "older drive, 10 ms, stand 30 s: 14 of 99 ended by the app's bench limits",
-  "older drive, 10 ms, pushed sideways, then front to back: 11 of 99 ended by the app's bench limits",
-  "older drive, 10 ms, drive 0.8 s forward, 0.8 s back: 8 of 99 ended by the app's bench limits"
+  "older drive, 10 ms, stand 30 s: 36 of 99 ended by the app's bench limits",
+  "older drive, 10 ms, pushed sideways, then front to back: 33 of 99 ended by the app's bench limits",
+  "older drive, 10 ms, drive 0.8 s forward, 0.8 s back: 33 of 99 ended by the app's bench limits",
+  "older drive, 10 ms, 90 deg left in 30 s: 8 of 99 ended by the app's usual limits",
+  "older drive, 10 ms, 90 deg right in 30 s: 6 of 99 ended by the app's usual limits"
  ],
  "older_drive_reported_only": [
+  "older drive, 0 ms, stand 30 s: 3 of 99 ended by the app's bench limits",
+  "older drive, 0 ms, pushed sideways, then front to back: 3 of 99 ended by the app's bench limits",
   "older drive, 2 ms, stand 30 s: 0 fell, 1 stopped by the firmware [3], of 100",
+  "older drive, 2 ms, stand 30 s: 9 of 100 ended by the app's bench limits",
   "older drive, 2 ms, pushed sideways, then front to back: 0 fell, 1 stopped by the firmware [3], of 100",
+  "older drive, 2 ms, pushed sideways, then front to back: 8 of 100 ended by the app's bench limits",
   "older drive, 2 ms, drive 0.8 s forward, 0.8 s back: 0 fell, 1 stopped by the firmware [3], of 100",
+  "older drive, 2 ms, drive 0.8 s forward, 0.8 s back: 8 of 100 ended by the app's bench limits",
   "older drive, 2 ms, 90 deg left in 30 s: 0 fell, 1 stopped by the firmware [3], of 100",
   "older drive, 2 ms, 90 deg right in 30 s: 0 fell, 1 stopped by the firmware [3], of 100",
-  "older drive, 4.3 ms, pushed sideways, then front to back: 1 fell, 1 stopped by the firmware [1], of 100",
-  "older drive, 4.3 ms, pushed sideways, then front to back: 3 of 100 ended by the app's bench limits",
-  "older drive, 6 ms, stand 30 s: 5 of 100 ended by the app's bench limits",
-  "older drive, 6 ms, pushed sideways, then front to back: 6 of 100 ended by the app's bench limits",
-  "older drive, 6 ms, drive 0.8 s forward, 0.8 s back: 6 of 100 ended by the app's bench limits",
-  "older drive, 8.1 ms, stand 30 s: 4 of 100 ended by the app's bench limits",
-  "older drive, 8.1 ms, pushed sideways, then front to back: 1 fell, 1 stopped by the firmware [1], of 100",
-  "older drive, 8.1 ms, pushed sideways, then front to back: 4 of 100 ended by the app's bench limits",
-  "older drive, 10 ms, stand 30 s: 1 fell, 1 stopped by the firmware [1], of 99",
-  "older drive, 10 ms, pushed sideways, then front to back: 2 fell, 2 stopped by the firmware [1], of 99",
-  "older drive, 10 ms, drive 0.8 s forward, 0.8 s back: 2 fell, 2 stopped by the firmware [1], of 99",
-  "older drive, 10 ms, 90 deg left in 30 s: 1 fell, 1 stopped by the firmware [1], of 99",
-  "older drive, 10 ms, 90 deg right in 30 s: 1 fell, 1 stopped by the firmware [1], of 99"
+  "older drive, 4.3 ms, stand 30 s: 18 of 100 ended by the app's bench limits",
+  "older drive, 4.3 ms, pushed sideways, then front to back: 0 fell, 1 stopped by the firmware [3], of 100",
+  "older drive, 4.3 ms, pushed sideways, then front to back: 16 of 100 ended by the app's bench limits",
+  "older drive, 4.3 ms, drive 0.8 s forward, 0.8 s back: 18 of 100 ended by the app's bench limits",
+  "older drive, 4.3 ms, 90 deg right in 30 s: 0 fell, 1 stopped by the firmware [3], of 100",
+  "older drive, 6 ms, stand 30 s: 0 fell, 2 stopped by the firmware [3], of 100",
+  "older drive, 6 ms, stand 30 s: 21 of 100 ended by the app's bench limits",
+  "older drive, 6 ms, pushed sideways, then front to back: 24 of 100 ended by the app's bench limits",
+  "older drive, 6 ms, drive 0.8 s forward, 0.8 s back: 25 of 100 ended by the app's bench limits",
+  "older drive, 6 ms, 90 deg left in 30 s: 4 of 100 ended by the app's usual limits",
+  "older drive, 8.1 ms, stand 30 s: 0 fell, 2 stopped by the firmware [5], of 100",
+  "older drive, 8.1 ms, stand 30 s: 30 of 100 ended by the app's bench limits",
+  "older drive, 8.1 ms, pushed sideways, then front to back: 1 fell, 3 stopped by the firmware [1, 3, 5], of 100",
+  "older drive, 8.1 ms, pushed sideways, then front to back: 26 of 100 ended by the app's bench limits",
+  "older drive, 8.1 ms, drive 0.8 s forward, 0.8 s back: 0 fell, 2 stopped by the firmware [3, 5], of 100",
+  "older drive, 8.1 ms, drive 0.8 s forward, 0.8 s back: 35 of 100 ended by the app's bench limits",
+  "older drive, 8.1 ms, 90 deg left in 30 s: 0 fell, 2 stopped by the firmware [3, 5], of 100",
+  "older drive, 8.1 ms, 90 deg left in 30 s: 8 of 100 ended by the app's usual limits",
+  "older drive, 8.1 ms, 90 deg right in 30 s: 0 fell, 1 stopped by the firmware [5], of 100",
+  "older drive, 8.1 ms, 90 deg right in 30 s: 8 of 100 ended by the app's usual limits",
+  "older drive, 10 ms, stand 30 s: 1 fell, 2 stopped by the firmware [1, 3], of 99",
+  "older drive, 10 ms, pushed sideways, then front to back: 3 fell, 4 stopped by the firmware [1, 3], of 99",
+  "older drive, 10 ms, drive 0.8 s forward, 0.8 s back: 2 fell, 4 stopped by the firmware [1, 3], of 99",
+  "older drive, 10 ms, 90 deg left in 30 s: 0 fell, 1 stopped by the firmware [3], of 99",
+  "older drive, 10 ms, 90 deg right in 30 s: 1 fell, 3 stopped by the firmware [1, 3], of 99"
  ]
 }

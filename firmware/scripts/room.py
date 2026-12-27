@@ -256,7 +256,7 @@ def played(task: tuple):
         actions += [{"at": GO + 20.0 + 0.4 * i, "do": "balance", "pitch": moved * (i + 1) / 5} for i in range(5)]
         actions.sort(key=lambda a: a["at"])
     if os.environ.get("ROBOT_WORSE", "") == "low":                    # F14: the battery reads 22.7 V (and the motors give less: motion.flight_robot)
-        actions = [{"at": 0.5, "do": "battery", "mv": 22700}, *actions]
+        actions = [*actions, {"at": GO + 8.0, "do": "battery", "mv": 22700}]   # after the start: under 23.0 V no start is taken
     if os.environ.get("ROOM_HANDS_TURN"):                             # F14: hands that turn the body as they let go: 10 to 30 deg/s either way in 0.3 s, from 0.1 s
         twist = np.random.default_rng(660000 + number * 13 + list(motion.PATTERNS).index(name))   # before the start is asked until they are gone (flight 4's start 6: 6 deg in 0.5 s)
         rate = float(twist.uniform(10.0, 30.0)) * (1.0 if twist.uniform() < 0.5 else -1.0)
