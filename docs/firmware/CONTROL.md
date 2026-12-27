@@ -15,6 +15,36 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 2.9.2: what it does differently (F16)
+
+Made for the owner's decision of 2026-12-27 that the reaction wheels' stops go up by 20 ([F16-LOG](F16-LOG.md)); the base is 2.9.1, and the shake's
+mend, the lost link, home, the wall and every stop but SF-3 are 2.9.1's, line for line. The numbers are simulated (`campaign14.py`: 2,640 flights
+on robots no choice was made on). 2.9.2 has not run on the robot. The rules: [CT-30 to CT-32](../firmware-spec/03-control.md) and
+[SF-3](../firmware-spec/04-safety.md).
+
+- **The stops, and the balance's reserve** (SF-3). A reaction wheel at 110 for 1 s, at 120 for 0.5 s or at 130 at once ends the run (90, 100, 110).
+  The balance law asks a wheel for less from 100 on and for nothing more at 115 (80 and 95): the last units before the first stop are the balance's,
+  and no turn or drive plans into them.
+- **A turn uses the room** (CT-30; turning laws 1 to 3). A wheel is wound to 90 (70), a sweep is planned so that no wheel passes 96 (76), and a turn
+  may leave 78 in each (58). A sweep's cost begins at 0.87 of what the tyre's fit says, because a standing quarter turn cost 96 of A + B on flight 4
+  and not 77, and it is learnt for each direction by itself. Quarter turns clean: 77 in a hundred become 89.
+- **A half turn goes round the way its wheels can pay for** (CT-31). Half a turn to the left and half a turn to the right end facing the same way.
+  The law takes the side on which the wheels have room, and the next half turn the other, so that what the asked turns add up to stays within half
+  a turn (a gyro's scale error cannot add up). The app's order is unchanged: it asks for ±180° and waits until the turn is over. Half turns done
+  in 3 s: 56 and 38 in a hundred (left and right) become 92 and 92; 42 in a hundred go the other way round.
+- **A drive sets out with fuller wheels** (CT-30; driving laws 1 to 3). It steers with a wheel up to 76 (66), and a drive by distance sets out
+  with up to 75 of A + B (55). Half of the room on purpose: with all of it (95) the laps were a tenth faster and twice as many ended in a fall at
+  the wall at their far end. The marks from which a dash makes its wheels ready are not higher: the way home missed with them (test M22).
+- **The trim after a raise** (CT-32). For some seconds after it is raised the robot balances 0.7 to 0.9° behind where it balances later, the more
+  the faster it was raised ([the finding](../research/data-pack/results/catch-apart.md)); a law that stands it at the stored point lets the wheel
+  roll 5 to 6 cm until the trim has learnt that. The trim now begins behind by 0.027° for every °/s of the raise (1.2° at most), and for the first
+  3 s of a run, while the robot does not turn, it learns three times as fast from the wheel's roll. The catch: 5.2 cm become 3.4.
+  The target of 3 cm is not reached.
+
+**Not proven**: everything above 80 units. Between 80 and 113 the motors were recorded for 78 ticks, above 113 never
+([wheels-high.md](../research/data-pack/results/wheels-high.md)); the campaign flies it with motors 15 and 40 % weaker there, and 2.9.2 keeps its
+gain with both. Why the robot balances behind after a raise is not known.
+
 ## 2.9.1: what it does differently (F14)
 
 Made from flight 4's data ([F14-LOG](F14-LOG.md)); the base is 2.9.0, and the turning law, the catch, home, the wall and every stop but SF-6 are

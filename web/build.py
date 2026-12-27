@@ -81,7 +81,7 @@ FLIGHTS = [
     {"id": "f4-wall", "file": FOUR.format(8), "box": 4, "title": "Flight 4, run 5: the wall", **F4,
      "text": "Four drives of 166 cm towards a wall, each followed by \"come home\"."},
     {"id": "f4-again", "file": FOUR.format(9), "box": 5, "title": "Flight 4, run 6: run 2 once more", **F4,
-     "text": "The same sixteen quarter turns, and it shook in 45 % of its seconds. Why, and what 2.9.1 does about it, is what flight 5 is for."},
+     "text": "The same sixteen quarter turns, and it shook in 45 % of its seconds. Why, and what the next version does about it, is what flight 5 is for."},
     {"id": "f2-roam", "file": "2026-12-24-k/runs/2026-12-24-k-00.csv.gz", "title": "Flight 2: the roam", "firmware": "open firmware 2.4.0", "day": "24 December 2026",
      "text": "Seven legs of a roam with the run that holds its line, 9.2 m in 90 s, quarter turns within a degree. It ended at the edge of a carpet: the firmware switched the motors off."},
     {"id": "f2-wall", "file": "2026-12-24-i/runs/2026-12-24-i-00.csv.gz", "title": "Flight 2: turns, then a wall", "firmware": "open firmware 2.4.0", "day": "24 December 2026",

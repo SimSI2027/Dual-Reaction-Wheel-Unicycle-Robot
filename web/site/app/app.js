@@ -514,7 +514,7 @@ async function main() {
       on, peaks: session.peaks, rateText: session.deaf ? 'no readings' : '200 readings a second', read: session.heard,
     };
   };
-  const bandOf = speed => (Math.abs(speed) > LIMITS.wheel ? 'stop' : Math.abs(speed) >= LIMITS.warn ? 'warn' : 'calm');
+  const bandOf = speed => (Math.abs(speed) > LIMITS.wheel + session.wheelRoom ? 'stop' : Math.abs(speed) >= LIMITS.warn ? 'warn' : 'calm');
   const pill = (element, kind) => { const name = `pill ${kind}`; if (element.className !== name) element.className = name; };
   const armIcon = name => each('.arm-icon', use => { if (use.getAttribute('href') !== name) use.setAttribute('href', name); });
 
@@ -565,7 +565,7 @@ async function main() {
     say($('tile-yaw'), minus(m.speeds[0] + m.speeds[1], 0));
     $('bar-roll').style.transform = `scaleX(${clamp(roll / LIMITS.lean, -1, 1)})`;
     $('bar-pitch').style.transform = `scaleX(${clamp(pitch / LIMITS.lean, -1, 1)})`;
-    $('bar-yaw').style.transform = `scaleX(${clamp((m.speeds[0] + m.speeds[1]) / (2 * LIMITS.wheel), -1, 1)})`;
+    $('bar-yaw').style.transform = `scaleX(${clamp((m.speeds[0] + m.speeds[1]) / (2 * (LIMITS.wheel + session.wheelRoom)), -1, 1)})`;
     say($('cap-roll'), m.push ? `lean · push ${signed((m.push[0] - m.push[1]) * 50, 0)}` : 'lean');
     say($('cap-pitch'), m.push ? `lean · push ${signed(m.push[2] * 100, 0)}` : 'lean');
     say($('cap-yaw'), m.push ? `A + B · push ${signed((m.push[0] + m.push[1]) * 50, 0)}` : 'A + B');
@@ -579,7 +579,7 @@ async function main() {
     if (!wheelsPanel.closest('[hidden]')) {
       wheels.draw({
         live: true, turns: m.turns, rates: m.rates, speeds: m.speeds, bands, peaks: m.peaks, push: m.push ?? [0, 0, 0], lean: pitch, still: still.matches,
-        scale: { full: SCALES.wheel, warn: LIMITS.warn, stop: LIMITS.wheel, firmware: LIMITS.firmware }, driveFull: SCALES.drive,
+        scale: { full: SCALES.wheel + session.wheelRoom, warn: LIMITS.warn, stop: LIMITS.wheel + session.wheelRoom, firmware: LIMITS.firmware.map(v => v + session.wheelRoom) }, driveFull: SCALES.drive,
         texts: m.speeds.map(v => minus(v, 0)), peakTexts: m.peaks.map(p => (p ? `peak ${minus(p, 0)}` : '')), rateText: m.rateText, commanded: m.push !== null,
       });
     }

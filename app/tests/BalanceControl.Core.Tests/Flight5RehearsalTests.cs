@@ -5,7 +5,7 @@ using BalanceControl.Simulator;
 namespace BalanceControl.Core.Tests;
 
 /// <summary>
-/// Flight 5 rehearsed (docs/firmware/FLIGHT-5.md): the day's sentence, "Fly the day", the four runs by themselves with firmware 2.9.1, each ending with
+/// Flight 5 rehearsed (docs/firmware/FLIGHT-5.md): the day's sentence, "Fly the day", the four runs by themselves with firmware 2.9.2, each ending with
 /// "come home" and 5 s of standing; then the same day with what can go wrong. The whole Core against the app's simulated robot.
 /// </summary>
 public sealed class Flight5RehearsalTests(ITestOutputHelper output)

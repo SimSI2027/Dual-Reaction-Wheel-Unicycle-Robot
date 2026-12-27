@@ -1,0 +1,2282 @@
+{
+ "robots": 48,
+ "first": 97000,
+ "runs": 5280,
+ "entries": {
+  "2.9.1": {
+   "all": {
+    "whole": [
+     2471,
+     2640
+    ],
+    "ended": {
+     "start": 88,
+     "1": 25,
+     "0": 20,
+     "3": 9,
+     "5": 27
+    },
+    "quarter": [
+     5648,
+     7381
+    ],
+    "half_left": [
+     3981,
+     7092
+    ],
+    "half_right": [
+     3052,
+     8076
+    ],
+    "shake": [
+     6769,
+     447908
+    ],
+    "off": [
+     170,
+     2640,
+     19,
+     1.0
+    ],
+    "catch_cm": [
+     5.215167999999999,
+     13.614648400000002,
+     694,
+     2552
+    ],
+    "quiet": [
+     4.989999999999999,
+     514,
+     2552
+    ],
+    "home": [
+     1327,
+     2471
+    ],
+    "pace": {
+     "half and full turns": 82.72,
+     "out and back": 247.125,
+     "out and back, fast": 297.125,
+     "the wall": 153.155,
+     "turns the same way": 86.815
+    },
+    "fastest": [
+     82.0,
+     89.0,
+     112.0
+    ],
+    "full": [
+     1208,
+     2640
+    ],
+    "other": [
+     0,
+     15168
+    ],
+    "home_deg_9": 5.696753427568581,
+    "home_cm_deg": [
+     2.1410607701035524,
+     1.5442306734996976
+    ],
+    "links": {
+     "hands": [
+      83,
+      83
+     ],
+     "stand": [
+      101,
+      101
+     ],
+     "drive": [
+      126,
+      126
+     ],
+     "turn": [
+      151,
+      151
+     ],
+     "home": [
+      82,
+      82
+     ],
+     "wall": [
+      19,
+      19
+     ]
+    },
+    "links_all": [
+     562,
+     562
+    ],
+    "links_ended": []
+   },
+   "plain": {
+    "whole": [
+     229,
+     240
+    ],
+    "ended": {
+     "start": 8,
+     "1": 1,
+     "0": 1,
+     "3": 1
+    },
+    "quarter": [
+     546,
+     675
+    ],
+    "half_left": [
+     389,
+     655
+    ],
+    "half_right": [
+     271,
+     747
+    ],
+    "shake": [
+     597,
+     40630
+    ],
+    "off": [
+     11,
+     240,
+     5,
+     1.0
+    ],
+    "catch_cm": [
+     5.195212,
+     13.224175999999998,
+     65,
+     232
+    ],
+    "quiet": [
+     4.879999999999999,
+     42,
+     232
+    ],
+    "home": [
+     116,
+     229
+    ],
+    "pace": {
+     "half and full turns": 82.6,
+     "out and back": 244.2675,
+     "out and back, fast": 284.805,
+     "the wall": 157.735,
+     "turns the same way": 85.105
+    },
+    "fastest": [
+     82.0,
+     88.0,
+     111.0
+    ],
+    "full": [
+     108,
+     240
+    ],
+    "other": [
+     0,
+     1402
+    ],
+    "home_deg_9": 5.550618668477255,
+    "home_cm_deg": [
+     2.14333516661449,
+     1.8260985473931157
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "shaky": {
+    "whole": [
+     224,
+     240
+    ],
+    "ended": {
+     "start": 9,
+     "1": 4,
+     "5": 1,
+     "0": 1,
+     "3": 1
+    },
+    "quarter": [
+     548,
+     675
+    ],
+    "half_left": [
+     332,
+     628
+    ],
+    "half_right": [
+     233,
+     716
+    ],
+    "shake": [
+     1955,
+     38160
+    ],
+    "off": [
+     9,
+     240,
+     3,
+     1.0
+    ],
+    "catch_cm": [
+     5.102084,
+     13.363867999999998,
+     72,
+     231
+    ],
+    "quiet": [
+     4.194999999999999,
+     65,
+     231
+    ],
+    "home": [
+     127,
+     224
+    ],
+    "pace": {
+     "half and full turns": 82.9125,
+     "out and back": 234.53000000000003,
+     "out and back, fast": 291.835,
+     "the wall": 152.3825,
+     "turns the same way": 81.74
+    },
+    "fastest": [
+     82.0,
+     89.0,
+     111.0
+    ],
+    "full": [
+     95,
+     240
+    ],
+    "other": [
+     0,
+     1344
+    ],
+    "home_deg_9": 5.077533839773887,
+    "home_cm_deg": [
+     2.062545427746439,
+     1.2616464690171654
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "worn belt": {
+    "whole": [
+     225,
+     240
+    ],
+    "ended": {
+     "start": 5,
+     "3": 1,
+     "0": 3,
+     "5": 3,
+     "1": 3
+    },
+    "quarter": [
+     515,
+     661
+    ],
+    "half_left": [
+     370,
+     655
+    ],
+    "half_right": [
+     282,
+     745
+    ],
+    "shake": [
+     634,
+     40541
+    ],
+    "off": [
+     15,
+     240,
+     5,
+     1.0
+    ],
+    "catch_cm": [
+     5.221819999999999,
+     13.229497599999997,
+     63,
+     235
+    ],
+    "quiet": [
+     4.96,
+     49,
+     235
+    ],
+    "home": [
+     123,
+     225
+    ],
+    "pace": {
+     "half and full turns": 84.82000000000001,
+     "out and back": 240.16,
+     "out and back, fast": 284.855,
+     "the wall": 148.365,
+     "turns the same way": 84.4225
+    },
+    "fastest": [
+     82.0,
+     87.0,
+     112.0
+    ],
+    "full": [
+     115,
+     240
+    ],
+    "other": [
+     0,
+     1400
+    ],
+    "home_deg_9": 5.869357269338313,
+    "home_cm_deg": [
+     1.9762156995043016,
+     1.5598000485393868
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "low battery": {
+    "whole": [
+     220,
+     240
+    ],
+    "ended": {
+     "3": 2,
+     "start": 8,
+     "5": 5,
+     "0": 1,
+     "1": 4
+    },
+    "quarter": [
+     440,
+     675
+    ],
+    "half_left": [
+     364,
+     638
+    ],
+    "half_right": [
+     270,
+     726
+    ],
+    "shake": [
+     150,
+     42362
+    ],
+    "off": [
+     14,
+     240,
+     4,
+     1.0
+    ],
+    "catch_cm": [
+     5.467943999999999,
+     15.147934399999999,
+     48,
+     232
+    ],
+    "quiet": [
+     5.54,
+     42,
+     232
+    ],
+    "home": [
+     114,
+     220
+    ],
+    "pace": {
+     "half and full turns": 83.39750000000001,
+     "out and back": 263.9425,
+     "out and back, fast": 324.99,
+     "the wall": 150.645,
+     "turns the same way": 91.185
+    },
+    "fastest": [
+     82.0,
+     91.0,
+     111.0
+    ],
+    "full": [
+     128,
+     240
+    ],
+    "other": [
+     0,
+     1364
+    ],
+    "home_deg_9": 5.694408056204034,
+    "home_cm_deg": [
+     2.4474965446398786,
+     1.6239340278946912
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "warm motors": {
+    "whole": [
+     217,
+     240
+    ],
+    "ended": {
+     "start": 10,
+     "0": 3,
+     "5": 4,
+     "1": 5,
+     "3": 1
+    },
+    "quarter": [
+     453,
+     675
+    ],
+    "half_left": [
+     363,
+     634
+    ],
+    "half_right": [
+     265,
+     721
+    ],
+    "shake": [
+     162,
+     41615
+    ],
+    "off": [
+     13,
+     240,
+     3,
+     1.0
+    ],
+    "catch_cm": [
+     5.650873999999999,
+     14.680298799999997,
+     58,
+     230
+    ],
+    "quiet": [
+     5.6225000000000005,
+     38,
+     230
+    ],
+    "home": [
+     122,
+     217
+    ],
+    "pace": {
+     "half and full turns": 82.63,
+     "out and back": 262.455,
+     "out and back, fast": 320.9275,
+     "the wall": 144.1525,
+     "turns the same way": 90.72
+    },
+    "fastest": [
+     82.0,
+     89.0,
+     111.0
+    ],
+    "full": [
+     137,
+     240
+    ],
+    "other": [
+     0,
+     1355
+    ],
+    "home_deg_9": 5.767883450830863,
+    "home_cm_deg": [
+     2.1468885333297862,
+     1.5625856116355692
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "slippery floor": {
+    "whole": [
+     229,
+     240
+    ],
+    "ended": {
+     "5": 3,
+     "start": 6,
+     "0": 1,
+     "1": 1
+    },
+    "quarter": [
+     536,
+     675
+    ],
+    "half_left": [
+     492,
+     652
+    ],
+    "half_right": [
+     465,
+     743
+    ],
+    "shake": [
+     440,
+     38529
+    ],
+    "off": [
+     20,
+     240,
+     3,
+     1.0
+    ],
+    "catch_cm": [
+     5.042216,
+     13.848133600000004,
+     65,
+     234
+    ],
+    "quiet": [
+     4.665000000000001,
+     55,
+     234
+    ],
+    "home": [
+     132,
+     229
+    ],
+    "pace": {
+     "half and full turns": 65.09,
+     "out and back": 235.1525,
+     "out and back, fast": 281.77750000000003,
+     "the wall": 157.07999999999998,
+     "turns the same way": 77.135
+    },
+    "fastest": [
+     81.0,
+     90.0,
+     111.0
+    ],
+    "full": [
+     52,
+     240
+    ],
+    "other": [
+     0,
+     1395
+    ],
+    "home_deg_9": 5.067547172918528,
+    "home_cm_deg": [
+     2.0823587994764914,
+     1.3990879214022414
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "grippy floor": {
+    "whole": [
+     227,
+     240
+    ],
+    "ended": {
+     "start": 7,
+     "1": 2,
+     "0": 2,
+     "5": 2
+    },
+    "quarter": [
+     490,
+     675
+    ],
+    "half_left": [
+     228,
+     657
+    ],
+    "half_right": [
+     154,
+     747
+    ],
+    "shake": [
+     536,
+     42669
+    ],
+    "off": [
+     13,
+     240,
+     4,
+     1.0
+    ],
+    "catch_cm": [
+     5.028911999999999,
+     12.8729504,
+     66,
+     233
+    ],
+    "quiet": [
+     4.1899999999999995,
+     48,
+     233
+    ],
+    "home": [
+     121,
+     227
+    ],
+    "pace": {
+     "half and full turns": 93.55000000000001,
+     "out and back": 255.44,
+     "out and back, fast": 312.14750000000004,
+     "the wall": 149.065,
+     "turns the same way": 89.79
+    },
+    "fastest": [
+     82.0,
+     88.0,
+     111.0
+    ],
+    "full": [
+     139,
+     240
+    ],
+    "other": [
+     0,
+     1404
+    ],
+    "home_deg_9": 6.231895789238251,
+    "home_cm_deg": [
+     2.101721944282484,
+     1.616810360657496
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "turning hands": {
+    "whole": [
+     227,
+     240
+    ],
+    "ended": {
+     "3": 1,
+     "start": 6,
+     "0": 5,
+     "5": 1
+    },
+    "quarter": [
+     517,
+     675
+    ],
+    "half_left": [
+     377,
+     649
+    ],
+    "half_right": [
+     282,
+     738
+    ],
+    "shake": [
+     349,
+     39954
+    ],
+    "off": [
+     10,
+     240,
+     3,
+     1.0
+    ],
+    "catch_cm": [
+     5.4313579999999995,
+     13.367194000000005,
+     64,
+     234
+    ],
+    "quiet": [
+     5.034999999999999,
+     51,
+     234
+    ],
+    "home": [
+     123,
+     227
+    ],
+    "pace": {
+     "half and full turns": 81.59,
+     "out and back": 239.6375,
+     "out and back, fast": 285.09250000000003,
+     "the wall": 152.2625,
+     "turns the same way": 82.545
+    },
+    "fastest": [
+     82.0,
+     90.0,
+     111.0
+    ],
+    "full": [
+     112,
+     240
+    ],
+    "other": [
+     0,
+     1387
+    ],
+    "home_deg_9": 5.105881407106068,
+    "home_cm_deg": [
+     2.128999178054052,
+     1.4471939501167412
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "lost links": {
+    "whole": [
+     219,
+     240
+    ],
+    "ended": {
+     "5": 4,
+     "start": 12,
+     "0": 1,
+     "1": 3,
+     "3": 1
+    },
+    "quarter": [
+     493,
+     645
+    ],
+    "half_left": [
+     324,
+     631
+    ],
+    "half_right": [
+     282,
+     718
+    ],
+    "shake": [
+     675,
+     42817
+    ],
+    "off": [
+     43,
+     240,
+     19,
+     3.0
+    ],
+    "catch_cm": [
+     5.195212,
+     13.240140799999999,
+     64,
+     228
+    ],
+    "quiet": [
+     4.879999999999999,
+     42,
+     228
+    ],
+    "home": [
+     116,
+     219
+    ],
+    "pace": {
+     "half and full turns": 96.82249999999999,
+     "out and back": 268.1325,
+     "out and back, fast": 318.08,
+     "the wall": 171.065,
+     "turns the same way": 97.83
+    },
+    "fastest": [
+     82.0,
+     89.0,
+     111.0
+    ],
+    "full": [
+     108,
+     240
+    ],
+    "other": [
+     0,
+     1349
+    ],
+    "home_deg_9": 5.736932057987403,
+    "home_cm_deg": [
+     2.2614009388889253,
+     1.4934031476012706
+    ],
+    "links": {
+     "hands": [
+      83,
+      83
+     ],
+     "stand": [
+      101,
+      101
+     ],
+     "drive": [
+      126,
+      126
+     ],
+     "turn": [
+      151,
+      151
+     ],
+     "home": [
+      82,
+      82
+     ],
+     "wall": [
+      19,
+      19
+     ]
+    },
+    "links_all": [
+     562,
+     562
+    ],
+    "links_ended": []
+   },
+   "weak above 80": {
+    "whole": [
+     229,
+     240
+    ],
+    "ended": {
+     "start": 8,
+     "0": 1,
+     "5": 1,
+     "1": 1
+    },
+    "quarter": [
+     558,
+     675
+    ],
+    "half_left": [
+     369,
+     655
+    ],
+    "half_right": [
+     278,
+     748
+    ],
+    "shake": [
+     640,
+     40580
+    ],
+    "off": [
+     13,
+     240,
+     4,
+     1.0
+    ],
+    "catch_cm": [
+     5.211841999999999,
+     13.215528399999998,
+     64,
+     232
+    ],
+    "quiet": [
+     4.825,
+     42,
+     232
+    ],
+    "home": [
+     115,
+     229
+    ],
+    "pace": {
+     "half and full turns": 80.4925,
+     "out and back": 247.0,
+     "out and back, fast": 294.79499999999996,
+     "the wall": 153.52249999999998,
+     "turns the same way": 85.135
+    },
+    "fastest": [
+     82.0,
+     89.0,
+     111.0
+    ],
+    "full": [
+     103,
+     240
+    ],
+    "other": [
+     0,
+     1403
+    ],
+    "home_deg_9": 5.851408435762907,
+    "home_cm_deg": [
+     2.253793701246557,
+     1.6106056948444518
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "weaker above 80": {
+    "whole": [
+     225,
+     240
+    ],
+    "ended": {
+     "start": 9,
+     "3": 1,
+     "5": 3,
+     "1": 1,
+     "0": 1
+    },
+    "quarter": [
+     552,
+     675
+    ],
+    "half_left": [
+     373,
+     638
+    ],
+    "half_right": [
+     270,
+     727
+    ],
+    "shake": [
+     631,
+     40051
+    ],
+    "off": [
+     9,
+     240,
+     3,
+     1.0
+    ],
+    "catch_cm": [
+     5.181908,
+     13.224175999999998,
+     65,
+     231
+    ],
+    "quiet": [
+     4.825,
+     40,
+     231
+    ],
+    "home": [
+     118,
+     225
+    ],
+    "pace": {
+     "half and full turns": 81.09,
+     "out and back": 244.185,
+     "out and back, fast": 289.9175,
+     "the wall": 154.44,
+     "turns the same way": 85.0675
+    },
+    "fastest": [
+     82.0,
+     89.0,
+     108.0
+    ],
+    "full": [
+     111,
+     240
+    ],
+    "other": [
+     0,
+     1365
+    ],
+    "home_deg_9": 5.6113991753647205,
+    "home_cm_deg": [
+     2.1674184098222393,
+     1.601564779190511
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "not_whole": [
+    "plain, Flight 4: out and back, robot 97011: stopped at 2 s, reason 1",
+    "plain, Flight 4: out and back, robot 97033: stopped at 2 s, reason 1",
+    "plain, Flight 4: turns the same way, robot 97020: stopped at 2 s, reason 3",
+    "plain, Flight 4: turns the same way, robot 97028: stopped at 2 s, reason 3",
+    "plain, Flight 4: turns the same way, robot 97032: stopped at 2 s, reason 3",
+    "plain, Flight 4: out and back, fast, robot 97008: stopped at 2 s, reason 3",
+    "plain, Flight 4: out and back, fast, robot 97040: stopped at 288 s, reason 1",
+    "plain, Flight 4: out and back, fast, robot 97046: time at 420 s, reason 0",
+    "plain, Flight 4: the wall, robot 97008: stopped at 2 s, reason 3",
+    "plain, Flight 4: the wall, robot 97018: stopped at 2 s, reason 3",
+    "plain, Flight 4: the wall, robot 97031: stopped at 18 s, reason 3",
+    "shaky, Flight 4: out and back, robot 97011: stopped at 2 s, reason 1",
+    "shaky, Flight 4: out and back, robot 97030: stopped at 62 s, reason 1",
+    "shaky, Flight 4: out and back, robot 97033: stopped at 2 s, reason 1",
+    "shaky, Flight 4: out and back, robot 97042: stopped at 101 s, reason 5",
+    "shaky, Flight 4: turns the same way, robot 97020: stopped at 2 s, reason 3",
+    "shaky, Flight 4: turns the same way, robot 97028: stopped at 2 s, reason 3",
+    "shaky, Flight 4: turns the same way, robot 97032: stopped at 2 s, reason 3",
+    "shaky, Flight 4: out and back, fast, robot 97003: stopped at 2 s, reason 1",
+    "shaky, Flight 4: out and back, fast, robot 97008: stopped at 2 s, reason 3",
+    "shaky, Flight 4: out and back, fast, robot 97026: stopped at 349 s, reason 1",
+    "shaky, Flight 4: out and back, fast, robot 97031: stuck at 138 s, reason 0",
+    "shaky, Flight 4: out and back, fast, robot 97038: stopped at 2 s, reason 3",
+    "shaky, Flight 4: the wall, robot 97018: stopped at 2 s, reason 3",
+    "shaky, Flight 4: the wall, robot 97026: stopped at 27 s, reason 3",
+    "shaky, Flight 4: the wall, robot 97039: stopped at 139 s, reason 1",
+    "shaky, Flight 4: the wall, robot 97047: stopped at 46 s, reason 1",
+    "worn belt, Flight 4: out and back, robot 97041: stopped at 2 s, reason 3",
+    "worn belt, Flight 4: turns the same way, robot 97020: stopped at 2 s, reason 3",
+    "worn belt, Flight 4: turns the same way, robot 97028: stopped at 2 s, reason 3",
+    "worn belt, Flight 4: turns the same way, robot 97031: stopped at 10 s, reason 3",
+    "worn belt, Flight 4: turns the same way, robot 97032: stopped at 2 s, reason 3",
+    "worn belt, Flight 4: out and back, fast, robot 97002: time at 420 s, reason 0",
+    "worn belt, Flight 4: out and back, fast, robot 97008: stopped at 2 s, reason 3",
+    "worn belt, Flight 4: out and back, fast, robot 97026: stuck at 297 s, reason 0",
+    "worn belt, Flight 4: out and back, fast, robot 97031: stuck at 301 s, reason 0",
+    "worn belt, Flight 4: out and back, fast, robot 97040: stopped at 222 s, reason 5",
+    "worn belt, Flight 4: the wall, robot 97001: stopped at 137 s, reason 5",
+    "worn belt, Flight 4: the wall, robot 97002: stopped at 167 s, reason 5",
+    "worn belt, Flight 4: the wall, robot 97018: stopped at 42 s, reason 1",
+    "worn belt, Flight 4: the wall, robot 97027: stopped at 245 s, reason 1",
+    "worn belt, Flight 4: the wall, robot 97039: stopped at 41 s, reason 1",
+    "low battery, Flight 4: out and back, robot 97008: stopped at 277 s, reason 3",
+    "low battery, Flight 4: out and back, robot 97011: stopped at 2 s, reason 1",
+    "low battery, Flight 4: out and back, robot 97031: stopped at 168 s, reason 3",
+    "low battery, Flight 4: out and back, robot 97046: stopped at 234 s, reason 5",
+    "low battery, Flight 4: turns the same way, robot 97020: stopped at 2 s, reason 3",
+    "low battery, Flight 4: turns the same way, robot 97028: stopped at 2 s, reason 3",
+    "low battery, Flight 4: turns the same way, robot 97032: stopped at 2 s, reason 3",
+    "low battery, Flight 4: out and back, fast, robot 97002: time at 420 s, reason 0",
+    "low battery, Flight 4: out and back, fast, robot 97008: stopped at 2 s, reason 3",
+    "low battery, Flight 4: out and back, fast, robot 97026: stopped at 232 s, reason 1",
+    "low battery, Flight 4: out and back, fast, robot 97028: stopped at 180 s, reason 5",
+    "low battery, Flight 4: out and back, fast, robot 97040: stopped at 23 s, reason 1",
+    "low battery, Flight 4: out and back, fast, robot 97046: stopped at 362 s, reason 5",
+    "low battery, Flight 4: half and full turns, robot 97009: stopped at 2 s, reason 1",
+    "low battery, Flight 4: half and full turns, robot 97031: stopped at 2 s, reason 3",
+    "low battery, Flight 4: the wall, robot 97002: stopped at 15 s, reason 1",
+    "low battery, Flight 4: the wall, robot 97008: stopped at 2 s, reason 3",
+    "low battery, Flight 4: the wall, robot 97010: stopped at 18 s, reason 5",
+    "low battery, Flight 4: the wall, robot 97035: stopped at 20 s, reason 1",
+    "low battery, Flight 4: the wall, robot 97043: stopped at 51 s, reason 5",
+    "warm motors, Flight 4: out and back, robot 97011: stopped at 2 s, reason 1",
+    "warm motors, Flight 4: out and back, robot 97031: stuck at 111 s, reason 0",
+    "warm motors, Flight 4: out and back, robot 97033: stopped at 2 s, reason 1",
+    "warm motors, Flight 4: out and back, robot 97040: stopped at 177 s, reason 5",
+    "warm motors, Flight 4: out and back, robot 97046: stopped at 229 s, reason 1",
+    "warm motors, Flight 4: turns the same way, robot 97002: stopped at 176 s, reason 1",
+    "warm motors, Flight 4: turns the same way, robot 97020: stopped at 2 s, reason 3",
+    "warm motors, Flight 4: turns the same way, robot 97028: stopped at 2 s, reason 3",
+    "warm motors, Flight 4: turns the same way, robot 97032: stopped at 2 s, reason 3",
+    "warm motors, Flight 4: out and back, fast, robot 97002: time at 420 s, reason 0",
+    "warm motors, Flight 4: out and back, fast, robot 97008: stopped at 2 s, reason 3",
+    "warm motors, Flight 4: out and back, fast, robot 97029: time at 420 s, reason 0",
+    "warm motors, Flight 4: out and back, fast, robot 97031: stopped at 88 s, reason 3",
+    "warm motors, Flight 4: out and back, fast, robot 97040: stopped at 324 s, reason 5",
+    "warm motors, Flight 4: out and back, fast, robot 97046: stopped at 355 s, reason 5",
+    "warm motors, Flight 4: half and full turns, robot 97009: stopped at 2 s, reason 1",
+    "warm motors, Flight 4: half and full turns, robot 97031: stopped at 2 s, reason 3",
+    "warm motors, Flight 4: the wall, robot 97002: stopped at 22 s, reason 1",
+    "warm motors, Flight 4: the wall, robot 97008: stopped at 2 s, reason 3",
+    "warm motors, Flight 4: the wall, robot 97010: stopped at 37 s, reason 1",
+    "warm motors, Flight 4: the wall, robot 97018: stopped at 2 s, reason 3",
+    "warm motors, Flight 4: the wall, robot 97021: stopped at 180 s, reason 1",
+    "warm motors, Flight 4: the wall, robot 97031: stopped at 18 s, reason 5",
+    "slippery floor, Flight 4: out and back, robot 97031: stopped at 177 s, reason 5",
+    "slippery floor, Flight 4: out and back, robot 97033: stopped at 2 s, reason 1",
+    "slippery floor, Flight 4: turns the same way, robot 97020: stopped at 2 s, reason 3",
+    "slippery floor, Flight 4: turns the same way, robot 97028: stopped at 2 s, reason 3",
+    "slippery floor, Flight 4: turns the same way, robot 97032: stopped at 2 s, reason 3",
+    "slippery floor, Flight 4: out and back, fast, robot 97008: stopped at 2 s, reason 3",
+    "slippery floor, Flight 4: out and back, fast, robot 97031: stuck at 134 s, reason 0",
+    "slippery floor, Flight 4: the wall, robot 97015: stopped at 47 s, reason 5",
+    "slippery floor, Flight 4: the wall, robot 97018: stopped at 2 s, reason 3",
+    "slippery floor, Flight 4: the wall, robot 97026: stopped at 80 s, reason 5",
+    "slippery floor, Flight 4: the wall, robot 97027: stopped at 175 s, reason 1",
+    "grippy floor, Flight 4: out and back, robot 97033: stopped at 2 s, reason 1",
+    "grippy floor, Flight 4: turns the same way, robot 97020: stopped at 2 s, reason 3",
+    "grippy floor, Flight 4: turns the same way, robot 97028: stopped at 2 s, reason 3",
+    "grippy floor, Flight 4: turns the same way, robot 97032: stopped at 2 s, reason 3",
+    "grippy floor, Flight 4: out and back, fast, robot 97002: stopped at 141 s, reason 1",
+    "grippy floor, Flight 4: out and back, fast, robot 97008: stopped at 2 s, reason 3",
+    "grippy floor, Flight 4: out and back, fast, robot 97026: stuck at 326 s, reason 0",
+    "grippy floor, Flight 4: out and back, fast, robot 97040: time at 420 s, reason 0",
+    "grippy floor, Flight 4: the wall, robot 97008: stopped at 2 s, reason 3",
+    "grippy floor, Flight 4: the wall, robot 97018: stopped at 2 s, reason 3",
+    "grippy floor, Flight 4: the wall, robot 97021: stopped at 45 s, reason 1",
+    "grippy floor, Flight 4: the wall, robot 97026: stopped at 53 s, reason 5",
+    "grippy floor, Flight 4: the wall, robot 97042: stopped at 105 s, reason 5",
+    "turning hands, Flight 4: out and back, robot 97026: stopped at 110 s, reason 3",
+    "turning hands, Flight 4: out and back, robot 97033: stopped at 2 s, reason 1",
+    "turning hands, Flight 4: turns the same way, robot 97020: stopped at 2 s, reason 3",
+    "turning hands, Flight 4: turns the same way, robot 97028: stopped at 2 s, reason 3",
+    "turning hands, Flight 4: turns the same way, robot 97032: stopped at 2 s, reason 3",
+    "turning hands, Flight 4: out and back, fast, robot 97026: stuck at 128 s, reason 0",
+    "turning hands, Flight 4: out and back, fast, robot 97031: stuck at 93 s, reason 0",
+    "turning hands, Flight 4: out and back, fast, robot 97032: time at 420 s, reason 0",
+    "turning hands, Flight 4: out and back, fast, robot 97040: stopped at 165 s, reason 5",
+    "turning hands, Flight 4: the wall, robot 97008: stopped at 2 s, reason 3",
+    "turning hands, Flight 4: the wall, robot 97011: stuck at 154 s, reason 0",
+    "turning hands, Flight 4: the wall, robot 97018: stopped at 2 s, reason 3",
+    "turning hands, Flight 4: the wall, robot 97031: stuck at 219 s, reason 0",
+    "lost links, Flight 4: out and back, robot 97002: stopped at 186 s, reason 5",
+    "lost links, Flight 4: out and back, robot 97005: stopped at 2 s, reason 0",
+    "lost links, Flight 4: out and back, robot 97011: stopped at 2 s, reason 1",
+    "lost links, Flight 4: out and back, robot 97033: stopped at 2 s, reason 1",
+    "lost links, Flight 4: turns the same way, robot 97020: stopped at 2 s, reason 3",
+    "lost links, Flight 4: turns the same way, robot 97022: stopped at 2 s, reason 0",
+    "lost links, Flight 4: turns the same way, robot 97028: stopped at 2 s, reason 3",
+    "lost links, Flight 4: turns the same way, robot 97031: stopped at 2 s, reason 0",
+    "lost links, Flight 4: turns the same way, robot 97032: stopped at 2 s, reason 3",
+    "lost links, Flight 4: out and back, fast, robot 97002: time at 420 s, reason 0",
+    "lost links, Flight 4: out and back, fast, robot 97008: stopped at 2 s, reason 3",
+    "lost links, Flight 4: out and back, fast, robot 97010: stopped at 135 s, reason 1",
+    "lost links, Flight 4: out and back, fast, robot 97021: stopped at 2 s, reason 0",
+    "lost links, Flight 4: out and back, fast, robot 97024: stopped at 40 s, reason 3",
+    "lost links, Flight 4: the wall, robot 97001: stopped at 30 s, reason 5",
+    "lost links, Flight 4: the wall, robot 97002: stopped at 76 s, reason 5",
+    "lost links, Flight 4: the wall, robot 97008: stopped at 2 s, reason 3",
+    "lost links, Flight 4: the wall, robot 97018: stopped at 2 s, reason 3",
+    "lost links, Flight 4: the wall, robot 97025: stopped at 35 s, reason 1",
+    "lost links, Flight 4: the wall, robot 97028: stopped at 146 s, reason 1",
+    "lost links, Flight 4: the wall, robot 97047: stopped at 25 s, reason 5",
+    "weak above 80, Flight 4: out and back, robot 97011: stopped at 2 s, reason 1",
+    "weak above 80, Flight 4: out and back, robot 97033: stopped at 2 s, reason 1",
+    "weak above 80, Flight 4: turns the same way, robot 97020: stopped at 2 s, reason 3",
+    "weak above 80, Flight 4: turns the same way, robot 97028: stopped at 2 s, reason 3",
+    "weak above 80, Flight 4: turns the same way, robot 97032: stopped at 2 s, reason 3",
+    "weak above 80, Flight 4: out and back, fast, robot 97002: time at 420 s, reason 0",
+    "weak above 80, Flight 4: out and back, fast, robot 97008: stopped at 2 s, reason 3",
+    "weak above 80, Flight 4: the wall, robot 97001: stopped at 55 s, reason 5",
+    "weak above 80, Flight 4: the wall, robot 97008: stopped at 2 s, reason 3",
+    "weak above 80, Flight 4: the wall, robot 97018: stopped at 2 s, reason 3",
+    "weak above 80, Flight 4: the wall, robot 97031: stopped at 41 s, reason 1",
+    "weaker above 80, Flight 4: out and back, robot 97011: stopped at 2 s, reason 1",
+    "weaker above 80, Flight 4: out and back, robot 97031: stopped at 39 s, reason 3",
+    "weaker above 80, Flight 4: out and back, robot 97033: stopped at 2 s, reason 1",
+    "weaker above 80, Flight 4: turns the same way, robot 97009: stopped at 91 s, reason 5",
+    "weaker above 80, Flight 4: turns the same way, robot 97020: stopped at 2 s, reason 1",
+    "weaker above 80, Flight 4: turns the same way, robot 97028: stopped at 2 s, reason 1",
+    "weaker above 80, Flight 4: turns the same way, robot 97032: stopped at 2 s, reason 1",
+    "weaker above 80, Flight 4: out and back, fast, robot 97008: stopped at 2 s, reason 1",
+    "weaker above 80, Flight 4: out and back, fast, robot 97031: stopped at 19 s, reason 5",
+    "weaker above 80, Flight 4: out and back, fast, robot 97040: stopped at 168 s, reason 1",
+    "weaker above 80, Flight 4: out and back, fast, robot 97046: time at 420 s, reason 0",
+    "weaker above 80, Flight 4: half and full turns, robot 97009: stopped at 2 s, reason 1",
+    "weaker above 80, Flight 4: the wall, robot 97008: stopped at 2 s, reason 1",
+    "weaker above 80, Flight 4: the wall, robot 97018: stopped at 2 s, reason 1",
+    "weaker above 80, Flight 4: the wall, robot 97031: stopped at 15 s, reason 5"
+   ]
+  },
+  "now": {
+   "all": {
+    "whole": [
+     2560,
+     2640
+    ],
+    "ended": {
+     "1": 36,
+     "5": 28,
+     "3": 2,
+     "0": 8,
+     "start": 6
+    },
+    "quarter": [
+     7030,
+     7860
+    ],
+    "half_left": [
+     6698,
+     7306
+    ],
+    "half_right": [
+     7661,
+     8335
+    ],
+    "shake": [
+     5502,
+     432610
+    ],
+    "off": [
+     132,
+     2640,
+     11,
+     1.0
+    ],
+    "catch_cm": [
+     3.439084,
+     10.299956800000002,
+     1112,
+     2634
+    ],
+    "quiet": [
+     3.9300000000000006,
+     919,
+     2634
+    ],
+    "home": [
+     1485,
+     2560
+    ],
+    "pace": {
+     "half and full turns": 67.2625,
+     "out and back": 230.685,
+     "out and back, fast": 286.265,
+     "the wall": 156.5675,
+     "turns the same way": 80.53
+    },
+    "fastest": [
+     95.0,
+     104.0,
+     131.0
+    ],
+    "full": [
+     197,
+     2640
+    ],
+    "other": [
+     6634,
+     15641
+    ],
+    "home_deg_9": 5.472351819501362,
+    "home_cm_deg": [
+     2.2365185732345227,
+     1.4003200140619043
+    ],
+    "links": {
+     "hands": [
+      87,
+      87
+     ],
+     "stand": [
+      101,
+      101
+     ],
+     "drive": [
+      121,
+      124
+     ],
+     "turn": [
+      110,
+      110
+     ],
+     "home": [
+      132,
+      132
+     ],
+     "wall": [
+      11,
+      11
+     ]
+    },
+    "links_all": [
+     562,
+     565
+    ],
+    "links_ended": [
+     "1"
+    ]
+   },
+   "plain": {
+    "whole": [
+     236,
+     240
+    ],
+    "ended": {
+     "1": 3,
+     "5": 1
+    },
+    "quarter": [
+     647,
+     720
+    ],
+    "half_left": [
+     610,
+     664
+    ],
+    "half_right": [
+     705,
+     756
+    ],
+    "shake": [
+     492,
+     38832
+    ],
+    "off": [
+     7,
+     240,
+     5,
+     1.0
+    ],
+    "catch_cm": [
+     3.389194,
+     9.491073599999996,
+     101,
+     240
+    ],
+    "quiet": [
+     3.8899999999999997,
+     86,
+     240
+    ],
+    "home": [
+     136,
+     236
+    ],
+    "pace": {
+     "half and full turns": 64.74000000000001,
+     "out and back": 228.52,
+     "out and back, fast": 278.2475,
+     "the wall": 155.72500000000002,
+     "turns the same way": 77.3675
+    },
+    "fastest": [
+     95.5,
+     104.0,
+     127.0
+    ],
+    "full": [
+     22,
+     240
+    ],
+    "other": [
+     601,
+     1420
+    ],
+    "home_deg_9": 5.870333211541023,
+    "home_cm_deg": [
+     2.1546896563570694,
+     1.3571451639404302
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "shaky": {
+    "whole": [
+     236,
+     240
+    ],
+    "ended": {
+     "5": 1,
+     "1": 3
+    },
+    "quarter": [
+     689,
+     720
+    ],
+    "half_left": [
+     627,
+     666
+    ],
+    "half_right": [
+     717,
+     759
+    ],
+    "shake": [
+     1507,
+     38146
+    ],
+    "off": [
+     6,
+     240,
+     3,
+     0.0
+    ],
+    "catch_cm": [
+     3.3226739999999997,
+     9.358033599999999,
+     109,
+     240
+    ],
+    "quiet": [
+     3.7125000000000004,
+     99,
+     240
+    ],
+    "home": [
+     141,
+     236
+    ],
+    "pace": {
+     "half and full turns": 65.5725,
+     "out and back": 222.26,
+     "out and back, fast": 280.29,
+     "the wall": 150.895,
+     "turns the same way": 78.265
+    },
+    "fastest": [
+     95.0,
+     104.0,
+     126.0
+    ],
+    "full": [
+     12,
+     240
+    ],
+    "other": [
+     610,
+     1425
+    ],
+    "home_deg_9": 5.10123850481061,
+    "home_cm_deg": [
+     2.1215936626616343,
+     1.3142238145469634
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "worn belt": {
+    "whole": [
+     231,
+     240
+    ],
+    "ended": {
+     "3": 1,
+     "5": 4,
+     "1": 3,
+     "0": 1
+    },
+    "quarter": [
+     664,
+     720
+    ],
+    "half_left": [
+     636,
+     670
+    ],
+    "half_right": [
+     725,
+     766
+    ],
+    "shake": [
+     460,
+     38392
+    ],
+    "off": [
+     10,
+     240,
+     5,
+     1.0
+    ],
+    "catch_cm": [
+     3.5022779999999996,
+     9.287522399999999,
+     100,
+     240
+    ],
+    "quiet": [
+     3.9399999999999995,
+     80,
+     240
+    ],
+    "home": [
+     132,
+     231
+    ],
+    "pace": {
+     "half and full turns": 66.57,
+     "out and back": 225.175,
+     "out and back, fast": 285.905,
+     "the wall": 153.305,
+     "turns the same way": 80.17750000000001
+    },
+    "fastest": [
+     95.0,
+     104.0,
+     127.0
+    ],
+    "full": [
+     17,
+     240
+    ],
+    "other": [
+     634,
+     1436
+    ],
+    "home_deg_9": 5.411597294823935,
+    "home_cm_deg": [
+     2.374509258993543,
+     1.2918083205848347
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "low battery": {
+    "whole": [
+     229,
+     240
+    ],
+    "ended": {
+     "5": 5,
+     "start": 1,
+     "0": 2,
+     "3": 1,
+     "1": 2
+    },
+    "quarter": [
+     598,
+     705
+    ],
+    "half_left": [
+     587,
+     665
+    ],
+    "half_right": [
+     674,
+     760
+    ],
+    "shake": [
+     73,
+     40075
+    ],
+    "off": [
+     8,
+     240,
+     2,
+     1.0
+    ],
+    "catch_cm": [
+     3.4590399999999994,
+     12.057415199999998,
+     98,
+     239
+    ],
+    "quiet": [
+     4.279999999999999,
+     69,
+     239
+    ],
+    "home": [
+     124,
+     229
+    ],
+    "pace": {
+     "half and full turns": 66.27,
+     "out and back": 236.865,
+     "out and back, fast": 297.72,
+     "the wall": 147.9,
+     "turns the same way": 85.675
+    },
+    "fastest": [
+     96.0,
+     104.0,
+     131.0
+    ],
+    "full": [
+     23,
+     240
+    ],
+    "other": [
+     585,
+     1425
+    ],
+    "home_deg_9": 5.364021016310941,
+    "home_cm_deg": [
+     2.1460326522703688,
+     1.553760499907952
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "warm motors": {
+    "whole": [
+     229,
+     240
+    ],
+    "ended": {
+     "5": 6,
+     "1": 2,
+     "start": 1,
+     "0": 2
+    },
+    "quarter": [
+     611,
+     705
+    ],
+    "half_left": [
+     589,
+     668
+    ],
+    "half_right": [
+     683,
+     763
+    ],
+    "shake": [
+     114,
+     40321
+    ],
+    "off": [
+     12,
+     240,
+     5,
+     1.0
+    ],
+    "catch_cm": [
+     3.62534,
+     12.065397600000006,
+     93,
+     239
+    ],
+    "quiet": [
+     4.3950000000000005,
+     76,
+     239
+    ],
+    "home": [
+     134,
+     229
+    ],
+    "pace": {
+     "half and full turns": 66.7325,
+     "out and back": 237.955,
+     "out and back, fast": 304.285,
+     "the wall": 155.675,
+     "turns the same way": 84.4625
+    },
+    "fastest": [
+     97.0,
+     105.0,
+     131.0
+    ],
+    "full": [
+     23,
+     240
+    ],
+    "other": [
+     586,
+     1431
+    ],
+    "home_deg_9": 5.821608032589547,
+    "home_cm_deg": [
+     2.291972953484554,
+     1.5009651986350718
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "slippery floor": {
+    "whole": [
+     229,
+     240
+    ],
+    "ended": {
+     "1": 6,
+     "5": 5
+    },
+    "quarter": [
+     606,
+     720
+    ],
+    "half_left": [
+     622,
+     666
+    ],
+    "half_right": [
+     705,
+     756
+    ],
+    "shake": [
+     408,
+     35959
+    ],
+    "off": [
+     11,
+     240,
+     5,
+     1.0
+    ],
+    "catch_cm": [
+     3.4656919999999998,
+     10.358494399999998,
+     103,
+     240
+    ],
+    "quiet": [
+     3.8799999999999994,
+     85,
+     240
+    ],
+    "home": [
+     132,
+     229
+    ],
+    "pace": {
+     "half and full turns": 56.655,
+     "out and back": 209.86,
+     "out and back, fast": 263.59000000000003,
+     "the wall": 163.105,
+     "turns the same way": 67.9
+    },
+    "fastest": [
+     88.0,
+     103.0,
+     127.0
+    ],
+    "full": [
+     4,
+     240
+    ],
+    "other": [
+     604,
+     1422
+    ],
+    "home_deg_9": 5.212386913929131,
+    "home_cm_deg": [
+     2.2494608108816823,
+     1.4997351024223633
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "grippy floor": {
+    "whole": [
+     240,
+     240
+    ],
+    "ended": {},
+    "quarter": [
+     645,
+     720
+    ],
+    "half_left": [
+     612,
+     672
+    ],
+    "half_right": [
+     698,
+     768
+    ],
+    "shake": [
+     467,
+     41459
+    ],
+    "off": [
+     10,
+     240,
+     3,
+     1.0
+    ],
+    "catch_cm": [
+     3.3326519999999995,
+     9.104592399999996,
+     100,
+     240
+    ],
+    "quiet": [
+     3.8799999999999994,
+     86,
+     240
+    ],
+    "home": [
+     138,
+     240
+    ],
+    "pace": {
+     "half and full turns": 75.305,
+     "out and back": 231.76749999999998,
+     "out and back, fast": 293.45,
+     "the wall": 155.79250000000002,
+     "turns the same way": 85.12
+    },
+    "fastest": [
+     101.0,
+     104.1,
+     128.0
+    ],
+    "full": [
+     22,
+     240
+    ],
+    "other": [
+     636,
+     1440
+    ],
+    "home_deg_9": 5.210497377661337,
+    "home_cm_deg": [
+     2.234262600585331,
+     1.364216473983717
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "turning hands": {
+    "whole": [
+     234,
+     240
+    ],
+    "ended": {
+     "1": 4,
+     "5": 1,
+     "0": 1
+    },
+    "quarter": [
+     675,
+     720
+    ],
+    "half_left": [
+     626,
+     666
+    ],
+    "half_right": [
+     703,
+     760
+    ],
+    "shake": [
+     443,
+     39093
+    ],
+    "off": [
+     14,
+     240,
+     4,
+     1.0
+    ],
+    "catch_cm": [
+     3.4091499999999995,
+     9.2143504,
+     104,
+     240
+    ],
+    "quiet": [
+     3.8149999999999995,
+     85,
+     240
+    ],
+    "home": [
+     131,
+     234
+    ],
+    "pace": {
+     "half and full turns": 65.6625,
+     "out and back": 231.0225,
+     "out and back, fast": 283.5,
+     "the wall": 152.345,
+     "turns the same way": 79.555
+    },
+    "fastest": [
+     96.0,
+     104.0,
+     127.0
+    ],
+    "full": [
+     19,
+     240
+    ],
+    "other": [
+     616,
+     1426
+    ],
+    "home_deg_9": 5.477039252790078,
+    "home_cm_deg": [
+     2.196602072506959,
+     1.3575461195763978
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "lost links": {
+    "whole": [
+     227,
+     240
+    ],
+    "ended": {
+     "start": 4,
+     "1": 7,
+     "0": 1,
+     "5": 1
+    },
+    "quarter": [
+     603,
+     690
+    ],
+    "half_left": [
+     575,
+     648
+    ],
+    "half_right": [
+     655,
+     740
+    ],
+    "shake": [
+     571,
+     42764
+    ],
+    "off": [
+     34,
+     240,
+     11,
+     2.0
+    ],
+    "catch_cm": [
+     3.339304,
+     9.672007999999998,
+     100,
+     236
+    ],
+    "quiet": [
+     3.8899999999999997,
+     84,
+     236
+    ],
+    "home": [
+     133,
+     227
+    ],
+    "pace": {
+     "half and full turns": 79.8675,
+     "out and back": 251.63,
+     "out and back, fast": 309.875,
+     "the wall": 178.675,
+     "turns the same way": 90.6075
+    },
+    "fastest": [
+     96.0,
+     104.0,
+     127.0
+    ],
+    "full": [
+     19,
+     240
+    ],
+    "other": [
+     569,
+     1388
+    ],
+    "home_deg_9": 5.826172883381191,
+    "home_cm_deg": [
+     2.25343074610056,
+     1.4188294912849813
+    ],
+    "links": {
+     "hands": [
+      87,
+      87
+     ],
+     "stand": [
+      101,
+      101
+     ],
+     "drive": [
+      121,
+      124
+     ],
+     "turn": [
+      110,
+      110
+     ],
+     "home": [
+      132,
+      132
+     ],
+     "wall": [
+      11,
+      11
+     ]
+    },
+    "links_all": [
+     562,
+     565
+    ],
+    "links_ended": [
+     "1"
+    ]
+   },
+   "weak above 80": {
+    "whole": [
+     235,
+     240
+    ],
+    "ended": {
+     "5": 2,
+     "1": 3
+    },
+    "quarter": [
+     648,
+     720
+    ],
+    "half_left": [
+     615,
+     670
+    ],
+    "half_right": [
+     707,
+     765
+    ],
+    "shake": [
+     436,
+     39045
+    ],
+    "off": [
+     9,
+     240,
+     3,
+     1.0
+    ],
+    "catch_cm": [
+     3.37589,
+     9.550941599999996,
+     102,
+     240
+    ],
+    "quiet": [
+     3.8725,
+     87,
+     240
+    ],
+    "home": [
+     145,
+     235
+    ],
+    "pace": {
+     "half and full turns": 67.6275,
+     "out and back": 226.55,
+     "out and back, fast": 282.8325,
+     "the wall": 157.10000000000002,
+     "turns the same way": 78.02250000000001
+    },
+    "fastest": [
+     95.0,
+     103.0,
+     126.0
+    ],
+    "full": [
+     17,
+     240
+    ],
+    "other": [
+     606,
+     1435
+    ],
+    "home_deg_9": 5.330796933959482,
+    "home_cm_deg": [
+     2.322276852587781,
+     1.2928907146214215
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "weaker above 80": {
+    "whole": [
+     234,
+     240
+    ],
+    "ended": {
+     "5": 2,
+     "1": 3,
+     "0": 1
+    },
+    "quarter": [
+     644,
+     720
+    ],
+    "half_left": [
+     599,
+     651
+    ],
+    "half_right": [
+     689,
+     742
+    ],
+    "shake": [
+     531,
+     38524
+    ],
+    "off": [
+     11,
+     240,
+     3,
+     1.0
+    ],
+    "catch_cm": [
+     3.4324319999999995,
+     9.701941999999997,
+     102,
+     240
+    ],
+    "quiet": [
+     3.91,
+     82,
+     240
+    ],
+    "home": [
+     139,
+     234
+    ],
+    "pace": {
+     "half and full turns": 66.19,
+     "out and back": 228.955,
+     "out and back, fast": 282.78000000000003,
+     "the wall": 157.85000000000002,
+     "turns the same way": 78.125
+    },
+    "fastest": [
+     95.0,
+     103.0,
+     125.0
+    ],
+    "full": [
+     19,
+     240
+    ],
+    "other": [
+     587,
+     1393
+    ],
+    "home_deg_9": 5.426169555821292,
+    "home_cm_deg": [
+     2.2012002277941796,
+     1.3481370396621202
+    ],
+    "links": {},
+    "links_all": [
+     0,
+     0
+    ],
+    "links_ended": []
+   },
+   "not_whole": [
+    "plain, Flight 4: out and back, fast, robot 97026: stopped at 33 s, reason 1",
+    "plain, Flight 4: out and back, fast, robot 97030: stopped at 220 s, reason 1",
+    "plain, Flight 4: the wall, robot 97026: stopped at 57 s, reason 5",
+    "plain, Flight 4: the wall, robot 97032: stopped at 109 s, reason 1",
+    "shaky, Flight 4: out and back, robot 97031: stopped at 57 s, reason 5",
+    "shaky, Flight 4: out and back, fast, robot 97018: stopped at 165 s, reason 1",
+    "shaky, Flight 4: the wall, robot 97018: stopped at 101 s, reason 1",
+    "shaky, Flight 4: the wall, robot 97039: stopped at 45 s, reason 1",
+    "worn belt, Flight 4: out and back, robot 97031: stopped at 248 s, reason 3",
+    "worn belt, Flight 4: out and back, robot 97040: stopped at 165 s, reason 5",
+    "worn belt, Flight 4: the wall, robot 97001: stopped at 46 s, reason 5",
+    "worn belt, Flight 4: the wall, robot 97021: stopped at 46 s, reason 1",
+    "worn belt, Flight 4: the wall, robot 97023: stopped at 17 s, reason 5",
+    "worn belt, Flight 4: the wall, robot 97026: stopped at 99 s, reason 5",
+    "worn belt, Flight 4: the wall, robot 97031: stuck at 187 s, reason 0",
+    "worn belt, Flight 4: the wall, robot 97032: stopped at 46 s, reason 1",
+    "worn belt, Flight 4: the wall, robot 97037: stopped at 78 s, reason 1",
+    "low battery, Flight 4: out and back, robot 97046: stopped at 112 s, reason 5",
+    "low battery, Flight 4: turns the same way, robot 97032: stopped at 2 s, reason 3",
+    "low battery, Flight 4: out and back, fast, robot 97006: time at 420 s, reason 0",
+    "low battery, Flight 4: out and back, fast, robot 97031: stopped at 129 s, reason 3",
+    "low battery, Flight 4: out and back, fast, robot 97040: time at 420 s, reason 0",
+    "low battery, Flight 4: half and full turns, robot 97002: stopped at 47 s, reason 5",
+    "low battery, Flight 4: the wall, robot 97002: stopped at 34 s, reason 5",
+    "low battery, Flight 4: the wall, robot 97012: stopped at 21 s, reason 5",
+    "low battery, Flight 4: the wall, robot 97023: stopped at 16 s, reason 5",
+    "low battery, Flight 4: the wall, robot 97026: stopped at 44 s, reason 1",
+    "low battery, Flight 4: the wall, robot 97031: stopped at 43 s, reason 1",
+    "warm motors, Flight 4: out and back, robot 97046: stopped at 56 s, reason 5",
+    "warm motors, Flight 4: turns the same way, robot 97006: stopped at 94 s, reason 1",
+    "warm motors, Flight 4: turns the same way, robot 97032: stopped at 2 s, reason 3",
+    "warm motors, Flight 4: out and back, fast, robot 97006: time at 420 s, reason 0",
+    "warm motors, Flight 4: out and back, fast, robot 97015: stopped at 278 s, reason 5",
+    "warm motors, Flight 4: out and back, fast, robot 97046: time at 420 s, reason 0",
+    "warm motors, Flight 4: the wall, robot 97017: stopped at 19 s, reason 5",
+    "warm motors, Flight 4: the wall, robot 97018: stopped at 46 s, reason 5",
+    "warm motors, Flight 4: the wall, robot 97023: stopped at 16 s, reason 5",
+    "warm motors, Flight 4: the wall, robot 97028: stopped at 19 s, reason 5",
+    "warm motors, Flight 4: the wall, robot 97031: stopped at 58 s, reason 1",
+    "slippery floor, Flight 4: out and back, robot 97012: stopped at 189 s, reason 1",
+    "slippery floor, Flight 4: out and back, robot 97026: stopped at 76 s, reason 5",
+    "slippery floor, Flight 4: out and back, robot 97046: stopped at 97 s, reason 5",
+    "slippery floor, Flight 4: half and full turns, robot 97033: stopped at 18 s, reason 1",
+    "slippery floor, Flight 4: the wall, robot 97002: stopped at 155 s, reason 5",
+    "slippery floor, Flight 4: the wall, robot 97015: stopped at 43 s, reason 1",
+    "slippery floor, Flight 4: the wall, robot 97021: stopped at 47 s, reason 1",
+    "slippery floor, Flight 4: the wall, robot 97026: stopped at 58 s, reason 5",
+    "slippery floor, Flight 4: the wall, robot 97032: stopped at 47 s, reason 1",
+    "slippery floor, Flight 4: the wall, robot 97039: stopped at 98 s, reason 1",
+    "slippery floor, Flight 4: the wall, robot 97046: stopped at 20 s, reason 5",
+    "turning hands, Flight 4: out and back, fast, robot 97026: stopped at 38 s, reason 1",
+    "turning hands, Flight 4: the wall, robot 97017: stopped at 46 s, reason 5",
+    "turning hands, Flight 4: the wall, robot 97026: stopped at 80 s, reason 1",
+    "turning hands, Flight 4: the wall, robot 97031: stuck at 171 s, reason 0",
+    "turning hands, Flight 4: the wall, robot 97037: stopped at 116 s, reason 1",
+    "turning hands, Flight 4: the wall, robot 97039: stopped at 111 s, reason 1",
+    "lost links, Flight 4: out and back, robot 97005: stopped at 2 s, reason 0",
+    "lost links, Flight 4: out and back, robot 97014: stopped at 115 s, reason 1",
+    "lost links, Flight 4: out and back, robot 97043: stopped at 85 s, reason 1",
+    "lost links, Flight 4: turns the same way, robot 97022: stopped at 2 s, reason 0",
+    "lost links, Flight 4: turns the same way, robot 97031: stopped at 2 s, reason 0",
+    "lost links, Flight 4: out and back, fast, robot 97021: stopped at 2 s, reason 0",
+    "lost links, Flight 4: out and back, fast, robot 97032: time at 420 s, reason 0",
+    "lost links, Flight 4: out and back, fast, robot 97039: stopped at 48 s, reason 1",
+    "lost links, Flight 4: the wall, robot 97026: stopped at 44 s, reason 5",
+    "lost links, Flight 4: the wall, robot 97031: stopped at 144 s, reason 1",
+    "lost links, Flight 4: the wall, robot 97039: stopped at 95 s, reason 1",
+    "lost links, Flight 4: the wall, robot 97040: stopped at 30 s, reason 1",
+    "lost links, Flight 4: the wall, robot 97043: stopped at 95 s, reason 1",
+    "weak above 80, Flight 4: out and back, robot 97042: stopped at 163 s, reason 5",
+    "weak above 80, Flight 4: the wall, robot 97018: stopped at 63 s, reason 1",
+    "weak above 80, Flight 4: the wall, robot 97026: stopped at 57 s, reason 5",
+    "weak above 80, Flight 4: the wall, robot 97031: stopped at 42 s, reason 1",
+    "weak above 80, Flight 4: the wall, robot 97032: stopped at 159 s, reason 1",
+    "weaker above 80, Flight 4: out and back, robot 97031: stopped at 55 s, reason 5",
+    "weaker above 80, Flight 4: out and back, fast, robot 97026: stopped at 87 s, reason 1",
+    "weaker above 80, Flight 4: out and back, fast, robot 97031: stuck at 94 s, reason 0",
+    "weaker above 80, Flight 4: out and back, fast, robot 97040: stopped at 94 s, reason 1",
+    "weaker above 80, Flight 4: the wall, robot 97001: stopped at 181 s, reason 5",
+    "weaker above 80, Flight 4: the wall, robot 97031: stopped at 42 s, reason 1"
+   ]
+  }
+ }
+}

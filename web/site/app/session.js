@@ -30,6 +30,8 @@ const told = (what, a, b) => (what === 9 ? `Drove ${(Math.abs(a) / 10).toFixed(1
     : what === 11 ? `Its sensor's misfit, learnt from its own turns: ${(a / 100).toFixed(2)} % of a turn front to back, ${(b / 100).toFixed(2)} % sideways.`
       : what === 12 ? `It was without a link for ${(a / 10).toFixed(1)} s and held its place; ${ENDED.filter(([bit]) => b & bit).map(([, words]) => words).join(' and ').replace(/^(?=.)/, 'it ended ') || 'nothing was under way'}.` : null);
 export const has = (version, least) => version.localeCompare(least, undefined, { numeric: true }) >= 0;
+/** What a firmware adds to the app's reaction wheel limits: 20 from 2.9.2 on, whose own stops are 110, 120 and 130 (UnicycleFirmware.MoreRoom; the owner's decision of 2026-12-27). */
+export const roomOf = version => (has(version, '2.9.2') ? 20 : 0);
 
 // ---- the patterns of flight 5, step for step as TestPattern.cs has them: protocol/flight-patterns.json holds both to the same steps (web/check.mjs) ------------
 export const QUARTER = ROLLS / 4;        // metres in a quarter turn of the drive wheel: what "drive by distance" counts in
@@ -87,7 +89,7 @@ class Ring {
 
 export class Session {
   /** robot: ../robot.js's Robot with today's firmware. random: 0 to 1, for the hands. */
-  constructor(robot, random = Math.random, version = '2.9.1') {
+  constructor(robot, random = Math.random, version = '2.9.2') {
     this.robot = robot;
     this.version = version;              // the firmware that runs in it: what the app may ask of it
     this.volts = BATTERY.full;
@@ -337,6 +339,8 @@ export class Session {
 
   // ---- the lost link (SafetyController.Gap.cs; firmware 2.9.1 holds its place without one) --------------------------------------------------------------------
   get holds() { return has(this.version, '2.9.1'); }
+  /** The reaction wheels' room with this firmware: added to the app's stop (100) and to the speed below which a turn is asked for (80). */
+  get wheelRoom() { return roomOf(this.version); }
 
   /** The Bluetooth link is lost: nothing arrives at the robot any more, not even the released stick. seconds: back by itself after so long; null: until it is given back. */
   loseLink(seconds = null, why = 'the visitor took it away') {
@@ -439,7 +443,7 @@ export class Session {
     }
     if (rest.piece === 0) return this.restOver('nothing worth asking for is left of it');
     if (rest.misses >= TURN_TRIES) return this.restOver('the robot did not make the rest of the turn');
-    if (!turning) { this.beginDrive(rest.piece); Object.assign(rest, { asked: true, at: t }); } else if (this.fastest < LIMITS.turnReady) {
+    if (!turning) { this.beginDrive(rest.piece); Object.assign(rest, { asked: true, at: t }); } else if (this.fastest < LIMITS.turnReady + this.wheelRoom) {
       this.askTurn(rest.piece, 'what the lost link left of a turn');
       Object.assign(rest, { asked: true, at: t });
     } else if (t - rest.since > TURN_MOST) return this.restOver('the rest of the turn found no moment');
@@ -502,7 +506,7 @@ export class Session {
   turnBy(degrees) {
     const why = !this.running ? 'Only in a run.' : this.gap ? 'There is no link: nothing can be asked for.' : this.pattern ? 'A pattern is playing. A direction key takes over first.' : this.homing ? 'It is coming home. A direction key ends that first.'
       : this.robot.flags & FLAGS.turning ? 'A turn is under way.' : this.keys.size ? 'Release the direction first.'
-        : this.fastest >= LIMITS.turnReady ? `The reaction wheels are at ${this.fastest.toFixed(0)}: a turn is asked for below ${LIMITS.turnReady}.` : null;
+        : this.fastest >= LIMITS.turnReady + this.wheelRoom ? `The reaction wheels are at ${this.fastest.toFixed(0)}: a turn is asked for below ${LIMITS.turnReady + this.wheelRoom}.` : null;
     this.turnNote = why;
     if (why) return why;
     this.askTurn(degrees);
@@ -644,7 +648,7 @@ export class Session {
       over = waited >= 0.4;
     } else if ('turn' in step) {
       if (!p.begun) {
-        if (waited >= BETWEEN && this.fastest < LIMITS.turnReady) { this.askTurn(step.turn, p.show ? 'the show' : 'test pattern'); p.begun = true; p.asked = t; }
+        if (waited >= BETWEEN && this.fastest < LIMITS.turnReady + this.wheelRoom) { this.askTurn(step.turn, p.show ? 'the show' : 'test pattern'); p.begun = true; p.asked = t; }
       } else over = t - p.asked > 0.6 && !turning;
       if (waited > TURN_MOST) { stuck(); return DIRECTIONS.none; }
     } else if ('home' in step) {
@@ -818,7 +822,7 @@ export class Session {
     if (robot.ran && !robot.running) { this.end('firmware', `${capital(REASONS[robot.reason] ?? 'it switched its motors off')}.`); return; }
     if (this.blind !== null) {}               // no reading arrives: the app's own stops have nothing to act on; the robot's own do
     else if (lean > LIMITS.lean) { this.stop('app', 'lean', `It is ${lean.toFixed(1)}° away from its zeros; the limit is ${LIMITS.lean}°.`); return; }
-    if (this.blind === null && this.fastest > LIMITS.wheel) { this.stop('app', 'wheel', `A reaction wheel reads ${this.fastest.toFixed(0)}; the app stops above ${LIMITS.wheel}.`); return; }
+    if (this.blind === null && this.fastest > LIMITS.wheel + this.wheelRoom) { this.stop('app', 'wheel', `A reaction wheel reads ${this.fastest.toFixed(0)}; the app stops above ${LIMITS.wheel + this.wheelRoom}.`); return; }
     if (this.ran >= this.limit) { this.stop('app', 'run limit', `The run's time of ${this.limit} s was over.`); return; }
     this.tendRest(t);
     let wants = this.intent(t);

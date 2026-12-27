@@ -1,15 +1,15 @@
 {
- "made_by": "firmware/scripts/campaign14.py, session F14: 4,320 simulated flights (docs/firmware/F14-LOG.md, parts 5 and 7); by hand from docs/firmware/FLIGHT-5.md",
+ "made_by": "firmware/scripts/campaign14.py, session F16: 2,640 simulated flights of each version on robots no choice was made on (docs/firmware/F16-LOG.md, parts 6 and 7; docs/research/data-pack/results/campaign16.json); by hand from docs/firmware/FLIGHT-5.md",
  "forecast": {
-  "note": "FLIGHT-5.md's table: what 2.9.1 was foretold on simulated robots that no choice was made on, beside flight 4 as flown.",
-  "columns": ["Flown, flight 4 (2.9.0)", "2.9.0, simulated", "2.9.1, simulated"],
+  "note": "FLIGHT-5.md's table: what 2.9.2 was foretold on simulated robots that no choice was made on, beside flight 4 as flown and 2.9.1 on the same robots. A half turn of 2.9.2 may go round the other way: it counts by the side that was asked for.",
+  "columns": ["Flown, flight 4 (2.9.0)", "2.9.1, simulated", "2.9.2, simulated"],
   "rows": [
-   {"key": "shake", "what": "Seconds that shake", "said": ["16 %", "11 %", "2 % (a robot whose drive breaks away easily: 6 %)"]},
-   {"key": "quarter", "what": "Quarter turns clean", "said": ["27 of 32", "85 in 100", "82 in 100"]},
-   {"key": "half_left", "what": "Half turns left done in 3 s", "said": ["8 of 12", "57 in 100", "57 in 100"]},
-   {"key": "half_right", "what": "Half turns right done in 3 s", "said": ["0 of 12", "28 in 100", "29 in 100"]},
-   {"key": "link", "what": "Still standing after a lost link", "said": ["none was lost", "none: its motors go off after 1.0 s", "607 of 607"]}
+   {"key": "shake", "what": "Seconds that shake", "said": ["16 %", "1.5 %", "1.3 %"]},
+   {"key": "quarter", "what": "Quarter turns clean", "said": ["27 of 32", "77 in 100", "89 in 100"]},
+   {"key": "half_left", "what": "Half turns left done in 3 s", "said": ["8 of 12", "56 in 100", "92 in 100"]},
+   {"key": "half_right", "what": "Half turns right done in 3 s", "said": ["0 of 12", "38 in 100", "92 in 100"]},
+   {"key": "link", "what": "Still standing after a lost link", "said": ["none was lost", "562 of 562", "562 of 565"]}
   ],
-  "point": "The flight has made its point if the runs without a lost link shake in less than 5 % of their seconds and the robot stands after the four losses of \"The link\"."
+  "point": "The flight has made its point if the runs without a lost link shake in less than 5 % of their seconds, the robot stands after the four losses of \"The link\", and at least 8 of the 12 half turns of \"Out and back\" are done in 3 s with no reaction wheel above 110."
  }
 }

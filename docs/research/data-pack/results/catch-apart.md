@@ -87,11 +87,11 @@ From 8.5 s on the runs' patterns begin to drive.
   0.9 deg. The belt and the drive wheel do nothing odd: the wheel follows its command, and the body never leaves the law (firm for 0.4 to 0.55 s, then
   calm).
 - **In the model** (`firmware/scripts/room.py`, `LAGS`): the robot balances behind after the raise, by an amount fitted so that the model's starts read and
-  roll as the flown ones: 1.1 deg behind at 2 to 3.5 s (flown 0.9), 5.2 cm forward at 2 to 2.5 s (flown 5.5), forward in 45 of 46 (22 of 23). 2.9.1's
-  catch is then 5.5 cm in the model's measure, where it was 2.6.
+  roll as the flown ones, in full for one second and gone at three: 1.0 deg behind at 2 to 3.5 s (flown 0.9), right again at 7 s as flown, 4.8 cm forward
+  at 2 to 2.5 s (flown 5.5), forward in 46 of 47 (22 of 23). 2.9.1's catch is then 5.2 cm in the model's measure, where it was 2.6.
 - **The mend (2.9.2)**: the trim begins behind by 0.027 deg for every deg/s at which the body comes up (1.2 deg at most), and for the first 3 s of the run
-  it learns three times as fast from the wheel's roll. In the model the catch goes from 5.5 to 3.8 cm (`campaign14.py`; F16-LOG has the campaign on
-  robots no choice was made on). The targets (under 3 cm, quiet after 3 s) are not reached: the first 2 cm are the body's own swing as it is let go.
+  it learns three times as fast from the wheel's roll. In the model the catch goes from 5.2 to 3.4 cm (`campaign14.py`, 2,640 flights of each version on
+  robots no choice was made on: F16-LOG, part 6). The targets (under 3 cm, quiet after 3 s) are not reached: the first 2 cm are the body's own swing as it is let go.
 - **Not proven**: the 0.027 is fitted to these 23 starts and has not flown. Were the cause another, the trim would begin up to 1.2 deg wrong the other
   way, and the wheel would roll back as far as it now rolls forward.
 

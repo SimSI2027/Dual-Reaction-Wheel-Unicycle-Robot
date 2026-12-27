@@ -20,7 +20,7 @@ internal sealed class FlightDayRig : IDisposable
 
     private readonly IReadOnlyList<TestPattern> _list;
 
-    public FlightDayRig(ITestOutputHelper output, int version = 291, IReadOnlyList<TestPattern>? list = null, IStopMarker? marker = null)
+    public FlightDayRig(ITestOutputHelper output, int version = 292, IReadOnlyList<TestPattern>? list = null, IStopMarker? marker = null)
     {
         _output = output;
         _list = list ?? TestPattern.FlightDay;

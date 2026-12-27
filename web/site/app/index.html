@@ -67,7 +67,7 @@
   <a href="#settings" data-page="settings" class="last"><svg><use href="#i-settings"/></svg><span>Settings</span></a>
 </nav>
 
-<p class="truth" id="truth"><strong>Real:</strong> <span id="truth-real">the open firmware <span data-running>2.9.1</span>, its own code, deciding every motor command.</span> <strong>Simulated:</strong> <span id="truth-sim">the robot's body (a model fitted to the real one's flights), the room and the hands. <span data-fw>2.9.1</span> has not flown on the real robot yet.</span></p>
+<p class="truth" id="truth"><strong>Real:</strong> <span id="truth-real">the open firmware <span data-running>2.9.2</span>, its own code, deciding every motor command.</span> <strong>Simulated:</strong> <span id="truth-sim">the robot's body (a model fitted to the real one's flights), the room and the hands. <span data-fw>2.9.2</span> has not flown on the real robot yet.</span></p>
 
 <main id="main" tabindex="-1">
 
@@ -79,7 +79,7 @@
     <div class="device-text">
       <p class="device-name"><span class="subtitle">Simulated unicycle</span> <span class="pill safe" id="dash-link">Connected</span></p>
       <p class="secondary">Dual-reaction-wheel unicycle</p>
-      <p class="facts"><span>No Bluetooth: its firmware runs in this page</span><span id="dash-rate">Readings: every step of 5 ms</span><span id="dash-firmware">Open firmware <span data-running>2.9.1</span></span></p>
+      <p class="facts"><span>No Bluetooth: its firmware runs in this page</span><span id="dash-rate">Readings: every step of 5 ms</span><span id="dash-firmware">Open firmware <span data-running>2.9.2</span></span></p>
       <p class="secondary" id="dash-note">Its readings are here.</p>
     </div>
     <div class="device-buttons"><a class="button" href="#recordings">Recordings</a><a class="button accent" href="#drive">Drive</a></div>
@@ -103,7 +103,7 @@
       <div class="motion-row"><span>Reaction wheel B</span><span class="readout" id="motion-b">0</span><canvas class="spark" id="spark-b" height="28"></canvas></div>
       <p class="caption" id="motion-range">Range 0 to 0</p>
       <div class="motion-row"><span>Drive wheel</span><span class="readout" id="motion-drive">0</span><canvas class="spark" id="spark-drive" height="28"></canvas></div>
-      <p class="caption">The last 30 s. Reaction wheels: warning from 60, the app stops above 100.</p>
+      <p class="caption">The last 30 s. Reaction wheels: warning from 60, the app stops above 100 (120 with firmware 2.9.2 and later).</p>
     </div>
     <div class="stack">
       <div class="card">
@@ -321,17 +321,17 @@
   <p class="lead">The open firmware that runs behind this page, and what the real robot has.</p>
   <p class="card note"><span class="pill demo">Simulated</span> <span>On this page a version is put on the <strong>simulated</strong> robot. No real robot is written to: a browser page has none.</span></p>
   <div class="card">
-    <p>On the simulated robot now: <strong>open firmware <span data-running>2.9.1</span></strong></p>
+    <p>On the simulated robot now: <strong>open firmware <span data-running>2.9.2</span></strong></p>
     <p class="caption" id="fw-note" role="status"></p>
   </div>
   <div class="card">
-    <p class="subtitle">Open firmware <span data-fw>2.9.1</span> <span class="pill neutral">Flies next</span></p>
+    <p class="subtitle">Open firmware <span data-fw>2.9.2</span> <span class="pill neutral">Flies next</span></p>
     <p>Its C files, unchanged, compiled to WebAssembly: the same code that is built for the robot's STM32F103. It takes a step every 5 ms, reads the model's sensors and encoders, and gets the same frames the app sends over Bluetooth.</p>
     <dl class="facts-list">
-      <dt>The chip's build</dt><dd>117,200 bytes</dd>
-      <dt>SHA-256</dt><dd class="mono wrap">9aedd79cc9a19bd500172f3942d48f946d9220b4faeaba6faa0f2f7180db393d</dd>
-      <dt>New in it</dt><dd>A lost link no longer drops it: after a second without a frame it ends what it was doing, holds its place and balances on; its motors go off only after 63 s. And the shake is taken out: when the drive goes to and fro across the belt's slack, the crossing comes on gently for three seconds. From 2.9.0: it knows what is upright while it turns; a sweep planned at what a sweep cost on the robot; a calmer catch out of the hands (its wheel rolled 2.4 cm in the model and 8 cm on flight 4). From 2.7.0: a drive by distance that steers back onto its line; "Come home"; the wall.</dd>
-      <dt>On the real robot</dt><dd><strong>Not yet.</strong> <span data-fw>2.9.1</span> has not flown. The robot has 2.9.0 since flight 4, 26 December 2026: six runs, all whole.</dd>
+      <dt>The chip's build</dt><dd>118,312 bytes</dd>
+      <dt>SHA-256</dt><dd class="mono wrap">6a15542760d876eb6e22dc84ce53bee31d2c1b7f39af9bbd8c319f53086d5362</dd>
+      <dt>New in it</dt><dd>Its reaction wheels may run 20 faster before it stops itself (110 for a second, 120 for half a second, 130 at once), and its turns and drives use that room: a quarter turn is wound further, and a half turn goes round the way its wheels can pay for, so it no longer waits to wind them over. Out of the hands its wheel rolls less: after a raise the robot balances a little behind where it balances later, and the trim now begins there. From 2.9.1: a lost link no longer drops it (after a second without a frame it ends what it was doing, holds its place and balances on; its motors go off only after 63 s), and the shake is taken out (when the drive goes to and fro across the belt's slack, the crossing comes on gently for three seconds). From 2.9.0: it knows what is upright while it turns; a sweep planned at what a sweep cost on the robot; a calmer catch out of the hands. From 2.7.0: a drive by distance that steers back onto its line; "Come home"; the wall.</dd>
+      <dt>On the real robot</dt><dd><strong>Not yet.</strong> <span data-fw>2.9.2</span> has not flown. The robot has 2.9.0 since flight 4, 26 December 2026: six runs, all whole.</dd>
     </dl>
   </div>
   <div class="card">
@@ -386,11 +386,11 @@
 <section class="page" id="page-simulator" hidden>
   <h1>Simulator</h1>
   <p class="lead">Look inside the simulated robot, handle it and cause faults, to see how its firmware and the app react. No real robot is involved.</p>
-  <p class="card note"><span class="pill demo">Simulated</span> <span>The body, the battery and the faults are made up here. What the robot does about them is decided by the open firmware <span data-running>2.9.1</span> itself.</span></p>
+  <p class="card note"><span class="pill demo">Simulated</span> <span>The body, the battery and the faults are made up here. What the robot does about them is decided by the open firmware <span data-running>2.9.2</span> itself.</span></p>
   <div class="tiles3">
     <div class="card"><p class="strong">Inside the robot</p>
       <dl class="now sim-now">
-        <dt>Posture</dt><dd id="sim-posture">Held</dd><dt>Wheels</dt><dd id="sim-wheels">0, 0, 0</dd><dt>Firmware</dt><dd>open <span data-running>2.9.1</span></dd>
+        <dt>Posture</dt><dd id="sim-posture">Held</dd><dt>Wheels</dt><dd id="sim-wheels">0, 0, 0</dd><dt>Firmware</dt><dd>open <span data-running>2.9.2</span></dd>
         <dt>Its motors</dt><dd id="sim-motors">off</dd><dt>Last command</dt><dd id="sim-command">—</dd><dt>Battery</dt><dd id="sim-battery">24.0 V</dd><dt>Link</dt><dd id="sim-link">there</dd>
       </dl></div>
     <div class="card"><p class="strong">Hands on</p>
@@ -487,7 +487,7 @@
   <div class="card wheels-panel" id="wheels-panel">
     <p class="wheels-head"><span class="strong">Wheels</span><span class="pill safe" id="wheels-state">Calm</span><span class="caption" id="wheels-words">All wheels calm.</span><button type="button" id="reset-peaks">Reset peaks</button></p>
     <canvas id="wheels" class="wheels" role="img" aria-label="Wheel speeds"></canvas>
-    <p class="caption">Reaction wheels, standing: Warning from 60, the app stops above 100. Drive wheel: No limit. Small ticks outside a ring: the firmware's own stops at 90 and 110.</p>
+    <p class="caption">Reaction wheels, standing: Warning from 60, the app stops above 100. Drive wheel: No limit. Small ticks outside a ring: the firmware's own stops at 90 and 110. With firmware 2.9.2 and later all three are 20 higher.</p>
   </div>
 </template>
 </body>

@@ -35,7 +35,7 @@ W1 made it, W2 (F15, 2026-12-26) made it the whole app.
 
 | File | What |
 |---|---|
-| `session.js` | what the app does round a robot, with no window (node plays it too): a run with the app's stops (8° of lean, a reaction wheel above 100, the run's time), the spin of 0.6 s, the turn buttons, "Come home" (`SafetyController.Home.cs`), a flight pattern and the flight that runs itself with the app's own words (`SafetyController.Pattern.cs`, `.Flight.cs`, `TestPattern.FlightDay`), a pair of simulated hands, and the owner's room rebuilt with its hard walls and carpet (`firmware/scripts/room.py`, in `scenario.py`'s order) |
+| `session.js` | what the app does round a robot, with no window (node plays it too): a run with the app's stops (8° of lean, a reaction wheel above 100, or 120 with firmware 2.9.2 and later, the run's time), the spin of 0.6 s, the turn buttons, "Come home" (`SafetyController.Home.cs`), a flight pattern and the flight that runs itself with the app's own words (`SafetyController.Pattern.cs`, `.Flight.cs`, `TestPattern.FlightDay`), a pair of simulated hands, and the owner's room rebuilt with its hard walls and carpet (`firmware/scripts/room.py`, in `scenario.py`'s order) |
 | `app.js` | the ten pages of the Windows app, in its order, and its two dialogs (the day's sentence, the arming checklist); the keys, the pad, touch; a recording replayed through the same pictures, with its black box |
 | `conductor.js` | the test conductor (`TestConductor.cs`): the app's own scripts, its words and its checks. It reads the state and can neither arm nor start |
 | `wheels.js` | the app's wheel drawing, `WheelSchematic.cs` drawn on a canvas from the same numbers |
@@ -60,7 +60,7 @@ W1 made it, W2 (F15, 2026-12-26) made it the whole app.
   real in view on every page; a whole "Fly the day", flown again without a browser from the same seed and the same step with the same endings; the shows, sent only the orders above and ending at home; the link lost, given back, lost with a stop kept, lost for good; every fault of the
   Simulator; a whole test led by the conductor; all versions of the firmware; no errors, nothing loaded from elsewhere. `?seed=7` gives the same run again. It runs in parts, up to five browsers side by side (about 90 s for both pages on a PC with eight cores), one after the other on a build server;
   `node web/look.mjs - - app:shows` runs one part, and `LOOK_SLOW=8` makes the browser as slow as a build server's.
-- **Not claimed**: the firmware in the page (the first of `versions.json`, now 2.9.1) has not flown on the real robot, and the page's always visible line says so, for the version that is on the simulated robot at that moment. `build.py` refuses to build
+- **Not claimed**: the firmware in the page (the first of `versions.json`, now 2.9.2) has not flown on the real robot, and the page's always visible line says so, for the version that is on the simulated robot at that moment. `build.py` refuses to build
   when the page's Firmware page does not name that version and its sum. The catch out of the hands rolls 2.5 cm in the model and rolled 8 cm on flight 4: here the model is kinder than the robot.
 - **Without WebGL** (F10) the page says so in one line and leaves the 3D picture out: the top view takes its place, and the wheels, the readings and every button work; `look.mjs app` plays it so.
 

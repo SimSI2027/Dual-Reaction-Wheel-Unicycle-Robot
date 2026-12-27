@@ -353,7 +353,8 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   begins at 0.87 of the tyre's (0.7), and is learnt for each direction by itself; a sweep of 20° or less leaves what the law knows of the floor's
   grip as it was. A let-down after a sweep slows for a rolling drive wheel over 2.0 counts a tick (0.6, which let it crawl at 15 units/s while the
   wheel rocked after the sweep); a wind-up before one as it did. What the motors still give between 80 and 130 is not flown (78 ticks above 80,
-  none above 113): the campaign is run once with motors 15 % weaker there, and once 30 %.
+  none above 113): the campaign is run once with motors 15 % weaker there, and once 40 %. Simulated on robots no choice was made on (2,640
+  flights a version): 89 quarter turns in a hundred are clean where 77 were, and both wheels are full at some moment in 7 % of the runs where 46 were.
 - **CT-31 A half turn goes round the way its wheels can pay for.** *(2.9.2, F16.)* A half turn costs 175 to 190 of A + B, and the wheels hold
   about 190 either way: asked the way they are already wound, it first wound them over, for 1 to 3 s, with the body going 4° and more the wrong
   way. Under the turning laws 1 to 3 a turn by 180° (either sign) may be made the other way round. The law counts what the turns it was asked for
@@ -362,13 +363,15 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   would have it, and a gyro's scale error cannot add up over the laps (2.7.0 had the free choice and lost it for that: 21° after six laps).
   After such a half turn the wheels keep 80 of A + B on the side the next one pays from. The flag "turning" (2048) is up as for any turn, and the
   heading ends at the same place either way; "come home" turns the short way as before. Turns by 15, 45, 90 and 360° go the way they were asked.
+  Simulated: 92 half turns in a hundred are done within 3 s, to either side, where 56 and 38 were; 42 in a hundred go the other way round.
 - **CT-32 The pitch trim begins behind after a raise, and learns from the wheel at first.** *(2.9.2, F16; data pack `results/catch-apart.md`.)*
   In the 23 starts of flights 2 to 4 the robot balances, 2 to 3.5 s after the motors came on, with its pitch reading 0.7 to 0.9° behind where it
   reads a minute later (21 of 23), the more the faster it was raised (0.027° for every °/s), and from 7 s on as later; why is not known. The
   trim began at the hand's angle or at none (CT-28) and learnt the rest with the wheel: 5.5 cm forward in 2 s, and back. So the trim a run
   begins with is CT-28's **less 0.027° for every °/s at which the body comes up** as the run begins (1.2° at most, either way), and for the first
   3 s of the run, while it stands and does not turn, the trim takes a rolling wheel as 0.27° of lean per count a tick (0.09 later): it learns
-  three times as fast from the way the wheel rolls. Fitted to those 23 starts and not flown.
+  three times as fast from the way the wheel rolls. Fitted to those 23 starts and not flown. Simulated, with a start like the flown ones: the
+  wheel rolls 3.4 cm where it rolled 5.2.
 
 ## Soft start
 
