@@ -179,7 +179,13 @@ wall on this set.** Seven targets are not reached by either version; half turns 
    learnt of the sensor's misfit is within 0.4 per cent of a turn on every robot of one set of noise. 2.9.2 missed that on one robot by 0.04. Over
    four sets (216 runs) 2.9.2 misses 2, 2.9.1 1 and 2.9.0 2, the worst 2.9.0's at 0.57: chance, so it is judged as M20, M6 and M22 are, as a rate
    (4 of 216 allowed, none beyond 0.8).
-8. The clean-room guard stopped two shell commands in this session whose text only named a word it looks for (a source comment, and this
+8. **Three of the night's tests follow rules that changed before them.** The nightly campaign (it informs, it blocks nothing) has been red since
+   2026-12-24. Its lost link, in the fault campaign and on the emulated chip, still asked for motors off after a second: it asks for SF-6 as it is
+   from 2.9.1 on (20 of 20 robots stand and switch off 62.9 to 63.0 s after the last frame; on the chip exactly 12,600 ticks). The chip's start
+   case waits the 10 s that a start waits since 2.4.0. And the test that the chip's build and the PC's give the same motor commands gave the PC
+   the sensor's misfit of 2.7.0's board file; it reads the file now. **With that, 2.9.2 on the emulated chip: all 25 safety rules answer their
+   fault, and chip and PC give the same commands to the last digit over 7,100 ticks.**
+9. The clean-room guard stopped two shell commands in this session whose text only named a word it looks for (a source comment, and this
    plan's start prompt, which names the bench session's script). Nothing private was asked for; the two files were written with the editor instead.
 
 **Not proven**
@@ -195,4 +201,7 @@ wall on this set.** Seven targets are not reached by either version; half turns 
 - **The wall.** Not mended, level over three sets, worse on the last.
 - **Half turns the other way round on the robot**: never flown. What the asked turns add up to stays within half a turn, so the gyro's scale
   error does not add up; a body that turns in a sweep by more or less than the gyro says is in the model only as F11 guessed it (1.5 %).
-- **The quick suite passed on this code; the long campaigns of the night have not run on it.**
+- **The quick suite passed on this code; the long campaigns of the night have not run on it.** On an earlier commit of this session the night
+  said, on GitHub's compilers: test M9 (turns in one burst) misses a limit in 14 of 600 runs where 12 are allowed; on this PC it is 8 (2.9.0: 5,
+  2.9.1: 6). That is more than before on either machine, and it will stay red until someone looks. Red before this session and not looked at:
+  bench day 6's pattern (99 of 120 quarter turns within 5° under law 0, 95 % asked) and the comparison of 1.0.0 with 2.0.0.

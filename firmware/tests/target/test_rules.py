@@ -135,8 +135,8 @@ class Run:
         need(len(ended) == 1 and ended[0][2] in reasons, f"reason {reasons} expected: {ended}")
         return n
 
-    def refused(self, reason: int, rx: bytes = scenario.key(1)) -> None:
-        for _ in range(60):
+    def refused(self, reason: int, rx: bytes = scenario.key(1), ticks: int = 60) -> None:
+        for _ in range(ticks):
             need(not self.step(rx), "it started")
             rx = b""
         told = [e for e in self.events() if e[0] == 2]
@@ -201,8 +201,10 @@ def link_lost(r: Run) -> str:
     while r.k % 40 != 1:
         r.step()
     r.link = False
-    n = r.off_within(201, (7,))
-    need(n >= 198, f"after {n} ticks already")
+    r.steps(400)                           # 2.9.1 on (SF-6): after 1.0 s it holds its place and balances on ...
+    need(r.robot.motors[0], "off within 2 s of the last frame")
+    n = 400 + r.off_within(12201, (7,))    # ... and its motors go off 63 s after the last frame
+    need(n >= 12598, f"after {n} ticks already")
     return f"{n} ticks after the last frame"
 
 
@@ -427,7 +429,7 @@ def start_checks(r: Run) -> str:
     r.robot.world.encoders[0] = 0
     r.lying = True
     r.steps(400)
-    r.refused(20)
+    r.refused(20, ticks=2200)              # 2.4.0 on: a start that is asked waits up to 10 s for its moment before it is refused
     return "24, 23, 26, 20"
 
 

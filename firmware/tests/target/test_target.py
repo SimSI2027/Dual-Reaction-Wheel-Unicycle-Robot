@@ -341,7 +341,14 @@ def wires(images: dict) -> None:
     check(chip.core_hz == 64e6 and not chip.motors()[0] and not chip.broken, "a 12 MHz crystal: 64 MHz, and no start")
 
 
-MISFIT = tuple(float(numpy.float32(cd) * numpy.float32(1.7453293e-4)) for cd in (220, -50))  # board_config.h; main.c multiplies in single precision
+def board_number(name: str) -> int:
+    """A whole number of board/board_config.h, read from the file so that this test cannot keep an old one (F16: it had 2.7.0's misfit until then)."""
+    text = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "board", "board_config.h"), encoding="utf-8").read()
+    return int(re.search(rf"^#define\s+{name}\s+\(?(-?\d+)\)?", text, re.M).group(1))
+
+
+MISFIT = tuple(float(numpy.float32(board_number(name)) * numpy.float32(1.7453293e-4))   # main.c multiplies in single precision
+               for name in ("BOARD_IMU_MISFIT_ROLL_CD", "BOARD_IMU_MISFIT_PITCH_CD"))
 
 
 class SensorPlace(ctypes.Structure):

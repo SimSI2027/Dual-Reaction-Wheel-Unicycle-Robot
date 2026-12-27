@@ -44,7 +44,7 @@ FAULTS = {
     "every second sample missing": ({"do": "sensor", "fault": "missing", "every": 2}, (SENSOR,), 0.5),
     "every second tick a false edge": ({"do": "sensor", "fault": "edges", "every": 2}, (SENSOR,), 0.5),
     "battery at 21.5 V": ({"do": "battery", "mv": 21500}, (BATTERY,), 5.02),
-    "no more frames": ({"do": "link", "value": False}, (LINK,), 3.02),
+    "no more frames": ({"do": "link", "value": False}, (LINK,), 63.02),   # SF-6 from 2.9.1 on: it holds its place and balances on; motors off 63 s after the last frame (3.02 until F16: 2.0.0's 3 s)
     "wheel A blocked": ({"do": "block", "wheel": "a", "value": True}, LOST, 1.0),
     "wheel B blocked": ({"do": "block", "wheel": "b", "value": True}, LOST, 1.0),
     "drive wheel blocked": ({"do": "block", "wheel": "c", "value": True}, LOST, 3.0),
