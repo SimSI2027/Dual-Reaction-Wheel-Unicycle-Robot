@@ -290,9 +290,9 @@
     <p class="subtitle">Open firmware <span data-fw>2.9.1</span> <span class="pill demo">Runs in this page</span></p>
     <p>Its C files, unchanged, compiled to WebAssembly: the same code that is built for the robot's STM32F103. It takes a step every 5 ms, reads the model's sensors and encoders, and gets the same frames the app sends over Bluetooth.</p>
     <dl class="facts-list">
-      <dt>The chip's build</dt><dd>117,196 bytes</dd>
-      <dt>SHA-256</dt><dd class="mono wrap">8b1e61d3bd0ea98974ba4e3d6f2516b1e198d63741a05ed02d3472da17ad4be0</dd>
-      <dt>New in it</dt><dd>A lost link no longer drops it: after a second without a frame it ends what it was doing, holds its place and balances on; its motors go off only after 63 s. And the shake is taken out: when the drive goes to and fro across the belt's slack, the crossing comes on gently for five seconds. From 2.9.0: it knows what is upright while it turns; a sweep planned at what a sweep cost on the robot; a catch out of the hands that rolls a third as far. From 2.7.0: a drive by distance that steers back onto its line; "Come home"; the wall.</dd>
+      <dt>The chip's build</dt><dd>117,200 bytes</dd>
+      <dt>SHA-256</dt><dd class="mono wrap">9aedd79cc9a19bd500172f3942d48f946d9220b4faeaba6faa0f2f7180db393d</dd>
+      <dt>New in it</dt><dd>A lost link no longer drops it: after a second without a frame it ends what it was doing, holds its place and balances on; its motors go off only after 63 s. And the shake is taken out: when the drive goes to and fro across the belt's slack, the crossing comes on gently for three seconds. From 2.9.0: it knows what is upright while it turns; a sweep planned at what a sweep cost on the robot; a catch out of the hands that rolls a third as far. From 2.7.0: a drive by distance that steers back onto its line; "Come home"; the wall.</dd>
       <dt>On the real robot</dt><dd><strong>Not yet.</strong> <span data-fw>2.9.1</span> has not flown. The robot has 2.9.0 since flight 4, 26 December 2026: six runs, all whole.</dd>
     </dl>
   </div>

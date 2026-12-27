@@ -15,6 +15,29 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 2.9.1: what it does differently (F14)
+
+Made from flight 4's data ([F14-LOG](F14-LOG.md)); the base is 2.9.0, and the turning law, the catch, home, the wall and every stop but SF-6 are
+2.9.0's, line for line. The numbers are simulated (`campaign14.py`: 4,320 flights on robots no choice was made on). 2.9.1 has not run on the robot.
+The rules: [CT-29](../firmware-spec/03-control.md) and [SF-6](../firmware-spec/04-safety.md).
+
+- **A crossing of the belt's slack that goes to and fro comes on gently** (CT-29). The shake of flights 1 to 4 (11 to 16 Hz front to back, 16 % of
+  flight 4's seconds) is a relay: any push above 130 PWM towards the loose side sends the motor across the gap with 528 PWM and more, at once; the
+  body feels the motor start, tips the other way, the law asks the other way 6 to 10 ticks later, and the motor is sent back as hard. The law now
+  counts its crossings to and fro, each forgotten with a time constant of half a second. Above six, and for 3 s after, the crossing's command rises
+  by 120 PWM a tick. A stand that does not shake keeps the hard crossing and its tight wheel, which the turns need (a crossing that is always gentle
+  costs 13 clean quarter turns in a hundred). Within 20 s of a wall that was felt the crossing stays hard: it is what catches the body there, and the
+  shake at a wall is as it was. Seconds that shake: 2.2 % where 2.9.0 has 11.0; quarter turns clean: 82 in a hundred where it has 85.
+- **A lost link no longer drops the robot** (SF-6, the owner's approval of 2026-12-26). 1.0 s after the last valid frame the link counts as lost: a
+  held direction is released, a turn by angle, a drive by distance and the way home are ended as a released stick ends them, and the robot holds its
+  place and balances on, under every other stop. Flag 32768 is up until 5 s after the next frame, event 10 tells the loss and the return, note 12 how
+  long it was and what was ended. 63 s after the last frame the motors go off (reason 7). In simulation it stood after 607 of 607 losses: in a stand,
+  a drive, a turn, on the way home, at the wall and within 3 s of the hands. The app's half (reconnect, say so, go on from the step it was in, keep a
+  stop pressed in the gap) is row 18 of [APP-CHANGES](APP-CHANGES.md).
+
+**Not proven**: all of it on the robot; that the robot's shake is this relay; the falls in a wall run (7 in 100 where 2.9.0 has 6: within chance,
+on the worse side). **Not changed, and not good**: half turns, the waits off the course after them, the catch ([the table](F14-LOG.md#7-ready-to-show-flown-290-new-target)).
+
 ## 2.9.0: what it does differently (F13)
 
 Made from the black boxes and fast data of flights 1 to 3 ([F13-LOG](F13-LOG.md)); the base is F12's candidate 2.8.0. The numbers are simulated
