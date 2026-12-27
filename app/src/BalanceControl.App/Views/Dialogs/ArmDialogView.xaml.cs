@@ -40,13 +40,6 @@ public partial class ArmDialogView
         var floor = (double)FindResource("Size.DialogBody");
         var chrome = (double)FindResource("Size.DialogChrome");
         Body.MaxHeight = Math.Max(floor, window.ActualHeight - chrome);
-
-        // In a small window the list scrolls. With every check passed, what the operator still has
-        // to do is tick the confirmations, so show those; a failed check stays in view instead.
-        if (DataContext is ViewModels.ArmDialogViewModel { Checks: var checks } && checks.All(c => c.Passed))
-        {
-            Dispatcher.BeginInvoke(Body.ScrollToEnd, System.Windows.Threading.DispatcherPriority.Loaded);
-        }
     }
 
     private void OnArm(object sender, RoutedEventArgs e) => Close(ContentDialogResult.Primary);

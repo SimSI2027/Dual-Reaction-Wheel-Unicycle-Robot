@@ -40,6 +40,9 @@ planned for 2.9.1: runs 1 and 4 have 16 quarter turns each, run 3 has 12 half tu
 
 About 8.5 minutes on its wheels; with the write, four starts and the black boxes, under 20 minutes.
 
+**After the four, if the battery reads above 23.8 V at rest: run 3 once more** (the owner, 2026-12-27: half turns with the faster wheels are what is known least). The app does it by itself; about 5 minutes more.
+**50 readings a second are tried again**, after the minute's test of the link. Why they gave way on flight 4, and what the app does about it now: [decision 64](../development/decisions.md).
+
 **In run 2 the app closes its own Bluetooth link on purpose**, four times, for 5 to 8 s each, and sends nothing meanwhile: the owner approved
 that for this run on 2026-12-27 (it is in `.claude/CLAUDE.md`). **While the link is down Space does not reach the
 robot**: the app keeps a stop that is pressed, stops waiting, connects at once and sends it first; **the power switch is the stop in those seconds.**

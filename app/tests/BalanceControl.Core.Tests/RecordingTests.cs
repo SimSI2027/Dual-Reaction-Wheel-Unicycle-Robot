@@ -441,6 +441,21 @@ public sealed class RecordingTests : IDisposable
         Assert.Contains(rows, r => double.Parse(r[3], System.Globalization.CultureInfo.InvariantCulture) > 300);
         Assert.All(rows.Where(r => r[0].StartsWith('-')), r => Assert.Equal(("0", "0", "0"), (r[10], r[11], r[12])));
 
+        // The same run from a link whose module overran: ten frames come after the ten behind them, and those come twice. It is still one run, every row in its place.
+        var mixed = _store.Files[0].ToString().Split('\n').ToList();
+        var frames = Enumerable.Range(0, mixed.Count).Where(i => mixed[i].Contains("\"k\":\"fd\"", StringComparison.Ordinal)).Skip(300).Take(20).ToList();
+        var texts = frames.ConvertAll(i => mixed[i]);
+        for (var i = 0; i < 20; i++)
+        {
+            mixed[frames[i]] = texts[(i + 10) % 20] + (i == 19 ? "\n" + string.Join('\n', texts.Skip(10)) : string.Empty);
+        }
+
+        var overrun = Path.Combine(_folder, "20261221-191000-app.jsonl");
+        File.WriteAllText(overrun, string.Join('\n', mixed));
+        var other = new RecordingExport(new Sanitiser(["JDY-31-SPP"], ["Jo Doe", "WORKSHOP-PC"])).Write(overrun, null, _folder);
+        Assert.Equal(1, other.Runs);
+        Assert.Equal(csv, Unpack(Path.Combine(other.Folder!, "runs", $"{Path.GetFileName(other.Folder!)}-00.csv.gz")).Split('\n', StringSplitOptions.RemoveEmptyEntries));
+
         // The notifications stay in the export, frames and all, so that it can be replayed; what the recorder wrote is all still there.
         var exported = RecordingReader.Read(new MemoryStream(Encoding.UTF8.GetBytes(Unpack(Path.Combine(result.Folder!, "recording.jsonl.gz"))))).ToList();
         Assert.Equal(lines.Count(l => l.Kind == "rx"), exported.Count(l => l.Kind == "rx"));

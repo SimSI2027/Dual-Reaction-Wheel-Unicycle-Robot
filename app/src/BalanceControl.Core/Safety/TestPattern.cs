@@ -413,8 +413,11 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Run 4: run 1 once more; flight 4's second one shook in 45 % of its seconds, its first in 3 %.</summary>
     public static TestPattern Flight5TurnsOnceMore { get; } = OfFlight(5, "turns the same way, once more", Flight4TurnsTheSameWay.Steps);
 
-    /// <summary>What a flight that runs itself flies, in this order (docs/firmware/FLIGHT-5.md): four runs, each ends at home. Its list holds the repeat: nothing is flown after it.</summary>
+    /// <summary>What a flight that runs itself flies, in this order (docs/firmware/FLIGHT-5.md): four runs, each ends at home.</summary>
     public static IReadOnlyList<TestPattern> FlightDay { get; } = [Flight5TurnsTheSameWay, Flight5TheLink, Flight5OutAndBack, Flight5TurnsOnceMore];
+
+    /// <summary>After the four, above <see cref="AgainFrom"/>: run 3 once more (the owner's order, 2026-12-27: half turns with the faster wheels are what is known least).</summary>
+    public static IReadOnlyList<TestPattern> FlightDayAgain { get; } = [Flight5OutAndBack];
 
     /// <summary>
     /// What "Fly the day" flies from the chosen pattern on, and what after it if the battery is good: the day's list, flight 4's, or flight 3's
@@ -434,7 +437,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
         }
 
         var rest = FlightDay.SkipWhile(p => p.Name != chosen).ToList();
-        return (rest.Count > 0 ? rest : FlightDay, []);
+        return (rest.Count > 0 ? rest : FlightDay, FlightDayAgain);
     }
 
     /// <summary>Volts at rest above which a flight flies the runs after its list.</summary>

@@ -31,9 +31,21 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <!--  Checks and confirmations scroll, so the dialog and its buttons fit the smallest window.  -->
+        <!--  Checks and confirmations scroll, so the dialog and its buttons fit the smallest window. The points to confirm come first: a flight day has
+              seven, and all are seen without scrolling (flight 5's rehearsal). A check that fails is named below, beside the buttons.  -->
         <ScrollViewer x:Name="Body" MaxHeight="{StaticResource Size.DialogBody}" Margin="{StaticResource Gap.Below.M}" Focusable="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel>
+                <TextBlock Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.BodyStrong}" Text="Confirm" />
+                <ItemsControl Margin="{StaticResource Gap.Below.M}" ItemsSource="{Binding SelectedMode.Checklist}" AutomationProperties.Name="Checklist">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <CheckBox Margin="{StaticResource Gap.Below.XS}" IsChecked="{Binding IsChecked}">
+                                <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Text}" />
+                            </CheckBox>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
                 <TextBlock Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.BodyStrong}" Text="Checks" />
                 <ItemsControl Margin="{StaticResource Gap.Below.L}" ItemsSource="{Binding Checks}" AutomationProperties.Name="Checks">
                     <ItemsControl.ItemTemplate>
@@ -53,17 +65,6 @@
                                     <Setter TargetName="Mark" Property="Text" Value="{StaticResource Glyph.Cancel}" />
                                 </DataTrigger>
                             </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-
-                <TextBlock Margin="{StaticResource Gap.Below.S}" Style="{StaticResource Text.BodyStrong}" Text="Confirm" />
-                <ItemsControl Margin="{StaticResource Gap.Below.M}" ItemsSource="{Binding SelectedMode.Checklist}" AutomationProperties.Name="Checklist">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <CheckBox Margin="{StaticResource Gap.Below.XS}" IsChecked="{Binding IsChecked}">
-                                <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Text}" />
-                            </CheckBox>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>

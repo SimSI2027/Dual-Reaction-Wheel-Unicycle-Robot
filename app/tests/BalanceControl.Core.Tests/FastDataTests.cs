@@ -190,6 +190,35 @@ public sealed class FastDataTests
         Assert.Equal(1, data[1].Lost);
     }
 
+    /// <summary>
+    /// Flight 4, 2026-12-26, 15:54:59: the radio was silent for 0.32 s, and the robot's module, overrun, sent frames 150 to 155, half a frame, then 145
+    /// to 155 again. Seven frames were lost (138 to 144); the app counted 33 lost and 10 damaged, and went down to 25 a second.
+    /// </summary>
+    [Fact]
+    public void A_module_that_overran_and_sends_a_piece_twice_is_not_counted_as_thirty_lost_frames()
+    {
+        static byte[] Frame(int step) => UnicycleFastData.Data(4, step, 3.1, 1.0, 100 + (step * 0.1), -66, -62, 0, 560, -560, 96);
+        var stream = new List<byte>(UnicycleFastData.State(480, 2, 0, 24.6, 112.0, 3.4, 1.1, 0));
+        foreach (var step in Enumerable.Range(120, 18).Concat(Enumerable.Range(150, 6)))
+        {
+            stream.AddRange(Frame(step));
+        }
+
+        stream.AddRange(Frame(156)[..5]);
+        foreach (var step in Enumerable.Range(145, 15))
+        {
+            stream.AddRange(Frame(step));
+        }
+
+        var packets = Feed(new UnicycleStatusDecoder(), [.. stream]);
+        var data = packets.OfType<FastDataFrame>().ToList();
+        Assert.Equal(12, data.Sum(d => d.Lost));
+        Assert.Single(packets.OfType<DamagedFramePacket>());
+        Assert.Equal(159 * 4, data[^1].Tick);
+        Assert.Equal(115.9, data[^1].Heading!.Value, 2);
+        Assert.Equal(Enumerable.Range(145, 5).Concat(Enumerable.Range(150, 10)), data.TakeLast(15).Select(d => d.Tick!.Value / 4));
+    }
+
     [Fact]
     public void Without_fast_data_a_stray_byte_is_as_garbled_as_it_always_was()
     {
@@ -437,28 +466,51 @@ public sealed class FastDataTests
     }
 
     [Fact]
-    public void A_link_that_loses_frames_gets_25_a_second_and_then_none()
+    public void A_link_that_loses_frames_gets_25_a_second_and_no_less()
     {
         using var rig = Ready();
         rig.FastDropEvery = 5; // one frame in five does not arrive
         Arm(rig);
         rig.Idle(7000);
+        Assert.Equal(50, rig.FastRate); // one bad stretch may be a gap
+        rig.Idle(4000);
         Assert.Equal(25, rig.FastRate);
         Assert.Equal(4, Asked(rig).Count);
         Assert.Contains(rig.Journal.Snapshot(), e => e.Message == "Fast data: down to 25 a second");
         Assert.Equal("Fast data", rig.Safety.Status.Alert!.Title);
 
-        rig.Idle(12_000); // 25 a second lose as many
-        Assert.Equal(0, rig.FastRate);
-        Assert.Equal(6, Asked(rig).Count);
-        Assert.Contains(rig.Journal.Snapshot(), e => e.Message == "Fast data: switched off, the link does not carry it");
+        rig.FastDropEvery = 3;
+        rig.Idle(40_000); // 25 a second lose a third: there is no second step (the owner, 2026-12-27), what arrives is kept
+        Assert.Equal(25, rig.FastRate);
+        Assert.Equal(4, Asked(rig).Count);
+        Assert.Single(rig.Journal.Snapshot(), e => e.Message == "Fast data: gaps at 25 a second, it goes on");
         Assert.True(rig.Safety.Status.IsArmed); // none of this stops or disarms
+    }
 
-        rig.Idle(10_000); // and it stays off for this connection: nothing more is asked, and the app is silent again
-        Assert.Equal(6, Asked(rig).Count);
-        var last = rig.Frames.Count;
-        rig.Idle(5000);
-        Assert.Equal(last, rig.Frames.Count);
+    /// <summary>One gap in a run at 50 a second is waited out; a second within a minute is a link that does not carry it.</summary>
+    [Theory]
+    [InlineData(20, 25)]
+    [InlineData(90, 50)]
+    public void One_gap_at_50_a_second_is_waited_out(int secondsToTheNext, int rate)
+    {
+        using var rig = Ready(290);
+        Arm(rig);
+        rig.Idle(8000);
+        Gap();
+        Assert.Equal(50, rig.FastRate);
+        Assert.Single(rig.Journal.Snapshot(), e => e.Message == "Fast data: a gap at 50 a second, it goes on");
+        rig.Idle(secondsToTheNext * 1000);
+        Assert.Equal(50, rig.FastRate);
+        Gap();
+        Assert.Equal(rate, rig.FastRate);
+
+        void Gap()
+        {
+            rig.FastDropEvery = 2;
+            rig.Idle(700);
+            rig.FastDropEvery = 0;
+            rig.Idle(7000);
+        }
     }
 
     /// <summary>Flight 2, 2026-12-24: 4 of 93 frames missing switched the fast data off in a run, and no law was confirmed from then on.</summary>
@@ -473,9 +525,6 @@ public sealed class FastDataTests
         Assert.InRange(rig.Telemetry.Snapshot().FastData!.Lost, 20, 90);
         Assert.Null(rig.Safety.Status.Alert);
 
-        rig.FastDropEvery = 3; // a third of it is a link that does not carry it
-        rig.Idle(15_000);
-        Assert.Equal(0, rig.FastRate);
     }
 
     [Fact]

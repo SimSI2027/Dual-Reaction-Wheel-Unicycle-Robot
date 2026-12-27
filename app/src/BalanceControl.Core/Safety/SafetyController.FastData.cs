@@ -18,8 +18,9 @@ namespace BalanceControl.Core.Safety;
 /// after every run), or 3 s after the last frame it got.</item>
 /// <item><b>Armed and not started</b> the app is silent otherwise; with the fast data on it sends the released joystick every
 /// <see cref="FastKeep"/>, which it may send at any time, so that the robot goes on sending until the start.</item>
-/// <item><b>It steps down by itself.</b> If frames go missing or arrive damaged, or a status line is garbled while the fast data
-/// is on, the app asks for 25 a second, and if that is not carried either, for none: the status line matters more.</item>
+/// <item><b>It steps down by itself, one step.</b> If frames go missing or arrive damaged, or a status line is garbled at 50 a second, twice
+/// within <see cref="FastTwice"/>, the app asks for 25. One gap alone is waited out: a radio that is silent for a third of a second
+/// overruns the robot's Bluetooth module once and is well again (flight 4). Below 25 there is no step: what arrives is kept (the owner, 2026-12-27).</item>
 /// </list>
 /// Nothing here changes what the stop rules read: they use the status line, as before.
 /// </summary>
@@ -36,6 +37,9 @@ public sealed partial class SafetyController
 
     /// <summary>How long the frames are watched before they are judged.</summary>
     private static readonly TimeSpan FastJudged = TimeSpan.FromSeconds(4);
+
+    /// <summary>A second bad stretch at 50 a second within this time is a link that does not carry it; one alone is a gap.</summary>
+    internal static readonly TimeSpan FastTwice = TimeSpan.FromSeconds(60);
 
     /// <summary>Pairs the app sends for one arming; then it leaves the fast data as it is.</summary>
     internal const int FastPairsMost = 5;
@@ -54,6 +58,7 @@ public sealed partial class SafetyController
     private long? _fastPairAt; // a pair is complete: its answer is awaited
     private long? _fastSeenAt; // frames at the wanted rate since then
     private long _fastGarbled; // garbled status lines when that began
+    private long? _fastGapAt; // the last stretch that lost too much
     private int _fastPairs;
     private bool _fastGivenUp;
     private bool _fastSteppingDown; // 25 are wanted because 50 were too many, and do not arrive yet
@@ -106,7 +111,7 @@ public sealed partial class SafetyController
     private void ResetFastDataLocked(bool connection)
     {
         (_flagsAskedAt, _fastFirstAt, _fastPairAt, _fastSeenAt, _fastPairs, _fastGivenUp) = (connection ? null : _flagsAskedAt, null, null, null, 0, false);
-        (_fastSteppingDown, _fastUnseenAt) = (false, null);
+        (_fastSteppingDown, _fastUnseenAt, _fastGapAt) = (false, null, null);
         if (connection)
         {
             _fastCarried = _flightFast ?? _fastMost; // what a flight has seen of this link holds for its next connection too
@@ -222,20 +227,23 @@ public sealed partial class SafetyController
         if (!flood && (seen == 50 ? garbled <= 1 && (lost + damaged) * 25 <= arrived : garbled <= 2 && (lost + damaged) * 5 <= arrived))
         {
             (_fastSeenAt, _fastGarbled) = (now, snapshot.MalformedCount); // the next stretch is judged by itself
-            return; // 50 a second: at most 4 in 100 missing. 25: 1 in 5, because below it there is nothing, and no law is confirmed then (flight 2: 4 of 93 missing)
+            return; // 50 a second: at most 4 in 100 missing. 25: 1 in 5 is worth a word, no more
         }
 
         var what = string.Create(CultureInfo.InvariantCulture, $"in {FastJudged.TotalSeconds:0} s {arrived} frames arrived, {lost} went missing, {damaged} were damaged, {garbled} status lines were garbled");
-        if (seen == 50)
+        var again = _fastGapAt is { } gap && _time.GetElapsedTime(gap, now) < FastTwice;
+        if (seen == 50 && (flood || again))
         {
             FastDownLocked(what);
             return;
         }
 
-        _fastCarried = 0;
-        (_fastSeenAt, _fastPairs, _fastGivenUp) = (null, 0, false);
-        _journal.Add(EventCategory.Telemetry, EventSeverity.Warning, "Fast data: switched off, the link does not carry it", what);
-        RaiseAlertLocked(AlertLevel.Info, "Fast data", "The Bluetooth link does not carry the fast data. The app has switched it off for this connection; the status line is recorded as ever.");
+        (_fastSeenAt, _fastGarbled) = (now, snapshot.MalformedCount);
+        if (!again)
+        {
+            _fastGapAt = now;
+            _journal.Add(EventCategory.Telemetry, EventSeverity.Warning, seen == 50 ? "Fast data: a gap at 50 a second, it goes on" : "Fast data: gaps at 25 a second, it goes on", what);
+        }
     }
 
     /// <summary>From 50 a second to 25, for the rest of this connection, and of a flight. Nothing else changes: a run goes on.</summary>
@@ -243,7 +251,7 @@ public sealed partial class SafetyController
     {
         _fastCarried = 25;
         _flightFast = _flightFast is null ? null : 25;
-        (_fastSeenAt, _fastPairs, _fastGivenUp, _fastSteppingDown) = (null, 0, false, true);
+        (_fastSeenAt, _fastPairs, _fastGivenUp, _fastSteppingDown, _fastGapAt) = (null, 0, false, true, null);
         _journal.Add(EventCategory.Telemetry, EventSeverity.Warning, "Fast data: down to 25 a second", why);
         RaiseAlertLocked(AlertLevel.Info, "Fast data", "The Bluetooth link lost frames at 50 a second. The app now asks for 25 a second.");
     }

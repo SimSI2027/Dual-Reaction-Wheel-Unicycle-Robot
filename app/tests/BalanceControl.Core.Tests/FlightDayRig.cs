@@ -158,7 +158,7 @@ internal sealed class FlightDayRig : IDisposable
 
     public void Begin(bool again = false, bool fifty = false)
     {
-        var begun = Safety.BeginFlight(_list, again ? TestPattern.Flight4DayAgain : null, fifty);
+        var begun = Safety.BeginFlight(_list, again ? TestPattern.FlightFrom(_list[0].Name).Again : null, fifty);
         Assert.True(begun.Success, begun.Message);
         var armed = Safety.Arm(DriveMode.Supervised, confirmed: true);
         Assert.True(armed.Success, armed.Message);

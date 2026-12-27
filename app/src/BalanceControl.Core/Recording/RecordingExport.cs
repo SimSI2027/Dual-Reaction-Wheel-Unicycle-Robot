@@ -573,7 +573,7 @@ public sealed class RecordingExport(Sanitiser clean)
     private static List<Run> FastRuns(List<RecordedLine> lines)
     {
         var runs = new List<Run>();
-        var rows = lines.Where(l => l.Kind == "fd" && l.Number("tick") is not null && l.Number("yaw") is not null && l.Number("every") is 4.0 or 8.0).ToList();
+        var rows = InOrder(lines.Where(l => l.Kind == "fd" && l.Number("tick") is not null && l.Number("yaw") is not null && l.Number("every") is 4.0 or 8.0));
         var states = lines.Where(l => l.Kind == "fs").ToList();
         for (var i = 0; i < rows.Count; i++)
         {
@@ -627,6 +627,37 @@ public sealed class RecordingExport(Sanitiser clean)
         }
 
         return runs;
+
+        // Frames that came late or twice (the robot's Bluetooth module overran, see UnicycleStatusDecoder) go to their place, or away: they cut no run.
+        static List<RecordedLine> InOrder(IEnumerable<RecordedLine> frames)
+        {
+            var sorted = new List<RecordedLine>();
+            foreach (var frame in frames)
+            {
+                var at = sorted.Count;
+                while (at > 0 && sorted.Count - at < 32 && Tick(sorted[at - 1]) > Tick(frame) && frame.T - sorted[at - 1].T < 1 && sorted[at - 1].Number("every") == frame.Number("every"))
+                {
+                    at--;
+                }
+
+                var back = at < sorted.Count && at > 0 && Tick(sorted[at - 1]) <= Tick(frame); // not a robot that was switched off and counts from 0 again
+                if (at == sorted.Count && at > 0 && Tick(sorted[at - 1]) == Tick(frame) && frame.T - sorted[at - 1].T < 1)
+                {
+                    continue;
+                }
+
+                if (at == sorted.Count || !back)
+                {
+                    sorted.Add(frame);
+                }
+                else if (Tick(sorted[at - 1]) < Tick(frame))
+                {
+                    sorted.Insert(at, frame);
+                }
+            }
+
+            return sorted;
+        }
 
         static bool On(RecordedLine r) => r.Number("pwm_a") is not (null or 0) || r.Number("pwm_b") is not (null or 0) || r.Number("pwm_c") is not (null or 0);
         static double Tick(RecordedLine r) => r.Number("tick")!.Value;

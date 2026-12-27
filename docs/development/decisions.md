@@ -914,3 +914,18 @@ connection. With every older firmware a lost link is what it was, and so is a li
 - **"Fly the day" flies flight 5's four runs.** Flight 4's five stay in the list; chosen, they fly as on flight 4, with run 2 once more above 23.8 V. Flight 5 has its repeat in its list, so nothing follows it.
 - **Tried** against the app's simulator, which plays 2.9.1 (`LostLinkTests`, `Flight5RehearsalTests`: the whole day clean, with a loss in every run, with a fall in a gap, with Space in each of the four gaps). **Not tried**: a real Bluetooth link, a real robot, and the rehearsal on the screen, whose built app
   lies in a folder this mode may not touch.
+
+## 64. Why 50 readings a second gave way on flight 4, and one step down, not two (2026-12-27)
+
+The owner's order for flight 5: "try 50 readings a second again; find out why the link gave way after 1.9 minutes; the drop to 25 must stay automatic, and only one level of it: losing data never ends a run"; and run 3 once more above 23.8 V.
+
+- **What happened** (the notifications of flight 4's recording, byte by byte). The link was not too full: 870 of 960 bytes a second, as in the minute before. At 15:54:59 the radio was silent for 0.32 s. The robot wrote on, 280 bytes, into its Bluetooth module, whose
+  buffer holds about 200: it overran. A piece of the stream jumped ahead by 12 frames, then the module went back and sent 11 of them again. **Seven frames were really lost.** The app took the way back for 21 lost ones and one cut for ten damaged ones, 43 of 241, and went down to 25.
+  At 25 the same silence is 180 bytes and loses nothing.
+- **How often** ([`link_silence.py`](../research/data-pack/scripts/link_silence.py), 73 minutes of six days): 11 silences over 0.24 s, the longest 0.32 s. Three of the four in runs with a known place came at the far end of a lap with the robot facing back, where it is a tenth of the
+  time: the way from its antenna to the PC, not the rate, decides. That is four cases, a lead and no proof.
+- **The decoder takes a step back as one** (more than 16 of 32 frames ahead is a step back): nothing is counted as lost for it, and one cut in the stream is one damaged frame. The export puts such frames in their place and leaves the second copies out: the run is not cut there.
+- **One gap at 50 is waited out.** Only a second stretch of 4 s with more than 4 in 100 missing within a minute brings 25; frames that stop for 0.6 s, a status line that stays away, a slow write or a flood of garbled lines still do at once. The minute's test before the first run is as it was.
+- **There is no step below 25.** The app used to switch the fast data off when a fifth of it was missing at 25; now it keeps what arrives and says so once a minute at most.
+- **Run 3 once more**: "Fly the day" flies "out and back" again after flight 5's four if the battery reads above 23.8 V at rest, as flight 4 did with its run 2.
+- **The arming dialog has the points to confirm first**, above the checks: a flight day has seven, and the last of them and the Arm button were below the edge of the window (seen in the rehearsal).

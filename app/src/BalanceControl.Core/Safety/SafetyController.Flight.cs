@@ -280,6 +280,7 @@ public sealed partial class SafetyController
         if (_flightAt >= _flightRunsMust && !(snapshot.Battery > TestPattern.AgainFrom))
         {
             // The runs after the list are for a battery that is still good; what it reads now is at rest: the robot has lain since the last run.
+            _flight = [.. list.Take(_flightRunsMust)]; // "4 of 4 runs whole": what was not to be flown is not counted
             EndFlightLocked(string.Create(CultureInfo.CurrentCulture, $"its list is flown, and the battery reads {snapshot.Battery:0.0} V, not above {TestPattern.AgainFrom:0.0}"));
             SayLocked("The flight is flown.");
             return false;

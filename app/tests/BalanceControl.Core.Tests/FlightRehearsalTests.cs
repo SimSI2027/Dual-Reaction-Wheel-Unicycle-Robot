@@ -234,7 +234,7 @@ public sealed class FlightRehearsalTests(ITestOutputHelper output)
         day.Until(() => !day.Safety.Status.FlightOn, 600);
         Assert.Contains(volts < 23.1 ? "The flight is flown. The battery is used up." : "The flight is flown.", day.Said); // the owner: run 2 again only above 23.8 V
         Assert.Equal(1, day.Said.Count(s => s.StartsWith("The battery is low.", StringComparison.Ordinal)));
-        Assert.Contains("5 of 6 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
+        Assert.Contains(volts < 23.1 ? "5 of 6 runs whole" : "5 of 5 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
         Assert.False(day.Safety.Status.IsArmed);
     }
 

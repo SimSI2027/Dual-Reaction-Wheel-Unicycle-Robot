@@ -16,6 +16,10 @@ namespace BalanceControl.Core.Devices.Unicycle;
 /// are taken out before the lines are read. Thirteen bytes that begin so and whose checksum is wrong lose only their first byte:
 /// the rest is read again, so that a stray byte costs no line.
 /// </para>
+/// <para>
+/// A radio that is silent for a third of a second overruns the ring buffer of the robot's Bluetooth module: what it sends then jumps ahead, comes
+/// back and is sent once more (flight 4, at 50 frames a second). A step back is taken as one, not as 20 frames lost, and one cut is one damaged frame.
+/// </para>
 /// </summary>
 public sealed partial class UnicycleStatusDecoder : ITelemetryDecoder
 {
@@ -25,6 +29,9 @@ public sealed partial class UnicycleStatusDecoder : ITelemetryDecoder
 
     /// <summary>Longer than two lines; bytes without an end of line beyond this are dropped.</summary>
     private const int Limit = 256;
+
+    /// <summary>Frames on from the last one, of 32: beyond this it is a step back, bytes that came late or once more. The module's buffer holds fewer.</summary>
+    private const int StepsBack = 16;
 
     private readonly StringBuilder _buffer = new();
     private readonly List<byte> _frame = new(UnicycleFastData.Size);
@@ -36,6 +43,7 @@ public sealed partial class UnicycleStatusDecoder : ITelemetryDecoder
     private int? _baseTick;
     private double? _anchor;
     private double? _heading;
+    private bool _damageTold; // one cut in the stream may look like several damaged frames: it is told once
     private (int Every, int Step)? _last;
     private bool _stepFromBase;
 
@@ -85,7 +93,7 @@ public sealed partial class UnicycleStatusDecoder : ITelemetryDecoder
         _frame.Clear();
         if (UnicycleFastData.Decode(bytes) is { } frame)
         {
-            _framesSeen = true;
+            (_framesSeen, _damageTold) = (true, false);
             packets.Add(Placed(frame));
             return;
         }
@@ -95,8 +103,12 @@ public sealed partial class UnicycleStatusDecoder : ITelemetryDecoder
         var hex = Convert.ToHexString(bytes);
         if (_framesSeen)
         {
-            packets.Add(new DamagedFramePacket(hex));
-            _afterDamage = true;
+            if (!_damageTold)
+            {
+                packets.Add(new DamagedFramePacket(hex));
+            }
+
+            (_afterDamage, _damageTold) = (true, true);
         }
         else if (_synced)
         {
@@ -166,7 +178,7 @@ public sealed partial class UnicycleStatusDecoder : ITelemetryDecoder
         else
         {
             var ahead = (((data.Count - last.Step) % 32) + 32) % 32;
-            step = last.Step + (ahead == 0 ? 32 : ahead);
+            step = last.Step + (ahead == 0 ? 32 : ahead > StepsBack ? ahead - 32 : ahead);
         }
 
         var lost = _last is { } before && before.Every == data.Every && step > before.Step ? step - before.Step - 1 : 0;

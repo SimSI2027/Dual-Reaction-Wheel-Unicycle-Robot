@@ -114,7 +114,7 @@
     <!--  The arm dialog's checks scroll above this height, so it fits the minimum window (640).  -->
     <!--  The arm dialog: its scrolling part is at least this tall, and the rest of the dialog and the window around it need Chrome.  -->
     <sys:Double x:Key="Size.DialogBody">220</sys:Double>
-    <sys:Double x:Key="Size.DialogChrome">400</sys:Double>
+    <sys:Double x:Key="Size.DialogChrome">550</sys:Double>
     <sys:Double x:Key="Size.Accent">4</sys:Double>
     <sys:Double x:Key="Size.Step">28</sys:Double>
     <!--  The first screen: the mark, and the picture of the robot.  -->

@@ -92,6 +92,22 @@ public sealed class Flight5RehearsalTests(ITestOutputHelper output)
         Assert.DoesNotContain(day.Said, s => s.Contains("tape", StringComparison.OrdinalIgnoreCase) || s.Contains("video", StringComparison.OrdinalIgnoreCase));
     }
 
+    /// <summary>The owner's order, 2026-12-27: above 23.8 V run 3 is flown once more after the four.</summary>
+    [Theory]
+    [InlineData(24.6, 5)]
+    [InlineData(23.7, 4)]
+    public void Run_3_is_flown_once_more_while_the_battery_is_good(double volts, int runs)
+    {
+        using var day = new FlightDayRig(output);
+        day.Begin(again: true);
+        day.Until(() => Runs(day, 3, 1), 1500);
+        day.Robot.SetBattery(volts);
+        day.Until(() => !day.Safety.Status.FlightOn, 900);
+        Assert.Contains($"{runs} of {runs} runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
+        Assert.Equal(runs - 4, Said(day, "The battery is good. Flight 5: out and back, once more. Stand it up."));
+        Assert.Contains("The flight is flown.", day.Said);
+    }
+
     /// <summary>In the seconds the app stays away nothing at all is sent, and the gaps are as long as the plan says.</summary>
     [Fact]
     public void In_the_run_the_link_nothing_is_sent_while_it_is_down()
