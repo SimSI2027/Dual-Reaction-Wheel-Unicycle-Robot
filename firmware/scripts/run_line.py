@@ -43,6 +43,48 @@ def read(path: Path) -> list[dict]:
         return [json.loads(line) for line in f if line.strip()]
 
 
+def at_25(fast: list[dict]) -> list[dict]:
+    """Fast rows at 25 a second: as they came, or two of 50 a second joined to one. A row's commands and speeds are means since the row before: at 50 a
+    second of 4 of the robot's steps, at 25 of 8. Leaving every second row out keeps the mean of 4, twice the jitter, and such rows "shook" four times as
+    often (flight 5: 16 % where it is 4 %). Joined, commands and speeds are the mean of the two and the angles the later row's."""
+    out, before = [], None
+    for x in fast:
+        if x["tick"] % 8 == 0:
+            if x.get("every", 8) == 8:
+                out.append(x)
+            elif before is not None and x["tick"] - before["tick"] == 4:
+                out.append({**x, "every": 8, **{k: (x[k] + before[k]) / 2 for k in ("fly_a", "fly_b", "drive", "pwm_a", "pwm_b", "pwm_c") if k in x and k in before}})
+        before = x
+    return out
+
+
+def joined(recordings: list[tuple[str, list[dict]]]) -> list[tuple[str, list[dict]]]:
+    """Recordings that a lost link cut are one again. From 2.9.1 on a lost link ends no run, but it ends the app's recording: the next one begins with the
+    robot still running, and a run lies across several (flight 5's run 2: 2026-12-27-a to -e). A recording whose first state line says "running", and
+    whose robot clock (the fast rows' tick) goes on from the one before, is joined to it: its times are moved onto the first one's clock."""
+    out: list[tuple[str, list[dict]]] = []
+    clock_before = end_before = None
+    for name, lines in recordings:
+        fast = [x for x in lines if x.get("k") in ("fd", "fs") and "tick" in x]
+        clock = statistics.median(x["tick"] * 0.005 - x["t"] for x in fast) if fast else None       # the robot's clock less the recording's
+        state = next((x for x in lines if x.get("k") == "state"), {})
+        goes_on = (out and clock is not None and clock_before is not None and state.get("running")
+                   and 0.0 <= fast[0]["tick"] * 0.005 - end_before < 120.0)
+        if goes_on:
+            shift = clock - clock_before
+            moved = [{**x, "t": x["t"] + shift} if "t" in x else x for x in lines if x.get("k") not in ("recording", "fw")]
+            first_name, first = out[-1]
+            out[-1] = (first_name + "+" + name, [x for x in first if x.get("k") != "end"] + moved)
+        else:
+            out.append((name, lines))
+            clock_before = clock
+        if fast and clock is not None:
+            end_before = fast[-1]["tick"] * 0.005
+            if not goes_on:
+                clock_before = clock
+    return out
+
+
 def turn_of(frame: dict) -> float | None:
     """How far a frame asks the robot to turn, plus to the left; None: it is no turn. The app writes every turn as "turn_by", with the angle in the frame's
     bytes (79 78 10, then tenths of a degree as a signed 16-bit number, high byte first: protocol/recording-format.md); the toolkit names the angle."""

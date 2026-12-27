@@ -39,7 +39,7 @@ VERSIONS = {
     "2.8.0": ("1dab46e", "aeaafd0889298394cfcdd42a1088e446495174f7eed7bdaa1ab267d463a45256", None),   # F12's candidate: never flown; the base of 2.9.0 by the owner's decision (F13)
     "2.9.0": ("13b74c1", "15a4dc75a3ac52a4010382fe7a720332257f9f6c7ad2297becd9b7a1f556fb55", "26 December 2026"),   # F13: chosen for flight 4 by the owner's rule (F13-LOG)
     "2.9.1": ("b79ffe5", "9aedd79cc9a19bd500172f3942d48f946d9220b4faeaba6faa0f2f7180db393d", None),   # F14: the shake's mend and the lost link that holds its place; the plans' "2.10.0"
-    "2.9.2": ("b9844ec", "6a15542760d876eb6e22dc84ce53bee31d2c1b7f39af9bbd8c319f53086d5362", None),   # F16: the wheels' stops 20 higher and the law that uses the room; half turns either way; the catch's trim
+    "2.9.2": ("b9844ec", "6a15542760d876eb6e22dc84ce53bee31d2c1b7f39af9bbd8c319f53086d5362", "27 December 2026"),   # F16: the wheels' stops 20 higher and the law that uses the room; half turns either way; the catch's trim
 }
 # What the plans call the laws aboard (command 63), by the first version that has them: (turning 0 to 3, driving 0 to 3). CONTROL.md, spec CT-22.
 LAWS = {

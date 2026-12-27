@@ -323,7 +323,11 @@ F14 = {
     "F14: a stand": [{"stand": 6}, _law(1, 1), {"stand": 60}, {"home": 1}, {"stand": 5}],
     "F14: a square": [{"stand": 6}, _law(1, 1), *(x for _ in range(2) for d in (90, 90, 90, 90) for x in ({"dist": 10}, {"turn": d}, {"mark": "turn"})), {"home": 1}, {"stand": 5}],
 }
-PATTERNS = {**FLIGHT, **FLIGHT3, **FLIGHT3B, **HARD, **FLIGHT4, **F14}   # every pattern by its name, for a worker process (room.py, turn_room.py)
+# F17: what the order's "45, 90, 180 and 360 degrees, each settled within 1 degree" adds: eighth turns, eight the same way and back (campaign17.py).
+F17 = {
+    "F17: eighth turns": [{"stand": 6}, _law(1, 1), *(x for d in [45] * 8 + [-45] * 8 for x in ({"turn": d}, {"mark": "turn"})), {"home": 1}, {"stand": 5}],
+}
+PATTERNS = {**FLIGHT, **FLIGHT3, **FLIGHT3B, **HARD, **FLIGHT4, **F14, **F17}   # every pattern by its name, for a worker process (room.py, turn_room.py)
 ROOM = (4.0, 2.0)                 # m: the floor a roam is rehearsed on, long the way the robot faces and wide to its sides, cushions all round ...
 ROOM_AT = (0.9, 0.0)              # ... and where it begins: a metre from the wall ahead
 RUN_MOST = 420.0

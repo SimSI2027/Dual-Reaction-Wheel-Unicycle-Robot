@@ -2,16 +2,15 @@
 
 *Written by `firmware/scripts/not_silk.py --write`; do not edit. The marks are defined at the top of that file.*
 
-*Flights 4 and 5 by the bench session of 2026-12-27: two rows of 50 a second joined to one of 25, as `shake.py` does since, and flight 5's five recordings as one. The tool in `firmware/` does neither yet: until it does,
-running it with `--write` takes flight 5 out of this page and counts flight 4's shake as 16 %. 18 of the 109 s of flight 5's drive waits are run 2's, whose links were dropped on purpose.*
+*Rows of 50 a second are joined two to one of 25 (`run_line.at_25`), and recordings that a lost link cut are one run again (`run_line.joined`): flight 5's five are. 18 of the 109 s of flight 5's drive waits are run 2's, whose links were dropped on purpose.*
 
 | | Runs | Seconds on its wheels | shakes | off course | catch | creeps | drive waits | wheel high | turn's wait | Any mark but the turn's wait |
 |---|---|---|---|---|---|---|---|---|---|---|
-| flight 1 (2.3.0) | 7 | 426 | 53 (12 %) | 0 (0 %) | 8 (2 %) | 81 (19 %) | 0 (0 %) | 2 (0 %) | 9 (2 %) | 138 (32 %) |
+| flight 1 (2.3.0) | 7 | 426 | 20 (5 %) | 0 (0 %) | 8 (2 %) | 80 (19 %) | 0 (0 %) | 2 (0 %) | 9 (2 %) | 106 (25 %) |
 | flight 2 (2.4.0) | 7 | 753 | 41 (5 %) | 0 (0 %) | 35 (5 %) | 208 (28 %) | 0 (0 %) | 2 (0 %) | 52 (7 %) | 264 (35 %) |
 | flight 3 (2.6.1) | 8 | 693 | 137 (20 %) | 92 (13 %) | 45 (6 %) | 54 (8 %) | 0 (0 %) | 5 (1 %) | 5 (1 %) | 257 (37 %) |
 | flight 4 (2.9.0) | 6 | 871 | 123 (14 %) | 95 (11 %) | 37 (4 %) | 18 (2 %) | 81 (9 %) | 27 (3 %) | 66 (8 %) | 287 (33 %) |
-| flight 5 (2.9.2) | 5 | 684 | 27 (4 %) | 64 (9 %) | 30 (4 %) | 9 (1 %) | 109 (16 %) | 47 (7 %) | 12 (2 %) | 220 (32 %) |
+| flight 5 (2.9.2) | 5 | 683 | 26 (4 %) | 64 (9 %) | 30 (4 %) | 9 (1 %) | 109 (16 %) | 47 (7 %) | 12 (2 %) | 219 (32 %) |
 
 ## flight 1 (2.3.0), run by run
 
@@ -19,9 +18,9 @@ running it with `--write` takes flight 5 out of this page and counts flight 4's 
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | 22 | 0 | 0 | 2 | 3 | 0 | 0 | 0 | 1.4 | 2.8 | 0 | 0 | 50 | asked |
 | 2 | 26 | 0 | 0 | 6 | 0 | 0 | 0 | 0 | 5.3 | 20.5 | 0 | 0 | 54 | drive wheel without hold |
-| 3 | 90 | 26 | 0 | 0 | 17 | 0 | 2 | 2 | 0.0 | 0.0 | 0 | 5 | 84 | asked |
-| 4 | 23 | 11 | 0 | 0 | 6 | 0 | 0 | 1 | 0.0 | 0.0 | 0 | 5 | 50 | asked |
-| 5 | 15 | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 | 0.0 | 0 | 5 | 49 | asked |
+| 3 | 90 | 11 | 0 | 0 | 16 | 0 | 2 | 2 | 0.0 | 0.0 | 0 | 2 | 84 | asked |
+| 4 | 23 | 3 | 0 | 0 | 6 | 0 | 0 | 1 | 0.0 | 0.0 | 0 | 1 | 51 | asked |
+| 5 | 15 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0.0 | 0.0 | 0 | 1 | 49 | asked |
 | 6 | 123 | 3 | 0 | 0 | 43 | 0 | 0 | 5 | 0.0 | 0.0 | 0 | 1 | 80 | link lost |
 | 7 | 127 | 2 | 0 | 0 | 12 | 0 | 0 | 1 | 0.0 | 0.0 | 0 | 1 | 71 | asked |
 
@@ -66,7 +65,7 @@ running it with `--write` takes flight 5 out of this page and counts flight 4's 
 | Run | Seconds | shakes | off course | catch | creeps | drive waits | wheel high | turn's wait | Quiet after, s | The catch rolled, cm | Longest off course, s | Longest shake, s | Fastest wheel | Ended |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 1 | 80 | 0 | 12 | 5 | 0 | 0 | 33 | 1 | 4.1 | 19.1 | 3 | 0 | 102 | asked |
-| 2 | 81 | 4 | 1 | 6 | 0 | 18 | 0 | 0 | 5.2 | 20.8 | 1 | 2 | 37 | asked |
+| 2 | 80 | 3 | 1 | 6 | 0 | 18 | 0 | 0 | 5.2 | 20.8 | 1 | 1 | 37 | asked |
 | 3 | 232 | 15 | 36 | 5 | 5 | 53 | 2 | 2 | 4.9 | 27.8 | 9 | 2 | 91 | asked |
 | 4 | 88 | 4 | 1 | 8 | 0 | 0 | 6 | 7 | 7.7 | 27.7 | 1 | 2 | 94 | asked |
 | 5 | 203 | 4 | 14 | 6 | 4 | 38 | 6 | 2 | 5.2 | 27.7 | 5 | 1 | 89 | asked |

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """F14: everything in the flown runs that is not silk, second by second, in one list.
 
-    python firmware/scripts/not_silk.py [--write]          flights 1 to 4 of the data pack; --write: docs/research/data-pack/results/not-silk.md
+    python firmware/scripts/not_silk.py [--write]          flights 1 to 5 of the data pack; --write: docs/research/data-pack/results/not-silk.md
     python firmware/scripts/not_silk.py <recording folder> [...]
 
 Every second a robot was on its wheels gets the marks that fit it; a second may have several. The marks:
@@ -34,7 +34,7 @@ import run_line  # noqa: E402
 
 INCOMING = ROOT / "docs/research/data-pack/incoming"
 FLIGHTS = {"flight 1 (2.3.0)": [f"2026-12-24-{c}" for c in "abcdefg"], "flight 2 (2.4.0)": [f"2026-12-24-{c}" for c in "hijk"],
-           "flight 3 (2.6.1)": ["2026-12-25-a", "2026-12-25-b"], "flight 4 (2.9.0)": ["2026-12-26-a"]}
+           "flight 3 (2.6.1)": ["2026-12-25-a", "2026-12-25-b"], "flight 4 (2.9.0)": ["2026-12-26-a"], "flight 5 (2.9.2)": [f"2026-12-27-{c}" for c in "abcde"]}
 MARKS = ("shakes", "off course", "catch", "creeps", "drive waits", "wheel high", "turn's wait")
 OFF_DEG, FAIR = 3.0, ((95.0, 2.0), (185.0, 3.0), (1e9, 6.0))
 STICK = ("forward", "back", "forward_left", "forward_right", "back_left", "back_right", "left", "right")
@@ -51,7 +51,7 @@ def fair_for(deg: float) -> float:
 
 def run_marks(lines: list[dict], began: float, until: float) -> dict | None:
     """One run: its seconds and the marks of each."""
-    fast = [x for x in lines if x["k"] == "fd" and began <= x["t"] < until and x["tick"] % 8 == 0]
+    fast = run_line.at_25([x for x in lines if x["k"] == "fd" and began <= x["t"] < until])   # rows of one rate: two of 50 a second joined to one
     on = [x["t"] for x in fast if x["pwm_a"] or x["pwm_b"] or x["pwm_c"]]
     rows = [x for x in fast if on and on[0] <= x["t"] <= on[-1]]
     if len(rows) < 75:
@@ -158,15 +158,17 @@ def longest(flags) -> int:
 
 
 def flight(folders: list[str]) -> list[dict]:
-    out = []
+    out, read = [], []
     for folder in folders:
         path = Path(folder) if Path(folder).exists() else INCOMING / folder
-        lines = [json.loads(x) for x in gzip.open(path / "recording.jsonl.gz", "rt", encoding="utf-8")]
+        read.append((Path(folder).name, [json.loads(x) for x in gzip.open(path / "recording.jsonl.gz", "rt", encoding="utf-8")]))
+    for name, lines in run_line.joined(read):               # a run that a lost link cut lies across several recordings (flight 5's run 2)
+        lines = sorted(lines, key=lambda x: x.get("t", 0.0))
         starts = [x["t"] for x in lines if x["k"] == "tx" and x["name"] == "start"]
         for a, z in zip(starts, [*starts[1:], 1e9]):
             r = run_marks(lines, a, z)
             if r:
-                out.append({"folder": Path(folder).name, **r})
+                out.append({"folder": name, **r})
     return out
 
 
@@ -183,6 +185,8 @@ def main() -> int:
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     flights = {"the folders given": flight(args)} if args else {name: flight(folders) for name, folders in FLIGHTS.items()}
     out = ["# What is not silk in the flown runs, second by second", "", "*Written by `firmware/scripts/not_silk.py --write`; do not edit. The marks are defined at the top of that file.*", "",
+           "*Rows of 50 a second are joined two to one of 25 (`run_line.at_25`), and recordings that a lost link cut are one run again (`run_line.joined`): flight 5's five are."
+           " 18 of the 109 s of flight 5's drive waits are run 2's, whose links were dropped on purpose.*", "",
            *table(flights), ""]
     for name, runs in flights.items():
         out += [f"## {name}, run by run", "", "| Run | Seconds | " + " | ".join(MARKS) + " | Quiet after, s | The catch rolled, cm | Longest off course, s | Longest shake, s | Fastest wheel | Ended |", "|---|---|" + "---|" * (len(MARKS) + 6)]

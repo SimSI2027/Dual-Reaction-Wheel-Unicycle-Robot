@@ -207,7 +207,7 @@ def shaking(fd: list[dict], began: float) -> dict:
     sys.path.insert(0, str(ROOT / "docs" / "research" / "data-pack" / "scripts"))
     import shake
     out: dict = {}
-    shake.seconds_that_shake([x for x in fd if x["tick"] % 8 == 0], began, out)
+    shake.seconds_that_shake(run_line.at_25(fd), began, out)        # at 50 a second two rows are joined: every second one left out shook four times as often
     return {where: [int(a), int(b)] for where, (a, b) in out.items()}
 
 
@@ -624,7 +624,7 @@ def recordings_of(paths: list[Path]) -> list[tuple[str, list[dict]]]:
             files += [p for p in found if p.name[:8] == day]
         else:
             files.append(path)
-    return [(p.name, run_line.read(p)) for p in files]
+    return run_line.joined([(p.name, run_line.read(p)) for p in files])   # a lost link cuts the recording, not the run (2.9.1 on)
 
 
 def self_test() -> int:

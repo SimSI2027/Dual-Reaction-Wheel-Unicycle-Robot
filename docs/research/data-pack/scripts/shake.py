@@ -24,17 +24,7 @@ FLIGHTS = {"flight 1 (2.3.0)": [f"2026-12-24-{c}" for c in "abcdefg"], "flight 2
            "flight 5 (2.9.2)": [f"2026-12-27-{c}" for c in "abcde"]}
 
 
-def at_25(fast):
-    """The rows at 25 a second: as they came, or two of 50 a second joined to one (the commands and speeds are means, the angles the later row's)."""
-    out, before = [], None
-    for x in fast:
-        if x["tick"] % 8 == 0:
-            if x.get("every", 8) == 8:
-                out.append(x)
-            elif before is not None and x["tick"] - before["tick"] == 4:
-                out.append({**x, **{k: (x[k] + before[k]) / 2 for k in ("fly_a", "fly_b", "drive", "pwm_a", "pwm_b", "pwm_c")}})
-        before = x
-    return out
+at_25 = flight_report.run_line.at_25     # two rows of 50 a second joined to one (firmware/scripts/run_line.py)
 
 
 def seconds_that_shake(fast, began, tot):
@@ -70,14 +60,14 @@ def main():
         flights["the folders given"] = sys.argv[1:]
     for name, folders in flights.items():
         tot, wins = {}, []
+        read = []
         for folder in folders:
             path = Path(folder) if Path(folder).exists() else INCOMING / folder
-            lines = [json.loads(x) for x in gzip.open(path / "recording.jsonl.gz", "rt", encoding="utf-8")]
+            read.append((Path(folder).name, [json.loads(x) for x in gzip.open(path / "recording.jsonl.gz", "rt", encoding="utf-8")]))
+        for _, lines in flight_report.run_line.joined(read):      # a run that a lost link cut is one again
+            lines = sorted(lines, key=lambda x: x.get("t", 0.0))
             starts = [x["t"] for x in lines if x["k"] == "tx" and x["name"] == "start"]
             fast = at_25([x for x in lines if x["k"] == "fd"])
-            state = next((x for x in lines if x["k"] == "state"), {})
-            if state.get("running"):                     # a run that a lost link cut: this recording begins in the middle of it
-                starts = [min([fast[0]["t"] - 6.0] if fast else [0.0]), *starts]
             for a, z in zip(starts, [*starts[1:], 1e9]):
                 seconds_that_shake([x for x in fast if a <= x["t"] < z], a, tot)
                 for slot in flight_report.box_of(lines, a, z):
