@@ -1,6 +1,6 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""What the jolt is made of (session F13): the black boxes of flights 1 to 3 (200 a second) by frequency. Nothing here touches a robot.
+"""What the jolt is made of (session F13): the black boxes of flights 1 to 4 (200 a second) by frequency. Nothing here touches a robot.
 
     python firmware/scripts/jolt_by_frequency.py [--json FILE]
     python firmware/scripts/jolt_by_frequency.py --sim [--version 2.6.1] [--robots 8]

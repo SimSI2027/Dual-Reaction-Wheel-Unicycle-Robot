@@ -164,6 +164,8 @@ def spans_of(lines: list[dict], began: float, ended: float) -> list[tuple[float,
         if move["kind"] == "turn":
             m = flight_report.measure(move, fd, fn)
             until = move["t"] + max(1.0, m["took"] + 0.5) if m and m.get("took") is not None else move["until"]
+        elif move["kind"] == "distance":                         # flight 4 on: until the robot said it was there (note 9), or that a wall was
+            until = move["held"] + 0.5
         else:
             until = move["held"] + 2.0
         out.append((move["t"], min(until, move["until"])))
@@ -188,7 +190,7 @@ def of_lines(name: str, lines: list[dict]) -> list[dict]:
         spans = spans_of(lines, began, ended)
         t, yaw = [x["t"] for x in fd], np.degrees(np.unwrap(np.radians([x["yaw"] for x in fd])))
         asked = [{"t": m["t"], "kind": "turn", "deg": m["deg"]} if m["kind"] == "turn" else {"t": m["t"], "kind": "drive", "way": 1 if "forward" in m.get("name", "forward") else -1}
-                 for m in moves if m["kind"] in ("turn", "drive", "curve")]
+                 for m in moves if m["kind"] in ("turn", "drive", "curve", "distance")]
         run = {"name": f"{name} run {k + 1}", "seconds": ended - began, "moments": [],
                **sway(t, [x["pitch"] for x in fd], [x["roll"] for x in fd], yaw, [x["drive"] for x in fd], spans, began, ended),
                **waits(asked, t, yaw, [x["drive"] for x in fd])}

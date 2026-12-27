@@ -1,28 +1,40 @@
 # Flight: what the robot did against the prediction
 
-1 recording(s), 6 run(s), open firmware 2.9.0. Made by `firmware/scripts/flight_report.py`. Predicted: the same figures of simulated robots that play the flight's patterns (`motion.py --flight`). "As predicted": within 30 % of it, or within the small amount that chance alone moves it.
+1 recording(s), 6 run(s), open firmware 2.9.0. Made by `firmware/scripts/flight_report.py`. Nothing was foretold for this flight in the tables' own figures.
 
 | Run | Seconds | Ended by | Turns / drives | Fast data lost | Black box |
 |---|---|---|---|---|---|
-| 1 | 275 | the pattern, played to its end | 12 / 0 | 66 of 9719 | 6 of 6 slots |
+| 1 | 275 | the pattern, played to its end | 12 / 12 | 66 of 9719 | 6 of 6 slots |
 | 2 | 78 | the pattern, played to its end | 16 / 0 | 0 of 1938 | 6 of 6 slots |
-| 3 | 201 | the pattern, played to its end | 12 / 0 | 0 of 5011 | 6 of 6 slots |
+| 3 | 201 | the pattern, played to its end | 12 / 12 | 0 of 5011 | 6 of 6 slots |
 | 4 | 81 | the pattern, played to its end | 8 / 0 | 0 of 2029 | 6 of 6 slots |
-| 5 | 147 | the pattern, played to its end | 0 / 0 | 0 of 3678 | 6 of 6 slots |
+| 5 | 147 | the pattern, played to its end | 0 / 4 | 0 of 3678 | 6 of 6 slots |
 | 6 | 92 | the pattern, played to its end | 16 / 0 | 1 of 2299 | 6 of 6 slots |
 
-Predicted for the patterns, of the simulated robots: **Flight 3: turns** whole 48 of 48; **Flight 3: there and back** whole 48 of 48; **Flight 3: the square** whole 48 of 48; **Flight 3: roam and the wall** whole 46 of 48 (ended early: the drive wheel too fast 100 %).
+## Seconds that shake
+
+A second shakes if the drive's command changes its way by 700 or more at least six times in it (25 readings a second).
+
+| Run | creeps (1.5 to 6 counts a tick) | drives | first 6 s | stands | all |
+|---|---|---|---|---|---|
+| 1 | 19 of 73 | 1 of 49 | 0 of 5 | 39 of 144 | 59 of 271 (22 %) |
+| 2 | - | - | 2 of 5 | 0 of 71 | 2 of 76 (3 %) |
+| 3 | 10 of 43 | 0 of 50 | 1 of 5 | 8 of 101 | 19 of 199 (10 %) |
+| 4 | 1 of 1 | - | 2 of 5 | 1 of 74 | 4 of 80 (5 %) |
+| 5 | 8 of 25 | 0 of 72 | 1 of 5 | 8 of 44 | 17 of 146 (12 %) |
+| 6 | 8 of 14 | - | 1 of 5 | 32 of 72 | 41 of 91 (45 %) |
+| all | 46 of 156 | 1 of 171 | 7 of 30 | 88 of 506 | 142 of 863 (16 %) |
 
 ## Turns (quarter turns; all turns for "arrived")
 
 | Law | | Predicted | Flown | |
 |---|---|---|---|---|
-| **1 brisk**: seconds | 0.9 | 1.0 | as predicted |
-| went the wrong way first, deg | 0.0 | 0.3 | as predicted |
-| beyond, deg | 3.1 | 3.8 | as predicted |
-| separate sweeps | 1.0 | 1.1 | as predicted |
-| arrived within 5 deg | 575 of 576 | 63 of 64 | |
-| fastest reaction wheel; the box: right way after | 79 | 82; 0.05 s | |
+| **1 brisk**: seconds | - | 1.0 | not foretold |
+| went the wrong way first, deg | - | 0.3 | not foretold |
+| beyond, deg | - | 3.8 | not foretold |
+| separate sweeps | - | 1.1 | not foretold |
+| arrived within 5 deg | - of - | 63 of 64 | |
+| fastest reaction wheel; the box: right way after | - | 82; 0.05 s | |
 
 ## Quarter turns by the wheels' room
 
@@ -36,17 +48,29 @@ Clean: it stood within 5 deg of its aim in 2.0 s, in one movement, with less tha
 | spent more than 25 | 4 | 1 | 2.4 | 1.30 | 2.4 (4) | 6.1 | 1.00 |
 | all | 30 | 26 (87 %) | | | | | |
 
-## Drives (straight, held 6 s or longer)
+## Half and full turns, left and right apart
 
-| Law | | Predicted | Flown | |
-|---|---|---|---|---|
+| Turn | Asked | Within 5 deg at the end | In 2.5 s | In 3 s | Seconds, middle (longest) | Wheels when asked, on the side of the sweep | Fastest wheel | Sweeps |
+|---|---|---|---|---|---|---|---|---|
+| 180 deg left | 14 | 14 | 10 | 12 | 2.3 (3.7) | -21 | 81 | 1.1 |
+| 180 deg right | 14 | 14 | 1 | 2 | 4.5 (8.1) | +13 | 81 | 1.8 |
+| 360 deg left | 2 | 2 | 0 | 0 | 8.6 (9.8) | -52 | 81 | 3.5 |
+| 360 deg right | 2 | 2 | 0 | 0 | 8.1 (10.4) | -28 | 80 | 2.5 |
+
+## Drives by distance (command 65)
+
+| Law | Asked | Drives | Ended by | Off by, cm, middle (most), by its own count | Seconds until there | Waits before it sets out, s, middle (longest) | Top m/s | Heading moved, deg |
+|---|---|---|---|---|---|---|---|---|
+| 1 dash | +0.83 m | 12 | there 100 % | +2.6 (5.9) | 14.2 | 3.8 (19.2) | 0.24 | 2.0 |
+| 1 dash | +1.66 m | 4 | there 100 % | +1.3 (5.5) | 12.2 | 1.2 (3.2) | 0.26 | 1.3 |
+| 2 run, holds its line | +0.83 m | 12 | there 100 % | +2.7 (6.1) | 7.5 | 1.3 (7.6) | 0.24 | 1.1 |
 
 ## Which law won
 
 - **Turns: 1 brisk** (seconds + half the degrees the wrong way + 2 for each sweep beyond the first: 1 brisk 1.3). A law of which fewer than 3 in 4 turns arrived is not ranked.
 - Walls felt: 0.
 
-## Home (what the robot counts; the tape and the video say what is true)
+## Home (what the robot counts; it sees no floor)
 
 | Run | At its end, m from home | Faces, deg off home's direction | Come home | It then said: mm, deg off | Seconds |
 |---|---|---|---|---|---|
@@ -57,21 +81,19 @@ Clean: it stood within 5 deg of its aim in 2.0 s, in one movement, with less tha
 | 5 | 0.01 | -0.6 | asked, arrived or gave up | 5, +0.0 | 15 |
 | 6 | 0.07 | -0.5 | asked, arrived or gave up | 51, +3.0 | 13 |
 
-Predicted in the owner's room (`room.py`, the simulation's truth, not the robot's count): **Flight 3: turns** whole 48 of 48, 0.01 m from home (worst 0.04), 1.0 deg off (worst 3.3); **Flight 3: there and back** whole 48 of 48, 0.02 m from home (worst 0.11), 1.2 deg off (worst 7.4); **Flight 3: the square** whole 48 of 48, 0.02 m from home (worst 0.42), 0.9 deg off (worst 6.1); **Flight 3: roam and the wall** whole 48 of 48, 0.02 m from home (worst 0.08), 1.1 deg off (worst 8.6).
-
 ## Smooth as silk (`silk.py`; each figure the smaller the smoother)
 
-| | Flown | Predicted in the room | Flight 2 |
-|---|---|---|---|
-| a turn: jolt, deg/s2 (peak) | 355 (975) | 199 (515) | 327 (875) |
-| a turn: largest step of a command, PWM, A or B / C | 420 / 384 | 448 / 384 | 588 / 384 |
-| a drive's beginning: jolt, deg/s2 (peak) | 262 (704) | 99 (269) | 134 (489) |
-| a drive's beginning: largest step of a command, PWM, A or B / C | 336 / 384 | 392 / 384 | 476 / 384 |
-| the last 3 s: jolt, deg/s2 (peak) | 112 (356) | 97 (262) | 544 (2927) |
-| the last 3 s: largest step of a command, PWM, A or B / C | 70 / 384 | 378 / 384 | 756 / 384 |
-| standing: sway, deg | 0.51 | 0.24 | 0.29 |
-| standing: the heading wanders, deg in 4 s | 2.2 | 1.8 | 9.0 |
-| wait before a turn moves / a drive moves, s | 0.3 / - | 0.9 / 0.7 | 0.3 / 0.7 |
+| | Flown |
+|---|---|
+| a turn: jolt, deg/s2 (peak) | 355 (975) |
+| a turn: largest step of a command, PWM, A or B / C | 420 / 384 |
+| a drive's beginning: jolt, deg/s2 (peak) | 262 (704) |
+| a drive's beginning: largest step of a command, PWM, A or B / C | 336 / 384 |
+| the last 3 s: jolt, deg/s2 (peak) | 112 (356) |
+| the last 3 s: largest step of a command, PWM, A or B / C | 70 / 384 |
+| standing: sway, deg | 0.53 |
+| standing: the heading wanders, deg in 4 s | 4.0 |
+| wait before a turn moves / a drive moves, s | 0.3 / 1.0 |
 
 The roughest moments that were no crash and no wall: a turn at 1409.0 s (jolt peak 1613, steps 420 / 384); a start at 1331.1 s (jolt peak 1298, steps 504 / 384); a start at 559.8 s (jolt peak 1213, steps 112 / 384).
 

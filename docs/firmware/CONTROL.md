@@ -56,7 +56,8 @@ has not run on the robot. The soft turning law (0), the start's checks, the wall
   the second of two the same way 82 % after 77 and 62. A to and fro of the drive wheel under the sweep was tried and made it worse.
 - **The catch out of the hands** (CT-28). Since 2.4.0 the start is taken while the hands still raise the robot, at 25 °/s and 1.1° before upright.
   The pitch trim began with that passing angle, and the wheel went looking for a balance point that was none. Now the trim takes it only from a
-  body held still. The drive wheel rolls 2.4 cm after the hands instead of 7.6. Sideways nothing changed: 2° off cost each reaction wheel half its
+  body held still. On the model the drive wheel rolls 2.4 cm after the hands instead of 7.6; **flown it was
+  8 cm** (flight 4, six starts; [hands.md](../research/data-pack/results/hands.md)). Sideways nothing changed: 2° off cost each reaction wheel half its
   speed, as flown.
 
 **Not proven**: all of it on the robot; the second turn the same way, to which the model is kinder than flight 3 was; the aim of 9 clean turns in 10

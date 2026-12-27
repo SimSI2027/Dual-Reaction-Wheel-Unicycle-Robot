@@ -175,7 +175,7 @@ def flown() -> list[dict]:
     import run_line
 
     out = []
-    for flight, folders in restless.FLIGHTS.items():
+    for flight, folders in ((name, restless.FLIGHTS[name]) for name in restless.FITTED):
         for folder in folders:
             if not (restless.INCOMING / folder).is_dir():
                 continue

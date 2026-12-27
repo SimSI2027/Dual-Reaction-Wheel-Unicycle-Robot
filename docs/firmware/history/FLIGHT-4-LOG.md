@@ -124,7 +124,7 @@ They are one thing: **a shake of the whole robot front to back at 11 to 16 Hz, d
 | A turn | 327 | 424 | **355** | 6, 12, 3 % |
 | The last 3 s | | 132 | 112 | -, 57, 66 % |
 
-[The report's page](../../research/data-pack/results/flight-4-report.md) has the rest. Its "Drives" and "Predicted" columns are empty or flight 3's: `flight_report.py` does not know a drive by distance nor flight 4's patterns yet.
+[The report's page](../../research/data-pack/results/flight-4-report.md) has the rest. Since F15 it has the drives by distance, half turns left and right apart and the seconds that shake; on the day its "Drives" and "Predicted" columns were empty or flight 3's.
 
 ## The owner's words
 

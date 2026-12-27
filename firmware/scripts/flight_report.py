@@ -12,8 +12,10 @@ control step of the catch, of one turn and one drive of each law, of a wall, and
 The predictions are the same figures, made by the same code, of simulated robots that play the flight's patterns as the app does
 (motion.py --flight; docs/firmware/figures/flight-<n>-predictions.json, the flight the recording's firmware was made for: 2.3.0 flight 1, 2.4.0 flight 2,
 2.5.0 flight 3). The laws are called what that version calls them (versions.LAWS). From 2.5.0 on the page also has **home** (where the robot counts
-itself from the place it was let go in, and what "Come home" left: notes 6 to 8; the tape on the floor and the video say what is true) and **silk**
-(silk.py's smoothness figures of each run, beside what room.py predicts in the owner's room and what flight 2 measured).
+itself from the place it was let go in, and what "Come home" left: notes 6 to 8) and **silk** (silk.py's smoothness figures of each run, beside what
+room.py predicts in the owner's room and what flight 2 measured). From flight 4 on: **the seconds that shake** (as docs/research/data-pack/scripts/shake.py
+counts them), **half and full turns, left and right apart**, **drives by distance** (command 65: asked, driven, waited for), and, for 2.9.1, flight 5's forecast
+(FLIGHT-5.md; docs/firmware/figures/flight-5-predictions.json).
 
 A turn is judged from the frame that asks for it to the next movement asked for; a drive from its first frame to the next movement.
     turns    seconds until it stood within 5 deg for good; how far it first went the wrong way; how far beyond; sweeps; the fastest reaction wheel
@@ -41,6 +43,7 @@ import versions  # noqa: E402
 
 FIGURES = ROOT / "docs" / "firmware" / "figures"
 M = 6.652e-5
+QUARTER = 780 * M                # m: one quarter turn of the drive wheel, the unit of a drive by distance (PR-25)
 TURN_NAMES, DRIVE_NAMES = versions.laws(None)        # page() takes those of the version that flew
 STRAIGHT = {"forward": 1, "back": -1}
 CURVES = {"forward_left": (1, 1), "forward_right": (1, -1), "back_left": (-1, 1), "back_right": (-1, -1)}
@@ -70,14 +73,31 @@ def moves_of(lines: list[dict], began: float, ended: float) -> list[dict]:
             out.append({"kind": "turn", "deg": deg, "t": x["t"], "laws": laws})
         elif (name in STRAIGHT or name in CURVES) and name != last_name:
             out.append({"kind": "drive" if name in STRAIGHT else "curve", "name": name, "t": x["t"], "held": x["t"], "laws": laws})
-        if out and out[-1]["kind"] != "turn" and last_name == out[-1]["name"]:
+        quarters = run_line.distance_of(x)
+        if quarters is not None:
+            before = out[-1] if out else None
+            if before and before["kind"] == "distance" and before["quarters"] == quarters and x["t"] - before["t"] < 6.0 and not over_at(lines, before["t"], x["t"]):
+                before["t"] = x["t"]                          # not taken the first time (it still rolled): asked again
+            else:
+                out.append({"kind": "distance", "name": name, "quarters": quarters, "t": x["t"], "held": x["t"], "laws": laws})
+        if out and out[-1]["kind"] not in ("turn", "distance") and last_name == out[-1]["name"]:
             out[-1]["held"] = x["t"]                          # held until the first frame that is another, or its own last
         last_name = name
     homes = [x["t"] for x in lines if x["k"] == "tx" and began <= x["t"] <= ended and x.get("name") == "come_home"]
     for a, b in zip(out, [*out[1:], {"t": ended}]):
         a["until"] = b["t"]
+        if a["kind"] == "distance":
+            a["held"] = over_at(lines, a["t"], b["t"]) or b["t"]    # when the robot said that it was there
         a["home_next"] = any(a["t"] <= h < b["t"] for h in homes)   # "Come home" begins in this move's time: by_room() leaves such a turn out
     return out
+
+
+THERE, WALLED = 9, (2, 10)       # the robot's notes: a drive by distance went as ordered; a wall ended it
+
+
+def over_at(lines: list[dict], asked: float, until: float) -> float | None:
+    """When the robot told the end of a drive by distance: there, at a wall, or with its reaction wheels used up. None: it did not."""
+    return next((x["t"] for x in lines if x["k"] == "fn" and asked < x["t"] <= until and x["what"] in (THERE, *WALLED, 5)), None)
 
 
 def measure(move: dict, fd: list[dict], fn: list[dict]) -> dict | None:
@@ -108,6 +128,18 @@ def measure(move: dict, fd: list[dict], fn: list[dict]) -> dict | None:
     metres = [0.0]
     for x in rows[1:]:
         metres.append(metres[-1] + x["drive"] * x["every"] * M)
+    if move["kind"] == "distance":
+        told = [x for x in fn if move["t"] < x["t"] <= move["until"]]
+        way, asked = 1 if move["quarters"] > 0 else -1, abs(move["quarters"]) * QUARTER
+        k = next((j for j, x in enumerate(rows) if x["t"] >= move["held"]), len(rows) - 1)
+        sets_out = next((j for j, m in enumerate(metres) if way * m > 0.03), None)
+        speed = [abs(metres[min(j + 25, k)] - metres[j]) / max(t[min(j + 25, k)] - t[j], 0.1) for j in range(max(1, k - 25))]
+        inside = yaw[sets_out or 0:k + 1] or [0.0]
+        said = next((x["a"] for x in told if x["what"] == THERE), None)       # mm from where it set out, by the robot's own count: the wait before it is not in it
+        out.update(asked_m=asked, m=way * metres[k], off_cm=100.0 * (way * metres[k] - asked) if said is None else abs(said) / 10.0 - 100.0 * asked, took=move["held"] - move["t"], wait=None if sets_out is None else t[sets_out],
+                   top=max(speed, default=0.0), heading=max(inside) - min(inside), said_mm=said,
+                   ended="there" if any(x["what"] == THERE for x in told) else "a wall" if any(x["what"] in WALLED for x in told) else "wheels used up" if any(x["what"] == 5 for x in told) else "not told")
+        return out
     speed = [abs(metres[min(j + 25, len(metres) - 1)] - metres[j]) / max(t[min(j + 25, len(t) - 1)] - t[j], 0.1) for j in range(max(1, len(metres) - 25))]
     told = sorted({x["what"] for x in fn if move["t"] <= x["t"] <= move["until"]})
     out.update(m=abs(metres[-1]), top=max(speed), heading=max(yaw) - min(yaw), turned=yaw[-1], held=move["held"] - move["t"], told=told,
@@ -136,6 +168,43 @@ def room_table(rows: list[dict], head: str = "Wheels when the turn was asked") -
             for r in rows]
     total, clean = sum(r["turns"] for r in rows), sum(r["clean"] for r in rows)
     return out + [f"| all | {total} | {clean}{f' ({100 * clean / total:.0f} %)' if total else ''} | | | | | |"]
+
+
+def by_distance(moves: list[dict]) -> list[dict]:
+    """Drives by distance, by their driving law and how far was asked: what flight 4 flew in its laps and against its wall."""
+    middle = lambda values: statistics.median(values) if values else None  # noqa: E731
+    out = []
+    for law, quarters in sorted({(m["laws"][1], m["quarters"]) for m in moves}):
+        mine = [m for m in moves if (m["laws"][1], m["quarters"]) == (law, quarters)]
+        there = [m for m in mine if m["ended"] == "there"]
+        ends: dict = defaultdict(int)
+        for m in mine:
+            ends[m["ended"]] += 1
+        out.append({"law": law, "quarters": quarters, "asked_m": quarters * QUARTER, "n": len(mine), "ended": dict(ends), "off_cm": middle([m["off_cm"] for m in there]),
+                    "off_worst_cm": max((abs(m["off_cm"]) for m in there), default=None), "took": middle([m["took"] for m in there]), "wait": middle([m["wait"] for m in mine if m["wait"] is not None]),
+                    "wait_worst": max((m["wait"] for m in mine if m["wait"] is not None), default=None), "top": middle([m["top"] for m in mine]), "heading": middle([m["heading"] for m in mine])})
+    return out
+
+
+def by_side(turns: list[dict]) -> list[dict]:
+    """Half and full turns, left and right apart: the room that a drive forward leaves the wheels lies on one side (flight 4)."""
+    middle = lambda values: statistics.median(values) if values else None  # noqa: E731
+    out = []
+    for deg in sorted({m["deg"] for m in turns if abs(m["deg"]) >= 180}, key=lambda d: (abs(d), -d)):
+        mine = [m for m in turns if m["deg"] == deg]
+        took = [m["took"] for m in mine if m["took"] is not None]
+        out.append({"deg": deg, "n": len(mine), "arrived": sum(m["arrived"] for m in mine), "in_2_5": sum(x <= 2.5 for x in took), "in_3": sum(x <= 3.0 for x in took), "took": middle(took), "worst": max(took, default=None),
+                    "spent": middle([m["spent"] for m in mine]), "wheel": max(m["wheel"] for m in mine), "sweeps": statistics.mean([m["sweeps"] for m in mine])})
+    return out
+
+
+def shaking(fd: list[dict], began: float) -> dict:
+    """The seconds of a run in which it shakes, as docs/research/data-pack/scripts/shake.py counts them: {where: [shook, of]}."""
+    sys.path.insert(0, str(ROOT / "docs" / "research" / "data-pack" / "scripts"))
+    import shake
+    out: dict = {}
+    shake.seconds_that_shake([x for x in fd if x["tick"] % 8 == 0], began, out)
+    return {where: [int(a), int(b)] for where, (a, b) in out.items()}
 
 
 def box_of(lines: list[dict], began: float, until: float) -> list[dict]:
@@ -201,6 +270,8 @@ def box_lines(slots: list[dict]) -> tuple[list[str], dict]:
 
 
 def judge(what: str, got: float | None, said: float | None, smaller_is_better: bool, floor: float) -> str:
+    if said is None and got is not None:
+        return f"| {what} | - | {got:.1f} | not foretold |"
     if got is None or said is None:
         return f"| {what} | {'-' if said is None else f'{said:.1f}'} | {'-' if got is None else f'{got:.1f}'} | no data |"
     room = max(floor, 0.3 * abs(said))
@@ -238,6 +309,35 @@ def share(counts: dict | None) -> str:
 APP_ENDS = {"test pattern done": "the pattern, played to its end", "e-stop": "Space (the owner's stop)", "time limit": "the run's time", "disarm": "disarmed by hand",
             "dead-man": "the app: no input for 300 ms", "input lost": "the app: the window or the page was left", "link lost": "the link", "start refused": "the robot refused the start",
             "test pattern stuck": "the app: a turn of the pattern was not made", "closing": "the app was closed", "supervised verification off": "supervised verification was switched off"}
+
+
+def shake_lines(shook: list[tuple[int, dict]]) -> list[str]:
+    where = sorted({w for _, s in shook for w in s})
+    if not where:
+        return []
+    cell = lambda q: "-" if not q or not q[1] else f"{q[0]} of {q[1]}"  # noqa: E731
+    both = lambda rows: [sum(q[0] for q in rows), sum(q[1] for q in rows)]  # noqa: E731
+    out = ["## Seconds that shake", "", "A second shakes if the drive's command changes its way by 700 or more at least six times in it (25 readings a second).", "",
+           "| Run | " + " | ".join(where) + " | all |", "|---" * (len(where) + 2) + "|"]
+    for name, rows in [*((str(n), [s]) for n, s in shook), ("all", [s for _, s in shook])]:
+        total = both([q for s in rows for q in s.values()])
+        out.append(f"| {name} | " + " | ".join(cell(both([s[w] for s in rows if w in s])) for w in where) + f" | {cell(total)}{f' ({100 * total[0] / total[1]:.0f} %)' if total[1] else ''} |")
+    return [*out, ""]
+
+
+def forecast_lines(said: dict | None, shook: list[tuple[int, dict]], turns: list[dict]) -> list[str]:
+    """Flight 5's forecast beside what was flown (FLIGHT-5.md). None: this flight has none in that form."""
+    if not said:
+        return []
+    per = lambda got, of: "-" if not of else f"{got} of {of} ({100 * got / of:.0f} %)"  # noqa: E731
+    seconds = [q for _, s in shook for q in s.values()]
+    quarter = [m for m in turns if abs(m["deg"]) == 90 and not m.get("home_next")]
+    half = {side: [m["took"] is not None and m["took"] <= 3.0 for m in turns if m["deg"] == deg] for side, deg in (("left", 180), ("right", -180))}
+    flown = {"shake": per(sum(q[0] for q in seconds), sum(q[1] for q in seconds)), "quarter": per(sum(m["clean"] for m in quarter), len(quarter)),
+             "half_left": per(sum(half["left"]), len(half["left"])), "half_right": per(sum(half["right"]), len(half["right"])), "link": "read the log: each loss, and whether it stood"}
+    out = ["## Against the forecast", "", said["note"], "", "| | " + " | ".join(said["columns"]) + " | This flight |", "|---" * (len(said["columns"]) + 2) + "|"]
+    out += [f"| {row['what']} | " + " | ".join(row["said"]) + f" | {flown[row['key']]} |" for row in said["rows"]]
+    return [*out, "", said["point"], ""]
 
 
 def ended_by(lines: list[dict], began: float, ended: float) -> str:
@@ -290,7 +390,7 @@ def page(recordings: list[tuple[str, list[dict]]], predictions: dict | None = No
     version = version_of(recordings)
     TURN_NAMES, DRIVE_NAMES = versions.laws(version)
     predictions = predictions_for(version) if predictions is None else predictions
-    homes, silks = [], []
+    homes, silks, distances, shook = [], [], [], []
     turns, drives, curves, runs_said, box_said, walls = defaultdict(list), defaultdict(list), defaultdict(list), [], [], 0
     box_figures: dict = defaultdict(list)
     n = 0
@@ -302,7 +402,9 @@ def page(recordings: list[tuple[str, list[dict]]], predictions: dict | None = No
             n += 1
             fd = [x for x in fd_all if began <= x["t"] <= ended]
             moves = [m for m in (measure(mv, fd, fn_all) for mv in moves_of(lines, began, ended)) if m]
-            for m in moves:
+            distances += [m for m in moves if m["kind"] == "distance"]
+            shook.append((n, shaking(fd, began)))
+            for m in (m for m in moves if m["kind"] != "distance"):
                 (turns if m["kind"] == "turn" else drives if m["kind"] == "drive" else curves)[m["laws"][0] if m["kind"] == "turn" else m["laws"][1]].append(m)
             walls += sum(1 for x in fn_all if began <= x["t"] <= ended and x["what"] == 2)
             slots = box_of(lines, ended, runs[k + 1][0] if k + 1 < len(runs) else float("inf"))
@@ -325,13 +427,15 @@ def page(recordings: list[tuple[str, list[dict]]], predictions: dict | None = No
 
     flown = summary(turns, drives, curves)
     out = ["# Flight: what the robot did against the prediction", "",
-           f"{len(recordings)} recording(s), {n} run(s)" + (f", open firmware {version // 100}.{version // 10 % 10}.{version % 10}" if version else "") + ". Made by `firmware/scripts/flight_report.py`. Predicted: the same figures of simulated robots that play the flight's"
-           " patterns (`motion.py --flight`). \"As predicted\": within 30 % of it, or within the small amount that chance alone moves it.", "",
+           f"{len(recordings)} recording(s), {n} run(s)" + (f", open firmware {version // 100}.{version // 10 % 10}.{version % 10}" if version else "") + ". Made by `firmware/scripts/flight_report.py`."
+           + (" Predicted: the same figures of simulated robots that play the flight's patterns (`motion.py --flight`). \"As predicted\": within 30 % of it, or within the small amount that"
+              " chance alone moves it." if predictions.get("runs") else " Nothing was foretold for this flight in the tables' own figures."), "",
            "| Run | Seconds | Ended by | Turns / drives | Fast data lost | Black box |", "|---|---|---|---|---|---|", *runs_said, ""]
     if predictions.get("runs"):
         out += ["Predicted for the patterns, of the simulated robots: " + "; ".join(f"**{name}** whole {r['whole']} of {r['robots']}" + (f" (ended early: {share(r['ended'])})" if r["ended"] else "")
                                                                                     for name, r in predictions["runs"].items()) + ".", ""]
 
+    out += shake_lines(shook) + forecast_lines(predictions.get("forecast"), shook, [m for ms in turns.values() for m in ms])
     out += ["## Turns (quarter turns; all turns for \"arrived\")", "", "| Law | | Predicted | Flown | |", "|---|---|---|---|---|"]
     score: dict = {}
     for key in sorted(flown["turns"]):
@@ -340,7 +444,7 @@ def page(recordings: list[tuple[str, list[dict]]], predictions: dict | None = No
         out += [judge(f"**{TURN_NAMES[law]}**: seconds", got["took"], said.get("took"), True, 1.0), judge("went the wrong way first, deg", got["wrong_way"], said.get("wrong_way"), True, 2.0),
                 judge("beyond, deg", got["over"], said.get("over"), True, 3.0), judge("separate sweeps", got["sweeps"], said.get("sweeps"), True, 0.5),
                 f"| arrived within {NEAR_DEG:.0f} deg | {format(said['arrived'], '.0f') if 'arrived' in said else '-'} of {said.get('asked', '-')} | {got['arrived']} of {got['asked']} | |",
-                f"| fastest reaction wheel; the box: right way after | {said.get('wheel', 0):.0f} | {got['wheel']:.0f}; {med(first, 2)} s | |"]
+                f"| fastest reaction wheel; the box: right way after | {format(said['wheel'], '.0f') if 'wheel' in said else '-'} | {got['wheel']:.0f}; {med(first, 2)} s | |"]
         if got["took"] is not None and got["arrived"] >= 0.75 * got["asked"]:
             score[law] = got["took"] + got["wrong_way"] / 2 + 2 * max(0.0, got["sweeps"] - 1)
     out.append("")
@@ -355,7 +459,24 @@ def page(recordings: list[tuple[str, list[dict]]], predictions: dict | None = No
             out += ["", "Predicted (the same patterns, simulated):", "", *room_table(said)]
         out.append("")
 
-    out += ["## Drives (straight, held 6 s or longer)", "", "| Law | | Predicted | Flown | |", "|---|---|---|---|---|"]
+    half = by_side(every)
+    if half:
+        seconds = lambda v: "-" if v is None else f"{v:.1f}"  # noqa: E731
+        out += ["## Half and full turns, left and right apart", "", "| Turn | Asked | Within 5 deg at the end | In 2.5 s | In 3 s | Seconds, middle (longest) | Wheels when asked, on the side of the sweep | Fastest wheel | Sweeps |",
+                "|---|---|---|---|---|---|---|---|---|"]
+        out += [f"| {abs(h['deg']):.0f} deg {'left' if h['deg'] > 0 else 'right'} | {h['n']} | {h['arrived']} | {h['in_2_5']} | {h['in_3']} | {seconds(h['took'])} ({seconds(h['worst'])}) | {h['spent']:+.0f} | {h['wheel']:.0f} | {h['sweeps']:.1f} |" for h in half]
+        out.append("")
+
+    if distances:
+        number = lambda v, digits=1: "-" if v is None else f"{v:.{digits}f}"  # noqa: E731
+        out += ["## Drives by distance (command 65)", "", "| Law | Asked | Drives | Ended by | Off by, cm, middle (most), by its own count | Seconds until there | Waits before it sets out, s, middle (longest) | Top m/s | Heading moved, deg |",
+                "|---|---|---|---|---|---|---|---|---|"]
+        out += [f"| {DRIVE_NAMES[d['law']]} | {d['asked_m']:+.2f} m | {d['n']} | {share(d['ended'])} | {'-' if d['off_cm'] is None else format(d['off_cm'], '+.1f')} ({number(d['off_worst_cm'])}) | {number(d['took'])} | "
+                f"{number(d['wait'])} ({number(d['wait_worst'])}) | {number(d['top'], 2)} | {number(d['heading'])} |" for d in by_distance(distances)]
+        out.append("")
+
+    if flown["drives"] or not distances:                      # a flight of laps has no drive held by the stick
+        out += ["## Drives (straight, held 6 s or longer)", "", "| Law | | Predicted | Flown | |", "|---|---|---|---|---|"]
     reach: dict = {}
     for key in sorted(flown["drives"]):
         law, got, said = int(key), flown["drives"][key], predictions.get("drives", {}).get(key, {})
@@ -364,7 +485,8 @@ def page(recordings: list[tuple[str, list[dict]]], predictions: dict | None = No
                 judge("heading moved, deg", got["heading"], said.get("heading"), True, 3.0),
                 f"| ended by | {share(said.get('ended'))} | {share(got['ended'])} | |"]
         reach[law] = (got["m"], got["heading"], got["top"])
-    out.append("")
+    if out[-1]:
+        out.append("")
 
     if flown["curves"]:
         out += ["## Curves", "", "| Law | Metres (predicted) | Turned, deg (predicted) | Top m/s |", "|---|---|---|---|"]
@@ -390,7 +512,7 @@ def page(recordings: list[tuple[str, list[dict]]], predictions: dict | None = No
     out += [f"- Walls felt: {walls}.", ""]
     room = predictions.get("room", {})
     if homes:
-        out += ["## Home (what the robot counts; the tape and the video say what is true)", "",
+        out += ["## Home (what the robot counts; it sees no floor)", "",
                 "| Run | At its end, m from home | Faces, deg off home's direction | Come home | It then said: mm, deg off | Seconds |", "|---|---|---|---|---|---|"]
         for number, h in homes:
             out.append(f"| {number} | {h.get('away_m', float('nan')):.2f} | {h.get('faces', float('nan')):+.1f} | {'asked' if h['asked'] else 'not asked'}{', arrived or gave up' if h['came'] else ''} | "
@@ -524,8 +646,9 @@ def self_test() -> int:
     lines = [{"k": "recording", "t": 0, "format": 1, "source": "app"}, {"k": "state", "t": go, "running": True}, {"k": "state", "t": go + 70, "running": False},
              {"k": "tx", "t": go + 70, "name": "stop", "why": "test"}, {"k": "fs", "t": go + 70.2, "reason": 0}]
     lines += [{"k": "fd", "t": r["t"], "tick": r["tick"], "every": r["every"], "roll": r["roll"], "pitch": r["pitch"], "yaw": r["heading"], "fly_a": r["fly_a"], "fly_b": r["fly_b"],
-               "drive": r["drive"], "lost": r["gap"]} for r in fast_frames.rows(frames)]
-    lines += [{"k": "fn", "t": x["t"], "tick": x["tick"], "what": {v: k for k, v in fast_frames.NOTES.items()}[x["what"]], "turn_law": x["turn_law"], "drive_law": x["drive_law"],
+               "drive": r["drive"], "pwm_a": r["pwm_a"], "pwm_b": r["pwm_b"], "pwm_c": r["pwm_c"], "lost": r["gap"]} for r in fast_frames.rows(frames)]
+    numbers = {name: number for number, name in fast_frames.NOTES.items()}   # a note it has no name for keeps its number (2.9.0's 11, 2.9.1's 12)
+    lines += [{"k": "fn", "t": x["t"], "tick": x["tick"], "what": numbers.get(x["what"]) or int(x["what"]), "turn_law": x["turn_law"], "drive_law": x["drive_law"],
                "a": x["a"], "b": x["b"]} for x in fast_frames.notes(frames)]
     at = 0
     stream = bytes(rec.fast)
@@ -550,7 +673,7 @@ def self_test() -> int:
     wrong = [what for what, is_bad in (("damaged frames", bad), ("the soft turn", "**0 soft**" not in text), ("the brisk turns", "**1 brisk**" not in text),
                                       ("the drives", "**1 dash**" not in text), ("the version", "open firmware 2.5.0" not in text), ("home", "## Home" not in text),
                                       ("silk", "## Smooth as silk" not in text), ("the names of the version flown", "**1 at once**" not in old or "**1 stride**" not in old), ("the wall", "Walls felt: 1" not in text), ("a winner", "**Turns: " not in text),
-                                      ("the box's turn", "turn, law" not in text), ("the box's wall", "wall, driving law 1" not in text), ("the box's end", "end (reason 0" not in text), ("how the drive ended", "a wall 1" not in text),
+                                      ("the shake", "that shake" not in text), ("the box's turn", "turn, law" not in text), ("the box's wall", "wall, driving law 1" not in text), ("the box's end", "end (reason 0" not in text), ("how the drive ended", "a wall 1" not in text),
                                       ("whole slots", "did not arrive whole" in text)) if is_bad]
     print(f"{'FAIL' if wrong else 'ok  '} one page for a simulated flight{': ' + ', '.join(wrong) if wrong else ''}")
     return 1 if wrong else 0

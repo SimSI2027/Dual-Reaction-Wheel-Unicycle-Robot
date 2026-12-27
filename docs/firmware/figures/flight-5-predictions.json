@@ -1,0 +1,15 @@
+{
+ "made_by": "firmware/scripts/campaign14.py, session F14: 4,320 simulated flights (docs/firmware/F14-LOG.md, parts 5 and 7); by hand from docs/firmware/FLIGHT-5.md",
+ "forecast": {
+  "note": "FLIGHT-5.md's table: what 2.9.1 was foretold on simulated robots that no choice was made on, beside flight 4 as flown.",
+  "columns": ["Flown, flight 4 (2.9.0)", "2.9.0, simulated", "2.9.1, simulated"],
+  "rows": [
+   {"key": "shake", "what": "Seconds that shake", "said": ["16 %", "11 %", "2 % (a robot whose drive breaks away easily: 6 %)"]},
+   {"key": "quarter", "what": "Quarter turns clean", "said": ["27 of 32", "85 in 100", "82 in 100"]},
+   {"key": "half_left", "what": "Half turns left done in 3 s", "said": ["8 of 12", "57 in 100", "57 in 100"]},
+   {"key": "half_right", "what": "Half turns right done in 3 s", "said": ["0 of 12", "28 in 100", "29 in 100"]},
+   {"key": "link", "what": "Still standing after a lost link", "said": ["none was lost", "none: its motors go off after 1.0 s", "607 of 607"]}
+  ],
+  "point": "The flight has made its point if the runs without a lost link shake in less than 5 % of their seconds and the robot stands after the four losses of \"The link\"."
+ }
+}

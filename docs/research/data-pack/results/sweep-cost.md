@@ -1,7 +1,7 @@
 # What a sweep costs the wheels, and whether a rolling tyre makes it cheaper
 
-*Session F13 (2026-12-26). Written by hand from `firmware/scripts/sweep_cost.py` (its numbers: `docs/firmware/figures/sweep-cost-flown.json` and
-`sweep-cost-simulated.json`) and `firmware/scripts/rule13.py`; every quarter sweep of flights 1 to 3, no robot. It continues [restless.md](restless.md)
+*Session F13 (2026-12-26), flight 4 added the same day (F15). Written by hand from `firmware/scripts/sweep_cost.py` (its numbers: `docs/firmware/figures/sweep-cost-flown.json` and
+`sweep-cost-simulated.json`) and `firmware/scripts/rule13.py`; every quarter sweep of flights 1 to 4, no robot. It continues [restless.md](restless.md)
 and [upright.md](upright.md).*
 
 ## The question
@@ -24,8 +24,9 @@ cost is what A + B changed by, brought to 90°; the rolling is the drive wheel's
 | flight 3, law 0, soft (2.6.1) | 14 | 109 (90 to 117) | 1.06 | 113, 107, - |
 | flight 3, law 1, brisk | 18 | **77** (67 to 87) | 0.79 | 89, 80, 65 |
 | flight 3's last start, held out | 10 | 75 (63 to 82) | 0.85 | 69, 96, 64 |
+| **flight 4, law 1, brisk (2.9.0)** | 28 | **96** (86 to 102) | 0.81 | 96 (26 sweeps), -, - |
 
-Three things follow.
+Three things follow from flights 1 to 3; the fourth is flight 4's.
 
 1. **Rolling helps, but only from 2.5 counts a tick on** (3 to 7 cm/s): there a sweep costs a fifth to a third less (65 to 77 where it is 80 to 113).
    Between 1 and 2.5 it saves nothing that can be told from the scatter. That is the owner's "two to four times more easily" seen from the wheels: the
@@ -33,6 +34,10 @@ Three things follow.
 2. **A fast sweep is cheaper than a slow one**: 77 at 132 °/s, 109 to 123 at 84 °/s. Rubber that slides holds less the faster it slides.
 3. **The firmware and the model both took a sweep for dearer than it is.** The law's own tyre says 117 for a brisk quarter turn; the model's robots
    paid 103; the robot paid 77. A law that expects 117 winds its wheels up when it need not, and a wind-up is what makes the body go the wrong way first.
+4. **A sweep from a standing wheel costs 96, not 77.** Flight 4 turned from standing: 26 of its 28 sweeps rolled less than one count a tick, and cost 96
+   (flight 3 in the same column: 89, four sweeps). The 77 was the middle of sweeps that mostly rolled. So **2.9.0 plans a quarter turn 19 of A + B too
+   cheap where the robot stands**, a half turn twice that: the wheels are full before the body is round, and that is part of why half turns to the right are
+   never clean ([F14-LOG](../../../firmware/F14-LOG.md), part 4). The firmware learns the cost from every whole sweep, but begins at 77.
 
 ## What was done with it
 
@@ -69,6 +74,8 @@ wheel still rolls at 10 counts a tick when the turn is asked, and the sweep ends
 
 ## What is not proven
 
+- **Flight 4 answered the first point below: 96, on the same floor.** The model's tyre (0.6 while it slides) was fitted to flight 3's rolling sweeps and
+  is too cheap for a standing one; nothing was changed for it yet.
 - That the robot's sweeps cost 77 on another floor, with another tyre pressure or a lower battery. The firmware learns the cost from every whole sweep;
   what F13 changed is where it begins.
 - The form of the sliding (the square of the speed, least 0.4): two speeds were flown, 84 and 132 °/s.

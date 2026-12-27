@@ -60,11 +60,12 @@ ROOMS = {"f9": None, "landing": LANDING, "flight4": {**LANDING, "behind": 3.65 -
          "edge": {**LANDING, "beside": (0.535, 0.555), "crooked": 3.0, "sides": SIDES}}
 HANDS = os.environ.get("MODEL_HANDS", "his")                           # F13: "his": the robot is raised into its start as the owner raises it (raise_up); "clamp": as until F13
 LIES = 20.0                                                           # deg from upright, on its back, before a start
+LIFTS = 25.0                                                             # deg/s: how fast he tips it up (middle; 2.2 times that in one start of ten)
 LETS = (0.0, 0.15)                                                    # s after the motors came on: his hands let go
 STEADIES = 0.1                                                        # s: ... and no sooner than this after they brought it up
 GIVES_UP = 11.5                                                       # s after the start was asked: the firmware waits 10 s for its moment
-ASKED_LATE = (0.08, 0.2)                                              # s: the app sees it within 6.5 deg in a status line that is so old, and its order takes its time too
-RAISED = ((2.3, 1.0), (0.3, 1.2))                                     # deg from where it then stands, sideways and front to back: where his hands end (middle, scatter)
+ASKED_LATE = (0.3, 0.5)                                               # s after the body came within 6.5 deg: the app's order is there (F15; 0.08 to 0.2 until then, a status line's age)
+RAISED = ((2.3, 1.0), (2.2, 1.2))                                     # deg from where it then stands, sideways and front to back: where his hands end (middle, scatter)
 BOX = {"turn": (0.5, 1.0), "drive": (0.5, 1.0), "bump": (0.5, 1.0)}   # s before and after the moment, as the black box keeps them; start: 2 s; end: 3 s
 ROUND_AB, ROUND_C = 28.0, 48.0                                        # PWM: what the black box keeps of a command
 
@@ -190,18 +191,21 @@ def raised(version: str) -> bool:
 
 
 def raise_up(rng: np.random.Generator, p: dict) -> tuple[tuple[float, float], list[dict]]:
-    """F13: the owner's hands at a start, as the 22 starts of flights 1 to 3 show them (the fast data round the tick the motors came on; data pack
+    """F13 and F15: the owner's hands at a start, as the 28 starts of flights 1 to 4 show them (the fast data round the tick the motors came on; data pack
     results/hands.md). The robot lies on its back, 20 deg from upright. He tips it up at 25 deg/s (55 in one start of ten); the start is asked as it comes within 6.5 deg, and
-    the firmware takes its moment while the body is still coming up. His hands end 0.3 deg beyond upright front to back (scatter 1.2) and 2.3 deg to one
+    the firmware takes its moment while the body is still coming up. His hands end 2.2 deg beyond upright front to back (scatter 1.2) and 2.3 deg to one
     side of where the robot then stands (scatter 1.0; the same side in 18 of 22), and let go LETS s after the motors came on ("let go" is said once a
     wheel turns). Hands that stayed on longer, firm, soft or only damping, wound the model's wheels to their stop in one start in three to six, and all 15
     starts of flights 2 and 3 were whole: what his hands do in the first second is not known from an angle and three wheel speeds. Until F13 the model's robot stood
     within 0.6 and 0.2 deg of its upright, still, and was let go in the tick it was started.
+    F15: fitted to flight 4's six starts as well. Flown, the body goes through its upright and is 0.8 to 1.0 deg beyond it 0.2 to 0.5 s after the motors come on,
+    and the wheel rolls forward to catch it; with F13's hands (ending 0.3 deg beyond, asked 0.08 to 0.2 s after 6.5 deg) it was still behind and rolled a third as
+    far. The campaigns of F13 and F14 were made with those.
     Gives (where it lies: roll, pitch; the scenario's actions: soft hands (dyn.hand), their pushes, the start, the letting go)."""
     hz, damping = float(rng.uniform(2.5, 5.0)), float(rng.uniform(0.6, 1.0))
     stiff, falls = (2 * math.pi * hz) ** 2, (p["side"]["w2r"], p["pitch"]["w2"])
     balance = (p["place"]["roll_balance"], p["place"]["pitch_balance"])
-    rate = float(np.clip(25.0 * math.exp(0.62 * rng.standard_normal()), 12.0, 70.0))   # deg/s: 25 in the middle, 55 in one start of ten
+    rate = float(np.clip(LIFTS * math.exp(0.62 * rng.standard_normal()), 0.48 * LIFTS, 2.8 * LIFTS))   # deg/s: 25 in the middle, 55 in one start of ten
     ends = (balance[0] + float(rng.normal(RAISED[0][0], RAISED[0][1])), balance[1] + float(rng.normal(RAISED[1][0], RAISED[1][1])))
     lies = (ends[0] + float(rng.normal(0.0, 0.5)), balance[1] - LIES)  # sideways it is raised as it lay (flown: 2 deg/s in the last 0.3 s, 4.3 in one start of ten)
     whole, asked = (ends[1] - lies[1]) / rate, (LIES - 6.5) / rate     # s the raise takes; s into it at which the body is within 6.5 deg of its zero front to back

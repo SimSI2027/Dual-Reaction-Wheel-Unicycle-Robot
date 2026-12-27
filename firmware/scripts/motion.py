@@ -339,7 +339,8 @@ def lines_of(rec, every: int = 4, believed: bool = False) -> list[dict]:
               "fly_b": counts[k - every + 1:k + 1, 1].mean() / 20, "drive": counts[k - every + 1:k + 1, 2].mean(), "lost": 0} for k in range(every, len(rec.t), every)]
     for t, name, value in rec.notes.get("sent", []):
         lines.append({"k": "tx", "t": t, "name": name} if value is None else
-                     {"k": "tx", "t": t, "name": name, "hex": (b"\x79\x78\x10" + int(10 * value).to_bytes(2, "big", signed=True) + b"\x00\x0a\x0d").hex().upper()})
+                     {"k": "tx", "t": t, "name": name, "hex": ((b"\x79\x78\x65" + int(value).to_bytes(2, "big", signed=True) if name in ("forward_by", "back_by") else
+                                                                b"\x79\x78\x10" + int(10 * value).to_bytes(2, "big", signed=True)) + b"\x00\x0a\x0d").hex().upper()})
     lines += [{"k": "fn", "t": t, "what": what, "a": a, "b": b} for t, what, a, b in rec.told]
     return sorted(lines, key=lambda x: x["t"])
 
@@ -385,6 +386,8 @@ def flight(rows: list[dict], robots: int) -> dict:
             if r["how"] != "whole":
                 ended["a turn that did not end" if r["how"] == "stuck" else flight_report.REASONS.get(r["reason"], f"reason {r['reason']}") if r["how"] == "stopped" else "its 420 s"] += 1
             for m in r["moves"]:
+                if m["kind"] == "distance":                      # flight 4's laps: flight_report.by_distance has them
+                    continue
                 (turns if m["kind"] == "turn" else drives if m["kind"] == "drive" else curves)[m["laws"][0] if m["kind"] == "turn" else m["laws"][1]].append(m)
         runs[name] = {"robots": len(mine), "whole": sum(r["how"] == "whole" for r in mine), "ended": dict(ended), "seconds": float(np.median([r["seconds"] for r in mine])),
                       "walls": float(np.median([r["walls"] for r in mine])), "walls_all": int(sum(r["walls"] for r in mine)), "legs": float(np.median([r["legs"] for r in mine])), "way_m": float(np.median([r["way_m"] for r in mine]))}

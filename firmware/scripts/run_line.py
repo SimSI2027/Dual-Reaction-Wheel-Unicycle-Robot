@@ -60,6 +60,18 @@ def turn_of(frame: dict) -> float | None:
     return int.from_bytes(raw[3:5], "big", signed=True) / 10.0
 
 
+def distance_of(frame: dict) -> int | None:
+    """How far a frame asks the robot to drive (2.7.0: 79 78 65, then a signed 16-bit number, high byte first), in quarter turns of the drive wheel, plus
+    forward; None: it is no drive by distance."""
+    if frame.get("name") not in ("forward_by", "back_by"):
+        return None
+    try:
+        raw = bytes.fromhex(frame.get("hex", "").replace(" ", ""))
+    except ValueError:
+        return None
+    return int.from_bytes(raw[3:5], "big", signed=True) if len(raw) >= 5 and raw[:3] == b"\x79\x78\x65" else None
+
+
 def runs_of(lines: list[dict]) -> list[tuple[float, float]]:
     out, began = [], None
     for x in lines:

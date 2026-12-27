@@ -1,6 +1,6 @@
 # Why the standing robot is restless, and what the model was missing
 
-*Session F12 (2026-12-25). Written by hand from `firmware/scripts/restless.py`, `turn_room.py --against` and `silk.py`; flights 1 to 3, no robot.
+*Session F12 (2026-12-25), flight 4 added on 2026-12-26 (F15). Written by hand from `firmware/scripts/restless.py`, `turn_room.py --against` and `silk.py`; no robot.
 The run held out is flight 3's last start (`2026-12-25-b`, third run): named before the model was changed, nothing fitted to it.*
 
 ## The idea, and what the data says
@@ -29,10 +29,14 @@ for pitch) explains the believed roll, the reaction wheels' difference and where
 | flight 2 (2.4.0) | +0.60 ± 0.16 | +29 | +0.63 | 279 | +0.30 ± 0.06 | +26.2 |
 | flight 3 (2.6.1) | +1.69 ± 0.23 | +80 | +0.28 | 212 | +0.17 ± 0.06 | +22.0 |
 | the model until F12 (2.6.1) | −0.06 | −7 | +0.01 | 47 | −0.02 | +1.6 |
+| **flight 4 (2.9.0)** | **−0.27 ± 0.04** | **−3 ± 2** | **+0.04** | **24** | **+0.01 ± 0.03** | **+3.9** |
 | **the better model** (2.6.1) | +1.51 | +77 | +0.47 | 179 to 250 | +0.15 | +23.1 |
 | held-out run (15 half seconds) | −0.17 ± 0.97 | +61 ± 22 | +0.11 ± 0.26 | | | |
 
-The ratio of A − B to the roll is 47 in all three flights and 46.5 in the model with the term: the same mechanism. **The sensor's two halves do not
+**On flight 4 it is gone** (442 calm half seconds, 31 quarter turns asked standing): 2.8.0's correction, which 2.9.0 has with the learned upright, works on the
+robot. A quarter turn used to move the drive wheel by 212 to 374 counts; now by 24.
+
+The ratio of A − B to the roll is 47 in flights 1 to 3 and 46.5 in the model with the term: the same mechanism. **The sensor's two halves do not
 fit as `board_config.h` says** (bench day 6 measured that misfit as 2.2° and −0.5°, [turning.md](turning.md); 2.0.3 corrects it). What is left of it
 makes the filter's upright go round with every turn while the accelerometer pulls it back: after a quarter turn the firmware believes about 1° of
 roll and 0.6° of pitch that are not there, drives the reaction wheels apart on it, leans, rolls 3 to 5 cm off its place and comes back. The size
@@ -77,7 +81,16 @@ With the sizes spread as the three days differ (the flight robots as they now ar
 0.29° with 2.7.0 (flown over all three flights: 0.26°), rocking 1.3 (flown 2.1): **the model's sway is the robot's; its drive wheel still rocks
 less than the real one.**
 
+## Flight 4 beside it (2.9.0; nothing fitted to it)
+
+- **What a turn leaves is nothing any more** (the table above).
+- **Of its stands little can be said**: the pattern stands for 2 s between its moves, so only one piece of 4 s is left (sway 0.85°, the wheel goes 1,546
+  counts: the robot was still creeping after a drive). The mean over flights 1 to 3 above stays without it. That it *shakes* while it stands is
+  another measure, in seconds and not in pieces: `scripts/shake.py`, 142 of 863 s ([the flight's report](flight-4-report.md)).
+- **The heading's creep** for a unit of A + B: 0.029 at 0 to 1 count a tick (184 s), 0.062 at 1 to 2.5 (32 s), nothing above (−0.011 and −0.004). At a slow
+  roll it is a third of flight 3's 0.182: that figure came from 30 s, and part of it was the misfit's own turning.
+
 ## What a firmware can do with it
 
-A candidate, 2.8.0, was written, tested and **not chosen for flight 4**: [F12's log](../../../firmware/F12-LOG.md) has what it does, the decision
-by the owner's rule and its figures beside 2.6.1 and 2.7.0.
+A candidate, 2.8.0, was written and tested; [F12's log](../../../firmware/F12-LOG.md) has what it does, the decision by the owner's rule and its figures
+beside 2.6.1 and 2.7.0. 2.9.0, which flew on flight 4, contains it.

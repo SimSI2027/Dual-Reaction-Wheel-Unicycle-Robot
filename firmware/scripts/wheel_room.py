@@ -36,7 +36,7 @@ def stretches() -> dict[str, list[tuple[float, float, float]]]:
     import run_line
 
     out: dict[str, list[tuple[float, float, float]]] = {"a": [], "b": []}
-    for folders in restless.FLIGHTS.values():
+    for folders in (restless.FLIGHTS[name] for name in restless.FITTED):
         for folder in folders:
             if not (restless.INCOMING / folder).is_dir():
                 continue

@@ -44,7 +44,8 @@ sys.path[:0] = [str(ROOT / "firmware" / "tests" / "model"), str(Path(__file__).r
 
 INCOMING = ROOT / "docs" / "research" / "data-pack" / "incoming"
 FLIGHTS = {"flight 1": ("2026-12-24-a", "2026-12-24-b", "2026-12-24-c", "2026-12-24-d", "2026-12-24-e", "2026-12-24-f", "2026-12-24-g"),
-           "flight 2": ("2026-12-24-h", "2026-12-24-i", "2026-12-24-j", "2026-12-24-k"), "flight 3": ("2026-12-25-a", "2026-12-25-b")}
+           "flight 2": ("2026-12-24-h", "2026-12-24-i", "2026-12-24-j", "2026-12-24-k"), "flight 3": ("2026-12-25-a", "2026-12-25-b"), "flight 4": ("2026-12-26-a",)}
+FITTED = ("flight 1", "flight 2", "flight 3")   # the model was fitted to these; flight 4 (2.9.0) stands beside them, and nothing is fitted to it
 HELD_OUT = ("2026-12-25-b", 2)      # flight 3's last start (the third run of the second recording), as F11 held it out
 PIECE = float(os.environ.get("RESTLESS_PIECE", "4"))   # s
 AFTER, BEFORE = 0.5, 0.1            # s: a stand begins so long after a move is over (silk.spans_of: a turn has stood within 5 deg, a drive's last frame is 2 s old) and ends so long before the next order
@@ -492,9 +493,9 @@ def main() -> int:
         if args.held_out or name != "held out":
             out[name] = gather(figs)
             told(name, out[name])
-    everything = [f for name, figs in by_flight.items() if name != "held out" for f in figs]
+    everything = [f for name in FITTED for f in by_flight[name]]
     out["flown, fitted to"] = gather(everything)
-    told("flown, all but the held-out", out["flown, fitted to"])
+    told("flights 1 to 3, fitted to", out["flown, fitted to"])
     out["left of a turn"] = leak_flown()
     for flight, f in out["left of a turn"].items():
         leak_told(flight, f)

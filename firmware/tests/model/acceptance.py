@@ -473,13 +473,48 @@ def judged(check, label: str, runs: list[dict], limits: dict[str, float]) -> Non
         check.say(f"{label}: {sum(r['error'] <= 0.1 + 1e-9 for r in good)} of {len(good)} within 0.1")
 
 
-def over_seeds(fw, check, name: str, cases: list[tuple[str, dict, float, float, dict[str, float]]], seeds=None) -> None:
+# F15: M9 and M11 are judged as rates, as M3, M6, M20 and M22 are. The 95th percentile over 20 sets of noise is the 19th of 20 runs, and that one run moved both
+# limits (2.0 to 2.1 deg, 0.1 to 0.12) without a turn or a stand having got worse. Now every run is held against the limits the tests began with, over
+# RATE_SEEDS sets of noise, and no more runs may miss one than with 2.9.0 plus two standard deviations of the difference. `acceptance.py --rates 2.9.0`
+# measures the reference.
+RATE_SEEDS = range(60)
+M9_OF_290 = 5     # of the 600 turns of M9's ten cases so many miss a limit with 2.9.0
+M11_OF_290 = 12   # of the 120 stands of M11's two cases
+
+
+def missed(run: dict, limits: dict[str, float]) -> list[str]:
+    return [what for what, limit in limits.items() if (run[what] < limit if what == "kept" else run[what] > limit)]
+
+
+def rated(check, label: str, of_290: int, cases: list[tuple], runs: list[list[dict]]) -> int:
+    """Every run through and no reaction wheel above 80, as in judged(); the limits as one rate over all cases. Gives how many runs missed one."""
+    out = 0
+    for (name, _, _, _, limits), found in zip(cases, runs):
+        ended = [r["ended"] for r in found if r["ended"]]
+        check.ok(not ended, f"{name}: {len(ended)} of {len(found)} runs ended: {ended[:1]}")
+        check.ok(max(r["fly"] for r in found) <= 80, f"{name}: a reaction wheel reached {max(r['fly'] for r in found)}")
+        good = [r for r in found if not r["ended"]]
+        beyond = [r for r in good if missed(r, limits)]
+        out += len(beyond)
+        said = [f"{what} {percentile([r[what] for r in good], 0.05 if what == 'kept' else 0.95):.3f} ({limit:g})" for what, limit in limits.items() if good]
+        check.say(f"{name}: {len(beyond)} of {len(good)} miss a limit; 95 % within {', '.join(said)}")
+    of = sum(map(len, runs))
+    allowed = m20_allowed(of_290)
+    check.ok(out <= allowed, f"{label}: {out} of {of} runs miss a limit; 2.9.0 has {of_290}, so {allowed} are allowed")
+    check.said.insert(0, f"{label}: {out} of {of} runs miss a limit (2.9.0: {of_290}, allowed {allowed})")
+    return out
+
+
+def over_seeds(fw, check, name: str, cases: list[tuple[str, dict, float, float, dict[str, float]]], seeds=None, rate: tuple[str, int] | None = None) -> int | None:
     seeds = seeds or SEEDS
     jobs = [(name, seed, worlds.WITH_BELT[0], changes, deg, within) for _, changes, deg, within, _ in cases for seed in seeds]
     with multiprocessing.Pool(initializer=open_library, initargs=(fw.lib._name,)) as pool:
         runs = pool.map(one_seed, jobs, chunksize=1)
+    if rate:
+        return rated(check, *rate, cases, [runs[k * len(seeds):(k + 1) * len(seeds)] for k in range(len(cases))])
     for k, (label, _, _, _, limits) in enumerate(cases):
         judged(check, label, runs[k * len(seeds):(k + 1) * len(seeds)], limits)
+    return None
 
 
 # S17: the heading as the runs of bench day 1 make it (refit.py in S13, S13-LOG step 4): turning meets 11 to 23 % more resistance. That fit is not the model in
@@ -491,23 +526,23 @@ GRIPPY = {"kz": 2.295, "cz": 74.35, "dz": 5.244, "czv": 0.02322, "kyv": -2.117}
 # every burst costs twice the wheel speed, and that is let down at CT-11's 10 units a second (Q41). It was 118 s, which such a turn missed.
 # 2.5.0: 160 (was 154: 154.2 in 19 of 20). The soft turn, the standard from flight 2 on, takes its time.
 FULL_TURN_S = 160.0
-# 2.9.0 (F13, decided and written down in F13-LOG): a full turn under law 0 may end 2.1 deg off, until then 2.0. On floor 2 the 19th of 20 robots ended 2.03 deg
-# off after 74 s of bursts (2.8.0: 1.97): the learning of the sensor's misfit (CT-26) moves single runs by hundredths of a degree, and this limit sat on the
-# figure. A quarter turn keeps 2.0. Flight 4 flies law 1.
-FULL_TURN_OFF = 2.1
 # 2.5.0: a turn of 15 deg has kept 12 of them after 4.5 s (was 2.5 s, "one burst"). The soft turn first sets its wheels as the drive that follows wants
 # them, for 1.4 to 3 s, and then sweeps once: slower, and one movement (F9-LOG; the owner's order: smooth above fast).
 KEPT_S = 4.5
 
 
+M9_CASES = [
+    (f"floor {floor:g}, {degrees} deg", {"floor": floor, "spins": True, "quiet": True}, degrees, within, {"kept": 12.0} if degrees == 15 else {"seconds": within, "error": 2.0})
+    for floor in (1.0, 2.0) for degrees, within in ((15, KEPT_S), (90, 37.0), (-90, 37.0), (360, 118.0 if floor == 1.0 else FULL_TURN_S))] + [
+    (f"fit of S13, floor 2, {degrees} deg", {"floor": 2.0, "spins": True, "quiet": True, "side": GRIPPY}, degrees, FULL_TURN_S, {"seconds": FULL_TURN_S, "error": 2.0}) for degrees in (360, -360)]
+
+
 def m9(fw, check):
     """On the floor that the recorded spins and turns have (world.SPINS), without the slow pushes of S23. With them, and on the tyre's patch, which S23
     fitted to a robot that only stood, a turn is slower and the heading creeps between two bursts of the hold: there it must run through, and the rest
-    is reported."""
-    over_seeds(fw, check, "m9-turn", [
-        (f"floor {floor:g}, {degrees} deg", {"floor": floor, "spins": True, "quiet": True}, degrees, within, {"kept": 12.0} if degrees == 15 else {"seconds": within, "error": FULL_TURN_OFF if degrees == 360 else 2.0})
-        for floor in (1.0, 2.0) for degrees, within in ((15, KEPT_S), (90, 37.0), (-90, 37.0), (360, 118.0 if floor == 1.0 else FULL_TURN_S))] + [
-        (f"fit of S13, floor 2, {degrees} deg", {"floor": 2.0, "spins": True, "quiet": True, "side": GRIPPY}, degrees, FULL_TURN_S, {"seconds": FULL_TURN_S, "error": FULL_TURN_OFF}) for degrees in (360, -360)])   # F14: 2.1 as the other full turns (2.015 in 19 of 20)
+    is reported. F15: 2.0 deg for every turn again, and how many runs miss a limit is judged as a rate against 2.9.0 (RATE_SEEDS)."""
+    judges = worlds.WITH_BELT[0]     # the older drive model only reports: 20 sets of noise are enough there
+    over_seeds(fw, check, "m9-turn", M9_CASES, seeds=RATE_SEEDS if judges else SEEDS, rate=("turns", M9_OF_290))
     measured = Check()
     over_seeds(fw, measured, "m9-turn", [(f"the patch of S23, floor {floor:g}, {degrees} deg", {"floor": floor}, degrees, 46.0, {"seconds": 46.0, "error": 2.0}) for floor in (1.0, 2.0) for degrees in (90, -90)] + [
         ("slow pushes, floor 1, 360 deg", {"floor": 1.0, "spins": True}, 360, 118.0, {"seconds": 118.0, "error": 2.0})])
@@ -544,9 +579,9 @@ def m21(_fw, check):
     check.ok(refused.returncode != 0 and "not for the robot yet" in refused.stderr, "a build for the robot with it is refused")
 
 
-def calm_and_not(fw, check, name: str, limits: dict[str, float], seeds=None) -> None:
+def calm_and_not(fw, check, name: str, limits: dict[str, float], seeds=None, rate: tuple[str, int] | None = None) -> None:
     cases = lambda **more: [(f"balance {b}{', with slow pushes' if not more else ''}", {"roll_balance": b, "roll": b, **more}, 0.0, 0.0, limits) for b in (2.5, 3.6)]  # noqa: E731
-    over_seeds(fw, check, name, cases(quiet=True), seeds)
+    over_seeds(fw, check, name, cases(quiet=True), seeds, rate)
     measured = Check()
     over_seeds(fw, measured, name, cases())
     reported(check, measured, *(f": {what} " for what in limits))
@@ -563,9 +598,21 @@ def m11(fw, check):
     """Quiet, and with the slow pushes reported, as M10. The wheels idle apart, 10 each (control_parts.h, FW_APART, 2.0.1): 10 is where they are to be, so
     what must not happen is that they are clearly beyond it (S23, CD-28; was 10).
 
-    F14: within 0.12 deg in 19 of 20 (was 0.1; 2.9.0 has 0.09, 2.9.1 0.10 and 0.12). The crossing of the slack is gentle for 5 s after a to-and-fro and hard
-    again after: the stand's small rocking is not the same in the two, and its mean moves by hundredths of a degree. Decided as a trade for the shake."""
-    calm_and_not(fw, check, "m11-estimate", {"error": 0.12, "opposed": 12.0})
+    F15: 0.1 deg again (F14 had 0.12, for the 19th of 20 runs), and how many stands miss a limit is judged as a rate against 2.9.0 (RATE_SEEDS). The crossing
+    of the slack is gentle for a while after a to-and-fro and hard again after (2.9.1): the stand's small rocking is not the same in the two."""
+    calm_and_not(fw, check, "m11-estimate", {"error": 0.1, "opposed": 12.0}, RATE_SEEDS if worlds.WITH_BELT[0] else SEEDS, ("stands", M11_OF_290))
+
+
+def rates_of(version: str) -> int:
+    """What M9 and M11 compare with, measured on this PC: `acceptance.py --rates 2.9.0` gives M9_OF_290 and M11_OF_290."""
+    sys.path.insert(0, str(fwcore.FW / "scripts"))
+    import versions
+    fw = fwcore.Firmware(versions.library(version))
+    for name, test in (("M9", m9), ("M11", m11)):
+        check = Check()
+        test(fw, check)
+        print(f"{version} {name}: " + "\n    ".join(check.said + check.failed))
+    return 0
 
 
 def m17(fw, check):
@@ -1328,6 +1375,8 @@ def m20_of(version: str) -> int:
 def main(argv: list[str]) -> int:
     if argv[:1] == ["--m20"]:
         return m20_of(argv[1])
+    if argv[:1] == ["--rates"]:
+        return rates_of(argv[1])
     names = argv or list(TESTS)
     fw = fwcore.Firmware(fwcore.build())
     LIBRARY[0] = fw.lib

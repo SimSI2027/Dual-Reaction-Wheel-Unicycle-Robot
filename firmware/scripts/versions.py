@@ -46,7 +46,7 @@ LAWS = {
     240: (("0 kept", "1 kept, rolling", "2 kept, soft", "3 kept, soft, rolling"), ("0 walk", "1 dash", "2 run, holds its line", "3 run, keeps its speed")),
     250: (("0 soft", "1 brisk", "2 brisk", "3 brisk"), ("0 walk", "1 dash", "2 run, holds its line", "3 run, keeps its speed")),
 }
-FLIGHTS = {230: 1, 240: 2, 250: 3}   # which flight a version was made for: docs/firmware/figures/flight-<n>-predictions.json
+FLIGHTS = {230: 1, 240: 2, 250: 3, 270: 4, 291: 5}   # which flight a version was made for: docs/firmware/figures/flight-<n>-predictions.json (flight 4 has none: FLIGHT-4.md)
 
 
 def laws(version: int | None) -> tuple[tuple[str, ...], tuple[str, ...]]:

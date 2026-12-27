@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """What a quarter sweep costs the reaction wheels, by how fast the tyre rolls meanwhile (F13): flown and simulated. No robot.
 
-    python firmware/scripts/sweep_cost.py                              flights 1 to 3, by flight and turning law
+    python firmware/scripts/sweep_cost.py                              flights 1 to 4, by flight and turning law
     python firmware/scripts/sweep_cost.py --sim --version 2.6.1        simulated flight robots playing flight 3's patterns on the landing (versions.py; "now"; "now:NAME=VALUE")
     python firmware/scripts/sweep_cost.py --json <file>
 
