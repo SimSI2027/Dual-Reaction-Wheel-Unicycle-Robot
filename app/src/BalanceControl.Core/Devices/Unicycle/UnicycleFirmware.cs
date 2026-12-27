@@ -110,6 +110,16 @@ public static class UnicycleFirmware
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedLimits = [new(72, "for 0.5 s"), new(85, "at once")];
     private static readonly IReadOnlyList<FirmwareLimit> OpenLimits = [new(90, "for 1 s"), new(100, "for 0.5 s"), new(110, "at once")];
     private static readonly IReadOnlyList<FirmwareLimit> Open200Limits = [new(60, "for 1 s"), new(72, "for 0.5 s"), new(85, "at once")];
+    private static readonly IReadOnlyList<FirmwareLimit> Open292Limits = [new(110, "for 1 s"), new(120, "for 0.5 s"), new(130, "at once")];
+
+    /// <summary>
+    /// The first open firmware whose reaction wheel stops are 20 higher (firmware-spec SF-3; the owner's decision of 2026-12-27, session F16),
+    /// and with which the app's own limits are <see cref="MoreRoom"/> higher too.
+    /// </summary>
+    public const int FirstWithMoreRoom = 292;
+
+    /// <summary>What <see cref="FirstWithMoreRoom"/> adds to the app's reaction wheel limits.</summary>
+    public const int MoreRoom = 20;
 
     /// <summary>The first open firmware with the reaction wheel limits of F3 (decision CD-22).</summary>
     private const int FirstWithHigherLimits = 201;
@@ -193,7 +203,8 @@ public static class UnicycleFirmware
             DrivesByDistance = open && v[2] >= FirstThatDrivesByDistance,
             HoldsWithoutLink = open && v[2] >= FirstThatHolds,
             CalibrationTime = open ? OpenCalibrationTime : CalibrationTime,
-            WheelLimits = open ? (v[2] >= FirstWithHigherLimits ? OpenLimits : Open200Limits) : known ? ReworkedLimits : [],
+            WheelLimits = open ? (v[2] >= FirstWithMoreRoom ? Open292Limits : v[2] >= FirstWithHigherLimits ? OpenLimits : Open200Limits) : known ? ReworkedLimits : [],
+            WheelRoom = open && v[2] >= FirstWithMoreRoom ? MoreRoom : 0,
             DriveLimits = known ? ReworkedDriveLimits : [],
         };
     }

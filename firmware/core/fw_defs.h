@@ -11,7 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define FW_VERSION          291u   /* 2.9.1, settings page 4. (One digit a part, and the app takes 200 to 299 for the open firmware: the plans' "2.10.0" is this.) */
+#define FW_VERSION          292u   /* 2.9.2, settings page 4. (One digit a part, and the app takes 200 to 299 for the open firmware.) */
 #define TICK_HZ             200u   /* TM-1: one control step per 5 ms */
 #define TICKS_FROM_MS(ms)   ((uint32_t)(ms) / 5u)
 
@@ -93,13 +93,14 @@ typedef enum {
 #define SF2_WARN_MV           22900
 /* SF-3 flywheel speed. */
 /* 2.0.1, decision CD-22 (F3-LOG): from what the motors were measured to do, not from caution. Recorded: 113 units, the holding command a straight
-   line up to there, and at 100 the motors pushed as hard as at 40. The control law asks a wheel for less from 80 on and for nothing more at 95
-   (control.c). Were 85, 72 and 60. */
-#define SF3_FAST              110    /* at once: beyond what the law can reach by itself, and still inside what was recorded */
+   line up to there, and at 100 the motors pushed as hard as at 40. Were 85, 72 and 60.
+   2.9.2 (the owner's decision, F16, 2026-12-27): each stop 20 higher, 110 for 1 s, 120 for 0.5 s, 130 at once (were 90, 100 and 110). The control
+   law asks a wheel for less from 100 on and for nothing more at 115 (control.c). What the motors still do up there: data pack, results/wheels-high.md. */
+#define SF3_FAST              130    /* at once: beyond what the law can reach by itself */
 #define SF3_FAST_TICKS        5
-#define SF3_HIGH              100    /* above where the law stops asking: half a second there is a wheel it no longer holds */
+#define SF3_HIGH              120    /* above where the law stops asking: half a second there is a wheel it no longer holds */
 #define SF3_HIGH_TICKS        100
-#define SF3_LONG              90     /* S7: the control law holds a runaway wheel just below SF3_HIGH */
+#define SF3_LONG              110    /* S7: the control law holds a runaway wheel just below SF3_HIGH */
 #define SF3_LONG_TICKS        200    /* 1 s (owner's decision Q26, 2026-12-16; was 2 s), counted up at or above, down below */
 /* SF-4 flywheel command at its limit. */
 #define SF4_TICKS             60

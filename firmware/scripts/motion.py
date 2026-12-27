@@ -109,7 +109,8 @@ def flight_robot(number: int, floor: float = FLOOR, reach: float = REACH, counts
         patch[0] *= 1.25                                     # A + B where flight 3's cost 77): the half turns that run out of wheel
         p["side"]["patch"] = patch
     elif worse in ("warm", "low"):                           # F14: motors that give less for the same command: warm (0.85), or on a battery at 22.7 V (0.92; room.py
-        less = 0.85 if worse == "warm" else 0.92             # tells the firmware that voltage). The drive's speed and push for a command, the reaction wheels' push and brake
+        less = 0.85 if worse == "warm" else 0.84             # tells the firmware that voltage; F16: 0.84, was 0.92: flown, the wheels gain 8 % less for each volt,
+                                                             # results/wheels-high.md). The drive's speed and push for a command, the reaction wheels' push and brake
         for key in ("kv", "c", "cu"):
             p["pitch"][key] *= less
         for key in ("fa", "fb"):

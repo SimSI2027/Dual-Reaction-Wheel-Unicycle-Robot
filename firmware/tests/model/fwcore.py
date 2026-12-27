@@ -52,6 +52,9 @@ class Firmware:
         self._usb = (ctypes.c_uint8 * 64)()
         self._fast = (ctypes.c_uint8 * 156)()
         self._told = (ctypes.c_int32 * 14)()
+        fade = os.environ.get("MODEL_FLY_FADE", "")          # F16: "80,0.85": reaction wheel motors that give 0.85 of the fitted push from 100 units on (plant_port.c)
+        if fade and hasattr(self.lib, "plant_fly_fade"):
+            self.lib.plant_fly_fade(ctypes.c_double(float(fade.split(",")[0])), ctypes.c_double(float(fade.split(",")[1])))
 
     def power_on(self) -> None:
         self.lib.sim_power_on()

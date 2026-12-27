@@ -14,6 +14,8 @@ Every robot has hands like the owner's (room.raise_up). The classes, one at a ti
   grippy floor     the tyre takes 1.25 times as much of a sweep, as flight 4's floor did (the half turns that run out of wheel)
   turning hands    the hands turn the body at 10 to 30 deg/s as they let go
   lost links       the link is lost three times in a run, for 1.5 to 20 s, one time in three in the first 3 s after the hands
+  weak above 80    F16: the reaction wheels' motors push 15 % less than the fitted line from 100 units on (fading in from 80): nobody has flown there
+  weaker above 80  F16: 40 % less, which is what the 78 recorded ticks between 80 and 113 say (results/wheels-high.md); not in the default classes
 
 What is told, for the table "ready to show" (the owner's targets):
   whole            runs played to their end, of all (target 99 in 100)
@@ -43,8 +45,17 @@ FW = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(FW / "scripts"), str(FW / "tests" / "model"), str(FW / "tests")]
 
 CLASSES = {"plain": {}, "shaky": {"ROBOT_WORSE": "shaky"}, "worn belt": {"ROBOT_WORSE": "slack"}, "low battery": {"ROBOT_WORSE": "low"}, "warm motors": {"ROBOT_WORSE": "warm"},
-           "slippery floor": {"ROBOT_WORSE": "slippery"}, "grippy floor": {"ROBOT_WORSE": "grippy"}, "turning hands": {"ROOM_HANDS_TURN": "1"}, "lost links": {"ROOM_LINK_LOST": "3"}}
+           "slippery floor": {"ROBOT_WORSE": "slippery"}, "grippy floor": {"ROBOT_WORSE": "grippy"}, "turning hands": {"ROOM_HANDS_TURN": "1"}, "lost links": {"ROOM_LINK_LOST": "3"},
+           "weak above 80": {"MODEL_FLY_FADE": "80,0.85"}, "weaker above 80": {"MODEL_FLY_FADE": "80,0.6"}}
 TURNING, HOMING, BUMPED = 32, 16384, 4096
+
+
+def both_full(wheels, full: float) -> bool:
+    """Both reaction wheels at `full` or more for 0.2 s on end: flight 4's half turns that ended with both at 80 (2.9.1 sweeps to 76 a wheel, 2.9.2 to 96)."""
+    if not len(wheels):
+        return False
+    both = (np.abs(np.array(wheels, float)[:, :2]).min(axis=1) >= full).astype(int)
+    return bool(len(both) >= 40 and np.convolve(both, np.ones(40, int), "valid").max() >= 40)
 
 
 def one(job: tuple) -> dict:
@@ -58,6 +69,8 @@ def one(job: tuple) -> dict:
     import shake_sim
 
     room.prepare(library)
+    import scenario
+    scenario.TURN_WHEELS[0] = 100 if entry.startswith("now") or entry >= "2.9.2" else 80    # the app asks for a turn with the wheels up to 100 from 2.9.2 on (F16), up to 80 before
     task = (name, number, "now" if entry.startswith("now") else entry, "flight4")
     rec, place, crooked = room.played(task)
     keep = room.played
@@ -97,6 +110,8 @@ def one(job: tuple) -> dict:
             "half": [(m["deg"] > 0, bool(m["arrived"] and m["took"] <= 3.0)) for m in turned if abs(m["deg"]) == 180],
             "shake": [sum(v[0] for v in shake.values() if isinstance(v, list) and len(v) == 2 and not isinstance(v[0], list)),
                       sum(v[1] for v in shake.values() if isinstance(v, list) and len(v) == 2 and not isinstance(v[0], list))] if shake else [0, 0],
+            "fastest": float(np.abs(np.array(wheels)[:, :2]).max()) if len(wheels) else 0.0,
+            "full": both_full(wheels, 96 if scenario.TURN_WHEELS[0] == 100 else 76),
             "off": longest, "started": bool(runs) and ends - begins >= 4.0,
             "catch": None if not begin else (begin["drive travel"] * rule13.M * 100, begin["quiet after"]),
             "home": (row["from_home_m"], abs(row["faces_deg"])), "links": links}
@@ -120,6 +135,9 @@ def gathered(rows: list[dict]) -> dict:
             "catch_cm": [float(np.median([c[0] for c in catch])), float(np.percentile([c[0] for c in catch], 90)), sum(c[0] < 3.0 for c in catch), len(catch)] if catch else None,
             "quiet": [float(np.median([c[1] for c in catch])), sum(c[1] <= 3.0 for c in catch), len(catch)] if catch else None,
             "home": pair([r["home"][0] <= 0.05 and r["home"][1] <= 2.0 for r in whole]),
+            "pace": {name.split(": ")[-1]: float(np.median([r["seconds"] for r in whole if r["pattern"] == name])) for name in sorted({r["pattern"] for r in whole})},
+            "fastest": [float(np.percentile([r.get("fastest", 0) for r in rows], q)) for q in (50, 90, 100)] if rows else None,
+            "full": pair([r.get("full", False) for r in rows]),
             "home_cm_deg": [float(np.median([r["home"][0] for r in whole]) * 100), float(np.median([r["home"][1] for r in whole]))] if whole else None,
             "links": {what: pair([ok for w, ok, _ in links if w == what]) for what in ("hands", "stand", "drive", "turn", "home", "wall") if any(w == what for w, _, _ in links)},
             "links_all": pair([ok for _, ok, _ in links]), "links_ended": sorted({str(reason) for _, ok, reason in links if not ok})}
@@ -133,6 +151,7 @@ def line(name: str, g: dict) -> str:
         text += f" | catch {g['catch_cm'][0]:.1f} cm (9 in 10 under {g['catch_cm'][1]:.1f}; under 3 cm {share(g['catch_cm'][2:])}), quiet in 3 s {share(g['quiet'][1:])}"
     if g["home_cm_deg"]:
         text += f" | home {share(g['home'])} ({g['home_cm_deg'][0]:.1f} cm, {g['home_cm_deg'][1]:.1f} deg)"
+    text += f" | seconds {', '.join(f'{k} {v:.0f}' for k, v in g.get('pace', {}).items())} | fastest wheel {g['fastest'][0]:.0f}, 9 in 10 under {g['fastest'][1]:.0f}, most {g['fastest'][2]:.0f}; both full in {share(g['full'])}"
     if g["links_all"][1]:
         text += f" | link {share(g['links_all'])}: " + ", ".join(f"{k} {v[0]}/{v[1]}" for k, v in g["links"].items()) + f" ended by {g['links_ended'] or '-'}"
     return text
@@ -143,7 +162,7 @@ def main() -> int:
     parser.add_argument("entries", nargs="+")
     parser.add_argument("--robots", type=int, default=48)
     parser.add_argument("--first", type=int, default=93000)
-    parser.add_argument("--classes", default=",".join(CLASSES))
+    parser.add_argument("--classes", default=",".join(k for k in CLASSES if k != "weaker above 80"))
     parser.add_argument("--patterns", default="")
     parser.add_argument("--json", type=Path)
     args = parser.parse_args()

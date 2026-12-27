@@ -140,12 +140,16 @@ public sealed record BalanceRules
     /// <summary>The same limit while a turn is held: turning is done with the reaction wheels.</summary>
     public int TurnStopWheel { get; init; } = 100;
 
-    /// <summary>The limit in force: the one place the safety controller, the wheel display and every sentence take it from.</summary>
-    public int WheelLimit(bool turning) => turning ? TurnStopWheel : StopWheel;
+    /// <summary>
+    /// The limit in force: the one place the safety controller, the wheel display and every sentence take it from.
+    /// <paramref name="room"/>: what the firmware in the robot adds to it (<see cref="FirmwareInfo.WheelRoom"/>: 20 from the open firmware 2.9.2 on,
+    /// whose own stops are 20 higher by the owner's decision of 2026-12-27).
+    /// </summary>
+    public int WheelLimit(bool turning, int room = 0) => (turning ? TurnStopWheel : StopWheel) + room;
 
     /// <summary>"60", or "100 while turning": faster than this ends the run at once.</summary>
-    public string WheelLimitText(bool turning) =>
-        string.Create(System.Globalization.CultureInfo.CurrentCulture, $"{WheelLimit(turning)}{(turning ? " while turning" : string.Empty)}");
+    public string WheelLimitText(bool turning, int room = 0) =>
+        string.Create(System.Globalization.CultureInfo.CurrentCulture, $"{WheelLimit(turning, room)}{(turning ? " while turning" : string.Empty)}");
 
     /// <summary>The wheel display warns from this speed, or from three quarters of the limit in force when that is lower.</summary>
     public int WarnWheel { get; init; } = 60;

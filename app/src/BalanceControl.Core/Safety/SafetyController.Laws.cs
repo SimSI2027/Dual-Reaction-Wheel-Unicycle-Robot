@@ -58,7 +58,7 @@ public sealed partial class SafetyController
     /// With a turning law that pays a turn from where the reaction wheels are (2.3.0, laws 1 to 3), a turn may be asked for with the wheels
     /// this fast: a drive leaves them wound for the turn that follows. The firmware winds up by itself what is missing.
     /// </summary>
-    internal const int TurnCalmWheelLaws = 80;
+    internal const int TurnCalmWheelLaws = 80; // 2.9.2 on: 100, with the firmware's stops 20 higher (FirmwareInfo.WheelRoom)
 
     private enum BoxStage
     {
@@ -93,7 +93,7 @@ public sealed partial class SafetyController
     private bool LawsLocked => _openFirmware && _firmware is { OpenCommands: true, Laws: true };
 
     /// <summary>The reaction wheel speed below which a turn by angle may be asked for.</summary>
-    private int TurnCalmWheelLocked => LawsLocked && ((_lawInUse >> 4) != 0 || _firmware is { WaitsToStart: true }) ? TurnCalmWheelLaws : CalibrationCalmWheel; // 2.4.0: every law keeps its wheels
+    private int TurnCalmWheelLocked => LawsLocked && ((_lawInUse >> 4) != 0 || _firmware is { WaitsToStart: true }) ? TurnCalmWheelLaws + (_firmware?.WheelRoom ?? 0) : CalibrationCalmWheel; // 2.4.0: every law keeps its wheels
 
     /// <summary>
     /// A direction with a turn in it that the firmware itself drives as a curve (2.3.0, driving laws 1 to 3): it decides how far its

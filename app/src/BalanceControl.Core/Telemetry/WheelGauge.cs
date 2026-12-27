@@ -53,7 +53,7 @@ public sealed record WheelScale
     /// <param name="benchDay">The limit of the bench day setting in force (<see cref="BenchDay.WheelLimit"/>); null while it is off. It only lowers.</param>
     public static WheelScale Flywheels(BalanceRules rules, FirmwareInfo? firmware, bool turning, int? benchDay = null)
     {
-        var stop = Math.Min(rules.WheelLimit(turning), benchDay ?? int.MaxValue);
+        var stop = Math.Min(rules.WheelLimit(turning, firmware?.WheelRoom ?? 0), benchDay ?? int.MaxValue);
         var limits = firmware?.WheelLimits ?? [];
         var byFirmware = limits.Count > 0 && limits[^1].Speed < stop;
         if (byFirmware)

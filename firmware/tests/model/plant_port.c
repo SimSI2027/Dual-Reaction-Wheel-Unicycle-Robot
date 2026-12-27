@@ -112,11 +112,19 @@ static void ring(port_t *w, double opposed_acc)
     w->ring_dq = e * (v * c - (om * om * x + z * om * v) / wd * sn);
 }
 
+/* F16: reaction wheel motors that push less at high speed than the fitted line says (nobody has flown above 92, and the few recorded ticks between 80
+   and 113 gained less than the line: data pack, results/wheels-high.md). From `fade_from` units the push falls, over 20 units, to `fade_share` of the
+   line's. Set before a run (fwcore.py, MODEL_FLY_FADE="80,0.85"); the default is the line as fitted. */
+static double fade_from = 1e9, fade_share = 1.0;
+void plant_fly_fade(double from, double share);
+void plant_fly_fade(double from, double share) { fade_from = from; fade_share = share; }
+
 static double fly(const fly_t *p, double s, double u, bool en, double h, double *acc)
 {
     bool moving = fabs(s) > 1e-9;
     double d = moving ? sign(s) : sign(u), ud = u * d, sp = fabs(s);
     double m = ud >= 0 ? p->kw * max(ud - p->b * sp - p->c, 0) : -p->kb * max(-ud - p->cb, 0);
+    if (ud >= 0 && sp > fade_from) { m *= 1.0 - (1.0 - fade_share) * (sp - fade_from < 20.0 ? (sp - fade_from) / 20.0 : 1.0); }
     double fr = en ? p->f : p->f0;
     if (!en) { m = 0; }
     double a = moving ? m - fr : max(m - fr, 0);

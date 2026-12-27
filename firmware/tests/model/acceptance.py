@@ -182,7 +182,7 @@ def m3(fw, check):
                 above.append(peak_fly(rec) > 40)
                 above.extend(peak_fly(scenario.play(fw, scn, variant=variant, seed=variant + 100 * k)) > 40 for k in range(1, M3_SETS))
             else:
-                check.ok(peak_fly(rec) <= 90, f"plant {variant}, held {held} s: a reaction wheel reached {peak_fly(rec)}")
+                check.ok(peak_fly(rec) <= 110, f"plant {variant}, held {held} s: a reaction wheel reached {peak_fly(rec)}")   # SF-3's first stop (2.9.2: 110; was 90)
             if held == 1.0:
                 wound.append((float(peak_fly(rec)), f"plant {variant}"))
         rec, fly, _ = held_off(fw, "m3-held", variant, 2.0, 3.0)

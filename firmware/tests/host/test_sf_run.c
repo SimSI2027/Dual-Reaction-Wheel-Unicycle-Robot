@@ -97,25 +97,26 @@ static void test_battery(void)
 
 static void test_flywheels(void)
 {
-    /* 2.0.1 (CD-22): 110 at once, 100 for half a second, 90 for a second; the law asks a wheel for less from 80 and for nothing more at 95 */
-    TRIPS_AT(in.fly_a = 110, SF3_FAST_TICKS, REASON_FLY_SPEED);
-    TRIPS_AT(in.fly_b = -110, SF3_FAST_TICKS, REASON_FLY_SPEED);
-    TRIPS_AT(in.fly_a = 100, SF3_HIGH_TICKS, REASON_FLY_SPEED);
-    TRIPS_AT(in.fly_b = -109, SF3_HIGH_TICKS, REASON_FLY_SPEED);
-    NEVER(in.fly_a = 99, SF3_LONG_TICKS - 1); /* longer is the rule below, added in S7 */
-    NEVER((in.fly_a = 99, in.fly_b = -99), SF3_LONG_TICKS - 1);
-    /* S7: held at 90 or more for 1 s (Q26, was 2 s), also when it dips below now and then */
-    TRIPS_AT(in.fly_a = 90, 200, REASON_FLY_SPEED); /* the number itself, not its name */
-    TRIPS_AT(in.fly_a = 90, SF3_LONG_TICKS, REASON_FLY_SPEED);
-    TRIPS_AT(in.fly_b = -99, SF3_LONG_TICKS, REASON_FLY_SPEED);
-    NEVER((in.fly_a = 89, in.fly_b = -89), 3000);
+    /* 2.9.2 (the owner's decision, F16): 130 at once, 120 for half a second, 110 for a second (2.0.1, CD-22: 110, 100 and 90); the law asks a wheel
+       for less from 100 and for nothing more at 115 */
+    TRIPS_AT(in.fly_a = 130, SF3_FAST_TICKS, REASON_FLY_SPEED);
+    TRIPS_AT(in.fly_b = -130, SF3_FAST_TICKS, REASON_FLY_SPEED);
+    TRIPS_AT(in.fly_a = 120, SF3_HIGH_TICKS, REASON_FLY_SPEED);
+    TRIPS_AT(in.fly_b = -129, SF3_HIGH_TICKS, REASON_FLY_SPEED);
+    NEVER(in.fly_a = 119, SF3_LONG_TICKS - 1); /* longer is the rule below, added in S7 */
+    NEVER((in.fly_a = 119, in.fly_b = -119), SF3_LONG_TICKS - 1);
+    /* S7: held at 110 or more for 1 s (Q26, was 2 s), also when it dips below now and then */
+    TRIPS_AT(in.fly_a = 110, 200, REASON_FLY_SPEED); /* the number itself, not its name */
+    TRIPS_AT(in.fly_a = 110, SF3_LONG_TICKS, REASON_FLY_SPEED);
+    TRIPS_AT(in.fly_b = -119, SF3_LONG_TICKS, REASON_FLY_SPEED);
+    NEVER((in.fly_a = 109, in.fly_b = -109), 3000);
     fw_reason_t why = REASON_NONE;
     int n = 0;
     running();
-    while (n < 3000 && why == REASON_NONE) { in.fly_a = n % 10 < 8 ? 92 : 85; why = step(); n++; }
+    while (n < 3000 && why == REASON_NONE) { in.fly_a = n % 10 < 8 ? 112 : 105; why = step(); n++; }
     CHECK(why == REASON_FLY_SPEED && n > 300 && n < 350);
     running(); /* bursts of 0.5 s with as long between them are no runaway: a turn's bursts take a wheel to 70 and more */
-    for (n = 0; n < 4000; n++) { in.fly_a = n % 200 < 100 ? 95 : 60; CHECK_EQ(step(), REASON_NONE); }
+    for (n = 0; n < 4000; n++) { in.fly_a = n % 200 < 100 ? 115 : 80; CHECK_EQ(step(), REASON_NONE); }
     TRIPS_AT(in.cmd_a = 3500, SF4_TICKS, REASON_FLY_CMD);
     TRIPS_AT(in.cmd_b = -3500, SF4_TICKS, REASON_FLY_CMD);
     NEVER((in.cmd_a = 3499, in.cmd_b = -3499), 3000);
@@ -412,7 +413,7 @@ static void test_held_start(void)
     CHECK_EQ(step(), REASON_NONE); CHECK_EQ(run.phase, SF_PHASE_RUNNING);
     CHECK(!sf_run_opposed_bounded(&run)); CHECK_EQ(sf_run_stage(&run), SF_STAGE_FREE);
     in.fly_a = 60; in.fly_b = -60; CHECK_EQ(steps(3000, 0), 0);                   /* running, wheels are SF-3's business: 60 is nothing to it */
-    in.fly_a = 90; in.fly_b = -90; CHECK_EQ(steps(SF3_LONG_TICKS - 1, 0), 0);
+    in.fly_a = 110; in.fly_b = -110; CHECK_EQ(steps(SF3_LONG_TICKS - 1, 0), 0);
     why = REASON_NONE; CHECK_EQ(steps(5, &why), 1); CHECK_EQ(why, REASON_FLY_SPEED);
     held_then_step(40, 0, fall); CHECK_EQ(steps(HELD_FALLS_TICKS, 0), 0);         /* 1.5 deg off is not upright; then the 10 s end it */
     in.roll_cd = 300 + HELD_OFF_CD;

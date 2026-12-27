@@ -60,8 +60,9 @@ internal sealed class UnicycleHealth(BalanceRules rules, DeviceSafetyRules safet
         _b = fast.WheelB ?? 0;
         _lean = rules.Lean(fast.Roll, fast.Pitch, _firmware is { IsReworked: true } f ? new BalanceZeros(f.ZeroRoll, f.ZeroPitch) : null);
         var peak = Math.Max(Math.Abs(_a), Math.Abs(_b));
-        _runaway = peak >= (_runaway ? rules.StopWheel * RunawayOver : rules.StopWheel);
-        _restartNeeded |= peak >= rules.RestartWheel;
+        var room = _firmware?.WheelRoom ?? 0; // 2.9.2 on: its stops, and so these two, are 20 higher (the owner's decision of 2026-12-27)
+        _runaway = peak >= (_runaway ? (rules.StopWheel + room) * RunawayOver : rules.StopWheel + room);
+        _restartNeeded |= peak >= rules.RestartWheel + room;
         if (peak > rules.StillWheel || Math.Abs(fast.Gyro) > rules.StillWheel)
         {
             _turnedAt = now;

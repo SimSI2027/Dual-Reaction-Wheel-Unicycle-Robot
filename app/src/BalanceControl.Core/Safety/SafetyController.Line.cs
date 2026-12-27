@@ -150,9 +150,9 @@ public sealed partial class SafetyController
         {
             var turning = _current.Steering != 0 || TurningLocked();
             var (a, b) = (Math.Abs(frame.FlyA), Math.Abs(frame.FlyB));
-            if (Math.Max(a, b) > rules.WheelLimit(turning))
+            if (Math.Max(a, b) > rules.WheelLimit(turning, _firmware?.WheelRoom ?? 0))
             {
-                TripRunLocked("Reaction wheel too fast", string.Create(CultureInfo.InvariantCulture, $"The reaction wheels read {frame.FlyA:0} and {frame.FlyB:0} in the fast data; the app stops above {rules.WheelLimitText(turning)}."));
+                TripRunLocked("Reaction wheel too fast", string.Create(CultureInfo.InvariantCulture, $"The reaction wheels read {frame.FlyA:0} and {frame.FlyB:0} in the fast data; the app stops above {rules.WheelLimitText(turning, _firmware?.WheelRoom ?? 0)}."));
             }
             else if (snapshot.ZerosInUse is { } zero
                 && Math.Max(Math.Abs(Devices.BalanceRules.AngleChange(frame.Roll, zero.Roll)), Math.Abs(Devices.BalanceRules.AngleChange(frame.Pitch, zero.Pitch))) is var lean && lean > rules.StopLean)

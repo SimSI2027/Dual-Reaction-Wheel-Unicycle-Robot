@@ -54,7 +54,7 @@
 #define STEER_ROLLING   6.0f    /* ... and every count a tick the wheel rolls, at first (4) ... */
 #define STEER_ROLLING_MOST 11.0f
 #define STEER_LEARN     1.0f    /* ... then learned */
-#define STEER_WHEEL     66.0f   /* a wheel faster than this is let down again ... (2.1.1, Q63: as far as a turn winds them; with 45 a drive of 2 s had used them up
+#define STEER_WHEEL     (66.0f + ROOM_DRIVE)   /* a wheel faster than this is let down again ... (2.1.1, Q63: as far as a turn winds them; with 45 a drive of 2 s had used them up
                                    after 1.6 s and swung by 8.6 deg in the middle, with 62 by 3.1) */
 #define STEER_BACK      8.0f    /* ... 1/s */
 #define BURST_TICKS     200     /* 1 s: longer than any burst that works */
@@ -67,8 +67,24 @@
 #define BLEED_DONE      10.0f   /* |A + B|: 5 each */
 #define HOLD_IN_VAIN    0.3f    /* a burst of the hold that turns the body by less than this share of what it was to: hands or the floor keep it, let it be */
 #define HOLD_DRIVING    2.5f    /* driving, the heading may be off by this much more: the wheel rolls along a slight arc */
+/* 2.9.2 (F16): the reaction wheels' stops are 20 higher (SF-3: 110 for 1 s, 120 for 0.5 s, 130 at once), and the law uses that room: under the turning laws
+   1 to 3 a sweep, a wind-up and what a turn may leave in the wheels reach ROOM_MORE units a wheel further, and under the driving laws 1 to 3 a drive
+   steers, sets out and counts its wheels as spent DRIVE_MORE further. Between where a sweep stops (96) and SF-3's first stop (110 for 1 s) the balance has
+   what it had: control.c asks a wheel for less from 100 on and for nothing more at 115. The law 0 of each is as it was. */
+#ifndef ROOM_MORE
+#define ROOM_MORE       0.0f
+#endif
+#ifndef DRIVE_MORE
+#define DRIVE_MORE      0.0f
+#endif
+#define ROOM_TURN       (variant_turn() != 0u ? ROOM_MORE : 0.0f)
+#define ROOM_DRIVE      (variant_drive() != 0u ? DRIVE_MORE : 0.0f)
+#ifndef READY_MORE
+#define READY_MORE      DRIVE_MORE
+#endif
+#define ROOM_READY      (variant_drive() != 0u ? READY_MORE : 0.0f)
 #ifndef WHEEL_ROOM
-#define WHEEL_ROOM      (variant_turn() != 0u ? 80.0f : 76.0f)   /* a burst ends when one wheel gets here: the rest up to 80, where control.c begins to hold a wheel back, and to 90, where SF-3 counts, is for
+#define WHEEL_ROOM      (variant_turn() != 0u ? 80.0f + ROOM_MORE : 76.0f)   /* a burst ends when one wheel gets here: the rest up to 80, where control.c begins to hold a wheel back, and to 90, where SF-3 counts, is for
                                    the balance (2.0.1: 70, was 54 of 58; 2.1.1: 76, see SW_ROOM) */
 #endif
 #define OPPOSED_READY   (24.0f + FW_APART)   /* |A - B| a burst may start from: 12 each more than they idle at */
@@ -124,7 +140,7 @@
 #define SW_LET          160.0f  /* ... and letting down */
 #define SW_HOLDS        0.75f   /* ... and of what this floor holds only this share: faster, and the body slides */
 #ifndef SW_WINDMOST
-#define SW_WINDMOST     (variant_turn() != 0u ? 140.0f : 124.0f)  /* A + B to either side: 62 each */
+#define SW_WINDMOST     (variant_turn() != 0u ? 140.0f + 2.0f * ROOM_MORE : 124.0f)  /* A + B to either side: 62 each */
 #endif
 #define SW_APART        4.0f    /* A + B kept free next to what the balance needs apart */
 #define SW_SPARE        24.0f   /* A + B more than a sweep costs, when it has to be wound up for anyway (2.5.0) */
@@ -138,11 +154,11 @@
 #define SW_FOLLOW       8.0f    /* 1/s */
 #define SW_TRACK        12.0f   /* 1/s: the wheels' common speed follows its plan */
 #ifndef SW_ROOM
-#define SW_ROOM         (variant_turn() != 0u ? 76.0f : 70.0f)   /* a sweep stops in time for no wheel to pass this ... (2.1.0: 64. With 70, and 76 below, 79 of 96 quarter turns of the bench robots are one
+#define SW_ROOM         (variant_turn() != 0u ? 76.0f + ROOM_MORE : 70.0f)   /* a sweep stops in time for no wheel to pass this ... (2.1.0: 64. With 70, and 76 below, 79 of 96 quarter turns of the bench robots are one
                                    sweep and not 57, and of 7000 robots on half the grip and of 12,000 pushed while they turn no more are stopped: F5-LOG) */
 #endif
 #ifndef SW_CEIL
-#define SW_CEIL         (variant_turn() != 0u ? 80.0f : 76.0f)   /* ... and near this (WHEEL_ROOM) a wheel pushes no harder: the tyre stops the body */
+#define SW_CEIL         (variant_turn() != 0u ? 80.0f + ROOM_MORE : 76.0f)   /* ... and near this (WHEEL_ROOM) a wheel pushes no harder: the tyre stops the body */
 #endif
 #define SW_CEILK        40.0f   /* 1/s */
 #define SW_CEILMILD     8.0f    /* 1/s: the same when it is not sweeping */
@@ -206,21 +222,21 @@ static const float CURVE_RATE[DRIVE_VARIANTS] = {0.0f, 20.0f, 30.0f, 30.0f}; /* 
 #define CURVE_ROOM      8.0f    /* units below STEER_WHEEL from which a curve turns no further */
 #define LET_GO          8.0f    /* deg: the run that keeps its speed (drive variant 3) lets the heading go beyond this once its wheels are used up, and says so */
 #define LET_DOWN        12.0f   /* units/s2: ... and lets its wheels down no faster than this while they are below LET_MOST: letting them down turns the body too */
-#define LET_MOST        78.0f
+#define LET_MOST        (78.0f + ROOM_DRIVE)
 #ifndef KEEP_MOST
-#define KEEP_MOST       116.0f  /* A + B a turn that keeps its wheels may leave in them: 58 each */
+#define KEEP_MOST       (116.0f + 2.0f * ROOM_TURN)  /* A + B a turn that keeps its wheels may leave in them: 58 each (2.9.2, laws 1 to 3: 78) */
 #endif
 #define KEEP_TRIMS      50.0f   /* A + B: so much of them a trim may use for the last degrees */
 #define KEEP_GIVES      4.0f    /* deg off at which the heading hold takes over, with its bursts, and lets them down */
-#define READY_OVER      10.0f   /* A + B the way a drive will wind it further: from this on the drive lets them down first (2.6.0; until then from 40 a wheel) ... */
-#define READY_TO        -10.0f   /* ... to this ... */
+#define READY_OVER      (10.0f + 2.0f * ROOM_READY)   /* A + B the way a drive will wind it further: from this on the drive lets them down first (2.6.0; until then from 40 a wheel) ... */
+#define READY_TO        (-10.0f + 2.0f * ROOM_READY)   /* ... to this ... */
 #define READY_PACE      35.0f   /* ... at so many units a second at most, coming on and going off within READY_RAMP. (2.6.1. 2.6.0 made them ready as fast as the
                                    tyre holds, 85 in 0.06 s, as a turn winds: the body twisted at 100 to 120 deg/s2 for that second, and a drive's beginning
                                    was rougher than 2.5.0's, 110 against 86 deg/s2 in the room's run 2. At this pace it is 93, and one dash in ten waits
                                    1.5 s for it, not 1.2.) */
 #define READY_RAMP      0.2f    /* s */
-#define READY_DEEP      55.0f   /* ... and wheels deeper than this on the other side ... */
-#define READY_DEEP_TO   40.0f   /* ... up to this ... */
+#define READY_DEEP      (55.0f + 2.0f * ROOM_DRIVE)   /* ... and wheels deeper than this on the other side ... */
+#define READY_DEEP_TO   (40.0f + 2.0f * ROOM_DRIVE)   /* ... up to this ... */
 #define READY_CALM      3.0f    /* counts a tick: a wheel that rocks no faster than this stands (until 2.5.0: 1; after the catch it rocks at 1 to 2, and the first
                                    dash of a run was never made ready) */
 #define READY_TICKS_MOST 600    /* ... for 3 s at most */
@@ -228,7 +244,7 @@ static const float CURVE_RATE[DRIVE_VARIANTS] = {0.0f, 20.0f, 30.0f, 30.0f}; /* 
                                    than the model's speeds them up by 40 units/s2 while this law believes it lets them down by 12 (F7) */
 #define LET_OVER        4.0f
 #define FULL_ROOM       6.0f    /* units below the most a drive winds its wheels from which they are held there firmly (turn_full) */
-#define LET_WHEEL       50.0f   /* ... and winds them no further than this: a wheel near 80 has no push left that way, the balance sideways then brakes the other
+#define LET_WHEEL       (50.0f + ROOM_DRIVE)   /* ... and winds them no further than this: a wheel near 80 has no push left that way, the balance sideways then brakes the other
                                    one alone, and that turns the body: it spun round at 0.3 m/s (F7, 3 of 96 simulated flights) */
 #define SPENT_BRAKES    10.0f   /* counts a tick per s: how a drive stops (control.c's DR_DOWN) */
 #define SPENT_ROOM      4.0f    /* units a wheel keeps below STEER_WHEEL after that stop */
@@ -270,7 +286,7 @@ static const float CURVE_RATE[DRIVE_VARIANTS] = {0.0f, 20.0f, 30.0f, 30.0f}; /* 
 #ifndef TRIM_MOST
 #define TRIM_MOST       30.0f   /* 2.6.0: A + B, either way, beyond which a standing trim speeds the wheels up no further */
 #endif
-#define CALM_MOST       75.0f   /* 2.6.0: A + B, either way, beyond which standing wheels are let down */
+#define CALM_MOST       (75.0f + 2.0f * ROOM_TURN)   /* 2.6.0: A + B, either way, beyond which standing wheels are let down */
 #define CALM_LETS       16.0f   /* ... by so many units a second */
 #define COURSE_AGAIN    600     /* ticks: after a sweep of its own that did not arrive it waits so long, and twice as long after each further one (up to 48 s) */
 #define OWN_VAIN        0.2f    /* a sweep of its own that turned the body by less than this share of what was asked did nothing: hands hold it, or a floor

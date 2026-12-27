@@ -92,8 +92,10 @@ PROGRAMS = ["app/main.c", "boot/boot_main.c"]  # bench/main.c is run with open v
 R1_EXPECTED = {
     "2026-12-13-u9b-00": (1, 0.345),    # tipping when the motors came on: it lay at 15 deg after 0.345 s. 2.0.0 called it held at 0.145 s, by a wheel at
                                         # 60; 2.0.1 asks whether the body's motion accounts for the wheels' speed, and here it does: a fall, not hands (CD-22)
-    "2026-12-13-u10-4-00": (3, 15.00),  # the held spin of the stock program, both wheels up to 112: 2.0.1's limits end it at 110, 0.4 s later than 60 for 1 s did
 }
+# Until 2.9.1 "2026-12-13-u10-4-00" was in this list with reason 3 at 15.00 s: the held spin of the stock program, both wheels up to 112, which 2.0.1's
+# limits ended at 110. 2.9.2 (the owner's decision, F16: 110 for 1 s, 120 for 0.5 s, 130 at once) does not end it: its wheels were at 110 or more for
+# under a second. test_sf_run.c holds the three stops by their numbers.
 # Until 2.1.1 four held starts were in this list with reason 11 (2026-12-14-s4-00, -01 and -07 after 0.2 to 0.5 s, 2026-12-16-a-00 after 0.57 s): hands
 # on the robot ended the start. 2.2.0 ends no start for hands (SF-14, F6): the replay takes a recorded run as one past its start, and these four
 # run through. Their wheels reached 60 to 65 before the app or the old program ended them; SF-3's limits are above that.

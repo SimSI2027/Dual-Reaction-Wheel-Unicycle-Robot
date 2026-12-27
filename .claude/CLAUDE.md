@@ -176,6 +176,13 @@ are about the bike; for the unicycle:
   experimental; the checklist says "clear floor, doors closed, stairs blocked". **50 readings a second** are offered for the flight day after a test of the link (60 s, armed, lying still); not clean, or worse in a run: 25, by itself.
   **Lost data ends no run**: with a firmware from 2.2.0 on (it stops by itself 1.0 s after the last frame it hears; 2.9.1 holds its place instead, and switches off after 63 s) a late or garbled status line and a slow write are waited out; 1.0 s without any sign of the robot is a lost link and stops the run (decision 62).
   **No video** (the owner, 2026-12-25): no flight plan asks for one, now or later. **No tape** (the owner, 2026-12-26: "there is no tape. do not ask for tape again"): no plan, checklist or voice asks for one; the place comes from the robot's own count.
+- **The run "The link"** (flight 5, `TestPattern.Flight5TheLink`; approved by the owner, 2026-12-27, order F16): in this one flight pattern the app may close its own Bluetooth link four
+  times, for 5, 8, 5 and 5 s (standing, in the middle of a drive by distance, as a quarter turn is asked for, on the way home), and sends nothing meanwhile. Only on a day whose sentence
+  was typed, only after a version 2.9.1 or later was read in the same connection, only while the robot is in the run. A stop pressed in such a gap ends the waiting at once, is kept and
+  is the first frame of the next connection; until then **the power switch is the stop**, and the owner stands next to it. No other pattern and no button drops the link.
+- **The reaction wheels' stops are 20 higher from firmware 2.9.2 on** (the owner's decision, 2026-12-27, order F16): the firmware stops at 110 for 1 s, 120 for 0.5 s and 130 at once
+  (until 2.9.1: 90, 100 and 110; SF-3). The app's limits follow, only after such a version was read in the same connection: it ends a run above 120 (with an older firmware above 100, as
+  ever), and a flight pattern may ask for a turn with the reaction wheels up to 100 (80). Every other stop stays as it is.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
   one by one, logged; arming needs a deliberate key press. `TestConductor` never gets the `SafetyController`.

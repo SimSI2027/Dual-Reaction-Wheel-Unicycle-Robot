@@ -136,9 +136,10 @@ static const float CALM[CALM_TAPS] = {0.0625f, 0.125f, 0.1875f, 0.25f, 0.1875f, 
 #ifndef START_PITCH
 #define START_PITCH       1.0f        /* deg from the zero that the pitch trim may begin at */
 #endif
-#define WHEEL_FULL        80.0f       /* from here a wheel is asked for less and less ... */
-#define WHEEL_END         95.0f       /* ... and here for no more: a fall that is lost must not race it. CD-22: from what the motors were measured to do
-                                         (were 58 and 70); 15 below SF-3's 110, because a wheel under a full push gains 5 to 9 units while the law lets go */
+#define WHEEL_FULL        100.0f      /* from here a wheel is asked for less and less ... */
+#define WHEEL_END         115.0f      /* ... and here for no more: a fall that is lost must not race it. CD-22: from what the motors were measured to do
+                                         (were 58 and 70, then 80 and 95). 2.9.2: 20 higher with SF-3's stops; 15 below its 130, because a wheel under a
+                                         full push gains 5 to 9 units while the law lets go */
 #define APART_RAMP        20.0f       /* units a second */
 #define REST_SPEED        0.3f        /* units: slower, a wheel has no direction of its own */
 #define REST_TURN         5.0f        /* units/s2 a wheel at rest must be asked for the other way before its motor is turned round */
@@ -678,11 +679,14 @@ static void come_home(view_t *v)
 #define GO_SHORT          100.0f      /* counts: so near its end the stick is let go */
 #define GO_MOST           6000        /* ticks (30 s): an order that has not ended by then is over */
 #define GO_TRIES          4           /* so often it goes on after its reaction wheels were spent on the way */
+#ifndef GO_MORE
+#define GO_MORE           0.0f        /* 2.9.2 (F16): under the driving laws 1 to 3 both are so many units a wheel higher: the wheels' stops are 20 higher (control_turn.c, ROOM_MORE) */
+#endif
 #ifndef GO_FROM
-#define GO_FROM           55.0f       /* A + B, either way: with more than this a drive by distance does not set out, and does not go on after spent wheels ... */
+#define GO_FROM           (variant.drive != 0u ? 55.0f + 2.0f * GO_MORE : 55.0f)       /* A + B, either way: with more than this a drive by distance does not set out, and does not go on after spent wheels ... */
 #endif
 #ifndef GO_READY
-#define GO_READY          30.0f       /* ... until they are let down to this, standing ... */
+#define GO_READY          (variant.drive != 0u ? 30.0f + 2.0f * GO_MORE : 30.0f)       /* ... until they are let down to this, standing ... */
 #endif
 #ifndef GO_LETS
 #define GO_LETS           800         /* ... for so many ticks at most (4 s) */

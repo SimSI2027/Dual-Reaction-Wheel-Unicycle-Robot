@@ -64,6 +64,16 @@ public sealed class WheelGaugeTests
         var open201 = WheelScale.Flywheels(Rules, Uni.ReadFirmware(UnicycleProfile.Page(300, 100, 201, 0, 0)), turning: false);
         Assert.Equal([90, 100, 110], open201.Firmware.Select(f => f.Speed));
         Assert.Equal("Warning from 60, the app stops above 100. Firmware: 90 for 1 s, 100 for 0.5 s, 110 at once.", open201.Legend);
+
+        // 2.9.2 (the owner's decision of 2026-12-27): every stop 20 higher, the firmware's three and the app's own.
+        var open291 = WheelScale.Flywheels(Rules, Uni.ReadFirmware(UnicycleProfile.Page(300, 100, 291, 0, 0)), turning: false);
+        Assert.Equal([90, 100, 110], open291.Firmware.Select(f => f.Speed));
+        Assert.Equal(100, open291.Stop);
+        var open292 = WheelScale.Flywheels(Rules, Uni.ReadFirmware(UnicycleProfile.Page(300, 100, 292, 0, 0)), turning: false);
+        Assert.Equal([110, 120, 130], open292.Firmware.Select(f => f.Speed));
+        Assert.Equal("Warning from 60, the app stops above 120. Firmware: 110 for 1 s, 120 for 0.5 s, 130 at once.", open292.Legend);
+        Assert.Equal(WheelBand.Warning, open292.Classify(119));
+        Assert.Equal(WheelBand.Limit, open292.Classify(120));
     }
 
     [Fact]

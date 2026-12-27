@@ -243,6 +243,32 @@ public sealed class Flight4Tests
         Assert.Equal(what == "wheel" ? "Reaction wheel too fast" : "Leaning too far", rig.Safety.Status.Alert?.Title);
     }
 
+    /// <summary>
+    /// The owner's decision of 2026-12-27 (F16): the reaction wheels' stops go up by 20, and the app's limits follow. From 2.9.2 on the firmware
+    /// stops at 110 for 1 s, 120 for 0.5 s and 130 at once, and the app above 120; with an older firmware the app stops above 100 as ever.
+    /// </summary>
+    [Theory]
+    [InlineData(291, 100, true)]
+    [InlineData(291, 105, false)]
+    [InlineData(292, 105, true)]
+    [InlineData(292, 120, true)]
+    [InlineData(292, 121, false)]
+    public void From_292_on_the_apps_wheel_stop_is_20_higher_as_the_firmwares_are(int version, int wheel, bool goesOn)
+    {
+        using var rig = Running(version, Stand(60));
+        rig.Idle(3000);
+        rig.LineUnheard = true;
+        rig.Idle(2000);
+        Assert.True(rig.Safety.Status.IsRunning);
+        rig.WheelA = wheel;
+        rig.Idle(200);
+        Assert.Equal(goesOn, rig.Safety.Status.IsRunning);
+        if (!goesOn)
+        {
+            Assert.Equal("Reaction wheel too fast", rig.Safety.Status.Alert?.Title);
+        }
+    }
+
     [Fact]
     public void A_second_without_any_sign_of_the_robot_is_a_lost_link()
     {

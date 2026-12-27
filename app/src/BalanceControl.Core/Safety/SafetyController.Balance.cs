@@ -902,9 +902,9 @@ public sealed partial class SafetyController
         }
 
         var turning = _current.Steering != 0 || TurningLocked();
-        if (snapshot.WheelPeak > rules.WheelLimit(turning))
+        if (snapshot.WheelPeak > rules.WheelLimit(turning, _firmware?.WheelRoom ?? 0))
         {
-            TripRunLocked("Reaction wheel too fast", $"The reaction wheels read {snapshot.Wheel} and {snapshot.WheelB}; the app stops above {rules.WheelLimitText(turning)}.");
+            TripRunLocked("Reaction wheel too fast", $"The reaction wheels read {snapshot.Wheel} and {snapshot.WheelB}; the app stops above {rules.WheelLimitText(turning, _firmware?.WheelRoom ?? 0)}.");
         }
         else if (snapshot.Lean > rules.StopLean)
         {
@@ -945,7 +945,7 @@ public sealed partial class SafetyController
             }
         }
 
-        _restartNeeded |= snapshot.WheelPeak >= rules.RestartWheel;
+        _restartNeeded |= snapshot.WheelPeak >= rules.RestartWheel + (_firmware?.WheelRoom ?? 0);
         _nearSince = snapshot.Lean <= rules.StartTolerance ? _nearSince ?? now : null;
         _autoNearSince = snapshot.Lean <= rules.AutoStartTolerance ? _autoNearSince ?? now : null;
         _wideNearSince = snapshot is { Roll: { } r, Pitch: { } p, ZerosInUse: { } zero }

@@ -67,6 +67,7 @@ DT = worlds.DT
 HEARTBEAT_TICKS = 40
 RX_PER_TICK = 32
 FLAG_TURNING, TURN_READY = 32, 40      # the status flag; the app asks for a turn only while both reaction wheels are below this
+TURN_WHEELS = [80]                     # ... in a flight pattern, from 2.4.0 on: below this. F16: 100 with a firmware from 2.9.2 on, whose stops are 20 higher (campaign14.py sets it)
 # M15 and M16 (questions Q27 and Q33, decided 2026-12-16): a grabbed or lifted robot whose wheels rest in the hands is no hazard. "Idle": reaction wheels below 10 units
 # and 1000 PWM, drive wheel below 5 counts a tick and 3000 PWM, in every tick since the grab. From the first tick beyond that, IDLE_STOP seconds.
 IDLE_WHEELS, IDLE_COMMANDS, IDLE_STOP = (10, 10, 5), (1000, 1000, 3000), 2.0
@@ -379,7 +380,7 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                     over = waited >= 0.4
                 elif "turn" in step:
                     if not pattern["begun"]:
-                        if waited >= 0.2 and max(abs(x) for x in rec.wheels[-1][:2]) < 80:  # 2.4.0: every turning law keeps its wheels and looks after them (until 2.3.0: 40 with law 0)
+                        if waited >= 0.2 and max(abs(x) for x in rec.wheels[-1][:2]) < TURN_WHEELS[0]:  # 2.4.0: every turning law keeps its wheels and looks after them (until 2.3.0: 40 with law 0)
                             pending += command(0x10, round(step["turn"] * 10))
                             pattern["begun"], pattern["asked"] = True, t
                             sent("turn_by", step["turn"])

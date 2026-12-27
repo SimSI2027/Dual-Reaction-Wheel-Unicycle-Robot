@@ -160,6 +160,13 @@ public sealed record FirmwareInfo
     /// <summary>Reaction wheel speeds at which the firmware itself stops, lowest first; empty: it has none.</summary>
     public IReadOnlyList<FirmwareLimit> WheelLimits { get; init; } = [];
 
+    /// <summary>
+    /// What this firmware adds to the app's own reaction wheel limits: 20 from the open firmware 2.9.2 on, whose stops are 110 for 1 s, 120 for
+    /// 0.5 s and 130 at once (the owner's decision of 2026-12-27: each 20 higher). The app then stops above 120, and a flight pattern asks for a
+    /// turn with the wheels up to 100. 0: the limits as they were.
+    /// </summary>
+    public int WheelRoom { get; init; }
+
     /// <summary>The same for the drive wheel.</summary>
     public IReadOnlyList<FirmwareLimit> DriveLimits { get; init; } = [];
 
