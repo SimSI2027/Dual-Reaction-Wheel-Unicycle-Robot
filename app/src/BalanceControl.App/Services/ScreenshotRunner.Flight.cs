@@ -90,6 +90,11 @@ public sealed partial class ScreenshotRunner
                     continue;
                 }
 
+                if (cue.Text.Contains("once more", StringComparison.Ordinal))
+                {
+                    unicycle.SetBattery(22.95); // the shows go round until the battery no longer arms: one is enough to see it
+                }
+
                 await words.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"{cue.At,7:0.0} s  {++shot:000}  {cue.Text}"));
                 await Capture($"{shot:000}", settle: false);
             }

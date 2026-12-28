@@ -509,8 +509,8 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>What a flight that runs itself flies, in this order (docs/firmware/FLIGHT-7.md): the spins, out and back faster, the turns, the three shows. Each ends at home.</summary>
     public static IReadOnlyList<TestPattern> FlightDay { get; } = [Flight7TenSpinsLeft, Flight7TenSpinsRight, Flight7OutAndBackFaster, Flight7TurnsTheSameWay, .. Shows];
 
-    /// <summary>Flown after them while the battery is good: the shows, twice more.</summary>
-    public static IReadOnlyList<TestPattern> FlightDayAgain { get; } = [.. Shows, .. Shows];
+    /// <summary>Flown after them until the battery no longer arms (the owner's order for flight 7, 2026-12-28): the shows, round after round; more rounds than one battery has.</summary>
+    public static IReadOnlyList<TestPattern> FlightDayAgain { get; } = [.. Enumerable.Repeat(Shows, 15).SelectMany(shows => shows)];
 
     /// <summary>
     /// What "Fly the day" flies from the chosen pattern on, and what after it if the battery is good: the day's list, flight 5's, flight 4's, or flight 3's
@@ -550,7 +550,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
         return (rest.Count > 0 ? rest : FlightDay, FlightDayAgain);
     }
 
-    /// <summary>Volts at rest above which a flight flies the runs after its list.</summary>
+    /// <summary>Volts at rest above which a flight flies the runs after its list. The shows ask only for a battery that arms.</summary>
     public const double AgainFrom = 23.8;
 
     /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then flight 5's four, flight 4's five, flight 3's, flight 2's four and the single ones of flight 1.</summary>

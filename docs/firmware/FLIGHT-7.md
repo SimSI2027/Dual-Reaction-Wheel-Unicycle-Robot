@@ -23,8 +23,8 @@ One sentence approves the day, the write of 3.0.0 and every run below. It is typ
 | 6 | **Show: the eight** | a figure of eight of two squares of 26 cm | 96 s; 53 |
 | 7 | **Show: the dance** | a step forward and back and a quarter turn, four times round; a pirouette and a bow | 92 s; 60 |
 
-Then, while the battery reads more than 23.8 V after the seven: **the three shows twice more**, by themselves. After that, for as long as the app still arms (23.1 V): choose a show
-in the list and click "Fly the day": it flies that one alone. A run that breaks off is not flown again. About 15 minutes on its wheels for the seven. **Start each run with a metre of floor clear ahead and half a metre to each side.**
+Then, by themselves and round after round, **the three shows again until the battery no longer arms (23.1 V) or he presses Space** (his order of the day; before it: twice more above 23.8 V).
+Once "the eight" broke off, the later rounds go without it. A show chosen in the list and "Fly the day": it flies that one alone. A run that breaks off is not flown again. About 15 minutes on its wheels for the seven. **Start each run with a metre of floor clear ahead and half a metre to each side.**
 
 **After ten spins: the arrow keys.** The robot stands and the app says "Ten turns. Left and right arrow until it faces as at the start, then the up arrow." Each press of the left or
 right arrow turns it by 5°; nothing drives. When it faces as it did when the hands let go, press the **up arrow**: from what its gyro counted in the ten turns the app has the gyro's

@@ -146,4 +146,39 @@ public sealed class Flight7RehearsalTests(ITestOutputHelper output)
         Assert.Contains("7 of 7 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
         Assert.Empty(Scales(day)); // nobody pressed a key: nothing is told
     }
+
+    /// <summary>The owner's order for flight 7: after the seven the shows go round until the battery no longer arms; once the eight broke off, without it.</summary>
+    [Fact]
+    public void The_shows_go_round_until_the_battery_is_low_and_an_eight_that_broke_off_is_left_out()
+    {
+        using var day = Day(TestPattern.Shows);
+        Assert.True(day.Safety.BeginFlight(TestPattern.Shows, TestPattern.FlightDayAgain).Success);
+        Assert.True(day.Safety.Arm(DriveMode.Supervised, confirmed: true).Success);
+        string[] flown = ["Show: the pirouette", "Show: the eight", "Show: the dance", "Show: the pirouette", "Show: the dance", "Show: the pirouette"];
+        for (var run = 0; run < flown.Length; run++)
+        {
+            day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 20 }, 400);
+            Assert.Equal(flown[run], day.Safety.Status.PatternName);
+            if (run == 1)
+            {
+                day.Robot.TipOver();
+            }
+
+            if (run == 3)
+            {
+                day.Robot.SetBattery(23.5); // under the 23.8 V of the flights before: it arms, so it flies on
+            }
+
+            if (run == 5)
+            {
+                day.Robot.SetBattery(22.95);
+            }
+
+            day.Until(() => !day.Safety.Status.IsRunning, 420);
+        }
+
+        day.Until(() => !day.Safety.Status.FlightOn, 200);
+        Assert.Contains("The flight is flown. The battery is used up.", day.Said);
+        Assert.Contains("5 of 6 runs whole, 1 broke off", day.Safety.Status.FlightText, StringComparison.Ordinal);
+    }
 }

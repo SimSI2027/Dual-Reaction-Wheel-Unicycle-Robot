@@ -137,7 +137,7 @@ public sealed partial class SafetyController
             return;
         }
 
-        _flightNote = string.Create(CultureInfo.CurrentCulture, $"The flight ended ({why}): {_flightWhole} of {list.Count} runs whole{(_flightSkipped > 0 ? string.Create(CultureInfo.CurrentCulture, $", {_flightSkipped} broke off") : string.Empty)}.");
+        _flightNote = string.Create(CultureInfo.CurrentCulture, $"The flight ended ({why}): {_flightWhole} of {(_flightAt >= _flightRunsMust ? Math.Max(_flightRunsMust, _flightWhole + _flightSkipped) : list.Count)} runs whole{(_flightSkipped > 0 ? string.Create(CultureInfo.CurrentCulture, $", {_flightSkipped} broke off") : string.Empty)}.");
         (_flight, _flightWaits, _flightWhy, _flightFast, _line) = (null, false, null, null, null);
         (_calibratesFlight, _flightGyro) = (false, FlightGyro.None);
         _fastCarried = Math.Min(_fastCarried, _fastMost);
@@ -209,6 +209,15 @@ public sealed partial class SafetyController
                 _flightSkipped++;
                 (_flightAt, _flightRefusals) = (_flightAt + 1, 0);
                 _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Flight: a run broke off, the next one follows", $"{reason}; it is not flown again");
+                if (list[_flightAt - 1] == TestPattern.ShowEight)
+                {
+                    // The owner's order for flight 7: once "the eight" broke off, the later rounds of the shows go without it.
+                    var fixedRuns = Math.Max(_flightAt, _flightRunsMust);
+                    _flightAgain = [.. _flightAgain.Where(p => p != TestPattern.ShowEight)];
+                    _flight = list = [.. list.Take(fixedRuns), .. list.Skip(fixedRuns).Where(p => p != TestPattern.ShowEight)];
+                    _journal.Add(EventCategory.Safety, EventSeverity.Info, "Flight: the eight is left out of the later rounds");
+                }
+
                 break;
         }
 
@@ -302,7 +311,7 @@ public sealed partial class SafetyController
             return false;
         }
 
-        if (_flightAt >= _flightRunsMust && !(snapshot.Battery > TestPattern.AgainFrom))
+        if (_flightAt >= _flightRunsMust && !TestPattern.Shows.Contains(list[_flightAt]) && !(snapshot.Battery > TestPattern.AgainFrom))
         {
             // The runs after the list are for a battery that is still good; what it reads now is at rest: the robot has lain since the last run.
             _flight = [.. list.Take(_flightRunsMust)]; // "4 of 4 runs whole": what was not to be flown is not counted
