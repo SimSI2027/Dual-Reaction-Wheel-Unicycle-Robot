@@ -217,9 +217,17 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
 #define BUMP_SLOW         0.4f        /* the wheel lacks this share of its planned speed ... */
 #define BUMP_SLOWEST      2.5f        /* ... and at least so many counts a tick ... */
 #define BUMP_GAINS        0.05f       /* ... gains less than so many counts a tick in a tick ... */
-#define BUMP_EFFORT       500.0f      /* ... while the motor's torque is so many PWM above what that speed takes: the effort; */
+#ifndef BUMP_EFFORT
+#define BUMP_EFFORT       800.0f      /* ... while the motor's torque is so many PWM above what that speed takes: the effort (until 2.9.4: 500; the tight belt's
+                                         drive takes 200 to 300 more than the belt model knows); */
+#endif
 #define BUMP_JOLT         25.0f       /* or the body tips the way it rolls at so many deg/s: the jolt */
-#define BUMP_TICKS        8           /* for 40 ms; */
+#ifndef BUMP_TICKS
+#define BUMP_TICKS        16          /* for 80 ms (until 2.9.4: 8). 3.0.0 (F19): on the tight belt a wheel that sticks for a moment as it sets out lags its plan by 5 to 8
+                                         counts a tick while the motor works: that was "a wall", the answer to a wall is gentle, and the robot fell forward on the
+                                         open floor. Simulated, 512 runs with drives: 51 fell; with 80 ms and 800 PWM: 8. The wall run: 82 of 128 whole for 72.
+                                         A hard touch is felt by its jolt, as before (TOUCH_JOLT, 10 ms) */
+#endif
 #define BUMP_BEHIND       600.0f      /* or the wheel is so many counts behind its plan, 4 cm (a cushion gives: nothing jolts; free drives: 350, 1 in 10 beyond 700) ... */
 #define BUMP_ROLLED       5.0f        /* ... after it rolled at so many counts a tick in this drive (a wheel that never got going: BUMP_STUCK behind, 13 cm) ... */
 #define BUMP_STUCK        2000.0f
