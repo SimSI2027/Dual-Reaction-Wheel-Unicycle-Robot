@@ -66,7 +66,11 @@ static const float CALM[CALM_TAPS] = {0.0625f, 0.125f, 0.1875f, 0.25f, 0.1875f, 
                                          commands went to 1100 of 3500, and the body leaned 1.2 deg further before it turned */
 #define CATCH_TICKS       100         /* for half a second from the tick he let go */
 #define FLY_STEP          800.0f      /* CT-8, per tick */
-#define TRIM_MAX          1.5f        /* deg the opposed speed may shift the roll target by (CT-14) */
+#ifndef TRIM_MAX
+#define TRIM_MAX          2.2f        /* deg the opposed speed may shift the roll target by (CT-14). 3.0.0: was 1.5. Where the floor moves the balance point by 2 deg
+                                         within a wheel's turn or two, the trim stood at its limit, A - B ran to theirs and it fell sideways (simulated on the tight belt:
+                                         9 runs of 960, all of them the 3 robots in 160 whose floor does that; none with 2.2) */
+#endif
 #define HELD_DRIVE_CMD    300.0f      /* in the hand: command per count per tick of room up to HELD_DRIVE; SF-14 ends the start above SF14_DRIVE */
 #define SOFT_COMMON       10.0f       /* 1/s: in the hand A + B is held near 0, or the stronger motor's wheel runs on in the hands */
 #define HOLD_FOLLOWS      20.0f       /* 1/s: in the hand, once the wheels are at half their bound, the target follows the body within 0.05 s */
@@ -244,16 +248,24 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
 #define WALL_PUSH         750.0f      /* PWM towards a wall it has felt, until it has rolled WALL_CLEAR back: there the wall answers the body itself, and a little is
                                          enough (flight 2: 3600 PWM into the wall threw the body back at 200 deg/s) */
 #endif
+#ifndef WALL_LEANS
 #define WALL_LEANS        3.5f        /* deg towards the wall: flight 2's two touches tipped the body 1 to 2.6 deg before they threw it back */
+#endif
+#ifndef WALL_CATCH
 #define WALL_CATCH        2000.0f     /* PWM at most while it catches itself after a touch. With all the motor has (5800) the body came back so fast that it swung
                                          past upright and the wheel was at the wall again, 0.3 s later and faster (simulated, 16 robots at 0.28 m/s, two walls a
                                          run: whole 5 with 5800, 8 with 3000, 10 with 2000, 8 with 1400; 2.4.0: 4) */
+#endif
 #ifndef WALL_CLEAR
 #define WALL_CLEAR        300.0f      /* counts, 2 cm */
 #endif
 #define WALL_WAITS        600         /* ticks: 3 s */
+#ifndef TOUCH_FIRM
 #define TOUCH_FIRM        60          /* ticks after a touch, and after it left the wall, in which the belt's slack is not taken up gently: the catch cannot wait for that */
+#endif
+#ifndef RETREAT_SPEED
 #define RETREAT_SPEED     6.0f        /* counts a tick */
+#endif
 #define RETREAT_UP        25.0f
 #define RETREAT_DOWN      25.0f       /* counts a tick per s: how the plan slows down after the catch at a wall */
 #define RETREAT_COUNTS    2250.0f     /* 0.15 m */
@@ -1520,6 +1532,15 @@ static void feel_wall(const view_t *v, float friction, float lean)
 #ifdef FW_SIM_DEBUG
 float control_debug[16];
 #endif
+#ifndef PLAN_AHEAD
+#define PLAN_AHEAD        0.3f        /* share of its own speed a plan may be ahead of the wheel and still get faster (a wall is felt from 0.4: BUMP_SLOW) ... */
+#endif
+#ifndef PLAN_AHEAD_LEAST
+#define PLAN_AHEAD_LEAST  3.0f        /* ... and at least so many counts a tick: a wheel that sticks as it sets out is that far behind */
+#endif
+#ifndef PLAN_WAITS
+#define PLAN_WAITS        0.5f        /* a tick: so fast the plan's gain of speed fades while it waits */
+#endif
 #ifndef PITCH_FIRMER
 #define PITCH_FIRMER      1.0f
 #endif
@@ -1582,6 +1603,14 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     const float most = goal * c.speed >= 0.0f && fabsf(goal) > fabsf(c.speed) ? up : (c.bumped ? RETREAT_DOWN : lost_stops ? LOST_DOWN : DR_DOWN);
     const float jerk = goal == 0.0f ? (lost_stops ? LOST_JERK : 2.0f) * DR_JERK : DR_JERK;
     c.plan_acc = towards(c.plan_acc, clampf(DR_NEAR * (goal - c.speed), most), jerk * DT);
+    /* 3.0.0 (CT-39): a plan does not run away from its wheel. On the tight belt the wheel gets up to speed half as fast as the dash's plan does (simulated:
+       6.7 counts a tick in a second for the plan's 14); a plan at 21.6 over a wheel at 12 that lost a little speed in a place where the belt rubs
+       more was "a wall" (the wheel lacks 40 % of its plan's speed, gains nothing, and the motor works), the answer to a wall is gentle, and the
+       robot fell forward on the open floor at 0.2 m/s. The plan now gets no faster while it is PLAN_AHEAD of its speed ahead of the wheel, and at
+       least PLAN_AHEAD_LEAST: a wheel at a real wall stops, the plan keeps what it has, and the wall is felt as before. */
+    if (goal * c.speed > 0.0f && c.plan_acc * c.speed > 0.0f && fabsf(c.speed) - fabsf(v->drive_calm) > fmaxf(PLAN_AHEAD_LEAST, PLAN_AHEAD * fabsf(c.speed))) {
+        c.plan_acc *= PLAN_WAITS;
+    }
     c.speed += c.plan_acc * DT;
     /* 2.7.0: a plan that has come down stands after PLAN_STANDS at the latest, though the wheel still rolls: only a plan that stands lets the trim
        learn why it rolls (flight 3: 14 s at a walk with a plan of nearly nothing, 1.5 m past home). */

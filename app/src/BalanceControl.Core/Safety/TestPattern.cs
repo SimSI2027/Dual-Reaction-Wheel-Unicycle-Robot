@@ -487,9 +487,10 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Run 4: flight 4's run 2, step for step: eight quarter turns to the left, eight to the right.</summary>
     public static TestPattern Flight7TurnsTheSameWay { get; } = OfFlight7("turns the same way", Flight4TurnsTheSameWay.Steps);
 
-    /// <summary>52 cm out, a pirouette, a bow, a pirouette the other way, round and back, home. About 65 s.</summary>
+    /// <summary>52 cm out, a quarter turn back and a pirouette, the same the other way, a bow, round and back, home. About 75 s.
+    /// The quarter turn the other way leaves the reaction wheels turning the way that pays for the pirouette (simulated: it then waits 1.7 s, not 3.1).</summary>
     public static TestPattern ShowPirouette { get; } = Show("the pirouette",
-        [Stand(3), Laws(1, 1), Way(10), Turn(360), .. Bow, Turn(-360), Turn(180), Way(10), ComeHome, Stand(3)]);
+        [Stand(3), Laws(1, 1), Way(10), Turn(-90), Turn(360), Turn(90), Turn(-360), .. Bow, Turn(180), Way(10), ComeHome, Stand(3)]);
 
     /// <summary>A figure of eight of two squares of 26 cm, the left one first; the way home is the right one's last side. About 90 s.</summary>
     public static TestPattern ShowEight { get; } = Show("the eight",

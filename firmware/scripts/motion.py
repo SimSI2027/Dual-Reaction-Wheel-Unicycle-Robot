@@ -368,7 +368,7 @@ FLIGHT7 = {
     "Flight 7: ten spins right": [{"stand": 6}, _law(1, 1), *_turns(*[-360] * 10), {"stand": 20}, {"home": 1}, {"stand": 5}],
     "Flight 7: out and back, faster": [{"stand": 6}, _law(1, 1), *(x for i in range(6) for x in _lap7(1 if i % 2 == 0 else -1)), {"home": 1}, {"stand": 5}],
     "Flight 7: turns the same way": [{"stand": 6}, _law(1, 1), *_turns(*[90] * 8, *[-90] * 8), {"home": 1}, {"stand": 5}],
-    "Show: the pirouette": [{"stand": 3}, _law(1, 1), {"dist": 10}, *_turns(360), *_BOW, *_turns(-360, 180), {"dist": 10}, {"home": 1}, {"stand": 3}],
+    "Show: the pirouette": [{"stand": 3}, _law(1, 1), {"dist": 10}, *_turns(-90, 360, 90, -360), *_BOW, *_turns(180), {"dist": 10}, {"home": 1}, {"stand": 3}],
     "Show: the eight": [{"stand": 3}, _law(1, 1), *(x for _ in range(4) for x in ({"dist": 5}, *_turns(90))),
                         *(x for _ in range(3) for x in ({"dist": 5}, *_turns(-90))), {"home": 1}, {"stand": 3}],
     "Show: the dance": [{"stand": 3}, _law(1, 1), *(x for _ in range(4) for x in ({"dist": 4}, {"dist": -4}, *_turns(90))), *_turns(-360), *_BOW, {"home": 1}, {"stand": 3}],
