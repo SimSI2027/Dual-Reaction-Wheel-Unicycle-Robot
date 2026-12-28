@@ -2,14 +2,14 @@
 
 **Not flown yet.** One page, **at most 50 minutes of the owner** (his order of the evening, 2026-12-27; it was 25): [part A](#part-a-292-as-it-is-with-the-tension-wheel) with the firmware
 that is on the robot, then part B, which is the flight as F18 planned it (the write, two minutes at a wall, four runs that go on by themselves, two minutes at the wall
-again), then [part C](#part-c-294-told-how-much-slack-the-belt-has-left), one run more. No video, no tape, no questions between runs. Made in sessions F17 and F18 ([F17](F17-LOG.md), [F18](F18-LOG.md)). A bench
+again), then [part C](#part-c-294-told-how-much-slack-the-belt-has-left), one run more, then [part D](#part-d-as-long-as-the-battery-is-good), which goes on for as long as the battery is good (the owner, 22:00 that evening). No video, no tape, no questions between runs. Made in sessions F17 and F18 ([F17](F17-LOG.md), [F18](F18-LOG.md)). A bench
 session leads it (start prompt at the end). **The app's part is built** (F18; [APP-CHANGES](APP-CHANGES.md), row 21;
 [decision 65](../development/decisions.md)) and the day was rehearsed in tests and on the screen, not on the robot.
 
 **New since the evening of 2026-12-27: the robot has a temporary tension wheel on the drive belt.** It turns freely, and by hand no lag is felt any more. The firmware does not
 know it: it still closes a gap of 8.5 counts. This flight must show whether the wheel helps.
 
-One sentence approves the day: part A, the write of 2.9.4, the calibrations, part B's four runs, part C's belt value and its run. It is typed once to the session and once in the app
+One sentence approves the day: part A, the write of 2.9.4, the calibrations, part B's four runs, part C's belt value and its run, and part D's runs and belt values. It is typed once to the session and once in the app
 (typed there once, it holds until midnight):
 
 > I approve the flight day for <date>
@@ -40,6 +40,26 @@ the tight belt drives better than one that closes a gap that is no longer there.
 - One run by hand (the pattern's switch, "Arm…", the checklist once more), the fast data at 50 a second as in part B.
 - **Left out** if the battery is under 23.8 V, or if part A shows more than 6 counts of slack.
 
+## Part D: as long as the battery is good
+
+Right after part C, 2.9.4 with its calibration, on the same battery (the owner's order, 2026-12-27, 22:00). Only patterns the app has, again and again in this order:
+
+| # | Run | The belt's slack on page 6 |
+|---|---|---|
+| 1 | Turns the same way | told, as in part C |
+| 2 | Out and back | built in (85) |
+| 3 | Half and full turns | told |
+| 4 | Out and back | told |
+| 5 | Turns the same way | built in (85) |
+
+- If part C was left out, all of them fly with 85. Page 6 in RAM only, set while the robot lies disarmed, read back before each run, and back to 85 at the end.
+- **It stops** when the app no longer arms (23.1 V), when the owner presses Space and says so, or at 23:40, whichever comes first. A run that ends early is not flown again: the next one follows. After two
+  falls in a row the session stops and tells the owner.
+- **Few clicks**: "Fly the day" from flight 5's list where it has two or three of these runs in this order (the steps of "Flight 5: out and back" and "Flight 5: turns the same way, once more" are flight 6's), else one run by hand; each needs
+  the checklist once. The belt's value is changed while the app fetches the black box. A run that flight 5's list would add out of this order is not flown: the session ends the flight before it.
+- **The second calibration comes at the very end, after part D**, by the button "Calibrate the gyro at a wall": after part B's fourth run the session ends the app's flight before the app asks for the wall.
+- No questions between runs. At the end one: what looked good, what looked bad?
+
 ## Part B: why fly 2.9.4: four things that simulation cannot give
 
 1. **The gyro's scale.** Nobody knows it. Its maker allows 3 %; F11 guessed 1.5 %. The robot's heading is this gyro's alone, so every degree
@@ -62,7 +82,7 @@ Motors off, the robot not armed, the fast data on. The app leads by voice and se
 3. **Three full turns to the right**, flat against the wall again. The app says what it found ("the gyro reads 1.4 per cent too little"),
    sends the one frame and reads it back in the next run's note 13.
 
-A turn count that is not three, or a robot held more than 10° from upright, and the app asks for that half again. **After the fourth run the
+A turn count that is not three, or a robot held more than 10° from upright, and the app asks for that half again. **At the end of the evening, after part D, the
 same once more**: the two results must agree within 0.2 %, or the calibration is not good enough to fly by.
 
 ## The four runs
