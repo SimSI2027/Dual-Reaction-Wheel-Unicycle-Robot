@@ -4,7 +4,14 @@ Session F17, 2026-12-27, clean-room mode, unattended, no robot, nothing written 
 turns, drives and standing work together; falls in simulation may go up to 3 in 100 if the movement becomes clearly smoother and more exact.
 In this order: the line it slowly leaves, the wait before a drive, exact turns, the catch, the belt's slack, a drive that loses its link, the
 wall. Everything below is flight 5 read again (10.7 minutes at 50 a second, five black boxes) and simulation. **2.9.3 has not run on the
-robot.** The plan of the flight: [FLIGHT-6.md](FLIGHT-6.md). The law as it is: [CONTROL.md](CONTROL.md#293-what-it-does-differently-f17).
+robot.**
+
+> **Corrected in F18 ([log](F18-LOG.md)).** The turn table below (parts 3, 8 and 9) compares 2.9.2 with a gyro up to 3 % off against 2.9.3 with a
+> calibrated one, so it credits the turning law with what the calibration does. **Judged with the same perfect gyro**, 2.9.3's turns are hardly more
+> exact than 2.9.2's (within 1° at 45, 90, 180, 360°: 82, 71, 60, 64 in 100 for 77, 68, 52, 46) and much rougher (half turns clean 33 in 100 for 76,
+> 4.9 s for 3.2, 5.7° beyond for 3.1). The shorter waits are real (16 in 100 for 44) and the line is. 2.9.4 has the soft turns back; it is what flies next.
+
+The plan of the flight: [FLIGHT-6.md](FLIGHT-6.md). The law as it is: [CONTROL.md](CONTROL.md#293-what-it-does-differently-f17).
 The rules: [CT-33 to CT-37](../firmware-spec/03-control.md), [PR-26](../firmware-spec/02-protocol.md), [SF-6](../firmware-spec/04-safety.md).
 
 **2.9.3: 119,808 bytes, SHA-256 `30ddc1e783b81c151347fc6d79431fa9767d7aaff778d61a96650fe34a9e90fb`**, from the sources of commit `b1c7b9d`
@@ -94,7 +101,8 @@ first.
   let-down brings it back). The first reading of this session wound everything up before: turns ended exact with slow wheels, and one in
   three began by swinging 2 to 4° backwards. **Now at most 1° before, the rest after, from up to 8° beyond** (2.9.2: 4.5). A half turn keeps
   the full wind-up: a drive follows it and would wait for what is left.
-- Simulated, the true error half a second after the firmware says "over" (middle, nine in ten), and how many end within 1°:
+- Simulated, the true error half a second after the firmware says "over" (middle, nine in ten), and how many end within 1°, **2.9.2 with a gyro up to
+  3 % off and 2.9.3 with a calibrated one** (F18: most of the difference is the calibration, not the law):
 
   | Turn | 2.9.2 | 2.9.3 | In one movement, 2.9.2 and 2.9.3 |
   |---|---|---|---|
@@ -106,7 +114,7 @@ first.
   Quarter turns after one the same way, clean: 75 and 77 in 100. The wheel's foot moves 1.3 cm (3.6) in a quarter turn. A half turn takes
   4.9 s (7.0) where it took 3.3 (4.6): that is the price of the wheels being ready, and the drive after it gets it back.
 - **The target (within 1° in 95 of 100, in one movement, at most 1 cm of movement) is not reached**: 82, 73, 61 and 57. Twice as many as
-  before are exact; one in four still is not. What is left is the creep of the tyre under the let-down, which differs from turn to turn by
+  before are exact, by the calibration above all (F18); one in four still is not. What is left is the creep of the tyre under the let-down, which differs from turn to turn by
   more than a degree, and a full turn, which is several sweeps.
 
 ## 4. The catch: located, not mended
@@ -181,7 +189,7 @@ Started again from the flown starts (the black boxes of flights 4 and 5, 200 a s
 `python firmware/scripts/campaign17.py 2.9.2 now --robots 32 --first 131000 --gyro 3 --known 0.1` with eight patterns (flight 4's five, a
 square, a stand, eighth turns) and ten classes (plain, shaky, a worn belt, a low battery, warm motors, two other floors, turning hands, lost
 links, motors weak above 80): **2,560 flights a version**, each robot's gyro off by up to 3 %, the new firmware told its scale to 0.1 %
-(2.9.2 does not know the command), the start as F16 fitted it to the flown ones. The settings were chosen on robots 99000 to 99431.
+(2.9.2 does not know the command, so **its turns are judged with a gyro that is off and 2.9.3's with one that is right**: F18's proof gives both the same), the start as F16 fitted it to the flown ones. The settings were chosen on robots 99000 to 99431.
 
 | | 2.9.2 | 2.9.3 |
 |---|---|---|
@@ -214,7 +222,7 @@ either way.
 | Falls | none in 5 runs | 2.7 % | **2.5 %** | up to 3 in 100 allowed | **met** |
 | A drive that loses its link | rolled on half a metre | 35 cm after the order | 27 to 28 cm | stops and holds | **better in the model**; the flown creep is not in it |
 
-**2.9.3 beats 2.9.2 clearly in three rows the owner sees (the line, the waits, exact turns), is level in falls, the catch and the shake,
+**2.9.3 beats 2.9.2 clearly in three rows the owner sees (the line and the waits by its law; exact turns by the calibration: F18), is level in falls, the catch and the shake,
 and is worse at a wall and slower in a half turn.** So a flight is planned.
 
 ## 10. Decided without asking, what nobody asked about, and what is not proven

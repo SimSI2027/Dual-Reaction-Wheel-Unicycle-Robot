@@ -1,15 +1,15 @@
-# Flight 6: open firmware 2.9.3: the gyro measured at a wall, drives that set out at once, turns that end exact
+# Flight 6: open firmware 2.9.4: the gyro measured at a wall, drives that set out at once, half turns in one soft movement
 
 **Not flown yet.** One page, **at most 25 minutes of the owner**: one sentence, two minutes at a wall, one click, four runs that go on by
-themselves, two minutes at the wall again. No video, no tape, no questions between runs. Made in session F17 ([log](F17-LOG.md)). A bench
-session leads it (start prompt at the end). **The app's part is not built yet**: the calibration by voice, the frame for the scale and the run
-of eighth turns ([APP-CHANGES](APP-CHANGES.md), row 21; the ledger's "OPUS NEXT").
+themselves, two minutes at the wall again. No video, no tape, no questions between runs. Made in sessions F17 and F18 ([F17](F17-LOG.md), [F18](F18-LOG.md)). A bench
+session leads it (start prompt at the end). **The app's part is built** (F18; [APP-CHANGES](APP-CHANGES.md), row 21;
+[decision 65](../development/decisions.md)) and the day was rehearsed in tests and on the screen, not on the robot.
 
-One sentence approves the day, the write of 2.9.3, the calibration and every run below, typed once to the session and once in the app:
+One sentence approves the day, the write of 2.9.4, the calibration and every run below, typed once to the session and once in the app:
 
 > I approve the flight day for <date>
 
-**2.9.3**: 119,808 bytes, SHA-256 `30ddc1e783b81c151347fc6d79431fa9767d7aaff778d61a96650fe34a9e90fb` (the ledger has the sum that counts on
+**2.9.4**: 119,600 bytes, SHA-256 `c452a39ddf86faf8f1e9c20a7aa0cb796ca7224b2470c7f715f9a0fa333e6e86` (the ledger has the sum that counts on
 the day). The way back is 2.9.2, which is on the robot.
 
 ## Why fly: four things that simulation cannot give
@@ -17,12 +17,12 @@ the day). The way back is 2.9.2, which is on the robot.
 1. **The gyro's scale.** Nobody knows it. Its maker allows 3 %; F11 guessed 1.5 %. The robot's heading is this gyro's alone, so every degree
    of every flight so far is in its units. Two minutes at a wall measure it, and say at once how far flight 5's laps ran askew.
 2. **The line.** The owner saw the robot leave its line by some degrees; the data cannot show it. In the model it is the scale together
-   with laps that all turn the same way round, and 2.9.3 cures it with or without a calibration. Only his eye, and a gyro that is
+   with laps that all turn the same way round, and 2.9.4 cures it with or without a calibration. Only his eye, and a gyro that is
    calibrated, can say whether that was it.
-3. **The wait before a drive.** Flight 5 waited 91 s, 5 to 12 s at a time, up to 11° off its course. 2.9.3 lets the wheels down inside the
-   half turn and sets out at once. Simulated: one drive in five still waits more than a second.
+3. **The wait before a drive.** Flight 5 waited 91 s, 5 to 12 s at a time, up to 11° off its course. 2.9.4 lets the wheels down inside the
+   half turn as far as the drive needs, and sets out at once. Simulated: one drive in five still waits more than a second.
 4. **The swing after a start and while it creeps** (9 times a second; flight 5's long catches and its shake). The model does not have it;
-   2.9.3's rule against it was made from the black boxes alone.
+   The rule against it (from 2.9.3) was made from the black boxes alone.
 
 ## At the wall: the calibration (two minutes, before the runs and after them)
 
@@ -44,41 +44,54 @@ that they can be compared; the eighth turns are new and made of turns by 45° on
 
 | # | Run | On its wheels | What it tells | Flight 5 (2.9.2) |
 |---|---|---|---|---|
-| 1 | **Turns the same way** (eight quarter turns left, eight right) | 90 s | quarter turns clean and within 1°; what the wheels hold as each turn begins; does it face its start again after every fourth | 21 of 32 clean; the wheels began at 21, 39, 80, 116, 143, 138, 129, 164 of A + B |
-| 2 | **Out and back**, six laps of 83 cm | about 200 s | the wait before each drive; whether the legs lie on one line; half turns within 1° | 91 s of waiting, 5 to 12 s each; about 260 s |
-| 3 | **Eighth turns** (eight to the left, eight to the right) | 65 s | small turns exact, in one movement | not flown |
-| 4 | **Half and full turns** (flight 4's run 4: left, right, a full turn left, a full turn right, twice) | 85 s | half and full turns within 1°; a full turn in how many movements | flight 4: 8 and 0 of 12 half turns done in 3 s |
+| 1 | **Turns the same way** (eight quarter turns left, eight right) | 85 s | quarter turns clean and within 1°; what the wheels hold as each turn begins; does it face its start again after every fourth | 21 of 32 clean; the wheels began at 21, 39, 80, 116, 143, 138, 129, 164 of A + B |
+| 2 | **Out and back**, six laps of 83 cm | about 205 s | the wait before each drive; whether the legs lie on one line; half turns within 1° | 20 of 25 drives waited over a second, up to 10 s; 232 and 203 s |
+| 3 | **Eighth turns** (eight to the left, eight to the right) | 60 s | small turns exact, in one movement | not flown |
+| 4 | **Half and full turns** (flight 4's run 4: left, right, a full turn left, a full turn right, twice) | 75 s | half and full turns within 1°; a full turn in how many movements | flight 4: 8 and 0 of 12 half turns done in 3 s |
 
-About 7.3 minutes on its wheels (438 s simulated); with the write, two calibrations, four starts and the black boxes, under 25 minutes.
+About 7 minutes on its wheels (423 s simulated); with the write, two calibrations, four starts and the black boxes, under 25 minutes.
 **50 readings a second**, after the minute's test of the link, as on flight 5. **No lost link on purpose and no wall** in this flight.
 
 ## What he will see differently
 
 - **It sets out at once.** After a half turn the drive begins within a second, facing its course, where it stood for 5 to 12 s.
-- **A half turn takes longer**: about 5 s where it took 3. The wheels come down inside it; they are heard slowing before the turn is over.
-- **A turn goes a little beyond and comes back**: up to 8° beyond, then back onto its course in the same movement, and sometimes one small
-  step after that. It no longer swings back first.
+- **A half turn looks as on flight 5**: one soft movement of a little over 3 s, about 3° beyond its course and back. The wheels come down
+  inside it; they are heard slowing before the turn is over.
+- **A quarter turn goes up to 5° beyond and comes back**, in the same movement. **Only a full turn is several movements**, and it may end
+  with one small step onto its course.
+- **It may rattle a little more in the laps** than on flight 5, while it creeps (simulated: 0.7 % of the laps' seconds for 0.2).
 - **With the gyro calibrated a half turn may again go round the other way** (the way its wheels pay for), as on flight 5. If the first
   calibration is refused or not made, it turns as asked, left and right in turn, and the line holds all the same.
 - **The laps come back on their line.** If they still drift to one side lap after lap, the scale was not the cause, and that is worth the flight.
 - **Out of his hands** nothing is promised: the long roll after a hard start was located, not mended. If the body rattles for a second
   after he lets go, that is the swing; the new rule should make it shorter.
 
-## What is foretold (2,560 simulated flights of each version on robots no choice was made on; [F17's log](F17-LOG.md), parts 8 and 9)
+## What is foretold
 
-| | Flown, flight 5 (2.9.2) | 2.9.2, simulated | 2.9.3, simulated |
+1,280 simulated flights of these four runs with each version, on robots no choice was made on (131000 on, ten classes of robots and days),
+every gyro off by up to 3 %. 2.9.4 is told its gyro's scale to 0.1 %, as after a good calibration; 2.9.2 cannot be told
+(`campaign17.py 2.9.2 now --robots 32 --first 131000 --gyro 3 --known 0.1 --patterns laps,turns,half,eighths`, all classes).
+
+| | Flown, flight 5 (2.9.2) | 2.9.2, simulated | 2.9.4, simulated |
 |---|---|---|---|
-| A drive waits more than a second | most of them, 5 to 12 s | 50 in 100 (out and back: 66) | 18 in 100 (22) |
-| Out and back, six laps | about 260 s | 231 s | 202 s |
-| The last lap beside its line (in truth) | seen, not measured | 20.6 cm | 1.9 cm |
-| A quarter turn within 1°; clean after one the same way | 21 of 32 clean | 33 in 100; 75 | 73 in 100; 77 |
-| An eighth, a half, a full turn within 1° | not known | 61, 17, 5 in 100 | 82, 61, 57 in 100 |
-| A half turn takes | 3 s | 3.3 s | 4.9 s |
+| A drive waits more than a second | 20 of 25 | 66 in 100 | 20 in 100 |
+| Out and back, six laps | 232 and 203 s | 231 s | 205 s |
+| The last lap beside its line (in truth) | seen, not measured | 20.6 cm | 2.3 cm |
+| A quarter turn within 1° (in truth) | not known | 35 in 100 | 76 in 100 |
+| An eighth, a half, a full turn within 1° (in truth) | not known | 61, 16, 5 in 100 | 78, 64, 64 in 100 |
+| Quarter turns after one the same way, clean | 21 of 32 (all) | 75 in 100 | 86 in 100 |
+| Half turns clean; one takes | 23 of 24 done in 3 s; 1.8 s | 53 in 100; 3.2 s | 80 in 100; 3.2 s |
 | The catch | 11.8 cm | 3.9 cm | 3.9 cm |
-| Runs that end in a fall | none of 5 | 2.7 in 100 | 2.5 in 100 |
+| Runs that are whole | 5 of 5 | 96 in 100 (run 2: 92) | 95 in 100 (run 2: 89) |
+| Runs that end in a fall | none of 5 | 0.5 in 100 | 0.2 in 100 |
+
+**What is the calibration's and what the law's.** With the same exact gyro for both, 2.9.2 has 68, 52 and 46 in 100 quarter, half and full
+turns within 1° and 2.9.4 has 68, 59 and 60 ([F18's proof](F18-LOG.md#3-the-proof-the-same-gyro-for-every-version-robots-no-choice-was-made-on)):
+so most of "within 1°" above is the calibration. The short waits are the law's. The line needs either a calibration or half turns that go left
+and right in turn.
 
 "Within 1°" is by the truth, which the simulation has. On the robot it is the gyro's own heading, **and that counts once the gyro is
-calibrated**: this is the first flight whose turns can be measured at all.
+calibrated**: this is the first flight whose turns can be measured at all. `firmware/scripts/exact.py` measures them as the simulation does.
 
 **The flight has made its point** if the two calibrations agree within 0.2 %; if at most 4 of run 2's 12 drives wait more than a second
 (foretold: 2 or 3); and if at least 10 of run 1's 16 quarter turns end within 1° with less than 40 of A + B left in the wheels (foretold: 12). If the laps of run 2 still
@@ -86,17 +99,19 @@ leave their line to one side, the model's explanation is wrong, and the two cali
 
 ## The start prompt (Opus, bench mode: `.\bench.ps1`, a new conversation)
 
-> Flight 6, bench mode. The app's part must be built first (the ledger's "OPUS NEXT", row 21 of docs/firmware/APP-CHANGES.md); if it is
-> not, build it before you call the owner. Begin with the rehearsal on the screen: build the app (`.\scripts\build.ps1 -Test`) and rehearse
-> the whole day twice in demo mode (`.\Start-BalanceControl.ps1 -Demo`, the Simulator page's "Open firmware 2.9.3"): the calibration, the
-> four runs, the calibration; once clean and once with a calibration that is refused (two turns for three) and Space between runs. Then read
+> Flight 6, bench mode. The app's part is built (F18). Begin with the rehearsal on the screen: build the app (`.\scripts\build.ps1 -Test`)
+> and let it fly the whole day by itself in demo mode, nobody at the keys: `BalanceControl.exe --screenshots <folder> --shot flight-light`,
+> then `flightrough-light` (two turns for three at the wall, a fall, a lost link, an empty battery); read each `...-words.txt` and look at
+> the pictures. Then once by hand (`.\Start-BalanceControl.ps1 -Demo`, the Simulator page's "Open firmware 2.9.4") with Space between runs.
+> In the real app the fast data and the open firmware's setting must be on: "Fly the day" refuses without them and says so. Then read
 > .claude/CLAUDE.md, docs/development/LEDGER.md and docs/firmware/FLIGHT-6.md; `python firmware/scripts/quick_suite.py` passes; `python
-> firmware/scripts/fill_and_build.py` gives 2.9.3 with the sum in the ledger; the write tool is set to that sum and tried on the simulated
-> chip. Then, with the owner at the robot, he types "I approve the flight day for <date>" to you and in the app: that is the write of 2.9.3,
-> the calibration at the wall and the four runs of FLIGHT-6.md. Write, read back, wait for "confirmed", plug out. The calibration; one click
-> on "Fly the day"; after the fourth run the calibration again. Ask the owner nothing between runs; no video, no tape. Afterwards: the black
-> boxes, the export, `python firmware/scripts/flight_report.py` (the table "flown, foretold"), the turns' errors from the fast data with the
-> calibrated scale, the waits before each drive, `python docs/research/data-pack/scripts/shake.py` on every run, `python
-> docs/research/data-pack/scripts/catch_apart.py` with the new starts, `python firmware/scripts/not_silk.py --write`, both calibrations'
-> numbers and what they say of flight 5's laps, the log `docs/firmware/history/FLIGHT-6-LOG.md`, the ledger, commit, push with
-> `.\scripts\push.ps1`. If a run ends early, it is not flown again.
+> firmware/scripts/fill_and_build.py` gives 2.9.4 with the sum in the ledger; the write tool is set to that sum and tried on the simulated
+> chip. Then, with the owner at the robot, he types "I approve the flight day for <date>" to you and in the app: that is the write of 2.9.4,
+> the calibration at the wall and the four runs of FLIGHT-6.md. Write, read back, wait for "confirmed", plug out. One click on "Fly the day"
+> does it all: the calibration, the four runs, the calibration again. Ask the owner nothing between runs; no video, no tape. Afterwards: the
+> black boxes, the export, `python firmware/scripts/flight_report.py` (the table "flown, foretold"), which has the turns' errors, the waits
+> before each drive and both calibrations' sums made again (`gyro.py`, `exact.py`), `python docs/research/data-pack/scripts/shake.py` on
+> every run, `python docs/research/data-pack/scripts/catch_apart.py` with the new starts, the recordings named in `not_silk.py`'s and
+> `web/build.py`'s lists and `python firmware/scripts/not_silk.py --write`, both calibrations' numbers and what they say of flight 5's laps,
+> the log `docs/firmware/history/FLIGHT-6-LOG.md`, the ledger, commit, push with `.\scripts\push.ps1`. If a run ends early, it is not flown
+> again.

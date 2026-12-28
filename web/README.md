@@ -60,7 +60,7 @@ W1 made it, W2 (F15, 2026-12-26) made it the whole app.
   real in view on every page; a whole "Fly the day", flown again without a browser from the same seed and the same step with the same endings; the shows, sent only the orders above and ending at home; the link lost, given back, lost with a stop kept, lost for good; every fault of the
   Simulator; a whole test led by the conductor; all versions of the firmware; no errors, nothing loaded from elsewhere. `?seed=7` gives the same run again. It runs in parts, up to five browsers side by side (about 90 s for both pages on a PC with eight cores), one after the other on a build server;
   `node web/look.mjs - - app:shows` runs one part, and `LOOK_SLOW=8` makes the browser as slow as a build server's.
-- **Not claimed**: the firmware in the page (the first of `versions.json`, now 2.9.3) has not flown on the real robot, and the page's always visible line says so, for the version that is on the simulated robot at that moment. `build.py` refuses to build
+- **Not claimed**: the firmware in the page (the first of `versions.json`, now 2.9.4) has not flown on the real robot, and the page's always visible line says so, for the version that is on the simulated robot at that moment. `build.py` refuses to build
   when the page's Firmware page does not name that version and its sum. The catch out of the hands rolls 2.5 cm in the model and rolled 8 cm on flight 4: here the model is kinder than the robot.
 - **Without WebGL** (F10) the page says so in one line and leaves the 3D picture out: the top view takes its place, and the wheels, the readings and every button work; `look.mjs app` plays it so.
 

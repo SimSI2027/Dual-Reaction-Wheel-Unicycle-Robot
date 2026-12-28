@@ -15,7 +15,27 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 2.9.4: what it does differently (F18)
+
+2.9.3 with soft turns ([F18-LOG](F18-LOG.md)). The numbers are simulated (`campaign17.py`: 1,920 flights a version on robots no choice was made
+on, **every version with the same perfect gyro**). **2.9.4 has not run on the robot.** The rules: [CT-35 and CT-36](../firmware-spec/03-control.md).
+
+- **A half turn is one soft movement** (CT-35). Its wheels come down inside it only as far as the drive after it sets out with: 55 of A + B on the
+  side a drive forward winds them further, 75 on the other; further only while the body stands beyond its course. It goes at most 3° beyond. Half
+  turns clean: 69 in 100 (2.9.3: 33, 2.9.2: 76), in 3.3 s (4.9, 3.2).
+- **Nothing is wound up before a sweep the wheels can pay for**, and a sweep is planned at most 4.5° beyond. Quarter turns the same way clean: 79
+  in 100 (70, 79).
+- **The last small sweep follows only a turn of more than 270°** (CT-36). Within 1° at 45, 90, 180 and 360°: 77, 68, 59 and 60 in 100 (2.9.3: 82, 71,
+  60, 64; 2.9.2: 77, 68, 52, 46).
+- **A drive by distance sets out with up to 60 and 85 of A + B** (2.9.3: 25 and 70). It waits more than a second in 15 of 100 (16, 44).
+
+**The price**: a little exactness against 2.9.3, and 1.5 % of the seconds shake for 1.0, in laps and at the wall. Falls 2.0 in 100 (2.2, 1.6).
+**Not proven**: all of it on the robot, as for 2.9.3.
+
 ## 2.9.3: what it does differently (F17)
+
+**Built, never flown; 2.9.4 contains it.** Corrected in F18: the numbers for exact turns below compare 2.9.2 with a gyro that is off against 2.9.3
+with a calibrated one, so they are the calibration's above all. With the same gyro 2.9.3's turns are hardly more exact than 2.9.2's and rougher.
 
 Made from flight 5 ([F17-LOG](F17-LOG.md)); the base is 2.9.2, and the balance, the start, home, the wall and every stop are 2.9.2's. The numbers
 are simulated (`campaign17.py`: 2,560 flights a version on robots no choice was made on, each with a gyro whose scale is off by up to 3 %).
@@ -34,8 +54,8 @@ are simulated (`campaign17.py`: 2,560 flights a version on robots no choice was 
 - **A turn is over when its wheels are down** (CT-36). The let-down goes on until they are, as long as the body is left no more than 4° short;
   then one small sweep, planned exact, makes the last degrees. Before its first sweep a turn winds its wheels up only as far as turns the body 1°
   the wrong way (a half turn: all it needs), and goes up to 8° beyond instead (4.5), from where the let-down brings it back. The true error half
-  a second after "over": 0.4, 0.6, 0.8 and 0.8° at 45, 90, 180 and 360° (0.8, 1.5, 2.7, 5.6); within 1° in 82, 73, 61 and 57 of 100 (61, 33,
-  17, 5). A half turn takes 4.9 s (3.3).
+  a second after "over", with the gyro calibrated: 0.4, 0.6, 0.8 and 0.8° at 45, 90, 180 and 360°; within 1° in 82, 73, 61 and 57 of 100. (2.9.2,
+  whose gyro cannot be calibrated: 0.8, 1.5, 2.7, 5.6° and 61, 33, 17, 5; with the same perfect gyro 77, 68, 52 and 46.) A half turn takes 4.9 s (3.3).
 - **A fast swing front to back is answered with less** (CT-37). The pitch rate's fast part is watched; when it has changed its side beyond 8 °/s
   three times within 0.3 s, the law's answer to leaning and tipping is cut, by up to 40 %. A push or a catch changes it once or twice; the swing
   of flights 4 and 5 (9 times a second, while the wheel creeps) 18 times a second.

@@ -7,6 +7,8 @@
 
 Every robot has hands like the owner's and the start as flown (room.raise_up, room.LAGS). On top of campaign14.py's classes:
   --gyro P     the gyro's scale about the vertical is off by up to P per cent, either way (the datasheet allows 3); nothing tells the firmware
+               All versions are judged with the same gyro only with --gyro 0 --known 0 (F18): an older firmware cannot be told its scale, so with
+               --gyro 3 --known 0.1 its turns carry an error that 2.9.3's do not, and a table of turns then shows the calibration, not the law.
   --known Q    ... and it was calibrated: before the start the firmware is told the scale to within Q per cent (command 66, from 2.9.3 on;
                an older firmware does not know the command and flies as without)
 
