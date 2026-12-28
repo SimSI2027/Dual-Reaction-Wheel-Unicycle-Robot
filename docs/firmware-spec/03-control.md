@@ -227,7 +227,8 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
     of the joystick is a curve**: the heading that is held moves at 20 to 30 °/s while the wheel rolls, in place of CT-12's bursts.
   - The safety rules know nothing of laws: SF-1 to SF-14 judge every law alike. No law plans above 21.5 counts a tick, because SF-5 ends a run at 25 for half a second *(3.0.0: the dash and the runs plan 25, 0.33 m/s, and SF-5 ends a run at 38)*.
 - **CT-23 A wall.** *(Driving laws 1 to 3.)* While it drives, the firmware takes one of two signs as a wall: a **jolt** (the wheel slower than asked,
-  and for 8 ticks either the drive command above 500 more than rolling needs or the body pitching faster than 25 °/s), or a **slowing** (the wheel
+  and for 16 ticks either the drive command above 800 more than rolling needs or the body pitching faster than 25 °/s; until 2.9.4: 8 ticks and
+  500, which on the tight belt took a wheel that sticks for a moment as it sets out for a wall: 3.0.0, F19), or a **slowing** (the wheel
   more than 600 counts behind its plan, counted with a leak of 1 s, and for 0.1 s below 0.6 of the speed it had; a wheel that never reached 5
   counts a tick in this drive sticks at its start and is no wall until it is 2000 counts behind). Then the plan lets go at the wheel's
   own speed, the robot rolls back 0.15 m at 6 counts a tick and stands. Flag 4096 and the notes 2 and 3 tell it; the joystick is not obeyed until it
@@ -429,7 +430,7 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   (2 mm) of it, the speed 1.2 times, and the push grows as said whenever the body leans by 1° or tips at 12 °/s or a drive is on; on a slack
   belt none of these (a push that grows fast there is a blow: M9). While the wheel rolls evenly at 1 to 5 counts a tick
   the drive's friction is read (0.7 to 3.2 of the belt model's); it is told, not yet used. **Note 14** tells what is believed, in a run, when
-  the slack has moved by 1 count or the friction by 0.15. Simulated on the model's tight belt (CONTROL.md, 3.0.0): told 8.5 there, 42 of 48
+  the slack has moved by 1 count or the friction by 0.15. Simulated on the model's tight belt (CONTROL.md, 3.0.0): told 8.5 there, 44 of 48
   runs whole where 2.9.2 has 9 of 32. On a slack belt told 8.5 the law is 2.9.4's. **Not flown.**
 - **CT-39 A plan does not run away from its wheel.** *(3.0.0, F19.)* On the tight belt the wheel gets up to speed half as fast as the dash's
   plan (6.7 counts a tick in a second for 14). A plan far ahead of a wheel that loses a little speed where the belt rubs more was taken for a

@@ -30,6 +30,8 @@ Still wrong: 2.9.4's quarter turns are clean 85 times in 100 where 14 of 32 flew
   and 31 reach 0.37 and 0.38 m/s on legs of 1.46 m, no more on 83 cm, and meet the landing's walls: so far the simulation carries.
 - **A plan waits for its wheel** (CT-39): a plan far ahead of its wheel was taken for a wall, and the gentle answer to a wall let the robot fall forward. **3 counts a tick
   ahead was built first**: a wheel the floor holds glides at 1 count a tick under 500 PWM, the plan stood 3 ahead and the push never grew, so drives crept for 3 to 5 s. Now 6.
+- **A wheel that sticks is no wall** (CT-23): as it sets out it lags its plan by 5 to 8 counts a tick while the motor works; that was "a wall", and the gentle answer let
+  the robot fall forward: 51 of 512 simulated runs with drives. The effort rule now needs 80 ms and 800 PWM (40 and 500): 8 fall, and the wall run is no worse (82 of 128 for 72).
 - **The trim sideways may follow the floor by 2.2°** (1.5): 9 of 72 runs on a floor that moves the balance point by 2° fell sideways, now none.
 
 **Tried and not taken**: the slack read from the body's answer; a belief that creeps back up; the read friction used in the push; no let-down before a drive; seven settings of
@@ -49,15 +51,17 @@ steering while the wheel is off its place, a sweep that rolls with the wheel, a 
 | | Flown, flight 6 (2.9.4) | 2.9.4, told 1.0 | 3.0.0, told nothing |
 |---|---|---|---|
 | Quarter turns clean; the wheel's way (9 in 10 within) | 14 of 32; 2 cm, up to 4 | 85 in 100; 0.8 cm (2.1) | **78**; 0.8 cm (2.0) |
-| Half turns clean; the wheel's way | 21 of 32 in 3 s | 59 in 100; 1.3 cm (4.4) | 71; 1.1 cm (2.7) |
+| Half turns clean; the wheel's way | 21 of 32 in 3 s | 59 in 100; 1.3 cm (4.4) | 72; 1.1 cm (2.6) |
 | A drive waits more than a second | 14 of 24 | 22 in 100 | 16 |
-| Top speed, 9 drives in 10; six laps of 83 cm | 0.28 m/s; 224 and 229 s | 0.27; 260 s | 0.29; 237 s |
+| Top speed, 9 drives in 10; six laps of 83 cm | 0.28 m/s; 224 and 229 s | 0.27; 260 s | 0.28; 252 s |
 | The catch (9 in 10 within); seconds that shake | 2.6 to 11.8 cm; 0.1 in 100 | 3.2 cm (7.7); 0.6 | 2.5 (5.4); **1.1** |
-| Runs whole; fell | 7 of 7 under way | 219 of 256; 20 | 236; 15 |
+| Runs whole; fell | 7 of 7 under way | 219 of 256; 20 | 239; 10 |
 
-Flight 7's seven runs, 448: **409 whole, 29 fell, 7 starts not taken**; ten spins 156 and 154 s, the shows 71, 94 and 91 s. Where runs with drives end: at the landing's walls
-(14 of 192) and after a touch felt where no wall is (10). A second set of 96 robots, turns only: quarter turns 83 (2.9.4: 84), half turns 82 (69), shake 1.1 (0.6) again. **The firm hold costs quarter turns** (without it 85 to 88 in 100 clean) and pays in runs with drives (the wheel's way in a
-turn 2.3 cm for 4.1, 16 runs more whole in 512). On the first fit: 121 of 128 whole; the loose belt, told 8.5: 2.9.4's law, 46 of 48; the tight one, told 8.5: 42 of 48.
+Flight 7's seven runs, 448: **424 whole, 14 fell, 7 starts not taken**; ten spins 154 and 153 s, the shows 71, 96 and 92 s. **"The eight" loses 9 of 64**: CT-23's second
+rule (the wheel 4 cm behind its plan) still takes a lagging wheel for a wall there; one more number mends it on one set of robots and not on another, so it is left.
+A second set of 96 robots, turns only: quarter turns 83 (2.9.4: 84), half turns 82 (69), shake 1.1 (0.6) again. **The firm hold costs quarter turns** (without it 85 to 88
+in 100 clean) and pays in runs with drives (the wheel's way in a turn 2.3 cm for 4.1, 16 runs more whole in 512). On the first fit: 123 of 128 whole; the loose belt, told
+8.5: 2.9.4's law, 46 of 48; the tight one, told 8.5: 44 of 48.
 **The first set of 32 robots, on which the night's numbers were chosen, said 116 of 128 and 217 of 224: too kind.** The last choices were made on 512 fresh runs each.
 
 ## 5. The app's part, and what is not reached
@@ -67,4 +71,4 @@ the same way, three shows; a chosen show is flown alone. After ten spins the arr
 ([decision 66](../development/decisions.md)). No calibration at a wall in the day, no ritual. **A smarter way to the scale while it balances**: none was found that needs no outside
 reference; the floor under ten turns is the reference, and the owner's eye closes it.
 **Not reached**: nine clean turns in ten (the model says 78 and is not to be believed yet); a full turn in one movement; a belt that gets looser in mid-run; the
-catch and the missed start (as they were); 0.5 m/s (0.33 planned, 0.29 reached on 83 cm). The two pages name 3.0.0; the rest of them is OPUS NEXT in the ledger.
+catch and the missed start (as they were); 0.5 m/s (0.33 planned, 0.28 to 0.31 reached on 83 cm). The two pages name 3.0.0; the rest of them is OPUS NEXT in the ledger.

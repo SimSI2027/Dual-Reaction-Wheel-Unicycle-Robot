@@ -23,23 +23,24 @@ it), 64 robots no choice was made on, the same for both versions, 2.9.4 told a s
 run on the robot.** The rules: [CT-38 and CT-39](../firmware-spec/03-control.md), [SF-5](../firmware-spec/04-safety.md).
 
 - **Nothing is told it by hand** (CT-38). The slack on page 6 is built in at 1.0 count and is only where the law's belief begins. A motor that stands
-  for 35 ms under the push across the gap has the belt against it: the belief comes down. Told 8.5 on the tight belt (flight 6's two falls): 42 of 48
+  for 35 ms under the push across the gap has the belt against it: the belief comes down. Told 8.5 on the tight belt (flight 6's two falls): 44 of 48
   runs whole (2.9.2: 9 of 32). Note 14 tells what it believes.
 - **A push at a wheel that stands grows at once**, by 30 PWM in every tick; a kick may be up to 2.0 times gain 9 (1.6). Stronger was built first and
   taken back: on a wheel the floor holds it shook.
 - **On a taut belt it holds its place 5 times as firmly** while it stands and turns, beyond 2 mm of it, and its speed 1.2 times. The drive wheel's way
-  in a half turn: 1.1 cm, 9 in 10 within 2.7 (2.9.4: 1.3 and 4.4); in a quarter turn 0.8 and 2.0 (0.8 and 2.1). The catch out of the hands rolls
+  in a half turn: 1.1 cm, 9 in 10 within 2.6 (2.9.4: 1.3 and 4.4); in a quarter turn 0.8 and 2.0 (0.8 and 2.1). The catch out of the hands rolls
   2.5 cm (3.2).
 - **Faster**: the dash and the runs plan 25 counts a tick, 0.33 m/s (21.5, 0.29). SF-5 stops at 38 for 100 ticks and 55 for 10 (25 and 40). On legs of
-  83 cm nine drives in ten reach 0.29 m/s (0.27); on legs of 1.46 m a plan of 28 or 31 reaches 0.37 and 0.38.
-- **A plan waits for its wheel** (CT-39), from 6 counts a tick ahead, and **the trim sideways follows the floor by up to 2.2°** (1.5).
+  83 cm nine drives in ten reach 0.28 m/s (0.27; the faster laps 0.31); on legs of 1.46 m a plan of 28 or 31 reaches 0.37 and 0.38.
+- **A plan waits for its wheel** (CT-39), from 6 counts a tick ahead; **a wheel that sticks for a moment is no wall** (CT-23's effort rule: 80 ms and
+  800 PWM for 40 and 500; of 512 runs with drives 8 fall for 51); **the trim sideways follows the floor by up to 2.2°** (1.5).
 
-Flight 4's four runs, 256 a version: whole 236 (2.9.4: 219), fell 15 (20); half turns clean 71 in 100 (59); a drive waits more than a second in 16
-of 100 (22); six laps take 237 s (260). Flight 7's seven runs: 409 of 448 whole.
+Flight 4's four runs, 256 a version: whole 239 (2.9.4: 219), fell 10 (20); half turns clean 72 in 100 (59); a drive waits more than a second in 16
+of 100 (22); six laps take 252 s (260). Flight 7's seven runs: 424 of 448 whole.
 
 **The price, and what is not reached**: quarter turns are clean 78 times in 100 (2.9.4: 85), and 1.1 % of the seconds shake (0.6): both are the firm
 hold's price (without it, `SLACK_TAUT 0`: 88 in 100 and a third of the shake in the turns run, but in runs with drives the wheel's way in a turn is
-4.1 cm for 2.3 and fewer runs are whole). Runs with drives end at the landing's walls and, 1 in 20, after a touch felt where no wall is. A full turn
+4.1 cm for 2.3 and fewer runs are whole). "The eight" still ends early in 1 run of 6: a wheel behind its plan is taken for a wall by CT-23's second rule. A full turn
 is still several movements (ten spins take 155 s). **The model is not to be believed about turns yet**: it has 2.9.4's quarter turns clean 85 times in
 100, and 14 of 32 flew. On a slack belt told 8.5 the law is 2.9.4's; told nothing there it stands and shakes.
 
