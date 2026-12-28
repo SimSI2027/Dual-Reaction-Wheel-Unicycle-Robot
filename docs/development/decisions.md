@@ -987,3 +987,11 @@ The owner's order F21. The robot scores its holds by numbers; the owner sees whi
 - **Speed was not traded for floor, the runs were shortened**: the drive before a curve is 36 cm (73), the slalom has four bends for five and 42 cm of drive for 104, the eight first moves 31 cm away from the right-hand wall for its second circle. At the sprint's speed a curve of 45 cm ends more than 1.0 m to the left with what it rolls until it stands: it is flown at the dash only.
 - **Flight 8 needs 3.1.1**: with 3.1.0 the ladder's first circle of 45 cm would be refused, and the simple laws would be missing from the lab.
 - **Tried** in tests (`Flight8RehearsalTests`); **not tried**: a real robot.
+
+## 69. After flight 8's ten: the lab once more, then the wild ones until the battery is low (2026-12-28)
+
+The owner's order of the day, in [FLIGHT-8](../firmware/FLIGHT-8.md) before the sentence. `TestPattern.Flight8DayAgain` is the lab once more, then the circles, the fast eight, the ten spins and the sprint, round after round.
+
+- **The lab only above 23.6 V at rest**; below it is left out and the wild ones follow. They ask only for a battery that arms, as flight 7's shows did (`TestPattern.AgainAbove`).
+- **A run that broke off twice in a flight is left out of the later rounds**, whichever it is; "the eight" of flight 7's shows after once, as before.
+- **His own pick of a set is not told to the robot**: the app holds only what a lab kept. He ordered it only if it needs no new code.

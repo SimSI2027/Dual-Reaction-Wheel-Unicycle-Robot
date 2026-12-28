@@ -46,6 +46,7 @@ public sealed partial class SafetyController
     private int _flightRefusals;
     private int _flightWhole;
     private int _flightSkipped;
+    private readonly Dictionary<TestPattern, int> _flightBroke = []; // how often each run of this flight broke off
     private bool _flightArmed;     // its first arming, by hand and with the checklist, was made
     private bool _flightWaits;     // disarmed: it arms again as soon as it may
     private bool _flightLinkLost;
@@ -89,6 +90,7 @@ public sealed partial class SafetyController
             (_flight, _flightAt, _flightRefusals, _flightWhole, _flightSkipped) = (list, 0, 0, 0, 0);
             (_flightArmed, _flightWaits, _flightLinkLost, _flightWhy, _flightNote) = (false, false, false, null, null);
             (_flightAgain, _flightWaitsSince, _flightRunsMust) = (again ?? [], null, list.Count);
+            _flightBroke.Clear();
             (_calibratesFlight, _flightGyro, _flightFirstGyro) = (calibrate, calibrate ? FlightGyro.First : FlightGyro.None, null);
             _connection.KeepReconnecting = true; // a flight does not give up on its link after 30 s
             if (!_autoStart)
@@ -209,13 +211,15 @@ public sealed partial class SafetyController
                 _flightSkipped++;
                 (_flightAt, _flightRefusals) = (_flightAt + 1, 0);
                 _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Flight: a run broke off, the next one follows", $"{reason}; it is not flown again");
-                if (list[_flightAt - 1] == TestPattern.ShowEight)
+                var broken = list[_flightAt - 1];
+                _flightBroke[broken] = _flightBroke.GetValueOrDefault(broken) + 1;
+                if (_flightBroke[broken] >= (broken == TestPattern.ShowEight ? 1 : 2))
                 {
-                    // The owner's order for flight 7: once "the eight" broke off, the later rounds of the shows go without it.
+                    // The owner's orders: once "the eight" of flight 7's shows broke off, the later rounds go without it; any other run after it broke off twice (flight 8).
                     var fixedRuns = Math.Max(_flightAt, _flightRunsMust);
-                    _flightAgain = [.. _flightAgain.Where(p => p != TestPattern.ShowEight)];
-                    _flight = list = [.. list.Take(fixedRuns), .. list.Skip(fixedRuns).Where(p => p != TestPattern.ShowEight)];
-                    _journal.Add(EventCategory.Safety, EventSeverity.Info, "Flight: the eight is left out of the later rounds");
+                    _flightAgain = [.. _flightAgain.Where(p => p != broken)];
+                    _flight = list = [.. list.Take(fixedRuns), .. list.Skip(fixedRuns).Where(p => p != broken)];
+                    _journal.Add(EventCategory.Safety, EventSeverity.Info, "Flight: a run is left out of the later rounds", broken.Name);
                 }
 
                 break;
@@ -311,7 +315,15 @@ public sealed partial class SafetyController
             return false;
         }
 
-        if (_flightAt >= _flightRunsMust && !TestPattern.Shows.Contains(list[_flightAt]) && !(snapshot.Battery > TestPattern.AgainFrom))
+        if (_flightAt >= _flightRunsMust && list[_flightAt] == TestPattern.Flight8LabSets && _flightAt + 1 < list.Count && !(snapshot.Battery > TestPattern.LabAgainFrom))
+        {
+            // The owner's order for flight 8: the lab once more only above 23.6 V; the wild ones follow until the battery no longer arms.
+            _flight = list = [.. list.Take(_flightAt), .. list.Skip(_flightAt + 1)];
+            _journal.Add(EventCategory.Safety, EventSeverity.Info, "Flight: the lab is not flown once more",
+                string.Create(CultureInfo.InvariantCulture, $"the battery reads {snapshot.Battery:0.0} V, not above {TestPattern.LabAgainFrom:0.0}"));
+        }
+
+        if (_flightAt >= _flightRunsMust && TestPattern.AgainAbove(list[_flightAt]) is > 0 and var volts && !(snapshot.Battery > volts))
         {
             // The runs after the list are for a battery that is still good; what it reads now is at rest: the robot has lain since the last run.
             _flight = [.. list.Take(_flightRunsMust)]; // "4 of 4 runs whole": what was not to be flown is not counted
@@ -321,7 +333,7 @@ public sealed partial class SafetyController
                 return false;
             }
 
-            EndFlightLocked(string.Create(CultureInfo.CurrentCulture, $"its list is flown, and the battery reads {snapshot.Battery:0.0} V, not above {TestPattern.AgainFrom:0.0}"));
+            EndFlightLocked(string.Create(CultureInfo.CurrentCulture, $"its list is flown, and the battery reads {snapshot.Battery:0.0} V, not above {volts:0.0}"));
             SayLocked("The flight is flown.");
             return false;
         }

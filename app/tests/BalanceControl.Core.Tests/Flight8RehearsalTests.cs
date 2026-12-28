@@ -173,6 +173,39 @@ public sealed class Flight8RehearsalTests(ITestOutputHelper output)
         Assert.Contains("1 of 1 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
     }
 
+    /// <summary>The owner's order of the day (2026-12-28): the lab once more above 23.6 V, then the wild ones until the battery no longer arms; a run that broke off twice is left out.</summary>
+    [Theory]
+    [InlineData(23.7, true)]
+    [InlineData(23.5, false)]
+    public void After_the_ten_the_lab_once_more_then_the_wild_ones_until_the_battery_is_low(double volts, bool lab)
+    {
+        using var day = Day([TestPattern.Flight8LabPushes]);
+        day.Robot.QuickLab = true;
+        Assert.True(day.Safety.BeginFlight([TestPattern.Flight8LabPushes], TestPattern.Flight8DayAgain).Success);
+        Assert.True(day.Safety.Arm(DriveMode.Supervised, confirmed: true).Success);
+        var (circles, eight, spins, sprint) = (TestPattern.Flight8Circles, TestPattern.Flight8Eight, TestPattern.Flight8TenSpins, TestPattern.Flight8Sprint);
+        TestPattern[] flown = [TestPattern.Flight8LabPushes, .. lab ? [TestPattern.Flight8LabSets] : Array.Empty<TestPattern>(), circles, eight, spins, sprint, circles, eight, spins, sprint, eight, spins];
+        var falls = 0;
+        for (var run = 0; run < flown.Length; run++)
+        {
+            day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 5 }, 400);
+            Assert.Equal(flown[run].Name, day.Safety.Status.PatternName);
+            if (flown[run] == circles)
+            {
+                day.Robot.TipOver(); // the circles fall twice: the third round goes without them
+                falls++;
+            }
+
+            day.Until(() => !day.Safety.Status.IsRunning, 420);
+            day.Robot.SetBattery(run == 0 ? volts : run < flown.Length - 1 ? 23.4 : 22.95); // the wild ones fly under 23.6 V too, as long as it arms
+        }
+
+        day.Until(() => !day.Safety.Status.FlightOn, 200);
+        Assert.Equal(2, falls);
+        Assert.Contains("The flight is flown. The battery is used up.", day.Said);
+        Assert.Contains($"{flown.Length - 2} of {flown.Length} runs whole, 2 broke off", day.Safety.Status.FlightText, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void The_whole_day_is_flown_and_each_run_ends_at_home()
     {

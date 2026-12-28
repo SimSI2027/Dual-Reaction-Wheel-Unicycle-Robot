@@ -93,7 +93,8 @@ public sealed partial class ScreenshotRunner
 
                 if (cue.Text.Contains("once more", StringComparison.Ordinal))
                 {
-                    unicycle.SetBattery(23.5); // three runs are flown once more above 23.8 V: one is enough to see it
+                    // Flight 8: the lab once more above 23.6 V, then the wild ones until the battery no longer arms: one of them is enough to see it.
+                    unicycle.SetBattery(cue.Text.Contains(TestPattern.Flight8LabSets.Name, StringComparison.Ordinal) ? 23.5 : 22.9);
                 }
 
                 await words.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"{cue.At,7:0.0} s  {++shot:000}  {cue.Text}"));

@@ -28,7 +28,15 @@ thing works at all**; the model was wrong about flight 7's shake, so no number h
 | 9 | **Ten spins in a tiny circle** | a full turn to the right on the spot to wind the wheels up, then one arc of ten circles of 15 cm to the left at the sprint's speed: **as many as its wheels pay for** | 26, 4; lean 9.0°, 2.3 s a turn; **1.2 turns in the middle run, 2.8 in the best tenth** | 90, 46; 0 |
 | 10 | **The lab: pushes and random orders** | with the hold run 1 kept: twelve small known pushes on the three axes, then six times 5 s of random small orders (lean, speed, turn) and 5 s of calm. *Data for the next model* | 32, 0; 105 s; lean 1.3° | 4, 2 (11 behind); 0 |
 
-After the ten, if the battery is above 23.8 V: the eight, the spins and the sprint once more. About 20 minutes on its wheels.
+## After the ten (the owner's additions of the day, 2026-12-28; the sentence covers them)
+
+- **After run 1 the session asks him which set looked best**, and writes it down beside the one the lab kept. If he names another one, the other runs would be flown with his,
+  **if the app could do that without new code: it cannot** (it holds only the set a lab kept). So the runs fly with the lab's, and his is written down for the next session.
+- **After run 10 the lab, run 1, once more, if the battery reads more than 23.6 V at rest**: does the same set win again? The runs after it are told what this second lab kept.
+- **Then the wild ones again, round after round: the circles, the fast eight, the ten spins, the sprint**, until the battery no longer arms (below 23.1 V) or he says stop.
+- **A run that ends early or falls is only data**: the next one follows. **A run that broke off twice is left out** of the later rounds.
+
+The ten are about 20 minutes on its wheels; the rest is as long as the battery lasts. The app does all of it by itself ("Fly the day", once).
 
 **The floor.** The landing (3.65 by 1.3 m) is enough. Start each run at the same place: **at one end, near the right-hand wall, facing along the landing: 3.3 m clear ahead, 1.0 m
 to the left**, a hand's width more than the robot needs behind it. Every curve goes to the left first. The middle simulated run of each fits; 27 of 320 went beyond that floor

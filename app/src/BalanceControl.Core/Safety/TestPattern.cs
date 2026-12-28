@@ -616,8 +616,14 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     public static IReadOnlyList<TestPattern> Flight8Day { get; } =
         [Flight8LabSets, Flight8Sprint, Flight8Curves, Flight8FastCurves, Flight8Circles, Flight8FastTurns, Flight8Slalom, Flight8Eight, Flight8TenSpins, Flight8LabPushes];
 
-    /// <summary>Flown after them while the battery reads more than <see cref="AgainFrom"/>: the eight, the spins and the sprint once more.</summary>
-    public static IReadOnlyList<TestPattern> Flight8DayAgain { get; } = [Flight8Eight, Flight8TenSpins, Flight8Sprint];
+    /// <summary>The wild ones, which go round after flight 8's ten until the battery no longer arms.</summary>
+    public static IReadOnlyList<TestPattern> Flight8Wild { get; } = [Flight8Circles, Flight8Eight, Flight8TenSpins, Flight8Sprint];
+
+    /// <summary>
+    /// Flown after flight 8's ten (the owner's order of the day, 2026-12-28): the lab once more above <see cref="LabAgainFrom"/> (does the same set win again?), then the
+    /// wild ones, round after round; more rounds than one battery has. One that broke off twice is left out.
+    /// </summary>
+    public static IReadOnlyList<TestPattern> Flight8DayAgain { get; } = [Flight8LabSets, .. Enumerable.Repeat(Flight8Wild, 15).SelectMany(wild => wild)];
 
     /// <summary>The shows, one click each: chosen, "Fly the day" flies that one alone.</summary>
     public static IReadOnlyList<TestPattern> Shows { get; } = [ShowPirouette, ShowEight, ShowDance];
@@ -678,8 +684,15 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
         return (rest.Count > 0 ? rest : FlightDay, FlightDayAgain);
     }
 
-    /// <summary>Volts at rest above which a flight flies the runs after its list. The shows ask only for a battery that arms.</summary>
+    /// <summary>Volts at rest above which a flight flies the runs after its list. The shows and flight 8's wild ones ask only for a battery that arms.</summary>
     public const double AgainFrom = 23.8;
+
+    /// <summary>The same for flight 8's lab, once more; below it the lab is left out and the wild ones follow.</summary>
+    public const double LabAgainFrom = 23.6;
+
+    /// <summary>The volts at rest a run after the list needs, apart from those it takes to arm.</summary>
+    public static double AgainAbove(TestPattern pattern) =>
+        pattern == Flight8LabSets ? LabAgainFrom : Shows.Contains(pattern) || Flight8Wild.Contains(pattern) ? 0 : AgainFrom;
 
     /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then flight 5's four, flight 4's five, flight 3's, flight 2's four and the single ones of flight 1.</summary>
     public static IReadOnlyList<TestPattern> Flight { get; } =
