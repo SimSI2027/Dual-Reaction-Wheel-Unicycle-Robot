@@ -40,8 +40,8 @@ scale for that side, keeps it for this robot and tells the robot after the run, 
   85) and it rocks a little more as it stands. If he sees it rock where 2.9.4 stood still, that is this, and one number takes it out (the ledger, section 3).
 - **It sets off sooner**: a drive waits more than a second 16 times in 100 (2.9.4: 22; flown 14 of 24), and six laps take 237 s for 260. Not yet "at once".
 - **Faster**: the dash and the runs plan 0.33 m/s (0.29). The drive wheel's stops are at 38 counts a tick for half a second and 55 for 50 ms (25 and 40).
-  **A wall met at that speed is harder**: simulated, 4 runs in 10 end there (2.9.4 at its speed: 2). No run of the day drives at a wall on purpose.
-- **In 1 simulated run of 20 with drives it feels a touch where no wall is, in its first drive, and falls forward.** Not mended: the next thing after the turns.
+  **A wall is no kinder than before**: simulated, the wall run is whole 35 times in 64 (2.9.4: 30). No run of the day drives at a wall on purpose.
+- **In 1 simulated run of 20 with drives it feels a touch where no wall is, in its first drive, and falls forward** (2.9.4 feels it too). Not mended: the next thing after the turns.
 - **A full turn is still several movements** (7 to 15 s): the reaction wheels cannot pay for more than a half turn in one. In the pirouette show a quarter turn the other way
   comes first, which leaves the wheels turning the way that pays: there it is one sweep in 17 of 24. That is the next thing to make better.
 - **On a loose belt it only has to stand**: if the tension wheel comes off, it shakes as before flight 6 until page 6 is told 8.5 again.
