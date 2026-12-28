@@ -1,5 +1,7 @@
 # Flight 7: open firmware 3.0.0: it learns by itself, holds its place in a turn, drives faster, and gives a show
 
+**Flown on 2026-12-28: [the log](history/FLIGHT-7-LOG.md).**
+
 One page, the new version only (the owner's order F19, 2026-12-28: "only forward"). Made in session [F19](F19-LOG.md); a bench session leads it (start prompt at the end).
 **The morning is: write and fly.** No Space test and no other ritual, no calibration at a wall, no value told by hand, no video, no tape. The tension wheel stays on the belt.
 
