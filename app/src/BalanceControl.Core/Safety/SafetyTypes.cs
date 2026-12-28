@@ -182,6 +182,12 @@ public sealed record SafetyStatus
     /// <summary>The app's setting: the stricter limits of <see cref="Safety.BenchDay"/> hold in every run.</summary>
     public bool BenchDayOn { get; init; }
 
+    /// <summary>Degrees from the zeros at which the app ends a run now: the device's 8°, and 14° while a curve, a circle or a lab run plays (the owner's approval F20).</summary>
+    public double? LeanStop { get; init; }
+
+    /// <summary>The set of the standing wheel's hold that a lab kept in this session of the app (open firmware 3.1.0); null: none did.</summary>
+    public int? LabKept { get; init; }
+
     /// <summary>The next start is counted down.</summary>
     public bool Countdown => CountdownOn && AutoStart;
 

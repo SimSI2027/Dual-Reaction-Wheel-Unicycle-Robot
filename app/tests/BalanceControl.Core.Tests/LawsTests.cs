@@ -336,6 +336,11 @@ public sealed class LawsTests
                 PatternAction.Law => (step.Amount >> 4) < 4 && (step.Amount & 15) < 4,
                 PatternAction.Drive => Math.Abs(step.Amount) == 1 && Math.Abs(step.Side) <= 1 && step.For <= TimeSpan.FromSeconds(14),
                 PatternAction.Home => step.For == TimeSpan.Zero && step.Amount == 0,
+                PatternAction.Lab => step.Amount is >= 1 and <= UnicycleFrameCodec.LabPrograms, // 3.1.0, the owner's approval F20: the lab, the hold it kept, arcs and their radius
+                PatternAction.Kept or PatternAction.Rolled => step.Amount == 0 && step.For == TimeSpan.Zero,
+                PatternAction.Radius => UnicycleFrameCodec.ArcRadii.Contains(step.Amount),
+                PatternAction.Roll => step.Amount is >= 1 and <= UnicycleFrameCodec.MostQuarters && step.For <= TimeSpan.FromSeconds(1),
+                PatternAction.Arc => UnicycleFrameCodec.Turns.Contains(step.Amount) || UnicycleFrameCodec.PatternTurns.Contains(step.Amount),
                 _ => step.For > TimeSpan.Zero,
             }, step.Text);
         }

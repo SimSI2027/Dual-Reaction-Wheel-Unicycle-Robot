@@ -12,7 +12,7 @@ namespace BalanceControl.App.Services;
 
 /// <summary>
 /// <c>--screenshots &lt;folder&gt; --shot flight-light</c> (or <c>flightrough-light</c>): the whole flight day on the screen with nobody at the PC, against
-/// the simulator only. The sentence is typed, "Fly the day" is pressed on its page, the simulated owner follows the voice (flight 7 has no wall; after its spins nobody presses a key, and it goes on); every
+/// the simulator only. The sentence is typed, "Fly the day" is pressed on its page, the simulated owner follows the voice (flight 8: the lab first, which takes a tenth of its time here; then the sprint, curves, circles and spins); every
 /// word the app would say is written down with its time and its picture. <c>flightrough</c> has what a day has: two turns for three at the wall, a fall,
 /// a lost link, a low battery. In real time: about twelve minutes.
 /// </summary>
@@ -25,7 +25,8 @@ public sealed partial class ScreenshotRunner
         Motion.Suppressed = false;
         settingsPage.OpenFirmware = true;
         settingsPage.FastData = true; // "Fly the day" refuses without it, and says so
-        unicycle.SetFirmware(BalanceControl.Core.Devices.Unicycle.UnicycleFirmware.FirstThatLearns); // flight 7 is flown with nothing older
+        unicycle.SetFirmware(BalanceControl.Core.Devices.Unicycle.UnicycleFirmware.FirstWithLab); // flight 8 is flown with nothing older
+        unicycle.QuickLab = true; // the lab's 3.5 minutes are 21 s here: the rehearsal is for the talk between the app and the robot
         unicycle.SetBattery(24.9);
         unicycle.LayDown();
         simulator.OwnerMode = DemoOwnerMode.Off;
@@ -92,7 +93,7 @@ public sealed partial class ScreenshotRunner
 
                 if (cue.Text.Contains("once more", StringComparison.Ordinal))
                 {
-                    unicycle.SetBattery(22.95); // the shows go round until the battery no longer arms: one is enough to see it
+                    unicycle.SetBattery(23.5); // three runs are flown once more above 23.8 V: one is enough to see it
                 }
 
                 await words.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"{cue.At,7:0.0} s  {++shot:000}  {cue.Text}"));

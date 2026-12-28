@@ -13,7 +13,7 @@ public sealed class Flight7RehearsalTests(ITestOutputHelper output)
     private const int Version = UnicycleFirmware.FirstThatLearns;
 
     private FlightDayRig Day(IReadOnlyList<TestPattern>? list = null, int version = Version, IGyroScaleStore? scales = null) =>
-        new(output, version, list ?? TestPattern.FlightDay, scales: scales);
+        new(output, version, list ?? TestPattern.Flight7Day, scales: scales);
 
     private static List<string> Scales(FlightDayRig day) => [.. day.Frames.Where(f => f.Hex.StartsWith("797866", StringComparison.Ordinal)).Select(f => f.Hex)];
 
@@ -50,8 +50,8 @@ public sealed class Flight7RehearsalTests(ITestOutputHelper output)
     {
         Assert.Equal(
             ["Flight 7: ten spins left", "Flight 7: ten spins right", "Flight 7: out and back, faster", "Flight 7: turns the same way", "Show: the pirouette", "Show: the eight", "Show: the dance"],
-            TestPattern.FlightDay.Select(p => p.Name));
-        Assert.All(TestPattern.FlightDay, p => Assert.True(p is { CalibratesGyro: false, DropsLink: false, FirstVersion: 300, Approval: TestPattern.FlightApproval } && p.RunLimit == TimeSpan.FromSeconds(420)));
+            TestPattern.Flight7Day.Select(p => p.Name));
+        Assert.All(TestPattern.Flight7Day, p => Assert.True(p is { CalibratesGyro: false, DropsLink: false, FirstVersion: 300, Approval: TestPattern.FlightApproval } && p.RunLimit == TimeSpan.FromSeconds(420)));
         Assert.Equal(10, TestPattern.Flight7TenSpinsLeft.Steps.Count(s => s is { Action: PatternAction.Turn, Amount: 3600 }));
         Assert.Equal(10, TestPattern.Flight7TenSpinsRight.Steps.Count(s => s is { Action: PatternAction.Turn, Amount: -3600 }));
         Assert.Equal(TestPattern.Flight4OutAndBackFast.Steps.Skip(2), TestPattern.Flight7OutAndBackFaster.Steps.Skip(2));
@@ -73,7 +73,7 @@ public sealed class Flight7RehearsalTests(ITestOutputHelper output)
     public void An_older_firmware_is_not_flown_with_it()
     {
         using var day = Day(TestPattern.Flight6Day, 294);
-        var begun = day.Safety.BeginFlight(TestPattern.FlightDay);
+        var begun = day.Safety.BeginFlight(TestPattern.Flight7Day);
         Assert.False(begun.Success);
         Assert.Contains("3.0.0", begun.Message, StringComparison.Ordinal);
     }
@@ -162,7 +162,7 @@ public sealed class Flight7RehearsalTests(ITestOutputHelper output)
         using var day = Day();
         var began = day.Seconds;
         day.Begin();
-        var names = TestPattern.FlightDay.Select(p => p.Name).ToList();
+        var names = TestPattern.Flight7Day.Select(p => p.Name).ToList();
         for (var run = 0; run < names.Count; run++)
         {
             day.Until(() => day.Safety.Status is { IsRunning: true } s && s.PatternName == names[run] && s.RunElapsed?.TotalSeconds > 1, 400);
@@ -184,7 +184,7 @@ public sealed class Flight7RehearsalTests(ITestOutputHelper output)
     public void The_shows_go_round_until_the_battery_is_low_and_an_eight_that_broke_off_is_left_out()
     {
         using var day = Day(TestPattern.Shows);
-        Assert.True(day.Safety.BeginFlight(TestPattern.Shows, TestPattern.FlightDayAgain).Success);
+        Assert.True(day.Safety.BeginFlight(TestPattern.Shows, TestPattern.Flight7DayAgain).Success);
         Assert.True(day.Safety.Arm(DriveMode.Supervised, confirmed: true).Success);
         string[] flown = ["Show: the pirouette", "Show: the eight", "Show: the dance", "Show: the pirouette", "Show: the dance", "Show: the pirouette"];
         for (var run = 0; run < flown.Length; run++)

@@ -134,12 +134,18 @@ public sealed partial class SafetyController
             (told.Drive, told.Drives > _toldBefore.Drives),
             (told.LinkBack.Last, told.LinkBack.Count > _toldBefore.LinkBack.Count),
             (told.Scale.Last, told.Scale.Count > _toldBefore.Scale.Count),
+            (told.LabBest.Last, told.LabBest.Count > _toldBefore.LabBest.Count),
+            (told.Radius.Last, told.Radius.Count > _toldBefore.Radius.Count),
         })
         {
             if (news && note is not null)
             {
                 _toldText = note.What == Telemetry.FastNoteFrame.Learnt && _toldText is not null ? _toldText : note.Words; // the last move says more on the screen
                 _journal.Add(EventCategory.Telemetry, EventSeverity.Info, $"The robot: {note.Text}", note.Words);
+                if (note.What == Telemetry.FastNoteFrame.LabBest)
+                {
+                    LabKeptLocked(note);
+                }
             }
         }
 

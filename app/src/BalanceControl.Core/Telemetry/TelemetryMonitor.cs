@@ -52,6 +52,12 @@ public sealed record RobotNotes(long Drives, FastNoteFrame? Drive, long Touches,
 
     /// <summary>2.9.3: how often a run began with the gyro's scale told, and the last such word.</summary>
     public (long Count, FastNoteFrame? Last) Scale { get; init; }
+
+    /// <summary>3.1.0: how often the lab said which set of the hold it keeps, and the last such word.</summary>
+    public (long Count, FastNoteFrame? Last) LabBest { get; init; }
+
+    /// <summary>3.1.0: how often the radius of the arcs to come was answered, and the last such word.</summary>
+    public (long Count, FastNoteFrame? Last) Radius { get; init; }
 }
 
 /// <summary>One notification: its bytes as hex and the packets it completed.</summary>
@@ -414,6 +420,12 @@ public sealed class TelemetryMonitor
                 break;
             case FastNoteFrame { What: FastNoteFrame.Scale } scale:
                 _told = _told with { Scale = (_told.Scale.Count + 1, scale) };
+                break;
+            case FastNoteFrame { What: FastNoteFrame.LabBest } best:
+                _told = _told with { LabBest = (_told.LabBest.Count + 1, best) };
+                break;
+            case FastNoteFrame { What: FastNoteFrame.ArcRadius } radius:
+                _told = _told with { Radius = (_told.Radius.Count + 1, radius) };
                 break;
             case FastNoteFrame note:
                 _note = note;

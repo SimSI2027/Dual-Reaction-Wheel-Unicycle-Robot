@@ -41,6 +41,9 @@ public static class UnicycleFrameCodec
     /// <summary>Half and full turns, in tenths of a degree: only a flight pattern asks for them (the owner's order F11, 2026-12-25).</summary>
     public static IReadOnlyList<int> PatternTurns { get; } = [1800, 3600, -1800, -3600];
 
+    /// <summary>The radii of an arc the app may ask for, in cm (open firmware 3.1.0, command 67 02 RR): 0 for the turning law's own, and the ladder's six.</summary>
+    public static IReadOnlyList<int> ArcRadii { get; } = [0, 60, 45, 30, 20, 15, 12];
+
     /// <summary>
     /// What one press of the left or right arrow key turns it by after ten spins, in tenths of a degree: only in that step of a flight pattern
     /// (the owner's order F19, 2026-12-28: "I turn it with the arrow keys until it faces as at the start").
@@ -110,7 +113,19 @@ public static class UnicycleFrameCodec
         .. AlignTurns.Select(tenths => Command(string.Create(CultureInfo.InvariantCulture, $"turn_{(tenths > 0 ? "left" : "right")}_{Math.Abs(tenths) / 10}"), DriveCommand.TurnBy(tenths), 0x10)), // F19: after ten spins, an arrow key
         .. Enumerable.Range(1, MostQuarters).Select(q => Command(string.Create(CultureInfo.InvariantCulture, $"forward_by_{q}"), DriveCommand.Distance(q), 0x65)),
         .. Enumerable.Range(1, MostQuarters).Select(q => Command(string.Create(CultureInfo.InvariantCulture, $"back_by_{q}"), DriveCommand.Distance(-q), 0x65)),
+
+        // The owner's approval F20 (2026-12-28), for a lab pattern only, from 3.1.0 on: the lab (67). 00 PP its program 1 to 4 and 0 to end it, 01 SS the
+        // set of the standing wheel's hold, 02 RR the radius of the arcs to come. RAM only. Never 67 with another argument.
+        .. Enumerable.Range(0, LabPrograms + 1).Select(p => Command(string.Create(CultureInfo.InvariantCulture, $"lab_{p}"), DriveCommand.LabProgram(p), 0x67)),
+        .. Enumerable.Range(0, HoldSets).Select(s => Command(string.Create(CultureInfo.InvariantCulture, $"hold_set_{s}"), DriveCommand.HoldSet(s), 0x67)),
+        .. ArcRadii.Select(cm => Command(string.Create(CultureInfo.InvariantCulture, $"arc_radius_{cm}"), DriveCommand.ArcRadius(cm), 0x67)),
     ];
+
+    /// <summary>The lab's programs (firmware-spec PR-27): 1 the sets and the pushes, 2 the pushes and the random orders, 3 the sets, 4 the random orders.</summary>
+    public const int LabPrograms = 4;
+
+    /// <summary>The sets of the standing wheel's hold that the firmware has (CT-40).</summary>
+    public const int HoldSets = 6;
 
     /// <summary>A command of the open firmware with its argument, high byte first, and its checksum.</summary>
     private static UnicycleFrame Command(string name, DriveCommand command, byte code)
@@ -228,7 +243,7 @@ public static class UnicycleFrameCodec
             (0x62, 3) => "key 3 switches the heading mode, which ignores the joystick release",
             (0x62, _) => "only keys 1, 2 and 8 are allowed",
             (0x64, _) => "only the eight joystick directions and released are allowed",
-            (0x78, _) => "only pages 5 and 6, the fixed turns and their end, the fetch of the black box, the choice of a law, \"come home\", the drive by distance of 1 to 40 quarter turns and the gyro's scale of -127 to 127 are allowed of the open firmware's commands",
+            (0x78, _) => "only pages 5 and 6, the fixed turns and their end, the fetch of the black box, the choice of a law, \"come home\", the drive by distance of 1 to 40 quarter turns, the gyro's scale of -127 to 127 and the lab's eighteen frames are allowed of the open firmware's commands",
             (0x76, _) => "only the two zero commands of the reworked firmware are allowed on the slider frame",
             _ => "not a frame the app may send",
         };

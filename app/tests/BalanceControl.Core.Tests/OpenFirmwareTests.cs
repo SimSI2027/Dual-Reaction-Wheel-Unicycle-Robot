@@ -84,7 +84,7 @@ public sealed class OpenFirmwareTests
         {
             byte[] body = [(byte)command, 0, 0];
             byte[] frame = [0x79, 0x78, .. body, Crc(body), 0x0A, 0x0D];
-            Assert.Equal(command is 0x60 or 0x61 or 0x11 or 0x63 or 0x62 or 0x64 or 0x66, Uni.ForbiddenReason(frame) is null); // 63 with 0: the first laws (2.3.0); 66 with 0: a gyro that reads right (2.9.3); 62 with 0: slot 0 of the black box (2.4.0); 64 with 0: come home (2.5.0)
+            Assert.Equal(command is 0x60 or 0x61 or 0x11 or 0x63 or 0x62 or 0x64 or 0x66 or 0x67, Uni.ForbiddenReason(frame) is null); // 67 with 0: the lab's end (3.1.0) // 63 with 0: the first laws (2.3.0); 66 with 0: a gyro that reads right (2.9.3); 62 with 0: slot 0 of the black box (2.4.0); 64 with 0: come home (2.5.0)
         }
 
         Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.TurnBy(2700)));
@@ -97,6 +97,18 @@ public sealed class OpenFirmwareTests
             Assert.Equal(Math.Abs(quarters) is >= 1 and <= 40, Uni.ForbiddenReason(frame) is null);
         }
 
+        // The lab (3.1.0, the owner's approval F20): eighteen of command 67's 65536 arguments.
+        var lab = 0;
+        for (var argument = 0; argument <= 0xFFFF; argument++)
+        {
+            byte[] body = [0x67, (byte)(argument >> 8), (byte)argument];
+            byte[] frame = [0x79, 0x78, .. body, Crc(body), 0x0A, 0x0D];
+            var allowed = (argument >> 8, argument & 0xFF) is (0, <= 4) or (1, <= 5) or (2, 0 or 12 or 15 or 20 or 30 or 45 or 60);
+            Assert.Equal(allowed, Uni.ForbiddenReason(frame) is null);
+            lab += allowed ? 1 : 0;
+        }
+
+        Assert.Equal(18, lab);
         Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.Distance(0)));
         Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.Distance(41)));
     }

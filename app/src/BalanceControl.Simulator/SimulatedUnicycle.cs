@@ -387,13 +387,16 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
                 _extraPage = 6;
                 _fast = 0;
                 break;
+            case 0x10 when HasLab && _going == 1 && _goLeft > 0 && _stick == 510 && (_laws >> 4) != 0 && (_laws & 15) != 0:
+                (_refused, _arcLeft) = (false, _arcLeft + ((short)argument / 10.0)); // 3.1.0: a turn asked for while it rolls is an arc, and arcs add up
+                break;
             case 0x10:
-                _refused = !_started || _stick != 510 || _calibrating > 0 || _going != 0 || _rollBack > 0;
+                _refused = !_started || _stick != 510 || _calibrating > 0 || _going != 0 || _rollBack > 0 || _lab > 0;
                 _turnLeft = _refused ? _turnLeft : WayRoundLocked(argument / 10.0);
                 break;
             case 0x11:
-                _refused = _turnLeft == 0;
-                _turnLeft = 0;
+                _refused = _turnLeft == 0 && _arcLeft == 0;
+                (_turnLeft, _arcLeft) = (0, 0);
                 break;
             case 0x62:
                 FetchLocked(argument);
@@ -409,6 +412,9 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
                 break;
             case 0x66:
                 TakeScaleLocked((sbyte)(argument >> 8), (sbyte)argument);
+                break;
+            case 0x67:
+                LabLocked(argument);
                 break;
             default:
                 _refused = true;
@@ -431,9 +437,9 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
     }
 
     private int FlagsLocked() => 2 + (_calibrated || _belt != (BeltSettings.BuiltInOf(_version).Slack, BeltSettings.BuiltInOf(_version).MaxChange) ? 4 : 0) + (_calibrationRefused ? 16 : 0)
-        + (_turnLeft != 0 ? 32 : 0) + (_calibrating > 0 ? 64 : 0) + (_refused ? 128 : 0)
+        + (_turnLeft != 0 || (_arcLeft != 0 && _going == 1) ? 32 : 0) + (_calibrating > 0 ? 64 : 0) + (_refused ? 128 : 0)
         + (_trial ? UnicycleFirmware.FlagTrial : 0) + (_bumped ? UnicycleFirmware.FlagBumped : 0) + (_boxThere && !_started && WaitsToStart ? FlagBox : 0)
-        + ((_homing != 0 || _going != 0) && _started ? UnicycleFirmware.FlagHoming : 0)
+        + ((_homing != 0 || _going != 0 || _lab > 0) && _started ? UnicycleFirmware.FlagHoming : 0)
         + ((_linkHeld || _heldTold > 0) && _started ? UnicycleFirmware.FlagLinkHeld : 0);
 
     /// <summary>The five numbers of the page that is shown.</summary>
@@ -925,6 +931,7 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
         }
 
         HoldWithoutLinkLocked(dt);
+        StepLabLocked(dt);
 
         if (_stickAge >= 0.6)
         {

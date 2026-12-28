@@ -965,3 +965,16 @@ The owner's order F19 approved the patterns, the turns by 5° and the higher sto
 - **The versions 2.0.0 to 3.9.9 are the open firmware.** The version is the third number of the fourth settings page, where the stock program has 0 (`UnicycleFirmware.Read`: its last three numbers are all 0), so 3.0.0 cannot be taken for it.
 - **The wall is out of the day and no ritual is asked**: no calibration before or after the runs, no Space test in any checklist or voice; the calibration's button stays.
 - **Tried** in tests (`Flight7RehearsalTests`): the day's seven in their order; the arrows turning it and the up arrow giving a scale; 20 s without a key; a count that is no scale; an arrow outside the step; a firmware before 3.0.0, which is offered none of it. **Not tried**: a real robot, and how well an eye sees "as at the start".
+
+## 67. The lab, arcs and the lean of 14°: flight 8's part of the app (2026-12-28)
+
+The owner's order F20 after flight 7 ("jagged, too slow, it must stop to turn"; "the robot decides, in flight"), with his approvals in `.claude/CLAUDE.md`. Firmware 3.1.0 has the lab, six sets of the standing wheel's hold and arcs; the app only asks for them.
+
+- **One frame, eighteen values** (`79 78 67 hi lo`, `CommandKind.Lab`): the lab's four programs and its end, the hold's six sets, seven radii. The codec has these and no other, so "bounded values" is a list, not a range; `ForbiddenReason` refuses the rest of the 65,536. Only a step of a flight pattern makes one, and `FrameEncoder` refuses it outside a supervised run.
+- **The steps wait for the robot's flags, not for a time** (`SafetyController.Lab.cs`): the lab is over when flag 16384 was seen up and is out again; an arc when flag 32 is out; a status line that was under way when the frame went out is not believed. A step that is not taken is asked for five times and then given up: the pattern goes on, the run counts, and the journal says so. A day of ten runs must not end on one lost frame.
+- **An arc is asked for only while the drive's flag is up.** Without a drive under way the same frame would be a turn on the spot, ten of them a minute of spinning; then nothing is sent.
+- **No gate on the reaction wheels before an arc.** The app's turns wait for calm wheels; an arc cannot wait, it is asked for while the robot rolls. The firmware ends an arc whose wheels are spent, and the app's stop above 120 holds as ever.
+- **The set the lab kept is held in the app, not on the disk.** The robot keeps it until it is switched off; the app tells it again at the beginning of the runs after the lab, which matters only after a power cycle within the day. Tomorrow's robot may be another (a belt, a tyre): tomorrow's lab decides again.
+- **14° only where the owner said**: a pattern with an arc or the lab, while it plays, on a firmware that has them (`StopLeanLocked`). The sprint and the fast turns on the spot keep 8°.
+- **The day's list is flight 8's ten**, the lab first so that the nine after it fly with what it found; flight 7's list stays to be chosen, as every day before it.
+- **Tried** in tests (`Flight8RehearsalTests`); **not tried**: a real robot, and whether a status line five times a second is quick enough to see a quarter arc of 15 cm begin and end (the step then takes 0.4 s longer, no more).

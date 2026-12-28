@@ -159,6 +159,11 @@ public sealed partial class SafetyController
             return "It drives by distance, or makes half and full turns: only for open firmware 2.7.0 or later.";
         }
 
+        if (pattern.HasLab && !LabLocked)
+        {
+            return "It has the lab, an arc or the hold's set: only for open firmware 3.1.0 or later.";
+        }
+
         if (pattern.FirstVersion > (_firmware?.Version ?? 0))
         {
             return string.Create(CultureInfo.InvariantCulture, $"It is made for open firmware {pattern.FirstVersion / 100}.{pattern.FirstVersion / 10 % 10}.{pattern.FirstVersion % 10} or later.");
@@ -266,6 +271,7 @@ public sealed partial class SafetyController
         (_linkDropped, _dropFrom) = (false, null);
         _roam = null;
         _distance = null;
+        _order = null;
         (_rest, _restOver) = (null, false);
         EnterAlignLocked(step, now);
         _patternNotes = _telemetry.Snapshot().NoteCount;
@@ -277,6 +283,10 @@ public sealed partial class SafetyController
         else if (_pattern.Steps[step] is { Action: PatternAction.Distance, Amount: var quarters })
         {
             BeginDistanceLocked(quarters, now);
+        }
+        else if (_pattern.Steps[step].Action is PatternAction.Lab or PatternAction.Kept or PatternAction.Radius or PatternAction.Roll or PatternAction.Arc or PatternAction.Rolled)
+        {
+            BeginOrderLocked(_pattern.Steps[step], now); // 3.1.0: SafetyController.Lab.cs
         }
 
         _journal.Add(EventCategory.State, EventSeverity.Info, $"Test pattern: step {step + 1} of {_pattern!.Steps.Count}", _pattern.Steps[step].Text);
@@ -299,7 +309,7 @@ public sealed partial class SafetyController
 
         _patternStep = null;
         _patternTurnAsked = false;
-        (_law, _roam, _patternFlagsWanted, _home, _distance) = (null, null, false, null, null);
+        (_law, _roam, _patternFlagsWanted, _home, _distance, _order) = (null, null, false, null, null, null);
         (_alignFrom, _alignNudge, _alignSaid, _alignOver, _alignKeyAt) = (null, 0, false, false, null);
         (_rest, _restOver, _homeAgain) = (null, false, false);
         _patternNote = note;
@@ -355,6 +365,7 @@ public sealed partial class SafetyController
             PatternAction.Law => _law is null, // sent and confirmed, or given up: SafetyController.Laws.cs
             PatternAction.Home => _home is null, // the robot said "home", or it was given up: SafetyController.Home.cs
             PatternAction.Distance => _distance is null, // its flag went out, or it was given up: SafetyController.Distance.cs
+            PatternAction.Lab or PatternAction.Kept or PatternAction.Radius or PatternAction.Roll or PatternAction.Arc or PatternAction.Rolled => _order is null, // SafetyController.Lab.cs
             PatternAction.Roam => waited >= step.For && _roam is not { Stage: RoamStage.Leg or RoamStage.Turn },
             PatternAction.Drive => waited >= step.For || (waited > TimeSpan.Zero && DriveEndedLocked(snapshot)), // 2.3.0 ends a drive at a wall by itself
             PatternAction.Align => _alignOver || (waited >= step.For && _turn is null && _intent.IsNeutral),

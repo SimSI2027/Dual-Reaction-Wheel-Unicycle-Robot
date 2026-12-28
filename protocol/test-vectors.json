@@ -812,7 +812,7 @@
         }
       ],
       "open_firmware": {
-        "note": "Open firmware 2.x only: its version read in this connection, and its support switched on in the app (Settings, Experimental). Belt values: lying still, page 6 shown, RAM only, read back. Turns: in a supervised run, stick released. Turns by 180 and 360 degrees and the drives by distance (from 2.7.0): only as a step of a flight pattern. The gyro's scale (from 2.9.3): motors off and not armed, only what a calibration found, -127 to 127 steps of 1/4000 each way.",
+        "note": "Open firmware 2.x only: its version read in this connection, and its support switched on in the app (Settings, Experimental). Belt values: lying still, page 6 shown, RAM only, read back. Turns: in a supervised run, stick released. Turns by 180 and 360 degrees and the drives by distance (from 2.7.0): only as a step of a flight pattern. The gyro's scale (from 2.9.3): motors off and not armed, only what a calibration found, -127 to 127 steps of 1/4000 each way. The lab (from 3.1.0, command 67): its five programs, the six sets of the hold and seven radii of an arc, RAM only, only as a step of a flight pattern in a supervised run; a turn may then be asked for while a drive by distance rolls (an arc).",
         "commands": [
           { "name": "show_flags", "hex": "79 78 60 00 00 C5 0A 0D", "argument": 0 },
           { "name": "show_belt", "hex": "79 78 61 00 00 AE 0A 0D", "argument": 0 },
@@ -933,7 +933,25 @@
           { "name": "back_by_37", "hex": "79 78 65 FF DB DD 0A 0D", "argument": -37 },
           { "name": "back_by_38", "hex": "79 78 65 FF DA DA 0A 0D", "argument": -38 },
           { "name": "back_by_39", "hex": "79 78 65 FF D9 D3 0A 0D", "argument": -39 },
-          { "name": "back_by_40", "hex": "79 78 65 FF D8 D4 0A 0D", "argument": -40 }
+          { "name": "back_by_40", "hex": "79 78 65 FF D8 D4 0A 0D", "argument": -40 },
+          { "name": "lab_0", "hex": "79 78 67 00 00 D3 0A 0D", "argument": 0 },
+          { "name": "lab_1", "hex": "79 78 67 00 01 D4 0A 0D", "argument": 1 },
+          { "name": "lab_2", "hex": "79 78 67 00 02 DD 0A 0D", "argument": 2 },
+          { "name": "lab_3", "hex": "79 78 67 00 03 DA 0A 0D", "argument": 3 },
+          { "name": "lab_4", "hex": "79 78 67 00 04 CF 0A 0D", "argument": 4 },
+          { "name": "hold_set_0", "hex": "79 78 67 01 00 C6 0A 0D", "argument": 256 },
+          { "name": "hold_set_1", "hex": "79 78 67 01 01 C1 0A 0D", "argument": 257 },
+          { "name": "hold_set_2", "hex": "79 78 67 01 02 C8 0A 0D", "argument": 258 },
+          { "name": "hold_set_3", "hex": "79 78 67 01 03 CF 0A 0D", "argument": 259 },
+          { "name": "hold_set_4", "hex": "79 78 67 01 04 DA 0A 0D", "argument": 260 },
+          { "name": "hold_set_5", "hex": "79 78 67 01 05 DD 0A 0D", "argument": 261 },
+          { "name": "arc_radius_0", "hex": "79 78 67 02 00 F9 0A 0D", "argument": 512 },
+          { "name": "arc_radius_60", "hex": "79 78 67 02 3C 4D 0A 0D", "argument": 572 },
+          { "name": "arc_radius_45", "hex": "79 78 67 02 2D 3A 0A 0D", "argument": 557 },
+          { "name": "arc_radius_30", "hex": "79 78 67 02 1E A3 0A 0D", "argument": 542 },
+          { "name": "arc_radius_20", "hex": "79 78 67 02 14 95 0A 0D", "argument": 532 },
+          { "name": "arc_radius_15", "hex": "79 78 67 02 0F D4 0A 0D", "argument": 527 },
+          { "name": "arc_radius_12", "hex": "79 78 67 02 0C DD 0A 0D", "argument": 524 }
         ],
         "scale": [
           { "name": "gyro_scale", "left": 80, "right": -40, "hex": "79 78 66 50 D8 B2 0A 0D" },
@@ -952,6 +970,11 @@
         ],
         "forbidden": [
           { "why": "gyro scale of -128 to the left (command 66)", "hex": "79 78 66 80 00 0E 0A 0D" },
+          { "why": "the lab's program 5 (command 67)", "hex": "79 78 67 00 05 C8 0A 0D" },
+          { "why": "the hold's set 6", "hex": "79 78 67 01 06 D4 0A 0D" },
+          { "why": "an arc of 11 cm", "hex": "79 78 67 02 0B C8 0A 0D" },
+          { "why": "an arc of 25 cm, which is not on the ladder", "hex": "79 78 67 02 19 B6 0A 0D" },
+          { "why": "command 67 with a fourth kind", "hex": "79 78 67 03 00 EC 0A 0D" },
           { "why": "gyro scale of -128 to the right", "hex": "79 78 66 00 80 31 0A 0D" },
           { "why": "gyro scale with a wrong check", "hex": "79 78 66 39 39 52 0A 0D" },
           { "why": "save to the EEPROM (command 30)", "hex": "79 78 30 53 56 77 0A 0D" },
@@ -1103,7 +1126,8 @@
         { "hex": "C30003C0928B25800000000097", "part": 3, "slot": 0, "last": 0, "frames": 960, "crc": 37515, "bytes": 9600 }
       ],
       "note_frames": [
-        { "hex": "C4123456212FF8511D7000007E", "tick": 1193046, "what": 2, "turn_law": 1, "drive_law": 2, "a": -123, "b": 4567 }
+        { "hex": "C4123456212FF8511D7000007E", "tick": 1193046, "what": 2, "turn_law": 1, "drive_law": 2, "a": -123, "b": 4567 },
+        { "hex": "C40000077330001FF061000019", "tick": 7, "what": 23, "turn_law": 3, "drive_law": 3, "a": 1, "b": -250 }
       ],
       "unknown": ["C5000000000000000000000041"]
     },

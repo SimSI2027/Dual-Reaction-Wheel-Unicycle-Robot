@@ -630,7 +630,7 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         StoppedAxes = _stop.At;
         StoppedText = _stop.Text;
         HasStoppedAxes = _stop.At is not null && status is { IsArmed: false, LastRun: not null };
-        StopLean = status.BenchDayOn ? BenchDay.Lean : snapshot.Profile.Balance?.StopLean ?? StopLean;
+        StopLean = status.BenchDayOn ? BenchDay.Lean : status.LeanStop ?? snapshot.Profile.Balance?.StopLean ?? StopLean;
         WheelMotion.ZeroPitch = snapshot.ZerosInUse?.Pitch ?? 0;
         Wheels = frame;
         HasWheels = frame is not null;

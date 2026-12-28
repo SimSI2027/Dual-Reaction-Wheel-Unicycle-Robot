@@ -128,13 +128,16 @@ public sealed record FirmwareInfo
     /// </summary>
     public bool TakesGyroScale { get; init; }
 
+    /// <summary>Open firmware 3.1.0 on (the owner's order F20, 2026-12-28): it has the lab, the hold's sets and arcs (command 67).</summary>
+    public bool HasLab { get; init; }
+
     /// <summary>The longest a calibration takes, with the firmware's own waiting for calm.</summary>
     public TimeSpan CalibrationTime { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>The same firmware without anything the app would do differently for it: its version, zeros and reports stay.</summary>
     public FirmwareInfo WithoutCommands() => this with
     {
-        DeadMan = null, StartChecks = false, WideStart = false, CanCalibrate = false, OpenCommands = false, FastData = false, Laws = false, WaitsToStart = false, ComesHome = false, DrivesByDistance = false, HoldsWithoutLink = false, TakesGyroScale = false, WheelLimits = [], DriveLimits = [],
+        DeadMan = null, StartChecks = false, WideStart = false, CanCalibrate = false, OpenCommands = false, FastData = false, Laws = false, WaitsToStart = false, ComesHome = false, DrivesByDistance = false, HoldsWithoutLink = false, TakesGyroScale = false, HasLab = false, WheelLimits = [], DriveLimits = [],
     };
 
     /// <summary>Each flag that is set, in words.</summary>

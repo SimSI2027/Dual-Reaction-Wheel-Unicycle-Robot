@@ -160,6 +160,12 @@ public static class UnicycleFirmware
     /// </summary>
     public const int FirstThatLearns = 300;
 
+    /// <summary>
+    /// Open firmware 3.1.0 (the owner's order F20, 2026-12-28): the lab (command 67), six sets of the standing wheel's hold, arcs (a turn asked for while
+    /// a drive by distance rolls), the sprint at 0.5 m/s, and notes above 15.
+    /// </summary>
+    public const int FirstWithLab = 310;
+
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 
     /// <summary>
@@ -218,6 +224,7 @@ public static class UnicycleFirmware
             DrivesByDistance = open && v[2] >= FirstThatDrivesByDistance,
             HoldsWithoutLink = open && v[2] >= FirstThatHolds,
             TakesGyroScale = open && v[2] >= FirstWithGyroScale,
+            HasLab = open && v[2] >= FirstWithLab,
             CalibrationTime = open ? OpenCalibrationTime : CalibrationTime,
             WheelLimits = open ? (v[2] >= FirstWithMoreRoom ? Open292Limits : v[2] >= FirstWithHigherLimits ? OpenLimits : Open200Limits) : known ? ReworkedLimits : [],
             WheelRoom = open && v[2] >= FirstWithMoreRoom ? MoreRoom : 0,

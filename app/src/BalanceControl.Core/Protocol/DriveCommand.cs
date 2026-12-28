@@ -80,6 +80,14 @@ public enum CommandKind
     /// and the robot not armed; it moves nothing.
     /// </summary>
     GyroScale,
+
+    /// <summary>
+    /// Open firmware 3.1.0 on: the lab (the owner's approval F20, 2026-12-28: "one new frame for it, RAM only, bounded values, in lab patterns only").
+    /// <see cref="DriveCommand.Argument"/> is two bytes: 00 PP begins the lab's program 1 to 4 (0 ends it), 01 SS chooses the set of the standing wheel's
+    /// hold (0 to 5), 02 RR asks for the radius of the arcs to come (a few fixed ones, in cm; 0: the turning law's own). Sent only as a step of a
+    /// flight pattern, in a supervised run, while it stands with the stick released. Every stop holds; a direction ends the lab.
+    /// </summary>
+    Lab,
 }
 
 /// <summary>
@@ -140,6 +148,15 @@ public readonly record struct DriveCommand
     /// <summary>Open firmware 2.7.0: so many quarter turns of the drive wheel, forward or back. The device's codec has a frame for 1 to 40 either way only.</summary>
     internal static DriveCommand Distance(int quarters) => new(0, 0, CommandKind.Distance, quarters);
 
+    /// <summary>Open firmware 3.1.0: the lab's program, 1 to 4; 0 ends it. The device's codec has these five frames only.</summary>
+    internal static DriveCommand LabProgram(int program) => new(0, 0, CommandKind.Lab, program);
+
+    /// <summary>Open firmware 3.1.0: the set of the standing wheel's hold, 0 to 5.</summary>
+    internal static DriveCommand HoldSet(int set) => new(0, 0, CommandKind.Lab, 0x100 | set);
+
+    /// <summary>Open firmware 3.1.0: the radius of the arcs to come in cm, one of the codec's fixed ones; 0: the turning law's own.</summary>
+    internal static DriveCommand ArcRadius(int cm) => new(0, 0, CommandKind.Lab, 0x200 | cm);
+
     /// <summary>Open firmware 2.9.3: the gyro's scale. The device's codec has a frame for -127 to 127 either way only.</summary>
     internal static DriveCommand Scale(Devices.Unicycle.GyroScale scale) => new(0, 0, CommandKind.GyroScale, (scale.Left << 8) | (scale.Right & 0xFF));
 
@@ -177,13 +194,13 @@ public readonly record struct DriveCommand
     /// operator has its support switched on (Settings, Experimental).
     /// </summary>
     public bool NeedsOpenFirmware => Kind is CommandKind.ShowFlags or CommandKind.ShowBelt or CommandKind.SetBelt or CommandKind.TurnBy or CommandKind.EndTurn
-        or CommandKind.FetchBox or CommandKind.Law or CommandKind.Home or CommandKind.Distance or CommandKind.GyroScale;
+        or CommandKind.FetchBox or CommandKind.Law or CommandKind.Home or CommandKind.Distance or CommandKind.GyroScale or CommandKind.Lab;
 
     /// <summary>Sent only while the robot is not armed and its motors are off, lying or held in the hands.</summary>
     public bool MotorsOffOnly => Kind is CommandKind.GyroScale;
 
     /// <summary>True when the device acts on it: a direction, a turn by angle, or start. Such a command owes a stop.</summary>
-    public bool IsAction => Kind is CommandKind.TurnBy or CommandKind.Home or CommandKind.Distance || (!IsStop && !IsNeutral && !IsSetup && !NeedsReworkedFirmware && !NeedsOpenFirmware);
+    public bool IsAction => Kind is CommandKind.TurnBy or CommandKind.Home or CommandKind.Distance || (Kind == CommandKind.Lab && Argument is > 0 and < 0x100) || (!IsStop && !IsNeutral && !IsSetup && !NeedsReworkedFirmware && !NeedsOpenFirmware);
 
     public static bool TryCreate(int speed, int steering, DeviceCaps caps, out DriveCommand command)
     {

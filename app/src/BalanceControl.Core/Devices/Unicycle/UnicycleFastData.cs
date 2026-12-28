@@ -46,7 +46,7 @@ public static class UnicycleFastData
 
     /// <summary>A note as the firmware builds it.</summary>
     public static byte[] Note(int tick, int what, int turnLaw, int driveLaw, int a, int b) =>
-        Pack(NoteStart, [(24, false), (4, false), (4, false), (4, false), (16, false), (16, false)], [tick & 0xFFFFFF, what, turnLaw, driveLaw, a & 0xFFFF, b & 0xFFFF]);
+        Pack(NoteStart, [(24, false), (4, false), (4, false), (4, false), (16, false), (16, false), (4, false)], [tick & 0xFFFFFF, what & 15, turnLaw, driveLaw, a & 0xFFFF, b & 0xFFFF, what >> 4]);
 
     /// <summary>The head of a slot of the black box as the firmware builds it.</summary>
     public static byte[] BoxHead(int slot, int kind, int sub, int records, int lastTick, int trigger, int reason, int run, int turnLaw, int driveLaw) =>
@@ -117,7 +117,7 @@ public static class UnicycleFastData
                 BoxSlot => new FastBoxFrame(1, Bits(frame, 8, 4), Bits(frame, 20, 12), false, Convert.ToHexString(frame)),
                 BoxData => new FastBoxFrame(2, -1, 0, false, Convert.ToHexString(frame)),
                 BoxEnd => new FastBoxFrame(3, Bits(frame, 8, 4), 0, Bits(frame, 12, 4) != 0, Convert.ToHexString(frame)),
-                _ => new FastNoteFrame(Bits(frame, 8, 24), Bits(frame, 32, 4), Bits(frame, 36, 4), Bits(frame, 40, 4), (short)Bits(frame, 44, 16), (short)Bits(frame, 60, 16)),
+                _ => new FastNoteFrame(Bits(frame, 8, 24), Bits(frame, 32, 4) | (Bits(frame, 76, 4) << 4), Bits(frame, 36, 4), Bits(frame, 40, 4), (short)Bits(frame, 44, 16), (short)Bits(frame, 60, 16)),
             };
         }
 

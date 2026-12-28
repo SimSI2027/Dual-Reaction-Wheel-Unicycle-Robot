@@ -19,9 +19,127 @@ public sealed partial class SimulatedUnicycle
     private const double WheelsSpentAt = 80; // a drive gives up when its reaction wheels wound up this far
 
     /// <summary>The floor it drives on, from where it was let go: 4 m ahead, 1.5 m to each side, a cushion all round. From 2.7.0 on the wall of flight 4 is 1.3 m ahead.</summary>
-    private const double Behind = 0.6, Aside = 1.5;
+    private const double Aside = 1.5;
 
-    private double Ahead => DrivesByDistance ? 1.3 : 4.0;
+    private double Behind => HasLab ? 1.0 : 0.6;
+
+    /// <summary>From 3.1.0 on the floor is flight 8's: 2.6 m ahead, for the sprint's legs of 1.56 m.</summary>
+    private double Ahead => HasLab ? 2.6 : DrivesByDistance ? 1.3 : 4.0;
+
+    private bool HasLab => _version >= UnicycleFirmware.FirstWithLab;
+
+    private double _lab; // seconds the lab still takes; 0: none is under way
+    private int _labProgram;
+    private int _holdSet; // the set of the standing wheel's hold: RAM, as the radius
+    private int _arcCm; // the radius asked for; 0: the turning law's own
+    private bool _arcWhole = true; // the last arc went round whole: a tighter radius may be taken
+    private double _arcLeft; // degrees of an arc still to go round, positive = left
+
+    /// <summary>The lab is under way (command 67 00 PP, 3.1.0).</summary>
+    public bool IsInLab
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _lab > 0;
+            }
+        }
+    }
+
+    /// <summary>The set of its standing wheel's hold, and the radius of its arcs in cm (3.1.0).</summary>
+    public (int HoldSet, int ArcCm) LabSettings
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return (_holdSet, ArcCmLocked());
+            }
+        }
+    }
+
+    /// <summary>The lab takes a tenth of its time: for the day on the screen, which is flown in real time.</summary>
+    public bool QuickLab { get; set; }
+
+    private int ArcCmLocked() => _arcCm != 0 ? _arcCm : (_laws >> 4) switch { 3 => 15, 2 => 30, _ => 60 };
+
+    /// <summary>
+    /// Command 67 (3.1.0, PR-27): 00 PP the lab's program (0 ends it), 01 SS the hold's set, 02 RR the radius of the arcs to come. The lab here only
+    /// takes its time and keeps set 2: a stand-in for the talk, as everything in this file.
+    /// </summary>
+    private void LabLocked(int argument)
+    {
+        var (what, value) = ((argument >> 8) & 0xFF, argument & 0xFF);
+        var stands = _started && _stick == 510 && _turnLeft == 0 && !_bumped && _rollBack <= 0 && _homing == 0 && _going == 0 && _lab <= 0;
+        switch (what)
+        {
+            case 0 when value == 0:
+                _refused = !HasLab;
+                _lab = 0;
+                break;
+            case 0:
+                _refused = !HasLab || value > UnicycleFrameCodec.LabPrograms || !stands;
+                if (!_refused)
+                {
+                    (_lab, _labProgram) = (value switch { 1 => 300, 2 => 105, 3 => 210, _ => 60 } / (QuickLab ? 10.0 : 1.0), value);
+                }
+
+                break;
+            case 1:
+                _refused = !HasLab || value >= UnicycleFrameCodec.HoldSets || (_started && !stands);
+                if (!_refused && _holdSet != value)
+                {
+                    _holdSet = value;
+                    TellLocked(FastNoteFrame.HoldSet, value);
+                }
+
+                break;
+            case 2:
+                _refused = !HasLab || !stands || (value != 0 && value is < 12 or > 60);
+                if (!_refused)
+                {
+                    var taken = value == 0 || value >= ArcCmLocked() || _arcWhole; // a tighter one only after the one before held
+                    if (taken)
+                    {
+                        _arcWhole = value == 0 || value >= ArcCmLocked();
+                        _arcCm = value;
+                    }
+
+                    TellLocked(FastNoteFrame.ArcRadius, (10 * ArcCmLocked()) + (taken ? 1 : 0));
+                }
+
+                break;
+            default:
+                _refused = true;
+                break;
+        }
+    }
+
+    /// <summary>In every step of a run: the lab takes its time; a direction ends it.</summary>
+    private void StepLabLocked(double dt)
+    {
+        if (_lab <= 0)
+        {
+            return;
+        }
+
+        if (!_started || _stick != 510)
+        {
+            _lab = 0;
+            return;
+        }
+
+        if ((_lab -= dt) <= 0)
+        {
+            _lab = 0;
+            if (_labProgram is 1 or 3)
+            {
+                _holdSet = 2;
+                TellLocked(FastNoteFrame.LabBest, 2, 118); // made-up numbers of the right size
+            }
+        }
+    }
 
     private readonly Queue<byte[]> _notes = new();
     private readonly Queue<byte[]> _box = new();
@@ -73,6 +191,7 @@ public sealed partial class SimulatedUnicycle
         _heldEnded = (_turnLeft != 0 && _homing == 0 ? FastNoteFrame.EndedTurn : 0) + (_going != 0 ? FastNoteFrame.EndedDrive : 0)
             + (_homing != 0 ? FastNoteFrame.EndedWayHome : 0) + (_stick != 510 ? FastNoteFrame.EndedDirection : 0);
         (_turnLeft, _calibrating, _going, _homing, _stick) = (0, 0, 0, 0, 510);
+        (_lab, _arcLeft) = (0, 0);
     }
 
     /// <summary>With every frame that is understood, before its age is forgotten.</summary>
@@ -108,10 +227,10 @@ public sealed partial class SimulatedUnicycle
     private void GoLocked(int quarters)
     {
         _refused = !DrivesByDistance || quarters == 0 || Math.Abs(quarters) > UnicycleFrameCodec.MostQuarters || !_started || _stick != 510
-            || _turnLeft != 0 || _bumped || _rollBack > 0 || _homing != 0 || _going != 0;
+            || _turnLeft != 0 || _bumped || _rollBack > 0 || _homing != 0 || _going != 0 || _lab > 0;
         if (!_refused)
         {
-            (_going, _goLeft, _gone, _goLine, _goX, _goY) = (1, quarters * UnicycleFrameCodec.MetresPerQuarter, 0, _heading, _x, _y);
+            (_going, _goLeft, _gone, _goLine, _goX, _goY, _arcLeft) = (1, quarters * UnicycleFrameCodec.MetresPerQuarter, 0, _heading, _x, _y, 0);
         }
     }
 
@@ -135,13 +254,33 @@ public sealed partial class SimulatedUnicycle
             return 0;
         }
 
-        (_goLeft, _gone) = (_goLeft - way, _gone + way);
+        var arc = _arcLeft != 0;
+        if (arc)
+        {
+            // 3.1.0: an arc. It goes round its circle at the speed it rolls with, and the drive's distance waits until the arc is over.
+            var round = Math.Min(Math.Abs(_arcLeft), Math.Abs(way) / (ArcCmLocked() / 100.0) * 180 / Math.PI);
+            (_heading, _arcLeft) = (_heading + (Math.Sign(_arcLeft) * round), _arcLeft - (Math.Sign(_arcLeft) * round));
+            if (Math.Abs(_arcLeft) < 0.01)
+            {
+                (_arcLeft, _arcWhole) = (0, true);
+            }
+        }
+        else
+        {
+            (_goLeft, _gone) = (_goLeft - way, _gone + way);
+        }
+
         if (_x > Ahead || _x < -Behind || Math.Abs(_y) > Aside)
         {
             (_x, _y) = (Math.Clamp(_x, -Behind + 0.1, Ahead - 0.1), Math.Clamp(_y, -Aside + 0.1, Aside - 0.1));
-            (_going, _rollBack, _rollBackWay) = (2, 0.8, -Math.Sign(_goLeft));
+            (_going, _rollBack, _rollBackWay, _arcLeft) = (2, 0.8, -Math.Sign(_goLeft), 0);
             TellLocked(FastNoteFrame.WallFelt);
             return 0;
+        }
+
+        if (arc)
+        {
+            return DriveSpeedLocked();
         }
 
         if (Math.Abs(_goLeft) < 0.01 || Math.Sign(_goLeft) == -Math.Sign(_gone))
@@ -423,6 +562,7 @@ public sealed partial class SimulatedUnicycle
         if (HasLaws)
         {
             (_laws, _bumped, _rollBack, _x, _y, _heading, _homing, _going, _learnsIn) = (0, false, 0, 0, 0, 0, 0, 0, 2);
+            (_lab, _arcLeft, _arcWhole) = (0, 0, true);
             _trulyMore = 0;
             (_boxThere, _boxRun) = (true, _boxRun + 1);
             _box.Clear();
@@ -434,10 +574,10 @@ public sealed partial class SimulatedUnicycle
     }
 
     /// <summary>How fast a turn by angle goes, in degrees a second: flight 1's kept turn, and the soft one at half of it.</summary>
-    private double TurnRateLocked() => !WaitsToStart ? 6 : (_laws >> 4) >= 2 ? 30 : 65;
+    private double TurnRateLocked() => !WaitsToStart ? 6 : HasLab && (_laws >> 4) == 3 ? 130 : (_laws >> 4) >= 2 ? 30 : 65; // 3.1.0: turning law 3 sweeps at 260 °/s
 
     /// <summary>The speed a drive goes for, in counts: the walk, and the three fast ones.</summary>
-    private double DriveSpeedLocked() => !WaitsToStart ? 12 : (_laws & 15) == 0 ? 9 : 21.5;
+    private double DriveSpeedLocked() => !WaitsToStart ? 12 : (_laws & 15) == 0 ? 9 : HasLab && (_laws & 15) == 3 ? 38 : 21.5; // 3.1.0: the sprint
 
     /// <summary>From 2.3.0 on: where it is, a wall felt, reaction wheels wound up by rolling (7.4 a second, flight 1), a drive that ends by itself.</summary>
     private (double Drive, double Turn) DriveLocked(double drive, double turn, double dt)

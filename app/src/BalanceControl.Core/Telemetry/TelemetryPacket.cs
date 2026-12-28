@@ -118,6 +118,24 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
     /// <summary>2.9.3 (PR-26): a run begins with the gyro's scale told: to the left (<see cref="A"/>) and to the right (<see cref="B"/>), in steps of 1/4000.</summary>
     public const int Scale = 13;
 
+    /// <summary>3.1.0 (PR-27): a slot of the lab is over: <see cref="A"/> 100 times the slot plus the hold's set, <see cref="B"/> 0.1 of its score (the less the better).</summary>
+    public const int LabSlot = 15;
+
+    /// <summary>3.1.0: the lab's sets are over: it keeps the set <see cref="A"/> (-1: ended before it could tell), <see cref="B"/> 0.1 of that set's score.</summary>
+    public const int LabBest = 19;
+
+    /// <summary>3.1.0: a push of the lab's own begins: the axis <see cref="A"/> (1 front to back, 2 sideways, 3 about the vertical), its size <see cref="B"/>.</summary>
+    public const int Push = 20;
+
+    /// <summary>3.1.0: the set of the standing wheel's hold was chosen: <see cref="A"/>.</summary>
+    public const int HoldSet = 21;
+
+    /// <summary>3.1.0: the radius of the arcs to come was asked for: <see cref="A"/> is ten times the cm it has now, and 1 more if that is the one asked for.</summary>
+    public const int ArcRadius = 22;
+
+    /// <summary>3.1.0: a random order of the lab's begins: <see cref="A"/> 1 the lean, 2 the speed, 3 the turn (0: the round's orders are over), <see cref="B"/> its size.</summary>
+    public const int Order = 23;
+
     public const int EndedTurn = 1;
     public const int EndedDrive = 2;
     public const int EndedWayHome = 4;
@@ -135,6 +153,11 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
         Learnt => string.Create(CultureInfo.CurrentCulture, $"Its sensor's misfit, learnt from its own turns: {A / 100.0:0.00} % of a turn front to back ({A * DegreesPerLearnt:0.00}°), {B / 100.0:0.00} % sideways ({B * DegreesPerLearnt:0.00}°)."),
         LinkBack => string.Create(CultureInfo.CurrentCulture, $"It was without a link for {A / 10.0:0.0} s and held its place; {EndedWords(B)}."),
         Scale => $"This run flies with the gyro's scale {new Devices.Unicycle.GyroScale(A, B).Text}.",
+        LabSlot => string.Create(CultureInfo.CurrentCulture, $"The lab: {(A >= 2000 ? $"the calm after round {(A / 100) - 19} of its orders" : $"slot {(A / 100) + 1}, set {A % 100}")} scores {B / 10.0:0.0}."),
+        LabBest when A < 0 => "The lab ended before it could choose: it has the set it had.",
+        LabBest => string.Create(CultureInfo.CurrentCulture, $"The lab keeps set {A}: its score is {B / 10.0:0.0}."),
+        HoldSet => string.Create(CultureInfo.CurrentCulture, $"The standing wheel's hold: set {A}."),
+        ArcRadius => string.Create(CultureInfo.CurrentCulture, $"{(A % 10 == 1 ? "The arcs' radius is" : "Not taken: the circle before did not hold. The arcs' radius stays")} {A / 10} cm."),
         _ => $"{char.ToUpperInvariant(Text[0])}{Text[1..]}.",
     };
 
@@ -152,6 +175,14 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
     {
         LinkBack => "the link was lost and is back",
         Scale => "the gyro's scale of this run",
+        14 => "its belt as it learnt it",
+        LabSlot => "the lab: a slot is over",
+        16 or 17 or 18 => "the lab: what it measured",
+        LabBest => "the lab: the set it keeps",
+        Push => "the lab: a push",
+        HoldSet => "the hold's set",
+        ArcRadius => "the arcs' radius",
+        Order => "the lab: a random order",
         Gone => "drive by distance over",
         Held => "touched from the side",
         Learnt => "sensor's misfit learnt",

@@ -42,6 +42,8 @@ public sealed partial class SafetyController
         CanArmAgain = AgainRefusedLocked() is null,
         CountdownOn = _countdownOn,
         BenchDayOn = _benchDay,
+        LeanStop = _link?.Profile.Balance is { } balance ? StopLeanLocked(balance) : null,
+        LabKept = _labKept,
         CountdownAsked = _countAsked,
         CountingDown = _countdown.IsCounting,
         Gains = _gainsState,

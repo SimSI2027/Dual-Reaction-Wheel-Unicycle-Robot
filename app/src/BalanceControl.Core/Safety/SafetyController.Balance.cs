@@ -677,6 +677,12 @@ public sealed partial class SafetyController
             return distance;
         }
 
+        // Open firmware 3.1.0: the lab, the hold's set, an arc and its radius, steps of a flight pattern only.
+        if (_turn is null && EvaluateOrderLocked(link, now, snapshot, desired) is { } lab)
+        {
+            return lab;
+        }
+
         // In place of a "released", as a turn's page 5 is; never while a direction is asked for. While a turn is under way only to step down:
         // a full turn takes a minute, and a link that is too full must not wait for its end.
         if (desired.IsNeutral && (_turn is null || (_fastSteppingDown && _turn is { Stage: TurnStage.Turning })) && EvaluateFastDataLocked(link, now, snapshot, idle: false) is { } fast)
@@ -909,10 +915,10 @@ public sealed partial class SafetyController
         {
             TripRunLocked("Reaction wheel too fast", $"The reaction wheels read {snapshot.Wheel} and {snapshot.WheelB}; the app stops above {rules.WheelLimitText(turning, _firmware?.WheelRoom ?? 0)}.");
         }
-        else if (snapshot.Lean > rules.StopLean)
+        else if (snapshot.Lean > StopLeanLocked(rules))
         {
             TripRunLocked("Leaning too far", string.Create(CultureInfo.InvariantCulture,
-                $"It is {snapshot.Lean:0.0}° away from its zeros; the limit is {rules.StopLean:0}°."));
+                $"It is {snapshot.Lean:0.0}° away from its zeros; the limit is {StopLeanLocked(rules):0}°."));
         }
     }
 
