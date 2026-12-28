@@ -1,7 +1,7 @@
 {
- "made_by": "firmware/scripts/campaign17.py on the model's tight belt (MODEL_BELT=tight: motion.TIGHT, the second fit of F19, in which the floor holds the standing wheel), 32 robots from 99000, flight 4's four patterns (128 simulated flights a version; 2.9.4 told a slack of 1.0 count, 3.0.0 told nothing), session F19 (docs/firmware/FLIGHT-7.md, \"What is foretold\"); by hand from its output",
+ "made_by": "firmware/scripts/campaign17.py on the model's tight belt (MODEL_BELT=tight: motion.TIGHT, the second fit of F19, in which the floor holds the standing wheel), 64 robots from 99600 no choice was made on, flight 4's four patterns (256 simulated flights a version; 2.9.4 told a slack of 1.0 count, 3.0.0 told nothing), session F19 (docs/firmware/FLIGHT-7.md, \"What is foretold\"); by hand from its output",
  "forecast": {
-  "note": "FLIGHT-7.md's table. The model is not to be believed about turns yet: it has 2.9.4's quarter turns clean 86 times in 100, and 14 of 32 flew; the two simulated columns can be compared with each other. The flown turns are judged by the gyro's own count.",
+  "note": "FLIGHT-7.md's table. The model is not to be believed about turns yet: it has 2.9.4's quarter turns clean 85 times in 100, and 14 of 32 flew; the two simulated columns can be compared with each other. The flown turns are judged by the gyro's own count.",
   "columns": [
    "Flown, flight 6 (2.9.4, told 1.0)",
    "2.9.4, simulated",
@@ -13,8 +13,8 @@
     "what": "Quarter turns clean",
     "said": [
      "14 of 32",
-     "86 in 100",
-     "92 in 100"
+     "85 in 100",
+     "78 in 100"
     ]
    },
    {
@@ -22,8 +22,8 @@
     "what": "Half turns clean",
     "said": [
      "21 of 32 done in 3 s",
-     "56 in 100",
-     "62 in 100"
+     "59 in 100",
+     "71 in 100"
     ]
    },
    {
@@ -32,7 +32,7 @@
     "said": [
      "-",
      "73 in 100",
-     "70 in 100"
+     "67 in 100"
     ]
    },
    {
@@ -40,8 +40,8 @@
     "what": "Full turns within 1 deg",
     "said": [
      "-",
-     "58 in 100",
-     "65 in 100"
+     "55 in 100",
+     "53 in 100"
     ]
    },
    {
@@ -49,8 +49,8 @@
     "what": "A drive waits more than a second",
     "said": [
      "14 of 24",
-     "24 in 100",
-     "27 in 100"
+     "22 in 100",
+     "16 in 100"
     ]
    },
    {
@@ -58,8 +58,8 @@
     "what": "Out and back, six laps",
     "said": [
      "224 and 229 s",
-     "258 s",
-     "282 s (the day's run without rests: 225 s)"
+     "260 s",
+     "237 s (the day's run without rests: 225 s)"
     ]
    },
    {
@@ -67,8 +67,8 @@
     "what": "The drive wheel's way in a quarter and in a half turn",
     "said": [
      "about 2 cm, up to 4",
-     "0.7 and 1.3 cm; 9 in 10 within 1.9 and 4.7",
-     "0.7 and 1.1 cm; 9 in 10 within 1.4 and 2.5"
+     "0.8 and 1.3 cm; 9 in 10 within 2.1 and 4.4",
+     "0.8 and 1.1 cm; 9 in 10 within 2.0 and 2.7"
     ]
    },
    {
@@ -85,8 +85,8 @@
     "what": "Seconds that shake",
     "said": [
      "2 of 1,547",
-     "0.4 in 100",
-     "0.8 in 100"
+     "0.6 in 100",
+     "1.1 in 100"
     ]
    }
   ],

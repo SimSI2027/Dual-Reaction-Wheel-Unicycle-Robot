@@ -42,7 +42,7 @@ VERSIONS = {
     "2.9.2": ("b9844ec", "6a15542760d876eb6e22dc84ce53bee31d2c1b7f39af9bbd8c319f53086d5362", "27 December 2026"),   # F16: the wheels' stops 20 higher and the law that uses the room; half turns either way; the catch's trim
     "2.9.3": ("b1c7b9d", "30ddc1e783b81c151347fc6d79431fa9767d7aaff778d61a96650fe34a9e90fb", None),   # F17: the gyro's scale told; wheels ready for the next move; exact turns; a lost link stops a drive firmly
     "2.9.4": ("398a174", "c452a39ddf86faf8f1e9c20a7aa0cb796ca7224b2470c7f715f9a0fa333e6e86", "27 December 2026"),   # F18: soft turns again, judged with the same gyro; a drive sets out with fuller wheels
-    "3.0.0": ("61416f0", "5e1a88a9b3aaa0b7bf4529ff7dd6e9e6662d4b24ed6ffe23e3caa8cbfcc252ef", None),   # F19: it learns its belt and its drive by itself, holds its place, dashes at 0.33 m/s; the tight belt is the robot
+    "3.0.0": ("75dbc7d", "484121466f2e74c64ff7283def2a2c5535c85084f3fc3a33aae332e240b69606", None),   # F19: it learns its belt and its drive by itself, holds its place, dashes at 0.33 m/s; the tight belt is the robot
 }
 # What the plans call the laws aboard (command 63), by the first version that has them: (turning 0 to 3, driving 0 to 3). CONTROL.md, spec CT-22.
 LAWS = {
