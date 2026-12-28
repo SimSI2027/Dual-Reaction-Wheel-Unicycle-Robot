@@ -300,7 +300,7 @@ public sealed partial class SafetyController
         _patternStep = null;
         _patternTurnAsked = false;
         (_law, _roam, _patternFlagsWanted, _home, _distance) = (null, null, false, null, null);
-        (_alignFrom, _alignNudge, _alignSaid, _alignOver) = (null, 0, false, false);
+        (_alignFrom, _alignNudge, _alignSaid, _alignOver, _alignKeyAt) = (null, 0, false, false, null);
         (_rest, _restOver, _homeAgain) = (null, false, false);
         _patternNote = note;
         _journal.Add(EventCategory.State, EventSeverity.Info, "Test pattern", note);
@@ -318,6 +318,11 @@ public sealed partial class SafetyController
         }
 
         var step = pattern.Steps[at];
+        if (step.Action != PatternAction.Align)
+        {
+            ForgetAlignKeysLocked(now);
+        }
+
         if (step.Action == PatternAction.Align)
         {
             AlignLocked(step, now, snapshot); // the arrow keys are this step's own

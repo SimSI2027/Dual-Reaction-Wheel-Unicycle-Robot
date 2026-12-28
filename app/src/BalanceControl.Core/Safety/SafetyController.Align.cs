@@ -26,6 +26,30 @@ public sealed partial class SafetyController
     private int _alignNudge; // a left or right key was seen: a turn by 5° is owed
     private bool _alignSaid; // the up key was seen
     private bool _alignOver;
+    private long? _alignKeyAt; // the step is over, but his finger may still be on its keys: when one was last seen
+
+    /// <summary>So long without a key after the step, and the direction keys drive again.</summary>
+    internal static readonly TimeSpan AlignKeysRest = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// The up arrow that ended the step, held or pressed twice, is no order to drive (flight 7, run 1: "come home" was given up for it).
+    /// </summary>
+    private void ForgetAlignKeysLocked(long now)
+    {
+        if (_alignKeyAt is not { } last)
+        {
+            return;
+        }
+
+        if (_time.GetElapsedTime(last, now) >= AlignKeysRest)
+        {
+            _alignKeyAt = null;
+        }
+        else if (!_intent.IsNeutral)
+        {
+            (_intent, _alignKeyAt) = (DriveIntent.None, now);
+        }
+    }
 
     /// <summary>The pattern is in its step for the arrow keys.</summary>
     private bool AligningLocked => _pattern is { } pattern && _patternStep is { } at && pattern.Steps[at].Action == PatternAction.Align;
@@ -80,6 +104,7 @@ public sealed partial class SafetyController
         {
             TakeAlignLocked(step, snapshot);
             _alignOver = true;
+            _alignKeyAt = now;
             return;
         }
 

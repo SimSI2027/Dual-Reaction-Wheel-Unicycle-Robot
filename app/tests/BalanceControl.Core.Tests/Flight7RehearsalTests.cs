@@ -109,6 +109,38 @@ public sealed class Flight7RehearsalTests(ITestOutputHelper output)
         Assert.Equal(2, day.Journal.Snapshot().Count(e => e.Message == "The gyro's scale from the spins"));
     }
 
+    /// <summary>Flight 7, run 1: the up arrow was still pressed as "come home" began, and the app took it for driving by hand.</summary>
+    [Fact]
+    public void The_up_arrow_pressed_again_is_no_order_to_drive()
+    {
+        using var day = Day([TestPattern.Flight7TenSpinsLeft]);
+        day.Begin();
+        SetStraight(day);
+        day.Until(() => day.Said.Any(s => s.StartsWith("Taken.", StringComparison.Ordinal)), 10);
+        for (var press = 0; press < 3; press++)
+        {
+            Key(day, new DriveIntent(1, 0));
+            day.Idle(700);
+        }
+
+        Assert.DoesNotContain(day.Frames, f => f.Hex == "7964FF0F0A0D"); // nothing drove
+        day.Until(() => !day.Safety.Status.IsRunning, 120);
+        Assert.Contains("1 of 1 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
+    }
+
+    /// <summary>Once the keys have rested, a direction key ends "come home" as ever.</summary>
+    [Fact]
+    public void A_direction_key_later_on_the_way_home_still_takes_over()
+    {
+        using var day = Day([TestPattern.Flight7TenSpinsLeft]);
+        day.Begin();
+        SetStraight(day);
+        day.Until(() => day.Said.Any(s => s.StartsWith("Taken.", StringComparison.Ordinal)), 10);
+        day.Idle(2500);
+        Key(day, new DriveIntent(1, 0));
+        Assert.Contains(day.Frames, f => f.Hex == "7964FF0F0A0D");
+    }
+
     [Fact]
     public void With_no_key_for_20_seconds_it_goes_on_and_no_scale_is_told()
     {
