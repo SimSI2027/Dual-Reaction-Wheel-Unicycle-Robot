@@ -15,16 +15,16 @@ One sentence approves the day, the write of 3.0.0 and every run below. It is typ
 
 | # | Run | What it is | Simulated, tight belt |
 |---|---|---|---|
-| 1 | **Ten spins left** | ten full turns one after the other; then it stands and waits for the arrow keys (below) | 195 s; 32 of 32 whole |
-| 2 | **Ten spins right** | the same to the right | 197 s; 32 of 32 |
-| 3 | **Out and back, faster** | six laps of 83 cm without rests, at 0.33 m/s (2.9.4: 0.29) | 213 s; 29 of 32 |
-| 4 | **Turns the same way** | eight quarter turns left, eight right: flight 6's run, to compare | 81 s; 32 of 32 |
-| 5 | **Show: the pirouette** | 52 cm out, a quarter turn back and a pirouette, the same the other way, a bow, round, back, home | 73 s; 32 of 32 |
-| 6 | **Show: the eight** | a figure of eight of two squares of 26 cm | 92 s; 31 of 32 |
-| 7 | **Show: the dance** | a step forward and back and a quarter turn, four times round; a pirouette and a bow | 88 s; 31 of 32 |
+| 1 | **Ten spins left** | ten full turns one after the other; then it stands and waits for the arrow keys (below) | 149 s; 31 of 32 whole |
+| 2 | **Ten spins right** | the same to the right | 156 s; 32 of 32 |
+| 3 | **Out and back, faster** | six laps of 83 cm without rests, at 0.33 m/s (2.9.4: 0.29) | 225 s; 30 of 32 |
+| 4 | **Turns the same way** | eight quarter turns left, eight right: flight 6's run, to compare | 78 s; 32 of 32 |
+| 5 | **Show: the pirouette** | 52 cm out, a quarter turn back and a pirouette, the same the other way, a bow, round, back, home | 76 s; 32 of 32 |
+| 6 | **Show: the eight** | a figure of eight of two squares of 26 cm | 102 s; 31 of 32 |
+| 7 | **Show: the dance** | a step forward and back and a quarter turn, four times round; a pirouette and a bow | 108 s; 29 of 32 |
 
 Then, while the battery reads more than 23.8 V after the seven: **the three shows twice more**, by themselves. After that, for as long as the app still arms (23.1 V): choose a show
-in the list and click "Fly the day": it flies that one alone. A run that breaks off is not flown again. About 16 minutes on its wheels for the seven.
+in the list and click "Fly the day": it flies that one alone. A run that breaks off is not flown again. About 15 minutes on its wheels for the seven (the model's drives dawdle: flown, the shows should take 60 to 90 s).
 
 **After ten spins: the arrow keys.** The robot stands and the app says "Ten turns. Left and right arrow until it faces as at the start, then the up arrow." Each press of the left or
 right arrow turns it by 5°; nothing drives. When it faces as it did when the hands let go, press the **up arrow**: from what its gyro counted in the ten turns the app has the gyro's
@@ -33,9 +33,10 @@ scale for that side, keeps it for this robot and tells the robot after the run, 
 ## What he will see differently
 
 - **Nothing is told it.** It begins believing a tight belt and learns the slack and the drive's friction as it runs (note 14 in the recording says what it believes).
-- **A push at a wheel that does not move grows at once**, tick by tick, where 2.9.4 waited for its next kick: the falls of flight 6's first two runs.
-- **It holds its place in a turn**: the hold on the place is five times as firm while it stands, so the small "c" should be smaller by a third (simulated: the wheel moves 1.3 cm in a
-  quarter turn and 1.6 in a half turn, where 2.9.4 on the same belt has 1.8 and 2.5; flown 2 to 4). The model rocks more than the robot: he may well see less.
+- **A push at a wheel that does not move grows at once**, tick by tick, where 2.9.4 waited for its next kick: the falls of flight 6's first two runs. Gently: flight 6's data
+  shows the wheel standing for half a second and more while the body is balanced against it, and a harder push there shook (simulated).
+- **It holds its place in a turn**: the hold on the place is five times as firm while it stands, beyond 2 mm of it, so the small "c" should be smaller: simulated, the wheel
+  moves 0.7 cm in a quarter turn and 1.1 in a half turn as with 2.9.4, but 9 in 10 within 1.4 and 2.5 cm where 2.9.4 has 1.9 and 4.7 (flown 2 to 4).
 - **Faster**: the dash and the runs plan 0.33 m/s (0.29). The drive wheel's stops are at 38 counts a tick for half a second and 55 for 50 ms (25 and 40).
   **A wall met at that speed is harder**: simulated, 4 runs in 10 end there (2.9.4 at its speed: 2). No run of the day drives at a wall; keep the 83 cm clear.
 - **A full turn is still several movements** (7 to 15 s): the reaction wheels cannot pay for more than a half turn in one. In the pirouette show a quarter turn the other way
@@ -44,22 +45,22 @@ scale for that side, keeps it for this robot and tells the robot after the run, 
 
 ## What is foretold
 
-Simulated on the model's tight belt (fitted to flight 6 in F19: with 8.5 told it falls as flown, with 1.0 it stands), 32 robots no choice was made on, the same for both versions:
-flight 4's four runs (128 a version) for the comparison, and the day's seven for 3.0.0 (224). **The model's tight belt rocks 4 times more than the robot while it stands**, so its
-turns are darker than the robot's will be; the two simulated columns can be compared with each other.
+Simulated on the model's tight belt (fitted to flight 6 twice in F19; the second fit stands as the robot stood: the floor holds its wheel), 32 robots no choice was made on, the
+same for both versions: flight 4's four runs (128 a version) for the comparison, and the day's seven for 3.0.0 (224). **The model is not to be believed about turns yet**: it has
+2.9.4's quarter turns clean 86 times in 100, and 14 of 32 flew. The two simulated columns can be compared with each other.
 
 | | Flown, flight 6 (2.9.4, told 1.0) | 2.9.4, simulated | 3.0.0, simulated, told nothing |
 |---|---|---|---|
-| Quarter turns clean | 14 of 32 | 66 in 100 | 59 in 100 (the day: 65) |
-| Half turns clean (flown: done in 3 s) | 21 of 32 | 57 in 100 | 70 in 100 (the day: 61) |
-| The wheel's way in a quarter and in a half turn | 2 cm, up to 4 | 1.8 and 2.5 cm (9 in 10: 4.6 and 6.6) | 1.3 and 1.6 cm (2.6 and 3.2) |
-| A drive waits more than a second | 14 of 24 | 8 in 100 | 9 in 100 |
-| Top speed | 0.28 m/s | 0.27 m/s | 0.30 m/s on 83 cm (0.33 planned) |
-| Six laps out and back | 224 and 229 s | 243 s | 216 s |
-| Runs that are whole | 7 of 7 under way | 113 of 128 | 120 of 128; the day: 219 of 224 |
-| Falls | none of 7 (3 in 13 starts that day) | 11 of 128 | 7 of 128; the day: 3 of 224 |
+| Quarter turns clean | 14 of 32 | 86 in 100 | 92 in 100 (the day: 80) |
+| Half turns clean (flown: done in 3 s) | 21 of 32 | 56 in 100 | 62 in 100 (the day: 72) |
+| The wheel's way in a quarter and in a half turn, 9 in 10 within | 2 cm, up to 4 | 1.9 and 4.7 cm | 1.4 and 2.5 cm |
+| A drive waits more than a second | 14 of 24 | 24 in 100 | 27 in 100 (the day: 21) |
+| Top speed, nine drives in ten | 0.28 m/s | 0.26 m/s | 0.29 m/s on 83 cm (0.33 planned) |
+| Seconds that shake | 2 of 1,547 (0.1 in 100) | 0.4 in 100 | 0.8 in 100 |
+| Runs that are whole | 7 of 7 under way | 105 of 128 | 116 of 128; the day: 217 of 224 |
+| Falls | none of 7 (3 in 13 starts that day) | 19 of 128 | 8 of 128; the day: 6 of 224 |
 
-**The flight has made its point** if no run falls with nothing told; if the arrow keys give a scale after both tens (two values within ±1 %); and if he sees less of the "c". Run 4 says whether the turns are cleaner than flight 6's 14 of 32.
+**The flight has made its point** if no run falls with nothing told; if the arrow keys give a scale after both tens (two values within ±1 %); if he sees less of the "c"; **and if it is as smooth as flight 6 was**: that is his to say. Run 4 says whether the turns are cleaner than flight 6's 14 of 32.
 
 ## The start prompt (Opus, bench mode: `.\bench.ps1`, a new conversation)
 

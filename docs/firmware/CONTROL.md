@@ -18,27 +18,27 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ## 3.0.0: what it does differently (F19)
 
 2.9.4 made for the belt with its tension wheel, which is the robot since flight 6 ([F19-LOG](F19-LOG.md); the plan it flies: [FLIGHT-7](FLIGHT-7.md)). The
-numbers are simulated on the model's tight belt (`motion.tight`, fitted to flight 6), the same 32 robots for both versions, 2.9.4 told a slack of 1.0
-count as on flight 6 and 3.0.0 told nothing. **3.0.0 has not run on the robot.** The rules: [CT-38 and CT-39](../firmware-spec/03-control.md), [SF-5](../firmware-spec/04-safety.md).
+numbers are simulated on the model's tight belt (`motion.TIGHT`, the second fit of F19: the floor holds the standing wheel, as flight 6's fast data shows
+it), the same 32 robots for both versions, 2.9.4 told a slack of 1.0 count as on flight 6 and 3.0.0 told nothing. **3.0.0 has not run on the robot.** The
+rules: [CT-38 and CT-39](../firmware-spec/03-control.md), [SF-5](../firmware-spec/04-safety.md).
 
 - **Nothing is told it by hand** (CT-38). The slack on page 6 is built in at 1.0 count and is only where the law's belief begins. A motor that stands
-  for 35 ms under the push across the gap has the belt against it: the belief comes down. Told 8.5 on the tight belt (flight 6's two falls): 20 of 24
-  runs whole (2.9.2: 8 of 32). Note 14 tells what it believes.
-- **A push at a wheel that stands grows at once**: 110 PWM more in every tick, and a kick that started nothing is 1.25 times larger next time (1.04).
-- **On a taut belt it holds its place 5 times as firmly** while it stands and turns, and its speed 1.2 times. The drive wheel's way in a quarter turn:
-  1.3 cm (2.9.4: 1.8), in a half turn 1.6 (2.5); 9 in 10 within 2.6 and 3.2 cm (4.6 and 6.6). The catch out of the hands rolls 3.3 cm (5.3).
-- **Faster**: the dash and the runs plan 25 counts a tick, 0.33 m/s (21.5, 0.29). SF-5 stops at 38 for 100 ticks and 55 for 10 (25 and 40). Six laps of
-  83 cm take 216 s (243); the wheel reaches 0.30 m/s there (0.27), and 0.34 to 0.38 on legs of 1.46 m.
-- **A plan waits for its wheel** (CT-39), and **the trim sideways follows the floor by up to 2.2°** (1.5): over 960 runs of six patterns the runs
-  that are whole went from 914 to 927 with these two (2.9.4: 886), and the falls sideways from 9 to none.
+  for 35 ms under the push across the gap has the belt against it: the belief comes down. Told 8.5 on the tight belt (flight 6's two falls): 21 of 24
+  runs whole (2.9.2: 9 of 32). Note 14 tells what it believes.
+- **A push at a wheel that stands grows at once**, by 30 PWM in every tick; a kick may be up to 3.0 times gain 9 (1.6). Stronger was built first and
+  taken back: on a wheel the floor holds it shook.
+- **On a taut belt it holds its place 5 times as firmly** while it stands and turns, beyond 2 mm of it, and its speed 1.2 times. The drive wheel's way
+  in a quarter turn: 0.7 cm, 9 in 10 within 1.4 (2.9.4: 0.7 and 1.9), in a half turn 1.1 and 2.5 (1.3 and 4.7). The catch out of the hands rolls 2.4 cm (3.2).
+- **Faster**: the dash and the runs plan 25 counts a tick, 0.33 m/s (21.5, 0.29). SF-5 stops at 38 for 100 ticks and 55 for 10 (25 and 40). On legs of
+  83 cm nine drives in ten reach 0.29 m/s (0.26); on legs of 1.46 m a plan of 28 or 31 reaches 0.37 and 0.38.
+- **A plan waits for its wheel** (CT-39), and **the trim sideways follows the floor by up to 2.2°** (1.5).
 
-Flight 4's four runs, 128 a version: whole 120 (2.9.4: 113), fell 7 (11); half turns clean 70 in 100 (57), quarter turns 59 (66); a drive waits more
-than a second in 9 of 100 (8). Flight 7's seven runs: 219 of 224 whole.
+Flight 4's four runs, 128 a version: whole 116 (2.9.4: 105), fell 8 (19); quarter turns clean 92 in 100 (86), half turns 62 (56); a drive waits more
+than a second in 27 of 100 (24); 0.8 % of the seconds shake (0.4). Flight 7's seven runs: 217 of 224 whole.
 
-**The price, and what is not reached**: a wall met at the new dash ends 4 simulated runs in 10 (2.9.4 at its speed: 2); quarter turns are no cleaner,
-and a full turn is still several movements (ten spins take 195 s). The model's tight belt rocks 6.1 mm while it stands, as a flight is measured, where
-the robot rocked 1.5: what it says of the place in a turn is too dark, and flight 7 says the rest. On a slack belt told 8.5 the law is 2.9.4's; told
-nothing there it stands and shakes.
+**The price, and what is not reached**: twice 2.9.4's shaking seconds, at a fifth of flight 5's; a wall met at the new dash ends more runs (4 in 10 for
+2 on the first fit); a full turn is still several movements (ten spins take 150 s). **The model is not to be believed about turns yet**: it has 2.9.4's
+quarter turns clean 86 times in 100, and 14 of 32 flew. On a slack belt told 8.5 the law is 2.9.4's; told nothing there it stands and shakes.
 
 ## 2.9.4: what it does differently (F18)
 

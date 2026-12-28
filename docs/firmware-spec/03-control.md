@@ -421,19 +421,22 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   6 it begins there). A motor in a gap turns at once under the gap's push; one that stands for 7 ticks while that push is at 750 PWM or more has
   the belt against it: the gap counts as closed on that side, and the belief comes half the way down to what was crossed; under 2 counts it is
   1.0, which is none (no gap is crossed below 1.18). The belief only comes down: a belt that gets looser in a run is not learnt.
-  **A push at a wheel that stands grows at once**: by 110 PWM in every tick the motor stands, up to 1800 more, gone by half in every tick it
-  turns; and a kick that started nothing is 1.25 times larger the next time (1.04). **On a taut belt** (belief under 2 counts) the place is held
-  5 times as firmly while the plan stands, the speed 1.2 times, and the push may rise fast whenever the body leans by 1° or tips at 12 °/s or a
-  drive is on; on a slack belt none of these (a push that grows fast there is a blow: M9). While the wheel rolls evenly at 1 to 5 counts a tick
+  **A push at a wheel that stands grows at once**: by 30 PWM in every tick the motor stands (6000 a second), up to 1800 more, gone by half in
+  every tick it turns; a kick may be up to 3.0 times gain 9 (1.6), which a tight belt's friction needs, and one that started nothing ends at
+  once. (110 PWM a tick, and a kick 1.25 times larger each time, were built first and taken back: flight 6's fast data shows the wheel standing
+  for 0.4 to 1.0 s at a time under 360 to 540 PWM while the body is balanced against it, and on a model that does so they were blows: 2.5 % of
+  the seconds shook.) **On a taut belt** (belief under 2 counts) the place is held 5 times as firmly while the plan stands, beyond 30 counts
+  (2 mm) of it, the speed 1.2 times, and the push grows as said whenever the body leans by 1° or tips at 12 °/s or a drive is on; on a slack
+  belt none of these (a push that grows fast there is a blow: M9). While the wheel rolls evenly at 1 to 5 counts a tick
   the drive's friction is read (0.7 to 3.2 of the belt model's); it is told, not yet used. **Note 14** tells what is believed, in a run, when
-  the slack has moved by 1 count or the friction by 0.15. Simulated on the model's tight belt (CONTROL.md, 3.0.0): told 8.5 there, 20 of 24
-  runs whole where 2.9.2 has 8 of 32. On a slack belt told 8.5 the law is 2.9.4's. **Not flown.**
+  the slack has moved by 1 count or the friction by 0.15. Simulated on the model's tight belt (CONTROL.md, 3.0.0): told 8.5 there, 21 of 24
+  runs whole where 2.9.2 has 9 of 32. On a slack belt told 8.5 the law is 2.9.4's. **Not flown.**
 - **CT-39 A plan does not run away from its wheel.** *(3.0.0, F19.)* On the tight belt the wheel gets up to speed half as fast as the dash's
   plan (6.7 counts a tick in a second for 14). A plan far ahead of a wheel that loses a little speed where the belt rubs more was taken for a
   wall (CT-23: the wheel lacks 40 % of its plan's speed while the motor works), the answer to a wall is gentle, and the robot fell forward on
   the open floor. While a plan is ahead of the wheel by 30 % of its own speed, and by 3 counts a tick at least, it gets no faster (what it
-  gains a tick is halved in every tick). A wheel at a real wall stops, the plan keeps what it has, and the wall is felt as before. Simulated,
-  tight belt, 64 runs of laps: whole 62 for 59, a run of six laps in 213 s for 198.
+  gains a tick is halved in every tick). A wheel at a real wall stops, the plan keeps what it has, and the wall is felt as before. Simulated
+  (the tight belt's first fit), 64 runs of laps: whole 62 for 59, a run of six laps in 213 s for 198.
 
 ## Soft start
 

@@ -1,63 +1,67 @@
 # F19: open firmware 3.0.0: it adapts by itself, holds its place, drives faster, and the shows
 
 Clean room, one night, one agent, no robot (the owner's order of 2026-12-28: "only forward"). One page. The plan it ends in: [FLIGHT-7](FLIGHT-7.md).
-**3.0.0: 121,064 bytes, sources of commit `e0af60e`; its sum is in the [ledger](../development/LEDGER.md). Built, not written.**
+**3.0.0: its bytes, sum and commit are in the [ledger](../development/LEDGER.md). Built, not written.**
 
-## 1. The model's belt, fitted to flight 6
+## 1. The model's belt, fitted to flight 6 twice
 
-`firmware/scripts/fit_tight.py`, `motion.tight`, `MODEL_BELT=tight`: a slack of 0.3 to 1.2 counts, static friction 1.8 times and rolling friction 2.3 times the loose belt's. With
-it 2.9.2 told 8.5 counts falls or is stopped in 24 of 32 simulated runs (flown: 2 of 2), told 1.0 it falls in 1 to 3 of 32. **What does not fit**: standing, the model rocks 6.1 mm
-as a flight is measured, where 1.5 flew (the loose belt: 3.0 for 2.2); it needs 1300 PWM to start the wheel (912 to 984 flew); and its drives are cut by spent reaction wheels 8
-times a run (flown: 3 in 44 drives). No friction tried mends the rocking. So the model is too dark about turns on the tight belt, and its two versions are compared with each other.
+**The first fit** (`MODEL_BELT=first`): no slack, and a drive train that sticks 1.8 and 2.3 times as much. Most of the night's choices were made on it. **The second fit, late in
+the night** (`MODEL_BELT=tight`, `motion.TIGHT`), from what flight 6's fast data shows: **the wheel stands for 0.4 to 1.0 s at a time under a steady 360 to 540 PWM while the lean
+drifts by half a degree** (41 stretches in 740 s), then rolls on at 1 to 3 counts a tick. The body is balanced by the motor's torque against a wheel the floor holds; a drive
+train that sticks in itself cannot do that, its robot hops. So the hold is put under the wheel (0.6° of lean), and the drive train's own friction rises 1.2 and 1.5 times.
+
+| As flown is measured | Flown, flight 6 | First fit | Second fit |
+|---|---|---|---|
+| PWM to start a standing wheel; to roll at 1 to 4 counts a tick | 912 to 984; 726 to 775 | 1300; 715 to 749 | 1056 to 1104; 742 to 763 |
+| Rocking while it stands (2.9.4) | 1.5 mm | 6.1 | 2.2 |
+| 2.9.2 told 8.5: fell or was stopped; told 1.0 | 2 of 2; none of 10 by the belt | 24 of 32; 1 to 3 | 23 of 32; 5 |
+| 2.9.4: a drive waits more than a second; seconds that shake | 14 of 24; 2 of 1,547 | 8 in 100; - | 24 in 100; 0.4 in 100 |
+
+Still wrong: 2.9.4's quarter turns are clean 86 times in 100 where 14 of 32 flew, and six laps take 258 s for 224 and 229. **Refit it to flight 7's black boxes.**
 
 ## 2. What 3.0.0 does differently
 
 - **Nothing is told it** (CT-38). Page 6 begins at a slack of 1.0 count (was 8.5) and is only where the law's belief begins. A motor that stands for 35 ms under the push across
-  the gap, grown to 750 PWM, has the belt against it: the belief comes down (told 8.5 on a tight belt: at 1 count within 1 to 3 s). Note 14 tells the slack it believes and the
-  friction it reads while it rolls evenly (read and told, not yet used).
-- **A push at a wheel that stands grows at once**: 110 PWM more in every tick, and a kick that started nothing is 1.25 times larger next time (1.04). On a taut belt only.
-- **It holds its place 5 times as firmly while it stands and turns**, and its speed 1.2 times, on a taut belt only. A firmer hand on the lean (1.3) brought the shake back.
+  the gap has the belt against it: the belief comes down. Note 14 tells the slack it believes and the friction it reads (read and told, not yet used).
+- **A push at a wheel that stands grows at once**, by 30 PWM in every tick. **110, and a kick a quarter larger each time, were built first and taken back on the second fit**:
+  where the floor holds the wheel they are blows, and 2.5 % of the seconds shook (flight 5's shake had 4). Now 0.8 % (2.9.4: 0.4).
+- **It holds its place 5 times as firmly while it stands and turns, beyond 2 mm of it** (on the very place a firm hold hunts), and its speed 1.2 times; on a taut belt only.
 - **Faster**: the dash and the runs plan 25 counts a tick, 0.33 m/s (21.5). SF-5 stops at 38 for 100 ticks and 55 for 10 (25 and 40; the owner allows 45 and 60). Plans of 28
   and 31 reach 0.37 and 0.38 m/s on legs of 1.46 m, no more on 83 cm, and meet the landing's walls: so far the simulation carries.
-- **A plan waits for its wheel** (CT-39). On the tight belt the wheel gets up to speed half as fast as the dash's plan; a plan far ahead was taken for a wall, and the gentle
-  answer to a wall let the robot fall forward. Now a plan that is ahead by 30 % of its speed (3 counts a tick at least) gets no faster. Laps, 360 runs: whole 333, now 342 to 347.
-- **The trim sideways may follow the floor by 2.2°** (1.5): where the floor moves the balance point by 2° the trim stood at its limit; 9 of 72 such runs fell sideways, now none.
+- **A plan waits for its wheel** (CT-39): a plan far ahead of its wheel was taken for a wall, and the gentle answer to a wall let the robot fall forward. **The trim sideways may
+  follow the floor by 2.2°** (1.5): 9 of 72 runs on a floor that moves the balance point by 2° fell sideways, now none.
 
-**Tried and not taken**: the slack read from the body's answer to the motor; a belief that creeps back up; the read friction used in the push; no let-down before a drive (7 of
-24 fell); seven settings of the catch at a wall (61 to 84 of 120 runs whole, 2.9.4 at its speed 92: **a wall at 0.33 m/s costs 4 runs in 10**); a narrower start window sideways.
+**Tried and not taken**: the slack read from the body's answer; a belief that creeps back up; the read friction used in the push; no let-down before a drive; seven settings of
+the catch at a wall (**a wall at 0.33 m/s costs 4 runs in 10**, 2.9.4 at its speed 2; first fit); a narrower start window; a gentler kick while it stands.
 
-## 3. Why turns got worse on the tight belt (flight 6's own data), and what was tried
+## 3. Why turns got worse on the tight belt (flight 6's own data)
 
-Quarter turns asked 3 s apart find the reaction wheels still wound from the turn before: A + B at the order was 13, 56, 106, 164 in a row of four, so the later ones wait, or go
-the wrong way first. The let-down between turns ran at 30 units a second where the loose belt's had 43, because it is paid for by the drive wheel's grip, and after a quarter turn
-to the left the drive wheel drifts back 1.8 cm in 3 s with the pitch unchanged: the "c". 2.9.4's softer law is not the cause. 3.0.0's answer is the firm hold on the place, which
-is kept through a turn. **Tried on the turn law, each no better than chance on 960 runs, none taken**: a faster let-down (it slides the body), a calmer one, a limit on the
-steering while the wheel is off its place, a sweep that rolls with the wheel, a wait in the app until the wheels are down. **A full turn** needs the wheels twice: after a turn
-the same way it waits 6 to 10 s, after a quarter turn the other way 1.7 to 3.2 s, and is then one sweep in 17 of 24: the pirouette show is built on that.
+Quarter turns asked 3 s apart find the reaction wheels still wound from the turn before (A + B at the order: 13, 56, 106, 164 in a row of four), so the later ones wait, or go
+the wrong way first. The let-down between turns ran at 30 units a second where the loose belt's had 43, and after a quarter turn to the left the drive wheel drifts back 1.8 cm
+in 3 s with the pitch unchanged: the "c". It rolls slowly against its friction, and the gentle hold on the place lets it; 2.9.4's softer law is not the cause. 3.0.0's answer is
+the firm hold on the place, kept through a turn. **Tried on the turn law, each no better than chance on 960 runs, none taken**: a faster let-down, a calmer one, a limit on the
+steering while the wheel is off its place, a sweep that rolls with the wheel, a wait in the app. **A full turn** needs the wheels twice: after a turn the same way it waits 6 to
+10 s, after a quarter turn the other way 1.7 to 3.2 s: the pirouette show is built on that.
 
-## 4. The numbers (simulated, tight belt, the same 32 robots; flight 4's four runs, 128 a version)
+## 4. The numbers (simulated, the second fit, the same 32 robots; flight 4's four runs, 128 a version)
 
 | | Flown, flight 6 (2.9.4) | 2.9.4, told 1.0 | 3.0.0, told nothing |
 |---|---|---|---|
-| Quarter turns clean; the wheel's way (9 in 10 within) | 14 of 32; 2 cm, up to 4 | 66 in 100; 1.8 cm (4.6) | 59; 1.3 cm (2.6) |
-| Half turns clean; the wheel's way | 21 of 32 in 3 s | 57 in 100; 2.5 cm (6.6) | 70; 1.6 cm (3.2) |
-| A drive waits more than a second | 14 of 24 | 8 in 100 | 9 |
-| Top speed; six laps of 83 cm | 0.28 m/s; 224 and 229 s | 0.27; 243 s | 0.30; 216 s |
-| The catch; beside the line | 2.6 to 11.8 cm | 5.3 cm; 2.5 cm | 3.3; 1.8 |
-| Runs whole; fell | 7 of 7 under way | 113 of 128; 11 | 120; 7 |
-| Six patterns, 960 runs, whole | | 886 | 927 |
+| Quarter turns clean; the wheel's way (9 in 10 within) | 14 of 32; 2 cm, up to 4 | 86 in 100; 0.7 cm (1.9) | 92; 0.7 cm (1.4) |
+| Half turns clean; the wheel's way | 21 of 32 in 3 s | 56 in 100; 1.3 cm (4.7) | 62; 1.1 cm (2.5) |
+| A drive waits more than a second | 14 of 24 | 24 in 100 | 27 |
+| Top speed, 9 drives in 10; six laps of 83 cm | 0.28 m/s; 224 and 229 s | 0.26; 258 s | 0.29; 282 s |
+| The catch (9 in 10 within); seconds that shake | 2.6 to 11.8 cm; 0.1 in 100 | 3.2 cm (9.0); 0.4 | 2.4 (5.7); 0.8 |
+| Runs whole; fell | 7 of 7 under way | 105 of 128; 19 | 116; 8 |
 
-Flight 7's seven runs, 224: **219 whole, 3 fell**; ten spins 195 and 197 s, the shows 73, 92 and 88 s. The start: 84 of 100 holds start within 3 s and stand. On the loose belt,
-told 8.5, it is 2.9.4's law and the model's acceptance tests pass as they did; told nothing there it stands and shakes.
+Flight 7's seven runs, 224: **217 whole, 6 fell**; ten spins 149 and 156 s, the shows 76, 102 and 108 s. On the first fit the same firmware: 116 of 128 whole; on the loose belt,
+told 8.5, it is 2.9.4's law (46 of 48 whole), and the model's acceptance tests pass as they did; told nothing there it stands and shakes.
 
-## 5. The app's part
+## 5. The app's part, and what is not reached
 
-3.0.0 is the open firmware for the app (2.0.0 to 3.9.9; the stock program has no version on its fourth page). Flight 7's patterns: ten spins left, ten right, out and back faster,
-turns the same way, three shows (the pirouette, the eight, the dance); a chosen show is flown alone. After ten spins the arrow keys turn it by 5° a press and the up arrow gives
-the gyro's scale ([decision 66](../development/decisions.md)). No calibration at a wall in the day, no ritual. The simulator plays 3.0.0; the day is rehearsed in tests.
-**A smarter way to the scale while it balances**: none was found that needs no outside reference; the floor under ten turns is the reference, and the owner's eye closes it.
-
-## 6. Not done, not reached
-
-Nine clean turns in ten; a full turn in one movement every time; a belt that gets looser in mid-run (the belief only comes down); the catch and the missed start (as they were);
-0.5 m/s (0.33 planned, 0.30 reached on 83 cm). The two pages name 3.0.0 and tell it their loose belt; the rest of them is OPUS NEXT in the ledger.
+3.0.0 is the open firmware for the app (2.0.0 to 3.9.9; the stock program has no version on its fourth page). Flight 7's patterns: ten spins each way, out and back faster, turns
+the same way, three shows; a chosen show is flown alone. After ten spins the arrow keys turn it by 5° a press and the up arrow gives the gyro's scale
+([decision 66](../development/decisions.md)). No calibration at a wall in the day, no ritual. **A smarter way to the scale while it balances**: none was found that needs no outside
+reference; the floor under ten turns is the reference, and the owner's eye closes it.
+**Not reached**: nine clean turns in ten on the robot (the model says 92 and is not to be believed yet); a full turn in one movement; a belt that gets looser in mid-run; the
+catch and the missed start (as they were); 0.5 m/s (0.33 planned, 0.29 reached on 83 cm). The two pages name 3.0.0; the rest of them is OPUS NEXT in the ledger.
