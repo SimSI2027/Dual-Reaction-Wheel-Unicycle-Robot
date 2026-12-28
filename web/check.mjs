@@ -127,6 +127,8 @@ if (JSON.parse(readFileSync(at('dist/versions.json')))[0].id.localeCompare('2.3.
   const kept240 = JSON.parse(readFileSync(at('dist/versions.json')))[0].id.localeCompare('2.4.0', undefined, { numeric: true }) >= 0;
   // 2.5.0 (F9): the soft turn is the standard (it winds up first: slower, and one movement), a drive walks beyond a metre from home, and it comes home.
   const soft250 = JSON.parse(readFileSync(at('dist/versions.json')))[0].id.localeCompare('2.5.0', undefined, { numeric: true }) >= 0;
+  // 3.1.0 (F20): driving law 3 is the sprint, 0.5 m/s; what drives at 0.3 m/s is law 2. Into this cushion the sprint ends in 9 of 10 (reason 5, the drive wheel too fast): F21-LOG.
+  const fast310 = JSON.parse(readFileSync(at('dist/versions.json')))[0].id.localeCompare('3.1.0', undefined, { numeric: true }) >= 0;
   const stood = async (seed, turn, drive) => {
     const robot = await load(wasm, plant), place = [0, 0];
     robot.powerOn(seed);
@@ -166,8 +168,8 @@ if (JSON.parse(readFileSync(at('dist/versions.json')))[0].id.localeCompare('2.3.
       });
       turns.push({ law, took: took ?? 12, wrong: -wrong, off: Math.abs(wrap(robot.heading - from - 90)), running: robot.running });
     }
-    {                                   // the run that keeps its speed, into the cushion 1.1 m ahead
-      const one = await stood(seed, 0, 3), { robot, run, place } = one;
+    {                                   // the run at 0.3 m/s, into the cushion 1.1 m ahead
+      const one = await stood(seed, 0, fast310 ? 2 : 3), { robot, run, place } = one;
       let felt = null, deepest = 0;
       one.room = true;
       robot.drive(DIRECTIONS.forward);

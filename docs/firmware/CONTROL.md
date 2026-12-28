@@ -15,6 +15,13 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 3.1.1: what it does differently (F21)
+
+3.1.0 with two simple laws for a wheel that stands, as sets of the lab ([F21-LOG](F21-LOG.md), [CT-40](../firmware-spec/03-control.md)): **the hum** (+400 and
+-400 PWM in turn, so that the wheel never quite sticks) and **simple** (the law's push plus at most 300 PWM more the same way; no kick, no growing push, no
+belt take-up). Set 0 after switch-on is 3.1.0's. Chief of staff's test, 20 robots, laps and turns, seconds that shake while standing: 46 % for set 0, 36 with
+the hum, 31 simple, 32 both; quarter turns clean 80, 83, 75, 78 %; whole 38 or 39 of 40 each. The robot decides in the lab. An arc of 45 cm is taken with none before it.
+
 ## 3.1.0: what it does differently (F20)
 
 3.0.0 after flight 7 ("jagged front to back, too slow, it must stop to turn, the spins were terrible"; [F20-LOG](F20-LOG.md); the plan it flies:

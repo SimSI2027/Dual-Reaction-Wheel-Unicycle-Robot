@@ -824,7 +824,8 @@ try {
     await picture('roam');
     check(await until('demo.robots[0].roam?.leg >= 1', 60), 'a leg, and a quarter turn to the left');
     await same('roaming in a room');
-    await page("(() => { const s = document.getElementById('drive-law'); s.value = '3'; s.dispatchEvent(new Event('change')); })()");
+    // law 2: from 3.1.0 on law 3 is the sprint, 0.5 m/s, and a wall throws that down (F21-LOG)
+    await page("(() => { const s = document.getElementById('drive-law'); s.value = '2'; s.dispatchEvent(new Event('change')); })()");
     await page('document.getElementById("again").click()');
     await until('demo.robots[0].robot.running && demo.robots[0].seconds > 3', 30);
     await page(`document.querySelector('[data-drive="forward"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))`);

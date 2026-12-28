@@ -444,18 +444,23 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   seconds (flight 6: 9). The recording shows a limit cycle 3.5 times a second: the wheel hops 2 mm to and fro across the firm hold's window
   (CT-38: five times the hold beyond 2 mm, a kick that grows at once), the drive's command swings ±770 to ±1,540 PWM and the body 0.6°; in a
   sweep the command stays on one side. So the firm hold, the firmer hold on the speed and the kick that grows at once are what a turn has (46 of
-  47 quarter turns were clean with them), and a wheel that stands outside a turn has 2.9.4's quiet hold. Six sets, chosen by `67 01 SS` or by the
-  lab (CT-41), 0 after switch-on: **0** quiet stand, firm in a turn; **1** firm only while the body sweeps; **2** quiet throughout (2.9.4);
-  **3** firm throughout (3.0.0 as flown); **4** half as firm, from 4 mm; **5** a quiet hold on the place with 3.0.0's hold on the speed and its
-  kick. The hold's size changes over 0.4 s. A drive has 3.0.0's hold on its speed under every set (no driving second of flight 7 shook).
+  47 quarter turns were clean with them), and a wheel that stands outside a turn has 2.9.4's quiet hold. Seven sets (3.1.1; the owner's order F21), chosen by `67 01 SS` or by the
+  lab (CT-41), 0 after switch-on: **0** quiet stand, firm in a turn; **1** the same with the hum; **2** quiet throughout (2.9.4);
+  **3** firm throughout (3.0.0 as flown); **4** half as firm, from 4 mm; **5** simple; **6** simple with the hum; 1, 5 and 6 have set 0's holds. (3.1.0
+  had two others as 1 and 5: firm only while the body sweeps, and a quiet hold on the place with 3.0.0's on the speed.)
+  **The hum**: +400 and -400 PWM in turn, tick by tick, are added to the drive's command while the wheel is slower than 3 counts a tick, and the
+  command's change per tick has no limit there; the law's own prediction does not count them. **Simple**: u = p + 300 × clamp(p / 300, 1), p = the law's
+  push with rolling friction and motor strength as ever; no kick, no push that grows, no belt take-up. **Both only where the plan's speed is zero, the
+  belt is taut, nobody holds it and no wall is touched**: a drive keeps the law above (simple in drives halted more often on the way, 62 against 30 in
+  100). The hold's size changes over 0.4 s. A drive has 3.0.0's hold on its speed under every set (no driving second of flight 7 shook).
 - **CT-41 The lab: it tries its settings in flight, keeps the best, and pushes itself.** *(3.1.0, F20; PR-27.)* The simulation said 1.1 seconds
-  in 100 would shake where 5 flew, so the robot decides. **The sets** (`67 00 03`, and first in `67 00 01`): twelve slots, each set twice in an
+  in 100 would shake where 5 flew, so the robot decides. **The sets** (`67 00 03`, and first in `67 00 01`): fourteen slots, each set twice in an
   order that is its own mirror; a slot is a second to settle, 4 s of standing, a quarter turn and 21 cm of driving (to the left and then forward
   in one slot, back and then to the right in the next: every second slot ends where the lab began). Its score, the less the better: 1.0 for each flip a second of the drive's command while it stands (a flip as
   `jagged.py` counts it: the 40 ms mean changes by more than 300 PWM the other way than last time), 0.5 for each °/s of the body's rate front to
   back, 0.3 for each °/s sideways, 0.2 for each mm a second the standing wheel rolls, 0.1 for each mm the wheel goes in the turn, 0.4 for each
   second the two moves take. Notes 15 to 18 tell each slot, note 19 the set with the least mean score, and that set stays until power-off.
-  After 250 s it chooses among what it has, if it has each set once; ended before that, it has the set it had. **The pushes** (after the sets
+  Note 21 tells each slot's set as it begins (3.1.1). After 300 s it chooses among what it has, if it has each set once; ended before that, it has the set it had. **The pushes** (after the sets
   in `67 00 01`, first in `67 00 02`): twelve, 1.2 s apart, two sizes each way on each axis, beside what the law asks in those ticks: ±700 and
   ±1,200 PWM on the drive for 80 ms, ±500 and ±900 units/s² of A − B for 60 ms, ±400 and ±800 units/s² of A + B for 100 ms; note 20 each.
   **The random orders** (`67 00 04`, and after the pushes in `67 00 02`): six rounds of 5 s of orders and 5 s of calm; an order is a target
@@ -466,7 +471,8 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   and catching the lean in the curve; the reaction wheels only begin and end it".)* A turn asked for while a drive by distance rolls forward,
   under a turning and a driving law other than 0, turns nothing on the spot: the course goes round at the rate at which the wheel rolls round
   a circle of 60, 30 or 15 cm (turning law 1, 2, 3), or of the radius `67 02 RR` asked for, 12 to 60 cm, and the drive's distance waits while
-  the arc goes round. **A tighter radius is taken only after an arc of the one it has went round whole** (half a turn or more, not ended early).
+  the arc goes round. **A tighter radius is taken only after an arc of the one it has went round whole** (half a turn or more, not ended early); 45 cm and wider
+  is always taken, so a ladder of circles may begin there (3.1.1: the owner's landing leaves 1.0 m to the left).
   It goes round once the wheel has 85 % of its law's top speed; **what it rolls while it waits for that is of the drive's distance, and once
   that is used up the arc goes round at the speed it has (above 8 counts a tick) or is given up, and the drive ends after it**: a wheel that
   never comes to its speed rolls no further than its order said. The lean the circle asks for is atan(v ω / g), 11° at most (the owner allows

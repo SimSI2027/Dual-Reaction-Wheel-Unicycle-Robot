@@ -216,17 +216,20 @@ are about the bike; for the unicycle:
   "Sacred stay: Space stops it, fallen means motors off, the wheel-speed and battery stops exist."
   **How F20 read them** (until the owner says otherwise). **The one new frame is `79 78 67 hi lo`**, behind the same experimental setting and after a version 3.1.0 or later was read in
   the same connection, only as a step of a flight pattern, in a supervised run, with the stick released, while the robot stands between moves: `67 00 PP` (**the lab**: program 1 its
-  sets and its pushes, 2 its pushes and its random orders, 3 its sets, 4 its random orders; 0 ends it), `67 01 SS` (**the set of the standing wheel's hold**, 0 to 5: what a lab kept
+  sets and its pushes, 2 its pushes and its random orders, 3 its sets, 4 its random orders; 0 ends it), `67 01 SS` (**the set of the standing wheel's hold**, 0 to 5, from 3.1.1 on 0 to 6: what a lab kept
   earlier, told again at the beginning of the runs after it) and `67 02 RR` (**the radius of the arcs to come**: 60, 45, 30, 20, 15 or 12 cm, or 0 for the turning law's own; the
-  firmware takes a tighter one only after the circle before held). Eighteen frames, RAM only. Never `67` with another argument.
+  firmware takes a tighter one only after the circle before held, 45 cm always from 3.1.1 on). Nineteen frames, RAM only. Never `67` with another argument.
   **An arc**: in these patterns the app may send a turn (`10`, by ±45, ±90 or ±360°) while a drive by distance rolls, up to ten one after the other, with no look at the reaction
   wheels: the firmware leans into the curve (up to 11°) and ends an arc whose wheels are spent by itself. **The lean**: while a pattern with an arc or the lab plays, the app ends a run
   at 14° of lean, at 8° otherwise. **SF-5**: 3.1.0 has 52 and 70 and sprints at 0.5 m/s (driving law 3); more only within 60 and 80. **In the lab** the robot gives itself pushes of at
   most 1,200 PWM for 80 ms on the drive and 900 and 800 units/s² on the reaction wheels, and orders of at most 0.5° of lean, 5 counts a tick and 25 °/s; a direction key, "come home",
   a lost link and every stop end it.
-  **Flight 8's patterns** (`docs/firmware/FLIGHT-8.md`, `TestPattern.Flight8Day`): the lab (which hold), the lab (pushes and random orders), the sprint (legs of 156 cm), curves, fast
-  curves, the slalom, circles tighter and tighter, the fast eight, fast turns on the spot (260 °/s), ten spins in a tiny circle; each ends with "come home", under the rules of every
+  **Flight 8's patterns** (`docs/firmware/FLIGHT-8.md`, `TestPattern.Flight8Day`): the lab (which hold), the sprint (legs of 156 cm), curves, fast curves, circles tighter
+  and tighter, fast turns on the spot (260 °/s), the slalom, the fast eight, ten spins in a tiny circle, the lab (pushes and random orders); each ends with "come home", under the rules of every
   flight pattern (the day's sentence, one hand release, up to 420 s, every stop ends it; a run that breaks off is not flown again and does not end the day).
+- **Open firmware 3.1.1** (the owner's order F21, 2026-12-28; built in F21, not on the robot until flight 8 writes it): "THE LAB GETS THE SIMPLE LAWS", seven sets, each twice, and "the frame
+  67 01 SS takes 0 to 6"; the app says the number of each set as it begins. Flight 8 is flown with 3.1.1 or later. **His landing is 3.65 by 1.3 m**: "every run must fit into 3.3 m ahead and
+  1.0 m to the left, begun near the right wall at one end"; every flight plan is sized to that.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
   one by one, logged; arming needs a deliberate key press. `TestConductor` never gets the `SafetyController`.

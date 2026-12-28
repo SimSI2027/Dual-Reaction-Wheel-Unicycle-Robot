@@ -978,3 +978,12 @@ The owner's order F20 after flight 7 ("jagged, too slow, it must stop to turn"; 
 - **14° only where the owner said**: a pattern with an arc or the lab, while it plays, on a firmware that has them (`StopLeanLocked`). The sprint and the fast turns on the spot keep 8°.
 - **The day's list is flight 8's ten**, the lab first so that the nine after it fly with what it found; flight 7's list stays to be chosen, as every day before it.
 - **Tried** in tests (`Flight8RehearsalTests`); **not tried**: a real robot, and whether a status line five times a second is quick enough to see a quarter arc of 15 cm begin and end (the step then takes 0.4 s longer, no more).
+
+## 68. The lab's sets are said aloud, and flight 8 fits the landing (2026-12-28)
+
+The owner's order F21. The robot scores its holds by numbers; the owner sees which one looks best, and can only say so if they know which it is.
+
+- **The robot tells, the app speaks**: 3.1.1's note 21 carries the slot, and the app says "Set N." only then. The app does not count the sets itself: a lost row would put every number after it wrong; so a lost row costs one word.
+- **Speed was not traded for floor, the runs were shortened**: the drive before a curve is 36 cm (73), the slalom has four bends for five and 42 cm of drive for 104, the eight first moves 31 cm away from the right-hand wall for its second circle. At the sprint's speed a curve of 45 cm ends more than 1.0 m to the left with what it rolls until it stands: it is flown at the dash only.
+- **Flight 8 needs 3.1.1**: with 3.1.0 the ladder's first circle of 45 cm would be refused, and the simple laws would be missing from the lab.
+- **Tried** in tests (`Flight8RehearsalTests`); **not tried**: a real robot.
