@@ -125,7 +125,7 @@ public static class UnicycleFrameCodec
     public const int LabPrograms = 4;
 
     /// <summary>The sets of the standing wheel's hold that the firmware has (CT-40).</summary>
-    public const int HoldSets = 6;
+    public const int HoldSets = 7;
 
     /// <summary>A command of the open firmware with its argument, high byte first, and its checksum.</summary>
     private static UnicycleFrame Command(string name, DriveCommand command, byte code)
@@ -243,7 +243,7 @@ public static class UnicycleFrameCodec
             (0x62, 3) => "key 3 switches the heading mode, which ignores the joystick release",
             (0x62, _) => "only keys 1, 2 and 8 are allowed",
             (0x64, _) => "only the eight joystick directions and released are allowed",
-            (0x78, _) => "only pages 5 and 6, the fixed turns and their end, the fetch of the black box, the choice of a law, \"come home\", the drive by distance of 1 to 40 quarter turns, the gyro's scale of -127 to 127 and the lab's eighteen frames are allowed of the open firmware's commands",
+            (0x78, _) => "only pages 5 and 6, the fixed turns and their end, the fetch of the black box, the choice of a law, \"come home\", the drive by distance of 1 to 40 quarter turns, the gyro's scale of -127 to 127 and the lab's nineteen frames are allowed of the open firmware's commands",
             (0x76, _) => "only the two zero commands of the reworked firmware are allowed on the slider frame",
             _ => "not a frame the app may send",
         };

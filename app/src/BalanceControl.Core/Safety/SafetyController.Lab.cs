@@ -23,8 +23,8 @@ namespace BalanceControl.Core.Safety;
 /// </summary>
 public sealed partial class SafetyController
 {
-    /// <summary>The lab's sets take 3.5 minutes, and the firmware ends them after 250 s by itself.</summary>
-    internal static readonly TimeSpan LabMost = TimeSpan.FromSeconds(300);
+    /// <summary>The lab's sets take about 4 minutes, and the firmware ends them after 300 s by itself.</summary>
+    internal static readonly TimeSpan LabMost = TimeSpan.FromSeconds(360);
 
     /// <summary>So long after a frame of the lab its flag is waited for before the frame is sent again.</summary>
     internal static readonly TimeSpan LabAnswer = TimeSpan.FromSeconds(1);
@@ -186,6 +186,15 @@ public sealed partial class SafetyController
     {
         _order = null;
         _journal.Add(EventCategory.State, EventSeverity.Warning, "The lab", why);
+    }
+
+    /// <summary>3.1.1 (the owner's order F21): a set begins in the lab, and the app says its number, so that he can say which one looked best.</summary>
+    private void LabSetLocked(FastNoteFrame note)
+    {
+        if (note.B > 0 && _order is { Step.Action: PatternAction.Lab })
+        {
+            SayLocked(string.Create(CultureInfo.InvariantCulture, $"Set {note.A}."));
+        }
     }
 
     /// <summary>The robot said which set its lab keeps: held for the runs to come, and said aloud.</summary>

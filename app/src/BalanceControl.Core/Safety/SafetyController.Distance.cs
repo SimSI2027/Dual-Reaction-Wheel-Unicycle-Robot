@@ -134,6 +134,7 @@ public sealed partial class SafetyController
             (told.Drive, told.Drives > _toldBefore.Drives),
             (told.LinkBack.Last, told.LinkBack.Count > _toldBefore.LinkBack.Count),
             (told.Scale.Last, told.Scale.Count > _toldBefore.Scale.Count),
+            (told.LabSet.Last, told.LabSet.Count > _toldBefore.LabSet.Count),
             (told.LabBest.Last, told.LabBest.Count > _toldBefore.LabBest.Count),
             (told.Radius.Last, told.Radius.Count > _toldBefore.Radius.Count),
         })
@@ -145,6 +146,10 @@ public sealed partial class SafetyController
                 if (note.What == Telemetry.FastNoteFrame.LabBest)
                 {
                     LabKeptLocked(note);
+                }
+                else if (note.What == Telemetry.FastNoteFrame.HoldSet)
+                {
+                    LabSetLocked(note);
                 }
             }
         }

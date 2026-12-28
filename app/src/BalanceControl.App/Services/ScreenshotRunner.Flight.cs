@@ -25,8 +25,8 @@ public sealed partial class ScreenshotRunner
         Motion.Suppressed = false;
         settingsPage.OpenFirmware = true;
         settingsPage.FastData = true; // "Fly the day" refuses without it, and says so
-        unicycle.SetFirmware(BalanceControl.Core.Devices.Unicycle.UnicycleFirmware.FirstWithLab); // flight 8 is flown with nothing older
-        unicycle.QuickLab = true; // the lab's 3.5 minutes are 21 s here: the rehearsal is for the talk between the app and the robot
+        unicycle.SetFirmware(BalanceControl.Core.Devices.Unicycle.UnicycleFirmware.FirstWithSimpleLaws); // flight 8 is flown with nothing older
+        unicycle.QuickLab = true; // the lab's 4 minutes are 25 s here: the rehearsal is for the talk between the app and the robot
         unicycle.SetBattery(24.9);
         unicycle.LayDown();
         simulator.OwnerMode = DemoOwnerMode.Off;

@@ -37,7 +37,7 @@
 #define SHORT_GO       4        /* quarter turns of the drive wheel: 21 cm */
 #define FLIP_PWM       300.0f   /* a flip: the drive's command, the mean of 40 ms, has changed by more than this from the 40 ms before ... */
 #define FLIP_TICKS     8        /* ... the other way than the last such change (as jagged.py reads a flown run's 25 rows a second) */
-#define LAB_MOST       50000u   /* ticks: 250 s, and the sets are over: it chooses among those it has measured, if it has measured each */
+#define LAB_MOST       60000u   /* ticks: 300 s, and the sets are over: it chooses among those it has measured, if it has measured each */
 #define MM_A_COUNT     0.06652f
 /* the score: the less the better */
 #define W_FLIPS        1.0f     /* for each flip a second while it stands */
@@ -47,7 +47,7 @@
 #define W_WAY          0.1f     /* for each mm the wheel goes in the quarter turn */
 #define W_TIME         0.4f     /* for each second the turn and the short drive take */
 
-static const uint8_t ORDER[] = {0, 3, 1, 4, 2, 5, 5, 2, 4, 1, 3, 0};
+static const uint8_t ORDER[] = {0, 3, 5, 1, 4, 6, 2, 2, 6, 4, 1, 5, 3, 0}; /* 3.1.1: seven sets */
 #define SLOTS ((uint8_t)(sizeof ORDER / sizeof ORDER[0]))
 
 /* The pushes: the axis (1 front to back, PWM; 2 sideways, units/s2 of A - B; 3 about the vertical, units/s2 of A + B), the size, the ticks. */
@@ -146,7 +146,8 @@ static void slot_begins(void)
 {
     lab.flips = lab.rate = lab.sway = lab.rocks = lab.way = 0.0f;
     lab.moved = 0;
-    (void)control_hold_choose(ORDER[lab.slot]);
+    hold_try(ORDER[lab.slot]);
+    tell(NOTE_HOLD, (float)ORDER[lab.slot], 1.0f + (float)lab.slot); /* 3.1.1: which set begins, for the owner's eye: the app says its number */
     enter(SETTLE);
 }
 
@@ -166,7 +167,7 @@ void lab_end(void)
 {
     if (lab.state == OFF) { return; }
     if (lab.state != PUSH_WAITS && lab.state != PUSHING && lab.state != ORDERS && lab.state != CALM) { /* it ended before it could choose: the set it had before */
-        (void)control_hold_choose(lab.before);
+        hold_try(lab.before);
         tell(NOTE_LAB_BEST, -1.0f, 0.0f);
     }
     lab.state = OFF;
@@ -272,7 +273,7 @@ void lab_step(const lab_in_t *in)
         for (uint8_t i = 0; i < HOLD_SETS; i++) {
             if (lab.rounds[i] != 0u && lab.score[i] / (float)lab.rounds[i] < least) { least = lab.score[i] / (float)lab.rounds[i]; best = i; }
         }
-        (void)control_hold_choose(best);
+        hold_try(best);
         tell(NOTE_LAB_BEST, (float)best, 10.0f * least);
         if (lab.program == LAB_ALL) { lab.pushes_left = N_PUSHES; enter(PUSH_WAITS); } else { lab.state = OFF; }
         break;

@@ -20,6 +20,7 @@ Parts:
     arcs    turns asked for while it rolls: a quarter arc of 60, 30 and 15 cm, a full circle, a slalom, an eight, under the dash and the sprint
     spins   ten full turns in a tiny circle without a stop (turning law 3, the sprint), to the left and to the right
     spot    the fastest full turn and double turn on the spot (turning law 3) beside the brisk law's (1)
+    day     flight 8's ten runs as the app plays them (F21), each whole; the floor each needs beside the landing's 3.3 m ahead and 1.0 m to the left
     sprint  legs of 1.56 and 2.08 m out and back under driving law 3: top speed, seconds
 """
 
@@ -59,9 +60,36 @@ def arcs(*deg: int) -> list[dict]:
     return [{"arc": d} for d in deg]
 
 
-HOLD_NAMES = ("0 quiet stand, firm in a turn", "1 quiet, firm in the sweep only", "2 quiet throughout (2.9.4)", "3 firm throughout (3.0.0, flight 7)", "4 half as firm, from 4 mm",
-              "5 quiet place, 3.0.0's speed and kick")
+HOLD_NAMES = ("0 quiet stand, firm in a turn", "1 the same with the hum", "2 quiet throughout (2.9.4)", "3 firm throughout (3.0.0, flight 7)", "4 half as firm, from 4 mm",
+              "5 simple", "6 simple with the hum")   # 3.1.1 (F21)
+ROOM = (330.0, 100.0)   # cm ahead and to the left of the start: what the owner's landing has (F21)
+
+
+def in_a_drive(quarters: int, *steps: dict) -> list[dict]:
+    return [{"roll": quarters, "then": 0.3}, *steps, {"rolled": 1}, {"stand": 2}, {"home": 1}, {"stand": 2}]
+
+
+def curves(drive: int) -> list[dict]:
+    first = [law(1, drive), {"radius": 45}, *in_a_drive(CURVE_ROLL, *arcs(90))] if drive == 1 else []   # under the sprint it needs 1.0 m and more to the left: 45 cm and what it rolls until it stands
+    return [{"stand": 4}, *first, law(2, drive), {"radius": 0}, *in_a_drive(CURVE_ROLL, *arcs(90)), law(3, drive), *in_a_drive(CURVE_ROLL, *arcs(90))]
+
+
+CURVE_ROLL, SLALOM_ROLL, EIGHT_ROLL, CIRCLE_ROLL, SPIN_ROLL, ASIDE = (int(x) for x in os.environ.get("F21_ROLLS", "7,8,8,10,12,6").split(","))
+# Flight 8's day as the app plays it (TestPattern.Flight8Day), each run whole
+DAY: dict[str, list[dict]] = {
+    "day 1: the lab, which hold": [{"stand": 4}, law(1, 1), {"lab": 3}, {"stand": 2}, {"home": 1}, {"stand": 3}],
+    "day 2: the sprint": [{"stand": 4}, law(1, 3), {"dist": 30}, {"turn": 180}, {"dist": 30}, {"turn": -180}, {"dist": 30}, {"turn": 180}, {"dist": 30}, {"turn": -180}, {"home": 1}, {"stand": 3}],
+    "day 3: curves": curves(1),
+    "day 4: fast curves": curves(3),
+    "day 5: circles": [{"stand": 4}, law(1, 3), *[x for r in (45, 30, 20, 15, 12) for x in ({"radius": r}, {"roll": CIRCLE_ROLL, "then": 0.3}, {"arc": 360}, {"rolled": 1}, {"stand": 1}, {"home": 1}, {"stand": 2})]],
+    "day 6: fast turns on the spot": [{"stand": 4}, law(3, 1), *turns(360, -360, 360, 360, -360, -360), {"home": 1}, {"stand": 3}],
+    "day 7: the slalom": [{"stand": 4}, law(2, 1), *in_a_drive(SLALOM_ROLL, *arcs(45, -90, 90, -45))],
+    "day 8: the fast eight": [{"stand": 4}, law(2, 3), {"turn": 90}, {"dist": ASIDE}, {"turn": -90}, *in_a_drive(EIGHT_ROLL, *arcs(360, -360))],
+    "day 9: ten spins in a tiny circle": [{"stand": 4}, law(3, 3), {"turn": -360}, *in_a_drive(SPIN_ROLL, *[{"arc": 360, "more": True} for _ in range(9)], {"arc": 360})],
+    "day 10: the pushes and the random orders": [{"stand": 4}, law(1, 1), {"lab": 2}, {"stand": 2}, {"home": 1}, {"stand": 3}],
+}
 PATTERNS: dict[str, list[dict]] = {
+    **DAY,
     **{f"holds: {name}": [{"stand": 4}, law(1, 1), {"hold": i}, {"stand": 20}, *turns(90, 90, 90, 90, -90, -90, -90, -90), {"stand": 4}] for i, name in enumerate(HOLD_NAMES)},
     "lab: the sets": [{"stand": 4}, law(1, 1), {"lab": 3}, {"stand": 2}, {"home": 1}, {"stand": 3}],
     "lab: the pushes and the random orders": [{"stand": 4}, law(1, 1), {"lab": 2}, {"stand": 2}, {"home": 1}, {"stand": 3}],
@@ -128,6 +156,9 @@ def one(task: tuple) -> dict:
     yaw = np.radians(truth[:, 2] - truth[min(len(truth) - 1, round(GO / DT)), 2])
     x, y = np.cumsum(counts[:, 2] * M * np.cos(yaw)), np.cumsum(counts[:, 2] * M * np.sin(yaw))
     out["ends_m"] = float(np.hypot(x[-1], y[-1]))
+    k = [int(x.argmax()), int(y.argmax()), int(y.argmin())]
+    steps_at = [next((f"{s[1]}{s[2] or ''}" for s in reversed(rec.notes.get("sent", [])) if s[0] <= i * DT), "") for i in k]
+    out["where"] = f"ahead after {steps_at[0]} ({k[0] * DT - GO:.0f} s), left after {steps_at[1]} ({k[1] * DT - GO:.0f} s), right after {steps_at[2]} ({k[2] * DT - GO:.0f} s)"
     out["room"] = [float(100 * v) for v in (x.min(), x.max(), y.min(), y.max())]    # cm: how far behind and ahead of the start, to its right and to its left
     made, asked = [], rec.notes.get("arcs", [])
     if len(asked) > 1 and asked[0][2] is None and asked[-1][2] is not None:  # several asked at once: one arc of them all
@@ -172,35 +203,37 @@ def report(rows: list[dict], names: list[str]) -> None:
         if name.startswith("holds"):
             line += (f"; flips a second {mid([r.get('flips') for r in whole])}, jagged seconds {sum(r.get('jagged', 0) for r in whole)} of {sum(r.get('stood', 0) for r in whole)}"
                      f"; the wheel's way in a quarter turn {mid([s['way_cm'] for r in whole for s in r['spots']])} cm, a turn takes {mid([s['s'] for r in whole for s in r['spots']])} s")
-        elif name.startswith("ladder"):
+        elif name.startswith(("ladder", "day 5")):
             held = [min([a // 10 for _, n, a, _ in r["told"] if n == 22 and a % 10 == 1], default=0) for r in whole]
             made = [a for r in whole for a in r["arcs"]]
             line += (f"; the tightest circle it took: {sorted((c, held.count(c)) for c in set(held))} cm; most lean {mid([r['lean'] for r in whole])} deg, fastest wheel {mid([r['wheels'] for r in whole], 0)},"
                      f" {mid([a['s'] * 360 / max(1.0, abs(a['turned'])) for a in made])} s a full turn, ends {mid([100 * r['ends_m'] for r in whole], 0)} cm from home")
-        elif name.startswith("lab: the pushes"):
+        elif name.startswith(("lab: the pushes", "day 10")):
             line += (f"; pushes told {mid([sum(n == 20 for _, n, _, _ in r['told']) for r in whole], 0)}, orders told {mid([sum(n == 23 and a != 0 for _, n, a, _ in r['told']) for r in whole], 0)},"
                      f" calms scored {mid([sum(n == 15 and a >= 2000 for _, n, a, _ in r['told']) for r in whole], 0)}: {mid([b / 10 for r in whole for _, n, a, b in r['told'] if n == 15 and a >= 2000])};"
                      f" most lean {mid([r['lean'] for r in whole])} deg, fastest wheel {mid([r['wheels'] for r in whole], 0)}, ends {mid([100 * r['ends_m'] for r in whole], 0)} cm from home")
-        elif name.startswith("lab"):
+        elif name.startswith(("lab", "day 1:")):
             best = [b for r in whole for _, n, a, b in r["told"] if n == 19 for b in [a]]
             line += f"; kept the set: {sorted((s, best.count(s)) for s in set(best))}; pushes told {mid([sum(n == 20 for _, n, _, _ in r['told']) for r in whole], 0)}"
-            for s in range(6):
+            for s in range(len(HOLD_NAMES)):
                 slots = [(a, b) for r in whole for _, n, a, b in r["told"] if n == 15 and a % 100 == s]
                 stands = [(a, b) for r in whole for k, (_, n, a, b) in enumerate(r["told"]) if n == 16 and r["told"][k - 1][1] == 15 and r["told"][k - 1][2] % 100 == s]
                 moves = [(a, b) for r in whole for k, (_, n, a, b) in enumerate(r["told"]) if n == 18 and k >= 3 and r["told"][k - 3][1] == 15 and r["told"][k - 3][2] % 100 == s]
                 line += (f"\n      set {s}: score {mid([b / 10 for _, b in slots])}, flips a second {mid([a / 10 for a, _ in stands])}, rate {mid([b / 10 for _, b in stands])} deg/s,"
                          f" the wheel's way in a turn {mid([a for a, _ in moves], 0)} mm, moves {mid([b / 10 for _, b in moves])} s")
-        elif name.startswith(("arcs", "spins")):
+        elif name.startswith(("arcs", "spins", "day 3", "day 4", "day 7", "day 8", "day 9")):
             made = [a for r in whole for a in r["arcs"]]
             line += (f"; radius {mid([100 * a['radius'] for a in made], 0)} cm, lean {mid([a['lean'] for a in made])} deg, {mid([a['s'] * 360 / max(1.0, abs(a['turned'])) for a in made])} s a full turn, {mid([abs(a['all']) / 360 for a in made])} turns made,"
                      f" {mid([a['speed'] for a in made], 2)} m/s, off {mid([abs(a['all'] - a['deg']) for a in made])} deg, A + B a turn {mid([abs(a['wheels']) * 360 / max(1.0, abs(a['turned'])) for a in made], 0)};"
                      f" most lean {mid([r['lean'] for r in whole])}, fastest wheel {mid([r['wheels'] for r in whole], 0)}, ends {mid([100 * r['ends_m'] for r in whole], 0)} cm from home")
-        elif name.startswith("spot"):
+        elif name.startswith(("spot", "day 6")):
             spots = [s for r in whole for s in r["spots"]]
             line += (f"; a turn is there after {mid([s['there'] for s in spots])} s and over after {mid([s['s'] for s in spots])} s, fastest {mid([s['rate'] for s in spots], 0)} deg/s,"
                      f" off {mid([abs(s['off']) for s in spots])} deg, the wheel's way {mid([s['way_cm'] for s in spots])} cm, fastest wheel {mid([r['wheels'] for r in whole], 0)}")
         else:
             line += f"; top speed {mid([r['top'] for r in whole], 2)} m/s, fastest wheel {mid([r['wheels'] for r in whole], 0)}, ends {mid([100 * r['ends_m'] for r in whole], 0)} cm from home"
+        if name.startswith("day"):
+            line += f"; beyond the landing: {sum(r['room'][1] > ROOM[0] or r['room'][3] > ROOM[1] for r in mine)} of {len(mine)} runs"
         if whole and not name.startswith("holds"):
             room = np.array([r["room"] for r in whole])
             line += (f"; floor used, the middle run and the widest: {-np.median(room[:, 0]):.0f} and {-room[:, 0].min():.0f} cm behind the start, {np.median(room[:, 1]):.0f} and {room[:, 1].max():.0f} ahead,"
@@ -231,7 +264,7 @@ def main() -> int:
     report(rows, names)
     for r in [r for r in rows if max(r["room"][1], r["room"][3], -r["room"][0], -r["room"][2]) > args.far > 0]:
         print(f"   far: {r['pattern']}, robot {r['robot']}: {r['how']} in step {r['step'] + 1} after {r['seconds']:.1f} s, reason {r['reason']}, top {r['top']:.2f} m/s; "
-              + "{:.0f} cm behind, {:.0f} ahead, {:.0f} right, {:.0f} left".format(-r["room"][0], r["room"][1], -r["room"][2], r["room"][3]))
+              + "{:.0f} cm behind, {:.0f} ahead, {:.0f} right, {:.0f} left".format(-r["room"][0], r["room"][1], -r["room"][2], r["room"][3]) + f"; {r['where']}")
     for r in [r for r in rows if r["how"] != "whole"][:args.list]:
         print(f"   {r['pattern']}, robot {r['robot']}: {r['how']} in step {r['step'] + 1} after {r['seconds']:.1f} s, reason {r['reason']}, fell {r['fell']}, lean {r['lean']:.1f}, wheel {r['wheels']:.0f}")
     return 0

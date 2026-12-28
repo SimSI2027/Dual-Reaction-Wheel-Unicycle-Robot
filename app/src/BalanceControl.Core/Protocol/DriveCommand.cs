@@ -84,7 +84,7 @@ public enum CommandKind
     /// <summary>
     /// Open firmware 3.1.0 on: the lab (the owner's approval F20, 2026-12-28: "one new frame for it, RAM only, bounded values, in lab patterns only").
     /// <see cref="DriveCommand.Argument"/> is two bytes: 00 PP begins the lab's program 1 to 4 (0 ends it), 01 SS chooses the set of the standing wheel's
-    /// hold (0 to 5), 02 RR asks for the radius of the arcs to come (a few fixed ones, in cm; 0: the turning law's own). Sent only as a step of a
+    /// hold (0 to 6), 02 RR asks for the radius of the arcs to come (a few fixed ones, in cm; 0: the turning law's own). Sent only as a step of a
     /// flight pattern, in a supervised run, while it stands with the stick released. Every stop holds; a direction ends the lab.
     /// </summary>
     Lab,
@@ -151,7 +151,7 @@ public readonly record struct DriveCommand
     /// <summary>Open firmware 3.1.0: the lab's program, 1 to 4; 0 ends it. The device's codec has these five frames only.</summary>
     internal static DriveCommand LabProgram(int program) => new(0, 0, CommandKind.Lab, program);
 
-    /// <summary>Open firmware 3.1.0: the set of the standing wheel's hold, 0 to 5.</summary>
+    /// <summary>Open firmware 3.1.0: the set of the standing wheel's hold, 0 to 5; 3.1.1: 0 to 6.</summary>
     internal static DriveCommand HoldSet(int set) => new(0, 0, CommandKind.Lab, 0x100 | set);
 
     /// <summary>Open firmware 3.1.0: the radius of the arcs to come in cm, one of the codec's fixed ones; 0: the turning law's own.</summary>

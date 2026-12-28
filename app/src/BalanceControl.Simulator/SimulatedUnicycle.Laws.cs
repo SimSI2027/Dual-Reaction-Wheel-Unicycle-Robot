@@ -18,17 +18,24 @@ public sealed partial class SimulatedUnicycle
     private const double MetresPerCount = 0.0140; // the drive wheel's reading to metres a second: 21.5 counts are 0.30
     private const double WheelsSpentAt = 80; // a drive gives up when its reaction wheels wound up this far
 
-    /// <summary>The floor it drives on, from where it was let go: 4 m ahead, 1.5 m to each side, a cushion all round. From 2.7.0 on the wall of flight 4 is 1.3 m ahead.</summary>
-    private const double Aside = 1.5;
+    /// <summary>The floor it drives on, from where it was let go: 4 m ahead, 1.5 m to each side, a cushion all round. From 2.7.0 on the wall of flight 4 is 1.3 m ahead.
+    /// From 3.1.0 on it is flight 8's, the owner's landing (F21): 3.3 m ahead, 1.0 m to the left, 0.35 m to the right and behind.</summary>
+    private double Left => HasLab ? 1.0 : 1.5;
 
-    private double Behind => HasLab ? 1.0 : 0.6;
+    private double Right => HasLab ? 0.35 : 1.5;
 
-    /// <summary>From 3.1.0 on the floor is flight 8's: 2.6 m ahead, for the sprint's legs of 1.56 m.</summary>
-    private double Ahead => HasLab ? 2.6 : DrivesByDistance ? 1.3 : 4.0;
+    private double Behind => HasLab ? 0.35 : 0.6;
+
+    private double Ahead => HasLab ? 3.3 : DrivesByDistance ? 1.3 : 4.0;
 
     private bool HasLab => _version >= UnicycleFirmware.FirstWithLab;
 
+    /// <summary>The order of the lab's sets, as control_lab.c has it (3.1.1).</summary>
+    private static readonly int[] LabOrder = [0, 3, 5, 1, 4, 6, 2, 2, 6, 4, 1, 5, 3, 0];
+
     private double _lab; // seconds the lab still takes; 0: none is under way
+    private double _labWhole; // ... and took when it began
+    private int _labSlot; // slots of its sets that have begun
     private int _labProgram;
     private int _holdSet; // the set of the standing wheel's hold: RAM, as the radius
     private int _arcCm; // the radius asked for; 0: the turning law's own
@@ -66,7 +73,7 @@ public sealed partial class SimulatedUnicycle
 
     /// <summary>
     /// Command 67 (3.1.0, PR-27): 00 PP the lab's program (0 ends it), 01 SS the hold's set, 02 RR the radius of the arcs to come. The lab here only
-    /// takes its time and keeps set 2: a stand-in for the talk, as everything in this file.
+    /// takes its time, tells its sets as they begin and keeps set 2: a stand-in for the talk, as everything in this file.
     /// </summary>
     private void LabLocked(int argument)
     {
@@ -82,7 +89,9 @@ public sealed partial class SimulatedUnicycle
                 _refused = !HasLab || value > UnicycleFrameCodec.LabPrograms || !stands;
                 if (!_refused)
                 {
-                    (_lab, _labProgram) = (value switch { 1 => 300, 2 => 105, 3 => 210, _ => 60 } / (QuickLab ? 10.0 : 1.0), value);
+                    _labSlot = 0;
+                    (_lab, _labProgram) = (value switch { 1 => 350, 2 => 105, 3 => 245, _ => 60 } / (QuickLab ? 10.0 : 1.0), value);
+                    _labWhole = _lab;
                 }
 
                 break;
@@ -99,7 +108,7 @@ public sealed partial class SimulatedUnicycle
                 _refused = !HasLab || !stands || (value != 0 && value is < 12 or > 60);
                 if (!_refused)
                 {
-                    var taken = value == 0 || value >= ArcCmLocked() || _arcWhole; // a tighter one only after the one before held
+                    var taken = value == 0 || value >= ArcCmLocked() || _arcWhole || (value >= 45 && _version >= UnicycleFirmware.FirstWithSimpleLaws); // a tighter one only after the one before held; 3.1.1: the ladder begins at 45
                     if (taken)
                     {
                         _arcWhole = value == 0 || value >= ArcCmLocked();
@@ -128,6 +137,13 @@ public sealed partial class SimulatedUnicycle
         {
             _lab = 0;
             return;
+        }
+
+        var sets = 245 / (QuickLab ? 10.0 : 1.0);
+        if (_labProgram is 1 or 3 && _labSlot < LabOrder.Length && _labWhole - _lab >= _labSlot * sets / LabOrder.Length)
+        {
+            _holdSet = LabOrder[_labSlot++];
+            TellLocked(FastNoteFrame.HoldSet, _holdSet, _labSlot);
         }
 
         if ((_lab -= dt) <= 0)
@@ -270,9 +286,9 @@ public sealed partial class SimulatedUnicycle
             (_goLeft, _gone) = (_goLeft - way, _gone + way);
         }
 
-        if (_x > Ahead || _x < -Behind || Math.Abs(_y) > Aside)
+        if (_x > Ahead || _x < -Behind || _y > Left || _y < -Right)
         {
-            (_x, _y) = (Math.Clamp(_x, -Behind + 0.1, Ahead - 0.1), Math.Clamp(_y, -Aside + 0.1, Aside - 0.1));
+            (_x, _y) = (Math.Clamp(_x, -Behind + 0.1, Ahead - 0.1), Math.Clamp(_y, -Right + 0.1, Left - 0.1));
             (_going, _rollBack, _rollBackWay, _arcLeft) = (2, 0.8, -Math.Sign(_goLeft), 0);
             TellLocked(FastNoteFrame.WallFelt);
             return 0;
@@ -626,9 +642,9 @@ public sealed partial class SimulatedUnicycle
             return (0, _bumped ? 0 : turn);
         }
 
-        if (_x > Ahead || _x < -Behind || Math.Abs(_y) > Aside)
+        if (_x > Ahead || _x < -Behind || _y > Left || _y < -Right)
         {
-            (_x, _y) = (Math.Clamp(_x, -Behind + 0.1, Ahead - 0.1), Math.Clamp(_y, -Aside + 0.1, Aside - 0.1));
+            (_x, _y) = (Math.Clamp(_x, -Behind + 0.1, Ahead - 0.1), Math.Clamp(_y, -Right + 0.1, Left - 0.1));
             (_bumped, _rollBack, _rollBackWay) = (true, 0.8, -Math.Sign(drive));
             TellLocked(FastNoteFrame.WallFelt);
             return (0, 0);

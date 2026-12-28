@@ -60,7 +60,6 @@ float turn_step(const view_t *v);
 void  turn_abort(const view_t *v);      /* the motors went off */
 bool  turn_held(float *turned, float *left); /* 2.7.0: once after a sweep that something held (a touch from the side): deg it had turned, deg still to go */
 float turn_strayed(void);               /* deg the heading is off while the wheels steer in a drive */
-bool  turn_sweeps(void);                /* 3.1.0: a sweep or a burst is under way: the body turns on the spot */
 bool  turn_firm(void);                  /* a burst: what it asks of A + B is worth reversing a motor for */
 bool  turn_full(void);                  /* 2.3.0: a fast drive has its wheels as fast as it may wind them: a motor is reversed for 5 units/s2 */
 bool  turn_lets_down(void);             /* after a burst the wheels are let down: both turn the same way then */
@@ -97,6 +96,7 @@ typedef struct {
     bool  turning, going;        /* a turn that was asked for, a drive by distance: under way */
     bool  may;                   /* running, the stick released */
 } lab_in_t;
+void  hold_try(uint8_t set);            /* control.c: the set of the hold for the lab's next slot, without a word of its own */
 void  lab_init(void);
 bool  lab_begin(uint8_t program);
 void  lab_end(void);

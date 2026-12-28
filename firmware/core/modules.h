@@ -107,11 +107,11 @@ bool control_go(int16_t quarter_turns);           /* 2.7.0, command 65: drive so
 bool control_calibrate(void);                     /* C1, command 20 */
 bool control_turning(void);                       /* a turn by angle or a burst is in progress */
 bool control_arcs(void);                          /* 3.1.0: an arc is under way: a turn that was asked for while a drive by distance rolled */
-#define HOLD_SETS 6
+#define HOLD_SETS 7
 bool control_hold_choose(uint8_t set);            /* 3.1.0, command 67 01 SS: the set of the standing wheel's hold, 0 to HOLD_SETS - 1; RAM */
 uint8_t control_hold(void);
 enum { LAB_END = 0, LAB_ALL = 1, LAB_PUSHES = 2, LAB_SETS = 3, LAB_ORDERS = 4 };
-bool control_arc_radius(uint8_t cm);              /* 3.1.0, command 67 02 RR: the radius of the arcs to come, 12 to 60 cm, 0: the turning law's; a tighter one only after the one before held */
+bool control_arc_radius(uint8_t cm);              /* 3.1.0, command 67 02 RR: the radius of the arcs to come, 12 to 60 cm, 0: the turning law's; 45 and wider at any time, a tighter one only after the one before held */
 bool control_lab(uint8_t program);                /* 3.1.0, command 67 00 PP: the lab: 0 ends it, 1 the sets and the pushes, 2 the pushes and the random orders, 3 the sets alone, 4 the random orders alone; false = not now */
 bool control_calibrating(void);
 void control_balance_point(int16_t *roll_cd, int16_t *pitch_cd); /* CT-14, kept between runs; command 24 */
@@ -245,7 +245,7 @@ enum { NOTE_VARIANTS = 1, NOTE_BUMP = 2, NOTE_BACK = 3, NOTE_HEADING_LET_GO = 4,
        NOTE_LAB_MOVES = 18, /* ... a = mm the wheel went to and fro in its quarter turn, b = 0.1 s the turn and the short drive took */
        NOTE_LAB_BEST = 19,  /* the lab is over: a = the set it keeps, b = 0.1 of that set's score; a = -1: it ended before it could tell */
        NOTE_PUSH = 20,      /* a push of the lab's own begins: a = the axis (1 front to back, PWM on the drive; 2 sideways, units/s2 of A - B; 3 about the vertical, of A + B), b = its size, signed */
-       NOTE_HOLD = 21,      /* the hold's set was chosen: a = the set */
+       NOTE_HOLD = 21,      /* the hold's set was chosen: a = the set; 3.1.1: b = 1 to 14, the slot of the lab that begins with it (0: chosen by command 67 01 SS) */
        NOTE_ARC = 22,       /* the radius of the arcs to come was asked for (67 02 RR): a = ten times the cm it has now, and 1 more if that is the one asked for */
        NOTE_ORDER = 23,     /* a random order of the lab's begins: a = what (1 the lean sideways, 0.01 deg; 2 the speed, 0.1 counts a tick; 3 the turn, 0.1 deg/s), b = its size; 0: it ends */
        NOTE_SCALE = 13 }; /* 2.9.3 (CT-33): a run begins with the gyro's scale told: a, b = to the left and to the right, in steps of 1/4000 */ /* 2.9.1 (SF-6): the link was lost and is back: a = 0.1 s it was lost for, b = what was ended then (1 a turn, 2 a drive by

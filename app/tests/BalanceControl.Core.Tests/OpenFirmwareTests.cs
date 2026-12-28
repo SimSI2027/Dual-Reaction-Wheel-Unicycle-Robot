@@ -97,18 +97,18 @@ public sealed class OpenFirmwareTests
             Assert.Equal(Math.Abs(quarters) is >= 1 and <= 40, Uni.ForbiddenReason(frame) is null);
         }
 
-        // The lab (3.1.0, the owner's approval F20): eighteen of command 67's 65536 arguments.
+        // The lab (3.1.0, the owner's approval F20): nineteen of command 67's 65536 arguments.
         var lab = 0;
         for (var argument = 0; argument <= 0xFFFF; argument++)
         {
             byte[] body = [0x67, (byte)(argument >> 8), (byte)argument];
             byte[] frame = [0x79, 0x78, .. body, Crc(body), 0x0A, 0x0D];
-            var allowed = (argument >> 8, argument & 0xFF) is (0, <= 4) or (1, <= 5) or (2, 0 or 12 or 15 or 20 or 30 or 45 or 60);
+            var allowed = (argument >> 8, argument & 0xFF) is (0, <= 4) or (1, <= 6) or (2, 0 or 12 or 15 or 20 or 30 or 45 or 60);
             Assert.Equal(allowed, Uni.ForbiddenReason(frame) is null);
             lab += allowed ? 1 : 0;
         }
 
-        Assert.Equal(18, lab);
+        Assert.Equal(19, lab);
         Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.Distance(0)));
         Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.Distance(41)));
     }

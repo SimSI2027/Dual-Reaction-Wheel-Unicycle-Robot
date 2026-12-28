@@ -683,18 +683,19 @@ bool turn_arc_goes(void) { return t.arc_goes; }
 /* 3.1.0 (F20; the chief of staff's advice: "radius step by step, each only after the one before held. The research robot's standard circle is 50 cm
    at 0.2 m/s; below 30 cm nobody has shown it"). Command 67 02 RR: the radius of the arcs to come, ARC_CM_LEAST to ARC_CM_MOST cm, or 0 for the turning
    law's own. A tighter one than it has is taken only after an arc of the one it has went round whole: otherwise it keeps the one it has, and says so
-   (NOTE_ARC: ten times the radius it has now, and 1 more if that is the one asked for). A wider one, and 0, are taken at any time. RAM. */
+   (NOTE_ARC: ten times the radius it has now, and 1 more if that is the one asked for). A wider one, and 0, are taken at any time. RAM.
+   3.1.1 (F21): the ladder begins at ARC_CM_FIRST, which the owner's landing has room for: that one and wider ones need no arc before them. */
+#define ARC_CM_FIRST 45u
 static uint8_t arc_cm_now(void) { static const uint8_t law[TURN_VARIANTS] = {255u, 60u, 30u, 15u}; return t.arc_cm != 0u ? t.arc_cm : law[variant_turn()]; }
 bool control_arc_radius(uint8_t cm)
 {
     if (cm != 0u && (cm < ARC_CM_LEAST || cm > ARC_CM_MOST)) { return false; }
-    const bool taken = cm == 0u || cm >= arc_cm_now() || t.arc_whole;
+    const bool taken = cm == 0u || cm >= ARC_CM_FIRST || cm >= arc_cm_now() || t.arc_whole;
     if (taken) { if (cm != t.arc_cm) { t.arc_whole = false; } t.arc_cm = cm; }
     t.note = NOTE_ARC;
     t.note_a = 10.0f * (float)arc_cm_now() + (taken ? 1.0f : 0.0f);
     return true;
 }
-bool turn_sweeps(void) { return t.phase == BURST || t.phase == SWEEPING || t.phase == EASING; }
 
 bool turn_own(void) { return t.by_angle && t.own && !t.ask; }
 

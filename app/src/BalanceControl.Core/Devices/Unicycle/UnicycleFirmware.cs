@@ -161,10 +161,16 @@ public static class UnicycleFirmware
     public const int FirstThatLearns = 300;
 
     /// <summary>
-    /// Open firmware 3.1.0 (the owner's order F20, 2026-12-28): the lab (command 67), six sets of the standing wheel's hold, arcs (a turn asked for while
+    /// Open firmware 3.1.0 (the owner's order F20, 2026-12-28): the lab (command 67), sets of the standing wheel's hold, arcs (a turn asked for while
     /// a drive by distance rolls), the sprint at 0.5 m/s, and notes above 15.
     /// </summary>
     public const int FirstWithLab = 310;
+
+    /// <summary>
+    /// Open firmware 3.1.1 (the owner's order F21, 2026-12-28): seven sets of the hold, the hum and the simple laws among them; the lab tells each set as
+    /// it begins; an arc of 45 cm is taken with none before it. Flight 8 is flown with nothing older.
+    /// </summary>
+    public const int FirstWithSimpleLaws = 311;
 
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 

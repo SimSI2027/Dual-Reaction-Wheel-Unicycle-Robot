@@ -5,12 +5,12 @@ using BalanceControl.Core.Safety;
 namespace BalanceControl.Core.Tests;
 
 /// <summary>
-/// Flight 8 on the screen (docs/firmware/FLIGHT-8.md; the owner's order F20, 2026-12-28): open firmware 3.1.0, the lab first, then the sprint, curves,
-/// circles that get tighter, the eight, fast turns and ten spins in a tiny circle.
+/// Flight 8 on the screen (docs/firmware/FLIGHT-8.md; the owner's order F20, 2026-12-28): open firmware 3.1.1, the lab first, then the sprint, curves,
+/// circles that get tighter, fast turns, the slalom, the eight, ten spins in a tiny circle and the lab's pushes (his order F21: all of it on his landing).
 /// </summary>
 public sealed class Flight8RehearsalTests(ITestOutputHelper output)
 {
-    private const int Version = UnicycleFirmware.FirstWithLab;
+    private const int Version = UnicycleFirmware.FirstWithSimpleLaws;
 
     private FlightDayRig Day(IReadOnlyList<TestPattern>? list = null, int version = Version) => new(output, version, list ?? TestPattern.FlightDay);
 
@@ -24,29 +24,29 @@ public sealed class Flight8RehearsalTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void The_day_is_the_plans_list_and_command_67_has_eighteen_frames()
+    public void The_day_is_the_plans_list_and_command_67_has_nineteen_frames()
     {
         Assert.Equal(
             [
-                "Flight 8: the lab, which hold", "Flight 8: the lab, pushes and random orders", "Flight 8: the sprint", "Flight 8: curves", "Flight 8: fast curves", "Flight 8: the slalom",
-                "Flight 8: circles, tighter and tighter", "Flight 8: the fast eight", "Flight 8: fast turns on the spot", "Flight 8: ten spins in a tiny circle",
+                "Flight 8: the lab, which hold", "Flight 8: the sprint", "Flight 8: curves", "Flight 8: fast curves", "Flight 8: circles, tighter and tighter", "Flight 8: fast turns on the spot",
+                "Flight 8: the slalom", "Flight 8: the fast eight", "Flight 8: ten spins in a tiny circle", "Flight 8: the lab, pushes and random orders",
             ],
             TestPattern.FlightDay.Select(p => p.Name));
-        Assert.All(TestPattern.FlightDay, p => Assert.True(p is { CalibratesGyro: false, DropsLink: false, FirstVersion: 310, Approval: TestPattern.FlightApproval } && p.RunLimit == TimeSpan.FromSeconds(420), p.Name));
+        Assert.All(TestPattern.FlightDay, p => Assert.True(p is { CalibratesGyro: false, DropsLink: false, FirstVersion: 311, Approval: TestPattern.FlightApproval } && p.RunLimit == TimeSpan.FromSeconds(420), p.Name));
         Assert.Equal(
-            ["Flight 8: the lab, which hold", "Flight 8: the lab, pushes and random orders", "Flight 8: curves", "Flight 8: fast curves", "Flight 8: the slalom", "Flight 8: circles, tighter and tighter", "Flight 8: the fast eight", "Flight 8: ten spins in a tiny circle"],
+            ["Flight 8: the lab, which hold", "Flight 8: curves", "Flight 8: fast curves", "Flight 8: circles, tighter and tighter", "Flight 8: the slalom", "Flight 8: the fast eight", "Flight 8: ten spins in a tiny circle", "Flight 8: the lab, pushes and random orders"],
             TestPattern.FlightDay.Where(p => p.Leans).Select(p => p.Name)); // where the app's stop for the lean is at 14 degrees
-        Assert.Equal([60, 45, 30, 20, 15, 12, 0], TestPattern.Flight8Circles.Steps.Where(s => s.Action == PatternAction.Radius).Select(s => s.Amount)); // step by step, and the law's own at the end
+        Assert.Equal([45, 30, 20, 15, 12, 0], TestPattern.Flight8Circles.Steps.Where(s => s.Action == PatternAction.Radius).Select(s => s.Amount)); // step by step, and the law's own at the end
         Assert.Equal(10, TestPattern.Flight8TenSpins.Steps.Count(s => s is { Action: PatternAction.Arc, Amount: 3600 }));
         Assert.All(TestPattern.FlightDay, p => Assert.All(p.Steps.Where(s => s.Action is PatternAction.Arc or PatternAction.Turn), s => Assert.Contains(Math.Abs(s.Amount), new[] { 450, 900, 1800, 3600 })));
         Assert.All(TestPattern.FlightDay, p => Assert.Equal(PatternAction.Home, p.Steps.Last(s => s.Action is not PatternAction.Stand and not PatternAction.Radius).Action)); // each ends at home
 
-        // Command 67: the lab's five frames, the hold's six sets, seven radii. Nothing else of it may be sent.
+        // Command 67: the lab's five frames, the hold's seven sets, seven radii. Nothing else of it may be sent.
         var frames = UnicycleFrameCodec.Frames.Where(f => f.Command.Kind == CommandKind.Lab).ToList();
-        Assert.Equal(18, frames.Count);
+        Assert.Equal(19, frames.Count);
         Assert.All(frames, f => Assert.Null(UnicycleFrameCodec.ForbiddenReason(f.Bytes.ToArray())));
         Assert.Equal("7978670003DA0A0D", Convert.ToHexString(UnicycleFrameCodec.Find(DriveCommand.LabProgram(3)).Bytes.ToArray()));
-        foreach (var (high, low) in new[] { (0, 5), (1, 6), (2, 11), (2, 61), (2, 25), (3, 0), (0, 255) })
+        foreach (var (high, low) in new[] { (0, 5), (1, 7), (2, 11), (2, 61), (2, 25), (3, 0), (0, 255) })
         {
             byte[] body = [0x67, (byte)high, (byte)low];
             Assert.NotNull(UnicycleFrameCodec.ForbiddenReason([0x79, 0x78, .. body, UnicycleFastData.Crc8(body), 0x0A, 0x0D]));
@@ -55,9 +55,9 @@ public sealed class Flight8RehearsalTests(ITestOutputHelper output)
         // Never outside a supervised run.
         Assert.Throws<InvalidOperationException>(() => FrameEncoder.Encode(UnicycleProfile.Instance, DriveCommand.HoldSet(2), supervised: false, open: true));
 
-        var info = UnicycleProfile.Instance.ReadFirmware(UnicycleProfile.Page(310, 100, 310, 0, 2))!;
+        var info = UnicycleProfile.Instance.ReadFirmware(UnicycleProfile.Page(311, 100, 311, 0, 2))!;
         Assert.True(info is { IsOpen: true, OpenCommands: true, HasLab: true, DrivesByDistance: true });
-        Assert.Equal("Open firmware 3.1.0", info.Name);
+        Assert.Equal("Open firmware 3.1.1", info.Name);
         Assert.False(UnicycleProfile.Instance.ReadFirmware(UnicycleProfile.Page(300, 100, 300, 0, 2))!.HasLab);
     }
 
@@ -77,7 +77,7 @@ public sealed class Flight8RehearsalTests(ITestOutputHelper output)
         using var day = Day(TestPattern.Flight7Day, 300);
         var begun = day.Safety.BeginFlight(TestPattern.FlightDay);
         Assert.False(begun.Success);
-        Assert.Contains("3.1.0", begun.Message, StringComparison.Ordinal);
+        Assert.Contains("3.1", begun.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -90,7 +90,8 @@ public sealed class Flight8RehearsalTests(ITestOutputHelper output)
         Assert.Equal(["0003"], Lab(day));
         var from = day.Seconds;
         day.Until(() => !day.Robot.IsInLab, 300);
-        Assert.InRange(day.Seconds - from, 200, 220);
+        Assert.InRange(day.Seconds - from, 235, 255);
+        Assert.Equal([0, 3, 5, 1, 4, 6, 2, 2, 6, 4, 1, 5, 3, 0], day.Said.Where(s => s.StartsWith("Set ", StringComparison.Ordinal)).Select(s => int.Parse(s[4..^1], System.Globalization.CultureInfo.InvariantCulture))); // each set's number as it begins, twice each
         Assert.True(day.Safety.Status.IsRunning); // the run goes on: it comes home
         day.Until(() => !day.Safety.Status.IsRunning, 120);
         Assert.Contains("The lab keeps set 2.", day.Said);
@@ -148,9 +149,9 @@ public sealed class Flight8RehearsalTests(ITestOutputHelper output)
 
                 return !day.Safety.Status.IsRunning;
             }, 420);
-        Assert.Equal([60, 45, 30, 20, 15, 12], radii);
-        Assert.Equal(["023C", "022D", "021E", "0214", "020F", "020C", "0200"], Lab(day));
-        Assert.Equal(6, day.Frames.Count(f => f.Hex.StartsWith("7978100E10", StringComparison.Ordinal))); // six full circles, each asked for while it rolled
+        Assert.Equal([45, 30, 20, 15, 12], radii);
+        Assert.Equal(["022D", "021E", "0214", "020F", "020C", "0200"], Lab(day));
+        Assert.Equal(5, day.Frames.Count(f => f.Hex.StartsWith("7978100E10", StringComparison.Ordinal))); // five full circles, each asked for while it rolled
         Assert.Contains("1 of 1 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
         var (ahead, side, faces) = day.Robot.Place;
         Assert.True(Math.Abs(ahead) < 0.06 && Math.Abs(side) < 0.06 && Math.Abs(Math.IEEERemainder(faces, 360)) < 3, $"{day.Robot.Place}");

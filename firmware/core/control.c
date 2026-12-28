@@ -1670,27 +1670,38 @@ float control_debug[16];
    against (what the sweep does to the wheel) and does not hop: 46 of 47 quarter turns were clean.
    So set 0, which the firmware begins with: 2.9.4's quiet stand, and 3.0.0's firm hold only while a turn is under way. The other sets are the
    suspects one by one, for the lab to try on the robot itself; set 3 is 3.0.0 as flown. A change of set, and a turn's begin and end, come on
-   over HOLD_EASES. */
+   over HOLD_EASES.
+   3.1.1 (F21, the owner's order: "the lab gets the simple laws"): two more ways to push at a wheel that sticks, for sets 1, 5 and 6. **The hum**: HUM_PWM
+   one way and the other, tick by tick, beside the drive's command while the wheel is slower than HUM_BELOW, and no limit there on the command's change
+   a tick: the wheel never comes to rest in its friction. **The simple law**: the law's own push, with rolling friction and the motor's strength as ever,
+   and as much again up to SIMPLE_MORE; no kick, no push that grows, no take-up of the belt. The chief of staff's test on 3.1.0 (tight belt, 20 robots):
+   jagged standing seconds 43 % as it was, 34 with the hum, 18 simple, 19 with both; quarter turns clean 76, 80, 76, 70 %. In drives the simple law
+   halted on the way in 62 of 100 (30): so both hold only while the plan's speed is nothing, on a taut belt, out of the hand and away from a wall. */
 typedef struct {
     float place, near;   /* standing: times gain 8 beyond `near` counts from its place */
     float speed;         /* standing: times gain 7 */
     float kick;          /* standing: the most a kick may be, of gain 9 */
     bool  grows;         /* standing: a push at a wheel that stands grows (STUCK_GROWS, KICK_UP) when the body leans or tips, as in a turn */
-    uint8_t turn;        /* the firm hold of 3.0.0: 0 in a turn, from its order to its end; 1 only while it sweeps; 2 never */
+    uint8_t turn;        /* the firm hold of 3.0.0: 0 in a turn, from its order to its end; 2 never */
+    bool  hum, simple;   /* 3.1.1: see above */
 } hold_t;
 static const hold_t HOLDS[HOLD_SETS] = {
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0},              /* 0: the quiet stand of 2.9.4, firm in a turn */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 1},              /* 1: ... firm only while it sweeps */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 2},              /* 2: 2.9.4 throughout */
-    {PLACE_FIRM, PLACE_NEAR, SPEED_FIRMER, KICK_MOST, true, 0}, /* 3: 3.0.0 as flown on flight 7 */
-    {2.5f, 2.0f * PLACE_NEAR, 1.0f, 1.6f, false, 0},       /* 4: half as firm, from 4 mm on */
-    {1.0f, PLACE_NEAR, SPEED_FIRMER, KICK_MOST, false, 0}, /* 5: the quiet place, with 3.0.0's speed and kick */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, false},              /* 0: the quiet stand of 2.9.4, firm in a turn */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, true, false},               /* 1: ... with the hum */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 2, false, false},              /* 2: 2.9.4 throughout */
+    {PLACE_FIRM, PLACE_NEAR, SPEED_FIRMER, KICK_MOST, true, 0, false, false}, /* 3: 3.0.0 as flown on flight 7 */
+    {2.5f, 2.0f * PLACE_NEAR, 1.0f, 1.6f, false, 0, false, false},       /* 4: half as firm, from 4 mm on */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true},               /* 5: the simple law, with the holds of set 0 */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, true, true},                /* 6: ... with the hum */
 };
+#define HUM_PWM           400.0f
+#define HUM_BELOW         3.0f        /* counts a tick of the motor */
+#define SIMPLE_MORE       300.0f      /* PWM */
 #define HOLD_EASES        10.0f       /* a second: so fast the hold on the place changes (5 to 1 in 0.4 s) */
 #ifndef HOLD_FIRST
 #define HOLD_FIRST        0u          /* the set after switch-on, and until the lab or the app chooses another */
 #endif
-static struct { uint8_t set; float place, near, speed; bool told; } grip;
+static struct { uint8_t set; float place, near, speed; bool told, up; float hum; } grip; /* (up, hum: the hum's side, and what it adds in this tick) */
 
 static void hold_init(void)
 {
@@ -1710,12 +1721,14 @@ bool control_hold_choose(uint8_t set)
     return true;
 }
 
+void hold_try(uint8_t set) { grip.set = set; } /* the lab's own change of set: it tells it itself (note 21) */
+
 static void balance_front_to_back(const control_in_t *in, const view_t *v, control_out_t *out)
 {
     const float limit = (float)DRIVE_CMD_MAX * 0.001f * (float)in->sup->authority_permille;
     const bool moving = c.speed != 0.0f;
     const hold_t *hs = &HOLDS[grip.set];
-    const bool firm_turn = hs->turn == 0u ? control_turning() : hs->turn == 1u ? turn_sweeps() : false;
+    const bool firm_turn = hs->turn == 0u && control_turning();
     const float told = 0.1f * (float)v->belt[BELT_SLACK], step = (float)v->belt[BELT_STEP];
     if (!learnt.known || told != learnt.told) { learnt.told = learnt.slack = told; learnt.known = true; } /* 3.0.0: page 6 is where the learning begins */
     const float slack = learnt.slack;
@@ -1854,13 +1867,16 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     const float rolling = c.moved_age < FRICTION_TICKS ? friction * c.moved : 0.0f; /* standing still it gets none: the kick is for that */
     /* on a slack belt a push that grows fast is a blow (M9); 3.1.0: and standing outside a turn it is what hopped (the hold's set says) */
     c.urgent = taut && (c.speed != 0.0f || ((firm_turn || hs->grows) && (fabsf(lean) > URGENT_LEAN || fabsf(rate) > URGENT_RATE)));
+    const bool quietly = taut && c.speed == 0.0f && !c.bumped && c.touch == 0u && in->sup->held_stage != SF_STAGE_IN_HAND; /* 3.1.1: here alone the hum and the simple law hold */
+    const bool hums = quietly && hs->hum && fabsf(v->drive) < HUM_BELOW;
     const float loose = 0.5f * slack - dir * c.gap;
     bool crossing = false;
     /* 2.9.1: a crossing that goes to and fro (see RELAY_FLIPS) */
     if (c.bumped) { c.wall_near = WALL_NEAR; } else if (c.wall_near > 0u) { c.wall_near--; }
     c.flips *= 1.0f - 1.0f / RELAY_TICKS;
     if (c.flips > RELAY_FLIPS) { c.relay = RELAY_HOLDS; } else if (c.relay > 0u) { c.relay--; }
-    if (loose > BELT_TIGHT && fabsf(push) > TAKE_UP_LEAST && c.touch == 0u) {
+    const bool simple = quietly && hs->simple;
+    if (!simple && loose > BELT_TIGHT && fabsf(push) > TAKE_UP_LEAST && c.touch == 0u) {
         c.kick_tick = 0;
         crossing = true;
         if (c.took * dir < 0.0f) { c.flips += 1.0f; }
@@ -1883,12 +1899,20 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
         c.stuck = 0;
         /* A weak motor gets more, but no more than SF-5's third clause leaves to a healthy one: what goes beyond, the law itself must ask for. */
         const float stronger = dir * fminf(dir * push / c.strength, fmaxf(dir * push, DR_STRONGEST_CMD - dir * rolling));
-        u = past_friction(stronger + rolling, v->drive, (float)v->gain[9]);
-        /* 3.0.0 (CT-38): a push at a wheel that does not move grows at once, in every tick, until it moves (not a kick's own ticks: it knows its size) */
-        const bool pushed = c.urgent && v->drive == 0.0f && fabsf(u) > KICK_LEAST && (c.kick_tick == 0 || c.kick_tick > KICK_TICKS) && in->sup->held_stage != SF_STAGE_IN_HAND;
-        c.more_stuck = pushed ? fminf(STUCK_MOST, c.more_stuck + STUCK_GROWS) : 0.5f * c.more_stuck;
-        if (c.kick_tick == 0) { asked += (u > 0.0f ? 1.0f : -1.0f) * c.more_stuck; } /* a push of the law's own: the prediction counts on it */
-        u += (u > 0.0f ? 1.0f : -1.0f) * c.more_stuck;
+        if (simple) {
+            u = stronger + rolling;
+            u += clampf(u, SIMPLE_MORE);
+            asked = u; /* all of it is the law's own push and reaches the body: a prediction that left the added part out had 76 seconds of 100 jagged, this one 31 */
+            c.kick_tick = 0;
+            c.more_stuck = 0.0f;
+        } else {
+            u = past_friction(stronger + rolling, v->drive, (float)v->gain[9]);
+            /* 3.0.0 (CT-38): a push at a wheel that does not move grows at once, in every tick, until it moves (not a kick's own ticks: it knows its size) */
+            const bool pushed = c.urgent && v->drive == 0.0f && fabsf(u) > KICK_LEAST && (c.kick_tick == 0 || c.kick_tick > KICK_TICKS) && in->sup->held_stage != SF_STAGE_IN_HAND;
+            c.more_stuck = pushed ? fminf(STUCK_MOST, c.more_stuck + STUCK_GROWS) : 0.5f * c.more_stuck;
+            if (c.kick_tick == 0) { asked += (u > 0.0f ? 1.0f : -1.0f) * c.more_stuck; } /* a push of the law's own: the prediction counts on it */
+            u += (u > 0.0f ? 1.0f : -1.0f) * c.more_stuck;
+        }
     }
 #ifdef FW_SIM_DEBUG
     control_debug[0] = push; control_debug[1] = u; control_debug[2] = c.gap; control_debug[3] = c.firm; control_debug[4] = c.wheel; control_debug[5] = lean;
@@ -1896,14 +1920,16 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
 #endif
     const bool gently = crossing && c.relay > 0u && c.wall_near == 0u;
     const float rises = gently ? fminf(step, TAKE_UP_RISES) : step;
-    c.drive = clampf(towards(c.drive, u, rises), limit);
+    c.drive = clampf(hums ? u : towards(c.drive, u, rises), limit);
+    grip.up = !grip.up;
+    grip.hum = hums ? (grip.up ? HUM_PWM : -HUM_PWM) : 0.0f; /* beside the law's command, which the prediction and the lab's count of flips go by: over two ticks it is nothing */
     const bool own = asked != 0.0f && c.kick_tick == 0; /* the law's own push, not a kick or the belt's take-up */
     const float lacks = own ? u - c.drive : 0.0f;
     c.drive_short = fabsf(u) > limit && fabsf(c.drive) >= limit ? u - c.drive : 0.0f; /* the limit itself, as sideways */
     /* The prediction counts on what the motor gets, not on what was asked for. A kick is no push of the law's: it stays as asked. */
     remember(c.pitch_past, 3, asked - lacks);
     c.torque_now += DRIVE_LAG * (c.drive - c.torque_now);
-    out->drive = -fw_round(c.drive); /* HW-5: positive = backward */
+    out->drive = -fw_round(clampf(c.drive + grip.hum, limit)); /* HW-5: positive = backward */
 }
 
 /* SF-22: every number that lasts, and what came in. A comparison with a number that is none is false, so a limit may hide it. */
@@ -2061,7 +2087,7 @@ void control_step(const control_in_t *in, control_out_t *out)
         lab_push(&push_drive, &push_opposed, &push_common); /* 3.1.0: the lab's own small pushes, known to the tick: beside what the law asks, and told (NOTE_PUSH) */
         drive_wheels_apart_and_together(in, opposed_acc + push_opposed, clampf(common_acc, COMMON_ACC_MAX) + push_common, out);
         balance_front_to_back(in, &v, out);
-        if (push_drive != 0.0f) { out->drive = -fw_round(clampf(c.drive + push_drive, (float)DRIVE_CMD_MAX * 0.001f * (float)in->sup->authority_permille)); }
+        if (push_drive != 0.0f) { out->drive = -fw_round(clampf(c.drive + grip.hum + push_drive, (float)DRIVE_CMD_MAX * 0.001f * (float)in->sup->authority_permille)); }
     }
     if (!all_finite(in->att, common_acc)) {
         control_init();

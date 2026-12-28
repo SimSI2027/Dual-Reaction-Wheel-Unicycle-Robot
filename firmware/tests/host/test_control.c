@@ -784,7 +784,7 @@ static void f20_sets_lab_arc_sprint(void)
 {
     fresh();
     CHECK_EQ(control_hold(), 0);                 /* after switch-on: the quiet stand, firm in a turn */
-    CHECK(!control_hold_choose(HOLD_SETS));      /* there are six */
+    CHECK(!control_hold_choose(HOLD_SETS));      /* there are seven */
     CHECK(control_hold_choose(3)); CHECK_EQ(control_hold(), 3);
     CHECK(control_hold_choose(0));
     CHECK(!control_lab(LAB_ALL));                /* no lab with the motors off: nobody has let go */
@@ -794,20 +794,22 @@ static void f20_sets_lab_arc_sprint(void)
     CHECK(!control_lab(5));                      /* no such program */
     CHECK(control_lab(LAB_SETS));
     CHECK(!control_lab(LAB_SETS));               /* one at a time */
-    int notes = 0, n_turns = 0, goes = 0, best = -2, slots = 0, was_turning = 0, was_going = 0;
+    int notes = 0, n_turns = 0, goes = 0, best = -2, slots = 0, begun = 0, tried[HOLD_SETS] = {0}, was_turning = 0, was_going = 0;
     for (int k = 0; k < 60000 && best == -2; k++) {
         roll_tick();
         if (k == 10) { CHECK(out.flags & FLAG_HOMING); CHECK_EQ(control_hold(), 0); } /* the app waits for this flag, as for "come home" */
         const int turns_now = (out.flags & FLAG_TURNING) != 0, goes_now = out.box.plan_speed_q != 0;
         n_turns += turns_now && !was_turning; goes += goes_now && !was_going;
         was_turning = turns_now; was_going = goes_now;
+        if (out.box.note == NOTE_HOLD) { begun++; CHECK_EQ(out.box.note_b, begun); CHECK_EQ(control_hold(), out.box.note_a); tried[out.box.note_a]++; } /* 3.1.1: each set is told as it begins */
         if (out.box.note == NOTE_LAB) { slots++; CHECK_EQ(out.box.note_a / 100, slots - 1); }
         if (out.box.note >= NOTE_LAB && out.box.note <= NOTE_LAB_MOVES) { notes++; }
         if (out.box.note == NOTE_LAB_BEST) { best = out.box.note_a; }
     }
-    CHECK_EQ(slots, 12);                         /* every set twice ... */
-    CHECK_EQ(notes, 48);                         /* ... four notes each ... */
-    CHECK(n_turns >= 12 && goes >= 12);            /* ... a quarter turn and a short drive in each ... */
+    CHECK_EQ(slots, 14); CHECK_EQ(begun, 14);    /* every set twice ... */
+    for (int s = 0; s < HOLD_SETS; s++) { CHECK_EQ(tried[s], 2); }
+    CHECK_EQ(notes, 56);                         /* ... four notes each ... */
+    CHECK(n_turns >= 14 && goes >= 14);            /* ... a quarter turn and a short drive in each ... */
     CHECK(best >= 0 && best < HOLD_SETS);        /* ... and it keeps one */
     CHECK_EQ(control_hold(), best);
     (void)control_turn_end();                    /* (this test's body does not turn: the lab's last quarter turn is still asked for) */
@@ -834,13 +836,46 @@ static void f20_sets_lab_arc_sprint(void)
     CHECK(!control_arc_radius(11)); CHECK(!control_arc_radius(61));
     CHECK(control_choose(1, 3));
     CHECK(control_arc_radius(60)); rolls(2);
-    CHECK(control_arc_radius(45)); rolls(1); CHECK_EQ(out.box.note, NOTE_ARC); CHECK_EQ(out.box.note_a, 600);   /* no arc of 60 cm yet: it keeps 60 */
+    CHECK(control_arc_radius(45)); rolls(1); CHECK_EQ(out.box.note, NOTE_ARC); CHECK_EQ(out.box.note_a, 451);   /* 3.1.1: the ladder's first, with no arc before it */
+    CHECK(control_arc_radius(30)); rolls(1); CHECK_EQ(out.box.note, NOTE_ARC); CHECK_EQ(out.box.note_a, 450);   /* no arc of 45 cm yet: it keeps 45 */
     CHECK(control_arc_radius(0)); rolls(1); CHECK_EQ(out.box.note_a, 601);                                      /* the law's own, 60 cm, at any time */
     CHECK(control_lab(LAB_SETS));
     rolls(300);
     CHECK(control_lab(LAB_END));                 /* ended by hand: the set it had before is the set again */
     (void)control_turn_end();
     CHECK_EQ(control_hold(), best);
+}
+
+/* 3.1.1 (F21), CT-40: the hum and the simple law hold only while it stands, on a taut belt, out of the hand; a drive keeps today's law. */
+static void f21_hum_and_simple(void)
+{
+    for (int set = 0; set < HOLD_SETS; set++) {
+        fresh();
+        settings_t s = *settings_get();
+        s.belt[BELT_SLACK] = 10;                 /* a taut belt */
+        CHECK(settings_apply(&s));
+        rolled_rest = 0;
+        CHECK(control_hold_choose((uint8_t)set));
+        sup.held_stage = SF_STAGE_IN_HAND;
+        motors(MODE_RUNNING);
+        sup.held_stage = SF_STAGE_IN_HAND;
+        int swaps = 0, was = 0;
+        for (int k = 0; k < 100; k++) { tick(); swaps += abs(out.drive - was) > 700; was = out.drive; }
+        CHECK_EQ(swaps, 0);                      /* in the hand nothing hums */
+        sup.held_stage = 0;
+        ticks(300);
+        swaps = 0; was = out.drive;
+        int sum = 0;
+        for (int k = 0; k < 100; k++) { tick(); swaps += abs(out.drive - was) > 700; sum += out.drive; was = out.drive; }
+        if (set == 1 || set == 6) { CHECK(swaps >= 95); } else { CHECK(swaps <= 5); }   /* 400 one way and the other, tick by tick */
+        if (set == 6) { CHECK(abs(sum) < 100 * 300); }
+        CHECK(control_go(20));
+        rolls(300);
+        CHECK(out.box.plan_speed_q != 0);
+        swaps = 0; was = out.drive;
+        for (int k = 0; k < 100; k++) { roll_tick(); swaps += abs(out.drive - was) > 700; was = out.drive; }
+        CHECK(swaps <= 5);                       /* not in a drive */
+    }
 }
 
 /* 3.1.0, CT-42 and CT-43: an arc is a turn asked for while a drive by distance rolls forward, under laws other than 0: no wheel is turned on the spot, and
@@ -921,6 +956,7 @@ int main(void)
     lost_link_stops();
     f20_sets_lab_arc_sprint();
     f20_arc_and_sprint();
+    f21_hum_and_simple();
     balance_point();
     calibration();
     gains();

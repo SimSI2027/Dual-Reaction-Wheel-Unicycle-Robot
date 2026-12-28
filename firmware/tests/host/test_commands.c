@@ -405,13 +405,14 @@ static void test_gyro_scale(void)
 }
 
 /* PR-27 (3.1.0): the lab. 67 00 PP: its program, 1 to 3, only in a run, standing with the stick released; 0 ends it at any time. 67 01 SS: the set of the
-   standing wheel's hold, 0 to 5, with the motors off or standing between two moves. Nothing else; RAM. */
+   standing wheel's hold, 0 to 6, with the motors off or standing between two moves. Nothing else; RAM. */
 static void test_lab(void)
 {
     ready(); lab_calls = hold_calls = 0; lab_refuses = false; arcs = false;
     command(0x67, 0x0001); expect(0x67, 0x0001, false); CHECK_EQ(lab_calls, 0);            /* the motors are off: no lab */
     command(0x67, 0x0103); expect(0x67, 0x0103, true); CHECK_EQ(hold_set, 3);              /* ... but the set may be told */
-    command(0x67, 0x0106); expect(0x67, 0x0106, false); CHECK_EQ(hold_set, 3);             /* there are six */
+    command(0x67, 0x0107); expect(0x67, 0x0107, false); CHECK_EQ(hold_set, 3);             /* there are seven, 0 to 6 */
+    command(0x67, 0x0106); expect(0x67, 0x0106, true); CHECK_EQ(hold_set, 6);
     lying_still(); command(0x67, 0x0002); expect(0x67, 0x0002, false); CHECK_EQ(lab_calls, 0);
     running();
     command(0x67, 0x0001); expect(0x67, 0x0001, true); CHECK_EQ(lab_program, LAB_ALL);

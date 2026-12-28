@@ -542,10 +542,11 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     public static TestPattern ShowDance { get; } = Show("the dance",
         [Stand(3), Laws(1, 1), .. Enumerable.Range(0, 4).SelectMany(_ => new[] { Way(4), Way(-4), Turn(90) }), Turn(-360), .. Bow, ComeHome, Stand(3)]);
 
-    // ---- flight 8: the lab, the sprint, curves, circles, spins (docs/firmware/FLIGHT-8.md; open firmware 3.1.0; the owner's order F20, 2026-12-28) ----
+    // ---- flight 8: the lab, the sprint, curves, circles, spins (docs/firmware/FLIGHT-8.md; open firmware 3.1.1; the owner's orders F20 and F21, 2026-12-28) ----
+    // F21: his landing is 3.65 by 1.3 m. Every run has to fit into 3.3 m ahead and 1.0 m to the left of its start, near the right-hand wall at one end.
     // The same steps as the patterns of firmware/scripts/f20.py, which showed that each works at all. The robot decides.
 
-    private static TestPattern OfFlight8(string name, IReadOnlyList<PatternStep> steps) => OfFlight(8, name, steps) with { FirstVersion = Devices.Unicycle.UnicycleFirmware.FirstWithLab };
+    private static TestPattern OfFlight8(string name, IReadOnlyList<PatternStep> steps) => OfFlight(8, name, steps) with { FirstVersion = Devices.Unicycle.UnicycleFirmware.FirstWithSimpleLaws };
 
     private static PatternStep Lab(int program) => new(PatternAction.Lab, Amount: program);
 
@@ -565,55 +566,55 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>One arc, or several one after the other, in a drive of so many quarter turns; then home.</summary>
     private static PatternStep[] InADrive(int quarters, params PatternStep[] arcs) => [Roll(quarters), .. arcs, Rolled, Stand(2), ComeHome, Stand(2)];
 
-    /// <summary>Run 1: the lab's sets. Each of the six sets of the standing wheel's hold twice, standing, turning and driving; it keeps the best. About 3.5 minutes.</summary>
+    /// <summary>Run 1: the lab's sets. Each of the seven sets of the standing wheel's hold twice, standing, turning and driving; the app says each one's number as it begins, and the robot keeps the best. About 4 minutes.</summary>
     public static TestPattern Flight8LabSets { get; } = OfFlight8("the lab, which hold", [Stand(4), Laws(1, 1), Lab(3), Stand(2), ComeHome, Stand(3)]);
 
-    /// <summary>Run 2: twelve small pushes of its own on three axes, then six rounds of random orders for lean, speed and turn with 5 s of calm after each. About 2 minutes.</summary>
+    /// <summary>Run 10: twelve small pushes of its own on three axes, then six rounds of random orders for lean, speed and turn with 5 s of calm after each. About 2 minutes.</summary>
     public static TestPattern Flight8LabPushes { get; } = OfFlight8("the lab, pushes and random orders", [Stand(4), Laws(1, 1), Kept, Lab(2), Stand(2), ComeHome, Stand(3)]);
 
-    /// <summary>Run 3: four legs of 156 cm under the sprint (0.5 m/s), a half turn after each.</summary>
+    /// <summary>Run 2: four legs of 156 cm under the sprint (0.5 m/s), a half turn after each.</summary>
     public static TestPattern Flight8Sprint { get; } = OfFlight8("the sprint",
         [.. Begin8(1, 3), Way(30), Turn(180), Way(30), Turn(-180), Way(30), Turn(180), Way(30), Turn(-180), ComeHome, Stand(3)]);
 
-    /// <summary>Run 4: a quarter curve of 60, 30 and 15 cm to the left, at the dash's 0.33 m/s; home after each.</summary>
+    /// <summary>Run 3: a quarter curve of 45, 30 and 15 cm to the left, at the dash's 0.33 m/s; home after each.</summary>
     public static TestPattern Flight8Curves { get; } = OfFlight8("curves",
-        [.. Begin8(1, 1), .. InADrive(14, Arc(90)), Laws(2, 1), .. InADrive(14, Arc(90)), Laws(3, 1), .. InADrive(14, Arc(90)), Stand(1)]);
+        [Stand(4), Laws(1, 1), Kept, Radius(45), .. InADrive(7, Arc(90)), Laws(2, 1), Radius(0), .. InADrive(7, Arc(90)), Laws(3, 1), .. InADrive(7, Arc(90)), Stand(1)]);
 
-    /// <summary>Run 5: the same three under the sprint.</summary>
+    /// <summary>Run 4: the ones of 30 and 15 cm under the sprint. (The one of 45 cm needs more than 1.0 m to the left there, with what it rolls until it stands.)</summary>
     public static TestPattern Flight8FastCurves { get; } = OfFlight8("fast curves",
-        [.. Begin8(1, 3), .. InADrive(14, Arc(90)), Laws(2, 3), .. InADrive(14, Arc(90)), Laws(3, 3), .. InADrive(14, Arc(90)), Stand(1)]);
+        [.. Begin8(2, 3), .. InADrive(7, Arc(90)), Laws(3, 3), .. InADrive(7, Arc(90)), Stand(1)]);
 
-    /// <summary>Run 6: a slalom of 30 cm at the dash: half a quarter left, a quarter right, left, right, half a quarter left. (Under the sprint 4 of 32 simulated ones fell.)</summary>
-    public static TestPattern Flight8Slalom { get; } = OfFlight8("the slalom", [.. Begin8(2, 1), .. InADrive(20, Arc(45), Arc(-90), Arc(90), Arc(-90), Arc(45)), Stand(1)]);
+    /// <summary>Run 7: a short slalom of 30 cm at the dash: half a quarter left, a quarter right, a quarter left, half a quarter right.</summary>
+    public static TestPattern Flight8Slalom { get; } = OfFlight8("the slalom", [.. Begin8(2, 1), .. InADrive(8, Arc(45), Arc(-90), Arc(90), Arc(-45)), Stand(1)]);
 
     /// <summary>
-    /// Run 7: circles of 60, 45, 30, 20, 15 and 12 cm under the sprint, each a full one to the left, home after each. The robot takes a tighter radius only
+    /// Run 5: circles of 45, 30, 20, 15 and 12 cm under the sprint, each a full one to the left, home after each. The robot takes a tighter radius only
     /// after the circle before went round whole; otherwise it flies the one it has again. Below 30 cm nobody has shown it.
     /// </summary>
     public static TestPattern Flight8Circles { get; } = OfFlight8("circles, tighter and tighter",
     [
         Stand(4), Laws(1, 3), Kept,
-        .. Devices.Unicycle.UnicycleFrameCodec.ArcRadii.Skip(1).SelectMany(cm => new[] { Radius(cm), Roll(16), Arc(360), Rolled, Stand(1), ComeHome, Stand(2) }),
+        .. Devices.Unicycle.UnicycleFrameCodec.ArcRadii.Where(cm => cm is > 0 and <= 45).SelectMany(cm => new[] { Radius(cm), Roll(10), Arc(360), Rolled, Stand(1), ComeHome, Stand(2) }),
         Radius(0),
     ]);
 
-    /// <summary>Run 8: a figure of eight of two circles of 30 cm without a stop, under the sprint.</summary>
-    public static TestPattern Flight8Eight { get; } = OfFlight8("the fast eight", [.. Begin8(2, 3), .. InADrive(18, Arc(360), Arc(-360)), Stand(1)]);
+    /// <summary>Run 8: a figure of eight of two circles of 30 cm without a stop, under the sprint; first 31 cm away from the right-hand wall, for its second circle.</summary>
+    public static TestPattern Flight8Eight { get; } = OfFlight8("the fast eight", [.. Begin8(2, 3), Turn(90), Way(6), Turn(-90), .. InADrive(8, Arc(360), Arc(-360)), Stand(1)]);
 
-    /// <summary>Run 9: on the spot at up to 260 °/s (turning law 3): a full turn each way, then two to the left and two to the right; the turn before winds the wheels up for the next.</summary>
+    /// <summary>Run 6: on the spot at up to 260 °/s (turning law 3): a full turn each way, then two to the left and two to the right; the turn before winds the wheels up for the next.</summary>
     public static TestPattern Flight8FastTurns { get; } = OfFlight8("fast turns on the spot",
         [.. Begin8(3, 1), .. Turns(360, -360, 360, 360, -360, -360), ComeHome, Stand(3)]);
 
     /// <summary>
-    /// Run 10: ten circles of 15 cm to the left asked for as one arc, under the sprint, after a full turn to the right on the spot that winds the wheels up
+    /// Run 9: ten circles of 15 cm to the left asked for as one arc, under the sprint, after a full turn to the right on the spot that winds the wheels up
     /// for it. It makes as many as its reaction wheels pay for and goes straight on; the robot says how many.
     /// </summary>
     public static TestPattern Flight8TenSpins { get; } = OfFlight8("ten spins in a tiny circle",
         [.. Begin8(3, 3), Turn(-360), .. InADrive(12, [.. Enumerable.Repeat(Arc(360, more: true), 9), Arc(360)]), Stand(1)]);
 
-    /// <summary>What flight 8 flies, in this order (docs/firmware/FLIGHT-8.md): the lab first, then speed, curves, circles and spins, easy to wild. Each ends at home.</summary>
+    /// <summary>What flight 8 flies, in this order (docs/firmware/FLIGHT-8.md): the lab first, then speed, curves, circles, turns, the slalom, the eight and the spins, and last the lab's pushes (the owner's order F21). Each ends at home.</summary>
     public static IReadOnlyList<TestPattern> Flight8Day { get; } =
-        [Flight8LabSets, Flight8LabPushes, Flight8Sprint, Flight8Curves, Flight8FastCurves, Flight8Slalom, Flight8Circles, Flight8Eight, Flight8FastTurns, Flight8TenSpins];
+        [Flight8LabSets, Flight8Sprint, Flight8Curves, Flight8FastCurves, Flight8Circles, Flight8FastTurns, Flight8Slalom, Flight8Eight, Flight8TenSpins, Flight8LabPushes];
 
     /// <summary>Flown after them while the battery reads more than <see cref="AgainFrom"/>: the eight, the spins and the sprint once more.</summary>
     public static IReadOnlyList<TestPattern> Flight8DayAgain { get; } = [Flight8Eight, Flight8TenSpins, Flight8Sprint];

@@ -127,7 +127,7 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
     /// <summary>3.1.0: a push of the lab's own begins: the axis <see cref="A"/> (1 front to back, 2 sideways, 3 about the vertical), its size <see cref="B"/>.</summary>
     public const int Push = 20;
 
-    /// <summary>3.1.0: the set of the standing wheel's hold was chosen: <see cref="A"/>.</summary>
+    /// <summary>3.1.0: the set of the standing wheel's hold was chosen: <see cref="A"/>. 3.1.1: <see cref="B"/> is the slot of the lab that begins with it, 1 to 14 (0: chosen by the app).</summary>
     public const int HoldSet = 21;
 
     /// <summary>3.1.0: the radius of the arcs to come was asked for: <see cref="A"/> is ten times the cm it has now, and 1 more if that is the one asked for.</summary>
@@ -156,6 +156,7 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
         LabSlot => string.Create(CultureInfo.CurrentCulture, $"The lab: {(A >= 2000 ? $"the calm after round {(A / 100) - 19} of its orders" : $"slot {(A / 100) + 1}, set {A % 100}")} scores {B / 10.0:0.0}."),
         LabBest when A < 0 => "The lab ended before it could choose: it has the set it had.",
         LabBest => string.Create(CultureInfo.CurrentCulture, $"The lab keeps set {A}: its score is {B / 10.0:0.0}."),
+        HoldSet when B > 0 => string.Create(CultureInfo.CurrentCulture, $"The lab: slot {B} begins, set {A}."),
         HoldSet => string.Create(CultureInfo.CurrentCulture, $"The standing wheel's hold: set {A}."),
         ArcRadius => string.Create(CultureInfo.CurrentCulture, $"{(A % 10 == 1 ? "The arcs' radius is" : "Not taken: the circle before did not hold. The arcs' radius stays")} {A / 10} cm."),
         _ => $"{char.ToUpperInvariant(Text[0])}{Text[1..]}.",
