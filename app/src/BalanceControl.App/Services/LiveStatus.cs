@@ -579,6 +579,17 @@ public sealed partial class LiveStatus : ObservableObject, IDisposable
         ComingHome = status.ComingHome;
         CanComeHome = status.CanComeHome;
         BlackBoxNote = status.BlackBoxNote;
+        HasGyroScale = status.GyroScaleText is not null;
+        GyroCalibrating = status.GyroCalibrating;
+        GyroCalibrationText = status.GyroText;
+        GyroScaleText = status.GyroScaleText;
+        if (HasGyroScale)
+        {
+            var whyNoGyro = _safety.WhyNoGyroCalibration();
+            CanCalibrateGyro = GyroCalibrating || whyNoGyro is null;
+            GyroHint = GyroCalibrating ? "Ends it without a result. Space does the same." : whyNoGyro ?? "Motors off. You hold it upright with one side flat against a wall and turn it three full turns to the left, then three to the right, as the app says. It finds how much the gyro misses and tells the robot.";
+        }
+
         if (!HasZeroCommands)
         {
             CanCalibrate = CanFactoryZero = false;

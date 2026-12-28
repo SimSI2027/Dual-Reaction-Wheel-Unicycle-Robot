@@ -13,6 +13,9 @@ public static class AppPaths
     public static string BalancePointFile { get; } = Path.Combine(SettingsFolder, "balance-point.json");
 
     /// <summary>The flight day's sentence as the owner typed it, kept until midnight (the owner's order F8, 2026-12-24).</summary>
+    /// <summary>What the last calibration of each robot's gyro found.</summary>
+    public static string GyroScaleFile { get; } = Path.Combine(SettingsFolder, "gyro-scale.json");
+
     public static string FlightApprovalFile { get; } = Path.Combine(SettingsFolder, "flight-approval.txt");
 
     public static string LogFolder { get; } =

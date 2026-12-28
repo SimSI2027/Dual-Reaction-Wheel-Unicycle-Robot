@@ -108,6 +108,9 @@ open_firmware:
     # turns. Only as a step of a flight pattern, in a supervised run, standing, stick released; a direction ends them. Flight 4 drives 16 (83 cm) and 32.
     pattern_turn: {command: "10", degrees: [180, 360, -180, -360]}
     distance: {command: "65", quarter_turns: "1 to 40, forward or back"}
+    # Open firmware 2.9.3 on (the owner's order F17, 2026-12-27): the gyro's scale as a calibration at a wall found it, two signed bytes, to the left and to
+    # the right, in steps of 1/4000. RAM only. Motors off and not armed: once after each connection the kept value, and at the end of a calibration.
+    gyro_scale: {command: "66", left: "-127 to 127", right: "-127 to 127"}
   never: [command 22, command 23, command 24, command 30 (saves), command 32, command 40, command 50 (writes flash)]
 
 transport:

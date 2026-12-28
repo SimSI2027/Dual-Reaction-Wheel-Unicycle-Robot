@@ -20,10 +20,10 @@ internal sealed class FlightDayRig : IDisposable
 
     private readonly IReadOnlyList<TestPattern> _list;
 
-    public FlightDayRig(ITestOutputHelper output, int version = 292, IReadOnlyList<TestPattern>? list = null, IStopMarker? marker = null)
+    public FlightDayRig(ITestOutputHelper output, int version = 292, IReadOnlyList<TestPattern>? list = null, IStopMarker? marker = null, IGyroScaleStore? scales = null)
     {
         _output = output;
-        _list = list ?? TestPattern.FlightDay;
+        _list = list ?? TestPattern.Flight5Day;
         Transport = new SimulatedTransport(Time, new SimulatorOptions
         {
             Quiet = true, ScanDelay = TimeSpan.Zero, ConnectDelay = TimeSpan.Zero, WriteLatency = TimeSpan.FromMilliseconds(2), Unicycle = true,
@@ -33,7 +33,7 @@ internal sealed class FlightDayRig : IDisposable
         Journal = new EventJournal(Time);
         Connection = new ConnectionManager(new Provider(Transport), Telemetry, Journal, Time);
         var point = new BalancePointCheck(Telemetry);
-        Safety = new SafetyController(Connection, Telemetry, Journal, new RecordingKeepAwake(), Time, balancePoint: point, marker: marker);
+        Safety = new SafetyController(Connection, Telemetry, Journal, new RecordingKeepAwake(), Time, balancePoint: point, marker: marker, scales: scales ?? new GyroScaleMemory());
         Assert.True(Safety.SetOpenFirmware(true));
         Assert.True(Safety.SetFastData(true));
         Robot.SetFirmware(version);
@@ -127,6 +127,22 @@ internal sealed class FlightDayRig : IDisposable
         Safety.ReportInput(DriveIntent.None);
         Pass(25);
         var waited = Seconds - _since;
+        if (_heard.Contains(GyroCalibration.AtTheWall, StringComparison.Ordinal) && waited > 2)
+        {
+            Robot.HoldAtZeros();
+        }
+        else if (_heard is GyroCalibration.ToTheLeft or GyroCalibration.ToTheRight && waited > 1)
+        {
+            var truth = _heard == GyroCalibration.ToTheLeft ? 1080 : -1080;
+            Robot.TurnByHand(HandTurns.TryDequeue(out var other) ? Math.Sign(truth) * 360 * other : truth, 14);
+            _heard = string.Empty;
+        }
+        else if (_heard.EndsWith("Lay it down.", StringComparison.Ordinal) && waited > 1)
+        {
+            Robot.LayDown();
+            _heard = string.Empty;
+        }
+
         if (_heard.Contains("tand it up", StringComparison.Ordinal))
         {
             if (Robot.State is { Posture: UnicyclePosture.Lying } && waited > 2)
@@ -145,6 +161,9 @@ internal sealed class FlightDayRig : IDisposable
             }
         }
     }
+
+    /// <summary>How many turns his hands make at the wall instead of three, half by half; empty: three.</summary>
+    public Queue<double> HandTurns { get; } = new();
 
     public void Until(Func<bool> done, double seconds)
     {

@@ -65,6 +65,9 @@
                             <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniHoldBalanceCommand}" Content="Hold at its balance point" />
                             <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniHoldZerosCommand}" Content="Hold at the stored zeros" />
                             <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniLetGoCommand}" Content="Let go" IsEnabled="{Binding UniHeld}" />
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniTurnLeftCommand}" Content="Turn it 3 times left" IsEnabled="{Binding UniHeld}" ToolTip="Held in the hands, motors off: for the calibration of the gyro. Its gyro misses 1.4 % of a turn" />
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniTurnRightCommand}" Content="Turn it 3 times right" IsEnabled="{Binding UniHeld}" />
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniTurnTwoCommand}" Content="Turn it 2 times left" IsEnabled="{Binding UniHeld}" ToolTip="Two turns where three are asked for: the calibration asks again" />
                             <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniStartButtonCommand}" Content="Press its start button" IsEnabled="{Binding UniHeld}" ToolTip="Starts it without the app, as on the real robot" />
                         </WrapPanel>
                     </StackPanel>
@@ -73,7 +76,7 @@
                     <StackPanel>
                         <TextBlock Style="{StaticResource Card.Title}" Text="Faults" />
                         <WrapPanel>
-                            <ToggleButton Margin="{StaticResource Gap.Wrap}" Content="Open firmware 2.9.2" IsChecked="{Binding UniOpen}" ToolTip="Another program on its board. It restarts. On while highlighted" />
+                            <ToggleButton Margin="{StaticResource Gap.Wrap}" Content="Open firmware 2.9.4" IsChecked="{Binding UniOpen}" ToolTip="Another program on its board. It restarts. On while highlighted" />
                             <ToggleButton Margin="{StaticResource Gap.Wrap}" Content="Open firmware on trial" IsChecked="{Binding UniOnTrial}" ToolTip="As just written: it takes no start, confirms itself after half a minute of lying still, and restarts once. On while highlighted" />
                             <ToggleButton Margin="{StaticResource Gap.Wrap}" Content="Balance zero 3.5° off" IsChecked="{Binding UniZeroOff}" ToolTip="On while highlighted" />
                             <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding UniTipOverCommand}" Content="Tip over" />

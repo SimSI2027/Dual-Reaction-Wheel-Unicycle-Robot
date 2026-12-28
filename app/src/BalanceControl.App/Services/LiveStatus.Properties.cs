@@ -472,6 +472,21 @@ public sealed partial class LiveStatus
     /// <summary>Open firmware 2.3.0: where the fetch of the last run's black box is.</summary>
     [ObservableProperty] public partial string? BlackBoxNote { get; set; }
 
+    /// <summary>Open firmware 2.9.3: it takes the gyro's scale, so the calibration at a wall is offered.</summary>
+    [ObservableProperty] public partial bool HasGyroScale { get; set; }
+
+    [ObservableProperty] public partial bool GyroCalibrating { get; set; }
+
+    [ObservableProperty] public partial bool CanCalibrateGyro { get; set; }
+
+    /// <summary>Why the calibration would not begin now, or what it does.</summary>
+    [ObservableProperty] public partial string GyroHint { get; set; } = string.Empty;
+
+    /// <summary>What the calibration waits for, or how the last one ended.</summary>
+    [ObservableProperty] public partial string? GyroCalibrationText { get; set; }
+
+    [ObservableProperty] public partial string? GyroScaleText { get; set; }
+
     /// <summary>The firmware has the two zero commands.</summary>
     [ObservableProperty] public partial bool HasZeroCommands { get; set; }
 

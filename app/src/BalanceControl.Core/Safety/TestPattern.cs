@@ -86,6 +86,9 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>One of the patterns of flight 4 or later: flown with open firmware 2.7.0 or later also where its own steps would not need it.</summary>
     public bool OfFlight4s { get; init; }
 
+    /// <summary>A flight with this run in it begins and ends with a calibration of the gyro at a wall, and so needs a firmware from 2.9.3 on (flight 6).</summary>
+    public bool CalibratesGyro { get; init; }
+
     /// <summary>The app drops its own link in it: only a firmware that holds its place without one (2.9.1 on), and only on a day whose sentence was typed.</summary>
     public bool DropsLink => Steps.Any(s => s.LinkAway > TimeSpan.Zero);
 
@@ -413,14 +416,37 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Run 4: run 1 once more; flight 4's second one shook in 45 % of its seconds, its first in 3 %.</summary>
     public static TestPattern Flight5TurnsOnceMore { get; } = OfFlight(5, "turns the same way, once more", Flight4TurnsTheSameWay.Steps);
 
-    /// <summary>What a flight that runs itself flies, in this order (docs/firmware/FLIGHT-5.md): four runs, each ends at home.</summary>
-    public static IReadOnlyList<TestPattern> FlightDay { get; } = [Flight5TurnsTheSameWay, Flight5TheLink, Flight5OutAndBack, Flight5TurnsOnceMore];
+    /// <summary>What flight 5 flew, in its order (docs/firmware/FLIGHT-5.md): four runs, each ends at home. Still there to be chosen.</summary>
+    public static IReadOnlyList<TestPattern> Flight5Day { get; } = [Flight5TurnsTheSameWay, Flight5TheLink, Flight5OutAndBack, Flight5TurnsOnceMore];
 
-    /// <summary>After the four, above <see cref="AgainFrom"/>: run 3 once more (the owner's order, 2026-12-27: half turns with the faster wheels are what is known least).</summary>
-    public static IReadOnlyList<TestPattern> FlightDayAgain { get; } = [Flight5OutAndBack];
+    /// <summary>After flight 5's four, above <see cref="AgainFrom"/>: run 3 once more (the owner's order, 2026-12-27: half turns with the faster wheels are what is known least).</summary>
+    public static IReadOnlyList<TestPattern> Flight5DayAgain { get; } = [Flight5OutAndBack];
+
+    // ---- flight 6: the gyro measured at a wall, drives that set out at once, turns in one movement (docs/firmware/FLIGHT-6.md; open firmware 2.9.3 on) ----
+
+    private static TestPattern OfFlight6(string name, IReadOnlyList<PatternStep> steps) => OfFlight(6, name, steps) with { CalibratesGyro = true };
+
+    /// <summary>Run 1: flight 5's run 1, step for step, so that the two can be compared.</summary>
+    public static TestPattern Flight6TurnsTheSameWay { get; } = OfFlight6("turns the same way", Flight4TurnsTheSameWay.Steps);
+
+    /// <summary>Run 2: flight 5's run 3, six laps out and back.</summary>
+    public static TestPattern Flight6OutAndBack { get; } = OfFlight6("out and back", Flight4OutAndBack.Steps);
+
+    /// <summary>Run 3, new: eight eighth turns to the left, eight to the right, and home. Turns by 45° only, which the app has.</summary>
+    public static TestPattern Flight6EighthTurns { get; } = OfFlight6("eighth turns",
+        [Stand(6), Laws(1, 1), .. Turns([.. Enumerable.Repeat(45, 8), .. Enumerable.Repeat(-45, 8)]), ComeHome, Stand(5)]);
+
+    /// <summary>Run 4: flight 4's run 4, step for step.</summary>
+    public static TestPattern Flight6HalfAndFullTurns { get; } = OfFlight6("half and full turns", Flight4HalfAndFullTurns.Steps);
+
+    /// <summary>What a flight that runs itself flies, in this order (docs/firmware/FLIGHT-6.md): four runs, each ends at home, a calibration before them and after them.</summary>
+    public static IReadOnlyList<TestPattern> FlightDay { get; } = [Flight6TurnsTheSameWay, Flight6OutAndBack, Flight6EighthTurns, Flight6HalfAndFullTurns];
+
+    /// <summary>Flown after the four while the battery is good: nothing. The second calibration ends the day.</summary>
+    public static IReadOnlyList<TestPattern> FlightDayAgain { get; } = [];
 
     /// <summary>
-    /// What "Fly the day" flies from the chosen pattern on, and what after it if the battery is good: the day's list, flight 4's, or flight 3's
+    /// What "Fly the day" flies from the chosen pattern on, and what after it if the battery is good: the day's list, flight 5's, flight 4's, or flight 3's
     /// brisk run twice (the owner's order, 2026-12-25). A flight that was stopped goes on where it was, not from its first run again (flight 2).
     /// </summary>
     public static (IReadOnlyList<TestPattern> List, IReadOnlyList<TestPattern> Again) FlightFrom(string chosen)
@@ -436,6 +462,12 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
             return (four, Flight4DayAgain);
         }
 
+        var five = Flight5Day.SkipWhile(p => p.Name != chosen).ToList();
+        if (five.Count > 0)
+        {
+            return (five, Flight5DayAgain);
+        }
+
         var rest = FlightDay.SkipWhile(p => p.Name != chosen).ToList();
         return (rest.Count > 0 ? rest : FlightDay, FlightDayAgain);
     }
@@ -443,9 +475,9 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Volts at rest above which a flight flies the runs after its list.</summary>
     public const double AgainFrom = 23.8;
 
-    /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then flight 4's five, flight 3's, flight 2's four and the single ones of flight 1.</summary>
+    /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then flight 5's four, flight 4's five, flight 3's, flight 2's four and the single ones of flight 1.</summary>
     public static IReadOnlyList<TestPattern> Flight { get; } =
-        [.. FlightDay, .. Flight4Day, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
+        [.. FlightDay, .. Flight5Day, .. Flight4Day, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
 
     private const int UnicycleLaws = Devices.Unicycle.UnicycleFrameCodec.LawsEach;
 

@@ -236,6 +236,15 @@ public sealed record SafetyStatus
     /// <summary>Open firmware 2.3.0: where the fetch of the black box of the last run is; null when there is nothing to say.</summary>
     public string? BlackBoxNote { get; init; }
 
+    /// <summary>Open firmware 2.9.3: the calibration of the gyro at a wall is on.</summary>
+    public bool GyroCalibrating { get; init; }
+
+    /// <summary>What that calibration waits for, or how the last one ended; null before the first.</summary>
+    public string? GyroText { get; init; }
+
+    /// <summary>Open firmware 2.9.3: the scale of the gyro the robot was told in this connection, in a sentence; null for any other firmware.</summary>
+    public string? GyroScaleText { get; init; }
+
     /// <summary>Open firmware 2.3.0: the laws it uses as far as this connection knows ("turns at once, drives stride"); null for any other firmware.</summary>
     public string? Laws { get; init; }
 

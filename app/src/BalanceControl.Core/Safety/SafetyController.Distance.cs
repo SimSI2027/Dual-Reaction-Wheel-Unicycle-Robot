@@ -133,6 +133,7 @@ public sealed partial class SafetyController
             (told.Touch, told.Touches > _toldBefore.Touches),
             (told.Drive, told.Drives > _toldBefore.Drives),
             (told.LinkBack.Last, told.LinkBack.Count > _toldBefore.LinkBack.Count),
+            (told.Scale.Last, told.Scale.Count > _toldBefore.Scale.Count),
         })
         {
             if (news && note is not null)

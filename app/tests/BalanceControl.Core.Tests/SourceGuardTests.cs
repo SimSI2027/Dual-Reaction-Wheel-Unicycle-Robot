@@ -94,6 +94,19 @@ public sealed partial class SourceGuardTests
         Assert.Equal(["BalanceControl.Core/Safety/SafetyController.cs"], encoders);
     }
 
+    /// <summary>The gyro's scale leaves the app in one place, and the calibration's own class cannot send: it knows no link, no frame and no controller.</summary>
+    [Fact]
+    public void The_gyro_s_scale_is_told_in_one_place_and_the_calibration_only_listens()
+    {
+        var tellers = Sources.Value.Where(s => s.Text.Contains("DriveCommand.Scale(", StringComparison.Ordinal)).Select(s => s.Path).Order().ToList();
+        Assert.Equal(["BalanceControl.Core/Devices/Unicycle/UnicycleFrameCodec.cs", "BalanceControl.Core/Safety/SafetyController.Gyro.cs"], tellers);
+        var gyro = Sources.Value.Single(s => s.Path.EndsWith("/SafetyController.Gyro.cs", StringComparison.Ordinal)).Text;
+        Assert.Single(Regex.Matches(gyro, @"PrepareLocked\(")); // the scale; the fast data has its own place
+        var listens = Sources.Value.Single(s => s.Path.EndsWith("/GyroCalibration.cs", StringComparison.Ordinal)).Text;
+        Assert.DoesNotMatch(@"IBikeLink|DriveFrame|DriveCommand|SafetyController|WriteFrame", listens);
+        Assert.DoesNotContain("SafetyController ", Sources.Value.Single(s => s.Path.EndsWith("/TestConductor.cs", StringComparison.Ordinal)).Text.Replace("the safety controller", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+    }
+
     /// <summary>The recorder and a replay listen. Neither has a way to make the robot do anything.</summary>
     [Fact]
     public void Recording_only_listens()

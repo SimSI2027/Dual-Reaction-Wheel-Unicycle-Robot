@@ -145,6 +145,9 @@ public static class UnicycleFirmware
     /// <summary>The first open firmware that drives by distance (F11; firmware-spec PR-25).</summary>
     public const int FirstThatDrivesByDistance = 270;
 
+    /// <summary>The first open firmware that takes the gyro's scale (F17; firmware-spec PR-26).</summary>
+    public const int FirstWithGyroScale = 293;
+
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 
     /// <summary>
@@ -202,6 +205,7 @@ public static class UnicycleFirmware
             ComesHome = open && v[2] >= FirstThatComesHome,
             DrivesByDistance = open && v[2] >= FirstThatDrivesByDistance,
             HoldsWithoutLink = open && v[2] >= FirstThatHolds,
+            TakesGyroScale = open && v[2] >= FirstWithGyroScale,
             CalibrationTime = open ? OpenCalibrationTime : CalibrationTime,
             WheelLimits = open ? (v[2] >= FirstWithMoreRoom ? Open292Limits : v[2] >= FirstWithHigherLimits ? OpenLimits : Open200Limits) : known ? ReworkedLimits : [],
             WheelRoom = open && v[2] >= FirstWithMoreRoom ? MoreRoom : 0,

@@ -14,7 +14,7 @@ public sealed class Flight5RehearsalTests(ITestOutputHelper output)
 
     private const string Stop = "7962020A0D";
 
-    private static readonly string[] Names = [.. TestPattern.FlightDay.Select(p => p.Name)];
+    private static readonly string[] Names = [.. TestPattern.Flight5Day.Select(p => p.Name)];
 
     private static int Said(FlightDayRig day, string text) => day.Said.Count(s => s == text);
 
@@ -32,16 +32,16 @@ public sealed class Flight5RehearsalTests(ITestOutputHelper output)
     public void The_list_is_the_plans_four_runs()
     {
         Assert.Equal(["Flight 5: turns the same way", "Flight 5: the link", "Flight 5: out and back", "Flight 5: turns the same way, once more"], Names);
-        Assert.Equal(TestPattern.Flight4TurnsTheSameWay.Steps, TestPattern.FlightDay[0].Steps);
-        Assert.Equal(TestPattern.Flight4OutAndBack.Steps, TestPattern.FlightDay[2].Steps);
-        Assert.Equal(TestPattern.FlightDay[0].Steps, TestPattern.FlightDay[3].Steps);
-        var link = TestPattern.FlightDay[1];
+        Assert.Equal(TestPattern.Flight4TurnsTheSameWay.Steps, TestPattern.Flight5Day[0].Steps);
+        Assert.Equal(TestPattern.Flight4OutAndBack.Steps, TestPattern.Flight5Day[2].Steps);
+        Assert.Equal(TestPattern.Flight5Day[0].Steps, TestPattern.Flight5Day[3].Steps);
+        var link = TestPattern.Flight5Day[1];
         Assert.Equal([(PatternAction.Stand, 5.0), (PatternAction.Distance, 8.0), (PatternAction.Turn, 5.0), (PatternAction.Home, 5.0)],
             link.Steps.Where(s => s.LinkAway > TimeSpan.Zero).Select(s => (s.Action, s.LinkAway.TotalSeconds)));
         Assert.Equal(1, TestPattern.Flight.Count(p => p.DropsLink)); // in no other pattern
-        Assert.Equal(1, TestPattern.FlightDay.Count(p => p.DropsLink));
+        Assert.Equal(1, TestPattern.Flight5Day.Count(p => p.DropsLink));
         Assert.Contains(link.Steps, s => s.Text == "forward 83 cm (the app drops its link for 8 s)"); // what the page and the journal show
-        Assert.All(TestPattern.FlightDay, p =>
+        Assert.All(TestPattern.Flight5Day, p =>
         {
             Assert.Equal(TestPattern.FlightApproval, p.Approval);
             Assert.Equal(PatternAction.Home, p.Steps[^2].Action);
@@ -53,16 +53,16 @@ public sealed class Flight5RehearsalTests(ITestOutputHelper output)
     [Fact]
     public void The_run_that_drops_the_link_needs_the_days_sentence_and_2_9_1()
     {
-        using var older = new FlightDayRig(output, 290, TestPattern.FlightDay);
-        Assert.Contains("needs 2.9.1", older.Safety.BeginFlight(TestPattern.FlightDay).Message, StringComparison.Ordinal);
+        using var older = new FlightDayRig(output, 290, TestPattern.Flight5Day);
+        Assert.Contains("needs 2.9.1", older.Safety.BeginFlight(TestPattern.Flight5Day).Message, StringComparison.Ordinal);
         Assert.Contains("2.9.1", older.Safety.SetPattern(TestPattern.Flight5TheLink).Message, StringComparison.Ordinal);
         using var day = new FlightDayRig(output);
         day.Safety.ForgetPatternApprovals();
-        Assert.False(day.Safety.BeginFlight(TestPattern.FlightDay).Success);
+        Assert.False(day.Safety.BeginFlight(TestPattern.Flight5Day).Success);
         Assert.False(day.Safety.SetPattern(TestPattern.Flight5TheLink).Success);
         Assert.Single(day.Safety.ExtraChecklist);
-        Assert.True(day.Safety.ApprovePattern(TestPattern.FlightDay[0], "I approve the flight day for 2026-12-13").Success);
-        Assert.True(day.Safety.BeginFlight(TestPattern.FlightDay).Success);
+        Assert.True(day.Safety.ApprovePattern(TestPattern.Flight5Day[0], "I approve the flight day for 2026-12-13").Success);
+        Assert.True(day.Safety.BeginFlight(TestPattern.Flight5Day).Success);
         Assert.Contains(day.Safety.ExtraChecklist, p => p.Contains("drops its own link 4 times, for 5 to 8 s", StringComparison.Ordinal) && p.Contains("power switch", StringComparison.Ordinal));
     }
 

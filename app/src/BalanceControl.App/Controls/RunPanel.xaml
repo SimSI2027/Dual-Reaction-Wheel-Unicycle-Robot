@@ -240,6 +240,13 @@
                                              AutomationProperties.HelpText="The flight asks for 50 readings a second and tries the link for a minute first. If data is lost it goes down to 25 by itself." AutomationProperties.Name="50 readings a second for the flight day" />
                         </WrapPanel>
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.FlightText}" TextWrapping="Wrap" Visibility="{Binding Live.FlightText, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+                        <WrapPanel Margin="{StaticResource Gap.Above.S}" Visibility="{Binding Live.HasGyroScale, Converter={StaticResource VisibleWhen}}">
+                            <ui:Button Margin="{StaticResource Gap.Wrap}" Command="{Binding CalibrateGyroCommand}" Content="{Binding GyroLabel}" IsEnabled="{Binding Live.CanCalibrateGyro}" ToolTip="{Binding Live.GyroHint}" ToolTipService.ShowOnDisabled="True"
+                                       AutomationProperties.HelpText="{Binding Live.GyroHint}" AutomationProperties.Name="{Binding GyroLabel}" />
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.GyroCalibrationText}" TextWrapping="Wrap" Visibility="{Binding Live.GyroCalibrationText, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.GyroScaleText}" TextWrapping="Wrap" Visibility="{Binding Live.GyroScaleText, Converter={StaticResource VisibleWhen}}" />
+                        <TextBlock c:Semantic.Tone="Caution" Style="{StaticResource Text.Toned}" Text="{Binding GyroMessage}" TextWrapping="Wrap" Visibility="{Binding GyroMessage, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding FlightMessage}" Visibility="{Binding FlightMessage, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.PatternText}" Visibility="{Binding Live.PatternText, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding Live.BlackBoxNote}" Visibility="{Binding Live.BlackBoxNote, Converter={StaticResource VisibleWhen}}" AutomationProperties.LiveSetting="Polite" />

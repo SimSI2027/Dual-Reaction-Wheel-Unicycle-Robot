@@ -73,6 +73,13 @@ public enum CommandKind
     /// pattern, in a supervised run, while it stands with the stick released. Every stop holds; a direction ends it.
     /// </summary>
     Distance,
+
+    /// <summary>
+    /// Open firmware 2.9.3 on: the gyro's scale as a calibration found it (the owner's order F17, 2026-12-27). <see cref="DriveCommand.Argument"/> is
+    /// two signed bytes, to the left (high) and to the right (low), in steps of 1/4000, -127 to 127 each. RAM only. Sent only with the motors off
+    /// and the robot not armed; it moves nothing.
+    /// </summary>
+    GyroScale,
 }
 
 /// <summary>
@@ -133,6 +140,9 @@ public readonly record struct DriveCommand
     /// <summary>Open firmware 2.7.0: so many quarter turns of the drive wheel, forward or back. The device's codec has a frame for 1 to 40 either way only.</summary>
     internal static DriveCommand Distance(int quarters) => new(0, 0, CommandKind.Distance, quarters);
 
+    /// <summary>Open firmware 2.9.3: the gyro's scale. The device's codec has a frame for -127 to 127 either way only.</summary>
+    internal static DriveCommand Scale(Devices.Unicycle.GyroScale scale) => new(0, 0, CommandKind.GyroScale, (scale.Left << 8) | (scale.Right & 0xFF));
+
     public CommandKind Kind { get; }
 
     /// <summary>Speed in hundredths (600 = 6.00), positive = forward.</summary>
@@ -167,7 +177,10 @@ public readonly record struct DriveCommand
     /// operator has its support switched on (Settings, Experimental).
     /// </summary>
     public bool NeedsOpenFirmware => Kind is CommandKind.ShowFlags or CommandKind.ShowBelt or CommandKind.SetBelt or CommandKind.TurnBy or CommandKind.EndTurn
-        or CommandKind.FetchBox or CommandKind.Law or CommandKind.Home or CommandKind.Distance;
+        or CommandKind.FetchBox or CommandKind.Law or CommandKind.Home or CommandKind.Distance or CommandKind.GyroScale;
+
+    /// <summary>Sent only while the robot is not armed and its motors are off, lying or held in the hands.</summary>
+    public bool MotorsOffOnly => Kind is CommandKind.GyroScale;
 
     /// <summary>True when the device acts on it: a direction, a turn by angle, or start. Such a command owes a stop.</summary>
     public bool IsAction => Kind is CommandKind.TurnBy or CommandKind.Home or CommandKind.Distance || (!IsStop && !IsNeutral && !IsSetup && !NeedsReworkedFirmware && !NeedsOpenFirmware);

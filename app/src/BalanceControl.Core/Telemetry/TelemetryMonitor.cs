@@ -49,6 +49,9 @@ public sealed record RobotNotes(long Drives, FastNoteFrame? Drive, long Touches,
 {
     /// <summary>2.9.1: how often the link was lost and came back in a run, by the robot's own word, and the last of these words.</summary>
     public (long Count, FastNoteFrame? Last) LinkBack { get; init; }
+
+    /// <summary>2.9.3: how often a run began with the gyro's scale told, and the last such word.</summary>
+    public (long Count, FastNoteFrame? Last) Scale { get; init; }
 }
 
 /// <summary>One notification: its bytes as hex and the packets it completed.</summary>
@@ -408,6 +411,9 @@ public sealed class TelemetryMonitor
                 break;
             case FastNoteFrame { What: FastNoteFrame.LinkBack } back:
                 _told = _told with { LinkBack = (_told.LinkBack.Count + 1, back) };
+                break;
+            case FastNoteFrame { What: FastNoteFrame.Scale } scale:
+                _told = _told with { Scale = (_told.Scale.Count + 1, scale) };
                 break;
             case FastNoteFrame note:
                 _note = note;

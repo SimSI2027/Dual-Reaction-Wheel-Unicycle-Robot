@@ -327,6 +327,7 @@ public sealed partial class SafetyController
         ResetFastDataLocked(connection: false); // a command 60 of just before the loss still counts: two within a second step the rate
         _fastCarried = carried;
         _telemetry.Firmware = _firmware;
+        (_scaleLooked, _scaleWatch, _scaleNotes) = (false, null, 0); // told again once it is disarmed: once after each connection
         (_toldBefore, _patternNotes, _startLine, _driftLine) = (TelemetryMonitor.NothingTold, 0, 0, 0);
         _drift.Clear();
         (_lastAngles, _lateSince, _lossAlert) = (null, null, null);

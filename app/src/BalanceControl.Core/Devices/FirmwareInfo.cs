@@ -119,13 +119,19 @@ public sealed record FirmwareInfo
     /// </summary>
     public bool HoldsWithoutLink { get; init; }
 
+    /// <summary>
+    /// Open firmware 2.9.3 on (the owner's order F17, 2026-12-27): it takes the gyro's scale that a calibration at a wall found (command 66), keeps it
+    /// until it is switched off, and says at the beginning of each run what scale it flies with.
+    /// </summary>
+    public bool TakesGyroScale { get; init; }
+
     /// <summary>The longest a calibration takes, with the firmware's own waiting for calm.</summary>
     public TimeSpan CalibrationTime { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>The same firmware without anything the app would do differently for it: its version, zeros and reports stay.</summary>
     public FirmwareInfo WithoutCommands() => this with
     {
-        DeadMan = null, StartChecks = false, WideStart = false, CanCalibrate = false, OpenCommands = false, FastData = false, Laws = false, WaitsToStart = false, ComesHome = false, DrivesByDistance = false, HoldsWithoutLink = false, WheelLimits = [], DriveLimits = [],
+        DeadMan = null, StartChecks = false, WideStart = false, CanCalibrate = false, OpenCommands = false, FastData = false, Laws = false, WaitsToStart = false, ComesHome = false, DrivesByDistance = false, HoldsWithoutLink = false, TakesGyroScale = false, WheelLimits = [], DriveLimits = [],
     };
 
     /// <summary>Each flag that is set, in words.</summary>

@@ -1,4 +1,5 @@
 using System.Windows.Threading;
+using BalanceControl.Core.Devices.Unicycle;
 using BalanceControl.Core.Telemetry;
 using BalanceControl.Simulator;
 
@@ -13,7 +14,7 @@ public enum DemoOwnerMode
     /// <summary>Follows each step but lets go far too late: shows the runaway and its fix.</summary>
     LetsGoLate,
 
-    /// <summary>A flight day with what a day has: the first run is tipped over, the link drops in the third, the battery is empty after the fourth and is changed.</summary>
+    /// <summary>A flight day with what a day has: two turns for three at the wall, the first run is tipped over, the link drops in the third, the battery is empty after the fourth and is changed.</summary>
     RoughDay,
 
     /// <summary>Does nothing: use the buttons on the Simulator page.</summary>
@@ -76,9 +77,46 @@ public sealed class DemoOwner
 
     private double Since(long at) => _time.GetElapsedTime(at).TotalSeconds;
 
+    private bool _atWall; // from "hold it upright" until it lies again
+    private bool _wrongOnce; // on a rough day the first half at the wall has two turns
+
+    /// <summary>The calibration of the gyro: he holds it at the wall, turns it as he is told, and lays it down.</summary>
+    private void FollowWall(SimulatedUnicycle unicycle)
+    {
+        if (_cue is not { } cue || Since(_cueSince) < ReadTime.TotalSeconds)
+        {
+            return;
+        }
+
+        if (cue.Contains(GyroCalibration.AtTheWall, StringComparison.Ordinal))
+        {
+            _atWall = true;
+            unicycle.HoldAtZeros();
+        }
+        else if (cue is GyroCalibration.ToTheLeft or GyroCalibration.ToTheRight)
+        {
+            var turns = Mode == DemoOwnerMode.RoughDay && !_wrongOnce ? 2 : 3;
+            _wrongOnce = true;
+            unicycle.TurnByHand(cue == GyroCalibration.ToTheLeft ? 360 * turns : -360 * turns, 5 * turns);
+        }
+        else if ((_atWall || _flying) && (cue.EndsWith("Lay it down.", StringComparison.Ordinal) || cue.Contains("The flight is flown.", StringComparison.Ordinal)))
+        {
+            unicycle.LayDown();
+            _atWall = false;
+            _flying &= !cue.Contains("flight is", StringComparison.Ordinal);
+        }
+        else
+        {
+            return;
+        }
+
+        _cue = null;
+    }
+
     private void FollowFlight(SimulatedUnicycle unicycle)
     {
         var now = _time.GetTimestamp();
+        FollowWall(unicycle);
         if (_cue is { } cue)
         {
             _flying &= !cue.Contains("flight is", StringComparison.Ordinal);
@@ -102,9 +140,9 @@ public sealed class DemoOwner
             _changeAt = null;
         }
 
-        if (!_flying)
+        if (!_flying || _atWall)
         {
-            return;
+            return; // at the wall he holds it: what he did in the last run is over
         }
 
         var state = unicycle.State;
@@ -184,7 +222,7 @@ public sealed class DemoOwner
         }
 
         FollowFlight(_transports.Simulator.Unicycle!);
-        if (_flying)
+        if (_flying || _atWall)
         {
             return; // the start guide's steps are for a run by hand
         }

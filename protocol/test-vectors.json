@@ -812,7 +812,7 @@
         }
       ],
       "open_firmware": {
-        "note": "Open firmware 2.x only: its version read in this connection, and its support switched on in the app (Settings, Experimental). Belt values: lying still, page 6 shown, RAM only, read back. Turns: in a supervised run, stick released. Turns by 180 and 360 degrees and the drives by distance (from 2.7.0): only as a step of a flight pattern.",
+        "note": "Open firmware 2.x only: its version read in this connection, and its support switched on in the app (Settings, Experimental). Belt values: lying still, page 6 shown, RAM only, read back. Turns: in a supervised run, stick released. Turns by 180 and 360 degrees and the drives by distance (from 2.7.0): only as a step of a flight pattern. The gyro's scale (from 2.9.3): motors off and not armed, only what a calibration found, -127 to 127 steps of 1/4000 each way.",
         "commands": [
           { "name": "show_flags", "hex": "79 78 60 00 00 C5 0A 0D", "argument": 0 },
           { "name": "show_belt", "hex": "79 78 61 00 00 AE 0A 0D", "argument": 0 },
@@ -933,6 +933,14 @@
           { "name": "back_by_39", "hex": "79 78 65 FF D9 D3 0A 0D", "argument": -39 },
           { "name": "back_by_40", "hex": "79 78 65 FF D8 D4 0A 0D", "argument": -40 }
         ],
+        "scale": [
+          { "name": "gyro_scale", "left": 80, "right": -40, "hex": "79 78 66 50 D8 B2 0A 0D" },
+          { "name": "gyro_scale", "left": 57, "right": 57, "hex": "79 78 66 39 39 53 0A 0D" },
+          { "name": "gyro_scale", "left": 0, "right": 0, "hex": "79 78 66 00 00 B8 0A 0D" },
+          { "name": "gyro_scale", "left": 127, "right": -127, "hex": "79 78 66 7F 81 57 0A 0D" },
+          { "name": "gyro_scale", "left": -127, "right": 127, "hex": "79 78 66 81 7F 61 0A 0D" },
+          { "name": "gyro_scale", "left": -1, "right": 1, "hex": "79 78 66 FF 01 68 0A 0D" }
+        ],
         "belt": [
           { "name": "belt_slack", "value": 60, "hex": "AA AF 02 00 00 00 00 36 30 0A 0D" },
           { "name": "belt_slack", "value": 0, "hex": "AA AF 01 00 00 00 00 30 0A 0D" },
@@ -941,6 +949,9 @@
           { "name": "belt_change", "value": 1000, "hex": "AA AF 00 04 00 00 00 31 30 30 30 0A 0D" }
         ],
         "forbidden": [
+          { "why": "gyro scale of -128 to the left (command 66)", "hex": "79 78 66 80 00 0E 0A 0D" },
+          { "why": "gyro scale of -128 to the right", "hex": "79 78 66 00 80 31 0A 0D" },
+          { "why": "gyro scale with a wrong check", "hex": "79 78 66 39 39 52 0A 0D" },
           { "why": "save to the EEPROM (command 30)", "hex": "79 78 30 53 56 77 0A 0D" },
           { "why": "built-in settings back (command 32)", "hex": "79 78 32 44 46 ED 0A 0D" },
           { "why": "update bootloader (command 50)", "hex": "79 78 50 55 50 DE 0A 0D" },

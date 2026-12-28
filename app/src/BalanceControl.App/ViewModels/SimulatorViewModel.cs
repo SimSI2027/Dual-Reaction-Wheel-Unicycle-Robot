@@ -126,12 +126,19 @@ public sealed partial class SimulatorViewModel : ObservableObject
 
     [RelayCommand] private void UniLetGo() => Uni.Release();
 
+    /// <summary>For the calibration of the gyro at a wall, by hand: three turns, or two where three were asked for.</summary>
+    [RelayCommand] private void UniTurnLeft() => Uni.TurnByHand(3 * 360, 12);
+
+    [RelayCommand] private void UniTurnRight() => Uni.TurnByHand(-3 * 360, 12);
+
+    [RelayCommand] private void UniTurnTwo() => Uni.TurnByHand(2 * 360, 8);
+
     [RelayCommand] private void UniStartButton() => Uni.PressStartButton();
 
     [RelayCommand] private void UniTipOver() => Uni.TipOver();
 
     /// <summary>The open firmware that the page's switches put on the simulated board: the newest one, with the fast data and what its control law tells.</summary>
-    private const int OpenVersion = 292;
+    private const int OpenVersion = 294;
 
     [ObservableProperty] public partial bool UniOnTrial { get; set; }
 

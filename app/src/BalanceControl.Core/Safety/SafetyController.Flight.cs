@@ -62,11 +62,12 @@ public sealed partial class SafetyController
     public ArmResult BeginFlight(IReadOnlyList<TestPattern> list, IReadOnlyList<TestPattern>? again = null, bool fifty = false)
     {
         ArgumentNullException.ThrowIfNull(list);
+        var calibrate = list.Any(p => p.CalibratesGyro); // flight 6's day begins and ends at the wall: SafetyController.Gyro.cs
         var result = new ArmResult(true, "The flight is on. Arm once, with the checklist; from then on it runs itself. Space ends it.");
         Run(_ =>
         {
             // The owner's decision, F9: it says why when it cannot start, on the screen and aloud. Nobody looks at the screen.
-            if ((list.Count == 0 ? "its list is empty." : FlightGateLocked(list.Concat(again ?? []), fifty)) is { } gate)
+            if ((list.Count == 0 ? "its list is empty." : FlightGateLocked(list.Concat(again ?? []), fifty, calibrate)) is { } gate)
             {
                 result = new ArmResult(false, $"The flight cannot start: {gate}");
                 _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Flight not started", result.Message);
@@ -88,6 +89,7 @@ public sealed partial class SafetyController
             (_flight, _flightAt, _flightRefusals, _flightWhole, _flightSkipped) = (list, 0, 0, 0, 0);
             (_flightArmed, _flightWaits, _flightLinkLost, _flightWhy, _flightNote) = (false, false, false, null, null);
             (_flightAgain, _flightWaitsSince, _flightRunsMust) = (again ?? [], null, list.Count);
+            (_calibratesFlight, _flightGyro, _flightFirstGyro) = (calibrate, calibrate ? FlightGyro.First : FlightGyro.None, null);
             _connection.KeepReconnecting = true; // a flight does not give up on its link after 30 s
             if (!_autoStart)
             {
@@ -97,22 +99,24 @@ public sealed partial class SafetyController
             }
 
             _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Flight ON: it runs itself",
-                string.Create(CultureInfo.InvariantCulture, $"{list.Count} runs: {string.Join("; ", list.Select(p => p.Name))}. A run that breaks off is not flown again. {(fifty ? "50 readings a second, if the link carries them. " : string.Empty)}Space ends it."));
+                string.Create(CultureInfo.InvariantCulture, $"{list.Count} runs: {string.Join("; ", list.Select(p => p.Name))}. A run that breaks off is not flown again. {(fifty ? "50 readings a second, if the link carries them. " : string.Empty)}{(calibrate ? "The gyro is calibrated before the first run and after the last. " : string.Empty)}Space ends it."));
         });
         return result;
     }
 
     /// <summary>Why "Fly the day" cannot begin now, as a sentence that says what to do; null: it can.</summary>
-    private string? FlightGateLocked(IEnumerable<TestPattern> all, bool fifty) =>
+    private string? FlightGateLocked(IEnumerable<TestPattern> all, bool fifty, bool calibrate) =>
         _link is not { IsConnected: true } ? "no robot is connected. Connect first."
         : _running ? "a run is on. End it with the Space key, lay the robot down, then click again."
         : _armed ? "the app is armed for a run by hand. Press the Space key to disarm, then click again."
         : !_openFirmware ? "the open firmware's commands are switched off. Switch them on in Settings, under Experimental."
-        : fifty && !_fastData ? "the fast data is switched off. Switch it on in Settings, under Experimental."
+        : _gyro is not null ? "a calibration of the gyro is on. Bring it to its end, or end it, then click again."
+        : (fifty || calibrate) && !_fastData ? "the fast data is switched off. Switch it on in Settings, under Experimental."
         : _firmware is not { IsOpen: true, OpenCommands: true } ? "the robot's firmware version is not read yet. Leave the robot lying still for a few seconds, then click again."
         : all.Any(p => p.NeedsHome) && !HomesLocked ? string.Create(CultureInfo.InvariantCulture, $"the robot has firmware {_firmware.VersionText}, and these runs end with \"come home\", which needs 2.5.0.")
         : all.Any(p => p.NeedsDistance) && !DrivesByDistanceLocked ? string.Create(CultureInfo.InvariantCulture, $"the robot has firmware {_firmware.VersionText}, and these runs drive by distance or turn by 180 degrees, which needs 2.7.0.")
         : all.Any(p => p.DropsLink) && !HoldsLocked ? string.Create(CultureInfo.InvariantCulture, $"the robot has firmware {_firmware.VersionText}, and in one of these runs the app drops its own link, which needs 2.9.1.")
+        : calibrate && !TakesScaleLocked ? string.Create(CultureInfo.InvariantCulture, $"the robot has firmware {_firmware.VersionText}, and this day begins with a calibration of the gyro, which needs 2.9.3.")
         : !_supervised ? "supervised verification is off. Switch it on, with you next to the robot, then click again."
         : all.Any(p => !ApprovedLocked(p)) ? $"it needs your sentence, typed today: {TestPattern.FlightApproval} {DateOnly.FromDateTime(_time.GetLocalNow().DateTime):yyyy-MM-dd}"
         : null;
@@ -135,6 +139,7 @@ public sealed partial class SafetyController
 
         _flightNote = string.Create(CultureInfo.CurrentCulture, $"The flight ended ({why}): {_flightWhole} of {list.Count} runs whole{(_flightSkipped > 0 ? string.Create(CultureInfo.CurrentCulture, $", {_flightSkipped} broke off") : string.Empty)}.");
         (_flight, _flightWaits, _flightWhy, _flightFast, _line) = (null, false, null, null, null);
+        (_calibratesFlight, _flightGyro) = (false, FlightGyro.None);
         _fastCarried = Math.Min(_fastCarried, _fastMost);
         _connection.KeepReconnecting = false;
         _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Flight off", _flightNote);
@@ -146,6 +151,14 @@ public sealed partial class SafetyController
         if (_flight is not null && !_flightArmed)
         {
             (_flightArmed, _flightMode) = (true, mode);
+            if (_flightGyro == FlightGyro.First)
+            {
+                // The checklist is confirmed and every readiness check was made. The calibration needs the motors off and the robot not armed; the
+                // flight arms again by itself once it is over and the robot lies.
+                DisarmLocked("the calibration of the gyro comes first");
+                return;
+            }
+
             BeginLineCheckLocked(_time.GetTimestamp());
             SayLocked(_line is not null
                 ? "I test the link for one minute. Leave it lying, hands off."
@@ -205,6 +218,13 @@ public sealed partial class SafetyController
             list = _flight;
             _journal.Add(EventCategory.Safety, EventSeverity.Info, "Flight: its list is flown, more while the battery lasts",
                 string.Join("; ", list.Skip(_flightAt).Select(p => p.Name)));
+        }
+
+        if (_flightAt >= list.Count && _calibratesFlight)
+        {
+            (_flightGyro, _flightWaits) = (FlightGyro.Last, true);
+            SayLocked($"{(reason == "test pattern done" ? "Whole." : "That run broke off.")} The runs are flown. Leave it lying a moment. Then once more to the wall.");
+            return;
         }
 
         if (_flightAt >= list.Count)
@@ -270,6 +290,11 @@ public sealed partial class SafetyController
             return false;
         }
 
+        if (FlightCalibratesLocked(now, snapshot))
+        {
+            return false;
+        }
+
         _flightWhy = FlightWaitsForLocked(snapshot, out var say);
         if (_flightWhy is not null)
         {
@@ -281,6 +306,12 @@ public sealed partial class SafetyController
         {
             // The runs after the list are for a battery that is still good; what it reads now is at rest: the robot has lain since the last run.
             _flight = [.. list.Take(_flightRunsMust)]; // "4 of 4 runs whole": what was not to be flown is not counted
+            if (_calibratesFlight)
+            {
+                _flightGyro = FlightGyro.Last;
+                return false;
+            }
+
             EndFlightLocked(string.Create(CultureInfo.CurrentCulture, $"its list is flown, and the battery reads {snapshot.Battery:0.0} V, not above {TestPattern.AgainFrom:0.0}"));
             SayLocked("The flight is flown.");
             return false;
@@ -345,6 +376,11 @@ public sealed partial class SafetyController
             return "the firmware's version to be read";
         }
 
+        if (_flightGyro == FlightGyro.First)
+        {
+            return null; // it may be in his hands already
+        }
+
         // Before the black box: it is fetched from a robot that lies, and from no other.
         say = FlightLayDown;
         if (snapshot.Profile.Balance is not { } rules || !(snapshot.Lean >= rules.LyingLean))
@@ -356,6 +392,11 @@ public sealed partial class SafetyController
         if (_box is BoxStage.Wanted or BoxStage.Asked or BoxStage.Arriving)
         {
             return "the black box";
+        }
+
+        if (_flightGyro == FlightGyro.Last)
+        {
+            return null; // no run follows: the battery and the rest no longer matter
         }
 
         if (snapshot.Battery is { } volts && volts > 0 && volts < snapshot.Profile.Rules.MinBattery)
@@ -403,5 +444,6 @@ public sealed partial class SafetyController
     private string? FlightTextLocked() =>
         _flight is not { } list ? _flightNote
         : !_flightArmed ? string.Create(CultureInfo.CurrentCulture, $"The flight is on: {list.Count} runs. Arm once, with the checklist; then it runs itself. Space stops a run and ends the flight.")
+        : _flightGyro != FlightGyro.None ? $"Flight: the calibration of the gyro {(_flightGyro == FlightGyro.First ? "before the first run" : "after the last run")}. {_gyro?.Text}{(_gyro is null && _flightWhy is { } wants ? $"It waits for {wants}." : string.Empty)}"
         : string.Create(CultureInfo.CurrentCulture, $"Flight: run {_flightAt + 1} of {list.Count}, {list[_flightAt].Name}{(_flightAt >= _flightRunsMust ? " (once more)" : string.Empty)}.{(_line is not null ? " Testing the link for a minute: leave the robot lying." : _lineNote is { } line ? $" {line}" : string.Empty)}{(_flightWaits && _flightWhy is { } why ? $" Waiting for: {why}" : string.Empty)} {(_armed ? "Space stops the run and ends the flight." : "Esc or \"End the flight\" ends it; Space only does once the robot is armed.")}");
 }

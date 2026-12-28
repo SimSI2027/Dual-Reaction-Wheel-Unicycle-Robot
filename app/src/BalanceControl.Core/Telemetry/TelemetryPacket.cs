@@ -84,7 +84,7 @@ public sealed record FastBoxFrame(int Part, int Slot, int Records, bool Last, st
 /// What the control law tells at once (open firmware 2.3.0 on; firmware-spec PR-23), between the fast data: 1 the laws chosen, 2 a wall
 /// felt, 3 rolled back from it, 4 the heading let go to keep the speed, 5 a drive ended because the reaction wheels were used up;
 /// 2.5.0 (PR-24): 6 and 7 its place and direction from home, 8 home reached; 2.7.0 (PR-25): 9 a drive by distance is over, 10 a touch from
-/// the side; 2.8.0: 11 what its filter has learnt of the sensor's misfit; 2.9.1: 12 the link was lost and is back.
+/// the side; 2.8.0: 11 what its filter has learnt of the sensor's misfit; 2.9.1: 12 the link was lost and is back; 2.9.3: 13 the gyro's scale this run is flown with.
 /// </summary>
 public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw, int A, int B) : FastFramePacket
 {
@@ -115,6 +115,9 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
     /// <summary>2.9.1 (SF-6): the link was lost and is back: <see cref="A"/> tenths of a second it was lost for, <see cref="B"/> what was ended then, as bits (<see cref="EndedTurn"/> and the next three).</summary>
     public const int LinkBack = 12;
 
+    /// <summary>2.9.3 (PR-26): a run begins with the gyro's scale told: to the left (<see cref="A"/>) and to the right (<see cref="B"/>), in steps of 1/4000.</summary>
+    public const int Scale = 13;
+
     public const int EndedTurn = 1;
     public const int EndedDrive = 2;
     public const int EndedWayHome = 4;
@@ -131,6 +134,7 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
         Held => string.Create(CultureInfo.CurrentCulture, $"Touched from the side in a turn: {Math.Abs(A) / 10.0:0}° turned, {Math.Abs(B) / 10.0:0}° to go."),
         Learnt => string.Create(CultureInfo.CurrentCulture, $"Its sensor's misfit, learnt from its own turns: {A / 100.0:0.00} % of a turn front to back ({A * DegreesPerLearnt:0.00}°), {B / 100.0:0.00} % sideways ({B * DegreesPerLearnt:0.00}°)."),
         LinkBack => string.Create(CultureInfo.CurrentCulture, $"It was without a link for {A / 10.0:0.0} s and held its place; {EndedWords(B)}."),
+        Scale => $"This run flies with the gyro's scale {new Devices.Unicycle.GyroScale(A, B).Text}.",
         _ => $"{char.ToUpperInvariant(Text[0])}{Text[1..]}.",
     };
 
@@ -147,6 +151,7 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
     public string Text => What switch
     {
         LinkBack => "the link was lost and is back",
+        Scale => "the gyro's scale of this run",
         Gone => "drive by distance over",
         Held => "touched from the side",
         Learnt => "sensor's misfit learnt",

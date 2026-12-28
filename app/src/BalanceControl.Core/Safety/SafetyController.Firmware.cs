@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using BalanceControl.Core.Devices;
 using BalanceControl.Core.Devices.Unicycle;
 using BalanceControl.Core.Journal;
@@ -312,6 +312,7 @@ public sealed partial class SafetyController
         _turn = null;
         _turnNote = null;
         ResetFastDataLocked(connection: true);
+        ResetGyroLocked();
     }
 
     /// <summary>
@@ -388,6 +389,7 @@ public sealed partial class SafetyController
         _wheelMoved |= snapshot.WheelPeak > 0 || (snapshot.Gyro ?? 0) != 0;
         if (_wheelMoved)
         {
+            ExpectScaleLocked(now);
             if (_firmware is { WaitsToStart: true })
             {
                 // 2.4.0 waited for its moment: the run, its time limit and the pattern's first step count from the catch, not from the frame.

@@ -72,7 +72,10 @@ public sealed class FlightApprovalStoreTests : IDisposable
     {
         Assert.Equal(TestPattern.FlightDay, TestPattern.FlightFrom(TestPattern.FlightDay[0].Name).List);
         Assert.Equal(TestPattern.FlightDay.Skip(1), TestPattern.FlightFrom(TestPattern.FlightDay[1].Name).List);
-        Assert.Equal([TestPattern.Flight5OutAndBack], TestPattern.FlightFrom(TestPattern.FlightDay[0].Name).Again); // run 3 once more, above 23.8 V
+        Assert.Empty(TestPattern.FlightFrom(TestPattern.FlightDay[0].Name).Again); // flight 6 ends with its second calibration
+        var five = TestPattern.FlightFrom(TestPattern.Flight5Day[1].Name); // flight 5's four stay
+        Assert.Equal(TestPattern.Flight5Day.Skip(1), five.List);
+        Assert.Equal([TestPattern.Flight5OutAndBack], five.Again); // run 3 once more, above 23.8 V
         var four = TestPattern.FlightFrom("Flight 4: out and back, fast"); // flight 4's five stay
         Assert.Equal(TestPattern.Flight4Day.Skip(2), four.List);
         Assert.Equal(TestPattern.Flight4DayAgain, four.Again);

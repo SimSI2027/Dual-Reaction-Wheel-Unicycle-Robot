@@ -389,7 +389,7 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
                 break;
             case 0x10:
                 _refused = !_started || _stick != 510 || _calibrating > 0 || _going != 0 || _rollBack > 0;
-                _turnLeft = _refused ? _turnLeft : argument / 10.0;
+                _turnLeft = _refused ? _turnLeft : WayRoundLocked(argument / 10.0);
                 break;
             case 0x11:
                 _refused = _turnLeft == 0;
@@ -406,6 +406,9 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
                 break;
             case 0x65:
                 GoLocked((short)argument);
+                break;
+            case 0x66:
+                TakeScaleLocked((sbyte)(argument >> 8), (sbyte)argument);
                 break;
             default:
                 _refused = true;
@@ -579,6 +582,7 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
         _framesSeen = false;
         (_fast, _flagsAsked, _tick, _heading, _fastStateTold) = (0, false, 0, 0, false);
         (_laws, _bumped, _rollBack, _startWaiting, _boxThere) = (0, false, 0, 0, false);
+        (_scale, _byHand) = (null, 0);
         _notes.Clear();
         _box.Clear();
     }
@@ -606,6 +610,7 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
             _posture = UnicyclePosture.Lying;
             _roll = LyingRoll;
             _pitch = LyingPitch;
+            _byHand = 0;
         }
     }
 
@@ -845,6 +850,7 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
         }
 
         _settle *= 1 - (dt / 4);
+        StepHandsLocked(dt);
         StepStartLocked(dt);
         var motors = _powered && _started;
         if (motors)

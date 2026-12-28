@@ -99,7 +99,7 @@ public sealed partial class SafetyController
 
     /// <summary>Frames a second the app asks this robot for now: 0, 25 or 50.</summary>
     private int FastWantedLocked() =>
-        _fastData && _openFirmware && _firmware is { OpenCommands: true, FastData: true } ? _fastCarried : 0;
+        _fastData && _openFirmware && _firmware is { OpenCommands: true, FastData: true } ? (_gyro is null ? _fastCarried : 25) : 0; // a calibration needs no more than 25
 
     /// <summary>A command 60 went out so lately that another would be taken as a pair.</summary>
     private bool FlagsAskedLatelyLocked(long now) => _flagsAskedAt is { } at && _time.GetElapsedTime(at, now) < FlagsApart;

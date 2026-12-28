@@ -211,11 +211,11 @@ public sealed partial class RunViewModel : ObservableObject
     /// <summary>The flight asks for 50 readings a second (the owner's order for flight 4). On unless he switches it off for a flight.</summary>
     [ObservableProperty] public partial bool FlightFifty { get; set; } = true;
 
-    public string FlyTheDayHelp => "One click: the app arms once with the checklist, then flies "
-        + string.Join(", ", TestPattern.FlightDay.Select(p => p.Name[(p.Name.IndexOf(": ", StringComparison.Ordinal) + 2)..])) + " by itself; each run ends at home, and a run that breaks off is not flown again. Above 23.8 V it flies out and back once more. You only stand the robot up and let go. Space stops a run and ends the flight. In the run \"the link\" the app drops its own link four times, for 5 to 8 s: then only the power switch stops it at once. With firmware 2.9.1 or later: " + char.ToLowerInvariant(SafetyController.LostLinkPoint[0]) + SafetyController.LostLinkPoint[1..];
+    public string FlyTheDayHelp => "One click and the checklist once; then it runs itself. First the calibration of the gyro: you hold the robot upright with one side flat against a wall and turn it three full turns to the left, then three to the right, as the app says. Then it flies "
+        + string.Join(", ", TestPattern.FlightDay.Select(p => p.Name[(p.Name.IndexOf(": ", StringComparison.Ordinal) + 2)..])) + "; each run ends at home, and a run that breaks off is not flown again. After the last run the calibration once more. You only stand the robot up and let go. Space stops a run and ends the flight. It needs firmware 2.9.3 or later. " + SafetyController.LostLinkPoint;
 
     /// <summary>
-    /// The flight that runs itself (the owner's order F8): the list of docs/firmware/FLIGHT-5.md, one run after the other, with no question
+    /// The flight that runs itself (the owner's order F8): the list of docs/firmware/FLIGHT-6.md, one run after the other, with no question
     /// between them. The safety controller refuses it without the day's sentence, supervised verification and an open firmware with laws.
     /// </summary>
     [RelayCommand]
@@ -235,6 +235,33 @@ public sealed partial class RunViewModel : ObservableObject
             {
                 FlightBegun?.Invoke(this, EventArgs.Empty);
             }
+        }
+
+        Live.Refresh();
+        Refresh();
+    }
+
+    public string GyroLabel => Live.GyroCalibrating ? "End the calibration" : "Calibrate the gyro at a wall";
+
+    /// <summary>Why the calibration of the gyro did not begin.</summary>
+    [ObservableProperty] public partial string? GyroMessage { get; set; }
+
+    /// <summary>
+    /// The calibration of the gyro at a wall, led by the app's voice (open firmware 2.9.3 on; the owner's order F17). It arms nothing and moves
+    /// nothing: the safety controller listens, and tells the robot the scale once at its end. Flight 6's day does the same by itself.
+    /// </summary>
+    [RelayCommand]
+    private void CalibrateGyro()
+    {
+        if (Live.GyroCalibrating)
+        {
+            _safety.EndGyroCalibration("button");
+            GyroMessage = null;
+        }
+        else
+        {
+            var result = _safety.CalibrateGyro("button");
+            GyroMessage = result.Success ? null : result.Message;
         }
 
         Live.Refresh();
@@ -274,6 +301,7 @@ public sealed partial class RunViewModel : ObservableObject
     public void Refresh()
     {
         OnPropertyChanged(nameof(FlyTheDayLabel));
+        OnPropertyChanged(nameof(GyroLabel));
         OnPropertyChanged(nameof(AutoStart)); // it goes off with the link
         OnPropertyChanged(nameof(PlayPattern));
         OnPropertyChanged(nameof(PlayDataDay));

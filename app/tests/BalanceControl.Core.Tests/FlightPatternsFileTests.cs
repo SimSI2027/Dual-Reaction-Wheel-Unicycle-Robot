@@ -30,8 +30,14 @@ public sealed class FlightPatternsFileTests
         Assert.Equal(UnicycleProfile.Instance.Modes[0].Checklist, File.GetProperty("checklist").EnumerateArray().Select(p => p.GetString()));
         Assert.Equal(SafetyController.LostLinkPoint, File.GetProperty("lostLink").GetString());
 
-        var dropped = TestPattern.FlightDay.Single(p => p.DropsLink).Steps.Where(s => s.LinkAway > TimeSpan.Zero).ToList();
-        Assert.Equal(SafetyController.DroppedLinkPoint(dropped), File.GetProperty("droppedLink").GetString());
+        // Flight 6 drops no link; it begins and ends at a wall, and both apps say the same there.
+        Assert.DoesNotContain(TestPattern.FlightDay, p => p.DropsLink);
+        Assert.False(File.TryGetProperty("droppedLink", out _));
+        Assert.All(TestPattern.FlightDay, p => Assert.True(p.CalibratesGyro));
+        var wall = File.GetProperty("calibration");
+        Assert.Equal(GyroCalibration.AtTheWall, wall.GetProperty("wall").GetString());
+        Assert.Equal(GyroCalibration.ToTheLeft, wall.GetProperty("left").GetString());
+        Assert.Equal(GyroCalibration.ToTheRight, wall.GetProperty("right").GetString());
     }
 
     private static string Written(PatternStep step)

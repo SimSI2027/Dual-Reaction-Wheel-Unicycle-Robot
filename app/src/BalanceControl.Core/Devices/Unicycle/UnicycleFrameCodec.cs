@@ -172,8 +172,20 @@ public static class UnicycleFrameCodec
             && BeltBytes(which, value) is { } expected && frame.SequenceEqual(expected);
     }
 
+    /// <summary>
+    /// Command 66 (open firmware 2.9.3 on; the owner's order F17, 2026-12-27): the gyro's scale, two signed bytes in steps of 1/4000. Null for a
+    /// value outside -127 to 127: -128 is refused by the firmware too.
+    /// </summary>
+    private static UnicycleFrame? ScaleFrame(GyroScale scale) =>
+        scale.Allowed ? Command("gyro_scale", DriveCommand.Scale(scale), 0x66) : null;
+
+    /// <summary>Exactly a frame of <see cref="ScaleFrame"/>: built again from what it says and compared.</summary>
+    private static bool IsScaleFrame(ReadOnlySpan<byte> frame) =>
+        frame.Length == 8 && frame[2] == 0x66 && ScaleFrame(new GyroScale((sbyte)frame[3], (sbyte)frame[4])) is { } expected && frame.SequenceEqual(expected.Bytes.ToArray());
+
     public static UnicycleFrame Find(DriveCommand command) =>
         Frames.FirstOrDefault(f => f.Command == command) ?? BeltFrame(command)
+        ?? (command.Kind == CommandKind.GyroScale ? ScaleFrame(new GyroScale(command.Argument >> 8, (sbyte)command.Argument)) : null)
         ?? throw new InvalidOperationException($"The unicycle has no frame for {command}.");
 
     /// <summary>Null only for the exact bytes of one of <see cref="Frames"/>.</summary>
@@ -192,6 +204,11 @@ public static class UnicycleFrameCodec
             return IsBeltFrame(frame) ? null : ParameterFrame;
         }
 
+        if (frame.Length > 1 && frame[0] == 0x79 && frame[1] == 0x78 && IsScaleFrame(frame))
+        {
+            return null;
+        }
+
         if (frame.Length < 5 || frame[0] != 0x79 || frame[^2] != 0x0A || frame[^1] != 0x0D)
         {
             return "a cut or malformed frame can lock the robot's parser until it is switched off";
@@ -204,7 +221,7 @@ public static class UnicycleFrameCodec
             (0x62, 3) => "key 3 switches the heading mode, which ignores the joystick release",
             (0x62, _) => "only keys 1, 2 and 8 are allowed",
             (0x64, _) => "only the eight joystick directions and released are allowed",
-            (0x78, _) => "only pages 5 and 6, the fixed turns and their end, the fetch of the black box, the choice of a law, \"come home\" and the drive by distance of 1 to 40 quarter turns are allowed of the open firmware's commands",
+            (0x78, _) => "only pages 5 and 6, the fixed turns and their end, the fetch of the black box, the choice of a law, \"come home\", the drive by distance of 1 to 40 quarter turns and the gyro's scale of -127 to 127 are allowed of the open firmware's commands",
             (0x76, _) => "only the two zero commands of the reworked firmware are allowed on the slider frame",
             _ => "not a frame the app may send",
         };

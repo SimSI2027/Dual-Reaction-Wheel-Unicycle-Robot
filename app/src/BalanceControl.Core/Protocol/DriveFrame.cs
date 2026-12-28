@@ -46,8 +46,14 @@ internal static class FrameEncoder
     /// <param name="setup">True only for the step that sets the approved balance settings, lying down, or for the factory zeros under the same conditions.</param>
     /// <param name="reworked">True only after a reworked firmware was recognised in this connection.</param>
     /// <param name="open">True only after an open firmware 2.x was recognised in this connection, with its support switched on.</param>
-    public static DriveFrame Encode(IDeviceProfile profile, DriveCommand command, bool supervised = false, bool setup = false, bool reworked = false, bool open = false)
+    /// <param name="motorsOff">True only while the robot is not armed, no run is on and no wheel turns.</param>
+    public static DriveFrame Encode(IDeviceProfile profile, DriveCommand command, bool supervised = false, bool setup = false, bool reworked = false, bool open = false, bool motorsOff = false)
     {
+        if (command.MotorsOffOnly && !motorsOff)
+        {
+            throw new InvalidOperationException($"Refused {command}: the gyro's scale is told only to a robot that is not armed, with its motors off.");
+        }
+
         if (command.AtRestOnly != setup)
         {
             throw new InvalidOperationException($"Refused {command}: balance settings are sent only by the step after switching on, to a robot that lies still.");

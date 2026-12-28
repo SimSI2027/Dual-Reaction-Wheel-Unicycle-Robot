@@ -113,7 +113,9 @@ public sealed partial class ScreenshotRunner(
             }
 
             // --shot watch-dark, watchslow-light, measure-light: the wheel drawing watched through a whole test pattern (ScreenshotRunner.Watch.cs).
-            var watching = parts[0] is "watch" or "watchslow" or "measure" or "compare";
+            // --shot flight-light, flightrough-light: the whole flight day on the screen (ScreenshotRunner.Flight.cs).
+            var flying = parts[0] is "flight" or "flightrough";
+            var watching = flying || parts[0] is "watch" or "watchslow" or "measure" or "compare";
             if (parts[0] == "theme")
             {
                 await ThemeSwitch(parts.ElementAtOrDefault(1) ?? "settings"); // ScreenshotRunner.Theme.cs
@@ -135,6 +137,12 @@ public sealed partial class ScreenshotRunner(
             }
 
             await Settle(900);
+            if (flying)
+            {
+                await FlyTheDay(unicycle, parts[0] == "flightrough");
+                return;
+            }
+
             if (watching)
             {
                 await Watch(parts[0], unicycle);

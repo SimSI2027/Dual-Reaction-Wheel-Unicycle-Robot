@@ -9,10 +9,15 @@
     "I switch it off as soon as it is down. Only the switch is a sure stop."
   ],
   "lostLink": "If the link is lost it stays up: Space works again when the link is back, the power switch always.",
-  "droppedLink": "In the run \"the link\" the app drops its own link 4 times, for 5 to 8 s: then only the power switch stops it at once, and I am next to it.",
+  "calibration": {
+    "about": "The day begins and ends with it, motors off (open firmware 2.9.3 on; the frame 79 78 66 LL RR at its end). What the app says:",
+    "wall": "Hold it upright, one side flat against the wall.",
+    "left": "Start: three full turns to the left, then flat against the wall again.",
+    "right": "And three to the right, then flat against the wall again."
+  },
   "day": [
     {
-      "name": "Flight 5: turns the same way",
+      "name": "Flight 6: turns the same way",
       "steps": [
         { "stand": 6 },
         { "law": 17 },
@@ -37,21 +42,7 @@
       ]
     },
     {
-      "name": "Flight 5: the link",
-      "steps": [
-        { "stand": 10 },
-        { "law": 17 },
-        { "stand": 4, "away": 5 },
-        { "dist": 16, "away": 8 },
-        { "stand": 2 },
-        { "turn": 90, "away": 5 },
-        { "stand": 2 },
-        { "home": 1, "away": 5 },
-        { "stand": 5 }
-      ]
-    },
-    {
-      "name": "Flight 5: out and back",
+      "name": "Flight 6: out and back",
       "steps": [
         { "stand": 6 },
         { "law": 17 },
@@ -96,26 +87,43 @@
       ]
     },
     {
-      "name": "Flight 5: turns the same way, once more",
+      "name": "Flight 6: eighth turns",
       "steps": [
         { "stand": 6 },
         { "law": 17 },
-        { "turn": 90 },
-        { "turn": 90 },
-        { "turn": 90 },
-        { "turn": 90 },
-        { "turn": 90 },
-        { "turn": 90 },
-        { "turn": 90 },
-        { "turn": 90 },
-        { "turn": -90 },
-        { "turn": -90 },
-        { "turn": -90 },
-        { "turn": -90 },
-        { "turn": -90 },
-        { "turn": -90 },
-        { "turn": -90 },
-        { "turn": -90 },
+        { "turn": 45 },
+        { "turn": 45 },
+        { "turn": 45 },
+        { "turn": 45 },
+        { "turn": 45 },
+        { "turn": 45 },
+        { "turn": 45 },
+        { "turn": 45 },
+        { "turn": -45 },
+        { "turn": -45 },
+        { "turn": -45 },
+        { "turn": -45 },
+        { "turn": -45 },
+        { "turn": -45 },
+        { "turn": -45 },
+        { "turn": -45 },
+        { "home": 1 },
+        { "stand": 5 }
+      ]
+    },
+    {
+      "name": "Flight 6: half and full turns",
+      "steps": [
+        { "stand": 6 },
+        { "law": 17 },
+        { "turn": 180 },
+        { "turn": -180 },
+        { "turn": 360 },
+        { "turn": -360 },
+        { "turn": 180 },
+        { "turn": -180 },
+        { "turn": 360 },
+        { "turn": -360 },
         { "home": 1 },
         { "stand": 5 }
       ]

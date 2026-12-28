@@ -334,8 +334,8 @@ public sealed class StopKeyTests
         world.Input.WatchFlight(active: false);
 
         Assert.True(world.Safety.SetSupervised(true, confirmed: true).Success);
-        Assert.True(world.Safety.ApprovePattern(TestPattern.FlightDay[0], "I approve the flight day for 2026-12-13").Success);
-        var begun = world.Safety.BeginFlight(TestPattern.FlightDay);
+        Assert.True(world.Safety.ApprovePattern(TestPattern.Flight5Day[0], "I approve the flight day for 2026-12-13").Success);
+        var begun = world.Safety.BeginFlight(TestPattern.Flight5Day);
         Assert.True(begun.Success, begun.Message);
         world.Input.WatchFlight(active: false); // still held from before: not a new press
         Assert.True(world.Safety.Status.FlightOn);
@@ -428,7 +428,7 @@ public sealed class StopKeyTests
         world.Robot.LayDown();
         world.Advance(6000);
         Assert.True(world.Safety.SetSupervised(true, confirmed: true).Success);
-        Assert.True(world.Safety.ApprovePattern(TestPattern.FlightDay[0], "I approve the flight day for 2026-12-13").Success);
+        Assert.True(world.Safety.ApprovePattern(TestPattern.Flight5Day[0], "I approve the flight day for 2026-12-13").Success);
         Assert.True(world.Safety.Status.FlightDay);
         Assert.False(world.Input.EnterDoesNothing); // another page: Enter is Enter
         world.Input.DrivePageActive = true;

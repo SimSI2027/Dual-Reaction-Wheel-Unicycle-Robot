@@ -161,7 +161,7 @@ public partial class App
             var safety = new SafetyController(
                 sp.GetRequiredService<ConnectionManager>(), sp.GetRequiredService<TelemetryMonitor>(), sp.GetRequiredService<EventJournal>(),
                 sp.GetRequiredService<IKeepAwake>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<SafetyController>>(),
-                sp.GetRequiredService<BalancePointCheck>(), sp.GetService<IStopMarker>());
+                sp.GetRequiredService<BalancePointCheck>(), sp.GetService<IStopMarker>(), sp.GetRequiredService<IGyroScaleStore>());
 
             // The guide is told about a start and its end; it has no way to ask for one.
             var coach = sp.GetRequiredService<StartupCoach>();
@@ -186,6 +186,9 @@ public partial class App
             System.IO.File.Delete(settingsPath);
         }
 
+        services.AddSingleton<IGyroScaleStore>(sp => new GyroScaleFile(
+            sp.GetRequiredService<ILogger<GyroScaleFile>>(), sp.GetRequiredService<TimeProvider>(),
+            settingsPath is null ? null : System.IO.Path.Combine(System.IO.Path.GetDirectoryName(settingsPath)!, "gyro-scale.json")));
         services.AddSingleton(sp => new SettingsStore(sp.GetRequiredService<ILogger<SettingsStore>>(), settingsPath));
         services.AddSingleton(sp => new BalancePointStore(
             sp.GetRequiredService<BalancePointCheck>(), sp.GetRequiredService<AppTransportProvider>(), sp.GetRequiredService<TimeProvider>(),

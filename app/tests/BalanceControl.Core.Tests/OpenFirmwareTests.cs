@@ -33,6 +33,18 @@ public sealed class OpenFirmwareTests
     }
 
     [Fact]
+    public void The_gyro_s_scale_is_the_shared_one_byte_for_byte()
+    {
+        foreach (var v in TestVectors.Unicycle.GetProperty("frames").GetProperty("open_firmware").GetProperty("scale").EnumerateArray())
+        {
+            var scale = new GyroScale(v.GetProperty("left").GetInt32(), v.GetProperty("right").GetInt32());
+            var frame = FrameEncoder.Encode(Uni, DriveCommand.Scale(scale), open: true, motorsOff: true);
+            Assert.Equal(TestVectors.Bytes(v), frame.Bytes.ToArray());
+            Assert.Null(Uni.ForbiddenReason(frame.Bytes.Span));
+        }
+    }
+
+    [Fact]
     public void Belt_frames_carry_one_value_within_the_bounds()
     {
         foreach (var v in TestVectors.Unicycle.GetProperty("frames").GetProperty("open_firmware").GetProperty("belt").EnumerateArray())
@@ -72,7 +84,7 @@ public sealed class OpenFirmwareTests
         {
             byte[] body = [(byte)command, 0, 0];
             byte[] frame = [0x79, 0x78, .. body, Crc(body), 0x0A, 0x0D];
-            Assert.Equal(command is 0x60 or 0x61 or 0x11 or 0x63 or 0x62 or 0x64, Uni.ForbiddenReason(frame) is null); // 63 with 0: the first laws (2.3.0); 62 with 0: slot 0 of the black box (2.4.0); 64 with 0: come home (2.5.0)
+            Assert.Equal(command is 0x60 or 0x61 or 0x11 or 0x63 or 0x62 or 0x64 or 0x66, Uni.ForbiddenReason(frame) is null); // 63 with 0: the first laws (2.3.0); 66 with 0: a gyro that reads right (2.9.3); 62 with 0: slot 0 of the black box (2.4.0); 64 with 0: come home (2.5.0)
         }
 
         Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.TurnBy(2700)));

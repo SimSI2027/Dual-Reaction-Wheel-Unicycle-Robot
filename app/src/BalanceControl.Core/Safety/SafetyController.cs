@@ -103,8 +103,10 @@ public sealed partial class SafetyController : IDisposable
         TimeProvider time,
         ILogger<SafetyController>? logger = null,
         BalancePointCheck? balancePoint = null,
-        IStopMarker? marker = null)
+        IStopMarker? marker = null,
+        IGyroScaleStore? scales = null)
     {
+        _scales = scales;
         _balancePoint = balancePoint;
         _countdown = new CountdownStart(time);
         _connection = connection;
@@ -231,6 +233,11 @@ public sealed partial class SafetyController : IDisposable
             if (_armed)
             {
                 return new ArmResult(false, "Already armed.");
+            }
+
+            if (_gyro is not null)
+            {
+                return new ArmResult(false, "A calibration of the gyro is on. End it first, or bring it to its end.");
             }
 
             var readiness = ReadinessLocked(mode, snapshot);
@@ -367,6 +374,11 @@ public sealed partial class SafetyController : IDisposable
             else if (_flight is not null)
             {
                 _journal.Add(EventCategory.Safety, EventSeverity.Info, "The flight stays", "Space between two runs, the robot not armed: a stop is sent, nothing else (the owner's decision, F9)");
+            }
+
+            if (_gyro is { } gyro && _flight is null)
+            {
+                GyroOverLocked(gyro, now, gyro.GiveUp($"Stopped ({source})."));
             }
 
             if (_armed)
@@ -852,7 +864,8 @@ public sealed partial class SafetyController : IDisposable
         }
 
         var frame = FrameEncoder.Encode(link.Profile, command, supervised: _armed && _supervised && _mode == DriveMode.Supervised, setup: command.AtRestOnly && GainsMaySendLocked(snapshot),
-            reworked: _firmware is { CanCalibrate: true }, open: _openFirmware && _firmware is { OpenCommands: true });
+            reworked: _firmware is { CanCalibrate: true }, open: _openFirmware && _firmware is { OpenCommands: true },
+            motorsOff: command.MotorsOffOnly && TakesScaleLocked && MotorsOffLocked(snapshot));
         _inFlight = true;
         _lastSendStart = now;
         _txCount++;

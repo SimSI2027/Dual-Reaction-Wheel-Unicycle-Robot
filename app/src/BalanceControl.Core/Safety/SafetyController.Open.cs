@@ -229,6 +229,7 @@ public sealed partial class SafetyController
         if (info.OnTrial == true && _firmware.OnTrial == false)
         {
             _journal.Add(EventCategory.State, EventSeverity.Info, "The firmware has confirmed itself", $"{_firmware.Name}: the trial is over");
+            ScaleForgottenLocked(); // it restarted once, with the link held
         }
 
         var raised = all & ~(before ?? 0);

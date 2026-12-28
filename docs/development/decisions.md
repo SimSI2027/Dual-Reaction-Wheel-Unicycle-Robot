@@ -929,3 +929,23 @@ The owner's order for flight 5: "try 50 readings a second again; find out why th
 - **There is no step below 25.** The app used to switch the fast data off when a fifth of it was missing at 25; now it keeps what arrives and says so once a minute at most.
 - **Run 3 once more**: "Fly the day" flies "out and back" again after flight 5's four if the battery reads above 23.8 V at rest, as flight 4 did with its run 2.
 - **The arming dialog has the points to confirm first**, above the checks: a flight day has seven, and the last of them and the Arm button were below the edge of the window (seen in the rehearsal).
+
+## 65. The gyro's calibration at a wall, and flight 6's day (2026-12-27)
+
+The owner's order F17 approved the frame `79 78 66 LL RR` and the calibration by hand; F18 built the app's half (row 21 of [APP-CHANGES](../firmware/APP-CHANGES.md)).
+
+- **Who listens and who sends.** `GyroCalibration` (Core) is fed the fast data and hands back what is to be said; it knows no link, no frame and no controller (`SourceGuardTests`). The `SafetyController` owns it and sends the one frame, in one place, through the same write path as
+  every other. The conductor is only the voice: it speaks what the controller says, as the countdown's words before, and still never gets the controller.
+- **The frame has its own gate.** `FrameEncoder` builds it only for a caller that says the motors are off, and `SafetyController` says so only when nothing is armed, no run is on, the last stop is confirmed and no wheel turns by the robot's own readings. It cannot be built with -128.
+- **When it is sent**: once after each connection, when the settings were read, if a calibration of this robot is kept; and once at the end of a calibration. Never without one: a scale that was told, also `00 00`, changes which way round a half turn goes.
+- **Kept by a hash of the robot's address**, in the app's settings folder, as the robot's lock is named: the address itself is never stored. What a simulated robot was found to have stays in memory and never reaches a real one.
+- **The button is on the Drive page**, beside "Fly the day", not on the Robot page as the row said: the Robot page only shows, and a test holds it to having nothing that sends.
+- **Fast data at 25 a second during a calibration**, whatever the flight's own rate is: a stand is judged over 1.5 s, and 25 rows a second are enough.
+- **A wrong number of turns is judged after 4 s of standing**, a right one after 1.5 s: he may be taking a new grip. A left half that was good stays when the right one is asked for again. After three refusals of one half the calibration is off, and the day goes on without it.
+- **In a flight** the checklist is confirmed once, before the wall. The app then disarms for the calibration and arms by itself for the first run, as it does between runs since flight 2. A lost link begins the calibration again, after he has laid the robot down (its settings are read only
+  from a robot that lies). Space between runs ends nothing, as ever; Space during a calibration that the button began ends it.
+- **The robot has the last word**: note 13 says in every run with which scale it flies. If it says another than it was told, or says nothing within 4 s of fast data, the app warns "The run flies without its calibration" and the run goes on.
+- **"Fly the day" flies flight 6's four runs** between two calibrations and needs 2.9.3 or later. Flight 5's and flight 4's patterns stay in the list. No run has a lost link on purpose, so the checklist has six points again and not seven.
+- **The simulator's gyro is off** by 1.4 % and creeps, plays 2.9.4, and its hands turn it by button: three turns left, three right, or two where three were asked for.
+- **Tried** in tests: the whole day clean; a half with two turns for three; refused three times; a link lost at the wall; two calibrations that do not agree; Space between runs; a kept value told once per connection; a run without its calibration; a firmware before 2.9.3, which is offered none of it.
+  **Not tried**: a real wall and a real gyro.

@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using BalanceControl.Core.Devices;
 using BalanceControl.Core.Journal;
 using BalanceControl.Core.Link;
@@ -365,7 +365,8 @@ public sealed partial class SafetyController
             }
 
             WatchSettlingLocked(now, snapshot);
-            var idle = EvaluateFactoryZeroLocked(link, now, snapshot) ?? EvaluateGainsLocked(link, now, snapshot) ?? EvaluateBoxLocked(link, now, snapshot);
+            var idle = EvaluateFactoryZeroLocked(link, now, snapshot) ?? EvaluateGainsLocked(link, now, snapshot) ?? EvaluateBoxLocked(link, now, snapshot)
+                ?? EvaluateGyroLocked(link, now, snapshot);
             if (idle is not null || !FlightArmsLocked(now, snapshot))
             {
                 return idle;
@@ -558,6 +559,7 @@ public sealed partial class SafetyController
         _runStartedAt = now;
         ForgetHomeLocked();
         ForgetToldLocked();
+        (_scaleNotes, _scaleWatch) = (_toldBefore.Scale.Count, null);
         _lateSince = null;
         _repeats = 0;
         _runFault = null;
@@ -586,6 +588,7 @@ public sealed partial class SafetyController
     {
         WatchToldLocked(snapshot);
         WatchStartTakenLocked(rules, now, snapshot);
+        WatchScaleLocked(now, snapshot);
         if (!_armed)
         {
             // refused: the stop sequence below

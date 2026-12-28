@@ -425,6 +425,10 @@ public sealed partial class SimulatedUnicycle
             (_laws, _bumped, _rollBack, _x, _y, _heading, _homing, _going, _learnsIn) = (0, false, 0, 0, 0, 0, 0, 0, 2);
             (_boxThere, _boxRun) = (true, _boxRun + 1);
             _box.Clear();
+            if (_scale is { } told)
+            {
+                TellLocked(FastNoteFrame.Scale, told.Left, told.Right); // 2.9.3: what it flies with
+            }
         }
     }
 
