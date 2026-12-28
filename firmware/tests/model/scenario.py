@@ -58,6 +58,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -242,6 +243,11 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
 
     firmware.sensor_known(*params.get("sense", {}).get("known", (0.0, 0.0)))   # F12: what the board's file knows of this robot's sensor
     firmware.power_on()
+    # F19: a plant whose belt is slack (the data pack's, and a flight robot with MODEL_BELT=loose) meets the firmware with the 8.5 counts that were built in
+    # for it until 2.9.4. MODEL_BELT_TOLD=0: with nothing told, as a robot whose tension wheel came off would fly; another number: that many tenths.
+    told = os.environ.get("MODEL_BELT_TOLD", "")
+    if told not in ("", "0") or (told == "" and params["pitch"].get("slack", 0.0) >= 3.0):
+        firmware.belt(int(told) if told else 85)
     rec = Record()
     actions = sorted((a for a in scn["actions"] if "after_start" not in a), key=lambda a: a["at"])
     pushes_end, hand_push = False, (-1, 0.0, 0.0, 0.0)

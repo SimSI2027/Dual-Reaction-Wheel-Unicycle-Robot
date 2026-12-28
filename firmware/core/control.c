@@ -194,10 +194,15 @@ static const float CALM[CALM_TAPS] = {0.0625f, 0.125f, 0.1875f, 0.25f, 0.1875f, 
    direction is a curve. */
 /* 2.4.0 (F8): law 1 was the stride (16 counts a tick, up at 7 a second): on flight 1 it was no straighter than the runs (2.2 deg against 2.5 and 2.7) and went
    0.6 m less far. In its place the dash: the run that holds its line, off the mark nearly twice as fast (1.5 s to its speed, not 2.7). */
-static const float DRIVE_TOP[DRIVE_VARIANTS] = {SPEED_TOP, 21.5f, 21.5f, 21.5f}; /* the wheel runs a little ahead of its plan: 0.3 m/s and more, and SF-5 counts from 25 */
+/* 3.0.0 (F19, the owner: "faster"; SF-5 counts from 38 now, and from 55): the dash and the runs have DRIVE_FAST, where 2.9.4 had 21.5. */
+#ifndef DRIVE_FAST
+#define DRIVE_FAST        25.0f       /* counts a tick: 0.33 m/s (2.9.4: 21.5). Simulated on the tight belt, laps of 83 cm: 16 of 16 whole in 240 s with 21.5, 15 of 16
+                                         in 200 s with 25, 8 of 12 with 30 (three fell): so far the simulation carries */
+#endif
+static const float DRIVE_TOP[DRIVE_VARIANTS] = {SPEED_TOP, DRIVE_FAST, DRIVE_FAST, DRIVE_FAST}; /* the wheel runs a little ahead of its plan, and SF-5 counts from SF5_HIGH */
 static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* counts a tick per s: 23 are reached after 3 s and half a metre */
 #define CURVE_SHARE       0.8f        /* of its speed in a curve */
-#define GOVERN_FROM       22.5f       /* counts a tick: a wheel faster than this slows its plan ... */
+#define GOVERN_FROM       (DRIVE_FAST + 1.0f) /* counts a tick: a wheel faster than this slows its plan ... */
 #define GOVERN            2.0f        /* ... by so much of what it is beyond */
 #define CURVE_LEAN        0.001356f   /* deg of lean into a curve for each count a tick and deg/s: v w / g, a count a tick being 0.0133 m/s */
 #define CURVE_LEAN_MOST   1.5f
@@ -230,7 +235,9 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
    gravity do not explain of the pitch rate's change over 4 ticks is 5 to 12 deg/s in a free drive, 35 at most in all of flight 2's; at a wall 84 to 202,
    at a carpet's edge 52. */
 #define TOUCH_SPAN        4           /* ticks */
+#ifndef TOUCH_JOLT
 #define TOUCH_JOLT        45.0f       /* deg/s unexplained ... */
+#endif
 #define TOUCH_TICKS       2           /* ... for so many ticks */
 #define TOUCH_ROLLS       2.0f        /* counts a tick the wheel really rolls: slower, a jolt is no wall */
 #ifndef WALL_PUSH
@@ -304,6 +311,9 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
 /* Where a wall is likely it drives at a walk: far from home on the way out (it knows how far it has come), and towards where one was felt. */
 #define LEASH_FROM        10500.0f    /* counts from home (0.7 m): from here the way out is slower ... */
 #define LEASH_TO          15000.0f    /* ... and from 1.0 m on a walk; the way back is free */
+#ifndef LEASH_GO
+#define LEASH_GO          12000.0f    /* 3.0.0: counts (0.8 m) further out for a drive by distance, whose order says how far the floor goes: from 1.5 m, a walk from 1.8 m */
+#endif
 #define TOUCH_NEAR        7500.0f     /* counts (0.5 m) before where a wall was felt, driving towards it: a walk */
 #ifndef WALL_WALK
 #define WALL_WALK         SPEED_TOP   /* counts a tick: that walk */
@@ -325,6 +335,69 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
 #define TAKE_UP_GAIN   20.4f         /* PWM per count per tick of speed it lacks */
 #define TAKE_UP_MOST   900.0f         /* PWM, whatever happens */
 #define BELT_TIGHT     1.18f           /* counts from its end the gap counts as closed */
+
+/* ---- 3.0.0 (F19, CT-38): the drive is learned, nothing of it is told by hand ----
+   Flight 6: with a tension wheel on the belt there was no slack left and the drive took 1.6 times the push; the firmware believed its 8.5 counts,
+   crossed a gap that was not there with 900 PWM at most while the wheel stood still for 0.3 s and more, and fell twice. Told 1.0 by hand it flew.
+   From now on page 6's slack is only where the belief begins, and that is 1.0 count: the tight belt is the robot now (the owner, F19).
+   The slack: a motor in a gap turns at once under the gentle push that crosses it. One that stands under that push has the belt against it: the gap
+   ends where it stands, the law's own push takes over in the next tick, and the belief moves there (down within the first pushes on a tight belt,
+   whatever was told). Nothing shows as surely that a gap is wider than believed (the body's answer was tried: the spring between motor and body
+   answers a motor in the gap too; and a belief that crept back up to try cost 3 clean quarter turns in 10), so the belief never grows by itself: on a
+   loose belt the law pushes straight through the gap, stands and drives, only rougher (2.9.4 with 1.0 told: none of 32 simulated runs fell).
+   The friction: rolling evenly at a crawl, what the motor is given beyond what its speed takes is the friction itself. It is read and told (note 14:
+   the tension wheel's drive reads 1.9 to 2.4 times the belt model's), and the law does not use it: a drive that rubs more looks to learn_drive like a
+   weaker motor, every push of the law's is made larger for it, and the sticky drive holds the body the better for that. With the friction added as
+   it was read, and the motor's strength learned only at speed, 38 quarter turns in 100 were clean where 62 are (simulated, the tight belt).
+   A wheel that does not move: when the body leans by URGENT_LEAN, tips at URGENT_RATE or a drive is under way, the kick that started nothing is
+   over at once and the next is a quarter larger, and the law's own push grows in every tick the motor stands. Standing calmly the kick keeps its
+   small steps: there a wheel that jumps too far rocks the body, and the turn waits for it. */
+#define URGENT_LEAN    1.0f            /* deg */
+#define URGENT_RATE    12.0f           /* deg/s */
+#ifndef SLACK_LEARNS
+#define SLACK_LEARNS   0.5f            /* share of the way to where the motor stood */
+#endif
+#define SLACK_TELLS    1.0f            /* counts: told again (note 14) when it has moved by this, or the friction by RUB_TELLS */
+#ifndef RUB_LEARNS
+#define RUB_LEARNS     0.004f          /* share a tick while it rolls evenly (a second and a quarter) */
+#endif
+#define RUB_FROM       1.0f            /* counts a tick: from here ... */
+#define RUB_TO         5.0f            /* ... to here the friction is learned; DR_KNOWN and faster, the motor's strength */
+#define RUB_EVEN       0.04f           /* counts a tick per tick: speeding up or slowing down less than this */
+#define RUB_LEAST      0.7f            /* of the belt model's friction */
+#define RUB_MOST       3.2f
+#define RUB_TELLS      0.15f
+#ifndef RUB_READS
+#define RUB_READS      0.72f           /* what this reading makes of the belt model's own friction (simulated, the loose belt's robots: 0.70 to 0.74) */
+#endif
+#ifndef STUCK_TICKS
+#define STUCK_TICKS    3               /* ticks a motor stands under the gap's own push before the gap counts as closed: there is none on this side */
+#endif
+#define SLACK_NONE     1.0f            /* counts: a belief that has come down to this is none at all (BELT_TIGHT is 1.18: no gap is crossed any more) */
+#ifndef STUCK_GRACE
+#define STUCK_GRACE    4               /* ticks a motor may stand under the gap's push before that push grows: a free one needs two or three for its first count,
+                                          and a push that grew from the first tick threw it across the gap (acceptance M9, M19, M21) */
+#endif
+#ifndef STUCK_PUSH
+#define STUCK_PUSH     750.0f          /* PWM: ... and the push it stands under is this at least. A motor in a gap has only its own friction against it and turns under
+                                          half of this; with the 0.8 x TAKE_UP_START this began with, the model's slack belts lost their slack in the belief too
+                                          (acceptance M3, M9, M23) */
+#endif
+#ifndef STUCK_GROWS
+#define STUCK_GROWS    110.0f          /* PWM more in every tick the motor stands under a push of the law's (the kick's ticks apart) ... */
+#endif
+#define STUCK_MOST     1800.0f         /* ... up to this, and gone by half in every tick it turns */
+#ifndef KICK_UP
+#define KICK_UP        1.25f           /* a kick that started nothing: the next is this much larger (until 2.9.4: 1.04, half a second and more until it was enough) */
+#endif
+#define KICK_MOST      3.0f            /* of gain 9 (until 2.9.4: 1.6, which a tight belt's friction is beyond) */
+static struct {
+    float told;                    /* counts: page 6's slack as last seen; a new one is where the learning begins again */
+    float slack;                   /* counts: the belt's slack as learnt; outlives a run, not a power-off */
+    float rub;                     /* the drive's friction, as a multiple of the belt model's */
+    float told_slack, told_rub;    /* as last told (note 14) */
+    bool  known;
+} learnt;
 
 #ifndef SWING_LESS
 #define SWING_LESS     0.4f            /* 2.9.3: share of the law's answer to leaning and tipping that is left out while the body swings fast */
@@ -450,6 +523,10 @@ static struct {
     bool  rock_on;
     float curve_lean;              /* deg of lean into a curve */
     float took, flips;             /* 2.9.1: which way the gap was last crossed, and how often to and fro of late (RELAY_TICKS) */
+    /* 3.0.0 (CT-38) */
+    uint8_t stuck;                 /* ticks in a row the motor has stood under the gap's own push */
+    float more_stuck;              /* PWM added because the motor stands under the law's push */
+    bool  urgent;                  /* the body leans or tips, or a drive is under way: a wheel that stands must move now */
     uint16_t relay;                /* ticks the crossing still comes on gently */
     uint16_t wall_near;            /* ticks until a wall that was felt is forgotten for that */
     float want_opposed;            /* for the black box */
@@ -620,7 +697,8 @@ static float leash(float way, float top)
 {
     float most = top;
     const float out = way * (h.x * h.cosine + h.y * h.sine), far = sqrtf(h.x * h.x + h.y * h.y);
-    if (out > 0.0f && far > LEASH_FROM) { most = fminf(most, SPEED_TOP + fmaxf(0.0f, top - SPEED_TOP) * fmaxf(0.0f, (LEASH_TO - far) / (LEASH_TO - LEASH_FROM))); }
+    const float further = drive_by_distance() ? LEASH_GO : 0.0f;
+    if (out > 0.0f && far > LEASH_FROM + further) { most = fminf(most, SPEED_TOP + fmaxf(0.0f, top - SPEED_TOP) * fmaxf(0.0f, (LEASH_TO + further - far) / (LEASH_TO - LEASH_FROM))); }
     for (uint8_t i = 0; i < h.walls; i++) {
         const float towards_it = way * (h.wall[i][0] * h.cosine + h.wall[i][1] * h.sine), to_go = h.wall[i][2] - (h.x * h.wall[i][0] + h.y * h.wall[i][1]);
         if (towards_it > 0.3f && to_go < TOUCH_NEAR) { most = fminf(most, WALL_WALK); }
@@ -722,7 +800,10 @@ static void come_home(view_t *v)
 #define GO_QUARTER        780.0f      /* counts a quarter turn of the drive wheel */
 #define GO_SHORT          100.0f      /* counts: so near its end the stick is let go */
 #define GO_MOST           6000        /* ticks (30 s): an order that has not ended by then is over */
-#define GO_TRIES          4           /* so often it goes on after its reaction wheels were spent on the way */
+#ifndef GO_TRIES
+#define GO_TRIES          8           /* so often it goes on after its reaction wheels were spent on the way (3.0.0: was 4. A drive that gave up short left the app's
+                                         pattern a leg behind: the way back, driven in full, ended at the wall behind home; simulated, legs of 1.46 m) */
+#endif
 #ifndef GO_MORE
 #define GO_MORE           10.0f       /* 2.9.2 (F16): under the driving laws 1 to 3 both are so many units a wheel higher: the wheels' stops are 20 higher (control_turn.c, ROOM_MORE).
                                          Not all 20: in 672 simulated out-and-back runs the laps took 245, 236, 227, 223 and 216 s with 0, 5, 10, 15 and 20, and 11, 12, 13,
@@ -916,6 +997,8 @@ void control_init(void)
     c.kick = 1.0f;
     c.strength = c.tyre = 1.0f;
     c.seen_speed = c.seen_given = 0.0f;
+    memset(&learnt, 0, sizeof learnt);
+    learnt.rub = 1.0f;
     memset(&variant, 0, sizeof variant);
     memset(&h, 0, sizeof h);
     memset(&aimed, 0, sizeof aimed);
@@ -1191,10 +1274,11 @@ static float past_friction(float u, float speed, float first_size)
             int left = KICK_TICKS + 1 - c.kick_tick;
             return (aim - KICK_LEFT[left] * c.torque_now) * KICK_SHARE[left];
         }
-        if (c.kick_tick <= KICK_TICKS + KICK_FOLLOW) { return u; }
-        if (c.kick_peak < 1.0f) { c.kick *= 1.04f; }
+        /* 3.0.0: a kick that has started nothing by its second tick after is over at once, and the next one is larger (it waited out all of KICK_FOLLOW) */
+        if (c.kick_tick <= KICK_TICKS + KICK_FOLLOW && !(c.urgent && c.kick_tick > KICK_TICKS + 2 && c.kick_peak <= 0.0f && speed == 0.0f)) { return u; }
+        if (c.kick_peak < 1.0f) { c.kick *= c.urgent && c.kick_peak <= 0.0f ? KICK_UP : 1.04f; }
         if (c.kick_peak > 1.0f) { c.kick *= 0.99f; }
-        c.kick = fminf(1.6f, fmaxf(0.5f, c.kick));
+        c.kick = fminf(KICK_MOST, fmaxf(0.5f, c.kick));
         c.kick_tick = 0;
     }
     if (speed != 0.0f || fabsf(u) > KICK_PLAIN || first_size == 0.0f) { return u; }
@@ -1251,6 +1335,11 @@ static void learn_drive(float motor, float friction)
     c.calm_motor += 0.1f * (motor - c.calm_motor);
     c.calm_torque += 0.1f * (c.torque_now - c.calm_torque);
     const float dir = c.calm_motor > 0.0f ? 1.0f : -1.0f, given = dir * c.calm_torque - friction;
+    /* 3.0.0 (CT-38): at a crawl, rolling evenly, the friction decides: what is given beyond what the speed takes is the friction itself */
+    if (fabsf(c.calm_motor) >= RUB_FROM && fabsf(c.calm_motor) < RUB_TO && fabsf(c.calm_faster) < RUB_EVEN && motor * dir > 0.0f && !c.bumped && c.touch == 0u) {
+        const float model = friction / FRICTION_SHARE, is = dir * c.calm_torque - fabsf(c.calm_motor) / (DRIVE_SPEED_PER_PWM * c.strength);
+        learnt.rub = fminf(RUB_MOST, fmaxf(RUB_LEAST, learnt.rub + RUB_LEARNS * (is / (RUB_READS * model) - learnt.rub)));
+    }
     if (fabsf(c.calm_motor) < DR_KNOWN || given < DR_GIVEN) { return; }
     c.seen_speed += dir * (c.calm_motor + DR_TAU * c.calm_faster);
     c.seen_given += DRIVE_SPEED_PER_PWM * given;
@@ -1431,11 +1520,30 @@ static void feel_wall(const view_t *v, float friction, float lean)
 #ifdef FW_SIM_DEBUG
 float control_debug[16];
 #endif
+#ifndef PITCH_FIRMER
+#define PITCH_FIRMER      1.0f
+#endif
+#ifndef PITCH_FIRMER_RATE
+#define PITCH_FIRMER_RATE PITCH_FIRMER
+#endif
+#ifndef SPEED_FIRMER
+#define SPEED_FIRMER      1.2f
+#endif
+#ifndef PLACE_FIRM
+#define PLACE_FIRM        5.0f
+#endif
+#ifndef SLACK_TAUT
+#define SLACK_TAUT        2.0f        /* counts: with less slack than this the belt is taut, and the law holds its place and its speed more firmly (3.0.0). With
+                                         more it is the law of 2.9.4: a firm hand on a slack belt is what shook (flights 4 and 5) */
+#endif
 static void balance_front_to_back(const control_in_t *in, const view_t *v, control_out_t *out)
 {
     const float limit = (float)DRIVE_CMD_MAX * 0.001f * (float)in->sup->authority_permille;
     const bool moving = c.speed != 0.0f;
-    const float slack = 0.1f * (float)v->belt[BELT_SLACK], step = (float)v->belt[BELT_STEP];
+    const float told = 0.1f * (float)v->belt[BELT_SLACK], step = (float)v->belt[BELT_STEP];
+    if (!learnt.known || told != learnt.told) { learnt.told = learnt.slack = told; learnt.known = true; } /* 3.0.0: page 6 is where the learning begins */
+    const float slack = learnt.slack;
+    const bool taut = slack < SLACK_TAUT;
     follow_belt(v->drive, slack);
     const float fastest = 0.5f * (fabsf(v->common) + fabsf(v->opposed));
     const float share = fminf(1.0f, fmaxf(0.0f, fmaxf((DR_FULL - fastest) / DR_OVER, (DR_STRAY - turn_strayed()) / DR_STRAYS)));
@@ -1524,9 +1632,9 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     c.swings *= 1.0f - 1.0f / SWING_TICKS;
     if (fabsf(fast) > SWING_RATE && fast * c.swung <= 0.0f) { c.swings += c.swung != 0.0f ? 1.0f : 0.0f; c.swung = fast > 0.0f ? 1.0f : -1.0f; }
     const float tame = 1.0f - SWING_LESS * clampf((c.swings - SWING_FROM) / SWING_FULL, 1.0f) * (c.swings > SWING_FROM ? 1.0f : 0.0f);
-    float u = tame * (firmly(CALMLY_LEAN, 1.0f) * (float)v->gain[5] * lean + firmly(CALMLY_RATE, 1.0f) * 0.1f * (float)v->gain[6] * rate)
-              + firmly(CALMLY_SPEED, 1.0f) * (float)v->gain[7] * (c.wheel - c.speed)
-              + 0.001f * (float)v->gain[8] * c.position - PITCH_TORQUE * c.torque - PITCH_PAST_1 * c.pitch_past[0] - PITCH_PAST_2 * c.pitch_past[1];
+    float u = tame * (firmly(CALMLY_LEAN, 1.0f) * PITCH_FIRMER * (float)v->gain[5] * lean + firmly(CALMLY_RATE, 1.0f) * PITCH_FIRMER_RATE * 0.1f * (float)v->gain[6] * rate)
+              + firmly(CALMLY_SPEED, 1.0f) * (taut ? SPEED_FIRMER : 1.0f) * (float)v->gain[7] * (c.wheel - c.speed)
+              + (taut && c.speed == 0.0f ? PLACE_FIRM : 1.0f) * 0.001f * (float)v->gain[8] * c.position - PITCH_TORQUE * c.torque - PITCH_PAST_1 * c.pitch_past[0] - PITCH_PAST_2 * c.pitch_past[1];
     float asked;
     u = clampf(u, (float)DRIVE_CMD_MAX);
     if (in->sup->held_stage == SF_STAGE_IN_HAND) { /* CT-13: in the hand the drive wheel must not run away under him; as sideways */
@@ -1547,8 +1655,13 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     c.pace += 0.25f * (fabsf(v->drive) - c.pace);
     const float friction = drive_friction(c.pace);
     learn_drive(v->drive, friction);
+    if (v->running && c.note == 0u && (fabsf(learnt.slack - learnt.told_slack) >= SLACK_TELLS || fabsf(learnt.rub - learnt.told_rub) >= RUB_TELLS)) {
+        learnt.told_slack = learnt.slack; learnt.told_rub = learnt.rub;
+        c.note = NOTE_BELT; c.note_a = 10.0f * learnt.slack; c.note_b = 100.0f * learnt.rub;
+    }
     feel_wall(v, friction, lean);
     const float rolling = c.moved_age < FRICTION_TICKS ? friction * c.moved : 0.0f; /* standing still it gets none: the kick is for that */
+    c.urgent = taut && (c.speed != 0.0f || fabsf(lean) > URGENT_LEAN || fabsf(rate) > URGENT_RATE); /* on a slack belt a push that grows fast is a blow (M9) */
     const float loose = 0.5f * slack - dir * c.gap;
     bool crossing = false;
     /* 2.9.1: a crossing that goes to and fro (see RELAY_FLIPS) */
@@ -1562,11 +1675,28 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
         c.took = dir;
         u = take_up(push, v->drive);
         asked = 0.0f; /* nothing of this reaches the body */
+        /* 3.0.0 (CT-38): a motor in a gap turns at once under this push. One that stands has the belt against it: there is no gap on this side, whatever
+           was believed, and the law's own push and its kick take over in the next tick (flight 6: it stood under 912 PWM for 0.3 s and more, and fell) */
+        c.stuck = v->drive != 0.0f || dir * c.drive < 0.8f * TAKE_UP_START ? 0u : c.stuck < 250u ? (uint8_t)(c.stuck + 1u) : c.stuck;
+        c.more_stuck = c.stuck > STUCK_GRACE ? fminf(STUCK_MOST, c.more_stuck + STUCK_GROWS) : 0.0f;
+        u += dir * c.more_stuck;                   /* ... and until then this push grows too */
+        if (c.stuck >= STUCK_GRACE + STUCK_TICKS && dir * c.drive >= STUCK_PUSH) {
+            c.gap = dir * 0.5f * slack;
+            c.stuck = 0;
+            learnt.slack += SLACK_LEARNS * (fmaxf(0.0f, slack - loose) - learnt.slack);
+            if (learnt.slack < 2.0f * SLACK_NONE) { learnt.slack = fminf(learnt.slack, SLACK_NONE); }
+        }
     } else {
         asked = u;
+        c.stuck = 0;
         /* A weak motor gets more, but no more than SF-5's third clause leaves to a healthy one: what goes beyond, the law itself must ask for. */
         const float stronger = dir * fminf(dir * push / c.strength, fmaxf(dir * push, DR_STRONGEST_CMD - dir * rolling));
         u = past_friction(stronger + rolling, v->drive, (float)v->gain[9]);
+        /* 3.0.0 (CT-38): a push at a wheel that does not move grows at once, in every tick, until it moves (not a kick's own ticks: it knows its size) */
+        const bool pushed = c.urgent && v->drive == 0.0f && fabsf(u) > KICK_LEAST && (c.kick_tick == 0 || c.kick_tick > KICK_TICKS) && in->sup->held_stage != SF_STAGE_IN_HAND;
+        c.more_stuck = pushed ? fminf(STUCK_MOST, c.more_stuck + STUCK_GROWS) : 0.5f * c.more_stuck;
+        if (c.kick_tick == 0) { asked += (u > 0.0f ? 1.0f : -1.0f) * c.more_stuck; } /* a push of the law's own: the prediction counts on it */
+        u += (u > 0.0f ? 1.0f : -1.0f) * c.more_stuck;
     }
 #ifdef FW_SIM_DEBUG
     control_debug[0] = push; control_debug[1] = u; control_debug[2] = c.gap; control_debug[3] = c.firm; control_debug[4] = c.wheel; control_debug[5] = lean;
@@ -1593,7 +1723,8 @@ static bool all_finite(const attitude_t *a, float common_acc)
                          c.a.lacked, c.a.worth, c.b.lacked, c.b.worth, c.trim, c.last_rate, c.pitch_trim, c.last_pitch_rate, c.last_drive, c.hold, c.hold_pitch, c.torque,
                          c.gap, c.wheel, c.position, c.speed, c.fly_a, c.fly_b, c.drive, c.kick, c.torque_now, c.pace, c.apart, c.calm_drive,
                          c.firm, c.plan_acc, c.lead, c.lead_rate, c.may, c.tyre, c.strength, c.seen_speed, c.seen_given, c.held_place, c.trim_most,
-                         h.faces, h.x, h.y, h.px, h.py, h.sine, h.cosine, h.along, h.beside, h.aim, h.left, c.retreat, aimed.now};
+                         h.faces, h.x, h.y, h.px, h.py, h.sine, h.cosine, h.along, h.beside, h.aim, h.left, c.retreat, aimed.now,
+                         learnt.slack, learnt.rub, c.more_stuck};
     for (size_t i = 0; i < sizeof all / sizeof all[0]; i++) {
         if (!fw_finite(all[i])) { return false; }
     }

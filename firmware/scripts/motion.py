@@ -352,7 +352,28 @@ F14 = {
 F17 = {
     "F17: eighth turns": [{"stand": 6}, _law(1, 1), *(x for d in [45] * 8 + [-45] * 8 for x in ({"turn": d}, {"mark": "turn"})), {"home": 1}, {"stand": 5}],
 }
-PATTERNS = {**FLIGHT, **FLIGHT3, **FLIGHT3B, **HARD, **FLIGHT4, **F14, **F17}   # every pattern by its name, for a worker process (room.py, turn_room.py)
+# F19, flight 7 (the app's TestPattern.Flight7, step for step; change both together): the new version only, on flight 4's tape (room.py: "flight4").
+# Out and back, faster: flight 4's lap of 83 cm at the dash's new 0.33 m/s, without rests. (Legs of 1.04 and 1.46 m, set down 0.8 m from the end
+# behind it, were tried: 4 of 16 simulated runs fell at any speed, at the wall behind home, after legs that spent wheels had cut short.)
+def _lap7(way: int) -> list[dict]:
+    return [{"dist": LAP}, {"turn": 180 * way}, {"dist": LAP}, {"turn": -180 * way}, {"mark": "lap"}]
+
+
+# Ten spins: ten full turns one after the other, then 20 s in which the owner turns it with the arrow keys until it faces as at the start (the app: Align; here
+# it stands), and home. Left and right are two runs: both in one took 342 s, and 4 of 16 ran into the 420 s. The shows: 60 to 100 s each, on a floor of 3.65 by
+# 1.3 m, of turns and drives by distance only, ending at home.
+_BOW = [{"dist": 2}, {"dist": -2}]                                         # a bow: 10 cm forward and back
+FLIGHT7 = {
+    "Flight 7: ten spins left": [{"stand": 6}, _law(1, 1), *_turns(*[360] * 10), {"stand": 20}, {"home": 1}, {"stand": 5}],
+    "Flight 7: ten spins right": [{"stand": 6}, _law(1, 1), *_turns(*[-360] * 10), {"stand": 20}, {"home": 1}, {"stand": 5}],
+    "Flight 7: out and back, faster": [{"stand": 6}, _law(1, 1), *(x for i in range(6) for x in _lap7(1 if i % 2 == 0 else -1)), {"home": 1}, {"stand": 5}],
+    "Flight 7: turns the same way": [{"stand": 6}, _law(1, 1), *_turns(*[90] * 8, *[-90] * 8), {"home": 1}, {"stand": 5}],
+    "Show: the pirouette": [{"stand": 3}, _law(1, 1), {"dist": 10}, *_turns(360), *_BOW, *_turns(-360, 180), {"dist": 10}, {"home": 1}, {"stand": 3}],
+    "Show: the eight": [{"stand": 3}, _law(1, 1), *(x for _ in range(4) for x in ({"dist": 5}, *_turns(90))),
+                        *(x for _ in range(3) for x in ({"dist": 5}, *_turns(-90))), {"home": 1}, {"stand": 3}],
+    "Show: the dance": [{"stand": 3}, _law(1, 1), *(x for _ in range(4) for x in ({"dist": 4}, {"dist": -4}, *_turns(90))), *_turns(-360), *_BOW, {"home": 1}, {"stand": 3}],
+}
+PATTERNS = {**FLIGHT, **FLIGHT3, **FLIGHT3B, **HARD, **FLIGHT4, **F14, **F17, **FLIGHT7}   # every pattern by its name, for a worker process (room.py, turn_room.py)
 ROOM = (4.0, 2.0)                 # m: the floor a roam is rehearsed on, long the way the robot faces and wide to its sides, cushions all round ...
 ROOM_AT = (0.9, 0.0)              # ... and where it begins: a metre from the wall ahead
 RUN_MOST = 420.0

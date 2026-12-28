@@ -104,6 +104,11 @@ class Firmware:
         if hasattr(self.lib, "sim_sensor_known"):
             self.lib.sim_sensor_known(ctypes.c_double(roll), ctypes.c_double(pitch))
 
+    def belt(self, tenths: int) -> None:
+        """F19: page 6's slack, in 0.1 counts, as if the app had written it (shim.c, sim_belt; a firmware before 3.0.0 keeps its built-in 8.5)."""
+        if hasattr(self.lib, "sim_belt"):
+            self.lib.sim_belt(int(tenths))
+
     def effort(self, off: bool = False) -> None:
         """Before a run: forget the longest stretch of SF-5's third clause. off: the clause never stops that run."""
         self.lib.sim_effort(int(off))

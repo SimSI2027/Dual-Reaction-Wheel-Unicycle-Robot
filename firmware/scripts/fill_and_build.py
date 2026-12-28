@@ -270,7 +270,10 @@ def try_out(chip_image: bytes, values: dict[str, int], library: Path, robot_is=N
     chip.power_on()
     if not PLANT:
         PLANT.append(fwcore.Firmware(library).lib)  # once
-    world = worlds.World(worlds.parameters(0), roll=3.2, pitch=1.2, delay_ticks=values["IMU_DELAY_US"] / 5000, seed=3, lib=PLANT[0])
+    import motion  # 3.0.0: the robot's belt has a tension wheel (flight 6), the firmware is made for it and told nothing: the check's robot has that belt too
+    plant = worlds.parameters(0)
+    motion.tight(plant, 3, "tight")
+    world = worlds.World(plant, roll=3.2, pitch=1.2, delay_ticks=values["IMU_DELAY_US"] / 5000, seed=3, lib=PLANT[0])
     world.set(held=True)
     firmware = Firmware(chip)
     robot = (robot_is or MeasuredRobot)(firmware, world)

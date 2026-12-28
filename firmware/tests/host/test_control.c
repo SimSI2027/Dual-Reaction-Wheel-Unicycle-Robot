@@ -742,6 +742,9 @@ static void let_down(void)
 static int drive_swing(int period, int from, int ticks_long)
 {
     fresh();
+    settings_t slack = *settings_get(); /* 3.0.0: the rule is for a belt with slack (told 8.5 counts, as 2.9.4 had built in); a taut one holds its place more firmly */
+    slack.belt[BELT_SLACK] = 85;
+    CHECK(settings_apply(&slack));
     motors(MODE_RUNNING);
     int lo = 100000, hi = -100000;
     for (int k = 0; k < ticks_long; k++) {

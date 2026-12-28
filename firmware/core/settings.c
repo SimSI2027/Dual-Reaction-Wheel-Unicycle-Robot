@@ -22,8 +22,9 @@ static const gain_t GAIN[SETTINGS_GAINS] = {
     {20, 90, 60}, {10, 100, 20}, {0, 10, 10}, {10, 90, 90}, {5, 30, 25},
 };
 
-/* Page 6: the slack of the drive belt in 0.1 counts of its encoder (0: none, no take-up); the drive command's largest change a tick. */
-static const struct { uint16_t lo, hi, def; } BELT[SETTINGS_BELT] = {{0, 200, 85}, {250, 1000, 380}};
+/* Page 6: the slack of the drive belt in 0.1 counts of its encoder (0: none, no take-up); the drive command's largest change a tick.
+   3.0.0 (F19): 1.0 count, not 8.5: the belt has a tension wheel now (flight 6), and what is here is only where the law's own belief begins (CT-38). */
+static const struct { uint16_t lo, hi, def; } BELT[SETTINGS_BELT] = {{0, 200, 10}, {250, 1000, 380}};
 
 #define ZERO_ROLL_CD    300
 #define ZERO_PITCH_CD   100

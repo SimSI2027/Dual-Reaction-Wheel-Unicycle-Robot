@@ -11,7 +11,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define FW_VERSION          294u   /* 2.9.4, settings page 4. (One digit a part, and the app takes 200 to 299 for the open firmware.) */
+#define FW_VERSION          300u   /* 3.0.0, settings page 4. (One digit a part; the app takes 200 to 399 for the open firmware, and tells any of them from the
+                                      robot's own program, which shows no version there.) */
 #define TICK_HZ             200u   /* TM-1: one control step per 5 ms */
 #define TICKS_FROM_MS(ms)   ((uint32_t)(ms) / 5u)
 
@@ -105,9 +106,12 @@ typedef enum {
 /* SF-4 flywheel command at its limit. */
 #define SF4_TICKS             60
 /* SF-5 drive wheel. */
-#define SF5_FAST              40     /* above */
+/* 3.0.0 (the owner's approval, F19, 2026-12-28: "SF-5's drive wheel stop may rise from 25 to at most 45 counts a tick (for 100 ticks) and from 40 to at most
+   60 (for 10), so that it can drive up to about 0.5 m/s"): 38 and 55, where every version before had 25 and 40. Not the 45 and 60 he allows: the
+   drives are planned at 25 counts a tick now (control.c, DRIVE_FAST; faster ones fell in simulation), and a stop sits 13 above its plan as it did. */
+#define SF5_FAST              55     /* above */
 #define SF5_FAST_TICKS        10
-#define SF5_HIGH              25     /* above */
+#define SF5_HIGH              38     /* above */
 #define SF5_HIGH_TICKS        100
 #define SF5_CMD_TICKS         100
 /* Third clause (owner's decision Q29, 2026-12-16): the motor works hard and the body stays where it is. A weak motor in the air

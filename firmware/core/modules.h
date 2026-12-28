@@ -230,6 +230,7 @@ enum { NOTE_VARIANTS = 1, NOTE_BUMP = 2, NOTE_BACK = 3, NOTE_HEADING_LET_GO = 4,
        NOTE_FIT = 11,  /* 2.8.0: the sensor's misfit as learnt from its own turns (CT-26), told when it has moved by 0.1 per cent: a, b = 0.01 per cent of a turn
                             that was read as roll, as pitch, and no longer is */
        NOTE_LINK = 12,
+       NOTE_BELT = 14,   /* 3.0.0 (CT-38): what it has learnt of its drive, told when that has moved: a = 0.1 counts of slack in the belt, b = per cent of the model's friction */
        NOTE_SCALE = 13 }; /* 2.9.3 (CT-33): a run begins with the gyro's scale told: a, b = to the left and to the right, in steps of 1/4000 */ /* 2.9.1 (SF-6): the link was lost and is back: a = 0.1 s it was lost for, b = what was ended then (1 a turn, 2 a drive by
                             distance, 4 the way home, 8 a stick that was held). It stands where those ended */
 bool     fast_note(uint32_t tick, uint8_t what, uint8_t turn_variant, uint8_t drive_variant, int16_t a, int16_t b); /* false: no room, or off */

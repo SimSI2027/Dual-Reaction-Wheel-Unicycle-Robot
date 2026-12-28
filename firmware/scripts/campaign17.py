@@ -47,7 +47,8 @@ import campaign14  # noqa: E402
 TURNING, HOMING, BUMPED = 32, 16384, 4096
 DT = 0.005
 PATTERNS = {"laps": "Flight 4: out and back", "turns": "Flight 4: turns the same way", "half": "Flight 4: half and full turns", "wall": "Flight 4: the wall",
-            "fast": "Flight 4: out and back, fast", "square": "F14: a square", "eighths": "F17: eighth turns", "stand": "F14: a stand"}
+            "fast": "Flight 4: out and back, fast", "faster": "Flight 7: out and back, faster", "spinsl": "Flight 7: ten spins left", "spinsr": "Flight 7: ten spins right", "turns7": "Flight 7: turns the same way",
+            "pirouette": "Show: the pirouette", "eight": "Show: the eight", "dance": "Show: the dance", "square": "F14: a square", "eighths": "F17: eighth turns", "stand": "F14: a stand"}
 
 
 def wrapped(deg: float) -> float:
@@ -143,7 +144,8 @@ def one(job: tuple) -> dict:
             "catch": None if not begin else begin["drive travel"] * rule13.M * 100,
             "shake": [sum(v[0] for v in shake.values() if isinstance(v, list) and len(v) == 2 and not isinstance(v[0], list)),
                       sum(v[1] for v in shake.values() if isinstance(v, list) and len(v) == 2 and not isinstance(v[0], list))] if shake else [0, 0],
-            "fastest": float(np.abs(counts[:, :2]).max() / 20.0) if n else 0.0}
+            "fastest": float(np.abs(counts[:, :2]).max() / 20.0) if n else 0.0,
+            "top_ms": float(np.abs(np.convolve(counts[:, 2], np.ones(40) / 40.0, "valid")).max() * 200.0 * 6.652e-5) if n > 40 else 0.0}   # F19: the drive's fastest 0.2 s, m/s
 
 
 def three(values) -> list[float]:
@@ -182,7 +184,7 @@ def gathered(rows: list[dict]) -> dict:
             "last_lap_cm": three([x[0] for x in last]), "home_cm": three([r["home"][0] for r in whole]), "home_deg": three([r["home"][1] for r in whole]),
             "catch_cm": three(catch), "shake": [sum(r["shake"][0] for r in rows), sum(r["shake"][1] for r in rows)],
             "seconds": {name.split(": ")[-1]: float(np.median([r["seconds"] for r in whole if r["pattern"] == name])) for name in sorted({r["pattern"] for r in whole})},
-            "fastest": three([r["fastest"] for r in rows])}
+            "fastest": three([r["fastest"] for r in rows]), "top_ms": three([r.get("top_ms", 0.0) for r in rows])}
 
 
 def told(name: str, g: dict) -> None:
@@ -194,7 +196,7 @@ def told(name: str, g: dict) -> None:
               f" order to end {mid(g['drive_took'])} s; off its course while waiting {mid(g['off_waiting'])} deg; rolls back first {mid(g['back_cm'])} cm")
     if g["lap_beside_cm"][2]:
         print(f"     line (truth): beside it at a lap's end {mid(g['lap_beside_cm'])} cm, facing {mid(g['lap_faces_deg'])} deg off; the last lap {mid(g['last_lap_cm'])} cm")
-    print(f"     home (truth): {mid(g['home_cm'])} cm, {mid(g['home_deg'])} deg | catch {mid(g['catch_cm'])} cm | shake {100 * g['shake'][0] / max(1, g['shake'][1]):.1f} % | fastest wheel {mid(g['fastest'], 0)}")
+    print(f"     home (truth): {mid(g['home_cm'])} cm, {mid(g['home_deg'])} deg | catch {mid(g['catch_cm'])} cm | shake {100 * g['shake'][0] / max(1, g['shake'][1]):.1f} % | fastest wheel {mid(g['fastest'], 0)} | top speed {mid(g['top_ms'], 2)} m/s")
     for size, t in g["turns"].items():
         print(f"     turn {size:3d} ({t['n']}): error when over {mid(t['error'])} deg, 0.5 s later {mid(t['later'])}, within 1 deg {share(t['within_1'])}; took {mid(t['took'])} s;"
               f" wheel moved {mid(t['moved_cm'])} cm; A+B left {mid(t['left'], 0)}; one movement {share(t['one'])}; clean {share(t['clean'])}; beyond {mid(t['beyond'])} deg"

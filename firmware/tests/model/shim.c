@@ -72,6 +72,19 @@ void sim_sensor_known(double roll, double pitch)
     attitude_configure(&told);
 }
 
+/* F19: page 6's slack of the drive belt, in 0.1 counts, as if the app had written it (RAM). From 3.0.0 on the built-in value is 1.0 count, for the belt with
+   its tension wheel; scenario.play tells 8.5 for a plant whose belt is slack, so that the tests made on the belt as it was until flight 6 still meet the
+   firmware that was made for it. An older firmware has 8.5 built in and is told nothing here. */
+void sim_belt(int tenths);
+void sim_belt(int tenths)
+{
+#if FW_VERSION >= 300u
+    ((settings_t *)settings_get())->belt[BELT_SLACK] = (uint16_t)tenths;
+#else
+    (void)tenths;
+#endif
+}
+
 /* A power-on with everything healthy and an empty EEPROM. */
 void sim_power_on(void)
 {
