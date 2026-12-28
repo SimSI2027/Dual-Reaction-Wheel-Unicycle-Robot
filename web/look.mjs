@@ -19,7 +19,7 @@ let [, , address, pictures, part] = process.argv;
 if (pictures === '-') pictures = undefined;
 if (!part || part === 'app' || part === 'demo') {
   // The parts do not depend on each other, each with a browser of its own: up to five side by side on a PC, one after the other on a build server, which has no graphics card.
-  const parts = ['demo:versions', 'app:pages', 'app:desk', 'demo:room', 'demo:two', 'app:phone', 'app:fly', 'app:tools', 'app:shows'].filter(name => !part || name.startsWith(part)), pressed = new Set();
+  const parts = ['demo:versions', 'app:pages', 'app:desk', 'demo:room', 'demo:two', 'app:phone', 'app:fly', 'app:gyro', 'app:tools', 'app:shows'].filter(name => !part || name.startsWith(part)), pressed = new Set();
   const one = name => new Promise(done => {
     const began = Date.now();
     const child = spawn(process.execPath, [fileURLToPath(import.meta.url), address || '-', pictures ?? '-', name], { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -325,14 +325,14 @@ const appPage = async () => {
   // 7. Recordings: every run of the data pack plays; flight 2 with its wall.
   await click('.pane a[data-page="recordings"]');
   const runs = await app('app.runs.map(r => r.id)');
-  check(runs.includes('f2-wall') && runs.includes('f2-roam') && runs.filter(r => r.startsWith('f4-')).length === 6 && runs.length === 16, `${runs.length} recordings are there: flight 4's six runs, flight 2's four and six older ones`);
+  check(runs.includes('f2-wall') && runs.includes('f2-roam') && runs.filter(r => r.startsWith('f5-')).length === 5 && runs.filter(r => r.startsWith('f4-')).length === 6 && runs.length === 21, `${runs.length} recordings are there: flight 5's five runs, flight 4's six, flight 2's four and six older ones`);
   for (const run of runs) {
     check(await click(`.record[data-run="${run}"] button`) && await until(`app.replay?.spec.id === "${run}"`, 10), `the run "${run}" can be replayed`);
     await app('app.replay.seek(app.replay.spec.on[1] - 1.5)');
     await wait(0.6);
     check(await app('Number.isFinite(app.replay.turnsNow()[0]) && app.replay.index > 0'), 'and plays');
     const slots = await page('[...document.querySelectorAll("#box-slots button")].map(b => b.textContent)');
-    if (run.startsWith('f4-')) {
+    if (/^f[45]-/.test(run)) {
       let drawnSlots = 0;
       for (let i = 0; i < slots.length; i++) if (await click(`#box-slots button:nth-child(${i + 1})`) && await page('/[1-9]\\d+ records/.test(document.getElementById("box-text").textContent)')) drawnSlots++;
       check(slots.length >= 3 && drawnSlots === slots.length, `its black box shows ${slots.join(', ')}`);
@@ -381,10 +381,18 @@ const appPage = async () => {
   const points = await page('document.querySelectorAll("#arm-confirm input").length');
   let early = false;
   for (let i = 1; i <= points; i++) { early ||= !await page('document.getElementById("arm-ok").disabled'); await click(`#arm-confirm label:nth-child(${i}) input`); }
-  check(points === 7 && !early && await until('!document.getElementById("arm-ok").disabled', 3), `it can be armed only once all ${points} points are confirmed, the lost link's two among them`);
+  check(points === 6 && !early && await until('!document.getElementById("arm-ok").disabled', 3), `it can be armed only once all ${points} points are confirmed`);
   check(await click('#arm-ok') && await app('app.session.flight !== null'), 'and then the flight begins');
   const since = await app('app.session.flight.since');       // the hands held it until then, and its sensor went on: another moment is another flight
-  check(await until('app.session.phase === "running" && app.session.pattern !== null', 30), `the simulated owner arms, stands it up and lets go: "${await app('app.session.said.at(-1)?.text')}"`);
+  check(await until('app.session.gyro !== null', 20) && await app('!app.robot.running && !app.session.armed') && await page('document.getElementById("gyro-hands").hidden && !document.getElementById("gyro-dial").hasAttribute("hidden")'),
+    'first the gyro is calibrated: motors off, not armed, and the simulated owner turns the robot at the wall');
+  await until('Math.abs(app.session.turnedByHand) > 400', 40);
+  await page('document.getElementById("gyro-dock").scrollIntoView({ block: "center" })');
+  await wait(0.4);
+  await picture('app-flight-calibration-dark');
+  await skip(200, 'app.session.flight.calibrates === null');
+  check(await app('app.session.told !== null && Math.abs(app.session.told[0] / 40 - 1.4) < 0.15 && Math.abs(app.session.told[1] / 40 - 1.4) < 0.15'), `the robot is told what was found: "${await app('app.session.gyroNote')}"`);
+  check(await until('app.session.phase === "running" && app.session.pattern !== null', 60), `the simulated owner arms, stands it up and lets go: "${await app('app.session.said.at(-1)?.text')}"`);
   check(await app('!document.getElementById("end-flight").hidden && !app.session.letGo()'), 'in a flight the visitor cannot let go, and "End the flight" is there');
   await picture('app-flight-dark');
   await click('#fast');
@@ -392,12 +400,7 @@ const appPage = async () => {
   const fps = await page('new Promise(done => { let n = 0; const began = performance.now(); const count = () => { n++; performance.now() - began < 2000 ? requestAnimationFrame(count) : done(n / 2); }; count(); })');
   console.log(`     ${fps.toFixed(0)} pictures a second here, four times faster than real time`);
   await click('#fast');
-  await skip(200, 'app.session.flight.at === 1 && app.session.phase === "running"');
-  for (let i = 0; i < 400 && !await app('app.session.gap !== null && app.session.clock - app.session.gap.since > 2'); i++) await app('app.skip(0.5)');
-  await wait(0.4);
-  check(await app('app.session.gap !== null && app.robot.running') && /No readings/.test(await page('document.querySelector(".health-text").textContent')), 'in "the link" the app drops its own link, the robot balances on, and the page says that no reading arrives');
-  await picture('app-flight-link-dark');
-  await skip(500, 'app.session.flight.at >= 2 && app.session.phase === "running" && app.session.pattern?.at >= 6');
+  await skip(500, 'app.session.flight.at >= 1 && app.session.phase === "running" && app.session.pattern?.at >= 6');
   await wait(0.5);
   await picture('app-flight-laps-dark');
   await page('document.getElementById("run-panel").scrollIntoView({ block: "center" })');
@@ -405,9 +408,9 @@ const appPage = async () => {
   await picture('app-flight-run-dark');
   check(await skip(900, 'app.session.flight === null'), `the flight comes to its end: "${await app('app.session.flightNote')}"`);
   const flown = await app('({ note: app.session.flightNote, said: app.session.said.map(s => s.text), ends: app.session.journal.filter(e => /stopped it|refused|Come home$/.test(e.title)).map(e => e.title + ": " + e.detail) })');
-  const drops = await app('app.session.journal.filter(e => e.title === "The app drops its own link").length');
-  check(/4 of 4 runs whole/.test(flown.note) && drops === 4, `all four runs are whole, and the app dropped its link ${drops} times`);
-  check(/its list is flown/.test(flown.note) && flown.said.at(-1) === 'The flight is flown.', `with the app's own words: "${flown.said.slice(-3).join('" "')}"`);
+  const agrees = await app('app.session.journal.filter(e => e.title === "The day\'s two calibrations agree").length');
+  check(/4 of 4 runs whole/.test(flown.note) && agrees === 1, `all four runs are whole, and the day's two calibrations agree: "${await app('app.session.gyroNote')}"`);
+  check(/its list is flown/.test(flown.note) && /The flight is flown\.$/.test(flown.said.at(-1)), `with the app's own words: "${flown.said.slice(-3).join('" "')}"`);
   await wait(0.5);
   await picture('app-flight-flown-dark');
   {
@@ -422,6 +425,35 @@ const appPage = async () => {
   }
   check(await click('#fly') && await page('document.getElementById("arm-dialog").open') && await click('#arm-all') && await click('#arm-ok'), 'the second flight of the day asks for the checklist only');
   check(await until('!document.getElementById("end-flight").hidden', 3) && await click('#end-flight') && await app('app.session.flight === null'), '"End the flight" ends a flight');
+
+  }
+  if (part === 'app:gyro') {
+  // 8a. The gyro's calibration by the visitor's own hand: by the buttons, with two turns for three, and by dragging the robot round.
+  await open('?seed=31');
+  check(await click('#gyro') && await until('app.session.gyro !== null && !document.getElementById("gyro-hands").hidden', 3) && await app('!app.robot.running'), '"Calibrate the gyro at a wall" begins, with the motors off');
+  await skip(20, 'app.session.gyro.calibration.text.includes("left")');
+  await click('#gyro-two');
+  check(await skip(60, 'app.session.said.some(s => /^That was 2 turns, not three\\. Again\\./.test(s.text))'), `two turns for three: "${await app('app.session.said.findLast(s => /not three/.test(s.text))?.text')}"`);
+  await skip(20, 'app.session.gyro.calibration.stage === "left"');
+  await click('#gyro-left');
+  check(await skip(60, 'app.session.gyro.calibration.stage === "right"'), 'three to the left are taken');
+  // the right half by the mouse: three times round the dial, and let go at the wall
+  await page('document.getElementById("gyro-dial").scrollIntoView({ block: "center" })');
+  await wait(0.3);
+  const at = await page('(() => { const b = document.getElementById("gyro-dial").getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, r: b.width * 0.3 }; })()');
+  const mouse = (type, turned) => send('Input.dispatchMouseEvent', { type, x: at.x + at.r * Math.sin(turned * Math.PI / 180), y: at.y - at.r * Math.cos(turned * Math.PI / 180), button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+  await mouse('mousePressed', 0);
+  for (let turned = 0; turned <= 1080; turned += 20) { await mouse('mouseMoved', turned); if (turned === 540) await picture('app-calibration-dark'); }
+  await mouse('mouseReleased', 1080);
+  check(await app('Math.abs(app.session.turnedByHand - 720) < 0.01'), 'dragged round by the mouse it goes three turns to the right, and is set flat against the wall again');
+  await skip(60, 'app.session.gyro === null');
+  check(await app('app.session.told !== null && app.session.told.every(v => Math.abs(v / 40 - 1.4) < 0.15)'), `and that is the scale: "${await app('app.session.gyroNote')}"`);
+  await wait(0.4);
+  await fits('the calibration');
+  check(await click('#gyro') && await app('app.session.gyro !== null') && await click('#gyro') && await app('app.session.gyro === null'), 'a calibration can be ended');
+  await click('.pane a[data-page="firmware"]');
+  check(await click('[data-version="2.9.2"]') && await until('app.session.version === "2.9.2"', 10) && await click('.pane a[data-page="drive"]') && await until('document.getElementById("gyro").disabled', 3) && await until('/does not take/.test(document.getElementById("gyro-text").textContent)', 3),
+    'with 2.9.2 it is not offered, and the page says why');
 
   }
   if (part === 'app:shows') {

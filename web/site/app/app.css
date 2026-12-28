@@ -174,6 +174,10 @@ kbd.held { background: var(--key-active); color: var(--key-active-text); border-
 .home-dock { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; }
 .home-dock p { margin-top: 8px; max-width: 520px; }
 .home-map { width: 132px; height: 132px; flex: none; }
+.gyro-dial { width: 132px; height: 132px; flex: none; cursor: grab; touch-action: none; }
+.gyro-dial:active { cursor: grabbing; }
+.gyro-dial .wall { fill: var(--text-3); } .gyro-dial .reach { fill: transparent; stroke: var(--chart-grid); } .gyro-dial .body { fill: var(--chart-wheel); }
+.gyro-dial .way { fill: none; stroke: var(--text-2); stroke-width: 2; } .gyro-dial .axle { fill: var(--text-2); }
 .said { font: 600 20px/28px var(--font); margin: 0 0 4px; }
 .stop-card { display: flex; gap: 16px; align-items: center; }
 .arm-line { display: flex; align-items: center; gap: 10px; }

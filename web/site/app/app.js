@@ -224,6 +224,16 @@ async function main() {
   each('#turns [data-turn]', button => button.addEventListener('click', () => { if (live()) session.turnBy(Number(button.dataset.turn)); }));
   $('end-turn').addEventListener('click', () => { if (live() && session.running) { session.call('endTurn'); session.log('info', 'End the turn', 'it stays where it is now'); } });
   $('come-home').addEventListener('click', () => { if (live()) session.comeHome(); });
+  // The gyro's calibration at a wall: the visitor's hand turns the robot, by the mouse or by a button.
+  $('gyro').addEventListener('click', () => { if (!live()) return; if (session.gyro) session.endCalibration('button'); else session.calibrate(); });
+  for (const [id, turns] of [['gyro-left', 3], ['gyro-right', -3], ['gyro-two', 2]]) $(id).addEventListener('click', () => { if (live() && !session.flight) session.turnByHand(360 * turns, 4 * Math.abs(turns)); });
+  {
+    const dial = $('gyro-dial'), angle = event => { const box = dial.getBoundingClientRect(); return Math.atan2(event.clientY - box.top - box.height / 2, event.clientX - box.left - box.width / 2) / (Math.PI / 180); };
+    let last = null;
+    dial.addEventListener('pointerdown', event => { if (!live() || session.flight) return; event.preventDefault(); dial.setPointerCapture(event.pointerId); last = angle(event); });
+    dial.addEventListener('pointermove', event => { if (last === null) return; const now = angle(event); session.drag(-(((now - last + 540) % 360) - 180)); last = now; });
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) dial.addEventListener(name, () => { if (last !== null) { last = null; session.setFlat(); } });
+  }
   // "Fly the day": the day's sentence, once a day; the arming checklist, once a flight; then it runs itself.
   $('fly').addEventListener('click', () => { if (!live()) return; if (session.approved !== sentenceFor(new Date())) askDay(); else askArm(true); });
   const dayDialog = $('day-dialog'), armDialog = $('arm-dialog'), dayText = $('day-text');
@@ -241,7 +251,7 @@ async function main() {
   let forFlight = false, ticks = [];
   const askArm = flight => {
     forFlight = flight;
-    const points = [...day.checklist, ...(session.holds ? [day.lostLink, ...(flight ? [day.droppedLink] : [])] : [])];
+    const points = [...day.checklist, ...(session.holds ? [day.lostLink] : [])];
     say($('arm-intro'), 'Confirm each point, as if you stood next to the robot. In the Windows app the owner does this at the real one.');
     ticks = points.map(text => { const label = document.createElement('label'), box = Object.assign(document.createElement('input'), { type: 'checkbox' }); label.append(box, Object.assign(document.createElement('span'), { textContent: text })); box.addEventListener('change', armable); return [label, box]; });
     $('arm-confirm').replaceChildren(...ticks.map(([label]) => label));
@@ -489,8 +499,8 @@ async function main() {
     const id = session.version;
     each('[data-running]', e => { e.textContent = id; });
     each('[data-version]', b => { const on = b.dataset.version === id; b.disabled = on; say(b, on ? 'It is on' : 'Put it on'); });
-    const lacks = [[has(id, '2.9.1'), 'holding its place without a link'], [has(id, '2.7.0'), 'driving by distance, so no shows'], [has(id, '2.5.0'), 'coming home'], [has(id, '2.2.0'), 'a start from a tilt']].filter(([ok]) => !ok).map(([, what]) => what);
-    say($('fw-note'), lacks.length ? `It has not learnt yet: ${lacks.join('; ')}. "Fly the day" needs 2.9.1.` : 'It has everything this page can ask for.');
+    const lacks = [[has(id, '2.9.3'), 'its gyro\'s scale, so no calibration and no flight day'], [has(id, '2.9.1'), 'holding its place without a link'], [has(id, '2.7.0'), 'driving by distance, so no shows'], [has(id, '2.5.0'), 'coming home'], [has(id, '2.2.0'), 'a start from a tilt']].filter(([ok]) => !ok).map(([, what]) => what);
+    say($('fw-note'), lacks.length ? `It has not learnt yet: ${lacks.join('; ')}.` : 'It has everything this page can ask for.');
   };
   running();
 
@@ -643,6 +653,17 @@ async function main() {
       : session.note?.what === 12 && running ? `The robot says: ${session.note.words}` : 'In a run: take the Bluetooth link away and see what it does without one.');
     say($('home-text'), session.homeText ?? 'In a run: it turns towards the place the hands let it go in, drives there and turns to the direction it began in.');
     drawHome($('home-map'), look, replay ? null : session.home, homing);
+    const gyro = replay ? null : session.gyro, turned = session.turnedByHand;
+    say($('gyro-text'), session.gyroText);
+    $('gyro').textContent = gyro ? 'End the calibration' : 'Calibrate the gyro at a wall';
+    $('gyro').disabled = !!replay || !!flight || (!gyro && session.whyNoCalibration !== null);
+    $('gyro-hands').hidden = !gyro || !!flight;
+    $('gyro-dial').toggleAttribute('hidden', !gyro);
+    $('gyro-turned').hidden = !gyro;
+    if (gyro) {
+      $('gyro-robot').setAttribute('transform', `rotate(${(-turned).toFixed(1)})`);
+      say($('gyro-turned'), `Turned by hand: ${(Math.abs(turned) / 360).toFixed(2)} turns${Math.abs(turned) > 4 ? turned > 0 ? ' to the left' : ' to the right' : ''}. ${flight ? 'The simulated owner turns it.' : 'Drag the robot round, or press a button. Let go near the wall and its side sits flat.'}`);
+    }
     $('fly').hidden = !!flight;
     $('fly').disabled = !!replay;
     $('end-flight').hidden = !flight;

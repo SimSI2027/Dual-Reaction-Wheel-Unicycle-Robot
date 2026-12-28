@@ -142,7 +142,7 @@
           <p class="caption" id="flight-text"></p>
           <p class="caption" id="pattern-text"></p>
         </div>
-        <p class="caption sim-note"><span class="pill demo">Simulation</span> <span>These buttons are your hands. "Fly the day" flies what the Windows app will fly on flight 5: four runs in the owner's room rebuilt, with a simulated owner at the robot. In the second the app drops its own link, four times.</span>
+        <p class="caption sim-note"><span class="pill demo">Simulation</span> <span>These buttons are your hands. "Fly the day" flies what the Windows app will fly on flight 6: the calibration of the gyro at a wall, four runs in the owner's room rebuilt, and the calibration once more, with a simulated owner at the robot.</span>
           <label class="switch"><input type="checkbox" id="voice" role="switch"><span class="track"></span> Say it aloud</label>
           <label class="inline"><input type="checkbox" id="fast"> Time 4× faster</label></p>
       </div>
@@ -205,6 +205,19 @@
             <p class="caption" id="home-text" role="status">In a run: it turns towards the place the hands let it go in, drives there and turns to the direction it began in.</p>
           </div>
           <canvas id="home-map" class="home-map" width="132" height="132" role="img" aria-label="The robot and its home, seen from above, as the robot counts them"></canvas>
+        </div>
+        <hr>
+        <div class="home-dock" id="gyro-dock">
+          <div>
+            <button type="button" id="gyro" title="Motors off: turn the robot by hand, three full turns to the left and three to the right, from a wall and back to it">Calibrate the gyro at a wall</button>
+            <span class="row" id="gyro-hands" hidden><button type="button" id="gyro-left">3 turns left</button><button type="button" id="gyro-right">3 turns right</button><button type="button" id="gyro-two">2 turns left</button></span>
+            <p class="caption" id="gyro-text" role="status"></p>
+            <p class="caption" id="gyro-turned" hidden></p>
+          </div>
+          <svg id="gyro-dial" class="gyro-dial" viewBox="-66 -66 132 132" role="img" aria-label="The robot at the wall, seen from above: drag it round" hidden>
+            <rect x="-60" y="-62" width="120" height="8" rx="2" class="wall"/><circle r="50" class="reach"/>
+            <g id="gyro-robot"><rect x="-26" y="-50" width="52" height="30" rx="5" class="body"/><path d="M0 -14 v26 m-7 -8 l7 8 l7 -8" class="way"/><circle r="3" class="axle"/></g>
+          </svg>
         </div>
         <hr>
         <p class="caption">Flight patterns: "Fly the day" is at the top of this page. As in the Windows app, one typed sentence approves the day, and the arming checklist is confirmed once.</p>

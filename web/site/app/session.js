@@ -4,6 +4,7 @@
 // and nothing moves the body but the firmware's own motor commands, the room's walls and a push that is asked for.
 // The app's rules are taken from its sources (app/src/BalanceControl.Core/Safety): SafetyController.Pattern.cs, .Flight.cs, .Home.cs, .Distance.cs, .Gap.cs, TestPattern.cs; the room and
 // the order of a step from the firmware's own rehearsal of flight 3 (firmware/scripts/room.py, firmware/tests/model/scenario.py). No window is needed: node plays it too.
+import { AGREES, GyroCalibration, WORDS, percent, scaleText } from './gyro.js';
 import { COUNTS, DIRECTIONS, FLAGS, REASONS, ROLLS, STEP, UNIT } from '../robot.js';
 
 const DEG = Math.PI / 180;
@@ -33,19 +34,23 @@ export const has = (version, least) => version.localeCompare(least, undefined, {
 /** What a firmware adds to the app's reaction wheel limits: 20 from 2.9.2 on, whose own stops are 110, 120 and 130 (UnicycleFirmware.MoreRoom; the owner's decision of 2026-12-27). */
 export const roomOf = version => (has(version, '2.9.2') ? 20 : 0);
 
-// ---- the patterns of flight 5, step for step as TestPattern.cs has them: protocol/flight-patterns.json holds both to the same steps (web/check.mjs) ------------
+/** What the simulated gyro makes of a turn: it reads so much too little, and creeps so many degrees a second (as the Windows app's simulator has them). */
+export const GYRO = { misses: 0.014, creeps: 0.004, shakes: 0.01 };
+const FAST = 8;                          // steps between two readings of a calibration: 25 a second, as over Bluetooth
+
+// ---- the patterns of flight 6, step for step as TestPattern.cs has them: protocol/flight-patterns.json holds both to the same steps (web/check.mjs) ------------
 export const QUARTER = ROLLS / 4;        // metres in a quarter turn of the drive wheel: what "drive by distance" counts in
 const stand = s => ({ stand: s }), laws = (t, d) => ({ law: (t << 4) | d }), turn = deg => ({ turn: deg }), dist = quarters => ({ dist: quarters });
 /** In this step the app closes its own Bluetooth link once, for so many seconds, and sends nothing meanwhile. */
 const away = (step, seconds) => ({ ...step, away: seconds });
 const HOME = { home: 1 }, LEG = 16;
 const lap = way => [dist(LEG), stand(2), turn(180 * way), dist(LEG), stand(2), turn(-180 * way)];
-const turnsTheSameWay = [stand(6), laws(1, 1), ...Array(8).fill(turn(90)), ...Array(8).fill(turn(-90)), HOME, stand(5)];
+const sixteen = deg => [stand(6), laws(1, 1), ...Array(8).fill(turn(deg)), ...Array(8).fill(turn(-deg)), HOME, stand(5)];
 export const FLIGHT_DAY = [
-  { name: 'Flight 5: turns the same way', steps: turnsTheSameWay },
-  { name: 'Flight 5: the link', steps: [stand(10), laws(1, 1), away(stand(4), 5), away(dist(LEG), 8), stand(2), away(turn(90), 5), stand(2), away(HOME, 5), stand(5)] },
-  { name: 'Flight 5: out and back', steps: [stand(6), laws(1, 1), ...[1, -1, 1, -1, 1, -1].flatMap(lap), HOME, stand(5)] },
-  { name: 'Flight 5: turns the same way, once more', steps: turnsTheSameWay },
+  { name: 'Flight 6: turns the same way', steps: sixteen(90) },
+  { name: 'Flight 6: out and back', steps: [stand(6), laws(1, 1), ...[1, -1, 1, -1, 1, -1].flatMap(lap), HOME, stand(5)] },
+  { name: 'Flight 6: eighth turns', steps: sixteen(45) },
+  { name: 'Flight 6: half and full turns', steps: [stand(6), laws(1, 1), ...[180, -180, 360, -360, 180, -180, 360, -360].map(turn), HOME, stand(5)] },
 ];
 /** What the day is approved with, typed once; it holds for that day (TestPattern.ApprovalFor). */
 export const APPROVAL = 'I approve the flight day for';
@@ -89,7 +94,7 @@ class Ring {
 
 export class Session {
   /** robot: ../robot.js's Robot with today's firmware. random: 0 to 1, for the hands. */
-  constructor(robot, random = Math.random, version = '2.9.2') {
+  constructor(robot, random = Math.random, version = '2.9.4') {
     this.robot = robot;
     this.version = version;              // the firmware that runs in it: what the app may ask of it
     this.volts = BATTERY.full;
@@ -124,6 +129,7 @@ export class Session {
   attach(robot, version = this.version) {
     this.robot = robot;
     this.version = version;
+    robot.misses(GYRO.misses);
     robot.sent = (name, bytes) => this.framed(name, bytes);
   }
 
@@ -161,8 +167,11 @@ export class Session {
     robot.powerOn(++this.seed, tilt);
     robot.charge(this.volts);
     this.tilt = tilt;
+    this.turnedByHand = 0;               // degrees the hands turned it about its axle's upright, for the calibration: the simulation's truth
+    this.spun = null;
     for (let i = 0; i < HANDS / STEP; i++) robot.step();
     this.pre = false;
+    this.tellScale();
     robot.turns = [0, 0, 0];
     this.began = robot.steps;
     this.phase = 'held';                 // held, asked (the start is sent, the hands still hold), running, down
@@ -212,11 +221,11 @@ export class Session {
   get heard() { return this.series.t.count ? [this.series.roll.last, this.series.pitch.last] : this.lean; }
   get wheels() { const { a, b, drive } = this.series; return [mean(a), mean(b), mean(drive)]; }
   /** Where the wheel truly stands and faces in the room: m ahead and m to the left of the room's middle, degrees to the left. */
-  get place() { return { x: this.at[0], y: this.at[1], faces: this.robot.view[2] - this.yaw0 + this.heading0 }; }
+  get place() { return { x: this.at[0], y: this.at[1], faces: this.robot.view[2] - this.yaw0 + this.heading0 + this.turnedByHand }; }
 
   /** The visitor's button "Let go": the start is asked for; the hands open once the motors are on. */
   letGo(hands = false) {
-    if (this.phase !== 'held' || (this.flight && !hands)) return false;   // in a flight the simulated owner's hands do it
+    if (this.phase !== 'held' || this.gyro || (this.flight && !hands)) return false;   // in a flight the simulated owner's hands do it
     const why = this.blocked;
     if (why) { this.outcome = null; this.patternNote = why; this.log('warn', 'Not started', why); return false; }
     this.armed = true;
@@ -330,6 +339,7 @@ export class Session {
 
   /** The visitor's stop: Space, Esc or STOP. */
   stopByOwner(source) {
+    if (this.gyro && !this.flight) { this.endCalibration(source); return; }
     const flight = this.flight, inRun = this.phase === 'running' || this.phase === 'asked';
     this.stop('owner', source, `${source}.`);
     if (!flight) return;
@@ -687,7 +697,7 @@ export class Session {
   /** The one click. Says why when it cannot start. confirmed: the visitor went through the arming checklist; else the simulated owner does. */
   beginFlight({ confirmed = false, today = new Date() } = {}) {
     const gate = this.flight ? 'a flight is on already.' : this.approved !== sentenceFor(today) ? 'the day\'s sentence has not been typed today.'
-      : !this.holds ? 'the app drops its own link in "the link": only open firmware 2.9.1 or later holds its place without one.' : this.blocked ? `${this.blocked[0].toLowerCase()}${this.blocked.slice(1)}` : this.phase === 'running' || this.phase === 'asked' ? 'a run is on. End it with the Space key, lay the robot down, then click again.' : null;
+      : !this.takesScale ? 'the day begins with the calibration of the gyro: it needs open firmware 2.9.3 or later.' : this.gyro ? 'a calibration of the gyro is on.' : this.blocked ? `${this.blocked[0].toLowerCase()}${this.blocked.slice(1)}` : this.phase === 'running' || this.phase === 'asked' ? 'a run is on. End it with the Space key, lay the robot down, then click again.' : null;
     if (gate) {
       const message = `The flight cannot start: ${gate}`;
       this.flightNote = message;
@@ -696,7 +706,7 @@ export class Session {
       return message;
     }
     const list = FLIGHT_DAY;
-    this.flight = { list, at: 0, refusals: 0, whole: 0, broke: 0, armed: false, waits: false, why: null, since: this.clock };
+    this.flight = { list, at: 0, refusals: 0, whole: 0, broke: 0, armed: false, waits: false, why: null, since: this.clock, calibrates: 'first', first: null };
     this.flightNote = null;
     this.armed = false;                  // the flight arms by itself from here on
     this.log('warn', 'Flight ON: it runs itself', `${list.length} runs: ${list.map(p => p.name).join('; ')}. A run that breaks off is not flown again. Space ends it.`);
@@ -706,8 +716,8 @@ export class Session {
       f.armed = true;
       this.armed = true;
       this.log('warn', 'Armed: supervised verification', `the checklist was confirmed by ${confirmed ? 'the visitor' : 'the simulated owner'}; it stands for every run of the flight`);
-      this.say(`${f.list[f.at].name}. Stand it up and let go.`);
-      this.ownerStandsItUp();
+      this.armed = false;                // the calibration needs the motors off and the robot not armed; the app arms again for the first run
+      this.beginCalibration('before the flight\'s first run');
     };
     if (confirmed) armed(); else this.hand('confirms the arming checklist, once', 1.5, armed);
     return null;
@@ -718,6 +728,7 @@ export class Session {
     if (!f) return;
     this.flightNote = `The flight ended (${why}): ${f.whole} of ${f.list.length} runs whole${f.broke ? `, ${f.broke} broke off` : ''}.`;
     this.flight = null;
+    this.gyro = null;
     this.hands.next = null;
     this.hands.note = '';
     this.log('warn', 'Flight off', this.flightNote);
@@ -731,7 +742,7 @@ export class Session {
       if (++f.refusals >= 5) { this.endFlight('the robot refused the start five times'); this.say('The robot refuses the start. The flight is off.'); return; }
       reason = 'refused';
     } else { f.broke++; Object.assign(f, { at: f.at + 1, refusals: 0 }); }        // the owner's decision for flight 4: a run that breaks off is not flown again
-    if (f.at >= f.list.length) { this.endFlight('its list is flown'); this.say('The flight is flown.'); return; }
+    if (f.at >= f.list.length) { f.calibrates = 'last'; f.waits = true; this.say(reason === 'done' ? 'Whole. Now the calibration once more.' : 'That run broke off. Now the calibration once more.'); return; }
     f.waits = true;
     this.say(reason === 'done' ? `Whole. Next: ${f.list[f.at].name}.` : reason === 'refused' ? 'Not started. Again.' : `That run broke off. Next: ${f.list[f.at].name}.`);
   }
@@ -744,6 +755,7 @@ export class Session {
     f.why = this.robot.running ? 'the stop to be confirmed' : !lies ? 'the robot to lie down' : !still ? 'its wheels to stand still' : null;
     if (f.why) return;
     f.waits = false;
+    if (f.calibrates === 'last') { this.beginCalibration('after the flight\'s last run'); return; }
     this.armed = true;
     this.log('warn', 'Armed again (the flight)', `run ${f.at + 1} of ${f.list.length}: ${f.list[f.at].name}; the checklist confirmed at the flight's first arming stands`);
     this.say('Stand it up.');
@@ -754,7 +766,115 @@ export class Session {
     const f = this.flight;
     if (!f) return this.flightNote;
     if (!f.armed) return `The flight is on: ${f.list.length} runs. Arm once, with the checklist; then it runs itself. Space stops a run and ends the flight.`;
+    if (f.calibrates) return `Flight: the calibration of the gyro, ${f.calibrates === 'first' ? 'before the first run' : 'after the last run'}. Esc or "End the flight" ends it.`;
     return `Flight: run ${f.at + 1} of ${f.list.length}, ${f.list[f.at].name}.${f.waits && f.why ? ` Waiting for: ${f.why}.` : ''} ${this.armed ? 'Space stops the run and ends the flight.' : 'Esc or "End the flight" ends it; Space only does once the robot is armed.'}`;
+  }
+
+  // ---- the calibration of the gyro at a wall (SafetyController.Gyro.cs, GyroCalibration.cs) -------------------------------------------------------------------
+  get takesScale() { return has(this.version, '2.9.3'); }
+
+  /** The scale the last calibration found, told once after each switch-on: motors off, not armed. */
+  tellScale() {
+    this.told = null;
+    if (!this.scale || !this.takesScale) return;
+    this.robot.scale(...this.scale);
+    this.told = this.scale;
+    for (let i = 0; i < 4; i++) this.robot.step();
+  }
+
+  /** Why a calibration would not begin now; null when it would. */
+  get whyNoCalibration() {
+    return !this.takesScale ? `Open firmware ${this.version} does not take the gyro's scale: 2.9.3 was the first.` : this.flight ? 'The flight calibrates by itself.' : this.gyro ? 'A calibration of the gyro is on.'
+      : this.running || this.phase === 'asked' ? 'Stop it first: a calibration needs the motors off.' : null;
+  }
+
+  calibrate() {
+    const why = this.whyNoCalibration;
+    if (why) return why;
+    this.beginCalibration('the visitor');
+    return null;
+  }
+
+  beginCalibration(source) {
+    if (!this.robot.powered) this.power(true);
+    this.standUp([0, 0]);                // the hands hold it upright, one side at the wall
+    this.armed = false;
+    this.gyro = { calibration: new GyroCalibration(this.told ?? [0, 0]), since: this.robot.steps };
+    this.gyroNote = null;
+    this.log('warn', 'Calibration of the gyro begun', `${source}; motors off, not armed; measured with ${this.told ? scaleText(this.told) : 'no scale told'}`);
+    this.say(`The gyro's calibration. ${WORDS.wall}`);
+  }
+
+  /** Hands turn it: by so many degrees, over so many seconds, plus to the left. */
+  turnByHand(degrees, seconds) { if (this.gyro) this.spun = { from: this.turnedByHand, by: degrees, since: this.clock, seconds }; }
+
+  /** The visitor's hand, by the mouse: a little further. */
+  drag(degrees) { if (this.gyro && !this.flight) { this.spun = null; this.turnedByHand += degrees; } }
+
+  /** The visitor lets the robot go: near the wall its flat side squares itself. */
+  setFlat() {
+    const near = Math.round(this.turnedByHand / 360) * 360;
+    if (this.gyro && !this.flight && !this.spun && Math.abs(this.turnedByHand - near) < 25) this.turnedByHand = near;
+  }
+
+  endCalibration(source) { if (this.gyro) this.calibrated(this.gyro.calibration.giveUp(`Ended (${source}).`)); }
+
+  tendCalibration() {
+    const { gyro, robot } = this;
+    if (!gyro) return;
+    if (this.spun) {
+      const { from, by, since, seconds } = this.spun, part = Math.min(1, (this.clock - since) / seconds);
+      this.turnedByHand = from + by * (part * part * (3 - 2 * part));      // hands begin and end gently
+      if (part >= 1) this.spun = null;
+    }
+    const steps = robot.steps - gyro.since;
+    if (steps % FAST) return;
+    const at = steps * STEP, [left, right] = this.told ?? [0, 0], reads = this.turnedByHand / (1 + GYRO.misses);
+    gyro.reads = (gyro.reads ?? 0) + (reads - (gyro.before ?? 0)) * (1 + (reads >= (gyro.before ?? 0) ? left : right) / 4000);
+    gyro.before = reads;
+    const said = gyro.calibration.take(at, gyro.reads + GYRO.creeps * at + GYRO.shakes * (this.random() - 0.5), Math.max(...this.lean.map(Math.abs)) <= 10);
+    if (!said) return;
+    if (gyro.calibration.over) { this.calibrated(said); return; }
+    this.log('info', 'Calibration of the gyro', said);
+    this.say(said);
+    if (!this.flight) return;
+    if (said === WORDS.left) this.hand('turns it three full turns to the left, by hand', 1.0, () => this.turnByHand(1080, 14));
+    if (said === WORDS.right) this.hand('turns it three full turns to the right, by hand', 1.0, () => this.turnByHand(-1080, 14));
+  }
+
+  calibrated(said) {
+    const { result } = this.gyro.calibration, f = this.flight;
+    this.gyro = null;
+    this.hands.note = '';
+    if (result) {
+      this.scale = result.scale;
+      this.robot.scale(...result.scale);   // told once, at the calibration's end; and again after each switch-on (tellScale)
+      this.told = result.scale;
+      this.log('warn', 'The gyro is calibrated', `${scaleText(result.scale)}; left ${result.left.toFixed(2)} degrees, right ${result.right.toFixed(2)} degrees, creep ${result.creep.toFixed(4)} degrees a second`);
+    } else this.log('warn', 'The gyro is not calibrated', said);
+    if (!f) { this.gyroNote = said; this.say(said); return; }
+    if (f.calibrates === 'first') {
+      Object.assign(f, { calibrates: null, first: result, waits: true });
+      this.gyroNote = said;
+      this.say(result ? `${said} Lay it down.` : `${said} The runs go on without it. Lay it down.`);
+      this.layDown();
+      return;
+    }
+    let beside = 'There is only one calibration of this day.';
+    if (f.first && result) {
+      const apart = percent(Math.max(...[0, 1].map(i => Math.abs(result.scale[i] - f.first.scale[i])))), agree = apart <= AGREES;
+      beside = `Before the runs it was ${percent(f.first.scale[0]).toFixed(1)} and ${percent(f.first.scale[1]).toFixed(1)} per cent. ${agree ? 'They agree.' : `They are ${apart.toFixed(1)} per cent apart. That is too much.`}`;
+      this.log(agree ? 'info' : 'warn', `The day's two calibrations ${agree ? 'agree' : 'do not agree'}`, `before the runs ${scaleText(f.first.scale)}, after them ${scaleText(result.scale)}: ${apart.toFixed(2)} per cent apart, ${AGREES} allowed`);
+    }
+    this.endFlight('its list is flown');
+    this.gyroNote = `${said} ${beside}`;
+    this.say(`${said} ${beside} The flight is flown.`);
+    this.layDown();
+  }
+
+  get gyroText() {
+    if (!this.takesScale) return this.whyNoCalibration;
+    return this.gyro?.calibration.text ?? this.gyroNote ?? (this.told ? `The robot was told its gyro's scale: ${scaleText(this.told)} (left, right).` : `Its simulated gyro reads ${(100 * GYRO.misses).toFixed(1)} % too little, and nobody told it.`);
   }
 
   /** Something the simulated owner does, a moment from now: said on the page, so that nobody takes it for the app. */
@@ -811,6 +931,7 @@ export class Session {
     if (this.pressed && this.clock - this.pressed > 0.5) { this.pressed = null; this.log('warn', 'Its firmware refused the start', `${REASONS[robot.reason] ?? 'it refused'}. No motor ran.`); }
     if (this.phase === 'running') { if (this.gap) this.tendGap(); else this.tend(t); }
     this.tendFlight();
+    this.tendCalibration();
     this.room();
     robot.step();
     this.read(t + STEP);

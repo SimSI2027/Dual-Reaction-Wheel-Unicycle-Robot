@@ -112,6 +112,10 @@ export class Robot {
   laws(turn, drive) { this.frame('laws', command(0x63, (turn << 4) | drive)); }
   /** 2.5.0 on: come home. The firmware keeps where it was let go and which way it faced; it turns towards that place, drives there and turns back. */
   home() { this.frame('come home', command(0x64, 0)); }
+  /** 2.9.3 on: the gyro's scale, to the left and to the right, in steps of 1/4000, -127 to 127 (RAM only; taken with the motors off). */
+  scale(left, right) { this.frame('the gyro\'s scale', command(0x66, ((left & 0xFF) << 8) | (right & 0xFF))); }
+  /** The simulated gyro reads so much too little (0.014: 1.4 %); from the next time it is switched on. */
+  misses(part) { new Float64Array(this.wasm.memory.buffer, this.wasm.params_at(), this.plant.params.length)[this.plant.gyro] = 1 + part; }
   /** 2.7.0 on: drive by distance, so many quarter turns of the drive wheel (5.2 cm each), forward or, below zero, back. The firmware drives and stops by itself. */
   go(quarters) { this.frame('drive by distance', command(0x65, quarters)); }
   push(roll, pitch, yaw, seconds) { this.wasm.push(roll, pitch, yaw, Math.round(seconds / STEP)); }

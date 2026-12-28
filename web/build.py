@@ -19,6 +19,7 @@ import itertools
 import json
 import re
 import shutil
+import statistics
 import struct
 import subprocess
 import sys
@@ -62,13 +63,27 @@ RUNS = [
      "text": "Forward at 10 s, back at 15 s, left at 20 s, right at 25 s, each for a moment. The app ended it at its time limit. Version 1.0.0 is private: there is only this recording, and nothing of it is simulated here."},
 ]
 
-# The app in the browser (web/site/app) replays these too: flight 4 of 26 December 2026, open firmware 2.9.0, and flight 2 of 24 December, 2.4.0, recorded over
-# Bluetooth as the firmware's fast data, 25 or 50 readings a second. What became of each run is docs/firmware/history/FLIGHT-4-LOG.md's and FLIGHT-2-LOG.md's word.
+# The app in the browser (web/site/app) replays these too: flight 5 of 27 December 2026, open firmware 2.9.2, flight 4 of 26 December, 2.9.0, and flight 2 of 24 December, 2.4.0, recorded over
+# Bluetooth as the firmware's fast data, 25 or 50 readings a second. What became of each run is the word of docs/firmware/history/FLIGHT-5-LOG.md, FLIGHT-4-LOG.md and FLIGHT-2-LOG.md.
 # "parts": a run whose recording was cut where readings were missing; its pieces are laid behind one another by the recording's own clock. "box": the run's number
-# in its recording, for the six moments its black box kept.
+# in its recording, for the six moments its black box kept. "whole": the recordings that are one, because a lost link cut them (run_line.joined); "pieces": the
+# run's own pieces in them, laid behind one another by the robot's clock, which went on while the link was away.
+FIVE = "2026-12-27-{0}/runs/2026-12-27-{0}-0{1}.csv.gz"
+F5 = {"firmware": "open firmware 2.9.2", "day": "27 December 2026", "whole": [f"2026-12-27-{c}" for c in "abcde"]}
 FOUR = "2026-12-26-a/runs/2026-12-26-a-0{}.csv.gz"
 F4 = {"firmware": "open firmware 2.9.0", "day": "26 December 2026"}
 FLIGHTS = [
+    {"id": "f5-turns", "file": FIVE.format("a", 0), "box": 0, "title": "Flight 5, run 1: turns the same way", **F5,
+     "text": "Eight quarter turns to the left, then eight to the right. Each turn that goes the same way winds the reaction wheels further, and nothing brought them down: 102 at most, and half of the sixteen were clean. 2.9.4 brings them down before a turn is over."},
+    {"id": "f5-link", "file": FIVE.format("a", 1), "pieces": [("a", 1), ("b", 0), ("b", 1), ("c", 0), ("c", 1), ("d", 0), ("d", 1), ("e", 0), ("e", 1)], "box": 1,
+     "title": "Flight 5, run 2: the link", **F5,
+     "text": "The app closed its own Bluetooth link four times, for 5 to 8 s: standing, in a drive, in a turn, on the way home. The robot balanced on each time and the run went on. Where the line stands still nothing was recorded."},
+    {"id": "f5-laps", "file": FIVE.format("e", 2), "box": 2, "title": "Flight 5, run 3: out and back", **F5,
+     "text": "Six laps of 83 cm out, a half turn, and back. The half turns are done in 1.8 s, to the right as well as to the left. Before a drive it stands for up to 12 s: its wheels are too full to set out, which is what 2.9.4 changes."},
+    {"id": "f5-again", "file": FIVE.format("e", 3), "box": 3, "title": "Flight 5, run 4: turns the same way, again", **F5,
+     "text": "The sixteen quarter turns of run 1 once more. The wheels stayed slower, 94 at most, and 13 of the 16 were clean."},
+    {"id": "f5-laps-again", "file": FIVE.format("e", 4), "box": 4, "title": "Flight 5, run 5: out and back, again", **F5,
+     "text": "Run 3 once more, half a minute faster: 203 s on its wheels, and home within a centimetre by its own count."},
     {"id": "f4-laps", "file": FOUR.format(0), "parts": 5, "box": 0, "title": "Flight 4, run 1: out and back", **F4,
      "text": "Six laps of 83 cm out, a half turn, and back, each drive and each turn ended by the firmware itself; then \"come home\". It was the longest run, and the one that lost readings: 66 of 9,719, "
              "where the line stands still. While it waits for its reaction wheels it shakes: 22 % of its seconds."},
@@ -145,7 +160,9 @@ def robot() -> dict:
 
 def plant() -> dict:
     params = robot()
-    return {"params": world.flatten(params), "roll": params["place"]["roll_balance"], "pitch": params["place"]["pitch_balance"], "known": params["sense"]["known"]}
+    # F18: where the gyro's scale about the vertical stands in the list, so that the app's page can let its simulated gyro miss (web/site/app/session.js)
+    plain, off = world.flatten(params), world.flatten({**params, "sense": {**params["sense"], "scale_yaw": 2.0}})
+    return {"gyro": next(i for i, (a, b) in enumerate(zip(plain, off)) if a != b), "params": plain, "roll": params["place"]["roll_balance"], "pitch": params["place"]["pitch_balance"], "known": params["sense"]["known"]}
 
 
 def run(spec: dict) -> dict:
@@ -185,11 +202,14 @@ def flight_run(spec: dict) -> dict:
     with (first.parent / "index.csv").open(encoding="utf-8", newline="") as text:
         listed = list(csv.DictReader(text))
     at = next(i for i, r in enumerate(listed) if r["run"] == first.name.removesuffix(".csv.gz"))
-    parts, rows, marks, seconds = listed[at:at + spec.get("parts", 1)], [], [], 0.0
-    for part in parts:
+    parts, rows, marks, seconds = [(p, first.parent, 0.0) for p in listed[at:at + spec.get("parts", 1)]], [], [], 0.0
+    if "pieces" in spec:
+        parts = [piece(FIVE.format(*which), first) for which in spec["pieces"]]
+    start = float(parts[0][0]["start_rec_s"])
+    for part, folder, clock in parts:
         cut = bool(rows)                                           # one order, cut by the end of a part, stays one mark
-        later = float(part["start_rec_s"]) - float(parts[0]["start_rec_s"])
-        with gzip.open(first.parent / f"{part['run']}.csv.gz", "rt", encoding="utf-8") as text:
+        later = float(part["start_rec_s"]) + clock - start
+        with gzip.open(folder / f"{part['run']}.csv.gz", "rt", encoding="utf-8") as text:
             for r in csv.DictReader(text):
                 t = float(r["t"]) + later
                 if not rows or t > rows[-1]["t"]:
@@ -209,22 +229,36 @@ def flight_run(spec: dict) -> dict:
                "pc": (1, [float(r["pwm_c"]) for r in rows])}
     data = b"".join(struct.pack(f"<{len(rows)}h", *(max(-32768, min(32767, round(scale * v))) for v in values)) for scale, values in columns.values())
     (DIST / "runs" / f"{spec['id']}.bin").write_bytes(data)
-    rates = {int(p["rate_hz"]) for p in parts}
+    rates = {int(p["rate_hz"]) for p, _, _ in parts}
     return {k: spec[k] for k in ("id", "title", "firmware", "day", "text")} | {
         "step": STEP, "slow": False, "rate": max(rates), "rates": " and ".join(map(str, sorted(rates))), "start": columns["t"][1][0], "count": len(rows),
         "columns": [[name, scale] for name, (scale, _) in columns.items()], "on": [0.0, seconds], "marks": marks} | ({"box": black_box(spec)} if "box" in spec else {})
 
 
-KINDS = {"start": "The start", "turn": "A turn", "drive": "A drive", "bump": "A touch", "catch": "A catch", "end": "The end"}
+KINDS = {"link": "A lost link", "start": "The start", "turn": "A turn", "drive": "A drive", "bump": "A touch", "catch": "A catch", "end": "The end"}
 RECORDINGS: dict[Path, tuple] = {}
+
+
+def robot_clock(folder: Path) -> float:
+    """The robot's clock less the recording's, as run_line.joined takes it."""
+    return statistics.median(x["tick"] * STEP - x["t"] for x in run_line.read(folder / "recording.jsonl.gz") if x.get("k") in ("fd", "fs") and "tick" in x)
+
+
+def piece(file: str, first: Path) -> tuple[dict, Path, float]:
+    """One piece of a run that a lost link cut: its line of its recording's index, its folder, and what brings its recording's time onto the first one's."""
+    path = PACK / file
+    with (path.parent / "index.csv").open(encoding="utf-8", newline="") as text:
+        found = next(r for r in csv.DictReader(text) if r["run"] == path.name.removesuffix(".csv.gz"))
+    return found, path.parent, robot_clock(path.parent.parent) - robot_clock(first.parent.parent)
 
 
 def black_box(spec: dict) -> list[dict]:
     """What the robot's black box kept of a run, 200 readings a second round six moments, as the app fetched it after the run (firmware/scripts/run_line.py reads them): every
     record as it came, in hundredths and tenths; t counts from the moment."""
-    path = (PACK / spec["file"]).parent.parent / "recording.jsonl.gz"
+    whole_one = [PACK / name / "recording.jsonl.gz" for name in spec.get("whole", [])] or [(PACK / spec["file"]).parent.parent / "recording.jsonl.gz"]
+    path = whole_one[0]
     if path not in RECORDINGS:
-        lines = run_line.read(path)
+        [(_, lines)] = run_line.joined([(p.parent.name, run_line.read(p)) for p in whole_one])
         whole = [(began, ended) for began, ended in run_line.runs_of(lines) if ended - began > 8]
         RECORDINGS[path] = (lines, whole)
     lines, whole = RECORDINGS[path]
