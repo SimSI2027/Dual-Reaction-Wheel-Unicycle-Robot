@@ -34,7 +34,8 @@ import run_line  # noqa: E402
 
 INCOMING = ROOT / "docs/research/data-pack/incoming"
 FLIGHTS = {"flight 1 (2.3.0)": [f"2026-12-24-{c}" for c in "abcdefg"], "flight 2 (2.4.0)": [f"2026-12-24-{c}" for c in "hijk"],
-           "flight 3 (2.6.1)": ["2026-12-25-a", "2026-12-25-b"], "flight 4 (2.9.0)": ["2026-12-26-a"], "flight 5 (2.9.2)": [f"2026-12-27-{c}" for c in "abcde"]}
+           "flight 3 (2.6.1)": ["2026-12-25-a", "2026-12-25-b"], "flight 4 (2.9.0)": ["2026-12-26-a"], "flight 5 (2.9.2)": [f"2026-12-27-{c}" for c in "abcde"],
+           "flight 6 (2.9.4)": []}          # the bench session names its recordings here; until then the page has no flight 6
 MARKS = ("shakes", "off course", "catch", "creeps", "drive waits", "wheel high", "turn's wait")
 OFF_DEG, FAIR = 3.0, ((95.0, 2.0), (185.0, 3.0), (1e9, 6.0))
 STICK = ("forward", "back", "forward_left", "forward_right", "back_left", "back_right", "left", "right")
@@ -183,7 +184,7 @@ def table(flights: dict) -> list[str]:
 
 def main() -> int:
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    flights = {"the folders given": flight(args)} if args else {name: flight(folders) for name, folders in FLIGHTS.items()}
+    flights = {"the folders given": flight(args)} if args else {name: flight(folders) for name, folders in FLIGHTS.items() if folders}
     out = ["# What is not silk in the flown runs, second by second", "", "*Written by `firmware/scripts/not_silk.py --write`; do not edit. The marks are defined at the top of that file.*", "",
            "*Rows of 50 a second are joined two to one of 25 (`run_line.at_25`), and recordings that a lost link cut are one run again (`run_line.joined`): flight 5's five are."
            " 18 of the 109 s of flight 5's drive waits are run 2's, whose links were dropped on purpose.*", "",

@@ -37,6 +37,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "docs" / "research" / "data-pack" / "prep"), str(Path(__file__).resolve().parent)]
 import fast_frames  # noqa: E402
+import gyro  # noqa: E402
 import run_line  # noqa: E402
 
 import versions  # noqa: E402
@@ -260,6 +261,11 @@ def box_lines(slots: list[dict]) -> tuple[list[str], dict]:
             top = max(abs(r["drive"]) for r in rows)
             sway = max(r["pitch"] for r in rows) - min(r["pitch"] for r in rows)
             said.append(f"drive begins, law {s['variant']}: front to back {sway:.1f} deg in its first second, wheel to {top * 200 * M:.2f} m/s")
+        elif s["kind_name"] == "link":
+            lean = max(abs(r["roll"] - rows[at]["roll"]) for r in rows[at:]), max(abs(r["pitch"] - rows[at]["pitch"]) for r in rows[at:])
+            stood = next((k for k in range(len(rows) - at - 20) if all(abs(r["drive"]) <= 1 for r in rows[at + k:at + k + 20])), None)
+            said.append(f"link lost while it moved: {lean[0]:.1f} deg sideways and {lean[1]:.1f} deg front to back in the second after its order was ended, the drive wheel "
+                        f"{'still turning at its end' if stood is None else f'still after {stood * 0.005:.2f} s'}, wheels {rows[at]['fly_a']:.0f}/{rows[at]['fly_b']:.0f} to {rows[-1]['fly_a']:.0f}/{rows[-1]['fly_b']:.0f}")
         elif s["kind_name"] == "catch":
             lean = max(abs(r["roll"] - rows[-1]["roll"]) for r in rows), max(abs(r["pitch"] - rows[-1]["pitch"]) for r in rows)
             said.append(f"catch: {lean[0]:.1f} deg sideways and {lean[1]:.1f} deg front to back from where it then stood, wheels to "
@@ -329,8 +335,22 @@ def shake_lines(shook: list[tuple[int, dict]]) -> list[str]:
     return [*out, ""]
 
 
-def forecast_lines(said: dict | None, shook: list[tuple[int, dict]], turns: list[dict]) -> list[str]:
-    """Flight 5's forecast beside what was flown (FLIGHT-5.md). None: this flight has none in that form."""
+def exact_flown(exact: list[tuple[int, dict]], turns: list[dict], seconds: list[float]) -> dict:
+    """Flight 6's rows (FLIGHT-6.md): the waits, the turns within 1 deg by the gyro's own count, the laps, the half turns."""
+    per = lambda good: "-" if not good else f"{sum(good)} of {len(good)} ({100 * sum(good) / len(good):.0f} %)"  # noqa: E731
+    every, drives = [x for _, r in exact for x in r["turns"]], [x for _, r in exact for x in r["drives"]]
+    laps = [seconds[k] for k, (_, r) in enumerate(exact) if len(r["drives"]) >= 12 and sum(abs(x["deg"]) == 180 for x in r["turns"]) >= 10]
+    half = [m for m in turns if abs(m["deg"]) == 180 and not m.get("home_next")]
+    took = [m["took"] for m in half if m["took"] is not None]
+    scaled = [r["scale"] for _, r in exact if r["scale"]]
+    out = {"wait": per([x["wait"] > 1.0 for x in drives]), "laps": " and ".join(f"{s:.0f} s" for s in laps) or "-", "half_clean": per([bool(m["clean"]) for m in half]),
+           "half_s": f"{statistics.median(took):.1f} s" if took else "-", "scale": f"told in {len(scaled)} of {len(exact)} runs" + (f": {scaled[0][0] / 40:+.2f} %, {scaled[0][1] / 40:+.2f} %" if scaled else "")}
+    out |= {f"within_{size}": per([abs(x["error"]) <= 1.0 for x in every if abs(x["deg"]) == size]) for size in (45, 90, 180, 360)}
+    return out
+
+
+def forecast_lines(said: dict | None, shook: list[tuple[int, dict]], turns: list[dict], more: dict | None = None) -> list[str]:
+    """A flight's forecast beside what was flown (FLIGHT-5.md, FLIGHT-6.md). None: this flight has none in that form."""
     if not said:
         return []
     per = lambda got, of: "-" if not of else f"{got} of {of} ({100 * got / of:.0f} %)"  # noqa: E731
@@ -338,9 +358,9 @@ def forecast_lines(said: dict | None, shook: list[tuple[int, dict]], turns: list
     quarter = [m for m in turns if abs(m["deg"]) == 90 and not m.get("home_next")]
     half = {side: [m["took"] is not None and m["took"] <= 3.0 for m in turns if m["deg"] == deg] for side, deg in (("left", 180), ("right", -180))}
     flown = {"shake": per(sum(q[0] for q in seconds), sum(q[1] for q in seconds)), "quarter": per(sum(m["clean"] for m in quarter), len(quarter)),
-             "half_left": per(sum(half["left"]), len(half["left"])), "half_right": per(sum(half["right"]), len(half["right"])), "link": "read the log: each loss, and whether it stood"}
+             "half_left": per(sum(half["left"]), len(half["left"])), "half_right": per(sum(half["right"]), len(half["right"])), "link": "read the log: each loss, and whether it stood"} | (more or {})
     out = ["## Against the forecast", "", said["note"], "", "| | " + " | ".join(said["columns"]) + " | This flight |", "|---" * (len(said["columns"]) + 2) + "|"]
-    out += [f"| {row['what']} | " + " | ".join(row["said"]) + f" | {flown[row['key']]} |" for row in said["rows"]]
+    out += [f"| {row['what']} | " + " | ".join(row["said"]) + f" | {flown.get(row['key'], 'read the log')} |" for row in said["rows"]]
     return [*out, "", said["point"], ""]
 
 
@@ -394,7 +414,7 @@ def page(recordings: list[tuple[str, list[dict]]], predictions: dict | None = No
     version = version_of(recordings)
     TURN_NAMES, DRIVE_NAMES = versions.laws(version)
     predictions = predictions_for(version) if predictions is None else predictions
-    homes, silks, distances, shook = [], [], [], []
+    homes, silks, distances, shook, exacts, lasted, walled = [], [], [], [], [], [], []
     turns, drives, curves, runs_said, box_said, walls = defaultdict(list), defaultdict(list), defaultdict(list), [], [], 0
     box_figures: dict = defaultdict(list)
     n = 0
@@ -408,6 +428,12 @@ def page(recordings: list[tuple[str, list[dict]]], predictions: dict | None = No
             moves = [m for m in (measure(mv, fd, fn_all) for mv in moves_of(lines, began, ended)) if m]
             distances += [m for m in moves if m["kind"] == "distance"]
             shook.append((n, shaking(fd, began)))
+            lasted.append(ended - began)
+            try:
+                import exact
+                exacts.append((n, exact.of_run(lines, began, ended)))
+            except ImportError:                               # numpy is not there: the page has no exact turns
+                pass
             for m in (m for m in moves if m["kind"] != "distance"):
                 (turns if m["kind"] == "turn" else drives if m["kind"] == "drive" else curves)[m["laws"][0] if m["kind"] == "turn" else m["laws"][1]].append(m)
             walls += sum(1 for x in fn_all if began <= x["t"] <= ended and x["what"] == 2)
@@ -423,6 +449,7 @@ def page(recordings: list[tuple[str, list[dict]]], predictions: dict | None = No
             home = home_lines(lines, began, ended)
             if home:
                 homes.append((n, home))
+        walled += gyro.calibrations(lines)
         try:
             import silk
             silks += silk.of_lines("", lines)
@@ -439,7 +466,12 @@ def page(recordings: list[tuple[str, list[dict]]], predictions: dict | None = No
         out += ["Predicted for the patterns, of the simulated robots: " + "; ".join(f"**{name}** whole {r['whole']} of {r['robots']}" + (f" (ended early: {share(r['ended'])})" if r["ended"] else "")
                                                                                     for name, r in predictions["runs"].items()) + ".", ""]
 
-    out += shake_lines(shook) + forecast_lines(predictions.get("forecast"), shook, [m for ms in turns.values() for m in ms])
+    every_turn = [m for ms in turns.values() for m in ms]
+    out += shake_lines(shook) + forecast_lines(predictions.get("forecast"), shook, every_turn, exact_flown(exacts, every_turn, lasted) if exacts else None)
+    if walled:
+        out += ["## The gyro at the wall", "", "The sums of each calibration, made again from the recording (`firmware/scripts/gyro.py`).", "", *gyro.told(walled), ""]
+    if exacts:
+        out += exact.tables(exacts)
     out += ["## Turns (quarter turns; all turns for \"arrived\")", "", "| Law | | Predicted | Flown | |", "|---|---|---|---|---|"]
     score: dict = {}
     for key in sorted(flown["turns"]):
@@ -677,7 +709,7 @@ def self_test() -> int:
     wrong = [what for what, is_bad in (("damaged frames", bad), ("the soft turn", "**0 soft**" not in text), ("the brisk turns", "**1 brisk**" not in text),
                                       ("the drives", "**1 dash**" not in text), ("the version", "open firmware 2.5.0" not in text), ("home", "## Home" not in text),
                                       ("silk", "## Smooth as silk" not in text), ("the names of the version flown", "**1 at once**" not in old or "**1 stride**" not in old), ("the wall", "Walls felt: 1" not in text), ("a winner", "**Turns: " not in text),
-                                      ("the shake", "that shake" not in text), ("the box's turn", "turn, law" not in text), ("the box's wall", "wall, driving law 1" not in text), ("the box's end", "end (reason 0" not in text), ("how the drive ended", "a wall 1" not in text),
+                                      ("the shake", "that shake" not in text), ("the box's turn", "turn, law" not in text), ("the box's wall", "wall, driving law 1" not in text), ("the box's end", "end (reason 0" not in text), ("the turns' errors", "## Turns by the gyro's own count" not in text), ("how the drive ended", "a wall 1" not in text),
                                       ("whole slots", "did not arrive whole" in text)) if is_bad]
     print(f"{'FAIL' if wrong else 'ok  '} one page for a simulated flight{': ' + ', '.join(wrong) if wrong else ''}")
     return 1 if wrong else 0

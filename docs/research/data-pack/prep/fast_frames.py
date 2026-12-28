@@ -55,7 +55,9 @@ BOX_DATA, RECORD_SIZE, BOX_BYTES = 0xC2, 16, 10
 BOX_KINDS = {1: "end", 2: "start", 3: "turn", 4: "bump", 5: "drive", 6: "catch", 7: "link"}
 NOTES = {1: "laws chosen", 2: "wall felt", 3: "stands again", 4: "heading let go", 5: "wheels spent",
          6: "place", 7: "faces", 8: "home",     # 2.5.0: cm ahead and left of home; 0.1 deg the body and its course face away from home's direction; mm and 0.1 deg off at home
-         9: "gone", 10: "held"}                 # 2.7.0: a drive by distance ended: mm rolled, mm beside its line; a touch from the side: 0.1 deg turned, 0.1 deg to go or off
+         9: "gone", 10: "held",                 # 2.7.0: a drive by distance ended: mm rolled, mm beside its line; a touch from the side: 0.1 deg turned, 0.1 deg to go or off
+         11: "misfit", 12: "link back",         # 2.8.0: what the filter learnt of the sensor's misfit, 0.01 deg sideways and front to back; 2.9.1: the link was lost for so many 0.1 s and is back
+         13: "gyro scale"}                      # 2.9.3: the gyro's scale this run is flown with, to the left and to the right, in steps of 1/4000 (PR-26)
 EVERY = {0: 4, 1: 8}            # ticks between two data frames, by kind
 ROUND = 163.84                  # deg: what the heading of a data frame is counted modulo
 assert sum(f[1] for f in DATA) == sum(f[1] for f in STATE) == sum(f[1] for f in LAW) == 8 * (SIZE - 2)

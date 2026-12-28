@@ -1,0 +1,113 @@
+{
+ "made_by": "firmware/scripts/campaign17.py 2.9.2 now --robots 32 --first 131000 --gyro 3 --known 0.1, ten classes, --patterns laps,turns,half,eighths, session F18: 1,280 simulated flights of each version (docs/firmware/FLIGHT-6.md, \"What is foretold\"); by hand from its output",
+ "forecast": {
+  "note": "FLIGHT-6.md's table. The simulated turns are judged by the truth; the flown ones by the gyro's own count, which is the truth only as far as the calibration at the wall is (note 13 says what each run flew with).",
+  "columns": [
+   "Flown, flight 5 (2.9.2)",
+   "2.9.2, simulated",
+   "2.9.4, simulated"
+  ],
+  "rows": [
+   {
+    "key": "wait",
+    "what": "A drive waits more than a second",
+    "said": [
+     "20 of 25",
+     "66 in 100",
+     "20 in 100"
+    ]
+   },
+   {
+    "key": "laps",
+    "what": "Out and back, six laps",
+    "said": [
+     "232 and 203 s",
+     "231 s",
+     "205 s"
+    ]
+   },
+   {
+    "key": "scale",
+    "what": "The gyro's scale (note 13)",
+    "said": [
+     "none told",
+     "cannot be told",
+     "told, to 0.1 %"
+    ]
+   },
+   {
+    "key": "within_45",
+    "what": "Eighth turns within 1 deg",
+    "said": [
+     "not flown",
+     "61 in 100",
+     "78 in 100"
+    ]
+   },
+   {
+    "key": "within_90",
+    "what": "Quarter turns within 1 deg",
+    "said": [
+     "19 of 33 by its own gyro",
+     "35 in 100",
+     "76 in 100"
+    ]
+   },
+   {
+    "key": "within_180",
+    "what": "Half turns within 1 deg",
+    "said": [
+     "11 of 24 by its own gyro",
+     "16 in 100",
+     "64 in 100"
+    ]
+   },
+   {
+    "key": "within_360",
+    "what": "Full turns within 1 deg",
+    "said": [
+     "not flown",
+     "5 in 100",
+     "64 in 100"
+    ]
+   },
+   {
+    "key": "quarter",
+    "what": "Quarter turns clean",
+    "said": [
+     "21 of 32",
+     "76 in 100",
+     "87 in 100"
+    ]
+   },
+   {
+    "key": "half_clean",
+    "what": "Half turns clean",
+    "said": [
+     "-",
+     "53 in 100",
+     "80 in 100"
+    ]
+   },
+   {
+    "key": "half_s",
+    "what": "A half turn takes",
+    "said": [
+     "1.8 s",
+     "3.2 s",
+     "3.2 s"
+    ]
+   },
+   {
+    "key": "shake",
+    "what": "Seconds that shake",
+    "said": [
+     "4 %",
+     "0.4 %",
+     "0.5 %"
+    ]
+   }
+  ],
+  "point": "The flight has made its point if the two calibrations agree within 0.2 %, if at most 4 of the 12 drives of \"Out and back\" wait more than a second, and if at least 10 of the 16 quarter turns end within 1 deg with less than 40 of A + B left in the wheels."
+ }
+}

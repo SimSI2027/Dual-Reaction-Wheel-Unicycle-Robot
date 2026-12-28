@@ -421,6 +421,8 @@ def main() -> int:
     ap.add_argument("--sanitize", action="store_true")
     ap.add_argument("--only", help="one test name, 'replay' or 'model'")
     args = ap.parse_args()
+    if args.only and args.only not in (*TESTS, "replay", "model"):
+        ap.error(f"no test is named {args.only!r}; there are {', '.join(TESTS)}, replay and model")     # it ran nothing and said ALL PASSED until F18
     cc = find_compiler()
     print("compiler:", " ".join(Path(c).name if os.sep in c else c for c in cc), "(sanitizers on)" if args.sanitize else "")
     failures = 0
