@@ -56,7 +56,7 @@ steering while the wheel is off its place, a sweep that rolls with the wheel, a 
 | Runs whole; fell | 7 of 7 under way | 219 of 256; 20 | 236; 15 |
 
 Flight 7's seven runs, 448: **409 whole, 29 fell, 7 starts not taken**; ten spins 156 and 154 s, the shows 71, 94 and 91 s. Where runs with drives end: at the landing's walls
-(14 of 192) and after a touch felt where no wall is (10). **The firm hold costs quarter turns** (without it 88 in 100 clean) and pays in runs with drives (the wheel's way in a
+(14 of 192) and after a touch felt where no wall is (10). A second set of 96 robots, turns only: quarter turns 83 (2.9.4: 84), half turns 82 (69), shake 1.1 (0.6) again. **The firm hold costs quarter turns** (without it 85 to 88 in 100 clean) and pays in runs with drives (the wheel's way in a
 turn 2.3 cm for 4.1, 16 runs more whole in 512). On the first fit: 121 of 128 whole; the loose belt, told 8.5: 2.9.4's law, 46 of 48; the tight one, told 8.5: 42 of 48.
 **The first set of 32 robots, on which the night's numbers were chosen, said 116 of 128 and 217 of 224: too kind.** The last choices were made on 512 fresh runs each.
 
