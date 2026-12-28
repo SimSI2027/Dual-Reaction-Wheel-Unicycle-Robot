@@ -450,6 +450,13 @@ const appPage = async () => {
   check(await app('app.session.told !== null && app.session.told.every(v => Math.abs(v / 40 - 1.4) < 0.15)'), `and that is the scale: "${await app('app.session.gyroNote')}"`);
   await wait(0.4);
   await fits('the calibration');
+  // once more by the buttons alone: now it is measured with the scale that was told, and finds the same
+  await click('#gyro');
+  await skip(20, 'app.session.gyro.calibration.stage === "left"');
+  await click('#gyro-left');
+  await skip(60, 'app.session.gyro.calibration.stage === "right"');
+  await click('#gyro-right');
+  check(await skip(60, 'app.session.gyro === null') && await app('app.session.told.every(v => Math.abs(v / 40 - 1.4) < 0.15)'), `calibrated again it finds the same: "${await app('app.session.gyroNote')}"`);
   check(await click('#gyro') && await app('app.session.gyro !== null') && await click('#gyro') && await app('app.session.gyro === null'), 'a calibration can be ended');
   await click('.pane a[data-page="firmware"]');
   check(await click('[data-version="2.9.2"]') && await until('app.session.version === "2.9.2"', 10) && await click('.pane a[data-page="drive"]') && await until('document.getElementById("gyro").disabled', 3) && await until('/does not take/.test(document.getElementById("gyro-text").textContent)', 3),

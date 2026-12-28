@@ -32,7 +32,7 @@ everything in its plan. At least 80 % of the time goes into better motion. The h
 - **The robot's front** (owner, 2026-12-22): the control board is at the **back**, the belt on the **left**, reaction wheel A in front and B behind. At rest it lies **on its back**.
 - **Runs are made without the USB cable**, on a larger hard floor, the owner's wireless keyboard in hand; **Space is the stop there**. The balance point is a fixed property of the robot: no holds on flight days.
 - **Two modes**: `claude` = clean-room, the only one that may change `firmware/`; `.\bench.ps1` = bench mode, with the owner's private folder. [Rules](../firmware-spec/CLEANROOM.md).
-- **Tests**: 1,402 C#, 623 Python. CI runs on every push; the long firmware campaign every night, and it informs only. The two pages: 424 checks in a browser, every step of every version against the firmware's own harness.
+- **Tests**: 1,402 C#, 623 Python. CI runs on every push; the long firmware campaign every night, and it informs only. The two pages: 426 checks in a browser, every step of every version against the firmware's own harness.
 
 ## 2. Next, in this order
 
