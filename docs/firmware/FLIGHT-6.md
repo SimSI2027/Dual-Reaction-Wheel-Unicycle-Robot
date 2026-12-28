@@ -50,6 +50,8 @@ that they can be compared; the eighth turns are new and made of turns by 45° on
 | 4 | **Half and full turns** (flight 4's run 4: left, right, a full turn left, a full turn right, twice) | 75 s | half and full turns within 1°; a full turn in how many movements | flight 4: 8 and 0 of 12 half turns done in 3 s |
 
 About 7 minutes on its wheels (423 s simulated); with the write, two calibrations, four starts and the black boxes, under 25 minutes.
+**Nothing heavy runs on the PC while it rehearses or flies** (no suite, no build, no browser checks): in F18 five browsers froze the app's
+window for more than 300 ms in a rehearsal, and its dead-man ended the run, as it must.
 **50 readings a second**, after the minute's test of the link, as on flight 5. **No lost link on purpose and no wall** in this flight.
 
 ## What he will see differently
@@ -101,7 +103,7 @@ leave their line to one side, the model's explanation is wrong, and the two cali
 
 > Flight 6, bench mode. The app's part is built (F18). Begin with the rehearsal on the screen: build the app (`.\scripts\build.ps1 -Test`)
 > and let it fly the whole day by itself in demo mode, nobody at the keys: `BalanceControl.exe --screenshots <folder> --shot flight-light`,
-> then `flightrough-light` (two turns for three at the wall, a fall, a lost link, an empty battery); read each `...-words.txt` and look at
+> then `flightrough-light` (two turns for three at the wall, a fall, a lost link, a low battery); read each `...-words.txt` and look at
 > the pictures. Then once by hand (`.\Start-BalanceControl.ps1 -Demo`, the Simulator page's "Open firmware 2.9.4") with Space between runs.
 > In the real app the fast data and the open firmware's setting must be on: "Fly the day" refuses without them and says so. Then read
 > .claude/CLAUDE.md, docs/development/LEDGER.md and docs/firmware/FLIGHT-6.md; `python firmware/scripts/quick_suite.py` passes; `python

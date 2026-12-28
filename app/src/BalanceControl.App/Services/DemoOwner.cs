@@ -14,7 +14,7 @@ public enum DemoOwnerMode
     /// <summary>Follows each step but lets go far too late: shows the runaway and its fix.</summary>
     LetsGoLate,
 
-    /// <summary>A flight day with what a day has: two turns for three at the wall, the first run is tipped over, the link drops in the third, the battery is empty after the fourth and is changed.</summary>
+    /// <summary>A flight day with what a day has: two turns for three at the wall, the first run is tipped over, the link drops in the second, the battery runs low in the fourth (and is changed, if the day goes on).</summary>
     RoughDay,
 
     /// <summary>Does nothing: use the buttons on the Simulator page.</summary>
@@ -174,7 +174,7 @@ public sealed class DemoOwner
                 case 1:
                     unicycle.TipOver();
                     break;
-                case 3:
+                case 2: // out and back, the one run that is long enough for it
                     unicycle.DropConnection(TimeSpan.FromSeconds(12));
                     break;
                 case 4:

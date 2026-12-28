@@ -103,9 +103,12 @@ Three ways, none with the robot:
 - **As tests** (`Flight6RehearsalTests`: the app's whole core against its simulated robot): the day clean; two turns for three; Space between runs; a link lost at the wall; a firmware before 2.9.3.
 - **In the browser's app**: the whole day from the typed sentence to "The flight is flown", four of four runs whole, both calibrations 1.4 % and in agreement; flown again from the same seed with the same endings.
 - **On the screen, the real program in demo mode with nobody at the PC** (new: `BalanceControl.exe --screenshots <folder> --shot flight-light`, and `flightrough-light` with a day's troubles). It writes down every word with its time and keeps a picture of each.
+  **The clean day**: 4 of 4 runs whole, both calibrations 1.4 % and in agreement, 11 minutes from the wall to "The flight is flown". **The rough day**: two turns for three were asked for again; the first run was tipped over and the
+  day went on; the link was lost for 12 s in the laps, "It holds its place", and the run ended whole; "Battery low" was said in the last run; the calibrations agree; 12 minutes. Space between two runs was tried in the tests only.
 
 **What the screen found that the tests had not**: "Fly the day" refuses while the fast data is switched off in the settings, and the plan did not say so (it does now). And the demo's simulated owner let go of the robot at the second wall, because he still
-remembered letting go in the last run: the app rightly went on asking for the wall. That was the stand-in's fault, not the app's; it is mended.
+remembered letting go in the last run: the app rightly went on asking for the wall. That was the stand-in's fault, not the app's; it is mended. And once the clean day lost its second run to the
+dead-man: five browsers under test had frozen the app's window for more than 300 ms. On a quiet computer it did not happen again; the plan says that nothing heavy runs beside a flight.
 
 ## 8. What flight 6 is foretold
 

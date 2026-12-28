@@ -14,7 +14,7 @@ namespace BalanceControl.App.Services;
 /// <c>--screenshots &lt;folder&gt; --shot flight-light</c> (or <c>flightrough-light</c>): the whole flight day on the screen with nobody at the PC, against
 /// the simulator only. The sentence is typed, "Fly the day" is pressed on its page, the simulated owner stands at the wall and follows the voice; every
 /// word the app would say is written down with its time and its picture. <c>flightrough</c> has what a day has: two turns for three at the wall, a fall,
-/// a lost link, an empty battery. In real time: about ten minutes.
+/// a lost link, a low battery. In real time: about twelve minutes.
 /// </summary>
 public sealed partial class ScreenshotRunner
 {
