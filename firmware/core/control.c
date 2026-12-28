@@ -364,8 +364,12 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
    A wheel that does not move: when the body leans by URGENT_LEAN, tips at URGENT_RATE or a drive is under way, the kick that started nothing is
    over at once and the next is a quarter larger, and the law's own push grows in every tick the motor stands. Standing calmly the kick keeps its
    small steps: there a wheel that jumps too far rocks the body, and the turn waits for it. */
+#ifndef URGENT_LEAN
 #define URGENT_LEAN    1.0f            /* deg */
+#endif
+#ifndef URGENT_RATE
 #define URGENT_RATE    12.0f           /* deg/s */
+#endif
 #ifndef SLACK_LEARNS
 #define SLACK_LEARNS   0.5f            /* share of the way to where the motor stood */
 #endif
@@ -396,13 +400,17 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
                                           (acceptance M3, M9, M23) */
 #endif
 #ifndef STUCK_GROWS
-#define STUCK_GROWS    110.0f          /* PWM more in every tick the motor stands under a push of the law's (the kick's ticks apart) ... */
+#define STUCK_GROWS    30.0f           /* PWM more in every tick the motor stands under a push of the law's (the kick's ticks apart): 6000 a second. 110 was tried: where the floor
+                                          holds the standing wheel, as flight 6 shows it (it stands for half a second and more under 400 to 500 PWM), that was a blow ... */
 #endif
 #define STUCK_MOST     1800.0f         /* ... up to this, and gone by half in every tick it turns */
 #ifndef KICK_UP
-#define KICK_UP        1.25f           /* a kick that started nothing: the next is this much larger (until 2.9.4: 1.04, half a second and more until it was enough) */
+#define KICK_UP        1.04f           /* a kick that started nothing: the next is this much larger, as until 2.9.4. 1.25 was tried: on a wheel the floor holds, 2.5 % of the
+                                          seconds shook (the command there and back by 700 PWM six times a second), which is flight 5's shake; with 1.04: 0.9 % */
 #endif
+#ifndef KICK_MOST
 #define KICK_MOST      3.0f            /* of gain 9 (until 2.9.4: 1.6, which a tight belt's friction is beyond) */
+#endif
 static struct {
     float told;                    /* counts: page 6's slack as last seen; a new one is where the learning begins again */
     float slack;                   /* counts: the belt's slack as learnt; outlives a run, not a power-off */
@@ -1553,6 +1561,10 @@ float control_debug[16];
 #ifndef PLACE_FIRM
 #define PLACE_FIRM        5.0f
 #endif
+#ifndef PLACE_NEAR
+#define PLACE_NEAR        30.0f       /* counts (2 mm): so near its place the hold is the gentle one, and firm only beyond: a firm hold on the very place hunts to and fro across it.
+                                         Quarter turns clean with it: 92 in 100 for 81 (simulated, the floor holding the wheel) */
+#endif
 #ifndef SLACK_TAUT
 #define SLACK_TAUT        2.0f        /* counts: with less slack than this the belt is taut, and the law holds its place and its speed more firmly (3.0.0). With
                                          more it is the law of 2.9.4: a firm hand on a slack belt is what shook (flights 4 and 5) */
@@ -1663,7 +1675,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     const float tame = 1.0f - SWING_LESS * clampf((c.swings - SWING_FROM) / SWING_FULL, 1.0f) * (c.swings > SWING_FROM ? 1.0f : 0.0f);
     float u = tame * (firmly(CALMLY_LEAN, 1.0f) * PITCH_FIRMER * (float)v->gain[5] * lean + firmly(CALMLY_RATE, 1.0f) * PITCH_FIRMER_RATE * 0.1f * (float)v->gain[6] * rate)
               + firmly(CALMLY_SPEED, 1.0f) * (taut ? SPEED_FIRMER : 1.0f) * (float)v->gain[7] * (c.wheel - c.speed)
-              + (taut && c.speed == 0.0f ? PLACE_FIRM : 1.0f) * 0.001f * (float)v->gain[8] * c.position - PITCH_TORQUE * c.torque - PITCH_PAST_1 * c.pitch_past[0] - PITCH_PAST_2 * c.pitch_past[1];
+              + 0.001f * (float)v->gain[8] * (c.position + (taut && c.speed == 0.0f ? (PLACE_FIRM - 1.0f) * (c.position - clampf(c.position, PLACE_NEAR)) : 0.0f)) - PITCH_TORQUE * c.torque - PITCH_PAST_1 * c.pitch_past[0] - PITCH_PAST_2 * c.pitch_past[1];
     float asked;
     u = clampf(u, (float)DRIVE_CMD_MAX);
     if (in->sup->held_stage == SF_STAGE_IN_HAND) { /* CT-13: in the hand the drive wheel must not run away under him; as sideways */

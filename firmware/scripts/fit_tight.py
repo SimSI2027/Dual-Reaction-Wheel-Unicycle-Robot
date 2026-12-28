@@ -16,13 +16,20 @@ The model's robots (motion.flight_robot with motion.tight) fly the same two runs
 (the seconds round every start, turn, drive and end, as the firmware keeps them) are measured by slack.friction. A belt fits if the three numbers come out
 as flown, if 2.9.2 falls with 8.5 told, and if nothing falls with 1.0.
 
-What came of it (32 runs a row): motion.TIGHT = slack 0.3 to 1.2 counts, static friction times 1.8, sliding friction times 2.3.
+What came of it first (32 runs a row): motion.TIGHT_FIRST (--belt first) = slack 0.3 to 1.2 counts, static friction times 1.8, sliding friction times 2.3.
   2.9.2, told 8.5    12 of 32 fell (after 23 s in the middle) and 12 more were stopped by SF-5; PWM to roll at 1 to 4: 715, at 4 to 8: 910
   2.9.2, told 1.0    1 of 32 fell; 744 and 888          2.9.4, told 1.0: 3 of 32 fell; 749 and 926
   the loose belt     none of 128 fell; to start 576 (flown 576), to roll 475 (454), at 4 to 8: 695 (842)
 What does not fit: the PWM that starts a standing wheel reads 1300 with 1.0 told (flown 912 to 984). The flown robot stands with no command at all before one
 start in three and takes a short push of 960; the model's is being pushed with 400 to 600 already at 99 starts in 100. A stronger static friction (times 2.2 to
 2.5, with a quicker fall-off by speed, or larger in places: port_sticks) mends that reading and spoils the rest: it falls within 1 s with 8.5 told, which was not flown.
+
+The second fit, motion.TIGHT (--belt tight): the floor holds the standing wheel. Flight 6's fast data (2026-12-27-g, 25 rows a second) has 41 stretches of 0.4 to
+1.0 s in 740 s in which the drive wheel stands under a steady 360 to 540 PWM while the lean drifts by half a degree: the body is balanced by the motor's torque against
+a wheel that does not turn. A drive train that sticks in itself cannot do that (the motor's torque stays inside it), so the first fit's robot falls freely while its
+wheel stands, hops, and rocks 6.1 mm where 1.5 flew. A seventh value puts the hold under the wheel (dyn.ground: degrees of lean it is worth):
+    --belt 0.3,1.2,1.2,1.5,0.6,3.65,0.6     least and most slack, us, uc, more in places, the speed by which sticking falls off, the floor's hold in degrees
+It mends the reading that did not fit (PWM to start 1056 to 1104 for 1300), stands nearly as flown (2.2 mm for 1.5), and keeps the falls (see motion.py for its numbers).
 """
 
 from __future__ import annotations
@@ -98,7 +105,7 @@ def told(rows: list[dict], label: str) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--belt", action="append", help="least slack, most slack, factor of us, factor of uc, share more in places; or tight, loose")
+    parser.add_argument("--belt", action="append", help="least slack, most slack, factor of us, factor of uc, share more in places, fall-off speed, the floor's hold in degrees; or tight, first, loose")
     parser.add_argument("--robots", type=int, default=12)
     parser.add_argument("--first", type=int, default=160000)
     parser.add_argument("--scan", action="store_true")

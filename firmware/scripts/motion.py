@@ -129,7 +129,15 @@ def flight_robot(number: int, floor: float = FLOOR, reach: float = REACH, counts
 # most), and what the drive's static and sliding friction are multiplied by (us, uc), each robot its own within +-8 per cent. MODEL_BELT="loose": the belt as it was
 # until flight 6, and the model of every campaign before F19 (the default, so that their numbers stay); "tight": the tension wheel, which is the robot now (the owner, F19:
 # campaign19.py flies it first).
-TIGHT = (0.3, 1.2, 1.8, 2.3, 0.0, 3.65)
+# The second fit of F19, "tight" now: **the floor holds the standing wheel.** Flown, the drive wheel stands for 0.4 to 1.0 s at a time under a steady 360 to 540 PWM
+# while the body's lean drifts by half a degree: the body is balanced by the motor's torque against a wheel that does not turn, and it rolls on at 1 to 3 counts a
+# tick with 650 to 860 PWM. A drive train that sticks in itself (the first fit: us 1.8, uc 2.3, nothing held) cannot do that: its robot falls freely while the wheel
+# stands, hops, and rocks 6.1 mm where 1.5 flew. So most of what the tension wheel added is put under the wheel (held: degrees of lean the floor's hold is worth,
+# dyn.ground), the drive train's own friction rises a little (us 1.2, uc 1.5), and it sticks more in places (0.6: the falls with 8.5 told). Measured as flown:
+# PWM to start 1056 to 1104 (912 to 984; the first fit 1300), to roll at 1 to 4: 742 to 763 (726 to 775), standing rock 2.2 mm (1.5; the first fit 6.1), 2.9.2 told
+# 8.5 falls or is stopped in 23 of 32 runs (2 of 2), told 1.0 in 5 of 32 (none of 10 by the belt). TIGHT_FIRST is the first fit, for the numbers made with it (MODEL_BELT="first").
+TIGHT = (0.3, 1.2, 1.2, 1.5, 0.6, 3.65, 0.6)
+TIGHT_FIRST = (0.3, 1.2, 1.8, 2.3, 0.0, 3.65)
 BELT_NOW = os.environ.get("MODEL_BELT", "loose")
 
 
@@ -137,7 +145,7 @@ def tight(p: dict, number: int, how: str | None = None) -> None:
     how = BELT_NOW if how is None else how
     if how == "loose" or "slack" not in p["pitch"]:
         return
-    least, most, us, uc, more, vs = TIGHT if how == "tight" else tuple(float(x) for x in how.split(","))
+    least, most, us, uc, more, vs, held = (*(TIGHT if how == "tight" else TIGHT_FIRST if how == "first" else tuple(float(x) for x in how.split(","))), 0.0)[:7]
     p["pitch"]["vs"] = vs
     own = np.random.default_rng(930000 + number)
     p["pitch"]["slack"] = float(own.uniform(least, most))
@@ -145,6 +153,8 @@ def tight(p: dict, number: int, how: str | None = None) -> None:
     p["pitch"]["uc"] *= uc * float(own.uniform(0.92, 1.08))
     if more > 0.0:                                           # it sticks more in places: by up to `more`, every 2000 to 6000 counts of rolling (13 to 40 cm)
         p["pitch"]["sticks"] = [more * float(own.uniform(0.6, 1.4)), float(own.uniform(2000.0, 6000.0)), float(own.uniform(0.0, 6.283))]
+    if held > 0.0:                                           # the floor holds the standing wheel: rolling resistance worth so many degrees of lean (dyn.ground)
+        p["resist"] = held * float(own.uniform(0.85, 1.15))
 
 
 def play(number: int, late: float, turn: int, drive: int, actions: list[dict], seconds: float):
