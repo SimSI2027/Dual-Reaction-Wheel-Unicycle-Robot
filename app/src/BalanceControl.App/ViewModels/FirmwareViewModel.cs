@@ -35,7 +35,9 @@ public sealed partial class BeltRow : ObservableObject
         Minimum = min / perUnit;
         Maximum = max / perUnit;
         Value = BeltSettings.BuiltIn[which] / perUnit;
-        BuiltInText = $"Built in: {Text(BeltSettings.BuiltIn[which])}";
+        BuiltInText = which == BeltValue.Slack
+            ? $"Built in: {Text(BeltSettings.BuiltIn[which])} until 2.9.4; {Text(BeltSettings.BuiltInOf(300)[which])} from 3.0.0 on, which learns it by itself"
+            : $"Built in: {Text(BeltSettings.BuiltIn[which])}";
     }
 
     public BeltValue Which { get; }

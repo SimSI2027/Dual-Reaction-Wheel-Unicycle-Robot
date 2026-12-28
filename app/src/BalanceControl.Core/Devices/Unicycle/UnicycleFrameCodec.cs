@@ -41,6 +41,12 @@ public static class UnicycleFrameCodec
     /// <summary>Half and full turns, in tenths of a degree: only a flight pattern asks for them (the owner's order F11, 2026-12-25).</summary>
     public static IReadOnlyList<int> PatternTurns { get; } = [1800, 3600, -1800, -3600];
 
+    /// <summary>
+    /// What one press of the left or right arrow key turns it by after ten spins, in tenths of a degree: only in that step of a flight pattern
+    /// (the owner's order F19, 2026-12-28: "I turn it with the arrow keys until it faces as at the start").
+    /// </summary>
+    public static IReadOnlyList<int> AlignTurns { get; } = [50, -50];
+
     /// <summary>The longest drive by distance, in quarter turns of the drive wheel (the firmware's own bound, PR-25).</summary>
     public const int MostQuarters = 40;
 
@@ -101,6 +107,7 @@ public static class UnicycleFrameCodec
         // The owner's order F11 (2026-12-25), for a flight pattern only: half and full turns (10), and from 2.7.0 on the drive by distance (65), whose
         // argument is signed quarter turns of the drive wheel, 1 to 40 either way. Never 65 with 0 or beyond 40.
         .. PatternTurns.Select(tenths => Command(string.Create(CultureInfo.InvariantCulture, $"turn_{(tenths > 0 ? "left" : "right")}_{Math.Abs(tenths) / 10}"), DriveCommand.TurnBy(tenths), 0x10)),
+        .. AlignTurns.Select(tenths => Command(string.Create(CultureInfo.InvariantCulture, $"turn_{(tenths > 0 ? "left" : "right")}_{Math.Abs(tenths) / 10}"), DriveCommand.TurnBy(tenths), 0x10)), // F19: after ten spins, an arrow key
         .. Enumerable.Range(1, MostQuarters).Select(q => Command(string.Create(CultureInfo.InvariantCulture, $"forward_by_{q}"), DriveCommand.Distance(q), 0x65)),
         .. Enumerable.Range(1, MostQuarters).Select(q => Command(string.Create(CultureInfo.InvariantCulture, $"back_by_{q}"), DriveCommand.Distance(-q), 0x65)),
     ];

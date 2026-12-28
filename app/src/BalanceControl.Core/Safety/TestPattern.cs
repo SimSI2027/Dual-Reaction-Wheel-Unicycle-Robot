@@ -34,6 +34,13 @@ public enum PatternAction
     /// over when it stands, at its end, at a wall or where something held it.
     /// </summary>
     Distance,
+
+    /// <summary>
+    /// Flight 7 (the owner's order F19, 2026-12-28): after so many full turns (the amount, positive = left) the robot stands, and the owner turns it with
+    /// the left and right arrow keys, a few degrees a press, until it faces as at the start; then he presses the up arrow, and from what the gyro counted
+    /// the app has its scale for that side. Nothing drives in this step. The step's time without a key, and it goes on without a scale.
+    /// </summary>
+    Align,
 }
 
 /// <summary>One step of a test pattern.</summary>
@@ -60,6 +67,7 @@ public sealed record PatternStep(PatternAction Action, TimeSpan For = default, i
         PatternAction.Law => $"laws: {SafetyController.LawText(Amount)}",
         PatternAction.Roam => string.Create(CultureInfo.CurrentCulture, $"roam {For.TotalSeconds:0} s"),
         PatternAction.Home => "come home",
+        PatternAction.Align => string.Create(CultureInfo.CurrentCulture, $"left and right arrow until it faces as at the start, then up ({For.TotalSeconds:0} s)"),
         PatternAction.Distance => string.Create(CultureInfo.CurrentCulture, $"{(Amount > 0 ? "forward" : "back")} {Math.Abs(Amount) * Devices.Unicycle.UnicycleFrameCodec.MetresPerQuarter * 100:0} cm"),
         _ => string.Create(CultureInfo.CurrentCulture, $"{Math.Abs(Amount) / 10}° {(Amount > 0 ? "left" : "right")}"),
     };
@@ -81,13 +89,19 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     public bool NeedsLaws => Steps.Any(s => s.Action is PatternAction.Law or PatternAction.Roam or PatternAction.Home or PatternAction.Distance || s.Side != 0);
 
     /// <summary>It drives by distance, or makes half and full turns: only open firmware 2.7.0 (the owner's order F11). Every pattern of flight 4 is flown with nothing older.</summary>
-    public bool NeedsDistance => OfFlight4s || Steps.Any(s => s.Action is PatternAction.Distance || (s.Action is PatternAction.Turn && Math.Abs(s.Amount) > 900));
+    public bool NeedsDistance => OfFlight4s || Steps.Any(s => s.Action is PatternAction.Distance or PatternAction.Align || (s.Action is PatternAction.Turn && Math.Abs(s.Amount) > 900));
 
     /// <summary>One of the patterns of flight 4 or later: flown with open firmware 2.7.0 or later also where its own steps would not need it.</summary>
     public bool OfFlight4s { get; init; }
 
     /// <summary>A flight with this run in it begins and ends with a calibration of the gyro at a wall, and so needs a firmware from 2.9.3 on (flight 6).</summary>
     public bool CalibratesGyro { get; init; }
+
+    /// <summary>The oldest firmware it is flown with, as its version number; 0: what its steps need. Flight 7's are for 3.0.0, which was made for them.</summary>
+    public int FirstVersion { get; init; }
+
+    /// <summary>It has a step in which the owner sets it straight with the arrow keys: the gyro's scale comes from it (open firmware 2.9.3 on).</summary>
+    public bool Aligns => Steps.Any(s => s.Action is PatternAction.Align);
 
     /// <summary>The app drops its own link in it: only a firmware that holds its place without one (2.9.1 on), and only on a day whose sentence was typed.</summary>
     public bool DropsLink => Steps.Any(s => s.LinkAway > TimeSpan.Zero);
@@ -439,11 +453,63 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Run 4: flight 4's run 4, step for step.</summary>
     public static TestPattern Flight6HalfAndFullTurns { get; } = OfFlight6("half and full turns", Flight4HalfAndFullTurns.Steps);
 
-    /// <summary>What a flight that runs itself flies, in this order (docs/firmware/FLIGHT-6.md): four runs, each ends at home, a calibration before them and after them.</summary>
-    public static IReadOnlyList<TestPattern> FlightDay { get; } = [Flight6TurnsTheSameWay, Flight6OutAndBack, Flight6EighthTurns, Flight6HalfAndFullTurns];
+    /// <summary>What flight 6 flew (docs/firmware/FLIGHT-6.md): four runs, each ends at home, a calibration at a wall before them and after them. Still there to be chosen.</summary>
+    public static IReadOnlyList<TestPattern> Flight6Day { get; } = [Flight6TurnsTheSameWay, Flight6OutAndBack, Flight6EighthTurns, Flight6HalfAndFullTurns];
 
-    /// <summary>Flown after the four while the battery is good: nothing. The second calibration ends the day.</summary>
-    public static IReadOnlyList<TestPattern> FlightDayAgain { get; } = [];
+    // ---- flight 7: the firmware that learns by itself, faster, and the shows (docs/firmware/FLIGHT-7.md; open firmware 3.0.0; the owner's order F19, 2026-12-28) ----
+    // The same steps as motion.FLIGHT7, which the runs were foretold with. No calibration at a wall: the spins give the gyro's scale.
+
+    private static TestPattern OfFlight7(string name, IReadOnlyList<PatternStep> steps) => OfFlight(7, name, steps) with { FirstVersion = Devices.Unicycle.UnicycleFirmware.FirstThatLearns };
+
+    private static TestPattern Show(string name, IReadOnlyList<PatternStep> steps) =>
+        new($"Show: {name}", TimeSpan.FromSeconds(420), 3, steps) { Approval = FlightApproval, OfFlight4s = true, FirstVersion = Devices.Unicycle.UnicycleFirmware.FirstThatLearns };
+
+    /// <summary>How long the owner has for the arrow keys after ten spins; each key begins it again.</summary>
+    public const double AlignSeconds = 20;
+
+    private static PatternStep Align(int turns) => new(PatternAction.Align, TimeSpan.FromSeconds(AlignSeconds), turns);
+
+    /// <summary>A bow: 10 cm forward and back.</summary>
+    private static readonly PatternStep[] Bow = [Way(2), Way(-2)];
+
+    /// <summary>Run 1: ten full turns to the left, one after the other; then the arrow keys, and the gyro's scale to the left. (Both tens in one run took 342 s in simulation, too near the 420.)</summary>
+    public static TestPattern Flight7TenSpinsLeft { get; } = OfFlight7("ten spins left",
+        [Stand(6), Laws(1, 1), .. Turns([.. Enumerable.Repeat(360, 10)]), Align(10), ComeHome, Stand(5)]);
+
+    /// <summary>Run 2: the same to the right.</summary>
+    public static TestPattern Flight7TenSpinsRight { get; } = OfFlight7("ten spins right",
+        [Stand(6), Laws(1, 1), .. Turns([.. Enumerable.Repeat(-360, 10)]), Align(-10), ComeHome, Stand(5)]);
+
+    /// <summary>Run 3: flight 4's six laps of 83 cm without rests, at the new dash of 0.33 m/s.</summary>
+    public static TestPattern Flight7OutAndBackFaster { get; } = OfFlight7("out and back, faster",
+        [Stand(6), Laws(1, 1), .. Enumerable.Range(0, 6).SelectMany(i => Lap(i % 2 == 0 ? 1 : -1, null)), ComeHome, Stand(5)]);
+
+    /// <summary>Run 4: flight 4's run 2, step for step: eight quarter turns to the left, eight to the right.</summary>
+    public static TestPattern Flight7TurnsTheSameWay { get; } = OfFlight7("turns the same way", Flight4TurnsTheSameWay.Steps);
+
+    /// <summary>52 cm out, a pirouette, a bow, a pirouette the other way, round and back, home. About 65 s.</summary>
+    public static TestPattern ShowPirouette { get; } = Show("the pirouette",
+        [Stand(3), Laws(1, 1), Way(10), Turn(360), .. Bow, Turn(-360), Turn(180), Way(10), ComeHome, Stand(3)]);
+
+    /// <summary>A figure of eight of two squares of 26 cm, the left one first; the way home is the right one's last side. About 90 s.</summary>
+    public static TestPattern ShowEight { get; } = Show("the eight",
+    [
+        Stand(3), Laws(1, 1), .. Enumerable.Range(0, 4).SelectMany(_ => new[] { Way(5), Turn(90) }),
+        Way(5), Turn(-90), Way(5), Turn(-90), Way(5), Turn(-90), ComeHome, Stand(3),
+    ]);
+
+    /// <summary>A dance: a step forward and back, a quarter turn, four times round; then a pirouette and a bow. About 90 s.</summary>
+    public static TestPattern ShowDance { get; } = Show("the dance",
+        [Stand(3), Laws(1, 1), .. Enumerable.Range(0, 4).SelectMany(_ => new[] { Way(4), Way(-4), Turn(90) }), Turn(-360), .. Bow, ComeHome, Stand(3)]);
+
+    /// <summary>The shows, one click each: chosen, "Fly the day" flies that one alone.</summary>
+    public static IReadOnlyList<TestPattern> Shows { get; } = [ShowPirouette, ShowEight, ShowDance];
+
+    /// <summary>What a flight that runs itself flies, in this order (docs/firmware/FLIGHT-7.md): the spins, out and back faster, the turns, the three shows. Each ends at home.</summary>
+    public static IReadOnlyList<TestPattern> FlightDay { get; } = [Flight7TenSpinsLeft, Flight7TenSpinsRight, Flight7OutAndBackFaster, Flight7TurnsTheSameWay, .. Shows];
+
+    /// <summary>Flown after them while the battery is good: the shows, twice more.</summary>
+    public static IReadOnlyList<TestPattern> FlightDayAgain { get; } = [.. Shows, .. Shows];
 
     /// <summary>
     /// What "Fly the day" flies from the chosen pattern on, and what after it if the battery is good: the day's list, flight 5's, flight 4's, or flight 3's
@@ -468,6 +534,17 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
             return (five, Flight5DayAgain);
         }
 
+        var six = Flight6Day.SkipWhile(p => p.Name != chosen).ToList();
+        if (six.Count > 0)
+        {
+            return (six, []);
+        }
+
+        if (Shows.FirstOrDefault(p => p.Name == chosen) is { } show)
+        {
+            return ([show], []); // one click, one show
+        }
+
         var rest = FlightDay.SkipWhile(p => p.Name != chosen).ToList();
         return (rest.Count > 0 ? rest : FlightDay, FlightDayAgain);
     }
@@ -477,7 +554,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then flight 5's four, flight 4's five, flight 3's, flight 2's four and the single ones of flight 1.</summary>
     public static IReadOnlyList<TestPattern> Flight { get; } =
-        [.. FlightDay, .. Flight5Day, .. Flight4Day, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
+        [.. FlightDay, .. Flight6Day, .. Flight5Day, .. Flight4Day, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
 
     private const int UnicycleLaws = Devices.Unicycle.UnicycleFrameCodec.LawsEach;
 

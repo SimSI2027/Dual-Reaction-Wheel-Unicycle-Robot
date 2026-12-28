@@ -211,11 +211,11 @@ public sealed partial class RunViewModel : ObservableObject
     /// <summary>The flight asks for 50 readings a second (the owner's order for flight 4). On unless he switches it off for a flight.</summary>
     [ObservableProperty] public partial bool FlightFifty { get; set; } = true;
 
-    public string FlyTheDayHelp => "One click and the checklist once; then it runs itself. First the calibration of the gyro: you hold the robot upright with one side flat against a wall and turn it three full turns to the left, then three to the right, as the app says. Then it flies "
-        + string.Join(", ", TestPattern.FlightDay.Select(p => p.Name[(p.Name.IndexOf(": ", StringComparison.Ordinal) + 2)..])) + "; each run ends at home, and a run that breaks off is not flown again. After the last run the calibration once more. You only stand the robot up and let go. Space stops a run and ends the flight. It needs firmware 2.9.3 or later. " + SafetyController.LostLinkPoint;
+    public string FlyTheDayHelp => "One click and the checklist once; then it runs itself. It flies "
+        + string.Join(", ", TestPattern.FlightDay.Select(p => p.Name[(p.Name.IndexOf(": ", StringComparison.Ordinal) + 2)..])) + "; each run ends at home, and a run that breaks off is not flown again. After ten spins it stands: turn it with the left and right arrow keys until it faces as at the start, then press the up arrow, and the app has the gyro's scale; with no key for 20 seconds it goes on. A show that is chosen is flown alone. You only stand the robot up and let go. Space stops a run and ends the flight. It needs firmware 3.0.0. " + SafetyController.LostLinkPoint;
 
     /// <summary>
-    /// The flight that runs itself (the owner's order F8): the list of docs/firmware/FLIGHT-6.md, one run after the other, with no question
+    /// The flight that runs itself (the owner's order F8): the list of docs/firmware/FLIGHT-7.md, one run after the other, with no question
     /// between them. The safety controller refuses it without the day's sentence, supervised verification and an open firmware with laws.
     /// </summary>
     [RelayCommand]

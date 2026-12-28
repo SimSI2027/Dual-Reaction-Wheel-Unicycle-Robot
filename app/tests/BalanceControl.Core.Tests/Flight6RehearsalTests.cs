@@ -15,10 +15,10 @@ public sealed class Flight6RehearsalTests(ITestOutputHelper output)
 {
     private const int Version = UnicycleFirmware.FirstWithGyroScale;
 
-    private static readonly string[] Names = [.. TestPattern.FlightDay.Select(p => p.Name)];
+    private static readonly string[] Names = [.. TestPattern.Flight6Day.Select(p => p.Name)];
 
     private FlightDayRig Day(int version = Version, IGyroScaleStore? scales = null, IReadOnlyList<TestPattern>? list = null) =>
-        new(output, version, list ?? TestPattern.FlightDay, scales: scales);
+        new(output, version, list ?? TestPattern.Flight6Day, scales: scales);
 
     private static bool Runs(FlightDayRig day, int run, double seconds) =>
         day.Safety.Status is { IsRunning: true } s && s.PatternName == Names[run] && s.RunElapsed?.TotalSeconds > seconds;
@@ -40,15 +40,15 @@ public sealed class Flight6RehearsalTests(ITestOutputHelper output)
     public void The_list_is_the_plans_four_runs()
     {
         Assert.Equal(["Flight 6: turns the same way", "Flight 6: out and back", "Flight 6: eighth turns", "Flight 6: half and full turns"], Names);
-        Assert.Equal(TestPattern.Flight5TurnsTheSameWay.Steps, TestPattern.FlightDay[0].Steps);
-        Assert.Equal(TestPattern.Flight5OutAndBack.Steps, TestPattern.FlightDay[1].Steps);
-        Assert.Equal(TestPattern.Flight4HalfAndFullTurns.Steps, TestPattern.FlightDay[3].Steps);
-        var eighths = TestPattern.FlightDay[2].Steps;
+        Assert.Equal(TestPattern.Flight5TurnsTheSameWay.Steps, TestPattern.Flight6Day[0].Steps);
+        Assert.Equal(TestPattern.Flight5OutAndBack.Steps, TestPattern.Flight6Day[1].Steps);
+        Assert.Equal(TestPattern.Flight4HalfAndFullTurns.Steps, TestPattern.Flight6Day[3].Steps);
+        var eighths = TestPattern.Flight6Day[2].Steps;
         Assert.Equal((PatternAction.Stand, 6.0), (eighths[0].Action, eighths[0].For.TotalSeconds));
         Assert.Equal((PatternAction.Law, 0x11), (eighths[1].Action, eighths[1].Amount));
         Assert.Equal([.. Enumerable.Repeat(450, 8), .. Enumerable.Repeat(-450, 8)], eighths.Skip(2).SkipLast(2).Select(s => s.Amount));
         Assert.All(eighths.Skip(2).SkipLast(2), s => Assert.Equal(PatternAction.Turn, s.Action));
-        Assert.All(TestPattern.FlightDay, p =>
+        Assert.All(TestPattern.Flight6Day, p =>
         {
             Assert.Equal(TestPattern.FlightApproval, p.Approval);
             Assert.False(p.DropsLink);
@@ -57,7 +57,7 @@ public sealed class Flight6RehearsalTests(ITestOutputHelper output)
             Assert.Equal((PatternAction.Stand, 5.0), (p.Steps[^1].Action, p.Steps[^1].For.TotalSeconds));
         });
         Assert.All(TestPattern.Flight5Day, p => Assert.Contains(p, TestPattern.Flight)); // flight 5's stay selectable
-        Assert.DoesNotContain(TestPattern.Flight.Except(TestPattern.FlightDay), p => p.CalibratesGyro);
+        Assert.DoesNotContain(TestPattern.Flight.Except(TestPattern.Flight6Day), p => p.CalibratesGyro);
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public sealed class Flight6RehearsalTests(ITestOutputHelper output)
         Assert.Null(day.Safety.Status.GyroScaleText);
         Assert.Contains("needs 2.9.3", day.Safety.WhyNoGyroCalibration(), StringComparison.Ordinal);
         Assert.False(day.Safety.CalibrateGyro("button").Success);
-        var begun = day.Safety.BeginFlight(TestPattern.FlightDay);
+        var begun = day.Safety.BeginFlight(TestPattern.Flight6Day);
         Assert.Contains("needs 2.9.3", begun.Message, StringComparison.Ordinal);
         day.Idle(8000);
         Assert.Empty(Scales(day));

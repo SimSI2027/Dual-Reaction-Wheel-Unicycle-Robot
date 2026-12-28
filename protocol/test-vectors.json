@@ -852,6 +852,8 @@
           { "name": "turn_left_360", "hex": "79 78 10 0E 10 04 0A 0D", "argument": 3600 },
           { "name": "turn_right_180", "hex": "79 78 10 F8 F8 F8 0A 0D", "argument": -1800 },
           { "name": "turn_right_360", "hex": "79 78 10 F1 F0 7D 0A 0D", "argument": -3600 },
+          { "name": "turn_left_5", "hex": "79 78 10 00 32 3C 0A 0D", "argument": 50 },
+          { "name": "turn_right_5", "hex": "79 78 10 FF CE 11 0A 0D", "argument": -50 },
           { "name": "forward_by_1", "hex": "79 78 65 00 01 02 0A 0D", "argument": 1 },
           { "name": "forward_by_2", "hex": "79 78 65 00 02 0B 0A 0D", "argument": 2 },
           { "name": "forward_by_3", "hex": "79 78 65 00 03 0C 0A 0D", "argument": 3 },

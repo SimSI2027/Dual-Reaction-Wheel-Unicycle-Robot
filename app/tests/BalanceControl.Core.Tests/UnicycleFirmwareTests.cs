@@ -88,9 +88,9 @@ public sealed class UnicycleFirmwareTests
     [Fact]
     public void A_newer_major_version_is_read_but_its_commands_are_not_used()
     {
-        var info = Uni.ReadFirmware(UnicycleProfile.Page(300, 100, 300, 0, 0))!;
+        var info = Uni.ReadFirmware(UnicycleProfile.Page(300, 100, 400, 0, 0))!;
         Assert.True(info.IsReworked);
-        Assert.Equal("3.0.0", info.VersionText);
+        Assert.Equal("4.0.0", info.VersionText);
         Assert.False(info.CanCalibrate || info.StartChecks);
         Assert.Null(info.DeadMan);
     }
@@ -481,7 +481,7 @@ public sealed class UnicycleFirmwareTests
     public void Calibrating_is_refused_with_a_reason(string what)
     {
         using var rig = new UniRig();
-        rig.Reworked(what == "newer firmware" ? 300 : 100);
+        rig.Reworked(what == "newer firmware" ? 400 : 100);
         (rig.Pages[3][0], rig.Pages[3][1], rig.Pages[3][4]) = (350, 100, 4); // no calibration of the app's own
         if (what == "not running")
         {

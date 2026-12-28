@@ -620,7 +620,7 @@ public sealed partial class SafetyController
         }
 
         var settled = _time.GetElapsedTime(_runStartedAt, now) >= rules.SettleBeforeMove;
-        var asked = _intent.IsNeutral ? played : _intent;
+        var asked = AligningLocked ? DriveIntent.None : _intent.IsNeutral ? played : _intent; // after ten spins the arrow keys turn it by steps, and nothing drives
         var desired = _inputLocked || asked.IsNeutral || !settled
             ? DriveCommand.Neutral
             : _policy.CommandFor(asked, link.Profile.Caps);

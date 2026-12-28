@@ -430,7 +430,7 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
         }
     }
 
-    private int FlagsLocked() => 2 + (_calibrated || _belt != (BeltSettings.BuiltIn.Slack, BeltSettings.BuiltIn.MaxChange) ? 4 : 0) + (_calibrationRefused ? 16 : 0)
+    private int FlagsLocked() => 2 + (_calibrated || _belt != (BeltSettings.BuiltInOf(_version).Slack, BeltSettings.BuiltInOf(_version).MaxChange) ? 4 : 0) + (_calibrationRefused ? 16 : 0)
         + (_turnLeft != 0 ? 32 : 0) + (_calibrating > 0 ? 64 : 0) + (_refused ? 128 : 0)
         + (_trial ? UnicycleFirmware.FlagTrial : 0) + (_bumped ? UnicycleFirmware.FlagBumped : 0) + (_boxThere && !_started && WaitsToStart ? FlagBox : 0)
         + ((_homing != 0 || _going != 0) && _started ? UnicycleFirmware.FlagHoming : 0)
@@ -576,11 +576,11 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
         _pages = _version > 0 ? OpenPages(_version) : FactoryPages(); // RAM only
         _page = _extraPage = _reason = 0;
         _refused = _calibrated = _calibrationRefused = false;
-        _belt = (BeltSettings.BuiltIn.Slack, BeltSettings.BuiltIn.MaxChange);
+        _belt = (BeltSettings.BuiltInOf(_version).Slack, BeltSettings.BuiltInOf(_version).MaxChange);
         _turnLeft = _calibrating = 0;
         _sinceStart = 0;
         _framesSeen = false;
-        (_fast, _flagsAsked, _tick, _heading, _fastStateTold) = (0, false, 0, 0, false);
+        (_fast, _flagsAsked, _tick, _heading, _fastStateTold, _trulyMore) = (0, false, 0, 0, false, 0);
         (_laws, _bumped, _rollBack, _startWaiting, _boxThere) = (0, false, 0, 0, false);
         (_scale, _byHand) = (null, 0);
         _notes.Clear();
@@ -937,6 +937,7 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
             var before = _turnLeft;
             _turnLeft = Math.Abs(_turnLeft) <= step ? 0 : _turnLeft - (Math.Sign(_turnLeft) * step);
             _heading += before - _turnLeft;
+            TurnedInRunLocked(before - _turnLeft);
         }
 
         if (_calibrating > 0 && (_calibrating += dt) >= 5)

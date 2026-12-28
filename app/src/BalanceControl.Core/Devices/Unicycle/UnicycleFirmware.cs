@@ -19,8 +19,14 @@ public static class UnicycleFirmware
     /// <summary>The private reworked firmware.</summary>
     public const int ReworkedMajor = 1;
 
-    /// <summary>The open firmware. The app knows the features of these two major versions only.</summary>
+    /// <summary>The open firmware: 2.x, and from 3.0.0 on (F19, 2026-12-28) 3.x, which has every frame of 2.9.4. The app knows the features of these major versions only.</summary>
     public const int OpenMajor = 2;
+
+    /// <summary>The last major version of the open firmware that the app knows.</summary>
+    public const int OpenMajorLast = 3;
+
+    /// <summary>A version of the open firmware that the app knows: 2.0.0 to 3.9.9. The robot's own program shows no version at all.</summary>
+    public static bool IsOpenVersion(int version) => version / 100 is >= OpenMajor and <= OpenMajorLast;
 
     /// <summary>Settings came from the firmware's own saved block.</summary>
     public const int FlagSaved = 1;
@@ -98,7 +104,7 @@ public static class UnicycleFirmware
     public const int FirstThatHolds = 291;
 
     /// <summary>How long this version goes on without a command until it switches its motors off.</summary>
-    public static TimeSpan DeadManOf(int version) => version / 100 != OpenMajor || version < FirstWithShortDeadMan ? DeadMan
+    public static TimeSpan DeadManOf(int version) => !IsOpenVersion(version) || version < FirstWithShortDeadMan ? DeadMan
         : version >= FirstThatHolds ? HoldsFor : ShortDeadMan;
 
     /// <summary>The calibration averages this long.</summary>
@@ -148,6 +154,12 @@ public static class UnicycleFirmware
     /// <summary>The first open firmware that takes the gyro's scale (F17; firmware-spec PR-26).</summary>
     public const int FirstWithGyroScale = 293;
 
+    /// <summary>
+    /// Open firmware 3.0.0 (the owner's order F19, 2026-12-28): it learns its belt's slack and its drive's friction by itself and is told neither; it holds
+    /// its place more firmly in a turn, dashes at 0.33 m/s, and its drive wheel's stops are at 38 counts a tick for 0.5 s and 55 for 0.05 s. No new frame.
+    /// </summary>
+    public const int FirstThatLearns = 300;
+
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 
     /// <summary>
@@ -180,7 +192,7 @@ public static class UnicycleFirmware
             return null;
         }
 
-        var open = v[2] / 100 == OpenMajor;
+        var open = IsOpenVersion(v[2]);
         var known = open || v[2] / 100 == ReworkedMajor;
         return new FirmwareInfo
         {

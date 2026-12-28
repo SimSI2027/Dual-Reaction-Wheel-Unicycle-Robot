@@ -216,7 +216,7 @@ public sealed class OpenFirmwareTests
     [Theory]
     [InlineData(0)]
     [InlineData(100)]
-    [InlineData(300)]
+    [InlineData(400)]
     public void Another_firmware_gets_none_of_it_even_with_the_support_on(int version)
     {
         using var rig = new UniRig();

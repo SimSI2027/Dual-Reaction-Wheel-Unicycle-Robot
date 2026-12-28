@@ -18,8 +18,11 @@ public enum BeltValue
 /// <summary>How the open firmware treats the slack of the drive belt (its page 6). RAM only, gone at power-off.</summary>
 public sealed record BeltSettings(int Slack, int MaxChange)
 {
-    /// <summary>The values built into firmware 2.0.0.</summary>
+    /// <summary>The values built into firmware 2.0.0 to 2.9.4. (3.0.0 begins at a slack of 10 and learns it by itself: nothing is told it.)</summary>
     public static BeltSettings BuiltIn { get; } = new(85, 380);
+
+    /// <summary>What a version has built in: from 3.0.0 on a slack of 1.0 count, for the belt with its tension wheel.</summary>
+    public static BeltSettings BuiltInOf(int version) => version >= Unicycle.UnicycleFirmware.FirstThatLearns ? BuiltIn with { Slack = 10 } : BuiltIn;
 
     /// <summary>What the firmware takes; anything else it refuses, and the app never sends it.</summary>
     public static (int Min, int Max) Bounds(BeltValue which) => which switch
@@ -53,8 +56,8 @@ public sealed record FirmwareInfo
     /// <summary>"1.0.0".</summary>
     public string VersionText => string.Create(CultureInfo.InvariantCulture, $"{Version / 100}.{Version / 10 % 10}.{Version % 10}");
 
-    /// <summary>The project's open firmware, version 2.x. It brings its own gains and finds its balance point itself.</summary>
-    public bool IsOpen => Version is >= 200 and < 300;
+    /// <summary>The project's open firmware, version 2.x or 3.x. It brings its own gains and finds its balance point itself.</summary>
+    public bool IsOpen => Unicycle.UnicycleFirmware.IsOpenVersion(Version);
 
     /// <summary>"Stock firmware", "Reworked firmware 1.0.0" or "Open firmware 2.0.0".</summary>
     public string Name => IsOpen ? $"Open firmware {VersionText}" : IsReworked ? $"Reworked firmware {VersionText}" : "Stock firmware";

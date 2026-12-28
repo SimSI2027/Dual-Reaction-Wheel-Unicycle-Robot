@@ -6,7 +6,7 @@ using BalanceControl.Core.Safety;
 namespace BalanceControl.Core.Tests;
 
 /// <summary>
-/// protocol/flight-patterns.json is what the app in the browser flies and asks for (web/check.mjs holds that page to it). Here this app is held to
+/// protocol/flight-patterns.json is what the app in the browser flies: flight 6's day still (F19: flight 7 has a step for the arrow keys, which the page has not) and asks for (web/check.mjs holds that page to it). Here this app is held to
 /// the same file, so that the two cannot drift apart.
 /// </summary>
 public sealed class FlightPatternsFileTests
@@ -20,7 +20,7 @@ public sealed class FlightPatternsFileTests
         var written = File.GetProperty("day").EnumerateArray().Select(p =>
             p.GetProperty("name").GetString() + ": " + string.Join(", ", p.GetProperty("steps").EnumerateArray().Select(s => s.GetRawText().Replace(" ", string.Empty, StringComparison.Ordinal))));
 
-        Assert.Equal(TestPattern.FlightDay.Select(p => p.Name + ": " + string.Join(", ", p.Steps.Select(Written))), written);
+        Assert.Equal(TestPattern.Flight6Day.Select(p => p.Name + ": " + string.Join(", ", p.Steps.Select(Written))), written);
     }
 
     [Fact]
@@ -31,9 +31,9 @@ public sealed class FlightPatternsFileTests
         Assert.Equal(SafetyController.LostLinkPoint, File.GetProperty("lostLink").GetString());
 
         // Flight 6 drops no link; it begins and ends at a wall, and both apps say the same there.
-        Assert.DoesNotContain(TestPattern.FlightDay, p => p.DropsLink);
+        Assert.DoesNotContain(TestPattern.Flight6Day, p => p.DropsLink);
         Assert.False(File.TryGetProperty("droppedLink", out _));
-        Assert.All(TestPattern.FlightDay, p => Assert.True(p.CalibratesGyro));
+        Assert.All(TestPattern.Flight6Day, p => Assert.True(p.CalibratesGyro));
         var wall = File.GetProperty("calibration");
         Assert.Equal(GyroCalibration.AtTheWall, wall.GetProperty("wall").GetString());
         Assert.Equal(GyroCalibration.ToTheLeft, wall.GetProperty("left").GetString());

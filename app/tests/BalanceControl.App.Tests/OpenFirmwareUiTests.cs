@@ -85,7 +85,7 @@ public sealed class OpenFirmwareUiTests
         Assert.Equal([RuleState.Has, RuleState.HasNot, RuleState.HasNot, RuleState.HasNot, RuleState.HasNot], stock.Rules.Select(r => r.State));
 
         // A version the app does not know: nothing is claimed, and no number is shown.
-        var unknown = Report(new FirmwareInfo { Version = 310, ZeroRoll = 3, ZeroPitch = 1 });
+        var unknown = Report(new FirmwareInfo { Version = 410, ZeroRoll = 3, ZeroPitch = 1 });
         Assert.All(unknown.Rules, r => Assert.Equal(("Not reported", false), (r.StateText, r.Text.Any(char.IsDigit))));
 
         // Nobody reports slots or a checksum yet: it is said, not left blank or guessed.

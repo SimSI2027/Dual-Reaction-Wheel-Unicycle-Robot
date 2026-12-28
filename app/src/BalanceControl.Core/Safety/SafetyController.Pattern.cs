@@ -159,6 +159,16 @@ public sealed partial class SafetyController
             return "It drives by distance, or makes half and full turns: only for open firmware 2.7.0 or later.";
         }
 
+        if (pattern.FirstVersion > (_firmware?.Version ?? 0))
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"It is made for open firmware {pattern.FirstVersion / 100}.{pattern.FirstVersion / 10 % 10}.{pattern.FirstVersion % 10} or later.");
+        }
+
+        if (pattern.Aligns && !TakesScaleLocked)
+        {
+            return "After its spins the gyro's scale is told: only open firmware 2.9.3 or later takes it.";
+        }
+
         if (pattern.DropsLink && !HoldsLocked)
         {
             return "The app drops its own link in it: only open firmware 2.9.1 or later holds its place without one.";
@@ -257,6 +267,7 @@ public sealed partial class SafetyController
         _roam = null;
         _distance = null;
         (_rest, _restOver) = (null, false);
+        EnterAlignLocked(step, now);
         _patternNotes = _telemetry.Snapshot().NoteCount;
         _law = _pattern!.Steps[step] is { Action: PatternAction.Law, Amount: var laws } ? (laws, 0, now, 0) : null;
         if (_pattern.Steps[step].Action == PatternAction.Home)
@@ -289,6 +300,7 @@ public sealed partial class SafetyController
         _patternStep = null;
         _patternTurnAsked = false;
         (_law, _roam, _patternFlagsWanted, _home, _distance) = (null, null, false, null, null);
+        (_alignFrom, _alignNudge, _alignSaid, _alignOver) = (null, 0, false, false);
         (_rest, _restOver, _homeAgain) = (null, false, false);
         _patternNote = note;
         _journal.Add(EventCategory.State, EventSeverity.Info, "Test pattern", note);
@@ -305,7 +317,12 @@ public sealed partial class SafetyController
             return DriveIntent.None;
         }
 
-        if (!_intent.IsNeutral)
+        var step = pattern.Steps[at];
+        if (step.Action == PatternAction.Align)
+        {
+            AlignLocked(step, now, snapshot); // the arrow keys are this step's own
+        }
+        else if (!_intent.IsNeutral)
         {
             LeavePatternLocked("A direction was pressed: you drive now. Space stops.");
             return DriveIntent.None;
@@ -316,7 +333,6 @@ public sealed partial class SafetyController
             return DriveIntent.None; // nothing moves until the keys were seen released; the step waits with it
         }
 
-        var step = pattern.Steps[at];
         if (DropsLinkNowLocked(pattern, step, now, snapshot))
         {
             return DriveIntent.None;
@@ -336,6 +352,7 @@ public sealed partial class SafetyController
             PatternAction.Distance => _distance is null, // its flag went out, or it was given up: SafetyController.Distance.cs
             PatternAction.Roam => waited >= step.For && _roam is not { Stage: RoamStage.Leg or RoamStage.Turn },
             PatternAction.Drive => waited >= step.For || (waited > TimeSpan.Zero && DriveEndedLocked(snapshot)), // 2.3.0 ends a drive at a wall by itself
+            PatternAction.Align => _alignOver || (waited >= step.For && _turn is null && _intent.IsNeutral),
             _ => waited >= step.For,
         };
         if (!over && step.Action == PatternAction.Turn && _patternTurnAsked && _turn is null)
@@ -364,6 +381,12 @@ public sealed partial class SafetyController
                     FinishRunLocked("test pattern stuck", AlertLevel.Warning, "A turn of the test pattern was not made.");
                     return DriveIntent.None;
             }
+        }
+
+        if (over && step.Action == PatternAction.Align && !_alignOver)
+        {
+            _journal.Add(EventCategory.State, EventSeverity.Info, "After the spins: no key", "It goes on; the gyro's scale stays as it is.");
+            SayLocked("No key. It goes on.");
         }
 
         if (over)

@@ -347,7 +347,8 @@ public sealed partial class SafetyController
         }
 
         // Half and full turns are a flight pattern's alone (the owner's order F11).
-        if (!UnicycleFrameCodec.Turns.Contains(tenths) && !(_patternStep is not null && UnicycleFrameCodec.PatternTurns.Contains(tenths)))
+        if (!UnicycleFrameCodec.Turns.Contains(tenths) && !(_patternStep is not null && UnicycleFrameCodec.PatternTurns.Contains(tenths))
+            && !(AligningLocked && UnicycleFrameCodec.AlignTurns.Contains(tenths)))
         {
             return "The app does not offer this angle.";
         }

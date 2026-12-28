@@ -19,6 +19,35 @@ public sealed partial class SimulatedUnicycle
     /// <summary>Degrees a second its direction creeps while it stands in the hands.</summary>
     public double GyroCreeps { get; set; } = 0.004;
 
+    /// <summary>
+    /// Flight 7: in a run, too, its turns are what its gyro counts, and the floor sees more or less (by <see cref="GyroMisses"/> and the scale it was
+    /// told). Off: a run's direction is the truth, as every rehearsal before flight 7 has it.
+    /// </summary>
+    public bool GyroMissesInRuns { get; set; }
+
+    private double _trulyMore; // degrees the truth is ahead of what its gyro counted in this run
+
+    /// <summary>How it faces by the floor in a run, in degrees to the left of where the run began.</summary>
+    public double FacesTruly
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return Wrapped(_heading + _trulyMore);
+            }
+        }
+    }
+
+    private void TurnedInRunLocked(double counted)
+    {
+        if (GyroMissesInRuns)
+        {
+            var (misses, told) = counted >= 0 ? (GyroMisses.Left, _scale?.Left ?? 0) : (GyroMisses.Right, _scale?.Right ?? 0);
+            _trulyMore += (counted / ((1 - misses) * (1 + ((double)told / GyroScale.StepsPerOne)))) - counted;
+        }
+    }
+
     /// <summary>The scale it was told since it was switched on; null: none.</summary>
     public GyroScale? Scale
     {

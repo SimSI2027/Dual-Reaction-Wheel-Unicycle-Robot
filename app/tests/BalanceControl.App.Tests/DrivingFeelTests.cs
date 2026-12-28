@@ -76,9 +76,9 @@ public sealed class DrivingFeelTests
     [Fact]
     public void A_newer_firmware_is_shown_but_its_commands_are_not_offered()
     {
-        var newer = Read(300, 100, 300, 0, 0);
+        var newer = Read(300, 100, 400, 0, 0);
         var view = FirmwareView.From(new SafetyStatus { IsConnected = true, Profile = Uni, Firmware = newer }, Snapshot(newer));
-        Assert.Equal("Reworked firmware 3.0.0", view.Name);
+        Assert.Equal("Reworked firmware 4.0.0", view.Name);
         Assert.False(view.HasZeroCommands);
         Assert.StartsWith("Newer than this app knows", view.Detail, StringComparison.Ordinal);
         Assert.StartsWith("No dead-man", view.DeadMan, StringComparison.Ordinal); // not known, so not promised

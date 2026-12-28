@@ -25,6 +25,8 @@ environment variable `DRW_PRIVATE` names. It holds what was in `.local/` until 2
 - A flight day has one plan (`docs/firmware/FLIGHT-<n>.md`); the owner's one typed sentence covers its firmware write and every run in it.
 - F7's reading, until the owner says otherwise: this is about what the firmware and the app may trade (gates, margins, limits that are not among
   the sacred five). The hard safety rules below, the list of frames the app may send, and "never unattended" stand as written.
+- **No Space test and no other ritual with the owner before a flight or after an update** (the owner, F19, 2026-12-28): "We trust it; I report back if something fails. Space itself
+  stays the stop." **Only forward** (the same order): no more flying or proving old firmware; the tight belt is the robot now, and on a loose belt it only has to stand.
 - **SF-21 is not sacred** (the owner's decision, F9, 2026-12-24): the firmware's stop for a drive wheel without hold may change as a wall needs. A robot
   that has fallen, is lifted or is in the air still switches its motors off.
 
@@ -190,6 +192,20 @@ are about the bike; for the unicycle:
   off, the owner holds the robot upright with one side flat against a wall, the app says "start", he turns it three full turns to the left and sets it flat against the wall
   again, then the same to the right; the app reads the heading from the fast data, which it may have on meanwhile as in the test of the link. Never `66` while a run is armed or
   under way, never with -128.
+- **Open firmware 3.0.0, the spins and the shows** (the owner's order F19, 2026-12-28: "only forward"; built in F19, not on the robot until flight 7 writes it). The app takes the versions
+  2.0.0 to 3.9.9 for the open firmware; 3.0.0 has every frame of 2.9.4 and no new one. **Nothing is told it by hand after switch-on**: it learns its belt and its drive by itself, and page 6
+  is no longer set for the tension wheel, which stays.
+  **No ritual before a flight** (the owner): "No Space test and no other ritual with me before a flight or after an update. We trust it; I report back if something fails. Space itself
+  stays the stop." No plan, checklist or voice asks for one.
+  **The drive wheel's stop may be higher** (SF-5; the owner: "from 25 to at most 45 counts a tick (for 100 ticks) and from 40 to at most 60 (for 10), so that it can drive up to about
+  0.5 m/s. Go as far as the simulation carries"): 3.0.0 has 38 and 55 and drives at 0.33 m/s. More only within those bounds; every other stop stays.
+  **New flight patterns** (the day's sentence still starts a flight; the rules of every flight pattern hold): **ten spins left** and **ten spins right** (ten turns by 360° one after the
+  other, then "come home"), and **the shows** (`TestPattern.Shows`: the pirouette, the eight, the dance: turns by ±90, ±180 and ±360° and drives by distance of at most 52 cm, 60 to 100 s,
+  each ending at home; chosen, "Fly the day" flies that one alone). Only after a version 3.0.0 or later was read in the same connection.
+  **After ten spins the arrow keys turn it** (`PatternAction.Align`, in those two patterns only): the robot stands, and each press of the left or right arrow asks for a turn by 5° (the
+  frames `79 78 10 00 32` and `79 78 10 FF CE`), once the key is released and no turn is under way; nothing drives. The up arrow says "it faces as at the start": from what the gyro
+  counted the app has the scale for that side, keeps it and tells it with the motors off after the run (`79 78 66 LL RR`, as before). 20 s without a key and it goes on without a scale.
+  **The gyro's calibration at a wall is out of the day**: no flight begins or ends with it; its button stays.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
   one by one, logged; arming needs a deliberate key press. `TestConductor` never gets the `SafetyController`.
