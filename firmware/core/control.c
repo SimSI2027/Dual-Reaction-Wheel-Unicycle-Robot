@@ -409,7 +409,8 @@ static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, 8.0f}; /* cou
                                           seconds shook (the command there and back by 700 PWM six times a second), which is flight 5's shake; with 1.04: 0.9 % */
 #endif
 #ifndef KICK_MOST
-#define KICK_MOST      3.0f            /* of gain 9 (until 2.9.4: 1.6, which a tight belt's friction is beyond) */
+#define KICK_MOST      2.0f            /* of gain 9 (until 2.9.4: 1.6). 3.0 was built first: on a wheel the floor holds, a kick that starts nothing grows to that, and of 512
+                                          simulated runs 1.6 % of the seconds shook; with 2.0: 0.8 % (with 1.6 the wheel rolls 2.2 cm in one quarter turn in ten, with 2.0 1.8) */
 #endif
 static struct {
     float told;                    /* counts: page 6's slack as last seen; a new one is where the learning begins again */
@@ -1544,7 +1545,9 @@ float control_debug[16];
 #define PLAN_AHEAD        0.3f        /* share of its own speed a plan may be ahead of the wheel and still get faster (a wall is felt from 0.4: BUMP_SLOW) ... */
 #endif
 #ifndef PLAN_AHEAD_LEAST
-#define PLAN_AHEAD_LEAST  3.0f        /* ... and at least so many counts a tick: a wheel that sticks as it sets out is that far behind */
+#define PLAN_AHEAD_LEAST  6.0f        /* ... and at least so many counts a tick: a wheel that sticks as it sets out is that far behind. (3.0 was built first: a wheel the
+                                         floor holds glides at 1 count a tick under 500 PWM, the plan stood 3 ahead of it and the push never grew: drives crept for 3 to
+                                         5 s, six laps took 275 s for 249, and 23 drives in 100 waited over a second for 15; 512 simulated runs each) */
 #endif
 #ifndef PLAN_WAITS
 #define PLAN_WAITS        0.5f        /* a tick: so fast the plan's gain of speed fades while it waits */
