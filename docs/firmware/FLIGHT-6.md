@@ -1,6 +1,6 @@
 # Flight 6: open firmware 2.9.4: the gyro measured at a wall, drives that set out at once, half turns in one soft movement
 
-**Not flown yet.** One page, **at most 50 minutes of the owner** (his order of the evening, 2026-12-27; it was 25): [part A](#part-a-292-as-it-is-with-the-tension-wheel) with the firmware
+**Flown on 2026-12-27: 13 starts, 9 whole runs, 2.9.4 on the robot. [The log](history/FLIGHT-6-LOG.md) says what was changed on the way** (the belt told 1.0 count from the third run on, no calibration, no part C, three runs of part D). One page, **at most 50 minutes of the owner** (his order of the evening, 2026-12-27; it was 25): [part A](#part-a-292-as-it-is-with-the-tension-wheel) with the firmware
 that is on the robot, then part B, which is the flight as F18 planned it (the write, two minutes at a wall, four runs that go on by themselves, two minutes at the wall
 again), then [part C](#part-c-294-told-how-much-slack-the-belt-has-left), one run more, then [part D](#part-d-as-long-as-the-battery-is-good), which goes on for as long as the battery is good (the owner, 22:00 that evening). No video, no tape, no questions between runs. Made in sessions F17 and F18 ([F17](F17-LOG.md), [F18](F18-LOG.md)). A bench
 session leads it (start prompt at the end). **The app's part is built** (F18; [APP-CHANGES](APP-CHANGES.md), row 21;

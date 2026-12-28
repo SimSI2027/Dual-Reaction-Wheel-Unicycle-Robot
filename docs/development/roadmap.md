@@ -27,11 +27,11 @@ removes that. It needs a firmware change.
 **Nothing in this repository writes firmware.** Every write since then was made on a bench day, over USB, with a tool kept outside the
 repository, and each needed the owner's approval typed on that day. The app and the toolkit cannot write to a chip.
 
-**The open firmware** (in `firmware/`; on the robot: 2.0.0 since 2026-12-20, 2.0.2 and 2.0.3 since 2026-12-21, 2.1.1 since 2026-12-23, 2.3.0 and then 2.4.0 on 2026-12-24, 2.6.1 since 2026-12-25, 2.9.0 since 2026-12-26, 2.9.2 since 2026-12-27). What comes next, in order
+**The open firmware** (in `firmware/`; on the robot: 2.0.0 since 2026-12-20, 2.0.2 and 2.0.3 since 2026-12-21, 2.1.1 since 2026-12-23, 2.3.0 and then 2.4.0 on 2026-12-24, 2.6.1 since 2026-12-25, 2.9.0 since 2026-12-26, 2.9.2 and then 2.9.4 on 2026-12-27). What comes next, in order
 ([ledger](LEDGER.md), section 2):
 
-1. **A clean-room session (F17)** on what [flight 5](../firmware/history/FLIGHT-5-LOG.md) showed: the wait before a drive, quarter turns that wind the wheels up, the catch, a drive that rolls on after a lost link.
-2. **Flight 6** with that version. One typed sentence approves the day.
+1. **A clean-room session (F19)** on what [flight 6](../firmware/history/FLIGHT-6-LOG.md) showed: a firmware for a tight belt, turns, the small "c" in them, ten full turns each way.
+2. **Flight 7** with that version. One typed sentence approves the day.
 3. The rest of the bench and upright tests, a signing key and a sender for updates over Bluetooth, one approval at a time.
 
 Later, not now (the owner, 2026-12-23, with the order F7): driving up and across a sloping board; outdoors with a laptop; firmware updates over Bluetooth, so
