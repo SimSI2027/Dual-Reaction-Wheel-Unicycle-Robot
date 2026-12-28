@@ -32,6 +32,8 @@ A scenario (JSON, scenarios/*.json):
                on the ready line): of every `every` ticks the first `skip` (built-in: all)
         floor value
         battery mv
+        belt  slack, us, uc [, sticks]             F19: another drive belt from now on (a tension wheel put on or taken off in mid-run): its slack in counts, the
+                                                   drive's static and sliding friction in PWM, and [share more, counts between, phase] of the places it sticks at
         slope deg                                  the floor rises so steeply the way the wheel rolls forward, from now on (F11)
         balance pitch                              the angle at which it balances front to back is another from now on, by so many deg (F11)
         room  long, wide [, start, body, soft]     a floor with walls all round, metres: long the way the robot faces when this is done, wide to its sides; it stands in the middle,
@@ -235,6 +237,8 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
     pitch = robot.get("pitch", params["place"]["pitch_balance"])
     w = world(params, roll, pitch, robot.get("delay_ticks", 0), robot.get("seed", 0), firmware.lib)
     w.set(held=True)
+    if params["pitch"].get("sticks"):                                       # F19: a drive that sticks more in places (motion.tight)
+        w.sticks(*params["pitch"]["sticks"])
 
     firmware.sensor_known(*params.get("sense", {}).get("known", (0.0, 0.0)))   # F12: what the board's file knows of this robot's sensor
     firmware.power_on()
@@ -307,6 +311,9 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                 w.lib.port_place(w.state, ctypes.c_double(params["place"]["roll_balance"]), ctypes.c_double(params["place"]["pitch_balance"] + a["pitch"]))
             elif do == "battery":
                 battery = a["mv"]
+            elif do == "belt":                                                # F19: another belt from now on: slack (counts), us, uc (PWM), sticks [more, period, phase]
+                w.belt(a["slack"], a["us"], a["uc"])
+                w.sticks(*a.get("sticks", (0.0, 0.0, 0.0)))
             elif do == "wall":
                 walls = [None if a.get(side) is None else rolled + sign * a[side] / worlds.METRES_PER_DRIVE_COUNT for side, sign in (("ahead", 1), ("behind", -1))]
                 rec.notes["wall_hits"] = []

@@ -80,6 +80,10 @@ typedef struct {
        (it is squashed for WALL_SQUASH s), the motor runs on through the belt's slack, and what the tight belt then denies the motor throws the body back. */
     double wall_ahead, wall_behind, wall_kick;
     int32_t wall_touched; /* +1, -1: the tyre is at that wall in this tick */
+    /* F19 (flight 6): a drive that sticks more in places. With the tension wheel on its belt the standing wheel started at 912 PWM in the middle and at 1032 and
+       more one time in four, and twice it stood still under 900 PWM for 0.3 s and more. sticks_more: by this share more static friction at the worst place;
+       sticks_period: counts of rolling from one such place to the next; sticks_phase: where the first one is. 0: the same everywhere (port_sticks). */
+    double sticks_more, sticks_period, sticks_phase, us_everywhere;
 } port_t;
 #define WALL_SQUASH 0.020 /* s: the tyre comes to rest */
 #define WALL_GIVES  110.0 /* counts the motor still turns before the belt is tight against the standing tyre (flight 2: 30 ms at 20 counts a tick) */
@@ -545,6 +549,26 @@ int32_t port_walls(port_t *w, double ahead, double behind, double kick)
     return touched;
 }
 
+/* F19: the drive's static friction is larger in places (see port_t), from now on; more = 0: the same everywhere. Not in the data pack's plant: tests/model only. */
+void port_sticks(port_t *w, double more, double period, double phase);
+void port_sticks(port_t *w, double more, double period, double phase)
+{
+    if (w->us_everywhere == 0) { w->us_everywhere = w->p.us; }
+    w->p.us = w->us_everywhere;
+    w->sticks_more = more; w->sticks_period = period; w->sticks_phase = phase;
+}
+
+/* F19: another belt from now on, in mid-run (a tension wheel that is put on, comes off, or wears): its slack in counts, and the drive's static and sliding friction, PWM. */
+void port_belt(port_t *w, double slack, double us, double uc);
+void port_belt(port_t *w, double slack, double us, double uc)
+{
+    w->p.slack = slack;
+    w->p.us = w->us_everywhere = us;
+    w->p.uc = uc;
+    if (w->gap > slack / 2) { w->gap = slack / 2; }
+    if (w->gap < -slack / 2) { w->gap = -slack / 2; }
+}
+
 /* What is under the drive wheel (dyn.ground): rolling resistance and slope, deg. */
 void port_ground(port_t *w, double resist, double slope);
 void port_ground(port_t *w, double resist, double slope) { w->resist = resist; w->slope = slope; }
@@ -570,6 +594,10 @@ void port_step(port_t *w, double pwm_a, double pwm_b, double pwm_c, int32_t enab
 {
     bool en = enabled != 0;
     w->t++;
+    if (w->sticks_more > 0 && w->sticks_period > 0) { /* F19: narrow places: a tenth of the way from one to the next sticks by half of `more` or more */
+        const double near = 0.5 + 0.5 * cos(2 * PI * w->x / w->sticks_period + w->sticks_phase), near2 = near * near;
+        w->p.us = w->us_everywhere * (1 + w->sticks_more * near2 * near2 * near2);
+    }
     memmove(w->line[0], w->line[1], sizeof w->line - sizeof w->line[0]);
     w->acts[0] = driver(w->acts[0], en ? pwm_a : 0, w->p.rise_a);
     w->acts[1] = driver(w->acts[1], en ? pwm_b : 0, w->p.rise_b);

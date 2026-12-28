@@ -203,6 +203,14 @@ class World:
     def push(self, roll: float, pitch: float, yaw: float, seconds: float) -> None:
         self.lib.port_push(self.state, ctypes.c_double(roll), ctypes.c_double(pitch), ctypes.c_double(yaw), int(round(seconds / DT)))
 
+    def sticks(self, more: float, period: float, phase: float) -> None:
+        """F19: the drive's static friction is larger in places (plant_port.c, port_sticks)."""
+        self.lib.port_sticks(self.state, ctypes.c_double(more), ctypes.c_double(period), ctypes.c_double(phase))
+
+    def belt(self, slack: float, us: float, uc: float) -> None:
+        """F19: another belt from now on (plant_port.c, port_belt)."""
+        self.lib.port_belt(self.state, ctypes.c_double(slack), ctypes.c_double(us), ctypes.c_double(uc))
+
     def walls(self, ahead: float, behind: float, kick: float) -> int:
         """A hard wall (plant_port.c): counts the tyre may still roll ahead and behind (negative: none there). Returns +1 or -1 if the tyre was at one since the last call."""
         return self.lib.port_walls(self.state, ctypes.c_double(ahead), ctypes.c_double(behind), ctypes.c_double(kick))

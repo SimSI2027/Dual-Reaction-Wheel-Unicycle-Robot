@@ -291,6 +291,8 @@ def played(task: tuple):
         byte = lambda x: int(np.clip(round(4000.0 * x), -127, 127)) & 0xFF                             # noqa: E731  (in steps of 1/4000: true rate = read rate times 1 + x)
         true = p["sense"]["scale_yaw"] - 1.0                           # the sensor reads the true rate divided by its scale (plant_port.c)
         actions = [{"at": 0.5, "do": "command", "code": 0x66, "arg": (byte(true + err[0]) << 8) | byte(true + err[1])}, *actions]
+    if os.environ.get("ROOM_BELT_TOLD"):                              # F19: page 6 is told the belt's slack before the start, in tenths of a count (flight 6: 10), as the app's Firmware page does
+        actions = [{"at": 0.6, "do": "command", "code": 0x61, "arg": 0}, {"at": 1.1, "do": "settings", "values": [int(os.environ["ROOM_BELT_TOLD"])]}, *actions]
     rec = scenario.play(monte_carlo.FIRMWARE[0], {"title": name, "duration_s": GO + RUN_MOST, "robot": {}, "actions": actions}, stop_after_run=1.0, params=p,
                         roll=first[0], pitch=first[1], delay_ticks=late / 5, seed=number)
     return rec, place, crooked

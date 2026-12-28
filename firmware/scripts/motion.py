@@ -118,8 +118,33 @@ def flight_robot(number: int, floor: float = FLOOR, reach: float = REACH, counts
             wheel[0] *= less
             wheel[3] *= less
             p["side"][key] = wheel
+    tight(p, number)
     p["place"] = {**p["place"], "arc": 0.0}                  # the fitted plants' curved paths (up to 19 deg a metre, either way) are of days with the cable; what the
     return p, extra                                          # flight's wheels paid for a metre is all in kyv, and has one sign
+
+
+# F19 (flight 6, 2026-12-27): the tension wheel on the drive belt. The belt has next to no slack, and the drive is harder to turn: 912 to 984 PWM start a standing
+# wheel (576 without the wheel), 726 to 775 keep it rolling at 1 to 4 counts a tick (454), and at 4 to 8 counts a tick nothing changed (852 to 907; 842): the tension
+# wheel rubs, it does not brake by speed. Fitted by fit_tight.py to flight 6's black boxes alone, measured as slack.py measures a flown one: the slack in counts (least,
+# most), and what the drive's static and sliding friction are multiplied by (us, uc), each robot its own within +-8 per cent. MODEL_BELT="loose": the belt as it was
+# until flight 6, and the model of every campaign before F19 (the default, so that their numbers stay); "tight": the tension wheel, which is the robot now (the owner, F19:
+# campaign19.py flies it first).
+TIGHT = (0.3, 1.2, 1.8, 2.3, 0.0, 3.65)
+BELT_NOW = os.environ.get("MODEL_BELT", "loose")
+
+
+def tight(p: dict, number: int, how: str | None = None) -> None:
+    how = BELT_NOW if how is None else how
+    if how == "loose" or "slack" not in p["pitch"]:
+        return
+    least, most, us, uc, more, vs = TIGHT if how == "tight" else tuple(float(x) for x in how.split(","))
+    p["pitch"]["vs"] = vs
+    own = np.random.default_rng(930000 + number)
+    p["pitch"]["slack"] = float(own.uniform(least, most))
+    p["pitch"]["us"] *= us * float(own.uniform(0.92, 1.08))
+    p["pitch"]["uc"] *= uc * float(own.uniform(0.92, 1.08))
+    if more > 0.0:                                           # it sticks more in places: by up to `more`, every 2000 to 6000 counts of rolling (13 to 40 cm)
+        p["pitch"]["sticks"] = [more * float(own.uniform(0.6, 1.4)), float(own.uniform(2000.0, 6000.0)), float(own.uniform(0.0, 6.283))]
 
 
 def play(number: int, late: float, turn: int, drive: int, actions: list[dict], seconds: float):
