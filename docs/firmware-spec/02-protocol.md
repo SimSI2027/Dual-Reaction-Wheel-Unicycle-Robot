@@ -394,6 +394,7 @@ newer replaces it); else the oldest slot of the kind that holds most. So a run t
 | 11 | *(2.8.0; both parts from 2.9.0)* what the filter has learnt of the sensor's misfit from its own turns, on top of the board file (CT-26): 2 s after a run's beginning, and when either part has moved by 0.1 % of a turn (0.06°) | 0.01 % of a turn (0.0057°) that the board file would still read as roll: the pitch's part of the upright's error (negative: the sensor reads more than the file says); the same for the roll's part |
 | 13 | *(2.9.3)* the gyro's scale this run is flown with (PR-26, CT-33): told once as a run begins, if command `66` was taken since power-on | to the left, steps of 1/4000, signed; to the right |
 | 12 | *(2.9.1)* the link was lost and is back (SF-6): told in the first tick after the next valid frame, if the fast data is still on (it ends 3.0 s after the last frame, PR-19) | 0.1 s it was lost for; what was ended then, as bits: 1 a turn by angle, 2 a drive by distance, 4 the way home, 8 a direction that was held |
+| 14 | *(3.0.0)* what the law believes of its drive belt (CT-38): told in a run when the slack has moved by 1 count or the friction by 0.15 since it was last told | the slack, 0.1 counts; the drive's friction while it rolls slowly, 0.01 of the belt model's |
 
   A note that meets a full queue is offered again in the next tick. Nothing in the robot depends on whether anyone reads them.
 - **PR-24** *(F9, from 2.5.0; the owner's order of 2026-12-24.)* **Home is the robot's own.** The place and the direction in which the hands let go are

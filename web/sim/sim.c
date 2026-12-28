@@ -25,6 +25,11 @@ void sim_power_on(void);
 #ifdef WITH_KNOWN
 void sim_sensor_known(double roll, double pitch);
 #endif
+#ifdef WITH_BELT
+void sim_belt(int tenths); /* F19: page 6's slack of the drive belt, as if the app had written it (shim.c) */
+#define LOOSE_BELT 85      /* 0.1 counts: this page's robot has the belt as it was until flight 6, and 3.0.0 has 1.0 built in, for the belt with its tension wheel.
+                              firmware/tests/model/scenario.py tells a robot with a slack belt the same, and web/check.py holds the two to each other */
+#endif
 #ifdef WITH_BOX
 void sim_box(int32_t *out);
 #endif
@@ -89,6 +94,9 @@ void EXPORT(power_on)(double roll, double pitch, uint32_t from, int32_t given)
     sim_sensor_known(known[0], known[1]);
 #endif
     sim_power_on();
+#ifdef WITH_BELT
+    sim_belt(LOOSE_BELT);
+#endif
     battery = 24000; powered = 1; pressed = 0;
     show(0);
 }
@@ -104,6 +112,9 @@ void EXPORT(power)(int32_t on)
         sim_sensor_known(known[0], known[1]);
 #endif
         sim_power_on();
+#ifdef WITH_BELT
+        sim_belt(LOOSE_BELT);
+#endif
     }
     powered = on;
 }

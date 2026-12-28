@@ -225,7 +225,7 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   - With a driving law other than 0: the reaction wheels' share of a rolling wheel's twist may have either sign (the flight showed the other sign
     than the cable-bound bench: A + B rises by about 150 units a metre forward) and is learned slowly, only above 4 counts a tick; and **a diagonal
     of the joystick is a curve**: the heading that is held moves at 20 to 30 °/s while the wheel rolls, in place of CT-12's bursts.
-  - The safety rules know nothing of laws: SF-1 to SF-14 judge every law alike. No law plans above 21.5 counts a tick, because SF-5 ends a run at 25 for half a second.
+  - The safety rules know nothing of laws: SF-1 to SF-14 judge every law alike. No law plans above 21.5 counts a tick, because SF-5 ends a run at 25 for half a second *(3.0.0: the dash and the runs plan 25, 0.33 m/s, and SF-5 ends a run at 38)*.
 - **CT-23 A wall.** *(Driving laws 1 to 3.)* While it drives, the firmware takes one of two signs as a wall: a **jolt** (the wheel slower than asked,
   and for 8 ticks either the drive command above 500 more than rolling needs or the body pitching faster than 25 °/s), or a **slowing** (the wheel
   more than 600 counts behind its plan, counted with a leak of 1 s, and for 0.1 s below 0.6 of the speed it had; a wheel that never reached 5
@@ -414,6 +414,26 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   tipping with less, 40 % less from 5 on. Simulated on 1,280 flights of every class (turns, a stand,
   a square), with the rule and without: 0.9 % of the seconds shake for 1.2, 17 falls for 22; at a wall it changes nothing (269 and 266 whole runs
   of 320). **Not flown, and the model does not have the swing it is made for.**
+- **CT-38 It learns its belt, and a push at a wheel that stands grows at once.** *(3.0.0, F19.)* Since flight 6 the belt has a tension wheel:
+  next to no slack, and a drive that needs 912 to 984 PWM to start (576 before). With the built-in slack of 8.5 counts the gentle push of CT-18,
+  which never exceeds 900 PWM, waited for a motor that could not turn, and the robot fell in 2 runs of 2. So nothing is told by hand any more.
+  **The slack is believed, not set**: page 6's value is built in at 1.0 count and is only where the belief begins after switch-on (told over page
+  6 it begins there). A motor in a gap turns at once under the gap's push; one that stands for 7 ticks while that push is at 750 PWM or more has
+  the belt against it: the gap counts as closed on that side, and the belief comes half the way down to what was crossed; under 2 counts it is
+  1.0, which is none (no gap is crossed below 1.18). The belief only comes down: a belt that gets looser in a run is not learnt.
+  **A push at a wheel that stands grows at once**: by 110 PWM in every tick the motor stands, up to 1800 more, gone by half in every tick it
+  turns; and a kick that started nothing is 1.25 times larger the next time (1.04). **On a taut belt** (belief under 2 counts) the place is held
+  5 times as firmly while the plan stands, the speed 1.2 times, and the push may rise fast whenever the body leans by 1° or tips at 12 °/s or a
+  drive is on; on a slack belt none of these (a push that grows fast there is a blow: M9). While the wheel rolls evenly at 1 to 5 counts a tick
+  the drive's friction is read (0.7 to 3.2 of the belt model's); it is told, not yet used. **Note 14** tells what is believed, in a run, when
+  the slack has moved by 1 count or the friction by 0.15. Simulated on the model's tight belt (CONTROL.md, 3.0.0): told 8.5 there, 20 of 24
+  runs whole where 2.9.2 has 8 of 32. On a slack belt told 8.5 the law is 2.9.4's. **Not flown.**
+- **CT-39 A plan does not run away from its wheel.** *(3.0.0, F19.)* On the tight belt the wheel gets up to speed half as fast as the dash's
+  plan (6.7 counts a tick in a second for 14). A plan far ahead of a wheel that loses a little speed where the belt rubs more was taken for a
+  wall (CT-23: the wheel lacks 40 % of its plan's speed while the motor works), the answer to a wall is gentle, and the robot fell forward on
+  the open floor. While a plan is ahead of the wheel by 30 % of its own speed, and by 3 counts a tick at least, it gets no faster (what it
+  gains a tick is halved in every tick). A wheel at a real wall stops, the plan keeps what it has, and the wall is felt as before. Simulated,
+  tight belt, 64 runs of laps: whole 62 for 59, a run of six laps in 213 s for 198.
 
 ## Soft start
 
@@ -438,7 +458,7 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
 ## Balance point
 
 - **CT-14** While running and calm, the firmware estimates the roll balance point: it moves its roll target slowly, at most 0.03 °/s
-  *(default)* and at most 1.5° from the zeros, so that the mean opposed flywheel speed goes to its idle value: 0 until 2.0.0; *(2.0.1)* ±10 a wheel,
+  *(default)* and at most 1.5° from the zeros *(3.0.0: 2.2°; a floor that moves the balance point by 2° within a wheel's turn or two left the estimate at its limit)*, so that the mean opposed flywheel speed goes to its idle value: 0 until 2.0.0; *(2.0.1)* ±10 a wheel,
   opposite ways, the way they turn, so that no flywheel stands still (a motor near standstill must be reversed for every small correction). The estimate is kept from one run to
   the next until power-off (1.0.0 forgot it at each stop), is the start target of the next run, and is reported in F2. Command `24` makes
   it the zeros. A pitch estimate from the drive wheel's mean command is *should*.
@@ -476,7 +496,7 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
 
 | Slot | Setting | Unit | Built-in | Bounds |
 |---|---|---|---|---|
-| G | slack of the belt; 0 = no gentle push | 0.1 counts | 85 | 0 to 200 |
+| G | slack of the belt; 0 = no gentle push | 0.1 counts | 85 *(3.0.0: 10, the belt with its tension wheel; it is where the belief of CT-38 begins)* | 0 to 200 |
 | H | largest change of the drive command | PWM per tick | 380 | 250 to 1000 |
 
 - H never allows more than CT-8 does (1000). Neither setting can weaken a safety rule: the drive wheel's rules ([SF-5](04-safety.md)) read

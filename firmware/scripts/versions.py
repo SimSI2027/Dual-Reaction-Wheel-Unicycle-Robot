@@ -41,7 +41,8 @@ VERSIONS = {
     "2.9.1": ("b79ffe5", "9aedd79cc9a19bd500172f3942d48f946d9220b4faeaba6faa0f2f7180db393d", None),   # F14: the shake's mend and the lost link that holds its place; the plans' "2.10.0"
     "2.9.2": ("b9844ec", "6a15542760d876eb6e22dc84ce53bee31d2c1b7f39af9bbd8c319f53086d5362", "27 December 2026"),   # F16: the wheels' stops 20 higher and the law that uses the room; half turns either way; the catch's trim
     "2.9.3": ("b1c7b9d", "30ddc1e783b81c151347fc6d79431fa9767d7aaff778d61a96650fe34a9e90fb", None),   # F17: the gyro's scale told; wheels ready for the next move; exact turns; a lost link stops a drive firmly
-    "2.9.4": ("398a174", "c452a39ddf86faf8f1e9c20a7aa0cb796ca7224b2470c7f715f9a0fa333e6e86", None),   # F18: soft turns again, judged with the same gyro; a drive sets out with fuller wheels
+    "2.9.4": ("398a174", "c452a39ddf86faf8f1e9c20a7aa0cb796ca7224b2470c7f715f9a0fa333e6e86", "27 December 2026"),   # F18: soft turns again, judged with the same gyro; a drive sets out with fuller wheels
+    "3.0.0": ("e0af60e", "fbde18edacce493c88fa7976f871d0ad350152085064a1dee94a36fec8f599ca", None),   # F19: it learns its belt and its drive by itself, holds its place, dashes at 0.33 m/s; the tight belt is the robot
 }
 # What the plans call the laws aboard (command 63), by the first version that has them: (turning 0 to 3, driving 0 to 3). CONTROL.md, spec CT-22.
 LAWS = {
@@ -49,7 +50,7 @@ LAWS = {
     240: (("0 kept", "1 kept, rolling", "2 kept, soft", "3 kept, soft, rolling"), ("0 walk", "1 dash", "2 run, holds its line", "3 run, keeps its speed")),
     250: (("0 soft", "1 brisk", "2 brisk", "3 brisk"), ("0 walk", "1 dash", "2 run, holds its line", "3 run, keeps its speed")),
 }
-FLIGHTS = {230: 1, 240: 2, 250: 3, 270: 4, 291: 5, 293: 6}   # which flight a version was made for: docs/firmware/figures/flight-<n>-predictions.json (flight 4 has none: FLIGHT-4.md)
+FLIGHTS = {230: 1, 240: 2, 250: 3, 270: 4, 291: 5, 293: 6, 300: 7}   # which flight a version was made for: docs/firmware/figures/flight-<n>-predictions.json (flight 4 has none: FLIGHT-4.md)
 
 
 def laws(version: int | None) -> tuple[tuple[str, ...], tuple[str, ...]]:

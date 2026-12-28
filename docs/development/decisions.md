@@ -949,3 +949,18 @@ The owner's order F17 approved the frame `79 78 66 LL RR` and the calibration by
 - **The simulator's gyro is off** by 1.4 % and creeps, plays 2.9.4, and its hands turn it by button: three turns left, three right, or two where three were asked for.
 - **Tried** in tests: the whole day clean; a half with two turns for three; refused three times; a link lost at the wall; two calibrations that do not agree; Space between runs; a kept value told once per connection; a run without its calibration; a firmware before 2.9.3, which is offered none of it.
   **Not tried**: a real wall and a real gyro.
+
+## 66. Ten spins, the arrow keys, and the shows: flight 7's part of the app (2026-12-28)
+
+The owner's order F19 approved the patterns, the turns by 5° and the higher stop of the drive wheel; F19 built the app's half (row 22 of [APP-CHANGES](../firmware/APP-CHANGES.md)).
+
+- **The scale comes from the floor, not from a wall.** After ten spins the robot stands; the owner turns it with the left and right arrows until it faces as when his hands let go, and the up arrow says so. Ten whole turns were then made, and what the gyro counted is in the fast data: the ratio is the scale for that side. Each side is kept apart (ten left, ten right), and the side not measured stays as it was.
+- **The arrow keys are a step of a pattern** (`PatternAction.Align`, `SafetyController.Align.cs`), in the two spin patterns only: outside that step the arrows drive, as ever. In it they send no direction frame; a press asks for a turn by 5° through the gate of every turn (the wheels' room, no turn under way), once the key is released. Space, Esc and STOP stop as ever.
+- **Two frames more for command 10** (±5°), in the list of frames the app may send and in `protocol/test-vectors.json`; the turn's own gate refuses them outside the step.
+- **20 s without a key and it goes on**, without a scale; each key begins the 20 s again. A count more than 4 % from ten turns is a mistake (a spin too few, a key the wrong way) and gives no scale.
+- **Told with the motors off, after the run**, as after a calibration at a wall: the frame and its gate are those of decision 65. The next run's note 13 says what it flies with.
+- **A show is a pattern like any other**: the day's sentence, one hand release, every stop. Chosen in the list, "Fly the day" flies that one alone; the day's seven are the spins, out and back faster, turns the same way and the three shows.
+- **The pirouette show turns a quarter the other way before each full turn**: that leaves the reaction wheels turning the way that pays for the full turn (simulated: it then waits 1.7 s for 3.1).
+- **The versions 2.0.0 to 3.9.9 are the open firmware.** The version is the third number of the fourth settings page, where the stock program has 0 (`UnicycleFirmware.Read`: its last three numbers are all 0), so 3.0.0 cannot be taken for it.
+- **The wall is out of the day and no ritual is asked**: no calibration before or after the runs, no Space test in any checklist or voice; the calibration's button stays.
+- **Tried** in tests (`Flight7RehearsalTests`): the day's seven in their order; the arrows turning it and the up arrow giving a scale; 20 s without a key; a count that is no scale; an arrow outside the step; a firmware before 3.0.0, which is offered none of it. **Not tried**: a real robot, and how well an eye sees "as at the start".
