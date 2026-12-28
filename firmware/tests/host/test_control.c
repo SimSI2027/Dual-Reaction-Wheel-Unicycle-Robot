@@ -18,6 +18,7 @@ static control_out_t out;
 static bool held_note;
 
 void attitude_heading_held(bool held) { held_note = held; }
+void attitude_curves(bool on) { (void)on; }
 static bool scale_known; /* CT-33: the gyro's scale was calibrated and told */
 bool attitude_scale_known(void) { return scale_known; }
 int8_t attitude_scale(int right) { return (int8_t)(scale_known ? (right ? -8 : 12) : 0); }
@@ -767,6 +768,108 @@ static void fast_swing(void)
     CHECK(slow_later > slow_first * 8 / 10);   /* two swings a second are no fast swing (2851 and 2468: the trim and the place it holds, not this rule) */
 }
 
+/* 3.1.0 (F20), CT-40 and CT-41: the hold's sets and the lab, its pushes and its random orders; CT-42: the radius of the arcs to come. */
+/* the wheel rolls as the plan says, to the quarter count */
+static int rolled_rest;
+static void roll_tick(void)
+{
+    const int all = out.box.plan_speed_q + rolled_rest;
+    in.enc_drive = (int16_t)(all / 4);
+    rolled_rest = all - 4 * in.enc_drive;
+    tick();
+}
+static void rolls(int n) { for (int k = 0; k < n; k++) { roll_tick(); } }
+
+static void f20_sets_lab_arc_sprint(void)
+{
+    fresh();
+    CHECK_EQ(control_hold(), 0);                 /* after switch-on: the quiet stand, firm in a turn */
+    CHECK(!control_hold_choose(HOLD_SETS));      /* there are six */
+    CHECK(control_hold_choose(3)); CHECK_EQ(control_hold(), 3);
+    CHECK(control_hold_choose(0));
+    CHECK(!control_lab(LAB_ALL));                /* no lab with the motors off: nobody has let go */
+    CHECK(!control_lab(LAB_END));                /* and none to end */
+    motors(MODE_RUNNING);
+    rolls(400);
+    CHECK(!control_lab(5));                      /* no such program */
+    CHECK(control_lab(LAB_SETS));
+    CHECK(!control_lab(LAB_SETS));               /* one at a time */
+    int notes = 0, n_turns = 0, goes = 0, best = -2, slots = 0, was_turning = 0, was_going = 0;
+    for (int k = 0; k < 60000 && best == -2; k++) {
+        roll_tick();
+        if (k == 10) { CHECK(out.flags & FLAG_HOMING); CHECK_EQ(control_hold(), 0); } /* the app waits for this flag, as for "come home" */
+        const int turns_now = (out.flags & FLAG_TURNING) != 0, goes_now = out.box.plan_speed_q != 0;
+        n_turns += turns_now && !was_turning; goes += goes_now && !was_going;
+        was_turning = turns_now; was_going = goes_now;
+        if (out.box.note == NOTE_LAB) { slots++; CHECK_EQ(out.box.note_a / 100, slots - 1); }
+        if (out.box.note >= NOTE_LAB && out.box.note <= NOTE_LAB_MOVES) { notes++; }
+        if (out.box.note == NOTE_LAB_BEST) { best = out.box.note_a; }
+    }
+    CHECK_EQ(slots, 12);                         /* every set twice ... */
+    CHECK_EQ(notes, 48);                         /* ... four notes each ... */
+    CHECK(n_turns >= 12 && goes >= 12);            /* ... a quarter turn and a short drive in each ... */
+    CHECK(best >= 0 && best < HOLD_SETS);        /* ... and it keeps one */
+    CHECK_EQ(control_hold(), best);
+    (void)control_turn_end();                    /* (this test's body does not turn: the lab's last quarter turn is still asked for) */
+    rolls(400);
+    CHECK(!(out.flags & FLAG_HOMING));           /* over: no pushes in this program */
+    /* the pushes alone: twelve, each told; and "come home" ends a lab */
+    CHECK(control_lab(LAB_PUSHES));
+    int pushes = 0, orders = 0, ends = 0, scored = 0;
+    for (int k = 0; k < 18000; k++) {            /* twelve pushes, each told, and then the random orders: six rounds of 5 s of orders and 5 s of calm */
+        roll_tick();
+        if (k == 10) { CHECK(out.flags & FLAG_HOMING); }
+        if (out.box.note == NOTE_PUSH) { pushes++; CHECK(out.box.note_a >= 1 && out.box.note_a <= 3); CHECK_EQ(orders, 0); }
+        if (out.box.note == NOTE_ORDER) { if (out.box.note_a == 0) { ends++; } else { orders++; CHECK(out.box.note_a >= 1 && out.box.note_a <= 3); } }
+        if (out.box.note == NOTE_ORDER && out.box.note_a == 1) { CHECK(out.box.note_b >= -50 && out.box.note_b <= 50); }    /* half a degree of lean at most */
+        if (out.box.note == NOTE_ORDER && out.box.note_a == 2) { CHECK(out.box.note_b >= -50 && out.box.note_b <= 50); }    /* 5 counts a tick */
+        if (out.box.note == NOTE_ORDER && out.box.note_a == 3) { CHECK(out.box.note_b >= -250 && out.box.note_b <= 250); }  /* 25 deg/s */
+        if (out.box.note == NOTE_LAB && out.box.note_a >= 2000) { scored++; }
+    }
+    CHECK_EQ(pushes, 12);
+    CHECK_EQ(ends, 6); CHECK_EQ(scored, 6);
+    CHECK(orders >= 6 * 3 && orders <= 6 * 3 * 25);
+    CHECK(!(out.flags & FLAG_HOMING));
+    /* the radius of the arcs to come: 12 to 60 cm, a tighter one only after the one before went round whole */
+    CHECK(!control_arc_radius(11)); CHECK(!control_arc_radius(61));
+    CHECK(control_choose(1, 3));
+    CHECK(control_arc_radius(60)); rolls(2);
+    CHECK(control_arc_radius(45)); rolls(1); CHECK_EQ(out.box.note, NOTE_ARC); CHECK_EQ(out.box.note_a, 600);   /* no arc of 60 cm yet: it keeps 60 */
+    CHECK(control_arc_radius(0)); rolls(1); CHECK_EQ(out.box.note_a, 601);                                      /* the law's own, 60 cm, at any time */
+    CHECK(control_lab(LAB_SETS));
+    rolls(300);
+    CHECK(control_lab(LAB_END));                 /* ended by hand: the set it had before is the set again */
+    (void)control_turn_end();
+    CHECK_EQ(control_hold(), best);
+}
+
+/* 3.1.0, CT-42 and CT-43: an arc is a turn asked for while a drive by distance rolls forward, under laws other than 0: no wheel is turned on the spot, and
+   the drive does not end. The sprint plans 38 counts a tick. */
+static void f20_arc_and_sprint(void)
+{
+    fresh();
+    rolled_rest = 0;
+    motors(MODE_RUNNING);
+    ticks(400);
+    CHECK(control_choose(2, 3));
+    CHECK(control_go(20));
+    rolls(20);
+    CHECK(control_turn_by(900));
+    rolls(2);
+    CHECK(control_arcs());
+    CHECK(out.flags & FLAG_TURNING);
+    int fastest = 0;
+    for (int k = 0; k < 500; k++) { roll_tick(); fastest = out.box.plan_speed_q > fastest ? out.box.plan_speed_q : fastest; }
+    CHECK_EQ(fastest, 127);                      /* the sprint plans 38 counts a tick (0.5 m/s): more than the black box's byte holds (31.75) */
+    CHECK(control_turn_end());                   /* 11 ends an arc where it is ... */
+    rolls(2);
+    CHECK(!control_arcs());
+    CHECK(out.box.plan_speed_q != 0);            /* ... and the drive goes on */
+    CHECK(control_turn_by(900)); rolls(2); CHECK(control_arcs());
+    CHECK(control_turn_by(3600)); rolls(2);      /* several add up */
+    CHECK(control_arcs());
+}
+
 /* SF-6, 2.9.3: a drive that loses its link stops firmly (flight 5: it rolled on for half a metre), and the black box keeps that second (kind 7). */
 static void lost_link_stops(void)
 {
@@ -816,6 +919,8 @@ int main(void)
     let_down();
     fast_swing();
     lost_link_stops();
+    f20_sets_lab_arc_sprint();
+    f20_arc_and_sprint();
     balance_point();
     calibration();
     gains();

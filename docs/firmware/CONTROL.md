@@ -15,6 +15,24 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 3.1.0: what it does differently (F20)
+
+3.0.0 after flight 7 ("jagged front to back, too slow, it must stop to turn, the spins were terrible"; [F20-LOG](F20-LOG.md); the plan it flies:
+[FLIGHT-8](FLIGHT-8.md)). The simulation was wrong about the shake, so none of its numbers was polished there: it showed only that each thing
+works at all (`python firmware/scripts/f20.py`), and the robot decides in flight. The rules: [CT-40 to CT-44](../firmware-spec/03-control.md),
+[PR-27](../firmware-spec/02-protocol.md), [SF-5](../firmware-spec/04-safety.md).
+
+| | 3.0.0 | 3.1.0 |
+|---|---|---|
+| a wheel that stands | the firm hold everywhere: five times the hold beyond 2 mm, a kick that grows at once | **the firm hold only in a turn**, 2.9.4's quiet stand otherwise; six sets that can be switched in flight (`67 01 SS`) |
+| which set is right | chosen in simulation | **the lab** (`67 00 PP`): each set twice in one run, scored by the robot's own shake, sway and rolling; it keeps the best |
+| data for the next model | what a flight happens to show | twelve known pushes on three axes, and six rounds of random orders for lean, speed and turn |
+| a turn in a drive | stop, turn on the spot, drive on | **an arc**: it leans (up to 11°) and goes round a circle of 60, 30 or 15 cm, or of 12 to 60 cm step by step (`67 02 RR`) |
+| ten spins | ten turns on the spot, each with its stop | one arc of ten circles of 15 cm under the sprint: as many of them as its wheels pay for |
+| the fastest drive | 25 counts a tick, 0.33 m/s | the sprint (driving law 3): **38, 0.5 m/s**; SF-5 at 52 and 70 |
+| the fastest turn on the spot | 140 °/s | turning law 3: **260 °/s** |
+| the tilt in a curve | the filter takes the lean for upright (0.8° of pitch in a simulated circle) | v ω / g is taken out of the sideways force |
+
 ## 3.0.0: what it does differently (F19)
 
 2.9.4 made for the belt with its tension wheel, which is the robot since flight 6 ([F19-LOG](F19-LOG.md); the plan it flies: [FLIGHT-7](FLIGHT-7.md)). The

@@ -14,7 +14,7 @@
 enum {
     CC_TURN = 0x10, CC_TURN_END = 0x11, CC_CALIBRATE = 0x20, CC_ROLL_ZERO = 0x22, CC_PITCH_ZERO = 0x23, CC_ADOPT = 0x24,
     CC_SAVE = 0x30, CC_DEFAULTS = 0x32, CC_FEATURES = 0x40, CC_UPDATE = 0x50, CC_PAGE_5 = 0x60, CC_PAGE_6 = 0x61, CC_SCALE = 0x66,
-    CC_BLACKBOX = 0x62, CC_VARIANT = 0x63, CC_HOME = 0x64, CC_GO = 0x65,
+    CC_BLACKBOX = 0x62, CC_VARIANT = 0x63, CC_HOME = 0x64, CC_GO = 0x65, CC_LAB = 0x67,
     VV_CALIBRATE = 0xC1, VV_FACTORY_ZERO = 0xC2
 };
 
@@ -112,7 +112,7 @@ static bool run_command(uint8_t cc, int16_t arg, sup_t *sup)
     case CC_TURN:
         return arg >= -TURN_LIMIT && arg <= TURN_LIMIT && running_released(sup) && !control_calibrating() && control_turn_by(arg);
     case CC_TURN_END:
-        return arg == 0 && control_turning() && control_turn_end();
+        return arg == 0 && (control_turning() || control_arcs()) && control_turn_end();
     case CC_CALIBRATE:
         return arg == 0 && calibrate(sup);
     case CC_ROLL_ZERO:
@@ -138,6 +138,14 @@ static bool run_command(uint8_t cc, int16_t arg, sup_t *sup)
         return arg == 0 && running_released(sup) && !control_calibrating() && control_home();
     case CC_GO:       /* PR-25 (2.7.0): drive by distance, so many quarter turns of the drive wheel; standing, the stick released, as "come home" */
         return arg != 0 && arg >= -GO_LIMIT && arg <= GO_LIMIT && running_released(sup) && !control_calibrating() && control_go(arg);
+    case CC_LAB: {    /* PR-27 (3.1.0): the lab. 00 PP: its program (0 ends it; 1 to 4 begin as "come home" does); 01 SS: the hold's set, standing between two
+                         moves or with the motors off; 02 RR: the radius of the arcs to come, standing between two moves. RAM only; nothing else is taken */
+        const uint8_t what = (uint8_t)((uint16_t)arg >> 8), which = (uint8_t)((uint16_t)arg & 0xFFu);
+        if (what == 0u) { return which == LAB_END ? control_lab(LAB_END) : which <= LAB_ORDERS && running_released(sup) && !control_calibrating() && control_lab(which); }
+        if (what == 1u) { return which < HOLD_SETS && (motors_off(sup) || (running_released(sup) && !control_turning() && !control_arcs())) && control_hold_choose(which); }
+        if (what == 2u) { return running_released(sup) && !control_turning() && !control_arcs() && control_arc_radius(which); } /* 02 RR: the radius of the arcs to come, cm */
+        return false;
+    }
     case CC_SCALE: {  /* PR-26 (2.9.3): the gyro's scale as calibrated, two signed bytes, to the left and to the right; RAM only; with the motors off */
         const int8_t left = (int8_t)(uint8_t)((uint16_t)arg >> 8), right = (int8_t)(uint8_t)((uint16_t)arg & 0xFFu);
         if (left == -128 || right == -128 || !motors_off(sup)) { return false; }

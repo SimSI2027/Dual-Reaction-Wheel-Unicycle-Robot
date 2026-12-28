@@ -38,6 +38,10 @@ typedef struct {
     bool  busy;             /* 2.5.0: the drive is at something of its own: back from a wall, the last centimetres to its place, the way home */
     bool  retreats;         /* 2.5.0: it rolls back from a wall it felt: a turn waits until it stands (it would roll back the way it then faces) */
     bool  goes;             /* 2.9.3: a drive by distance is under way: it makes its own wheels ready (control.c: go_ready), the dash's rule is not asked */
+    float top;              /* 3.1.0: counts a tick: the top speed of the driving law that is chosen */
+    float lean, lean_asked; /* 3.1.0: deg it leans sideways from where it balances, and the lean the law asks for (into a curve) */
+    bool  arcs_may;         /* 3.1.0: a drive by distance rolls forward fast enough for a turn to be made as an arc (control_turn.c) */
+    bool  arc_late;         /* ... and an arc that still waits for its speed has used up the drive's way: it goes round now, or not at all */
     bool  drive_waits;      /* 2.7.0: a drive is asked for and waits until the body faces its course: the law's own sweep comes sooner (control.c) */
     float aim;              /* 2.5.0: deg beside the course a drive steers to, back onto its line */
     joy_cmd_t joy;          /* what the joystick asks for */
@@ -56,6 +60,7 @@ float turn_step(const view_t *v);
 void  turn_abort(const view_t *v);      /* the motors went off */
 bool  turn_held(float *turned, float *left); /* 2.7.0: once after a sweep that something held (a touch from the side): deg it had turned, deg still to go */
 float turn_strayed(void);               /* deg the heading is off while the wheels steer in a drive */
+bool  turn_sweeps(void);                /* 3.1.0: a sweep or a burst is under way: the body turns on the spot */
 bool  turn_firm(void);                  /* a burst: what it asks of A + B is worth reversing a motor for */
 bool  turn_full(void);                  /* 2.3.0: a fast drive has its wheels as fast as it may wind them: a motor is reversed for 5 units/s2 */
 bool  turn_lets_down(void);             /* after a burst the wheels are let down: both turn the same way then */
@@ -70,6 +75,8 @@ float turn_winds(void);                 /* 2.5.0: +1: rolling forward speeds A +
 float turn_course(void);                /* 2.5.0: deg, the heading the run is to have */
 bool  turn_readies(void);               /* 2.3.0: a drive lets its reaction wheels down before it rolls: the wheel waits */
 bool  turn_spent(void);                 /* drive variant 2: the reaction wheels have just what the stop will take; said once */
+float turn_arc_rate(void);              /* 3.1.0: deg/s an arc's circle asks for; 0: no arc */
+bool  turn_arc_goes(void);              /* ... and it goes round: the wheel came to its speed, or the drive's way was used up waiting for it */
 float turn_curve_rate(void);            /* deg/s the heading it steers to moves at: a curve */
 void  turn_box(control_box_t *box);     /* its part of the black box's tick; takes what happens once */
 
@@ -79,6 +86,25 @@ void  turn_law(uint8_t before, uint8_t now);   /* 2.9.0: the turning law was cho
 uint8_t variant_drive(void);
 float   drive_wall(void);               /* +1: the last drive ended at a wall ahead, -1: behind; 0: none since the last turn */
 void    drive_wall_forget(void);
+
+/* control_lab.c (3.1.0, F20): the lab. A run in which the robot goes through the sets of its hold by itself, measures each and keeps the best, and
+   gives itself small known pushes. */
+typedef struct {
+    float pitch_rate, roll_rate; /* deg/s */
+    float drive_cmd;             /* PWM: the drive's command of the tick before */
+    float wheel;                 /* counts a tick: the drive wheel */
+    bool  idle;                  /* it stands with nothing asked and nothing under way: an order may be given */
+    bool  turning, going;        /* a turn that was asked for, a drive by distance: under way */
+    bool  may;                   /* running, the stick released */
+} lab_in_t;
+void  lab_init(void);
+bool  lab_begin(uint8_t program);
+void  lab_end(void);
+bool  lab_on(void);
+void  lab_step(const lab_in_t *in);
+void  lab_push(float *drive_pwm, float *opposed_acc, float *common_acc);
+float lab_order(uint8_t what); /* the random order in force: 1 the lean sideways (deg), 2 the speed (counts a tick), 3 the turn (deg/s); 0: none */
+bool  lab_note(uint8_t *what, int16_t *a, int16_t *b);
 
 /* control_zero.c */
 void  zero_init(void);

@@ -126,6 +126,7 @@ value 0, no reflection, no final XOR: CRC-8/SMBUS, whose check value for the ASC
 | `64` | 0 | **come home** *(F9, 2.5.0; PR-24, [CT-24](03-control.md))*: turn towards the place the hands let go in, drive there, turn to the direction it faced then | running with the stick released, standing between two moves: no turn that was asked for, no calibration, not at a wall, not already coming home |
 | `65` | quarter turns of the drive wheel, signed: 1 to 40 forward, −1 to −40 back (5.2 cm each; 16 = 83 cm) | **drive by distance** *(F11, 2.7.0; PR-25, [CT-25](03-control.md))*: drive so far along the course, stop there | running with the stick released, standing between two moves: no turn that was asked for, no calibration, not at a wall, not coming home, no such drive under way |
 | `66` | two signed bytes: the gyro's scale to the left (high byte) and to the right (low byte), in steps of 1/4000 (0.025 %): −127 to 127 each | **the gyro's scale as calibrated** *(F17, 2.9.3; PR-26, [CT-33](03-control.md))*: from now on the direction it faces turns by so much more, or less; RAM, gone at power-on | motors off |
+| `67` | two bytes: what, and its value. `00 PP`: the lab's program (0 ends it; 1 the sets and the pushes, 2 the pushes and the random orders, 3 the sets alone, 4 the random orders alone). `01 SS`: the set of the standing wheel's hold, 0 to 5. `02 RR`: the radius of the arcs to come, 12 to 60 cm, or 0 for the turning law's own | **the lab** *(F20, 3.1.0; PR-27, [CT-40 to CT-42](03-control.md))*: RAM only, gone at power-on; every other value is refused | `00 PP`: running with the stick released, standing between two moves, as "come home"; `00 00` at any time. `01 SS`: motors off, or standing between two moves. `02 RR`: standing between two moves |
 | other | | ignored, flag 128 | |
 
 - **PR-12** A command that is not taken changes nothing and sets flag 128 until the next command that is taken. Every command taken
@@ -194,7 +195,7 @@ A:<roll>B:<pitch>C:<volts>VD:<fly A>E:<fly B>F:<drive>G<g>H<h>I<i>J<j>K<k>;
 | 2048 | the bootloader went back to the previous firmware (*new*, 07-bootloader) |
 | 4096 | a drive ended by itself: a wall was felt, or the reaction wheels were used up; until the stick is released (*F7, 2.3.0*, CT-23) |
 | 8192 | the black box of the last run waits: no app has said that it holds it (`62 0x00FD`); from the end of a run until that, or until the next run begins (*F8, 2.4.0*, PR-22) |
-| 16384 | it is coming home (command `64`): from the command until it stands at home, gives up, or the stick is moved (*F9, 2.5.0*, PR-24); or it drives by distance (command `65`, *2.7.0*, PR-25) |
+| 16384 | it is coming home (command `64`): from the command until it stands at home, gives up, or the stick is moved (*F9, 2.5.0*, PR-24); or it drives by distance (command `65`, *2.7.0*, PR-25); or the lab is under way (command `67 00 PP`, *3.1.0*, PR-27) |
 | 32768 | the link was lost in this run (SF-6, *F14, 2.9.1*): every order was ended and the robot holds its place; from 1.0 s without a valid frame until 5 s after the next one, or until the run ends |
 
 ### Page 5: all flags
@@ -377,7 +378,7 @@ newer replaces it); else the oldest slot of the kind that holds most. So a run t
 
 - **PR-23** *(F7, from 2.3.0.)* When the law decides something that a reader of the run should know at once, it says so in one frame with the start
   byte `C4`, queued with the fast data and therefore only while that is on: ticks since power-on (24 bits), what (4), the turning law and the driving law
-  in use (4 each), and two numbers (16 bits each, signed):
+  in use (4 each), two numbers (16 bits each, signed), and *(3.1.0)* the upper four bits of "what", for the notes from 16 on (0 in every version before):
 
 | What | Meaning | The two numbers |
 |---|---|---|
@@ -394,6 +395,15 @@ newer replaces it); else the oldest slot of the kind that holds most. So a run t
 | 11 | *(2.8.0; both parts from 2.9.0)* what the filter has learnt of the sensor's misfit from its own turns, on top of the board file (CT-26): 2 s after a run's beginning, and when either part has moved by 0.1 % of a turn (0.06°) | 0.01 % of a turn (0.0057°) that the board file would still read as roll: the pitch's part of the upright's error (negative: the sensor reads more than the file says); the same for the roll's part |
 | 13 | *(2.9.3)* the gyro's scale this run is flown with (PR-26, CT-33): told once as a run begins, if command `66` was taken since power-on | to the left, steps of 1/4000, signed; to the right |
 | 12 | *(2.9.1)* the link was lost and is back (SF-6): told in the first tick after the next valid frame, if the fast data is still on (it ends 3.0 s after the last frame, PR-19) | 0.1 s it was lost for; what was ended then, as bits: 1 a turn by angle, 2 a drive by distance, 4 the way home, 8 a direction that was held |
+| 15 | *(3.1.0, the lab, PR-27, CT-41)* a slot of the lab is over; notes 16 to 18 follow | 100 × the slot (0 to 11; 20 to 25: the calm after a round of random orders) + the hold's set; 0.1 of its score, the less the better |
+| 16 | *(3.1.0)* ... while it stood | 0.1 flips a second of the drive's command; 0.1 °/s of the body's rate front to back |
+| 17 | *(3.1.0)* ... | 0.1 °/s of its rate sideways; 0.1 mm a second the standing wheel rolled |
+| 18 | *(3.1.0)* ... its moves (slots 0 to 11) | mm the wheel went to and fro in its quarter turn; 0.1 s the turn and the short drive took |
+| 19 | *(3.1.0)* the lab's sets are over | the set it keeps (−1: it ended before it could tell, and has the set it had before); 0.1 of that set's score |
+| 20 | *(3.1.0)* a push of the lab's own begins | the axis: 1 front to back (PWM on the drive's command, 80 ms), 2 sideways (units/s² of A − B, 60 ms), 3 about the vertical (units/s² of A + B, 100 ms); its size, signed |
+| 21 | *(3.1.0)* the hold's set was chosen (`67 01 SS`) | the set; 0 |
+| 22 | *(3.1.0)* the radius of the arcs to come was asked for (`67 02 RR`) | ten times the cm it has now, and 1 more if that is the one asked for; 0 |
+| 23 | *(3.1.0)* a random order of the lab's begins | what: 1 the lean sideways, 2 the speed, 3 the turn; 0: the round's orders are over. Its size: 0.01°, 0.1 counts a tick, 0.1 °/s |
 | 14 | *(3.0.0)* what the law believes of its drive belt (CT-38): told in a run when the slack has moved by 1 count or the friction by 0.15 since it was last told | the slack, 0.1 counts; the drive's friction while it rolls slowly, 0.01 of the belt model's |
 
   A note that meets a full queue is offered again in the next tick. Nothing in the robot depends on whether anyone reads them.
@@ -410,6 +420,15 @@ newer replaces it); else the oldest slot of the kind that holds most. So a run t
   driving law that is chosen, and stops by itself; flag 16384 is set from the command until it stands at its end (the same flag as on the way home: an
   app waits for it to go out). A direction or a turn of the joystick ends it at once, "come home" ends it, a wall ends it as it ends any drive, and
   every stop of 04-safety holds. It ends with note 9 when it went as ordered; after a wall there is note 2 or 10 and no note 9.
+- **PR-27** *(F20, from 3.1.0; the owner's approval of 2026-12-28: "lab runs: flight patterns in which the robot switches between settings by itself
+  in mid-run and gives itself small pushes, to gain data. One new frame for it, RAM only, bounded values, in lab patterns only".)* **The lab.**
+  Command `67` carries two bytes. `00 PP` begins the lab's program PP (1 to 4) where "come home" could begin, and `00 00` ends it at any time;
+  flag 16384 is up while it lasts, and a direction, "come home" and a lost link end it too. `01 SS` chooses the set of the standing wheel's hold
+  (0 to 5; [CT-40](03-control.md)), with the motors off or standing between two moves: an app that knows what an earlier lab kept tells it again
+  after a switch-on. `02 RR` asks for the radius of the arcs to come, 12 to 60 cm, or 0 for the turning law's own; a tighter one than it has is
+  taken only after an arc of the one it has went round whole ([CT-42](03-control.md)): the frame is answered as taken either way, and note 22 says
+  which radius it has now. Nothing is saved. A turn (`10`) that is asked for while a drive by distance (`65`) rolls forward under a turning and a
+  driving law other than 0 is an **arc**: flag 32 is up until it ends, several add up (to 3,700°), and `11` ends it where it is.
 - **PR-26** *(F17, from 2.9.3; the owner's order of 2026-12-27: "the firmware keeps the scale; one new frame for it is approved".)* **The gyro's
   scale.** Command `66` carries two signed bytes, the scale of the gyro about the vertical for turns to the left (high byte) and to the right (low
   byte), in steps of 1/4000: with `50 D8` the heading turns 2 % more to the left and 1 % less to the right than the gyro reads. −128 in either byte

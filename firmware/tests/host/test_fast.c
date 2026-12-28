@@ -232,6 +232,11 @@ static void test_note(void)
     CHECK_EQ(crc8_smbus(got, FAST_FRAME_SIZE - 1u), got[FAST_FRAME_SIZE - 1u]);
     CHECK_EQ(bits(got, 8, 24), 0x123456); CHECK_EQ(bits(got, 32, 4), NOTE_BUMP); CHECK_EQ(bits(got, 36, 4), 1); CHECK_EQ(bits(got, 40, 4), 2);
     CHECK_EQ(sbits(got, 44, 16), -123); CHECK_EQ(sbits(got, 60, 16), 4567); CHECK_EQ(bits(got, 76, 20), 0);
+    CHECK(fast_note(7, NOTE_ORDER, 3, 3, 1, -250));                    /* 3.1.0: a note from 16 on has its upper bits behind the two numbers */
+    CHECK_EQ(fast_take(got, sizeof got), FAST_FRAME_SIZE);
+    CHECK_EQ(bits(got, 32, 4) | bits(got, 76, 4) << 4, NOTE_ORDER); CHECK_EQ(bits(got, 36, 4), 3); CHECK_EQ(sbits(got, 60, 16), -250); CHECK_EQ(bits(got, 80, 16), 0);
+    CHECK(fast_note(0x123456, NOTE_BUMP, 1, 2, -123, 4567));
+    CHECK_EQ(fast_take(got, sizeof got), FAST_FRAME_SIZE);
     printf("NOTE ");
     for (unsigned k = 0; k < FAST_FRAME_SIZE; k++) { printf("%02x", got[k]); }
     printf("\n");

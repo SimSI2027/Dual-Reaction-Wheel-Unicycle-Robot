@@ -168,6 +168,7 @@ bool fast_note(uint32_t tick, uint8_t what, uint8_t turn_variant, uint8_t drive_
     put(&p, drive_variant & 15u, 4);
     put_signed(&p, a, 16);
     put_signed(&p, b, 16);
+    put(&p, (uint32_t)what >> 4, 4); /* 3.1.0: the notes from 16 on; these bits were 0 until then */
     queue(&p);
     return true;
 }

@@ -178,6 +178,8 @@ bool attitude_scale_known(void) { return scale.known; }
 int8_t attitude_scale(int right) { return scale.told[right != 0]; }
 
 void attitude_heading_held(bool held) { a.held = held; }
+static bool curves; /* 3.1.0: the law steers a curve or an arc: the wheel rolls on the floor, and round */
+void attitude_curves(bool on) { curves = on; }
 
 void attitude_temperature(int16_t raw)
 {
@@ -342,9 +344,19 @@ void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_
            changes; its noise cancels over time as the encoder's steps do. (The same front to back was tried: it made the
            drive's loop a little worse, S7-LOG.) */
         const float side = motors_on ? cfg.height * RAD_PER_COUNT / (DT_S * G * ticks) * (raw[0] - a.bias[0] - a.rate[0]) : 0.0f;
+        /* 3.1.0 (F20): a wheel that rolls round a curve pushes the body towards the curve's middle with v w: at 0.5 m/s round a circle of 15 cm that is
+           0.17 g sideways, and the accelerometer's "up" then lies along the leaning body, as a rider's does: left in, the roll was pulled to nothing
+           within seconds, and the law leant further to make up for it. v is the encoder's (forward positive, towards -x), w the gyro's about the body's
+           own z (to the left positive): the push is towards -y in a curve to the left. Nothing on the spot (no v) and nothing straight on (no w). Only
+           while the law steers a curve (attitude_curves): a wheel that spins in the air, in a hand that turns the robot, rolls round nothing (M19: the
+           stop of a lifted robot came 1.2 s later with it). */
+#ifndef CURVE_FELT
+#define CURVE_FELT 1.0f
+#endif
+        const float curve = motors_on && curves ? CURVE_FELT * (float)enc_drive * cfg.metres_per_count / (DT_S * G * ticks) * a.rate[2] * RAD_PER_COUNT : 0.0f;
         force[0] += push * a.up[2];
-        force[1] += side * a.up[2];
-        force[2] -= push * a.up[0] + side * a.up[1];
+        force[1] += (side + curve) * a.up[2];
+        force[2] -= push * a.up[0] + (side + curve) * a.up[1];
 
         if (motors_on) {
             if (a.blocks > 0) { line_from_rest(a.blocks); }

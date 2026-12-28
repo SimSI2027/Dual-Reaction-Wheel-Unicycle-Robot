@@ -440,6 +440,57 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   were built first: a wheel the floor holds glides at 1 count a tick under 500 PWM, the plan stood 3 ahead of it and the push never grew, so
   drives crept for seconds. Simulated, 512 runs each: with 6, six laps take 249 s for 275 and 15 drives in 100 wait over a second for 23.)
 
+- **CT-40 The standing wheel's hold has sets, and the firm one is for turns.** *(3.1.0, F20.)* Flight 7 shook front to back in 41 of 100 standing
+  seconds (flight 6: 9). The recording shows a limit cycle 3.5 times a second: the wheel hops 2 mm to and fro across the firm hold's window
+  (CT-38: five times the hold beyond 2 mm, a kick that grows at once), the drive's command swings ±770 to ±1,540 PWM and the body 0.6°; in a
+  sweep the command stays on one side. So the firm hold, the firmer hold on the speed and the kick that grows at once are what a turn has (46 of
+  47 quarter turns were clean with them), and a wheel that stands outside a turn has 2.9.4's quiet hold. Six sets, chosen by `67 01 SS` or by the
+  lab (CT-41), 0 after switch-on: **0** quiet stand, firm in a turn; **1** firm only while the body sweeps; **2** quiet throughout (2.9.4);
+  **3** firm throughout (3.0.0 as flown); **4** half as firm, from 4 mm; **5** a quiet hold on the place with 3.0.0's hold on the speed and its
+  kick. The hold's size changes over 0.4 s. A drive has 3.0.0's hold on its speed under every set (no driving second of flight 7 shook).
+- **CT-41 The lab: it tries its settings in flight, keeps the best, and pushes itself.** *(3.1.0, F20; PR-27.)* The simulation said 1.1 seconds
+  in 100 would shake where 5 flew, so the robot decides. **The sets** (`67 00 03`, and first in `67 00 01`): twelve slots, each set twice in an
+  order that is its own mirror; a slot is a second to settle, 4 s of standing, a quarter turn and 21 cm of driving (to the left and then forward
+  in one slot, back and then to the right in the next: every second slot ends where the lab began). Its score, the less the better: 1.0 for each flip a second of the drive's command while it stands (a flip as
+  `jagged.py` counts it: the 40 ms mean changes by more than 300 PWM the other way than last time), 0.5 for each °/s of the body's rate front to
+  back, 0.3 for each °/s sideways, 0.2 for each mm a second the standing wheel rolls, 0.1 for each mm the wheel goes in the turn, 0.4 for each
+  second the two moves take. Notes 15 to 18 tell each slot, note 19 the set with the least mean score, and that set stays until power-off.
+  After 250 s it chooses among what it has, if it has each set once; ended before that, it has the set it had. **The pushes** (after the sets
+  in `67 00 01`, first in `67 00 02`): twelve, 1.2 s apart, two sizes each way on each axis, beside what the law asks in those ticks: ±700 and
+  ±1,200 PWM on the drive for 80 ms, ±500 and ±900 units/s² of A − B for 60 ms, ±400 and ±800 units/s² of A + B for 100 ms; note 20 each.
+  **The random orders** (`67 00 04`, and after the pushes in `67 00 02`): six rounds of 5 s of orders and 5 s of calm; an order is a target
+  of the law itself, held 0.2 to 2 s: up to ±0.5° of lean sideways, ±5 counts a tick of speed, ±25 °/s of turn; the first three rounds have
+  one kind each, the last three all; note 23 each, and each calm is scored as a stand (notes 15 to 17, slots 20 to 25). The generator begins
+  the same in every lab. Every stop holds throughout; a direction, "come home", a lost link and `67 00 00` end it.
+- **CT-42 An arc: it leans and turns while it drives.** *(3.1.0, F20; the owner: "like a motorcycle: no stop before a turn; letting itself tip
+  and catching the lean in the curve; the reaction wheels only begin and end it".)* A turn asked for while a drive by distance rolls forward,
+  under a turning and a driving law other than 0, turns nothing on the spot: the course goes round at the rate at which the wheel rolls round
+  a circle of 60, 30 or 15 cm (turning law 1, 2, 3), or of the radius `67 02 RR` asked for, 12 to 60 cm, and the drive's distance waits while
+  the arc goes round. **A tighter radius is taken only after an arc of the one it has went round whole** (half a turn or more, not ended early).
+  It goes round once the wheel has 85 % of its law's top speed; **what it rolls while it waits for that is of the drive's distance, and once
+  that is used up the arc goes round at the speed it has (above 8 counts a tick) or is given up, and the drive ends after it**: a wheel that
+  never comes to its speed rolls no further than its order said. The lean the circle asks for is atan(v ω / g), 11° at most (the owner allows
+  12; SF-1's 15° stand); the law sideways aims at it, the trim may follow by 4°. **The body is steered by its lean**: at the rate at which the
+  curve holds the lean it has, g tan(lean) / v, more while it leans too much and less while it leans too little (0.6 of the difference), so
+  that the lean falls in and is caught by the curve; at the end the rate comes off with the angle that is left (the angle / 0.6 s), and the
+  curve stands the body up. **An arc whose wheels are spent ends there** (a wheel within 12 of 96 that the arc still winds), within the angle
+  its rate needs, and the drive goes straight on to its end: ten full circles are asked as one arc and it makes as many as its wheels pay
+  for. `11` ends an arc; a wall, a stop, his stick and a lost link end it as they end the drive. In an arc a wall is felt by its jolt and by
+  the motor's effort, not by a wheel that is slow against its plan. *Why a tight circle can be cheap:* a wheel that leans rolls round by
+  itself, as a cone does about its tip, by (v / its radius) × the sine of its lean, and the lean a circle needs is v ω / g; the two agree at
+  v² = g × the wheel's radius, 0.57 m/s for this wheel of 3.3 cm, whatever the circle. There the tyre scrubs nothing; at 0.35 m/s it gives 38
+  parts in 100 of the turn and the reaction wheels turn the rest against the rubber. Not flown yet: the robot decides.
+- **CT-43 The sprint, and the fastest turn on the spot.** *(3.1.0, F20; SF-5 as the owner allows it.)* Driving law 3 plans 38 counts a tick
+  (0.5 m/s), gets there at 20 counts a tick a second and stops at 16, with three times the dash's change of pull, and slows for the end of a
+  drive by distance 8.5 counts before it for each (count a tick)²; no leash slows such a drive. Turning law 3 sweeps at up to 260 °/s (the
+  others 140). The governor counts from one count a tick above the chosen law's top speed.
+- **CT-44 The tilt in a curve.** *(3.1.0, F20; the chief of staff's advice.)* A wheel that rolls round a curve pushes the body towards the
+  middle with v ω; the accelerometer's "up" then lies along the leaning body, and the filter (CT-3) learnt it as upright. In a steady circle
+  the turn itself carries that error from the roll into the pitch: simulated in circles of 30 and 15 cm at 0.4 m/s, the filter's pitch was
+  0.8° off and its roll 0.2°. v ω / g, from the drive encoder and the gyro about the body's own vertical, is taken out of the sideways force
+  while a drive is planned (not for a wheel that spins in the air while it stands: M19): the pitch is then 0.1 to 0.3° off, and with the sign
+  reversed 1.5 to 2.6°. The misfit (CT-26) is learnt only while the wheel stands, as before.
+
 ## Soft start
 
 - **CT-13** *(2.2.0, F6: rewritten; the stop rule is [SF-14](04-safety.md).)* A start enters Starting, stage *in the hand*. The motor commands ramp

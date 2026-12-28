@@ -44,6 +44,16 @@ static int16_t gone;
 static int scale_calls, scale_left, scale_right;
 void attitude_scale_set(int8_t left, int8_t right) { scale_calls++; scale_left = left; scale_right = right; }
 bool control_go(int16_t quarters) { go_calls++; if (home_refuses || turning) { return false; } gone = quarters; return true; }
+/* 3.1.0: the lab and the hold's set, recorded */
+static int lab_calls, hold_calls;
+static uint8_t lab_program, hold_set;
+static bool lab_refuses, arcs;
+bool control_lab(uint8_t program) { lab_calls++; if (lab_refuses) { return false; } lab_program = program; return true; }
+bool control_hold_choose(uint8_t set) { hold_calls++; if (set >= HOLD_SETS) { return false; } hold_set = set; return true; }
+bool control_arcs(void) { return arcs; }
+static int radius_calls;
+static uint8_t radius_cm;
+bool control_arc_radius(uint8_t cm) { radius_calls++; if (cm != 0u && (cm < 12u || cm > 60u)) { return false; } radius_cm = cm; return true; }
 bool bb_fetch(uint16_t which) { fetch_calls++; if (box_recording || (which > 5u && which != BB_FETCH_ALL && which != BB_FETCH_STOP)) { return false; } fetched = which; return true; }
 
 static const sup_boot_t BOOT_OK = {.sensor_ok = true, .storage_ok = true, .clock_ok = true};
@@ -394,6 +404,46 @@ static void test_gyro_scale(void)
     CHECK_EQ(commands_state()->flags & FLAG_UNSAVED_CHANGES, 0);         /* nothing is saved, and no flag is left behind */
 }
 
+/* PR-27 (3.1.0): the lab. 67 00 PP: its program, 1 to 3, only in a run, standing with the stick released; 0 ends it at any time. 67 01 SS: the set of the
+   standing wheel's hold, 0 to 5, with the motors off or standing between two moves. Nothing else; RAM. */
+static void test_lab(void)
+{
+    ready(); lab_calls = hold_calls = 0; lab_refuses = false; arcs = false;
+    command(0x67, 0x0001); expect(0x67, 0x0001, false); CHECK_EQ(lab_calls, 0);            /* the motors are off: no lab */
+    command(0x67, 0x0103); expect(0x67, 0x0103, true); CHECK_EQ(hold_set, 3);              /* ... but the set may be told */
+    command(0x67, 0x0106); expect(0x67, 0x0106, false); CHECK_EQ(hold_set, 3);             /* there are six */
+    lying_still(); command(0x67, 0x0002); expect(0x67, 0x0002, false); CHECK_EQ(lab_calls, 0);
+    running();
+    command(0x67, 0x0001); expect(0x67, 0x0001, true); CHECK_EQ(lab_program, LAB_ALL);
+    command(0x67, 0x0002); expect(0x67, 0x0002, true); CHECK_EQ(lab_program, LAB_PUSHES);
+    command(0x67, 0x0003); expect(0x67, 0x0003, true); CHECK_EQ(lab_program, LAB_SETS);
+    command(0x67, 0x0004); expect(0x67, 0x0004, true); CHECK_EQ(lab_program, LAB_ORDERS);
+    command(0x67, 0x022D); expect(0x67, 0x022D, true); CHECK_EQ(radius_cm, 45);            /* 02 RR: the radius of the arcs to come */
+    command(0x67, 0x020C); expect(0x67, 0x020C, true); CHECK_EQ(radius_cm, 12);
+    command(0x67, 0x020B); expect(0x67, 0x020B, false); CHECK_EQ(radius_cm, 12);           /* 12 to 60 cm ... */
+    command(0x67, 0x023D); expect(0x67, 0x023D, false);
+    command(0x67, 0x0200); expect(0x67, 0x0200, true); CHECK_EQ(radius_cm, 0);             /* ... or 0: the turning law's own */
+    command(0x67, 0x0000); expect(0x67, 0x0000, true); CHECK_EQ(lab_program, LAB_END);
+    lab_calls = 0;
+    command(0x67, 0x0005); expect(0x67, 0x0005, false);                                    /* no such program */
+    command(0x67, 0x0300); expect(0x67, 0x0300, false);
+    command(0x67, (int16_t)0xFF01); expect(0x67, (int16_t)0xFF01, false); CHECK_EQ(lab_calls, 0);
+    lab_refuses = true; command(0x67, 0x0001); expect(0x67, 0x0001, false); CHECK_EQ(lab_calls, 1); lab_refuses = false;  /* the law may say no */
+    command(0x67, 0x0100); expect(0x67, 0x0100, true); CHECK_EQ(hold_set, 0);              /* standing in a run: the set */
+    turning = true; hold_calls = 0;
+    command(0x67, 0x0102); expect(0x67, 0x0102, false); CHECK_EQ(hold_calls, 0);           /* not in a turn */
+    command(0x67, 0x0001); expect(0x67, 0x0001, true);                                     /* (the law itself refuses a lab in a turn) */
+    turning = false; arcs = true;
+    command(0x67, 0x0102); expect(0x67, 0x0102, false); CHECK_EQ(hold_calls, 0);           /* nor in an arc */
+    radius_calls = 0; command(0x67, 0x021E); expect(0x67, 0x021E, false); CHECK_EQ(radius_calls, 0);
+    end_calls = 0; command(0x11, 0); expect(0x11, 0, true); CHECK_EQ(end_calls, 1);        /* 11 ends an arc as it ends a turn */
+    arcs = false;
+    joystick(0x00, 0xFF); command(0x67, 0x0001); expect(0x67, 0x0001, false);              /* not with the stick held */
+    joystick(0xFF, 0xFF);
+    CHECK_EQ(sup.mode, MODE_RUNNING);
+    CHECK_EQ(commands_state()->flags & FLAG_UNSAVED_CHANGES, 0);
+}
+
 /* PR-24 (2.5.0): come home. Only in a run, standing with the stick released; no argument but 0; the law may say no. */
 static void test_come_home(void)
 {
@@ -545,6 +595,7 @@ int main(void)
     test_come_home();
     test_drive_by_distance();
     test_gyro_scale();
+    test_lab();
     test_page_6();
     test_settings_frame();
     return t_done("commands");

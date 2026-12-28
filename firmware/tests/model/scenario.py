@@ -416,6 +416,53 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                     else:
                         pattern["homing"] = pattern["homing"] or homing
                         over = t - pattern["asked"] > 0.4 and not homing and (pattern["homing"] or pattern["asks"] >= 5)
+                elif "hold" in step:                                      # 3.1.0 (F20): the hold's set, by hand (command 67 01 SS)
+                    if not pattern["begun"]:
+                        pending += command(0x67, 0x0100 | step["hold"])
+                        pattern["begun"] = True
+                        sent(f"hold_{step['hold']}")
+                    over = waited >= 0.4
+                elif "radius" in step:                                    # 3.1.0 (F20): the radius of the arcs to come, cm (command 67 02 RR)
+                    if not pattern["begun"]:
+                        pending += command(0x67, 0x0200 | step["radius"])
+                        pattern["begun"] = True
+                        sent(f"radius_{step['radius']}")
+                    over = waited >= 0.4
+                elif "lab" in step:                                       # 3.1.0 (F20): the lab (command 67 00 PP); flag 16384 is up while it lasts
+                    homing = bool(rec.flags[-1] & 16384)
+                    if not pattern["begun"]:
+                        if waited >= 0.2 and not turning and not bumped:
+                            pending += command(0x67, step["lab"])
+                            pattern["begun"], pattern["asked"], pattern["homing"] = True, t, False
+                            sent("lab", step["lab"])
+                    else:
+                        pattern["homing"] = pattern["homing"] or homing
+                        over = t - pattern["asked"] > 0.6 and not homing
+                elif "roll" in step:                                      # 3.1.0 (F20): a drive by distance that the pattern does not wait for: arcs follow while it rolls
+                    if not pattern["begun"]:
+                        if waited >= 0.2 and not turning and not bumped:
+                            pending += command(0x65, step["roll"] & 0xFFFF)
+                            pattern["begun"], pattern["asked"] = True, t
+                            sent("forward_by", step["roll"])
+                    else:
+                        over = t - pattern["asked"] >= step.get("then", 1.0)   # so long after its order the next step is taken (it rolls by then)
+                elif "arc" in step:                                       # 3.1.0 (F20): a turn asked for while it rolls (command 10): an arc. "more": the next is asked at once
+                    if not pattern["begun"]:
+                        pending += command(0x10, round(step["arc"] * 10))
+                        pattern["begun"], pattern["asked"] = True, t
+                        sent("turn_by", step["arc"])
+                        rec.notes.setdefault("arcs", []).append([t, step["arc"], None])
+                    elif step.get("more"):
+                        over = t - pattern["asked"] >= 0.2
+                    else:
+                        over = t - pattern["asked"] > 0.4 and not turning
+                        if over:
+                            rec.notes["arcs"][-1][2] = t
+                    if waited > 75.0:
+                        pattern["ended"] = ("stuck", pattern["at"], t)
+                        pending += key(2)
+                elif "rolled" in step:                                    # ... and the drive it was made in has ended (flag 16384 is out)
+                    over = waited > 0.4 and not bool(rec.flags[-1] & 16384)
                 elif "home" in step:                                      # 2.5.0: "Come home" (command 64); the app waits for flag 16384 to go out
                     homing = bool(rec.flags[-1] & 16384)
                     if not pattern["begun"]:

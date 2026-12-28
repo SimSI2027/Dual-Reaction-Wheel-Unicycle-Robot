@@ -62,6 +62,7 @@ void attitude_init(void);
 void attitude_scale_set(int8_t left, int8_t right);  /* CT-33 (2.9.3): the gyro's scale as calibrated, turning to the left and to the right; RAM */
 bool attitude_scale_known(void);
 int8_t attitude_scale(int right);
+void attitude_curves(bool on);                         /* 3.1.0, from the control law: it steers a curve or an arc (the roll then counts with the push towards the middle) */
 void attitude_heading_held(bool held);               /* from the control law: standing, no turn, the floor holds the body */
 void attitude_temperature(int16_t raw);               /* the sensor's own, every tick, before attitude_update(): TEMP_RAW_PER_DEGREE a degree */
 void attitude_update(const int16_t gyro[3], const int16_t accel[3], int16_t enc_drive, bool sample_new, bool motors_on, attitude_t *out);
@@ -105,6 +106,13 @@ bool control_home(void);                          /* 2.5.0, command 64: come hom
 bool control_go(int16_t quarter_turns);           /* 2.7.0, command 65: drive so many quarter turns of the drive wheel along the course (back: negative); false = not now */
 bool control_calibrate(void);                     /* C1, command 20 */
 bool control_turning(void);                       /* a turn by angle or a burst is in progress */
+bool control_arcs(void);                          /* 3.1.0: an arc is under way: a turn that was asked for while a drive by distance rolled */
+#define HOLD_SETS 6
+bool control_hold_choose(uint8_t set);            /* 3.1.0, command 67 01 SS: the set of the standing wheel's hold, 0 to HOLD_SETS - 1; RAM */
+uint8_t control_hold(void);
+enum { LAB_END = 0, LAB_ALL = 1, LAB_PUSHES = 2, LAB_SETS = 3, LAB_ORDERS = 4 };
+bool control_arc_radius(uint8_t cm);              /* 3.1.0, command 67 02 RR: the radius of the arcs to come, 12 to 60 cm, 0: the turning law's; a tighter one only after the one before held */
+bool control_lab(uint8_t program);                /* 3.1.0, command 67 00 PP: the lab: 0 ends it, 1 the sets and the pushes, 2 the pushes and the random orders, 3 the sets alone, 4 the random orders alone; false = not now */
 bool control_calibrating(void);
 void control_balance_point(int16_t *roll_cd, int16_t *pitch_cd); /* CT-14, kept between runs; command 24 */
 /* What the law has learned and what it is about, for a recording (PR-19, the frame of kind 3): codes, each in its field's own unit. Read only: nothing acts on it. */
@@ -231,6 +239,15 @@ enum { NOTE_VARIANTS = 1, NOTE_BUMP = 2, NOTE_BACK = 3, NOTE_HEADING_LET_GO = 4,
                             that was read as roll, as pitch, and no longer is */
        NOTE_LINK = 12,
        NOTE_BELT = 14,   /* 3.0.0 (CT-38): what it has learnt of its drive, told when that has moved: a = 0.1 counts of slack in the belt, b = per cent of the model's friction */
+       NOTE_LAB = 15,    /* 3.1.0 (F20), the lab, after each slot: a = 100 x the slot + the hold's set, b = 0.1 of its score (the less the better) ... */
+       NOTE_LAB_STAND = 16, /* ... a = 0.1 flips a second of the drive's command while it stood, b = 0.1 deg/s of the body's rate front to back ... */
+       NOTE_LAB_SWAY = 17,  /* ... a = 0.1 deg/s of its rate sideways, b = 0.1 mm a second the standing wheel rolled ... */
+       NOTE_LAB_MOVES = 18, /* ... a = mm the wheel went to and fro in its quarter turn, b = 0.1 s the turn and the short drive took */
+       NOTE_LAB_BEST = 19,  /* the lab is over: a = the set it keeps, b = 0.1 of that set's score; a = -1: it ended before it could tell */
+       NOTE_PUSH = 20,      /* a push of the lab's own begins: a = the axis (1 front to back, PWM on the drive; 2 sideways, units/s2 of A - B; 3 about the vertical, of A + B), b = its size, signed */
+       NOTE_HOLD = 21,      /* the hold's set was chosen: a = the set */
+       NOTE_ARC = 22,       /* the radius of the arcs to come was asked for (67 02 RR): a = ten times the cm it has now, and 1 more if that is the one asked for */
+       NOTE_ORDER = 23,     /* a random order of the lab's begins: a = what (1 the lean sideways, 0.01 deg; 2 the speed, 0.1 counts a tick; 3 the turn, 0.1 deg/s), b = its size; 0: it ends */
        NOTE_SCALE = 13 }; /* 2.9.3 (CT-33): a run begins with the gyro's scale told: a, b = to the left and to the right, in steps of 1/4000 */ /* 2.9.1 (SF-6): the link was lost and is back: a = 0.1 s it was lost for, b = what was ended then (1 a turn, 2 a drive by
                             distance, 4 the way home, 8 a stick that was held). It stands where those ended */
 bool     fast_note(uint32_t tick, uint8_t what, uint8_t turn_variant, uint8_t drive_variant, int16_t a, int16_t b); /* false: no room, or off */

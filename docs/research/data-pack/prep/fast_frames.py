@@ -17,7 +17,7 @@ it), 88 bits of values, and the CRC-8 (polynomial 0x07) of the 12 bytes before i
                 grip 8 (1/80), creep 7 (1/40), cost of a stop 6 (0.03), gentle 4 (1/15), drive motor's strength 6 (0.5 + 0.01), steering 7 (0.1), tyre 5 (0.1)
 
 From 2.3.0 the same link carries two more things, in frames of the same size whose start bytes no fast data has (kind 2 with a count that is not 0):
-    0xC4 note   tick 24, what 4 (NOTES), turning law 4, driving law 4, two values 16 each (signed): something the law tells the app once
+    0xC4 note   tick 24, what 4 (NOTES), turning law 4, driving law 4, two values 16 each (signed), from 3.1.0 the upper 4 bits of "what": something the law tells the app once
     the black box (PR-22), fetched after a run with command 62: for each slot
     0xC1 slot   slot 4, kind 4 (BOX_KINDS), the law variant it was made with 4, records 12, tick of its newest record 24, records before what set it off 12,
                 why the motors went off 6, run 8 (counted since power-on), turning law 4, driving law 4
@@ -49,7 +49,7 @@ PHASES = ("holding", "burst", "coasting", "burst let down", "planning", "winding
 SLOT = (("slot", 4, False, 1), ("box_kind", 4, False, 1), ("variant", 4, False, 1), ("records", 12, False, 1), ("last_tick", 24, False, 1), ("before", 12, False, 1),
         ("reason", 6, False, 1), ("run", 8, False, 1), ("turn_law", 4, False, 1), ("drive_law", 4, False, 1))
 END = (("slot", 4, False, 1), ("last", 4, False, 1), ("frames", 16, False, 1), ("crc", 16, False, 1), ("bytes", 16, False, 1))
-NOTE = (("tick", 24, False, 1), ("what", 4, False, 1), ("turn_law", 4, False, 1), ("drive_law", 4, False, 1), ("a", 16, True, 1), ("b", 16, True, 1))
+NOTE = (("tick", 24, False, 1), ("what", 4, False, 1), ("turn_law", 4, False, 1), ("drive_law", 4, False, 1), ("a", 16, True, 1), ("b", 16, True, 1), ("what_high", 4, False, 1))
 BOX = {0xC1: ("box_slot", SLOT), 0xC3: ("box_end", END), 0xC4: ("note", NOTE)}
 BOX_DATA, RECORD_SIZE, BOX_BYTES = 0xC2, 16, 10
 BOX_KINDS = {1: "end", 2: "start", 3: "turn", 4: "bump", 5: "drive", 6: "catch", 7: "link"}
@@ -57,7 +57,11 @@ NOTES = {1: "laws chosen", 2: "wall felt", 3: "stands again", 4: "heading let go
          6: "place", 7: "faces", 8: "home",     # 2.5.0: cm ahead and left of home; 0.1 deg the body and its course face away from home's direction; mm and 0.1 deg off at home
          9: "gone", 10: "held",                 # 2.7.0: a drive by distance ended: mm rolled, mm beside its line; a touch from the side: 0.1 deg turned, 0.1 deg to go or off
          11: "misfit", 12: "link back",         # 2.8.0: what the filter learnt of the sensor's misfit, 0.01 deg sideways and front to back; 2.9.1: the link was lost for so many 0.1 s and is back
-         13: "gyro scale"}                      # 2.9.3: the gyro's scale this run is flown with, to the left and to the right, in steps of 1/4000 (PR-26)
+         13: "gyro scale", 14: "belt",
+         # 3.1.0 (PR-27): the lab. 15 a slot is over (100 x slot + set, 0.1 of its score); 16 standing (0.1 flips/s, 0.1 deg/s front to back); 17 (0.1 deg/s sideways, 0.1 mm/s rolled);
+         # 18 its moves (mm of wheel way in the turn, 0.1 s); 19 the set it keeps; 20 a push (axis 1 to 3, size); 21 the hold's set; 22 the arcs' radius (10 x cm + 1 if taken);
+         # 23 a random order (1 lean 0.01 deg, 2 speed 0.1 counts a tick, 3 turn 0.1 deg/s; 0: the round's orders are over)
+         15: "lab slot", 16: "lab stand", 17: "lab sway", 18: "lab moves", 19: "lab best", 20: "push", 21: "hold set", 22: "arc radius", 23: "order"}                      # 2.9.3: the gyro's scale this run is flown with, to the left and to the right, in steps of 1/4000 (PR-26)
 EVERY = {0: 4, 1: 8}            # ticks between two data frames, by kind
 ROUND = 163.84                  # deg: what the heading of a data frame is counted modulo
 assert sum(f[1] for f in DATA) == sum(f[1] for f in STATE) == sum(f[1] for f in LAW) == 8 * (SIZE - 2)
@@ -86,6 +90,8 @@ def decode(frame: bytes) -> dict | None:
             left -= bits
             x = value >> left & (1 << bits) - 1
             out[field] = x - (1 << bits) if signed and x >> bits - 1 else x
+        if "what_high" in out:
+            out["what"] |= out.pop("what_high") << 4    # 3.1.0: the notes from 16 on
         return out
     if kind == 2 and frame[0] & 31:
         return None             # a start byte that nothing uses yet

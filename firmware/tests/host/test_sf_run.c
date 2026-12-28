@@ -125,8 +125,8 @@ static void test_flywheels(void)
 static void test_drive(void)
 {
     /* S7: the wheel has been turning like this for long. Reaching the speed at once without tilting the body is SF-21, below. */
-    /* 3.0.0 (the owner's approval, F19): above 55 for 10 ticks, above 38 for 100 (until 2.9.4: 40 and 25; he allows up to 60 and 45) */
-    CHECK(SF5_FAST == 55 && SF5_HIGH == 38 && SF5_FAST <= 60 && SF5_HIGH <= 45);
+    /* 3.1.0 (the owner's approval, F20): above 70 for 10 ticks, above 52 for 100 (3.0.0: 55 and 38; until 2.9.4: 40 and 25; he allows up to 80 and 60) */
+    CHECK(SF5_FAST == 70 && SF5_HIGH == 52 && SF5_FAST <= 80 && SF5_HIGH <= 60);
     TRIPS_AT(in.drive = run.wheel_last = SF5_FAST + 1, SF5_FAST_TICKS, REASON_DRIVE_SPEED);
     TRIPS_AT(in.drive = run.wheel_last = -(SF5_FAST + 1), SF5_FAST_TICKS, REASON_DRIVE_SPEED);
     TRIPS_AT(in.drive = run.wheel_last = SF5_FAST, SF5_HIGH_TICKS, REASON_DRIVE_SPEED); /* 55 is not "above 55", but above 38 */

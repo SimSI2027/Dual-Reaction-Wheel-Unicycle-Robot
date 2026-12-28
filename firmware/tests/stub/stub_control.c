@@ -37,6 +37,11 @@ bool control_calibrating(void) { return false; }
 bool control_choose(uint8_t turn_variant, uint8_t drive_variant) { return turn_variant == 0u && drive_variant == 0u; }
 bool control_home(void) { return false; }
 bool control_go(int16_t quarter_turns) { (void)quarter_turns; return false; }
+bool control_arcs(void) { return false; }
+bool control_lab(uint8_t program) { (void)program; return false; }
+bool control_arc_radius(uint8_t cm) { (void)cm; return false; }
+bool control_hold_choose(uint8_t set) { return set == 0u; }
+uint8_t control_hold(void) { return 0; }
 void control_variants(uint8_t *turn_variant, uint8_t *drive_variant) { *turn_variant = *drive_variant = 0; }
 void control_told(control_told_t *out) { memset(out, 0, sizeof *out); out->grip = 80; out->strength = 50; }
 

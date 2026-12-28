@@ -140,10 +140,20 @@ static double fly(const fly_t *p, double s, double u, bool en, double h, double 
 #define HANDS_HEIGHT 0.30 /* m above the floor: where hands hold the body (F13) */
 #define PATCH_SLIDES_AT 130.0 /* deg/s */
 #define PATCH_SLIDES_LEAST 0.4
+/* F20: the tyre sideways, a simple one. A wheel that leans rolls round by itself, as a cone does about its tip: by (v / the wheel's radius) x the sine
+   of its lean. The patch is twisted only by what the body turns beyond that, and rubs only against that: a leaning wheel that turns as fast as its
+   cone rolls scrubs nothing. tyre_cone: deg/s for each count a tick at a sine of 1 (the wheel's radius is 3.31 cm: 0.0133 m/s a count a tick / 0.0331 m
+   = 23.0); 0: none, the model of every campaign until F20. Not in the data pack's plant: tests/model only, as port_sticks. Not fitted: no flight has
+   leant yet. Flown is only that a wheel that rolls with its heading let go draws an arc of about 40 deg a metre, which kyv already has. */
+static double tyre_cone = 0;
+void plant_tyre_cone(double per_count);
+void plant_tyre_cone(double per_count) { tyre_cone = per_count; }
+
 /* dyn.patch(): one substep of the tyre's patch; returns deg/s2 and the viscous part */
 static double patch(port_t *w, double v, double h, double floor, double *viscous)
 {
     const params_t *P = &w->p;
+    const double round = tyre_cone * v * sin(w->r * PI / 180), wy = w->wy - round; /* F20: what the body turns beyond what the leaning wheel rolls round */
     *viscous = floor > 0 ? floor * P->patch_viscous : 0;
     double rolling = fabs(v) / DT / P->patch_counts;
     if (P->patch_rocks > 0) { /* fresh rubber comes under the wheel only as it rolls on one way: rocking to and fro within patch_rocks counts lets little go */
@@ -151,13 +161,13 @@ static double patch(port_t *w, double v, double h, double floor, double *viscous
         w->patch_u = end + (w->patch_u - end) * exp(-fabs(v) * h / DT / P->patch_rocks);
         rolling *= (w->patch_u / P->patch_rocks) * (w->patch_u / P->patch_rocks);
     }
-    w->patch_z = floor > 0 ? (w->patch_z + w->wy * h) / (1 + (fabs(w->wy) / P->patch_reach + rolling) * h) : 0;
+    w->patch_z = floor > 0 ? (w->patch_z + wy * h) / (1 + (fabs(wy) / P->patch_reach + rolling) * h) : 0;
     /* F13: rubber that slides holds less than rubber that stands, and the less the faster it slides: the flown brisk sweeps (132 deg/s) cost the wheels 77 of
        A + B for a quarter turn where a tyre that holds its standing most all the way round takes 103, the soft ones (84 deg/s) 109 where it takes 123. A
        wind-up, which the standing tyre holds, is as it was. patch_slides: the share it holds at PATCH_SLIDES_AT. */
-    const double fast = w->wy / PATCH_SLIDES_AT;
+    const double fast = wy / PATCH_SLIDES_AT;
     const double slides = P->patch_slides > 0 && P->patch_slides < 1 ? fmax(PATCH_SLIDES_LEAST, 1 - (1 - P->patch_slides) * fast * fast) : 1;
-    return floor > 0 ? P->patch_twist - slides * floor * P->patch_most * w->patch_z / P->patch_reach : 0;
+    return floor > 0 ? P->patch_twist - slides * floor * P->patch_most * w->patch_z / P->patch_reach + *viscous * round : 0; /* (the caller takes viscous x the body's rate) */
 }
 
 static void side_step(port_t *w, double ua, double ub, bool en, double hold, double push_r, double push_y)
