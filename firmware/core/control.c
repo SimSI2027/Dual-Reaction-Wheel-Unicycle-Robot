@@ -745,10 +745,10 @@ static void come_home(view_t *v)
 #define GO_SIDES          (variant.drive != 0u)
 #endif
 #ifndef GO_WOUND
-#define GO_WOUND          10.0f
+#define GO_WOUND          45.0f       /* 2.9.4 (F18): with GO_OVER it sets out with up to 60, and 85 on the other side (2.9.3: 25 and 70): what a half turn leaves fits (HALF_WOUND, HALF_DEEP) */
 #endif
 #ifndef GO_DEEP
-#define GO_DEEP           55.0f
+#define GO_DEEP           70.0f
 #endif
 #ifndef GO_FACES_LET
 #define GO_FACES_LET      8.0f    /* deg off its course, at most, with which a drive sets out after it let its wheels down */

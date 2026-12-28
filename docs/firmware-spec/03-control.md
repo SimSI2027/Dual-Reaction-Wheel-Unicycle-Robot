@@ -392,11 +392,18 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   distance** sets out with up to 25 on the winding side and 70 on the other, lets more than that down at 50 units a second (16 until 2.9.2) while
   the drive wheel stands, and then sets out without waiting to face its course if it is less than 8° off: it steers there as it rolls; the rule by
   which a held stick makes the wheels ready (2.6.0) is not asked for it.
+  **Changed in 2.9.4 (F18)**: with a gyro that is right, (a) and (b) made turns rougher and hardly more exact. (a) A half turn lets its wheels down
+  only to what the drive after it sets out with: 55 of A + B on the winding side, 75 on the other; and further, down to 10, only while the body still
+  stands beyond its course. It is planned at most 3° beyond and may be left 0.8° short. (b) is gone: nothing is wound up before a sweep that the
+  wheels can pay for as they stand, and a sweep is planned at most 4.5° beyond, as in 2.9.2. (c) A drive by distance sets out with up to 60 and 85,
+  and lets more than that down to 45 and 70; the rest of (c) is as it was.
 - **CT-36 The wheels come down before a turn is over, and one small sweep makes the last degrees.** *(2.9.3, F17.)* Until 2.9.2 the let-down
   stopped where the body reached its course, and the turn was over with wheels still wound (flight 5: eight quarter turns the same way began with
   21, 39, 80, 116, 143, 138, 129 and 164 of A + B) or up to 2.5° off. Now the let-down goes on until the wheels are down, as long as that leaves
   the body no more than 4° short; if the body then stands more than 1° off, one sweep of at least 1° takes it there, planned exact, with nothing
   let down after it, and the turn is over where that leaves it (within 2.5°, else as before). One such sweep a turn.
+  **From 2.9.4 on (F18) only after a turn of more than 270°**, which is several sweeps anyway. After every other turn the let-down leaves the body no
+  more than 1.5° short (a half turn 0.8°), and the turn is over within 2.5°, as in 2.9.2.
 - **CT-37 A fast swing front to back is answered with less.** *(2.9.3, F17.)* Front to back the body can swing 9 times a second, half a degree
   each way, with the drive command going from 800 PWM one way to 2300 the other. The black boxes of flights 4 and 5 have it in 18 to 26 % of the
   seconds in which the drive wheel rolls at 3 to 8 counts a tick, after three of four hard catches (where it keeps the wheel rolling for a

@@ -286,7 +286,7 @@ def played(task: tuple):
             at = GO + (float(chance.uniform(0.3, 3.0)) if i == 0 and chance.uniform() < 0.34 else float(chance.uniform(3.0, 150.0)))
             actions += [{"at": at, "do": "link", "value": False}, {"at": at + float(chance.uniform(1.5, 20.0)), "do": "link", "value": True}]
         actions.sort(key=lambda a: a["at"])
-    if GYRO and os.environ.get("ROOM_GYRO_KNOWN"):                    # F17: the calibration was made: the firmware is told its gyro's scale (command 66, from 2.9.3 on), to within so many per cent.
+    if os.environ.get("ROOM_GYRO_KNOWN"):                             # F18: also a gyro that is right (ROOM_GYRO 0) can be told so: then it is flown as a calibrated one. F17: the calibration was made: the firmware is told its gyro's scale (command 66, from 2.9.3 on), to within so many per cent.
         err = 0.01 * float(os.environ["ROOM_GYRO_KNOWN"]) * np.random.default_rng(990000 + number).uniform(-1.0, 1.0, 2)   # left and right apart, as the calibration measures them
         byte = lambda x: int(np.clip(round(4000.0 * x), -127, 127)) & 0xFF                             # noqa: E731  (in steps of 1/4000: true rate = read rate times 1 + x)
         true = p["sense"]["scale_yaw"] - 1.0                           # the sensor reads the true rate divided by its scale (plant_port.c)
