@@ -36,11 +36,11 @@ scale for that side, keeps it for this robot and tells the robot after the run, 
 - **A push at a wheel that does not move grows at once**, tick by tick, where 2.9.4 waited for its next kick: the falls of flight 6's first two runs. Gently: flight 6's data
   shows the wheel standing for half a second and more while the body is balanced against it, and a harder push there shook (simulated).
 - **It holds its place in a turn**: the hold on the place is five times as firm while it stands, beyond 2 mm of it, so the small "c" should be smaller: simulated, the wheel's
-  way in a half turn is 1.1 cm, 9 in 10 within 2.7, where 2.9.4 has 1.3 and 4.4 (flown 2 to 4). **Its price, simulated: quarter turns are a little less clean** (78 in 100 for
+  way in a half turn is 1.1 cm, 9 in 10 within 2.6, where 2.9.4 has 1.3 and 4.4 (flown 2 to 4). **Its price, simulated: quarter turns are a little less clean** (78 in 100 for
   85) and it rocks a little more as it stands. If he sees it rock where 2.9.4 stood still, that is this, and one number takes it out (the ledger, section 3).
 - **It sets off sooner**: a drive waits more than a second 16 times in 100 (2.9.4: 22; flown 14 of 24), and six laps take 252 s for 260. Not yet "at once".
 - **Faster**: the dash and the runs plan 0.33 m/s (0.29). The drive wheel's stops are at 38 counts a tick for half a second and 55 for 50 ms (25 and 40).
-  **A wall is no kinder than before**: simulated, the wall run is whole 35 times in 64 (2.9.4: 30). No run of the day drives at a wall on purpose.
+  **A wall is no kinder than before**: simulated, the wall run is whole 82 times in 128 (2.9.4: 30 in 64). No run of the day drives at a wall on purpose.
 - **A wheel that sticks for a moment is no longer taken for a wall**: simulated, that was where most runs with drives fell (51 of 512; now 8). **"The eight" still falls so in 1 run
   of 6**, by the firmware's second rule for a wall; if it does on the robot, fly the pirouette and the dance and leave the eight.
 - **A full turn is still several movements** (7 to 15 s): the reaction wheels cannot pay for more than a half turn in one. In the pirouette show a quarter turn the other way
