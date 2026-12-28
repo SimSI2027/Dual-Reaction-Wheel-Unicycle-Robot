@@ -1,18 +1,46 @@
 # Flight 6: open firmware 2.9.4: the gyro measured at a wall, drives that set out at once, half turns in one soft movement
 
-**Not flown yet.** One page, **at most 25 minutes of the owner**: one sentence, two minutes at a wall, one click, four runs that go on by
-themselves, two minutes at the wall again. No video, no tape, no questions between runs. Made in sessions F17 and F18 ([F17](F17-LOG.md), [F18](F18-LOG.md)). A bench
+**Not flown yet.** One page, **at most 50 minutes of the owner** (his order of the evening, 2026-12-27; it was 25): [part A](#part-a-292-as-it-is-with-the-tension-wheel) with the firmware
+that is on the robot, then part B, which is the flight as F18 planned it (the write, two minutes at a wall, four runs that go on by themselves, two minutes at the wall
+again), then [part C](#part-c-294-told-how-much-slack-the-belt-has-left), one run more. No video, no tape, no questions between runs. Made in sessions F17 and F18 ([F17](F17-LOG.md), [F18](F18-LOG.md)). A bench
 session leads it (start prompt at the end). **The app's part is built** (F18; [APP-CHANGES](APP-CHANGES.md), row 21;
 [decision 65](../development/decisions.md)) and the day was rehearsed in tests and on the screen, not on the robot.
 
-One sentence approves the day, the write of 2.9.4, the calibration and every run below, typed once to the session and once in the app:
+**New since the evening of 2026-12-27: the robot has a temporary tension wheel on the drive belt.** It turns freely, and by hand no lag is felt any more. The firmware does not
+know it: it still closes a gap of 8.5 counts. This flight must show whether the wheel helps.
+
+One sentence approves the day: part A, the write of 2.9.4, the calibrations, part B's four runs, part C's belt value and its run. It is typed once to the session and once in the app
+(typed there once, it holds until midnight):
 
 > I approve the flight day for <date>
 
 **2.9.4**: 119,600 bytes, SHA-256 `c452a39ddf86faf8f1e9c20a7aa0cb796ca7224b2470c7f715f9a0fa333e6e86` (the ledger has the sum that counts on
 the day). The way back is 2.9.2, which is on the robot.
 
-## Why fly: four things that simulation cannot give
+## Part A: 2.9.2 as it is, with the tension wheel
+
+Before anything is written. **Flight 5's runs 3, 4 and 5 again, step for step**, so that the only new thing is the tension wheel: out and back (six laps), turns the same way, out and back
+once more. "Fly the day" from "Flight 5: out and back" on flies these three by itself; the third only if the battery reads more than 23.8 V after the second. After the minute's test
+of the link, at 50 readings a second. No calibration: 2.9.2 has none. About 9 minutes on its wheels, 14 in all. Then the owner changes the battery.
+
+**What is measured**, beside the same three runs of flight 5: the seconds that shake, the swing at 9 to 17 Hz, the catch with the angle at letting go, the wheel's rocking while the robot stands, the
+belt's slack, the drive's friction, half and quarter turns, the waits.
+
+**The slack** comes from the black boxes, as `belt.py` measures it, by [`slack.py`](../research/data-pack/scripts/slack.py): the counts from the motor turning round to the body being pushed. Flight 5's same
+three runs give **5 counts** that way (the middle of 23 reversals; drawn again 5 to 6), the old recordings at 200 a second 7, and the firmware's 8.5 was fitted. So part A is held against 5, not
+against 7. `belt.py`'s second look, the width that explains the body best, does not work on these boxes (it finds 1 count on flight 5's loose belt) and is not used.
+
+## Part C: 2.9.4, told how much slack the belt has left
+
+After part B, in the same connection, with its calibration: **"Flight 6: out and back" once more**, with the belt's slack on page 6 set to what part A measured. It says whether a firmware that knows
+the tight belt drives better than one that closes a gap that is no longer there.
+
+- **The value**: the middle of part A's reversals, rounded to half a count, at least 1. With fewer than 10 reversals, or a middle that moves by more than 4 counts when they are drawn again, it is 2.
+- One frame of page 6, RAM only, read back, the robot lying; **set back to 85 (8.5 counts) afterwards**, also read back.
+- One run by hand (the pattern's switch, "Arm…", the checklist once more), the fast data at 50 a second as in part B.
+- **Left out** if the battery is under 23.8 V, or if part A shows more than 6 counts of slack.
+
+## Part B: why fly 2.9.4: four things that simulation cannot give
 
 1. **The gyro's scale.** Nobody knows it. Its maker allows 3 %; F11 guessed 1.5 %. The robot's heading is this gyro's alone, so every degree
    of every flight so far is in its units. Two minutes at a wall measure it, and say at once how far flight 5's laps ran askew.
@@ -24,7 +52,7 @@ the day). The way back is 2.9.2, which is on the robot.
 4. **The swing after a start and while it creeps** (9 times a second; flight 5's long catches and its shake). The model does not have it;
    The rule against it (from 2.9.3) was made from the black boxes alone.
 
-## At the wall: the calibration (two minutes, before the runs and after them)
+## At the wall: the calibration (two minutes, before part B's runs and after them)
 
 Motors off, the robot not armed, the fast data on. The app leads by voice and sends nothing until the end.
 
@@ -50,6 +78,7 @@ that they can be compared; the eighth turns are new and made of turns by 45° on
 | 4 | **Half and full turns** (flight 4's run 4: left, right, a full turn left, a full turn right, twice) | 75 s | half and full turns within 1°; a full turn in how many movements | flight 4: 8 and 0 of 12 half turns done in 3 s |
 
 About 7 minutes on its wheels (423 s simulated); with the write, two calibrations, four starts and the black boxes, under 25 minutes.
+If a run ends early, the next one follows; it is not flown again.
 **Nothing heavy runs on the PC while it rehearses or flies** (no suite, no build, no browser checks): in F18 five browsers froze the app's
 window for more than 300 ms in a rehearsal, and its dead-man ended the run, as it must.
 **50 readings a second**, after the minute's test of the link, as on flight 5. **No lost link on purpose and no wall** in this flight.

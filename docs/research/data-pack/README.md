@@ -37,6 +37,8 @@ Two programs ran on it:
 | `scripts/model_check.py` | the model against the recordings -> `results/model_check.md` |
 | `scripts/figures.py` | figures 1 to 6 -> `figures/*.png` |
 | `scripts/belt.py` | the slack of the drive belt and the drive's delays -> `results/belt.md`, figure 7; with `--fit` also `model/belt.json` (needs scipy) |
+| `scripts/slack.py` | the belt's slack and the drive's friction from the black boxes of flown runs, by `belt.py`'s reversals; `--check` holds it against the recordings at 200 a second |
+| `scripts/side_by_side.py` | flown runs side by side, a column a run: shake, swing, catch, rocking, turns, waits, slack, friction (flight 6: before and with the tension wheel) |
 | `scripts/coupling.py` | do leaning, pitching and turning influence each other? -> `results/coupling.md` |
 | `scripts/compare_firmware.py` | **1.0.0 against 2.0.0** on 30 s standing runs: wheel peak, rocking, settling, drift, starts, and the difference in %; runs with a hanging cable are marked and left out ([bench day 3](../../firmware/history/BENCH-DAY-3.md#100-against-200)) |
 | `scripts/refit.py` | fits the model again to the runs in the pack, and says whether that made it better (needs scipy) |
