@@ -42,6 +42,7 @@ bool control_lab(uint8_t program) { (void)program; return false; }
 bool control_arc_radius(uint8_t cm) { (void)cm; return false; }
 bool control_tune(uint8_t which, uint8_t per_cent) { (void)which; (void)per_cent; return false; }
 bool control_lab_on(void) { return false; }
+bool control_answers(void) { return false; }
 bool control_hold_choose(uint8_t set) { return set == 0u; }
 uint8_t control_hold(void) { return 0; }
 void control_variants(uint8_t *turn_variant, uint8_t *drive_variant) { *turn_variant = *drive_variant = 0; }

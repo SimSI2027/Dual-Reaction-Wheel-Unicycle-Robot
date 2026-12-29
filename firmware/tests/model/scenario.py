@@ -393,7 +393,7 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                     over = waited >= 0.4
                 elif "turn" in step:
                     if not pattern["begun"]:
-                        if waited >= 0.2 and max(abs(x) for x in rec.wheels[-1][:2]) < TURN_WHEELS[0]:  # 2.4.0: every turning law keeps its wheels and looks after them (until 2.3.0: 40 with law 0)
+                        if waited >= 0.2 and (pattern.get("answers") or max(abs(x) for x in rec.wheels[-1][:2]) < TURN_WHEELS[0]):  # 2.4.0: every turning law keeps its wheels and looks after them (until 2.3.0: 40 with law 0)
                             pending += command(0x10, round(step["turn"] * 10))
                             pattern["begun"], pattern["asked"] = True, t
                             sent("turn_by", step["turn"])
@@ -419,7 +419,7 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                 elif "hold" in step:                                      # 3.1.0 (F20): the hold's set, by hand (command 67 01 SS)
                     if not pattern["begun"]:
                         pending += command(0x67, 0x0100 | step["hold"])
-                        pattern["begun"] = True
+                        pattern["begun"], pattern["answers"] = True, step["hold"] == 4  # (3.3.0: with it the app asks for a turn whatever the wheels do)
                         sent(f"hold_{step['hold']}")
                     over = waited >= 0.4
                 elif "radius" in step:                                    # 3.1.0 (F20): the radius of the arcs to come, cm (command 67 02 RR)
@@ -438,6 +438,12 @@ def play(firmware: fwcore.Firmware, scn: dict, stop_after_run: float | None = 0.
                     else:
                         pattern["homing"] = pattern["homing"] or homing
                         over = t - pattern["asked"] > 0.6 and not homing
+                elif "push" in step:                                      # 3.3.0 (F24): one small known push in the middle of a drive by distance (command 67 00 02); it waits for nothing
+                    if not pattern["begun"]:
+                        pending += command(0x67, 2)
+                        pattern["begun"] = True
+                        sent("push", 1)
+                    over = waited >= step.get("then", 0.4)
                 elif "roll" in step:                                      # 3.1.0 (F20): a drive by distance that the pattern does not wait for: arcs follow while it rolls
                     if not pattern["begun"]:
                         if waited >= 0.2 and not turning and not bumped:

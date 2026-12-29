@@ -79,6 +79,12 @@ void  turn_expects(float way);          /* 2.5.0: the next drive will be forward
 float turn_winds(void);                 /* 2.5.0: +1: rolling forward speeds A + B up, -1: it slows them down (as learned) */
 float turn_course(void);                /* 2.5.0: deg, the heading the run is to have */
 bool  turn_readies(void);               /* 2.3.0: a drive lets its reaction wheels down before it rolls: the wheel waits */
+void turn_owes_none(void);
+bool turn_owes(void);        /* 3.3.0: part of an arc is still to be made on the spot */
+void turn_drop(void);        /* 3.3.0: the turn that is asked for or under way makes way for a newer order; the course is where the body comes to rest */
+bool turn_begin(int16_t tenths); /* a turn for the way home and the lab: as control_turn_by, but it ends no drive */
+bool go_begin(int16_t quarters);    /* ... and a drive by distance the same way */
+void control_turn_takes(float deg); /* 3.3.0: a turn was ordered: what it is not made in (a drive back, the way home) ends */
 bool  turn_spent(void);                 /* drive variant 2: the reaction wheels have just what the stop will take; said once */
 float turn_arc_rate(void);              /* 3.1.0: deg/s an arc's circle asks for; 0: no arc */
 float turn_arc_way(void);               /* 3.2.0: +1 the arc under way goes to the left, -1 to the right; 0: no arc */
@@ -106,6 +112,7 @@ typedef struct {
 void  hold_try(uint8_t set);            /* control.c: the set of the hold for the lab's next slot, without a word of its own */
 void  lab_init(void);
 bool  lab_begin(uint8_t program);
+bool  lab_push_once(void);             /* 3.3.0: 67 00 02 in a drive by distance: one push */
 void  lab_end(void);
 bool  lab_on(void);
 void  lab_step(const lab_in_t *in);

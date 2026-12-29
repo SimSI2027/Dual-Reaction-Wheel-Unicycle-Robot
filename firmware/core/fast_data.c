@@ -60,8 +60,11 @@ static void begin(packer_t *p, uint8_t kind, uint8_t count)
 
 static void put(packer_t *p, uint32_t value, uint8_t bits)
 {
-    for (uint8_t i = bits; i > 0u; i--, p->at++) {
-        if ((value >> (i - 1u)) & 1u) { p->frame[p->at >> 3] |= (uint8_t)(0x80u >> (p->at & 7u)); }
+    while (bits > 0u) { /* 3.3.0: as many bits at once as this byte has room for */
+        const uint8_t room = (uint8_t)(8u - (p->at & 7u)), n = bits < room ? bits : room;
+        bits = (uint8_t)(bits - n);
+        p->frame[p->at >> 3] |= (uint8_t)(((value >> bits) & ((1u << n) - 1u)) << (room - n));
+        p->at += n;
     }
 }
 

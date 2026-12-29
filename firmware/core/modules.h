@@ -78,7 +78,7 @@ typedef struct {
 typedef struct {
     uint8_t phase;                   /* as control_told_t's */
     bool    bumped, retreats, firm;  /* a wall is felt; it rolls back from it; the full law, not the calm one */
-    int16_t want_common, want_opposed; /* units/s2: the change of A + B and of A - B asked for */
+    int16_t want_a, want_b;          /* units/s2: the acceleration asked of the reaction wheels A and B in this tick, the lab's own push with it (3.3.0: exact; until 3.2.0 A + B and A - B in turn) */
     int16_t plan_speed_q;            /* 0.25 counts a tick: the drive's planned speed */
     int16_t to_go_deg;               /* deg to the heading it holds or is to reach */
     uint8_t moment, moment_sub;      /* not 0: a moment worth keeping begins in this tick (BB_KIND_), and the variant it is made with */
@@ -108,8 +108,9 @@ bool control_calibrate(void);                     /* C1, command 20 */
 int16_t control_balances_at(void);                /* 3.1.2: 0.01 deg, where the body balanced last sideways, within BALANCE_REACH_CD of the stored zero; that zero until a run has shown it */
 bool control_turning(void);                       /* a turn by angle or a burst is in progress */
 bool control_arcs(void);                          /* 3.1.0: an arc is under way: a turn that was asked for while a drive by distance rolled */
-#define HOLD_SETS 4 /* 3.2.0: 0 and 1 the old law without and with the hum, 2 and 3 the algorithm without and with it */
+#define HOLD_SETS 5 /* 3.2.0: 0 and 1 the old law without and with the hum, 2 and 3 the algorithm without and with it; 3.3.0: 4 the algorithm that always answers */
 bool control_hold_choose(uint8_t set);            /* 3.1.0, command 67 01 SS: the set of the standing wheel's hold, 0 to HOLD_SETS - 1; RAM */
+bool control_answers(void);     /* 3.3.0: the set in use is the one that always answers */
 uint8_t control_hold(void);
 bool control_alg_failed(void);                     /* 3.2.0: once after the old law had to take the robot back from the algorithm */
 bool control_tune(uint8_t which, uint8_t per_cent); /* 3.2.0, command 68 NN VV: number NN (0 firm, 1 hold, 2 side, 3 hum) of the algorithm at VV per cent of the computed value, 70 to 130; RAM */
@@ -165,6 +166,7 @@ typedef struct {
 } commands_state_t;
 void commands_init(void);
 void commands_handle(const pp_frame_t *frame, sup_t *sup); /* calls sup_on_valid_frame() first: PR-8 */
+void commands_give_early(sup_t *sup); /* 3.3.0: every tick, after the frames */
 void commands_settings_refused(void);                      /* a damaged settings frame was dropped (PR-11) */
 void commands_clear_events(void);                          /* telemetry has taken them */
 void commands_link_lost(void);                             /* PR-19: no valid frame for 3 s (FAST_LINK_TICKS); the fast data ends */
@@ -267,16 +269,18 @@ void     fast_tick(const fast_in_t *in);            /* every tick: sums, and que
 uint16_t fast_take(uint8_t *dst, uint16_t max);     /* main loop, the tick locked out: whole frames, oldest first; returns the bytes */
 
 /* ---- the black box (2.3.0, PR-22): the interesting moments of a run tick by tick, fetched afterwards; core/blackbox.c ---- */
-#define BB_RECORD       16u
-#define BB_END_TICKS    600u         /* 2.5 s before the motors went off and 0.5 s after */
-#define BB_START_TICKS  400u
-#define BB_EVENT_TICKS  300u
-#define BB_PRE_TICKS    100u         /* of a moment, before what set it off */
+#define BB_RECORD       24u          /* 3.3.0: 16 until 3.2.0 */
+#define BB_END_TICKS    316u         /* 1.1 s before the motors went off and 0.5 s after */
+#define BB_EVENT_TICKS  230u
+#define BB_PRE_TICKS    60u          /* of a moment, before what set it off */
 #define BB_SLOTS        6u
-#define BB_BYTES        ((BB_END_TICKS + BB_START_TICKS + 4u * BB_EVENT_TICKS) * BB_RECORD)
-enum { BB_END = 0, BB_START = 1 };
+#define BB_BYTES        ((BB_END_TICKS + 5u * BB_EVENT_TICKS) * BB_RECORD)
+enum { BB_END = 0 };
 enum { BB_KIND_END = 1, BB_KIND_START = 2, BB_KIND_TURN = 3, BB_KIND_BUMP = 4, BB_KIND_DRIVE = 5, BB_KIND_CATCH = 6,
-       BB_KIND_LINK = 7 /* 2.9.3: the link was lost while it moved (SF-6): the half second before its order was ended, and the second after */ };
+       BB_KIND_LINK = 7 /* 2.9.3: the link was lost while it moved (SF-6): the half second before its order was ended, and the second after */,
+       BB_KIND_FAST = 8, BB_KIND_ARC = 9, BB_KIND_STOP = 10, BB_KIND_PUSH = 11 /* 3.3.0: a drive gets beyond 0.3 m/s; an arc begins to go round; it is to stop or to turn back from
+       beyond 0.3 m/s; a push of the lab in a drive. These four go before all other moments */ };
+#define BB_FAST_FROM    22.5f        /* counts a tick: 0.3 m/s */
 #define BB_FRAME_SIZE   FAST_FRAME_SIZE
 #define BB_FRAME_BYTES  10u          /* of a slot in a data frame, after its start byte and its count */
 #define BB_FRAME_SLOT   0xC1u        /* start bytes: kind 2 with a count that is not 0, which no state frame has */
@@ -290,6 +294,7 @@ typedef struct {
     int32_t  roll_cd, pitch_cd, heading_cd;
     int16_t  enc_fly_a, enc_fly_b, enc_drive;
     int16_t  cmd_a, cmd_b, cmd_drive;  /* as written to the pins */
+    int16_t  roll_rate, pitch_rate, turn_rate; /* 0.1 deg/s, by the gyro */
     bool     motors_on, running;
     uint8_t  reason;
     uint32_t tick;

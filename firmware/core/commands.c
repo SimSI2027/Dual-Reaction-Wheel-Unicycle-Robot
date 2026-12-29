@@ -29,9 +29,14 @@ enum {
 
 static commands_state_t st;
 
+/* 3.3.0, the set that always answers: an order that comes while the start still holds the robot for hands' sake (it may take the robot some seconds to be sure that it
+   was let go) is not refused but kept, the newest one, and given in the tick the robot is free. Any stop, a new run and a direction forget it. */
+static struct { uint8_t cc; int16_t arg; } early;
+
 void commands_init(void)
 {
     memset(&st, 0, sizeof st);
+    early.cc = 0u;
     st.page = 1; /* PR-14 */
 }
 
@@ -39,7 +44,7 @@ const commands_state_t *commands_state(void) { return &st; }
 
 void commands_clear_events(void) { st.n_events = 0; }
 
-void commands_link_lost(void) { st.fast = FAST_OFF; }
+void commands_link_lost(void) { early.cc = 0u; st.fast = FAST_OFF; }
 
 bool commands_take_save_request(void)
 {
@@ -81,6 +86,15 @@ static bool motors_off(const sup_t *sup) { return !sup_motors_on(sup); }
 
 /* "Running, stick released": a joystick direction is a command of its own and goes first. */
 static bool running_released(const sup_t *sup) { return sup->mode == MODE_RUNNING && !sup->dir_active; }
+
+static bool keeps_early(uint8_t cc, int16_t arg, const sup_t *sup)
+{
+    if (sup->mode != MODE_STARTING || sup->dir_active || !control_answers()) { return false; }
+    if (!(cc == CC_TURN && arg >= -TURN_LIMIT && arg <= TURN_LIMIT) && !(cc == CC_GO && arg != 0 && arg >= -GO_LIMIT && arg <= GO_LIMIT) && !(cc == CC_HOME && arg == 0)) { return false; }
+    early.cc = cc;
+    early.arg = arg;
+    return true;
+}
 
 static bool calibrate(const sup_t *sup)
 {
@@ -189,6 +203,13 @@ static void take_settings(const pp_frame_t *f, const sup_t *sup)
     event(EVENT_SETTINGS, taken ? SETTINGS_EVENT_TAKEN : SETTINGS_EVENT_REFUSED, 0, 0);
 }
 
+/* Every tick, after the frames: the order that was kept. */
+void commands_give_early(sup_t *sup)
+{
+    if (early.cc == 0u || sup->mode == MODE_STARTING) { if (sup->dir_active) { early.cc = 0u; } return; }
+    if (sup->mode != MODE_RUNNING || sup->dir_active || run_command(early.cc, early.arg, sup)) { early.cc = 0u; }
+}
+
 void commands_handle(const pp_frame_t *frame, sup_t *sup)
 {
     bool taken;
@@ -239,7 +260,8 @@ void commands_handle(const pp_frame_t *frame, sup_t *sup)
             event(EVENT_COMMAND, frame->command, frame->command == CC_PAGE_5 ? st.fast : 0, 0);
             break;
         }
-        taken = run_command(frame->command, frame->argument, sup);
+        if (frame->command == CC_TURN || frame->command == CC_GO || frame->command == CC_HOME) { early.cc = 0u; } /* the newest order wins over a kept one */
+        taken = run_command(frame->command, frame->argument, sup) || keeps_early(frame->command, frame->argument, sup);
         verdict(taken);
         event(EVENT_COMMAND, frame->command, frame->argument, taken ? 0 : 1);
         break;

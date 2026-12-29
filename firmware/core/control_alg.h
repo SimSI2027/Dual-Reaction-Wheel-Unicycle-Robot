@@ -36,6 +36,10 @@ float alg_roll_zero(void);
 /* The guard's eye: the size of the body's rate, smoothed over a quarter of a second. Bit 0: front to back it is above `most` deg/s; bit 1: sideways above
    `most_sideways`. Called every tick. */
 uint8_t alg_shakes(float pitch_rate, float roll_rate, float most, float most_sideways);
+/* 3.3.0 (F24): the guard's eye of the set that always answers. A hard start, a shove and a stop are large rates one way; a robot this law does not fit swings
+   to and fro, further each time. So it counts how often the rate goes beyond `most` on one side and then on the other, each within SWING_TICKS of the last.
+   The same bits, once `swings` were counted. Called every tick. */
+uint8_t alg_swings(float pitch_rate, float roll_rate, float most, float most_sideways, uint8_t swings);
 float alg_shake(int which); /* 0: front to back, 1: sideways; deg/s */
 
 #endif

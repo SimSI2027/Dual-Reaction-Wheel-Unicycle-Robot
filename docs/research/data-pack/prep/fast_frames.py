@@ -23,7 +23,8 @@ From 2.3.0 the same link carries two more things, in frames of the same size who
                 why the motors went off 6, run 8 (counted since power-on), turning law 4, driving law 4
     0xC2 data   frame number modulo 256, then ten bytes of the slot, oldest record first; the last frame is filled up with zeros
     0xC3 end    slot 4, 1 if the fetch ends here 4, data frames 16, CRC-16/CCITT-FALSE of all their ten bytes 16, the slot's bytes 16
-    A record is 16 bytes, one a tick (RECORD below).
+    A record is 16 bytes, one a tick, until 3.2.0, and 24 from 3.3.0 on (the three rates and the exact accelerations asked of the wheels); the end of a slot tells
+    its bytes, and so which of the two it is (record()).
 
     split(stream) -> frames, text      the frames of a byte stream and what is left: the status lines
     box(frames)   -> list of slots     the black box's slots that arrived whole, each with its records as rows (tick, t, angles, wheels, commands, the law)
@@ -51,8 +52,8 @@ SLOT = (("slot", 4, False, 1), ("box_kind", 4, False, 1), ("variant", 4, False, 
 END = (("slot", 4, False, 1), ("last", 4, False, 1), ("frames", 16, False, 1), ("crc", 16, False, 1), ("bytes", 16, False, 1))
 NOTE = (("tick", 24, False, 1), ("what", 4, False, 1), ("turn_law", 4, False, 1), ("drive_law", 4, False, 1), ("a", 16, True, 1), ("b", 16, True, 1), ("what_high", 4, False, 1))
 BOX = {0xC1: ("box_slot", SLOT), 0xC3: ("box_end", END), 0xC4: ("note", NOTE)}
-BOX_DATA, RECORD_SIZE, BOX_BYTES = 0xC2, 16, 10
-BOX_KINDS = {1: "end", 2: "start", 3: "turn", 4: "bump", 5: "drive", 6: "catch", 7: "link"}
+BOX_DATA, RECORD_SIZE, RECORD_SIZE_330, BOX_BYTES = 0xC2, 16, 24, 10
+BOX_KINDS = {1: "end", 2: "start", 3: "turn", 4: "bump", 5: "drive", 6: "catch", 7: "link", 8: "fast", 9: "arc", 10: "stop", 11: "push"}   # 8 to 11: 3.3.0
 NOTES = {1: "laws chosen", 2: "wall felt", 3: "stands again", 4: "heading let go", 5: "wheels spent",
          6: "place", 7: "faces", 8: "home",     # 2.5.0: cm ahead and left of home; 0.1 deg the body and its course face away from home's direction; mm and 0.1 deg off at home
          9: "gone", 10: "held",                 # 2.7.0: a drive by distance ended: mm rolled, mm beside its line; a touch from the side: 0.1 deg turned, 0.1 deg to go or off
@@ -177,8 +178,15 @@ def crc16(data: bytes) -> int:
 
 
 def record(raw: bytes, tick: int) -> dict:
-    """One record of the black box (16 bytes) as a row. What a record holds only every other tick is None in the others."""
+    """One record of the black box (16 bytes, from 3.3.0 on 24) as a row. What a record holds only every other tick is None in the others."""
     signed = lambda x, bits: x - (1 << bits) if x >> bits - 1 else x  # noqa: E731
+    if len(raw) == RECORD_SIZE_330:
+        rates, wants = int.from_bytes(raw[13:18], "big"), int.from_bytes(raw[18:23], "big")
+        want_a, want_b = signed(wants >> 27, 13), signed(wants >> 14 & 0x1FFF, 13)
+        command = signed(wants & 0x3FFF, 14)
+        old = record(raw[:12] + bytes([0, raw[12], 0, raw[23]]), tick)
+        return {**old, "pwm_c": command, "want_common": want_a + want_b, "want_opposed": want_a - want_b, "want_a": want_a, "want_b": want_b,
+                "roll_rate": signed(rates >> 27, 13) / 10, "pitch_rate": signed(rates >> 14 & 0x1FFF, 13) / 10, "turn_rate": signed(rates >> 1 & 0x1FFF, 13) / 10}
     a, b = signed(raw[6] << 4 | raw[7] >> 4, 12), signed((raw[7] & 15) << 8 | raw[8], 12)
     odd, flags = tick & 1, raw[13]
     return {"tick": tick, "t": round(tick * TICK, 3), "roll": signed(raw[0] << 8 | raw[1], 16) / 100, "pitch": signed(raw[2] << 8 | raw[3], 16) / 100,
@@ -201,14 +209,15 @@ def box(frames: list[dict]) -> list[dict]:
             data += f["bytes"]
             seqs.append(f["seq"])
         elif f["kind"] == "box_end" and slot is not None:
-            size = slot["records"] * RECORD_SIZE
+            each = RECORD_SIZE_330 if slot["records"] and f["bytes"] == slot["records"] * RECORD_SIZE_330 else RECORD_SIZE
+            size = slot["records"] * each
             whole = (f["slot"] == slot["slot"] and f["frames"] == len(seqs) and seqs == [k & 255 for k in range(len(seqs))] and f["bytes"] == size
                      and len(data) == -(-size // BOX_BYTES) * BOX_BYTES and crc16(bytes(data)) == f["crc"])
             rows, heading = [], None
             if whole:
                 first = slot["last_tick"] - slot["records"] + 1
                 for k in range(slot["records"]):
-                    r = record(bytes(data[k * RECORD_SIZE:(k + 1) * RECORD_SIZE]), first + k)
+                    r = record(bytes(data[k * each:(k + 1) * each]), first + k)
                     near = r["heading_part"] if heading is None else heading
                     heading = round(r["heading_part"] + 655.36 * round((near - r["heading_part"]) / 655.36), 2)
                     rows.append({**r, "heading": heading})

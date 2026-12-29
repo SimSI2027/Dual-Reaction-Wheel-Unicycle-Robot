@@ -7,7 +7,7 @@ import f20
 
 law, turns, arcs, in_a_drive = f20.law, f20.turns, f20.arcs, f20.in_a_drive
 
-SET_NAMES = ("0 the old law, quiet", "1 the old law with the hum (3.1.2 after switch-on)", "2 the algorithm", "3 the algorithm with the hum")
+SET_NAMES = ("0 the old law, quiet", "1 the old law with the hum (3.1.2 after switch-on)", "2 the algorithm", "3 the algorithm with the hum", "4 the algorithm that always answers")
 
 
 def with_set(n: int | None, steps: list[dict]) -> list[dict]:
@@ -28,6 +28,6 @@ DRIVES = [{"stand": 4}, law(1, 1), {"dist": 12}, {"stand": 2}, {"dist": -12}, {"
 SETS = {**{f"stand and turn, set {name}": with_set(i, STAND) for i, name in enumerate(SET_NAMES)},
         **{f"short drives, set {name}": with_set(i, DRIVES) for i, name in enumerate(SET_NAMES)}}
 
-DAY = {f"{name}, set {n}": with_set(n, steps) for name, steps in f20.DAY.items() if "lab" not in name for n in (1, 2)}
+DAY = {f"{name}, set {n}": with_set(n, steps) for name, steps in f20.DAY.items() if "lab" not in name for n in (1, 2, 4)}
 LAB = {"lab: the pairs": [{"stand": 4}, law(1, 1), {"lab": 3}, {"stand": 2}, {"home": 1}, {"stand": 3}],
        "lab: the winner's numbers": [{"stand": 4}, law(1, 1), {"hold": 2}, {"lab": 1}, {"stand": 2}, {"home": 1}, {"stand": 3}]}

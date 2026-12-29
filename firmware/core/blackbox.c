@@ -6,32 +6,35 @@
  * it afresh; after the run an app fetches it over Bluetooth with command 62,
  * which only reads. Nothing here acts on the robot.
  *
- * A record is 16 bytes (the rates are the angles' differences from tick to tick):
+ * A record is 24 bytes (3.3.0, the owner's order of F24: "the three gyro rates and the exact accelerations asked of the wheels, every tick"; 16 until 3.2.0):
  *   0-1   roll, 0.01 deg            2-3  pitch, 0.01 deg        4-5  heading, 0.01 deg modulo 655.36
  *   6-8   reaction wheels A and B, encoder counts of the tick, 12 bits each, signed
  *   9     drive wheel, counts of the tick
- *   10-12 commands A, B (28 PWM a step) and drive (48), as written to the pins
- *   13    low 4 bits: the turning law's phase; bits 4 to 7: a bump is felt, it rolls back, the law is the firm one, Running
- *   14    even ticks: the change of A + B the law asked for; odd ticks: of A - B (12 units/s2 a step)
- *   15    even ticks: the drive's planned speed (0.25 counts a tick); odd ticks: the heading still to go (deg)
+ *   10-11 commands A and B (28 PWM a step), as written to the pins
+ *   12    low 4 bits: the turning law's phase; bits 4 to 7: a bump is felt, it rolls back, the law is the firm one, Running
+ *   13-17 the rates of roll, pitch and heading, 0.1 deg/s, 13 bits each, signed; the last bit: this tick is odd
+ *   18-22 the acceleration asked of the reaction wheels A and B, units/s2, 13 bits each, signed; the drive's command, 1 PWM, 14 bits, signed
+ *   23    even ticks: the drive's planned speed (0.25 counts a tick); odd ticks: the heading still to go (deg)
  *
- * Six slots: the end (a ring: the last 2.5 s before the motors went off and
- * 0.5 s after), the start (the first 2 s), and four moments of 1.5 s each, a
- * third of it before what set them off: the catch, a sweep, a bump, a drive's beginning.
- * A new moment takes the slot of the last one of its own kind and variant, a
- * free slot, or the oldest slot of the kind that has most: so a run that
- * compares four variants keeps one of each.
+ * Six slots: the end (a ring: the last 1.1 s before the motors went off and
+ * 0.5 s after) and five moments of 1.15 s each, 0.3 s of it before what set them off.
+ * Four kinds go first: a drive that gets fast, an arc, a stop from there, a push of
+ * the lab in a drive. (3.3.0. Until 3.2.0 the start had a slot of its own, and every kind was alike.)
+ * A new moment takes the slot of the last one of its own kind and variant, a free slot, the oldest one of the
+ * other kinds, or the oldest slot of the kind that has most; one of the other kinds never takes the place of one of the four.
+ * One of the four also cuts short a moment of another kind and variant that is still being written.
  */
 #include <string.h>
 
 #include "crc.h"
 #include "modules.h"
 
-#define EVENT_FIRST 2u
+#define EVENT_FIRST 1u
+#define PRE_A_TICK  6u   /* records: BB_PRE_TICKS are there after ten ticks */
 #define TAIL_TICKS  100u
 #define DUMP_NONE   0xFFu
 
-static const uint16_t CAPACITY[BB_SLOTS] = {BB_END_TICKS, BB_START_TICKS, BB_EVENT_TICKS, BB_EVENT_TICKS, BB_EVENT_TICKS, BB_EVENT_TICKS};
+static const uint16_t CAPACITY[BB_SLOTS] = {BB_END_TICKS, BB_EVENT_TICKS, BB_EVENT_TICKS, BB_EVENT_TICKS, BB_EVENT_TICKS, BB_EVENT_TICKS};
 
 typedef struct {
     uint16_t count;      /* records */
@@ -48,6 +51,8 @@ static struct {
     slot_t   slot[BB_SLOTS];
     bool     was_on;
     uint8_t  tail, active, order, run, reason, turn_variant, drive_variant;
+    uint8_t  pre_slot;                  /* what came before a moment is still being copied: its slot, */
+    uint16_t pre_left, pre_at, pre_to;  /* the records to come, where the next one is in the ring and where it goes */
     /* the fetch */
     uint8_t  dump_slot, dump_last;
     bool     have;       /* 2.4.0: the app has said that it holds this run's box (command 62, BB_FETCH_HAVE) */
@@ -74,6 +79,17 @@ static int32_t limited(int32_t x, int32_t most) { return x > most ? most : x < -
 
 static int32_t stepped(int32_t x, int32_t step) { return limited(x >= 0 ? (x + step / 2) / step : -((-x + step / 2) / step), 127); }
 
+/* 13 bits, 13 bits and 14 bits in five bytes, highest first */
+static void three(uint8_t *r, int32_t x, int32_t y, uint32_t z)
+{
+    const uint32_t a = (uint32_t)limited(x, 4095) & 0x1FFFu, d = (uint32_t)limited(y, 4095) & 0x1FFFu, e = z & 0x3FFFu;
+    r[0] = (uint8_t)(a >> 5);
+    r[1] = (uint8_t)(a << 3 | d >> 10);
+    r[2] = (uint8_t)(d >> 2);
+    r[3] = (uint8_t)(d << 6 | e >> 8);
+    r[4] = (uint8_t)e;
+}
+
 static void pack(const bb_in_t *in, uint8_t *r)
 {
     const int32_t roll = limited(in->roll_cd, 32767), pitch = limited(in->pitch_cd, 32767);
@@ -84,42 +100,61 @@ static void pack(const bb_in_t *in, uint8_t *r)
     r[4] = (uint8_t)((uint32_t)in->heading_cd >> 8); r[5] = (uint8_t)in->heading_cd;
     r[6] = (uint8_t)(a >> 4); r[7] = (uint8_t)((a << 4) | (bb >> 8)); r[8] = (uint8_t)bb;
     r[9] = (uint8_t)limited(in->enc_drive, 127);
-    r[10] = (uint8_t)stepped(in->cmd_a, 28); r[11] = (uint8_t)stepped(in->cmd_b, 28); r[12] = (uint8_t)stepped(in->cmd_drive, 48);
-    r[13] = (uint8_t)((in->law.phase & 15u) | (in->law.bumped ? 16u : 0u) | (in->law.retreats ? 32u : 0u) | (in->law.firm ? 64u : 0u) | (in->running ? 128u : 0u));
-    r[14] = (uint8_t)stepped(odd ? in->law.want_opposed : in->law.want_common, 12);
-    r[15] = (uint8_t)limited(odd ? in->law.to_go_deg : in->law.plan_speed_q, 127);
+    r[10] = (uint8_t)stepped(in->cmd_a, 28); r[11] = (uint8_t)stepped(in->cmd_b, 28);
+    r[12] = (uint8_t)((in->law.phase & 15u) | (in->law.bumped ? 16u : 0u) | (in->law.retreats ? 32u : 0u) | (in->law.firm ? 64u : 0u) | (in->running ? 128u : 0u));
+    three(&r[13], in->roll_rate, in->pitch_rate, ((uint32_t)limited(in->turn_rate, 4095) << 1 | (odd ? 1u : 0u)));
+    three(&r[18], in->law.want_a, in->law.want_b, (uint32_t)limited(in->cmd_drive, 8191));
+    r[23] = (uint8_t)limited(odd ? in->law.to_go_deg : in->law.plan_speed_q, 127);
 }
 
-/* The slot for a new moment of this kind and variant. */
+static bool goes_first(uint8_t kind) { return kind >= BB_KIND_FAST; }
+
+/* The slot for a new moment of this kind and variant; BB_SLOTS: there is none for it. */
 static uint8_t slot_for(uint8_t kind, uint8_t sub)
 {
-    uint8_t n[8] = {0}, most = 0, oldest = EVENT_FIRST;
+    uint8_t n[16] = {0}, most = 0, oldest = BB_SLOTS;
     for (uint8_t i = EVENT_FIRST; i < BB_SLOTS; i++) {
         if (b.slot[i].kind == kind && b.slot[i].sub == sub) { return i; }
     }
     for (uint8_t i = EVENT_FIRST; i < BB_SLOTS; i++) {
         if (b.slot[i].kind == 0u) { return i; }
-        n[b.slot[i].kind & 7u]++;
+        n[b.slot[i].kind & 15u]++;
     }
-    for (uint8_t k = 1; k < 8u; k++) { if (n[k] > n[most]) { most = k; } }
+    if (goes_first(kind)) { /* the oldest of the others makes way for it */
+        for (uint8_t i = EVENT_FIRST; i < BB_SLOTS; i++) {
+            if (!goes_first(b.slot[i].kind) && (oldest == BB_SLOTS || b.slot[i].order < b.slot[oldest].order)) { oldest = i; }
+        }
+        if (oldest != BB_SLOTS) { return oldest; }
+    }
+    for (uint8_t k = 1; k < 16u; k++) { if (n[k] > n[most] && (goes_first(kind) || !goes_first(k))) { most = k; } }
     for (uint8_t i = EVENT_FIRST; i < BB_SLOTS; i++) {
-        if ((b.slot[i].kind & 7u) == most && (b.slot[oldest].kind & 7u) != most) { oldest = i; }
-        if ((b.slot[i].kind & 7u) == most && b.slot[i].order < b.slot[oldest].order) { oldest = i; }
+        if (most != 0u && b.slot[i].kind == most && (oldest == BB_SLOTS || b.slot[i].order < b.slot[oldest].order)) { oldest = i; }
     }
     return oldest;
+}
+
+/* What came before a moment, from the end's ring: PRE_A_TICK records in each tick, so that the tick in which a moment begins, often the one of an order, is no longer than
+   the others (3.3.0; the ring keeps them for a second yet). */
+static void copy_before(uint16_t most)
+{
+    for (; b.pre_left > 0u && most > 0u; b.pre_left--, most--) {
+        const uint16_t at = b.pre_at < BB_END_TICKS ? b.pre_at : 0u;
+        memcpy(&place(b.pre_slot)[(uint32_t)b.pre_to++ * BB_RECORD], &place(BB_END)[(uint32_t)at * BB_RECORD], BB_RECORD);
+        b.pre_at = (uint16_t)(at + 1u);
+    }
 }
 
 static void begin_moment(uint8_t kind, uint8_t sub, uint32_t tick)
 {
     const uint8_t i = slot_for(kind, sub);
+    if (i >= BB_SLOTS) { return; }
     slot_t *s = &b.slot[i], *ring = &b.slot[BB_END];
     uint16_t n = ring->count < BB_PRE_TICKS ? ring->count : BB_PRE_TICKS; /* with the record of this tick, which is in the ring already */
-    uint8_t *to = place(i);
-    const uint8_t *from = place(BB_END);
-    for (uint16_t k = 0; k < n; k++) {
-        const uint16_t at = (uint16_t)((ring->head + BB_END_TICKS - n + k) % BB_END_TICKS);
-        memcpy(&to[(uint32_t)k * BB_RECORD], &from[(uint32_t)at * BB_RECORD], BB_RECORD);
-    }
+    copy_before(BB_PRE_TICKS); /* (one that was cut short in its first ticks) */
+    b.pre_slot = i;
+    b.pre_left = n;
+    b.pre_to = 0u;
+    b.pre_at = (uint16_t)((ring->head + BB_END_TICKS - n) % BB_END_TICKS);
     s->count = n;
     s->trigger = (uint16_t)(n - 1u);
     s->last_tick = tick;
@@ -132,14 +167,13 @@ static void begin_moment(uint8_t kind, uint8_t sub, uint32_t tick)
 void bb_tick(const bb_in_t *in)
 {
     uint8_t record[BB_RECORD];
-    slot_t *ring = &b.slot[BB_END], *start = &b.slot[BB_START];
+    slot_t *ring = &b.slot[BB_END];
 
     if (in->motors_on && !b.was_on) { /* a new run: the box begins afresh, and a fetch that was under way ends */
         const uint8_t run = (uint8_t)(b.run + 1u);
         bb_init();
         b.run = run;
         ring->kind = BB_KIND_END;
-        start->kind = BB_KIND_START;
     }
     if (!in->motors_on && b.was_on) { b.tail = TAIL_TICKS; }
     b.was_on = in->motors_on;
@@ -151,21 +185,17 @@ void bb_tick(const bb_in_t *in)
     ring->head = (uint16_t)((ring->head + 1u) % BB_END_TICKS);
     if (ring->count < BB_END_TICKS) { ring->count++; }
     ring->last_tick = in->tick;
-    if (start->count < BB_START_TICKS) {
-        memcpy(&place(BB_START)[(uint32_t)start->count * BB_RECORD], record, BB_RECORD);
-        start->count++;
-        start->last_tick = in->tick;
-    }
+    copy_before(PRE_A_TICK);
+    const uint8_t moment = in->motors_on ? in->law.moment : 0u;
+    if (b.active != DUMP_NONE && goes_first(moment) && (b.slot[b.active].kind != moment || b.slot[b.active].sub != in->law.moment_sub)) { b.active = DUMP_NONE; }
     if (b.active != DUMP_NONE) {
         slot_t *s = &b.slot[b.active];
         memcpy(&place(b.active)[(uint32_t)s->count * BB_RECORD], record, BB_RECORD);
         s->count++;
         s->last_tick = in->tick;
         if (s->count >= CAPACITY[b.active]) { b.active = DUMP_NONE; }
-    } else if (in->law.moment != 0u && in->motors_on
-               /* 2.4.0: a catch whose second after it the start's slot holds anyway is not kept twice (flight 1: every catch was; 4.8 KB and 7 s of each fetch) */
-               && !(in->law.moment == BB_KIND_CATCH && start->count + (BB_EVENT_TICKS - BB_PRE_TICKS) <= BB_START_TICKS)) {
-        begin_moment(in->law.moment, in->law.moment_sub, in->tick);
+    } else if (moment != 0u) {
+        begin_moment(moment, in->law.moment_sub, in->tick);
     }
 }
 

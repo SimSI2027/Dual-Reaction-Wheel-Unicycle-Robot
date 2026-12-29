@@ -32,6 +32,8 @@ static struct {
     int32_t h[ALG_ROLL_DELAY]; /* the acceleration asked of A - B one, two, ... ticks ago */
     uint8_t tune[ALG_TUNES];
     int32_t gain[ALG_TUNES]; /* the same as a factor, 1/65536 */
+    int8_t  swing_side[2]; /* 3.3.0: the side the rate was last beyond its limit on, how often it changed, and how long ago */
+    uint8_t swings[2], swing_ago[2];
     int32_t shake[2];     /* the smoothed size of the pitch rate and of the roll rate */
     bool    seen_p, seen_r;
 } a;
@@ -196,6 +198,26 @@ uint8_t alg_shakes(float pitch_rate, float roll_rate, float most, float most_sid
     a.shake[0] += (int32_t)(((int64_t)((p < 0 ? -p : p) - a.shake[0]) * 1311) >> Q);
     a.shake[1] += (int32_t)(((int64_t)((r < 0 ? -r : r) - a.shake[1]) * 1311) >> Q);
     return (uint8_t)((a.shake[0] > q_of(most) ? 1u : 0u) | (a.shake[1] > q_of(most_sideways) ? 2u : 0u));
+}
+
+#ifndef SWING_TICKS
+#define SWING_TICKS 100u /* half a second */
+#endif
+uint8_t alg_swings(float pitch_rate, float roll_rate, float most, float most_sideways, uint8_t swings)
+{
+    const float rate[2] = {pitch_rate, roll_rate}, limit[2] = {most, most_sideways};
+    uint8_t out = 0u;
+    for (int i = 0; i < 2; i++) {
+        const int8_t side = rate[i] > limit[i] ? 1 : rate[i] < -limit[i] ? -1 : 0;
+        if (a.swing_ago[i] < 255u) { a.swing_ago[i]++; }
+        if (a.swing_ago[i] > SWING_TICKS) { a.swings[i] = 0u; a.swing_side[i] = 0; }
+        if (side != 0) {
+            if (side != a.swing_side[i]) { a.swings[i]++; a.swing_ago[i] = 0u; }
+            a.swing_side[i] = side;
+        }
+        if (a.swings[i] >= swings) { out |= (uint8_t)(1u << i); a.swings[i] = 0u; }
+    }
+    return out;
 }
 
 float alg_shake(int which) { return f_of(a.shake[which != 0 ? 1 : 0]); }

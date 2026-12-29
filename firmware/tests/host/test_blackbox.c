@@ -24,6 +24,9 @@ static uint32_t bits(const uint8_t *f, int from, int n)
     return v;
 }
 
+static int signed_bits(const uint8_t *f, int from, int n) { const int v = (int)bits(f, from, n); return v >= 1 << (n - 1) ? v - (1 << n) : v; }
+static int within(int x, int most) { return x > most ? most : x < -most ? -most : x; }
+
 static uint16_t crc16(const uint8_t *d, unsigned n)
 {
     uint16_t c = 0xFFFFu;
@@ -55,8 +58,11 @@ static void tick_of(uint32_t t, bool on, bool running, uint8_t moment, uint8_t s
     in.law.bumped = t % 5u == 0u;
     in.law.retreats = t % 3u == 0u;
     in.law.firm = t % 2u == 0u;
-    in.law.want_common = (int16_t)((int32_t)(t % 601u) - 300);
-    in.law.want_opposed = (int16_t)(300 - (int32_t)(t % 601u));
+    in.law.want_a = (int16_t)((int32_t)(t % 9001u) - 4500);
+    in.law.want_b = (int16_t)(4500 - (int32_t)(t % 9001u));
+    in.roll_rate = (int16_t)((int32_t)(t % 9003u) - 4501);
+    in.pitch_rate = (int16_t)(4501 - (int32_t)(t % 9003u));
+    in.turn_rate = (int16_t)((int32_t)(t % 9007u) - 4503);
     in.law.plan_speed_q = (int16_t)((int32_t)(t % 201u) - 100);
     in.law.to_go_deg = (int16_t)((int32_t)(t % 181u) - 90);
     in.law.turn_variant = 2;
@@ -79,17 +85,19 @@ static void check_record(const uint8_t *r, uint32_t t, bool running)
     CHECK_EQ((r[6] << 4) | (r[7] >> 4), a & 0xFFF);
     CHECK_EQ(((r[7] & 15) << 8) | r[8], b & 0xFFF);
     CHECK_EQ((int8_t)r[9], (int)(t % 61u) - 30);
-    CHECK_EQ(r[13] & 15u, t % 11u);
-    CHECK_EQ((r[13] >> 4) & 1u, t % 5u == 0u);
-    CHECK_EQ((r[13] >> 5) & 1u, t % 3u == 0u);
-    CHECK_EQ((r[13] >> 6) & 1u, t % 2u == 0u);
-    CHECK_EQ(r[13] >> 7, running);
-    {
-        const int want = odd ? 300 - (int)(t % 601u) : (int)(t % 601u) - 300, steps = want >= 0 ? (want + 6) / 12 : -((-want + 6) / 12);
-        const int other = odd ? (int)(t % 181u) - 90 : (int)(t % 201u) - 100;
-        CHECK_EQ((int8_t)r[14], steps > 127 ? 127 : steps < -127 ? -127 : steps);
-        CHECK_EQ((int8_t)r[15], other > 127 ? 127 : other < -127 ? -127 : other);
-    }
+    CHECK_EQ(r[12] & 15u, t % 11u);
+    CHECK_EQ((r[12] >> 4) & 1u, t % 5u == 0u);
+    CHECK_EQ((r[12] >> 5) & 1u, t % 3u == 0u);
+    CHECK_EQ((r[12] >> 6) & 1u, t % 2u == 0u);
+    CHECK_EQ(r[12] >> 7, running);
+    CHECK_EQ(signed_bits(r, 104, 13), within((int)(t % 9003u) - 4501, 4095));      /* 3.3.0: the three rates, every tick ... */
+    CHECK_EQ(signed_bits(r, 117, 13), within(4501 - (int)(t % 9003u), 4095));
+    CHECK_EQ(signed_bits(r, 130, 13), within((int)(t % 9007u) - 4503, 4095));
+    CHECK_EQ(bits(r, 143, 1), odd);
+    CHECK_EQ(signed_bits(r, 144, 13), within((int)(t % 9001u) - 4500, 4095));      /* ... and what was asked of the reaction wheels and the drive, exactly */
+    CHECK_EQ(signed_bits(r, 157, 13), within(4500 - (int)(t % 9001u), 4095));
+    CHECK_EQ(signed_bits(r, 170, 14), (int)(t % 12001u) - 6000);
+    CHECK_EQ((int8_t)r[23], within(odd ? (int)(t % 181u) - 90 : (int)(t % 201u) - 100, 127));
 }
 
 /* Takes the whole fetch; keeps each slot's header and end, and the bytes of slot `keep`. Returns the frames. */
@@ -149,22 +157,18 @@ static void test_a_run(void)
     for (uint32_t t = 3001; t < 3400; t++) { tick_of(t, false, false, 0, 0); }
     CHECK(!bb_recording());
 
-    /* the end: the last 500 ticks of the run and the 100 after it, oldest first */
+    /* the end: the last 216 ticks of the run and the 100 after it, oldest first */
     CHECK(bb_fetch(BB_FETCH_ALL)); CHECK(bb_fetching());
     fetch_all(BB_END);
     CHECK(!bb_fetching());
     CHECK_EQ(slots_seen, 6);
     CHECK_EQ(seen[0].slot, BB_END); CHECK_EQ(seen[0].kind, BB_KIND_END); CHECK_EQ(seen[0].count, BB_END_TICKS); CHECK_EQ(seen[0].last_tick, 3099);
     CHECK_EQ(seen[0].reason, 7); CHECK_EQ(seen[0].run, 1); CHECK_EQ(seen[0].tv, 2); CHECK_EQ(seen[0].dv, 3); CHECK_EQ(seen[0].last, 0);
-    for (unsigned k = 0; k < BB_END_TICKS; k++) { check_record(&slot_bytes[k * BB_RECORD], 2500u + k, k < 500u); }
-    /* the start: the first 400 ticks */
-    CHECK_EQ(seen[1].kind, BB_KIND_START); CHECK_EQ(seen[1].count, BB_START_TICKS); CHECK_EQ(seen[1].last_tick, 1399);
+    for (unsigned k = 0; k < BB_END_TICKS; k++) { check_record(&slot_bytes[k * BB_RECORD], 2784u + k, k < 216u); }
+    /* the sweep: 60 ticks up to the one that set it off, and 170 after (3.3.0: the start has no slot of its own any more) */
     CHECK(bb_fetch(1)); fetch_all(1); CHECK_EQ(slots_seen, 1); CHECK_EQ(seen[0].last, 1);
-    for (unsigned k = 0; k < BB_START_TICKS; k++) { check_record(&slot_bytes[k * BB_RECORD], 1000u + k, k >= 100u); }
-    /* the sweep: 100 ticks up to the one that set it off, and 200 after */
-    CHECK(bb_fetch(2)); fetch_all(2);
-    CHECK_EQ(seen[0].kind, BB_KIND_TURN); CHECK_EQ(seen[0].sub, 1); CHECK_EQ(seen[0].count, BB_EVENT_TICKS); CHECK_EQ(seen[0].trigger, 99); CHECK_EQ(seen[0].last_tick, 1900);
-    for (unsigned k = 0; k < BB_EVENT_TICKS; k++) { check_record(&slot_bytes[k * BB_RECORD], 1601u + k, true); }
+    CHECK_EQ(seen[0].kind, BB_KIND_TURN); CHECK_EQ(seen[0].sub, 1); CHECK_EQ(seen[0].count, BB_EVENT_TICKS); CHECK_EQ(seen[0].trigger, 59); CHECK_EQ(seen[0].last_tick, 1870);
+    for (unsigned k = 0; k < BB_EVENT_TICKS; k++) { check_record(&slot_bytes[k * BB_RECORD], 1641u + k, true); }
     /* the others are empty; no such slot; enough */
     CHECK(bb_fetch(5)); fetch_all(5); CHECK_EQ(seen[0].count, 0); CHECK_EQ(seen[0].kind, 0);
     CHECK(!bb_fetch(6)); CHECK(!bb_fetching());
@@ -181,7 +185,7 @@ static void test_a_run(void)
     CHECK(bb_fetch(BB_FETCH_ALL)); fetch_all(BB_END);
     CHECK_EQ(seen[0].count, 150); CHECK_EQ(seen[0].run, 2); CHECK_EQ(seen[0].last_tick, 5149);   /* a short run: all of it, and its tail */
     for (unsigned k = 0; k < 150u; k++) { check_record(&slot_bytes[k * BB_RECORD], 5000u + k, false); }
-    CHECK_EQ(seen[1].count, 150); CHECK_EQ(seen[2].count, 0); CHECK_EQ(seen[2].kind, 0);          /* the sweep of the run before is gone */
+    CHECK_EQ(seen[1].count, 0); CHECK_EQ(seen[1].kind, 0);          /* the sweep of the run before is gone */
 }
 
 /* Which moments are kept: one of each kind and variant; then the oldest of the kind that has most gives way. */
@@ -191,47 +195,65 @@ static void test_moments(void)
     bb_init();
     #define RUN(n, moment, sub) do { tick_of(t++, true, true, moment, sub); for (int k_ = 1; k_ < (n); k_++) { tick_of(t++, true, true, 0, 0); } } while (0)
     RUN(400, 0, 0);
-    RUN(400, BB_KIND_TURN, 0);       /* slot 2 */
-    RUN(400, BB_KIND_TURN, 1);       /* 3 */
-    RUN(400, BB_KIND_DRIVE, 2);      /* 4 */
+    RUN(400, BB_KIND_TURN, 0);       /* slot 1 */
+    RUN(400, BB_KIND_TURN, 1);       /* 2 */
+    RUN(400, BB_KIND_DRIVE, 2);      /* 3 */
+    RUN(400, BB_KIND_CATCH, 0);      /* 4 */
     RUN(100, BB_KIND_BUMP, 2);       /* 5, and it is still being written ... */
     RUN(300, BB_KIND_TURN, 2);       /* ... so this one, 100 ticks later, is not kept: one moment at a time */
-    RUN(400, BB_KIND_TURN, 1);       /* the same kind and variant again: takes its own slot, 3 */
-    RUN(400, BB_KIND_TURN, 3);       /* a new one, no slot free: the turns have most, their oldest is slot 2 */
-    RUN(400, BB_KIND_CATCH, 0);      /* turns still have most (2 and 3): the older of them, 3 */
+    RUN(400, BB_KIND_TURN, 1);       /* the same kind and variant again: takes its own slot, 2 */
+    RUN(400, BB_KIND_TURN, 3);       /* a new one, no slot free: the turns have most, their oldest is slot 1 */
+    for (int k = 0; k < 150; k++) { tick_of(t++, false, false, 0, 0); }
+    CHECK(bb_fetch(BB_FETCH_ALL)); fetch_all(99);
+    CHECK_EQ(seen[1].kind, BB_KIND_TURN); CHECK_EQ(seen[1].sub, 3);
+    CHECK_EQ(seen[2].kind, BB_KIND_TURN); CHECK_EQ(seen[2].sub, 1);
+    CHECK_EQ(seen[3].kind, BB_KIND_DRIVE); CHECK_EQ(seen[3].sub, 2);
+    CHECK_EQ(seen[4].kind, BB_KIND_CATCH);
+    CHECK_EQ(seen[5].kind, BB_KIND_BUMP); CHECK_EQ(seen[5].count, BB_EVENT_TICKS);
+    for (int i = 1; i < 6; i++) { CHECK_EQ(seen[i].count, BB_EVENT_TICKS); CHECK_EQ(seen[i].trigger, BB_PRE_TICKS - 1u); }
+    /* 3.3.0: a fast drive, an arc, a stop from speed and a push go first: they take the oldest of the others' slots, and none of the others takes theirs */
+    bb_init(); t = 40000;
+    RUN(400, BB_KIND_TURN, 0); RUN(400, BB_KIND_TURN, 1); RUN(400, BB_KIND_DRIVE, 0); RUN(400, BB_KIND_BUMP, 0);
+    RUN(100, BB_KIND_CATCH, 0);      /* 5, still being written: ... */
+    RUN(400, BB_KIND_FAST, 0);       /* ... cut short, and the oldest of the others, slot 1, is its */
+    RUN(400, BB_KIND_ARC, 1);        /* 2 */
+    RUN(100, BB_KIND_STOP, 0);       /* 3 */
+    RUN(400, BB_KIND_PUSH, 0);       /* 4: a push in a stop is kept from its own tick on */
+    RUN(400, BB_KIND_ARC, 0);        /* 5: the catch was the last of the others */
+    RUN(400, BB_KIND_TURN, 2);       /* no slot for it */
+    RUN(400, BB_KIND_PUSH, 1);       /* all five are of the four kinds: of those that have most (the arcs), the oldest, 2 */
+    RUN(400, BB_KIND_FAST, 0);       /* its own again */
     for (int k = 0; k < 150; k++) { tick_of(t++, false, false, 0, 0); }
     #undef RUN
     CHECK(bb_fetch(BB_FETCH_ALL)); fetch_all(99);
-    CHECK_EQ(seen[2].kind, BB_KIND_TURN); CHECK_EQ(seen[2].sub, 3);
-    CHECK_EQ(seen[3].kind, BB_KIND_CATCH);
-    CHECK_EQ(seen[4].kind, BB_KIND_DRIVE); CHECK_EQ(seen[4].sub, 2);
-    CHECK_EQ(seen[5].kind, BB_KIND_BUMP); CHECK_EQ(seen[5].count, BB_EVENT_TICKS);
-    for (int i = 2; i < 6; i++) { CHECK_EQ(seen[i].count, BB_EVENT_TICKS); CHECK_EQ(seen[i].trigger, BB_PRE_TICKS - 1u); }
+    CHECK_EQ(seen[1].kind, BB_KIND_FAST); CHECK_EQ(seen[2].kind, BB_KIND_PUSH); CHECK_EQ(seen[2].sub, 1); CHECK_EQ(seen[3].kind, BB_KIND_STOP);
+    CHECK_EQ(seen[3].count, BB_PRE_TICKS + 99u); CHECK_EQ(seen[4].kind, BB_KIND_PUSH); CHECK_EQ(seen[4].count, BB_EVENT_TICKS);
+    CHECK_EQ(seen[5].kind, BB_KIND_ARC); CHECK_EQ(seen[5].sub, 0);
     /* a moment in the first ticks of a run has less before it */
     bb_init(); t = 9000;
     for (int k = 0; k < 30; k++) { tick_of(t++, true, false, 0, 0); }
     tick_of(t++, true, false, BB_KIND_TURN, 0);
     for (int k = 0; k < 400; k++) { tick_of(t++, true, true, 0, 0); }
     for (int k = 0; k < 150; k++) { tick_of(t++, false, false, 0, 0); }
-    CHECK(bb_fetch(2)); fetch_all(2);
-    CHECK_EQ(seen[0].kind, BB_KIND_TURN); CHECK_EQ(seen[0].trigger, 30); CHECK_EQ(seen[0].count, BB_EVENT_TICKS); CHECK_EQ(seen[0].last_tick, 9000u + 299u);
+    CHECK(bb_fetch(1)); fetch_all(1);
+    CHECK_EQ(seen[0].kind, BB_KIND_TURN); CHECK_EQ(seen[0].trigger, 30); CHECK_EQ(seen[0].count, BB_EVENT_TICKS); CHECK_EQ(seen[0].last_tick, 9000u + 229u);
     for (unsigned k = 0; k < BB_EVENT_TICKS; k++) { check_record(&slot_bytes[k * BB_RECORD], 9000u + k, k > 30u); }
-    /* 2.4.0: a catch whose second after it the start's slot holds is not kept twice; a later one is */
+    /* 3.3.0: the start has no slot of its own, so its catch is kept as any; a later one takes the same slot */
     bb_init(); t = 20000;
     CHECK(!bb_waits());                                   /* nothing has run since power-on */
     for (int k = 0; k < 90; k++) { tick_of(t++, true, false, 0, 0); }
     tick_of(t++, true, false, BB_KIND_CATCH, 0);
     for (int k = 0; k < 200; k++) { tick_of(t++, true, true, 0, 0); }
-    tick_of(t++, true, true, BB_KIND_CATCH, 0);           /* tick 291: its second ends after the start's two */
+    tick_of(t++, true, true, BB_KIND_CATCH, 0);           /* tick 291 */
     for (int k = 0; k < 400; k++) { tick_of(t++, true, true, 0, 0); }
     CHECK(!bb_waits());                                   /* a run is on */
     for (int k = 0; k < 150; k++) { tick_of(t++, false, false, 0, 0); }
     CHECK(bb_fetch(BB_FETCH_ALL)); fetch_all(99);
-    CHECK_EQ(seen[2].kind, BB_KIND_CATCH); CHECK_EQ(seen[2].last_tick, 20000u + 291u + 200u); CHECK_EQ(seen[3].kind, 0);
+    CHECK_EQ(seen[1].kind, BB_KIND_CATCH); CHECK_EQ(seen[1].last_tick, 20000u + 291u + 170u); CHECK_EQ(seen[2].kind, 0);
     /* 2.4.0: the box waits, flag 8192, until an app says that it holds it; fetching alone does not say so, and a new run begins a new one */
     CHECK(bb_waits());
     CHECK(bb_fetch(BB_FETCH_HAVE)); CHECK(!bb_waits());
-    CHECK(bb_fetch(2)); fetch_all(2); CHECK_EQ(seen[0].kind, BB_KIND_CATCH); /* still there, and still to be had */
+    CHECK(bb_fetch(1)); fetch_all(1); CHECK_EQ(seen[0].kind, BB_KIND_CATCH); /* still there, and still to be had */
     tick_of(t++, true, false, 0, 0); CHECK(!bb_waits()); CHECK(!bb_fetch(BB_FETCH_HAVE));
     for (int k = 0; k < 150; k++) { tick_of(t++, false, false, 0, 0); }
     CHECK(bb_waits());

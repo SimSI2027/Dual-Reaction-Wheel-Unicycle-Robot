@@ -542,6 +542,20 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   tuning, with set 2 or 3 in force: for each number two pairs of short slots (standing and a quarter turn; as it is, changed, changed, as it is)
   with the number 15 % larger; kept if better by 1 point in the mean; if not, the same 15 % smaller; a trial in which the guard struck is not kept.
   At most 340 s. Ended early (a direction, "come home", a lost link, `67 00 00`), the set and the number under trial are as before the trial.
+- **CT-50 The set that always answers.** *(3.3.0, F24; the owner: "The robot must never ignore a command because it is busy balancing. Balance and motion
+  are one job ... A limit stays only if it is a proven physical maximum.")* The hold's set 4: the algorithm of CT-47 without the hum, with other rules
+  around it. Sets 0 to 3 are 3.2.0's, tick for tick. **Under set 4**: (a) *no wait before a move*: a drive does not wait until it faces its course, nor until its wheels are let
+  down or calm (CT-35, DRIVE_WAITS, READY_*, GO_LETS, GO_FACES, HOME_WAITS); a turn is made with what the wheels have now, up to 45° of it, and the rest as they allow; the newest order
+  wins (PR-29). (b) *How it sets out*: the plan gains 45 counts a tick a second below 12 (jerk 200), so the lean comes first and carries the start; a
+  reversal takes the same. (c) *How fast it may go is what the motors have left, not a fixed number*: 14 counts a tick below the fastest the motor can
+  turn the wheel as learned while it rolls, and below SF-5 (what a catch of 3° takes on the weakest of 12 robots: `algorithm/live/edge.py`); less as A + B passes 110 units
+  (0.35 counts a tick for each more, down to 14); a turn while it rolls no faster than 1500 °/s · counts a tick; an arc ends while A − B still has 15 units for each degree it
+  leans. (d) *No leash*: a held drive keeps its speed however far it goes. (e) *A wall* is felt when the wheel stands (under 1.5 counts a tick, or a quarter of the plan) for 0.15 s, not when it lags. (f) *The rest of an arc* that its
+  wheels could not pay for is owed, and made on the spot once the drive is over; a newer order, the stick, a wall or a stop ends the debt.
+  (g) *Standing with nothing asked*, A + B beyond 60 is let down at 45 units/s (beyond 115 at 16 in the other sets). (h) *The guard* no longer goes by lean or by one hard shove: the old law gets the robot when the body swings to and fro, five times past
+  15 °/s front to back or 8 °/s sideways, each within half a second; the third time in a run it keeps it, and at once if it swings while it stands with nothing asked for 0.5 s. For the first 1.5 s of standing in a run
+  CT-47's closer guard watches. While the old law has the robot, or on a slack belt, it still answers, but sets out at 20 counts a tick a second. All stops of
+  04-safety hold as they are. Tests: `test_control.c`, `test_commands.c`, the model tests, `algorithm/live/response.py` and `day.py`.
 - **CT-49 A drive in which an arc is expected sets out wound for it.** *(3.2.0, F23; the owner: "begin wound to the right side". [ALGORITHM.md](../ALGORITHM.md),
   chapters 6 and 8.)* A turn to the left takes A + B down and one to the right takes it up, a degree for a price that no command can change; so an
   arc's purse is what lies between where A + B sets out and its far end. A drive by distance forward, under a turning law 1 to 3, sets out with A + B

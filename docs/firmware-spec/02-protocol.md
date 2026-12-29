@@ -126,7 +126,7 @@ value 0, no reflection, no final XOR: CRC-8/SMBUS, whose check value for the ASC
 | `64` | 0 | **come home** *(F9, 2.5.0; PR-24, [CT-24](03-control.md))*: turn towards the place the hands let go in, drive there, turn to the direction it faced then | running with the stick released, standing between two moves: no turn that was asked for, no calibration, not at a wall, not already coming home |
 | `65` | quarter turns of the drive wheel, signed: 1 to 40 forward, −1 to −40 back (5.2 cm each; 16 = 83 cm) | **drive by distance** *(F11, 2.7.0; PR-25, [CT-25](03-control.md))*: drive so far along the course, stop there | running with the stick released, standing between two moves: no turn that was asked for, no calibration, not at a wall, not coming home, no such drive under way |
 | `66` | two signed bytes: the gyro's scale to the left (high byte) and to the right (low byte), in steps of 1/4000 (0.025 %): −127 to 127 each | **the gyro's scale as calibrated** *(F17, 2.9.3; PR-26, [CT-33](03-control.md))*: from now on the direction it faces turns by so much more, or less; RAM, gone at power-on | motors off |
-| `67` | two bytes: what, and its value. `00 PP`: the lab's program (0 ends it; 1 the sets and the pushes, 2 the pushes and the random orders, 3 the sets alone, 4 the random orders alone; **from 3.2.0: 1 the tuning of the algorithm's numbers, 3 the duel in pairs**, PR-28). `01 SS`: the set of the standing wheel's hold, 0 to 6 (3.1.0: 0 to 5; **3.2.0: 0 to 3**). `02 RR`: the radius of the arcs to come, 12 to 60 cm, or 0 for the turning law's own | **the lab** *(F20, 3.1.0; PR-27, [CT-40 to CT-42](03-control.md))*: RAM only, gone at power-on; every other value is refused | `00 PP`: running with the stick released, standing between two moves, as "come home"; `00 00` at any time. `01 SS`: motors off, or standing between two moves. `02 RR`: standing between two moves |
+| `67` | two bytes: what, and its value. `00 PP`: the lab's program (0 ends it; 1 the sets and the pushes, 2 the pushes and the random orders, 3 the sets alone, 4 the random orders alone; **from 3.2.0: 1 the tuning of the algorithm's numbers, 3 the duel in pairs**, PR-28). `01 SS`: the set of the standing wheel's hold, 0 to 6 (3.1.0: 0 to 5; **3.2.0: 0 to 3; 3.3.0: 0 to 4**, PR-29). `02 RR`: the radius of the arcs to come, 12 to 60 cm, or 0 for the turning law's own | **the lab** *(F20, 3.1.0; PR-27, [CT-40 to CT-42](03-control.md))*: RAM only, gone at power-on; every other value is refused | `00 PP`: running with the stick released, standing between two moves, as "come home"; `00 00` at any time. `01 SS`: motors off, or standing between two moves. `02 RR`: standing between two moves |
 | `68` | two bytes `NN VV`: which of the algorithm's numbers (0 the answer to lean and tipping front to back, 1 to the wheel's speed and place, 2 to lean and tipping sideways, 3 the hum's size) and its per cent of the computed value, 70 to 130 | **one of the algorithm's numbers** *(F23, 3.2.0; PR-28, [CT-47](03-control.md))*: RAM only, gone at power-on; told once by note 28; every other value is refused | motors off, or running with the stick released and standing between two moves; not while the lab is under way |
 | other | | ignored, flag 128 | |
 
@@ -329,15 +329,18 @@ of the data pack; frames for tests: `protocol/test-vectors.json`.
 *(F7, 2026-12-23; from version 2.3.0. The owner's order: see everything. Bluetooth carries 50 frames a second; the control law works 200 times a
 second, and what it did in the moments that matter fits in no link. So the firmware keeps those moments in RAM and sends them after the run.)*
 
-35,200 bytes of RAM, which nothing else used, in six slots of **records of 16 bytes, one for every control tick**:
+*(F24, 3.3.0; the owner's order of 2026-12-29: "the black box also records the three gyro rates and the exact accelerations asked of the wheels, every tick,
+and more of its slots go to fast drives, curves and hard stops".)* 35,184 bytes of RAM, which nothing else used, in six slots of **records of 24 bytes, one
+for every control tick** (until 3.2.0: 16 bytes, slots of 600, 400 and four times 300 ticks; what a box is, the head of a slot says: bytes = records × 16 or × 24):
 
 | Slot | Holds | Ticks |
 |---|---|---|
-| 0 | the end: the last 2.5 s before the motors went off, and the 0.5 s after | 600 |
-| 1 | the start: from the tick the motors came on | 400 |
-| 2 to 5 | four moments: 0.5 s before what set each off, and 1 s after | 300 each |
+| 0 | the end: the last 1.1 s before the motors went off, and the 0.5 s after | 316 |
+| 1 to 5 | five moments: 0.3 s before what set each off, and 0.85 s after | 230 each |
 
-A moment is set off by the control law: 6 the catch (he let go at the start), 3 a turn's first sweep, 5 a drive's beginning, 4 a wall felt,
+A moment is set off by the control law. **Four kinds go first (3.3.0): 8 a drive that passes 0.3 m/s, 9 an arc that begins, 10 the order to stop or to turn back from such a speed, 11 a push of the lab
+in a drive.** They are kept apart by their way (law 0: forward or to the left, 1: back or to the right), take the place of any other kind, cut short one that is
+being written, and never make way for one. The others: 6 the catch (he let go at the start), 3 a turn's first sweep, 5 a drive's beginning, 4 a wall felt,
 **7 a link lost while it moved** *(F17, 2.9.3: the tick in which SF-6 ends a drive, a turn or the way home; flight 5's drive that rolled on after its
 link was lost was in no slot)*. One moment is written at a time. A slot is given to a new moment in this order: a free one; the one that holds the same kind made with the same law (the
 newer replaces it); else the oldest slot of the kind that holds most. So a run that tries every law keeps one moment of each for as long as there is room.
@@ -352,10 +355,12 @@ newer replaces it); else the oldest slot of the kind that holds most. So a run t
 | 6–8 | reaction wheels A and B, 12 bits each | encoder counts in this tick, signed (20 are one unit) |
 | 9 | drive wheel | counts in this tick, signed |
 | 10, 11 | commands of the reaction wheels A and B | 28 PWM, signed |
-| 12 | drive command | 48 PWM, signed |
-| 13 | bits 0–3 the phase of the heading's law (as in the law frame); 16 a drive ended by itself; 32 rolling back from a wall; 64 the firm law (not the gentle one of a held start); 128 Running | |
-| 14 | what the law wanted of the reaction wheels in this tick: in even ticks for A + B, in odd ticks for A − B | 12 units/s², signed |
-| 15 | in even ticks the drive speed the plan asks for (0.25 counts a tick, signed); in odd ticks the heading still to go (degrees, signed) | |
+| 12 | bits 0–3 the phase of the heading's law (as in the law frame); 16 a drive ended by itself; 32 rolling back from a wall; 64 the firm law (not the gentle one of a held start); 128 Running | |
+| 13–17 | 40 bits: the gyro's rates of roll, pitch and heading, 13 bits each; the last bit is 1 in an odd tick | 0.1 °/s, signed (limit ±409.5) |
+| 18–22 | 40 bits: the accelerations asked of the reaction wheels A and B in this tick, with the lab's own push, 13 bits each; the drive's command, 14 bits | 1 unit/s², signed (limit ±4095); 1 PWM, signed |
+| 23 | in even ticks the drive speed the plan asks for (0.25 counts a tick, signed); in odd ticks the heading still to go (degrees, signed) | |
+
+Until 3.2.0 byte 12 was the drive command (48 PWM), byte 13 the phase and its bits, byte 14 what the law wanted of A + B (even ticks) or A − B (odd; 12 units/s²) and byte 15 what byte 23 is now.
 
 - **PR-22** *Fetching.* Command `62` is taken only with the motors off, and not in the half second after a run that slot 0 still records. It changes
   nothing in the robot: the box stays as it is, and may be fetched again. *(F8, 2.4.0: the box is kept until the next run begins, over a lost link, a new
@@ -367,11 +372,11 @@ newer replaces it); else the oldest slot of the kind that holds most. So a run t
 
 | Frame | Start byte | After it (88 bits) |
 |---|---|---|
-| head of a slot | `C1` | slot (4 bits), kind (4: 0 empty, 1 the end, 2 the start, 3 turn, 4 wall, 5 drive, 6 catch), the law the moment was made with (4), records (12), the tick of the last record modulo 2²⁴ (24), records before what set it off (12), the reason the run ended with (6), run since power-on modulo 256 (8), turning law (4), driving law (4) |
+| head of a slot | `C1` | slot (4 bits), kind (4: 0 empty, 1 the end, 2 the start, 3 turn, 4 wall, 5 drive, 6 catch, 7 a lost link, 8 fast, 9 arc, 10 hard stop, 11 push), the law the moment was made with (4; of the kinds 8 to 11 the way), records (12), the tick of the last record modulo 2²⁴ (24), records before what set it off (12), the reason the run ended with (6), run since power-on modulo 256 (8), turning law (4), driving law (4) |
 | data | `C2` | a count from 0, modulo 256 (8), then ten bytes of the slot's records, oldest record first; the last frame is filled with 0 |
 | end of a slot | `C3` | slot (4), 1 if this was the last slot asked for (4), data frames sent (16), CRC-16 of the ten bytes of every data frame, the filling included (CCITT-FALSE: polynomial 0x1021, begun with 0xFFFF; 16), the slot's bytes without the filling (16) |
 
-  A reader takes a slot as whole only if every count is there and the CRC-16 fits. All six slots are 3,520 data frames, 46 KB: about a minute on this
+  A reader takes a slot as whole only if every count is there and the CRC-16 fits. All six slots are 3,519 data frames, 46 KB: about a minute on this
   link; the end of the run comes first and takes 13 s. Reader: `prep/fast_frames.py` (`box`); the firmware's own test (`tests/host/test_blackbox.c`) is
   read with it.
 
@@ -426,6 +431,15 @@ newer replaces it); else the oldest slot of the kind that holds most. So a run t
   driving law that is chosen, and stops by itself; flag 16384 is set from the command until it stands at its end (the same flag as on the way home: an
   app waits for it to go out). A direction or a turn of the joystick ends it at once, "come home" ends it, a wall ends it as it ends any drive, and
   every stop of 04-safety holds. It ends with note 9 when it went as ordered; after a wall there is note 2 or 10 and no note 9.
+- **PR-29** *(F24, from 3.3.0; the owner's order of 2026-12-29: "Take every new command in the tick it arrives. The newest one wins. Never a silent
+  wait.")* **Orders under the set that always answers.** The hold's set 4 ([CT-50](03-control.md)) is new: `67 01 SS` takes 0 to 4. Under it, and only
+  under it, `10` (turn), `64` (come home) and `65` (drive by distance) are taken at any time while the robot runs with the stick released, also in the
+  middle of another order: the newer one takes its place. The one exception is as before: a turn asked for while a drive by distance rolls forward under laws other than 0 is
+  an arc of that drive, and one the other way round replaces the arc under way. An order that comes while the robot is still Starting is kept, the
+  newest one, and given in the tick it runs. Flag 16384 stays up while an arc's rest is owed (CT-50). **`67 00 02` in a drive by distance** (every set) is
+  **one small push** of the lab's list (700 PWM on the drive, 500 or 400 units/s² on the reaction wheels, 60 to 100 ms; the next of the six each time, told by its note) and
+  leaves the drive as it is; under set 4 the frame is refused for 1.5 s after such a drive, so that one that comes late does not begin the lab's whole program.
+  Standing it is the program, as ever. The duel (`67 00 03`) compares sets 2 and 4 with set 1 (3.2.0: 2 and 3). No new frame and no new argument but `01 04`, which 3.1.1 had.
 - **PR-28** *(F23, from 3.2.0; the owner's approval of 2026-12-28: "the robot may change its own numbers in flight, RAM only, each within 30 % of the
   computed value, in lab runs, and keeps what won until power-off. One new frame may send such numbers, bounded, in lab patterns only".)* **The
   algorithm's numbers.** Command `68 NN VV` sets number NN (0 to 3) to VV per cent (70 to 130) of what `algorithm/law.py` computed; nothing else is

@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: MIT
 """The algorithm's proof, one command. Nothing here touches a robot; it reads recordings, computes, compiles the firmware's C for this PC, and simulates.
 
-    python scripts/verify_algorithm.py            # 1 to 2 minutes (CI runs this one, on a fresh Linux machine)
+    python scripts/verify_algorithm.py            # about 3 minutes (CI runs this one, on a fresh Linux machine)
     python scripts/verify_algorithm.py --quick    # without the fit and the simulated flights: under a minute
     python scripts/verify_algorithm.py --full     # also the simulated lab and the jagged seconds of three old versions: some minutes more
 
 Each line is one claim of docs/ALGORITHM.md and says PASS or FAIL with the numbers it was judged by. What counts as a pass stands in this file, next to
-the check, and was written before the check was run. One check is expected to fail and says so (KNOWN FAIL): the model does not give the size of the
-jagged seconds of the flown versions; docs/ALGORITHM.md, objection 3. The exit status is 0 if nothing else failed.
+the check, and was written before the check was run. Three checks are expected to fail and say so (KNOWN FAIL): the model does not give the size of the
+jagged seconds of the flown versions (docs/ALGORITHM.md, objection 3), and two of the owner's bounds for 3.3.0 are not met to the letter (chapters 9 and 11). The exit status is 0 if nothing else failed.
 
 Needs the tools of requirements-tools.txt (numpy, scipy, ziglang or another C compiler).
 """
@@ -360,6 +360,102 @@ def simulated(full: bool) -> None:
           "No one time constant gives both: docs/ALGORITHM.md, chapter 3")
 
 
+def the_edge() -> None:
+    """Claims (mathematics, docs/ALGORITHM.md, chapter 6): how far the robot may lean and still be caught by ANY law is one number for each speed its wheels
+    have left. Pass: the edge shrinks as A - B is used up and as the wheel rolls faster, on every robot; the weakest of 12 robots 20 % off keeps at least 0.03 deg for each
+    unit of A - B that is free; ANS_RESERVE (14 counts a tick) catches at least 2.5 deg on the weakest at any speed it allows; and a reversal from 0.4 m/s
+    to 0.08 m/s back within 0.6 s takes more lean than half the app's limit of 8 deg on the mean, which is why it is not promised."""
+    sys.path.insert(0, str(ROOT / "algorithm" / "live"))
+    import edge
+    worst, shrinks, text = {}, True, []
+    for kind in ("new", "play", "quick"):
+        many = [edge.bench.robot(kind, i, 0.2)[0]["algo"] for i in range(1, 13)]
+        side = np.array([[edge.edge(lambda q: edge.sideways(p, q, apart)) for apart in (0, 50, 100, 150)] for p in many])
+        along = np.array([[edge.edge(lambda q: edge.along(p, q, speed)) for speed in (0, 15, 25, 38)] for p in many])
+        shrinks = shrinks and bool((np.diff(side, axis=1) < 0).all() and (np.diff(along, axis=1) < 0).all())
+        worst[kind] = side.min(0), along.min(0)
+        text.append(f"{kind}: sideways with 200, 150, 100, 50 units free {', '.join(f'{x:.1f}' for x in side.min(0))} deg; front to back at 0, 0.20, 0.33, 0.51 m/s {', '.join(f'{x:.1f}' for x in along.min(0))} deg")
+    least = min(float((s / np.array([200, 150, 100, 50])).min()) for s, _ in worst.values())
+    check("the edge of falling with full power, no law at all: it shrinks with every unit of wheel speed that is used, sideways and front to back, on the weakest of 12 robots", shrinks and least >= 0.03, "; ".join(text))
+    p = edge.bench.robot("play", 1, 0.0)[0]["algo"]
+    mean = -p["c"] / p["w2"] * (0.4 + 0.08) / edge.m.MPS / 0.6
+    check("turning back from 0.4 m/s to 0.08 m/s the other way within 0.6 s takes a mean lean of more than 4 deg, with the time to lean over and up again not yet counted", mean > 4.0, f"{mean:.1f} deg on the mean; the app ends a run at 8")
+
+
+def answers(full: bool) -> None:
+    """Claims (SIMULATED, not flown; the owner's order F24): the set that always answers (4) beside the algorithm of 3.2.0 (2): the same robots, the same ten random orders each
+    (algorithm/live/response.py), and flight 9's day (day.py). His bounds were written before anything was built. Those it does not meet are KNOWN FAIL and stand in the log.
+    Pass: at least 90 of 100 orders right on the fitted worlds, 60 on the model before; the motors act within 0.1 s in at least 95 % of the orders; a start that does not have to turn
+    round first within 0.6 s in 9 of 10 and within 1.0 s in 97 of 100 (new, play); no more falls than set 2 in any world, in the orders or in the day (the day on the model before misses that, with 53 for 50 in 576 runs: KNOWN FAIL); forward held keeps at least 60 % of
+    its best speed for 12 s where set 2 does not; it stands no rougher than set 2."""
+    sys.path.insert(0, str(ROOT / "algorithm" / "live"))
+    import bench
+    import build
+    import day
+    import fly
+    import fwcore
+    import patterns
+    import response
+    library = str(build.build("verify"))
+    kinds, robots = ("play", "new", "quick", "old") if full else ("play", "old"), 100
+    asks = lambda t, k: float(t[k].split()[0])  # noqa: E731
+    always, soon, falls, right, text = [], [], [], [], []
+    for kind in kinds:
+        t = {hold: response.table(response.measure(library, kind, hold, robots)) for hold in (2, 4)}
+        right.append(t[4]["right"] >= (60 if kind == "old" else 90) and t[4]["right"] > t[2]["right"] and asks(t[4], "motors_01") >= 95)
+        always.append(asks(t[4], "motors_01") >= 100 and asks(t[4], "drive_06") >= 90 and asks(t[4], "drive_10") >= 100)
+        if kind in ("play", "new"):
+            soon.append(asks(t[4], "forth_06") >= 90 and asks(t[4], "forth_10") >= 97)
+        falls.append(t[4]["fell"] <= t[2]["fell"])
+        text.append(f"{kind}: right {t[2]['right']:.0f} -> {t[4]['right']:.0f}, motors within 0.1 s {t[2]['motors_01']} -> {t[4]['motors_01']}, 0.08 m/s within 0.6 s {t[2]['drive_06']} -> {t[4]['drive_06']} and "
+                    f"1.0 s {t[2]['drive_10']} -> {t[4]['drive_10']} (not turning round first: {t[4]['forth_06']}, {t[4]['forth_10']}), fell {t[2]['fell']} -> {t[4]['fell']}")
+    what = f"{robots} robots, 10 random orders each, set 2 -> set 4. "
+    check("SIMULATED, random orders: the set that always answers does more of them right than the algorithm of 3.2.0 and its motors act within 0.1 s in 95 of 100", all(right), what + "; ".join(text))
+    check("SIMULATED: a start that has not to turn round first reaches 0.08 m/s within 0.6 s in 9 of 10 and within 1.0 s in 97 of 100", all(soon), "worlds new and play; the figures are in the line above")
+    check("SIMULATED: no more robots fall in these orders than with set 2, in any world", all(falls), "the figures are in the line above")
+    check("... the owner's bounds to the letter: the motors within 0.1 s always, every drive within 0.6 s in 9 of 10 and 1.0 s at worst", all(always),
+          "not met: gentle wind-ups of long turns act later than 0.1 s, and a robot that rolls the other way must stop first (the_edge(), above). docs/firmware/F24-LOG.md", known=True)
+    kept = {}
+    for hold in (2, 4):
+        kept[hold] = []
+        for number in range(1, 17):
+            f = bench.Flight(library, "play", number)
+            f.up(4.0, hold, 1, 3)
+            f.stick(bench.FORWARD)
+            v = np.convolve(f.run(2400)[:, bench.C["v"]], np.ones(100) / 100, mode="valid")
+            kept[hold].append((float(v.max()), float(v[-1]) if len(v) > 2200 else 0.0))
+    share = {hold: float(np.median([b / a for a, b in rows])) for hold, rows in kept.items()}
+    check("SIMULATED: forward held for 12 s keeps at least 60 % of its best speed; with set 2 it sinks (its leash)", share[4] >= 0.6 > share[2],
+          "; ".join(f"set {hold}: best {np.median([a for a, _ in rows]) * bench.M * 200:.2f} m/s, after 12 s {np.median([b for _, b in rows]) * bench.M * 200:.2f}" for hold, rows in kept.items()))
+    model = str(fwcore.build(FW / "build" / "model-verify"))
+    stands = {k: v for k, v in patterns.SETS.items() if "stand" in k and ("set 2" in k or "set 4" in k)}
+    for kind in kinds:
+        n, first = 48 if kind == "old" else 24 if full else 8, 9000      # (robots no number was chosen on)
+        flown = fly.fly({**day.DAY, **stands}, model, kind, n, first=first)
+        rate = {s: float(np.median([r["pitch_rate"] for r in flown if s in r["pattern"] and "stand" in r["pattern"]])) for s in ("set 2", "set 4")}
+        rows = [r for r in flown if r["pattern"] in day.DAY]
+        old = fly.fly({k: [{"hold": 2} if "hold" in x else x for x in v] for k, v in day.DAY.items() if k != "orders, set 2"}, model, kind, n, first=first)
+        new = [r for r in rows if r["pattern"] != "orders, set 2"]
+        fell, before = sum(r["fell"] for r in new), sum(r["fell"] for r in old)
+        points = {k: 100 * sum(r["score"][0] for r in rs) / max(1, sum(r["score"][1] for r in rs)) for k, rs in (("set 4", new), ("set 2", old))}
+        check(f"SIMULATED, flight 9's day, {'the ' + kind + ' model' if kind in ('new', 'old') else kind}: no more falls than with set 2 in the same runs, a higher score, and it stands no rougher",
+              fell <= before and points["set 4"] > points["set 2"] and rate["set 4"] <= 1.1 * rate["set 2"],
+              f"{len(new)} runs each: fell {before} -> {fell}; orders right {points['set 2']:.0f} -> {points['set 4']:.0f} of 100; standing {rate['set 2']:.1f} -> {rate['set 4']:.1f} deg/s"
+              + ("; the pessimist's model, 53 for 50 falls over two groups of robots: docs/firmware/F24-LOG.md" if kind == "old" else ""), known=kind == "old")
+
+
+def the_chip() -> None:
+    """Claims: every set's longest tick stays under the 2.5 ms of the specification (docs/firmware/BUDGET.md, measured on the emulated chip; made again by
+    firmware/scripts/budget.py), and the black box gives back what it was given: rates to 0.1 deg/s and the accelerations asked to 1 unit/s2 (tests/host/test_blackbox.c)."""
+    import json
+    b = json.loads((ROOT / "docs" / "firmware" / "figures" / "budget.json").read_text(encoding="utf-8"))
+    ms = {hold: max(each.values()) * 2 / 72000 for hold, each in b["moves"].items()}
+    check("the longest tick of every set of the hold is under 2.5 ms", max(ms.values()) < 2.5, "; ".join(f"set {hold} {v:.2f} ms" for hold, v in ms.items()) + " (docs/firmware/figures/budget.json)")
+    r = subprocess.run([sys.executable, str(FW / "scripts" / "host_tests.py"), "--only", "blackbox"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    said = [line for line in r.stdout.splitlines() if "blackbox" in line or "H9" in line or "box" in line]
+    check("the black box's 24 bytes a tick come back as they were given, with the three rates and both accelerations", r.returncode == 0, "; ".join(x.strip() for x in said[:3]) or r.stdout[-200:])
+
+
 def played() -> None:
     """Claim: the drive has play between motor and wheel (docs/ALGORITHM.md, chapter 3): inside it the motor turns alone and quickly, beyond it it carries
     the robot. Its two numbers are not fitted here (model.PLAY: the firmware's own belief of the tight belt; model.TAU_MOTOR: the model before F23).
@@ -406,6 +502,10 @@ def main() -> int:
     if not args.quick:
         print("THE ROBOT (simulated, never to be mistaken for flown)")
         simulated(args.full)
+        print("THE SET THAT ALWAYS ANSWERS (mathematics, the chip, and simulated)")
+        the_edge()
+        the_chip()
+        answers(args.full)
     failed = [r for r in RESULTS if r[0] == "FAIL"]
     known = [r for r in RESULTS if r[0] == "KNOWN FAIL"]
     print(f"\n{sum(r[0] == 'PASS' for r in RESULTS)} PASS, {len(failed)} FAIL, {len(known)} KNOWN FAIL (written down in docs/ALGORITHM.md); {time.time() - began:.0f} s")

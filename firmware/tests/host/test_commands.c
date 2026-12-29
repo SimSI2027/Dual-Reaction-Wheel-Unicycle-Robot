@@ -54,6 +54,8 @@ static int tune_calls, tuned_which, tuned_to;
 static bool lab_runs;
 bool control_tune(uint8_t which, uint8_t per_cent) { tune_calls++; if (which > 3u || per_cent < 70u || per_cent > 130u) { return false; } tuned_which = which; tuned_to = per_cent; return true; }
 bool control_lab_on(void) { return lab_runs; }
+static bool answers; /* 3.3.0: the set that always answers is chosen */
+bool control_answers(void) { return answers; }
 bool control_arcs(void) { return arcs; }
 static int radius_calls;
 static uint8_t radius_cm;
@@ -393,6 +395,35 @@ static void test_drive_by_distance(void)
 }
 
 /* PR-26 (2.9.3): the gyro's scale as calibrated: two signed bytes, to the left and to the right, in steps of 1/4000. Only with the motors off; RAM. */
+/* 3.3.0: an order that comes while the start still feels hands is kept, the newest one, and given as soon as the robot is free; only under the set that always answers. */
+static void test_early_order(void)
+{
+    lying_still(); home_refuses = false; turning = false; arcs = false; go_calls = turn_calls = 0; gone = 0;
+    CHECK_EQ(sup.mode, MODE_OFF);
+    sup.mode = MODE_STARTING;
+    command(0x65, 12); expect(0x65, 12, false);                            /* any other set: refused, as ever */
+    commands_give_early(&sup); CHECK_EQ(go_calls, 0);
+    answers = true;
+    command(0x65, 12); expect(0x65, 12, true); CHECK_EQ(go_calls, 0);
+    command(0x65, 41); expect(0x65, 41, false);                            /* (no order: nothing is kept) */
+    command(0x65, 14); expect(0x65, 14, true); CHECK_EQ(go_calls, 0);
+    commands_give_early(&sup); CHECK_EQ(go_calls, 0);
+    sup.mode = MODE_RUNNING;
+    home_refuses = true; commands_give_early(&sup); CHECK_EQ(gone, 0);     /* the law is not ready in this tick: the next one */
+    home_refuses = false; commands_give_early(&sup); CHECK_EQ(gone, 14);
+    gone = 0; commands_give_early(&sup); CHECK_EQ(gone, 0);                /* once */
+    sup.mode = MODE_STARTING; command(0x10, 900); expect(0x10, 900, true); /* a newer order wins over the kept one */
+    sup.mode = MODE_RUNNING; go_calls = 0; command(0x65, 8); CHECK_EQ(gone, 8);
+    const int before = turn_calls; commands_give_early(&sup); CHECK_EQ(turn_calls, before);
+    sup.mode = MODE_STARTING; command(0x65, 9); expect(0x65, 9, true);
+    sup.mode = MODE_OFF; gone = 0; commands_give_early(&sup);              /* the run ended: it is forgotten */
+    sup.mode = MODE_RUNNING; commands_give_early(&sup); CHECK_EQ(gone, 0);
+    sup.mode = MODE_STARTING; command(0x65, 9); expect(0x65, 9, true);
+    commands_link_lost();                                                  /* ... and with the link */
+    sup.mode = MODE_RUNNING; commands_give_early(&sup); CHECK_EQ(gone, 0);
+    answers = false; sup.mode = MODE_OFF;
+}
+
 static void test_gyro_scale(void)
 {
     ready(); scale_calls = 0;
@@ -415,7 +446,8 @@ static void test_lab(void)
     ready(); lab_calls = hold_calls = 0; lab_refuses = false; arcs = false;
     command(0x67, 0x0001); expect(0x67, 0x0001, false); CHECK_EQ(lab_calls, 0);            /* the motors are off: no lab */
     command(0x67, 0x0103); expect(0x67, 0x0103, true); CHECK_EQ(hold_set, 3);              /* ... but the set may be told */
-    command(0x67, 0x0104); expect(0x67, 0x0104, false); CHECK_EQ(hold_set, 3);             /* 3.2.0: there are four, 0 to 3 */
+    command(0x67, 0x0104); expect(0x67, 0x0104, true); CHECK_EQ(hold_set, 4);              /* 3.3.0: there are five, 0 to 4 */
+    command(0x67, 0x0105); expect(0x67, 0x0105, false); CHECK_EQ(hold_set, 4);
     command(0x67, 0x0102); expect(0x67, 0x0102, true); CHECK_EQ(hold_set, 2);
     lying_still(); command(0x67, 0x0002); expect(0x67, 0x0002, false); CHECK_EQ(lab_calls, 0);
     running();
@@ -615,6 +647,7 @@ int main(void)
     test_black_box_and_variants();
     test_come_home();
     test_drive_by_distance();
+    test_early_order();
     test_gyro_scale();
     test_lab();
     test_page_6();

@@ -44,6 +44,56 @@ def stand_and_turn(hold: int | None = None) -> list[dict]:
     return [{"stand": 4}, law(1, 1), *([{"hold": hold}] if hold is not None else []), {"stand": 30}, *turns(90, 90, 90, 90, -90, -90, -90, -90), {"stand": 10}]
 
 
+def score(sent: list, flags: list, yaw_deg: np.ndarray, rolled: np.ndarray, whole: bool) -> tuple[int, int, list[str]]:
+    """The owner's score (F24), as the app counts it (OrderScore.cs): orders done right, orders, and what was wrong. An order is right if within 1.0 s the wheel rolls at
+    0.08 m/s the way it was told or the body has turned by 3 deg, if it ends within 6 cm or 6 deg (cut off by the next one, or a drive with an arc in it: by its start
+    alone), and if the robot does not fall or stop in it."""
+    orders = [(round(t / DT), n, v) for t, n, v in sent if n in ("turn_by", "forward_by", "back_by", "home")]
+    end = len(flags)
+    right, wrong = 0, []
+    speed = np.convolve(np.diff(rolled) / DT, np.ones(10) / 10)[: end]
+    drive = None
+    asked = 0
+    for k, (i, name, value) in enumerate(orders):
+        if name == "home":
+            continue
+        turn = name == "turn_by"
+        arc = turn and drive is not None and i < drive
+        nxt = next((o[0] for o in orders[k + 1:] if arc or turn or o[1] != "turn_by"), end)
+        bit = 32 if turn else 16384
+        on = next((j for j in range(i + 10, min(nxt, end)) if flags[j] & bit), None)
+        off = next((j for j in range(on, min(nxt, end)) if not flags[j] & bit), None) if on is not None else None
+        if not turn:
+            drive = off if off is not None else min(nxt, end)
+            drive_ends = drive
+        stop = off if off is not None else min(nxt, end)
+        way = 1 if value > 0 else -1
+        moves = way * (yaw_deg[i:stop] - yaw_deg[i]) >= 3.0 if turn else way * speed[i:stop] >= 0.08
+        moved = float(np.argmax(moves)) * DT if len(moves) and moves.any() else None
+        cut = off is None and nxt < end
+        if cut and moved is None and (nxt - i) * DT < 1.0:
+            continue
+        asked += 1
+        why = []
+        if off is None and not cut and not whole:
+            why.append("it fell or stopped")
+        elif moved is None or moved > 1.0:
+            why.append("it never moved" if moved is None else f"it moved after {moved:.1f} s")
+        if off is not None:
+            j = min(end - 1, off + 20)
+            if arc and (k + 1 == len(orders) or orders[k + 1][0] >= drive_ends):
+                j = min(end - 1, drive_ends + 20)      # (3.3.0: what its wheels could not pay for is made on the spot; no newer order came)
+            miss = abs(yaw_deg[j] - yaw_deg[i] - value) if turn else abs(rolled[j] - rolled[i] - 0.052 * value)
+            with_arc = not turn and any(o[1] == "turn_by" and i < o[0] < off for o in orders[k + 1:])
+            if not with_arc and miss > (6.0 if turn else 0.06):
+                why.append(f"it ended {miss if turn else 100 * miss:.0f} {'deg' if turn else 'cm'} off")
+        if why:
+            wrong.append(f"{value:.0f} {'deg' if turn else 'quarters'}: {', '.join(why)}")
+        else:
+            right += 1
+    return right, asked, wrong
+
+
 def one(task: tuple) -> dict:
     name, steps, number, late, kind, off, told = task
     if kind in ("new", "quick", "play"):      # play: the new model with play between motor and wheel (model.with_play); quick: with the drive at 15 ms throughout (model.quick)
@@ -68,7 +118,7 @@ def one(task: tuple) -> dict:
     lean = truth[:, 0] - bal[0]
     out = {"pattern": name, "robot": number, "how": how, "step": step, "seconds": at - GO, "reason": runs[0][2] if runs and runs[0][1] is not None else 0,
            "fell": bool(np.abs(truth[:round(at / DT), :2] - bal).max() > 30.0) or bool(how == "stopped" and runs and runs[0][2] == 1),
-           "wheels": float(np.abs(counts[i0:i1, :2]).max() / 20) if i1 > i0 else 0.0, "lean": float(np.abs(lean[i0:i1]).max()) if i1 > i0 else 0.0,
+           "wheels": float(np.abs(counts[i0:i1, :2]).max() / 20) if i1 > i0 else 0.0, "lean": float(np.abs(lean[i0:i1]).max()) if i1 > i0 else 0.0, "tips": float(np.abs(truth[i0:i1, 1] - bal[1]).max()) if i1 > i0 else 0.0,
            "told": [(round(t - GO, 2), n, a, b) for t, n, a, b in rec.told if n >= 15]}
     if i1 > i0 + 400:      # what the guard looks at sideways: the roll rate's size smoothed as the firmware does (a share of 0.02 a tick), and how far apart the two wheels run
         rate, level, most = np.abs(np.diff(truth[i0:i1, 0])) / DT, 0.0, 0.0
@@ -82,6 +132,8 @@ def one(task: tuple) -> dict:
     rolled = np.cumsum(counts[:, 2]) * M
     speed = np.abs(np.convolve(np.diff(rolled) * 200.0, np.ones(100) / 100, mode="valid"))
     out["top"] = float(speed.max()) if len(speed) else 0.0
+    out["fast_s"] = float((np.abs(np.convolve(np.diff(rolled) * 200.0, np.ones(20) / 20, mode="valid")) > 0.3).sum() * DT)
+    out["score"] = score(rec.notes.get("sent", []), rec.flags, truth[:, 2], rolled, how == "whole")
     yaw = np.radians(truth[:, 2] - truth[min(len(truth) - 1, round(GO / DT)), 2])
     x, y = np.cumsum(counts[:, 2] * M * np.cos(yaw)), np.cumsum(counts[:, 2] * M * np.sin(yaw))
     out["ends_m"] = float(np.hypot(x[-1], y[-1]))

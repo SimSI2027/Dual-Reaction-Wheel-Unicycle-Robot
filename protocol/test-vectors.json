@@ -1134,9 +1134,9 @@
       "damaged": ["C00003EA404CC00360000000A9", "7F138FA1438430F30184B58469", "E0138FA1438430F30184B58469", "9C138FA1438430F30184B584"],
       "box_note": "Open firmware 2.3.0 (02-protocol PR-22 and PR-23), from the firmware's own host tests (test_blackbox.c, test_fast.c): the head of a slot of the black box, one frame of its data, its end, and a note of the law. A reader must get these values; the data's ten bytes are kept as they are. unknown: start bytes C5 to DF belong to nobody yet and are no frame.",
       "box": [
-        { "hex": "C1010258000C1B0001C048C0B0", "part": 1, "slot": 0, "box_kind": 1, "variant": 0, "records": 600, "last_tick": 3099, "before": 0, "reason": 7, "run": 1, "turn_law": 2, "drive_law": 3 },
-        { "hex": "C200FE0CFE70445C1F4C181E9F", "part": 2, "seq": 0 },
-        { "hex": "C30003C0928B25800000000097", "part": 3, "slot": 0, "last": 0, "frames": 960, "crc": 37515, "bytes": 9600 }
+        { "hex": "C101013C000C1B0001C048C0FC", "part": 1, "slot": 0, "box_kind": 1, "variant": 0, "records": 316, "last_tick": 3099, "before": 0, "reason": 7, "run": 1, "turn_law": 2, "drive_law": 3 },
+        { "hex": "C200FF28FD544C20310AFC093C", "part": 2, "seq": 0 },
+        { "hex": "C30002F7505E1DA00000000062", "part": 3, "slot": 0, "last": 0, "frames": 759, "crc": 20574, "bytes": 7584 }
       ],
       "note_frames": [
         { "hex": "C4123456212FF8511D7000007E", "tick": 1193046, "what": 2, "turn_law": 1, "drive_law": 2, "a": -123, "b": 4567 },

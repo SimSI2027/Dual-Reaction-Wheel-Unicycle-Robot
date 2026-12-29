@@ -140,6 +140,7 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
         take_frames();
     }
     take_frames(); /* the time limit of a frame that stopped half way (PR-4) */
+    commands_give_early(&sup);
     if (pp_take_settings_refused(&parser)) { commands_settings_refused(); } /* PR-11 */
     if (pp_take_raw_stop(&parser)) { sup_request_stop(&sup, SUP_SRC_KEY); } /* SF-17: the stop bytes always stop */
     if (in->button_click) { sup_button_click(&sup); }
@@ -212,6 +213,9 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     bin.roll_cd = att.roll_cd;
     bin.pitch_cd = att.pitch_cd;
     bin.heading_cd = att.heading_cd;
+    bin.roll_rate = (int16_t)(int32_t)(10.0f * att.roll_rate);
+    bin.pitch_rate = (int16_t)(int32_t)(10.0f * att.pitch_rate);
+    bin.turn_rate = (int16_t)(int32_t)(10.0f * att.turn_rate);
     bin.enc_fly_a = in->enc_fly_a;
     bin.enc_fly_b = in->enc_fly_b;
     bin.enc_drive = in->enc_drive;

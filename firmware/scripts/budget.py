@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import bisect
 import json
+import multiprocessing
+import os
 import sys
 from collections import Counter
 from pathlib import Path
@@ -127,6 +129,51 @@ def measure() -> dict:
             "stack_used": stack_used(chip), "check": checking()}
 
 
+def tight_robot() -> tuple:
+    """The robot with its tension wheel, as algorithm/fly.py has the model before F23: parameters, and the lean it starts with."""
+    os.environ.update(MODEL_BELT="tight", MODEL_CONE="23")      # motion.py reads this as it is imported
+    sys.path.insert(0, str(FW / "scripts"))
+    import motion
+    p, extra = motion.flight_robot(7000)
+    return p, p["place"]["roll_balance"] + extra["start"][0], p["place"]["pitch_balance"] + extra["start"][1]
+
+
+def moves(task: tuple) -> dict:
+    """The longest tick of a set of the hold (command 67 01 SS) with the fast data on: standing, a quarter turn, a sprint with an arc and a turn ordered in the
+    middle of it, a drive back. (3.3.0: the budget had only ever been taken with the set after switch-on.) Its own chip, so that the sets can run side by side."""
+    hold, library, (p, roll, pitch) = task
+    chip = new_chip()
+    image = build_target.image(build_target.OUT / "firmware_a.elf")
+    chip.put(SLOT_A, image)
+    chip.put(FLASH, image[:8])
+    chip.power_on()
+    firmware = Firmware(chip)
+    firmware.start()
+    world = worlds.World(p, roll=roll, pitch=pitch, seed=3, lib=fwcore.Firmware(library).lib)
+    world.set(held=True)
+    robot = Robot(firmware, world)
+
+    def play(n: int, orders: dict | None = None) -> int:
+        for k in range(n):
+            chip.bluetooth((orders or {}).get(k) or (scenario.joystick(None) if k % 40 == 17 else b""))
+            robot.step()
+        if not robot.motors[0] and firmware.took and orders:
+            raise SystemExit(f"set {hold}: the robot does not stand after {orders}")
+        return max(firmware.took[-n:])
+
+    play(1000)
+    chip.bluetooth(scenario.key(1))
+    play(100)
+    world.set(held=False)
+    play(400)
+    play(150, {0: scenario.command(0x60, 0), 40: scenario.command(0x60, 0), 80: scenario.command(0x60, 0)})
+    play(200, {0: scenario.command(0x67, 0x0100 + hold), 60: scenario.command(0x63, 0x0013)})
+    out = {"stands": play(300), "turns": play(800, {0: scenario.command(0x10, 900)}),
+           "drives": play(1200, {0: scenario.command(0x65, 24), 300: scenario.command(0x10, 900), 700: scenario.command(0x10, -900)}),
+           "back": play(700, {0: scenario.command(0x65, 0xFFFF - 7)})}
+    return out
+
+
 def checking() -> dict:
     """The longest time the bootloader leaves the watchdog unfed: while it checks an image that fills its slot, and at the next reset."""
     images = {name: build_target.image(build_target.link(name)) for name in build_target.PLACES}
@@ -159,8 +206,12 @@ def milliseconds(instructions: float) -> float:
     return instructions * CYCLES_PER_INSTRUCTION / CLOCK_HZ * 1000
 
 
+def longest(r: dict) -> int:
+    return max(r["running"], r["turning"], r["burst"], r["fast"], r["turning_fast"], *(n for each in r["moves"].values() for n in each.values()))
+
+
 def report(r: dict) -> str:
-    worst = max(r["running"], r["turning"], r["burst"], r["fast"], r["turning_fast"])
+    worst = longest(r)
     rows = [("Motors off, standing ready", r["idle"]), ("Balancing", r["running"]), ("Turning by 90°", r["turning"]),
             ("Balancing, 32 bytes of commands in every tick", r["burst"]),
             ("The same, with the fast data on at 50 frames a second (PR-19)", r["fast"]), ("Turning by 90° with the fast data on", r["turning_fast"])]
@@ -180,6 +231,13 @@ def report(r: dict) -> str:
         "| State | Instructions | Estimate |",
         "|---|---|---|",
         *[f"| {name} | {n:,} | {milliseconds(n):.2f} ms |" for name, n in rows],
+        "",
+        "The longest tick of each set of the hold (command `67 01 SS`; the fast data on, the robot with its tension wheel, a sprint with an arc and a turn",
+        "ordered in the middle of it):",
+        "",
+        "| Set | Standing | A turn by 90° | A sprint with an arc | A drive back |",
+        "|---|---|---|---|---|",
+        *[f"| {hold} | " + " | ".join(f"{milliseconds(each[k]):.2f} ms" for k in ("stands", "turns", "drives", "back")) + " |" for hold, each in r["moves"].items()],
         "",
         f"The limit is {TICK_LIMIT_MS:.1f} ms of the 5 ms (05-timing); the longest tick takes {milliseconds(worst):.2f} ms. Where an average balancing",
         "tick goes:",
@@ -218,11 +276,14 @@ def report(r: dict) -> str:
 
 def main() -> int:
     result = measure()
+    library, robot = str(fwcore.build(fwcore.FW / "build" / "model-budget")), tight_robot()
+    with multiprocessing.Pool(3) as pool:      # (0 is 1 without the hum, 3 is 2 with it)
+        result["moves"] = dict(zip(("1", "2", "4"), pool.map(moves, [(hold, library, robot) for hold in (1, 2, 4)])))
     (DOCS / "figures").mkdir(parents=True, exist_ok=True)
     (DOCS / "figures" / "budget.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8", newline="\n")
     (DOCS / "BUDGET.md").write_text(report(result), encoding="utf-8", newline="\n")
     print(json.dumps(result))
-    late = milliseconds(max(result["running"], result["turning"], result["burst"], result["fast"], result["turning_fast"])) > TICK_LIMIT_MS
+    late = milliseconds(longest(result)) > TICK_LIMIT_MS
     return 1 if late or max(result["check"]["signature_s"], result["check"]["start_s"]) > UNFED_LIMIT_S else 0
 
 

@@ -1,0 +1,208 @@
+# Copyright (c) 2026 ED. MIT licence, see LICENSE.
+# SPDX-License-Identifier: MIT
+"""One simulated flight on the live bench (live.c), driven from Python: the firmware's C code on a robot of one of the four models. Nothing here talks to a robot.
+
+    f = Flight(library, "play", 7001)      # on the four models: new (as fitted), play (with play in the drive: the one to believe), quick, old (the model before F23)
+    f.up(); f.choose(2)                    # stood up, let go, standing; the hold's set
+    f.stick(270); log = f.run(200)         # forward held for a second: a numpy array, one row a tick, columns C[...]
+    s = f.keep(); ...; f.back(s)           # the whole flight, firmware and robot, kept and taken up again from there
+"""
+from __future__ import annotations
+
+import ctypes
+import os
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+os.environ.setdefault("MODEL_BELT", "tight")
+os.environ.setdefault("MODEL_CONE", "23")
+import build  # noqa: E402
+import robot_world  # noqa: E402  (brings the paths of firmware/tests/model and firmware/scripts)
+
+model = robot_world.model
+WORLDS = ("new", "play", "quick", "old")
+FORWARD, BACK, LEFT, RIGHT, RELEASED = 270, 90, 180, 0, 510
+COLUMNS = ("roll", "pitch", "yaw", "roll_rate", "pitch_rate", "yaw_rate", "a", "b", "v", "way", "x", "y", "pwm_a", "pwm_b", "pwm_c", "on", "reason", "flags", "phase", "bumped", "note", "na", "nb",
+           "est_roll", "est_pitch", "count", "moment", "behind")
+C = {name: i for i, name in enumerate(COLUMNS)}
+DT, M = 0.005, 6.652e-5
+UP_S = 5.4                 # s in the hand after power-on, before the start is asked for
+LATE_TICKS = 4.30 / 5      # delay_budget.py's expected delay
+
+
+def crc8(data: bytes) -> int:
+    crc = 0
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x07) & 0xFF if crc & 0x80 else (crc << 1) & 0xFF
+    return crc
+
+
+def command(code: int, arg: int) -> bytes:
+    body = bytes([code, (arg >> 8) & 0xFF, arg & 0xFF])
+    return bytes([0x79, 0x78]) + body + bytes([crc8(body), 0x0A, 0x0D])
+
+
+def writable(lib) -> list[tuple[int, int]]:
+    """Where the library keeps what can change: its .data and .bss. Copying them out and back in is what keeps a flight."""
+    if os.name == "nt":
+        base = lib._handle
+        read = lambda at, kind: kind.from_address(base + at).value  # noqa: E731
+        pe = read(0x3C, ctypes.c_uint32)
+        first = pe + 24 + read(pe + 20, ctypes.c_uint16)
+        out = []
+        for i in range(read(pe + 6, ctypes.c_uint16)):
+            at = first + 40 * i
+            name = ctypes.string_at(base + at, 8).rstrip(b"\0")
+            if name in (b".data", b".bss"):
+                out.append((base + read(at + 12, ctypes.c_uint32), read(at + 8, ctypes.c_uint32)))
+        return out
+    path, out = os.path.realpath(lib._name), []
+    last = 0
+    for row in Path("/proc/self/maps").read_text(encoding="utf-8").splitlines():
+        parts = row.split()
+        lo, hi = (int(x, 16) for x in parts[0].split("-"))
+        if len(parts) > 5 and parts[5] == path:
+            last = hi
+            if "w" in parts[1]:
+                out.append((lo, hi - lo))
+        elif last and lo == last and "w" in parts[1] and len(parts) == 5:      # .bss follows without a name
+            out.append((lo, hi - lo))
+            last = 0
+    return out
+
+
+_LIBRARIES: dict[str, ctypes.CDLL] = {}
+
+
+def load(library: str) -> ctypes.CDLL:
+    if library not in _LIBRARIES:
+        lib = ctypes.CDLL(library)
+        d, p = ctypes.c_double, ctypes.c_void_p
+        lib.live_reset.argtypes = [ctypes.c_int32, p, p, d, d, d, ctypes.c_uint32, ctypes.c_int32, p]
+        lib.live_push.argtypes = [d, d, d, ctypes.c_int32]
+        lib.live_put.argtypes = [d] * 7
+        lib.live_sticks.argtypes = [d] * 3
+        lib.live_strength.argtypes = [d] * 2
+        lib.live_run.argtypes = [ctypes.c_int32, p]
+        lib.live_world_step.argtypes = [ctypes.c_int32] * 4 + [p]
+        lib.live_state.argtypes = [p]
+        lib.live_sensors.argtypes = [p]
+        lib.sim_geometry.argtypes = lib.sim_sensor_known.argtypes = [d, d]
+        lib.plant_tyre_cone.argtypes = [d]
+        lib.control_hold.restype = ctypes.c_uint8
+        lib.memory = writable(lib)
+        assert lib.live_columns() == len(COLUMNS) and lib.live_params() == len(build.NAMES) + 16
+        _LIBRARIES[library] = lib
+    return _LIBRARIES[library]
+
+
+def robot(kind: str, number: int, off: float = 0.2) -> tuple[dict, tuple[float, float]]:
+    """(its parameters, how far off balance it is let go, deg)"""
+    if kind == "old":
+        import motion
+        p, extra = motion.flight_robot(number)
+        return p, extra["start"]
+    P = {"new": None, "play": model.with_play, "quick": model.quick}[kind]
+    p = robot_world.robot(number, off, P() if P else None)
+    return p, p["start"]
+
+
+class Flight:
+    def __init__(self, library: str, kind: str, number: int, off: float = 0.2, seed: int | None = None, quiet: bool = False, shift: float = 0.0, given: dict | None = None):
+        self.lib, self.kind = load(library), kind
+        p, start = robot(kind, number, off)
+        p["place"]["roll_balance"] += shift
+        if given:
+            p["algo"].update(given)
+        bal = (p["place"]["roll_balance"], p["place"]["pitch_balance"])
+        if kind == "old":
+            flat = np.array(robot_world.old.flatten(p), float)
+            assert len(flat) == self.lib.port_params() and self.lib.port_size() <= 8192
+            world = np.array(bal, float)
+        else:
+            P = p["algo"]
+            flat = np.array([P.get(k, 0.0) for k in build.NAMES] + P["_fa"] + P["_fb"], float)
+            axle = robot_world.old.body.constants(P["w2r"], P["w2"], robot_world.old.body.BODY)[2]
+            world = np.array([*bal, *p["sense"]["tilt"], *p["sense"]["cross"], axle], float)
+        self.p, self.balance = p, bal
+        self.lib.plant_tyre_cone(23.0)
+        self.lib.live_reset(int(kind == "old"), flat.ctypes.data, world.ctypes.data, bal[0] + start[0], bal[1] + start[1], LATE_TICKS, number if seed is None else seed, int(quiet), None)
+        if kind == "old":
+            if p["pitch"].get("sticks"):
+                self.lib.live_sticks(*(float(x) for x in p["pitch"]["sticks"]))
+            self.lib.live_strength(p.get("strength", 1.0), p.get("drive_strength", 1.0))
+        self.lib.sim_geometry(np.pi * 0.066 / 3117, 0.165)
+        self.lib.sim_sensor_known(*(float(x) for x in p["sense"].get("known", (0.0, 0.0))))
+        self.lib.live_power_on()
+        self.over = False
+
+    def send(self, frame: bytes) -> None:
+        assert self.lib.live_send(frame, len(frame))
+
+    def order(self, code: int, arg: int) -> None:
+        self.send(command(code, arg))
+
+    def stick(self, angle: int) -> None:
+        self.lib.live_stick(angle)
+
+    def push(self, roll: float = 0.0, pitch: float = 0.0, yaw: float = 0.0, seconds: float = 0.1) -> None:
+        """A shove from outside: deg/s of tipping rate that it gives a free body, over so many seconds."""
+        n = max(1, round(seconds / DT))
+        self.lib.live_push(roll / (n * DT), pitch / (n * DT), yaw / (n * DT), n)
+
+    def run(self, ticks: int) -> np.ndarray:
+        log = np.empty((ticks, len(COLUMNS)))
+        if self.over:
+            return log[:0]
+        made = self.lib.live_run(ticks, log.ctypes.data)
+        if made < ticks:
+            self.over = True
+        return log[:made]
+
+    def up(self, seconds: float = 3.0, hold: int | None = None, turn: int = 1, drive: int = 1) -> np.ndarray:
+        """Held upright, started, let go, standing for so many seconds. With a set, it and the laws are told before the start, with the motors off, where nothing refuses them."""
+        self.run(round(UP_S / DT))
+        if hold is not None:
+            self.order(0x63, turn << 4 | drive)
+            self.run(20)
+            self.order(0x67, 0x0100 | hold)
+            self.run(20)
+            assert self.laws() == (turn, drive) and self.lib.control_hold() == hold
+        self.send(bytes([0x79, 0x62, 1, 0x0A, 0x0D]))
+        self.lib.live_hold(0)
+        return self.run(round(seconds / DT))
+
+    def choose(self, hold: int | None = None, turn: int = 1, drive: int = 1) -> np.ndarray:
+        """The laws (command 63) and the hold's set (command 67 01), half a second each."""
+        logs = []
+        for code, arg, taken in ((0x63, turn << 4 | drive, lambda: self.laws() == (turn, drive)), (0x67, 0x0100 | (hold or 0), lambda: hold is None or self.lib.control_hold() == hold)):
+            for _ in range(20):            # refused while the robot puts its own heading right: asked again, as the app does
+                if taken() or self.over:
+                    break
+                self.order(code, arg)
+                logs.append(self.run(60))
+            assert taken() or self.over, f"{code:#x} {arg:#x} was never taken"
+        return np.concatenate(logs) if logs else self.run(1)
+
+    def laws(self) -> tuple[int, int]:
+        t, d = ctypes.c_uint8(), ctypes.c_uint8()
+        self.lib.control_variants(ctypes.byref(t), ctypes.byref(d))
+        return t.value, d.value
+
+    def keep(self) -> list[bytes]:
+        return [bytes([self.over]), *(ctypes.string_at(at, n) for at, n in self.lib.memory)]
+
+    def back(self, kept: list[bytes]) -> None:
+        self.over = bool(kept[0][0])
+        for (at, n), data in zip(self.lib.memory, kept[1:]):
+            ctypes.memmove(at, data, n)
+
+
+def fell(log: np.ndarray) -> bool:
+    return bool(len(log)) and bool(np.abs(log[:, :2]).max() > 30.0 or (log[-1, C["on"]] == 0 and log[-1, C["reason"]] == 1))

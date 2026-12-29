@@ -789,9 +789,10 @@ static void f20_sets_lab_arc_sprint(void)
 {
     fresh();
     CHECK_EQ(control_hold(), 1);                 /* after switch-on: the lab's winner on the robot, the quiet stand with the hum (3.1.2) */
-    CHECK(!control_hold_choose(HOLD_SETS));      /* 3.2.0: there are four: the old law without and with the hum, the algorithm without and with it */
-    CHECK_EQ(HOLD_SETS, 4);
-    CHECK(control_hold_choose(3)); CHECK_EQ(control_hold(), 3);
+    CHECK(!control_hold_choose(HOLD_SETS));      /* 3.2.0: the old law without and with the hum, the algorithm without and with it; 3.3.0: and the one that always answers */
+    CHECK_EQ(HOLD_SETS, 5);
+    CHECK(control_hold_choose(4)); CHECK_EQ(control_hold(), 4); CHECK(control_answers());
+    CHECK(control_hold_choose(3)); CHECK_EQ(control_hold(), 3); CHECK(!control_answers());
     CHECK(control_hold_choose(1));
     /* PR-28: each of the algorithm's numbers stays within 30 % of the computed one, whoever asks */
     CHECK(!control_tune(0, 69)); CHECK(!control_tune(0, 131)); CHECK(!control_tune(ALG_TUNES, 100));
@@ -817,13 +818,13 @@ static void f20_sets_lab_arc_sprint(void)
         }
         if (out.box.note == NOTE_LAB) { slots++; CHECK_EQ(out.box.note_a / 100, slots - 1); }
         if (out.box.note >= NOTE_LAB && out.box.note <= NOTE_LAB_MOVES) { notes++; }
-        if (out.box.note == NOTE_LAB_PAIR) { pairs++; CHECK_EQ(out.box.note_a / 100, pairs); CHECK(out.box.note_a % 100 == 2 || out.box.note_a % 100 == 3); }
+        if (out.box.note == NOTE_LAB_PAIR) { pairs++; CHECK_EQ(out.box.note_a / 100, pairs); CHECK(out.box.note_a % 100 == 2 || out.box.note_a % 100 == 4); } /* (3.3.0: set 4 in place of 3) */
         if (out.box.note == NOTE_LAB_BEST) { best = out.box.note_a; }
         if (out.box.note == NOTE_LAB_SURE) { sure++; }
     }
     CHECK(pairs >= 2 && pairs <= 8);             /* eight pairs, or fewer if both new sets were dropped early ... */
     CHECK_EQ(slots, 2 * pairs); CHECK_EQ(begun, 2 * pairs);
-    CHECK_EQ(tried[0], 0); CHECK_EQ(tried[1], pairs); CHECK_EQ(tried[2] + tried[3], pairs);   /* ... each the old law's set 1 against one of the algorithm's ... */
+    CHECK_EQ(tried[0], 0); CHECK_EQ(tried[1], pairs); CHECK_EQ(tried[2] + tried[4], pairs); CHECK_EQ(tried[3], 0);   /* ... each the old law's set 1 against one of the algorithm's ... */
     if (pairs == 8) { CHECK_EQ(first_new, 4); }  /* ... which has the first slot in half of them ... */
     CHECK_EQ(notes, 4 * slots);                  /* ... four notes a slot ... */
     CHECK(n_turns >= slots && goes >= slots);    /* ... a quarter turn and a short drive in each ... */

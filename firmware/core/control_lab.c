@@ -15,8 +15,8 @@
  * the drive's command flips, as jagged.py counts it in a flown run; how fast the body tips front to back and sideways; how far the standing wheel rolls;
  * how far it goes in a turn; how long the moves take) and tells each slot's figures (notes 15 to 18).
  *
- * **The duel (67 00 03)**: eight pairs, each one slot under the old law (set 1, what 3.1.2 stands with) and one under the algorithm (set 2 and set 3 in
- * turn: without and with the hum), the new one first in pairs 1, 4, 5 and 8 and second in the others, so that a battery that sinks, wheels that warm and
+ * **The duel (67 00 03)**: eight pairs, each one slot under the old law (set 1, what 3.1.2 stands with) and one under the algorithm (set 2 and, from 3.3.0 on, set 4
+ * in turn: as 3.2.0 has it, and the one that always answers; 3.2.0 had set 3, with the hum), the new one first in pairs 1, 4, 5 and 8 and second in the others, so that a battery that sinks, wheels that warm and
  * the two kinds of slot count against neither. After each pair it tells the difference (note 26). A new set is dropped at once when the old law had to
  * take the robot back from it (control.c: ALG_LEAN_MOST, ALG_SHAKE_MOST), and after two pairs or more when it is worse by DROP points in the mean; its
  * pairs go to the other new set. At the end the new set with the larger mean lead wins if that lead is positive, else set 1 stays; the lab keeps the
@@ -27,6 +27,10 @@
  * and place; to lean and tipping sideways; with set 3 the hum's size) two pairs with the number 15 % larger against the number as it is (as it is, larger,
  * larger, as it is: slots of standing and one quarter turn), kept if that is better by KEEPS points in the mean; if not, the same 15 % smaller. Every
  * number stays within 30 % of the computed one (the owner's bound; control_alg.c holds it) and what is kept stays until power-off (note 28).
+ *
+ * **One push in a drive (3.3.0, F24; 67 00 02 while the robot drives by distance)**: the next of the six small pushes, one for each order, told as ever
+ * (NOTE_PUSH) and kept in the black box tick by tick. The owner's order: "most of the time into speeds above 0.3 m/s ... with small known pushes
+ * mixed in". The push is over in 60 to 100 ms and the drive goes on.
  *
  * Every stop holds throughout; a direction, "come home", a lost link or 67 00 00 end it, and then the set and the numbers it had before the trial under
  * way are in force again.
@@ -66,6 +70,7 @@
 #define PAIRS          8u       /* of the duel */
 #define NEW_FIRST      0x99u    /* bit p: in pair p the new set has the first slot (pairs 1, 4, 5, 8 of eight: new old, old new, old new, new old, ...) */
 #define OLD_SET        1u       /* what the algorithm is held against: 3.1.2's own set */
+static const uint8_t NEW_SETS[2] = {2u, 4u};
 #define DROP           3.0f     /* points in the mean of two pairs or more by which a new set is worse, and it is dropped */
 #define SCATTER_LEAST  1.35f    /* points: the least scatter of a pair's difference that is believed (half of 1.9 x root 2) */
 #define TUNE_STEP      15       /* per cent of the computed value */
@@ -79,6 +84,7 @@ static const push_t PUSHES[] = {
     {1, 1200, 16}, {2, 900, 12}, {3, 800, 20}, {1, -1200, 16}, {2, -900, 12}, {3, -800, 20},
 };
 #define N_PUSHES ((uint8_t)(sizeof PUSHES / sizeof PUSHES[0]))
+#define N_SMALL        6u       /* 3.3.0: a push in the middle of a drive is one of the first, small ones */
 #define PUSH_RESTS     240      /* ticks between two pushes: 1.2 s */
 
 #define ORDER_TICKS    1000     /* 5 s of orders ... */
@@ -106,7 +112,7 @@ static struct {
     /* the drive's command: the sum of this 40 ms, the mean of the 40 ms before, and which way it last jumped */
     float sum, mean, jumped;
     uint8_t at, before;         /* (before: the set it had when the lab began) */
-    /* the pairs: of the duel, for each new set (0: set 2, 1: set 3); of the tuning, for the change under trial (0) */
+    /* the pairs: of the duel, for each new set (0: set 2, 1: set 4); of the tuning, for the change under trial (0) */
     uint8_t pair, in_pair;      /* which pair, and which of its two slots */
     bool tunes, new_now, failed;
     uint8_t cand, number, base; /* the new set of this pair; the number that is tuned and its value before the trial, per cent */
@@ -157,7 +163,8 @@ bool lab_note(uint8_t *what, int16_t *a, int16_t *b)
     return true;
 }
 
-void lab_init(void) { memset(&lab, 0, sizeof lab); }
+static uint8_t push_next; /* the next push of a drive: over all runs since power-on, so that a day has every one of them */
+void lab_init(void) { memset(&lab, 0, sizeof lab); push_next = 0u; }
 
 bool lab_on(void) { return lab.state != OFF; }
 
@@ -178,11 +185,11 @@ static void slot_begins(void)
     if (lab.tunes) {
         alg_tune(lab.number, lab.new_now ? (uint8_t)((int)lab.base + lab.dir * TUNE_STEP) : lab.base);
     } else {
-        if (lab.in_pair == 0u) { /* the new set of this pair: 2 and 3 in turn, or the one that is left */
+        if (lab.in_pair == 0u) { /* the new set of this pair: 2 and 4 in turn, or the one that is left */
             lab.cand = (uint8_t)(lab.pair & 1u);
             if (lab.duel[lab.cand].dropped) { lab.cand ^= 1u; }
         }
-        const uint8_t set = lab.new_now ? (uint8_t)(2u + lab.cand) : OLD_SET;
+        const uint8_t set = lab.new_now ? NEW_SETS[lab.cand] : OLD_SET;
         hold_try(set);
         tell(NOTE_HOLD, (float)set, 1.0f + 2.0f * (float)lab.pair + (float)lab.in_pair); /* which set begins, for the owner's eye: the app says its number */
     }
@@ -234,6 +241,19 @@ void lab_end(void)
     lab.now = NULL;
 }
 
+/* One push, now, in the middle of a drive: the next of the list. */
+bool lab_push_once(void)
+{
+    if (lab.state != OFF) { return false; }
+    lab.program = LAB_END;
+    lab.now = &PUSHES[push_next];
+    push_next = (uint8_t)((push_next + 1u) % N_SMALL);
+    lab.pushes_left = 1;
+    tell(NOTE_PUSH, (float)lab.now->axis, (float)lab.now->size);
+    enter(PUSHING);
+    return true;
+}
+
 void lab_push(float *drive_pwm, float *opposed_acc, float *common_acc)
 {
     if (lab.state != PUSHING || lab.now == NULL) { return; }
@@ -249,7 +269,7 @@ static bool move(const lab_in_t *in, bool turn, int16_t arg)
     if (!lab.asked) {
         lab.idle = in->idle ? (uint16_t)(lab.idle + 1u) : 0u;
         if (lab.idle >= 20u || lab.ticks > SETTLE_MOST) {
-            lab.asked = turn ? control_turn_by(arg) : control_go(arg);
+            lab.asked = turn ? turn_begin(arg) : go_begin(arg);
             if (!lab.asked && lab.ticks > SETTLE_MOST) { return true; } /* not taken, and not for 8 s: this move is left out */
             if (lab.asked) { lab.ticks = 0; lab.place = lab.low = lab.high = 0.0f; }
         }
@@ -327,7 +347,7 @@ void lab_step(const lab_in_t *in)
         lab.duel[who].n++;
         lab.duel[who].sum += lead;
         lab.duel[who].squares += lead * lead;
-        tell(NOTE_LAB_PAIR, 100.0f * (float)(lab.pair + 1u) + (float)(lab.tunes ? 10u + lab.number : 2u + lab.cand), 10.0f * lead);
+        tell(NOTE_LAB_PAIR, 100.0f * (float)(lab.pair + 1u) + (float)(lab.tunes ? 10u + lab.number : NEW_SETS[lab.cand]), 10.0f * lead);
         const float mean = lab.duel[who].sum / (float)lab.duel[who].n;
         lab.in_pair = 0;
         lab.pair++;
@@ -364,7 +384,7 @@ void lab_step(const lab_in_t *in)
         uint8_t best = OLD_SET, who = 0;
         float lead = 0.0f;
         for (uint8_t i = 0; i < 2u; i++) {
-            if (lab.duel[i].n >= 2u && !lab.duel[i].dropped && lab.duel[i].sum / (float)lab.duel[i].n > lead) { lead = lab.duel[i].sum / (float)lab.duel[i].n; best = (uint8_t)(2u + i); who = i; }
+            if (lab.duel[i].n >= 2u && !lab.duel[i].dropped && lab.duel[i].sum / (float)lab.duel[i].n > lead) { lead = lab.duel[i].sum / (float)lab.duel[i].n; best = NEW_SETS[i]; who = i; }
         }
         float sure = 0.0f;
         if (best != OLD_SET) {

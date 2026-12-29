@@ -310,17 +310,19 @@ def check_box_frames(output: str) -> int:
     frames, text, bad = fast.split(b"A:1.0B:2.0;\r\n".join(made))
     slots = fast.box(frames)
     ok = len(made) > 2000 and len(frames) == len(made) and not bad and len(slots) > 20 and all(s["whole"] for s in slots[:-1])
-    # the test's values are told from the tick (test_blackbox.c, tick_of): the end of its first run, the last 500 ticks and the 100 after
-    end = next((s for s in slots if s["box_kind"] == 1 and s["records"] == 600), None)
+    # the test's values are told from the tick (test_blackbox.c, tick_of): the end of its first run, the last 216 ticks and the 100 after
+    end = next((s for s in slots if s["box_kind"] == 1 and s["records"] == 316), None)
     ok = ok and end is not None and end["kind_name"] == "end" and end["reason"] == 7 and end["turn_law"] == 2 and end["drive_law"] == 3
     for r in end["rows"] if ok else []:
         t = r["tick"]
         ok = ok and r["roll"] == (t % 2000 - 1000) / 100 and r["pitch"] == -(t % 700) / 100 and r["heading_part"] == (t * 7 % 65536) / 100
         ok = ok and r["enc_a"] == max(-2047, min(2047, t % 4001 - 2000)) and r["drive"] == t % 61 - 30 and r["phase"] == t % 11 and r["running"] == (t < 3000)
         ok = ok and r["pwm_a"] == 28 * max(-127, min(127, round_half_away((t % 7001 - 3500) / 28))) and (r["plan_speed"] is None) == bool(t & 1)
-    ok = ok and bool(end) and [r["tick"] for r in end["rows"]] == list(range(2500, 3100))
+        ok = ok and r["roll_rate"] == max(-4095, min(4095, t % 9003 - 4501)) / 10 and r["turn_rate"] == max(-4095, min(4095, t % 9007 - 4503)) / 10  # 3.3.0
+        ok = ok and r["want_a"] == max(-4095, min(4095, t % 9001 - 4500)) and r["want_b"] == max(-4095, min(4095, 4500 - t % 9001)) and r["pwm_c"] == t % 12001 - 6000
+    ok = ok and bool(end) and [r["tick"] for r in end["rows"]] == list(range(2784, 3100))
     turn = next((s for s in slots if s["box_kind"] == 3), None)
-    ok = ok and turn is not None and turn["variant"] == 1 and turn["before"] == 99 and turn["rows"][99]["tick"] == 1700
+    ok = ok and turn is not None and turn["variant"] == 1 and turn["before"] == 59 and turn["rows"][59]["tick"] == 1700
     cut = fast.box(frames[:40])  # a fetch that broke off: nothing is given as whole
     ok = ok and all(s["whole"] for s in cut) and len(cut) <= 6
     # The frames that the app's tests share (protocol/test-vectors.json): still what this firmware makes, and read with the same values.
