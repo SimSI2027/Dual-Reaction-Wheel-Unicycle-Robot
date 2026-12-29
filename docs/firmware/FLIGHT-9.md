@@ -35,6 +35,15 @@ robot stops, turns or drives back. The rest of the time is starting, stopping, c
 **How a run ends**: at home it stands for 6 s. The PC beeps at 5, 4, 3, 2 and 1 s, each beep longer than the last, then the long high tone: the motors go off and it falls. A low double buzz instead means that something stopped the
 run early. "Play end beeps" in Settings plays all of it: listen from where you will stand. (Until now a run's last stand was 1 to 3 s, so most beeps never came. The seconds in the table are without the longer stand, 3 to 6 s a run.)
 
+## The owner's additions (2026-12-29, before the sentence, which covers them)
+
+- **After run 3 one question, once**: "Which was better, run 2 or run 3?" If set 4 falls or is handed back to the old law in two runs, or he prefers set 2, the fast runs are flown with set 2, **if the app can do that without new code**. It cannot: runs 4 to 8 name
+  set 4 themselves (`Begin9`, `TestPattern.cs`), and there is no setting for it. So it is only written down, and the fast runs stay with set 4.
+- **A run that ends early or falls is only data**: the next one follows. The same run failing twice is left out of the later rounds (built in since flight 8).
+- **The fast runs go round until the app no longer arms** (23.1 V) or he says stop.
+- **The 15° stop stays as it is**: his decision. Fast data is on, and nothing heavy runs on the PC while it flies.
+- **After the flying one question**: "What was exciting, what was boring, what looked bad?"
+
 ## The score
 
 After each run but the lab the app says "Score 95 of 100" and the screen says what was wrong. An order is done right if the robot moves the way it was told within 1.0 s (0.08 m/s, or 3° of turn), ends within 6 cm or 6° of what was
