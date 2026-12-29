@@ -12,7 +12,9 @@
 One law keeps the robot upright, drives it and leans it into curves. An observer estimates what the sensors show and what none of them shows (the drive's friction, the balance point), and the law answers with gains **computed from a model of the robot** instead of set by hand.
 The model was fitted to the robot's own flights and tested on flights it never saw; the proof is one command, and it says where it fails.
 
-$$u = u_{ref} - K\,(\hat{x} - x_{ref}) \qquad\qquad \tan\varphi = \frac{v^2}{g\,R}$$
+```math
+u = u_{ref} - K \, (\hat{x} - x_{ref}) \qquad\qquad \tan\varphi = \frac{v^2}{g \, R}
+```
 
 <a href="https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/algorithm/">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/algorithm/curve-dark.png"><img src="docs/assets/algorithm/curve-light.png" width="830" alt="The robot seven times round one circle, leaning into it: tan(phi) = v squared over g R, 5.8 degrees at 0.5 m/s on a radius of 25 cm"></picture>
