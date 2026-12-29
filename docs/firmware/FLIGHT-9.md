@@ -36,7 +36,7 @@ A run that breaks off is not flown again and does not end the day. After the nin
   (one slot scatters by 1.9 points: a lead under 2 is chance).
 - **If the old law wins, that is an answer too**: the day goes on with it, run 2 tunes nothing and ends early, and the model's drive is too slow (ALGORITHM.md, chapter 11).
 - **The guard**: if the robot shakes or leans under the algorithm, the old law takes it back within a quarter of a second; the screen shows "the old law took it back". Three times in a run and the old law keeps it.
-- **After the switch-off for the weight** the app tells the kept set again by itself. The tuned numbers of run 2 are gone then (the frame that would tell them again is not in the app yet): runs 4 to 9 fly the computed ones.
+- **After the switch-off for the weight** the app tells the kept set and the numbers run 2 tuned again by itself, at the beginning of every run: runs 4 to 9 fly what the lab kept.
 
 ## The weight
 

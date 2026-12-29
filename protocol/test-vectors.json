@@ -962,6 +962,13 @@
           { "name": "gyro_scale", "left": -127, "right": 127, "hex": "79 78 66 81 7F 61 0A 0D" },
           { "name": "gyro_scale", "left": -1, "right": 1, "hex": "79 78 66 FF 01 68 0A 0D" }
         ],
+        "numbers": [
+          { "name": "number", "which": 0, "per_cent": 115, "hex": "79 78 68 00 73 CA 0A 0D" },
+          { "name": "number", "which": 1, "per_cent": 85, "hex": "79 78 68 01 55 2D 0A 0D" },
+          { "name": "number", "which": 2, "per_cent": 100, "hex": "79 78 68 02 64 85 0A 0D" },
+          { "name": "number", "which": 3, "per_cent": 130, "hex": "79 78 68 03 82 2C 0A 0D" },
+          { "name": "number", "which": 0, "per_cent": 70, "hex": "79 78 68 00 46 41 0A 0D" }
+        ],
         "belt": [
           { "name": "belt_slack", "value": 60, "hex": "AA AF 02 00 00 00 00 36 30 0A 0D" },
           { "name": "belt_slack", "value": 0, "hex": "AA AF 01 00 00 00 00 30 0A 0D" },
@@ -977,6 +984,11 @@
           { "why": "an arc of 25 cm, which is not on the ladder", "hex": "79 78 67 02 19 B6 0A 0D" },
           { "why": "command 67 with a fourth kind", "hex": "79 78 67 03 00 EC 0A 0D" },
           { "why": "gyro scale of -128 to the right", "hex": "79 78 66 00 80 31 0A 0D" },
+          { "why": "a fifth number of the algorithm (command 68)", "hex": "79 78 68 04 64 FB 0A 0D" },
+          { "why": "one of the algorithm's numbers at 69 per cent", "hex": "79 78 68 00 45 48 0A 0D" },
+          { "why": "one of the algorithm's numbers at 131 per cent", "hex": "79 78 68 00 83 14 0A 0D" },
+          { "why": "the hum at 131 per cent", "hex": "79 78 68 03 83 2B 0A 0D" },
+          { "why": "one of the algorithm's numbers with a wrong check", "hex": "79 78 68 00 73 CB 0A 0D" },
           { "why": "gyro scale with a wrong check", "hex": "79 78 66 39 39 52 0A 0D" },
           { "why": "save to the EEPROM (command 30)", "hex": "79 78 30 53 56 77 0A 0D" },
           { "why": "built-in settings back (command 32)", "hex": "79 78 32 44 46 ED 0A 0D" },

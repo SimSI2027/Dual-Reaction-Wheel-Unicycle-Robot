@@ -157,6 +157,12 @@ public readonly record struct DriveCommand
     /// <summary>Open firmware 3.1.0: the radius of the arcs to come in cm, one of the codec's fixed ones; 0: the turning law's own.</summary>
     internal static DriveCommand ArcRadius(int cm) => new(0, 0, CommandKind.Lab, 0x200 | cm);
 
+    /// <summary>
+    /// Open firmware 3.2.0 (the owner's approval F23, 2026-12-28; firmware-spec PR-28): one of the algorithm's numbers at so many per cent of the
+    /// computed value. The device's codec has a frame for the numbers 0 to 3 at 70 to 130 per cent only.
+    /// </summary>
+    internal static DriveCommand Number(int which, int perCent) => new(0, 0, CommandKind.Lab, 0x10000 | ((which & 0xFF) << 8) | (perCent & 0xFF));
+
     /// <summary>Open firmware 2.9.3: the gyro's scale. The device's codec has a frame for -127 to 127 either way only.</summary>
     internal static DriveCommand Scale(Devices.Unicycle.GyroScale scale) => new(0, 0, CommandKind.GyroScale, (scale.Left << 8) | (scale.Right & 0xFF));
 

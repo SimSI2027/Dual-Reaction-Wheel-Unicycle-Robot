@@ -46,6 +46,19 @@ public sealed partial class SimulatedUnicycle
     private int _labSlot; // slots of its sets that have begun
     private int _labProgram;
     private int _holdSet; // the set of the standing wheel's hold: RAM, as the radius
+    private readonly int[] _numbers = [100, 100, 100, 100]; // the algorithm's numbers, per cent of the computed value: RAM
+
+    /// <summary>The algorithm's four numbers as the robot has them, per cent of the computed value (command 68; 100 after switch-on).</summary>
+    public IReadOnlyList<int> Numbers
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _numbers];
+            }
+        }
+    }
     private int _arcCm; // the radius asked for; 0: the turning law's own
     private bool _arcWhole = true; // the last arc went round whole: a tighter radius may be taken
     private double _arcLeft; // degrees of an arc still to go round, positive = left
@@ -133,6 +146,19 @@ public sealed partial class SimulatedUnicycle
         }
     }
 
+    /// <summary>Command 68 (3.2.0, firmware-spec PR-28): one of the algorithm's numbers, 0 to 3, at 70 to 130 per cent; motors off or standing between two moves, not in the lab.</summary>
+    private void NumberLocked(int argument)
+    {
+        var (which, perCent) = ((argument >> 8) & 0xFF, argument & 0xFF);
+        var stands = _started && _stick == 510 && _turnLeft == 0 && !_bumped && _rollBack <= 0 && _homing == 0 && _going == 0 && _lab <= 0;
+        _refused = !HasAlgorithm || which >= UnicycleFrameCodec.AlgorithmNumbers || perCent is < UnicycleFrameCodec.NumberLeast or > UnicycleFrameCodec.NumberMost || (_started && !stands);
+        if (!_refused)
+        {
+            _numbers[which] = perCent;
+            TellLocked(FastNoteFrame.Tuned, which, perCent);
+        }
+    }
+
     /// <summary>In every step of a run: the lab takes its time; a direction ends it.</summary>
     private void StepLabLocked(double dt)
     {
@@ -167,6 +193,7 @@ public sealed partial class SimulatedUnicycle
             }
             else if (HasAlgorithm && _labProgram == 1)
             {
+                _numbers[0] = 115;
                 TellLocked(FastNoteFrame.Tuned, 0, 115);
                 TellLocked(FastNoteFrame.LabBest, _holdSet, 0);
             }

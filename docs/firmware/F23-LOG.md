@@ -178,3 +178,10 @@ hand-set rules; every claim with a proof others can run. The algorithm itself is
   stop, up to 10 ms).
 - 00:53 **The quick suite on the final state: PASS in 9.0 minutes** (the second of the night: the first judged a law that was then changed). Both pages are built with the final 3.2.0 and their checks
   pass here (`web/build.py`, `check.mjs`, `check.py`, `look.mjs` for both pages: every point ok). The ledger, the versions table and the app's page name the final sum.
+- 00:55 **Pushed (`36cbd5c`); CI and Privacy green.** The whole proof once (`verify_algorithm.py --full`, 69 s): **22 PASS, 0 FAIL, 1 KNOWN FAIL** (the jagged seconds' size: new model 0, 4, 2 % for
+  flown 9, 41, 25 %; the order is right).
+- 01:30 **The app's half of frame `68`** (the one thing 22:30 left open; no firmware change). Without it flight 9's four minutes of tuning served one run: the robot is switched off for the weight after
+  run 3 and has the computed numbers again. Now the app keeps what the robot itself said a tuning kept (note 28; only numbers 0 to 3 at 70 to 130 per cent are kept) and tells it again where it tells
+  the set: at the beginning of every run after it, one frame `79 78 68 NN VV` each, in a supervised run, the stick released, only to a 3.2.0 or later. The codec builds those 244 frames and refuses
+  every other argument of `68`; the shared test vectors have five of them and five that are refused. The simulator takes the frame and forgets the numbers at power-off. **1,433 tests pass** (two new:
+  the 244 frames and their bound; the tuning, the switch-off for the weight, the number told again). CLAUDE.md's paragraph, APP-CHANGES row 27, decision 71, FLIGHT-9 and the ledger say so.

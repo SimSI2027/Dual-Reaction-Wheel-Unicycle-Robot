@@ -127,6 +127,40 @@ public static class UnicycleFrameCodec
     /// <summary>The sets of the standing wheel's hold that the firmware has (CT-40).</summary>
     public const int HoldSets = 7;
 
+    /// <summary>The algorithm's numbers that command 68 names (firmware-spec PR-28): the answer to lean and tipping front to back, to the wheel's speed and place, to lean and tipping sideways, the hum's size.</summary>
+    public const int AlgorithmNumbers = 4;
+
+    /// <summary>Per cent of the computed value a number may be at: the owner's bound of 30 % (F23), which the firmware holds too.</summary>
+    public const int NumberLeast = 70;
+
+    /// <inheritdoc cref="NumberLeast"/>
+    public const int NumberMost = 130;
+
+    /// <summary>
+    /// Command 68 (open firmware 3.2.0 on; the owner's approval F23, 2026-12-28): one of the algorithm's numbers, 0 to 3, at 70 to 130 per cent of
+    /// the computed value. RAM only. Null for anything else: the firmware refuses it too.
+    /// </summary>
+    private static UnicycleFrame? NumberFrame(DriveCommand command)
+    {
+        if (command.Kind != CommandKind.Lab || (command.Argument >> 16) != 1)
+        {
+            return null;
+        }
+
+        var (which, perCent) = ((command.Argument >> 8) & 0xFF, command.Argument & 0xFF);
+        if (which >= AlgorithmNumbers || perCent is < NumberLeast or > NumberMost)
+        {
+            return null;
+        }
+
+        byte[] body = [0x68, (byte)which, (byte)perCent];
+        return new UnicycleFrame("number", command, [0x79, 0x78, .. body, UnicycleFastData.Crc8(body), 0x0A, 0x0D]);
+    }
+
+    /// <summary>Exactly a frame of <see cref="NumberFrame"/>: built again from what it says and compared.</summary>
+    private static bool IsNumberFrame(ReadOnlySpan<byte> frame) =>
+        frame.Length == 8 && frame[2] == 0x68 && NumberFrame(DriveCommand.Number(frame[3], frame[4])) is { } expected && frame.SequenceEqual(expected.Bytes.ToArray());
+
     /// <summary>A command of the open firmware with its argument, high byte first, and its checksum.</summary>
     private static UnicycleFrame Command(string name, DriveCommand command, byte code)
     {
@@ -208,6 +242,7 @@ public static class UnicycleFrameCodec
     public static UnicycleFrame Find(DriveCommand command) =>
         Frames.FirstOrDefault(f => f.Command == command) ?? BeltFrame(command)
         ?? (command.Kind == CommandKind.GyroScale ? ScaleFrame(new GyroScale(command.Argument >> 8, (sbyte)command.Argument)) : null)
+        ?? NumberFrame(command)
         ?? throw new InvalidOperationException($"The unicycle has no frame for {command}.");
 
     /// <summary>Null only for the exact bytes of one of <see cref="Frames"/>.</summary>
@@ -226,7 +261,7 @@ public static class UnicycleFrameCodec
             return IsBeltFrame(frame) ? null : ParameterFrame;
         }
 
-        if (frame.Length > 1 && frame[0] == 0x79 && frame[1] == 0x78 && IsScaleFrame(frame))
+        if (frame.Length > 1 && frame[0] == 0x79 && frame[1] == 0x78 && (IsScaleFrame(frame) || IsNumberFrame(frame)))
         {
             return null;
         }

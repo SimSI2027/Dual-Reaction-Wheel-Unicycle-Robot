@@ -44,6 +44,42 @@ public sealed class OpenFirmwareTests
         }
     }
 
+    /// <summary>Command 68 (3.2.0; the owner's approval F23): the algorithm's four numbers at 70 to 130 per cent, 244 of its 65536 arguments, and only in a supervised run.</summary>
+    [Fact]
+    public void The_algorithm_s_numbers_are_the_shared_ones_and_stay_within_the_owner_s_bound()
+    {
+        foreach (var v in TestVectors.Unicycle.GetProperty("frames").GetProperty("open_firmware").GetProperty("numbers").EnumerateArray())
+        {
+            var frame = FrameEncoder.Encode(Uni, DriveCommand.Number(v.GetProperty("which").GetInt32(), v.GetProperty("per_cent").GetInt32()), supervised: true, open: true);
+            Assert.Equal(TestVectors.Bytes(v), frame.Bytes.ToArray());
+            Assert.Null(Uni.ForbiddenReason(frame.Bytes.Span));
+        }
+
+        var taken = 0;
+        for (var argument = 0; argument <= 0xFFFF; argument++)
+        {
+            var (which, perCent) = (argument >> 8, argument & 0xFF);
+            byte[] body = [0x68, (byte)which, (byte)perCent];
+            byte[] frame = [0x79, 0x78, .. body, Crc(body), 0x0A, 0x0D];
+            var allowed = which <= 3 && perCent is >= 70 and <= 130;
+            Assert.Equal(allowed, Uni.ForbiddenReason(frame) is null);
+            if (allowed)
+            {
+                Assert.Equal(frame, UnicycleFrameCodec.Find(DriveCommand.Number(which, perCent)).Bytes.ToArray());
+                taken++;
+            }
+            else
+            {
+                Assert.Throws<InvalidOperationException>(() => UnicycleFrameCodec.Find(DriveCommand.Number(which, perCent)));
+            }
+        }
+
+        Assert.Equal(244, taken);
+        Assert.Throws<InvalidOperationException>(() => FrameEncoder.Encode(Uni, DriveCommand.Number(0, 115), supervised: false, open: true)); // never outside a supervised run
+        Assert.Throws<InvalidOperationException>(() => FrameEncoder.Encode(Uni, DriveCommand.Number(0, 115), supervised: true)); // never without the open firmware and its support
+        Assert.False(DriveCommand.Number(0, 115).IsAction); // it moves nothing
+    }
+
     [Fact]
     public void Belt_frames_carry_one_value_within_the_bounds()
     {

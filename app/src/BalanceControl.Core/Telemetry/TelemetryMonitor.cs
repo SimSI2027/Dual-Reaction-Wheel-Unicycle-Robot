@@ -64,6 +64,9 @@ public sealed record RobotNotes(long Drives, FastNoteFrame? Drive, long Touches,
 
     /// <summary>3.1.2: how often a drive's pull to one side was told, and the last such word.</summary>
     public (long Count, FastNoteFrame? Last) Pull { get; init; }
+
+    /// <summary>3.2.0: how often one of the algorithm's numbers was changed, and the last such word.</summary>
+    public (long Count, FastNoteFrame? Last) Tuned { get; init; }
 }
 
 /// <summary>One notification: its bytes as hex and the packets it completed.</summary>
@@ -440,6 +443,11 @@ public sealed class TelemetryMonitor
                 _told = _told with { Pull = (_told.Pull.Count + 1, pull) };
                 break;
             case FastNoteFrame note:
+                if (note.What == FastNoteFrame.Tuned)
+                {
+                    _told = _told with { Tuned = (_told.Tuned.Count + 1, note) }; // kept for the runs to come, and shown as every other word
+                }
+
                 _note = note;
                 _noteCount++;
                 break;

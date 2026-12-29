@@ -245,7 +245,7 @@ are about the bike; for the unicycle:
   `67 00 01` the tuning of the winner's three or four numbers (each 15 % up or down in pairs, within 70 to 130 per cent of the computed value, note 28), `67 00 02` and `04` as before; no new argument of `67`.
   **The one new frame is `79 78 68 NN VV`** (**one of the algorithm's numbers**: NN 0 to 3, VV 70 to 130 per cent of the computed value; RAM only; the firmware holds the bound itself): behind the same experimental setting
   and after a version 3.2.0 or later was read in the same connection, only as a step of a flight pattern that has the lab or follows it, in a supervised run, with the stick released, while the robot stands between moves, to tell
-  again after a switch-on what a tuning kept. **The app does not send it yet** (row 27 of `docs/firmware/APP-CHANGES.md`). Never `68` with another argument.
+  again after a switch-on what a tuning kept. **The app sends it** (built in F23, row 27 of `docs/firmware/APP-CHANGES.md`): at the beginning of a run, after the set a lab kept, one frame for each number that the robot itself said a tuning kept (note 28). Never `68` with another argument.
   **Flight 9's patterns are now** (`docs/firmware/FLIGHT-9.md`, `TestPattern.Flight9Day`): the lab in pairs, the lab's tuning of the winner, then with the winner the sprint without and with the weight, curves, circles, the slalom,
   the fast eight, spins in a tiny circle; each with its starting place, under the rules of every flight pattern. Flight 9 is flown with 3.2.0 or later.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline

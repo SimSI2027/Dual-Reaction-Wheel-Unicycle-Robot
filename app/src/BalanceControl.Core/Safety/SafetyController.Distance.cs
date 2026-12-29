@@ -159,6 +159,11 @@ public sealed partial class SafetyController
             }
         }
 
+        if (told.Tuned.Count > _toldBefore.Tuned.Count && told.Tuned.Last is { } tuned)
+        {
+            LabTunedLocked(tuned);
+        }
+
         _toldBefore = told;
     }
 

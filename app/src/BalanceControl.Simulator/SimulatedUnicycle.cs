@@ -416,6 +416,9 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
             case 0x67:
                 LabLocked(argument);
                 break;
+            case 0x68:
+                NumberLocked(argument);
+                break;
             default:
                 _refused = true;
                 break;
@@ -589,6 +592,7 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
         (_fast, _flagsAsked, _tick, _heading, _fastStateTold, _trulyMore) = (0, false, 0, 0, false, 0);
         (_laws, _bumped, _rollBack, _startWaiting, _boxThere) = (0, false, 0, 0, false);
         (_scale, _byHand) = (null, 0);
+        Array.Fill(_numbers, 100); // the algorithm's numbers are the computed ones again
         _notes.Clear();
         _box.Clear();
     }

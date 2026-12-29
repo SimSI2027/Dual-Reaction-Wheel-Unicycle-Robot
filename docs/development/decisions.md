@@ -1007,3 +1007,15 @@ The owner's order F22, for flight 9.
 - **The start still comes as soon as the robot is raised** (F8: no holding still). So he carries it lying or tipped to the place the app names.
 - **The eight is of 15 cm now**: two circles of 30 cm need more than the landing's 1.3 m.
 - **Tried** in tests (`Flight9RehearsalTests`); **not tried**: a real robot.
+
+## 71. What the lab's tuning kept is told again (2026-12-29)
+
+The owner's approval F23: "the robot ... keeps what won until power-off. One new frame may send such numbers, bounded, in lab patterns only." Flight 9 switches the robot off after its third run, for the weight, so
+without this the four minutes of tuning would serve one run.
+
+- **The app keeps only what the robot itself said** (note 28: a number 0 to 3 at 70 to 130 per cent). It has no way to enter a number, and nothing outside the bound is kept, so nothing outside it can be sent.
+- **Told where the set is told**: at the beginning of a run, in the step that tells the set a lab kept, one frame `79 78 68 NN VV` for each number kept, 0.4 s apart; only to a firmware 3.2.0 or later read in the same
+  connection, in a supervised run, with the stick released. No button sends it.
+- **244 frames and no other**: the codec builds a frame only for those, and refuses every other argument of `68` (`OpenFirmwareTests`).
+- **No read-back that ends a run**: the robot answers each with note 28, which the app shows; a frame that is not taken leaves the computed number, which is what the robot has after any switch-on.
+- **Tried** in tests (`Flight9RehearsalTests`: the tuning, the switch-off for the weight, the number told again); **not tried**: a real robot.

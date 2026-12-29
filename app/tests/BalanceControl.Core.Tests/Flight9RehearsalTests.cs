@@ -133,6 +133,36 @@ public sealed class Flight9RehearsalTests(ITestOutputHelper output)
         Assert.Contains("3 of 3 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The owner's approval F23: "keeps what won until power-off. One new frame may send such numbers, bounded, in lab patterns only." The switch-off
+    /// for the weight takes the tuned number from the robot; the app tells it again after the set, as the robot itself said it (note 28).
+    /// </summary>
+    [Fact]
+    public void What_the_tuning_kept_is_told_again_after_the_switch_off_for_the_weight()
+    {
+        using var day = Day([TestPattern.Flight9LabPairs, TestPattern.Flight9LabNumbers, TestPattern.Flight9Sprint, TestPattern.Flight9SprintWeight]);
+        day.Begin();
+        static List<string> Numbers(FlightDayRig day) => [.. day.Frames.Where(f => f.Hex.StartsWith("797868", StringComparison.Ordinal)).Select(f => f.Hex)];
+        FlyOne(day, TestPattern.Flight9LabPairs.Name);
+        Assert.All(day.Safety.LabTuned, n => Assert.Null(n));
+        FlyOne(day, TestPattern.Flight9LabNumbers.Name);
+        Assert.Empty(Numbers(day)); // nothing was tuned before this run: only the set is told
+        Assert.Equal([115, null, null, null], day.Safety.LabTuned);
+        Assert.Equal([115, 100, 100, 100], day.Robot.Numbers);
+
+        FlyOne(day, TestPattern.Flight9Sprint.Name);
+        Assert.Equal(["7978680073CA0A0D"], Numbers(day)); // told at the beginning of every run after the tuning, after the set
+
+        ChangeTheWeight(day, "Switch off, put the weight on its left side, switch on.");
+        Assert.Equal([100, 100, 100, 100], day.Robot.Numbers); // gone with the power, as the set is
+        FlyOne(day, TestPattern.Flight9SprintWeight.Name);
+        Assert.Equal(["7978680073CA0A0D", "7978680073CA0A0D"], Numbers(day));
+        Assert.Equal([115, 100, 100, 100], day.Robot.Numbers);
+        Assert.Equal([115, null, null, null], day.Safety.LabTuned);
+        Assert.All(day.Frames.Where(f => f.Hex.StartsWith("797868", StringComparison.Ordinal)), f => Assert.Null(UnicycleFrameCodec.ForbiddenReason(Convert.FromHexString(f.Hex))));
+        Assert.Contains("4 of 4 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void The_notes_of_the_algorithm_have_their_words()
     {

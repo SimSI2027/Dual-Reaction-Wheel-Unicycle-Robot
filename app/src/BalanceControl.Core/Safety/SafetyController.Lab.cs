@@ -18,6 +18,9 @@ namespace BalanceControl.Core.Safety;
 /// <item>An arc is a turn by angle asked for while a drive by distance rolls: the app sends it only while that drive's flag is up, and with no look
 /// at the reaction wheels: the firmware ends an arc whose wheels are spent by itself.</item>
 /// <item>The set a lab kept is held here until the app is closed, and told again at the beginning of the runs after it: the robot forgets it when it is switched off.</item>
+/// <item>3.2.0 (the owner's approval F23, 2026-12-28; firmware-spec PR-28): "the robot may change its own numbers in flight, RAM only, each within 30 % of
+/// the computed value, in lab runs, and keeps what won until power-off. One new frame may send such numbers, bounded, in lab patterns only." What a
+/// tuning kept (note 28) is held here as the set is, and told again after it by the frames <c>79 78 68 NN VV</c>: NN 0 to 3, VV 70 to 130, nothing else.</item>
 /// <item>While such a pattern plays the app's stop for the lean is at 14°, not 8°: in a curve the robot leans up to 12°. Its own stop at 15° stays.</item>
 /// </list>
 /// </summary>
@@ -39,6 +42,7 @@ public sealed partial class SafetyController
 
     private (PatternStep Step, int Sends, long At, long Since, bool Seen, long Line)? _order;
     private int? _labKept; // the set the last lab kept; gone with the app, not with the link
+    private readonly int?[] _labTuned = new int?[UnicycleFrameCodec.AlgorithmNumbers]; // per cent of the computed value a tuning kept for each number; null: none told
 
     private bool LabLocked => _openFirmware && _firmware is { OpenCommands: true, HasLab: true };
 
@@ -54,7 +58,41 @@ public sealed partial class SafetyController
         }
     }
 
+    /// <summary>What a tuning kept for each of the algorithm's four numbers in this session of the app, per cent of the computed value; null: nothing was told.</summary>
+    public IReadOnlyList<int?> LabTuned
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _labTuned];
+            }
+        }
+    }
+
     private void BeginOrderLocked(PatternStep step, long now) => _order = (step, 0, now, now, false, 0);
+
+    /// <summary>
+    /// The number to tell after the set and after <paramref name="told"/> numbers: only to a firmware that has the algorithm, only what the robot
+    /// itself said a tuning kept, and only within the bound. Null: none is left.
+    /// </summary>
+    private (int Which, int PerCent)? NumberToTellLocked(int told)
+    {
+        if (_firmware is not { Version: >= UnicycleFirmware.FirstWithAlgorithm })
+        {
+            return null;
+        }
+
+        for (var which = 0; which < _labTuned.Length; which++)
+        {
+            if (_labTuned[which] is { } perCent && told-- == 0)
+            {
+                return (which, perCent);
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>The app's stop for the lean: 14° while a pattern with a curve, a circle or the lab plays on a firmware that has them, the device's 8° otherwise.</summary>
     private double StopLeanLocked(BalanceRules rules) =>
@@ -112,7 +150,28 @@ public sealed partial class SafetyController
 
             switch (step.Action)
             {
-                case PatternAction.Kept or PatternAction.Radius:
+                case PatternAction.Kept:
+                    if (sent < LabTold)
+                    {
+                        return null;
+                    }
+
+                    if (NumberToTellLocked(order.Sends - 1) is not { } number)
+                    {
+                        _order = null;
+                        return null;
+                    }
+
+                    var tells = PrepareLocked(link, DriveCommand.Number(number.Which, number.PerCent),
+                        string.Create(CultureInfo.InvariantCulture, $"the algorithm's number {number.Which} at {number.PerCent} per cent, as the lab kept it"), now, snapshot);
+                    if (tells is not null)
+                    {
+                        _order = order with { Sends = order.Sends + 1, At = now, Line = snapshot.FastCount };
+                    }
+
+                    return tells;
+
+                case PatternAction.Radius:
                     if (sent >= LabTold)
                     {
                         _order = null;
@@ -195,6 +254,20 @@ public sealed partial class SafetyController
         {
             SayLocked(string.Create(CultureInfo.InvariantCulture, $"Set {note.A}."));
         }
+    }
+
+    /// <summary>
+    /// The robot said that one of the algorithm's numbers changed (note 28: the lab's tuning kept a value, or a frame 68 was taken): held for the runs
+    /// to come. Anything outside the four numbers and the bound is not kept, so that it can never be sent.
+    /// </summary>
+    private void LabTunedLocked(FastNoteFrame note)
+    {
+        if (note.A < 0 || note.A >= _labTuned.Length || note.B < UnicycleFrameCodec.NumberLeast || note.B > UnicycleFrameCodec.NumberMost)
+        {
+            return;
+        }
+
+        _labTuned[note.A] = note.B;
     }
 
     /// <summary>The sets of the standing wheel's hold the firmware read in this connection has: four from 3.2.0 on (0 and 1 the old law, 2 and 3 the algorithm), seven before.</summary>
