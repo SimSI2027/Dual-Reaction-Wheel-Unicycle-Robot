@@ -47,9 +47,9 @@ A run that breaks off is not flown again and does not end the day. After the nin
 
 ## What is a gamble
 
-- **The algorithm itself.** The drive has no one time constant: the recordings of drives say 80 ms, the robot's standing says 15 (ALGORITHM.md, chapter 3). The law is computed for the middle and is stable on both by the
-  mathematics. Simulated on F23's model with 80 it stands with one jagged second in a hundred or none where the old law has 6; on the same model with 15, **which stands as the robot did on flight 8**, with 2 to 4 where the old
-  law has 12 to 25; the lab keeps the algorithm in 29 robots of 32 on either. **On a third world, the model before F23, it is as rough as the old law** (31 jagged seconds in 100 for 31), the guard takes it back in half the
+- **The algorithm itself.** The drive has play: inside it the motor answers in 15 ms, beyond it in 80 (ALGORITHM.md, chapter 3). The law is computed for the middle and is stable on both by the mathematics. Simulated on
+  F23's model with that play, **on which the old law stands about as the robot did on flight 8** (20 jagged seconds in 100; flown 25), the algorithm has none, tips a little faster while it stands (3.4 for 2.4 °/s) and the lab
+  keeps it in 30 robots of 32; without the play 1 for 6, with a drive that is quick throughout 2 to 4 for 12 to 25. **On a third world, the model before F23, it is as rough as the old law** (31 jagged seconds in 100 for 31), the guard takes it back in half the
   runs, it falls more often in the eight and the spins (3 of 32 each for 1), and the lab keeps the old law in 27 of 32. Which is the robot, only run 1 says. Nothing of it has flown.
 - **Grabbed or lifted under the algorithm, the motors go off later** (simulated: up to 4.5 s; the old law 2.9 s). Lay it down or switch it off; do not hold it.
 - **The circles with their new set-out** (from a run's second circle on, the wheels set out wound for it): simulated they turn 350 to 356° of 360 where 3.1.2 turned 286; a run's first circle is as it was.

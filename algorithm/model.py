@@ -61,10 +61,23 @@ def quick(P: dict | None = None) -> dict:
     the fitted 80 ms three old firmwares, flown on this model, stand far too calmly (0, 4, 2 % of the standing seconds jagged where the robot had
     9, 41, 25 %), and with 15 ms they stand as the robot did (14, 27, 22 %: `python algorithm/fly.py jagged --world quick --runs 48`). 15 ms is where
     a scan from 14 to 16.5 ms matches the three flown shares best, and it is the figure the model before had (14.6 ms, identified on the bench). So
-    the drive is probably quick in the small movements of standing and slow in a drive, and a law has to work on both: law.design_model."""
+    the drive is quick in the small movements of standing and slow in a drive, and a law has to work on both: law.design_model. with_play(), above,
+    is the physics of it; this is the bracket on the rough side, against the recordings of drives."""
     P = dict(P or load())
     k = P["tau"] / QUICK_TAU
     return dict(P, tau=QUICK_TAU, fc=P["fc"] * k, fs=P["fs"] * k)
+
+
+PLAY = 1.0                # counts at the motor's encoder: the play between motor and wheel on the tight belt (with_play(), below)
+TAU_MOTOR = 0.0146        # s: the motor alone, inside that play (the model before F23: identified on the bench, the belt slack)
+
+
+def with_play(P: dict | None = None) -> dict:
+    """The same model with play between the motor and the wheel: inside it the motor turns alone and quickly, beyond it it carries the robot.
+    Two numbers, neither fitted here: the play is what the firmware itself believes of the tight belt (1.0 count, flights 6 to 8), the motor alone
+    answers as the model before said (14.6 ms). Only step1() has it (the simulated flights); play.py holds it against the flown recordings."""
+    P = dict(P or load())
+    return dict(P, play=PLAY, share=TAU_MOTOR / P["tau"])
 
 
 def zeros(n: int = 1) -> dict:
@@ -251,12 +264,17 @@ def step1(P: dict, s: dict, u: float, pwm_a: float, pwm_b: float, on: bool = Tru
     uin = u if on else 0.0
     share = 1.0 - math.exp(-h / P["ta"])
     sticks = P.get("fs_now", P["fs"])
+    play = P.get("play", 0.0)
+    if play > 0.0:              # v: the motor, where the encoder is; vw: the wheel with the robot; gap: where the motor is in the play; side: which end it pushes on, 0 between
+        r, vw, gap, side = P["share"], s.get("vw", v), s.get("gap", 0.0), s.get("side", 0.0)
     for _ in range(SUB):
         ua += (uin - ua) * share
         du = math.copysign(max(abs(ua) - P["u0"], 0.0), ua)
         force = ((P["kv"] * du - v) / P["tau"] if on else -P["coast"] * v) - P["kq"] * th
         slow = abs(v) < 0.05
-        if slow and abs(force) < sticks:
+        held = slow and abs(force) < sticks
+        way = 0.0
+        if held:
             nv = 0.0
         else:
             way = (1.0 if force > 0 else -1.0) if slow else (1.0 if v > 0 else -1.0)
@@ -266,6 +284,40 @@ def step1(P: dict, s: dict, u: float, pwm_a: float, pwm_b: float, on: bool = Tru
         if block:
             nv = 0.0
         dv = (nv - v) / h
+        if play > 0.0:
+            if side != 0.0:     # motor and wheel as one, while the motor pushes on its end of the play
+                through = force if held or block else (1.0 - r) * dv + P["fc"] * way         # what goes through the belt to the wheel
+                if through * side < 0.0:
+                    side = 0.0
+                else:
+                    vw = nv
+            if side == 0.0:     # the motor alone, the wheel coasts
+                nv = v + force / r * h
+                nw = 0.0 if block or abs(vw) < 0.05 else vw - math.copysign(min(abs(vw), P["fc"] / (1.0 - r) * h), vw)
+                gap += (nv - nw) * h / DT
+                if abs(gap) >= 0.5 * play:           # it meets the other end: from here on one mass again, with what both had
+                    side = 1.0 if gap > 0.0 else -1.0
+                    gap = 0.5 * play * side
+                    nv = nw = 0.0 if block else r * nv + (1.0 - r) * nw
+                dv = (nw - vw) / h
+                vw = nw
+            v = nv
+            over = vw + om / P["deg_per_count"]
+            zr = min(1.0, max(-1.0, zr + over * h / DT / P["rr_reach"]))
+            om += (P["w2"] * math.sin(th * DEG) / DEG + P["c"] * dv * math.cos(th * DEG) - P["rr"] * zr + push[1]) * h
+            th += om * h
+            x += vw * h / DT
+            sa, aa = _wheel1(fa, sa, ca, on, h)
+            sb, ab = _wheel1(fb, sb, cb, on, h)
+            vm = vw * MPS
+            wph += (P["w2r"] * (math.sin(ph * DEG) - vm * wps * DEG / G * math.cos(ph * DEG)) / DEG + P["kr"] * (aa - ab) + push[0]) * h
+            ph += wph * h
+            free = vm * (ph + P["camber"]) / R_WHEEL
+            z += ((wps - free) - abs(vm) * z / P["lr"]) * h
+            z = min(P["zmax"], max(-P["zmax"], z))
+            wps += (-P["kz"] * (aa + ab) - P["kp"] * z - P["dz"] * wps + push[2]) * h
+            ps += wps * h
+            continue
         v = nv
         over = v + om / P["deg_per_count"]
         zr = min(1.0, max(-1.0, zr + over * h / DT / P["rr_reach"]))
@@ -283,4 +335,6 @@ def step1(P: dict, s: dict, u: float, pwm_a: float, pwm_b: float, on: bool = Tru
         wps += (-P["kz"] * (aa + ab) - P["kp"] * z - P["dz"] * wps + push[2]) * h
         ps += wps * h
     s.update(th=th, om=om, v=v, ua=ua, x=x, ph=ph, wph=wph, ps=ps, wps=wps, sa=sa, sb=sb, z=z, zr=zr)
+    if play > 0.0:
+        s.update(vw=vw, gap=gap, side=side)
     return s

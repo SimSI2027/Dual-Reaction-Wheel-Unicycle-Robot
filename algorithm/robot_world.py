@@ -88,7 +88,7 @@ class World:
 
     def _imu(self) -> list[int]:
         s, n = self.s, self._draw()
-        now = (s["v"] + s["om"] / self.P["deg_per_count"], s["om"], s["wph"], s["wps"])       # the wheel over the floor, and the body's rates
+        now = (s.get("vw", s["v"]) + s["om"] / self.P["deg_per_count"], s["om"], s["wph"], s["wps"])       # the wheel over the floor, and the body's rates
         seen = {"roll": s["ph"] + self.balance[0], "pitch": s["th"] + self.balance[1],
                 "gyro_roll": s["wph"] * 16.4 + GYRO_NOISE[0] * n[0], "gyro_pitch": s["om"] * 16.4 + GYRO_NOISE[1] * n[1], "gyro_yaw": s["wps"] * 16.4 + GYRO_NOISE[2] * n[2]}
         out = old.raw_sensor(seen, *now, self.previous, n[3:6], self.axle, self.tilt, self.cross)

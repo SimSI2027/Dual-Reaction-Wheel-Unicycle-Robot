@@ -207,3 +207,17 @@ hand-set rules; every claim with a proof others can run. The algorithm itself is
   new is only that the algorithm's wheels stay calm for longer there. Left as it is, with the question open for the owner.
 - 01:38 **The proof runs in CI** (`75708c4`, the job "The algorithm's proof"): from a clean checkout on Linux, with another compiler, **20 PASS, 0 FAIL in 107 s**, the gains file byte for
   byte the same as the one generated here. An outside tester's first run has thus been made.
+- 01:42 **One model for both: play between motor and wheel.** Tried on the flown recordings first, the drive alone (`algorithm/play.py`): the encoder is on the motor; inside the play the motor
+  turns alone with its small share of the inertia, at an end it carries the robot. **No number fitted**: one count of play is the firmware's own belief of the tight belt, 14.6 ms the model
+  before's motor. FLOWN, windows no fit saw: the wheel's speed follows its command to **0.925 for 0.956 counts a tick**, better in each of the four sessions, the gain 0.023 to 0.040 in 19 of 20
+  redrawings; on the fit's own windows 0.893 for 0.924, all five sessions. Any play of 0.5 to 4 counts with a motor of 8 to 28 ms: 0.91 to 0.94.
+- 01:45 **The same play inside the simulated robot** (`model.with_play`, `step1`, `fly.py --world play`; `play.same()` holds the two against each other, 0 difference). The three old firmwares
+  on it, 48 robots: **2, 19, 17 % jagged seconds** (flown 9, 41, 25; without play 0, 4, 2): closer on each, half of the roughness. Other plays and motors: 2.9.4 stays at 1 to 3 %, 3.0.0 at 11
+  to 21, 3.1.1 at 10 to 30. Not polished: the two numbers stay as they came.
+- 01:50 **The final law on the play** (32 robots): standing and turning **20 % jagged under the old law (flight 8 flew 25), 0 % under the algorithm**; flips 2.5 and 0.1 a second; the body's
+  rate standing 2.4 and **3.4 °/s** (set 3: 2.8): the algorithm tips a little faster there; short drives 2.9 and 2.1. The day: 20 to 25 % and 0 %; whole 255 and 254 of 256; falls 1 and 2
+  (the eight, the spins); sprint 0.44 and 0.47 m/s; the eight 258 and 318°. The guard twice in 128 runs. The lab keeps the algorithm in 30 of 32 (set 3 in 26), lead 2.4 points, 3.2
+  scatters, no lab run fell.
+- 01:56 **The proof**: default 22 PASS (two more: the play on flown recordings, the play in the robot is that play; the quick drive's flights moved to `--full`); `--full` 28 PASS, 0 FAIL, 1
+  KNOWN FAIL. ALGORITHM.md: chapter 2 (the play's equations and its two numbers), chapter 3 rewritten ("the drive has no one time constant, because it has play"), chapter 10 (play and quick side
+  by side), chapter 11, objections 1 and 3, new objection 12. No firmware change: 3.2.0's sum is as it was.

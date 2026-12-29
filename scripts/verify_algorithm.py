@@ -290,14 +290,15 @@ def simulated(full: bool) -> None:
     drives without a fall and tips less front to back than the old law (set 1). On the model the project had before (the data pack's, whose drive answers in
     15 ms where the new one says 80) the algorithm tips faster than the old law, the old law takes the robot back (control.c: ALG_SHAKE_MOST), and nothing falls.
     Pass: no fall of the algorithm's 32 runs on the new model; a smaller median pitch rate than set 1 in standing; no fall of its 32 on the old model.
-    On the new model with the quick drive (model.quick: the variant that gives the flown jagged seconds) the algorithm has fewer jagged seconds than the
-    old law while standing and turning, and none of its 32 runs falls."""
+    On the new model with play in its drive (model.with_play) the algorithm has fewer jagged seconds than the old law while standing and turning, and
+    none of its 32 runs falls; --full: the same on the new model with a quick drive throughout (model.quick: the variant that gives the flown jagged
+    seconds in full)."""
     import fly
     import fwcore
     import patterns
     library = str(fwcore.build(FW / "build" / "model-verify"))
     table = {k: v for k, v in patterns.SETS.items() if "set 1" in k or "set 2" in k}
-    for kind in ("new", "quick", "old"):
+    for kind in ("new", "play", "old", "quick") if full else ("new", "play", "old"):
         rows = fly.fly(table, library, kind, 16)
         by = {name: [r for r in rows if r["pattern"] == name] for name in table}
         alg = [r for name, rs in by.items() if "set 2" in name for r in rs]
@@ -311,9 +312,10 @@ def simulated(full: bool) -> None:
             far = max(r["ends_m"] for r in alg if "stand" in r["pattern"])        # (a drive that the guard interrupted is not made again: only the standing runs are judged by where they end)
             check("SIMULATED, the new model: the algorithm stands and drives without a fall, tips less than the old law and stays at its place", not any(r["fell"] for r in alg) and r2 < r1 and far < 0.3,
                   text + stand + f"; the old law took it back {trips} times; old law's falls: {sum(r['fell'] for r in old)}; standing and turning under the algorithm ends {100 * far:.0f} cm from its place at most")
-        elif kind == "quick":
+        elif kind in ("play", "quick"):
             share = {("set 1" if "set 1" in k else "set 2"): 100.0 * sum(r.get("jagged", 0) for r in rs) / max(1, sum(r.get("stood", 0) for r in rs)) for k, rs in by.items() if "stand" in k}
-            check("SIMULATED, the new model with a quick drive (15 ms: the variant that gives the flown jagged seconds): the algorithm has fewer of them than the old law, and nothing falls",
+            check("SIMULATED, the new model with play between motor and wheel (one count; the motor alone 15 ms): the algorithm has fewer jagged seconds than the old law, and nothing falls" if kind == "play" else
+                  "SIMULATED, the new model with a quick drive throughout (15 ms: the variant that gives the flown jagged seconds in full): the algorithm has fewer of them than the old law, and nothing falls",
                   not any(r["fell"] for r in alg) and share["set 2"] < share["set 1"],
                   text + stand + f"; jagged standing seconds: set 1 {share['set 1']:.0f} %, set 2 {share['set 2']:.0f} %; the old law took it back {trips} times")
         else:
@@ -331,15 +333,19 @@ def simulated(full: bool) -> None:
               f"{len(rows)} lab runs, fell {fell}; the duel kept set 1 in {won.count(1)}, set 2 in {won.count(2)}, set 3 in {won.count(3)} of {len(pairs)}"
               + (f"; the winner's lead in units of its scatter: median {np.median(sure):.1f}, least {min(sure):.1f}" if sure else ""))
     got = {}
-    for kind in ("new", "old", "quick"):
-        got[kind] = quiet(fly.jagged, kind, 48 if kind == "quick" else 16, lambda *a, **k: None)
+    for kind in ("new", "old", "play", "quick"):
+        got[kind] = quiet(fly.jagged, kind, 16 if kind in ("new", "old") else 48, lambda *a, **k: None)
     flown = fly.FLOWN_JAGGED
     text = "; ".join(f"{v}: flown {flown[v]} %, new model {got['new'][v]['per_cent']:.0f} %, model before {got['old'][v]['per_cent']:.0f} %" for v in flown)
     order = lambda g: sorted(flown, key=lambda v: g[v]["per_cent"]) == sorted(flown, key=lambda v: flown[v])  # noqa: E731
     size = lambda g: all(0.5 * flown[v] <= g[v]["per_cent"] <= 2.0 * flown[v] for v in flown)  # noqa: E731
     check("SIMULATED against FLOWN: the model gives the jagged seconds of 2.9.4, 3.0.0 and 3.1.1 in the right order", order(got["new"]), text)
     check("... and in the right size (each within half to twice the flown share)", size(got["new"]), text + ". The new model is too calm, the one before too rough: docs/ALGORITHM.md, objection 3", known=True)
-    # The same model with the drive at 15 ms: what the fit of the recordings pays for it, and what it gives.
+    closer = all(abs(got["play"][v]["per_cent"] - flown[v]) < abs(got["new"][v]["per_cent"] - flown[v]) for v in flown)
+    check("... with play in its drive (no number fitted to this) the model comes closer to each of the three flown shares (48 robots a version)", closer,
+          "; ".join(f"{v}: flown {flown[v]} %, with play {got['play'][v]['per_cent']:.0f} %, without {got['new'][v]['per_cent']:.0f} %" for v in flown)
+          + f". The order is {'right' if order(got['play']) else 'not right (the two rough ones are a few points apart)'}; each within half to twice: {'yes' if size(got['play']) else 'no: about half of the roughness'}")
+    # The same model with the drive at 15 ms throughout: what the fit of the recordings pays for it, and what it gives.
     import fit
     import model
     w = fit.windows("test")
@@ -354,6 +360,22 @@ def simulated(full: bool) -> None:
           "No one time constant gives both: docs/ALGORITHM.md, chapter 3")
 
 
+def played() -> None:
+    """Claim: the drive has play between motor and wheel (docs/ALGORITHM.md, chapter 3): inside it the motor turns alone and quickly, beyond it it carries
+    the robot. Its two numbers are not fitted here (model.PLAY: the firmware's own belief of the tight belt; model.TAU_MOTOR: the model before F23).
+    Pass: in recordings no fit saw, the wheel's recorded speed follows its recorded command better with the play than without, in every session, and
+    with the windows drawn again 1,000 times in at least 39 of 40; and the play inside the simulated robot (model.step1) is the same play, line by line."""
+    import play
+    r = quiet(play.against, "test")
+    check("FLOWN: with play between motor and wheel (two numbers, neither fitted here) the recorded wheel follows its command better, in every session no fit saw",
+          all(b < a for a, b in r["sessions"].values()) and r["gain"][1] > 0,
+          f"{r['windows']} windows of 0.3 s at 200 rows a second; error {r['without']['all']:.3f} -> {r['with']['all']:.3f} counts a tick (standing {r['without']['standing']:.3f} -> {r['with']['standing']:.3f}, "
+          f"rolling {r['without']['rolling']:.3f} -> {r['with']['rolling']:.3f}); by session: " + "; ".join(f"{s} {a:.3f} -> {b:.3f}" for s, (a, b) in r["sessions"].items())
+          + f"; the gain {r['gain'][0]:.3f} is {r['gain'][1]:.3f} to {r['gain'][2]:.3f} in 19 of 20 redrawings. Small and sure")
+    d = play.same()
+    check("the play in the simulated robot is the play held against the recordings (model.step1 against play.sim, tick by tick)", d < 1e-9, f"largest difference {d:.1e} counts a tick over 2 s of pushing, reversing, resting and creeping")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--quick", action="store_true", help="without the fit and the simulated flights")
@@ -364,6 +386,8 @@ def main() -> int:
     if not args.quick:
         the_fit()
     unseen()
+    if not args.quick:
+        played()
     print("THE LAW (mathematics)")
     D = gains()
     stability(D)

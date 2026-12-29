@@ -23,6 +23,7 @@ yet.** What is a gamble is said in [chapter 11](#11-limits-and-what-is-a-gamble)
 | The model, its equations | [`algorithm/model.py`](../algorithm/model.py) |
 | Its numbers, each with its source | [`algorithm/params.json`](../algorithm/params.json), written by [`algorithm/fit.py`](../algorithm/fit.py) |
 | The test on flights no fit saw | [`algorithm/predict.py`](../algorithm/predict.py) |
+| The drive's play against the flown recordings | [`algorithm/play.py`](../algorithm/play.py) |
 | The law: gains, margins, rank | [`algorithm/law.py`](../algorithm/law.py) |
 | The planner's arithmetic | [`algorithm/planner.py`](../algorithm/planner.py) |
 | The firmware's numbers, generated | [`firmware/core/control_alg_gains.h`](../firmware/core/control_alg_gains.h), by [`algorithm/generate.py`](../algorithm/generate.py) |
@@ -60,6 +61,18 @@ u_a' = (u − u_a)/ta                      the driver's own short lag
 ```
 
 A wheel that stands sticks: it starts only when the command exceeds the static friction fs.
+
+**Play between motor and wheel** ([`model.with_play`](../algorithm/model.py), [`play.py`](../algorithm/play.py); chapter 3 says why). The encoder
+sits on the motor, and between motor and wheel are the belt and the gears. Inside their play g the motor turns alone, with its own small share s
+of the inertia, and the wheel coasts; at either end of the play both move as the one mass above:
+
+```
+inside the play, |g| < play/2:   v_m' = (kv u_a − v_m)/(s τ)      v_w' = −fc sign(v_w)/(1 − s)      g' = v_m − v_w
+at an end, pushing on it:        v_m = v_w = v, the equation above; meeting it, both take the speed s v_m + (1 − s) v_w
+```
+
+The body feels the wheel, not the motor (c v_w'). The simulated robot has the play; the law and the observer are computed without it, for a
+drive between the two (chapter 5).
 
 **Sideways** (an inverted pendulum pushed by the reaction wheels, and by the curve):
 
@@ -104,8 +117,9 @@ All of them, each with unit, source (measured, fitted, assumed) and spread: [`pa
 | w2, pitch's fall | 44.0 ± 0.6 /s² | FLOWN: 6 free falls after a stop, motors off |
 | w2r, roll's fall | 60.4 ± 1.9 /s² | FLOWN: 5 free falls sideways |
 | c, the wheel on the pitch | −4.91 ± 0.35 °/s² per count a tick a second | FLOWN: fitted with the recorded wheel as input; the lab's 4 known pushes alone give −5.33 |
-| kv, τ, the drive | 0.0101 counts a tick per PWM; **80 ms** | FLOWN: fitted on the 200-a-second black boxes. **Not the whole truth**: the robot's standing wants 15 ms (chapter 3) |
+| kv, τ, the drive | 0.0101 counts a tick per PWM; **80 ms** | FLOWN: fitted on the 200-a-second black boxes. **Not the whole truth**: inside the play the motor answers in 15 ms (chapter 3) |
 | fc, fs, friction | 62 and 120 counts a tick a second (489 and 950 PWM) | FLOWN: fitted; the unpowered wheel coasts down by 80; 950 PWM start it |
+| play; the motor's share s | 1.0 count at the encoder; 14.6 ms / 80 ms = 0.18 | **not fitted**: what the firmware itself believes of the tight belt (flights 6 to 8); the motor alone as the model before had it (bench, belt slack). FLOWN recordings fit better with them (chapter 3) |
 | kr, A − B on the roll | 0.733 ± 0.019 °/s² per unit/s² | FLOWN: the lab's known pushes 0.737, the recorded wheels 0.738, the falls 0.63 |
 | kz, A + B on the heading | 2.72 °/s² per unit/s² | FLOWN: fitted |
 | the patch: kp, zmax, lr, dz | 237, 0.76°, 1.9 mm, 1.0 /s | FLOWN: fitted on heading |
@@ -136,10 +150,10 @@ fit sees it.
 2. *Three old firmwares, flown on the model, shake in the right order and size* (flown: 2.9.4 9 %, 3.0.0 41 %, 3.1.1 25 % of the standing
    seconds were jagged). **The order: yes. The size: NO.** The new model gives 0, 4 and 2 %; the model before 37, 52 and 40 %. The new model is too
    calm in standing by a factor of about eight, the old one too rough by two to four. This is `verify_algorithm.py --full`'s KNOWN FAIL, and
-   objection 3 below. **With one number changed it passes**: see next.
+   objection 3 below. **With play in the drive it comes half-way, without a number fitted to it**: see next.
 
-**The largest single finding: the drive has no one time constant.** The fit says 80 ms; the model before said 15 ms. Each is right about
-something flown, and no single value is right about both (`model.quick`, `python algorithm/fly.py jagged --world quick`, in the proof):
+**The largest single finding: the drive has no one time constant, because it has play.** The fit says 80 ms; the model before said 15 ms. Each
+is right about something flown, and no single value is right about both:
 
 | What was flown | wants | how strongly |
 |---|---|---|
@@ -149,12 +163,24 @@ something flown, and no single value is right about both (`model.quick`, `python
 | The model before (identified on the bench, belt slack) | 15 ms | its own fit |
 | Unseen runs, 0.2 and 0.5 s ahead (criterion 1) | nothing | after 0.2 s the drive's error is 0.66 at 80 ms, 0.44 at 20, 0.53 at 15: all far below the model before's 2.0 |
 
-So with its drive at 15 ms, and nothing else changed, the same model **passes both things written down before the fit**: it still predicts
-unseen runs better than the model before on every axis, and it gives the three jagged shares in the right order and each within half to twice the
-flown one. The likely physics: in the small, quick movements of standing the motor works against the belt and the tyre's give, and answers fast; in
-a drive it moves the whole robot, and answers slowly. A model with two time constants would say that in one piece; this one has two faces instead:
-**the fitted model** (80 ms) and **the quick drive** (15 ms), and every simulated claim below is made on both. The law is computed for neither
-(chapter 5).
+**One piece of physics gives both: play between motor and wheel** (chapter 2). In the small, quick movements of standing the motor turns alone
+inside the play, and answers in 15 ms; in a drive it carries the robot, and answers in 80. Its two numbers were **not fitted tonight**: one count
+of play is what the firmware itself believes of the belt with the tension wheel on, and 14.6 ms is the model before's motor. What they give
+(`python algorithm/play.py`, `python algorithm/fly.py jagged --world play`; both in the proof):
+
+- **FLOWN**: in recordings no fit saw, the wheel's recorded speed follows its recorded command better with the play than without: the error is
+  0.925 for 0.956 counts a tick (standing 0.64 for 0.69, rolling 1.12 for 1.15), better in each of the four sessions, and with the windows drawn
+  again 1,000 times the gain is 0.023 to 0.040 in 19 of 20. Small and sure. (Any play from 0.5 to 4 counts with a motor of 8 to 28 ms is better
+  than none: 0.91 to 0.94.)
+- **SIMULATED against FLOWN**: the three old firmwares stand with 2, 19 and 17 % jagged seconds on it (flown 9, 41, 25; without play 0, 4, 2):
+  closer on each, about half of the roughness, the two rough ones in the right order by two points only.
+
+So the play is real and explains half; what the other half is, the recordings do not say (the belt's stretch, the tyre's stick and slip, the
+frame's ringing are not in the model). The drive made quick **throughout** (15 ms, [`model.quick`](../algorithm/model.py)) gives the roughness in
+full, right in order and size, and still predicts the unseen runs better than the model before on every axis; but it contradicts the recordings
+of drives (1.41 for 0.96), so it is a bracket, not a belief. **The model therefore has three faces, and every simulated claim below is made on
+each**: *fitted* (no play: too calm), *with play* (the one to believe: half of the roughness), *quick* (as rough as the robot). The law is
+computed for none of them alone (chapter 5).
 
 ## 4. The observer
 
@@ -207,8 +233,8 @@ Optimal state feedback (LQR), discrete, at 5 ms: among all linear feedbacks it i
 tolerances (Bryson's rule), with the observer's noise levels of chapter 4, are the only numbers of the law chosen by hand**: they say what is
 equally bad. Everything else follows from the model through one Riccati equation (`law.dlqr`).
 
-**Which drive the law is computed for.** The drive's time constant is 80 ms by this session's fit and 15 ms by the model before and by the
-robot's own standing (chapter 3): a factor of five. A law is not a prediction; it has to work on the robot that exists. So the feedback and the observer front to back are
+**Which drive the law is computed for.** The drive answers in 80 ms while it carries the robot and in 15 ms inside its play (chapter 3): a
+factor of five. A law is not a prediction; it has to work on the robot that exists. So the feedback and the observer front to back are
 computed for a drive whose time constant is the **geometric middle of the two, √(80 × 15) = 34 ms** (`law.design_model`; the friction is scaled so
 that it is the same in PWM), and then held against the fitted model and against every drive from 12 to 96 ms (chapter 7). Computed for 80 ms alone
 the law bears 5 ms of extra delay at the worst of those drives; computed for 15 ms alone it is unstable at 96; computed for the middle it bears 15 ms
@@ -361,8 +387,9 @@ an arc whose wheels are spent); it was not rebuilt. Ten spins stay out of reach,
 
 ## 10. Simulated: new beside 3.1.2
 
-SIMULATED, 32 robots each with every number up to 20 % off, the firmware's C code in the loop (`python algorithm/fly.py sets|day|lab`).
-"Old law" is 3.2.0 with set 1, which is 3.1.2's law. On the **new model**:
+SIMULATED, 32 robots each with every number up to 20 % off, the firmware's C code in the loop
+(`python algorithm/fly.py sets|day|lab --world new|play|quick|old`). "Old law" is 3.2.0 with set 1, which is 3.1.2's law. Four worlds: the new
+model as fitted, with play, with a quick drive (chapter 3), and the model before. On the **new model as fitted** (too calm):
 
 | | Old law, set 1 | Algorithm, set 2 |
 |---|---|---|
@@ -377,21 +404,26 @@ SIMULATED, 32 robots each with every number up to 20 % off, the firmware's C cod
 | Ten spins | 270 of 3,600° | 266 of 3,600° |
 | The day's eight patterns, 256 runs each: whole; falls | 253; 2 | 255; 1 |
 
-On the **new model with the quick drive** (15 ms: the variant that gives the flown jagged seconds, chapter 3; `--world quick`) the old law
-stands as the robot did on flight 8 (25 % jagged seconds flown), and the algorithm does not:
+On the **new model with play** (the one to believe) and **with the quick drive** (as rough as the robot), the old law stands about as the
+robot did on flight 8 (25 % jagged seconds flown), and the algorithm does not:
 
-| Quick drive | Old law, set 1 | Algorithm, set 2 (set 3) |
+| Old law, set 1 → algorithm, set 2 (set 3) | With play | Quick drive |
 |---|---|---|
-| Standing and turning: jagged seconds | 18 % | 3 % (1 %) |
-| Standing: the body's rate front to back | 4.3 °/s | 3.3 °/s (2.6) |
-| Standing: the drive's command flips | 1.6 a second | 0.1 a second (0.0) |
-| The day's patterns: jagged seconds | 12 to 25 % | 2 to 4 % |
-| Sprint: top speed | 0.44 m/s | 0.48 m/s |
-| Circles; fast eight: turned of 360° | 338°; 276° | 358°; 326° |
-| The day's eight patterns, 256 runs each: whole; falls | 250; 4 | 255; 1 |
-| The guard takes the robot back | | never in 128 runs of standing and short drives |
+| Standing and turning: jagged seconds | 20 % → 0 % (0 %) | 18 % → 3 % (1 %) |
+| Standing: the drive's command flips | 2.5 → 0.1 a second | 1.6 → 0.1 a second |
+| Standing: the body's rate front to back | **2.4 → 3.4 °/s (2.8)** | 4.3 → 3.3 °/s (2.6) |
+| Short drives: the body's rate | 2.9 → 2.1 °/s | 4.8 → 2.7 °/s |
+| The day's patterns: jagged seconds | 20 to 25 % → 0 % | 12 to 25 % → 2 to 4 % |
+| Sprint: top speed | 0.44 → 0.47 m/s | 0.44 → 0.48 m/s |
+| Circles; fast eight: turned of 360° | 351 → 358°; 258 → 318° | 338 → 358°; 276 → 326° |
+| The day's eight patterns, 256 runs each: whole; falls | 255 → 254; 1 → 2 | 250 → 255; 4 → 1 |
+| The guard takes the robot back, in 128 runs of standing and short drives | twice | never |
 
-**What made that possible is the design for the middle.** The law as first computed, for 80 ms alone, flown on the same quick drive: 23 % jagged
+With play the algorithm's command no longer flips, but **the body tips a little faster while it stands** (3.4 for 2.4 °/s; with the hum 2.8):
+perhaps because the old law's flipping command keeps the motor moving from end to end of the play, where the algorithm lets it rest inside (a
+guess: not shown). Its two falls there are one in the fast eight and one in the spins.
+
+**What made that possible is the design for the middle.** The law as first computed, for 80 ms alone, flown on the quick drive: 23 % jagged
 seconds (set 2) and 10 % (set 3) for the old law's 18, and the guard struck 104 times in 128 runs.
 
 On the **model before** (the pessimist's: the data pack's plant, whose standing wheel sticks and slips under every law tried, and which is itself
@@ -411,28 +443,29 @@ The falls there are in the eight and the spins (3 and 3 of 32 for the old law's 
 more than twice.
 
 **The lab** (the duel in pairs, 32 robots on each model): on the new model it keeps the algorithm in 29 of 32 (the hum's set 3 in 22, set 2 in 7)
-and the old law in 3, with a lead of 2.2 points in the middle (from −0.5 to 4.5), 3.0 scatters; it takes about 4 minutes. With the quick drive
-it keeps the algorithm in 29 of 32 too (set 3 in 19, set 2 in 10), with a lead of 1.6 points in the middle, 1.6 scatters, and one lab run of 64
-fell. On the model before
+and the old law in 3, with a lead of 2.2 points in the middle (from −0.5 to 4.5), 3.0 scatters; it takes about 4 minutes. **With play it keeps
+the algorithm in 30 of 32** (set 3 in 26, set 2 in 4), with a lead of 2.4 points in the middle (from −0.8 to 5.2), 3.2 scatters. With the quick
+drive it keeps the algorithm in 29 of 32 (set 3 in 19, set 2 in 10), with a lead of 1.6 points, 1.6 scatters, and one lab run of 64 fell. On the
+model before
 the guard strikes 73 times in the pairs, the algorithm is mostly dropped in the first pairs and **27 of 32 keep set 1** (4 keep set 2, 1 set 3, with
-a lead of at most 2.8 points), in a minute and a half. No lab run fell on those two models (128 runs with the tuning).
+a lead of at most 2.8 points), in a minute and a half. No lab run fell on the other three worlds (192 runs with the tuning).
 
 ## 11. Limits, and what is a gamble
 
 - **Nothing here has flown.** Every figure of chapters 7 and 10 is mathematics or simulation.
-- **The gamble is what the model leaves out, and the drive is the known part of it.** The drive has no one time constant (chapter 3). The law is
-  computed for the middle and is **stable** for every drive from 12 to 96 ms with 15 ms of delay to spare (chapter 7), and SIMULATED it stands far
-  more quietly than the old law on both faces of the new model: the fitted one and the quick drive, which is the one that stands as the robot did.
-  On the third world, the model before, it is no better than the old law and falls more often in the eight and the spins (chapter 10). That world
-  is too rough for the robot (37, 52, 40 % for 9, 41, 25), but it has what the new model has not: the belt's slack, and a floor that holds the
-  standing wheel. If the robot's roughness comes from those, the algorithm's gain is smaller than simulated. The firmware does not bet the robot
-  on any of it: set 1 is what it starts with, the lab holds the algorithm against it in pairs, and the guard takes the robot back within a quarter
-  of a second of shaking.
-- **The fitted model does not reproduce the jagged seconds** (chapter 3): it is too calm, so its "1 % jagged" is not a prediction for the floor.
-  The quick drive reproduces them with one number chosen for that purpose (15 ms, which is also the model before's): three flown shares against
-  one number is thin evidence, and what truly makes the standing rough (the belt, the tyre's stick and slip, the frame's ringing) may be something
-  a quick drive only imitates. The prediction for the floor is therefore a range: the algorithm's jagged seconds are 1 to 4 % where the old law has
-  4 to 25 %, if either face of the new model is the robot.
+- **The gamble is what the model leaves out.** The drive's play is in it now and explains half of the robot's roughness (chapter 3); the other
+  half is unexplained. The law is computed for a drive between the play's two speeds and is **stable** for every drive from 12 to 96 ms with 15 ms
+  of delay to spare (chapter 7), and SIMULATED it stands far more quietly than the old law on all three faces of the new model: fitted, with play,
+  and with the quick drive that is as rough as the robot. On the fourth world, the model before, it is no better than the old law and falls more
+  often in the eight and the spins (chapter 10). That world is too rough for the robot (37, 52, 40 % for 9, 41, 25), but it has what the new model
+  has not: a floor that holds the standing wheel. If the missing half of the roughness comes from that, the algorithm's gain is smaller than
+  simulated. The firmware does not bet the robot on any of it: set 1 is what it starts with, the lab holds the algorithm against it in pairs, and
+  the guard takes the robot back within a quarter of a second of shaking.
+- **No face of the model is the robot's roughness from first principles.** Fitted: too calm (0, 4, 2 % for 9, 41, 25). With play, nothing
+  fitted to it: half (2, 19, 17). Quick throughout: all of it (14, 28, 22), with one number chosen for that purpose and against the recordings
+  of drives. Three flown shares are thin evidence for any of it. The prediction for the floor is therefore a range: under the algorithm 0 to 4 %
+  of the standing seconds are jagged where the old law has 4 to 25 %, if any face of the new model is the robot; and with play the body tips
+  somewhat faster while it stands (3.4 for 2.4 °/s), which the owner may see as a slow rocking where the old law buzzed.
 - **The heading is not under the new law.** Turns, arcs and spins are planned and held by 3.1.2's rules; the algorithm does the standing, the
   driving and the lean that a curve asks for. The rank result (chapter 6) says why a full law for the heading needs a planner, not a feedback.
 - **A grabbed or lifted robot is seen later under the algorithm.** SIMULATED (`fault_campaign.py`, a test build with the algorithm as the set
@@ -454,8 +487,9 @@ a lead of at most 2.8 points), in a minute and a half. No lab run fell on those 
    about more than this document first allowed. The first answer here was that three FLOWN comparisons favour 80 ms (black boxes 0.92 against
    1.87 counts a tick; unseen runs 0.66 against 1.97; the lab's pushes 1.49 against 2.09). Those compared two whole models. With the time constant
    alone changed inside the new model, the black boxes still prefer 55 to 110 ms (0.96 against 1.41 at 15 ms), the pushes 50 to 60 ms, the unseen
-   runs nothing, and **the jagged seconds of three flown firmwares want 15 ms** (chapter 3). **Answer: both are flown facts, so the law must not
-   depend on either.** The first law of this session was computed for 80 ms and was stable at 15 ms only without any extra delay. It is
+   runs nothing, and **the jagged seconds of three flown firmwares want 15 ms** (chapter 3). **Answer: both are right, each about its own
+   movement: the motor answers in 15 ms inside the play and in 80 ms beyond it. With the data pack's 15 ms and the firmware's one count of play
+   the flown recordings fit better than with either number alone, and the law must not depend on which of the two it meets.** The first law of this session was computed for 80 ms and was stable at 15 ms only without any extra delay. It is
    now computed for the geometric middle (34 ms) and bears 15 ms more delay on every drive from 12 to 96 ms (the proof's own check). What
    stability does not give is smoothness on the old model (chapter 10). Hence still the guard, the lab in pairs, and set 1 after switch-on.
 2. **"A model that predicts better need not control better: prediction 0.5 s ahead of a falling axis is noise."** True, and said in chapter 3:
@@ -463,9 +497,10 @@ a lead of at most 2.8 points), in a minute and a half. No lab run fell on those 
    sums) and on the free falls, which measure w2 and w2r directly.
 3. **"It cannot even reproduce the jagged seconds it is meant to cure."** Correct for the fitted model: the order is right, the size is not (0,
    4, 2 % for flown 9, 41, 25 %); that stays the proof script's KNOWN FAIL. Tried first: more sticking (no), half the friction (1, 36, 40 %), a
-   slower driver (0, 19, 5 %). Found late in the night: **the drive at 15 ms** gives 14, 28, 22 %, right in order and size, at the price of the
-   black boxes (1.41 for 0.96). **Answer: one face of the model can, the other cannot, and the algorithm is flown on both** (chapter 10); the lab on
-   the floor decides.
+   slower driver (0, 19, 5 %). Found late in the night: the drive at 15 ms throughout gives 14, 28, 22 %, at the price of the black boxes (1.41
+   for 0.96); and **play between motor and wheel**, with two numbers taken from elsewhere, gives 2, 19, 17 % and fits the black boxes better
+   (0.925). **Answer: half of the roughness is explained, by physics that the recordings confirm; the algorithm is flown on every face of the
+   model** (chapter 10), and the lab on the floor decides.
 4. **"The two-body algebra says the lean loads the motor; you left that out."** Fitted, it came out with the wrong sign, and every positive value
    makes the black boxes fit worse (0.92 at zero, 0.98 at 5, 1.04 at 10, 1.26 at 35). Possibly each window's own balance offset hides it. Left at
    zero, marked "assumed" in `params.json`; the law was checked stable with it at 5, 10, 20 and 35.
@@ -491,7 +526,7 @@ a lead of at most 2.8 points), in a minute and a half. No lab run fell on those 
    geometric middle was taken as the rule (equally far from both in ratio), not searched for; a scan from 20 to 65 ms afterwards showed that any
    design from 25 to 45 ms bears the same 15 ms. SIMULATED, the middle law flies the new model as well as the 80 ms law did (falls 1 in 256
    for 0) and the old model less roughly (27 to 35 % jagged seconds for 35 to 51 %), though with more falls there (8 for 5). **And on the quick
-   drive, the face of the model that stands as the robot did, it is the difference between an algorithm that works and one that does not**:
+   drive, the face of the model that is as rough as the robot, it is the difference between an algorithm that works and one that does not**:
    1 to 3 % jagged seconds and no guard strike, where the 80 ms law has 10 to 23 % and 104 strikes in 128 runs (the old law: 18 to 23 %).
 11. **"A number typed by hand got in after all."** It did: the place's limit, 300 counts, typed. It was found by a number that looked wrong: one
    simulated run of fast turns did not end, and its robot stood 1.5 m from its place, rolling at 2 cm a second. Past the limit the command had
@@ -499,6 +534,13 @@ a lead of at most 2.8 points), in a minute and a half. No lab run fell on those 
    computed (chapter 5) and the proof checks that the settled command beats the friction with 20 % to spare; after it no simulated robot ends more
    than 12 cm from its place in standing and turning, and the four runs of fast turns that did not end, end. What is still chosen by hand: the
    tolerances, the observer's noise levels, and the guard's limits (from flown data, chapter 9).
+
+12. **"One count of play and 14.6 ms: convenient numbers."** Neither was chosen tonight: one count is the belief the firmware has flown with
+    since flight 6 (page 6 of its settings, told by hand then, its own since 3.0.0), 14.6 ms is the data pack's motor. Other values, SIMULATED
+    (32 or 48 robots a version, flown 9, 41, 25 %): play of 0.5, 2 and 4 counts gives 2, 17, 21; 1, 12, 21; 1, 21, 30 %; a motor 0.6, 1.6 and 2.4 times
+    as heavy 2, 19, 30; 2, 18, 11; 3, 17, 10 %. FLOWN, the recordings' error: 0.91 to 0.94 for all of these, 0.956 without play. **Answer: every
+    play tried is better than none on flown data, and none gives more than about half of the roughness; 2.9.4's 9 % stays unexplained (1 to 3 %
+    in every variant).** A fit of the play itself is left to the data of flight 9's lab.
 
 ## 13. Ideas from other projects
 
