@@ -9,11 +9,11 @@ Each shove gives the body so many deg/s of tipping over 0.1 s, sideways or front
 from __future__ import annotations
 
 import argparse
-import multiprocessing
 
 import bench
 import build
 import numpy as np
+import workers
 from bench import C
 
 SIZES = (20, 30, 40, 50, 60, 70, 80, 100)
@@ -50,7 +50,7 @@ def main() -> int:
     args = ap.parse_args()
     library = str(build.library(args.name))
     print("of 100 shoves (both ways): fell / guard took over\nworld set axis   " + "".join(f"{s:>10}" for s in SIZES) + "   deg/s")
-    with multiprocessing.Pool(args.jobs) as pool:
+    with workers.Pool(args.jobs) as pool:
         for kind in args.worlds.split(","):
             for hold in args.sets.split(","):
                 made = pool.map(one, [(library, kind, i, int(hold)) for i in range(1, args.robots + 1)])

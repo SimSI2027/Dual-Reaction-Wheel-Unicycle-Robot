@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import multiprocessing
 import time
 from pathlib import Path
 
@@ -31,6 +30,7 @@ import numpy as np
 
 import bench
 import build
+import workers                         # (algorithm/: bench has put it on the path)
 from bench import BACK, C, DT, FORWARD, M, RELEASED
 
 FLAG_TURNING, FLAG_HOMING = 32, 16384
@@ -203,7 +203,7 @@ def measure(library: str, kind: str, hold: int, robots: int, first: int = 1, tur
     tasks = [(library, kind, first + i, hold, turn, drive, off) for i in range(robots)]
     if pool is not None:
         return pool.map(fly, tasks, chunksize=2)
-    with multiprocessing.Pool() as own:
+    with workers.Pool() as own:
         return own.map(fly, tasks, chunksize=2)
 
 
@@ -220,7 +220,7 @@ def main() -> int:
     args = ap.parse_args()
     turn, drive = (int(x) for x in args.laws.split(","))
     out = {}
-    with multiprocessing.Pool() as pool:
+    with workers.Pool() as pool:
         for kind in bench.WORLDS if args.all else (args.world,):
             for hold in (int(x) for x in args.sets.split(",")):
                 began = time.time()

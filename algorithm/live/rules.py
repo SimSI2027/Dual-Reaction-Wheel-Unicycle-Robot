@@ -11,11 +11,11 @@ taken out here: refused() counts how often it struck.
 from __future__ import annotations
 
 import argparse
-import multiprocessing
 from concurrent.futures import ThreadPoolExecutor
 
 import build
 import response
+import workers
 
 BIG = "1.0e6f"
 TRIALS = {
@@ -51,7 +51,7 @@ def main() -> int:
     trials = [(i, name, defines) for i, (name, defines) in enumerate(TRIALS.items()) if not args.only or args.only in name or i == 0]
     with ThreadPoolExecutor(6) as builders:
         made = list(builders.map(lambda t: str(build.build(f"live-rule-{t[0]}", *t[2])), trials))
-    with multiprocessing.Pool() as pool:
+    with workers.Pool() as pool:
         for (_, name, _), library in zip(trials, made):
             for kind in args.worlds.split(","):
                 for hold in (int(x) for x in args.sets.split(",")):

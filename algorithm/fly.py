@@ -14,7 +14,6 @@ A run is measured as f20.py measures one (the same code where it can be): whole 
 from __future__ import annotations
 
 import argparse
-import multiprocessing
 import os
 import sys
 import time
@@ -33,6 +32,7 @@ import monte_carlo  # noqa: E402
 import motion  # noqa: E402
 import robot_world as new_world  # noqa: E402
 import standing  # noqa: E402
+import workers  # noqa: E402
 from monte_carlo import fwcore, scenario  # noqa: E402
 
 GO, M, DT = motion.GO, motion.M, 0.005
@@ -169,7 +169,7 @@ def one(task: tuple) -> dict:
 def fly(patterns: dict, library: str, kind: str = "new", runs: int = 16, first: int = 7000, off: float = 0.2, told: int | None = None) -> list[dict]:
     late = delay_budget.budget()["expected_us"] / 1000
     tasks = [(name, steps, first + n, late, kind, off, told) for name, steps in patterns.items() for n in range(runs)]
-    with multiprocessing.Pool(initializer=delay_proof.prepare, initargs=(library, monte_carlo.SLACK)) as pool:
+    with workers.Pool(initializer=delay_proof.prepare, initargs=(library, monte_carlo.SLACK)) as pool:
         return pool.map(one, tasks, chunksize=1)
 
 
