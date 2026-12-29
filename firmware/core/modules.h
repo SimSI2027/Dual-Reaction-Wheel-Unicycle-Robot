@@ -112,6 +112,9 @@ bool control_arcs(void);                          /* 3.1.0: an arc is under way:
 bool control_hold_choose(uint8_t set);            /* 3.1.0, command 67 01 SS: the set of the standing wheel's hold, 0 to HOLD_SETS - 1; RAM */
 uint8_t control_hold(void);
 bool control_alg_failed(void);                     /* 3.2.0: once after the old law had to take the robot back from the algorithm */
+bool control_tune(uint8_t which, uint8_t per_cent); /* 3.2.0, command 68 NN VV: number NN (0 firm, 1 hold, 2 side, 3 hum) of the algorithm at VV per cent of the computed value, 70 to 130; RAM */
+bool control_lab_on(void);
+bool control_alg_locked(void);                     /* ... and it did so often in this run that the old law keeps the robot until the run ends */
 enum { LAB_END = 0, LAB_ALL = 1, LAB_PUSHES = 2, LAB_SETS = 3, LAB_ORDERS = 4 };
 bool control_arc_radius(uint8_t cm);              /* 3.1.0, command 67 02 RR: the radius of the arcs to come, 12 to 60 cm, 0: the turning law's; 45 and wider at any time, a tighter one only after the one before held */
 bool control_lab(uint8_t program);                /* 3.1.0, command 67 00 PP: the lab: 0 ends it, 1 the sets and the pushes, 2 the pushes and the random orders, 3 the sets alone, 4 the random orders alone; false = not now */

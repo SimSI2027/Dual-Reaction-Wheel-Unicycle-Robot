@@ -601,7 +601,6 @@ static struct {
     bool  alg_pitch, alg_roll;     /* 3.2.0: the algorithm commanded the drive, A - B, in the tick before */
     uint8_t alg_bad;               /* 3.2.0: ticks for which the old law has the robot back after the algorithm let it lean too far or shake */
     uint8_t alg_trips;             /* ... how often in this run: after ALG_TRIPS the old law keeps it */
-    float alg_shake, alg_sway;     /* ... the size of the body's rate front to back and sideways, deg/s, smoothed over a quarter of a second */
     bool  alg_failed;              /* ... and that this happened since it was last asked (the lab drops the set) */
     int   catching;                /* 2.4.0: ticks of the catch that are left */
     uint8_t swept;                 /* ticks for which SF-21 still waits */
@@ -1752,7 +1751,6 @@ static const hold_t HOLDS[HOLD_SETS] = {
 #ifndef ALG_SHAKE_MOST
 #define ALG_SHAKE_MOST    12.0f       /* deg/s: the size of the body's rate, front to back or sideways, over a quarter of a second: beyond, the same (it stands at 3 to 6, sprints at 10 to 15) */
 #endif
-#define ALG_SHAKE_SHARE   0.02f
 #define ALG_TRIPS         3u          /* so often in one run, and the old law keeps the robot until the run ends */
 #define HUM_PWM           400.0f
 #define HUM_BELOW         3.0f        /* counts a tick of the motor */
@@ -1773,6 +1771,14 @@ static void hold_init(void)
 uint8_t control_hold(void) { return grip.set; }
 static bool control_alg(void) { return HOLDS[grip.set].alg; }
 bool control_alg_failed(void) { const bool it = c.alg_failed; c.alg_failed = false; return it; } /* once: the old law had to take the robot back from the algorithm */
+bool control_lab_on(void) { return lab_on(); }
+bool control_tune(uint8_t which, uint8_t per_cent) /* command 68: one of the algorithm's numbers, in per cent of the computed one; told once (note 28) */
+{
+    if (!alg_tune(which, per_cent)) { return false; }
+    c.note = NOTE_TUNE; c.note_a = (float)which; c.note_b = (float)per_cent;
+    return true;
+}
+bool control_alg_locked(void) { return c.alg_trips >= ALG_TRIPS; } /* ... so often in this run that it keeps it */
 
 bool control_hold_choose(uint8_t set)
 {
@@ -1985,19 +1991,16 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
         bool on = hs->alg && may && c.alg_bad == 0u && c.alg_trips < ALG_TRIPS;
         if (on && !c.alg_pitch) { alg_pitch_from(pitch, c.pitch_trim + c.hold_pitch); }
         const float asks = alg_pitch(pitch, v->att->pitch_rate, v->drive, c.speed, c.plan_acc, c.position, limit);
-        c.alg_shake += ALG_SHAKE_SHARE * (fabsf(v->att->pitch_rate) - c.alg_shake);
-        c.alg_sway += ALG_SHAKE_SHARE * (fabsf(v->roll_rate) - c.alg_sway);
-        if (on && c.alg_pitch && (fabsf(pitch - alg_pitch_zero()) > ALG_LEAN_MOST || c.alg_shake > ALG_SHAKE_MOST || c.alg_sway > ALG_SHAKE_MOST)) {
+        const bool shakes = alg_shakes(v->att->pitch_rate, v->roll_rate, ALG_SHAKE_MOST);
+        if (on && c.alg_pitch && (shakes || fabsf(pitch - alg_pitch_zero()) > ALG_LEAN_MOST)) {
             on = false; c.alg_bad = ALG_BACK; c.alg_failed = true; c.alg_trips++;
-            c.note = NOTE_ALG; c.note_a = 10.0f * c.alg_shake; c.note_b = 10.0f * c.alg_sway;
+            c.note = NOTE_ALG; c.note_a = 10.0f * alg_shake(0); c.note_b = 10.0f * alg_shake(1);
         }
         if (on) {
             c.drive = asks;
-#ifndef ALG_NO_SYNC
             c.pitch_past[0] = asks - steady - rolling; /* what the old law's prediction counts on is what the motor got: it can take over in any tick */
             c.kick_tick = 0;
             c.more_stuck = 0.0f;
-#endif
         }
         c.alg_pitch = on;
     }

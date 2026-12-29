@@ -32,7 +32,7 @@ TOLERANCES = {
     "pitch_rate": 6.0,     # deg/s
     "speed": 4.0,          # counts a tick beside the plan (5 cm/s)
     "place": 150.0,        # counts beside its place (1 cm)
-    "drive": 500.0,        # PWM
+    "drive": 300.0,        # PWM
     # sideways
     "roll": 0.5,           # deg
     "roll_rate": 40.0,     # deg/s
@@ -286,17 +286,44 @@ def gain_margin(d: dict) -> tuple[float, float]:
 
 
 def steerable(P: dict, v0: float, tyre=None) -> dict:
-    """Rank of the controllability matrix of the sideways-and-round part (9 states with the tyre, 8 without), and of what is asked of it."""
+    """Can the two wheel pairs take the sideways-and-round part anywhere? Hautus's test: the part is controllable if and only if [A - sI, B] has full
+    rank at every eigenvalue s of A. Rows and columns are first brought to like sizes, so that the rank is no accident of units. Where a rank is
+    missing, the left null vector q (q A = s q, q B = 0) names what no command can change: q . x keeps its value (s = 0) for ever.
+    v0 in counts a tick. Returns the states, the rank, and for each missing direction its eigenvalue and q over the states."""
     names = SIDE if (abs(v0) >= 1.0 if tyre is None else tyre) else SIDE[:-1]
     A, B = part(P, names, [1, 2], v0, tyre)
     n = len(names)
-    scale = np.diag([1 / max(1e-9, np.abs(A[j]).max(), np.abs(B[j]).max()) for j in range(n)])       # rows in like units, so that the rank is no accident of units
-    As, Bs = scale @ A @ np.linalg.inv(scale), scale @ B
-    blocks = [Bs]
-    for _ in range(n - 1):
-        blocks.append(As @ blocks[-1])
-    sv = np.linalg.svd(np.hstack(blocks), compute_uv=False)
-    return {"states": n, "rank": int(np.sum(sv > 1e-9 * sv[0])), "singular": [float(x) for x in sv]}
+    lost = []
+    seen = []
+    for lam in np.linalg.eigvals(A):
+        if any(abs(lam - t) < 1e-6 * max(1.0, abs(lam)) for t in seen):
+            continue
+        seen.append(lam)
+        H = np.hstack([A - lam * np.eye(n), B]).astype(complex)
+        rows = 1 / np.maximum(1e-12, np.abs(H).max(axis=1))
+        Hs = rows[:, None] * H
+        Hs = Hs / np.maximum(1e-12, np.abs(Hs).max(axis=0))[None, :]
+        u, sv, _ = np.linalg.svd(Hs)
+        for j in range(n):
+            if sv[j] < 1e-8 * sv[0]:
+                q = np.real(u[:, j].conj() * rows)
+                q = q / q[np.argmax(np.abs(q))]
+                lost.append({"eigenvalue": complex(lam), "q": {k: float(x) for k, x in zip(names, q) if abs(x) > 1e-9}})
+    return {"states": n, "rank": n - len(lost), "lost": lost}
+
+
+def tie(P: dict, speed: float) -> dict:
+    """What a linear tyre ties together at a constant speed (m/s), from the equations by hand (docs/ALGORITHM.md has the derivation), with the tyre's
+    patch at rest in itself (z' = 0): this sum never changes, whatever the wheels do,
+
+        turn rate + kz (A + B) + [k (1 - v2/(g r)) + dz] heading - (k v / (r w2r)) (roll rate - kr (A - B)),      k = kp lr / |v|
+
+    so with the robot standing upright before and after, a degree of heading costs `common_per_deg` units of A + B, or `opposed_per_deg` of A - B."""
+    v = speed
+    k = P["kp"] * P["lr"] / max(1e-9, abs(v))
+    heading = k * (1 - v * v / (model.G * model.R_WHEEL)) + P["dz"]
+    lean = k * v / (model.R_WHEEL * P["w2r"])
+    return {"heading": heading, "common_per_deg": heading / P["kz"], "opposed_per_deg": heading / (lean * P["kr"]) if lean else float("inf"), "roll_rate": -lean, "opposed": lean * P["kr"], "common": P["kz"]}
 
 
 def design_all(P: dict | None = None, tol: dict = TOLERANCES) -> dict:
@@ -335,9 +362,12 @@ class Reference:
     def reset(self):
         self.xp, self.u1, self.g = np.zeros(6), 0.0, self.k["friction"]
         self.xr, self.h = np.zeros(5), [0.0] * ROLL_DELAY
+        self.seen_p = self.seen_r = False
 
     def pitch(self, y_th, y_om, y_v, v_ref, a_ref, place, limit):
         d, k = self.D["pitch"], self.k
+        if not self.seen_p:                              # the first tick of a run: the estimate begins at what the sensors say
+            self.xp[:3], self.seen_p = [y_th, y_om, y_v], True
         e = np.array([y_th - self.xp[0] - self.xp[5], y_om - self.xp[1], y_v - self.xp[2]])
         xc = self.xp + d["M"] @ e
         K = d["K"][0]
@@ -361,6 +391,8 @@ class Reference:
 
     def roll(self, y_ph, y_om, y_d, lean_ref, apart, limit):
         d = self.D["roll"]
+        if not self.seen_r:
+            self.xr[:3], self.seen_r = [y_ph, y_om, y_d], True
         e = np.array([y_ph - self.xr[0] - self.xr[4], y_om - self.xr[1], y_d - self.xr[2]])
         xc = self.xr + d["M"] @ e
         K = d["K"][0]

@@ -164,7 +164,7 @@ def main() -> int:
         jagged(args.world, args.runs)
     else:
         import patterns
-        library = str(fwcore.build(fwcore.FW / "build" / "model-f23"))
+        library = str(fwcore.build(fwcore.FW / "build" / os.environ.get("FLY_BUILD", "model-f23")))
         table = {"day": patterns.DAY, "sets": patterns.SETS, "lab": patterns.LAB}[args.what]
         table = {k: v for k, v in table.items() if not args.only or any(x in k for x in args.only)}
         rows = fly(table, library, args.world, args.runs, args.first, args.off)

@@ -1,0 +1,324 @@
+# Copyright (c) 2026 ED. MIT licence, see LICENSE.
+# SPDX-License-Identifier: MIT
+"""The algorithm's proof, one command. Nothing here touches a robot; it reads recordings, computes, compiles the firmware's C for this PC, and simulates.
+
+    python scripts/verify_algorithm.py            # about 5 minutes
+    python scripts/verify_algorithm.py --quick    # without the fit and the simulated flights: under a minute
+    python scripts/verify_algorithm.py --full     # also the simulated lab and the jagged seconds of three old versions: about 15 minutes
+
+Each line is one claim of docs/ALGORITHM.md and says PASS or FAIL with the numbers it was judged by. What counts as a pass stands in this file, next to
+the check, and was written before the check was run. One check is expected to fail and says so (KNOWN FAIL): the model does not give the size of the
+jagged seconds of the flown versions; docs/ALGORITHM.md, objection 3. The exit status is 0 if nothing else failed.
+
+Needs the tools of requirements-tools.txt (numpy, scipy, ziglang or another C compiler).
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import ctypes
+import io
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+FW = ROOT / "firmware"
+sys.path[:0] = [str(ROOT / "algorithm"), str(FW / "scripts"), str(FW / "tests" / "model")]
+
+import numpy as np  # noqa: E402
+
+RESULTS: list[tuple[str, str, str]] = []
+
+
+def say(verdict: str, name: str, detail: str) -> None:
+    RESULTS.append((verdict, name, detail))
+    print(f"{verdict:10s} {name}\n           {detail}", flush=True)
+
+
+def check(name: str, passed: bool, detail: str, known: bool = False) -> bool:
+    say("PASS" if passed else "KNOWN FAIL" if known else "FAIL", name, detail)
+    return passed
+
+
+def quiet(function, *args, **kwargs):
+    """What a study prints is its own; here only its result counts."""
+    with contextlib.redirect_stdout(io.StringIO()):
+        return function(*args, **kwargs)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+def the_fit() -> None:
+    """Claim: the model's numbers in algorithm/params.json are what the fit gives from the recordings of the data pack (flights 6 to 8, the fit's part).
+    Pass: no number moves by more than 2 %."""
+    import fit
+    import model
+    P, _ = quiet(fit.fit_all, say=lambda *a, **k: None)
+    old = model.load()
+    moved = {k: (round(old[k], 4), round(v, 4)) for k, v in P.items() if k in old and abs(v - old[k]) > 0.02 * max(abs(old[k]), 1e-9)}
+    check("the model's numbers are what the recordings give (fitted again, here, now)", not moved,
+          f"{len([k for k in P if k in old])} numbers fitted again; moved by more than 2 %: {moved or 'none'}")
+
+
+def unseen() -> None:
+    """Claim: the model predicts stretches of runs that no fit saw better than the model the project had (the data pack's), on every axis, 0.2 s and 0.5 s ahead.
+    Pass: the median error is smaller on each of the six axes at both horizons (the owner's criterion, written down before the fit: docs/firmware/F23-LOG.md)."""
+    import predict
+    r = quiet(predict.table, "test", None, lambda *a, **k: None)
+    better = r["better"]
+    all_ = r["all"]
+    rows = "; ".join(f"{axis} {all_[chr(116) + 'oday' + chr(39) + 's'][40][j]:.2f}>{all_['new'][40][j]:.2f} and {all_[chr(116) + 'oday' + chr(39) + 's'][100][j]:.2f}>{all_['new'][100][j]:.2f}"
+                     for j, axis in enumerate(predict.AXES))
+    check("it predicts flights it never saw better than the model before it, on every axis (flown data)", all(all(v) for v in better.values()),
+          f"{all_['stretches']} stretches; median error, before>new, after 0.2 s and after 0.5 s: {rows}")
+    per = []
+    for name, g in r.items():
+        if name in ("all", "better"):
+            continue
+        worse = [predict.AXES[j] + f" at {a / 200:.1f} s" for a in (40, 100) for j in range(6) if g["new"][a][j] >= g["today's"][a][j]]
+        per.append(f"{name}: {g['stretches']} stretches, worse on {worse or 'nothing'}")
+    say("INFO", "the same, flight by flight", "; ".join(per))
+
+
+def gains() -> dict:
+    """Claim: every number of firmware/core/control_alg_gains.h is computed from the model, none set by hand.
+    Pass: the file is, byte for byte, what algorithm/generate.py writes now; and each integer in it, read from the C file itself, is the computed number
+    to within one step of its own fixed-point scale."""
+    import generate
+    import law
+    import model
+    text, tables = generate.tables()
+    header = generate.OUT.read_text(encoding="utf-8")
+    check("the firmware's gains file is what the model gives (generated again, compared byte for byte)", header == text, f"{generate.OUT.name}: {len(header.splitlines())} lines")
+    D, k = law.design_all(model.load()), law.constants(model.load())
+    want = {"ALG_P_M": D["pitch"]["M"], "ALG_P_A": D["pitch"]["Ao"], "ALG_P_B": D["pitch"]["Bo"][:, 0], "ALG_P_K": D["pitch"]["K"][0],
+            "ALG_R_M": D["roll"]["M"], "ALG_R_A": D["roll"]["Ao"], "ALG_R_B": D["roll"]["Bo"].T, "ALG_R_K": D["roll"]["K"][0],
+            "ALG_LEAN_PER_ACC": k["lean_per_acc"], "ALG_PWM_PER_SPEED": k["pwm_per_speed"], "ALG_PWM_PER_ACC": k["pwm_per_acc"], "ALG_FRICTION": k["friction"],
+            "ALG_CURVE": k["curve"], "ALG_HUM": k["hum"]}
+    shifts = {m.group(1): int(m.group(2)) for m in re.finditer(r"#define (ALG_\w+)_SH (\d+)", header)}
+    count, worst, worst_name = 0, 0.0, ""
+    for name, value in want.items():
+        body = re.search(rf"\b{name}(?:\[\d+\])*\s*=\s*\{{(.*?)\}};", header, re.S)
+        got = [int(x) for x in re.findall(r"-?\d+", body.group(1))] if body else [int(re.search(rf"#define {name} \(\(int32_t\)(-?\d+)\)", header).group(1))]
+        flat = np.atleast_1d(np.asarray(value, float)).ravel()
+        shift = shifts.get(name, shifts.get({"ALG_P_B": "ALG_P_A", "ALG_R_B": "ALG_R_A"}.get(name, name)))
+        if len(got) != len(flat):
+            check(f"{name}: as many numbers as the mathematics has", False, f"{len(got)} in the C file, {len(flat)} computed")
+            continue
+        steps = np.abs(np.array(got) - flat * 2.0 ** shift)
+        count += len(got)
+        if steps.max() > worst:
+            worst, worst_name = float(steps.max()), name
+    check("each number in the C file is the computed one (read from the file, compared one by one)", worst <= 0.5 + 1e-6,
+          f"{count} numbers in {len(want)} tables; the largest difference is {worst:.2f} of a fixed-point step ({worst_name})")
+    return D
+
+
+def stability(D: dict) -> None:
+    """Claims: the closed loop (model, delay, observer, feedback) is stable; it stays stable for robots whose numbers are up to 20 % from the model's, each
+    its own way, with up to 10 ms more delay than measured; and it bears the command being much weaker or stronger than the model says.
+    Pass: every pole of the nominal loop is inside the unit circle; none of 2,016 robots (2,000 drawn at random, the 16 corners of the box) is unstable with
+    0, 1 or 2 ticks more delay while it stands, and with 0 or 1 tick more while it drives (the friction fed forward in full); the nominal loop bears 2 ticks
+    or more; the command may be half as strong or twice as strong."""
+    import law
+    import model
+    P = model.load()
+    radius = {"front to back": law.spectral(law.loop(D["pitch"])), "front to back, standing": law.spectral(law.loop({**D["pitch"], "forward": {}})), "sideways": law.spectral(law.loop(D["roll"]))}
+    check("every pole of the closed loop lies inside the unit circle (eigenvalues, with delay and observer)", max(radius.values()) < 1.0,
+          "; ".join(f"{k}: largest {v:.4f}" for k, v in radius.items()))
+    stand, drive = law.margins_standing(P, D["pitch"], D["roll"]), law.margins(P, D["pitch"], D["roll"])
+    u = {"front to back, standing": stand["pitch"]["unstable"], "sideways": stand["roll"]["unstable"], "front to back, driving": drive["pitch"]["unstable"]}
+    ok = all(u["front to back, standing"][e] == 0 and u["sideways"][e] == 0 for e in (0, 1, 2)) and all(u["front to back, driving"][e] == 0 for e in (0, 1))
+    check("robots 20 % off stay stable, also with 5 and 10 ms more delay", ok,
+          f"{stand['pitch']['robots']} robots; unstable with +0, +5, +10 ms: " + "; ".join(f"{k}: {v[0]}, {v[1]}, {v[2]}" for k, v in u.items())
+          + " (driving with +10 ms is reported, not asked for)")
+    bears = {}
+    for name, d in (("front to back, standing", {**D["pitch"], "forward": {}}), ("front to back, driving", D["pitch"]), ("sideways", D["roll"])):
+        extra = 0
+        while extra < 12 and law.spectral(law.loop(d, extra_delay=extra + 1)) < 1.0:
+            extra += 1
+        bears[name] = extra
+    check("the delay margin: the loop bears 10 ms or more beyond the measured delay", min(bears.values()) >= 2, "; ".join(f"{k}: {5 * v} ms more" for k, v in bears.items()))
+    gm = {"front to back": law.gain_margin(D["pitch"]), "sideways": law.gain_margin(D["roll"])}
+    check("the gain margin: the command may be half or twice as strong as the model says", all(lo <= 0.5 and hi >= 2.0 for lo, hi in gm.values()),
+          "; ".join(f"{k}: stable from {lo:.2f} to {hi:.2f} times" for k, (lo, hi) in gm.items()))
+
+
+def reach() -> None:
+    """Claims: front to back and sideways the wheels can take the robot anywhere (controllable). Round and sideways together they cannot: with a linear tyre
+    at a constant speed one sum of heading, A + B and A - B never changes (rank 8 of 9, or 5 of 6 without the wheels' own lag), and it is the sum that
+    docs/ALGORITHM.md derives by hand.
+    Pass: Hautus's test finds no lost direction in the first two parts, exactly one in the third at each speed tried, and that one is the hand-derived sum
+    to 1 part in 100,000."""
+    import law
+    import model
+    P = model.load()
+    lost = {}
+    for name, names, column in (("front to back", law.PITCH, 0), ("sideways", law.ROLL, 1)):
+        A, B = law.part(P, names, [column])
+        n = len(names)
+        lost[name] = sum(np.linalg.matrix_rank(np.hstack([A - s * np.eye(n), B]), tol=1e-9) < n for s in np.linalg.eigvals(A))
+    check("front to back and sideways, each alone: every state can be reached (Hautus's rank test)", not any(lost.values()), "; ".join(f"{k}: {v} lost directions" for k, v in lost.items()))
+    found, worst = [], 0.0
+    for v in (0.1, 0.2, 0.3, 0.45, 0.57, -0.3):
+        r = law.steerable(P, v / model.MPS, True)
+        t = law.tie(P, v)
+        found.append(f"{v:+.2f} m/s: rank {r['rank']} of {r['states']}, a degree of heading is {t['common_per_deg']:.2f} units of A + B")
+        if len(r["lost"]) == 1:
+            q = r["lost"][0]["q"]
+            scale = q["c"] / t["common"]
+            want = {"ps": t["heading"], "wps": 1.0, "c": t["common"], "wph": t["roll_rate"], "d": t["opposed"]}
+            worst = max(worst, max(abs(q[k] / scale - x) / max(1e-9, abs(x)) for k, x in want.items()))
+        else:
+            worst = float("inf")
+    check("sideways and round together: one sum can never be changed, and it is the one derived by hand", worst < 1e-5, "; ".join(found) + f"; largest difference from the hand formula {worst:.1e}")
+
+
+def c_against_mathematics(D: dict) -> None:
+    """Claim: firmware/core/control_alg.c computes what the mathematics says (algorithm/law.py, class Reference), in integers.
+    Pass: over 20,000 ticks of lively made-up sensor readings and plans, with a change from standing to driving and back and tuned numbers among them, the
+    drive's command differs by less than 2 PWM (of 6,048) and the acceleration asked of A - B by less than 2 units/s2 (of some thousand); the estimated
+    balance points by less than 0.01 deg."""
+    import host_tests
+    import law
+    import model
+    out = FW / "build" / "verify"
+    out.mkdir(parents=True, exist_ok=True)
+    library = out / ("alg.dll" if os.name == "nt" else "alg.so")
+    cc = host_tests.find_compiler()
+    subprocess.run([*cc, "-std=c11", "-O1", "-shared", *(["-fPIC"] if os.name != "nt" else []), "-Icore", "core/control_alg.c", "-o", str(library)], cwd=FW, check=True)
+    c = ctypes.CDLL(str(library))
+    f = ctypes.c_float
+    for name, n in (("alg_pitch", 7), ("alg_roll", 6)):
+        getattr(c, name).argtypes, getattr(c, name).restype = [f] * n, f
+    c.alg_pitch_applied.argtypes, c.alg_roll_applied.argtypes = [f], [f, f, f]
+    for name in ("alg_pitch_zero", "alg_roll_zero", "alg_friction", "alg_friction_fed"):
+        getattr(c, name).restype = f
+    c.alg_tune.argtypes, c.alg_tune.restype = [ctypes.c_uint8, ctypes.c_uint8], ctypes.c_bool
+    c.alg_init()
+    c.alg_start()
+    ref = law.Reference(model.load(), D)
+    rng = np.random.default_rng(23)
+    worst = {"drive": 0.0, "opposed": 0.0, "pitch zero": 0.0, "roll zero": 0.0, "friction": 0.0}
+    big = {"drive": 0.0, "opposed": 0.0}
+    th = om = v = ph = wph = d = 0.0
+    plan = acc = place = 0.0
+    k_curve = law.constants(model.load())["curve"]
+    for tick in range(20000):
+        if tick == 6000:                 # the lab's numbers: 115, 85, 130 per cent
+            for which, per_cent in ((0, 115), (1, 85), (2, 130)):
+                c.alg_tune(which, per_cent)
+                ref.tune[which] = per_cent / 100
+        phase = (tick // 2000) % 3       # stands, drives forward, drives back
+        want = (0.0, 20.0, -14.0)[phase]
+        acc = float(np.clip((want - plan) * 2.0, -40, 40))
+        plan += acc * model.DT
+        th += 0.02 * (rng.normal(0, 2.0) - th) + rng.normal(0, 0.05)
+        om = 0.9 * om + rng.normal(0, 1.5)
+        v = plan + 0.9 * (v - plan) + rng.normal(0, 0.4)
+        place = float(np.clip(place + (v - plan), -500, 500))
+        ph += 0.02 * (rng.normal(0, 2.0) - ph) + rng.normal(0, 0.05)
+        wph = 0.9 * wph + rng.normal(0, 3.0)
+        d = 0.995 * d + rng.normal(0, 0.5)
+        turn = 40.0 * np.sin(tick / 300.0) if phase else 0.0
+        lean_ref = 0.02 * plan * turn / 10.0
+        y = [np.float32(x) for x in (th + 0.8, om, v, plan, acc, place)]
+        u_c, u_m = c.alg_pitch(*y, 6048.0), ref.pitch(*[float(x) for x in y], 6048.0)
+        r = [np.float32(x) for x in (ph - 1.1, wph, d, lean_ref, 0.0)]
+        a_c, a_m = c.alg_roll(*r, 6000.0), ref.roll(*[float(x) for x in r], 6000.0)
+        worst["drive"], worst["opposed"] = max(worst["drive"], abs(u_c - u_m)), max(worst["opposed"], abs(a_c - a_m))
+        big["drive"], big["opposed"] = max(big["drive"], abs(u_m)), max(big["opposed"], abs(a_m))
+        applied = float(np.float32(u_m + rng.normal(0, 30.0)))          # what the motor got: the law's own, or another's
+        c.alg_pitch_applied(applied)
+        ref.pitch_applied(applied)
+        acc_applied, speed, rate = float(np.float32(a_m + rng.normal(0, 20.0))), float(np.float32(v)), float(np.float32(turn))
+        c.alg_roll_applied(acc_applied, speed, rate)
+        ref.roll_applied(acc_applied, k_curve * speed * rate)
+        worst["pitch zero"] = max(worst["pitch zero"], abs(c.alg_pitch_zero() - ref.xc[5]))
+        worst["roll zero"] = max(worst["roll zero"], abs(c.alg_roll_zero() - ref.xrc[4]))
+        worst["friction"] = max(worst["friction"], abs(c.alg_friction_fed() - ref.g))
+    ok = worst["drive"] < 2.0 and worst["opposed"] < 2.0 and worst["pitch zero"] < 0.01 and worst["roll zero"] < 0.01
+    check("the C code computes what the mathematics says, tick by tick (the chip's integers against floating point)", ok,
+          f"20,000 ticks; largest difference: drive {worst['drive']:.3f} PWM (commands up to {big['drive']:.0f}), A - B {worst['opposed']:.3f} units/s2 (up to {big['opposed']:.0f}), "
+          f"balance points {worst['pitch zero']:.4f} and {worst['roll zero']:.4f} deg, learned friction {worst['friction']:.3f} counts a tick per second")
+
+
+def simulated(full: bool) -> None:
+    """Claims (SIMULATED, not flown): with the firmware's C code in the loop, on 16 robots each 20 % off the new model, the algorithm (set 2) stands and
+    drives without a fall and tips less front to back than the old law (set 1). On the model the project had before (the data pack's, whose drive answers in
+    15 ms where the new one says 80) the algorithm shakes, the old law takes the robot back (control.c: ALG_SHAKE_MOST), and nothing falls.
+    Pass: no fall of the algorithm's 32 runs on the new model; a smaller median pitch rate than set 1 in standing; no fall of its 32 on the old model."""
+    import fly
+    import fwcore
+    import patterns
+    library = str(fwcore.build(FW / "build" / "model-verify"))
+    table = {k: v for k, v in patterns.SETS.items() if "set 1" in k or "set 2" in k}
+    for kind in ("new", "old"):
+        rows = fly.fly(table, library, kind, 16)
+        by = {name: [r for r in rows if r["pattern"] == name] for name in table}
+        alg = [r for name, rs in by.items() if "set 2" in name for r in rs]
+        old = [r for name, rs in by.items() if "set 1" in name for r in rs]
+        rate = {name: float(np.median([r["pitch_rate"] for r in rs if "pitch_rate" in r])) for name, rs in by.items() if "stand" in name}
+        text = "; ".join(f"{name}: whole {sum(r['how'] == 'whole' for r in rs)} of {len(rs)}, fell {sum(r['fell'] for r in rs)}" for name, rs in by.items())
+        stand = "; pitch rate standing: " + ", ".join(f"{'set 1' if 'set 1' in k else 'set 2'} {v:.1f} deg/s" for k, v in rate.items())
+        trips = sum(1 for r in alg for t in r["told"] if t[1] == 25)
+        if kind == "new":
+            r1, r2 = [v for k, v in rate.items() if "set 1" in k][0], [v for k, v in rate.items() if "set 2" in k][0]
+            check("SIMULATED, the new model: the algorithm stands and drives without a fall and tips less than the old law", not any(r["fell"] for r in alg) and r2 < r1,
+                  text + stand + f"; the old law took it back {trips} times; old law's falls: {sum(r['fell'] for r in old)}")
+        else:
+            check("SIMULATED, the model before (the pessimist's): the guard hands the robot back and nothing falls", not any(r["fell"] for r in alg),
+                  text + stand + f"; the old law took it back {trips} times in {len(alg)} runs")
+    if not full:
+        return
+    for kind in ("new", "old"):
+        rows = fly.fly(patterns.LAB, library, kind, 16)
+        pairs = [r for r in rows if "pairs" in r["pattern"]]
+        won = [int(t[2]) for r in pairs for t in r["told"] if t[1] == 19]
+        sure = [t[3] / 10 for r in pairs for t in r["told"] if t[1] == 27 and t[3] > 0]
+        fell = sum(r["fell"] for r in rows)
+        check(f"SIMULATED, the lab on the {kind} model: at most 10 falls in 100 (the owner's bound for lab runs)", fell <= 0.1 * len(rows),
+              f"{len(rows)} lab runs, fell {fell}; the duel kept set 1 in {won.count(1)}, set 2 in {won.count(2)}, set 3 in {won.count(3)} of {len(pairs)}"
+              + (f"; the winner's lead in units of its scatter: median {np.median(sure):.1f}, least {min(sure):.1f}" if sure else ""))
+    got = {}
+    for kind in ("new", "old"):
+        got[kind] = quiet(fly.jagged, kind, 16, lambda *a, **k: None)
+    flown = fly.FLOWN_JAGGED
+    text = "; ".join(f"{v}: flown {flown[v]} %, new model {got['new'][v]['per_cent']:.0f} %, model before {got['old'][v]['per_cent']:.0f} %" for v in flown)
+    order = lambda g: sorted(flown, key=lambda v: g[v]["per_cent"]) == sorted(flown, key=lambda v: flown[v])  # noqa: E731
+    size = all(0.5 * flown[v] <= got["new"][v]["per_cent"] <= 2.0 * flown[v] for v in flown)
+    check("SIMULATED against FLOWN: the model gives the jagged seconds of 2.9.4, 3.0.0 and 3.1.1 in the right order", order(got["new"]), text)
+    check("... and in the right size (each within half to twice the flown share)", size, text + ". The new model is too calm, the one before too rough: docs/ALGORITHM.md, objection 3", known=True)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--quick", action="store_true", help="without the fit and the simulated flights")
+    ap.add_argument("--full", action="store_true", help="also the simulated lab and the jagged seconds of three old versions")
+    args = ap.parse_args()
+    began = time.time()
+    print("THE MODEL (flown data)")
+    if not args.quick:
+        the_fit()
+    unseen()
+    print("THE LAW (mathematics)")
+    D = gains()
+    stability(D)
+    reach()
+    print("THE FIRMWARE (C code on this PC)")
+    c_against_mathematics(D)
+    if not args.quick:
+        print("THE ROBOT (simulated, never to be mistaken for flown)")
+        simulated(args.full)
+    failed = [r for r in RESULTS if r[0] == "FAIL"]
+    known = [r for r in RESULTS if r[0] == "KNOWN FAIL"]
+    print(f"\n{sum(r[0] == 'PASS' for r in RESULTS)} PASS, {len(failed)} FAIL, {len(known)} KNOWN FAIL (written down in docs/ALGORITHM.md); {time.time() - began:.0f} s")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

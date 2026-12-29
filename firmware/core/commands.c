@@ -14,7 +14,7 @@
 enum {
     CC_TURN = 0x10, CC_TURN_END = 0x11, CC_CALIBRATE = 0x20, CC_ROLL_ZERO = 0x22, CC_PITCH_ZERO = 0x23, CC_ADOPT = 0x24,
     CC_SAVE = 0x30, CC_DEFAULTS = 0x32, CC_FEATURES = 0x40, CC_UPDATE = 0x50, CC_PAGE_5 = 0x60, CC_PAGE_6 = 0x61, CC_SCALE = 0x66,
-    CC_BLACKBOX = 0x62, CC_VARIANT = 0x63, CC_HOME = 0x64, CC_GO = 0x65, CC_LAB = 0x67,
+    CC_BLACKBOX = 0x62, CC_VARIANT = 0x63, CC_HOME = 0x64, CC_GO = 0x65, CC_LAB = 0x67, CC_TUNE = 0x68,
     VV_CALIBRATE = 0xC1, VV_FACTORY_ZERO = 0xC2
 };
 
@@ -145,6 +145,11 @@ static bool run_command(uint8_t cc, int16_t arg, sup_t *sup)
         if (what == 1u) { return which < HOLD_SETS && (motors_off(sup) || (running_released(sup) && !control_turning() && !control_arcs())) && control_hold_choose(which); }
         if (what == 2u) { return running_released(sup) && !control_turning() && !control_arcs() && control_arc_radius(which); } /* 02 RR: the radius of the arcs to come, cm */
         return false;
+    }
+    case CC_TUNE: {   /* PR-28 (3.2.0, the owner's approval F23): one of the algorithm's numbers, NN VV: which (0 to 3) and its per cent of the computed value
+                         (70 to 130: within 30 %). RAM only, gone at power-off; with the motors off, or standing between two moves. Nothing else is taken */
+        const uint8_t which = (uint8_t)((uint16_t)arg >> 8), per_cent = (uint8_t)((uint16_t)arg & 0xFFu);
+        return (motors_off(sup) || (running_released(sup) && !control_turning() && !control_arcs())) && !control_lab_on() && control_tune(which, per_cent);
     }
     case CC_SCALE: {  /* PR-26 (2.9.3): the gyro's scale as calibrated, two signed bytes, to the left and to the right; RAM only; with the motors off */
         const int8_t left = (int8_t)(uint8_t)((uint16_t)arg >> 8), right = (int8_t)(uint8_t)((uint16_t)arg & 0xFFu);

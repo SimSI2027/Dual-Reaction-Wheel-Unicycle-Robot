@@ -10,6 +10,7 @@
 
 #include "t.h"
 #include "control_parts.h"
+#include "control_alg.h"
 
 static attitude_t att;
 static sup_out_t sup;
@@ -788,37 +789,75 @@ static void f20_sets_lab_arc_sprint(void)
 {
     fresh();
     CHECK_EQ(control_hold(), 1);                 /* after switch-on: the lab's winner on the robot, the quiet stand with the hum (3.1.2) */
-    CHECK(!control_hold_choose(HOLD_SETS));      /* there are seven */
+    CHECK(!control_hold_choose(HOLD_SETS));      /* 3.2.0: there are four: the old law without and with the hum, the algorithm without and with it */
+    CHECK_EQ(HOLD_SETS, 4);
     CHECK(control_hold_choose(3)); CHECK_EQ(control_hold(), 3);
-    CHECK(control_hold_choose(0));
+    CHECK(control_hold_choose(1));
+    /* PR-28: each of the algorithm's numbers stays within 30 % of the computed one, whoever asks */
+    CHECK(!control_tune(0, 69)); CHECK(!control_tune(0, 131)); CHECK(!control_tune(ALG_TUNES, 100));
+    CHECK(control_tune(2, 130)); CHECK_EQ(alg_tuned(2), 130);
+    CHECK(control_tune(2, 100)); CHECK_EQ(alg_tuned(2), 100);
     CHECK(!control_lab(LAB_ALL));                /* no lab with the motors off: nobody has let go */
     CHECK(!control_lab(LAB_END));                /* and none to end */
     motors(MODE_RUNNING);
     rolls(400);
     CHECK(!control_lab(5));                      /* no such program */
-    CHECK(control_lab(LAB_SETS));
+    CHECK(control_lab(LAB_SETS));                /* CT-42 (3.2.0): the duel in pairs */
     CHECK(!control_lab(LAB_SETS));               /* one at a time */
-    int notes = 0, n_turns = 0, goes = 0, best = -2, slots = 0, begun = 0, tried[HOLD_SETS] = {0}, was_turning = 0, was_going = 0;
-    for (int k = 0; k < 60000 && best == -2; k++) {
+    int notes = 0, n_turns = 0, goes = 0, best = -2, slots = 0, begun = 0, tried[HOLD_SETS] = {0}, was_turning = 0, was_going = 0, pairs = 0, sure = 0, first_new = 0;
+    for (int k = 0; k < 80000 && sure == 0; k++) {
         roll_tick();
-        if (k == 10) { CHECK(out.flags & FLAG_HOMING); CHECK_EQ(control_hold(), 0); } /* the app waits for this flag, as for "come home" */
+        if (k == 10) { CHECK(out.flags & FLAG_HOMING); CHECK_EQ(control_hold(), 2); } /* the app waits for this flag, as for "come home"; the first slot is the algorithm's */
         const int turns_now = (out.flags & FLAG_TURNING) != 0, goes_now = out.box.plan_speed_q != 0;
         n_turns += turns_now && !was_turning; goes += goes_now && !was_going;
         was_turning = turns_now; was_going = goes_now;
-        if (out.box.note == NOTE_HOLD) { begun++; CHECK_EQ(out.box.note_b, begun); CHECK_EQ(control_hold(), out.box.note_a); tried[out.box.note_a]++; } /* 3.1.1: each set is told as it begins */
+        if (out.box.note == NOTE_HOLD) { /* each set is told as it begins */
+            begun++; CHECK_EQ(out.box.note_b, begun); CHECK_EQ(control_hold(), out.box.note_a); tried[out.box.note_a]++;
+            if ((begun & 1) != 0) { first_new += out.box.note_a >= 2; }
+        }
         if (out.box.note == NOTE_LAB) { slots++; CHECK_EQ(out.box.note_a / 100, slots - 1); }
         if (out.box.note >= NOTE_LAB && out.box.note <= NOTE_LAB_MOVES) { notes++; }
+        if (out.box.note == NOTE_LAB_PAIR) { pairs++; CHECK_EQ(out.box.note_a / 100, pairs); CHECK(out.box.note_a % 100 == 2 || out.box.note_a % 100 == 3); }
         if (out.box.note == NOTE_LAB_BEST) { best = out.box.note_a; }
+        if (out.box.note == NOTE_LAB_SURE) { sure++; }
     }
-    CHECK_EQ(slots, 14); CHECK_EQ(begun, 14);    /* every set twice ... */
-    for (int s = 0; s < HOLD_SETS; s++) { CHECK_EQ(tried[s], 2); }
-    CHECK_EQ(notes, 56);                         /* ... four notes each ... */
-    CHECK(n_turns >= 14 && goes >= 14);            /* ... a quarter turn and a short drive in each ... */
-    CHECK(best >= 0 && best < HOLD_SETS);        /* ... and it keeps one */
+    CHECK(pairs >= 2 && pairs <= 8);             /* eight pairs, or fewer if both new sets were dropped early ... */
+    CHECK_EQ(slots, 2 * pairs); CHECK_EQ(begun, 2 * pairs);
+    CHECK_EQ(tried[0], 0); CHECK_EQ(tried[1], pairs); CHECK_EQ(tried[2] + tried[3], pairs);   /* ... each the old law's set 1 against one of the algorithm's ... */
+    if (pairs == 8) { CHECK_EQ(first_new, 4); }  /* ... which has the first slot in half of them ... */
+    CHECK_EQ(notes, 4 * slots);                  /* ... four notes a slot ... */
+    CHECK(n_turns >= slots && goes >= slots);    /* ... a quarter turn and a short drive in each ... */
+    CHECK(best >= 1 && best < HOLD_SETS);        /* ... and it keeps one and says how sure it is */
+    CHECK_EQ(sure, 1);
     CHECK_EQ(control_hold(), best);
     (void)control_turn_end();                    /* (this test's body does not turn: the lab's last quarter turn is still asked for) */
     rolls(400);
     CHECK(!(out.flags & FLAG_HOMING));           /* over: no pushes in this program */
+    /* the tuning (67 00 01): nothing to tune under the old law; under the algorithm each number is tried larger and, if that is no better, smaller, and stays within 30 % */
+    CHECK(control_hold_choose(1));
+    CHECK(control_lab(LAB_ALL)); rolls(3);
+    CHECK(!control_lab_on());
+    CHECK(control_hold_choose(2));
+    CHECK(control_tune(0, 125));                 /* (from here a step of 15 % up would leave the bound: only down is tried) */
+    CHECK(control_lab(LAB_ALL));
+    CHECK(control_lab_on());
+    int trials = 0, kept = 0, done = 0;
+    for (int k = 0; k < 80000 && !done; k++) {
+        roll_tick();
+        if (out.box.note == NOTE_LAB_PAIR) { trials++; CHECK(out.box.note_a % 100 >= 10 && out.box.note_a % 100 <= 12); }   /* numbers 0 to 2: no hum in set 2 */
+        if (out.box.note == NOTE_TUNE) { kept++; CHECK(out.box.note_b >= 70 && out.box.note_b <= 130); }
+        if (out.box.note == NOTE_LAB_BEST) { done = 1; CHECK_EQ(out.box.note_a, 2); }
+        for (uint8_t n = 0; n < ALG_TUNES; n++) { CHECK(alg_tuned(n) >= 70 && alg_tuned(n) <= 130); }
+    }
+    CHECK(done);
+    CHECK(trials >= 3 && trials <= 3 * 2 * 2);   /* three numbers, each one or two ways, a pair or two each */
+    CHECK(kept <= 3);
+    CHECK(!control_lab_on());
+    CHECK_EQ(control_hold(), 2);
+    (void)control_turn_end();
+    for (uint8_t n = 0; n < ALG_TUNES; n++) { CHECK(control_tune(n, 100)); }
+    CHECK(control_hold_choose((uint8_t)best));
+    rolls(400);
     /* the pushes alone: twelve, each told; and "come home" ends a lab */
     CHECK(control_lab(LAB_PUSHES));
     int pushes = 0, orders = 0, ends = 0, scored = 0;
@@ -850,7 +889,7 @@ static void f20_sets_lab_arc_sprint(void)
     CHECK_EQ(control_hold(), best);
 }
 
-/* 3.1.1 (F21), CT-40: the hum and the simple law hold only while it stands, on a taut belt, out of the hand; a drive keeps today's law. */
+/* 3.1.1 (F21), CT-40: the hum holds only while it stands, on a taut belt, out of the hand; a drive has none. 3.2.0: so under the algorithm (set 3), with its own size. */
 static void f21_hum_and_simple(void)
 {
     for (int set = 0; set < HOLD_SETS; set++) {
@@ -871,8 +910,8 @@ static void f21_hum_and_simple(void)
         swaps = 0; was = out.drive;
         int sum = 0;
         for (int k = 0; k < 100; k++) { tick(); swaps += abs(out.drive - was) > 700; sum += out.drive; was = out.drive; }
-        if (set == 1 || set == 6) { CHECK(swaps >= 95); } else { CHECK(swaps <= 5); }   /* 400 one way and the other, tick by tick */
-        if (set == 6) { CHECK(abs(sum) < 100 * 300); }
+        if (set == 1 || set == 3) { CHECK(swaps >= 95); } else { CHECK(swaps <= 5); }   /* 400 one way and the other, tick by tick (set 3: the computed size) */
+        (void)sum;
         CHECK(control_go(20));
         rolls(300);
         CHECK(out.box.plan_speed_q != 0);

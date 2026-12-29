@@ -11,7 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define FW_VERSION          312u   /* 3.1.2, settings page 4. (One digit a part; the app takes 200 to 399 for the open firmware, and tells any of them from the
+#define FW_VERSION          320u   /* 3.2.0, settings page 4. (One digit a part; the app takes 200 to 399 for the open firmware, and tells any of them from the
                                       robot's own program, which shows no version there.) */
 #define TICK_HZ             200u   /* TM-1: one control step per 5 ms */
 #define TICKS_FROM_MS(ms)   ((uint32_t)(ms) / 5u)

@@ -50,6 +50,10 @@ static uint8_t lab_program, hold_set;
 static bool lab_refuses, arcs;
 bool control_lab(uint8_t program) { lab_calls++; if (lab_refuses) { return false; } lab_program = program; return true; }
 bool control_hold_choose(uint8_t set) { hold_calls++; if (set >= HOLD_SETS) { return false; } hold_set = set; return true; }
+static int tune_calls, tuned_which, tuned_to;
+static bool lab_runs;
+bool control_tune(uint8_t which, uint8_t per_cent) { tune_calls++; if (which > 3u || per_cent < 70u || per_cent > 130u) { return false; } tuned_which = which; tuned_to = per_cent; return true; }
+bool control_lab_on(void) { return lab_runs; }
 bool control_arcs(void) { return arcs; }
 static int radius_calls;
 static uint8_t radius_cm;
@@ -411,8 +415,8 @@ static void test_lab(void)
     ready(); lab_calls = hold_calls = 0; lab_refuses = false; arcs = false;
     command(0x67, 0x0001); expect(0x67, 0x0001, false); CHECK_EQ(lab_calls, 0);            /* the motors are off: no lab */
     command(0x67, 0x0103); expect(0x67, 0x0103, true); CHECK_EQ(hold_set, 3);              /* ... but the set may be told */
-    command(0x67, 0x0107); expect(0x67, 0x0107, false); CHECK_EQ(hold_set, 3);             /* there are seven, 0 to 6 */
-    command(0x67, 0x0106); expect(0x67, 0x0106, true); CHECK_EQ(hold_set, 6);
+    command(0x67, 0x0104); expect(0x67, 0x0104, false); CHECK_EQ(hold_set, 3);             /* 3.2.0: there are four, 0 to 3 */
+    command(0x67, 0x0102); expect(0x67, 0x0102, true); CHECK_EQ(hold_set, 2);
     lying_still(); command(0x67, 0x0002); expect(0x67, 0x0002, false); CHECK_EQ(lab_calls, 0);
     running();
     command(0x67, 0x0001); expect(0x67, 0x0001, true); CHECK_EQ(lab_program, LAB_ALL);
@@ -441,6 +445,22 @@ static void test_lab(void)
     arcs = false;
     joystick(0x00, 0xFF); command(0x67, 0x0001); expect(0x67, 0x0001, false);              /* not with the stick held */
     joystick(0xFF, 0xFF);
+    /* PR-28 (3.2.0), command 68 NN VV: one of the algorithm's four numbers at 70 to 130 per cent of the computed one; RAM only */
+    tune_calls = 0; lab_runs = false;
+    command(0x68, 0x0073); expect(0x68, 0x0073, true); CHECK_EQ(tuned_which, 0); CHECK_EQ(tuned_to, 115);   /* standing in a run */
+    command(0x68, 0x0346); expect(0x68, 0x0346, true); CHECK_EQ(tuned_which, 3); CHECK_EQ(tuned_to, 70);
+    command(0x68, 0x0282); expect(0x68, 0x0282, true); CHECK_EQ(tuned_which, 2); CHECK_EQ(tuned_to, 130);
+    command(0x68, 0x0283); expect(0x68, 0x0283, false); CHECK_EQ(tuned_to, 130);           /* beyond 30 % */
+    command(0x68, 0x0245); expect(0x68, 0x0245, false);
+    command(0x68, 0x0464); expect(0x68, 0x0464, false);                                    /* no such number */
+    command(0x68, (int16_t)0xFF64); expect(0x68, (int16_t)0xFF64, false);
+    tune_calls = 0;
+    turning = true; command(0x68, 0x0064); expect(0x68, 0x0064, false); CHECK_EQ(tune_calls, 0); turning = false;   /* not in a turn */
+    arcs = true; command(0x68, 0x0064); expect(0x68, 0x0064, false); CHECK_EQ(tune_calls, 0); arcs = false;         /* nor in an arc */
+    lab_runs = true; command(0x68, 0x0064); expect(0x68, 0x0064, false); CHECK_EQ(tune_calls, 0); lab_runs = false; /* nor while the lab tries its own */
+    joystick(0x00, 0xFF); command(0x68, 0x0064); expect(0x68, 0x0064, false); CHECK_EQ(tune_calls, 0);              /* nor with the stick held */
+    joystick(0xFF, 0xFF);
+    command(0x68, 0x0164); expect(0x68, 0x0164, true); CHECK_EQ(tuned_which, 1); CHECK_EQ(tuned_to, 100);
     CHECK_EQ(sup.mode, MODE_RUNNING);
     CHECK_EQ(commands_state()->flags & FLAG_UNSAVED_CHANGES, 0);
 }
