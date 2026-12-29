@@ -45,12 +45,12 @@ const stand = s => ({ stand: s }), laws = (t, d) => ({ law: (t << 4) | d }), tur
 const away = (step, seconds) => ({ ...step, away: seconds });
 const HOME = { home: 1 }, LEG = 16;
 const lap = way => [dist(LEG), stand(2), turn(180 * way), dist(LEG), stand(2), turn(-180 * way)];
-const sixteen = deg => [stand(6), laws(1, 1), ...Array(8).fill(turn(deg)), ...Array(8).fill(turn(-deg)), HOME, stand(5)];
+const sixteen = deg => [stand(6), laws(1, 1), ...Array(8).fill(turn(deg)), ...Array(8).fill(turn(-deg)), HOME, stand(6)];
 export const FLIGHT_DAY = [
   { name: 'Flight 6: turns the same way', steps: sixteen(90) },
-  { name: 'Flight 6: out and back', steps: [stand(6), laws(1, 1), ...[1, -1, 1, -1, 1, -1].flatMap(lap), HOME, stand(5)] },
+  { name: 'Flight 6: out and back', steps: [stand(6), laws(1, 1), ...[1, -1, 1, -1, 1, -1].flatMap(lap), HOME, stand(6)] },
   { name: 'Flight 6: eighth turns', steps: sixteen(45) },
-  { name: 'Flight 6: half and full turns', steps: [stand(6), laws(1, 1), ...[180, -180, 360, -360, 180, -180, 360, -360].map(turn), HOME, stand(5)] },
+  { name: 'Flight 6: half and full turns', steps: [stand(6), laws(1, 1), ...[180, -180, 360, -360, 180, -180, 360, -360].map(turn), HOME, stand(6)] },
 ];
 /** What the day is approved with, typed once; it holds for that day (TestPattern.ApprovalFor). */
 export const APPROVAL = 'I approve the flight day for';

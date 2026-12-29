@@ -32,6 +32,9 @@ After the eight the fast ones go round (4, 6, 8, 5, 7) until the battery no long
 robot stops, turns or drives back. The rest of the time is starting, stopping, curves and the way home.
 **Falls are allowed here** (new tricks: up to 10 in 100). SIMULATED: on the three faces of the fitted model 4 falls in 864 runs of the day; on the model before F23, the pessimist's, 53 in 576 (set 2 in the same runs: 50).
 
+**How a run ends**: at home it stands for 6 s. The PC beeps at 5, 4, 3, 2 and 1 s, each beep longer than the last, then the long high tone: the motors go off and it falls. A low double buzz instead means that something stopped the
+run early. "Play end beeps" in Settings plays all of it: listen from where you will stand. (Until now a run's last stand was 1 to 3 s, so most beeps never came. The seconds in the table are without the longer stand, 3 to 6 s a run.)
+
 ## The score
 
 After each run but the lab the app says "Score 95 of 100" and the screen says what was wrong. An order is done right if the robot moves the way it was told within 1.0 s (0.08 m/s, or 3° of turn), ends within 6 cm or 6° of what was

@@ -70,7 +70,13 @@ internal sealed class FlightDayRig : IDisposable
             _output.WriteLine($"{Seconds:0.0} SAY {cue.Text}");
             (_heard, _since) = (cue.Text, Seconds);
         };
+        Safety.RunEnded += (_, e) => Beeps.Add((Seconds, _signal.Ended(e.Planned)));
     }
+
+    private readonly RunEndSignal _signal = new();
+
+    /// <summary>The sounds of a run's end, and when: looked at every 25 ms, as the app does.</summary>
+    public List<(double At, EndCue Cue)> Beeps { get; } = [];
 
     public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 12, 13, 2, 0, 0, TimeSpan.Zero));
 
@@ -126,6 +132,11 @@ internal sealed class FlightDayRig : IDisposable
     {
         Safety.ReportInput(DriveIntent.None);
         Pass(25);
+        if (_signal.Look(Safety.PlannedEndIn) is var cue && cue != EndCue.None)
+        {
+            Beeps.Add((Seconds, cue));
+        }
+
         var waited = Seconds - _since;
         if (_heard.Contains(GyroCalibration.AtTheWall, StringComparison.Ordinal) && waited > 2)
         {

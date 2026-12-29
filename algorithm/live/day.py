@@ -5,7 +5,7 @@
     python algorithm/live/day.py                       # 16 robots up to 20 % off, the model with play
     python algorithm/live/day.py --world quick,old --robots 24 --only curves --only circles
 
-The steps are those of the app (TestPattern.cs, Flight9Day). The score is the app's (OrderScore.cs): an order is done right if within 1.0 s the wheel rolls at 0.08 m/s
+The steps are those of the app (TestPattern.cs, Flight9Day), whose last stand is 6 s since F24b (the end beeps); here it is 1 or 2 s, as the table in FLIGHT-9.md was made. The score is the app's (OrderScore.cs): an order is done right if within 1.0 s the wheel rolls at 0.08 m/s
 the way it was told, or the body has turned by 3 deg; if it ends within 6 cm or 6 deg (one that the next order cut off, and a drive with an arc in it, by its start alone);
 and if the robot does not fall or stop in it.
 """

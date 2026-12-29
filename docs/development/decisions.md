@@ -694,6 +694,8 @@ The replay of 0.7.0 feeds the status lines of a recording to the simulator, at f
 The owner stands a few metres from the PC in a run, the controller in hand, eyes on the robot. A run that ends by its time limit or with the test pattern drops the robot with no warning there; and a
 run that a rule stopped looks the same from that distance.
 
+*Changed on 2026-12-29 (F24b, [decision 73](#73-five-beeps-and-a-last-stand-that-holds-them-2026-12-29)): five beeps, from 5 s on, each longer than the last.*
+
 - **Three kinds of sound, each one thing.** A short high beep at 3, 2 and 1 s before a *planned* end (the run's time limit; the end of the test pattern's last step); one long tone, a fifth higher, at that
   end; a short low double buzz when *anything else* ends the run. Chosen against the two sounds there were: single notes where "release now" rises and the warning falls, above the first and below the
   second, the buzz rough where everything else is smooth, and all three at more than twice their level.
@@ -1029,3 +1031,16 @@ The owner's order F24: "Take every new command in the tick it arrives. The newes
 - **A push that comes late is not sent**: the app looks at the robot's own flag for a drive under way, and the firmware refuses the frame for 1.5 s after a drive, so that it can never begin the lab's whole program by accident.
 - **The score judges, it does nothing**: no limit, stop or repetition hangs on it. 1.0 s for "at once", though the robot's own share is 0.1 s: the link and 25 to 50 readings a second lie between. The simulation counts by the same rules.
 - **Tried** in tests (`Flight9RehearsalTests`: the whole day with 3.3.0, the score's rules, the larger box); **not tried**: a real robot.
+
+## 73. Five beeps, and a last stand that holds them (2026-12-29)
+
+The owner, who flies from a few metres away: before a planned end he mostly heard one beep, and then the motors went off. The order: one beep each at 5, 4, 3, 2 and 1 s, each longer than the last.
+
+- **The cause.** A pattern's steps take as long as the robot needs, so its end is known only once its last step runs. That was a stand of 1 to 3 s, and in flight 9's slalom and curves a step without a time after it: the
+  seconds before were already past, and `RunEndSignal` rightly leaves out what is past.
+- **Every pattern ends with one stand of at least 6 s**: 5 for the countdown, 1 to see it coming. `TestPattern` makes it so itself, whatever a pattern is written as (stands at the end become one), so that a new pattern cannot
+  forget it. Every flight pattern has exactly 6 s; a run becomes 1 to 6 s longer, standing at home.
+- **0.10, 0.20, 0.35, 0.55 and 0.80 s**, one note: the length alone tells how near the end is. Each is over before the next, because Windows plays one of these sounds at a time.
+- **Unchanged**: the end tone, the low buzz of a run cut short, no beep for a second that is past or half a second late, and every frame, limit and stop.
+- **Tried** in tests: every pattern of flight 9 is played to its end by the whole Core with the simulated robot, and all five beeps come within a tenth of a second (`Flight9RehearsalTests`), the whole day too; the last step of
+  every pattern in the app's list (`EndBeepTests`). **Not tried**: heard at the robot.

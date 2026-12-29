@@ -39,18 +39,18 @@ public sealed class EndBeepTests
     public void The_three_end_sounds_are_told_from_the_two_older_ones_and_from_each_other()
     {
         var release = CueSound.Wave([(660, 0.09), (0, 0.03), (990, 0.20)]);
-        var count = CueSound.Wave(CueSound.CountNotes, CueSound.EndLevel, CueSound.Bright);
+        var count = CueSound.Wave(CueSound.CountNotes(5), CueSound.EndLevel, CueSound.Bright);
+        var last = CueSound.Wave(CueSound.CountNotes(1), CueSound.EndLevel, CueSound.Bright);
         var end = CueSound.Wave(CueSound.EndNotes, CueSound.EndLevel, CueSound.Bright);
         var stopped = CueSound.Wave(CueSound.StoppedNotes, CueSound.EndLevel, CueSound.Buzz);
 
-        // By length: a beep is short, the end tone many times longer, the stop sound short again.
-        Assert.InRange(Seconds(count), 0.08, 0.2);
-        Assert.True(Seconds(end) >= 5 * Seconds(count));
+        // By length: the beeps grow, the end tone is longer than any of them, the stop sound short again.
+        Assert.True(Seconds(end) > Seconds(last));
         Assert.InRange(Seconds(stopped), 0.1, 0.3);
 
         // By pitch: one note each. The beep is above both notes of "release now", the end tone a fifth above the beep, and the stop
         // sound below both notes of the warning (440 and 330).
-        var beepHz = Assert.Single(CueSound.CountNotes).Hz;
+        var beepHz = Assert.Single(CueSound.CountNotes(5)).Hz;
         var endHz = Assert.Single(CueSound.EndNotes).Hz;
         var stopHz = CueSound.StoppedNotes.Where(n => n.Hz > 0).Select(n => n.Hz).Distinct().Single();
         Assert.True(beepHz > 990);
@@ -60,11 +60,25 @@ public sealed class EndBeepTests
         Assert.True(At(end, endHz) > 0.3 && At(end, beepHz) < 0.05, $"{At(end, endHz):0.00} {At(end, beepHz):0.00}");
 
         // By loudness: made for someone across the room, more than twice the level of the start cue.
-        foreach (var wave in new[] { count, end, stopped })
+        foreach (var wave in new[] { count, last, end, stopped })
         {
             Assert.True(Peak(wave) >= 2 * Peak(release), $"{Peak(wave):0.00} against {Peak(release):0.00}");
             Assert.True(Peak(wave) <= 0.9); // and never clipped
         }
+    }
+
+    /// <summary>The owner's order, 2026-12-29: the nearer the end, the longer the beep. All of one note, and each over before the next: only one sound plays at a time.</summary>
+    [Fact]
+    public void The_five_beeps_get_longer_towards_the_end()
+    {
+        var seconds = new[] { 5, 4, 3, 2, 1 }.Select(s => Seconds(CueSound.Wave(CueSound.CountNotes(s)))).ToList();
+        foreach (var (wanted, made) in new[] { 0.10, 0.20, 0.35, 0.55, 0.80 }.Zip(seconds))
+        {
+            Assert.InRange(made, wanted - 0.001, wanted + 0.001);
+        }
+
+        Assert.All(seconds, s => Assert.True(s < 0.9));
+        Assert.Single(new[] { 5, 4, 3, 2, 1 }.Select(s => CueSound.CountNotes(s)[0].Hz).Distinct());
     }
 
     [Fact]
@@ -163,7 +177,7 @@ public sealed class EndBeepTests
         }
     }
 
-    /// <summary>The app's own clock, in real time: a run's last 3.4 s, then its end.</summary>
+    /// <summary>The app's own clock, in real time: a run's last 5.4 s, then its end.</summary>
     [Fact]
     public void It_counts_on_its_own_clock_and_the_end_returns_at_once()
     {
@@ -175,8 +189,8 @@ public sealed class EndBeepTests
             var running = true;
             var beeps = new List<double>();
             var last = 0;
-            beep.Watch(() => Volatile.Read(ref running) ? TimeSpan.FromSeconds(Math.Max(0, 3.4 - clock.Elapsed.TotalSeconds)) : null);
-            while (clock.Elapsed < TimeSpan.FromSeconds(3.45))
+            beep.Watch(() => Volatile.Read(ref running) ? TimeSpan.FromSeconds(Math.Max(0, 5.4 - clock.Elapsed.TotalSeconds)) : null);
+            while (clock.Elapsed < TimeSpan.FromSeconds(5.45))
             {
                 if (sound.CountCount != last)
                 {
@@ -187,19 +201,20 @@ public sealed class EndBeepTests
                 Thread.Sleep(2);
             }
 
-            Assert.Equal(3, beeps.Count);
-            Assert.InRange(beeps[0], 0.4, 0.75); // 3 s before the end, as late as a busy test machine may make it
-            Assert.InRange(beeps[1], 1.4, 1.75);
-            Assert.InRange(beeps[2], 2.4, 2.75);
+            Assert.Equal(5, beeps.Count);
+            for (var i = 0; i < 5; i++)
+            {
+                Assert.InRange(beeps[i], 0.4 + i, 0.75 + i); // 5 s before the end and on, as late as a busy test machine may make it
+            }
 
             Volatile.Write(ref running, false);
             var call = Stopwatch.StartNew();
             beep.RunEnded(planned: true);
             Assert.True(call.Elapsed < TimeSpan.FromMilliseconds(20), $"the end waited {call.Elapsed.TotalMilliseconds:0.0} ms for the sound");
             SpinWait.SpinUntil(() => sound.EndCount == 1, TimeSpan.FromSeconds(5));
-            Assert.Equal((3, 1, 0), (sound.CountCount, sound.EndCount, sound.StoppedCount));
+            Assert.Equal((5, 1, 0), (sound.CountCount, sound.EndCount, sound.StoppedCount));
             Thread.Sleep(200);
-            Assert.Equal(3, sound.CountCount); // and nothing after the end
+            Assert.Equal(5, sound.CountCount); // and nothing after the end
         }
         finally
         {

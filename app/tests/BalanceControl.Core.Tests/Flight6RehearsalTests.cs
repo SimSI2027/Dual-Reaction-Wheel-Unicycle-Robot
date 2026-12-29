@@ -54,7 +54,7 @@ public sealed class Flight6RehearsalTests(ITestOutputHelper output)
             Assert.False(p.DropsLink);
             Assert.True(p.CalibratesGyro);
             Assert.Equal(PatternAction.Home, p.Steps[^2].Action);
-            Assert.Equal((PatternAction.Stand, 5.0), (p.Steps[^1].Action, p.Steps[^1].For.TotalSeconds));
+            Assert.Equal((PatternAction.Stand, 6.0), (p.Steps[^1].Action, p.Steps[^1].For.TotalSeconds));
         });
         Assert.All(TestPattern.Flight5Day, p => Assert.Contains(p, TestPattern.Flight)); // flight 5's stay selectable
         Assert.DoesNotContain(TestPattern.Flight.Except(TestPattern.Flight6Day), p => p.CalibratesGyro);

@@ -5,7 +5,11 @@ public enum EndCue
 {
     None,
 
-    /// <summary>Three seconds to the planned end.</summary>
+    /// <summary>Five seconds to the planned end.</summary>
+    Five,
+
+    Four,
+
     Three,
 
     Two,
@@ -26,12 +30,21 @@ public enum EndCue
 /// </summary>
 public sealed class RunEndSignal
 {
+    /// <summary>The countdown's first second.</summary>
+    public const int From = 5;
+
+    /// <summary>
+    /// What a pattern's last step has at least (<see cref="TestPattern.Steps"/>): the countdown, and a second for it to be seen coming. The time to a
+    /// pattern's end is known only once its last step runs; with a shorter one the first beeps were already past (flights 1 to 8: one beep, then the end).
+    /// </summary>
+    public static readonly TimeSpan LastStand = TimeSpan.FromSeconds(From + 1);
+
     /// <summary>A beep that could not be played within this time of its second is left out: a late beep would count wrongly.</summary>
     public static readonly TimeSpan Late = TimeSpan.FromSeconds(0.5);
 
     private readonly object _gate = new();
     private bool _watching;
-    private int _next; // the next second to beep at: 3, 2, 1; 0: none left
+    private int _next; // the next second to beep at: 5, 4, 3, 2, 1; 0: none left
     private TimeSpan _last;
 
     /// <summary>
@@ -53,7 +66,7 @@ public sealed class RunEndSignal
             if (!_watching || left > _last + Late)
             {
                 _watching = true;
-                _next = left > TimeSpan.FromSeconds(3) ? 3 : left > TimeSpan.FromSeconds(2) ? 2 : left > TimeSpan.FromSeconds(1) ? 1 : 0;
+                _next = left > TimeSpan.Zero ? Math.Min(From, (int)Math.Ceiling(left.TotalSeconds) - 1) : 0;
             }
 
             _last = left;
@@ -81,6 +94,8 @@ public sealed class RunEndSignal
 
     private static EndCue Of(int second) => second switch
     {
+        5 => EndCue.Five,
+        4 => EndCue.Four,
         3 => EndCue.Three,
         2 => EndCue.Two,
         _ => EndCue.One,

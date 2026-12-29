@@ -7,7 +7,7 @@ namespace BalanceControl.App.Services;
 /// <summary>
 /// The app's sounds. Two of the start guide and balance health: a rising two-note "release now" and a
 /// falling two-note warning. Three of a run's end, made to be told from those two and from each other
-/// a few metres away: a short high beep at 3, 2 and 1 s before the planned end, one long higher tone
+/// a few metres away: a high beep at 5, 4, 3, 2 and 1 s before the planned end, each longer than the last, one long higher tone
 /// at the end itself, and a low double buzz when anything stops a run early. Generated here (no sound
 /// files), loaded once, so playing starts at once. Off when the owner turns the setting off, and
 /// always off while screenshots are taken.
@@ -19,7 +19,7 @@ public sealed class CueSound : IDisposable
     private readonly bool _muted;
     private readonly SoundPlayer _release;
     private readonly SoundPlayer _warning;
-    private readonly SoundPlayer _count;
+    private readonly SoundPlayer[] _count; // the beep at 1 s first
     private readonly SoundPlayer _end;
     private readonly SoundPlayer _stopped;
     private readonly SoundPlayer _letGo;
@@ -34,7 +34,7 @@ public sealed class CueSound : IDisposable
         _muted = options.ScreenshotFolder is not null;
         _release = Load([(660, 0.09), (0, 0.03), (990, 0.20)]);
         _warning = Load([(440, 0.14), (0, 0.04), (330, 0.24)]);
-        _count = Load(CountNotes, EndLevel, Bright);
+        _count = [.. Enumerable.Range(1, CountSeconds.Length).Select(second => Load(CountNotes(second), EndLevel, Bright))];
         _end = Load(EndNotes, EndLevel, Bright);
         _stopped = Load(StoppedNotes, EndLevel, Buzz);
         _letGo = Load(LetGoNotes, EndLevel, Bright);
@@ -57,10 +57,16 @@ public sealed class CueSound : IDisposable
     /// <summary>A new step of that tone is heard at once, but never sooner than this after the last beep.</summary>
     internal static readonly TimeSpan ApproachApart = TimeSpan.FromMilliseconds(150);
 
-    /// <summary>One beep of the countdown to a planned end: a single short note, well above both notes of "release now".</summary>
-    internal static (double Hz, double Seconds)[] CountNotes { get; } = [(1047, 0.13)];
+    /// <summary>
+    /// How long the countdown's beeps are, at 1, 2, 3, 4 and 5 s to the planned end (the owner's order, 2026-12-29): the nearer the end, the longer, so
+    /// that one beep alone tells how near it is. Each is over before the next begins: Windows plays one of these sounds at a time.
+    /// </summary>
+    internal static double[] CountSeconds { get; } = [0.80, 0.55, 0.35, 0.20, 0.10];
 
-    /// <summary>The planned end: one note, a fifth above the countdown's and seven times as long.</summary>
+    /// <summary>The beep at so many seconds to the planned end: a single note, well above both notes of "release now".</summary>
+    internal static (double Hz, double Seconds)[] CountNotes(int second) => [(1047, CountSeconds[second - 1])];
+
+    /// <summary>The planned end: one note, a fifth above the countdown's.</summary>
     internal static (double Hz, double Seconds)[] EndNotes { get; } = [(1568, 0.90)];
 
     /// <summary>A run stopped early: two short low buzzes. Below the warning's notes, and rough where every other sound is smooth.</summary>
@@ -141,11 +147,11 @@ public sealed class CueSound : IDisposable
         Play(_warning);
     }
 
-    /// <summary>3, 2 or 1 s to the planned end of a run.</summary>
-    public void PlayCount()
+    /// <summary>5, 4, 3, 2 or 1 s to the planned end of a run.</summary>
+    public void PlayCount(int second)
     {
         CountCount++;
-        Play(_count);
+        Play(_count[second - 1]);
     }
 
     /// <summary>The run came to its planned end.</summary>
@@ -166,12 +172,11 @@ public sealed class CueSound : IDisposable
     {
         _release.Dispose();
         _warning.Dispose();
-        _count.Dispose();
         _end.Dispose();
         _stopped.Dispose();
         _letGo.Dispose();
         _armed.Dispose();
-        foreach (var beep in _approach)
+        foreach (var beep in _approach.Concat(_count))
         {
             beep.Dispose();
         }

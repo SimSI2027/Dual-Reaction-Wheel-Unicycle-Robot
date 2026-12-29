@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 namespace BalanceControl.App.Services;
 
 /// <summary>
-/// The beeps of a run's end, for someone who stands a few metres from the PC: 3, 2, 1 before a planned end (the run's time limit, the end
+/// The beeps of a run's end, for someone who stands a few metres from the PC: 5, 4, 3, 2, 1 before a planned end, each beep longer than the last (the run's time limit, the end
 /// of the test pattern), one long tone at that end, and a short buzz when anything else stops the run. <see cref="RunEndSignal"/> decides
 /// which; this plays it, on its own clock and its own thread, away from the screen's thread and from the thread that sends. It is given
 /// a reading and is told of a run's end. It cannot end a run or send anything, and it follows the sound setting like every other sound.
@@ -50,7 +50,7 @@ public sealed class EndBeep : IDisposable
     /// <summary>For the check before a day's first run: the countdown, the end tone, then the stop sound, as they come in a run.</summary>
     public async Task PlayAllAsync(CancellationToken cancel = default)
     {
-        foreach (var cue in new[] { EndCue.Three, EndCue.Two, EndCue.One, EndCue.End })
+        foreach (var cue in new[] { EndCue.Five, EndCue.Four, EndCue.Three, EndCue.Two, EndCue.One, EndCue.End })
         {
             Play(cue);
             await Task.Delay(TimeSpan.FromSeconds(1), cancel).ConfigureAwait(false);
@@ -131,8 +131,8 @@ public sealed class EndBeep : IDisposable
     {
         switch (cue)
         {
-            case EndCue.Three or EndCue.Two or EndCue.One:
-                _sound.PlayCount();
+            case EndCue.Five or EndCue.Four or EndCue.Three or EndCue.Two or EndCue.One:
+                _sound.PlayCount(cue switch { EndCue.Five => 5, EndCue.Four => 4, EndCue.Three => 3, EndCue.Two => 2, _ => 1 });
                 break;
             case EndCue.End:
                 _sound.PlayEnd();

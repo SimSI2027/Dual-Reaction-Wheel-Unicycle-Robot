@@ -30,7 +30,7 @@ Tried in the simulator only, unless a line says otherwise.
 - **The wheel drawing, made again**: the robot to scale from its left side, each wheel turning the real way at its real speed.
 - **A Firmware page**: which program the robot runs, whether it is on trial, and its own safety rules with their numbers. The app cannot install or save a firmware.
 - **A first screen** with the robot used last, Find robots and the demo. Connecting shows its steps, and which one failed.
-- **The end beep**: three short beeps before a planned end, a long tone at the end, a low buzz when something stopped the run early. "Play end beeps" in Settings plays them all.
+- **The end beep**: five beeps before a planned end, at 5, 4, 3, 2 and 1 seconds, each longer than the last, a long tone at the end, a low buzz when something stopped the run early. "Play end beeps" in Settings plays them all.
 - **Recordings** say how long a run was and what ended it, have a timeline to drag, and two runs can be put side by side.
 - **Experimental settings**, off by default, each with what was tried and where:
   - **Countdown start**: the voice says which way to lean, then three, two, one, go.

@@ -6,7 +6,7 @@ using BalanceControl.Core.Safety;
 namespace BalanceControl.Core.Tests;
 
 /// <summary>
-/// The end beep (S28): 3, 2, 1 before every planned end of a run, one tone at that end, and the stop sound when anything else ends the run.
+/// The end beep (S28; five of them since F24b, 2026-12-29): 5, 4, 3, 2, 1 before every planned end of a run, one tone at that end, and the stop sound when anything else ends the run.
 /// On the clock, with the real controller; the beep is looked at every 25 ms as the app does, and it changes no frame and no stop.
 /// </summary>
 public sealed class EndBeepTests
@@ -101,20 +101,24 @@ public sealed class EndBeepTests
         return rig;
     }
 
+    private static readonly EndCue[] Whole = [EndCue.Five, EndCue.Four, EndCue.Three, EndCue.Two, EndCue.One, EndCue.End];
+
     [Theory]
     [InlineData(10)]
     [InlineData(30)]
     [InlineData(60)]
-    public void A_run_to_its_time_limit_beeps_at_3_2_and_1_and_plays_the_end_tone(int seconds)
+    public void A_run_to_its_time_limit_beeps_five_times_and_plays_the_end_tone(int seconds)
     {
         using var rig = Running(seconds, out var heard);
         heard.Play((seconds * 1000) + 2000);
         Assert.False(rig.Safety.Status.IsRunning);
-        Assert.Equal([EndCue.Three, EndCue.Two, EndCue.One, EndCue.End], heard.Cues);
-        Assert.InRange(heard.Heard[0].At, seconds - 3.0, seconds - 2.95);
-        Assert.InRange(heard.Heard[1].At, seconds - 2.0, seconds - 1.95);
-        Assert.InRange(heard.Heard[2].At, seconds - 1.0, seconds - 0.95);
-        Assert.InRange(heard.Heard[3].At, seconds, seconds + 0.06);
+        Assert.Equal(Whole, heard.Cues);
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.InRange(heard.Heard[i].At, seconds - 5.0 + i, seconds - 4.95 + i);
+        }
+
+        Assert.InRange(heard.Heard[5].At, seconds, seconds + 0.06);
 
         // And the run ended as it always did: the stop at the limit, by the app.
         var stop = rig.Frames.First(f => f.Name == UniRig.Stop);
@@ -143,11 +147,11 @@ public sealed class EndBeepTests
     [InlineData("telemetry", 1.3)]
     [InlineData("no input", 0.5)]
     [InlineData("firmware", 0.9)]
-    public void A_stop_inside_the_last_three_seconds_plays_the_stop_sound_and_no_more_countdown(string stop, double within)
+    public void A_stop_inside_the_last_seconds_plays_the_stop_sound_and_no_more_countdown(string stop, double within)
     {
         using var rig = Running(10, out var heard);
         heard.Play(7375);
-        Assert.Equal([EndCue.Three], heard.Cues);
+        Assert.Equal([EndCue.Five, EndCue.Four, EndCue.Three], heard.Cues);
         var reports = true;
         switch (stop)
         {
@@ -183,8 +187,8 @@ public sealed class EndBeepTests
 
         heard.Play(6000, reports: reports);
         Assert.False(rig.Safety.Status.IsRunning);
-        Assert.Equal([EndCue.Three, EndCue.Stopped], heard.Cues); // no 2, no 1, no end tone: not then and not later
-        Assert.InRange(heard.Heard[1].At, 7.4, 7.4 + within); // as soon as the app knows
+        Assert.Equal([EndCue.Five, EndCue.Four, EndCue.Three, EndCue.Stopped], heard.Cues); // no 2, no 1, no end tone: not then and not later
+        Assert.InRange(heard.Heard[3].At, 7.4, 7.4 + within); // as soon as the app knows
     }
 
     [Theory]
@@ -240,41 +244,66 @@ public sealed class EndBeepTests
         using var rig = Pattern(out var heard);
         heard.Play(400_000, () => !rig.Safety.Status.IsRunning);
         Assert.False(rig.Safety.Status.IsRunning);
-        Assert.Equal([EndCue.Three, EndCue.Two, EndCue.One, EndCue.End], heard.Cues);
-        var end = heard.Heard[3].At;
+        Assert.Equal(Whole, heard.Cues);
+        var end = heard.Heard[5].At;
         Assert.InRange(end, 80, 300); // long before the 420 s of its run limit
-        Assert.InRange(end - heard.Heard[0].At, 2.95, 3.1);
-        Assert.InRange(end - heard.Heard[1].At, 1.95, 2.1);
-        Assert.InRange(end - heard.Heard[2].At, 0.95, 1.1);
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.InRange(end - heard.Heard[i].At, 4.95 - i, 5.1 - i);
+        }
+
         Assert.Equal("The test pattern was played to its end.", rig.Safety.Status.LastRun!.Why);
     }
 
     [Fact]
-    public void A_stop_in_the_patterns_last_three_seconds_plays_the_stop_sound()
+    public void A_stop_in_the_patterns_last_seconds_plays_the_stop_sound()
     {
         using var rig = Pattern(out var heard);
         heard.Play(400_000, () => heard.Cues.Contains(EndCue.Two));
         Assert.True(rig.Safety.Status.IsRunning);
         rig.Safety.EmergencyStop("B");
         heard.Play(5000);
-        Assert.Equal([EndCue.Three, EndCue.Two, EndCue.Stopped], heard.Cues);
+        Assert.Equal([EndCue.Five, EndCue.Four, EndCue.Three, EndCue.Two, EndCue.Stopped], heard.Cues);
     }
 
     [Fact]
     public void A_direction_key_in_the_patterns_last_seconds_takes_over_and_the_countdown_waits_for_the_time_limit()
     {
         using var rig = Pattern(out var heard);
-        heard.Play(400_000, () => heard.Cues.Contains(EndCue.Three));
+        heard.Play(400_000, () => heard.Cues.Contains(EndCue.Five));
         var at = heard.Heard[0].At;
         rig.Hold(new DriveIntent(1, 0), 300); // you drive now: the pattern is over, the run is not
         Assert.True(rig.Safety.Status.IsRunning);
         Assert.False(rig.Safety.Status.PatternPlaying);
         heard.Play(15_000);
-        Assert.Equal([EndCue.Three], heard.Cues); // nothing ends in the next seconds, so nothing counts down
+        Assert.Equal([EndCue.Five], heard.Cues); // nothing ends in the next seconds, so nothing counts down
         heard.Play(420_000, () => !rig.Safety.Status.IsRunning);
-        Assert.Equal([EndCue.Three, EndCue.Three, EndCue.Two, EndCue.One, EndCue.End], heard.Cues);
-        Assert.InRange(heard.Heard[1].At, 417.0, 417.05); // the run limit's own countdown
+        Assert.Equal([EndCue.Five, .. Whole], heard.Cues);
+        Assert.InRange(heard.Heard[1].At, 415.0, 415.05); // the run limit's own countdown
         Assert.True(heard.Heard[1].At - at > 100);
+    }
+
+    /// <summary>
+    /// The owner's order, 2026-12-29: before flight 9 a run's end was mostly told by one beep. Its end is known only once the last step runs, and that was a
+    /// stand of 1 to 3 s, or a step without a time. Whatever a pattern is written as, it ends with one stand that holds the whole countdown.
+    /// </summary>
+    [Fact]
+    public void Every_pattern_ends_with_a_stand_that_holds_the_countdown()
+    {
+        Assert.True(TestPattern.Flight.Count > 40);
+        foreach (var p in TestPattern.Flight.Concat(TestPattern.Shows).Append(TestPattern.BenchDay6).Append(TestPattern.DataDay))
+        {
+            Assert.Equal(PatternAction.Stand, p.Steps[^1].Action);
+            Assert.True(p.Approval == TestPattern.FlightApproval ? p.Steps[^1].For == S(6) : p.Steps[^1].For >= S(6), $"{p.Name}: {p.Steps[^1].Text}");
+            Assert.False(p.Steps[^2].Action == PatternAction.Stand, p.Name); // one step, not two: only the last one is counted
+        }
+
+        static PatternStep Stand(double seconds) => new(PatternAction.Stand, S(seconds));
+        static IEnumerable<double> Of(params PatternStep[] steps) => new TestPattern("t", S(60), 1, steps).Steps.Select(s => s.For.TotalSeconds);
+        var turn = new PatternStep(PatternAction.Turn, Amount: 900);
+        Assert.Equal([4, 0, 6], Of(Stand(4), turn, Stand(2), Stand(1)));
+        Assert.Equal([0, 6], Of(turn));
+        Assert.Equal([0, 9], Of(turn, Stand(4), Stand(5)));
     }
 
     // ---- the signal by itself ----
@@ -286,12 +315,12 @@ public sealed class EndBeepTests
     {
         var signal = new RunEndSignal();
         var cues = new List<EndCue>();
-        for (var left = 5.0; left >= 0; left -= 0.025)
+        for (var left = 7.0; left >= 0; left -= 0.025)
         {
             cues.Add(signal.Look(S(left)));
         }
 
-        Assert.Equal([EndCue.Three, EndCue.Two, EndCue.One], cues.Where(c => c != EndCue.None));
+        Assert.Equal(Whole.SkipLast(1), cues.Where(c => c != EndCue.None));
         Assert.Equal(EndCue.End, signal.Ended(planned: true));
         Assert.Equal(EndCue.None, signal.Look(null));
     }
@@ -300,7 +329,7 @@ public sealed class EndBeepTests
     public void A_beep_that_would_come_half_a_second_late_is_left_out()
     {
         var signal = new RunEndSignal();
-        Assert.Equal(EndCue.None, signal.Look(S(4)));
+        Assert.Equal(EndCue.None, signal.Look(S(3.8)));
         Assert.Equal(EndCue.None, signal.Look(S(2.4))); // the PC hung past the 3: no beep now, it would count wrongly
         Assert.Equal(EndCue.Two, signal.Look(S(1.99)));
         Assert.Equal(EndCue.None, signal.Look(S(0.2))); // and past the 1

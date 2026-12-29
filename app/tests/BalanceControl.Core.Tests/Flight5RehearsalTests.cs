@@ -45,7 +45,7 @@ public sealed class Flight5RehearsalTests(ITestOutputHelper output)
         {
             Assert.Equal(TestPattern.FlightApproval, p.Approval);
             Assert.Equal(PatternAction.Home, p.Steps[^2].Action);
-            Assert.Equal((PatternAction.Stand, 5.0), (p.Steps[^1].Action, p.Steps[^1].For.TotalSeconds));
+            Assert.Equal((PatternAction.Stand, 6.0), (p.Steps[^1].Action, p.Steps[^1].For.TotalSeconds));
         });
         Assert.All(TestPattern.Flight4Day, p => Assert.Contains(p, TestPattern.Flight)); // flight 4's stay selectable
     }

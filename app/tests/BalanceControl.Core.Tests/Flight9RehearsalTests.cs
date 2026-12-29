@@ -20,6 +20,29 @@ public sealed class Flight9RehearsalTests(ITestOutputHelper output)
         day.Until(() => !day.Safety.Status.IsRunning, 420);
     }
 
+    private static readonly EndCue[] Countdown = [EndCue.Five, EndCue.Four, EndCue.Three, EndCue.Two, EndCue.One, EndCue.End];
+
+    public static TheoryData<string> EveryPatternOfFlight9 => [.. TestPattern.Flight9Day.Concat(TestPattern.Flight9Earlier).Append(TestPattern.Flight9FastCurves).Append(TestPattern.Flight9FastTurns).Select(p => p.Name).Distinct()];
+
+    /// <summary>The owner's order, 2026-12-29: one beep each at 5, 4, 3, 2 and 1 s before the end of every run, then the end tone; it stands meanwhile.</summary>
+    [Theory]
+    [MemberData(nameof(EveryPatternOfFlight9))]
+    public void Every_pattern_of_flight_9_is_beeped_to_its_end(string name)
+    {
+        var run = TestPattern.Flight9Day.Concat(TestPattern.Flight9Earlier).Append(TestPattern.Flight9FastCurves).Append(TestPattern.Flight9FastTurns).First(p => p.Name == name);
+        using var day = Day([run with { Before = null }], UnicycleFirmware.FirstThatAnswers);
+        day.Begin();
+        FlyOne(day, run.Name);
+        Assert.Equal(Countdown, day.Beeps.Select(b => b.Cue));
+        var end = day.Beeps[^1].At;
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.InRange(end - day.Beeps[i].At, 4.9 - i, 5.1 - i);
+        }
+
+        Assert.DoesNotContain(day.Frames, f => f.At > end - 5.5 && f.At < end - 0.1 && f.Hex.StartsWith("7978", StringComparison.Ordinal)); // nothing is ordered in those seconds: it stands
+    }
+
     /// <summary>He hears "switch off", does it, puts the weight on, and switches on.</summary>
     private static void ChangeTheWeight(FlightDayRig day, string says)
     {
@@ -76,6 +99,7 @@ public sealed class Flight9RehearsalTests(ITestOutputHelper output)
         }
 
         day.Until(() => !day.Safety.Status.FlightOn, 200);
+        Assert.Equal(Enumerable.Repeat(Countdown, 8).SelectMany(c => c), day.Beeps.Select(b => b.Cue)); // every run of the day, and nothing else
         Assert.Contains("8 of 8 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
         Assert.Equal([2, 1, 1, 4, 1, 2, 4, 1, 2, 1, 1, 4, 1, 2, 4, 1], day.Said.Where(s => s.StartsWith("Set ", StringComparison.Ordinal)).Select(s => int.Parse(s[4..^1], System.Globalization.CultureInfo.InvariantCulture)));
         var scores = day.Journal.Snapshot().Where(e => e.Message.StartsWith("Score ", StringComparison.Ordinal)).ToList();

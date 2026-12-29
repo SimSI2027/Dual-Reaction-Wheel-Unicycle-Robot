@@ -121,6 +121,25 @@ public sealed record PatternStep(PatternAction Action, TimeSpan For = default, i
 public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IReadOnlyList<PatternStep> Steps)
 {
     /// <summary>
+    /// What it plays. **Every pattern ends with one step of at least six seconds of standing**, whatever is written below: the stands at its end become one,
+    /// made longer if need be, and a pattern that ends with anything else gets one. The countdown to its end (<see cref="RunEndSignal"/>) runs in that step.
+    /// </summary>
+    public IReadOnlyList<PatternStep> Steps { get; } = WithLastStand(Steps);
+
+    private static IReadOnlyList<PatternStep> WithLastStand(IReadOnlyList<PatternStep> steps)
+    {
+        var kept = steps.Count;
+        var stands = TimeSpan.Zero;
+        while (kept > 0 && steps[kept - 1] is { Action: PatternAction.Stand } step && step.LinkAway == TimeSpan.Zero)
+        {
+            stands += step.For;
+            kept--;
+        }
+
+        return [.. steps.Take(kept), new(PatternAction.Stand, stands > RunEndSignal.LastStand ? stands : RunEndSignal.LastStand)];
+    }
+
+    /// <summary>
     /// Null: approved for good. Otherwise the pattern can be switched on only after the owner typed this sentence and the day's date, on that
     /// day (<see cref="ApprovalFor"/>). It holds until the day is over; the window keeps a flight day's sentence as typed until midnight (F8), the data day's is never saved.
     /// </summary>
@@ -422,7 +441,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     };
 
     // ---- flight 4: one run tests one thing, many times over (docs/firmware/FLIGHT-4.md; the owner's order F11, 2026-12-25) ----
-    // The same steps as motion.FLIGHT4, which the runs were foretold with. Each begins with 6 s of standing and ends with "come home" and 5 s.
+    // The same steps as motion.FLIGHT4, which the runs were foretold with. Each begins with 6 s of standing and ends with "come home" and 6 s.
 
     /// <summary>A lap: 83 cm out, round, back, round. Way +1: to the left first and back to the right; -1 the other way. The laps of a run take turns, so that a gyro that is a little off does not put them all to one side.</summary>
     private static PatternStep[] Lap(int way, double? rest) => rest is { } s

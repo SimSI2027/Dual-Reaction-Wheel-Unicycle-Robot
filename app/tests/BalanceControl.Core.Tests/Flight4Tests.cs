@@ -60,11 +60,11 @@ public sealed class Flight4Tests
         string Laps(string rest) => string.Concat(Enumerable.Range(0, 6).Select(i => Lap(i % 2 == 0 ? 1 : -1, rest)));
         string[] expected =
         [
-            $"s6 l11 {Laps("s2 ")}H s5",
-            $"s6 l11 {string.Concat(Enumerable.Repeat("t90 ", 8))}{string.Concat(Enumerable.Repeat("t-90 ", 8))}H s5",
-            $"s6 l12 {Laps(string.Empty)}H s5",
-            "s6 l11 t180 t-180 t360 t-360 t180 t-180 t360 t-360 H s5",
-            $"s6 l11 {string.Concat(Enumerable.Repeat("d32 s1 H s2 ", 4))}s3",
+            $"s6 l11 {Laps("s2 ")}H s6",
+            $"s6 l11 {string.Concat(Enumerable.Repeat("t90 ", 8))}{string.Concat(Enumerable.Repeat("t-90 ", 8))}H s6",
+            $"s6 l12 {Laps(string.Empty)}H s6",
+            "s6 l11 t180 t-180 t360 t-360 t180 t-180 t360 t-360 H s6",
+            $"s6 l11 {string.Concat(Enumerable.Repeat("d32 s1 H s2 ", 3))}d32 s1 H s6", // (its last stand is one step: the countdown runs in it)
         ];
         Assert.Equal(expected, TestPattern.Flight4Day.Select(p => string.Join(' ', p.Steps.Select(s => s.Action switch
         {
@@ -131,7 +131,7 @@ public sealed class Flight4Tests
         Assert.Equal("Drove 83.6 cm forward, stands 1.2 cm beside its line.", rig.Safety.Status.ToldText);
         rig.Idle(500);
         rig.OpenFlags &= ~UnicycleFirmware.FlagHoming; // at a wall there is no word of an end: the flag alone ends the step
-        Until(rig, () => !rig.Safety.Status.IsRunning, 6000);
+        Until(rig, () => !rig.Safety.Status.IsRunning, 9000);
         Assert.Equal("The test pattern was played to its end.", rig.Safety.Status.LastRun!.Why);
         rig.AssertGaps();
     }
