@@ -46,6 +46,7 @@ VERSIONS = {
     "3.1.0": ("2b44238", "4690a7ee8db80714ce181edfab4ca8e40e0da9d26c088bdfd637d916736170c1", None),   # F20: the quiet stand again, the lab, arcs that lean, the sprint at 0.5 m/s   # F19: it learns its belt and its drive by itself, holds its place, dashes at 0.33 m/s; the tight belt is the robot
     "3.1.1": ("64b5f5d", "add14c33caa8ba1d2a6bedb6e00437fdbf639213c6442255bc4b076328b0021d", "28 December 2026"),   # F21: the simple laws and the hum in the lab, seven sets; an arc of 45 cm at once
     "3.1.2": ("495c0cf", "fde1bc1f8f9aca689b5cf33116753285895089410b69fe3d27f76c74188f4e1a", None),   # F22: quiet in a turn's quiet phases; the pull to the left learned; a balance point up to 4.5 degrees away; curves that begin when it rolls
+    "3.2.0": ("02628ca", "045402d2c93f345019707e2ffe8051dfd82e53be8000e14cd895a4da1f4192ce", None),   # F23: the algorithm (one law computed from a model) as the hold's sets 2 and 3; the lab in pairs; a drive sets out wound for its arc
 }
 # What the plans call the laws aboard (command 63), by the first version that has them: (turning 0 to 3, driving 0 to 3). CONTROL.md, spec CT-22.
 LAWS = {
@@ -54,7 +55,7 @@ LAWS = {
     250: (("0 soft", "1 brisk", "2 brisk", "3 brisk"), ("0 walk", "1 dash", "2 run, holds its line", "3 run, keeps its speed")),
     310: (("0 soft", "1 brisk, arcs of 60 cm", "2 brisk, arcs of 30 cm", "3 fast, arcs of 15 cm"), ("0 walk", "1 dash", "2 run, holds its line", "3 sprint")),
 }
-FLIGHTS = {230: 1, 240: 2, 250: 3, 270: 4, 291: 5, 293: 6, 300: 7, 310: 8, 312: 9}   # which flight a version was made for: docs/firmware/figures/flight-<n>-predictions.json (flight 4 has none: FLIGHT-4.md)
+FLIGHTS = {230: 1, 240: 2, 250: 3, 270: 4, 291: 5, 293: 6, 300: 7, 310: 8, 312: 9, 320: 9}   # which flight a version was made for: docs/firmware/figures/flight-<n>-predictions.json (flight 4 has none: FLIGHT-4.md)
 
 
 def laws(version: int | None) -> tuple[tuple[str, ...], tuple[str, ...]]:

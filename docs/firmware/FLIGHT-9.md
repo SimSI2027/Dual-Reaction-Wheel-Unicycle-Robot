@@ -16,7 +16,7 @@ Simulated: 32 robots on the model F23 fitted, the old law (set 1) beside the alg
 
 | # | Run | Start | What it answers | Old law: whole, fell | Algorithm: whole, fell | Floor |
 |---|---|---|---|---|---|---|
-| 1 | **The lab, the pairs** (4 to 5 min) | middle | which law stands, turns and drives better: new, old, old, new, eight pairs. It says "Set 2", "Set 1" as each begins, then what it kept and how sure it is | 32, 0 (both in one run) | | 2, 25, 6 |
+| 1 | **The lab, the pairs** (4 to 5 min) | middle | which law stands, turns and drives better: new, old, old, new, eight pairs. It says "Set 2", "Set 1" as each begins and at the end "The lab keeps set N"; how sure that is stands on the screen | 32, 0 (both in one run) | | 2, 25, 6 |
 | 2 | **The lab, the winner's numbers** (4 min) | middle | if the algorithm won: is it better with a number 15 % larger or smaller? It keeps what is | 32, 0 | | 2, 2, 2 |
 | 3 | **The sprint, without the weight** | middle | how fast, how straight, how big the pull | 30, 1 | 32, 0 | 161, 2, 1 |
 | 4 | **The sprint, with the weight** | middle | is the pull smaller? The app says so, and "keep it on" or "take it off" | as run 3 | as run 3 | as run 3 |
@@ -32,10 +32,10 @@ A run that breaks off is not flown again and does not end the day. After the nin
 ## What the lab does, and what he will hear
 
 - **Run 1** flies sixteen slots of 4 s of standing, a quarter turn and 21 cm of driving: one of each pair under the old law, one under the algorithm (without the hum in half the pairs, with it in the other half).
-  A new set whose guard strikes, or that is worse by 3 points after two pairs, is dropped and the run gets shorter. **The robot keeps the winner until power-off** and tells how far it led and how sure that is
+  A new set whose guard strikes, or that is worse by 3 points after two pairs, is dropped and the run gets shorter. **The robot keeps the winner until power-off** and tells how far it led and how sure that is (on the screen)
   (one slot scatters by 1.9 points: a lead under 2 is chance).
 - **If the old law wins, that is an answer too**: the day goes on with it, run 2 tunes nothing and ends early, and the model's drive is too slow (ALGORITHM.md, chapter 11).
-- **The guard**: if the robot shakes or leans under the algorithm, the old law takes it back within a quarter of a second; the app says "took back". Three times in a run and the old law keeps it.
+- **The guard**: if the robot shakes or leans under the algorithm, the old law takes it back within a quarter of a second; the screen shows "the old law took it back". Three times in a run and the old law keeps it.
 - **After the switch-off for the weight** the app tells the kept set again by itself. The tuned numbers of run 2 are gone then (the frame that would tell them again is not in the app yet): runs 4 to 9 fly the computed ones.
 
 ## The weight

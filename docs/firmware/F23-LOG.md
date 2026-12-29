@@ -138,3 +138,8 @@ hand-set rules; every claim with a proof others can run. The algorithm itself is
   keeps the algorithm in 29 of 32 robots (set 3 in 25), lead 2.0 points in the middle, 2.8 scatters; on the model before the guard strikes 88 times and all 32 keep set 1. No lab run fell.
 - 23:22 **The proof on the final code**: `verify_algorithm.py`, 39 s: **17 PASS, 0 FAIL** (three more than at 22:22: the observers on flown data).
 - 23:23 **CI was red for `62212d2`** for two reasons that belong to the wrap-up: the delay proof is of the firmware before, and the pages do not name 3.2.0's sum yet. Privacy green.
+- 23:28 **3.2.0 for the whole chip: 137,988 bytes, SHA-256 `045402d2c93f345019707e2ffe8051dfd82e53be8000e14cd895a4da1f4192ce`**, sources of commit `02628ca` (`fill_and_build.py`). The delay proof is made
+  again for these sources (no fall, no stop, up to 10 ms). Both pages name it and their checks pass here (`web/build.py`, `check.mjs`, `check.py`, `look.mjs` for both pages).
+- 23:30 FLIGHT-9.md rewritten (nine runs, the lab in pairs first, each with its place; the circles, the eight and the spins "back right, a foot from the wall": simulated they pass the start by
+  25 to 40 cm on the right). The ledger: 3.2.0's row, OPUS NEXT: THE SHOWCASE in section 3, the approval, the gaps; what it held before F23 is in `history/LEDGER-2026-12-28.md`.
+- 23:32 **The one quick suite: PASS in 9.0 minutes** (host tests, the chip's build, motion, toolkit, the app's 1,431 tests).

@@ -27,6 +27,7 @@
 
 ## Open firmware for the Dual-Reaction-Wheel Unicycle Robot
 
+- **[The algorithm](ALGORITHM.md)** (firmware 3.2.0, not flown yet): one law computed from a model of the robot, for a student: axes, equations, derivation, limits, objections; its proof is one command, `python scripts/verify_algorithm.py`
 - [Specification](firmware-spec/README.md): hardware map, protocol, control, safety rules with acceptance tests, timing, storage, update bootloader
 - [Clean-room rules](firmware-spec/CLEANROOM.md) for the session that implements it
 - **[Current documents](firmware/README.md)**: the next bench day, architecture, control law, gains, budget, what the app needs
