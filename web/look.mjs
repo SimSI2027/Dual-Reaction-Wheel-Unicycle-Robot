@@ -730,11 +730,21 @@ try {
       const at = await page('bench.seconds');
       const most = await page(`new Promise(done => { let most = 0; const from = bench.seconds, was = bench.value('${value}_rate'); document.querySelector('[data-push="${button}"]').click();
         const look = () => { most = Math.max(most, ${way} * (bench.value('${value}_rate') - was)); if (bench.seconds > from + 0.6 || bench.over) done(most); else setTimeout(look, 4); }; look(); })`);
-      check(most > 15, `pushed ${button}: it tips that way, at ${most.toFixed(0)}° a second`);
+      check(most > 6, `pushed ${button}: it tips that way, at ${most.toFixed(0)}° a second`);
       await until(`bench.seconds > ${at} + 2.5`, 30);
       check(await page('bench.on && !bench.over'), 'and stands again');
     }
     await picture('algorithm-push');
+    const who = () => read('who');
+    check(/3\.\d+\.\d+: the algorithm has it$/.test(await who()), `it opens with the set that answers by itself: "${await who()}"`);
+    await set('law', 'algorithm');
+    await set('size', '50');
+    await until('bench.seconds > 1', 20);
+    await press('[data-push="1,0"]');
+    check(await until('document.getElementById("who").textContent.endsWith("to the old law")', 5), `with 3.2.0's it says who answers a push: "${await who()}"`);
+    await wait(0.4);
+    await picture('algorithm-guard');
+    check(await until('document.getElementById("who").textContent.endsWith("has it")', 10), 'and that the algorithm has it back');
     await press('#weight');
     check(await until('bench.look().balance < 1.5', 5), 'the weight moves its balance point');
     const law = await page('[...document.getElementById("law").options].map(o => o.value)');

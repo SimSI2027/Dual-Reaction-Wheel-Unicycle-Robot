@@ -24,7 +24,8 @@ python -m venv .venv
 | `.venv\Scripts\python -m pip install -r firmware/requirements-tools.txt` | `.venv/bin/python -m pip install -r firmware/requirements-tools.txt` |
 | `.venv\Scripts\python scripts/verify_algorithm.py` | `.venv/bin/python scripts/verify_algorithm.py` |
 
-@@TIMES@@
+On a fresh copy (Windows 11, a desktop PC): about a minute to install, then **about 3 minutes** for the whole proof, 17 s with `--quick` (no new fit, no simulated flights). `--full` adds the simulated lab and takes some minutes more. A slower machine takes longer; CI's limit is 25 minutes.
+The last line should read `32 PASS, 0 FAIL, 2 KNOWN FAIL`, and the exit status is 0.
 
 ## What each part proves
 
@@ -41,23 +42,31 @@ Every line says `PASS`, `FAIL` or `KNOWN FAIL`, and under it the numbers it was 
 
 ## Try to break it
 
-Change something and see whether the proof notices. We tried each of these on a fresh copy; `git checkout .` puts everything back.
+Change something and see whether the proof notices. We tried each of these on a fresh copy with `--quick`; `git checkout .` puts everything back.
 
-@@BREAK@@
+| Change | What the proof says |
+|---|---|
+| `algorithm/params.json`: the value of `w2` (gravity) 5 % larger | 4 FAIL: the gains file, each number, robots 20 % off, the C code against the mathematics |
+| `firmware/core/control_alg_gains.h`: `-449325646` to `-448700000` (one gain, 0.14 %) | 3 FAIL: the gains file, each number, the C code |
+| `firmware/core/control_alg.c`: take out ` + (int64_t)ALG_R_B[1][i] * curve` (the push of a curve) | 1 FAIL: the C code, 1,171 units/s² apart |
+| `algorithm/law.py`: `"drive": 300.0` to `60.0`, then `python algorithm/generate.py` (a softer drive) | 1 FAIL: of 2,016 robots 20 % off, 8 fall over while driving |
+| `algorithm/law.py`: `ROLL_DELAY = 4` to `1`, then `python algorithm/generate.py` (the sideways law told of too little delay) | **nothing: all PASS, also in the whole proof** |
+
+The last one is a real gap. The proof shows that the law is stable on the model, that the chip's code computes it and that it stands in simulation. It does **not** show that ours is the best law, nor that every choice in the design is needed.
 
 **Your own shoves**, harder than ours, on robots each up to 20 % off:
 
 ```
 python algorithm/live/build.py
-python algorithm/live/shoves.py 20 --worlds play --sets 1,2,4
+python algorithm/live/shoves.py 100 --worlds play --sets 1,2,4
 ```
 
-(`python` is the one in `.venv`.) Each cell is "of 100 shoves: fell / the old law took over". Set 1 is the old law, 2 the algorithm, 4 the algorithm that always answers.
+(`python` is the one in `.venv`.) Each cell is "of 100 shoves: fell / the old law took over". Set 1 is the old law, 2 the algorithm of 3.2.0, 4 that of 3.3.0, which always answers. It takes seconds.
 
 **Where we would look first**, because we know it is weak:
 
 - **A light push within four seconds of being let go.** Let go 0.3° off balance and pushed to the right at 40° a second, up to half of the simulated robots fall, with the old law as well as with the algorithm; from five seconds on none does. Found while this page was made; not mended.
-- **Hard sideways shoves**: from about 90° a second on the algorithm falls where the old law still stands.
+- **Shoves.** Sideways at 80° a second 1 of 100 falls with the old law, 8 with set 2, 4 with set 4; at 100° a second 17, 44 and 20. And set 2 hardly answers a shove itself: from 30° a second sideways its guard gives the robot to the old law for a second, in 100 of 100.
 - **The model of the drive**: one number (its time constant) comes out as 80 ms from one kind of recording and 15 ms from another. We explain it by play in the belt. A better explanation would change the law.
 - **The price of a rolling turn** rests on ten flown seconds.
 - **The model before this one** disagrees: on it the algorithm is no better than the old law, and more robots fall. [Chapter 10](ALGORITHM.md#10-simulated-new-beside-312) has the numbers.

@@ -63,6 +63,8 @@ export class Bench {
   }
 
   value(name) { return this.row[this.at[name]]; }
+  /** Whether the algorithm commands in this tick, or the old law: chosen, or because the guard gave the robot back to it. */
+  get law() { return this.wasm.has() !== 0; }
   get on() { return this.value('on') !== 0; }
   get seconds() { return this.ticks * STEP; }
 
@@ -77,7 +79,7 @@ export class Bench {
     return {
       roll: this.value('roll'), pitch: this.value('pitch'), rollSeen: s[7], pitchSeen: s[0],
       balance: s[14], balanceSeen: s[11] + FACTORY[0], balancePitch: s[15], balancePitchSeen: s[5] + FACTORY[1],
-      friction: s[4], command: s[6], lean: s[12], tipping: s[13], rest: s[6] - s[12] - s[13], a: this.value('a'), b: this.value('b'), drive: this.value('v'), heading: this.value('yaw'), way: this.value('way'),
+      law: this.law, friction: s[4], command: s[6], lean: s[12], tipping: s[13], rest: s[6] - s[12] - s[13], a: this.value('a'), b: this.value('b'), drive: this.value('v'), heading: this.value('yaw'), way: this.value('way'),
     };
   }
 }

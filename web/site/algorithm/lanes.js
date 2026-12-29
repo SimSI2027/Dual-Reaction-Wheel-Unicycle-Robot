@@ -75,12 +75,16 @@ export class Lanes {
         c.strokeStyle = colour('--soft');
         c.beginPath(); c.moveTo(X(t), y0); c.lineTo(X(t), y1); c.stroke();
       }
+      c.fillStyle = colour('--edge');                          // while the guard has given the robot to the old law
+      c.globalAlpha = 0.45;
+      shown.forEach((r, n) => { if (this.law && !r.law && n) c.fillRect(X(shown[n - 1].t), y0, X(r.t) - X(shown[n - 1].t) + 0.3, y1 - y0); });
+      c.globalAlpha = 1;
       for (const line of [...lines].reverse()) {
         c.strokeStyle = colour(line.colour);
         c.lineWidth = line.dash || line.key === 'command' ? 1.6 : 2;
         c.setLineDash(line.dash ?? []);
         c.beginPath();
-        shown.forEach((r, n) => (n ? c.lineTo(X(r.t), Y(r[line.key])) : c.moveTo(X(r.t), Y(r[line.key]))));
+        shown.forEach((r, n) => (n && !(line.law && !r.law) ? c.lineTo(X(r.t), Y(r[line.key])) : c.moveTo(X(r.t), Y(r[line.key]))));   // (the parts are the command's only while the algorithm commands)
         c.stroke();
         c.setLineDash([]);
       }

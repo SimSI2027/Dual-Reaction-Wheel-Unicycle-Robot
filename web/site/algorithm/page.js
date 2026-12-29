@@ -34,9 +34,10 @@ const pushed = async () => {
   const bench = await load(await (await get('robot.wasm')).arrayBuffer(), numbers);
   const scene = new Scene($('robot')), lanes = new Lanes($('lines'));
   await scene.load('../robot.glb');
-  let stood = [0, 0], owed = 0, down = 0, turns = [0, 0, 0], before = [0, 0, 0], place = [0, 0], weight = false, seed = 1, falls = 0;
+  let stood = [0, 0], owed = 0, down = 0, turns = [0, 0, 0], before = [0, 0, 0], place = [0, 0], weight = false, seed = 1, falls = 0, gone = 0;
   const size = () => Number($('size').value);
   const says = text => { if ($('status').textContent !== text) $('status').textContent = text; };
+  const who = () => { const text = `Simulated, ${numbers.firmware}: ${$('law').value === 'old' ? 'the old law' : bench.law ? 'the algorithm has it' : 'the guard gave it to the old law'}`; if ($('who').textContent !== text) $('who').textContent = text; };
   const begin = () => {
     bench.stand(SETS[$('law').value], seed++);
     stood = [bench.look().balance, bench.look().balanceSeen];
@@ -44,7 +45,8 @@ const pushed = async () => {
     $('weight').setAttribute('aria-pressed', 'false');
     turns = [0, 0, 0]; before = [0, 0, 0]; place = [0, 0]; down = 0;
     lanes.clear($('law').value !== 'old');
-    $('who').textContent = `Simulated: firmware ${numbers.firmware}, ${$('law').selectedOptions[0].textContent.replace(' (3.3.0)', '').toLowerCase()}`;
+    gone = 0;
+    who();
     says('It stands. Push it.');
   };
   $('size').addEventListener('input', () => { $('size-says').textContent = `${size()} °/s`; });
@@ -69,6 +71,8 @@ const pushed = async () => {
     before = [...turns];
     bench.step();
     const now = bench.look();
+    if (!now.law && $('law').value !== 'old' && !gone) { gone = bench.seconds; says('The guard gave the robot to the old law: the shaded part of the plots.'); }
+    if (now.law && gone) { gone = 0; says('The algorithm has it again.'); }
     turns = [turns[0] + now.a * UNIT / COUNTS.a, turns[1] + now.b * UNIT / COUNTS.b, turns[2] + now.drive / COUNTS.drive];
     const [x, z] = rolled(turns[2] - before[2], now.heading);
     place = [place[0] + x, place[1] + z];
@@ -92,6 +96,7 @@ const pushed = async () => {
     scene.show({ lean: [now.roll, now.pitch], heading: now.heading, turns, before: first, place });
     scene.render();
     lanes.draw();
+    if (!bench.over) who();
   });
 };
 

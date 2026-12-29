@@ -10,7 +10,7 @@
 ## The algorithm
 
 One law keeps the robot upright, drives it and leans it into curves. An observer estimates what the sensors show and what none of them shows (the drive's friction, the balance point), and the law answers with gains **computed from a model of the robot** instead of set by hand.
-The model was fitted to the robot's own flights and tested on flights it never saw; anyone can check every claim with one command.
+The model was fitted to the robot's own flights and tested on flights it never saw; the proof is one command, and it says where it fails.
 
 $$u = u_{ref} - K\,(\hat{x} - x_{ref}) \qquad\qquad \tan\varphi = \frac{v^2}{g\,R}$$
 

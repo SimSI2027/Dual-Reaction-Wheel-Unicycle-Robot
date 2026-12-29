@@ -400,7 +400,19 @@ an arc whose wheels are spent); it was not rebuilt. Ten spins stay out of reach,
 **3.3.0 adds set 4, the algorithm that always answers** ([CT-50](firmware-spec/03-control.md)). The law, its observer and its numbers are those of set 2; what is different is what stands between an order and the law: nothing waits, the newest order wins, the
 plan starts hard so that the lean comes first and gravity does the pushing, limits come from what the motors have left (chapter 6), and the guard goes by swinging to and fro instead of by one hard shove. SIMULATED (play, 100 robots, ten
 random orders each): 96 of 100 orders done right where set 2 has 60, the motors act within 0.1 s in 98 % (81), 0.08 m/s within 1.0 s in 96 % (52), no fall (1). **Not met**: the motors act within 0.1 s not always, and a robot that rolls the other way needs 0.8 s in the middle, up to 2.1 (the proof's second KNOWN FAIL; the third is the day on the model before, chapter 11). It drives rougher: 11.8 °/s of tipping for 5.0. The table of every rule, with what it protects
-against and what happens without it, is in [the log](firmware/F24-LOG.md). The lab's duel compares sets 2 and 4 with set 1. The rest of this chapter is 3.2.0's:
+against and what happens without it, is in [the log](firmware/F24-LOG.md). The lab's duel compares sets 2 and 4 with set 1.
+
+**Who answers a shove** (SIMULATED, play, 100 robots shoved to both sides over 0.1 s; `python algorithm/live/shoves.py 100 --worlds play --sets 1,2,4`; of 100: fell / the guard gave the robot to the old law for a second):
+
+| Sideways, °/s | 30 | 50 | 80 | 100 |
+|---|---|---|---|---|
+| Old law, set 1 | 0 | 0 | 1 | 17 |
+| 3.2.0, set 2 | 0 / 100 | 0 / 100 | 8 / 100 | 44 / 100 |
+| 3.3.0, set 4 | 0 / 3 | 0 / 3 | 4 / 3 | 20 / 4 |
+
+So set 2 is a law for standing and driving, and leaves shoves to the old law; set 4 answers them itself, and bears hard ones no better than the old law does. Front to back none of them falls up to 100 °/s.
+
+The rest of this chapter is 3.2.0's:
 
 
 - [`control_alg.c`](../firmware/core/control_alg.c): both observers and both feedbacks in 32-bit fixed point (states in 1/65,536 of their unit,

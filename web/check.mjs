@@ -250,11 +250,18 @@ if (alone) {
 if (alone) {
   const bench = await loadBench(readFileSync(at('dist/algorithm/robot.wasm')), JSON.parse(readFileSync(at('dist/algorithm/robot.json'))));
   for (const [name, set] of Object.entries(SETS)) {
-    let stood = 0, far = 0, fell = 0, found = 0;
+    let stood = 0, far = 0, fell = 0, found = 0, kept = 0, told = 0;
     for (let seed = 1; seed <= 10; seed++) {
       bench.stand(set, seed);
       bench.push(seed % 2 ? 50 : 0, seed % 2 ? 0 : 50);
-      for (let i = 0; i < 1000 && bench.step(); i++) far = Math.max(far, Math.abs(bench.value('roll')), Math.abs(bench.value('pitch')));
+      let gone = 0, note = 0;
+      for (let i = 1; i <= 1000 && bench.step(); i++) {
+        far = Math.max(far, Math.abs(bench.value('roll')), Math.abs(bench.value('pitch')));
+        if (!bench.law) gone ||= i;
+        if (bench.value('note') === 25) note ||= i;
+      }
+      kept += !gone;
+      told += set === 1 || gone === note;                       // the page's own sign of who has the robot, and the firmware's (NOTE_ALG)
       stood += bench.on && !bench.over;
       const before = bench.look().balanceSeen;
       bench.weight(-1);
@@ -265,6 +272,7 @@ if (alone) {
       bench.run(1000);
       fell += bench.over;
     }
+    check(kept === { 1: 0, 2: 0, 4: 10 }[set] && told === 10, `who has the robot after a push, as the firmware notes it: the algorithm keeps it in ${kept} of 10`);
     check(stood === 10 && far < 8 && fell === 10 && Math.abs(found / 10 + 1) < 0.25, `the algorithm's page, set ${set} (${name}): ${stood} of 10 bear a push of 50 deg/s and lean ${far.toFixed(1)} deg at most, ${fell} of 10 fall at 130, and the observer finds ${(-found / 10).toFixed(2)} of a weight's 1.00 deg in 10 s`);
   }
 }

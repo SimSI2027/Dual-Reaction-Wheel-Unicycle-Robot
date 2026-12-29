@@ -6,7 +6,22 @@
  */
 #include "../../algorithm/live/live.c"
 
+/* Who has the robot: the firmware asks the law in every tick, and commands what it asked only while the guard leaves it the robot. Its two functions get
+   another name here, and what stands in front of them compares the command asked with the command given. */
+#define alg_pitch law_pitch
+#define alg_pitch_applied law_pitch_applied
 #include "../../firmware/core/control_alg.c"
+#undef alg_pitch
+#undef alg_pitch_applied
+
+static float asked;
+static int32_t law_has;
+float alg_pitch(float pitch, float rate, float wheel, float plan_speed, float plan_acc, float place, float limit)
+{
+    asked = law_pitch(pitch, rate, wheel, plan_speed, plan_acc, place, limit);
+    return asked;
+}
+void alg_pitch_applied(float pwm) { law_has = pwm == asked; law_pitch_applied(pwm); }
 
 #define EXPORT(name) __attribute__((export_name(#name))) name
 
@@ -37,6 +52,7 @@ int32_t EXPORT(run)(int32_t ticks) { return live_run(ticks > ROWS ? ROWS : ticks
 void EXPORT(hold)(int32_t held) { live_hold(held); }
 void EXPORT(steer)(int32_t angle) { live_stick(angle); }
 void EXPORT(push)(double roll, double pitch, double yaw, int32_t ticks) { live_push(roll, pitch, yaw, ticks); }
+int32_t EXPORT(has)(void) { return law_has; }
 int32_t EXPORT(set_of_hold)(void) { return control_hold(); }
 
 /* One byte of a frame at a time: the page needs no memory of its own in here. */
