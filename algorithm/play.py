@@ -12,8 +12,8 @@ end of it the motor carries the wheel and the robot: slowly. Two numbers, and ne
     play   1.0 count at the encoder    what the firmware itself believes of the belt with the tension wheel on (flights 6 to 8)
     share  14.6 ms / 80 ms = 0.18      the motor's share of the inertia: alone it answers as the model before F23 said (bench, belt slack)
 
-sim() is that drive alone, for many recordings at once; model.step1() has the same lines inside the whole robot (same(), below, holds the two
-against each other). against() asks the question that can be asked of flown data: does the wheel's recorded speed follow its recorded command
+sim() is that drive alone, for many recordings at once; model.step() and model.step1() have the same lines inside the whole robot (same(), below,
+holds the three against each other). against() asks the question that can be asked of flown data: does the wheel's recorded speed follow its recorded command
 better with the play than without, in recordings no fit saw?
 """
 
@@ -93,7 +93,7 @@ def against(part: str = "test", P: dict | None = None, play: float = model.PLAY,
 
 
 def same(ticks: int = 400) -> float:
-    """The largest difference (counts a tick) between sim() and model.step1() with the play, on a command that pushes, reverses, rests and creeps."""
+    """The largest difference (counts a tick) between sim(), model.step1() and model.step() with the play, on a command that pushes, reverses, rests and creeps."""
     P = model.with_play()
     t = np.arange(ticks) * model.DT
     u = 900.0 * np.sin(2 * np.pi * 1.3 * t) + 500.0 * np.sign(np.sin(2 * np.pi * 7.0 * t)) * (t > 1.0)
@@ -103,11 +103,15 @@ def same(ticks: int = 400) -> float:
     s.update(side=1.0 if u[0] >= 0 else -1.0, ua=float(u[0]))
     s["gap"] = 0.5 * P["play"] * s["side"]
     Q = dict(P, c=0.0, rr=0.0, w2=0.0)                                   # the body stays upright: the drive alone
-    other = []
+    many = model.zeros(1)
+    many["ua"] = np.array([float(u[0])])
+    other, third = [], []
     for k in range(ticks):
         other.append(s["v"])
+        third.append(float(many["v"][0]))
         model.step1(Q, s, float(u[k]), 0.0, 0.0)
-    return float(np.abs(one - np.array(other)).max())
+        many = model.step(Q, many, np.array([u[k]]), np.zeros(1), np.zeros(1))
+    return float(max(np.abs(one - np.array(other)).max(), np.abs(one - np.array(third)).max()))
 
 
 if __name__ == "__main__":
@@ -118,4 +122,4 @@ if __name__ == "__main__":
             print(f"  {name:7s} play: {r[name]['all']:.3f} (standing {r[name]['standing']:.3f}, rolling {r[name]['rolling']:.3f})")
         print("  by session: " + "; ".join(f"{s} {a:.3f} -> {b:.3f}" for s, (a, b) in r["sessions"].items()))
         print(f"  the gain: {r['gain'][0]:.3f}, with the windows drawn again 1,000 times {r['gain'][1]:.3f} to {r['gain'][2]:.3f} (19 times in 20)")
-    print(f"sim() and model.step1() differ by at most {same():.2e} counts a tick")
+    print(f"sim(), model.step1() and model.step() differ by at most {same():.2e} counts a tick")

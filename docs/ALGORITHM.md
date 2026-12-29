@@ -171,7 +171,8 @@ of play is what the firmware itself believes of the belt with the tension wheel 
 - **FLOWN**: in recordings no fit saw, the wheel's recorded speed follows its recorded command better with the play than without: the error is
   0.925 for 0.956 counts a tick (standing 0.64 for 0.69, rolling 1.12 for 1.15), better in each of the four sessions, and with the windows drawn
   again 1,000 times the gain is 0.023 to 0.040 in 19 of 20. Small and sure. (Any play from 0.5 to 4 counts with a motor of 8 to 28 ms is better
-  than none: 0.91 to 0.94.)
+  than none: 0.91 to 0.94.) In the test of criterion 1, at 50 rows a second, one count of play does not show: with it the model predicts the
+  unseen runs as it does without (the drive after 0.5 s 0.66 for 0.69, pitch 8.4 for 8.2°), better than the model before on every axis.
 - **SIMULATED against FLOWN**: the three old firmwares stand with 2, 19 and 17 % jagged seconds on it (flown 9, 41, 25; without play 0, 4, 2):
   closer on each, about half of the roughness, the two rough ones in the right order by two points only.
 

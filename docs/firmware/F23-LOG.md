@@ -221,3 +221,7 @@ hand-set rules; every claim with a proof others can run. The algorithm itself is
 - 01:56 **The proof**: default 22 PASS (two more: the play on flown recordings, the play in the robot is that play; the quick drive's flights moved to `--full`); `--full` 28 PASS, 0 FAIL, 1
   KNOWN FAIL. ALGORITHM.md: chapter 2 (the play's equations and its two numbers), chapter 3 rewritten ("the drive has no one time constant, because it has play"), chapter 10 (play and quick side
   by side), chapter 11, objections 1 and 3, new objection 12. No firmware change: 3.2.0's sum is as it was.
+- 01:58 **Pushed (`6cecb3b`); CI (with the proof on Linux) and Privacy green.**
+- 02:00 **The play in every form of the model** (`model.step` too; `play.same()` holds `play.sim`, `step1` and `step` against each other: no difference). With it the test on unseen flights
+  (criterion 1) comes out as without: better than the model before on every axis; at 50 rows a second one count does not show (the drive after 0.5 s 0.66 for 0.69, pitch 8.39 for 8.22°). The
+  proof: default 23 PASS, `--full` 29 PASS and the KNOWN FAIL.

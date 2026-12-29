@@ -75,7 +75,7 @@ TAU_MOTOR = 0.0146        # s: the motor alone, inside that play (the model befo
 def with_play(P: dict | None = None) -> dict:
     """The same model with play between the motor and the wheel: inside it the motor turns alone and quickly, beyond it it carries the robot.
     Two numbers, neither fitted here: the play is what the firmware itself believes of the tight belt (1.0 count, flights 6 to 8), the motor alone
-    answers as the model before said (14.6 ms). Only step1() has it (the simulated flights); play.py holds it against the flown recordings."""
+    answers as the model before said (14.6 ms). step() and step1() have it; play.py holds it against the flown recordings and the three against each other."""
     P = dict(P or load())
     return dict(P, play=PLAY, share=TAU_MOTOR / P["tau"])
 
@@ -131,6 +131,12 @@ def step(P: dict, s: dict, u, pwm_a, pwm_b, on=True, push=(0.0, 0.0, 0.0), given
     fa = [P[k] for k in ("a_kw", "a_b", "a_c0", "a_kb", "a_cb", "a_f", "a_f0", "a_f1")]
     fb = [P[k] for k in ("b_kw", "b_b", "b_c0", "b_kb", "b_cb", "b_f", "b_f0", "b_f1")]
     uin = np.where(on, u, 0.0)
+    play = P.get("play", 0.0) if given is None or "v" not in given else 0.0
+    if play > 0.0:              # v: the motor, where the encoder is; vw: the wheel with the robot; gap: where the motor is in the play; side: which end it pushes on, 0 between
+        r = P["share"]
+        side = s["side"] if "side" in s else np.where(np.asarray(ua) >= 0, 1.0, -1.0) + 0.0 * v
+        gap = s["gap"] if "gap" in s else 0.5 * play * side
+        vw = np.where(side != 0, v, s["vw"]) if "vw" in s else v + 0.0     # at an end of the play motor and wheel are one (a state set from a recording stays so)
     for i in range(SUB):
         # the drive
         ua = ua + (uin - ua) * (1.0 - math.exp(-h / P["ta"]))
@@ -144,14 +150,30 @@ def step(P: dict, s: dict, u, pwm_a, pwm_b, on=True, push=(0.0, 0.0, 0.0), given
         if given is not None and "v" in given:
             nv = s["v"] + (given["v"] - s["v"]) * (i + 1) / SUB
         dv = (nv - v) / h
+        if play > 0.0:          # (the same lines as in step1 and in play.sim)
+            way = np.where(stuck, 0.0, np.where(slow, np.sign(force), np.sign(v)))
+            through = np.where(stuck, force, (1.0 - r) * dv + P["fc"] * way)
+            stay = (side != 0) & (through * side >= 0)
+            alone = v + force / r * h
+            coast = np.where(np.abs(vw) < 0.05, 0.0, vw - np.sign(vw) * np.minimum(np.abs(vw), P["fc"] / (1.0 - r) * h))
+            g = gap + (alone - coast) * h / DT
+            hit = ~stay & (np.abs(g) >= 0.5 * play)
+            both = r * alone + (1.0 - r) * coast
+            side = np.where(stay, side, np.where(hit, np.sign(g), 0.0))
+            gap = np.where(stay, gap, np.clip(g, -0.5 * play, 0.5 * play))
+            nv = np.where(stay, nv, np.where(hit, both, alone))
+            nw = np.where(stay, nv, np.where(hit, both, coast))
+            dv = (nw - vw) / h
+            vw = nw
         v = nv
+        vr = vw if play > 0.0 else v                                # the wheel on the floor
         # the wheel over the floor: the encoder's turning and the body's
-        over = v + om / P["deg_per_count"]
+        over = vr + om / P["deg_per_count"]
         zr = np.clip(zr + over * h / DT / P["rr_reach"], -1.0, 1.0)
         # pitch
         om = om + (P["w2"] * np.sin(th * DEG) / DEG + P["c"] * dv * np.cos(th * DEG) - P["rr"] * zr + push[1]) * h
         th = th + om * h
-        x = x + v * h / DT
+        x = x + vr * h / DT
         # reaction wheels
         if given is not None and "sa" in given:
             nsa = s["sa"] + (given["sa"] - s["sa"]) * (i + 1) / SUB
@@ -162,7 +184,7 @@ def step(P: dict, s: dict, u, pwm_a, pwm_b, on=True, push=(0.0, 0.0, 0.0), given
             sa, aa = wheel(fa, sa, s["qa"], ca, on, h)
             sb, ab = wheel(fb, sb, s["qb"], cb, on, h)
         # roll: gravity, the curve, the wheels' reaction
-        vm = v * MPS
+        vm = vr * MPS
         wph = wph + (P["w2r"] * (np.sin(ph * DEG) - vm * wps * DEG / G * np.cos(ph * DEG)) / DEG + P["kr"] * (aa - ab) + push[0]) * h
         ph = ph + wph * h
         # heading: the wheels' reaction and the tyre's patch
@@ -172,6 +194,8 @@ def step(P: dict, s: dict, u, pwm_a, pwm_b, on=True, push=(0.0, 0.0, 0.0), given
         wps = wps + (-P["kz"] * (aa + ab) - P["kp"] * z - P["dz"] * wps + push[2]) * h
         ps = ps + wps * h
     s.update(th=th, om=om, v=v, ua=ua, x=x, ph=ph, wph=wph, ps=ps, wps=wps, sa=sa, sb=sb, z=z, zr=zr)
+    if play > 0.0:
+        s.update(vw=vw, gap=gap, side=side)
     return s
 
 

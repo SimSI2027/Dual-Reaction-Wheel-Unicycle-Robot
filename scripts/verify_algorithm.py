@@ -364,7 +364,8 @@ def played() -> None:
     """Claim: the drive has play between motor and wheel (docs/ALGORITHM.md, chapter 3): inside it the motor turns alone and quickly, beyond it it carries
     the robot. Its two numbers are not fitted here (model.PLAY: the firmware's own belief of the tight belt; model.TAU_MOTOR: the model before F23).
     Pass: in recordings no fit saw, the wheel's recorded speed follows its recorded command better with the play than without, in every session, and
-    with the windows drawn again 1,000 times in at least 39 of 40; and the play inside the simulated robot (model.step1) is the same play, line by line."""
+    with the windows drawn again 1,000 times in at least 39 of 40; the model with the play still passes the test on unseen flights (unseen(), above); and
+    the play inside the simulated robot (model.step1, model.step) is the same play, line by line."""
     import play
     r = quiet(play.against, "test")
     check("FLOWN: with play between motor and wheel (two numbers, neither fitted here) the recorded wheel follows its command better, in every session no fit saw",
@@ -372,8 +373,14 @@ def played() -> None:
           f"{r['windows']} windows of 0.3 s at 200 rows a second; error {r['without']['all']:.3f} -> {r['with']['all']:.3f} counts a tick (standing {r['without']['standing']:.3f} -> {r['with']['standing']:.3f}, "
           f"rolling {r['without']['rolling']:.3f} -> {r['with']['rolling']:.3f}); by session: " + "; ".join(f"{s} {a:.3f} -> {b:.3f}" for s, (a, b) in r["sessions"].items())
           + f"; the gain {r['gain'][0]:.3f} is {r['gain'][1]:.3f} to {r['gain'][2]:.3f} in 19 of 20 redrawings. Small and sure")
+    import model
+    import predict
+    t = quiet(predict.table, "test", model.with_play(), lambda *a, **k: None)
+    check("FLOWN: with the play the model still predicts flights it never saw better than the model before, on every axis", all(all(v) for v in t["better"].values()),
+          "median error after 0.2 s and 0.5 s: " + "; ".join(f"{axis} {t['all']['new'][40][j]:.2f} and {t['all']['new'][100][j]:.2f}" for j, axis in enumerate(predict.AXES))
+          + ". At 50 rows a second one count of play does not show: the figures are those of the model without it to a few parts in a hundred")
     d = play.same()
-    check("the play in the simulated robot is the play held against the recordings (model.step1 against play.sim, tick by tick)", d < 1e-9, f"largest difference {d:.1e} counts a tick over 2 s of pushing, reversing, resting and creeping")
+    check("the play in the simulated robot is the play held against the recordings (model.step1 and model.step against play.sim, tick by tick)", d < 1e-9, f"largest difference {d:.1e} counts a tick over 2 s of pushing, reversing, resting and creeping")
 
 
 def main() -> int:
