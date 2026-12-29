@@ -8,41 +8,41 @@
 #include <stdint.h>
 
 #define ALG_ROLL_DELAY 4
-#define ALG_PLACE_MOST 300.0f
+#define ALG_PLACE_MOST 811.0f
 #define ALG_FADE_FULL 2.0f
 #define ALG_FRICTION_LEARNS 0.50f
 #define ALG_TUNE_LEAST 70
 #define ALG_TUNE_MOST 130
 
 /* front to back: the observer's correction, rows pitch, rate, speed, driver, friction, balance point; columns angle, gyro, encoder */
-#define ALG_P_M_SH 28
+#define ALG_P_M_SH 29
 static const int32_t ALG_P_M[6][3] = {
-    {7096511, 1499843, 1488847},
-    {51177529, 53853750, 354482},
-    {-322749, 56717, 54035306},
-    {9963, -137162, 174832},
-    {-670463, 223686501, -303483678},
-    {3517840, -348349, -1534234},
+    {14153307, 3172405, 2558520},
+    {101206598, 117678169, 31903765},
+    {-994547, 5104602, 89903911},
+    {39368, -588111, 855334},
+    {3818563, 391682615, -844132509},
+    {7079511, -895257, -2698378},
 };
 
 /* front to back: one tick of the model, the same six states */
-#define ALG_P_A_SH 28
+#define ALG_P_A_SH 29
 static const int32_t ALG_P_A[6][6] = {
-    {268582966, 1342423, 202610, -1387, 16128, 0},
-    {59009531, 268582966, 80212078, -453074, 6384928, 0},
-    {0, 0, 252092702, 92306, -1300893, 0},
-    {0, 0, 0, 75015912, 0, 0},
-    {0, 0, 0, 0, 268435456, 0},
-    {0, 0, 0, 0, 0, 268435456},
+    {537165933, 2684846, 920545, -6287, 31382, 0},
+    {118019062, 537165933, 359469604, -2012808, 12254532, 0},
+    {0, 0, 463631311, 410070, -2496781, 0},
+    {0, 0, 0, 150031823, 0, 0},
+    {0, 0, 0, 0, 536870912, 0},
+    {0, 0, 0, 0, 0, 536870912},
 };
 
 /* front to back: what a PWM of the command of the tick before does in one tick (the shift of ALG_P_A) */
-#define ALG_P_B_SH 28
-static const int32_t ALG_P_B[6] = {-651, -353770, 72084, 193419544, 0, 0};
+#define ALG_P_B_SH 29
+static const int32_t ALG_P_B[6] = {-2973, -1603053, 326638, 386839089, 0, 0};
 
 /* front to back: the feedback, PWM per deg, deg/s, count a tick, PWM (driver), count (place), PWM (command of the tick before) */
-#define ALG_P_K_SH 19
-static const int32_t ALG_P_K[6] = {-561473374, -76545039, -227312816, 71684, -960622, 89682};
+#define ALG_P_K_SH 20
+static const int32_t ALG_P_K[6] = {-975501676, -130199653, -449325646, 220880, -1817034, 280845};
 
 /* sideways: the observer's correction, rows roll, rate, A - B, acceleration, balance point; columns angle, gyro, encoders */
 #define ALG_R_M_SH 22
@@ -55,20 +55,20 @@ static const int32_t ALG_R_M[5][3] = {
 };
 
 /* sideways: one tick of the model, the same five states */
-#define ALG_R_A_SH 28
+#define ALG_R_A_SH 29
 static const int32_t ALG_R_A[5][5] = {
-    {268638196, 1342515, 0, 2212, 0},
-    {81106328, 268638196, 0, 839273, 0},
-    {0, 0, 268435456, 1145101, 0},
-    {0, 0, 0, 193665998, 0},
-    {0, 0, 0, 0, 268435456},
+    {537276393, 2685030, 0, 4424, 0},
+    {162212657, 537276393, 0, 1678546, 0},
+    {0, 0, 536870912, 2290201, 0},
+    {0, 0, 0, 387331996, 0},
+    {0, 0, 0, 0, 536870912},
 };
 
 /* sideways: what the acceleration asked four ticks ago does (row 0), and a known push on the roll rate, deg/s2 (row 1: a curve); the shift of ALG_R_A */
-#define ALG_R_B_SH 28
+#define ALG_R_B_SH 29
 static const int32_t ALG_R_B[2][5] = {
-    {205, 119993, 163741, 62122072, 0},
-    {3356, 1342515, 0, 0, 0},
+    {411, 239986, 327482, 124244145, 0},
+    {6712, 2685030, 0, 0, 0},
 };
 
 /* sideways: the feedback, units/s2 per deg, deg/s, unit of A - B, unit/s2 arriving, and per unit/s2 asked 4, 3, 2, 1 ticks ago */
@@ -76,24 +76,24 @@ static const int32_t ALG_R_B[2][5] = {
 static const int32_t ALG_R_K[8] = {970130564, 100278636, -11607313, 792870, 208276, 194905, 181821, 168972};
 
 /* deg of lean that goes with a count a tick per second of planned acceleration: -c / w2 */
-#define ALG_LEAN_PER_ACC_SH 28
-#define ALG_LEAN_PER_ACC ((int32_t)29966835)
+#define ALG_LEAN_PER_ACC_SH 30
+#define ALG_LEAN_PER_ACC ((int32_t)119867338)
 
 /* PWM that holds a count a tick: 1 / kv */
 #define ALG_PWM_PER_SPEED_SH 23
 #define ALG_PWM_PER_SPEED ((int32_t)833950795)
 
 /* PWM for a count a tick per second: tau / kv */
-#define ALG_PWM_PER_ACC_SH 27
-#define ALG_PWM_PER_ACC ((int32_t)1062127473)
+#define ALG_PWM_PER_ACC_SH 28
+#define ALG_PWM_PER_ACC ((int32_t)909756044)
 
 /* counts a tick per second: the drive's friction as fitted, where the fed-forward one begins */
-#define ALG_FRICTION_SH 24
-#define ALG_FRICTION ((int32_t)1036235153)
+#define ALG_FRICTION_SH 22
+#define ALG_FRICTION ((int32_t)604895033)
 
 /* deg/s2 of roll for each count a tick times deg/s of turning: -w2r M / (DT g) */
-#define ALG_CURVE_SH 28
-#define ALG_CURVE ((int32_t)-21993211)
+#define ALG_CURVE_SH 30
+#define ALG_CURVE ((int32_t)-87972846)
 
 /* PWM: the hum, from what holds a standing wheel to what a rolling one takes: (fs - fc) tau / kv */
 #define ALG_HUM_SH 21

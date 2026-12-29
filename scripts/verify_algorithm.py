@@ -94,7 +94,7 @@ def gains() -> dict:
     text, tables = generate.tables()
     header = generate.OUT.read_text(encoding="utf-8")
     check("the firmware's gains file is what the model gives (generated again, compared byte for byte)", header == text, f"{generate.OUT.name}: {len(header.splitlines())} lines")
-    D, k = law.design_all(model.load()), law.constants(model.load())
+    D, k = law.design_all(model.load()), law.constants(law.design_model(model.load()))
     want = {"ALG_P_M": D["pitch"]["M"], "ALG_P_A": D["pitch"]["Ao"], "ALG_P_B": D["pitch"]["Bo"][:, 0], "ALG_P_K": D["pitch"]["K"][0],
             "ALG_R_M": D["roll"]["M"], "ALG_R_A": D["roll"]["Ao"], "ALG_R_B": D["roll"]["Bo"].T, "ALG_R_K": D["roll"]["K"][0],
             "ALG_LEAN_PER_ACC": k["lean_per_acc"], "ALG_PWM_PER_SPEED": k["pwm_per_speed"], "ALG_PWM_PER_ACC": k["pwm_per_acc"], "ALG_FRICTION": k["friction"],
@@ -149,6 +149,22 @@ def stability(D: dict) -> None:
     gm = {"front to back": law.gain_margin(D["pitch"]), "sideways": law.gain_margin(D["roll"])}
     check("the gain margin: the command may be half or twice as strong as the model says", all(lo <= 0.5 and hi >= 2.0 for lo, hi in gm.values()),
           "; ".join(f"{k}: stable from {lo:.2f} to {hi:.2f} times" for k, (lo, hi) in gm.items()))
+    # The one number on which the two models of this robot disagree by a factor of five: the drive's time constant (80 ms fitted, 15 ms before).
+    rb = law.robust(P, D["pitch"])
+    least, weak, strong = min(v["ticks"] for v in rb.values()), max(v["weaker"] for v in rb.values()), min(v["stronger"] for v in rb.values())
+    check("the drive may answer in anything from 12 to 96 ms (the two models say 15 and 80): the law bears each, with 10 ms more delay too", least >= 2 and weak <= 0.6 and strong >= 1.6,
+          f"{len(rb)} drives from {1000 * min(rb):.0f} to {1000 * max(rb):.0f} ms, standing: at the worst the loop bears {5 * least} ms more delay and a command {weak:.2f} to {strong:.2f} times as strong; "
+          f"the law is computed for {1000 * law.design_model(P)['tau']:.0f} ms, their geometric middle")
+    # The place's limit. Beyond it the law's steady command is K_x x limit / (1 + K_ua + K_u1), and that must beat the friction of a rolling wheel or the wheel creeps on.
+    Pd, K = law.design_model(P), D["pitch"]["K"][0]
+    rolling, most = Pd["fc"] * Pd["tau"] / Pd["kv"], law.place_most(P, K)
+    brings = {name: abs(K[4]) * limit / (1.0 + K[3] + K[5]) for name, limit in (("computed", most), ("first", law.PLACE_BEFORE))}
+    check("a wheel beyond the place's limit is brought back, also with 20 % more friction (the law's steady command there against a rolling wheel's friction)",
+          brings["computed"] >= 1.2 * rolling, f"limit {most:.0f} counts ({100 * most * model.M:.1f} cm): the command settles at {brings['computed']:.0f} PWM, a rolling wheel takes {rolling:.0f}; "
+          f"with the first limit of {law.PLACE_BEFORE:.0f} counts, typed by hand, it settled at {brings['first']:.0f} PWM and a simulated robot crept 1.5 m from its place")
+    fitted = law.robust(P, law.finish_pitch(law.design_pitch(P)))
+    say("INFO", "for comparison, a law computed for the fitted 80 ms alone", f"at the worst of the same drives it bears {5 * min(v['ticks'] for v in fitted.values())} ms more delay "
+         f"and a command up to {min(v['stronger'] for v in fitted.values()):.2f} times as strong")
 
 
 def reach() -> None:
@@ -196,7 +212,7 @@ def observer() -> None:
           f"a box of 3 s shows {p['zero_share']:.2f} and {r['zero_share']:.2f} of an error")
     check("FLOWN: the observer's friction has the sign of the motion in every box in which the wheel rolls", p["rolling_boxes"] > 0 and p["friction_right_sign"] == p["rolling_boxes"],
           f"{p['friction_right_sign']} of {p['rolling_boxes']} boxes")
-    say("INFO", "... but not the size of the fit's", f"{p['friction']:.0f} counts a tick per second while rolling, the fit (mostly standing and starting) has {p['friction_fit']:.0f}: "
+    say("INFO", "... but not the size of the fit's", f"{p['friction']:.0f} PWM while rolling, the fit (mostly standing and starting) has {p['friction_fit']:.0f}: "
         "friction is less once the wheel rolls. The law feeds forward the observer's own figure of the drive, not the fitted number (docs/ALGORITHM.md, chapter 4)")
 
 
@@ -272,7 +288,7 @@ def c_against_mathematics(D: dict) -> None:
 def simulated(full: bool) -> None:
     """Claims (SIMULATED, not flown): with the firmware's C code in the loop, on 16 robots each 20 % off the new model, the algorithm (set 2) stands and
     drives without a fall and tips less front to back than the old law (set 1). On the model the project had before (the data pack's, whose drive answers in
-    15 ms where the new one says 80) the algorithm shakes, the old law takes the robot back (control.c: ALG_SHAKE_MOST), and nothing falls.
+    15 ms where the new one says 80) the algorithm tips faster than the old law, the old law takes the robot back (control.c: ALG_SHAKE_MOST), and nothing falls.
     Pass: no fall of the algorithm's 32 runs on the new model; a smaller median pitch rate than set 1 in standing; no fall of its 32 on the old model."""
     import fly
     import fwcore
@@ -290,8 +306,9 @@ def simulated(full: bool) -> None:
         trips = sum(1 for r in alg for t in r["told"] if t[1] == 25)
         if kind == "new":
             r1, r2 = [v for k, v in rate.items() if "set 1" in k][0], [v for k, v in rate.items() if "set 2" in k][0]
-            check("SIMULATED, the new model: the algorithm stands and drives without a fall and tips less than the old law", not any(r["fell"] for r in alg) and r2 < r1,
-                  text + stand + f"; the old law took it back {trips} times; old law's falls: {sum(r['fell'] for r in old)}")
+            far = max(r["ends_m"] for r in alg if "stand" in r["pattern"])        # (a drive that the guard interrupted is not made again: only the standing runs are judged by where they end)
+            check("SIMULATED, the new model: the algorithm stands and drives without a fall, tips less than the old law and stays at its place", not any(r["fell"] for r in alg) and r2 < r1 and far < 0.3,
+                  text + stand + f"; the old law took it back {trips} times; old law's falls: {sum(r['fell'] for r in old)}; standing and turning under the algorithm ends {100 * far:.0f} cm from its place at most")
         else:
             check("SIMULATED, the model before (the pessimist's): the guard hands the robot back and nothing falls", not any(r["fell"] for r in alg),
                   text + stand + f"; the old law took it back {trips} times in {len(alg)} runs")

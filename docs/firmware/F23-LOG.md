@@ -143,3 +143,33 @@ hand-set rules; every claim with a proof others can run. The algorithm itself is
 - 23:30 FLIGHT-9.md rewritten (nine runs, the lab in pairs first, each with its place; the circles, the eight and the spins "back right, a foot from the wall": simulated they pass the start by
   25 to 40 cm on the right). The ledger: 3.2.0's row, OPUS NEXT: THE SHOWCASE in section 3, the approval, the gaps; what it held before F23 is in `history/LEDGER-2026-12-28.md`.
 - 23:32 **The one quick suite: PASS in 9.0 minutes** (host tests, the chip's build, motion, toolkit, the app's 1,431 tests).
+
+## After the first whole state (pushed as `4f44740`): the law made to bear both drives
+
+- 23:40 **The gamble, taken on by mathematics instead of by hope** (`law.robust`). The law of `4f44740` was computed for the fitted drive of 80 ms. Held against thirteen drives from 12 to 96 ms
+  (20 % below the model before's 15 ms to 20 % above the fit) it bears **5 ms** of extra delay at the fast end and a command 1.58 times as strong: thin. A law computed for 15 ms is unstable at
+  96. Computed for the **geometric middle, 34 ms**, it bears **15 ms** on every one of them and a command 0.41 to 1.98 times as strong; any design from 25 to 45 ms does the same. The middle is the
+  rule (equally far from both in ratio), not a tuned number. `law.design_model`: the feedback and the observer front to back are computed for it, with the friction the same in PWM; the model
+  that predicts and simulates stays the fitted one. Gains front to back: 930 PWM a degree, 124 per deg/s, 429 per count a tick (for 80 ms: 1,071, 146, 434).
+- 23:45 **A scan of the tolerances on both models** (16 robots; jagged seconds, pitch rate, guard strikes), to learn whether one of them cures the model before: none does. The strikes there are
+  front to back above 12 deg/s (126 of 177), spread through plain standing: that model's standing wheel sticks and slips under every law tried. **Nothing was tuned** (the owner, F20: do not polish
+  numbers in the simulation).
+- 23:55 **The proof failed, rightly**: "the C code computes what the mathematics says" found the drive's command 2.6 PWM off (limit 2.0) and the balance point 0.002 deg. Traced to the tables at 28
+  fractional bits: the learned friction off by 0.02. **Mended**: the generated tables carry up to 30 bits. Now 1.2 PWM of 6,048 and 0.0005 deg.
+- 00:00 **A number that looked wrong: four runs of "fast turns on the spot" did not end under the algorithm** (new model, 32 robots; none under the old law). Traced: the robot stood upright and
+  rolled backwards at 2 cm a second, 1.5 m in a minute, its turns waiting for a wheel that never came back. The law answered the wheel's distance from its place only up to **300 counts (2 cm), a
+  number I had typed by hand**; beyond it the balance-point estimate took the steady lean for the robot's own and the command settled at 352 PWM, under the friction of 489. A scan of the limit
+  (300, 450, 800, 1,600 counts; 32 robots a model): on the new model no run sticks at 450 and above. **Mended by computing it** (`law.place_most`): the limit is where the place's answer alone is what breaks a
+  standing wheel away, 811 counts (5.4 cm); the command then settles at 951 PWM. The proof has the check ("a wheel beyond the place's limit is brought back, also with 20 % more friction") and the
+  simulated one now also asks that standing and turning ends within 30 cm of its place (12 cm at most).
+- 00:04 **The proof on the final law**: `verify_algorithm.py`, 39 s: **19 PASS, 0 FAIL** (two more: the drive from 12 to 96 ms, the place's limit).
+- 00:08 **The final law, simulated** (32 robots a model, `fly.py sets|day|lab`; ALGORITHM.md, chapter 10). New model: jagged standing seconds 4 to 7 % under the old law, 1 % or less under the
+  algorithm; sprint 0.43 and 0.48 m/s; circles 350 and 356 deg; the eight 268 and 333; whole runs of the day 253 and 255 of 256, falls 2 and 1; every run of fast turns ends. Model before: jagged
+  27 to 34 % and 27 to 35 % (the 80 ms law: 35 to 51 %), whole 246 and 238, **falls 4 and 8** (the eight and the spins: 3 of 32 each under the algorithm, 1 under the old law).
+- 00:10 **The lab with it**: new model, the algorithm kept in 29 of 32 (set 3 in 22, set 2 in 7), lead 2.2 points in the middle, 3.0 scatters, 3 guard strikes. Model before: 73 strikes in the
+  pairs, **27 of 32 keep set 1**, 4 keep set 2 and 1 set 3 (lead at most 2.8). In standing and short drives under sets 2 and 3 the guard strikes 5 times in 128 runs on the new model and 190 times
+  (in 70 runs) on the model before. No lab run fell (128 runs with the tuning).
+- 00:11 **Faults under the algorithm as the set after switch-on** (`fault_campaign.py`, test build, 1,200 robots on each of its two drives): every stop comes; none ends before its fault. **Two
+  grabbed robots of 1,200 switch off late** (3.7 and 4.5 s for the 3.5 allowed). Counted on 778 grabbed or lifted robots: the motors go off in every one; in 15 after more than 3.0 s, 4.5 s at
+  the longest (old law: none, 2.9 s). The gap of 22:48, with the final law's figures (Q78): not mended.
+- 00:17 **Every host test passes; the longest step is 89,783 instructions (2.494 ms)**.

@@ -102,6 +102,8 @@ def study(part: str = "test") -> dict:
     boxes = fit.boxes(part)
     cache = {}
     out = {"boxes": len(boxes)}
+    Pd = law.design_model(P)      # the observer's friction is in the units of the model the law is computed for; in PWM both models mean the same thing
+    pwm, pwm_fit = Pd["tau"] / Pd["kv"], P["tau"] / P["kv"]
     # ---- front to back
     rows, rolls, zero_end, lengths = [], [], [], []
     for b in boxes:
@@ -118,8 +120,8 @@ def study(part: str = "test") -> dict:
     inn = np.concatenate([r["inn"] for r in rows])
     last = np.concatenate([r["last"] for r in rows])
     out["pitch"] = {"boxes": len(rows), "ticks": len(inn), "innovation": [float(x) for x in np.sqrt((inn ** 2).mean(0))], "as_before": [float(x) for x in np.sqrt((last ** 2).mean(0))],
-                    "rolling_boxes": len(rolls), "friction": float(np.median([f for f, _ in rolls])) if rolls else None,
-                    "friction_right_sign": sum(f > 0 for f, _ in rolls), "friction_fit": float(P["fc"]),
+                    "rolling_boxes": len(rolls), "friction": float(pwm * np.median([f for f, _ in rolls])) if rolls else None,
+                    "friction_right_sign": sum(f > 0 for f, _ in rolls), "friction_fit": float(pwm_fit * P["fc"]),
                     "zero": float(np.median(zero_end)), "zero_half": float(np.median(np.abs(np.array(zero_end) - np.median(zero_end)))), "zero_share": settles(D["pitch"], int(np.median(lengths)), 6)}
     # ---- sideways
     rows, zero_end, lengths = [], [], []
@@ -148,7 +150,7 @@ def main() -> None:
     print(f"front to back, {p['boxes']} boxes in which it ran, {p['ticks']} ticks")
     print(f"  what it expected of the next tick was off by (rms): angle {p['innovation'][0]:.3f} deg, rate {p['innovation'][1]:.1f} deg/s, wheel {p['innovation'][2]:.2f} counts a tick")
     print(f"  the guess 'as the tick before' is off by:            angle {p['as_before'][0]:.3f} deg, rate {p['as_before'][1]:.1f} deg/s, wheel {p['as_before'][2]:.2f} counts a tick")
-    print(f"  friction, in the {p['rolling_boxes']} boxes in which the wheel rolls: {p['friction']:.0f} counts a tick per second against the motion (the fit: {p['friction_fit']:.0f});"
+    print(f"  friction, in the {p['rolling_boxes']} boxes in which the wheel rolls: {p['friction']:.0f} PWM against the motion (the fit: {p['friction_fit']:.0f});"
           f" the right sign in {p['friction_right_sign']} of {p['rolling_boxes']}")
     print("  (the rate here is the angle's change from tick to tick, rougher than the robot's gyro: its figure says little; the wheel counts whole counts)")
     print(f"  the balance point at a box's end, beside the session's middle angle: {p['zero']:+.2f} deg, half of the boxes within {p['zero_half']:.2f} of that"

@@ -16,15 +16,15 @@ Simulated: 32 robots on the model F23 fitted, the old law (set 1) beside the alg
 
 | # | Run | Start | What it answers | Old law: whole, fell | Algorithm: whole, fell | Floor |
 |---|---|---|---|---|---|---|
-| 1 | **The lab, the pairs** (4 to 5 min) | middle | which law stands, turns and drives better: new, old, old, new, eight pairs. It says "Set 2", "Set 1" as each begins and at the end "The lab keeps set N"; how sure that is stands on the screen | 32, 0 (both in one run) | | 2, 25, 6 |
+| 1 | **The lab, the pairs** (4 to 5 min) | middle | which law stands, turns and drives better: new, old, old, new, eight pairs. It says "Set 2", "Set 1" as each begins and at the end "The lab keeps set N"; how sure that is stands on the screen | 32, 0 (both in one run) | | 3, 25, 7 |
 | 2 | **The lab, the winner's numbers** (4 min) | middle | if the algorithm won: is it better with a number 15 % larger or smaller? It keeps what is | 32, 0 | | 2, 2, 2 |
 | 3 | **The sprint, without the weight** | middle | how fast, how straight, how big the pull | 30, 1 | 32, 0 | 161, 2, 1 |
 | 4 | **The sprint, with the weight** | middle | is the pull smaller? The app says so, and "keep it on" or "take it off" | as run 3 | as run 3 | as run 3 |
-| 5 | **Curves** of 45, 30 and 15 cm | back right | does each begin as it rolls and end at 90°? | 32, 0 | 32, 0 | 88, 91, 9 |
-| 6 | **Circles** from 45 cm down to 12 | back right, a foot from the wall | are they whole now that the wheels set out wound for them? How tight? | 32, 0 | 31, 0 | 118, 90, 31 |
-| 7 | **The slalom** | back right | left, right, left, right in one drive | 31, 1 | 31, 0 | 220, 33, 2 |
-| 8 | **The fast eight**, of 15 cm | back right, a foot from the wall | two circles in one drive | 32, 0 | 31, 0 | 72, 63, 26 |
-| 9 | **Spins in a tiny circle** | back right, a foot from the wall | how far before its wheels are spent? Calculated: into the second turn, not ten | 32, 0 | 32, 0 | 89, 33, 39 |
+| 5 | **Curves** of 45, 30 and 15 cm | back right | does each begin as it rolls and end at 90°? | 32, 0 | 32, 0 | 88, 91, 7 |
+| 6 | **Circles** from 45 cm down to 12 | back right, a foot from the wall | are they whole now that the wheels set out wound for them? How tight? | 32, 0 | 31, 1 | 118, 90, 34 |
+| 7 | **The slalom** | back right | left, right, left, right in one drive | 31, 1 | 32, 0 | 220, 33, 2 |
+| 8 | **The fast eight**, of 15 cm | back right, a foot from the wall | two circles in one drive | 32, 0 | 32, 0 | 72, 63, 31 |
+| 9 | **Spins in a tiny circle** | back right, a foot from the wall | how far before its wheels are spent? Calculated: into the second turn, not ten | 32, 0 | 32, 0 | 89, 33, 28 |
 
 A run that breaks off is not flown again and does not end the day. After the nine the circles, the eight, the spins and the sprint go round until the battery no longer arms (23.1 V).
 **The circles, the eight and the spins also pass the start by 25 to 40 cm on the right**: for those three the app says "back right, a foot from the wall".
@@ -47,10 +47,11 @@ A run that breaks off is not flown again and does not end the day. After the nin
 
 ## What is a gamble
 
-- **The algorithm itself.** It is computed for a drive that answers in 80 ms (F23's fit of flights 6 to 8); the data pack's older figure is 15 ms. On a model with 80 it stands with no jagged second in a hundred where the
-  old law has 6; **on a model with 15 it shakes more than the old law** (57 jagged seconds in 100 for 31) and the lab sends it home. Which is the robot, only run 1 says. Nothing of it has flown.
-- **Lifted under the algorithm, the motors go off later** (simulated: up to 4.9 s; the old law 2.7 s). Lay it down or switch it off; do not hold it in the air.
-- **The circles with their new set-out** (from a run's second circle on, the wheels set out wound for it): simulated they turn 350 to 358° of 360 where 3.1.2 turned 286; a run's first circle is as it was.
+- **The algorithm itself.** Two measurements of the drive disagree: it answers in 80 ms (F23's fit of flights 6 to 8) or in 15 ms (the data pack's older figure). The law is computed for the middle of the two and is stable
+  on both by the mathematics. Simulated on a model with 80 it stands with one jagged second in a hundred or none where the old law has 6. **On a model with 15 it is as rough as the old law** (31 jagged seconds in 100 for 31),
+  the guard takes it back in half the runs, it falls more often in the eight and the spins (3 of 32 each for 1), and the lab keeps the old law in 27 robots of 32. Which is the robot, only run 1 says. Nothing of it has flown.
+- **Grabbed or lifted under the algorithm, the motors go off later** (simulated: up to 4.5 s; the old law 2.9 s). Lay it down or switch it off; do not hold it.
+- **The circles with their new set-out** (from a run's second circle on, the wheels set out wound for it): simulated they turn 350 to 356° of 360 where 3.1.2 turned 286; a run's first circle is as it was.
 - **A start with the weight on** and **whether the weight helps at all**: as F22 left them, never flown.
 
 ## The start prompt (Opus, bench mode, a new conversation)

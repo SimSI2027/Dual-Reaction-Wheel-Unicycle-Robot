@@ -519,7 +519,9 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   mathematics, computed from a model and not guessed".)* The whole of it, with its derivation and proofs: [ALGORITHM.md](../ALGORITHM.md). In the
   firmware it is `core/control_alg.c` with the generated `core/control_alg_gains.h`: for each of two parts (front to back: the drive; sideways: A − B)
   an observer with steady gains (it estimates angle, rate, speeds, and what no sensor shows: the drive's friction and both balance points) and
-  optimal state feedback at 5 ms with the delay inside, in 32-bit fixed point. **It runs beside the old law, which keeps running** (its learning, its
+  optimal state feedback at 5 ms with the delay inside, in 32-bit fixed point. Front to back it is computed for a drive whose time constant is the
+  geometric middle of the two that were identified (80 and 15 ms: 34 ms), and it answers the wheel's distance from its place up to a computed limit
+  (811 counts: where that answer alone breaks a standing wheel away). **It runs beside the old law, which keeps running** (its learning, its
   handling of a wall, of the hand and of the catch stay): with set 2 or 3 chosen, on a taut belt, out of the hand, with no wall and no rocking, the
   algorithm's commands go to the drive and to A − B; the heading (A + B) stays with the turning rules. The plan's speed and acceleration and the lean
   of a curve are what it follows; the drive's friction is fed forward only while a drive is planned. **The guard**: if the body's rate, smoothed over

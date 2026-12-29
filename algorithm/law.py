@@ -332,6 +332,7 @@ def speed_grid(P: dict, speeds=None) -> dict:
     not in their own dynamics, so the gains come out the same at every speed and the table to interpolate in has one row. This function is the test of that:
     the largest difference between the feedback at any speed of the grid and at rest, as a share of the gain."""
     speeds = np.linspace(-0.6, 0.6, 13) if speeds is None else speeds
+    P = design_model(P)
     rest = {"pitch": design_pitch(P)["K"], "roll": design_roll(P)["K"]}
     worst = {"pitch": 0.0, "roll": 0.0}
     for v in speeds:
@@ -341,17 +342,61 @@ def speed_grid(P: dict, speeds=None) -> dict:
     return {"speeds": [float(v) for v in speeds], "largest_relative_difference": worst}
 
 
+TAU_BEFORE = 0.0146       # s: the drive's time constant in the plant model the project had before F23 (docs/research/data-pack/model/MODEL.md)
+
+
+def design_model(P: dict) -> dict:
+    """The model the law is computed for. It is the fitted one in every number but the drive's time constant, the one number on which the two models
+    of this robot disagree by a factor of five (80 ms fitted in F23 under the robot's weight, 15 ms in the model before). The design takes their
+    geometric middle (34 ms), so that each is the same factor away, and the proof then holds the law against drives from 12 to 96 ms (robust()).
+    What the motor must overcome is kept as it was measured, in PWM: friction x time constant / gain is the same number in both."""
+    tau = float(np.sqrt(P["tau"] * TAU_BEFORE))
+    k = P["tau"] / tau
+    return dict(P, tau=tau, fc=P["fc"] * k, fs=P["fs"] * k)
+
+
 def design_all(P: dict | None = None, tol: dict = TOLERANCES) -> dict:
     P = P or model.load()
-    return {"pitch": finish_pitch(design_pitch(P, tol)), "roll": finish_roll(design_roll(P, tol))}
+    dp = finish_pitch(design_pitch(design_model(P), tol))
+    A, B = part(P, PITCH, [0])
+    dp["A"], dp["B"] = discrete(A, B)              # the plant the proofs hold the law against is the fitted one, not the design's
+    return {"pitch": dp, "roll": finish_roll(design_roll(P, tol))}
+
+
+def robust(P: dict, dp: dict, taus=None) -> dict:
+    """Front to back, standing, against a drive whose time constant is anything from 20 % below the model before's to 20 % above the fitted one:
+    how many whole ticks of delay beyond the design's the loop bears, and by which factors the command may be weaker or stronger."""
+    taus = np.geomspace(0.8 * TAU_BEFORE, 1.2 * P["tau"], 13) if taus is None else taus
+    d = {**dp, "forward": {}}
+    out = {}
+    for tau in taus:
+        A, B = part(dict(P, tau=float(tau)), PITCH, [0])
+        Ad, Bd = discrete(A, B)
+        ticks = -1 if spectral(loop(d, Ad, Bd)) >= 1.0 else 0
+        while 0 <= ticks < 12 and spectral(loop(d, Ad, Bd, ticks + 1)) < 1.0:
+            ticks += 1
+        lo, hi = gain_margin({**d, "A": Ad, "B": Bd})
+        out[float(tau)] = {"ticks": ticks, "weaker": lo, "stronger": hi}
+    return out
 
 
 # ---------------------------------------------------------------------------------------------------------------------
 # The law as the firmware runs it, in floating point: what control_alg.c is held against, number by number (scripts/verify_algorithm.py).
-PLACE_MOST = 300.0        # counts: the most of the place's error the law answers (2 cm; beyond, a plan that ran ahead would wind the command up)
+PLACE_BEFORE = 300.0      # counts (2 cm): the limit this law had first, typed by hand; kept only to show what it did (scripts/verify_algorithm.py)
 FADE_FULL = 2.0           # counts a tick: from this planned speed on the drive's friction is fed forward in full
 FRICTION_LEARNS = 0.5     # s: so fast the fed-forward friction follows the observer's while a drive is planned
 TUNE_LEAST, TUNE_MOST = 0.7, 1.3    # the owner's bound (F23): each number the lab may change stays within 30 % of the computed one
+
+
+def place_most(P: dict | None = None, K=None) -> float:
+    """Counts: the most of the place's error the law answers. Beyond it the answer stays as it is, so that a plan that ran ahead cannot wind the command up.
+    It must not be less than what breaks a standing wheel away. Once the place's answer no longer grows, nothing in the law brings the wheel back: the balance
+    point's estimate takes the steady lean for the robot's own, and the command settles at (K_v v + K_x place) / (1 + K_ua + K_u1). If that is less than the
+    friction, the wheel rolls on slowly for ever (F23: found in simulation with 300 counts typed by hand: a robot stood 1.5 m from its place). So the limit is
+    where the place's answer alone is the PWM that breaks a standing wheel away, fs tau / kv: about twice what keeps a rolling one rolling."""
+    P = design_model(P or model.load())
+    K = design_pitch(P)["K"][0] if K is None else K
+    return float(round((1.0 + K[3] + K[5]) * P["fs"] * P["tau"] / P["kv"] / abs(K[4])))
 
 
 def constants(P: dict) -> dict:
@@ -370,7 +415,8 @@ class Reference:
     def __init__(self, P: dict | None = None, D: dict | None = None):
         self.P = P or model.load()
         self.D = D or design_all(self.P)
-        self.k = constants(self.P)
+        self.k = constants(design_model(self.P))
+        self.place_most = place_most(self.P, self.D["pitch"]["K"][0])
         self.tune = [1.0, 1.0, 1.0, 1.0]
         self.reset()
 
@@ -393,7 +439,7 @@ class Reference:
             self.g = min(2.0 * k["friction"], max(0.0, self.g))
         u_ref = k["pwm_per_speed"] * v_ref + k["pwm_per_acc"] * (a_ref + self.g * way * fade)
         th_ref = k["lean_per_acc"] * a_ref
-        place = max(-PLACE_MOST, min(PLACE_MOST, place))
+        place = max(-self.place_most, min(self.place_most, place))
         u = (u_ref - self.tune[0] * (K[0] * (xc[0] - th_ref) + K[1] * xc[1]) - self.tune[1] * (K[2] * (xc[2] - v_ref) + K[4] * place)
              - K[3] * (xc[3] - u_ref) - K[5] * (self.u1 - u_ref))
         self.xc = xc
