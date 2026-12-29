@@ -32,7 +32,7 @@ jobs:
   build:
     name: Build and check
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,7 +54,7 @@ jobs:
         timeout-minutes: 2
       - name: The page works in a browser
         run: node web/look.mjs - - demo
-        timeout-minutes: 20 # nine versions, the room, the roam and the wall take 4 min 54 s on one runner and more than 10 on another (F7): the same checks, twice as slow
+        timeout-minutes: 32 # F24b: 20 min 4 s without the algorithm's page on a slow runner. Nine versions, the room, the roam and the wall take 4 min 54 s on one runner and more than 10 on another (F7): the same checks, twice as slow
       - name: The app in the browser works, with a whole "Fly the day"
         run: node web/look.mjs - - app
         timeout-minutes: 25
