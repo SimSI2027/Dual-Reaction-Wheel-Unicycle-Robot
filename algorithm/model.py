@@ -1,0 +1,200 @@
+# Copyright (c) 2026 ED. MIT licence, see LICENSE.
+# SPDX-License-Identifier: MIT
+"""The robot as one nonlinear model. Our own derivation (docs/ALGORITHM.md, section 2); numbers from algorithm/params.json, each with its source.
+
+Units are the firmware's, so that a number here is a number in the C code:
+    angles deg, rates deg/s          roll phi (+ left), pitch theta (+ forward), heading psi (+ left), each from where the robot balances
+    drive wheel v                    encoder counts a 5 ms tick (+ forward); one count is M metres of rolling, so 1 count a tick is 0.0133 m/s
+    reaction wheels sa, sb           units (encoder counts a tick / 20); d = sa - sb leans the body, c = sa + sb turns it
+    commands                         PWM: u = -pwm_c drives forward (the recorded pwm_c has the other sign); pwm_a, pwm_b as recorded
+
+State (every entry a numpy array, one lane a robot or a window):
+    th, om        pitch and its rate          v, ua      drive encoder speed, the command as the motor feels it        x     counts rolled
+    ph, wph       roll and its rate           ps, wps    heading and its rate
+    sa, sb        reaction wheels             qa, qb     what their drivers act on (PWM)          la, lb   the commands on their way (delay)
+    z             the tyre's patch: deg it is twisted about the vertical        zr    the tyre's rolling resistance, built up (-1 to 1)
+
+The equations, one 5 ms tick in SUB substeps:
+
+  drive      ua' = (u - ua) / ta                                  the driver and the motor's current
+             v'  = (kv g(ua) - v) / tau - kq th - fc sgn(v)       g: a dead zone of u0 PWM;  kq th: the leaning body loads the motor
+             a standing wheel stays until the push exceeds fs (counts a tick per second)
+  pitch      om' = w2 sin(th) + c v' cos(th) - rr zr              exact for a wheel that does not slip: v is measured against the body
+  roll       wph' = w2r (sin(ph) - vm wps / g cos(ph)) + kr (sa' - sb')        vm wps: the curve's pull to the outside (vm in m/s, wps in rad/s)
+  heading    wps' = -kz (sa' + sb') - kp z - dz wps               the floor turns the body through the tyre's patch:
+             z'   = wps - vm (ph + camber) / r - |vm| z / lr      twisted by turning, less what a leaning wheel rolls round by itself (a cone),
+                                                                  let go within lr metres of rolling; it slides at zmax deg (kp zmax: the most it holds)
+  wheels     the data pack's motor (a driver that lets a command rise only so fast, a push that only pushes, friction), its numbers refitted
+
+Nothing here talks to a robot.
+"""
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+DT = 0.005
+SUB = 2
+G = 9.81
+M = 6.652e-5                 # metres a drive count (measured on bench day 2: 3117 counts a turn of a wheel of 66 mm)
+R_WHEEL = 0.033              # m
+MPS = M / DT                 # m/s for a count a tick: 0.0133
+DEG = math.pi / 180.0
+STATE = ("th", "om", "v", "ua", "x", "ph", "wph", "ps", "wps", "sa", "sb", "qa", "qb", "la", "lb", "z", "zr")
+
+
+def load(name: str = "params.json") -> dict:
+    """{name: value}: the numbers alone (params.json also holds each one's source and spread)."""
+    return {k: (v["value"] if isinstance(v, dict) else v) for k, v in json.loads((HERE / name).read_text(encoding="utf-8")).items() if not k.startswith("_")}
+
+
+def zeros(n: int = 1) -> dict:
+    return {k: np.zeros(n) for k in STATE}
+
+
+def dead(u, u0):
+    """The drive's dead zone: nothing below u0 PWM, the rest beyond it."""
+    return np.sign(u) * np.maximum(np.abs(u) - u0, 0.0)
+
+
+def wheel(p, s, q, u, on, h):
+    """One reaction wheel for h seconds: speed s, command u as it arrives (PWM), on: the driver is enabled. p = (kw, b, c0, kb, cb, f, f0, f1).
+    Forward push once the command is above what the speed needs (b |s| + c0), braking when it is reversed; friction f with the driver on,
+    f0 + f1 |s| with it off. Returns (new speed, acceleration)."""
+    kw, b, c0, kb, cb, f, f0, f1 = p
+    moving = np.abs(s) > 1e-9
+    way = np.where(moving, np.sign(s), np.sign(u))
+    ud, sp = u * way, np.abs(s)
+    push = np.where(ud >= 0, kw * np.maximum(ud - b * sp - c0, 0.0), -kb * np.maximum(-ud - cb, 0.0))
+    push = np.where(on, push, 0.0)
+    fr = np.where(on, f, f0 + f1 * sp)
+    a = np.where(moving, push - fr, np.maximum(push - fr, 0.0))
+    nsp = np.maximum(sp + a * h, 0.0)
+    ns = way * nsp
+    return ns, (ns - s) / h
+
+
+def driver(acts, u, rise):
+    """What a reaction wheel's driver acts on: it follows a larger command by `rise` PWM a tick, a smaller one at once, and begins at nothing after a reversal."""
+    had = np.where(u * acts < 0, 0.0, np.abs(acts))
+    return np.sign(u) * np.minimum(np.abs(u), had + rise)
+
+
+def step(P: dict, s: dict, u, pwm_a, pwm_b, on=True, push=(0.0, 0.0, 0.0), given: dict | None = None) -> dict:
+    """One tick. u: the drive's command, PWM, + forward (= -pwm_c). on: motors enabled (off: all three coast).
+    push: deg/s2 from outside on roll, pitch, heading. given: measured values that take the place of the model's own for this tick
+    ("v", "sa", "sb": the fits use the recorded wheels as inputs, so that each part of the physics is seen by itself). Returns the new state."""
+    s = dict(s)
+    h = DT / SUB
+    on = np.asarray(on, bool) if not isinstance(on, bool) else on
+    # reaction wheels' drivers and the commands' delay (lagf ticks, in a straight line between two)
+    qa = driver(s["qa"], np.where(on, pwm_a, 0.0), P["rise_a"])
+    qb = driver(s["qb"], np.where(on, pwm_b, 0.0), P["rise_b"])
+    f = P["lagf"]
+    ca = (1 - f) * qa + f * s["la"] if f <= 1 else s["la"]
+    cb = (1 - f) * qb + f * s["lb"] if f <= 1 else s["lb"]
+    s["la"], s["lb"], s["qa"], s["qb"] = qa, qb, qa, qb
+    th, om, v, ua, x = s["th"], s["om"], s["v"], s["ua"], s["x"]
+    ph, wph, ps, wps, sa, sb, z, zr = s["ph"], s["wph"], s["ps"], s["wps"], s["sa"], s["sb"], s["z"], s["zr"]
+    fa = [P[k] for k in ("a_kw", "a_b", "a_c0", "a_kb", "a_cb", "a_f", "a_f0", "a_f1")]
+    fb = [P[k] for k in ("b_kw", "b_b", "b_c0", "b_kb", "b_cb", "b_f", "b_f0", "b_f1")]
+    uin = np.where(on, u, 0.0)
+    for i in range(SUB):
+        # the drive
+        ua = ua + (uin - ua) * (1.0 - math.exp(-h / P["ta"]))
+        force = np.where(on, (P["kv"] * dead(ua, P["u0"]) - v) / P["tau"], -P["coast"] * v) - P["kq"] * th
+        slow = np.abs(v) < 0.05
+        stuck = slow & (np.abs(force) < P["fs"])
+        acc = np.where(stuck, -v / h, force - P["fc"] * np.where(slow, np.sign(force), np.sign(v)))
+        nv = v + acc * h
+        cross = (nv * v < 0) & (np.abs(force) < P["fs"])           # friction stops it at zero, never reverses it
+        nv = np.where(stuck | cross, 0.0, nv)
+        if given is not None and "v" in given:
+            nv = s["v"] + (given["v"] - s["v"]) * (i + 1) / SUB
+        dv = (nv - v) / h
+        v = nv
+        # the wheel over the floor: the encoder's turning and the body's
+        over = v + om / P["deg_per_count"]
+        zr = np.clip(zr + over * h / DT / P["rr_reach"], -1.0, 1.0)
+        # pitch
+        om = om + (P["w2"] * np.sin(th * DEG) / DEG + P["c"] * dv * np.cos(th * DEG) - P["rr"] * zr + push[1]) * h
+        th = th + om * h
+        x = x + v * h / DT
+        # reaction wheels
+        if given is not None and "sa" in given:
+            nsa = s["sa"] + (given["sa"] - s["sa"]) * (i + 1) / SUB
+            nsb = s["sb"] + (given["sb"] - s["sb"]) * (i + 1) / SUB
+            aa, ab = (nsa - sa) / h, (nsb - sb) / h
+            sa, sb = nsa, nsb
+        else:
+            sa, aa = wheel(fa, sa, s["qa"], ca, on, h)
+            sb, ab = wheel(fb, sb, s["qb"], cb, on, h)
+        # roll: gravity, the curve, the wheels' reaction
+        vm = v * MPS
+        wph = wph + (P["w2r"] * (np.sin(ph * DEG) - vm * wps * DEG / G * np.cos(ph * DEG)) / DEG + P["kr"] * (aa - ab) + push[0]) * h
+        ph = ph + wph * h
+        # heading: the wheels' reaction and the tyre's patch
+        free = vm * (ph + P["camber"]) / R_WHEEL                   # deg/s a leaning wheel rolls round by itself
+        z = z + ((wps - free) - np.abs(vm) * z / P["lr"]) * h
+        z = np.clip(z, -P["zmax"], P["zmax"])
+        wps = wps + (-P["kz"] * (aa + ab) - P["kp"] * z - P["dz"] * wps + push[2]) * h
+        ps = ps + wps * h
+    s.update(th=th, om=om, v=v, ua=ua, x=x, ph=ph, wph=wph, ps=ps, wps=wps, sa=sa, sb=sb, z=z, zr=zr)
+    return s
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The same physics made linear about a steady straight roll at speed v0 (counts a tick), for the observer and the law (parts 2 and 3).
+# Inputs are what the firmware's own motor layer takes: the drive's command beyond its dead zone (PWM), and the accelerations asked of
+# A - B and A + B (units/s2), which arrive through one lag each.
+LIN_STATE = ("th", "om", "v", "ua", "x", "ph", "wph", "d", "ad", "ps", "wps", "c", "ac", "z")
+LIN_INPUT = ("u", "dd", "dc")
+
+
+def linear(P: dict, v0: float = 0.0, tyre: bool | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """(A, B) of x' = A x + B u, continuous time, firmware units. State LIN_STATE: pitch, its rate, drive speed, drive command felt, counts rolled;
+    roll, its rate, A - B, its acceleration as it arrives; heading, its rate, A + B, its acceleration as it arrives; the patch's twist.
+    tyre: with the rolling tyre's patch (default: only while it rolls, |v0| >= 1 count a tick; standing, the patch sticks or slides and is no linear thing:
+    the law treats what it does as a push the observer estimates)."""
+    n = len(LIN_STATE)
+    A, B = np.zeros((n, n)), np.zeros((n, 3))
+    i = {k: j for j, k in enumerate(LIN_STATE)}
+    vm = v0 * MPS
+    # pitch and drive
+    A[i["th"], i["om"]] = 1.0
+    acc = {"v": -1.0 / P["tau"], "ua": P["kv"] / P["tau"], "th": -P["kq"]}           # v' in terms of the state (beyond the dead zone, rolling: friction is fed forward)
+    for k, a in acc.items():
+        A[i["v"], i[k]] = a
+        A[i["om"], i[k]] += P["c"] * a
+    A[i["om"], i["th"]] += P["w2"]
+    A[i["ua"], i["ua"]] = -1.0 / P["ta"]
+    B[i["ua"], 0] = 1.0 / P["ta"]
+    A[i["x"], i["v"]] = 1.0 / DT
+    # roll
+    A[i["ph"], i["wph"]] = 1.0
+    A[i["wph"], i["ph"]] = P["w2r"]
+    A[i["wph"], i["wps"]] = -P["w2r"] * vm / G                                        # deg/s2 per deg/s: w2r (vm wps DEG / G) / DEG
+    A[i["wph"], i["ad"]] = P["kr"]
+    A[i["d"], i["ad"]] = 1.0
+    A[i["ad"], i["ad"]] = -1.0 / P["tw"]
+    B[i["ad"], 1] = 1.0 / P["tw"]
+    # heading
+    A[i["ps"], i["wps"]] = 1.0
+    A[i["wps"], i["ac"]] = -P["kz"]
+    A[i["wps"], i["wps"]] = -P["dz"]
+    A[i["c"], i["ac"]] = 1.0
+    A[i["ac"], i["ac"]] = -1.0 / P["tw"]
+    B[i["ac"], 2] = 1.0 / P["tw"]
+    rolling = abs(v0) >= 1.0 if tyre is None else tyre
+    if rolling:
+        A[i["wps"], i["z"]] = -P["kp"]
+        A[i["z"], i["wps"]] = 1.0
+        A[i["z"], i["ph"]] = -vm / R_WHEEL
+        A[i["z"], i["z"]] = -abs(vm) / P["lr"]
+    else:
+        A[i["z"], i["z"]] = -1.0 / DT                                                 # standing: not a state of the linear model
+    return A, B
