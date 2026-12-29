@@ -1,0 +1,36 @@
+/* Copyright (c) 2026 ED. MIT licence, see LICENSE. */
+/* SPDX-License-Identifier: MIT */
+/* 3.2.0 (F23): the algorithm (control_alg.c). Angles in deg from the stored zero, rates in deg/s, the drive wheel in counts a
+   tick, the reaction wheels in units (encoder counts / 20), commands in PWM and units/s2. */
+#ifndef CONTROL_ALG_H
+#define CONTROL_ALG_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/* The numbers the lab may change, each within 30 % of the computed one (the owner's approval, F23), in per cent. RAM only. */
+enum { ALG_TUNE_FIRM = 0, /* front to back: the answer to lean and tipping */
+       ALG_TUNE_HOLD = 1, /* front to back: the answer to the wheel's speed and place */
+       ALG_TUNE_SIDE = 2, /* sideways: the answer to lean and tipping */
+       ALG_TUNE_HUM = 3,  /* the size of the hum */
+       ALG_TUNES = 4 };
+
+void  alg_init(void);
+void  alg_start(void);
+bool  alg_tune(uint8_t which, uint8_t per_cent);
+uint8_t alg_tuned(uint8_t which);
+float alg_hum(void);                    /* PWM */
+
+float alg_pitch(float pitch, float rate, float wheel, float plan_speed, float plan_acc, float place, float limit); /* the drive's command, PWM */
+void  alg_pitch_applied(float pwm);     /* what the drive was given in this tick, whoever asked */
+void  alg_pitch_from(float pitch, float believed);
+float alg_pitch_zero(void);             /* deg: where it finds the balance point, from the stored zero */
+float alg_friction(void);               /* counts a tick per second: the drive's friction as the observer finds it */
+float alg_friction_fed(void);
+
+float alg_roll(float roll, float rate, float opposed, float lean_ref, float apart, float limit); /* the acceleration asked of A - B, units/s2 */
+void  alg_roll_applied(float acc, float speed, float turn_rate);
+void  alg_roll_from(float roll, float believed);
+float alg_roll_zero(void);
+
+#endif

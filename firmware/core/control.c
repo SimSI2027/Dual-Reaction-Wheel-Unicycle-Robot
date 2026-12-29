@@ -16,6 +16,8 @@
  */
 #include "control_parts.h"
 
+#include "control_alg.h"
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -596,6 +598,11 @@ static struct {
     float peak;                    /* the fastest it rolled in this drive */
     int   slow_n;
     bool  in_hand;                 /* the start's first stage, in the tick before */
+    bool  alg_pitch, alg_roll;     /* 3.2.0: the algorithm commanded the drive, A - B, in the tick before */
+    uint8_t alg_bad;               /* 3.2.0: ticks for which the old law has the robot back after the algorithm let it lean too far or shake */
+    uint8_t alg_trips;             /* ... how often in this run: after ALG_TRIPS the old law keeps it */
+    float alg_shake, alg_sway;     /* ... the size of the body's rate front to back and sideways, deg/s, smoothed over a quarter of a second */
+    bool  alg_failed;              /* ... and that this happened since it was last asked (the lab drops the set) */
     int   catching;                /* 2.4.0: ticks of the catch that are left */
     uint8_t swept;                 /* ticks for which SF-21 still waits */
     uint16_t wall_ticks;           /* 2.5.0: ticks in a row a wall has been answered */
@@ -694,6 +701,7 @@ static bool faces_first(const view_t *v)
 
 static void control_go_ends(void);
 static void hold_init(void);         /* 3.1.0: the hold's set is 0 again (below, at the law front to back) */
+static bool control_alg(void);       /* 3.2.0: the set that is chosen is the algorithm's */
 
 bool control_home(void)
 {
@@ -1141,6 +1149,7 @@ void control_init(void)
     learnt.rub = 1.0f;
     memset(&variant, 0, sizeof variant);
     hold_init();
+    alg_init();
     lab_init();
     memset(&h, 0, sizeof h);
     memset(&aimed, 0, sizeof aimed);
@@ -1727,20 +1736,26 @@ typedef struct {
     float kick;          /* standing: the most a kick may be, of gain 9 */
     bool  grows;         /* standing: a push at a wheel that stands grows (STUCK_GROWS, KICK_UP) when the body leans or tips, as in a turn */
     uint8_t turn;        /* the firm hold of 3.0.0: 0 while the body sweeps (3.1.2); 1 from a turn's order to its end; 2 never */
-    bool  hum, simple;   /* 3.1.1: see above */
+    bool  hum;           /* 3.1.1: see above */
+    bool  alg;           /* 3.2.0: the algorithm (control_alg.c) balances, front to back and sideways; the old law of this row beside it, for the hand, a wall and a catch */
 } hold_t;
+/* 3.2.0 (F23, the owner's order: "keep the sets 0 and 1 to compare with and take the others out for space"): the sets 2 to 6 of 3.1.2 (2.9.4 throughout,
+   3.0.0 as flown, half as firm, the simple law with and without the hum) are gone, and the simple law with them. Sets 2 and 3 are the algorithm. */
 static const hold_t HOLDS[HOLD_SETS] = {
     {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, false},              /* 0: the quiet stand of 2.9.4, firm in a sweep */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, true, false},               /* 1: ... with the hum */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 2, false, false},              /* 2: 2.9.4 throughout */
-    {PLACE_FIRM, PLACE_NEAR, SPEED_FIRMER, KICK_MOST, true, 1, false, false}, /* 3: 3.0.0 as flown on flight 7 */
-    {2.5f, 2.0f * PLACE_NEAR, 1.0f, 1.6f, false, 0, false, false},       /* 4: half as firm, from 4 mm on */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true},               /* 5: the simple law, with the holds of set 0 */
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, true, true},                /* 6: ... with the hum */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, true, false},               /* 1: ... with the hum (flight 8's lab chose it) */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true},               /* 2: the algorithm */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, true, true},                /* 3: the algorithm with the hum */
 };
+#define ALG_LEAN_MOST     6.0f        /* deg from where the algorithm finds the balance point, front to back or sideways: beyond, the old law has the robot back ... */
+#define ALG_BACK          200u        /* ... for a second */
+#ifndef ALG_SHAKE_MOST
+#define ALG_SHAKE_MOST    12.0f       /* deg/s: the size of the body's rate, front to back or sideways, over a quarter of a second: beyond, the same (it stands at 3 to 6, sprints at 10 to 15) */
+#endif
+#define ALG_SHAKE_SHARE   0.02f
+#define ALG_TRIPS         3u          /* so often in one run, and the old law keeps the robot until the run ends */
 #define HUM_PWM           400.0f
 #define HUM_BELOW         3.0f        /* counts a tick of the motor */
-#define SIMPLE_MORE       300.0f      /* PWM */
 #define HOLD_EASES        10.0f       /* a second: so fast the hold on the place changes (5 to 1 in 0.4 s) */
 #ifndef HOLD_FIRST
 #define HOLD_FIRST        1u          /* the set after switch-on, and until the lab or the app chooses another */
@@ -1756,6 +1771,8 @@ static void hold_init(void)
 }
 
 uint8_t control_hold(void) { return grip.set; }
+static bool control_alg(void) { return HOLDS[grip.set].alg; }
+bool control_alg_failed(void) { const bool it = c.alg_failed; c.alg_failed = false; return it; } /* once: the old law had to take the robot back from the algorithm */
 
 bool control_hold_choose(uint8_t set)
 {
@@ -1919,8 +1936,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     if (c.bumped) { c.wall_near = WALL_NEAR; } else if (c.wall_near > 0u) { c.wall_near--; }
     c.flips *= 1.0f - 1.0f / RELAY_TICKS;
     if (c.flips > RELAY_FLIPS) { c.relay = RELAY_HOLDS; } else if (c.relay > 0u) { c.relay--; }
-    const bool simple = quietly && hs->simple;
-    if (!simple && loose > BELT_TIGHT && fabsf(push) > TAKE_UP_LEAST && c.touch == 0u) {
+    if (loose > BELT_TIGHT && fabsf(push) > TAKE_UP_LEAST && c.touch == 0u) {
         c.kick_tick = 0;
         crossing = true;
         if (c.took * dir < 0.0f) { c.flips += 1.0f; }
@@ -1943,13 +1959,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
         c.stuck = 0;
         /* A weak motor gets more, but no more than SF-5's third clause leaves to a healthy one: what goes beyond, the law itself must ask for. */
         const float stronger = dir * fminf(dir * push / c.strength, fmaxf(dir * push, DR_STRONGEST_CMD - dir * rolling));
-        if (simple) {
-            u = stronger + rolling;
-            u += clampf(u, SIMPLE_MORE);
-            asked = u; /* all of it is the law's own push and reaches the body: a prediction that left the added part out had 76 seconds of 100 jagged, this one 31 */
-            c.kick_tick = 0;
-            c.more_stuck = 0.0f;
-        } else {
+        {
             u = past_friction(stronger + rolling, v->drive, (float)v->gain[9]);
             /* 3.0.0 (CT-38): a push at a wheel that does not move grows at once, in every tick, until it moves (not a kick's own ticks: it knows its size) */
             const bool pushed = c.urgent && v->drive == 0.0f && fabsf(u) > KICK_LEAST && (c.kick_tick == 0 || c.kick_tick > KICK_TICKS) && in->sup->held_stage != SF_STAGE_IN_HAND;
@@ -1965,8 +1975,35 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     const bool gently = crossing && c.relay > 0u && c.wall_near == 0u;
     const float rises = gently ? fminf(step, TAKE_UP_RISES) : step;
     c.drive = clampf(hums ? u : towards(c.drive, u, rises), limit);
+    /* 3.2.0 (F23): the algorithm. Its observer sees every tick; it commands the drive while its set is chosen and the robot runs free on the open floor.
+       In the hand, at a wall and on a slack belt the old law above has the robot, and takes it back for ALG_BACK if the body leans beyond ALG_LEAN_MOST
+       under the algorithm: a law that is new must not be what lets it fall (the lab then drops that set). */
+    {
+        const float pitch = v->att->pitch_deg - zero_pitch_target();
+        const bool may = v->running && in->sup->held_stage == SF_STAGE_FREE && !c.bumped && c.touch == 0u && !c.rock_on && taut;
+        if (c.alg_bad > 0u) { c.alg_bad--; }
+        bool on = hs->alg && may && c.alg_bad == 0u && c.alg_trips < ALG_TRIPS;
+        if (on && !c.alg_pitch) { alg_pitch_from(pitch, c.pitch_trim + c.hold_pitch); }
+        const float asks = alg_pitch(pitch, v->att->pitch_rate, v->drive, c.speed, c.plan_acc, c.position, limit);
+        c.alg_shake += ALG_SHAKE_SHARE * (fabsf(v->att->pitch_rate) - c.alg_shake);
+        c.alg_sway += ALG_SHAKE_SHARE * (fabsf(v->roll_rate) - c.alg_sway);
+        if (on && c.alg_pitch && (fabsf(pitch - alg_pitch_zero()) > ALG_LEAN_MOST || c.alg_shake > ALG_SHAKE_MOST || c.alg_sway > ALG_SHAKE_MOST)) {
+            on = false; c.alg_bad = ALG_BACK; c.alg_failed = true; c.alg_trips++;
+            c.note = NOTE_ALG; c.note_a = 10.0f * c.alg_shake; c.note_b = 10.0f * c.alg_sway;
+        }
+        if (on) {
+            c.drive = asks;
+#ifndef ALG_NO_SYNC
+            c.pitch_past[0] = asks - steady - rolling; /* what the old law's prediction counts on is what the motor got: it can take over in any tick */
+            c.kick_tick = 0;
+            c.more_stuck = 0.0f;
+#endif
+        }
+        c.alg_pitch = on;
+    }
     grip.up = !grip.up;
-    grip.hum = hums ? (grip.up ? HUM_PWM : -HUM_PWM) : 0.0f; /* beside the law's command, which the prediction and the lab's count of flips go by: over two ticks it is nothing */
+    const float hum = hs->alg ? alg_hum() : HUM_PWM;
+    grip.hum = hums ? (grip.up ? hum : -hum) : 0.0f; /* beside the law's command, which the prediction and the lab's count of flips go by: over two ticks it is nothing */
     const bool own = asked != 0.0f && c.kick_tick == 0; /* the law's own push, not a kick or the belt's take-up */
     const float lacks = own ? u - c.drive : 0.0f;
     c.drive_short = fabsf(u) > limit && fabsf(c.drive) >= limit ? u - c.drive : 0.0f; /* the limit itself, as sideways */
@@ -2042,7 +2079,7 @@ void control_step(const control_in_t *in, control_out_t *out)
     memset(out, 0, sizeof *out);
     n_events = 0;
     link_step(in->sup, &v);
-    if (v.run_started || !in->sup->motors_on) { start_from_zero(); h.let_go = false; h.stage = HOME_NOT; aimed.known = false; go.on = false; lab_end(); }
+    if (v.run_started || !in->sup->motors_on) { start_from_zero(); alg_start(); h.let_go = false; h.stage = HOME_NOT; aimed.known = false; go.on = false; lab_end(); }
     if (c.soon > 0u) { c.soon--; }
     if (v.run_started) { /* from where the hands hold it; 2.0.1 gave that to the trim, up to START_PITCH */
         c.hold = 0.0f;
@@ -2130,12 +2167,23 @@ void control_step(const control_in_t *in, control_out_t *out)
             c.curve_lean = towards(c.curve_lean, 0.0f, ARC_LEANS * DT);
         }
         float opposed_acc = balance_sideways(&v, in->sup->opposed_bounded ? (float)in->sup->opposed_bound : 0.0f, in->sup->held_stage);
+        { /* 3.2.0 (F23): the algorithm, sideways; as front to back (below), and the old law has the catch out of the hand */
+            const float roll = v.roll - zero_roll_target(), lean_ref = c.curve_lean + lab_order(1);
+            bool on = control_alg() && v.running && in->sup->held_stage == SF_STAGE_FREE && !in->sup->opposed_bounded && c.catching == 0 && c.alg_bad == 0u && c.alg_trips < ALG_TRIPS;
+            if (on && !c.alg_roll) { alg_roll_from(roll, c.trim + c.hold); }
+            const float asks = alg_roll(roll, v.roll_rate, v.opposed_calm, lean_ref, c.apart, OPPOSED_ACC_MAX);
+            if (on && c.alg_roll && fabsf(roll - alg_roll_zero() - lean_ref) > ALG_LEAN_MOST) { on = false; c.alg_bad = ALG_BACK; c.alg_failed = true; c.alg_trips++; }
+            if (on) { opposed_acc = asks; }
+            c.alg_roll = on;
+        }
         c.want_opposed = opposed_acc;
         float push_drive = 0.0f, push_opposed = 0.0f, push_common = 0.0f;
         lab_push(&push_drive, &push_opposed, &push_common); /* 3.1.0: the lab's own small pushes, known to the tick: beside what the law asks, and told (NOTE_PUSH) */
         drive_wheels_apart_and_together(in, opposed_acc + push_opposed, clampf(common_acc, COMMON_ACC_MAX) + push_common, out);
+        alg_roll_applied(opposed_acc + push_opposed, v.drive_calm, v.att->turn_rate);
         balance_front_to_back(in, &v, out);
         if (push_drive != 0.0f) { out->drive = -fw_round(clampf(c.drive + grip.hum + push_drive, (float)DRIVE_CMD_MAX * 0.001f * (float)in->sup->authority_permille)); }
+        alg_pitch_applied(c.drive + push_drive);
     }
     if (!all_finite(in->att, common_acc)) {
         control_init();

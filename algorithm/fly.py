@@ -152,7 +152,7 @@ def jagged(kind: str, runs: int, say=print) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("what", choices=("jagged", "day", "sets"))
+    ap.add_argument("what", choices=("jagged", "day", "sets", "lab"))
     ap.add_argument("--world", choices=("new", "old"), default="new")
     ap.add_argument("--runs", type=int, default=16)
     ap.add_argument("--first", type=int, default=7000)
@@ -165,7 +165,7 @@ def main() -> int:
     else:
         import patterns
         library = str(fwcore.build(fwcore.FW / "build" / "model-f23"))
-        table = patterns.DAY if args.what == "day" else patterns.SETS
+        table = {"day": patterns.DAY, "sets": patterns.SETS, "lab": patterns.LAB}[args.what]
         table = {k: v for k, v in table.items() if not args.only or any(x in k for x in args.only)}
         rows = fly(table, library, args.world, args.runs, args.first, args.off)
         for name in table:

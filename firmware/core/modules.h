@@ -108,9 +108,10 @@ bool control_calibrate(void);                     /* C1, command 20 */
 int16_t control_balances_at(void);                /* 3.1.2: 0.01 deg, where the body balanced last sideways, within BALANCE_REACH_CD of the stored zero; that zero until a run has shown it */
 bool control_turning(void);                       /* a turn by angle or a burst is in progress */
 bool control_arcs(void);                          /* 3.1.0: an arc is under way: a turn that was asked for while a drive by distance rolled */
-#define HOLD_SETS 7
+#define HOLD_SETS 4 /* 3.2.0: 0 and 1 the old law without and with the hum, 2 and 3 the algorithm without and with it */
 bool control_hold_choose(uint8_t set);            /* 3.1.0, command 67 01 SS: the set of the standing wheel's hold, 0 to HOLD_SETS - 1; RAM */
 uint8_t control_hold(void);
+bool control_alg_failed(void);                     /* 3.2.0: once after the old law had to take the robot back from the algorithm */
 enum { LAB_END = 0, LAB_ALL = 1, LAB_PUSHES = 2, LAB_SETS = 3, LAB_ORDERS = 4 };
 bool control_arc_radius(uint8_t cm);              /* 3.1.0, command 67 02 RR: the radius of the arcs to come, 12 to 60 cm, 0: the turning law's; 45 and wider at any time, a tighter one only after the one before held */
 bool control_lab(uint8_t program);                /* 3.1.0, command 67 00 PP: the lab: 0 ends it, 1 the sets and the pushes, 2 the pushes and the random orders, 3 the sets alone, 4 the random orders alone; false = not now */
@@ -249,6 +250,10 @@ enum { NOTE_VARIANTS = 1, NOTE_BUMP = 2, NOTE_BACK = 3, NOTE_HEADING_LET_GO = 4,
        NOTE_HOLD = 21,      /* the hold's set was chosen: a = the set; 3.1.1: b = 1 to 14, the slot of the lab that begins with it (0: chosen by command 67 01 SS) */
        NOTE_ARC = 22,       /* the radius of the arcs to come was asked for (67 02 RR): a = ten times the cm it has now, and 1 more if that is the one asked for */
        NOTE_ORDER = 23,     /* a random order of the lab's begins: a = what (1 the lean sideways, 0.01 deg; 2 the speed, 0.1 counts a tick; 3 the turn, 0.1 deg/s), b = its size; 0: it ends */
+       NOTE_ALG = 25,       /* 3.2.0 (F23): the old law took the robot back from the algorithm: a, b = 0.1 deg/s of the body's rate front to back and sideways just then */
+       NOTE_LAB_PAIR = 26,  /* 3.2.0: the lab, after each pair: a = 100 x the pairs so far + the set that was tried against set 1 (or the number that was changed, 10 to 13), b = 0.1 of the score's difference, old less new: positive, the new one is better */
+       NOTE_LAB_SURE = 27,  /* 3.2.0: the lab is over: a = 0.1 of the winner's mean lead over the other in a pair, b = 0.1 of that lead in units of its own scatter (2.0: 20, about 19 in 20 sure) */
+       NOTE_TUNE = 28,      /* 3.2.0: one of the algorithm's numbers was changed: a = which (0 firm, 1 hold, 2 side, 3 hum), b = per cent of the computed value (70 to 130) */
        NOTE_PULL = 24,      /* 3.1.2 (F22): a drive is over: a = 0.1 units/s2 of A + B by which rolling pulled the body in it (left positive), b = the same as the law now has it */
        NOTE_SCALE = 13 }; /* 2.9.3 (CT-33): a run begins with the gyro's scale told: a, b = to the left and to the right, in steps of 1/4000 */ /* 2.9.1 (SF-6): the link was lost and is back: a = 0.1 s it was lost for, b = what was ended then (1 a turn, 2 a drive by
                             distance, 4 the way home, 8 a stick that was held). It stands where those ended */

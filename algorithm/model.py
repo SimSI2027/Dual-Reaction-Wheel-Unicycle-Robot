@@ -181,14 +181,14 @@ def linear(P: dict, v0: float = 0.0, tyre: bool | None = None) -> tuple[np.ndarr
     A[i["wph"], i["ad"]] = P["kr"]
     A[i["d"], i["ad"]] = 1.0
     A[i["ad"], i["ad"]] = -1.0 / P["tw"]
-    B[i["ad"], 1] = 1.0 / P["tw"]
+    B[i["ad"], 1] = P.get("acc_gain", 1.0) / P["tw"]
     # heading
     A[i["ps"], i["wps"]] = 1.0
     A[i["wps"], i["ac"]] = -P["kz"]
     A[i["wps"], i["wps"]] = -P["dz"]
     A[i["c"], i["ac"]] = 1.0
     A[i["ac"], i["ac"]] = -1.0 / P["tw"]
-    B[i["ac"], 2] = 1.0 / P["tw"]
+    B[i["ac"], 2] = P.get("acc_gain", 1.0) / P["tw"]
     rolling = abs(v0) >= 1.0 if tyre is None else tyre
     if rolling:
         A[i["wps"], i["z"]] = -P["kp"]

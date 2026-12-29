@@ -34,7 +34,7 @@ ED25519 = ["boot/bl_verify.c", "boot/ed25519/monocypher.c", "boot/ed25519/monocy
 CORE = ["core/crc.c", "core/sample.c", "core/sf_run.c", "core/supervisor.c", "core/proto_parser.c", "core/joystick.c", "core/settings.c", "core/commands.c",
         "core/telemetry.c", "core/fast_data.c", "core/blackbox.c", "core/status_line.c", "core/storage.c", "core/update.c"]
 ATTITUDE = "core/attitude.c"  # apart from CORE: the simulation builds it under another name (tests/model/shim.c)
-CONTROL = ["core/control.c", "core/control_turn.c", "core/control_zero.c", "core/control_lab.c"]
+CONTROL = ["core/control.c", "core/control_turn.c", "core/control_zero.c", "core/control_lab.c", "core/control_alg.c"]
 # The tick and update tests set the motor commands themselves, through a stand-in for the control law: tests only, never firmware.
 STUBS = ["tests/stub/stub_control.c"]
 BOOT = ["boot/sha256.c", "boot/bl_image.c", "boot/bl_journal.c", "boot/bl_decide.c"]

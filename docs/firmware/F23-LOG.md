@@ -42,3 +42,20 @@ hand-set rules; every claim with a proof others can run. The algorithm itself is
   new 1.6 / 2.1 / 2.0, today's 2.7 / 4.3 / 3.2. The wheel's rocking (6 to 7 mm a second) and the pitch rate (3 to 6 °/s) fit. Tried: more sticking (no), half the friction
   (1 / 36 / 40 %), a slower driver (0 / 19 / 5 %, but the 200 Hz data fit worse with it: 1.01 for 0.92). The new model is too calm in standing by a factor of about 8 and
   today's too rough by 2 to 4; neither is tuned to this number. **Said as ordered: it cannot; going on with it, both models judge the law, and the lab corrects on the floor.**
+- 21:40 **Part 3, the law, and part 5 begun** (`algorithm/law.py`, `algorithm/generate.py`, `firmware/core/control_alg.c`, sets 2 and 3 of the hold; all simulated).
+  - Two parts, each an observer with steady gains (Kalman) and optimal feedback (LQR) at 5 ms with the delay inside: front to back (pitch, rate, wheel speed, driver; the observer adds the
+    drive's friction and the balance point) and sideways (roll, rate, A - B, its acceleration, with the four ticks of the frame's filter inside; the observer adds the balance point).
+    Heading stays with `control_turn.c` in this layer. Fixed point (Q16 states, 64-bit products), every number from `control_alg_gains.h`, which `generate.py` writes.
+  - **Tolerances (Bryson's rule), chosen by one criterion: every robot whose numbers are up to 20 % off stays stable with 10 ms more delay than measured.** Pitch 0.5°, rate 6 °/s, speed 4 counts
+    a tick, place 150 counts, drive 500 PWM: K = 1563 PWM/°, 208 per °/s, 601 per count a tick, 2.9 per count (3.1.2 has 620, 56, 200, 0.25). Roll 0.5°, 40 °/s, A - B 25, acceleration 300:
+    K = 925, 96, -11 (3.1.2: 720, 90, -6). 2,016 robots (2,000 random, the 16 corners): none unstable at +0, +5, +10 ms front to back; sideways likewise. The nominal loop holds 30 ms more.
+  - **What had to be learned on the way** (each a test anyone can run with law.py): softer feedback (drive 100 to 300 PWM) loses the weakest corner robot; a fast friction estimate fed forward loses the
+    delay margin (the chief of staff's "fast speed loop": confirmed, in the model: jagged 0 % -> 30 to 88 %); so the friction is estimated fast, but fed forward only while a drive is planned, and slowly.
+  - **Simulated, 16 robots, new model** (`python algorithm/fly.py sets`): stand and eight quarter turns: pitch rate 4.9 (set 0), 4.2 (set 1), **3.7 (set 2), 3.1 (set 3)** °/s; the wheel rocks 7.4, 6.7,
+    **4.0, 3.4** mm a second; the wheel's way in a turn 1.3, 1.1, **0.6, 0.6** cm; no falls. Short drives: all whole but one of set 1.
+  - **Simulated on today's model (the data pack's plant), the new sets shake**: its drive answers in 15 ms, the new model's in 80, and feedback computed for 80 is three times too firm for 15.
+    Which is right? The 4 known drive pushes of flight 8 (law-free): error of the flown wheel speed over 220 ms 1.49 counts a tick (new), 1.37 (59 ms with a load by the lean), **2.09 (today's)**; the
+    200 Hz boxes 0.92 for 1.87; unseen runs 0.66 for 1.97. The data pack's drive was fitted behind the slack belt (the motor alone in its slack); on the tight belt the motor carries the robot.
+    **This is the night's gamble, and the firmware does not bet the robot on it**: while the algorithm commands, the old law runs beside it and takes the robot back for a second when the body's rate
+    (a quarter second's mean) passes 12 °/s or the lean 6°, three times in a run and it keeps it (note 25). On today's model that guard trips within 2 s and none of 32 robots falls; on the new
+    model it does not trip in standing, drives, the sprint or fast curves.
