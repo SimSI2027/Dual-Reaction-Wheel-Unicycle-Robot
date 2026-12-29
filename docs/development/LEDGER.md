@@ -137,7 +137,8 @@ The app gives a write up after 0.3 s and remakes a link whose write is unanswere
 **The bike**: its firmware has no command timeout; its voltage collapses while the reaction wheel runs fast; one charger did not charge.
 
 **In the repository**
-- **The proof does not notice every poor choice** (F24b, tried on a fresh copy): a sideways law designed for 1 tick of delay instead of 4 passes it whole. It shows stable, computed and standing in simulation, not best. Four other changes were noticed ([VERIFY.md](../VERIFY.md)).
+- **The proof does not notice every poor choice** (F24b, tried on a fresh copy): a sideways law designed for 1 tick of delay instead of 4 passes it whole. It shows stable, computed and standing in simulation, not best. Four other changes were noticed ([VERIFY.md](../VERIFY.md)). It runs on Windows and Linux, not on a Mac (`algorithm/live/bench.py` needs `/proc`).
+- **Mended in F24b**: on Linux the live bench wrote old memory over Python's when it put a flight back (`bench.writable`), so the proof hung or crashed in about half of the CI runs; if it ever dies again, `algorithm/workers.py` says where.
 - **The two pages are behind** (section 2, point 3): their robot has the loose belt, and the app in the browser flies flight 6's day. F21 and F22 made them name the new version and its sum, no more. Their build asks that `web/site/app/index.html` name the newest firmware three times with its sum (`firmware/scripts/versions.py`). The app in the browser is tried in Chrome or Edge only, and is a second writing of the app's run logic in JavaScript: when `SafetyController` changes, change it by hand.
 - Dependabot's app update (pull request 3) **stays open** (the CoS, 2026-12-23): it does not compile; voice code, to be changed with a voice test.
 - The app's screenshot run at 200 % is slow (up to ten minutes) and fails when two run at once. One theme at a time.

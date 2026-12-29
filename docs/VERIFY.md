@@ -11,7 +11,7 @@ The proof below also runs on a fresh Linux machine at every push: [the job "The 
 
 ## What to install
 
-Python 3.12 or newer (tried with 3.12 on Windows 11, and by CI on Linux) and git. The packages bring their own C compiler (zig).
+Windows or Linux on a 64-bit PC (not a Mac: the simulated flights need Linux's `/proc`), Python 3.12 or newer (tried with 3.12 on Windows 11, and by CI on Linux) and git. The packages bring their own C compiler (zig).
 
 ```
 git clone --depth 1 https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot.git
@@ -19,7 +19,7 @@ cd Dual-Reaction-Wheel-Unicycle-Robot
 python -m venv .venv
 ```
 
-| Windows (PowerShell) | Linux, Mac |
+| Windows (PowerShell) | Linux |
 |---|---|
 | `.venv\Scripts\python -m pip install -r firmware/requirements-tools.txt` | `.venv/bin/python -m pip install -r firmware/requirements-tools.txt` |
 | `.venv\Scripts\python scripts/verify_algorithm.py` | `.venv/bin/python scripts/verify_algorithm.py` |

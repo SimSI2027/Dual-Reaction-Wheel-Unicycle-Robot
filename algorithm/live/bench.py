@@ -10,7 +10,9 @@
 from __future__ import annotations
 
 import ctypes
+import mmap
 import os
+import struct
 import sys
 from pathlib import Path
 
@@ -62,19 +64,23 @@ def writable(lib) -> list[tuple[int, int]]:
             if name in (b".data", b".bss"):
                 out.append((base + read(at + 12, ctypes.c_uint32), read(at + 8, ctypes.c_uint32)))
         return out
-    path, out = os.path.realpath(lib._name), []
-    last = 0
-    for row in Path("/proc/self/maps").read_text(encoding="utf-8").splitlines():
-        parts = row.split()
-        lo, hi = (int(x, 16) for x in parts[0].split("-"))
-        if len(parts) > 5 and parts[5] == path:
-            last = hi
-            if "w" in parts[1]:
-                out.append((lo, hi - lo))
-        elif last and lo == last and "w" in parts[1] and len(parts) == 5:      # .bss follows without a name
-            out.append((lo, hi - lo))
-            last = 0
-    return out
+    path = os.path.realpath(lib._name)
+    lowest, parts = variables(Path(path).read_bytes())
+    rows = [row.split() for row in Path("/proc/self/maps").read_text(encoding="utf-8").splitlines()]
+    base = min(int(r[0].split("-")[0], 16) for r in rows if len(r) > 5 and r[5] == path) - lowest
+    return [(base + at, size) for at, size in parts]
+
+
+def variables(elf: bytes) -> tuple[int, list[tuple[int, int]]]:
+    """A Linux library's own account of its variables: (its lowest page, [where a part that can change begins, how many bytes it has]), as addresses in the library.
+    Not from /proc/self/maps: there the memory behind .bss may be Python's own, joined to it by the system, and to put a flight back wrote over Python (CI, 2026-12-29)."""
+    assert elf[:6] == b"\x7fELF\x02\x01", "a 64-bit little-endian library is needed"
+    at, (each, many) = struct.unpack_from("<Q", elf, 32)[0], struct.unpack_from("<HH", elf, 54)
+    parts = [struct.unpack_from("<IIQQQQQQ", elf, at + i * each) for i in range(many)]          # type, flags, offset, address, -, in the file, in memory, align
+    loads = [p for p in parts if p[0] == 1]
+    fixed = max((p[3] + p[6] for p in parts if p[0] == 0x6474E552), default=0) // mmap.PAGESIZE * mmap.PAGESIZE      # PT_GNU_RELRO: whole pages, closed once the library is loaded
+    out = [(max(p[3], fixed), p[3] + p[6]) for p in loads if p[1] & 2]
+    return min(p[3] for p in loads) // mmap.PAGESIZE * mmap.PAGESIZE, [(lo, hi - lo) for lo, hi in out if hi > lo]
 
 
 _LIBRARIES: dict[str, ctypes.CDLL] = {}

@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: MIT
 """Many simulated flights at once, one process for each core of the PC, the same way on every system.
 
-Not multiprocessing.Pool: on Linux it copies a process whose numpy already runs threads, which may lock up, and if a worker dies it waits for ever. The proof
-stood still that way in CI, twice at the same place (2026-12-29). Here each worker starts fresh, as it always did on Windows, and one that dies is an error
-at once, with its last lines of code (faulthandler).
+Not multiprocessing.Pool: if a worker dies it waits for ever. The proof stood still that way in CI, twice at the same place, until this file told where the
+workers died (2026-12-29; the cause was in live/bench.py, variables()). Here one that dies is an error at once, with its last lines of code (faulthandler),
+and each worker starts fresh on Linux too, as it always did on Windows, not as a copy of a process whose numpy already runs threads.
 """
 
 from __future__ import annotations

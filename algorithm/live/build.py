@@ -1,6 +1,6 @@
 # Copyright (c) 2026 ED. MIT licence, see LICENSE.
 # SPDX-License-Identifier: MIT
-"""Builds the live bench: the firmware's C code and the simulated robot (live.c) in one library. Windows, Linux or a Mac; the compiler is the one the
+"""Builds the live bench: the firmware's C code and the simulated robot (live.c) in one library. Windows or Linux; the compiler is the one the
 firmware's own tests use (firmware/scripts/host_tests.py). Nothing here talks to a robot.
 
     python algorithm/live/build.py                          # -> firmware/build/live/live.dll (or .so)
