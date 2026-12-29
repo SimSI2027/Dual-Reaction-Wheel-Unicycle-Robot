@@ -12,7 +12,7 @@ public sealed class Flight8RehearsalTests(ITestOutputHelper output)
 {
     private const int Version = UnicycleFirmware.FirstWithSimpleLaws;
 
-    private FlightDayRig Day(IReadOnlyList<TestPattern>? list = null, int version = Version) => new(output, version, list ?? TestPattern.FlightDay);
+    private FlightDayRig Day(IReadOnlyList<TestPattern>? list = null, int version = Version) => new(output, version, list ?? TestPattern.Flight8Day);
 
     /// <summary>The frames of command 67 that went out, as their two argument bytes.</summary>
     private static List<string> Lab(FlightDayRig day) => [.. day.Frames.Where(f => f.Hex.StartsWith("797867", StringComparison.Ordinal)).Select(f => f.Hex[6..10])];
@@ -31,15 +31,15 @@ public sealed class Flight8RehearsalTests(ITestOutputHelper output)
                 "Flight 8: the lab, which hold", "Flight 8: the sprint", "Flight 8: curves", "Flight 8: fast curves", "Flight 8: circles, tighter and tighter", "Flight 8: fast turns on the spot",
                 "Flight 8: the slalom", "Flight 8: the fast eight", "Flight 8: ten spins in a tiny circle", "Flight 8: the lab, pushes and random orders",
             ],
-            TestPattern.FlightDay.Select(p => p.Name));
-        Assert.All(TestPattern.FlightDay, p => Assert.True(p is { CalibratesGyro: false, DropsLink: false, FirstVersion: 311, Approval: TestPattern.FlightApproval } && p.RunLimit == TimeSpan.FromSeconds(420), p.Name));
+            TestPattern.Flight8Day.Select(p => p.Name));
+        Assert.All(TestPattern.Flight8Day, p => Assert.True(p is { CalibratesGyro: false, DropsLink: false, FirstVersion: 311, Approval: TestPattern.FlightApproval } && p.RunLimit == TimeSpan.FromSeconds(420), p.Name));
         Assert.Equal(
             ["Flight 8: the lab, which hold", "Flight 8: curves", "Flight 8: fast curves", "Flight 8: circles, tighter and tighter", "Flight 8: the slalom", "Flight 8: the fast eight", "Flight 8: ten spins in a tiny circle", "Flight 8: the lab, pushes and random orders"],
-            TestPattern.FlightDay.Where(p => p.Leans).Select(p => p.Name)); // where the app's stop for the lean is at 14 degrees
+            TestPattern.Flight8Day.Where(p => p.Leans).Select(p => p.Name)); // where the app's stop for the lean is at 14 degrees
         Assert.Equal([45, 30, 20, 15, 12, 0], TestPattern.Flight8Circles.Steps.Where(s => s.Action == PatternAction.Radius).Select(s => s.Amount)); // step by step, and the law's own at the end
         Assert.Equal(10, TestPattern.Flight8TenSpins.Steps.Count(s => s is { Action: PatternAction.Arc, Amount: 3600 }));
-        Assert.All(TestPattern.FlightDay, p => Assert.All(p.Steps.Where(s => s.Action is PatternAction.Arc or PatternAction.Turn), s => Assert.Contains(Math.Abs(s.Amount), new[] { 450, 900, 1800, 3600 })));
-        Assert.All(TestPattern.FlightDay, p => Assert.Equal(PatternAction.Home, p.Steps.Last(s => s.Action is not PatternAction.Stand and not PatternAction.Radius).Action)); // each ends at home
+        Assert.All(TestPattern.Flight8Day, p => Assert.All(p.Steps.Where(s => s.Action is PatternAction.Arc or PatternAction.Turn), s => Assert.Contains(Math.Abs(s.Amount), new[] { 450, 900, 1800, 3600 })));
+        Assert.All(TestPattern.Flight8Day, p => Assert.Equal(PatternAction.Home, p.Steps.Last(s => s.Action is not PatternAction.Stand and not PatternAction.Radius).Action)); // each ends at home
 
         // Command 67: the lab's five frames, the hold's seven sets, seven radii. Nothing else of it may be sent.
         var frames = UnicycleFrameCodec.Frames.Where(f => f.Command.Kind == CommandKind.Lab).ToList();
@@ -75,7 +75,7 @@ public sealed class Flight8RehearsalTests(ITestOutputHelper output)
     public void An_older_firmware_is_not_flown_with_it()
     {
         using var day = Day(TestPattern.Flight7Day, 300);
-        var begun = day.Safety.BeginFlight(TestPattern.FlightDay);
+        var begun = day.Safety.BeginFlight(TestPattern.Flight8Day);
         Assert.False(begun.Success);
         Assert.Contains("3.1", begun.Message, StringComparison.Ordinal);
     }
@@ -212,7 +212,7 @@ public sealed class Flight8RehearsalTests(ITestOutputHelper output)
         using var day = Day();
         var began = day.Seconds;
         day.Begin();
-        var names = TestPattern.FlightDay.Select(p => p.Name).ToList();
+        var names = TestPattern.Flight8Day.Select(p => p.Name).ToList();
         for (var run = 0; run < names.Count; run++)
         {
             day.Until(() => day.Safety.Status is { IsRunning: true } s && s.PatternName == names[run] && s.RunElapsed?.TotalSeconds > 1, 400);

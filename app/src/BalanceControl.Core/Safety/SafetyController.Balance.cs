@@ -824,7 +824,7 @@ public sealed partial class SafetyController
             return "No angles yet.";
         }
 
-        var side = Math.Abs(BalanceRules.AngleChange(roll, zero.Roll));
+        var side = Math.Abs(BalanceRules.AngleChange(roll, zero.Roll) - _balanceSide); // 3.1.2: where it balanced last
         var front = Math.Abs(BalanceRules.AngleChange(pitch, zero.Pitch));
         if (_autoStart && !_countdownOn && AutoStartGateLocked(rules, now) is null)
         {
@@ -915,10 +915,10 @@ public sealed partial class SafetyController
         {
             TripRunLocked("Reaction wheel too fast", $"The reaction wheels read {snapshot.Wheel} and {snapshot.WheelB}; the app stops above {rules.WheelLimitText(turning, _firmware?.WheelRoom ?? 0)}.");
         }
-        else if (snapshot.Lean > StopLeanLocked(rules))
+        else if (snapshot is { Roll: { } roll, Pitch: { } pitch, ZerosInUse: { } zero } && LeanLocked(rules, roll, pitch, zero, now) is var lean && lean > StopLeanLocked(rules))
         {
             TripRunLocked("Leaning too far", string.Create(CultureInfo.InvariantCulture,
-                $"It is {snapshot.Lean:0.0}° away from its zeros; the limit is {StopLeanLocked(rules):0}°."));
+                $"It is {lean:0.0}° away from {(_firmware is { FindsBalance: true } ? "where it balances" : "its zeros")}; the limit is {StopLeanLocked(rules):0}°."));
         }
     }
 
@@ -1174,6 +1174,7 @@ public sealed partial class SafetyController
         CancelCountLocked();
         _seenLying = false;
         _lastAngles = null;
+        ForgetSideLocked();
         FlightLinkChangedLocked();
         ResetPatternLocked();
         ResetLawsLocked();

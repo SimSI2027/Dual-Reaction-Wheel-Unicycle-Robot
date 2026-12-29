@@ -53,6 +53,8 @@ public sealed partial class SafetyController
     private DriveMode _flightMode;
     private string? _flightWhy;    // what it waits for
     private string? _flightNote;   // how it ended
+    private bool _flightOffOwed;   // the next run waits until the robot was switched off and on: the weight goes on or comes off with the motors dead
+    private string? _flightOffSays;
 
     /// <summary>
     /// The one click. Refused unless a pattern could be switched on now (connected, disarmed, open firmware 2.3.0 or later read, supervised
@@ -91,6 +93,8 @@ public sealed partial class SafetyController
             (_flightArmed, _flightWaits, _flightLinkLost, _flightWhy, _flightNote) = (false, false, false, null, null);
             (_flightAgain, _flightWaitsSince, _flightRunsMust) = (again ?? [], null, list.Count);
             _flightBroke.Clear();
+            _pulls.Clear();
+            (_flightOffOwed, _flightOffSays) = (false, null);
             (_calibratesFlight, _flightGyro, _flightFirstGyro) = (calibrate, calibrate ? FlightGyro.First : FlightGyro.None, null);
             _connection.KeepReconnecting = true; // a flight does not give up on its link after 30 s
             if (!_autoStart)
@@ -126,10 +130,21 @@ public sealed partial class SafetyController
     /// <summary>A flight is on, or its sentence was typed today (the owner's decision, F9: Enter does nothing on a flight day).</summary>
     private bool FlightDayLocked => _flight is not null || _patternApprovals.Contains((TestPattern.FlightApproval, DateOnly.FromDateTime(_time.GetLocalNow().DateTime)));
 
-    /// <summary>Ends the flight; a run that is on goes on as any run.</summary>
+    /// <summary>
+    /// Ends the flight; a run that is on goes on as any run. F22: armed for the next run, but not started, it is disarmed as well. (Flight 8: the flight's
+    /// end left it armed, he stood the robot up, and it ran.)
+    /// </summary>
     public void EndFlight(string why = "switched off")
     {
-        Run(_ => EndFlightLocked(why));
+        Run(_ =>
+        {
+            var on = _flight is not null;
+            EndFlightLocked(why);
+            if (on && _armed && !_running)
+            {
+                DisarmLocked("the flight was ended");
+            }
+        });
     }
 
     private void EndFlightLocked(string why)
@@ -164,7 +179,7 @@ public sealed partial class SafetyController
             BeginLineCheckLocked(_time.GetTimestamp());
             SayLocked(_line is not null
                 ? "I test the link for one minute. Leave it lying, hands off."
-                : $"{_flight[_flightAt].Name}. Stand it up and let go.");
+                : $"{_flight[_flightAt].Called} Stand it up and let go.");
         }
     }
 
@@ -248,7 +263,16 @@ public sealed partial class SafetyController
         }
 
         _flightWaits = true;
-        var next = _flightAt < _flightRunsMust ? $"Next: {list[_flightAt].Name}." : "The list is flown. I look at the battery.";
+        var next = _flightAt < _flightRunsMust ? $"Next: {list[_flightAt].Called}" : "The list is flown. I look at the battery.";
+        if (reason != "start refused" && _flightAt > 0)
+        {
+            // The weight (F22): put on, or taken off again, while the robot is switched off. The flight goes on by itself once it is back.
+            var weight = WeightSaysLocked(list[_flightAt - 1]);
+            _flightOffSays = list[_flightAt].Before ?? (weight is not null && weight.Contains("Take it off", StringComparison.Ordinal) ? "Switch off, take the weight off, switch on." : null);
+            _flightOffOwed = _flightOffSays is not null;
+            next = $"{weight}{(weight is null ? string.Empty : " ")}{next}{(_flightOffOwed ? " Leave it lying and switched on: I say when to switch off." : string.Empty)}"; // the black box first
+        }
+
         SayLocked(reason switch
         {
             "test pattern done" => $"Whole. {next}",
@@ -290,6 +314,7 @@ public sealed partial class SafetyController
         {
             _flightWaits = true;
             _flightLinkLost = true;
+            _flightOffOwed = false; // it was switched off, as he was asked
         }
     }
 
@@ -371,7 +396,7 @@ public sealed partial class SafetyController
             BeginLineCheckLocked(now); // the first one was cut short with its arming
         }
 
-        SayLocked($"{(_flightLinkLost ? $"The link is back. {list[_flightAt].Name}. " : _flightAt >= _flightRunsMust ? $"The battery is good. {list[_flightAt].Name}, once more. " : string.Empty)}{(_line is null ? "Stand it up." : "I test the link for one minute. Leave it lying.")}");
+        SayLocked($"{(_flightLinkLost ? $"The link is back. {list[_flightAt].Called} " : _flightAt >= _flightRunsMust ? $"The battery is good. {list[_flightAt].Name}, once more. {(list[_flightAt].Place is null ? string.Empty : $"{list[_flightAt].Where} ")}" : list[_flightAt].Place is not null ? $"{list[_flightAt].Where} " : string.Empty)}{(_line is null ? "Stand it up." : "I test the link for one minute. Leave it lying.")}");
         _flightLinkLost = false;
         return true;
     }
@@ -415,6 +440,12 @@ public sealed partial class SafetyController
             return "the black box";
         }
 
+        if (_flightOffOwed && _flightOffSays is { } off)
+        {
+            say = off;
+            return "the weight: switch the robot off, change it, switch on";
+        }
+
         if (_flightGyro == FlightGyro.Last)
         {
             return null; // no run follows: the battery and the rest no longer matter
@@ -453,6 +484,10 @@ public sealed partial class SafetyController
 
             SayLocked(say);
         }
+        else if (say == _flightOffSays && since is null)
+        {
+            SayLocked(say); // its black box is in: now
+        }
         else if (since is { } at && _time.GetElapsedTime(at, now) >= (say == FlightLayDown ? FlightSaysLayDown : FlightSaysWhy))
         {
             SayLocked(say);
@@ -466,5 +501,5 @@ public sealed partial class SafetyController
         _flight is not { } list ? _flightNote
         : !_flightArmed ? string.Create(CultureInfo.CurrentCulture, $"The flight is on: {list.Count} runs. Arm once, with the checklist; then it runs itself. Space stops a run and ends the flight.")
         : _flightGyro != FlightGyro.None ? $"Flight: the calibration of the gyro {(_flightGyro == FlightGyro.First ? "before the first run" : "after the last run")}. {_gyro?.Text}{(_gyro is null && _flightWhy is { } wants ? $"It waits for {wants}." : string.Empty)}"
-        : string.Create(CultureInfo.CurrentCulture, $"Flight: run {_flightAt + 1} of {list.Count}, {list[_flightAt].Name}{(_flightAt >= _flightRunsMust ? " (once more)" : string.Empty)}.{(_line is not null ? " Testing the link for a minute: leave the robot lying." : _lineNote is { } line ? $" {line}" : string.Empty)}{(_flightWaits && _flightWhy is { } why ? $" Waiting for: {why}" : string.Empty)} {(_armed ? "Space stops the run and ends the flight." : "Esc or \"End the flight\" ends it; Space only does once the robot is armed.")}");
+        : string.Create(CultureInfo.CurrentCulture, $"Flight: run {_flightAt + 1} of {list.Count}, {list[_flightAt].Name}{(_flightAt >= _flightRunsMust ? " (once more)" : string.Empty)}.{(list[_flightAt].Place is null ? string.Empty : $" {list[_flightAt].Where}")}{(_pullText is { } pull ? $" {pull}." : string.Empty)}{(_line is not null ? " Testing the link for a minute: leave the robot lying." : _lineNote is { } line ? $" {line}" : string.Empty)}{(_flightWaits && _flightWhy is { } why ? $" Waiting for: {why}" : string.Empty)} {(_armed ? "Space stops the run and ends the flight." : "Esc or \"End the flight\" ends it; Space only does once the robot is armed.")}");
 }

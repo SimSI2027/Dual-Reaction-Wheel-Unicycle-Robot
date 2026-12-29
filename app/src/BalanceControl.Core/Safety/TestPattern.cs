@@ -136,6 +136,18 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>A flight with this run in it begins and ends with a calibration of the gyro at a wall, and so needs a firmware from 2.9.3 on (flight 6).</summary>
     public bool CalibratesGyro { get; init; }
 
+    /// <summary>Where on the landing it begins (the owner's order F22): "in the middle", or "back right" where it needs more room on the left; null: not said.</summary>
+    public string? Place { get; init; }
+
+    /// <summary>What he does before it, with the robot switched off (the weight, F22): the flight waits until the robot was off and is back.</summary>
+    public string? Before { get; init; }
+
+    /// <summary>"Start in the middle.", as it is said and shown.</summary>
+    public string Where => Place is null ? string.Empty : $"Start {Place}.";
+
+    /// <summary>The run as the voice calls it, with its place.</summary>
+    public string Called => Place is null ? $"{Name}." : $"{Name}. {Where}";
+
     /// <summary>The oldest firmware it is flown with, as its version number; 0: what its steps need. Flight 7's are for 3.0.0, which was made for them.</summary>
     public int FirstVersion { get; init; }
 
@@ -625,6 +637,52 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// </summary>
     public static IReadOnlyList<TestPattern> Flight8DayAgain { get; } = [Flight8LabSets, .. Enumerable.Repeat(Flight8Wild, 15).SelectMany(wild => wild)];
 
+    // ---- flight 9: smooth, straight, curves that roll (docs/firmware/FLIGHT-9.md; open firmware 3.1.2; the owner's order F22, 2026-12-28) ----
+
+    private const string Middle = "in the middle";
+
+    /// <summary>More room on the left: at the back end of the landing, a hand's width from the right-hand wall.</summary>
+    private const string BackRight = "back right, a hand from the wall";
+
+    private static TestPattern OfFlight9(string name, string place, IReadOnlyList<PatternStep> steps) =>
+        OfFlight(9, name, steps) with { FirstVersion = Devices.Unicycle.UnicycleFirmware.FirstThatFindsItsBalance, Place = place };
+
+    /// <summary>Run 1: flight 8's sprint, four legs of 156 cm, without the weight.</summary>
+    public static TestPattern Flight9Sprint { get; } = OfFlight9("the sprint, without the weight", Middle, Flight8Sprint.Steps);
+
+    /// <summary>Run 2: the same with the weight on its left side. After it the app says which pulled less.</summary>
+    public static TestPattern Flight9SprintWeight { get; } =
+        OfFlight9("the sprint, with the weight", Middle, Flight8Sprint.Steps) with { Before = "Switch off, put the weight on its left side, switch on." };
+
+    /// <summary>Runs 3 to 6: flight 8's curves, fast curves, circles and slalom, step for step.</summary>
+    public static TestPattern Flight9Curves { get; } = OfFlight9("curves", BackRight, Flight8Curves.Steps);
+
+    public static TestPattern Flight9FastCurves { get; } = OfFlight9("fast curves", BackRight, Flight8FastCurves.Steps);
+
+    public static TestPattern Flight9Circles { get; } = OfFlight9("circles, from 45 centimetres", BackRight, Flight8Circles.Steps);
+
+    public static TestPattern Flight9Slalom { get; } = OfFlight9("the slalom", BackRight, Flight8Slalom.Steps);
+
+    /// <summary>Run 7: the eight, of two circles of 15 cm (flight 8's 30 came out at 46 and met the wall: two of those need more than the landing's 1.3 m), first 26 cm to the left.</summary>
+    public static TestPattern Flight9Eight { get; } = OfFlight9("the fast eight", BackRight, [.. Begin8(3, 3), Turn(90), Way(5), Turn(-90), .. InADrive(8, Arc(360), Arc(-360)), Stand(1)]);
+
+    /// <summary>Runs 8 and 9: flight 8's fast turns on the spot and its spins in a tiny circle.</summary>
+    public static TestPattern Flight9FastTurns { get; } = OfFlight9("fast turns on the spot", Middle, Flight8FastTurns.Steps);
+
+    public static TestPattern Flight9Spins { get; } = OfFlight9("spins in a tiny circle", BackRight, Flight8TenSpins.Steps);
+
+    /// <summary>Run 10: the lab's seven sets once more: does the hum still win?</summary>
+    public static TestPattern Flight9Lab { get; } = OfFlight9("the lab, which hold", Middle, Flight8LabSets.Steps);
+
+    /// <summary>What flight 9 flies, in the owner's order (F22).</summary>
+    public static IReadOnlyList<TestPattern> Flight9Day { get; } =
+        [Flight9Sprint, Flight9SprintWeight, Flight9Curves, Flight9FastCurves, Flight9Circles, Flight9Slalom, Flight9Eight, Flight9FastTurns, Flight9Spins, Flight9Lab];
+
+    /// <summary>Flown after them until the battery no longer arms: the wild ones, round after round, as on flight 8. (The sprint is the one without a word about the weight.)</summary>
+    public static IReadOnlyList<TestPattern> Flight9Wild { get; } = [Flight9Circles, Flight9Eight, Flight9Spins, Flight9Sprint];
+
+    public static IReadOnlyList<TestPattern> Flight9DayAgain { get; } = [.. Enumerable.Repeat(Flight9Wild, 15).SelectMany(wild => wild)];
+
     /// <summary>The shows, one click each: chosen, "Fly the day" flies that one alone.</summary>
     public static IReadOnlyList<TestPattern> Shows { get; } = [ShowPirouette, ShowEight, ShowDance];
 
@@ -634,11 +692,11 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Flown after flight 7's until the battery no longer arms (the owner's order for flight 7, 2026-12-28): the shows, round after round; more rounds than one battery has.</summary>
     public static IReadOnlyList<TestPattern> Flight7DayAgain { get; } = [.. Enumerable.Repeat(Shows, 15).SelectMany(shows => shows)];
 
-    /// <summary>What a flight that runs itself flies: flight 8's ten.</summary>
-    public static IReadOnlyList<TestPattern> FlightDay => Flight8Day;
+    /// <summary>What a flight that runs itself flies: flight 9's ten.</summary>
+    public static IReadOnlyList<TestPattern> FlightDay => Flight9Day;
 
     /// <summary>Flown after them while the battery is good.</summary>
-    public static IReadOnlyList<TestPattern> FlightDayAgain => Flight8DayAgain;
+    public static IReadOnlyList<TestPattern> FlightDayAgain => Flight9DayAgain;
 
     /// <summary>
     /// What "Fly the day" flies from the chosen pattern on, and what after it if the battery is good: the day's list, flight 5's, flight 4's, or flight 3's
@@ -680,6 +738,12 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
             return (seven, Flight7DayAgain);
         }
 
+        var eight = Flight8Day.SkipWhile(p => p.Name != chosen).ToList();
+        if (eight.Count > 0)
+        {
+            return (eight, Flight8DayAgain);
+        }
+
         var rest = FlightDay.SkipWhile(p => p.Name != chosen).ToList();
         return (rest.Count > 0 ? rest : FlightDay, FlightDayAgain);
     }
@@ -692,11 +756,11 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     /// <summary>The volts at rest a run after the list needs, apart from those it takes to arm.</summary>
     public static double AgainAbove(TestPattern pattern) =>
-        pattern == Flight8LabSets ? LabAgainFrom : Shows.Contains(pattern) || Flight8Wild.Contains(pattern) ? 0 : AgainFrom;
+        pattern == Flight8LabSets ? LabAgainFrom : Shows.Contains(pattern) || Flight8Wild.Contains(pattern) || Flight9Wild.Contains(pattern) ? 0 : AgainFrom;
 
     /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then flight 5's four, flight 4's five, flight 3's, flight 2's four and the single ones of flight 1.</summary>
     public static IReadOnlyList<TestPattern> Flight { get; } =
-        [.. FlightDay, .. Flight7Day, .. Flight6Day, .. Flight5Day, .. Flight4Day, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
+        [.. FlightDay, .. Flight8Day, .. Flight7Day, .. Flight6Day, .. Flight5Day, .. Flight4Day, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
 
     private const int UnicycleLaws = Devices.Unicycle.UnicycleFrameCodec.LawsEach;
 

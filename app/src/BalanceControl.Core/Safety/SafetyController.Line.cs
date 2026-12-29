@@ -116,7 +116,7 @@ public sealed partial class SafetyController
         _journal.Add(EventCategory.Telemetry, clean ? EventSeverity.Info : EventSeverity.Warning, clean ? "Line check: clean, the flight flies at 50 a second" : "Line check: the flight flies at 25 a second", why);
         if (_flight is { } list)
         {
-            SayLocked($"{_lineNote} {list[_flightAt].Name}. Stand it up and let go.");
+            SayLocked($"{_lineNote} {list[_flightAt].Called} Stand it up and let go.");
         }
 
         return false;
@@ -155,7 +155,7 @@ public sealed partial class SafetyController
                 TripRunLocked("Reaction wheel too fast", string.Create(CultureInfo.InvariantCulture, $"The reaction wheels read {frame.FlyA:0} and {frame.FlyB:0} in the fast data; the app stops above {rules.WheelLimitText(turning, _firmware?.WheelRoom ?? 0)}."));
             }
             else if (snapshot.ZerosInUse is { } zero
-                && Math.Max(Math.Abs(Devices.BalanceRules.AngleChange(frame.Roll, zero.Roll)), Math.Abs(Devices.BalanceRules.AngleChange(frame.Pitch, zero.Pitch))) is var lean && lean > StopLeanLocked(rules))
+                && LeanLocked(rules, frame.Roll, frame.Pitch, zero, now) is var lean && lean > StopLeanLocked(rules))
             {
                 TripRunLocked("Leaning too far", string.Create(CultureInfo.InvariantCulture, $"It is {lean:0.0}° away from its zeros in the fast data; the limit is {StopLeanLocked(rules):0}°."));
             }

@@ -900,7 +900,7 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
         {
             case UnicyclePosture.Free:
                 var sway = _quiet ? 0 : 0.25;
-                _roll = _zeroRoll + (Gaussian() * sway);
+                _roll = _zeroRoll + (_version >= UnicycleFirmware.FirstThatFindsItsBalance ? _mismatchRoll : 0) + (Gaussian() * sway);
                 _pitch = StoredZeroPitch + (Gaussian() * sway);
                 break;
             case UnicyclePosture.Falling:
@@ -960,7 +960,8 @@ public sealed partial class SimulatedUnicycle : ISimulatedDevice
     private void StepMotorsLocked(double dt)
     {
         var held = _posture == UnicyclePosture.Held;
-        var pull = _mismatchRoll - (_zeroRoll - StoredZeroRoll);
+        var finds = !held && _version >= UnicycleFirmware.FirstThatFindsItsBalance && Math.Abs(_mismatchRoll) <= 4.5; // 3.1.2 finds it as it is let go
+        var pull = finds ? 0 : _mismatchRoll - (_zeroRoll - StoredZeroRoll);
         if (held)
         {
             // Held: the speed feedback winds the reaction wheels up, whichever way the hand leans.

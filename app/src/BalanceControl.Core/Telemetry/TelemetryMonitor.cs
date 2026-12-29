@@ -61,6 +61,9 @@ public sealed record RobotNotes(long Drives, FastNoteFrame? Drive, long Touches,
 
     /// <summary>3.1.0: how often the radius of the arcs to come was answered, and the last such word.</summary>
     public (long Count, FastNoteFrame? Last) Radius { get; init; }
+
+    /// <summary>3.1.2: how often a drive's pull to one side was told, and the last such word.</summary>
+    public (long Count, FastNoteFrame? Last) Pull { get; init; }
 }
 
 /// <summary>One notification: its bytes as hex and the packets it completed.</summary>
@@ -432,6 +435,9 @@ public sealed class TelemetryMonitor
                 break;
             case FastNoteFrame { What: FastNoteFrame.ArcRadius } radius:
                 _told = _told with { Radius = (_told.Radius.Count + 1, radius) };
+                break;
+            case FastNoteFrame { What: FastNoteFrame.Pull } pull:
+                _told = _told with { Pull = (_told.Pull.Count + 1, pull) };
                 break;
             case FastNoteFrame note:
                 _note = note;

@@ -234,7 +234,7 @@
                         </StackPanel>
                         <WrapPanel Margin="{StaticResource Gap.Above.S}">
                             <ui:Button Margin="{StaticResource Gap.Wrap}" Appearance="Caution" Command="{Binding FlyTheDayCommand}" Content="{Binding FlyTheDayLabel}" ToolTip="{Binding FlyTheDayHelp}"
-                                       AutomationProperties.HelpText="{Binding FlyTheDayHelp}" AutomationProperties.Name="Fly the day by itself" />
+                                       AutomationProperties.HelpText="{Binding FlyTheDayHelp}" AutomationProperties.AutomationId="FlyTheDay" AutomationProperties.Name="{Binding FlyTheDayLabel}" />
                             <ui:ToggleSwitch Margin="{StaticResource Gap.Wrap}" Content="50 readings a second" IsChecked="{Binding FlightFifty, Mode=TwoWay}" IsEnabled="{Binding Live.FlightOn, Converter={StaticResource Not}}"
                                              ToolTip="Before the first run the app tries the link for a minute, the robot lying. If it loses data then, or later in a run, the app goes down to 25 by itself and the run goes on." ToolTipService.ShowOnDisabled="True"
                                              AutomationProperties.HelpText="The flight asks for 50 readings a second and tries the link for a minute first. If data is lost it goes down to 25 by itself." AutomationProperties.Name="50 readings a second for the flight day" />

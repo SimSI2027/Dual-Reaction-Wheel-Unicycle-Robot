@@ -131,6 +131,9 @@ public sealed record FirmwareInfo
     /// <summary>Open firmware 3.1.0 on (the owner's order F20, 2026-12-28): it has the lab, the hold's sets and arcs (command 67).</summary>
     public bool HasLab { get; init; }
 
+    /// <summary>It finds its balance point sideways by itself, up to 4.5° from the stored zero (open firmware 3.1.2 on).</summary>
+    public bool FindsBalance { get; init; }
+
     /// <summary>The longest a calibration takes, with the firmware's own waiting for calm.</summary>
     public TimeSpan CalibrationTime { get; init; } = TimeSpan.FromSeconds(5);
 

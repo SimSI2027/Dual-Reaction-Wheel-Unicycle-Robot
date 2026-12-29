@@ -136,6 +136,9 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
     /// <summary>3.1.0: a random order of the lab's begins: <see cref="A"/> 1 the lean, 2 the speed, 3 the turn (0: the round's orders are over), <see cref="B"/> its size.</summary>
     public const int Order = 23;
 
+    /// <summary>3.1.2: a drive is over: how hard rolling pulled it to one side in it (<see cref="A"/>) and what the law now expects (<see cref="B"/>), 0.1 units/s² of A + B, positive = left.</summary>
+    public const int Pull = 24;
+
     public const int EndedTurn = 1;
     public const int EndedDrive = 2;
     public const int EndedWayHome = 4;
@@ -159,8 +162,13 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
         HoldSet when B > 0 => string.Create(CultureInfo.CurrentCulture, $"The lab: slot {B} begins, set {A}."),
         HoldSet => string.Create(CultureInfo.CurrentCulture, $"The standing wheel's hold: set {A}."),
         ArcRadius => string.Create(CultureInfo.CurrentCulture, $"{(A % 10 == 1 ? "The arcs' radius is" : "Not taken: the circle before did not hold. The arcs' radius stays")} {A / 10} cm."),
+        Pull => string.Create(CultureInfo.CurrentCulture, $"{PullWords(A / 10.0)}; the law expects {PullWords(B / 10.0).ToLowerInvariant()}."),
         _ => $"{char.ToUpperInvariant(Text[0])}{Text[1..]}.",
     };
+
+    /// <summary>"Pull left 8.1": units/s² of the reaction wheels' sum that rolling costs just to go straight.</summary>
+    public static string PullWords(double pull) =>
+        Math.Abs(pull) < 0.05 ? "No pull" : string.Create(CultureInfo.InvariantCulture, $"Pull {(pull > 0 ? "left" : "right")} {Math.Abs(pull):0.0}");
 
     private static string EndedWords(int bits)
     {
@@ -184,6 +192,7 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
         HoldSet => "the hold's set",
         ArcRadius => "the arcs' radius",
         Order => "the lab: a random order",
+        Pull => "how it pulls as it rolls",
         Gone => "drive by distance over",
         Held => "touched from the side",
         Learnt => "sensor's misfit learnt",

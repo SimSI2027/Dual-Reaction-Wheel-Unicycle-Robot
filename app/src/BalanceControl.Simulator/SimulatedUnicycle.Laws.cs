@@ -304,6 +304,11 @@ public sealed partial class SimulatedUnicycle
             _going = 0;
             var beside = (-(_x - _goX) * Math.Sin(_goLine * Math.PI / 180)) + ((_y - _goY) * Math.Cos(_goLine * Math.PI / 180));
             TellLocked(FastNoteFrame.Gone, (int)Math.Round(_gone * 1000), (int)Math.Round(beside * 1000));
+            if (_version >= UnicycleFirmware.FirstThatFindsItsBalance)
+            {
+                TellLocked(FastNoteFrame.Pull, PullTenths, PullTenths); // 3.1.2: how rolling pulled it
+            }
+
             return 0;
         }
 
@@ -459,6 +464,9 @@ public sealed partial class SimulatedUnicycle
             }
         }
     }
+
+    /// <summary>What note 24 says after a drive: 0.1 units/s², positive = left (the real robot's was 81 on flight 8).</summary>
+    public int PullTenths { get; set; } = 81;
 
     private void TellLocked(int what, int a = 0, int b = 0)
     {

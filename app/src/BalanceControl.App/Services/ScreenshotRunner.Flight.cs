@@ -25,7 +25,7 @@ public sealed partial class ScreenshotRunner
         Motion.Suppressed = false;
         settingsPage.OpenFirmware = true;
         settingsPage.FastData = true; // "Fly the day" refuses without it, and says so
-        unicycle.SetFirmware(BalanceControl.Core.Devices.Unicycle.UnicycleFirmware.FirstWithSimpleLaws); // flight 8 is flown with nothing older
+        unicycle.SetFirmware(BalanceControl.Core.Devices.Unicycle.UnicycleFirmware.FirstThatFindsItsBalance); // flight 9 is flown with nothing older
         unicycle.QuickLab = true; // the lab's 4 minutes are 25 s here: the rehearsal is for the talk between the app and the robot
         unicycle.SetBattery(24.9);
         unicycle.LayDown();
@@ -93,8 +93,14 @@ public sealed partial class ScreenshotRunner
 
                 if (cue.Text.Contains("once more", StringComparison.Ordinal))
                 {
-                    // Flight 8: the lab once more above 23.6 V, then the wild ones until the battery no longer arms: one of them is enough to see it.
-                    unicycle.SetBattery(cue.Text.Contains(TestPattern.Flight8LabSets.Name, StringComparison.Ordinal) ? 23.5 : 22.9);
+                    unicycle.SetBattery(22.9); // the wild ones go round until the battery no longer arms: one of them is enough to see it
+                }
+
+                if (cue.Text.Contains("Switch off, ", StringComparison.Ordinal))
+                {
+                    unicycle.PowerOff(); // the weight goes on
+                    await Settle(6000);
+                    unicycle.PowerOn();
                 }
 
                 await words.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"{cue.At,7:0.0} s  {++shot:000}  {cue.Text}"));

@@ -168,7 +168,7 @@ public sealed partial class SafetyController
         var command = step.Action switch
         {
             PatternAction.Lab => DriveCommand.LabProgram(step.Amount),
-            PatternAction.Kept => DriveCommand.HoldSet(_labKept ?? 0),
+            PatternAction.Kept => DriveCommand.HoldSet(_labKept ?? 1),
             PatternAction.Radius => DriveCommand.ArcRadius(step.Amount),
             PatternAction.Roll => DriveCommand.Distance(step.Amount),
             _ => DriveCommand.TurnBy(step.Amount),

@@ -172,6 +172,12 @@ public static class UnicycleFirmware
     /// </summary>
     public const int FirstWithSimpleLaws = 311;
 
+    /// <summary>
+    /// Open firmware 3.1.2 (the owner's order F22, 2026-12-28): it tells after each drive how hard rolling pulled it to one side (note 24), and it finds
+    /// a balance point up to 4.5° from the stored one sideways by itself, at the start as well (a weight on one side). Flight 9 is flown with nothing older.
+    /// </summary>
+    public const int FirstThatFindsItsBalance = 312;
+
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 
     /// <summary>
@@ -231,6 +237,7 @@ public static class UnicycleFirmware
             HoldsWithoutLink = open && v[2] >= FirstThatHolds,
             TakesGyroScale = open && v[2] >= FirstWithGyroScale,
             HasLab = open && v[2] >= FirstWithLab,
+            FindsBalance = open && v[2] >= FirstThatFindsItsBalance,
             CalibrationTime = open ? OpenCalibrationTime : CalibrationTime,
             WheelLimits = open ? (v[2] >= FirstWithMoreRoom ? Open292Limits : v[2] >= FirstWithHigherLimits ? OpenLimits : Open200Limits) : known ? ReworkedLimits : [],
             WheelRoom = open && v[2] >= FirstWithMoreRoom ? MoreRoom : 0,

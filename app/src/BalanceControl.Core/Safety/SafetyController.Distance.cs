@@ -137,6 +137,7 @@ public sealed partial class SafetyController
             (told.LabSet.Last, told.LabSet.Count > _toldBefore.LabSet.Count),
             (told.LabBest.Last, told.LabBest.Count > _toldBefore.LabBest.Count),
             (told.Radius.Last, told.Radius.Count > _toldBefore.Radius.Count),
+            (told.Pull.Last, told.Pull.Count > _toldBefore.Pull.Count),
         })
         {
             if (news && note is not null)
@@ -151,6 +152,10 @@ public sealed partial class SafetyController
                 {
                     LabSetLocked(note);
                 }
+                else if (note.What == Telemetry.FastNoteFrame.Pull)
+                {
+                    PullToldLocked(note);
+                }
             }
         }
 
@@ -160,6 +165,7 @@ public sealed partial class SafetyController
     private void ForgetToldLocked()
     {
         (_distance, _toldText) = (null, null);
+        (_balanceSeen, _pullText) = (null, null);
         _toldBefore = _telemetry.Snapshot().Told;
     }
 }
