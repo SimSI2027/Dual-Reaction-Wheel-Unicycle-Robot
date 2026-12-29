@@ -52,6 +52,21 @@ def load(name: str = "params.json") -> dict:
     return {k: (v["value"] if isinstance(v, dict) else v) for k, v in json.loads((HERE / name).read_text(encoding="utf-8")).items() if not k.startswith("_")}
 
 
+QUICK_TAU = 0.015         # s: the drive's time constant at which this model gives the flown jagged seconds (quick(), below)
+
+
+def quick(P: dict | None = None) -> dict:
+    """The same model with a quick drive: its time constant 15 ms where the fit of the 200-a-second recordings has 80, its friction the same in PWM.
+    Why it exists (F23): no one time constant fits everything flown. The recordings of drives fit best with 55 to 110 ms (fit.stage_drive). But with
+    the fitted 80 ms three old firmwares, flown on this model, stand far too calmly (0, 4, 2 % of the standing seconds jagged where the robot had
+    9, 41, 25 %), and with 15 ms they stand as the robot did (14, 27, 22 %: `python algorithm/fly.py jagged --world quick --runs 48`). 15 ms is where
+    a scan from 14 to 16.5 ms matches the three flown shares best, and it is the figure the model before had (14.6 ms, identified on the bench). So
+    the drive is probably quick in the small movements of standing and slow in a drive, and a law has to work on both: law.design_model."""
+    P = dict(P or load())
+    k = P["tau"] / QUICK_TAU
+    return dict(P, tau=QUICK_TAU, fc=P["fc"] * k, fs=P["fs"] * k)
+
+
 def zeros(n: int = 1) -> dict:
     return {k: np.zeros(n) for k in STATE}
 

@@ -21,8 +21,8 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 `python scripts/verify_algorithm.py` its proof. In the firmware it is the hold's sets 2 and 3 ([CT-47](../firmware-spec/03-control.md)); the old law is sets 0 and 1, and
 set 1 is still the one after switch-on. The lab decides between them in flight, in pairs, and then tunes the winner ([CT-48](../firmware-spec/03-control.md),
 [PR-28](../firmware-spec/02-protocol.md)). The law is computed for a drive halfway (in ratio) between the two that were identified, 80 and 15 ms, and is stable on
-both. Simulated on the new model the algorithm stands with a sixth of the old law's jagged seconds; on the model the project had before it is as rough as the old law,
-and its guard hands the robot back in half the runs. Which model is right is the flight's question ([F23-LOG](F23-LOG.md)). The longest step is 2.49 ms ([BUDGET](BUDGET.md)).
+both. Simulated on the new model the algorithm stands with a sixth of the old law's jagged seconds, with the fitted drive and with a quick one (15 ms, the face of the model that stands as
+the robot did); on the model the project had before it is as rough as the old law, and its guard hands the robot back in half the runs. Which model is right is the flight's question ([F23-LOG](F23-LOG.md)). The longest step is 2.49 ms ([BUDGET](BUDGET.md)).
 
 Two things changed for the old law too. **A drive in which an arc is expected sets out wound for it** ([CT-49](../firmware-spec/03-control.md)): A + B up before a left
 arc and down before a right one, because a degree of turning has a price in A + B that no command changes (ALGORITHM.md, chapters 6 and 8); simulated, a circle then

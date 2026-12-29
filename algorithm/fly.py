@@ -46,8 +46,8 @@ def stand_and_turn(hold: int | None = None) -> list[dict]:
 
 def one(task: tuple) -> dict:
     name, steps, number, late, kind, off, told = task
-    if kind == "new":
-        p = new_world.robot(number, off)
+    if kind in ("new", "quick"):      # quick: the new model with the drive at 15 ms, the variant that gives the flown jagged seconds (model.quick)
+        p = new_world.robot(number, off, new_world.model.quick() if kind == "quick" else None)
         start = p["start"]
         world = new_world.World
     else:
@@ -159,7 +159,7 @@ def jagged(kind: str, runs: int, say=print) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("what", choices=("jagged", "day", "sets", "lab"))
-    ap.add_argument("--world", choices=("new", "old"), default="new")
+    ap.add_argument("--world", choices=("new", "quick", "old"), default="new", help="new: the fitted model; quick: the same with the drive at 15 ms; old: the model before F23")
     ap.add_argument("--runs", type=int, default=16)
     ap.add_argument("--first", type=int, default=7000)
     ap.add_argument("--off", type=float, default=0.2, help="how far each robot's numbers are from the fitted ones (the new world)")

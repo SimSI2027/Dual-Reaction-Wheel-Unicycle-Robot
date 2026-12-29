@@ -180,8 +180,23 @@ hand-set rules; every claim with a proof others can run. The algorithm itself is
   pass here (`web/build.py`, `check.mjs`, `check.py`, `look.mjs` for both pages: every point ok). The ledger, the versions table and the app's page name the final sum.
 - 00:55 **Pushed (`36cbd5c`); CI and Privacy green.** The whole proof once (`verify_algorithm.py --full`, 69 s): **22 PASS, 0 FAIL, 1 KNOWN FAIL** (the jagged seconds' size: new model 0, 4, 2 % for
   flown 9, 41, 25 %; the order is right).
-- 01:30 **The app's half of frame `68`** (the one thing 22:30 left open; no firmware change). Without it flight 9's four minutes of tuning served one run: the robot is switched off for the weight after
+- 01:03 **The app's half of frame `68`** (the one thing 22:30 left open; no firmware change). Without it flight 9's four minutes of tuning served one run: the robot is switched off for the weight after
   run 3 and has the computed numbers again. Now the app keeps what the robot itself said a tuning kept (note 28; only numbers 0 to 3 at 70 to 130 per cent are kept) and tells it again where it tells
   the set: at the beginning of every run after it, one frame `79 78 68 NN VV` each, in a supervised run, the stick released, only to a 3.2.0 or later. The codec builds those 244 frames and refuses
   every other argument of `68`; the shared test vectors have five of them and five that are refused. The simulator takes the frame and forgets the numbers at power-off. **1,433 tests pass** (two new:
   the 244 frames and their bound; the tuning, the switch-off for the weight, the number told again). CLAUDE.md's paragraph, APP-CHANGES row 27, decision 71, FLIGHT-9 and the ledger say so.
+- 01:05 **CI and Privacy green for `36cbd5c` and for the app's commit `26a4d2d` (pushed).**
+- 01:06 **Why is the fitted model so calm? One number answers it.** The three old firmwares flown on the new model with only the drive's time constant changed (friction the same in PWM; 16 to 48
+  robots each): jagged standing seconds 0, 4, 2 % at 80 ms; 0, 6, 3 at 34; 2, 9, 4 at 20; **14, 28, 22 at 15**; 29, 48, 34 at 12 (flown: 9, 41, 25). A scan from 14 to 16.5 ms matches the three
+  flown shares best at 15.0 ms, which is the model before's figure (14.6). With 15 ms the model **passes both criteria written down at 21:05**: right order and each share within half to twice, and
+  unseen runs still better than the model before on every axis (the drive's error after 0.2 s: 0.66 at 80 ms, 0.44 at 20, 0.53 at 15; the model before 1.97). **Against 15**: the 200-a-second
+  recordings of the wheel following its command (held out: 0.96 counts a tick at 80 ms, 1.11 at 34, 1.41 at 15; flat from 55 to 110) and the lab's pushes (50 to 60 ms). **So the drive has no one
+  time constant**: quick in the small movements of standing, slow in a drive. My sentence of 21:05, "80 ms, not 15", was too strong: its three comparisons were between two whole models.
+- 01:12 **`model.quick()` and the world `quick`** (`fly.py --world quick`): the fitted model with the drive at 15 ms. **The final law on it** (32 robots): standing and turning 18 % jagged seconds
+  under the old law (flight 8 flew 25 %), **3 % under the algorithm, 1 % with the hum**; the day's patterns 12 to 25 % and 2 to 4 %; whole runs 250 and 255 of 256, falls 4 and 1; no guard strike
+  in 128 runs; the lab keeps the algorithm in 29 of 32 (lead 1.6 points in the middle, 1.6 scatters; 1 lab run of 64 fell).
+- 01:20 **And the law as it was at 23:28, computed for 80 ms alone, on the same quick drive** (a test build; the gains file restored and checked): 23 % (set 2) and 10 % (set 3) jagged seconds for
+  the old law's 18, 104 guard strikes in 128 runs. **The change of 23:40 is what makes the algorithm work on the face of the model that stands as the robot did.**
+- 01:27 **The proof has it**: default 20 PASS, 0 FAIL (48 s; one more: the algorithm on the quick drive); `--full` 24 PASS, 0 FAIL, 1 KNOWN FAIL (110 s; one more: the quick drive gives the three
+  jagged shares in order and size and still predicts the unseen runs). ALGORITHM.md: chapter 3 ("the drive has no one time constant", with the table of what wants what), chapter 10 (the third
+  table), chapter 11 and objections 1, 3 and 10. No firmware change: 3.2.0's sum is as it was.

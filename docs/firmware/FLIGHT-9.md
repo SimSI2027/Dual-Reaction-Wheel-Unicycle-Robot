@@ -47,9 +47,10 @@ A run that breaks off is not flown again and does not end the day. After the nin
 
 ## What is a gamble
 
-- **The algorithm itself.** Two measurements of the drive disagree: it answers in 80 ms (F23's fit of flights 6 to 8) or in 15 ms (the data pack's older figure). The law is computed for the middle of the two and is stable
-  on both by the mathematics. Simulated on a model with 80 it stands with one jagged second in a hundred or none where the old law has 6. **On a model with 15 it is as rough as the old law** (31 jagged seconds in 100 for 31),
-  the guard takes it back in half the runs, it falls more often in the eight and the spins (3 of 32 each for 1), and the lab keeps the old law in 27 robots of 32. Which is the robot, only run 1 says. Nothing of it has flown.
+- **The algorithm itself.** The drive has no one time constant: the recordings of drives say 80 ms, the robot's standing says 15 (ALGORITHM.md, chapter 3). The law is computed for the middle and is stable on both by the
+  mathematics. Simulated on F23's model with 80 it stands with one jagged second in a hundred or none where the old law has 6; on the same model with 15, **which stands as the robot did on flight 8**, with 2 to 4 where the old
+  law has 12 to 25; the lab keeps the algorithm in 29 robots of 32 on either. **On a third world, the model before F23, it is as rough as the old law** (31 jagged seconds in 100 for 31), the guard takes it back in half the
+  runs, it falls more often in the eight and the spins (3 of 32 each for 1), and the lab keeps the old law in 27 of 32. Which is the robot, only run 1 says. Nothing of it has flown.
 - **Grabbed or lifted under the algorithm, the motors go off later** (simulated: up to 4.5 s; the old law 2.9 s). Lay it down or switch it off; do not hold it.
 - **The circles with their new set-out** (from a run's second circle on, the wheels set out wound for it): simulated they turn 350 to 356° of 360 where 3.1.2 turned 286; a run's first circle is as it was.
 - **A start with the weight on** and **whether the weight helps at all**: as F22 left them, never flown.
