@@ -198,3 +198,74 @@ def linear(P: dict, v0: float = 0.0, tyre: bool | None = None) -> tuple[np.ndarr
     else:
         A[i["z"], i["z"]] = -1.0 / DT                                                 # standing: not a state of the linear model
     return A, B
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The same step for one robot with plain numbers: ten times as fast as numpy with one lane. verify_algorithm.py holds it against step().
+def _wheel1(p, s, u, on, h):
+    kw, b, c0, kb, cb, f, f0, f1 = p
+    moving = abs(s) > 1e-9
+    way = (1.0 if s > 0 else -1.0) if moving else (1.0 if u > 0 else -1.0 if u < 0 else 0.0)
+    ud, sp = u * way, abs(s)
+    push = (kw * max(ud - b * sp - c0, 0.0) if ud >= 0 else -kb * max(-ud - cb, 0.0)) if on else 0.0
+    fr = f if on else f0 + f1 * sp
+    a = push - fr if moving else max(push - fr, 0.0)
+    nsp = max(sp + a * h, 0.0)
+    ns = way * nsp
+    return ns, (ns - s) / h
+
+
+def _driver1(acts, u, rise):
+    had = 0.0 if u * acts < 0 else abs(acts)
+    return math.copysign(min(abs(u), had + rise), u) if u != 0 else 0.0
+
+
+def step1(P: dict, s: dict, u: float, pwm_a: float, pwm_b: float, on: bool = True, push=(0.0, 0.0, 0.0), block: bool = False) -> dict:
+    """step() for one robot, floats in a dict (changed in place and returned). block: the drive wheel cannot turn."""
+    h = DT / SUB
+    qa = _driver1(s["qa"], pwm_a if on else 0.0, P["rise_a"])
+    qb = _driver1(s["qb"], pwm_b if on else 0.0, P["rise_b"])
+    f = P["lagf"]
+    ca = (1 - f) * qa + f * s["la"] if f <= 1 else s["la"]
+    cb = (1 - f) * qb + f * s["lb"] if f <= 1 else s["lb"]
+    s["la"], s["lb"], s["qa"], s["qb"] = qa, qb, qa, qb
+    th, om, v, ua, x = s["th"], s["om"], s["v"], s["ua"], s["x"]
+    ph, wph, ps, wps, sa, sb, z, zr = s["ph"], s["wph"], s["ps"], s["wps"], s["sa"], s["sb"], s["z"], s["zr"]
+    fa = P["_fa"] if "_fa" in P else [P[k] for k in ("a_kw", "a_b", "a_c0", "a_kb", "a_cb", "a_f", "a_f0", "a_f1")]
+    fb = P["_fb"] if "_fb" in P else [P[k] for k in ("b_kw", "b_b", "b_c0", "b_kb", "b_cb", "b_f", "b_f0", "b_f1")]
+    uin = u if on else 0.0
+    share = 1.0 - math.exp(-h / P["ta"])
+    sticks = P.get("fs_now", P["fs"])
+    for _ in range(SUB):
+        ua += (uin - ua) * share
+        du = math.copysign(max(abs(ua) - P["u0"], 0.0), ua)
+        force = ((P["kv"] * du - v) / P["tau"] if on else -P["coast"] * v) - P["kq"] * th
+        slow = abs(v) < 0.05
+        if slow and abs(force) < sticks:
+            nv = 0.0
+        else:
+            way = (1.0 if force > 0 else -1.0) if slow else (1.0 if v > 0 else -1.0)
+            nv = v + (force - P["fc"] * way) * h
+            if nv * v < 0 and abs(force) < sticks:
+                nv = 0.0
+        if block:
+            nv = 0.0
+        dv = (nv - v) / h
+        v = nv
+        over = v + om / P["deg_per_count"]
+        zr = min(1.0, max(-1.0, zr + over * h / DT / P["rr_reach"]))
+        om += (P["w2"] * math.sin(th * DEG) / DEG + P["c"] * dv * math.cos(th * DEG) - P["rr"] * zr + push[1]) * h
+        th += om * h
+        x += v * h / DT
+        sa, aa = _wheel1(fa, sa, ca, on, h)
+        sb, ab = _wheel1(fb, sb, cb, on, h)
+        vm = v * MPS
+        wph += (P["w2r"] * (math.sin(ph * DEG) - vm * wps * DEG / G * math.cos(ph * DEG)) / DEG + P["kr"] * (aa - ab) + push[0]) * h
+        ph += wph * h
+        free = vm * (ph + P["camber"]) / R_WHEEL
+        z += ((wps - free) - abs(vm) * z / P["lr"]) * h
+        z = min(P["zmax"], max(-P["zmax"], z))
+        wps += (-P["kz"] * (aa + ab) - P["kp"] * z - P["dz"] * wps + push[2]) * h
+        ps += wps * h
+    s.update(th=th, om=om, v=v, ua=ua, x=x, ph=ph, wph=wph, ps=ps, wps=wps, sa=sa, sb=sb, z=z, zr=zr)
+    return s

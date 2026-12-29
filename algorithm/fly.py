@@ -1,0 +1,178 @@
+# Copyright (c) 2026 ED. MIT licence, see LICENSE.
+# SPDX-License-Identifier: MIT
+"""Simulated flights: any version of the firmware's own C code, on the new model (robot_world.py) or on today's (the data pack's plant, as f20.py flies it).
+Nothing here touches a robot.
+
+    python algorithm/fly.py jagged                    # criterion 2: 2.9.4, 3.0.0 and 3.1.1 stand and turn on the new model: jagged seconds beside the flown ones
+    python algorithm/fly.py jagged --world old        # the same on today's model
+    python algorithm/fly.py day [--world old] [--runs 16] [--only sprint]     # the firmware in this folder through flight 9's runs and the lab
+    python algorithm/fly.py sets [--world old]        # the sets of the law side by side: stand, quarter turns, short drives
+
+A run is measured as f20.py measures one (the same code where it can be): whole or not, fell or not, flips of the drive's command a second while it stands
+(jagged.py's count), top speed, the floor it used, turns and arcs.
+"""
+from __future__ import annotations
+
+import argparse
+import multiprocessing
+import os
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+os.environ.setdefault("MODEL_BELT", "tight")
+os.environ.setdefault("MODEL_CONE", "23")
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / "firmware" / "tests" / "model"), str(ROOT / "firmware" / "scripts"), str(Path(__file__).resolve().parent)]
+import delay_budget  # noqa: E402
+import delay_proof  # noqa: E402
+import f20  # noqa: E402
+import monte_carlo  # noqa: E402
+import motion  # noqa: E402
+import robot_world as new_world  # noqa: E402
+import standing  # noqa: E402
+from monte_carlo import fwcore, scenario  # noqa: E402
+
+GO, M, DT = motion.GO, motion.M, 0.005
+FLOWN_JAGGED = {"2.9.4": 9, "3.0.0": 41, "3.1.1": 25}       # per cent of the standing seconds, flights 6, 7 and 8 (jagged.py)
+law, turns = f20.law, f20.turns
+
+
+def stand_and_turn(hold: int | None = None) -> list[dict]:
+    return [{"stand": 4}, law(1, 1), *([{"hold": hold}] if hold is not None else []), {"stand": 30}, *turns(90, 90, 90, 90, -90, -90, -90, -90), {"stand": 10}]
+
+
+def one(task: tuple) -> dict:
+    name, steps, number, late, kind, off, told = task
+    if kind == "new":
+        p = new_world.robot(number, off)
+        start = p["start"]
+        world = new_world.World
+    else:
+        p, extra = motion.flight_robot(number)
+        start = extra["start"]
+        world = scenario.worlds.World
+    actions = [{"at": GO, "do": "start"}, {"at": GO, "do": "hold", "value": False}, {"at": GO + 1.0, "do": "pattern", "steps": steps}]
+    if told is not None:      # page 6 is told the belt's slack before the start, as the app's Firmware page did on flight 6 (2.9.4 needs it; tenths of a count)
+        actions = [{"at": 0.6, "do": "command", "code": 0x61, "arg": 0}, {"at": 1.1, "do": "settings", "values": [told]}, *actions]
+    rec = scenario.play(monte_carlo.FIRMWARE[0], {"title": name, "duration_s": GO + 420.0, "robot": {}, "actions": actions}, stop_after_run=1.0, params=p, world=world,
+                        roll=p["place"]["roll_balance"] + start[0], pitch=p["place"]["pitch_balance"] + start[1], delay_ticks=late / 5, seed=number)
+    state = rec.notes.get("pattern_state", {})
+    how, step, at = state.get("ended", ("time", state.get("at", 0), len(rec.t) * DT))
+    runs = rec.runs()
+    truth, counts, cmd = np.array(rec.truth), np.array(rec.counts, float), np.array(rec.cmd, float)
+    bal = [p["place"]["roll_balance"], p["place"]["pitch_balance"]]
+    i0, i1 = round((GO + 6.0) / DT), min(len(truth), round(at / DT) - 20)
+    lean = truth[:, 0] - bal[0]
+    out = {"pattern": name, "robot": number, "how": how, "step": step, "seconds": at - GO, "reason": runs[0][2] if runs and runs[0][1] is not None else 0,
+           "fell": bool(np.abs(truth[:round(at / DT), :2] - bal).max() > 30.0) or bool(how == "stopped" and runs and runs[0][2] == 1),
+           "wheels": float(np.abs(counts[i0:i1, :2]).max() / 20) if i1 > i0 else 0.0, "lean": float(np.abs(lean[i0:i1]).max()) if i1 > i0 else 0.0,
+           "told": [(round(t - GO, 2), n, a, b) for t, n, a, b in rec.told if n >= 15]}
+    if len(cmd) > i0 + 400:
+        st = standing.of(-cmd[i0:i1, 2], counts[i0:i1, 2], np.array(rec.estimate, float)[i0:i1, 1])
+        out["flips"], out["jagged"], out["stood"], out["pitch_rate"], out["rock_mm"] = st["flips"] / max(1, st["seconds"]), st["jagged"], st["seconds"], st["rate"], st["rock_mm"]
+    rolled = np.cumsum(counts[:, 2]) * M
+    speed = np.abs(np.convolve(np.diff(rolled) * 200.0, np.ones(100) / 100, mode="valid"))
+    out["top"] = float(speed.max()) if len(speed) else 0.0
+    yaw = np.radians(truth[:, 2] - truth[min(len(truth) - 1, round(GO / DT)), 2])
+    x, y = np.cumsum(counts[:, 2] * M * np.cos(yaw)), np.cumsum(counts[:, 2] * M * np.sin(yaw))
+    out["ends_m"] = float(np.hypot(x[-1], y[-1]))
+    out["room"] = [float(100 * v) for v in (x.min(), x.max(), y.min(), y.max())]
+    made, asked = [], rec.notes.get("arcs", [])
+    if len(asked) > 1 and asked[0][2] is None and asked[-1][2] is not None:
+        asked = [[asked[0][0], sum(a[1] for a in asked), asked[-1][2]]]
+    for began, deg, ended in asked:
+        if ended is None:
+            continue
+        i, j = round(began / DT), min(len(yaw) - 1, round(ended / DT))
+        j0 = j
+        d = np.abs(np.diff(np.degrees(yaw[i:j + 1]))) * 200.0
+        fast = np.nonzero(d > 0.5 * d.max())[0] if len(d) else []
+        if len(fast) > 20:
+            i, j = i + int(fast[0]), i + int(fast[-1])
+        turned, way = float(np.degrees(yaw[j] - yaw[i])), float(abs(rolled[j] - rolled[i]))
+        made.append({"deg": deg, "turned": turned, "all": float(np.degrees(yaw[j0] - yaw[round(began / DT)])), "s": (j - i) * DT, "radius": way / max(1e-6, abs(np.radians(turned))),
+                     "lean": float(np.abs(lean[i:j + 1]).max()), "speed": way / max(1e-6, (j - i) * DT), "wheels": float((counts[j, 0] + counts[j, 1] - counts[i, 0] - counts[i, 1]) / 20)})
+    out["arcs"] = made
+    spots = []
+    sent = rec.notes.get("sent", [])
+    for a, b in zip(sent, [*sent[1:], (len(rec.t) * DT, "end", None)]):
+        if a[1] == "turn_by" and not rec.notes.get("arcs"):
+            i, j = round(a[0] / DT), min(len(yaw) - 1, round(b[0] / DT))
+            done = np.nonzero(np.abs(np.degrees(yaw[i:j + 1] - yaw[i])) >= abs(a[2]) - 5.0)[0]
+            spots.append({"deg": a[2], "s": b[0] - a[0], "there": float(done[0] * DT) if len(done) else None, "off": float(np.degrees(yaw[j] - yaw[i]) - a[2]),
+                          "way_cm": float(np.ptp(rolled[i:j + 1]) * 100), "wheels": float((counts[j, 0] + counts[j, 1] - counts[i, 0] - counts[i, 1]) / 20)})
+    out["spots"] = spots
+    return out
+
+
+def fly(patterns: dict, library: str, kind: str = "new", runs: int = 16, first: int = 7000, off: float = 0.2, told: int | None = None) -> list[dict]:
+    late = delay_budget.budget()["expected_us"] / 1000
+    tasks = [(name, steps, first + n, late, kind, off, told) for name, steps in patterns.items() for n in range(runs)]
+    with multiprocessing.Pool(initializer=delay_proof.prepare, initargs=(library, monte_carlo.SLACK)) as pool:
+        return pool.map(one, tasks, chunksize=1)
+
+
+def mid(values, digits=1):
+    values = [v for v in values if v is not None]
+    return "-" if not values else f"{np.median(values):.{digits}f} ({np.percentile(values, 90):.{digits}f})"
+
+
+def line(name: str, rows: list[dict]) -> str:
+    whole = [r for r in rows if r["how"] == "whole"]
+    j, s = sum(r.get("jagged", 0) for r in rows), sum(r.get("stood", 0) for r in rows)
+    out = (f"{name}: whole {len(whole)} of {len(rows)}, fell {sum(r['fell'] for r in rows)}; {mid([r['seconds'] for r in whole], 0)} s; jagged {j} of {s} standing seconds "
+           f"({100 * j / max(1, s):.0f} %), flips a second {mid([r.get('flips') for r in rows])}, pitch rate {mid([r.get('pitch_rate') for r in rows])} deg/s, the wheel rocks {mid([r.get('rock_mm') for r in rows])} mm a second")
+    spots = [x for r in whole for x in r["spots"]]
+    if spots:
+        out += f"; turns: {mid([x['s'] for x in spots])} s, off {mid([abs(x['off']) for x in spots])} deg, wheel's way {mid([x['way_cm'] for x in spots])} cm, A + B {mid([abs(x['wheels']) for x in spots], 0)}"
+    arcs = [a for r in whole for a in r["arcs"]]
+    if arcs:
+        out += (f"; arcs: radius {mid([100 * a['radius'] for a in arcs], 0)} cm, lean {mid([a['lean'] for a in arcs])} deg, {mid([a['speed'] for a in arcs], 2)} m/s, turned {mid([abs(a['all']) for a in arcs], 0)} of "
+                f"{mid([abs(a['deg']) for a in arcs], 0)} deg, A + B a turn {mid([abs(a['wheels']) * 360 / max(1.0, abs(a['turned'])) for a in arcs], 0)}")
+    if any(r["top"] > 0.15 for r in whole):
+        room = np.array([r["room"] for r in whole])
+        out += (f"; top {mid([r['top'] for r in whole], 2)} m/s, fastest wheel {mid([r['wheels'] for r in whole], 0)}, ends {mid([100 * r['ends_m'] for r in whole], 0)} cm from home; floor "
+                f"{np.median(room[:, 1]):.0f} ahead, {np.median(room[:, 3]):.0f} left, {-np.median(room[:, 2]):.0f} right (cm)")
+    return out
+
+
+def jagged(kind: str, runs: int, say=print) -> dict:
+    import versions
+    out = {}
+    for version, hold, told in (("2.9.4", None, 10), ("3.0.0", None, None), ("3.1.1", 1, None)):
+        rows = fly({version: stand_and_turn(hold)}, str(versions.library(version)), kind, runs, off=0.1, told=told)
+        j, s = sum(r.get("jagged", 0) for r in rows), sum(r.get("stood", 0) for r in rows)
+        out[version] = {"jagged": j, "stood": s, "per_cent": 100 * j / max(1, s), "fell": sum(r["fell"] for r in rows), "whole": sum(r["how"] == "whole" for r in rows), "runs": len(rows)}
+        say(line(f"{version} (flown: {FLOWN_JAGGED[version]} %)", rows))
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("what", choices=("jagged", "day", "sets"))
+    ap.add_argument("--world", choices=("new", "old"), default="new")
+    ap.add_argument("--runs", type=int, default=16)
+    ap.add_argument("--first", type=int, default=7000)
+    ap.add_argument("--off", type=float, default=0.2, help="how far each robot's numbers are from the fitted ones (the new world)")
+    ap.add_argument("--only", action="append")
+    args = ap.parse_args()
+    began = time.time()
+    if args.what == "jagged":
+        jagged(args.world, args.runs)
+    else:
+        import patterns
+        library = str(fwcore.build(fwcore.FW / "build" / "model-f23"))
+        table = patterns.DAY if args.what == "day" else patterns.SETS
+        table = {k: v for k, v in table.items() if not args.only or any(x in k for x in args.only)}
+        rows = fly(table, library, args.world, args.runs, args.first, args.off)
+        for name in table:
+            print(line(name, [r for r in rows if r["pattern"] == name]))
+    print(f"{args.world} model, {args.runs} robots, {time.time() - began:.0f} s")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
