@@ -15,6 +15,15 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 3.3.0: the robot always answers (F24)
+
+3.2.0 and one more set of the hold, **4: the same algorithm, but every order is taken in its tick** ([CT-50](../firmware-spec/03-control.md), [PR-29](../firmware-spec/02-protocol.md)); sets 0 to 3 are unchanged, and set 1 is still the one after switch-on.
+Where the other sets wait for a course, for calm wheels or for a sticking wheel, set 4 moves: it leans into the start, steers onto its course as it rolls, turns with what the wheels have and makes the rest as they allow. The newest order wins, also in the
+middle of another. Forward held keeps its speed (the leash is gone); how fast it may go is what the motors have left, from the calculated edge of falling ([ALGORITHM.md](../ALGORITHM.md), chapter 6). What an arc's wheels cannot pay for is made on the spot after the drive.
+The guard hands the robot to the old law when it swings to and fro, not at a shove. Simulated: 96 of 100 random orders done right for 60, and rougher while it drives. Every rule with its trial: [F24-LOG](F24-LOG.md).
+
+**The black box** has 24 bytes a tick now: the three gyro rates and the accelerations asked of both reaction wheels in every one; fast drives, arcs, hard stops and pushes go first. **The longest tick** is 2.47 ms, every set measured ([BUDGET](BUDGET.md)).
+
 ## 3.2.0: the algorithm (F23)
 
 3.1.2 with **one law computed from a model of the robot** beside the rules set by hand: [ALGORITHM.md](../ALGORITHM.md) is the whole of it, for a student, and

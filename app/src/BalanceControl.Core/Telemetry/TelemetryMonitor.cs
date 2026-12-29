@@ -195,7 +195,7 @@ public sealed class TelemetryMonitor
     private int _boxRecords;
     private int _boxWhole;
     private long _boxEnds;
-    private (int Slot, int Frames, int Got)? _boxSlot;
+    private (int Slot, int Records, int Got)? _boxSlot;
     private FastNoteFrame? _note;
     private long _noteCount;
     private HomeStatus? _home;
@@ -393,13 +393,13 @@ public sealed class TelemetryMonitor
                 switch (box.Part)
                 {
                     case 1:
-                        _boxSlot = (box.Slot, ((box.Records * 16) + 9) / 10, 0); // a record has 16 bytes, a frame carries 10
+                        _boxSlot = (box.Slot, box.Records, 0);
                         break;
                     case 2 when _boxSlot is { } filling:
                         _boxSlot = filling with { Got = filling.Got + 1 };
                         break;
                     case 3:
-                        _boxWhole |= _boxSlot is { } ended && ended.Slot == box.Slot && ended.Got == ended.Frames ? 1 << box.Slot : 0;
+                        _boxWhole |= _boxSlot is { } ended && ended.Slot == box.Slot && (ended.Got == BoxFramesOf(ended.Records, 16) || ended.Got == BoxFramesOf(ended.Records, 24)) ? 1 << box.Slot : 0;
                         _boxEnds++;
                         _boxSlot = null;
                         break;
@@ -457,6 +457,9 @@ public sealed class TelemetryMonitor
                 break;
         }
     }
+
+    /// <summary>The frames of ten bytes that so many records take: 16 bytes each until 3.2.0, 24 from 3.3.0 on (the gyro's three rates, and what was asked of the wheels).</summary>
+    private static int BoxFramesOf(int records, int bytes) => ((records * bytes) + 9) / 10;
 
     private static readonly HomeStatus NoHome = new(null, null, null, null, 0, 0, 0);
 

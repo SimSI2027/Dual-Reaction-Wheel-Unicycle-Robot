@@ -184,6 +184,12 @@ public static class UnicycleFirmware
     /// </summary>
     public const int FirstWithAlgorithm = 320;
 
+    /// <summary>
+    /// Open firmware 3.3.0 (the owner's order F24, 2026-12-29): the hold's set 4, the algorithm that takes every order at once, the newest one first; the
+    /// lab's program 3 compares sets 2 and 4 with set 1, and its program 2 asked for in a drive by distance is one small push. Its black box has records of 24 bytes.
+    /// </summary>
+    public const int FirstThatAnswers = 330;
+
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 
     /// <summary>

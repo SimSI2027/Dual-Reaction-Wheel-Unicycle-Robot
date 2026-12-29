@@ -1019,3 +1019,13 @@ without this the four minutes of tuning would serve one run.
 - **244 frames and no other**: the codec builds a frame only for those, and refuses every other argument of `68` (`OpenFirmwareTests`).
 - **No read-back that ends a run**: the robot answers each with note 28, which the app shows; a frame that is not taken leaves the computed number, which is what the robot has after any switch-on.
 - **Tried** in tests (`Flight9RehearsalTests`: the tuning, the switch-off for the weight, the number told again); **not tried**: a real robot.
+
+## 72. An order while another is under way, pushes in a drive, and the score (2026-12-29)
+
+The owner's order F24: "Take every new command in the tick it arrives. The newest one wins"; and for flight 9 "most of the time into speeds above 0.3 m/s ... with small known pushes mixed in. Add a score: orders done right out of 100".
+
+- **Read as approved by that order, and to be said to the owner**: the set `67 01 04` ("as a new set of its own"); the lab's push frame `67 00 02` inside a drive by distance, where 3.3.0 gives one push within the lab's approved
+  bounds; a turn asked for without a look at the reaction wheels with 3.3.0, whose own rule for them is in the firmware. **No new frame and no new argument.** Every stop of the app stays: 8° and 14° of lean, a reaction wheel above 120.
+- **A push that comes late is not sent**: the app looks at the robot's own flag for a drive under way, and the firmware refuses the frame for 1.5 s after a drive, so that it can never begin the lab's whole program by accident.
+- **The score judges, it does nothing**: no limit, stop or repetition hangs on it. 1.0 s for "at once", though the robot's own share is 0.1 s: the link and 25 to 50 readings a second lie between. The simulation counts by the same rules.
+- **Tried** in tests (`Flight9RehearsalTests`: the whole day with 3.3.0, the score's rules, the larger box); **not tried**: a real robot.

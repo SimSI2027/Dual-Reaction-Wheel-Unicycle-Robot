@@ -1,12 +1,13 @@
 # The algorithm
 
 How the unicycle robot balances, drives and leans into curves by **one law computed from a model of the robot**, written for a student who knows
-Newton's laws and a little linear algebra. Built in session F23 (2026-12-28; [the log](firmware/F23-LOG.md)); in the firmware from 3.2.0 on.
+Newton's laws and a little linear algebra. Built in session F23 (2026-12-28; [the log](firmware/F23-LOG.md)); in the firmware from 3.2.0 on. **3.3.0 (F24, [log](firmware/F24-LOG.md)) keeps the law and
+changes the rules around it, as a set of its own: every order is taken at once** (chapters 6 and 9).
 
 **Every claim here has a check that anyone can run:**
 
 ```
-python scripts/verify_algorithm.py          # about a minute: PASS or FAIL for each claim, with the numbers
+python scripts/verify_algorithm.py          # about three minutes: PASS or FAIL for each claim, with the numbers
 python scripts/verify_algorithm.py --quick  # 20 seconds: without the fit and the simulated flights
 python scripts/verify_algorithm.py --full   # some minutes more: also the simulated lab and three old versions
 ```
@@ -28,6 +29,7 @@ yet.** What is a gamble is said in [chapter 11](#11-limits-and-what-is-a-gamble)
 | The planner's arithmetic | [`algorithm/planner.py`](../algorithm/planner.py) |
 | The firmware's numbers, generated | [`firmware/core/control_alg_gains.h`](../firmware/core/control_alg_gains.h), by [`algorithm/generate.py`](../algorithm/generate.py) |
 | The firmware's code | [`firmware/core/control_alg.c`](../firmware/core/control_alg.c); the lab: [`firmware/core/control_lab.c`](../firmware/core/control_lab.c) |
+| Random orders, shoves, every rule on trial, the edge of falling, flight 9's day with its score (F24) | [`algorithm/live`](../algorithm/live) |
 | Simulated flights | [`algorithm/fly.py`](../algorithm/fly.py), on [`algorithm/robot_world.py`](../algorithm/robot_world.py) |
 
 ## 1. The robot, its axes, signs and units
@@ -300,6 +302,23 @@ Read it standing upright before and after a move (ψ' = φ' = 0): **`kz Δc + [k
   (the price depends on the speed); let the pull pay (it gives 9 units a second while rolling forward); slide the patch on the spot (there the price
   is time, not angle); and begin a move with the wheels wound to the far side, so that the whole range is its purse.
 
+### How far may it lean? The real edge (F24)
+
+Both parts have one unstable direction, `q = lean + rate/w` (w = 6.63 /s front to back, 7.77 sideways): it grows as e^(wt), and only a change of wheel speed brings
+it back. So whether the robot can still be caught depends on one number, q, and on **the wheel speed that is still free**. By hand, with a motor of no lag, q may be
+0.094° for each free unit of A − B and 0.74° for each free count a tick of the drive. The motor's lag and its strength cost a good part of that. `algorithm/live/edge.py` gives the
+model full power towards the fall from the first tick, with no law at all, and halves the lean until the edge is known: **no law can do better.** SIMULATED, with play:
+
+| Sideways, A − B free | 200 | 150 | 100 | 50 units | Front to back, rolling at | 0 | 0.20 | 0.33 | 0.51 m/s |
+|---|---|---|---|---|---|---|---|---|---|
+| by hand | 18.9° | 14.2° | 9.4° | 4.7° | | 38.5° | 27.4° | 20.0° | 10.4° |
+| **full power, the fitted robot** | **10.6°** | 8.2° | 6.1° | 3.3° | | **25.2°** | 18.8° | 14.2° | **7.9°** |
+| the weakest of 12, 20 % off | 8.8° | 6.9° | 4.9° | 2.8° | | 15.9° | 10.9° | 7.4° | 2.9° |
+
+What follows from it, and is in the firmware's set 4 in place of fixed limits: the drive keeps 14 counts a tick below what its motor can do (3° of catch on the weakest robot); its top speed goes down as A + B fills the wheels;
+an arc ends while A − B still has 15 units for each degree it leans. And **turning round costs lean**: from 0.4 m/s one way to 0.08 the other in 0.6 s needs |c|/w² × 60 counts a tick a second = 6.7° on the mean, over 8° with the time to
+lean over and up again. Under the app's stop at 8° about 1.0 s is the best there is.
+
 ## 7. Stability, proved with the delay, for robots 20 % off
 
 (`law.margins`, `law.gain_margin`; all mathematics on the model, nothing flown.)
@@ -359,7 +378,13 @@ need a new frame). SIMULATED (new model, 32 robots): circles turned 350° of 360
 and 313° (on the model before: 360° for 286 and 292; all measured with the law as first computed, for 80 ms: chapter 10 has the final law's); falls as without it; quarter curves, and every run of one drive, as before. **The rest of the planner of curves, circles and spins is 3.1.2's** (it leans into the curve and ends
 an arc whose wheels are spent); it was not rebuilt. Ten spins stay out of reach, as calculated: 270° of 3,600 simulated (340° when the drive sets out wound for them, which the firmware cannot know in a run's first drive).
 
-## 9. In the firmware (3.2.0)
+## 9. In the firmware (3.2.0 and 3.3.0)
+
+**3.3.0 adds set 4, the algorithm that always answers** ([CT-50](firmware-spec/03-control.md)). The law, its observer and its numbers are those of set 2; what is different is what stands between an order and the law: nothing waits, the newest order wins, the
+plan starts hard so that the lean comes first and gravity does the pushing, limits come from what the motors have left (chapter 6), and the guard goes by swinging to and fro instead of by one hard shove. SIMULATED (play, 100 robots, ten
+random orders each): 96 of 100 orders done right where set 2 has 60, the motors act within 0.1 s in 98 % (81), 0.08 m/s within 1.0 s in 96 % (52), no fall (1). **Not met**: the motors act within 0.1 s not always, and a robot that rolls the other way needs 0.8 s in the middle, up to 2.1 (the proof's second KNOWN FAIL; the third is the day on the model before, chapter 11). It drives rougher: 11.8 °/s of tipping for 5.0. The table of every rule, with what it protects
+against and what happens without it, is in [the log](firmware/F24-LOG.md). The lab's duel compares sets 2 and 4 with set 1. The rest of this chapter is 3.2.0's:
+
 
 - [`control_alg.c`](../firmware/core/control_alg.c): both observers and both feedbacks in 32-bit fixed point (states in 1/65,536 of their unit,
   products 64 bits wide, every shift rounded to the nearest, every narrowing saturated). No number in it is typed by hand: all 130 come from
@@ -382,7 +407,7 @@ an arc whose wheels are spent); it was not rebuilt. Ten spins stay out of reach,
 - **Then it tunes the winner** (`67 00 01`): each of its three or four numbers 15 % larger against as it is, in pairs (as it is, larger, larger,
   as it is); kept if better by a point, else tried 15 % smaller. **Every number stays within 30 % of the computed value**: the firmware holds
   that bound itself, also against the new frame `79 78 68 NN VV`. All RAM only: gone at power-off (the owner's approval, F23).
-- **Time**: the longest control step is **2.49 ms** of the 2.5 allowed, on the emulated chip ([BUDGET](firmware/BUDGET.md)). 3.1.2 as flown took
+- **Time**: *(3.3.0: 2.47 ms at most, every set measured; 3.2.0 had 2.56 in set 2, which nobody had measured)* the longest control step is **2.49 ms** of the 2.5 allowed, on the emulated chip ([BUDGET](firmware/BUDGET.md)). 3.1.2 as flown took
   2.68 ms in its longest tick (found tonight; the 2.13 ms in the books was an older version's). The algorithm adds 0.08 ms; a word-wise memory
   copy and a search that no longer repeats its square roots took off more.
 
@@ -454,6 +479,8 @@ a lead of at most 2.8 points), in a minute and a half. No lab run fell on the ot
 ## 11. Limits, and what is a gamble
 
 - **Nothing here has flown.** Every figure of chapters 7 and 10 is mathematics or simulation.
+- **Set 4 (3.3.0) bets more on the model than set 2**: it starts hard, runs its wheels closer to what they can do, and its guard is wider. On the three faces of the new model it falls less often than set 2; on the model before F23 it falls as often in flight 9's day
+  (53 for 50 of 576 runs) and less often in random orders (4 for 14 of 100). Its margins are the weakest robot's of a map that is itself simulated: how fast the drive answers at 0.5 m/s has never been measured with a known push. Flight 9 does that.
 - **The gamble is what the model leaves out.** The drive's play is in it now and explains half of the robot's roughness (chapter 3); the other
   half is unexplained. The law is computed for a drive between the play's two speeds and is **stable** for every drive from 12 to 96 ms with 15 ms
   of delay to spare (chapter 7), and SIMULATED it stands far more quietly than the old law on all three faces of the new model: fitted, with play,

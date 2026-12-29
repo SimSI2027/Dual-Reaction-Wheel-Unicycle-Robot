@@ -339,7 +339,9 @@ public sealed class LawsTests
                 PatternAction.Lab => step.Amount is >= 1 and <= UnicycleFrameCodec.LabPrograms, // 3.1.0, the owner's approval F20: the lab, the hold it kept, arcs and their radius
                 PatternAction.Kept or PatternAction.Rolled => step.Amount == 0 && step.For == TimeSpan.Zero,
                 PatternAction.Radius => UnicycleFrameCodec.ArcRadii.Contains(step.Amount),
-                PatternAction.Roll => step.Amount is >= 1 and <= UnicycleFrameCodec.MostQuarters && step.For <= TimeSpan.FromSeconds(1),
+                PatternAction.Roll => Math.Abs(step.Amount) is >= 1 and <= UnicycleFrameCodec.MostQuarters && step.For <= TimeSpan.FromSeconds(3), // 3.3.0 (F24): back as well, and as a new order in the middle of a drive
+                PatternAction.Hold => step.Amount is 2 or 4,
+                PatternAction.Push => step.Amount == 0 && step.For <= TimeSpan.FromSeconds(1),
                 PatternAction.Arc => UnicycleFrameCodec.Turns.Contains(step.Amount) || UnicycleFrameCodec.PatternTurns.Contains(step.Amount),
                 _ => step.For > TimeSpan.Zero,
             }, step.Text);

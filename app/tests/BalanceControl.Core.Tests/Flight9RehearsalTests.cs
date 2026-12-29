@@ -34,17 +34,128 @@ public sealed class Flight9RehearsalTests(ITestOutputHelper output)
     {
         Assert.Equal(
             [
-                "Flight 9: the lab, the pairs", "Flight 9: the lab, the winner's numbers", "Flight 9: the sprint, without the weight", "Flight 9: the sprint, with the weight", "Flight 9: curves",
-                "Flight 9: circles, from 45 centimetres", "Flight 9: the slalom", "Flight 9: the fast eight", "Flight 9: spins in a tiny circle",
+                "Flight 9: the lab, the pairs", "Flight 9: orders, the first algorithm", "Flight 9: orders, the one that answers", "Flight 9: to and fro", "Flight 9: hard stops",
+                "Flight 9: the slalom at speed", "Flight 9: curves at speed", "Flight 9: the eight at speed",
             ],
             TestPattern.FlightDay.Select(p => p.Name));
-        Assert.All(TestPattern.FlightDay, p => Assert.True(p is { CalibratesGyro: false, DropsLink: false, FirstVersion: 320, Approval: TestPattern.FlightApproval } && p.RunLimit == TimeSpan.FromSeconds(420), p.Name));
+        Assert.All(TestPattern.FlightDay, p => Assert.True(p is { CalibratesGyro: false, DropsLink: false, Before: null, Approval: TestPattern.FlightApproval } && p.RunLimit == TimeSpan.FromSeconds(420), p.Name));
+        Assert.All(TestPattern.FlightDay.Skip(1), p => Assert.Equal(330, p.FirstVersion));
         Assert.All(TestPattern.FlightDay, p => Assert.Equal(PatternAction.Home, p.Steps.Last(s => s.Action is not PatternAction.Stand and not PatternAction.Radius).Action));
-        Assert.Equal(["middle", "middle", "middle", "middle", "back right", "back right", "back right", "back right", "back right"],
+        Assert.Equal(["middle", "back right", "back right", "middle", "middle", "back right", "back right", "back right"],
             TestPattern.FlightDay.Select(p => p.Place!.Contains("back right", StringComparison.Ordinal) ? "back right" : "middle"));
         Assert.Equal("Flight 9: curves. Start back right, a hand from the wall.", TestPattern.Flight9Curves.Called);
-        using var older = Day(TestPattern.Flight8Day, 312);
-        Assert.False(older.Safety.BeginFlight(TestPattern.FlightDay).Success); // nothing older than 3.2.0
+
+        // The same orders for both algorithms, but for the set; every other run flies the one that answers.
+        static int SetOf(TestPattern p) => p.Steps.Single(s => s.Action is PatternAction.Hold).Amount;
+        Assert.Equal((2, 4), (SetOf(TestPattern.Flight9OrdersFirst), SetOf(TestPattern.Flight9OrdersAnswers)));
+        Assert.Equal(TestPattern.Flight9OrdersFirst.Steps.Where(s => s.Action != PatternAction.Hold), TestPattern.Flight9OrdersAnswers.Steps.Where(s => s.Action != PatternAction.Hold));
+        Assert.All(TestPattern.FlightDay.Skip(3), p => Assert.Equal(4, SetOf(p)));
+
+        // Nothing older than 3.3.0; what was planned for 3.2.0 is still there to be chosen.
+        using var older = Day(TestPattern.Flight9Earlier, 320);
+        Assert.False(older.Safety.BeginFlight(TestPattern.FlightDay).Success);
+        Assert.Equal(TestPattern.Flight9Earlier.Skip(4), TestPattern.FlightFrom("Flight 9: curves").List);
+    }
+
+    /// <summary>The owner's order F24: the newest order wins, pushes come only while it rolls, and after each run the score is said.</summary>
+    [Fact]
+    public void The_whole_day_with_3_3_0_is_flown_scored_and_each_run_ends_at_home()
+    {
+        using var day = Day(version: UnicycleFirmware.FirstThatAnswers);
+        day.Begin();
+        foreach (var run in TestPattern.Flight9Day)
+        {
+            var before = day.Frames.Count;
+            FlyOne(day, run.Name);
+            var (ahead, side, faces) = day.Robot.Place;
+            Assert.True(Math.Abs(ahead) < 0.06 && Math.Abs(side) < 0.06 && Math.Abs(Math.IEEERemainder(faces, 360)) < 3, $"{run.Name}: {day.Robot.Place}");
+            var sent = day.Frames.Skip(before).Select(f => f.Hex).ToList();
+            Assert.All(sent, f => Assert.Null(UnicycleFrameCodec.ForbiddenReason(Convert.FromHexString(f))));
+            Assert.Equal(run.Steps.Count(s => s.Action == PatternAction.Push), sent.Count(f => f.StartsWith("7978670002", StringComparison.Ordinal)));
+            Assert.Equal(run.Steps.Where(s => s.Action == PatternAction.Hold).Select(s => $"79786701{s.Amount:X2}"), sent.Where(f => f.StartsWith("79786701", StringComparison.Ordinal)).Select(f => f[..10]));
+        }
+
+        day.Until(() => !day.Safety.Status.FlightOn, 200);
+        Assert.Contains("8 of 8 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
+        Assert.Equal([2, 1, 1, 4, 1, 2, 4, 1, 2, 1, 1, 4, 1, 2, 4, 1], day.Said.Where(s => s.StartsWith("Set ", StringComparison.Ordinal)).Select(s => int.Parse(s[4..^1], System.Globalization.CultureInfo.InvariantCulture)));
+        var scores = day.Journal.Snapshot().Where(e => e.Message.StartsWith("Score ", StringComparison.Ordinal)).ToList();
+        foreach (var e in scores)
+        {
+            output.WriteLine($"{e.Message}: {e.Detail}");
+        }
+
+        Assert.Equal(7, scores.Count); // the lab gives its orders by itself: the app has none to score
+        Assert.Equal(6, day.Said.Count(s => s.StartsWith("Whole. Score ", StringComparison.Ordinal))); // (after the last run the flight is over)
+        Assert.DoesNotContain(day.Journal.Snapshot(), e => e.Message == "The lab" || e.Message == "Drive by distance");
+    }
+
+    [Fact]
+    public void The_score_counts_orders_done_right()
+    {
+        // Right: it moves within a second and ends where it was told.
+        var score = new OrderScore();
+        score.Ordered(false, 0.52, 10, 0);
+        score.Look(10.4, 0.05, 0, true, false);
+        score.Look(10.8, 0.10, 0, true, false);
+        score.Look(12.5, 0.00, 0, false, false);
+        score.Rolled(0.49, 12.6);
+        Assert.Equal((1, 1, 100), (score.Right, score.Asked, score.OutOf100));
+
+        // Too late, and 8 degrees short.
+        score.Ordered(true, 90, 20, 5);
+        score.Look(20.9, 0, 6, false, true);
+        score.Look(21.5, 0, 20, false, true);
+        score.Look(23.0, 0, 87, false, false);
+        Assert.Equal((1, 2, 50), (score.Right, score.Asked, score.OutOf100));
+        Assert.Equal("90 degrees: it moved after 1.5 s, it ended 8 degrees off", score.Wrong[^1]);
+
+        // Cut off by the next order after it had moved: right by its start; cut off before its second was over and it had moved: it says nothing.
+        score.Ordered(false, 0.62, 30, 0);
+        score.Look(30.5, 0.2, 0, true, false);
+        score.Ordered(false, -0.62, 31, 0);
+        Assert.Equal((2, 3), (score.Right, score.Asked));
+        score.Ordered(false, 0.62, 31.4, 0);
+        Assert.Equal((2, 3), (score.Right, score.Asked));
+
+        // An arc leaves its drive as it is; and a fall is an order done wrong.
+        score.Look(32, 0.3, 0, true, false);
+        score.Ordered(true, 45, 32.5, 0);
+        score.Look(33, 0.3, 10, true, true);
+        score.End(33.5, whole: false);
+
+        // An arc whose wheels were spent half way, and whose rest is made on the spot once the drive is over: right. Cut off by a newer order after its end: judged by that end.
+        var arc = new OrderScore();
+        arc.Ordered(false, 0.62, 10, 0);
+        arc.Look(10.5, 0.3, 0, true, false);
+        arc.Ordered(true, 90, 11, 0);
+        arc.Look(11.5, 0.3, 20, true, true);
+        arc.Look(12.5, 0.3, 70, true, false);
+        arc.Rolled(0.62, 13);
+        arc.Look(13.5, 0, 75, true, true);
+        arc.Look(14.5, 0, 89, false, false);
+        Assert.Equal((2, 2), (arc.Right, arc.Asked));
+        arc.Ordered(false, 0.62, 20, 89);
+        arc.Look(20.5, 0.3, 89, true, false);
+        arc.Ordered(true, 90, 21, 89);
+        arc.Look(21.5, 0.3, 110, true, true);
+        arc.Look(22.5, 0.3, 170, true, false);
+        arc.Ordered(true, -90, 23, 170);
+        Assert.Equal((2, 3), (arc.Right, arc.Asked));
+        Assert.Equal("90 degrees: it ended 9 degrees off", arc.Wrong[^1]);
+        Assert.Equal((2, 5), (score.Right, score.Asked));
+        Assert.All(score.Wrong.TakeLast(2), w => Assert.EndsWith("it fell or stopped", w, StringComparison.Ordinal));
+        Assert.Null(new OrderScore().OutOf100);
+    }
+
+    [Fact]
+    public void Version_330_has_a_fifth_set_and_a_box_of_larger_records()
+    {
+        using var day = Day([TestPattern.Flight9ToAndFro], UnicycleFirmware.FirstThatAnswers);
+        day.Begin();
+        FlyOne(day, TestPattern.Flight9ToAndFro.Name);
+        day.Idle(120_000); // its black box is on its way
+        var box = day.Telemetry.Snapshot().Box!;
+        Assert.Equal(0x3F, box.Whole); // all six slots, counted with 24 bytes a record
     }
 
     [Theory]
@@ -185,11 +296,11 @@ public sealed class Flight9RehearsalTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void The_whole_day_is_flown_and_each_run_ends_at_home()
+    public void The_day_planned_for_3_2_0_can_still_be_flown()
     {
-        using var day = Day();
+        using var day = Day(TestPattern.Flight9Earlier);
         day.Begin();
-        foreach (var run in TestPattern.Flight9Day)
+        foreach (var run in TestPattern.Flight9Earlier)
         {
             if (run.Before is { } before)
             {

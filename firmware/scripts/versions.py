@@ -47,6 +47,7 @@ VERSIONS = {
     "3.1.1": ("64b5f5d", "add14c33caa8ba1d2a6bedb6e00437fdbf639213c6442255bc4b076328b0021d", "28 December 2026"),   # F21: the simple laws and the hum in the lab, seven sets; an arc of 45 cm at once
     "3.1.2": ("495c0cf", "fde1bc1f8f9aca689b5cf33116753285895089410b69fe3d27f76c74188f4e1a", None),   # F22: quiet in a turn's quiet phases; the pull to the left learned; a balance point up to 4.5 degrees away; curves that begin when it rolls
     "3.2.0": ("b0a0c6a", "5cb6d128593ec4c0a123f0489417f0c265f5bf69b022ca974dbe085acbe1e0de", None),   # F23: the algorithm (one law computed from a model) as the hold's sets 2 and 3; the lab in pairs; a drive sets out wound for its arc
+    "3.3.0": ("b81cabd", "c0e70fc658059b62c7007135ef3b213d60735ab6e262c120d02cd40ce5198ab3", None),   # F24: the hold's set 4: every order is taken in its tick; the black box with the gyro's rates and the asked accelerations
 }
 # What the plans call the laws aboard (command 63), by the first version that has them: (turning 0 to 3, driving 0 to 3). CONTROL.md, spec CT-22.
 LAWS = {

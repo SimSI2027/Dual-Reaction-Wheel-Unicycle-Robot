@@ -284,7 +284,8 @@ public sealed partial class SafetyController
         {
             BeginDistanceLocked(quarters, now);
         }
-        else if (_pattern.Steps[step].Action is PatternAction.Lab or PatternAction.Kept or PatternAction.Radius or PatternAction.Roll or PatternAction.Arc or PatternAction.Rolled)
+        else if (_pattern.Steps[step].Action is PatternAction.Lab or PatternAction.Kept or PatternAction.Radius or PatternAction.Roll or PatternAction.Arc or PatternAction.Rolled
+            or PatternAction.Hold or PatternAction.Push)
         {
             BeginOrderLocked(_pattern.Steps[step], now); // 3.1.0: SafetyController.Lab.cs
         }
@@ -365,7 +366,8 @@ public sealed partial class SafetyController
             PatternAction.Law => _law is null, // sent and confirmed, or given up: SafetyController.Laws.cs
             PatternAction.Home => _home is null, // the robot said "home", or it was given up: SafetyController.Home.cs
             PatternAction.Distance => _distance is null, // its flag went out, or it was given up: SafetyController.Distance.cs
-            PatternAction.Lab or PatternAction.Kept or PatternAction.Radius or PatternAction.Roll or PatternAction.Arc or PatternAction.Rolled => _order is null, // SafetyController.Lab.cs
+            PatternAction.Lab or PatternAction.Kept or PatternAction.Radius or PatternAction.Roll or PatternAction.Arc or PatternAction.Rolled
+                or PatternAction.Hold or PatternAction.Push => _order is null, // SafetyController.Lab.cs
             PatternAction.Roam => waited >= step.For && _roam is not { Stage: RoamStage.Leg or RoamStage.Turn },
             PatternAction.Drive => waited >= step.For || (waited > TimeSpan.Zero && DriveEndedLocked(snapshot)), // 2.3.0 ends a drive at a wall by itself
             PatternAction.Align => _alignOver || (waited >= step.For && _turn is null && _intent.IsNeutral),

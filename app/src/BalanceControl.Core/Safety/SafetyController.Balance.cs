@@ -587,6 +587,7 @@ public sealed partial class SafetyController
         IBikeLink link, BalanceRules rules, long now, TelemetrySnapshot snapshot, bool fresh)
     {
         WatchToldLocked(snapshot);
+        WatchScoreLocked(snapshot);
         WatchStartTakenLocked(rules, now, snapshot);
         WatchScaleLocked(now, snapshot);
         if (!_armed)
@@ -1055,6 +1056,7 @@ public sealed partial class SafetyController
             return;
         }
 
+        EndScoreLocked(reason is "time limit" or "test pattern done");
         _running = false;
         _letGoOwed = false;
         (_rest, _restOver, _homeAgain) = (null, false, false);

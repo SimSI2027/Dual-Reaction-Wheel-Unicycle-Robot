@@ -36,10 +36,26 @@ public sealed partial class SimulatedUnicycle
     /// <summary>... and of the lab's eight pairs (3.2.0): the old law's set 1 against the algorithm's sets 2 and 3 in turn; new, old, old, new.</summary>
     private static readonly int[] PairOrder = [2, 1, 1, 3, 1, 2, 3, 1, 2, 1, 1, 3, 1, 2, 3, 1];
 
+    /// <summary>... 3.3.0: set 4, the one that always answers, in place of set 3.</summary>
+    private static readonly int[] AnswerOrder = [2, 1, 1, 4, 1, 2, 4, 1, 2, 1, 1, 4, 1, 2, 4, 1];
+
+    /// <summary>The small pushes of a drive, in turn: axis and size.</summary>
+    private static readonly (int Axis, int Size)[] SmallPushes = [(1, 700), (2, 500), (3, 400), (1, -700), (2, -500), (3, -400)];
+
+    private int _pushed;
+    private int _goWay; // the way the drive by distance was ordered
+
+    private bool HasAnswers => _version >= UnicycleFirmware.FirstThatAnswers;
+
+    /// <summary>Set 4: an order in the middle of a move takes the move's place.</summary>
+    private bool Answers => HasAnswers && _holdSet == 4;
+
+    private int[] PairsHere => HasAnswers ? AnswerOrder : PairOrder;
+
     private bool HasAlgorithm => _version >= UnicycleFirmware.FirstWithAlgorithm;
 
-    /// <summary>The sets of the standing wheel's hold this firmware has: seven until 3.1.2, four from 3.2.0 on.</summary>
-    private int HoldSetsHere => HasAlgorithm ? 4 : UnicycleFrameCodec.HoldSets;
+    /// <summary>The sets of the standing wheel's hold this firmware has: seven until 3.1.2, four in 3.2.0, five from 3.3.0 on.</summary>
+    private int HoldSetsHere => HasAnswers ? 5 : HasAlgorithm ? 4 : UnicycleFrameCodec.HoldSets;
 
     private double _lab; // seconds the lab still takes; 0: none is under way
     private double _labWhole; // ... and took when it began
@@ -105,6 +121,11 @@ public sealed partial class SimulatedUnicycle
             case 0 when value == 0:
                 _refused = !HasLab;
                 _lab = 0;
+                break;
+            case 0 when HasAnswers && value == 2 && _going == 1 && _lab <= 0:
+                _refused = false; // one push in the middle of a drive
+                var (axis, size) = SmallPushes[_pushed++ % SmallPushes.Length];
+                TellLocked(FastNoteFrame.Push, axis, size);
                 break;
             case 0:
                 _refused = !HasLab || value > UnicycleFrameCodec.LabPrograms || !stands;
@@ -174,7 +195,7 @@ public sealed partial class SimulatedUnicycle
         }
 
         var sets = 245 / (QuickLab ? 10.0 : 1.0);
-        var order = HasAlgorithm ? PairOrder : LabOrder;
+        var order = HasAlgorithm ? PairsHere : LabOrder;
         var slots = HasAlgorithm ? _labProgram == 3 : _labProgram is 1 or 3; // 3.2.0: program 3 is the duel in pairs, program 1 tunes the winner and says no set
         if (slots && _labSlot < order.Length && _labWhole - _lab >= _labSlot * sets / order.Length)
         {
@@ -187,8 +208,8 @@ public sealed partial class SimulatedUnicycle
             _lab = 0;
             if (HasAlgorithm && _labProgram == 3)
             {
-                _holdSet = 3;
-                TellLocked(FastNoteFrame.LabBest, 3, 40); // made-up numbers of the right size: set 3 won, over 4 pairs,
+                _holdSet = HasAnswers ? 4 : 3;
+                TellLocked(FastNoteFrame.LabBest, _holdSet, 40); // made-up numbers of the right size: the last new set won, over 4 pairs,
                 TellLocked(FastNoteFrame.LabSure, 21, 31); // by 2.1 points, 3.1 times its scatter
             }
             else if (HasAlgorithm && _labProgram == 1)
@@ -290,10 +311,16 @@ public sealed partial class SimulatedUnicycle
     /// <summary>Command 65: signed quarter turns of the drive wheel, 1 to 40 either way; only while it runs and stands between two moves.</summary>
     private void GoLocked(int quarters)
     {
+        if (Answers && _started && _stick == 510 && !_bumped && _rollBack <= 0 && _lab <= 0)
+        {
+            (_going, _turnLeft, _homing) = (0, 0, 0); // the newest order wins
+        }
+
         _refused = !DrivesByDistance || quarters == 0 || Math.Abs(quarters) > UnicycleFrameCodec.MostQuarters || !_started || _stick != 510
             || _turnLeft != 0 || _bumped || _rollBack > 0 || _homing != 0 || _going != 0 || _lab > 0;
         if (!_refused)
         {
+            _goWay = Math.Sign(quarters); // it may still roll the other way: then it turns round first
             (_going, _goLeft, _gone, _goLine, _goX, _goY, _arcLeft) = (1, quarters * UnicycleFrameCodec.MetresPerQuarter, 0, _heading, _x, _y, 0);
         }
     }
@@ -347,7 +374,7 @@ public sealed partial class SimulatedUnicycle
             return DriveSpeedLocked();
         }
 
-        if (Math.Abs(_goLeft) < 0.01 || Math.Sign(_goLeft) == -Math.Sign(_gone))
+        if (Math.Abs(_goLeft) < 0.01 || Math.Sign(_goLeft) != _goWay)
         {
             _going = 0;
             var beside = (-(_x - _goX) * Math.Sin(_goLine * Math.PI / 180)) + ((_y - _goY) * Math.Cos(_goLine * Math.PI / 180));
@@ -559,8 +586,8 @@ public sealed partial class SimulatedUnicycle
                 continue;
             }
 
-            var records = !_boxThere ? 0 : slot == 0 ? 500 : slot == 1 ? 300 : 200; // the end, the start, four moves
-            var bytes = new byte[records * 16];
+            var records = !_boxThere ? 0 : HasAnswers ? (slot == 0 ? 316 : 230) : slot == 0 ? 500 : slot == 1 ? 300 : 200; // the end, the start, four moves; 3.3.0: the end, five moments
+            var bytes = new byte[records * (HasAnswers ? 24 : 16)];
             _random.NextBytes(bytes);
             var frames = new List<byte[]> { UnicycleFastData.BoxHead(slot, records == 0 ? 0 : slot + 1, 0, records, _tick, 0, _reason, _boxRun, _laws >> 4, _laws & 15) };
             frames.AddRange(bytes.Chunk(10).Select((ten, i) => UnicycleFastData.BoxBytes(i, ten)));

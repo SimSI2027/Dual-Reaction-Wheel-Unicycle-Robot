@@ -212,7 +212,7 @@ public sealed partial class RunViewModel : ObservableObject
     [ObservableProperty] public partial bool FlightFifty { get; set; } = true;
 
     public string FlyTheDayHelp => "One click and the checklist once; then it runs itself. It flies "
-        + string.Join(", ", TestPattern.FlightDay.Select(p => p.Name[(p.Name.IndexOf(": ", StringComparison.Ordinal) + 2)..])) + "; each run ends at home, and a run that breaks off is not flown again. The lab comes first: the robot tries seven settings by itself, the app says the number of each as it begins, and the robot keeps the best. In curves and circles it leans, up to 12 degrees. You only stand the robot up and let go. Space stops a run and ends the flight. It needs firmware 3.1.1. " + SafetyController.LostLinkPoint;
+        + string.Join(", ", TestPattern.FlightDay.Select(p => p.Name[(p.Name.IndexOf(": ", StringComparison.Ordinal) + 2)..])) + "; each run ends at home, and a run that breaks off is not flown again. The lab comes first: the robot compares three ways to balance by itself, and the app says the number of each as it begins. After every other run the app says its score, orders done right out of 100. In curves it leans, up to 12 degrees. You only stand the robot up and let go. Space stops a run and ends the flight. It needs firmware 3.3.0. " + SafetyController.LostLinkPoint;
 
     /// <summary>
     /// The flight that runs itself (the owner's order F8): the list of docs/firmware/FLIGHT-9.md, one run after the other, with no question

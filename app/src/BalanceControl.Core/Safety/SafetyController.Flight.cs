@@ -123,6 +123,7 @@ public sealed partial class SafetyController
         : all.Any(p => p.NeedsDistance) && !DrivesByDistanceLocked ? string.Create(CultureInfo.InvariantCulture, $"the robot has firmware {_firmware.VersionText}, and these runs drive by distance or turn by 180 degrees, which needs 2.7.0.")
         : all.Any(p => p.DropsLink) && !HoldsLocked ? string.Create(CultureInfo.InvariantCulture, $"the robot has firmware {_firmware.VersionText}, and in one of these runs the app drops its own link, which needs 2.9.1.")
         : calibrate && !TakesScaleLocked ? string.Create(CultureInfo.InvariantCulture, $"the robot has firmware {_firmware.VersionText}, and this day begins with a calibration of the gyro, which needs 2.9.3.")
+        : all.FirstOrDefault(p => p.FirstVersion > _firmware.Version) is { } made ? string.Create(CultureInfo.InvariantCulture, $"the robot has firmware {_firmware.VersionText}, and \"{made.Name}\" is made for {made.FirstVersion / 100}.{made.FirstVersion / 10 % 10}.{made.FirstVersion % 10} or later. Write that firmware first.")
         : !_supervised ? "supervised verification is off. Switch it on, with you next to the robot, then click again."
         : all.Any(p => !ApprovedLocked(p)) ? $"it needs your sentence, typed today: {TestPattern.FlightApproval} {DateOnly.FromDateTime(_time.GetLocalNow().DateTime):yyyy-MM-dd}"
         : null;
@@ -273,6 +274,7 @@ public sealed partial class SafetyController
             next = $"{weight}{(weight is null ? string.Empty : " ")}{next}{(_flightOffOwed ? " Leave it lying and switched on: I say when to switch off." : string.Empty)}"; // the black box first
         }
 
+        next = _scoreText is null ? next : $"{_scoreText}. {next}"; // the owner's order F24: orders done right
         SayLocked(reason switch
         {
             "test pattern done" => $"Whole. {next}",
@@ -501,5 +503,5 @@ public sealed partial class SafetyController
         _flight is not { } list ? _flightNote
         : !_flightArmed ? string.Create(CultureInfo.CurrentCulture, $"The flight is on: {list.Count} runs. Arm once, with the checklist; then it runs itself. Space stops a run and ends the flight.")
         : _flightGyro != FlightGyro.None ? $"Flight: the calibration of the gyro {(_flightGyro == FlightGyro.First ? "before the first run" : "after the last run")}. {_gyro?.Text}{(_gyro is null && _flightWhy is { } wants ? $"It waits for {wants}." : string.Empty)}"
-        : string.Create(CultureInfo.CurrentCulture, $"Flight: run {_flightAt + 1} of {list.Count}, {list[_flightAt].Name}{(_flightAt >= _flightRunsMust ? " (once more)" : string.Empty)}.{(list[_flightAt].Place is null ? string.Empty : $" {list[_flightAt].Where}")}{(_pullText is { } pull ? $" {pull}." : string.Empty)}{(_line is not null ? " Testing the link for a minute: leave the robot lying." : _lineNote is { } line ? $" {line}" : string.Empty)}{(_flightWaits && _flightWhy is { } why ? $" Waiting for: {why}" : string.Empty)} {(_armed ? "Space stops the run and ends the flight." : "Esc or \"End the flight\" ends it; Space only does once the robot is armed.")}");
+        : string.Create(CultureInfo.CurrentCulture, $"Flight: run {_flightAt + 1} of {list.Count}, {list[_flightAt].Name}{(_flightAt >= _flightRunsMust ? " (once more)" : string.Empty)}.{(list[_flightAt].Place is null ? string.Empty : $" {list[_flightAt].Where}")}{(_scoreText is { } scored ? $" The last run: {scored.ToLowerInvariant()}." : string.Empty)}{(_pullText is { } pull ? $" {pull}." : string.Empty)}{(_line is not null ? " Testing the link for a minute: leave the robot lying." : _lineNote is { } line ? $" {line}" : string.Empty)}{(_flightWaits && _flightWhy is { } why ? $" Waiting for: {why}" : string.Empty)} {(_armed ? "Space stops the run and ends the flight." : "Esc or \"End the flight\" ends it; Space only does once the robot is armed.")}");
 }

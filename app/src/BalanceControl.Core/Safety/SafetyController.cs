@@ -1027,6 +1027,7 @@ public sealed partial class SafetyController : IDisposable
             {
                 _writeErrors = 0;
                 _lastSent = frame.Command;
+                ScoreSentLocked(frame.Command);
                 _lastAccepted = _time.GetLocalNow();
                 if (StopCompleteLocked(link.Profile, frame))
                 {

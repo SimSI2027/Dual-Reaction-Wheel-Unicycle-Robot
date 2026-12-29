@@ -171,10 +171,18 @@ public sealed partial class SafetyController
 
                     return tells;
 
-                case PatternAction.Radius:
+                case PatternAction.Radius or PatternAction.Hold:
                     if (sent >= LabTold)
                     {
                         _order = null;
+                    }
+
+                    return null;
+
+                case PatternAction.Push:
+                    if (sent >= step.For)
+                    {
+                        _order = null; // one push, asked for once: whether it came is in the robot's own note
                     }
 
                     return null;
@@ -213,8 +221,14 @@ public sealed partial class SafetyController
             }
         }
 
-        if (order.Sends == 0 && since < BetweenMoves)
+        if (order.Sends == 0 && since < BetweenMoves && step.Action != PatternAction.Push)
         {
+            return null;
+        }
+
+        if (step.Action == PatternAction.Push && !under)
+        {
+            _order = null; // it stands already: standing, the same frame would begin the whole program
             return null;
         }
 
@@ -228,6 +242,8 @@ public sealed partial class SafetyController
         {
             PatternAction.Lab => DriveCommand.LabProgram(step.Amount),
             PatternAction.Kept => DriveCommand.HoldSet(_labKept is { } kept && kept < HoldSetsLocked ? kept : 1),
+            PatternAction.Hold => DriveCommand.HoldSet(step.Amount < HoldSetsLocked ? step.Amount : 1),
+            PatternAction.Push => DriveCommand.LabProgram(2),
             PatternAction.Radius => DriveCommand.ArcRadius(step.Amount),
             PatternAction.Roll => DriveCommand.Distance(step.Amount),
             _ => DriveCommand.TurnBy(step.Amount),
@@ -270,8 +286,9 @@ public sealed partial class SafetyController
         _labTuned[note.A] = note.B;
     }
 
-    /// <summary>The sets of the standing wheel's hold the firmware read in this connection has: four from 3.2.0 on (0 and 1 the old law, 2 and 3 the algorithm), seven before.</summary>
-    private int HoldSetsLocked => _firmware is { Version: >= UnicycleFirmware.FirstWithAlgorithm } ? 4 : UnicycleFrameCodec.HoldSets;
+    /// <summary>The sets of the standing wheel's hold the firmware read in this connection has: five from 3.3.0 on (4: the algorithm that always answers), four in 3.2.0 (0 and 1 the old law, 2 and 3 the algorithm), seven before.</summary>
+    private int HoldSetsLocked => _firmware is not { Version: >= UnicycleFirmware.FirstWithAlgorithm and var version } ? UnicycleFrameCodec.HoldSets
+        : version >= UnicycleFirmware.FirstThatAnswers ? 5 : 4;
 
     /// <summary>The robot said which set its lab keeps: held for the runs to come, and said aloud.</summary>
     private void LabKeptLocked(FastNoteFrame note)
