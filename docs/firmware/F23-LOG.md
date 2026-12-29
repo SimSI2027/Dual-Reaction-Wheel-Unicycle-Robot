@@ -200,3 +200,10 @@ hand-set rules; every claim with a proof others can run. The algorithm itself is
 - 01:27 **The proof has it**: default 20 PASS, 0 FAIL (48 s; one more: the algorithm on the quick drive); `--full` 24 PASS, 0 FAIL, 1 KNOWN FAIL (110 s; one more: the quick drive gives the three
   jagged shares in order and size and still predicts the unseen runs). ALGORITHM.md: chapter 3 ("the drive has no one time constant", with the table of what wants what), chapter 10 (the third
   table), chapter 11 and objections 1, 3 and 10. No firmware change: 3.2.0's sum is as it was.
+- 01:31 **Pushed (`1a4387e`); CI and Privacy green.**
+- 01:34 **Q78 looked at once more, nothing changed.** Traced the grabbed and lifted robots that the algorithm lets run for more than 3 s (14 of 599): each is held still **at its balance point**,
+  the drive wheel stands, A and B wind slowly against the hand that holds the heading (about 40 units a second, the turning rules' doing under either law) and the reaction wheels' stop ends
+  it. Under the old law A - B runs away sooner. The safety rules already say that a robot held calmly at its balance point cannot be told from one that stands (04-safety, S10 and S12); what is
+  new is only that the algorithm's wheels stay calm for longer there. Left as it is, with the question open for the owner.
+- 01:38 **The proof runs in CI** (`75708c4`, the job "The algorithm's proof"): from a clean checkout on Linux, with another compiler, **20 PASS, 0 FAIL in 107 s**, the gains file byte for
+  byte the same as the one generated here. An outside tester's first run has thus been made.

@@ -11,6 +11,9 @@ python scripts/verify_algorithm.py --quick  # 20 seconds: without the fit and th
 python scripts/verify_algorithm.py --full   # some minutes more: also the simulated lab and three old versions
 ```
 
+It needs Python with the packages of `firmware/requirements-tools.txt` (numpy, scipy, a C compiler) and nothing else: the recordings are in this
+repository. **The project's CI runs it on a fresh Linux machine at every push** (the job "The algorithm's proof"), so "anyone" has been tried.
+
 **Flown and simulated are never mixed.** FLOWN means read from recordings of the real robot (flights 6 to 8, in
 `docs/research/data-pack/incoming`). SIMULATED means the firmware's own C code run against the model on a PC. **The algorithm itself has not flown
 yet.** What is a gamble is said in [chapter 11](#11-limits-and-what-is-a-gamble).

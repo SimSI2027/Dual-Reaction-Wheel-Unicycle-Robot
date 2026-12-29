@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: MIT
 """The algorithm's proof, one command. Nothing here touches a robot; it reads recordings, computes, compiles the firmware's C for this PC, and simulates.
 
-    python scripts/verify_algorithm.py            # about 5 minutes
+    python scripts/verify_algorithm.py            # 1 to 2 minutes (CI runs this one, on a fresh Linux machine)
     python scripts/verify_algorithm.py --quick    # without the fit and the simulated flights: under a minute
-    python scripts/verify_algorithm.py --full     # also the simulated lab and the jagged seconds of three old versions: about 15 minutes
+    python scripts/verify_algorithm.py --full     # also the simulated lab and the jagged seconds of three old versions: some minutes more
 
 Each line is one claim of docs/ALGORITHM.md and says PASS or FAIL with the numbers it was judged by. What counts as a pass stands in this file, next to
 the check, and was written before the check was run. One check is expected to fail and says so (KNOWN FAIL): the model does not give the size of the
