@@ -70,6 +70,12 @@ def one(task: tuple) -> dict:
            "fell": bool(np.abs(truth[:round(at / DT), :2] - bal).max() > 30.0) or bool(how == "stopped" and runs and runs[0][2] == 1),
            "wheels": float(np.abs(counts[i0:i1, :2]).max() / 20) if i1 > i0 else 0.0, "lean": float(np.abs(lean[i0:i1]).max()) if i1 > i0 else 0.0,
            "told": [(round(t - GO, 2), n, a, b) for t, n, a, b in rec.told if n >= 15]}
+    if i1 > i0 + 400:      # what the guard looks at sideways: the roll rate's size smoothed as the firmware does (a share of 0.02 a tick), and how far apart the two wheels run
+        rate, level, most = np.abs(np.diff(truth[i0:i1, 0])) / DT, 0.0, 0.0
+        for r in rate:
+            level += 0.02 * (r - level)
+            most = max(most, level)
+        out["sway"], out["apart"] = most, float(np.abs(counts[i0:i1, 0] - counts[i0:i1, 1]).max() / 20)
     if len(cmd) > i0 + 400:
         st = standing.of(-cmd[i0:i1, 2], counts[i0:i1, 2], np.array(rec.estimate, float)[i0:i1, 1])
         out["flips"], out["jagged"], out["stood"], out["pitch_rate"], out["rock_mm"] = st["flips"] / max(1, st["seconds"]), st["jagged"], st["seconds"], st["rate"], st["rock_mm"]

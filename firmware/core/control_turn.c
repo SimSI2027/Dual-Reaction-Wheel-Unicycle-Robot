@@ -776,6 +776,7 @@ bool turn_spent(void)
 
 float turn_curve_rate(void) { return t.steering ? t.curve_rate : 0.0f; }
 float turn_arc_rate(void) { return t.steering && t.arc != 0.0f ? t.arc_rate : 0.0f; }
+float turn_arc_way(void) { return t.arc > 0.0f ? 1.0f : t.arc < 0.0f ? -1.0f : 0.0f; }
 
 void turn_box(control_box_t *box)
 {

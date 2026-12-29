@@ -81,6 +81,7 @@ float turn_course(void);                /* 2.5.0: deg, the heading the run is to
 bool  turn_readies(void);               /* 2.3.0: a drive lets its reaction wheels down before it rolls: the wheel waits */
 bool  turn_spent(void);                 /* drive variant 2: the reaction wheels have just what the stop will take; said once */
 float turn_arc_rate(void);              /* 3.1.0: deg/s an arc's circle asks for; 0: no arc */
+float turn_arc_way(void);               /* 3.2.0: +1 the arc under way goes to the left, -1 to the right; 0: no arc */
 bool  turn_arc_goes(void);              /* ... and it goes round: the wheel came to its speed, or the drive's way was used up waiting for it */
 float turn_curve_rate(void);            /* deg/s the heading it steers to moves at: a curve */
 void  turn_box(control_box_t *box);     /* its part of the black box's tick; takes what happens once */

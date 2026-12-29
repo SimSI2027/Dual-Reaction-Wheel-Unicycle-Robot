@@ -522,9 +522,10 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   optimal state feedback at 5 ms with the delay inside, in 32-bit fixed point. **It runs beside the old law, which keeps running** (its learning, its
   handling of a wall, of the hand and of the catch stay): with set 2 or 3 chosen, on a taut belt, out of the hand, with no wall and no rocking, the
   algorithm's commands go to the drive and to A − B; the heading (A + B) stays with the turning rules. The plan's speed and acceleration and the lean
-  of a curve are what it follows; the drive's friction is fed forward only while a drive is planned. **The guard**: if the body's rate front to back or
-  sideways, smoothed over a quarter of a second, passes 12 °/s, or the lean 6° from the balance point the algorithm believes in, the old law has the
-  robot for 1 s (note 25); the third time in a run it keeps it. **The four numbers that may change** (each 70 to 130 per cent of the computed one, RAM
+  of a curve are what it follows; the drive's friction is fed forward only while a drive is planned. **The guard**: if the body's rate, smoothed over
+  a quarter of a second, passes 12 °/s front to back, or 7 °/s sideways (14 while a curve or the lab asks for a lean or pushes sideways, and for 1 s
+  after), or the lean 6° from the balance point the algorithm believes in, the old law has the robot for 1 s (note 25); the third time in a run it
+  keeps it. The sideways rate is judged wherever A − B is under the algorithm, also on a slack belt, where the drive is not. **The four numbers that may change** (each 70 to 130 per cent of the computed one, RAM
   only): the answer to lean and tipping front to back, to the wheel's speed and place, to lean and tipping sideways, and the hum's size (computed:
   from what holds a standing wheel to what a rolling one takes). The sets are now four: **0** the old law, quiet stand, firm in a turn; **1** the same
   with the hum (after switch-on); **2** the algorithm; **3** the algorithm with the hum. Tests: `test_control.c` (the sets, the bound),
@@ -539,6 +540,13 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   tuning, with set 2 or 3 in force: for each number two pairs of short slots (standing and a quarter turn; as it is, changed, changed, as it is)
   with the number 15 % larger; kept if better by 1 point in the mean; if not, the same 15 % smaller; a trial in which the guard struck is not kept.
   At most 340 s. Ended early (a direction, "come home", a lost link, `67 00 00`), the set and the number under trial are as before the trial.
+- **CT-49 A drive in which an arc is expected sets out wound for it.** *(3.2.0, F23; the owner: "begin wound to the right side". [ALGORITHM.md](../ALGORITHM.md),
+  chapters 6 and 8.)* A turn to the left takes A + B down and one to the right takes it up, a degree for a price that no command can change; so an
+  arc's purse is what lies between where A + B sets out and its far end. A drive by distance forward, under a turning law 1 to 3, sets out with A + B
+  at +45 (rolling winds it that way: CT-35's most) if the drive by distance before it began with an arc to the left, at −70 if with one to the right
+  (with a pull that winds A + B down instead: +70 and −45), within 15 at once and otherwise let there standing, as CT-35 lets it down. A drive by distance
+  without an arc ends the expectation, and so does the run's end; a drive that goes on after spent wheels is made ready as before (CT-35, CT-46).
+  Test: simulated (`algorithm/fly.py day --only circles`).
 
 ## Soft start
 

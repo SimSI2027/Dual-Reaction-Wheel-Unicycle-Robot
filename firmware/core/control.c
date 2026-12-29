@@ -600,6 +600,8 @@ static struct {
     bool  in_hand;                 /* the start's first stage, in the tick before */
     bool  alg_pitch, alg_roll;     /* 3.2.0: the algorithm commanded the drive, A - B, in the tick before */
     uint8_t alg_bad;               /* 3.2.0: ticks for which the old law has the robot back after the algorithm let it lean too far or shake */
+    uint8_t alg_shook;             /* 3.2.0: what the guard's eye saw in the tick before: bit 0 it shakes front to back, bit 1 it sways */
+    uint8_t alg_leans;             /* 3.2.0: ticks since a curve last asked for a lean, counted down from ALG_LEANS */
     uint8_t alg_trips;             /* ... how often in this run: after ALG_TRIPS the old law keeps it */
     bool  alg_failed;              /* ... and that this happened since it was last asked (the lab drops the set) */
     int   catching;                /* 2.4.0: ticks of the catch that are left */
@@ -960,9 +962,22 @@ static struct {
 #define GO_AHEAD_OVER     15.0f
 #endif
 #define GO_AHEAD_NEAR     5.0f
+/* 3.2.0 (F23, the planner's one rule aboard; docs/ALGORITHM.md, chapters 6 and 8): a drive in which an arc is expected sets out wound for the arc. A turn
+   to the left takes A + B down and one to the right takes it up, a degree for a price (the sum that no command can change), so the arc's purse is what
+   lies between where A + B sets out and the far end. Expected is what the drive before it did: its first arc's side, until a drive goes by without an arc
+   or the run ends. How far: as far as a drive may set out at all (GO_WOUND on the side rolling winds it to, GO_DEEP on the other). */
+#ifndef GO_ARC_AHEAD
+#define GO_ARC_AHEAD      1
+#endif
+static struct { int8_t side; bool made; } arc_ahead; /* side: +1 the last drive's first arc went left, -1 right, 0 none expected; made: this drive had an arc */
 static bool go_winds(const view_t *v, float counts, bool begun, float *at)
 {
     const float pulls = turn_pull() * go.way, side = pulls >= 0.0f ? 1.0f : -1.0f, has = v->common * side;
+    if (GO_ARC_AHEAD && arc_ahead.side != 0 && go.way > 0.0f && !go.stopped && variant.turn != 0u) {
+        const float up = arc_ahead.side > 0 ? 1.0f : -1.0f; /* to the left: it sets out with A + B up */
+        *at = up * (up * side > 0.0f ? GO_WOUND : GO_DEEP);
+        return fabsf(v->common - *at) > (begun ? GO_AHEAD_NEAR : GO_AHEAD_OVER);
+    }
     const float want = -fminf(GO_AHEAD_MOST, 0.5f * fabsf(pulls) * (1.5f + counts / (160.0f * drive_top())));
     *at = side * (has > want ? want : -GO_DEEP);
     return begun ? fabsf(v->common - *at) > GO_AHEAD_NEAR && (has > want || has < -GO_DEEP) : has > want + GO_AHEAD_OVER || has < -GO_DEEP - GO_OVER;
@@ -973,6 +988,8 @@ bool control_go(int16_t quarters)
 {
     if (quarters == 0 || (control_turning() && !turn_own()) || c.rock_on || c.bumped || h.stage != HOME_NOT || !h.let_go || go.on) { return false; }
     memset(&go, 0, sizeof go);
+    if (!arc_ahead.made) { arc_ahead.side = 0; } /* the drive before made no arc: none is expected in this one */
+    arc_ahead.made = false;
     go.on = true;
     go.way = quarters > 0 ? 1.0f : -1.0f;
     go.far = go.left = GO_QUARTER * fabsf((float)quarters);
@@ -1041,7 +1058,12 @@ static void go_step(view_t *v)
        (control_turn.c), and the drive ends after it. (Without this a wheel that never came to its speed, on the leash far from home or with a drive
        train that sticks, rolled straight on with its arc owed: 6 simulated robots in 32 went 2 to 4 m so.) */
     if (control_arcs()) {
-        if (!go.arced) { go.arced = true; go.done = go.way * ((h.x - go.x0) * pc + (h.y - go.y0) * ps); }
+        if (!go.arced) {
+            go.arced = true;
+            go.done = go.way * ((h.x - go.x0) * pc + (h.y - go.y0) * ps);
+            arc_ahead.side = (int8_t)turn_arc_way(); /* 3.2.0: the next drive expects one to this side */
+            arc_ahead.made = true;
+        }
         if (!turn_arc_goes()) { go.done += go.way * v->drive; }
     } else if (go.arced) {
         go.done += go.way * v->drive;
@@ -1136,6 +1158,8 @@ static void start_from_zero(void) /* CT-8; only what was learned about the frict
     c.seen_speed = speed;
     c.seen_given = given;
     c.a.more = c.b.more = c.may = c.firm = 1.0f;
+    arc_ahead.side = 0; /* 3.2.0: a run's first drive expects no arc (the run before may have been of another kind) */
+    arc_ahead.made = false;
     c.in_hand = true; /* 2.4.0: a run that begins with the catch (it was already falling) is one he has just let go */
 }
 
@@ -1751,6 +1775,12 @@ static const hold_t HOLDS[HOLD_SETS] = {
 #ifndef ALG_SHAKE_MOST
 #define ALG_SHAKE_MOST    12.0f       /* deg/s: the size of the body's rate, front to back or sideways, over a quarter of a second: beyond, the same (it stands at 3 to 6, sprints at 10 to 15) */
 #endif
+#ifndef ALG_SWAY_MOST
+#define ALG_SWAY_MOST     7.0f        /* deg/s: ... and sideways, while no curve asks for a lean. (Flown, flights 6 to 8: it sways at 0.4, 9 times in 10 below 1.3. On the model before,
+                                         3 of 400 robots swung up sideways under the algorithm within a second and a half, and a limit of 12 saw it when the wheels were at their stop.) */
+#endif
+#define ALG_SWAY_ARC      14.0f       /* ... and while one does, and for a second after: leaning in and standing up again is a rate too (flown: 9 times in 10 below 5.2; simulated up to 11) */
+#define ALG_LEANS         200u        /* ticks: that second */
 #define ALG_TRIPS         3u          /* so often in one run, and the old law keeps the robot until the run ends */
 #define HUM_PWM           400.0f
 #define HUM_BELOW         3.0f        /* counts a tick of the motor */
@@ -1991,8 +2021,8 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
         bool on = hs->alg && may && c.alg_bad == 0u && c.alg_trips < ALG_TRIPS;
         if (on && !c.alg_pitch) { alg_pitch_from(pitch, c.pitch_trim + c.hold_pitch); }
         const float asks = alg_pitch(pitch, v->att->pitch_rate, v->drive, c.speed, c.plan_acc, c.position, limit);
-        const bool shakes = alg_shakes(v->att->pitch_rate, v->roll_rate, ALG_SHAKE_MOST);
-        if (on && c.alg_pitch && (shakes || fabsf(pitch - alg_pitch_zero()) > ALG_LEAN_MOST)) {
+        c.alg_shook = alg_shakes(v->att->pitch_rate, v->roll_rate, ALG_SHAKE_MOST, c.alg_leans > 0u ? ALG_SWAY_ARC : ALG_SWAY_MOST); /* (sideways: judged in the next tick, where A - B is commanded) */
+        if (on && c.alg_pitch && ((c.alg_shook & 1u) != 0u || fabsf(pitch - alg_pitch_zero()) > ALG_LEAN_MOST)) {
             on = false; c.alg_bad = ALG_BACK; c.alg_failed = true; c.alg_trips++;
             c.note = NOTE_ALG; c.note_a = 10.0f * alg_shake(0); c.note_b = 10.0f * alg_shake(1);
         }
@@ -2173,15 +2203,20 @@ void control_step(const control_in_t *in, control_out_t *out)
         { /* 3.2.0 (F23): the algorithm, sideways; as front to back (below), and the old law has the catch out of the hand */
             const float roll = v.roll - zero_roll_target(), lean_ref = c.curve_lean + lab_order(1);
             bool on = control_alg() && v.running && in->sup->held_stage == SF_STAGE_FREE && !in->sup->opposed_bounded && c.catching == 0 && c.alg_bad == 0u && c.alg_trips < ALG_TRIPS;
+            if (lean_ref != 0.0f) { c.alg_leans = ALG_LEANS; } else if (c.alg_leans > 0u) { c.alg_leans--; } /* the guard's limit sideways is wider while a curve leans it */
             if (on && !c.alg_roll) { alg_roll_from(roll, c.trim + c.hold); }
             const float asks = alg_roll(roll, v.roll_rate, v.opposed_calm, lean_ref, c.apart, OPPOSED_ACC_MAX);
-            if (on && c.alg_roll && fabsf(roll - alg_roll_zero() - lean_ref) > ALG_LEAN_MOST) { on = false; c.alg_bad = ALG_BACK; c.alg_failed = true; c.alg_trips++; }
+            if (on && c.alg_roll && ((c.alg_shook & 2u) != 0u || fabsf(roll - alg_roll_zero() - lean_ref) > ALG_LEAN_MOST)) { /* it sways, or leans too far: the old law has it back */
+                on = false; c.alg_bad = ALG_BACK; c.alg_failed = true; c.alg_trips++;
+                c.note = NOTE_ALG; c.note_a = 10.0f * alg_shake(0); c.note_b = 10.0f * alg_shake(1);
+            }
             if (on) { opposed_acc = asks; }
             c.alg_roll = on;
         }
         c.want_opposed = opposed_acc;
         float push_drive = 0.0f, push_opposed = 0.0f, push_common = 0.0f;
         lab_push(&push_drive, &push_opposed, &push_common); /* 3.1.0: the lab's own small pushes, known to the tick: beside what the law asks, and told (NOTE_PUSH) */
+        if (push_opposed != 0.0f) { c.alg_leans = ALG_LEANS; } /* (a push of the lab's own sideways is no shaking) */
         drive_wheels_apart_and_together(in, opposed_acc + push_opposed, clampf(common_acc, COMMON_ACC_MAX) + push_common, out);
         alg_roll_applied(opposed_acc + push_opposed, v.drive_calm, v.att->turn_rate);
         balance_front_to_back(in, &v, out);

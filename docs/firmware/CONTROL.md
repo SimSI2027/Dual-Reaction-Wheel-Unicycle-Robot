@@ -23,6 +23,11 @@ set 1 is still the one after switch-on. The lab decides between them in flight, 
 [PR-28](../firmware-spec/02-protocol.md)). Simulated on the new model the algorithm stands with half the tipping of the old law; on the model the project had before it
 shakes, and its guard hands the robot back. Which model is right is the flight's question ([F23-LOG](F23-LOG.md)). The longest step is 2.49 ms ([BUDGET](BUDGET.md)).
 
+Two things changed for the old law too. **A drive in which an arc is expected sets out wound for it** ([CT-49](../firmware-spec/03-control.md)): A + B up before a left
+arc and down before a right one, because a degree of turning has a price in A + B that no command changes (ALGORITHM.md, chapters 6 and 8); simulated, a circle then
+turns 350 to 358° of 360 where 3.1.2's turned 286 to 313. And **the lab's sets are four, not seven**: the five that lost on flight 8 are out, for the algorithm's space.
+**Known and not mended**: lifted under the algorithm, the motors go off later than under the old law (simulated up to 4.9 s for 2.7 s; [Q78](../../firmware/QUESTIONS.md)).
+
 ## 3.1.2: what it does differently (F22)
 
 3.1.1 after flight 8 ([F22-LOG](F22-LOG.md); the plan it flies: [FLIGHT-9](FLIGHT-9.md)). **Quiet in a turn's quiet phases**: the firm hold only while the body

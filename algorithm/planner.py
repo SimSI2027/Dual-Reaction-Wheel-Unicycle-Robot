@@ -94,6 +94,34 @@ def ten_spins(per_deg: float, pull: float, swing: float = 4 * SWING_EACH) -> lis
     return out
 
 
+# Flight 9's rolling arcs (docs/firmware/FLIGHT-9.md; the app's TestPattern.Flight9Day): the run, then each arc of one drive as (degrees, left positive; radius in cm).
+# The speed is what the simulated flights rolled round them at: 0.30 m/s under driving law 1, 0.36 under law 3.
+DAY_ARCS = (
+    ("curves, 45 cm", 0.30, ((90, 45),)), ("curves, 30 cm", 0.30, ((90, 30),)), ("curves, 15 cm", 0.30, ((90, 15),)),
+    ("circles, 45 cm", 0.36, ((360, 45),)), ("circles, 30 cm", 0.36, ((360, 30),)), ("circles, 20 cm", 0.36, ((360, 20),)), ("circles, 15 cm", 0.36, ((360, 15),)), ("circles, 12 cm", 0.36, ((360, 12),)),
+    ("the slalom, 30 cm", 0.30, ((45, 30), (-90, 30), (90, 30), (-45, 30))),
+    ("the fast eight, 15 cm", 0.36, ((360, 15), (-360, 15))),
+    ("ten spins, 15 cm", 0.36, tuple((360, 15) for _ in range(10))),
+)
+SET_OUT = (-70.0, 0.0, 45.0)   # A + B a drive may set out with (control.c: up to 45 on the side rolling winds it to, 70 on the other; the pull winds it up)
+
+
+def through(arcs, speed: float, per_deg: float, pull: float, begin: float, most: float = 2 * SWING_EACH) -> dict:
+    """A + B through the arcs of one drive, begun at `begin`: each arc takes the price of its angle (down for a left arc, up for a right one) and the pull
+    adds its share for the arc's time. Returns where A + B ends and how many degrees were turned before it left -most to most (the firmware ends an arc there)."""
+    c, turned = begin, 0.0
+    asked = sum(abs(d) for d, _ in arcs)
+    for deg, cm in arcs:
+        rate = math.degrees(speed / (cm / 100.0))              # deg/s round this circle
+        slope = -math.copysign(per_deg, deg) + pull / rate      # units of A + B a degree of this arc
+        room = (most - c) / slope if slope > 0 else (-most - c) / slope if slope < 0 else float("inf")
+        if room < abs(deg):
+            return {"ends": c + slope * room, "turned": turned + room, "asked": asked, "whole": False}
+        c += slope * abs(deg)
+        turned += abs(deg)
+    return {"ends": c, "turned": turned, "asked": asked, "whole": True}
+
+
 def lean(speed: float, radius: float) -> float:
     """deg: the lean at which gravity turns a body that rolls round a curve: tan(lean) = v2 / (g R)."""
     return math.degrees(math.atan(speed * speed / (model.G * radius)))
@@ -141,6 +169,18 @@ def main() -> None:
     print(f"    -> 20 units a second (a fast spin, 63 deg/s) carry {4 * SWING_EACH / 20:.0f} s = {4 * SWING_EACH / 20 * 63 / 360:.1f} turns from the far side, {2 * SWING_EACH / 20 * 63 / 360:.1f} from rest: NOT ten.")
     print(f"    -> ten spins need the pull to pay: to the LEFT at {pull / per_deg:.1f} deg/s or slower: 45 cm of radius at {math.radians(pull / per_deg) * 0.45:.2f} m/s, about {3600 / (pull / per_deg) / 60:.1f} minutes;")
     print("       at 20 deg/s (0.16 m/s at 45 cm) they take 3 minutes and about 200 units. This rests on 10 flown windows above 0.29 m/s: below it the price is not measured.")
+    print("FLIGHT 9'S ARCS BY THE FLOWN PRICE: degrees turned before A + B leaves its purse, for three values a drive may set out with")
+    print("  (a forecast from 10 flown windows; the firmware ends an arc whose wheels are spent, and the drive goes straight on)")
+    for name, speed, arcs in DAY_ARCS:
+        first = circle(per_deg, pull, math.degrees(speed / (arcs[0][1] / 100.0)), abs(arcs[0][0]), arcs[0][0] > 0)
+        cells = []
+        for begin in SET_OUT:
+            row = through(arcs, speed, per_deg, pull, begin)
+            made = "whole" if row["whole"] else f"{row['turned']:.0f} of {row['asked']:.0f} deg"
+            cells.append(f"from {begin:+.0f}: {made}, ends at {row['ends']:+.0f}")
+        print(f"  {name:22} at {speed:.2f} m/s: its first arc takes {first['units']:4.0f} units in {first['seconds']:4.1f} s, lean {lean(speed, arcs[0][1] / 100.0):4.1f} deg; " + "; ".join(cells))
+    print("    -> every arc of the day but two of the slalom's and the eight's second is to the LEFT, where the pull pays: a left circle is whole from 0 or above")
+    print("       and cut short from -70; the eight is whole only begun near 0 (left circle first, the right one brings A + B back); ten spins end in their second turn.")
     print("LEAN AND RESERVE")
     for v, R in ((0.3, 0.45), (0.36, 0.30), (0.4, 0.15), (0.5, 0.45)):
         print(f"  {v:.2f} m/s round {100 * R:.0f} cm: lean {lean(v, R):.1f} deg, {math.degrees(v / R):.0f} deg/s")

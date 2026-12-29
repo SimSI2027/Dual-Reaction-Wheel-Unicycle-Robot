@@ -644,6 +644,9 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>More room on the left: at the back end of the landing, a hand's width from the right-hand wall.</summary>
     private const string BackRight = "back right, a hand from the wall";
 
+    /// <summary>The circles, the eight and the spins also pass the start by 25 to 40 cm on the right (simulated, 3.2.0): a foot from the right-hand wall leaves a metre on the left.</summary>
+    private const string BackRightClear = "back right, a foot from the wall";
+
     private static TestPattern OfFlight9(string name, string place, IReadOnlyList<PatternStep> steps) =>
         OfFlight(9, name, steps) with { FirstVersion = Devices.Unicycle.UnicycleFirmware.FirstWithAlgorithm, Place = place };
 
@@ -665,17 +668,17 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     public static TestPattern Flight9FastCurves { get; } = OfFlight9("fast curves", BackRight, Flight8FastCurves.Steps);
 
-    public static TestPattern Flight9Circles { get; } = OfFlight9("circles, from 45 centimetres", BackRight, Flight8Circles.Steps);
+    public static TestPattern Flight9Circles { get; } = OfFlight9("circles, from 45 centimetres", BackRightClear, Flight8Circles.Steps);
 
     public static TestPattern Flight9Slalom { get; } = OfFlight9("the slalom", BackRight, Flight8Slalom.Steps);
 
     /// <summary>Run 8: the eight, of two circles of 15 cm (flight 8's 30 came out at 46 and met the wall: two of those need more than the landing's 1.3 m), first 26 cm to the left.</summary>
-    public static TestPattern Flight9Eight { get; } = OfFlight9("the fast eight", BackRight, [.. Begin8(3, 3), Turn(90), Way(5), Turn(-90), .. InADrive(8, Arc(360), Arc(-360)), Stand(1)]);
+    public static TestPattern Flight9Eight { get; } = OfFlight9("the fast eight", BackRightClear, [.. Begin8(3, 3), Turn(90), Way(5), Turn(-90), .. InADrive(8, Arc(360), Arc(-360)), Stand(1)]);
 
     /// <summary>Run 9: flight 8's spins in a tiny circle (the fast turns on the spot are no longer in the day).</summary>
     public static TestPattern Flight9FastTurns { get; } = OfFlight9("fast turns on the spot", Middle, Flight8FastTurns.Steps);
 
-    public static TestPattern Flight9Spins { get; } = OfFlight9("spins in a tiny circle", BackRight, Flight8TenSpins.Steps);
+    public static TestPattern Flight9Spins { get; } = OfFlight9("spins in a tiny circle", BackRightClear, Flight8TenSpins.Steps);
 
     /// <summary>What flight 9 flies, in the owner's order (F23): the lab in pairs first, then with the winner the sprint without and with the weight, curves, circles, the slalom, the eight, the spins.</summary>
     public static IReadOnlyList<TestPattern> Flight9Day { get; } =

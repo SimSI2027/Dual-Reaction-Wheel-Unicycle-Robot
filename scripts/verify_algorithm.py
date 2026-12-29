@@ -181,6 +181,25 @@ def reach() -> None:
     check("sideways and round together: one sum can never be changed, and it is the one derived by hand", worst < 1e-5, "; ".join(found) + f"; largest difference from the hand formula {worst:.1e}")
 
 
+def observer() -> None:
+    """The law's two observers run over the flown black boxes that no fit saw (algorithm/observe.py)."""
+    import observe
+    s = quiet(observe.study, "test")
+    p, r = s["pitch"], s["roll"]
+    check("FLOWN: the observers follow the real robot: the next tick's angle is expected better than 'as the tick before'",
+          p["innovation"][0] < p["as_before"][0] and r["innovation"][0] < r["as_before"][0],
+          f"held-out black boxes, 200 readings a second; front to back ({p['boxes']} boxes): off by {p['innovation'][0]:.3f} deg against {p['as_before'][0]:.3f}; "
+          f"sideways ({r['boxes']} boxes, standing): {r['innovation'][0]:.3f} against {r['as_before'][0]:.3f}")
+    check("FLOWN: the observers' balance points are the ones the robot balanced at (the session's middle angle, which they never saw)",
+          abs(p["zero"]) < 0.3 and abs(r["zero"]) < 0.3,
+          f"front to back {p['zero']:+.2f} deg beside it (half of the boxes within {p['zero_half']:.2f}), sideways {r['zero']:+.2f} (within {r['zero_half']:.2f}); "
+          f"a box of 3 s shows {p['zero_share']:.2f} and {r['zero_share']:.2f} of an error")
+    check("FLOWN: the observer's friction has the sign of the motion in every box in which the wheel rolls", p["rolling_boxes"] > 0 and p["friction_right_sign"] == p["rolling_boxes"],
+          f"{p['friction_right_sign']} of {p['rolling_boxes']} boxes")
+    say("INFO", "... but not the size of the fit's", f"{p['friction']:.0f} counts a tick per second while rolling, the fit (mostly standing and starting) has {p['friction_fit']:.0f}: "
+        "friction is less once the wheel rolls. The law feeds forward the observer's own figure of the drive, not the fitted number (docs/ALGORITHM.md, chapter 4)")
+
+
 def c_against_mathematics(D: dict) -> None:
     """Claim: firmware/core/control_alg.c computes what the mathematics says (algorithm/law.py, class Reference), in integers.
     Pass: over 20,000 ticks of lively made-up sensor readings and plans, with a change from standing to driving and back and tuned numbers among them, the
@@ -312,6 +331,8 @@ def main() -> int:
     D = gains()
     stability(D)
     reach()
+    print("THE OBSERVER (flown data)")
+    observer()
     print("THE FIRMWARE (C code on this PC)")
     c_against_mathematics(D)
     if not args.quick:

@@ -187,15 +187,15 @@ float alg_roll_zero(void) { return f_of(a.xrc[4]); }
 
 /* ---- the guard's eye: how hard the body shakes ---- */
 
-/* The size of the body's rate front to back and sideways, each smoothed over a quarter of a second (a share of 0.02 a tick). True: one of them is above
-   `most` deg/s. control.c hands the robot back to the old law then: on a robot whose drive is quicker than the model says, this law is too firm. */
-bool alg_shakes(float pitch_rate, float roll_rate, float most)
+/* The size of the body's rate front to back and sideways, each smoothed over a quarter of a second (a share of 0.02 a tick). Bit 0: front to back it is
+   above `most` deg/s; bit 1: sideways above `most_sideways`. control.c hands the robot back to the old law then: on a robot whose drive is quicker than the
+   model says, this law is too firm. */
+uint8_t alg_shakes(float pitch_rate, float roll_rate, float most, float most_sideways)
 {
     const int32_t p = q_of(pitch_rate), r = q_of(roll_rate);
     a.shake[0] += (int32_t)(((int64_t)((p < 0 ? -p : p) - a.shake[0]) * 1311) >> Q);
     a.shake[1] += (int32_t)(((int64_t)((r < 0 ? -r : r) - a.shake[1]) * 1311) >> Q);
-    const int32_t m = q_of(most);
-    return a.shake[0] > m || a.shake[1] > m;
+    return (uint8_t)((a.shake[0] > q_of(most) ? 1u : 0u) | (a.shake[1] > q_of(most_sideways) ? 2u : 0u));
 }
 
 float alg_shake(int which) { return f_of(a.shake[which != 0 ? 1 : 0]); }

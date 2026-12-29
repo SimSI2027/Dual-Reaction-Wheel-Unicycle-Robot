@@ -33,8 +33,9 @@ void  alg_roll_applied(float acc, float speed, float turn_rate);
 void  alg_roll_from(float roll, float believed);
 float alg_roll_zero(void);
 
-/* The guard's eye: true if the body's rate, front to back or sideways, smoothed over a quarter of a second, is above `most` deg/s. Called every tick. */
-bool  alg_shakes(float pitch_rate, float roll_rate, float most);
+/* The guard's eye: the size of the body's rate, smoothed over a quarter of a second. Bit 0: front to back it is above `most` deg/s; bit 1: sideways above
+   `most_sideways`. Called every tick. */
+uint8_t alg_shakes(float pitch_rate, float roll_rate, float most, float most_sideways);
 float alg_shake(int which); /* 0: front to back, 1: sideways; deg/s */
 
 #endif

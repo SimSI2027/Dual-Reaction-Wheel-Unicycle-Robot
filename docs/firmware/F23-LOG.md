@@ -105,3 +105,36 @@ hand-set rules; every claim with a proof others can run. The algorithm itself is
   winner, the sprint without and with the weight, curves, circles, the slalom, the eight, the spins; four sets with 3.2.0 (a kept set the firmware no longer has is told as 1); the notes 25 to 28
   have their words; the simulator plays the pairs. 1,431 tests pass. **Frame 68 is not in the app**: the firmware takes it, the robot tunes itself in the lab, and the app's half waits for a session
   that may add a frame to CLAUDE.md's list with the owner's approval written there (it is approved in this order; the list is changed at the end of this session).
+- 22:35 **Committed and pushed** (`62212d2`): the step within 2.5 ms, ALGORITHM.md, the planner's arithmetic, flight 9 in the app.
+- 22:40 **The algorithm as the set after switch-on, under faults** (`fault_campaign.py`, the model before, built with `HOLD_FIRST=3u` for the test only): every stop came, in time. But 10 of 1,200
+  robots ended **before** their fault, at the wheel-speed or the tilt stop (none under set 1): **a sideways swing that grew within a second and a half**, on robots whose drive belt the old law
+  judged slack, so that only A - B was under the algorithm. Two faults of mine: the guard judged the sideways rate only while the drive too was under the algorithm, and its limit of 12 deg/s
+  saw the swing when the wheels were at their stop. **Mended**: the sway is judged where A - B is commanded; its limit is **7 deg/s while no curve asks for a lean** and 14 while one does and
+  for a second after (FLOWN, flights 6 to 8, `scratch` study of the fast rows: the real robot sways at 0.4 deg/s, 9 times in 10 below 1.3; in rolling curves below 5.2. Simulated on the new
+  model: standing up to 3, arcs up to 11). After it: **0 of 1,200 end before their fault**, none falls "without the fault too".
+- 22:48 **Lifted, under the algorithm** (240 robots lifted while standing, in a drive and after a turn, on each model; set 3 from switch-on): the motors go off in every case, none stays on.
+  But later than under set 1: median 0.9 to 1.6 s for 0.6 to 0.8 s, and **12 of 480 after more than the specification's 3.0 s (longest 4.9 s; set 1: longest 2.7 s)**. Why: the old law's
+  command runs away in the air within half a second and the wheel's stop sees it; the algorithm's does not (its observer takes the angle it is held at for the balance point), and the
+  reaction wheels' stop is what ends it. Not mended tonight: the motors do go off, SF-21 is not among the sacred five, and a fix needs a new rule ("the body does not answer") that I would not
+  fly untested. Written into ALGORITHM.md (limits) and the ledger's gaps.
+- 22:50 **The observer on FLOWN data** (`algorithm/observe.py`, in the proof): the law's two observers run over the 200-a-second black boxes no fit saw. Next tick's angle: off by 0.012 deg
+  against 0.040 for "as the tick before" front to back (28 boxes), 0.012 against 0.016 sideways (7 boxes, standing). Balance points at a box's end: -0.05 and +0.03 deg beside the session's
+  middle angle. Friction: the right sign in every box in which the wheel rolls (2 of 2 held out, 5 of 5 in all), **but 18 to 21 counts a tick per second where the fit has 62**: friction is
+  less once the wheel rolls. The law feeds forward what the observer finds in the drive, so it follows; the model's one number does not.
+- 22:52 **The planner's forecast of flight 9's arcs** (`planner.py`, by the flown price): every arc of the day but two of the slalom's and the eight's second goes LEFT, where the pull pays. A left
+  circle takes 111 (45 cm) to 164 (12 cm) units of A + B: whole if the drive sets out with A + B at 0 or above, cut at 200 to 290 deg if it sets out at -70. 3.1.2 sets a drive out at about
+  -25 (and anywhere down to -70): the wrong side for a left arc.
+- 22:58 **The planner's one rule aboard** (`control.c`, `go_winds`): a drive in which an arc is expected sets out wound for it: A + B up for a left arc (45, the most a drive may set out with on
+  the side rolling winds it to), down for a right one (70). Expected is the side of the drive before's first arc, until a drive goes by without an arc or the run ends. Simulated, new
+  model, 32 robots: **circles turned 350 of 360 deg (set 1) and 358 (set 2), where they were 286 and 313**; on the model before 360 for 286 and 292. Falls in 512 runs of the day: 2 with the rule
+  and 2 without (new model), 9 and 8 (model before). Curves 91 deg for 89; runs of one drive (slalom, eight, spins, sprint) are the same to the digit, as they must be.
+- 23:10 **A mistake of mine found by a number that should not have moved**: the eight and the spins changed with the rule although they are one drive. The expectation was kept in a static
+  that a run's start did not clear, and the simulation flies many robots in one process: one robot's last arc wound the next robot's first drive. (On the real robot: the sprint after the
+  spins would have set out at +45 and rolled A + B further up, F22's swerve again.) **Mended: a run's start ends the expectation**; all numbers above are from after it. What the leak showed
+  by accident: ten spins that set out wound turn 340 deg for 270. Telling the firmware an arc before its drive would need a frame (Q80).
+- 23:12 **Every host test passes with it; the longest step is 89,781 instructions (2.494 ms)**, the turning tick, as before.
+- 23:20 **The final code, simulated once more** (32 robots a model, `fly.py sets|day|lab`; the table is ALGORITHM.md's chapter 10). New model: jagged standing seconds 4 to 7 % under the old law,
+  under 1 % under the algorithm; sprint 0.43 and 0.48 m/s; falls in 256 runs of the day 2 and 0. Model before: jagged 27 to 34 % and 35 to 51 %, falls 4 and 5. **The lab**: on the new model it
+  keeps the algorithm in 29 of 32 robots (set 3 in 25), lead 2.0 points in the middle, 2.8 scatters; on the model before the guard strikes 88 times and all 32 keep set 1. No lab run fell.
+- 23:22 **The proof on the final code**: `verify_algorithm.py`, 39 s: **17 PASS, 0 FAIL** (three more than at 22:22: the observers on flown data).
+- 23:23 **CI was red for `62212d2`** for two reasons that belong to the wrap-up: the delay proof is of the firmware before, and the pages do not name 3.2.0's sum yet. Privacy green.

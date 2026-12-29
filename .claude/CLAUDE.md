@@ -237,6 +237,17 @@ are about the bike; for the unicycle:
   15° likewise. The pull is said in units/s² of A + B ("Pull left 8.1"). **The weight goes on only with the robot switched off**, after the app asked for it. "End the flight" also disarms a run that has not started.
   **Flight 9's patterns** (`docs/firmware/FLIGHT-9.md`, `TestPattern.Flight9Day`): the sprint without and with the weight, curves, fast curves, circles from 45 cm, the slalom, the fast eight (15 cm), fast turns on the spot, spins in a tiny circle,
   the lab; under the rules of every flight pattern.
+- **Open firmware 3.2.0, the algorithm** (the owner's order F23, 2026-12-28; built in F23, not on the robot until flight 9 writes it; `docs/ALGORITHM.md`, proof: `python scripts/verify_algorithm.py`).
+  His approval, word for word: "the robot may change its own numbers in flight, RAM only, each within 30 % of the computed value, in lab runs, and keeps what won until power-off. One new frame may send
+  such numbers, bounded, in lab patterns only. In lab runs falls may be 10 in 100 in simulation. Sacred stay: Space stops it, fallen means motors off, the wheel-speed and battery stops exist."
+  **How F23 read it** (until the owner says otherwise). **The hold's sets are four**: 0 and 1 the old law (1, with the hum, after switch-on), **2 the algorithm, 3 the algorithm with the hum**; `67 01 SS` takes 0 to 3
+  with 3.2.0. **The lab's programs mean**: `67 00 03` the duel in pairs (set 1 against sets 2 and 3: new, old, old, new, eight pairs, a bad one dropped early; the robot keeps the winner and says how sure it is, notes 19, 26, 27),
+  `67 00 01` the tuning of the winner's three or four numbers (each 15 % up or down in pairs, within 70 to 130 per cent of the computed value, note 28), `67 00 02` and `04` as before; no new argument of `67`.
+  **The one new frame is `79 78 68 NN VV`** (**one of the algorithm's numbers**: NN 0 to 3, VV 70 to 130 per cent of the computed value; RAM only; the firmware holds the bound itself): behind the same experimental setting
+  and after a version 3.2.0 or later was read in the same connection, only as a step of a flight pattern that has the lab or follows it, in a supervised run, with the stick released, while the robot stands between moves, to tell
+  again after a switch-on what a tuning kept. **The app does not send it yet** (row 27 of `docs/firmware/APP-CHANGES.md`). Never `68` with another argument.
+  **Flight 9's patterns are now** (`docs/firmware/FLIGHT-9.md`, `TestPattern.Flight9Day`): the lab in pairs, the lab's tuning of the winner, then with the winner the sprint without and with the weight, curves, circles, the slalom,
+  the fast eight, spins in a tiny circle; each with its starting place, under the rules of every flight pattern. Flight 9 is flown with 3.2.0 or later.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
   one by one, logged; arming needs a deliberate key press. `TestConductor` never gets the `SafetyController`.
