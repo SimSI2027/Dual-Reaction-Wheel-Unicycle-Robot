@@ -105,6 +105,7 @@ bool control_turn_end(void);                      /* command 11 */
 bool control_home(void);                          /* 2.5.0, command 64: come home; false = not now */
 bool control_go(int16_t quarter_turns);           /* 2.7.0, command 65: drive so many quarter turns of the drive wheel along the course (back: negative); false = not now */
 bool control_calibrate(void);                     /* C1, command 20 */
+int16_t control_balances_at(void);                /* 3.1.2: 0.01 deg, where the body balanced last sideways, within BALANCE_REACH_CD of the stored zero; that zero until a run has shown it */
 bool control_turning(void);                       /* a turn by angle or a burst is in progress */
 bool control_arcs(void);                          /* 3.1.0: an arc is under way: a turn that was asked for while a drive by distance rolled */
 #define HOLD_SETS 7
@@ -248,6 +249,7 @@ enum { NOTE_VARIANTS = 1, NOTE_BUMP = 2, NOTE_BACK = 3, NOTE_HEADING_LET_GO = 4,
        NOTE_HOLD = 21,      /* the hold's set was chosen: a = the set; 3.1.1: b = 1 to 14, the slot of the lab that begins with it (0: chosen by command 67 01 SS) */
        NOTE_ARC = 22,       /* the radius of the arcs to come was asked for (67 02 RR): a = ten times the cm it has now, and 1 more if that is the one asked for */
        NOTE_ORDER = 23,     /* a random order of the lab's begins: a = what (1 the lean sideways, 0.01 deg; 2 the speed, 0.1 counts a tick; 3 the turn, 0.1 deg/s), b = its size; 0: it ends */
+       NOTE_PULL = 24,      /* 3.1.2 (F22): a drive is over: a = 0.1 units/s2 of A + B by which rolling pulled the body in it (left positive), b = the same as the law now has it */
        NOTE_SCALE = 13 }; /* 2.9.3 (CT-33): a run begins with the gyro's scale told: a, b = to the left and to the right, in steps of 1/4000 */ /* 2.9.1 (SF-6): the link was lost and is back: a = 0.1 s it was lost for, b = what was ended then (1 a turn, 2 a drive by
                             distance, 4 the way home, 8 a stick that was held). It stands where those ended */
 bool     fast_note(uint32_t tick, uint8_t what, uint8_t turn_variant, uint8_t drive_variant, int16_t a, int16_t b); /* false: no room, or off */

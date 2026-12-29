@@ -11,7 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define FW_VERSION          311u   /* 3.1.1, settings page 4. (One digit a part; the app takes 200 to 399 for the open firmware, and tells any of them from the
+#define FW_VERSION          312u   /* 3.1.2, settings page 4. (One digit a part; the app takes 200 to 399 for the open firmware, and tells any of them from the
                                       robot's own program, which shows no version there.) */
 #define TICK_HZ             200u   /* TM-1: one control step per 5 ms */
 #define TICKS_FROM_MS(ms)   ((uint32_t)(ms) / 5u)
@@ -156,7 +156,7 @@ typedef enum {
    START_WAIT_TICKS, and takes the first tick in which it can be caught. That is judged by lean and speed together: where a free body is heading, its lean plus
    its speed times the time it falls e-fold in (0.12 s sideways, 0.14 s front to back). Flight 1: the rule "within 3 deg over half a second" refused 4 starts of
    6, each sent while he was still raising it. Until 2.3.0: 4 and 5 deg of lean, 3 deg in 0.5 s, 1.5 deg in 0.1 s, every wheel below 3, and no waiting. */
-#define START_NEAR_ROLL_CD    500    /* heading for within 5.00 deg of the zeros sideways: what the wheels can catch (F6-LOG, B2) */
+#define START_NEAR_ROLL_CD    550    /* heading for within 5.50 deg sideways of where it balanced last (3.1.2; until then 5.00 of the zero): what the wheels can catch (F6-LOG, B2) */
 #define START_NEAR_PITCH_CD   500    /* ... and front to back */
 #define START_HEAD_ROLL_X10   12     /* tenths: lean + this x what it moved in the last 0.1 s */
 #define START_HEAD_PITCH_X10  14
@@ -201,6 +201,15 @@ typedef enum {
 #define HELD_SETTLE_TICKS     60     /* 0.3 s for the wheels to come back within the bounds of the hand; then, beyond ... */
 #define SF14_OPPOSED_X2       70     /* ... |A - B| 70, 35 each, or ... */
 #define SF14_DRIVE            15     /* ... the drive wheel at more than 15, the law has lost them: hands on a wheel, the drive wheel in the air */
+/* 3.1.2 (F22, the owner: "the firmware must take a balance point up to 4 degrees from the stored one sideways, at the start as well, by itself"). A weight on one
+   side moves it, and no hand says so. A body that is let go does: it falls away from where it balances, by gravity's 68 (deg/s2) for each degree of lean, and
+   what the wheels have pushed meanwhile is known. That is read as the catch begins; a reading more than BALANCE_SURE from where the balance was believed is taken,
+   up to BALANCE_REACH from the stored zero, and the start and SF-1 go by it. A body that nobody has to hold for HELD_TRY_TICKS stands at its balance point. */
+#define BALANCE_REACH_CD      450
+#ifndef BALANCE_SURE_CD
+#define BALANCE_SURE_CD       150
+#endif
+#define BALANCE_FALL          68     /* control_parts.h, FALL */
 #define HELD_PAST             (HELD_LOOK_TICKS + HELD_RATE_TICKS + 1)
 /* SF-20 sensor health with the motors off. */
 #define SF20_WINDOW_TICKS     200

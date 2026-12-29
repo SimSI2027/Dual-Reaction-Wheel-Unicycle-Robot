@@ -25,6 +25,7 @@ static void upright(void)
     memset(&in, 0, sizeof in);
     in.s.roll_cd = 300;
     in.s.pitch_cd = 100;
+    in.s.stored_roll_cd = 300;
     in.s.zero_roll_cd = 300;
     in.s.zero_pitch_cd = 100;
     in.s.battery_mv = 24000;
@@ -218,14 +219,14 @@ static void test_start_checks(void)
     ready(); in.s.battery_mv = 23000; CHECK_EQ(start(), 0);
     ready(); in.s.battery_mv = 4800; CHECK_EQ(start(), REASON_START_BATTERY);
 
-    /* 20: within 5 deg of the zeros in use, both ways (2.4.0, F8; 4 and 5 in 2.2.0; 2 and 3 since Q39) */
+    /* 20: within 5.5 deg sideways of where it balanced last (3.1.2) and 5 of the zero front to back, both ways (2.4.0, F8: 5 and 5; 4 and 5 in 2.2.0; 2 and 3 since Q39) */
     ready(); in.s.zero_roll_cd = 300 - START_NEAR_ROLL_CD - 1; CHECK_EQ(start(), REASON_START_POSTURE);
     ready(); in.s.zero_roll_cd = 300 + START_NEAR_ROLL_CD + 1; CHECK_EQ(start(), REASON_START_POSTURE);
     ready(); in.s.zero_roll_cd = 300 - START_NEAR_ROLL_CD; CHECK_EQ(start(), 0);
     ready(); in.s.zero_roll_cd = 300 + START_NEAR_ROLL_CD; CHECK_EQ(start(), 0);
     ready(); in.s.zero_pitch_cd = 100 + START_NEAR_PITCH_CD + 1; CHECK_EQ(start(), REASON_START_POSTURE);
     ready(); in.s.zero_pitch_cd = 100 + START_NEAR_PITCH_CD; CHECK_EQ(start(), 0);
-    CHECK(START_NEAR_ROLL_CD == 500 && START_NEAR_PITCH_CD == 500 && START_FAR_CD == 800 && START_RATE_CD == 400 && START_WHEEL == 8 && START_WAIT_TICKS == 2000);
+    CHECK(START_NEAR_ROLL_CD == 550 && START_NEAR_PITCH_CD == 500 && START_FAR_CD == 800 && START_RATE_CD == 400 && START_WHEEL == 8 && START_WAIT_TICKS == 2000);
 
     /* 21 (2.4.0, F8): stillness is not asked for. Flight 1's four refusals had gone 7 to 24 deg in the half second before the frame came */
     ready(); in.s.pitch_cd -= 2400; ticks(60); in.s.pitch_cd += 2400; ticks(SUP_HISTORY); CHECK_EQ(start(), 0);
@@ -235,8 +236,8 @@ static void test_start_checks(void)
     ready(); in.s.pitch_cd -= 380; ticks(SUP_HISTORY); drift(&in.s.pitch_cd, START_RATE_CD - 1, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_POSTURE); /* heading for 5.8 beyond */
     /* 20: where it is heading decides, lean and speed together. 4 deg off and coming up at 20 deg/s: heading for 1.6, taken */
     ready(); in.s.roll_cd -= 600; ticks(SUP_HISTORY); drift(&in.s.roll_cd, 200, START_RATE_TICKS); CHECK_EQ(start(), 0);
-    /* 3 deg off and leaving at 20 deg/s: heading for 5.4, not taken */
-    ready(); in.s.roll_cd += 100; ticks(SUP_HISTORY); drift(&in.s.roll_cd, 200, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_POSTURE);
+    /* 3.3 deg off and leaving at 20 deg/s: heading for 5.7, not taken */
+    ready(); in.s.roll_cd += 130; ticks(SUP_HISTORY); drift(&in.s.roll_cd, 200, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_POSTURE);
     /* front to back the body falls more slowly: 2 deg in 0.1 s count for 2.8 */
     ready(); in.s.pitch_cd += 20; ticks(SUP_HISTORY); drift(&in.s.pitch_cd, 200, START_RATE_TICKS); CHECK_EQ(start(), 0);          /* 2.2 + 2.8 = 5.0 */
     ready(); in.s.pitch_cd += 30; ticks(SUP_HISTORY); drift(&in.s.pitch_cd, 200, START_RATE_TICKS); CHECK_EQ(start(), REASON_START_POSTURE);

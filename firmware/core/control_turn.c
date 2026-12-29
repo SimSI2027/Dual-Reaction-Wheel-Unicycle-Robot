@@ -296,6 +296,8 @@ static const float ARC_PER_COUNT[TURN_VARIANTS] = {0.0f, 0.00635f, 0.0127f, 0.02
 #define FULL_ROOM       6.0f    /* units below the most a drive winds its wheels from which they are held there firmly (turn_full) */
 #define LET_WHEEL       (50.0f + ROOM_DRIVE)   /* ... and winds them no further than this: a wheel near 80 has no push left that way, the balance sideways then brakes the other
                                    one alone, and that turns the body: it spun round at 0.3 m/s (F7, 3 of 96 simulated flights) */
+#define SPENT_SPRINT    14.0f   /* ... and the sprint (SPRINT_DOWN) */
+#define SPENT_RESERVE   2.0f    /* units a wheel */
 #define SPENT_BRAKES    10.0f   /* counts a tick per s: how a drive stops (control.c's DR_DOWN) */
 #define SPENT_ROOM      4.0f    /* units a wheel keeps below STEER_WHEEL after that stop */
 #define PRE_SECONDS     4.0f    /* a run (variants 2 and 3) keeps its wheels wound, standing, by what so many seconds of it take: they then last twice as long */
@@ -310,6 +312,20 @@ static const float ARC_PER_COUNT[TURN_VARIANTS] = {0.0f, 0.00635f, 0.0127f, 0.02
 #define SPENT_ASKS      20      /* ticks */
 #define STEER_SAYS      120.0f  /* units/s2: what is still to be put right counts for the learning up to this (3 deg off) */
 #define STEER_SIDE      -0.5f   /* the learned value stays on the flights' side of zero */
+/* 3.1.2 (F22, flights 3 to 8, eight recordings): what rolling does to A + B is no matter of speed. Rolling straight they rise by 8 units a second forward and
+   fall by as much backward, the same at 4 counts a tick and at 40 (6.6 before the tension wheel, 8.4 to 9.3 since): a pull to the left of one size that only
+   knows which way the wheel rolls. Until 3.1.1 the law had it as so much for every count a tick, at least 0.5, and asked for 19 at the sprint's 38 where 8
+   were needed. From drive variant 1 on it is t.pull: units/s2 of A + B, positive to the left. Every straight stretch of PULL_LEAST ticks or more measures it
+   (what A + B gained, less what the body's own turning took), tells it (NOTE_PULL) and moves what is known by PULL_LEARNS; it is kept until power-off. */
+#ifndef PULL_FLIGHT
+#define PULL_FLIGHT     8.0f
+#endif
+#define PULL_FULL       4.0f    /* counts a tick from which rolling pulls with all of it */
+#define PULL_MOST       25.0f
+#define PULL_SKIPS      80      /* ticks at the beginning of a straight stretch that say nothing: the heading is still being put right */
+#define PULL_LEAST      140     /* 0.7 s */
+#define PULL_LEARNS     0.5f
+#define PULL_OFF        4.0f    /* deg off its course: beyond, the stretch ends */
 #define STEER_FLIGHT    -2.0f   /* ... and it begins with what the robot's runs of 2026-12-23 show: A + B rose by about 150 for each metre forward (F7-LOG) */
 
 /* ---- 2.5.0: a course (F9-LOG) ----
@@ -527,6 +543,7 @@ static const float ARC_PER_COUNT[TURN_VARIANTS] = {0.0f, 0.00635f, 0.0127f, 0.02
                                    wind-up before a sweep cannot, and stays at 0.6: with 2.0 the way home missed when the balance point moved, M22) */
 #endif
 #ifndef STILL_LEAST
+#define READY_STILL     0.5f    /* (3.1.2: a drive by distance that waits: half; what the body creeps meanwhile is steered back as it rolls) */
 #define STILL_LEAST     0.1f    /* ... down to this share of its speed */
 #endif
 #ifndef OPPOSED_FITS
@@ -598,12 +615,18 @@ static struct {
     float grip;                 /* how much more than the model's this floor takes */
     float rolling;              /* counts a second the drive wheel rolls, either way, smoothed */
     float creep, gentle, margin; /* times SW_CREEP0 and 1; times the speed of winding and letting down; see SW_MARGIN */
-    float rolling_turns;        /* units/s2 of A + B for every count a tick the drive wheel rolls */
+    float rolling_turns;        /* units/s2 of A + B for every count a tick the drive wheel rolls (the walk, driving law 0) */
+    float pull;                 /* 3.1.2: units/s2 of A + B that rolling forward winds them up by, whatever the speed (PULL_FLIGHT); positive: it pulls to the left */
+    float pull_from, pull_rate, pull_rose, pull_side; /* the straight stretch under way: A + B and the body's rate as it began; what whole ones rose by; ... */
+    float pull_seen;            /* ... what the last drive showed ... */
+    bool  pull_tells;           /* ... and it is to be told */
+    uint16_t pull_n, pull_ticks;                      /* ... its ticks, and those of the drive's whole stretches */
     float to_go;                /* deg from the heading to the target, for a recording only */
     /* 2.3.0 */
     float curve_rate;           /* deg/s the heading that is steered to moves at */
     float arc;                  /* 3.1.0: deg an arc still has to turn (left positive); 0: none */
     float arc_rate;             /* ... deg/s its circle asks for ... */
+    bool  arc_ends;             /* 3.1.2: the rate that comes off is an arc's, not a stick's curve: the course ends where it was asked, and not beyond */
     bool arc_goes;              /* ... and it rolls fast enough to go round */
     float curve_was;            /* ... and the rate of the tick before, for what its change asks of the wheels */
     bool  rocking;              /* variant 2: the wheel is to roll */
@@ -630,6 +653,8 @@ static struct {
     bool  loose;                /* a turn by key, or one he ended: the course is where the body comes to rest */
     bool  stands;               /* the run has begun */
     bool  calming;              /* standing, the wheels are let down */
+    float ready_at;             /* 3.1.2: ... or for wheels brought to just this A + B, signed (ready_set) */
+    bool  ready_set, hurries;   /* (hurries: the let-down goes as fast as for a turn's) */
     float lets_to;              /* 2.7.0: not 0: in this tick a drive by distance asks for wheels let down to this (A + B, either way) */
     float trimmed;              /* A + B the standing trim has used since the last move */
     int   off_ticks, again;
@@ -668,6 +693,7 @@ void turn_init(void)
     t.creep = t.gentle = 1.0f;
     t.margin = SW_MARGIN;
     t.rolling_turns = STEER_ROLLING;
+    t.pull = PULL_FLIGHT;
     t.holds = HOLD_FLIGHT;
     t.costs = t.costs_right = COSTS_FLIGHT;
     t.crept = WIND_CREEP;
@@ -706,6 +732,17 @@ void turn_course_by(float deg) { t.course += deg; if (!t.loose) { t.target = t.c
 void turn_expects(float way) { t.next_way = way; }
 bool turn_calms(void) { return t.calming; }
 void turn_calm_to(float to) { t.lets_to = to; }
+void turn_ready_at(float at) { t.ready_at = at; t.ready_set = true; }
+float turn_pull(void) { return t.pull; }
+bool turn_pull_note(uint8_t *what, int16_t *a, int16_t *b)
+{
+    if (!t.pull_tells) { return false; }
+    t.pull_tells = false;
+    *what = NOTE_PULL;
+    *a = (int16_t)fw_round(10.0f * t.pull_seen);
+    *b = (int16_t)fw_round(10.0f * t.pull);
+    return true;
+}
 
 bool turn_held(float *turned, float *left)
 {
@@ -718,7 +755,7 @@ bool turn_held(float *turned, float *left)
 
 /* A + B with which the drive that is expected next has most to spend. */
 /* +1: rolling forward speeds A + B up. Without the cable it does (flights 1 and 2: 7 units a second); what a run has learned since goes first. */
-float turn_winds(void) { return !t.flight || t.rolling_turns < 0.0f ? 1.0f : -1.0f; }
+float turn_winds(void) { return t.pull >= 0.0f ? 1.0f : -1.0f; }
 
 
 float turn_strayed(void) { return t.steering ? fabsf(t.strayed) : 0.0f; }
@@ -744,7 +781,7 @@ void turn_box(control_box_t *box)
 {
     box->phase = (uint8_t)t.phase;
     box->to_go_deg = (int16_t)fw_round(clampf(t.to_go, 127.0f));
-    box->steering_x100 = (int16_t)fw_round(100.0f * t.rolling_turns);
+    box->steering_x100 = (int16_t)fw_round(100.0f * (variant_drive() != 0u ? t.pull : t.rolling_turns));
     if (t.moment != 0u) { box->moment = t.moment; box->moment_sub = variant_turn(); }
     if (t.note != 0u) { box->note = t.note; box->note_a = (int16_t)fw_round(clampf(t.note_a, 32000.0f)); }
     t.moment = t.note = 0;
@@ -754,6 +791,7 @@ void turn_box(control_box_t *box)
    sideways speeds a pair up that turns the same way (LETDOWN_SLACK in control.c), by 40 units/s2 at 0.3 m/s, past any limit this law sets (F7). */
 bool turn_full(void) { return t.full; }
 bool turn_firm(void) { return t.phase == BURST || t.steering || t.phase == SWEEPING || t.phase == EASING; }
+bool turn_sweeps(void) { return t.phase == SWEEPING || t.phase == EASING; }
 bool turn_lets_down(void) { return t.phase == COASTING || t.phase == BLEEDING || t.phase == PLANNING || t.phase == WINDING || t.phase == LETTING || t.phase == TRIMMING; }
 
 /* A value as a code of `per` each, 0 to `most`. */
@@ -818,7 +856,7 @@ void turn_law(uint8_t before, uint8_t now)
 void turn_abort(const view_t *v)
 {
     turn_over(v, FAULT);
-    const float coast = t.coast, grip = t.grip, rolling = t.rolling, creep = t.creep, gentle = t.gentle, margin = t.margin, turns = t.rolling_turns;
+    const float coast = t.coast, grip = t.grip, rolling = t.rolling, creep = t.creep, gentle = t.gentle, margin = t.margin, turns = t.rolling_turns, pull = t.pull;
     const float holds = t.holds, costs = t.costs, costs_right = t.costs_right, crept = t.crept;
     const bool flight = t.flight, floor = t.floor;
     turn_init();
@@ -835,6 +873,7 @@ void turn_abort(const view_t *v)
     t.gentle = gentle;
     t.margin = margin;
     t.rolling_turns = turns;
+    t.pull = pull;
 }
 
 static void enter(int phase)
@@ -884,7 +923,7 @@ static float letdown_extra(const view_t *v, float body)
 static float bleed(const view_t *v)
 {
     if (!(v->features & 4u)) { return 0.0f; }
-    float step = 2.0f * (float)v->gain[12] * (t.by_angle ? TURN_LETDOWN : HOLD_LETDOWN) * DT;
+    float step = 2.0f * (float)v->gain[12] * (t.by_angle || t.hurries ? TURN_LETDOWN : HOLD_LETDOWN) * DT;
     float body = v->att->turn_rate * (v->common > 0.0f ? 1.0f : -1.0f);
 #if FW_LETDOWN_MOST
     step += 2.0f * letdown_extra(v, body) * DT;
@@ -897,7 +936,7 @@ static float bleed(const view_t *v)
 
 static void requests(const view_t *v)
 {
-    if (t.ask && !t.by_angle && !t.by_key && variant_turn() != 0u && variant_drive() != 0u && (t.arc != 0.0f || v->arcs_may)) { /* 3.1.0: an arc */
+    if (t.ask && (!t.by_angle || t.own) && !t.by_key && variant_turn() != 0u && variant_drive() != 0u && (t.arc != 0.0f || v->arcs_may)) { /* 3.1.0: an arc */
         t.ask = false;
         if (t.arc == 0.0f) { t.arc_cut = false; t.arc_asked = 0.0f; }
         t.arc_asked += t.ask_deg;
@@ -905,7 +944,7 @@ static void requests(const view_t *v)
         t.arc = clampf(t.arc + t.ask_deg, ARC_MOST);
         t.net += t.ask_deg;
     }
-    if (t.arc != 0.0f && (!v->arcs_may || t.by_angle || t.by_key)) { t.arc = 0.0f; t.arc_goes = false; } /* the drive is over (a wall, a stop, his stick): so is its arc */
+    if (t.arc != 0.0f && (!v->arcs_may || (t.by_angle && !t.own) || t.by_key)) { t.arc = 0.0f; t.arc_goes = false; } /* the drive is over (a wall, a stop, his stick): so is its arc */
     if (t.ask) {
         t.ask = false;
         /* A turn goes the way round it was asked; a half turn of the laws 1 to 3 may go the other way round, from 2.9.2 on, where that adds nothing up
@@ -939,7 +978,7 @@ static void requests(const view_t *v)
             if (!t.flight) { t.flight = true; t.rolling_turns = STEER_FLIGHT; }
             if (!t.floor) { t.floor = true; t.grip = fminf(t.grip, GRIP_FLIGHT); t.creep = fminf(t.creep, CREEP_FLIGHT); }
             t.rolled = false;
-            t.arc_way = (t.ask_deg > 0.0f ? 1.0f : -1.0f) * (t.rolling_turns < 0.0f ? 1.0f : -1.0f); /* rolling this way turns the body the way that is asked for */
+            t.arc_way = (t.ask_deg > 0.0f ? 1.0f : -1.0f) * turn_winds(); /* rolling this way turns the body the way that is asked for */
             if (drive_wall() != 0.0f) { t.arc_way = -drive_wall(); }                                 /* ... but away from a wall it has just felt */
         }
         control_event(EVENT_TURN_BEGUN, 10.0f * t.target, 10.0f * t.begun, 0.5f * v->common);
@@ -1510,11 +1549,44 @@ static bool readies(const view_t *v)
     return t.readying;
 }
 
+/* 3.1.2: one tick of a drive from variant 1 on: how much does rolling pull? (PULL_FLIGHT) */
+static void pull_ends(const view_t *v)
+{
+    if (t.pull_n > PULL_SKIPS + 20) {
+        t.pull_rose += t.pull_side * (v->common - t.pull_from + (v->att->turn_rate - t.pull_rate) / KZ);
+        t.pull_ticks = (uint16_t)(t.pull_ticks + t.pull_n - PULL_SKIPS);
+    }
+    t.pull_n = 0;
+}
+static void pull_step(const view_t *v, float rolls)
+{
+    const float side = rolls > 0.0f ? 1.0f : -1.0f;
+    if (t.arc != 0.0f || t.curve_rate != 0.0f || v->joy.drive_target == 0 || fabsf(rolls) < PULL_FULL || (t.pull_n > 0u && side != t.pull_side)
+        || (t.pull_n > PULL_SKIPS && fabsf(t.strayed) > PULL_OFF)) { pull_ends(v); return; }
+    t.pull_side = side;
+    if (t.pull_n < 60000u) { t.pull_n++; }
+    if (t.pull_n == PULL_SKIPS) { t.pull_from = v->common; t.pull_rate = v->att->turn_rate; }
+}
+static void pull_known(const view_t *v) /* the drive is over */
+{
+    pull_ends(v);
+    if (t.pull_ticks >= PULL_LEAST) {
+        const float seen = clampf(t.pull_rose / (DT * (float)t.pull_ticks), PULL_MOST);
+        t.pull += PULL_LEARNS * (seen - t.pull);
+        t.pull_seen = seen;
+        t.pull_tells = true;
+    }
+    t.pull_ticks = 0;
+    t.pull_rose = 0.0f;
+}
+
 float turn_step(const view_t *v)
 {
     const float heading = v->att->heading_deg, rate = v->att->turn_rate, lets_to = t.lets_to;
     float acc = 0.0f;
+    const bool ready_set = t.ready_set;
     t.lets_to = 0.0f; /* asked anew in every tick */
+    t.ready_set = t.hurries = false;
     if (v->running) { t.rolling += 0.0025f * (200.0f * fabsf(v->drive) - t.rolling); }
     t.drift += STILL_SHARE * (v->drive - t.drift);
     if (v->run_started) {
@@ -1596,12 +1668,16 @@ float turn_step(const view_t *v)
                 }
                 t.curve_rate = towards(t.curve_rate, steer, ARC_STEER_GAINS * DT);
                 float step = t.curve_rate * DT;
-                if (step * way >= left) { step = t.arc; t.arc = 0.0f; t.arc_rate = 0.0f; t.arc_goes = false; t.arc_whole = !t.arc_cut && fabsf(t.arc_asked) >= 180.0f; control_event(EVENT_TURN_ENDED, 10.0f * (heading - t.course - step), (float)REACHED, 0.0f); }
+                if (step * way >= left) { /* 3.1.2: the course ends here (flight 8: arcs of 90 went round by 97 to 120: the rate that was left took it on) */
+                    step = t.arc; t.arc = 0.0f; t.arc_ends = true; t.arc_rate = 0.0f; t.arc_goes = false; t.arc_whole = !t.arc_cut && fabsf(t.arc_asked) >= 180.0f; control_event(EVENT_TURN_ENDED, 10.0f * (heading - t.course - step), (float)REACHED, 0.0f); }
                 else { t.arc -= step; if (fabsf(t.arc) > ARC_MOST) { t.arc = way * ARC_MOST; } }
                 t.course += step;
             } else {
                 t.curve_rate = towards(t.curve_rate, curve ? (float)v->joy.turn * CURVE_RATE[dv] : 0.0f, (fabsf(t.curve_rate) > CURVE_RATE[dv] ? ARC_ENDS : CURVE_GAINS) * DT);
-                t.course += t.curve_rate * DT; /* 2.5.0: a curve takes the course with it */
+                if (curve) { t.arc_ends = false; }
+                float step = t.curve_rate * DT;
+                if (t.arc_ends) { step = 0.0f; if (t.curve_rate == 0.0f) { t.arc_ends = false; } } /* 3.1.2: an arc's own rate comes off, and the course stays */
+                t.course += step; /* 2.5.0: a curve takes the course with it */
             }
         }
         t.target = t.course + v->aim; /* 2.5.0: the course, and what brings the wheel back to its line (control.c) */
@@ -1612,21 +1688,22 @@ float turn_step(const view_t *v)
         /* How much rolling turns this robot is learned: what is still to be put right while it rolls says that it was too little, or too much. */
         if (dv == 0u) {
             t.rolling_turns = fminf(STEER_ROLLING_MOST, fmaxf(0.0f, t.rolling_turns - STEER_LEARN * DT * puts_right * rolls / (4.0f + rolls * rolls)));
-        } else if (t.curve_rate == 0.0f && fabsf(rolls) > STEER_LEARN_FROM && fastest < STEER_WHEEL - SPENT_ROOM) { /* slower, either way, and only while it rolls and the wheels can answer */
-            /* 2.5.0: a heading that swings wide says nothing about rolling (a wheel was at its limit, a wall, a hand): no more than STEER_SAYS of it is
-               taken, and the side stays the one both flights showed, forward winds A + B up. (In the room one robot in 96 had learned the other side in
-               0.4 s of such a swing; its next drive then ran its wheels to their limit unawares, and it fell.) */
-            t.rolling_turns = fminf(STEER_SIDE, fmaxf(-STEER_EITHER, t.rolling_turns - STEER_LEARNS * DT * clampf(puts_right, STEER_SAYS) * rolls / (4.0f + rolls * rolls)));
+        } else {
+            pull_step(v, rolls);
         }
-        float want = puts_right - t.rolling_turns * rolls;
+        const float pulls = t.pull * clampf(rolls / PULL_FULL, 1.0f); /* units/s2 of A + B rolling asks for just to go straight (3.1.2) */
+        float want = puts_right + (dv != 0u ? pulls : -t.rolling_turns * rolls);
         if (dv != 0u) { want -= t.grip * CURVE_COST * t.curve_rate / KZ; } /* what the rolling tyre takes for the curve */
         if (dv != 0u) { want -= (t.curve_rate - t.curve_was) / (DT * KZ); } /* 3.1.0: ... and the body, to turn faster or slower (an arc comes on at 300 deg/s2) */
         t.curve_was = t.curve_rate;
         t.plan = v->common;
         t.strayed = heading - t.target;
         const bool arcs = t.arc != 0.0f || fabsf(t.curve_rate) > CURVE_RATE[dv];
-        const float most = arcs ? ARC_WHEEL : dv == 3u ? LET_WHEEL : STEER_WHEEL;
-        if ((dv == 3u || arcs) && fastest > most - 2.0f && fabsf(t.strayed) > LET_GO) { /* the run that keeps its speed lets the heading go, and says so */
+        const float most = arcs ? ARC_WHEEL : STEER_WHEEL;
+        /* 3.1.2: only in an arc, and the drive then stops as one whose wheels are spent. (Until 3.1.1 driving law 3 let its heading go in a straight drive too,
+           from 60 a wheel on: flight 8's swerve, 126 deg to the left at half a metre a second, with A + B at 100.) */
+        if (arcs && fastest > most - 2.0f && fabsf(t.strayed) > LET_GO) {
+            t.spent = true;
             t.target = heading - (t.strayed > 0.0f ? LET_GO : -LET_GO);
             t.course = t.target - v->aim;
             t.strayed = heading - t.target;
@@ -1634,12 +1711,13 @@ float turn_step(const view_t *v)
         }
         /* The stride (1) and the run that holds its line (2) stop while their wheels can still pay for the stop: rolling on takes A + B further the
            way they go. (F7: a stride that began with its wheels used up spun round, 50 deg in a second, in 2 of 100 simulated drives.) */
-        const float takes = -t.rolling_turns * rolls;
-        if ((dv == 1u || dv == 2u) && !arcs && takes * v->common > 0.0f && fastest + 0.25f * fabsf(t.rolling_turns) * rolls * rolls / SPENT_BRAKES > STEER_WHEEL - SPENT_ROOM) { t.spent = true; }
+        /* 3.1.2: every law from 1 on, the sprint too; and by the time the stop takes, since the pull goes by time. */
+        const float brakes_at = dv == 3u ? SPENT_SPRINT : SPENT_BRAKES;
+        if (dv != 0u && !arcs && pulls * v->common > 0.0f && fastest + 0.5f * fabsf(pulls * rolls) / brakes_at + SPENT_RESERVE > STEER_WHEEL - SPENT_ROOM) { t.spent = true; }
         /* 2.5.0: and whichever way this robot's rolling takes them (one simulated robot's took them up both ways): a wheel at the limit that the
            heading still asks more of, for 0.1 s, is spent as well */
         t.asks_more = fastest > STEER_WHEEL - SPENT_ROOM && up * want > 0.0f ? (uint8_t)fminf(250.0f, (float)t.asks_more + 1.0f) : 0u;
-        if ((dv == 1u || dv == 2u) && !arcs && t.asks_more > SPENT_ASKS) { t.spent = true; }
+        if (dv != 0u && !arcs && t.asks_more > SPENT_ASKS) { t.spent = true; }
         t.full = dv != 0u && fastest > most - FULL_ROOM;
         float back = STEER_BACK * (most - fastest);
         if (dv == 3u && fastest < LET_MOST) { back = fmaxf(back, -(LET_DOWN + LET_MORE * fmaxf(0.0f, fastest - most - LET_OVER))); }
@@ -1647,11 +1725,13 @@ float turn_step(const view_t *v)
     }
     if (t.steering) { /* 2.5.0: the drive is over: the wheels stay as it left them (until 2.4.0 they were let down, and that turned the body) */
         t.steering = false;
+        if (variant_drive() != 0u) { pull_known(v); }
+        t.arc_ends = false;
         t.full = false;
         t.let_go = false;
         t.curve_rate = t.curve_was = t.arc_rate = 0.0f;
         t.arc_goes = false;
-        t.arc = 0.0f;
+        if (!v->arcs_may) { t.arc = 0.0f; } /* 3.1.2: the arc of a drive that waits to set out is still owed (it rolled out of the one before) */
         t.target = t.course;
         t.plan = v->common;
         if (!t.by_angle) { t.rest = clampf(v->common, KEEP_MOST); t.kept = true; }
@@ -1659,7 +1739,7 @@ float turn_step(const view_t *v)
     }
     if (!t.by_angle && !t.by_key) { /* 2.5.0: standing off its course for a while, calmly: a soft sweep of its own */
         const float off = t.course - heading;
-        const bool waits = t.phase == HOLDING && v->joy.released && (v->features & 2u) && fabsf(rate) < COURSE_CALM && fabsf(v->drive_calm) < COURSE_ROLLS && !v->busy;
+        const bool waits = t.phase == HOLDING && v->joy.released && (v->features & 2u) && fabsf(rate) < COURSE_CALM && fabsf(v->drive_calm) < COURSE_ROLLS && (!v->busy || (v->goes && v->drive_waits));
         if (t.again > 0) { t.again--; }
         /* counted up while it is so, down twice as fast while it is not: the wheel rocks and the gyro has its noise, and neither is to keep it waiting for ever */
         /* (not while the zero is calibrated: that wants a body at rest, and a sweep of the law's own ended every calibration of the model's M10) */
@@ -1710,6 +1790,11 @@ float turn_step(const view_t *v)
            (2.5.0's trim took them on to where the let-down begins, the let-down took them back by CALM_OVER, and so on for as long as the body
            stood 3 deg off: the sweep of the law's own never got its 0.4 s.) */
         else if (fast > TRIM_MOST && trim * up > 0.0f) { trim = 0.0f; }
+        if (ready_set && v->joy.released) { /* 3.1.2: a drive by distance wants its wheels just there, wound to the other side than it will wind them */
+            const float still = fminf(1.0f, fmaxf(READY_STILL, 1.0f - (fabsf(v->drive_calm) - STILL_FROM) / CALM_GO_SPAN));
+            trim = clampf(t.ready_at - t.rest, CALM_GO * still * DT);
+            t.calming = t.hurries = true;
+        }
         if (control_calibrating()) { trim = 0.0f; } /* 2.5.0: a calibration wants wheels that keep their speed (CT-15): the heading waits those seconds */
         /* A trim has KEEP_TRIMS of A + B to work with, as in a turn: 2 deg on a floor that lets the body creep. On one that holds the tyre fast it moves
            nothing, and without this bound it wound the wheels on to 44 each in 6 s for 2 deg that stayed (the host test's floor). */

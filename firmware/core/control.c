@@ -224,8 +224,17 @@ static const float DRIVE_TOP[DRIVE_VARIANTS] = {SPEED_TOP, DRIVE_FAST, DRIVE_FAS
 static const float DRIVE_UP[DRIVE_VARIANTS] = {DR_UP, 14.0f, 8.0f, SPRINT_UP}; /* counts a tick per s: 23 are reached after 3 s and half a metre */
 #define CURVE_SHARE       0.8f        /* of its speed in a curve */
 static float drive_top(void) { return DRIVE_TOP[variant_drive()]; }
-#define GOVERN_FROM       (drive_top() + 1.0f) /* counts a tick: a wheel faster than this slows its plan ... */
-#define GOVERN            2.0f        /* ... by so much of what it is beyond */
+#define GOVERN            2.0f        /* what a wheel has beyond the top speed and a count a tick more comes off its plan so many times over */
+/* 3.1.2 (F22): the speed does not run away. Flight 8 rolled 34 counts a tick on 4,000 PWM; its limit is 6,048. */
+#ifndef ARC_TOP
+#define ARC_TOP           31.0f       /* counts a tick, 0.41 m/s: the most in an arc */
+#endif
+#define ARC_SLOWEST       12.0f
+#define WORKS_EASES       10.0f       /* 1/s: the drive's command, smoothed over 0.1 s ... */
+#ifndef WORKS_FROM
+#define WORKS_FROM        4700.0f     /* PWM: ... beyond this it is short of what the balance may need ... */
+#endif
+#define WORKS_COUNT       150.0f      /* ... and each so many beyond count as a count a tick too fast */
 #define CURVE_LEAN        0.001356f   /* deg of lean into a curve for each count a tick and deg/s: v w / g, a count a tick being 0.0133 m/s */
 #define CURVE_LEAN_MOST   1.5f
 #define CURVE_LEANS       4.0f        /* deg/s: so fast the lean comes and goes */
@@ -598,6 +607,7 @@ static struct {
     float arc_lean;                /* 3.1.0: deg an arc's circle asks it to lean (the steering's target; curve_lean is the law's sideways) */
     float leans;                   /* 3.1.0: deg it leans sideways from where it balances, as of the tick before */
     float turns_calm;              /* 3.1.0: deg/s the body turns at, calmed (40 ms) */
+    float arc_speed, works;        /* 3.1.2: counts a tick an arc began to go round at; PWM the drive has needed for the last 0.1 s */
     float trim_room;               /* 3.1.0: deg the trim sideways may be: TRIM_MAX, ARC_TRIM in an arc */
     float took, flips;             /* 2.9.1: which way the gap was last crossed, and how often to and fro of late (RELAY_TICKS) */
     /* 3.0.0 (CT-38) */
@@ -914,6 +924,8 @@ static void come_home(view_t *v)
 #define GO_DEEP           70.0f
 #endif
 #ifndef GO_FACES_LET
+#define GO_FACES          5.0f
+#define GO_CREEPS         2.0f    /* counts a tick */
 #define GO_FACES_LET      8.0f    /* deg off its course, at most, with which a drive sets out after it let its wheels down */
 #endif
 #ifndef GO_OVER
@@ -931,6 +943,23 @@ static struct {
     bool let_down;                 /* 2.9.3: it let its wheels down before it set out: the body crept meanwhile, and it steers back as it rolls */
 } go;
 
+/* 3.1.2 (F22, flight 8's swerve): a drive by distance begins with A + B wound to the other side than its rolling will wind them. It knows how far it goes and
+   what a second of rolling costs (turn_pull()), so it begins with half of that on the other side, GO_AHEAD_MOST at most, and ends with half on this one. Less
+   than GO_AHEAD_OVER from there it sets out at once. The other side has room for GO_DEEP, as before. */
+#ifndef GO_AHEAD_MOST
+#define GO_AHEAD_MOST     25.0f       /* A + B */
+#endif
+#ifndef GO_AHEAD_OVER
+#define GO_AHEAD_OVER     15.0f
+#endif
+#define GO_AHEAD_NEAR     5.0f
+static bool go_winds(const view_t *v, float counts, bool begun, float *at)
+{
+    const float pulls = turn_pull() * go.way, side = pulls >= 0.0f ? 1.0f : -1.0f, has = v->common * side;
+    const float want = -fminf(GO_AHEAD_MOST, 0.5f * fabsf(pulls) * (1.5f + counts / (160.0f * drive_top())));
+    *at = side * (has > want ? want : -GO_DEEP);
+    return begun ? fabsf(v->common - *at) > GO_AHEAD_NEAR && (has > want || has < -GO_DEEP) : has > want + GO_AHEAD_OVER || has < -GO_DEEP - GO_OVER;
+}
 static float go_ready(const view_t *v) { return !GO_SIDES ? GO_READY : v->common * turn_winds() * go.way > 0.0f ? GO_WOUND : GO_DEEP; }
 
 bool control_go(int16_t quarters)
@@ -957,8 +986,10 @@ static void go_step(view_t *v)
         } else if (!c.bumped) { /* it stands. Its reaction wheels were spent: it goes on once they are let down, as on the way home; a wall: the order is over */
             if (c.spent && c.rolled == 0 && !go.lets) { go.lets = true; go.let_ticks = 0; }
             if (go.lets) {
-                if (fabsf(v->common) > go_ready(v)) { turn_calm_to(go_ready(v)); }
-                if (++go.let_ticks > GO_LETS || (go.let_ticks > GO_LETS_LEAST && !turn_calms())) {
+                float at;
+                const bool winds = GO_SIDES ? go_winds(v, fmaxf(0.0f, go.left), true, &at) : fabsf(v->common) > go_ready(v);
+                if (winds) { if (GO_SIDES) { turn_ready_at(at); } else { turn_calm_to(go_ready(v)); } }
+                if (++go.let_ticks > GO_LETS || (go.let_ticks > GO_LETS_LEAST && !(GO_SIDES ? winds : turn_calms()))) {
                     go.lets = false;
                     go.let_ticks = 0;
                     if (++go.tries < GO_TRIES) { go.stopped = false; } else { go.on = false; }
@@ -972,17 +1003,20 @@ static void go_step(view_t *v)
     float ps, pc;
     fw_sincos(turn_course() - h.faces, &ps, &pc);
     if (!go.begun) {
-        if (c.speed != 0.0f && !c.stepping) { return; } /* it rolls out first */
+        if (fabsf(c.speed) > GO_CREEPS && !c.stepping) { return; } /* it rolls out first (3.1.2: the last of a step back to its place is no reason to wait: it took a second) */
         /* 2.7.0: ... and sets out with wheels that have room: a half turn leaves 60 to 90 of A + B in them, and a drive that began so was cut short
            by spent wheels within two seconds, went on, was cut again (simulated: 1 robot in 24 lost a metre along the floor in six laps) */
-        if (go.let_ticks < GO_LETS && (fabsf(v->common) > go_ready(v) + GO_OVER || (go.let_ticks > 0u && turn_calms()))) {
-            turn_calm_to(go_ready(v));
+        float at = 0.0f;
+        if (go.let_ticks < GO_LETS && (GO_SIDES ? go_winds(v, go.far, go.let_ticks > 0u, &at) : fabsf(v->common) > go_ready(v) + GO_OVER || (go.let_ticks > 0u && turn_calms()))) {
+            if (GO_SIDES) { turn_ready_at(at); } else { turn_calm_to(go_ready(v)); }
             go.let_ticks++;
             go.let_down = true;
             return;
         }
         go.let_ticks = 0;
-        const bool off = fabsf(wrapped(turn_course() - v->att->heading_deg)) > DRIVE_FACES || (control_turning() && !turn_own());
+        /* 3.1.2: a few degrees off are steered back as it rolls. (Flight 8: 2.4 deg off after a half turn it waited 2.5 s for a sweep of the law's own that could not
+           come, since this order counts as the drive being busy; from further off that sweep does come now: control_turn.c, drive_waits.) */
+        const bool off = fabsf(wrapped(turn_course() - v->att->heading_deg)) > GO_FACES || (control_turning() && !turn_own());
         /* 2.9.3: ... but not after a let-down of its own: letting A + B down turns the body by what the tyre creeps, winding them up again to face the
            course undoes it, and a sweep back costs a second. It sets out, and steers there in its first hand's breadth (simulated: 80 units let down, 9 deg
            off, 2.5 s of waiting and a sweep, with 2.9.2's rule). */
@@ -1045,7 +1079,7 @@ void control_variants(uint8_t *turn_variant, uint8_t *drive_variant) { *turn_var
 bool control_choose(uint8_t turn_variant, uint8_t drive_variant)
 {
     if (turn_variant >= TURN_VARIANTS || drive_variant >= DRIVE_VARIANTS) { return false; }
-    if ((control_turning() && !turn_own()) || (c.speed != 0.0f && !c.stepping) || c.rock_on || c.bumped || h.stage != HOME_NOT || go.on) { return false; } /* only standing, between two moves */
+    if ((control_turning() && !turn_own()) || (fabsf(c.speed) > GO_CREEPS && !c.stepping) || c.rock_on || c.bumped || h.stage != HOME_NOT || go.on) { return false; } /* only standing, between two moves */
     const uint8_t before = variant.turn;
     variant.turn = turn_variant;
     variant.drive = drive_variant;
@@ -1475,16 +1509,23 @@ static float other_goal(const view_t *v, float goal, float *up)
 {
     const uint8_t dv = variant.drive;
     if (dv != 0u && v->joy.drive_target != 0) {
-        const float top = drive_top() * (v->joy.turn != 0 ? CURVE_SHARE : 1.0f), may = dv == 3u ? 1.0f : c.may; /* 3 keeps its speed, whatever the heading does */
+        /* 3 keeps its speed until the heading strays (3.1.2: until 3.1.1 whatever the heading did) */
+        const float may = dv == 3u ? fminf(1.0f, fmaxf(0.4f, 1.0f - (turn_strayed() - DR_STRAY) / (2.0f * DR_STRAYS))) : c.may;
+        /* 3.1.2 (flight 8, run 5: a fall in a circle at 0.6 m/s with the command at its limit). In an arc the sprint has ARC_TOP, and an arc that goes round keeps the speed
+           it began with: the plan gets no faster in it. And at any time a command that is near its limit for a while takes the plan down, so that the balance has the rest. */
+        if (!turn_arc_goes()) { c.arc_speed = 0.0f; }
+        else if (c.arc_speed == 0.0f) { c.arc_speed = fmaxf(ARC_SLOWEST, fmaxf(fabsf(c.speed), fabsf(v->drive_calm))); }
+        const float top = fminf(drive_top() * (v->joy.turn != 0 ? CURVE_SHARE : 1.0f), !control_arcs() ? 1000.0f : c.arc_speed > 0.0f ? fminf(ARC_TOP, c.arc_speed) : ARC_TOP);
         /* The wheel runs ahead of its plan when the body needs it, and SF-5 ends the run at 25 counts a tick for half a second: what the wheel
            has beyond GOVERN_FROM comes off the plan, twice over. */
-        const float beyond = fmaxf(0.0f, fabsf(v->drive_calm) - GOVERN_FROM);
+        c.works += WORKS_EASES * DT * (fabsf(c.drive) - c.works);
+        const float beyond = fmaxf(fmaxf(0.0f, fabsf(v->drive_calm) - (fminf(top, drive_top()) + 1.0f)), (c.works - WORKS_FROM) / WORKS_COUNT);
         goal = (v->joy.drive_target > 0 ? 1.0f : -1.0f) * fmaxf(DR_SLOW, DR_SLOW + (top - DR_SLOW) * may - GOVERN * beyond);
         *up = DRIVE_UP[dv];
         if (turn_readies()) { goal = 0.0f; } /* the reaction wheels are let down first */
     }
     /* (Only with the stick held: released, the plan stops anyway, and this rule set and cleared itself in every tick of the roll-out, a note each.) */
-    if ((dv == 1u || dv == 2u) && !c.bumped && v->joy.drive_target != 0 && turn_spent() && fabsf(c.speed) > BUMP_FROM) { /* its wheels are spent: it stops here, on its line */
+    if (dv != 0u && !c.bumped && v->joy.drive_target != 0 && turn_spent() && fabsf(c.speed) > BUMP_FROM) { /* its wheels are spent: it stops here, on its line */
         c.bumped = true;
         c.spent = true;
         c.retreat = 0.0f;
@@ -1629,7 +1670,7 @@ static void feel_wall(const view_t *v, float friction, float lean)
 }
 
 #ifdef FW_SIM_DEBUG
-float control_debug[16];
+float control_debug[20];
 #endif
 #ifndef PLAN_AHEAD
 #define PLAN_AHEAD        0.3f        /* share of its own speed a plan may be ahead of the wheel and still get faster (a wall is felt from 0.4: BUMP_SLOW) ... */
@@ -1676,20 +1717,23 @@ float control_debug[16];
    a tick: the wheel never comes to rest in its friction. **The simple law**: the law's own push, with rolling friction and the motor's strength as ever,
    and as much again up to SIMPLE_MORE; no kick, no push that grows, no take-up of the belt. The chief of staff's test on 3.1.0 (tight belt, 20 robots):
    jagged standing seconds 43 % as it was, 34 with the hum, 18 simple, 19 with both; quarter turns clean 76, 80, 76, 70 %. In drives the simple law
-   halted on the way in 62 of 100 (30): so both hold only while the plan's speed is nothing, on a taut belt, out of the hand and away from a wall. */
+   halted on the way in 62 of 100 (30): so both hold only while the plan's speed is nothing, on a taut belt, out of the hand and away from a wall.
+   3.1.2 (F22, flight 8: "smooth as flight 6"): the firm hold was on from a turn's order to its end, and it hopped wherever the body did not sweep: jagged
+   standing seconds 18 of 30 while the wheels wound up and 23 of 40 while they were let down, 8 of 43 in the sweep. So `turn` 0 is firm only in the sweep
+   itself; set 3 stays as flight 7 flew it (1: from the order to the end). The lab on the robot chose set 1: it is the firmware's own after switch-on. */
 typedef struct {
     float place, near;   /* standing: times gain 8 beyond `near` counts from its place */
     float speed;         /* standing: times gain 7 */
     float kick;          /* standing: the most a kick may be, of gain 9 */
     bool  grows;         /* standing: a push at a wheel that stands grows (STUCK_GROWS, KICK_UP) when the body leans or tips, as in a turn */
-    uint8_t turn;        /* the firm hold of 3.0.0: 0 in a turn, from its order to its end; 2 never */
+    uint8_t turn;        /* the firm hold of 3.0.0: 0 while the body sweeps (3.1.2); 1 from a turn's order to its end; 2 never */
     bool  hum, simple;   /* 3.1.1: see above */
 } hold_t;
 static const hold_t HOLDS[HOLD_SETS] = {
-    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, false},              /* 0: the quiet stand of 2.9.4, firm in a turn */
+    {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, false},              /* 0: the quiet stand of 2.9.4, firm in a sweep */
     {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, true, false},               /* 1: ... with the hum */
     {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 2, false, false},              /* 2: 2.9.4 throughout */
-    {PLACE_FIRM, PLACE_NEAR, SPEED_FIRMER, KICK_MOST, true, 0, false, false}, /* 3: 3.0.0 as flown on flight 7 */
+    {PLACE_FIRM, PLACE_NEAR, SPEED_FIRMER, KICK_MOST, true, 1, false, false}, /* 3: 3.0.0 as flown on flight 7 */
     {2.5f, 2.0f * PLACE_NEAR, 1.0f, 1.6f, false, 0, false, false},       /* 4: half as firm, from 4 mm on */
     {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, false, true},               /* 5: the simple law, with the holds of set 0 */
     {1.0f, PLACE_NEAR, 1.0f, 1.6f, false, 0, true, true},                /* 6: ... with the hum */
@@ -1699,7 +1743,7 @@ static const hold_t HOLDS[HOLD_SETS] = {
 #define SIMPLE_MORE       300.0f      /* PWM */
 #define HOLD_EASES        10.0f       /* a second: so fast the hold on the place changes (5 to 1 in 0.4 s) */
 #ifndef HOLD_FIRST
-#define HOLD_FIRST        0u          /* the set after switch-on, and until the lab or the app chooses another */
+#define HOLD_FIRST        1u          /* the set after switch-on, and until the lab or the app chooses another */
 #endif
 static struct { uint8_t set; float place, near, speed; bool told, up; float hum; } grip; /* (up, hum: the hum's side, and what it adds in this tick) */
 
@@ -1728,7 +1772,7 @@ static void balance_front_to_back(const control_in_t *in, const view_t *v, contr
     const float limit = (float)DRIVE_CMD_MAX * 0.001f * (float)in->sup->authority_permille;
     const bool moving = c.speed != 0.0f;
     const hold_t *hs = &HOLDS[grip.set];
-    const bool firm_turn = hs->turn == 0u && control_turning();
+    const bool firm_turn = hs->turn == 0u ? turn_sweeps() : hs->turn == 1u && control_turning();
     const float told = 0.1f * (float)v->belt[BELT_SLACK], step = (float)v->belt[BELT_STEP];
     if (!learnt.known || told != learnt.told) { learnt.told = learnt.slack = told; learnt.known = true; } /* 3.0.0: page 6 is where the learning begins */
     const float slack = learnt.slack;
@@ -1987,6 +2031,8 @@ void control_step(const control_in_t *in, control_out_t *out)
     v.drive = (float)in->enc_drive;
     v.running = in->sup->mode == MODE_RUNNING;
     v.run_started = in->sup->run_started;
+    v.starts = in->sup->motors_on;
+    v.found_cd = in->sup->balance_cd;
     v.joy = joy_map(in->sup->direction_active ? in->sup->direction_angle : JOY_RELEASED_ANGLE);
     v.features = set->features;
     v.gain = set->gain;
@@ -2055,10 +2101,12 @@ void control_step(const control_in_t *in, control_out_t *out)
         if ((v.joy.drive_target != 0 && !c.bumped) || (fabsf(c.speed) > ROLLS_PLAN && !c.stepping)) { c.rolled = 1; }
         v.aim = h.aim;
         v.rolls = c.rolled > 0;
-        v.arcs_may = drive_by_distance() && go.way > 0.0f && !c.bumped; /* 3.1.0: forward only; an arc that is asked for before the wheel rolls goes round as it comes to roll */
+        /* 3.1.0: forward only; an arc that is asked for before the wheel rolls goes round as it comes to roll. 3.1.2: also while the drive still waits to set out
+           (flight 8: asked 0.7 s after the drive, before it had begun, the arc was taken for a turn on the spot, in 2 runs of 10) */
+        v.arcs_may = go.on && !go.stopped && go.way > 0.0f && !c.bumped;
         v.arc_late = drive_arc_late();
         attitude_curves(v.rolls); /* a drive that is planned: the wheel is on the floor, and what it rolls round pushes the body sideways */
-        v.top = drive_top();
+        v.top = control_arcs() ? fminf(drive_top(), ARC_TOP) : drive_top();
         v.lean = c.leans;
         v.lean_asked = c.arc_lean;
         common_acc = turn_step(&v);
@@ -2116,12 +2164,14 @@ void control_step(const control_in_t *in, control_out_t *out)
     out->box.plan_speed_q = (int16_t)fw_round(clampf(4.0f * c.speed, 127.0f));
 #ifdef FW_SIM_DEBUG
     control_debug[12] = (float)out->box.phase; control_debug[13] = v.common; control_debug[14] = in->att->heading_deg; control_debug[15] = v.opposed;
+    control_debug[16] = c.speed; control_debug[17] = (float)go.let_ticks; control_debug[18] = (float)(go.on ? 1 : 0) + (go.begun ? 2.0f : 0.0f) + (go.stopped ? 4.0f : 0.0f); control_debug[19] = common_acc;
 #endif
     if (c.in_hand && in->sup->held_stage != SF_STAGE_IN_HAND && in->sup->motors_on) { out->box.moment = BB_KIND_CATCH; } /* he let go: the catch */
     c.in_hand = in->sup->held_stage == SF_STAGE_IN_HAND;
     if (c.moment != 0u) { out->box.moment = c.moment; out->box.moment_sub = variant.drive; }
     if (c.note != 0u) { out->box.note = c.note; out->box.note_a = (int16_t)fw_round(clampf(c.note_a, 32000.0f)); out->box.note_b = (int16_t)fw_round(clampf(c.note_b, 32000.0f)); }
     else if (variant.told) { out->box.note = NOTE_VARIANTS; variant.told = false; }
+    else if (turn_pull_note(&out->box.note, &out->box.note_a, &out->box.note_b)) { } /* 3.1.2: what the last drive showed of the pull */
     else if (lab_note(&out->box.note, &out->box.note_a, &out->box.note_b)) { } /* 3.1.0: what the lab measured, slot by slot, and what it keeps */
     else if (grip.told) { grip.told = false; out->box.note = NOTE_HOLD; out->box.note_a = grip.set; out->box.note_b = 0; }
     else if (scale_owed && in->sup->motors_on) { /* 2.9.3, CT-33: what scale this run is flown with */

@@ -154,7 +154,8 @@ void fw_tick(const fw_tick_in_t *in, fw_tick_out_t *out)
     memset(&sin, 0, sizeof sin);
     sin.s.roll_cd = att.roll_cd;
     sin.s.pitch_cd = att.pitch_cd;
-    sin.s.zero_roll_cd = set->zero_roll_cd;
+    sin.s.stored_roll_cd = set->zero_roll_cd;
+    sin.s.zero_roll_cd = control_balances_at(); /* 3.1.2: where it balanced last; after switch-on the stored zero */
     sin.s.zero_pitch_cd = set->zero_pitch_cd;
     sin.s.fly_a = (int16_t)(in->enc_fly_a / FLY_COUNTS_PER_UNIT); /* cut towards 0, as in the data pack */
     sin.s.fly_b = (int16_t)(in->enc_fly_b / FLY_COUNTS_PER_UNIT);

@@ -37,6 +37,7 @@ static void fresh(uint16_t share)
     settings_init();
     CHECK(settings_set_gain(9, 0)); /* no kicks */
     control_init();
+    CHECK(control_hold_choose(0)); /* without the hum, which goes to and fro beside the law's command (test_control.c has it) */
     sup.mode = MODE_RUNNING;
     sup.motors_on = true;
     sup.authority_permille = share;

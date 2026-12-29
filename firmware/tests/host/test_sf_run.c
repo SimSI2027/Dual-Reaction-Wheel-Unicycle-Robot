@@ -19,6 +19,7 @@ static void calm(void)
     in = z;
     in.roll_cd = 300;
     in.pitch_cd = 100;
+    in.stored_roll_cd = 300;
     in.zero_roll_cd = 300;
     in.zero_pitch_cd = 100;
     in.battery_mv = 24000;
@@ -358,9 +359,9 @@ static void test_held_start(void)
         CHECK_EQ(step(), REASON_NONE);
         CHECK_EQ(run.stage, SF_STAGE_FREE);
     }
-    for (int which = 0; which <= 3; which++) {  /* not tried: 1.5 deg off, a wheel at three quarters of its bound, or 2 deg off front to back */
+    for (int which = 0; which <= 3; which++) {  /* not tried: 6 deg off (3.1.2: 1.5 beyond where it may balance), a wheel at three quarters of its bound, or 2 deg off front to back */
         calm();
-        if (which == 0) { in.roll_cd = 300 + HELD_OFF_CD; }
+        if (which == 0) { in.roll_cd = 300 + BALANCE_REACH_CD + HELD_OFF_CD; }
         if (which == 3) { in.pitch_cd = (int16_t)(in.pitch_cd + HELD_TRY_PITCH_CD); }
         sf_run_begin(&run, in.roll_cd, in.pitch_cd);
         in.fly_a = HELD_OPPOSED_X2 / 2; CHECK_EQ(step(), REASON_NONE);
@@ -398,8 +399,11 @@ static void test_held_start(void)
         CHECK_EQ(steps(100, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND);
         held_then_step(40, 0, way * fall);                                        /* two ticks only */
         CHECK_EQ(steps(HELD_FALLS_TICKS - 1, 0), 0); in.roll_cd -= way; CHECK_EQ(steps(100, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND);
-        held_then_step(40, -way * 200, way * fall);                               /* towards the zero: no fall, however fast */
-        CHECK_EQ(steps(100, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND);
+        held_then_step(40, -way * 200, way * (fall - 1));                         /* towards the zero, slowly: his hands */
+        CHECK_EQ(steps(100, 0), 0); CHECK_EQ(run.stage, SF_STAGE_IN_HAND); CHECK_EQ(sf_run_balance_cd(&run), 0);
+        /* 3.1.2: towards the zero as fast as a body falls: it balances beyond where it is, on the other side; 4.5 deg from the stored zero at most */
+        held_then_step(40, -way * 200, way * fall);
+        CHECK_EQ(steps(HELD_FALLS_TICKS, 0), 0); CHECK_EQ(run.stage, SF_STAGE_FREE); CHECK_EQ(sf_run_balance_cd(&run), -way * BALANCE_REACH_CD);
         held_then_step(40, 0, 0);                                                 /* front to back */
         in.pitch_cd += way * fall; CHECK_EQ(steps(HELD_FALLS_TICKS, 0), 0); CHECK_EQ(run.stage, SF_STAGE_FREE);
         /* hands that move it as fast, but steadily: 12 deg/s reached over 0.4 s gains 1.2 deg/s in 40 ms */
@@ -408,9 +412,17 @@ static void test_held_start(void)
         CHECK_EQ(run.stage, SF_STAGE_IN_HAND);
     }
 
+    /* 3.1.2: held quietly 3 deg from the zero while the law gave way to there: after 1.5 s it is tried, as one that balances there; it runs, and SF-1 goes by that */
+    calm(); in.roll_cd = 600; sf_run_begin(&run, in.roll_cd, in.pitch_cd);
+    in.fly_a = HELD_OPPOSED_X2 / 2; CHECK_EQ(step(), REASON_NONE);
+    in.fly_a = 0;
+    CHECK_EQ(steps(SOFT_RAMP_TICKS + HELD_TRY_TICKS + HELD_GOOD_TICKS, 0), 0); CHECK_EQ(run.phase, SF_PHASE_RUNNING); CHECK_EQ(sf_run_balance_cd(&run), 300);
+    in.zero_roll_cd = 300 - SF1_TILT_CD; CHECK_EQ(steps(100, 0), 0);
+    in.zero_roll_cd--; why = REASON_NONE; CHECK_EQ(steps(SF1_TICKS, &why), SF1_TICKS); CHECK_EQ(why, REASON_TILT);
+
     /* Caught and upright, within 1.5 deg for 0.3 s: it runs. */
     held_then_step(40, 0, fall); CHECK_EQ(steps(HELD_FALLS_TICKS, 0), 0);
-    in.roll_cd = 300 + HELD_OFF_CD - 1;
+    in.roll_cd = 300 + sf_run_balance_cd(&run) + HELD_OFF_CD - 1; /* (a fall as sharp as this one is one far from its balance point) */
     CHECK_EQ(steps(HELD_GOOD_TICKS - 1, 0), 0); CHECK_EQ(run.phase, SF_PHASE_STARTING);
     CHECK_EQ(step(), REASON_NONE); CHECK_EQ(run.phase, SF_PHASE_RUNNING);
     CHECK(!sf_run_opposed_bounded(&run)); CHECK_EQ(sf_run_stage(&run), SF_STAGE_FREE);
@@ -418,7 +430,7 @@ static void test_held_start(void)
     in.fly_a = 110; in.fly_b = -110; CHECK_EQ(steps(SF3_LONG_TICKS - 1, 0), 0);
     why = REASON_NONE; CHECK_EQ(steps(5, &why), 1); CHECK_EQ(why, REASON_FLY_SPEED);
     held_then_step(40, 0, fall); CHECK_EQ(steps(HELD_FALLS_TICKS, 0), 0);         /* 1.5 deg off is not upright; then the 10 s end it */
-    in.roll_cd = 300 + HELD_OFF_CD;
+    in.roll_cd = 300 + sf_run_balance_cd(&run) + HELD_OFF_CD;
     CHECK_EQ(steps(HELD_MOST_TICKS - 40 - HELD_FALLS_TICKS, 0), 0); CHECK_EQ(run.phase, SF_PHASE_STARTING);
     why = REASON_NONE; CHECK_EQ(steps(1, &why), 1); CHECK_EQ(why, REASON_HELD);
 
@@ -439,9 +451,11 @@ static void test_held_start(void)
     /* near the zero gravity is weak: 40 of A - B with less than 0.4 deg of motion is hands there, further out it is not */
     for (int far = 0; far <= 1; far++) {
         const int off = far ? HELD_OFF_CD + 46 : HELD_OFF_CD - 1;
-        held_then_step(40, off - fall, fall); CHECK_EQ(steps(HELD_FALLS_TICKS + HELD_PAST, 0), 0);
+        held_then_step(40, off - fall, fall); CHECK_EQ(steps(HELD_FALLS_TICKS, 0), 0);
+        const int from = 300 + sf_run_balance_cd(&run) + off; /* 3.1.2: from where that fall says it balances */
+        in.roll_cd = from; CHECK_EQ(steps(HELD_PAST, 0), 0);
         for (int k = 1; k <= HELD_LOOK_TICKS + HELD_BACK_TICKS; k++) {
-            in.fly_a = (int16_t)(W + 2 * k); in.roll_cd = 300 + off - 7 * k / 4;  /* it moves at 3.5 deg/s: 0.35 deg in 0.1 s */
+            in.fly_a = (int16_t)(W + 2 * k); in.roll_cd = from - 7 * k / 4;  /* it moves at 3.5 deg/s: 0.35 deg in 0.1 s */
             CHECK_EQ(step(), REASON_NONE);
         }
         CHECK_EQ(run.stage, far ? SF_STAGE_FREE : SF_STAGE_IN_HAND);

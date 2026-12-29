@@ -34,6 +34,8 @@ typedef struct {
     bool  rolls;            /* a drive, or just after one: the heading is steered (control_turn.c) */
     bool  running;          /* the soft start is over */
     bool  run_started;      /* first tick of a run */
+    bool  starts;           /* 3.1.2: the motors are on */
+    int16_t found_cd;       /* 3.1.2: 0.01 deg from where it was believed to balance sideways: what the start has found */
     bool  in_hand;          /* 2.5.0: the start's first stage: he still holds it */
     bool  busy;             /* 2.5.0: the drive is at something of its own: back from a wall, the last centimetres to its place, the way home */
     bool  retreats;         /* 2.5.0: it rolls back from a wall it felt: a turn waits until it stands (it would roll back the way it then faces) */
@@ -61,12 +63,16 @@ void  turn_abort(const view_t *v);      /* the motors went off */
 bool  turn_held(float *turned, float *left); /* 2.7.0: once after a sweep that something held (a touch from the side): deg it had turned, deg still to go */
 float turn_strayed(void);               /* deg the heading is off while the wheels steer in a drive */
 bool  turn_firm(void);                  /* a burst: what it asks of A + B is worth reversing a motor for */
+bool  turn_sweeps(void);                /* 3.1.2: the body sweeps round, or the sweep's push eases off */
 bool  turn_full(void);                  /* 2.3.0: a fast drive has its wheels as fast as it may wind them: a motor is reversed for 5 units/s2 */
 bool  turn_lets_down(void);             /* after a burst the wheels are let down: both turn the same way then */
 void  turn_told(control_told_t *out);   /* its part of what a recording is told */
 float turn_rolls(void);                 /* 2.3.0: counts a tick the turn wants the drive wheel to roll at meanwhile (variant 2); 0: it does not */
 bool  turn_own(void);                   /* 2.5.0: the turn under way is the law's own, back onto the course: no command waits for it */
 void  turn_course_by(float deg);        /* 2.5.0: the course moves by so much with no turn made for it: the drive that begins now steers there */
+void  turn_ready_at(float at);          /* 3.1.2: standing, in this tick: bring the reaction wheels to just this of A + B */
+float turn_pull(void);                  /* 3.1.2: units/s2 of A + B rolling forward winds them up by; positive: it pulls to the left */
+bool  turn_pull_note(uint8_t *what, int16_t *a, int16_t *b); /* ... what a drive showed of it, once after it */
 void  turn_calm_to(float to);          /* 2.7.0: standing, in this tick: let the reaction wheels down to this of A + B, either way */
 bool  turn_calms(void);                 /* 2.5.0: standing, the reaction wheels are being brought to where the next drive has most of them */
 void  turn_expects(float way);          /* 2.5.0: the next drive will be forward (+1) or backward (-1) */

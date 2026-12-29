@@ -47,6 +47,7 @@ typedef struct {
     uint16_t  authority_permille; /* soft-start share of full authority (CT-13) */
     bool      opposed_bounded;    /* it may be in the hand (CT-13): hold the wheels' speeds within the bounds */
     int16_t   opposed_bound;      /* that bound for |A - B| */
+    int16_t   balance_cd;         /* 3.1.2: where the start found it to balance sideways, 0.01 deg from where it was believed to */
     uint8_t   held_stage;         /* sf_stage_t: in the hand the law follows where it is held; free, it brings the body upright */
     bool      direction_active;   /* a joystick direction is held (PR-10) */
     uint16_t  direction_angle;

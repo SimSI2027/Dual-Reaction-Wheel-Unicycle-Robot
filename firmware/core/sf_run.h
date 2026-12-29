@@ -15,6 +15,7 @@
 /* What one tick sees. Commands are the ones last written to the outputs. */
 typedef struct {
     int32_t  roll_cd, pitch_cd;        /* attitude, 0.01 deg */
+    int32_t  stored_roll_cd;              /* 3.1.2: the stored zero sideways; zero_roll_cd is where it balanced last, within BALANCE_REACH_CD of it */
     int32_t  zero_roll_cd, zero_pitch_cd; /* the zeros in use */
     int16_t  fly_a, fly_b;             /* flywheel units */
     int16_t  drive;                    /* drive units */
@@ -64,6 +65,7 @@ typedef struct {
     uint8_t  stage;                    /* sf_stage_t */
     bool     felt;                     /* hands were felt in a catch */
     bool     gave_way;                 /* in the hand a wheel has been at half its bound: the law's target is where hands hold it */
+    int32_t  balance_cd;               /* 3.1.2: where it balances sideways, from the zero it was started with: 0 until the catch shows another */
     bool     last_try;                 /* the one try before the start is given up has been made */
 } sf_run_t;
 
@@ -85,6 +87,8 @@ bool sf_run_opposed_bounded(const sf_run_t *s);
 int16_t sf_run_opposed_bound(const sf_run_t *s);
 /* CT-13: what the law does about where the body is held. Running: SF_STAGE_FREE. */
 sf_stage_t sf_run_stage(const sf_run_t *s);
+/* 3.1.2: where the start found it to balance sideways, 0.01 deg from in->zero_roll_cd; 0: where it was believed to. */
+int16_t sf_run_balance_cd(const sf_run_t *s);
 
 /* Smallest signed difference of two angles on the full circle, 0.01 deg. */
 int32_t angle_diff_cd(int32_t a, int32_t b);

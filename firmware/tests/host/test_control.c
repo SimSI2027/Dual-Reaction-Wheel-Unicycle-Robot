@@ -85,6 +85,8 @@ static void limits(void)
     for (int round = 0; round < 40; round++) {
         fresh();
         motors(MODE_RUNNING);
+        const int hum = (round & 1) != 0 ? 2 * DRIVE_CMD_MAX : 0; /* set 1, the firmware's own from 3.1.2 on: while the wheel hums its command may change by any amount a tick (3.1.1) */
+        CHECK(control_hold_choose(hum != 0 ? 1 : 0));
         int32_t a = 0, b = 0, d = 0;
         float size = round < 20 ? 3.0f : 60.0f;
         for (int k = 0; k < 2000; k++) {
@@ -103,7 +105,7 @@ static void limits(void)
             sup.direction_angle = (uint16_t)(k % 360);
             tick();
             CHECK(abs(out.fly_a) <= FLY_CMD_MAX && abs(out.fly_b) <= FLY_CMD_MAX && abs(out.drive) <= DRIVE_CMD_MAX);
-            CHECK(abs(out.fly_a - a) <= 801 && abs(out.fly_b - b) <= 801 && abs(out.drive - d) <= 1001);
+            CHECK(abs(out.fly_a - a) <= 801 && abs(out.fly_b - b) <= 801 && abs(out.drive - d) <= 1001 + hum);
             a = out.fly_a;
             b = out.fly_b;
             d = out.drive;
@@ -641,9 +643,11 @@ static void balance_point(void)
     tick();
     CHECK(fabsf(zero_roll_target() - 4.8f) < 0.01f);
 
-    att.roll_deg = 5.5f; /* beyond 1.5 deg from the zeros */
+    att.roll_deg = 5.5f; /* 2.5 deg from the stored zero: with a weight on one side it balances there (3.1.2: up to 4.5 deg; until then 1.5) */
     ticks(20000);
-    CHECK(out.balance_roll_cd == 450 && zero_roll_target() <= 4.5f);
+    CHECK(abs(out.balance_roll_cd - 550) <= 2 && fabsf(zero_roll_target() - 5.5f) < 0.05f);
+    for (int k = 0; k < 40; k++) { att.roll_deg = 5.5f + 0.1f * (float)k; ticks(2000); }
+    CHECK(out.balance_roll_cd == 750 && zero_roll_target() <= 7.5f); /* ... and no further */
 
     motors(MODE_OFF); /* new zeros are a new start */
     CHECK(settings_set_zeros(250, 50));
@@ -783,7 +787,7 @@ static void rolls(int n) { for (int k = 0; k < n; k++) { roll_tick(); } }
 static void f20_sets_lab_arc_sprint(void)
 {
     fresh();
-    CHECK_EQ(control_hold(), 0);                 /* after switch-on: the quiet stand, firm in a turn */
+    CHECK_EQ(control_hold(), 1);                 /* after switch-on: the lab's winner on the robot, the quiet stand with the hum (3.1.2) */
     CHECK(!control_hold_choose(HOLD_SETS));      /* there are seven */
     CHECK(control_hold_choose(3)); CHECK_EQ(control_hold(), 3);
     CHECK(control_hold_choose(0));
@@ -883,6 +887,7 @@ static void f21_hum_and_simple(void)
 static void f20_arc_and_sprint(void)
 {
     fresh();
+    in.enc_fly_a = in.enc_fly_b = -240; /* A + B 24 to the side that rolling unwinds: a drive needs no wait for its wheels (3.1.2) */
     rolled_rest = 0;
     motors(MODE_RUNNING);
     ticks(400);
@@ -895,7 +900,7 @@ static void f20_arc_and_sprint(void)
     CHECK(out.flags & FLAG_TURNING);
     int fastest = 0;
     for (int k = 0; k < 500; k++) { roll_tick(); fastest = out.box.plan_speed_q > fastest ? out.box.plan_speed_q : fastest; }
-    CHECK_EQ(fastest, 127);                      /* the sprint plans 38 counts a tick (0.5 m/s): more than the black box's byte holds (31.75) */
+    CHECK(fastest > 4 * 20 && fastest <= 4 * 31); /* 3.1.2: in an arc even the sprint plans 31 counts a tick at most (0.41 m/s), and what it had as the arc began */
     CHECK(control_turn_end());                   /* 11 ends an arc where it is ... */
     rolls(2);
     CHECK(!control_arcs());
@@ -909,6 +914,7 @@ static void f20_arc_and_sprint(void)
 static void lost_link_stops(void)
 {
     fresh();
+    in.enc_fly_a = in.enc_fly_b = -240; /* as above */
     motors(MODE_RUNNING);
     ticks(400);
     CHECK(control_choose(1, 1));

@@ -73,6 +73,16 @@ static bool sensor_bad(sf_run_t *s, const sf_sample_t *in)
     return bad;
 }
 
+/* 3.1.2: the start goes on from another balance point (BALANCE_REACH_CD). */
+static void balances_at(sf_run_t *s, const sf_sample_t *in, int32_t balance_cd)
+{
+    const int32_t stored = in->stored_roll_cd - in->zero_roll_cd;
+    if (balance_cd > stored + BALANCE_REACH_CD) { balance_cd = stored + BALANCE_REACH_CD; }
+    if (balance_cd < stored - BALANCE_REACH_CD) { balance_cd = stored - BALANCE_REACH_CD; }
+    for (int i = 0; i < HELD_PAST; i++) { s->past_lean_cd[0][i] += s->balance_cd - balance_cd; }
+    s->balance_cd = balance_cd;
+}
+
 /*
  * SF-14 and the held start (CT-13, 2.2.0). The motors come on while he still holds it. In the hand the law is gentle: it keeps the wheels
  * within small bounds, and once they have gone half of that it takes the place where it is held for its target. A wheel at a steady speed
@@ -107,13 +117,13 @@ static bool held_start(sf_run_t *s, const sf_sample_t *in)
     const int32_t apart = (int32_t)in->fly_a - (int32_t)in->fly_b;
     for (uint16_t at = s->t == 0u ? 0u : (uint16_t)(s->t % HELD_PAST), n = s->t == 0u ? HELD_PAST : 1u; n > 0u; n--, at++) {
         /* at the start as if it had stood like this before: SF-13 saw that it hardly moved */
-        s->past_lean_cd[0][at] = in->roll_cd - in->zero_roll_cd;
+        s->past_lean_cd[0][at] = in->roll_cd - in->zero_roll_cd - s->balance_cd;
         s->past_lean_cd[1][at] = angle_diff_cd(in->pitch_cd, in->zero_pitch_cd);
         s->past_wheel[at] = (int16_t)apart;
     }
 #define AGO(past, ticks) ((past)[(s->t + HELD_PAST - (uint16_t)(ticks)) % HELD_PAST])
-    bool falls = false;
-    int32_t rate_side = 0;
+    bool falls = false, comes = false;
+    int32_t rate_side = 0, balances = s->balance_cd;
     const int32_t fall = s->felt && s->n_stage < HELD_AGAIN_TICKS ? 2 * HELD_FALLS_CDS : HELD_FALLS_CDS;
     for (int axis = 0; axis < 2; axis++) {
         const int32_t *lean = s->past_lean_cd[axis];
@@ -121,8 +131,16 @@ static bool held_start(sf_run_t *s, const sf_sample_t *in)
         const int32_t rate = per_s * (AGO(lean, 0) - AGO(lean, HELD_RATE_TICKS)), before = per_s * (AGO(lean, HELD_RATE_TICKS) - AGO(lean, 2 * HELD_RATE_TICKS));
         const int32_t way = AGO(lean, 0) < 0 ? -1 : 1; /* away from the zero */
         falls = falls || (way * rate >= fall && way * (rate - before) >= HELD_FASTER_CDS);
-        if (axis == 0) { rate_side = rate; }
+        if (axis == 0) {
+            rate_side = rate;
+            /* 3.1.2: where it must balance to fall as it does: its lean less what its speed gained, but for the wheels' part (0.75 deg/s2 for a unit/s2) */
+            const int32_t gained = per_s * (rate - before), wheels = per_s * (AGO(s->past_wheel, 0) + AGO(s->past_wheel, 1) - AGO(s->past_wheel, HELD_RATE_TICKS) - AGO(s->past_wheel, HELD_RATE_TICKS + 1)) / 2;
+            balances = s->balance_cd + AGO(lean, HELD_RATE_TICKS) - (gained - 75 * wheels) / BALANCE_FALL;
+            comes = -way * rate >= fall && -way * (rate - before) >= HELD_FASTER_CDS && abs32(balances - s->balance_cd) > BALANCE_SURE_CD; /* it falls towards where it was believed to balance */
+        }
     }
+    if (s->stage == SF_STAGE_IN_HAND && (falls || comes) && s->n_free + 1u >= HELD_FALLS_TICKS && abs32(balances - s->balance_cd) > BALANCE_SURE_CD) { balances_at(s, in, balances); }
+    falls = falls || comes;
     const int32_t lean_side = AGO(s->past_lean_cd[0], 0), lean_front = AGO(s->past_lean_cd[1], 0);
     const int32_t given = abs32(apart - AGO(s->past_wheel, HELD_LOOK_TICKS));
     const int32_t *side = s->past_lean_cd[0];
@@ -150,13 +168,16 @@ static bool held_start(sf_run_t *s, const sf_sample_t *in)
         const bool first = !s->gave_way && abs32(lean_side) < HELD_QUIET_ROLL_CD;
         const bool again = s->gave_way && abs32(lean_side) < HELD_OFF_CD
                            && abs32(apart) < HELD_OPPOSED_X2 * 3 / 4 && abs32(in->drive) <= HELD_DRIVE * 3 / 4;
-        const bool quiet = s->t >= SOFT_RAMP_TICKS && (first || again) && abs32(lean_front) < (s->gave_way ? HELD_TRY_PITCH_CD : HELD_QUIET_PITCH_CD);
+        /* 3.1.2: ... and one that stands quietly elsewhere, within reach, once the law has given way to where it is, may stand at another balance point */
+        const bool elsewhere = s->gave_way && !again && abs32(lean_side) < BALANCE_REACH_CD + HELD_OFF_CD && abs32(apart) < HELD_OPPOSED_X2 * 3 / 4 && abs32(in->drive) <= HELD_DRIVE * 3 / 4;
+        const bool quiet = s->t >= SOFT_RAMP_TICKS && (first || again || elsewhere) && abs32(lean_front) < (s->gave_way ? HELD_TRY_PITCH_CD : HELD_QUIET_PITCH_CD);
         /* A free robot can swing slowly under the gentle law, its wheels from bound to bound, and never be quiet for long enough. Before the
            start is given up it is tried once more, unless the wheels are far out of their bounds (then something holds it): free, it runs; in
            hands, they are felt and the start ends as it would. */
         const bool last = !s->last_try && s->t >= HELD_MOST_TICKS - HELD_LAST_TICKS && abs32(lean_side) < HELD_OFF_CD
                           && abs32(apart) < SF14_OPPOSED_X2 / 2 && abs32(in->drive) <= HELD_DRIVE;
         if (in_a_row(&s->n_free, falls, HELD_FALLS_TICKS) || in_a_row(&s->n_good, quiet, s->gave_way ? HELD_TRY_TICKS : HELD_QUIET_TICKS) || last) {
+            if (elsewhere && !falls && !last) { balances_at(s, in, s->balance_cd + lean_side); }
             s->stage = SF_STAGE_FREE; /* it falls, or it may stand by itself: the catch's law takes it and finds out */
             s->n_stage = s->n_held = s->n_good = s->n_free = 0;
             s->last_try = s->last_try || last;
@@ -166,6 +187,7 @@ static bool held_start(sf_run_t *s, const sf_sample_t *in)
             s->stage = SF_STAGE_IN_HAND;
             s->n_stage = s->n_free = s->n_good = 0;
             s->felt = s->gave_way = true;
+            balances_at(s, in, 0); /* hands moved it: that said nothing of its balance */
         } else if (in_a_row(&s->n_good, abs32(lean_side) < HELD_OFF_CD && !pushed, HELD_GOOD_TICKS)) {
             s->phase = SF_PHASE_RUNNING; /* nobody holds it */
             return false;
@@ -239,7 +261,7 @@ fw_reason_t sf_run_step(sf_run_t *s, const sf_sample_t *in)
      * fixed order, names the reason. */
     bool sensor = sensor_bad(s, in);
     bool tilt = in_a_row(&s->n_tilt,
-                         abs32(in->roll_cd - in->zero_roll_cd) > SF1_TILT_CD
+                         abs32(in->roll_cd - in->zero_roll_cd - s->balance_cd) > SF1_TILT_CD
                              || abs32(angle_diff_cd(in->pitch_cd, in->zero_pitch_cd)) > SF1_TILT_CD,
                          SF1_TICKS);
     bool starting = s->phase == SF_PHASE_STARTING;
@@ -290,6 +312,8 @@ bool sf_run_opposed_bounded(const sf_run_t *s)
 {
     return s->phase == SF_PHASE_STARTING && s->stage == SF_STAGE_IN_HAND;
 }
+
+int16_t sf_run_balance_cd(const sf_run_t *s) { return (int16_t)s->balance_cd; }
 
 sf_stage_t sf_run_stage(const sf_run_t *s)
 {

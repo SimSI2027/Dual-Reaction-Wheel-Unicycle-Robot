@@ -20,6 +20,7 @@
 #define CALM_RATE       8.0f     /* deg/s */
 #define SETTLE_TICKS    100      /* after a disturbance */
 #define ESTIMATE_REACH  1.5f     /* deg from the zeros (CT-14) */
+#define ROLL_REACH      (0.01f * (float)BALANCE_REACH_CD) /* 3.1.2: ... and sideways: a weight on one side moves it (F22) */
 #define START_REACH     1.0f     /* deg from its goal that the roll target may begin at: where the hands hold the body */
 
 /* Calibration: 5 s as 50 blocks of 0.1 s, the window moves on by a block. */
@@ -38,6 +39,8 @@ static struct {
     float mean, mean_pitch;
     int   calm;                  /* ticks, negative while it settles */
     float last_rate, last_opposed;
+    int16_t found_cd;            /* 3.1.2: what the start has found so far (sup_out_t, balance_cd) */
+    float began;                 /* deg: where it was believed to balance as the run began */
 } z;
 
 static struct {
@@ -53,6 +56,8 @@ static void take_zeros(const settings_t *s)
     z.roll = z.target = 0.01f * (float)s->zero_roll_cd;
     z.pitch = 0.01f * (float)s->zero_pitch_cd;
     z.calm = -SETTLE_TICKS;
+    z.began = z.roll;
+    z.found_cd = 0;
 }
 
 void zero_init(void)
@@ -63,6 +68,7 @@ void zero_init(void)
 }
 
 float zero_roll_target(void) { return z.target; }
+int16_t control_balances_at(void) { return (int16_t)fw_round(100.0f * z.began); }
 float zero_pitch_target(void) { return 0.01f * (float)z.seen_pitch_cd; }
 uint16_t zero_flags(void) { return (uint16_t)((cal.active ? FLAG_CALIBRATING : 0u) | (cal.refused ? FLAG_CAL_REFUSED : 0u)); }
 
@@ -92,7 +98,7 @@ static void estimate(const view_t *v, bool still)
     z.last_opposed = v->opposed_calm;
     if (z.calm >= ESTIMATE_FROM) {
         const float zero_roll = 0.01f * (float)z.seen_roll_cd, zero_pitch = 0.01f * (float)z.seen_pitch_cd;
-        z.roll = zero_roll + clampf(z.mean - zero_roll, ESTIMATE_REACH);
+        z.roll = zero_roll + clampf(z.mean - zero_roll, ROLL_REACH);
         z.pitch = zero_pitch + clampf(z.mean_pitch - zero_pitch, ESTIMATE_REACH);
     }
 }
@@ -178,6 +184,12 @@ void zero_step(const view_t *v, bool still)
         bool adopted = fabsf(100.0f * roll - (float)s->zero_roll_cd) < 1.0f;
         take_zeros(s);
         if (adopted) { z.roll = z.target = roll; z.pitch = pitch; } /* command 24: the same numbers, unrounded */
+    }
+    if (!v->running && !v->starts) { z.began = z.roll; z.found_cd = 0; } /* the motors are off: the next start goes by what this one learned */
+    if (v->starts && v->found_cd != z.found_cd) { /* 3.1.2: the body fell as one does that balances elsewhere: there it is to be */
+        z.found_cd = v->found_cd;
+        z.roll = z.target = z.began + 0.01f * (float)z.found_cd;
+        z.calm = -SETTLE_TICKS;
     }
     if (v->run_started) {
         /* 2.0.1 (BD5, finding 3): a start is from hands that hold the body where it balances, and that is where the body is first asked to stay.

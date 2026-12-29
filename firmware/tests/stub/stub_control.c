@@ -45,6 +45,8 @@ uint8_t control_hold(void) { return 0; }
 void control_variants(uint8_t *turn_variant, uint8_t *drive_variant) { *turn_variant = *drive_variant = 0; }
 void control_told(control_told_t *out) { memset(out, 0, sizeof *out); out->grip = 80; out->strength = 50; }
 
+int16_t control_balances_at(void) { return 300; }
+
 void control_balance_point(int16_t *roll_cd, int16_t *pitch_cd)
 {
     *roll_cd = 300;

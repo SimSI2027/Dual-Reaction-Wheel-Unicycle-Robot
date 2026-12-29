@@ -92,7 +92,7 @@ static void track_stillness(sup_t *sup, const sf_sample_t *s)
         sup->still_roll_cd = s->roll_cd;
         sup->still_pitch_cd = s->pitch_cd;
     }
-    sup->lying = abs32(s->roll_cd - s->zero_roll_cd) > LYING_CD
+    sup->lying = abs32(s->roll_cd - s->stored_roll_cd) > LYING_CD
               || abs32(angle_diff_cd(s->pitch_cd, s->zero_pitch_cd)) > LYING_CD;
 }
 
@@ -275,6 +275,7 @@ void sup_step(sup_t *sup, const sup_in_t *in, sup_out_t *out)
         out->authority_permille = sf_run_authority_permille(&sup->run);
         out->opposed_bounded = sf_run_opposed_bounded(&sup->run);
         out->opposed_bound = sf_run_opposed_bound(&sup->run);
+        out->balance_cd = sf_run_balance_cd(&sup->run);
         out->held_stage = (uint8_t)sf_run_stage(&sup->run);
         out->link_held = sup->link_held;
         out->direction_active = sup->dir_active;

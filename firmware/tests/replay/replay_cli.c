@@ -21,6 +21,7 @@ int main(void)
     double v[11];
     long tick = 0;
 
+    in.stored_roll_cd = 300;
     in.zero_roll_cd = 300;  /* the zeros stored in the robot in every run */
     in.zero_pitch_cd = 100;
     in.battery_mv = 24000;
