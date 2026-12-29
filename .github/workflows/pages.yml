@@ -10,6 +10,9 @@ on:
       - web/**
       - model/export/robot.glb
       - firmware/**
+      - algorithm/**
+      - docs/assets/algorithm/**
+      - model/dimensions.json
       - docs/research/data-pack/incoming/**
       - protocol/flight-patterns.json
       - app/src/BalanceControl.Core/Conductor/Scripts/**

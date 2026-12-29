@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 690" width="960" height="690" role="img" aria-labelledby="t d" font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif">
+<title id="t">One tick of 5 ms: sensors, observer, law, motors</title><desc id="d">Block diagram. Sensors feed the observer, the observer the law, the law the motors. The guard and the old law stand beside them; the stops stand above all.</desc>
+<rect width="960" height="690" rx="10" fill="#FFFFFF"/>
+<text x="34.0" y="44.0" font-size="22" fill="#1B1B1B" text-anchor="start" font-weight="600">One tick, 200 times a second</text>
+<text x="34.0" y="68.0" font-size="16" fill="#565C66" text-anchor="start" font-weight="400">Coloured frames: the algorithm. Broken frames: what stands beside it and is older.</text>
+<rect x="34.0" y="236.0" width="176.0" height="150.0" rx="8" fill="#F6F7F9" stroke="#CDD1D8" stroke-width="1.5"/>
+<text x="48.0" y="263.0" font-size="18" fill="#1B1B1B" text-anchor="start" font-weight="600">Sensors</text>
+<text x="48.0" y="286.0" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">gyro, accelerometer</text>
+<text x="48.0" y="306.2" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">3 wheel encoders</text>
+<text x="48.0" y="326.5" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">→ lean, rate, speeds</text>
+<text x="48.0" y="346.8" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">4.3 ms old</text>
+<rect x="262.0" y="236.0" width="214.0" height="150.0" rx="8" fill="#F6F7F9" stroke="#00766C" stroke-width="2.5"/>
+<text x="276.0" y="263.0" font-size="18" fill="#1B1B1B" text-anchor="start" font-weight="600">Observer</text>
+<text x="276.0" y="286.0" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">what the sensors show,</text>
+<text x="276.0" y="306.2" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">cleaned, and what none</text>
+<text x="276.0" y="326.5" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">shows: friction, driver lag,</text>
+<text x="276.0" y="346.8" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">balance point</text>
+<rect x="528.0" y="236.0" width="196.0" height="150.0" rx="8" fill="#F6F7F9" stroke="#4A1FA8" stroke-width="2.5"/>
+<text x="542.0" y="263.0" font-size="18" fill="#1B1B1B" text-anchor="start" font-weight="600">Law</text>
+<text x="542.0" y="298.0" font-size="19" fill="#1B1B1B" text-anchor="start" font-weight="400" font-family="'Cambria Math', Cambria, 'STIX Two Math', 'Times New Roman', serif">u = u<tspan dy="0.28em" font-size="72%">ref</tspan><tspan dy="-0.2em"> </tspan> − K (x̂ − x<tspan dy="0.28em" font-size="72%">ref</tspan><tspan dy="-0.2em"> </tspan>)</text>
+<text x="542.0" y="328.0" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">6 gains front to back,</text>
+<text x="542.0" y="348.2" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">8 sideways, computed</text>
+<text x="542.0" y="368.5" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">from the model</text>
+<rect x="786.0" y="236.0" width="140.0" height="150.0" rx="8" fill="#F6F7F9" stroke="#CDD1D8" stroke-width="1.5"/>
+<text x="800.0" y="263.0" font-size="18" fill="#1B1B1B" text-anchor="start" font-weight="600">Motors</text>
+<text x="800.0" y="286.0" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">drive wheel</text>
+<text x="800.0" y="306.2" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">A − B</text>
+<text x="800.0" y="326.5" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">act in the</text>
+<text x="800.0" y="346.8" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">next tick</text>
+<path d="M210.0 296.0L252.0 296.0" fill="none" stroke="#1B1B1B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M260.0 296.0L250.9 291.9L250.9 300.1Z" fill="#1B1B1B" stroke="#1B1B1B" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M476.0 296.0L518.0 296.0" fill="none" stroke="#1B1B1B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M526.0 296.0L516.9 291.9L516.9 300.1Z" fill="#1B1B1B" stroke="#1B1B1B" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="501.0" y="286.0" font-size="19" fill="#1B1B1B" text-anchor="middle" font-weight="400" font-family="'Cambria Math', Cambria, 'STIX Two Math', 'Times New Roman', serif">x̂</text>
+<path d="M724.0 296.0L776.0 296.0" fill="none" stroke="#1B1B1B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M784.0 296.0L774.9 291.9L774.9 300.1Z" fill="#1B1B1B" stroke="#1B1B1B" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="752.0" y="286.0" font-size="19" fill="#1B1B1B" text-anchor="middle" font-weight="400" font-family="'Cambria Math', Cambria, 'STIX Two Math', 'Times New Roman', serif">u</text>
+<path d="M752.0 296.0L752.0 412.0L369.0 412.0L369.0 396.0" fill="none" stroke="#1B1B1B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M369.0 388.0L364.9 397.1L373.1 397.1Z" fill="#1B1B1B" stroke="#1B1B1B" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="560.0" y="406.0" font-size="15" fill="#565C66" text-anchor="middle" font-weight="400">the command as it was given</text>
+<path d="M926.0 311.0L944.0 311.0L944.0 640.0L122.0 640.0L122.0 396.0" fill="none" stroke="#565C66" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M122.0 388.0L117.9 397.1L126.1 397.1Z" fill="#565C66" stroke="#565C66" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="368.0" y="616.0" width="224.0" height="48.0" rx="8" fill="#F6F7F9" stroke="#CDD1D8" stroke-width="1.5"/>
+<text x="480.0" y="646.0" font-size="17" fill="#1B1B1B" text-anchor="middle" font-weight="600">the robot and the floor</text>
+<rect x="528.0" y="98.0" width="196.0" height="98.0" rx="8" fill="#F6F7F9" stroke="#CDD1D8" stroke-width="1.5"/>
+<text x="542.0" y="125.0" font-size="18" fill="#1B1B1B" text-anchor="start" font-weight="600">Orders → plan</text>
+<text x="542.0" y="148.0" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">speed, lean of a curve:</text>
+<text x="542.0" y="168.2" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">the references</text>
+<path d="M626.0 196.0L626.0 226.0" fill="none" stroke="#1B1B1B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M626.0 234.0L630.1 224.9L621.9 224.9Z" fill="#1B1B1B" stroke="#1B1B1B" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="786.0" y="98.0" width="140.0" height="98.0" rx="8" fill="#F6F7F9" stroke="#565C66" stroke-width="1.5"/>
+<text x="800.0" y="125.0" font-size="18" fill="#1B1B1B" text-anchor="start" font-weight="600">The stops</text>
+<text x="800.0" y="148.0" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">fall, wheel speed,</text>
+<text x="800.0" y="168.2" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">battery, link, stop</text>
+<path d="M856.0 196.0L856.0 226.0" fill="none" stroke="#1B1B1B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M856.0 234.0L860.1 224.9L851.9 224.9Z" fill="#1B1B1B" stroke="#1B1B1B" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="262.0" y="458.0" width="214.0" height="126.0" rx="8" fill="#F6F7F9" stroke="#565C66" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="276.0" y="485.0" font-size="18" fill="#1B1B1B" text-anchor="start" font-weight="600">The guard</text>
+<text x="276.0" y="508.0" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">Does the body shake?</text>
+<text x="276.0" y="528.2" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">Then the old law has the</text>
+<text x="276.0" y="548.5" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">robot for a second; after</text>
+<text x="276.0" y="568.8" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">the third time for good.</text>
+<rect x="528.0" y="458.0" width="196.0" height="126.0" rx="8" fill="#F6F7F9" stroke="#565C66" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="542.0" y="485.0" font-size="18" fill="#1B1B1B" text-anchor="start" font-weight="600">The old law</text>
+<text x="542.0" y="508.0" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">rules set by hand, as</text>
+<text x="542.0" y="528.2" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">flown until 3.1.1; it runs</text>
+<text x="542.0" y="548.5" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">after switch-on</text>
+<rect x="786.0" y="458.0" width="140.0" height="126.0" rx="8" fill="#F6F7F9" stroke="#565C66" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="800.0" y="485.0" font-size="18" fill="#1B1B1B" text-anchor="start" font-weight="600">Turning</text>
+<text x="800.0" y="508.0" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">A + B: heading,</text>
+<text x="800.0" y="528.2" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">arcs, spins. Older</text>
+<text x="800.0" y="548.5" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">rules, not in the</text>
+<text x="800.0" y="568.8" font-size="15" fill="#565C66" text-anchor="start" font-weight="400">algorithm yet.</text>
+<path d="M856.0 458.0L856.0 396.0" fill="none" stroke="#565C66" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>
+<path d="M856.0 388.0L851.9 397.1L860.1 397.1Z" fill="#565C66" stroke="#565C66" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M476.0 518.0L518.0 518.0" fill="none" stroke="#565C66" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M526.0 518.0L516.9 513.9L516.9 522.1Z" fill="#565C66" stroke="#565C66" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M724.0 518.0L768.0 518.0L768.0 348.0L776.0 348.0" fill="none" stroke="#565C66" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>
+<path d="M784.0 348.0L774.9 343.9L774.9 352.1Z" fill="#565C66" stroke="#565C66" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

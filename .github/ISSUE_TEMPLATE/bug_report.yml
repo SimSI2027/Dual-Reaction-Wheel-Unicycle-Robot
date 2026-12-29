@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in the app or the toolkit does not work
+description: Something in the app, the toolkit or the algorithm does not work or is not true
 labels: [bug]
 body:
   - type: markdown
@@ -16,6 +16,7 @@ body:
         - Balance Control (app), demo mode
         - Balance Control (app), real robot
         - stm32bc (Python toolkit)
+        - The algorithm, its model or its proof (docs/VERIFY.md)
         - Documentation
     validations:
       required: true

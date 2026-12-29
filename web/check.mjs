@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { Meter } from './site/measures.js';
 import { load, DIRECTIONS, FLAGS, ROLLS, STEP, UNIT } from './site/robot.js';
 import { APPROVAL, FLIGHT_DAY, SHOWS, Session, seeded } from './site/app/session.js';
+import { SETS, load as loadBench } from './site/algorithm/bench.js';
 import { ROOM, SENDS, cushions, roams, roll, wander } from './site/room.js';
 
 const at = name => new URL(name, import.meta.url);
@@ -244,5 +245,27 @@ if (alone) {
   const stood = left.robot.running;
   left.advance(6);
   check(stood && !left.robot.running && left.robot.reason === 7, 'without a link it stands for 60 s and more, and switches its motors off after 63 s (reason 7)');
+}
+// 4. The algorithm's page (site/algorithm): its robot is algorithm/live's. Each law stands, bears a push it can bear, falls to one that is too hard, and its observer finds a weight.
+if (alone) {
+  const bench = await loadBench(readFileSync(at('dist/algorithm/robot.wasm')), JSON.parse(readFileSync(at('dist/algorithm/robot.json'))));
+  for (const [name, set] of Object.entries(SETS)) {
+    let stood = 0, far = 0, fell = 0, found = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      bench.stand(set, seed);
+      bench.push(seed % 2 ? 50 : 0, seed % 2 ? 0 : 50);
+      for (let i = 0; i < 1000 && bench.step(); i++) far = Math.max(far, Math.abs(bench.value('roll')), Math.abs(bench.value('pitch')));
+      stood += bench.on && !bench.over;
+      const before = bench.look().balanceSeen;
+      bench.weight(-1);
+      bench.run(2000);
+      found += bench.look().balanceSeen - before;
+      bench.stand(set, seed);
+      bench.push(130, 0);
+      bench.run(1000);
+      fell += bench.over;
+    }
+    check(stood === 10 && far < 8 && fell === 10 && Math.abs(found / 10 + 1) < 0.25, `the algorithm's page, set ${set} (${name}): ${stood} of 10 bear a push of 50 deg/s and lean ${far.toFixed(1)} deg at most, ${fell} of 10 fall at 130, and the observer finds ${(-found / 10).toFixed(2)} of a weight's 1.00 deg in 10 s`);
+  }
 }
 process.exitCode = failed ? 1 : 0; // not exit(): on Linux it hung with WebAssembly still being compiled

@@ -18,6 +18,7 @@ export const drawn = lean => Math.sign(lean) * Math.min(90, Math.abs(lean) <= 10
 export class Scene {
   constructor(canvas) {
     this.canvas = canvas;
+    this.drawn = drawn;            // how large a lean is drawn: the algorithm's page can draw it as it is
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -153,7 +154,7 @@ export class Scene {
   /** The robot at a moment. lean: degrees; turns: of wheel A, B and the drive wheel; before: those of the last picture; place: m from where it began. */
   show({ lean, heading, turns, before, place }) {
     if (!this.wheels) return;
-    this.body.rotation.set(-drawn(lean[0]) * DEG, heading * DEG, -drawn(lean[1]) * DEG, 'YZX');
+    this.body.rotation.set(-this.drawn(lean[0]) * DEG, heading * DEG, -this.drawn(lean[1]) * DEG, 'YZX');
     this.axes.rotation.y = heading * DEG;
     const whole = 2 * Math.PI;
     this.wheels.forEach((wheel, i) => wheel((turns[i] % 1) * whole, Math.max(-whole, Math.min(whole, (turns[i] - before[i]) * whole))));

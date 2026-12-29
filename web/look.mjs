@@ -19,7 +19,7 @@ let [, , address, pictures, part] = process.argv;
 if (pictures === '-') pictures = undefined;
 if (!part || part === 'app' || part === 'demo') {
   // The parts do not depend on each other, each with a browser of its own: up to five side by side on a PC, one after the other on a build server, which has no graphics card.
-  const parts = ['demo:versions', 'app:pages', 'app:desk', 'demo:room', 'demo:two', 'app:phone', 'app:fly', 'app:gyro', 'app:tools', 'app:shows'].filter(name => !part || name.startsWith(part)), pressed = new Set();
+  const parts = ['demo:versions', 'app:pages', 'app:desk', 'demo:room', 'demo:two', 'demo:algorithm', 'app:phone', 'app:fly', 'app:gyro', 'app:tools', 'app:shows'].filter(name => !part || name.startsWith(part)), pressed = new Set();
   const one = name => new Promise(done => {
     const began = Date.now();
     const child = spawn(process.execPath, [fileURLToPath(import.meta.url), address || '-', pictures ?? '-', name], { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -713,7 +713,52 @@ try {
   ({ sessionId } = await send('Target.attachToTarget', { targetId, flatten: true }));
   for (const domain of ['Page', 'Runtime', 'Log', 'Network']) await send(`${domain}.enable`);
   if (process.env.LOOK_SLOW) await send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.LOOK_SLOW) });   // as on a build server
-  if (!part.startsWith('app')) {
+  if (part === 'demo:algorithm') {
+    const open = async (width, height, mobile, colours) => {
+      await screen(width, height, mobile);
+      await theme(colours);
+      await send('Page.navigate', { url: `${address}algorithm/` });
+      check(await until('document.documentElement?.dataset.curve === "yes"', 60), `the algorithm's page is ready, ${width} wide, ${colours}`);
+    };
+    const press = selector => page(`document.querySelector(${JSON.stringify(selector)}).click()`);
+    const set = (id, value) => page(`(() => { const e = document.getElementById(${JSON.stringify(id)}); e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event(e.tagName === 'SELECT' ? 'change' : 'input')); })()`);
+    const read = name => page(`document.getElementById(${JSON.stringify(name)}).textContent`);
+    await open(1280, 900, false, 'dark');
+    check(await until('bench.seconds > 2') && await page('bench.on'), 'its robot stands');
+    for (const [button, value, way] of [['1,0', 'roll', 1], ['-1,0', 'roll', -1], ['0,1', 'pitch', 1], ['0,-1', 'pitch', -1]]) {
+      const at = await page('bench.seconds');
+      const most = await page(`new Promise(done => { let most = 0; const from = bench.seconds, was = bench.value('${value}_rate'); document.querySelector('[data-push="${button}"]').click();
+        const look = () => { most = Math.max(most, ${way} * (bench.value('${value}_rate') - was)); if (bench.seconds > from + 0.6 || bench.over) done(most); else setTimeout(look, 4); }; look(); })`);
+      check(most > 15, `pushed ${button}: it tips that way, at ${most.toFixed(0)}° a second`);
+      await until(`bench.seconds > ${at} + 2.5`, 30);
+      check(await page('bench.on && !bench.over'), 'and stands again');
+    }
+    await picture('algorithm-push');
+    await press('#weight');
+    check(await until('bench.look().balance < 1.5', 5), 'the weight moves its balance point');
+    const law = await page('[...document.getElementById("law").options].map(o => o.value)');
+    for (const one of law) { await set('law', one); check(await until('bench.seconds > 1', 20) && await page('bench.on'), `the law "${one}" stands`); }
+    await set('size', '120');
+    await press('[data-push="1,0"]');
+    check(await until('bench.over', 10) && await until('!bench.over && bench.on', 15), 'pushed too hard it falls, and stands again by itself');
+    await page('document.getElementById("curve").scrollIntoView()');
+    await set('speed', '0.5'); await set('radius', '30');
+    check((await read('lean')).startsWith('4.9° to the left'), `0.5 m/s on 30 cm: ${await read('lean')}, ${await read('rate')}, rolling ${await read('rolling')}, on the spot ${await read('spot')}`);
+    const left = parseFloat(await read('rolling'));
+    await press('#right');
+    check((await read('lean')).endsWith('right') && parseFloat(await read('rolling')) > left, `to the right it costs more: ${await read('rolling')}`);
+    await wait(1);
+    await picture('algorithm-curve');
+    for (const colours of ['light', 'dark']) {
+      await open(390, 844, true, colours);
+      check(await page('document.documentElement.scrollWidth <= innerWidth'), 'on a phone nothing is wider than the page');
+      check(await page('[...document.querySelectorAll("#push button, #push select, #curve button")].every(e => { const r = e.getBoundingClientRect(); return r.height >= 44 && r.right <= innerWidth; })'), 'and every button is large enough and on the page');
+      await page('document.getElementById("push-title").scrollIntoView()');
+      await wait(1);
+      await picture(`algorithm-phone-${colours}`);
+    }
+    check(await page('Promise.all([...document.images].map(async i => { i.loading = "eager"; await i.decode(); return i.naturalWidth > 0; })).then(all => all.every(Boolean))'), 'every picture is there');
+  } else if (!part.startsWith('app')) {
     await screen(1280, 900);
     await theme('dark');
     await send('Page.navigate', { url: `${address}?alone` });   // one robot, standing: what the page was until F12, and what most of this looks at

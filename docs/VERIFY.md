@@ -1,0 +1,73 @@
+# Check it yourself
+
+For anyone who wants to know whether [the algorithm](ALGORITHM.md) is what we say it is. You need a PC, no robot. Nothing here talks to a robot or to a chip.
+
+**The state, first.** The law has **not flown**: everything it does is simulated. What is flown is the data behind it. Two of our own checks do not hold and a third one fails with `--full`; the proof prints them as `KNOWN FAIL` and does not hide them.
+
+## Without installing anything
+
+[Push the simulated robot in your browser](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/algorithm/). It is the firmware's own C code round the fitted model, compiled for the browser.
+The proof below also runs on a fresh Linux machine at every push: [the job "The algorithm's proof"](https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/actions/workflows/ci.yml).
+
+## What to install
+
+Python 3.12 or newer (tried with 3.12 on Windows 11, and by CI on Linux) and git. The packages bring their own C compiler (zig).
+
+```
+git clone --depth 1 https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot.git
+cd Dual-Reaction-Wheel-Unicycle-Robot
+python -m venv .venv
+```
+
+| Windows (PowerShell) | Linux, Mac |
+|---|---|
+| `.venv\Scripts\python -m pip install -r firmware/requirements-tools.txt` | `.venv/bin/python -m pip install -r firmware/requirements-tools.txt` |
+| `.venv\Scripts\python scripts/verify_algorithm.py` | `.venv/bin/python scripts/verify_algorithm.py` |
+
+@@TIMES@@
+
+## What each part proves
+
+Every line says `PASS`, `FAIL` or `KNOWN FAIL`, and under it the numbers it was judged by. What counts as a pass stands in [`scripts/verify_algorithm.py`](../scripts/verify_algorithm.py), next to each check.
+
+| Heading in the output | What it does | What it proves | What it does not |
+|---|---|---|---|
+| THE MODEL (flown data) | fits the model again from the recordings; predicts 170 stretches of runs no fit saw | the numbers come from the data, and the model beats the one before it on all six quantities | that it is good at the two leans: there "nothing changes" is the better guess, for any model |
+| THE LAW (mathematics) | computes the gains again, compares them with the firmware's file, finds the poles with delay and observer, and 2,016 robots up to 20 % off | the firmware has the computed gains; the loop is stable on the model | that the robot is the model |
+| THE OBSERVER (flown data) | runs the observer over recorded flights | it follows the real robot, and finds the balance points it was not told | that the loop closed over it flies |
+| THE FIRMWARE (C code on this PC) | compiles the firmware's C and runs it beside the mathematics, tick by tick | the C code computes the law | the timing on the chip: that is measured on an emulated chip ([budget](firmware/BUDGET.md)) |
+| THE ROBOT (simulated) | the whole firmware flies the model | it stands, drives and hands back to the old law when it shakes | anything about the real floor, belt and tyre |
+| THE SET THAT ALWAYS ANSWERS | random orders, stops, turning back, flight 9's day | 3.3.0's rules round the law do what they are for, simulated | the owner's two bounds to the letter: `KNOWN FAIL` |
+
+## Try to break it
+
+Change something and see whether the proof notices. We tried each of these on a fresh copy; `git checkout .` puts everything back.
+
+@@BREAK@@
+
+**Your own shoves**, harder than ours, on robots each up to 20 % off:
+
+```
+python algorithm/live/build.py
+python algorithm/live/shoves.py 20 --worlds play --sets 1,2,4
+```
+
+(`python` is the one in `.venv`.) Each cell is "of 100 shoves: fell / the old law took over". Set 1 is the old law, 2 the algorithm, 4 the algorithm that always answers.
+
+**Where we would look first**, because we know it is weak:
+
+- **A light push within four seconds of being let go.** Let go 0.3° off balance and pushed to the right at 40° a second, up to half of the simulated robots fall, with the old law as well as with the algorithm; from five seconds on none does. Found while this page was made; not mended.
+- **Hard sideways shoves**: from about 90° a second on the algorithm falls where the old law still stands.
+- **The model of the drive**: one number (its time constant) comes out as 80 ms from one kind of recording and 15 ms from another. We explain it by play in the belt. A better explanation would change the law.
+- **The price of a rolling turn** rests on ten flown seconds.
+- **The model before this one** disagrees: on it the algorithm is no better than the old law, and more robots fall. [Chapter 10](ALGORITHM.md#10-simulated-new-beside-312) has the numbers.
+
+## Report a fault
+
+[Open an issue](https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/issues/new?template=bug_report.yml), part "The algorithm, its model or its proof", with:
+
+1. the claim, as a sentence from [ALGORITHM.md](ALGORITHM.md) or a line of the proof;
+2. what you ran, the commit (`git rev-parse --short HEAD`), your system and Python version;
+3. what came out, with the numbers.
+
+A claim that is unclear, or a word that promises more than the data gives, is a fault too. Take your user name out of what you paste. Anything that could make a real robot move when it should not: [privately, please](../.github/SECURITY.md).

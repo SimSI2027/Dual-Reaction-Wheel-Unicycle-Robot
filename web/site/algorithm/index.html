@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>The algorithm of a robot on one wheel</title>
+<meta name="description" content="Push the simulated robot and see how its observer and its law answer; choose a speed and a radius and see how far it leans and what the turn costs.">
+<meta name="color-scheme" content="dark light">
+<link rel="icon" href="../mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="algorithm.css">
+<script type="module" src="page.js"></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><img src="../mark.svg" width="36" height="36" alt=""><span>Balance Control</span></a>
+  <nav class="links"><a href="../">Drive the robot</a><a href="../app/">The app, in your browser</a><a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot">GitHub</a></nav>
+</header>
+<main>
+  <section class="intro">
+    <h1>One law for a robot on one wheel</h1>
+    <p>An observer estimates what the sensors show and what none of them shows. A law computed from a model of the robot answers: it stands, drives and leans into curves. Here you can push it and look inside.</p>
+    <p class="state"><strong>Simulated.</strong> The algorithm is in the firmware since 3.2.0 and <strong>has not flown yet</strong>. Its model was fitted to flights of the real robot and tested on flights it never saw.</p>
+  </section>
+
+  <section id="push" aria-labelledby="push-title">
+    <h2 id="push-title">Push it</h2>
+    <div class="stage">
+      <div class="picture"><canvas id="robot" aria-label="The simulated robot in 3D. Drag to look round it."></canvas><p class="pill" id="who">Loading</p>
+        <div class="words"><p class="status" id="status" role="status">Loading the robot</p><p class="hint">Drag to look round it.</p></div></div>
+      <div class="tools">
+        <div class="row" role="group" aria-label="Push">
+          <button data-push="1,0">Push left</button><button data-push="-1,0">Push right</button><button data-push="0,1">Push forward</button><button data-push="0,-1">Push back</button>
+        </div>
+        <label class="slide">How hard <input id="size" type="range" min="10" max="120" step="5" value="50"><output id="size-says"></output></label>
+        <div class="row">
+          <label>Law <select id="law"><option value="algorithm">The algorithm</option><option value="answers">The algorithm, always answering (3.3.0)</option><option value="old">The old law, as flown</option></select></label>
+          <label>Time <select id="pace"><option value="1">Real</option><option value="0.25">A quarter</option><option value="0.05">A twentieth</option></select></label>
+          <button id="weight" aria-pressed="false">Hang a weight on its left</button>
+          <label class="tick"><input id="larger" type="checkbox" checked> Draw leans four times larger</label>
+        </div>
+      </div>
+      <div class="plots"><canvas id="lines" aria-label="Lean, the observer's estimate, and the parts of the law's command over the last six seconds"></canvas></div>
+    </div>
+    <div class="cards">
+      <div><h3>The observer</h3><p>The dotted lines are what it believes. Hang the weight on: the robot now balances 1° further to the right, no sensor says so, and the lowest plot shows the observer finding most of it within two seconds.</p></div>
+      <div><h3>The law</h3><p class="equation">u = u<sub>ref</sub> − K (x̂ − x<sub>ref</sub>)</p><p>The third plot takes the drive's command apart: so much for the lean, so much for how fast it tips, the rest for the wheel's speed and place. K is computed from the model, not tried out.</p></div>
+      <div><h3>Where it ends</h3><p>Sideways this robot falls from about 90° a second on with the algorithm, from about 100 with the old law: pushed that hard, the old one bears more. Front to back both end at about 100. Try it.</p></div>
+    </div>
+  </section>
+
+  <section id="curve" aria-labelledby="curve-title">
+    <h2 id="curve-title">Lean into a curve</h2>
+    <div class="stage">
+      <div class="picture"><canvas id="ring" aria-label="The robot rolling round a circle, leaning into it"></canvas><p class="pill">Computed from the equation</p>
+        <div class="words"><p class="hint">The lean is drawn as large as it is.</p></div></div>
+      <div class="tools">
+        <label class="slide">Speed <input id="speed" type="range" min="0.05" max="0.6" step="0.01" value="0.45"><output id="speed-says"></output></label>
+        <label class="slide">Radius <input id="radius" type="range" min="12" max="100" step="1" value="25"><output id="radius-says"></output></label>
+        <div class="row"><button id="left" aria-pressed="true">To the left</button><button id="right" aria-pressed="false">To the right</button><button id="stand">Pause</button></div>
+      </div>
+      <div class="answers">
+        <p class="equation">tan φ = v² / (g R)</p>
+        <dl>
+          <div class="roll"><dt>Lean</dt><dd id="lean"></dd></div>
+          <div class="yaw"><dt>Turn rate</dt><dd id="rate"></dd></div>
+          <div class="yaw"><dt>A quarter turn, rolling</dt><dd id="rolling"></dd></div>
+          <div><dt>A quarter turn on the spot</dt><dd id="spot"></dd></div>
+        </dl>
+        <svg id="chart" viewBox="0 0 420 190" role="img" aria-label="Lean against speed on this circle"></svg>
+        <p class="note" id="curve-note"></p>
+      </div>
+    </div>
+    <figure class="wide"><picture><source media="(prefers-color-scheme: light)" srcset="lean-light.svg"><img src="lean-dark.svg" width="960" height="586" loading="lazy" alt="Left: weight and the push of the curve add up along the leaning body. Right: ten curves flown by the real robot lie on the line of the equation, half of them within 0.3 degrees."></picture></figure>
+  </section>
+
+  <section aria-labelledby="how-title">
+    <h2 id="how-title">How it is built</h2>
+    <figure class="wide"><picture><source media="(prefers-color-scheme: light)" srcset="blocks-light.svg"><img src="blocks-dark.svg" width="960" height="690" loading="lazy" alt="Sensors feed the observer, the observer the law, the law the motors. The guard and the old law stand beside them."></picture></figure>
+    <figure class="wide"><picture><source media="(prefers-color-scheme: light)" srcset="axes-light.svg"><img src="axes-dark.svg" width="960" height="610" loading="lazy" alt="The robot from its right side, from behind and from above, with its three angles, their signs and the forces."></picture></figure>
+  </section>
+
+  <section aria-labelledby="good-title">
+    <h2 id="good-title">How good the model is</h2>
+    <figure class="wide"><picture><source media="(prefers-color-scheme: light)" srcset="predicted-light.svg"><img src="predicted-dark.svg" width="960" height="726" loading="lazy" alt="The forecast error up to half a second ahead, for six quantities: this model, the model before it, and no model."></picture></figure>
+    <figure class="wide"><picture><source media="(prefers-color-scheme: light)" srcset="cost-light.svg"><img src="cost-dark.svg" width="960" height="610" loading="lazy" alt="What a turn costs the reaction wheels: on the spot about 102 units a second at any turn rate, rolling 0.51 units a degree."></picture></figure>
+    <figure class="wide"><picture><source media="(prefers-color-scheme: light)" srcset="stability-light.svg"><img src="stability-dark.svg" width="960" height="640" loading="lazy" alt="The poles of the closed loop lie inside the unit circle, also for 400 robots whose numbers are up to 20 percent off."></picture></figure>
+  </section>
+
+  <section class="how">
+    <h2>What is flown, what is simulated, what is missing</h2>
+    <ul>
+      <li><strong>Flown</strong>: the recordings the model was fitted to and tested on, the ten curves, the prices of a turn. The versions that flew them had the old law.</li>
+      <li><strong>Simulated</strong>: every run with the algorithm. What moves when you push is the firmware's own code, compiled for the browser, round the fitted model; it is not a film.</li>
+      <li><strong>Not in the algorithm yet</strong>: turning. Heading, arcs and spins keep their older rules, set by hand.</li>
+      <li><strong>Not known</strong>: whether the real robot stands more calmly with it. An older, rougher model of the robot says the old law is as good there. The next flight compares them in pairs.</li>
+    </ul>
+    <h2>Check it yourself</h2>
+    <p>The recordings, the model, the law and its proof are in the repository. <code>python scripts/verify_algorithm.py</code> says PASS or FAIL for every claim, in about three minutes. <a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/blob/main/docs/VERIFY.md">How to check it, and how to break it</a>; <a href="https://github.com/SimSI2027/Dual-Reaction-Wheel-Unicycle-Robot/blob/main/docs/ALGORITHM.md">the whole derivation</a>.</p>
+  </section>
+</main>
+<footer><p>MIT licence. Drawn with <a href="../three/LICENSE">three.js</a>, MIT licence, © three.js authors. This page sends nothing to a robot, loads nothing from elsewhere and keeps nothing about you.</p></footer>
+<noscript><p>This page needs JavaScript and WebGL.</p></noscript>
+</body>
+</html>

@@ -1,0 +1,30 @@
+/* Copyright (c) 2026 ED. MIT licence. What the algorithm's page has beside ../style.css. */
+main > section { margin-bottom: 40px; }
+main > section > h2 { font-size: 28px; }
+h3 { font: 600 18px/1.2 var(--readout); margin: 0 0 6px; }
+.intro .state { border-left: 4px solid var(--pitch); padding-left: 12px; color: var(--ink); }
+.tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; grid-column: 1 / -1; grid-row: 2; }
+.tools label { display: flex; gap: 8px; align-items: center; }
+.slide input { flex: 1; min-width: 0; max-width: 460px; min-height: 44px; accent-color: var(--ink); }
+.slide output { min-width: 5.5em; }
+.tick { min-height: 44px; } .tick input { width: 20px; height: 20px; accent-color: var(--ink); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 16px; }
+.cards > div { background: var(--card); border: 1px solid var(--edge); border-radius: 8px; padding: 16px 20px; }
+.cards p { margin: 0; color: var(--soft); }
+.equation { font: 24px/1.4 "Cambria Math", Cambria, "STIX Two Math", "Times New Roman", serif; }
+.cards .equation { color: var(--ink); margin-bottom: 6px; font-size: 21px; }
+.answers { background: var(--card); border: 1px solid var(--edge); border-radius: 8px; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+.answers .note { font-size: 14px; }
+.answers .equation { margin: 0; font-size: 28px; }
+.answers dl { margin: 0; display: grid; gap: 8px; }
+.answers dl div { border-left: 4px solid var(--edge); padding-left: 12px; }
+.answers div.roll { border-color: var(--roll); } .answers div.yaw { border-color: var(--yaw); }
+.answers dt { font-weight: 400; color: var(--soft); font-size: 14px; } .answers dd { margin: 0; color: var(--ink); font: 600 19px/1.3 var(--readout); }
+.answers dd small { font: 14px var(--text); color: var(--soft); }
+#chart { width: 100%; height: auto; margin-top: auto; font: 13px var(--text); }
+#chart text { fill: var(--soft); } #chart .axis { stroke: var(--edge); } #chart .lean { stroke: var(--roll); stroke-width: 2.5; fill: none; }
+#chart .rolls { stroke: var(--yaw); stroke-width: 2; stroke-dasharray: 6 4; } #chart .now { fill: var(--roll); stroke: var(--card); stroke-width: 2; }
+.wide { margin: 20px 0 0; overflow-x: auto; }
+.wide img { display: block; width: 100%; max-width: 1080px; min-width: 720px; height: auto; }
+code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 15px; }
+@media (max-width: 860px) { .tools { grid-row: auto; } #push .picture, #curve .picture { height: 44vh; min-height: 300px; } #push .plots { height: 520px; } .tools .row > label { flex: 1 1 100%; min-width: 0; max-width: 100%; } .tools select { flex: 1; min-width: 0; } }

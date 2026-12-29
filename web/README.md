@@ -9,6 +9,8 @@
 | `build.py` | makes `dist/`: compiles with zig, copies three.js and `model/export/robot.glb`, packs real runs of the [data pack](../docs/research/data-pack) |
 | `check.py`, `check.mjs` | plays one run in the firmware's own test harness and in the page's robot and compares every step, for every version, and the page's measures with `smoothness.py`'s (Windows only, the file says why); then drives, turns and pushes ten robots |
 | `look.mjs` | opens both pages in Chrome or Edge and uses them; plays what it saw again outside the browser and compares every step drawn. `node web/look.mjs - <folder>` also takes pictures; with an address it tries the published page; a third word, `demo` or `app`, tries one page only, or one part of it |
+| `site/algorithm/` | **the algorithm's page**, `/algorithm/`: `bench.js` (the robot), `page.js`, `lanes.js` (the plots). Its robot is another one than the demo page's: the live bench of [`algorithm/live`](../algorithm/live), the firmware's C code round the model fitted in F23, compiled from `sim/algorithm.c`; its numbers and prices come from [`algorithm/page.py`](../algorithm/page.py), its pictures from `algorithm/pictures.py` |
+| `poster.mjs` | the README's picture of the algorithm, from the built page: `node web/poster.mjs` |
 | `site/app/` | **the app in the browser**, `/app/` on the same site: see below |
 
 ```powershell

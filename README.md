@@ -7,6 +7,24 @@
   </picture>
 </a>
 
+## The algorithm
+
+One law keeps the robot upright, drives it and leans it into curves. An observer estimates what the sensors show and what none of them shows (the drive's friction, the balance point), and the law answers with gains **computed from a model of the robot** instead of set by hand.
+The model was fitted to the robot's own flights and tested on flights it never saw; anyone can check every claim with one command.
+
+$$u = u_{ref} - K\,(\hat{x} - x_{ref}) \qquad\qquad \tan\varphi = \frac{v^2}{g\,R}$$
+
+<a href="https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/algorithm/">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/algorithm/curve-dark.png"><img src="docs/assets/algorithm/curve-light.png" width="830" alt="The robot seven times round one circle, leaning into it: tan(phi) = v squared over g R, 5.8 degrees at 0.5 m/s on a radius of 25 cm"></picture>
+</a>
+
+**[Push it and look inside, in your browser](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/algorithm/)** · **[Check it yourself, and try to break it](docs/VERIFY.md)** · [The derivation, for a student](docs/ALGORITHM.md)
+
+**Flown**: the recordings behind the model, and ten curves that lie on the equation above within 0.6°. **Simulated only**: the law itself. It is in the firmware since 3.2.0 and has not flown yet; the robot runs 3.1.1.
+**Not in it yet**: turning, which keeps older rules set by hand.
+
+## See it move
+
 **[Drive it in your browser](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/)**: the robot's own firmware on a model fitted to the real one, and replays of real runs. Nothing to install.
 **[Use the app in your browser](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/app/)**: Balance Control, the Windows app, with that firmware behind it: let go, drive, come home, fly a whole flight day, take its link away, watch it dance, replay flight 4.
 
@@ -17,7 +35,7 @@ A self-balancing bicycle with one reaction wheel is the second supported robot.
 > **These robots have fast, heavy, bare wheels. The power switch is the only sure stop.** Keep it within reach, use it first, look at the screen afterwards.
 >
 > - **If Bluetooth drops, no app can stop a robot.** The bike's firmware and the unicycle's original program have no timeout: they go on doing the last thing they were told.
->   Our open firmware switches the motors off 3 seconds after the last message. That is a backup; never rely on it.
+>   Our open firmware ends the move after 1 second without a message, balances on in its place and switches the motors off after 63 seconds (from 2.9.1 on; older versions after 1 or 3 seconds). That is a backup; never rely on it.
 > - Keep hands, hair, sleeves and cables away from the wheels. Never catch or hold a robot that misbehaves: let it fall, then switch it off.
 > - Never send anything to the bike's USB port: one byte freezes its firmware with the motors as they are.
 > - You do this at your own risk. Read the [safety rules](docs/guides/safety.md) before you connect a robot.
@@ -56,12 +74,11 @@ These are kits sold under several names, and yours may run different firmware: *
 - **Balance.** The two reaction wheels catch a fall to the side: they speed up one way and push the body the other. The drive wheel catches a fall forward or back: it rolls under the body. Both reaction wheels together turn the robot.
 - **One place owns safety in the app**: a single Bluetooth write, behind one safety controller, with a closed list of messages. Tests fail if a second way appears. Arming needs a checklist. Letting go of the keys, losing the window or 0.3 s without input ends a movement; Space and Esc always stop. ([Audit](docs/development/history/audit-2026-12.md))
 - **The [open firmware](firmware/README.md)** is our own, written from a [specification](docs/firmware-spec/README.md) under [clean-room rules](docs/firmware-spec/CLEANROOM.md). It has its own limits and its own stop for a lost link. The app and the toolkit cannot write to a chip, and the tool that did is not published.
-- **[The algorithm](docs/ALGORITHM.md)** (firmware 3.3.0, built, not flown yet): one law for standing, driving and leaning into a curve, computed from a model fitted to the robot's own flights instead of set by hand. Anyone can check it: `python scripts/verify_algorithm.py` fits the model again, shows its prediction of flights it never saw, recomputes the gains, checks stability and compares the C code with the mathematics.
 - **The protocol was read from the robots themselves**: [how](docs/research/methodology.md). No vendor code, app or firmware is in this repository.
 
 ## Where it stands
 
-The unicycle has run the open firmware since 20 December 2026. Version 2.0.3 played a fixed test pattern three times out of three: stand, forward and back for a second each, turns by 90°, stand. Next come 2.0.4, which sends fast data without a cable, and longer drives; then updates over Bluetooth.
+The unicycle has run the open firmware since 20 December 2026 and has flown eight flight days with it: standing, drives by distance, quarter to full turns, "come home", curves. On the robot is 3.1.1 (28 December 2026). Next is flight 9 with 3.3.0: the first flight of the algorithm, in pairs against the old law.
 
 [State of the project](docs/development/LEDGER.md) · [Roadmap](docs/development/roadmap.md) · [Changelog](CHANGELOG.md)
 

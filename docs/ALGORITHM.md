@@ -4,6 +4,8 @@ How the unicycle robot balances, drives and leans into curves by **one law compu
 Newton's laws and a little linear algebra. Built in session F23 (2026-12-28; [the log](firmware/F23-LOG.md)); in the firmware from 3.2.0 on. **3.3.0 (F24, [log](firmware/F24-LOG.md)) keeps the law and
 changes the rules around it, as a set of its own: every order is taken at once** (chapters 6 and 9).
 
+**[Push the simulated robot and look inside the law, in your browser](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/algorithm/).** For outside testers: [check it yourself](VERIFY.md).
+
 **Every claim here has a check that anyone can run:**
 
 ```
@@ -30,6 +32,7 @@ yet.** What is a gamble is said in [chapter 11](#11-limits-and-what-is-a-gamble)
 | The firmware's numbers, generated | [`firmware/core/control_alg_gains.h`](../firmware/core/control_alg_gains.h), by [`algorithm/generate.py`](../algorithm/generate.py) |
 | The firmware's code | [`firmware/core/control_alg.c`](../firmware/core/control_alg.c); the lab: [`firmware/core/control_lab.c`](../firmware/core/control_lab.c) |
 | Random orders, shoves, every rule on trial, the edge of falling, flight 9's day with its score (F24) | [`algorithm/live`](../algorithm/live) |
+| The pictures of this page, from the model and the recordings | [`algorithm/pictures.py`](../algorithm/pictures.py) |
 | Simulated flights | [`algorithm/fly.py`](../algorithm/fly.py), on [`algorithm/robot_world.py`](../algorithm/robot_world.py) |
 
 ## 1. The robot, its axes, signs and units
@@ -37,6 +40,8 @@ yet.** What is a gamble is said in [chapter 11](#11-limits-and-what-is-a-gamble)
 One drive wheel on the floor (33 mm radius, a belt from its motor). Two reaction wheels, A in front and B behind, leaning together like a roof.
 Spun **against** each other they tip the body sideways; spun **together** they turn it about the vertical. The drive wheel holds it up front to
 back, as a broom is balanced on a hand.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/algorithm/axes-dark.svg"><img src="assets/algorithm/axes-light.svg" width="830" alt="Three views of the robot: from its right side with the pitch forward, from behind with the roll to the left, from above with the heading to the left; the forces and the three equations"></picture>
 
 | Quantity | Symbol | Positive | Unit in the firmware | One unit is |
 |---|---|---|---|---|
@@ -84,6 +89,10 @@ drive between the two (chapter 5).
 
 The middle term is the coupling through speed: a body that rolls round a curve at speed v and turn rate ψ' is pushed outwards, and stands only if
 it leans in by **tan φ = v ψ'/g**.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/algorithm/lean-dark.svg"><img src="assets/algorithm/lean-light.svg" width="830" alt="Left: the weight and the push of the curve add up along the leaning body. Right: ten steady curves flown by the real robot; half of them within 0.3 degrees of the equation, the farthest 0.6"></picture>
+
+FLOWN: ten steady seconds of curves (flights 6 to 8, the versions before the algorithm, which asked for this lean too). It tests the equation, not the law.
 
 **Round** (the heading), with the tyre's contact patch as a small spring that twists, slides and lets go as it rolls:
 
@@ -136,6 +145,8 @@ physics: whenever the body tips, the law has already answered. So each number is
 orders (flight 8), and the 200-a-second black boxes with the recorded commands as the input. Every third run of each session is **held out**: no
 fit sees it.
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/algorithm/predicted-dark.svg"><img src="assets/algorithm/predicted-light.svg" width="830" alt="Median error of the forecast up to half a second ahead for six quantities: this model, the model before it, and no model at all"></picture>
+
 **What counted as good was written down before any fit was looked at** ([F23-LOG](firmware/F23-LOG.md)):
 
 1. *It predicts runs it was not fitted to better than the model the project had, on every axis, 0.2 s and 0.5 s ahead.* **PASS (FLOWN data).**
@@ -186,6 +197,8 @@ each**: *fitted* (no play: too calm), *with play* (the one to believe: half of t
 computed for none of them alone (chapter 5).
 
 ## 4. The observer
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/algorithm/blocks-dark.svg"><img src="assets/algorithm/blocks-light.svg" width="830" alt="One tick: the sensors feed the observer, the observer the law, the law the motors; the guard and the old law beside them, the stops above"></picture>
 
 A controller needs the whole state; the sensors show part of it, late and noisy. The observer is the model run alongside the robot and corrected
 each tick by what the sensors say (a Kalman filter with steady gains M):
@@ -323,6 +336,8 @@ lean over and up again. Under the app's stop at 8° about 1.0 s is the best ther
 
 (`law.margins`, `law.gain_margin`; all mathematics on the model, nothing flown.)
 
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/algorithm/stability-dark.svg"><img src="assets/algorithm/stability-light.svg" width="830" alt="The poles of the closed loop in the complex plane, front to back and sideways, all inside the unit circle, with those of 400 robots up to 20 percent off"></picture>
+
 - **Poles**: every eigenvalue of the closed loop (model, delay, observer, feedback) is inside the unit circle: largest 0.9987 front to back, 0.9961
   sideways. (The slow ones are the observer learning a balance point.)
 - **Robots 20 % off**: 2,016 robots (2,000 drawn at random with every number up to 20 % off, each its own way, and the 16 corners of the box):
@@ -350,6 +365,8 @@ for that, and chapter 11 says what it does not cover.
 
 So **on the spot a turn costs time, not angle; rolling, it costs angle, not time**. The model agrees rolling (0.55 a degree at 0.42 m/s) and is
 35 % low on the spot (66 a second): not mended.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="assets/algorithm/cost-dark.svg"><img src="assets/algorithm/cost-light.svg" width="830" alt="Every flown second of steady turning: on the spot about 102 units of A + B a second at any turn rate, rolling 0.51 units a degree"></picture>
 
 **The purse**: with each wheel let go to 80 units either side (the firmware stops at 110), A + B has 160 units from rest and 320 if the move begins
 wound to the far side. A quarter turn on the spot at 120 °/s: 76 units. A full circle rolling at 63 °/s: 131 units to the left, 235 to the right.

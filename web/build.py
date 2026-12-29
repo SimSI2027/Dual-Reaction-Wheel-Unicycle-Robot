@@ -132,6 +132,24 @@ def wasm(out: Path, version: str | None = None) -> None:
     subprocess.run([*zig, *map(str, (WEB / "sim" / "sim.c", FW / "tests" / "model" / "plant_port.c", *plain, *objects)), "-o", str(out), "-lm", "-Wl,--strip-all"], check=True)
 
 
+def algorithm() -> None:
+    """The algorithm's page: its numbers and its flown prices (algorithm/page.py), its pictures, and the live bench of algorithm/live with today's firmware (web/sim/algorithm.c)."""
+    here = DIST / "algorithm"
+    subprocess.run([sys.executable, str(ROOT / "algorithm" / "page.py"), str(here / "robot.json")], check=True)
+    for picture in sorted((ROOT / "docs" / "assets" / "algorithm").glob("*.svg")):
+        shutil.copyfile(picture, here / picture.name)
+    zig = [sys.executable, "-m", "ziglang", "cc", "--target=wasm32-wasi", "-mexec-model=reactor", "-std=c11", "-O2", "-ffp-contract=off", "-fno-sanitize=all", "-g0", "-Wall", "-Wextra", "-Werror",
+           *(f"-I{FW / name}" for name in INCLUDES)]
+    parts = WEB / "build" / "algorithm"
+    parts.mkdir(parents=True, exist_ok=True)
+    objects = []
+    for name, function in WRAPPED.items():
+        objects.append(parts / f"{name}.o")
+        subprocess.run([*zig, f"-D{function}={function}_real", "-c", str(FW / "core" / f"{name}.c"), "-o", str(objects[-1])], check=True)
+    sources = [WEB / "sim" / "algorithm.c", FW / "tests" / "model" / "plant_port.c", FW / "tests" / "model" / "shim.c", *(FW / "core" / f"{name}.c" for name in CORE if name != "control_alg")]
+    subprocess.run([*zig, *map(str, (*sources, *objects)), "-o", str(here / "robot.wasm"), "-lm", "-Wl,--strip-all"], check=True)
+
+
 def firmwares() -> list[dict]:
     """Today's first, then the older ones, newest first. ran: the day it ran on the real robot."""
     number = int(re.search(r"#define FW_VERSION\s+(\d+)", (FW / "core" / "fw_defs.h").read_text(encoding="utf-8"))[1])
@@ -322,6 +340,7 @@ def main() -> None:
         raise SystemExit(f"web/site/app/index.html does not name {first} and its sum: its Firmware page and its line of what is real must")
     for n, one in enumerate(all_of_them):
         wasm(DIST / one["file"], one["id"] if n else None)
+    algorithm()
     (DIST / ".nojekyll").write_text("", encoding="utf-8")
     files = [p for p in DIST.rglob("*") if p.is_file()]
     print(f"web/dist: {len(files)} files, {sum(p.stat().st_size for p in files) / 1024:.0f} KB; {len(all_of_them)} firmwares of about {(DIST / 'robot.wasm').stat().st_size / 1024:.0f} KB each")

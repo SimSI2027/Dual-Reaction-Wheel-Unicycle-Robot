@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 586" width="960" height="586" role="img" aria-labelledby="t d" font-family="'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif">
+<title id="t">Leaning into a curve: tan φ = v ψ′ / g</title><desc id="d">Left: the robot from behind in a left curve, its weight and the push of the curve add up along its body. Right: 10 steady curves flown by the real robot, the lean it had against the lean the equation asks for.</desc>
+<rect width="960" height="586" rx="10" fill="#FFFFFF"/>
+<text x="34.0" y="44.0" font-size="22" fill="#1B1B1B" text-anchor="start" font-weight="600">What a curve asks</text>
+<text x="34.0" y="68.0" font-size="16" fill="#565C66" text-anchor="start" font-weight="400">seen from behind, in a left curve</text>
+<line x1="34.0" y1="452.0" x2="420.0" y2="452.0" stroke="#565C66" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="236.0" y1="452.0" x2="236.0" y2="116.0" stroke="#8A919C" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="6 4"/>
+<path d="M221.8 447.8L229.5 453.6L242.5 450.4L246.6 441.6L226.2 360.1L218.6 354.3L205.5 357.6L201.5 366.3Z" fill="#1B1B1B" stroke="#565C66" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="203.7" cy="322.5" rx="71.2" ry="61.7" transform="rotate(-14.00 203.7 322.5)" fill="#A9C6DE" stroke="#0B6BD3" stroke-width="1.8"/>
+<path d="M205.1 424.1L209.5 423.1L152.9 196.0L148.5 197.1Z" fill="#DDE1E7" stroke="#565C66" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M245.8 414.0L250.2 412.9L193.6 185.9L189.2 186.9Z" fill="#DDE1E7" stroke="#565C66" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M140.8 243.8L222.3 223.5L220.1 214.8L138.6 235.1Z" fill="#DDE1E7" stroke="#565C66" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M236.0 134.0L224.9 134.2L213.8 134.8L202.8 135.7L191.7 137.1L180.8 138.8L169.9 140.9L167.6 141.5" fill="none" stroke="#0B6BD3" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M159.1 143.4L169.9 145.6L167.8 136.8Z" fill="#0B6BD3" stroke="#0B6BD3" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="202.0" y="118.0" font-size="26" fill="#0B6BD3" text-anchor="middle" font-weight="400" font-family="'Cambria Math', Cambria, 'STIX Two Math', 'Times New Roman', serif">φ</text>
+<line x1="199.7" y1="456.5" x2="237.1" y2="456.5" stroke="#00766C" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="5 4"/>
+<line x1="237.1" y1="306.5" x2="237.1" y2="456.5" stroke="#1B1B1B" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="5 4"/>
+<path d="M199.7 306.5L199.7 447.7" fill="none" stroke="#1B1B1B" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M199.7 456.5L204.2 446.4L195.2 446.4Z" fill="#1B1B1B" stroke="#1B1B1B" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M199.7 306.5L228.3 306.5" fill="none" stroke="#00766C" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M237.1 306.5L227.1 302.0L227.1 310.9Z" fill="#00766C" stroke="#00766C" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M199.7 306.5L234.6 446.4" fill="none" stroke="#0B6BD3" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M237.1 456.5L239.4 443.7L229.1 446.2Z" fill="#0B6BD3" stroke="#0B6BD3" stroke-width="1.0" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="199.7" cy="306.5" r="6.5" fill="#1B1B1B" stroke="#FFFFFF" stroke-width="2"/>
+<text x="189.7" y="426.5" font-size="26" fill="#1B1B1B" text-anchor="end" font-weight="400" font-family="'Cambria Math', Cambria, 'STIX Two Math', 'Times New Roman', serif">g</text>
+<text x="281.1" y="302.5" font-size="24" fill="#1B1B1B" text-anchor="start" font-weight="400" font-family="'Cambria Math', Cambria, 'STIX Two Math', 'Times New Roman', serif">vψ′</text>
+<text x="281.1" y="324.5" font-size="16" fill="#565C66" text-anchor="start" font-weight="400">outwards</text>
+<text x="284.0" y="366.0" font-size="16" fill="#565C66" text-anchor="start" font-weight="400">Together they point</text>
+<text x="284.0" y="387.6" font-size="16" fill="#565C66" text-anchor="start" font-weight="400">through the wheel:</text>
+<text x="284.0" y="409.2" font-size="16" fill="#565C66" text-anchor="start" font-weight="400">it neither falls in</text>
+<text x="284.0" y="430.8" font-size="16" fill="#565C66" text-anchor="start" font-weight="400">nor tips out.</text>
+<text x="34.0" y="498.0" font-size="28" fill="#1B1B1B" text-anchor="start" font-weight="400" font-family="'Cambria Math', Cambria, 'STIX Two Math', 'Times New Roman', serif">tan φ = v ψ′ / g</text>
+<text x="256.0" y="498.0" font-size="20" fill="#565C66" text-anchor="start" font-weight="400" font-family="'Cambria Math', Cambria, 'STIX Two Math', 'Times New Roman', serif">= v² / (g R) on a circle</text>
+<line x1="452.0" y1="26.0" x2="452.0" y2="520.0" stroke="#CDD1D8" stroke-width="1.0" stroke-linecap="round"/>
+<text x="484.0" y="44.0" font-size="22" fill="#1B1B1B" text-anchor="start" font-weight="600">What the real robot did</text>
+<text x="484.0" y="68.0" font-size="16" fill="#565C66" text-anchor="start" font-weight="400">FLOWN: 10 steady curves of a second each, flights 6 to 8</text>
+<line x1="536.0" y1="444.0" x2="924.0" y2="444.0" stroke="#CDD1D8" stroke-width="1" stroke-linecap="round"/>
+<text x="527.0" y="449.0" font-size="15" fill="#565C66" text-anchor="end" font-weight="400">−3</text>
+<line x1="536.0" y1="404.2" x2="924.0" y2="404.2" stroke="#CDD1D8" stroke-width="1" stroke-linecap="round"/>
+<text x="527.0" y="409.2" font-size="15" fill="#565C66" text-anchor="end" font-weight="400">−2</text>
+<line x1="536.0" y1="364.5" x2="924.0" y2="364.5" stroke="#CDD1D8" stroke-width="1" stroke-linecap="round"/>
+<text x="527.0" y="369.5" font-size="15" fill="#565C66" text-anchor="end" font-weight="400">−1</text>
+<line x1="536.0" y1="324.8" x2="924.0" y2="324.8" stroke="#CDD1D8" stroke-width="1" stroke-linecap="round"/>
+<text x="527.0" y="329.8" font-size="15" fill="#565C66" text-anchor="end" font-weight="400">0</text>
+<line x1="536.0" y1="285.0" x2="924.0" y2="285.0" stroke="#CDD1D8" stroke-width="1" stroke-linecap="round"/>
+<text x="527.0" y="290.0" font-size="15" fill="#565C66" text-anchor="end" font-weight="400">1</text>
+<line x1="536.0" y1="245.2" x2="924.0" y2="245.2" stroke="#CDD1D8" stroke-width="1" stroke-linecap="round"/>
+<text x="527.0" y="250.2" font-size="15" fill="#565C66" text-anchor="end" font-weight="400">2</text>
+<line x1="536.0" y1="205.5" x2="924.0" y2="205.5" stroke="#CDD1D8" stroke-width="1" stroke-linecap="round"/>
+<text x="527.0" y="210.5" font-size="15" fill="#565C66" text-anchor="end" font-weight="400">3</text>
+<line x1="536.0" y1="165.8" x2="924.0" y2="165.8" stroke="#CDD1D8" stroke-width="1" stroke-linecap="round"/>
+<text x="527.0" y="170.8" font-size="15" fill="#565C66" text-anchor="end" font-weight="400">4</text>
+<line x1="536.0" y1="126.0" x2="924.0" y2="126.0" stroke="#CDD1D8" stroke-width="1" stroke-linecap="round"/>
+<text x="527.0" y="131.0" font-size="15" fill="#565C66" text-anchor="end" font-weight="400">5</text>
+<text x="584.5" y="466.0" font-size="15" fill="#565C66" text-anchor="middle" font-weight="400">−2</text>
+<text x="633.0" y="466.0" font-size="15" fill="#565C66" text-anchor="middle" font-weight="400">−1</text>
+<text x="681.5" y="466.0" font-size="15" fill="#565C66" text-anchor="middle" font-weight="400">0</text>
+<text x="730.0" y="466.0" font-size="15" fill="#565C66" text-anchor="middle" font-weight="400">1</text>
+<text x="778.5" y="466.0" font-size="15" fill="#565C66" text-anchor="middle" font-weight="400">2</text>
+<text x="827.0" y="466.0" font-size="15" fill="#565C66" text-anchor="middle" font-weight="400">3</text>
+<text x="875.5" y="466.0" font-size="15" fill="#565C66" text-anchor="middle" font-weight="400">4</text>
+<text x="924.0" y="466.0" font-size="15" fill="#565C66" text-anchor="middle" font-weight="400">5</text>
+<line x1="536.0" y1="444.0" x2="924.0" y2="444.0" stroke="#565C66" stroke-width="1" stroke-linecap="round"/>
+<text x="730.0" y="490.0" font-size="16" fill="#1B1B1B" text-anchor="middle" font-weight="400">lean the equation asks for, degrees (plus: to the left)</text>
+<text x="496.0" y="110.0" font-size="16" fill="#1B1B1B" text-anchor="start" font-weight="400">lean it had, degrees</text>
+<line x1="536.0" y1="444.0" x2="924.0" y2="126.0" stroke="#565C66" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="6 4"/>
+<text x="720.0" y="267.0" font-size="16" fill="#565C66" text-anchor="end" font-weight="400">exactly as asked</text>
+<circle cx="736.0" cy="291.7" r="6.5" fill="#0B6BD3" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="738.9" cy="284.8" r="6.5" fill="#0B6BD3" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="770.2" cy="258.6" r="6.5" fill="#0B6BD3" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="813.5" cy="235.7" r="6.5" fill="#0B6BD3" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="820.9" cy="219.3" r="6.5" fill="#0B6BD3" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="818.4" cy="202.6" r="6.5" fill="#0B6BD3" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="833.1" cy="186.7" r="6.5" fill="#0B6BD3" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="827.4" cy="189.0" r="6.5" fill="#0B6BD3" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="606.5" cy="393.0" r="6.5" fill="#0B6BD3" stroke="#FFFFFF" stroke-width="2"/>
+<circle cx="889.4" cy="178.5" r="6.5" fill="#0B6BD3" stroke="#FFFFFF" stroke-width="2"/>
+<text x="484.0" y="518.0" font-size="16" fill="#1B1B1B" text-anchor="start" font-weight="400">Half within 0.3°, the farthest 0.6° off; 0.28 to 0.48 m/s.</text>
+<text x="34.0" y="550.0" font-size="14" fill="#565C66" text-anchor="start" font-weight="400">The arrows are drawn for 14°. The robot stands at 2.4° on its own sensor, and leans are counted from there. Flown with firmware</text>
+<text x="34.0" y="568.9" font-size="14" fill="#565C66" text-anchor="start" font-weight="400">before the algorithm, which asked for this lean too: the picture tests the model&#x27;s equation, not the new law.</text>
+</svg>
