@@ -171,6 +171,20 @@ public sealed class Flight9RehearsalTests(ITestOutputHelper output)
         Assert.Null(new OrderScore().OutOf100);
     }
 
+    /// <summary>Flight 9's hard stop: the 8 degrees switched the robot off as it was coming back from 8.7 (the owner, 2026-12-29: "less rules to stop us from tilting more").</summary>
+    [Fact]
+    public void Every_pattern_of_the_set_that_answers_may_lean_to_14_degrees_and_an_older_drive_to_8()
+    {
+        using var day = Day([TestPattern.Flight9Stops, TestPattern.Flight9Sprint], UnicycleFirmware.FirstThatAnswers);
+        Assert.False(TestPattern.Flight9Stops.Leans);
+        day.Begin();
+        day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 1 }, 400);
+        Assert.Equal(14, day.Safety.Status.LeanStop);
+        FlyOne(day, TestPattern.Flight9Stops.Name);
+        day.Until(() => day.Safety.Status is { IsRunning: true, RunElapsed.TotalSeconds: > 1 }, 400);
+        Assert.Equal(8, day.Safety.Status.LeanStop);
+    }
+
     [Fact]
     public void Version_330_has_a_fifth_set_and_a_box_of_larger_records()
     {

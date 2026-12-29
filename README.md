@@ -22,7 +22,7 @@ u = u_{ref} - K \, (\hat{x} - x_{ref}) \qquad\qquad \tan\varphi = \frac{v^2}{g \
 
 **[Push it and look inside, in your browser](https://simsi2027.github.io/Dual-Reaction-Wheel-Unicycle-Robot/algorithm/)** · **[Check it yourself, and try to break it](docs/VERIFY.md)** · [The derivation, for a student](docs/ALGORITHM.md)
 
-**Flown**: the recordings behind the model, and ten curves that lie on the equation above within 0.6°. **Simulated only**: the law itself. It is in the firmware since 3.2.0 and has not flown yet; the robot runs 3.1.1.
+**Flown**: the recordings behind the model, and ten curves that lie on the equation above within 0.6°. And the law itself, since 29 December 2026: in the robot's own comparison it beat the old law in seven of eight pairs, did 14 of 14 orders right (its first version 10), drove full circles of 15 to 20 cm and stood calmer than on any flight before (3 % jagged seconds for 25). **Not good yet**: the slalom at speed, 39 of 100.
 **Not in it yet**: turning, which keeps older rules set by hand.
 
 ## See it move
@@ -80,7 +80,7 @@ These are kits sold under several names, and yours may run different firmware: *
 
 ## Where it stands
 
-The unicycle has run the open firmware since 20 December 2026 and has flown eight flight days with it: standing, drives by distance, quarter to full turns, "come home", curves. On the robot is 3.1.1 (28 December 2026). Next is flight 9 with 3.3.0: the first flight of the algorithm, in pairs against the old law.
+The unicycle has run the open firmware since 20 December 2026 and has flown nine flight days with it: standing, drives by distance, quarter to full turns, "come home", curves, circles. On the robot is 3.3.0 (29 December 2026), with [the first flight of the algorithm](docs/firmware/history/FLIGHT-9-LOG.md): eight runs, no fall, one switched off by the app. Next: more lean when it brakes, tighter curves at once.
 
 [State of the project](docs/development/LEDGER.md) · [Roadmap](docs/development/roadmap.md) · [Changelog](CHANGELOG.md)
 

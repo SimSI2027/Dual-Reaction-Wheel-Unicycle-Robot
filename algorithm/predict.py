@@ -115,7 +115,7 @@ def errors(pred, w):
 def table(part="test", P=None, say=print):
     P = P or model.load()
     w, bal = stretches(part)
-    groups = {"2.9.x (flight 6)": ("2026-12-27-f", "2026-12-27-g"), "3.0.0 (flight 7)": ("2026-12-28-a", "2026-12-28-b"), "3.1.1 (flight 8)": ("2026-12-28-c",), "all": tuple(data.sessions())}
+    groups = {"2.9.x (flight 6)": ("2026-12-27-f", "2026-12-27-g"), "3.0.0 (flight 7)": ("2026-12-28-a", "2026-12-28-b"), "3.1.1 (flight 8)": ("2026-12-28-c",), "3.3.0 (flight 9)": ("2026-12-29-a",), "all": tuple(data.sessions())}
     new, old, base = new_model(P, w, bal), todays_model(w, bal), baseline(w)
     result = {}
     for name, sessions in groups.items():

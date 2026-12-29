@@ -1,6 +1,6 @@
 # Flight 9: open firmware 3.3.0: both algorithms on one short day, then fast
 
-**Not flown yet.** The owner's order F24 (2026-12-29), made in [F24](F24-LOG.md); the algorithm itself: [ALGORITHM.md](../ALGORITHM.md). One page, the new version only; the evening is: write and fly. No Space test, no
+**Flown on 2026-12-29: [the log](history/FLIGHT-9-LOG.md).** The owner's order F24 (2026-12-29), made in [F24](F24-LOG.md); the algorithm itself: [ALGORITHM.md](../ALGORITHM.md). One page, the new version only; the evening is: write and fly. No Space test, no
 ritual, no video, no tape, nothing told by hand. The tension wheel stays. One sentence approves the day, the write of 3.3.0 and every run below; typed once to the session and once in the app:
 
 > I approve the flight day for <date>

@@ -11,6 +11,7 @@ Tried in the simulator only, unless a line says otherwise.
 
 ### Added
 
+- **More lean** (open firmware 3.3.0 or later): every flight pattern made for it may lean to 14° before the app stops the run; until flight 9 the hard stops had 8°, and the app switched off a robot that had already caught itself.
 - **The algorithm's page** in the browser: push the simulated robot, hang a weight on it, see what the observer believes and which law has the robot; speed and radius against the lean. With six pictures made by script and [a guide for outside testers](docs/VERIFY.md).
 - **Flight 4's five patterns** are the flight day (open firmware 2.7.0 or later): out and back, turns the same way, out and back fast, half and full turns, the wall. New for them: a drive by distance that the robot ends by itself, and half and full turns, in a flight pattern only.
   The app says in words what the robot tells of a drive, of a touch from the side and of what its filter learnt. After the five it flies "turns the same way" once more if the battery is above 23.8 V.

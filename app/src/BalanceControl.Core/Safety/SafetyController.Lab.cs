@@ -94,9 +94,13 @@ public sealed partial class SafetyController
         return null;
     }
 
-    /// <summary>The app's stop for the lean: 14° while a pattern with a curve, a circle or the lab plays on a firmware that has them, the device's 8° otherwise.</summary>
+    /// <summary>
+    /// The app's stop for the lean: 14° while a pattern with a curve, a circle or the lab plays on a firmware that has them, and in every pattern made for the
+    /// algorithm that always answers (3.3.0): on flight 9 the 8° switched it off in a hard stop that it had already caught, 8.7° at the most and back at
+    /// 5.4° ("less rules to stop us from tilting more", the owner, 2026-12-29). The device's 8° otherwise. The robot's own 15° stay.
+    /// </summary>
     private double StopLeanLocked(BalanceRules rules) =>
-        _patternStep is not null && _pattern is { Leans: true } && LabLocked ? Math.Max(rules.StopLean, LeanStopInArcs) : rules.StopLean;
+        _patternStep is not null && _pattern is { } pattern && (pattern.Leans || pattern.FirstVersion >= UnicycleFirmware.FirstThatAnswers) && LabLocked ? Math.Max(rules.StopLean, LeanStopInArcs) : rules.StopLean;
 
     /// <summary>In a run, in place of a "released": the frame of the step, and the wait for its end.</summary>
     private (IBikeLink Link, DriveFrame Frame, string Reason)? EvaluateOrderLocked(IBikeLink link, long now, TelemetrySnapshot snapshot, DriveCommand desired)

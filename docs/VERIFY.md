@@ -2,7 +2,7 @@
 
 For anyone who wants to know whether [the algorithm](ALGORITHM.md) is what we say it is. You need a PC, no robot. Nothing here talks to a robot or to a chip.
 
-**The state, first.** The law has **not flown**: everything it does is simulated. What is flown is the data behind it. Two of our own checks do not hold and a third one fails with `--full`; the proof prints them as `KNOWN FAIL` and does not hide them.
+**The state, first.** The law **flew for the first time on 2026-12-29** ([flight 9](firmware/history/FLIGHT-9-LOG.md)): eight runs, no fall, better than the old law in seven of eight pairs. What the proof below says about the law is still mathematics and simulation; `python algorithm/flight9.py` holds the model against that flight. Two of our own checks do not hold and a third one fails with `--full`; the proof prints them as `KNOWN FAIL` and does not hide them.
 
 ## Without installing anything
 

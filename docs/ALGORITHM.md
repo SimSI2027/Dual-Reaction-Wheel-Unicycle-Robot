@@ -18,8 +18,8 @@ It needs Python with the packages of `firmware/requirements-tools.txt` (numpy, s
 repository. **The project's CI runs it on a fresh Linux machine at every push** (the job "The algorithm's proof"), so "anyone" has been tried.
 
 **Flown and simulated are never mixed.** FLOWN means read from recordings of the real robot (flights 6 to 8, in
-`docs/research/data-pack/incoming`). SIMULATED means the firmware's own C code run against the model on a PC. **The algorithm itself has not flown
-yet.** What is a gamble is said in [chapter 11](#11-limits-and-what-is-a-gamble).
+`docs/research/data-pack/incoming`). SIMULATED means the firmware's own C code run against the model on a PC. **The algorithm flew for
+the first time on 2026-12-29** ([flight 9](firmware/history/FLIGHT-9-LOG.md)): better than the old law in seven of the lab's eight pairs, no fall in eight runs; the figures below are from before it. What is a gamble is said in [chapter 11](#11-limits-and-what-is-a-gamble).
 
 | | |
 |---|---|
@@ -332,6 +332,9 @@ What follows from it, and is in the firmware's set 4 in place of fixed limits: t
 an arc ends while A − B still has 15 units for each degree it leans. And **turning round costs lean**: from 0.4 m/s one way to 0.08 the other in 0.6 s needs |c|/w² × 60 counts a tick a second = 6.7° on the mean, over 8° with the time to
 lean over and up again. Under the app's stop at 8° about 1.0 s is the best there is.
 
+**Braking has far more room than that table shows** (after flight 9; SIMULATED, the refitted robot with play, full power): it is for a robot that rolls the way it leans. One that leans back to stop from 0.5 m/s has the wheel's whole way down and up again to spend: it can be caught from **36°**, the weakest of 24
+from 29°; at 0.27 m/s from 31° and 24°. So a limit for the lean should depend on the way the wheel rolls. Since flight 9 the app allows 14° with this set; the firmware's plan still brakes with 5°.
+
 ## 7. Stability, proved with the delay, for robots 20 % off
 
 (`law.margins`, `law.gain_margin`; all mathematics on the model, nothing flown.)
@@ -507,9 +510,15 @@ a lead of at most 2.8 points), in a minute and a half. No lab run fell on the ot
 
 ## 11. Limits, and what is a gamble
 
-- **Nothing here has flown.** Every figure of chapters 7 and 10 is mathematics or simulation.
+- **Every figure of chapters 7 and 10 is mathematics or simulation.** What flew since, on 2026-12-29 with 3.3.0 ([the log](firmware/history/FLIGHT-9-LOG.md); `python algorithm/flight9.py`), FLOWN:
+  - **The lab's pairs**: set 2 better than the old law by 5.1 points (96 in 100 sure), set 4 by 3.4 (84 in 100), seven of eight pairs together (98 in 100). Between 2 and 4 it cannot tell.
+  - **The same fourteen orders, done right**: set 2 ten (score 71, simulated 73), set 4 all (100, simulated 95). The slalom at speed only 39 (70): its arcs end 8 to 15° too far.
+  - **Standing**: jagged in 3 % of the seconds (flight 8: 25), none of 895 seconds shakes. No fall; one run was switched off by the app at 8.7° of lean, already on its way back.
+  - **The model**: this flight, which no number had seen, is F23's model and not the one before (the wheel's speed a quarter of a second ahead: 1.80 counts a tick for 3.12). With or without play it cannot tell. Above 0.2 m/s the drive answers slower than fitted: 125 ms for 80.
+    Those numbers are in [`params-flight9.json`](../algorithm/params-flight9.json) and no law uses them: the gains would move by 1 to 3 % and bear robots 20 % off worse.
+  - **A degree of turn at speed costs less than the model says**: 0.46 units of A + B for 0.76 at 0.3 m/s, 0.37 for 0.50 above it (few turns).
 - **Set 4 (3.3.0) bets more on the model than set 2**: it starts hard, runs its wheels closer to what they can do, and its guard is wider. On the three faces of the new model it falls less often than set 2; on the model before F23 it falls as often in flight 9's day
-  (53 for 50 of 576 runs) and less often in random orders (4 for 14 of 100). Its margins are the weakest robot's of a map that is itself simulated: how fast the drive answers at 0.5 m/s has never been measured with a known push. Flight 9 does that.
+  (53 for 50 of 576 runs) and less often in random orders (4 for 14 of 100). Its margins are the weakest robot's of a map that is itself simulated: how fast the drive answers at 0.5 m/s had never been measured with a known push until flight 9 (above: slower than fitted).
 - **The gamble is what the model leaves out.** The drive's play is in it now and explains half of the robot's roughness (chapter 3); the other
   half is unexplained. The law is computed for a drive between the play's two speeds and is **stable** for every drive from 12 to 96 ms with 15 ms
   of delay to spare (chapter 7), and SIMULATED it stands far more quietly than the old law on all three faces of the new model: fitted, with play,

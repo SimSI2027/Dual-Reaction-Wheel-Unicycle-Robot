@@ -25,13 +25,16 @@ import fast_frames  # noqa: E402
 TICK = 0.005
 # the robot as it is now: tension wheel on the drive belt (flight 6 on). What flew, by session.
 TIGHT = {"2026-12-27-f": "2.9.2", "2026-12-27-g": "2.9.4", "2026-12-28-a": "3.0.0", "2026-12-28-b": "3.0.0", "2026-12-28-c": "3.1.1"}
+# flown since the numbers in params.json were fitted: not in their fit, so what they say of it is a prediction (flight9.py; fit.py --with-flight9)
+LATER = {"2026-12-29-a": "3.3.0"}
+WITH_LATER = False
 FD = ("tick", "roll", "pitch", "yaw", "fly_a", "fly_b", "drive", "pwm_a", "pwm_b", "pwm_c")
 BB = ("tick", "roll", "pitch", "heading", "enc_a", "enc_b", "drive", "pwm_a", "pwm_b", "pwm_c", "phase", "running", "firm", "bumped")
 _cache: dict = {}
 
 
 def sessions() -> list[str]:
-    return sorted(TIGHT)
+    return sorted({**TIGHT, **LATER} if WITH_LATER else TIGHT)
 
 
 def lines_of(session: str) -> list[dict]:
@@ -88,4 +91,4 @@ if __name__ == "__main__":
         kinds = {}
         for b in d["boxes"]:
             kinds[b["kind"]] = kinds.get(b["kind"], 0) + 1
-        print(f"{s} fw {TIGHT[s]}: {len(d['fd']['tick'])} fast rows, {len(d['boxes'])} boxes, {n} rows at 200 a second ({n * TICK:.0f} s), {off} of them with the motors off; {kinds}")
+        print(f"{s} fw {({**TIGHT, **LATER})[s]}: {len(d['fd']['tick'])} fast rows, {len(d['boxes'])} boxes, {n} rows at 200 a second ({n * TICK:.0f} s), {off} of them with the motors off; {kinds}")

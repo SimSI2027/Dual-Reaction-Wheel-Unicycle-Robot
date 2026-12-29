@@ -4,6 +4,8 @@
 
     python algorithm/fit.py            # all stages (about two minutes), prints each and writes algorithm/params.json
     python algorithm/fit.py --check    # fits again and compares with params.json; exit status 1 if a number moved by more than 2 %
+    python algorithm/fit.py --with-flight9    # the same with flight 9's recording too: writes params-flight9.json and fit-notes-flight9.json beside them. The law in
+                                       # the firmware is computed from params.json and stays so until a clean-room session takes the new numbers over
 
 The balance law hides the physics from a plain regression: while the robot stands, every lean is answered at once, and command and lean are one
 signal. So each stage uses what is not the law's own answer:
@@ -302,22 +304,24 @@ def _block_bootstrap(angle, inputs, tick=T, rounds=100):
     return np.std(xs, 0)
 
 
-def pushes(session="2026-12-28-c", axis=None, before=3, after=13):
-    """The lab's known pushes, as windows of the fast rows (50 a second): [window, row] per column, and each push's axis and size."""
-    d = data.load(session)
-    fd = d["fd"]
+def pushes(sessions=None, axis=None, before=3, after=13):
+    """The known pushes (the lab's on flight 8; on flight 9 also those a pattern asked for as it rolled), as windows of the fast rows (50 a second):
+    [window, row] per column, and each push's axis and size."""
     out = {k: [] for k in data.FD}
     what = []
-    for n in d["notes"]:
-        if n["what"] != 20 or (axis and n["a"] != axis):
-            continue
-        i = int(np.searchsorted(fd["tick"], n["tick"]))
-        sl = slice(i - before, i + after)
-        if (np.diff(fd["tick"][sl]) != 4).any():
-            continue
-        for k in data.FD:
-            out[k].append(fd[k][sl])
-        what.append((n["a"], n["b"]))
+    for session in sessions or [s for s in data.sessions() if s >= "2026-12-28-c"]:
+        d = data.load(session)
+        fd = d["fd"]
+        for n in d["notes"]:
+            if n["what"] != 20 or (axis and n["a"] != axis):
+                continue
+            i = int(np.searchsorted(fd["tick"], n["tick"]))
+            sl = slice(i - before, i + after)
+            if len(fd["tick"][sl]) < before + after or (np.diff(fd["tick"][sl]) != 4).any():
+                continue
+            for k in data.FD:
+                out[k].append(fd[k][sl])
+            what.append((n["a"], n["b"]))
     return {k: np.array(v) for k, v in out.items()}, what
 
 
@@ -616,7 +620,15 @@ def table(P: dict, n: dict) -> dict:
 
 
 if __name__ == "__main__":
+    data.WITH_LATER = "--with-flight9" in sys.argv
     P, notes = fit_all()
+    if data.WITH_LATER:
+        numbers = table(P, notes)
+        numbers["_about"] = numbers["_about"].replace("flights 6 to 8", "flights 6 to 9") + " Beside params.json, which the firmware's law is computed from; no law uses these yet."
+        (model.HERE / "fit-notes-flight9.json").write_text(json.dumps(notes, indent=1) + "\n", encoding="utf-8")
+        (model.HERE / "params-flight9.json").write_text(json.dumps(numbers, indent=1) + "\n", encoding="utf-8")
+        print("written: params-flight9.json, fit-notes-flight9.json")
+        sys.exit(0)
     if "--check" in sys.argv:
         old = model.load()
         moved = {k: (old[k], v) for k, v in P.items() if k in old and abs(v - old[k]) > 0.02 * max(abs(old[k]), 1e-9)}

@@ -248,7 +248,7 @@ are about the bike; for the unicycle:
   again after a switch-on what a tuning kept. **The app sends it** (built in F23, row 27 of `docs/firmware/APP-CHANGES.md`): at the beginning of a run, after the set a lab kept, one frame for each number that the robot itself said a tuning kept (note 28). Never `68` with another argument.
   **Flight 9's patterns are now** (`docs/firmware/FLIGHT-9.md`, `TestPattern.Flight9Day`): the lab in pairs, the lab's tuning of the winner, then with the winner the sprint without and with the weight, curves, circles, the slalom,
   the fast eight, spins in a tiny circle; each with its starting place, under the rules of every flight pattern. (F24: flight 9 is flown with 3.3.0 or later, and with the patterns named there.)
-- **Open firmware 3.3.0, the robot always answers** (the owner's order F24, 2026-12-29; built in F24, not on the robot until flight 9 writes it; `docs/firmware/F24-LOG.md`).
+- **Open firmware 3.3.0, the robot always answers** (the owner's order F24, 2026-12-29; built in F24, on the robot since flight 9; `docs/firmware/F24-LOG.md`).
   His words: "The robot must never ignore a command because it is busy balancing. ... Loosen the rules. I approve lower restrictions until a limit is proven. A limit stays only if it is a proven physical maximum ... and it must change with
   speed and momentum. ... Kept as they are: Space stops it, a lost link holds then stops, a fallen robot's motors go off, the wheel-speed stops and the battery stop. If your evidence says the 15 deg tilt stop or a wheel-speed stop is too strict,
   do not change it: give me the number and the proof, and I decide." "Build it as the next firmware version, as a new set of its own, so that it can be compared with the algorithm of 3.2.0." "In flight 9's plan, put most of the time into speeds above
@@ -256,6 +256,8 @@ are about the bike; for the unicycle:
   **How F24 read them** (until the owner says otherwise). **No new frame.** The hold's **set 4** is the algorithm that always answers: `67 01 SS` takes 0 to 4 with 3.3.0. **`67 00 02` while a drive by distance is under way is one small push**
   (at most 700 PWM on the drive, 500 and 400 units/s² on the reaction wheels, 60 to 100 ms), only as a step of a flight pattern; the app sends it only while the robot says that it drives. A drive by distance may be ordered in the middle of
   another (`65`, the newest wins). **With 3.3.0 the app asks for a turn without a look at the reaction wheels.** The app's stops stay: 8° of lean, 14° with an arc or the lab, a reaction wheel above 120. The score only counts, no rule hangs on it.
+  **After flight 9** (the owner, 2026-12-29: "make algo adjustments as required. less rules to stop us from tilting more"; decision 74): in every pattern made for 3.3.0 or later the app's stop for the lean is at 14°, not only with an arc or the lab; by hand and in older patterns 8°.
+  The robot's own 15° stay ("The 15 degree stop stays as it is: that is my decision", the same day) until the owner says otherwise.
   **Flight 9's patterns are now** (`docs/firmware/FLIGHT-9.md`, `TestPattern.Flight9Day`): the lab in pairs, the same orders with set 2 and with set 4, to and fro at full speed, hard stops, the slalom, curves and the eight at speed; then the fast ones round after
   round until the battery no longer arms; each with its starting place and "come home", under the rules of every flight pattern. Flight 9 is flown with 3.3.0 or later; F23's nine stay in the list, the weight and the tuning are not in the day.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
@@ -305,7 +307,7 @@ are about the bike; for the unicycle:
   an outgoing Bluetooth port.
 - Listen with `stm32bc uni monitor <COM port or address>` (never writes), or
   `stm32bc uni-listen <port> --link usb|bt`.
-- **The robot's firmware is the open 3.1.1** (written on flight 8, 2026-12-28; before it 3.0.0, flight 7, 2.9.4, flight 6, 2.9.2, flight 5, 2.9.0, flight 4, 2.6.1, flight 3, 2.4.0, flight 2, 2.3.0, flight 1, 2.1.1, bench day 8, 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next, with its checksum, is in the ledger, and each write still
+- **The robot's firmware is the open 3.3.0** (written on flight 9, 2026-12-29; before it 3.1.1, flight 8, 3.0.0, flight 7, 2.9.4, flight 6, 2.9.2, flight 5, 2.9.0, flight 4, 2.6.1, flight 3, 2.4.0, flight 2, 2.3.0, flight 1, 2.1.1, bench day 8, 2.0.3, bench day 7, and 2.0.2, bench day 6). Which version comes next, with its checksum, is in the ledger, and each write still
   needs the owner's approval on the day: from F7 on the one typed sentence that approves the flight day and everything in its plan.
 - **The owner's stop at the robot is Space on a wireless keyboard** (owner, 2026-12-23); there is no game controller. Plans and checklists say Space, never a controller's button.
 - **Runs are made without the USB cable** (owner, 2026-12-21: the cable causes most of the twist). USB is plugged in only to write firmware; the plug is changed only with the switch off,

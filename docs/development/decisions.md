@@ -1044,3 +1044,12 @@ The owner, who flies from a few metres away: before a planned end he mostly hear
 - **Unchanged**: the end tone, the low buzz of a run cut short, no beep for a second that is past or half a second late, and every frame, limit and stop.
 - **Tried** in tests: every pattern of flight 9 is played to its end by the whole Core with the simulated robot, and all five beeps come within a tenth of a second (`Flight9RehearsalTests`), the whole day too; the last step of
   every pattern in the app's list (`EndBeepTests`). **Not tried**: heard at the robot.
+
+## 74. The app lets the set that answers lean to 14° (2026-12-29)
+
+The owner, after flight 9: "less rules to stop us from tilting more".
+
+- **What the 8° did.** In flight 9's hard stop the robot leaned back 8.70° as it braked from 0.52 m/s, caught itself, and stood at 5.4° and 0.08 m/s when the app's stop arrived. The rule ended a run that had succeeded.
+- **From now on** the app's stop for the lean is at 14° while any pattern made for 3.3.0 or later plays, not only in one with an arc or the lab. In every other run, by hand and with older patterns, it stays at 8°. No new number: 14° is what the owner approved for curves and labs (F20).
+- **Not changed: the robot's own 15°.** The owner's word that morning was "The 15 degree stop stays as it is", and the evening's sentence does not name it. The number for that decision is in [flight 9's log](../firmware/history/FLIGHT-9-LOG.md): braking from 0.5 m/s even the weakest simulated robot can be caught from 29°, rolling fast the way it leans only from 4°.
+- **Tried** in a test (`Flight9RehearsalTests`: the hard stops at 14°, an older drive at 8°); **not tried**: a real robot.
