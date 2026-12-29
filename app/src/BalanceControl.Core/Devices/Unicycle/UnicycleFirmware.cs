@@ -178,6 +178,12 @@ public static class UnicycleFirmware
     /// </summary>
     public const int FirstThatFindsItsBalance = 312;
 
+    /// <summary>
+    /// Open firmware 3.2.0 (the owner's order F23, 2026-12-28): the algorithm, a law computed from the robot's model, as the hold's sets 2 and 3 beside the
+    /// old law's 0 and 1; the lab's program 3 compares them in pairs and program 1 tunes the winner's numbers. Flight 9 is flown with nothing older.
+    /// </summary>
+    public const int FirstWithAlgorithm = 320;
+
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 
     /// <summary>

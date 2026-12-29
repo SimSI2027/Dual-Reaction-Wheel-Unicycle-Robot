@@ -10,7 +10,7 @@ namespace BalanceControl.Core.Tests;
 /// </summary>
 public sealed class Flight9RehearsalTests(ITestOutputHelper output)
 {
-    private const int Version = UnicycleFirmware.FirstThatFindsItsBalance;
+    private const int Version = UnicycleFirmware.FirstWithAlgorithm;
 
     private FlightDayRig Day(IReadOnlyList<TestPattern>? list = null, int version = Version) => new(output, version, list ?? TestPattern.Flight9Day);
 
@@ -34,17 +34,17 @@ public sealed class Flight9RehearsalTests(ITestOutputHelper output)
     {
         Assert.Equal(
             [
-                "Flight 9: the sprint, without the weight", "Flight 9: the sprint, with the weight", "Flight 9: curves", "Flight 9: fast curves", "Flight 9: circles, from 45 centimetres",
-                "Flight 9: the slalom", "Flight 9: the fast eight", "Flight 9: fast turns on the spot", "Flight 9: spins in a tiny circle", "Flight 9: the lab, which hold",
+                "Flight 9: the lab, the pairs", "Flight 9: the lab, the winner's numbers", "Flight 9: the sprint, without the weight", "Flight 9: the sprint, with the weight", "Flight 9: curves",
+                "Flight 9: circles, from 45 centimetres", "Flight 9: the slalom", "Flight 9: the fast eight", "Flight 9: spins in a tiny circle",
             ],
             TestPattern.FlightDay.Select(p => p.Name));
-        Assert.All(TestPattern.FlightDay, p => Assert.True(p is { CalibratesGyro: false, DropsLink: false, FirstVersion: 312, Approval: TestPattern.FlightApproval } && p.RunLimit == TimeSpan.FromSeconds(420), p.Name));
+        Assert.All(TestPattern.FlightDay, p => Assert.True(p is { CalibratesGyro: false, DropsLink: false, FirstVersion: 320, Approval: TestPattern.FlightApproval } && p.RunLimit == TimeSpan.FromSeconds(420), p.Name));
         Assert.All(TestPattern.FlightDay, p => Assert.Equal(PatternAction.Home, p.Steps.Last(s => s.Action is not PatternAction.Stand and not PatternAction.Radius).Action));
-        Assert.Equal(["middle", "middle", "back right", "back right", "back right", "back right", "back right", "middle", "back right", "middle"],
+        Assert.Equal(["middle", "middle", "middle", "middle", "back right", "back right", "back right", "back right", "back right"],
             TestPattern.FlightDay.Select(p => p.Place!.Contains("back right", StringComparison.Ordinal) ? "back right" : "middle"));
         Assert.Equal("Flight 9: curves. Start back right, a hand from the wall.", TestPattern.Flight9Curves.Called);
-        using var older = Day(TestPattern.Flight8Day, 311);
-        Assert.False(older.Safety.BeginFlight(TestPattern.FlightDay).Success); // nothing older than 3.1.2
+        using var older = Day(TestPattern.Flight8Day, 312);
+        Assert.False(older.Safety.BeginFlight(TestPattern.FlightDay).Success); // nothing older than 3.2.0
     }
 
     [Theory]
@@ -114,6 +114,47 @@ public sealed class Flight9RehearsalTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void The_lab_in_pairs_keeps_a_set_and_the_runs_after_it_are_told_it()
+    {
+        using var day = Day([TestPattern.Flight9LabPairs, TestPattern.Flight9LabNumbers, TestPattern.Flight9Sprint]);
+        day.Begin();
+        FlyOne(day, TestPattern.Flight9LabPairs.Name);
+        static List<string> Lab(FlightDayRig day) => [.. day.Frames.Where(f => f.Hex.StartsWith("797867", StringComparison.Ordinal)).Select(f => f.Hex[6..10])];
+        Assert.Equal(["0003"], Lab(day));
+        Assert.Equal([2, 1, 1, 3, 1, 2, 3, 1, 2, 1, 1, 3, 1, 2, 3, 1], day.Said.Where(s => s.StartsWith("Set ", StringComparison.Ordinal)).Select(s => int.Parse(s[4..^1], System.Globalization.CultureInfo.InvariantCulture))); // new, old, old, new: eight pairs
+        Assert.Contains("The lab keeps set 3.", day.Said);
+        Assert.Equal(3, day.Safety.Status.LabKept);
+        FlyOne(day, TestPattern.Flight9LabNumbers.Name);
+        Assert.Equal(["0003", "0103", "0001"], Lab(day)); // the winner is told again, then its numbers are tuned
+        Assert.Equal(3, day.Safety.Status.LabKept);
+        Assert.Equal(16, day.Said.Count(s => s.StartsWith("Set ", StringComparison.Ordinal))); // the tuning says no set
+        FlyOne(day, TestPattern.Flight9Sprint.Name);
+        Assert.Equal(["0003", "0103", "0001", "0103", "0200"], Lab(day));
+        Assert.Contains("3 of 3 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_notes_of_the_algorithm_have_their_words()
+    {
+        static string Words(int what, int a, int b) => Assert.IsType<BalanceControl.Core.Telemetry.FastNoteFrame>(UnicycleFastData.Decode(UnicycleFastData.Note(7, what, 1, 1, a, b))).Words;
+        Assert.Equal("The old law took it back from the algorithm for a second: it tipped at 13.4 °/s front to back, 2.1 sideways.", Words(25, 134, 21));
+        Assert.Equal("The lab: pair 3, set 2: better by 1.8 points.", Words(26, 302, 18));
+        Assert.Equal("The lab: pair 1, set 3: the old law had to take it back.", Words(26, 103, -990));
+        Assert.Equal("The lab: pair 2, number 1 changed: worse by 0.6 points.", Words(26, 211, -6));
+        Assert.Equal("The lab: the winner leads by 2.1 points, 3.1 times its scatter.", Words(27, 21, 31));
+        Assert.Equal("The lab: set 1 stays; the algorithm was 4.0 points behind.", Words(27, -40, 0));
+        Assert.Equal("The algorithm's number 0 (lean and tipping front to back) is at 115 per cent of the computed value.", Words(28, 0, 115));
+    }
+
+    [Fact]
+    public void Version_320_is_read_as_the_open_firmware_with_everything_before_it()
+    {
+        var info = UnicycleProfile.Instance.ReadFirmware(UnicycleProfile.Page(300, 100, 320, 0, 2))!;
+        Assert.True(info is { Version: 320, HasLab: true, FindsBalance: true });
+        Assert.Equal("Open firmware 3.2.0", info.Name);
+    }
+
+    [Fact]
     public void The_whole_day_is_flown_and_each_run_ends_at_home()
     {
         using var day = Day();
@@ -132,7 +173,7 @@ public sealed class Flight9RehearsalTests(ITestOutputHelper output)
         }
 
         day.Until(() => !day.Safety.Status.FlightOn, 200);
-        Assert.Contains("10 of 10 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
+        Assert.Contains("9 of 9 runs whole", day.Safety.Status.FlightText, StringComparison.Ordinal);
         Assert.DoesNotContain(day.Journal.Snapshot(), e => e.Message == "The lab" || e.Message == "Drive by distance");
     }
 

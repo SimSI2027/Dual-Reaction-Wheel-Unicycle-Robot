@@ -47,8 +47,10 @@ hand-set rules; every claim with a proof others can run. The algorithm itself is
     drive's friction and the balance point) and sideways (roll, rate, A - B, its acceleration, with the four ticks of the frame's filter inside; the observer adds the balance point).
     Heading stays with `control_turn.c` in this layer. Fixed point (Q16 states, 64-bit products), every number from `control_alg_gains.h`, which `generate.py` writes.
   - **Tolerances (Bryson's rule), chosen by one criterion: every robot whose numbers are up to 20 % off stays stable with 10 ms more delay than measured.** Pitch 0.5°, rate 6 °/s, speed 4 counts
-    a tick, place 150 counts, drive 500 PWM: K = 1563 PWM/°, 208 per °/s, 601 per count a tick, 2.9 per count (3.1.2 has 620, 56, 200, 0.25). Roll 0.5°, 40 °/s, A - B 25, acceleration 300:
-    K = 925, 96, -11 (3.1.2: 720, 90, -6). 2,016 robots (2,000 random, the 16 corners): none unstable at +0, +5, +10 ms front to back; sideways likewise. The nominal loop holds 30 ms more.
+    a tick, place 150 counts, drive 300 PWM: K = 1071 PWM/°, 146 per °/s, 434 per count a tick, 1.8 per count (3.1.2 has 620, 56, 200, 0.25). Roll 0.5°, 40 °/s, A - B 25, acceleration 300:
+    K = 925, 96, -11 (3.1.2: 720, 90, -6). 2,016 robots (2,000 random, the 16 corners): none unstable at +0, +5, +10 ms standing and sideways; driving (friction fed forward in full) none at
+    +0 and +5 ms, 1 at +10 ms. The nominal loop bears 35 ms more standing, 20 ms driving, 25 ms sideways. Gain margins 0.18 to 3.9 (front to back), 0.27 to 2.6 (sideways).
+    (First 500 PWM was tried: firmer, K = 1563; it shook more on the model before. 150 and 100 PWM wander in turns: 6.5 and 13 cm. 300 is the centre.)
   - **What had to be learned on the way** (each a test anyone can run with law.py): softer feedback (drive 100 to 300 PWM) loses the weakest corner robot; a fast friction estimate fed forward loses the
     delay margin (the chief of staff's "fast speed loop": confirmed, in the model: jagged 0 % -> 30 to 88 %); so the friction is estimated fast, but fed forward only while a drive is planned, and slowly.
   - **Simulated, 16 robots, new model** (`python algorithm/fly.py sets`): stand and eight quarter turns: pitch rate 4.9 (set 0), 4.2 (set 1), **3.7 (set 2), 3.1 (set 3)** °/s; the wheel rocks 7.4, 6.7,
@@ -59,3 +61,47 @@ hand-set rules; every claim with a proof others can run. The algorithm itself is
     **This is the night's gamble, and the firmware does not bet the robot on it**: while the algorithm commands, the old law runs beside it and takes the robot back for a second when the body's rate
     (a quarter second's mean) passes 12 °/s or the lean 6°, three times in a run and it keeps it (note 25). On today's model that guard trips within 2 s and none of 32 robots falls; on the new
     model it does not trip in standing, drives, the sprint or fast curves.
+- 21:42 **The lab in pairs** (`control_lab.c`; simulated). `67 00 03`: eight pairs, each one slot of set 1 (the old law, what 3.1.2 stands with) and one of the algorithm (sets 2 and 3 in turn), the
+  new one first in pairs 1, 4, 5, 8. A new set is dropped when the old law had to take the robot back from it, or after two pairs if worse by 3 points in the mean; its pairs go to the other. Note 26
+  tells each pair's lead, note 19 the winner, **note 27 how sure: the mean lead and the lead over its own scatter** (the pairs' own, at least 1.35 points: half of 1.9 x root 2, so 8 pairs cannot claim
+  more than the slot's known scatter allows). `67 00 01`: the tuning: each of the winner's numbers 15 % larger against as it is (as it is, larger, larger, as it is), kept if better by 1 point, else
+  15 % smaller the same way; all within 30 % (note 28). **Frame `79 78 68 NN VV`** sets one such number (0 firm, 1 hold, 2 side, 3 hum; 70 to 130 per cent), RAM only, standing or motors off.
+  - New model, 16 robots: the duel kept set 3 in 14, set 2 in 1, set 1 in 1; the lead 0.5 to 3.4 points, 0.7 to 5.0 times its scatter; runs of 217 to 273 s; no fall. The tuning kept a change in
+    7 of 16 (firm 115 % four times, hold or side 85 %); no fall.
+  - Model before, 16 robots: the algorithm is dropped in the first pair in 13 (the guard), after two or three pairs in 3; set 1 stays in all 16; runs of 38 to 107 s; no fall.
+- 21:44 **Rank** (`law.steerable`, Hautus's test; the first try, a plain controllability matrix, was numerically worthless and is gone). Front to back and sideways alone: nothing lost. Sideways and
+  round together with a linear tyre at a constant speed: **one direction lost at eigenvalue 0 (8 of 9 with the wheels' lag, 5 of 6 without): the chief of staff's lead is right.** By hand and by
+  the test, to 5e-13: `turn rate + kz (A + B) + [k (1 - v2/(g r)) + dz] heading - (k v / (r w2r)) (roll rate - kr (A - B))` never changes, k = kp lr / |v|. So a degree of heading costs
+  [k (1 - v2/gr) + dz] / kz units of A + B: 1.96 at 0.1 m/s, 0.76 at 0.3, 0.50 at 0.45, 0.37 at 0.57 (the model's numbers).
+- 21:56 **Host tests**: all pass after the tests of the sets, the lab and frame 68 were rewritten for 3.2.0 (test_control 290,071 checks, test_commands 1,310).
+- 22:00 **The proof script** (`scripts/verify_algorithm.py --quick`, 17 s): 10 PASS. It found one thing on its first run: the C code's shifts rounded down, tick after tick, and the estimated
+  balance point crept (0.002° sideways: 2 units/s2). Now every shift rounds to the nearest; C and mathematics agree to 0.7 PWM and 0.3 units/s2 over 20,000 ticks.
+- 22:12 **Time of a step** (emulated chip, `budget.py`). **3.1.2 as it flew was over the limit and nobody knew**: the ledger's 2.13 ms was of an older version; 3.1.2 measured tonight: balancing
+  2.16 ms, the longest tick of a turn 2.68 ms, a burst of commands 2.47 ms. With the algorithm beside the old law: +0.11 ms. Then: conversions between float and fixed point by the float's own
+  bits (no soft-float multiplication), and **a word-wise memcpy and memset for the firmware** (`hal/stm32f1/mem.c`, host test `test_mem`; the bootloader keeps its own, byte for byte): the black box
+  copied 1,600 bytes byte by byte in the tick that keeps a moment (13,700 instructions). Now: balancing 2.18 ms, burst 2.27, fast data 2.43, turn with fast data 2.33, longest tick of a turn
+  2.62 ms. Then the search for a sweep's top rate no longer repeats its pace and its whole cost (`control_turn.c`, the same arithmetic, bit for bit): **longest tick of a turn 2.49 ms (89,743
+  instructions), every case within 2.5 ms**: idle 1.06, balancing 2.18, burst 2.27, fast data 2.43, turn with fast data 2.31. Firmware 99,664 bytes of 112,128.
+- 22:14 **What a turn costs, flown** (1 s windows of the fast rows, flights 6 to 8; a scratch study, to become `algorithm/planner.py`). On the spot (148 windows): 94, 102, 106 units of A + B a second
+  at 80 to 110, 110 to 140, above 140 °/s: **time, not angle: the lead is right**; left and right alike (101, 102). The model gives 66: 35 % low, not mended. Straight ahead (112 windows): +8.2 a second
+  (the pull; with the sign of the speed). Rolling (only 10 steady windows, 0.29 to 0.48 m/s, 37 to 88 °/s): A + B a second = -0.51 x turn rate + 9.1 x sign(speed), 95 % explained: **in a rolling
+  curve it is angle, 0.51 units a degree, not time**; the model gives 0.55 at 0.42 m/s. A left curve at 17.6 °/s costs nothing: the pull pays.
+- 22:16 **The paper at UPEI**, tried once as ordered: the address answers with the library's closure notice (a web page of 8.6 kB), not the paper. Not read.
+- 22:17 **The grid of speeds** (`law.speed_grid`): the gains at 13 speeds from -0.6 to 0.6 m/s are the same to the last digit. In this model speed enters the two parts only as the curve's known push
+  (v x turn rate / g), which is fed forward: the table to interpolate in has one row. The proof checks it.
+- 22:18 **`algorithm/planner.py`**: the flown costs above, the purse (A + B from -160 to 160) and the answers. **Ten fast spins: no**: at 63 deg/s the wheels lose 20 units a second net, 320 units
+  carry 16 s = 2.8 turns from the far side, 1.4 from rest. Ten slow ones to the LEFT, where the pull pays: at 17.9 deg/s or slower a left circle costs nothing; at 20 deg/s (45 cm at 0.16 m/s)
+  ten take 3 minutes and about 190 units. That rests on 10 flown windows above 0.28 m/s; the model says the price rises below (1.1 a degree at 0.2 m/s). A question for a flight. Lean: 0.36 m/s round
+  30 cm 2.5 deg, 0.4 round 15 cm 6.2. Sprint: friction 489 PWM and 1,606 PWM of reserve for 1.5 deg of pitch error leave 0.53 m/s as the fastest plan.
+- 22:22 **The whole proof** (`scripts/verify_algorithm.py`, 39 s: 14 PASS, 0 FAIL): fit, unseen flights, gains, the grid, eigenvalues, 2,016 robots, delay and gain
+  margins, rank, C against mathematics, the sets simulated on both models.
+- 22:25 **The day, the sets and the lab once more with the final code** (16 robots; `fly.py sets|day|lab --world new|old`). New model: set 2 (the algorithm) 0 falls in 128 runs of the day's eight
+  patterns, set 1 two (sprint, slalom); jagged seconds 0 % against 1 to 4 %; sprint 0.48 against 0.44 m/s; circles turned 313 against 275 of 360 deg, fast eight 320 against 262; ten spins 262
+  against 280 of 3,600 (the wheels are spent, as calculated). Lab: pairs 239 s (longest 263), tuning 209 s (229), no fall. Old model: 1 fall in 128 each; jagged 36 to 59 % against 28 to 41 %
+  until the guard has taken it back three times; the lab's pairs end after 66 s (83) with set 1 kept. The lab's longest time is now 340 s (the app waits 360 s for a lab).
+- 22:30 **`docs/ALGORITHM.md`** written: axes, model, derivation, numbers with sources, fit and both criteria, observer, law, rank, stability, planner's arithmetic, firmware, simulated beside 3.1.2,
+  limits, nine objections with their answers, credits.
+- 22:32 **The app, for flight 9 as ordered** (public code only; app/src and app/tests): 3.2.0 is read (`FirstWithAlgorithm`); flight 9's day is nine runs: the lab in pairs, the lab's tuning of the
+  winner, the sprint without and with the weight, curves, circles, the slalom, the eight, the spins; four sets with 3.2.0 (a kept set the firmware no longer has is told as 1); the notes 25 to 28
+  have their words; the simulator plays the pairs. 1,431 tests pass. **Frame 68 is not in the app**: the firmware takes it, the robot tunes itself in the lab, and the app's half waits for a session
+  that may add a frame to CLAUDE.md's list with the owner's approval written there (it is approved in this order; the list is changed at the end of this session).

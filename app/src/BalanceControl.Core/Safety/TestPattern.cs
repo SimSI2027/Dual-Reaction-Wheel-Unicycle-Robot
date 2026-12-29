@@ -637,7 +637,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// </summary>
     public static IReadOnlyList<TestPattern> Flight8DayAgain { get; } = [Flight8LabSets, .. Enumerable.Repeat(Flight8Wild, 15).SelectMany(wild => wild)];
 
-    // ---- flight 9: smooth, straight, curves that roll (docs/firmware/FLIGHT-9.md; open firmware 3.1.2; the owner's order F22, 2026-12-28) ----
+    // ---- flight 9: the algorithm (docs/firmware/FLIGHT-9.md; open firmware 3.2.0; the owner's orders F22 and F23, 2026-12-28) ----
 
     private const string Middle = "in the middle";
 
@@ -645,16 +645,22 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     private const string BackRight = "back right, a hand from the wall";
 
     private static TestPattern OfFlight9(string name, string place, IReadOnlyList<PatternStep> steps) =>
-        OfFlight(9, name, steps) with { FirstVersion = Devices.Unicycle.UnicycleFirmware.FirstThatFindsItsBalance, Place = place };
+        OfFlight(9, name, steps) with { FirstVersion = Devices.Unicycle.UnicycleFirmware.FirstWithAlgorithm, Place = place };
 
-    /// <summary>Run 1: flight 8's sprint, four legs of 156 cm, without the weight.</summary>
+    /// <summary>Run 1: the lab's duel. Eight pairs, each the old law's set 1 against the algorithm's set 2 or 3 (new, old, old, new); a bad one is dropped early; the robot keeps the winner and says how sure it is. About 4 minutes.</summary>
+    public static TestPattern Flight9LabPairs { get; } = OfFlight9("the lab, the pairs", Middle, [Stand(4), Laws(1, 1), Lab(3), Stand(2), ComeHome, Stand(3)]);
+
+    /// <summary>Run 2: the lab tunes the winner: each of its three or four numbers 15 % larger and smaller, in pairs, within 30 % of the computed value. About 4 minutes; nothing to do if the old law won.</summary>
+    public static TestPattern Flight9LabNumbers { get; } = OfFlight9("the lab, the winner's numbers", Middle, [Stand(4), Laws(1, 1), Kept, Lab(1), Stand(2), ComeHome, Stand(3)]);
+
+    /// <summary>Run 3: flight 8's sprint, four legs of 156 cm, without the weight.</summary>
     public static TestPattern Flight9Sprint { get; } = OfFlight9("the sprint, without the weight", Middle, Flight8Sprint.Steps);
 
-    /// <summary>Run 2: the same with the weight on its left side. After it the app says which pulled less.</summary>
+    /// <summary>Run 4: the same with the weight on its left side. After it the app says which pulled less.</summary>
     public static TestPattern Flight9SprintWeight { get; } =
         OfFlight9("the sprint, with the weight", Middle, Flight8Sprint.Steps) with { Before = "Switch off, put the weight on its left side, switch on." };
 
-    /// <summary>Runs 3 to 6: flight 8's curves, fast curves, circles and slalom, step for step.</summary>
+    /// <summary>Runs 5 to 7: flight 8's curves, circles and slalom, step for step (the fast curves are no longer in the day).</summary>
     public static TestPattern Flight9Curves { get; } = OfFlight9("curves", BackRight, Flight8Curves.Steps);
 
     public static TestPattern Flight9FastCurves { get; } = OfFlight9("fast curves", BackRight, Flight8FastCurves.Steps);
@@ -663,20 +669,17 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     public static TestPattern Flight9Slalom { get; } = OfFlight9("the slalom", BackRight, Flight8Slalom.Steps);
 
-    /// <summary>Run 7: the eight, of two circles of 15 cm (flight 8's 30 came out at 46 and met the wall: two of those need more than the landing's 1.3 m), first 26 cm to the left.</summary>
+    /// <summary>Run 8: the eight, of two circles of 15 cm (flight 8's 30 came out at 46 and met the wall: two of those need more than the landing's 1.3 m), first 26 cm to the left.</summary>
     public static TestPattern Flight9Eight { get; } = OfFlight9("the fast eight", BackRight, [.. Begin8(3, 3), Turn(90), Way(5), Turn(-90), .. InADrive(8, Arc(360), Arc(-360)), Stand(1)]);
 
-    /// <summary>Runs 8 and 9: flight 8's fast turns on the spot and its spins in a tiny circle.</summary>
+    /// <summary>Run 9: flight 8's spins in a tiny circle (the fast turns on the spot are no longer in the day).</summary>
     public static TestPattern Flight9FastTurns { get; } = OfFlight9("fast turns on the spot", Middle, Flight8FastTurns.Steps);
 
     public static TestPattern Flight9Spins { get; } = OfFlight9("spins in a tiny circle", BackRight, Flight8TenSpins.Steps);
 
-    /// <summary>Run 10: the lab's seven sets once more: does the hum still win?</summary>
-    public static TestPattern Flight9Lab { get; } = OfFlight9("the lab, which hold", Middle, Flight8LabSets.Steps);
-
-    /// <summary>What flight 9 flies, in the owner's order (F22).</summary>
+    /// <summary>What flight 9 flies, in the owner's order (F23): the lab in pairs first, then with the winner the sprint without and with the weight, curves, circles, the slalom, the eight, the spins.</summary>
     public static IReadOnlyList<TestPattern> Flight9Day { get; } =
-        [Flight9Sprint, Flight9SprintWeight, Flight9Curves, Flight9FastCurves, Flight9Circles, Flight9Slalom, Flight9Eight, Flight9FastTurns, Flight9Spins, Flight9Lab];
+        [Flight9LabPairs, Flight9LabNumbers, Flight9Sprint, Flight9SprintWeight, Flight9Curves, Flight9Circles, Flight9Slalom, Flight9Eight, Flight9Spins];
 
     /// <summary>Flown after them until the battery no longer arms: the wild ones, round after round, as on flight 8. (The sprint is the one without a word about the weight.)</summary>
     public static IReadOnlyList<TestPattern> Flight9Wild { get; } = [Flight9Circles, Flight9Eight, Flight9Spins, Flight9Sprint];
@@ -692,7 +695,7 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Flown after flight 7's until the battery no longer arms (the owner's order for flight 7, 2026-12-28): the shows, round after round; more rounds than one battery has.</summary>
     public static IReadOnlyList<TestPattern> Flight7DayAgain { get; } = [.. Enumerable.Repeat(Shows, 15).SelectMany(shows => shows)];
 
-    /// <summary>What a flight that runs itself flies: flight 9's ten.</summary>
+    /// <summary>What a flight that runs itself flies: flight 9's nine.</summary>
     public static IReadOnlyList<TestPattern> FlightDay => Flight9Day;
 
     /// <summary>Flown after them while the battery is good.</summary>

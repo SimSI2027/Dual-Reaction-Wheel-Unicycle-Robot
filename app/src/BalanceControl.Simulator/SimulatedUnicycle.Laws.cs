@@ -33,6 +33,14 @@ public sealed partial class SimulatedUnicycle
     /// <summary>The order of the lab's sets, as control_lab.c has it (3.1.1).</summary>
     private static readonly int[] LabOrder = [0, 3, 5, 1, 4, 6, 2, 2, 6, 4, 1, 5, 3, 0];
 
+    /// <summary>... and of the lab's eight pairs (3.2.0): the old law's set 1 against the algorithm's sets 2 and 3 in turn; new, old, old, new.</summary>
+    private static readonly int[] PairOrder = [2, 1, 1, 3, 1, 2, 3, 1, 2, 1, 1, 3, 1, 2, 3, 1];
+
+    private bool HasAlgorithm => _version >= UnicycleFirmware.FirstWithAlgorithm;
+
+    /// <summary>The sets of the standing wheel's hold this firmware has: seven until 3.1.2, four from 3.2.0 on.</summary>
+    private int HoldSetsHere => HasAlgorithm ? 4 : UnicycleFrameCodec.HoldSets;
+
     private double _lab; // seconds the lab still takes; 0: none is under way
     private double _labWhole; // ... and took when it began
     private int _labSlot; // slots of its sets that have begun
@@ -90,13 +98,13 @@ public sealed partial class SimulatedUnicycle
                 if (!_refused)
                 {
                     _labSlot = 0;
-                    (_lab, _labProgram) = (value switch { 1 => 350, 2 => 105, 3 => 245, _ => 60 } / (QuickLab ? 10.0 : 1.0), value);
+                    (_lab, _labProgram) = (value switch { 1 => HasAlgorithm ? 215 : 350, 2 => 105, 3 => 245, _ => 60 } / (QuickLab ? 10.0 : 1.0), value);
                     _labWhole = _lab;
                 }
 
                 break;
             case 1:
-                _refused = !HasLab || value >= UnicycleFrameCodec.HoldSets || (_started && !stands);
+                _refused = !HasLab || value >= HoldSetsHere || (_started && !stands);
                 if (!_refused && _holdSet != value)
                 {
                     _holdSet = value;
@@ -140,16 +148,29 @@ public sealed partial class SimulatedUnicycle
         }
 
         var sets = 245 / (QuickLab ? 10.0 : 1.0);
-        if (_labProgram is 1 or 3 && _labSlot < LabOrder.Length && _labWhole - _lab >= _labSlot * sets / LabOrder.Length)
+        var order = HasAlgorithm ? PairOrder : LabOrder;
+        var slots = HasAlgorithm ? _labProgram == 3 : _labProgram is 1 or 3; // 3.2.0: program 3 is the duel in pairs, program 1 tunes the winner and says no set
+        if (slots && _labSlot < order.Length && _labWhole - _lab >= _labSlot * sets / order.Length)
         {
-            _holdSet = LabOrder[_labSlot++];
+            _holdSet = order[_labSlot++];
             TellLocked(FastNoteFrame.HoldSet, _holdSet, _labSlot);
         }
 
         if ((_lab -= dt) <= 0)
         {
             _lab = 0;
-            if (_labProgram is 1 or 3)
+            if (HasAlgorithm && _labProgram == 3)
+            {
+                _holdSet = 3;
+                TellLocked(FastNoteFrame.LabBest, 3, 40); // made-up numbers of the right size: set 3 won, over 4 pairs,
+                TellLocked(FastNoteFrame.LabSure, 21, 31); // by 2.1 points, 3.1 times its scatter
+            }
+            else if (HasAlgorithm && _labProgram == 1)
+            {
+                TellLocked(FastNoteFrame.Tuned, 0, 115);
+                TellLocked(FastNoteFrame.LabBest, _holdSet, 0);
+            }
+            else if (_labProgram is 1 or 3)
             {
                 _holdSet = 2;
                 TellLocked(FastNoteFrame.LabBest, 2, 118); // made-up numbers of the right size

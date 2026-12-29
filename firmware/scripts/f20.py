@@ -60,8 +60,7 @@ def arcs(*deg: int) -> list[dict]:
     return [{"arc": d} for d in deg]
 
 
-HOLD_NAMES = ("0 quiet stand, firm in a turn", "1 the same with the hum", "2 quiet throughout (2.9.4)", "3 firm throughout (3.0.0, flight 7)", "4 half as firm, from 4 mm",
-              "5 simple", "6 simple with the hum")   # 3.1.1 (F21)
+HOLD_NAMES = ("0 quiet stand, firm in a turn", "1 the same with the hum", "2 the algorithm", "3 the algorithm with the hum")   # 3.2.0 (F23): the other five of 3.1.1 are gone
 ROOM = (330.0, 100.0)   # cm ahead and to the left of the start: what the owner's landing has (F21)
 
 

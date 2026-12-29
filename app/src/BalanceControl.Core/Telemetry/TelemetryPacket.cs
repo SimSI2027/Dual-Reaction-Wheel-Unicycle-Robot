@@ -139,6 +139,18 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
     /// <summary>3.1.2: a drive is over: how hard rolling pulled it to one side in it (<see cref="A"/>) and what the law now expects (<see cref="B"/>), 0.1 units/s² of A + B, positive = left.</summary>
     public const int Pull = 24;
 
+    /// <summary>3.2.0: the old law took the robot back from the algorithm for a second: the body's smoothed rate front to back (<see cref="A"/>) and sideways (<see cref="B"/>), 0.1 °/s.</summary>
+    public const int TookBack = 25;
+
+    /// <summary>3.2.0: a pair of the lab is over: <see cref="A"/> 100 times the pair plus the new set (in the tuning: 10 plus the number), <see cref="B"/> 0.1 points the new one was better by (-990: taken back).</summary>
+    public const int LabPair = 26;
+
+    /// <summary>3.2.0: how sure the lab's winner is: its mean lead over set 1 (<see cref="A"/>, 0.1 points) and that lead over its scatter (<see cref="B"/>, 0.1).</summary>
+    public const int LabSure = 27;
+
+    /// <summary>3.2.0: one of the algorithm's numbers was set: which (<see cref="A"/>, 0 to 3) and its per cent of the computed value (<see cref="B"/>, 70 to 130).</summary>
+    public const int Tuned = 28;
+
     public const int EndedTurn = 1;
     public const int EndedDrive = 2;
     public const int EndedWayHome = 4;
@@ -163,8 +175,18 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
         HoldSet => string.Create(CultureInfo.CurrentCulture, $"The standing wheel's hold: set {A}."),
         ArcRadius => string.Create(CultureInfo.CurrentCulture, $"{(A % 10 == 1 ? "The arcs' radius is" : "Not taken: the circle before did not hold. The arcs' radius stays")} {A / 10} cm."),
         Pull => string.Create(CultureInfo.CurrentCulture, $"{PullWords(A / 10.0)}; the law expects {PullWords(B / 10.0).ToLowerInvariant()}."),
+        TookBack => string.Create(CultureInfo.CurrentCulture, $"The old law took it back from the algorithm for a second: it tipped at {A / 10.0:0.0} °/s front to back, {B / 10.0:0.0} sideways."),
+        LabPair when B <= -990 => string.Create(CultureInfo.CurrentCulture, $"The lab: pair {A / 100}, {LabWhat(A % 100)}: the old law had to take it back."),
+        LabPair => string.Create(CultureInfo.CurrentCulture, $"The lab: pair {A / 100}, {LabWhat(A % 100)}: {(B >= 0 ? "better" : "worse")} by {Math.Abs(B) / 10.0:0.0} points."),
+        LabSure when B <= 0 => string.Create(CultureInfo.CurrentCulture, $"The lab: set 1 stays; the algorithm was {Math.Abs(A) / 10.0:0.0} points {(A <= 0 ? "behind" : "ahead")}."),
+        LabSure => string.Create(CultureInfo.CurrentCulture, $"The lab: the winner leads by {A / 10.0:0.0} points, {B / 10.0:0.0} times its scatter."),
+        Tuned => string.Create(CultureInfo.CurrentCulture, $"The algorithm's number {A} ({TunedName(A)}) is at {B} per cent of the computed value."),
         _ => $"{char.ToUpperInvariant(Text[0])}{Text[1..]}.",
     };
+
+    private static string LabWhat(int what) => what >= 10 ? $"number {what - 10} changed" : $"set {what}";
+
+    private static string TunedName(int which) => which switch { 0 => "lean and tipping front to back", 1 => "the wheel's speed and place", 2 => "lean and tipping sideways", 3 => "the hum", _ => "?" };
 
     /// <summary>"Pull left 8.1": units/s² of the reaction wheels' sum that rolling costs just to go straight.</summary>
     public static string PullWords(double pull) =>
@@ -193,6 +215,10 @@ public sealed record FastNoteFrame(int Tick, int What, int TurnLaw, int DriveLaw
         ArcRadius => "the arcs' radius",
         Order => "the lab: a random order",
         Pull => "how it pulls as it rolls",
+        TookBack => "the old law took it back",
+        LabPair => "the lab: a pair is over",
+        LabSure => "the lab: how sure the winner is",
+        Tuned => "one of the algorithm's numbers",
         Gone => "drive by distance over",
         Held => "touched from the side",
         Learnt => "sensor's misfit learnt",

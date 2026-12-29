@@ -143,6 +143,9 @@ def stability(D: dict) -> None:
             extra += 1
         bears[name] = extra
     check("the delay margin: the loop bears 10 ms or more beyond the measured delay", min(bears.values()) >= 2, "; ".join(f"{k}: {5 * v} ms more" for k, v in bears.items()))
+    grid = law.speed_grid(P)
+    check("the gains over the grid of speeds, -0.6 to 0.6 m/s: the same at every speed (the speed enters as a known push, fed forward)", max(grid["largest_relative_difference"].values()) < 1e-9,
+          f"{len(grid['speeds'])} speeds; the largest difference from the gains at rest: " + ", ".join(f"{k} {v:.1e}" for k, v in grid["largest_relative_difference"].items()))
     gm = {"front to back": law.gain_margin(D["pitch"]), "sideways": law.gain_margin(D["roll"])}
     check("the gain margin: the command may be half or twice as strong as the model says", all(lo <= 0.5 and hi >= 2.0 for lo, hi in gm.values()),
           "; ".join(f"{k}: stable from {lo:.2f} to {hi:.2f} times" for k, (lo, hi) in gm.items()))

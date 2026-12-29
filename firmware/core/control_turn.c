@@ -1147,21 +1147,23 @@ static float *costs_of(void) { return COSTS_EACH_WAY && t.dir < 0.0f ? &t.costs_
 static float pace(float angle) { return fminf(1.0f, fmaxf(SW_PACE, sqrtf(angle / SW_SMALL))); }
 
 /* The change of A + B that a sweep by `angle` takes, with the push eased off after it. */
-static float sweep_cost(float angle, float top)
+static float sweep_cost_at(float angle, float top, float paced) /* paced: pace(angle), which a search over `top` works out once (3.2.0: a square root and a division less in each try) */
 {
-    const float seconds = angle / top + 0.5f * ramps_at(top) * (SW_UP + SW_DOWN) * pace(angle);
+    const float seconds = angle / top + 0.5f * ramps_at(top) * (SW_UP + SW_DOWN) * paced;
     const float rolling = (rolls_on() ? ROCK_SAVES : 1.0f) * (t.own ? 1.0f : *costs_of()); /* 2.6.0: and what this robot's sweeps cost in truth */
     return rolling * t.grip * (TYRE_MOST * (seconds - 0.05f + 0.4f * SW_EASE) + TYRE_VISCOUS * angle) / KZ;
 }
+static float sweep_cost(float angle, float top) { return sweep_cost_at(angle, top, pace(angle)); }
 
 /* The slowest sweep by `angle` the wheels can pay for with `room` of A + B. */
 static float sweep_top(float angle, float room)
 {
-    float quick = 2.0f * angle / (ramps() * (SW_UP + SW_DOWN) * pace(angle));
+    const float paced = pace(angle), fastest = rate_most();
+    float quick = 2.0f * angle / (ramps() * (SW_UP + SW_DOWN) * paced);
     if (soft() && !t.own && quick > SW_SOFT) { quick = sqrtf(quick * SW_SOFT); } /* 2.6.0: the ramps grow with the speed: no faster than its two ramps make the angle */
     float top = rate_least();
-    while (top < rate_most() && sweep_cost(angle, top) > room) { top += 6.0f; }
-    return fminf(fminf(top, rate_most()), quick);
+    while (top < fastest && sweep_cost_at(angle, top, paced) > room) { top += 6.0f; }
+    return fminf(fminf(top, fastest), quick);
 }
 /* The angle of the next sweep: the whole rest if the wheels can (nearly) pay for it, else an equal share of the fewest sweeps that can. */
 static float share(float left, float room)
@@ -1196,11 +1198,12 @@ static void plan_wind(const view_t *v, float left)
        that was cut short the body stands past the target for a moment, and the plan then wound up for a sweep backwards.) */
     const float to_go = fmaxf(0.0f, left * t.dir) + creeps() * fmaxf(0.0f, -v->common * t.dir);
     const float whole = share(to_go + (keeps() ? 0.0f : creeps() * t.half), 2.0f * most(v)) + (t.more || keeps() ? 0.0f : creeps() * t.half);
-    t.half = fminf(most(v), 0.5f * sweep_cost(whole, sweep_top(whole, 2.0f * most(v))));
+    const float whole_cost = sweep_cost(whole, sweep_top(whole, 2.0f * most(v))); /* (3.2.0: worked out once; it was searched for twice in the same tick) */
+    t.half = fminf(most(v), 0.5f * whole_cost);
     if (++t.tries < SW_ROUNDS) { return; }
     if (keeps()) {
         /* 2.3.0: from where the wheels are. What they have the sweep's way is most(v) + A + B that way; only what the sweep costs beyond that is wound up. */
-        const float cost = sweep_cost(whole, sweep_top(whole, 2.0f * most(v))), has = v->common * t.dir;
+        const float cost = whole_cost, has = v->common * t.dir;
         /* 2.5.0: a sweep that has to be wound up for is not planned to end with its wheels at their limit: what is left of the turn then found nothing to
            pay with, wound up for just that again, and so on until the turn's time was over (flight 2: 62 of 90 deg after 17 s; 4 of 8 simulated robots).
            So SW_SPARE more; and from the third sweep of one turn on, at least half of what the wheels can hold, on the side the sweep pays from. */

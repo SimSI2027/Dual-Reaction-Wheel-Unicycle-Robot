@@ -11,26 +11,26 @@ chosen high; bench test B7 measures the real time. The longest tick found in eac
 
 | State | Instructions | Estimate |
 |---|---|---|
-| Motors off, standing ready | 39,637 | 1.10 ms |
-| Balancing | 64,706 | 1.80 ms |
-| Turning by 90° | 75,923 | 2.11 ms |
-| Balancing, 32 bytes of commands in every tick | 76,935 | 2.14 ms |
-| The same, with the fast data on at 50 frames a second (PR-19) | 72,157 | 2.00 ms |
-| Turning by 90° with the fast data on | 70,343 | 1.95 ms |
+| Motors off, standing ready | 38,225 | 1.06 ms |
+| Balancing | 78,555 | 2.18 ms |
+| Turning by 90° | 89,743 | 2.49 ms |
+| Balancing, 32 bytes of commands in every tick | 81,691 | 2.27 ms |
+| The same, with the fast data on at 50 frames a second (PR-19) | 87,313 | 2.43 ms |
+| Turning by 90° with the fast data on | 83,112 | 2.31 ms |
 
-The limit is 2.5 ms of the 5 ms (05-timing); the longest tick takes 2.14 ms. Where an average balancing
+The limit is 2.5 ms of the 5 ms (05-timing); the longest tick takes 2.49 ms. Where an average balancing
 tick goes:
 
 | Part | Instructions | Estimate |
 |---|---|---|
-| Soft-float arithmetic (attitude filter and control law) | 32,188 | 0.89 ms |
+| Soft-float arithmetic (attitude filter and control law) | 44,148 | 1.23 ms |
 | Reading the sensor over its two wires | 17,483 | 0.49 ms |
-| Everything else | 12,321 | 0.34 ms |
+| Everything else | 15,560 | 0.43 ms |
 
 Nearly all of the sensor's share is the bus itself: 156 bits at 360 kHz (400 is the most it may have, Q35) take 0.43 ms, whatever the program does. If the
 bench shows too little room, the chip's own I2C unit could do that on its own.
 
-The main loop locks the tick out for at most 628 instructions (17 µs). From power-on to the first tick:
+The main loop locks the tick out for at most 362 instructions (10 µs). From power-on to the first tick:
 132 ms, without the bootloader.
 
 ## The bootloader and its watchdog
@@ -46,7 +46,7 @@ The watchdog resets the chip after 2.0 s without a feed. The longest times witho
 
 | Program | Flash | Limit | Variables | Stack used |
 |---|---|---|---|---|
-| Firmware | 63,704 B | 112,128 B (one slot) | 40,156 B | 1,544 B |
+| Firmware | 100,108 B | 112,128 B (one slot) | 41,220 B | 1,672 B |
 | Bootloader | 19,760 B | 32,768 B | 1,064 B | not measured |
 
 The chip has 49,152 B of RAM.

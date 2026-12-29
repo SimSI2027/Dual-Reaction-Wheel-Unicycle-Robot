@@ -15,6 +15,14 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 3.2.0: the algorithm (F23)
+
+3.1.2 with **one law computed from a model of the robot** beside the rules set by hand: [ALGORITHM.md](../ALGORITHM.md) is the whole of it, for a student, and
+`python scripts/verify_algorithm.py` its proof. In the firmware it is the hold's sets 2 and 3 ([CT-47](../firmware-spec/03-control.md)); the old law is sets 0 and 1, and
+set 1 is still the one after switch-on. The lab decides between them in flight, in pairs, and then tunes the winner ([CT-48](../firmware-spec/03-control.md),
+[PR-28](../firmware-spec/02-protocol.md)). Simulated on the new model the algorithm stands with half the tipping of the old law; on the model the project had before it
+shakes, and its guard hands the robot back. Which model is right is the flight's question ([F23-LOG](F23-LOG.md)). The longest step is 2.49 ms ([BUDGET](BUDGET.md)).
+
 ## 3.1.2: what it does differently (F22)
 
 3.1.1 after flight 8 ([F22-LOG](F22-LOG.md); the plan it flies: [FLIGHT-9](FLIGHT-9.md)). **Quiet in a turn's quiet phases**: the firm hold only while the body

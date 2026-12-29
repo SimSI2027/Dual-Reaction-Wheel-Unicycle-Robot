@@ -36,15 +36,15 @@ static struct {
     bool    seen_p, seen_r;
 } a;
 
-#define MOST ((int64_t)1 << 30)
+#define MOST ((int64_t)1 << 29) /* so that the sum of three of them still fits 32 bits */
 /* From a float to 1/65536 and back by the float's own bits (sign, 8 bits of exponent, 23 of fraction): the same value as x * 65536 cut towards zero,
-   without the soft-float multiplication, which costs this chip about a hundred instructions each time. Beyond 2^30 it stays at 2^30. */
+   without the soft-float multiplication, which costs this chip about a hundred instructions each time. Beyond 2^29 (8,192 units) it stays there. */
 static int32_t q_of(float x)
 {
     union { float f; uint32_t b; } v = {x};
     const int e = (int)((v.b >> 23) & 0xFFu) - 134; /* 127 for the exponent's offset, 23 for the fraction, less 16 for our scale */
     const uint32_t m = (v.b & 0x7FFFFFu) | 0x800000u;
-    const int32_t r = e > 6 ? (int32_t)MOST : e >= 0 ? (int32_t)(m << e) : e > -24 ? (int32_t)(m >> -e) : 0;
+    const int32_t r = e > 5 ? (int32_t)MOST : e >= 0 ? (int32_t)(m << e) : e > -24 ? (int32_t)(m >> -e) : 0;
     return (v.b >> 31) != 0u ? -r : r;
 }
 static float f_of(int32_t x)

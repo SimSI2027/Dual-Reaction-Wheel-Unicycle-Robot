@@ -444,7 +444,7 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   seconds (flight 6: 9). The recording shows a limit cycle 3.5 times a second: the wheel hops 2 mm to and fro across the firm hold's window
   (CT-38: five times the hold beyond 2 mm, a kick that grows at once), the drive's command swings ±770 to ±1,540 PWM and the body 0.6°; in a
   sweep the command stays on one side. So the firm hold, the firmer hold on the speed and the kick that grows at once are what a turn has (46 of
-  47 quarter turns were clean with them), and a wheel that stands outside a turn has 2.9.4's quiet hold. Seven sets (3.1.1; the owner's order F21), chosen by `67 01 SS` or by the
+  47 quarter turns were clean with them), and a wheel that stands outside a turn has 2.9.4's quiet hold. Seven sets (3.1.1; the owner's order F21; **3.2.0 has four: 0 and 1 of these, and the algorithm without and with the hum, CT-47**), chosen by `67 01 SS` or by the
   lab (CT-41), 1 after switch-on (3.1.2; the lab's choice on flight 8; until then 0). **3.1.2: "firm in a turn" is firm while the body sweeps**, no longer from the order to the end:
   winding up, letting down and trimming are quiet (flight 8 shook there in 41 of 70 standing seconds). Set 3 is firm throughout as before. The sets: **0** quiet stand, firm in a turn; **1** the same with the hum; **2** quiet throughout (2.9.4);
   **3** firm throughout (3.0.0 as flown); **4** half as firm, from 4 mm; **5** simple; **6** simple with the hum; 1, 5 and 6 have set 0's holds. (3.1.0
@@ -514,6 +514,31 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   68°/s² for each degree, less what the reaction wheels pushed meanwhile (0.75°/s² for a unit/s² of A − B). As the catch begins the start reads the point
   from that; more than 1.5° from where it was believed, it is taken. A body that stands quietly elsewhere for 1.5 s after the law gave way stands at its point too.
   Felt hands undo it. The start's window, SF-1 and CT-14's estimate go by the point found, 4.5° from the stored zero at most; it is kept until power-off.
+
+- **CT-47 The algorithm: one law computed from the model, as sets 2 and 3.** *(3.2.0, F23; the owner's order: "ONE algorithm from physics and
+  mathematics, computed from a model and not guessed".)* The whole of it, with its derivation and proofs: [ALGORITHM.md](../ALGORITHM.md). In the
+  firmware it is `core/control_alg.c` with the generated `core/control_alg_gains.h`: for each of two parts (front to back: the drive; sideways: A − B)
+  an observer with steady gains (it estimates angle, rate, speeds, and what no sensor shows: the drive's friction and both balance points) and
+  optimal state feedback at 5 ms with the delay inside, in 32-bit fixed point. **It runs beside the old law, which keeps running** (its learning, its
+  handling of a wall, of the hand and of the catch stay): with set 2 or 3 chosen, on a taut belt, out of the hand, with no wall and no rocking, the
+  algorithm's commands go to the drive and to A − B; the heading (A + B) stays with the turning rules. The plan's speed and acceleration and the lean
+  of a curve are what it follows; the drive's friction is fed forward only while a drive is planned. **The guard**: if the body's rate front to back or
+  sideways, smoothed over a quarter of a second, passes 12 °/s, or the lean 6° from the balance point the algorithm believes in, the old law has the
+  robot for 1 s (note 25); the third time in a run it keeps it. **The four numbers that may change** (each 70 to 130 per cent of the computed one, RAM
+  only): the answer to lean and tipping front to back, to the wheel's speed and place, to lean and tipping sideways, and the hum's size (computed:
+  from what holds a standing wheel to what a rolling one takes). The sets are now four: **0** the old law, quiet stand, firm in a turn; **1** the same
+  with the hum (after switch-on); **2** the algorithm; **3** the algorithm with the hum. Tests: `test_control.c` (the sets, the bound),
+  `scripts/verify_algorithm.py` (the C code against the mathematics, tick by tick).
+- **CT-48 The lab compares in pairs and tunes the winner.** *(3.2.0, F23; the owner: "new, old, old, new, at least eight pairs, bad ones dropped
+  early, then it tunes the winner's three or four numbers ... say how sure the winner is".)* `67 00 03`, the duel: eight pairs of slots (a slot as in
+  CT-41: 4 s of standing, a quarter turn, 21 cm of driving; the pair's second slot undoes the first), each one slot under set 1 and one under set 2
+  or 3 in turn, the new set first in pairs 1, 4, 5 and 8. A new set is dropped at once when the guard of CT-47 struck in its slot, and after two
+  pairs or more when it is worse by 3 points in the mean; its pairs go to the other; with both dropped, or the old law keeping the robot, the duel
+  ends. The new set with the larger mean lead wins if that lead is positive, else set 1 stays (note 19); note 27 says how sure: the mean lead and
+  that lead over its scatter, for which the pairs' own spread counts and never less than 1.35 points (one slot scatters by 1.9). `67 00 01`, the
+  tuning, with set 2 or 3 in force: for each number two pairs of short slots (standing and a quarter turn; as it is, changed, changed, as it is)
+  with the number 15 % larger; kept if better by 1 point in the mean; if not, the same 15 % smaller; a trial in which the guard struck is not kept.
+  At most 340 s. Ended early (a direction, "come home", a lost link, `67 00 00`), the set and the number under trial are as before the trial.
 
 ## Soft start
 

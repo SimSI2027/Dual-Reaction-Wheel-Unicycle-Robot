@@ -115,10 +115,10 @@ def part(P: dict, names, inputs, v0: float = 0.0, tyre=None):
     return A[np.ix_(i, i)], B[np.ix_(i, inputs)]
 
 
-def design_pitch(P: dict, tol: dict = TOLERANCES, noise: dict = NOISE, delay: int = 1) -> dict:
+def design_pitch(P: dict, tol: dict = TOLERANCES, noise: dict = NOISE, delay: int = 1, v0: float = 0.0) -> dict:
     """Front to back. Feedback from [pitch, rate, speed - plan, driver, place, command on its way] to the drive's PWM; observer of
     [pitch, rate, speed, driver, friction, balance point] from the angle, the gyro and the encoder."""
-    A, B = part(P, PITCH, [0])
+    A, B = part(P, PITCH, [0], v0, True if v0 else None)
     Ad, Bd = discrete(A, B)
     Aa, Ba = delayed(Ad, Bd, delay)
     q = np.zeros(Aa.shape[0])
@@ -147,10 +147,10 @@ def design_pitch(P: dict, tol: dict = TOLERANCES, noise: dict = NOISE, delay: in
 ROLL_DELAY = 4      # ticks: one as front to back, and three of the filter that takes the frame's ringing out of roll, its rate and A - B (control.c: CALM)
 
 
-def design_roll(P: dict, tol: dict = TOLERANCES, noise: dict = NOISE, delay: int = ROLL_DELAY) -> dict:
+def design_roll(P: dict, tol: dict = TOLERANCES, noise: dict = NOISE, delay: int = ROLL_DELAY, v0: float = 0.0) -> dict:
     """Sideways, standing or rolling straight. Feedback from [roll, rate, A - B, its acceleration, the command on its way]; observer of
     [roll, rate, A - B, acceleration, balance point] from the angle, the gyro and the wheels' encoders."""
-    A, B = part(P, ROLL, [1])
+    A, B = part(P, ROLL, [1], v0, True if v0 else None)
     Ad, Bd = discrete(A, B)
     Aa, Ba = delayed(Ad, Bd, delay)
     q = np.zeros(Aa.shape[0])
@@ -324,6 +324,21 @@ def tie(P: dict, speed: float) -> dict:
     heading = k * (1 - v * v / (model.G * model.R_WHEEL)) + P["dz"]
     lean = k * v / (model.R_WHEEL * P["w2r"])
     return {"heading": heading, "common_per_deg": heading / P["kz"], "opposed_per_deg": heading / (lean * P["kr"]) if lean else float("inf"), "roll_rate": -lean, "opposed": lean * P["kr"], "common": P["kz"]}
+
+
+def speed_grid(P: dict, speeds=None) -> dict:
+    """The gains over a grid of speeds, -0.6 to 0.6 m/s (the owner's order: computed for a grid and interpolated). In this model the speed enters the two
+    parts only as a known push from outside (a body that rolls round a curve is pushed outwards by v x turn rate / g, which the law feeds forward) and
+    not in their own dynamics, so the gains come out the same at every speed and the table to interpolate in has one row. This function is the test of that:
+    the largest difference between the feedback at any speed of the grid and at rest, as a share of the gain."""
+    speeds = np.linspace(-0.6, 0.6, 13) if speeds is None else speeds
+    rest = {"pitch": design_pitch(P)["K"], "roll": design_roll(P)["K"]}
+    worst = {"pitch": 0.0, "roll": 0.0}
+    for v in speeds:
+        for name, design in (("pitch", design_pitch), ("roll", design_roll)):
+            K = design(P, v0=v / model.MPS)["K"]
+            worst[name] = max(worst[name], float(np.max(np.abs(K - rest[name]) / np.maximum(1e-12, np.abs(rest[name])))))
+    return {"speeds": [float(v) for v in speeds], "largest_relative_difference": worst}
 
 
 def design_all(P: dict | None = None, tol: dict = TOLERANCES) -> dict:

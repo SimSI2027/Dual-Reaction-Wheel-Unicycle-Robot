@@ -1,0 +1,381 @@
+# The algorithm
+
+How the unicycle robot balances, drives and leans into curves by **one law computed from a model of the robot**, written for a student who knows
+Newton's laws and a little linear algebra. Built in session F23 (2026-12-28; [the log](firmware/F23-LOG.md)); in the firmware from 3.2.0 on.
+
+**Every claim here has a check that anyone can run:**
+
+```
+python scripts/verify_algorithm.py          # about a minute: PASS or FAIL for each claim, with the numbers
+python scripts/verify_algorithm.py --quick  # 20 seconds: without the fit and the simulated flights
+python scripts/verify_algorithm.py --full   # some minutes more: also the simulated lab and three old versions
+```
+
+**Flown and simulated are never mixed.** FLOWN means read from recordings of the real robot (flights 6 to 8, in
+`docs/research/data-pack/incoming`). SIMULATED means the firmware's own C code run against the model on a PC. **The algorithm itself has not flown
+yet.** What is a gamble is said in [chapter 11](#11-limits-and-what-is-a-gamble).
+
+| | |
+|---|---|
+| The model, its equations | [`algorithm/model.py`](../algorithm/model.py) |
+| Its numbers, each with its source | [`algorithm/params.json`](../algorithm/params.json), written by [`algorithm/fit.py`](../algorithm/fit.py) |
+| The test on flights no fit saw | [`algorithm/predict.py`](../algorithm/predict.py) |
+| The law: gains, margins, rank | [`algorithm/law.py`](../algorithm/law.py) |
+| The planner's arithmetic | [`algorithm/planner.py`](../algorithm/planner.py) |
+| The firmware's numbers, generated | [`firmware/core/control_alg_gains.h`](../firmware/core/control_alg_gains.h), by [`algorithm/generate.py`](../algorithm/generate.py) |
+| The firmware's code | [`firmware/core/control_alg.c`](../firmware/core/control_alg.c); the lab: [`firmware/core/control_lab.c`](../firmware/core/control_lab.c) |
+| Simulated flights | [`algorithm/fly.py`](../algorithm/fly.py), on [`algorithm/robot_world.py`](../algorithm/robot_world.py) |
+
+## 1. The robot, its axes, signs and units
+
+One drive wheel on the floor (33 mm radius, a belt from its motor). Two reaction wheels, A in front and B behind, leaning together like a roof.
+Spun **against** each other they tip the body sideways; spun **together** they turn it about the vertical. The drive wheel holds it up front to
+back, as a broom is balanced on a hand.
+
+| Quantity | Symbol | Positive | Unit in the firmware | One unit is |
+|---|---|---|---|---|
+| Roll (sideways lean) | φ | to the left | degree | |
+| Pitch (lean front to back) | θ | forward | degree | |
+| Heading | ψ | to the left (counter-clockwise from above) | degree | |
+| Drive wheel's speed | v | forward | counts a tick | 0.0133 m/s (3,117 counts a turn, 5 ms a tick) |
+| Drive's command | u | forward | PWM, ±6,048 | (the recordings' `pwm_c` has the other sign) |
+| A − B, "opposed" | d | tips the body to the left when it grows | units | 1 unit = 20 encoder counts a tick of a wheel |
+| A + B, "common" | c | turns the body to the right when it grows | units | |
+| Time | | | tick | 5 ms |
+
+## 2. The model
+
+One set of equations for the whole robot ([`model.py`](../algorithm/model.py), function `step`). Angles in degrees, so g appears inside the
+constants.
+
+**Front to back** (an inverted pendulum on a wheel):
+
+```
+θ'' = w2 sin θ + c v' − rr z_r          the body falls with w2; a wheel that accelerates forward tips it back (c < 0)
+v'  = (kv u_a − v)/τ − fc sign(v)        the motor: speed follows the command with the time constant τ; friction fc
+u_a' = (u − u_a)/ta                      the driver's own short lag
+```
+
+A wheel that stands sticks: it starts only when the command exceeds the static friction fs.
+
+**Sideways** (an inverted pendulum pushed by the reaction wheels, and by the curve):
+
+```
+φ'' = w2r ( sin φ − (v ψ'/g) cos φ ) + kr d'
+```
+
+The middle term is the coupling through speed: a body that rolls round a curve at speed v and turn rate ψ' is pushed outwards, and stands only if
+it leans in by **tan φ = v ψ'/g**.
+
+**Round** (the heading), with the tyre's contact patch as a small spring that twists, slides and lets go as it rolls:
+
+```
+ψ'' = −kz c' − kp z − dz ψ'
+z'  = ψ' − v (φ + camber)/r − |v| z / lr ,   |z| ≤ zmax
+```
+
+z is the twist of the patch. Standing (v = 0), the patch winds up until it slides at zmax: turning on the spot is **Coulomb friction**. Rolling,
+a leaning wheel steers itself like a cone: **ψ' = v φ / r**. The lean a curve needs and the lean that rolls the wheel round the same curve agree
+at one speed, **v\* = √(g r) = 0.57 m/s**. A wheel that leans a little to one side while the robot balances (`camber`, 2.0°) rolls round by
+itself: that is the **pull**.
+
+**The reaction wheels**: each a motor with dead band, back-EMF and friction (the data pack's form, numbers fitted again), and an asked
+acceleration arrives to 83 % after 15 ms.
+
+**Delay**: the sensors' reading is 4.3 ms old (computed, [`delay_budget.py`](../firmware/scripts/delay_budget.py)); a command computed in a tick
+acts in the next.
+
+### Where w2 and c come from (two bodies)
+
+Body (angle θ) and wheel (angle φ_w), with the motor's torque T between them: `a φ_w'' + b θ'' = T` and `b φ_w'' + d θ'' − G θ = −T`. The encoder
+measures β = φ_w − θ. Eliminating T gives, exactly, **θ'' = w2 θ + c β''** with **w2 = G/(a + 2b + d)** and **c = −(a + b)/(a + 2b + d)**: the fall
+rate w2 is that of the robot with its wheel locked, and that is why the free falls after a stop (motors off, the wheel held by its own friction)
+measure it directly. The same algebra says a leaning body loads the motor (`kq`). The recordings do not show that load (chapter 12, objection 4).
+
+### The numbers and their sources
+
+All of them, each with unit, source (measured, fitted, assumed) and spread: [`params.json`](../algorithm/params.json). The ones that carry the law:
+
+| Number | Value | Source |
+|---|---|---|
+| w2, pitch's fall | 44.0 ± 0.6 /s² | FLOWN: 6 free falls after a stop, motors off |
+| w2r, roll's fall | 60.4 ± 1.9 /s² | FLOWN: 5 free falls sideways |
+| c, the wheel on the pitch | −4.91 ± 0.35 °/s² per count a tick a second | FLOWN: fitted with the recorded wheel as input; the lab's 4 known pushes alone give −5.33 |
+| kv, τ, the drive | 0.0101 counts a tick per PWM; **80 ms** | FLOWN: fitted on the 200-a-second black boxes |
+| fc, fs, friction | 62 and 120 counts a tick a second (489 and 950 PWM) | FLOWN: fitted; the unpowered wheel coasts down by 80; 950 PWM start it |
+| kr, A − B on the roll | 0.733 ± 0.019 °/s² per unit/s² | FLOWN: the lab's known pushes 0.737, the recorded wheels 0.738, the falls 0.63 |
+| kz, A + B on the heading | 2.72 °/s² per unit/s² | FLOWN: fitted |
+| the patch: kp, zmax, lr, dz | 237, 0.76°, 1.9 mm, 1.0 /s | FLOWN: fitted on heading |
+| camber | 2.0° | FLOWN: fitted (the pull) |
+| delay | 4.3 ms | computed from the sensor's settings |
+
+## 3. How the model was fitted, and how good it is
+
+**A plain regression of the 50-a-second data fails** (it explains 5 to 40 % and gets gravity's sign wrong), because the control law hides the
+physics: whenever the body tips, the law has already answered. So each number is fitted on what is **not the law's own answer**
+([`fit.py`](../algorithm/fit.py), stages A to H): free falls and run-downs after every stop (motors off), the lab's 12 known pushes and its random
+orders (flight 8), and the 200-a-second black boxes with the recorded commands as the input. Every third run of each session is **held out**: no
+fit sees it.
+
+**What counted as good was written down before any fit was looked at** ([F23-LOG](firmware/F23-LOG.md)):
+
+1. *It predicts runs it was not fitted to better than the model the project had, on every axis, 0.2 s and 0.5 s ahead.* **PASS (FLOWN data).**
+   170 held-out stretches, median error, model before → new:
+
+   | | roll | pitch | heading | drive | A − B | A + B |
+   |---|---|---|---|---|---|---|
+   | after 0.2 s | 0.70 → 0.40° | 3.4 → 1.0° | 0.65 → 0.30° | 2.0 → 0.66 | 4.3 → 0.84 | 3.0 → 0.90 |
+   | after 0.5 s | 6.9 → 6.1° | 94 → 8.2° | 1.32 → 0.60° | 1.7 → 0.69 | 6.8 → 1.03 | 4.1 → 1.02 |
+
+   Better in each flight alone too, except roll after 0.5 s in flight 8 (5.8° for 4.8°). What this does **not** show: roll and pitch are falling
+   axes, on which any error grows 28-fold in half a second, and the lazy guess "it stays as it was" beats both models there (a balanced robot
+   stays near upright whatever the model). On heading, drive and both wheel sums the new model beats that guess as well.
+2. *Three old firmwares, flown on the model, shake in the right order and size* (flown: 2.9.4 9 %, 3.0.0 41 %, 3.1.1 25 % of the standing
+   seconds were jagged). **The order: yes. The size: NO.** The new model gives 0, 4 and 2 %; the model before 37, 52 and 40 %. The new model is too
+   calm in standing by a factor of about eight, the old one too rough by two to four. This is `verify_algorithm.py --full`'s KNOWN FAIL, and
+   objection 3 below.
+
+**The largest single finding**: the drive answers its command with a time constant of **80 ms, not 15 ms** as believed until now. The old number
+was identified when the belt was slack: the motor spun up alone inside the slack. With the tension wheel on, motor and robot move as one mass.
+Evidence (all FLOWN): the black boxes' error falls from 1.87 to 0.92 counts a tick; unseen runs 1.97 → 0.66; the lab's four known drive pushes
+1.49 against 2.09. It is still the largest gamble: objection 1.
+
+## 4. The observer
+
+A controller needs the whole state; the sensors show part of it, late and noisy. The observer is the model run alongside the robot and corrected
+each tick by what the sensors say (a Kalman filter with steady gains M):
+
+```
+x_c = x_p + M (y − C x_p)        correct the prediction by the measurement y
+x_p = A x_c + B u                predict the next tick from the model and the command actually given
+```
+
+Front to back, y = (pitch, pitch rate, wheel speed) and the state is (θ, θ', v, u_a, **f**, **b**): the last two are what **no sensor shows**:
+**f, the drive's friction** as it acts now, and **b, the balance point** (the angle at which the robot truly balances: the floor's slope, a weight,
+the tyre's rolling resistance). Sideways, y = (roll, roll rate, A − B) and the state is (φ, φ', d, d', **b**), with the curve's push v ψ'/g as a
+known input. M is computed from how unsure the model and the sensors are (`law.NOISE`), by the same Riccati equation as the feedback.
+
+**What it replaces, and what it does not** (only where it is better, and only in sets 2 and 3):
+
+| Old rule (3.1.2, still what sets 0 and 1 use) | In the algorithm |
+|---|---|
+| The pitch trim that creeps towards where the wheel stands still, the hold's lead | b, the estimated balance point front to back |
+| The sideways trim learned from A − B's drift | b, the estimated balance point sideways (it follows a weight of up to 4.5°) |
+| The kick that grows, the belt take-up, the push "past friction", the firm and quiet holds, the window of 2 mm | f, the estimated friction, fed forward while a drive is planned; one feedback for all |
+| The speed loop's separate gains for standing, driving and turning | one feedback, the plan's speed as its reference |
+
+**Not replaced**: the angle filter that blends gyro and accelerometer ([`attitude.c`](../firmware/core/attitude.c)) with its corrections for the
+wheel's push and the curve, the gyro's bias and scale, the pull's estimate (note 24), and everything about the heading. The order asked for the
+accelerometer "corrected for push, swing and curve" inside the filter and for the pull and the gyro's bias as observer states: **that was cut for
+time**. The observer's balance-point states absorb a slow accelerometer error, which is why the law stands without it.
+
+## 5. The law
+
+Optimal state feedback (LQR), discrete, at 5 ms: among all linear feedbacks it is the one that minimises the sum over time of
+`(θ/0.5°)² + (θ'/6 °/s)² + (v/4)² + (x/150)² + (u/300)²` (front to back; sideways likewise with 0.5°, 40 °/s, 25 units and 300 units/s²). **These
+tolerances (Bryson's rule) are the only numbers chosen by hand**: they say what is equally bad. Everything else follows from the model through one
+Riccati equation (`law.dlqr`).
+
+**The delay is inside the model**: the state is extended by the commands still on their way (one tick front to back; four sideways, where the
+firmware's filter against the frame's ringing adds three). The law therefore knows that what it orders now acts later, and it uses the commands
+it has already given.
+
+```
+u = u_ref − K ( x_c − x_ref )
+```
+
+**The reference comes from the plan** and from physics, not from gains: a planned speed v needs the command `v/kv`; a planned acceleration a needs
+`a τ/kv` more and the lean `θ = −(c/w2) a` (the body must lean into its acceleration, as a runner does); a curve needs the lean
+`tan φ = v ψ'/g`. **Friction is fed forward** from the observer's estimate while a drive is planned, and **not** while the robot stands: fed
+forward at standstill it makes the command flip (SIMULATED: 0 % jagged seconds without, 30 to 88 % with).
+
+The gains (computed; the old law's hand-set ones beside them):
+
+| | per ° of lean | per °/s | per count a tick (per unit of A − B) | per count of place |
+|---|---|---|---|---|
+| Front to back, PWM | 1,071 (620) | 146 (56) | 434 (200) | 1.8 (0.25) |
+| Sideways, units/s² | 925 (720) | 96 (90) | −11 (−6) | |
+
+**Over the grid of speeds** from −0.6 to 0.6 m/s the gains come out the same at every speed, to the last digit (`law.speed_grid`, checked by the
+proof): in this model the speed does not change the two parts' own dynamics; it enters as a known push (the curve), which is fed forward. So the
+table to interpolate in has one row. This is a property of the model as built, not a law of nature: a model with a tyre whose grip changes with
+speed would give a real table.
+
+**The hum** (set 3): +h and −h PWM in turn, tick by tick, on a standing wheel, so that it never quite sticks; h = (fs − fc) τ/kv = 461 PWM is
+computed from the two frictions, not guessed (the old law has 400).
+
+## 6. What the robot can and cannot do (rank)
+
+*Can the motors take the state anywhere?* Hautus's test (`law.steerable`): a linear system is controllable if and only if `[A − sI, B]` has full
+rank at every eigenvalue s of A.
+
+- Front to back alone: **yes**. Sideways alone: **yes**.
+- **Sideways and round together, with a linear tyre at a constant speed: no. Rank 5 of 6** (8 of 9 with the wheels' own lag counted). One
+  combination can never be changed by any command:
+
+  ```
+  ψ' + kz c + [ k (1 − v²/(g r)) + dz ] ψ − (k v/(r w2r)) (φ' − kr d)  =  constant,        k = kp lr / |v|
+  ```
+
+  By hand: add the heading's equation and kz times the wheels', use the patch at rest in itself (z' = 0) and the roll's equation to remove φ. The
+  test finds the same combination numerically, to 13 digits.
+
+Read it standing upright before and after a move (ψ' = φ' = 0): **`kz Δc + [k(1 − v²/v*²) + dz] Δψ + (k v kr/(r w2r)) Δd = 0`**. In words:
+
+- **Every degree of heading is paid for in A + B** (or, far dearer, in A − B). The price by the model: 1.96 units a degree at 0.1 m/s, 0.76 at 0.3,
+  0.50 at 0.45, 0.37 at 0.57 m/s. The robot **cannot** turn at a constant speed and come back to the same wheel speeds.
+- What it **can** do, because the real tyre is not linear and the speed is not constant: turn where it is cheap and return where it is dear
+  (the price depends on the speed); let the pull pay (it gives 9 units a second while rolling forward); slide the patch on the spot (there the price
+  is time, not angle); and begin a move with the wheels wound to the far side, so that the whole range is its purse.
+
+## 7. Stability, proved with the delay, for robots 20 % off
+
+(`law.margins`, `law.gain_margin`; all mathematics on the model, nothing flown.)
+
+- **Poles**: every eigenvalue of the closed loop (model, delay, observer, feedback) is inside the unit circle: largest 0.9987 front to back, 0.9961
+  sideways. (The slow ones are the observer learning a balance point.)
+- **Robots 20 % off**: 2,016 robots (2,000 drawn at random with every number up to 20 % off, each its own way, and the 16 corners of the box):
+  **none unstable** standing and sideways, also with 5 and 10 ms more delay than measured. Driving, with the friction fed forward in full: none at
+  +0 and +5 ms, 1 of 2,016 at +10 ms.
+- **Delay margin** of the nominal loop: 35 ms more standing, 20 ms driving, 25 ms sideways.
+- **Gain margin**: the command may be 0.18 to 3.9 times as strong as the model says front to back, 0.27 to 2.6 sideways.
+
+These margins hold **if the model's form is right**. A drive that answers in 15 ms instead of 80 is not "20 % off": chapter 11.
+
+## 8. The planner's arithmetic
+
+`python algorithm/planner.py` prints all of this, flown and model side by side.
+
+**What a turn costs, FLOWN** (1 s windows of flights 6 to 8 in which speed and turn rate are steady):
+
+| | Cost in A + B | Windows |
+|---|---|---|
+| On the spot | **102 units a second**, whatever the turn rate (94 at 80 to 110 °/s, 102 at 110 to 140, 106 above); left and right alike | 148 |
+| Rolling round a curve | **0.51 units a degree**, whatever the time | only 10 (0.28 to 0.48 m/s, 37 to 88 °/s) |
+| Rolling straight (the pull) | +9.1 units a second forward, with the speed's sign | 112 |
+
+So **on the spot a turn costs time, not angle; rolling, it costs angle, not time**. The model agrees rolling (0.55 a degree at 0.42 m/s) and is
+35 % low on the spot (66 a second): not mended.
+
+**The purse**: with each wheel let go to 80 units either side (the firmware stops at 110), A + B has 160 units from rest and 320 if the move begins
+wound to the far side. A quarter turn on the spot at 120 °/s: 76 units. A full circle rolling at 63 °/s: 131 units to the left, 235 to the right.
+
+**Ten fast spins in a circle: no.** At 63 °/s the wheels lose about 20 units a second net; 320 units carry 16 s, **2.8 turns** begun wound to the
+far side, 1.4 from rest. SIMULATED flights of 3.1.2 and 3.2.0 agree: the arc ends after 260 to 310 of 3,600°.
+
+**Ten slow spins to the left: perhaps.** To the left the pull pays 9.1 units a second against 0.51 a degree: at **17.9 °/s or slower** a left
+circle costs nothing. Ten spins at 20 °/s (45 cm radius at 0.16 m/s) would take 3 minutes and about 190 units. To the right the pull is added and
+it is impossible. **This rests on 10 flown windows, all above 0.28 m/s**; below that speed the price was never measured, and the model says it
+rises (1.1 a degree at 0.2 m/s), which would make it impossible too. It is a question for a flight, not a promise.
+
+**Lean**: 0.36 m/s round 30 cm needs 2.5°; 0.4 m/s round 15 cm needs 6.2°.
+**Sprint**: full command 6,048 PWM, friction 489, and a reserve for 1.5° of pitch error (1,606 PWM) leave **0.53 m/s** as the fastest plan; 3.1.2's
+sprint of 0.5 m/s takes 4,225 PWM.
+
+**What is in the firmware of this and what is not**: the firmware's planner of curves, circles and spins is 3.1.2's (it leans into the curve,
+ends an arc whose wheels are spent, sets out wound to the side the pull unwinds). **The planner was not rebuilt on these numbers tonight**; the
+arithmetic above says what a rebuilt one must respect, and flight 9 measures the missing prices.
+
+## 9. In the firmware (3.2.0)
+
+- [`control_alg.c`](../firmware/core/control_alg.c): both observers and both feedbacks in 32-bit fixed point (states in 1/65,536 of their unit,
+  products 64 bits wide, every shift rounded to the nearest, every narrowing saturated). No number in it is typed by hand: all 130 come from
+  [`control_alg_gains.h`](../firmware/core/control_alg_gains.h), which `generate.py` writes from the model. The proof compares the file byte for byte
+  with a fresh generation, and the C code with the mathematics tick by tick (they agree to 0.7 PWM of 6,048).
+- **Four sets** of the standing wheel's hold: **0** the old law, **1** the old law with the hum (the one after switch-on, as in 3.1.2), **2 the
+  algorithm**, **3 the algorithm with the hum**. The other five sets of 3.1.1 are gone.
+- **The old law keeps running beside the algorithm** (its learning, the wall, the hand, the catch), and the algorithm's observer runs whoever
+  commands, so either can take over in any tick. **The guard**: if the body's rate, smoothed over a quarter of a second, passes 12 °/s front to
+  back or sideways, or the lean passes 6°, the old law has the robot for a second (note 25); the third time in a run it keeps it.
+- **The lab compares in pairs** (`67 00 03`): eight pairs, each one slot under set 1 and one under set 2 or 3, in the order new old, old new, old
+  new, new old, so that a sinking battery and warming wheels count against neither. A new set is dropped at once when the guard struck, and after
+  two pairs when worse by 3 points; its pairs go to the other. **It says how sure the winner is** (note 27): the mean lead, and the lead divided
+  by its scatter, where the scatter is the pairs' own and never taken as less than 1.35 points, because one slot is known to scatter by 1.9.
+  Eight pairs can therefore show a lead of 1 point as about 2 scatters and no more.
+- **Then it tunes the winner** (`67 00 01`): each of its three or four numbers 15 % larger against as it is, in pairs (as it is, larger, larger,
+  as it is); kept if better by a point, else tried 15 % smaller. **Every number stays within 30 % of the computed value**: the firmware holds
+  that bound itself, also against the new frame `79 78 68 NN VV`. All RAM only: gone at power-off (the owner's approval, F23).
+- **Time**: the longest control step is **2.49 ms** of the 2.5 allowed, on the emulated chip ([BUDGET](firmware/BUDGET.md)). 3.1.2 as flown took
+  2.68 ms in its longest tick (found tonight; the 2.13 ms in the books was an older version's). The algorithm adds 0.08 ms; a word-wise memory
+  copy and a search that no longer repeats its square roots took off more.
+
+## 10. Simulated: new beside 3.1.2
+
+SIMULATED, 16 robots each with every number up to 20 % off, the firmware's C code in the loop (`python algorithm/fly.py sets|day|lab`).
+On the **new model**:
+
+| | Old law, set 1 (3.1.2) | Algorithm, set 2 |
+|---|---|---|
+| Standing: jagged seconds | 1 to 4 % | 0 % |
+| Standing: the body's rate front to back | 3.8 to 4.3 °/s | 1.8 to 3.7 °/s |
+| Standing: the drive's command flips | 1.2 to 1.6 a second | 0.3 to 1.3 a second |
+| Quarter turns on the spot: the wheel's way | 1.1 cm | 0.6 cm |
+| Sprint: top speed; whole runs; falls | 0.44 m/s; 14 of 16; 1 | 0.48 m/s; 16 of 16; 0 |
+| Curves (90°): radius, lean, A + B a turn | 32 cm, 1.5°, 256 | 30 cm, 1.9°, 218 |
+| Fast eight: turned of 360° | 262° | 320° |
+| Circles: turned of 360° | 275° | 313° |
+| Falls in the day's eight patterns (128 runs each) | 2 | 0 |
+| Ten spins | 280 of 3,600° | 260 of 3,600° |
+
+On the **model before** (the pessimist's: a drive that answers in 15 ms) the algorithm shakes within two seconds, the guard hands the robot back,
+and after the third time the day flies as the old law's. Until then it is rougher: 36 to 59 % jagged seconds in the day's runs against the old
+law's 28 to 41 %, and 1 fall in 128 runs for each. **The lab on that
+model drops the algorithm in the first pair in 13 of 16 robots and keeps set 1 in all 16**; on the new model it keeps the algorithm in 15 of 16
+(the hum's set 3 in 14), with a lead of 0.5 to 3.4 points, 0.7 to 5 scatters. No lab run fell on either model (64 runs). The duel takes about 4 minutes on the new model and about 1 on the old.
+
+## 11. Limits, and what is a gamble
+
+- **Nothing here has flown.** Every figure of chapters 7 and 10 is mathematics or simulation.
+- **The gamble is the drive's time constant** (80 ms by tonight's fit, 15 ms by the model before). If the new model is right, the algorithm
+  stands more quietly than anything flown so far. If the old one is right, it shakes. The firmware does not bet the robot on it: set 1 is what
+  it starts with, the lab holds the algorithm against it in pairs, and the guard takes the robot back within a quarter of a second of shaking.
+  The four known drive pushes of flight 8 suggest the truth lies between (about 50 to 60 ms), on which the law is stable with margin.
+- **The model does not reproduce the jagged seconds** (chapter 3): it is too calm. Whatever makes the real robot's standing rough (backlash in
+  the belt, the tyre's stick and slip, the frame's ringing) is not in it, so the simulated "0 % jagged" is not a prediction for the floor.
+- **The heading is not under the new law.** Turns, arcs and spins are planned and held by 3.1.2's rules; the algorithm does the standing, the
+  driving and the lean that a curve asks for. The rank result (chapter 6) says why a full law for the heading needs a planner, not a feedback.
+- **The observer does not estimate the pull or the gyro's bias**, and the accelerometer's corrections stay in the old filter (chapter 4).
+- **The planner's prices** rest on few rolling windows (chapter 8) and the model is 35 % low on the spot.
+- **Margins are for robots 20 % off in their numbers**, not for a robot of another form.
+
+## 12. The strongest objections, and how each was answered
+
+1. **"Your 80 ms contradicts the data pack, which was identified carefully: the drive answers in 15 ms."** The data pack's drive was identified
+   on the slack belt, where the motor accelerates alone through the slack. Three FLOWN, law-free comparisons on the tight belt favour 80:
+   black boxes 0.92 against 1.87 counts a tick; unseen runs 0.66 against 1.97; the lab's four known pushes 1.49 against 2.09. But the pushes come
+   one row (20 ms) earlier and 1.4 times larger than the new model says, so the truth is probably 50 to 60 ms. **Answer: not settled.** The law is
+   stable for 59 ms (+15 ms more delay), 47 ms (+15) and 34 ms (+10); for 15 ms only without extra delay. Hence the guard, the lab in pairs, and
+   set 1 after switch-on.
+2. **"A model that predicts better need not control better: prediction 0.5 s ahead of a falling axis is noise."** True, and said in chapter 3:
+   on roll and pitch "it stays as it was" beats both models. The model's claim rests on the axes that do not fall (drive, heading, both wheel
+   sums) and on the free falls, which measure w2 and w2r directly.
+3. **"It cannot even reproduce the jagged seconds it is meant to cure."** Correct: the order is right, the size is not (0, 4, 2 % for flown 9, 41,
+   25 %). Tried and written down: more sticking (no), half the friction (1, 36, 40 %), a slower driver (0, 19, 5 %, but then the black boxes fit
+   worse). **Answer: it cannot; it is the proof script's KNOWN FAIL**, and the lab on the floor decides instead of the simulation.
+4. **"The two-body algebra says the lean loads the motor; you left that out."** Fitted, it came out with the wrong sign, and every positive value
+   makes the black boxes fit worse (0.92 at zero, 0.98 at 5, 1.04 at 10, 1.26 at 35). Possibly each window's own balance offset hides it. Left at
+   zero, marked "assumed" in `params.json`; the law was checked stable with it at 5, 10, 20 and 35.
+5. **"LQR with a Kalman filter has no guaranteed margins"** (Doyle's counterexample). Right, so they are computed, not assumed: 2,016 robots, delay
+   up to +10 ms, gain from 0.18 to 3.9. The first designs **failed** this test (corner robots unstable sideways; a fast friction estimate lost
+   the delay margin front to back) and the tolerances were changed until it passed; that is what the tolerances were chosen by.
+6. **"A fast speed loop buzzed in 100 % of the seconds on the floor; yours has a gain of 434 where the old law has 200."** The buzz came from a
+   separate loop that answered the wheel's speed with no knowledge of the lag behind it. Here the same feedback knows the motor's lag and the
+   delay (they are states), and friction is not fed forward at standstill. SIMULATED on the new model the command flips less often than the old
+   law's. On the old model it does buzz: objection 1 again.
+7. **"The gains do not depend on speed, so 'a grid of speeds' is a word."** Yes: in this model the grid has one row (chapter 5), and the proof
+   checks that rather than hiding it.
+8. **"Rank 5 of 6 is an artefact of linearising."** It is a statement about the linear tyre at a constant speed, as the lead said. The real tyre
+   slides and the speed changes, and chapter 6 lists what that allows. FLOWN costs confirm the linear price while rolling (0.51 a degree) and the
+   sliding one on the spot (102 a second).
+9. **"Fixed point will drift."** It did: the proof's first run found the balance point creeping by 0.002° because every shift rounded down. Now
+   every shift rounds to the nearest and the C code tracks the mathematics to 0.0002°.
+
+## 13. Ideas from other projects
+
+Ideas only; no code was copied. [AlanFord/self-balancing-stick](https://github.com/AlanFord/self-balancing-stick) (MIT): deriving the plant with
+the geared motor inside it, as chapter 2 does. [le-nicolas/Self-Balancing-Unicycle-Robot](https://github.com/le-nicolas/Self-Balancing-Unicycle-Robot)
+(MIT): a disturbance observer; here the friction and the balance points are observer states. [Team-2411-RL-Unicycle/rl-unicycle](https://github.com/Team-2411-RL-Unicycle/rl-unicycle):
+that an LQR beat a learned policy on the real robot, which is why the lab tunes around a computed law instead of learning one. The Mini Wheelbot
+(arXiv 2502.04582): a reaction-wheel unicycle that drives and turns by one model-based law. TKJ Electronics' balancing robots are GPL and were not
+used. The paper at librarydocs.vre3.upei.ca (csme2021:19) was tried once, as ordered: the address answers with the library's closure notice,
+not the paper.

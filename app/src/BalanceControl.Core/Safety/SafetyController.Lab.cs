@@ -168,7 +168,7 @@ public sealed partial class SafetyController
         var command = step.Action switch
         {
             PatternAction.Lab => DriveCommand.LabProgram(step.Amount),
-            PatternAction.Kept => DriveCommand.HoldSet(_labKept ?? 1),
+            PatternAction.Kept => DriveCommand.HoldSet(_labKept is { } kept && kept < HoldSetsLocked ? kept : 1),
             PatternAction.Radius => DriveCommand.ArcRadius(step.Amount),
             PatternAction.Roll => DriveCommand.Distance(step.Amount),
             _ => DriveCommand.TurnBy(step.Amount),
@@ -197,10 +197,13 @@ public sealed partial class SafetyController
         }
     }
 
+    /// <summary>The sets of the standing wheel's hold the firmware read in this connection has: four from 3.2.0 on (0 and 1 the old law, 2 and 3 the algorithm), seven before.</summary>
+    private int HoldSetsLocked => _firmware is { Version: >= UnicycleFirmware.FirstWithAlgorithm } ? 4 : UnicycleFrameCodec.HoldSets;
+
     /// <summary>The robot said which set its lab keeps: held for the runs to come, and said aloud.</summary>
     private void LabKeptLocked(FastNoteFrame note)
     {
-        if (note.A < 0 || note.A >= UnicycleFrameCodec.HoldSets)
+        if (note.A < 0 || note.A >= HoldSetsLocked)
         {
             SayLocked("The lab ended before it could choose.");
             return;

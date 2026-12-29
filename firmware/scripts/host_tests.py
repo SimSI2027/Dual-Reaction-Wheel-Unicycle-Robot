@@ -72,6 +72,7 @@ TESTS = {
             "hal/stm32f1/i2c_soft.c",
             "hal/stm32f1/imu.c", "hal/stm32f1/eeprom.c", "core/fw_tick.c", *CORE, ATTITUDE, *CONTROL],
     "soft_float": ["tests/host/test_soft_float.c", "hal/stm32f1/soft_float.c"],
+    "mem": ["tests/host/test_mem.c", "hal/stm32f1/mem.c"],
     "bench": ["tests/host/test_bench.c", "bench/bench.c", "bench/bench_delay.c"],
     "bench_look": ["tests/host/test_bench_chip.c", *BENCH_CHIP],
     "bench_push": ["tests/host/test_bench_chip.c", "bench/bench_motor.c", *BENCH_CHIP],
@@ -79,7 +80,7 @@ TESTS = {
 }
 # The hardware layer on a simulated register map, with invented board values (tests/board/invented_values.h).
 DEFINES = {"test_hal": ["-DFW_SIM_REGS", "-DFW_INVENTED_BOARD"], "test_bench_look": ["-DFW_SIM_REGS", "-DFW_BENCH"],
-           "test_bench_push": ["-DFW_SIM_REGS", "-DFW_BENCH", "-DBENCH_MOTORS"]}
+           "test_bench_push": ["-DFW_SIM_REGS", "-DFW_BENCH", "-DBENCH_MOTORS"], "test_mem": ["-DMEM_HOST_TEST"]}
 REPLAY = ["tests/replay/replay_cli.c", "core/sf_run.c"]
 # PR-13: the pattern the app uses, anything before "A:" only spaces, "\r\n" may follow the ";".
 STATUS_PATTERN = re.compile(

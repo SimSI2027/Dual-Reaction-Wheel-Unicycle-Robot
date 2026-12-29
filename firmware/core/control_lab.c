@@ -53,7 +53,7 @@
 #define SHORT_GO       4        /* quarter turns of the drive wheel: 21 cm */
 #define FLIP_PWM       300.0f   /* a flip: the drive's command, the mean of 40 ms, has changed by more than this from the 40 ms before ... */
 #define FLIP_TICKS     8        /* ... the other way than the last such change (as jagged.py reads a flown run's 25 rows a second) */
-#define LAB_MOST       76000u   /* ticks: 380 s, and the pairs are over: it decides on those it has */
+#define LAB_MOST       68000u   /* ticks: 340 s, and the pairs are over: it decides on those it has (the app waits 360 s for a lab) */
 #define MM_A_COUNT     0.06652f
 /* the score: the less the better */
 #define W_FLIPS        1.0f     /* for each flip a second while it stands */
