@@ -725,6 +725,7 @@ try {
     const read = name => page(`document.getElementById(${JSON.stringify(name)}).textContent`);
     await open(1280, 900, false, 'dark');
     check(await until('bench.seconds > 2') && await page('bench.on'), 'its robot stands');
+    await set('size', '80');
     for (const [button, value, way] of [['1,0', 'roll', 1], ['-1,0', 'roll', -1], ['0,1', 'pitch', 1], ['0,-1', 'pitch', -1]]) {
       const at = await page('bench.seconds');
       const most = await page(`new Promise(done => { let most = 0; const from = bench.seconds, was = bench.value('${value}_rate'); document.querySelector('[data-push="${button}"]').click();
