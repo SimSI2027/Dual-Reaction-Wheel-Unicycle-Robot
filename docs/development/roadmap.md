@@ -27,7 +27,7 @@ removes that. It needs a firmware change.
 **Nothing in this repository writes firmware.** Every write since then was made on a bench day, over USB, with a tool kept outside the
 repository, and each needed the owner's approval typed on that day. The app and the toolkit cannot write to a chip.
 
-**The open firmware** (in `firmware/`; on the robot: 2.0.0 since 2026-12-20, 2.0.2 and 2.0.3 since 2026-12-21, 2.1.1 since 2026-12-23, 2.3.0 and then 2.4.0 on 2026-12-24, 2.6.1 since 2026-12-25, 2.9.0 since 2026-12-26, 2.9.2 and then 2.9.4 on 2026-12-27, 3.0.0 since 2026-12-28). What comes next, in order
+**The open firmware** (in `firmware/`; on the robot: 2.0.0 since 2026-12-20, 2.0.2 and 2.0.3 since 2026-12-21, 2.1.1 since 2026-12-23, 2.3.0 and then 2.4.0 on 2026-12-24, 2.6.1 since 2026-12-25, 2.9.0 since 2026-12-26, 2.9.2 and then 2.9.4 on 2026-12-27, 3.0.0 and then 3.1.1 on 2026-12-28). What comes next, in order
 ([ledger](LEDGER.md), section 2):
 
 1. **A clean-room session (F19)** on what [flight 6](../firmware/history/FLIGHT-6-LOG.md) showed: a firmware for a tight belt, turns, the small "c" in them, ten full turns each way.

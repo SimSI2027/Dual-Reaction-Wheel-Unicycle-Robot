@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """How jagged a flown robot balances front to back while it stands, and how far its drive wheel goes in each turn (flight 7). No robot.
 
-    python jagged.py <group>=<session folder in incoming/>:<run,run...>[+<folder>:<run>...] <group>=...      # default: flight 6 beside flight 7
+    python jagged.py <group>=<session folder in incoming/>:<run,run...>[+<folder>:<run>...] <group>=...      # default: flights 6, 7 and 8
 
 A run is counted from 1 in its folder, as run_line.py counts. Fast data at 25 rows a second for all, from 6 s into the run.
 standing    whole seconds in which the wheel goes less than 1.5 counts a tick in the mean. A **flip**: the drive's command changes by more than 300 PWM from one
@@ -24,7 +24,7 @@ import flight_report  # noqa: E402
 import run_line  # noqa: E402
 
 INCOMING = HERE.parent / "incoming"
-DEFAULT = ["flight6=2026-12-27-g:1,2,3,4,5,7,8", "flight7=2026-12-28-a:1+2026-12-28-b:1,2,3,5,6,7,8,9,10,11", "turns6=2026-12-27-g:1,5", "turns7=2026-12-28-b:2"]
+DEFAULT = ["flight6=2026-12-27-g:1,2,3,4,5,7,8", "flight7=2026-12-28-a:1+2026-12-28-b:1,2,3,5,6,7,8,9,10,11", "flight8=2026-12-28-c:1,2,3,4,5,6,7,8,9,10", "turns6=2026-12-27-g:1,5", "turns7=2026-12-28-b:2"]
 FLIP_PWM, JAGGED, STANDS = 300.0, 4, 1.5
 
 

@@ -1,5 +1,7 @@
 # Flight 8: open firmware 3.1.1: the lab first, then speed, curves, circles and spins
 
+**Flown on 2026-12-28: [the log](history/FLIGHT-8-LOG.md).**
+
 One page, the new version only (the owner's order F20, 2026-12-28: "be bold; the robot decides, in flight"). Made in the sessions [F20](F20-LOG.md) and [F21](F21-LOG.md) (the simple laws, the landing); a bench session leads it (start
 prompt at the end). **The evening is: write and fly.** No Space test and no other ritual, no value told by hand, no video, no tape. The tension wheel stays on the belt.
 
