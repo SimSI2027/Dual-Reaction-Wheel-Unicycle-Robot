@@ -995,3 +995,15 @@ The owner's order of the day, in [FLIGHT-8](../firmware/FLIGHT-8.md) before the 
 - **The lab only above 23.6 V at rest**; below it is left out and the wild ones follow. They ask only for a battery that arms, as flight 7's shows did (`TestPattern.AgainAbove`).
 - **A run that broke off twice in a flight is left out of the later rounds**, whichever it is; "the eight" of flight 7's shows after once, as before.
 - **His own pick of a set is not told to the robot**: the app holds only what a lab kept. He ordered it only if it needs no new code.
+
+## 70. The pull, the starting place and the weight (2026-12-28)
+
+The owner's order F22, for flight 9.
+
+- **The pull is told in the robot's own unit** (units/s² of A + B: "Pull left 8.1"), not a count of speed ("0.6") as the order had it: the recordings show it does not depend on the speed.
+- **The weight goes on with the robot switched off.** The app asks for it only after the black box is in (it is lost at power-off), and arms nothing until the link was gone and is back.
+- **The lean is measured from where the robot balances**, followed with 2 s and held within 4.5° of the stored zero; else a weight would leave 4° of the 8. In a pattern that leans it does not follow. The limits themselves are unchanged, and only firmware 3.1.2 or later gets this.
+- **"End the flight" disarms what has not started.** A run under way goes on as before: ending a flight must not drop the robot.
+- **The start still comes as soon as the robot is raised** (F8: no holding still). So he carries it lying or tipped to the place the app names.
+- **The eight is of 15 cm now**: two circles of 30 cm need more than the landing's 1.3 m.
+- **Tried** in tests (`Flight9RehearsalTests`); **not tried**: a real robot.

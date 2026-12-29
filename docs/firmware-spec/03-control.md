@@ -445,7 +445,8 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   (CT-38: five times the hold beyond 2 mm, a kick that grows at once), the drive's command swings ±770 to ±1,540 PWM and the body 0.6°; in a
   sweep the command stays on one side. So the firm hold, the firmer hold on the speed and the kick that grows at once are what a turn has (46 of
   47 quarter turns were clean with them), and a wheel that stands outside a turn has 2.9.4's quiet hold. Seven sets (3.1.1; the owner's order F21), chosen by `67 01 SS` or by the
-  lab (CT-41), 0 after switch-on: **0** quiet stand, firm in a turn; **1** the same with the hum; **2** quiet throughout (2.9.4);
+  lab (CT-41), 1 after switch-on (3.1.2; the lab's choice on flight 8; until then 0). **3.1.2: "firm in a turn" is firm while the body sweeps**, no longer from the order to the end:
+  winding up, letting down and trimming are quiet (flight 8 shook there in 41 of 70 standing seconds). Set 3 is firm throughout as before. The sets: **0** quiet stand, firm in a turn; **1** the same with the hum; **2** quiet throughout (2.9.4);
   **3** firm throughout (3.0.0 as flown); **4** half as firm, from 4 mm; **5** simple; **6** simple with the hum; 1, 5 and 6 have set 0's holds. (3.1.0
   had two others as 1 and 5: firm only while the body sweeps, and a quiet hold on the place with 3.0.0's on the speed.)
   **The hum**: +400 and -400 PWM in turn, tick by tick, are added to the drive's command while the wheel is slower than 3 counts a tick, and the
@@ -485,7 +486,11 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   the motor's effort, not by a wheel that is slow against its plan. *Why a tight circle can be cheap:* a wheel that leans rolls round by
   itself, as a cone does about its tip, by (v / its radius) × the sine of its lean, and the lean a circle needs is v ω / g; the two agree at
   v² = g × the wheel's radius, 0.57 m/s for this wheel of 3.3 cm, whatever the circle. There the tyre scrubs nothing; at 0.35 m/s it gives 38
-  parts in 100 of the turn and the reaction wheels turn the rest against the rubber. Not flown yet: the robot decides.
+  parts in 100 of the turn and the reaction wheels turn the rest against the rubber.
+  *(3.1.2, F22, from flight 8.)* **The course ends at the angle asked for** (the rate that was left took it 7 to 30° further). **The speed is kept**: in
+  an arc the plan is no faster than when it began, and never above 31 counts a tick (0.41 m/s); while the drive's command stays above 4,700 PWM the
+  plan comes down, to 12 at least, so that the balance keeps a reserve. **An arc asked for before the drive has set out waits for it** and is not
+  turned on the spot.
 - **CT-43 The sprint, and the fastest turn on the spot.** *(3.1.0, F20; SF-5 as the owner allows it.)* Driving law 3 plans 38 counts a tick
   (0.5 m/s), gets there at 20 counts a tick a second and stops at 16, with three times the dash's change of pull, and slows for the end of a
   drive by distance 8.5 counts before it for each (count a tick)²; no leash slows such a drive. Turning law 3 sweeps at up to 260 °/s (the
@@ -496,6 +501,19 @@ them on the real robot. What each is for, and what is predicted of it, is in [CO
   0.8° off and its roll 0.2°. v ω / g, from the drive encoder and the gyro about the body's own vertical, is taken out of the sideways force
   while a drive is planned (not for a wheel that spins in the air while it stands: M19): the pitch is then 0.1 to 0.3° off, and with the sign
   reversed 1.5 to 2.6°. The misfit (CT-26) is learnt only while the wheel stands, as before.
+
+- **CT-45 The pull, and wheels wound for it.** *(3.1.2, F22.)* The wheel rolls round to the left as a cone does: to go straight, A + B rises by a steady
+  8 units/s² rolling forward and falls by as much rolling back, at any speed from 4 to 40 counts a tick (eight recordings). It is fed forward from 4 counts a tick on, learned in
+  each drive that rolls long enough (half of what the drive showed, 25 at most), kept until power-off, and told after the drive (note 24); 8 to the
+  left is where it begins. **A drive by distance sets out with A + B on the side it will unwind**: at half of what the pull will take in the time the
+  drive needs, 25 at most, if it is more than 15 off; for 4 s at most. Up to 5° off its course it sets out and steers there; from further off
+  the law's own sweep comes first. **A drive stops while its wheels still have room to stop with** under every driving law, and no heading is let go in a
+  straight one: the sprint's law did, above 60 a wheel, and swerved by 126° on flight 8.
+- **CT-46 A balance point up to 4.5° from the stored zero sideways.** *(3.1.2, F22; the owner puts a weight on one side: "the firmware must take a balance
+  point up to 4 degrees from the stored one sideways, at the start as well, by itself".)* A body that is let go falls away from where it balances, by
+  68°/s² for each degree, less what the reaction wheels pushed meanwhile (0.75°/s² for a unit/s² of A − B). As the catch begins the start reads the point
+  from that; more than 1.5° from where it was believed, it is taken. A body that stands quietly elsewhere for 1.5 s after the law gave way stands at its point too.
+  Felt hands undo it. The start's window, SF-1 and CT-14's estimate go by the point found, 4.5° from the stored zero at most; it is kept until power-off.
 
 ## Soft start
 

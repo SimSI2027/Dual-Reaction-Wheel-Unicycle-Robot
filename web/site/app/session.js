@@ -94,7 +94,7 @@ class Ring {
 
 export class Session {
   /** robot: ../robot.js's Robot with today's firmware. random: 0 to 1, for the hands. */
-  constructor(robot, random = Math.random, version = '3.1.1') {
+  constructor(robot, random = Math.random, version = '3.1.2') {
     this.robot = robot;
     this.version = version;              // the firmware that runs in it: what the app may ask of it
     this.volts = BATTERY.full;

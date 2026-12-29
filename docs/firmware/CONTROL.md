@@ -15,6 +15,14 @@ Numbers: `python firmware/scripts/design_control.py` (derivation and margins) an
 ([figures/monte-carlo.json](figures/monte-carlo.json)). The plant is the data pack's
 ([MODEL.md](../research/data-pack/model/MODEL.md)).
 
+## 3.1.2: what it does differently (F22)
+
+3.1.1 after flight 8 ([F22-LOG](F22-LOG.md); the plan it flies: [FLIGHT-9](FLIGHT-9.md)). **Quiet in a turn's quiet phases**: the firm hold only while the body
+sweeps, and set 1, the hum, after switch-on. **It knows that it pulls to the left** ([CT-45](../firmware-spec/03-control.md)): fed forward, learned in each drive, told by note 24; a drive sets out
+with its wheels wound to the other side and stops before they are full, so the sprint no longer swerves. **It finds a balance point up to 4.5° away by itself**
+(CT-46), for a weight on one side. **Curves** (CT-42): they begin when it rolls, keep the speed they began with (0.41 m/s at most), slow down when the motor's command nears
+its limit, and end at the angle asked for. Simulated only; the numbers are in the log.
+
 ## 3.1.1: what it does differently (F21)
 
 3.1.0 with two simple laws for a wheel that stands, as sets of the lab ([F21-LOG](F21-LOG.md), [CT-40](../firmware-spec/03-control.md)): **the hum** (+400 and

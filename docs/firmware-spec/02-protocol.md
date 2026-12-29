@@ -404,6 +404,7 @@ newer replaces it); else the oldest slot of the kind that holds most. So a run t
 | 21 | *(3.1.0)* the hold's set was chosen (`67 01 SS`); *(3.1.1)* or a slot of the lab begins with it, so that the app can say its number | the set; 0, or the slot that begins, 1 to 14 |
 | 22 | *(3.1.0)* the radius of the arcs to come was asked for (`67 02 RR`) | ten times the cm it has now, and 1 more if that is the one asked for; 0 |
 | 23 | *(3.1.0)* a random order of the lab's begins | what: 1 the lean sideways, 2 the speed, 3 the turn; 0: the round's orders are over. Its size: 0.01°, 0.1 counts a tick, 0.1 °/s |
+| 24 | *(3.1.2, CT-45)* a drive has shown how rolling pulls it to one side | what this drive showed; what the law now expects: 0.1 units/s² of A + B, positive = left |
 | 14 | *(3.0.0)* what the law believes of its drive belt (CT-38): told in a run when the slack has moved by 1 count or the friction by 0.15 since it was last told | the slack, 0.1 counts; the drive's friction while it rolls slowly, 0.01 of the belt model's |
 
   A note that meets a full queue is offered again in the next tick. Nothing in the robot depends on whether anyone reads them.

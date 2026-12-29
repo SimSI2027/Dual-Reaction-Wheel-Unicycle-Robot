@@ -230,6 +230,13 @@ are about the bike; for the unicycle:
 - **Open firmware 3.1.1** (the owner's order F21, 2026-12-28; built in F21, not on the robot until flight 8 writes it): "THE LAB GETS THE SIMPLE LAWS", seven sets, each twice, and "the frame
   67 01 SS takes 0 to 6"; the app says the number of each set as it begins. Flight 8 is flown with 3.1.1 or later. **His landing is 3.65 by 1.3 m**: "every run must fit into 3.3 m ahead and
   1.0 m to the left, begun near the right wall at one end"; every flight plan is sized to that.
+- **Open firmware 3.1.2, the pull, the weight and the starting place** (the owner's order F22, 2026-12-28; built in F22, not on the robot until flight 9 writes it). His words: "I will put a small weight on the left
+  side. The firmware must take a balance point up to 4 degrees from the stored one sideways, at the start as well, by itself. After every drive the app shows and says the pull." "THE APP SAYS WHERE TO START before each run, aloud
+  and on the screen: 'middle', or 'back right' against the right-hand wall when the run needs more room on the left." "A run waits until I stand it up. Also: 'End the flight' must take the session's click."
+  **How F22 read them** (until the owner says otherwise): no new frame. With 3.1.2 or later read in the same connection the app's lean limits (8°, 14°) count from where the robot balances, at most 4.5° from the stored zero; the robot's own
+  15° likewise. The pull is said in units/s² of A + B ("Pull left 8.1"). **The weight goes on only with the robot switched off**, after the app asked for it. "End the flight" also disarms a run that has not started.
+  **Flight 9's patterns** (`docs/firmware/FLIGHT-9.md`, `TestPattern.Flight9Day`): the sprint without and with the weight, curves, fast curves, circles from 45 cm, the slalom, the fast eight (15 cm), fast turns on the spot, spins in a tiny circle,
+  the lab; under the rules of every flight pattern.
 - **Test conductor** (owner's work order 2026-12-16; experimental setting, off by default): the app may lead hands-on tests by voice, offline
   Windows speech only. A spoken "stop" is an extra stop; voice can never arm or start. Checklist points may be confirmed by voice at the robot,
   one by one, logged; arming needs a deliberate key press. `TestConductor` never gets the `SafetyController`.
