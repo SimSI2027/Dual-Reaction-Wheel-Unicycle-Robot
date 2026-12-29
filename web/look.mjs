@@ -728,8 +728,18 @@ try {
     await set('size', '80');
     for (const [button, value, way] of [['1,0', 'roll', 1], ['-1,0', 'roll', -1], ['0,1', 'pitch', 1], ['0,-1', 'pitch', -1]]) {
       const at = await page('bench.seconds');
-      const most = await page(`new Promise(done => { let most = 0; const from = bench.seconds, was = bench.value('${value}_rate'); document.querySelector('[data-push="${button}"]').click();
-        const look = () => { most = Math.max(most, ${way} * (bench.value('${value}_rate') - was)); if (bench.seconds > from + 0.6 || bench.over) done(most); else setTimeout(look, 4); }; look(); })`);
+      // Every step the page takes is looked at, not a sample now and then: on a slow machine the page takes twenty steps between two pictures.
+      const most = await page(`new Promise(done => {
+        const from = bench.seconds, was = bench.value('${value}_rate');
+        let most = 0;
+        bench.step = () => {
+          const on = Object.getPrototypeOf(bench).step.call(bench);
+          most = Math.max(most, ${way} * (bench.value('${value}_rate') - was));
+          if (!on || bench.seconds > from + 0.6) { delete bench.step; done(most); }
+          return on;
+        };
+        document.querySelector('[data-push="${button}"]').click();
+      })`);
       check(most > 6, `pushed ${button}: it tips that way, at ${most.toFixed(0)}° a second`);
       await until(`bench.seconds > ${at} + 2.5`, 30);
       check(await page('bench.on && !bench.over'), 'and stands again');
