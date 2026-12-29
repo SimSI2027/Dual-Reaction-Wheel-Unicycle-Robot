@@ -227,3 +227,15 @@ hand-set rules; every claim with a proof others can run. The algorithm itself is
   proof: default 23 PASS, `--full` 29 PASS and the KNOWN FAIL.
 - 02:08 **What the firmware itself measured of its play, FLOWN**: note 14 (CT-38: what it has learnt of its drive) says a slack of 1.0 count in all 215 of its tellings on flights 7 and 8
   (30, 97 and 88), which is the least its learning can say: one count or less. (The same notes say the drive's friction is 1.04 to 2.11 times the old model's, 1.35 to 1.66 in the middle.)
+- 02:10 **Pushed (`f52b9b9`); CI (with the proof on Linux: 23 PASS) and Privacy green.**
+- 02:15 **The quick suite on the last state: PASS in 9.0 minutes** (the third of the night; since the second only the app's frame 68, the model's play and the proof changed, no firmware
+  source: `git diff b0a0c6a -- firmware` shows the questions and the table of versions alone). 3.2.0 is as it was: 137,984 bytes, SHA-256 `5cb6d128593ec4c0a123f0489417f0c265f5bf69b022ca974dbe085acbe1e0de`.
+
+## Where the night ended
+
+- **The model**: fitted on what is not the law's own answer; predicts unseen flights better than the model before on every axis. Its drive has play (one count, 15 ms inside it, 80 beyond),
+  which the flown recordings confirm and which gives half of the flown roughness without a fitted number. The other half is unexplained.
+- **The law**: one computed state feedback with steady observers for each part, delay inside, computed for a drive between the play's two speeds, stable from 12 to 96 ms.
+- **Simulated**, the old law against the algorithm: jagged standing seconds 6 and 1 % without the play, **20 and 0 % with it**, 18 and 3 % with a drive quick throughout, 31 and 31 % on the
+  model before; the lab keeps the algorithm in 29, 30 and 29 of 32 on the first three and the old law in 27 of 32 on the fourth.
+- **Nothing of it has flown.** Set 1 is what 3.2.0 starts with; flight 9's first run, the lab in pairs, decides.

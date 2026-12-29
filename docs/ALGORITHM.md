@@ -239,7 +239,7 @@ factor of five. A law is not a prediction; it has to work on the robot that exis
 computed for a drive whose time constant is the **geometric middle of the two, √(80 × 15) = 34 ms** (`law.design_model`; the friction is scaled so
 that it is the same in PWM), and then held against the fitted model and against every drive from 12 to 96 ms (chapter 7). Computed for 80 ms alone
 the law bears 5 ms of extra delay at the worst of those drives; computed for 15 ms alone it is unstable at 96; computed for the middle it bears 15 ms
-on all of them. The model that predicts, simulates and is fitted stays the fitted one.
+on all of them. The model that is fitted and predicts stays the fitted one; the simulated robot is flown with and without its play.
 
 **The delay is inside the model**: the state is extended by the commands still on their way (one tick front to back; four sideways, where the
 firmware's filter against the frame's ringing adds three). The law therefore knows that what it orders now acts later, and it uses the commands
