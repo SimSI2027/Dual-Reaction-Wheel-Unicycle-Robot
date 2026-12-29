@@ -173,3 +173,8 @@ hand-set rules; every claim with a proof others can run. The algorithm itself is
   grabbed robots of 1,200 switch off late** (3.7 and 4.5 s for the 3.5 allowed). Counted on 778 grabbed or lifted robots: the motors go off in every one; in 15 after more than 3.0 s, 4.5 s at
   the longest (old law: none, 2.9 s). The gap of 22:48, with the final law's figures (Q78): not mended.
 - 00:17 **Every host test passes; the longest step is 89,783 instructions (2.494 ms)**.
+- 00:23 **3.2.0 for the whole chip, with the final law: 137,984 bytes, SHA-256 `5cb6d128593ec4c0a123f0489417f0c265f5bf69b022ca974dbe085acbe1e0de`**, sources of commit `b0a0c6a` (`fill_and_build.py`). **This is
+  3.2.0's sum; the one of 23:28 is void** (nothing was written to a robot with it, and no version number was spent: 3.2.0 has not left this PC). The delay proof is made again for these sources (no fall, no
+  stop, up to 10 ms).
+- 00:53 **The quick suite on the final state: PASS in 9.0 minutes** (the second of the night: the first judged a law that was then changed). Both pages are built with the final 3.2.0 and their checks
+  pass here (`web/build.py`, `check.mjs`, `check.py`, `look.mjs` for both pages: every point ok). The ledger, the versions table and the app's page name the final sum.
