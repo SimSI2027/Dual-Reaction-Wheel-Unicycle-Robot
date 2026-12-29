@@ -9,7 +9,8 @@ recordings of drives want 55 to 110 ms, the roughness of standing wants 15. One 
 between motor and wheel there is play (the belt, the gears). Inside the play the motor turns alone, with its own small inertia: quickly. At either
 end of it the motor carries the wheel and the robot: slowly. Two numbers, and neither is fitted here:
 
-    play   1.0 count at the encoder    what the firmware itself believes of the belt with the tension wheel on (flights 6 to 8)
+    play   1.0 count at the encoder    what the firmware itself believes of the belt with the tension wheel on (flown: note 14 says 1.0 count, the
+                                       least its learning can say, all 215 times it is told on flights 7 and 8)
     share  14.6 ms / 80 ms = 0.18      the motor's share of the inertia: alone it answers as the model before F23 said (bench, belt slack)
 
 sim() is that drive alone, for many recordings at once; model.step() and model.step1() have the same lines inside the whole robot (same(), below,

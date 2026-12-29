@@ -225,3 +225,5 @@ hand-set rules; every claim with a proof others can run. The algorithm itself is
 - 02:00 **The play in every form of the model** (`model.step` too; `play.same()` holds `play.sim`, `step1` and `step` against each other: no difference). With it the test on unseen flights
   (criterion 1) comes out as without: better than the model before on every axis; at 50 rows a second one count does not show (the drive after 0.5 s 0.66 for 0.69, pitch 8.39 for 8.22°). The
   proof: default 23 PASS, `--full` 29 PASS and the KNOWN FAIL.
+- 02:08 **What the firmware itself measured of its play, FLOWN**: note 14 (CT-38: what it has learnt of its drive) says a slack of 1.0 count in all 215 of its tellings on flights 7 and 8
+  (30, 97 and 88), which is the least its learning can say: one count or less. (The same notes say the drive's friction is 1.04 to 2.11 times the old model's, 1.35 to 1.66 in the middle.)

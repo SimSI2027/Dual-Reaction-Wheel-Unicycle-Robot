@@ -119,7 +119,7 @@ All of them, each with unit, source (measured, fitted, assumed) and spread: [`pa
 | c, the wheel on the pitch | −4.91 ± 0.35 °/s² per count a tick a second | FLOWN: fitted with the recorded wheel as input; the lab's 4 known pushes alone give −5.33 |
 | kv, τ, the drive | 0.0101 counts a tick per PWM; **80 ms** | FLOWN: fitted on the 200-a-second black boxes. **Not the whole truth**: inside the play the motor answers in 15 ms (chapter 3) |
 | fc, fs, friction | 62 and 120 counts a tick a second (489 and 950 PWM) | FLOWN: fitted; the unpowered wheel coasts down by 80; 950 PWM start it |
-| play; the motor's share s | 1.0 count at the encoder; 14.6 ms / 80 ms = 0.18 | **not fitted**: what the firmware itself believes of the tight belt (flights 6 to 8); the motor alone as the model before had it (bench, belt slack). FLOWN recordings fit better with them (chapter 3) |
+| play; the motor's share s | 1.0 count at the encoder; 14.6 ms / 80 ms = 0.18 | **not fitted**: what the firmware itself believes of the tight belt (FLOWN: 1.0 count in all 215 of its belt notes on flights 7 and 8; that is the least it can believe, so "one count or less"); the motor alone as the model before had it (bench, belt slack). FLOWN recordings fit better with them (chapter 3) |
 | kr, A − B on the roll | 0.733 ± 0.019 °/s² per unit/s² | FLOWN: the lab's known pushes 0.737, the recorded wheels 0.738, the falls 0.63 |
 | kz, A + B on the heading | 2.72 °/s² per unit/s² | FLOWN: fitted |
 | the patch: kp, zmax, lr, dz | 237, 0.76°, 1.9 mm, 1.0 /s | FLOWN: fitted on heading |
@@ -537,7 +537,8 @@ a lead of at most 2.8 points), in a minute and a half. No lab run fell on the ot
    tolerances, the observer's noise levels, and the guard's limits (from flown data, chapter 9).
 
 12. **"One count of play and 14.6 ms: convenient numbers."** Neither was chosen tonight: one count is the belief the firmware has flown with
-    since flight 6 (page 6 of its settings, told by hand then, its own since 3.0.0), 14.6 ms is the data pack's motor. Other values, SIMULATED
+    since flight 6 (page 6 of its settings, told by hand then, its own since 3.0.0: in all 215 belt notes of flights 7 and 8 it says 1.0, the least
+    its learning can say, so the robot's play is one count or less by its own measure), 14.6 ms is the data pack's motor. Other values, SIMULATED
     (32 or 48 robots a version, flown 9, 41, 25 %): play of 0.5, 2 and 4 counts gives 2, 17, 21; 1, 12, 21; 1, 21, 30 %; a motor 0.6, 1.6 and 2.4 times
     as heavy 2, 19, 30; 2, 18, 11; 3, 17, 10 %. FLOWN, the recordings' error: 0.91 to 0.94 for all of these, 0.956 without play. **Answer: every
     play tried is better than none on flown data, and none gives more than about half of the roughness; 2.9.4's 9 % stays unexplained (1 to 3 %
