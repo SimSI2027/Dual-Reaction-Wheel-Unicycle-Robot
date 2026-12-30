@@ -106,7 +106,7 @@ def mirror(steps: list[dict]) -> list[dict]:
 
 SLALOM_L = [{"radius": 30}, roll(12, 0.6), {"arc": 45}, {"arc": -90}, {"arc": 90}, {"arc": -45}, *HOME]      # (left and right by itself: 135 deg each way)
 CURVES_L = [x for r in (20, 15) for x in ({"radius": r}, roll(6, 0.5), {"arc": 90}, *HOME)]                # (31 cm, not 42: what is left after the arc rolls out sideways)
-EIGHT_11 = [{"turn": -90}, {"dist": 3}, {"turn": 90}, {"radius": 15}, roll(6, 0.3), {"arc": 360}, {"arc": -360}, *HOME]   # (16 cm to the right first: its first circle lies to the left)                                              # from the middle: no step to the side first
+EIGHT_11 = [{"turn": -90}, {"dist": 2}, {"turn": 90}, {"radius": 15}, roll(6, 0.3), {"arc": 360}, {"arc": -360}, *HOME]   # (10 cm to the right first: its first circle lies to the left)
 CIRCLE_L = [{"radius": 20}, roll(10, 0.3), {"arc": 360}, *HOME]
 STOPS_11 = [x for t in (1.4, 1.8, 2.2) for x in (roll(32, t), roll(-10, 1.0), *HOME)]
 LAPS_11 = [x for _ in range(2) for x in (roll(28, 1.6), PUSH, {"rolled": 1}, roll(-28, 1.6), PUSH, {"rolled": 1})]

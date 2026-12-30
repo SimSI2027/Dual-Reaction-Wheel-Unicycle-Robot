@@ -299,7 +299,9 @@ public sealed partial class SafetyController
             "link lost" when _link is not null => $"The link is back, but the robot no longer runs. {next}",
             "link lost" when _gapWhy is not null => "Its motors are off now. Reconnecting.",
             "link lost" => "The link dropped. Reconnecting.",
+            _ when goesOn is not null && _hit => $"It hit something, so the figure is off. Stand it up at the start: it goes on with {goesOn}.",
             _ when goesOn is not null => $"That block broke off. Stand it up again: it goes on with {goesOn}.",
+            _ when _hit => $"It hit something, so the run is off. {next}",
             _ => $"That run broke off. {next}",
         });
     }

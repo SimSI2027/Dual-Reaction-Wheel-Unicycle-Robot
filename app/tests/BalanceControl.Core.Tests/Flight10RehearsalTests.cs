@@ -20,15 +20,15 @@ public sealed class Flight10RehearsalTests(ITestOutputHelper output)
     [Fact]
     public void The_day_is_three_long_runs_in_blocks()
     {
-        Assert.Equal(["Flight 10: run A, at speed", "Flight 10: run B, old and new", "Flight 10: run C, the free ride"], TestPattern.FlightDay.Select(p => p.Name));
-        Assert.All(TestPattern.FlightDay, p => Assert.True(p is { HasBlocks: true, FirstVersion: 350, CalibratesGyro: false, DropsLink: false, Before: null, Approval: TestPattern.FlightApproval }
+        Assert.Equal(["Flight 10: run A, at speed", "Flight 10: run B, old and new", "Flight 10: run C, the free ride"], TestPattern.Flight10Day.Select(p => p.Name));
+        Assert.All(TestPattern.Flight10Day, p => Assert.True(p is { HasBlocks: true, FirstVersion: 350, CalibratesGyro: false, DropsLink: false, Before: null, Approval: TestPattern.FlightApproval }
             && p.RunLimit == TimeSpan.FromSeconds(720) && p.Place!.StartsWith("back right", StringComparison.Ordinal), p.Name));
         Assert.Equal(["hard stops", "turns on the spot", "to and fro", "the slalom", "tight curves", "turns on the spot", "the eight", "circles"], BlocksOf(TestPattern.Flight10AtSpeed));
         Assert.Equal([.. new[] { 5, 6, 6, 5 }.SelectMany(set => new[] { $"the slalom, set {set}", $"tight curves, set {set}", $"the eight, set {set}" })], BlocksOf(TestPattern.Flight10OldAndNew));
         Assert.Equal(["the ride", "turns on the spot", "the ride", "turns on the spot", "the ride", "turns on the spot", "the ride", "turns on the spot", "the ride"], BlocksOf(TestPattern.Flight10FreeRide));
         Assert.All(TestPattern.Flight10DayAgain, p => Assert.Same(TestPattern.Flight10FreeRide, p)); // then on until the battery is low
 
-        foreach (var run in TestPattern.FlightDay)
+        foreach (var run in TestPattern.Flight10Day)
         {
             // Every block stands 2 s at most, tells its laws and its set, and ends at home; the run ends with the stand of the beeps.
             for (var at = 0; at < run.Steps.Count; at++)
@@ -55,7 +55,7 @@ public sealed class Flight10RehearsalTests(ITestOutputHelper output)
 
         // Nothing older than 3.5.0 flies them (3.4.0 has no set 6); flight 9's are still there to be chosen.
         using var older = Day(version: UnicycleFirmware.FirstThatRides);
-        Assert.False(older.Safety.BeginFlight(TestPattern.FlightDay).Success);
+        Assert.False(older.Safety.BeginFlight(TestPattern.Flight10Day).Success);
         Assert.Equal(TestPattern.Flight9Day.Skip(3), TestPattern.FlightFrom("Flight 9: to and fro").List);
         Assert.Equal(TestPattern.Flight10Day.Skip(1), TestPattern.FlightFrom("Flight 10: run B, old and new").List);
     }

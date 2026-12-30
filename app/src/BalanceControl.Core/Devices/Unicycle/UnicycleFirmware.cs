@@ -202,6 +202,13 @@ public static class UnicycleFirmware
     /// </summary>
     public const int FirstWithArcLaw = 350;
 
+    /// <summary>
+    /// Open firmware 3.6.0 (the owner's order F27, 2026-12-30): the hold's set 7, on after switch-on. It plans its speed by the room its wheel needs to catch the
+    /// body (the drive's command may go to 7,000 only for a catch), keeps its direction through a warming gyro and through the hands, lets an arc wait for the law's
+    /// speed and makes up one that the next order cut. Sets 0 to 6 are 3.5.0's. Flight 11 is flown with nothing older. No frame is new: <c>67 01 07</c> chooses the set.
+    /// </summary>
+    public const int FirstWithRoom = 360;
+
     private static readonly IReadOnlyList<FirmwareLimit> ReworkedDriveLimits = [new(25, "for 0.5 s"), new(40, "at once")];
 
     /// <summary>

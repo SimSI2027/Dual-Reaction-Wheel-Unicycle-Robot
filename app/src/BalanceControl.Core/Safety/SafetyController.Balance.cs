@@ -576,6 +576,7 @@ public sealed partial class SafetyController
         _firmwareNote = null;
         _startRefused = false;
         _batteryLowSaid = false;
+        BeginForwardLocked();
         _reasonBeforeRun = _firmware?.Reason ?? 0;
         _zerosBeforeRun = _firmware is { IsReworked: true } f ? new BalanceZeros(f.ZeroRoll, f.ZeroPitch) : null;
         OweStopLocked(link); // also without a start frame of ours: it runs until it is stopped
@@ -911,8 +912,14 @@ public sealed partial class SafetyController
             return;
         }
 
+        WatchForwardLocked(now, snapshot);
         var turning = _current.Steering != 0 || TurningLocked();
-        if (snapshot.WheelPeak > rules.WheelLimit(turning, _firmware?.WheelRoom ?? 0))
+        if (HitLocked(snapshot))
+        {
+            // The owner's order F27: "After a hit it says so, stops the figure and does not drive on as if it knew its place."
+            TripRunLocked("It hit something", "The robot felt a wall: it no longer knows its place, so the figure ends here.");
+        }
+        else if (snapshot.WheelPeak > rules.WheelLimit(turning, _firmware?.WheelRoom ?? 0))
         {
             TripRunLocked("Reaction wheel too fast", $"The reaction wheels read {snapshot.Wheel} and {snapshot.WheelB}; the app stops above {rules.WheelLimitText(turning, _firmware?.WheelRoom ?? 0)}.");
         }
@@ -1177,6 +1184,7 @@ public sealed partial class SafetyController
         _seenLying = false;
         _lastAngles = null;
         ForgetSideLocked();
+        ForgetForwardLocked();
         FlightLinkChangedLocked();
         ResetPatternLocked();
         ResetLawsLocked();

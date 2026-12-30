@@ -19,14 +19,20 @@ public sealed partial class SimulatedUnicycle
     private const double WheelsSpentAt = 80; // a drive gives up when its reaction wheels wound up this far
 
     /// <summary>The floor it drives on, from where it was let go: 4 m ahead, 1.5 m to each side, a cushion all round. From 2.7.0 on the wall of flight 4 is 1.3 m ahead.
-    /// From 3.1.0 on it is flight 8's, the owner's landing (F21): 3.3 m ahead, 1.0 m to the left, 0.35 m to the right and behind.</summary>
-    private double Left => HasLab ? 1.0 : 1.5;
+    /// From 3.1.0 on it is flight 8's, the owner's landing (F21): 3.3 m ahead, 1.0 m to the left, 0.35 m to the right and behind.
+    /// From 3.6.0 on it is flight 11's: begun in the middle of the landing's width, 0.65 m to each side, 0.5 m behind, 3.15 m ahead.</summary>
+    private double Left => Room?.Left ?? (HasRoom ? 0.65 : HasLab ? 1.0 : 1.5);
 
-    private double Right => HasLab ? 0.35 : 1.5;
+    private double Right => Room?.Right ?? (HasRoom ? 0.65 : HasLab ? 0.35 : 1.5);
 
-    private double Behind => HasLab ? 0.35 : 0.6;
+    private double Behind => Room?.Behind ?? (HasRoom ? 0.5 : HasLab ? 0.35 : 0.6);
 
-    private double Ahead => HasLab ? 3.3 : DrivesByDistance ? 1.3 : 4.0;
+    private double Ahead => Room?.Ahead ?? (HasRoom ? 3.15 : HasLab ? 3.3 : DrivesByDistance ? 1.3 : 4.0);
+
+    private bool HasRoom => _version >= UnicycleFirmware.FirstWithRoom;
+
+    /// <summary>Another floor than the firmware's version has, metres from where it was let go: for a test that needs a wall.</summary>
+    public (double Ahead, double Behind, double Left, double Right)? Room { get; set; }
 
     private bool HasLab => _version >= UnicycleFirmware.FirstWithLab;
 
@@ -55,7 +61,7 @@ public sealed partial class SimulatedUnicycle
     private bool HasAlgorithm => _version >= UnicycleFirmware.FirstWithAlgorithm;
 
     /// <summary>The sets of the standing wheel's hold this firmware has: seven until 3.1.2, four in 3.2.0, five from 3.3.0 on.</summary>
-    private int HoldSetsHere => _version >= UnicycleFirmware.FirstWithArcLaw ? 7 : _version >= UnicycleFirmware.FirstThatRides ? 6 : HasAnswers ? 5 : HasAlgorithm ? 4 : UnicycleFrameCodec.HoldSets;
+    private int HoldSetsHere => _version >= UnicycleFirmware.FirstWithRoom ? 8 : _version >= UnicycleFirmware.FirstWithArcLaw ? 7 : _version >= UnicycleFirmware.FirstThatRides ? 6 : HasAnswers ? 5 : HasAlgorithm ? 4 : 7;
 
     private double _lab; // seconds the lab still takes; 0: none is under way
     private double _labWhole; // ... and took when it began

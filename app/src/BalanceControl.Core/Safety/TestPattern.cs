@@ -888,6 +888,70 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Flown after them until the battery no longer arms: the free ride, again and again.</summary>
     public static IReadOnlyList<TestPattern> Flight10DayAgain { get; } = [.. Enumerable.Repeat(Flight10FreeRide, 8)];
 
+    // ---- flight 11: open firmware 3.6.0 (the owner's order F27, 2026-12-30): three long runs under set 7; the slalom also under set 5, in pairs (docs/firmware/FLIGHT-11.md; the same steps as algorithm/live/day.py, FLIGHT11) ----
+
+    private const string MiddleBack = "back, in the middle, 65 centimetres from either side wall, half a metre in front of the wall behind";
+
+    private static TestPattern OfFlight11(string name, IReadOnlyList<PatternStep> steps) =>
+        new($"Flight 11: {name}", LongRunLimit, 3, steps) { Approval = FlightApproval, OfFlight4s = true, FirstVersion = Devices.Unicycle.UnicycleFirmware.FirstWithRoom, Place = MiddleBack };
+
+    /// <summary>The same figure to the other side: every turn and every arc the other way round.</summary>
+    private static PatternStep[] Mirror(PatternStep[] steps) => [.. steps.Select(s => s.Action is PatternAction.Turn or PatternAction.Arc ? s with { Amount = -s.Amount } : s)];
+
+    /// <summary>Left and right by itself: 135° each way. No push between two arcs.</summary>
+    private static readonly PatternStep[] Slalom11 = [Radius(30), Roll(12, 0.6), Arc(45), Arc(-90), Arc(90), Arc(-45), .. Home10];
+
+    private static readonly PatternStep[] Curves11 = [.. new[] { 20, 15 }.SelectMany(cm => new[] { Radius(cm), Roll(6, 0.5), Arc(90) }.Concat(Home10))]; // (31 cm, not 42: what is left after the arc rolls out sideways, and the landing is 130 wide)
+
+    /// <summary>10 cm to the right first: its first circle lies to the left.</summary>
+    private static readonly PatternStep[] Eight11 = [Turn(-90), Way(2), Turn(90), Radius(15), Roll(6), Arc(360), Arc(-360), .. Home10];
+
+    private static readonly PatternStep[] Circle11 = [Radius(20), Roll(10), Arc(360), .. Home10];
+
+    /// <summary>Legs of 1.66 m, not flight 10's 2.08: the wall ahead is 3.15 m away.</summary>
+    private static readonly PatternStep[] Stops11 = [.. new[] { 1.4, 1.8, 2.2 }.SelectMany(t => new[] { Roll(32, t), Roll(-10, 1.0) }.Concat(Home10))];
+
+    private static readonly PatternStep[] Laps11 = [.. Enumerable.Repeat(new[] { Roll(28, 1.6), Push, Rolled, Roll(-28, 1.6), Push, Rolled }, 2).SelectMany(s => s)];
+
+    private static readonly PatternStep[] Ride11 =
+    [
+        Roll(28, 1.6), Rolled, Roll(-28, 1.6), .. Home10, .. Slalom11, Turn(360), Radius(20), Roll(6, 0.5), Arc(90), .. Home10, Roll(32, 2.2), Roll(-10, 1.0), .. Home10,
+    ];
+
+    /// <summary>Run A, arcs and room: turns on the spot, the slalom three times, tight curves to both sides, to and fro, hard stops, the eight, a circle each way. About 7 minutes.</summary>
+    public static TestPattern Flight11ArcsAndRoom { get; } = OfFlight11("run A, arcs and room",
+    [
+        Stand(2), .. Block10("turns on the spot", 3, 1, 7, Spot10), .. Block10("the slalom", 2, 3, 7, [.. Slalom11, .. Slalom11, .. Slalom11]),
+        .. Block10("tight curves", 2, 3, 7, [.. Curves11, .. Mirror(Curves11)]), .. Block10("to and fro", 1, 3, 7, [.. Laps11, .. Home10, .. Laps11]),
+        .. Block10("hard stops", 1, 3, 7, Stops11), .. Block10("the eight", 3, 3, 7, Eight11), .. Block10("circles", 1, 3, 7, [.. Circle11, .. Mirror(Circle11)]), Stand(1),
+    ]);
+
+    /// <summary>
+    /// Run B, set 7 and set 5 in mixed pairs (the owner's order F27: "the slalom also with set 5 in pairs"): the slalom twice under each of 7, 5, 5 and 7, then turns on
+    /// the spot and the tight curves under set 7. About 6.5 minutes. (Simulated with flight 10's numbers, set 5 falls in about one slalom in thirty: such a block breaks
+    /// off, and the run goes on at the next one.)
+    /// </summary>
+    public static TestPattern Flight11SevenAndFive { get; } = OfFlight11("run B, set 7 and set 5",
+    [
+        Stand(2),
+        .. new[] { 7, 5, 5, 7 }.SelectMany(set => Block10(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"the slalom, set {set}"), 2, 3, set, [.. Slalom11, .. Slalom11])),
+        .. Block10("turns on the spot", 3, 1, 7, Spot10), .. Block10("tight curves", 2, 3, 7, [.. Curves11, .. Mirror(Curves11)]), Stand(1),
+    ]);
+
+    /// <summary>Run C, the free ride: every trick four times over, to the left and to the right in turn, turns on the spot between. About 8 minutes; flown again until the battery is low.</summary>
+    public static TestPattern Flight11FreeRide { get; } = OfFlight11("run C, the free ride",
+    [
+        Stand(2),
+        .. Enumerable.Range(0, 4).SelectMany(k => (PatternStep[])[.. Block10("the ride", 2, 3, 7, k % 2 == 0 ? Ride11 : Mirror(Ride11)), .. (k < 3 ? Block10("turns on the spot", 3, 1, 7, Spot10) : [])]),
+        Stand(1),
+    ]);
+
+    /// <summary>What flight 11 flies (the owner's order F27): three long runs, one start each, set 7 throughout but for run B's pairs.</summary>
+    public static IReadOnlyList<TestPattern> Flight11Day { get; } = [Flight11ArcsAndRoom, Flight11SevenAndFive, Flight11FreeRide];
+
+    /// <summary>Flown after them until the battery no longer arms: the free ride, again and again.</summary>
+    public static IReadOnlyList<TestPattern> Flight11DayAgain { get; } = [.. Enumerable.Repeat(Flight11FreeRide, 8)];
+
     /// <summary>The shows, one click each: chosen, "Fly the day" flies that one alone.</summary>
     public static IReadOnlyList<TestPattern> Shows { get; } = [ShowPirouette, ShowEight, ShowDance];
 
@@ -897,11 +961,11 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
     /// <summary>Flown after flight 7's until the battery no longer arms (the owner's order for flight 7, 2026-12-28): the shows, round after round; more rounds than one battery has.</summary>
     public static IReadOnlyList<TestPattern> Flight7DayAgain { get; } = [.. Enumerable.Repeat(Shows, 15).SelectMany(shows => shows)];
 
-    /// <summary>What a flight that runs itself flies: flight 10's three long runs.</summary>
-    public static IReadOnlyList<TestPattern> FlightDay => Flight10Day;
+    /// <summary>What a flight that runs itself flies: flight 11's three long runs.</summary>
+    public static IReadOnlyList<TestPattern> FlightDay => Flight11Day;
 
     /// <summary>Flown after them while the battery is good.</summary>
-    public static IReadOnlyList<TestPattern> FlightDayAgain => Flight10DayAgain;
+    public static IReadOnlyList<TestPattern> FlightDayAgain => Flight11DayAgain;
 
     /// <summary>
     /// What "Fly the day" flies from the chosen pattern on, and what after it if the battery is good: the day's list, flight 5's, flight 4's, or flight 3's
@@ -960,6 +1024,12 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
             return (nine, Flight9DayAgain);
         }
 
+        var ten = Flight10Day.SkipWhile(p => p.Name != chosen).ToList();
+        if (ten.Count > 0)
+        {
+            return (ten, Flight10DayAgain);
+        }
+
         var rest = FlightDay.SkipWhile(p => p.Name != chosen).ToList();
         return (rest.Count > 0 ? rest : FlightDay, FlightDayAgain);
     }
@@ -972,11 +1042,11 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
 
     /// <summary>The volts at rest a run after the list needs, apart from those it takes to arm.</summary>
     public static double AgainAbove(TestPattern pattern) =>
-        pattern == Flight8LabSets ? LabAgainFrom : Shows.Contains(pattern) || Flight8Wild.Contains(pattern) || Flight9Wild.Contains(pattern) || pattern == Flight10FreeRide ? 0 : AgainFrom;
+        pattern == Flight8LabSets ? LabAgainFrom : Shows.Contains(pattern) || Flight8Wild.Contains(pattern) || Flight9Wild.Contains(pattern) || pattern == Flight10FreeRide || pattern == Flight11FreeRide ? 0 : AgainFrom;
 
     /// <summary>The patterns of a flight day, for one run by hand: those of the flight that runs itself, then flight 5's four, flight 4's five, flight 3's, flight 2's four and the single ones of flight 1.</summary>
     public static IReadOnlyList<TestPattern> Flight { get; } =
-        [.. FlightDay, .. Flight9Day, .. Flight9Earlier.Where(p => !Flight9Day.Contains(p)), .. Flight8Day, .. Flight7Day, .. Flight6Day, .. Flight5Day, .. Flight4Day, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
+        [.. FlightDay, .. Flight10Day, .. Flight9Day, .. Flight9Earlier.Where(p => !Flight9Day.Contains(p)), .. Flight8Day, .. Flight7Day, .. Flight6Day, .. Flight5Day, .. Flight4Day, Flight3Turns, Flight3ThereAndBack, Flight3Square, Flight3RoamAndWall, Flight3BriskAfterDrives, FlightTurnsAndDrives, FlightLongDrives, FlightCurvesAndRoam, FlightWall, FlightTurns, FlightDrives, FlightCurves, FlightRoam, FlightRoamFast];
 
     private const int UnicycleLaws = Devices.Unicycle.UnicycleFrameCodec.LawsEach;
 

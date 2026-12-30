@@ -41,12 +41,12 @@ public sealed class Flight8RehearsalTests(ITestOutputHelper output)
         Assert.All(TestPattern.Flight8Day, p => Assert.All(p.Steps.Where(s => s.Action is PatternAction.Arc or PatternAction.Turn), s => Assert.Contains(Math.Abs(s.Amount), new[] { 450, 900, 1800, 3600 })));
         Assert.All(TestPattern.Flight8Day, p => Assert.Equal(PatternAction.Home, p.Steps.Last(s => s.Action is not PatternAction.Stand and not PatternAction.Radius).Action)); // each ends at home
 
-        // Command 67: the lab's five frames, the hold's seven sets, seven radii. Nothing else of it may be sent.
+        // Command 67: the lab's five frames, the hold's sets (seven until 3.5.0, eight from 3.6.0 on), seven radii. Nothing else of it may be sent.
         var frames = UnicycleFrameCodec.Frames.Where(f => f.Command.Kind == CommandKind.Lab).ToList();
-        Assert.Equal(19, frames.Count);
+        Assert.Equal(20, frames.Count);
         Assert.All(frames, f => Assert.Null(UnicycleFrameCodec.ForbiddenReason(f.Bytes.ToArray())));
         Assert.Equal("7978670003DA0A0D", Convert.ToHexString(UnicycleFrameCodec.Find(DriveCommand.LabProgram(3)).Bytes.ToArray()));
-        foreach (var (high, low) in new[] { (0, 5), (1, 7), (2, 11), (2, 61), (2, 25), (3, 0), (0, 255) })
+        foreach (var (high, low) in new[] { (0, 5), (1, 8), (2, 11), (2, 61), (2, 25), (3, 0), (0, 255) })
         {
             byte[] body = [0x67, (byte)high, (byte)low];
             Assert.NotNull(UnicycleFrameCodec.ForbiddenReason([0x79, 0x78, .. body, UnicycleFastData.Crc8(body), 0x0A, 0x0D]));

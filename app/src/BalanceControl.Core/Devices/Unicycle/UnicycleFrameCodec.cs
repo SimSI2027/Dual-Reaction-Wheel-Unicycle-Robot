@@ -125,7 +125,7 @@ public static class UnicycleFrameCodec
     public const int LabPrograms = 4;
 
     /// <summary>The sets of the standing wheel's hold that the firmware has (CT-40).</summary>
-    public const int HoldSets = 7;
+    public const int HoldSets = 8;
 
     /// <summary>The algorithm's numbers that command 68 names (firmware-spec PR-28): the answer to lean and tipping front to back, to the wheel's speed and place, to lean and tipping sideways, the hum's size.</summary>
     public const int AlgorithmNumbers = 4;
