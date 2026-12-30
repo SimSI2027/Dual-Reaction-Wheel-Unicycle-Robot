@@ -30,6 +30,17 @@ back (12°); 78 s of run A and 71 s of run C are above 0.3 m/s. **The rules agai
 set 5 beside set 6. Simulated, arcs that end within 4° in 100: the slalom 94 and 95 under set 5, 100 and 96 under set 6; with a push 72 and 70 against 99 and 94.
 **A full circle is cut under set 6 before it begins** (to about 150° of 360°, the rest turned on the spot afterwards; note 5): its wheels cannot pay for more.
 
+## The owner's additions (2026-12-30, before the sentence was typed)
+
+- **Falls are data.** After a fall the run goes on at the next block: stand it up at the starting place and let go.
+- **A block that falls twice is left out of that run.** A block is known by its name: after its second fall "the ride" is not flown again in that run C, and "the slalom, set 6" not in that run B.
+  The app does it by itself (built this day, with tests); the next run begins with every block again.
+- **If set 5 falls in three blocks of run A, run C is flown with set 4, if the app can do that without new code. It cannot**: the set is fixed in each run's steps. So run C stays with set 5.
+  What the app does have under set 4 is flight 9's fast ones (to and fro, the slalom, the eight, hard stops, curves); they are flown in place of run C only if the owner says so at that moment.
+- **Run C goes round until the app no longer arms or the owner says stop.** Breaking off does not take it from the later rounds (flight 8's rule, "twice broken off, left out", no longer holds for runs in blocks).
+- At the end one question: what was exciting, what was boring, what looked bad?
+- The tick's budget of 2.6 ms is accepted.
+
 ## Where it starts, and the floor it needs
 
 **Every run starts "back right": 40 cm from the wall on the right, half a metre in front of the wall behind**, facing down the landing. That leaves 3.15 m ahead, 0.9 m to

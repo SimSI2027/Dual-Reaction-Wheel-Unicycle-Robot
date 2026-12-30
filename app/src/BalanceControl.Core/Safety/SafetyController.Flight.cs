@@ -197,6 +197,13 @@ public sealed partial class SafetyController
             reason = "start refused"; // the app ended it while the robot still waited for its moment (a lean, say): no run was flown
         }
 
+        if (_resume is { } left && ReferenceEquals(left.Pattern, list[_flightAt]) && !neverRan && reason is not ("test pattern done" or "start refused" or "link lost")
+            && left.Pattern.BlockAt(left.Step - 1) is { } fell)
+        {
+            _blockBroke[fell] = _blockBroke.GetValueOrDefault(fell) + 1;
+            _resume = NotLeftOutLocked(left.Pattern, left.Step) is { } further ? (left.Pattern, further) : null;
+        }
+
         string? goesOn = null;
         switch (reason)
         {
@@ -238,9 +245,10 @@ public sealed partial class SafetyController
                 _journal.Add(EventCategory.Safety, EventSeverity.Warning, "Flight: a run broke off, the next one follows", $"{reason}; it is not flown again");
                 var broken = list[_flightAt - 1];
                 _flightBroke[broken] = _flightBroke.GetValueOrDefault(broken) + 1;
-                if (_flightBroke[broken] >= (broken == TestPattern.ShowEight ? 1 : 2))
+                if (!broken.HasBlocks && _flightBroke[broken] >= (broken == TestPattern.ShowEight ? 1 : 2))
                 {
                     // The owner's orders: once "the eight" of flight 7's shows broke off, the later rounds go without it; any other run after it broke off twice (flight 8).
+                    // A run in blocks is never left out: "Run C goes round until the app no longer arms or I say stop" (flight 10); its blocks are, one by one.
                     var fixedRuns = Math.Max(_flightAt, _flightRunsMust);
                     _flightAgain = [.. _flightAgain.Where(p => p != broken)];
                     _flight = list = [.. list.Take(fixedRuns), .. list.Skip(fixedRuns).Where(p => p != broken)];

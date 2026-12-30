@@ -136,6 +136,49 @@ public sealed class Flight10RehearsalTests(ITestOutputHelper output)
         Assert.DoesNotContain(day.Said, s => s.StartsWith("That block broke off.", StringComparison.Ordinal));
     }
 
+    /// <summary>The owner for flight 10 (2026-12-30): "A block that falls twice is left out of that run." The ride falls twice: the turns are left, and the next run has the ride again.</summary>
+    [Fact]
+    public void A_block_that_falls_twice_is_left_out_of_that_run()
+    {
+        using var day = Day([TestPattern.Flight10FreeRide, TestPattern.Flight10FreeRide]);
+        day.Begin();
+        for (var fall = 1; fall <= 2; fall++)
+        {
+            var rides = fall;
+            day.Until(() => day.Said.Count(s => s == "the ride.") == rides, 720);
+            day.Idle(3000);
+            day.Robot.TipOver();
+            day.Until(() => !day.Safety.Status.IsRunning, 15);
+            day.Until(() => day.Said.Count(s => s == "That block broke off. Stand it up again: it goes on with turns on the spot.") == rides, 60);
+        }
+
+        day.Until(() => day.Said.Any(s => s.StartsWith("Whole.", StringComparison.Ordinal)), 720);
+        Assert.Equal(2, day.Said.Count(s => s == "the ride."));
+        Assert.Equal(4, day.Said.Count(s => s is "turns on the spot." or "It goes on with: turns on the spot."));
+        day.Until(() => day.Said.Count(s => s == "the ride.") == 3, 400); // the next run begins anew
+    }
+
+    /// <summary>"Run C goes round until the app no longer arms or I say stop": breaking off in its last block twice does not take it from the later rounds.</summary>
+    [Fact]
+    public void The_free_ride_goes_round_also_after_it_broke_off_twice()
+    {
+        using var day = new FlightDayRig(output, Version, [TestPattern.Flight10FreeRide]);
+        day.Begin(again: true);
+        for (var run = 1; run <= 2; run++)
+        {
+            var rides = 5 * run;
+            day.Robot.SetBattery(24.5);
+            day.Until(() => day.Said.Count(s => s == "the ride.") == rides, 1000);
+            day.Idle(3000);
+            day.Robot.TipOver();
+            day.Until(() => !day.Safety.Status.IsRunning, 15);
+        }
+
+        day.Robot.SetBattery(24.5);
+        day.Until(() => day.Said.Count(s => s == "the ride.") == 11, 400);
+        Assert.True(day.Safety.Status.FlightOn);
+    }
+
     /// <summary>
     /// "The app's lean stop no longer cuts in before the robot's own front to back while it brakes" (the owner's approval F25): in a pattern made for 3.4.0 the
     /// app's stop front to back is 7° further out than sideways, beyond the robot's own 20°; sideways it stays at 14°.

@@ -174,6 +174,9 @@ public sealed record TestPattern(string Name, TimeSpan RunLimit, int Runs, IRead
         return null;
     }
 
+    /// <summary>The name of the block this step belongs to; null before the first block, and in a pattern without blocks.</summary>
+    public string? BlockAt(int step) => Steps.Take(step + 1).LastOrDefault(s => s.Block is not null)?.Block;
+
     /// <summary>It has a step that only the open firmware 3.1.0 has: the lab, the hold's set, an arc or its radius (the owner's approval F20).</summary>
     public bool HasLab => Steps.Any(s => s.Action is PatternAction.Lab or PatternAction.Kept or PatternAction.Radius or PatternAction.Roll or PatternAction.Arc or PatternAction.Rolled
         or PatternAction.Hold or PatternAction.Push);

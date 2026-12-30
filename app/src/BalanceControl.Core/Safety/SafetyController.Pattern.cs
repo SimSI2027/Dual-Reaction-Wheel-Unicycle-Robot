@@ -41,6 +41,15 @@ public sealed partial class SafetyController
     /// was left, and the step its next block begins with; null once it was played to its end. Gone with the app.
     /// </summary>
     private (TestPattern Pattern, int Step)? _resume;
+
+    /// <summary>
+    /// Flight 10 (the owner, 2026-12-30): "A block that falls twice is left out of that run." How often a block of each name broke off in the run that is being flown; it begins
+    /// anew with every run that starts from its first step.
+    /// </summary>
+    private readonly Dictionary<string, int> _blockBroke = [];
+
+    /// <summary>So often, and the block is left out for the rest of the run.</summary>
+    internal const int BlockBreaksMost = 2;
     private int? _patternResumedAt; // the step this run began with, if it went on in the middle
     private int? _blockSaidAt; // the block's step whose name was said last in this run: the first step is entered again when the robot takes the start
 
@@ -269,8 +278,26 @@ public sealed partial class SafetyController
             _patternFlagsWanted = _pattern.NeedsLaws; // page 5 tells when a drive ended by itself
             _patternResumedAt = _resume is { } resume && ReferenceEquals(resume.Pattern, _pattern) ? resume.Step : null;
             _blockSaidAt = null;
+            if (_patternResumedAt is null)
+            {
+                _blockBroke.Clear();
+            }
+
             EnterStepLocked(_patternResumedAt ?? 0, now);
         }
+    }
+
+    /// <summary>This step, or where the next block begins that did not break off twice in this run; null if none is left.</summary>
+    private int? NotLeftOutLocked(TestPattern pattern, int step)
+    {
+        int? at = step;
+        while (at is { } s && pattern.Steps[s].Block is { } block && _blockBroke.GetValueOrDefault(block) >= BlockBreaksMost)
+        {
+            _journal.Add(EventCategory.Safety, EventSeverity.Info, "Test pattern: a block is left out", $"{block} (step {s + 1}): it broke off twice in this run");
+            at = pattern.NextBlock(s);
+        }
+
+        return at;
     }
 
     private void EnterStepLocked(int step, long now)
@@ -437,14 +464,15 @@ public sealed partial class SafetyController
 
         if (over)
         {
-            if (at + 1 < pattern.Steps.Count)
+            if (at + 1 < pattern.Steps.Count && NotLeftOutLocked(pattern, at + 1) is { } next)
             {
-                EnterStepLocked(at + 1, now);
+                EnterStepLocked(next, now);
                 return DriveIntent.None;
             }
 
             _patternRunsMade++;
             LeavePatternLocked(string.Create(CultureInfo.CurrentCulture, $"The whole pattern was played: run {_patternRunsMade} of {pattern.Runs}."));
+            _resume = null; // also when its last blocks were left out: the next run begins with its first step
             FinishRunLocked("test pattern done", AlertLevel.Info, null);
             if (_patternRunsMade >= pattern.Runs)
             {
